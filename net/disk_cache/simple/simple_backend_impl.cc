@@ -11,7 +11,10 @@
 #include <optional>
 
 #include "base/byte_size.h"
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/containers/circular_deque.h"
+#include "base/containers/span.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -19,10 +22,12 @@
 #include "base/location.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/ref_counted.h"
+#include "base/memory/ref_counted_delete_on_sequence.h"
 #include "base/metrics/field_trial.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
+#include "base/sequence_checker.h"
 #include "base/synchronization/lock.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
@@ -220,21 +225,36 @@ class SimpleBackendImpl::ActiveEntryProxy
 // entry at a time, in order, except that entries an operation waits for go
 // first. The backend can then end the doom of each of those as soon as its
 // files are gone, rather than after the whole batch.
+//
+// Uses RefCountedDeleteOnSequence so non-thread-safe backend-sequence members
+// (`post_doom_waiting_`, `cleanup_tracker_`) are always destroyed on the
+// backend sequence even if the last reference drops on the worker thread.
+// Retaining those members here ensures that destroying `SimpleBackendImpl`
+// mid-batch still unblocks optimistically created post-doom `SimpleEntryImpl`
+// instances and keeps `BackendCleanupTracker` alive until all files are
+// deleted.
 class SimpleBackendImpl::MassDoom
-    : public base::RefCountedThreadSafe<MassDoom> {
+    : public base::RefCountedDeleteOnSequence<MassDoom> {
  public:
   enum class PrioritizeResult {
-    // The worker will call OnMassDoomEntryDeleted() once the files are gone.
+    // The worker will call OnEntryDeleted() once the files are gone.
     kWillNotify,
     // The files are already deleted, and the worker won't call back for them.
     kAlreadyDeleted,
   };
 
   MassDoom(std::vector<uint64_t> entry_hashes,
-           base::WeakPtr<SimpleBackendImpl> backend)
-      : entry_hashes_(std::move(entry_hashes)),
-        backend_task_runner_(base::SequencedTaskRunner::GetCurrentDefault()),
-        backend_(std::move(backend)) {
+           base::WeakPtr<SimpleBackendImpl> backend,
+           scoped_refptr<SimplePostOperationWaiterTable> post_doom_waiting,
+           scoped_refptr<BackendCleanupTracker> cleanup_tracker)
+      : base::RefCountedDeleteOnSequence<MassDoom>(
+            base::SequencedTaskRunner::GetCurrentDefault()),
+        entry_hashes_(std::move(entry_hashes)),
+        cleanup_tracker_(std::move(cleanup_tracker)),
+        backend_(std::move(backend)),
+        post_doom_waiting_(std::move(post_doom_waiting)) {
+    CHECK(!entry_hashes_.empty());
+    CHECK(post_doom_waiting_);
     deleted_.reserve(entry_hashes_.size());
   }
 
@@ -246,6 +266,7 @@ class SimpleBackendImpl::MassDoom
   // Called on the backend sequence. Moves `entry_hash` to the front of the
   // queue, unless its files are already deleted.
   PrioritizeResult Prioritize(uint64_t entry_hash) {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(backend_sequence_checker_);
     base::AutoLock auto_lock(lock_);
     if (deleted_.contains(entry_hash)) {
       return PrioritizeResult::kAlreadyDeleted;
@@ -254,6 +275,30 @@ class SimpleBackendImpl::MassDoom
       to_delete_first_.push_back(entry_hash);
     }
     return PrioritizeResult::kWillNotify;
+  }
+
+  // Called on the backend sequence when the files of `entry_hash` have been
+  // deleted (either detected synchronously in FindPostDoom() or posted by
+  // DeleteFiles() after Prioritize()). Ends the doom of `entry_hash` if this
+  // batch still owns it.
+  void OnEntryDeleted(uint64_t entry_hash) {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(backend_sequence_checker_);
+    if (!completed_entries_.insert(entry_hash).second) {
+      return;
+    }
+    if (backend_) {
+      CHECK_EQ(backend_->mass_doom_entries_.erase(entry_hash), 1u);
+    }
+    // `OnOperationComplete()` runs all waiters queued for `entry_hash`:
+    // - Queued backend ops (OpenEntry, CreateEntry, DoomEntry, etc.) bind
+    //   `WeakPtr<SimpleBackendImpl>`, so they safely cancel themselves when
+    //   `backend_` is already gone.
+    // - Optimistically created post-doom `SimpleEntryImpl` instances run
+    //   `NotifyDoomBeforeCreateComplete()` even after `backend_` is destroyed,
+    //   preventing them (and their `BackendCleanupTracker`) from leaking.
+    // - A waiter may also delete `backend_` synchronously, so mutate backend
+    //   state first; `this` stays alive via the caller's `scoped_refptr`.
+    post_doom_waiting_->OnOperationComplete(entry_hash);
   }
 
   // Runs on the worker. Returns net::OK if all the files were deleted.
@@ -269,26 +314,78 @@ class SimpleBackendImpl::MassDoom
                         path, cache_type, *entry_hash, file_operations.get()) &&
                     deleted_all;
       if (MarkDeleted(*entry_hash) == MarkDeletedResult::kNotifyBackend) {
-        backend_task_runner_->PostTask(
-            FROM_HERE,
-            base::BindOnce(&SimpleBackendImpl::OnMassDoomEntryDeleted, backend_,
-                           base::WrapRefCounted(this), *entry_hash));
+        owning_task_runner()->PostTask(
+            FROM_HERE, base::BindOnce(&MassDoom::OnEntryDeleted,
+                                      base::WrapRefCounted(this), *entry_hash));
       }
     }
     return deleted_all ? net::OK : net::ERR_FAILED;
   }
 
+  // Runs on the backend sequence once DeleteFiles() has finished deleting all
+  // files in the batch.
+  void Complete(CompletionOnceCallback callback, int result) {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(backend_sequence_checker_);
+
+    // Skip entries whose doom ended early. Extract the rest and clear
+    // `mass_doom_entries_` before running any waiters, since a waiter may
+    // delete `backend_` or start a new doom for the same hash.
+    base::span<const uint64_t> remaining;
+    std::vector<uint64_t> filtered_remaining;
+    if (completed_entries_.empty()) {
+      remaining = entry_hashes_;
+    } else {
+      CHECK_GE(entry_hashes_.size(), completed_entries_.size());
+      filtered_remaining.reserve(entry_hashes_.size() -
+                                 completed_entries_.size());
+      for (uint64_t entry_hash : entry_hashes_) {
+        if (!completed_entries_.contains(entry_hash)) {
+          filtered_remaining.push_back(entry_hash);
+        }
+      }
+      remaining = filtered_remaining;
+    }
+    completed_entries_.clear();
+
+    if (backend_) {
+      for (uint64_t entry_hash : remaining) {
+        CHECK_EQ(backend_->mass_doom_entries_.erase(entry_hash), 1u);
+      }
+    }
+
+    // See comment in `OnEntryDeleted()` regarding waiter cancellation when
+    // `!backend_` vs. unblocking optimistically created post-doom entries.
+    scoped_refptr<SimplePostOperationWaiterTable> post_doom_waiting =
+        std::move(post_doom_waiting_);
+    for (uint64_t entry_hash : remaining) {
+      post_doom_waiting->OnOperationComplete(entry_hash);
+    }
+    post_doom_waiting.reset();
+
+    // Per the Backend contract, do not invoke backend operation callbacks after
+    // the backend is destroyed. Reset `callback` explicitly before releasing
+    // `cleanup_tracker_` so teardown order does not depend on parameter
+    // destruction order.
+    if (backend_) {
+      std::move(callback).Run(result);
+    } else {
+      callback.Reset();
+    }
+    cleanup_tracker_.reset();
+  }
+
  private:
-  friend class base::RefCountedThreadSafe<MassDoom>;
+  friend class base::RefCountedDeleteOnSequence<MassDoom>;
+  friend class base::DeleteHelper<MassDoom>;
 
   enum class MarkDeletedResult {
     // Prioritize() was called for the entry, so the backend is waiting on it.
     kNotifyBackend,
-    // Nothing waits on the entry. DoomEntriesComplete() ends its doom.
+    // Nothing waits on the entry. Complete() ends its doom.
     kNoNotification,
   };
 
-  ~MassDoom() = default;
+  ~MassDoom() { DCHECK_CALLED_ON_VALID_SEQUENCE(backend_sequence_checker_); }
 
   // Returns the next entry to delete, or nullopt if none is left.
   std::optional<uint64_t> TakeNext() {
@@ -318,9 +415,22 @@ class SimpleBackendImpl::MassDoom
   }
 
   const std::vector<uint64_t> entry_hashes_;
-  const scoped_refptr<base::SequencedTaskRunner> backend_task_runner_;
-  const base::WeakPtr<SimpleBackendImpl> backend_;
 
+  // Accessed only on `owning_task_runner()` (where `~MassDoom()` also runs).
+  SEQUENCE_CHECKER(backend_sequence_checker_);
+  // Destroyed after every other backend-sequence field.
+  scoped_refptr<BackendCleanupTracker> cleanup_tracker_
+      GUARDED_BY_CONTEXT(backend_sequence_checker_);
+  base::WeakPtr<SimpleBackendImpl> backend_
+      GUARDED_BY_CONTEXT(backend_sequence_checker_);
+  scoped_refptr<SimplePostOperationWaiterTable> post_doom_waiting_
+      GUARDED_BY_CONTEXT(backend_sequence_checker_);
+  // Entries of this batch whose doom has already ended early on the backend
+  // sequence (via FindPostDoom() or OnEntryDeleted()).
+  absl::flat_hash_set<uint64_t> completed_entries_
+      GUARDED_BY_CONTEXT(backend_sequence_checker_);
+
+  // Shared between the backend sequence and the worker sequence.
   base::Lock lock_;
   size_t next_in_order_ GUARDED_BY(lock_) = 0;
   base::circular_deque<uint64_t> to_delete_first_ GUARDED_BY(lock_);
@@ -419,8 +529,7 @@ scoped_refptr<SimplePostOperationWaiterTable> SimpleBackendImpl::OnDoomStart(
 
 void SimpleBackendImpl::DoomEntries(std::vector<uint64_t>* entry_hashes,
                                     net::CompletionOnceCallback callback) {
-  auto mass_doom_entry_hashes = std::make_unique<std::vector<uint64_t>>();
-  mass_doom_entry_hashes->swap(*entry_hashes);
+  std::vector<uint64_t> mass_doom_entry_hashes(std::move(*entry_hashes));
 
   std::vector<uint64_t> to_doom_individually_hashes;
 
@@ -429,37 +538,57 @@ void SimpleBackendImpl::DoomEntries(std::vector<uint64_t>* entry_hashes,
   //    sets, and so the hash should be doomed individually to avoid flakes.
   // 2. The hash is not in active use at all, so its files can be deleted in
   //    the MassDoom batch.
-  for (int i = mass_doom_entry_hashes->size() - 1; i >= 0; --i) {
-    const uint64_t entry_hash = (*mass_doom_entry_hashes)[i];
-    if (!active_entries_.count(entry_hash) &&
+  std::erase_if(mass_doom_entry_hashes, [&](uint64_t entry_hash) {
+    if (!active_entries_.contains(entry_hash) &&
         !post_doom_waiting_->Has(entry_hash)) {
-      continue;
+      return false;
     }
-
     to_doom_individually_hashes.push_back(entry_hash);
+    return true;
+  });
 
-    (*mass_doom_entry_hashes)[i] = mass_doom_entry_hashes->back();
-    mass_doom_entry_hashes->resize(mass_doom_entry_hashes->size() - 1);
+  // Invoke `callback` asynchronously even when there is nothing to doom, per
+  // the SimpleIndexDelegate contract, unless the backend is destroyed first.
+  if (to_doom_individually_hashes.empty() && mass_doom_entry_hashes.empty()) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(
+                       [](base::WeakPtr<SimpleBackendImpl> backend,
+                          CompletionOnceCallback callback) {
+                         if (backend) {
+                           std::move(callback).Run(net::OK);
+                         }
+                       },
+                       weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
+    return;
   }
 
+  const size_t barrier_count = to_doom_individually_hashes.size() +
+                               (mass_doom_entry_hashes.empty() ? 0 : 1);
   base::RepeatingCallback<void(int)> barrier_callback =
-      MakeBarrierCompletionCallback(to_doom_individually_hashes.size() + 1,
-                                    std::move(callback));
-  for (std::vector<uint64_t>::const_iterator
-           it = to_doom_individually_hashes.begin(),
-           end = to_doom_individually_hashes.end();
-       it != end; ++it) {
-    const int doom_result = DoomEntryFromHash(*it, barrier_callback);
+      MakeBarrierCompletionCallback(barrier_count, std::move(callback));
+  for (uint64_t entry_hash : to_doom_individually_hashes) {
+    const int doom_result = DoomEntryFromHash(entry_hash, barrier_callback);
     DCHECK_EQ(net::ERR_IO_PENDING, doom_result);
-    index_->Remove(*it);
+    index_->Remove(entry_hash);
+  }
+
+  if (mass_doom_entry_hashes.empty()) {
+    return;
+  }
+
+  scoped_refptr<SimplePostOperationWaiterTable> post_doom_waiting;
+  for (uint64_t entry_hash : mass_doom_entry_hashes) {
+    index_->Remove(entry_hash);
+    post_doom_waiting = OnDoomStart(entry_hash);
   }
 
   auto mass_doom = base::MakeRefCounted<MassDoom>(
-      std::move(*mass_doom_entry_hashes), weak_ptr_factory_.GetWeakPtr());
+      std::move(mass_doom_entry_hashes), weak_ptr_factory_.GetWeakPtr(),
+      std::move(post_doom_waiting), cleanup_tracker_);
+  mass_doom_entries_.reserve(mass_doom_entries_.size() +
+                             mass_doom->entry_hashes().size());
   for (uint64_t entry_hash : mass_doom->entry_hashes()) {
-    index_->Remove(entry_hash);
-    OnDoomStart(entry_hash);
-    mass_doom_entries_.emplace(entry_hash, mass_doom);
+    CHECK(mass_doom_entries_.emplace(entry_hash, mass_doom).second);
   }
 
   // We don't use priorities (i.e., `prioritized_task_runner_`) here because
@@ -471,9 +600,7 @@ void SimpleBackendImpl::DoomEntries(std::vector<uint64_t>* entry_hashes,
       FROM_HERE,
       base::BindOnce(&MassDoom::DeleteFiles, mass_doom, path_, GetCacheType(),
                      file_operations_factory_->CreateUnbound()),
-      base::BindOnce(&SimpleBackendImpl::DoomEntriesComplete,
-                     weak_ptr_factory_.GetWeakPtr(), mass_doom,
-                     barrier_callback));
+      base::BindOnce(&MassDoom::Complete, mass_doom, barrier_callback));
 }
 
 base::expected<int32_t, net::Error> SimpleBackendImpl::GetEntryCount(
@@ -631,13 +758,13 @@ std::vector<base::OnceClosure>* SimpleBackendImpl::FindPostDoom(
     return post_doom;
   }
   // The files are already deleted. If operations are queued, the current one
-  // has to go after them, so it can't run yet. OnMassDoomEntryDeleted() is on
-  // its way to run the queue, since those operations came through here first.
+  // has to go after them, so it can't run yet. OnEntryDeleted() is on its way
+  // to run the queue, since those operations came through here first.
   if (!post_doom->empty()) {
     return post_doom;
   }
-  mass_doom_entries_.erase(it);
-  post_doom_waiting_->OnOperationComplete(entry_hash);
+  scoped_refptr<MassDoom> mass_doom = it->second;
+  mass_doom->OnEntryDeleted(entry_hash);
   return nullptr;
 }
 
@@ -1068,48 +1195,6 @@ void SimpleBackendImpl::OnEntryOpenedFromHash(uint64_t hash,
                                               EntryResult result) {
   post_open_by_hash_waiting_->OnOperationComplete(hash);
   std::move(callback).Run(std::move(result));
-}
-
-void SimpleBackendImpl::OnMassDoomEntryDeleted(
-    scoped_refptr<MassDoom> mass_doom,
-    uint64_t entry_hash) {
-  // FindPostDoom() may have ended this doom already, and a later doom may own
-  // the entry by now.
-  auto it = mass_doom_entries_.find(entry_hash);
-  if (it == mass_doom_entries_.end() || it->second != mass_doom) {
-    return;
-  }
-  mass_doom_entries_.erase(it);
-
-  // Save `post_doom_waiting_` locally in case something invoked from us
-  // deletes `this`.
-  scoped_refptr<SimplePostOperationWaiterTable> post_doom_waiting =
-      post_doom_waiting_;
-  post_doom_waiting->OnOperationComplete(entry_hash);
-}
-
-void SimpleBackendImpl::DoomEntriesComplete(scoped_refptr<MassDoom> mass_doom,
-                                            CompletionOnceCallback callback,
-                                            int result) {
-  // Skip the entries whose doom ended early. Find the others before any waiter
-  // runs, since a waiter may delete `this`.
-  std::vector<uint64_t> entry_hashes;
-  for (uint64_t entry_hash : mass_doom->entry_hashes()) {
-    auto it = mass_doom_entries_.find(entry_hash);
-    if (it != mass_doom_entries_.end() && it->second == mass_doom) {
-      mass_doom_entries_.erase(it);
-      entry_hashes.push_back(entry_hash);
-    }
-  }
-
-  // Save `post_doom_waiting_` locally in case something invoked from us
-  // deletes `this`.
-  scoped_refptr<SimplePostOperationWaiterTable> post_doom_waiting =
-      post_doom_waiting_;
-  for (const uint64_t& entry_hash : entry_hashes) {
-    post_doom_waiting->OnOperationComplete(entry_hash);
-  }
-  std::move(callback).Run(result);
 }
 
 uint32_t SimpleBackendImpl::GetNewEntryPriority(

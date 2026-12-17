@@ -45,6 +45,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/simple_test_clock.h"
+#include "base/test/test_future.h"
 #include "base/threading/platform_thread.h"
 #include "base/threading/thread.h"
 #include "base/threading/thread_restrictions.h"
@@ -5387,6 +5388,7 @@ class GatedFileOperationsFactory
 
   std::unique_ptr<disk_cache::BackendFileOperations> Create(
       scoped_refptr<base::SequencedTaskRunner> task_runner) override {
+    last_created_task_runner_ = std::move(task_runner);
     return std::make_unique<GatedFileOperations>(gate_);
   }
   std::unique_ptr<disk_cache::UnboundBackendFileOperations> CreateUnbound()
@@ -5394,10 +5396,18 @@ class GatedFileOperationsFactory
     return std::make_unique<UnboundGatedFileOperations>(gate_);
   }
 
+  // Returns the task runner passed to the most recent Create() call (e.g., the
+  // index task runner after SimpleIndex::WriteToDisk()).
+  const scoped_refptr<base::SequencedTaskRunner>& last_created_task_runner()
+      const {
+    return last_created_task_runner_;
+  }
+
  private:
   ~GatedFileOperationsFactory() override = default;
 
   const scoped_refptr<FileDeletionGate> gate_;
+  scoped_refptr<base::SequencedTaskRunner> last_created_task_runner_;
 };
 
 }  // namespace
@@ -5408,11 +5418,34 @@ class DiskCacheSimpleMassDoomTest : public DiskCacheBackendTest {
  protected:
   static constexpr int kSize = 100;
 
+  void InitCacheWithCleanupTracker() {
+    ASSERT_NE(type_, net::DISK_CACHE);
+    SetBackendToTest(BackendToTest::kSimple);
+    ASSERT_TRUE(CleanupCacheDir());
+    TestBackendResultCompletionCallback cb;
+    disk_cache::BackendResult rv = disk_cache::CreateCacheBackend(
+        type_, net::CACHE_BACKEND_SIMPLE, simple_file_operations_factory_,
+        cache_path_, size_, disk_cache::ResetHandling::kNeverReset,
+        /*net_log=*/nullptr, /*cache_encryption_delegate=*/nullptr,
+        cb.callback());
+    rv = cb.GetResult(std::move(rv));
+    ASSERT_THAT(rv.net_error, IsOk());
+    ASSERT_FALSE(disk_cache::BackendCleanupTracker::TryCreate(
+        cache_path_, base::DoNothing()));
+    cache_ = std::move(rv.backend);
+    simple_cache_impl_ =
+        static_cast<disk_cache::SimpleBackendImpl*>(cache_.get());
+    net::TestCompletionCallback wait_for_index_cb;
+    simple_cache_impl_->index()->ExecuteWhenReady(wait_for_index_cb.callback());
+    ASSERT_THAT(wait_for_index_cb.WaitForResult(), IsOk());
+  }
+
   // Creates an entry with data for each of `keys`, then dooms them in one
   // batch, in that order. The batch stops before each of `held_keys` until
   // Resume() is called for it.
   void InitAndDoomEntries(const std::vector<std::string>& keys,
-                          const std::vector<std::string>& held_keys) {
+                          const std::vector<std::string>& held_keys,
+                          bool use_cleanup_tracker = false) {
     std::vector<std::string> held_file_names;
     for (const std::string& key : held_keys) {
       held_file_names.push_back(FirstFileName(key));
@@ -5420,8 +5453,12 @@ class DiskCacheSimpleMassDoomTest : public DiskCacheBackendTest {
     gate_ = base::MakeRefCounted<FileDeletionGate>(held_file_names);
     simple_file_operations_factory_ =
         base::MakeRefCounted<GatedFileOperationsFactory>(gate_);
-    SetBackendToTest(BackendToTest::kSimple);
-    InitCache();
+    if (use_cleanup_tracker) {
+      InitCacheWithCleanupTracker();
+    } else {
+      SetBackendToTest(BackendToTest::kSimple);
+      InitCache();
+    }
 
     std::vector<uint64_t> entry_hashes;
     for (const std::string& key : keys) {
@@ -5436,6 +5473,26 @@ class DiskCacheSimpleMassDoomTest : public DiskCacheBackendTest {
       return simple_cache_impl_->GetNumActiveEntriesForTesting() == 0;
     }));
     simple_cache_impl_->DoomEntries(&entry_hashes, doom_callback_.callback());
+  }
+
+  // Writes the index immediately and waits for the write (and its reply
+  // releasing BackendCleanupTracker) to finish on the index task runner. This
+  // works even while MassDoom is blocked on `gate_` (where
+  // ThreadPoolInstance::FlushForTesting() would deadlock) and ensures
+  // ~SimpleBackendImpl() won't post a shutdown WriteToDisk().
+  void FlushIndexWrite() {
+    simple_cache_impl_->index()->WriteToDisk(
+        disk_cache::SimpleIndex::INDEX_WRITE_REASON_IDLE);
+    const scoped_refptr<base::SequencedTaskRunner>& index_task_runner =
+        static_cast<GatedFileOperationsFactory*>(
+            simple_file_operations_factory_.get())
+            ->last_created_task_runner();
+    ASSERT_TRUE(index_task_runner);
+    base::test::TestFuture<void> index_write_done;
+    index_task_runner->PostTaskAndReply(FROM_HERE, base::DoNothing(),
+                                        index_write_done.GetCallback());
+    ASSERT_TRUE(index_write_done.Wait());
+    ASSERT_FALSE(simple_cache_impl_->index()->HasPendingWrite());
   }
 
   void WaitUntilHeld(const std::string& key) {
@@ -5660,10 +5717,13 @@ TEST_F(DiskCacheSimpleMassDoomTest, SecondBatchAfterEarlyRelease) {
   ExpectData("last");
 }
 
-// Destroying the backend mid-batch drops the operations waiting for it. The
-// batch still deletes every file.
+// Destroying the backend mid-batch cancels operations waiting for it once the
+// batch finishes, keeps BackendCleanupTracker alive until all files are
+// deleted, and still deletes every file.
 TEST_F(DiskCacheSimpleMassDoomTest, DestroyBackendMidBatch) {
-  InitAndDoomEntries({"first", "last"}, {"first"});
+  SetCacheType(net::GENERATED_BYTE_CODE_CACHE);
+  InitAndDoomEntries({"first", "last"}, {"first"},
+                     /*use_cleanup_tracker=*/true);
   WaitUntilHeld("first");
 
   bool doom_last_callback_destroyed = false;
@@ -5677,13 +5737,270 @@ TEST_F(DiskCacheSimpleMassDoomTest, DestroyBackendMidBatch) {
                     base::ScopedClosureRunner(base::BindLambdaForTesting(
                         [&]() { doom_last_callback_destroyed = true; })))));
 
+  FlushIndexWrite();
   ResetCaches();
-  EXPECT_TRUE(doom_last_callback_destroyed);
+
+  // No shutdown index write or active entry exists, so MassDoom is the sole
+  // holder of BackendCleanupTracker while "first" is held.
+  base::test::TestFuture<void> cleanup_future;
+  disk_cache::WaitForBackendCleanupForTesting(cache_path_,
+                                              cleanup_future.GetCallback());
+  EXPECT_FALSE(disk_cache::BackendCleanupTracker::TryCreate(cache_path_,
+                                                            base::DoNothing()));
+  EXPECT_FALSE(cleanup_future.IsReady());
+  EXPECT_FALSE(doom_last_callback_destroyed);
+
   Resume("first");
-  RunUntilIdle();
+  ASSERT_TRUE(cleanup_future.Wait());
+  EXPECT_TRUE(doom_last_callback_destroyed);
   EXPECT_FALSE(doom_callback_.have_result());
   EXPECT_FALSE(FirstFileExists("first"));
   EXPECT_FALSE(FirstFileExists("last"));
+}
+
+// Destroying the backend while an optimistically created entry is waiting on a
+// mass doom must still unblock the entry as soon as its files are deleted and
+// release BackendCleanupTracker once both the entry and the batch finish
+// (regression test for https://crbug.com/588682286).
+TEST_F(DiskCacheSimpleMassDoomTest, DestroyBackendWithOptimisticCreate) {
+  SetCacheType(net::GENERATED_BYTE_CODE_CACHE);
+  InitAndDoomEntries({"first", "second", "last"}, {"first", "second"},
+                     /*use_cleanup_tracker=*/true);
+  WaitUntilHeld("first");
+
+  EntryResult result =
+      cache_->CreateEntry("last", net::HIGHEST, base::DoNothing());
+  ASSERT_THAT(result.net_error(), IsOk());
+  disk_cache::Entry* entry = result.ReleaseEntry();
+
+  net::TestCompletionCallback write_callback;
+  EXPECT_EQ(net::ERR_IO_PENDING,
+            entry->WriteData(1, 0, buffer_.get(), kSize,
+                             write_callback.callback(), false));
+
+  ResetCaches();
+
+  base::test::TestFuture<void> cleanup_future;
+  disk_cache::WaitForBackendCleanupForTesting(cache_path_,
+                                              cleanup_future.GetCallback());
+
+  // Resuming "first" lets the worker delete the prioritized "last" entry and
+  // pause at "second". Even though the backend is destroyed, "last" is
+  // unblocked as soon as its files are deleted.
+  Resume("first");
+  EXPECT_EQ(kSize, write_callback.WaitForResult());
+  entry->Close();
+
+  WaitUntilHeld("second");
+  Resume("second");
+  ASSERT_TRUE(cleanup_future.Wait());
+  EXPECT_FALSE(doom_callback_.have_result());
+  EXPECT_FALSE(FirstFileExists("first"));
+  EXPECT_FALSE(FirstFileExists("second"));
+  EXPECT_TRUE(FirstFileExists("last"));
+
+  // Reopen the cache and verify the newly written data persisted.
+  simple_file_operations_factory_.reset();
+  DisableFirstCleanup();
+  InitCache();
+  ExpectData("last");
+}
+
+// Mirrors GeneratedCodeCache teardown: an optimistically created entry is
+// written and closed by the caller while still waiting on a mass doom, then the
+// backend is destroyed and teardown waits on WaitForBackendCleanupForTesting.
+TEST_F(DiskCacheSimpleMassDoomTest, DestroyBackendWithClosedOptimisticCreate) {
+  SetCacheType(net::GENERATED_BYTE_CODE_CACHE);
+  InitAndDoomEntries({"first", "last"}, {"first"},
+                     /*use_cleanup_tracker=*/true);
+  WaitUntilHeld("first");
+
+  EntryResult result =
+      cache_->OpenOrCreateEntry("last", net::LOW, base::DoNothing());
+  ASSERT_THAT(result.net_error(), IsOk());
+  disk_cache::ScopedEntryPtr entry(result.ReleaseEntry());
+  EXPECT_EQ(net::ERR_IO_PENDING,
+            entry->WriteData(1, 0, buffer_.get(), kSize, base::DoNothing(),
+                             /*truncate=*/true));
+  entry.reset();
+
+  ResetCaches();
+
+  base::test::TestFuture<void> cleanup_future;
+  disk_cache::WaitForBackendCleanupForTesting(cache_path_,
+                                              cleanup_future.GetCallback());
+
+  Resume("first");
+  ASSERT_TRUE(cleanup_future.Wait());
+
+  EXPECT_FALSE(doom_callback_.have_result());
+  EXPECT_FALSE(FirstFileExists("first"));
+  EXPECT_TRUE(FirstFileExists("last"));
+
+  simple_file_operations_factory_.reset();
+  DisableFirstCleanup();
+  InitCache();
+  ExpectData("last");
+}
+
+// Destroying the backend while an optimistically created entry (that was also
+// doomed before the prior mass doom completed) is still pending must still
+// unblock the entry, run its post-destruction doom, and release
+// BackendCleanupTracker.
+TEST_F(DiskCacheSimpleMassDoomTest,
+       DestroyBackendWithOptimisticCreateFollowedByDoom) {
+  SetCacheType(net::GENERATED_BYTE_CODE_CACHE);
+  InitAndDoomEntries({"first", "last"}, {"first"},
+                     /*use_cleanup_tracker=*/true);
+  WaitUntilHeld("first");
+
+  EntryResult result =
+      cache_->OpenOrCreateEntry("last", net::LOW, base::DoNothing());
+  ASSERT_THAT(result.net_error(), IsOk());
+  disk_cache::ScopedEntryPtr entry(result.ReleaseEntry());
+  EXPECT_EQ(net::ERR_IO_PENDING,
+            entry->WriteData(1, 0, buffer_.get(), kSize, base::DoNothing(),
+                             /*truncate=*/true));
+  entry->Doom();
+  entry.reset();
+
+  ResetCaches();
+
+  base::test::TestFuture<void> cleanup_future;
+  disk_cache::WaitForBackendCleanupForTesting(cache_path_,
+                                              cleanup_future.GetCallback());
+
+  Resume("first");
+  ASSERT_TRUE(cleanup_future.Wait());
+
+  EXPECT_FALSE(doom_callback_.have_result());
+  EXPECT_FALSE(FirstFileExists("first"));
+
+  // Reopen the cache and verify the doomed entry cannot be opened.
+  simple_file_operations_factory_.reset();
+  DisableFirstCleanup();
+  InitCache();
+  disk_cache::Entry* reopened = nullptr;
+  EXPECT_THAT(OpenEntry("last", &reopened), Not(IsOk()));
+}
+
+// A waiter that synchronously deletes the backend inside OnEntryDeleted()
+// cancels remaining waiters and the DoomEntries() callback without crashing,
+// while the batch still finishes deleting all files.
+TEST_F(DiskCacheSimpleMassDoomTest, WaiterDeletesBackendInOnEntryDeleted) {
+  SetCacheType(net::APP_CACHE);
+  InitAndDoomEntries({"first", "second", "third"}, {"first", "third"},
+                     /*use_cleanup_tracker=*/true);
+  WaitUntilHeld("first");
+
+  base::test::TestFuture<void> second_open_future;
+  EntryResult second_result =
+      cache_->OpenEntry("second", net::HIGHEST,
+                        base::BindLambdaForTesting([&](EntryResult result) {
+                          EXPECT_EQ(net::ERR_FAILED, result.net_error());
+                          ResetCaches();
+                          second_open_future.SetValue();
+                        }));
+  EXPECT_EQ(net::ERR_IO_PENDING, second_result.net_error());
+
+  bool third_open_destroyed = false;
+  EntryResult third_result = cache_->OpenEntry(
+      "third", net::HIGHEST,
+      base::BindOnce([](base::ScopedClosureRunner,
+                        EntryResult) { ADD_FAILURE() << "Should not run"; },
+                     base::ScopedClosureRunner(base::BindLambdaForTesting(
+                         [&]() { third_open_destroyed = true; }))));
+  EXPECT_EQ(net::ERR_IO_PENDING, third_result.net_error());
+
+  Resume("first");
+  ASSERT_TRUE(second_open_future.Wait());
+  WaitUntilHeld("third");
+
+  base::test::TestFuture<void> cleanup_future;
+  disk_cache::WaitForBackendCleanupForTesting(cache_path_,
+                                              cleanup_future.GetCallback());
+  Resume("third");
+  ASSERT_TRUE(cleanup_future.Wait());
+
+  EXPECT_TRUE(third_open_destroyed);
+  EXPECT_FALSE(doom_callback_.have_result());
+  EXPECT_FALSE(FirstFileExists("first"));
+  EXPECT_FALSE(FirstFileExists("second"));
+  EXPECT_FALSE(FirstFileExists("third"));
+}
+
+// DoomEntries() with an empty hash list completes asynchronously and cancels
+// its callback if the backend is destroyed first.
+TEST_F(DiskCacheSimpleMassDoomTest, DoomEntriesEmpty) {
+  SetCacheType(net::GENERATED_BYTE_CODE_CACHE);
+  InitCacheWithCleanupTracker();
+
+  std::vector<uint64_t> empty_hashes;
+  net::TestCompletionCallback cb;
+  simple_cache_impl_->DoomEntries(&empty_hashes, cb.callback());
+  EXPECT_FALSE(cb.have_result());
+  EXPECT_THAT(cb.WaitForResult(), IsOk());
+
+  empty_hashes.clear();
+  bool callback_destroyed = false;
+  simple_cache_impl_->DoomEntries(
+      &empty_hashes,
+      base::BindOnce([](base::ScopedClosureRunner,
+                        int) { ADD_FAILURE() << "Should not run"; },
+                     base::ScopedClosureRunner(base::BindLambdaForTesting(
+                         [&]() { callback_destroyed = true; }))));
+  ResetCaches();
+
+  base::test::TestFuture<void> fence;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE,
+                                                           fence.GetCallback());
+  ASSERT_TRUE(fence.Wait());
+  EXPECT_TRUE(callback_destroyed);
+}
+
+// DoomEntries() when every entry is active (so nothing enters MassDoom)
+// completes once all individual dooms finish and cancels its callback if the
+// backend is destroyed first.
+TEST_F(DiskCacheSimpleMassDoomTest, DoomEntriesAllIndividual) {
+  SetCacheType(net::GENERATED_BYTE_CODE_CACHE);
+  InitCacheWithCleanupTracker();
+
+  disk_cache::Entry* raw_entry1 = nullptr;
+  disk_cache::Entry* raw_entry2 = nullptr;
+  ASSERT_THAT(CreateEntry("first", &raw_entry1), IsOk());
+  ASSERT_THAT(CreateEntry("second", &raw_entry2), IsOk());
+  disk_cache::ScopedEntryPtr entry1(raw_entry1);
+  disk_cache::ScopedEntryPtr entry2(raw_entry2);
+
+  std::vector<uint64_t> entry_hashes = {
+      disk_cache::simple_util::GetEntryHashKey("first"),
+      disk_cache::simple_util::GetEntryHashKey("second")};
+  net::TestCompletionCallback doom_cb;
+  simple_cache_impl_->DoomEntries(&entry_hashes, doom_cb.callback());
+  EXPECT_THAT(doom_cb.WaitForResult(), IsOk());
+  entry1.reset();
+  entry2.reset();
+
+  disk_cache::Entry* raw_entry3 = nullptr;
+  ASSERT_THAT(CreateEntry("third", &raw_entry3), IsOk());
+  disk_cache::ScopedEntryPtr entry3(raw_entry3);
+  std::vector<uint64_t> third_hash = {
+      disk_cache::simple_util::GetEntryHashKey("third")};
+  bool third_doom_destroyed = false;
+  simple_cache_impl_->DoomEntries(
+      &third_hash,
+      base::BindOnce([](base::ScopedClosureRunner,
+                        int) { ADD_FAILURE() << "Should not run"; },
+                     base::ScopedClosureRunner(base::BindLambdaForTesting(
+                         [&]() { third_doom_destroyed = true; }))));
+  entry3.reset();
+  ResetCaches();
+
+  base::test::TestFuture<void> cleanup_future;
+  disk_cache::WaitForBackendCleanupForTesting(cache_path_,
+                                              cleanup_future.GetCallback());
+  ASSERT_TRUE(cleanup_future.Wait());
+  EXPECT_TRUE(third_doom_destroyed);
 }
 
 TEST_F(DiskCacheBackendTest, BlockFileDelayedWriteFailureRecovery) {

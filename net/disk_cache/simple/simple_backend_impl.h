@@ -103,7 +103,7 @@ class NET_EXPORT_PRIVATE SimpleBackendImpl final : public Backend,
   // run new operations for this |entry_hash| until the Doom is completed.
   //
   // The return value should be used to call OnOperationComplete.
-  scoped_refptr<SimplePostOperationWaiterTable> OnDoomStart(
+  [[nodiscard]] scoped_refptr<SimplePostOperationWaiterTable> OnDoomStart(
       uint64_t entry_hash);
 
   // SimpleIndexDelegate:
@@ -268,17 +268,6 @@ class NET_EXPORT_PRIVATE SimpleBackendImpl final : public Backend,
   void OnEntryOpenedFromHash(uint64_t hash,
                              EntryResultCallback callback,
                              EntryResult result);
-
-  // Called when `mass_doom` deleted the files of `entry_hash`, after
-  // FindPostDoom() asked it to delete them next.
-  void OnMassDoomEntryDeleted(scoped_refptr<MassDoom> mass_doom,
-                              uint64_t entry_hash);
-
-  // A callback thunk used by DoomEntries to clear the |entries_pending_doom_|
-  // after a mass doom.
-  void DoomEntriesComplete(scoped_refptr<MassDoom> mass_doom,
-                           CompletionOnceCallback callback,
-                           int result);
 
   // Calculates and returns a new entry's worker pool priority.
   uint32_t GetNewEntryPriority(net::RequestPriority request_priority);
