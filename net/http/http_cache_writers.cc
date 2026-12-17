@@ -9,11 +9,13 @@
 #include <utility>
 
 #include "base/byte_size.h"
+#include "base/check.h"
 #include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
+#include "base/memory/weak_ptr.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/pickle.h"
 #include "base/task/single_thread_task_runner.h"
@@ -117,20 +119,22 @@ bool HttpCache::Writers::StopCaching(bool keep_entry) {
 
   network_read_only_ = true;
 
-  // If compressed bytes have been written, the entry is corrupt (mixed
-  // uncompressed + compressed). Force doom regardless of keep_entry.
-  if (compressing_for_cache_ && compressor_ &&
-      compressor_->total_input_bytes() > 0) {
+  // If compression is active (including during finalization or the final
+  // metadata write, when `compressor_` has already been reset), the entry
+  // cannot be kept safely. Force doom regardless of `keep_entry`.
+  if (compressing_for_cache_) {
     keep_entry = false;
   }
+
+  // Clear compression state before notifying the cache, as restarting queued
+  // transactions may re-entrantly remove the active writer and destroy `this`.
+  compressor_.reset();
+  compressing_for_cache_ = false;
 
   if (!keep_entry) {
     should_keep_entry_ = false;
     cache_->WritersDoomEntryRestartTransactions(entry_.get());
   }
-
-  compressor_.reset();
-  compressing_for_cache_ = false;
 
   return true;
 }
@@ -200,7 +204,14 @@ void HttpCache::Writers::RemoveTransaction(Transaction* transaction,
     return;
   }
 
-  if (!success && ShouldTruncate()) {
+  if (compressing_for_cache_) {
+    // Normal compressed completion runs through
+    // `CompleteWritingAndNotifyTransactions()`. Removing the last writer while
+    // compression is still active means the zstd frame or its stream-0
+    // metadata was not finalized, so doom the entry instead of keeping it.
+    success = false;
+    should_keep_entry_ = false;
+  } else if (!success && ShouldTruncate()) {
     TruncateEntry();
   }
 
@@ -414,6 +425,7 @@ int HttpCache::Writers::DoLoop(int result) {
   DCHECK_NE(State::UNSET, next_state_);
   DCHECK_NE(State::NONE, next_state_);
 
+  base::WeakPtr<Writers> weak_this = weak_factory_.GetWeakPtr();
   int rv = result;
   do {
     State state = next_state_;
@@ -449,6 +461,11 @@ int HttpCache::Writers::DoLoop(int result) {
       case State::NONE:
         // Do Nothing.
         break;
+    }
+    if (!weak_this) {
+      // A synchronous restart callback inside `OnCacheWriteFailure()` destroyed
+      // `this` (and the active transaction). Return without touching members.
+      return rv;
     }
   } while (next_state_ != State::NONE && rv != ERR_IO_PENDING);
 
@@ -544,9 +561,11 @@ int HttpCache::Writers::DoCacheWriteData(int num_bytes) {
     last_disk_cache_access_start_time_ = base::TimeTicks::Now();
 
     // On the first data chunk, decide whether to compress.
-    // Require single writer to prevent parallel writer corruption.
+    // Require single writer and no prior concurrent stream-0 write to prevent
+    // parallel writer corruption or stream-0 races.
     if (current_size == 0 && !compressing_for_cache_ && !compressor_ &&
-        all_writers_.size() == 1 && ShouldCompressForCache()) {
+        !compression_blocked_ && all_writers_.size() == 1 &&
+        ShouldCompressForCache()) {
       InitCompression();
     }
 
@@ -573,13 +592,16 @@ int HttpCache::Writers::DoCacheWriteDataComplete(int result) {
       compressing_for_cache_ ? compressed_write_len_ : write_len_;
   if (result != expected_result) {
     next_state_ = State::NONE;
+    const int write_len = write_len_;
 
     // Note that it is possible for cache write to fail if the size of the file
     // exceeds the per-file limit.
     OnCacheWriteFailure();
 
-    // |active_transaction_| can continue reading from the network.
-    return write_len_;
+    // `active_transaction_` can continue reading from the network. Return the
+    // saved local `write_len` because `OnCacheWriteFailure()` may re-entrantly
+    // destroy `this`.
+    return write_len;
   }
 
   if (!last_disk_cache_access_start_time_.is_null() && active_transaction_ &&
@@ -649,8 +671,11 @@ void HttpCache::Writers::OnDataReceived(int result) {
 
     // Store the original encoded body size in the cached response info so
     // that future reads from cache can report the correct encodedBodySize
-    // for Resource Timing.
-    UpdateEncodedBodySizeInCacheEntry();
+    // for Resource Timing. Skip if caching was stopped or a concurrent
+    // non-writer already updated stream 0.
+    if (!network_read_only_ && !compression_blocked_) {
+      UpdateEncodedBodySizeInCacheEntry();
+    }
 
     CompleteWritingAndNotifyTransactions();
     return;
@@ -772,6 +797,11 @@ void HttpCache::Writers::InitCompression() {
     compressor_->set_max_uncompressed_size_for_testing(*max_size);  // IN-TEST
   }
   compressing_for_cache_ = true;
+}
+
+void HttpCache::Writers::BlockCompression() {
+  CHECK(!compressing_for_cache_);
+  compression_blocked_ = true;
 }
 
 bool HttpCache::Writers::CanJoin() const {
@@ -944,9 +974,11 @@ int HttpCache::Writers::DoCacheWriteCompressedMetadata() {
 int HttpCache::Writers::DoCacheWriteCompressedMetadataComplete(int result) {
   DCHECK(!all_writers_.empty());
 
-  if (result != metadata_buf_len_) {
-    // Metadata write failed. The body on disk is compressed but has no
-    // decompression marker - doom the entry to prevent serving raw zstd.
+  if (result != metadata_buf_len_ || network_read_only_) {
+    // Metadata write failed (doom to avoid serving a compressed body without
+    // matching metadata), or `StopCaching()` already doomed the entry and
+    // cleared `compressing_for_cache_` while the write was in flight (avoid
+    // completing with `success = true`).
     next_state_ = State::NONE;
     metadata_buf_.reset();
     should_keep_entry_ = false;
@@ -983,7 +1015,14 @@ void HttpCache::Writers::CompleteWritingAndNotifyTransactions() {
     for (auto it = all_writers_.begin(); it != all_writers_.end();) {
       it = EraseTransaction(it, ERR_CACHE_RACE);
     }
-    // success=false with should_keep_entry_=true causes
+    // If the entry was doomed mid-compression (e.g. by a concurrent 304),
+    // clear `should_keep_entry_` so `WritersDoneWritingToEntry()` routes
+    // through `ProcessEntryFailure()` and restarts queued
+    // `add_to_entry_queue_` transactions as well.
+    if (entry_->IsDoomed()) {
+      should_keep_entry_ = false;
+    }
+    // Otherwise, success=false with should_keep_entry_=true causes
     // WritersDoneWritingToEntry to call RestartHeadersPhaseTransactions,
     // which restarts done_headers_queue_ transactions via ERR_CACHE_RACE.
     SetCacheCallback(false, TransactionSet());
