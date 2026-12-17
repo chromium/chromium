@@ -374,6 +374,9 @@ class ExtensionManagement : public KeyedService,
   // avoid scanning the prefs repeatedly for entries that don't have a setting.
   absl::flat_hash_set<std::string> deferred_ids_;
 
+  // Whether agents are enabled by policy.
+  bool agents_enabled_ = true;
+
   // Similar to `settings_by_id_`, but contains the settings for a group of
   // extensions with same update URL. The update url itself is used as index
   // key for the map.

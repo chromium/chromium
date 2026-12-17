@@ -18,12 +18,14 @@
 #include "base/strings/stringprintf.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
+#include "base/version_info/channel.h"
 #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
 #include "chrome/browser/extensions/extension_management_internal.h"
 #include "chrome/browser/extensions/extension_management_test_util.h"
 #include "chrome/browser/extensions/external_policy_loader.h"
 #include "chrome/browser/extensions/low_trust_policy_install_block_manager.h"
 #include "chrome/browser/extensions/standard_management_policy_provider.h"
+#include "chrome/common/extensions/api/agent/agent_info.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/enterprise/browser/reporting/common_pref_names.h"
@@ -37,7 +39,9 @@
 #include "extensions/browser/pref_names.h"
 #include "extensions/browser/pref_types.h"
 #include "extensions/buildflags/buildflags.h"
+#include "extensions/common/extension_features.h"
 #include "extensions/common/extension_urls.h"
+#include "extensions/common/features/feature_channel.h"
 #include "extensions/common/manifest.h"
 #include "extensions/common/manifest_constants.h"
 #include "extensions/common/permissions/api_permission_set.h"
@@ -2095,6 +2099,64 @@ TEST_F(ExtensionManagementServiceTest,
   EXPECT_EQ(2, observer.count());
 
   extension_management_->RemoveObserver(&observer);
+}
+
+class ExtensionManagementAgentTest : public ExtensionManagementServiceTest {
+ protected:
+  scoped_refptr<const Extension> CreateAgentExtension(
+      const std::string& id,
+      const std::string& version = "1.0",
+      const std::string& update_url = kNonExistingUpdateUrl) {
+    base::DictValue manifest_dict;
+    manifest_dict.Set(manifest_keys::kName, "test agent");
+    manifest_dict.Set(manifest_keys::kVersion, version);
+    manifest_dict.Set(manifest_keys::kManifestVersion, 3);
+    manifest_dict.Set(manifest_keys::kUpdateURL, update_url);
+    manifest_dict.Set(manifest_keys::kAgent, base::DictValue());
+    std::u16string error;
+    scoped_refptr<const Extension> extension = Extension::Create(
+        base::FilePath(), ManifestLocation::kUnpacked, std::move(manifest_dict),
+        Extension::NO_FLAGS, id, &error);
+    CHECK(extension.get()) << error;
+    CHECK(AgentInfo::IsAgent(*extension));
+    return extension;
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_{extensions_features::kApiAgent};
+  ScopedCurrentChannel canary_channel_{version_info::Channel::CANARY};
+};
+
+TEST_F(ExtensionManagementAgentTest, AgentsDisabledBlocksOnlyAgents) {
+  scoped_refptr<const Extension> agent = CreateAgentExtension(kTargetExtension);
+  scoped_refptr<const Extension> extension = CreateExtension(
+      ManifestLocation::kUnpacked, "1.0", kTargetExtension2, kExampleUpdateUrl);
+  ASSERT_FALSE(AgentInfo::IsAgent(*extension));
+
+  EXPECT_EQ(ManagedInstallationMode::kAllowed,
+            extension_management_->GetInstallationMode(agent.get()));
+  EXPECT_EQ(ManagedInstallationMode::kAllowed,
+            extension_management_->GetInstallationMode(extension.get()));
+
+  // Unmanaged user pref must be ignored.
+  SetPref(false, pref_names::kThirdPartyAgentsEnabled, base::Value(false));
+  EXPECT_EQ(ManagedInstallationMode::kAllowed,
+            extension_management_->GetInstallationMode(agent.get()));
+
+  // Managed pref disables agents without affecting regular extensions.
+  SetPref(true, pref_names::kThirdPartyAgentsEnabled, base::Value(false));
+  EXPECT_EQ(ManagedInstallationMode::kBlocked,
+            extension_management_->GetInstallationMode(agent.get()));
+  EXPECT_EQ(ManagedInstallationMode::kBlocked,
+            extension_management_->GetConfiguredInstallationMode(*agent));
+  EXPECT_EQ(ManagedInstallationMode::kAllowed,
+            extension_management_->GetInstallationMode(extension.get()));
+  EXPECT_EQ(ManagedInstallationMode::kAllowed,
+            extension_management_->GetConfiguredInstallationMode(*extension));
+
+  // TODO(crbug.com/593554366): Also test the extension_id overloads of
+  // GetInstallationMode() & GetConfiguredInstallationMode() once they're
+  // agent-aware.
 }
 
 }  // namespace extensions

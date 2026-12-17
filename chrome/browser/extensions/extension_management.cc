@@ -41,6 +41,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_switches.h"
+#include "chrome/common/extensions/api/agent/agent_info.h"
 #include "chrome/common/extensions/extension_constants.h"
 #include "chrome/common/pref_names.h"
 #include "components/crx_file/id_util.h"
@@ -138,6 +139,8 @@ ExtensionManagement::ExtensionManagement(Profile* profile)
 
   pref_change_registrar_.Add(pref_names::kExtensionUnpublishedAvailability,
                              pref_change_callback);
+  pref_change_registrar_.Add(pref_names::kThirdPartyAgentsEnabled,
+                             pref_change_callback);
 
   // Note that both |global_settings_| and |default_settings_| will be null
   // before first call to Refresh(), so in order to resolve this, Refresh() must
@@ -188,6 +191,9 @@ bool ExtensionManagement::BlocklistedByDefault() const {
 
 ManagedInstallationMode ExtensionManagement::GetInstallationMode(
     const Extension* extension) {
+  if (!agents_enabled_ && AgentInfo::IsAgent(*extension)) {
+    return ManagedInstallationMode::kBlocked;
+  }
   const std::string* update_url =
       extension->manifest()->FindStringPath(manifest_keys::kUpdateURL);
   return GetInstallationMode(extension->id(),
@@ -197,6 +203,8 @@ ManagedInstallationMode ExtensionManagement::GetInstallationMode(
 ManagedInstallationMode ExtensionManagement::GetInstallationMode(
     const ExtensionId& extension_id,
     const std::string& update_url) {
+  // TODO(crbug.com/593554366): Check `agents_enabled_` so ID-only callers
+  // like CWS API see `kBlocked` for agents.
   ManagedInstallationMode mode =
       GetConfiguredInstallationMode(extension_id, update_url);
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
@@ -215,6 +223,9 @@ ManagedInstallationMode ExtensionManagement::GetInstallationMode(
 
 ManagedInstallationMode ExtensionManagement::GetConfiguredInstallationMode(
     const Extension& extension) {
+  if (!agents_enabled_ && AgentInfo::IsAgent(extension)) {
+    return ManagedInstallationMode::kBlocked;
+  }
   const std::string* update_url =
       extension.manifest()->FindStringPath(manifest_keys::kUpdateURL);
   return GetConfiguredInstallationMode(
@@ -224,6 +235,9 @@ ManagedInstallationMode ExtensionManagement::GetConfiguredInstallationMode(
 ManagedInstallationMode ExtensionManagement::GetConfiguredInstallationMode(
     const ExtensionId& extension_id,
     const std::string& update_url) {
+  // TODO(crbug.com/593554366): Check `agents_enabled_` so ID-only callers
+  // like CWS API see `kBlocked` for agents.
+
   // Check per-extension installation mode setting first.
   auto* setting = GetSettingsForId(extension_id);
   if (setting) {
@@ -764,6 +778,9 @@ void ExtensionManagement::Refresh() {
   const base::Value* unpublished_availability_pref =
       LoadPreference(pref_names::kExtensionUnpublishedAvailability,
                      /*force_managed=*/true, base::Value::Type::INTEGER);
+  const base::Value* agents_enabled_pref =
+      LoadPreference(pref_names::kThirdPartyAgentsEnabled,
+                     /*force_managed=*/true, base::Value::Type::BOOLEAN);
 
   // Reset all settings.
   global_settings_ = std::make_unique<internal::GlobalSettings>();
@@ -956,6 +973,9 @@ void ExtensionManagement::Refresh() {
       }
     }
   }
+
+  // Apply agent settings.
+  agents_enabled_ = agents_enabled_pref ? agents_enabled_pref->GetBool() : true;
 }
 
 bool ExtensionManagement::ParseById(const std::string& extension_id,
