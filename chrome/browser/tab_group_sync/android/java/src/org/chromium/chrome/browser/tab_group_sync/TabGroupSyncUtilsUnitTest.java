@@ -26,6 +26,7 @@ import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -52,7 +53,7 @@ public class TabGroupSyncUtilsUnitTest {
     private static final LocalTabGroupId LOCAL_TAB_GROUP_ID_1 = new LocalTabGroupId(TAB_GROUP_ID_1);
     private static final LocalTabGroupId LOCAL_TAB_GROUP_ID_2 = new LocalTabGroupId(TAB_GROUP_ID_2);
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Spy private TabGroupSyncService mTabGroupSyncService;
     @Mock private Profile mProfile;
@@ -63,7 +64,6 @@ public class TabGroupSyncUtilsUnitTest {
     @Before
     public void setUp() {
         mTabModel = spy(new MockTabModel(mProfile, null));
-        when(mTabModel.isIncognito()).thenReturn(false);
 
         mTab1 = mTabModel.addTab(TAB_ID_1);
         mTab2 = mTabModel.addTab(TAB_ID_2);
@@ -171,7 +171,5 @@ public class TabGroupSyncUtilsUnitTest {
         for (Tab tab : tabs) {
             tab.setTabGroupId(tabGroupId);
         }
-        when(mTabModel.getTabsInGroup(eq(tabGroupId))).thenReturn(tabs);
-        when(mTabModel.containsTabGroup(tabGroupId)).thenReturn(true);
     }
 }

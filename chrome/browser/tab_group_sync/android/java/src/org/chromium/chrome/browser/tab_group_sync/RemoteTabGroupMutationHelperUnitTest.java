@@ -22,6 +22,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -47,7 +48,7 @@ public class RemoteTabGroupMutationHelperUnitTest {
     private static final String TAB_TITLE_1 = "Tab Title";
     private static final GURL TAB_URL_1 = new GURL("https://google.com");
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
     private Tab mTab1;
     private Tab mTab2;
     @Mock private Profile mProfile;
@@ -58,10 +59,9 @@ public class RemoteTabGroupMutationHelperUnitTest {
     private RemoteTabGroupMutationHelper mRemoteMutationHelper;
     private @Captor ArgumentCaptor<SavedTabGroup> mSavedTabGroupCaptor;
 
-    private static Tab prepareTab(int tabId, TabGroupId tabGroupId) {
+    private static Tab prepareTab(int tabId) {
         Tab tab = mock(Tab.class);
         when(tab.getId()).thenReturn(tabId);
-        when(tab.getTabGroupId()).thenReturn(tabGroupId);
         when(tab.getUrl()).thenReturn(TAB_URL_1);
         when(tab.getTitle()).thenReturn(TAB_TITLE_1);
         return tab;
@@ -70,8 +70,8 @@ public class RemoteTabGroupMutationHelperUnitTest {
     @Before
     public void setUp() {
         mTabGroupSyncService = spy(new TestTabGroupSyncService());
-        mTab1 = prepareTab(TAB_ID_1, TAB_GROUP_ID_1);
-        mTab2 = prepareTab(TAB_ID_2, TAB_GROUP_ID_1);
+        mTab1 = prepareTab(TAB_ID_1);
+        mTab2 = prepareTab(TAB_ID_2);
 
         List<Tab> tabs = new ArrayList<>();
         tabs.add(mTab1);

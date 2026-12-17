@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.tab_group_sync;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
@@ -21,6 +22,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.HistogramWatcher;
@@ -42,7 +44,6 @@ import org.chromium.components.tab_group_sync.TriggerSource;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.url.GURL;
 
-import java.util.List;
 import java.util.function.Supplier;
 
 /** Unit tests for the {@link TabGroupSyncRemoteObserver}. */
@@ -54,7 +55,7 @@ public class TabGroupSyncRemoteObserverUnitTest {
     private static final LocalTabGroupId LOCAL_TAB_GROUP_ID_1 = new LocalTabGroupId(TAB_GROUP_ID_1);
     private static final LocalTabGroupId LOCAL_TAB_GROUP_ID_2 = new LocalTabGroupId(TAB_GROUP_ID_2);
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
     @Mock private Profile mProfile;
     private MockTabModel mTabModel;
     @Mock private TabGroupSyncService mTabGroupSyncService;
@@ -85,9 +86,7 @@ public class TabGroupSyncRemoteObserverUnitTest {
                         mIsActiveWindowSupplier);
         mEnabledLocalObservers = true;
 
-        when(mTabModel.containsTabGroup(TAB_GROUP_ID_1)).thenReturn(true);
-        when(mPrefService.getBoolean(eq(Pref.AUTO_OPEN_SYNCED_TAB_GROUPS))).thenReturn(true);
-        when(mIsActiveWindowSupplier.get()).thenReturn(true);
+        lenient().when(mIsActiveWindowSupplier.get()).thenReturn(true);
     }
 
     @After
@@ -100,11 +99,11 @@ public class TabGroupSyncRemoteObserverUnitTest {
         mTabModel.addTab(TAB_ID_1);
         Tab tab = mTabModel.getTabAt(0);
         tab.setTabGroupId(TAB_GROUP_ID_1);
-        when(mTabModel.getTabsInGroup(eq(TAB_GROUP_ID_1))).thenReturn(List.of(tab));
     }
 
     @Test
     public void testTabGroupAdded() {
+        when(mPrefService.getBoolean(eq(Pref.AUTO_OPEN_SYNCED_TAB_GROUPS))).thenReturn(true);
         SavedTabGroup savedTabGroup = TabGroupSyncTestUtils.createSavedTabGroup();
         mRemoteObserver.onTabGroupAdded(savedTabGroup, TriggerSource.REMOTE);
         verify(mLocalMutationHelper)
@@ -150,6 +149,7 @@ public class TabGroupSyncRemoteObserverUnitTest {
 
     @Test
     public void testTabGroupAdded_CreatesSharedTabGroupIfNotAlreadyOpen() {
+        when(mPrefService.getBoolean(eq(Pref.AUTO_OPEN_SYNCED_TAB_GROUPS))).thenReturn(true);
         SavedTabGroup savedTabGroup = TabGroupSyncTestUtils.createSavedTabGroup();
         savedTabGroup.collaborationId = "Collaboration1";
         mRemoteObserver.onTabGroupAdded(savedTabGroup, TriggerSource.REMOTE);
@@ -168,6 +168,7 @@ public class TabGroupSyncRemoteObserverUnitTest {
     @Test
     public void testTabGroupVisualsUpdated() {
         addOneTab();
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID_1)).thenReturn(true);
         SavedTabGroup savedTabGroup = TabGroupSyncTestUtils.createSavedTabGroup();
         savedTabGroup.localId = LOCAL_TAB_GROUP_ID_1;
         mRemoteObserver.onTabGroupUpdated(savedTabGroup, TriggerSource.REMOTE);
@@ -186,6 +187,7 @@ public class TabGroupSyncRemoteObserverUnitTest {
     @Test
     public void testTabGroupRemoved() {
         addOneTab();
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID_1)).thenReturn(true);
         HistogramWatcher histogramExpectation =
                 HistogramWatcher.newSingleRecordWatcher(
                         "TabGroups.CloseTabGroupsDeletedRemotely", 1);

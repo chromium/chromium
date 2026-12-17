@@ -10,6 +10,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import org.junit.Before;
@@ -19,6 +20,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.UserDataHost;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -30,7 +32,7 @@ import org.chromium.chrome.browser.tab.TabId;
 public class TabGroupSyncPendingReconciliationUnitTest {
     private static final @TabId int REPLACED_TAB_ID = 42;
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     private final UserDataHost mUserDataHost = new UserDataHost();
 
@@ -38,8 +40,8 @@ public class TabGroupSyncPendingReconciliationUnitTest {
 
     @Before
     public void setUp() {
-        when(mTab.getUserDataHost()).thenReturn(mUserDataHost);
-        when(mTab.isDestroyed()).thenReturn(false);
+        lenient().when(mTab.getUserDataHost()).thenReturn(mUserDataHost);
+        lenient().when(mTab.isDestroyed()).thenReturn(false);
     }
 
     @Test

@@ -16,9 +16,9 @@ import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
-import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.tab.Tab;
@@ -32,10 +32,9 @@ import org.chromium.url.Origin;
 @RunWith(BaseRobolectricTestRunner.class)
 public class TabCreationDelegateImplUnitTest {
     private static final GURL TEST_URL = new GURL("https://example.com");
-    private static final GURL TEST_URL2 = new GURL("https://example2.com");
     private static final String TEST_TITLE = "Some title";
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
     @Mock private Tab mTab1;
     @Mock private TabCreator mTabCreator;
     @Mock private NavigationTracker mNavigationTracker;
@@ -45,8 +44,6 @@ public class TabCreationDelegateImplUnitTest {
 
     @Before
     public void setUp() {
-        Mockito.doReturn(1).when(mTab1).getId();
-        Mockito.doReturn(TEST_URL2).when(mTab1).getUrl();
         Origin.setOpaqueOriginFactoryForTesting(() -> mOpaqueOrigin);
     }
 

@@ -23,6 +23,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.HistogramWatcher;
@@ -39,7 +40,6 @@ import org.chromium.components.tab_group_sync.LocalTabGroupId;
 import org.chromium.components.tab_group_sync.SavedTabGroup;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.components.tab_groups.TabGroupId;
-import org.chromium.url.GURL;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -47,13 +47,10 @@ import java.util.List;
 /** Unit tests for the {@link StartupHelper}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class StartupHelperUnitTest {
-    private static final int TAB_ID_1 = 5;
-    private static final int TAB_ID_2 = 6;
     private static final TabGroupId TAB_GROUP_ID_1 = TabGroupId.generateNew();
     private static final LocalTabGroupId LOCAL_TAB_GROUP_ID_1 = new LocalTabGroupId(TAB_GROUP_ID_1);
-    private static final String TAB_TITLE_1 = "Tab Title";
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
     @Mock private Profile mProfile;
     private MockTabModel mTabModel;
     private TabGroupSyncService mTabGroupSyncService;
@@ -64,35 +61,13 @@ public class StartupHelperUnitTest {
     private Tab mTab1;
     private Tab mTab2;
 
-    private static Tab prepareTab(int tabId, TabGroupId tabGroupId) {
-        Tab tab = mock(Tab.class);
-        when(tab.getId()).thenReturn(tabId);
-        when(tab.getTabGroupId()).thenReturn(tabGroupId);
-        when(tab.getUrl()).thenReturn(GURL.emptyGURL());
-        when(tab.getTitle()).thenReturn(TAB_TITLE_1);
-        when(tab.getTimestampMillis()).thenReturn(System.currentTimeMillis());
-        return tab;
-    }
-
     @Before
     public void setUp() {
         mTabGroupSyncService = spy(new TestTabGroupSyncService());
-        mTab1 = prepareTab(TAB_ID_1, TAB_GROUP_ID_1);
-        mTab2 = prepareTab(TAB_ID_2, TAB_GROUP_ID_1);
+        mTab1 = mock(Tab.class);
+        mTab2 = mock(Tab.class);
 
         mTabModel = spy(new MockTabModel(mProfile, null));
-
-        doAnswer(
-                        invocation -> {
-                            LocalTabGroupId groupId = invocation.getArgument(0);
-                            SavedTabGroup savedTabGroup = new SavedTabGroup();
-                            savedTabGroup.title = new String();
-                            savedTabGroup.localId = groupId;
-                            mTabGroupSyncService.addGroup(savedTabGroup);
-                            return null;
-                        })
-                .when(mRemoteMutationHelper)
-                .createRemoteTabGroup(any());
 
         mStartupHelper =
                 new StartupHelper(
@@ -102,10 +77,7 @@ public class StartupHelperUnitTest {
                         mRemoteMutationHelper,
                         mPrefService);
 
-        when(mTabModel.containsTabGroup(TAB_GROUP_ID_1)).thenReturn(true);
-
         when(mTabGroupSyncService.getDeletedGroupIds()).thenReturn(new ArrayList<>());
-        when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[0]);
         when(mPrefService.getBoolean(Pref.DID_SYNC_TAB_GROUPS_IN_LAST_SESSION)).thenReturn(true);
     }
 
@@ -118,18 +90,11 @@ public class StartupHelperUnitTest {
         SavedTabGroup savedTabGroup = TabGroupSyncTestUtils.createSavedTabGroup();
         savedTabGroup.savedTabs.remove(1);
         if (mappedLocalId != null) savedTabGroup.localId = new LocalTabGroupId(mappedLocalId);
-        String syncId = savedTabGroup.syncId;
-        when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[] {syncId});
         when(mTabGroupSyncService.getGroup(savedTabGroup.localId)).thenReturn(savedTabGroup);
         return savedTabGroup;
     }
 
     private void createLocalGroupWithTwoTabs() {
-        List<Tab> tabs = new ArrayList<>();
-        tabs.add(mTab1);
-        tabs.add(mTab2);
-        when(mTabModel.getTabsInGroup(TAB_GROUP_ID_1)).thenReturn(tabs);
-
         when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID_1);
         when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID_1);
         mTabModel.addTab(
@@ -142,6 +107,7 @@ public class StartupHelperUnitTest {
     @Test
     public void testDeletedGroupsAreClosedOnStartup() {
         // Setup one local group that was deleted from sync.
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID_1)).thenReturn(true);
         createLocalGroupWithTwoTabs();
         List<LocalTabGroupId> deletedIds = new ArrayList<>();
         deletedIds.add(LOCAL_TAB_GROUP_ID_1);
@@ -176,6 +142,17 @@ public class StartupHelperUnitTest {
 
     @Test
     public void testSaveUnsavedLocalGroupsForFirstTimeFeatureLaunch() {
+        doAnswer(
+                        invocation -> {
+                            LocalTabGroupId groupId = invocation.getArgument(0);
+                            SavedTabGroup savedTabGroup = new SavedTabGroup();
+                            savedTabGroup.title = new String();
+                            savedTabGroup.localId = groupId;
+                            mTabGroupSyncService.addGroup(savedTabGroup);
+                            return null;
+                        })
+                .when(mRemoteMutationHelper)
+                .createRemoteTabGroup(any());
         when(mPrefService.getBoolean(Pref.DID_SYNC_TAB_GROUPS_IN_LAST_SESSION)).thenReturn(false);
 
         // Setup one local group and no server group.
