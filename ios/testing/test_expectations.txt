@@ -662,7 +662,7 @@ crbug.com/591756664 [ iPhone ] PrivacySafeBrowsingTestCase/testEachSafeBrowsingO
 
 # Gardening suppression 2026-12-02
 crbug.com/592673095 [ iPhone Simulator ] AdaptiveToolbarBottomOmniboxTestCase/testNavigationButtons [ Pass Failure ]
-crbug.com/592652013 PageInfoSecurityTestCase/testSecurity [ Pass Failure ]
+crbug.com/592652013 [ Device ] PageInfoSecurityTestCase/testSecurity [ Pass Failure ]
 
 # Skipped on Simulator while fixing duplicate force request ping timeout (2026-12-07)
 crbug.com/593376685 [ Simulator ] SafeBrowsingTestCase/testClientSideDetectionForceRequest [ Skip ]
