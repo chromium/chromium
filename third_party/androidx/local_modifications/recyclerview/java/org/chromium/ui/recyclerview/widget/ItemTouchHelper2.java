@@ -343,6 +343,9 @@ public class ItemTouchHelper2 extends RecyclerView.ItemDecoration
                         // fall through
                         case MotionEvent.ACTION_UP:
                             if (!mExternalDragInProgress && mExternalDragItem == null) {
+                                if (action == MotionEvent.ACTION_UP && activePointerIndex >= 0) {
+                                    updateDxDy(event, mSelectedFlags, activePointerIndex);
+                                }
                                 select(null, ACTION_STATE_IDLE);
                             }
                             mActivePointerId = ACTIVE_POINTER_ID_NONE;
@@ -673,8 +676,14 @@ public class ItemTouchHelper2 extends RecyclerView.ItemDecoration
                     animationType = ANIMATION_TYPE_SWIPE_CANCEL;
                 }
                 getSelectedDxDy(mTmpPosition);
-                final float currentTranslateX = mTmpPosition[0];
-                final float currentTranslateY = mTmpPosition[1];
+                final float currentTranslateX =
+                        mTmpPosition[0] == targetTranslateX
+                                ? prevSelected.itemView.getTranslationX()
+                                : mTmpPosition[0];
+                final float currentTranslateY =
+                        mTmpPosition[1] == targetTranslateY
+                                ? prevSelected.itemView.getTranslationY()
+                                : mTmpPosition[1];
                 final RecoverAnimation rv =
                         new RecoverAnimation(
                                 prevSelected,
@@ -1354,6 +1363,11 @@ public class ItemTouchHelper2 extends RecyclerView.ItemDecoration
 
     private int checkHorizontalSwipe(ViewHolder viewHolder, int flags) {
         if ((flags & (LEFT | RIGHT)) != 0) {
+            // mDx is exactly 0 when there is no net movement in an allowed direction (reset to 0
+            // in checkSelectForSwipe and clamped to 0 for disallowed directions in updateDxDy).
+            if (mDx == 0f) {
+                return 0;
+            }
             final int dirFlag = mDx > 0 ? RIGHT : LEFT;
             if (mVelocityTracker != null && mActivePointerId > -1) {
                 mVelocityTracker.computeCurrentVelocity(
@@ -1382,6 +1396,9 @@ public class ItemTouchHelper2 extends RecyclerView.ItemDecoration
 
     private int checkVerticalSwipe(ViewHolder viewHolder, int flags) {
         if ((flags & (UP | DOWN)) != 0) {
+            if (mDy == 0f) {
+                return 0;
+            }
             final int dirFlag = mDy > 0 ? DOWN : UP;
             if (mVelocityTracker != null && mActivePointerId > -1) {
                 mVelocityTracker.computeCurrentVelocity(

@@ -5,6 +5,7 @@
 package org.chromium.ui.recyclerview.widget;
 
 import static androidx.recyclerview.widget.ItemTouchHelper.ACTION_STATE_DRAG;
+import static androidx.recyclerview.widget.ItemTouchHelper.ANIMATION_TYPE_SWIPE_CANCEL;
 import static androidx.recyclerview.widget.ItemTouchHelper.DOWN;
 import static androidx.recyclerview.widget.ItemTouchHelper.LEFT;
 import static androidx.recyclerview.widget.ItemTouchHelper.RIGHT;
@@ -16,8 +17,10 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
+import android.graphics.Canvas;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -345,5 +348,91 @@ public class ItemTouchHelper2UnitTest {
                 ((TestCallback) mCallback).mReboundNewHolder);
 
         mItemTouchHelper.onExternalDragStop(/* recoverItem= */ false);
+    }
+
+    @Test
+    public void testZeroDisplacementReleaseOnActionUpCancelsSwipe() {
+        setupHorizontalSwipe(400, mViewHolder);
+        int slop = ViewConfiguration.get(mRecyclerView.getContext()).getScaledTouchSlop();
+
+        // Start a leftward swipe so VelocityTracker reports leftward velocity, then release at the
+        // initial X on ACTION_UP. ACTION_UP must update mDx to 0 and zero displacement must cancel
+        // rather than defaulting dirFlag to LEFT.
+        assertFalse(touch(MotionEvent.ACTION_DOWN, 0L, 200f, 100f));
+        assertTrue(touch(MotionEvent.ACTION_MOVE, 5L, 200f - slop * 2.5f, 100f));
+        touch(MotionEvent.ACTION_MOVE, 10L, 200f - slop * 3f, 100f);
+        touch(MotionEvent.ACTION_UP, 15L, 200f, 100f);
+
+        assertEquals(0f, mItemTouchHelper.mDx, 0.01f);
+        assertEquals(
+                ANIMATION_TYPE_SWIPE_CANCEL,
+                mItemTouchHelper.mRecoverAnimations.get(0).mAnimationType);
+    }
+
+    @Test
+    public void testZeroDisplacementReleaseAnimatesFromDrawnTranslation() {
+        setupHorizontalSwipe(400, mViewHolder);
+        int slop = ViewConfiguration.get(mRecyclerView.getContext()).getScaledTouchSlop();
+        float movedDx = slop * 3f;
+
+        assertFalse(touch(MotionEvent.ACTION_DOWN, 0L, 200f, 100f));
+        assertTrue(touch(MotionEvent.ACTION_MOVE, 5L, 200f + slop * 2.5f, 100f));
+        touch(MotionEvent.ACTION_MOVE, 10L, 200f + movedDx, 100f);
+        mItemTouchHelper.onDraw(new Canvas(), mRecyclerView, new RecyclerView.State());
+        assertEquals(movedDx, mItemView.getTranslationX(), 0.01f);
+
+        // Release at the initial X so mDx updates to 0 while the view is still drawn at movedDx.
+        touch(MotionEvent.ACTION_UP, 15L, 200f, 100f);
+        mItemTouchHelper.mRecoverAnimations.get(0).setFraction(0.5f);
+        mItemTouchHelper.onDraw(new Canvas(), mRecyclerView, new RecyclerView.State());
+
+        // Recovery must animate partway from the drawn offset toward 0 rather than holding movedDx.
+        assertEquals(movedDx * 0.5f, mItemView.getTranslationX(), 0.01f);
+    }
+
+    private boolean touch(int action, long time, float x, float y) {
+        MotionEvent ev = MotionEvent.obtain(0L, time, action, x, y, 0);
+        boolean handled = mItemTouchHelper.mSelected != null;
+        if (handled) {
+            mItemTouchHelper.mOnItemTouchListener.onTouchEvent(mRecyclerView, ev);
+        } else {
+            handled =
+                    mItemTouchHelper.mOnItemTouchListener.onInterceptTouchEvent(mRecyclerView, ev);
+        }
+        ev.recycle();
+        return handled;
+    }
+
+    private void setupHorizontalSwipe(int itemWidth, TestViewHolder... holders) {
+        mRecyclerView.setItemAnimator(null);
+        for (TestViewHolder holder : holders) {
+            holder.itemView.setLayoutParams(new RecyclerView.LayoutParams(itemWidth, 200));
+        }
+        mRecyclerView.setAdapter(
+                new RecyclerView.Adapter<TestViewHolder>() {
+                    @Override
+                    public TestViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
+                        return holders[viewType];
+                    }
+
+                    @Override
+                    public void onBindViewHolder(TestViewHolder holder, int position) {}
+
+                    @Override
+                    public int getItemViewType(int position) {
+                        return position;
+                    }
+
+                    @Override
+                    public int getItemCount() {
+                        return holders.length;
+                    }
+                });
+        mRecyclerView.measure(
+                View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY));
+        mRecyclerView.layout(0, 0, 400, 800);
+        ((TestCallback) mCallback)
+                .setMovementFlags(ItemTouchHelper2.Callback.makeMovementFlags(0, LEFT | RIGHT));
     }
 }
