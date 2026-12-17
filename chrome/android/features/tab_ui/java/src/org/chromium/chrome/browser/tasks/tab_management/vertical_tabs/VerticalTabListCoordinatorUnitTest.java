@@ -2465,6 +2465,26 @@ public class VerticalTabListCoordinatorUnitTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.TAB_UI_DATA_VIRTUALIZATION)
+    public void testSingleTabDragOut_LastTabInGroupBlocked_IgnoresCurrentModel() {
+        Tab tab1 = prepareMockTab(mMockTab1, TAB_ID_1);
+        when(tab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        when(mTabModel.getTabById(TAB_ID_1)).thenReturn(tab1);
+        when(mTabModel.getTabCountForGroup(TabGroupId.fromRawToken(TAB_GROUP_ID))).thenReturn(1);
+        Tab staleTab = prepareMockTab(mMockTab2, TAB_ID_2);
+        when(mEmptyTabModel.getTabById(TAB_ID_1)).thenReturn(staleTab);
+        when(mEmptyTabModel.getTabCountForGroup(any())).thenReturn(2);
+
+        createCoordinator();
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mEmptyTabModel);
+        PropertyModel model = createTabPropertyModel();
+        model.set(TabProperties.TAB_ID, TAB_ID_1);
+
+        getOnDragOutListener().onDragOut(createViewHolder(model), /* dX= */ 100f, /* dY= */ 50f);
+        verify(mTabSwitcherDragHandler, never()).startTabDragAction(any(), any(), any(), any());
+    }
+
+    @Test
     public void testSingleTabDragOut_Success() {
         Tab tab1 = prepareMockTab(mMockTab1, TAB_ID_1);
         when(mTabModel.getTabById(TAB_ID_1)).thenReturn(tab1);
@@ -2532,6 +2552,40 @@ public class VerticalTabListCoordinatorUnitTest {
 
         delegateCaptor.getValue().handleDragStart(mCoordinator.getView(), 0f, 0f);
         verify(mTabModel).moveTab(TAB_ID_1, 2);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TAB_UI_DATA_VIRTUALIZATION)
+    public void testPinnedTabDragOut_MovesToEndOfPinnedTabs_IgnoresCurrentModel() {
+        prepareMockPinnedTab(mMockTab1, TAB_ID_1, 0);
+        prepareMockPinnedTab(mMockTab2, TAB_ID_2, 1);
+        prepareMockPinnedTab(mMockTab3, TAB_ID_3, 2);
+        setupMockTabModelWithTabs(List.of(mMockTab1, mMockTab2, mMockTab3), 0);
+        when(mTabModel.getPinnedTabsCount()).thenReturn(3);
+
+        createCoordinator();
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mEmptyTabModel);
+        PropertyModel model = createTabPropertyModel();
+        model.set(TabProperties.TAB_ID, TAB_ID_1);
+        model.set(TabProperties.IS_PINNED, true);
+
+        getPinnedOnDragOutListener()
+                .onDragOut(createViewHolder(model), /* dX= */ 100f, /* dY= */ 50f);
+        verify(mTabSwitcherDragHandler).startTabDragAction(any(), eq(mMockTab1), any(), any());
+
+        verify(mTabSwitcherDragHandler, atLeastOnce())
+                .setDragHandlerDelegate(mDragHandlerDelegateCaptor.capture());
+
+        DragHandlerDelegate delegate = mDragHandlerDelegateCaptor.getValue();
+        delegate.handleDragStart(mCoordinator.getView(), 0f, 0f);
+        verify(mTabModel).setIndex(1, TabSelectionType.FROM_DRAG);
+        verify(mTabModel).moveTab(TAB_ID_1, 2);
+        verify(mEmptyTabModel, never()).setIndex(anyInt(), anyInt());
+        verify(mEmptyTabModel, never()).moveTab(anyInt(), anyInt());
+
+        delegate.handleExternalDragEnd(
+                mCoordinator.getView(), 0f, 0f, /* isOSNewWindowDrop= */ false);
+        verify(mTabModel).setIndex(0, TabSelectionType.FROM_DRAG);
     }
 
     @Test
@@ -5319,6 +5373,48 @@ public class VerticalTabListCoordinatorUnitTest {
 
         delegate.handleDragLocation(mCoordinator.getView(), 50f, 150f);
         verify(mTabModel).setIndex(0, TabSelectionType.FROM_DRAG);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TAB_UI_DATA_VIRTUALIZATION)
+    public void testOriginatingDrag_GroupDragContainingSelectedTab_IgnoresCurrentModel() {
+        Tab tab1 = prepareMockTab(mMockTab1, TAB_ID_1);
+        Tab tab2 = prepareMockTab(mMockTab2, TAB_ID_2);
+        Tab tab3 = prepareMockTab(mMockTab3, TAB_ID_3);
+        setupMockTabGroup(TAB_GROUP_ID, List.of(tab1, tab2));
+        setupMockTabModelWithTabs(List.of(tab1, tab2, tab3), 0);
+        when(mTabModel.getRepresentativeTabList()).thenReturn(List.of(tab1, tab3));
+
+        createCoordinator();
+        layOutLists(/* mainHeight= */ 300, /* pinnedHeight= */ 100);
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mEmptyTabModel);
+        TabListRecyclerView mainRecyclerView =
+                mCoordinator.getView().findViewById(R.id.tab_list_recycler_view);
+        PropertyModel model = createTabPropertyModel();
+        model.set(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID);
+        model.set(TabProperties.IS_COLLAPSED, false);
+
+        getOnDragOutListener()
+                .onDragOut(
+                        createAttachedViewHolder(mainRecyclerView, UiType.TAB_GROUP, model),
+                        /* dX= */ 100f,
+                        /* dY= */ 50f);
+        verify(mTabSwitcherDragHandler)
+                .startGroupDragAction(
+                        any(), eq(TabGroupId.fromRawToken(TAB_GROUP_ID)), any(), any());
+
+        verify(mTabSwitcherDragHandler, atLeastOnce())
+                .setDragHandlerDelegate(mDragHandlerDelegateCaptor.capture());
+        DragHandlerDelegate delegate = mDragHandlerDelegateCaptor.getValue();
+
+        delegate.handleDragStart(mCoordinator.getView(), 50f, 150f);
+
+        delegate.handleDragLocation(mCoordinator.getView(), 50f, 50f);
+        verify(mTabModel).setIndex(2, TabSelectionType.FROM_DRAG);
+
+        delegate.handleDragLocation(mCoordinator.getView(), 50f, 150f);
+        verify(mTabModel).setIndex(0, TabSelectionType.FROM_DRAG);
+        verify(mEmptyTabModel, never()).setIndex(anyInt(), anyInt());
     }
 
     @Test

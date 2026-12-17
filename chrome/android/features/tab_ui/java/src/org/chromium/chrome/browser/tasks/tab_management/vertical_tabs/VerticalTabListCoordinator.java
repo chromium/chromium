@@ -1336,33 +1336,27 @@ public class VerticalTabListCoordinator {
                     PropertyModel model = simpleViewHolder.model;
                     if (model == null) return;
 
-                    TabModel tabModel = tabModelSelector.getCurrentModel();
-                    if (tabModel == null) return;
-
                     boolean isGroupHeader = TabProperties.isTabGroupHeader(model);
-                    @Nullable Tab tab = null;
                     @Nullable TabGroupId tabGroupId = null;
-                    @Nullable Tab firstGroupTab = null;
+                    List<Tab> draggedTabs;
                     if (isGroupHeader) {
                         tabGroupId =
                                 TabGroupId.fromRawToken(
                                         assumeNonNull(
                                                 model.get(TabProperties.TAB_GROUP_HEADER_ID)));
-                        List<Tab> groupTabs = tabModel.getTabsInGroup(tabGroupId);
-                        if (groupTabs.isEmpty()) return;
-                        firstGroupTab = groupTabs.get(0);
+                        draggedTabs = getTabsInGroup(tabGroupId);
+                        if (draggedTabs.isEmpty()) return;
                     } else {
                         int tabId = model.get(TabProperties.TAB_ID);
                         if (tabId == Tab.INVALID_TAB_ID) return;
 
-                        tab = tabModel.getTabById(tabId);
+                        Tab tab = getTabById(tabId);
                         if (tab == null) return;
 
                         // Do not allow dragging out the last tab in a group.
-                        // (To be handled when dragging out tab groups is enabled).
-                        if (tabModel.getTabCountForGroup(tab.getTabGroupId()) == 1) {
-                            return;
-                        }
+                        TabGroupId groupId = tab.getTabGroupId();
+                        if (groupId != null && getTabCountForGroup(groupId) == 1) return;
+                        draggedTabs = List.of(tab);
                     }
 
                     PointF startPoint = new PointF(mLastTouchPoint.x + dX, mLastTouchPoint.y + dY);
@@ -1376,15 +1370,17 @@ public class VerticalTabListCoordinator {
                                     mTabSwitcherDragHandler,
                                     mNonOriginatingDragHandlerDelegate,
                                     viewHolder,
-                                    model));
+                                    model,
+                                    draggedTabs));
 
                     initDragShadowView(viewHolder.itemView.getContext());
 
+                    Tab firstDraggedTab = draggedTabs.get(0);
                     boolean dragStarted;
                     if (isGroupHeader) {
                         if (mDragShadowView != null) {
                             mDragShadowView.prepareForGroupDrag(
-                                    assumeNonNull(firstGroupTab), viewHolder.itemView.getWidth());
+                                    firstDraggedTab, viewHolder.itemView.getWidth());
                         }
 
                         dragStarted =
@@ -1396,12 +1392,12 @@ public class VerticalTabListCoordinator {
                     } else {
                         if (mDragShadowView != null) {
                             mDragShadowView.prepareForTabDrag(
-                                    assumeNonNull(tab), viewHolder.itemView.getWidth());
+                                    firstDraggedTab, viewHolder.itemView.getWidth());
                         }
                         dragStarted =
                                 mTabSwitcherDragHandler.startTabDragAction(
                                         viewHolder.itemView,
-                                        assumeNonNull(tab),
+                                        firstDraggedTab,
                                         startPoint,
                                         mDragShadowView);
                     }
@@ -1789,30 +1785,16 @@ public class VerticalTabListCoordinator {
             TabSwitcherDragHandler dragHandler,
             DragHandlerDelegate nonOriginatingDelegate,
             RecyclerView.ViewHolder viewHolder,
-            @Nullable PropertyModel model) {
-        TabModel tabModel = mTabModelSelector.getCurrentModel();
-        List<Tab> draggedTabs = new ArrayList<>();
-        int originallySelectedTabId = Tab.INVALID_TAB_ID;
-        if (tabModel != null && model != null) {
-            if (TabProperties.isTabGroupHeader(model)) {
-                Token groupId = model.get(TabProperties.TAB_GROUP_HEADER_ID);
-                if (groupId != null) {
-                    draggedTabs.addAll(
-                            tabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)));
-                }
-            } else {
-                int tabId = model.get(TabProperties.TAB_ID);
-                Tab tab = tabModel.getTabById(tabId);
-                if (tab != null) {
-                    draggedTabs.add(tab);
-                }
-            }
-            Tab currentSelectedTab = TabModelUtils.getCurrentTab(tabModel);
-            if (currentSelectedTab != null && draggedTabs.contains(currentSelectedTab)) {
-                originallySelectedTabId = currentSelectedTab.getId();
-            }
-        }
-        final int selectedDraggedTabId = originallySelectedTabId;
+            PropertyModel model,
+            List<Tab> draggedTabs) {
+        assert !draggedTabs.isEmpty();
+        final Tab firstDraggedTab = draggedTabs.get(0);
+        final @Nullable TabModel tabModel = getTabModelForTabId(firstDraggedTab.getId());
+        Tab currentSelectedTab = getSelectedTab();
+        final int selectedDraggedTabId =
+                currentSelectedTab != null && draggedTabs.contains(currentSelectedTab)
+                        ? currentSelectedTab.getId()
+                        : Tab.INVALID_TAB_ID;
 
         // The list this drag did not come from. The region predicate is expressed relative to the
         // origin, because what it selects is where this delegate's ItemTouchHelper2 is the
@@ -1841,35 +1823,31 @@ public class VerticalTabListCoordinator {
              */
             private boolean mDragStartHandled;
 
+            private void selectTabIfNeeded(@Nullable Tab tab) {
+                if (tabModel == null || tab == null) return;
+                int index = tabModel.indexOf(tab);
+                if (index != TabModel.INVALID_TAB_INDEX && index != tabModel.index()) {
+                    tabModel.setIndex(index, TabSelectionType.FROM_DRAG);
+                }
+            }
+
             private void deselectDraggedTabIfNeeded() {
                 if (tabModel == null || selectedDraggedTabId == Tab.INVALID_TAB_ID) return;
                 if (tabModel.getCurrentTabSupplier() == null
                         || tabModel.getNextTabPolicySupplier() == null) {
                     return;
                 }
-                Tab nextTab =
+                selectTabIfNeeded(
                         NextTabSelectionUtil.getNextTabIfClosed(
                                 tabModel,
                                 /* modelDelegate= */ null,
                                 draggedTabs,
-                                /* uponExit= */ false);
-                if (nextTab != null) {
-                    int nextIndex = tabModel.indexOf(nextTab);
-                    if (nextIndex != TabModel.INVALID_TAB_INDEX && nextIndex != tabModel.index()) {
-                        tabModel.setIndex(nextIndex, TabSelectionType.FROM_DRAG);
-                    }
-                }
+                                /* uponExit= */ false));
             }
 
             private void reselectDraggedTabIfNeeded() {
                 if (tabModel == null || selectedDraggedTabId == Tab.INVALID_TAB_ID) return;
-                Tab tab = tabModel.getTabById(selectedDraggedTabId);
-                if (tab != null) {
-                    int index = tabModel.indexOf(tab);
-                    if (index != TabModel.INVALID_TAB_INDEX && index != tabModel.index()) {
-                        tabModel.setIndex(index, TabSelectionType.FROM_DRAG);
-                    }
-                }
+                selectTabIfNeeded(tabModel.getTabById(selectedDraggedTabId));
             }
 
             private boolean computeIsInsideOriginatingRegion(View view, float xPx, float yPx) {
@@ -1945,7 +1923,7 @@ public class VerticalTabListCoordinator {
             private void onExitOriginatingList() {
                 dragHandler.showDragShadow(recyclerView, true);
                 deselectDraggedTabIfNeeded();
-                moveDraggedPinnedTabToEndIfNeeded(model);
+                moveDraggedPinnedTabToEndIfNeeded(tabModel, model, firstDraggedTab);
                 // Keep a minimum height during external drag so a single-item list does not
                 // collapse to 0px.
                 updateSingleTabListMinHeight(model, /* useMinHeight= */ true);
@@ -1990,9 +1968,7 @@ public class VerticalTabListCoordinator {
         };
     }
 
-    private void updateSingleTabListMinHeight(@Nullable PropertyModel model, boolean useMinHeight) {
-        if (model == null) return;
-
+    private void updateSingleTabListMinHeight(PropertyModel model, boolean useMinHeight) {
         boolean isSinglePinned =
                 TabProperties.isPinnedTab(model) && mPinnedTabsModelList.size() <= 1;
         boolean isSingleRegular = !TabProperties.isPinnedTab(model) && mModelList.size() <= 1;
@@ -2008,25 +1984,53 @@ public class VerticalTabListCoordinator {
         recyclerView.setMinimumHeight(minHeight);
     }
 
-    private void moveDraggedPinnedTabToEndIfNeeded(@Nullable PropertyModel model) {
-        if (model == null || !TabProperties.isPinnedTab(model)) return;
-
-        int draggedTabId = model.get(TabProperties.TAB_ID);
-        if (draggedTabId == Tab.INVALID_TAB_ID) return;
-        TabModel tabModel = mTabModelSelector.getCurrentModel();
-        if (tabModel == null) return;
-
-        Tab tab = tabModel.getTabById(draggedTabId);
-        if (tab == null) return;
+    private void moveDraggedPinnedTabToEndIfNeeded(
+            @Nullable TabModel tabModel, PropertyModel model, Tab draggedTab) {
+        if (tabModel == null || !TabProperties.isPinnedTab(model)) return;
 
         int numPinned = tabModel.getPinnedTabsCount();
         if (numPinned <= 1) return;
 
-        int currentIndex = tabModel.indexOf(tab);
+        int currentIndex = tabModel.indexOf(draggedTab);
         int lastPinnedIndex = numPinned - 1;
         if (currentIndex != TabModel.INVALID_TAB_INDEX && currentIndex < lastPinnedIndex) {
-            tabModel.moveTab(draggedTabId, lastPinnedIndex);
+            tabModel.moveTab(draggedTab.getId(), lastPinnedIndex);
         }
+    }
+
+    // TODO(crbug.com/562590772): Inline once all surfaces use TabListDataProvider.
+    private List<Tab> getTabsInGroup(TabGroupId groupId) {
+        return mDataProvider != null
+                ? mDataProvider.getTabsInGroup(groupId)
+                : mTabModelSelector.getCurrentModel().getTabsInGroup(groupId);
+    }
+
+    // TODO(crbug.com/562590772): Inline once all surfaces use TabListDataProvider.
+    private @Nullable Tab getTabById(int tabId) {
+        return mDataProvider != null
+                ? mDataProvider.getTabById(tabId)
+                : mTabModelSelector.getCurrentModel().getTabById(tabId);
+    }
+
+    // TODO(crbug.com/562590772): Inline once all surfaces use TabListDataProvider.
+    private int getTabCountForGroup(TabGroupId groupId) {
+        return mDataProvider != null
+                ? mDataProvider.getTabCountForGroup(groupId)
+                : mTabModelSelector.getCurrentModel().getTabCountForGroup(groupId);
+    }
+
+    // TODO(crbug.com/562590772): Inline once all surfaces use TabListDataProvider.
+    private @Nullable TabModel getTabModelForTabId(int tabId) {
+        return mDataProvider != null
+                ? mDataProvider.getTabModelForTabId(tabId)
+                : mTabModelSelector.getCurrentModel();
+    }
+
+    // TODO(crbug.com/562590772): Inline once all surfaces use TabListDataProvider.
+    private @Nullable Tab getSelectedTab() {
+        return mDataProvider != null
+                ? mDataProvider.getSelectedTab()
+                : TabModelUtils.getCurrentTab(mTabModelSelector.getCurrentModel());
     }
 
     private @RailCollapseState int getRailCollapseState() {
