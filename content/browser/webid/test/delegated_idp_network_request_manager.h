@@ -34,6 +34,8 @@ class DelegatedIdpNetworkRequestManager : public MockIdpNetworkRequestManager {
       const DelegatedIdpNetworkRequestManager&) = delete;
 
   void FetchWellKnown(const GURL& provider,
+                      int brand_icon_ideal_size,
+                      int brand_icon_minimum_size,
                       FetchWellKnownCallback callback) override;
   void FetchConfig(const GURL& provider,
                    int idp_brand_icon_ideal_size,

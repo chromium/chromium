@@ -56,6 +56,7 @@ class MockEmailVerifier : public content::webid::EmailVerifier {
               CheckIfVerifiable,
               (const std::string&,
                std::optional<std::vector<std::string>>,
+               const BrandIconSize&,
                base::OnceClosure,
                IsVerifiableCallback),
               (override));
@@ -122,7 +123,10 @@ class EmailVerificationBrowserTest : public InProcessBrowserTest {
     }
 
    private:
-    EmailVerifierDelegate email_verifier_delegate_{this};
+    EmailVerifierDelegate email_verifier_delegate_{
+        this, base::BindRepeating([] {
+          return content::webid::EmailVerifier::BrandIconSize{40, 20};
+        })};
   };
 
  protected:
@@ -247,8 +251,8 @@ IN_PROC_BROWSER_TEST_F(EmailVerificationBrowserTest, FullFlowRendererStorage) {
   result.signing_alg = "RS256";
 
   EXPECT_CALL(*verifier_ptr, CheckIfVerifiable("test@example.com",
-                                               ExpectedAcceptedAlgs(), _, _))
-      .WillOnce(RunOnceCallback<3>(
+                                               ExpectedAcceptedAlgs(), _, _, _))
+      .WillOnce(RunOnceCallback<4>(
           result, blink::mojom::EmailVerificationRequestResult::kSuccess,
           base::Milliseconds(100)));
 
@@ -351,8 +355,8 @@ IN_PROC_BROWSER_TEST_F(EmailVerificationBrowserTest,
   testing::InSequence s;
 
   EXPECT_CALL(*verifier_ptr, CheckIfVerifiable("test@example.com",
-                                               ExpectedAcceptedAlgs(), _, _))
-      .WillOnce(RunOnceCallback<3>(
+                                               ExpectedAcceptedAlgs(), _, _, _))
+      .WillOnce(RunOnceCallback<4>(
           result1, blink::mojom::EmailVerificationRequestResult::kSuccess,
           base::Milliseconds(100)));
 
@@ -409,8 +413,8 @@ IN_PROC_BROWSER_TEST_F(EmailVerificationBrowserTest,
   base::RunLoop popup_run_loop2;
 
   EXPECT_CALL(*verifier_ptr, CheckIfVerifiable("other@example.com",
-                                               ExpectedAcceptedAlgs(), _, _))
-      .WillOnce(RunOnceCallback<3>(
+                                               ExpectedAcceptedAlgs(), _, _, _))
+      .WillOnce(RunOnceCallback<4>(
           result2, blink::mojom::EmailVerificationRequestResult::kSuccess,
           base::Milliseconds(100)));
 
@@ -487,8 +491,8 @@ IN_PROC_BROWSER_TEST_F(EmailVerificationBrowserTest, FullFlowAutocomplete) {
   result.signing_alg = "RS256";
 
   EXPECT_CALL(*verifier_ptr, CheckIfVerifiable("test@example.com",
-                                               ExpectedAcceptedAlgs(), _, _))
-      .WillOnce(RunOnceCallback<3>(
+                                               ExpectedAcceptedAlgs(), _, _, _))
+      .WillOnce(RunOnceCallback<4>(
           result, blink::mojom::EmailVerificationRequestResult::kSuccess,
           base::Milliseconds(100)));
 
@@ -590,8 +594,8 @@ IN_PROC_BROWSER_TEST_F(EmailVerificationBrowserTest,
   result.signing_alg = "RS256";
 
   EXPECT_CALL(*verifier_ptr, CheckIfVerifiable("test@example.com",
-                                               ExpectedAcceptedAlgs(), _, _))
-      .WillOnce(RunOnceCallback<3>(
+                                               ExpectedAcceptedAlgs(), _, _, _))
+      .WillOnce(RunOnceCallback<4>(
           result, blink::mojom::EmailVerificationRequestResult::kSuccess,
           base::Milliseconds(100)));
 
@@ -675,8 +679,8 @@ IN_PROC_BROWSER_TEST_F(EmailVerificationBrowserTest,
   result.signing_alg = "RS256";
 
   EXPECT_CALL(*verifier_ptr, CheckIfVerifiable("test@example.com",
-                                               ExpectedAcceptedAlgs(), _, _))
-      .WillOnce(RunOnceCallback<3>(
+                                               ExpectedAcceptedAlgs(), _, _, _))
+      .WillOnce(RunOnceCallback<4>(
           result, blink::mojom::EmailVerificationRequestResult::kSuccess,
           base::Milliseconds(100)));
 
@@ -744,8 +748,8 @@ IN_PROC_BROWSER_TEST_F(EmailVerificationBrowserTest,
   result.signing_alg = "RS256";
 
   EXPECT_CALL(*verifier_ptr, CheckIfVerifiable("test@example.com",
-                                               ExpectedAcceptedAlgs(), _, _))
-      .WillOnce(RunOnceCallback<3>(
+                                               ExpectedAcceptedAlgs(), _, _, _))
+      .WillOnce(RunOnceCallback<4>(
           result, blink::mojom::EmailVerificationRequestResult::kSuccess,
           base::Milliseconds(100)));
 

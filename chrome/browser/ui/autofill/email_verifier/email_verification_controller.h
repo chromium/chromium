@@ -15,6 +15,7 @@
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "components/autofill/core/browser/foundations/autofill_client.h"
+#include "content/public/browser/webid/email_verifier.h"
 #include "ui/gfx/geometry/rect_f.h"
 #include "url/gurl.h"
 #include "url/origin.h"
@@ -58,6 +59,11 @@ class EmailVerificationController {
   EmailVerificationController& operator=(const EmailVerificationController&) =
       delete;
   virtual ~EmailVerificationController();
+
+  // Returns the ideal and minimum issuer brand icon sizes (in pixels) for the
+  // permission UI on this platform. Defaults match the Desktop 20 DIP header
+  // icon (40 px ideal for 2x displays, 20 px minimum for 1x).
+  virtual content::webid::EmailVerifier::BrandIconSize GetBrandIconSize() const;
 
   // Shows the permission prompt popup anchored to the element bounds.
   // `issuer_logo` is the logo advertised by the issuer, or empty if it has

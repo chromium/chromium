@@ -66,6 +66,8 @@ class TestApiPermissionDelegate : public MockApiPermissionDelegate {
 class TestIdpNetworkRequestManager : public MockIdpNetworkRequestManager {
  public:
   void FetchWellKnown(const GURL& provider,
+                      int brand_icon_ideal_size,
+                      int brand_icon_minimum_size,
                       FetchWellKnownCallback callback) override {
     // Assume that the well-known file is not found for a registered IDP.
     IdpNetworkRequestManager::WellKnown well_known;
@@ -116,6 +118,8 @@ class NeverCompositedTestNetworkManager
     : public NiceMock<MockIdpNetworkRequestManager> {
  public:
   void FetchWellKnown(const GURL& provider,
+                      int brand_icon_ideal_size,
+                      int brand_icon_minimum_size,
                       FetchWellKnownCallback callback) override {
     IdpNetworkRequestManager::WellKnown well_known;
     well_known.provider_urls = {provider};

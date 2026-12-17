@@ -107,7 +107,11 @@ class EmailVerifierDelegate : public AutofillManager::Observer,
     virtual void OnFlowCompleted(const RequestMetrics& metrics) {}
   };
 
-  explicit EmailVerifierDelegate(AutofillClient* client);
+  using GetBrandIconSizeCallback =
+      base::RepeatingCallback<content::webid::EmailVerifier::BrandIconSize()>;
+
+  EmailVerifierDelegate(AutofillClient* client,
+                        GetBrandIconSizeCallback get_brand_icon_size_callback);
   EmailVerifierDelegate(const EmailVerifierDelegate&) = delete;
   EmailVerifierDelegate& operator=(const EmailVerifierDelegate&) = delete;
 
@@ -226,6 +230,7 @@ class EmailVerifierDelegate : public AutofillManager::Observer,
   MetricsObserver metrics_observer_;
 
   const raw_ref<AutofillClient> client_;
+  const GetBrandIconSizeCallback get_brand_icon_size_callback_;
   std::optional<EmailVerificationStrikeDatabase> email_verification_strike_db_;
   std::optional<EmailVerificationNotSignedInStrikeDatabase>
       email_verification_not_signed_in_strike_db_;

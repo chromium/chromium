@@ -137,6 +137,8 @@ class TestIdpNetworkRequestManager : public MockIdpNetworkRequestManager {
   ~TestIdpNetworkRequestManager() override = default;
 
   void FetchWellKnown(const GURL& provider,
+                      int brand_icon_ideal_size,
+                      int brand_icon_minimum_size,
                       FetchWellKnownCallback callback) override {
     has_fetched_well_known_ = true;
     FetchStatus fetch_status = {ParseStatus::kSuccess, net::HTTP_OK};

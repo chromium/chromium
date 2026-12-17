@@ -36,6 +36,11 @@ EmailVerificationController::EmailVerificationController(
 
 EmailVerificationController::~EmailVerificationController() = default;
 
+content::webid::EmailVerifier::BrandIconSize
+EmailVerificationController::GetBrandIconSize() const {
+  return {.ideal_size = 40, .minimum_size = 20};
+}
+
 void EmailVerificationController::ShowPopup(
     const gfx::RectF& element_bounds,
     const url::Origin& issuer_origin,

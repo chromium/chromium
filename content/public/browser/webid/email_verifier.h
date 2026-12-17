@@ -69,6 +69,17 @@ class EmailVerifier : public base::SupportsUserData::Data {
   // destroyed.
   ~EmailVerifier() override = default;
 
+  // Desired dimensions (in pixels) for the issuer brand icon selected from
+  // `.well-known/web-identity`'s `branding.icons`. If either dimension is
+  // non-positive (including the default `{0, 0}`), selecting and downloading
+  // an issuer logo is skipped.
+  struct BrandIconSize {
+    int ideal_size = 0;
+    int minimum_size = 0;
+
+    bool operator==(const BrandIconSize& other) const = default;
+  };
+
   // Phase 1: Pre-Prompt Validation
   // Performs a silent background check to determine if an email address can be
   // verified automatically. This triggers network discovery (DNS lookups and
@@ -81,6 +92,10 @@ class EmailVerifier : public base::SupportsUserData::Data {
   // Embedders MUST call this before showing a permission prompt to ensure
   // the browser only requests permission for flows it is confident it can
   // fulfill.
+  // `brand_icon_size` specifies the ideal and minimum dimensions (in pixels)
+  // for selecting the issuer's logo from `.well-known/web-identity`; if either
+  // dimension is non-positive (including the default `{0, 0}`), logo selection
+  // and download are skipped.
   // `on_dns_resolved_callback` may be null; if non-null, it is invoked
   // immediately after DNS TXT record lookup confirms the domain supports EVP,
   // before well-known and account metadata fetches begin.
@@ -98,6 +113,7 @@ class EmailVerifier : public base::SupportsUserData::Data {
   virtual void CheckIfVerifiable(
       const std::string& email,
       std::optional<std::vector<std::string>> relying_party_accepted_algs,
+      const BrandIconSize& brand_icon_size,
       base::OnceClosure on_dns_resolved_callback,
       IsVerifiableCallback callback) = 0;
 

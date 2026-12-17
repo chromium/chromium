@@ -272,6 +272,7 @@ EmailVerificationRequest::~EmailVerificationRequest() {
 void EmailVerificationRequest::CheckIfVerifiable(
     const std::string& email,
     std::optional<std::vector<std::string>> relying_party_accepted_algs,
+    const EmailVerifier::BrandIconSize& brand_icon_size,
     base::OnceClosure on_dns_resolved_callback,
     EmailVerifier::IsVerifiableCallback callback) {
   is_verifiable_start_time_ = base::TimeTicks::Now();
@@ -330,13 +331,14 @@ void EmailVerificationRequest::CheckIfVerifiable(
       hostname,
       base::BindOnce(&EmailVerificationRequest::OnDnsRequestComplete,
                      weak_ptr_factory_.GetWeakPtr(), email,
-                     std::move(effective_accepted_algs),
+                     std::move(effective_accepted_algs), brand_icon_size,
                      std::move(on_dns_resolved_callback), std::move(callback)));
 }
 
 void EmailVerificationRequest::OnDnsRequestComplete(
     const std::string& email,
     std::optional<std::vector<std::string>> relying_party_accepted_algs,
+    const EmailVerifier::BrandIconSize& brand_icon_size,
     base::OnceClosure on_dns_resolved_callback,
     EmailVerifier::IsVerifiableCallback callback,
     const std::optional<std::vector<std::string>>& text_records) {
@@ -444,7 +446,7 @@ void EmailVerificationRequest::OnDnsRequestComplete(
   }
 
   idp_network_manager_->FetchWellKnown(
-      issuer,
+      issuer, brand_icon_size.ideal_size, brand_icon_size.minimum_size,
       base::BindOnce(&EmailVerificationRequest::OnWebIdentityWellKnownFetched,
                      weak_ptr_factory_.GetWeakPtr(), std::move(issuer_origin),
                      std::move(barrier), std::move(accounts),

@@ -92,6 +92,8 @@ class TestIdpNetworkRequestManager : public MockIdpNetworkRequestManager {
   }
 
   void FetchWellKnown(const GURL& provider,
+                      int brand_icon_ideal_size,
+                      int brand_icon_minimum_size,
                       FetchWellKnownCallback callback) override {
     IdpNetworkRequestManager::WellKnown well_known;
     std::set<GURL> well_known_configs;

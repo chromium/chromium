@@ -126,8 +126,8 @@ TEST_F(IdentityCredentialSourceImplTest, SuccessfulFetching) {
   // Mock FetchWellKnown
   IdpNetworkRequestManager::WellKnown well_known;
   well_known.provider_urls = std::set<GURL>{config_url};
-  EXPECT_CALL(*network_manager_, FetchWellKnown(config_url, _))
-      .WillOnce(base::test::RunOnceCallback<1>(
+  EXPECT_CALL(*network_manager_, FetchWellKnown(config_url, _, _, _))
+      .WillOnce(base::test::RunOnceCallback<3>(
           FetchStatus{ParseStatus::kSuccess, 200}, well_known));
 
   // Mock FetchConfig
@@ -190,7 +190,7 @@ TEST_F(IdentityCredentialSourceImplTest, UserNotSignedInToIdP) {
       .WillOnce(Return(false));
 
   // Should NOT call FetchWellKnown or anything else.
-  EXPECT_CALL(*network_manager_, FetchWellKnown(_, _)).Times(0);
+  EXPECT_CALL(*network_manager_, FetchWellKnown).Times(0);
   EXPECT_CALL(*network_manager_, SendAccountsRequest(_, _, _)).Times(0);
 
   base::RunLoop run_loop;
@@ -220,8 +220,8 @@ TEST_F(IdentityCredentialSourceImplTest, FilterOutSignupAccount) {
   // Mock FetchWellKnown
   IdpNetworkRequestManager::WellKnown well_known;
   well_known.provider_urls = std::set<GURL>{config_url};
-  EXPECT_CALL(*network_manager_, FetchWellKnown(config_url, _))
-      .WillOnce(base::test::RunOnceCallback<1>(
+  EXPECT_CALL(*network_manager_, FetchWellKnown(config_url, _, _, _))
+      .WillOnce(base::test::RunOnceCallback<3>(
           FetchStatus{ParseStatus::kSuccess, 200}, well_known));
 
   // Mock FetchConfig
@@ -612,8 +612,9 @@ TEST_F(IdentityCredentialSourceImplTest,
 
   IdpNetworkRequestManager::WellKnown well_known;
   well_known.provider_urls = std::set<GURL>{config_url};
-  EXPECT_CALL(*subframe_network_manager_ptr, FetchWellKnown(config_url, _))
-      .WillOnce(base::test::RunOnceCallback<1>(
+  EXPECT_CALL(*subframe_network_manager_ptr,
+              FetchWellKnown(config_url, _, _, _))
+      .WillOnce(base::test::RunOnceCallback<3>(
           FetchStatus{ParseStatus::kSuccess, 200}, well_known));
 
   IdpNetworkRequestManager::Endpoints endpoints;

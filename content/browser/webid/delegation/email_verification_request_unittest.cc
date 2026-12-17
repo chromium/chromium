@@ -69,6 +69,11 @@ using testing::Return;
 using testing::StrictMock;
 using testing::WithArgs;
 
+constexpr EmailVerifier::BrandIconSize kDefaultBrandIconSize{
+    .ideal_size = 40,
+    .minimum_size = 20,
+};
+
 void VerifyMessageSignature(const net::HttpRequestHeaders& extra_headers,
                             const std::string& authority,
                             const std::string& path,
@@ -609,8 +614,8 @@ void EmailVerificationRequestTest::RunVerificationWithOptions(
 
   const GURL kAccountsEndpoint = GURL("https://issuer.example.com/accounts");
 
-  EXPECT_CALL(*mock_idp_network_manager, FetchWellKnown(kIssuerUrl, _))
-      .WillOnce(WithArgs<1>(
+  EXPECT_CALL(*mock_idp_network_manager, FetchWellKnown(kIssuerUrl, _, _, _))
+      .WillOnce(WithArgs<3>(
           [&](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             well_known.accounts = kAccountsEndpoint;
@@ -678,9 +683,9 @@ void EmailVerificationRequestTest::RunVerificationWithOptions(
                          base::TimeDelta>
       is_verifiable;
   base::test::TestFuture<void> on_dns_resolved;
-  email_verification_request.CheckIfVerifiable(kEmail, std::move(accepted_algs),
-                                               on_dns_resolved.GetCallback(),
-                                               is_verifiable.GetCallback());
+  email_verification_request.CheckIfVerifiable(
+      kEmail, std::move(accepted_algs), kDefaultBrandIconSize,
+      on_dns_resolved.GetCallback(), is_verifiable.GetCallback());
   auto issuer = is_verifiable.Get<0>();
   ASSERT_TRUE(issuer.has_value());
   EXPECT_EQ(issuer->signing_alg, expected_signature_key_alg);
@@ -775,8 +780,8 @@ TEST_F(EmailVerificationRequestTest, SuccessfulVerification) {
 
   const GURL kAccountsEndpoint = GURL("https://issuer.example.com/accounts");
 
-  EXPECT_CALL(*mock_idp_network_manager_, FetchWellKnown(kIssuerUrl, _))
-      .WillOnce(WithArgs<1>(
+  EXPECT_CALL(*mock_idp_network_manager_, FetchWellKnown(kIssuerUrl, _, _, _))
+      .WillOnce(WithArgs<3>(
           [&](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             well_known.accounts = kAccountsEndpoint;
@@ -852,9 +857,9 @@ TEST_F(EmailVerificationRequestTest, SuccessfulVerification) {
   base::test::TestFuture<void> on_dns_resolved;
   std::string nonce = kNonce;
   base::Time before = base::Time::Now();
-  email_verification_request_.CheckIfVerifiable(kEmail, std::nullopt,
-                                                on_dns_resolved.GetCallback(),
-                                                is_verifiable.GetCallback());
+  email_verification_request_.CheckIfVerifiable(
+      kEmail, std::nullopt, kDefaultBrandIconSize,
+      on_dns_resolved.GetCallback(), is_verifiable.GetCallback());
   EXPECT_TRUE(on_dns_resolved.IsReady());
   auto issuer = is_verifiable.Get<0>();
   ASSERT_TRUE(issuer.has_value());
@@ -1120,7 +1125,8 @@ TEST_F(EmailVerificationRequestTest, AcceptedAlgsRejectedPrePrompt) {
     base::test::TestFuture<std::optional<EmailVerifier::Result>,
                            EmailVerificationRequestResult, base::TimeDelta>
         is_verifiable;
-    request.CheckIfVerifiable(kEmail, unsupported_rp_algs, base::DoNothing(),
+    request.CheckIfVerifiable(kEmail, unsupported_rp_algs,
+                              kDefaultBrandIconSize, base::DoNothing(),
                               is_verifiable.GetCallback());
     EXPECT_FALSE(is_verifiable.Get<0>().has_value());
     EXPECT_EQ(
@@ -1161,8 +1167,8 @@ TEST_F(EmailVerificationRequestTest, AcceptedAlgsRejectedPrePrompt) {
               well_known.signing_alg_values_supported = test_case.issuer_algs;
               std::move(cb).Run(FetchStatus{ParseStatus::kSuccess}, well_known);
             }));
-    EXPECT_CALL(*mock_idp_ptr, FetchWellKnown(kIssuerUrl, _))
-        .WillOnce(WithArgs<1>(
+    EXPECT_CALL(*mock_idp_ptr, FetchWellKnown(kIssuerUrl, _, _, _))
+        .WillOnce(WithArgs<3>(
             [&](IdpNetworkRequestManager::FetchWellKnownCallback cb) {
               IdpNetworkRequestManager::WellKnown well_known;
               well_known.accounts = kAccountsEndpoint;
@@ -1191,8 +1197,8 @@ TEST_F(EmailVerificationRequestTest, AcceptedAlgsRejectedPrePrompt) {
     base::test::TestFuture<std::optional<EmailVerifier::Result>,
                            EmailVerificationRequestResult, base::TimeDelta>
         is_verifiable;
-    request.CheckIfVerifiable(kEmail, test_case.rp_algs, base::DoNothing(),
-                              is_verifiable.GetCallback());
+    request.CheckIfVerifiable(kEmail, test_case.rp_algs, kDefaultBrandIconSize,
+                              base::DoNothing(), is_verifiable.GetCallback());
     EXPECT_FALSE(is_verifiable.Get<0>().has_value());
     EXPECT_EQ(
         is_verifiable.Get<1>(),
@@ -1319,7 +1325,8 @@ TEST_F(EmailVerificationRequestTest,
     base::test::TestFuture<std::optional<EmailVerifier::Result>,
                            EmailVerificationRequestResult, base::TimeDelta>
         is_verifiable;
-    request.CheckIfVerifiable(kEmail, test_case.meta_algs, base::DoNothing(),
+    request.CheckIfVerifiable(kEmail, test_case.meta_algs,
+                              kDefaultBrandIconSize, base::DoNothing(),
                               is_verifiable.GetCallback());
     EXPECT_FALSE(is_verifiable.Get<0>().has_value());
     EXPECT_EQ(
@@ -1450,8 +1457,8 @@ TEST_F(EmailVerificationRequestTest, IssuerLogoIsDownloaded) {
                                     well_known);
           }));
 
-  EXPECT_CALL(*mock_idp_network_manager, FetchWellKnown(kIssuerUrl, _))
-      .WillOnce(WithArgs<1>(
+  EXPECT_CALL(*mock_idp_network_manager, FetchWellKnown(kIssuerUrl, 96, 32, _))
+      .WillOnce(WithArgs<3>(
           [&](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             well_known.accounts = kAccountsEndpoint;
@@ -1487,7 +1494,8 @@ TEST_F(EmailVerificationRequestTest, IssuerLogoIsDownloaded) {
                          base::TimeDelta>
       future;
   email_verification_request.CheckIfVerifiable(
-      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
+      kEmail, std::nullopt, EmailVerifier::BrandIconSize{96, 32},
+      base::DoNothing(), future.GetCallback());
   EXPECT_EQ(future.Get<1>(), EmailVerificationRequestResult::kSuccess);
   std::optional<EmailVerifier::Result> result = future.Get<0>();
   ASSERT_TRUE(result.has_value());
@@ -1539,8 +1547,8 @@ TEST_F(EmailVerificationRequestTest, IssuerLogoDownloadFailureIsIgnored) {
                                     well_known);
           }));
 
-  EXPECT_CALL(*mock_idp_network_manager, FetchWellKnown(kIssuerUrl, _))
-      .WillOnce(WithArgs<1>(
+  EXPECT_CALL(*mock_idp_network_manager, FetchWellKnown(kIssuerUrl, _, _, _))
+      .WillOnce(WithArgs<3>(
           [&](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             well_known.accounts = kAccountsEndpoint;
@@ -1576,7 +1584,8 @@ TEST_F(EmailVerificationRequestTest, IssuerLogoDownloadFailureIsIgnored) {
                          base::TimeDelta>
       future;
   email_verification_request.CheckIfVerifiable(
-      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
+      kEmail, std::nullopt, kDefaultBrandIconSize, base::DoNothing(),
+      future.GetCallback());
   EXPECT_EQ(future.Get<1>(), EmailVerificationRequestResult::kSuccess);
   std::optional<EmailVerifier::Result> result = future.Get<0>();
   ASSERT_TRUE(result.has_value());
@@ -1627,8 +1636,8 @@ TEST_F(EmailVerificationRequestTest, NoIssuerLogo) {
                                     well_known);
           }));
 
-  EXPECT_CALL(*mock_idp_network_manager, FetchWellKnown(kIssuerUrl, _))
-      .WillOnce(WithArgs<1>(
+  EXPECT_CALL(*mock_idp_network_manager, FetchWellKnown(kIssuerUrl, _, _, _))
+      .WillOnce(WithArgs<3>(
           [&](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             well_known.accounts = kAccountsEndpoint;
@@ -1659,7 +1668,8 @@ TEST_F(EmailVerificationRequestTest, NoIssuerLogo) {
                          base::TimeDelta>
       future;
   email_verification_request.CheckIfVerifiable(
-      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
+      kEmail, std::nullopt, kDefaultBrandIconSize, base::DoNothing(),
+      future.GetCallback());
   EXPECT_EQ(future.Get<1>(), EmailVerificationRequestResult::kSuccess);
   std::optional<EmailVerifier::Result> result = future.Get<0>();
   ASSERT_TRUE(result.has_value());
@@ -1715,8 +1725,8 @@ TEST_F(EmailVerificationRequestTest, IssuerLogoIsFetchedIfEmailDoesNotMatch) {
                                     well_known);
           }));
 
-  EXPECT_CALL(*mock_idp_network_manager, FetchWellKnown(kIssuerUrl, _))
-      .WillOnce(WithArgs<1>(
+  EXPECT_CALL(*mock_idp_network_manager, FetchWellKnown(kIssuerUrl, _, _, _))
+      .WillOnce(WithArgs<3>(
           [&](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             well_known.accounts = kAccountsEndpoint;
@@ -1754,7 +1764,8 @@ TEST_F(EmailVerificationRequestTest, IssuerLogoIsFetchedIfEmailDoesNotMatch) {
                          base::TimeDelta>
       future;
   email_verification_request.CheckIfVerifiable(
-      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
+      kEmail, std::nullopt, kDefaultBrandIconSize, base::DoNothing(),
+      future.GetCallback());
   // The email is not verifiable, so no result, and no logo, is returned.
   EXPECT_FALSE(future.Get<0>().has_value());
   EXPECT_EQ(future.Get<1>(), EmailVerificationRequestResult::kUserLoggedOut);
@@ -1815,7 +1826,8 @@ TEST_F(EmailVerificationRequestTest,
                          base::TimeDelta>
       future;
   email_verification_request.CheckIfVerifiable(
-      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
+      kEmail, std::nullopt, kDefaultBrandIconSize, base::DoNothing(),
+      future.GetCallback());
   EXPECT_FALSE(future.Get<0>().has_value());
   EXPECT_EQ(future.Get<1>(), EmailVerificationRequestResult::kUserLoggedOut);
 }
@@ -1863,8 +1875,8 @@ TEST_F(EmailVerificationRequestTest,
                                     well_known);
           }));
 
-  EXPECT_CALL(*mock_idp_network_manager, FetchWellKnown(kIssuerUrl, _))
-      .WillOnce(WithArgs<1>(
+  EXPECT_CALL(*mock_idp_network_manager, FetchWellKnown(kIssuerUrl, _, _, _))
+      .WillOnce(WithArgs<3>(
           [](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             well_known.brand_icon_url =
@@ -1881,7 +1893,8 @@ TEST_F(EmailVerificationRequestTest,
                          base::TimeDelta>
       future;
   email_verification_request.CheckIfVerifiable(
-      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
+      kEmail, std::nullopt, kDefaultBrandIconSize, base::DoNothing(),
+      future.GetCallback());
   EXPECT_FALSE(future.Get<0>().has_value());
   EXPECT_EQ(future.Get<1>(),
             EmailVerificationRequestResult::kWellKnownMissingAccountsEndpoint);
@@ -1930,8 +1943,8 @@ TEST_F(EmailVerificationRequestTest,
                                     well_known);
           }));
 
-  EXPECT_CALL(*mock_idp_network_manager, FetchWellKnown(kIssuerUrl, _))
-      .WillOnce(WithArgs<1>(
+  EXPECT_CALL(*mock_idp_network_manager, FetchWellKnown(kIssuerUrl, _, _, _))
+      .WillOnce(WithArgs<3>(
           [](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             well_known.accounts = GURL("https://other.example.com/accounts");
@@ -1949,7 +1962,8 @@ TEST_F(EmailVerificationRequestTest,
                          base::TimeDelta>
       future;
   email_verification_request.CheckIfVerifiable(
-      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
+      kEmail, std::nullopt, kDefaultBrandIconSize, base::DoNothing(),
+      future.GetCallback());
   EXPECT_FALSE(future.Get<0>().has_value());
   EXPECT_EQ(
       future.Get<1>(),
@@ -2023,8 +2037,8 @@ TEST_F(EmailVerificationRequestTest, CaseInsensitiveEmailMatch) {
 
   const GURL kAccountsEndpoint = GURL("https://issuer.example.com/accounts");
 
-  EXPECT_CALL(*mock_idp_network_manager_, FetchWellKnown(kIssuerUrl, _))
-      .WillOnce(WithArgs<1>(
+  EXPECT_CALL(*mock_idp_network_manager_, FetchWellKnown(kIssuerUrl, _, _, _))
+      .WillOnce(WithArgs<3>(
           [&](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             well_known.accounts = kAccountsEndpoint;
@@ -2097,7 +2111,8 @@ TEST_F(EmailVerificationRequestTest, CaseInsensitiveEmailMatch) {
                          base::TimeDelta>
       future;
   email_verification_request_.CheckIfVerifiable(
-      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
+      kEmail, std::nullopt, kDefaultBrandIconSize, base::DoNothing(),
+      future.GetCallback());
   std::optional<EmailVerifier::Result> result = future.Get<0>();
   ASSERT_TRUE(result.has_value());
   EXPECT_EQ(result->issuer_origin,
@@ -2155,8 +2170,8 @@ TEST_F(EmailVerificationRequestTest, CrossOriginIssuanceEndpointRejected) {
 
   const GURL kAccountsEndpoint = GURL("https://issuer.example.com/accounts");
 
-  EXPECT_CALL(*mock_idp_network_manager_, FetchWellKnown(kIssuerUrl, _))
-      .WillOnce(WithArgs<1>(
+  EXPECT_CALL(*mock_idp_network_manager_, FetchWellKnown(kIssuerUrl, _, _, _))
+      .WillOnce(WithArgs<3>(
           [&](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             well_known.accounts = kAccountsEndpoint;
@@ -2188,7 +2203,8 @@ TEST_F(EmailVerificationRequestTest, CrossOriginIssuanceEndpointRejected) {
                          base::TimeDelta>
       future;
   email_verification_request_.CheckIfVerifiable(
-      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
+      kEmail, std::nullopt, kDefaultBrandIconSize, base::DoNothing(),
+      future.GetCallback());
   EXPECT_FALSE(future.Get<0>().has_value());
   histogram_tester.ExpectUniqueSample(
       "Blink.Evp.Status.IsVerifiable",
@@ -2241,8 +2257,8 @@ TEST_F(EmailVerificationRequestTest, UserLoggedOut) {
                                     well_known);
           }));
 
-  EXPECT_CALL(*mock_idp_network_manager_, FetchWellKnown(kIssuerUrl, _))
-      .WillOnce(WithArgs<1>(
+  EXPECT_CALL(*mock_idp_network_manager_, FetchWellKnown(kIssuerUrl, _, _, _))
+      .WillOnce(WithArgs<3>(
           [&](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             well_known.accounts = kAccountsEndpoint;
@@ -2273,7 +2289,8 @@ TEST_F(EmailVerificationRequestTest, UserLoggedOut) {
                          base::TimeDelta>
       future;
   email_verification_request_.CheckIfVerifiable(
-      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
+      kEmail, std::nullopt, kDefaultBrandIconSize, base::DoNothing(),
+      future.GetCallback());
   EXPECT_FALSE(future.Get<0>().has_value());
 
   histogram_tester.ExpectUniqueSample(
@@ -2326,8 +2343,8 @@ TEST_F(EmailVerificationRequestTest, AccountsListEmpty) {
                                     well_known);
           }));
 
-  EXPECT_CALL(*mock_idp_network_manager_, FetchWellKnown(kIssuerUrl, _))
-      .WillOnce(WithArgs<1>(
+  EXPECT_CALL(*mock_idp_network_manager_, FetchWellKnown(kIssuerUrl, _, _, _))
+      .WillOnce(WithArgs<3>(
           [&](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             well_known.accounts = kAccountsEndpoint;
@@ -2352,7 +2369,8 @@ TEST_F(EmailVerificationRequestTest, AccountsListEmpty) {
                          base::TimeDelta>
       future;
   email_verification_request_.CheckIfVerifiable(
-      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
+      kEmail, std::nullopt, kDefaultBrandIconSize, base::DoNothing(),
+      future.GetCallback());
   EXPECT_FALSE(future.Get<0>().has_value());
 
   histogram_tester.ExpectUniqueSample(
@@ -2407,8 +2425,8 @@ TEST_F(EmailVerificationRequestTest, UnsupportedSigningAlgorithm) {
                                     well_known);
           }));
 
-  EXPECT_CALL(*mock_idp_network_manager_, FetchWellKnown(kIssuerUrl, _))
-      .WillOnce(WithArgs<1>(
+  EXPECT_CALL(*mock_idp_network_manager_, FetchWellKnown(kIssuerUrl, _, _, _))
+      .WillOnce(WithArgs<3>(
           [&](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             well_known.accounts = kAccountsEndpoint;
@@ -2439,7 +2457,8 @@ TEST_F(EmailVerificationRequestTest, UnsupportedSigningAlgorithm) {
                          base::TimeDelta>
       is_verifiable;
   email_verification_request_.CheckIfVerifiable(
-      kEmail, std::nullopt, base::DoNothing(), is_verifiable.GetCallback());
+      kEmail, std::nullopt, kDefaultBrandIconSize, base::DoNothing(),
+      is_verifiable.GetCallback());
   EXPECT_FALSE(is_verifiable.Get<0>().has_value());
   EXPECT_EQ(
       is_verifiable.Get<1>(),
@@ -2518,8 +2537,8 @@ TEST_F(EmailVerificationRequestTest,
                                     well_known);
           }));
 
-  EXPECT_CALL(*mock_idp_network_manager, FetchWellKnown(kIssuerUrl, _))
-      .WillOnce(WithArgs<1>(
+  EXPECT_CALL(*mock_idp_network_manager, FetchWellKnown(kIssuerUrl, _, _, _))
+      .WillOnce(WithArgs<3>(
           [&](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             well_known.accounts = kAccountsEndpoint;
@@ -2548,7 +2567,8 @@ TEST_F(EmailVerificationRequestTest,
                          base::TimeDelta>
       is_verifiable;
   email_verification_request.CheckIfVerifiable(
-      kEmail, std::nullopt, base::DoNothing(), is_verifiable.GetCallback());
+      kEmail, std::nullopt, kDefaultBrandIconSize, base::DoNothing(),
+      is_verifiable.GetCallback());
   EXPECT_FALSE(is_verifiable.Get<0>().has_value());
   EXPECT_EQ(
       is_verifiable.Get<1>(),
@@ -2602,8 +2622,8 @@ TEST_F(EmailVerificationRequestTest, MissingSigningAlgValuesSupported) {
                                     well_known);
           }));
 
-  EXPECT_CALL(*mock_idp_network_manager_, FetchWellKnown(kIssuerUrl, _))
-      .WillOnce(WithArgs<1>(
+  EXPECT_CALL(*mock_idp_network_manager_, FetchWellKnown(kIssuerUrl, _, _, _))
+      .WillOnce(WithArgs<3>(
           [&](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             well_known.accounts = kAccountsEndpoint;
@@ -2634,7 +2654,8 @@ TEST_F(EmailVerificationRequestTest, MissingSigningAlgValuesSupported) {
                          base::TimeDelta>
       is_verifiable;
   email_verification_request_.CheckIfVerifiable(
-      kEmail, std::nullopt, base::DoNothing(), is_verifiable.GetCallback());
+      kEmail, std::nullopt, kDefaultBrandIconSize, base::DoNothing(),
+      is_verifiable.GetCallback());
   EXPECT_FALSE(is_verifiable.Get<0>().has_value());
   EXPECT_EQ(
       is_verifiable.Get<1>(),
@@ -2707,8 +2728,8 @@ TEST_F(EmailVerificationRequestTest, WebIdentityWellKnownHttpNotFound) {
           }));
 
   // Task 2 FAILS!
-  EXPECT_CALL(*mock_idp_network_manager_, FetchWellKnown(kIssuerUrl, _))
-      .WillOnce(WithArgs<1>(
+  EXPECT_CALL(*mock_idp_network_manager_, FetchWellKnown(kIssuerUrl, _, _, _))
+      .WillOnce(WithArgs<3>(
           [&](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             std::move(callback).Run(
                 FetchStatus{ParseStatus::kHttpNotFoundError},
@@ -2723,7 +2744,8 @@ TEST_F(EmailVerificationRequestTest, WebIdentityWellKnownHttpNotFound) {
                          base::TimeDelta>
       future;
   email_verification_request_.CheckIfVerifiable(
-      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
+      kEmail, std::nullopt, kDefaultBrandIconSize, base::DoNothing(),
+      future.GetCallback());
   EXPECT_FALSE(future.Get<0>().has_value());
 
   histogram_tester.ExpectUniqueSample(
@@ -2763,7 +2785,8 @@ TEST_F(EmailVerificationRequestTest, OpaqueOriginRejected) {
                          base::TimeDelta>
       future;
   email_verification_request_.CheckIfVerifiable(
-      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
+      kEmail, std::nullopt, kDefaultBrandIconSize, base::DoNothing(),
+      future.GetCallback());
   EXPECT_FALSE(future.Get<0>().has_value());
   histogram_tester.ExpectUniqueSample(
       "Blink.Evp.Status.IsVerifiable",
@@ -2801,7 +2824,8 @@ TEST_F(EmailVerificationRequestTest, DnsFetchFailed) {
                          base::TimeDelta>
       future;
   email_verification_request_.CheckIfVerifiable(
-      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
+      kEmail, std::nullopt, kDefaultBrandIconSize, base::DoNothing(),
+      future.GetCallback());
   EXPECT_FALSE(future.Get<0>().has_value());
   histogram_tester.ExpectUniqueSample(
       "Blink.Evp.Status.IsVerifiable",
@@ -2848,9 +2872,9 @@ TEST_P(EmailVerificationRequestDnsRecordTest, RequiresBareHost) {
                          blink::mojom::EmailVerificationRequestResult,
                          base::TimeDelta>
       future;
-  email_verification_request.CheckIfVerifiable("test@example.com", std::nullopt,
-                                               on_dns_resolved.GetCallback(),
-                                               future.GetCallback());
+  email_verification_request.CheckIfVerifiable(
+      "test@example.com", std::nullopt, kDefaultBrandIconSize,
+      on_dns_resolved.GetCallback(), future.GetCallback());
 
   EXPECT_EQ(on_dns_resolved.IsReady(), accepted);
   EXPECT_EQ(future.IsReady(), !accepted);
@@ -2910,9 +2934,9 @@ TEST_F(EmailVerificationRequestTest, DnsRecordRejectsPortWhenPreservingPorts) {
                          blink::mojom::EmailVerificationRequestResult,
                          base::TimeDelta>
       future;
-  email_verification_request.CheckIfVerifiable("test@example.com", std::nullopt,
-                                               on_dns_resolved.GetCallback(),
-                                               future.GetCallback());
+  email_verification_request.CheckIfVerifiable(
+      "test@example.com", std::nullopt, kDefaultBrandIconSize,
+      on_dns_resolved.GetCallback(), future.GetCallback());
 
   EXPECT_FALSE(on_dns_resolved.IsReady());
   ASSERT_TRUE(future.IsReady());
@@ -2959,8 +2983,8 @@ TEST_F(EmailVerificationRequestTest, WellKnownHttpNotFound) {
 
   const GURL kAccountsEndpoint = GURL("https://issuer.example.com/accounts");
 
-  EXPECT_CALL(*mock_idp_network_manager_, FetchWellKnown(kIssuerUrl, _))
-      .WillOnce(WithArgs<1>(
+  EXPECT_CALL(*mock_idp_network_manager_, FetchWellKnown(kIssuerUrl, _, _, _))
+      .WillOnce(WithArgs<3>(
           [&](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             well_known.accounts = kAccountsEndpoint;
@@ -2989,7 +3013,8 @@ TEST_F(EmailVerificationRequestTest, WellKnownHttpNotFound) {
                          base::TimeDelta>
       future;
   email_verification_request_.CheckIfVerifiable(
-      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
+      kEmail, std::nullopt, kDefaultBrandIconSize, base::DoNothing(),
+      future.GetCallback());
   EXPECT_FALSE(future.Get<0>().has_value());
   histogram_tester.ExpectUniqueSample(
       "Blink.Evp.Status.IsVerifiable",
@@ -3053,8 +3078,8 @@ TEST_F(EmailVerificationRequestTest, TokenInvalidResponse) {
 
   const GURL kAccountsEndpoint = GURL("https://issuer.example.com/accounts");
 
-  EXPECT_CALL(*mock_idp_network_manager_, FetchWellKnown(kIssuerUrl, _))
-      .WillOnce(WithArgs<1>(
+  EXPECT_CALL(*mock_idp_network_manager_, FetchWellKnown(kIssuerUrl, _, _, _))
+      .WillOnce(WithArgs<3>(
           [&](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             well_known.accounts = kAccountsEndpoint;
@@ -3093,7 +3118,8 @@ TEST_F(EmailVerificationRequestTest, TokenInvalidResponse) {
                          base::TimeDelta>
       is_verifiable;
   email_verification_request_.CheckIfVerifiable(
-      kEmail, std::nullopt, base::DoNothing(), is_verifiable.GetCallback());
+      kEmail, std::nullopt, kDefaultBrandIconSize, base::DoNothing(),
+      is_verifiable.GetCallback());
   auto issuer = is_verifiable.Get<0>();
   ASSERT_TRUE(issuer.has_value());
 
@@ -3237,7 +3263,8 @@ TEST_F(EmailVerificationRequestTest, FencedFrameRejected) {
                          base::TimeDelta>
       future;
   email_verification_request_.CheckIfVerifiable(
-      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
+      kEmail, std::nullopt, kDefaultBrandIconSize, base::DoNothing(),
+      future.GetCallback());
   EXPECT_FALSE(future.Get<0>().has_value());
 }
 
@@ -3270,7 +3297,8 @@ TEST_F(EmailVerificationRequestTest, CrossOriginFrameRejected) {
                          base::TimeDelta>
       future;
   email_verification_request_.CheckIfVerifiable(
-      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
+      kEmail, std::nullopt, kDefaultBrandIconSize, base::DoNothing(),
+      future.GetCallback());
   EXPECT_FALSE(future.Get<0>().has_value());
   EXPECT_EQ(future.Get<1>(),
             EmailVerificationRequestResult::kCrossOriginIframeNotSupported);
@@ -3330,8 +3358,8 @@ TEST_F(EmailVerificationRequestTest, SameOriginFrameAllowed) {
                 FetchStatus{ParseStatus::kInvalidResponseError}, well_known);
           }));
 
-  EXPECT_CALL(*mock_idp_network_manager_, FetchWellKnown(_, _))
-      .WillOnce(WithArgs<1>(
+  EXPECT_CALL(*mock_idp_network_manager_, FetchWellKnown)
+      .WillOnce(WithArgs<3>(
           [&](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             std::move(callback).Run(
                 FetchStatus{ParseStatus::kHttpNotFoundError},
@@ -3343,7 +3371,8 @@ TEST_F(EmailVerificationRequestTest, SameOriginFrameAllowed) {
                          base::TimeDelta>
       future;
   email_verification_request_.CheckIfVerifiable(
-      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
+      kEmail, std::nullopt, kDefaultBrandIconSize, base::DoNothing(),
+      future.GetCallback());
   EXPECT_FALSE(future.Get<0>().has_value());
   histogram_tester.ExpectUniqueSample(
       "Blink.Evp.Status.IsVerifiable",
@@ -3395,7 +3424,8 @@ TEST_F(EmailVerificationRequestTest,
                          base::TimeDelta>
       future;
   email_verification_request_.CheckIfVerifiable(
-      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
+      kEmail, std::nullopt, kDefaultBrandIconSize, base::DoNothing(),
+      future.GetCallback());
   EXPECT_FALSE(future.Get<0>().has_value());
   EXPECT_EQ(future.Get<1>(),
             EmailVerificationRequestResult::kCrossOriginIframeNotSupported);
@@ -3433,7 +3463,7 @@ TEST_F(EmailVerificationRequestTest, DnsResolvedCallbackCalledOnDnsSuccess) {
                          base::TimeDelta>
       is_verifiable;
   request.CheckIfVerifiable("test@example.com", std::nullopt,
-                            dns_resolved.GetCallback(),
+                            kDefaultBrandIconSize, dns_resolved.GetCallback(),
                             is_verifiable.GetCallback());
   EXPECT_TRUE(dns_resolved.Wait());
 }
@@ -3471,7 +3501,7 @@ TEST_F(EmailVerificationRequestTest, DnsResolvedCallbackDestroysRequest) {
   EXPECT_CALL(is_verifiable_cb, Run).Times(0);
   bool dns_resolved = false;
   request->CheckIfVerifiable(
-      "test@example.com", std::nullopt,
+      "test@example.com", std::nullopt, kDefaultBrandIconSize,
       base::BindLambdaForTesting([&request, &dns_resolved]() {
         dns_resolved = true;
         request.reset();
@@ -3506,7 +3536,7 @@ TEST_F(EmailVerificationRequestTest, DnsResolvedCallbackNotCalledOnDnsFailure) {
                          base::TimeDelta>
       is_verifiable;
   request.CheckIfVerifiable("test@example.com", std::nullopt,
-                            dns_resolved.GetCallback(),
+                            kDefaultBrandIconSize, dns_resolved.GetCallback(),
                             is_verifiable.GetCallback());
   EXPECT_FALSE(is_verifiable.Get<0>().has_value());
   EXPECT_FALSE(dns_resolved.IsReady());

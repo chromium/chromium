@@ -523,8 +523,12 @@ void EmailVerifierDelegate::OnIsVerifiable(
                      std::move(*result)));
 }
 
-EmailVerifierDelegate::EmailVerifierDelegate(AutofillClient* client)
-    : client_(CHECK_DEREF(client)) {
+EmailVerifierDelegate::EmailVerifierDelegate(
+    AutofillClient* client,
+    GetBrandIconSizeCallback get_brand_icon_size_callback)
+    : client_(CHECK_DEREF(client)),
+      get_brand_icon_size_callback_(std::move(get_brand_icon_size_callback)) {
+  CHECK(get_brand_icon_size_callback_);
   AddObserver(&metrics_observer_);
   observation_.Observe(client);
   if (auto* content_client = static_cast<ContentAutofillClient*>(client)) {
@@ -884,7 +888,8 @@ void EmailVerifierDelegate::TriggerVerification(
   // needed in EmailVerifier::CheckIfVerifiable now that in-element indicators
   // are removed.
   verifier->CheckIfVerifiable(
-      email, std::move(params.accepted_algs), base::DoNothing(),
+      email, std::move(params.accepted_algs),
+      get_brand_icon_size_callback_.Run(), base::DoNothing(),
       base::BindOnce(&EmailVerifierDelegate::OnIsVerifiable,
                      weak_ptr_factory_.GetWeakPtr(), manager.GetWeakPtr(),
                      email_field_id, request_id, email_field_bounds,

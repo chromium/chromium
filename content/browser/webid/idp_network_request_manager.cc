@@ -114,15 +114,6 @@ constexpr char kAccountsEndpointKey[] = "accounts_endpoint";
 constexpr char kIdpBrandingKey[] = "branding";
 constexpr char kLoginUrlKey[] = "login_url";
 
-// Size constraints, in pixels, for selecting the issuer logo from
-// `branding.icons` in the well-known file. The desktop EVP permission popup
-// renders the logo at 20x20 DIPs: prefer an icon that is crisp on 2x displays,
-// but accept any icon that covers at least 1x.
-// TODO(crbug.com/576739997): Let the embedder provide these sizes once the
-// Android bottom sheet (32dp) also shows the logo.
-constexpr int kWellKnownBrandIconIdealSize = 40;
-constexpr int kWellKnownBrandIconMinimumSize = 20;
-
 // Keys in fedcm.json 'branding' dictionary.
 constexpr char kIdpBrandingBackgroundColorKey[] = "background_color";
 constexpr char kIdpBrandingForegroundColorKey[] = "color";
@@ -232,6 +223,8 @@ void ParseIdentityProviderMetadata(const base::DictValue& idp_metadata_value,
 void OnWellKnownParsed(
     IdpNetworkRequestManager::FetchWellKnownCallback callback,
     const GURL& well_known_url,
+    int brand_icon_ideal_size,
+    int brand_icon_minimum_size,
     FetchStatus fetch_status,
     std::optional<base::DictValue> result) {
   if (callback.IsCancelled())
@@ -254,15 +247,18 @@ void OnWellKnownParsed(
       ExtractString(*result, kIdpTermsOfServiceKey);
 
   // A missing or malformed `branding` is not an error.
-  if (const base::DictValue* branding = result->FindDict(kIdpBrandingKey)) {
-    if (const base::ListValue* icons = branding->FindList(kBrandingIconsKey)) {
-      GURL icon_url = FindBestMatchingIconUrl(
-          *icons, kWellKnownBrandIconIdealSize, kWellKnownBrandIconMinimumSize,
-          well_known_url);
-      // The logo is shown in browser UI, so don't fetch it over an insecure
-      // connection.
-      if (network::IsUrlPotentiallyTrustworthy(icon_url)) {
-        well_known.brand_icon_url = std::move(icon_url);
+  if (brand_icon_ideal_size > 0 && brand_icon_minimum_size > 0) {
+    if (const base::DictValue* branding = result->FindDict(kIdpBrandingKey)) {
+      if (const base::ListValue* icons =
+              branding->FindList(kBrandingIconsKey)) {
+        GURL icon_url =
+            FindBestMatchingIconUrl(*icons, brand_icon_ideal_size,
+                                    brand_icon_minimum_size, well_known_url);
+        // The logo is shown in browser UI, so don't fetch it over an insecure
+        // connection.
+        if (network::IsUrlPotentiallyTrustworthy(icon_url)) {
+          well_known.brand_icon_url = std::move(icon_url);
+        }
       }
     }
   }
@@ -844,6 +840,8 @@ IdpNetworkRequestManager::CreateTrafficAnnotation() {
 }
 
 void IdpNetworkRequestManager::FetchWellKnown(const GURL& provider,
+                                              int brand_icon_ideal_size,
+                                              int brand_icon_minimum_size,
                                               FetchWellKnownCallback callback) {
   std::optional<GURL> apex_well_known_url =
       ComputeWellKnownUrl(provider, kWellKnownPath);
@@ -855,7 +853,8 @@ void IdpNetworkRequestManager::FetchWellKnown(const GURL& provider,
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
         base::BindOnce(&OnWellKnownParsed, std::move(callback),
-                       /*well_known_url=*/GURL(), fetch_status, std::nullopt));
+                       /*well_known_url=*/GURL(), brand_icon_ideal_size,
+                       brand_icon_minimum_size, fetch_status, std::nullopt));
     return;
   }
 
@@ -869,16 +868,17 @@ void IdpNetworkRequestManager::FetchWellKnown(const GURL& provider,
       FetchWellKnownCallback fallback_callback = base::BindOnce(
           &IdpNetworkRequestManager::OnSubdomainWellKnownAttempted,
           weak_ptr_factory_.GetWeakPtr(), *apex_well_known_url,
-          std::move(callback));
+          brand_icon_ideal_size, brand_icon_minimum_size, std::move(callback));
       std::unique_ptr<network::ResourceRequest> resource_request =
           CreateUncredentialedResourceRequest(*subdomain_well_known_url,
                                               /*send_origin=*/false,
                                               /*follow_redirects=*/true);
       DownloadJsonAndParse(
           std::move(resource_request),
-          /*url_encoded_post_data=*/std::nullopt,
+          /*post_data=*/std::nullopt,
           base::BindOnce(&OnWellKnownParsed, std::move(fallback_callback),
-                         *subdomain_well_known_url));
+                         *subdomain_well_known_url, brand_icon_ideal_size,
+                         brand_icon_minimum_size));
       return;
     }
   }
@@ -887,14 +887,18 @@ void IdpNetworkRequestManager::FetchWellKnown(const GURL& provider,
       CreateUncredentialedResourceRequest(*apex_well_known_url,
                                           /*send_origin=*/false,
                                           /* follow_redirects= */ true);
-  DownloadJsonAndParse(std::move(resource_request),
-                       /*url_encoded_post_data=*/std::nullopt,
-                       base::BindOnce(&OnWellKnownParsed, std::move(callback),
-                                      *apex_well_known_url));
+  DownloadJsonAndParse(
+      std::move(resource_request),
+      /*post_data=*/std::nullopt,
+      base::BindOnce(&OnWellKnownParsed, std::move(callback),
+                     *apex_well_known_url, brand_icon_ideal_size,
+                     brand_icon_minimum_size));
 }
 
 void IdpNetworkRequestManager::OnSubdomainWellKnownAttempted(
     const GURL& apex_well_known_url,
+    int brand_icon_ideal_size,
+    int brand_icon_minimum_size,
     FetchWellKnownCallback callback,
     FetchStatus fetch_status,
     const WellKnown& subdomain_well_known) {
@@ -913,10 +917,12 @@ void IdpNetworkRequestManager::OnSubdomainWellKnownAttempted(
       CreateUncredentialedResourceRequest(apex_well_known_url,
                                           /*send_origin=*/false,
                                           /*follow_redirects=*/true);
-  DownloadJsonAndParse(std::move(resource_request),
-                       /*url_encoded_post_data=*/std::nullopt,
-                       base::BindOnce(&OnWellKnownParsed, std::move(callback),
-                                      apex_well_known_url));
+  DownloadJsonAndParse(
+      std::move(resource_request),
+      /*post_data=*/std::nullopt,
+      base::BindOnce(&OnWellKnownParsed, std::move(callback),
+                     apex_well_known_url, brand_icon_ideal_size,
+                     brand_icon_minimum_size));
 }
 
 void IdpNetworkRequestManager::FetchConfig(const GURL& provider,

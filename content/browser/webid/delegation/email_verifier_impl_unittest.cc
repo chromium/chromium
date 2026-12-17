@@ -57,6 +57,7 @@ class MockEmailVerificationRequest : public EmailVerificationRequest {
               CheckIfVerifiable,
               (const std::string&,
                std::optional<std::vector<std::string>>,
+               const EmailVerifier::BrandIconSize&,
                base::OnceClosure,
                EmailVerifier::IsVerifiableCallback),
               (override));
@@ -82,6 +83,10 @@ class EmailVerifierImplTest : public RenderViewHostTestHarness {
   static constexpr char kEmail[] = "test@example.com";
   static constexpr char kNonce[] = "nonce";
   static constexpr char kToken[] = "token";
+  static constexpr EmailVerifier::BrandIconSize kDefaultBrandIconSize{
+      .ideal_size = 40,
+      .minimum_size = 20,
+  };
 
   std::unique_ptr<StrictMock<MockEmailVerificationRequest>>
   CreateTrackedRequest(bool& destroyed) {
@@ -122,15 +127,17 @@ TEST_F(EmailVerifierImplTest, TestSingleRequest) {
                          base::TimeDelta>
       verifiable_cb;
 
+  const EmailVerifier::BrandIconSize kBrandIconSize{.ideal_size = 96,
+                                                    .minimum_size = 32};
   EXPECT_CALL(*request_ptr_is_verifiable,
-              CheckIfVerifiable("test@example.com", _, _, _))
-      .WillOnce(WithArgs<3>([&](EmailVerifier::IsVerifiableCallback callback) {
+              CheckIfVerifiable("test@example.com", _, kBrandIconSize, _, _))
+      .WillOnce(WithArgs<4>([&](EmailVerifier::IsVerifiableCallback callback) {
         std::move(callback).Run(
             issuer, blink::mojom::EmailVerificationRequestResult::kSuccess,
             base::Milliseconds(100));
       }));
 
-  verifier.CheckIfVerifiable("test@example.com", std::nullopt,
+  verifier.CheckIfVerifiable("test@example.com", std::nullopt, kBrandIconSize,
                              base::DoNothing(), verifiable_cb.GetCallback());
 
   EXPECT_EQ(verifiable_cb.Get<0>(), issuer);
@@ -177,8 +184,8 @@ TEST_F(EmailVerifierImplTest, TestStatefulFlow) {
   issuer.issuer_origin = url::Origin::Create(GURL("https://example.com"));
   issuer.issuance_endpoint = kIssuanceEndpoint;
 
-  EXPECT_CALL(*request_ptr_is_verifiable, CheckIfVerifiable(kEmail, _, _, _))
-      .WillOnce(WithArgs<3>([&](EmailVerifier::IsVerifiableCallback callback) {
+  EXPECT_CALL(*request_ptr_is_verifiable, CheckIfVerifiable(kEmail, _, _, _, _))
+      .WillOnce(WithArgs<4>([&](EmailVerifier::IsVerifiableCallback callback) {
         std::move(callback).Run(
             issuer, blink::mojom::EmailVerificationRequestResult::kSuccess,
             base::Milliseconds(100));
@@ -188,8 +195,8 @@ TEST_F(EmailVerifierImplTest, TestStatefulFlow) {
                          blink::mojom::EmailVerificationRequestResult,
                          base::TimeDelta>
       verifiable_cb;
-  verifier.CheckIfVerifiable(kEmail, std::nullopt, base::DoNothing(),
-                             verifiable_cb.GetCallback());
+  verifier.CheckIfVerifiable(kEmail, std::nullopt, kDefaultBrandIconSize,
+                             base::DoNothing(), verifiable_cb.GetCallback());
 
   EXPECT_EQ(verifiable_cb.Get<0>(), issuer);
 
@@ -249,16 +256,16 @@ TEST_F(EmailVerifierImplTest, TestTwoConcurrentRequests) {
 
   // Set up expectations and capture callbacks for the two requests.
   EXPECT_CALL(*request_ptr_is_verifiable1,
-              CheckIfVerifiable("test1@example.com", _, _, _))
-      .WillOnce(WithArgs<3>([&](EmailVerifier::IsVerifiableCallback callback) {
+              CheckIfVerifiable("test1@example.com", _, _, _, _))
+      .WillOnce(WithArgs<4>([&](EmailVerifier::IsVerifiableCallback callback) {
         std::move(callback).Run(
             issuer1, blink::mojom::EmailVerificationRequestResult::kSuccess,
             base::Milliseconds(100));
       }));
 
   EXPECT_CALL(*request_ptr_is_verifiable2,
-              CheckIfVerifiable("test2@example.com", _, _, _))
-      .WillOnce(WithArgs<3>([&](EmailVerifier::IsVerifiableCallback callback) {
+              CheckIfVerifiable("test2@example.com", _, _, _, _))
+      .WillOnce(WithArgs<4>([&](EmailVerifier::IsVerifiableCallback callback) {
         std::move(callback).Run(
             issuer2, blink::mojom::EmailVerificationRequestResult::kSuccess,
             base::Milliseconds(100));
@@ -269,14 +276,16 @@ TEST_F(EmailVerifierImplTest, TestTwoConcurrentRequests) {
                          base::TimeDelta>
       verifiable_cb1;
   verifier.CheckIfVerifiable("test1@example.com", std::nullopt,
-                             base::DoNothing(), verifiable_cb1.GetCallback());
+                             kDefaultBrandIconSize, base::DoNothing(),
+                             verifiable_cb1.GetCallback());
 
   base::test::TestFuture<std::optional<EmailVerifier::Result>,
                          blink::mojom::EmailVerificationRequestResult,
                          base::TimeDelta>
       verifiable_cb2;
   verifier.CheckIfVerifiable("test2@example.com", std::nullopt,
-                             base::DoNothing(), verifiable_cb2.GetCallback());
+                             kDefaultBrandIconSize, base::DoNothing(),
+                             verifiable_cb2.GetCallback());
 
   EXPECT_EQ(verifiable_cb1.Get<0>(), issuer1);
   EXPECT_EQ(verifiable_cb2.Get<0>(), issuer2);
@@ -353,8 +362,8 @@ TEST_F(EmailVerifierImplTest, ForwardsDurationAndStatus) {
   issuer.issuer_origin = url::Origin::Create(GURL("https://example.com"));
   issuer.issuance_endpoint = kIssuanceEndpoint;
 
-  EXPECT_CALL(*request_ptr_is_verifiable, CheckIfVerifiable(kEmail, _, _, _))
-      .WillOnce(WithArgs<3>([&](EmailVerifier::IsVerifiableCallback callback) {
+  EXPECT_CALL(*request_ptr_is_verifiable, CheckIfVerifiable(kEmail, _, _, _, _))
+      .WillOnce(WithArgs<4>([&](EmailVerifier::IsVerifiableCallback callback) {
         std::move(callback).Run(
             issuer, blink::mojom::EmailVerificationRequestResult::kSuccess,
             base::Milliseconds(100));
@@ -364,8 +373,8 @@ TEST_F(EmailVerifierImplTest, ForwardsDurationAndStatus) {
                          blink::mojom::EmailVerificationRequestResult,
                          base::TimeDelta>
       verifiable_cb;
-  verifier.CheckIfVerifiable(kEmail, std::nullopt, base::DoNothing(),
-                             verifiable_cb.GetCallback());
+  verifier.CheckIfVerifiable(kEmail, std::nullopt, kDefaultBrandIconSize,
+                             base::DoNothing(), verifiable_cb.GetCallback());
   EXPECT_EQ(verifiable_cb.Get<0>(), issuer);
   EXPECT_EQ(verifiable_cb.Get<1>(),
             blink::mojom::EmailVerificationRequestResult::kSuccess);
@@ -413,8 +422,8 @@ TEST_F(EmailVerifierImplTest, DestroyingVerifierCancelsPendingRequests) {
 
   base::OnceClosure captured_dns_resolved_cb;
   EmailVerifier::IsVerifiableCallback captured_is_verifiable_cb;
-  EXPECT_CALL(*is_verifiable_request_ptr, CheckIfVerifiable(kEmail, _, _, _))
-      .WillOnce(WithArgs<2, 3>(
+  EXPECT_CALL(*is_verifiable_request_ptr, CheckIfVerifiable(kEmail, _, _, _, _))
+      .WillOnce(WithArgs<3, 4>(
           [&captured_dns_resolved_cb, &captured_is_verifiable_cb](
               base::OnceClosure dns_cb,
               EmailVerifier::IsVerifiableCallback cb) {
@@ -427,8 +436,8 @@ TEST_F(EmailVerifierImplTest, DestroyingVerifierCancelsPendingRequests) {
   StrictMock<base::MockCallback<EmailVerifier::IsVerifiableCallback>>
       verifiable_cb;
   EXPECT_CALL(verifiable_cb, Run).Times(0);
-  verifier->CheckIfVerifiable(kEmail, std::nullopt, dns_resolved_cb.Get(),
-                              verifiable_cb.Get());
+  verifier->CheckIfVerifiable(kEmail, std::nullopt, kDefaultBrandIconSize,
+                              dns_resolved_cb.Get(), verifiable_cb.Get());
 
   EmailVerifier::Result issuer;
   issuer.email = kEmail;
@@ -503,9 +512,9 @@ TEST_F(EmailVerifierImplTest, CompletedRequestsAndReentrantDestruction) {
   // 1. Destroying `EmailVerifierImpl` inside `on_dns_resolved_callback` cancels
   // the in-flight request safely.
   EmailVerifier::IsVerifiableCallback captured_dns_is_verifiable_cb;
-  EXPECT_CALL(*dns_request_ptr, CheckIfVerifiable(kEmail, _, _, _))
+  EXPECT_CALL(*dns_request_ptr, CheckIfVerifiable(kEmail, _, _, _, _))
       .WillOnce(
-          WithArgs<2, 3>([&captured_dns_is_verifiable_cb](
+          WithArgs<3, 4>([&captured_dns_is_verifiable_cb](
                              base::OnceClosure dns_cb,
                              EmailVerifier::IsVerifiableCallback callback) {
             captured_dns_is_verifiable_cb = std::move(callback);
@@ -517,7 +526,7 @@ TEST_F(EmailVerifierImplTest, CompletedRequestsAndReentrantDestruction) {
   EXPECT_CALL(dns_verifiable_cb, Run).Times(0);
   bool dns_callback_ran = false;
   verifier->CheckIfVerifiable(
-      kEmail, std::nullopt,
+      kEmail, std::nullopt, kDefaultBrandIconSize,
       base::BindLambdaForTesting(
           [&verifier, &dns_request_destroyed, &dns_callback_ran]() {
             EXPECT_FALSE(dns_request_destroyed);
@@ -542,9 +551,9 @@ TEST_F(EmailVerifierImplTest, CompletedRequestsAndReentrantDestruction) {
   issuer.email = kEmail;
   issuer.issuer_origin = url::Origin::Create(GURL("https://example.com"));
 
-  EXPECT_CALL(*is_verifiable_request_ptr, CheckIfVerifiable(kEmail, _, _, _))
+  EXPECT_CALL(*is_verifiable_request_ptr, CheckIfVerifiable(kEmail, _, _, _, _))
       .WillOnce(
-          WithArgs<3>([&issuer](EmailVerifier::IsVerifiableCallback callback) {
+          WithArgs<4>([&issuer](EmailVerifier::IsVerifiableCallback callback) {
             std::move(callback).Run(
                 issuer, blink::mojom::EmailVerificationRequestResult::kSuccess,
                 base::Milliseconds(100));
@@ -552,7 +561,7 @@ TEST_F(EmailVerifierImplTest, CompletedRequestsAndReentrantDestruction) {
 
   bool is_verifiable_callback_ran = false;
   verifier->CheckIfVerifiable(
-      kEmail, std::nullopt, base::DoNothing(),
+      kEmail, std::nullopt, kDefaultBrandIconSize, base::DoNothing(),
       base::BindLambdaForTesting(
           [&verifier, &issuer, &is_verifiable_destroyed,
            &is_verifiable_callback_ran](
@@ -620,23 +629,23 @@ TEST_F(EmailVerifierImplTest, ForwardsDnsResolvedCallback) {
                                                  base::Unretained(&builder)));
 
   base::MockCallback<base::OnceClosure> dns_resolved_cb;
-  EXPECT_CALL(*request_ptr, CheckIfVerifiable(kEmail, _, _, _))
-      .WillOnce(WithArgs<2>([](base::OnceClosure cb) { std::move(cb).Run(); }));
+  EXPECT_CALL(*request_ptr, CheckIfVerifiable(kEmail, _, _, _, _))
+      .WillOnce(WithArgs<3>([](base::OnceClosure cb) { std::move(cb).Run(); }));
 
   EXPECT_CALL(dns_resolved_cb, Run).Times(1);
 
-  verifier.CheckIfVerifiable(kEmail, std::nullopt, dns_resolved_cb.Get(),
-                             base::DoNothing());
+  verifier.CheckIfVerifiable(kEmail, std::nullopt, kDefaultBrandIconSize,
+                             dns_resolved_cb.Get(), base::DoNothing());
 
   bool checked_null_cb = false;
-  EXPECT_CALL(*null_cb_request_ptr, CheckIfVerifiable(kEmail, _, _, _))
-      .WillOnce(WithArgs<2>([&checked_null_cb](base::OnceClosure cb) {
+  EXPECT_CALL(*null_cb_request_ptr, CheckIfVerifiable(kEmail, _, _, _, _))
+      .WillOnce(WithArgs<3>([&checked_null_cb](base::OnceClosure cb) {
         EXPECT_FALSE(cb);
         checked_null_cb = true;
       }));
 
-  verifier.CheckIfVerifiable(kEmail, std::nullopt, base::NullCallback(),
-                             base::DoNothing());
+  verifier.CheckIfVerifiable(kEmail, std::nullopt, kDefaultBrandIconSize,
+                             base::NullCallback(), base::DoNothing());
   EXPECT_TRUE(checked_null_cb);
 }
 
@@ -673,9 +682,10 @@ TEST_F(EmailVerifierImplTest, ForwardsAcceptedAlgs) {
                                                    base::Unretained(&builder)));
 
     EXPECT_CALL(*request_ptr,
-                CheckIfVerifiable(kEmail, testing::Eq(accepted_algs), _, _));
-    verifier.CheckIfVerifiable(kEmail, accepted_algs, base::DoNothing(),
-                               base::DoNothing());
+                CheckIfVerifiable(kEmail, testing::Eq(accepted_algs),
+                                  kDefaultBrandIconSize, _, _));
+    verifier.CheckIfVerifiable(kEmail, accepted_algs, kDefaultBrandIconSize,
+                               base::DoNothing(), base::DoNothing());
   }
 }
 

@@ -55,7 +55,7 @@ TEST_F(ConfigFetcherTest, FailedToFetchWellKnown) {
 
   // Returns a 404 for the fetch of the well-known file.
   EXPECT_CALL(*network_manager, FetchWellKnown)
-      .WillOnce(WithArg<1>(
+      .WillOnce(WithArg<3>(
           [](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             std::move(callback).Run(
@@ -107,7 +107,7 @@ TEST_F(ConfigFetcherTest, FailedToFetchWellKnownButNoEnforcement) {
 
   // Returns a 404 for the fetch of the well-known file.
   EXPECT_CALL(*network_manager, FetchWellKnown)
-      .WillOnce(WithArg<1>(
+      .WillOnce(WithArg<3>(
           [](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             std::move(callback).Run(
@@ -150,7 +150,7 @@ TEST_F(ConfigFetcherTest, FailedToFetchConfig) {
           }));
 
   EXPECT_CALL(*network_manager, FetchWellKnown)
-      .WillOnce(WithArg<1>(
+      .WillOnce(WithArg<3>(
           [](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             well_known.provider_urls = {GURL("https://idp.example/fedcm.json")};
@@ -193,7 +193,7 @@ TEST_F(ConfigFetcherTest, SucceedsToFetchConfigButInvalidResponse) {
           }));
 
   EXPECT_CALL(*network_manager, FetchWellKnown)
-      .WillOnce(WithArg<1>(
+      .WillOnce(WithArg<3>(
           [](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             well_known.provider_urls = {GURL("https://idp.example/fedcm.json")};
@@ -242,7 +242,7 @@ TEST_F(ConfigFetcherTest, SuccessfullAndValidResponse) {
           }));
 
   EXPECT_CALL(*network_manager, FetchWellKnown)
-      .WillOnce(WithArg<1>(
+      .WillOnce(WithArg<3>(
           [](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             well_known.provider_urls = {GURL("https://idp.example/fedcm.json")};
@@ -257,6 +257,49 @@ TEST_F(ConfigFetcherTest, SuccessfullAndValidResponse) {
                   /*force_skip_well_known_enforcement=*/false}},
                 /*icon_ideal_size=*/0,
                 /*icon_minimum_size=*/0,
+                base::BindLambdaForTesting(
+                    [&loop](std::vector<ConfigFetcher::FetchResult> result) {
+                      EXPECT_EQ(result.size(), 1ul);
+                      EXPECT_FALSE(result[0].error);
+                      loop.Quit();
+                    }));
+
+  loop.Run();
+}
+
+TEST_F(ConfigFetcherTest, FetchWellKnownSkipsBrandIcon) {
+  auto network_manager =
+      std::make_unique<StrictMock<MockIdpNetworkRequestManager>>();
+  ConfigFetcher fetcher(*main_rfh(), network_manager.get());
+
+  EXPECT_CALL(*network_manager, FetchConfig(_, 40, 20, _))
+      .WillOnce(WithArg<3>(
+          [](IdpNetworkRequestManager::FetchConfigCallback callback) {
+            IdpNetworkRequestManager::Endpoints endpoints;
+            endpoints.token = GURL("https://idp.example/token.php");
+            endpoints.accounts = GURL("https://idp.example/accounts.php");
+
+            IdentityProviderMetadata metadata;
+            metadata.idp_login_url =
+                GURL("https://idp.example/idp_login_url.php");
+            std::move(callback).Run({ParseStatus::kSuccess, net::HTTP_OK},
+                                    endpoints, metadata);
+          }));
+
+  EXPECT_CALL(*network_manager, FetchWellKnown(_, 0, 0, _))
+      .WillOnce(WithArg<3>(
+          [](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
+            IdpNetworkRequestManager::WellKnown well_known;
+            well_known.provider_urls = {GURL("https://idp.example/fedcm.json")};
+            std::move(callback).Run({ParseStatus::kSuccess, net::HTTP_OK},
+                                    well_known);
+          }));
+
+  base::RunLoop loop;
+  fetcher.Start({{GURL("https://idp.example/fedcm.json"),
+                  /*force_skip_well_known_enforcement=*/false}},
+                /*icon_ideal_size=*/40,
+                /*icon_minimum_size=*/20,
                 base::BindLambdaForTesting(
                     [&loop](std::vector<ConfigFetcher::FetchResult> result) {
                       EXPECT_EQ(result.size(), 1ul);
@@ -289,7 +332,7 @@ TEST_F(ConfigFetcherTest,
           }));
 
   EXPECT_CALL(*network_manager, FetchWellKnown)
-      .WillOnce(WithArg<1>(
+      .WillOnce(WithArg<3>(
           [](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             well_known.provider_urls = {
@@ -340,7 +383,7 @@ TEST_F(ConfigFetcherTest, ProvidersUrlsIgnoredWhenAccountEndpointsMatch) {
           }));
 
   EXPECT_CALL(*network_manager, FetchWellKnown)
-      .WillOnce(WithArg<1>(
+      .WillOnce(WithArg<3>(
           [](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             well_known.provider_urls = {GURL("https://idp.example/fedcm.json")};
@@ -389,7 +432,7 @@ TEST_F(ConfigFetcherTest, ProvidersUrlsCanbeEmptyWhenAccountEndpointsMatch) {
           }));
 
   EXPECT_CALL(*network_manager, FetchWellKnown)
-      .WillOnce(WithArg<1>(
+      .WillOnce(WithArg<3>(
           [](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             well_known.accounts = GURL("https://idp.example/accounts.php");
@@ -908,7 +951,7 @@ TEST_F(ConfigFetcherTest, RegisteredIdpSkipsWellKnownCheck) {
 
   // Returns a 404 for the fetch of the well-known file.
   EXPECT_CALL(*network_manager, FetchWellKnown)
-      .WillOnce(WithArg<1>(
+      .WillOnce(WithArg<3>(
           [](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             std::move(callback).Run(
@@ -962,7 +1005,7 @@ TEST_F(ConfigFetcherTest, IdpLinksSameSite) {
           }));
 
   EXPECT_CALL(*network_manager, FetchWellKnown)
-      .WillOnce(WithArg<1>(
+      .WillOnce(WithArg<3>(
           [](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             well_known.provider_urls = {GURL("https://idp.example/fedcm.json")};
@@ -1019,7 +1062,7 @@ TEST_F(ConfigFetcherTest, IdpLinksNotSameSite) {
           }));
 
   EXPECT_CALL(*network_manager, FetchWellKnown)
-      .WillOnce(WithArg<1>(
+      .WillOnce(WithArg<3>(
           [](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             well_known.provider_urls = {GURL("https://idp.example/fedcm.json")};
@@ -1084,7 +1127,7 @@ TEST_F(ConfigFetcherTest, IdpLinksNotHttp) {
           }));
 
   EXPECT_CALL(*network_manager, FetchWellKnown)
-      .WillOnce(WithArg<1>(
+      .WillOnce(WithArg<3>(
           [](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             well_known.provider_urls = {GURL("https://idp.example/fedcm.json")};
@@ -1149,7 +1192,7 @@ TEST_F(ConfigFetcherTest, IdpLinksRelative) {
           }));
 
   EXPECT_CALL(*network_manager, FetchWellKnown)
-      .WillOnce(WithArg<1>(
+      .WillOnce(WithArg<3>(
           [](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             well_known.provider_urls = {GURL("https://idp.example/fedcm.json")};
@@ -1215,7 +1258,7 @@ TEST_F(ConfigFetcherTest, IdpLinksFromInvalidWellKnownWhenCheckSkipped) {
 
   // The well-known file has a link but no provider_urls, so it's invalid.
   EXPECT_CALL(*network_manager, FetchWellKnown)
-      .WillOnce(WithArg<1>(
+      .WillOnce(WithArg<3>(
           [](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             well_known.privacy_policy_url = "https://idp.example/privacy";
@@ -1264,7 +1307,7 @@ TEST_F(ConfigFetcherTest, IdpLinksWarningLoggedWhenValidationFails) {
 
   // The well-known file doesn't list the config URL, so validation fails.
   EXPECT_CALL(*network_manager, FetchWellKnown)
-      .WillOnce(WithArg<1>(
+      .WillOnce(WithArg<3>(
           [](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             well_known.provider_urls = {GURL("https://idp.example/other.json")};

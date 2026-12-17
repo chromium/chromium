@@ -125,8 +125,13 @@ void ConfigFetcher::Start(const std::vector<FetchRequest>& requested_providers,
   // In a separate loop to avoid invalidating references when adding elements to
   // `fetch_results_`.
   for (FetchResult& fetch_result : fetch_results_) {
+    // Pass 0, 0 to skip parsing well-known `branding.icons`; FedCM still reads
+    // IdP branding from the config file below.
+    // TODO(crbug.com/593559678): Pass `icon_ideal_size` and `icon_minimum_size`
+    // here to fetch IdP branding from `.well-known/web-identity`.
     network_manager_->FetchWellKnown(
         fetch_result.identity_provider_config_url,
+        /*brand_icon_ideal_size=*/0, /*brand_icon_minimum_size=*/0,
         base::BindOnce(&ConfigFetcher::OnWellKnownFetched,
                        weak_ptr_factory_.GetWeakPtr(), std::ref(fetch_result)));
     network_manager_->FetchConfig(

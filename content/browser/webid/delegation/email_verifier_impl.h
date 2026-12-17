@@ -50,6 +50,7 @@ class CONTENT_EXPORT EmailVerifierImpl : public EmailVerifier {
   void CheckIfVerifiable(
       const std::string& email,
       std::optional<std::vector<std::string>> relying_party_accepted_algs,
+      const BrandIconSize& brand_icon_size,
       base::OnceClosure on_dns_resolved_callback,
       IsVerifiableCallback callback) override;
   void Verify(const Result& result,

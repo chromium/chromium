@@ -28,7 +28,7 @@ class MockIdpNetworkRequestManager : public webid::IdpNetworkRequestManager {
 
   MOCK_METHOD(void,
               FetchWellKnown,
-              (const GURL&, FetchWellKnownCallback),
+              (const GURL&, int, int, FetchWellKnownCallback),
               (override));
   MOCK_METHOD(void,
               FetchConfig,

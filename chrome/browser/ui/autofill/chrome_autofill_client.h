@@ -467,6 +467,8 @@ class ChromeAutofillClient : public ContentAutofillClient {
   // Coordinates Email Verification Protocol (EVP) UI flows (first-run prompt,
   // loading UI, and completion notifications).
   std::unique_ptr<EmailVerificationController> email_verification_controller_;
+  // Must stay declared after `email_verification_controller_`, as its callback
+  // binds `base::Unretained(email_verification_controller_.get())`.
   std::unique_ptr<EmailVerifierDelegate> email_verifier_delegate_;
   std::unique_ptr<ChromeOtpPhishGuardDelegate> otp_phish_guard_delegate_;
   std::unique_ptr<OtpCoordinator> otp_coordinator_;

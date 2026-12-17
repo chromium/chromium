@@ -190,7 +190,7 @@ TEST_F(AccountsFetcherTest, UncachedIdpFetchesConfigAndAccounts) {
 
   // FetchWellKnown should be called for uncached IDP.
   EXPECT_CALL(*network_manager, FetchWellKnown)
-      .WillOnce(WithArg<1>(
+      .WillOnce(WithArg<3>(
           [kIdpConfigUrl](
               IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;

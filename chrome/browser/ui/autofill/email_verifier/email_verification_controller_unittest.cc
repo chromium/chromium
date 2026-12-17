@@ -113,6 +113,12 @@ TEST_F(EmailVerificationControllerTest, InitialState) {
   EXPECT_FALSE(test_api(controller()).is_hide_popup_timer_running());
 }
 
+TEST_F(EmailVerificationControllerTest, DefaultBrandIconSize) {
+  EXPECT_EQ(controller().GetBrandIconSize(),
+            (content::webid::EmailVerifier::BrandIconSize{.ideal_size = 40,
+                                                          .minimum_size = 20}));
+}
+
 // Tests that calling ShowPopup shows the popup view and that confirming the
 // prompt transitions to the loading state and records loading_start_time_.
 TEST_F(EmailVerificationControllerTest, ConfirmPromptTransitionsToLoading) {

@@ -8,6 +8,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 
@@ -174,7 +175,9 @@ class IdpNetworkRequestManagerTest : public RenderViewHostTestHarness {
   SendWellKnownRequestAndWaitForResponse(
       const char* test_data,
       net::HttpStatusCode http_status = net::HTTP_OK,
-      const std::string& mime_type = "application/json") {
+      const std::string& mime_type = "application/json",
+      int brand_icon_ideal_size = 40,
+      int brand_icon_minimum_size = 20) {
     GURL well_known_url(kTestWellKnownUrl);
     AddResponse(well_known_url, http_status, mime_type, test_data);
 
@@ -190,7 +193,8 @@ class IdpNetworkRequestManagerTest : public RenderViewHostTestHarness {
         });
 
     std::unique_ptr<IdpNetworkRequestManager> manager = CreateTestManager();
-    manager->FetchWellKnown(GURL(kTestIdpUrl), std::move(callback));
+    manager->FetchWellKnown(GURL(kTestIdpUrl), brand_icon_ideal_size,
+                            brand_icon_minimum_size, std::move(callback));
     run_loop.Run();
 
     return {parsed_fetch_status, parsed_wellknow};
@@ -990,7 +994,10 @@ TEST_F(IdpNetworkRequestManagerTest, FetchWellKnownIllegalDomainFails) {
         EXPECT_EQ(net::HTTP_OK, fetch_status.response_code);
         run_loop.Quit();
       });
-  network_manager->FetchWellKnown(illegal_idp_url, std::move(callback));
+  network_manager->FetchWellKnown(illegal_idp_url,
+                                  /*brand_icon_ideal_size=*/0,
+                                  /*brand_icon_minimum_size=*/0,
+                                  std::move(callback));
   run_loop.Run();
 
   // Well-known download should not have been attempted.
@@ -1218,6 +1225,88 @@ TEST_F(IdpNetworkRequestManagerTest, ParseConfigFederations) {
   EXPECT_THAT(idp_metadata.federations,
               ElementsAre(GURL("https://federation.example")));
 }
+
+TEST_F(IdpNetworkRequestManagerTest,
+       FetchWellKnownSelectsIconForRequestedSizes) {
+  constexpr char kBody[] = R"({
+    "provider_urls": ["https://idp.test/fedcm.json"],
+    "branding": {
+      "icons": [
+        {"url": "/24.png", "size": 24},
+        {"url": "/40.png", "size": 40},
+        {"url": "/64.png", "size": 64},
+        {"url": "/96.png", "size": 96}
+      ]
+    }
+  })";
+
+  // Android 32dp @ 2x -> ideal 64, min 32 selects 64px.
+  auto [fetch_status, well_known] = SendWellKnownRequestAndWaitForResponse(
+      kBody, net::HTTP_OK, "application/json",
+      /*brand_icon_ideal_size=*/64, /*brand_icon_minimum_size=*/32);
+  EXPECT_EQ(ParseStatus::kSuccess, fetch_status.parse_status);
+  EXPECT_EQ(GURL("https://idp.test/64.png"), well_known.brand_icon_url);
+}
+
+TEST_F(IdpNetworkRequestManagerTest,
+       FetchWellKnownRejectsIconBelowRequestedMinimumSize) {
+  constexpr char kBody[] = R"({
+    "provider_urls": ["https://idp.test/fedcm.json"],
+    "branding": {
+      "icons": [{"url": "/24.png", "size": 24}]
+    }
+  })";
+
+  // 24px is above Desktop's 20px minimum, but below Android's 32px minimum.
+  auto [fetch_status, well_known] = SendWellKnownRequestAndWaitForResponse(
+      kBody, net::HTTP_OK, "application/json",
+      /*brand_icon_ideal_size=*/64, /*brand_icon_minimum_size=*/32);
+  EXPECT_EQ(ParseStatus::kSuccess, fetch_status.parse_status);
+  EXPECT_TRUE(well_known.brand_icon_url.is_empty());
+}
+
+struct NonPositiveBrandIconSizeTestCase {
+  std::string_view name;
+  int ideal_size;
+  int minimum_size;
+};
+
+class IdpNetworkRequestManagerNonPositiveBrandIconSizeTest
+    : public IdpNetworkRequestManagerTest,
+      public testing::WithParamInterface<NonPositiveBrandIconSizeTestCase> {};
+
+TEST_P(IdpNetworkRequestManagerNonPositiveBrandIconSizeTest,
+       FetchWellKnownSkipsBranding) {
+  constexpr char kBody[] = R"({
+    "provider_urls": ["https://idp.test/fedcm.json"],
+    "branding": {
+      "icons": [
+        {"url": "/40.png", "size": 40},
+        {"url": "/64.png", "size": 64}
+      ]
+    }
+  })";
+
+  const auto& test_case = GetParam();
+  auto [fetch_status, well_known] = SendWellKnownRequestAndWaitForResponse(
+      kBody, net::HTTP_OK, "application/json", test_case.ideal_size,
+      test_case.minimum_size);
+  EXPECT_EQ(ParseStatus::kSuccess, fetch_status.parse_status);
+  EXPECT_TRUE(well_known.brand_icon_url.is_empty());
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    IdpNetworkRequestManagerNonPositiveBrandIconSizeTest,
+    testing::Values(NonPositiveBrandIconSizeTestCase{"BothZero", 0, 0},
+                    NonPositiveBrandIconSizeTestCase{"ZeroMinimum", 64, 0},
+                    NonPositiveBrandIconSizeTestCase{"ZeroIdeal", 0, 32},
+                    NonPositiveBrandIconSizeTestCase{"NegativeIdeal", -1, 32},
+                    NonPositiveBrandIconSizeTestCase{"NegativeMinimum", 64,
+                                                     -1}),
+    [](const testing::TestParamInfo<NonPositiveBrandIconSizeTestCase>& info) {
+      return std::string(info.param.name);
+    });
 
 // Test that the "alpha" value in the "branding" JSON is ignored.
 TEST_F(IdpNetworkRequestManagerTest, ParseConfigBrandingRemoveAlpha) {
@@ -2144,7 +2233,9 @@ class IdpNetworkRequestManagerWebIdentitySubdomainTest
   FetchWithSubdomainResponse(const std::string& subdomain_data,
                              net::HttpStatusCode subdomain_status,
                              const char* apex_data = nullptr,
-                             net::HttpStatusCode apex_status = net::HTTP_OK) {
+                             net::HttpStatusCode apex_status = net::HTTP_OK,
+                             int brand_icon_ideal_size = 0,
+                             int brand_icon_minimum_size = 0) {
     AddResponse(GURL(kSubdomainWellKnownUrl), subdomain_status,
                 "application/json", subdomain_data);
     if (apex_data) {
@@ -2163,7 +2254,8 @@ class IdpNetworkRequestManagerWebIdentitySubdomainTest
           run_loop.Quit();
         });
     std::unique_ptr<IdpNetworkRequestManager> manager = CreateTestManager();
-    manager->FetchWellKnown(GURL(kTestIdpUrl), std::move(callback));
+    manager->FetchWellKnown(GURL(kTestIdpUrl), brand_icon_ideal_size,
+                            brand_icon_minimum_size, std::move(callback));
     run_loop.Run();
     return {fetch_status, well_known};
   }
@@ -2221,6 +2313,45 @@ TEST_F(IdpNetworkRequestManagerWebIdentitySubdomainTest,
             well_known.provider_urls);
   histogram_tester()->ExpectUniqueSample(
       "Blink.FedCm.WebIdentitySubdomain.DiscoverySucceeded", false, 1);
+}
+
+TEST_F(IdpNetworkRequestManagerWebIdentitySubdomainTest,
+       SubdomainForwardsBrandIconSizes) {
+  auto [fetch_status, well_known] = FetchWithSubdomainResponse(
+      R"({
+        "provider_urls": ["https://idp.test/fedcm.json"],
+        "branding": {
+          "icons": [
+            {"url": "https://idp.test/24.png", "size": 24},
+            {"url": "https://idp.test/64.png", "size": 64}
+          ]
+        }
+      })",
+      net::HTTP_OK, /*apex_data=*/nullptr, net::HTTP_OK,
+      /*brand_icon_ideal_size=*/64, /*brand_icon_minimum_size=*/32);
+
+  EXPECT_EQ(ParseStatus::kSuccess, fetch_status.parse_status);
+  EXPECT_EQ(GURL("https://idp.test/64.png"), well_known.brand_icon_url);
+}
+
+TEST_F(IdpNetworkRequestManagerWebIdentitySubdomainTest,
+       SubdomainFallbackApexForwardsBrandIconSizes) {
+  auto [fetch_status, well_known] = FetchWithSubdomainResponse(
+      /*subdomain_data=*/std::string(), net::HTTP_NOT_FOUND,
+      R"({
+        "provider_urls": ["https://idp.test/fedcm.json"],
+        "branding": {
+          "icons": [
+            {"url": "https://idp.test/24.png", "size": 24},
+            {"url": "https://idp.test/64.png", "size": 64}
+          ]
+        }
+      })",
+      net::HTTP_OK, /*brand_icon_ideal_size=*/64,
+      /*brand_icon_minimum_size=*/32);
+
+  EXPECT_EQ(ParseStatus::kSuccess, fetch_status.parse_status);
+  EXPECT_EQ(GURL("https://idp.test/64.png"), well_known.brand_icon_url);
 }
 
 // Subdomain fetch returns malformed JSON: implementation falls back to apex.
@@ -2300,7 +2431,8 @@ TEST_F(IdpNetworkRequestManagerWebIdentitySubdomainTest,
         run_loop.Quit();
       });
   std::unique_ptr<IdpNetworkRequestManager> manager = CreateTestManager();
-  manager->FetchWellKnown(illegal_idp_url, std::move(callback));
+  manager->FetchWellKnown(illegal_idp_url, /*brand_icon_ideal_size=*/0,
+                          /*brand_icon_minimum_size=*/0, std::move(callback));
   run_loop.Run();
 
   // ComputeWellKnownUrl() also rejects this URL, so the manager short-circuits
@@ -3136,6 +3268,8 @@ TEST_F(IdpNetworkRequestManagerTest, RequestAbortedOnInvalidFrame) {
       });
 
   network_manager->FetchWellKnown(GURL("https://idp.example"),
+                                  /*brand_icon_ideal_size=*/0,
+                                  /*brand_icon_minimum_size=*/0,
                                   std::move(callback));
   run_loop.Run();
 

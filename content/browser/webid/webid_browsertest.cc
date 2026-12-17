@@ -3641,6 +3641,7 @@ IN_PROC_BROWSER_TEST_F(WebIdEmailVerificationDevToolsBrowserTest,
       check_future;
   verifier->CheckIfVerifiable(kEmail,
                               /*relying_party_accepted_algs=*/std::nullopt,
+                              webid::EmailVerifier::BrandIconSize{40, 20},
                               /*on_dns_resolved_callback=*/base::DoNothing(),
                               check_future.GetCallback());
   EXPECT_EQ(blink::mojom::EmailVerificationRequestResult::kSuccess,
@@ -3690,6 +3691,7 @@ IN_PROC_BROWSER_TEST_F(WebIdEmailVerificationDevToolsBrowserTest,
       shell()->web_contents()->GetPrimaryMainFrame())
       ->CheckIfVerifiable(kEmail,
                           /*relying_party_accepted_algs=*/std::nullopt,
+                          webid::EmailVerifier::BrandIconSize{40, 20},
                           /*on_dns_resolved_callback=*/base::DoNothing(),
                           check_future.GetCallback());
   EXPECT_FALSE(check_future.Get<0>().has_value());

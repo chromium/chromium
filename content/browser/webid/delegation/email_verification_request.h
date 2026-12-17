@@ -90,12 +90,17 @@ class CONTENT_EXPORT EmailVerificationRequest {
   // algorithms (RFC 9864) accepted by the relying party, or `std::nullopt` if
   // omitted (no RP-side restriction). An explicit empty list (or one with no
   // browser-supported algorithm) fails negotiation.
+  // `brand_icon_size` specifies the ideal and minimum dimensions (in pixels)
+  // for selecting the issuer's logo from `.well-known/web-identity`; if either
+  // dimension is non-positive (including `{0, 0}`), logo selection and download
+  // are skipped.
   // `on_dns_resolved_callback` is invoked immediately after DNS TXT record
   // lookup confirms the domain supports EVP, before well-known and account
   // metadata fetches begin.
   virtual void CheckIfVerifiable(
       const std::string& email,
       std::optional<std::vector<std::string>> relying_party_accepted_algs,
+      const EmailVerifier::BrandIconSize& brand_icon_size,
       base::OnceClosure on_dns_resolved_callback,
       EmailVerifier::IsVerifiableCallback callback);
 
@@ -114,6 +119,7 @@ class CONTENT_EXPORT EmailVerificationRequest {
   void OnDnsRequestComplete(
       const std::string& email,
       std::optional<std::vector<std::string>> relying_party_accepted_algs,
+      const EmailVerifier::BrandIconSize& brand_icon_size,
       base::OnceClosure on_dns_resolved_callback,
       EmailVerifier::IsVerifiableCallback callback,
       const std::optional<std::vector<std::string>>& text_records);

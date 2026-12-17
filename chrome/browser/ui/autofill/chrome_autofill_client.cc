@@ -1410,7 +1410,6 @@ ChromeAutofillClient::ChromeAutofillClient(content::WebContents* web_contents)
       ablation_study_(g_browser_process->local_state()),
       identity_credential_delegate_(web_contents),
       otp_field_detector_(std::make_unique<OtpFieldDetector>(this)),
-      email_verifier_delegate_(std::make_unique<EmailVerifierDelegate>(this)),
       otp_phish_guard_delegate_(
           std::make_unique<ChromeOtpPhishGuardDelegate>(web_contents)) {
   // Initialize StrikeDatabase so its cache will be loaded and ready to use
@@ -1451,6 +1450,12 @@ ChromeAutofillClient::ChromeAutofillClient(content::WebContents* web_contents)
       std::make_unique<EmailVerificationControllerDesktop>(
           web_contents, std::move(open_evp_settings));
 #endif
+  // Safe: `email_verification_controller_` is declared before and outlives
+  // `email_verifier_delegate_`.
+  email_verifier_delegate_ = std::make_unique<EmailVerifierDelegate>(
+      this, base::BindRepeating(
+                &EmailVerificationController::GetBrandIconSize,
+                base::Unretained(email_verification_controller_.get())));
 
   if (actor::ActorKeyedService* actor_service =
           base::FeatureList::IsEnabled(features::kAutofillActorMode)

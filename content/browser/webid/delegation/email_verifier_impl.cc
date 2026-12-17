@@ -54,6 +54,7 @@ void EmailVerifierImpl::Verify(const Result& result,
 void EmailVerifierImpl::CheckIfVerifiable(
     const std::string& email,
     std::optional<std::vector<std::string>> relying_party_accepted_algs,
+    const BrandIconSize& brand_icon_size,
     base::OnceClosure on_dns_resolved_callback,
     IsVerifiableCallback callback) {
   std::unique_ptr<EmailVerificationRequest> request = request_builder_.Run();
@@ -67,7 +68,7 @@ void EmailVerifierImpl::CheckIfVerifiable(
                            std::move(on_dns_resolved_callback))
           : base::OnceClosure();
   request_ptr->CheckIfVerifiable(
-      email, std::move(relying_party_accepted_algs),
+      email, std::move(relying_party_accepted_algs), brand_icon_size,
       std::move(wrapped_dns_resolved_callback),
       base::BindOnce(&EmailVerifierImpl::OnCheckIfVerifiableComplete,
                      weak_ptr_factory_.GetWeakPtr(), request_ptr,

@@ -19,8 +19,11 @@ DelegatedIdpNetworkRequestManager::~DelegatedIdpNetworkRequestManager() =
 
 void DelegatedIdpNetworkRequestManager::FetchWellKnown(
     const GURL& provider,
+    int brand_icon_ideal_size,
+    int brand_icon_minimum_size,
     FetchWellKnownCallback callback) {
-  delegate_->FetchWellKnown(provider, std::move(callback));
+  delegate_->FetchWellKnown(provider, brand_icon_ideal_size,
+                            brand_icon_minimum_size, std::move(callback));
 }
 
 void DelegatedIdpNetworkRequestManager::FetchConfig(
