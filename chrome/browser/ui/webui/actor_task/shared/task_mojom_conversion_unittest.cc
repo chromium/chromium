@@ -94,49 +94,29 @@ TEST(TaskMojomConversionTest, MapsEveryLifecycle) {
 }
 
 TEST(TaskMojomConversionTest, MapsEveryControl) {
-  {
-    const mojom::TaskPtr result = ToMojom(TaskView());
+  struct Case {
+    Controls allowed_controls;
+    bool stop = false;
+    bool pause = false;
+    bool take_over = false;
+    bool resume = false;
+  };
+  static constexpr Case kCases[] = {
+      {.allowed_controls = Controls()},
+      {.allowed_controls = Controls({Control::kStop}), .stop = true},
+      {.allowed_controls = Controls({Control::kPause}), .pause = true},
+      {.allowed_controls = Controls({Control::kTakeOver}), .take_over = true},
+      {.allowed_controls = Controls({Control::kResume}), .resume = true},
+  };
+  for (const Case& test_case : kCases) {
+    TaskView task;
+    task.allowed_controls = test_case.allowed_controls;
+    const mojom::TaskPtr result = ToMojom(task);
     ASSERT_TRUE(result->allowed_controls);
-    EXPECT_FALSE(result->allowed_controls->stop);
-    EXPECT_FALSE(result->allowed_controls->pause);
-    EXPECT_FALSE(result->allowed_controls->take_over);
-    EXPECT_FALSE(result->allowed_controls->resume);
-  }
-  {
-    TaskView task;
-    task.allowed_controls = Controls({Control::kStop});
-    const mojom::TaskPtr result = ToMojom(task);
-    EXPECT_TRUE(result->allowed_controls->stop);
-    EXPECT_FALSE(result->allowed_controls->pause);
-    EXPECT_FALSE(result->allowed_controls->take_over);
-    EXPECT_FALSE(result->allowed_controls->resume);
-  }
-  {
-    TaskView task;
-    task.allowed_controls = Controls({Control::kPause});
-    const mojom::TaskPtr result = ToMojom(task);
-    EXPECT_FALSE(result->allowed_controls->stop);
-    EXPECT_TRUE(result->allowed_controls->pause);
-    EXPECT_FALSE(result->allowed_controls->take_over);
-    EXPECT_FALSE(result->allowed_controls->resume);
-  }
-  {
-    TaskView task;
-    task.allowed_controls = Controls({Control::kTakeOver});
-    const mojom::TaskPtr result = ToMojom(task);
-    EXPECT_FALSE(result->allowed_controls->stop);
-    EXPECT_FALSE(result->allowed_controls->pause);
-    EXPECT_TRUE(result->allowed_controls->take_over);
-    EXPECT_FALSE(result->allowed_controls->resume);
-  }
-  {
-    TaskView task;
-    task.allowed_controls = Controls({Control::kResume});
-    const mojom::TaskPtr result = ToMojom(task);
-    EXPECT_FALSE(result->allowed_controls->stop);
-    EXPECT_FALSE(result->allowed_controls->pause);
-    EXPECT_FALSE(result->allowed_controls->take_over);
-    EXPECT_TRUE(result->allowed_controls->resume);
+    EXPECT_EQ(result->allowed_controls->stop, test_case.stop);
+    EXPECT_EQ(result->allowed_controls->pause, test_case.pause);
+    EXPECT_EQ(result->allowed_controls->take_over, test_case.take_over);
+    EXPECT_EQ(result->allowed_controls->resume, test_case.resume);
   }
 }
 
