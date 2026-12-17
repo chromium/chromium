@@ -169,14 +169,14 @@ TEST_F(MarkdownFormatterTest, AlignsTextOfStepsWithLongerNumbers) {
   EXPECT_EQ(short_style.headIndent, ParagraphStyleOf(plan, @"Next").headIndent);
 }
 
-// Tests that italics and inline code are shown as regular text, and bold
-// italics as bold.
+// Tests that italics, inline code and strikethrough are shown as regular text,
+// and bold labels and bold italics as bold.
 TEST_F(MarkdownFormatterTest, ShowsOtherFormattingAsRegularText) {
-  NSAttributedString* plan =
-      Format(@"Past *2 years* with `code` and ***both***.");
+  NSAttributedString* plan = Format(
+      @"**Label:** Past *2 years* with `code`, ~~strike~~ and ***both***.");
 
-  EXPECT_NSEQ(@"Past 2 years with code and both.", plan.string);
-  EXPECT_NSEQ(@[ @"both" ], BoldSubstrings(plan));
+  EXPECT_NSEQ(@"Label: Past 2 years with code, strike and both.", plan.string);
+  EXPECT_NSEQ((@[ @"Label:", @"both" ]), BoldSubstrings(plan));
 }
 
 // Tests that links other than valid HTTP(S) ones are shown as plain text.
@@ -238,6 +238,48 @@ TEST_F(MarkdownFormatterTest, IndentsNestedBulletedItems) {
   EXPECT_NSEQ(@"\t1.\tFind:\n   • green\n   • cheap", text.string);
   EXPECT_NSEQ(nil, ParagraphStyleOf(text, @"green"));
   EXPECT_NSEQ(@[ @"green" ], BoldSubstrings(text));
+}
+
+// Tests that headings, quotes, code blocks and rules are shown as plain text,
+// including in quotes, that indentation is kept and that literal `\n` are shown
+// as line breaks.
+TEST_F(MarkdownFormatterTest, FlattensBlocks) {
+  NSAttributedString* text =
+      Format(@"## Heading\ntext\\n> quoted\n---\n```swift\nlet a = 1\n```\n"
+             @"    indented\n> ```\n> code\n> ```\n* item\n  * nested");
+
+  EXPECT_NSEQ(@"Heading\ntext\nquoted\nlet a = 1\n    indented\ncode\n"
+              @"\t•\titem\n  • nested",
+              text.string);
+  EXPECT_EQ(0u, BoldSubstrings(text).count);
+}
+
+// Tests that only whole fence and rule lines are dropped, not text that
+// starts like them, and that the blank lines they leave are collapsed or, at
+// the start or end of the text, removed.
+TEST_F(MarkdownFormatterTest, DropsOnlyFenceAndRuleLines) {
+  EXPECT_NSEQ(@"ls lists\n\t•\titem\nbold text\n\nend",
+              Format(@"```ls``` lists\n- item\n* * *\n**bold** text\n\n---\n\n"
+                     @"end")
+                  .string);
+  EXPECT_NSEQ(@"Title\n\ntext", Format(@"Title\n===\n#\ntext").string);
+  EXPECT_NSEQ(@"code", Format(@"```\ncode\n```").string);
+}
+
+// Tests that backslashes other than in literal `\n` are kept.
+TEST_F(MarkdownFormatterTest, KeepsOtherBackslashes) {
+  EXPECT_NSEQ(@"C:\\path and \\n", Format(@"C:\\path and \\\\n").string);
+}
+
+// Tests that plain text is unchanged, and that flattening flattened text
+// doesn't change it.
+TEST_F(MarkdownFormatterTest, KeepsFlattenedText) {
+  NSString* plain = @"Which size do you want? I can also check stock.";
+  EXPECT_NSEQ(plain, Format(plain).string);
+
+  NSString* flattened =
+      Format(@"## Title\n* **a**\n1. b\n> c\n```\nf\n```").string;
+  EXPECT_NSEQ(flattened, Format(flattened).string);
 }
 
 }  // namespace

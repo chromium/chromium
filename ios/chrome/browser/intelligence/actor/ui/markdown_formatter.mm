@@ -13,12 +13,36 @@ namespace {
 // Matches and captures the start of a list item (e.g., a number or `•`).
 NSString* const kListItemMarkerPattern = @"^([0-9]+\\.|•)[ \\t]+";
 
-// Matches the Markdown bullet (`*`, `-` or `+`) that starts a list item,
-// capturing the indentation before it.
-NSString* const kBulletPattern = @"^([ \\t]*)[*+-](?=[ \\t])";
-
 // Space above each list item, except when it starts the text.
 const CGFloat kListItemSpacing = 12;
+
+// A regular expression `pattern` whose matches are to be replaced with the
+// `replacement` template.
+struct ReplaceRule {
+  const char* pattern;
+  const char* replacement;
+};
+
+// Rules that are applied sequentially to clean up line-level Markdown syntax so
+// that the output is suitable for inline Markdown parsing.
+constexpr ReplaceRule kPreParseRules[] = {
+    // Replaces literal `\n` (not preceded by a backslash) with line breaks.
+    {"(?<!\\\\)\\\\n", "\n"},
+    // Removes quote markers and any indentation before them.
+    {"^[ \\t]*(>[ \\t]?)+", ""},
+    // Removes whole code block fence lines (e.g. ```swift).
+    {"^[ \\t]*(```+|~~~+)[^`~\\n]*(\\n|$)", ""},
+    // Removes whole divider or heading underline lines (e.g. --- or ===).
+    {"^[ \\t]*([-*_=])([ \\t]*\\1){2,}[ \\t]*(\\n|$)", ""},
+    // Removes heading markers (e.g. # or ##), keeping the heading text.
+    {"^#{1,6}([ \\t]+|$)", ""},
+    // Replaces bullets (`*`, `-` or `+`) with `•`, keeping their indentation.
+    {"^([ \\t]*)[*+-](?=[ \\t])", "$1•"},
+    // Collapses runs of blank lines into one.
+    {"\\n{3,}", "\n\n"},
+    // Removes blank lines at the start or end of the text.
+    {"\\A\\n+|\\n+\\z", ""},
+};
 
 // Returns a regular expression for `pattern` in which `^` and `$` match at the
 // start and end of each line (instead of the start and end of the whole text).
@@ -29,15 +53,17 @@ NSRegularExpression* LineRegex(NSString* pattern) {
                              error:nil];
 }
 
-// Returns `markdown` with the `*`, `-` and `+` bullets of its list items
-// replaced with `•`. Nested items keep their indentation, so they are shown
-// indented under their parent item rather than laid out as list items.
-NSString* ReplaceBullets(NSString* markdown) {
-  return [LineRegex(kBulletPattern)
-      stringByReplacingMatchesInString:markdown
-                               options:0
-                                 range:NSMakeRange(0, markdown.length)
-                          withTemplate:@"$1•"];
+// Returns `markdown` with `kPreParseRules` applied.
+NSString* PrepareForInlineParsing(NSString* markdown) {
+  NSString* text = markdown;
+  for (const ReplaceRule& rule : kPreParseRules) {
+    text = [LineRegex(@(rule.pattern))
+        stringByReplacingMatchesInString:text
+                                 options:0
+                                   range:NSMakeRange(0, text.length)
+                            withTemplate:@(rule.replacement)];
+  }
+  return text;
 }
 
 // Returns `markdown` parsed as inline Markdown preserving line breaks and list
@@ -186,7 +212,8 @@ NSAttributedString* AttributedStringFromMarkdown(NSString* markdown,
     NSFontAttributeName : font,
     NSForegroundColorAttributeName : text_color,
   };
-  NSAttributedString* parsed = ParseInlineMarkdown(ReplaceBullets(markdown));
+  NSAttributedString* parsed =
+      ParseInlineMarkdown(PrepareForInlineParsing(markdown));
   if (!parsed) {
     return [[NSAttributedString alloc] initWithString:markdown
                                            attributes:attributes];

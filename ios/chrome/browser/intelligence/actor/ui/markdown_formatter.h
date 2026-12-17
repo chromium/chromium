@@ -9,8 +9,8 @@
 
 // Returns `markdown` as attributed text in `font` and `text_color`. Supports
 // only bold text, HTTP(S) links, and numbered and bulleted lists. Other
-// Markdown, such as italics, headings or other links, is shown without
-// formatting. If `markdown` cannot be parsed, it is returned as is.
+// Markdown syntax is removed, keeping the text. If `markdown` cannot be parsed,
+// it is returned as is.
 NSAttributedString* AttributedStringFromMarkdown(NSString* markdown,
                                                  UIFont* font,
                                                  UIColor* text_color);
