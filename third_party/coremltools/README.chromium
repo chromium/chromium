@@ -3,26 +3,22 @@ Short Name: coremltools
 URL: https://github.com/apple/coremltools
 Version: 9.0
 Revision: 428d4b2658dfc44194f27f4f36870751be402ff7
-Update Mechanism: Manual
+Update Mechanism: Static (https://crbug.com/597560921)
 License: BSD-3-Clause
-License File: mlmodel/format/LICENSE
+License File: src/mlmodel/format/LICENSE.txt
 Shipped: yes
 Security Critical: no
 
 Description:
-This folder is snapshot of part of the Core ML Tools library.
-It is required to implement support for WebNN on macOS.
+This folder is a snapshot of part of the Core ML Tools library.
+It is required to implement support for WebNN on macOS and the TFLite/LiteRT
+CoreML delegate on iOS.
 
 To avoid pulling in unnecessary files this snapshot only contains the
 protocol buffer definitions of the Core ML Model Format Specification.
 
-Local Modifications:
-git cl format as been run on the .proto files, in order to pass
-the Chromium presubmit checks. LICENSE.txt has been renamed to 
-LICENSE as per Chromium requirements.
+Update Instructions:
+1. In `crowbar.txtpb`, update `version` and `commit`.
+2. In this folder, run `crowbar promote --no-dry-run ./`
 
-The snapshot of this repository can be regenerated or updated
-by running Update.py. Update.py also documents exactly how
-this current snapshot was produced.
-
--------------------- DEPENDENCY DIVIDER --------------------
+Local Modifications: None

@@ -1,0 +1,19 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+upstream {
+  version: "9.0"
+  artifacts {
+    git {
+      repository: "https://github.com/apple/coremltools"
+      commit: "428d4b2658dfc44194f27f4f36870751be402ff7"
+    }
+  }
+}
+stages {
+  input {
+    patch { copybara {} }
+  }
+  publish { git {} }
+}
