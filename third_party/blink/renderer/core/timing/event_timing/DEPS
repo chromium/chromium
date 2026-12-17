@@ -2,4 +2,7 @@ specific_include_rules = {
     "event_timing.cc": [
         "+components/viz/common/frame_sinks/begin_frame_args.h",
     ],
+    "event_timing_test.cc": [
+        "+ui/events/keycodes/keyboard_code_conversion.h",
+    ],
 }

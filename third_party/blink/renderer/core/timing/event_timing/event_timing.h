@@ -137,8 +137,8 @@ class CORE_EXPORT EventQueuedTimestampScope {
 // pending animation-frame queue, presentation and fallback resolution,
 // first-input gating, and EventCounts / interactionId coordination.
 class CORE_EXPORT EventTiming final : public GarbageCollected<EventTiming> {
-  friend class WindowPerformanceTest;
-  friend class WindowPerformanceEventTimingSimTest;
+  friend class EventTimingTest;
+  friend class EventTimingSimTest;
 
  public:
   static EventTiming& From(LocalDOMWindow& window);
