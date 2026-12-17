@@ -1632,7 +1632,10 @@ void StyleAdjuster::RunUncacheableStyleAdjustment(
                 ScopedViewTransitionSizeContainmentEnabled()) {
           builder.SetHasSizeContainmentForViewTransitionScope(true);
         }
-        builder.SetViewTransitionScope(EViewTransitionScope::kAll);
+        if (!RuntimeEnabledFeatures::
+                ViewTransitionEnforceScopingDuringCaptureEnabled()) {
+          builder.SetViewTransitionScope(EViewTransitionScope::kAll);
+        }
       }
       builder.SetForcesStackingContext(true);
     }

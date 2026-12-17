@@ -59,6 +59,7 @@
 #include "third_party/blink/renderer/core/style/computed_style_constants.h"
 #include "third_party/blink/renderer/core/style/shape_clip_path_operation.h"
 #include "third_party/blink/renderer/core/style/style_view_transition_group.h"
+#include "third_party/blink/renderer/core/view_transition/view_transition.h"
 #include "third_party/blink/renderer/core/view_transition/view_transition_content_element.h"
 #include "third_party/blink/renderer/core/view_transition/view_transition_pseudo_element_base.h"
 #include "third_party/blink/renderer/core/view_transition/view_transition_style_builder.h"
@@ -175,6 +176,21 @@ bool IsInAutofillPreviewUAShadow(const Element& element) {
   // Password autofill holds a suggested value while marked `kAutofilled`.
   const auto* text_control = DynamicTo<TextControlElement>(control);
   return text_control && !text_control->SuggestedValue().empty();
+}
+
+bool HasViewTransitionScoping(const Element& element,
+                              bool enforce_scoping_during_capture) {
+  if (element.GetComputedStyle() &&
+      element.GetComputedStyle()->ViewTransitionScope() ==
+          EViewTransitionScope::kAll) {
+    return true;
+  }
+  if (!enforce_scoping_during_capture) {
+    return false;
+  }
+  const ViewTransition* active_transition =
+      ViewTransitionUtils::GetTransition(element);
+  return active_transition && active_transition->Scope() == &element;
 }
 
 // Computes and returns the start offset for element's painting in horizontal or
@@ -945,19 +961,21 @@ bool ViewTransitionStyleTracker::HasContainmentBoundary(
   if (!node) {
     return false;
   }
-  // The search for "view-transition-scope: all" is done using flat-tree
-  // traversal rather than layout objects as the containment boundary could
-  // be on an element without a layout object (e.g. "display: contents").
-  // There are several discrepancies between the element hierarchy and
-  // layout hierarchy that need to be taken into account to ensure that we
-  // properly scan the correct range.
+  // The search for view transition scoping (either "view-transition-scope: all"
+  // or a non-null active view transition) is done using flat-tree traversal
+  // rather than layout objects as the containment boundary could be on an
+  // element without a layout object (e.g. "display: contents"). There are
+  // several discrepancies between the element hierarchy and layout hierarchy
+  // that need to be taken into account to ensure that we properly scan the
+  // correct range.
   const Element* scope_element = Scope();
   Node* root_node = root_object.GetNode();
+  const bool enforce_scoping_during_capture = RuntimeEnabledFeatures::
+      ViewTransitionEnforceScopingDuringCaptureEnabled();
   while (node != root_node) {
     if (Element* element = DynamicTo<Element>(node)) {
-      if (element != scope_element && element->GetComputedStyle() &&
-          element->GetComputedStyle()->ViewTransitionScope() ==
-              EViewTransitionScope::kAll) {
+      if (element != scope_element &&
+          HasViewTransitionScoping(*element, enforce_scoping_during_capture)) {
         return true;
       }
 

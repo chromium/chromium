@@ -8242,6 +8242,13 @@
       status: "stable",
     },
     {
+      // Kill switch. Enforces view transition scoping for elements with an
+      // active view transition during capture instead of modifying the computed
+      // value of view-transition-scope.
+      name: "ViewTransitionEnforceScopingDuringCapture",
+      status: "stable",
+    },
+    {
       name: "ViewTransitionLongCallbackTimeoutForTesting",
       status: "test",
     },

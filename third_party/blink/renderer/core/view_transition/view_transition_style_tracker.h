@@ -297,12 +297,13 @@ class ViewTransitionStyleTracker
 
   bool NeedsSnapshotForCapture() const;
 
-  // Determines if there is an element with view-transition-scope: all between
+  // Determines if there is an element with view transition scoping (either
+  // view-transition-scope: all or a non-null active view transition) between
   // the child's node and the root node (non-inclusive). The check needs to be
   // more exhaustive than checking paint layers since v-t-s can be on elements
   // that do not create a paint layer, as well as elements with
   // "display: contents", which will not even have a layout object. The search
-  // is non-inclusive of the root because a v-t-s on the scoped element itself
+  // is non-inclusive of the root because scoping on the scoped element itself
   // does not terminate tag discovery.
   bool HasContainmentBoundary(PaintLayer* root, PaintLayer* child) const;
 
