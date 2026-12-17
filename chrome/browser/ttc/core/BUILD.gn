@@ -140,6 +140,8 @@ source_set("impl") {
   sources = [
     "actor_task_holder.cc",
     "actor_task_holder.h",
+    "apc_node_resolver.cc",
+    "apc_node_resolver.h",
     "audio_ducking_controller.cc",
     "audio_ducking_controller.h",
     "click_link_policy.cc",
@@ -167,6 +169,8 @@ source_set("impl") {
     "pointer_snapshot_cache.h",
     "pointer_tracker.cc",
     "pointer_tracker.h",
+    "search_input_policy.cc",
+    "search_input_policy.h",
     "session_controller_impl.cc",
     "session_controller_impl.h",
     "session_end_condition_detector.cc",
@@ -418,6 +422,7 @@ source_set("test_support") {
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "apc_node_resolver_unittest.cc",
     "click_link_policy_unittest.cc",
     "hotl/hotl_manager_unittest.cc",
     "hotl/hotl_transcript_matcher_unittest.cc",
@@ -427,6 +432,7 @@ source_set("unit_tests") {
     "page_context_util_unittest.cc",
     "pointer_snapshot_cache_unittest.cc",
     "pointer_tracker_unittest.cc",
+    "search_input_policy_unittest.cc",
     "session_controller_impl_unittest.cc",
     "session_end_condition_detector_unittest.cc",
     "session_journal_impl_unittest.cc",
