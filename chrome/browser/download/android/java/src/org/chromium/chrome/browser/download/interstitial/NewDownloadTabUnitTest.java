@@ -9,6 +9,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -24,6 +25,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 import org.robolectric.android.controller.ActivityController;
 
@@ -41,7 +43,8 @@ import org.chromium.url.JUnitTestGURLs;
 /** Unit tests for {@link NewDownloadTab}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class NewDownloadTabUnitTest {
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private Tab mTab;
     @Mock private WindowAndroid mWindowAndroid;
@@ -66,11 +69,9 @@ public class NewDownloadTabUnitTest {
 
         when(mTab.isInitialized()).thenReturn(true);
         when(mTab.getUserDataHost()).thenReturn(mUserDataHost);
-        when(mTab.getContext()).thenReturn(mActivity);
         when(mTab.getWindowAndroidChecked()).thenReturn(mWindowAndroid);
-        when(mTab.getTabViewManager()).thenReturn(mTabViewManager);
+        lenient().when(mTab.getTabViewManager()).thenReturn(mTabViewManager);
         when(mWindowAndroid.getUnownedUserDataHost()).thenReturn(mUnownedUserDataHost);
-        when(mCoordinator1.getView()).thenReturn(mCoordinatorView);
     }
 
     @Test
@@ -97,6 +98,7 @@ public class NewDownloadTabUnitTest {
 
     @Test
     public void show_attachesObserverAndViewWhenNotShowing() {
+        when(mCoordinator1.getView()).thenReturn(mCoordinatorView);
         NewDownloadTab newDownloadTab = NewDownloadTab.from(mTab, mCoordinator1, mActivity);
         when(mTabViewManager.isShowing(newDownloadTab)).thenReturn(false);
 
@@ -108,6 +110,7 @@ public class NewDownloadTabUnitTest {
 
     @Test
     public void show_skipsAddingTabViewProviderWhenAlreadyShowing() {
+        when(mCoordinator1.getView()).thenReturn(mCoordinatorView);
         NewDownloadTab newDownloadTab = NewDownloadTab.from(mTab, mCoordinator1, mActivity);
         when(mTabViewManager.isShowing(newDownloadTab)).thenReturn(true);
 
@@ -129,6 +132,7 @@ public class NewDownloadTabUnitTest {
 
     @Test
     public void tabViewProviderMethods_returnExpectedTypeAndView() {
+        when(mCoordinator1.getView()).thenReturn(mCoordinatorView);
         NewDownloadTab newDownloadTab = NewDownloadTab.from(mTab, mCoordinator1, mActivity);
 
         assertEquals(
@@ -150,6 +154,7 @@ public class NewDownloadTabUnitTest {
 
     @Test
     public void onActivityAttachmentChanged_handlesDetachAndReattach() {
+        when(mTab.getContext()).thenReturn(mActivity);
         NewDownloadTab newDownloadTab = NewDownloadTab.from(mTab, mCoordinator1, mActivity);
 
         newDownloadTab.onActivityAttachmentChanged(mTab, null);

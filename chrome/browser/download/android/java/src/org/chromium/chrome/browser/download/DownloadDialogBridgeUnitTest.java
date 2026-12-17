@@ -22,6 +22,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -33,7 +34,8 @@ import org.chromium.ui.modaldialog.ModalDialogManager;
 /** Unit test for {@link DownloadDialogBridge}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class DownloadDialogBridgeUnitTest {
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     private static final int FAKE_NATIVE_HOLDER = 1;
     private static final long TOTAL_BYTES = 100;
