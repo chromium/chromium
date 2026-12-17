@@ -24,6 +24,20 @@ SRC_PATH = os.path.join(
 WEB_TESTS_RESOURCES_PATH = os.path.join(
     SRC_PATH, 'third_party', 'blink', 'web_tests', 'resources'
 )
+# Canonical WPT resource scripts, see WPT_RESOURCE_SCRIPTS in
+# //third_party/blink/tools/blinkpy/common/path_finder.py.
+WPT_RESOURCES_PATH = os.path.join(
+    SRC_PATH,
+    'third_party',
+    'blink',
+    'web_tests',
+    'external',
+    'wpt',
+    'resources',
+)
+WPT_TOOLS_RESOURCES_PATH = os.path.join(
+    SRC_PATH, 'third_party', 'wpt_tools', 'src', 'resources'
+)
 WEB_PLATFORM_TESTS_RESOURCES_PATH = os.path.join(
     SRC_PATH,
     'third_party',
@@ -50,9 +64,9 @@ COMMON_FUZZER_RESOURCES_PATH = os.path.join(
     SRC_PATH, 'testing', 'clusterfuzz', 'common'
 )
 RESOURCES = [
-    os.path.join(WEB_TESTS_RESOURCES_PATH, 'testharness.js'),
+    os.path.join(WPT_RESOURCES_PATH, 'testharness.js'),
     os.path.join(WEB_TESTS_RESOURCES_PATH, 'testharnessreport.js'),
-    os.path.join(WEB_TESTS_RESOURCES_PATH, 'testdriver.js'),
+    os.path.join(WPT_TOOLS_RESOURCES_PATH, 'testdriver.js'),
     os.path.join(WEB_TESTS_RESOURCES_PATH, 'testdriver-vendor.js'),
     os.path.join(WPT_COMMON_RESOURCES_PATH, 'gc.js'),
     os.path.join(WEB_PLATFORM_TESTS_RESOURCES_PATH, 'bluetooth-test.js'),
