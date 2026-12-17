@@ -81,7 +81,7 @@ if (!is_fuchsia) {
       "//third_party/icu",
       "//third_party/re2",
     ]
-    conditional_deps = [ "//third_party/tflite" ]
+    conditional_deps = [ "//third_party/litert:tflite" ]
 
     configs_to_remove = [ "//build/config/compiler:chromium_code" ]
     configs_to_add = [
