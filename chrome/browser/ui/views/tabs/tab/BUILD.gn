@@ -9,6 +9,7 @@ assert(toolkit_views)
 
 source_set("tab") {
   public = [
+    "agent_tab_badge_painter.h",
     "alert_indicator_button.h",
     "glow_hover_controller.h",
     "tab_close_button.h",
@@ -33,6 +34,7 @@ source_set("tab") {
 
 source_set("impl") {
   sources = [
+    "agent_tab_badge_painter.cc",
     "alert_indicator_button.cc",
     "glow_hover_controller.cc",
     "tab_close_button.cc",

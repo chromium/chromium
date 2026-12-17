@@ -11,10 +11,12 @@
 
 #include "base/i18n/rtl.h"
 #include "base/memory/raw_ptr.h"
+#include "base/test/icu_test_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/simple_test_tick_clock.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/collaboration_messaging_tab_data.h"
@@ -47,6 +49,7 @@
 #include "ui/base/pointer/touch_ui_controller.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
 #include "ui/color/color_id.h"
+#include "ui/compositor/canvas_painter.h"
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/color_utils.h"
 #include "ui/gfx/favicon_size.h"
@@ -56,6 +59,7 @@
 #include "ui/views/controls/button/image_button.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/layout/flex_layout.h"
+#include "ui/views/paint_info.h"
 #include "ui/views/test/views_test_utils.h"
 #include "ui/views/view_class_properties.h"
 #include "ui/views/widget/widget.h"
@@ -1797,4 +1801,49 @@ TEST_F(TabTest, AgentAlertIndicatorBadgeBehavior) {
   data.alert_state = tabs::TabAlert::kAudioPlaying;
   tab->SetDataForTesting(data);
   EXPECT_NE(gfx::Size(20, 20), indicator->GetPreferredSize());
+
+  // Under RTL, AlertIndicatorButton::Paint() counter-flips ImageButton's RTL
+  // canvas transform so asymmetric agent icons stay upright while the corner
+  // status dot mirrors to the bottom-left.
+  {
+    base::test::ScopedRestoreICUDefaultLocale rtl_locale("he");
+    ASSERT_TRUE(base::i18n::IsRTL());
+    ASSERT_TRUE(indicator->GetFlipCanvasOnPaintForRTLUI());
+
+    SkBitmap asym_bitmap;
+    asym_bitmap.allocN32Pixels(12, 12);
+    asym_bitmap.eraseColor(SK_ColorRED);
+    asym_bitmap.erase(SK_ColorGREEN, SkIRect::MakeXYWH(6, 0, 6, 12));
+    data.alert_state = tabs::TabAlert::kAgentWorking;
+    data.agent_icon = ui::ImageModel::FromImageSkia(
+        gfx::ImageSkia::CreateFrom1xBitmap(asym_bitmap));
+    tab->SetDataForTesting(data);
+    // Agent-to-agent transitions are instant and clear `fade_animation_` so
+    // the badge paints at full opacity.
+    data.alert_state = tabs::TabAlert::kAgentNeedsAttention;
+    tab->SetDataForTesting(data);
+    tab->SetBounds(0, 0, 20, 20);
+    indicator->SetBounds(0, 0, 20, 20);
+    indicator->SetVisible(true);
+
+    SkBitmap rendered;
+    {
+      ui::CanvasPainter painter(&rendered, indicator->size(), 1.0f,
+                                SK_ColorTRANSPARENT, /*is_pixel_canvas=*/true);
+      indicator->Paint(views::PaintInfo::CreateRootPaintInfo(
+          painter.context(), indicator->size()));
+    }
+
+    // Centered 12x12 icon in the RTL badge (`badge_x = 1.5`, center `10.5`)
+    // occupies x in [5, 16]: left half must remain red and right half green.
+    EXPECT_EQ(SK_ColorRED, rendered.getColor(6, 9));
+    EXPECT_EQ(SK_ColorGREEN, rendered.getColor(14, 9));
+
+    // Needs-attention status dot mirrors to bottom-left (`(3.5, 16.5)`), not
+    // bottom-right.
+    const SkColor dot_color = indicator->GetColorProvider()->GetColor(
+        kColorTabAlertAgentNeedsAttentionDot);
+    EXPECT_EQ(dot_color, rendered.getColor(3, 16));
+    EXPECT_NE(dot_color, rendered.getColor(16, 16));
+  }
 }

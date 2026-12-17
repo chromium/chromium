@@ -183,5 +183,13 @@ enum class AgentActivityState {
   kPaused = 3,
 };
 
+// Visual status badge for a tab being acted on by an agent.
+enum class AgentIndicatorState {
+  kNone = 0,
+  kWorking = 1,
+  kNeedsAttention = 2,
+  kDone = 3,
+};
+
 }  // namespace tabs
 #endif  // CHROME_BROWSER_UI_TABS_TAB_ENUMS_H_
