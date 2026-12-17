@@ -529,13 +529,6 @@ public final class ChromePreferenceKeys {
 
     /**
      * The number at the end should be consistent with {@link
-     * org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType}
-     */
-    public static final KeyPrefix HOME_MODULES_MODULE_TYPE =
-            new KeyPrefix("Chrome.HomeModules.ModuleType.*");
-
-    /**
-     * The number at the end should be consistent with {@link
      * org.chromium.chrome.browser.ntp_customization.theme_sync.data. PlatformType}
      */
     public static final KeyPrefix NTP_CUSTOMIZATION_SYNC_HISTORY_DATA =
@@ -959,7 +952,8 @@ public final class ChromePreferenceKeys {
                 "Chrome.History.AppSpecificInfoSeen",
                 // Migrated 12/2026 to ntp_tiles::prefs::kMagicStackHomeModuleEnabled.
                 "Chrome.HomeModules.Enabled",
-                HOME_MODULES_MODULE_TYPE.pattern(),
+                // Migrated 12/2026 to the home module prefs, see GetMigratedPrefs().
+                "Chrome.HomeModules.ModuleType.*",
                 NTP_CUSTOMIZATION_SYNC_HISTORY_DATA.pattern(),
                 HOMEPAGE_CUSTOM_GURL,
                 HOMEPAGE_LOCATION_POLICY_GURL,

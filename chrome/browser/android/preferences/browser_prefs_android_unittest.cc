@@ -18,8 +18,10 @@
 #include "chrome/browser/android/preferences/shared_preferences_migrator_android.h"
 #include "chrome/browser/preferences/android/chrome_shared_preferences.h"
 #include "chrome/common/chrome_constants.h"
+#include "components/commerce/core/pref_names.h"
 #include "components/ntp_tiles/pref_names.h"
 #include "components/payments/core/payment_prefs.h"
+#include "components/safety_check/safety_check_pref_names.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -33,11 +35,18 @@ class BrowserPrefsAndroidTest : public testing::Test {
  protected:
   void SetUp() override {
     RegisterUserProfilePrefs(prefs_.registry());
-    // Registered with the other profile prefs in
+    // Registered with the other profile prefs elsewhere, e.g. in
     // chrome/browser/prefs/browser_prefs.cc.
     payments::RegisterProfilePrefs(prefs_.registry());
-    prefs_.registry()->RegisterBooleanPref(
-        ntp_tiles::prefs::kMagicStackHomeModuleEnabled, true);
+    for (const char* pref :
+         {commerce::kPriceTrackingHomeModuleEnabled,
+          ntp_tiles::prefs::kAuxiliarySearchHomeModuleEnabled,
+          ntp_tiles::prefs::kMagicStackHomeModuleEnabled,
+          ntp_tiles::prefs::kTabResumptionHomeModuleEnabled,
+          ntp_tiles::prefs::kTipsHomeModuleEnabled,
+          safety_check::prefs::kSafetyCheckHomeModuleEnabled}) {
+      prefs_.registry()->RegisterBooleanPref(pref, true);
+    }
     ASSERT_TRUE(user_data_dir_.CreateUniqueTempDir());
     initial_profile_path_ =
         user_data_dir_.GetPath().AppendASCII(chrome::kInitialProfile);

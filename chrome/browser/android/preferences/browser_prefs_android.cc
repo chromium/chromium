@@ -208,6 +208,26 @@ base::span<const MigratedPref> GetMigratedPrefs() {
       {"Chrome.HomeModules.Enabled",
        ntp_tiles::prefs::kMagicStackHomeModuleEnabled, kBoolean,
        /*copy_default_value=*/false, /*overwrite_existing=*/true},
+      // Added 12/2026. The native prefs used to mirror these keys, so they may
+      // hold stale values.
+      {"Chrome.HomeModules.ModuleType.0",
+       ntp_tiles::prefs::kTabResumptionHomeModuleEnabled, kBoolean,
+       /*copy_default_value=*/false, /*overwrite_existing=*/true},
+      // Added 12/2026.
+      {"Chrome.HomeModules.ModuleType.1",
+       commerce::kPriceTrackingHomeModuleEnabled, kBoolean,
+       /*copy_default_value=*/false, /*overwrite_existing=*/true},
+      // Added 12/2026.
+      {"Chrome.HomeModules.ModuleType.3",
+       safety_check::prefs::kSafetyCheckHomeModuleEnabled, kBoolean,
+       /*copy_default_value=*/false, /*overwrite_existing=*/true},
+      // Added 12/2026.
+      {"Chrome.HomeModules.ModuleType.5",
+       ntp_tiles::prefs::kAuxiliarySearchHomeModuleEnabled, kBoolean},
+      // Added 12/2026.
+      {"Chrome.HomeModules.ModuleType.6",
+       ntp_tiles::prefs::kTipsHomeModuleEnabled, kBoolean,
+       /*copy_default_value=*/false, /*overwrite_existing=*/true},
       // Added 12/2026.
       {"Chrome.ImageDescriptions.DontAskAgain",
        prefs::kImageDescriptionsDontAskAgain, kBoolean},

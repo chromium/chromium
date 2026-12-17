@@ -1641,9 +1641,6 @@ public class CrossDeviceSettingImporter implements TopResumedActivityChangedObse
     private void applyUserPrefSettings(Profile profile, Map<String, Object> preferencesToApply) {
         if (!UserPrefs.areNativePrefsLoaded(profile)) return;
 
-        PrefService userPrefs = UserPrefs.get(profile);
-        if (userPrefs == null) return;
-
         HomeModulesConfigManager homeModulesConfigManager =
                 HomeModulesConfigManager.getForProfile(profile);
 
@@ -1664,7 +1661,6 @@ public class CrossDeviceSettingImporter implements TopResumedActivityChangedObse
             }
 
             if (value instanceof Boolean booleanValue) {
-                userPrefs.setBoolean(userPrefKey, booleanValue);
                 homeModulesConfigManager.setPrefModuleTypeEnabled(moduleType, booleanValue);
             }
         }

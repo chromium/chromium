@@ -11,11 +11,9 @@ import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.ObserverList;
 import org.chromium.base.ResettersForTesting;
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.PreNativeProfileKeyedMap;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -45,12 +43,6 @@ public class HomeModulesConfigManager {
 
     private static @Nullable HomeModulesConfigManager sInstanceForTesting;
 
-    // TODO(crbug.com/579838538): Make the preference keys profile-scoped. Until then, all
-    // profiles share the same values, but a change only notifies the listeners of the instance
-    // that made it. The pre-native instance only gets its profile in initForProfile() once native
-    // has added that profile, so until then it will need to know the profile whose keys it reads,
-    // e.g. from ProfileManager#getLastUsedProfileBaseName().
-    private final SharedPreferencesManager mSharedPreferencesManager;
     private final ObserverList<HomeModulesStateListener> mHomepageStateListeners;
 
     // The original profile. Null for the pre-native instance until it is moved to its profile, and
@@ -85,7 +77,6 @@ public class HomeModulesConfigManager {
      */
     @VisibleForTesting
     HomeModulesConfigManager(@Nullable Profile profile) {
-        mSharedPreferencesManager = ChromeSharedPreferences.getInstance();
         mHomepageStateListeners = new ObserverList<>();
         if (profile != null) initForProfile(profile);
     }
@@ -129,22 +120,26 @@ public class HomeModulesConfigManager {
     }
 
     /**
-     * Returns the user preference for whether the given module type is enabled.
+     * Returns the user preference for whether the given module type is enabled. Off-the-record
+     * profiles share the value of the original profile.
      *
      * @param moduleType {@link ModuleType} needed to be notified to the listeners.
      */
     public boolean getPrefModuleTypeEnabled(@ModuleType int moduleType) {
-        return mSharedPreferencesManager.readBoolean(getSettingsPreferenceKey(moduleType), true);
+        return UserPrefs.get(assumeNonNull(mProfile))
+                .getBoolean(getSettingsPreferenceKey(moduleType));
     }
 
     /**
-     * Sets the user preference for whether the given module type is enabled.
+     * Sets the user preference for whether the given module type is enabled. Off-the-record
+     * profiles share the value of the original profile.
      *
      * @param moduleType {@link ModuleType} needed to be notified to the listeners.
      * @param enabled True is the module type is enabled.
      */
     public void setPrefModuleTypeEnabled(@ModuleType int moduleType, boolean enabled) {
-        mSharedPreferencesManager.writeBoolean(getSettingsPreferenceKey(moduleType), enabled);
+        UserPrefs.get(assumeNonNull(mProfile))
+                .setBoolean(getSettingsPreferenceKey(moduleType), enabled);
         notifyModuleTypeUpdated(moduleType, enabled);
     }
 

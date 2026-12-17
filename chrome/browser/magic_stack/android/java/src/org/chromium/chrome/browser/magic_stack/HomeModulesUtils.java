@@ -26,7 +26,6 @@ import android.content.Context;
 
 import androidx.annotation.VisibleForTesting;
 
-import org.chromium.base.Log;
 import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.auxiliary_search.AuxiliarySearchDonationServiceUtils;
@@ -35,9 +34,7 @@ import org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
-import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.components.prefs.PrefService;
-import org.chromium.components.user_prefs.UserPrefs;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -49,8 +46,6 @@ import java.util.Objects;
 /** Utility class for the magic stack. */
 @NullMarked
 public class HomeModulesUtils {
-
-    private static final String TAG = "XplatSyncedSetup";
 
     static final int INVALID_IMPRESSION_COUNT_BEFORE_INTERACTION = 0;
 
@@ -173,43 +168,24 @@ public class HomeModulesUtils {
         sharedPreferencesManager.removeKey(impressionCountBeforeInteractionKey);
     }
 
-    /** Returns the preference key of the module type. */
+    /** Returns the name of the profile pref that enables the module type. */
     public static String getSettingsPreferenceKey(@ModuleType int moduleType) {
-        assert 0 <= moduleType && moduleType < ModuleType.NUM_ENTRIES;
-
         // All the educational tip modules are controlled by the same preference key.
         if (HomeModulesUtils.belongsToEducationalTipModule(moduleType)) {
-            return ChromePreferenceKeys.HOME_MODULES_MODULE_TYPE.createKey(
-                    String.valueOf(DEFAULT_BROWSER_PROMO));
+            return Pref.TIPS_HOME_MODULE_ENABLED;
         }
 
-        return ChromePreferenceKeys.HOME_MODULES_MODULE_TYPE.createKey(String.valueOf(moduleType));
-    }
-
-    /**
-     * Updates the C++ boolean user pref for profile {@code profile} with key {@code cKey}, to have
-     * the same value as the Java SharedPreference with key {@code javaKey}.
-     *
-     * @param javaKey The key of the Java preference.
-     * @param cKey The key of the C++ preference.
-     * @param profile The profile that the preference is associated with.
-     */
-    public static void updateBooleanUserPrefs(String javaKey, String cKey, Profile profile) {
-        SharedPreferencesManager sharedPreferencesManager = ChromeSharedPreferences.getInstance();
-        if (sharedPreferencesManager.contains(javaKey)) {
-            // Default value should not be read since we already checked that the key was set.
-            boolean value =
-                    sharedPreferencesManager.readBoolean(javaKey, /* defaultValue= */ false);
-            if (ChromeFeatureList.isEnabled(
-                    ChromeFeatureList.CROSS_DEVICE_PREF_TRACKER_EXTRA_LOGS)) {
-                Log.i(
-                        TAG,
-                        "HomeModulesUtils:updateBooleanUserPrefs - setting "
-                                + cKey
-                                + " to "
-                                + value);
-            }
-            UserPrefs.get(profile).setBoolean(cKey, value);
+        switch (moduleType) {
+            case SINGLE_TAB:
+                return Pref.TAB_RESUMPTION_HOME_MODULE_ENABLED;
+            case PRICE_CHANGE:
+                return Pref.PRICE_TRACKING_HOME_MODULE_ENABLED;
+            case SAFETY_HUB:
+                return Pref.SAFETY_CHECK_HOME_MODULE_ENABLED;
+            case AUXILIARY_SEARCH:
+                return Pref.AUXILIARY_SEARCH_HOME_MODULE_ENABLED;
+            default:
+                throw new IllegalArgumentException("Module type not supported: " + moduleType);
         }
     }
 

@@ -25,6 +25,7 @@ import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
@@ -58,8 +59,9 @@ public class ModuleRegistryUnitTest {
     @Mock private ModuleRegistry.OnViewCreatedCallback mOnViewCreatedCallback;
     @Mock private ActivityLifecycleDispatcherImpl mActivityLifecycleDispatcher;
     @Mock private Profile mProfile;
-    @Mock private PrefService mPrefService;
     @Captor private ArgumentCaptor<PauseResumeWithNativeObserver> mLifecycleObserverArgumentCaptor;
+
+    @Spy private PrefService mPrefService = PrefService.createForTesting();
 
     private ModuleRegistry mModuleRegistry;
     private HomeModulesConfigManager mHomeModulesConfigManager;
@@ -167,6 +169,7 @@ public class ModuleRegistryUnitTest {
     @Test
     public void testGetEnabledModuleSet_cardsTurnedOffByUser() {
         registerModuleWithEligibility(ModuleType.SINGLE_TAB, true);
+        mHomeModulesConfigManager.setPrefModuleTypeEnabled(ModuleType.SINGLE_TAB, true);
         // The policy is unset, and the pref has its default value.
         when(mPrefService.getBoolean(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
 
@@ -193,6 +196,7 @@ public class ModuleRegistryUnitTest {
     @Test
     public void testGetEnabledModuleSet_cardsDisabledByPolicy() {
         registerModuleWithEligibility(ModuleType.SINGLE_TAB, true);
+        mHomeModulesConfigManager.setPrefModuleTypeEnabled(ModuleType.SINGLE_TAB, true);
         when(mPrefService.isManagedPreference(Pref.NTP_MODULES_VISIBLE)).thenReturn(true);
         when(mPrefService.getBoolean(Pref.NTP_MODULES_VISIBLE)).thenReturn(false);
 

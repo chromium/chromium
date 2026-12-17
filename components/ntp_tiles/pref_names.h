@@ -18,6 +18,12 @@ inline constexpr char kTipsHomeModuleEnabled[] = "home.module.tips.enabled";
 inline constexpr char kMagicStackHomeModuleEnabled[] =
     "home.module.magic_stack.enabled";
 
+// Stores if the Auxiliary Search Home Module is enabled (Android only).
+// Migrated from the Android SharedPreferences key
+// "Chrome.HomeModules.ModuleType.5".
+inline constexpr char kAuxiliarySearchHomeModuleEnabled[] =
+    "home.module.auxiliary_search.enabled";
+
 // The pref that stores if the Most Visited Tiles Home Module is enabled.
 inline constexpr char kMostVisitedHomeModuleEnabled[] =
     "home.module.most_visited.enabled";

@@ -8,13 +8,9 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
-import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -49,12 +45,9 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.test.BaseRobolectricTestRunner;
-import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.magic_stack.HomeModulesConfigManager;
 import org.chromium.chrome.browser.magic_stack.HomeModulesUtils;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType;
@@ -62,7 +55,6 @@ import org.chromium.chrome.browser.magic_stack.ModuleRegistry;
 import org.chromium.chrome.browser.ntp_customization.BottomSheetDelegate;
 import org.chromium.chrome.browser.ntp_customization.ListContainerViewDelegate;
 import org.chromium.chrome.browser.ntp_customization.NtpCustomizationViewProperties;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.components.prefs.PrefService;
@@ -74,7 +66,6 @@ import java.util.function.Supplier;
 
 /** Unit tests for {@link NtpCardsMediator} */
 @RunWith(BaseRobolectricTestRunner.class)
-@DisableFeatures(ChromeFeatureList.CROSS_DEVICE_PREF_TRACKER_EXTRA_LOGS)
 public class NtpCardsMediatorUnitTest {
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -84,7 +75,6 @@ public class NtpCardsMediatorUnitTest {
     @Mock private BottomSheetDelegate mDelegate;
     @Mock private Profile mProfile;
     @Mock private Profile mOriginalProfile;
-    @Mock private PrefService mPrefService;
     @Mock private PrefService mOriginalPrefService;
     @Mock private HomeModulesConfigManager mHomeModulesConfigManager;
     @Mock private ModuleRegistry mModuleRegistry;
@@ -101,7 +91,6 @@ public class NtpCardsMediatorUnitTest {
         mContext = ApplicationProvider.getApplicationContext();
         mCompoundButton = new CheckBox(mContext);
         mProfileSupplier = () -> mProfile;
-        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
         // The policy is read from the original profile.
         when(mProfile.getOriginalProfile()).thenReturn(mOriginalProfile);
         UserPrefs.setPrefServiceForTesting(mOriginalProfile, mOriginalPrefService);
@@ -223,35 +212,12 @@ public class NtpCardsMediatorUnitTest {
 
     @Test
     public void testDestroy() {
-        NtpCardsMediator spy = spy(mNtpCardsMediator);
-        spy.destroy();
+        mNtpCardsMediator.destroy();
 
         verify(mBottomSheetPropertyModel).set(eq(BACK_PRESS_HANDLER), eq(null));
         verify(mContainerPropertyModel).set(eq(LIST_CONTAINER_VIEW_DELEGATE), eq(null));
         verify(mNtpCardsPropertyModel)
                 .set(eq(ALL_NTP_CARDS_SWITCH_ON_CHECKED_CHANGE_LISTENER), eq(null));
-        verify(spy).updateUserPrefs();
-    }
-
-    @Test
-    public void updateUserPrefsTest() {
-        // Set a preference value.
-        SharedPreferencesManager sharedPreferencesManager = ChromeSharedPreferences.getInstance();
-        String prefKey = HomeModulesUtils.getSettingsPreferenceKey(ModuleType.SINGLE_TAB);
-        sharedPreferencesManager.writeBoolean(prefKey, true);
-
-        mNtpCardsMediator.updateUserPrefs();
-
-        // Verify that UserPrefs.setBoolean is called.
-        verify(mPrefService).setBoolean(Pref.TAB_RESUMPTION_HOME_MODULE_ENABLED, true);
-    }
-
-    @Test
-    public void updateUserPrefsTest_ProfileNull() {
-        mNtpCardsMediator.updateUserPrefs();
-
-        // Verify that UserPrefs.setBoolean is not called.
-        verify(mPrefService, never()).setBoolean(anyString(), anyBoolean());
     }
 
     @Test

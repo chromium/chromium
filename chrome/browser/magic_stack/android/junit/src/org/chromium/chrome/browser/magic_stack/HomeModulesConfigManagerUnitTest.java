@@ -18,7 +18,6 @@ import static org.chromium.chrome.browser.magic_stack.HomeModulesUtils.getSettin
 
 import com.google.android.apps.common.testing.accessibility.framework.replacements.TextUtils;
 
-import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -51,10 +50,13 @@ public class HomeModulesConfigManagerUnitTest {
     @Mock private Profile mIncognitoProfile;
     @Mock private Profile mOtherProfile;
 
+    private final PrefService mPrefService = PrefService.createForTesting();
     private HomeModulesConfigManager mHomeModulesConfigManager;
 
     @Before
     public void setUp() {
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
         mHomeModulesConfigManager = new HomeModulesConfigManager(mProfile);
         mHomeModulesConfigManager.addListener(mListener);
     }
@@ -85,44 +87,35 @@ public class HomeModulesConfigManagerUnitTest {
 
     @Test
     public void testSetAndGetPrefModuleTypeEnabled() {
-        String priceChangePreferenceKey =
-                ChromePreferenceKeys.HOME_MODULES_MODULE_TYPE.createKey(
-                        String.valueOf(ModuleType.PRICE_CHANGE));
-
-        ChromeSharedPreferences.getInstance().writeBoolean(priceChangePreferenceKey, true);
+        mPrefService.setBoolean(Pref.PRICE_TRACKING_HOME_MODULE_ENABLED, true);
         assertTrue(mHomeModulesConfigManager.getPrefModuleTypeEnabled(ModuleType.PRICE_CHANGE));
 
-        ChromeSharedPreferences.getInstance().writeBoolean(priceChangePreferenceKey, false);
-        Assert.assertFalse(
-                mHomeModulesConfigManager.getPrefModuleTypeEnabled(ModuleType.PRICE_CHANGE));
+        mHomeModulesConfigManager.setPrefModuleTypeEnabled(ModuleType.PRICE_CHANGE, false);
+        assertFalse(mPrefService.getBoolean(Pref.PRICE_TRACKING_HOME_MODULE_ENABLED));
+        assertFalse(mHomeModulesConfigManager.getPrefModuleTypeEnabled(ModuleType.PRICE_CHANGE));
+        verify(mListener).onModuleConfigChanged(eq(ModuleType.PRICE_CHANGE), eq(false));
 
         mHomeModulesConfigManager.setPrefModuleTypeEnabled(ModuleType.PRICE_CHANGE, true);
-        assertTrue(
-                ChromeSharedPreferences.getInstance().readBoolean(priceChangePreferenceKey, true));
+        assertTrue(mHomeModulesConfigManager.getPrefModuleTypeEnabled(ModuleType.PRICE_CHANGE));
         verify(mListener).onModuleConfigChanged(eq(ModuleType.PRICE_CHANGE), eq(true));
-
-        mHomeModulesConfigManager.setPrefModuleTypeEnabled(ModuleType.PRICE_CHANGE, false);
-        Assert.assertFalse(
-                ChromeSharedPreferences.getInstance().readBoolean(priceChangePreferenceKey, true));
-        verify(mListener).onModuleConfigChanged(eq(ModuleType.PRICE_CHANGE), eq(false));
     }
 
     @Test
     public void testGetSettingsPreferenceKey() {
-        String singleTabPreferenceKey =
-                ChromePreferenceKeys.HOME_MODULES_MODULE_TYPE.createKey(
-                        String.valueOf(ModuleType.SINGLE_TAB));
-        String defaultBrowserPromoPreferenceKey =
-                ChromePreferenceKeys.HOME_MODULES_MODULE_TYPE.createKey(
-                        String.valueOf(ModuleType.DEFAULT_BROWSER_PROMO));
-        String priceChangePreferenceKey =
-                ChromePreferenceKeys.HOME_MODULES_MODULE_TYPE.createKey(
-                        String.valueOf(ModuleType.PRICE_CHANGE));
+        String singleTabPreferenceKey = Pref.TAB_RESUMPTION_HOME_MODULE_ENABLED;
+        String defaultBrowserPromoPreferenceKey = Pref.TIPS_HOME_MODULE_ENABLED;
+        String priceChangePreferenceKey = Pref.PRICE_TRACKING_HOME_MODULE_ENABLED;
 
         assertFalse(TextUtils.equals(singleTabPreferenceKey, priceChangePreferenceKey));
         assertFalse(TextUtils.equals(defaultBrowserPromoPreferenceKey, priceChangePreferenceKey));
 
         assertEquals(singleTabPreferenceKey, getSettingsPreferenceKey(ModuleType.SINGLE_TAB));
+        assertEquals(
+                Pref.SAFETY_CHECK_HOME_MODULE_ENABLED,
+                getSettingsPreferenceKey(ModuleType.SAFETY_HUB));
+        assertEquals(
+                Pref.AUXILIARY_SEARCH_HOME_MODULE_ENABLED,
+                getSettingsPreferenceKey(ModuleType.AUXILIARY_SEARCH));
 
         // Verifies that all the educational tip modules are shared with the same preference key.
         assertEquals(

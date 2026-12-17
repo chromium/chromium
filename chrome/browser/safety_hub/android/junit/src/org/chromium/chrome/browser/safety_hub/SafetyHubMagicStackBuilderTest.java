@@ -120,10 +120,11 @@ public class SafetyHubMagicStackBuilderTest {
             noRecordsWatcher.assertExpected();
         }
         ProfileManager.onProfileAdded(mProfile);
+        UserPrefs.setPrefServiceForTesting(mProfile, PrefService.createForTesting());
         HomeModulesConfigManager.getForProfile(mProfile)
-                .setPrefModuleTypeEnabled(ModuleType.SAFETY_HUB, false);
+                .setPrefModuleTypeEnabled(ModuleType.SAFETY_HUB, true);
         HistogramWatcher histogramWatcher =
-                HistogramWatcher.newSingleRecordWatcher(STARTUP_STATE_HISTOGRAM, false);
+                HistogramWatcher.newSingleRecordWatcher(STARTUP_STATE_HISTOGRAM, true);
 
         mProfileProviderSupplier.set(mProfileProvider);
         if (isProfileAvailableFirst) {

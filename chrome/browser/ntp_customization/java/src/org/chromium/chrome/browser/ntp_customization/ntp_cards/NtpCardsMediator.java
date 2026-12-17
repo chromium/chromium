@@ -5,9 +5,7 @@
 package org.chromium.chrome.browser.ntp_customization.ntp_cards;
 
 import static org.chromium.build.NullUtil.assumeNonNull;
-import static org.chromium.chrome.browser.magic_stack.HomeModulesUtils.getSettingsPreferenceKey;
 import static org.chromium.chrome.browser.magic_stack.HomeModulesUtils.getTitleForModuleType;
-import static org.chromium.chrome.browser.magic_stack.HomeModulesUtils.updateBooleanUserPrefs;
 import static org.chromium.chrome.browser.ntp_customization.NtpCustomizationViewProperties.ALL_NTP_CARDS_SWITCH_ON_CHECKED_CHANGE_LISTENER;
 import static org.chromium.chrome.browser.ntp_customization.NtpCustomizationViewProperties.ARE_CARDS_MANAGED_BY_POLICY;
 import static org.chromium.chrome.browser.ntp_customization.NtpCustomizationViewProperties.BACK_PRESS_HANDLER;
@@ -20,10 +18,8 @@ import android.widget.CompoundButton;
 
 import androidx.annotation.VisibleForTesting;
 
-import org.chromium.base.Log;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.magic_stack.HomeModulesConfigManager;
 import org.chromium.chrome.browser.magic_stack.HomeModulesUtils;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType;
@@ -48,9 +44,6 @@ import java.util.function.Supplier;
  */
 @NullMarked
 public class NtpCardsMediator {
-
-    private static final String TAG = "XplatSyncedSetup";
-
     // LINT.IfChange(HomeModuleTypes)
     public static final Map<Integer, String> MODULE_TYPE_TO_USER_PREFS_KEY =
             Map.of(
@@ -160,33 +153,11 @@ public class NtpCardsMediator {
             @Override
             public CompoundButton.OnCheckedChangeListener getOnCheckedChangeListener(int type) {
                 return (button, newValue) -> {
-                    mHomeModulesConfigManager.setPrefModuleTypeEnabled(type, newValue);
                     NtpCustomizationMetricsUtils.recordModuleToggledInBottomSheet(type, newValue);
+                    mHomeModulesConfigManager.setPrefModuleTypeEnabled(type, newValue);
                 };
             }
         };
-    }
-
-    @VisibleForTesting
-    void updateUserPrefs() {
-        @Nullable Profile profile = mProfileSupplier.get();
-        if (profile == null) {
-            if (ChromeFeatureList.isEnabled(
-                    ChromeFeatureList.CROSS_DEVICE_PREF_TRACKER_EXTRA_LOGS)) {
-                Log.i(
-                        TAG,
-                        "NtpCardsMediatorupdateUserPrefs - profile supplier gave null profile,"
-                                + " return early");
-            }
-            return; // Return if profile not ready yet
-        }
-
-        for (@ModuleType int moduleType : MODULE_TYPE_TO_USER_PREFS_KEY.keySet()) {
-            updateBooleanUserPrefs(
-                    getSettingsPreferenceKey(moduleType),
-                    assumeNonNull(MODULE_TYPE_TO_USER_PREFS_KEY.get(moduleType)),
-                    profile);
-        }
     }
 
     /**
@@ -209,6 +180,5 @@ public class NtpCardsMediator {
         mBottomSheetPropertyModel.set(BACK_PRESS_HANDLER, null);
         mContainerPropertyModel.set(LIST_CONTAINER_VIEW_DELEGATE, null);
         mNtpCardsPropertyModel.set(ALL_NTP_CARDS_SWITCH_ON_CHECKED_CHANGE_LISTENER, null);
-        updateUserPrefs();
     }
 }
