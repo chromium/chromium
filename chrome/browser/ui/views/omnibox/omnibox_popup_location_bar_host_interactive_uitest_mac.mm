@@ -10,6 +10,9 @@
 #include <memory>
 
 #import "base/apple/foundation_util.h"
+#include "ui/gfx/geometry/rect.h"
+#import "ui/gfx/mac/coordinate_conversion.h"
+#include "ui/gfx/native_ui_types.h"
 
 namespace omnibox_test_mac {
 
@@ -39,6 +42,22 @@ ScopedNativeMenuObserver::ScopedNativeMenuObserver()
 
 ScopedNativeMenuObserver::~ScopedNativeMenuObserver() {
   [NSNotificationCenter.defaultCenter removeObserver:storage_->token];
+}
+
+gfx::NativeWindow GetUnboundedSurfaceWindow(gfx::NativeWindow parent_window) {
+  NSWindow* parent = parent_window.GetNativeNSWindow();
+  for (NSWindow* child in [parent childWindows]) {
+    if ([NSStringFromClass([child class])
+            isEqualToString:@"UnboundedNSWindow"]) {
+      return gfx::NativeWindow(child);
+    }
+  }
+  return gfx::NativeWindow();
+}
+
+gfx::Rect GetWindowBoundsInScreen(gfx::NativeWindow window) {
+  NSWindow* ns_window = window.GetNativeNSWindow();
+  return ns_window ? gfx::ScreenRectFromNSRect([ns_window frame]) : gfx::Rect();
 }
 
 }  // namespace omnibox_test_mac

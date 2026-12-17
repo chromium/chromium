@@ -50,6 +50,7 @@ export function getHtml(this: OmniboxPopupSearchboxElement) {
     ${this.omniboxPopupDebugEnabled_ ? html`
       <div slot="action-buttons" class="searchbox-icon-button-container debug">
         <button id="debugButton" class="searchbox-icon-button"
+            @mousedown="${this.onNonInputMousedown_}"
             @click="${this.onDebugClick_}" title="Inspect WebUI Omnibox">
         </button>
       </div>
@@ -58,6 +59,7 @@ export function getHtml(this: OmniboxPopupSearchboxElement) {
       <div slot="action-buttons"
           class="searchbox-icon-button-container dogfood">
         <button id="dogfoodFeedbackButton" class="searchbox-icon-button"
+            @mousedown="${this.onNonInputMousedown_}"
             @click="${this.onDogfoodFeedbackClick_}"
             title="Submit Omnibox Dogfood Feedback"
             aria-label="Submit Omnibox Dogfood Feedback">
@@ -75,6 +77,7 @@ export function getHtml(this: OmniboxPopupSearchboxElement) {
         compose-icon="${this.aimButtonConfig_.icon}"
         ?has-virtual-focus="${this.isAiModeVirtualFocused()}"
         ?dropdown-is-visible="${this.dropdownIsVisible}"
+        @mousedown="${this.onNonInputMousedown_}"
         @focusin="${this.onComposeButtonFocusin_}"
         @focusout="${this.onComposeButtonFocusout_}"
         @compose-click="${this.onComposeClick_}">
@@ -94,7 +97,8 @@ export function getHtml(this: OmniboxPopupSearchboxElement) {
         ?hidden="${!this.dropdownIsVisible}">
     </cr-searchbox-dropdown>
     <omnibox-popup-contextual-entrypoint
-        .dropdownIsVisible="${this.dropdownIsVisible}">
+        .dropdownIsVisible="${this.dropdownIsVisible}"
+        @mousedown="${this.onNonInputMousedown_}">
     </omnibox-popup-contextual-entrypoint>
   </div>
 </div>`;
