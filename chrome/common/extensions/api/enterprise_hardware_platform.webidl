@@ -7,7 +7,7 @@ dictionary HardwarePlatformInfo {
   required DOMString manufacturer;
 };
 
-// Use the <code>chrome.enterprise.hardwarePlatform</code> API to get the
+// Use the <code>browser.enterprise.hardwarePlatform</code> API to get the
 // manufacturer and model of the hardware platform where the browser runs.
 // Note: This API is only available to extensions installed by enterprise
 // policy.

@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// Use the <code>chrome.enterprise.login</code> API to exit Managed Guest
+// Use the <code>browser.enterprise.login</code> API to exit Managed Guest
 // sessions. Note: This API is only available to extensions installed by
 // enterprise policy in ChromeOS Managed Guest sessions.
 [platforms = ("chromeos"),

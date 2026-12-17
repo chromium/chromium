@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// Use the <code>chrome.enterprise.deviceAttributes</code> API to read device
+// Use the <code>browser.enterprise.deviceAttributes</code> API to read device
 // attributes.
 // Note: This API is only available to extensions force-installed by enterprise
 // policy.

@@ -74,10 +74,10 @@ dictionary ChallengeKeyOptions {
   required Scope scope;
 };
 
-// Use the <code>chrome.enterprise.platformKeys</code> API to generate keys and
+// Use the <code>browser.enterprise.platformKeys</code> API to generate keys and
 // install certificates for these keys. The certificates will be managed by the
 // platform and can be used for TLS authentication, network access or by other
-// extension through $(ref:platformKeys chrome.platformKeys).
+// extension through $(ref:platformKeys browser.platformKeys).
 [platforms=("chromeos")]
 interface EnterprisePlatformKeys {
   // Returns the available Tokens. In a regular user's session the list will

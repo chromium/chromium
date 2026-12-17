@@ -9,7 +9,7 @@ dictionary SetCurrentInputMethodOptions {
   required DOMString inputMethodId;
 };
 
-// Use the <code>chrome.enterprise.kioskInput</code> API to change input
+// Use the <code>browser.enterprise.kioskInput</code> API to change input
 // settings for Kiosk sessions.
 // Note: This API is only available to extensions installed by enterprise
 // policy in ChromeOS Kiosk sessions.

@@ -13,7 +13,7 @@ dictionary NetworkDetails {
   DOMString ipv6;
 };
 
-// Use the <code>chrome.enterprise.networkingAttributes</code> API to read
+// Use the <code>browser.enterprise.networkingAttributes</code> API to read
 // information about your current network.
 // Note: This API is only available to extensions force-installed by enterprise
 // policy.

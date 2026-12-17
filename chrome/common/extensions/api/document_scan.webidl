@@ -486,7 +486,7 @@ dictionary ReadScanDataResponse {
   long estimatedCompletion;
 };
 
-// Use the <code>chrome.documentScan</code> API to discover and retrieve
+// Use the <code>browser.documentScan</code> API to discover and retrieve
 // images from attached document scanners.
 [platforms=("chromeos"),
  implemented_in="chrome/browser/extensions/api/document_scan/document_scan_api.h"]
