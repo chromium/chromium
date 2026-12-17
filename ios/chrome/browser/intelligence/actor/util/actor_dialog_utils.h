@@ -36,6 +36,9 @@ inline constexpr char kActorDialogSuppressedHistogram[] =
 enum class ActorSuppressedDialogType {
   // Permission-gated web API requests.
   kPermissions,
+
+  // Pre-existing blocking web dialogs open when a tab enters actuation.
+  kPreExistingDialogs,
 };
 
 // Returns whether dialogs of `type` originating from `web_state` should be

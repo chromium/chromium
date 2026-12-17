@@ -28,6 +28,8 @@
 #import "ios/chrome/browser/enterprise/proxy/model/proxy_service_controller.h"
 #import "ios/chrome/browser/enterprise/proxy/model/proxy_service_controller_factory.h"
 #import "ios/chrome/browser/infobars/model/infobar_badge_tab_helper.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_dialog_dismissal_tab_helper.h"
+#import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/itunes_urls/model/itunes_urls_handler_tab_helper.h"
 #import "ios/chrome/browser/lens/model/lens_tab_helper.h"
 #import "ios/chrome/browser/location_bar/badge/model/location_bar_badge_tab_helper.h"
@@ -479,6 +481,41 @@ TEST_P(TabHelperUtilTest,
   AttachTabHelpers(&web_state_, tab_helper_filter());
 
   EXPECT_FALSE(VariationsHeaderRedirectTabHelper::FromWebState(&web_state_));
+}
+
+// Tests that `ActorDialogDismissalTabHelper` is created for non-prerender
+// WebStates when actor tools are enabled.
+TEST_P(TabHelperUtilTest,
+       ActorDialogDismissalTabHelperCreatedForNonPrerenderWhenActorEnabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(kActorTools);
+
+  AttachTabHelpers(&web_state_, tab_helper_filter());
+
+  switch (tab_helper_filter()) {
+    case TabHelperFilter::kPrerender:
+      EXPECT_FALSE(ActorDialogDismissalTabHelper::FromWebState(&web_state_));
+      break;
+    case TabHelperFilter::kEmpty:
+    case TabHelperFilter::kReaderMode:
+    case TabHelperFilter::kLensOverlay:
+    case TabHelperFilter::kAssistantAim:
+    case TabHelperFilter::kGeminiWebModal:
+      EXPECT_TRUE(ActorDialogDismissalTabHelper::FromWebState(&web_state_));
+      break;
+  }
+}
+
+// Tests that `ActorDialogDismissalTabHelper` is not created when actor tools
+// are disabled.
+TEST_P(TabHelperUtilTest,
+       ActorDialogDismissalTabHelperNotCreatedWhenActorDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kActorTools);
+
+  AttachTabHelpers(&web_state_, tab_helper_filter());
+
+  EXPECT_FALSE(ActorDialogDismissalTabHelper::FromWebState(&web_state_));
 }
 
 INSTANTIATE_TEST_SUITE_P(,

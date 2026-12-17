@@ -315,6 +315,13 @@ bool IsActorSuppressDialogsEnabled();
 inline constexpr char kActorSuppressDialogsPermissionsParam[] = "permissions";
 BASE_DECLARE_FEATURE_PARAM(bool, kActorSuppressDialogsPermissionsFeatureParam);
 
+// Feature parameter for `kActorSuppressDialogs` controlling whether
+// pre-existing blocking web dialogs are dismissed when a tab enters actuation.
+inline constexpr char kActorSuppressDialogsPreExistingDialogsParam[] =
+    "pre_existing_dialogs";
+BASE_DECLARE_FEATURE_PARAM(bool,
+                           kActorSuppressDialogsPreExistingDialogsFeatureParam);
+
 // Feature flag for the sustained page mode of tabs controlled by
 // the actor.
 BASE_DECLARE_FEATURE(kActorSustainedPageMode);

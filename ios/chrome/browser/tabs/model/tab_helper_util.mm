@@ -75,6 +75,7 @@
 #import "ios/chrome/browser/infobars/model/overlays/infobar_overlay_request_inserter.h"
 #import "ios/chrome/browser/infobars/model/overlays/infobar_overlay_tab_helper.h"
 #import "ios/chrome/browser/infobars/model/overlays/translate_overlay_tab_helper.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_dialog_dismissal_tab_helper.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_tab_helper.h"
 #import "ios/chrome/browser/intelligence/contextual_cueing/contextual_cueing_tab_helper.h"
@@ -335,11 +336,14 @@ void AttachTabHelpers(web::WebState* web_state, TabHelperFilter filter_flags) {
       !attacher.IsOffTheRecord());
   attacher.CreateWhen<SupervisedUserErrorContainer>(!attacher.IsOffTheRecord());
 
-  // Must be attached before `AutofillBottomSheetTabHelper` and
-  // `AutofillTabHelper` so they can observe `ActorTabHelper` upon construction.
+  // Must be attached before `ActorDialogDismissalTabHelper`,
+  // `AutofillBottomSheetTabHelper`, and `AutofillTabHelper` so they can
+  // observe `ActorTabHelper` upon construction.
   const bool is_actor_tab_helper_enabled =
       IsActorEnabled() && !attacher.IsForPrerender();
   attacher.CreateWhen<ActorTabHelper>(is_actor_tab_helper_enabled);
+  attacher.CreateWhen<ActorDialogDismissalTabHelper>(
+      is_actor_tab_helper_enabled);
   attacher.CreateWhen<IOSChromeActorLoginDelegateClient>(
       is_actor_tab_helper_enabled);
 

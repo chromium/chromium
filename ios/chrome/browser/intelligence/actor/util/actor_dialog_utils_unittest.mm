@@ -33,6 +33,8 @@ class ActorDialogUtilsTest : public PlatformTest {
 TEST_F(ActorDialogUtilsTest, NullWebStateDoesNotSuppress) {
   EXPECT_FALSE(ShouldSuppressDialogDuringActuation(
       nullptr, ActorSuppressedDialogType::kPermissions));
+  EXPECT_FALSE(ShouldSuppressDialogDuringActuation(
+      nullptr, ActorSuppressedDialogType::kPreExistingDialogs));
 }
 
 // Tests that a `WebState` with no `ActorTabHelper` never suppresses dialogs.
@@ -41,6 +43,8 @@ TEST_F(ActorDialogUtilsTest, NullWebStateDoesNotSuppress) {
 TEST_F(ActorDialogUtilsTest, MissingTabHelperDoesNotSuppress) {
   EXPECT_FALSE(ShouldSuppressDialogDuringActuation(
       &web_state_, ActorSuppressedDialogType::kPermissions));
+  EXPECT_FALSE(ShouldSuppressDialogDuringActuation(
+      &web_state_, ActorSuppressedDialogType::kPreExistingDialogs));
 }
 
 // Tests that an inactive tab does not suppress dialogs, so that permission
@@ -50,6 +54,8 @@ TEST_F(ActorDialogUtilsTest, InactiveTabDoesNotSuppress) {
 
   EXPECT_FALSE(ShouldSuppressDialogDuringActuation(
       &web_state_, ActorSuppressedDialogType::kPermissions));
+  EXPECT_FALSE(ShouldSuppressDialogDuringActuation(
+      &web_state_, ActorSuppressedDialogType::kPreExistingDialogs));
 }
 
 // Tests that suppression stays off during actuation when the top-level feature
@@ -60,10 +66,12 @@ TEST_F(ActorDialogUtilsTest, DisabledFeatureDoesNotSuppress) {
 
   EXPECT_FALSE(ShouldSuppressDialogDuringActuation(
       &web_state_, ActorSuppressedDialogType::kPermissions));
+  EXPECT_FALSE(ShouldSuppressDialogDuringActuation(
+      &web_state_, ActorSuppressedDialogType::kPreExistingDialogs));
 }
 
-// Tests that suppression stays off during actuation when the permissions
-// category parameter is disabled.
+// Tests that disabling the permissions category parameter stops suppression
+// only for `kPermissions` while `kPreExistingDialogs` stays suppressed.
 TEST_F(ActorDialogUtilsTest, DisabledParamDoesNotSuppress) {
   feature_list_.InitAndEnableFeatureWithParameters(
       kActorSuppressDialogs,
@@ -71,6 +79,23 @@ TEST_F(ActorDialogUtilsTest, DisabledParamDoesNotSuppress) {
   AttachActorTabHelper(actor::ActorControlState::kActorControlled);
 
   EXPECT_FALSE(ShouldSuppressDialogDuringActuation(
+      &web_state_, ActorSuppressedDialogType::kPermissions));
+  EXPECT_TRUE(ShouldSuppressDialogDuringActuation(
+      &web_state_, ActorSuppressedDialogType::kPreExistingDialogs));
+}
+
+// Tests that disabling the pre-existing dialogs category parameter stops
+// suppression only for `kPreExistingDialogs` while `kPermissions` stays
+// suppressed.
+TEST_F(ActorDialogUtilsTest, DisabledPreExistingDialogsParamDoesNotSuppress) {
+  feature_list_.InitAndEnableFeatureWithParameters(
+      kActorSuppressDialogs,
+      {{kActorSuppressDialogsPreExistingDialogsParam, "false"}});
+  AttachActorTabHelper(actor::ActorControlState::kActorControlled);
+
+  EXPECT_FALSE(ShouldSuppressDialogDuringActuation(
+      &web_state_, ActorSuppressedDialogType::kPreExistingDialogs));
+  EXPECT_TRUE(ShouldSuppressDialogDuringActuation(
       &web_state_, ActorSuppressedDialogType::kPermissions));
 }
 
@@ -81,6 +106,8 @@ TEST_F(ActorDialogUtilsTest, ActuatingTabSuppresses) {
 
   EXPECT_TRUE(ShouldSuppressDialogDuringActuation(
       &web_state_, ActorSuppressedDialogType::kPermissions));
+  EXPECT_TRUE(ShouldSuppressDialogDuringActuation(
+      &web_state_, ActorSuppressedDialogType::kPreExistingDialogs));
 }
 
 // Tests that suppression stops as soon as the task finishes actuating.
@@ -89,11 +116,15 @@ TEST_F(ActorDialogUtilsTest, StoppingActuationRestoresPrompts) {
       AttachActorTabHelper(actor::ActorControlState::kActorControlled);
   ASSERT_TRUE(ShouldSuppressDialogDuringActuation(
       &web_state_, ActorSuppressedDialogType::kPermissions));
+  ASSERT_TRUE(ShouldSuppressDialogDuringActuation(
+      &web_state_, ActorSuppressedDialogType::kPreExistingDialogs));
 
   tab_helper->SetControlState(actor::ActorControlState::kInactive);
 
   EXPECT_FALSE(ShouldSuppressDialogDuringActuation(
       &web_state_, ActorSuppressedDialogType::kPermissions));
+  EXPECT_FALSE(ShouldSuppressDialogDuringActuation(
+      &web_state_, ActorSuppressedDialogType::kPreExistingDialogs));
 }
 
 // Tests that each suppressed dialog bucket is recorded in the

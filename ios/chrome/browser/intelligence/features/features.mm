@@ -817,6 +817,12 @@ BASE_FEATURE_PARAM(bool,
                    kActorSuppressDialogsPermissionsParam,
                    true);
 
+BASE_FEATURE_PARAM(bool,
+                   kActorSuppressDialogsPreExistingDialogsFeatureParam,
+                   &kActorSuppressDialogs,
+                   kActorSuppressDialogsPreExistingDialogsParam,
+                   true);
+
 BASE_FEATURE(kActorOriginGating, base::FEATURE_ENABLED_BY_DEFAULT);
 
 bool IsActorOriginGatingEnabled() {

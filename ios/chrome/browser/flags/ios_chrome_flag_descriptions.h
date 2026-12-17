@@ -1044,9 +1044,9 @@ inline constexpr char kIOSActorOriginGatingDescription[] =
 inline constexpr char kIOSActorSuppressDialogsName[] =
     "iOS Actor Suppress Dialogs";
 inline constexpr char kIOSActorSuppressDialogsDescription[] =
-    "When enabled, permission-gated web API requests (such as camera, "
-    "microphone, and geolocation) made while an AI agent is acting on the "
-    "tab are automatically denied without prompting the user.";
+    "When enabled, web dialogs (such as permission web API requests) on tabs "
+    "where an AI agent is acting are automatically denied, dismissed, or "
+    "suppressed without prompting the user.";
 
 inline constexpr char kIOSActorToolsName[] = "iOS Actor Tools";
 inline constexpr char kIOSActorToolsDescription[] =
