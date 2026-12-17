@@ -98,11 +98,7 @@ base::DictValue PairingRegistry::Pairing::ToValue() const {
   return pairing;
 }
 
-bool PairingRegistry::Pairing::operator==(const Pairing& other) const {
-  return created_time_ == other.created_time_ &&
-         client_id_ == other.client_id_ && client_name_ == other.client_name_ &&
-         shared_secret_ == other.shared_secret_;
-}
+bool PairingRegistry::Pairing::operator==(const Pairing& other) const = default;
 
 bool PairingRegistry::Pairing::is_valid() const {
   // |shared_secret_| is optional. It will be empty on Windows because the

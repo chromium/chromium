@@ -9,14 +9,7 @@
 
 namespace remoting {
 
-bool DisplaySize::operator==(const DisplaySize& other) const {
-  return other.width_dips_ == width_dips_ &&
-         other.height_dips_ == height_dips_ && other.dpi_ == dpi_;
-}
-
-bool DisplaySize::operator!=(const DisplaySize& other) const {
-  return !(*this == other);
-}
+bool DisplaySize::operator==(const DisplaySize& other) const = default;
 
 bool DisplaySize::IsEmpty() const {
   return width_dips_ == 0 || height_dips_ == 0;

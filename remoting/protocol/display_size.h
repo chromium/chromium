@@ -31,7 +31,6 @@ class DisplaySize {
   }
 
   bool operator==(const DisplaySize& other) const;
-  bool operator!=(const DisplaySize& other) const;
 
   bool IsEmpty() const;
 

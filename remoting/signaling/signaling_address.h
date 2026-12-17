@@ -60,7 +60,6 @@ class SignalingAddress {
   bool empty() const { return id_.empty(); }
 
   bool operator==(const SignalingAddress& other) const;
-  bool operator!=(const SignalingAddress& other) const;
 
  private:
   // Represents the |to| or |from| field in an IQ stanza.

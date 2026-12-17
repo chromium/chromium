@@ -93,14 +93,8 @@ SignalingAddress SignalingAddress::CreateFtlSystemAddress(
   return address;
 }
 
-bool SignalingAddress::operator==(const SignalingAddress& other) const {
-  return (other.id_ == id_) && (other.channel_ == channel_) &&
-         (other.is_system_ == is_system_);
-}
-
-bool SignalingAddress::operator!=(const SignalingAddress& other) const {
-  return !(*this == other);
-}
+bool SignalingAddress::operator==(const SignalingAddress& other) const =
+    default;
 
 // static
 SignalingAddress SignalingAddress::CreateFtlSignalingAddress(

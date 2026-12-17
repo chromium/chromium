@@ -114,7 +114,7 @@ class CRefCounted {
   T* operator->() const { return ptr_; }
 
   // Checks if |this| and |other| reference the same object.
-  bool operator==(const CRefCounted& other) const { return ptr_ == other.ptr_; }
+  bool operator==(const CRefCounted& other) const = default;
 
   // Takes ownership of an existing raw object pointer without increasing the
   // reference count.
