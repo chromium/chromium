@@ -4,14 +4,24 @@
 
 #import "ios/chrome/browser/tabs/model/ios_chrome_synced_tab_delegate.h"
 
+#import <optional>
+
 #import "base/check.h"
+#import "base/uuid.h"
+#import "components/saved_tab_groups/public/saved_tab_group.h"
+#import "components/saved_tab_groups/public/saved_tab_group_tab.h"
+#import "components/saved_tab_groups/public/tab_group_sync_service.h"
+#import "components/saved_tab_groups/public/types.h"
 #import "components/sessions/ios/ios_serialized_navigation_builder.h"
 #import "components/sync_sessions/sync_sessions_client.h"
 #import "components/sync_sessions/synced_window_delegates_getter.h"
 #import "ios/chrome/browser/complex_tasks/model/ios_task_tab_helper.h"
+#import "ios/chrome/browser/saved_tab_groups/model/tab_group_sync_service_factory.h"
+#import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/web/public/navigation/navigation_item.h"
 #import "ios/web/public/navigation/navigation_manager.h"
 #import "ios/web/public/web_state.h"
+#import "ios/web/public/web_state_id.h"
 
 namespace {
 
@@ -69,6 +79,40 @@ base::Time IOSChromeSyncedTabDelegate::GetLastActiveTime() {
 
 std::string IOSChromeSyncedTabDelegate::GetExtensionAppId() const {
   return std::string();
+}
+
+std::optional<base::Uuid> IOSChromeSyncedTabDelegate::GetSavedTabGuid() const {
+  ProfileIOS* profile =
+      ProfileIOS::FromBrowserState(web_state_->GetBrowserState());
+  if (!profile || profile->IsOffTheRecord()) {
+    return std::nullopt;
+  }
+
+  tab_groups::TabGroupSyncService* tab_group_sync_service =
+      tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile);
+  if (!tab_group_sync_service) {
+    return std::nullopt;
+  }
+
+  const web::WebStateID web_state_id = web_state_->GetUniqueIdentifier();
+  if (!web_state_id.valid()) {
+    return std::nullopt;
+  }
+
+  const tab_groups::LocalTabID local_tab_id = web_state_id.identifier();
+  for (const tab_groups::SavedTabGroup* group :
+       tab_group_sync_service->ReadAllGroups()) {
+    // Only active, locally open, non-shared saved tab groups match local tabs.
+    if (group->is_shared_tab_group() || !group->local_group_id().has_value() ||
+        group->archival_time().has_value()) {
+      continue;
+    }
+    const tab_groups::SavedTabGroupTab* saved_tab = group->GetTab(local_tab_id);
+    if (saved_tab && saved_tab->saved_tab_guid().is_valid()) {
+      return saved_tab->saved_tab_guid();
+    }
+  }
+  return std::nullopt;
 }
 
 bool IOSChromeSyncedTabDelegate::IsInitialBlankNavigation() const {

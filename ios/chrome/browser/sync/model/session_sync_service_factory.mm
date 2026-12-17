@@ -23,6 +23,7 @@
 #import "components/sync_sessions/synced_window_delegates_getter.h"
 #import "components/web_distiller/core/url_constants.h"
 #import "ios/chrome/browser/history/model/history_service_factory.h"
+#import "ios/chrome/browser/saved_tab_groups/model/tab_group_sync_service_factory.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list_factory.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
@@ -153,6 +154,7 @@ SessionSyncServiceFactory::SessionSyncServiceFactory(PassKey key)
   DependsOn(ios::HistoryServiceFactory::GetInstance());
   DependsOn(DataTypeStoreServiceFactory::GetInstance());
   DependsOn(DeviceInfoSyncServiceFactory::GetInstance());
+  DependsOn(tab_groups::TabGroupSyncServiceFactory::GetInstance());
 }
 
 std::unique_ptr<KeyedService>

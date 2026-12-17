@@ -6,10 +6,12 @@
 #define IOS_CHROME_BROWSER_TABS_MODEL_IOS_CHROME_SYNCED_TAB_DELEGATE_H_
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
+#include "base/uuid.h"
 #include "components/sessions/core/session_id.h"
 #include "components/sync_sessions/synced_tab_delegate.h"
 #include "ios/web/public/web_state_user_data.h"
@@ -34,6 +36,7 @@ class IOSChromeSyncedTabDelegate
   bool IsBeingDestroyed() const override;
   base::Time GetLastActiveTime() override;
   std::string GetExtensionAppId() const override;
+  std::optional<base::Uuid> GetSavedTabGuid() const override;
   bool IsInitialBlankNavigation() const override;
   int GetCurrentEntryIndex() const override;
   int GetEntryCount() const override;
