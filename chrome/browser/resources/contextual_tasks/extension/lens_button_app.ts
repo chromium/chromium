@@ -12,6 +12,7 @@ import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {CSSResultGroup} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
+import {applyDebugUiBorders} from './debug_ui_borders.js';
 import {getCss} from './lens_button_app.css.js';
 import {getHtml} from './lens_button_app.html.js';
 
@@ -62,6 +63,7 @@ export class LensButtonAppElement extends CrLitElement {
 
   private pageHandler_: PageHandlerInterface|null = null;
   private overlayStateListenerId_: number|null = null;
+  private stopObservingDebugUiBorders_: (() => void)|null = null;
 
   override connectedCallback() {
     super.connectedCallback();
@@ -75,6 +77,10 @@ export class LensButtonAppElement extends CrLitElement {
                 this.active = isShowing;
               });
     }
+    if (!this.stopObservingDebugUiBorders_) {
+      this.stopObservingDebugUiBorders_ =
+          applyDebugUiBorders({borderRadius: '50%'});
+    }
   }
 
   override disconnectedCallback() {
@@ -85,6 +91,8 @@ export class LensButtonAppElement extends CrLitElement {
       browserProxy.callbackRouter.removeListener(this.overlayStateListenerId_);
       this.overlayStateListenerId_ = null;
     }
+    this.stopObservingDebugUiBorders_?.();
+    this.stopObservingDebugUiBorders_ = null;
   }
 
   private isDarkModeEnabled_(): boolean {
