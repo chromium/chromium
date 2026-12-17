@@ -7,12 +7,21 @@
 import {markTimelineDirty, sessionNowMs, state} from './state.js';
 import {ToolEffect, ToolStatus} from './ttc_debug.mojom-webui.js';
 import type {TimelineEvent} from './ttc_debug.mojom-webui.js';
-import {$, formatClock, toMs} from './util.js';
+import {$, formatClock, toMs, TOOL_STATUS_NAME, toolEffectText} from './util.js';
 
 interface Lane {
   id: string;
   label: string;
   height: number;
+}
+
+interface HoverTarget {
+  x: number;
+  // The right end of a target that is a bar. A point if not set.
+  xEnd?: number;
+  // Null for a target that spans the height of the plot.
+  y: number|null;
+  label: string;
 }
 
 const LANES: Lane[] = [
@@ -76,6 +85,7 @@ const MARKER_COLORS: Record<string, string> = {
 
 let canvas: HTMLCanvasElement;
 let ctx: CanvasRenderingContext2D;
+let hoverTargets: HoverTarget[] = [];
 // Where the plot is on the canvas, right of the lane labels, and the session
 // time at its left edge. Set on each draw.
 let plotLeft = 96;
@@ -218,6 +228,14 @@ function drawMutedRegions() {
       fillMuted(mutedStart, event.tMs);
       mutedStart = null;
     }
+    if (isVisible(event.tMs)) {
+      hoverTargets.push({
+        x: timeToX(event.tMs),
+        y: micTop + micHeight / 2,
+        label: `${formatClock(event.tMs)} mic ` +
+            (event.value ? 'muted' : 'unmuted'),
+      });
+    }
   }
   if (mutedStart !== null) {
     fillMuted(mutedStart, sessionNowMs());
@@ -260,6 +278,7 @@ function drawEventMarks() {
       case 'frame_dropped':
         ctx.fillStyle = '#d93025';
         ctx.fillRect(ex - 1, sentTop + 2, 2, sentHeight - 4);
+        hoverTargets.push({x: ex, y: sentTop + 11, label: 'frame dropped'});
         break;
       // One bar per chunk of server audio, when it arrived. The server sends
       // faster than real time, and audio discarded on barge-in is still
@@ -285,11 +304,33 @@ function drawEventMarks() {
         ctx.lineTo(ex, cy + size);
         ctx.lineTo(ex - size, cy);
         ctx.fill();
+        // A transcript's frame is explained by its transcript event.
+        if (kind !== 'transcript') {
+          hoverTargets.push({
+            x: ex,
+            y: cy,
+            label: `${formatClock(event.tMs)} ${event.label}`
+          });
+        }
         break;
       }
       case 'context_sent':
         ctx.fillStyle = CONTEXT_SENT_COLOR;
         ctx.fillRect(ex - 0.5, framesTop + 2, 1, framesHeight - 4);
+        hoverTargets.push({
+          x: ex,
+          y: framesTop + framesHeight / 2,
+          label: `${formatClock(event.tMs)} context sent: ${event.label}`,
+        });
+        break;
+      case 'transcript_in':
+      case 'transcript_out':
+        hoverTargets.push({
+          x: ex,
+          y: framesTop + framesHeight / 2,
+          label: `${event.kind === 'transcript_in' ? 'You' : 'TTC'}: ` +
+              event.label,
+        });
         break;
       default:
         break;
@@ -336,6 +377,17 @@ function drawToolCalls() {
       ctx.fillStyle = 'white';
       ctx.fillText(call.name, x0 + 3, top + barHeight / 2);
     }
+    hoverTargets.push({
+      x: x0,
+      xEnd: x1,
+      y: toolsTop + toolsHeight / 2,
+      label: `#${call.id} ${call.name}: ${TOOL_STATUS_NAME[call.status]}` +
+          (call.resultCode && call.resultCode !== 'kOk' ?
+               ` (${call.resultCode})` :
+               '') +
+          `, effect ${toolEffectText(call.effect)}` +
+          (call.effectDetail ? ` (${call.effectDetail})` : ''),
+    });
   }
 }
 
@@ -350,6 +402,11 @@ function drawActorSteps() {
     const ex = timeToX(event.tMs);
     ctx.fillStyle = event.value ? '#d93025' : '#5f6368';
     ctx.fillRect(ex - 0.5, toolsTop + toolsHeight - 6, 1, 5);
+    hoverTargets.push({
+      x: ex,
+      y: toolsTop + toolsHeight - 3,
+      label: `${formatClock(event.tMs)} actor: ${event.label}`,
+    });
   }
 }
 
@@ -368,6 +425,8 @@ function drawIssues() {
     ctx.beginPath();
     ctx.arc(ex, cy, 5, 0, 2 * Math.PI);
     ctx.fill();
+    hoverTargets.push(
+        {x: ex, y: cy, label: `${formatClock(event.tMs)} ${event.label}`});
   }
 }
 
@@ -386,6 +445,12 @@ function drawMarkers(plotHeight: number) {
     ctx.lineTo(ex, plotHeight);
     ctx.stroke();
     ctx.setLineDash([]);
+    hoverTargets.push({
+      x: ex,
+      y: null,
+      label: `${formatClock(event.tMs)} ${event.kind.replaceAll('_', ' ')}` +
+          (event.label ? `: ${event.label}` : ''),
+    });
   }
 }
 
@@ -409,6 +474,7 @@ function drawTimeAxis(plotHeight: number) {
 
 export function drawTimeline() {
   const {width, height} = resizeCanvas();
+  hoverTargets = [];
 
   if (state.live) {
     state.viewEndMs = Math.max(state.viewSpanMs, sessionNowMs());
@@ -435,9 +501,58 @@ export function drawTimeline() {
   ctx.restore();
 }
 
+function updateTooltip(e: MouseEvent) {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  let best: HoverTarget|null = null;
+  let bestDistance = 8;
+  for (const target of hoverTargets) {
+    const xEnd = target.xEnd ?? target.x;
+    if (xEnd < plotLeft) {
+      continue;
+    }
+    // How far the pointer is from the target, sideways. A target in another
+    // lane is out of reach, and a full-height one yields to a target in the
+    // pointer's lane at the same place.
+    const dx = Math.max(Math.max(target.x, plotLeft) - mx, mx - xEnd, 0);
+    const dy = target.y === null ? 0.5 : Math.abs(target.y - my) > 30 ? 100 : 0;
+    const distance = dx + dy;
+    if (distance < bestDistance) {
+      best = target;
+      bestDistance = distance;
+    }
+  }
+  const tooltip = $('tooltip');
+  if (!best) {
+    tooltip.hidden = true;
+    return;
+  }
+  tooltip.hidden = false;
+  tooltip.textContent = best.label;
+  const card = canvas.parentElement!.getBoundingClientRect();
+  // Kept inside the card. Measured at the left edge, where it has room.
+  tooltip.style.left = '0';
+  const maxLeft = card.width - tooltip.offsetWidth - 8;
+  tooltip.style.left =
+      `${Math.max(0, Math.min(e.clientX - card.left + 12, maxLeft))}px`;
+  tooltip.style.top = `${e.clientY - card.top + 14}px`;
+}
+
+// Wires up hover. The mouse wheel is left to scroll the page.
 export function initTimeline() {
   canvas = $<HTMLCanvasElement>('timeline');
   ctx = canvas.getContext('2d')!;
+
+  canvas.addEventListener('pointermove', (e: PointerEvent) => {
+    if (e.pointerType === 'mouse') {
+      updateTooltip(e);
+    }
+  });
+
+  canvas.addEventListener('pointerleave', () => {
+    $('tooltip').hidden = true;
+  });
 
   window.addEventListener('resize', () => {
     markTimelineDirty();

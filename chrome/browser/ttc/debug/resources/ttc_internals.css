@@ -319,6 +319,18 @@ button:hover {
   width: 100%;
 }
 
+.tooltip {
+  background: #202124;
+  border-radius: 4px;
+  color: white;
+  font-size: 12px;
+  max-width: 360px;
+  padding: 4px 8px;
+  pointer-events: none;
+  position: absolute;
+  z-index: 1;
+}
+
 .columns {
   display: grid;
   gap: 16px;
