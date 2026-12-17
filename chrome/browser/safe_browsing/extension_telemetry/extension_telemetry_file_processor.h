@@ -5,15 +5,14 @@
 #ifndef CHROME_BROWSER_SAFE_BROWSING_EXTENSION_TELEMETRY_EXTENSION_TELEMETRY_FILE_PROCESSOR_H_
 #define CHROME_BROWSER_SAFE_BROWSING_EXTENSION_TELEMETRY_EXTENSION_TELEMETRY_FILE_PROCESSOR_H_
 
-#include "base/containers/flat_set.h"
+#include <stddef.h>
+#include <stdint.h>
+
+#include <vector>
+
 #include "base/files/file_path.h"
-#include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
 #include "base/values.h"
-
-namespace base {
-class FilePath;
-}  // namespace base
 
 namespace safe_browsing {
 
@@ -26,6 +25,9 @@ namespace safe_browsing {
 // blocking file read operations.
 class ExtensionTelemetryFileProcessor {
  public:
+  // Max manifest.json file size to process - 1 MiB.
+  static constexpr size_t kMaxManifestFileSizeBytes = 1024 * 1024;
+
   ExtensionTelemetryFileProcessor();
 
   ExtensionTelemetryFileProcessor(const ExtensionTelemetryFileProcessor&) =
@@ -33,7 +35,7 @@ class ExtensionTelemetryFileProcessor {
   ExtensionTelemetryFileProcessor& operator=(
       const ExtensionTelemetryFileProcessor&) = delete;
 
-  virtual ~ExtensionTelemetryFileProcessor();
+  ~ExtensionTelemetryFileProcessor();
 
   // Selects and processes installed extension files from the given root
   // directory. Returns files data in a Dict:
@@ -43,34 +45,26 @@ class ExtensionTelemetryFileProcessor {
   // <manifest.json, file contents>
   // Each file path is relative starting from the extension root. Manifest.json
   // file is unhashed.
-  base::DictValue ProcessExtension(const base::FilePath& root_dir);
+  base::DictValue ProcessExtension(const base::FilePath& root_dir) const;
 
-  void SetMaxFilesToProcessForTest(int64_t max_files_to_process);
+  void SetMaxFilesToProcessForTest(size_t max_files_to_process);
   void SetMaxFileSizeBytesForTest(int64_t max_file_size);
   void SetMaxFilesToReadForTest(int64_t max_files_to_read);
 
- protected:
-  struct FileExtensionsComparator;
-
-  using SortedFilePaths =
-      base::flat_set<base::FilePath, FileExtensionsComparator>;
-
-  // TODO(richche): Process other types of files until |max_files_to_process_|
-  // limit is reached.
+ private:
   // Retrieves installed extension files to process. Applicable files:
-  //   - Only JavaScript, HTML, CSS files and sorted in that file type
-  //   order
+  //   - Only JavaScript, HTML, and CSS files, sorted in that file type order
+  //     and lexicographically by path within each file type
   //   - Ignore empty files
-  //   - Ignore files over max_file_size_ limit
-  SortedFilePaths RetrieveFilePaths(const base::FilePath& root_dir);
+  //   - Ignore files over `max_file_size_` limit
+  std::vector<base::FilePath> RetrieveFilePaths(
+      const base::FilePath& root_dir) const;
 
   // Hashes the given list of extension files and returns a Dict of <relative
-  // file path, file hash> until |max_files_to_process_| is reached.
-  base::DictValue ComputeHashes(const base::FilePath& root_dir,
-                                const SortedFilePaths& file_paths);
-
-  // Returns true if a file has JS, HTML, or CSS extension.
-  bool IsApplicableType(const base::FilePath& file_path);
+  // file path, file hash> until `max_files_to_process_` is reached.
+  base::DictValue ComputeHashes(
+      const base::FilePath& root_dir,
+      const std::vector<base::FilePath>& file_paths) const;
 
   // Max number of files processed per extension.
   size_t max_files_to_process_;
@@ -83,8 +77,6 @@ class ExtensionTelemetryFileProcessor {
   int64_t max_files_to_read_;
 
   SEQUENCE_CHECKER(sequence_checker_);
-
-  base::WeakPtrFactory<ExtensionTelemetryFileProcessor> weak_factory_{this};
 };
 
 }  // namespace safe_browsing

@@ -4,22 +4,29 @@
 
 #include "chrome/browser/safe_browsing/extension_telemetry/extension_telemetry_file_processor.h"
 
-#include "base/check.h"
+#include <algorithm>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
 #include "base/containers/fixed_flat_map.h"
 #include "base/files/file_enumerator.h"
+#include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/numerics/safe_conversions.h"
+#include "base/sequence_checker.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/values.h"
-#include "components/safe_browsing/core/common/features.h"
-#include "crypto/sha2.h"
+#include "crypto/hash.h"
 
 namespace safe_browsing {
 
 namespace {
 // Max number of files to process per extension.
-constexpr int64_t kMaxFilesToProcess = 50;
+constexpr size_t kMaxFilesToProcess = 50;
 
 // Max file size to process - 100KB.
 constexpr int64_t kMaxFileSizeBytes = 100 * 1024;
@@ -38,7 +45,76 @@ constexpr auto kFileTypePriorityMap =
     base::MakeFixedFlatMap<base::FilePath::StringViewType, int>(
         {{kJSFileSuffix, 3}, {kHTMLFileSuffix, 2}, {kCSSFileSuffix, 1}});
 
-void RecordLargestFileSizeObserved(size_t size) {
+// Returns the processing priority for `file_path`'s extension, or 0 if not
+// applicable.
+int GetFileTypePriority(const base::FilePath& file_path) {
+  auto it =
+      kFileTypePriorityMap.find(base::ToLowerASCII(file_path.FinalExtension()));
+  return it != kFileTypePriorityMap.end() ? it->second : 0;
+}
+
+struct PrioritizedFilePath {
+  int priority;
+  base::FilePath path;
+};
+
+struct HashedFile {
+  std::string key;
+  std::string hash;
+  size_t size;
+};
+
+// Sorts `prioritized_files` by descending priority, then lexicographically
+// by path, and returns the extracted file paths.
+std::vector<base::FilePath> SortAndExtractPaths(
+    std::vector<PrioritizedFilePath> prioritized_files) {
+  std::ranges::sort(prioritized_files, [](const PrioritizedFilePath& a,
+                                          const PrioritizedFilePath& b) {
+    if (a.priority != b.priority) {
+      return a.priority > b.priority;
+    }
+    return a.path < b.path;
+  });
+
+  std::vector<base::FilePath> file_paths;
+  file_paths.reserve(prioritized_files.size());
+  for (auto& entry : prioritized_files) {
+    file_paths.push_back(std::move(entry.path));
+  }
+  return file_paths;
+}
+
+// Validates the relative UTF-8 path, reads up to `max_file_size` bytes, and
+// returns the hex-encoded SHA-256 hash of `full_path`, or std::nullopt if
+// the path is invalid or the file is empty, oversized, or unreadable.
+std::optional<HashedFile> HashExtensionFile(const base::FilePath& root_dir,
+                                            const base::FilePath& full_path,
+                                            size_t max_file_size) {
+  // Use relative path as key since file names can repeat. Validate the key
+  // before reading the file to avoid wasted I/O on invalid paths.
+  base::FilePath relative_path;
+  if (!root_dir.AppendRelativePath(full_path, &relative_path)) {
+    return std::nullopt;
+  }
+  std::string key = relative_path.NormalizePathSeparatorsTo('/').AsUTF8Unsafe();
+  if (key.empty() || !base::IsStringUTF8AllowingNoncharacters(key)) {
+    return std::nullopt;
+  }
+
+  std::string file_contents;
+  if (!base::ReadFileToStringWithMaxSize(full_path, &file_contents,
+                                         max_file_size) ||
+      file_contents.empty()) {
+    return std::nullopt;
+  }
+
+  return HashedFile{
+      .key = std::move(key),
+      .hash = base::HexEncode(crypto::hash::Sha256(file_contents)),
+      .size = file_contents.size()};
+}
+
+void RecordLargestFileSizeObserved(int size) {
   base::UmaHistogramCounts1M(
       "SafeBrowsing.ExtensionTelemetry.FileData.LargestFileSizeObserved", size);
 }
@@ -64,7 +140,7 @@ void RecordNumFilesProcessed(int count) {
       "SafeBrowsing.ExtensionTelemetry.FileData.NumFilesProcessed", count);
 }
 
-void RecordProcessedFileSize(size_t size) {
+void RecordProcessedFileSize(int size) {
   base::UmaHistogramCounts1M(
       "SafeBrowsing.ExtensionTelemetry.FileData.ProcessedFileSize", size);
 }
@@ -75,13 +151,6 @@ void RecordValidExtension(bool valid) {
 }
 }  // namespace
 
-struct ExtensionTelemetryFileProcessor::FileExtensionsComparator {
-  bool operator()(const base::FilePath& a, const base::FilePath& b) const {
-    return kFileTypePriorityMap.at(base::ToLowerASCII(a.Extension())) >=
-           kFileTypePriorityMap.at(base::ToLowerASCII(b.Extension()));
-  }
-};
-
 ExtensionTelemetryFileProcessor::~ExtensionTelemetryFileProcessor() = default;
 
 ExtensionTelemetryFileProcessor::ExtensionTelemetryFileProcessor()
@@ -90,7 +159,7 @@ ExtensionTelemetryFileProcessor::ExtensionTelemetryFileProcessor()
       max_files_to_read_(kMaxFilesToRead) {}
 
 base::DictValue ExtensionTelemetryFileProcessor::ProcessExtension(
-    const base::FilePath& root_dir) {
+    const base::FilePath& root_dir) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (root_dir.empty()) {
     RecordValidExtension(false);
@@ -101,20 +170,21 @@ base::DictValue ExtensionTelemetryFileProcessor::ProcessExtension(
   // do not need to process any further.
   base::FilePath manifest_path = root_dir.Append(kManifestFilePath);
   std::string manifest_contents;
-  if (!base::ReadFileToString(manifest_path, &manifest_contents) ||
-      manifest_contents.empty()) {
+  if (!base::ReadFileToStringWithMaxSize(manifest_path, &manifest_contents,
+                                         kMaxManifestFileSizeBytes) ||
+      manifest_contents.empty() ||
+      !base::IsStringUTF8AllowingNoncharacters(manifest_contents)) {
     RecordValidExtension(false);
     return base::DictValue();
   }
 
   // Gather all installed extension files, filter and sort by types.
-  SortedFilePaths installed_files = RetrieveFilePaths(root_dir);
+  std::vector<base::FilePath> installed_files = RetrieveFilePaths(root_dir);
   // Record +1 for Manifest.json file.
   RecordNumFilesFound(installed_files.size() + 1);
 
-  // Compute hashes of files until |max_files_to_process_| limit is reached.
-  base::DictValue extension_data =
-      ComputeHashes(root_dir, std::move(installed_files));
+  // Compute hashes of files until `max_files_to_process_` limit is reached.
+  base::DictValue extension_data = ComputeHashes(root_dir, installed_files);
   extension_data.Set(manifest_path.BaseName().AsUTF8Unsafe(),
                      std::move(manifest_contents));
 
@@ -123,17 +193,16 @@ base::DictValue ExtensionTelemetryFileProcessor::ProcessExtension(
   return extension_data;
 }
 
-ExtensionTelemetryFileProcessor::SortedFilePaths
-ExtensionTelemetryFileProcessor::RetrieveFilePaths(
-    const base::FilePath& root_dir) {
+std::vector<base::FilePath> ExtensionTelemetryFileProcessor::RetrieveFilePaths(
+    const base::FilePath& root_dir) const {
   base::FileEnumerator enumerator(root_dir, /*recursive=*/true,
                                   base::FileEnumerator::FILES);
   int64_t exceeded_file_size_counter = 0;
   int64_t largest_file_size = 0;
-  SortedFilePaths sorted_file_paths;
+  std::vector<PrioritizedFilePath> prioritized_files;
 
   // Find all file paths within extension directory and add them to a list.
-  for (int read_counter = 0; read_counter < max_files_to_read_;
+  for (int64_t read_counter = 0; read_counter < max_files_to_read_;
        read_counter++) {
     base::FilePath full_path = enumerator.Next();
     if (full_path.empty()) {
@@ -141,7 +210,8 @@ ExtensionTelemetryFileProcessor::RetrieveFilePaths(
     }
 
     // Skip non-applicable type files.
-    if (!IsApplicableType(full_path)) {
+    const int priority = GetFileTypePriority(full_path);
+    if (priority == 0) {
       continue;
     }
 
@@ -156,60 +226,49 @@ ExtensionTelemetryFileProcessor::RetrieveFilePaths(
 
     // Add file for processing if within size limit, otherwise, skip and record.
     if (file_size.value() <= max_file_size_) {
-      sorted_file_paths.insert(std::move(full_path));
+      prioritized_files.push_back({priority, std::move(full_path)});
     } else {
       exceeded_file_size_counter++;
     }
   }
 
-  RecordLargestFileSizeObserved(largest_file_size);
+  RecordLargestFileSizeObserved(base::saturated_cast<int>(largest_file_size));
   RecordNumFilesOverSizeLimit(exceeded_file_size_counter);
-  return sorted_file_paths;
+  return SortAndExtractPaths(std::move(prioritized_files));
 }
 
 base::DictValue ExtensionTelemetryFileProcessor::ComputeHashes(
     const base::FilePath& root_dir,
-    const SortedFilePaths& file_paths) {
+    const std::vector<base::FilePath>& file_paths) const {
   base::DictValue extension_data;
+  const size_t max_file_size = base::saturated_cast<size_t>(max_file_size_);
+  size_t num_files_over_limit = 0;
 
-  for (const auto& full_path : file_paths) {
+  for (size_t i = 0; i < file_paths.size(); ++i) {
     if (extension_data.size() >= max_files_to_process_) {
+      num_files_over_limit = file_paths.size() - i;
       break;
     }
 
-    std::string file_contents;
-    base::ReadFileToString(full_path, &file_contents);
+    std::optional<HashedFile> hashed_file =
+        HashExtensionFile(root_dir, file_paths[i], max_file_size);
+    if (!hashed_file.has_value()) {
+      continue;
+    }
 
-    // Use relative path as key since file names can repeat.
-    base::FilePath relative_path;
-    root_dir.AppendRelativePath(full_path, &relative_path);
-
-    std::string hash = crypto::SHA256HashString(file_contents);
-    std::string hex_encode = base::HexEncode(hash);
-
-    extension_data.Set(
-        relative_path.NormalizePathSeparatorsTo('/').AsUTF8Unsafe(),
-        std::move(hex_encode));
-
-    RecordProcessedFileSize(file_contents.size());
+    extension_data.Set(hashed_file->key, std::move(hashed_file->hash));
+    RecordProcessedFileSize(hashed_file->size);
   }
 
-  RecordNumFilesOverProcessingLimit(
-      std::max(0, static_cast<int>(file_paths.size() - max_files_to_process_)));
+  RecordNumFilesOverProcessingLimit(num_files_over_limit);
   return extension_data;
 }
 
-bool ExtensionTelemetryFileProcessor::IsApplicableType(
-    const base::FilePath& file_path) {
-  return file_path.MatchesExtension(kJSFileSuffix) ||
-         file_path.MatchesExtension(kHTMLFileSuffix) ||
-         file_path.MatchesExtension(kCSSFileSuffix);
-}
-
 void ExtensionTelemetryFileProcessor::SetMaxFilesToProcessForTest(
-    int64_t max_files_to_process) {
+    size_t max_files_to_process) {
   max_files_to_process_ = max_files_to_process;
 }
+
 void ExtensionTelemetryFileProcessor::SetMaxFileSizeBytesForTest(
     int64_t max_file_size) {
   max_file_size_ = max_file_size;
