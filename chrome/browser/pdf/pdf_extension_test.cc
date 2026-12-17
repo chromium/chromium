@@ -1321,16 +1321,18 @@ class PDFExtensionScrollTest : public PDFExtensionTest {
         .ExtractInt();
   }
 
-  static int GetViewportScrollPositionX(
+  // Scroll positions are multiples of physical pixels, so they can be
+  // fractional on high-DPI screens.
+  static double GetViewportScrollPositionX(
       content::RenderFrameHost* extension_host) {
     return content::EvalJs(extension_host, "viewer.viewport.position.x;")
-        .ExtractInt();
+        .ExtractDouble();
   }
 
-  static int GetViewportScrollPositionY(
+  static double GetViewportScrollPositionY(
       content::RenderFrameHost* extension_host) {
     return content::EvalJs(extension_host, "viewer.viewport.position.y;")
-        .ExtractInt();
+        .ExtractDouble();
   }
 };
 
