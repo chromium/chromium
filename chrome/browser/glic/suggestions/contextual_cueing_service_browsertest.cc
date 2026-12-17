@@ -12,6 +12,7 @@
 #include "base/test/test_future.h"
 #include "chrome/browser/extensions/keyed_services/browser_context_keyed_service_factories.h"
 #include "chrome/browser/glic/glic_pref_names.h"
+#include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_features.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_service_factory.h"
 #include "chrome/browser/glic/test_support/glic_test_environment.h"
@@ -349,8 +350,7 @@ class ContextualCueingServiceBrowserTestAllowZSSForSrp
   ContextualCueingServiceBrowserTestAllowZSSForSrp() {
     scoped_feature_list_.InitWithFeaturesAndParameters(
         {{kGlicZeroStateSuggestions,
-          {{"ZSSAllowContextualSuggestionsForSearchResultsPages", "true"}}},
-         {features::kGlic, {}}},
+          {{"ZSSAllowContextualSuggestionsForSearchResultsPages", "true"}}}},
         {});
   }
 
@@ -364,6 +364,7 @@ class ContextualCueingServiceBrowserTestAllowZSSForSrp
   }
 
  private:
+  GlicEnabling::ScopedBypassEnablementChecksForTesting scoped_glic_bypass_;
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
@@ -373,6 +374,7 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingServiceBrowserTestAllowZSSForSrp,
 
   auto* service =
       ContextualCueingServiceFactory::GetForProfile(browser()->GetProfile());
+  ASSERT_NE(nullptr, service);
   auto* template_url_service =
       TemplateURLServiceFactory::GetForProfile(browser()->GetProfile());
 
@@ -406,6 +408,7 @@ class ContextualCueingServiceBrowserTestCCFlag
   }
 
  private:
+  GlicEnabling::ScopedBypassEnablementChecksForTesting scoped_glic_bypass_;
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
@@ -430,6 +433,25 @@ class ContextualCueingServiceBrowserTestDisabledFeatures
 
 IN_PROC_BROWSER_TEST_F(ContextualCueingServiceBrowserTestDisabledFeatures,
                        NullServiceWithDisabledFeatures) {
+  EXPECT_EQ(nullptr, ContextualCueingServiceFactory::GetForProfile(
+                         browser()->GetProfile()));
+}
+
+class ContextualCueingServiceBrowserTestGlicDisabled
+    : public ContextualCueingServiceBrowserTest {
+ public:
+  ContextualCueingServiceBrowserTestGlicDisabled() {
+    scoped_feature_list_.InitWithFeatures(
+        /*enabled_features=*/{kContextualCueing},
+        /*disabled_features=*/{features::kGlic});
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(ContextualCueingServiceBrowserTestGlicDisabled,
+                       NullServiceWhenGlicDisabled) {
   EXPECT_EQ(nullptr, ContextualCueingServiceFactory::GetForProfile(
                          browser()->GetProfile()));
 }

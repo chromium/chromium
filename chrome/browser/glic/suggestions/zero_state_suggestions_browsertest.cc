@@ -15,6 +15,7 @@
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "chrome/browser/glic/glic_pref_names.h"
+#include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_enums.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_features.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_service.h"
@@ -214,6 +215,7 @@ class ZeroStateSuggestionsBrowserTest
 
  private:
   GURL url_;
+  GlicEnabling::ScopedBypassEnablementChecksForTesting scoped_glic_bypass_;
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 

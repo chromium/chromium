@@ -5,6 +5,7 @@
 #include "chrome/browser/glic/suggestions/contextual_cueing_service_factory.h"
 
 #include "base/no_destructor.h"
+#include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_provider_latch_factory.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_features.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_service.h"
@@ -56,6 +57,9 @@ std::unique_ptr<KeyedService>
 ContextualCueingServiceFactory::BuildServiceInstanceForBrowserContext(
     content::BrowserContext* context) const {
   Profile* profile = Profile::FromBrowserContext(context);
+  if (!GlicEnabling::IsProfileEligible(profile)) {
+    return nullptr;
+  }
   const bool zero_state_suggestions_enabled =
       glic::IsZeroStateSuggestionsEnabled(profile);
   if (!glic::IsContextualCueingEnabled(profile) &&

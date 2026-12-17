@@ -1098,14 +1098,14 @@ bool GlicEnabling::IsLikelyDogfoodClient() {
 
 // static
 bool GlicEnabling::IsProfileEligible(Profile* profile) {
-  if (g_bypass_enablement_checks_for_testing) {
-    return true;
-  }
-
   // Glic is supported only in regular profiles (i.e. disabled in incognito,
   // guest, system profile, etc.).
   if (!profile || !profile->IsRegularProfile()) {
     return false;
+  }
+
+  if (g_bypass_enablement_checks_for_testing) {
+    return true;
   }
 
 #if BUILDFLAG(IS_CHROMEOS)
