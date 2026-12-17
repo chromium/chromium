@@ -241,7 +241,14 @@ def setup_test_environment(
             args, chrome_version, chrome_options_list
         )
         devtools_trace = _start_cros_trace(cb_platform)
-        enable_tab_mirroring(driver)
+        try:
+            enable_tab_mirroring(driver)
+        except BaseException:
+            # No session is returned, so nothing else would release the
+            # trace's websocket and port forward.
+            if devtools_trace:
+                devtools_trace.close()
+            raise
         return SenderSession(
             driver, cb_platform, actual_version, None, devtools_trace
         )

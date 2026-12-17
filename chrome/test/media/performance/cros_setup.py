@@ -301,7 +301,7 @@ class DevToolsTrace:
                 },
             )
         except BaseException:
-            self._close()
+            self.close()
             raise
         logging.info('Started DevTools trace on ChromeOS.')
 
@@ -333,7 +333,7 @@ class DevToolsTrace:
                 'Wrote %d-byte ChromeOS sender trace to %s.', size, local_path
             )
         finally:
-            self._close()
+            self.close()
 
     def _call(self, method, **params):
         self._next_id += 1
@@ -362,14 +362,25 @@ class DevToolsTrace:
             self._events.append(json.loads(self._ws.recv()))
         raise RuntimeError('Timed out waiting for Tracing.tracingComplete.')
 
-    def _close(self):
-        if self._ws is not None:
+    def close(self):
+        """Releases the websocket and port forward without saving a trace.
+
+        Safe to call more than once. Never raises, so it cannot hide the
+        error that made the caller clean up.
+        """
+        ws, self._ws = self._ws, None
+        if ws is not None:
+            # The websocket client and Crossbench do not document what they
+            # raise, and cleanup must not raise.
             try:
-                self._ws.close()
-            finally:
-                self._ws = None
-        if self._local_port is not None:
+                ws.close()
+            except Exception as e:
+                logging.warning('Failed to close the DevTools websocket: %s', e)
+        port, self._local_port = self._local_port, None
+        if port is not None:
             try:
-                self._platform.ports.stop_forward(self._local_port)
-            finally:
-                self._local_port = None
+                self._platform.ports.stop_forward(port)
+            except Exception as e:
+                logging.warning(
+                    'Failed to stop DevTools port forwarding: %s', e
+                )

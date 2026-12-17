@@ -147,6 +147,29 @@ class DevToolsTraceTest(unittest.TestCase):
             self._trace().start()
         self.assertTrue(self.ws.closed)
 
+    def test_close_without_stop_releases_port_and_is_idempotent(self):
+        trace = self._trace()
+        trace.start()
+        trace.close()
+        trace.close()
+        self.assertTrue(self.ws.closed)
+        self.platform.ports.stop_forward.assert_called_once_with(51000)
+
+    def test_close_logs_errors_and_still_releases_port(self):
+        def fail_close():
+            raise OSError('socket already gone')
+
+        self.ws.close = fail_close
+        self.platform.ports.stop_forward.side_effect = RuntimeError('adb gone')
+        trace = self._trace()
+        trace.start()
+        with self.assertLogs(level='WARNING') as logs:
+            trace.close()
+        self.platform.ports.stop_forward.assert_called_once_with(51000)
+        self.assertEqual(len(logs.records), 2)
+        trace.close()
+        self.platform.ports.stop_forward.assert_called_once_with(51000)
+
     def test_default_connection_suppresses_origin_header(self):
         # Chrome answers 403 to DevTools websockets that send an Origin.
         fake_websocket = mock.MagicMock()

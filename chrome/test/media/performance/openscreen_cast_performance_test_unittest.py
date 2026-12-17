@@ -621,6 +621,30 @@ class SetupTestEnvironmentTest(unittest.TestCase):
                 )
         self.assertIsNone(session.devtools_trace)
 
+    def test_cros_trace_is_closed_if_mirroring_setup_fails(self):
+        fake_sender = mock.MagicMock(
+            TMP_DIR='/usr/local/tmp', LOG_DIR='/var/log/chrome'
+        )
+        with (
+            mock.patch.object(common, 'make_sender', return_value=fake_sender),
+            mock.patch.object(
+                common,
+                'setup_cros_environment',
+                return_value=(mock.MagicMock(), mock.MagicMock(), '144.0'),
+            ),
+            mock.patch.object(
+                cast_test,
+                'enable_tab_mirroring',
+                side_effect=RuntimeError('no receiver'),
+            ),
+            mock.patch.object(cast_test.cros_setup, 'DevToolsTrace') as trace,
+        ):
+            with self.assertRaisesRegex(RuntimeError, 'no receiver'):
+                cast_test.setup_test_environment(
+                    make_args(sender_os='cros'), None, ['--v=1'], 'VP8', 'c'
+                )
+        trace.return_value.close.assert_called_once()
+
     def test_cros_trace_is_saved_before_teardown(self):
         calls = []
         devtools_trace = mock.MagicMock()
