@@ -43,6 +43,9 @@ class EnvironmentRecorder {
   // Returns true iff a system profile was successfully read.
   bool LoadEnvironmentFromPrefs(SystemProfileProto* system_profile);
 
+  // Clears the saved system profile and its hash from prefs.
+  void ClearEnvironmentFromPrefs();
+
   // Stores the buildtime of the current binary and version in prefs.
   void SetBuildtimeAndVersion(int64_t buildtime, const std::string& version);
 

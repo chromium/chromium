@@ -1302,4 +1302,24 @@ TEST_F(MetricsStateManagerTest,
   }
 }
 
+TEST_F(MetricsStateManagerTest, ClearClientIdIfPrefCleared) {
+  EnableMetricsReporting();
+  std::unique_ptr<MetricsStateManager> state_manager(CreateStateManager());
+  const std::string original_id = state_manager->client_id();
+  ASSERT_FALSE(original_id.empty());
+  ASSERT_EQ(prefs_.GetString(prefs::kMetricsClientID), original_id);
+
+  // When the persisted pref is still set (e.g. ChromeOS per-user opt-out),
+  // neither the pref nor the in-memory client ID should be cleared.
+  state_manager->ClearClientIdIfPrefCleared();
+  EXPECT_EQ(state_manager->client_id(), original_id);
+  EXPECT_EQ(prefs_.GetString(prefs::kMetricsClientID), original_id);
+
+  // Once the persisted pref is cleared (device-level opt-out), the in-memory
+  // client ID is cleared too.
+  prefs_.ClearPref(prefs::kMetricsClientID);
+  state_manager->ClearClientIdIfPrefCleared();
+  EXPECT_TRUE(state_manager->client_id().empty());
+}
+
 }  // namespace metrics

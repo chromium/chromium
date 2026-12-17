@@ -140,8 +140,12 @@ class MetricsServicesManager {
   // created yet (and additionally creating the MetricsService in that case).
   metrics::MetricsServiceClient* GetMetricsServiceClient();
 
-  // Updates which services are running to match current permissions.
-  void UpdateRunningServices(bool may_record_and_upload_changed);
+  // Updates which services are running to match current permissions. When
+  // `discard_metrics_logs` is true (e.g. on user opt-out), stopping
+  // MetricsService discards any in-progress log instead of closing and
+  // persisting it.
+  void UpdateRunningServices(bool may_record_and_upload_changed,
+                             bool discard_metrics_logs = false);
 
   // Updates the state of UkmService to match current permissions.
   void UpdateUkmService();

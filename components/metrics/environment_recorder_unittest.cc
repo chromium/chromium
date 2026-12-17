@@ -120,5 +120,23 @@ TEST_F(EnvironmentRecorderTest, RecordGpuInfoToPrefsIfNeeded) {
   EXPECT_EQ("Google Inc. (Intel)", loaded.hardware().gpu().gl_vendor());
 }
 
+TEST_F(EnvironmentRecorderTest, ClearEnvironmentFromPrefs) {
+  EnvironmentRecorder recorder(&prefs_);
+  SystemProfileProto system_profile;
+  system_profile.set_app_version("130.0.0.0");
+  ASSERT_FALSE(
+      recorder.SerializeAndRecordEnvironmentToPrefs(system_profile).empty());
+  ASSERT_FALSE(prefs_.GetString(prefs::kStabilitySavedSystemProfile).empty());
+  ASSERT_FALSE(
+      prefs_.GetString(prefs::kStabilitySavedSystemProfileHash).empty());
+
+  recorder.ClearEnvironmentFromPrefs();
+
+  EXPECT_TRUE(prefs_.GetString(prefs::kStabilitySavedSystemProfile).empty());
+  EXPECT_TRUE(prefs_.GetString(prefs::kStabilitySavedSystemProfileHash).empty());
+  SystemProfileProto loaded;
+  EXPECT_FALSE(recorder.LoadEnvironmentFromPrefs(&loaded));
+}
+
 }  // namespace
 }  // namespace metrics

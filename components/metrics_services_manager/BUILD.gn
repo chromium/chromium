@@ -20,3 +20,21 @@ static_library("metrics_services_manager") {
     "//services/network/public/cpp",
   ]
 }
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "metrics_services_manager_unittest.cc" ]
+
+  deps = [
+    ":metrics_services_manager",
+    "//base",
+    "//base/test:test_support",
+    "//components/metrics",
+    "//components/metrics:test_support",
+    "//components/prefs:test_support",
+    "//components/variations",
+    "//components/variations/service",
+    "//services/network/public/cpp",
+    "//testing/gtest",
+  ]
+}

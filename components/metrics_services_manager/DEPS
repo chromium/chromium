@@ -6,3 +6,9 @@ include_rules = [
   "+components/variations",
   "+services/network",
 ]
+
+specific_include_rules = {
+  ".*_unittest\\.cc": [
+    "+components/prefs",
+  ],
+}

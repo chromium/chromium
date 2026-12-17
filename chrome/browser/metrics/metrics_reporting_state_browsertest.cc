@@ -364,6 +364,16 @@ IN_PROC_BROWSER_TEST_F(MetricsReportingStateDemographicsSuppressionTest,
           ->IsDefaultValue());
   EXPECT_TRUE(local_state->FindPreference(metrics::prefs::kMetricsSessionID)
                   ->IsDefaultValue());
+  EXPECT_TRUE(g_browser_process->metrics_service()->GetClientId().empty());
+  EXPECT_EQ(g_browser_process->metrics_service()->GetCurrentLogForTest(),
+            nullptr);
+  EXPECT_FALSE(g_browser_process->metrics_service()->has_unsent_logs());
+  EXPECT_TRUE(
+      local_state->GetString(metrics::prefs::kStabilitySavedSystemProfile)
+          .empty());
+  EXPECT_TRUE(
+      local_state->GetString(metrics::prefs::kStabilitySavedSystemProfileHash)
+          .empty());
 
   // Opt back in: a fresh, unlinked client ID is minted, any stale current_log_
   // pinned to `initial_client_id` is replaced, suppression is cleared, and a

@@ -379,6 +379,12 @@ void MetricsStateManager::ForceClientIdCreation() {
   ForceClientIdCreationInternal(/*allow_backup_recovery=*/true);
 }
 
+void MetricsStateManager::ClearClientIdIfPrefCleared() {
+  if (ReadClientId(local_state_).empty()) {
+    client_id_.clear();
+  }
+}
+
 #if BUILDFLAG(IS_CHROMEOS)
 void MetricsStateManager::ResetClientId() {
   local_state_->ClearPref(prefs::kMetricsClientID);

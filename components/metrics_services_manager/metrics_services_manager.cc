@@ -159,7 +159,8 @@ MetricsServicesManager::GetMetricsServiceClient() {
     metrics_service_client_->SetUpdateRunningServicesCallback(
         base::BindRepeating(&MetricsServicesManager::UpdateRunningServices,
                             base::Unretained(this),
-                            /*may_record_and_upload_changed=*/false));
+                            /*may_record_and_upload_changed=*/false,
+                            /*discard_metrics_logs=*/false));
   }
   return metrics_service_client_.get();
 }
@@ -168,16 +169,11 @@ void MetricsServicesManager::UpdatePermissions(bool current_may_record,
                                                bool current_consent_given,
                                                bool current_may_upload) {
   DCHECK(thread_checker_.CalledOnValidThread());
-  // If the user has opted out of metrics, delete local UMA, UKM and DWA states.
-  // TODO(crbug.com/40267999): The purges clean up the logs in the local state
-  // but there is an additional last log that is created and stored right after
-  // this in UpdateRunningServices() and is not cleaned up. Fix this.
+  // If the user has opted out of metrics, delete local UKM and DWA states
+  // before UpdateRunningServices() so DisableReporting() does not flush
+  // pre-opt-out recordings into new logs. UMA is purged after stopping below.
   const bool opted_out = consent_given_ && !current_consent_given;
   if (opted_out) {
-    metrics::MetricsService* metrics = GetMetricsService();
-    if (metrics) {
-      metrics->Purge();
-    }
     ukm::UkmService* ukm = GetUkmService();
     if (ukm) {
       ukm->Purge();
@@ -237,17 +233,22 @@ void MetricsServicesManager::UpdatePermissions(bool current_may_record,
   may_record_ = current_may_record;
   consent_given_ = current_consent_given;
   may_upload_ = current_may_upload;
-  UpdateRunningServices(may_record_and_upload_changed);
+  UpdateRunningServices(may_record_and_upload_changed,
+                        /*discard_metrics_logs=*/opted_out);
 
+  // Purge UMA state after stopping MetricsService so stopping cannot persist a
+  // final log or system profile after Purge(). Unlike UKM and DWA above,
+  // MetricsService::Purge() does not clear the in-memory data that stopping
+  // would write (the open log and histograms), so it has to run last. Skip if
+  // recording remained active (for example in recording-only mode).
   if (opted_out) {
-    // Stopping the metrics service inside UpdateRunningServices() may close and
-    // finalize the open log, incrementing `kMetricsLogFinalizedRecordId`. Clear
-    // the log record and session counters after stopping so they stay reset
-    // across opt-out and any in-session re-opt-in. Skip if recording remained
-    // active (for example in recording-only mode).
     metrics::MetricsService* metrics = GetMetricsService();
-    if (metrics && !metrics->recording_active()) {
-      metrics->ClearLogRecordAndSessionIdPrefs();
+    if (!metrics || !metrics->recording_active()) {
+      if (metrics) {
+        metrics->Purge();
+        metrics->ClearLogRecordAndSessionIdPrefs();
+      }
+      client_->GetMetricsStateManager()->ClearClientIdIfPrefCleared();
     }
   }
 }
@@ -267,7 +268,8 @@ void MetricsServicesManager::OnRendererUnresponsive() {
 }
 
 void MetricsServicesManager::UpdateRunningServices(
-    bool may_record_and_upload_changed) {
+    bool may_record_and_upload_changed,
+    bool discard_metrics_logs) {
   DCHECK(thread_checker_.CalledOnValidThread());
   metrics::MetricsService* metrics = GetMetricsService();
 
@@ -288,6 +290,8 @@ void MetricsServicesManager::UpdateRunningServices(
       metrics->EnableReporting();
     else
       metrics->DisableReporting();
+  } else if (discard_metrics_logs) {
+    metrics->StopAndDiscardLogs();
   } else {
     metrics->Stop();
   }
@@ -374,7 +378,7 @@ void MetricsServicesManager::UpdateDwaService() {
 }
 
 void MetricsServicesManager::UpdateUploadPermissions(bool may_upload) {
-  if (metrics_service_client_->IsMetricsReportingForceEnabled()) {
+  if (GetMetricsServiceClient()->IsMetricsReportingForceEnabled()) {
     UpdatePermissions(/*current_may_record=*/true,
                       /*current_consent_given=*/true,
                       /*current_may_upload=*/true);

@@ -461,7 +461,13 @@ void MetricsService::StartUpdatingLastLiveTimestamp() {
 void MetricsService::Stop() {
   HandleIdleSinceLastTransmission(false);
   DisableReporting();
-  DisableRecording();
+  DisableRecording(/*discard_logs=*/false);
+}
+
+void MetricsService::StopAndDiscardLogs() {
+  HandleIdleSinceLastTransmission(false);
+  DisableReporting();
+  DisableRecording(/*discard_logs=*/true);
 }
 
 void MetricsService::EnableReporting() {
@@ -488,6 +494,7 @@ void MetricsService::Purge() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   ++recording_generation_;
   reporting_service_.metrics_log_store()->Purge();
+  EnvironmentRecorder(local_state_).ClearEnvironmentFromPrefs();
   if (state_ >= INITIALIZED) {
     delegating_provider_.OnClientStateCleared();
   }
@@ -579,8 +586,12 @@ void MetricsService::EnableRecording() {
   base::AddActionCallback(action_callback_);
 }
 
-void MetricsService::DisableRecording() {
+void MetricsService::DisableRecording(bool discard_logs) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
+  if (discard_logs) {
+    current_log_.reset();
+  }
 
   if (recording_state_ == INACTIVE)
     return;
@@ -590,6 +601,10 @@ void MetricsService::DisableRecording() {
   base::RemoveActionCallback(action_callback_);
 
   delegating_provider_.OnRecordingDisabled();
+
+  if (discard_logs) {
+    return;
+  }
 
   base::UmaHistogramBoolean("UMA.MetricsService.PendingOngoingLogOnDisable",
                             pending_ongoing_log_);
@@ -808,12 +823,16 @@ void MetricsService::SetUserLogStore(
   }
 
   if (state_ >= SENDING_LOGS) {
-    // Closes the current log so that a new log can be opened in the user log
-    // store.
-    PushPendingLogsToPersistentStorage(
-        MetricsLogsEventManager::CreateReason::kAlternateOngoingLogStoreSet);
+    if (recording_active()) {
+      // Closes the current log so that a new log can be opened in the user log
+      // store.
+      PushPendingLogsToPersistentStorage(
+          MetricsLogsEventManager::CreateReason::kAlternateOngoingLogStoreSet);
+    }
     log_store()->SetAlternateOngoingLogStore(std::move(user_log_store));
-    OpenNewLog();
+    if (recording_active()) {
+      OpenNewLog();
+    }
     RecordUserLogStoreState(kSetPostSendLogsState);
   } else {
     // Initial log has not yet been created and flushing now would result in
@@ -835,10 +854,14 @@ void MetricsService::UnsetUserLogStore() {
   }
 
   if (state_ >= SENDING_LOGS) {
-    PushPendingLogsToPersistentStorage(
-        MetricsLogsEventManager::CreateReason::kAlternateOngoingLogStoreUnset);
+    if (recording_active()) {
+      PushPendingLogsToPersistentStorage(
+          MetricsLogsEventManager::CreateReason::kAlternateOngoingLogStoreUnset);
+    }
     log_store()->UnsetAlternateOngoingLogStore();
-    OpenNewLog();
+    if (recording_active()) {
+      OpenNewLog();
+    }
     RecordUserLogStoreState(kUnsetPostSendLogsState);
     return;
   }
@@ -856,10 +879,10 @@ void MetricsService::UnsetUserLogStore() {
       /*required_flags=*/base::Histogram::kUmaTargetedHistogramFlag,
       &histogram_snapshot_manager);
 
-  // Discard the current log, don't store it and stop recording.
-  CHECK(current_log_);
+  // Discard the current log, don't store it and stop recording. `current_log_`
+  // may already be null if recording was stopped via StopAndDiscardLogs().
   current_log_.reset();
-  DisableRecording();
+  DisableRecording(/*discard_logs=*/true);
 
   log_store()->UnsetAlternateOngoingLogStore();
   RecordUserLogStoreState(kUnsetPreSendLogsState);

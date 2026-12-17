@@ -515,15 +515,24 @@ TEST_F(MetricsServiceTest, Purge) {
                            LogMetadata(),
                            MetricsLogsEventManager::CreateReason::kUnknown);
 
+  // Populate a saved system profile in prefs as well.
+  GetLocalState()->SetString(prefs::kStabilitySavedSystemProfile, "profile");
+  GetLocalState()->SetString(prefs::kStabilitySavedSystemProfileHash, "hash");
+
   EXPECT_TRUE(test_log_store->has_staged_log());
   EXPECT_TRUE(test_log_store->has_unsent_logs());
 
   // Purge data.
   service.Purge();
 
-  // Verify log store is empty.
+  // Verify log store and saved system profile are empty.
   EXPECT_FALSE(test_log_store->has_staged_log());
   EXPECT_FALSE(test_log_store->has_unsent_logs());
+  EXPECT_TRUE(
+      GetLocalState()->GetString(prefs::kStabilitySavedSystemProfile).empty());
+  EXPECT_TRUE(GetLocalState()
+                  ->GetString(prefs::kStabilitySavedSystemProfileHash)
+                  .empty());
 }
 
 TEST_F(MetricsServiceTest, RecordId) {
@@ -2399,6 +2408,104 @@ TEST_F(MetricsServiceTest,
   EXPECT_TRUE(service.has_unsent_logs());
 }
 
+TEST_F(MetricsServiceTest, StopAndDiscardLogsDiscardsCurrentLogWithoutSaving) {
+  class CountingMetricsProvider : public TestMetricsProvider {
+   public:
+    void OnDidCreateMetricsLog() override { ++did_create_calls_; }
+    void ProvideSystemProfileMetrics(
+        SystemProfileProto* system_profile_proto) override {
+      TestMetricsProvider::ProvideSystemProfileMetrics(system_profile_proto);
+      ++system_profile_calls_;
+    }
+
+    int did_create_calls() const { return did_create_calls_; }
+    int system_profile_calls() const { return system_profile_calls_; }
+
+   private:
+    int did_create_calls_ = 0;
+    int system_profile_calls_ = 0;
+  };
+
+  EnableMetricsReporting();
+  TestMetricsServiceClient client;
+  TestMetricsService service(GetMetricsStateManager(), &client,
+                             GetLocalState());
+
+  auto provider = std::make_unique<CountingMetricsProvider>();
+  CountingMetricsProvider* provider_ptr = provider.get();
+  service.RegisterMetricsProvider(std::move(provider));
+
+  service.InitializeMetricsRecordingState();
+  service.Start();
+
+  // Advance to SENDING_LOGS so normal Stop() would close and persist a log.
+  const base::TimeDelta initialization_delay = service.GetInitializationDelay();
+  task_environment_.FastForwardBy(initialization_delay);
+  ASSERT_EQ(TestMetricsService::INIT_TASK_DONE, service.state());
+  task_environment_.FastForwardBy(
+      base::Seconds(MetricsScheduler::GetInitialIntervalSeconds()) -
+      initialization_delay);
+  ASSERT_EQ(TestMetricsService::SENDING_LOGS, service.state());
+
+  // Clear logs and saved system profile before calling StopAndDiscardLogs() so
+  // we can verify StopAndDiscardLogs() neither creates a new log nor rewrites
+  // the saved system profile.
+  service.Purge();
+  ASSERT_FALSE(service.has_unsent_logs());
+  ASSERT_NE(nullptr, service.GetCurrentLogForTest());
+
+  const int did_create_before = provider_ptr->did_create_calls();
+  const int system_profile_before = provider_ptr->system_profile_calls();
+
+  service.StopAndDiscardLogs();
+
+  EXPECT_FALSE(service.recording_active());
+  EXPECT_TRUE(provider_ptr->on_recording_disabled_called());
+  EXPECT_EQ(did_create_before, provider_ptr->did_create_calls());
+  EXPECT_EQ(system_profile_before, provider_ptr->system_profile_calls());
+  EXPECT_EQ(nullptr, service.GetCurrentLogForTest());
+  EXPECT_FALSE(service.has_unsent_logs());
+  EXPECT_TRUE(
+      GetLocalState()->GetString(prefs::kStabilitySavedSystemProfile).empty());
+  EXPECT_TRUE(GetLocalState()
+                  ->GetString(prefs::kStabilitySavedSystemProfileHash)
+                  .empty());
+}
+
+TEST_F(MetricsServiceTest, StopAndDiscardLogsFollowedByPurgeClearsAllState) {
+  EnableMetricsReporting();
+  TestMetricsServiceClient client;
+  TestMetricsService service(GetMetricsStateManager(), &client,
+                             GetLocalState());
+  service.InitializeMetricsRecordingState();
+  service.Start();
+
+  // Advance to SENDING_LOGS so an unsent log and saved system profile exist.
+  const base::TimeDelta initialization_delay = service.GetInitializationDelay();
+  task_environment_.FastForwardBy(initialization_delay);
+  ASSERT_EQ(TestMetricsService::INIT_TASK_DONE, service.state());
+  task_environment_.FastForwardBy(
+      base::Seconds(MetricsScheduler::GetInitialIntervalSeconds()) -
+      initialization_delay);
+  ASSERT_EQ(TestMetricsService::SENDING_LOGS, service.state());
+  ASSERT_TRUE(service.has_unsent_logs());
+  ASSERT_FALSE(
+      GetLocalState()->GetString(prefs::kStabilitySavedSystemProfile).empty());
+
+  // Production opt-out order: StopAndDiscardLogs() followed by Purge().
+  service.StopAndDiscardLogs();
+  service.Purge();
+
+  EXPECT_FALSE(service.recording_active());
+  EXPECT_EQ(nullptr, service.GetCurrentLogForTest());
+  EXPECT_FALSE(service.has_unsent_logs());
+  EXPECT_TRUE(
+      GetLocalState()->GetString(prefs::kStabilitySavedSystemProfile).empty());
+  EXPECT_TRUE(GetLocalState()
+                  ->GetString(prefs::kStabilitySavedSystemProfileHash)
+                  .empty());
+}
+
 #if BUILDFLAG(IS_CHROMEOS)
 TEST_F(MetricsServiceTest, ResetClientIdReplacesOpenCurrentLog) {
   constexpr char kRecoveredClientId[] = "11111111-1111-4111-8111-111111111111";
@@ -2602,6 +2709,92 @@ TEST_F(MetricsServiceTest, UnsettingLogStoreShouldDisableRecording) {
 
   // This should not crash.
   base::RecordAction(base::UserMetricsAction("TestAction"));
+}
+
+TEST_F(MetricsServiceTest,
+       StopAndDiscardLogsFollowedByUnsetUserLogStoreBeforeSendingLogs) {
+  EnableMetricsReporting();
+  TestMetricsServiceClient client;
+  TestMetricsService service(GetMetricsStateManager(), &client,
+                             GetLocalState());
+  service.InitializeMetricsRecordingState();
+  service.Start();
+  ASSERT_EQ(TestMetricsService::INIT_TASK_SCHEDULED, service.state());
+
+  service.SetUserLogStore(InitializeTestLogStoreAndGet());
+  service.StopAndDiscardLogs();
+  ASSERT_EQ(nullptr, service.GetCurrentLogForTest());
+
+  // Unsetting the user log store after StopAndDiscardLogs() before SENDING_LOGS
+  // must not crash on a null current_log_.
+  service.UnsetUserLogStore();
+  EXPECT_FALSE(service.HasUserLogStore());
+  EXPECT_FALSE(service.recording_active());
+  EXPECT_EQ(nullptr, service.GetCurrentLogForTest());
+}
+
+TEST_F(MetricsServiceTest,
+       StopAndDiscardLogsFollowedByUnsetUserLogStoreAfterSendingLogs) {
+  EnableMetricsReporting();
+  TestMetricsServiceClient client;
+  TestMetricsService service(GetMetricsStateManager(), &client,
+                             GetLocalState());
+  service.InitializeMetricsRecordingState();
+  service.Start();
+
+  const base::TimeDelta initialization_delay = service.GetInitializationDelay();
+  task_environment_.FastForwardBy(initialization_delay);
+  task_environment_.FastForwardBy(
+      base::Seconds(MetricsScheduler::GetInitialIntervalSeconds()) -
+      initialization_delay);
+  ASSERT_EQ(TestMetricsService::SENDING_LOGS, service.state());
+
+  service.SetUserLogStore(InitializeTestLogStoreAndGet());
+  service.StopAndDiscardLogs();
+  service.Purge();
+  ASSERT_EQ(nullptr, service.GetCurrentLogForTest());
+
+  // Unsetting the user log store after StopAndDiscardLogs() once SENDING_LOGS
+  // is reached must not reopen current_log_ while recording is inactive.
+  service.UnsetUserLogStore();
+  EXPECT_FALSE(service.HasUserLogStore());
+  EXPECT_FALSE(service.recording_active());
+  EXPECT_EQ(nullptr, service.GetCurrentLogForTest());
+  EXPECT_FALSE(service.has_unsent_logs());
+}
+
+TEST_F(MetricsServiceTest,
+       StopAndDiscardLogsFollowedBySetUserLogStoreAfterSendingLogs) {
+  EnableMetricsReporting();
+  TestMetricsServiceClient client;
+  TestMetricsService service(GetMetricsStateManager(), &client,
+                             GetLocalState());
+  service.InitializeMetricsRecordingState();
+  service.Start();
+
+  const base::TimeDelta initialization_delay = service.GetInitializationDelay();
+  task_environment_.FastForwardBy(initialization_delay);
+  task_environment_.FastForwardBy(
+      base::Seconds(MetricsScheduler::GetInitialIntervalSeconds()) -
+      initialization_delay);
+  ASSERT_EQ(TestMetricsService::SENDING_LOGS, service.state());
+
+  // Simulate a device-level opt-out past SENDING_LOGS that also clears the
+  // in-memory client ID.
+  GetLocalState()->ClearPref(prefs::kMetricsClientID);
+  service.StopAndDiscardLogs();
+  service.Purge();
+  GetMetricsStateManager()->ClearClientIdIfPrefCleared();
+  ASSERT_TRUE(service.GetClientId().empty());
+  ASSERT_EQ(nullptr, service.GetCurrentLogForTest());
+
+  // Setting a user log store while recording is inactive must not reopen
+  // current_log_ (which would also trip empty client ID DCHECKs).
+  service.SetUserLogStore(InitializeTestLogStoreAndGet());
+  EXPECT_TRUE(service.HasUserLogStore());
+  EXPECT_FALSE(service.recording_active());
+  EXPECT_EQ(nullptr, service.GetCurrentLogForTest());
+  EXPECT_FALSE(service.has_unsent_logs());
 }
 
 #endif  // BUILDFLAG(IS_CHROMEOS)

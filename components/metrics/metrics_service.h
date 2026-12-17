@@ -107,6 +107,11 @@ class MetricsService {
   // are turned off.
   void Stop();
 
+  // Shuts down the metrics system and discards any in-progress log without
+  // closing, persisting, or recording a new environment. Should be called when
+  // the user opts out of metrics reporting.
+  void StopAndDiscardLogs();
+
   // Enable/disable transmission of accumulated logs and crash reports (dumps).
   // Calling Start() automatically enables reporting, but sending is
   // asyncronous so this can be called immediately after Start() to prevent
@@ -544,10 +549,12 @@ class MetricsService {
   void OnUserAction(const std::string& action, base::TimeTicks action_time);
 
   // Turns recording on or off.
-  // DisableRecording() also forces a persistent save of logging state (if
-  // anything has been recorded, or transmitted).
+  // When |discard_logs| is false, DisableRecording() forces a persistent save
+  // of logging state (if anything has been recorded, or transmitted). When
+  // |discard_logs| is true (e.g. on user opt-out), any open log is discarded
+  // without closing or persisting.
   void EnableRecording();
-  void DisableRecording();
+  void DisableRecording(bool discard_logs = false);
 
   // If in_idle is true, sets idle_since_last_transmission to true.
   // If in_idle is false and idle_since_last_transmission_ is true, sets
