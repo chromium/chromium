@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 
 chromium::import! {
     "//components/cbor:cbor_rs_api" as cbor_cpp;
@@ -12,7 +12,7 @@ chromium::import! {
 
 use cbor::{ArrayVisitor, MapKey, MapVisitor, ValueVisitor};
 use core::pin::Pin;
-use forward_declare::CppCoerce;
+use cref::CMut;
 
 fn to_decoder_error(err: cbor::Error) -> cbor_cpp::reader::DecoderError {
     use cbor_cpp::reader::DecoderError;
@@ -93,7 +93,14 @@ impl<'a> ArrayVisitor<'a> for CppArrayVisitor<'_> {
         Self: 'b;
 
     fn visit_element(&mut self) -> Self::ElementVisitor<'_> {
-        CppValueVisitor(functions::array_append(self.0.as_mut()).cpp_coerce())
+        let elem = functions::array_append(self.0.as_mut());
+        #[allow(unsafe_code)]
+        // SAFETY: `array_append` returns a reference to the newly-appended
+        // element of `self.0` tied to the exclusive `&mut self` borrow, so no
+        // other pointer or reference can access it for the lifetime of the
+        // returned visitor.
+        let elem = unsafe { CMut::unique(elem) };
+        CppValueVisitor(elem)
     }
 }
 
@@ -109,7 +116,13 @@ impl<'a> MapVisitor<'a> for CppMapVisitor<'_> {
             MapKey::Bytestring(b) => self.builder.InsertBytestring(b.into()),
             MapKey::String(s) => self.builder.InsertString(s.into()),
         };
-        CppValueVisitor(val.cpp_coerce())
+        #[allow(unsafe_code)]
+        // SAFETY: `Insert*` returns a reference to the newly-emplaced entry's
+        // value inside `self.builder` tied to the exclusive `&mut self` borrow,
+        // so no other pointer or reference can access it for the lifetime of
+        // the returned visitor.
+        let val = unsafe { CMut::unique(val) };
+        CppValueVisitor(val)
     }
 
     fn finish(mut self) {

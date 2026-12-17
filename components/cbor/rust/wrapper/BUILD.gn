@@ -30,11 +30,12 @@ rust_static_library("wrapper") {
     ":*",
     "//components/cbor:*",
   ]
+  allow_unsafe = true
   crate_root = "lib.rs"
   sources = [ crate_root ]
   deps = [
     ":wrapper_functions_rs_api",
-    "//build/rust/crubit:forward_declare",
+    "//build/rust/crubit:cref",
     "//components/cbor:cbor_rs_api",
     "//components/cbor/rust:cbor",
   ]
