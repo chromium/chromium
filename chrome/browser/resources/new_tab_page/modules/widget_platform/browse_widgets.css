@@ -5,6 +5,7 @@
 /* #css_wrapper_metadata_start
  * #type=style-lit
  * #import=chrome://resources/cr_elements/cr_icons_lit.css.js
+ * #import=chrome://resources/cr_elements/cr_shared_vars.css.js
  * #include=cr-icons-lit
  * #css_wrapper_metadata_end */
 
@@ -23,7 +24,7 @@
 }
 
 #container {
-  background: transparent;
+  background-color: transparent;
   border: 1.5px dashed color-mix(
       in srgb, var(--color-new-tab-page-primary-foreground) 26%, transparent);
   border-radius: 24px;
@@ -33,12 +34,12 @@
   height: 100%;
   min-height: 200px;
   place-items: center;
-  transition: background 150ms, border-color 150ms;
+  transition: background-color 150ms, border-color 150ms;
   width: 100%;
 }
 
 #wrapper:hover #container {
-  background: var(--color-new-tab-page-control-background-hovered);
+  background-color: var(--color-new-tab-page-control-background-hovered);
 }
 
 #container:focus-visible {
@@ -136,28 +137,15 @@
 }
 
 :host([show-background-image]) #container {
-  backdrop-filter: blur(48px) saturate(1.2);
-  background: color-mix(in srgb, var(--color-sys-white) 18%, transparent);
-  border-color: color-mix(in srgb, var(--color-sys-white) 55%, transparent);
+  background-color: var(--color-new-tab-page-module-background);
+  border: none;
 }
 
 :host([show-background-image]) #wrapper:hover #container {
-  background: color-mix(in srgb, var(--color-sys-white) 26%, transparent);
-}
-
-:host([show-background-image]) #heading {
-  color: var(--color-sys-white);
-}
-
-:host([show-background-image]) #description {
-  color: color-mix(in srgb, var(--color-sys-white) 92%, transparent);
-  text-shadow: var(--ntp-theme-text-shadow);
-}
-
-:host([show-background-image]) #closeButton {
-  --cr-icon-button-fill-color: var(--color-sys-white);
-  --cr-icon-button-hover-background-color:
-      color-mix(in srgb, var(--color-sys-white) 20%, transparent);
+  background-color: var(--color-new-tab-page-module-background);
+  background-image: linear-gradient(
+      var(--color-new-tab-page-control-background-hovered),
+      var(--color-new-tab-page-control-background-hovered));
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -168,24 +156,13 @@
 }
 
 @media (forced-colors: active) {
-  #container,
   :host([show-background-image]) #container {
-    background: Canvas;
-    border-color: CanvasText;
-    forced-color-adjust: none;
+    border: var(--cr-border-hcm);
   }
 
   #wrapper:hover #container,
   :host([show-background-image]) #wrapper:hover #container {
     border-color: Highlight;
-  }
-
-  #heading,
-  #description,
-  :host([show-background-image]) #heading,
-  :host([show-background-image]) #description {
-    color: CanvasText;
-    text-shadow: none;
   }
 
   #browseButton {
