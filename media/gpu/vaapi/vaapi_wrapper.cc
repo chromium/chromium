@@ -398,7 +398,8 @@ uint32_t SharedImageFormatToVAFourCC(viz::SharedImageFormat format) {
 
 media::VAImplementation VendorStringToImplementationType(
     std::string_view va_vendor_string) {
-  if (va_vendor_string.starts_with("Mesa Gallium driver")) {
+  if (base::StartsWith(va_vendor_string, "mesa gallium",
+                       base::CompareCase::INSENSITIVE_ASCII)) {
     return media::VAImplementation::kMesaGallium;
   } else if (va_vendor_string.starts_with("Intel i965 driver")) {
     return media::VAImplementation::kIntelI965;
@@ -951,6 +952,71 @@ bool IsIntelIHDAV1DecodeBlocked(std::string_view va_vendor_string) {
   return !version || *version < kMinSafeIntelIHDVersion;
 }
 
+#if !BUILDFLAG(IS_CHROMEOS)
+// Parses the driver version from a Mesa Gallium VA-API vendor string such as
+// "Mesa Gallium driver 23.0.2 for AMD Radeon Graphics".
+std::optional<base::Version> ParseMesaGalliumDriverVersion(
+    std::string_view va_vendor_string) {
+  constexpr std::string_view kPrefix = "Mesa Gallium driver ";
+  if (!base::StartsWith(va_vendor_string, kPrefix)) {
+    return std::nullopt;
+  }
+  std::string_view version_part = base::TrimWhitespaceASCII(
+      va_vendor_string.substr(kPrefix.size()), base::TRIM_LEADING);
+  const size_t version_end = version_part.find_first_not_of("0123456789.");
+  if (version_end != std::string_view::npos) {
+    const char delim = version_part[version_end];
+    if (!base::IsAsciiWhitespace(delim) && delim != '-') {
+      return std::nullopt;
+    }
+    // Reject pre-release suffixes like "-rc1" or "-devel" while allowing distro
+    // revisions like "-1ubuntu1" and "-arch1.3".
+    if (delim == '-') {
+      constexpr std::string_view kArchPrefix = "arch";
+      const std::string_view after_hyphen =
+          version_part.substr(version_end + 1);
+      const bool is_distro_revision_that_starts_with_digit =
+          !after_hyphen.empty() && base::IsAsciiDigit(after_hyphen[0]);
+      const bool is_arch_distro_revision =
+          after_hyphen.starts_with(kArchPrefix) &&
+          after_hyphen.size() > kArchPrefix.size() &&
+          base::IsAsciiDigit(after_hyphen[kArchPrefix.size()]);
+      if (!is_distro_revision_that_starts_with_digit &&
+          !is_arch_distro_revision) {
+        return std::nullopt;
+      }
+    }
+  }
+  base::Version version(version_part.substr(0, version_end));
+  if (!version.IsValid() || version.components().size() < 2 ||
+      version.components().size() > 3) {
+    return std::nullopt;
+  }
+  return version;
+}
+#endif
+
+bool IsMesaGalliumDecodeBlocked(std::string_view va_vendor_string) {
+#if BUILDFLAG(IS_CHROMEOS)
+  return false;
+#else
+  if (VendorStringToImplementationType(va_vendor_string) !=
+      VAImplementation::kMesaGallium) {
+    return false;
+  }
+  if (!base::FeatureList::IsEnabled(
+          kVaapiBlockDecodeVulnerableMesaGalliumDrivers)) {
+    return false;
+  }
+  // Older Mesa Gallium drivers (< 25.0.5) don't handle more slices than the
+  // limit properly. This doesn't apply to ChromeOS where the fix is backported.
+  const base::Version kMinSafeMesaGalliumVersion({25, 0, 5});
+  const std::optional<base::Version> version =
+      ParseMesaGalliumDriverVersion(va_vendor_string);
+  return !version || *version < kMinSafeMesaGalliumVersion;
+#endif
+}
+
 bool IsBlockedDriver(VaapiWrapper::CodecMode mode,
                      VAProfile va_profile,
                      std::string_view va_vendor_string) {
@@ -965,6 +1031,15 @@ bool IsBlockedDriver(VaapiWrapper::CodecMode mode,
   if (is_decoding && is_av1 && is_iHD_blocked) {
     VLOGF(1) << "Blocking AV1 decode on outdated or unparseable iHD driver: "
              << va_vendor_string;
+    return true;
+  }
+
+  const bool is_mesa_gallium_blocked =
+      IsMesaGalliumDecodeBlocked(va_vendor_string);
+  if (is_decoding && is_mesa_gallium_blocked) {
+    VLOGF(1)
+        << "Blocking decode on outdated or unparseable Mesa Gallium driver: "
+        << va_vendor_string;
     return true;
   }
 

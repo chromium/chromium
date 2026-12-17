@@ -410,7 +410,7 @@ TEST(VaapiWrapperBlockedDriverTest, IntelIHDBlockScopedToAV1Decode) {
 
   EXPECT_FALSE(VaapiWrapper::IsBlockedDriverForTesting(
       VaapiWrapper::kDecode, VAProfileAV1Profile0,
-      "Mesa Gallium driver 22.0.0 for AMD Radeon Graphics"));
+      "Mesa Gallium driver 26.0.0 for AMD Radeon Graphics"));
   EXPECT_FALSE(VaapiWrapper::IsBlockedDriverForTesting(
       VaapiWrapper::kDecode, VAProfileAV1Profile0,
       "Intel i965 driver for Intel(R) Coffee Lake - 2.4.1"));
@@ -418,4 +418,117 @@ TEST(VaapiWrapperBlockedDriverTest, IntelIHDBlockScopedToAV1Decode) {
       VaapiWrapper::kDecode, VAProfileAV1Profile0,
       "Chromium fake libva driver"));
 }
+
+TEST(VaapiWrapperBlockedDriverTest,
+     BlocksDecodeOnVulnerableMesaGalliumOnLinux) {
+  constexpr const char* kBlockedVendorStrings[] = {
+      // "mesa gallium vaapi" is a very old version string:
+      // https://lists.freedesktop.org/archives/mesa-dev/2018-February/184737.html.
+      "mesa gallium vaapi",
+      "Mesa Gallium driver 9.9.9 for AMD Radeon Graphics",
+      "Mesa Gallium driver 25.0.4 for AMD Radeon Graphics",
+      "Mesa Gallium driver 25.0 for AMD Radeon Graphics",
+      ("Mesa Gallium driver 25.0.3 for AMD Radeon Graphics (gfx1036, LLVM "
+       "15.0.7, DRM 3.54, 6.6.156-10025-g2c791155e6fa)"),
+      "Mesa Gallium driver 25.0",
+      "Mesa Gallium driver 24.1.8",
+      "Mesa Gallium driver 23.1.6-1+build1 for AMD Radeon Graphics",
+      "Mesa Gallium driver 22.1.6-1~bpo13+1 for AMD Radeon Graphics",
+      "Mesa Gallium driver 24.0.9-2~bpo12+1 for AMD Radeon Graphics",
+      "Mesa Gallium driver 25.0.2-2+deb13u1 for AMD Radeon Graphics",
+      "Mesa Gallium driver 24.3.4-0ubuntu0.24.04.5 for AMD Radeon Graphics",
+      "Mesa Gallium driver 23.0.3-0ubuntu0.1 for AMD Radeon Graphics",
+      "Mesa Gallium driver 23.0.3-1ubuntu1 for AMD Radeon Graphics",
+      "Mesa Gallium driver 23.2.1-1ubuntu1~22.04.1 for AMD Radeon Graphics",
+      "Mesa Gallium driver 22.3.2 - kisak-mesa PPA for AMD Radeon Graphics",
+      "Mesa Gallium driver 25.0.1-arch1.3 for AMD Radeon Graphics",
+  };
+
+  for (const char* vendor : kBlockedVendorStrings) {
+    constexpr bool kExpectBlocked = !BUILDFLAG(IS_CHROMEOS);
+    EXPECT_EQ(
+        VaapiWrapper::IsBlockedDriverForTesting(
+            VaapiWrapper::kDecode, VAProfileH264ConstrainedBaseline, vendor),
+        kExpectBlocked)
+        << vendor;
+#if BUILDFLAG(IS_CHROMEOS)
+    EXPECT_FALSE(VaapiWrapper::IsBlockedDriverForTesting(
+        VaapiWrapper::kDecodeProtected, VAProfileH264ConstrainedBaseline,
+        vendor))
+        << vendor;
+#endif
+  }
+}
+
+TEST(VaapiWrapperBlockedDriverTest,
+     BlocksDecodeOnUnparseableMesaGalliumOnLinux) {
+  constexpr const char* kUnparseableVendorStrings[] = {
+      "Mesa Gallium driver",
+      "Mesa Gallium driver 26 for AMD Radeon Graphics",
+      "Mesa Gallium driver 26.1.1.0 for AMD Radeon Graphics",
+      "Mesa Gallium driver26.1.1 for AMD Radeon Graphics",
+      "Mesa Gallium driver 26.1.1-",
+      "Mesa Gallium driver 25.0.5-rc1 for AMD Radeon Graphics",
+      "Mesa Gallium driver 25.0.5~rc1-1~bpo13+1 for AMD Radeon Graphics",
+      "Mesa Gallium driver 25.3.5-rc1 for AMD Radeon Graphics",
+      ("Mesa Gallium driver 25.3.5rc1 for AMD Radeon Graphics (gfx1036, LLVM "
+       "15.0.7, DRM 3.54, 6.6.156-10025-g2c791155e6fa)"),
+      "Mesa Gallium driver 25.3.",
+      "Mesa Gallium driver 25.0.5-devel for AMD Radeon Graphics",
+      "Mesa Gallium driver 25.3.6-devel for AMD Radeon Graphics",
+      "Mesa Gallium driver -25.0.5 for AMD",
+      "Mesa Gallium driver 25.0.5-arch-rc1 for AMD Radeon Graphics",
+  };
+
+  for (const char* vendor : kUnparseableVendorStrings) {
+#if BUILDFLAG(IS_CHROMEOS)
+    EXPECT_FALSE(VaapiWrapper::IsBlockedDriverForTesting(
+        VaapiWrapper::kDecode, VAProfileH264ConstrainedBaseline, vendor))
+        << vendor;
+    EXPECT_FALSE(VaapiWrapper::IsBlockedDriverForTesting(
+        VaapiWrapper::kDecodeProtected, VAProfileH264ConstrainedBaseline,
+        vendor))
+        << vendor;
+#else
+    EXPECT_TRUE(VaapiWrapper::IsBlockedDriverForTesting(
+        VaapiWrapper::kDecode, VAProfileH264ConstrainedBaseline, vendor))
+        << vendor;
+#endif
+  }
+}
+
+TEST(VaapiWrapperBlockedDriverTest, AllowsDecodeOnPatchedMesaGalliumOnLinux) {
+  constexpr const char* kAllowedVendorStrings[] = {
+      "Mesa Gallium driver 25.0.5 for AMD Radeon Graphics",
+      "Mesa Gallium driver 25.0.10 for AMD Radeon Graphics",
+      "Mesa Gallium driver 25.1 for AMD Radeon Graphics",
+      ("Mesa Gallium driver 25.0.5 for AMD Radeon Graphics (gfx1036, LLVM "
+       "15.0.7, DRM 3.54, 6.6.156-10025-g2c791155e6fa)"),
+      "Mesa Gallium driver 25.1",
+      "Mesa Gallium driver 25.0.5",
+      "Mesa Gallium driver 25.2.6-1+build1 for AMD Radeon Graphics",
+      "Mesa Gallium driver 26.1.0-1~bpo13+1 for AMD Radeon Graphics",
+      "Mesa Gallium driver 25.2.0-2~bpo12+1 for AMD Radeon Graphics",
+      "Mesa Gallium driver 25.3.3-2+deb13u1 for AMD Radeon Graphics",
+      "Mesa Gallium driver 26.1.1-0ubuntu0.24.04.5 for AMD Radeon Graphics",
+      "Mesa Gallium driver 25.2.1-0ubuntu0.1 for AMD Radeon Graphics",
+      "Mesa Gallium driver 27.1.3-1ubuntu1 for AMD Radeon Graphics",
+      "Mesa Gallium driver 26.0.1-1ubuntu1~22.04.1 for AMD Radeon Graphics",
+      "Mesa Gallium driver 27.3.2 - kisak-mesa PPA for AMD Radeon Graphics",
+      "Mesa Gallium driver 28.1.7-arch1.3 for AMD Radeon Graphics",
+  };
+
+  for (const char* vendor : kAllowedVendorStrings) {
+    EXPECT_FALSE(VaapiWrapper::IsBlockedDriverForTesting(
+        VaapiWrapper::kDecode, VAProfileH264ConstrainedBaseline, vendor))
+        << vendor;
+#if BUILDFLAG(IS_CHROMEOS)
+    EXPECT_FALSE(VaapiWrapper::IsBlockedDriverForTesting(
+        VaapiWrapper::kDecodeProtected, VAProfileH264ConstrainedBaseline,
+        vendor))
+        << vendor;
+#endif
+  }
+}
+
 }  // namespace media

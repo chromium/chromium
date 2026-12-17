@@ -1570,6 +1570,10 @@ BASE_FEATURE(kPulseaudioLoopbackForScreenShare,
 // implementations.
 BASE_FEATURE(kVaapiIgnoreDriverChecks, base::FEATURE_DISABLED_BY_DEFAULT);
 
+// Block VA-API decoding on Mesa Gallium driver versions that are deemed likely
+// to not contain important security fixes.
+BASE_FEATURE(kVaapiBlockDecodeVulnerableMesaGalliumDrivers,
+             base::FEATURE_ENABLED_BY_DEFAULT);
 #endif  // BUILDFLAG(IS_LINUX)
 
 #if BUILDFLAG(IS_MAC)
