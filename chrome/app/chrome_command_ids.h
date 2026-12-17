@@ -531,6 +531,9 @@
 #define IDC_TAB_SCROLL_BUTTONS_TOGGLE_PIN 53324
 
 // Omnibox context menu
+#define IDC_OMNIBOX_CONTEXT_CREATE_IMAGES                     54012
+#define IDC_OMNIBOX_CONTEXT_DEEP_RESEARCH                     54013
+#define IDC_OMNIBOX_CONTEXT_CANVAS                            54014
 #define IDC_OMNIBOX_CONTEXT_SHARED_TABS_SUBMENU               54019
 #define IDC_OMNIBOX_CONTEXT_SMART_TAB_SHARING                 54020
 #define IDC_OMNIBOX_CONTEXT_SINGLE_TAB                        54023

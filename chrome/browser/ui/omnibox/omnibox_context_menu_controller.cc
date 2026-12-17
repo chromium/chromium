@@ -178,6 +178,9 @@ SearchboxContextData::Context* GetOrCreatePendingSearchboxContext(
 
 bool IsStaticOmniboxCommandId(int command_id) {
   switch (command_id) {
+    case IDC_OMNIBOX_CONTEXT_CREATE_IMAGES:
+    case IDC_OMNIBOX_CONTEXT_DEEP_RESEARCH:
+    case IDC_OMNIBOX_CONTEXT_CANVAS:
     case IDC_OMNIBOX_CONTEXT_SHARED_TABS_SUBMENU:
     case IDC_OMNIBOX_CONTEXT_SINGLE_TAB:
       return true;
@@ -1287,10 +1290,19 @@ omnibox::ContextType OmniboxContextMenuController::CommandIdToEnum(
     return ContextTypeForModel(it->second);
   }
 
-  // There is no command id for tabs due to there being multiple
-  // tabs that would have the same command id.
-  CHECK(IsTabCommandId(command_id));
-  return omnibox::ContextType::kTab;
+  switch (command_id) {
+    case IDC_OMNIBOX_CONTEXT_CREATE_IMAGES:
+      return omnibox::ContextType::kImageGen;
+    case IDC_OMNIBOX_CONTEXT_DEEP_RESEARCH:
+      return omnibox::ContextType::kDeepResearch;
+    case IDC_OMNIBOX_CONTEXT_CANVAS:
+      return omnibox::ContextType::kCanvas;
+    default:
+      // There is no command id for tabs due to there being multiple
+      // tabs that would have the same command id.
+      CHECK(IsTabCommandId(command_id));
+      return omnibox::ContextType::kTab;
+  }
 }
 
 void OmniboxContextMenuController::RecordContextMenuItemSelection(
@@ -1945,7 +1957,42 @@ void OmniboxContextMenuController::ExecuteCommand(int id, int event_flags) {
       return;
     }
 
-    NOTREACHED();
+    // All context actions will eventually log a histogram, but those that open
+    // a dialog do so only after the dialog is closed.
+    switch (id) {
+      case IDC_OMNIBOX_CONTEXT_CREATE_IMAGES: {
+        SetActiveToolMode(omnibox::ToolMode::TOOL_MODE_IMAGE_GEN);
+        RecordContextMenuItemSelection(sliced_prefix, id);
+        auto initial_state =
+            omnibox_everywhere::mojom::ComposeboxInitialState::New();
+        initial_state->tool = omnibox::ToolMode::TOOL_MODE_IMAGE_GEN;
+        OpenAiMode(OmniboxEditModel::AimActivation::kContextMenu,
+                   std::move(initial_state));
+        break;
+      }
+      case IDC_OMNIBOX_CONTEXT_DEEP_RESEARCH: {
+        SetActiveToolMode(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
+        RecordContextMenuItemSelection(sliced_prefix, id);
+        auto initial_state =
+            omnibox_everywhere::mojom::ComposeboxInitialState::New();
+        initial_state->tool = omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH;
+        OpenAiMode(OmniboxEditModel::AimActivation::kContextMenu,
+                   std::move(initial_state));
+        break;
+      }
+      case IDC_OMNIBOX_CONTEXT_CANVAS: {
+        SetActiveToolMode(omnibox::ToolMode::TOOL_MODE_CANVAS);
+        RecordContextMenuItemSelection(sliced_prefix, id);
+        auto initial_state =
+            omnibox_everywhere::mojom::ComposeboxInitialState::New();
+        initial_state->tool = omnibox::ToolMode::TOOL_MODE_CANVAS;
+        OpenAiMode(OmniboxEditModel::AimActivation::kContextMenu,
+                   std::move(initial_state));
+        break;
+      }
+      default:
+        NOTREACHED();
+    }
   }
 }
 
