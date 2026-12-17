@@ -504,6 +504,20 @@ class GraphBuilderCoreml {
   [[nodiscard]] base::expected<void, mojom::ErrorPtr> AddOperationForReduce(
       const mojom::Reduce& operation,
       std::vector<CoreML::Specification::MILSpec::Operation>& block);
+  [[nodiscard]] base::expected<void, mojom::ErrorPtr> AddOperationForReduce(
+      mojom::Reduce::Kind kind,
+      OperandId input_operand_id,
+      OperandId output_operand_id,
+      base::span<const uint32_t> axes,
+      bool keep_dimensions,
+      std::vector<CoreML::Specification::MILSpec::Operation>& block);
+  [[nodiscard]] base::expected<void, mojom::ErrorPtr>
+  AddOperationForReduceLogSumExp(
+      OperandId input_operand_id,
+      OperandId output_operand_id,
+      base::span<const uint32_t> axes,
+      bool keep_dimensions,
+      std::vector<CoreML::Specification::MILSpec::Operation>& block);
   [[nodiscard]] base::expected<void, mojom::ErrorPtr> AddOperationForResample2d(
       const mojom::Resample2d& operation,
       std::vector<CoreML::Specification::MILSpec::Operation>& block);
@@ -586,7 +600,8 @@ class GraphBuilderCoreml {
       std::vector<CoreML::Specification::MILSpec::Operation>& block);
   [[nodiscard]] base::expected<void, mojom::ErrorPtr> AddOperationForWhere(
       OperandId condition_operand_id,
-      OperandId true_value_operand_id,
+      std::variant<OperandId, CoreML::Specification::MILSpec::Value>
+          true_value_operand,
       OperandId false_value_operand_id,
       OperandId output_operand_id,
       std::vector<CoreML::Specification::MILSpec::Operation>& block);

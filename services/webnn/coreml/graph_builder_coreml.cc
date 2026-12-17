@@ -213,7 +213,6 @@ constexpr char kOpMaxPoolTypeName[] = "max_pool";
 constexpr char kOpReduceL1[] = "reduce_l1_norm";
 constexpr char kOpReduceL2[] = "reduce_l2_norm";
 constexpr char kOpReduceLogSum[] = "reduce_log_sum";
-constexpr char kOpReduceLogSumExp[] = "reduce_log_sum_exp";
 constexpr char kOpReduceMax[] = "reduce_max";
 constexpr char kOpReduceMean[] = "reduce_mean";
 constexpr char kOpReduceMin[] = "reduce_min";
@@ -1391,7 +1390,7 @@ ContextProperties GraphBuilderCoreml::GetContextProperties() {
        /*reduce_log_sum_input=*/
        {kFloatsAndInt32, kMaxRank},
        /*reduce_log_sum_exp_input=*/
-       {kFloatsAndInt32, kMaxRank},
+       {DataTypeConstraint::kFloat16To32, kMaxRank},
        /*reduce_max_input=*/
        {kFloatsAndInt32, kMaxRank},
        /*reduce_mean_input=*/
@@ -5384,13 +5383,24 @@ GraphBuilderCoreml::AddOperationForQuantizeLinearEmulate(
 base::expected<void, mojom::ErrorPtr> GraphBuilderCoreml::AddOperationForReduce(
     const mojom::Reduce& operation,
     std::vector<CoreML::Specification::MILSpec::Operation>& block) {
-  const OperandInfo& input_operand_info =
-      GetOperandInfo(operation.input_operand_id);
+  return AddOperationForReduce(operation.kind, operation.input_operand_id,
+                               operation.output_operand_id, operation.axes,
+                               operation.keep_dimensions, block);
+}
+
+base::expected<void, mojom::ErrorPtr> GraphBuilderCoreml::AddOperationForReduce(
+    mojom::Reduce::Kind kind,
+    OperandId input_operand_id,
+    OperandId output_operand_id,
+    base::span<const uint32_t> axes,
+    bool keep_dimensions,
+    std::vector<CoreML::Specification::MILSpec::Operation>& block) {
+  const OperandInfo& input_operand_info = GetOperandInfo(input_operand_id);
   // Special handling for 0D reduction or empty axes, neither is supported by
   // CoreML reduction. When input is 0D or when `axes` is empty, values are not
   // reduced, but reduction function is applied to individual input values.
-  if (input_operand_info.dimensions.empty() || operation.axes.empty()) {
-    switch (operation.kind) {
+  if (input_operand_info.dimensions.empty() || axes.empty()) {
+    switch (kind) {
       case mojom::Reduce::Kind::kL1:
       case mojom::Reduce::Kind::kL2:
       case mojom::Reduce::Kind::kLogSumExp:
@@ -5401,31 +5411,35 @@ base::expected<void, mojom::ErrorPtr> GraphBuilderCoreml::AddOperationForReduce(
       case mojom::Reduce::Kind::kSum:
         // Applying each of these reductions to a scalar value is a no-op.
         // TODO: crbug.com/356190937 - Further optimize away the identity node.
-        return AddUnaryOperation(
-            SupportedDataType::kFloatsAndInt32, kOpIdentityTypeName,
-            operation.input_operand_id, operation.output_operand_id, block,
-            ops::kIdentity);
+        return AddUnaryOperation(SupportedDataType::kFloatsAndInt32,
+                                 kOpIdentityTypeName, input_operand_id,
+                                 output_operand_id, block, ops::kIdentity);
       case mojom::Reduce::Kind::kLogSum:
         return AddOperationForElementwiseUnary(
-            mojom::ElementWiseUnary::Kind::kLog, operation.input_operand_id,
-            operation.output_operand_id, block);
+            mojom::ElementWiseUnary::Kind::kLog, input_operand_id,
+            output_operand_id, block);
       case mojom::Reduce::Kind::kSumSquare:
         return AddOperationForElementwiseBinary(
-            operation.input_operand_id, operation.input_operand_id,
-            operation.output_operand_id, mojom::ElementWiseBinary::Kind::kMul,
-            block);
+            input_operand_id, input_operand_id, output_operand_id,
+            mojom::ElementWiseBinary::Kind::kMul, block);
     }
   }
+
+  if (kind == mojom::Reduce::Kind::kLogSumExp) {
+    return AddOperationForReduceLogSumExp(input_operand_id, output_operand_id,
+                                          axes, keep_dimensions, block);
+  }
+
   CoreML::Specification::MILSpec::Operation* op = &block.emplace_back();
 
-  RETURN_IF_ERROR(SetInputFromOperand(*op->mutable_inputs(), kOpParamX,
-                                      operation.input_operand_id));
+  RETURN_IF_ERROR(
+      SetInputFromOperand(*op->mutable_inputs(), kOpParamX, input_operand_id));
 
   const DataTypeLimits& data_type_limits = context_properties_.data_type_limits;
   const OperandDataType input_data_type =
       MILDataTypeToOperandType(input_operand_info.mil_data_type);
 
-  switch (operation.kind) {
+  switch (kind) {
     case mojom::Reduce::Kind::kL1:
       CHECK(data_type_limits.reduce_l1_input.data_types.Has(input_data_type));
       op->set_type(kOpReduceL1);
@@ -5440,10 +5454,7 @@ base::expected<void, mojom::ErrorPtr> GraphBuilderCoreml::AddOperationForReduce(
       op->set_type(kOpReduceLogSum);
       break;
     case mojom::Reduce::Kind::kLogSumExp:
-      CHECK(data_type_limits.reduce_log_sum_exp_input.data_types.Has(
-          input_data_type));
-      op->set_type(kOpReduceLogSumExp);
-      break;
+      NOTREACHED();
     case mojom::Reduce::Kind::kMax:
       CHECK(data_type_limits.reduce_max_input.data_types.Has(input_data_type));
       op->set_type(kOpReduceMax);
@@ -5474,13 +5485,118 @@ base::expected<void, mojom::ErrorPtr> GraphBuilderCoreml::AddOperationForReduce(
 
   SetInputsWithValues(
       *op->mutable_inputs(),
-      {{kOpParamAxes,
-        Create1DTensorImmediateValue<int32_t>(Ui32ToI32(operation.axes))},
-       {kOpParamKeepDims,
-        CreateScalarImmediateValue(operation.keep_dimensions)}});
+      {{kOpParamAxes, Create1DTensorImmediateValue<int32_t>(Ui32ToI32(axes))},
+       {kOpParamKeepDims, CreateScalarImmediateValue(keep_dimensions)}});
 
-  PopulateNamedValueType(operation.output_operand_id, *op->add_outputs());
+  PopulateNamedValueType(output_operand_id, *op->add_outputs());
   return base::ok();
+}
+
+base::expected<void, mojom::ErrorPtr>
+GraphBuilderCoreml::AddOperationForReduceLogSumExp(
+    OperandId input_operand_id,
+    OperandId output_operand_id,
+    base::span<const uint32_t> axes,
+    bool keep_dimensions,
+    std::vector<CoreML::Specification::MILSpec::Operation>& block) {
+  const OperandInfo& input_operand_info = GetOperandInfo(input_operand_id);
+  const CoreML::Specification::MILSpec::DataType input_data_type =
+      input_operand_info.mil_data_type;
+  CHECK(context_properties_.data_type_limits.reduce_log_sum_exp_input.data_types
+            .Has(MILDataTypeToOperandType(input_data_type)));
+
+  // Emulate reduceLogSumExp(x, axes) as:
+  //   max = reduce_max(x, axes, keep_dims=true)
+  //   safe_max = select(is_infinite(max), 0, max)
+  //   output = log(reduce_sum(exp(x - safe_max), axes, keep_dims)) + safe_max
+  // Replacing infinite `max` with 0 avoids (+Inf - +Inf) and (-Inf - -Inf)
+  // becoming NaN while preserving +/-Inf and NaN propagation.
+  std::vector<uint32_t> keep_dims_shape = input_operand_info.dimensions;
+  for (uint32_t axis : axes) {
+    CHECK_LT(axis, keep_dims_shape.size());
+    keep_dims_shape[axis] = 1;
+  }
+
+  ASSIGN_OR_RETURN(
+      OperandId max_operand_id,
+      GenerateInternalOperandInfo(input_data_type, keep_dims_shape));
+  RETURN_IF_ERROR(AddOperationForReduce(mojom::Reduce::Kind::kMax,
+                                        input_operand_id, max_operand_id, axes,
+                                        /*keep_dimensions=*/true, block));
+
+  ASSIGN_OR_RETURN(
+      OperandId is_infinite_operand_id,
+      GenerateInternalOperandInfo(
+          CoreML::Specification::MILSpec::DataType::BOOL, keep_dims_shape));
+  RETURN_IF_ERROR(AddOperationForElementwiseUnary(
+      mojom::ElementWiseUnary::Kind::kIsInfinite, max_operand_id,
+      is_infinite_operand_id, block));
+
+  ASSIGN_OR_RETURN(
+      OperandId safe_max_operand_id,
+      GenerateInternalOperandInfo(input_data_type, keep_dims_shape));
+  RETURN_IF_ERROR(AddOperationForWhere(
+      is_infinite_operand_id, CreateFloatValue(input_data_type, 0.0f),
+      max_operand_id, safe_max_operand_id, block));
+
+  ASSIGN_OR_RETURN(OperandId shifted_operand_id,
+                   GenerateInternalOperandInfo(input_data_type,
+                                               input_operand_info.dimensions));
+  RETURN_IF_ERROR(AddOperationForElementwiseBinary(
+      input_operand_id, safe_max_operand_id, shifted_operand_id,
+      mojom::ElementWiseBinary::Kind::kSub, block));
+
+  ASSIGN_OR_RETURN(OperandId exp_operand_id,
+                   GenerateInternalOperandInfo(input_data_type,
+                                               input_operand_info.dimensions));
+  RETURN_IF_ERROR(AddOperationForElementwiseUnary(
+      mojom::ElementWiseUnary::Kind::kExp, shifted_operand_id, exp_operand_id,
+      block));
+
+  // CoreML can evaluate `exp(x - safe_max)` to 0 for NaN inputs; preserve
+  // NaN elements explicitly before summing.
+  ASSIGN_OR_RETURN(OperandId is_nan_operand_id,
+                   GenerateInternalOperandInfo(
+                       CoreML::Specification::MILSpec::DataType::BOOL,
+                       input_operand_info.dimensions));
+  RETURN_IF_ERROR(AddOperationForElementwiseUnary(
+      mojom::ElementWiseUnary::Kind::kIsNaN, input_operand_id,
+      is_nan_operand_id, block));
+
+  ASSIGN_OR_RETURN(OperandId exp_or_nan_operand_id,
+                   GenerateInternalOperandInfo(input_data_type,
+                                               input_operand_info.dimensions));
+  RETURN_IF_ERROR(AddOperationForWhere(is_nan_operand_id, input_operand_id,
+                                       exp_operand_id, exp_or_nan_operand_id,
+                                       block));
+
+  const OperandInfo& output_operand_info = GetOperandInfo(output_operand_id);
+  ASSIGN_OR_RETURN(OperandId sum_operand_id,
+                   GenerateInternalOperandInfo(input_data_type,
+                                               output_operand_info.dimensions));
+  RETURN_IF_ERROR(AddOperationForReduce(mojom::Reduce::Kind::kSum,
+                                        exp_or_nan_operand_id, sum_operand_id,
+                                        axes, keep_dimensions, block));
+
+  ASSIGN_OR_RETURN(OperandId log_operand_id,
+                   GenerateInternalOperandInfo(input_data_type,
+                                               output_operand_info.dimensions));
+  RETURN_IF_ERROR(
+      AddOperationForElementwiseUnary(mojom::ElementWiseUnary::Kind::kLog,
+                                      sum_operand_id, log_operand_id, block));
+
+  OperandId final_max_operand_id = safe_max_operand_id;
+  if (!keep_dimensions) {
+    ASSIGN_OR_RETURN(final_max_operand_id,
+                     GenerateInternalOperandInfo(
+                         input_data_type, output_operand_info.dimensions));
+    RETURN_IF_ERROR(AddOperationForReshape(safe_max_operand_id,
+                                           final_max_operand_id, block));
+  }
+
+  return AddOperationForElementwiseBinary(
+      log_operand_id, final_max_operand_id, output_operand_id,
+      mojom::ElementWiseBinary::Kind::kAdd, block);
 }
 
 [[nodiscard]] base::expected<void, mojom::ErrorPtr>
@@ -6035,7 +6151,8 @@ base::expected<void, mojom::ErrorPtr> GraphBuilderCoreml::AddOperationForWhere(
 
 base::expected<void, mojom::ErrorPtr> GraphBuilderCoreml::AddOperationForWhere(
     OperandId condition_operand_id,
-    OperandId true_value_operand_id,
+    std::variant<OperandId, CoreML::Specification::MILSpec::Value>
+        true_value_operand,
     OperandId false_value_operand_id,
     OperandId output_operand_id,
     std::vector<CoreML::Specification::MILSpec::Operation>& block) {
@@ -6045,8 +6162,19 @@ base::expected<void, mojom::ErrorPtr> GraphBuilderCoreml::AddOperationForWhere(
   constexpr char kParamA[] = "a";
   constexpr char kParamB[] = "b";
   constexpr char kParamCond[] = "cond";
-  RETURN_IF_ERROR(SetInputFromOperand(*op->mutable_inputs(), kParamA,
-                                      true_value_operand_id));
+  RETURN_IF_ERROR(std::visit(
+      absl::Overload{[&](OperandId true_value_operand_id) {
+                       return SetInputFromOperand(*op->mutable_inputs(),
+                                                  kParamA,
+                                                  true_value_operand_id);
+                     },
+                     [&](CoreML::Specification::MILSpec::Value true_value)
+                         -> base::expected<void, mojom::ErrorPtr> {
+                       SetInputWithValue(*op->mutable_inputs(), kParamA,
+                                         std::move(true_value));
+                       return base::ok();
+                     }},
+      std::move(true_value_operand)));
   RETURN_IF_ERROR(SetInputFromOperand(*op->mutable_inputs(), kParamB,
                                       false_value_operand_id));
   RETURN_IF_ERROR(SetInputFromOperand(*op->mutable_inputs(), kParamCond,
