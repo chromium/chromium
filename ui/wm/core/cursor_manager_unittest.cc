@@ -5,10 +5,12 @@
 #include "ui/wm/core/cursor_manager.h"
 
 #include <optional>
+#include <utility>
 
+#include "base/functional/callback.h"
 #include "base/memory/ptr_util.h"
-#include "base/memory/raw_ptr.h"
 #include "base/notimplemented.h"
+#include "base/test/bind.h"
 #include "base/test/gtest_util.h"
 #include "build/build_config.h"
 #include "ui/aura/client/cursor_client_observer.h"
@@ -77,6 +79,24 @@ class NonCommittingCursorManager : public TestingCursorManager {
   void SetCustomCursorSize(std::optional<int> custom_cursor_size,
                            wm::NativeCursorManagerDelegate* delegate) override {
   }
+};
+
+class CallbackVisibilityObserver : public aura::client::CursorClientObserver {
+ public:
+  explicit CallbackVisibilityObserver(
+      base::RepeatingCallback<void(bool)> callback)
+      : callback_(std::move(callback)) {}
+  CallbackVisibilityObserver(const CallbackVisibilityObserver&) = delete;
+  CallbackVisibilityObserver& operator=(const CallbackVisibilityObserver&) =
+      delete;
+  ~CallbackVisibilityObserver() override = default;
+
+  void OnCursorVisibilityChanged(bool is_visible) override {
+    callback_.Run(is_visible);
+  }
+
+ private:
+  base::RepeatingCallback<void(bool)> callback_;
 };
 
 }  // namespace
@@ -420,6 +440,59 @@ TEST_F(CursorManagerTest, TestCursorClientObserver) {
   cursor_manager_.ShowCursor();
   EXPECT_TRUE(observer_a.did_visibility_change());
   EXPECT_FALSE(observer_a.is_cursor_visible());
+}
+
+TEST_F(CursorManagerTest, VisibilityObserverNotifiesOnceWithCommittedState) {
+  cursor_manager_.SetCursor(ui::mojom::CursorType::kPointer);
+  int notify_count = 0;
+  bool expected_visible = false;
+  CallbackVisibilityObserver observer(
+      base::BindLambdaForTesting([&](bool is_visible) {
+        ++notify_count;
+        EXPECT_EQ(expected_visible, is_visible);
+        EXPECT_EQ(expected_visible, cursor_manager_.IsCursorVisible());
+      }));
+  cursor_manager_.AddObserver(&observer);
+
+  // `HideCursor()` and `ShowCursor()` notify once with committed state.
+  cursor_manager_.HideCursor();
+  EXPECT_EQ(1, notify_count);
+
+  // Switching to or from `kNone` while hidden does not notify observers.
+  notify_count = 0;
+  cursor_manager_.SetCursor(ui::mojom::CursorType::kNone);
+  cursor_manager_.SetCursor(ui::mojom::CursorType::kPointer);
+  EXPECT_EQ(0, notify_count);
+
+  expected_visible = true;
+  cursor_manager_.ShowCursor();
+  EXPECT_EQ(1, notify_count);
+
+  cursor_manager_.RemoveObserver(&observer);
+}
+
+TEST_F(CursorManagerTest, LockedNoneCursorNotifiesOnUnlock) {
+  cursor_manager_.SetCursor(ui::mojom::CursorType::kPointer);
+  wm::TestingCursorClientObserver observer;
+  cursor_manager_.AddObserver(&observer);
+
+  // Switching to or from `kNone` while locked notifies on unlock.
+  cursor_manager_.LockCursor();
+  cursor_manager_.SetCursor(ui::mojom::CursorType::kNone);
+  EXPECT_FALSE(observer.did_visibility_change());
+  cursor_manager_.UnlockCursor();
+  EXPECT_TRUE(observer.did_visibility_change());
+  EXPECT_FALSE(observer.is_cursor_visible());
+
+  cursor_manager_.LockCursor();
+  observer.reset();
+  cursor_manager_.SetCursor(ui::mojom::CursorType::kPointer);
+  EXPECT_FALSE(observer.did_visibility_change());
+  cursor_manager_.UnlockCursor();
+  EXPECT_TRUE(observer.did_visibility_change());
+  EXPECT_TRUE(observer.is_cursor_visible());
+
+  cursor_manager_.RemoveObserver(&observer);
 }
 
 #if BUILDFLAG(IS_WIN)

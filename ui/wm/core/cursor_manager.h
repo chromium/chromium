@@ -92,7 +92,12 @@ class COMPONENT_EXPORT(UI_WM) CursorManager
   void CommitSystemCursorSize(const gfx::Size& cursor_size) override;
   void CommitSystemCursorVisibility(bool visible) override;
 
-  void SetCursorImpl(gfx::NativeCursor cursor, bool forced);
+  // Sends the latest requested cursor, mouse-events, or visibility change to
+  // `NativeCursorManager` when not locked. When `forced` is true, updates the
+  // cursor even if unchanged (see `SetCursorForced()`).
+  void UpdateCursorIfNotLocked(bool forced);
+  void UpdateMouseEventsEnabledIfNotLocked();
+  void UpdateVisibilityIfNotLocked();
   void UpdateSystemCursorVisibility(bool visible);
 
   // Holds one LockCursor request if this object exists.

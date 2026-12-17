@@ -145,7 +145,8 @@ void CursorManager::ResetCursorVisibilityStateForTest() {
 }
 
 void CursorManager::SetCursor(gfx::NativeCursor cursor) {
-  SetCursorImpl(cursor, /*forced=*/false);
+  state_on_unlock_->set_cursor(cursor);
+  UpdateCursorIfNotLocked(/*forced=*/false);
 }
 
 gfx::NativeCursor CursorManager::GetCursor() const {
@@ -153,32 +154,20 @@ gfx::NativeCursor CursorManager::GetCursor() const {
 }
 
 void CursorManager::SetCursorForced(gfx::NativeCursor cursor) {
-  SetCursorImpl(cursor, /*forced=*/true);
+  state_on_unlock_->set_cursor(cursor);
+  UpdateCursorIfNotLocked(/*forced=*/true);
 }
 
 void CursorManager::ShowCursor() {
   last_cursor_visibility_state_ = true;
   state_on_unlock_->SetVisible(true);
-  if (cursor_lock_count_ == 0 &&
-      IsCursorVisible() != state_on_unlock_->visible()) {
-    delegate_->SetVisibility(state_on_unlock_->visible(), this);
-    if (GetCursor().type() != ui::mojom::CursorType::kNone) {
-      // If the cursor is a visible type, notify the observers.
-      observers_.Notify(
-          &aura::client::CursorClientObserver::OnCursorVisibilityChanged, true);
-    }
-  }
+  UpdateVisibilityIfNotLocked();
 }
 
 void CursorManager::HideCursor() {
   last_cursor_visibility_state_ = false;
   state_on_unlock_->SetVisible(false);
-  if (cursor_lock_count_ == 0 &&
-      IsCursorVisible() != state_on_unlock_->visible()) {
-    delegate_->SetVisibility(state_on_unlock_->visible(), this);
-    observers_.Notify(
-        &aura::client::CursorClientObserver::OnCursorVisibilityChanged, false);
-  }
+  UpdateVisibilityIfNotLocked();
 }
 
 bool CursorManager::IsCursorVisible() const {
@@ -221,21 +210,13 @@ SkColor CursorManager::GetCursorColor() const {
 void CursorManager::EnableMouseEvents() {
   TRACE_EVENT0("ui,input", "CursorManager::EnableMouseEvents");
   state_on_unlock_->SetMouseEventsEnabled(true);
-  if (cursor_lock_count_ == 0 &&
-      IsMouseEventsEnabled() != state_on_unlock_->mouse_events_enabled()) {
-    delegate_->SetMouseEventsEnabled(state_on_unlock_->mouse_events_enabled(),
-                                     this);
-  }
+  UpdateMouseEventsEnabledIfNotLocked();
 }
 
 void CursorManager::DisableMouseEvents() {
   TRACE_EVENT0("ui,input", "CursorManager::DisableMouseEvents");
   state_on_unlock_->SetMouseEventsEnabled(false);
-  if (cursor_lock_count_ == 0 &&
-      IsMouseEventsEnabled() != state_on_unlock_->mouse_events_enabled()) {
-    delegate_->SetMouseEventsEnabled(state_on_unlock_->mouse_events_enabled(),
-                                     this);
-  }
+  UpdateMouseEventsEnabledIfNotLocked();
 }
 
 bool CursorManager::IsMouseEventsEnabled() const {
@@ -261,20 +242,9 @@ void CursorManager::LockCursor() {
 void CursorManager::UnlockCursor() {
   cursor_lock_count_--;
   CHECK_GE(cursor_lock_count_, 0, base::NotFatalUntil::M163);
-  if (cursor_lock_count_ > 0)
-    return;
-
-  if (GetCursor() != state_on_unlock_->cursor()) {
-    delegate_->SetCursor(state_on_unlock_->cursor(), this);
-  }
-  if (IsMouseEventsEnabled() != state_on_unlock_->mouse_events_enabled()) {
-    delegate_->SetMouseEventsEnabled(state_on_unlock_->mouse_events_enabled(),
-                                     this);
-  }
-  if (IsCursorVisible() != state_on_unlock_->visible()) {
-    delegate_->SetVisibility(state_on_unlock_->visible(),
-                             this);
-  }
+  UpdateCursorIfNotLocked(/*forced=*/false);
+  UpdateMouseEventsEnabledIfNotLocked();
+  UpdateVisibilityIfNotLocked();
 }
 
 bool CursorManager::IsCursorLocked() const {
@@ -360,12 +330,14 @@ void CursorManager::CommitCursor(gfx::NativeCursor cursor) {
 }
 
 void CursorManager::CommitVisibility(bool visible) {
+  current_state_->SetVisible(visible);
   // TODO(tdanderson): Find a better place for this so we don't
   // notify the observers more than is necessary.
   observers_.Notify(
       &aura::client::CursorClientObserver::OnCursorVisibilityChanged,
-      GetCursor().type() == ui::mojom::CursorType::kNone ? false : visible);
-  current_state_->SetVisible(visible);
+      GetCursor().type() == ui::mojom::CursorType::kNone
+          ? false
+          : current_state_->visible());
 }
 
 void CursorManager::CommitCustomCursorSize(
@@ -428,18 +400,35 @@ void CursorManager::CommitSystemCursorSize(
       system_cursor_size);
 }
 
-void CursorManager::SetCursorImpl(gfx::NativeCursor cursor, bool forced) {
-  bool previously_visible = GetCursor().type() != ui::mojom::CursorType::kNone;
-  state_on_unlock_->set_cursor(cursor);
-  if (cursor_lock_count_ == 0 &&
-      (forced || GetCursor() != state_on_unlock_->cursor())) {
-    delegate_->SetCursor(state_on_unlock_->cursor(), this);
-    bool is_visible = cursor.type() != ui::mojom::CursorType::kNone;
-    if (is_visible != previously_visible) {
-      observers_.Notify(
-          &aura::client::CursorClientObserver::OnCursorVisibilityChanged,
-          is_visible);
-    }
+void CursorManager::UpdateCursorIfNotLocked(bool forced) {
+  if (IsCursorLocked() ||
+      (!forced && GetCursor() == state_on_unlock_->cursor())) {
+    return;
+  }
+
+  const bool previously_visible =
+      GetCursor().type() != ui::mojom::CursorType::kNone;
+  delegate_->SetCursor(state_on_unlock_->cursor(), this);
+  const bool is_visible = GetCursor().type() != ui::mojom::CursorType::kNone;
+  if (IsCursorVisible() && state_on_unlock_->visible() &&
+      is_visible != previously_visible) {
+    observers_.Notify(
+        &aura::client::CursorClientObserver::OnCursorVisibilityChanged,
+        is_visible);
+  }
+}
+
+void CursorManager::UpdateMouseEventsEnabledIfNotLocked() {
+  if (!IsCursorLocked() &&
+      IsMouseEventsEnabled() != state_on_unlock_->mouse_events_enabled()) {
+    delegate_->SetMouseEventsEnabled(state_on_unlock_->mouse_events_enabled(),
+                                     this);
+  }
+}
+
+void CursorManager::UpdateVisibilityIfNotLocked() {
+  if (!IsCursorLocked() && IsCursorVisible() != state_on_unlock_->visible()) {
+    delegate_->SetVisibility(state_on_unlock_->visible(), this);
   }
 }
 
