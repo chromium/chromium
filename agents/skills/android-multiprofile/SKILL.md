@@ -76,9 +76,11 @@ APK-wide OS APIs.
     `ProfileManager.isInitialized()` — re-fetch with a non-null `Profile`
     post-native since it is destroyed if the base name was `null` or
     mismatched).
-  - *Preferences:* `ProfileSharedPreferences.forProfileDir(profileDirName)` (or
-    `getSideStoreForProfileDir(profileDirName, baseFileName)` for side stores;
-    pass `"Default"` if `getLastUsedProfileBaseName()` is `null`).
+  - *Preferences:* `ProfileSharedPreferences.getForProfileToken(profileToken)`
+    (or `getSideStoreForProfileToken(profileToken, baseFileName)` for side
+    stores), passing a non-null `ProfileToken` obtained from the Activity,
+    intent (`ProfileTokenUtils.getProfileToken(intent)`), or encoded token
+    (`ProfileTokenUtils.parseProfileToken()`).
   - *Tokens & notifications:* `ProfileTokenUtils.parseProfileToken()` and
     `getNotificationTagFromIntent()` work pre-native (e.g. to inspect tokens or
     dismiss a notification from a cold `BroadcastReceiver`).
