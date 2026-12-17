@@ -1117,9 +1117,6 @@ public class ImeTest {
     @Test
     @SmallTest
     @Feature({"TextInput", "Main"})
-    @DisableIf.Build(
-            sdk_is_greater_than = Build.VERSION_CODES.BAKLAVA,
-            message = "https://crbug.com/579554693")
     public void testPhysicalKeyboard_AccentKeyCodes() throws Throwable {
         mRule.focusElementAndWaitForStateUpdate("textarea");
         int index = 0;
@@ -1281,14 +1278,20 @@ public class ImeTest {
         Assert.assertEquals("hôoˆ", mRule.getTextBeforeCursor(9, 0));
 
         // Space. Should display the pending accent.
+        // Android 17 (API 37) changed KeyEvent.getDeadChar('\u02C6', ' ') from 'ˆ' to '^'.
+        int deadSpaceCodePoint = KeyEvent.getDeadChar('\u02C6', ' ');
+        Assert.assertTrue(
+                "Unexpected dead-space code point: " + deadSpaceCodePoint,
+                deadSpaceCodePoint == 'ˆ' || deadSpaceCodePoint == '^');
+        String deadSpaceAccent = new String(Character.toChars(deadSpaceCodePoint));
         eventTime = SystemClock.uptimeMillis();
         mRule.dispatchKeyEvent(
                 new KeyEvent(
                         eventTime, eventTime, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SPACE, 0));
-        Assert.assertEquals("hôoˆˆ", mRule.getTextBeforeCursor(9, 0));
+        Assert.assertEquals("hôoˆ" + deadSpaceAccent, mRule.getTextBeforeCursor(9, 0));
         mRule.dispatchKeyEvent(
                 new KeyEvent(eventTime, eventTime, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SPACE, 0));
-        Assert.assertEquals("hôoˆˆ", mRule.getTextBeforeCursor(9, 0));
+        Assert.assertEquals("hôoˆ" + deadSpaceAccent, mRule.getTextBeforeCursor(9, 0));
         mRule.waitAndVerifyUpdateSelection(index++, 5, 5, -1, -1);
 
         // Alt-i. Should not display anything but should set a circumflex as the pending accent.
@@ -1309,7 +1312,7 @@ public class ImeTest {
                         KeyEvent.KEYCODE_I,
                         0,
                         KeyEvent.META_ALT_ON));
-        Assert.assertEquals("hôoˆˆ", mRule.getTextBeforeCursor(9, 0));
+        Assert.assertEquals("hôoˆ" + deadSpaceAccent, mRule.getTextBeforeCursor(9, 0));
 
         // Alt-e. Should output the circumflex and set an acute accent as the pending accent.
         eventTime = SystemClock.uptimeMillis();
@@ -1329,7 +1332,7 @@ public class ImeTest {
                         KeyEvent.KEYCODE_E,
                         0,
                         KeyEvent.META_ALT_ON));
-        Assert.assertEquals("hôoˆˆˆ", mRule.getTextBeforeCursor(9, 0));
+        Assert.assertEquals("hôoˆ" + deadSpaceAccent + "ˆ", mRule.getTextBeforeCursor(9, 0));
         mRule.waitAndVerifyUpdateSelection(index++, 6, 6, -1, -1);
 
         // e. Should output an e with an acute accent.
@@ -1338,7 +1341,7 @@ public class ImeTest {
                 new KeyEvent(eventTime, eventTime, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_E, 0));
         mRule.dispatchKeyEvent(
                 new KeyEvent(eventTime, eventTime, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_E, 0));
-        Assert.assertEquals("hôoˆˆˆé", mRule.getTextBeforeCursor(9, 0));
+        Assert.assertEquals("hôoˆ" + deadSpaceAccent + "ˆé", mRule.getTextBeforeCursor(9, 0));
         mRule.waitAndVerifyUpdateSelection(index++, 7, 7, -1, -1);
     }
 
