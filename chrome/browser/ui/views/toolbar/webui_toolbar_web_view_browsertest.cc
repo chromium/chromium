@@ -4138,6 +4138,11 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewSplitTabsBrowserTest,
         .ExtractBool();
   }));
 
+  // Don't suppress subsequent test clicks immediately after cancelling the
+  // previous iteration's menu.
+  ASSERT_TRUE(
+      SetWebUIToolbarClickSuppressionThreshold(browser(), base::TimeDelta()));
+
   const struct {
     const char* name;
     std::string script;
@@ -4183,6 +4188,23 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewSplitTabsBrowserTest,
     EXPECT_EQ(test_case.expected_source,
               split_tabs_control->last_source_type_for_testing_);
     split_tabs_control->menu_runner_->Cancel();
+    // Wait for the WebUI button to observe the menu closing so HighlightTracker
+    // does not suppress the next iteration's click.
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return content::EvalJs(
+                 web_view->GetWebContents(),
+                 base::StrCat({"(async () => {"
+                               "  const btn = ",
+                               GetButtonAppJS(kSplitTabsSelector),
+                               ";"
+                               "  await btn?.updateComplete;"
+                               "  return btn?.state?.isActionMenuVisible === "
+                               "false && "
+                               "         btn?.state?.isContextMenuVisible === "
+                               "false;"
+                               "})()"}))
+          .ExtractBool();
+    }));
     // Reset last_source_type_for_testing_ to kNone to ensure the next
     // iteration correctly checks for a new value instead of preserving
     // the old one.

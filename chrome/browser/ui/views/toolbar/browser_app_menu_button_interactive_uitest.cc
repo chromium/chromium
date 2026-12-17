@@ -11,6 +11,7 @@
 #include "base/test/bind.h"
 #include "base/test/gtest_util.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/accelerator_utils.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
@@ -72,6 +73,12 @@ class BrowserAppMenuButtonInteractiveTest : public InteractiveFeaturePromoTest {
   void SetUpOnMainThread() override {
     InteractiveFeaturePromoTest::SetUpOnMainThread();
     WaitForInitialWebUIToolbar(browser());
+    if (features::IsWebUIAppMenuButtonEnabled()) {
+      // Don't suppress tests reopening the app menu immediately after closing
+      // it.
+      ASSERT_TRUE(SetWebUIToolbarClickSuppressionThreshold(browser(),
+                                                           base::TimeDelta()));
+    }
 
     // Register test features.
     registry()->RegisterFeature(std::move(
@@ -84,7 +91,12 @@ class BrowserAppMenuButtonInteractiveTest : public InteractiveFeaturePromoTest {
   }
 
   auto CloseMenu() {
-    return Do([this]() mutable { AppMenuTestAccessor(browser()).CloseMenu(); });
+    return Do([this]() mutable {
+      AppMenuTestAccessor(browser()).CloseMenu();
+      if (features::IsWebUIAppMenuButtonEnabled()) {
+        ASSERT_TRUE(FlushWebUIToolbarPipes(browser()));
+      }
+    });
   }
 
  private:

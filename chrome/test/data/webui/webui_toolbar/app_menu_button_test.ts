@@ -11,7 +11,7 @@ import {assertArrayEquals, assertEquals, assertFalse, assertTrue} from 'chrome:/
 import {MockTimer} from 'chrome://webui-test/mock_timer.js';
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
-import {AnimationTracker, AppMenuIconType, AppMenuSeverity, BrowserProxyImpl, ContextMenuType, FocusRequestTarget} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
+import {AnimationTracker, AppMenuIconType, AppMenuSeverity, BrowserProxyImpl, ContextMenuType, FocusRequestTarget, HighlightTracker} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 import type {AppMenuButtonElement, BrowserProxy, FocusRequestListener} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
 import {TestToolbarUiHandler} from './test_toolbar_browser_proxy.js';
@@ -71,6 +71,7 @@ suite('AppMenuButtonTest', function() {
 
   teardown(function() {
     AnimationTracker.resetForTesting();
+    HighlightTracker.setClickSuppressionThresholdForTesting(100);
     document.documentElement.style.removeProperty(
         '--toolbar-interior-margin-end');
     document.documentElement.style.removeProperty(
@@ -222,6 +223,90 @@ suite('AppMenuButtonTest', function() {
 
     assertEquals(
         isMac ? 0 : 1, toolbarUiHandler.getCallCount('showContextMenu'));
+  });
+
+  test('LeftClickWhileMenuOpenIsSuppressed', async function() {
+    appMenuButton.state = {
+      ...appMenuButton.state,
+      isContextMenuVisible: true,
+    };
+    await microtasksFinished();
+
+    const button = appMenuButton.$.button;
+    button.dispatchEvent(new PointerEvent('pointerdown', {
+      button: 0,
+      pointerType: 'mouse',
+    }));
+    assertEquals(0, toolbarUiHandler.getCallCount('showContextMenu'));
+  });
+
+  test('LeftClickShortlyAfterMenuClosedIsSuppressed', async function() {
+    // Use a large threshold so slow bots can't fall outside the window.
+    HighlightTracker.setClickSuppressionThresholdForTesting(60000);
+    appMenuButton.state = {
+      ...appMenuButton.state,
+      isContextMenuVisible: true,
+    };
+    await microtasksFinished();
+
+    appMenuButton.state = {
+      ...appMenuButton.state,
+      isContextMenuVisible: false,
+    };
+    await microtasksFinished();
+
+    const button = appMenuButton.$.button;
+    // Immediately after closing (within the suppression window), a reposted
+    // left-click should be suppressed.
+    button.dispatchEvent(new PointerEvent('pointerdown', {
+      button: 0,
+      pointerType: 'mouse',
+    }));
+    assertEquals(0, toolbarUiHandler.getCallCount('showContextMenu'));
+
+    // Once past the suppression window, left-clicking reopens the menu.
+    HighlightTracker.setClickSuppressionThresholdForTesting(0);
+    button.dispatchEvent(new PointerEvent('pointerdown', {
+      button: 0,
+      pointerType: 'mouse',
+    }));
+    assertEquals(1, toolbarUiHandler.getCallCount('showContextMenu'));
+    assertEquals(
+        ContextMenuType.kAppMenu,
+        toolbarUiHandler.getArgs('showContextMenu')[0][0]);
+  });
+
+  test('TouchClickWhileMenuOpenIsSuppressed', async function() {
+    appMenuButton.state = {
+      ...appMenuButton.state,
+      isContextMenuVisible: true,
+    };
+    await microtasksFinished();
+
+    const button = appMenuButton.$.button;
+    button.dispatchEvent(new PointerEvent('pointerdown', {
+      button: 0,
+      pointerType: 'touch',
+    }));
+    button.dispatchEvent(new PointerEvent('click', {
+      detail: 1,
+      pointerType: 'touch',
+    }));
+    assertEquals(0, toolbarUiHandler.getCallCount('showContextMenu'));
+  });
+
+  test('KeyboardClickWhileMenuOpenIsNotSuppressed', async function() {
+    appMenuButton.state = {
+      ...appMenuButton.state,
+      isContextMenuVisible: true,
+    };
+    await microtasksFinished();
+
+    const button = appMenuButton.$.button;
+    button.dispatchEvent(new PointerEvent('click', {
+      detail: 0,
+    }));
+    assertEquals(1, toolbarUiHandler.getCallCount('showContextMenu'));
   });
 
   test('Attribute Bindings', async function() {

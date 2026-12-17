@@ -13,6 +13,7 @@
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
+#include "ui/views/controls/menu/menu_controller.h"
 #include "ui/views/controls/webview/webview.h"
 #include "ui/views/widget/widget.h"
 #endif
@@ -49,17 +50,22 @@ ui::test::ActionResult InteractionTestUtilSimulatorWebUI::PressButton(
 #if !BUILDFLAG(IS_ANDROID)
     // `ClickElement()` synthesizes DOM events in the renderer without
     // transferring native widget activation to the WebView. If an active
-    // close-on-deactivate bubble is anchored to this element, close it with
-    // `kLostFocus` after dispatching the click to simulate the native focus
-    // loss that a real pointer press on the WebUI surface would cause while
-    // keeping the anchor highlighted during `pointerdown`.
+    // close-on-deactivate bubble is anchored to this element, or a Views menu
+    // is currently open, close it after dispatching the click to simulate the
+    // native focus loss or menu dismissal that a real pointer press on the
+    // WebUI surface would cause while keeping the anchor highlighted during
+    // `pointerdown`.
     base::WeakPtr<views::Widget> active_anchored_dialog_widget;
+    base::WeakPtr<views::MenuController> active_menu_controller;
     if (input_type != InputType::kKeyboard) {
       if (auto* dialog = views::BubbleDialogDelegate::GetAnchoredDialog(
               views::BubbleAnchor(webui_el));
           dialog && dialog->ShouldCloseOnDeactivate() && dialog->GetWidget() &&
           dialog->GetWidget()->IsActive()) {
         active_anchored_dialog_widget = dialog->GetWidget()->GetWeakPtr();
+      }
+      if (auto* menu_controller = views::MenuController::GetActiveInstance()) {
+        active_menu_controller = menu_controller->AsWeakPtr();
       }
     }
 #endif
@@ -72,6 +78,11 @@ ui::test::ActionResult InteractionTestUtilSimulatorWebUI::PressButton(
           active_anchored_dialog_widget->IsActive()) {
         active_anchored_dialog_widget->CloseWithReason(
             views::Widget::ClosedReason::kLostFocus);
+      }
+      if (active_menu_controller &&
+          views::MenuController::GetActiveInstance() ==
+              active_menu_controller.get()) {
+        active_menu_controller->Cancel(views::MenuController::ExitType::kAll);
       }
 #endif
       return ui::test::ActionResult::kSucceeded;

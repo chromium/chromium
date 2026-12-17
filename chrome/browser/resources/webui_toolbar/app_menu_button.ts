@@ -12,7 +12,7 @@ import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 import {AnimationTracker} from '/shared/animation_tracker.js';
 import {TimerHelper} from '/shared/timer_helper.js';
-import {getClickSourceType, getContextMenuPosition, HelpBubbleAnchorMixin, isPrimaryClick} from '/shared/toolbar_button.js';
+import {getClickSourceType, getContextMenuPosition, HelpBubbleAnchorMixin, HighlightTracker, isPrimaryClick} from '/shared/toolbar_button.js';
 import {AppMenuIconType, AppMenuSeverity, ContextMenuType, FocusRequestTarget} from '/shared/toolbar_ui_api_data_model.mojom-webui.js';
 import type {AppMenuControlState} from '/shared/toolbar_ui_api_data_model.mojom-webui.js';
 
@@ -88,6 +88,10 @@ export class AppMenuButtonElement extends AppMenuButtonElementBase {
   private accessor isAnimating_: boolean = false;
   private animationTimer_: TimerHelper = new TimerHelper();
 
+  // Tracks whether the app menu is showing, to avoid reopening it when the
+  // click that dismissed it is reposted on Windows.
+  private menuTracker_: HighlightTracker = new HighlightTracker();
+
   // Manage the lifecycle of the focus listener.
   override connectedCallback() {
     super.connectedCallback();
@@ -103,6 +107,9 @@ export class AppMenuButtonElement extends AppMenuButtonElementBase {
 
   override willUpdate(changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties);
+    if (changedProperties.has('state')) {
+      this.menuTracker_.onHighlightChanged(this.state.isContextMenuVisible);
+    }
     if (changedProperties.has('glowUpEnabled') && !this.glowUpEnabled) {
       this.finishAnimation_();
     }
@@ -202,11 +209,16 @@ export class AppMenuButtonElement extends AppMenuButtonElementBase {
     // location bar, breaking the Cut/Copy/Paste menu items.
     e.preventDefault();
 
+    this.menuTracker_.onPointerdown(e);
+
     // To match Views' MenuButtonController behavior:
     // Mouse events trigger the menu immediately on press.
     // Touch/Gesture events are ignored on press and instead trigger on tap
     // (release).
     if (e.pointerType !== 'mouse' || !isPrimaryClick(e)) {
+      return;
+    }
+    if (this.menuTracker_.shouldSkipClick(e)) {
       return;
     }
     this.handleMenuClick_(e);
@@ -224,7 +236,12 @@ export class AppMenuButtonElement extends AppMenuButtonElementBase {
     // Handle keyboard (detail === 0) and touch clicks (tap/release) here.
     // Mouse clicks (detail > 0) are ignored here because they were already
     // handled immediately on pointerdown to match Views' behavior.
-    if (e.detail === 0 || (e.pointerType && e.pointerType !== 'mouse')) {
+    if (e.detail === 0) {
+      this.handleMenuClick_(e);
+    } else if (e.pointerType && e.pointerType !== 'mouse') {
+      if (this.menuTracker_.shouldSkipClick(e)) {
+        return;
+      }
       this.handleMenuClick_(e);
     }
   }

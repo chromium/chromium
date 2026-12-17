@@ -1039,6 +1039,10 @@ suite('SplitTabsButton', function() {
     await microtasksFinished();
   });
 
+  teardown(() => {
+    HighlightTracker.setClickSuppressionThresholdForTesting(100);
+  });
+
   test('CtrlLeftClickUnsplit', () => {
     const button =
         splitTabsButton.shadowRoot.querySelector('toolbar-chip-button')!;
@@ -1160,6 +1164,83 @@ suite('SplitTabsButton', function() {
         'contextmenu', {button: BUTTON_RIGHT, pointerType: 'mouse'}));
     assertEquals(
         0, browserProxy.toolbarUIHandler.getCallCount('showContextMenu'));
+  });
+
+  test('LeftClickWhileActionMenuOpenIsSuppressed', async () => {
+    splitTabsButton.state = {
+      ...splitTabsButton.state,
+      isCurrentTabSplit: true,
+      shouldBeShown: true,
+      isActionMenuVisible: true,
+      isContextMenuVisible: false,
+    };
+    await microtasksFinished();
+
+    const button =
+        splitTabsButton.shadowRoot.querySelector('toolbar-chip-button')!;
+    button.dispatchEvent(new PointerEvent(
+        'pointerdown', {button: BUTTON_LEFT, pointerType: 'mouse'}));
+    assertEquals(
+        0, browserProxy.toolbarUIHandler.getCallCount('showContextMenu'));
+  });
+
+  test('LeftClickShortlyAfterActionMenuClosedIsSuppressed', async () => {
+    // Use a large threshold so slow bots can't fall outside the window.
+    HighlightTracker.setClickSuppressionThresholdForTesting(60000);
+    splitTabsButton.state = {
+      ...splitTabsButton.state,
+      isCurrentTabSplit: true,
+      shouldBeShown: true,
+      isActionMenuVisible: true,
+      isContextMenuVisible: false,
+    };
+    await microtasksFinished();
+
+    splitTabsButton.state = {
+      ...splitTabsButton.state,
+      isActionMenuVisible: false,
+    };
+    await microtasksFinished();
+
+    const button =
+        splitTabsButton.shadowRoot.querySelector('toolbar-chip-button')!;
+    // Immediately after closing (within the suppression window), a reposted
+    // left-click should be suppressed.
+    button.dispatchEvent(new PointerEvent(
+        'pointerdown', {button: BUTTON_LEFT, pointerType: 'mouse'}));
+    assertEquals(
+        0, browserProxy.toolbarUIHandler.getCallCount('showContextMenu'));
+
+    // Once past the suppression window, left-clicking reopens the action menu.
+    HighlightTracker.setClickSuppressionThresholdForTesting(0);
+    button.dispatchEvent(new PointerEvent(
+        'pointerdown', {button: BUTTON_LEFT, pointerType: 'mouse'}));
+    assertEquals(
+        1, browserProxy.toolbarUIHandler.getCallCount('showContextMenu'));
+    assertEquals(
+        ContextMenuType.kSplitTabsAction,
+        browserProxy.toolbarUIHandler.getArgs('showContextMenu')[0][0]);
+  });
+
+  test('LeftClickWhileContextMenuOpenShowsActionMenu', async () => {
+    splitTabsButton.state = {
+      ...splitTabsButton.state,
+      isCurrentTabSplit: true,
+      shouldBeShown: true,
+      isActionMenuVisible: false,
+      isContextMenuVisible: true,
+    };
+    await microtasksFinished();
+
+    const button =
+        splitTabsButton.shadowRoot.querySelector('toolbar-chip-button')!;
+    button.dispatchEvent(new PointerEvent(
+        'pointerdown', {button: BUTTON_LEFT, pointerType: 'mouse'}));
+    assertEquals(
+        1, browserProxy.toolbarUIHandler.getCallCount('showContextMenu'));
+    assertEquals(
+        ContextMenuType.kSplitTabsAction,
+        browserProxy.toolbarUIHandler.getArgs('showContextMenu')[0][0]);
   });
 
   // Like native SplitTabsToolbarButton, whose tooltip is its accessible name,

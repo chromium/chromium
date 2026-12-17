@@ -216,6 +216,13 @@ class AppMenuDragAndDropInteractiveTest
 
   void SetUpOnMainThread() override {
     InteractiveBrowserTest::SetUpOnMainThread();
+    WaitForInitialWebUIToolbar(browser());
+    if (features::IsWebUIAppMenuButtonEnabled()) {
+      // Don't suppress tests reopening the app menu immediately after a drop
+      // closes it.
+      ASSERT_TRUE(SetWebUIToolbarClickSuppressionThreshold(browser(),
+                                                           base::TimeDelta()));
+    }
     browser()->GetProfile()->GetPrefs()->SetBoolean(
         bookmarks::prefs::kShowBookmarkBar, true);
   }
@@ -232,7 +239,12 @@ class AppMenuDragAndDropInteractiveTest
   // bookmarks submenu. On other platforms the menu stays open.
   auto EnsureBookmarksMenuOpenAfterDrop() {
 #if BUILDFLAG(IS_LINUX)
-    return Steps(PressButton(kToolbarAppMenuButtonElementId),
+    return Steps(Do([this]() {
+                   if (features::IsWebUIAppMenuButtonEnabled()) {
+                     ASSERT_TRUE(FlushWebUIToolbarPipes(browser()));
+                   }
+                 }),
+                 PressButton(kToolbarAppMenuButtonElementId),
                  SelectMenuItem(AppMenuModel::kBookmarksMenuItem));
 #else
     return Steps();

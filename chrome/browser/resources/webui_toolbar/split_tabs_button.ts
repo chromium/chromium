@@ -13,7 +13,7 @@ import {TrackedElementManager} from '//resources/js/tracked_element/tracked_elem
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 import {MenuSourceType} from '//resources/mojo/ui/base/mojom/menu_source_type.mojom-webui.js';
-import {BUTTON_RIGHT, getClickSourceType, getContextMenuPosition, getContextMenuSourceType, HelpBubbleAnchorMixin, HighlightTracker, isPrimaryClick, roundedIconsEnabled} from '/shared/toolbar_button.js';
+import {BUTTON_LEFT, BUTTON_RIGHT, getClickSourceType, getContextMenuPosition, getContextMenuSourceType, HelpBubbleAnchorMixin, HighlightTracker, isPrimaryClick, roundedIconsEnabled} from '/shared/toolbar_button.js';
 import {ContextMenuType, SplitTabActiveLocation} from '/shared/toolbar_ui_api_data_model.mojom-webui.js';
 import type {SplitTabsControlState} from '/shared/toolbar_ui_api_data_model.mojom-webui.js';
 
@@ -66,6 +66,11 @@ export class SplitTabsButtonElement extends SplitTabsButtonElementBase {
   // Tracks whether this button's context menu is showing.
   contextMenuTracker: HighlightTracker = new HighlightTracker(BUTTON_RIGHT);
 
+  // Tracks whether this button's left-click action menu is showing, to avoid
+  // reopening it when the left-click that dismissed it is reposted on Windows.
+  private actionMenuTracker_: HighlightTracker =
+      new HighlightTracker(BUTTON_LEFT);
+
   override connectedCallback() {
     super.connectedCallback();
     // Call `showActionMenuAndPreventOverflow()` directly instead of showing
@@ -95,6 +100,8 @@ export class SplitTabsButtonElement extends SplitTabsButtonElementBase {
     if (changedProperties.has('state')) {
       this.contextMenuTracker.onHighlightChanged(
           this.state.isContextMenuVisible);
+      this.actionMenuTracker_.onHighlightChanged(
+          this.state.isActionMenuVisible);
     }
   }
 
@@ -168,10 +175,14 @@ export class SplitTabsButtonElement extends SplitTabsButtonElementBase {
    */
   protected onPointerdown(e: PointerEvent) {
     this.contextMenuTracker.onPointerdown(e);
+    this.actionMenuTracker_.onPointerdown(e);
     // Only handle primary (left) clicks. Right clicks (including Mac
     // Ctrl+LeftClick) are handled by the @contextmenu listener. Split tabs
     // button does not support middle click.
     if (!isPrimaryClick(e)) {
+      return;
+    }
+    if (this.actionMenuTracker_.shouldSkipClick(e)) {
       return;
     }
     this.handleAction_(getClickSourceType(e));
