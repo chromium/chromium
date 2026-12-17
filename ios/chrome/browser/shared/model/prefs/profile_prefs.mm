@@ -243,6 +243,10 @@ constexpr auto kDeprecatedPreferences = std::to_array<DeprecatedPreference>({
         .kind = PreferenceKind::kBoolean,
         .name = "ios.ntp.following_feed_default_sort_type_changed",
     },
+    {
+        .kind = PreferenceKind::kBoolean,
+        .name = "ios.ai_hub_eligibility_triggered",
+    },
 });
 
 }  // namespace

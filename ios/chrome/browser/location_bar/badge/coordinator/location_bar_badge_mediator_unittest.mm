@@ -244,7 +244,6 @@ class LocationBarBadgeMediatorTest : public PlatformTest {
 
   void SetUpPrefs(PrefService* pref_service) {
     pref_service->SetInteger(prefs::kGeminiEnabledByPolicy, 0);
-    pref_service->SetBoolean(prefs::kAIHubEligibilityTriggered, false);
     pref_service->SetBoolean(prefs::kIOSBwgConsent, true);
   }
 

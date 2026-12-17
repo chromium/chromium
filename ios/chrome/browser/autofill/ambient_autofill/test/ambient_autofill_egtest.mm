@@ -114,8 +114,6 @@ void SetUpEligibleUser() {
        forUserPref:prefs::kAmbientAutofillNoticeExplicitlyAcknowledged];
   [ChromeEarlGrey setBoolValue:YES forUserPref:prefs::kIOSBwgConsent];
   [ChromeEarlGrey setIntegerValue:0 forUserPref:prefs::kGeminiEnabledByPolicy];
-  [ChromeEarlGrey setBoolValue:NO
-                   forUserPref:prefs::kAIHubEligibilityTriggered];
 }
 
 }  // namespace

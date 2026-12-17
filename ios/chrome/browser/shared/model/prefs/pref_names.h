@@ -963,10 +963,6 @@ inline constexpr char kGeminiSparkSettings[] = "ios.gemini_spark_settings";
 // that they are disabled.
 inline constexpr char kGenAiEnabledByPolicy[] = "ios.gen_ai_enabled_by_policy";
 
-// A boolean specifying whether the user has ever been eligible for AI Hub.
-inline constexpr char kAIHubEligibilityTriggered[] =
-    "ios.ai_hub_eligibility_triggered";
-
 // A boolean specifying if the multi-profile force-migration is done.
 inline constexpr char kMultiProfileForcedMigrationDone[] =
     "ios.multi_profile_forced_migration_done";

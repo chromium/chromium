@@ -47,7 +47,6 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterIntegerPref(
       prefs::kGeminiSparkSettings,
       static_cast<int>(gemini::SparkSettingsPolicy::kNotAllowed));
-  registry->RegisterBooleanPref(prefs::kAIHubEligibilityTriggered, false);
 }
 
 bool GeminiAllowedByPolicy(PrefService* prefs) {

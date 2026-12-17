@@ -100,8 +100,6 @@ id<GREYMatcher> FirstConsentBulletPointTitle() {
   [SigninEarlGreyUI signinWithFakeIdentity:fakeIdentity];
   [SigninEarlGrey verifySignedInWithFakeIdentity:fakeIdentity];
   [ChromeEarlGrey setIntegerValue:0 forUserPref:prefs::kGeminiEnabledByPolicy];
-  [ChromeEarlGrey setBoolValue:NO
-                   forUserPref:prefs::kAIHubEligibilityTriggered];
   [ChromeEarlGrey setBoolValue:NO forUserPref:prefs::kIOSBwgConsent];
 
   GREYAssertTrue(self.testServer->Start(), @"Test server failed to start.");
