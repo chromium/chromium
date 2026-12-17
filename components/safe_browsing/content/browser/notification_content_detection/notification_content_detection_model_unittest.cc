@@ -74,10 +74,7 @@ class TestSiteEngagementServiceProvider
 
 class NotificationContentDetectionModelTest : public testing::Test {
  public:
-  NotificationContentDetectionModelTest() {
-    scoped_feature_list_.InitAndDisableFeature(
-        safe_browsing::kShowWarningsForSuspiciousNotifications);
-  }
+  NotificationContentDetectionModelTest() = default;
   ~NotificationContentDetectionModelTest() override = default;
 
   void SetUp() override {
@@ -127,6 +124,10 @@ class NotificationContentDetectionModelTest : public testing::Test {
  protected:
   base::MockCallback<NotificationContentDetectionModel::ModelVerdictCallback>
       model_verdict_callback_;
+  // Declared before `task_environment_` to outlive the thread pool: resetting
+  // a feature list destroys the active FeatureList, which a worker thread may
+  // read outside of tasks (e.g. to choose its priority on Android).
+  base::test::ScopedFeatureList scoped_feature_list_;
 
  private:
   std::unique_ptr<TestModelObserverTracker> model_observer_tracker_;
@@ -138,7 +139,6 @@ class NotificationContentDetectionModelTest : public testing::Test {
   content::BrowserTaskEnvironment task_environment_;
   content::TestBrowserContext browser_context_;
   permissions::TestPermissionsClient client_;
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
 TEST_F(NotificationContentDetectionModelTest, CheckModelUpdateAvailability) {
@@ -240,9 +240,6 @@ class NotificationContentDetectionModelWithShownWarningsTest
         {{"ShowWarningsForSuspiciousNotificationsScoreThreshold",
           suspicious_threshold}});
   }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
 TEST_F(NotificationContentDetectionModelWithShownWarningsTest,
