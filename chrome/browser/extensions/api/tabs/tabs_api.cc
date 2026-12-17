@@ -4,6 +4,7 @@
 
 #include "chrome/browser/extensions/api/tabs/tabs_api.h"
 
+#include "base/feature_list.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
@@ -18,6 +19,8 @@
 #include "base/types/expected_macros.h"
 #include "base/types/optional_util.h"
 #include "base/unguessable_token.h"
+#include "chrome/browser/agents/agent_service.h"
+#include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/extensions/api/tabs/tabs_constants.h"
 #include "chrome/browser/extensions/api/tabs/tabs_util.h"
@@ -41,6 +44,7 @@
 #include "chrome/browser/ui/recently_audible_helper.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_muted_utils.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/webui_url_constants.h"
 #include "components/enterprise/buildflags/buildflags.h"
@@ -96,7 +100,6 @@
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/constants/ash_features.h"
 #include "ash/wm/window_pin_util.h"
-#include "chrome/common/chrome_features.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(FULL_SAFE_BROWSING)
@@ -400,6 +403,32 @@ api::tabs::Tab CreateTabObjectHelper(content::WebContents* contents,
       browser ? TabListInterface::From(browser) : nullptr;
   return ExtensionTabUtil::CreateTabObject(contents, scrub_tab_behavior,
                                            extension, tab_list, tab_index);
+}
+
+// TODO(crbug.com/593046030): Prototype code behind `features::kAgents`.
+// Records `about:blank` tabs opened by an agent extension (without a
+// conversation ID, since `chrome.tabs.create()` has none) so `chrome.agent`
+// can authorize them without prompting. Must run after
+// `OpenTabHelper::OpenTab()` starts the initial navigation, and uses
+// `new_contents`'s profile so incognito tabs from spanning extensions are
+// skipped.
+void MaybeRecordAgentCreatedBlankTab(const Extension* extension,
+                                     const GURL& validated_url,
+                                     content::WebContents* new_contents) {
+  if (!base::FeatureList::IsEnabled(features::kAgents) || !extension ||
+      !validated_url.IsAboutBlank()) {
+    return;
+  }
+  Profile* tab_profile =
+      Profile::FromBrowserContext(new_contents->GetBrowserContext());
+  agents::AgentService* agent_service =
+      agents::AgentServiceFactory::GetForProfile(tab_profile);
+  if (!agent_service) {
+    return;
+  }
+  ::tabs::TabInterface* tab =
+      ::tabs::TabInterface::GetFromContents(new_contents);
+  agent_service->RecordAgentCreatedTab(extension->id(), tab->GetHandle());
 }
 
 #if BUILDFLAG(FULL_SAFE_BROWSING)
@@ -1192,6 +1221,8 @@ void TabsCreateFunction::OpenTabInBrowser(BrowserWindowInterface& browser,
   }
 
   content::WebContents* new_contents = result.value();
+
+  MaybeRecordAgentCreatedBlankTab(extension(), validated_url_, new_contents);
 
 #if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
   if (extension()) {

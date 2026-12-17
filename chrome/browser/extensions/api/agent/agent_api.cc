@@ -50,6 +50,8 @@
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/common/extensions/api/agent.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "extensions/browser/api/constants.h"
@@ -509,9 +511,10 @@ std::optional<agents::AgentTaskPermissionTab> ResolvePermissionTab(
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 // Returns true if `handle` is a live tab in a normal window that is either
-// created by `extension_id` (on `about:blank` or a committed, non-opaque
-// HTTP(S) page) or an active tab showing `extension_id`'s tab-scoped side
-// panel on a committed, non-opaque HTTP(S) page.
+// created by `extension_id` (on `about:blank`, including an uncommitted
+// initial blank navigation, or a committed, non-opaque HTTP(S) page) or an
+// active tab showing `extension_id`'s tab-scoped side panel on a committed,
+// non-opaque HTTP(S) page.
 // TODO(crbug.com/593046030): Replace with co-browse tab authorization once and
 // if that API lands.
 // TODO(crbug.com/595634851): Handle the close animation
@@ -541,7 +544,15 @@ bool IsTabImplicitlyAuthorized(const Profile* profile,
   const bool is_http_or_https = url.SchemeIsHTTPOrHTTPS() &&
                                 !main_frame->GetLastCommittedOrigin().opaque();
   if (service.IsTabCreatedByAgent(extension_id, handle)) {
-    return is_http_or_https || url.IsAboutBlank();
+    // `chrome.tabs.create()` returns before `about:blank` commits, so allow
+    // the initial empty document until a non-blank navigation is pending.
+    content::NavigationController& controller =
+        tab->GetContents()->GetController();
+    const content::NavigationEntry* pending = controller.GetPendingEntry();
+    const bool is_uncommitted_blank =
+        controller.IsInitialBlankNavigation() &&
+        (!pending || pending->GetURL().IsAboutBlank());
+    return is_http_or_https || url.IsAboutBlank() || is_uncommitted_blank;
   }
   // `IsSidePanelEntryShowing()` does not take a tab, so require `tab` to be
   // active. This also skips inactive Split View tabs.

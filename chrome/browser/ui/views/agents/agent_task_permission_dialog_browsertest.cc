@@ -30,6 +30,7 @@
 #include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/agents/agent_task_permission_request.h"
 #include "chrome/browser/extensions/api/side_panel/side_panel_api.h"
+#include "chrome/browser/extensions/api/tabs/tabs_api.h"
 #include "chrome/browser/extensions/extension_apitest.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
 #include "chrome/browser/profiles/profile.h"
@@ -42,6 +43,7 @@
 #include "chrome/common/chrome_features.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/version_info/channel.h"
+#include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
@@ -517,7 +519,8 @@ class AgentSidePanelPermissionBrowserTest
     SidePanelUI::From(browser())->DisableAnimationsForTesting();
   }
 
-  const extensions::Extension* LoadAgent(bool with_default_path = false) {
+  const extensions::Extension* LoadAgent(bool with_default_path = false,
+                                         bool allow_in_incognito = false) {
     auto dir = std::make_unique<extensions::TestExtensionDir>();
     dir->WriteManifest(base::StringPrintf(
         R"({"name": "Agent", "manifest_version": 3, "version": "0.1",
@@ -528,7 +531,8 @@ class AgentSidePanelPermissionBrowserTest
                           : ""));
     dir->WriteFile(FILE_PATH_LITERAL("background.js"), "");
     dir->WriteFile(FILE_PATH_LITERAL("panel.html"), "<!doctype html>panel");
-    const extensions::Extension* ext = LoadExtension(dir->UnpackedPath());
+    const extensions::Extension* ext = LoadExtension(
+        dir->UnpackedPath(), {.allow_in_incognito = allow_in_incognito});
     dirs_.push_back(std::move(dir));
     if (ext) {
       EXPECT_EQ("ok", CallAgentFunction(
@@ -621,7 +625,6 @@ class AgentSidePanelPermissionBrowserTest
         }));
   }
 
- private:
   std::vector<std::unique_ptr<extensions::TestExtensionDir>> dirs_;
 };
 
@@ -958,6 +961,205 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelPermissionBrowserTest,
                     }));
   ASSERT_TRUE(ActiveTask(agent->id()).has_value());
   EXPECT_TRUE(ActiveTask(agent->id())->permissions.IsEmpty());
+}
+
+class AgentCreatedTabPermissionBrowserTest
+    : public AgentSidePanelPermissionBrowserTest {
+ protected:
+  tabs::TabInterface* CreateTabViaApi(const extensions::Extension& ext,
+                                      const std::string& props_json,
+                                      bool include_incognito = false) {
+    auto fn = base::MakeRefCounted<extensions::TabsCreateFunction>();
+    fn->set_extension(&ext);
+    fn->set_has_callback(true);
+    std::optional<base::Value> result =
+        extensions::api_test_utils::RunFunctionAndReturnSingleResult(
+            fn, "[" + props_json + "]", profile(),
+            include_incognito
+                ? extensions::api_test_utils::FunctionMode::kIncognito
+                : extensions::api_test_utils::FunctionMode::kNone);
+    if (!result || !result->is_dict()) {
+      ADD_FAILURE() << "tabs.create failed: " << fn->GetError();
+      return nullptr;
+    }
+    std::optional<int> tab_id = result->GetDict().FindInt("id");
+    if (!tab_id) {
+      ADD_FAILURE() << "tabs.create returned no id";
+      return nullptr;
+    }
+    content::WebContents* contents = nullptr;
+    if (!extensions::ExtensionTabUtil::GetTabById(
+            *tab_id, profile(), include_incognito, &contents)) {
+      ADD_FAILURE() << "GetTabById failed for " << *tab_id;
+      return nullptr;
+    }
+    return tabs::TabInterface::MaybeGetFromContents(contents);
+  }
+
+  void UpdateTabUrlViaApi(const extensions::Extension& ext,
+                          int tab_id,
+                          const GURL& url) {
+    auto fn = base::MakeRefCounted<extensions::TabsUpdateFunction>();
+    fn->set_extension(&ext);
+    ASSERT_TRUE(extensions::api_test_utils::RunFunction(
+        fn,
+        base::StringPrintf(R"([%d, {"url": "%s"}])", tab_id,
+                           url.spec().c_str()),
+        profile()))
+        << fn->GetError();
+  }
+};
+
+// Verifies that a background `about:blank` tab opened via `chrome.tabs.create`
+// skips the permission prompt immediately, after commit, and after navigating
+// via `chrome.tabs.update`.
+IN_PROC_BROWSER_TEST_F(AgentCreatedTabPermissionBrowserTest,
+                       AutoApprovesAboutBlankTab) {
+  const extensions::Extension* agent = LoadAgent();
+  ASSERT_TRUE(agent);
+  AgentService* service = AgentServiceFactory::GetForProfile(profile());
+  ASSERT_NE(nullptr, service);
+
+  int prompts = 0;
+  auto deny = DenyPrompts(&prompts);
+
+  base::Value created_tab_id = ExecuteScriptInBackgroundPage(agent->id(), R"(
+        (async () => {
+          try {
+            const tab = await chrome.tabs.create(
+                {url: 'about:blank', active: false});
+            await chrome.agent.startTask('c1', {
+              title: 'Task',
+              permissions: {allowedWriteTabs: [tab.id]},
+            });
+            chrome.test.sendScriptResult(tab.id);
+          } catch (error) {
+            chrome.test.sendScriptResult(error.message);
+          }
+        })();
+      )");
+  ASSERT_TRUE(created_tab_id.is_int()) << created_tab_id;
+  const int tab_id = created_tab_id.GetInt();
+
+  content::WebContents* contents = nullptr;
+  ASSERT_TRUE(extensions::ExtensionTabUtil::GetTabById(
+      tab_id, profile(), /*include_incognito=*/false, &contents));
+  tabs::TabInterface* tab = tabs::TabInterface::GetFromContents(contents);
+  EXPECT_FALSE(tab->IsActivated());
+  EXPECT_TRUE(service->IsTabCreatedByAgent(agent->id(), tab->GetHandle()));
+  ASSERT_TRUE(ActiveTask(agent->id()).has_value());
+  EXPECT_THAT(ActiveTask(agent->id())->permissions.allowed_write_tabs,
+              ElementsAre(tab->GetHandle()));
+
+  ASSERT_TRUE(content::WaitForLoadStop(contents));
+  EXPECT_TRUE(
+      contents->GetPrimaryMainFrame()->GetLastCommittedURL().IsAboutBlank());
+  EXPECT_EQ("ok", SetPermissions(
+                      agent->id(),
+                      base::StringPrintf("{allowedWriteTabs: [%d]}", tab_id)));
+
+  // `chrome.tabs.update` preserves the agent-created marker.
+  const GURL url_a = embedded_test_server()->GetURL("a.test", "/title1.html");
+  ASSERT_NO_FATAL_FAILURE(UpdateTabUrlViaApi(*agent, tab_id, url_a));
+  ASSERT_TRUE(content::WaitForLoadStop(contents));
+  EXPECT_EQ(url_a, contents->GetLastCommittedURL());
+  EXPECT_TRUE(service->IsTabCreatedByAgent(agent->id(), tab->GetHandle()));
+  EXPECT_EQ("ok", CallAgentFunction(agent->id(), "stopTask", "'c1'"));
+  EXPECT_EQ("ok",
+            StartTask(agent->id(),
+                      base::StringPrintf("{allowedWriteTabs: [%d]}", tab_id)));
+  EXPECT_EQ(0, prompts);
+}
+
+// Verifies that HTTP(S) tabs, omitted-URL (`chrome://newtab/`) tabs,
+// user-opened `about:blank` tabs, and incognito tabs from a spanning agent are
+// not recorded.
+IN_PROC_BROWSER_TEST_F(AgentCreatedTabPermissionBrowserTest,
+                       SkipsNonBlankAndIncognitoTabs) {
+  const extensions::Extension* agent =
+      LoadAgent(/*with_default_path=*/false, /*allow_in_incognito=*/true);
+  ASSERT_TRUE(agent);
+  AgentService* service = AgentServiceFactory::GetForProfile(profile());
+  ASSERT_NE(nullptr, service);
+
+  int prompts = 0;
+  auto deny = DenyPrompts(&prompts);
+  auto expect_not_recorded_and_prompted = [&](tabs::TabInterface* tab) {
+    ASSERT_TRUE(tab);
+    EXPECT_FALSE(service->IsTabCreatedByAgent(agent->id(), tab->GetHandle()));
+    const int before = prompts;
+    EXPECT_EQ(
+        "Permission denied.",
+        StartTask(agent->id(),
+                  base::StringPrintf("{allowedWriteTabs: [%d]}", TabId(tab))));
+    EXPECT_EQ(before + 1, prompts);
+  };
+
+  const GURL url_a = embedded_test_server()->GetURL("a.test", "/title1.html");
+  expect_not_recorded_and_prompted(CreateTabViaApi(
+      *agent, base::StringPrintf(R"({"url": "%s", "active": false})",
+                                 url_a.spec().c_str())));
+  expect_not_recorded_and_prompted(
+      CreateTabViaApi(*agent, R"({"active": false})"));
+  expect_not_recorded_and_prompted(OpenTab(GURL("about:blank")));
+
+  BrowserWindowInterface* incognito_browser = CreateIncognitoBrowser();
+  tabs::TabInterface* incognito_blank = CreateTabViaApi(
+      *agent,
+      base::StringPrintf(
+          R"({"url": "about:blank", "windowId": %d})",
+          extensions::ExtensionTabUtil::GetWindowId(incognito_browser)),
+      /*include_incognito=*/true);
+  ASSERT_TRUE(incognito_blank);
+  EXPECT_FALSE(
+      service->IsTabCreatedByAgent(agent->id(), incognito_blank->GetHandle()));
+}
+
+// Verifies that an agent-created tab on the initial empty document (before
+// `about:blank` commits) is authorized until a non-blank navigation is pending.
+IN_PROC_BROWSER_TEST_F(AgentCreatedTabPermissionBrowserTest,
+                       UncommittedInitialBlankNavigation) {
+  const extensions::Extension* agent = LoadAgent();
+  ASSERT_TRUE(agent);
+  AgentService* service = AgentServiceFactory::GetForProfile(profile());
+  ASSERT_NE(nullptr, service);
+
+  auto owned_contents = content::WebContents::Create(
+      content::WebContents::CreateParams(profile()));
+  content::WebContents* contents = owned_contents.get();
+  browser()->GetTabStripModel()->AppendWebContents(std::move(owned_contents),
+                                                   /*foreground=*/false);
+  tabs::TabInterface* tab = tabs::TabInterface::GetFromContents(contents);
+  service->RecordAgentCreatedTab(agent->id(), tab->GetHandle());
+
+  ASSERT_TRUE(
+      contents->GetPrimaryMainFrame()->GetLastCommittedURL().is_empty());
+  ASSERT_TRUE(contents->GetController().IsInitialBlankNavigation());
+  ASSERT_EQ(nullptr, contents->GetController().GetPendingEntry());
+
+  int prompts = 0;
+  auto deny = DenyPrompts(&prompts);
+  const std::string write_tab =
+      base::StringPrintf("{allowedWriteTabs: [%d]}", TabId(tab));
+
+  EXPECT_EQ("ok", StartTask(agent->id(), write_tab));
+  EXPECT_EQ(0, prompts);
+  EXPECT_EQ("ok", CallAgentFunction(agent->id(), "stopTask", "'c1'"));
+
+  const GURL url_a = embedded_test_server()->GetURL("a.test", "/title1.html");
+  content::TestNavigationManager nav_manager(contents, url_a);
+  ASSERT_NO_FATAL_FAILURE(UpdateTabUrlViaApi(*agent, TabId(tab), url_a));
+  ASSERT_TRUE(nav_manager.WaitForRequestStart());
+  ASSERT_TRUE(
+      contents->GetPrimaryMainFrame()->GetLastCommittedURL().is_empty());
+  ASSERT_NE(nullptr, contents->GetController().GetPendingEntry());
+
+  EXPECT_EQ("Permission denied.", StartTask(agent->id(), write_tab));
+  EXPECT_EQ(1, prompts);
+
+  ASSERT_TRUE(nav_manager.WaitForNavigationFinished());
+  EXPECT_EQ("ok", StartTask(agent->id(), write_tab));
+  EXPECT_EQ(1, prompts);
 }
 
 }  // namespace
