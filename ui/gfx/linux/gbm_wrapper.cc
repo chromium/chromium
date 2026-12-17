@@ -41,11 +41,6 @@
 #include "base/strings/stringize_macros.h"
 #endif
 
-extern "C" {
-int gbm_bo_get_fd_for_plane(struct gbm_bo* bo, int plane)
-    __attribute__((weak_import));
-}
-
 namespace ui {
 namespace gbm_wrapper {
 namespace {
@@ -77,9 +72,14 @@ base::ScopedFD GetPlaneFdForBo(gbm_bo* bo, size_t plane) {
 #if defined(MINIGBM)
   return base::ScopedFD(gbm_bo_get_plane_fd(bo, plane));
 #else
-  // System linux gbm (or Mesa gbm) has fd per plane support
-  if (gbm_bo_get_fd_for_plane) {
-    int fd = gbm_bo_get_fd_for_plane(bo, static_cast<int>(plane));
+  // libgbm >= 21.1.0 has gbm_bo_get_fd_for_plane(). Look it up at runtime
+  // since the sysroot's libgbm lacks it: a weak reference would be resolved
+  // to null at link time by some linkers (e.g. mold).
+  using GbmBoGetFdForPlaneFn = int (*)(struct gbm_bo*, int);
+  static const auto get_fd_for_plane = reinterpret_cast<GbmBoGetFdForPlaneFn>(
+      dlsym(RTLD_DEFAULT, "gbm_bo_get_fd_for_plane"));
+  if (get_fd_for_plane) {
+    int fd = get_fd_for_plane(bo, static_cast<int>(plane));
     if (fd >= 0) {
       return base::ScopedFD(fd);
     }
