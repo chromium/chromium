@@ -141,11 +141,6 @@ const char kHistogramDeviceIsAliveName[] = "IsAlive";
 const char kHistogramChannelCountMismatchName[] = "ChannelCountMismatch";
 const char kHistogramFramesMismatchName[] = "FramesMismatch";
 
-// If this feature is enabled, the CoreAudio tap is probed after creation to
-// verify that we have the proper permissions. If this fails the creation is
-// reported as failed.
-BASE_FEATURE(kMacCatapProbeTapOnCreation, base::FEATURE_ENABLED_BY_DEFAULT);
-
 // When `kMacCatapCaptureAllDevices` is disabled:
 //
 // CatapAudioInputStreamSource captures audio from the default output device.
@@ -888,8 +883,7 @@ AudioInputStream::OpenOutcome CatapAudioInputStreamSource::Open() {
 
   // Try to explicitly set a property, if this fails this is a sign that we
   // don't have audio capture permission.
-  if (base::FeatureList::IsEnabled(kMacCatapProbeTapOnCreation) &&
-      !ProbeAudioTapPermissions()) {
+  if (!ProbeAudioTapPermissions()) {
     ReportOpenStatus(OpenStatus::kErrorMissingAudioTapPermission,
                      timer.Elapsed());
     SendLogMessage("%s => Error when probing audio tap permissions.", __func__);
