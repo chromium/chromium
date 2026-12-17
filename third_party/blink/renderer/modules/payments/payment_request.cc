@@ -1416,19 +1416,31 @@ void PaymentRequest::OnUpdatePaymentDetailsFailure(const String& error) {
   if (!payment_provider_.is_bound()) {
     return;
   }
-  if (update_payment_details_timer_.IsActive()) {
-    update_payment_details_timer_.Stop();
-  }
+  // Close the Mojo connection and clear member references before touching V8
+  // (Reject/RejectWithDOMException) so that any re-entrant script observes a
+  // closed PaymentRequest.
   ScriptPromiseResolverBase* resolver = GetPendingAcceptPromiseResolver();
-  if (resolver) {
-    resolver->Reject(MakeGarbageCollected<DOMException>(
-        DOMExceptionCode::kAbortError, error));
-  }
-  if (complete_resolver_) {
-    complete_resolver_->RejectWithDOMException(DOMExceptionCode::kAbortError,
-                                               error);
-  }
+  ScriptPromiseResolver<IDLUndefined>* complete_resolver = complete_resolver_;
   ClearResolversAndCloseMojoConnection();
+
+  if (resolver) {
+    if (resolver->GetScriptState()->GetIsolate()->IsExecutionTerminating()) {
+      resolver->Detach();
+    } else {
+      resolver->Reject(MakeGarbageCollected<DOMException>(
+          DOMExceptionCode::kAbortError, error));
+    }
+  }
+  if (complete_resolver) {
+    if (complete_resolver->GetScriptState()
+            ->GetIsolate()
+            ->IsExecutionTerminating()) {
+      complete_resolver->Detach();
+    } else {
+      complete_resolver->RejectWithDOMException(DOMExceptionCode::kAbortError,
+                                                error);
+    }
+  }
 }
 
 bool PaymentRequest::IsInteractive() const {

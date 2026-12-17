@@ -9,9 +9,12 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom-blink.h"
+#include "third_party/blink/public/mojom/payments/payment_request.mojom-blink.h"
+#include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_tester.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
+#include "third_party/blink/renderer/bindings/modules/v8/v8_payment_details_update.h"
 #include "third_party/blink/renderer/core/event_type_names.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/modules/payments/payment_request.h"
@@ -20,7 +23,11 @@
 #include "third_party/blink/renderer/modules/payments/payment_test_helper.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
+#include "third_party/blink/renderer/platform/bindings/v8_binding.h"
+#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
+#include "v8/include/v8.h"
 
 namespace blink {
 namespace {
@@ -327,6 +334,235 @@ TEST(PaymentRequestUpdateEventTest, NotAllowUntrustedEvent) {
       scope.GetExceptionState());
 
   EXPECT_TRUE(scope.GetExceptionState().HadException());
+}
+
+TEST(PaymentRequestUpdateEventTest, RejectUpdateWithSymbol) {
+  test::TaskEnvironment task_environment;
+  PaymentRequestV8TestingScope scope;
+  ScriptState* script_state = scope.GetScriptState();
+  PaymentRequest* request = PaymentRequest::Create(
+      scope.GetExecutionContext(), BuildPaymentMethodDataForTest(),
+      BuildPaymentDetailsInitForTest(), ASSERT_NO_EXCEPTION);
+  auto* listener = MakeGarbageCollected<UpdateWithListener>(script_state);
+  request->addEventListener(event_type_names::kShippingaddresschange, listener);
+
+  ScriptPromiseTester show_tester(
+      script_state, request->show(script_state, ASSERT_NO_EXCEPTION));
+  static_cast<payments::mojom::blink::PaymentRequestClient*>(request)
+      ->OnShippingAddressChange(BuildPaymentAddressForTest());
+  ASSERT_TRUE(listener->Resolver());
+
+  // Reject the updateWith promise with a JS Symbol, which cannot be
+  // stringified. This should be cleanly handled and result in AbortError.
+  listener->Resolver()->Reject(
+      EvalInScriptState(script_state, "Symbol('secret')"));
+  scope.PerformMicrotaskCheckpoint();
+
+  EXPECT_TRUE(show_tester.IsRejected());
+  EXPECT_EQ("AbortError: Failed to update payment details.",
+            show_tester.ValueAsString());
+  EXPECT_FALSE(scope.GetIsolate()->HasPendingException());
+}
+
+TEST(PaymentRequestUpdateEventTest, RejectUpdateWithNullPrototypeObject) {
+  test::TaskEnvironment task_environment;
+  PaymentRequestV8TestingScope scope;
+  ScriptState* script_state = scope.GetScriptState();
+  PaymentRequest* request = PaymentRequest::Create(
+      scope.GetExecutionContext(), BuildPaymentMethodDataForTest(),
+      BuildPaymentDetailsInitForTest(), ASSERT_NO_EXCEPTION);
+  auto* listener = MakeGarbageCollected<UpdateWithListener>(script_state);
+  request->addEventListener(event_type_names::kShippingaddresschange, listener);
+
+  ScriptPromiseTester show_tester(
+      script_state, request->show(script_state, ASSERT_NO_EXCEPTION));
+  static_cast<payments::mojom::blink::PaymentRequestClient*>(request)
+      ->OnShippingAddressChange(BuildPaymentAddressForTest());
+  ASSERT_TRUE(listener->Resolver());
+
+  // Reject the updateWith promise with an empty JS object that has no
+  // prototype, which cannot be stringified. This should be cleanly handled and
+  // result in AbortError.
+  listener->Resolver()->Reject(
+      EvalInScriptState(script_state, "Object.create(null)"));
+  scope.PerformMicrotaskCheckpoint();
+
+  EXPECT_TRUE(show_tester.IsRejected());
+  EXPECT_EQ("AbortError: Failed to update payment details.",
+            show_tester.ValueAsString());
+  EXPECT_FALSE(scope.GetIsolate()->HasPendingException());
+}
+
+TEST(PaymentRequestUpdateEventTest, RejectUpdateWithToStringThatThrows) {
+  test::TaskEnvironment task_environment;
+  PaymentRequestV8TestingScope scope;
+  ScriptState* script_state = scope.GetScriptState();
+  PaymentRequest* request = PaymentRequest::Create(
+      scope.GetExecutionContext(), BuildPaymentMethodDataForTest(),
+      BuildPaymentDetailsInitForTest(), ASSERT_NO_EXCEPTION);
+  auto* listener = MakeGarbageCollected<UpdateWithListener>(script_state);
+  request->addEventListener(event_type_names::kShippingaddresschange, listener);
+
+  ScriptPromiseTester show_tester(
+      script_state, request->show(script_state, ASSERT_NO_EXCEPTION));
+  static_cast<payments::mojom::blink::PaymentRequestClient*>(request)
+      ->OnShippingAddressChange(BuildPaymentAddressForTest());
+  ASSERT_TRUE(listener->Resolver());
+
+  // Reject the updateWith promise with a JS object whose toString throws an
+  // exception. This should be cleanly handled and result in AbortError.
+  listener->Resolver()->Reject(EvalInScriptState(
+      script_state, "({ toString() { throw new Error('exception'); } })"));
+  scope.PerformMicrotaskCheckpoint();
+
+  EXPECT_TRUE(show_tester.IsRejected());
+  EXPECT_EQ("AbortError: Failed to update payment details.",
+            show_tester.ValueAsString());
+  EXPECT_FALSE(scope.GetIsolate()->HasPendingException());
+}
+
+TEST(PaymentRequestUpdateEventTest, RejectUpdateWithToStringThatTerminatesV8) {
+  // V8 function that will terminate execution in the isolate when called.
+  auto terminate_execution =
+      +[](const v8::FunctionCallbackInfo<v8::Value>& info) {
+        auto* was_called =
+            static_cast<bool*>(info.Data().As<v8::External>()->Value(
+                v8::kExternalPointerTypeTagDefault));
+        *was_called = true;
+        info.GetIsolate()->TerminateExecution();
+      };
+
+  test::TaskEnvironment task_environment;
+  bool was_called = false;
+  PaymentRequestV8TestingScope scope;
+  v8::Isolate* isolate = scope.GetIsolate();
+
+  // The test is wrapped in an inner V8 scope so that we can GC at the end and
+  // verify that the resolver was properly detached.
+  {
+    v8::HandleScope inner_handle_scope(isolate);
+    ScriptState* script_state = scope.GetScriptState();
+    PaymentRequest* request = PaymentRequest::Create(
+        scope.GetExecutionContext(), BuildPaymentMethodDataForTest(),
+        BuildPaymentDetailsInitForTest(), ASSERT_NO_EXCEPTION);
+    auto* listener = MakeGarbageCollected<UpdateWithListener>(script_state);
+    request->addEventListener(event_type_names::kShippingaddresschange,
+                              listener);
+
+    v8::Local<v8::Promise> show_promise =
+        request->show(script_state, ASSERT_NO_EXCEPTION).V8Promise();
+    static_cast<payments::mojom::blink::PaymentRequestClient*>(request)
+        ->OnShippingAddressChange(BuildPaymentAddressForTest());
+    ASSERT_TRUE(listener->Resolver());
+
+    v8::Local<v8::Context> context = script_state->GetContext();
+    v8::Local<v8::Function> terminate =
+        v8::Function::New(context, terminate_execution,
+                          v8::External::New(isolate, &was_called,
+                                            v8::kExternalPointerTypeTagDefault))
+            .ToLocalChecked();
+    ASSERT_TRUE(context->Global()
+                    ->Set(context, V8String(isolate, "terminate"), terminate)
+                    .FromMaybe(false));
+
+    // Reject the updateWith promise with a JS object whose toString calls the
+    // terminate function. This should be cleanly handled without crashing.
+    listener->Resolver()->Reject(EvalInScriptState(script_state, R"js(
+      ({
+        toString() {
+          terminate();
+          while (true) {}
+        },
+      });
+    )js"));
+
+    v8::TryCatch outer_try_catch(isolate);
+    scope.PerformMicrotaskCheckpoint();
+
+    EXPECT_TRUE(was_called);
+    EXPECT_TRUE(isolate->IsExecutionTerminating());
+    EXPECT_TRUE(outer_try_catch.HasTerminated());
+    isolate->CancelTerminateExecution();
+    outer_try_catch.Reset();
+    scope.PerformMicrotaskCheckpoint();
+    EXPECT_FALSE(request->IsInteractive());
+    EXPECT_EQ(v8::Promise::kPending, show_promise->State());
+  }
+  ThreadState::Current()->CollectAllGarbageForTesting();
+}
+
+TEST(PaymentRequestUpdateEventTest, ResolveUpdateWithGetterThatTerminatesV8) {
+  // V8 function that will terminate execution in the isolate when called.
+  auto terminate_execution =
+      +[](const v8::FunctionCallbackInfo<v8::Value>& info) {
+        auto* was_called =
+            static_cast<bool*>(info.Data().As<v8::External>()->Value(
+                v8::kExternalPointerTypeTagDefault));
+        *was_called = true;
+        info.GetIsolate()->TerminateExecution();
+      };
+
+  test::TaskEnvironment task_environment;
+  bool was_called = false;
+  PaymentRequestV8TestingScope scope;
+  v8::Isolate* isolate = scope.GetIsolate();
+
+  // The test is wrapped in an inner V8 scope so that we can GC at the end and
+  // verify that the resolver was properly detached.
+  {
+    v8::HandleScope inner_handle_scope(isolate);
+    ScriptState* script_state = scope.GetScriptState();
+    PaymentRequest* request = PaymentRequest::Create(
+        scope.GetExecutionContext(), BuildPaymentMethodDataForTest(),
+        BuildPaymentDetailsInitForTest(), ASSERT_NO_EXCEPTION);
+    auto* listener = MakeGarbageCollected<UpdateWithListener>(script_state);
+    request->addEventListener(event_type_names::kShippingaddresschange,
+                              listener);
+
+    v8::Local<v8::Promise> show_promise =
+        request->show(script_state, ASSERT_NO_EXCEPTION).V8Promise();
+    static_cast<payments::mojom::blink::PaymentRequestClient*>(request)
+        ->OnShippingAddressChange(BuildPaymentAddressForTest());
+    ASSERT_TRUE(listener->Resolver());
+
+    v8::Local<v8::Context> context = script_state->GetContext();
+    v8::Local<v8::Function> terminate =
+        v8::Function::New(context, terminate_execution,
+                          v8::External::New(isolate, &was_called,
+                                            v8::kExternalPointerTypeTagDefault))
+            .ToLocalChecked();
+    ASSERT_TRUE(context->Global()
+                    ->Set(context, V8String(isolate, "terminate"), terminate)
+                    .FromMaybe(false));
+
+    // Resolve the updateWith promise with an object whose `total` getter
+    // terminates V8 during PaymentDetailsUpdate dictionary conversion, which
+    // invokes UpdatePaymentDetailsReject::React() with an already-terminating
+    // isolate.
+    listener->Resolver()->Resolve(
+        ScriptPromise<PaymentDetailsUpdate>::FromV8Value(
+            script_state, EvalInScriptState(script_state, R"js(
+              ({
+                get total() {
+                  terminate();
+                  while (true) {}
+                },
+              });
+            )js")));
+
+    v8::TryCatch outer_try_catch(isolate);
+    scope.PerformMicrotaskCheckpoint();
+
+    EXPECT_TRUE(was_called);
+    EXPECT_TRUE(isolate->IsExecutionTerminating());
+    EXPECT_TRUE(outer_try_catch.HasTerminated());
+    isolate->CancelTerminateExecution();
+    outer_try_catch.Reset();
+    scope.PerformMicrotaskCheckpoint();
+    EXPECT_FALSE(request->IsInteractive());
+    EXPECT_EQ(v8::Promise::kPending, show_promise->State());
+  }
+  ThreadState::Current()->CollectAllGarbageForTesting();
 }
 
 }  // namespace

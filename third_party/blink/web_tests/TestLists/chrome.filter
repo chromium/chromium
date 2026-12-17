@@ -123,6 +123,7 @@ external/wpt/payment-method-manifest/*
 external/wpt/payment-request/constructor_convert_method_data.https.html
 external/wpt/payment-request/payment-request-disallowed-when-hidden.https.html
 external/wpt/payment-request/payment-request-hasenrolledinstrument-method-protection.tentative.https.html
+external/wpt/payment-request/show-method-optional-promise-rejects.https.html
 external/wpt/permissions-policy/payment-extension-allowed-by-permissions-policy-attribute.https.sub.html
 virtual/connection-allowlist/external/wpt/connection-allowlist/tentative/payment-request-app-manifest-blocked.https.window.html
 virtual/connection-allowlist/external/wpt/connection-allowlist/tentative/payment-request-head-blocked.https.window.html
