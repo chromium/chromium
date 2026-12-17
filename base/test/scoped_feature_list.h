@@ -228,6 +228,16 @@ class ScopedFeatureList final {
                                    bool enabled,
                                    const FieldTrialParams& params = {});
 
+  // Applies a single runtime-mutable feature state update bound to an
+  // externally owned `override_info` (e.g. registered in
+  // `RuntimeFieldTrialOverrides`) using the standard 3-phase callback sequence.
+  // `override_info` must be non-null and must outlive the reference retained by
+  // `FeatureList` (until rebound or `FeatureList` destruction).
+  static void UpdateRuntimeMutableFeatureStateForTesting(
+      RuntimeFieldTrialInfo* override_info,
+      std::string_view feature_name,
+      FeatureList::OverrideState override_state);
+
  private:
   using PassKey = base::PassKey<ScopedFeatureList>;
 

@@ -32,6 +32,7 @@
 #include "base/feature_list_internal.h"
 #include "base/feature_visitor.h"
 #include "base/functional/callback.h"
+#include "base/functional/function_ref.h"
 #include "base/location.h"
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
@@ -637,12 +638,16 @@ FeatureList::RuntimeMutableFeatureUpdate::RuntimeMutableFeatureUpdate(
     OverrideState override_state,
     bool old_is_enabled,
     bool new_is_enabled,
-    const SequenceCheckerImpl* sequence_checker)
+    const SequenceCheckerImpl* sequence_checker,
+    bool log_metrics,
+    bool run_callbacks)
     : state_entry_(&state_entry),
       override_info_(override_info),
       override_state_(override_state),
       old_is_enabled_(old_is_enabled),
       new_is_enabled_(new_is_enabled),
+      log_metrics_(log_metrics),
+      run_callbacks_(run_callbacks),
       sequence_checker_(
           raw_ref<const SequenceCheckerImpl>::from_ptr(sequence_checker)) {
   CHECK(override_info_);
@@ -655,6 +660,8 @@ FeatureList::RuntimeMutableFeatureUpdate::RuntimeMutableFeatureUpdate(
       override_state_(other.override_state_),
       old_is_enabled_(other.old_is_enabled_),
       new_is_enabled_(other.new_is_enabled_),
+      log_metrics_(other.log_metrics_),
+      run_callbacks_(other.run_callbacks_),
       stage_(std::exchange(other.stage_, Stage::kMovedFrom)),
       sequence_checker_(std::move(other.sequence_checker_)) {}
 
@@ -669,6 +676,8 @@ FeatureList::RuntimeMutableFeatureUpdate::operator=(
     override_state_ = other.override_state_;
     old_is_enabled_ = other.old_is_enabled_;
     new_is_enabled_ = other.new_is_enabled_;
+    log_metrics_ = other.log_metrics_;
+    run_callbacks_ = other.run_callbacks_;
     stage_ = std::exchange(other.stage_, Stage::kMovedFrom);
     sequence_checker_ = std::move(other.sequence_checker_);
   }
@@ -684,7 +693,7 @@ void FeatureList::RuntimeMutableFeatureUpdate::RunPreMutationCallback() {
   CheckSequence(*sequence_checker_);
   CHECK_EQ(stage_, Stage::kInitial);
   stage_ = Stage::kPreMutationRun;
-  if (!state_entry_->pre_mutation_callback.is_null()) {
+  if (run_callbacks_ && !state_entry_->pre_mutation_callback.is_null()) {
     state_entry_->pre_mutation_callback.Run(
         state_entry_->feature.get(), override_info_->trial_name(),
         override_info_->group_name(), old_is_enabled_, new_is_enabled_);
@@ -697,15 +706,17 @@ void FeatureList::RuntimeMutableFeatureUpdate::UpdateState() {
   stage_ = Stage::kStateUpdated;
   state_entry_->override_state = override_state_;
   state_entry_->override_info = override_info_;
-  LogRuntimeMutabilityResult(state_entry_->feature.get().name,
-                             internal::RuntimeMutabilityResult::kSuccess);
+  if (log_metrics_) {
+    LogRuntimeMutabilityResult(state_entry_->feature.get().name,
+                               internal::RuntimeMutabilityResult::kSuccess);
+  }
 }
 
 void FeatureList::RuntimeMutableFeatureUpdate::RunPostMutationCallback() {
   CheckSequence(*sequence_checker_);
   CHECK_EQ(stage_, Stage::kStateUpdated);
   stage_ = Stage::kPostMutationRun;
-  if (!state_entry_->post_mutation_callback.is_null()) {
+  if (run_callbacks_ && !state_entry_->post_mutation_callback.is_null()) {
     state_entry_->post_mutation_callback.Run(
         state_entry_->feature.get(), override_info_->trial_name(),
         override_info_->group_name(), old_is_enabled_, new_is_enabled_);
@@ -723,6 +734,31 @@ FeatureList::PrepareRuntimeMutableFeatureStateUpdate(
 }
 
 std::optional<FeatureList::RuntimeMutableFeatureUpdate>
+FeatureList::PrepareRuntimeMutableFeatureStateUpdate(
+    base::PassKey<variations::ChildProcessFieldTrialSyncer>,
+    RuntimeFieldTrialInfo* override_info,
+    std::string_view feature_name,
+    OverrideState override_state,
+    bool run_callbacks) {
+  return PrepareRuntimeMutableFeatureStateUpdateImpl(
+      override_info, feature_name, override_state, /*log_metrics=*/false,
+      run_callbacks, /*skip_if_unchanged=*/true);
+}
+
+void FeatureList::ForEachRuntimeMutableFeatureOverride(
+    FunctionRef<void(std::string_view feature_name,
+                     const RuntimeFieldTrialInfo& override_info,
+                     OverrideState override_state)> visitor) const {
+  CheckCalledOnValidSequence();
+  CHECK(initialized_);
+  for (const auto& [feature_name, state] : runtime_mutable_overrides_) {
+    if (state.override_info && state.override_state.has_value()) {
+      visitor(feature_name, *state.override_info, *state.override_state);
+    }
+  }
+}
+
+std::optional<FeatureList::RuntimeMutableFeatureUpdate>
 FeatureList::PrepareRuntimeMutableFeatureStateUpdateForTesting(
     base::PassKey<base::test::ScopedFeatureList, FeatureListTest>,
     RuntimeFieldTrialInfo* override_info,
@@ -736,16 +772,21 @@ std::optional<FeatureList::RuntimeMutableFeatureUpdate>
 FeatureList::PrepareRuntimeMutableFeatureStateUpdateImpl(
     RuntimeFieldTrialInfo* override_info,
     std::string_view feature_name,
-    OverrideState override_state) {
+    OverrideState override_state,
+    bool log_metrics,
+    bool run_callbacks,
+    bool skip_if_unchanged) {
   CheckCalledOnValidSequence();
   CHECK(override_info);
 
   // Don't allow runtime mutability to override a feature that is already
   // overridden from the command line.
   if (IsFeatureOverriddenFromCommandLine(feature_name)) {
-    LogRuntimeMutabilityResult(
-        feature_name,
-        internal::RuntimeMutabilityResult::kFailure_CommandLineOverride);
+    if (log_metrics) {
+      LogRuntimeMutabilityResult(
+          feature_name,
+          internal::RuntimeMutabilityResult::kFailure_CommandLineOverride);
+    }
     return std::nullopt;
   }
 
@@ -755,8 +796,15 @@ FeatureList::PrepareRuntimeMutableFeatureStateUpdateImpl(
     // The feature is not enabled for runtime mutability. This could be because
     // the feature is not runtime mutable, or because EnableRuntimeMutability()
     // has not been called for the feature.
-    LogRuntimeMutabilityResult(feature_name,
-                               internal::RuntimeMutabilityResult::kFailure);
+    if (log_metrics) {
+      LogRuntimeMutabilityResult(feature_name,
+                                 internal::RuntimeMutabilityResult::kFailure);
+    }
+    return std::nullopt;
+  }
+
+  if (skip_if_unchanged && it->second.override_info == override_info &&
+      it->second.override_state == override_state) {
     return std::nullopt;
   }
 
@@ -770,9 +818,9 @@ FeatureList::PrepareRuntimeMutableFeatureStateUpdateImpl(
       feature, GetOverrideStateImpl(feature, /*activate_trial=*/false));
   const bool new_is_enabled =
       IsFeatureEnabledForOverrideState(feature, override_state);
-  return RuntimeMutableFeatureUpdate(it->second, override_info, override_state,
-                                     old_is_enabled, new_is_enabled,
-                                     &sequence_checker_);
+  return RuntimeMutableFeatureUpdate(
+      it->second, override_info, override_state, old_is_enabled, new_is_enabled,
+      &sequence_checker_, log_metrics, run_callbacks);
 }
 
 void FeatureList::CheckCalledOnValidSequence() const {
@@ -1474,11 +1522,11 @@ FeatureList::MaybeGetRuntimeOverrideState(
     // it is set.
     auto it = runtime_mutable_overrides_.find(feature.name);
     CHECK(it != runtime_mutable_overrides_.end())
-        << "Feature " << feature.name << " is marked as runtime-mutable but "
+        << "Feature " << feature.name
+        << " is marked as runtime-mutable but "
            "has no runtime override state. Has the runtime-mutability of the "
-           "feature been set using EnableRuntimeMutability(...)? Are we in "
-           "the browser process? Both must be true to query a runtime-mutable "
-           "feature's state.";
+           "feature been enabled in this process using "
+           "EnableRuntimeMutability(...)?";
     const auto& override_entry = it->second;
     DCHECK_EQ(&override_entry.feature.get(), &feature);
     if (override_entry.override_state.has_value()) {

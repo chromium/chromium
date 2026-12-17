@@ -7,6 +7,7 @@
 
 #include <stdint.h>
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -14,6 +15,8 @@
 
 #include "base/base_export.h"
 #include "base/containers/flat_map.h"
+#include "base/containers/flat_set.h"
+#include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
 #include "base/metrics/field_trial.h"
@@ -24,8 +27,9 @@
 #include "base/types/pass_key.h"
 
 namespace variations {
+class ChildProcessFieldTrialSyncer;
 class VariationsService;
-}
+}  // namespace variations
 
 namespace base {
 
@@ -132,12 +136,14 @@ class BASE_EXPORT RuntimeFieldTrialOverrides {
     virtual void OnRuntimeFieldTrialOverrideActivated(
         const RuntimeFieldTrialInfo& override_info) {}
 
-    // Called once after `ApplyRuntimeOverride()` finishes, or once when a
-    // `CreateOverrideBatch()` scope exits if any override was applied or
-    // activated during the scope.
+    // Called once after `ApplyRuntimeOverride()` or
+    // `ApplyRuntimeOverridesForChildProcess()` finishes if overrides changed,
+    // or once when a `CreateOverrideBatch()` scope exits if any override was
+    // applied, removed, or activated during the scope.
     //
-    // NOTE: Do not call `ApplyRuntimeOverride()` or `CreateOverrideBatch()`
-    // from this callback (doing so is a CHECK failure).
+    // NOTE: Do not call `ApplyRuntimeOverride()`,
+    // `ApplyRuntimeOverridesForChildProcess()`, or `CreateOverrideBatch()` from
+    // this callback (doing so is a CHECK failure).
     virtual void OnRuntimeFieldTrialOverridesApplied();
   };
 
@@ -165,8 +171,11 @@ class BASE_EXPORT RuntimeFieldTrialOverrides {
   // fails, in which case the existing overrides are left unchanged and
   // observers are not notified. Fires `OnRuntimeFieldTrialOverridesApplied()`
   // once after the override (and any immediate activation) is notified, unless
-  // deferred by an open `CreateOverrideBatch()` scope. Must not be called from
-  // an `Observer` callback.
+  // deferred by an open `CreateOverrideBatch()` scope. Callers must first
+  // rebind every registered runtime-mutable `FeatureList` override away from
+  // any entry named in `previous_override_trial_name` (enforced via `CHECK`
+  // before erasure when a `FeatureList` instance is installed). Must not be
+  // called from an `Observer` callback.
   //
   // `override_info`: Non-null information about the runtime override to apply.
   // `previous_override_trial_name`: The name of the previous override that this
@@ -191,6 +200,33 @@ class BASE_EXPORT RuntimeFieldTrialOverrides {
       PassKey<variations::VariationsService> pass_key,
       std::unique_ptr<RuntimeFieldTrialInfo> override_info,
       std::string_view previous_override_trial_name);
+
+  // Applies a cumulative child-process snapshot: evicts existing entries
+  // absent from `keep_trial_names` or replaced by `override_infos`, inserts
+  // `override_infos`, and activates `trials_to_activate`. Calls
+  // `OnRuntimeFieldTrialOverridesApplied()` once if anything was applied,
+  // evicted, or activated. `override_infos` must contain non-null entries
+  // with unique names; `keep_trial_names` views must not alias keys owned by
+  // `GetRuntimeOverrides()`; and `trials_to_activate` entries must be non-null
+  // pointers to existing overrides that survive eviction (not absent from
+  // `keep_trial_names` and not replaced by `override_infos`). Callers must
+  // first rebind every registered runtime-mutable `FeatureList` override away
+  // from any entry scheduled for eviction (enforced via `CHECK` before erasure
+  // when a `FeatureList` instance is installed). For standalone overrides
+  // (`overridden_trial() == nullptr`), `previous_override_trial_name` lineage
+  // is preserved only for same-name replacements; cross-name replacements pass
+  // an empty previous name (observers still rebuild active state from the
+  // updated map in `OnRuntimeFieldTrialOverridesApplied()`).
+  void ApplyRuntimeOverridesForChildProcess(
+      PassKey<variations::ChildProcessFieldTrialSyncer> pass_key,
+      span<std::unique_ptr<RuntimeFieldTrialInfo>> override_infos,
+      const flat_set<std::string_view>& keep_trial_names,
+      span<RuntimeFieldTrialInfo*> trials_to_activate = {});
+
+  void ApplyRuntimeOverridesForChildProcessForTesting(
+      span<std::unique_ptr<RuntimeFieldTrialInfo>> override_infos,
+      const flat_set<std::string_view>& keep_trial_names,
+      span<RuntimeFieldTrialInfo*> trials_to_activate = {});
 
   bool ApplyRuntimeOverrideForTesting(
       std::unique_ptr<RuntimeFieldTrialInfo> override_info,
@@ -236,7 +272,7 @@ class BASE_EXPORT RuntimeFieldTrialOverrides {
   ScopedClosureRunner CreateOverrideBatchImpl();
 
   // Closes the active batch scope and notifies observers if any overrides were
-  // applied or activated during the scope.
+  // applied, evicted, or activated during the scope.
   void EndOverrideBatch();
 
   // Validates and installs `override_info`, replacing any entry named by
@@ -244,6 +280,13 @@ class BASE_EXPORT RuntimeFieldTrialOverrides {
   bool ApplyRuntimeOverrideImpl(
       std::unique_ptr<RuntimeFieldTrialInfo> override_info,
       std::string_view previous_override_trial_name);
+
+  // Evicts removed or replaced entries, installs `override_infos`, activates
+  // `trials_to_activate`, and notifies observers.
+  void ApplyRuntimeOverridesForChildProcessImpl(
+      span<std::unique_ptr<RuntimeFieldTrialInfo>> override_infos,
+      const flat_set<std::string_view>& keep_trial_names,
+      span<RuntimeFieldTrialInfo*> trials_to_activate);
 
   // Notifies observers that `override_info` has been activated. Called by
   // `RuntimeFieldTrialInfo::Activate()`.
@@ -274,14 +317,18 @@ class BASE_EXPORT RuntimeFieldTrialOverrides {
       observers_ GUARDED_BY(sequence_checker_);
 
   // True while observers are being notified. Used to detect calls to
-  // `ApplyRuntimeOverride()` made by observers, which are not supported.
+  // `ApplyRuntimeOverride()` or `ApplyRuntimeOverridesForChildProcess()` made
+  // by observers, which are not supported.
   bool is_notifying_observers_ GUARDED_BY(sequence_checker_) = false;
 
   // True while a batch scope (explicit via `CreateOverrideBatch()` or implicit
-  // during `ApplyRuntimeOverride()`) is open.
+  // during `ApplyRuntimeOverride()` / `ApplyRuntimeOverridesForChildProcess()`)
+  // is open.
   bool batch_scope_active_ GUARDED_BY(sequence_checker_) = false;
 
-  // True if overrides were applied or activated in the open batch scope, so
+  // True if overrides were applied, evicted, or activated (via
+  // `ApplyRuntimeOverride()`, `ApplyRuntimeOverridesForChildProcess()`, or
+  // `NotifyRuntimeOverrideActivated()`) in the open batch scope, so
   // `EndOverrideBatch()` fires `OnRuntimeFieldTrialOverridesApplied()`.
   bool batch_has_applied_overrides_ GUARDED_BY(sequence_checker_) = false;
 

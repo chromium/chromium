@@ -597,6 +597,23 @@ void ScopedFeatureList::MutateRuntimeMutableFeature(
   }
 }
 
+// static
+void ScopedFeatureList::UpdateRuntimeMutableFeatureStateForTesting(
+    RuntimeFieldTrialInfo* override_info,
+    std::string_view feature_name,
+    FeatureList::OverrideState override_state) {
+  FeatureList* feature_list = FeatureList::GetInstance();
+  CHECK(feature_list);
+  std::optional<FeatureList::RuntimeMutableFeatureUpdate> update =
+      feature_list->PrepareRuntimeMutableFeatureStateUpdateForTesting(
+          PassKey(), override_info, feature_name, override_state);
+  CHECK(update.has_value())
+      << "Failed to prepare runtime mutation for " << feature_name;
+  update->RunPreMutationCallback();
+  update->UpdateState();
+  update->RunPostMutationCallback();
+}
+
 void ScopedFeatureList::InitWithFeaturesImpl(
     const std::vector<FeatureRef>& enabled_features,
     const std::vector<FeatureRefAndParams>& enabled_features_and_params,
