@@ -434,9 +434,12 @@ One more case is not verified:
     not stay after its use. One known case has no fix in this change: the
     store of a renderer process that crashed stays until the target reloads
     or the client detaches.
-5.  **Enforcement rollout:** Report a raw lifecycle, `*ExtraInfo`, or
-    `EarlyHints` notification from a renderer with `DumpWithoutCrashing`
-    first. Kill the renderer after the reports show no valid sender.
+5.  **Enforcement rollout:** `DevToolsSession` kills the renderer with
+    `RFH_INCONSISTENT_DEVTOOLS_MESSAGE` on any raw lifecycle, `*ExtraInfo`,
+    or `EarlyHints` notification when `kDevToolsNetworkEventsInBrowser` is
+    enabled. All Blink lifecycle probes route through `SendNetworkEvent()`,
+    and `kDevToolsNetworkEventsInBrowser` serves as the kill-switch during
+    rollout, so no separate `DumpWithoutCrashing` stage is needed.
 
 ### Sequence number of a Network Record
 
