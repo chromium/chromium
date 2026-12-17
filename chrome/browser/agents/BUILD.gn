@@ -225,19 +225,26 @@ if (!is_android) {
     testonly = true
     defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
 
-    sources = [ "agent_navigation_throttle_browsertest.cc" ]
+    sources = [
+      "agent_navigation_throttle_browsertest.cc",
+      "agent_pane_manager_browsertest.cc",
+    ]
 
     deps = [
       ":agents",
+      ":pane_manager",
+      ":tab_controller",
       "//base",
       "//base/test:test_support",
       "//chrome/browser/extensions",
       "//chrome/browser/extensions/api/side_panel",
       "//chrome/browser/profiles:profile",
+      "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/side_panel",
       "//chrome/browser/ui/tabs:tab_strip",
       "//chrome/common:chrome_features",
       "//chrome/test:test_support",
+      "//components/sessions:session_id",
       "//components/tabs:public",
       "//content/public/browser",
       "//content/test:test_support",
@@ -249,6 +256,7 @@ if (!is_android) {
       "//testing/gtest",
       "//ui/base",
       "//ui/base/mojom",
+      "//ui/gfx/geometry",
       "//url",
     ]
   }
