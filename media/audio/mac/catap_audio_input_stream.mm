@@ -136,19 +136,6 @@ const char kHistogramDeviceIsAliveName[] = "IsAlive";
 const char kHistogramChannelCountMismatchName[] = "ChannelCountMismatch";
 const char kHistogramFramesMismatchName[] = "FramesMismatch";
 
-// When `kMacCatapCaptureAllDevices` is disabled:
-//
-// CatapAudioInputStreamSource captures audio from the default output device.
-// However, if the device ID is explicitly set to `kLoopbackAllDevicesId`, it
-// will capture all system audio regardless of the specific output device used
-// for playback.
-//
-// When `kMacCatapCaptureAllDevices` is enabled:
-//
-// CatapAudioInputStreamSource captures all system audio, irrespective of the
-// specific output device it's played on or the device ID set.
-BASE_FEATURE(kMacCatapCaptureAllDevices, base::FEATURE_DISABLED_BY_DEFAULT);
-
 // Returns true if the default device should use internal resampling.
 // On macOS 14, CATap does not handle sample rate mismatches, making internal
 // resampling necessary. This issue is resolved in macOS 15+.
@@ -319,8 +306,7 @@ void ReportMismatchStatus(int total_callbacks_with_channel_count_mismatch,
 // device.
 bool IsDefaultOutputDeviceLoopback(const std::string& device_id) {
   return device_id != AudioDeviceDescription::kLoopbackAllDevicesId &&
-         !AudioDeviceDescription::IsApplicationLoopbackDevice(device_id) &&
-         !base::FeatureList::IsEnabled(kMacCatapCaptureAllDevices);
+         !AudioDeviceDescription::IsApplicationLoopbackDevice(device_id);
 }
 
 bool ExcludeChromeLoopback(const std::string& device_id) {

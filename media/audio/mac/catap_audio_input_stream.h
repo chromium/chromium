@@ -322,8 +322,7 @@ class MEDIA_EXPORT API_AVAILABLE(macos(14.2)) CatapAudioInputStreamSource {
 //   CatapAudioInputStreamSource::OnCatapSample() and forwarded to the
 //   AudioInputCallback::OnData(). The audio tap is setup to capture audio from
 //   the default output audio device unless the device ID is
-//   kLoopbackAllDevicesId or the feature kMacCatapCaptureAllDevices is
-//   enabled, in which case all output devices are captured.
+//   kLoopbackAllDevicesId, in which case all output devices are captured.
 // - Stop() is called, causing the stream to stop.
 // - Close() is called, causing the stream output to be removed and the stream
 //   to be destroyed.
