@@ -82,6 +82,30 @@ static Profile* JNI_ProfileManager_GetProfileByPath(const std::string& path) {
              : nullptr;
 }
 
+static Profile* JNI_ProfileManager_GetDefaultProfile() {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  ProfileManager* profile_manager =
+      g_browser_process ? g_browser_process->profile_manager() : nullptr;
+  return profile_manager
+             ? profile_manager->GetProfileByPath(profiles::GetDefaultProfileDir(
+                   profile_manager->user_data_dir()))
+             : nullptr;
+}
+
+static void JNI_ProfileManager_LoadDefaultProfile(
+    base::OnceCallback<void(Profile*)> initialized_callback) {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  ProfileManager* profile_manager =
+      g_browser_process ? g_browser_process->profile_manager() : nullptr;
+  if (!profile_manager) {
+    std::move(initialized_callback).Run(nullptr);
+    return;
+  }
+  profile_manager->LoadProfileByPath(
+      profiles::GetDefaultProfileDir(profile_manager->user_data_dir()),
+      /*incognito=*/false, std::move(initialized_callback));
+}
+
 // static
 static void JNI_ProfileManager_CreateMultiProfileAsync(
     JNIEnv* env,

@@ -183,6 +183,34 @@ public class ProfileManager {
     }
 
     /**
+     * If the default profile is loaded then returns it; otherwise returns null. Must be called on
+     * the UI thread after {@link #isInitialized()} is true.
+     */
+    public static @Nullable Profile getDefaultProfile() {
+        ThreadUtils.assertOnUiThread();
+        if (!sInitialized) {
+            throw new IllegalStateException("Browser hasn't finished initialization yet!");
+        }
+        return ProfileManagerJni.get().getDefaultProfile();
+    }
+
+    /**
+     * Asynchronously loads the default profile if it's not already loaded. Must be called on the UI
+     * thread after {@link #isInitialized()} is true.
+     *
+     * @param initializedCallback Called when profile loading is done, with the default {@link
+     *     Profile}. If the default profile has already been fully loaded this callback is called
+     *     immediately.
+     */
+    public static void loadDefaultProfile(Callback<@Nullable Profile> initializedCallback) {
+        ThreadUtils.assertOnUiThread();
+        if (!sInitialized) {
+            throw new IllegalStateException("Browser hasn't finished initialization yet!");
+        }
+        ProfileManagerJni.get().loadDefaultProfile(initializedCallback);
+    }
+
+    /**
      * Asynchronously creates a new profile in the next available multiprofile directory. Must only
      * be called if {@code kAndroidMultiprofile} is enabled.
      *
@@ -252,6 +280,13 @@ public class ProfileManager {
 
         @JniType("Profile*")
         @Nullable Profile getProfileByPath(@JniType("std::string") String path);
+
+        @JniType("Profile*")
+        @Nullable Profile getDefaultProfile();
+
+        void loadDefaultProfile(
+                @JniType("base::OnceCallback<void(Profile*)>")
+                        Callback<@Nullable Profile> initializedCallback);
 
         void createMultiProfileAsync(
                 @JniType("std::u16string") String name,
