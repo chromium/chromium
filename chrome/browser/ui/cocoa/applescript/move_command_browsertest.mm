@@ -181,15 +181,15 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveWithinWindow) {
   ASSERT_EQ(4u, window.tabs.count);
   NSString* tab_b_id = [window.tabs[1].uniqueID copy];
 
-  // `move tab 2 of window 1 to end of tabs of window 1`:
-  // [A, B, C, D] -> [A, C, D, B].
+  // `move tab 2 of window 1 to before tab 4 of window 1`:
+  // [A, B, C, D] -> [A, C, B, D].
   {
     MoveEventResult result = ExecuteMoveEvent(
         MakeTabIndexSpecifier(window, 1).descriptor,
         MakeInsertionLocationDescriptor(
-            MakeTabsPropertySpecifier(window).descriptor, kAEEnd));
+            MakeTabIndexSpecifier(window, 3).descriptor, kAEBefore));
     ASSERT_EQ(0, result.error_number);
-    EXPECT_EQ((std::vector<content::WebContents*>{tab_a, tab_c, tab_d, tab_b}),
+    EXPECT_EQ((std::vector<content::WebContents*>{tab_a, tab_c, tab_b, tab_d}),
               GetTabWebContentsOrder(browser()));
     EXPECT_EQ(tab_c, browser()->GetTabStripModel()->GetActiveWebContents());
     EXPECT_TRUE(tab_b->GetController().CanGoBack());
@@ -199,23 +199,71 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveWithinWindow) {
     ASSERT_TRUE(moved);
     EXPECT_NSEQ(tab_b_id, moved.uniqueID);
     EXPECT_NSEQ(window, moved.window);
-    EXPECT_NSEQ(@4, moved.index);
+    EXPECT_NSEQ(@3, moved.index);
   }
 
-  // `move active tab of window 1 to beginning of tabs of window 1`:
-  // [A, C, D, B] -> [C, A, D, B].
+  // `move active tab of window 1 to before tab 1 of window 1`:
+  // [A, C, B, D] -> [C, A, B, D].
   {
     MoveEventResult result = ExecuteMoveEvent(
         MakeActiveTabSpecifier(window).descriptor,
         MakeInsertionLocationDescriptor(
-            MakeTabsPropertySpecifier(window).descriptor, kAEBeginning));
+            MakeTabIndexSpecifier(window, 0).descriptor, kAEBefore));
     ASSERT_EQ(0, result.error_number);
-    EXPECT_EQ((std::vector<content::WebContents*>{tab_c, tab_a, tab_d, tab_b}),
+    EXPECT_EQ((std::vector<content::WebContents*>{tab_c, tab_a, tab_b, tab_d}),
               GetTabWebContentsOrder(browser()));
     EXPECT_EQ(tab_c, browser()->GetTabStripModel()->GetActiveWebContents());
     TabAppleScript* moved = ResolveTabFromDescriptor(result.descriptor);
     ASSERT_TRUE(moved);
     EXPECT_EQ(tab_c, moved.webContents);
+    EXPECT_NSEQ(@1, moved.index);
+  }
+
+  // `move tab 1 of window 1 to after tab 3 of window 1`:
+  // [C, A, B, D] -> [A, B, C, D].
+  {
+    MoveEventResult result = ExecuteMoveEvent(
+        MakeTabIndexSpecifier(window, 0).descriptor,
+        MakeInsertionLocationDescriptor(
+            MakeTabIndexSpecifier(window, 2).descriptor, kAEAfter));
+    ASSERT_EQ(0, result.error_number);
+    EXPECT_EQ((std::vector<content::WebContents*>{tab_a, tab_b, tab_c, tab_d}),
+              GetTabWebContentsOrder(browser()));
+    TabAppleScript* moved = ResolveTabFromDescriptor(result.descriptor);
+    ASSERT_TRUE(moved);
+    EXPECT_EQ(tab_c, moved.webContents);
+    EXPECT_NSEQ(@3, moved.index);
+  }
+
+  // `move tab 1 of window 1 to end of tabs of window 1`:
+  // [A, B, C, D] -> [B, C, D, A].
+  {
+    MoveEventResult result = ExecuteMoveEvent(
+        MakeTabIndexSpecifier(window, 0).descriptor,
+        MakeInsertionLocationDescriptor(
+            MakeTabsPropertySpecifier(window).descriptor, kAEEnd));
+    ASSERT_EQ(0, result.error_number);
+    EXPECT_EQ((std::vector<content::WebContents*>{tab_b, tab_c, tab_d, tab_a}),
+              GetTabWebContentsOrder(browser()));
+    TabAppleScript* moved = ResolveTabFromDescriptor(result.descriptor);
+    ASSERT_TRUE(moved);
+    EXPECT_EQ(tab_a, moved.webContents);
+    EXPECT_NSEQ(@4, moved.index);
+  }
+
+  // `move tab 4 of window 1 to beginning of tabs of window 1`:
+  // [B, C, D, A] -> [A, B, C, D].
+  {
+    MoveEventResult result = ExecuteMoveEvent(
+        MakeTabIndexSpecifier(window, 3).descriptor,
+        MakeInsertionLocationDescriptor(
+            MakeTabsPropertySpecifier(window).descriptor, kAEBeginning));
+    ASSERT_EQ(0, result.error_number);
+    EXPECT_EQ((std::vector<content::WebContents*>{tab_a, tab_b, tab_c, tab_d}),
+              GetTabWebContentsOrder(browser()));
+    TabAppleScript* moved = ResolveTabFromDescriptor(result.descriptor);
+    ASSERT_TRUE(moved);
+    EXPECT_EQ(tab_a, moved.webContents);
     EXPECT_NSEQ(@1, moved.index);
   }
 
@@ -226,7 +274,7 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveWithinWindow) {
                          MakeInsertionLocationDescriptor(
                              window.objectSpecifier.descriptor, kAEEnd));
     ASSERT_EQ(0, result.error_number);
-    EXPECT_EQ((std::vector<content::WebContents*>{tab_a, tab_d, tab_b, tab_c}),
+    EXPECT_EQ((std::vector<content::WebContents*>{tab_b, tab_c, tab_d, tab_a}),
               GetTabWebContentsOrder(browser()));
 
     result =
@@ -234,8 +282,44 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveWithinWindow) {
                          MakeInsertionLocationDescriptor(
                              window.objectSpecifier.descriptor, kAEBeginning));
     ASSERT_EQ(0, result.error_number);
-    EXPECT_EQ((std::vector<content::WebContents*>{tab_c, tab_a, tab_d, tab_b}),
+    EXPECT_EQ((std::vector<content::WebContents*>{tab_a, tab_b, tab_c, tab_d}),
               GetTabWebContentsOrder(browser()));
+  }
+
+  // `before active tab of window 1` and `after active tab of window 1` (anchor
+  // is a to-one property specifier, active tab is C at index 2).
+  {
+    MoveEventResult result = ExecuteMoveEvent(
+        MakeTabIndexSpecifier(window, 3).descriptor,
+        MakeInsertionLocationDescriptor(
+            MakeActiveTabSpecifier(window).descriptor, kAEBefore));
+    ASSERT_EQ(0, result.error_number);
+    EXPECT_EQ((std::vector<content::WebContents*>{tab_a, tab_b, tab_d, tab_c}),
+              GetTabWebContentsOrder(browser()));
+
+    result = ExecuteMoveEvent(
+        MakeTabIndexSpecifier(window, 2).descriptor,
+        MakeInsertionLocationDescriptor(
+            MakeActiveTabSpecifier(window).descriptor, kAEAfter));
+    ASSERT_EQ(0, result.error_number);
+    EXPECT_EQ((std::vector<content::WebContents*>{tab_a, tab_b, tab_c, tab_d}),
+              GetTabWebContentsOrder(browser()));
+  }
+
+  // No-op moves (`before tab 2` and `after tab 2` for tab 2) succeed and return
+  // the tab specifier unchanged.
+  for (OSType pos : {OSType{kAEBefore}, OSType{kAEAfter}}) {
+    MoveEventResult result =
+        ExecuteMoveEvent(MakeTabIndexSpecifier(window, 1).descriptor,
+                         MakeInsertionLocationDescriptor(
+                             MakeTabIndexSpecifier(window, 1).descriptor, pos));
+    ASSERT_EQ(0, result.error_number);
+    EXPECT_EQ((std::vector<content::WebContents*>{tab_a, tab_b, tab_c, tab_d}),
+              GetTabWebContentsOrder(browser()));
+    TabAppleScript* moved = ResolveTabFromDescriptor(result.descriptor);
+    ASSERT_TRUE(moved);
+    EXPECT_EQ(tab_b, moved.webContents);
+    EXPECT_NSEQ(@2, moved.index);
   }
 }
 

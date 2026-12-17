@@ -173,6 +173,54 @@ std::optional<MoveDestination> ResolveMoveDestination(
   }
 
   switch (positional.position) {
+    case NSPositionBefore:
+    case NSPositionAfter: {
+      // Evaluate the anchor specifier manually instead of calling
+      // `-[NSPositionalSpecifier evaluate]`:
+      //  - For a case such as `before active tab of window 1`, `active tab` is
+      //    not an element but rather a property of the window, and therefore
+      //    `-evaluate` fails with `errAENotAnElement`. That is too useful to
+      //    disallow.
+      //  - For a case such as `before tab 99 of window 1`, `-evaluate` does not
+      //    bounds-check `NSIndexSpecifier` and sets `insertionIndex` to 98
+      //    without error.
+      NSScriptObjectSpecifier* ref_spec = positional.objectSpecifier;
+      if (!IsTabSpecifier(ref_spec)) {
+        command.scriptErrorNumber = NSArgumentsWrongScriptError;
+        return std::nullopt;
+      }
+
+      ref_spec.evaluationErrorNumber = NSNoSpecifierError;
+      id evaluated_ref = ref_spec.objectsByEvaluatingSpecifier;
+      if (ref_spec.evaluationErrorNumber != NSNoSpecifierError) {
+        SetSpecifierEvaluationError(command, ref_spec.evaluationErrorNumber,
+                                    NSArgumentEvaluationScriptError);
+        return std::nullopt;
+      }
+
+      TabAppleScript* anchor_tab =
+          base::apple::ObjCCast<TabAppleScript>(evaluated_ref);
+      if (!anchor_tab) {
+        AppleScript::SetError(AppleScript::Error::kInvalidTab);
+        return std::nullopt;
+      }
+
+      std::optional<AppleScript::TabStripLocation> anchor_location =
+          AppleScript::FindTabStripLocation(anchor_tab.webContents);
+      if (!anchor_location) {
+        AppleScript::SetError(AppleScript::Error::kInvalidTab);
+        return std::nullopt;
+      }
+
+      WindowAppleScript* dest_window = [[WindowAppleScript alloc]
+          initWithBrowser:&anchor_location->browser.get()];
+      const int insertion_index = (positional.position == NSPositionBefore)
+                                      ? anchor_location->index
+                                      : (anchor_location->index + 1);
+      return MoveDestination{
+          dest_window, anchor_location->browser->GetWeakPtr(), insertion_index};
+    }
+
     case NSPositionBeginning:
     case NSPositionEnd: {
       NSScriptClassDescription* tab_class_desc =
@@ -203,8 +251,6 @@ std::optional<MoveDestination> ResolveMoveDestination(
           /*at_beginning=*/positional.position == NSPositionBeginning);
     }
 
-    case NSPositionBefore:
-    case NSPositionAfter:
     case NSPositionReplace:
       command.scriptErrorNumber = NSArgumentsWrongScriptError;
       return std::nullopt;
