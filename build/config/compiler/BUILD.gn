@@ -404,11 +404,7 @@ config("compiler") {
   # This avoids risking miscompilations and security bugs on overflow.
   # When UBSan is enabled, we want to continue flagging overflows as a bug.
   if (!is_ubsan && (!is_win || is_clang)) {
-    if (is_win) {
-      cflags += [ "/clang:-fno-strict-overflow" ]
-    } else {
-      cflags += [ "-fno-strict-overflow" ]
-    }
+    cflags += [ "-fno-strict-overflow" ]
   }
 
   # Don't emit the GCC version ident directives, they just end up in the
@@ -1793,7 +1789,7 @@ config("libcxx_module") {
   if (use_clang_modules) {
     cflags_cc = [
       "-fmodules",
-      clang_arg_prefix + "-fno-implicit-module-maps",
+      "-fno-implicit-module-maps",
       "-fno-implicit-modules",
 
       "-Xclang",

@@ -105,9 +105,3 @@ assert(!use_remoteexec || clang_base_path == default_clang_base_path,
 # target.
 lld_emit_indexes_and_imports =
     lld_emit_indexes_and_imports && is_a_target_toolchain
-
-if (is_win) {
-  clang_arg_prefix = "/clang:"
-} else {
-  clang_arg_prefix = ""
-}

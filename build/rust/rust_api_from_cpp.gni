@@ -507,13 +507,22 @@ template("rust_api_from_cpp") {
     configs = default_compiler_configs
     args += [ "--" ] + libclang_args_for_cpp
 
+    # Prefix for GCC-style Clang flags.  With `--driver-mode=cl` (Windows), such
+    # flags must be spelled `/clang:<flag>`, otherwise clang-cl interprets some
+    # of them differently (e.g. `-MD` means `/MD`).
+    if (is_win) {
+      _clang_flag_prefix = "/clang:"
+    } else {
+      _clang_flag_prefix = ""
+    }
+
     # Clang args that write the `depfile`.  `-MT` sets the target inside the
     # depfile to the first output of the action (as expected by Ninja and
     # Siso).
     args += [
-      "${clang_flag_prefix}-MD",
-      "${clang_flag_prefix}-MF" + rebase_path(depfile, root_build_dir),
-      "${clang_flag_prefix}-MT" + rebase_path(_rs_out_path, root_build_dir),
+      "${_clang_flag_prefix}-MD",
+      "${_clang_flag_prefix}-MF" + rebase_path(depfile, root_build_dir),
+      "${_clang_flag_prefix}-MT" + rebase_path(_rs_out_path, root_build_dir),
     ]
   }
 }

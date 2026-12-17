@@ -134,7 +134,7 @@ config("compiler") {
     }
 
     if (use_clang_diagnostics_format) {
-      cflags += [ "/clang:-fdiagnostics-format=clang" ]
+      cflags += [ "-fdiagnostics-format=clang" ]
     }
   }
 

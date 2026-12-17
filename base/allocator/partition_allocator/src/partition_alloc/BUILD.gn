@@ -110,14 +110,8 @@ config("dependants_extra_warnings") {
       "-Wunreachable-code-aggressive",
       "-Wunused-but-set-variable",
       "-Wunused-macros",
+      "-pedantic",
     ]
-
-    # clang-cl doesn't know -pedantic, pass it explicitly to the clang driver
-    if (is_win) {
-      cflags += [ "/clang:-pedantic" ]
-    } else {
-      cflags += [ "-pedantic" ]
-    }
   }
 }
 
