@@ -924,8 +924,11 @@ nightly_coverage_builder(
                 ),
             ),
             "components_browsertests": targets.mixin(
+                args = [
+                    "--test-launcher-jobs=1",
+                ],
                 swarming = targets.swarming(
-                    shards = 8,
+                    shards = 20,
                 ),
             ),
             "components_unittests": targets.mixin(

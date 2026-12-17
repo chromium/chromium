@@ -115,11 +115,6 @@ class ExecutableTestRunner(TestRunner):
             'separate multiple filter files.',
         )
         parser.add_argument(
-            '--test-launcher-jobs',
-            type=int,
-            help='Sets the number of parallel test jobs.',
-        )
-        parser.add_argument(
             '--test-arg',
             dest='test_args',
             action='append',

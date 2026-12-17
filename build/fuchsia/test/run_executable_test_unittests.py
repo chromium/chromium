@@ -264,6 +264,13 @@ class RunExecutableTestUnittests(unittest.TestCase):
                 )
                 self.assertNotIn('--ozone-platform=headless', args)
 
+    def test_get_args_forwards_test_launcher_jobs(self) -> None:
+        args = self._create_runner(
+            test_name='components_browsertests',
+            test_args=['--test-launcher-jobs=1'],
+        )._get_args()
+        self.assertIn('--test-launcher-jobs=1', args)
+
 
 if __name__ == '__main__':
     unittest.main()
