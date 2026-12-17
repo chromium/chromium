@@ -53,12 +53,10 @@ struct PreloadingAttemptKey {
   KURL url;
   bool form_submission;
   mojom::blink::SpeculationTargetHint target_hint;
-};
 
-bool operator==(const PreloadingAttemptKey& a, const PreloadingAttemptKey& b) {
-  return std::tie(a.action, a.url, a.form_submission, a.target_hint) ==
-         std::tie(b.action, b.url, b.form_submission, b.target_hint);
-}
+  friend bool operator==(const PreloadingAttemptKey&,
+                         const PreloadingAttemptKey&) = default;
+};
 
 struct PreloadingAttemptKeyHashTraits
     : GenericHashTraits<PreloadingAttemptKey> {

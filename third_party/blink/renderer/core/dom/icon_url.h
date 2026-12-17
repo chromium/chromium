@@ -61,9 +61,9 @@ struct IconURL {
         is_default_icon_(false) {}
 
   static IconURL DefaultFavicon(const KURL&);
-};
 
-bool operator==(const IconURL&, const IconURL&);
+  friend bool operator==(const IconURL&, const IconURL&);
+};
 
 }  // namespace blink
 

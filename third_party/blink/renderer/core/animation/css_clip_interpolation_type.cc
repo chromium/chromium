@@ -40,12 +40,7 @@ struct ClipAutos {
         is_bottom_auto(clip.Bottom().IsAuto()),
         is_left_auto(clip.Left().IsAuto()) {}
 
-  bool operator==(const ClipAutos& other) const {
-    return is_auto == other.is_auto && is_top_auto == other.is_top_auto &&
-           is_right_auto == other.is_right_auto &&
-           is_bottom_auto == other.is_bottom_auto &&
-           is_left_auto == other.is_left_auto;
-  }
+  bool operator==(const ClipAutos& other) const = default;
 
   bool is_auto;
   bool is_top_auto;

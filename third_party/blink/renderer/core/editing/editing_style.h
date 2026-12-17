@@ -260,22 +260,7 @@ class StyleChange {
   const QualifiedName& SubscriptTag() const { return subscript_tag_; }
   const QualifiedName& SuperscriptTag() const { return superscript_tag_; }
 
-  bool operator==(const StyleChange& other) const {
-    return css_style_ == other.css_style_ && apply_bold_ == other.apply_bold_ &&
-           apply_italic_ == other.apply_italic_ &&
-           apply_underline_ == other.apply_underline_ &&
-           apply_line_through_ == other.apply_line_through_ &&
-           apply_subscript_ == other.apply_subscript_ &&
-           apply_superscript_ == other.apply_superscript_ &&
-           apply_font_color_ == other.apply_font_color_ &&
-           apply_font_face_ == other.apply_font_face_ &&
-           apply_font_size_ == other.apply_font_size_ &&
-           bold_tag_ == other.bold_tag_ && italic_tag_ == other.italic_tag_ &&
-           underline_tag_ == other.underline_tag_ &&
-           line_through_tag_ == other.line_through_tag_ &&
-           subscript_tag_ == other.subscript_tag_ &&
-           superscript_tag_ == other.superscript_tag_;
-  }
+  bool operator==(const StyleChange& other) const = default;
 
  private:
   void ExtractTextStyles(Document*,

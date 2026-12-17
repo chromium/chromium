@@ -95,6 +95,9 @@ class CORE_EXPORT AnimationTimeDelta {
     return delta_ / a.delta_;
   }
 
+  friend bool CORE_EXPORT operator==(const AnimationTimeDelta& lhs,
+                                     const AnimationTimeDelta& rhs);
+
  protected:
   // The time delta represented by this |AnimationTimeDelta|, in seconds. May be
   // negative, in which case the end of the delta is before the start.
@@ -107,8 +110,6 @@ AnimationTimeDelta operator*(T a, AnimationTimeDelta td) {
 }
 
 // Comparison operators on AnimationTimeDelta.
-bool CORE_EXPORT operator==(const AnimationTimeDelta& lhs,
-                            const AnimationTimeDelta& rhs);
 bool CORE_EXPORT operator>(const AnimationTimeDelta& lhs,
                            const AnimationTimeDelta& rhs);
 bool CORE_EXPORT operator<(const AnimationTimeDelta& lhs,

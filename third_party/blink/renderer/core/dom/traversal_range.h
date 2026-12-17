@@ -51,12 +51,7 @@ class TraversalIteratorBase {
   using value_type = NodeType;
   using difference_type = std::ptrdiff_t;
   NodeType& operator*() const { return *current_; }
-  bool operator==(const TraversalIteratorBase& rval) const {
-    return current_ == rval.current_;
-  }
-  bool operator!=(const TraversalIteratorBase& rval) const {
-    return current_ != rval.current_;
-  }
+  bool operator==(const TraversalIteratorBase&) const = default;
 
  protected:
   explicit TraversalIteratorBase(NodeType* current) : current_(current) {}

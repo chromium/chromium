@@ -117,9 +117,7 @@ class SMILTime {
     return SMILTime(time_ % other.time_);
   }
 
-  constexpr bool operator==(SMILTime other) const {
-    return time_ == other.time_;
-  }
+  constexpr bool operator==(const SMILTime& other) const = default;
   explicit operator bool() const { return IsFinite() && !time_.is_zero(); }
 
   // Ordering of SMILTimes has to follow: finite < indefinite < unresolved. We
@@ -202,13 +200,11 @@ struct SMILInterval {
     return BeginsBefore(time) && EndsAfter(time);
   }
 
+  friend bool operator==(const SMILInterval&, const SMILInterval&) = default;
+
   SMILTime begin;
   SMILTime end;
 };
-
-inline bool operator==(const SMILInterval& a, const SMILInterval& b) {
-  return a.begin == b.begin && a.end == b.end;
-}
 
 template <>
 struct HashTraits<SMILInterval> : GenericHashTraits<SMILInterval> {

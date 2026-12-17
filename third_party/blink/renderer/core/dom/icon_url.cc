@@ -48,11 +48,6 @@ IconURL IconURL::DefaultFavicon(const KURL& document_url) {
   return result;
 }
 
-bool operator==(const IconURL& lhs, const IconURL& rhs) {
-  return lhs.icon_type_ == rhs.icon_type_ &&
-         lhs.is_default_icon_ == rhs.is_default_icon_ &&
-         lhs.icon_url_ == rhs.icon_url_ && lhs.sizes_ == rhs.sizes_ &&
-         lhs.mime_type_ == rhs.mime_type_;
-}
+bool operator==(const IconURL& lhs, const IconURL& rhs) = default;
 
 }  // namespace blink

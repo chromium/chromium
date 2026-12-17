@@ -96,11 +96,7 @@ void PageScaleConstraints::ResolveAutoInitialScale() {
   ClampAll();
 }
 
-bool PageScaleConstraints::operator==(const PageScaleConstraints& other) const {
-  return layout_size == other.layout_size &&
-         initial_scale == other.initial_scale &&
-         minimum_scale == other.minimum_scale &&
-         maximum_scale == other.maximum_scale;
-}
+bool PageScaleConstraints::operator==(const PageScaleConstraints& other) const =
+    default;
 
 }  // namespace blink

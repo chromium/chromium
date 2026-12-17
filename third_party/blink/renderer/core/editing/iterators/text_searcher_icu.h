@@ -24,9 +24,7 @@ struct CORE_EXPORT MatchResultIcu {
   wtf_size_t start;
   wtf_size_t length;
 
-  bool operator==(const MatchResultIcu& other) const {
-    return start == other.start && length == other.length;
-  }
+  bool operator==(const MatchResultIcu& other) const = default;
 };
 
 class CORE_EXPORT TextSearcherIcu {

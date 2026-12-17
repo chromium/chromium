@@ -31,9 +31,7 @@ class OptionalStyleColor {
     return value_;
   }
 
-  bool operator==(const OptionalStyleColor& other) const {
-    return has_value_ == other.has_value_ && value_ == other.value_;
-  }
+  bool operator==(const OptionalStyleColor& other) const = default;
 
   void Trace(Visitor* visitor) const { visitor->Trace(value_); }
 

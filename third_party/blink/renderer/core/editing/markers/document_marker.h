@@ -79,9 +79,7 @@ class CORE_EXPORT DocumentMarker : public GarbageCollected<DocumentMarker> {
         : remaining_types_(marker_types) {}
     MarkerTypesIterator(const MarkerTypesIterator& other) = default;
 
-    bool operator==(const MarkerTypesIterator& other) const {
-      return remaining_types_ == other.remaining_types_;
-    }
+    bool operator==(const MarkerTypesIterator& other) const = default;
 
     MarkerTypesIterator& operator++() {
       DCHECK(remaining_types_);
@@ -158,9 +156,7 @@ class CORE_EXPORT DocumentMarker : public GarbageCollected<DocumentMarker> {
       }
       return std::nullopt;
     }
-    bool operator==(const MarkerTypes& other) const {
-      return mask_ == other.mask_;
-    }
+    bool operator==(const MarkerTypes& other) const = default;
 
     MarkerTypes Add(const MarkerTypes& types) const {
       return MarkerTypes(mask_ | types.mask_);

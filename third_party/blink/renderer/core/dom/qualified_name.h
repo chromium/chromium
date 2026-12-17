@@ -143,9 +143,7 @@ class CORE_EXPORT QualifiedName {
   explicit QualifiedName(scoped_refptr<QualifiedNameImpl> impl)
       : impl_(std::move(impl)) {}
 
-  bool operator==(const QualifiedName& other) const {
-    return impl_ == other.impl_;
-  }
+  bool operator==(const QualifiedName& other) const = default;
 
   bool Matches(const QualifiedName& other) const {
     return impl_ == other.impl_ || (LocalName() == other.LocalName() &&

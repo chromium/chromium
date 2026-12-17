@@ -54,11 +54,7 @@ class CORE_EXPORT CSSTransitionData final : public CSSTimingData {
              id == CSSPropertyID::kBlockSize);
     }
 
-    bool operator==(const TransitionProperty& other) const {
-      return property_type == other.property_type &&
-             unresolved_property == other.unresolved_property &&
-             property_string == other.property_string;
-    }
+    bool operator==(const TransitionProperty& other) const = default;
 
     TransitionAnimationType property_type;
     CSSPropertyID unresolved_property;

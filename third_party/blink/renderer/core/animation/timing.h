@@ -108,10 +108,7 @@ struct CORE_EXPORT Timing {
 
     bool IsInfinite() const { return time_delay.is_inf(); }
 
-    bool operator==(const Delay& other) const {
-      return time_delay == other.time_delay &&
-             relative_delay == other.relative_delay;
-    }
+    bool operator==(const Delay& other) const = default;
 
     bool IsNonzeroTimeBasedDelay() const {
       return !relative_delay && !time_delay.is_zero();

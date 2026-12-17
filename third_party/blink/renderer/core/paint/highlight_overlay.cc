@@ -160,9 +160,7 @@ HighlightRange::HighlightRange(unsigned from, unsigned to)
   DCHECK_LT(from, to);
 }
 
-bool HighlightRange::operator==(const HighlightRange& other) const {
-  return from == other.from && to == other.to;
-}
+bool HighlightRange::operator==(const HighlightRange& other) const = default;
 
 String HighlightRange::ToString() const {
   return Format("[{},{})", from, to);
@@ -237,20 +235,16 @@ String HighlightBackground::ToString() const {
                 color.SerializeAsCSSColor());
 }
 
-bool HighlightBackground::operator==(const HighlightBackground& other) const {
-  return type == other.type && layer_index == other.layer_index &&
-         color == other.color;
-}
+bool HighlightBackground::operator==(const HighlightBackground& other) const =
+    default;
 
 String HighlightTextShadow::ToString() const {
   return Format("{}:{} {}", layer_index, HighlightTypeToString(type),
                 current_color.SerializeAsCSSColor());
 }
 
-bool HighlightTextShadow::operator==(const HighlightTextShadow& other) const {
-  return type == other.type && layer_index == other.layer_index &&
-         current_color == other.current_color;
-}
+bool HighlightTextShadow::operator==(const HighlightTextShadow& other) const =
+    default;
 
 HighlightPart::HighlightPart(HighlightLayerType type,
                              uint16_t layer_index,

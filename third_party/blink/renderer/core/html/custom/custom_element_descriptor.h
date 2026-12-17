@@ -39,9 +39,7 @@ class CORE_EXPORT CustomElementDescriptor final {
                           const AtomicString& local_name)
       : name_(name), local_name_(local_name) {}
 
-  bool operator==(const CustomElementDescriptor& other) const {
-    return name_ == other.name_ && local_name_ == other.local_name_;
-  }
+  bool operator==(const CustomElementDescriptor& other) const = default;
 
   const AtomicString& GetName() const { return name_; }
   const AtomicString& LocalName() const { return local_name_; }

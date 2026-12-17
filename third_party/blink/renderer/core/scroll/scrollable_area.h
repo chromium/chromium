@@ -832,9 +832,7 @@ class CORE_EXPORT ScrollableAreaTraversal {
 
     ScrollableArea* operator->() { return GetScrollableArea(); }
 
-    bool operator==(const Iterator& other) const {
-      return current_scrollable_area_ == other.current_scrollable_area_;
-    }
+    bool operator==(const Iterator& other) const = default;
 
     Iterator& operator++();
 

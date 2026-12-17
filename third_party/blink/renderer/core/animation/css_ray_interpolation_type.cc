@@ -40,10 +40,7 @@ class RayMode {
   bool Contain() const { return contain_; }
   CoordBox GetCoordBox() const { return coord_box_; }
 
-  bool operator==(const RayMode& other) const {
-    return size_ == other.size_ && contain_ == other.contain_ &&
-           coord_box_ == other.coord_box_;
-  }
+  bool operator==(const RayMode& other) const = default;
 
  private:
   StyleRay::RaySize size_;

@@ -55,9 +55,7 @@ class SVGPathByteStream {
   bool IsEmpty() const { return data_.empty(); }
   unsigned size() const { return data_.size(); }
 
-  bool operator==(const SVGPathByteStream& other) const {
-    return data_ == other.data_;
-  }
+  bool operator==(const SVGPathByteStream& other) const = default;
   uint32_t Hash() const { return HashMemory32(data_); }
 
  private:

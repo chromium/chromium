@@ -101,10 +101,7 @@ struct LayoutSelectionStatus {
 
   bool HasValidRange() const { return start < end; }
 
-  bool operator==(const LayoutSelectionStatus& other) const {
-    return start == other.start && end == other.end &&
-           line_break == other.line_break;
-  }
+  bool operator==(const LayoutSelectionStatus& other) const = default;
 
   wtf_size_t start;
   wtf_size_t end;
@@ -123,10 +120,7 @@ struct LayoutTextSelectionStatus {
       : start(passed_start), end(passed_end), include_end(passed_include_end) {
     DCHECK_LE(start, end);
   }
-  bool operator==(const LayoutTextSelectionStatus& other) const {
-    return start == other.start && end == other.end &&
-           include_end == other.include_end;
-  }
+  bool operator==(const LayoutTextSelectionStatus& other) const = default;
   bool IsEmpty() const { return start == 0 && end == 0; }
 
   wtf_size_t start;

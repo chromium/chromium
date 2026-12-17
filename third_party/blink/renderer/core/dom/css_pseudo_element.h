@@ -152,10 +152,7 @@ struct PseudoElementCacheKey {
   PseudoElementCacheKey(PseudoId id, const AtomicString& arg)
       : pseudo_id(id), pseudo_argument(arg) {}
 
-  bool operator==(const PseudoElementCacheKey& other) const {
-    return pseudo_id == other.pseudo_id &&
-           pseudo_argument == other.pseudo_argument;
-  }
+  bool operator==(const PseudoElementCacheKey& other) const = default;
 };
 
 template <>

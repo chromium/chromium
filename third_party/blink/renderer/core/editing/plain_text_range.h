@@ -46,9 +46,7 @@ class CORE_EXPORT PlainTextRange {
   explicit PlainTextRange(wtf_size_t location);
   PlainTextRange(wtf_size_t start, wtf_size_t end);
 
-  bool operator==(const PlainTextRange& other) const {
-    return start_ == other.start_ && end_ == other.end_;
-  }
+  bool operator==(const PlainTextRange& other) const = default;
 
   wtf_size_t End() const {
     DCHECK(IsNotNull());
