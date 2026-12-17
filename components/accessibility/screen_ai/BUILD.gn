@@ -48,6 +48,7 @@ source_set("screen_ai") {
 source_set("library_provider") {
   visibility = [
     ":screen_ai",
+    ":test_support",
     ":unit_tests",
     "//chrome/browser/profiles:profiles_extra_parts_impl",
     "//chrome/browser/screen_ai:screen_ai_library_provider_impl",
@@ -64,6 +65,29 @@ source_set("library_provider") {
   ]
 
   public_deps = [ "//base" ]
+}
+
+# A library provider without a library, for the unit tests of the service
+# handlers. It exports `:library_provider`, so only these tests can use it.
+source_set("test_support") {
+  testonly = true
+
+  visibility = [
+    "//components/accessibility/main_content_extraction:unit_tests",
+    "//components/accessibility/ocr:unit_tests",
+  ]
+
+  sources = [
+    "test/fake_library_provider.cc",
+    "test/fake_library_provider.h",
+  ]
+
+  public_deps = [
+    ":library_provider",
+    "//base",
+  ]
+
+  deps = [ "//content/public/browser" ]
 }
 
 source_set("unit_tests") {

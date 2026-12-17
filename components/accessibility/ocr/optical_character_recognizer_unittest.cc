@@ -7,14 +7,11 @@
 #include <memory>
 #include <utility>
 
-#include "base/callback_list.h"
-#include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/scoped_refptr.h"
-#include "base/supports_user_data.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool.h"
@@ -25,8 +22,8 @@
 #include "components/accessibility/ocr/ocr_service_handler.h"
 #include "components/accessibility/ocr/ocr_service_handler_factory.h"
 #include "components/accessibility/screen_ai/screen_ai_library_provider.h"
+#include "components/accessibility/screen_ai/test/fake_library_provider.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
-#include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_browser_context.h"
@@ -38,31 +35,6 @@
 namespace screen_ai {
 
 namespace {
-
-// The key of the library provider that a test gives to the browser context.
-constexpr const void* kLibraryProviderKey = &kLibraryProviderKey;
-
-// A library provider without a library. It never answers the requests for the
-// library. The browser context that gets it owns it.
-class FakeLibraryProvider : public ScreenAILibraryProvider,
-                            public base::SupportsUserData::Data {
- public:
-  // ScreenAILibraryProvider:
-  base::FilePath GetBinaryPath() const override { return base::FilePath(); }
-  void RecordUsage() override {}
-  base::CallbackListSubscription EnsureLibraryAvailable(
-      base::OnceCallback<void(bool)> callback) override {
-    return {};
-  }
-};
-
-// The getter that the tests register. Returns the library provider that the
-// test gave to `context`, or null if it gave none.
-ScreenAILibraryProvider* GetFakeLibraryProvider(
-    content::BrowserContext* context) {
-  return static_cast<FakeLibraryProvider*>(
-      context->GetUserData(kLibraryProviderKey));
-}
 
 // A recognizer that is ready from the start, without a service. Most tests
 // give it a handler that never starts the service, and check the requests
@@ -134,8 +106,7 @@ class OpticalCharacterRecognizerTest : public testing::Test {
   // library, so a recognizer that asks it for the service keeps waiting. The
   // handler must not exist yet.
   OcrServiceHandler* GetHandlerWithoutLibrary() {
-    browser_context_->SetUserData(kLibraryProviderKey,
-                                  std::make_unique<FakeLibraryProvider>());
+    AddFakeLibraryProvider(browser_context_.get());
     return OcrServiceHandlerFactory::GetForBrowserContext(
         browser_context_.get());
   }

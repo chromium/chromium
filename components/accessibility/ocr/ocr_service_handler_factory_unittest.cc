@@ -4,21 +4,15 @@
 
 #include "components/accessibility/ocr/ocr_service_handler_factory.h"
 
-#include <memory>
-#include <utility>
-
 #include "base/callback_list.h"
-#include "base/files/file_path.h"
-#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
-#include "base/supports_user_data.h"
 #include "base/test/bind.h"
 #include "base/test/gtest_util.h"
 #include "base/test/scoped_feature_list.h"
 #include "components/accessibility/ocr/ocr_service_handler.h"
 #include "components/accessibility/screen_ai/screen_ai_library_provider.h"
+#include "components/accessibility/screen_ai/test/fake_library_provider.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
-#include "content/public/browser/browser_context.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_browser_context.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
@@ -27,49 +21,6 @@
 #include "ui/accessibility/ax_features.mojom-features.h"
 
 namespace screen_ai {
-
-namespace {
-
-// The key of the library provider that a test gives to a browser context.
-constexpr const void* kLibraryProviderKey = &kLibraryProviderKey;
-
-// A library provider without a library. It counts the requests for the
-// library and never answers them. The browser context that gets it owns it.
-class FakeLibraryProvider : public ScreenAILibraryProvider,
-                            public base::SupportsUserData::Data {
- public:
-  // ScreenAILibraryProvider:
-  base::FilePath GetBinaryPath() const override { return base::FilePath(); }
-  void RecordUsage() override {}
-  base::CallbackListSubscription EnsureLibraryAvailable(
-      base::OnceCallback<void(bool)> callback) override {
-    ++library_request_count_;
-    return {};
-  }
-
-  int library_request_count() const { return library_request_count_; }
-
- private:
-  int library_request_count_ = 0;
-};
-
-// Gives `context` a library provider and returns it.
-FakeLibraryProvider* AddFakeLibraryProvider(content::BrowserContext* context) {
-  auto provider = std::make_unique<FakeLibraryProvider>();
-  FakeLibraryProvider* provider_ptr = provider.get();
-  context->SetUserData(kLibraryProviderKey, std::move(provider));
-  return provider_ptr;
-}
-
-// The getter that the tests register. Returns the library provider that the
-// test gave to `context`, or null if it gave none.
-ScreenAILibraryProvider* GetFakeLibraryProvider(
-    content::BrowserContext* context) {
-  return static_cast<FakeLibraryProvider*>(
-      context->GetUserData(kLibraryProviderKey));
-}
-
-}  // namespace
 
 class OcrServiceHandlerFactoryTest : public testing::Test {
  public:
@@ -156,8 +107,8 @@ TEST_F(OcrServiceHandlerFactoryTest, OwnHandlerForOffTheRecordBrowserContext) {
 // library was used, so its handler must not get another provider.
 TEST_F(OcrServiceHandlerFactoryTest,
        HandlerUsesLibraryProviderOfItsBrowserContext) {
-  FakeLibraryProvider* provider = AddFakeLibraryProvider(&browser_context_);
-  FakeLibraryProvider* off_the_record_provider =
+  FakeLibraryProvider& provider = AddFakeLibraryProvider(&browser_context_);
+  FakeLibraryProvider& off_the_record_provider =
       AddFakeLibraryProvider(&off_the_record_browser_context_);
 
   OcrServiceHandler* handler =
@@ -171,12 +122,12 @@ TEST_F(OcrServiceHandlerFactoryTest,
   // `GetServiceStateAsync()` asks the provider of the handler for the
   // library. The fake providers never answer, so no service process starts.
   off_the_record_handler->GetServiceStateAsync(base::DoNothing());
-  EXPECT_EQ(off_the_record_provider->library_request_count(), 1);
-  EXPECT_EQ(provider->library_request_count(), 0);
+  EXPECT_EQ(off_the_record_provider.library_request_count(), 1);
+  EXPECT_EQ(provider.library_request_count(), 0);
 
   handler->GetServiceStateAsync(base::DoNothing());
-  EXPECT_EQ(off_the_record_provider->library_request_count(), 1);
-  EXPECT_EQ(provider->library_request_count(), 1);
+  EXPECT_EQ(off_the_record_provider.library_request_count(), 1);
+  EXPECT_EQ(provider.library_request_count(), 1);
 }
 
 // Users of a handler, like `OpticalCharacterRecognizer`, can live longer than

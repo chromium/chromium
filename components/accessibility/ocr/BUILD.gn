@@ -65,6 +65,7 @@ source_set("unit_tests") {
     "//base",
     "//base/test:test_support",
     "//components/accessibility/screen_ai:library_provider",
+    "//components/accessibility/screen_ai:test_support",
     "//components/keyed_service/content",
     "//content/public/browser",
     "//content/test:test_support",
