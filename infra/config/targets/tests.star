@@ -1089,6 +1089,13 @@ targets.tests.isolated_script_test(
 )
 
 targets.tests.isolated_script_test(
+    name = "devtools_for_agents_tests",
+    mixins = [
+        "has_native_resultdb_integration",
+    ],
+)
+
+targets.tests.isolated_script_test(
     name = "devtools_node_unit_tests",
     mixins = [
         "has_native_resultdb_integration",

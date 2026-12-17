@@ -2595,7 +2595,24 @@ ci.builder(
 ci.builder(
     name = "linux-devtools-frontend-rel",
     description_html = "Builder for DevTools Frontend tests",
-    builder_spec = builder_config.copy_from("ci/Linux Builder"),
+    builder_spec = builder_config.builder_spec(
+        gclient_config = builder_config.gclient_config(
+            config = "chromium",
+            apply_configs = [
+                "checkout_devtools_for_agents",
+            ],
+        ),
+        chromium_config = builder_config.chromium_config(
+            config = "chromium",
+            apply_configs = [
+                "mb",
+            ],
+            build_config = builder_config.build_config.RELEASE,
+            target_bits = 64,
+            target_platform = builder_config.target_platform.LINUX,
+        ),
+        gn_check_generated = True,
+    ),
     builder_config_settings = builder_config.ci_settings(
         retry_failed_shards = True,
     ),
@@ -2609,6 +2626,7 @@ ci.builder(
         targets = [
             "devtools_api_tests",
             "devtools_e2e_tests",
+            "devtools_for_agents_tests",
             "devtools_node_unit_tests",
             "devtools_script_tests",
             "devtools_unit_tests",
@@ -2620,6 +2638,11 @@ ci.builder(
             "devtools_e2e_tests": targets.mixin(
                 swarming = targets.swarming(
                     shards = 8,
+                ),
+            ),
+            "devtools_for_agents_tests": targets.mixin(
+                swarming = targets.swarming(
+                    shards = 2,
                 ),
             ),
             "devtools_unit_tests": targets.mixin(
@@ -2643,7 +2666,25 @@ ci.builder(
 ci.builder(
     name = "mac-devtools-frontend-rel",
     description_html = "Builder for DevTools Frontend tests",
-    builder_spec = builder_config.copy_from("ci/mac-arm64-rel"),
+    builder_spec = builder_config.builder_spec(
+        gclient_config = builder_config.gclient_config(
+            config = "chromium",
+            apply_configs = [
+                "checkout_devtools_for_agents",
+            ],
+        ),
+        chromium_config = builder_config.chromium_config(
+            config = "chromium",
+            apply_configs = [
+                "mb",
+            ],
+            build_config = builder_config.build_config.RELEASE,
+            target_arch = builder_config.target_arch.ARM,
+            target_bits = 64,
+            target_platform = builder_config.target_platform.MAC,
+        ),
+        gn_check_generated = True,
+    ),
     builder_config_settings = builder_config.ci_settings(
         retry_failed_shards = True,
     ),
@@ -2657,6 +2698,7 @@ ci.builder(
         targets = [
             "devtools_api_tests",
             "devtools_e2e_tests",
+            "devtools_for_agents_tests",
             "devtools_node_unit_tests",
             "devtools_script_tests",
             "devtools_unit_tests",
@@ -2668,6 +2710,11 @@ ci.builder(
             "devtools_e2e_tests": targets.mixin(
                 swarming = targets.swarming(
                     shards = 8,
+                ),
+            ),
+            "devtools_for_agents_tests": targets.mixin(
+                swarming = targets.swarming(
+                    shards = 2,
                 ),
             ),
             "devtools_unit_tests": targets.mixin(
@@ -2693,7 +2740,24 @@ ci.builder(
 ci.builder(
     name = "win-devtools-frontend-rel",
     description_html = "Builder for DevTools Frontend tests",
-    builder_spec = builder_config.copy_from("ci/Win x64 Builder"),
+    builder_spec = builder_config.builder_spec(
+        gclient_config = builder_config.gclient_config(
+            config = "chromium",
+            apply_configs = [
+                "checkout_devtools_for_agents",
+            ],
+        ),
+        chromium_config = builder_config.chromium_config(
+            config = "chromium",
+            apply_configs = [
+                "mb",
+            ],
+            build_config = builder_config.build_config.RELEASE,
+            target_bits = 64,
+            target_platform = builder_config.target_platform.WIN,
+        ),
+        gn_check_generated = True,
+    ),
     builder_config_settings = builder_config.ci_settings(
         retry_failed_shards = True,
     ),
@@ -2707,6 +2771,7 @@ ci.builder(
         targets = [
             "devtools_api_tests",
             "devtools_e2e_tests",
+            "devtools_for_agents_tests",
             "devtools_node_unit_tests",
             "devtools_script_tests",
             "devtools_unit_tests",
@@ -2719,6 +2784,11 @@ ci.builder(
             "devtools_e2e_tests": targets.mixin(
                 swarming = targets.swarming(
                     shards = 8,
+                ),
+            ),
+            "devtools_for_agents_tests": targets.mixin(
+                swarming = targets.swarming(
+                    shards = 2,
                 ),
             ),
             "devtools_unit_tests": targets.mixin(

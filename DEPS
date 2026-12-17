@@ -44,6 +44,7 @@ gclient_gn_args = [
   'checkout_android_prebuilts_build_tools',
   'checkout_clang_coverage_tools',
   'checkout_copybara',
+  'checkout_devtools_for_agents',
   'checkout_fuchsia',
   'checkout_glic_e2e_tests',
   'checkout_ios_webkit',
@@ -252,6 +253,11 @@ vars = {
   # By default, do not check out Copybara 3pp dependency that is specifically
   # needed by Cronet gn2bp CI builder.
   'checkout_copybara': False,
+
+  # By default, do not check out the npm packages that DevTools for agents
+  # (//third_party/devtools-frontend/src/for_agents) needs. Only its tests use
+  # them, and `//:devtools_for_agents_tests` only exists when this is set.
+  'checkout_devtools_for_agents': False,
 
   # By default, check out the latest press benchmark versions for local
   # testing and debugging. Benchmarks are also hosted on publicly accessible

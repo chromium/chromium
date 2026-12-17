@@ -1584,6 +1584,17 @@ if (use_blink && !is_cronet_build) {
     testonly = true
     data_deps = [ "//$devtools_root_location/test/unit:devtools_unit_tests" ]
   }
+
+  # DevTools for agents needs npm packages that gclient only checks out when
+  # the `checkout_devtools_for_agents` variable is set.
+  if (checkout_devtools_for_agents) {
+    group("devtools_for_agents_tests") {
+      testonly = true
+      data_deps = [
+        "//$devtools_root_location/for_agents/tests:devtools_for_agents_tests",
+      ]
+    }
+  }
 }
 
 # TODO(cassew): Add more OS's that don't support x86.

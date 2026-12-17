@@ -1040,6 +1040,12 @@
     "module_scheme": "mocha",
     "skip_usage_check": True,
   },
+  "devtools_for_agents_tests": {
+    "label": "//:devtools_for_agents_tests",
+    "type": "generated_script",
+    "module_scheme": "mocha",
+    "skip_usage_check": True,
+  },
   "devtools_node_unit_tests": {
     "label": "//:devtools_node_unit_tests",
     "type": "generated_script",
