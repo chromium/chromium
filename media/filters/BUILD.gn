@@ -423,6 +423,7 @@ source_set("unit_tests") {
     "//media:test_support",
     "//testing/gmock",
     "//testing/gtest",
+    "//third_party/fuzztest",
     "//ui/gfx:test_support",
   ]
 
@@ -481,6 +482,11 @@ source_set("unit_tests") {
 
   if (is_mac) {
     sources += [ "mac/audio_toolbox_audio_decoder_unittest.cc" ]
+  }
+
+  # Drives both libvpx and dav1d.
+  if (media_use_libvpx && enable_dav1d_decoder) {
+    sources += [ "software_video_decoder_fuzztest.cc" ]
   }
 
   if (is_win || use_vaapi) {
