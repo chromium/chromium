@@ -1290,10 +1290,10 @@ void TabView::UpdateColors() {
   title_->SetEnabledColor(colors.foreground_color);
   close_button_->SetColors(colors);
   alert_indicator_->OnParentTabButtonColorChanged();
+  CHECK_DEREF(views::FocusRing::Get(this)).SetColorId(colors.focus_ring_color);
 
   UpdateBorder();
 
-  // TODO(crbug.com/465159185): Update focus ring colors.
   SchedulePaint();
 }
 

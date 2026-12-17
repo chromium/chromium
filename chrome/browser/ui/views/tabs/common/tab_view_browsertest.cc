@@ -24,6 +24,7 @@
 #include "chrome/browser/ui/animation/browser_animation_controller.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
+#include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/recently_audible_helper.h"
 #include "chrome/browser/ui/tab_ui_helper.h"
@@ -92,6 +93,7 @@
 #include "ui/gfx/image/image_unittest_util.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/button/button_controller.h"
+#include "ui/views/controls/focus_ring.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/focus/focus_manager.h"
 #include "ui/views/paint_info.h"
@@ -3335,6 +3337,42 @@ IN_PROC_BROWSER_TEST_P(TabViewTest,
     histogram_tester.ExpectTotalCount("Tab.Icon.UpdateThrobber.Time.NotCached",
                                       2);
   }
+}
+
+IN_PROC_BROWSER_TEST_P(TabViewTest, FocusRingColorsUpdateWithTabState) {
+  AppendTab();
+  TabView* tab0 = GetTabView(0);
+  TabView* tab1 = GetTabView(1);
+  ASSERT_TRUE(tab0);
+  ASSERT_TRUE(tab1);
+  ASSERT_FALSE(tab0->IsActive());
+  ASSERT_TRUE(tab1->IsActive());
+  views::FocusRing* focus_ring0 = views::FocusRing::Get(tab0);
+  views::FocusRing* focus_ring1 = views::FocusRing::Get(tab1);
+  ASSERT_TRUE(focus_ring0);
+  ASSERT_TRUE(focus_ring1);
+
+  EXPECT_EQ(focus_ring0->GetColorId(), kColorTabFocusRingInactive);
+  EXPECT_EQ(focus_ring1->GetColorId(), kColorTabFocusRingActive);
+
+  tab_strip_model()->ActivateTabAt(0);
+
+  EXPECT_EQ(focus_ring0->GetColorId(), kColorTabFocusRingActive);
+  EXPECT_EQ(focus_ring1->GetColorId(), kColorTabFocusRingInactive);
+
+  tab_strip_model()->SelectTabAt(1);
+
+  ASSERT_FALSE(tab0->IsActive());
+  ASSERT_TRUE(tab1->IsActive());
+  EXPECT_EQ(focus_ring0->GetColorId(), kColorTabFocusRingActive);
+  EXPECT_EQ(focus_ring1->GetColorId(), kColorTabFocusRingActive);
+
+  tab_strip_model()->DeselectTabAt(0);
+
+  EXPECT_FALSE(tab0->IsActive());
+  EXPECT_TRUE(tab1->IsActive());
+  EXPECT_EQ(focus_ring0->GetColorId(), kColorTabFocusRingInactive);
+  EXPECT_EQ(focus_ring1->GetColorId(), kColorTabFocusRingActive);
 }
 
 class TabViewAgentActivityTest : public TabViewTest {
