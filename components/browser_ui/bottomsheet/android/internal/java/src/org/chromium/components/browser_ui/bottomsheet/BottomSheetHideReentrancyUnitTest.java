@@ -815,6 +815,21 @@ public class BottomSheetHideReentrancyUnitTest {
         assertEquals(0, mContentA.mDestroyCount);
     }
 
+    @Test
+    public void testClearRequestsAndHideWhenAlreadyHidden_keepsContainerGone() {
+        showAndSettle(mContentA);
+
+        mController.hideContent(mContentA, /* animate= */ true);
+        mController.endAnimationsForTesting();
+        assertEquals(View.GONE, mController.getBottomSheetContainerForTesting().getVisibility());
+
+        mController.clearRequestsAndHide();
+
+        assertNull(mController.getCurrentSheetContent());
+        assertEquals(SheetState.HIDDEN, mController.getSheetState());
+        assertEquals(View.GONE, mController.getBottomSheetContainerForTesting().getVisibility());
+    }
+
     /** Hides the sheet like a swipe does, without {@link BottomSheetController#hideContent}. */
     private void swipeHide() {
         getSheet().setSheetState(SheetState.HIDDEN, /* animate= */ true, StateChangeReason.SWIPE);

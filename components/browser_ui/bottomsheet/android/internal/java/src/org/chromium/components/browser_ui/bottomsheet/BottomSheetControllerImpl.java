@@ -814,14 +814,14 @@ class BottomSheetControllerImpl implements ManagedBottomSheetController {
             throw new RuntimeException("Showing next content before sheet is hidden!");
         }
 
-        // Make sure the container is visible as it is set to "gone" when there is no content.
-        assumeNonNull(mBottomSheetContainer).setVisibility(View.VISIBLE);
-
         if (assumeNonNull(mContentQueue).isEmpty()) {
             mBottomSheet.showContent(null);
             adjustBottomSheetZAxis();
             return;
         }
+
+        // Make sure the container is visible as it is set to "gone" when there is no content.
+        assumeNonNull(mBottomSheetContainer).setVisibility(View.VISIBLE);
 
         BottomSheetContent nextContent = mContentQueue.poll();
         if (mBottomSheet.getCurrentSheetContent() != null) {

@@ -4,7 +4,10 @@
 
 package org.chromium.chrome.test.transit.settings;
 
+import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
+
+import static org.hamcrest.Matchers.allOf;
 
 import static org.chromium.base.test.transit.Condition.awaiting;
 import static org.chromium.base.test.transit.Condition.fulfilled;
@@ -15,6 +18,8 @@ import android.view.View;
 import androidx.preference.Preference;
 
 import com.google.errorprone.annotations.CheckReturnValue;
+
+import org.hamcrest.Matcher;
 
 import org.chromium.base.test.transit.ActivityElement;
 import org.chromium.base.test.transit.ConditionStatusWithResult;
@@ -38,6 +43,7 @@ import org.chromium.chrome.browser.settings.ChromeBaseSettingsFragment;
 import org.chromium.chrome.browser.settings.MainSettings;
 import org.chromium.chrome.browser.settings.SettingsActivity;
 import org.chromium.chrome.browser.settings.SettingsHostFragment;
+import org.chromium.chrome.browser.settings.SettingsInTab;
 import org.chromium.chrome.browser.settings.search.SettingsSearchCoordinator;
 import org.chromium.chrome.test.transit.ChromeTriggers;
 import org.chromium.chrome.test.transit.SoftKeyboardFacility;
@@ -45,9 +51,11 @@ import org.chromium.chrome.test.transit.SoftKeyboardFacility;
 /**
  * The contents of a Settings screen: a {@link ChromeBaseSettingsFragment} and the search box.
  *
- * <p>Use {@link #showing(Class)} as the {@link Outcome} to open browser-initiated Settings and
- * {@link #closeTo()} to close it. Use {@link #getHostStation()} for host-level operations such as
- * {@code TransitAsserts.assertFinalDestination(settings.getHostStation(), settings)} or {@link
+ * <p>Hosted on a {@link SettingsPageStation} when Settings opens in a tab, or on a {@link
+ * SettingsStation} when Settings opens in a standalone Activity. Use {@link #showing(Class)} as the
+ * {@link Outcome} to open browser-initiated Settings and {@link #closeTo()} to close it. Use {@link
+ * #getHostStation()} for host-level operations such as {@code
+ * TransitAsserts.assertFinalDestination(settings.getHostStation(), settings)} or {@link
  * Station#getActivity()}.
  *
  * @param <FragmentT> type of ChromeBaseSettingsFragment shown in this screen
@@ -66,7 +74,9 @@ public class SettingsFacility<FragmentT extends ChromeBaseSettingsFragment>
     }
 
     /**
-     * Outcome: browser-initiated Settings is open showing {@code fragmentClass}.
+     * Outcome: browser-initiated Settings is open showing {@code fragmentClass}, in a new {@link
+     * SettingsPageStation} tab in the current window when Settings opens in a tab, or in a {@link
+     * SettingsStation} otherwise.
      *
      * <p>Standalone tests using {@code SettingsTestRule} or {@code SettingsActivityTestRule} launch
      * {@code SettingsActivity} / {@code SettingsInTabTestActivity} rather than a browser tab, so
@@ -75,6 +85,12 @@ public class SettingsFacility<FragmentT extends ChromeBaseSettingsFragment>
     public static <FragmentT extends ChromeBaseSettingsFragment>
             Outcome<SettingsFacility<FragmentT>> showing(Class<FragmentT> fragmentClass) {
         SettingsFacility<FragmentT> settings = new SettingsFacility<>(fragmentClass);
+        if (SettingsInTab.shouldOpenSettingsInTab()) {
+            return SettingsPageStation.newBuilder()
+                    .inNewTab()
+                    .and(settings)
+                    .returning(() -> settings);
+        }
         return Outcome.enter(new SettingsStation()).and(settings).returning(() -> settings);
     }
 
@@ -89,6 +105,7 @@ public class SettingsFacility<FragmentT extends ChromeBaseSettingsFragment>
         // SettingsSearchCoordinator shows the search box in the app bar in a posted task, which
         // resizes the settings list. Declare the search box ViewElement (or NoView) so that the
         // facility is only entered after the search box visibility and layout have settled.
+        // Scope to R.id.settings_activity because R.id.search_box is also used by the NTP and Hub.
         declareElementFactory(
                 fragmentElement,
                 delayedElements -> {
@@ -100,8 +117,12 @@ public class SettingsFacility<FragmentT extends ChromeBaseSettingsFragment>
                                     : (fragment.getActivity()
                                                     instanceof SettingsActivity settingsActivity
                                             && settingsActivity.isTwoColumnSettingsVisible());
+                    Matcher<View> searchBoxMatcher =
+                            allOf(
+                                    withId(R.id.search_box),
+                                    isDescendantOfA(withId(R.id.settings_activity)));
                     if (mFragmentClass == MainSettings.class || isTwoColumn) {
-                        searchBoxElement = delayedElements.declareView(withId(R.id.search_box));
+                        searchBoxElement = delayedElements.declareView(searchBoxMatcher);
                         Element<SettingsSearchCoordinator> searchCoordinatorElement =
                                 delayedElements.declareEnterConditionAsElement(
                                         SimpleConditions.uiThreadConditionWithResult(
@@ -114,7 +135,7 @@ public class SettingsFacility<FragmentT extends ChromeBaseSettingsFragment>
                                         searchCoordinatorElement,
                                         SettingsSearchCoordinator.FS_SETTINGS));
                     } else {
-                        delayedElements.declareNoView(withId(R.id.search_box));
+                        delayedElements.declareNoView(searchBoxMatcher);
                     }
                 });
     }

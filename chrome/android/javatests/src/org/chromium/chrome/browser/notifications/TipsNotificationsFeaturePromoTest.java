@@ -43,7 +43,6 @@ import org.chromium.chrome.browser.browserservices.intents.WebappConstants;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.lens.LensController;
 import org.chromium.chrome.browser.safe_browsing.settings.SafeBrowsingSettingsFragment;
-import org.chromium.chrome.browser.settings.SettingsInTab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tips.TipsNotificationsFeatureType;
 import org.chromium.chrome.browser.toolbar.settings.AddressBarSettingsFragment;
@@ -129,9 +128,6 @@ public class TipsNotificationsFeaturePromoTest {
     @Test
     @MediumTest
     public void testESBBottomSheetMainPageAccept() {
-        // TODO(crbug.com/574047415): Remove once Public Transit can model Settings opening in a tab
-        // from a bottom sheet (the NTP's url bar and the sheet container stay displayed).
-        SettingsInTab.setShouldOpenSettingsInTabForTesting(false);
         @TipsNotificationsFeatureType
         int featureType = TipsNotificationsFeatureType.ENHANCED_SAFE_BROWSING;
 
@@ -159,7 +155,7 @@ public class TipsNotificationsFeaturePromoTest {
 
         // Return to a PageStation for InitialStateRule to reset properly.
         safeBrowsingSettings
-                .pressBackTo()
+                .closeTo()
                 .arriveAt(RegularNewTabPageStation.newBuilder().initFrom(openedNtp).build());
     }
 
@@ -167,9 +163,6 @@ public class TipsNotificationsFeaturePromoTest {
     @MediumTest
     @Feature({"RenderTest"})
     public void testESBBottomSheetDetailPageAccept() throws IOException {
-        // TODO(crbug.com/574047415): Remove once Public Transit can model Settings opening in a tab
-        // from a bottom sheet (the NTP's url bar and the sheet container stay displayed).
-        SettingsInTab.setShouldOpenSettingsInTabForTesting(false);
         @TipsNotificationsFeatureType
         int featureType = TipsNotificationsFeatureType.ENHANCED_SAFE_BROWSING;
         List<Integer> detailPageStepsRes =
@@ -209,7 +202,7 @@ public class TipsNotificationsFeaturePromoTest {
 
         // Return to a PageStation for InitialStateRule to reset properly.
         safeBrowsingSettings
-                .pressBackTo()
+                .closeTo()
                 .arriveAt(RegularNewTabPageStation.newBuilder().initFrom(openedNtp).build());
     }
 
@@ -377,10 +370,10 @@ public class TipsNotificationsFeaturePromoTest {
 
     @Test
     @MediumTest
+    // Bottom omnibox (and the chrome://settings/addressBar route) is unavailable on non-foldable
+    // tablets.
+    @Restriction(DeviceFormFactor.PHONE)
     public void testBottomOmniboxBottomSheetMainPageAccept() {
-        // TODO(crbug.com/574047415): Remove once Public Transit can model Settings opening in a tab
-        // from a bottom sheet (the NTP's url bar and the sheet container stay displayed).
-        SettingsInTab.setShouldOpenSettingsInTabForTesting(false);
         @TipsNotificationsFeatureType int featureType = TipsNotificationsFeatureType.BOTTOM_OMNIBOX;
 
         // Check that clicking the settings button on the main page opens the bottom omnibox page.
@@ -410,17 +403,17 @@ public class TipsNotificationsFeaturePromoTest {
 
         // Return to a PageStation for InitialStateRule to reset properly.
         bottomOmniboxSettings
-                .pressBackTo()
+                .closeTo()
                 .arriveAt(RegularNewTabPageStation.newBuilder().initFrom(openedNtp).build());
     }
 
     @Test
     @MediumTest
     @Feature({"RenderTest"})
+    // Bottom omnibox (and the chrome://settings/addressBar route) is unavailable on non-foldable
+    // tablets.
+    @Restriction(DeviceFormFactor.PHONE)
     public void testBottomOmniboxBottomSheetDetailPageAccept() throws IOException {
-        // TODO(crbug.com/574047415): Remove once Public Transit can model Settings opening in a tab
-        // from a bottom sheet (the NTP's url bar and the sheet container stay displayed).
-        SettingsInTab.setShouldOpenSettingsInTabForTesting(false);
         @TipsNotificationsFeatureType int featureType = TipsNotificationsFeatureType.BOTTOM_OMNIBOX;
         List<Integer> detailPageStepsRes =
                 List.of(
@@ -461,7 +454,7 @@ public class TipsNotificationsFeaturePromoTest {
 
         // Return to a PageStation for InitialStateRule to reset properly.
         bottomOmniboxSettings
-                .pressBackTo()
+                .closeTo()
                 .arriveAt(RegularNewTabPageStation.newBuilder().initFrom(openedNtp).build());
     }
 

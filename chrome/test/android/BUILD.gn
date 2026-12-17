@@ -241,6 +241,7 @@ android_library("chrome_java_transit") {
     "javatests/src/org/chromium/chrome/test/transit/settings/PreferenceFacility.java",
     "javatests/src/org/chromium/chrome/test/transit/settings/SettingsActivityPublicTransitEntryPoints.java",
     "javatests/src/org/chromium/chrome/test/transit/settings/SettingsFacility.java",
+    "javatests/src/org/chromium/chrome/test/transit/settings/SettingsPageStation.java",
     "javatests/src/org/chromium/chrome/test/transit/settings/SettingsSearchFacility.java",
     "javatests/src/org/chromium/chrome/test/transit/settings/SettingsSearchResultFacility.java",
     "javatests/src/org/chromium/chrome/test/transit/settings/SettingsSearchStateCondition.java",

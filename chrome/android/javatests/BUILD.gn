@@ -1014,7 +1014,6 @@ android_library("chrome_test_java_org.chromium.chrome.browser.metrics") {
   deps = [
     ":chrome_test_java_helper",
     "//chrome/browser/android/metrics:base_java",
-    "//chrome/browser/settings:settings_in_tab_java",
   ]
 }
 

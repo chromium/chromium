@@ -55,6 +55,10 @@ public class SettingsActivityPublicTransitEntryPoints {
         sentinel.setAsEntryPoint();
 
         SettingsFacility<MainSettings> settings = new SettingsFacility<>(MainSettings.class);
+        SettingsStation station =
+                mSettingsTestRule != null
+                        ? new SettingsStation()
+                        : new SettingsStation(SettingsActivity.class);
         sentinel.runTo(
                         () -> {
                             if (mSettingsTestRule != null) {
@@ -63,7 +67,7 @@ public class SettingsActivityPublicTransitEntryPoints {
                                 mSettingsActivityTestRule.startSettingsActivity();
                             }
                         })
-                .arriveAt(new SettingsStation(), settings);
+                .arriveAt(station, settings);
         return settings;
     }
 

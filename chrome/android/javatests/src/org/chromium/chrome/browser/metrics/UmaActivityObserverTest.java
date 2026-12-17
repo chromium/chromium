@@ -35,12 +35,11 @@ import org.chromium.chrome.browser.customtabs.CustomTabsIntentTestUtils;
 import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
-import org.chromium.chrome.browser.settings.SettingsInTab;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
-import org.chromium.chrome.test.transit.ChromeTriggers;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.transit.settings.SettingsPageStation;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.test.util.DeviceRestriction;
 
@@ -167,8 +166,6 @@ public class UmaActivityObserverTest {
     @Test
     @LargeTest
     public void testSessionPreservedInSettings() throws Exception {
-        // When settings are shown in a tab, the settings "activity" is the tabbed activity itself.
-        boolean settingsInTab = SettingsInTab.shouldOpenSettingsInTab();
         WebPageStation pageInFirstWindow = mCtaTestRule.startOnBlankPage();
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
@@ -178,9 +175,11 @@ public class UmaActivityObserverTest {
         mInOrder.verify(mUmaSessionStatsJniSpy, Mockito.times(1)).umaResumeSession();
         mInOrder.verify(mUmaSessionStatsJniSpy, Mockito.times(0)).umaEndSession();
 
-        // Open settings, preserving the session.
+        // Open settings, preserving the session. When settings are shown in a tab, the settings
+        // "activity" is the tabbed activity itself.
         Station<?> settingsStation =
                 pageInFirstWindow.openRegularTabAppMenu().openSettings().getHostStation();
+        boolean settingsInTab = settingsStation instanceof SettingsPageStation;
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     Assert.assertEquals(
@@ -222,9 +221,8 @@ public class UmaActivityObserverTest {
         mInOrder.verify(mUmaSessionStatsJniSpy, Mockito.times(0)).umaEndSession();
 
         // Close settings and return to Tabbed activity.
-        if (settingsInTab) {
-            ChromeTriggers.closeCurrentTabTo(settingsStation, mCtaTestRule.getActivity())
-                    .arriveAt(WebPageStation.newBuilder().initFrom(pageInFirstWindow).build());
+        if (settingsStation instanceof SettingsPageStation settingsPage) {
+            settingsPage.closeCurrentTabFast(WebPageStation.newBuilder());
         } else {
             settingsStation.getActivity().finish();
         }
