@@ -9,7 +9,6 @@ source_set("coordinator") {
     "composebox_navigation_mediator.h",
     "composebox_navigation_mediator.mm",
   ]
-  public_deps = [ ":availability" ]
   deps = [
     ":aim_deps",
     ":clipboard_deps",
@@ -37,17 +36,6 @@ source_set("coordinator") {
   frameworks = [ "PDFKit.framework" ]
 }
 
-source_set("availability") {
-  sources = [
-    "composebox_availability.h",
-    "composebox_availability.mm",
-  ]
-  deps = [
-    "//ios/chrome/browser/shared/model/browser",
-    "//ios/chrome/browser/shared/public/commands",
-  ]
-}
-
 source_set("input_plate") {
   sources = [
     "composebox_cobrowse_omnibox_client.h",
@@ -67,7 +55,6 @@ source_set("input_plate") {
     "composebox_url_loader.h",
   ]
   public_deps = [
-    ":availability",
     ":constants",
     "//third_party/omnibox_proto",
   ]

@@ -58,7 +58,6 @@
 #import "ios/chrome/browser/browser_view/model/browser_view_visibility_notifier_browser_agent.h"
 #import "ios/chrome/browser/browser_view/public/browser_view_visibility_state.h"
 #import "ios/chrome/browser/bubble/ui_bundled/bubble_view_controller_presenter.h"
-#import "ios/chrome/browser/composebox/coordinator/composebox_availability.h"
 #import "ios/chrome/browser/composebox/coordinator/composebox_input_state_manager.h"
 #import "ios/chrome/browser/composebox/menu/coordinator/composebox_menu_coordinator.h"
 #import "ios/chrome/browser/composebox/model/ios_contextual_search_service_factory.h"
@@ -2022,7 +2021,9 @@
     ComposeboxFocusParams* params = [[ComposeboxFocusParams alloc]
         initWithEntrypoint:ComposeboxEntrypoint::kNTPAIMButton];
 
-    ShowComposebox(self.browser, params);
+    id<BrowserCoordinatorCommands> handler = HandlerForProtocol(
+        self.browser->GetCommandDispatcher(), BrowserCoordinatorCommands);
+    [handler showComposeboxWithParams:params];
     return;
   }
 
@@ -2526,7 +2527,9 @@
                modelMode:omnibox::ModelMode::MODEL_MODE_UNSPECIFIED
           attachmentList:attachments];
 
-  ShowComposebox(self.browser, params);
+  id<BrowserCoordinatorCommands> handler = HandlerForProtocol(
+      self.browser->GetCommandDispatcher(), BrowserCoordinatorCommands);
+  [handler showComposeboxWithParams:params];
 }
 
 // Disables the Magic Stack and Discover feed and presents an undo snackbar.
@@ -2644,7 +2647,9 @@
   if ([self canFocusComposeboxForAIM]) {
     ComposeboxFocusParams* params = [[ComposeboxFocusParams alloc]
         initWithEntrypoint:ComposeboxEntrypoint::kNTPImageGenerationButton];
-    ShowComposebox(self.browser, params);
+    id<BrowserCoordinatorCommands> handler = HandlerForProtocol(
+        self.browser->GetCommandDispatcher(), BrowserCoordinatorCommands);
+    [handler showComposeboxWithParams:params];
   }
 }
 
