@@ -19,11 +19,13 @@
   grid-template-rows: minmax(0, 1fr);
   height: 100%;
   overflow: hidden;
-  /* The element switches this between the folded rail's width and the
-   * expanded width (see setHostWidth_()). Transitioning the host lets the rest
-   * of the NTP slide in sync with the rail. Until the first width is known the
-   * host sizes to its content. */
-  width: var(--cr-left-hand-side-width, fit-content);
+  /* Transitioning the host between concrete widths lets the rest of the NTP
+   * slide in sync with the rail. */
+  width: var(--lhs-folded-rail-width);
+}
+
+:host([is-expanded_]) {
+  width: var(--cr-left-hand-side-expanded-width);
 }
 
 /* Shared with #folded (<cr-threads-rail>) and #brandmark (<ntp-lhs-brandmark>)

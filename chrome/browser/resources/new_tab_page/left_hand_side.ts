@@ -238,8 +238,6 @@ export class LeftHandSideElement extends CrLitElement {
       loadTimeData.getInteger('threadsRailLoadTimeoutMs') :
       0;
   private eventTracker_: EventTracker = new EventTracker();
-  // Width of the folded rail, measured once it has rendered.
-  private collapsedWidth_: number = 0;
   private preloadTimerId_: number|null = null;
   // Times out the ghost loader after threadsRailLoadTimeoutMs_ when > 0.
   // Running only while the ghost loader is the primary view.
@@ -313,11 +311,6 @@ export class LeftHandSideElement extends CrLitElement {
     this.hadFocusBeforeUpdate_ = this.shadowRoot.activeElement !== null;
   }
 
-  override firstUpdated(changedProperties: PropertyValues<this>) {
-    super.firstUpdated(changedProperties);
-    this.collapsedWidth_ = this.$.folded.offsetWidth;
-  }
-
   override updated(changedProperties: PropertyValues<this>) {
     super.updated(changedProperties);
     const changedPrivateProperties =
@@ -344,10 +337,10 @@ export class LeftHandSideElement extends CrLitElement {
         }
       }
     }
-    if (changedPrivateProperties.has('isExpanded_') ||
-        changedPrivateProperties.has('expandedWidth_')) {
-      this.setHostWidth_(
-          this.isExpanded_ ? this.expandedWidth_ : this.collapsedWidth_);
+    if (changedPrivateProperties.has('expandedWidth_')) {
+      this.style.setProperty(
+          '--cr-left-hand-side-expanded-width',
+          `${Math.round(this.expandedWidth_)}px`);
     }
     if (changedPrivateProperties.has('view_') &&
         (changedPrivateProperties.get('view_') === LhsView.FOLDED ||
@@ -368,11 +361,6 @@ export class LeftHandSideElement extends CrLitElement {
       return LhsView.ERROR;
     }
     return this.isExpandedReady_ ? LhsView.EXPANDED : LhsView.GHOST_LOADER;
-  }
-
-  private setHostWidth_(width: number) {
-    this.style.setProperty(
-        '--cr-left-hand-side-width', `${Math.round(width)}px`);
   }
 
   // Returns the expanded LHS iframe, or null while it is not in the DOM. It is
