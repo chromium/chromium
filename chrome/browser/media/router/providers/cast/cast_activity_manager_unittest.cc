@@ -24,6 +24,7 @@
 #include "base/values.h"
 #include "chrome/browser/media/router/media_router_feature.h"
 #include "chrome/browser/media/router/providers/cast/cast_activity_test_base.h"
+#include "chrome/browser/media/router/providers/cast/cast_media_route_provider_metrics.h"
 #include "chrome/browser/media/router/providers/cast/cast_session_client.h"
 #include "chrome/browser/media/router/providers/cast/mirroring_activity.h"
 #include "chrome/browser/media/router/providers/cast/mock_app_activity.h"
@@ -1471,6 +1472,7 @@ class CastActivityManagerMirroringToFlingingTest
 
 TEST_F(CastActivityManagerMirroringToFlingingTest,
        AutoJoinWhileMirroringAllowedLaunchesCastApp) {
+  base::HistogramTester histogram_tester;
   SetDefaultCastApp(kAppId1, origin_);
   LaunchNonSdkMirroringSession(MainFrameTreeNodeId());
   ASSERT_TRUE(mirroring_activity_);
@@ -1526,12 +1528,78 @@ TEST_F(CastActivityManagerMirroringToFlingingTest,
   EXPECT_EQ(mojom::RouteRequestResultCode::OK, result.result_code);
   ASSERT_TRUE(result.route);
   EXPECT_EQ(kAppId1, app_activity_->app_id());
+  histogram_tester.ExpectUniqueSample(
+      kHistogramCastMirroringToFlingingAutoJoinAttempt,
+      MirroringToFlingingAutoJoinAttempt::kAllowed, 1);
+  histogram_tester.ExpectUniqueSample(
+      kHistogramCastMirroringToFlingingLaunchResult,
+      mojom::RouteRequestResultCode::OK, 1);
+  testing::Mock::VerifyAndClearExpectations(mirroring_activity_);
+  testing::Mock::VerifyAndClearExpectations(&message_handler_);
+}
+
+TEST_F(CastActivityManagerMirroringToFlingingTest,
+       AutoJoinWhileMirroringLaunchFailureRecordsHistogram) {
+  base::HistogramTester histogram_tester;
+  SetDefaultCastApp(kAppId1, origin_);
+  LaunchNonSdkMirroringSession(MainFrameTreeNodeId());
+  ASSERT_TRUE(mirroring_activity_);
+  ASSERT_TRUE(route_);
+  app_activity_callback_ = base::DoNothing();
+
+  ExpectMirroringActivityStoppedTimes(1);
+  EXPECT_CALL(mock_router_, OnRoutesUpdated).Times(testing::AtLeast(1));
+  base::RunLoop launch_run_loop;
+  EXPECT_CALL(message_handler_,
+              LaunchSession(kChannelId, kAppId1, kDefaultLaunchTimeout,
+                            testing::ElementsAre("WEB"), _, _))
+      .WillOnce(WithArg<5>([this, &launch_run_loop](auto callback) {
+        launch_session_callback_ = std::move(callback);
+        launch_run_loop.Quit();
+      }));
+
+  auto source = CastMediaSource::FromMediaSourceId(
+      MakeJoinSourceId(kAppId1, kClientId2, "page_scoped"));
+  ASSERT_TRUE(source);
+  JoinResult result;
+  bool called = false;
+  base::RunLoop result_run_loop;
+  manager_->JoinSession(*source, kAutoJoinPresentationId, origin_,
+                        MainFrameTreeNodeId(),
+                        base::BindLambdaForTesting(
+                            [&](const std::optional<MediaRoute>& route,
+                                mojom::RoutePresentationConnectionPtr,
+                                const std::optional<std::string>& error_message,
+                                mojom::RouteRequestResultCode result_code) {
+                              called = true;
+                              result.route = route;
+                              result.error_message = error_message;
+                              result.result_code = result_code;
+                              result_run_loop.Quit();
+                            }));
+  launch_run_loop.Run();
+  ASSERT_TRUE(launch_session_callback_);
+
+  cast_channel::LaunchSessionResponse response;
+  response.result = cast_channel::LaunchSessionResponse::Result::kTimedOut;
+  std::move(launch_session_callback_).Run(std::move(response), nullptr);
+  result_run_loop.Run();
+
+  EXPECT_TRUE(called);
+  EXPECT_EQ(mojom::RouteRequestResultCode::TIMED_OUT, result.result_code);
+  histogram_tester.ExpectUniqueSample(
+      kHistogramCastMirroringToFlingingAutoJoinAttempt,
+      MirroringToFlingingAutoJoinAttempt::kAllowed, 1);
+  histogram_tester.ExpectUniqueSample(
+      kHistogramCastMirroringToFlingingLaunchResult,
+      mojom::RouteRequestResultCode::TIMED_OUT, 1);
   testing::Mock::VerifyAndClearExpectations(mirroring_activity_);
   testing::Mock::VerifyAndClearExpectations(&message_handler_);
 }
 
 TEST_F(CastActivityManagerMirroringToFlingingTest,
        AutoJoinWhileMirroringMissingDefaultRequestDoesNotLaunch) {
+  base::HistogramTester histogram_tester;
   LaunchNonSdkMirroringSession(MainFrameTreeNodeId());
   ASSERT_TRUE(mirroring_activity_);
   ASSERT_TRUE(route_);
@@ -1547,12 +1615,18 @@ TEST_F(CastActivityManagerMirroringToFlingingTest,
   EXPECT_EQ(mojom::RouteRequestResultCode::ROUTE_NOT_FOUND, result.result_code);
   EXPECT_FALSE(result.route);
   EXPECT_TRUE(manager_->GetRoute(mirroring_route_id));
+  histogram_tester.ExpectUniqueSample(
+      kHistogramCastMirroringToFlingingAutoJoinAttempt,
+      MirroringToFlingingAutoJoinAttempt::kBlockedDefaultRequestMismatch, 1);
+  histogram_tester.ExpectTotalCount(
+      kHistogramCastMirroringToFlingingLaunchResult, 0);
   testing::Mock::VerifyAndClearExpectations(mirroring_activity_);
   testing::Mock::VerifyAndClearExpectations(&message_handler_);
 }
 
 TEST_F(CastActivityManagerMirroringToFlingingTest,
        AutoJoinWhileMirroringMismatchedAppIdDoesNotLaunch) {
+  base::HistogramTester histogram_tester;
   SetDefaultCastApp(kAppId1, origin_);
   LaunchNonSdkMirroringSession(MainFrameTreeNodeId());
   ASSERT_TRUE(mirroring_activity_);
@@ -1569,12 +1643,18 @@ TEST_F(CastActivityManagerMirroringToFlingingTest,
   EXPECT_EQ(mojom::RouteRequestResultCode::ROUTE_NOT_FOUND, result.result_code);
   EXPECT_FALSE(result.route);
   EXPECT_TRUE(manager_->GetRoute(mirroring_route_id));
+  histogram_tester.ExpectUniqueSample(
+      kHistogramCastMirroringToFlingingAutoJoinAttempt,
+      MirroringToFlingingAutoJoinAttempt::kBlockedDefaultRequestMismatch, 1);
+  histogram_tester.ExpectTotalCount(
+      kHistogramCastMirroringToFlingingLaunchResult, 0);
   testing::Mock::VerifyAndClearExpectations(mirroring_activity_);
   testing::Mock::VerifyAndClearExpectations(&message_handler_);
 }
 
 TEST_F(CastActivityManagerMirroringToFlingingTest,
        AutoJoinWhileMirroringCrossOriginDoesNotLaunch) {
+  base::HistogramTester histogram_tester;
   SetDefaultCastApp(kAppId1, origin_);
   LaunchNonSdkMirroringSession(MainFrameTreeNodeId());
   ASSERT_TRUE(mirroring_activity_);
@@ -1591,12 +1671,18 @@ TEST_F(CastActivityManagerMirroringToFlingingTest,
   EXPECT_EQ(mojom::RouteRequestResultCode::ROUTE_NOT_FOUND, result.result_code);
   EXPECT_FALSE(result.route);
   EXPECT_TRUE(manager_->GetRoute(mirroring_route_id));
+  histogram_tester.ExpectUniqueSample(
+      kHistogramCastMirroringToFlingingAutoJoinAttempt,
+      MirroringToFlingingAutoJoinAttempt::kBlockedDefaultRequestMismatch, 1);
+  histogram_tester.ExpectTotalCount(
+      kHistogramCastMirroringToFlingingLaunchResult, 0);
   testing::Mock::VerifyAndClearExpectations(mirroring_activity_);
   testing::Mock::VerifyAndClearExpectations(&message_handler_);
 }
 
 TEST_F(CastActivityManagerMirroringToFlingingTest,
        AutoJoinWhileMirroringRejectsSubframeTreeNodeId) {
+  base::HistogramTester histogram_tester;
   SetDefaultCastApp(kAppId1, origin_);
   LaunchNonSdkMirroringSession(MainFrameTreeNodeId());
   ASSERT_TRUE(mirroring_activity_);
@@ -1618,12 +1704,17 @@ TEST_F(CastActivityManagerMirroringToFlingingTest,
   EXPECT_EQ(mojom::RouteRequestResultCode::ROUTE_NOT_FOUND, result.result_code);
   EXPECT_FALSE(result.route);
   EXPECT_TRUE(manager_->GetRoute(mirroring_route_id));
+  histogram_tester.ExpectTotalCount(
+      kHistogramCastMirroringToFlingingAutoJoinAttempt, 0);
+  histogram_tester.ExpectTotalCount(
+      kHistogramCastMirroringToFlingingLaunchResult, 0);
   testing::Mock::VerifyAndClearExpectations(mirroring_activity_);
   testing::Mock::VerifyAndClearExpectations(&message_handler_);
 }
 
 TEST_F(CastActivityManagerMirroringToFlingingTest,
        AutoJoinWhileMirroringRejectsNonCastUrl) {
+  base::HistogramTester histogram_tester;
   SetDefaultCastApp(kAppId1, origin_);
   LaunchNonSdkMirroringSession(MainFrameTreeNodeId());
   ASSERT_TRUE(mirroring_activity_);
@@ -1640,12 +1731,18 @@ TEST_F(CastActivityManagerMirroringToFlingingTest,
   EXPECT_EQ(mojom::RouteRequestResultCode::ROUTE_NOT_FOUND, result.result_code);
   EXPECT_FALSE(result.route);
   EXPECT_TRUE(manager_->GetRoute(mirroring_route_id));
+  histogram_tester.ExpectUniqueSample(
+      kHistogramCastMirroringToFlingingAutoJoinAttempt,
+      MirroringToFlingingAutoJoinAttempt::kBlockedInvalidSource, 1);
+  histogram_tester.ExpectTotalCount(
+      kHistogramCastMirroringToFlingingLaunchResult, 0);
   testing::Mock::VerifyAndClearExpectations(mirroring_activity_);
   testing::Mock::VerifyAndClearExpectations(&message_handler_);
 }
 
 TEST_F(CastActivityManagerMirroringToFlingingTest,
        AutoJoinWhileMirroringRejectsStreamingApp) {
+  base::HistogramTester histogram_tester;
   SetDefaultCastApp(kAppId1, origin_);
   LaunchNonSdkMirroringSession(MainFrameTreeNodeId());
   ASSERT_TRUE(mirroring_activity_);
@@ -1662,12 +1759,18 @@ TEST_F(CastActivityManagerMirroringToFlingingTest,
   EXPECT_EQ(mojom::RouteRequestResultCode::ROUTE_NOT_FOUND, result.result_code);
   EXPECT_FALSE(result.route);
   EXPECT_TRUE(manager_->GetRoute(mirroring_route_id));
+  histogram_tester.ExpectUniqueSample(
+      kHistogramCastMirroringToFlingingAutoJoinAttempt,
+      MirroringToFlingingAutoJoinAttempt::kBlockedInvalidSource, 1);
+  histogram_tester.ExpectTotalCount(
+      kHistogramCastMirroringToFlingingLaunchResult, 0);
   testing::Mock::VerifyAndClearExpectations(mirroring_activity_);
   testing::Mock::VerifyAndClearExpectations(&message_handler_);
 }
 
 TEST_F(CastActivityManagerMirroringToFlingingTest,
        AutoJoinWhileMirroringRejectsCastThisTabPolicy) {
+  base::HistogramTester histogram_tester;
   SetDefaultCastApp(kAppId1, origin_);
   LaunchNonSdkMirroringSession(MainFrameTreeNodeId());
   ASSERT_TRUE(mirroring_activity_);
@@ -1685,12 +1788,18 @@ TEST_F(CastActivityManagerMirroringToFlingingTest,
   EXPECT_EQ(mojom::RouteRequestResultCode::ROUTE_NOT_FOUND, result.result_code);
   EXPECT_FALSE(result.route);
   EXPECT_TRUE(manager_->GetRoute(mirroring_route_id));
+  histogram_tester.ExpectUniqueSample(
+      kHistogramCastMirroringToFlingingAutoJoinAttempt,
+      MirroringToFlingingAutoJoinAttempt::kBlockedCastThisTabPolicy, 1);
+  histogram_tester.ExpectTotalCount(
+      kHistogramCastMirroringToFlingingLaunchResult, 0);
   testing::Mock::VerifyAndClearExpectations(mirroring_activity_);
   testing::Mock::VerifyAndClearExpectations(&message_handler_);
 }
 
 TEST_F(CastActivityManagerMirroringToFlingingTest,
        AutoJoinWhileMirroringReturnsNotFoundIfMirroringStopsBeforeCheck) {
+  base::HistogramTester histogram_tester;
   SetDefaultCastApp(kAppId1, origin_);
   LaunchNonSdkMirroringSession(MainFrameTreeNodeId());
   ASSERT_TRUE(mirroring_activity_);
@@ -1723,6 +1832,11 @@ TEST_F(CastActivityManagerMirroringToFlingingTest,
 
   EXPECT_EQ(mojom::RouteRequestResultCode::ROUTE_NOT_FOUND, result.result_code);
   EXPECT_FALSE(result.route);
+  histogram_tester.ExpectUniqueSample(
+      kHistogramCastMirroringToFlingingAutoJoinAttempt,
+      MirroringToFlingingAutoJoinAttempt::kMirroringStoppedBeforeCheck, 1);
+  histogram_tester.ExpectTotalCount(
+      kHistogramCastMirroringToFlingingLaunchResult, 0);
   testing::Mock::VerifyAndClearExpectations(&message_handler_);
 }
 

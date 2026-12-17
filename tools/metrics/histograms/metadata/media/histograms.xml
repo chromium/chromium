@@ -10431,6 +10431,32 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="MediaRouter.Cast.MirroringToFlinging.AutoJoinAttempt"
+    enum="MediaRouterCastMirroringToFlingingAutoJoinAttempt"
+    expires_after="2027-08-01">
+  <owner>mfoltz@chromium.org</owner>
+  <owner>openscreen-eng@google.com</owner>
+  <summary>
+    Records the outcome of an auto-join request (a page calling
+    PresentationRequest.reconnect('auto-join')) that matched an active Cast
+    tab-mirroring session on the same tab and did not join an existing Cast app
+    session. Recorded in CastActivityManager when the request is either launched
+    as a Cast app session (mirroring-to-flinging) or rejected.
+  </summary>
+</histogram>
+
+<histogram name="MediaRouter.Cast.MirroringToFlinging.LaunchResult"
+    enum="MediaRouteProviderResult" expires_after="2027-08-01">
+  <owner>mfoltz@chromium.org</owner>
+  <owner>openscreen-eng@google.com</owner>
+  <summary>
+    Records the RouteRequestResultCode of launching a Cast receiver application
+    triggered by a mirroring-to-flinging auto-join transition. Recorded when
+    CastActivityManager::LaunchSession() invokes its completion callback for a
+    session initiated from JoinSession().
+  </summary>
+</histogram>
+
 <histogram name="MediaRouter.CastStreaming.Session.Launch" units="ms"
     expires_after="2027-08-01">
   <owner>jophba@chromium.org</owner>

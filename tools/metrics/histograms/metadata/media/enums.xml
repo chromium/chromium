@@ -2145,6 +2145,18 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//components/media_router/common/discovery/media_sink_internal.h:MediaRouterCastDiscoveryType) -->
 
+<!-- LINT.IfChange(MediaRouterCastMirroringToFlingingAutoJoinAttempt) -->
+
+<enum name="MediaRouterCastMirroringToFlingingAutoJoinAttempt">
+  <int value="0" label="Allowed"/>
+  <int value="1" label="Blocked: Invalid source"/>
+  <int value="2" label="Blocked: Default presentation request mismatch"/>
+  <int value="3" label="Blocked: defaultActionPolicy is cast_this_tab"/>
+  <int value="4" label="Mirroring stopped before check completed"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/media/router/providers/cast/cast_media_route_provider_metrics.h:MirroringToFlingingAutoJoinAttempt) -->
+
 <enum name="MediaRouterCastSinkSource">
   <int value="0" label="NetworkCache"/>
   <int value="1" label="mDNS"/>

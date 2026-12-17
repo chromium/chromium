@@ -41,4 +41,16 @@ void RecordCreateRouteSinkDiscoveryType(CastDiscoveryType discovery_type) {
                                 discovery_type);
 }
 
+void RecordMirroringToFlingingAutoJoinAttempt(
+    MirroringToFlingingAutoJoinAttempt attempt) {
+  base::UmaHistogramEnumeration(
+      kHistogramCastMirroringToFlingingAutoJoinAttempt, attempt);
+}
+
+void RecordMirroringToFlingingLaunchResult(
+    mojom::RouteRequestResultCode result_code) {
+  base::UmaHistogramEnumeration(kHistogramCastMirroringToFlingingLaunchResult,
+                                result_code);
+}
+
 }  // namespace media_router

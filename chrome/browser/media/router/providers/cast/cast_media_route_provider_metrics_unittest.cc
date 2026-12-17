@@ -74,4 +74,48 @@ TEST(CastMediaRouteProviderMetricsTest, RecordCreateRouteSinkDiscoveryType) {
                            CastDiscoveryType::kAccessCodeRememberedDevice, 1);
 }
 
+TEST(CastMediaRouteProviderMetricsTest,
+     RecordMirroringToFlingingAutoJoinAttempt) {
+  base::HistogramTester tester;
+
+  RecordMirroringToFlingingAutoJoinAttempt(
+      MirroringToFlingingAutoJoinAttempt::kAllowed);
+  RecordMirroringToFlingingAutoJoinAttempt(
+      MirroringToFlingingAutoJoinAttempt::kBlockedInvalidSource);
+  RecordMirroringToFlingingAutoJoinAttempt(
+      MirroringToFlingingAutoJoinAttempt::kBlockedDefaultRequestMismatch);
+  RecordMirroringToFlingingAutoJoinAttempt(
+      MirroringToFlingingAutoJoinAttempt::kBlockedCastThisTabPolicy);
+  RecordMirroringToFlingingAutoJoinAttempt(
+      MirroringToFlingingAutoJoinAttempt::kMirroringStoppedBeforeCheck);
+
+  tester.ExpectBucketCount(kHistogramCastMirroringToFlingingAutoJoinAttempt,
+                           MirroringToFlingingAutoJoinAttempt::kAllowed, 1);
+  tester.ExpectBucketCount(
+      kHistogramCastMirroringToFlingingAutoJoinAttempt,
+      MirroringToFlingingAutoJoinAttempt::kBlockedInvalidSource, 1);
+  tester.ExpectBucketCount(
+      kHistogramCastMirroringToFlingingAutoJoinAttempt,
+      MirroringToFlingingAutoJoinAttempt::kBlockedDefaultRequestMismatch, 1);
+  tester.ExpectBucketCount(
+      kHistogramCastMirroringToFlingingAutoJoinAttempt,
+      MirroringToFlingingAutoJoinAttempt::kBlockedCastThisTabPolicy, 1);
+  tester.ExpectBucketCount(
+      kHistogramCastMirroringToFlingingAutoJoinAttempt,
+      MirroringToFlingingAutoJoinAttempt::kMirroringStoppedBeforeCheck, 1);
+}
+
+TEST(CastMediaRouteProviderMetricsTest, RecordMirroringToFlingingLaunchResult) {
+  base::HistogramTester tester;
+
+  RecordMirroringToFlingingLaunchResult(mojom::RouteRequestResultCode::OK);
+  RecordMirroringToFlingingLaunchResult(
+      mojom::RouteRequestResultCode::TIMED_OUT);
+
+  tester.ExpectBucketCount(kHistogramCastMirroringToFlingingLaunchResult,
+                           mojom::RouteRequestResultCode::OK, 1);
+  tester.ExpectBucketCount(kHistogramCastMirroringToFlingingLaunchResult,
+                           mojom::RouteRequestResultCode::TIMED_OUT, 1);
+}
+
 }  // namespace media_router
