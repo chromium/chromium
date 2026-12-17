@@ -58,9 +58,8 @@ AudioGlitchInfo& AudioGlitchInfo::operator+=(const AudioGlitchInfo& other) {
   return *this;
 }
 
-bool operator==(const AudioGlitchInfo& lhs, const AudioGlitchInfo& rhs) {
-  return lhs.duration == rhs.duration && lhs.count == rhs.count;
-}
+bool operator==(const AudioGlitchInfo& lhs,
+                const AudioGlitchInfo& rhs) = default;
 
 AudioGlitchInfo::Accumulator::Accumulator() = default;
 AudioGlitchInfo::Accumulator::~Accumulator() = default;

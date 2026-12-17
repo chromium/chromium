@@ -19,15 +19,7 @@ Bitrate Bitrate::ExternalRateControl() {
   return Bitrate(Mode::kExternal, 0, 0);
 }
 
-bool Bitrate::operator==(const Bitrate& right) const {
-  return (this->mode_ == right.mode_) &&
-         (this->target_bps_ == right.target_bps_) &&
-         (this->peak_bps_ == right.peak_bps_);
-}
-
-bool Bitrate::operator!=(const Bitrate& right) const {
-  return !(*this == right);
-}
+bool Bitrate::operator==(const Bitrate& right) const = default;
 
 uint32_t Bitrate::peak_bps() const {
   DCHECK_EQ(mode_ == Mode::kConstant, peak_bps_ == 0u);

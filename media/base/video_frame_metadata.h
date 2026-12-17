@@ -28,9 +28,7 @@ namespace media {
 // A container for information about effects that might be applied to a frame.
 struct EffectInfo {
   bool enabled;
-  bool operator==(const EffectInfo& other) const {
-    return enabled == other.enabled;
-  }
+  bool operator==(const EffectInfo& other) const = default;
 };
 
 // Capture-specific counter, geometry, temporal damage, and sub-capture

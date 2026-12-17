@@ -42,10 +42,8 @@ std::string VideoRotationToString(VideoRotation rotation) {
   NOTREACHED();
 }
 
-bool operator==(const struct VideoTransformation& first,
-                const struct VideoTransformation& second) {
-  return first.rotation == second.rotation && first.mirrored == second.mirrored;
-}
+bool operator==(const VideoTransformation& first,
+                const VideoTransformation& second) = default;
 
 // static
 VideoTransformation VideoTransformation::FromFFmpegDisplayMatrix(

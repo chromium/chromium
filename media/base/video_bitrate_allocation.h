@@ -74,9 +74,6 @@ class MEDIA_EXPORT VideoBitrateAllocation {
   std::string ToString() const;
 
   bool operator==(const VideoBitrateAllocation& other) const;
-  inline bool operator!=(const VideoBitrateAllocation& other) const {
-    return !(*this == other);
-  }
 
  private:
   // A bitrate representing a cached sum of the elements of |bitrates_|, for

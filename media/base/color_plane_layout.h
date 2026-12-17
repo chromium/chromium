@@ -26,7 +26,6 @@ struct MEDIA_EXPORT ColorPlaneLayout {
   ~ColorPlaneLayout();
 
   bool operator==(const ColorPlaneLayout& rhs) const;
-  bool operator!=(const ColorPlaneLayout& rhs) const;
 
   size_t stride = 0;
   size_t offset = 0;

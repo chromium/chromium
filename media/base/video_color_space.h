@@ -91,7 +91,6 @@ class MEDIA_EXPORT VideoColorSpace {
                   MatrixID matrix,
                   gfx::ColorSpace::RangeID range);
   bool operator==(const VideoColorSpace& other) const;
-  bool operator!=(const VideoColorSpace& other) const;
 
   // Returns true if all of the fields have a value other
   // than INVALID or UNSPECIFIED.

@@ -15,13 +15,7 @@ ColorPlaneLayout::ColorPlaneLayout(size_t stride, size_t offset, size_t size)
 
 ColorPlaneLayout::~ColorPlaneLayout() = default;
 
-bool ColorPlaneLayout::operator==(const ColorPlaneLayout& rhs) const {
-  return stride == rhs.stride && offset == rhs.offset && size == rhs.size;
-}
-
-bool ColorPlaneLayout::operator!=(const ColorPlaneLayout& rhs) const {
-  return !(*this == rhs);
-}
+bool ColorPlaneLayout::operator==(const ColorPlaneLayout& rhs) const = default;
 
 std::ostream& operator<<(std::ostream& ostream, const ColorPlaneLayout& plane) {
   ostream << "(" << plane.stride << ", " << plane.offset << ", " << plane.size

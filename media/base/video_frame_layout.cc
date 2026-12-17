@@ -182,16 +182,7 @@ VideoFrameLayout::VideoFrameLayout(VideoFrameLayout&&) = default;
 VideoFrameLayout& VideoFrameLayout::operator=(const VideoFrameLayout&) =
     default;
 
-bool VideoFrameLayout::operator==(const VideoFrameLayout& rhs) const {
-  return format_ == rhs.format_ && coded_size_ == rhs.coded_size_ &&
-         planes_ == rhs.planes_ && is_multi_planar_ == rhs.is_multi_planar_ &&
-         buffer_addr_align_ == rhs.buffer_addr_align_ &&
-         modifier_ == rhs.modifier_;
-}
-
-bool VideoFrameLayout::operator!=(const VideoFrameLayout& rhs) const {
-  return !(*this == rhs);
-}
+bool VideoFrameLayout::operator==(const VideoFrameLayout& rhs) const = default;
 
 bool VideoFrameLayout::FitsInContiguousBufferOfSize(size_t data_size) const {
   if (is_multi_planar_) {

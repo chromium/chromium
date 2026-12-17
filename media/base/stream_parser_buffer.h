@@ -34,12 +34,7 @@ class DecodeTimestamp {
   constexpr bool operator>(const DecodeTimestamp& rhs) const {
     return ts_ > rhs.ts_;
   }
-  constexpr bool operator==(const DecodeTimestamp& rhs) const {
-    return ts_ == rhs.ts_;
-  }
-  constexpr bool operator!=(const DecodeTimestamp& rhs) const {
-    return ts_ != rhs.ts_;
-  }
+  constexpr bool operator==(const DecodeTimestamp& rhs) const = default;
   constexpr bool operator>=(const DecodeTimestamp& rhs) const {
     return ts_ >= rhs.ts_;
   }

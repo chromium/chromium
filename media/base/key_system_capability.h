@@ -21,6 +21,9 @@ struct MEDIA_EXPORT KeySystemCapability {
   KeySystemCapability(const KeySystemCapability& other);
   ~KeySystemCapability();
 
+  friend MEDIA_EXPORT bool operator==(const KeySystemCapability& lhs,
+                                      const KeySystemCapability& rhs);
+
   CdmCapabilityOrStatus sw_cdm_capability_or_status =
       base::unexpected(CdmCapabilityQueryStatus::kUnknown);
   CdmCapabilityOrStatus hw_cdm_capability_or_status =
@@ -30,9 +33,6 @@ struct MEDIA_EXPORT KeySystemCapability {
   // progress, i.e. a later update will report its result.
   bool IsPending() const;
 };
-
-bool MEDIA_EXPORT operator==(const KeySystemCapability& lhs,
-                             const KeySystemCapability& rhs);
 
 }  // namespace media
 

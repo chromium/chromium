@@ -61,14 +61,7 @@ VideoType VideoType::FromDecoderConfig(const VideoDecoderConfig& config) {
   return {config.codec(), config.profile(), level, config.color_space_info()};
 }
 
-bool operator==(const AudioType& x, const AudioType& y) {
-  return std::tie(x.codec, x.profile, x.spatial_rendering) ==
-         std::tie(y.codec, y.profile, y.spatial_rendering);
-}
-
-bool operator!=(const AudioType& x, const AudioType& y) {
-  return !(x == y);
-}
+bool operator==(const AudioType& x, const AudioType& y) = default;
 
 bool operator<(const AudioType& x, const AudioType& y) {
   return std::tie(x.codec, x.profile, x.spatial_rendering) <

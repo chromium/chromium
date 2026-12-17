@@ -102,7 +102,6 @@ class MEDIA_EXPORT VideoFrameLayout {
   const std::vector<ColorPlaneLayout>& planes() const { return planes_; }
 
   bool operator==(const VideoFrameLayout& rhs) const;
-  bool operator!=(const VideoFrameLayout& rhs) const;
 
   // Return true when a format uses multiple backing buffers to store its
   // planes.

@@ -55,7 +55,6 @@ class MEDIA_EXPORT Bitrate {
                                  uint64_t peak_bps) = delete;
 
   bool operator==(const Bitrate& right) const;
-  bool operator!=(const Bitrate& right) const;
 
   // Accessor for |mode_|.
   constexpr Mode mode() const { return mode_; }

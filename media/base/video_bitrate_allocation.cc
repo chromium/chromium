@@ -167,8 +167,6 @@ std::string VideoBitrateAllocation::ToString() const {
 }
 
 bool VideoBitrateAllocation::operator==(
-    const VideoBitrateAllocation& other) const {
-  return sum_bitrate_ == other.sum_bitrate_ && bitrates_ == other.bitrates_;
-}
+    const VideoBitrateAllocation& other) const = default;
 
 }  // namespace media

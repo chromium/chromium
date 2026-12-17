@@ -230,13 +230,9 @@ struct MEDIA_EXPORT EmeConfig {
   // To represent an EmeConfig::Rule where the feature is not supported.
   // Internally, we represent Unsupported as std::nullopt.
   static EmeConfig::Rule UnsupportedRule() { return std::nullopt; }
-};
 
-inline bool operator==(EmeConfig const& lhs, EmeConfig const& rhs) {
-  return lhs.persistence == rhs.persistence &&
-         lhs.identifier == rhs.identifier &&
-         lhs.hw_secure_codecs == rhs.hw_secure_codecs;
-}
+  friend bool operator==(const EmeConfig& lhs, const EmeConfig& rhs) = default;
+};
 
 }  // namespace media
 

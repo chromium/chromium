@@ -264,16 +264,7 @@ VideoColorSpace::VideoColorSpace(int primaries,
                       GetMatrixID(matrix),
                       range) {}
 
-bool VideoColorSpace::operator==(const VideoColorSpace& other) const {
-  return color_space_ == other.color_space_ &&
-         primaries_unspecified_ == other.primaries_unspecified_ &&
-         transfer_unspecified_ == other.transfer_unspecified_ &&
-         matrix_unspecified_ == other.matrix_unspecified_;
-}
-
-bool VideoColorSpace::operator!=(const VideoColorSpace& other) const {
-  return !(*this == other);
-}
+bool VideoColorSpace::operator==(const VideoColorSpace& other) const = default;
 
 bool VideoColorSpace::IsSpecified() const {
   return !primaries_unspecified_ && !transfer_unspecified_ &&

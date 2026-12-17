@@ -30,14 +30,8 @@ std::optional<EncryptionPattern> EncryptionPattern::Create(
   return EncryptionPattern(crypt_byte_block, skip_byte_block);
 }
 
-bool EncryptionPattern::operator==(const EncryptionPattern& other) const {
-  return crypt_byte_block_ == other.crypt_byte_block_ &&
-         skip_byte_block_ == other.skip_byte_block_;
-}
-
-bool EncryptionPattern::operator!=(const EncryptionPattern& other) const {
-  return !operator==(other);
-}
+bool EncryptionPattern::operator==(const EncryptionPattern& other) const =
+    default;
 
 std::ostream& operator<<(std::ostream& os,
                          const EncryptionPattern& encryption_pattern) {

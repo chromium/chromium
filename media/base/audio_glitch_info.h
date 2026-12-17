@@ -27,6 +27,9 @@ struct MEDIA_EXPORT AudioGlitchInfo {
 
   AudioGlitchInfo& operator+=(const AudioGlitchInfo& other);
 
+  friend MEDIA_EXPORT bool operator==(const AudioGlitchInfo& lhs,
+                                      const AudioGlitchInfo& rhs);
+
   class MEDIA_EXPORT Accumulator;
 
   enum class Direction { kRender, kCapture, kLoopback };
@@ -49,9 +52,6 @@ struct MEDIA_EXPORT AudioGlitchInfo {
       const base::TimeDelta duration,
       const Direction direction);
 };
-
-MEDIA_EXPORT bool operator==(const AudioGlitchInfo& lhs,
-                             const AudioGlitchInfo& rhs);
 
 // Helper class used to accumulate pending AudioGlitchInfo, and reset it when
 // the accumulated info is read.

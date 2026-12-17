@@ -33,6 +33,9 @@ struct MEDIA_EXPORT VideoCodecInfo {
   VideoCodecInfo(const VideoCodecInfo& other);
   ~VideoCodecInfo();
 
+  friend MEDIA_EXPORT bool operator==(const VideoCodecInfo& lhs,
+                                      const VideoCodecInfo& rhs);
+
   // Set of VideoCodecProfiles supported. If no profiles for a
   // particular codec are specified, then it is assumed that all
   // profiles are supported by the CDM.
@@ -44,9 +47,6 @@ struct MEDIA_EXPORT VideoCodecInfo {
   // in issues for the user.
   bool supports_clear_lead = true;
 };
-
-bool MEDIA_EXPORT operator==(const VideoCodecInfo& lhs,
-                             const VideoCodecInfo& rhs);
 
 // Capabilities supported by a Content Decryption Module.
 struct MEDIA_EXPORT CdmCapability {

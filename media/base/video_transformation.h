@@ -77,10 +77,10 @@ struct MEDIA_EXPORT VideoTransformation {
   // Returns true if the video is rotated 90 or 270 degrees (i.e., orthogonal),
   // which swaps the width and height of the video frame during rendering.
   constexpr bool IsOrthogonal() const { return media::IsOrthogonal(rotation); }
-};
 
-MEDIA_EXPORT bool operator==(const struct VideoTransformation& first,
-                             const struct VideoTransformation& second);
+  friend MEDIA_EXPORT bool operator==(const VideoTransformation& first,
+                                      const VideoTransformation& second);
+};
 
 constexpr VideoTransformation kNoTransformation = VideoTransformation();
 

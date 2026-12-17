@@ -23,6 +23,8 @@ namespace media {
 struct MEDIA_EXPORT AudioType {
   static AudioType FromDecoderConfig(const AudioDecoderConfig& config);
 
+  friend MEDIA_EXPORT bool operator==(const AudioType& x, const AudioType& y);
+
   AudioCodec codec = AudioCodec::kUnknown;
   AudioCodecProfile profile = AudioCodecProfile::kUnknown;
   bool spatial_rendering = false;
@@ -40,8 +42,6 @@ struct MEDIA_EXPORT VideoType {
   std::optional<uint8_t> bit_depth;
 };
 
-MEDIA_EXPORT bool operator==(const AudioType& x, const AudioType& y);
-MEDIA_EXPORT bool operator!=(const AudioType& x, const AudioType& y);
 MEDIA_EXPORT bool operator<(const AudioType& x, const AudioType& y);
 MEDIA_EXPORT bool operator==(const VideoType& x, const VideoType& y);
 MEDIA_EXPORT bool operator!=(const VideoType& x, const VideoType& y);

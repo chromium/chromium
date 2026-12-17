@@ -26,10 +26,7 @@ VideoCodecInfo::VideoCodecInfo(const VideoCodecInfo& other) = default;
 
 VideoCodecInfo::~VideoCodecInfo() = default;
 
-bool operator==(const VideoCodecInfo& lhs, const VideoCodecInfo& rhs) {
-  return lhs.supported_profiles == rhs.supported_profiles &&
-         lhs.supports_clear_lead == rhs.supports_clear_lead;
-}
+bool operator==(const VideoCodecInfo& lhs, const VideoCodecInfo& rhs) = default;
 
 CdmCapability::CdmCapability() = default;
 

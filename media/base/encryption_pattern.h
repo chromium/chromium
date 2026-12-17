@@ -42,7 +42,6 @@ class MEDIA_EXPORT EncryptionPattern {
                                                  uint32_t skip_byte_block);
 
   bool operator==(const EncryptionPattern& other) const;
-  bool operator!=(const EncryptionPattern& other) const;
 
  private:
   EncryptionPattern(uint32_t crypt_byte_block, uint32_t skip_byte_block);

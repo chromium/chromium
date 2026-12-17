@@ -28,9 +28,6 @@ bool KeySystemCapability::IsPending() const {
 }
 
 bool operator==(const KeySystemCapability& lhs,
-                const KeySystemCapability& rhs) {
-  return lhs.sw_cdm_capability_or_status == rhs.sw_cdm_capability_or_status &&
-         lhs.hw_cdm_capability_or_status == rhs.hw_cdm_capability_or_status;
-}
+                const KeySystemCapability& rhs) = default;
 
 }  // namespace media

@@ -21,13 +21,7 @@ struct MEDIA_EXPORT MediaFormatColorSpace {
   int transfer = kUnknown;
   int range = kUnknown;
 
-  bool operator==(const MediaFormatColorSpace& other) const {
-    return standard == other.standard && transfer == other.transfer &&
-           range == other.range;
-  }
-  bool operator!=(const MediaFormatColorSpace& other) const {
-    return !(*this == other);
-  }
+  bool operator==(const MediaFormatColorSpace& other) const = default;
 
   // This will set `standard`, `transfer`, or `range` to kUnknown if there is no
   // clear translation.

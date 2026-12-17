@@ -167,6 +167,9 @@ enum class EncryptionType {
 
 template <typename DecoderType>
 struct PipelineInfo {
+  friend bool operator==(const PipelineInfo& first,
+                         const PipelineInfo& second) = default;
+
   bool is_platform_decoder = false;
   bool has_decrypting_demuxer_stream = false;
   DecoderType decoder_type = DecoderType::kUnknown;
@@ -175,22 +178,6 @@ struct PipelineInfo {
 
 using AudioPipelineInfo = PipelineInfo<AudioDecoderType>;
 using VideoPipelineInfo = PipelineInfo<VideoDecoderType>;
-
-template <typename DecoderType>
-MEDIA_EXPORT inline bool operator==(const PipelineInfo<DecoderType>& first,
-                                    const PipelineInfo<DecoderType>& second) {
-  return first.decoder_type == second.decoder_type &&
-         first.is_platform_decoder == second.is_platform_decoder &&
-         first.has_decrypting_demuxer_stream ==
-             second.has_decrypting_demuxer_stream &&
-         first.encryption_type == second.encryption_type;
-}
-
-template <typename DecoderType>
-MEDIA_EXPORT inline bool operator!=(const PipelineInfo<DecoderType>& first,
-                                    const PipelineInfo<DecoderType>& second) {
-  return !(first == second);
-}
 
 template <typename DecoderType>
 MEDIA_EXPORT inline std::ostream& operator<<(
@@ -215,6 +202,9 @@ struct MEDIA_EXPORT PipelineStatistics {
   PipelineStatistics(const PipelineStatistics& other);
   ~PipelineStatistics();
 
+  friend MEDIA_EXPORT bool operator==(const PipelineStatistics& first,
+                                      const PipelineStatistics& second);
+
   uint64_t audio_bytes_decoded = 0u;
   uint64_t video_bytes_decoded = 0u;
   uint32_t video_frames_decoded = 0u;
@@ -233,15 +223,7 @@ struct MEDIA_EXPORT PipelineStatistics {
   // need to also update the test ProtoUtilsTest::PipelineStatisticsConversion.
   AudioPipelineInfo audio_pipeline_info;
   VideoPipelineInfo video_pipeline_info;
-
-  // NOTE: always update operator== implementation in pipeline_status.cc when
-  // adding a field to this struct. Leave this comment at the end.
 };
-
-MEDIA_EXPORT bool operator==(const PipelineStatistics& first,
-                             const PipelineStatistics& second);
-MEDIA_EXPORT bool operator!=(const PipelineStatistics& first,
-                             const PipelineStatistics& second);
 
 // Used for updating pipeline statistics; the passed value should be a delta
 // of all attributes since the last update.
