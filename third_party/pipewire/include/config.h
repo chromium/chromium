@@ -97,13 +97,13 @@
 
 #define PACKAGE_NAME "PipeWire"
 
-#define PACKAGE_STRING "PipeWire 1.6.8"
+#define PACKAGE_STRING "PipeWire 1.6.12"
 
 #define PACKAGE_TARNAME "pipewire"
 
 #define PACKAGE_URL "https://pipewire.org"
 
-#define PACKAGE_VERSION "1.6.8"
+#define PACKAGE_VERSION "1.6.12"
 
 #define PA_ALSA_DATA_DIR "."
 

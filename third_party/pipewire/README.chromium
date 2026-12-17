@@ -1,14 +1,14 @@
 Name: PipeWire
 Short Name: pipewire
 URL: https://gitlab.freedesktop.org/pipewire/pipewire
-Version: 1.6.8
-Revision: b741e0c74f5436f0c925f7741140db0efd32cf4e
+Version: 1.6.12
+Revision: d3069f761fe7d6e54980d55d59de22ce8cdf6bb4
 License: MIT
 License File: LICENSE
 Security Critical: yes
 Shipped: yes
 Update Mechanism: Manual
-CPEPrefix: cpe:/a:pipewire:pipewire:1.6.8
+CPEPrefix: cpe:/a:pipewire:pipewire:1.6.12
 
 Description:
 PipeWire is a server and user space API to deal with multimedia pipelines.

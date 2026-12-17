@@ -2795,7 +2795,7 @@ deps = {
 
   'src/third_party/pipewire/src': {
       'url': Var('chromium_git') + '/external/gitlab.freedesktop.org/pipewire/pipewire.git'
-             + '@' + 'b741e0c74f5436f0c925f7741140db0efd32cf4e',
+             + '@' + 'd3069f761fe7d6e54980d55d59de22ce8cdf6bb4',
       'condition': 'checkout_linux',
   },
 

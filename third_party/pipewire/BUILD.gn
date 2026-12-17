@@ -391,6 +391,15 @@ shared_library("pipewire_module_link_factory") {
   ]
 }
 
+# Upstream flatpak-utils.h guards pw_check_flatpak() with HAVE_GLIB2 but leaves
+# static pw_check_flatpak_parse_metadata() unguarded, triggering
+# -Wunused-function when built with -Dflatpak=disabled (#undef HAVE_GLIB2).
+# Placed in a config so it is appended after no_chromium_code's -Wall.
+config("_module_access_warnings") {
+  visibility = [ ":pipewire_module_access" ]
+  cflags = [ "-Wno-unused-function" ]
+}
+
 shared_library("pipewire_module_access") {
   testonly = true
   output_name = "libpipewire-module-access"
@@ -405,6 +414,7 @@ shared_library("pipewire_module_access") {
     "//build/config/compiler:no_chromium_code",
     ":pipewire_internal_config",
     ":_module_config",
+    ":_module_access_warnings",
   ]
 
   libs = [
