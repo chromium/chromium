@@ -16,6 +16,7 @@ import "components/sync/protocol/agile_encryption_keys.proto";
 
 // Specifics for ENCRYPTED_TAB_CONTEXT_CONTAINER.
 message EncryptedTabContextContainerSpecifics {
+  // Lowercase string representation of a base::Uuid.
   optional string uuid = 1;
   // Deprecated in M161; replaced by `encryption_key`.
   optional AgileSymmetricKeySet deprecated_encryption_key = 2;
