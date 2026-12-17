@@ -13,16 +13,10 @@ _common_location_filters = [
     cq.location_filter(path_regexp = "content/test/data/gpu/.+"),
     cq.location_filter(path_regexp = "content/test/gpu/.+"),
     cq.location_filter(path_regexp = "gpu/.+"),
-    cq.location_filter(path_regexp = "media/audio/.+"),
-    cq.location_filter(path_regexp = "media/base/.+"),
-    cq.location_filter(path_regexp = "media/capture/.+"),
-    cq.location_filter(path_regexp = "media/filters/.+"),
     cq.location_filter(path_regexp = "media/gpu/.+"),
-    cq.location_filter(path_regexp = "media/mojo/.+"),
-    cq.location_filter(path_regexp = "media/renderers/.+"),
+    cq.location_filter(path_regexp = "media/parsers/.+"),
     cq.location_filter(path_regexp = "media/video/.+"),
     cq.location_filter(path_regexp = "testing/trigger_scripts/.+"),
-    cq.location_filter(path_regexp = "third_party/blink/renderer/modules/mediastream/.+"),
     cq.location_filter(path_regexp = "third_party/blink/renderer/modules/webcodecs/.+"),
     cq.location_filter(path_regexp = "third_party/blink/renderer/modules/webgl/.+"),
     cq.location_filter(path_regexp = "third_party/blink/renderer/modules/webgpu/.+"),
@@ -32,33 +26,63 @@ _common_location_filters = [
 
     # Exclusion filters.
     cq.location_filter(exclude = True, path_regexp = ".*\\.md"),
+    cq.location_filter(exclude = True, path_regexp = "media/gpu/fuzzers/.+"),
+    cq.location_filter(exclude = True, path_regexp = "media/gpu/test/.+"),
+    cq.location_filter(exclude = True, path_regexp = "media/gpu/v4l2/.+"),
 ]
 
 _android_specific_location_filters = [
     # Inclusion filters.
     cq.location_filter(path_regexp = "cc/.+"),
     cq.location_filter(path_regexp = "components/viz/.+"),
+    cq.location_filter(path_regexp = "media/base/android/java/src/org/chromium/media/MediaCodec.+"),
+    cq.location_filter(path_regexp = "media/base/android/media_codec_.+"),
     cq.location_filter(path_regexp = "services/viz/.+"),
+
+    # Exclusion filters.
+    cq.location_filter(exclude = True, path_regexp = "media/gpu/chromeos/.+"),
+    cq.location_filter(exclude = True, path_regexp = "media/gpu/mac/.+"),
+    cq.location_filter(exclude = True, path_regexp = "media/gpu/vaapi/.+"),
+    cq.location_filter(exclude = True, path_regexp = "media/gpu/windows/.+"),
 ]
 
-_linux_specific_location_filters = []
+_linux_specific_location_filters = [
+    # Exclusion filters.
+    cq.location_filter(exclude = True, path_regexp = "media/gpu/android/.+"),
+    cq.location_filter(exclude = True, path_regexp = "media/gpu/mac/.+"),
+    cq.location_filter(exclude = True, path_regexp = "media/gpu/windows/.+"),
+]
 
 _mac_specific_location_filters = [
     # Inclusion filters.
     cq.location_filter(path_regexp = "content/browser/media/capture/.+"),
     cq.location_filter(path_regexp = "services/shape_detection/.+"),
+
+    # Exclusion filters.
+    cq.location_filter(exclude = True, path_regexp = "media/gpu/android/.+"),
+    cq.location_filter(exclude = True, path_regexp = "media/gpu/chromeos/.+"),
+    cq.location_filter(exclude = True, path_regexp = "media/gpu/vaapi/.+"),
+    cq.location_filter(exclude = True, path_regexp = "media/gpu/windows/.+"),
 ]
 
 _windows_specific_location_filters = [
     # Inclusion filters.
-    cq.location_filter(path_regexp = "chrome/browser/media/.+"),
+    cq.location_filter(path_regexp = "chrome/browser/media/[^/]*(cdm|encrypted_media|media_foundation|protected_media).*"),
     cq.location_filter(path_regexp = "components/cdm/renderer/.+"),
     cq.location_filter(path_regexp = "device/vr/.+"),
-    cq.location_filter(path_regexp = "media/cdm/.+"),
+    cq.location_filter(path_regexp = "media/capture/video/win/.+"),
+    cq.location_filter(path_regexp = "media/cdm/win/.+"),
+    cq.location_filter(path_regexp = "media/renderers/win/.+"),
     cq.location_filter(path_regexp = "services/on_device_model/.+"),
     cq.location_filter(path_regexp = "services/webnn/.+"),
     cq.location_filter(path_regexp = "third_party/blink/renderer/modules/vr/.+"),
     cq.location_filter(path_regexp = "third_party/blink/renderer/modules/xr/.+"),
+
+    # Exclusion filters.
+    cq.location_filter(exclude = True, path_regexp = "media/gpu/android/.+"),
+    cq.location_filter(exclude = True, path_regexp = "media/gpu/chromeos/.+"),
+    cq.location_filter(exclude = True, path_regexp = "media/gpu/mac/.+"),
+    cq.location_filter(exclude = True, path_regexp = "media/gpu/vaapi/.+"),
 ]
 
 def _location_filter_to_sort_key(location_filter):
