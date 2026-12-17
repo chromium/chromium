@@ -23,6 +23,8 @@
 #include "chrome/browser/actor/tools/tool_delegate.h"
 #include "chrome/browser/actor/tools/tool_request_visitor_functor.h"
 #include "chrome/browser/actor/tools/tool_result.h"
+#include "chrome/browser/tab_list/constants.h"
+#include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
 #include "components/actor/core/actor_surface.h"
@@ -129,6 +131,7 @@ class OpenUrlDispatcher : public CompositeToolDispatcher {
                 target_surface =
                     ActorSurfaceHandle::From(create_tab_result->tab_handle);
                 CHECK(!target_surface.is_null());
+                self->created_surface_ = target_surface;
               }
               auto navigate = std::make_unique<NavigateToolRequest>(
                   target_surface, self->url_);
@@ -136,10 +139,50 @@ class OpenUrlDispatcher : public CompositeToolDispatcher {
               return navigate;
             },
             base::Unretained(this)),
-        base::BindOnce([](OpenUrlDispatcher* self, ToolDelegate&,
-                          const ToolResultWithLatencyInfo*)
-                           -> StepResult { return self->GetMergedResult(); },
-                       base::Unretained(this)));
+        base::BindOnce(
+            [](OpenUrlDispatcher* self, ToolDelegate& tool_delegate,
+               const ToolResultWithLatencyInfo* prev_result) -> StepResult {
+              CHECK(prev_result);
+              if (self->created_surface_.is_null() ||
+                  prev_result->tool_result.Ok() ||
+                  prev_result->tool_result.error()->code ==
+                      mojom::ActionResultCode::kNavigateCommittedErrorPage) {
+                return self->GetMergedResult();
+              }
+
+              if (tabs::TabInterface* created_tab =
+                      self->created_surface_.GetTabHandle().Get()) {
+                // Remove the temporary surface before closing so detach does
+                // not trigger `ActorTask::OnActorSurfaceWillDetach` and stop
+                // the task.
+                tool_delegate.RemoveActorSurface(self->created_surface_);
+                created_tab->Close();
+              }
+
+              if (self->target_tab_ !=
+                      OpenUrlToolRequest::TargetTab::kNewForegroundTab ||
+                  self->actor_surface_handle_.is_null()) {
+                return self->GetMergedResult();
+              }
+
+              tabs::TabInterface* originating_tab =
+                  self->actor_surface_handle_.GetTabHandle().Get();
+              if (!originating_tab || originating_tab->IsActivated()) {
+                return self->GetMergedResult();
+              }
+
+              BrowserWindowInterface* browser =
+                  originating_tab->GetBrowserWindowInterface();
+              TabListInterface* tab_list =
+                  browser ? TabListInterface::From(browser) : nullptr;
+              if (tab_list &&
+                  tab_list->GetIndexOfTab(originating_tab->GetHandle()) !=
+                      tab_list::kNoTabIndex) {
+                tab_list->ActivateTab(originating_tab->GetHandle());
+              }
+              return self->GetMergedResult();
+            },
+            base::Unretained(this)));
   }
 
  private:
@@ -157,6 +200,7 @@ class OpenUrlDispatcher : public CompositeToolDispatcher {
   const GURL url_;
   const OpenUrlToolRequest::TargetTab target_tab_;
   const bool skip_observation_delay_;
+  ActorSurfaceHandle created_surface_;
 };
 
 }  // namespace

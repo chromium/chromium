@@ -8,8 +8,10 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
+#include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_test_util.h"
+#include "chrome/browser/actor/enterprise_policy_checker.h"
 #include "chrome/browser/actor/tab_observation_strategy.h"
 #include "chrome/browser/actor/tools/open_url_tool_request.h"
 #include "chrome/browser/actor/tools/tool_request.h"
@@ -32,6 +34,9 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/device_info.h"
+#else
+#include "chrome/browser/sessions/tab_restore_service_factory.h"
+#include "components/sessions/core/tab_restore_service.h"
 #endif
 
 namespace actor {
@@ -347,6 +352,183 @@ INSTANTIATE_TEST_SUITE_P(All,
                          ActorOpenUrlToolImplicitGrantBrowserTest,
                          testing::Bool(),
                          &OpenUrlModeName);
+
+class ActorOpenUrlToolNewTabRollbackBrowserTest : public ActorToolsTest {
+ public:
+  ActorOpenUrlToolNewTabRollbackBrowserTest() {
+    scoped_feature_list_.InitAndEnableFeatureWithParameters(
+        kGlicCrossOriginNavigationGating,
+        {{kGlicConfirmNavigationToNewOrigins.name, "true"}});
+  }
+  ~ActorOpenUrlToolNewTabRollbackBrowserTest() override = default;
+
+  void SetUpOnMainThread() override {
+    ActorToolsTest::SetUpOnMainThread();
+    ASSERT_TRUE(embedded_test_server()->Start());
+    ASSERT_TRUE(embedded_https_test_server().Start());
+    StubNavigationConfirmationRequest(/*permission_granted=*/false);
+  }
+
+  std::unique_ptr<ToolRequest> MakeOpenUrlNewTabRequest(tabs::TabInterface& tab,
+                                                        const GURL& url) {
+    return std::make_unique<OpenUrlToolRequest>(
+        ActorSurfaceHandle::From(tab.GetHandle()), url,
+        OpenUrlToolRequest::TargetTab::kNewForegroundTab);
+  }
+
+ protected:
+  MockPolicyChecker policy_checker_{
+      EnterprisePolicyChecker::UrlBlockReason::kExplicitlyBlocked};
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+// When new-tab navigation is blocked by navigation gating, the temporary
+// `about:blank` tab is closed so no orphaned tab remains.
+IN_PROC_BROWSER_TEST_F(ActorOpenUrlToolNewTabRollbackBrowserTest,
+                       BlockedByGatingClosesTemporaryTab) {
+  const GURL url_start =
+      embedded_https_test_server().GetURL("foo.com", "/actor/blank.html?start");
+  const GURL url_target = embedded_https_test_server().GetURL(
+      "bar.com", "/actor/blank.html?target");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
+  const int initial_tab_count = tab_list()->GetTabCount();
+  tabs::TabInterface* source_tab = active_tab();
+
+  std::unique_ptr<ToolRequest> action =
+      MakeOpenUrlNewTabRequest(*source_tab, url_target);
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ASSERT_TRUE(result.Wait());
+
+  EXPECT_EQ(tab_list()->GetTabCount(), initial_tab_count);
+}
+
+// Rolling back the temporary tab still returns the original navigation gating
+// failure code.
+IN_PROC_BROWSER_TEST_F(ActorOpenUrlToolNewTabRollbackBrowserTest,
+                       BlockedByGatingReturnsOriginalError) {
+  const GURL url_start =
+      embedded_https_test_server().GetURL("foo.com", "/actor/blank.html?start");
+  const GURL url_target = embedded_https_test_server().GetURL(
+      "bar.com", "/actor/blank.html?target");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
+  tabs::TabInterface* source_tab = active_tab();
+
+  std::unique_ptr<ToolRequest> action =
+      MakeOpenUrlNewTabRequest(*source_tab, url_target);
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+
+  ExpectErrorResult(result,
+                    mojom::ActionResultCode::kTriggeredNavigationBlocked);
+}
+
+// When new-tab navigation is blocked by enterprise policy, the temporary
+// `about:blank` tab is closed so no orphaned tab remains.
+IN_PROC_BROWSER_TEST_F(ActorOpenUrlToolNewTabRollbackBrowserTest,
+                       BlockedByEnterprisePolicyClosesTemporaryTab) {
+  const GURL url_start = embedded_https_test_server().GetURL(
+      "example.com", "/actor/blank.html?start");
+  const GURL url_target = embedded_https_test_server().GetURL(
+      "policy-blocked.example.com", "/actor/blank.html?target");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
+  const int initial_tab_count = tab_list()->GetTabCount();
+  tabs::TabInterface* source_tab = active_tab();
+
+  TaskId policy_task_id =
+      actor_keyed_service().CreateTask(TestTaskSourceInfo(), &policy_checker_);
+  ActorTask* policy_task = actor_keyed_service().GetTask(policy_task_id);
+  ASSERT_TRUE(policy_task);
+
+  std::unique_ptr<ToolRequest> action =
+      MakeOpenUrlNewTabRequest(*source_tab, url_target);
+  ActResultFuture result;
+  policy_task->Act(ToRequestList(action), result.GetCallback());
+  ASSERT_EQ(result.Get().size(), 1u);
+  ASSERT_EQ(result.Get()[0].tool_result.deprecated_action_result()->code,
+            mojom::ActionResultCode::kActionsBlockedByEnterprisePolicy);
+
+  EXPECT_EQ(tab_list()->GetTabCount(), initial_tab_count);
+}
+
+// When new-tab navigation is invoked from a non-rightmost active tab and
+// blocked by navigation gating, focus returns to the originating active tab.
+IN_PROC_BROWSER_TEST_F(ActorOpenUrlToolNewTabRollbackBrowserTest,
+                       BlockedByGatingRestoresOriginatingTabFocus) {
+  const GURL url_start =
+      embedded_https_test_server().GetURL("foo.com", "/actor/blank.html?start");
+  const GURL url_other =
+      embedded_https_test_server().GetURL("foo.com", "/actor/blank.html?other");
+  const GURL url_target = embedded_https_test_server().GetURL(
+      "bar.com", "/actor/blank.html?target");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
+  tabs::TabInterface* source_tab = active_tab();
+
+  ASSERT_NO_FATAL_FAILURE(OpenForegroundTab(url_other));
+  ASSERT_EQ(tab_list()->GetTabCount(), 2);
+  tab_list()->ActivateTab(source_tab->GetHandle());
+  ASSERT_EQ(tab_list()->GetActiveTab(), source_tab);
+
+  std::unique_ptr<ToolRequest> action =
+      MakeOpenUrlNewTabRequest(*source_tab, url_target);
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ASSERT_TRUE(result.Wait());
+
+  EXPECT_EQ(tab_list()->GetActiveTab(), source_tab);
+}
+
+#if !BUILDFLAG(IS_ANDROID)
+// Rolling back the temporary `about:blank` tab does not add an entry to
+// `TabRestoreService`.
+IN_PROC_BROWSER_TEST_F(ActorOpenUrlToolNewTabRollbackBrowserTest,
+                       BlockedByGatingDoesNotAddTabRestoreEntry) {
+  const GURL url_start =
+      embedded_https_test_server().GetURL("foo.com", "/actor/blank.html?start");
+  const GURL url_target = embedded_https_test_server().GetURL(
+      "bar.com", "/actor/blank.html?target");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
+  tabs::TabInterface* source_tab = active_tab();
+
+  sessions::TabRestoreService* tab_restore_service =
+      TabRestoreServiceFactory::GetForProfile(GetProfile());
+  ASSERT_TRUE(tab_restore_service);
+  const size_t initial_entry_count = tab_restore_service->entries().size();
+
+  std::unique_ptr<ToolRequest> action =
+      MakeOpenUrlNewTabRequest(*source_tab, url_target);
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ASSERT_TRUE(result.Wait());
+
+  EXPECT_EQ(tab_restore_service->entries().size(), initial_entry_count);
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
+
+// When new-tab navigation is blocked by navigation gating, the rolled-back tab
+// is removed from `actor_task()` so no dangling or extra surface remains.
+IN_PROC_BROWSER_TEST_F(ActorOpenUrlToolNewTabRollbackBrowserTest,
+                       BlockedByGatingRemovesTemporaryTabFromActorTask) {
+  const GURL url_start =
+      embedded_https_test_server().GetURL("foo.com", "/actor/blank.html?start");
+  const GURL url_target = embedded_https_test_server().GetURL(
+      "bar.com", "/actor/blank.html?target");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url_start));
+  tabs::TabInterface* source_tab = active_tab();
+  const ActorSurfaceHandle source_surface =
+      ActorSurfaceHandle::From(source_tab->GetHandle());
+
+  std::unique_ptr<ToolRequest> action =
+      MakeOpenUrlNewTabRequest(*source_tab, url_target);
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ASSERT_TRUE(result.Wait());
+
+  EXPECT_EQ(actor_task().GetActorSurfaces(),
+            ActorTask::ActorSurfaceHandleSet{source_surface});
+}
 
 #if BUILDFLAG(IS_ANDROID)
 class ActorOpenUrlToolAndroidBackgroundBrowserTest : public ActorToolsTest {
