@@ -79,7 +79,19 @@ struct VideoEncoderTestParam {
   bool use_hardware_encoder;
 };
 
+// Initialized before `WithCastEnvironment` so `ScopedFeatureList` outlives
+// `TaskEnvironment` and any ThreadPool threads (including the dedicated
+// accelerator thread).
+struct ScopedCastStreamingFeatures {
+  ScopedCastStreamingFeatures()
+      : feature_list_(
+            {kCastStreamingVp8, kCastStreamingVp9, kCastStreamingAv1}) {}
+
+  base::test::ScopedFeatureList feature_list_;
+};
+
 class VideoEncoderTest : public ::testing::TestWithParam<VideoEncoderTestParam>,
+                         private ScopedCastStreamingFeatures,
                          public WithCastEnvironment {
  public:
   VideoEncoderTest(const VideoEncoderTest&) = delete;
@@ -115,12 +127,6 @@ class VideoEncoderTest : public ::testing::TestWithParam<VideoEncoderTestParam>,
       EXPECT_CALL(*mock_gpu_factories_, IsEncoderSupportKnown())
           .WillRepeatedly(testing::Return(true));
     }
-
-    // Ensure that all of the software video encoders are enabled for testing.
-    std::vector<base::test::FeatureRef> enabled_features{
-        kCastStreamingVp8, kCastStreamingVp9, kCastStreamingAv1};
-    std::vector<base::test::FeatureRef> disabled_features;
-    feature_list_.InitWithFeatures(enabled_features, disabled_features);
 
     codec_params_->codec = GetParam().codec;
     if (codec_params_->codec == VideoCodec::kUnknown) {
@@ -215,7 +221,6 @@ class VideoEncoderTest : public ::testing::TestWithParam<VideoEncoderTestParam>,
   raw_ref<VideoCodecParams> codec_params_;
   std::unique_ptr<FakeVideoEncodeAcceleratorFactory> vea_factory_;
   base::TimeTicks first_frame_time_;
-  base::test::ScopedFeatureList feature_list_;
   OperationalStatus operational_status_ =
       OperationalStatus::STATUS_UNINITIALIZED;
   std::unique_ptr<VideoEncoder> video_encoder_;
