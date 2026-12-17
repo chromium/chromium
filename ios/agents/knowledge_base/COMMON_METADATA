@@ -868,6 +868,8 @@ agentic_review {
   }
   capability_groups {
     path_expression: "ios/(?:.*/)?[^/]*\\.(?:h|mm)"
+    path_expression_exclusion: "ios/(?:.*/)?[^/]*test[^/]*\\.(?:h|mm)"
+    path_expression_exclusion: "ios/(?:.*/)?(?:test|testing)/.*"
     path_expression_exclusion: "ios/third_party/.*"
     content_patterns: "\\bself\\.[a-z][A-Za-z0-9_]*\\b"
     content_patterns: "[ \\t\\[(=,!?:]_?[a-z][A-Za-z0-9_]*\\.[a-z][A-Za-z0-9_]*\\.[a-z][A-Za-z0-9_]*(?:[ \\t\\].;,):!?]|$)"

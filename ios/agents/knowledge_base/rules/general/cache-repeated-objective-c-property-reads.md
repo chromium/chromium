@@ -18,6 +18,10 @@ chained Objective-C properties such as `self.view.window.rootViewController`.
 When `self.profile` or `self.browser` is already stored in a local variable,
 reuse that local instead of reading the Objective-C property again.
 
+This rule does not apply to test code (unit tests, EarlGrey tests, fakes, and
+test utilities), where repeated reads such as `self.viewController.view` keep
+setup and expectations readable and the performance cost is irrelevant.
+
 **Why.** Each Objective-C property read uses dynamic message dispatch and can
 introduce ARC retain and release calls that the compiler cannot optimize away.
 Storing a repeatedly read Objective-C property in a local variable reduces
