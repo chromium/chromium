@@ -377,12 +377,15 @@ TEST_F(AttemptLoginToolTest, Execute_GetCredentialsEmpty) {
 
   base::test::TestFuture<ToolExecutionResult> future;
   tool->Execute(future.GetCallback());
-  EXPECT_EQ(future.Get().code(),
+  ToolExecutionResult execution_result = future.Take();
+  EXPECT_EQ(execution_result.code(),
             mojom::ActionResultCode::kLoginNoCredentialsAvailable);
+  EXPECT_FALSE(execution_result.requests_takeover());
 }
 
-// Tests that execution returns kLoginNoCredentialsAvailable if the user
-// declines to select a credential.
+// Tests that execution requests direct user takeover with a
+// `kLoginNoCredentialsAvailable` fallback if the user declines to select a
+// credential.
 TEST_F(AttemptLoginToolTest, Execute_UserDeclinesCredential) {
   optimization_guide::proto::AttemptLoginAction action;
   web::FakeWebState* web_state_ptr = CreateAndInsertWebState();
@@ -400,12 +403,16 @@ TEST_F(AttemptLoginToolTest, Execute_UserDeclinesCredential) {
   base::test::TestFuture<ToolExecutionResult> future;
   tool->Execute(future.GetCallback());
 
-  // Trigger the user selecting the credential.
+  // Trigger the user declining the credential (choosing manual sign-in).
   ASSERT_TRUE(intervention_delegate().selectFromSuggestionsCalled);
   [intervention_delegate() runCompletionWithSuggestion:nil
                                  shouldStorePermission:false];
 
-  EXPECT_EQ(future.Get().code(),
+  ToolExecutionResult execution_result = future.Take();
+  EXPECT_FALSE(execution_result.IsOk());
+  EXPECT_EQ(execution_result.code(), mojom::ActionResultCode::kTaskPaused);
+  ASSERT_TRUE(execution_result.requests_takeover());
+  EXPECT_EQ(execution_result.TakeoverFallbackResult().code(),
             mojom::ActionResultCode::kLoginNoCredentialsAvailable);
 }
 
@@ -433,7 +440,9 @@ TEST_F(AttemptLoginToolTest, Execute_DelegateFailsCredentialPrompt) {
   [intervention_delegate()
       failSuggestionSelectionWithError:InterventionDelegateError::kUnsupported];
 
-  EXPECT_EQ(future.Get().code(), mojom::ActionResultCode::kActorUiError);
+  ToolExecutionResult execution_result = future.Take();
+  EXPECT_EQ(execution_result.code(), mojom::ActionResultCode::kActorUiError);
+  EXPECT_FALSE(execution_result.requests_takeover());
 }
 
 // Tests that cancelling the tool while the credential prompt is shown dismisses

@@ -4,10 +4,17 @@
 
 #import "ios/chrome/browser/intelligence/actor/tools/model/attempt_form_filling_tool.h"
 
+#import <initializer_list>
+#import <string_view>
+#import <utility>
+#import <vector>
+
+#import "base/functional/callback.h"
 #import "base/functional/callback_helpers.h"
 #import "base/memory/raw_ptr.h"
 #import "base/test/gmock_callback_support.h"
 #import "base/test/test_future.h"
+#import "base/types/expected.h"
 #import "base/unguessable_token.h"
 #import "base/values.h"
 #import "components/autofill/core/browser/actor/mock_actor_form_filling_service.h"
@@ -140,13 +147,6 @@ class AttemptFormFillingToolTest : public PlatformTest {
     base::DictValue success_dict;
     success_dict.Set("resultCode", 0);
     success_js_result_ = base::Value(std::move(success_dict));
-
-    base::DictValue renderer_ids_dict;
-    renderer_ids_dict.Set("resultCode", 0);
-    base::ListValue unique_ids;
-    unique_ids.Append("1");
-    renderer_ids_dict.Set("uniqueIds", std::move(unique_ids));
-    success_renderer_ids_js_result_ = base::Value(std::move(renderer_ids_dict));
   }
 
   // Gets the current web state list.
@@ -175,6 +175,44 @@ class AttemptFormFillingToolTest : public PlatformTest {
     main_frame->AddJsResultForFunctionCall(js_result, function_name);
   }
 
+  // Configures the main frame JS result for
+  // `attempt_form_filling.getAutofillRendererIds` to return `unique_ids`.
+  void SetAutofillRendererIdsJsResult(
+      web::FakeWebState* web_state,
+      std::initializer_list<std::string_view> unique_ids) {
+    base::DictValue renderer_ids_dict;
+    renderer_ids_dict.Set("resultCode", 0);
+    base::ListValue ids;
+    for (std::string_view id : unique_ids) {
+      ids.Append(id);
+    }
+    renderer_ids_dict.Set("uniqueIds", std::move(ids));
+    success_renderer_ids_js_result_ = base::Value(std::move(renderer_ids_dict));
+    AddJsResultForFunctionCallToMainFrame(
+        web_state, &success_renderer_ids_js_result_,
+        "attempt_form_filling.getAutofillRendererIds");
+  }
+
+  // Expects a `GetSuggestions` call, replies with `result`, and runs
+  // `on_called`.
+  void ExpectGetSuggestions(
+      base::expected<std::vector<autofill::ActorFormFillingRequest>,
+                     autofill::ActorFormFillingError> result,
+      base::OnceClosure on_called = base::DoNothing()) {
+    EXPECT_CALL(*mock_form_filling_service(),
+                GetSuggestions(testing::_, testing::_, testing::_))
+        .WillOnce(
+            [result = std::move(result), on_called = std::move(on_called)](
+                autofill::AutofillClient& client,
+                base::span<const autofill::ActorFormFillingService::FillRequest>
+                    fill_requests,
+                autofill::ActorFormFillingService::GetSuggestionsCallback
+                    callback) mutable {
+              std::move(callback).Run(std::move(result));
+              std::move(on_called).Run();
+            });
+  }
+
   // Configures the web state with a main web frame.
   void SetUpMainFrame(web::FakeWebState* web_state) {
     web::test::OverrideJavaScriptFeatures(
@@ -196,9 +234,7 @@ class AttemptFormFillingToolTest : public PlatformTest {
                                    std::move(frames_manager));
     AddJsResultForFunctionCallToMainFrame(web_state, &success_js_result_,
                                           "action_target.resolveTargetIframe");
-    AddJsResultForFunctionCallToMainFrame(
-        web_state, &success_renderer_ids_js_result_,
-        "attempt_form_filling.getAutofillRendererIds");
+    SetAutofillRendererIdsJsResult(web_state, {"1"});
   }
 
   // Helper method to add a new tab the tool will actuate upon.
@@ -269,16 +305,7 @@ TEST_F(AttemptFormFillingToolTest, Success_Coordinates) {
   web::FakeWebState* web_state = CreateAndInsertWebState();
 
   // Set up 2 renderer IDs for the 2 trigger fields in this test.
-  base::DictValue renderer_ids_dict;
-  renderer_ids_dict.Set("resultCode", 0);
-  base::ListValue unique_ids;
-  unique_ids.Append("1");
-  unique_ids.Append("2");
-  renderer_ids_dict.Set("uniqueIds", std::move(unique_ids));
-  base::Value renderer_ids_result(std::move(renderer_ids_dict));
-  AddJsResultForFunctionCallToMainFrame(
-      web_state, &renderer_ids_result,
-      "attempt_form_filling.getAutofillRendererIds");
+  SetAutofillRendererIdsJsResult(web_state, {"1", "2"});
 
   optimization_guide::proto::AttemptFormFillingAction action;
   AddFormFillingRequestToAction(action, /*is_address=*/true,
@@ -289,25 +316,13 @@ TEST_F(AttemptFormFillingToolTest, Success_Coordinates) {
   std::unique_ptr<AttemptFormFillingTool> tool = CreateTool(action, web_state);
   ASSERT_TRUE(tool);
 
-  std::vector<autofill::ActorFormFillingRequest> suggestions_result = {
-      CreateAddressFormFillingRequest(),
-      CreateCreditCardFormFillingRequest(),
-  };
-
-  // Expect `GetSuggestions` to be called with callback.
   base::test::TestFuture<void> get_suggestions_called_future;
-  EXPECT_CALL(*mock_form_filling_service(),
-              GetSuggestions(testing::_, testing::_, testing::_))
-      .WillOnce(
-          [&](autofill::AutofillClient& client,
-              base::span<const autofill::ActorFormFillingService::FillRequest>
-                  fill_requests,
-              autofill::ActorFormFillingService::GetSuggestionsCallback
-                  callback) {
-            std::move(callback).Run(std::move(suggestions_result));
-            // Mark `GetSuggestions` as called to exit the blocking run loop.
-            get_suggestions_called_future.SetValue();
-          });
+  ExpectGetSuggestions(
+      std::vector<autofill::ActorFormFillingRequest>{
+          CreateAddressFormFillingRequest(),
+          CreateCreditCardFormFillingRequest(),
+      },
+      get_suggestions_called_future.GetCallback());
 
   // Set expectations for when the suggestions are retrieved.
   EXPECT_CALL(*mock_form_filling_service(), ScrollToForm(testing::_, 0));
@@ -397,16 +412,7 @@ TEST_F(AttemptFormFillingToolTest, Success_DomNode) {
                              autofill::LocalFrameToken(*local_token));
 
   // Set up 2 renderer IDs for the 2 trigger fields in this test.
-  base::DictValue renderer_ids_dict;
-  renderer_ids_dict.Set("resultCode", 0);
-  base::ListValue unique_ids;
-  unique_ids.Append("1");
-  unique_ids.Append("2");
-  renderer_ids_dict.Set("uniqueIds", std::move(unique_ids));
-  base::Value renderer_ids_result(std::move(renderer_ids_dict));
-  AddJsResultForFunctionCallToMainFrame(
-      web_state, &renderer_ids_result,
-      "attempt_form_filling.getAutofillRendererIds");
+  SetAutofillRendererIdsJsResult(web_state, {"1", "2"});
 
   optimization_guide::proto::AttemptFormFillingAction action;
   AddFormFillingRequestToAction(action, /*is_address=*/true,
@@ -419,25 +425,13 @@ TEST_F(AttemptFormFillingToolTest, Success_DomNode) {
   std::unique_ptr<AttemptFormFillingTool> tool = CreateTool(action, web_state);
   ASSERT_TRUE(tool);
 
-  std::vector<autofill::ActorFormFillingRequest> suggestions_result = {
-      CreateAddressFormFillingRequest(),
-      CreateCreditCardFormFillingRequest(),
-  };
-
-  // Expect `GetSuggestions` to be called with callback.
   base::test::TestFuture<void> get_suggestions_called_future;
-  EXPECT_CALL(*mock_form_filling_service(),
-              GetSuggestions(testing::_, testing::_, testing::_))
-      .WillOnce(
-          [&](autofill::AutofillClient& client,
-              base::span<const autofill::ActorFormFillingService::FillRequest>
-                  fill_requests,
-              autofill::ActorFormFillingService::GetSuggestionsCallback
-                  callback) {
-            std::move(callback).Run(std::move(suggestions_result));
-            // Mark `GetSuggestions` as called to exit the blocking run loop.
-            get_suggestions_called_future.SetValue();
-          });
+  ExpectGetSuggestions(
+      std::vector<autofill::ActorFormFillingRequest>{
+          CreateAddressFormFillingRequest(),
+          CreateCreditCardFormFillingRequest(),
+      },
+      get_suggestions_called_future.GetCallback());
 
   // Set expectations for when the suggestions are retrieved.
   EXPECT_CALL(*mock_form_filling_service(), ScrollToForm(testing::_, 0));
@@ -718,17 +712,8 @@ TEST_F(AttemptFormFillingToolTest, Execute_GetSuggestionsError) {
   std::unique_ptr<AttemptFormFillingTool> tool = CreateTool(action, web_state);
   ASSERT_TRUE(tool);
 
-  EXPECT_CALL(*mock_form_filling_service(),
-              GetSuggestions(testing::_, testing::_, testing::_))
-      .WillOnce(
-          [](autofill::AutofillClient& client,
-             base::span<const autofill::ActorFormFillingService::FillRequest>
-                 fill_requests,
-             autofill::ActorFormFillingService::GetSuggestionsCallback
-                 callback) {
-            std::move(callback).Run(base::unexpected(
-                autofill::ActorFormFillingError::kNoSuggestions));
-          });
+  ExpectGetSuggestions(
+      base::unexpected(autofill::ActorFormFillingError::kNoSuggestions));
 
   base::test::TestFuture<ToolExecutionResult> future;
   tool->Execute(future.GetCallback());
@@ -737,37 +722,46 @@ TEST_F(AttemptFormFillingToolTest, Execute_GetSuggestionsError) {
   EXPECT_FALSE(result.IsOk());
   EXPECT_EQ(result.code(),
             mojom::ActionResultCode::kFormFillingNoSuggestionsAvailable);
+  EXPECT_FALSE(result.requests_takeover());
 }
 
-// Test that if the dialog is closed without selecting a suggestion, the tool
-// execution fails with kFormFillingDialogError.
-TEST_F(AttemptFormFillingToolTest, Execute_DialogClosedError) {
+// Tests that an empty suggestions list fails with
+// `kFormFillingNoSuggestionsAvailable` without requesting tool takeover.
+TEST_F(AttemptFormFillingToolTest, Execute_GetSuggestionsEmpty) {
   web::FakeWebState* web_state = CreateAndInsertWebState();
 
   optimization_guide::proto::AttemptFormFillingAction action = CreateAction();
   std::unique_ptr<AttemptFormFillingTool> tool = CreateTool(action, web_state);
   ASSERT_TRUE(tool);
 
-  std::vector<autofill::ActorFormFillingRequest> suggestions_result = {
-      CreateAddressFormFillingRequest(),
-  };
+  ExpectGetSuggestions(std::vector<autofill::ActorFormFillingRequest>{});
 
-  // Expect that `GetSuggestions` gets called with callback. Block the runloop
-  // until the callback is invoked.
+  base::test::TestFuture<ToolExecutionResult> future;
+  tool->Execute(future.GetCallback());
+
+  ToolExecutionResult result = future.Take();
+  EXPECT_FALSE(result.IsOk());
+  EXPECT_EQ(result.code(),
+            mojom::ActionResultCode::kFormFillingNoSuggestionsAvailable);
+  EXPECT_FALSE(result.requests_takeover());
+}
+
+// Tests that declining the suggestion prompt (choosing manual entry) requests
+// direct user takeover with a `kFormFillingDialogError` fallback.
+TEST_F(AttemptFormFillingToolTest,
+       Execute_UserDeclinesSuggestionRequestsTakeover) {
+  web::FakeWebState* web_state = CreateAndInsertWebState();
+
+  optimization_guide::proto::AttemptFormFillingAction action = CreateAction();
+  std::unique_ptr<AttemptFormFillingTool> tool = CreateTool(action, web_state);
+  ASSERT_TRUE(tool);
+
   base::test::TestFuture<void> get_suggestions_called_future;
-  EXPECT_CALL(*mock_form_filling_service(),
-              GetSuggestions(testing::_, testing::_, testing::_))
-      .WillOnce(
-          [&](autofill::AutofillClient& client,
-              base::span<const autofill::ActorFormFillingService::FillRequest>
-                  fill_requests,
-              autofill::ActorFormFillingService::GetSuggestionsCallback
-                  callback) {
-            std::move(callback).Run(std::move(suggestions_result));
-            // Mark the `GetSuggestions` callback as invoked to unblock current
-            // runloop.
-            get_suggestions_called_future.SetValue();
-          });
+  ExpectGetSuggestions(
+      std::vector<autofill::ActorFormFillingRequest>{
+          CreateAddressFormFillingRequest(),
+      },
+      get_suggestions_called_future.GetCallback());
 
   // Expect ScrollToForm.
   EXPECT_CALL(*mock_form_filling_service(), ScrollToForm(testing::_, 0));
@@ -780,12 +774,71 @@ TEST_F(AttemptFormFillingToolTest, Execute_DialogClosedError) {
 
   ASSERT_TRUE(intervention_delegate().selectFromSuggestionsCalled);
 
-  // Run the selection with nil (dialog dismissed).
+  // Run the selection with nil (user chose manual entry).
   [intervention_delegate() runCompletionWithSuggestion:nil];
 
-  ToolExecutionResult result = future.Get();
+  ToolExecutionResult result = future.Take();
   EXPECT_FALSE(result.IsOk());
-  EXPECT_EQ(result.code(), mojom::ActionResultCode::kFormFillingDialogError);
+  EXPECT_EQ(result.code(), mojom::ActionResultCode::kTaskPaused);
+  ASSERT_TRUE(result.requests_takeover());
+  EXPECT_EQ(result.TakeoverFallbackResult().code(),
+            mojom::ActionResultCode::kFormFillingDialogError);
+}
+
+// Tests that declining the second form in a multi-form request returns a tool
+// takeover result without calling `FillSuggestions`.
+TEST_F(AttemptFormFillingToolTest,
+       Execute_MultiFormDeclineOnSecondFormRequestsTakeover) {
+  web::FakeWebState* web_state = CreateAndInsertWebState();
+  SetAutofillRendererIdsJsResult(web_state, {"1", "2"});
+
+  optimization_guide::proto::AttemptFormFillingAction action;
+  AddFormFillingRequestToAction(action, /*is_address=*/true,
+                                /*use_coordinates=*/true);
+  AddFormFillingRequestToAction(action, /*is_address=*/false,
+                                /*use_coordinates=*/true);
+
+  std::unique_ptr<AttemptFormFillingTool> tool = CreateTool(action, web_state);
+  ASSERT_TRUE(tool);
+
+  base::test::TestFuture<void> get_suggestions_called_future;
+  ExpectGetSuggestions(
+      std::vector<autofill::ActorFormFillingRequest>{
+          CreateAddressFormFillingRequest(),
+          CreateCreditCardFormFillingRequest(),
+      },
+      get_suggestions_called_future.GetCallback());
+  EXPECT_CALL(*mock_form_filling_service(), ScrollToForm(testing::_, 0));
+  EXPECT_CALL(*mock_form_filling_service(),
+              FillSuggestions(testing::_, testing::_, testing::_))
+      .Times(0);
+
+  base::test::TestFuture<ToolExecutionResult> future;
+  tool->Execute(future.GetCallback());
+  ASSERT_TRUE(get_suggestions_called_future.Wait());
+
+  ASSERT_TRUE(intervention_delegate().selectFromSuggestionsCalled);
+  ASSERT_EQ(intervention_delegate().promptedSuggestions.count, 1u);
+  ActorFormSuggestion* first_suggestion =
+      intervention_delegate().promptedSuggestions[0];
+
+  EXPECT_CALL(*mock_form_filling_service(),
+              FillForm(testing::_, 0, testing::_));
+  base::test::TestFuture<void> second_scroll_future;
+  EXPECT_CALL(*mock_form_filling_service(), ScrollToForm(testing::_, 1))
+      .WillOnce([&] { second_scroll_future.SetValue(); });
+
+  [intervention_delegate() runCompletionWithSuggestion:first_suggestion];
+  ASSERT_TRUE(second_scroll_future.Wait());
+
+  [intervention_delegate() runCompletionWithSuggestion:nil];
+
+  ToolExecutionResult result = future.Take();
+  EXPECT_FALSE(result.IsOk());
+  EXPECT_EQ(result.code(), mojom::ActionResultCode::kTaskPaused);
+  ASSERT_TRUE(result.requests_takeover());
+  EXPECT_EQ(result.TakeoverFallbackResult().code(),
+            mojom::ActionResultCode::kFormFillingDialogError);
 }
 
 // Tests that if the intervention delegate fails to show the suggestion prompt,
@@ -797,22 +850,12 @@ TEST_F(AttemptFormFillingToolTest, Execute_DelegateFailsSelectionPrompt) {
   std::unique_ptr<AttemptFormFillingTool> tool = CreateTool(action, web_state);
   ASSERT_TRUE(tool);
 
-  std::vector<autofill::ActorFormFillingRequest> suggestions_result = {
-      CreateAddressFormFillingRequest(),
-  };
-
   base::test::TestFuture<void> get_suggestions_called_future;
-  EXPECT_CALL(*mock_form_filling_service(),
-              GetSuggestions(testing::_, testing::_, testing::_))
-      .WillOnce(
-          [&](autofill::AutofillClient& client,
-              base::span<const autofill::ActorFormFillingService::FillRequest>
-                  fill_requests,
-              autofill::ActorFormFillingService::GetSuggestionsCallback
-                  callback) {
-            std::move(callback).Run(std::move(suggestions_result));
-            get_suggestions_called_future.SetValue();
-          });
+  ExpectGetSuggestions(
+      std::vector<autofill::ActorFormFillingRequest>{
+          CreateAddressFormFillingRequest(),
+      },
+      get_suggestions_called_future.GetCallback());
 
   EXPECT_CALL(*mock_form_filling_service(), ScrollToForm(testing::_, 0));
 
@@ -825,9 +868,10 @@ TEST_F(AttemptFormFillingToolTest, Execute_DelegateFailsSelectionPrompt) {
   [intervention_delegate()
       failSuggestionSelectionWithError:InterventionDelegateError::kUnsupported];
 
-  ToolExecutionResult result = future.Get();
+  ToolExecutionResult result = future.Take();
   EXPECT_FALSE(result.IsOk());
   EXPECT_EQ(result.code(), mojom::ActionResultCode::kFormFillingDialogError);
+  EXPECT_FALSE(result.requests_takeover());
 }
 
 // Test that if FillSuggestions returns an error, the tool execution fails.
@@ -838,26 +882,12 @@ TEST_F(AttemptFormFillingToolTest, Execute_FillSuggestionsError) {
   std::unique_ptr<AttemptFormFillingTool> tool = CreateTool(action, web_state);
   ASSERT_TRUE(tool);
 
-  std::vector<autofill::ActorFormFillingRequest> suggestions_result = {
-      CreateAddressFormFillingRequest(),
-  };
-
-  // Expect that `GetSuggestions` gets called with callback. Block the runloop
-  // until the callback is invoked.
   base::test::TestFuture<void> get_suggestions_called_future;
-  EXPECT_CALL(*mock_form_filling_service(),
-              GetSuggestions(testing::_, testing::_, testing::_))
-      .WillOnce(
-          [&](autofill::AutofillClient& client,
-              base::span<const autofill::ActorFormFillingService::FillRequest>
-                  fill_requests,
-              autofill::ActorFormFillingService::GetSuggestionsCallback
-                  callback) {
-            std::move(callback).Run(std::move(suggestions_result));
-            // Mark the `GetSuggestions` callback as invoked to unblock current
-            // runloop.
-            get_suggestions_called_future.SetValue();
-          });
+  ExpectGetSuggestions(
+      std::vector<autofill::ActorFormFillingRequest>{
+          CreateAddressFormFillingRequest(),
+      },
+      get_suggestions_called_future.GetCallback());
 
   // Expect ScrollToForm.
   EXPECT_CALL(*mock_form_filling_service(), ScrollToForm(testing::_, 0));
@@ -935,17 +965,6 @@ TEST_F(AttemptFormFillingToolTest, DebugString) {
 TEST_F(AttemptFormFillingToolTest, FillWithCreditCardOpaqueToken) {
   web::FakeWebState* web_state = CreateAndInsertWebState();
 
-  // Set up 1 renderer ID for the trigger field.
-  base::DictValue renderer_ids_dict;
-  renderer_ids_dict.Set("resultCode", 0);
-  base::ListValue unique_ids;
-  unique_ids.Append("1");
-  renderer_ids_dict.Set("uniqueIds", std::move(unique_ids));
-  base::Value renderer_ids_result(std::move(renderer_ids_dict));
-  AddJsResultForFunctionCallToMainFrame(
-      web_state, &renderer_ids_result,
-      "attempt_form_filling.getAutofillRendererIds");
-
   optimization_guide::proto::AttemptFormFillingAction action;
   AddFormFillingRequestToAction(action, /*is_address=*/false,
                                 /*use_coordinates=*/true);
@@ -989,17 +1008,6 @@ TEST_F(AttemptFormFillingToolTest, FillWithCreditCardOpaqueToken) {
 TEST_F(AttemptFormFillingToolTest,
        FillWithCreditCardOpaqueToken_NoSuggestions) {
   web::FakeWebState* web_state = CreateAndInsertWebState();
-
-  // Set up 1 renderer ID for the trigger field.
-  base::DictValue renderer_ids_dict;
-  renderer_ids_dict.Set("resultCode", 0);
-  base::ListValue unique_ids;
-  unique_ids.Append("1");
-  renderer_ids_dict.Set("uniqueIds", std::move(unique_ids));
-  base::Value renderer_ids_result(std::move(renderer_ids_dict));
-  AddJsResultForFunctionCallToMainFrame(
-      web_state, &renderer_ids_result,
-      "attempt_form_filling.getAutofillRendererIds");
 
   optimization_guide::proto::AttemptFormFillingAction action;
   AddFormFillingRequestToAction(action, /*is_address=*/false,
@@ -1078,22 +1086,12 @@ TEST_F(AttemptFormFillingToolTest, Cancel_DropsPendingSuggestionPrompt) {
       CreateTool(CreateAction(), web_state);
   ASSERT_TRUE(tool);
 
-  std::vector<autofill::ActorFormFillingRequest> suggestions_result = {
-      CreateAddressFormFillingRequest(),
-  };
   base::test::TestFuture<void> get_suggestions_called_future;
-  EXPECT_CALL(*mock_form_filling_service(),
-              GetSuggestions(testing::_, testing::_, testing::_))
-      .WillOnce(
-          [&suggestions_result, &get_suggestions_called_future](
-              autofill::AutofillClient& client,
-              base::span<const autofill::ActorFormFillingService::FillRequest>
-                  fill_requests,
-              autofill::ActorFormFillingService::GetSuggestionsCallback
-                  callback) {
-            std::move(callback).Run(std::move(suggestions_result));
-            get_suggestions_called_future.SetValue();
-          });
+  ExpectGetSuggestions(
+      std::vector<autofill::ActorFormFillingRequest>{
+          CreateAddressFormFillingRequest(),
+      },
+      get_suggestions_called_future.GetCallback());
   EXPECT_CALL(*mock_form_filling_service(), ScrollToForm(testing::_, 0));
 
   tool->Execute(base::DoNothing());
@@ -1116,22 +1114,12 @@ TEST_F(AttemptFormFillingToolTest,
       CreateTool(CreateAction(), web_state);
   ASSERT_TRUE(tool);
 
-  std::vector<autofill::ActorFormFillingRequest> suggestions_result = {
-      CreateAddressFormFillingRequest(),
-  };
   base::test::TestFuture<void> get_suggestions_called_future;
-  EXPECT_CALL(*mock_form_filling_service(),
-              GetSuggestions(testing::_, testing::_, testing::_))
-      .WillOnce(
-          [&suggestions_result, &get_suggestions_called_future](
-              autofill::AutofillClient& client,
-              base::span<const autofill::ActorFormFillingService::FillRequest>
-                  fill_requests,
-              autofill::ActorFormFillingService::GetSuggestionsCallback
-                  callback) {
-            std::move(callback).Run(std::move(suggestions_result));
-            get_suggestions_called_future.SetValue();
-          });
+  ExpectGetSuggestions(
+      std::vector<autofill::ActorFormFillingRequest>{
+          CreateAddressFormFillingRequest(),
+      },
+      get_suggestions_called_future.GetCallback());
   EXPECT_CALL(*mock_form_filling_service(), ScrollToForm(testing::_, 0));
   EXPECT_CALL(*mock_form_filling_service(),
               FillForm(testing::_, 0, testing::_));

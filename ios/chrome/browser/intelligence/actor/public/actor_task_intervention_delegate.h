@@ -18,7 +18,8 @@ namespace actor {
 
 // The user's choice in a suggestion selection prompt.
 struct SuggestionSelection {
-  // The selected suggestion, or `nil` if the user closed the prompt.
+  // The selected suggestion, or `nil` if the user chose manual entry (triggers
+  // direct user takeover).
   ActorFormSuggestion* suggestion = nil;
   // Whether the suggestion can be used in future calls to the tool.
   bool should_store_permission = false;

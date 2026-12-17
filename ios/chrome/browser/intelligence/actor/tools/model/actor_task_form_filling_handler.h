@@ -94,8 +94,8 @@ class ActorTaskFormFillingHandler {
 
   // Prompts the user to select a credential from the list of credentials.
   // The callback is called with the selected credential and whether the
-  // permission should be stored, or with std::nullopt / error if the user
-  // closed the prompt or an error occurred.
+  // permission should be stored, `std::nullopt` if the user chose manual
+  // entry, or an error if showing the prompt failed.
   using CredentialSelectedCallback = base::OnceCallback<void(
       base::expected<std::optional<CredentialWithPermission>,
                      ToolExecutionResult>)>;
@@ -115,9 +115,9 @@ class ActorTaskFormFillingHandler {
 
   // Prompts the user to select from the registered suggestions for the form at
   // `index`. The callback registered in
-  // `RegisterAutofillSuggestionsAndCallback` will be called with the selected
-  // suggestion and `index`, or with std::nullopt if the user closed the prompt
-  // without making a selection.
+  // `RegisterAutofillSuggestionsAndCallback` is called with `index` and the
+  // selected suggestion, `std::nullopt` if the user chose manual entry, or an
+  // error if showing the prompt failed.
   void PromptToSelectAutofillSuggestion(size_t index);
 
   // Drops the registered callbacks and suggestions without running the

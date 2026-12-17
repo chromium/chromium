@@ -282,10 +282,10 @@ void AttemptLoginTool::OnCredentialSelected(
 
   const std::optional<CredentialWithPermission>& selection = result.value();
   if (!selection.has_value()) {
-    // We don't need to distinguish between no credentials being available and a
-    // user declining the usage of a credential.
+    // User chose manual sign-in: hand control directly to the user, falling
+    // back to `kLoginNoCredentialsAvailable` if takeover cannot be started.
     std::move(execute_callback_)
-        .Run(ToolExecutionResult(
+        .Run(ToolExecutionResult::Takeover(
             mojom::ActionResultCode::kLoginNoCredentialsAvailable));
     return;
   }

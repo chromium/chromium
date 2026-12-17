@@ -531,10 +531,10 @@ void AttemptFormFillingTool::OnSuggestionSelected(
     return;
   }
   if (!selected_suggestion.value().has_value()) {
-    FailWithResult(ToolExecutionResult(
-        mojom::ActionResultCode::kFormFillingDialogError,
-        /*requires_page_stabilization=*/false,
-        "Dialog response contains no selected suggestions."));
+    // User chose manual entry: hand control directly to the user, falling back
+    // to `kFormFillingDialogError` if takeover cannot be started.
+    FailWithResult(ToolExecutionResult::Takeover(
+        mojom::ActionResultCode::kFormFillingDialogError));
     return;
   }
 
