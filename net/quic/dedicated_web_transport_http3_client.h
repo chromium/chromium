@@ -118,6 +118,7 @@ class NET_EXPORT DedicatedWebTransportHttp3Client
   bool OnPacket(const quic::QuicReceivedPacket& packet,
                 const quic::QuicSocketAddress& local_address,
                 const quic::QuicSocketAddress& peer_address) override;
+  quic::QuicConnection* GetQuicConnection() override;
 
   // QuicChromiumPacketWriter::Delegate methods.
   int HandleWriteError(int error_code,

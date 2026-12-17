@@ -1209,6 +1209,10 @@ bool DedicatedWebTransportHttp3Client::OnPacket(
   return connection_->connected();
 }
 
+quic::QuicConnection* DedicatedWebTransportHttp3Client::GetQuicConnection() {
+  return connection_;
+}
+
 int DedicatedWebTransportHttp3Client::HandleWriteError(
     int error_code,
     scoped_refptr<QuicChromiumPacketWriter::ReusableIOBuffer> /*last_packet*/) {

@@ -21,6 +21,7 @@
 
 namespace quic {
 class QuicClock;
+class QuicConnection;
 }  // namespace quic
 namespace net {
 
@@ -46,6 +47,9 @@ class NET_EXPORT_PRIVATE QuicChromiumPacketReader {
     virtual bool OnPacket(const quic::QuicReceivedPacket& packet,
                           const quic::QuicSocketAddress& local_address,
                           const quic::QuicSocketAddress& peer_address) = 0;
+    // Returns the underlying QuicConnection, if any, so the reader can defer
+    // standalone ACK-only packets across a synchronous read batch.
+    virtual quic::QuicConnection* GetQuicConnection();
   };
 
   QuicChromiumPacketReader(std::unique_ptr<DatagramClientSocket> socket,

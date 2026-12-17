@@ -14,6 +14,7 @@
 #include "net/quic/address_utils.h"
 #include "net/socket/diff_serv_code_point.h"
 #include "net/third_party/quiche/src/quiche/quic/core/quic_clock.h"
+#include "net/third_party/quiche/src/quiche/quic/core/quic_connection.h"
 #include "net/third_party/quiche/src/quiche/quic/core/quic_types.h"
 
 namespace net {
@@ -27,6 +28,10 @@ const size_t kReadBufferSize =
 // Maximum number of packets to read per ReadMultiple call.
 constexpr size_t kNumPacketsToRead = 16;
 }  // namespace
+
+quic::QuicConnection* QuicChromiumPacketReader::Visitor::GetQuicConnection() {
+  return nullptr;
+}
 
 QuicChromiumPacketReader::QuicChromiumPacketReader(
     std::unique_ptr<DatagramClientSocket> socket,
@@ -63,6 +68,8 @@ void QuicChromiumPacketReader::StartReading() {
     return;
   }
 
+  quic::QuicConnection::ScopedAckDeferrer ack_deferrer(
+      visitor_ ? visitor_->GetQuicConnection() : nullptr);
   for (;;) {
 
     if (num_packets_read_ == 0)
@@ -188,6 +195,8 @@ bool QuicChromiumPacketReader::ShouldYield() {
 }
 
 void QuicChromiumPacketReader::OnReadComplete(int result) {
+  quic::QuicConnection::ScopedAckDeferrer ack_deferrer(
+      result > 0 && visitor_ ? visitor_->GetQuicConnection() : nullptr);
   if (ProcessReadResult(result)) {
     StartReading();
   }
@@ -195,6 +204,8 @@ void QuicChromiumPacketReader::OnReadComplete(int result) {
 
 void QuicChromiumPacketReader::OnReadMultipleComplete(
     base::expected<DatagramsMetadata, Error> result) {
+  quic::QuicConnection::ScopedAckDeferrer ack_deferrer(
+      result.has_value() && visitor_ ? visitor_->GetQuicConnection() : nullptr);
   if (ProcessReadMultipleResult(std::move(result))) {
     StartReading();
   }
@@ -274,6 +285,9 @@ bool QuicChromiumPacketReader::ProcessPendingPackets() {
 }
 
 void QuicChromiumPacketReader::ResumeProcessingPendingPackets() {
+  quic::QuicConnection::ScopedAckDeferrer ack_deferrer(
+      !pending_datagrams_.empty() && visitor_ ? visitor_->GetQuicConnection()
+                                              : nullptr);
   if (ProcessPendingPackets()) {
     StartReading();
   }

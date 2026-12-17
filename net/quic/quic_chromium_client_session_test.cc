@@ -5201,6 +5201,201 @@ TEST_P(QuicChromiumClientSessionTest,
   EXPECT_FALSE(session_);
 }
 
+TEST_P(QuicChromiumClientSessionTest, DaopBatchesAckOnlyPacketsReadMultiple) {
+  AddScopedFeatureList().InitAndEnableFeature(features::kQuicUseReadMultiple);
+  config_.SetClientConnectionOptions({quic::kDAOP});
+  socket_data_.reset();
+
+  MockQuicData quic_data(version_);
+  int packet_num = 1;
+  int peer_packet_num = 1;
+  quic_data.AddWrite(SYNCHRONOUS,
+                     client_maker_.MakeInitialSettingsPacket(packet_num++));
+  // Without DAOP, packets 2 and 4 would each trigger a standalone ACK write.
+  // With DAOP, a single combined ACK covering 1..4 is sent at batch end.
+  quic_data.AddRead(
+      ASYNC, server_maker_.Packet(peer_packet_num++).AddPingFrame().Build());
+  for (int i = 0; i < 3; ++i) {
+    quic_data.AddRead(
+        SYNCHRONOUS,
+        server_maker_.Packet(peer_packet_num++).AddPingFrame().Build());
+  }
+  quic_data.AddWrite(
+      SYNCHRONOUS,
+      client_maker_.Packet(packet_num++).AddAckFrame(1, 4, 1).Build());
+  quic_data.AddRead(ASYNC, ERR_IO_PENDING);
+  quic_data.AddRead(ASYNC, ERR_CONNECTION_CLOSED);
+  quic_data.AddSocketDataToFactory(&socket_factory_);
+
+  Initialize();
+  CompleteCryptoHandshake();
+
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return session_->connection()->GetStats().packets_received == 4u;
+  }));
+  EXPECT_TRUE(quic_data.AllWriteDataConsumed());
+}
+
+TEST_P(QuicChromiumClientSessionTest, DaopBatchesAckOnlyPacketsSingleReadLoop) {
+  AddScopedFeatureList().InitAndDisableFeature(features::kQuicUseReadMultiple);
+  config_.SetClientConnectionOptions({quic::kDAOP});
+  socket_data_.reset();
+
+  MockQuicData quic_data(version_);
+  int packet_num = 1;
+  int peer_packet_num = 1;
+  quic_data.AddWrite(SYNCHRONOUS,
+                     client_maker_.MakeInitialSettingsPacket(packet_num++));
+  quic_data.AddRead(
+      ASYNC, server_maker_.Packet(peer_packet_num++).AddPingFrame().Build());
+  for (int i = 0; i < 3; ++i) {
+    quic_data.AddRead(
+        SYNCHRONOUS,
+        server_maker_.Packet(peer_packet_num++).AddPingFrame().Build());
+  }
+  quic_data.AddWrite(
+      SYNCHRONOUS,
+      client_maker_.Packet(packet_num++).AddAckFrame(1, 4, 1).Build());
+  quic_data.AddRead(ASYNC, ERR_IO_PENDING);
+  quic_data.AddRead(ASYNC, ERR_CONNECTION_CLOSED);
+  quic_data.AddSocketDataToFactory(&socket_factory_);
+
+  Initialize();
+  CompleteCryptoHandshake();
+
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return session_->connection()->GetStats().packets_received == 4u;
+  }));
+  EXPECT_TRUE(quic_data.AllWriteDataConsumed());
+}
+
+TEST_P(QuicChromiumClientSessionTest, DaopDisabledDoesNotDeferAckOnlyPackets) {
+  AddScopedFeatureList().InitAndDisableFeature(features::kQuicUseReadMultiple);
+  socket_data_.reset();
+
+  MockQuicData quic_data(version_);
+  int packet_num = 1;
+  int peer_packet_num = 1;
+  quic_data.AddWrite(SYNCHRONOUS,
+                     client_maker_.MakeInitialSettingsPacket(packet_num++));
+  quic_data.AddRead(
+      ASYNC, server_maker_.Packet(peer_packet_num++).AddPingFrame().Build());
+  quic_data.AddRead(
+      SYNCHRONOUS,
+      server_maker_.Packet(peer_packet_num++).AddPingFrame().Build());
+  quic_data.AddWrite(
+      SYNCHRONOUS,
+      client_maker_.Packet(packet_num++).AddAckFrame(1, 2, 1).Build());
+  quic_data.AddRead(
+      SYNCHRONOUS,
+      server_maker_.Packet(peer_packet_num++).AddPingFrame().Build());
+  quic_data.AddRead(
+      SYNCHRONOUS,
+      server_maker_.Packet(peer_packet_num++).AddPingFrame().Build());
+  quic_data.AddWrite(
+      SYNCHRONOUS,
+      client_maker_.Packet(packet_num++).AddAckFrame(1, 4, 1).Build());
+  quic_data.AddRead(ASYNC, ERR_IO_PENDING);
+  quic_data.AddRead(ASYNC, ERR_CONNECTION_CLOSED);
+  quic_data.AddSocketDataToFactory(&socket_factory_);
+
+  Initialize();
+  CompleteCryptoHandshake();
+
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return session_->connection()->GetStats().packets_received == 4u;
+  }));
+  EXPECT_TRUE(quic_data.AllWriteDataConsumed());
+}
+
+TEST_P(QuicChromiumClientSessionTest, DaopFlushesAckOnYieldAndResumesBatching) {
+  AddScopedFeatureList().InitAndEnableFeature(features::kQuicUseReadMultiple);
+  config_.SetClientConnectionOptions({quic::kDAOP});
+  socket_data_.reset();
+
+  MockQuicData quic_data(version_);
+  int packet_num = 1;
+  int peer_packet_num = 1;
+  quic_data.AddWrite(SYNCHRONOUS,
+                     client_maker_.MakeInitialSettingsPacket(packet_num++));
+  // Queue 8 packets in one ReadMultiple batch with yield_after_packets = 3 so
+  // the reader yields after packet 4 (flushing ACK 1..4) and resumes in
+  // ResumeProcessingPendingPackets() for packets 5..8 (flushing ACK 1..8).
+  quic_data.AddRead(
+      ASYNC, server_maker_.Packet(peer_packet_num++).AddPingFrame().Build());
+  for (int i = 0; i < 7; ++i) {
+    quic_data.AddRead(
+        SYNCHRONOUS,
+        server_maker_.Packet(peer_packet_num++).AddPingFrame().Build());
+  }
+  quic_data.AddWrite(
+      SYNCHRONOUS,
+      client_maker_.Packet(packet_num++).AddAckFrame(1, 4, 1).Build());
+  quic_data.AddWrite(
+      SYNCHRONOUS,
+      client_maker_.Packet(packet_num++).AddAckFrame(1, 8, 1).Build());
+  quic_data.AddRead(ASYNC, ERR_IO_PENDING);
+  quic_data.AddRead(ASYNC, ERR_CONNECTION_CLOSED);
+  quic_data.AddSocketDataToFactory(&socket_factory_);
+
+  InitializeInternal(&crypto_client_stream_factory_,
+                     /*migrate_session_on_network_change_v2=*/false,
+                     MultiplexedSessionCreationInitiator::kUnknown,
+                     QuicConnectionReuseDetails(), /*yield_after_packets=*/3,
+                     quic::QuicTime::Delta::FromMilliseconds(
+                         kQuicYieldAfterDurationMilliseconds));
+  CompleteCryptoHandshake();
+
+  const uint64_t initial_packets_sent =
+      session_->connection()->GetStats().packets_sent;
+  int packets_seen = 0;
+  session_->set_on_packet_callback(base::BindLambdaForTesting([&]() {
+    ++packets_seen;
+    const uint64_t packets_sent =
+        session_->connection()->GetStats().packets_sent;
+    if (packets_seen <= 4) {
+      // Deferred throughout the first chunk until yielding.
+      EXPECT_EQ(packets_sent, initial_packets_sent);
+    } else {
+      // Flushed ACK 1..4 on yield, then deferred through the resumed chunk.
+      EXPECT_EQ(packets_sent, initial_packets_sent + 1);
+    }
+  }));
+
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return session_->connection()->GetStats().packets_received == 8u &&
+           quic_data.AllWriteDataConsumed();
+  }));
+  EXPECT_EQ(session_->connection()->GetStats().packets_sent,
+            initial_packets_sent + 2);
+}
+
+TEST_P(QuicChromiumClientSessionTest,
+       PacketReaderDeletedDuringOnPacketWithDaop) {
+  AddScopedFeatureList().InitAndEnableFeature(features::kQuicUseReadMultiple);
+  config_.SetClientConnectionOptions({quic::kDAOP});
+  socket_data_.reset();
+
+  MockQuicData quic_data(version_);
+  quic_data.AddWrite(SYNCHRONOUS, client_maker_.MakeInitialSettingsPacket(1));
+  quic_data.AddRead(ASYNC, server_maker_.Packet(1).AddPingFrame().Build());
+  quic_data.AddRead(SYNCHRONOUS,
+                    server_maker_.Packet(2).AddPingFrame().Build());
+  quic_data.AddSocketDataToFactory(&socket_factory_);
+
+  Initialize();
+  CompleteCryptoHandshake();
+
+  base::RunLoop run_loop;
+  session_->set_on_packet_callback(base::BindLambdaForTesting([&]() {
+    session_.reset();
+    run_loop.Quit();
+  }));
+
+  run_loop.Run();
+  EXPECT_FALSE(session_);
+}
+
 // Test that, if EchMode is kDisabled, ECH GREASE is disabled in QuicSSLConfig.
 TEST_P(QuicChromiumClientSessionTest, ECHModeDisabled) {
   ssl_config_service_.SetEchModeGetter(

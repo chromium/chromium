@@ -16,7 +16,9 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "net/base/features.h"
 #include "net/base/proxy_chain.h"
@@ -29,6 +31,7 @@
 #include "net/quic/quic_context.h"
 #include "net/test/test_data_directory.h"
 #include "net/test/test_with_task_environment.h"
+#include "net/third_party/quiche/src/quiche/quic/core/crypto/crypto_protocol.h"
 #include "net/third_party/quiche/src/quiche/quic/core/http/http_constants.h"
 #include "net/third_party/quiche/src/quiche/quic/core/http/web_transport_http3.h"
 #include "net/third_party/quiche/src/quiche/quic/core/quic_constants.h"
@@ -956,6 +959,91 @@ TEST_F(DedicatedWebTransportHttp3Test,
                 .GetSendAlgorithm()
                 ->GetCongestionControlType(),
             quic::kCubicBytes);
+}
+
+class TestingDedicatedWebTransportHttp3Client
+    : public DedicatedWebTransportHttp3Client {
+ public:
+  using DedicatedWebTransportHttp3Client::DedicatedWebTransportHttp3Client;
+
+  bool OnPacket(const quic::QuicReceivedPacket& packet,
+                const quic::QuicSocketAddress& local_address,
+                const quic::QuicSocketAddress& peer_address) override {
+    const bool result = DedicatedWebTransportHttp3Client::OnPacket(
+        packet, local_address, peer_address);
+    if (on_packet_callback_) {
+      // Copy before running so the callback may destroy `this`.
+      base::RepeatingClosure callback = on_packet_callback_;
+      callback.Run();
+    }
+    return result;
+  }
+
+  void set_on_packet_callback(base::RepeatingClosure callback) {
+    on_packet_callback_ = std::move(callback);
+  }
+
+ private:
+  base::RepeatingClosure on_packet_callback_;
+};
+
+TEST_F(DedicatedWebTransportHttp3Test, DeletedDuringOnPacketWithDaop) {
+  // UDPSocketWin::ReadMultiple() is not implemented (NOTREACHED), so only
+  // enable kQuicUseReadMultiple on POSIX and Fuchsia; on Windows this still
+  // exercises DAOP teardown in the single-read loop.
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatureState(
+      features::kQuicUseReadMultiple,
+      BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA));
+  context_->quic_context()->params()->client_connection_options = {quic::kDAOP};
+
+  StartServer();
+  auto testing_client =
+      std::make_unique<TestingDedicatedWebTransportHttp3Client>(
+          GetURL("/echo"), origin_, &visitor_, anonymization_key_,
+          handles::kInvalidNetworkHandle, context_.get(),
+          WebTransportParameters());
+  raw_ptr<TestingDedicatedWebTransportHttp3Client> raw_client =
+      testing_client.get();
+  client_ = std::move(testing_client);
+
+  EXPECT_CALL(visitor_, OnBeforeConnect);
+  EXPECT_CALL(visitor_, OnConnected).WillOnce(StopRunning());
+  client_->Connect();
+  Run();
+  ASSERT_TRUE(client_->session() != nullptr);
+
+  // Teardown must not notify `visitor_`.
+  EXPECT_CALL(visitor_, OnClosed(_)).Times(0);
+  EXPECT_CALL(visitor_, OnError(_)).Times(0);
+  EXPECT_CALL(visitor_, OnConnectionFailed(_)).Times(0);
+
+  int packets_seen = 0;
+  raw_client->set_on_packet_callback(base::BindLambdaForTesting([&]() {
+    if (++packets_seen == 2) {
+      raw_client = nullptr;
+      client_.reset();
+      if (run_loop_) {
+        run_loop_->Quit();
+      }
+    }
+  }));
+
+  // Send enough data for the echo server to respond with multiple packets so
+  // an ACK is due while the packet reader holds a ScopedAckDeferrer.
+  quic::WebTransportStream* stream =
+      client_->session()->OpenOutgoingUnidirectionalStream();
+  ASSERT_TRUE(stream != nullptr);
+  EXPECT_TRUE(stream->Write(std::string(4096, 'a')));
+  EXPECT_TRUE(stream->SendFin());
+
+  Run();
+  EXPECT_FALSE(client_);
+
+  base::RunLoop pending_tasks;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, pending_tasks.QuitClosure());
+  pending_tasks.Run();
 }
 
 }  // namespace

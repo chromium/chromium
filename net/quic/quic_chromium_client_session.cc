@@ -4443,6 +4443,10 @@ bool QuicChromiumClientSession::OnPacket(
   return true;
 }
 
+quic::QuicConnection* QuicChromiumClientSession::GetQuicConnection() {
+  return connection();
+}
+
 void QuicChromiumClientSession::NotifyFactoryOfSessionGoingAway() {
   going_away_ = true;
   if (session_pool_) {

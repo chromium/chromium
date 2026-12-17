@@ -27,7 +27,7 @@ import org.chromium.base.test.util.Batch;
 public final class ExperimentalOptionsTest {
     // Some random numbers to test with
     private static final int TEST_VALUE = 2;
-    private static final String CONN_STRING = "CHLO,IW10";
+    private static final String CONN_STRING = "CHLO,IW10,DAOP";
 
     @Test
     public void

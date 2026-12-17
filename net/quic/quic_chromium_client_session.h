@@ -861,6 +861,7 @@ class NET_EXPORT_PRIVATE QuicChromiumClientSession
   bool OnPacket(const quic::QuicReceivedPacket& packet,
                 const quic::QuicSocketAddress& local_address,
                 const quic::QuicSocketAddress& peer_address) override;
+  quic::QuicConnection* GetQuicConnection() override;
   void OnStreamClosed(quic::QuicStreamId stream_id) override;
   bool ShouldKeepConnectionAlive() const override;
 
