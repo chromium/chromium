@@ -43,12 +43,25 @@ source_set("actor_task_controller") {
   deps = [ ":actor_types" ]
 }
 
+source_set("host_suffix") {
+  sources = [
+    "host_suffix.h",
+    "host_suffix.mm",
+  ]
+  deps = [
+    "//base",
+    "//net",
+    "//url",
+  ]
+}
+
 source_set("actor_task_options") {
   sources = [
     "actor_task_options.h",
     "actor_task_options.mm",
   ]
   public_deps = [
+    ":host_suffix",
     "//base",
     "//components/actor/core",
   ]
@@ -60,4 +73,13 @@ source_set("enterprise_policy_checker") {
     "enterprise_policy_checker.mm",
   ]
   public_deps = [ "//base" ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "host_suffix_unittest.mm" ]
+  deps = [
+    ":host_suffix",
+    "//testing/gtest",
+  ]
 }

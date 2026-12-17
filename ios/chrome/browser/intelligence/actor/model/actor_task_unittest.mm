@@ -362,7 +362,7 @@ class ActorTaskTest : public PlatformTest {
         tool_factory_.get(), profile_context_resolver_.get(),
         BrowserListFactory::GetForProfile(profile_.get()),
         policy_checker_.GetWeakPtr(), base::DoNothing(),
-        /*preapproved_sensitive_sites=*/std::vector<std::string>());
+        /*preapproved_sensitive_sites=*/std::vector<HostSuffix>());
   }
 
   void TearDown() override {
@@ -1638,7 +1638,7 @@ TEST_F(ActorTaskTest, KeepRenderProcessAliveFollowsControlState) {
       profile_context_resolver_.get(),
       BrowserListFactory::GetForProfile(profile_.get()),
       policy_checker_.GetWeakPtr(), base::DoNothing(),
-      /*preapproved_sensitive_sites=*/std::vector<std::string>());
+      /*preapproved_sensitive_sites=*/std::vector<HostSuffix>());
   scoped_task->Act({}, "update", base::DoNothing());
   scoped_task->AddControlledWebState(web_state3.get());
   EXPECT_TRUE(web_state3->keep_render_process_alive());
@@ -1908,7 +1908,7 @@ TEST_F(ActorTaskTest, DestructorFinalizesBackgroundTask) {
       profile_context_resolver_.get(),
       BrowserListFactory::GetForProfile(profile_.get()),
       policy_checker_.GetWeakPtr(), base::DoNothing(),
-      /*preapproved_sensitive_sites=*/std::vector<std::string>());
+      /*preapproved_sensitive_sites=*/std::vector<HostSuffix>());
   task->background_worker()->SetContext(context);
   EXPECT_FALSE(context.completed);
 
@@ -2070,7 +2070,7 @@ TEST_F(ActorTaskTest,
       profile_context_resolver_.get(),
       BrowserListFactory::GetForProfile(profile_.get()),
       policy_checker_.GetWeakPtr(), base::DoNothing(),
-      /*preapproved_sensitive_sites=*/std::vector<std::string>());
+      /*preapproved_sensitive_sites=*/std::vector<HostSuffix>());
 
   auto web_state = std::make_unique<web::FakeWebState>();
   task->AddControlledWebState(web_state.get());
@@ -3991,7 +3991,7 @@ TEST_F(ActorTaskTest, TtcTaskSourceKeepsTabHelperInactive) {
       profile_context_resolver_.get(),
       BrowserListFactory::GetForProfile(profile_.get()),
       policy_checker_.GetWeakPtr(), base::DoNothing(),
-      /*preapproved_sensitive_sites=*/std::vector<std::string>());
+      /*preapproved_sensitive_sites=*/std::vector<HostSuffix>());
 
   auto web_state = std::make_unique<web::FakeWebState>();
   ActorTabHelper::CreateForWebState(web_state.get());

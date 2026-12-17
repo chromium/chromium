@@ -29,6 +29,7 @@
 #import "ios/chrome/browser/intelligence/actor/model/actor_web_state_policy_decider.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
+#import "ios/chrome/browser/intelligence/actor/public/host_suffix.h"
 #import "ios/web/public/navigation/navigation_manager.h"
 #import "ios/web/public/web_state_id.h"
 #import "ios/web/public/web_state_observer.h"
@@ -86,7 +87,7 @@ class ActorTask : public web::WebStateObserver,
             BrowserList* browser_list,
             base::WeakPtr<EnterprisePolicyChecker> policy_checker,
             base::OnceClosure on_stopped,
-            std::vector<std::string> preapproved_sensitive_sites);
+            std::vector<HostSuffix> preapproved_sensitive_sites);
   ~ActorTask() override;
 
   ActorTask(const ActorTask&) = delete;
@@ -115,10 +116,9 @@ class ActorTask : public web::WebStateObserver,
     return policy_checker_;
   }
 
-  // Returns the normalized, lowercase, `www.`-stripped host suffixes of
-  // sensitive sites pre-approved by the user on the Start Task confirmation
-  // card.
-  const std::vector<std::string>& preapproved_sensitive_sites() const {
+  // Returns the host suffixes of sensitive sites pre-approved by the user on
+  // the Start Task confirmation card.
+  const std::vector<HostSuffix>& preapproved_sensitive_sites() const {
     return preapproved_sensitive_sites_;
   }
 
@@ -587,9 +587,9 @@ class ActorTask : public web::WebStateObserver,
   // The latest non-empty task update string.
   std::string last_task_update_;
 
-  // Normalized, lowercase, `www.`-stripped host suffixes of sensitive sites
-  // pre-approved on the Start Task confirmation card.
-  std::vector<std::string> preapproved_sensitive_sites_;
+  // Host suffixes of sensitive sites pre-approved on the Start Task
+  // confirmation card.
+  std::vector<HostSuffix> preapproved_sensitive_sites_;
 
   // The delegate handling user intervention UI. Weak reference.
   __weak id<ActorTaskInterventionDelegate> intervention_delegate_ = nil;

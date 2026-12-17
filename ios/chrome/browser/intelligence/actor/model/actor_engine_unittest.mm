@@ -234,7 +234,7 @@ class ActorEngineTest : public PlatformTest {
         tool_factory_.get(), profile_context_resolver_.get(),
         BrowserListFactory::GetForProfile(profile_.get()),
         policy_checker_.GetWeakPtr(), base::DoNothing(),
-        /*preapproved_sensitive_sites=*/std::vector<std::string>());
+        /*preapproved_sensitive_sites=*/std::vector<HostSuffix>());
     engine_ = std::make_unique<ActorEngine>(&execution_updates_delegate_,
                                             task_.get());
   }

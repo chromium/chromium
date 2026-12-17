@@ -23,6 +23,7 @@
 #import "components/signin/public/identity_manager/identity_manager.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_task_entry.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
+#import "ios/chrome/browser/intelligence/actor/public/host_suffix.h"
 #import "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 #import "url/origin.h"
 
@@ -270,7 +271,7 @@ class ActorService : public KeyedService,
 
   // Returns the pre-approved sensitive sites stored on the active task
   // identified by `task_id`, or `std::nullopt` if `task_id` is not active.
-  std::optional<std::vector<std::string>>
+  std::optional<std::vector<HostSuffix>>
   GetTaskPreapprovedSensitiveSitesForTesting(ActorTaskId task_id) const;
 
  private:

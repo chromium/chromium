@@ -54,6 +54,7 @@
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_options.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_updates_observer.h"
 #import "ios/chrome/browser/intelligence/actor/public/enterprise_policy_checker.h"
+#import "ios/chrome/browser/intelligence/actor/public/host_suffix.h"
 #import "ios/chrome/browser/intelligence/actor/test/fake_actor_task_intervention_delegate.h"
 #import "ios/chrome/browser/intelligence/actor/test/fake_enterprise_policy_checker.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_tool_factory.h"
@@ -4726,9 +4727,15 @@ TEST_F(ActorServiceTest, CreateTaskStoresPreapprovedSensitiveSites) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
 
+  std::optional<HostSuffix> chase = HostSuffix::Parse("chase.com");
+  std::optional<HostSuffix> myaccount =
+      HostSuffix::Parse("myaccount.google.com");
+  ASSERT_TRUE(chase.has_value());
+  ASSERT_TRUE(myaccount.has_value());
+
   ActorTaskOptions options("Test Task", TestSource(),
                            null_policy_checker_.GetWeakPtr());
-  options.preapproved_sensitive_sites = {"chase.com", "myaccount.google.com"};
+  options.preapproved_sensitive_sites = {*chase, *myaccount};
   base::test::TestFuture<ActorTaskId, bool> create_future;
   ActorTaskId task_id =
       service->CreateTask(std::move(options), create_future.GetCallback());
@@ -4736,10 +4743,9 @@ TEST_F(ActorServiceTest, CreateTaskStoresPreapprovedSensitiveSites) {
   const ActorTask* task = GetTask(service, task_id);
   ASSERT_NE(nullptr, task);
   EXPECT_THAT(task->preapproved_sensitive_sites(),
-              testing::ElementsAre("chase.com", "myaccount.google.com"));
+              testing::ElementsAre(*chase, *myaccount));
   EXPECT_THAT(service->GetTaskPreapprovedSensitiveSitesForTesting(task_id),
-              testing::Optional(
-                  testing::ElementsAre("chase.com", "myaccount.google.com")));
+              testing::Optional(testing::ElementsAre(*chase, *myaccount)));
 }
 
 }  // namespace actor

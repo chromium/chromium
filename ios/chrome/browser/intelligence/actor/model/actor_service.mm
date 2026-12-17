@@ -428,7 +428,7 @@ ActorService::GetWeakTaskBackgroundWorkers() {
   return workers;
 }
 
-std::optional<std::vector<std::string>>
+std::optional<std::vector<HostSuffix>>
 ActorService::GetTaskPreapprovedSensitiveSitesForTesting(
     ActorTaskId task_id) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);

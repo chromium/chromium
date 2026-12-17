@@ -201,7 +201,7 @@ ActorTask::ActorTask(ActorTaskId task_id,
                      BrowserList* browser_list,
                      base::WeakPtr<EnterprisePolicyChecker> policy_checker,
                      base::OnceClosure on_stopped,
-                     std::vector<std::string> preapproved_sensitive_sites)
+                     std::vector<HostSuffix> preapproved_sensitive_sites)
     : task_id_(task_id),
       browser_list_(browser_list),
       title_(title),

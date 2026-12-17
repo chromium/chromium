@@ -10,6 +10,7 @@
 
 #import "base/memory/weak_ptr.h"
 #import "components/actor/core/task_source_info.h"
+#import "ios/chrome/browser/intelligence/actor/public/host_suffix.h"
 
 namespace actor {
 
@@ -39,9 +40,8 @@ struct ActorTaskOptions {
   // Whether the task is permitted to act on incognito WebStates.
   bool allow_incognito_web_states = false;
 
-  // Normalized, lowercase, `www.`-stripped host suffixes of pre-approved
-  // sensitive sites.
-  std::vector<std::string> preapproved_sensitive_sites;
+  // Pre-approved sensitive site host suffixes confirmed by the user.
+  std::vector<HostSuffix> preapproved_sensitive_sites;
 };
 
 }  // namespace actor

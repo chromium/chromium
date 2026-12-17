@@ -443,6 +443,7 @@ test("ios_chrome_unittests") {
     "//ios/chrome/browser/infobars/ui_bundled/modals/autofill_address_profile:unit_tests",
     "//ios/chrome/browser/intelligence/actor/coordinator:unit_tests",
     "//ios/chrome/browser/intelligence/actor/model:unit_tests",
+    "//ios/chrome/browser/intelligence/actor/public:unit_tests",
     "//ios/chrome/browser/intelligence/actor/tools/model:unit_tests",
     "//ios/chrome/browser/intelligence/actor/tools/public:unit_tests",
     "//ios/chrome/browser/intelligence/actor/tools/utils:unit_tests",
