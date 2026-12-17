@@ -202,7 +202,15 @@ public class ChromeActivitySessionTracker {
             DeviceAccessibilitySettingsHandlerFactory.getForProfile(profile)
                     .updateFontWeightAdjustment();
             updateAcceptLanguages(profile);
-            SafetyHubFetchServiceFactory.getForProfile(profile).onForegroundSessionStart();
+            // Defer daily background password-check job scheduling off the synchronous onStart
+            // critical path so it does not compete with the initial UI frame.
+            PostTask.postTask(
+                    TaskTraits.UI_BEST_EFFORT,
+                    () -> {
+                        if (!mIsStarted || profile.shutdownStarted()) return;
+                        SafetyHubFetchServiceFactory.getForProfile(profile)
+                                .onForegroundSessionStart();
+                    });
         }
         return true; // Return a non-null value to ensure ProfileKeyedMap tracks this was completed.
     }
