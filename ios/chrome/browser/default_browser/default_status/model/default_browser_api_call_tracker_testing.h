@@ -5,6 +5,9 @@
 #ifndef IOS_CHROME_BROWSER_DEFAULT_BROWSER_DEFAULT_STATUS_MODEL_DEFAULT_BROWSER_API_CALL_TRACKER_TESTING_H_
 #define IOS_CHROME_BROWSER_DEFAULT_BROWSER_DEFAULT_STATUS_MODEL_DEFAULT_BROWSER_API_CALL_TRACKER_TESTING_H_
 
+#import "build/build_config.h"
+
+#if !BUILDFLAG(IS_IOS_MACCATALYST)
 #import <UIKit/UIKit.h>
 
 #import "ios/chrome/browser/default_browser/default_status/model/default_browser_api_call_tracker.h"
@@ -17,5 +20,6 @@
 DefaultBrowserAPISystemResult ConvertSystemAPIOutcomeForTesting(
     UIApplicationCategoryDefaultStatus status,
     NSError* error) API_AVAILABLE(ios(18.2));
+#endif  // !BUILDFLAG(IS_IOS_MACCATALYST)
 
 #endif  // IOS_CHROME_BROWSER_DEFAULT_BROWSER_DEFAULT_STATUS_MODEL_DEFAULT_BROWSER_API_CALL_TRACKER_TESTING_H_

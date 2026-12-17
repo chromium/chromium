@@ -4,13 +4,10 @@
 
 #import "ios/chrome/browser/default_browser/default_status/model/default_browser_api_call_tracker.h"
 
-#import <UIKit/UIKit.h>
-
 #import <algorithm>
 #import <optional>
 #import <utility>
 
-#import "base/apple/foundation_util.h"
 #import "base/check.h"
 #import "base/check_is_test.h"
 #import "base/functional/bind.h"
@@ -18,11 +15,18 @@
 #import "base/metrics/histogram_functions.h"
 #import "base/strings/stringprintf.h"
 #import "base/time/time.h"
+#import "build/build_config.h"
 #import "components/prefs/pref_registry_simple.h"
 #import "components/prefs/pref_service.h"
-#import "ios/chrome/browser/default_browser/default_status/model/default_browser_api_call_tracker_testing.h"
 #import "ios/chrome/browser/default_browser/default_status/model/default_status_types.h"
 #import "ios/chrome/browser/default_browser/model/utils.h"
+
+#if !BUILDFLAG(IS_IOS_MACCATALYST)
+#import <UIKit/UIKit.h>
+
+#import "base/apple/foundation_util.h"
+#import "ios/chrome/browser/default_browser/default_status/model/default_browser_api_call_tracker_testing.h"
+#endif  // !BUILDFLAG(IS_IOS_MACCATALYST)
 
 namespace {
 
@@ -46,6 +50,7 @@ constexpr char kDefaultStatusAPILastSuccessfulCall[] =
 // `DefaultStatusAPIResult::kUnknown`.
 constexpr char kDefaultStatusAPIResult[] = "DefaultStatusAPIResult";
 
+#if !BUILDFLAG(IS_IOS_MACCATALYST)
 // Converts UIKit's `(status, error)` response into a
 // `DefaultBrowserAPISystemResult`.
 DefaultBrowserAPISystemResult ConvertSystemAPIOutcome(
@@ -83,11 +88,13 @@ DefaultBrowserAPISystemResult ConvertSystemAPIOutcome(
   }
   return base::unexpected(failure);
 }
+#endif  // !BUILDFLAG(IS_IOS_MACCATALYST)
 
 // Queries `UIApplication` for whether Chrome is the default browser, returning
 // `kUnavailable` where `DefaultBrowserAPICallTracker::IsSystemAPIAvailable()`
 // is false.
 DefaultBrowserAPISystemResult QueryDefaultBrowserSystemAPI() {
+#if !BUILDFLAG(IS_IOS_MACCATALYST)
   // Matches the iOS 18.4 availability gate in `IsSystemAPIAvailable()`.
   if (@available(iOS 18.4, *)) {
     NSError* error = nil;
@@ -97,6 +104,7 @@ DefaultBrowserAPISystemResult QueryDefaultBrowserSystemAPI() {
                                error:&error];
     return ConvertSystemAPIOutcome(status, error);
   }
+#endif  // !BUILDFLAG(IS_IOS_MACCATALYST)
   return base::unexpected(DefaultBrowserAPISystemFailure{
       .error = DefaultBrowserAPISystemError::kUnavailable});
 }
@@ -194,6 +202,10 @@ DefaultBrowserAPICallTracker::~DefaultBrowserAPICallTracker() {
 
 // static
 bool DefaultBrowserAPICallTracker::IsSystemAPIAvailable() {
+#if BUILDFLAG(IS_IOS_MACCATALYST)
+  // `UIApplicationCategoryDefaultStatus` is unavailable on Mac Catalyst.
+  return false;
+#else
   // Although UIKit introduced `-[UIApplication
   // defaultStatusForCategory:error:]` in iOS 18.2, Chrome intentionally
   // restricts queries to iOS 18.4 and later (excluding iOS 18.2 and iOS 18.3)
@@ -202,6 +214,7 @@ bool DefaultBrowserAPICallTracker::IsSystemAPIAvailable() {
     return true;
   }
   return false;
+#endif  // BUILDFLAG(IS_IOS_MACCATALYST)
 }
 
 // static
@@ -271,9 +284,11 @@ DefaultBrowserAPICallResult DefaultBrowserAPICallTracker::MakeAPICall() {
       .is_default = is_default, .previous_is_default = previous_is_default});
 }
 
+#if !BUILDFLAG(IS_IOS_MACCATALYST)
 DefaultBrowserAPISystemResult ConvertSystemAPIOutcomeForTesting(
     UIApplicationCategoryDefaultStatus status,
     NSError* error) {
   CHECK_IS_TEST();
   return ConvertSystemAPIOutcome(status, error);
 }
+#endif  // !BUILDFLAG(IS_IOS_MACCATALYST)

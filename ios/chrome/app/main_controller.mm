@@ -96,6 +96,7 @@
 #import "ios/chrome/browser/crash_report/model/crash_loop_detection_util.h"
 #import "ios/chrome/browser/crash_report/model/crash_report_helper.h"
 #import "ios/chrome/browser/credential_provider/model/credential_provider_buildflags.h"
+#import "ios/chrome/browser/default_browser/default_status/model/default_browser_api_manager.h"
 #import "ios/chrome/browser/default_browser/install_attribution/model/install_attribution_helper.h"
 #import "ios/chrome/browser/default_browser/model/utils.h"
 #import "ios/chrome/browser/device_orientation/ui_bundled/scoped_force_portrait_orientation.h"
@@ -181,10 +182,6 @@
 #import "components/rlz/rlz_tracker.h"                        // nogncheck
 #import "ios/chrome/browser/rlz/rlz_tracker_delegate_impl.h"  // nogncheck
 #endif
-
-#if !BUILDFLAG(IS_IOS_MACCATALYST)
-#import "ios/chrome/browser/default_browser/default_status/model/default_browser_api_manager.h"
-#endif  // !BUILDFLAG(IS_IOS_MACCATALYST)
 
 namespace {
 
@@ -1543,12 +1540,10 @@ std::string GetProfileNameForChoice(ProfileChoice choice,
 }
 
 - (void)scheduleDefaultBrowserStatusCheck {
-#if !BUILDFLAG(IS_IOS_MACCATALYST)
   [_appState.deferredRunner enqueueBlockNamed:kDefaultBrowserStatusCheck
                                         block:^{
                                           TriggerDefaultStatusCheck();
                                         }];
-#endif  // !BUILDFLAG(IS_IOS_MACCATALYST)
 }
 
 - (void)scheduleLogInstallAttribution {

@@ -90,7 +90,7 @@ class DefaultBrowserAPICallTracker {
   ~DefaultBrowserAPICallTracker();
 
   // Returns whether the default browser system API can be called on this OS
-  // version.
+  // version and in this build.
   static bool IsSystemAPIAvailable();
 
   // Registers the Local State prefs used by the call tracker in `registry`.

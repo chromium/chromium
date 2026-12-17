@@ -41,6 +41,7 @@
 #import "components/webui/chrome_urls/pref_names.h"
 #import "components/webui/flags/pref_service_flags_storage.h"
 #import "ios/chrome/app/variations_app_state_agent.h"
+#import "ios/chrome/browser/default_browser/default_status/model/default_browser_api_manager.h"
 #import "ios/chrome/browser/download/model/auto_deletion/auto_deletion_service.h"
 #import "ios/chrome/browser/incognito_reauth/ui_bundled/incognito_reauth_scene_agent.h"
 #import "ios/chrome/browser/memory/model/memory_debugger_manager.h"
@@ -56,10 +57,6 @@
 #import "ios/chrome/browser/tips_notifications/model/tips_notification_client.h"
 #import "ios/chrome/browser/upgrade/model/upgrade_constants.h"
 #import "ios/chrome/common/app_group/app_group_constants.h"
-
-#if !BUILDFLAG(IS_IOS_MACCATALYST)
-#import "ios/chrome/browser/default_browser/default_status/model/default_browser_api_manager.h"
-#endif  // !BUILDFLAG(IS_IOS_MACCATALYST)
 
 namespace {
 
@@ -169,10 +166,7 @@ void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
   TipsNotificationClient::RegisterLocalStatePrefs(registry);
   auto_deletion::AutoDeletionService::RegisterLocalStatePrefs(registry);
   feature_engagement::RegisterLocalStatePrefs(registry);
-
-#if !BUILDFLAG(IS_IOS_MACCATALYST)
   DefaultBrowserAPIManager::RegisterLocalStatePrefs(registry);
-#endif  // !BUILDFLAG(IS_IOS_MACCATALYST)
 
   // Preferences related to the profile manager.
   registry->RegisterStringPref(prefs::kLastUsedProfile, std::string());

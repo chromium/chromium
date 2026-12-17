@@ -5,7 +5,6 @@
 #import "ios/chrome/browser/default_browser/default_status/model/default_browser_api_call_tracker.h"
 
 #import <Foundation/Foundation.h>
-#import <UIKit/UIKit.h>
 
 #import <memory>
 
@@ -14,14 +13,20 @@
 #import "base/time/time.h"
 #import "base/time/time_override.h"
 #import "base/types/expected.h"
+#import "build/build_config.h"
 #import "components/prefs/testing_pref_service.h"
-#import "ios/chrome/browser/default_browser/default_status/model/default_browser_api_call_tracker_testing.h"
 #import "ios/chrome/browser/default_browser/default_status/model/default_status_types.h"
 #import "ios/chrome/browser/default_browser/default_status/model/fake_default_browser_system_call.h"
 #import "ios/chrome/browser/default_browser/model/utils.h"
 #import "ios/chrome/browser/default_browser/model/utils_test_support.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
+
+#if !BUILDFLAG(IS_IOS_MACCATALYST)
+#import <UIKit/UIKit.h>
+
+#import "ios/chrome/browser/default_browser/default_status/model/default_browser_api_call_tracker_testing.h"
+#endif  // !BUILDFLAG(IS_IOS_MACCATALYST)
 
 namespace {
 
@@ -482,6 +487,8 @@ TEST_F(DefaultBrowserAPICallTrackerTest, MakeAPICallUnavailableRecordsNothing) {
   ExpectNoSuccessHistograms(histogram_tester);
 }
 
+#if !BUILDFLAG(IS_IOS_MACCATALYST)
+
 // An arbitrary error code that is not the rate-limit code.
 constexpr NSInteger kOtherErrorCode = 123456;
 
@@ -686,15 +693,21 @@ API_AVAILABLE(ios(18.2)) {
   EXPECT_EQ(DefaultBrowserAPISystemError::kOther, result.error().error);
 }
 
-// Tests that `IsSystemAPIAvailable()` matches the OS version requirement
-// (iOS 18.4+), and that `CreateIfAvailable()` returns a tracker only when the
-// system API is available.
+#endif  // !BUILDFLAG(IS_IOS_MACCATALYST)
+
+// Tests that `IsSystemAPIAvailable()` matches the platform and OS version
+// requirement (iOS 18.4+, never Mac Catalyst), and that `CreateIfAvailable()`
+// returns a tracker only when the system API is available.
 TEST_F(DefaultBrowserAPICallTrackerTest, AvailabilityMatchesOSVersion) {
+#if BUILDFLAG(IS_IOS_MACCATALYST)
+  const bool expected_available = false;
+#else
   NSOperatingSystemVersion version =
       NSProcessInfo.processInfo.operatingSystemVersion;
   const bool expected_available =
       version.majorVersion > 18 ||
       (version.majorVersion == 18 && version.minorVersion >= 4);
+#endif  // BUILDFLAG(IS_IOS_MACCATALYST)
   EXPECT_EQ(expected_available,
             DefaultBrowserAPICallTracker::IsSystemAPIAvailable());
   EXPECT_EQ(expected_available, DefaultBrowserAPICallTracker::CreateIfAvailable(
