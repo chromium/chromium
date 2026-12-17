@@ -145,7 +145,6 @@
 #include "third_party/blink/renderer/core/svg/svg_title_element.h"
 #include "third_party/blink/renderer/modules/accessibility/aria_notification.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_enums.h"
-#include "third_party/blink/renderer/modules/accessibility/ax_image_map_link.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_inline_text_box.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_object-inl.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_object_cache_impl.h"
@@ -3205,10 +3204,6 @@ bool AXObject::IsAXInlineTextBox() const {
   return false;
 }
 
-bool AXObject::IsProgressIndicator() const {
-  return false;
-}
-
 bool AXObject::IsSlider() const {
   return false;
 }
@@ -3539,10 +3534,6 @@ bool AXObject::IsInputImage() const {
 
 bool AXObject::IsLink() const {
   return ui::IsLink(RoleValue());
-}
-
-bool AXObject::IsImageMapLink() const {
-  return false;
 }
 
 bool AXObject::IsCheckable() const {

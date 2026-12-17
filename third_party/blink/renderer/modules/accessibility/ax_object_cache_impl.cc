@@ -81,7 +81,6 @@
 #include "third_party/blink/renderer/core/html/html_image_element.h"
 #include "third_party/blink/renderer/core/html/html_map_element.h"
 #include "third_party/blink/renderer/core/html/html_plugin_element.h"
-#include "third_party/blink/renderer/core/html/html_progress_element.h"
 #include "third_party/blink/renderer/core/html/html_script_element.h"
 #include "third_party/blink/renderer/core/html/html_slot_element.h"
 #include "third_party/blink/renderer/core/html/html_style_element.h"
@@ -116,17 +115,12 @@
 #include "third_party/blink/renderer/core/svg/svg_style_element.h"
 #include "third_party/blink/renderer/modules/accessibility/aria_notification.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_block_flow_iterator.h"
-#include "third_party/blink/renderer/modules/accessibility/ax_image_map_link.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_inline_text_box.h"
-#include "third_party/blink/renderer/modules/accessibility/ax_media_control.h"
-#include "third_party/blink/renderer/modules/accessibility/ax_media_element.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_node_object.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_object-inl.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_object.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_post_layout_callback_queue.h"
-#include "third_party/blink/renderer/modules/accessibility/ax_progress_indicator.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_relation_cache.h"
-#include "third_party/blink/renderer/modules/accessibility/ax_slider.h"
 #include "third_party/blink/renderer/platform/graphics/compositor_element_id.h"
 #include "third_party/blink/renderer/platform/graphics/dom_node_id.h"
 #include "third_party/blink/renderer/platform/instrumentation/tracing/trace_event.h"
@@ -584,7 +578,8 @@ bool IsLayoutObjectRelevantForAccessibility(const LayoutObject& layout_object) {
   if (layout_object.IsText())
     return IsLayoutTextRelevantForAccessibility(To<LayoutText>(layout_object));
 
-  // An AXImageMapLink will be created, which does not store the LayoutObject.
+  // An AXNodeObject will be created from the node, which does not store the
+  // LayoutObject.
   if (IsA<HTMLAreaElement>(layout_object.GetNode()))
     return false;
 
@@ -1427,30 +1422,6 @@ AXObject* AXObjectCacheImpl::GetAXImageForMap(const HTMLMapElement& map) {
   return nullptr;
 }
 
-AXObject* AXObjectCacheImpl::CreateFromRenderer(LayoutObject* layout_object) {
-  Node* node = layout_object->GetNode();
-
-  // media element
-  if (node && node->IsMediaElement())
-    return AccessibilityMediaElement::Create(layout_object, *this);
-
-  if (node && node->IsMediaControlElement())
-    return AccessibilityMediaControl::Create(layout_object, *this);
-
-  if (auto* html_input_element = DynamicTo<HTMLInputElement>(node)) {
-    FormControlType type = html_input_element->FormControlType();
-    if (type == FormControlType::kInputRange) {
-      return MakeGarbageCollected<AXSlider>(layout_object, *this);
-    }
-  }
-
-  if (IsA<HTMLProgressElement>(node)) {
-    return MakeGarbageCollected<AXProgressIndicator>(layout_object, *this);
-  }
-
-  return MakeGarbageCollected<AXNodeObject>(layout_object, *this);
-}
-
 // static
 bool AXObjectCacheImpl::IsRelevantSlotElement(const HTMLSlotElement& slot) {
   DCHECK(AXObject::CanSafelyUseFlatTreeTraversalNow(slot.GetDocument()));
@@ -1594,13 +1565,6 @@ bool AXObjectCacheImpl::IsRelevantPseudoElementDescendant(
   }
 }
 
-AXObject* AXObjectCacheImpl::CreateFromNode(Node* node) {
-  if (auto* area = DynamicTo<HTMLAreaElement>(node))
-    return MakeGarbageCollected<AXImageMapLink>(area, *this);
-
-  return MakeGarbageCollected<AXNodeObject>(node, *this);
-}
-
 AXObject* AXObjectCacheImpl::GetOrCreate(const Node* node, AXObject* parent) {
   return GetOrCreate(const_cast<Node*>(node), parent);
 }
@@ -1724,11 +1688,10 @@ AXObject* AXObjectCacheImpl::CreateAndInit(Node* node,
           << "Already have an AXObject for " << layout_object;
       layout_object_mapping_.Set(layout_object, axid);
     }
-    new_obj = CreateFromRenderer(layout_object);
+    new_obj = MakeGarbageCollected<AXNodeObject>(layout_object, *this);
   } else {
-    new_obj = CreateFromNode(node);
+    new_obj = MakeGarbageCollected<AXNodeObject>(node, *this);
   }
-  DCHECK(new_obj) << "Could not create AXObject.";
 
   // Give the AXObject its ID and initialize.
   AssociateAXID(new_obj, axid);

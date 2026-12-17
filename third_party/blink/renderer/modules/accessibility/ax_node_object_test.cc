@@ -1339,4 +1339,62 @@ TEST_F(AccessibilityTest, UnlabeledCanvasIgnoredState) {
   }
 }
 
+TEST_F(AccessibilityTest, NativeSliderWithAriaRolePreservesSliderSemantics) {
+  SetBodyInnerHTML(R"HTML(<input id="slider" type="range" role="status">)HTML");
+
+  const AXObject* ax_slider = GetAXObjectByElementId("slider");
+  ASSERT_NE(nullptr, ax_slider);
+  ASSERT_NE(nullptr, ax_slider->GetLayoutObject());
+  EXPECT_TRUE(ax_slider->IsSlider());
+  EXPECT_EQ(kAccessibilityOrientationHorizontal, ax_slider->Orientation());
+}
+
+TEST_F(AccessibilityTest, NativeSliderOrientationIgnoresAriaOrientation) {
+  SetBodyInnerHTML(
+      R"HTML(<input id="slider" type="range" aria-orientation="vertical">)HTML");
+
+  const AXObject* ax_slider = GetAXObjectByElementId("slider");
+  ASSERT_NE(nullptr, ax_slider);
+  ASSERT_NE(nullptr, ax_slider->GetLayoutObject());
+  EXPECT_EQ(kAccessibilityOrientationHorizontal, ax_slider->Orientation());
+}
+
+TEST_F(AccessibilityTest, ProgressIndicatorAriaValueNowIsUnclamped) {
+  SetBodyInnerHTML(
+      R"HTML(<progress id="prog" aria-valuenow="50"></progress>)HTML");
+
+  const AXObject* ax_prog = GetAXObjectByElementId("prog");
+  ASSERT_NE(nullptr, ax_prog);
+  ASSERT_NE(nullptr, ax_prog->GetLayoutObject());
+  float value = 0.0f;
+  EXPECT_TRUE(ax_prog->ValueForRange(&value));
+  EXPECT_FLOAT_EQ(50.0f, value);
+}
+
+TEST_F(AccessibilityTest, LayoutlessProgressAndSliderUseNodeOnlyBehavior) {
+  // Script is required to create a real LayoutHTMLCanvas so its fallback
+  // children are layoutless node-only AXNodeObjects.
+  GetDocument().GetSettings()->SetScriptEnabled(true);
+  SetBodyInnerHTML(R"HTML(
+      <canvas width="300" height="300">
+        <progress id="prog" value="0.3"></progress>
+        <input id="slider" type="range" role="status">
+      </canvas>
+  )HTML");
+
+  const AXObject* ax_prog = GetAXObjectByElementId("prog");
+  ASSERT_NE(nullptr, ax_prog);
+  ASSERT_EQ(nullptr, ax_prog->GetLayoutObject());
+  float unused_value = -1.0f;
+  EXPECT_FALSE(ax_prog->ValueForRange(&unused_value));
+  float max_value = 0.0f;
+  EXPECT_TRUE(ax_prog->MaxValueForRange(&max_value));
+  EXPECT_FLOAT_EQ(100.0f, max_value);
+
+  const AXObject* ax_slider = GetAXObjectByElementId("slider");
+  ASSERT_NE(nullptr, ax_slider);
+  ASSERT_EQ(nullptr, ax_slider->GetLayoutObject());
+  EXPECT_FALSE(ax_slider->IsSlider());
+}
+
 }  // namespace blink

@@ -66,7 +66,7 @@ An [`AXObject`](ax_object.h) provides methods to determine roles, properties, an
   * Some `AXNodeObject`s such as descendants of pseudo elements have only a layout object and do not correspond to actual DOM nodes.
   * Some `AXNodeObject`s such as those styled with display:none or display:contents have a `Node`, but no `LayoutObject`.
 * [`AXInlineTextBox`](ax_inline_text_box.h): This subclass specifically represents a line of text within the accessibility tree. `AXInlineTextBox` objects are leaf nodes, meaning they do not have children, and they encapsulate an [`AXBlockFlowIterator::FragmentIndex`](ax_block_flow_iterator.h).
-* Other, more specialized subclasses exist (e.g., [`AXImageMapLink`](ax_image_map_link.h), [`AXSlider`](ax_slider.h)), though many have been removed to reduce code complexity and fragility.
+* Other, more specialized subclasses exist (e.g., [`AXValidationMessage`](ax_validation_message.h)), though many have been removed to reduce code complexity and fragility.
 
 ### Serialization of AXObject Data
 

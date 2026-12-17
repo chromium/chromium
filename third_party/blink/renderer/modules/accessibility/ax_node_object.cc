@@ -56,6 +56,7 @@
 #include "third_party/blink/renderer/core/css/properties/longhands.h"
 #include "third_party/blink/renderer/core/display_lock/display_lock_utilities.h"
 #include "third_party/blink/renderer/core/dom/column_pseudo_element.h"
+#include "third_party/blink/renderer/core/dom/element_traversal.h"
 #include "third_party/blink/renderer/core/dom/flat_tree_traversal.h"
 #include "third_party/blink/renderer/core/dom/focus_params.h"
 #include "third_party/blink/renderer/core/dom/focusgroup_flags.h"
@@ -100,6 +101,7 @@
 #include "third_party/blink/renderer/core/html/forms/radio_input_type.h"
 #include "third_party/blink/renderer/core/html/forms/text_control_element.h"
 #include "third_party/blink/renderer/core/html/html_anchor_element.h"
+#include "third_party/blink/renderer/core/html/html_area_element.h"
 #include "third_party/blink/renderer/core/html/html_body_element.h"
 #include "third_party/blink/renderer/core/html/html_capability_element_base.h"
 #include "third_party/blink/renderer/core/html/html_details_element.h"
@@ -186,7 +188,6 @@
 #include "third_party/blink/renderer/core/svg/svg_use_element.h"
 #include "third_party/blink/renderer/core/xlink_names.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_block_flow_iterator.h"
-#include "third_party/blink/renderer/modules/accessibility/ax_image_map_link.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_inline_text_box.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_node_object.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_object-inl.h"
@@ -194,6 +195,8 @@
 #include "third_party/blink/renderer/modules/accessibility/ax_position.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_range.h"
 #include "third_party/blink/renderer/modules/accessibility/ax_relation_cache.h"
+#include "third_party/blink/renderer/modules/media_controls/elements/media_control_elements_helper.h"
+#include "third_party/blink/renderer/platform/geometry/path.h"
 #include "third_party/blink/renderer/platform/graphics/image_data_buffer.h"
 #include "third_party/blink/renderer/platform/keyboard_codes.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
@@ -201,6 +204,7 @@
 #include "third_party/blink/renderer/platform/text/text_direction.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "third_party/blink/renderer/platform/wtf/casting.h"
+#include "third_party/blink/renderer/platform/wtf/math_extras.h"
 #include "third_party/blink/renderer/platform/wtf/text/strcat.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_to_number.h"
@@ -705,6 +709,28 @@ void CollectLayoutTextContentRecursive(StringBuilder& builder,
   for (auto* child = object->SlowFirstChild(); child;
        child = child->NextSibling()) {
     CollectLayoutTextContentRecursive(builder, child);
+  }
+}
+
+AccessibilityOrientation SliderOrientationFromStyle(
+    const ComputedStyle& style) {
+  // If CSS writing-mode is vertical, return kAccessibilityOrientationVertical.
+  if (!style.IsHorizontalWritingMode()) {
+    return kAccessibilityOrientationVertical;
+  }
+
+  // Else, look at the CSS appearance property for slider orientation.
+  switch (style.EffectiveAppearance()) {
+    case AppearanceValue::kSliderVertical:
+      return RuntimeEnabledFeatures::
+                     NonStandardAppearanceValueSliderVerticalEnabled()
+                 ? kAccessibilityOrientationVertical
+                 : kAccessibilityOrientationHorizontal;
+    case AppearanceValue::kSliderThumbVertical:
+    case AppearanceValue::kMediaVolumeSlider:
+      return kAccessibilityOrientationVertical;
+    default:
+      return kAccessibilityOrientationHorizontal;
   }
 }
 
@@ -2452,6 +2478,22 @@ ax::mojom::blink::Role AXNodeObject::NativeRoleIgnoringAria() const {
     return RoleFromLayoutObjectOrNode();
   }
 
+  if (auto* area = DynamicTo<HTMLAreaElement>(GetNode())) {
+    // https://www.w3.org/TR/html-aam-1.0/#html-element-role-mappings
+    //
+    // <area> tags without an href should be treated as static text.
+    // If the area has child nodes, those will be rendered naturally, and the
+    // role needs to be a generic container role that allows children.
+    KURL url = area->Href();
+    if (!url.IsNull() && !url.IsEmpty()) {
+      return ax::mojom::blink::Role::kLink;
+    }
+    if (!area->hasChildren()) {
+      return ax::mojom::blink::Role::kStaticText;
+    }
+    return ax::mojom::blink::Role::kGenericContainer;
+  }
+
   if (GetNode()->IsPseudoElement()) {
     // This is for carousel scroll buttons (left/right/up/down) which are meant
     // to look and act like buttons, but are generated as ::scroll-button(...)
@@ -2586,7 +2628,8 @@ ax::mojom::blink::Role AXNodeObject::NativeRoleIgnoringAria() const {
 
   if (const auto* input = DynamicTo<HTMLInputElement>(*GetNode())) {
     FormControlType type = input->FormControlType();
-    if (input->DataList() && type != FormControlType::kInputColor) {
+    if (input->DataList() && type != FormControlType::kInputColor &&
+        !IsLayoutBackedNativeSlider()) {
       return ax::mojom::blink::Role::kTextFieldWithComboBox;
     }
     switch (type) {
@@ -3216,6 +3259,10 @@ bool AXNodeObject::IsVisible() const {
 }
 
 bool AXNodeObject::IsLinked() const {
+  if (IsA<HTMLAreaElement>(GetNode())) {
+    return true;
+  }
+
   if (!IsLinkable(*this)) {
     return false;
   }
@@ -3232,11 +3279,17 @@ bool AXNodeObject::IsVisited() const {
              EInsideLink::kInsideVisitedLink;
 }
 
-bool AXNodeObject::IsProgressIndicator() const {
-  return RoleValue() == ax::mojom::blink::Role::kProgressIndicator;
+bool AXNodeObject::IsLayoutBackedNativeSlider() const {
+  // Excludes media control sliders (handled via media control semantics) and
+  // layoutless nodes (e.g., <canvas> fallback children).
+  return GetLayoutObject() && IsNativeSlider() &&
+         !GetNode()->IsMediaControlElement();
 }
 
 bool AXNodeObject::IsSlider() const {
+  if (IsLayoutBackedNativeSlider()) {
+    return true;
+  }
   return RoleValue() == ax::mojom::blink::Role::kSlider;
 }
 
@@ -3481,6 +3534,17 @@ AXRestriction AXNodeObject::Restriction() const {
   Element* elem = GetElement();
   if (!elem)
     return kRestrictionNone;
+
+  // Requires a LayoutObject to exclude layoutless nodes (e.g., <canvas>
+  // fallback).
+  if (auto* media = DynamicTo<HTMLMediaElement>(elem);
+      GetLayoutObject() && media) {
+    const auto network_state = media->getNetworkState();
+    if (media->error() || network_state == HTMLMediaElement::kNetworkEmpty ||
+        network_state == HTMLMediaElement::kNetworkNoSource) {
+      return kRestrictionDisabled;
+    }
+  }
 
   // An <optgroup> is not exposed directly in the AX tree.
   if (IsA<HTMLOptGroupElement>(elem))
@@ -4033,6 +4097,10 @@ const AtomicString& AXNodeObject::EffectiveTarget() const {
 }
 
 AccessibilityOrientation AXNodeObject::Orientation() const {
+  if (IsLayoutBackedNativeSlider()) {
+    return SliderOrientationFromStyle(GetLayoutObject()->Style());
+  }
+
   // TODO(accessibility): aria-orientation stopped being supported on combobox
   // in ARIA 1.2, but removing that exposure causes several tests to fail.
   if (RoleValue() == ax::mojom::blink::Role::kComboBoxGrouping ||
@@ -4785,6 +4853,21 @@ int AXNodeObject::SetSize() const {
 }
 
 bool AXNodeObject::ValueForRange(float* out_value) const {
+  // Requires a LayoutObject to exclude layoutless nodes (e.g., <canvas>
+  // fallback).
+  if (auto* progress = DynamicTo<HTMLProgressElement>(GetNode());
+      GetLayoutObject() && progress) {
+    if (AriaFloatAttribute(html_names::kAriaValuenowAttr, out_value)) {
+      return true;
+    }
+    if (progress->position() >= 0) {
+      *out_value = ClampTo<float>(progress->value());
+      return true;
+    }
+    // Indeterminate progress bar has no value.
+    return false;
+  }
+
   float value_now;
   if (AriaFloatAttribute(html_names::kAriaValuenowAttr, &value_now)) {
     // Adjustment when the aria-valuenow is less than aria-valuemin or greater
@@ -4857,6 +4940,17 @@ bool AXNodeObject::ValueForRange(float* out_value) const {
 }
 
 bool AXNodeObject::MaxValueForRange(float* out_value) const {
+  // Requires a LayoutObject to exclude layoutless nodes (e.g., <canvas>
+  // fallback).
+  if (auto* progress = DynamicTo<HTMLProgressElement>(GetNode());
+      GetLayoutObject() && progress) {
+    if (AriaFloatAttribute(html_names::kAriaValuemaxAttr, out_value)) {
+      return true;
+    }
+    *out_value = ClampTo<float>(progress->max());
+    return true;
+  }
+
   if (!IsRangeValueSupported()) {
     return false;
   }
@@ -4886,6 +4980,16 @@ bool AXNodeObject::MaxValueForRange(float* out_value) const {
 }
 
 bool AXNodeObject::MinValueForRange(float* out_value) const {
+  // Requires a LayoutObject to exclude layoutless nodes (e.g., <canvas>
+  // fallback).
+  if (GetLayoutObject() && IsA<HTMLProgressElement>(GetNode())) {
+    if (AriaFloatAttribute(html_names::kAriaValueminAttr, out_value)) {
+      return true;
+    }
+    *out_value = 0.0f;
+    return true;
+  }
+
   if (!IsRangeValueSupported()) {
     return false;
   }
@@ -4958,8 +5062,13 @@ bool AXNodeObject::StepValueForRange(float* out_value) const {
 }
 
 KURL AXNodeObject::Url() const {
-  if (IsLink())  // <area>, <link>, <html:a> or <svg:a>
+  if (auto* area = DynamicTo<HTMLAreaElement>(GetNode())) {
+    return area->Href();
+  }
+
+  if (IsLink()) {  // <link>, <html:a> or <svg:a>
     return GetElement()->HrefURL();
+  }
 
   if (IsWebArea()) {
     DCHECK(GetDocument());
@@ -5310,7 +5419,52 @@ static bool IsInSameBlockFlow(LayoutObject* r1, LayoutObject* r2) {
 // Modify or take an action on an object.
 //
 
+bool AXNodeObject::InternalSetAccessibilityFocusAction() {
+  bool result = AXObject::InternalSetAccessibilityFocusAction();
+  // Requires a LayoutObject to exclude layoutless nodes (e.g., <canvas>
+  // fallback).
+  if (Element* element = GetElement();
+      GetLayoutObject() && element && element->IsMediaControlElement()) {
+    MediaControlElementsHelper::NotifyMediaControlAccessibleFocus(element);
+    return true;
+  }
+  return result;
+}
+
+bool AXNodeObject::InternalClearAccessibilityFocusAction() {
+  bool result = AXObject::InternalClearAccessibilityFocusAction();
+  // Requires a LayoutObject to exclude layoutless nodes (e.g., <canvas>
+  // fallback).
+  if (Element* element = GetElement();
+      GetLayoutObject() && element && element->IsMediaControlElement()) {
+    MediaControlElementsHelper::NotifyMediaControlAccessibleBlur(element);
+    return true;
+  }
+  return result;
+}
+
 bool AXNodeObject::OnNativeSetValueAction(const String& string) {
+  // Requires a LayoutObject to exclude layoutless nodes (e.g., <canvas>
+  // fallback).
+  if (GetLayoutObject() && IsNativeSlider()) {
+    auto* input = To<HTMLInputElement>(GetNode());
+    if (input->Value() == string) {
+      return false;
+    }
+    input->SetValue(string,
+                    TextFieldEventBehavior::kDispatchInputAndChangeEvent);
+    // Fire change event manually, as SliderThumbElement::StopDragging does.
+    input->DispatchFormControlChangeEvent();
+    // Dispatching an event could result in changes to the document, like
+    // this AXObject becoming detached.
+    if (IsDetached()) {
+      return false;
+    }
+    // Ensure the AX node is updated.
+    AXObjectCache().HandleValueChanged(input);
+    return true;
+  }
+
   base::UmaHistogramEnumeration("Accessibility.SetValue.Role", RoleValue());
 
   if (!GetNode() || !GetNode()->IsElementNode()) {
@@ -5945,6 +6099,21 @@ void AXNodeObject::GetRelativeBounds(AXObject** out_container,
   *out_container = nullptr;
   out_bounds_in_container = gfx::RectF();
   out_container_transform.MakeIdentity();
+
+  if (auto* area = DynamicTo<HTMLAreaElement>(GetNode())) {
+    if (auto* map = Traversal<HTMLMapElement>::FirstAncestor(*area)) {
+      LayoutObject* layout_object =
+          parent_ ? parent_->GetLayoutObject() : nullptr;
+      if (!layout_object) {
+        layout_object = map->GetLayoutObject();
+      }
+      if (layout_object) {
+        out_bounds_in_container = area->GetPath(layout_object).BoundingRect();
+        *out_container = AXObjectCache().Get(layout_object);
+      }
+    }
+    return;
+  }
 
   if (IsInCanvasSubtreeWithoutCanvasTransform()) {
     return;
@@ -6787,6 +6956,20 @@ bool AXNodeObject::CanHaveChildren() const {
     return false;
   }
 
+  // Requires a LayoutObject to exclude layoutless nodes (e.g., <canvas>
+  // fallback).
+  if (Node* node = GetNode();
+      GetLayoutObject() && node && node->IsMediaElement()) {
+    return true;
+  }
+
+  if (IsA<HTMLAreaElement>(GetNode())) {
+    // If the area has child nodes, those will be rendered, and the combination
+    // of Role::kGenericContainer and CanHaveChildren() = true allows for those
+    // children to show in the AX hierarchy.
+    return RoleValue() == ax::mojom::blink::Role::kGenericContainer;
+  }
+
   // A child tree has been stitched onto this node, hiding its usual subtree.
   if (AXObjectCache().GetAXObjectChildAXTreeID(AXObjectID())) {
     return false;
@@ -6865,6 +7048,10 @@ double AXNodeObject::EstimatedLoadingProgress() const {
 //
 
 Element* AXNodeObject::ActionElement() const {
+  if (IsA<HTMLAreaElement>(GetNode())) {
+    return AnchorElement();
+  }
+
   const AXObject* current = this;
 
   if (blink::IsA<blink::Document>(current->GetNode()))
@@ -6897,6 +7084,10 @@ Element* AXNodeObject::ActionElement() const {
 }
 
 Element* AXNodeObject::AnchorElement() const {
+  if (IsA<HTMLAreaElement>(GetNode())) {
+    return GetElement();
+  }
+
   // Search up the DOM tree for an anchor. This can be anything that has the
   // linked state, such as an HTMLAnchorElement or role=link/doc-backlink.
   const AXObject* current = this;

@@ -360,10 +360,8 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
                  ui::AXMode accessibility_mode) const;
 
   // Determine subclass type.
-  virtual bool IsImageMapLink() const;
   virtual bool IsAXNodeObject() const;
   virtual bool IsAXInlineTextBox() const;
-  virtual bool IsProgressIndicator() const;
   virtual bool IsSlider() const;
 
   bool IsNodeObject() const { return is_node_object_; }

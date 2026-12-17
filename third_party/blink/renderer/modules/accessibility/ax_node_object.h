@@ -42,7 +42,7 @@ class HTMLElement;
 class HTMLLabelElement;
 class Node;
 
-class MODULES_EXPORT AXNodeObject : public AXObject {
+class MODULES_EXPORT AXNodeObject final : public AXObject {
  public:
   // Note: when constructed with a Node, the LayoutObject will be ignored
   // in property computations.
@@ -126,7 +126,6 @@ class MODULES_EXPORT AXNodeObject : public AXObject {
   bool IsLineBreakingObject() const override;
   bool IsLoaded() const override;
   bool IsMultiSelectable() const override;
-  bool IsProgressIndicator() const override;
   bool IsSlider() const override;
   bool IsSpinButton() const override;
   bool IsNativeSlider() const override;
@@ -321,6 +320,8 @@ class MODULES_EXPORT AXNodeObject : public AXObject {
   LayoutObject* GetLayoutObject() const final { return layout_object_; }
 
   // Modify or take an action on an object.
+  bool InternalSetAccessibilityFocusAction() final;
+  bool InternalClearAccessibilityFocusAction() final;
   bool OnNativeBlurAction() final;
   bool OnNativeFocusAction() final;
   bool OnNativeIncrementAction() final;
@@ -417,6 +418,10 @@ class MODULES_EXPORT AXNodeObject : public AXObject {
   String GetValueContributionToName(AXObjectSet& visited) const;
   bool UseNameFromSelectedOption() const;
   bool IsTabItemSelected() const;
+
+  // Returns true for layout-backed native <input type="range"> sliders that are
+  // not media controls.
+  bool IsLayoutBackedNativeSlider() const;
 
   void AddNodeChildImpl(Node*);
   void AddChildrenImpl();
