@@ -770,6 +770,7 @@ Chrome 政策的优先级高于此政策，例如：如果某个扩展程序已�
       此政策已被弃用，请改用 <ph name="DEVICE_PRINTERS_POLICY_NAME" />。</translation>
 <translation id="1509692106376861764">此政策从 <ph name="PRODUCT_NAME" /> 版本 29 起开始弃用。</translation>
 <translation id="1509839615768187049">一律使用内置 DNS 客户端</translation>
+<translation id="1511498704766927420">不报告 <ph name="CLASS_TOOLS_NAME" /> 会话事件</translation>
 <translation id="1514888685242892912">启用 <ph name="PRODUCT_NAME" /></translation>
 <translation id="1514959848081381646">此政策用于控制地址栏和新标签页搜索框的 Google AI 模式集成。
 
@@ -10139,6 +10140,7 @@ Related Website Set 中的所有网站都必须是采用 HTTPS 协议的可注�
 
       如果您未设置此政策，则系统会应用 <ph name="ASK_WINDOW_PLACEMENT_POLICY_NAME" /> 政策，但用户可以更改此设置。</translation>
 <translation id="7238335422094660594">启用<ph name="UIA_NAME" />提供程序。</translation>
+<translation id="7239488312666138853">报告 <ph name="CLASS_TOOLS_NAME" /> 会话事件</translation>
 <translation id="7241007908714447207">允许独立式 Web 应用 (IWA) 源请求连接到智能卡读卡器。</translation>
 <translation id="7241016798422122577">在登录屏幕上启用人脸操控</translation>
 <translation id="7244600351241637530">如果启用此设置，已选择启用 Phone Hub 功能的用户将能够在 Chrome 操作系统中查看和下载其手机上近期拍摄的照片和视频。
@@ -11343,6 +11345,13 @@ Gemini 只能在部分国家/地区启用，并且仅支持部分语言。设置
 <translation id="8050080920415773384">本机打印</translation>
 <translation id="8056237304861875584">允许启用 Phone Hub 任务延续功能。</translation>
 <translation id="8056273037819805106"><ph name="PRODUCT_OS_NAME" />登录凭证会被用于向受管理的代理进行网络身份验证。</translation>
+<translation id="8056285250219133363">针对已关联的用户，报告 <ph name="CLASS_TOOLS_NAME" /> 会话开始和结束事件。
+
+如果此政策设为 True，系统会在用户以学生身份参与的 <ph name="CLASS_TOOLS_NAME" /> 会话开始时报告一个事件，并在会话结束时报告另一个事件。每个事件都包含会话 ID、<ph name="CLASS_TOOLS_NAME" /> 服务器记录的会话开始时间以及预定的会话时长。结束事件还包括会话结束的原因，例如教师结束会话、预定时间用尽或用户在会话结束前退出登录。
+
+如果此政策设为 False 或未设置，系统将不会报告 <ph name="CLASS_TOOLS_NAME" /> 会话事件。
+
+此政策仅适用于通过 <ph name="CLASS_MANAGEMENT_ENABLED_POLICY_NAME" /> 政策以学生身份启用了 <ph name="CLASS_TOOLS_NAME" /> 的用户。</translation>
 <translation id="8056800559672904373">受管理的账号必须是主账号，无任何辅助账号，而且允许用户在创建个人资料时导入现有浏览数据</translation>
 <translation id="8059164285174960932">远程访问客户端获取身份验证令牌的网址</translation>
 <translation id="8059262352692096329">指定一系列网址格式。从匹配源所提供网站发起的针对本地设备的网络请求不会受到<ph name="LOCAL_NETWORK_ACCESS" />检查机制的约束。
@@ -13118,6 +13127,13 @@ HTTPS-Only 模式最初会设置为“严格”或“平衡”，但用户可以
       如果此政策已停用，<ph name="PRODUCT_NAME" /> 将不允许全新安装（以及更新）此类扩展程序。此政策对 <ph name="PRODUCT_NAME" /> 78 及更高版本没有任何影响。
 
       如果此政策未设置，它将在 <ph name="PRODUCT_NAME" /> 73 到 75 中处于启用状态，并将在 <ph name="PRODUCT_NAME" /> 76 和 77 中处于停用状态。</translation>
+<translation id="93970466163985958">如果此政策已启用或未设置，系统会在 <ph name="PRODUCT_NAME" /> 中开启网络代理自动发现协议 (WPAD) 优化设置。
+
+      如果此政策已停用，系统会关闭 WPAD 优化设置，这会导致 <ph name="PRODUCT_NAME" /> 必须等待更长时间，才能收到基于 DNS 的 WPAD 服务器的响应。
+
+      无论您是否设置了此政策，用户都无法更改 WPAD 优化设置。
+
+      在 <ph name="ANDROID_NAME" /> 上，此政策仅在代理自动检测功能处于开启状态（例如通过 <ph name="PROXY_SETTINGS_POLICY_NAME" /> 政策开启）时才会生效。</translation>
 <translation id="93985900824506396">传输层安全协议 (TLS) 中将停用 3DES 加密套件</translation>
 <translation id="940706688964479124">应在下载完毕后自动打开的文件类型的列表</translation>
 <translation id="942977875497446094">开机时自动启动浏览器</translation>
