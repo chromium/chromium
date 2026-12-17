@@ -78,6 +78,7 @@
 #import "ios/chrome/browser/tab_insertion/model/tab_insertion_browser_agent.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/navigation/web_state_policy_decider.h"
+#import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_web_client.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/scoped_testing_web_client.h"
@@ -100,6 +101,8 @@ using TaskLifecycleObserverBlock = void (^)(actor::ActorTaskId taskID);
     : NSObject <ActorTaskUpdatesObserver>
 @property(nonatomic, assign) NSInteger registeredCount;
 @property(nonatomic, assign) NSInteger stateChangeCount;
+@property(nonatomic, assign) NSInteger navigatedWebStateCount;
+@property(nonatomic, assign) BOOL lastNavigatedWebStateWasValid;
 @property(nonatomic, copy) NSString* taskTitle;
 @property(nonatomic, copy) TaskStateObserverBlock onRegister;
 @property(nonatomic, copy) TaskStateObserverBlock onStateChange;
@@ -115,11 +118,14 @@ using TaskLifecycleObserverBlock = void (^)(actor::ActorTaskId taskID);
   return _states;
 }
 
-- (void)didRegisterAsObserverForTaskID:(actor::ActorTaskId)taskID
-                             taskTitle:(NSString*)taskTitle
-                            taskUpdate:(NSString*)taskUpdate
-                          currentState:(actor::ActorTaskState)state
-                             webStates:(NSArray<NSNumber*>*)webStatesIDs {
+- (void)
+    didRegisterAsObserverForTaskID:(actor::ActorTaskId)taskID
+                         taskTitle:(NSString*)taskTitle
+                        taskUpdate:(NSString*)taskUpdate
+                      currentState:(actor::ActorTaskState)state
+                         webStates:
+                             (const std::vector<base::WeakPtr<web::WebState>>&)
+                                 webStates {
   self.registeredCount++;
   self.taskTitle = taskTitle;
   TaskStateObserverBlock onRegister = self.onRegister;
@@ -137,6 +143,12 @@ using TaskLifecycleObserverBlock = void (^)(actor::ActorTaskId taskID);
   if (onStateChange) {
     onStateChange(newState);
   }
+}
+
+- (void)actorTaskWithID:(actor::ActorTaskId)taskID
+    didNavigateWebState:(const base::WeakPtr<web::WebState>&)webState {
+  self.navigatedWebStateCount++;
+  self.lastNavigatedWebStateWasValid = static_cast<bool>(webState);
 }
 
 @end
@@ -4854,6 +4866,44 @@ TEST_F(ActorServiceTest,
   ActorTask* task = GetTask(service, task_id);
   ASSERT_NE(nullptr, task);
   EXPECT_TRUE(task->IsControllingWebState(second_web_state.get()));
+}
+
+// Tests that a committed navigation followed by destroying the only controlled
+// WebState still delivers the invalidated weak pointer before stopping the task
+// through `ActorService`.
+TEST_F(ActorServiceTest,
+       CommittedNavigationThenDestroyDeliversInvalidatedWeakPtrAndStops) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+
+  ActorTaskId task_id = CreateTask(service);
+  FakeActorServiceTaskUpdatesObserver* observer =
+      [[FakeActorServiceTaskUpdatesObserver alloc] init];
+  ASSERT_TRUE(service->AddTaskUpdatesObserver(task_id, observer));
+  auto web_state = std::make_unique<web::FakeWebState>();
+  AddControlledWebState(service, task_id, web_state.get());
+  FlushCurrentSequence();
+
+  __block bool navigated_before_cancel = false;
+  __weak FakeActorServiceTaskUpdatesObserver* weak_observer = observer;
+  observer.onStateChange = ^(ActorTaskState new_state) {
+    if (new_state == ActorTaskState::kCancelled) {
+      navigated_before_cancel = weak_observer.navigatedWebStateCount == 1;
+    }
+  };
+
+  web::FakeNavigationContext context;
+  context.SetHasCommitted(true);
+  web_state->OnNavigationFinished(&context);
+  web_state.reset();
+  FlushCurrentSequence();
+
+  EXPECT_EQ(1, observer.navigatedWebStateCount);
+  EXPECT_FALSE(observer.lastNavigatedWebStateWasValid);
+  EXPECT_TRUE(navigated_before_cancel);
+  EXPECT_FALSE(HasTask(service, task_id));
+
+  service->RemoveTaskUpdatesObserver(task_id, observer);
 }
 
 // Tests that closing one of two controlled WebStates via `CloseTab` succeeds

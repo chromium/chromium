@@ -6,12 +6,14 @@
 
 #import <optional>
 #import <utility>
+#import <vector>
 
 #import "base/check.h"
 #import "base/check_op.h"
 #import "base/ios/block_types.h"
 #import "base/ios/crb_protocol_observers.h"
 #import "base/memory/raw_ptr.h"
+#import "base/memory/weak_ptr.h"
 #import "base/not_fatal_until.h"
 #import "base/notreached.h"
 #import "base/types/expected.h"
@@ -171,11 +173,14 @@ bool IsDuplicateOfLastItem(ActuationWorklogItem* item,
 
 #pragma mark - ActorTaskUpdatesObserver
 
-- (void)didRegisterAsObserverForTaskID:(actor::ActorTaskId)taskID
-                             taskTitle:(NSString*)taskTitle
-                            taskUpdate:(NSString*)taskUpdate
-                          currentState:(actor::ActorTaskState)state
-                             webStates:(NSArray<NSNumber*>*)webStatesIDs {
+- (void)
+    didRegisterAsObserverForTaskID:(actor::ActorTaskId)taskID
+                         taskTitle:(NSString*)taskTitle
+                        taskUpdate:(NSString*)taskUpdate
+                      currentState:(actor::ActorTaskState)state
+                         webStates:
+                             (const std::vector<base::WeakPtr<web::WebState>>&)
+                                 webStates {
   _taskTitle = [taskTitle copy];
   _taskState = state;
 
@@ -207,7 +212,7 @@ bool IsDuplicateOfLastItem(ActuationWorklogItem* item,
 - (void)actorTaskWithID:(actor::ActorTaskId)taskID
         willExecuteTool:(actor::ToolType)toolType
              taskUpdate:(NSString*)taskUpdate
-             onWebState:(web::WebStateID)webStateID {
+             onWebState:(const base::WeakPtr<web::WebState>&)webState {
   if ([self appendTaskUpdate:taskUpdate toolType:toolType]) {
     [self publishState];
   }

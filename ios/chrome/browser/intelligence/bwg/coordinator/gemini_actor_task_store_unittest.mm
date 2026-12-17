@@ -7,8 +7,10 @@
 #import <memory>
 #import <optional>
 #import <utility>
+#import <vector>
 
 #import "base/memory/raw_ptr.h"
+#import "base/memory/weak_ptr.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/run_until.h"
 #import "base/test/scoped_feature_list.h"
@@ -35,7 +37,6 @@
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/web/public/test/web_task_environment.h"
-#import "ios/web/public/web_state_id.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
@@ -111,11 +112,14 @@
 
 @implementation FakeGeminiTaskStateObserver
 
-- (void)didRegisterAsObserverForTaskID:(actor::ActorTaskId)taskID
-                             taskTitle:(NSString*)taskTitle
-                            taskUpdate:(NSString*)taskUpdate
-                          currentState:(actor::ActorTaskState)state
-                             webStates:(NSArray<NSNumber*>*)webStatesIDs {
+- (void)
+    didRegisterAsObserverForTaskID:(actor::ActorTaskId)taskID
+                         taskTitle:(NSString*)taskTitle
+                        taskUpdate:(NSString*)taskUpdate
+                      currentState:(actor::ActorTaskState)state
+                         webStates:
+                             (const std::vector<base::WeakPtr<web::WebState>>&)
+                                 webStates {
   _state = state;
 }
 
@@ -256,7 +260,7 @@ class GeminiActorTaskStoreTest : public PlatformTest {
     [store_ actorTaskWithID:task_id_
             willExecuteTool:tool_type
                  taskUpdate:update
-                 onWebState:web::WebStateID::FromSerializedValue(1)];
+                 onWebState:base::WeakPtr<web::WebState>()];
   }
 
   // Returns an observer registered for the updates of `task_id`. Updates,
@@ -386,7 +390,7 @@ TEST_F(GeminiActorTaskStoreTest, InitialTaskUpdateFollowsFirstStep) {
                                taskTitle:@(kTaskTitle)
                               taskUpdate:@"Initial update"
                             currentState:kActing
-                               webStates:@[]];
+                               webStates:{}];
 
   EXPECT_EQ(observer_.updateCount, 2u);
   ASSERT_EQ(observer_.items.count, 2u);
@@ -504,7 +508,7 @@ TEST_F(GeminiActorTaskStoreTest, ActuationActiveForTaskStates) {
                                 taskTitle:@(kTaskTitle)
                                taskUpdate:nil
                              currentState:kActing
-                                webStates:@[]];
+                                webStates:{}];
     [store actorTaskWithID:task_id_ didChangeState:state fromState:kActing];
     EXPECT_EQ(observer.state.actuationActive, expected_active);
     EXPECT_EQ(observer.state.terminal, expected_terminal);

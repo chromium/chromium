@@ -45,8 +45,9 @@ class BrowserList;
 class WebStateList;
 
 namespace web {
+class NavigationContext;
 class WebState;
-}
+}  // namespace web
 
 namespace actor {
 
@@ -288,6 +289,8 @@ class ActorTask : public web::WebStateObserver,
       UserConfirmationDialogDecisionCallback callback);
 
   // web::WebStateObserver overrides.
+  void DidFinishNavigation(web::WebState* web_state,
+                           web::NavigationContext* navigation_context) override;
   void DidStopLoading(web::WebState* web_state) override;
   void WebStateDestroyed(web::WebState* web_state) override;
 

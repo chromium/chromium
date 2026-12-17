@@ -15,6 +15,7 @@
 #import "base/location.h"
 #import "base/memory/raw_ptr.h"
 #import "base/memory/raw_ref.h"
+#import "base/memory/weak_ptr.h"
 #import "base/scoped_observation.h"
 #import "base/strings/string_number_conversions.h"
 #import "base/strings/to_string.h"
@@ -63,6 +64,7 @@
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/web/public/js_messaging/web_frame.h"
 #import "ios/web/public/navigation/navigation_manager.h"
+#import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_web_client.h"
 #import "ios/web/public/test/fakes/fake_web_frame.h"
 #import "ios/web/public/test/fakes/fake_web_frames_manager.h"
@@ -81,12 +83,16 @@
 @property(nonatomic, copy) NSString* registeredTaskTitle;
 @property(nonatomic, copy) NSString* registeredTaskUpdate;
 @property(nonatomic, assign) actor::ActorTaskState registeredState;
-@property(nonatomic, copy) NSArray<NSNumber*>* registeredWebStates;
+@property(nonatomic, readonly)
+    const std::vector<base::WeakPtr<web::WebState>>& registeredWebStates;
+@property(nonatomic, readonly)
+    const std::vector<bool>& registeredWebStatesWereValid;
 // Whether `didChangeState` was received before `didRegister`.
 @property(nonatomic, assign) BOOL didChangeStateBeforeRegister;
 
 @property(nonatomic, assign) BOOL didAddWebStateCalled;
-@property(nonatomic, assign) web::WebStateID addedWebStateId;
+@property(nonatomic, readonly) base::WeakPtr<web::WebState> addedWebState;
+@property(nonatomic, assign) BOOL addedWebStateWasValid;
 
 @property(nonatomic, assign) BOOL didChangeStateCalled;
 @property(nonatomic, assign) actor::ActorTaskState newState;
@@ -94,30 +100,59 @@
 
 @property(nonatomic, assign) BOOL willExecuteToolCalled;
 @property(nonatomic, assign) actor::ToolType toolType;
-@property(nonatomic, assign) web::WebStateID toolWebStateId;
+@property(nonatomic, readonly) base::WeakPtr<web::WebState> toolWebState;
+@property(nonatomic, assign) BOOL toolWebStateWasValid;
+
+@property(nonatomic, readonly) int didNavigateWebStateCount;
+@property(nonatomic, assign) actor::ActorTaskId navigatedTaskID;
+@property(nonatomic, readonly)
+    const std::vector<base::WeakPtr<web::WebState>>& navigatedWebStates;
+@property(nonatomic, readonly)
+    const std::vector<bool>& navigatedWebStatesWereValid;
 
 @end
 
-@implementation FakeActorTaskUpdatesObserver
+@implementation FakeActorTaskUpdatesObserver {
+  // Weak pointers received by `webStates:`.
+  std::vector<base::WeakPtr<web::WebState>> _registeredWebStates;
+  // Whether each registered `WeakPtr` was valid at delivery time.
+  std::vector<bool> _registeredWebStatesWereValid;
+  // Weak pointer received by `didAddWebState:`.
+  base::WeakPtr<web::WebState> _addedWebState;
+  // Weak pointer received by `onWebState:`.
+  base::WeakPtr<web::WebState> _toolWebState;
+  // Weak pointers received by `actorTaskWithID:didNavigateWebState:`.
+  std::vector<base::WeakPtr<web::WebState>> _navigatedWebStates;
+  // Whether each received `WeakPtr` was valid at delivery time.
+  std::vector<bool> _navigatedWebStatesWereValid;
+}
 
-- (void)didRegisterAsObserverForTaskID:(actor::ActorTaskId)taskID
-                             taskTitle:(NSString*)taskTitle
-                            taskUpdate:(NSString*)taskUpdate
-                          currentState:(actor::ActorTaskState)state
-                             webStates:(NSArray<NSNumber*>*)webStatesIDs {
+- (void)
+    didRegisterAsObserverForTaskID:(actor::ActorTaskId)taskID
+                         taskTitle:(NSString*)taskTitle
+                        taskUpdate:(NSString*)taskUpdate
+                      currentState:(actor::ActorTaskState)state
+                         webStates:
+                             (const std::vector<base::WeakPtr<web::WebState>>&)
+                                 webStates {
   _didRegisterCalled = YES;
   _didChangeStateBeforeRegister = _didChangeStateCalled;
   _registeredTaskId = taskID;
   _registeredTaskTitle = taskTitle;
   _registeredTaskUpdate = taskUpdate;
   _registeredState = state;
-  _registeredWebStates = webStatesIDs;
+  _registeredWebStates = webStates;
+  _registeredWebStatesWereValid.clear();
+  for (const auto& webState : webStates) {
+    _registeredWebStatesWereValid.push_back(static_cast<bool>(webState));
+  }
 }
 
 - (void)actorTaskWithID:(actor::ActorTaskId)taskID
-         didAddWebState:(web::WebStateID)webStateID {
+         didAddWebState:(const base::WeakPtr<web::WebState>&)webState {
   _didAddWebStateCalled = YES;
-  _addedWebStateId = webStateID;
+  _addedWebState = webState;
+  _addedWebStateWasValid = static_cast<bool>(webState);
 }
 
 - (void)actorTaskWithID:(actor::ActorTaskId)taskID
@@ -131,10 +166,43 @@
 - (void)actorTaskWithID:(actor::ActorTaskId)taskID
         willExecuteTool:(actor::ToolType)toolType
              taskUpdate:(NSString*)taskUpdate
-             onWebState:(web::WebStateID)webStateID {
+             onWebState:(const base::WeakPtr<web::WebState>&)webState {
   _willExecuteToolCalled = YES;
   _toolType = toolType;
-  _toolWebStateId = webStateID;
+  _toolWebState = webState;
+  _toolWebStateWasValid = static_cast<bool>(webState);
+}
+
+- (void)actorTaskWithID:(actor::ActorTaskId)taskID
+    didNavigateWebState:(const base::WeakPtr<web::WebState>&)webState {
+  ++_didNavigateWebStateCount;
+  _navigatedTaskID = taskID;
+  _navigatedWebStates.push_back(webState);
+  _navigatedWebStatesWereValid.push_back(static_cast<bool>(webState));
+}
+
+- (const std::vector<base::WeakPtr<web::WebState>>&)registeredWebStates {
+  return _registeredWebStates;
+}
+
+- (const std::vector<bool>&)registeredWebStatesWereValid {
+  return _registeredWebStatesWereValid;
+}
+
+- (base::WeakPtr<web::WebState>)addedWebState {
+  return _addedWebState;
+}
+
+- (base::WeakPtr<web::WebState>)toolWebState {
+  return _toolWebState;
+}
+
+- (const std::vector<base::WeakPtr<web::WebState>>&)navigatedWebStates {
+  return _navigatedWebStates;
+}
+
+- (const std::vector<bool>&)navigatedWebStatesWereValid {
+  return _navigatedWebStatesWereValid;
 }
 
 @end
@@ -238,7 +306,7 @@
 - (void)actorTaskWithID:(actor::ActorTaskId)taskID
         willExecuteTool:(actor::ToolType)toolType
              taskUpdate:(NSString*)taskUpdate
-             onWebState:(web::WebStateID)webStateID {
+             onWebState:(const base::WeakPtr<web::WebState>&)webState {
   _willExecuteToolCount++;
   _task->Stop(actor::ActorTaskStoppedReason::kStoppedByUser);
 }
@@ -594,8 +662,7 @@ TEST_F(ActorTaskTest, AddControlledWebStateNotifiesObserver) {
       base::test::RunUntil([&]() { return observer.didAddWebStateCalled; }));
 
   EXPECT_TRUE(observer.didAddWebStateCalled);
-  EXPECT_EQ(web_state->GetUniqueIdentifier().identifier(),
-            observer.addedWebStateId.identifier());
+  EXPECT_EQ(web_state.get(), observer.addedWebState.get());
 }
 
 // Tests that AddControlledWebState correctly adds a WebState to the controlled
@@ -614,8 +681,7 @@ TEST_F(ActorTaskTest, AddControlledWebState) {
       base::test::RunUntil([&]() { return observer.didAddWebStateCalled; }));
 
   EXPECT_TRUE(observer.didAddWebStateCalled);
-  EXPECT_EQ(web_state->GetUniqueIdentifier().identifier(),
-            observer.addedWebStateId.identifier());
+  EXPECT_EQ(web_state.get(), observer.addedWebState.get());
 
   const auto& controlled_states = GetControlledWebStates();
   EXPECT_EQ(1u, controlled_states.size());
@@ -667,9 +733,8 @@ TEST_F(ActorTaskTest, AddObserverPostsRegistrationSnapshot) {
   EXPECT_EQ(ActorTaskId(1), observer.registeredTaskId);
   EXPECT_NSEQ(@"Test Task", observer.registeredTaskTitle);
   EXPECT_NSEQ(@"Performing some actions", observer.registeredTaskUpdate);
-  ASSERT_EQ(1u, observer.registeredWebStates.count);
-  EXPECT_NSEQ(@(web_state->GetUniqueIdentifier().identifier()),
-              observer.registeredWebStates[0]);
+  ASSERT_EQ(1u, observer.registeredWebStates.size());
+  EXPECT_EQ(web_state.get(), observer.registeredWebStates[0].get());
 }
 
 // Tests that registering an observer before `Act` is ever called (no task
@@ -748,8 +813,7 @@ TEST_F(ActorTaskTest, OnWillExecuteToolNotifiesObserver) {
 
   EXPECT_TRUE(observer.willExecuteToolCalled);
   EXPECT_EQ(ToolType::kNavigate, observer.toolType);
-  EXPECT_EQ(web_state->GetUniqueIdentifier().identifier(),
-            observer.toolWebStateId.identifier());
+  EXPECT_EQ(web_state.get(), observer.toolWebState.get());
 
   // 2. Test an unmapped/fallback tool execution.
   observer.willExecuteToolCalled = NO;
@@ -760,8 +824,66 @@ TEST_F(ActorTaskTest, OnWillExecuteToolNotifiesObserver) {
 
   EXPECT_TRUE(observer.willExecuteToolCalled);
   EXPECT_EQ(ToolType::kUnknown, observer.toolType);
-  EXPECT_EQ(web_state->GetUniqueIdentifier().identifier(),
-            observer.toolWebStateId.identifier());
+  EXPECT_EQ(web_state.get(), observer.toolWebState.get());
+}
+
+// Tests that `onWebState:` delivers a null weak pointer for invalid
+// or uncontrolled WebState IDs.
+TEST_F(ActorTaskTest,
+       OnWillExecuteToolPassesNullWebStateForInvalidOrUncontrolledID) {
+  web::FakeWebState controlled_web_state;
+  web::FakeWebState uncontrolled_web_state;
+  task_->AddControlledWebState(&controlled_web_state);
+
+  FakeActorTaskUpdatesObserver* observer =
+      [[FakeActorTaskUpdatesObserver alloc] init];
+  task_->AddObserver(observer);
+  FlushCurrentSequence();
+
+  observer.willExecuteToolCalled = NO;
+  TriggerOnWillExecuteTool(ToolType::kWait, web::WebStateID());
+  FlushCurrentSequence();
+  EXPECT_TRUE(observer.willExecuteToolCalled);
+  EXPECT_FALSE(observer.toolWebStateWasValid);
+  EXPECT_EQ(nullptr, observer.toolWebState.get());
+
+  observer.willExecuteToolCalled = NO;
+  TriggerOnWillExecuteTool(ToolType::kClick,
+                           uncontrolled_web_state.GetUniqueIdentifier());
+  FlushCurrentSequence();
+  EXPECT_TRUE(observer.willExecuteToolCalled);
+  EXPECT_FALSE(observer.toolWebStateWasValid);
+  EXPECT_EQ(nullptr, observer.toolWebState.get());
+}
+
+// Tests that `webStates:`, `didAddWebState:`, and `onWebState:` deliver
+// invalidated weak pointers if the WebState is destroyed before delivery.
+TEST_F(ActorTaskTest,
+       ObserverWebStateCallbacksDeliverInvalidatedWeakPtrWhenDestroyed) {
+  std::optional<web::FakeWebState> web_state(std::in_place);
+  FakeActorTaskUpdatesObserver* existing_observer =
+      [[FakeActorTaskUpdatesObserver alloc] init];
+  task_->AddObserver(existing_observer);
+  FlushCurrentSequence();
+
+  task_->AddControlledWebState(&*web_state);
+  TriggerOnWillExecuteTool(ToolType::kClick, web_state->GetUniqueIdentifier());
+
+  FakeActorTaskUpdatesObserver* new_observer =
+      [[FakeActorTaskUpdatesObserver alloc] init];
+  task_->AddObserver(new_observer);
+
+  web_state.reset();
+  FlushCurrentSequence();
+
+  EXPECT_TRUE(existing_observer.didAddWebStateCalled);
+  EXPECT_FALSE(existing_observer.addedWebStateWasValid);
+  EXPECT_TRUE(existing_observer.willExecuteToolCalled);
+  EXPECT_FALSE(existing_observer.toolWebStateWasValid);
+
+  EXPECT_TRUE(new_observer.didRegisterCalled);
+  ASSERT_EQ(1u, new_observer.registeredWebStatesWereValid.size());
+  EXPECT_FALSE(new_observer.registeredWebStatesWereValid[0]);
 }
 
 // Tests that multiple observers are notified successfully.
@@ -5694,6 +5816,131 @@ TEST_F(ActorTaskToolTakeoverTest,
   EXPECT_EQ(result.action_results[0].tool_result.code(),
             mojom::ActionResultCode::kTaskPaused);
   EXPECT_EQ(result.page_contexts.size(), 1u);
+}
+
+// Tests that committed cross-document and same-document navigations post
+// `actorTaskWithID:didNavigateWebState:` to all observers, while uncommitted
+// navigations do not.
+TEST_F(ActorTaskTest, CommittedNavigationNotifiesObserversAsynchronously) {
+  FakeActorTaskUpdatesObserver* first_observer =
+      [[FakeActorTaskUpdatesObserver alloc] init];
+  FakeActorTaskUpdatesObserver* second_observer =
+      [[FakeActorTaskUpdatesObserver alloc] init];
+  task_->AddObserver(first_observer);
+  task_->AddObserver(second_observer);
+
+  auto web_state = std::make_unique<web::FakeWebState>();
+  task_->AddControlledWebState(web_state.get());
+  FlushCurrentSequence();
+
+  web::FakeNavigationContext uncommitted_context;
+  uncommitted_context.SetHasCommitted(false);
+  web_state->OnNavigationFinished(&uncommitted_context);
+  FlushCurrentSequence();
+  EXPECT_EQ(0, first_observer.didNavigateWebStateCount);
+  EXPECT_EQ(0, second_observer.didNavigateWebStateCount);
+
+  web::FakeNavigationContext committed_context;
+  committed_context.SetHasCommitted(true);
+  web_state->OnNavigationFinished(&committed_context);
+  EXPECT_EQ(0, first_observer.didNavigateWebStateCount);
+
+  FlushCurrentSequence();
+  ASSERT_EQ(1, first_observer.didNavigateWebStateCount);
+  ASSERT_EQ(1, second_observer.didNavigateWebStateCount);
+  EXPECT_EQ(task_->task_id(), first_observer.navigatedTaskID);
+  EXPECT_EQ(web_state.get(), first_observer.navigatedWebStates[0].get());
+  EXPECT_EQ(web_state.get(), second_observer.navigatedWebStates[0].get());
+
+  web::FakeNavigationContext same_document_context;
+  same_document_context.SetHasCommitted(true);
+  same_document_context.SetIsSameDocument(true);
+  web_state->OnNavigationFinished(&same_document_context);
+  FlushCurrentSequence();
+  EXPECT_EQ(2, first_observer.didNavigateWebStateCount);
+  EXPECT_EQ(2, second_observer.didNavigateWebStateCount);
+}
+
+// Tests that committed navigations still notify observers when the task is
+// paused or waiting on the user.
+TEST_F(ActorTaskTest, CommittedNavigationNotifiesWhilePausedAndWaitingOnUser) {
+  FakeActorTaskUpdatesObserver* observer =
+      [[FakeActorTaskUpdatesObserver alloc] init];
+  task_->AddObserver(observer);
+
+  auto web_state = std::make_unique<web::FakeWebState>();
+  task_->AddControlledWebState(web_state.get());
+  FlushCurrentSequence();
+
+  web::FakeNavigationContext context;
+  context.SetHasCommitted(true);
+
+  task_->Pause();
+  web_state->OnNavigationFinished(&context);
+  FlushCurrentSequence();
+  EXPECT_EQ(1, observer.didNavigateWebStateCount);
+
+  task_->Resume();
+  SetTaskState(ActorTaskState::kActing);
+  FakeActorTaskInterventionDelegate* delegate =
+      [[FakeActorTaskInterventionDelegate alloc] init];
+  task_->SetInterventionDelegate(delegate);
+  task_->RequestUserConfirmationForNavigation(
+      url::Origin::Create(GURL("https://example.com")), base::DoNothing());
+  ASSERT_EQ(ActorTaskState::kWaitingOnUser, task_->GetState());
+
+  web_state->OnNavigationFinished(&context);
+  FlushCurrentSequence();
+  EXPECT_EQ(2, observer.didNavigateWebStateCount);
+}
+
+// Tests that `actorTaskWithID:didNavigateWebState:` still delivers an
+// invalidated weak pointer if the WebState is destroyed before delivery.
+TEST_F(ActorTaskTest,
+       CommittedNavigationDeliversInvalidatedWeakPtrWhenDestroyed) {
+  FakeActorTaskUpdatesObserver* observer =
+      [[FakeActorTaskUpdatesObserver alloc] init];
+  task_->AddObserver(observer);
+
+  auto web_state = std::make_unique<web::FakeWebState>();
+  task_->AddControlledWebState(web_state.get());
+  FlushCurrentSequence();
+
+  web::FakeNavigationContext context;
+  context.SetHasCommitted(true);
+  web_state->OnNavigationFinished(&context);
+  web_state.reset();
+  FlushCurrentSequence();
+
+  ASSERT_EQ(1, observer.didNavigateWebStateCount);
+  EXPECT_FALSE(observer.navigatedWebStatesWereValid[0]);
+  EXPECT_EQ(nullptr, observer.navigatedWebStates[0].get());
+}
+
+// Tests that navigations after removing a WebState or stopping the task no
+// longer notify observers.
+TEST_F(ActorTaskTest, NavigationDoesNotNotifyAfterRemoveOrStop) {
+  FakeActorTaskUpdatesObserver* observer =
+      [[FakeActorTaskUpdatesObserver alloc] init];
+  task_->AddObserver(observer);
+
+  auto removed_web_state = std::make_unique<web::FakeWebState>();
+  auto stopped_web_state = std::make_unique<web::FakeWebState>();
+  task_->AddControlledWebState(removed_web_state.get());
+  task_->AddControlledWebState(stopped_web_state.get());
+  FlushCurrentSequence();
+
+  web::FakeNavigationContext context;
+  context.SetHasCommitted(true);
+
+  ASSERT_TRUE(task_->RemoveControlledWebState(removed_web_state.get()));
+  removed_web_state->OnNavigationFinished(&context);
+
+  task_->Stop(ActorTaskStoppedReason::kStoppedByUser);
+  stopped_web_state->OnNavigationFinished(&context);
+
+  FlushCurrentSequence();
+  EXPECT_EQ(0, observer.didNavigateWebStateCount);
 }
 
 // Tests that destroying the only non-loading controlled WebState requests a

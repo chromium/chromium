@@ -7,6 +7,7 @@
 #import <algorithm>
 #import <utility>
 #import <variant>
+#import <vector>
 
 #import "base/check_op.h"
 #import "base/functional/bind.h"
@@ -49,6 +50,7 @@
 #import "ios/chrome/browser/shared/model/web_state_list/tab_group.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/tab_insertion/model/tab_insertion_browser_agent.h"
+#import "ios/web/public/navigation/navigation_context.h"
 #import "ios/web/public/web_state.h"
 #import "url/gurl.h"
 #import "url/url_constants.h"
@@ -140,6 +142,28 @@ web::WebState* GetFirstLiveControlledWebState(
   return nullptr;
 }
 
+// Returns a weak pointer to the live WebState in `web_states` matching
+// `web_state_id`, or null if none matches or `web_state_id` is invalid.
+base::WeakPtr<web::WebState> FindControlledWebState(
+    const std::vector<base::WeakPtr<web::WebState>>& web_states,
+    web::WebStateID web_state_id) {
+  if (!web_state_id.valid()) {
+    return nullptr;
+  }
+
+  for (const auto& weak_web_state : web_states) {
+    if (!weak_web_state) {
+      continue;
+    }
+
+    if (weak_web_state->GetUniqueIdentifier() == web_state_id) {
+      return weak_web_state;
+    }
+  }
+
+  return nullptr;
+}
+
 // Returns the terminal state of a task stopped for `reason`. Stops that are
 // neither a completion nor an error, e.g. by the user, cancel the task. Matches
 // the desktop `ActorTask::GetTaskStateFromStoppedReason()`.
@@ -169,12 +193,13 @@ InterventionError ToInterventionError(InterventionDelegateError error) {
 }
 
 // Sends `observer` the snapshot of a task taken when it registered.
-void SendRegistrationSnapshot(id<ActorTaskUpdatesObserver> observer,
-                              ActorTaskId task_id,
-                              NSString* title,
-                              NSString* task_update,
-                              ActorTaskState state,
-                              NSArray<NSNumber*>* web_state_ids) {
+void SendRegistrationSnapshot(
+    id<ActorTaskUpdatesObserver> observer,
+    ActorTaskId task_id,
+    NSString* title,
+    NSString* task_update,
+    ActorTaskState state,
+    const std::vector<base::WeakPtr<web::WebState>>& web_states) {
   // TODO(crbug.com/501043031): Remove the check once `didRegister` is a
   // required protocol method.
   if (![observer
@@ -182,11 +207,12 @@ void SendRegistrationSnapshot(id<ActorTaskUpdatesObserver> observer,
                                        taskUpdate:currentState:webStates:)]) {
     return;
   }
+
   [observer didRegisterAsObserverForTaskID:task_id
                                  taskTitle:title
                                 taskUpdate:task_update
                               currentState:state
-                                 webStates:web_state_ids];
+                                 webStates:web_states];
 }
 
 }  // namespace
@@ -269,11 +295,11 @@ ActorTask::~ActorTask() {
 }
 
 void ActorTask::AddObserver(id<ActorTaskUpdatesObserver> observer) {
-  NSMutableArray<NSNumber*>* web_state_ids = [NSMutableArray array];
+  std::vector<base::WeakPtr<web::WebState>> web_states;
+  web_states.reserve(controlled_web_states_.size());
   for (const auto& web_state_weak : controlled_web_states_) {
     if (web_state_weak) {
-      [web_state_ids
-          addObject:@(web_state_weak->GetUniqueIdentifier().identifier())];
+      web_states.push_back(web_state_weak);
     }
   }
 
@@ -284,7 +310,7 @@ void ActorTask::AddObserver(id<ActorTaskUpdatesObserver> observer) {
   [observers_ addObserver:observer
              onRegistered:^(id<ActorTaskUpdatesObserver> target) {
                SendRegistrationSnapshot(target, task_id, title, task_update,
-                                        state, web_state_ids);
+                                        state, web_states);
              }];
 }
 
@@ -388,9 +414,9 @@ void ActorTask::AddControlledWebState(web::WebState* web_state) {
     background_worker_->OnWebStateAdded(web_state);
 
     const ActorTaskId task_id = task_id_;
-    const web::WebStateID web_state_id = web_state->GetUniqueIdentifier();
+    base::WeakPtr<web::WebState> weak_web_state = web_state->GetWeakPtr();
     [observers_ postNotification:^(id<ActorTaskUpdatesObserver> observers) {
-      [observers actorTaskWithID:task_id didAddWebState:web_state_id];
+      [observers actorTaskWithID:task_id didAddWebState:weak_web_state];
     }];
   }
 }
@@ -789,14 +815,8 @@ bool ActorTask::IsControllingWebState(web::WebState* web_state) const {
     return false;
   }
 
-  for (const base::WeakPtr<web::WebState> controlled_web_state :
-       controlled_web_states_) {
-    if (controlled_web_state && controlled_web_state->GetUniqueIdentifier() ==
-                                    web_state->GetUniqueIdentifier()) {
-      return true;
-    }
-  }
-  return false;
+  return FindControlledWebState(controlled_web_states_,
+                                web_state->GetUniqueIdentifier()) != nullptr;
 }
 
 AggregatedJournal& ActorTask::GetJournal() const {
@@ -921,6 +941,22 @@ bool ActorTask::allow_incognito_web_states() const {
 }
 
 #pragma mark - web::WebStateObserver
+
+void ActorTask::DidFinishNavigation(
+    web::WebState* web_state,
+    web::NavigationContext* navigation_context) {
+  CHECK(navigation_context);
+  CHECK(!IsCompleted());
+  if (!navigation_context->HasCommitted()) {
+    return;
+  }
+
+  const ActorTaskId task_id = task_id_;
+  base::WeakPtr<web::WebState> weak_web_state = web_state->GetWeakPtr();
+  [observers_ postNotification:^(id<ActorTaskUpdatesObserver> observers) {
+    [observers actorTaskWithID:task_id didNavigateWebState:weak_web_state];
+  }];
+}
 
 void ActorTask::DidStopLoading(web::WebState* web_state) {
   OnWebStateFinishedLoading(web_state);
@@ -1202,11 +1238,13 @@ void ActorTask::OnWillExecuteTool(ToolType tool_type,
 
   const ActorTaskId task_id = task_id_;
   NSString* task_update = base::SysUTF8ToNSString(last_task_update_);
+  base::WeakPtr<web::WebState> weak_web_state =
+      FindControlledWebState(controlled_web_states_, web_state_id);
   [observers_ postNotification:^(id<ActorTaskUpdatesObserver> observers) {
     [observers actorTaskWithID:task_id
                willExecuteTool:tool_type
                     taskUpdate:task_update
-                    onWebState:web_state_id];
+                    onWebState:weak_web_state];
   }];
 }
 
