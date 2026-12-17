@@ -24,9 +24,9 @@ using chromeos::machine_learning::mojom::BuiltinModelId;
 using chromeos::machine_learning::mojom::BuiltinModelSpec;
 using chromeos::machine_learning::mojom::BuiltinModelSpecPtr;
 
-constexpr size_t k20190521ModelInputVectorSize = 592;
+constexpr size_t k20210201ModelInputVectorSize = 586;
 
-constexpr double k20190521ModelDefaultDimThreshold = -0.5;
+constexpr double k20210201ModelDefaultDimThreshold = 0.40;
 
 }  // namespace
 
@@ -48,15 +48,15 @@ BuiltinWorker::GetExecutor() {
 
 void BuiltinWorker::LazyInitialize() {
   // Initialize builtin meta info.
-  dim_threshold_ = k20190521ModelDefaultDimThreshold;
-  expected_feature_size_ = k20190521ModelInputVectorSize;
+  dim_threshold_ = k20210201ModelDefaultDimThreshold;
+  expected_feature_size_ = k20210201ModelInputVectorSize;
 
   if (!preprocessor_config_) {
     preprocessor_config_ =
         std::make_unique<assist_ranker::ExamplePreprocessorConfig>();
 
     const int resource_id =
-        IDR_SMART_DIM_20190521_EXAMPLE_PREPROCESSOR_CONFIG_PB;
+        IDR_SMART_DIM_20210201_EXAMPLE_PREPROCESSOR_CONFIG_PB;
 
     const scoped_refptr<base::RefCountedMemory> raw_config =
         ui::ResourceBundle::GetSharedInstance().LoadDataResourceBytes(
@@ -80,7 +80,7 @@ void BuiltinWorker::LazyInitialize() {
   if (!model_) {
     // Load the model.
     BuiltinModelSpecPtr spec =
-        BuiltinModelSpec::New(BuiltinModelId::SMART_DIM_20190521);
+        BuiltinModelSpec::New(BuiltinModelId::SMART_DIM_20210201);
     // Builtin model is supposed to be always available and valid, using
     // base::DoNothing as callbacks.
     chromeos::machine_learning::ServiceConnection::GetInstance()

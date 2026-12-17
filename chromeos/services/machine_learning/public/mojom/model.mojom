@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// Next MinVersion: 6
+// Next MinVersion: 7
 
 // Datatypes and interfaces of models for the Machine Learning API.
 
@@ -52,6 +52,8 @@ enum BuiltinModelId {
   [MinVersion=4] PONCHO_PALM_REJECTION_20230907 = 10,
   // Poncho Geralt first test model
   [MinVersion=5] PONCHO_PALM_REJECTION_20240313 = 11,
+  // The Smart Dim (20210201) ML model.
+  [MinVersion=6] SMART_DIM_20210201 = 12,
 };
 
 // Graphics API to use with the GPU delegate.
