@@ -5342,6 +5342,13 @@ bool ChromeContentBrowserClient::OverrideWebPreferencesAfterNavigation(
     content::SiteInstance& main_frame_site,
     WebPreferences* web_prefs) {
   Profile* profile = GetProfileForWebPreferences(web_contents);
+  // A WebContents in TopChromeWebUIProfile keeps the default WebPreferences
+  // until its user profile is bound. The bind recomputes them only through
+  // OverrideWebPreferences(), so a value that depends on the user profile must
+  // also be computed there.
+  if (!profile) {
+    return false;
+  }
   bool prefs_changed = false;
 
   const auto autoplay_policy = GetAutoplayPolicyForWebContents(web_contents);
@@ -5393,10 +5400,6 @@ bool ChromeContentBrowserClient::OverrideWebPreferencesAfterNavigation(
   for (auto& parts : extra_parts_) {
     prefs_changed |= parts->OverrideWebPreferencesAfterNavigation(
         web_contents, main_frame_site, web_prefs);
-  }
-
-  if (!profile) {
-    return prefs_changed;
   }
 
   const auto old_in_forced_colors = web_prefs->in_forced_colors;

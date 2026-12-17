@@ -104,6 +104,29 @@ TEST_F(TopChromeWebUIUserProfileTest,
   EXPECT_TRUE(web_contents->GetOrCreateWebPreferences().dom_paste_enabled);
 }
 
+// The WebUI toolbar in TopChromeWebUIProfile keeps the default WebPreferences
+// after a navigation until its user profile is bound, e.g. the clipboard
+// exemption of chrome:// pages.
+TEST_F(TopChromeWebUIUserProfileTest,
+       NavigationWithoutUserProfileKeepsDefaultWebPreferences) {
+  ScopedTopChromeWebUIProfileForTesting scoped_top_chrome_webui_profile;
+  TestingProfile user_profile;
+
+  std::unique_ptr<content::WebContents> web_contents =
+      CreateToolbarWebContents();
+  EXPECT_FALSE(
+      web_contents->GetOrCreateWebPreferences().clipboard_focus_exempt);
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents.get(), GURL(chrome::kChromeUIWebUIToolbarURL));
+  EXPECT_FALSE(
+      web_contents->GetOrCreateWebPreferences().clipboard_focus_exempt);
+
+  SetUserProfile(web_contents.get(), &user_profile);
+  web_contents->OnWebPreferencesChanged();
+  EXPECT_TRUE(web_contents->GetOrCreateWebPreferences().clipboard_focus_exempt);
+}
+
 // The initial WebUI toolbar clears its generic font maps whether or not its
 // user profile is set, and computes color-related state without one.
 TEST_F(TopChromeWebUIUserProfileTest,
