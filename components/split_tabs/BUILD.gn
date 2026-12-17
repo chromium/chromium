@@ -26,11 +26,11 @@ source_set("split_tabs") {
       "android/split_tab_visual_data_jni_conversion.cc",
       "android/split_tab_visual_data_jni_conversion.h",
     ]
-    deps = [
+    public_deps += [
       ":split_tabs_jni_headers",
-      "//components/tab_groups:tab_groups_jni_headers",
       "//third_party/jni_zero",
     ]
+    deps = [ "//components/tab_groups:tab_groups_jni_headers" ]
   }
 }
 

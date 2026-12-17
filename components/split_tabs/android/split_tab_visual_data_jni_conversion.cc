@@ -9,10 +9,10 @@
 
 namespace jni_zero {
 
-template <>
-split_tabs::SplitTabVisualData FromJniType<split_tabs::SplitTabVisualData>(
+split_tabs::SplitTabVisualData
+FromJniTrait<split_tabs::SplitTabVisualData, JSplitTabVisualData>::Convert(
     JNIEnv* env,
-    const JavaRef<jobject>& j_object) {
+    JavaRef<JSplitTabVisualData> j_object) {
   split_tabs::SplitTabLayout split_layout =
       split_tabs::Java_SplitTabVisualData_getSplitLayout(env, j_object);
   double split_ratio =
@@ -20,8 +20,8 @@ split_tabs::SplitTabVisualData FromJniType<split_tabs::SplitTabVisualData>(
   return split_tabs::SplitTabVisualData(split_layout, split_ratio);
 }
 
-template <>
-ScopedJavaLocalRef<jobject> ToJniType<split_tabs::SplitTabVisualData>(
+ScopedJavaLocalRef<JSplitTabVisualData>
+ToJniTrait<JSplitTabVisualData, split_tabs::SplitTabVisualData>::Convert(
     JNIEnv* env,
     const split_tabs::SplitTabVisualData& visual_data) {
   return split_tabs::Java_SplitTabVisualData_Constructor(

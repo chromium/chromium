@@ -13,16 +13,16 @@
 
 namespace jni_zero {
 
-template <>
-split_tabs::SplitTabId FromJniType<split_tabs::SplitTabId>(
+split_tabs::SplitTabId
+FromJniTrait<split_tabs::SplitTabId, JSplitTabId>::Convert(
     JNIEnv* env,
-    const JavaRef<jobject>& j_object) {
+    JavaRef<JSplitTabId> j_object) {
   return split_tabs::SplitTabId::FromRawToken(
       tab_groups::Java_TokenId_getToken(env, j_object));
 }
 
-template <>
-ScopedJavaLocalRef<jobject> ToJniType<split_tabs::SplitTabId>(
+ScopedJavaLocalRef<JSplitTabId>
+ToJniTrait<JSplitTabId, split_tabs::SplitTabId>::Convert(
     JNIEnv* env,
     const split_tabs::SplitTabId& split_tab_id) {
   return split_tabs::Java_SplitTabId_fromRawToken(env, split_tab_id.token());

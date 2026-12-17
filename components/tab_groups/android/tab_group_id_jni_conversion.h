@@ -7,21 +7,25 @@
 
 #include "base/component_export.h"
 #include "components/tab_groups/tab_group_id.h"
+#include "components/tab_groups/tab_groups_jni_headers/TabGroupId_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace jni_zero {
 
 template <>
-COMPONENT_EXPORT(TAB_GROUPS)
-tab_groups::TabGroupId
-    FromJniType<tab_groups::TabGroupId>(JNIEnv* env,
-                                        const JavaRef<jobject>& j_object);
+struct COMPONENT_EXPORT(TAB_GROUPS)
+    FromJniTrait<tab_groups::TabGroupId, JTabGroupId> {
+  static tab_groups::TabGroupId Convert(JNIEnv* env,
+                                        JavaRef<JTabGroupId> j_object);
+};
 
 template <>
-COMPONENT_EXPORT(TAB_GROUPS)
-ScopedJavaLocalRef<jobject> ToJniType<tab_groups::TabGroupId>(
-    JNIEnv* env,
-    const tab_groups::TabGroupId& tab_group_id);
+struct COMPONENT_EXPORT(TAB_GROUPS)
+    ToJniTrait<JTabGroupId, tab_groups::TabGroupId> {
+  static ScopedJavaLocalRef<JTabGroupId> Convert(
+      JNIEnv* env,
+      const tab_groups::TabGroupId& tab_group_id);
+};
 
 }  // namespace jni_zero
 

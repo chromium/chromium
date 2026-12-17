@@ -38,7 +38,7 @@ component("tab_groups") {
       "android/tab_group_id_jni_conversion.h",
       "android/tab_groups_feature_map.cc",
     ]
-    deps += [
+    public_deps = [
       ":tab_groups_jni_headers",
       "//third_party/jni_zero",
     ]

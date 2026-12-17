@@ -13,18 +13,16 @@
 
 namespace jni_zero {
 
-template <>
-COMPONENT_EXPORT(TAB_GROUPS)
 tab_groups::TabGroupId
-    FromJniType<tab_groups::TabGroupId>(JNIEnv* env,
-                                        const JavaRef<jobject>& j_object) {
+FromJniTrait<tab_groups::TabGroupId, JTabGroupId>::Convert(
+    JNIEnv* env,
+    JavaRef<JTabGroupId> j_object) {
   return tab_groups::TabGroupId::FromRawToken(
       tab_groups::Java_TokenId_getToken(env, j_object));
 }
 
-template <>
-COMPONENT_EXPORT(TAB_GROUPS)
-ScopedJavaLocalRef<jobject> ToJniType<tab_groups::TabGroupId>(
+ScopedJavaLocalRef<JTabGroupId>
+ToJniTrait<JTabGroupId, tab_groups::TabGroupId>::Convert(
     JNIEnv* env,
     const tab_groups::TabGroupId& tab_group_id) {
   return tab_groups::Java_TabGroupId_fromRawToken(env, tab_group_id.token());
