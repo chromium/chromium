@@ -4,6 +4,9 @@
 
 #include "chrome/browser/ui/sad_tab_helper.h"
 
+#include "base/functional/bind.h"
+#include "base/location.h"
+#include "base/task/sequenced_task_runner.h"
 #include "build/build_config.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/preloading/prefetch/no_state_prefetch/chrome_no_state_prefetch_contents_delegate.h"
@@ -13,7 +16,9 @@
 #include "components/performance_manager/public/mojom/lifecycle.mojom.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/common/content_navigation_policy.h"
+#include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 
 namespace {
@@ -59,9 +64,55 @@ void SadTabHelper::ReinstallInWebView() {
 
 void SadTabHelper::RenderFrameCreated(
     content::RenderFrameHost* render_frame_host) {
-  if (content::ShouldSkipEarlyCommitPendingForCrashedFrame()) {
-    sad_tab_.reset();
+  if (!content::ShouldSkipEarlyCommitPendingForCrashedFrame()) {
+    return;
   }
+
+  // Only a new RenderFrame for the primary main frame (e.g., the speculative
+  // RenderFrameHost of a navigation away from the crashed frame) should remove
+  // the sad tab. RenderFrames in other frame trees, such as prerendered pages,
+  // don't replace what the user sees.
+  if (render_frame_host->GetFrameTreeNodeId() !=
+      web_contents()->GetPrimaryMainFrame()->GetFrameTreeNodeId()) {
+    return;
+  }
+
+  // Remove the sad tab in a separate task, since this can be called in the
+  // middle of other sad tab work, e.g., when a navigation starts synchronously
+  // while SadTabController::ReinstallInWebView() makes the WebContents visible,
+  // or from the sad tab's own reload button. This keeps the timing from before
+  // features::kSkipEarlyCommitPendingForCrashedFrame, when crashed frames were
+  // replaced early in a navigation and the sad tab was removed in a posted
+  // RenderViewReady().
+  PostRemoveSadTab(render_frame_host->GetGlobalId());
+}
+
+void SadTabHelper::PostRemoveSadTab(
+    content::GlobalRenderFrameHostId render_frame_host_id) {
+  if (!sad_tab_) {
+    return;
+  }
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(&SadTabHelper::RemoveSadTabIfFrameIsLive,
+                                weak_ptr_factory_.GetWeakPtr(), sad_tab_id_,
+                                render_frame_host_id));
+}
+
+void SadTabHelper::RemoveSadTabIfFrameIsLive(
+    int sad_tab_id,
+    content::GlobalRenderFrameHostId render_frame_host_id) {
+  // Ignore removals that were posted for an earlier sad tab.
+  if (sad_tab_id != sad_tab_id_) {
+    return;
+  }
+  // Keep the sad tab if the new RenderFrameHost went away or isn't live
+  // anymore, e.g., if its navigation was canceled or its renderer crashed too.
+  content::RenderFrameHost* render_frame_host =
+      content::RenderFrameHost::FromID(render_frame_host_id);
+  if (!render_frame_host || !render_frame_host->IsRenderFrameLive()) {
+    return;
+  }
+  sad_tab_.reset();
 }
 
 void SadTabHelper::RenderViewReady() {
@@ -75,16 +126,31 @@ void SadTabHelper::DidFinishNavigation(
   if (!content::ShouldSkipEarlyCommitPendingForCrashedFrame()) {
     return;
   }
+  // A new document committed in the primary main frame, so the sad tab is no
+  // longer needed. This matters when the committed RenderFrameHost was created
+  // in another frame tree or before the crash, e.g., for an activated
+  // prerendered page or a back/forward cache restore.
+  if (navigation_handle->IsInPrimaryMainFrame() &&
+      navigation_handle->HasCommitted()) {
+    PostRemoveSadTab(navigation_handle->GetRenderFrameHost()->GetGlobalId());
+    return;
+  }
   // If the navigation did not commit and we went back to the crashed frame,
   // reinstall the sad tab, if needed.
-  if (!sad_tab_ && !navigation_handle->HasCommitted() &&
-      web_contents()->IsCrashed()) {
+  if (!sad_tab_ && navigation_handle->IsInPrimaryMainFrame() &&
+      !navigation_handle->HasCommitted() && web_contents()->IsCrashed()) {
     InstallSadTab(web_contents()->GetCrashedStatus());
   }
 }
 
 void SadTabHelper::PrimaryMainFrameRenderProcessGone(
     base::TerminationStatus status) {
+  // The primary main frame's renderer went away again, so cancel any pending
+  // removals of the sad tab. Otherwise, a removal posted for a RenderFrameHost
+  // that is still live (e.g., one now in the back/forward cache) could remove
+  // the sad tab after this crash.
+  ++sad_tab_id_;
+
   // Only show the sad tab if we're not in browser shutdown, so that WebContents
   // objects that are not in a browser (e.g., HTML dialogs) and thus are
   // visible do not flash a sad tab page.
@@ -132,6 +198,7 @@ void SadTabHelper::PrimaryMainFrameRenderProcessGone(
 }
 
 void SadTabHelper::InstallSadTab(base::TerminationStatus status) {
+  ++sad_tab_id_;
   sad_tab_ =
       SadTab::Create(web_contents(), SadTabKindFromTerminationStatus(status));
 }
