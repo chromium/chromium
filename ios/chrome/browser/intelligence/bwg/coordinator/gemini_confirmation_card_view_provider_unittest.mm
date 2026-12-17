@@ -13,6 +13,7 @@
 #import "ios/chrome/browser/intelligence/bwg/model/bwg_link_opening_delegate.h"
 #import "ios/chrome/browser/intelligence/bwg/model/fake_gemini_block_data_types.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_block_data_types.h"
+#import "ios/chrome/browser/intelligence/bwg/model/gemini_confirmation_card_delegate.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/grit/ios_strings.h"
@@ -264,7 +265,7 @@ TEST_F(GeminiConfirmationCardViewProviderTest, TapStartsTaskOnceWhenEnabled) {
   TapActionButton(card_view);
   EXPECT_FALSE(card_view.enabled);
   EXPECT_THAT(ios::provider::GetLastUpdatePromptActionInputType(),
-              testing::Optional(gemini::InputType::kText));
+              testing::Optional(gemini::InputType::kSuggestedReply));
   EXPECT_NSEQ(l10n_util::GetNSString(
                   IDS_IOS_GEMINI_CONFIRMATION_CARD_START_TASK_PROMPT),
               ios::provider::GetLastUpdatePromptActionPrompt());
@@ -302,6 +303,65 @@ TEST_F(GeminiConfirmationCardViewProviderTest,
   EXPECT_NSEQ(l10n_util::GetNSString(
                   IDS_IOS_GEMINI_CONFIRMATION_CARD_START_TASK_PROMPT),
               ios::provider::GetLastUpdatePromptActionPrompt());
+}
+
+// Tests that rendering alone does not notify `delegate`, while explicitly
+// tapping an enabled card notifies `delegate` with that card's conversation ID
+// and displayed sensitive sites without aliasing other cards or firing when
+// disabled or tapped a second time.
+TEST_F(GeminiConfirmationCardViewProviderTest,
+       NotifiesDelegateOnlyOnExplicitTapWithPerCardMetadata) {
+  id mock_delegate =
+      OCMStrictProtocolMock(@protocol(GeminiConfirmationCardDelegate));
+  provider_.delegate = mock_delegate;
+
+  // Tapping a streaming (disabled) card does not notify `delegate`.
+  NSArray<NSString*>* expected_sites =
+      @[ @"chase.com", @"myaccount.google.com" ];
+  block_.browserActuationConfirmationCard.sensitiveSites = expected_sites;
+  context_.conversationID = @"conv_1";
+  context_.responseState = GeminiResponseState::kStreaming;
+  context_.latestResponse = YES;
+  ActuationTaskCardView* card_view = RequestCardView(nil);
+  TapActionButton(card_view);
+
+  // Enabling the card records its metadata per view; rendering another card in
+  // the same response or a historical card must not overwrite it.
+  context_.responseState = GeminiResponseState::kDone;
+  ASSERT_EQ(card_view, RequestCardView(card_view));
+
+  FakeGeminiBlockNode* second_block = MakeCardBlock();
+  second_block.browserActuationConfirmationCard.sensitiveSites = @[];
+  ActuationTaskCardView* second_card_view =
+      base::apple::ObjCCastStrict<ActuationTaskCardView>([provider_
+          viewForBlock:second_block
+               context:context_
+           reusingView:nil]);
+
+  FakeGeminiBlockNode* historical_block = MakeCardBlock();
+  historical_block.browserActuationConfirmationCard.sensitiveSites =
+      @[ @"bofa.com" ];
+  FakeGeminiBlockContext* historical_context =
+      [[FakeGeminiBlockContext alloc] init];
+  historical_context.conversationID = @"old_conv";
+  historical_context.latestResponse = NO;
+  [provider_ viewForBlock:historical_block
+                  context:historical_context
+              reusingView:nil];
+
+  OCMExpect([mock_delegate didConfirmTaskCardForConversationID:@"conv_1"
+                                                sensitiveSites:expected_sites]);
+  TapActionButton(card_view);
+  // Second tap on the same card is a no-op and does not notify `delegate`.
+  TapActionButton(card_view);
+
+  // Tapping `second_card_view` reports its own empty sensitive sites.
+  OCMExpect([mock_delegate didConfirmTaskCardForConversationID:@"conv_1"
+                                                sensitiveSites:@[]]);
+
+  TapActionButton(second_card_view);
+
+  EXPECT_OCMOCK_VERIFY(mock_delegate);
 }
 
 }  // namespace

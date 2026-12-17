@@ -178,6 +178,8 @@ IOSGeminiSessionCancellationReason HistogramEnumFromGeminiCancelType(
 #pragma mark - Public
 
 - (void)recordSessionDismissed {
+  [self.chatMessageHandler didInvalidatePendingTurn];
+
   // No-op if no session has appeared (e.g. container torn down before
   // `UIDidAppearWithClientID:serverID:`) or if end-of-session metrics were
   // already recorded (e.g. via `didRequestDismissal`).
@@ -216,6 +218,7 @@ IOSGeminiSessionCancellationReason HistogramEnumFromGeminiCancelType(
 - (void)newSessionCreatedWithClientID:(NSString*)clientID
                              serverID:(NSString*)serverID {
   [self updateSessionWithClientID:clientID serverID:serverID];
+  [self.chatMessageHandler didInvalidatePendingTurn];
 }
 
 - (void)didSwitchToViewState:(ios::provider::GeminiViewState)viewState
@@ -256,6 +259,10 @@ IOSGeminiSessionCancellationReason HistogramEnumFromGeminiCancelType(
                         sessionID:(NSString*)sessionID
                    conversationID:(NSString*)conversationID {
   [self handleProcessingStatusUpdate:processStatus];
+  if (processStatus == ios::provider::GeminiClientMode::kDormant &&
+      (error != nil || errorCode != ios::provider::GeminiErrorCode::kNone)) {
+    [self.chatMessageHandler didInvalidatePendingTurn];
+  }
   ios::provider::GeminiDormantReason reason =
       (dormantReason != ios::provider::GeminiDormantReason::kUnknown &&
        IsGeminiLiveDormantReasonsEnabled())
@@ -333,6 +340,7 @@ IOSGeminiSessionCancellationReason HistogramEnumFromGeminiCancelType(
   RecordGeminiResponseReceived(isImageGenerated);
 
   [self recordNanoBananaQuotaMetricIfReached];
+  [self.chatMessageHandler didInvalidatePendingTurn];
 }
 
 - (void)didTapGeminiSettingsButton {
@@ -382,6 +390,8 @@ IOSGeminiSessionCancellationReason HistogramEnumFromGeminiCancelType(
     _tracker->NotifyEvent(
         feature_engagement::events::kIOSGeminiWhatCanGeminiDoTapped);
   }
+
+  [self.chatMessageHandler didSendChatMessageWithInputType:inputType];
 }
 
 // Called when a new chat button is tapped.
@@ -428,6 +438,7 @@ IOSGeminiSessionCancellationReason HistogramEnumFromGeminiCancelType(
                           sessionID:(NSString*)sessionID
                      conversationID:(NSString*)conversationID {
   RecordGeminiSessionCancellation(HistogramEnumFromGeminiCancelType(reason));
+  [self.chatMessageHandler didInvalidatePendingTurn];
   [self.geminiViewStateDelegate responseCancelledWithReason:reason];
 }
 
@@ -453,6 +464,7 @@ IOSGeminiSessionCancellationReason HistogramEnumFromGeminiCancelType(
                                           sessionID:(NSString*)sessionID
                                      conversationID:(NSString*)conversationID {
   RecordGeminiRegenerateButtonTapped(optionType);
+  [self.chatMessageHandler didInvalidatePendingTurn];
 }
 
 - (void)didRequestToDetachTabWithID:(NSString*)tabID {
@@ -525,6 +537,7 @@ IOSGeminiSessionCancellationReason HistogramEnumFromGeminiCancelType(
 
 - (void)didFinishLoadingConversationWithID:(NSString*)conversationID
                                      error:(NSError*)error {
+  [self.chatMessageHandler didInvalidatePendingTurn];
   [self.geminiViewStateDelegate
       didFinishLoadingConversationWithID:conversationID
                                    error:error];
@@ -613,6 +626,8 @@ IOSGeminiSessionCancellationReason HistogramEnumFromGeminiCancelType(
     }
     RecordPromptSubmissionMethod(
         IOSGeminiFirstPromptSubmissionMethod::kLivePrompt);
+    [self.chatMessageHandler
+        didSendChatMessageWithInputType:gemini::InputType::kLivePrompt];
   }
   _lastProcessingStatus = processStatus;
 }

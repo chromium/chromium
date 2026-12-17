@@ -10,6 +10,7 @@
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_custom_ui_view_provider.h"
 
 @protocol BWGLinkOpeningDelegate;
+@protocol GeminiConfirmationCardDelegate;
 
 // Renders the confirmation card Gemini shows before it starts a browsing task
 // on the user's behalf. When the card's button is tapped, it sends a message
@@ -20,6 +21,9 @@
 
 // Opens the links in the card's subtitle.
 @property(nonatomic, weak) id<BWGLinkOpeningDelegate> linkOpeningHandler;
+
+// Receives confirmation events when the user taps the card's Start Task button.
+@property(nonatomic, weak) id<GeminiConfirmationCardDelegate> delegate;
 
 @end
 

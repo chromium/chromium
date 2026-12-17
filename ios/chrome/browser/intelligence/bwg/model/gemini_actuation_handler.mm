@@ -707,6 +707,10 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   completion([[GeminiChatMessageResponse alloc] initWithShouldConsume:NO]);
 }
 
+- (void)didSendChatMessageWithInputType:(gemini::InputType)inputType {
+  // No-op until pre-approved sensitive site latching is wired in a follow-up.
+}
+
 // Tasks are scoped to the conversation that created them: the previous
 // conversation must neither keep acting on its tab nor create a task on the tab
 // it remembered once the user moved on to a new chat.
@@ -721,6 +725,10 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   // previous conversation until the next chat message. Match the conversation
   // ID of the task creation request to reject the ones arriving after it.
   _lastPromptedWebStateID = web::WebStateID();
+}
+
+- (void)didInvalidatePendingTurn {
+  // No-op until pre-approved sensitive site latching is wired in a follow-up.
 }
 
 #pragma mark - GeminiActuationDelegate

@@ -10,6 +10,10 @@
 @class GeminiChatMessageRequest;
 @class GeminiChatMessageResponse;
 
+namespace gemini {
+enum class InputType;
+}  // namespace gemini
+
 // Handles chat messages submitted by the user before they are sent to Gemini,
 // e.g. to route them to an ongoing task as the answer to a clarification
 // request.
@@ -22,10 +26,19 @@
                       completion:(void (^)(GeminiChatMessageResponse* response))
                                      completion;
 
+// Called when a chat message is sent to Gemini with `inputType`.
+- (void)didSendChatMessageWithInputType:(gemini::InputType)inputType;
+
 // Called when the user starts a new chat. Implementers must drop any state
 // tied to the previous conversation, so that it cannot carry over into the new
 // one.
 - (void)didStartNewChat;
+
+// Called when the current turn ends or the session/conversation changes (e.g.
+// response completed, response cancelled, request retried, new session created,
+// conversation loaded, or dormant error). Implementers must drop any pending
+// per-turn state without stopping active tasks.
+- (void)didInvalidatePendingTurn;
 
 @end
 

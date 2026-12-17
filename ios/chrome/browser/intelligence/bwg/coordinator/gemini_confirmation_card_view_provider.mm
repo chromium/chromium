@@ -10,6 +10,7 @@
 #import "ios/chrome/browser/intelligence/bwg/model/bwg_link_opening_delegate.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_block_data_types.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_browser_actuation_confirmation_card.h"
+#import "ios/chrome/browser/intelligence/bwg/model/gemini_confirmation_card_delegate.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
@@ -77,10 +78,53 @@ id<GeminiBrowserActuationConfirmationCard> CardForBlock(
 
 }  // namespace
 
+// Metadata displayed on a single enabled confirmation card view.
+@interface GeminiConfirmationCardMetadata : NSObject
+
+@property(nonatomic, readonly, copy) NSString* conversationID;
+@property(nonatomic, readonly, copy) NSArray<NSString*>* sensitiveSites;
+
+- (instancetype)initWithConversationID:(NSString*)conversationID
+                        sensitiveSites:(NSArray<NSString*>*)sensitiveSites
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+
+@end
+
+@implementation GeminiConfirmationCardMetadata
+
+- (instancetype)initWithConversationID:(NSString*)conversationID
+                        sensitiveSites:(NSArray<NSString*>*)sensitiveSites {
+  self = [super init];
+  if (self) {
+    _conversationID = [conversationID copy];
+    _sensitiveSites = [sensitiveSites copy];
+  }
+  return self;
+}
+
+@end
+
 @interface GeminiConfirmationCardViewProvider () <ActuationTaskCardViewDelegate>
 @end
 
-@implementation GeminiConfirmationCardViewProvider
+@implementation GeminiConfirmationCardViewProvider {
+  // Maps each enabled `ActuationTaskCardView` to the conversation ID and
+  // displayed sensitive sites rendered on that card. Weak keys avoid retaining
+  // recycled or deallocated views.
+  NSMapTable<ActuationTaskCardView*, GeminiConfirmationCardMetadata*>*
+      _cardMetadataByView;
+}
+
+#pragma mark - NSObject
+
+- (instancetype)init {
+  self = [super init];
+  if (self) {
+    _cardMetadataByView = [NSMapTable weakToStrongObjectsMapTable];
+  }
+  return self;
+}
 
 #pragma mark - GeminiCustomUIViewProvider
 
@@ -126,6 +170,19 @@ id<GeminiBrowserActuationConfirmationCard> CardForBlock(
   cardView.attributedFootnote = FootnoteForCard(card);
   cardView.enabled = context.responseState == GeminiResponseState::kDone &&
                      context.latestResponse;
+  if (cardView.enabled) {
+    NSArray<NSString*>* sensitiveSites = card.sensitiveSites;
+    NSArray<NSString*>* displayedSensitiveSites =
+        sensitiveSites.count > 0 ? sensitiveSites : @[];
+    [_cardMetadataByView
+        setObject:[[GeminiConfirmationCardMetadata alloc]
+                      initWithConversationID:context.conversationID
+                              sensitiveSites:displayedSensitiveSites]
+           forKey:cardView];
+  } else {
+    [_cardMetadataByView removeObjectForKey:cardView];
+  }
+
   return cardView;
 }
 
@@ -135,9 +192,15 @@ id<GeminiBrowserActuationConfirmationCard> CardForBlock(
   if (!view.enabled) {
     return;
   }
+
   view.enabled = NO;
+  GeminiConfirmationCardMetadata* metadata =
+      [_cardMetadataByView objectForKey:view];
+  [_cardMetadataByView removeObjectForKey:view];
+  [self.delegate didConfirmTaskCardForConversationID:metadata.conversationID
+                                      sensitiveSites:metadata.sensitiveSites];
   ios::provider::UpdatePromptAction(
-      gemini::InputType::kText,
+      gemini::InputType::kSuggestedReply,
       l10n_util::GetNSString(
           IDS_IOS_GEMINI_CONFIRMATION_CARD_START_TASK_PROMPT),
       /*should_auto_submit=*/true);

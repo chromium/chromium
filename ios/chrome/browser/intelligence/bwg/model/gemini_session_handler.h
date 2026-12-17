@@ -51,9 +51,9 @@ class Tracker;
 
 - (instancetype)init NS_UNAVAILABLE;
 
-// Records end-of-session metrics and resets session state if a session is
-// currently active. No-ops if no session appeared or if metrics were already
-// recorded for the session.
+// Invalidates any pending per-turn state, records end-of-session metrics
+// and resets session state if a session is currently active. Skips metrics
+// if no session appeared or if metrics were already recorded for the session.
 - (void)recordSessionDismissed;
 
 @end

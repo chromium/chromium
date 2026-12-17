@@ -1292,3 +1292,120 @@ TEST_F(GeminiSessionHandlerTest, TestRecordSessionDismissedRecordsMetricsOnce) {
   histogram_tester_.ExpectTotalCount(kSessionPromptCountHistogram, 1);
   histogram_tester_.ExpectTotalCount(kSessionFirstPromptHistogram, 1);
 }
+
+// Tests that sent queries and Live prompt submissions notify
+// `chatMessageHandler` with the reported `InputType`.
+TEST_F(GeminiSessionHandlerTest,
+       TestSentQueriesNotifyChatMessageHandlerWithInputType) {
+  id mock_handler = OCMStrictProtocolMock(@protocol(GeminiChatMessageHandler));
+  session_handler_.chatMessageHandler = mock_handler;
+
+  OCMExpect([mock_handler
+      didSendChatMessageWithInputType:gemini::InputType::kSuggestedReply]);
+  [session_handler_ didSendQueryWithInputType:gemini::InputType::kSuggestedReply
+                     isNanoBananaToolSelected:NO
+                          imagesAttachedCount:0
+                               longPressImage:NO
+                          pageContextAttached:NO];
+
+  OCMExpect(
+      [mock_handler didSendChatMessageWithInputType:gemini::InputType::kText]);
+  [session_handler_ didSendQueryWithInputType:gemini::InputType::kText
+                     isNanoBananaToolSelected:NO
+                          imagesAttachedCount:0
+                               longPressImage:NO
+                          pageContextAttached:NO];
+
+  // Live voice prompt transition (`kListening` -> `kThinking`) notifies with
+  // `kLivePrompt`.
+  [session_handler_
+      didUpdateProcessingStatus:ios::provider::GeminiClientMode::kListening
+                      sessionID:GetClientID()
+                 conversationID:kTestServerID];
+  OCMExpect([mock_handler
+      didSendChatMessageWithInputType:gemini::InputType::kLivePrompt]);
+  [session_handler_
+      didUpdateProcessingStatus:ios::provider::GeminiClientMode::kThinking
+                      sessionID:GetClientID()
+                 conversationID:kTestServerID];
+
+  EXPECT_OCMOCK_VERIFY(mock_handler);
+}
+
+// Tests that turn completion, cancellation, regenerate, session/conversation
+// transitions, dismissal, and dormant errors invalidate pending per-turn state
+// on `chatMessageHandler`.
+TEST_F(GeminiSessionHandlerTest,
+       TestTurnEndAndSessionChangesInvalidatePendingTurn) {
+  id mock_handler = OCMStrictProtocolMock(@protocol(GeminiChatMessageHandler));
+  session_handler_.chatMessageHandler = mock_handler;
+
+  OCMExpect([mock_handler didInvalidatePendingTurn]);
+  [session_handler_ responseReceivedWithClientID:GetClientID()
+                                        serverID:kTestServerID
+                        isNanoBananaToolSelected:NO
+                                isImageGenerated:NO];
+
+  OCMExpect([mock_handler didInvalidatePendingTurn]);
+  [session_handler_ responseCancelledWithReason:GeminiCancelTypeStopButtonTapped
+                                      sessionID:GetClientID()
+                                 conversationID:kTestServerID];
+
+  OCMExpect([mock_handler didInvalidatePendingTurn]);
+  [session_handler_ didRetryLastRequestWithRegenerateOptionType:
+                        gemini::RegenerateOptionType::kNoChanges
+                                                      sessionID:GetClientID()
+                                                 conversationID:kTestServerID];
+
+  OCMExpect([mock_handler didInvalidatePendingTurn]);
+  [session_handler_ newSessionCreatedWithClientID:GetClientID()
+                                         serverID:kTestServerID];
+
+  OCMExpect([mock_handler didInvalidatePendingTurn]);
+  [session_handler_ didFinishLoadingConversationWithID:kTestServerID error:nil];
+
+  // Non-error dormant transitions should not invalidate pending turn state.
+  [session_handler_
+      didUpdateProcessingStatus:ios::provider::GeminiClientMode::kDormant
+                  dormantReason:ios::provider::GeminiDormantReason::kUserPause
+                          error:nil
+                      errorCode:ios::provider::GeminiErrorCode::kNone
+                      sessionID:GetClientID()
+                 conversationID:kTestServerID];
+
+  // Dormant transition with an `NSError` invalidates pending turn state.
+  OCMExpect([mock_handler didInvalidatePendingTurn]);
+  NSError* dormant_error = [NSError errorWithDomain:@"TestDomain"
+                                               code:1
+                                           userInfo:nil];
+  [session_handler_
+      didUpdateProcessingStatus:ios::provider::GeminiClientMode::kDormant
+                  dormantReason:ios::provider::GeminiDormantReason::kUnknown
+                          error:dormant_error
+                      errorCode:ios::provider::GeminiErrorCode::kNone
+                      sessionID:GetClientID()
+                 conversationID:kTestServerID];
+
+  // Dormant transition with a non-`kNone` `GeminiErrorCode` invalidates pending
+  // turn state.
+  OCMExpect([mock_handler didInvalidatePendingTurn]);
+  [session_handler_
+      didUpdateProcessingStatus:ios::provider::GeminiClientMode::kDormant
+                  dormantReason:ios::provider::GeminiDormantReason::kUnknown
+                          error:nil
+                      errorCode:ios::provider::GeminiErrorCode::kNetworkError
+                      sessionID:GetClientID()
+                 conversationID:kTestServerID];
+
+  // Dismissal invalidates pending turn state even before a session appears
+  // (when `_sessionStartTime` is null) as well as during an active session.
+  OCMExpect([mock_handler didInvalidatePendingTurn]);
+  [session_handler_ recordSessionDismissed];
+
+  [session_handler_ UIDidAppearWithClientID:GetClientID()
+                                   serverID:kTestServerID];
+  OCMExpect([mock_handler didInvalidatePendingTurn]);
+  [session_handler_ recordSessionDismissed];
+
+  EXPECT_OCMOCK_VERIFY(mock_handler);
+}
