@@ -52,6 +52,11 @@ NSString* const kTab2Title = @"Tab2";
 
 NSString* const kGroupTitle = @"Group Title";
 
+// Group names start with a digit to avoid sentence-case differences, as the
+// keyboard default can differ iPhone vs iPad, simulator vs device.
+NSString* const kGroup1Name = @"1group";
+NSString* const kGroup2Name = @"2group";
+
 // Matcher for the tab group indicator view.
 id<GREYMatcher> TabGroupIndicatorViewMatcher() {
   return grey_allOf(
@@ -565,29 +570,30 @@ void CreateSharedGroupAndOpenMenu(
 
   // Create two separate tab groups in the Tab Grid.
   [ChromeEarlGreyUI openTabGrid];
-  chrome_test_util::CreateTabGroupAtIndex(0, @"Group 1", /*first_group=*/true);
-  chrome_test_util::CreateTabGroupAtIndex(1, @"Group 2", /*first_group=*/false);
+  chrome_test_util::CreateTabGroupAtIndex(0, kGroup1Name, /*first_group=*/true);
+  chrome_test_util::CreateTabGroupAtIndex(1, kGroup2Name,
+                                          /*first_group=*/false);
 
-  // Close the Tab Grid; tab at index 1 ("Group 2") is active.
+  // Close the Tab Grid; tab at index 1 (`kGroup2Name`) is active.
   [[EarlGrey selectElementWithMatcher:chrome_test_util::TabGridDoneButton()]
       performAction:grey_tap()];
 
-  // Open the tab group indicator menu for "Group 2".
+  // Open the tab group indicator menu for `kGroup2Name`.
   [[EarlGrey
       selectElementWithMatcher:TabGroupIndicatorViewMatcherWithGroupTitle(
-                                   @"Group 2")] performAction:grey_tap()];
+                                   kGroup2Name)] performAction:grey_tap()];
   [ChromeEarlGrey
       waitForUIElementToAppearWithMatcher:MenuButtonMatcher(
                                               IDS_IOS_CONTENT_CONTEXT_UNGROUP)];
 
-  // Programmatically switch to the tab in "Group 1" without tapping the UI so
-  // menu dismissal must be triggered by the active-group change.
+  // Programmatically switch to the tab in `kGroup1Name` without tapping the UI
+  // so menu dismissal must be triggered by the active-group change.
   [ChromeEarlGrey selectTabAtIndex:0];
 
-  // Verify the indicator updated to "Group 1" and the menu was dismissed.
+  // Verify the indicator updated to `kGroup1Name` and the menu was dismissed.
   [[EarlGrey
       selectElementWithMatcher:TabGroupIndicatorViewMatcherWithGroupTitle(
-                                   @"Group 1")]
+                                   kGroup1Name)]
       assertWithMatcher:grey_sufficientlyVisible()];
   [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:
                       MenuButtonMatcher(IDS_IOS_CONTENT_CONTEXT_UNGROUP)];
