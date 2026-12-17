@@ -15,12 +15,14 @@
 #include "components/contextual_search/contextual_search_types.h"
 #include "components/contextual_search/mock_contextual_search_context_controller.h"
 #include "components/contextual_search/mock_contextual_search_session_handle.h"
+#include "components/lens/contextual_input.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/variations/variations_client.h"
 #include "content/public/browser/navigation_controller.h"
 #include "third_party/lens_server_proto/lens_overlay_server.pb.h"
+#include "url/gurl.h"
 
 namespace lens {
 
@@ -34,6 +36,10 @@ constexpr char kTestSearchSessionId[] = "search_session_id";
 
 // The fake suggest signals.
 constexpr char kTestSuggestSignals[] = "encoded_image_signals";
+
+// The default search URL returned by `FakeLensQueryFlowRouter`.
+constexpr char kDefaultSearchUrl[] =
+    "https://www.google.com/search?lns_mode=un";
 
 lens::Text CreateTestText(const std::vector<std::string>& words) {
   lens::Text text;
@@ -185,10 +191,10 @@ FakeLensQueryFlowRouter::FakeLensQueryFlowRouter(
           });
   ON_CALL(*mock_handle_, CreateSearchUrl(::testing::_, ::testing::_))
       .WillByDefault(
-          ::testing::WithArg<1>([](base::OnceCallback<void(GURL)> callback) {
-            std::move(callback).Run(
-                GURL("https://www.google.com/search?lns_mode=un"));
-          }));
+          [this](std::unique_ptr<lens::CreateSearchUrlRequestInfo> request_info,
+                 base::OnceCallback<void(GURL)> callback) {
+            HandleCreateSearchUrl(std::move(request_info), std::move(callback));
+          });
   ON_CALL(*mock_handle_, GetController())
       .WillByDefault(::testing::Return(mock_context_controller_.get()));
 
@@ -213,20 +219,14 @@ FakeLensQueryFlowRouter::FakeLensQueryFlowRouter(
   ON_CALL(*mock_handle_,
           StartTabContextUploadFlow(::testing::_, ::testing::_, ::testing::_))
       .WillByDefault(
-          ::testing::WithArgs<0>([this](const base::UnguessableToken& token) {
-            this->OnContextUploadStatusChangedForTesting(
-                token, lens::MimeType::kImage,
-                contextual_search::ContextUploadStatus::kUploadSuccessful,
-                std::nullopt);
-            for (auto& observer : context_upload_status_observers_) {
-              if (&observer != this) {
-                observer.OnContextUploadStatusChanged(
-                    token, lens::MimeType::kImage,
-                    contextual_search::ContextUploadStatus::kUploadSuccessful,
-                    std::nullopt);
-              }
-            }
-          }));
+          [this](
+              const base::UnguessableToken& token,
+              std::unique_ptr<lens::ContextualInputData> contextual_input_data,
+              std::optional<lens::ImageEncodingOptions> image_options) {
+            HandleStartTabContextUploadFlow(token,
+                                            std::move(contextual_input_data),
+                                            std::move(image_options));
+          });
 
   ON_CALL(*mock_context_controller_, GetFileInfo(::testing::_))
       .WillByDefault(::testing::Return(mock_file_info_.get()));
@@ -257,6 +257,36 @@ FakeLensQueryFlowRouter::GetTabContextualizationController() const {
 contextual_search::ContextualSearchSessionHandle*
 FakeLensQueryFlowRouter::GetContextualSearchSessionHandle() const {
   return mock_handle_.get();
+}
+
+void FakeLensQueryFlowRouter::HandleStartTabContextUploadFlow(
+    const base::UnguessableToken& token,
+    std::unique_ptr<lens::ContextualInputData> contextual_input_data,
+    std::optional<lens::ImageEncodingOptions> image_options) {
+  NotifyContextUploadStatusChanged(
+      token, lens::MimeType::kImage,
+      contextual_search::ContextUploadStatus::kUploadSuccessful, std::nullopt);
+}
+
+void FakeLensQueryFlowRouter::HandleCreateSearchUrl(
+    std::unique_ptr<lens::CreateSearchUrlRequestInfo> request_info,
+    base::OnceCallback<void(GURL)> callback) {
+  std::move(callback).Run(GURL(kDefaultSearchUrl));
+}
+
+void FakeLensQueryFlowRouter::NotifyContextUploadStatusChanged(
+    const base::UnguessableToken& token,
+    lens::MimeType mime_type,
+    contextual_search::ContextUploadStatus status,
+    const std::optional<contextual_search::ContextUploadErrorType>&
+        error_type) {
+  OnContextUploadStatusChangedForTesting(token, mime_type, status, error_type);
+  for (auto& observer : context_upload_status_observers_) {
+    if (&observer != this) {
+      observer.OnContextUploadStatusChanged(token, mime_type, status,
+                                            error_type);
+    }
+  }
 }
 
 std::unique_ptr<lens::LensQueryFlowRouter>

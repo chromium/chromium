@@ -22,6 +22,7 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
+#include "base/strings/string_view_util.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
@@ -106,9 +107,12 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "chrome/test/permissions/permission_request_manager_test_api.h"
 #include "components/base32/base32.h"
+#include "components/contextual_search/contextual_search_context_controller.h"
+#include "components/contextual_search/contextual_search_types.h"
 #include "components/contextual_tasks/public/features.h"
 #include "components/enterprise/browser/enterprise_switches.h"
 #include "components/feature_engagement/public/feature_constants.h"
+#include "components/lens/contextual_input.h"
 #include "components/lens/lens_features.h"
 #include "components/lens/lens_overlay_dismissal_source.h"
 #include "components/lens/lens_overlay_invocation_source.h"
@@ -151,8 +155,6 @@
 #include "content/public/test/no_renderer_crashes_assertion.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "mojo/public/cpp/bindings/receiver.h"
-#include "net/base/mock_network_change_notifier.h"
-#include "net/base/network_change_notifier.h"
 #include "net/base/url_search_params.h"
 #include "net/base/url_util.h"
 #include "net/test/embedded_test_server/http_response.h"
@@ -161,6 +163,7 @@
 #include "third_party/lens_server_proto/lens_overlay_selection_type.pb.h"
 #include "third_party/lens_server_proto/lens_overlay_server.pb.h"
 #include "third_party/lens_server_proto/lens_overlay_service_deps.pb.h"
+#include "third_party/omnibox_proto/chrome_aim_entry_point.pb.h"
 #include "ui/actions/actions.h"
 #include "ui/base/clipboard/clipboard.h"
 #include "ui/base/clipboard/clipboard_format_type.h"
@@ -172,6 +175,7 @@
 #include "ui/compositor/compositor_switches.h"
 #include "ui/events/base_event_utils.h"
 #include "ui/events/event_constants.h"
+#include "ui/gfx/codec/webp_codec.h"
 #include "ui/gfx/skia_util.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/controls/button/md_text_button.h"
@@ -217,56 +221,14 @@ constexpr char kTestServerSessionId[] = "server_session_id";
 // The fake search session id.
 constexpr char kTestSearchSessionId[] = "search_session_id";
 
-constexpr char kCheckSearchboxInput[] =
-    "(function() {const root = "
-    "document.getElementsByTagName('lens-side-panel-app')[0].shadowRoot;"
-    "const searchboxInputLoaded = "
-    "  "
-    "root.getElementById('searchbox').shadowRoot.getElementById('input')."
-    "shadowRoot.getElementById('input').value "
-    "  === $1; return  searchboxInputLoaded;})();";
+// The fake analytics id for query flow responses.
+constexpr char kTestAnalyticsId[] = "test_analytics_id";
 
-constexpr char kCheckSidePanelResultsLoadedScript[] =
-    "(function() {const root = "
-    "document.getElementsByTagName('lens-side-panel-app')[0].shadowRoot; "
-    "const iframeSrcLoaded = "
-    "  root.getElementById('results').src.includes('q=' + $1);"
-    "const searchboxInputLoaded = "
-    "  "
-    "root.getElementById('searchbox').shadowRoot.getElementById('input')."
-    "shadowRoot.getElementById('input').value "
-    "  === $1; return iframeSrcLoaded && searchboxInputLoaded;})();";
-
-constexpr char kCheckSidePanelTranslateResultsLoadedScript[] =
-    "(function() {const root = "
-    "document.getElementsByTagName('lens-side-panel-app')[0].shadowRoot; "
-    "const iframeSrcLoaded = "
-    "  root.getElementById('results').src.includes('q=' + $1);"
-    "const stickPresent = "
-    "  root.getElementById('results').src.includes('stick=');"
-    "const searchboxInputLoaded = "
-    "  "
-    "root.getElementById('searchbox').shadowRoot.getElementById('input')."
-    "shadowRoot.getElementById('input').value "
-    "  === $1; return iframeSrcLoaded && stickPresent && "
-    "  searchboxInputLoaded;})();";
-
-constexpr char kCheckSidePanelThumbnailShownScript[] = R"(
-  (function() {
-    const app = document.body.querySelector('lens-side-panel-app');
-    const searchbox = app.shadowRoot.querySelector('#searchbox');
-    const thumbnailContainer =
-        searchbox.shadowRoot.querySelector('#thumbnailContainer');
-    if (!thumbnailContainer) {
-      return false;
-    }
-
-    const thumbnail =
-        searchbox.shadowRoot.querySelector('cr-searchbox-thumbnail');
-    const imageSrc = thumbnail.shadowRoot.querySelector('#image').src;
-    return window.getComputedStyle(thumbnailContainer).display !== 'none' &&
-        imageSrc.startsWith('data:image/jpeg');
-  })();)";
+// Fake search URLs returned by `LensQueryFlowRouterFake`.
+constexpr char kFakeLensSearchUrl[] =
+    "https://www.google.com/search?lns_mode=un";
+constexpr char kFakeAimSearchUrl[] =
+    "https://www.google.com/search?lns_mode=un&udm=50";
 
 constexpr char kHistoryStateScript[] =
     "(function() {history.replaceState({'test':1}, 'test'); "
@@ -440,7 +402,7 @@ class LensOverlayPageFake : public lens::mojom::LensPage {
     did_clear_text_selection_ = true;
   }
 
-  void OnCopyCommand() override { did_trigger_copy = true; }
+  void OnCopyCommand() override {}
 
   void SuppressGhostLoader() override {}
 
@@ -450,22 +412,6 @@ class LensOverlayPageFake : public lens::mojom::LensPage {
   void OnOverlayReshown(const SkBitmap& screenshot) override {
     last_received_screenshot_ = screenshot;
     overlay_page_->OnOverlayReshown(screenshot);
-  }
-
-  void Reset() {
-    last_received_screenshot_.reset();
-    last_received_objects_ = std::vector<lens::mojom::OverlayObjectPtr>();
-    last_received_text_.reset();
-    post_region_selection_.reset();
-    source_language_.clear();
-    target_language_.clear();
-    last_received_should_show_contextual_searchbox_ = false;
-    did_notify_results_opened_ = false;
-    did_notify_overlay_closing_ = false;
-    did_clear_region_selection_ = false;
-    did_clear_text_selection_ = false;
-    did_trigger_copy = false;
-    last_received_is_side_panel_open_.reset();
   }
 
   // The real side panel page that was opened by the lens overlay. Needed to
@@ -485,7 +431,6 @@ class LensOverlayPageFake : public lens::mojom::LensPage {
   std::pair<int, int> text_selection_indexes_;
   bool did_clear_region_selection_ = false;
   bool did_clear_text_selection_ = false;
-  bool did_trigger_copy = false;
 };
 
 // Stubs out network requests and mojo calls.
@@ -537,6 +482,97 @@ class LensOverlayControllerFake : public lens::TestLensOverlayController {
       &fake_overlay_page_};
 };
 
+// Test double for `LensOverlayGen204Controller` that suppresses network
+// requests and records the most recent task completion user action.
+class LensOverlayGen204ControllerFake
+    : public lens::LensOverlayGen204Controller {
+ public:
+  LensOverlayGen204ControllerFake() = default;
+  LensOverlayGen204ControllerFake(const LensOverlayGen204ControllerFake&) =
+      delete;
+  LensOverlayGen204ControllerFake& operator=(
+      const LensOverlayGen204ControllerFake&) = delete;
+  ~LensOverlayGen204ControllerFake() override = default;
+
+  void SendTaskCompletionGen204IfEnabled(
+      std::string encoded_analytics_id,
+      lens::mojom::UserAction user_action,
+      lens::LensOverlayRequestId request_id) override {
+    last_user_action_ = user_action;
+  }
+
+  void CheckMetricsConsentAndIssueGen204NetworkRequest(GURL url) override {}
+
+  const std::optional<lens::mojom::UserAction>& last_user_action() const {
+    return last_user_action_;
+  }
+
+ private:
+  std::optional<lens::mojom::UserAction> last_user_action_;
+};
+
+// Test double for `LensQueryFlowRouter` that returns fake OCR/object responses
+// and forwards uploaded context and search URL requests to callbacks so tests
+// can inspect them even after the router is destroyed on close.
+class LensQueryFlowRouterFake : public lens::FakeLensQueryFlowRouter {
+ public:
+  using OnContextUploadedCallback =
+      base::RepeatingCallback<void(std::unique_ptr<lens::ContextualInputData>)>;
+  using OnSearchUrlCreatedCallback = base::RepeatingCallback<void(
+      std::unique_ptr<lens::CreateSearchUrlRequestInfo>)>;
+
+  LensQueryFlowRouterFake(LensSearchController* lens_search_controller,
+                          const std::vector<std::string>& ocr_response_words,
+                          OnContextUploadedCallback on_context_uploaded,
+                          OnSearchUrlCreatedCallback on_search_url_created)
+      : lens::FakeLensQueryFlowRouter(lens_search_controller),
+        on_context_uploaded_(std::move(on_context_uploaded)),
+        on_search_url_created_(std::move(on_search_url_created)) {
+    mock_file_info()->response_bodies.clear();
+    lens::LensOverlayServerResponse server_response;
+    server_response.mutable_objects_response()->CopyFrom(
+        CreateTestObjectsResponse(/*is_translate=*/false, ocr_response_words));
+    mock_file_info()->response_bodies.push_back(
+        server_response.SerializeAsString());
+
+    lens::LensOverlayRequestId request_id;
+    request_id.set_uuid(1);
+    request_id.set_sequence_id(1);
+    request_id.set_analytics_id(kTestAnalyticsId);
+    mock_file_info()->request_id = request_id;
+  }
+
+  LensQueryFlowRouterFake(const LensQueryFlowRouterFake&) = delete;
+  LensQueryFlowRouterFake& operator=(const LensQueryFlowRouterFake&) = delete;
+  ~LensQueryFlowRouterFake() override = default;
+
+ protected:
+  void HandleStartTabContextUploadFlow(
+      const base::UnguessableToken& token,
+      std::unique_ptr<lens::ContextualInputData> contextual_input_data,
+      std::optional<lens::ImageEncodingOptions> image_options) override {
+    on_context_uploaded_.Run(std::move(contextual_input_data));
+    NotifyContextUploadStatusChanged(
+        token, lens::MimeType::kImage,
+        contextual_search::ContextUploadStatus::kUploadSuccessful,
+        std::nullopt);
+  }
+
+  void HandleCreateSearchUrl(
+      std::unique_ptr<lens::CreateSearchUrlRequestInfo> request_info,
+      base::OnceCallback<void(GURL)> callback) override {
+    const bool is_aim = request_info && request_info->search_url_type ==
+                                            lens::SearchUrlType::kAim;
+    on_search_url_created_.Run(std::move(request_info));
+    std::move(callback).Run(
+        GURL(is_aim ? kFakeAimSearchUrl : kFakeLensSearchUrl));
+  }
+
+ private:
+  OnContextUploadedCallback on_context_uploaded_;
+  OnSearchUrlCreatedCallback on_search_url_created_;
+};
+
 class LensSearchControllerFake : public lens::TestLensSearchController {
  public:
   explicit LensSearchControllerFake(tabs::TabInterface* tab)
@@ -544,17 +580,31 @@ class LensSearchControllerFake : public lens::TestLensSearchController {
 
   ~LensSearchControllerFake() override = default;
 
-  // Helper function to force the fake query controller to return errors in its
-  // responses to full image requests. This should be called before ShowUI.
-  void SetFullImageRequestShouldReturnError() {
-    full_image_request_should_return_error_ = true;
-  }
-
   void SetOcrResponseWords(const std::vector<std::string>& words) {
     ocr_response_words_ = words;
   }
 
   std::string GetLastSearchUrl() { return last_search_url_; }
+
+  lens::LensOverlayGen204Controller* gen204_controller() override {
+    return &fake_gen204_controller_;
+  }
+
+  const lens::ContextualInputData* last_uploaded_input_data() const {
+    return last_uploaded_input_data_.get();
+  }
+
+  const lens::CreateSearchUrlRequestInfo* last_search_url_request_info() const {
+    return last_search_url_request_info_.get();
+  }
+
+  int num_search_url_requests() const { return num_search_url_requests_; }
+
+  void ResetQueryFlowTestingState() {
+    last_uploaded_input_data_.reset();
+    last_search_url_request_info_.reset();
+    num_search_url_requests_ = 0;
+  }
 
  protected:
   std::unique_ptr<LensOverlayController> CreateLensOverlayController(
@@ -593,9 +643,6 @@ class LensSearchControllerFake : public lens::TestLensSearchController {
             upload_progress_callback, variations_client, identity_manager,
             profile, invocation_source, use_dark_mode, gen204_controller);
     // Set up the fake responses for the query controller.
-    fake_query_controller->set_next_full_image_request_should_return_error(
-        full_image_request_should_return_error_);
-
     lens::LensOverlayServerClusterInfoResponse cluster_info_response;
     cluster_info_response.set_server_session_id(kTestServerSessionId);
     cluster_info_response.set_search_session_id(kTestSearchSessionId);
@@ -611,12 +658,33 @@ class LensSearchControllerFake : public lens::TestLensSearchController {
     return fake_query_controller;
   }
 
+  std::unique_ptr<lens::LensQueryFlowRouter> CreateLensQueryFlowRouter()
+      override {
+    return std::make_unique<LensQueryFlowRouterFake>(
+        this, ocr_response_words_,
+        base::BindRepeating(&LensSearchControllerFake::OnContextUploaded,
+                            weak_ptr_factory_.GetWeakPtr()),
+        base::BindRepeating(&LensSearchControllerFake::OnSearchUrlCreated,
+                            weak_ptr_factory_.GetWeakPtr()));
+  }
+
   std::unique_ptr<lens::LensOverlaySidePanelCoordinator>
   CreateLensOverlaySidePanelCoordinator() override {
     return std::make_unique<lens::TestLensOverlaySidePanelCoordinator>(this);
   }
 
  private:
+  void OnContextUploaded(
+      std::unique_ptr<lens::ContextualInputData> input_data) {
+    last_uploaded_input_data_ = std::move(input_data);
+  }
+
+  void OnSearchUrlCreated(
+      std::unique_ptr<lens::CreateSearchUrlRequestInfo> request_info) {
+    last_search_url_request_info_ = std::move(request_info);
+    ++num_search_url_requests_;
+  }
+
   // A url response callback that records the url sent to the callback.
   void RecordUrlResponseCallback(lens::proto::LensOverlayUrlResponse response) {
     last_search_url_ = response.url();
@@ -628,7 +696,11 @@ class LensSearchControllerFake : public lens::TestLensSearchController {
   std::vector<std::string> ocr_response_words_;
   std::string last_search_url_;
   lens::LensOverlayUrlResponseCallback url_callback_;
-  bool full_image_request_should_return_error_ = false;
+  LensOverlayGen204ControllerFake fake_gen204_controller_;
+  std::unique_ptr<lens::ContextualInputData> last_uploaded_input_data_;
+  std::unique_ptr<lens::CreateSearchUrlRequestInfo>
+      last_search_url_request_info_;
+  int num_search_url_requests_ = 0;
   base::WeakPtrFactory<LensSearchControllerFake> weak_ptr_factory_{this};
 };
 
@@ -649,6 +721,23 @@ std::unique_ptr<KeyedService> BuildMockAimServiceEligibilityServiceInstance(
           CHECK_DEREF(profile->GetPrefs()), /*template_url_service=*/nullptr,
           /*url_loader_factory=*/nullptr, /*identity_manager=*/nullptr,
           AimEligibilityService::Configuration{});
+
+  // Treat `/search` URLs as AIM pages only when `udm=50` is present, and
+  // reject empty URLs. `MockAimEligibilityService` defaults `IsAimUrl()` to
+  // true for all URLs, which causes `ContextualTasksUI` to misclassify Lens
+  // visual search results (`lns_mode=un`) as AI pages and asynchronously close
+  // the overlay. Non-`/search` test server URLs still return true.
+  ON_CALL(*mock_aim_eligibility_service, IsAimUrl(_, _))
+      .WillByDefault(testing::WithArg<0>([](const GURL& url) {
+        if (!url.is_valid()) {
+          return false;
+        }
+        if (url.path() == "/search") {
+          std::string udm;
+          return net::GetValueForKeyInQuery(url, "udm", &udm) && udm == "50";
+        }
+        return true;
+      }));
 
   return std::move(mock_aim_eligibility_service);
 }
@@ -726,6 +815,10 @@ class LensOverlayControllerBrowserTest : public InProcessBrowserTest {
          {lens::features::kLensOverlaySurvey, {}},
          {lens::features::kLensOverlaySidePanelOpenInNewTab, {}}},
         /*disabled_features=*/{
+            // Disable `kContextualTasksUpdatedEntryPoints` (enabled in
+            // `fieldtrial_testing_config.json`) so `kAppMenu` invocations
+            // exercise full-page uploads rather than selected-region-only mode.
+            contextual_tasks::kContextualTasksUpdatedEntryPoints,
             lens::features::kLensAimSuggestions,
             lens::features::kLensOverlaySuggestionsMigration,
             lens::features::kLensOverlayNonBlockingPrivacyNotice});
@@ -750,6 +843,23 @@ class LensOverlayControllerBrowserTest : public InProcessBrowserTest {
     return LensSearchController::From(browser()->GetActiveTabInterface());
   }
 
+  LensSearchControllerFake* GetFakeLensSearchController() {
+    return static_cast<LensSearchControllerFake*>(GetLensSearchController());
+  }
+
+  LensOverlayGen204ControllerFake* GetFakeGen204Controller() {
+    return static_cast<LensOverlayGen204ControllerFake*>(
+        GetLensSearchController()->gen204_controller());
+  }
+
+  const lens::ContextualInputData* GetLastUploadedInputData() {
+    return GetFakeLensSearchController()->last_uploaded_input_data();
+  }
+
+  const lens::CreateSearchUrlRequestInfo* GetLastSearchUrlRequestInfo() {
+    return GetFakeLensSearchController()->last_search_url_request_info();
+  }
+
   lens::LensOverlayQueryController* GetLensOverlayQueryController() {
     return GetLensSearchController()->lens_overlay_query_controller();
   }
@@ -760,6 +870,15 @@ class LensOverlayControllerBrowserTest : public InProcessBrowserTest {
 
   bool IsSidePanelOpen() {
     return SidePanelUI::From(browser())->IsSidePanelShowing();
+  }
+
+  bool IsContextualTasksSidePanelShowing() {
+    return SidePanelUI::From(browser())->IsSidePanelEntryShowing(
+        SidePanelEntryKey(SidePanelEntryId::kContextualTasks));
+  }
+
+  void CloseContextualTasksSidePanel() {
+    contextual_tasks::ContextualTasksPanelController::From(browser())->Close();
   }
 
   bool IsLensResultsSidePanelShowing() {
@@ -774,11 +893,6 @@ class LensOverlayControllerBrowserTest : public InProcessBrowserTest {
   content::WebContents* GetOverlayWebContents() {
     auto* controller = GetLensOverlayController();
     return controller->GetOverlayWebViewForTesting()->GetWebContents();
-  }
-
-  const std::optional<lens::SearchQuery> GetLoadedSearchQuery() {
-    return GetLensOverlaySidePanelCoordinator()
-        ->get_loaded_search_query_for_testing();
   }
 
   void OpenLensOverlay(lens::LensOverlayInvocationSource invocation_source) {
@@ -824,25 +938,6 @@ class LensOverlayControllerBrowserTest : public InProcessBrowserTest {
                                 blink::WebMouseEvent::Button::kLeft, to);
     content::RunUntilInputProcessed(
         overlay_web_contents->GetRenderWidgetHostView()->GetRenderWidgetHost());
-  }
-
-  // Unable to use `content::SimulateKeyPress()` helper function since it sets
-  // `event.skip_if_unhandled` to true which stops the propagation of the event
-  // to the delegate web view.
-  void SimulateCtrlCKeyPress(content::WebContents* web_content) {
-    // Create the escape key press event.
-    input::NativeWebKeyboardEvent event(blink::WebKeyboardEvent::Type::kChar,
-                                        blink::WebInputEvent::kControlKey,
-                                        base::TimeTicks::Now());
-    event.windows_key_code = ui::VKEY_C;
-    event.dom_key = ui::DomKey::FromCharacter('C');
-    event.dom_code = static_cast<int>(ui::DomCode::US_C);
-
-    // Send the event to the Web Contents.
-    web_content->GetPrimaryMainFrame()
-        ->GetRenderViewHost()
-        ->GetWidget()
-        ->ForwardKeyboardEvent(event);
   }
 
   // Lens overlay takes a screenshot of the tab. In order to take a screenshot
@@ -1199,8 +1294,7 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
                   .last_received_is_side_panel_open_.value_or(false));
 }
 
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
-                       ShowSidePanel) {
+IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest, ShowSidePanel) {
   WaitForPaint();
 
   // State should start in off.
@@ -1219,17 +1313,21 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
   ASSERT_TRUE(fake_controller);
   EXPECT_FALSE(fake_controller->fake_overlay_page_.did_notify_results_opened_);
 
-  // Now show the side panel.
-  controller->OpenSidePanelForTesting();
+  // Issuing an interaction should open the Contextual Tasks side panel and
+  // notify the overlay WebUI.
+  controller->IssueTextSelectionRequestForTesting("test query",
+                                                  /*selection_start_index=*/0,
+                                                  /*selection_end_index=*/0);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsContextualTasksSidePanelShowing(); }));
 
   // Prevent flakiness by flushing the tasks.
   fake_controller->FlushForTesting();
 
-  EXPECT_TRUE(IsLensResultsSidePanelShowing());
   EXPECT_TRUE(fake_controller->fake_overlay_page_.did_notify_results_opened_);
 }
 
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
+IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
                        ShowSidePanelWithPendingRegion) {
   EXPECT_CALL(*mock_hats_service_, LaunchDelayedSurveyForWebContents(
                                        kHatsSurveyTriggerLensOverlayResults, _,
@@ -1245,8 +1343,8 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
   OpenLensOverlayWithPendingRegion(LensOverlayInvocationSource::kAppMenu,
                                    kTestRegion->Clone(), initial_bitmap);
   ASSERT_EQ(controller->state(), State::kScreenshot);
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return IsLensResultsSidePanelShowing(); }));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsContextualTasksSidePanelShowing(); }));
 
   // Verify region was passed to WebUI.
   auto* fake_controller = static_cast<LensOverlayControllerFake*>(controller);
@@ -1254,20 +1352,28 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
   EXPECT_EQ(kTestRegion,
             fake_controller->fake_overlay_page_.post_region_selection_);
 
-  auto* fake_query_controller =
-      static_cast<lens::TestLensOverlayQueryController*>(
-          GetLensOverlayQueryController());
-  EXPECT_TRUE(fake_query_controller->last_queried_region_bytes());
-  EXPECT_TRUE(gfx::BitmapsAreEqual(
-      *fake_query_controller->last_queried_region_bytes(), initial_bitmap));
-  EXPECT_EQ(fake_query_controller->last_queried_region_bytes()->width(), 100);
-  EXPECT_EQ(fake_query_controller->last_queried_region_bytes()->height(), 100);
-  EXPECT_EQ(fake_query_controller->last_lens_selection_type(),
-            lens::INJECTED_IMAGE);
+  const auto* request_info = GetLastSearchUrlRequestInfo();
+  ASSERT_TRUE(request_info);
+  EXPECT_EQ(request_info->lens_overlay_selection_type, lens::INJECTED_IMAGE);
+  ASSERT_TRUE(request_info->image_crop.has_value());
+  std::optional<std::vector<uint8_t>> expected_image_bytes =
+      gfx::WebpCodec::Encode(
+          initial_bitmap,
+          lens::features::GetLensDesktopImageUploadJpegQuality());
+  ASSERT_TRUE(expected_image_bytes.has_value());
+  EXPECT_EQ(request_info->image_crop->image().image_content(),
+            base::as_string_view(*expected_image_bytes));
+  const auto& crop = request_info->image_crop->zoomed_crop().crop();
+  // Allow a small tolerance because region encoding rounds normalized
+  // coordinates to integer screenshot pixels.
+  constexpr float kCropTolerance = 0.01f;
+  EXPECT_NEAR(crop.center_x(), kTestRegion->box.x(), kCropTolerance);
+  EXPECT_NEAR(crop.center_y(), kTestRegion->box.y(), kCropTolerance);
+  EXPECT_NEAR(crop.width(), kTestRegion->box.width(), kCropTolerance);
+  EXPECT_NEAR(crop.height(), kTestRegion->box.height(), kCropTolerance);
 }
 
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
-                       CloseSidePanel) {
+IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest, CloseSidePanel) {
   WaitForPaint();
 
   // State should start in off.
@@ -1289,16 +1395,19 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
   ASSERT_TRUE(fake_controller);
   EXPECT_FALSE(fake_controller->fake_overlay_page_.did_notify_overlay_closing_);
 
-  // Open the side panel.
-  controller->OpenSidePanelForTesting();
+  // Open the side panel via a selection interaction.
+  controller->IssueTextSelectionRequestForTesting("test query",
+                                                  /*selection_start_index=*/0,
+                                                  /*selection_end_index=*/0);
 
   // Ensure the side panel is showing.
-  EXPECT_TRUE(IsLensResultsSidePanelShowing());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsContextualTasksSidePanelShowing(); }));
   // Tab contents web view should be disabled.
   ASSERT_FALSE(GetWebView()->GetEnabled());
 
   // Close the side panel.
-  SidePanelUI::From(browser())->Close();
+  CloseContextualTasksSidePanel();
 
   // Ensure the overlay closes too.
   ASSERT_TRUE(base::test::RunUntil(
@@ -1414,7 +1523,7 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerContextualTasksSidePanelBrowserTest,
 #define MAYBE_SidePanelInteractionsAfterRegionSelection \
   SidePanelInteractionsAfterRegionSelection
 #endif
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
+IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
                        MAYBE_SidePanelInteractionsAfterRegionSelection) {
   EXPECT_CALL(*mock_hats_service_, LaunchDelayedSurveyForWebContents(
                                        kHatsSurveyTriggerLensOverlayResults, _,
@@ -1449,39 +1558,34 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
   off_center.Offset(100, 100);
   SimulateLeftClickDrag(center, off_center);
 
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return IsLensResultsSidePanelShowing(); }));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsContextualTasksSidePanelShowing(); }));
 
-  // Verify that the side panel searchbox displays a thumbnail and that the
-  // controller has a copy.
+  // Verify that the controller records the region selection and thumbnail.
   ASSERT_TRUE(base::test::RunUntil([&]() {
-    return true == content::EvalJs(
-                       controller->GetSidePanelWebContentsForTesting(),
-                       content::JsReplace(kCheckSidePanelThumbnailShownScript));
+    return base::StartsWith(controller->GetThumbnailForTesting(), "data:");
   }));
   EXPECT_FALSE(controller->get_selected_text_for_region().has_value());
   EXPECT_FALSE(controller->get_selected_region_for_testing().is_null());
-  EXPECT_TRUE(base::StartsWith(controller->GetThumbnailForTesting(), "data:"));
-  EXPECT_EQ(controller->GetPageClassificationForTesting(),
-            metrics::OmniboxEventProto::LENS_SIDE_PANEL_SEARCHBOX);
+
+  const auto* region_request = GetLastSearchUrlRequestInfo();
+  ASSERT_TRUE(region_request);
+  EXPECT_EQ(region_request->lens_overlay_selection_type, lens::REGION_SEARCH);
 
   // Verify that after text selection, the controller has a copy of the text,
-  // the thumbnail is no longer shown and the controller's copy of the
-  // thumbnail is empty.
+  // the thumbnail is cleared, and the text selection query is routed.
   controller->IssueTextSelectionRequestForTesting(text_query,
                                                   /*selection_start_index=*/10,
                                                   /*selection_end_index=*/16);
-  EXPECT_TRUE(content::EvalJs(
-                  controller->GetSidePanelWebContentsForTesting()
-                      ->GetPrimaryMainFrame(),
-                  content::JsReplace(kCheckSearchboxInput, text_query),
-                  content::EvalJsOptions::EXECUTE_SCRIPT_NO_RESOLVE_PROMISES)
-                  .ExtractBool());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    const auto* request_info = GetLastSearchUrlRequestInfo();
+    return request_info && request_info->query_text == text_query;
+  }));
+  EXPECT_EQ(GetLastSearchUrlRequestInfo()->lens_overlay_selection_type,
+            lens::SELECT_TEXT_HIGHLIGHT);
   EXPECT_TRUE(controller->get_selected_text_for_region().has_value());
   EXPECT_TRUE(controller->get_selected_region_for_testing().is_null());
   EXPECT_TRUE(controller->GetThumbnailForTesting().empty());
-  EXPECT_EQ(controller->GetPageClassificationForTesting(),
-            metrics::OmniboxEventProto::SEARCH_SIDE_PANEL_SEARCHBOX);
 
   // Verify that after a signal from the searchbox that the text was modified,
   // no text selection is present.
@@ -1492,84 +1596,6 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
   EXPECT_TRUE(fake_controller->fake_overlay_page_.did_clear_text_selection_);
 }
 
-// TODO(crbug.com/335801964): Test flaky on Mac.
-#if BUILDFLAG(IS_MAC)
-#define MAYBE_SetShowSidePanelSearchboxThumbnail \
-  DISABLED_SetShowSidePanelSearchboxThumbnail
-#else
-#define MAYBE_SetShowSidePanelSearchboxThumbnail \
-  SetShowSidePanelSearchboxThumbnail
-#endif
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
-                       MAYBE_SetShowSidePanelSearchboxThumbnail) {
-  EXPECT_CALL(*mock_hats_service_, LaunchDelayedSurveyForWebContents(
-                                       kHatsSurveyTriggerLensOverlayResults, _,
-                                       _, _, _, _, _, _, _, _));
-  WaitForPaint();
-
-  // State should start in off.
-  auto* controller = GetLensOverlayController();
-  ASSERT_EQ(controller->state(), State::kOff);
-
-  // Showing UI should change the state to screenshot and eventually to overlay.
-  OpenLensOverlay(LensOverlayInvocationSource::kAppMenu);
-  ASSERT_EQ(controller->state(), State::kScreenshot);
-  EXPECT_TRUE(controller->GetThumbnailForTesting().empty());
-  EXPECT_EQ(controller->GetPageClassificationForTesting(),
-            metrics::OmniboxEventProto::SEARCH_SIDE_PANEL_SEARCHBOX);
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kOverlay; }));
-  // We need to flush the mojo receiver calls to make sure the screenshot was
-  // passed back to the WebUI or else the region selection UI will not render.
-  auto* fake_controller = static_cast<LensOverlayControllerFake*>(controller);
-  ASSERT_TRUE(fake_controller);
-  fake_controller->FlushForTesting();
-  ASSERT_TRUE(content::WaitForLoadStop(GetOverlayWebContents()));
-  WaitForOverlayScreenshotRendered();
-
-  // Simulate mouse events on the overlay for drawing a manual region.
-  gfx::Point center =
-      GetOverlayWebContents()->GetContainerBounds().CenterPoint();
-  gfx::Point off_center = gfx::Point(center);
-  off_center.Offset(100, 100);
-  SimulateLeftClickDrag(center, off_center);
-
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return IsLensResultsSidePanelShowing(); }));
-
-  // Verify that the side panel searchbox displays a thumbnail and that the
-  // controller has a copy.
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return true == content::EvalJs(
-                       controller->GetSidePanelWebContentsForTesting(),
-                       content::JsReplace(kCheckSidePanelThumbnailShownScript));
-  }));
-  EXPECT_TRUE(base::StartsWith(controller->GetThumbnailForTesting(), "data:"));
-
-  GetLensSearchController()
-      ->lens_searchbox_controller()
-      ->SetShowSidePanelSearchboxThumbnail(false);
-
-  // Verify that the thumbnail is hidden.
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return false ==
-           content::EvalJs(
-               controller->GetSidePanelWebContentsForTesting(),
-               content::JsReplace(kCheckSidePanelThumbnailShownScript));
-  }));
-
-  GetLensSearchController()
-      ->lens_searchbox_controller()
-      ->SetShowSidePanelSearchboxThumbnail(true);
-
-  // Verify that the thumbnail is shown again.
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return true == content::EvalJs(
-                       controller->GetSidePanelWebContentsForTesting(),
-                       content::JsReplace(kCheckSidePanelThumbnailShownScript));
-  }));
-}
-
 // TODO(b/350991033): Test flaky on Mac.
 #if BUILDFLAG(IS_MAC)
 #define MAYBE_ShowSidePanelAfterTextSelectionRequest \
@@ -1578,7 +1604,7 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
 #define MAYBE_ShowSidePanelAfterTextSelectionRequest \
   ShowSidePanelAfterTextSelectionRequest
 #endif
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
+IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
                        MAYBE_ShowSidePanelAfterTextSelectionRequest) {
   EXPECT_CALL(*mock_hats_service_, LaunchDelayedSurveyForWebContents(
                                        kHatsSurveyTriggerLensOverlayResults, _,
@@ -1600,33 +1626,18 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
   controller->IssueTextSelectionRequestForTesting(text_query,
                                                   /*selection_start_index=*/0,
                                                   /*selection_end_index=*/0);
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return IsLensResultsSidePanelShowing(); }));
-  EXPECT_TRUE(content::WaitForLoadStop(
-      controller->GetSidePanelWebContentsForTesting()));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsContextualTasksSidePanelShowing(); }));
 
-  auto search_query = GetLoadedSearchQuery();
-  EXPECT_TRUE(search_query);
-  EXPECT_EQ(search_query->search_query_text_, text_query);
-  EXPECT_EQ(search_query->lens_selection_type_, lens::SELECT_TEXT_HIGHLIGHT);
-
-  auto* fake_query_controller =
-      static_cast<lens::TestLensOverlayQueryController*>(
-          GetLensOverlayQueryController());
-  EXPECT_EQ(fake_query_controller->last_queried_text(), text_query);
-  EXPECT_EQ(fake_query_controller->last_lens_selection_type(),
+  const auto* request_info = GetLastSearchUrlRequestInfo();
+  ASSERT_TRUE(request_info);
+  EXPECT_EQ(request_info->query_text, text_query);
+  EXPECT_EQ(request_info->lens_overlay_selection_type,
             lens::SELECT_TEXT_HIGHLIGHT);
-
-  // Verify that the side panel displays our query.
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return true ==
-           content::EvalJs(controller->GetSidePanelWebContentsForTesting(),
-                           content::JsReplace(
-                               kCheckSidePanelResultsLoadedScript, text_query));
-  }));
+  EXPECT_EQ(request_info->search_url_type, lens::SearchUrlType::kStandard);
 }
 
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
+IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
                        SelectionTypeForTranslateTextSelection) {
   WaitForPaint();
 
@@ -1646,21 +1657,13 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
                                                   /*selection_start_index=*/0,
                                                   /*selection_end_index=*/0,
                                                   /*is_translate=*/true);
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return IsLensResultsSidePanelShowing(); }));
-  EXPECT_TRUE(content::WaitForLoadStop(
-      controller->GetSidePanelWebContentsForTesting()));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsContextualTasksSidePanelShowing(); }));
 
-  auto search_query = GetLoadedSearchQuery();
-  EXPECT_TRUE(search_query);
-  EXPECT_EQ(search_query->search_query_text_, text_query);
-  EXPECT_EQ(search_query->lens_selection_type_, lens::SELECT_TRANSLATED_TEXT);
-
-  auto* fake_query_controller =
-      static_cast<lens::TestLensOverlayQueryController*>(
-          GetLensOverlayQueryController());
-  EXPECT_EQ(fake_query_controller->last_queried_text(), text_query);
-  EXPECT_EQ(fake_query_controller->last_lens_selection_type(),
+  const auto* request_info = GetLastSearchUrlRequestInfo();
+  ASSERT_TRUE(request_info);
+  EXPECT_EQ(request_info->query_text, text_query);
+  EXPECT_EQ(request_info->lens_overlay_selection_type,
             lens::SELECT_TRANSLATED_TEXT);
 }
 
@@ -1672,7 +1675,7 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
 #define MAYBE_ShowSidePanelAfterTranslateSelectionRequest \
   ShowSidePanelAfterTranslateSelectionRequest
 #endif
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
+IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
                        MAYBE_ShowSidePanelAfterTranslateSelectionRequest) {
   EXPECT_CALL(*mock_hats_service_, LaunchDelayedSurveyForWebContents(
                                        kHatsSurveyTriggerLensOverlayResults, _,
@@ -1696,31 +1699,14 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
       text_query, content_language,
       /*selection_start_index=*/0,
       /*selection_end_index=*/0);
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return IsLensResultsSidePanelShowing(); }));
-  EXPECT_TRUE(content::WaitForLoadStop(
-      controller->GetSidePanelWebContentsForTesting()));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsContextualTasksSidePanelShowing(); }));
 
-  auto search_query = GetLoadedSearchQuery();
-  EXPECT_TRUE(search_query);
-  EXPECT_EQ(search_query->search_query_text_, text_query);
-  EXPECT_EQ(search_query->lens_selection_type_, lens::TRANSLATE_CHIP);
-
-  auto* fake_query_controller =
-      static_cast<lens::TestLensOverlayQueryController*>(
-          GetLensOverlayQueryController());
-  EXPECT_EQ(fake_query_controller->last_queried_text(), text_query);
-  EXPECT_EQ(fake_query_controller->last_lens_selection_type(),
-            lens::TRANSLATE_CHIP);
-
-  // Verify that the side panel displays our query.
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return true ==
-           content::EvalJs(
-               controller->GetSidePanelWebContentsForTesting(),
-               content::JsReplace(kCheckSidePanelTranslateResultsLoadedScript,
-                                  text_query));
-  }));
+  const auto* request_info = GetLastSearchUrlRequestInfo();
+  ASSERT_TRUE(request_info);
+  EXPECT_EQ(request_info->query_text, text_query);
+  EXPECT_EQ(request_info->lens_overlay_selection_type, lens::TRANSLATE_CHIP);
+  EXPECT_TRUE(request_info->additional_params.contains("stick"));
 }
 
 // TODO(crbug.com/335028577): Test flaky on Mac.
@@ -1731,7 +1717,7 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
 #define MAYBE_ShowSidePanelAfterMathSelectionRequest \
   ShowSidePanelAfterMathSelectionRequest
 #endif
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
+IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
                        MAYBE_ShowSidePanelAfterMathSelectionRequest) {
   EXPECT_CALL(*mock_hats_service_, LaunchDelayedSurveyForWebContents(
                                        kHatsSurveyTriggerLensOverlayResults, _,
@@ -1754,163 +1740,18 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
   controller->IssueMathSelectionRequestForTesting(query, formula,
                                                   /*selection_start_index=*/0,
                                                   /*selection_end_index=*/0);
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return IsLensResultsSidePanelShowing(); }));
-  EXPECT_TRUE(content::WaitForLoadStop(
-      controller->GetSidePanelWebContentsForTesting()));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsContextualTasksSidePanelShowing(); }));
 
-  auto search_query = GetLoadedSearchQuery();
-  EXPECT_TRUE(search_query);
-  EXPECT_EQ(search_query->search_query_text_, query);
-  EXPECT_EQ(search_query->lens_selection_type_, lens::SYMBOLIC_MATH_OBJECT);
-
-  auto* fake_query_controller =
-      static_cast<lens::TestLensOverlayQueryController*>(
-          GetLensOverlayQueryController());
-  EXPECT_EQ(fake_query_controller->last_queried_text(), query);
-  EXPECT_EQ(fake_query_controller->last_lens_selection_type(),
+  const auto* request_info = GetLastSearchUrlRequestInfo();
+  ASSERT_TRUE(request_info);
+  EXPECT_EQ(request_info->query_text, query);
+  EXPECT_EQ(request_info->lens_overlay_selection_type,
             lens::SYMBOLIC_MATH_OBJECT);
-
-  // Verify that the side panel displays our query.
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return true == content::EvalJs(
-                       controller->GetSidePanelWebContentsForTesting(),
-                       content::JsReplace(
-                           kCheckSidePanelTranslateResultsLoadedScript, query));
-  }));
+  EXPECT_TRUE(request_info->additional_params.contains("stick"));
 }
 
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
-                       IssueTranslateFullPageRequest) {
-  EXPECT_CALL(*mock_hats_service_, LaunchDelayedSurveyForWebContents(
-                                       kHatsSurveyTriggerLensOverlayResults, _,
-                                       _, _, _, _, _, _, _, _));
-  WaitForPaint();
-
-  // State should start in off.
-  auto* controller = GetLensOverlayController();
-  ASSERT_EQ(controller->state(), State::kOff);
-
-  // Showing UI should change the state to screenshot and eventually to overlay.
-  OpenLensOverlay(LensOverlayInvocationSource::kAppMenu);
-  ASSERT_EQ(controller->state(), State::kScreenshot);
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kOverlay; }));
-  ASSERT_TRUE(content::WaitForLoadStop(GetOverlayWebContents()));
-
-  // Before sending the requests, we need to reset the fake controller..
-  auto* fake_controller = static_cast<LensOverlayControllerFake*>(controller);
-  ASSERT_TRUE(fake_controller);
-  fake_controller->FlushForTesting();
-  fake_controller->fake_overlay_page_.Reset();
-  EXPECT_TRUE(
-      fake_controller->fake_overlay_page_.last_received_objects_.empty());
-  EXPECT_FALSE(fake_controller->fake_overlay_page_.last_received_text_);
-
-  std::string source = "auto";
-  std::string target = "fr";
-  auto* fake_query_controller =
-      static_cast<lens::TestLensOverlayQueryController*>(
-          GetLensOverlayQueryController());
-  fake_query_controller->set_fake_objects_response(
-      CreateTestObjectsResponse(/*is_translate=*/true));
-  controller->IssueTranslateFullPageRequestForTesting(source, target);
-
-  // Prevent flakiness by flushing the tasks.
-  fake_controller->FlushForTesting();
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return !fake_controller->fake_overlay_page_.last_received_text_.is_null() &&
-           target ==
-               fake_controller->fake_overlay_page_.last_received_text_.get()
-                   ->content_language.value();
-  }));
-
-  // Expect the Lens Overlay results panel to remain closed.
-  EXPECT_FALSE(IsLensResultsSidePanelShowing());
-
-  // After flushing the mojo calls, the data should be present.
-  EXPECT_FALSE(
-      fake_controller->fake_overlay_page_.last_received_objects_.empty());
-
-  auto* translate_object =
-      fake_controller->fake_overlay_page_.last_received_objects_[0].get();
-  auto* translated_text =
-      fake_controller->fake_overlay_page_.last_received_text_.get();
-  EXPECT_TRUE(translate_object);
-  EXPECT_TRUE(translated_text);
-  EXPECT_TRUE(kTestOverlayObject->Equals(*translate_object));
-
-  // Now disable translate mode.
-  fake_query_controller->set_fake_objects_response(
-      CreateTestObjectsResponse(/*is_translate=*/false));
-  controller->IssueEndTranslateModeRequestForTesting();
-
-  // Prevent flakiness by flushing the tasks.
-  fake_controller->FlushForTesting();
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return !fake_controller->fake_overlay_page_.last_received_text_.is_null() &&
-           kTestText->content_language.value() ==
-               fake_controller->fake_overlay_page_.last_received_text_.get()
-                   ->content_language.value();
-  }));
-
-  auto* non_translate_object =
-      fake_controller->fake_overlay_page_.last_received_objects_[0].get();
-  auto* non_translated_text =
-      fake_controller->fake_overlay_page_.last_received_text_.get();
-  EXPECT_TRUE(non_translate_object);
-  EXPECT_TRUE(non_translated_text);
-  EXPECT_TRUE(kTestOverlayObject->Equals(*non_translate_object));
-}
-
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
-                       IssueTranslateFullPageRequestWithSelectedRegion) {
-  WaitForPaint();
-
-  // State should start in off.
-  auto* controller = GetLensOverlayController();
-  ASSERT_EQ(controller->state(), State::kOff);
-
-  // Showing UI should change the state to screenshot and eventually to overlay.
-  OpenLensOverlay(LensOverlayInvocationSource::kAppMenu);
-  ASSERT_EQ(controller->state(), State::kScreenshot);
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kOverlay; }));
-  ASSERT_TRUE(content::WaitForLoadStop(GetOverlayWebContents()));
-
-  // Before sending the requests, we need to reset the fake controller..
-  auto* fake_controller = static_cast<LensOverlayControllerFake*>(controller);
-  ASSERT_TRUE(fake_controller);
-  fake_controller->FlushForTesting();
-  fake_controller->fake_overlay_page_.Reset();
-  EXPECT_TRUE(
-      fake_controller->fake_overlay_page_.last_received_objects_.empty());
-  EXPECT_FALSE(fake_controller->fake_overlay_page_.last_received_text_);
-
-  // Issuing a region selection request should update the results page.
-  const GURL first_search_url(
-      "https://www.google.com/"
-      "search?source=chrome.cr.menu&vsint=KgwKAggHEgIIAxgBIAI&q=&lns_fp=1"
-      "&lns_mode=un&cs=0&gsc=2&hl=en-US");
-  controller->IssueLensRegionRequestForTesting(kTestRegion->Clone(),
-                                               /*is_click=*/false);
-  EXPECT_TRUE(content::WaitForLoadStop(
-      controller->GetSidePanelWebContentsForTesting()));
-  EXPECT_EQ(controller->get_selected_region_for_testing(), kTestRegion);
-
-  std::string source = "auto";
-  std::string target = "fr";
-  controller->IssueTranslateFullPageRequestForTesting(source, target);
-
-  // Prevent flakiness by flushing the tasks.
-  fake_controller->FlushForTesting();
-
-  // The selected region should be null now, as a result of turning on
-  // translate mode.
-  EXPECT_TRUE(controller->get_selected_region_for_testing().is_null());
-}
-
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
+IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
                        HandleStartQueryResponse) {
   WaitForPaint();
 
@@ -1939,138 +1780,18 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
   fake_controller->FlushForTesting();
 
   // After flushing the mojo calls, the data should be present.
-  EXPECT_FALSE(
+  ASSERT_FALSE(
       fake_controller->fake_overlay_page_.last_received_objects_.empty());
 
-  // Only objects should have been sent to the overlay from the full image
+  // Objects and text should have been sent to the overlay from the full image
   // response.
   auto* object =
       fake_controller->fake_overlay_page_.last_received_objects_[0].get();
   auto* text = fake_controller->fake_overlay_page_.last_received_text_.get();
-  EXPECT_TRUE(object);
-  EXPECT_TRUE(text);
+  ASSERT_TRUE(object);
+  ASSERT_TRUE(text);
   EXPECT_TRUE(kTestOverlayObject->Equals(*object));
   EXPECT_EQ(kTestText->content_language, text->content_language);
-}
-
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
-                       HandleStartQueryResponseError) {
-  base::HistogramTester histogram_tester;
-  WaitForPaint();
-
-  // There should be no histograms logged.
-  histogram_tester.ExpectTotalCount("Lens.Overlay.SidePanelResultStatus",
-                                    /*expected_count=*/0);
-
-  // State should start in off.
-  auto* controller = GetLensOverlayController();
-  ASSERT_EQ(controller->state(), State::kOff);
-
-  // Set the full image request to return an error via the search controller.
-  auto* fake_controller =
-      static_cast<LensSearchControllerFake*>(GetLensSearchController());
-  ASSERT_TRUE(fake_controller);
-  fake_controller->SetFullImageRequestShouldReturnError();
-
-  // Showing UI should change the state to screenshot and eventually to overlay.
-  // When the overlay is bound, it should start the query flow which returns a
-  // response for the full image callback.
-  OpenLensOverlay(LensOverlayInvocationSource::kAppMenu);
-  ASSERT_EQ(controller->state(), State::kScreenshot);
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kOverlay; }));
-  ASSERT_TRUE(content::WaitForLoadStop(GetOverlayWebContents()));
-
-  // Verify the error page histogram was not recorded since the result panel is
-  // not open.
-  histogram_tester.ExpectTotalCount("Lens.Overlay.SidePanelResultStatus",
-                                    /*expected_count=*/0);
-
-  // Side panel is not showing at first.
-  EXPECT_FALSE(IsSidePanelOpen());
-  EXPECT_FALSE(controller->GetSidePanelWebContentsForTesting());
-
-  // Issuing a request should show the side panel even if navigation is expected
-  // to fail.
-  controller->IssueTextSelectionRequestForTesting("test query",
-                                                  /*selection_start_index=*/0,
-                                                  /*selection_end_index=*/0);
-  EXPECT_TRUE(content::WaitForLoadStop(
-      controller->GetSidePanelWebContentsForTesting()));
-
-  // Expect the Lens Overlay results panel to open.
-  ASSERT_TRUE(IsLensResultsSidePanelShowing());
-
-  // The recorded histogram should be the start query error.
-  histogram_tester.ExpectTotalCount("Lens.Overlay.SidePanelResultStatus",
-                                    /*expected_count=*/1);
-  histogram_tester.ExpectBucketCount(
-      "Lens.Overlay.SidePanelResultStatus",
-      lens::SidePanelResultStatus::kErrorPageShownStartQueryError,
-      /*expected_count=*/1);
-}
-
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
-                       HandleStartQueryResponseError_Offline) {
-  base::HistogramTester histogram_tester;
-  WaitForPaint();
-
-  // There should be no histograms logged.
-  histogram_tester.ExpectTotalCount("Lens.Overlay.SidePanelResultStatus",
-                                    /*expected_count=*/0);
-
-  // State should start in off.
-  auto* controller = GetLensOverlayController();
-  ASSERT_EQ(controller->state(), State::kOff);
-
-  // Set the full image request to return an error via the search controller.
-  auto* fake_controller =
-      static_cast<LensSearchControllerFake*>(GetLensSearchController());
-  fake_controller->SetFullImageRequestShouldReturnError();
-
-  // Showing UI should change the state to screenshot and eventually to overlay.
-  // When the overlay is bound, it should start the query flow which returns a
-  // response for the full image callback.
-  OpenLensOverlay(LensOverlayInvocationSource::kAppMenu);
-  ASSERT_EQ(controller->state(), State::kScreenshot);
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kOverlay; }));
-  ASSERT_TRUE(content::WaitForLoadStop(GetOverlayWebContents()));
-
-  // Verify the error page histogram was not recorded since the result panel is
-  // not open.
-  histogram_tester.ExpectTotalCount("Lens.Overlay.SidePanelResultStatus",
-                                    /*expected_count=*/0);
-
-  // Set the network connection type to being offline.
-  auto scoped_mock_network_change_notifier =
-      std::make_unique<net::test::ScopedMockNetworkChangeNotifier>();
-  scoped_mock_network_change_notifier->mock_network_change_notifier()
-      ->SetConnectionType(net::NetworkChangeNotifier::CONNECTION_NONE);
-
-  // Side panel is not showing at first.
-  EXPECT_FALSE(IsSidePanelOpen());
-  EXPECT_FALSE(controller->GetSidePanelWebContentsForTesting());
-
-  // Issuing a request should show the side panel even if navigation is expected
-  // to fail.
-  controller->IssueTextSelectionRequestForTesting("test query",
-                                                  /*selection_start_index=*/0,
-                                                  /*selection_end_index=*/0);
-  EXPECT_TRUE(content::WaitForLoadStop(
-      controller->GetSidePanelWebContentsForTesting()));
-
-  // Expect the Lens Overlay results panel to open.
-  ASSERT_TRUE(IsLensResultsSidePanelShowing());
-
-  // The recorded histogram should still be the start query error rather than
-  // the network being offline.
-  histogram_tester.ExpectTotalCount("Lens.Overlay.SidePanelResultStatus",
-                                    /*expected_count=*/1);
-  histogram_tester.ExpectBucketCount(
-      "Lens.Overlay.SidePanelResultStatus",
-      lens::SidePanelResultStatus::kErrorPageShownStartQueryError,
-      /*expected_count=*/1);
 }
 
 IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
@@ -2117,7 +1838,7 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
   EXPECT_TRUE(!controller->GetPageURLForTesting().is_empty());
 }
 
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
+IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
                        BackgroundAndForegroundUI) {
   WaitForPaint();
 
@@ -2154,8 +1875,8 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
   controller->IssueTextSelectionRequestForTesting("test query",
                                                   /*selection_start_index=*/0,
                                                   /*selection_end_index=*/0);
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return IsLensResultsSidePanelShowing(); }));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsContextualTasksSidePanelShowing(); }));
 
   // Opening a new tab should background the overlay UI.
   WaitForPaint(kDocumentWithNamedElement,
@@ -2173,51 +1894,19 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
 
   // Returning back to the previous tab should show the overlay UI again.
   browser()->GetTabStripModel()->ActivateTabAt(active_controller_tab_index);
-  EXPECT_TRUE(
-      base::test::RunUntil([&]() { return IsLensResultsSidePanelShowing(); }));
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return IsContextualTasksSidePanelShowing(); }));
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return controller->state() == State::kOverlay; }));
   EXPECT_TRUE(controller->GetOverlayViewForTesting()->GetVisible());
   EXPECT_TRUE(controller->GetOverlayWebViewForTesting()->GetVisible());
   EXPECT_TRUE(controller->GetOverlayViewForTesting()->Contains(
       controller->GetOverlayWebViewForTesting()));
-  // Side panel should come back when returning to previous tab.
-  EXPECT_TRUE(
-      base::test::RunUntil([&]() { return IsLensResultsSidePanelShowing(); }));
   // Tab contents web view should be disabled.
   ASSERT_FALSE(GetWebView()->GetEnabled());
 }
 
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
-                       CsbToHiddenState) {
-  WaitForPaint();
-
-  // State should start in off.
-  auto* controller = GetLensOverlayController();
-  ASSERT_EQ(controller->state(), State::kOff);
-
-  // Showing UI should eventually result in overlay state.
-  OpenLensOverlay(LensOverlayInvocationSource::kAppMenu);
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kOverlay; }));
-  ASSERT_TRUE(content::WaitForLoadStop(GetOverlayWebContents()));
-
-  EXPECT_EQ(controller->GetPageClassificationForTesting(),
-            metrics::OmniboxEventProto::CONTEXTUAL_SEARCHBOX);
-
-  controller->IssueSearchBoxRequestForTesting(
-      kTestTime, "green", omnibox::AutocompleteMatchType::kSearchWhatYouTyped,
-      /*is_zero_prefix_suggestion=*/false,
-      std::map<std::string, std::string>());
-
-  // Issuing a searchbox request when the controller is in kOverlay state
-  // should result in the state being kHidden. This shouldn't
-  // change the CONTEXTUAL_SEARCHBOX page classification.
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kHidden; }));
-  EXPECT_EQ(controller->GetPageClassificationForTesting(),
-            metrics::OmniboxEventProto::CONTEXTUAL_SEARCHBOX);
-}
-
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
+IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
                        CsbInputTypeSetsLensSelectionType) {
   WaitForPaint();
 
@@ -2225,70 +1914,56 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
   auto* controller = GetLensOverlayController();
   ASSERT_EQ(controller->state(), State::kOff);
 
-  // Showing UI should eventually result in overlay state.
-  OpenLensOverlay(LensOverlayInvocationSource::kAppMenu);
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kOverlay; }));
-  ASSERT_TRUE(content::WaitForLoadStop(GetOverlayWebContents()));
+  struct TestCase {
+    std::string query;
+    omnibox::AutocompleteMatchType match_type;
+    bool is_zero_prefix_suggestion;
+    lens::LensOverlaySelectionType expected_selection_type;
+  };
+  const std::vector<TestCase> test_cases = {
+      {"green", omnibox::AutocompleteMatchType::kSearchWhatYouTyped,
+       /*is_zero_prefix_suggestion=*/false, lens::MULTIMODAL_SEARCH},
+      {"red", omnibox::AutocompleteMatchType::kSearchSuggest,
+       /*is_zero_prefix_suggestion=*/true,
+       lens::MULTIMODAL_SUGGEST_ZERO_PREFIX},
+      {"blue", omnibox::AutocompleteMatchType::kSearchSuggest,
+       /*is_zero_prefix_suggestion=*/false, lens::MULTIMODAL_SUGGEST_TYPEAHEAD},
+  };
 
-  EXPECT_EQ(controller->GetPageClassificationForTesting(),
-            metrics::OmniboxEventProto::CONTEXTUAL_SEARCHBOX);
+  auto* fake_search_controller = GetFakeLensSearchController();
+  for (const auto& test_case : test_cases) {
+    SCOPED_TRACE(test_case.query);
 
-  // Issue a regular searchbox request.
-  controller->IssueSearchBoxRequestForTesting(
-      kTestTime, "green", omnibox::AutocompleteMatchType::kSearchWhatYouTyped,
-      /*is_zero_prefix_suggestion=*/false,
-      std::map<std::string, std::string>());
+    fake_search_controller->ResetQueryFlowTestingState();
+    OpenLensOverlay(LensOverlayInvocationSource::kAppMenu);
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return controller->state() == State::kOverlay; }));
+    ASSERT_TRUE(content::WaitForLoadStop(GetOverlayWebContents()));
+    EXPECT_EQ(controller->GetPageClassificationForTesting(),
+              metrics::OmniboxEventProto::CONTEXTUAL_SEARCHBOX);
 
-  // Wait for URL to load in side panel.
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kHidden; }));
-  EXPECT_TRUE(content::WaitForLoadStop(
-      controller->GetSidePanelWebContentsForTesting()));
+    // Submitting a contextual searchbox query opens the Contextual Tasks side
+    // panel and closes the overlay.
+    controller->IssueSearchBoxRequestForTesting(
+        kTestTime, test_case.query, test_case.match_type,
+        test_case.is_zero_prefix_suggestion,
+        /*additional_query_params=*/{});
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return controller->state() == State::kOff; }));
+    EXPECT_TRUE(IsContextualTasksSidePanelShowing());
 
-  // Verify the query and params are set.
-  auto first_search_query = GetLoadedSearchQuery();
-  EXPECT_TRUE(first_search_query);
-  EXPECT_EQ(first_search_query->search_query_text_, "green");
+    const auto* request_info = GetLastSearchUrlRequestInfo();
+    ASSERT_TRUE(request_info);
+    EXPECT_EQ(request_info->query_text, test_case.query);
+    EXPECT_EQ(request_info->lens_overlay_selection_type,
+              test_case.expected_selection_type);
+    EXPECT_EQ(request_info->search_url_type, lens::SearchUrlType::kAim);
 
-  EXPECT_EQ(first_search_query->lens_selection_type_, lens::MULTIMODAL_SEARCH);
-
-  // Issue a zero prefix suggest searchbox request.
-  content::TestNavigationObserver second_searchbox_query_observer(
-      controller->GetSidePanelWebContentsForTesting());
-  controller->IssueSearchBoxRequestForTesting(
-      kTestTime, "red", omnibox::AutocompleteMatchType::kSearchSuggest,
-      /*is_zero_prefix_suggestion=*/true, std::map<std::string, std::string>());
-
-  // We can't use content::WaitForLoadStop here since the last navigation is
-  // successful.
-  second_searchbox_query_observer.WaitForNavigationFinished();
-
-  // Verify the query and params are set.
-  auto second_search_query = GetLoadedSearchQuery();
-  EXPECT_TRUE(second_search_query);
-  EXPECT_EQ(second_search_query->search_query_text_, "red");
-
-  EXPECT_EQ(second_search_query->lens_selection_type_,
-            lens::MULTIMODAL_SUGGEST_ZERO_PREFIX);
-
-  // Issue a typeahead suggest searchbox request.
-  content::TestNavigationObserver third_searchbox_query_observer(
-      controller->GetSidePanelWebContentsForTesting());
-  controller->IssueSearchBoxRequestForTesting(
-      kTestTime, "blue", omnibox::AutocompleteMatchType::kSearchSuggest,
-      /*is_zero_prefix_suggestion=*/false,
-      std::map<std::string, std::string>());
-
-  third_searchbox_query_observer.WaitForNavigationFinished();
-
-  // Verify the query and params are set.
-  auto third_search_query = GetLoadedSearchQuery();
-  EXPECT_TRUE(third_search_query);
-  EXPECT_EQ(third_search_query->search_query_text_, "blue");
-
-  EXPECT_EQ(third_search_query->lens_selection_type_,
-            lens::MULTIMODAL_SUGGEST_TYPEAHEAD);
+    // Reset the side panel before the next iteration.
+    CloseContextualTasksSidePanel();
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return !IsContextualTasksSidePanelShowing(); }));
+  }
 }
 
 IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
@@ -2384,7 +2059,7 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
 #define MAYBE_RecordHistogramsShowSearchAndClose \
   RecordHistogramsShowSearchAndClose
 #endif
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
+IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
                        MAYBE_RecordHistogramsShowSearchAndClose) {
   ukm::TestAutoSetUkmRecorder test_ukm_recorder;
   base::HistogramTester histogram_tester;
@@ -2416,8 +2091,8 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
 
   // Issue a search.
   controller->IssueTextSelectionRequestForTesting("oranges", 20, 200);
-  EXPECT_TRUE(content::WaitForLoadStop(
-      controller->GetSidePanelWebContentsForTesting()));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsContextualTasksSidePanelShowing(); }));
 
   // Close the overlay and verify that a successful session was recorded.
   CloseOverlayAndWaitForOff(controller,
@@ -2492,7 +2167,7 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
                                     /*expected_count=*/1);
 }
 
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
+IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
                        RecordUkmAndTaskCompletionForLensOverlayInteraction) {
   ukm::TestAutoSetUkmRecorder test_ukm_recorder;
   WaitForPaint();
@@ -2531,10 +2206,7 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
       entry, ukm::builders::Lens_Overlay_Overlay_UserAction::kUserActionName,
       static_cast<int64_t>(lens::mojom::UserAction::kRegionSelection));
 
-  auto* fake_query_controller =
-      static_cast<lens::TestLensOverlayQueryController*>(
-          GetLensOverlayQueryController());
-  EXPECT_THAT(fake_query_controller->last_user_action(),
+  EXPECT_THAT(GetFakeGen204Controller()->last_user_action(),
               testing::Optional(lens::mojom::UserAction::kRegionSelection));
 }
 
@@ -2749,7 +2421,7 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
       [&]() { return controller->state() == State::kOff; }));
 }
 
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
+IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
                        OverlayClosesIfNewSidePanelEntryAppears) {
   WaitForPaint();
 
@@ -2757,9 +2429,7 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
   auto* controller = GetLensOverlayController();
   ASSERT_EQ(controller->state(), State::kOff);
 
-  // Showing UI should eventually result in overlay state. When the overlay is
-  // bound, it should start the query flow which returns a response for the
-  // interaction data callback.
+  // Showing UI should eventually result in overlay state.
   OpenLensOverlay(LensOverlayInvocationSource::kAppMenu);
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return controller->state() == State::kOverlay; }));
@@ -2769,18 +2439,14 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
   ASSERT_TRUE(fake_controller);
   EXPECT_FALSE(fake_controller->fake_overlay_page_.did_notify_overlay_closing_);
 
-  // Open our results panel
+  // Open our results panel.
   controller->IssueTextSelectionRequestForTesting("test query",
                                                   /*selection_start_index=*/0,
                                                   /*selection_end_index=*/0);
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return IsLensResultsSidePanelShowing(); }));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsContextualTasksSidePanelShowing(); }));
 
-  // Verify the side panel is open
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return IsLensResultsSidePanelShowing(); }));
-
-  // Open a different side panel
+  // Open a different side panel.
   SidePanelUI::From(browser())->Show(SidePanelEntry::Id::kBookmarks);
 
   // Overlay should close.
@@ -2936,55 +2602,6 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerEntrypointsBrowserTest,
 
   // Verify the entrypoints are visible again.
   VerifyEntrypoints(/*expected_visible=*/true);
-}
-
-// TODO(crbug.com/350292135): Flaky on all platforms. Re-enable once flakiness
-// is fixed.
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
-                       DISABLED_OverlayCopyShortcut) {
-  WaitForPaint();
-
-  // State should start in off.
-  auto* controller = GetLensOverlayController();
-  ASSERT_EQ(controller->state(), State::kOff);
-
-  // Open the Overlay and wait for the WebUI to be ready.
-  OpenLensOverlay(LensOverlayInvocationSource::kAppMenu);
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kOverlay; }));
-  ASSERT_TRUE(content::WaitForLoadStop(GetOverlayWebContents()));
-
-  // Before showing the results panel, there should be no OnCopyCommand sent to
-  // the overlay.
-  auto* fake_controller = static_cast<LensOverlayControllerFake*>(controller);
-  ASSERT_TRUE(fake_controller);
-  EXPECT_FALSE(fake_controller->fake_overlay_page_.did_trigger_copy);
-
-  // Send CTRL+C to overlay
-  SimulateCtrlCKeyPress(GetOverlayWebContents());
-  fake_controller->FlushForTesting();
-
-  // Verify that OnCopyCommand was sent.
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return fake_controller->fake_overlay_page_.did_trigger_copy; }));
-
-  // Reset did_trigger_copy.
-  fake_controller->fake_overlay_page_.did_trigger_copy = false;
-
-  // Open side panel.
-  controller->IssueTextSelectionRequestForTesting("test query",
-                                                  /*selection_start_index=*/0,
-                                                  /*selection_end_index=*/0);
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return IsLensResultsSidePanelShowing(); }));
-
-  // Send CTRL+C to side panel
-  SimulateCtrlCKeyPress(controller->GetSidePanelWebContentsForTesting());
-  fake_controller->FlushForTesting();
-
-  // Verify that OnCopyCommand was sent.
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return fake_controller->fake_overlay_page_.did_trigger_copy; }));
 }
 
 IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
@@ -4500,7 +4117,7 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserWithPixelsTest,
             lens::mojom::CenterRotatedBox_CoordinateType::kNormalized);
 }
 
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
+IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
                        RecordTimeToFirstInteraction) {
   ukm::TestAutoSetUkmRecorder test_ukm_recorder;
   base::HistogramTester histogram_tester;
@@ -4527,9 +4144,11 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
       /*expected_count=*/0);
 
   // Issue a search.
+  auto* fake_search_controller = GetFakeLensSearchController();
   controller->IssueTextSelectionRequestForTesting("oranges", 20, 200);
-  EXPECT_TRUE(content::WaitForLoadStop(
-      controller->GetSidePanelWebContentsForTesting()));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsContextualTasksSidePanelShowing(); }));
+  EXPECT_EQ(fake_search_controller->num_search_url_requests(), 1);
 
   histogram_tester.ExpectTotalCount("Lens.Overlay.TimeToFirstInteraction",
                                     /*expected_count=*/1);
@@ -4547,8 +4166,9 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
 
   // Issue another search.
   controller->IssueTextSelectionRequestForTesting("apples", 30, 250);
-  EXPECT_TRUE(content::WaitForLoadStop(
-      controller->GetSidePanelWebContentsForTesting()));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return fake_search_controller->num_search_url_requests() == 2;
+  }));
 
   // Another search should not log another time to first interaction metric.
   histogram_tester.ExpectTotalCount("Lens.Overlay.TimeToFirstInteraction",
@@ -4561,7 +4181,7 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
   EXPECT_EQ(2u, entries.size());
 }
 
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
+IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
                        RecordTimeToFirstInteractionPendingRegion) {
   ukm::TestAutoSetUkmRecorder test_ukm_recorder;
   base::HistogramTester histogram_tester;
@@ -4576,8 +4196,8 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
       LensOverlayInvocationSource::kContentAreaContextMenuImage,
       kTestRegion->Clone(), CreateNonEmptyBitmap(100, 100));
   ASSERT_EQ(controller->state(), State::kScreenshot);
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return IsLensResultsSidePanelShowing(); }));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsContextualTasksSidePanelShowing(); }));
   EXPECT_TRUE(content::WaitForLoadStop(GetOverlayWebContents()));
   EXPECT_TRUE(controller->GetOverlayViewForTesting()->GetVisible());
 
@@ -4593,9 +4213,14 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
       /*expected_count=*/0);
 
   // Issue a search.
+  auto* fake_search_controller = GetFakeLensSearchController();
+  const int initial_request_count =
+      fake_search_controller->num_search_url_requests();
   controller->IssueTextSelectionRequestForTesting("oranges", 20, 200);
-  EXPECT_TRUE(content::WaitForLoadStop(
-      controller->GetSidePanelWebContentsForTesting()));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return fake_search_controller->num_search_url_requests() ==
+           initial_request_count + 1;
+  }));
 
   // When a lens overlay instance was invoked with an initial region selected,
   // we shouldn't record TimeToFirstInteraction.
@@ -6239,10 +5864,7 @@ class LensOverlayControllerContextualFeaturesDisabledTest
     feature_list_.InitWithFeatures(
         /*enabled_features=*/{},
         /*disabled_features=*/{
-            contextual_tasks::kContextualTasks,
-            contextual_tasks::kContextualTasksSidePanel,
-            contextual_tasks::kContextualTasksRearchitecture,
-            contextual_tasks::kContextualTasksSidePanelRearchitecture,
+            contextual_tasks::kContextualTasksUpdatedEntryPoints,
             lens::features::kLensOverlayContextualSearchbox,
             lens::features::kLensOverlayNonBlockingPrivacyNotice});
   }
@@ -6303,8 +5925,8 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerContextualFeaturesDisabledTest,
   off_center.Offset(100, 100);
   SimulateLeftClickDrag(center, off_center);
 
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return IsLensResultsSidePanelShowing(); }));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsContextualTasksSidePanelShowing(); }));
   // Must explicitly get preselection bubble from controller.
   ASSERT_EQ(controller->get_preselection_widget_for_testing(), nullptr);
 }
@@ -6323,13 +5945,13 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerContextualFeaturesDisabledTest,
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return controller->state() == State::kOverlay; }));
 
-  // Verify no bytes were excluded from the query.
-  auto* fake_query_controller =
-      static_cast<lens::TestLensOverlayQueryController*>(
-          GetLensOverlayQueryController());
-  EXPECT_THAT(
-      lens::Payload(),
-      EqualsProto(fake_query_controller->last_sent_page_content_payload()));
+  // Verify no underlying page content bytes or URL were included in the upload.
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return GetLastUploadedInputData() != nullptr; }));
+  const auto* input_data = GetLastUploadedInputData();
+  EXPECT_TRUE(!input_data->context_input.has_value() ||
+              input_data->context_input->empty());
+  EXPECT_FALSE(input_data->page_url.has_value());
 }
 
 IN_PROC_BROWSER_TEST_F(LensOverlayControllerContextualFeaturesDisabledTest,
@@ -6455,41 +6077,7 @@ class LensOverlayControllerOverlaySearchbox
         /*enabled_features=*/{lens::features::kLensOverlay,
                               lens::features::kLensOverlayContextualSearchbox},
         /*disabled_features=*/{
-            contextual_tasks::kContextualTasks,
-            contextual_tasks::kContextualTasksSidePanel,
-            contextual_tasks::kContextualTasksRearchitecture,
-            contextual_tasks::kContextualTasksSidePanelRearchitecture});
-  }
-
-  void VerifyContextualSearchQueryParameters(const GURL& url_to_process) {
-    const GURL base_url(kResultsSearchBaseUrl);
-    EXPECT_EQ(url_to_process.scheme(), base_url.scheme());
-    EXPECT_EQ(url_to_process.host(), base_url.host());
-    EXPECT_EQ(url_to_process.path(), base_url.path());
-
-    std::string value;
-    EXPECT_TRUE(net::GetValueForKeyInQuery(url_to_process, "source", &value));
-    EXPECT_EQ(value, "chrome.cr.menu");
-
-    EXPECT_TRUE(net::GetValueForKeyInQuery(url_to_process, "vit", &value));
-    EXPECT_FALSE(value.empty());
-
-    EXPECT_TRUE(net::GetValueForKeyInQuery(url_to_process, "gsc", &value));
-    EXPECT_EQ(value, "2");
-
-    EXPECT_TRUE(net::GetValueForKeyInQuery(url_to_process, "hl", &value));
-    EXPECT_FALSE(value.empty());
-
-    EXPECT_TRUE(net::GetValueForKeyInQuery(url_to_process, "q", &value));
-    EXPECT_FALSE(value.empty());
-
-    EXPECT_TRUE(net::GetValueForKeyInQuery(url_to_process, "biw", &value));
-    int biw_val;
-    EXPECT_TRUE(base::StringToInt(value, &biw_val));
-
-    EXPECT_TRUE(net::GetValueForKeyInQuery(url_to_process, "bih", &value));
-    int bih_val;
-    EXPECT_TRUE(base::StringToInt(value, &bih_val));
+            contextual_tasks::kContextualTasksUpdatedEntryPoints});
   }
 };
 
@@ -6515,12 +6103,11 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerOverlaySearchbox,
       /*is_zero_prefix_suggestion=*/false,
       std::map<std::string, std::string>());
 
-  // Issuing a search from the overlay state can only be done through the
-  // contextual searchbox and should result in a live page with results.
+  // Issuing a search from the overlay contextual searchbox opens the Contextual
+  // Tasks side panel and closes the overlay.
   ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kHidden; }));
-  EXPECT_EQ(controller->GetPageClassificationForTesting(),
-            metrics::OmniboxEventProto::CONTEXTUAL_SEARCHBOX);
+      [&]() { return controller->state() == State::kOff; }));
+  EXPECT_TRUE(IsContextualTasksSidePanelShowing());
 }
 
 IN_PROC_BROWSER_TEST_F(LensOverlayControllerOverlaySearchbox,
@@ -6538,14 +6125,10 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerOverlaySearchbox,
       [&]() { return controller->state() == State::kOverlay; }));
 
   // Wait for the bytes to be uploaded before issuing the request.
-  auto* fake_query_controller =
-      static_cast<lens::TestLensOverlayQueryController*>(
-          GetLensOverlayQueryController());
   ASSERT_TRUE(base::test::RunUntil([&]() {
-    return fake_query_controller->last_sent_page_content_payload()
-               .content()
-               .content_data()
-               .size() != 0;
+    const auto* input_data = GetLastUploadedInputData();
+    return input_data && input_data->context_input.has_value() &&
+           !input_data->context_input->empty();
   }));
 
   // Verify searchbox is in contextual mode.
@@ -6557,21 +6140,25 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerOverlaySearchbox,
       /*is_zero_prefix_suggestion=*/false,
       std::map<std::string, std::string>());
 
-  // Wait for the side panel to open.
+  // Wait for the side panel to open and overlay to close.
   ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kHidden; }));
-  EXPECT_EQ(controller->GetPageClassificationForTesting(),
-            metrics::OmniboxEventProto::CONTEXTUAL_SEARCHBOX);
+      [&]() { return controller->state() == State::kOff; }));
+  EXPECT_TRUE(IsContextualTasksSidePanelShowing());
 
-  // Wait for URL to load in side panel.
-  EXPECT_TRUE(content::WaitForLoadStop(
-      controller->GetSidePanelWebContentsForTesting()));
-
-  // Verify the query and params are set.
-  auto loaded_search_query = GetLoadedSearchQuery();
-  EXPECT_TRUE(loaded_search_query);
-  EXPECT_EQ(loaded_search_query->search_query_text_, "hello");
-  VerifyContextualSearchQueryParameters(loaded_search_query->search_query_url_);
+  // Verify the search URL request info passed to Contextual Tasks.
+  const auto* request_info = GetLastSearchUrlRequestInfo();
+  ASSERT_TRUE(request_info);
+  EXPECT_EQ(request_info->query_text, "hello");
+  EXPECT_EQ(request_info->search_url_type, lens::SearchUrlType::kAim);
+  EXPECT_EQ(request_info->lens_overlay_selection_type, lens::MULTIMODAL_SEARCH);
+  EXPECT_EQ(request_info->invocation_source,
+            LensOverlayInvocationSource::kAppMenu);
+  EXPECT_EQ(request_info->aim_entry_point,
+            omnibox::DESKTOP_CHROME_LENS_CONTEXTUAL_SEARCHBOX_ENTRY_POINT);
+  EXPECT_THAT(request_info->additional_params,
+              testing::Contains(testing::Pair("lns_fp", "1")));
+  EXPECT_THAT(request_info->additional_params,
+              testing::Contains(testing::Pair("lns_mode", "text")));
 }
 
 class LensOverlayControllerIPHBrowserTest
@@ -6960,126 +6547,6 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerSideBySideBrowserTest,
   EXPECT_TRUE(rounded_corners.upper_left() > 0);
 }
 
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
-                       EmptyImagePlusTextQueryTest) {
-  WaitForPaint();
-
-  // State should start in off.
-  auto* controller = GetLensOverlayController();
-  ASSERT_EQ(controller->state(), State::kOff);
-
-  // 1. Initial Image Query
-  // Open the overlay with a pre-selected region and image.
-  SkBitmap initial_bitmap = CreateNonEmptyBitmap(100, 100);
-  OpenLensOverlayWithPendingRegion(
-      LensOverlayInvocationSource::kContentAreaContextMenuImage,
-      kTestRegion->Clone(), initial_bitmap);
-
-  // Wait for the overlay and side panel to fully load.
-  ASSERT_EQ(controller->state(), State::kScreenshot);
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return IsLensResultsSidePanelShowing(); }));
-  EXPECT_TRUE(content::WaitForLoadStop(GetOverlayWebContents()));
-  ASSERT_TRUE(controller->GetSidePanelWebContentsForTesting());
-  EXPECT_TRUE(content::WaitForLoadStop(
-      controller->GetSidePanelWebContentsForTesting()));
-
-  // Check that the loaded query is image-only.
-  auto image_only_query = GetLoadedSearchQuery();
-  ASSERT_TRUE(image_only_query.has_value());
-  EXPECT_TRUE(image_only_query->search_query_text_.empty());
-  EXPECT_EQ(image_only_query->lens_selection_type_, lens::INJECTED_IMAGE);
-  EXPECT_TRUE(image_only_query->selected_region_);
-  EXPECT_FALSE(image_only_query->selected_region_bitmap_.drawsNothing());
-
-  // 2. Add Text Query (Multimodal)
-  // Issue a text search request from the search box.
-  const std::string test_text = "cats";
-  content::TestNavigationObserver multimodal_observer(
-      controller->GetSidePanelWebContentsForTesting());
-  controller->IssueSearchBoxRequestForTesting(
-      kTestTime, test_text, omnibox::AutocompleteMatchType::kSearchWhatYouTyped,
-      /*is_zero_prefix_suggestion=*/false,
-      std::map<std::string, std::string>());
-  multimodal_observer.WaitForNavigationFinished();
-
-  // Check that the loaded query is now multimodal.
-  auto multimodal_query = GetLoadedSearchQuery();
-  ASSERT_TRUE(multimodal_query.has_value());
-  EXPECT_EQ(multimodal_query->search_query_text_, test_text);
-  EXPECT_EQ(multimodal_query->lens_selection_type_, lens::MULTIMODAL_SEARCH);
-  EXPECT_TRUE(multimodal_query->selected_region_);
-  EXPECT_FALSE(multimodal_query->selected_region_thumbnail_uri_.empty());
-
-  // 3. Add Empty Text Query (Should revert to Image-Only)
-  // Issue an empty text search request from the search box.
-  GetLensOverlaySidePanelCoordinator()->OnImageQueryWithEmptyText();
-  content::TestNavigationObserver empty_observer(
-      controller->GetSidePanelWebContentsForTesting());
-  GetLensOverlaySidePanelCoordinator()->OnImageQueryWithEmptyText();
-  empty_observer.Wait();
-
-  // Check that the loaded query state reverted to image-only.
-  auto empty_multimodal_query = GetLoadedSearchQuery();
-  ASSERT_TRUE(empty_multimodal_query.has_value());
-  EXPECT_TRUE(empty_multimodal_query->search_query_text_.empty());
-  EXPECT_EQ(empty_multimodal_query->lens_selection_type_,
-            lens::MULTIMODAL_SELECTION_CLEAR);
-  EXPECT_TRUE(empty_multimodal_query->selected_region_);
-  EXPECT_FALSE(empty_multimodal_query->selected_region_thumbnail_uri_.empty());
-}
-
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
-                       ConsecutiveImageNoTextQueryTest) {
-  WaitForPaint();
-
-  // State should start in off.
-  auto* controller = GetLensOverlayController();
-  ASSERT_EQ(controller->state(), State::kOff);
-
-  // 1. Initial Image Query
-  // Open the overlay with a pre-selected region and image.
-  SkBitmap initial_bitmap = CreateNonEmptyBitmap(100, 100);
-  OpenLensOverlayWithPendingRegion(
-      LensOverlayInvocationSource::kContentAreaContextMenuImage,
-      kTestRegion->Clone(), initial_bitmap);
-
-  // Wait for the overlay and side panel to fully load.
-  ASSERT_EQ(controller->state(), State::kScreenshot);
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return IsLensResultsSidePanelShowing(); }));
-  EXPECT_TRUE(content::WaitForLoadStop(GetOverlayWebContents()));
-  ASSERT_TRUE(controller->GetSidePanelWebContentsForTesting());
-  EXPECT_TRUE(content::WaitForLoadStop(
-      controller->GetSidePanelWebContentsForTesting()));
-
-  // Verify the side panel is showing Lens results.
-  EXPECT_TRUE(IsLensResultsSidePanelShowing());
-
-  // Check that the loaded query is image-only.
-  auto image_only_query = GetLoadedSearchQuery();
-  ASSERT_TRUE(image_only_query.has_value());
-  EXPECT_TRUE(image_only_query->search_query_text_.empty());
-  EXPECT_EQ(image_only_query->lens_selection_type_, lens::INJECTED_IMAGE);
-  EXPECT_TRUE(image_only_query->selected_region_);
-  EXPECT_FALSE(image_only_query->selected_region_bitmap_.drawsNothing());
-
-  // 2. Send the textless image query again
-  GetLensOverlaySidePanelCoordinator()->OnImageQueryWithEmptyText();
-  content::TestNavigationObserver empty_observer(
-      controller->GetSidePanelWebContentsForTesting());
-  GetLensOverlaySidePanelCoordinator()->OnImageQueryWithEmptyText();
-  empty_observer.Wait();
-
-  // Check that the loaded query state reverted to image-only.
-  auto empty_multimodal_query = GetLoadedSearchQuery();
-  ASSERT_TRUE(empty_multimodal_query.has_value());
-  EXPECT_TRUE(empty_multimodal_query->search_query_text_.empty());
-  EXPECT_EQ(empty_multimodal_query->lens_selection_type_, lens::INJECTED_IMAGE);
-  EXPECT_TRUE(empty_multimodal_query->selected_region_);
-  EXPECT_FALSE(empty_multimodal_query->selected_region_thumbnail_uri_.empty());
-}
-
 IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
                        RecordInitializationTimingHistograms) {
   base::HistogramTester histogram_tester;
@@ -7120,478 +6587,7 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
                                     1);
 }
 
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
-                       ReshowOverlay) {
-  WaitForPaint();
-
-  // State should start in off.
-  auto* controller = GetLensOverlayController();
-  ASSERT_EQ(controller->state(), State::kOff);
-
-  // Showing UI should eventually result in overlay state.
-  OpenLensOverlay(LensOverlayInvocationSource::kAppMenu);
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kOverlay; }));
-  ASSERT_TRUE(content::WaitForLoadStop(GetOverlayWebContents()));
-
-  // Get the first screenshot.
-  auto* fake_controller = static_cast<LensOverlayControllerFake*>(controller);
-  SkBitmap first_screenshot =
-      fake_controller->fake_overlay_page_.last_received_screenshot_;
-  EXPECT_FALSE(first_screenshot.isNull());
-
-  // Make a searchbox query to open the side panel and hide the overlay.
-  controller->IssueSearchBoxRequestForTesting(
-      kTestTime, "oranges", omnibox::AutocompleteMatchType::kSearchSuggest,
-      /*is_zero_prefix_suggestion=*/false,
-      /*additional_query_params=*/{});
-
-  // Wait for the side panel to load.
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return controller->GetSidePanelWebContentsForTesting(); }));
-  EXPECT_TRUE(content::WaitForLoadStop(
-      controller->GetSidePanelWebContentsForTesting()));
-
-  // Verify transitions to hidden state.
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kHidden; }));
-  EXPECT_FALSE(controller->GetOverlayViewForTesting()->GetVisible());
-
-  // Reset the screenshot in the fake page to verify a new one is sent.
-  fake_controller->fake_overlay_page_.last_received_screenshot_.reset();
-
-  // Opening the overlay in the current session should reshow the overlay.
-  GetLensSearchController()->OpenLensOverlayInCurrentSession();
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kOverlay; }));
-  EXPECT_TRUE(controller->GetOverlayViewForTesting()->GetVisible());
-
-  // Verify a new screenshot was sent.
-  EXPECT_FALSE(
-      fake_controller->fake_overlay_page_.last_received_screenshot_.isNull());
-}
-
-class LensOverlayControllerReinvocationBrowserTest
-    : public LensOverlayControllerBrowserTest {
- protected:
-  void SetupFeatureList() override {
-    feature_list_.InitWithFeatures(
-        {lens::features::kLensOverlay,
-         lens::features::kLensOverlayContextualSearchbox,
-         lens::features::kLensSearchReinvocationAffordance},
-        {contextual_tasks::kContextualTasks,
-         contextual_tasks::kContextualTasksSidePanel,
-         contextual_tasks::kContextualTasksRearchitecture,
-         contextual_tasks::kContextualTasksSidePanelRearchitecture});
-  }
-};
-
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerReinvocationBrowserTest,
-                       NotifiesSidePanelOfOverlayVisibilityChanges) {
-  WaitForPaint();
-  auto* controller = GetLensOverlayController();
-  ASSERT_EQ(controller->state(), State::kOff);
-
-  // Showing UI should change the state to screenshot and eventually to overlay
-  // and results.
-  SkBitmap initial_bitmap = CreateNonEmptyBitmap(100, 100);
-  OpenLensOverlayWithPendingRegion(LensOverlayInvocationSource::kAppMenu,
-                                   kTestRegion->Clone(), initial_bitmap);
-  ASSERT_EQ(controller->state(), State::kScreenshot);
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return IsLensResultsSidePanelShowing(); }));
-
-  // Expect the Lens Overlay results panel to open.
-  auto* test_side_panel_coordinator =
-      static_cast<lens::TestLensOverlaySidePanelCoordinator*>(
-          GetLensOverlaySidePanelCoordinator());
-  ASSERT_TRUE(test_side_panel_coordinator);
-
-  // Binding the side panel WebUI pushes a one-time snapshot of the overlay
-  // visibility, so wait for it before verifying visibility transitions.
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return test_side_panel_coordinator->IsSidePanelBound(); }));
-
-  // Verify overlay showing is sent on initial showing.
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return test_side_panel_coordinator->last_is_showing_ &&
-           test_side_panel_coordinator->last_is_showing_.value();
-  }));
-
-  // Grab the index of the currently active tab so we can return to it later.
-  int active_controller_tab_index =
-      browser()->GetTabStripModel()->active_index();
-
-  // Opening a new tab should background the overlay UI.
-  WaitForPaint(kDocumentWithNamedElement,
-               ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-               ui_test_utils::BROWSER_TEST_WAIT_FOR_TAB |
-                   ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
-  EXPECT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kBackground; }));
-
-  // Verify overlay showing is sent on background.
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return test_side_panel_coordinator->last_is_showing_ &&
-           !test_side_panel_coordinator->last_is_showing_.value();
-  }));
-
-  // Returning back to the previous tab should show the overlay UI again.
-  browser()->GetTabStripModel()->ActivateTabAt(active_controller_tab_index);
-  EXPECT_TRUE(
-      base::test::RunUntil([&]() { return IsLensResultsSidePanelShowing(); }));
-
-  // Verify overlay showing is sent on foreground.
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return test_side_panel_coordinator->last_is_showing_ &&
-           test_side_panel_coordinator->last_is_showing_.value();
-  }));
-
-  // Request a close via the close button on the overlay UI.
-  GetLensSearchController()->HideOverlay(
-      lens::LensOverlayDismissalSource::kOverlayCloseButton);
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kHidden; }));
-
-  // Verify overlay showing is sent on hiding.
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return test_side_panel_coordinator->last_is_showing_ &&
-           !test_side_panel_coordinator->last_is_showing_.value();
-  }));
-
-  // Opening the overlay in the current session should reshow the overlay.
-  GetLensSearchController()->OpenLensOverlayInCurrentSession();
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return IsLensResultsSidePanelShowing(); }));
-
-  // Verify overlay showing is sent on reshowing.
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return test_side_panel_coordinator->last_is_showing_ &&
-           test_side_panel_coordinator->last_is_showing_.value();
-  }));
-}
-
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerReinvocationBrowserTest,
-                       ScreenshotDataReceivedWithSidePanelOpen) {
-  WaitForPaint();
-
-  // State should start in off.
-  auto* controller = GetLensOverlayController();
-  ASSERT_EQ(controller->state(), State::kOff);
-
-  // Issue a text search request to open the side panel without the overlay.
-  GetLensSearchController()->IssueTextSearchRequest(
-      LensOverlayInvocationSource::kContentAreaContextMenuText, "query", {},
-      omnibox::AutocompleteMatchType::kSearchWhatYouTyped,
-      /*is_zero_prefix_suggestion=*/false,
-      /*suppress_contextualization=*/true);
-
-  // Wait for side panel to be visible.
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return IsLensResultsSidePanelShowing(); }));
-  ASSERT_TRUE(GetLensOverlaySidePanelCoordinator()->IsEntryShowing());
-
-  // Reset the query controller to verify a new request was sent with the
-  // screenshot.
-  auto* fake_query_controller =
-      static_cast<lens::TestLensOverlayQueryController*>(
-          GetLensOverlayQueryController());
-  fake_query_controller->ResetTestingState();
-
-  auto* fake_controller = static_cast<LensOverlayControllerFake*>(controller);
-  ASSERT_TRUE(fake_controller);
-
-  // Showing UI should change the state to overlay and results eventually.
-  OpenLensOverlay(LensOverlayInvocationSource::kAppMenu);
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kOverlay; }));
-
-  // Flush for testing to make sure the mojo call has been processed.
-  fake_controller->FlushForTesting();
-  EXPECT_FALSE(
-      fake_controller->fake_overlay_page_.last_received_screenshot_.empty());
-  ASSERT_TRUE(fake_controller->fake_overlay_page_
-                  .last_received_is_side_panel_open_.has_value());
-  EXPECT_TRUE(fake_controller->fake_overlay_page_
-                  .last_received_is_side_panel_open_.value());
-
-  // Verify the content bytes were included in a followup request.
-  EXPECT_EQ(fake_query_controller->num_page_content_update_requests_sent(), 1);
-}
-
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerReinvocationBrowserTest,
-                       FollowUpRegionSearchDoesNotLoadInSidePanel) {
-  WaitForPaint();
-  auto* controller = GetLensOverlayController();
-  ASSERT_EQ(controller->state(), State::kOff);
-
-  // Open the overlay.
-  OpenLensOverlay(LensOverlayInvocationSource::kAppMenu);
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kOverlay; }));
-
-  // Issue a search box request with a vsqid to simulate being in an AIM query.
-  // This will set the side_panel_new_tab_url_ in the coordinator after the
-  // navigation in the side panel finishes.
-  controller->IssueSearchBoxRequestForTesting(
-      base::Time::Now(), "first query",
-      omnibox::AutocompleteMatchType::kSearchWhatYouTyped,
-      /*is_zero_prefix_suggestion=*/false, {{"vsqid", "fake_vsqid"}});
-
-  // Wait for the side panel to open and load.
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kHidden; }));
-  auto* side_panel_web_contents =
-      controller->GetSidePanelWebContentsForTesting();
-  ASSERT_TRUE(side_panel_web_contents);
-  EXPECT_TRUE(content::WaitForLoadStop(side_panel_web_contents));
-  GURL url_before_region_search =
-      side_panel_web_contents->GetLastCommittedURL();
-
-  auto* query_controller = static_cast<lens::TestLensOverlayQueryController*>(
-      GetLensOverlayQueryController());
-  std::optional<lens::LensOverlayVisualSearchInteractionData> vsint_before;
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    vsint_before = query_controller->GetVisualSearchInteractionData();
-    return vsint_before.has_value();
-  }));
-  const std::string vsint_before_string = vsint_before->SerializeAsString();
-  query_controller->ResetTestingState();
-
-  // Reshow the overlay to perform a region search.
-  GetLensSearchController()->OpenLensOverlayInCurrentSession();
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return IsLensResultsSidePanelShowing(); }));
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kOverlay; }));
-
-  // We need to flush the mojo receiver calls to make sure the screenshot was
-  // passed back to the WebUI or else the region selection UI will not render.
-  auto* fake_controller = static_cast<LensOverlayControllerFake*>(controller);
-  ASSERT_TRUE(fake_controller);
-  fake_controller->FlushForTesting();
-  ASSERT_TRUE(content::WaitForLoadStop(GetOverlayWebContents()));
-
-  // Simulate a region search.
-  controller->IssueLensRegionRequestForTesting(kTestRegion->Clone(),
-                                               /*is_click=*/false);
-
-  // Wait for the region search to be processed.
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return !query_controller->last_queried_region().is_null(); }));
-
-  // Verify that the side panel web contents has focus.
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return side_panel_web_contents->GetRenderWidgetHostView()->HasFocus();
-  }));
-
-  // Verify that no navigation occurred and the URL is unchanged.
-  EXPECT_TRUE(base::test::RunUntil([&]() {
-    auto vsint_after = query_controller->GetVisualSearchInteractionData();
-    return url_before_region_search ==
-               side_panel_web_contents->GetLastCommittedURL() &&
-           vsint_after.has_value() &&
-           vsint_before_string != vsint_after->SerializeAsString();
-  }));
-  EXPECT_EQ(url_before_region_search,
-            side_panel_web_contents->GetLastCommittedURL());
-}
-
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerReinvocationBrowserTest,
-                       RecordsShownAndInvoked) {
-  base::HistogramTester histogram_tester;
-  WaitForPaint();
-  auto* controller = GetLensOverlayController();
-  ASSERT_EQ(controller->state(), State::kOff);
-
-  // Showing UI should change the state to screenshot and eventually to overlay.
-  OpenLensOverlay(LensOverlayInvocationSource::kAppMenu);
-  ASSERT_EQ(controller->state(), State::kScreenshot);
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kOverlay; }));
-
-  // Verify histograms were recorded correctly.
-  histogram_tester.ExpectTotalCount("Lens.Overlay.Invoked", 1);
-  histogram_tester.ExpectTotalCount("Lens.Overlay.Shown", 1);
-
-  // Issue a region search to open the side panel.
-  controller->IssueLensRegionRequestForTesting(kTestRegion->Clone(),
-                                               /*is_click=*/false);
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return IsLensResultsSidePanelShowing(); }));
-
-  // Expect the Lens Overlay results panel to open.
-  auto* test_side_panel_coordinator =
-      static_cast<lens::TestLensOverlaySidePanelCoordinator*>(
-          GetLensOverlaySidePanelCoordinator());
-  ASSERT_TRUE(test_side_panel_coordinator);
-  EXPECT_TRUE(IsLensResultsSidePanelShowing());
-
-  // Request a close via the close button on the overlay UI.
-  GetLensSearchController()->HideOverlay(
-      lens::LensOverlayDismissalSource::kOverlayCloseButton);
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kHidden; }));
-
-  // Opening the overlay in the current session should reshow the overlay.
-  GetLensSearchController()->OpenLensOverlayInCurrentSession();
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kOverlay; }));
-
-  // Verify histograms were recorded correctly.
-  histogram_tester.ExpectTotalCount("Lens.Overlay.Invoked", 1);
-  histogram_tester.ExpectTotalCount("Lens.Overlay.Shown", 2);
-}
-
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerReinvocationBrowserTest,
-                       RecordsShownAndInvoked_OverlayIniitiallyHidden) {
-  base::HistogramTester histogram_tester;
-  WaitForPaint();
-  auto* controller = GetLensOverlayController();
-  ASSERT_EQ(controller->state(), State::kOff);
-
-  // Issue a text search request to open the side panel without the overlay.
-  GetLensSearchController()->IssueTextSearchRequest(
-      LensOverlayInvocationSource::kContentAreaContextMenuText, "query", {},
-      omnibox::AutocompleteMatchType::kSearchWhatYouTyped,
-      /*is_zero_prefix_suggestion=*/false,
-      /*suppress_contextualization=*/true);
-
-  // Wait for side panel to be visible.
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return IsLensResultsSidePanelShowing(); }));
-  ASSERT_TRUE(GetLensOverlaySidePanelCoordinator()->IsEntryShowing());
-
-  // Expect the Lens Overlay results panel to open.
-  auto* test_side_panel_coordinator =
-      static_cast<lens::TestLensOverlaySidePanelCoordinator*>(
-          GetLensOverlaySidePanelCoordinator());
-  ASSERT_TRUE(test_side_panel_coordinator);
-
-  // Verify histograms were not recorded as the overlay has not been shown yet.
-  histogram_tester.ExpectTotalCount("Lens.Overlay.Invoked", 0);
-  histogram_tester.ExpectTotalCount("Lens.Overlay.Shown", 0);
-
-  // Opening the overlay in the current session should reshow the overlay.
-  GetLensSearchController()->OpenLensOverlayInCurrentSession();
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kOverlay; }));
-
-  // Verify histograms were recorded correctly.
-  histogram_tester.ExpectTotalCount("Lens.Overlay.Invoked", 1);
-  histogram_tester.ExpectTotalCount("Lens.Overlay.Shown", 1);
-}
-
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerReinvocationBrowserTest,
-                       BackgroundOverlayDuringReshow) {
-  WaitForPaint();
-  auto* controller = GetLensOverlayController();
-  ASSERT_EQ(controller->state(), State::kOff);
-
-  // Showing UI should change the state to screenshot and eventually to overlay.
-  OpenLensOverlay(LensOverlayInvocationSource::kAppMenu);
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kOverlay; }));
-
-  // Issue a region search to open the side panel.
-  controller->IssueLensRegionRequestForTesting(kTestRegion->Clone(),
-                                               /*is_click=*/false);
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return IsLensResultsSidePanelShowing(); }));
-
-  // Request a close via the close button on the overlay UI.
-  GetLensSearchController()->HideOverlay(
-      lens::LensOverlayDismissalSource::kOverlayCloseButton);
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kHidden; }));
-
-  // Opening the overlay in the current session should start reshowing the
-  // overlay.
-  GetLensSearchController()->OpenLensOverlayInCurrentSession();
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kIsReshowing; }));
-
-  // Grab the index of the currently active tab so we can return to it later.
-  int active_controller_tab_index =
-      browser()->GetTabStripModel()->active_index();
-
-  // Opening a new tab should background the overlay UI.
-  WaitForPaint(kDocumentWithNamedElement,
-               ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-               ui_test_utils::BROWSER_TEST_WAIT_FOR_TAB |
-                   ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
-  EXPECT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kBackground; }));
-  EXPECT_EQ(controller->backgrounded_state_for_testing(), State::kHidden);
-
-  // Returning back to the previous tab should show the side panel, but not the
-  // overlay.
-  browser()->GetTabStripModel()->ActivateTabAt(active_controller_tab_index);
-  EXPECT_TRUE(
-      base::test::RunUntil([&]() { return IsLensResultsSidePanelShowing(); }));
-  EXPECT_EQ(controller->state(), State::kHidden);
-
-  // Opening the overlay in the current session should reshow the overlay again.
-  GetLensSearchController()->OpenLensOverlayInCurrentSession();
-  ASSERT_TRUE(controller->state() == State::kIsReshowing);
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kOverlay; }));
-  EXPECT_TRUE(controller->GetOverlayViewForTesting()->GetVisible());
-}
-
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerReinvocationBrowserTest,
-                       BackgroundOverlayDuringInitialization) {
-  WaitForPaint();
-  auto* search_controller = GetLensSearchController();
-  auto* controller = GetLensOverlayController();
-  ASSERT_TRUE(search_controller->IsOff());
-  ASSERT_EQ(controller->state(), State::kOff);
-
-  // Issue a text search request to open the side panel without the overlay.
-  search_controller->IssueTextSearchRequest(
-      LensOverlayInvocationSource::kContentAreaContextMenuText, "query", {},
-      omnibox::AutocompleteMatchType::kSearchWhatYouTyped,
-      /*is_zero_prefix_suggestion=*/false,
-      /*suppress_contextualization=*/true);
-
-  // Wait for side panel to be visible.
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return IsLensResultsSidePanelShowing(); }));
-  ASSERT_TRUE(GetLensOverlaySidePanelCoordinator()->IsEntryShowing());
-  ASSERT_FALSE(search_controller->IsOff());
-
-  // Opening the overlay in the current session should start showing the
-  // overlay. Block binding the overlay to test the initialization path.
-  auto* fake_controller =
-      static_cast<LensOverlayControllerFake*>(GetLensOverlayController());
-  ASSERT_TRUE(fake_controller);
-  fake_controller->should_bind_overlay_ = false;
-  search_controller->OpenLensOverlayInCurrentSession();
-  ASSERT_EQ(controller->state(), State::kScreenshot);
-
-  // Grab the index of the currently active tab so we can return to it later.
-  int active_controller_tab_index =
-      browser()->GetTabStripModel()->active_index();
-
-  // Opening a new tab should background the overlay UI.
-  WaitForPaint(kDocumentWithNamedElement,
-               ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-               ui_test_utils::BROWSER_TEST_WAIT_FOR_TAB |
-                   ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
-
-  // The overlay controller should go to kOff state.
-  EXPECT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kOff; }));
-
-  // Returning back to the previous tab should not show the overlay or side
-  // panel UI.
-  browser()->GetTabStripModel()->ActivateTabAt(active_controller_tab_index);
-  EXPECT_FALSE(IsLensResultsSidePanelShowing());
-  // Overlay controller state should be kOff.
-  EXPECT_EQ(controller->state(), State::kOff);
-}
-
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerReinvocationBrowserTest,
+IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
                        RegionSearchLoadsInSidePanel) {
   WaitForPaint();
   // State should start in off.
@@ -7604,32 +6600,31 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerReinvocationBrowserTest,
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return controller->state() == State::kOverlay; }));
 
-  // Issue a region search. This should trigger a navigation in the side panel.
+  // Issue a region search. This should open the Contextual Tasks side panel.
+  auto* fake_search_controller = GetFakeLensSearchController();
   controller->IssueLensRegionRequestForTesting(kTestRegion->Clone(),
                                                /*is_click=*/false);
-  // Expect the Lens Overlay results panel to open.
-  ASSERT_TRUE(SidePanelUI::From(browser())->IsSidePanelEntryShowing(
-      SidePanelEntryKey(SidePanelEntryId::kLensOverlayResults)));
-  EXPECT_TRUE(content::WaitForLoadStop(
-      controller->GetSidePanelWebContentsForTesting()));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsContextualTasksSidePanelShowing(); }));
   EXPECT_EQ(controller->get_selected_region_for_testing(), kTestRegion);
 
   // The selection type should be REGION_SEARCH at this point.
-  auto* query_controller = static_cast<lens::TestLensOverlayQueryController*>(
-      GetLensOverlayQueryController());
-  EXPECT_EQ(query_controller->last_lens_selection_type(), lens::REGION_SEARCH);
-  query_controller->ResetTestingState();
+  const auto* first_request = GetLastSearchUrlRequestInfo();
+  ASSERT_TRUE(first_request);
+  EXPECT_EQ(first_request->lens_overlay_selection_type, lens::REGION_SEARCH);
+  fake_search_controller->ResetQueryFlowTestingState();
 
-  // Simulate a region search. This should trigger a navigation in the side
-  // panel.
-  content::TestNavigationObserver search_observer(
-      controller->GetSidePanelWebContentsForTesting());
+  // Simulate another region search and verify another search URL request is
+  // created.
   controller->IssueLensRegionRequestForTesting(kTestRegion->Clone(),
                                                /*is_click=*/false);
-
-  // Verify that the navigation occurred.
-  search_observer.WaitForNavigationFinished();
-  EXPECT_EQ(query_controller->last_lens_selection_type(), lens::REGION_SEARCH);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return fake_search_controller->num_search_url_requests() == 1;
+  }));
+  const auto* second_request = GetLastSearchUrlRequestInfo();
+  ASSERT_TRUE(second_request);
+  EXPECT_EQ(second_request->lens_overlay_selection_type, lens::REGION_SEARCH);
+  EXPECT_TRUE(IsContextualTasksSidePanelShowing());
 }
 
 class LensOverlayControllerContextualTasksBrowserTest
@@ -7695,11 +6690,7 @@ class LensOverlayControllerNonBlockingPrivacyNoticeForImageSearchBrowserTest
         /*enabled_features=*/
         {lens::features::kLensOverlayNonBlockingPrivacyNotice,
          lens::features::kLensOverlayNonBlockingPrivacyNoticeForImageSearch},
-        /*disabled_features=*/{
-            contextual_tasks::kContextualTasks,
-            contextual_tasks::kContextualTasksSidePanel,
-            contextual_tasks::kContextualTasksRearchitecture,
-            contextual_tasks::kContextualTasksSidePanelRearchitecture});
+        /*disabled_features=*/{});
   }
 
   void SetUpOnMainThread() override {
@@ -7723,20 +6714,24 @@ IN_PROC_BROWSER_TEST_F(
       LensOverlayInvocationSource::kContentAreaContextMenuImage,
       kTestRegion->Clone(), CreateNonEmptyBitmap(100, 100));
   ASSERT_EQ(controller->state(), State::kScreenshot);
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return IsLensResultsSidePanelShowing(); }));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsContextualTasksSidePanelShowing(); }));
 
-  auto* fake_query_controller =
-      static_cast<lens::TestLensOverlayQueryController*>(
-          GetLensOverlayQueryController());
-  EXPECT_TRUE(fake_query_controller->HasPermissionForSession());
+  EXPECT_TRUE(GetLensOverlayQueryController()->HasPermissionForSession());
 
-  ASSERT_TRUE(fake_query_controller->last_queried_region());
-  const auto& box = fake_query_controller->last_queried_region()->box;
-  EXPECT_EQ(box.x(), 0.5f);
-  EXPECT_EQ(box.y(), 0.5f);
-  EXPECT_EQ(box.width(), 1.0f);
-  EXPECT_EQ(box.height(), 1.0f);
+  const auto* request_info = GetLastSearchUrlRequestInfo();
+  ASSERT_TRUE(request_info);
+  ASSERT_TRUE(request_info->image_crop.has_value());
+  const auto& crop = request_info->image_crop->zoomed_crop().crop();
+  EXPECT_EQ(crop.center_x(), 0.5f);
+  EXPECT_EQ(crop.center_y(), 0.5f);
+  EXPECT_EQ(crop.width(), 1.0f);
+  EXPECT_EQ(crop.height(), 1.0f);
+
+  // Selected-region-only uploads should not include page-level context.
+  const auto* input_data = GetLastUploadedInputData();
+  ASSERT_TRUE(input_data);
+  EXPECT_FALSE(input_data->page_url.has_value());
 }
 
 IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
@@ -8181,8 +7176,7 @@ IN_PROC_BROWSER_TEST_F(
       "Lens.Overlay.NonBlockingPrivacyNotice.Accepted", 0);
 }
 
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
-                       MediaPauseResume) {
+IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest, MediaPauseResume) {
   WaitForPaint(kDocumentWithImage);
   auto* controller = GetLensOverlayController();
   content::WebContents* tab_contents =
@@ -8227,8 +7221,8 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
   OpenLensOverlayWithPendingRegion(
       LensOverlayInvocationSource::kContentAreaContextMenuVideo,
       kTestRegion->Clone(), initial_bitmap);
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return IsLensResultsSidePanelShowing(); }));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsContextualTasksSidePanelShowing(); }));
 
   // Media should be paused while the overlay is showing.
   ASSERT_TRUE(base::test::RunUntil([&]() {
@@ -8262,12 +7256,14 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
                               "document.getElementById('test_media').paused")
                   .ExtractBool());
 
-  // Hiding the overlay (while keeping the side panel open) should resume media
-  // on the live page.
+  // Dismissing the overlay via the close button (while keeping the Contextual
+  // Tasks side panel open) should close the overlay and resume media on the
+  // live page.
   GetLensSearchController()->HideOverlay(
       lens::LensOverlayDismissalSource::kOverlayCloseButton);
   ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kHidden; }));
+      [&]() { return controller->state() == State::kOff; }));
+  EXPECT_TRUE(IsContextualTasksSidePanelShowing());
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return content::EvalJs(
                tab_contents,
@@ -8275,15 +7271,18 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
         .ExtractBool();
   }));
 
-  // Close the session, then start a new video search and verify closing the
+  // Close the side panel, then start a new video search and verify closing the
   // entire Lens session directly also resumes the media.
-  CloseOverlayAndWaitForOff(controller,
-                            LensOverlayDismissalSource::kOverlayCloseButton);
+  CloseContextualTasksSidePanel();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !IsContextualTasksSidePanelShowing(); }));
   OpenLensOverlayWithPendingRegion(
       LensOverlayInvocationSource::kContentAreaContextMenuVideo,
       kTestRegion->Clone(), initial_bitmap);
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return IsLensResultsSidePanelShowing(); }));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsContextualTasksSidePanelShowing(); }));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return controller->state() == State::kOverlay; }));
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return content::EvalJs(tab_contents,
                            "document.getElementById('test_media').paused")
@@ -8361,8 +7360,7 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
                             LensOverlayDismissalSource::kOverlayCloseButton);
 }
 
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
-                       MediaStayPaused) {
+IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest, MediaStayPaused) {
   WaitForPaint(kDocumentWithImage);
   auto* controller = GetLensOverlayController();
   content::WebContents* tab_contents =
@@ -8409,8 +7407,8 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerLegacySidePanelBrowserTest,
   OpenLensOverlayWithPendingRegion(
       LensOverlayInvocationSource::kContentAreaContextMenuVideo,
       kTestRegion->Clone(), initial_bitmap);
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return IsLensResultsSidePanelShowing(); }));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsContextualTasksSidePanelShowing(); }));
 
   // Closing the overlay.
   CloseOverlayAndWaitForOff(controller,
