@@ -25,4 +25,8 @@ declare_args() {
 
   # Controls whether BEContextMenuConfiguration is used.
   use_be_deferred_context_menu = true
+
+  # Use perf_tests_hook if true and omit test-only UI overlays such as
+  # EarlGrey touch indicators.
+  ios_is_perf_test = false
 }

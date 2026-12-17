@@ -111,9 +111,6 @@ declare_args() {
   # List of plist templates to merge when generating chrome cpe entitlements.
   ios_chrome_cpe_entitlements_additions = []
 
-  # Use perf_tests_hook if true
-  ios_is_perf_test = false
-
   # Enable memory debugging.
   ios_enable_memory_debugging = !is_chrome_branded
 

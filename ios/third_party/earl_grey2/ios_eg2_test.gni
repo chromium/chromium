@@ -4,8 +4,8 @@
 
 import("//build/config/ios/ios_test_runner_wrapper.gni")
 import("//build/config/ios/rules.gni")
-import("//ios/build/chrome_build.gni")
 import("//ios/chrome/app/chrome_app.gni")
+import("//ios/features.gni")
 import("//ios/public/provider/chrome/browser/build_config.gni")
 
 template("ios_eg2_test_app_host") {

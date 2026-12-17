@@ -2,11 +2,8 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-import("//testing/test.gni")
-
-if (target_platform == "iphoneos") {
-  import("//ios/build/chrome_build.gni")
-}
+import("//build/config/apple/mobile_config.gni")
+import("//ios/features.gni")
 
 source_set("eg_app_support+eg2") {
   testonly = true
