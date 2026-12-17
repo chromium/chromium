@@ -2356,6 +2356,15 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
     _defaultBrowserGenericPromoCoordinator = nil;
   }
 
+  // The reminder was scheduled when Chrome was not the default browser. If the
+  // user has set it since, skip the promo, and tell the promo manager that it
+  // is done so that it does not keep blocking other promos.
+  if (IsChromeLikelyDefaultBrowser()) {
+    [self reportPromoDismissed:promos_manager::Promo::
+                                   DefaultBrowserRemindMeLater];
+    return;
+  }
+
   _defaultBrowserGenericPromoCoordinator =
       [[DefaultBrowserGenericPromoCoordinator alloc]
           initWithBaseViewController:_baseViewController

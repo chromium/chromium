@@ -44,6 +44,7 @@
 #import "ios/chrome/browser/authentication/ui_bundled/enterprise/enterprise_prompt/enterprise_prompt_type.h"
 #import "ios/chrome/browser/collaboration/model/collaboration_service_factory.h"
 #import "ios/chrome/browser/default_browser/model/features.h"
+#import "ios/chrome/browser/default_browser/model/utils.h"
 #import "ios/chrome/browser/default_browser/model/utils_test_support.h"
 #import "ios/chrome/browser/default_browser/promo/contextual/coordinator/contextual_default_browser_promo_coordinator.h"
 #import "ios/chrome/browser/default_browser/promo/contextual/public/contextual_default_browser_promo_constants.h"
@@ -2520,4 +2521,97 @@ TEST_F(BrowserModalHostContextualPromoTest, SkipsPromoDuringActiveTransition) {
   [contextual_default_browser_promo_handler_
       maybeShowContextualDefaultBrowserPromo];
   EXPECT_EQ(0u, transitioning_view_controller.registeredCompletionCount);
+}
+
+// Tests that `-showDefaultBrowserPromoAfterRemindMeLater` shows the default
+// browser promo when Chrome is not likely the default browser.
+TEST_F(BrowserModalHostTest,
+       ShowsDefaultBrowserPromoAfterRemindMeLaterWhenNotDefault) {
+  ClearDefaultBrowserPromoData();
+  id<PromosManagerCommands> handler = HandlerForProtocol(
+      browser_->GetCommandDispatcher(), PromosManagerCommands);
+
+  id class_mock = OCMClassMock([DefaultBrowserGenericPromoCoordinator class]);
+  DefaultBrowserGenericPromoCoordinator* mock_coordinator = class_mock;
+  absl::Cleanup cleanup = [&] {
+    OCMStub([mock_coordinator stop]);
+    [modal_host_ clearPresentedState];
+    [class_mock stopMocking];
+  };
+  OCMExpect([class_mock alloc]).andReturn(class_mock);
+  OCMExpect([[class_mock ignoringNonObjectArgs]
+                initWithBaseViewController:base_view_controller_
+                                   browser:browser_.get()])
+      .andReturn(mock_coordinator);
+  OCMExpect([mock_coordinator setPromoWasFromRemindMeLater:YES]);
+  OCMExpect([mock_coordinator start]);
+
+  [handler showDefaultBrowserPromoAfterRemindMeLater];
+  EXPECT_OCMOCK_VERIFY(class_mock);
+}
+
+// Tests that `-showDefaultBrowserPromoAfterRemindMeLater` does not show the
+// default browser promo, and reports the dismissal to the Promos Manager, when
+// Chrome became likely the default browser after the reminder was scheduled.
+TEST_F(BrowserModalHostTest,
+       SkipsDefaultBrowserPromoAfterRemindMeLaterWhenDefault) {
+  ClearDefaultBrowserPromoData();
+  LogOpenHTTPURLFromExternalURL();
+
+  PromosManager* promos_manager =
+      PromosManagerFactory::GetForProfile(profile_.get());
+  promos_manager->ForcedPromoWillBeDisplayed(
+      promos_manager::Promo::DefaultBrowserRemindMeLater);
+
+  id generic_promo_class_mock =
+      OCMClassMock([DefaultBrowserGenericPromoCoordinator class]);
+  OCMReject([generic_promo_class_mock alloc]);
+
+  id<PromosManagerCommands> handler = HandlerForProtocol(
+      browser_->GetCommandDispatcher(), PromosManagerCommands);
+  [handler showDefaultBrowserPromoAfterRemindMeLater];
+  EXPECT_OCMOCK_VERIFY(generic_promo_class_mock);
+  EXPECT_FALSE(promos_manager->CurrentPromo().has_value());
+
+  [generic_promo_class_mock stopMocking];
+  ClearDefaultBrowserPromoData();
+}
+
+// Tests that `-showDefaultBrowserPromoAfterRemindMeLater` stops any existing
+// default browser promo coordinator before skipping when Chrome became likely
+// the default browser.
+TEST_F(BrowserModalHostTest,
+       StopsExistingPromoBeforeSkippingRemindMeLaterWhenDefault) {
+  ClearDefaultBrowserPromoData();
+  id<PromosManagerCommands> handler = HandlerForProtocol(
+      browser_->GetCommandDispatcher(), PromosManagerCommands);
+
+  id class_mock = OCMClassMock([DefaultBrowserGenericPromoCoordinator class]);
+  DefaultBrowserGenericPromoCoordinator* mock_coordinator = class_mock;
+  OCMExpect([class_mock alloc]).andReturn(class_mock);
+  OCMExpect([[class_mock ignoringNonObjectArgs]
+                initWithBaseViewController:base_view_controller_
+                                   browser:browser_.get()])
+      .andReturn(mock_coordinator);
+  OCMExpect([mock_coordinator setPromoWasFromRemindMeLater:YES]);
+  OCMExpect([mock_coordinator start]);
+
+  [handler showDefaultBrowserPromoAfterRemindMeLater];
+  EXPECT_OCMOCK_VERIFY(class_mock);
+
+  PromosManager* promos_manager =
+      PromosManagerFactory::GetForProfile(profile_.get());
+  promos_manager->ForcedPromoWillBeDisplayed(
+      promos_manager::Promo::DefaultBrowserRemindMeLater);
+  LogOpenHTTPURLFromExternalURL();
+
+  OCMExpect([mock_coordinator stop]);
+  OCMReject([class_mock alloc]);
+
+  [handler showDefaultBrowserPromoAfterRemindMeLater];
+  EXPECT_OCMOCK_VERIFY(class_mock);
+  EXPECT_FALSE(promos_manager->CurrentPromo().has_value());
+
+  [class_mock stopMocking];
+  ClearDefaultBrowserPromoData();
 }
