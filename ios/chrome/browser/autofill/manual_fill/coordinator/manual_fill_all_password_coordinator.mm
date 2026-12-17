@@ -28,6 +28,7 @@
 #import "ios/chrome/browser/shared/ui/table_view/table_view_navigation_controller.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/webauthn/model/ios_passkey_model_factory.h"
+#import "url/origin.h"
 
 @interface ManualFillAllPasswordCoordinator () <
     LocalReauthenticationCoordinatorDelegate,
@@ -87,11 +88,14 @@
   // Initialize `credentialsMediator` with a nil `profilePasswordStore` and
   // 'accountPasswordStore` as these arguments are only used to create a
   // PasswordCounterObserver, which is not needed in this case.
+  // TODO(crbug.com/553404461): Thread the confirmed active frame origin and
+  // frame ID from `FormInputAccessoryCoordinator` in the follow-up CL.
   self.credentialsMediator = [[ManualFillCredentialsMediator alloc]
          initWithFaviconLoader:faviconLoader
                       webState:webState
                    syncService:syncService
-                           URL:GURL()
+                        origin:url::Origin()
+                       frameID:std::string()
       invokedOnObfuscatedField:NO
           profilePasswordStore:nil
           accountPasswordStore:nil

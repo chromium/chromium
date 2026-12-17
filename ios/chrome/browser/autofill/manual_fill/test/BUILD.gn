@@ -2,6 +2,18 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+source_set("test_support") {
+  testonly = true
+  sources = [
+    "fake_manual_fill_content_injector.h",
+    "fake_manual_fill_content_injector.mm",
+  ]
+  deps = [
+    "//ios/chrome/browser/autofill/manual_fill/public",
+    "//url",
+  ]
+}
+
 source_set("eg_test_support+eg2") {
   configs += [ "//build/config/ios:xctest_config" ]
   testonly = true

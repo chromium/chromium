@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/autofill/form_input_accessory/coordinator/form_input_accessory_coordinator.h"
 
 #import <ranges>
+#import <string>
 #import <variant>
 #import <vector>
 
@@ -283,6 +284,27 @@ void UndoInSessionSuppressedEntity(
 
   __weak id<SecurityAlertCommands> securityAlertHandler = HandlerForProtocol(
       self.browser->GetCommandDispatcher(), SecurityAlertCommands);
+
+  auto autofillProviderGetter = base::BindRepeating(
+      [](web::WebState* webState) -> id<FormSuggestionProvider> {
+        if (auto* tabHelper = AutofillTabHelper::FromWebState(webState);
+            tabHelper) {
+          return AutofillTabHelper::FromWebState(webState)
+              ->GetSuggestionProvider();
+        }
+        return nil;
+      });
+
+  // Construct `_injectionHandler` before `_formInputAccessoryMediator` so it
+  // registers as a `FormActivityObserver` first and updates its focused frame
+  // before the accessory mediator reacts to focus changes.
+  _injectionHandler = [[ManualFillInjectionHandler alloc]
+        initWithWebStateList:self.browser->GetWebStateList()
+        securityAlertHandler:securityAlertHandler
+      reauthenticationModule:reauthenticationModule
+        formSuggestionClient:nil
+      autofillProviderGetter:autofillProviderGetter];
+
   _formInputAccessoryMediator = [[FormInputAccessoryMediator alloc]
             initWithConsumer:_formInputAccessoryViewController
                      handler:self
@@ -297,23 +319,7 @@ void UndoInSessionSuppressedEntity(
   _formInputAccessoryViewController.formSuggestionClient =
       _formInputAccessoryMediator;
   _formInputAccessoryViewController.contextMenuHandler = self;
-
-  auto autofillProviderGetter = base::BindRepeating(
-      [](web::WebState* webState) -> id<FormSuggestionProvider> {
-        if (auto* tabHelper = AutofillTabHelper::FromWebState(webState);
-            tabHelper) {
-          return AutofillTabHelper::FromWebState(webState)
-              ->GetSuggestionProvider();
-        }
-        return nil;
-      });
-
-  _injectionHandler = [[ManualFillInjectionHandler alloc]
-        initWithWebStateList:self.browser->GetWebStateList()
-        securityAlertHandler:securityAlertHandler
-      reauthenticationModule:reauthenticationModule
-        formSuggestionClient:_formInputAccessoryMediator
-      autofillProviderGetter:autofillProviderGetter];
+  _injectionHandler.formSuggestionClient = _formInputAccessoryMediator;
 }
 
 - (void)stop {
@@ -1159,13 +1165,14 @@ void UndoInSessionSuppressedEntity(
 - (void)showConfirmationDialogForGroupedPasswordOrigin:(NSString*)passwordOrigin
                                             completion:
                                                 (ProceduralBlock)completion {
-  // Don't prompt if focus moved to another frame or the origin is opaque.
+  // Don't prompt if there is no valid active frame or its origin is opaque.
   ManualFillInjectionHandler* injectionHandler = self.injectionHandler;
-  if (![injectionHandler isFocusInRecordedFrame]) {
+  if (!injectionHandler) {
     return;
   }
   url::Origin activeOrigin = [injectionHandler activeWebFrameOrigin];
-  if (activeOrigin.opaque()) {
+  std::string activeFrameID = [injectionHandler activeWebFrameID];
+  if (activeOrigin.opaque() || activeFrameID.empty()) {
     return;
   }
   std::u16string passwordOrigin16 = base::SysNSStringToUTF16(passwordOrigin);
@@ -1198,6 +1205,7 @@ void UndoInSessionSuppressedEntity(
       addItemWithTitle:confirmTitle
                 action:^{
                   [weakSelf confirmGroupedPasswordFillForOrigin:activeOrigin
+                                                        frameID:activeFrameID
                                                      completion:completion];
                 }
                  style:UIAlertActionStyleDefault
@@ -1208,13 +1216,16 @@ void UndoInSessionSuppressedEntity(
 }
 
 // Dismisses the alert and runs `completion` if focus stayed on
-// `expectedOrigin` in the recorded frame.
+// `(expectedOrigin, expectedFrameID)`.
 - (void)confirmGroupedPasswordFillForOrigin:(const url::Origin&)expectedOrigin
+                                    frameID:(const std::string&)expectedFrameID
                                  completion:(ProceduralBlock)completion {
   [self dismissAlertCoordinator];
   ManualFillInjectionHandler* injectionHandler = self.injectionHandler;
-  if (![injectionHandler isFocusInRecordedFrame] ||
-      [injectionHandler activeWebFrameOrigin] != expectedOrigin) {
+  if (!injectionHandler ||
+      ![injectionHandler activeWebFrameOrigin].IsSameOriginWith(
+          expectedOrigin) ||
+      [injectionHandler activeWebFrameID] != expectedFrameID) {
     return;
   }
   if (completion) {

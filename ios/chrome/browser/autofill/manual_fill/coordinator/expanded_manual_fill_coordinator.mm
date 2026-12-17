@@ -4,6 +4,9 @@
 
 #import "ios/chrome/browser/autofill/manual_fill/coordinator/expanded_manual_fill_coordinator.h"
 
+#import <string>
+#import <utility>
+
 #import "base/feature_list.h"
 #import "base/metrics/user_metrics.h"
 #import "base/notreached.h"
@@ -11,6 +14,7 @@
 #import "ios/chrome/browser/autofill/manual_fill/coordinator/card_coordinator.h"
 #import "ios/chrome/browser/autofill/manual_fill/coordinator/fallback_coordinator.h"
 #import "ios/chrome/browser/autofill/manual_fill/coordinator/manual_fill_password_coordinator.h"
+#import "ios/chrome/browser/autofill/manual_fill/model/manual_fill_injection_handler.h"
 #import "ios/chrome/browser/autofill/manual_fill/public/manual_fill_constants.h"
 #import "ios/chrome/browser/autofill/manual_fill/ui/expanded_manual_fill_view_controller.h"
 #import "ios/chrome/browser/favicon/model/favicon_loader.h"
@@ -21,7 +25,7 @@
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/public/provider/chrome/browser/keyboard/keyboard_api.h"
 #import "ios/web/public/web_state.h"
-#import "url/gurl.h"
+#import "url/origin.h"
 
 using manual_fill::ManualFillDataType;
 
@@ -247,13 +251,19 @@ using manual_fill::ManualFillDataType;
 
   WebStateList* webStateList = self.browser->GetWebStateList();
   CHECK(webStateList->GetActiveWebState());
-  const GURL& URL = webStateList->GetActiveWebState()->GetLastCommittedURL();
+  ManualFillInjectionHandler* injectionHandler = self.injectionHandler;
+  url::Origin origin = injectionHandler
+                           ? [injectionHandler activeWebFrameOrigin]
+                           : url::Origin();
+  std::string frameID =
+      injectionHandler ? [injectionHandler activeWebFrameID] : std::string();
 
   _manualFillPasswordCoordinator = [[ManualFillPasswordCoordinator alloc]
       initWithBaseViewController:self.baseViewController
                          browser:self.browser
-                             URL:URL
-                injectionHandler:self.injectionHandler
+                          origin:std::move(origin)
+                         frameID:std::move(frameID)
+                injectionHandler:injectionHandler
         invokedOnObfuscatedField:self.invokedOnObfuscatedField
           showAutofillFormButton:(_focusedFieldDataType ==
                                   ManualFillDataType::kCredential)];

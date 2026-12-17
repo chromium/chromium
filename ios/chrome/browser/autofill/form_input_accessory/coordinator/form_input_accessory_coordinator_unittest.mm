@@ -480,7 +480,7 @@ TEST_F(FormInputAccessoryCoordinatorTest,
 }
 
 // Tests that the alert names the saved password and active-frame origins, and
-// only runs completion when focus remains on the recorded frame.
+// only runs completion when focus remains on the active `(origin, frameID)`.
 TEST_F(FormInputAccessoryCoordinatorTest, ConfirmGroupedPasswordPresentsAlert) {
   coordinator_.injectionHandler = [[ManualFillInjectionHandler alloc]
         initWithWebStateList:browser_->GetWebStateList()
@@ -495,12 +495,17 @@ TEST_F(FormInputAccessoryCoordinatorTest, ConfirmGroupedPasswordPresentsAlert) {
   auto frames_manager = std::make_unique<web::FakeWebFramesManager>();
   auto iframe = web::FakeWebFrame::CreateChildWebFrame(
       url::Origin::Create(GURL("https://example.com/")));
+  auto same_origin_iframe = web::FakeWebFrame::Create(
+      "same_origin_child_frame_id", /*is_main_frame=*/false,
+      url::Origin::Create(GURL("https://example.com/")));
   auto other_frame = web::FakeWebFrame::Create(
       web::kChildFakeFrameId2, /*is_main_frame=*/false,
       url::Origin::Create(GURL("https://other.com/")));
   web::WebFrame* iframe_ptr = iframe.get();
+  web::WebFrame* same_origin_iframe_ptr = same_origin_iframe.get();
   web::WebFrame* other_frame_ptr = other_frame.get();
   frames_manager->AddWebFrame(std::move(iframe));
+  frames_manager->AddWebFrame(std::move(same_origin_iframe));
   frames_manager->AddWebFrame(std::move(other_frame));
   web_state->SetWebFramesManager(ContentWorldForAutofillJavascriptFeatures(),
                                  std::move(frames_manager));
@@ -539,21 +544,27 @@ TEST_F(FormInputAccessoryCoordinatorTest, ConfirmGroupedPasswordPresentsAlert) {
   void (^handler)(UIAlertAction*) = [alert.actions[1] valueForKey:@"handler"];
   ASSERT_TRUE(handler);
 
-  // Confirming after focus moved to another frame skips completion.
+  // Confirming after focus moved to a cross-origin frame skips completion.
   tab_helper.FormActivityRegistered(other_frame_ptr, params);
   handler(alert.actions[1]);
   EXPECT_FALSE(confirmed);
 
-  // Confirming while focus is on the recorded frame runs completion.
+  // Confirming after focus moved to a different same-origin frame also skips
+  // completion.
+  tab_helper.FormActivityRegistered(same_origin_iframe_ptr, params);
+  handler(alert.actions[1]);
+  EXPECT_FALSE(confirmed);
+
+  // Confirming while focus is on the active frame runs completion.
   tab_helper.FormActivityRegistered(iframe_ptr, params);
   handler(alert.actions[1]);
   EXPECT_TRUE(confirmed);
 }
 
-// Tests that no alert is shown when focus is not in the recorded frame or the
-// active frame origin is opaque.
+// Tests that grouped password confirmation succeeds after focus switches to a
+// different frame from the one originally recorded when manual fill opened.
 TEST_F(FormInputAccessoryCoordinatorTest,
-       ConfirmGroupedPasswordSkipsAlertWhenFrameInvalid) {
+       ConfirmGroupedPasswordAfterFocusSwitch) {
   coordinator_.injectionHandler = [[ManualFillInjectionHandler alloc]
         initWithWebStateList:browser_->GetWebStateList()
         securityAlertHandler:nil
@@ -562,24 +573,97 @@ TEST_F(FormInputAccessoryCoordinatorTest,
       autofillProviderGetter:base::NullCallback()];
   auto* web_state = static_cast<web::FakeWebState*>(
       browser_->GetWebStateList()->GetActiveWebState());
-  web_state->SetWebFramesManager(ContentWorldForAutofillJavascriptFeatures(),
-                                 std::make_unique<web::FakeWebFramesManager>());
+  web_state->SetCurrentURL(GURL("https://example.net/"));
 
-  auto frame = web::FakeWebFrame::CreateMainWebFrame(url::Origin());
+  auto frames_manager = std::make_unique<web::FakeWebFramesManager>();
+  auto initial_frame = web::FakeWebFrame::CreateChildWebFrame(
+      url::Origin::Create(GURL("https://example.com/")));
+  auto second_frame = web::FakeWebFrame::Create(
+      web::kChildFakeFrameId2, /*is_main_frame=*/false,
+      url::Origin::Create(GURL("https://other.com/")));
+  web::WebFrame* initial_frame_ptr = initial_frame.get();
+  web::WebFrame* second_frame_ptr = second_frame.get();
+  frames_manager->AddWebFrame(std::move(initial_frame));
+  frames_manager->AddWebFrame(std::move(second_frame));
+  web_state->SetWebFramesManager(ContentWorldForAutofillJavascriptFeatures(),
+                                 std::move(frames_manager));
+
   autofill::FormActivityParams params;
   params.type = autofill::FormActivityParams::ActivityType::kFocus;
   params.has_user_gesture = true;
-  autofill::TestFormActivityTabHelper(web_state).FormActivityRegistered(
-      frame.get(), params);
+  autofill::TestFormActivityTabHelper tab_helper(web_state);
+  tab_helper.FormActivityRegistered(initial_frame_ptr, params);
+  [coordinator_.injectionHandler recordFocusedFrame];
 
-  // Focus not recorded yet.
+  // Focus moves to a second frame without re-recording the initial frame.
+  tab_helper.FormActivityRegistered(second_frame_ptr, params);
+
+  __block BOOL confirmed = NO;
+  [coordinator_ showGroupedPasswordConfirmationForOrigin:@"example.org"
+                                              completion:^{
+                                                confirmed = YES;
+                                              }];
+
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForUIElementTimeout, ^bool {
+        UIViewController* presented =
+            base_view_controller_.presentedViewController;
+        return presented && !presented.beingPresented;
+      }));
+
+  UIAlertController* alert = base::apple::ObjCCast<UIAlertController>(
+      base_view_controller_.presentedViewController);
+  ASSERT_TRUE(alert);
+  EXPECT_TRUE([alert.message containsString:@"other.com"]);
+  EXPECT_FALSE([alert.message containsString:@"example.com"]);
+
+  void (^handler)(UIAlertAction*) = [alert.actions[1] valueForKey:@"handler"];
+  ASSERT_TRUE(handler);
+  handler(alert.actions[1]);
+  EXPECT_TRUE(confirmed);
+}
+
+// Tests that no alert is shown when the injection handler is nil, no frame is
+// active, or the active frame origin is opaque.
+TEST_F(FormInputAccessoryCoordinatorTest,
+       ConfirmGroupedPasswordSkipsAlertWhenFrameInvalid) {
+  // Nil injection handler.
+  coordinator_.injectionHandler = nil;
   [coordinator_ showGroupedPasswordConfirmationForOrigin:@"example.org"
                                               completion:^{
                                               }];
   EXPECT_EQ(base_view_controller_.presentedViewController, nil);
 
-  // Recorded, but active frame origin is opaque.
-  [coordinator_.injectionHandler recordFocusedFrame];
+  coordinator_.injectionHandler = [[ManualFillInjectionHandler alloc]
+        initWithWebStateList:browser_->GetWebStateList()
+        securityAlertHandler:nil
+      reauthenticationModule:nil
+        formSuggestionClient:nil
+      autofillProviderGetter:base::NullCallback()];
+  auto* web_state = static_cast<web::FakeWebState*>(
+      browser_->GetWebStateList()->GetActiveWebState());
+  auto frames_manager = std::make_unique<web::FakeWebFramesManager>();
+  web::FakeWebFramesManager* frames_manager_ptr = frames_manager.get();
+  web_state->SetWebFramesManager(ContentWorldForAutofillJavascriptFeatures(),
+                                 std::move(frames_manager));
+
+  // No active focused frame yet.
+  [coordinator_ showGroupedPasswordConfirmationForOrigin:@"example.org"
+                                              completion:^{
+                                              }];
+  EXPECT_EQ(base_view_controller_.presentedViewController, nil);
+
+  // Active frame has an opaque origin.
+  auto frame = web::FakeWebFrame::CreateMainWebFrame(url::Origin());
+  web::WebFrame* frame_ptr = frame.get();
+  frames_manager_ptr->AddWebFrame(std::move(frame));
+  autofill::FormActivityParams params;
+  params.type = autofill::FormActivityParams::ActivityType::kFocus;
+  params.has_user_gesture = true;
+  autofill::TestFormActivityTabHelper(web_state).FormActivityRegistered(
+      frame_ptr, params);
+  ASSERT_FALSE([coordinator_.injectionHandler activeWebFrameID].empty());
+  ASSERT_TRUE([coordinator_.injectionHandler activeWebFrameOrigin].opaque());
   [coordinator_ showGroupedPasswordConfirmationForOrigin:@"example.org"
                                               completion:^{
                                               }];

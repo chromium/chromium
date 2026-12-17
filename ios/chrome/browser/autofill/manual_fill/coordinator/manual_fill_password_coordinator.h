@@ -5,10 +5,11 @@
 #ifndef IOS_CHROME_BROWSER_AUTOFILL_MANUAL_FILL_COORDINATOR_MANUAL_FILL_PASSWORD_COORDINATOR_H_
 #define IOS_CHROME_BROWSER_AUTOFILL_MANUAL_FILL_COORDINATOR_MANUAL_FILL_PASSWORD_COORDINATOR_H_
 
+#import <string>
+
 #import "base/ios/block_types.h"
 #import "ios/chrome/browser/autofill/manual_fill/coordinator/fallback_coordinator.h"
-
-class GURL;
+#import "url/origin.h"
 
 namespace password_manager {
 struct CredentialUIEntry;
@@ -60,11 +61,12 @@ struct CredentialUIEntry;
 @property(nonatomic, weak) id<ManualFillPasswordCoordinatorConsumer> consumer;
 
 // Creates a coordinator that uses a `viewController`, `browser`,
-// `URL`, an `injectionHandler` and relevant information related to the current
-// form.
+// `origin`, `frameID`, an `injectionHandler` and relevant information related
+// to the current form.
 - (instancetype)initWithBaseViewController:(UIViewController*)viewController
                                    browser:(Browser*)browser
-                                       URL:(const GURL&)URL
+                                    origin:(url::Origin)origin
+                                   frameID:(std::string)frameID
                           injectionHandler:
                               (ManualFillInjectionHandler*)injectionHandler
                   invokedOnObfuscatedField:(BOOL)invokedOnObfuscatedField
@@ -72,7 +74,7 @@ struct CredentialUIEntry;
     NS_DESIGNATED_INITIALIZER;
 
 // Unavailable, use
-// -initWithBaseViewController:browser:URL:injectionHandler:.
+// -initWithBaseViewController:browser:origin:frameID:injectionHandler:invokedOnObfuscatedField:showAutofillFormButton:.
 - (instancetype)initWithBaseViewController:(UIViewController*)viewController
                                    browser:(Browser*)browser
                           injectionHandler:

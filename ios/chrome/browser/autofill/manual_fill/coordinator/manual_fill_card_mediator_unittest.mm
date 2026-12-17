@@ -25,6 +25,7 @@
 #import "ios/chrome/browser/autofill/manual_fill/model/manual_fill_injection_handler.h"
 #import "ios/chrome/browser/autofill/manual_fill/public/manual_fill_constants.h"
 #import "ios/chrome/browser/autofill/manual_fill/public/manual_fill_content_injector.h"
+#import "ios/chrome/browser/autofill/manual_fill/test/fake_manual_fill_content_injector.h"
 #import "ios/chrome/browser/autofill/manual_fill/ui/card_consumer.h"
 #import "ios/chrome/browser/autofill/manual_fill/ui/card_list_delegate.h"
 #import "ios/chrome/browser/autofill/manual_fill/ui/manual_fill_card_cell+Testing.h"
@@ -113,44 +114,6 @@ class TestChromeAutofillClient : public autofill::ChromeAutofillClientIOS {
 };
 
 }  // namespace
-
-// A fake implementation of ManualFillContentInjector for testing.
-@interface FakeContentInjector : NSObject <ManualFillContentInjector>
-@property(nonatomic, assign) url::Origin activeOrigin;
-@property(nonatomic, assign) int userDidPickContentCount;
-@property(nonatomic, copy) NSString* lastPickedContent;
-@end
-
-@implementation FakeContentInjector
-- (url::Origin)activeWebFrameOrigin {
-  return self.activeOrigin;
-}
-- (std::string)activeWebFrameID {
-  return std::string();
-}
-- (BOOL)canUserInjectInPasswordField:(BOOL)passwordField
-                       requiresHTTPS:(BOOL)requiresHTTPS {
-  return YES;
-}
-- (void)userDidPickContent:(NSString*)content
-             passwordField:(BOOL)passwordField
-             requiresHTTPS:(BOOL)requiresHTTPS
-           jumpToNextField:(BOOL)jumpToNextField
-         requiresSameFrame:(BOOL)requiresSameFrame {
-  self.userDidPickContentCount++;
-  self.lastPickedContent = content;
-}
-- (void)autofillFormWithCredential:(ManualFillCredential*)credential
-                      shouldReauth:(BOOL)shouldReauth
-                 requiresSameFrame:(BOOL)requiresSameFrame {
-}
-- (void)autofillFormWithSuggestion:(FormSuggestion*)formSuggestion
-                           atIndex:(NSInteger)index {
-}
-- (BOOL)isActiveFormAPasswordForm {
-  return NO;
-}
-@end
 
 // Test fixture for testing the ManualFillCardMediator class.
 class ManualFillCardMediatorTest : public PlatformTest {
@@ -392,8 +355,9 @@ TEST_F(ManualFillCardMediatorTest,
   unmaskedCard.SetRawInfo(autofill::CREDIT_CARD_NUMBER, u"4234567890123456");
   unmaskedCard.set_cvc(u"123");
 
-  // Use FakeContentInjector to return a specific origin.
-  FakeContentInjector* fake_injector = [[FakeContentInjector alloc] init];
+  // Use FakeManualFillContentInjector to return a specific origin.
+  FakeManualFillContentInjector* fake_injector =
+      [[FakeManualFillContentInjector alloc] init];
   url::Origin test_origin = url::Origin::Create(GURL("https://example.com"));
   fake_injector.activeOrigin = test_origin;
   mediator_.contentInjector = fake_injector;
@@ -668,7 +632,8 @@ TEST_F(ManualFillCardMediatorTest,
   ManualFillVirtualCardCache::FromWebState(web_state.get())
       ->CacheUnmaskedCard(unmasked_card, origin_a);
 
-  FakeContentInjector* fake_injector = [[FakeContentInjector alloc] init];
+  FakeManualFillContentInjector* fake_injector =
+      [[FakeManualFillContentInjector alloc] init];
   fake_injector.activeOrigin = origin_a;
 
   [mediator() disconnect];
@@ -696,12 +661,12 @@ TEST_F(ManualFillCardMediatorTest,
   // Same origin: fills directly.
   [mediator() didTapChipForCard:cached_virtual_card
                       fieldType:ManualFillCardFieldType::kCardNumber];
-  EXPECT_EQ(fake_injector.userDidPickContentCount, 1);
+  EXPECT_EQ(fake_injector.didPickContentCount, 1);
   EXPECT_NSEQ(fake_injector.lastPickedContent, cached_virtual_card.number);
 
   [mediator() didTapChipForCard:cached_virtual_card
                       fieldType:ManualFillCardFieldType::kCVC];
-  EXPECT_EQ(fake_injector.userDidPickContentCount, 2);
+  EXPECT_EQ(fake_injector.didPickContentCount, 2);
   EXPECT_NSEQ(fake_injector.lastPickedContent, cached_virtual_card.CVC);
 
   // Cache updates on the same origin while the sheet stays open: fills the
@@ -714,12 +679,12 @@ TEST_F(ManualFillCardMediatorTest,
 
   [mediator() didTapChipForCard:cached_virtual_card
                       fieldType:ManualFillCardFieldType::kCardNumber];
-  EXPECT_EQ(fake_injector.userDidPickContentCount, 3);
+  EXPECT_EQ(fake_injector.didPickContentCount, 3);
   EXPECT_NSEQ(fake_injector.lastPickedContent, @"4999888877776666");
 
   [mediator() didTapChipForCard:cached_virtual_card
                       fieldType:ManualFillCardFieldType::kCVC];
-  EXPECT_EQ(fake_injector.userDidPickContentCount, 4);
+  EXPECT_EQ(fake_injector.didPickContentCount, 4);
   EXPECT_NSEQ(fake_injector.lastPickedContent, @"999");
 
   // Focus shifts to a different origin while the sheet stays open: must not
@@ -736,22 +701,22 @@ TEST_F(ManualFillCardMediatorTest,
   fake_injector.activeOrigin = origin_b;
   ExpectMaskedRefreshAndTapVirtualCardChip(
       cached_virtual_card, ManualFillCardFieldType::kCardNumber);
-  EXPECT_EQ(fake_injector.userDidPickContentCount, 4);
+  EXPECT_EQ(fake_injector.didPickContentCount, 4);
 
   ExpectMaskedRefreshAndTapVirtualCardChip(cached_virtual_card,
                                            ManualFillCardFieldType::kCVC);
-  EXPECT_EQ(fake_injector.userDidPickContentCount, 4);
+  EXPECT_EQ(fake_injector.didPickContentCount, 4);
 
   ExpectMaskedRefreshAndTapVirtualCardChip(
       cached_virtual_card, ManualFillCardFieldType::kExpirationMonth);
-  EXPECT_EQ(fake_injector.userDidPickContentCount, 4);
+  EXPECT_EQ(fake_injector.didPickContentCount, 4);
 
   // Opaque origin must also fail closed and refresh the sheet without
   // unmasking.
   fake_injector.activeOrigin = url::Origin();
   ExpectMaskedRefreshAndTapVirtualCardChip(
       cached_virtual_card, ManualFillCardFieldType::kCardNumber);
-  EXPECT_EQ(fake_injector.userDidPickContentCount, 4);
+  EXPECT_EQ(fake_injector.didPickContentCount, 4);
 
   // Same origin but cached virtual card lacks CVC (`!canFillDirectly`): must
   // refresh the sheet as masked without filling or unmasking.
@@ -761,7 +726,7 @@ TEST_F(ManualFillCardMediatorTest,
       ->CacheUnmaskedCard(updated_card, origin_a);
   ExpectMaskedRefreshAndTapVirtualCardChip(
       cached_virtual_card, ManualFillCardFieldType::kCardNumber);
-  EXPECT_EQ(fake_injector.userDidPickContentCount, 4);
+  EXPECT_EQ(fake_injector.didPickContentCount, 4);
 
   EXPECT_OCMOCK_VERIFY(consumer());
   EXPECT_OCMOCK_VERIFY(navigation_delegate());

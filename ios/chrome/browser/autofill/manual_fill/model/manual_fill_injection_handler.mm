@@ -130,9 +130,6 @@ bool IsWebStateAndOriginSecure(const web::WebState* web_state,
 // Used to present alerts.
 @property(nonatomic, weak) id<SecurityAlertCommands> securityAlertHandler;
 
-// Used to entirely fill the current form with a suggestion.
-@property(nonatomic, weak) id<FormSuggestionClient> formSuggestionClient;
-
 @end
 
 @implementation ManualFillInjectionHandler {

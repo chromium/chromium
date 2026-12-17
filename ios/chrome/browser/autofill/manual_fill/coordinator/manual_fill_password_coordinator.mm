@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/autofill/manual_fill/coordinator/manual_fill_password_coordinator.h"
 
+#import <utility>
+
 #import "base/apple/foundation_util.h"
 #import "components/keyed_service/core/service_access_type.h"
 #import "components/password_manager/core/browser/password_store/password_store_interface.h"
@@ -21,6 +23,7 @@
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/webauthn/model/ios_passkey_model_factory.h"
 #import "ui/base/device_form_factor.h"
+#import "url/origin.h"
 
 @interface ManualFillPasswordCoordinator () <PasswordListNavigator>
 
@@ -37,7 +40,10 @@
 
 @end
 
-@implementation ManualFillPasswordCoordinator
+@implementation ManualFillPasswordCoordinator {
+  // YES if passwords were fetched at least once.
+  BOOL _passwordsWereFetched;
+}
 
 // Property tagged dynamic because it overrides super class delegate with and
 // extension of the super delegate type (i.e. PasswordCoordinatorDelegate
@@ -46,7 +52,8 @@
 
 - (instancetype)initWithBaseViewController:(UIViewController*)viewController
                                    browser:(Browser*)browser
-                                       URL:(const GURL&)URL
+                                    origin:(url::Origin)origin
+                                   frameID:(std::string)frameID
                           injectionHandler:
                               (ManualFillInjectionHandler*)injectionHandler
                   invokedOnObfuscatedField:(BOOL)invokedOnObfuscatedField
@@ -74,19 +81,19 @@
            initWithFaviconLoader:faviconLoader
                         webState:browser->GetWebStateList()->GetActiveWebState()
                      syncService:syncService
-                             URL:URL
+                          origin:std::move(origin)
+                         frameID:std::move(frameID)
         invokedOnObfuscatedField:invokedOnObfuscatedField
             profilePasswordStore:profilePasswordStore
             accountPasswordStore:accountPasswordStore
                     passkeyModel:IOSPasskeyModelFactory::GetForProfile(profile)
           showAutofillFormButton:showAutofillFormButton];
-    [_credentialsMediator fetchPasswordsForOrigin];
     _credentialsMediator.actionSectionEnabled = YES;
     _credentialsMediator.consumer = _passwordViewController;
     _credentialsMediator.navigator = self;
     _credentialsMediator.contentInjector = injectionHandler;
-
     _passwordViewController.imageDataSource = _credentialsMediator;
+    [_credentialsMediator fetchPasswordsForOrigin];
   }
   return self;
 }
@@ -155,7 +162,20 @@
 }
 
 - (void)passwordsFetched {
+  _passwordsWereFetched = YES;
   [self.consumer passwordsFetched];
+}
+
+#pragma mark - Setters
+
+- (void)setConsumer:(id<ManualFillPasswordCoordinatorConsumer>)consumer {
+  if (consumer == _consumer) {
+    return;
+  }
+  _consumer = consumer;
+  if (_passwordsWereFetched) {
+    [_consumer passwordsFetched];
+  }
 }
 
 @end

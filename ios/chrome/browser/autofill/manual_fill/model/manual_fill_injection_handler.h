@@ -52,6 +52,9 @@ using AutofillProviderGetter =
 @property(nonatomic, readonly) std::optional<AutofillTargetContext>
     currentTargetContext;
 
+// Used to entirely fill the current form with a suggestion.
+@property(nonatomic, weak) id<FormSuggestionClient> formSuggestionClient;
+
 // TODO(crbug.com/380293917): Remove the `autofillProviderGetter` once we solve
 // the model <-> ui_bundled dependency cycle for this.
 //

@@ -5,9 +5,11 @@
 #import "ios/chrome/browser/autofill/manual_fill/coordinator/manual_fill_credentials_mediator.h"
 
 #import <string_view>
+#import <utility>
 #import <vector>
 
 #import "base/base64.h"
+#import "base/cancelable_callback.h"
 #import "base/feature_list.h"
 #import "base/i18n/message_formatter.h"
 #import "base/memory/raw_ptr.h"
@@ -54,15 +56,18 @@
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/common/credential_provider/passkey_model_observer_bridge.h"
 #import "ios/chrome/grit/ios_strings.h"
+#import "ios/web/public/js_messaging/web_frame.h"
 #import "ios/web/public/js_messaging/web_frames_manager.h"
 #import "ios/web/public/web_state_observer_bridge.h"
 #import "ui/base/l10n/l10n_util_mac.h"
 #import "ui/gfx/favicon_size.h"
 #import "url/gurl.h"
+#import "url/origin.h"
 
 using password_manager::CredentialUIEntry;
 using password_manager::PasswordForm;
 using password_manager::PasswordString;
+using url::Origin;
 
 namespace {
 
@@ -145,8 +150,10 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
   std::unique_ptr<autofill::FormActivityObserverBridge>
       _formActivityObserverBridge;
 
-  // Origin to fetch passwords for.
-  GURL _URL;
+  // Security origin and ID of the target web frame that credentials are
+  // fetched for and injected into.
+  Origin _origin;
+  std::string _frameID;
 
   // Service which gives us a view on users' saved passwords. Only set this
   // property if there's a need to fetch all of the user's saved passwords.
@@ -184,11 +191,18 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
   // Provides access to passkeys stored in user's account.
   raw_ptr<webauthn::PasskeyModel> _passkeyModel;
 
-  // The WebAuthn credentials delegate for the frame currently registering form
-  // activity, or the main frame as a fallback. Can be null if conditional
-  // passkey login is disabled or no frame is active.
+  // The WebAuthn credentials delegate of the target frame. Null if conditional
+  // passkey login is disabled or the target frame is invalid or unavailable.
   base::WeakPtr<password_manager::WebAuthnCredentialsDelegate>
       _webAuthnDelegate;
+
+  // Pending callback registered with `_webAuthnDelegate` for passkeys readiness
+  // notifications. Cancelled whenever the target frame changes or disconnects.
+  base::CancelableOnceClosure _passkeysReadyCallback;
+
+  // Whether passkeys were included in the last credentials update presented to
+  // the consumer.
+  BOOL _hasPresentedPasskeys;
 
   // The favicon loader used in TableViewFaviconDataSource.
   raw_ptr<FaviconLoader> _faviconLoader;
@@ -203,7 +217,8 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
 - (instancetype)initWithFaviconLoader:(FaviconLoader*)faviconLoader
                              webState:(web::WebState*)webState
                           syncService:(syncer::SyncService*)syncService
-                                  URL:(const GURL&)URL
+                               origin:(Origin)origin
+                              frameID:(std::string)frameID
              invokedOnObfuscatedField:(BOOL)invokedOnObfuscatedField
                  profilePasswordStore:
                      (scoped_refptr<password_manager::PasswordStoreInterface>)
@@ -219,7 +234,8 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
     _faviconLoader = faviconLoader;
     _webState = webState;
     _syncService = syncService;
-    _URL = URL;
+    _origin = std::move(origin);
+    _frameID = std::move(frameID);
     _activeFieldIsObfuscated = invokedOnObfuscatedField;
     _webStateObserverBridge =
         std::make_unique<web::WebStateObserverBridge>(self);
@@ -250,6 +266,7 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
 }
 
 - (void)disconnect {
+  _passkeysReadyCallback.Cancel();
   [self removePasskeyModelObserver];
   if (_webState) {
     [self webStateDestroyed:_webState];
@@ -273,37 +290,26 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
 }
 
 - (void)fetchPasswordsForOrigin {
-  if (!_formFetcher) {
-    [self setFormFetcher:[self createFormFetcher]];
+  if (![self hasValidTargetFrame]) {
+    [self clearCredentialsAndPostDataToConsumer];
+    return;
   }
 
-  if (!_webAuthnDelegate && IsConditionalPasskeyLoginEnabled()) {
-    web::WebFramesManager* framesManager =
-        autofill::AutofillJavaScriptFeature::GetInstance()->GetWebFramesManager(
-            _webState);
-    if (framesManager) {
-      webauthn::IOSWebAuthnCredentialsDelegateFactory* factory =
-          webauthn::IOSWebAuthnCredentialsDelegateFactory::GetFactory(
-              _webState);
-      for (web::WebFrame* frame : framesManager->GetAllWebFrames()) {
-        webauthn::IOSWebAuthnCredentialsDelegate* delegate =
-            factory->GetDelegateForFrameId(frame->GetFrameId());
-        if (delegate && delegate->GetPasskeys().has_value()) {
-          _webAuthnDelegate = delegate->AsWeakPtr();
-          break;
-        }
-      }
+  if (!_formFetcher) {
+    std::unique_ptr<password_manager::FormFetcher> formFetcher =
+        [self createFormFetcher];
+    if (!formFetcher) {
+      [self clearCredentialsAndPostDataToConsumer];
+      return;
     }
+    [self setFormFetcher:std::move(formFetcher)];
   }
+
+  _webAuthnDelegate = [self webAuthnDelegateForTargetFrame];
 
   _formFetcher->Fetch();
 
-  if (_webAuthnDelegate && !_webAuthnDelegate->GetPasskeys().has_value()) {
-    __weak __typeof(self) weakSelf = self;
-    _webAuthnDelegate->RequestNotificationWhenPasskeysReady(base::BindOnce(^{
-      [weakSelf postDataToConsumer];
-    }));
-  }
+  [self subscribeToPasskeysReadyIfNeeded];
 }
 
 - (void)fetchAllPasswords {
@@ -356,6 +362,18 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
   }
 }
 
+// Clears cached credentials and fetcher state, marks credentials as fetched,
+// and posts the empty state to the consumer.
+- (void)clearCredentialsAndPostDataToConsumer {
+  _passkeysReadyCallback.Cancel();
+  _credentials.clear();
+  _webAuthnDelegate = nullptr;
+  _hasPresentedPasskeys = NO;
+  [self setFormFetcher:nullptr];
+  self.credentialsWereFetched = YES;
+  [self postDataToConsumer];
+}
+
 // Posts the credentials to the consumer. If filtered is `YES` it only post the
 // ones associated with the active web state.
 - (void)postCredentialsToConsumer {
@@ -397,7 +415,7 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
                   displayName:displayName
                      siteName:rpId
                          host:rpId
-                          URL:_URL
+                          URL:_origin.GetURL()
           passkeyCredentialId:passkeyCredentialId];
 
       NSString* cellIndexAccessibilityLabel = base::SysUTF16ToNSString(
@@ -425,6 +443,7 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
                            totalCount:totalCount];
   [items addObjectsFromArray:credentialItems];
 
+  _hasPresentedPasskeys = passkeyCount > 0;
   [self.consumer presentCredentials:items];
 }
 
@@ -476,43 +495,45 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
         [[NSMutableArray alloc] init];
     __weak __typeof(self) weakSelf = self;
 
-    password_manager::PasswordManagerClient* passwordManagerClient =
-        _webState ? PasswordTabHelper::FromWebState(_webState)
-                        ->GetPasswordManagerClient()
-                  : nullptr;
-    if (_syncService &&
-        _syncService->GetActiveDataTypes().Has(syncer::PASSWORDS) &&
-        passwordManagerClient &&
-        passwordManagerClient->IsSavingAndFillingEnabled(
-            url::Origin::Create(_URL)) &&
-        _activeFieldIsObfuscated) {
-      NSString* suggestPasswordTitleString = l10n_util::GetNSString(
-          IDS_IOS_MANUAL_FALLBACK_SUGGEST_STRONG_PASSWORD_WITH_DOTS);
-      ManualFillActionItem* suggestPasswordItem = [[ManualFillActionItem alloc]
-          initWithTitle:suggestPasswordTitleString
-                 action:^{
-                   base::RecordAction(base::UserMetricsAction(
-                       "ManualFallback_Password_OpenSuggestPassword"));
-                   [weakSelf.navigator openPasswordSuggestion];
-                 }];
-      suggestPasswordItem.accessibilityIdentifier =
-          manual_fill::kSuggestPasswordAccessibilityIdentifier;
-      [actions addObject:suggestPasswordItem];
-    }
+    if ([self hasValidTargetFrame]) {
+      PasswordTabHelper* tabHelper =
+          _webState ? PasswordTabHelper::FromWebState(_webState) : nullptr;
+      password_manager::PasswordManagerClient* passwordManagerClient =
+          tabHelper ? tabHelper->GetPasswordManagerClient() : nullptr;
+      if (_syncService &&
+          _syncService->GetActiveDataTypes().Has(syncer::PASSWORDS) &&
+          passwordManagerClient &&
+          passwordManagerClient->IsSavingAndFillingEnabled(_origin) &&
+          _activeFieldIsObfuscated) {
+        NSString* suggestPasswordTitleString = l10n_util::GetNSString(
+            IDS_IOS_MANUAL_FALLBACK_SUGGEST_STRONG_PASSWORD_WITH_DOTS);
+        ManualFillActionItem* suggestPasswordItem =
+            [[ManualFillActionItem alloc]
+                initWithTitle:suggestPasswordTitleString
+                       action:^{
+                         base::RecordAction(base::UserMetricsAction(
+                             "ManualFallback_Password_OpenSuggestPassword"));
+                         [weakSelf.navigator openPasswordSuggestion];
+                       }];
+        suggestPasswordItem.accessibilityIdentifier =
+            manual_fill::kSuggestPasswordAccessibilityIdentifier;
+        [actions addObject:suggestPasswordItem];
+      }
 
-    if (_hasSavedPasswords) {
-      NSString* otherPasswordsTitleString = l10n_util::GetNSString(
-          IDS_IOS_MANUAL_FALLBACK_SELECT_PASSWORD_WITH_DOTS);
-      ManualFillActionItem* otherPasswordsItem = [[ManualFillActionItem alloc]
-          initWithTitle:otherPasswordsTitleString
-                 action:^{
-                   base::RecordAction(base::UserMetricsAction(
-                       "ManualFallback_Password_OpenOtherPassword"));
-                   [weakSelf.navigator openAllPasswordsList];
-                 }];
-      otherPasswordsItem.accessibilityIdentifier =
-          manual_fill::kOtherPasswordsAccessibilityIdentifier;
-      [actions addObject:otherPasswordsItem];
+      if (_hasSavedPasswords) {
+        NSString* otherPasswordsTitleString = l10n_util::GetNSString(
+            IDS_IOS_MANUAL_FALLBACK_SELECT_PASSWORD_WITH_DOTS);
+        ManualFillActionItem* otherPasswordsItem = [[ManualFillActionItem alloc]
+            initWithTitle:otherPasswordsTitleString
+                   action:^{
+                     base::RecordAction(base::UserMetricsAction(
+                         "ManualFallback_Password_OpenOtherPassword"));
+                     [weakSelf.navigator openAllPasswordsList];
+                   }];
+        otherPasswordsItem.accessibilityIdentifier =
+            manual_fill::kOtherPasswordsAccessibilityIdentifier;
+        [actions addObject:otherPasswordsItem];
+      }
     }
 
     // "Manage Passwords..." is available in both configurations.
@@ -601,9 +622,12 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
 
 // Creates and configures a form fetcher.
 - (std::unique_ptr<password_manager::FormFetcherImpl>)createFormFetcher {
+  CHECK(_webState);
+
+  const GURL URL = _origin.GetURL();
   password_manager::PasswordFormDigest formDigest(
       password_manager::PasswordForm::Scheme::kHtml,
-      password_manager_util::GetSignonRealm(_URL), _URL);
+      password_manager_util::GetSignonRealm(URL), URL);
 
   PasswordTabHelper* tabHelper = PasswordTabHelper::FromWebState(_webState);
   if (!tabHelper) {
@@ -659,6 +683,74 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
   return !self.isActionSectionEnabled;
 }
 
+// Returns whether the target frame can receive credentials: `_origin` must not
+// be opaque and `_frameID` must not be empty.
+- (BOOL)hasValidTargetFrame {
+  return !_origin.opaque() && !_frameID.empty();
+}
+
+// Returns the WebAuthn credentials delegate of the target frame, or null if
+// conditional passkey login is disabled or no frame with `_frameID` and
+// `_origin` exists.
+- (base::WeakPtr<password_manager::WebAuthnCredentialsDelegate>)
+    webAuthnDelegateForTargetFrame {
+  if (!IsConditionalPasskeyLoginEnabled() || !_webState ||
+      ![self hasValidTargetFrame]) {
+    return nullptr;
+  }
+
+  web::WebFramesManager* framesManager =
+      autofill::AutofillJavaScriptFeature::GetInstance()->GetWebFramesManager(
+          _webState);
+  web::WebFrame* frame =
+      framesManager ? framesManager->GetFrameWithId(_frameID) : nullptr;
+  if (!frame || !frame->GetSecurityOrigin().IsSameOriginWith(_origin)) {
+    return nullptr;
+  }
+
+  return webauthn::IOSWebAuthnCredentialsDelegateFactory::GetFactory(_webState)
+      ->GetDelegateForFrameId(_frameID)
+      ->AsWeakPtr();
+}
+
+// Cancels any pending passkeys-ready notification and subscribes to the
+// current `_webAuthnDelegate` if its passkeys are not yet ready.
+- (void)subscribeToPasskeysReadyIfNeeded {
+  _passkeysReadyCallback.Cancel();
+  if (!_webAuthnDelegate || _webAuthnDelegate->GetPasskeys().has_value()) {
+    return;
+  }
+  __weak __typeof(self) weakSelf = self;
+  _passkeysReadyCallback.Reset(base::BindOnce(^{
+    [weakSelf postDataToConsumer];
+  }));
+  _webAuthnDelegate->RequestNotificationWhenPasskeysReady(
+      _passkeysReadyCallback.callback());
+}
+
+// Returns YES if credentials held by this mediator can be injected into the
+// currently active web frame.
+- (BOOL)canInjectCredentialsForActiveFrame {
+  // TODO(crbug.com/553404461): Pin All Passwords to the confirmed frame in the
+  // follow-up CL.
+  if ([self isFromAllPasswordsContext]) {
+    return YES;
+  }
+
+  id<ManualFillContentInjector> contentInjector = self.contentInjector;
+  if (![self hasValidTargetFrame] || !contentInjector) {
+    return NO;
+  }
+
+  const Origin activeOrigin = [contentInjector activeWebFrameOrigin];
+  const std::string activeFrameID = [contentInjector activeWebFrameID];
+  if (!activeOrigin.IsSameOriginWith(_origin) || activeFrameID != _frameID) {
+    return NO;
+  }
+
+  return self.credentialsWereFetched;
+}
+
 - (void)removePasskeyModelObserver {
   if (_passkeyModelObserver) {
     _passkeyModelObserver.reset();
@@ -673,6 +765,7 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
     return;
   }
   _consumer = consumer;
+  _hasPresentedPasskeys = NO;
   [self postDataToConsumer];
 }
 
@@ -691,9 +784,15 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
 // Sets `_formFetcher` and its consumer `_formFetcherConsumer`.
 - (void)setFormFetcher:
     (std::unique_ptr<password_manager::FormFetcher>)formFetcher {
+  if (_formFetcher && _formFetcherConsumer) {
+    _formFetcher->RemoveConsumer(_formFetcherConsumer.get());
+  }
+  _formFetcherConsumer.reset();
   _formFetcher = std::move(formFetcher);
-  _formFetcherConsumer =
-      std::make_unique<FormFetcherConsumerBridge>(self, _formFetcher.get());
+  if (_formFetcher) {
+    _formFetcherConsumer =
+        std::make_unique<FormFetcherConsumerBridge>(self, _formFetcher.get());
+  }
 }
 
 // Returns the shown origin for `credential` if it is a grouped match requiring
@@ -720,6 +819,9 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
 
 - (void)didTapUsernameChipForCredential:(ManualFillCredential*)credential {
   CHECK(credential);
+  if (![self canInjectCredentialsForActiveFrame]) {
+    return;
+  }
   base::RecordAction(
       base::UserMetricsAction("ManualFallback_Password_SelectUsername"));
   [self.delegate manualFillCredentialsMediatorWillInjectContent:self];
@@ -727,19 +829,31 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
                              passwordField:NO
                              requiresHTTPS:NO
                            jumpToNextField:YES
-                         requiresSameFrame:YES];
+                         requiresSameFrame:[self isFromAllPasswordsContext]];
 }
 
 - (void)didTapPasswordChipForCredential:(ManualFillCredential*)credential {
   CHECK(credential);
+  if (![self canInjectCredentialsForActiveFrame]) {
+    return;
+  }
   id<ManualFillContentInjector> contentInjector = self.contentInjector;
   if (![contentInjector canUserInjectInPasswordField:YES requiresHTTPS:YES]) {
     return;
   }
+  BOOL fromAllPasswordsContext = [self isFromAllPasswordsContext];
+  const Origin targetOrigin = _origin;
+  const std::string targetFrameID = _frameID;
   __weak id<ManualFillContentInjector> weakInjector = contentInjector;
   ProceduralBlock fillPassword = ^{
     id<ManualFillContentInjector> strongInjector = weakInjector;
     if (!strongInjector) {
+      return;
+    }
+    if (!fromAllPasswordsContext &&
+        (![strongInjector activeWebFrameOrigin].IsSameOriginWith(
+             targetOrigin) ||
+         [strongInjector activeWebFrameID] != targetFrameID)) {
       return;
     }
     base::RecordAction(base::UserMetricsAction(
@@ -750,7 +864,7 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
                          passwordField:YES
                          requiresHTTPS:YES
                        jumpToNextField:YES
-                     requiresSameFrame:YES];
+                     requiresSameFrame:fromAllPasswordsContext];
   };
   if (NSString* passwordOrigin =
           [self groupedPasswordOriginForCredential:credential]) {
@@ -766,6 +880,9 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
                                     cellIndex:(NSInteger)cellIndex {
   CHECK(credential);
   CHECK_GE(cellIndex, 0);
+  if (![self canInjectCredentialsForActiveFrame]) {
+    return;
+  }
   id<ManualFillContentInjector> contentInjector = self.contentInjector;
   NSString* passwordOrigin =
       [self groupedPasswordOriginForCredential:credential];
@@ -776,17 +893,25 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
     return;
   }
   BOOL fromAllPasswordsContext = [self isFromAllPasswordsContext];
+  const Origin targetOrigin = _origin;
+  const std::string targetFrameID = _frameID;
   __weak id<ManualFillContentInjector> weakInjector = contentInjector;
   ProceduralBlock autofillForm = ^{
     id<ManualFillContentInjector> strongInjector = weakInjector;
     if (!strongInjector) {
       return;
     }
+    if (!fromAllPasswordsContext &&
+        (![strongInjector activeWebFrameOrigin].IsSameOriginWith(
+             targetOrigin) ||
+         [strongInjector activeWebFrameID] != targetFrameID)) {
+      return;
+    }
     LogAutofillFormButtonTappedMetrics(
         fromAllPasswordsContext, credential.isBackupCredential, cellIndex);
     [strongInjector autofillFormWithCredential:credential
                                   shouldReauth:!fromAllPasswordsContext
-                             requiresSameFrame:YES];
+                             requiresSameFrame:fromAllPasswordsContext];
   };
   if (passwordOrigin) {
     [self.navigator showGroupedPasswordConfirmationForOrigin:passwordOrigin
@@ -818,18 +943,59 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
   DCHECK_EQ(_webState, webState);
   CHECK(frame);
 
-  if (IsConditionalPasskeyLoginEnabled()) {
-    webauthn::IOSWebAuthnCredentialsDelegate* delegate =
-        webauthn::IOSWebAuthnCredentialsDelegateFactory::GetFactory(webState)
-            ->GetDelegateForFrameId(frame->GetFrameId());
-    _webAuthnDelegate = delegate ? delegate->AsWeakPtr() : nullptr;
+  // Ignore untrusted synthetic focus events so page scripts cannot alter which
+  // frame's credentials are displayed.
+  if (params.type != autofill::FormActivityParams::ActivityType::kFocus ||
+      !params.has_user_gesture) {
+    return;
   }
-  if (_activeFieldIsObfuscated !=
-      (params.field_type ==
-       autofill::FormActivityParams::FieldType::kObfuscated)) {
-    _activeFieldIsObfuscated =
-        params.field_type ==
-        autofill::FormActivityParams::FieldType::kObfuscated;
+
+  // All Passwords stays pinned to the frame confirmed by the user.
+  if ([self isFromAllPasswordsContext]) {
+    return;
+  }
+
+  const Origin frameOrigin = frame->GetSecurityOrigin();
+  const std::string frameID = frame->GetFrameId();
+  const BOOL isFieldObfuscated =
+      params.field_type == autofill::FormActivityParams::FieldType::kObfuscated;
+  const BOOL originChanged =
+      frameOrigin.opaque()
+          ? !_origin.opaque()
+          : (!frameOrigin.IsSameOriginWith(_origin) || _frameID.empty());
+  if (originChanged) {
+    _origin = frameOrigin;
+    _frameID = frameID;
+    _activeFieldIsObfuscated = isFieldObfuscated;
+    _credentials.clear();
+    self.credentialsWereFetched = NO;
+    [self setFormFetcher:nullptr];
+    [self fetchPasswordsForOrigin];
+    if (!self.credentialsWereFetched) {
+      _hasPresentedPasskeys = NO;
+      [self.consumer clearCredentials];
+      [self postActionsToConsumer];
+    }
+    return;
+  }
+
+  // Passwords are fetched per origin, so focusing another same-origin frame
+  // only retargets `_frameID` and its passkey delegate.
+  if (_frameID != frameID) {
+    const BOOL hadPasskeys = _hasPresentedPasskeys;
+    _frameID = frameID;
+    _webAuthnDelegate = [self webAuthnDelegateForTargetFrame];
+    const BOOL hasPasskeys = _webAuthnDelegate &&
+                             _webAuthnDelegate->GetPasskeys().has_value() &&
+                             !_webAuthnDelegate->GetPasskeys().value()->empty();
+    if (self.credentialsWereFetched && (hadPasskeys || hasPasskeys)) {
+      [self postCredentialsToConsumer];
+    }
+    [self subscribeToPasskeysReadyIfNeeded];
+  }
+
+  if (_activeFieldIsObfuscated != isFieldObfuscated) {
+    _activeFieldIsObfuscated = isFieldObfuscated;
     [self postActionsToConsumer];
   }
 }

@@ -7,10 +7,13 @@
 
 #import <UIKit/UIKit.h>
 
+#import <string>
+
 #import "base/memory/scoped_refptr.h"
 #import "components/password_manager/core/browser/password_store/password_store_interface.h"
 #import "ios/chrome/browser/autofill/manual_fill/ui/manual_fill_password_cell_mutator.h"
 #import "ios/chrome/browser/shared/ui/table_view/table_view_favicon_data_source.h"
+#import "url/origin.h"
 
 @protocol ManualFillContentInjector;
 @class ManualFillCredentialsMediator;
@@ -35,7 +38,6 @@ class PasskeyModel;
 }  // namespace webauthn
 
 class FaviconLoader;
-class GURL;
 
 // Delegate for the credentials mediator.
 @protocol ManualFillCredentialsMediatorDelegate <NSObject>
@@ -81,11 +83,13 @@ class GURL;
 // then no manual filling actions will be shown. In this case,
 // `profilePasswordStore` and `accountPasswordStore` can be set to `nil`. Note:
 // A valid `profilePasswordStore` is required to create a
-// PasswordCounterObserver.
+// PasswordCounterObserver. `origin` and `frameID` identify the web frame that
+// credentials are fetched for and injected into.
 - (instancetype)initWithFaviconLoader:(FaviconLoader*)faviconLoader
                              webState:(web::WebState*)webState
                           syncService:(syncer::SyncService*)syncService
-                                  URL:(const GURL&)URL
+                               origin:(url::Origin)origin
+                              frameID:(std::string)frameID
              invokedOnObfuscatedField:(BOOL)invokedOnObfuscatedField
                  profilePasswordStore:
                      (scoped_refptr<password_manager::PasswordStoreInterface>)

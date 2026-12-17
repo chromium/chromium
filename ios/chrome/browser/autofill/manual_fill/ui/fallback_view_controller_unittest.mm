@@ -202,6 +202,60 @@ TEST_F(FallbackViewControllerTest, CheckNoDataItemsMessageWhenNoActions) {
   EXPECT_EQ(GetHeaderItemType(/*section=*/0), ItemTypeSampleOne);
 }
 
+// Tests that the "no data items to show" message is inserted above the actions
+// section (and below the optional header section) when transitioning from
+// populated or cleared states while actions are already present.
+TEST_F(FallbackViewControllerTest, NoDataItemsMessageInsertedAboveActions) {
+  FallbackViewController* fallback_view_controller =
+      GetFallbackViewController();
+
+  TableViewItem* data_item =
+      [[TableViewItem alloc] initWithType:ItemTypeSampleOne];
+  TableViewItem* action_item =
+      [[TableViewItem alloc] initWithType:ItemTypeSampleThree];
+  TableViewTextHeaderFooterItem* empty_header =
+      [[TableViewTextHeaderFooterItem alloc] initWithType:ItemTypeSampleTwo];
+
+  // Populate data and actions first so `ActionsSectionIdentifier` already
+  // exists in the model.
+  [fallback_view_controller presentDataItems:@[ data_item ]];
+  [fallback_view_controller presentActionItems:@[ action_item ]];
+  ASSERT_EQ(NumberOfSections(), 2);
+
+  // Transitioning to empty must insert `NoDataItemsSectionIdentifier` above
+  // `ActionsSectionIdentifier`.
+  fallback_view_controller.noRegularDataItemsToShowHeaderItem = empty_header;
+  [fallback_view_controller presentDataItems:@[]];
+
+  ASSERT_EQ(NumberOfSections(), 2);
+  EXPECT_EQ(NumberOfItemsInSection(0), 0);
+  EXPECT_EQ(GetHeaderItemType(/*section=*/0), ItemTypeSampleTwo);
+  EXPECT_EQ(NumberOfItemsInSection(1), 1);
+  EXPECT_EQ(GetTableViewItemType(/*section=*/1, /*item=*/0),
+            ItemTypeSampleThree);
+
+  // With a header section present, clearing and re-showing the empty state must
+  // insert `NoDataItemsSectionIdentifier` between the header and actions.
+  TableViewHeaderFooterItem* top_header =
+      [[TableViewHeaderFooterItem alloc] initWithType:ItemTypeSampleFour];
+  [fallback_view_controller presentHeaderItem:top_header];
+  fallback_view_controller.noRegularDataItemsToShowHeaderItem = nil;
+  [fallback_view_controller presentDataItems:@[]];
+  ASSERT_EQ(NumberOfSections(), 2);
+
+  fallback_view_controller.noRegularDataItemsToShowHeaderItem = empty_header;
+  [fallback_view_controller presentDataItems:@[]];
+
+  ASSERT_EQ(NumberOfSections(), 3);
+  EXPECT_EQ(NumberOfItemsInSection(0), 0);
+  EXPECT_EQ(GetHeaderItemType(/*section=*/0), ItemTypeSampleFour);
+  EXPECT_EQ(NumberOfItemsInSection(1), 0);
+  EXPECT_EQ(GetHeaderItemType(/*section=*/1), ItemTypeSampleTwo);
+  EXPECT_EQ(NumberOfItemsInSection(2), 1);
+  EXPECT_EQ(GetTableViewItemType(/*section=*/2, /*item=*/0),
+            ItemTypeSampleThree);
+}
+
 // Tests that an unpresented `FallbackViewController` does not query
 // `modalPresentationStyle` or set a popover `preferredContentSize`.
 TEST_F(FallbackViewControllerTest,

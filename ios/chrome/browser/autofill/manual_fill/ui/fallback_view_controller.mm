@@ -464,7 +464,14 @@ bool ShouldResizeViewForPopover(UIViewController* view_controller) {
   }
 
   if (needsEmptyStateHeader) {
-    [self.tableViewModel addSectionWithIdentifier:NoDataItemsSectionIdentifier];
+    NSInteger sectionIndex =
+        [self.tableViewModel
+            hasSectionForSectionIdentifier:HeaderSectionIdentifier]
+            ? 1
+            : 0;
+    [self.tableViewModel
+        insertSectionWithIdentifier:NoDataItemsSectionIdentifier
+                            atIndex:sectionIndex];
     [self.tableViewModel setHeader:self.noRegularDataItemsToShowHeaderItem
           forSectionWithIdentifier:NoDataItemsSectionIdentifier];
   } else {
