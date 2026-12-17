@@ -8,6 +8,8 @@ import("//third_party/jni_zero/jni_zero.gni")
 android_library("java") {
   sources = [
     "java/src/org/chromium/chrome/browser/ttc/TtcAudioPipeWriter.java",
+    "java/src/org/chromium/chrome/browser/ttc/TtcCaptionsScrollView.java",
+    "java/src/org/chromium/chrome/browser/ttc/TtcCaptionsView.java",
     "java/src/org/chromium/chrome/browser/ttc/TtcFreDialog.java",
     "java/src/org/chromium/chrome/browser/ttc/TtcKeyedService.java",
     "java/src/org/chromium/chrome/browser/ttc/TtcKeyedServiceFactory.java",
@@ -82,9 +84,11 @@ android_resources("java_resources") {
   sources = [
     "java/res/color/ttc_voice_plate_mute_background_color.xml",
     "java/res/color/ttc_voice_plate_mute_icon_color.xml",
+    "java/res/drawable/ttc_captions_background.xml",
     "java/res/drawable/ttc_keycap_background.xml",
     "java/res/drawable/ttc_session_pill_background.xml",
     "java/res/drawable/ttc_voice_plate_pause_background.xml",
+    "java/res/layout/ttc_captions.xml",
     "java/res/layout/ttc_fre_dialog.xml",
     "java/res/layout/ttc_session_pill.xml",
     "java/res/layout/ttc_shortcut_preference_widget.xml",
@@ -145,6 +149,7 @@ android_library("settings_java") {
 robolectric_library("junit") {
   sources = [
     "java/src/org/chromium/chrome/browser/ttc/TtcAudioPipeWriterTest.java",
+    "java/src/org/chromium/chrome/browser/ttc/TtcCaptionsViewTest.java",
     "java/src/org/chromium/chrome/browser/ttc/TtcKeyedServiceTest.java",
     "java/src/org/chromium/chrome/browser/ttc/TtcPointerMarkTest.java",
     "java/src/org/chromium/chrome/browser/ttc/TtcSessionCoordinatorTest.java",

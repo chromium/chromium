@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+Copyright 2026 The Chromium Authors
+Use of this source code is governed by a BSD-style license that can be
+found in the LICENSE file.
+-->
+
+<!-- The TTC captions on large screens: what the user said and the model's
+     reply, centered at the bottom of the content area. Not a live region,
+     since the model's replies are already spoken aloud, but the lines stay
+     readable by accessibility services; only their container isn't exposed.
+     -->
+<org.chromium.chrome.browser.ttc.TtcCaptionsScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_gravity="bottom|center_horizontal"
+    android:layout_marginHorizontal="@dimen/ttc_captions_margin_horizontal"
+    android:layout_marginBottom="@dimen/ttc_captions_margin_bottom"
+    android:background="@drawable/ttc_captions_background"
+    android:importantForAccessibility="no"
+    android:scrollbars="none"
+    android:visibility="gone">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/ttc_captions_padding_horizontal"
+        android:paddingVertical="@dimen/ttc_captions_padding_vertical">
+
+        <TextView
+            android:id="@+id/ttc_captions_user"
+            style="@style/TtcCaptionText" />
+
+        <TextView
+            android:id="@+id/ttc_captions_model"
+            style="@style/TtcCaptionText"
+            android:layout_marginTop="@dimen/ttc_captions_line_spacing" />
+    </LinearLayout>
+</org.chromium.chrome.browser.ttc.TtcCaptionsScrollView>

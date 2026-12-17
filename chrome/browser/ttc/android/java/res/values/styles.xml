@@ -52,4 +52,15 @@ found in the LICENSE file.
             @style/TextAppearance.TextMedium.Primary
         </item>
     </style>
+
+    <!-- A line of the TTC captions. Light on dark in both day and night mode,
+         like closed captions on video. -->
+    <style name="TtcCaptionText">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textAppearance">
+            @style/TextAppearance.TextMedium.Primary.Baseline.Light
+        </item>
+        <item name="android:visibility">gone</item>
+    </style>
 </resources>

@@ -39,6 +39,16 @@ found in the LICENSE file.
     <dimen name="ttc_voice_plate_pause_padding_horizontal">16dp</dimen>
     <dimen name="ttc_voice_plate_pause_corner_radius">20dp</dimen>
 
+    <!-- Large-screen captions, centered at the bottom of the content area. -->
+    <dimen name="ttc_captions_max_width">580dp</dimen>
+    <dimen name="ttc_captions_max_height">120dp</dimen>
+    <dimen name="ttc_captions_corner_radius">8dp</dimen>
+    <dimen name="ttc_captions_margin_bottom">32dp</dimen>
+    <dimen name="ttc_captions_margin_horizontal">16dp</dimen>
+    <dimen name="ttc_captions_padding_horizontal">16dp</dimen>
+    <dimen name="ttc_captions_padding_vertical">12dp</dimen>
+    <dimen name="ttc_captions_line_spacing">8dp</dimen>
+
     <!-- The ring shown where the user is taken to be pointing. Big enough to
          see at a glance, small enough to leave what is pointed at visible
          inside it. The same size as on desktop, in

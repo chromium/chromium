@@ -8279,6 +8279,12 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
       <message name="IDS_TTC_VOICE_PLATE_SAVE_TRACE" desc="Accessibility label and tooltip of a debug-only button, shown to developers and dogfooders, that saves a trace of the session to a file, on the floating bar shown below the toolbar on large screens while the user talks to Chrome by voice." translateable="false">
         Save trace
       </message>
+      <message name="IDS_TTC_CAPTIONS_USER" desc="Line of the captions shown at the bottom of the page on large screens while the user talks to Chrome by voice, with what the user said." translateable="false">
+        You: <ph name="TRANSCRIPT">%1$s<ex>Hello!</ex></ph>
+      </message>
+      <message name="IDS_TTC_CAPTIONS_MODEL" desc="Line of the captions shown at the bottom of the page on large screens while the user talks to Chrome by voice, with Chrome's spoken reply. TTC is a placeholder name for the feature." translateable="false">
+        TTC: <ph name="TRANSCRIPT">%1$s<ex>Hey there! What can I help you with today?</ex></ph>
+      </message>
       <message name="IDS_TTC_VOICE_PLATE_MORE_OPTIONS" desc="Accessibility label and tooltip of the button that opens a menu of more options, on the floating bar shown below the toolbar on large screens while the user talks to Chrome by voice." translateable="false">
         More options
       </message>
