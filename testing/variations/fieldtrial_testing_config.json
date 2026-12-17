@@ -6994,6 +6994,22 @@
             ]
         }
     ],
+    "CriticalActionsHistoryAndroid": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled_20261217",
+                    "enable_features": [
+                        "CriticalActionHistory"
+                    ]
+                }
+            ]
+        }
+    ],
     "CrosBatterySaver": [
         {
             "platforms": [
