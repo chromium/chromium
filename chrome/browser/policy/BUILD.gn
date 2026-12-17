@@ -825,6 +825,7 @@ source_set("platform_browser_tests") {
 
   sources = [
     "policy_prefs_browsertest.cc",
+    "test/auto_open_policy_browsertest.cc",
     "test/browsing_history_policy_browsertest.cc",
     "test/dinosaur_easter_egg_policy_browsertest.cc",
     "test/file_system_write_ask_for_urls_policy_browsertest.cc",
@@ -843,6 +844,8 @@ source_set("platform_browser_tests") {
     "//chrome/browser:browser_process",
     "//chrome/browser/autocomplete",
     "//chrome/browser/content_settings:content_settings_factory",
+    "//chrome/browser/download",
+    "//chrome/browser/download:test_support",
     "//chrome/browser/media/webrtc",
     "//chrome/browser/performance_manager",
     "//chrome/browser/policy",
@@ -857,6 +860,7 @@ source_set("platform_browser_tests") {
     "//chrome/test/base:chrome_test_utils",
     "//components/content_settings/core/browser",
     "//components/content_settings/core/common",
+    "//components/download/public/common:public",
     "//components/enterprise:test_support",
     "//components/omnibox/browser",
     "//components/performance_manager",

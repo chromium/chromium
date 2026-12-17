@@ -5,7 +5,8 @@
       "mac",
       "linux",
       "chromeos",
-      "fuchsia"
+      "fuchsia",
+      "android"
     ],
     "simple_policy_pref_mapping_test": {
       "pref_name": "download.allowed_urls_for_open_by_policy",
