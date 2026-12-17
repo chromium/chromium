@@ -343,6 +343,7 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
   [self setupSearchUI];
   [self setupTopToolbar];
   [self setupBottomToolbar];
+  [self configureViewControllerForCurrentSizeClassesAndPage];
 
   [self updateToolbarEdgeEffects];
 
@@ -549,6 +550,9 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
   self.viewVisible = YES;
   [self.topToolbar.pageControl setSelectedPage:self.currentPage animated:NO];
   [self configureViewControllerForCurrentSizeClassesAndPage];
+  // Ensure grid content insets reflect the updated configuration before child
+  // grids scroll the selected tab into view on first appearance.
+  [self updateGridViewContentInsets];
   [self broadcastIncognitoContentVisibility];
 
   [self.incognitoTabsViewController contentWillAppearAnimated:animated];
@@ -711,6 +715,7 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
 
 // Updates elements in response to trait collection changes.
 - (void)handleTraitChanges {
+  [self configureViewControllerForCurrentSizeClassesAndPage];
   [self updateConstraintsOnTraitChange];
   [self updateToolbarEdgeEffects];
   UpdateVerticalBarConfiguration(self);

@@ -25,6 +25,7 @@
 #import "ios/chrome/browser/snapshots/model/snapshot_tab_helper.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_container_view_controller.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/incognito/incognito_grid_view_controller.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/regular/regular_grid_view_controller.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/pinned_tabs/pinned_tabs_constants.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/pinned_tabs/pinned_tabs_view_controller.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_constants.h"
@@ -1121,6 +1122,91 @@ TEST_F(TabGridViewControllerTest,
                                         animated:YES];
   EXPECT_TRUE(view_controller_.scrollViewAnimatingContentOffset);
   EXPECT_OCMOCK_VERIFY(strict_mutator);
+}
+
+// Tests that `contentWillAppearAnimated:` updates grid content insets for the
+// compact bottom toolbar before child grids run `contentWillAppearAnimated:`
+// and scroll the selected item into view.
+TEST_F(TabGridViewControllerTest,
+       ContentWillAppearUpdatesGridInsetsBeforeChildAppearance) {
+  ScopedKeyWindow scoped_key_window;
+  UIWindow* window = scoped_key_window.Get();
+  window.traitOverrides.horizontalSizeClass = UIUserInterfaceSizeClassCompact;
+  window.traitOverrides.verticalSizeClass = UIUserInterfaceSizeClassRegular;
+
+  RegularGridViewController* regular_grid =
+      [[RegularGridViewController alloc] init];
+  IncognitoGridViewController* incognito_grid =
+      [[IncognitoGridViewController alloc] init];
+  view_controller_.regularTabsViewController = regular_grid;
+  view_controller_.incognitoTabsViewController = incognito_grid;
+
+  window.rootViewController = view_controller_;
+  view_controller_.bottomToolbar.mode = TabGridMode::kSelection;
+  [view_controller_ setMode:TabGridMode::kSelection];
+  [window layoutIfNeeded];
+  [window updateTraitsIfNeeded];
+  [view_controller_.view updateTraitsIfNeeded];
+  [view_controller_.view layoutIfNeeded];
+
+  CGFloat bottom_toolbar_height =
+      view_controller_.bottomToolbar.intrinsicContentSize.height;
+  ASSERT_GT(bottom_toolbar_height, 0);
+
+  // Seed stale bottom insets immediately before parent appearance so the test
+  // verifies `contentWillAppearAnimated:` refreshes them before child grids
+  // scroll the selected item into view.
+  regular_grid.contentInsets = UIEdgeInsetsZero;
+  incognito_grid.contentInsets = UIEdgeInsetsZero;
+
+  __block CGFloat regular_bottom_inset_at_appear = -1;
+  __block CGFloat incognito_bottom_inset_at_appear = -1;
+  id mock_regular_grid = OCMPartialMock(regular_grid);
+  id mock_incognito_grid = OCMPartialMock(incognito_grid);
+  OCMStub([mock_regular_grid contentWillAppearAnimated:NO])
+      .andDo(^(NSInvocation*) {
+        regular_bottom_inset_at_appear = regular_grid.contentInsets.bottom;
+      });
+  OCMStub([mock_incognito_grid contentWillAppearAnimated:NO])
+      .andDo(^(NSInvocation*) {
+        incognito_bottom_inset_at_appear = incognito_grid.contentInsets.bottom;
+      });
+
+  [view_controller_ contentWillAppearAnimated:NO];
+
+  CGFloat expected_compact_bottom_inset =
+      bottom_toolbar_height + view_controller_.view.safeAreaInsets.bottom;
+  CGFloat expected_regular_bottom_inset = expected_compact_bottom_inset;
+  if (IsPinnedTabsEnabled() &&
+      view_controller_.pinnedTabsViewController.visible) {
+    expected_regular_bottom_inset +=
+        view_controller_.pinnedTabsViewController.view.bounds.size.height +
+        kPinnedViewBottomPadding;
+  }
+  EXPECT_DOUBLE_EQ(regular_bottom_inset_at_appear,
+                   expected_regular_bottom_inset);
+  EXPECT_DOUBLE_EQ(incognito_bottom_inset_at_appear,
+                   expected_compact_bottom_inset);
+
+  // Switch to regular horizontal size class (floating-button layout) and
+  // verify a stale compact bottom inset is cleared back to the safe area inset.
+  view_controller_.bottomToolbar.mode = TabGridMode::kNormal;
+  [view_controller_ setMode:TabGridMode::kNormal];
+  window.traitOverrides.horizontalSizeClass = UIUserInterfaceSizeClassRegular;
+  [window updateTraitsIfNeeded];
+  [view_controller_.view updateTraitsIfNeeded];
+  [view_controller_.view layoutIfNeeded];
+  incognito_grid.contentInsets =
+      UIEdgeInsetsMake(0, 0, expected_compact_bottom_inset, 0);
+  incognito_bottom_inset_at_appear = -1;
+
+  [view_controller_ contentWillAppearAnimated:NO];
+  EXPECT_DOUBLE_EQ(incognito_bottom_inset_at_appear,
+                   view_controller_.view.safeAreaInsets.bottom);
+
+  [mock_regular_grid stopMocking];
+  [mock_incognito_grid stopMocking];
+  window.rootViewController = nil;
 }
 
 }  // namespace
