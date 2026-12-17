@@ -2103,7 +2103,7 @@ v8::Local<v8::Value> ReadAnythingAppController::GetImageBitmap(
     // Create an array buffer with the image bytes.
     v8::Local<v8::ArrayBuffer> buffer = v8::ArrayBuffer::New(isolate, size);
     // Copy the memory in.
-    if (!bitmap.readPixels(rgba_info, buffer->GetBackingStore()->Data(),
+    if (!bitmap.readPixels(rgba_info, buffer->MutableByteSpan()->data(),
                            rgba_info.minRowBytes(), 0, 0)) {
       return v8::Undefined(isolate);
     }

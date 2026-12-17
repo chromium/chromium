@@ -14,7 +14,6 @@
 #include "base/test/scoped_feature_list.h"
 #include "components/sync/base/features.h"
 #include "components/sync_tab_context/http_rpc_constants.h"
-#include "gin/array_buffer.h"
 #include "gin/test/v8_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
@@ -109,7 +108,7 @@ TEST_F(TabContextDecryptionTokenExtensionTest, CreateTokenValue) {
   ASSERT_TRUE(buffer_val->IsArrayBuffer());
   v8::Local<v8::ArrayBuffer> buffer = buffer_val.As<v8::ArrayBuffer>();
   EXPECT_EQ(kSecret.size(), buffer->ByteLength());
-  EXPECT_EQ(kSecret, base::as_string_view(gin::ArrayBuffer(buffer).span()));
+  EXPECT_EQ(kSecret, base::as_string_view(base::span(buffer->ByteSpan())));
 }
 
 }  // namespace

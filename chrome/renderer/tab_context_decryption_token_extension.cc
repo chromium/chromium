@@ -15,7 +15,6 @@
 #include "content/public/common/isolated_world_ids.h"
 #include "content/public/renderer/chrome_object_extensions_utils.h"
 #include "content/public/renderer/render_frame.h"
-#include "gin/array_buffer.h"
 #include "gin/function_template.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
 #include "third_party/blink/public/platform/platform.h"
@@ -69,7 +68,7 @@ v8::Local<v8::Value> TabContextDecryptionTokenExtension::CreateTokenValue(
   }
   v8::Local<v8::ArrayBuffer> array_buffer =
       v8::ArrayBuffer::New(isolate, token_bytes->size());
-  gin::ArrayBuffer(array_buffer).span().copy_from(base::span(*token_bytes));
+  base::span(array_buffer->MutableByteSpan().value()).copy_from(*token_bytes);
   return array_buffer;
 }
 

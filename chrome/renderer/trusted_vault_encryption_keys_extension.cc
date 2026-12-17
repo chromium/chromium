@@ -8,7 +8,7 @@
 #include <utility>
 #include <vector>
 
-#include "base/compiler_specific.h"
+#include "base/containers/to_vector.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/logging.h"
@@ -46,11 +46,7 @@ namespace {
 // key and provided by the web via a Javascript ArrayBuffer.
 std::vector<uint8_t> ArrayBufferAsBytes(
     const v8::Local<v8::ArrayBuffer>& array_buffer) {
-  auto backing_store = array_buffer->GetBackingStore();
-  const uint8_t* start =
-      reinterpret_cast<const uint8_t*>(backing_store->Data());
-  const size_t length = backing_store->ByteLength();
-  return std::vector<uint8_t>(start, UNSAFE_TODO(start + length));
+  return base::ToVector(array_buffer->ByteSpan());
 }
 
 #if !BUILDFLAG(IS_ANDROID)
