@@ -26,6 +26,11 @@ namespace blink {
 
 MODULES_EXPORT BASE_DECLARE_FEATURE(kBreakoutBoxInsertVideoCaptureTimestamp);
 
+// Kill switch for clamping VideoFrame capture and reference times with the
+// dedicated media TimeClamper instead of a per-source TimeClamper.
+MODULES_EXPORT BASE_DECLARE_FEATURE(
+    kBreakoutBoxFrameQueueDedicatedMediaTimestampClamper);
+
 template <typename NativeFrameType>
 class FrameQueueUnderlyingSource : public UnderlyingSourceBase {
  public:

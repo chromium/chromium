@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/modules/breakout_box/frame_queue_underlying_source.h"
 
 #include <algorithm>
+#include <optional>
 
 #include "base/feature_list.h"
 #include "base/task/bind_post_task.h"
@@ -12,11 +13,13 @@
 #include "base/threading/platform_thread.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
+#include "media/base/video_frame_metadata.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/streams/readable_stream_default_controller_with_script_scope.h"
 #include "third_party/blink/renderer/core/timing/time_clamper.h"
+#include "third_party/blink/renderer/modules/mediastream/media_timestamp_clamper.h"
 #include "third_party/blink/renderer/modules/webcodecs/audio_data.h"
 #include "third_party/blink/renderer/modules/webcodecs/video_frame.h"
 #include "third_party/blink/renderer/modules/webcodecs/video_frame_monitor.h"
@@ -34,6 +37,12 @@ BASE_FEATURE(kBreakoutBoxPreferCaptureTimestampInVideoFrames,
 
 BASE_FEATURE(kBreakoutBoxInsertVideoCaptureTimestamp,
              base::FEATURE_DISABLED_BY_DEFAULT);
+
+// VideoFrame capture and reference times can be page-controlled, so they use
+// the dedicated media clamper, shared by all sources, like media timestamps
+// elsewhere.
+BASE_FEATURE(kBreakoutBoxFrameQueueDedicatedMediaTimestampClamper,
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 namespace {
 
@@ -690,12 +699,20 @@ FrameQueueUnderlyingSource<scoped_refptr<media::VideoFrame>>::MakeBlinkFrame(
   auto timestamp = media_frame->timestamp();
   if (base::FeatureList::IsEnabled(
           kBreakoutBoxPreferCaptureTimestampInVideoFrames)) {
-    if (auto cbt = media_frame->metadata().capture_begin_time) {
-      timestamp = time_clamper_.ClampTimeResolution(
-          *cbt - base::TimeTicks(), ec->CrossOriginIsolatedCapability());
-    } else if (auto rt = media_frame->metadata().reference_time) {
-      timestamp = time_clamper_.ClampTimeResolution(
-          *rt - base::TimeTicks(), ec->CrossOriginIsolatedCapability());
+    const media::VideoFrameMetadata& metadata = media_frame->metadata();
+    const std::optional<base::TimeTicks> frame_time =
+        metadata.capture_begin_time ? metadata.capture_begin_time
+                                    : metadata.reference_time;
+    if (frame_time) {
+      const base::TimeDelta time = *frame_time - base::TimeTicks();
+      if (base::FeatureList::IsEnabled(
+              kBreakoutBoxFrameQueueDedicatedMediaTimestampClamper)) {
+        timestamp = ClampMediaTimeResolutionAsTimeDelta(
+            time, ec->CrossOriginIsolatedCapability());
+      } else {
+        timestamp = time_clamper_.ClampTimeResolution(
+            time, ec->CrossOriginIsolatedCapability());
+      }
     }
   }
 

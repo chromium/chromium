@@ -11,6 +11,7 @@
 #include "base/run_loop.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "media/base/video_frame_metadata.h"
 #include "media/capture/video/video_capture_buffer_pool_util.h"
@@ -25,11 +26,14 @@
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/streams/readable_stream.h"
 #include "third_party/blink/renderer/core/streams/readable_stream_default_controller_with_script_scope.h"
+#include "third_party/blink/renderer/core/timing/time_clamper.h"
+#include "third_party/blink/renderer/modules/breakout_box/frame_queue_underlying_source.h"
 #include "third_party/blink/renderer/modules/breakout_box/pushable_media_stream_video_source.h"
 #include "third_party/blink/renderer/modules/breakout_box/stream_test_utils.h"
 #include "third_party/blink/renderer/modules/mediastream/media_stream_track.h"
 #include "third_party/blink/renderer/modules/mediastream/media_stream_track_impl.h"
 #include "third_party/blink/renderer/modules/mediastream/media_stream_video_track.h"
+#include "third_party/blink/renderer/modules/mediastream/media_timestamp_clamper.h"
 #include "third_party/blink/renderer/modules/mediastream/mock_media_stream_video_sink.h"
 #include "third_party/blink/renderer/modules/webcodecs/video_frame.h"
 #include "third_party/blink/renderer/modules/webcodecs/video_frame_monitor.h"
@@ -96,6 +100,20 @@ class MediaStreamVideoTrackUnderlyingSourceTest : public testing::Test {
     return CreateSource(script_state, track, 1u);
   }
 
+  // Creates a track and a source for it, and returns a reader for the source's
+  // stream.
+  ReadableStreamDefaultReader* CreateSourceReader(
+      ScriptState* script_state,
+      MediaStreamTrack*& track,
+      MediaStreamVideoTrackUnderlyingSource*& source) {
+    track = CreateTrack(ExecutionContext::From(script_state));
+    source = CreateSource(script_state, track);
+    auto* stream = ReadableStream::CreateWithCountQueueingStrategy(script_state,
+                                                                   source, 0);
+    NonThrowableExceptionState exception_state;
+    return stream->GetDefaultReaderForTesting(script_state, exception_state);
+  }
+
  protected:
   void RunIOUntilIdle() const {
     // Make sure that tasks on IO thread are completed before moving on.
@@ -120,6 +138,19 @@ class MediaStreamVideoTrackUnderlyingSourceTest : public testing::Test {
       frame->set_timestamp(*timestamp);
     }
     PushFrame(std::move(frame));
+  }
+
+  // Pushes a frame with `capture_time` as its capture begin time and returns
+  // the timestamp of the VideoFrame read from `reader`.
+  int64_t PushFrameAndReadTimestamp(const V8TestingScope& v8_scope,
+                                    ReadableStreamDefaultReader* reader,
+                                    base::TimeDelta capture_time) {
+    scoped_refptr<media::VideoFrame> video_frame =
+        media::VideoFrame::CreateBlackFrame(gfx::Size(10, 10));
+    video_frame->metadata().capture_begin_time =
+        base::TimeTicks() + capture_time;
+    PushFrame(std::move(video_frame), base::TimeTicks::Now());
+    return ReadObjectFromStream<VideoFrame>(v8_scope, reader)->timestamp();
   }
 
   static MediaStreamSource* CreateDevicePushableSource(
@@ -791,15 +822,10 @@ TEST_F(MediaStreamVideoTrackUnderlyingSourceTest,
   ASSERT_NE(kTimestamp, kCaptureTimestamp);
 
   V8TestingScope v8_scope;
-  ScriptState* script_state = v8_scope.GetScriptState();
-  auto* track = CreateTrack(v8_scope.GetExecutionContext());
-  auto* source = CreateSource(script_state, track);
-  auto* stream =
-      ReadableStream::CreateWithCountQueueingStrategy(script_state, source, 0);
-
-  NonThrowableExceptionState exception_state;
-  auto* reader =
-      stream->GetDefaultReaderForTesting(script_state, exception_state);
+  MediaStreamTrack* track = nullptr;
+  MediaStreamVideoTrackUnderlyingSource* source = nullptr;
+  ReadableStreamDefaultReader* reader =
+      CreateSourceReader(v8_scope.GetScriptState(), track, source);
 
   // Create and push a video frame with a capture and reference timestamp
   scoped_refptr<media::VideoFrame> video_frame =
@@ -863,15 +889,10 @@ TEST_F(MediaStreamVideoTrackUnderlyingSourceTest,
 TEST_F(MediaStreamVideoTrackUnderlyingSourceTest,
        VideoFrameTimestampIsClamped) {
   V8TestingScope v8_scope;
-  ScriptState* script_state = v8_scope.GetScriptState();
-  auto* track = CreateTrack(v8_scope.GetExecutionContext());
-  auto* source = CreateSource(script_state, track);
-  auto* stream =
-      ReadableStream::CreateWithCountQueueingStrategy(script_state, source, 0);
-
-  NonThrowableExceptionState exception_state;
-  auto* reader =
-      stream->GetDefaultReaderForTesting(script_state, exception_state);
+  MediaStreamTrack* track = nullptr;
+  MediaStreamVideoTrackUnderlyingSource* source = nullptr;
+  ReadableStreamDefaultReader* reader =
+      CreateSourceReader(v8_scope.GetScriptState(), track, source);
 
   // Use timestamps that are not multiples of the coarse resolution (100us).
   const base::TimeDelta kUnclampedTimestamp1 = base::Microseconds(123456);
@@ -922,6 +943,74 @@ TEST_F(MediaStreamVideoTrackUnderlyingSourceTest,
   // It should be close to kUnclampedTimestamp3, not kUnclampedTimestamp4.
   EXPECT_GT(kUnclampedTimestamp4.InMicroseconds() - exposed_timestamp3,
             resolution * 2);
+
+  source->Close();
+  track->stopTrack(v8_scope.GetExecutionContext());
+}
+
+TEST_F(MediaStreamVideoTrackUnderlyingSourceTest,
+       VideoFrameTimestampUsesDedicatedMediaClamper) {
+  V8TestingScope v8_scope;
+  MediaStreamTrack* track = nullptr;
+  MediaStreamVideoTrackUnderlyingSource* source = nullptr;
+  ReadableStreamDefaultReader* reader =
+      CreateSourceReader(v8_scope.GetScriptState(), track, source);
+  ASSERT_FALSE(v8_scope.GetExecutionContext()->CrossOriginIsolatedCapability());
+
+  // Checks that the dedicated media clamper is used instead of a per-source
+  // TimeClamper. Each TimeClamper derives a pseudorandom rounding threshold per
+  // 100 us bucket from its own secret, so for a value in the middle of a bucket
+  // two clampers round in opposite directions with probability 1/2. With a
+  // different clamper, all 64 buckets below would match only with probability
+  // 2^-64.
+  constexpr base::TimeDelta kResolution =
+      base::Microseconds(TimeClamper::kCoarseResolutionMicroseconds);
+  for (int i = 0; i < 64; ++i) {
+    const base::TimeDelta capture_time =
+        base::Seconds(10) + i * kResolution + kResolution / 2;
+    EXPECT_EQ(PushFrameAndReadTimestamp(v8_scope, reader, capture_time),
+              ClampMediaTimeResolutionAsTimeDelta(
+                  capture_time, /*cross_origin_isolated_capability=*/false)
+                  .InMicroseconds());
+  }
+
+  source->Close();
+  track->stopTrack(v8_scope.GetExecutionContext());
+}
+
+TEST_F(MediaStreamVideoTrackUnderlyingSourceTest,
+       VideoFrameTimestampUsesPerSourceClamperWhenDedicatedClamperDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      kBreakoutBoxFrameQueueDedicatedMediaTimestampClamper);
+  V8TestingScope v8_scope;
+  MediaStreamTrack* track = nullptr;
+  MediaStreamVideoTrackUnderlyingSource* source = nullptr;
+  ReadableStreamDefaultReader* reader =
+      CreateSourceReader(v8_scope.GetScriptState(), track, source);
+  ASSERT_FALSE(v8_scope.GetExecutionContext()->CrossOriginIsolatedCapability());
+
+  // With the flag disabled, timestamps are still clamped, but with the
+  // per-source TimeClamper, so at least one of the 64 mid-bucket values below
+  // differs from the dedicated media clamper (see
+  // VideoFrameTimestampUsesDedicatedMediaClamper).
+  constexpr base::TimeDelta kResolution =
+      base::Microseconds(TimeClamper::kCoarseResolutionMicroseconds);
+  int diff_count = 0;
+  for (int i = 0; i < 64; ++i) {
+    const base::TimeDelta capture_time =
+        base::Seconds(10) + i * kResolution + kResolution / 2;
+    const int64_t timestamp =
+        PushFrameAndReadTimestamp(v8_scope, reader, capture_time);
+    EXPECT_EQ(timestamp % kResolution.InMicroseconds(), 0);
+    if (timestamp !=
+        ClampMediaTimeResolutionAsTimeDelta(
+            capture_time, /*cross_origin_isolated_capability=*/false)
+            .InMicroseconds()) {
+      ++diff_count;
+    }
+  }
+  EXPECT_GT(diff_count, 0);
 
   source->Close();
   track->stopTrack(v8_scope.GetExecutionContext());
