@@ -75,6 +75,10 @@ class FakeRTCRtpSenderImpl : public blink::RTCRtpSenderPlatform {
       webrtc::TargetBitrateCallback bitrate_callback) override;
   webrtc::RTCErrorOr<std::unique_ptr<SframeEncryptorAdapter>>
   CreateSframeEncryptor(const webrtc::SframeEncryptorInit& init) override;
+  webrtc::RTCError SetSframeEncryptor(
+      webrtc::SframeMode mode,
+      webrtc::scoped_refptr<webrtc::SframeMediaEncryptorInterface> encryptor)
+      override;
   void GenerateKeyFrame(
       const String& rid,
       CrossThreadOnceFunction<void(Vector<String>)> on_layers_selected,

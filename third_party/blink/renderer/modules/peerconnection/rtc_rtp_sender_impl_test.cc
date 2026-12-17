@@ -55,6 +55,7 @@
 #include "third_party/webrtc/api/rtc_error.h"
 #include "third_party/webrtc/api/scoped_refptr.h"
 #include "third_party/webrtc/api/sframe/sframe_encryptor_interface.h"
+#include "third_party/webrtc/api/sframe/sframe_media_encryptor_interface.h"
 #include "third_party/webrtc/api/sframe/sframe_types.h"
 #include "third_party/webrtc/api/stats/rtc_stats_report.h"
 #include "third_party/webrtc/api/stats/rtcstats_objects.h"
@@ -373,6 +374,34 @@ TEST_F(RTCRtpSenderImplTest,
         run_loop.Quit();
       }));
   run_loop.Run();
+}
+
+TEST_F(RTCRtpSenderImplTest, SetSframeEncryptorForwardsToWebrtcSender) {
+  sender_ = CreateSender(/*component=*/nullptr);
+  RTCRtpSenderPlatform& platform_sender = *sender_;
+  webrtc::scoped_refptr<webrtc::SframeMediaEncryptorInterface> encryptor =
+      webrtc::make_ref_counted<FakeSframeEncryptor>();
+  EXPECT_CALL(*mock_webrtc_sender_,
+              SetSframeEncryptor(webrtc::SframeMode::kPerPacket, encryptor))
+      .WillOnce(Return(webrtc::RTCError::OK()));
+
+  EXPECT_TRUE(platform_sender
+                  .SetSframeEncryptor(webrtc::SframeMode::kPerPacket, encryptor)
+                  .ok());
+}
+
+TEST_F(RTCRtpSenderImplTest, SetSframeEncryptorPreservesNativeError) {
+  sender_ = CreateSender(/*component=*/nullptr);
+  RTCRtpSenderPlatform& platform_sender = *sender_;
+  EXPECT_CALL(*mock_webrtc_sender_, SetSframeEncryptor)
+      .WillOnce(Return(
+          webrtc::RTCError::InvalidModification("Sframe is not negotiated")));
+
+  webrtc::RTCError error = platform_sender.SetSframeEncryptor(
+      webrtc::SframeMode::kPerFrame,
+      webrtc::make_ref_counted<FakeSframeEncryptor>());
+  EXPECT_EQ(error.type(), webrtc::RTCErrorType::INVALID_MODIFICATION);
+  EXPECT_STREQ(error.message(), "Sframe is not negotiated");
 }
 
 TEST_F(RTCRtpSenderImplTest,

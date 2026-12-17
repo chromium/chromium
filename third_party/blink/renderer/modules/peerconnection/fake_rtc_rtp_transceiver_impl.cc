@@ -152,6 +152,12 @@ FakeRTCRtpSenderImpl::CreateSframeEncryptor(
   return webrtc::RTCError::UnsupportedOperation();
 }
 
+webrtc::RTCError FakeRTCRtpSenderImpl::SetSframeEncryptor(
+    webrtc::SframeMode mode,
+    webrtc::scoped_refptr<webrtc::SframeMediaEncryptorInterface> encryptor) {
+  return webrtc::RTCError::UnsupportedOperation();
+}
+
 void FakeRTCRtpSenderImpl::GenerateKeyFrame(
     const String& rid,
     CrossThreadOnceFunction<void(Vector<String>)> on_layers_selected,

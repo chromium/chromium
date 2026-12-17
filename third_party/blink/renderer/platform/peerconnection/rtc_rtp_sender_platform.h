@@ -22,6 +22,8 @@
 #include "third_party/webrtc/api/rtp_parameters.h"
 #include "third_party/webrtc/api/scoped_refptr.h"
 #include "third_party/webrtc/api/sframe/sframe_encryptor_interface.h"
+#include "third_party/webrtc/api/sframe/sframe_media_encryptor_interface.h"
+#include "third_party/webrtc/api/sframe/sframe_types.h"
 
 namespace blink {
 
@@ -82,6 +84,12 @@ class PLATFORM_EXPORT RTCRtpSenderPlatform {
   // if it could not be created.
   virtual webrtc::RTCErrorOr<std::unique_ptr<SframeEncryptorAdapter>>
   CreateSframeEncryptor(const webrtc::SframeEncryptorInit& init) = 0;
+  // Encrypts the media of this sender with `encryptor` in `mode`, in place of
+  // the encryptor set before, if any. `encryptor` must not be null.
+  virtual webrtc::RTCError SetSframeEncryptor(
+      webrtc::SframeMode mode,
+      webrtc::scoped_refptr<webrtc::SframeMediaEncryptorInterface>
+          encryptor) = 0;
 
   // Asynchronously selects active encoding layers matching `rid` (or all active
   // layers if `rid` is null) on the WebRTC signaling thread via

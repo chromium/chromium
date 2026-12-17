@@ -398,6 +398,14 @@ class RTCRtpSenderImpl::RTCRtpSenderInternal
             sframe_encryptor.value().get()));
   }
 
+  webrtc::RTCError SetSframeEncryptor(
+      webrtc::SframeMode mode,
+      webrtc::scoped_refptr<webrtc::SframeMediaEncryptorInterface> encryptor) {
+    CHECK(main_task_runner_->BelongsToCurrentThread());
+    CHECK(encryptor);
+    return webrtc_sender_->SetSframeEncryptor(mode, std::move(encryptor));
+  }
+
   RTCEncodedAudioStreamTransformer* GetEncodedAudioStreamTransformer() const {
     return encoded_audio_transformer_.get();
   }
@@ -770,6 +778,12 @@ webrtc::RTCErrorOr<std::unique_ptr<SframeEncryptorAdapter>>
 RTCRtpSenderImpl::CreateSframeEncryptor(
     const webrtc::SframeEncryptorInit& init) {
   return internal_->CreateSframeEncryptor(init);
+}
+
+webrtc::RTCError RTCRtpSenderImpl::SetSframeEncryptor(
+    webrtc::SframeMode mode,
+    webrtc::scoped_refptr<webrtc::SframeMediaEncryptorInterface> encryptor) {
+  return internal_->SetSframeEncryptor(mode, std::move(encryptor));
 }
 
 void RTCRtpSenderImpl::GenerateKeyFrame(

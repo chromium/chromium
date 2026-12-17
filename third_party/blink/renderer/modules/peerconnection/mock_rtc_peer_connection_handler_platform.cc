@@ -161,6 +161,13 @@ class DummyRTCRtpSenderPlatform : public RTCRtpSenderPlatform {
     return webrtc::RTCError::UnsupportedOperation();
   }
 
+  webrtc::RTCError SetSframeEncryptor(
+      webrtc::SframeMode mode,
+      webrtc::scoped_refptr<webrtc::SframeMediaEncryptorInterface> encryptor)
+      override {
+    return webrtc::RTCError::UnsupportedOperation();
+  }
+
   void GenerateKeyFrame(
       const String& rid,
       CrossThreadOnceFunction<void(Vector<String>)> on_layers_selected,
