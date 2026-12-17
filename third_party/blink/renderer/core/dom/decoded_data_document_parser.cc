@@ -109,18 +109,17 @@ void DecodedDataDocumentParser::MaybeEmitMetaCharsetTraceEvent() {
     return;
   }
 
+  const TextResourceDecoder::MetaCharsetDisposition disposition =
+      decoder_->GetMetaCharsetDisposition();
+  if (disposition == TextResourceDecoder::MetaCharsetDisposition::kUnknown) {
+    return;
+  }
+
+  meta_charset_trace_event_emitted_ = true;
+
   TRACE_EVENT_INSTANT(
       "devtools.timeline", "MetaCharsetCheck", "data",
       [&](perfetto::TracedValue ctx) {
-        const TextResourceDecoder::MetaCharsetDisposition disposition =
-            decoder_->GetMetaCharsetDisposition();
-        if (disposition ==
-            TextResourceDecoder::MetaCharsetDisposition::kUnknown) {
-          return;
-        }
-
-        meta_charset_trace_event_emitted_ = true;
-
         Document* document = GetDocument();
         LocalFrame* frame = document ? document->GetFrame() : nullptr;
 

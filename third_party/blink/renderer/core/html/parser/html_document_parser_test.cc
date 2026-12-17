@@ -79,12 +79,13 @@ class HTMLDocumentParserTest
     GetDocument().SetURL(KURL("https://example.test"));
   }
 
-  HTMLDocumentParser* CreateParser(HTMLDocument& document) {
+  HTMLDocumentParser* CreateParser(HTMLDocument& document,
+                                   const AtomicString& encoding = g_null_atom) {
     auto* parser =
         MakeGarbageCollected<HTMLDocumentParser>(document, GetParam(), nullptr);
     std::unique_ptr<TextResourceDecoder> decoder(
         BuildTextResourceDecoder(document.GetFrame(), document.Url(),
-                                 AtomicString("text/html"), g_null_atom));
+                                 AtomicString("text/html"), encoding));
     parser->SetDecoder(std::move(decoder));
     return parser;
   }
@@ -1133,6 +1134,57 @@ TEST_P(HTMLDocumentParserTest, AdoptionAgencyUpdatesParsingChildrenState) {
   EXPECT_TRUE(clone->IsFinishedParsingChildren());
 
   static_cast<DocumentParser*>(parser)->StopParsing();
+}
+
+TEST_P(HTMLDocumentParserTest,
+       MetaCharsetCheckNotEmittedWhenHttpHeaderSetsCharset) {
+  base::test::TracingEnvironment tracing_environment;
+  auto& document = To<HTMLDocument>(GetDocument());
+  auto* parser = CreateParser(document, AtomicString("utf-8"));
+  ScopedParserDetacher detacher(parser);
+
+  trace_analyzer::Start("devtools.timeline");
+
+  parser->AppendBytes(
+      base::byte_span_from_cstring("<!doctype html><html><head>"));
+  parser->AppendBytes(base::byte_span_from_cstring(
+      "<meta charset=\"utf-8\"></head><body>hello</body></html>"));
+  parser->Flush();
+  static_cast<DocumentParser*>(parser)->StopParsing();
+
+  auto analyzer = trace_analyzer::Stop();
+  trace_analyzer::TraceEventVector events;
+  analyzer->FindEvents(trace_analyzer::Query::EventNameIs("MetaCharsetCheck"),
+                       &events);
+  EXPECT_TRUE(events.empty());
+}
+
+TEST_P(HTMLDocumentParserTest,
+       MetaCharsetCheckEmittedOnceAfterDispositionKnown) {
+  base::test::TracingEnvironment tracing_environment;
+  auto& document = To<HTMLDocument>(GetDocument());
+  auto* parser = CreateParser(document);
+  ScopedParserDetacher detacher(parser);
+
+  trace_analyzer::Start("devtools.timeline");
+
+  // First chunk leaves meta charset disposition unknown; should not emit an
+  // empty MetaCharsetCheck event.
+  parser->AppendBytes(
+      base::byte_span_from_cstring("<!doctype html><html><head>"));
+  parser->AppendBytes(base::byte_span_from_cstring(
+      "<meta charset=\"utf-8\"></head><body>hello"));
+  parser->AppendBytes(base::byte_span_from_cstring("</body></html>"));
+  parser->Flush();
+  static_cast<DocumentParser*>(parser)->StopParsing();
+
+  auto analyzer = trace_analyzer::Stop();
+  trace_analyzer::TraceEventVector events;
+  analyzer->FindEvents(trace_analyzer::Query::EventNameIs("MetaCharsetCheck"),
+                       &events);
+  ASSERT_EQ(1u, events.size());
+  base::DictValue data = events[0]->GetKnownArgAsDict("data");
+  EXPECT_EQ("found-in-first-1024-bytes", data.FindStr("disposition"));
 }
 
 }  // namespace blink
