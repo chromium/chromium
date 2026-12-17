@@ -247,32 +247,48 @@ void CALayerTreeCoordinator::CommitPresentedFrameToCA(
   }
   frame.has_committed = true;
 
+  RunSwapCompletionCallback(frame, std::move(params));
+  RunPresentationCallback(frame, frame_interval, display_time,
+                          display_link_mac);
+}
+
+void CALayerTreeCoordinator::RunSwapCompletionCallback(
+    PresentedFrame& frame,
+    gfx::CALayerParams params) {
   // Populate the CA layer parameters to send to the browser.
   // Send the swap parameters to the browser.
-  if (frame.completion_callback) {
-    TRACE_EVENT_INSTANT("test_gpu", "SwapBuffers", "GLImpl",
-                        static_cast<int>(gl::GetGLImplementation()), "width",
-                        pixel_size_.width());
-
-    if (allow_remote_layers_) {
-      params.ca_context_id = [ca_context_ contextId];
-    } else {
-      IOSurfaceRef io_surface = frame.layer_tree->GetContentIOSurface();
-      if (io_surface) {
-        CHECK(!allow_remote_layers_, base::NotFatalUntil::M163);
-        params.io_surface_mach_port.reset(IOSurfaceCreateMachPort(io_surface));
-      }
-    }
-    params.pixel_size = pixel_size_;
-    params.scale_factor = scale_factor_;
-
-    // |frame.completion_callback| will reach this function:
-    // SkiaOutputDeviceBufferQueue::DoFinishSwapBuffers().
-    std::move(frame.completion_callback)
-        .Run(gfx::SwapCompletionResult(gfx::SwapResult::SWAP_ACK,
-                                       std::move(params)));
+  if (!frame.completion_callback) {
+    return;
   }
 
+  TRACE_EVENT_INSTANT("test_gpu", "SwapBuffers", "GLImpl",
+                      static_cast<int>(gl::GetGLImplementation()), "width",
+                      pixel_size_.width());
+
+  if (allow_remote_layers_) {
+    params.ca_context_id = [ca_context_ contextId];
+  } else {
+    IOSurfaceRef io_surface = frame.layer_tree->GetContentIOSurface();
+    if (io_surface) {
+      CHECK(!allow_remote_layers_, base::NotFatalUntil::M163);
+      params.io_surface_mach_port.reset(IOSurfaceCreateMachPort(io_surface));
+    }
+  }
+  params.pixel_size = pixel_size_;
+  params.scale_factor = scale_factor_;
+
+  // |frame.completion_callback| will reach this function:
+  // SkiaOutputDeviceBufferQueue::DoFinishSwapBuffers().
+  std::move(frame.completion_callback)
+      .Run(gfx::SwapCompletionResult(gfx::SwapResult::SWAP_ACK,
+                                     std::move(params)));
+}
+
+void CALayerTreeCoordinator::RunPresentationCallback(
+    PresentedFrame& frame,
+    base::TimeDelta frame_interval,
+    base::TimeTicks display_time,
+    const DisplayLinkMac* display_link_mac) {
   base::TimeTicks now = base::TimeTicks::Now();
   gfx::PresentationFeedback feedback(now, base::Hertz(60), /*flags=*/0);
   feedback.ca_layer_error_code = frame.ca_layer_error_code;

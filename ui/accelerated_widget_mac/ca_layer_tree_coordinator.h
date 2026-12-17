@@ -18,6 +18,10 @@
 @class CALayer;
 @protocol MTLDevice;
 
+namespace gfx {
+struct CALayerParams;
+}  // namespace gfx
+
 namespace ui {
 class CARendererLayerTree;
 class DisplayLinkMac;
@@ -116,6 +120,19 @@ class ACCELERATED_WIDGET_MAC_EXPORT CALayerTreeCoordinator {
 
  private:
   void EnsureCAContextAndRootLayer();
+
+  // Populates `params` and invokes `frame.completion_callback` (moving it out
+  // of `frame`) if set.
+  void RunSwapCompletionCallback(PresentedFrame& frame,
+                                 gfx::CALayerParams params);
+
+  // Builds presentation feedback and invokes `buffer_presented_callback_` with
+  // `frame.presentation_callback` (moved out of `frame`). `display_link_mac`
+  // may be null and is not retained.
+  void RunPresentationCallback(PresentedFrame& frame,
+                               base::TimeDelta frame_interval,
+                               base::TimeTicks display_time,
+                               const DisplayLinkMac* display_link_mac);
 
   const bool allow_remote_layers_ = true;
   const bool allow_av_sample_buffer_display_layer_ = true;
