@@ -18,10 +18,10 @@ load("./v8.star", "v8")
 
 def __filegroups(ctx):
     fg = {}
-    fg.update(android.filegroups(ctx))
     fg.update(clang.filegroups(ctx))
     fg.update(cros.filegroups(ctx))
-    fg.update(devtools_frontend.filegroups(ctx))
+    if devtools_frontend.enabled(ctx):
+        fg.update(devtools_frontend.filegroups(ctx))
     fg.update(nasm.filegroups(ctx))
     fg.update(proto.filegroups(ctx))
     fg["third_party/perfetto/python:python"] = {
@@ -63,7 +63,8 @@ def __step_config(ctx, step_config):
 
     step_config = apple.step_config(ctx, step_config)
     step_config = clang.step_config(ctx, step_config)
-    step_config = devtools_frontend.step_config(ctx, step_config)
+    if devtools_frontend.enabled(ctx):
+        step_config = devtools_frontend.step_config(ctx, step_config)
     step_config = nasm.step_config(ctx, step_config)
     step_config = proto.step_config(ctx, step_config)
     step_config = v8.step_config(ctx, step_config)

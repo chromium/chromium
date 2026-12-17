@@ -11,6 +11,12 @@ load("./config.star", "config")
 load("./platform.star", "platform")
 load("./tsc.star", "tsc")
 
+def __enabled(ctx):
+    if "args.gn" in ctx.metadata:
+        if gn.args(ctx).get("use_blink") == "false":
+            return False
+    return True
+
 # TODO: crbug.com/1478909 - Specify typescript inputs in GN config.
 def __filegroups(ctx):
     return {
@@ -67,6 +73,7 @@ def __step_config(ctx, step_config):
 
 devtools_frontend = module(
     "devtools_frontend",
+    enabled = __enabled,
     step_config = __step_config,
     handlers = {},
     filegroups = __filegroups,
