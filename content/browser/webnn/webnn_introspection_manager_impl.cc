@@ -212,6 +212,17 @@ void WebNNIntrospectionManagerImpl::ForceOrtEnvironmentCreationForIntrospection(
   introspection_service_remote_->ForceOrtEnvironmentCreationForIntrospection(
       std::move(callback));
 }
+
+void WebNNIntrospectionManagerImpl::GetOrtLibraryDetails(
+    base::OnceCallback<void(webnn::mojom::WebNNOrtLibraryDetailsPtr)>
+        callback) {
+  EnsureIntrospectionServiceConnection();
+  if (!introspection_service_remote_.is_bound()) {
+    std::move(callback).Run(nullptr);
+    return;
+  }
+  introspection_service_remote_->GetOrtLibraryDetails(std::move(callback));
+}
 #endif
 
 }  // namespace content

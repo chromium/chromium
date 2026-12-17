@@ -52,6 +52,8 @@ class WebNNInternalsPageHandlerImpl
 #if BUILDFLAG(IS_WIN)
   void ForceOrtEnvironmentCreationForIntrospection(
       ForceOrtEnvironmentCreationForIntrospectionCallback callback) override;
+  void RequestOrtLibraryDetails(
+      RequestOrtLibraryDetailsCallback callback) override;
 #endif
 
  private:

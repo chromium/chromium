@@ -4,6 +4,8 @@
 
 module webnn.mojom;
 
+import "mojo/public/mojom/base/file_path.mojom";
+
 struct WebNNExecutionProviderDetails {
   // Name of the execution provider, e.g. "OpenVINOExecutionProvider".
   string name;
@@ -40,6 +42,17 @@ struct WebNNContextIntrospectionDetails {
   array<WebNNExecutionProviderDetails> execution_providers;
 };
 
+[EnableIf=is_win]
+struct WebNNOrtLibraryDetails {
+  // ONNX Runtime API version requested from the loaded library, matching the
+  // headers we are built against.
+  uint32 api_version;
+  // Version of the loaded ONNX Runtime library.
+  string library_version;
+  // Path of the loaded ONNX Runtime library.
+  mojo_base.mojom.FilePath library_path;
+};
+
 // Interface for the client to receive WebNN introspection data.
 interface WebNNServiceIntrospectionClient {
   // Called when the webnn contexts list from the provider is updated.
@@ -72,4 +85,9 @@ interface WebNNServiceIntrospection {
   [EnableIf=is_win]
   ForceOrtEnvironmentCreationForIntrospection()
       => (array<WebNNExecutionProviderDetails> execution_providers);
+
+  // Query the details of the loaded ONNX Runtime library. Returns null if the
+  // library has not been loaded.
+  [EnableIf=is_win]
+  GetOrtLibraryDetails() => (WebNNOrtLibraryDetails? details);
 };

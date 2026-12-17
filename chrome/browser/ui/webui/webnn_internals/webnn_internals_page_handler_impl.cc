@@ -80,4 +80,11 @@ void WebNNInternalsPageHandlerImpl::ForceOrtEnvironmentCreationForIntrospection(
               std::move(callback),
               std::vector<webnn::mojom::WebNNExecutionProviderDetailsPtr>()));
 }
+
+void WebNNInternalsPageHandlerImpl::RequestOrtLibraryDetails(
+    RequestOrtLibraryDetailsCallback callback) {
+  content::WebNNIntrospectionManager::GetInstance()->GetOrtLibraryDetails(
+      mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+          std::move(callback), webnn::mojom::WebNNOrtLibraryDetailsPtr()));
+}
 #endif

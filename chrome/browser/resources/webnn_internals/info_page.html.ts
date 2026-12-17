@@ -23,6 +23,18 @@ export function getHtml(this: WebnnInternalsInfoPageElement) {
         Force Creation
       </cr-button>
     </div>
+    ${this.ortLibraryDetails_ ? html`
+      <div class="item ort-library-details">
+        <div class="description">ORT API Version:</div>
+        <div>${this.ortLibraryDetails_.apiVersion}</div>
+        <div class="description">ORT Library Version:</div>
+        <div>${this.ortLibraryDetails_.libraryVersion}</div>
+        <div class="description">ORT Library Path:</div>
+        <div class="library-path">
+          ${this.getOrtLibraryPath_()}
+        </div>
+      </div>
+    ` : ''}
 </if>
     <div class="category-title">Available Execution Providers</div>
     ${this.availableExecutionProviders_.length > 0 ? html`

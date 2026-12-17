@@ -2,10 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+// clang-format off
 // <if expr="is_win">
 import 'chrome://resources/cr_elements/cr_button/cr_button.js';
 
+import type {WebNNOrtLibraryDetails} from './webnn_service_introspection.mojom-webui.js';
 // </if>
+// clang-format on
+
+
 
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 
@@ -31,11 +36,17 @@ export class WebnnInternalsInfoPageElement extends CrLitElement {
   static override get properties() {
     return {
       availableExecutionProviders_: {type: Array},
+      // <if expr="is_win">
+      ortLibraryDetails_: {type: Object},
+      // </if>
     };
   }
 
   protected accessor availableExecutionProviders_:
       WebNNExecutionProviderDetails[] = [];
+  // <if expr="is_win">
+  protected accessor ortLibraryDetails_: WebNNOrtLibraryDetails|null = null;
+  // </if>
   private listenerIds_: number[] = [];
 
   private proxy_: BrowserProxy = browserProxyFactory.getInstance();
@@ -72,7 +83,32 @@ export class WebnnInternalsInfoPageElement extends CrLitElement {
   private onUpdateAvailableExecutionProvidersDetails_(
       availableExecutionProviders: WebNNExecutionProviderDetails[]) {
     this.availableExecutionProviders_ = availableExecutionProviders;
+    // <if expr="is_win">
+    this.updateOrtLibraryDetails_();
+    // </if>
   }
+
+  // <if expr="is_win">
+  // An empty EP list means the ORT environment has not been created or has
+  // been destroyed.
+  private async updateOrtLibraryDetails_() {
+    if (this.availableExecutionProviders_.length === 0) {
+      this.ortLibraryDetails_ = null;
+      return;
+    }
+    const {details} = await this.proxy_.handler.requestOrtLibraryDetails();
+    // The environment may have been destroyed while waiting for the reply.
+    if (this.availableExecutionProviders_.length > 0) {
+      this.ortLibraryDetails_ = details;
+    }
+  }
+
+  // FilePath is UTF-16 on Windows.
+  protected getOrtLibraryPath_(): string {
+    return new TextDecoder('utf-16').decode(
+        new Uint16Array(this.ortLibraryDetails_!.libraryPath.path));
+  }
+  // </if>
 }
 
 declare global {

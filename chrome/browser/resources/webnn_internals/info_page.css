@@ -44,6 +44,10 @@
 .environment-not-created {
   color: var(--google-red-600);
 }
+
+.ort-library-details {
+  margin-bottom: 10px;
+}
 </if>
 
 .category-title {

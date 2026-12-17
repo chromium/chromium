@@ -30,11 +30,11 @@ constexpr base::wcstring_view kOnnxRuntimeLibraryName = L"onnxruntime.dll";
 // The PlatformFunctions instance is a process-lifetime object. Once
 // constructed, it is never destroyed (the destructor is never called).
 // static
-PlatformFunctions* PlatformFunctions::g_instance_ = nullptr;
+std::atomic<PlatformFunctions*> PlatformFunctions::g_instance_ = nullptr;
 
 // static
 bool PlatformFunctions::InitializeWinML() {
-  CHECK(!g_instance_);
+  CHECK(!g_instance_.load(std::memory_order_acquire));
 
   if (base::win::GetVersion() < kWinAppRuntimeSupportedMinVersion) {
     return false;
@@ -68,8 +68,14 @@ bool PlatformFunctions::EnsureInitialized() {
 
 // static
 PlatformFunctions* PlatformFunctions::GetInstance() {
-  CHECK(g_instance_);
-  return g_instance_;
+  PlatformFunctions* instance = TryGetInstance();
+  CHECK(instance);
+  return instance;
+}
+
+// static
+PlatformFunctions* PlatformFunctions::TryGetInstance() {
+  return g_instance_.load(std::memory_order_acquire);
 }
 
 // static
@@ -117,19 +123,31 @@ bool PlatformFunctions::InitializeFromPath(
     return false;
   }
 
-  g_instance_ = new PlatformFunctions(std::move(ort_library), ort_api,
-                                      ort_model_editor_api, ort_compile_api,
-                                      ort_interop_api);
+  g_instance_.store(new PlatformFunctions(
+                        std::move(ort_library), ort_library_path, ort_api,
+                        ort_model_editor_api, ort_compile_api, ort_interop_api),
+                    std::memory_order_release);
   return true;
+}
+
+std::string_view PlatformFunctions::GetLibraryVersion() const {
+  // `InitializeFromPath()` has verified that `OrtGetApiBase` exists, and the
+  // returned string is static in the library, which is never unloaded.
+  auto ort_get_api_base_proc = reinterpret_cast<OrtGetApiBaseProc>(
+      ort_library_.GetFunctionPointer("OrtGetApiBase"));
+  CHECK(ort_get_api_base_proc);
+  return ort_get_api_base_proc()->GetVersionString();
 }
 
 PlatformFunctions::PlatformFunctions(
     base::ScopedNativeLibrary ort_library,
+    base::FilePath library_path,
     const OrtApi* ort_api,
     const OrtModelEditorApi* ort_model_editor_api,
     const OrtCompileApi* ort_compile_api,
     const OrtInteropApi* ort_interop_api)
     : ort_library_(std::move(ort_library)),
+      library_path_(std::move(library_path)),
       ort_api_(ort_api),
       ort_model_editor_api_(ort_model_editor_api),
       ort_compile_api_(ort_compile_api),

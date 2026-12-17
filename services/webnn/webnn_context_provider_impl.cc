@@ -46,6 +46,7 @@
 #include "services/webnn/ort/environment.h"                // nogncheck
 #include "services/webnn/ort/ort_data_type.h"              // nogncheck
 #include "services/webnn/ort/ort_session_options.h"        // nogncheck
+#include "services/webnn/ort/platform_functions_ort.h"     // nogncheck
 #include "services/webnn/public/cpp/execution_providers_info.h"
 #include "services/webnn/public/cpp/win_app_runtime_package_info.h"
 #include "services/webnn/public/mojom/ep_package_info.mojom.h"
@@ -996,6 +997,25 @@ void WebNNContextProviderImpl::OnOrtEnvCreatedForIntrospection(
   }
 
   std::move(callback).Run(environment.value()->GetAvailableEpDetails());
+}
+
+void WebNNContextProviderImpl::GetOrtLibraryDetails(
+    GetOrtLibraryDetailsCallback callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(main_sequence_checker_);
+  // Check the library rather than the environment, since the library stays
+  // loaded after the environment is destroyed, e.g. right after a forced
+  // creation with no contexts.
+  const ort::PlatformFunctions* platform_functions =
+      ort::PlatformFunctions::TryGetInstance();
+  if (!platform_functions) {
+    std::move(callback).Run(nullptr);
+    return;
+  }
+
+  std::move(callback).Run(mojom::WebNNOrtLibraryDetails::New(
+      uint32_t{ORT_API_VERSION},
+      std::string(platform_functions->GetLibraryVersion()),
+      platform_functions->library_path()));
 }
 #endif  // BUILDFLAG(IS_WIN)
 

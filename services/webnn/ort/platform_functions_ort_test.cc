@@ -17,6 +17,10 @@ TEST_F(WebNNOrtPlatformFunctionsTest, AllFunctionsLoaded) {
   EXPECT_TRUE(platformFunctions->ort_model_editor_api());
   EXPECT_TRUE(platformFunctions->ort_compile_api());
   EXPECT_TRUE(platformFunctions->ort_interop_api());
+  EXPECT_EQ(platformFunctions, PlatformFunctions::TryGetInstance());
+  EXPECT_EQ(platformFunctions->library_path().BaseName(),
+            base::FilePath(L"onnxruntime.dll"));
+  EXPECT_FALSE(platformFunctions->GetLibraryVersion().empty());
 }
 
 }  // namespace webnn::ort

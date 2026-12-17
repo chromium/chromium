@@ -66,6 +66,13 @@ class CONTENT_EXPORT WebNNIntrospectionManager {
       base::OnceCallback<
           void(std::vector<webnn::mojom::WebNNExecutionProviderDetailsPtr>)>
           callback) = 0;
+
+  // Query the WebNN service in the GPU process for the details of the loaded
+  // ONNX Runtime library. Runs `callback` with null if the library has not
+  // been loaded.
+  virtual void GetOrtLibraryDetails(
+      base::OnceCallback<void(webnn::mojom::WebNNOrtLibraryDetailsPtr)>
+          callback) = 0;
 #endif
 
 #if BUILDFLAG(WEBNN_ENABLE_GRAPH_DUMP)

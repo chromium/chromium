@@ -7,6 +7,9 @@
 
 #include <windows.h>
 
+#include <atomic>
+#include <string_view>
+
 #include "base/component_export.h"
 #include "base/files/file_path.h"
 #include "base/scoped_native_library.h"
@@ -30,6 +33,10 @@ class COMPONENT_EXPORT(WEBNN_SERVICE) PlatformFunctions {
   // initialized via EnsureInitialized().
   static PlatformFunctions* GetInstance();
 
+  // Returns the instance, or nullptr if it has not been initialized. Never
+  // triggers initialization and can be called on any sequence.
+  static PlatformFunctions* TryGetInstance();
+
   const OrtApi* ort_api() const { return ort_api_.get(); }
   const OrtModelEditorApi* ort_model_editor_api() const {
     return ort_model_editor_api_.get();
@@ -41,12 +48,17 @@ class COMPONENT_EXPORT(WEBNN_SERVICE) PlatformFunctions {
     return ort_interop_api_.get();
   }
 
+  // Path and version of the loaded onnxruntime.dll.
+  const base::FilePath& library_path() const { return library_path_; }
+  std::string_view GetLibraryVersion() const;
+
   static base::FilePath InitializePackageDependency(
       base::wcstring_view package_family_name,
       PackageVersion min_version);
 
  private:
   PlatformFunctions(base::ScopedNativeLibrary ort_library,
+                    base::FilePath library_path,
                     const OrtApi* ort_api,
                     const OrtModelEditorApi* ort_model_editor_api,
                     const OrtCompileApi* ort_compile_api,
@@ -60,9 +72,12 @@ class COMPONENT_EXPORT(WEBNN_SERVICE) PlatformFunctions {
   // global instance. Returns true on success.
   static bool InitializeFromPath(const base::FilePath& ort_library_path);
 
-  static PlatformFunctions* g_instance_;
+  // Atomic because it is written on the sequence that loads the library and
+  // may be read on others through TryGetInstance().
+  static std::atomic<PlatformFunctions*> g_instance_;
 
   base::ScopedNativeLibrary ort_library_;
+  const base::FilePath library_path_;
   raw_ptr<const OrtApi> ort_api_ = nullptr;
   raw_ptr<const OrtModelEditorApi> ort_model_editor_api_ = nullptr;
   raw_ptr<const OrtCompileApi> ort_compile_api_ = nullptr;

@@ -63,6 +63,15 @@ suite('WebnnInternalsUITest', function() {
         'forceOrtEnvironmentCreationForIntrospection', Promise.resolve({
           availableExecutionProviders: testExecutionProviders,
         }));
+    handler.setResultFor('requestOrtLibraryDetails', Promise.resolve({
+      details: {
+        apiVersion: 24,
+        libraryVersion: '1.27.1',
+        libraryPath: {
+          path: Array.from('C:\\ort\\onnxruntime.dll', c => c.charCodeAt(0)),
+        },
+      },
+    }));
     // </if>
     handler.setResultFor(
         'requestAvailableExecutionProvidersDetails', Promise.resolve({
@@ -298,6 +307,7 @@ suite('WebnnInternalsUITest', function() {
     let gridContainer = infoTab.shadowRoot.querySelector<HTMLElement>(
         '.grid-container-available-eps');
     assertFalse(!!gridContainer);
+    assertFalse(!!infoTab.shadowRoot.querySelector('.ort-library-details'));
     const forceButton = infoTab.shadowRoot.querySelector('cr-button');
     assertTrue(!!forceButton);
     forceButton.click();
@@ -305,6 +315,27 @@ suite('WebnnInternalsUITest', function() {
     gridContainer = infoTab.shadowRoot.querySelector<HTMLElement>(
         '.grid-container-available-eps');
     assertTrue(!!gridContainer);
+    assertTrue(!!infoTab.shadowRoot.querySelector('.ort-library-details'));
+  });
+
+  test('OrtLibraryDetails', async function() {
+    const infoTab = app.shadowRoot.querySelector('webnn-internals-info-page');
+    assertTrue(!!infoTab);
+    const ortDetails = infoTab.shadowRoot.querySelector('.ort-library-details');
+    assertTrue(!!ortDetails);
+    assertEpItemContent(ortDetails, [
+      'ORT API Version:',
+      '24',
+      'ORT Library Version:',
+      '1.27.1',
+      'ORT Library Path:',
+      'C:\\ort\\onnxruntime.dll',
+    ]);
+
+    // The details are hidden once the ORT environment is destroyed.
+    page.onUpdateAvailableExecutionProvidersDetails([]);
+    await microtasksFinished();
+    assertFalse(!!infoTab.shadowRoot.querySelector('.ort-library-details'));
   });
   // </if>
 

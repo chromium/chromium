@@ -295,6 +295,7 @@ class COMPONENT_EXPORT(WEBNN_SERVICE) WebNNContextProviderImpl
 
   void ForceOrtEnvironmentCreationForIntrospection(
       ForceOrtEnvironmentCreationForIntrospectionCallback callback) override;
+  void GetOrtLibraryDetails(GetOrtLibraryDetailsCallback callback) override;
 #endif  // BUILDFLAG(IS_WIN)
 
 #if BUILDFLAG(IS_APPLE)

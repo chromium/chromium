@@ -58,6 +58,10 @@ class WebNNIntrospectionManagerImpl
       base::OnceCallback<
           void(std::vector<webnn::mojom::WebNNExecutionProviderDetailsPtr>)>
           callback) override;
+
+  void GetOrtLibraryDetails(
+      base::OnceCallback<void(webnn::mojom::WebNNOrtLibraryDetailsPtr)>
+          callback) override;
 #endif
 
 #if BUILDFLAG(WEBNN_ENABLE_GRAPH_DUMP)
