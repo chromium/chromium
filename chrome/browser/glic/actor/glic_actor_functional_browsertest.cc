@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/glic/actor/new_glic_actor_functional_browsertest.h"
+#include "chrome/browser/glic/actor/glic_actor_functional_browsertest.h"
 
 #include "base/base64.h"
 #include "base/json/json_reader.h"

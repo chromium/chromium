@@ -17,7 +17,7 @@
 #include "base/task/thread_pool.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/critical_actions/critical_action_factory.h"
-#include "chrome/browser/glic/actor/new_glic_actor_functional_browsertest.h"
+#include "chrome/browser/glic/actor/glic_actor_functional_browsertest.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/critical_actions/core/browser/critical_action_service.h"
 #include "components/critical_actions/core/browser/features.h"

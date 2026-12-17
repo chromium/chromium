@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/glic/actor/new_glic_actor_functional_browsertest.h"
+#include "chrome/browser/glic/actor/glic_actor_functional_browsertest.h"
 #include "chrome/common/webui_url_constants.h"
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/sessions/core/session_id.h"

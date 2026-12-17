@@ -57,9 +57,9 @@ source_set("browser_tests") {
   sources = [
     "glic_actor_attempt_otp_filling_browsertest.cc",
     "glic_actor_conversation_anchor_browsertest.cc",
+    "glic_actor_functional_browsertest.cc",
+    "glic_actor_functional_browsertest.h",
     "glic_actor_task_lifecycle_browsertest.cc",
-    "new_glic_actor_functional_browsertest.cc",
-    "new_glic_actor_functional_browsertest.h",
   ]
 
   deps = [
