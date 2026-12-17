@@ -31,7 +31,8 @@ namespace content::webid {
 namespace {
 
 std::string CreateContentDigestHeader(std::string_view post_data) {
-  std::array<uint8_t, 32> digest = crypto::hash::Sha256(post_data);
+  std::array<uint8_t, crypto::hash::kSha256Size> digest =
+      crypto::hash::Sha256(post_data);
   net::structured_headers::Dictionary dict;
   dict["sha-256"] = net::structured_headers::ParameterizedMember(
       net::structured_headers::Item(

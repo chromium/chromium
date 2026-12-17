@@ -20,7 +20,6 @@
 #include "base/values.h"
 #include "content/browser/webid/delegation/jwt_signer.h"
 #include "crypto/keypair.h"
-#include "crypto/random.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"

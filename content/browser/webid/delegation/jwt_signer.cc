@@ -65,10 +65,8 @@ std::optional<std::vector<uint8_t>> SignJwtEdDsa(
   if (!private_key.IsEd25519()) {
     return std::nullopt;
   }
-  std::vector<uint8_t> sig =
-      crypto::sign::Sign(crypto::sign::SignatureKind::ED25519, private_key,
-                         base::as_byte_span(message));
-  return sig;
+  return crypto::sign::Sign(crypto::sign::SignatureKind::ED25519, private_key,
+                            base::as_byte_span(message));
 }
 
 std::optional<std::vector<uint8_t>> SignJwtMldsa(
@@ -108,49 +106,6 @@ std::optional<Jwk> ExportPublicKeyRsa256(
       crypto::keypair::PublicKey::FromPrivateKey(private_key);
 
   return Jwk::Rs256(public_key.GetRsaModulus(), public_key.GetRsaExponent());
-}
-
-}  // namespace
-
-std::optional<Jwk> ExportPublicKey(
-    const crypto::keypair::PrivateKey& private_key) {
-  if (private_key.IsEcP256()) {
-    return ExportPublicKeyEs256(private_key);
-  } else if (private_key.IsRsa()) {
-    return ExportPublicKeyRsa256(private_key);
-  } else if (private_key.IsEd25519()) {
-    return Jwk::Ed25519(private_key.ToEd25519PublicKey());
-  } else if (private_key.IsMldsa44()) {
-    return Jwk::Mldsa44(private_key.ToMldsa44PublicKey());
-  } else if (private_key.IsMldsa65()) {
-    return Jwk::Mldsa65(private_key.ToMldsa65PublicKey());
-  } else if (private_key.IsMldsa87()) {
-    return Jwk::Mldsa87(private_key.ToMldsa87PublicKey());
-  }
-  return std::nullopt;
-}
-
-Signer CreateJwtSigner(crypto::keypair::PrivateKey private_key) {
-  if (private_key.IsEcP256()) {
-    return base::BindOnce(&SignJwtEs256, std::move(private_key));
-  } else if (private_key.IsRsa()) {
-    return base::BindOnce(&SignJwtRs256, std::move(private_key));
-  } else if (private_key.IsEd25519()) {
-    return base::BindOnce(&SignJwtEdDsa, std::move(private_key));
-  } else if (private_key.IsMldsa44()) {
-    return base::BindOnce(&SignJwtMldsa, crypto::sign::SignatureKind::MLDSA_44,
-                          std::move(private_key));
-  } else if (private_key.IsMldsa65()) {
-    return base::BindOnce(&SignJwtMldsa, crypto::sign::SignatureKind::MLDSA_65,
-                          std::move(private_key));
-  } else if (private_key.IsMldsa87()) {
-    return base::BindOnce(&SignJwtMldsa, crypto::sign::SignatureKind::MLDSA_87,
-                          std::move(private_key));
-  }
-  return base::BindOnce(
-      [](const std::string_view&) -> std::optional<std::vector<uint8_t>> {
-        return std::nullopt;
-      });
 }
 
 std::optional<crypto::keypair::PublicKey> ImportPublicKey(const Jwk& jwk) {
@@ -271,6 +226,49 @@ bool VerifyJwt(const Jwk& jwk,
   }
   return crypto::sign::Verify(kind, *public_key, base::as_byte_span(data),
                               *der_signature);
+}
+
+}  // namespace
+
+std::optional<Jwk> ExportPublicKey(
+    const crypto::keypair::PrivateKey& private_key) {
+  if (private_key.IsEcP256()) {
+    return ExportPublicKeyEs256(private_key);
+  } else if (private_key.IsRsa()) {
+    return ExportPublicKeyRsa256(private_key);
+  } else if (private_key.IsEd25519()) {
+    return Jwk::Ed25519(private_key.ToEd25519PublicKey());
+  } else if (private_key.IsMldsa44()) {
+    return Jwk::Mldsa44(private_key.ToMldsa44PublicKey());
+  } else if (private_key.IsMldsa65()) {
+    return Jwk::Mldsa65(private_key.ToMldsa65PublicKey());
+  } else if (private_key.IsMldsa87()) {
+    return Jwk::Mldsa87(private_key.ToMldsa87PublicKey());
+  }
+  return std::nullopt;
+}
+
+Signer CreateJwtSigner(crypto::keypair::PrivateKey private_key) {
+  if (private_key.IsEcP256()) {
+    return base::BindOnce(&SignJwtEs256, std::move(private_key));
+  } else if (private_key.IsRsa()) {
+    return base::BindOnce(&SignJwtRs256, std::move(private_key));
+  } else if (private_key.IsEd25519()) {
+    return base::BindOnce(&SignJwtEdDsa, std::move(private_key));
+  } else if (private_key.IsMldsa44()) {
+    return base::BindOnce(&SignJwtMldsa, crypto::sign::SignatureKind::MLDSA_44,
+                          std::move(private_key));
+  } else if (private_key.IsMldsa65()) {
+    return base::BindOnce(&SignJwtMldsa, crypto::sign::SignatureKind::MLDSA_65,
+                          std::move(private_key));
+  } else if (private_key.IsMldsa87()) {
+    return base::BindOnce(&SignJwtMldsa, crypto::sign::SignatureKind::MLDSA_87,
+                          std::move(private_key));
+  }
+  return base::BindOnce(
+      [](const std::string_view&) -> std::optional<std::vector<uint8_t>> {
+        return std::nullopt;
+      });
 }
 
 Verifier CreateJwtVerifier(const Jwk& jwk, const Header& header) {

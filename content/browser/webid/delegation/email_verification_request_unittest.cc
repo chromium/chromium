@@ -152,16 +152,13 @@ void VerifyMessageSignature(const net::HttpRequestHeaders& extra_headers,
     const std::string* base64url_x = x_it->second.GetIfString();
     ASSERT_TRUE(base64url_x) << "'x' parameter is not a string";
 
-    std::string x_bytes;
-    ASSERT_TRUE(base::Base64UrlDecode(
-        *base64url_x, base::Base64UrlDecodePolicy::IGNORE_PADDING, &x_bytes))
-        << "Failed to decode 'x' parameter";
-    ASSERT_EQ(x_bytes.size(), 32u) << "Invalid 'x' length";
-    std::array<uint8_t, 32> public_key_array;
-    std::copy(x_bytes.begin(), x_bytes.end(), public_key_array.begin());
-    jwk = sdjwt::Jwk::Ed25519(public_key_array);
-    public_key =
-        crypto::keypair::PublicKey::FromEd25519PublicKey(public_key_array);
+    std::optional<std::vector<uint8_t>> x_bytes = base::Base64UrlDecode(
+        *base64url_x, base::Base64UrlDecodePolicy::IGNORE_PADDING);
+    ASSERT_TRUE(x_bytes) << "Failed to decode 'x' parameter";
+    ASSERT_EQ(x_bytes->size(), 32u) << "Invalid 'x' length";
+    base::span<const uint8_t, 32> x = base::span(*x_bytes).first<32>();
+    jwk = sdjwt::Jwk::Ed25519(x);
+    public_key = crypto::keypair::PublicKey::FromEd25519PublicKey(x);
     sig_kind = crypto::sign::SignatureKind::ED25519;
   } else if (*kty == "RSA") {
     auto n_it = std::ranges::find_if(
@@ -178,17 +175,15 @@ void VerifyMessageSignature(const net::HttpRequestHeaders& extra_headers,
     const std::string* base64url_e = e_it->second.GetIfString();
     ASSERT_TRUE(base64url_e) << "'e' parameter is not a string";
 
-    std::string n_bytes, e_bytes;
-    ASSERT_TRUE(base::Base64UrlDecode(
-        *base64url_n, base::Base64UrlDecodePolicy::IGNORE_PADDING, &n_bytes))
-        << "Failed to decode 'n' parameter";
-    ASSERT_TRUE(base::Base64UrlDecode(
-        *base64url_e, base::Base64UrlDecodePolicy::IGNORE_PADDING, &e_bytes))
-        << "Failed to decode 'e' parameter";
-    jwk = sdjwt::Jwk::Rs256(base::as_byte_span(n_bytes),
-                            base::as_byte_span(e_bytes));
+    std::optional<std::vector<uint8_t>> n_bytes = base::Base64UrlDecode(
+        *base64url_n, base::Base64UrlDecodePolicy::IGNORE_PADDING);
+    ASSERT_TRUE(n_bytes) << "Failed to decode 'n' parameter";
+    std::optional<std::vector<uint8_t>> e_bytes = base::Base64UrlDecode(
+        *base64url_e, base::Base64UrlDecodePolicy::IGNORE_PADDING);
+    ASSERT_TRUE(e_bytes) << "Failed to decode 'e' parameter";
+    jwk = sdjwt::Jwk::Rs256(*n_bytes, *e_bytes);
     public_key = crypto::keypair::PublicKey::FromRsaPublicKeyComponents(
-        base::as_byte_span(n_bytes), base::as_byte_span(e_bytes));
+        *n_bytes, *e_bytes);
     sig_kind = crypto::sign::SignatureKind::RSA_PKCS1_SHA256;
   } else if (*kty == "AKP") {
     auto alg_it = std::ranges::find_if(sig_member_params, [](const auto& pair) {

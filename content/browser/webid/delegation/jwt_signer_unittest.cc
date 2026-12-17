@@ -519,4 +519,26 @@ TEST_F(JwtSignerTest, ExportSignAndVerifyMldsa) {
   }
 }
 
+TEST_F(JwtSignerTest, JwtVerifierEs256RejectsMalformedRawSignatures) {
+  auto private_key = crypto::keypair::PrivateKey::GenerateEcP256();
+  auto jwk = ExportPublicKey(private_key);
+  ASSERT_TRUE(jwk);
+
+  const std::string message = "hello world";
+  Header header("ES256", "jwt");
+
+  // Wrong lengths (must be 64-byte raw r || s).
+  EXPECT_FALSE(CreateJwtVerifier(*jwk, header).Run(message, {}));
+  EXPECT_FALSE(CreateJwtVerifier(*jwk, header)
+                   .Run(message, std::vector<uint8_t>(63, 0x01)));
+  EXPECT_FALSE(CreateJwtVerifier(*jwk, header)
+                   .Run(message, std::vector<uint8_t>(65, 0x01)));
+
+  // DER-encoded signature (instead of JWS raw P1363 format) must be rejected.
+  std::vector<uint8_t> der_sig =
+      crypto::sign::Sign(crypto::sign::SignatureKind::ECDSA_SHA256, private_key,
+                         base::as_byte_span(message));
+  EXPECT_FALSE(CreateJwtVerifier(*jwk, header).Run(message, der_sig));
+}
+
 }  // namespace content::sdjwt

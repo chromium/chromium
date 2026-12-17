@@ -784,7 +784,7 @@ void EmailVerificationRequest::OnTokenAndKeysFetchComplete(
   payload.nonce = nonce;
   payload.iat = base::Time::Now();
 
-  std::array<uint8_t, 32> sd_jwt_sha256 =
+  std::array<uint8_t, crypto::hash::kSha256Size> sd_jwt_sha256 =
       crypto::hash::Sha256(token->data.value().token->GetString());
   payload.sd_hash = sdjwt::Base64String(base::Base64UrlEncode(
       sd_jwt_sha256, base::Base64UrlEncodePolicy::OMIT_PADDING));
