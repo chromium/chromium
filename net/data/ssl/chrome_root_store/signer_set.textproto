@@ -1,7 +1,7 @@
 timestamp: {
-  seconds: 1796220000
+  seconds: 1797451200
 }
-version: "7.0.0"
+version: "8.0.0"
 compatibility_version: 1
 operators: {
   name: "mtcs.dev Test CA Operator"
@@ -22,6 +22,7 @@ operators: {
 operators: {
   name: "DigiCert, Inc."
   email: "plants.labs@digicert.com"
+  email: "test.mtc@digicert.com"
 }
 operators: {
   name: "Sectigo"
@@ -30,6 +31,10 @@ operators: {
 operators: {
   name: "NAVER Cloud Trust Services Corp."
   email: "dl_rootca@navercorp.com"
+}
+operators: {
+  name: "Internet Security Research Group"
+  email: "ccadb@letsencrypt.org"
 }
 issuers: {
   friendly_name: "mtcs.dev Test CA 2"
@@ -300,6 +305,87 @@ issuers: {
   signature_algorithm: SIGNATURE_ALGORITHM_ML_DSA44
   spec_version: SPEC_VERSION_DRAFT07
 }
+issuers: {
+  friendly_name: "DigiCert Yggdrasil Test CA 1"
+  base_id: "52580.200109.2.2"
+  state_history: {
+    state: STATE_USABLE
+    state_start: {
+      seconds: 1797451200
+    }
+  }
+  operator_history: {
+    name: "DigiCert, Inc."
+    operator_start: {
+      seconds: 1797451200
+    }
+  }
+  base_url: "https://tiles.mtc.digicert.com/mtc/52580.200109.2.2"
+  type: SIGNER_TYPE_ISSUER
+  realm: REALM_UNTRUSTED_VALIDATION_ONLY
+  max_cert_lifetime: {
+    seconds: 4060800
+  }
+  key_sha256: "b87ea2e0430926f18088daf3cb36dd9c4e20d8edb17148f0395d1ac200bb4aa0"
+  crs_root_id: 121
+  min_log_number: 1
+  signature_algorithm: SIGNATURE_ALGORITHM_ML_DSA44
+  spec_version: SPEC_VERSION_DRAFT07
+}
+issuers: {
+  friendly_name: "Let's Encrypt Test CA 1"
+  base_id: "44947.6.1"
+  state_history: {
+    state: STATE_USABLE
+    state_start: {
+      seconds: 1797451200
+    }
+  }
+  operator_history: {
+    name: "Internet Security Research Group"
+    operator_start: {
+      seconds: 1797451200
+    }
+  }
+  base_url: "https://log.mtc.stg.letsencrypt.org/44947.6.1"
+  type: SIGNER_TYPE_ISSUER
+  realm: REALM_UNTRUSTED_VALIDATION_ONLY
+  max_cert_lifetime: {
+    seconds: 4060800
+  }
+  key_sha256: "9e409498839ab0f87b86a03a821a50d24fe1f9185309e72d605bf559d24fe951"
+  crs_root_id: 122
+  min_log_number: 1
+  signature_algorithm: SIGNATURE_ALGORITHM_ML_DSA44
+  spec_version: SPEC_VERSION_DRAFT07
+}
+issuers: {
+  friendly_name: "Let's Encrypt Test CA 2"
+  base_id: "44947.6.2"
+  state_history: {
+    state: STATE_USABLE
+    state_start: {
+      seconds: 1797451200
+    }
+  }
+  operator_history: {
+    name: "Internet Security Research Group"
+    operator_start: {
+      seconds: 1797451200
+    }
+  }
+  base_url: "https://log.mtc.stg.letsencrypt.org/44947.6.2"
+  type: SIGNER_TYPE_ISSUER
+  realm: REALM_UNTRUSTED_VALIDATION_ONLY
+  max_cert_lifetime: {
+    seconds: 604800
+  }
+  key_sha256: "8e494cd1f5b048d4c3ec459f1dafadec2e367f9b3ce56050490dd687f5b4d161"
+  crs_root_id: 123
+  min_log_number: 1
+  signature_algorithm: SIGNATURE_ALGORITHM_ML_DSA44
+  spec_version: SPEC_VERSION_DRAFT07
+}
 mirrors: {
   friendly_name: "mtcs.dev Test Mirror 2"
   base_id: "11129.11.99.4"
@@ -431,4 +517,48 @@ mirrors: {
   key_sha256: "d258f22476829a0133fc87fe0b253e70e324e72ae3a4cd085a03302dcb27d41c"
   signature_algorithm: SIGNATURE_ALGORITHM_ML_DSA44
   submission_prefix: "https://mtc-mirror.automation.navercloudtrust.com"
+}
+mirrors: {
+  friendly_name: "DigiCert Yggdrasil Test Mirror 1"
+  base_id: "52580.200109.3.1500"
+  state_history: {
+    state: STATE_USABLE
+    state_start: {
+      seconds: 1797451200
+    }
+  }
+  operator_history: {
+    name: "DigiCert, Inc."
+    operator_start: {
+      seconds: 1797451200
+    }
+  }
+  base_url: "https://tiles.mtc.digicert.com/mirror"
+  type: SIGNER_TYPE_MIRROR
+  realm: REALM_UNTRUSTED_VALIDATION_ONLY
+  key_sha256: "ff11a61d6051af1c726a5b8df975e9211a8a0105fc10879bd5eb3ac10710c15e"
+  signature_algorithm: SIGNATURE_ALGORITHM_ML_DSA44
+  submission_prefix: "https://mirror.mtc.digicert.com/api/v1/52580.200109.3.1500"
+}
+mirrors: {
+  friendly_name: "Let's Encrypt Test Mirror 1"
+  base_id: "44947.8.1"
+  state_history: {
+    state: STATE_USABLE
+    state_start: {
+      seconds: 1797451200
+    }
+  }
+  operator_history: {
+    name: "Internet Security Research Group"
+    operator_start: {
+      seconds: 1797451200
+    }
+  }
+  base_url: "https://mon.twig.mtc.letsencrypt.org/witness/mirror"
+  type: SIGNER_TYPE_MIRROR
+  realm: REALM_UNTRUSTED_VALIDATION_ONLY
+  key_sha256: "8be00a564a261c987da74bd93a4941d833508adad8d8bb0f8c7015d0653c755e"
+  signature_algorithm: SIGNATURE_ALGORITHM_ML_DSA44
+  submission_prefix: "https://log.twig.mtc.letsencrypt.org"
 }
