@@ -277,7 +277,8 @@ class WebUIToolbarWebView
   void OnPageInitialized() override;
   void InvokePinnedToolbarAction(
       toolbar_ui_api::mojom::PinnedToolbarAction action_id) override;
-  void OnLocationBarFocusWithinChanged(bool focused) override;
+  void OnLocationBarFocusWithinChanged(
+      toolbar_ui_api::mojom::LocationBarFocusWithin focus_within) override;
   void MovePinnedToolbarAction(
       toolbar_ui_api::mojom::PinnedToolbarAction action_id,
       int32_t target_index) override;
@@ -298,9 +299,6 @@ class WebUIToolbarWebView
       toolbar_ui_api::mojom::LhsChipIdentifier identifier) override;
   void OnLhsChipPointerExited(
       toolbar_ui_api::mojom::LhsChipIdentifier identifier) override;
-  void OnLhsChipFocusChanged(
-      toolbar_ui_api::mojom::LhsChipIdentifier identifier,
-      bool focused) override;
   void OnLhsChipExpandAnimationEnded(
       toolbar_ui_api::mojom::LhsChipIdentifier identifier) override;
   void OnLhsChipCollapseAnimationEnded(

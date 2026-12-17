@@ -530,13 +530,15 @@ TEST_F(WebUILocationBarTest,
 
   // Reporting DOM focus while web_view_ is not focused remembers it but keeps
   // effective focus false until Views focus lands.
-  toolbar_view_->OnLocationBarFocusWithinChanged(true);
+  toolbar_view_->OnLocationBarFocusWithinChanged(
+      toolbar_ui_api::mojom::LocationBarFocusWithin::kOther);
   EXPECT_FALSE(location_bar_->IsFocusWithin());
 
   // Blur IPC should still be processed.
   location_bar_->SetFocusWithinForTesting(/*focused=*/true);
   EXPECT_TRUE(location_bar_->IsFocusWithin());
-  toolbar_view_->OnLocationBarFocusWithinChanged(false);
+  toolbar_view_->OnLocationBarFocusWithinChanged(
+      toolbar_ui_api::mojom::LocationBarFocusWithin::kNone);
   EXPECT_FALSE(location_bar_->IsFocusWithin());
 }
 
@@ -607,7 +609,8 @@ TEST_F(WebUILocationBarViewsFocusTest,
 
   // Reporting DOM focus while the toolbar WebView lacks Views focus keeps
   // effective focus false, but remembers DOM focus for when Views focus lands.
-  toolbar_view_->OnLocationBarFocusWithinChanged(true);
+  toolbar_view_->OnLocationBarFocusWithinChanged(
+      toolbar_ui_api::mojom::LocationBarFocusWithin::kOther);
   EXPECT_FALSE(location_bar_->IsFocusWithin());
   EXPECT_EQ(0, observer.focus_change_count());
 
@@ -630,13 +633,15 @@ TEST_F(WebUILocationBarViewsFocusTest,
 
 TEST_F(WebUILocationBarViewsFocusTest, DomFocusClearedWhileWebViewUnfocused) {
   FocusToolbarWebView();
-  toolbar_view_->OnLocationBarFocusWithinChanged(true);
+  toolbar_view_->OnLocationBarFocusWithinChanged(
+      toolbar_ui_api::mojom::LocationBarFocusWithin::kOther);
   EXPECT_TRUE(location_bar_->IsFocusWithin());
 
   ClearViewsFocus();
   EXPECT_FALSE(location_bar_->IsFocusWithin());
 
-  toolbar_view_->OnLocationBarFocusWithinChanged(false);
+  toolbar_view_->OnLocationBarFocusWithinChanged(
+      toolbar_ui_api::mojom::LocationBarFocusWithin::kNone);
   FocusToolbarWebView();
   EXPECT_FALSE(location_bar_->IsFocusWithin());
 }
@@ -648,7 +653,8 @@ TEST_F(WebUILocationBarViewsFocusTest,
       &observer);
   observation.Observe(location_bar_);
 
-  toolbar_view_->OnLocationBarFocusWithinChanged(true);
+  toolbar_view_->OnLocationBarFocusWithinChanged(
+      toolbar_ui_api::mojom::LocationBarFocusWithin::kOther);
   EXPECT_FALSE(location_bar_->IsFocusWithin());
 
   auto* control_delegate =
@@ -672,7 +678,8 @@ TEST_F(WebUILocationBarViewsFocusTest,
       &observer);
   observation.Observe(location_bar_);
 
-  toolbar_view_->OnLocationBarFocusWithinChanged(/*focused=*/true);
+  toolbar_view_->OnLocationBarFocusWithinChanged(
+      toolbar_ui_api::mojom::LocationBarFocusWithin::kOther);
   EXPECT_FALSE(location_bar_->IsFocusWithin());
 
   toolbar_view_->FocusFirstFocusable();
@@ -683,7 +690,8 @@ TEST_F(WebUILocationBarViewsFocusTest,
 
 TEST_F(WebUILocationBarViewsFocusTest,
        NativeClickAndTabTraversalDoNotEagerlyRestoreFocusWithin) {
-  toolbar_view_->OnLocationBarFocusWithinChanged(true);
+  toolbar_view_->OnLocationBarFocusWithinChanged(
+      toolbar_ui_api::mojom::LocationBarFocusWithin::kOther);
   EXPECT_FALSE(location_bar_->IsFocusWithin());
 
   auto* focus_manager = widget_->GetFocusManager();
@@ -727,7 +735,8 @@ TEST_F(WebUILocationBarViewsFocusTest,
 TEST_F(WebUILocationBarViewsFocusTest,
        RendererProcessGoneClearsDomFocusWithin) {
   FocusToolbarWebView();
-  toolbar_view_->OnLocationBarFocusWithinChanged(true);
+  toolbar_view_->OnLocationBarFocusWithinChanged(
+      toolbar_ui_api::mojom::LocationBarFocusWithin::kOther);
   EXPECT_TRUE(location_bar_->IsFocusWithin());
 
   ClearViewsFocus();

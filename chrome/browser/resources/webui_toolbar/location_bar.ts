@@ -15,7 +15,7 @@ import {CrLitElement, nothing} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 import {PressHandler} from '/shared/toolbar_button.js';
 import type {OverflowMenuItem} from '/shared/toolbar_ui_api.mojom-webui.js';
-import {FocusRequestTarget, LhsChipIdentifier, PageActionId} from '/shared/toolbar_ui_api_data_model.mojom-webui.js';
+import {FocusRequestTarget, LocationBarFocusWithin, PageActionId} from '/shared/toolbar_ui_api_data_model.mojom-webui.js';
 import type {LocationBarState} from '/shared/toolbar_ui_api_data_model.mojom-webui.js';
 
 import type {ToolbarAppElement} from './app.js';
@@ -109,7 +109,7 @@ export class LocationBarElement extends CrLitElement implements
   accessor chipsKeyboardNavigable: boolean = true;
 
   private browserProxy_: BrowserProxy = BrowserProxyImpl.getInstance();
-  private focusState_: boolean = false;
+  private focusWithin_: LocationBarFocusWithin = LocationBarFocusWithin.kNone;
   private contentRendered_: boolean = false;
   private onWindowFocus_ = () => this.updateFocusWithin_(/*forceNotify=*/ true);
   private focusRequestHandle_: FocusRequestHandle =
@@ -118,9 +118,11 @@ export class LocationBarElement extends CrLitElement implements
   override connectedCallback() {
     super.connectedCallback();
     // Need to use focusin/focusout and not focus/blur here since we
-    // specifically want the events from child elements.
-    this.addEventListener('focusin', this.onFocusin_.bind(this));
-    this.addEventListener('focusout', this.onFocusout_.bind(this));
+    // specifically want the events from child elements. Listen on the shadow
+    // root to also see focus moving between its elements, e.g. from a
+    // permission chip to the omnibox.
+    this.shadowRoot.addEventListener('focusin', this.onFocusin_.bind(this));
+    this.shadowRoot.addEventListener('focusout', this.onFocusout_.bind(this));
     // Blink suppresses focusin/focusout while the document is unfocused and
     // dispatches window focus on regain. Re-check DOM focus then so a focus
     // move while unfocused is still reported.
@@ -138,18 +140,11 @@ export class LocationBarElement extends CrLitElement implements
 
   // Handles focus requests for the permission chips, e.g. from pane traversal.
   private onFocusRequest_(target: FocusRequestTarget) {
-    let identifier: LhsChipIdentifier;
-    if (target === FocusRequestTarget.kPermissionRequestChip) {
-      identifier = LhsChipIdentifier.kPermissionRequest;
-    } else if (target === FocusRequestTarget.kPermissionIndicatorChip) {
-      identifier = LhsChipIdentifier.kPermissionIndicator;
-    } else {
-      return;
-    }
-    if (!this.shadowRoot.querySelector('permission-dashboard')
-             ?.focusChip(identifier)) {
-      // The browser assumes that the chip takes focus, so tell it otherwise.
-      this.browserProxy_.onChipFocusChanged(identifier, false);
+    if (target === FocusRequestTarget.kPermissionChips) {
+      this.shadowRoot.querySelector('permission-dashboard')?.focusChips();
+      // The browser assumes that a chip takes focus, so report the result even
+      // if it didn't change.
+      this.notifyFocusWithin_(this.getFocusWithin_());
     }
   }
 
@@ -207,7 +202,15 @@ export class LocationBarElement extends CrLitElement implements
     this.updateFocusWithin_();
   }
 
-  private onFocusout_() {
+  private onFocusout_(e: Event) {
+    // If focus moves to another element in the location bar, focusin follows
+    // and reports it. `activeElement` is already cleared here, so updating now
+    // would report kNone in between.
+    const relatedTarget = (e as FocusEvent).relatedTarget;
+    if (relatedTarget instanceof Node &&
+        this.shadowRoot.contains(relatedTarget)) {
+      return;
+    }
     this.updateFocusWithin_();
   }
 
@@ -283,17 +286,34 @@ export class LocationBarElement extends CrLitElement implements
   private updateFocusWithin_(forceNotify: boolean = false) {
     // Track only DOM focus within this shadow root; the browser side combines
     // this with Views focus on the toolbar WebView, avoiding stale async Mojo
-    // blurs when the document loses focus. Force-notify `true` on `window`
-    // focus because C++ does not immediately restore `focus_within_` on all
-    // toolbar WebView focus gains (such as mouse clicks or keyboard traversal
-    // that may target another control), so we must re-send `true` if DOM focus
-    // was already inside `<location-bar>`.
-    const hasFocus = this.shadowRoot.activeElement !== null;
-    if (hasFocus !== this.focusState_ || (forceNotify && hasFocus)) {
-      this.focusState_ = hasFocus;
-      this.browserProxy_.toolbarUIHandler.onLocationBarFocusWithinChanged(
-          hasFocus);
+    // blurs when the document loses focus. Force-notify on `window` focus
+    // because C++ does not immediately restore `focus_within_` on all toolbar
+    // WebView focus gains (such as mouse clicks or keyboard traversal that may
+    // target another control), so we must re-send the current value if DOM
+    // focus was already inside `<location-bar>`.
+    const focusWithin = this.getFocusWithin_();
+    if (focusWithin !== this.focusWithin_ ||
+        (forceNotify && focusWithin !== LocationBarFocusWithin.kNone)) {
+      this.notifyFocusWithin_(focusWithin);
     }
+  }
+
+  // Returns what has DOM focus inside this shadow root, if anything. The
+  // browser uses whether a permission chip has focus for pane traversal.
+  private getFocusWithin_(): LocationBarFocusWithin {
+    const activeElement = this.shadowRoot.activeElement;
+    if (!activeElement) {
+      return LocationBarFocusWithin.kNone;
+    }
+    return activeElement.localName === 'permission-dashboard' ?
+        LocationBarFocusWithin.kPermissionChips :
+        LocationBarFocusWithin.kOther;
+  }
+
+  private notifyFocusWithin_(focusWithin: LocationBarFocusWithin) {
+    this.focusWithin_ = focusWithin;
+    this.browserProxy_.toolbarUIHandler.onLocationBarFocusWithinChanged(
+        focusWithin);
   }
 
   protected getClearButtonTitle_(): string {

@@ -173,7 +173,10 @@ class MockToolbarUIDelegate
               InvokePinnedToolbarAction,
               (toolbar_ui_api::mojom::PinnedToolbarAction),
               (override));
-  MOCK_METHOD(void, OnLocationBarFocusWithinChanged, (bool), (override));
+  MOCK_METHOD(void,
+              OnLocationBarFocusWithinChanged,
+              (toolbar_ui_api::mojom::LocationBarFocusWithin),
+              (override));
   MOCK_METHOD(void,
               MovePinnedToolbarAction,
               (toolbar_ui_api::mojom::PinnedToolbarAction, int32_t),
@@ -206,10 +209,6 @@ class MockToolbarUIDelegate
   MOCK_METHOD(void,
               OnLhsChipPointerExited,
               (toolbar_ui_api::mojom::LhsChipIdentifier),
-              (override));
-  MOCK_METHOD(void,
-              OnLhsChipFocusChanged,
-              (toolbar_ui_api::mojom::LhsChipIdentifier, bool),
               (override));
   MOCK_METHOD(void,
               OnLhsChipExpandAnimationEnded,

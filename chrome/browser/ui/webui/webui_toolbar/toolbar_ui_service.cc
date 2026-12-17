@@ -215,9 +215,10 @@ void ToolbarUIService::InvokePinnedToolbarAction(
   }
 }
 
-void ToolbarUIService::OnLocationBarFocusWithinChanged(bool focused) {
+void ToolbarUIService::OnLocationBarFocusWithinChanged(
+    toolbar_ui_api::mojom::LocationBarFocusWithin focus_within) {
   if (delegate_) {
-    delegate_->OnLocationBarFocusWithinChanged(focused);
+    delegate_->OnLocationBarFocusWithinChanged(focus_within);
   }
 }
 
@@ -279,14 +280,6 @@ void ToolbarUIService::OnLhsChipPointerExited(
     toolbar_ui_api::mojom::LhsChipIdentifier identifier) {
   if (delegate_) {
     delegate_->OnLhsChipPointerExited(identifier);
-  }
-}
-
-void ToolbarUIService::OnLhsChipFocusChanged(
-    toolbar_ui_api::mojom::LhsChipIdentifier identifier,
-    bool focused) {
-  if (delegate_) {
-    delegate_->OnLhsChipFocusChanged(identifier, focused);
   }
 }
 

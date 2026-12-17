@@ -6,7 +6,7 @@ import 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
-import {LhsChipIdentifier, PermissionAction, PermissionChipTheme, PermissionPromptStyle} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
+import {PermissionAction, PermissionChipTheme, PermissionPromptStyle} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 import type {PermissionChipElement, PermissionChipState, PermissionDashboardElement, PermissionDashboardState} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
 suite('PermissionDashboardTest', function() {
@@ -196,7 +196,8 @@ suite('PermissionDashboardTest', function() {
         assertTrue(messageEl.scrollWidth > messageEl.clientWidth);
       });
 
-  // Pane traversal (F6) focuses the chips with `focusChip()`.
+  // Pane traversal focuses the chips with `focusChips()`, preferring the
+  // request chip.
   test('Focus chips', async function() {
     dashboard.dashboardState = {
       indicatorChip: createChipState(true),
@@ -212,12 +213,18 @@ suite('PermissionDashboardTest', function() {
     assertTrue(!!request);
     assertTrue(!!indicator);
 
-    assertTrue(dashboard.focusChip(LhsChipIdentifier.kPermissionRequest));
+    dashboard.focusChips();
     assertEquals(request, dashboard.shadowRoot.activeElement);
     assertEquals(request.$.chip, request.shadowRoot.activeElement);
     assertTrue(request.$.chip.matches(':focus-visible'));
 
-    assertTrue(dashboard.focusChip(LhsChipIdentifier.kPermissionIndicator));
+    dashboard.dashboardState = {
+      indicatorChip: createChipState(true),
+      requestChip: createChipState(false),
+      isDividerVisible: false,
+    };
+    await microtasksFinished();
+    dashboard.focusChips();
     assertEquals(indicator, dashboard.shadowRoot.activeElement);
     assertEquals(indicator.$.chip, indicator.shadowRoot.activeElement);
     assertTrue(indicator.$.chip.matches(':focus-visible'));

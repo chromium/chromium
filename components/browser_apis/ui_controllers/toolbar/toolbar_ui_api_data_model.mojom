@@ -934,6 +934,18 @@ struct LocationBarState {
   SelectedKeywordState? selected_keyword;
 };
 
+// What has DOM focus inside the WebUI location bar, if anything.
+enum LocationBarFocusWithin {
+  // Nothing in the location bar has focus.
+  kNone,
+
+  // A permission chip has focus.
+  kPermissionChips,
+
+  // Something else in the location bar has focus, e.g. the omnibox.
+  kOther,
+};
+
 enum LhsChipIdentifier {
   kUnspecified,
   kLocationIcon,
@@ -1128,9 +1140,8 @@ enum FocusRequestTarget {
   // Focus the app menu button.
   kAppMenu,
 
-  // Focus the permission request chip in the location bar.
-  kPermissionRequestChip,
-
-  // Focus the permission indicator chip in the location bar.
-  kPermissionIndicatorChip,
+  // Focus the permission chips in the location bar, as one pane. Focus goes
+  // to the request chip if there is one, or else to the indicator chip, like
+  // PermissionDashboardView::RequestFocus().
+  kPermissionChips,
 };

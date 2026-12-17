@@ -1303,6 +1303,20 @@ class QuietChipWebUILocationBarInteractiveTest
     ASSERT_TRUE(ChipFocusIs(kRequestChipId, false));
   }
 
+  // Shows the indicator chip for camera use on `url`, and moves focus to the
+  // web contents.
+  void ShowCameraIndicatorChip(const GURL& url) {
+    auto* pscs = content_settings::PageSpecificContentSettings::GetForFrame(
+        GetActiveMainFrame());
+    ASSERT_TRUE(pscs);
+    pscs->OnMediaStreamPermissionSet(
+        url, {content_settings::PageSpecificContentSettings::kCameraAccessed});
+    GetLocationBar()->UpdateContentSettingsIcons();
+    ASSERT_TRUE(base::test::RunUntil(
+        [&] { return IsChip(kIndicatorChipId, "?.hasAttribute('visible')"); }));
+    FocusWebContents();
+  }
+
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
 };
@@ -1365,15 +1379,7 @@ IN_PROC_BROWSER_TEST_F(QuietChipWebUILocationBarInteractiveTest,
                        PaneTraversalFocusesIndicatorChip) {
   const GURL url("https://example.com");
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-  auto* pscs = content_settings::PageSpecificContentSettings::GetForFrame(
-      GetActiveMainFrame());
-  ASSERT_TRUE(pscs);
-  pscs->OnMediaStreamPermissionSet(
-      url, {content_settings::PageSpecificContentSettings::kCameraAccessed});
-  GetLocationBar()->UpdateContentSettingsIcons();
-  ASSERT_TRUE(base::test::RunUntil(
-      [&] { return IsChip(kIndicatorChipId, "?.hasAttribute('visible')"); }));
-  FocusWebContents();
+  ShowCameraIndicatorChip(url);
 
   ASSERT_TRUE(chrome::ExecuteCommand(browser(), IDC_FOCUS_NEXT_PANE));
   EXPECT_TRUE(base::test::RunUntil(
@@ -1403,6 +1409,82 @@ IN_PROC_BROWSER_TEST_F(QuietChipWebUILocationBarInteractiveTest,
   ASSERT_TRUE(chrome::ExecuteCommand(browser(), IDC_FOCUS_NEXT_PANE));
   EXPECT_TRUE(base::test::RunUntil([&] {
     return ChipFocusIs(kRequestChipId, false) && IsToolbarFocused();
+  }));
+}
+
+// Shift+F6 pressed again before the WebUI reports that the request chip has
+// focus still wraps around to the web contents.
+IN_PROC_BROWSER_TEST_F(QuietChipWebUILocationBarInteractiveTest,
+                       RepeatedReversePaneTraversalMovesOnFromRequestChip) {
+  ASSERT_TRUE(
+      ui_test_utils::NavigateToURL(browser(), GURL("https://example.com")));
+  ShowQuietRequestChip();
+  ASSERT_TRUE(chrome::ExecuteCommand(browser(), IDC_FOCUS_NEXT_PANE));
+  ASSERT_TRUE(
+      base::test::RunUntil([&] { return ChipFocusIs(kRequestChipId, true); }));
+  ASSERT_TRUE(chrome::ExecuteCommand(browser(), IDC_FOCUS_NEXT_PANE));
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return ChipFocusIs(kRequestChipId, false) && IsToolbarFocused();
+  }));
+
+  ASSERT_TRUE(chrome::ExecuteCommand(browser(), IDC_FOCUS_PREVIOUS_PANE));
+  ASSERT_TRUE(chrome::ExecuteCommand(browser(), IDC_FOCUS_PREVIOUS_PANE));
+  ui_test_utils::WaitForViewFocus(
+      browser(), GetBrowserView()->GetActiveContentsWebView(), true);
+}
+
+// Shift+F6 moves focus from the toolbar to the indicator chip, and again wraps
+// around to the web contents.
+IN_PROC_BROWSER_TEST_F(QuietChipWebUILocationBarInteractiveTest,
+                       ReversePaneTraversalFocusesIndicatorChip) {
+  const GURL url("https://example.com");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+  ShowCameraIndicatorChip(url);
+  ASSERT_TRUE(chrome::ExecuteCommand(browser(), IDC_FOCUS_NEXT_PANE));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return ChipFocusIs(kIndicatorChipId, true); }));
+  ASSERT_TRUE(chrome::ExecuteCommand(browser(), IDC_FOCUS_NEXT_PANE));
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return ChipFocusIs(kIndicatorChipId, false) && IsToolbarFocused();
+  }));
+
+  ASSERT_TRUE(chrome::ExecuteCommand(browser(), IDC_FOCUS_PREVIOUS_PANE));
+  EXPECT_TRUE(base::test::RunUntil(
+      [&] { return ChipFocusIs(kIndicatorChipId, true); }));
+  ASSERT_TRUE(chrome::ExecuteCommand(browser(), IDC_FOCUS_PREVIOUS_PANE));
+  ui_test_utils::WaitForViewFocus(
+      browser(), GetBrowserView()->GetActiveContentsWebView(), true);
+}
+
+// When the focused request chip goes away and a new one is shown later, the
+// new chip doesn't count as focused, so F6 from the toolbar moves on to the
+// next pane.
+IN_PROC_BROWSER_TEST_F(QuietChipWebUILocationBarInteractiveTest,
+                       ReshownRequestChipIsNotFocused) {
+  ASSERT_TRUE(
+      ui_test_utils::NavigateToURL(browser(), GURL("https://example.com")));
+  ShowQuietRequestChip();
+  ASSERT_TRUE(chrome::ExecuteCommand(browser(), IDC_FOCUS_NEXT_PANE));
+  ASSERT_TRUE(
+      base::test::RunUntil([&] { return ChipFocusIs(kRequestChipId, true); }));
+
+  test_api_->manager()->Dismiss(/*prompt_options=*/std::monostate());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return !IsChip(kRequestChipId, "?.hasAttribute('visible')"); }));
+  ShowQuietRequestChip();
+
+  // Put focus back in the toolbar WebView, without focusing the chip.
+  views::View* const toolbar_web_view = GetBrowserView()
+                                            ->toolbar()
+                                            ->GetWebUIToolbarViewForTesting()
+                                            ->GetWebViewForTesting();
+  toolbar_web_view->RequestFocus();
+  ui_test_utils::WaitForViewFocus(browser(), toolbar_web_view, true);
+  ASSERT_TRUE(ChipFocusIs(kRequestChipId, false));
+
+  ASSERT_TRUE(chrome::ExecuteCommand(browser(), IDC_FOCUS_NEXT_PANE));
+  EXPECT_TRUE(base::test::RunUntil([&] {
+    return ChipFocusIs(kRequestChipId, false) && !IsToolbarFocused();
   }));
 }
 

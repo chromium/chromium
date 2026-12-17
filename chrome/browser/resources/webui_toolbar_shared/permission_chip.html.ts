@@ -15,8 +15,7 @@ export function getHtml(this: PermissionChipElement) {
     @pointerenter="${this.onPointerenter_}"
     @pointerleave="${this.onPointerleave_}"
     @pointercancel="${this.onPointercancel_}"
-    @pointerdown="${this.onPointerdown_}" @click="${this.onClick_}"
-    @focus="${this.onFocus_}" @blur="${this.onBlur_}">
+    @pointerdown="${this.onPointerdown_}" @click="${this.onClick_}">
   ${this.getIconName_() ? html`
     <cr-icon id="icon" .icon="${this.getIconName_()}"></cr-icon>
   ` : nothing}

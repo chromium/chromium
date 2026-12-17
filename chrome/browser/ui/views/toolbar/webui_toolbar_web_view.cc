@@ -429,8 +429,7 @@ bool ShouldRestoreLocationBarFocusForTarget(
     case toolbar_ui_api::mojom::FocusRequestTarget::kAppMenu:
     // The chips are in `<location-bar>`, but aren't the omnibox, so wait for
     // the renderer to report DOM focus once a chip has it.
-    case toolbar_ui_api::mojom::FocusRequestTarget::kPermissionRequestChip:
-    case toolbar_ui_api::mojom::FocusRequestTarget::kPermissionIndicatorChip:
+    case toolbar_ui_api::mojom::FocusRequestTarget::kPermissionChips:
       return false;
   }
   NOTREACHED();
@@ -1295,7 +1294,8 @@ void WebUIToolbarWebView::DidStartNavigation(
     return;
   }
   if (!navigation_handle->IsSameDocument() && location_bar_) {
-    location_bar_->SetDomFocusWithin(false);
+    location_bar_->SetDomFocusWithin(
+        toolbar_ui_api::mojom::LocationBarFocusWithin::kNone);
   }
   if (page_init_hold_for_testing_ == PageInitHoldState::kPageInitHeld) {
     page_init_hold_for_testing_ = PageInitHoldState::kAwaitingPageInit;
@@ -1396,7 +1396,8 @@ void WebUIToolbarWebView::PrimaryMainFrameRenderProcessGone(
   // is gone; they are reported again once the WebUI is reloaded.
   draggable_region_.reset();
   if (location_bar_) {
-    location_bar_->SetDomFocusWithin(false);
+    location_bar_->SetDomFocusWithin(
+        toolbar_ui_api::mojom::LocationBarFocusWithin::kNone);
   }
   if (page_init_hold_for_testing_ == PageInitHoldState::kPageInitHeld) {
     page_init_hold_for_testing_ = PageInitHoldState::kAwaitingPageInit;
@@ -1892,9 +1893,10 @@ void WebUIToolbarWebView::OnLhsChipsStateChanged(
   }
 }
 
-void WebUIToolbarWebView::OnLocationBarFocusWithinChanged(bool focused) {
+void WebUIToolbarWebView::OnLocationBarFocusWithinChanged(
+    toolbar_ui_api::mojom::LocationBarFocusWithin focus_within) {
   if (location_bar_) {
-    location_bar_->SetDomFocusWithin(focused);
+    location_bar_->SetDomFocusWithin(focus_within);
   }
 }
 
@@ -1927,14 +1929,6 @@ void WebUIToolbarWebView::OnLhsChipPointerExited(
     toolbar_ui_api::mojom::LhsChipIdentifier identifier) {
   if (location_bar_) {
     location_bar_->OnLhsChipPointerExited(identifier);
-  }
-}
-
-void WebUIToolbarWebView::OnLhsChipFocusChanged(
-    toolbar_ui_api::mojom::LhsChipIdentifier identifier,
-    bool focused) {
-  if (location_bar_) {
-    location_bar_->OnLhsChipFocusChanged(identifier, focused);
   }
 }
 

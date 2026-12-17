@@ -4,9 +4,9 @@
 
 import 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
-import {assertEquals} from 'chrome://webui-test/chai_assert.js';
+import {assertDeepEquals, assertEquals} from 'chrome://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
-import {BrowserProxyImpl} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
+import {BrowserProxyImpl, LocationBarFocusWithin} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 import type {LocationBarElement, LocationBarState} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
 import {TestToolbarBrowserProxy} from './test_toolbar_browser_proxy.js';
@@ -167,13 +167,73 @@ suite('LocationBarFocus', function() {
     assertEquals(1, uiHandler.getCallCount('onLocationBarFocusWithinChanged'));
     let lastFocused =
         uiHandler.getArgs('onLocationBarFocusWithinChanged').at(-1);
-    assertEquals(true, lastFocused);
+    assertEquals(LocationBarFocusWithin.kOther, lastFocused);
 
     blurLocationBar();
     await microtasksFinished();
     assertEquals(2, uiHandler.getCallCount('onLocationBarFocusWithinChanged'));
     lastFocused = uiHandler.getArgs('onLocationBarFocusWithinChanged').at(-1);
-    assertEquals(false, lastFocused);
+    assertEquals(LocationBarFocusWithin.kNone, lastFocused);
+  });
+
+  // The browser uses whether a permission chip has focus for pane traversal.
+  test('Permission chip focus state events', async () => {
+    locationBar.locationBarState = {
+      ...initialState,
+      lhsChipsState: {
+        ...initialState.lhsChipsState,
+        permissionDashboard: {
+          ...initialState.lhsChipsState.permissionDashboard,
+          requestChip: {
+            ...initialState.lhsChipsState.permissionDashboard.requestChip,
+            isVisible: true,
+          },
+        },
+      },
+    };
+    blurLocationBar();
+    await microtasksFinished();
+    uiHandler.reset();
+
+    const dashboard =
+        locationBar.shadowRoot.querySelector('permission-dashboard')!;
+    dashboard.focusChips();
+    await microtasksFinished();
+    assertDeepEquals(
+        [LocationBarFocusWithin.kPermissionChips],
+        uiHandler.getArgs('onLocationBarFocusWithinChanged'));
+
+    // Moves within the location bar report the new element without reporting
+    // kNone in between.
+    focusLocationBar();
+    await microtasksFinished();
+    assertDeepEquals(
+        [
+          LocationBarFocusWithin.kPermissionChips,
+          LocationBarFocusWithin.kOther,
+        ],
+        uiHandler.getArgs('onLocationBarFocusWithinChanged'));
+
+    dashboard.focusChips();
+    await microtasksFinished();
+    assertDeepEquals(
+        [
+          LocationBarFocusWithin.kPermissionChips,
+          LocationBarFocusWithin.kOther,
+          LocationBarFocusWithin.kPermissionChips,
+        ],
+        uiHandler.getArgs('onLocationBarFocusWithinChanged'));
+
+    blurLocationBar();
+    await microtasksFinished();
+    assertDeepEquals(
+        [
+          LocationBarFocusWithin.kPermissionChips,
+          LocationBarFocusWithin.kOther,
+          LocationBarFocusWithin.kPermissionChips,
+          LocationBarFocusWithin.kNone,
+        ],
+        uiHandler.getArgs('onLocationBarFocusWithinChanged'));
   });
 
   async function focusAndResetHandler(): Promise<void> {
@@ -211,7 +271,8 @@ suite('LocationBarFocus', function() {
     await microtasksFinished();
     assertEquals(1, uiHandler.getCallCount('onLocationBarFocusWithinChanged'));
     assertEquals(
-        false, uiHandler.getArgs('onLocationBarFocusWithinChanged').at(-1));
+        LocationBarFocusWithin.kNone,
+        uiHandler.getArgs('onLocationBarFocusWithinChanged').at(-1));
   });
 
   test('Window focus reports DOM focus lost while unfocused', async () => {
@@ -230,7 +291,8 @@ suite('LocationBarFocus', function() {
     await microtasksFinished();
     assertEquals(1, uiHandler.getCallCount('onLocationBarFocusWithinChanged'));
     assertEquals(
-        false, uiHandler.getArgs('onLocationBarFocusWithinChanged').at(-1));
+        LocationBarFocusWithin.kNone,
+        uiHandler.getArgs('onLocationBarFocusWithinChanged').at(-1));
   });
 
   test('Window focus re-reports retained DOM focus', async () => {
@@ -240,6 +302,7 @@ suite('LocationBarFocus', function() {
     await microtasksFinished();
     assertEquals(1, uiHandler.getCallCount('onLocationBarFocusWithinChanged'));
     assertEquals(
-        true, uiHandler.getArgs('onLocationBarFocusWithinChanged').at(-1));
+        LocationBarFocusWithin.kOther,
+        uiHandler.getArgs('onLocationBarFocusWithinChanged').at(-1));
   });
 });

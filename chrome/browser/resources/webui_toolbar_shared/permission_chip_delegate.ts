@@ -14,6 +14,4 @@ export interface PermissionChipDelegate {
       void;
   onChipExpandAnimationEnded(identifier: LhsChipIdentifier): void;
   onChipCollapseAnimationEnded(identifier: LhsChipIdentifier): void;
-  // Optional, since only the main toolbar uses chip focus, for pane traversal.
-  onChipFocusChanged?(identifier: LhsChipIdentifier, focused: boolean): void;
 }
