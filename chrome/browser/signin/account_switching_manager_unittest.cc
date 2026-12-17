@@ -3531,6 +3531,8 @@ TEST_F(AccountSwitchingManagerNewProfileArmTest,
   EXPECT_TRUE(manager_->CanShowPromoForTesting());
   histogram_tester.ExpectUniqueSample(
       "Signin.AccountSwitchingPromo.SwitchSucceeded", false, 1);
+  histogram_tester.ExpectTotalCount(
+      "Signin.AccountSwitchingPromo.ConfirmationBubble.Event", 0);
 
   // 2. Null `Profile*` (without testing override) fails closed without wedging
   // state.
@@ -4025,12 +4027,15 @@ TEST_F(AccountSwitchingManagerTest,
           &confirmation_callback);
 
   // 1. Failed in-profile switch does not show the confirmation bubble.
+  base::HistogramTester histogram_tester;
   {
     ASSERT_TRUE(TriggerPromo());
     signin_util::ScopedForceSigninSetterForTesting force_signin(true);
     ResolvePendingPromo(AccountSwitchingPromoResult::kAccepted);
     FlushPostedTasks();
     EXPECT_TRUE(confirmation_browsers.empty());
+    histogram_tester.ExpectTotalCount(
+        "Signin.AccountSwitchingPromo.ConfirmationBubble.Event", 0);
   }
 
   // 2. Successful in-profile switch posts confirmation on the promo's browser
@@ -4062,7 +4067,7 @@ TEST_F(AccountSwitchingManagerTest,
   confirmation_browsers.clear();
 
   // 5. If the primary account changes before the posted task runs, skips
-  // showing the stale confirmation bubble.
+  // showing the stale confirmation bubble and records `kNotDisplayed`.
   SetCandidate(secondary_account_.GetGaiaId());
   task_environment_.AdvanceClock(
       AccountSwitchingManager::kPrimaryAccountSigninGracePeriod);
@@ -4071,6 +4076,39 @@ TEST_F(AccountSwitchingManagerTest,
   SwitchPrimaryAccountInProfile(primary_account_);
   FlushPostedTasks();
   EXPECT_TRUE(confirmation_browsers.empty());
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.ConfirmationBubble.Event",
+      AccountSwitchingConfirmationBubbleEvent::kNotDisplayed, 1);
+
+  // 6. If no eligible browser window remains when the posted task runs, skips
+  // showing the confirmation bubble and records `kNotDisplayed`.
+  SetCandidate(fourth_account_.GetGaiaId());
+  task_environment_.AdvanceClock(
+      AccountSwitchingManager::kPrimaryAccountSigninGracePeriod);
+  ASSERT_TRUE(TriggerPromo());
+  ResolvePendingPromo(AccountSwitchingPromoResult::kAccepted);
+  fallback_browser.Close();
+  FlushPostedTasks();
+  EXPECT_TRUE(confirmation_browsers.empty());
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.ConfirmationBubble.Event",
+      AccountSwitchingConfirmationBubbleEvent::kNotDisplayed, 2);
+
+  // 7. Shutting down before the posted confirmation task runs records
+  // `kNotDisplayed` and does not show the bubble.
+  ScopedTestBrowser shutdown_browser(profile_);
+  SetCandidate(secondary_account_.GetGaiaId());
+  task_environment_.AdvanceClock(
+      AccountSwitchingManager::kPrimaryAccountSigninGracePeriod);
+  auto standalone_manager = CreateStandaloneManager();
+  ASSERT_TRUE(TriggerPromo(standalone_manager.get()));
+  ResolvePendingPromo(AccountSwitchingPromoResult::kAccepted);
+  standalone_manager->Shutdown();
+  FlushPostedTasks();
+  EXPECT_TRUE(confirmation_browsers.empty());
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.ConfirmationBubble.Event",
+      AccountSwitchingConfirmationBubbleEvent::kNotDisplayed, 3);
 }
 
 TEST_F(AccountSwitchingManagerNewProfileArmTest,
@@ -4112,7 +4150,8 @@ TEST_F(AccountSwitchingManagerNewProfileArmTest,
   confirmation_browsers.clear();
 
   // 2. Completing with a null `new_browser` (e.g. window closed mid-FRE) does
-  // not trigger confirmation.
+  // not trigger confirmation and records `kNotDisplayed`.
+  base::HistogramTester histogram_tester;
   SetCandidate(third_account_.GetGaiaId());
   task_environment_.AdvanceClock(AccountSwitchingManager::kPostSwitchCooldown);
   ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
@@ -4121,9 +4160,13 @@ TEST_F(AccountSwitchingManagerNewProfileArmTest,
       .Run(AccountSwitchingProfileCreationResult(new_profile->GetWeakPtr(),
                                                  nullptr));
   EXPECT_TRUE(confirmation_browsers.empty());
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.ConfirmationBubble.Event",
+      AccountSwitchingConfirmationBubbleEvent::kNotDisplayed, 1);
 
   // 3. Completing when `new_profile`'s primary account no longer matches the
-  // target account (e.g. signed out during FRE) does not trigger confirmation.
+  // target account (e.g. signed out during FRE) does not trigger confirmation
+  // and records `kNotDisplayed`.
   SetCandidate(fourth_account_.GetGaiaId());
   task_environment_.AdvanceClock(AccountSwitchingManager::kPostSwitchCooldown);
   new_profile_adaptor.identity_test_env()->ClearPrimaryAccount();
@@ -4133,6 +4176,9 @@ TEST_F(AccountSwitchingManagerNewProfileArmTest,
       .Run(AccountSwitchingProfileCreationResult(
           new_profile->GetWeakPtr(), new_browser.browser()->GetWeakPtr()));
   EXPECT_TRUE(confirmation_browsers.empty());
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.ConfirmationBubble.Event",
+      AccountSwitchingConfirmationBubbleEvent::kNotDisplayed, 2);
 }
 
 TEST_F(AccountSwitchingManagerTest,

@@ -10,6 +10,7 @@
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -19,6 +20,7 @@
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profile_test_util.h"
+#include "chrome/browser/signin/account_switching_metrics.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/signin_browser_test_base.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -67,11 +69,23 @@
 
 namespace {
 
+using ConfirmationEvent = signin::AccountSwitchingConfirmationBubbleEvent;
+
 constexpr char kConfirmationBubbleWidgetName[] =
     "AccountSwitchingConfirmationBubbleViews";
+constexpr char kConfirmationEventHistogram[] =
+    "Signin.AccountSwitchingPromo.ConfirmationBubble.Event";
 constexpr char kPrimaryEmail[] = "switched@gmail.com";
 constexpr char16_t kPrimaryEmail16[] = u"switched@gmail.com";
 constexpr char kSecondaryEmail[] = "other@gmail.com";
+
+void ExpectShownAndOutcome(const base::HistogramTester& histogram_tester,
+                           ConfirmationEvent outcome) {
+  histogram_tester.ExpectBucketCount(kConfirmationEventHistogram,
+                                     ConfirmationEvent::kShown, 1);
+  histogram_tester.ExpectBucketCount(kConfirmationEventHistogram, outcome, 1);
+  histogram_tester.ExpectTotalCount(kConfirmationEventHistogram, 2);
+}
 
 class AccountSwitchingConfirmationBubbleBrowserTest
     : public SigninBrowserTestBase {
@@ -166,11 +180,14 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingConfirmationBubbleBrowserTest,
   SetUpSignedInAccount();
   ExpectAvatarPillExpanded(false);
 
+  base::HistogramTester histogram_tester;
   views::Widget* bubble_widget = ShowConfirmationBubbleAndWait();
   ASSERT_TRUE(bubble_widget);
   EXPECT_TRUE(bubble_widget->IsVisible());
   EXPECT_TRUE(SigninViewController::From(browser())->ShowsOrHasPendingBubble());
   ExpectAvatarPillExpanded(true);
+  histogram_tester.ExpectUniqueSample(kConfirmationEventHistogram,
+                                      ConfirmationEvent::kShown, 1);
 
   views::WidgetDelegate* widget_delegate = bubble_widget->widget_delegate();
   ASSERT_TRUE(widget_delegate);
@@ -220,6 +237,7 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingConfirmationBubbleBrowserTest,
   ExpectAvatarPillExpanded(false);
   EXPECT_FALSE(
       SigninViewController::From(browser())->ShowsOrHasPendingBubble());
+  ExpectShownAndOutcome(histogram_tester, ConfirmationEvent::kAcknowledged);
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -228,6 +246,7 @@ IN_PROC_BROWSER_TEST_F(
   SetUpSignedInAccount();
   ExpectAvatarPillExpanded(false);
 
+  base::HistogramTester histogram_tester;
   views::Widget* bubble_widget = ShowConfirmationBubbleAndWait();
   ASSERT_TRUE(bubble_widget);
   EXPECT_TRUE(bubble_widget->IsVisible());
@@ -278,26 +297,36 @@ IN_PROC_BROWSER_TEST_F(
   ExpectAvatarPillExpanded(false);
   EXPECT_FALSE(
       SigninViewController::From(browser())->ShowsOrHasPendingBubble());
+  ExpectShownAndOutcome(histogram_tester, ConfirmationEvent::kAcknowledged);
 }
 
 IN_PROC_BROWSER_TEST_F(AccountSwitchingConfirmationBubbleBrowserTest,
                        CloseButtonAndEscDismissBubbleAndCollapsePill) {
   SetUpSignedInAccount();
 
-  for (views::Widget::ClosedReason close_reason :
-       {views::Widget::ClosedReason::kCloseButtonClicked,
-        views::Widget::ClosedReason::kEscKeyPressed}) {
+  const struct {
+    views::Widget::ClosedReason close_reason;
+    ConfirmationEvent expected_event;
+  } kCases[] = {
+      {views::Widget::ClosedReason::kCloseButtonClicked,
+       ConfirmationEvent::kDismissedCloseButton},
+      {views::Widget::ClosedReason::kEscKeyPressed,
+       ConfirmationEvent::kDismissedEscapeKey},
+  };
+  for (const auto& test_case : kCases) {
+    base::HistogramTester histogram_tester;
     views::Widget* bubble_widget = ShowConfirmationBubbleAndWait();
     ASSERT_TRUE(bubble_widget);
     ExpectAvatarPillExpanded(true);
 
     views::test::WidgetDestroyedWaiter destroyed_waiter(bubble_widget);
-    bubble_widget->CloseWithReason(close_reason);
+    bubble_widget->CloseWithReason(test_case.close_reason);
     destroyed_waiter.Wait();
 
     ExpectAvatarPillExpanded(false);
     EXPECT_FALSE(
         SigninViewController::From(browser())->ShowsOrHasPendingBubble());
+    ExpectShownAndOutcome(histogram_tester, test_case.expected_event);
   }
 }
 
@@ -326,6 +355,7 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingConfirmationBubbleBrowserTest,
   avatar_button->SetAnnounceCallbackForTesting(announce_callback.Get());
 
   {
+    base::HistogramTester histogram_tester;
     views::Widget* bubble_widget = ShowConfirmationBubbleAndWait();
     ASSERT_TRUE(bubble_widget);
     ExpectAvatarPillExpanded(true);
@@ -360,6 +390,8 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingConfirmationBubbleBrowserTest,
     EXPECT_TRUE(
         avatar_accessor.WaitForAccessibilityDescription(std::u16string()));
     EXPECT_FALSE(ProfileMenuCoordinator::From(browser())->IsShowing());
+    ExpectShownAndOutcome(histogram_tester,
+                          ConfirmationEvent::kDismissedAvatarPill);
   }
 
   // Pressing the expanded pill via accelerator also dismisses the bubble
@@ -409,6 +441,7 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingConfirmationBubbleBrowserTest,
   SetUpSignedInAccount();
 
   auto show_and_verify_closes = [&](auto trigger) {
+    base::HistogramTester histogram_tester;
     views::Widget* bubble_widget = ShowConfirmationBubbleAndWait();
     ASSERT_TRUE(bubble_widget);
     ExpectAvatarPillExpanded(true);
@@ -419,6 +452,8 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingConfirmationBubbleBrowserTest,
     ExpectAvatarPillExpanded(false, /*expect_empty_when_collapsed=*/false);
     EXPECT_FALSE(
         SigninViewController::From(browser())->ShowsOrHasPendingBubble());
+    ExpectShownAndOutcome(histogram_tester,
+                          ConfirmationEvent::kClosedAccountInvalidated);
   };
 
   // Removing an unrelated secondary account and transient errors on the primary
@@ -494,11 +529,14 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingConfirmationBubbleBrowserTest,
       }));
 
   // Signed out.
+  base::HistogramTester histogram_tester;
   SigninViewController::From(browser())->ShowAccountSwitchingConfirmationBubble(
       AccountInfo());
   EXPECT_FALSE(
       SigninViewController::From(browser())->ShowsOrHasPendingBubble());
   EXPECT_FALSE(bubble_shown);
+  histogram_tester.ExpectUniqueSample(kConfirmationEventHistogram,
+                                      ConfirmationEvent::kNotDisplayed, 1);
 
   // Persistent auth error on primary account.
   SetUpSignedInAccount();
@@ -511,6 +549,8 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingConfirmationBubbleBrowserTest,
   EXPECT_FALSE(
       SigninViewController::From(browser())->ShowsOrHasPendingBubble());
   EXPECT_FALSE(bubble_shown);
+  histogram_tester.ExpectUniqueSample(kConfirmationEventHistogram,
+                                      ConfirmationEvent::kNotDisplayed, 2);
 }
 
 IN_PROC_BROWSER_TEST_F(AccountSwitchingConfirmationBubbleBrowserTest,
@@ -521,6 +561,7 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingConfirmationBubbleBrowserTest,
   // `override_close_` and must still notify `SigninViewController` to clear
   // `bubble_widget_`.
   {
+    base::HistogramTester histogram_tester;
     views::Widget* bubble_widget = ShowConfirmationBubbleAndWait();
     ASSERT_TRUE(bubble_widget);
     ExpectAvatarPillExpanded(true);
@@ -531,10 +572,12 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingConfirmationBubbleBrowserTest,
     EXPECT_FALSE(
         SigninViewController::From(browser())->ShowsOrHasPendingBubble());
     ExpectAvatarPillExpanded(false);
+    ExpectShownAndOutcome(histogram_tester, ConfirmationEvent::kIgnored);
   }
 
   // Closing the browser window while the confirmation bubble is open tears down
   // cleanly.
+  base::HistogramTester histogram_tester;
   views::Widget* bubble_widget = ShowConfirmationBubbleAndWait();
   ASSERT_TRUE(bubble_widget);
   ExpectAvatarPillExpanded(true);
@@ -542,6 +585,7 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingConfirmationBubbleBrowserTest,
   BrowserWindowInterface* other_browser = CreateBrowser(GetProfile());
   ASSERT_TRUE(other_browser);
   CloseBrowserSynchronously(browser());
+  ExpectShownAndOutcome(histogram_tester, ConfirmationEvent::kIgnored);
 }
 
 IN_PROC_BROWSER_TEST_F(AccountSwitchingConfirmationBubbleBrowserTest,
@@ -629,6 +673,7 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingConfirmationBubbleBrowserTest,
 
   // Hidden avatar button: `RunWhenVisible()` falls back to the parent container
   // view, so no confirmation bubble or pill should be shown.
+  base::HistogramTester histogram_tester;
   avatar_view->SetVisible(false);
   SigninViewController::From(browser())->ShowAccountSwitchingConfirmationBubble(
       AccountInfo());
@@ -636,6 +681,8 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingConfirmationBubbleBrowserTest,
       SigninViewController::From(browser())->ShowsOrHasPendingBubble());
   EXPECT_FALSE(bubble_shown);
   EXPECT_FALSE(GetAvatarButton()->HasExplicitButtonState());
+  histogram_tester.ExpectUniqueSample(kConfirmationEventHistogram,
+                                      ConfirmationEvent::kNotDisplayed, 1);
   avatar_view->SetVisible(true);
 
   // Visible avatar button inside a hidden toolbar (`!IsDrawn()`): no
@@ -649,6 +696,8 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingConfirmationBubbleBrowserTest,
       SigninViewController::From(browser())->ShowsOrHasPendingBubble());
   EXPECT_FALSE(bubble_shown);
   EXPECT_FALSE(GetAvatarButton()->HasExplicitButtonState());
+  histogram_tester.ExpectUniqueSample(kConfirmationEventHistogram,
+                                      ConfirmationEvent::kNotDisplayed, 2);
   toolbar->SetVisible(true);
 }
 

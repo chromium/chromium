@@ -329,6 +329,21 @@ chromium-metrics-reviews@google.com.
   <int value="3" label="Account is uknown with an invalid token"/>
 </enum>
 
+<!-- LINT.IfChange(AccountSwitchingConfirmationBubbleEvent) -->
+
+<enum name="AccountSwitchingConfirmationBubbleEvent">
+  <int value="0" label="Shown"/>
+  <int value="1" label="Acknowledged (Got it)"/>
+  <int value="2" label="Dismissed: close button"/>
+  <int value="3" label="Dismissed: Escape key"/>
+  <int value="4" label="Dismissed: avatar pill"/>
+  <int value="5" label="Closed: account invalidated"/>
+  <int value="6" label="Ignored"/>
+  <int value="7" label="Not displayed"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/signin/account_switching_metrics.h:AccountSwitchingConfirmationBubbleEvent) -->
+
 <!-- LINT.IfChange(AccountSwitchingPromoBubbleDismissReason) -->
 
 <enum name="AccountSwitchingPromoBubbleDismissReason">

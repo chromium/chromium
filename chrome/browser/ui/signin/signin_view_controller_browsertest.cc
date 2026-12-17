@@ -21,6 +21,7 @@
 #include "chrome/browser/enterprise/signin/managed_profile_required_navigation_throttle.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/account_switching_manager.h"
+#include "chrome/browser/signin/account_switching_metrics.h"
 #include "chrome/browser/signin/cross_device_signin_promo_manager.h"
 #include "chrome/browser/signin/dice_tab_helper.h"
 #include "chrome/browser/signin/logout_tab_helper.h"
@@ -3368,11 +3369,15 @@ IN_PROC_BROWSER_TEST_F(
         }
       }));
 
+  base::HistogramTester histogram_tester;
   SigninViewController::From(popup_browser)
       ->ShowAccountSwitchingConfirmationBubble(AccountInfo());
   EXPECT_FALSE(
       SigninViewController::From(popup_browser)->ShowsOrHasPendingBubble());
   EXPECT_FALSE(bubble_shown);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.ConfirmationBubble.Event",
+      signin::AccountSwitchingConfirmationBubbleEvent::kNotDisplayed, 1);
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -3383,6 +3388,7 @@ IN_PROC_BROWSER_TEST_F(
 
   // Closing the bubble while RunWhenVisible is pending cancels display.
   {
+    base::HistogramTester histogram_tester;
     SigninViewController::From(browser())
         ->ShowAccountSwitchingConfirmationBubble(AccountInfo());
     EXPECT_TRUE(
@@ -3392,6 +3398,9 @@ IN_PROC_BROWSER_TEST_F(
         SigninViewController::From(browser())->ShowsOrHasPendingBubble());
     ASSERT_NO_FATAL_FAILURE(DrainPendingAvatarPopOutAndExpectNoBubble(
         "AccountSwitchingConfirmationBubbleViews"));
+    histogram_tester.ExpectUniqueSample(
+        "Signin.AccountSwitchingPromo.ConfirmationBubble.Event",
+        signin::AccountSwitchingConfirmationBubbleEvent::kNotDisplayed, 1);
   }
 
   // Showing the confirmation bubble pops out the overflowed WebUI avatar
@@ -3438,6 +3447,7 @@ IN_PROC_BROWSER_TEST_F(
   // RunWhenVisible is pending supersedes the first request without its
   // dropped reset runner clearing the new pending state.
   {
+    base::HistogramTester histogram_tester;
     ASSERT_TRUE(WaitForAvatarElementVisible(false));
     SigninViewController::From(browser())
         ->ShowAccountSwitchingConfirmationBubble(AccountInfo());
@@ -3459,10 +3469,22 @@ IN_PROC_BROWSER_TEST_F(
     SigninViewController::From(browser())->CloseBubbleSignin();
     destroyed_waiter.Wait();
     EXPECT_TRUE(WaitForAvatarElementVisible(false));
+    histogram_tester.ExpectBucketCount(
+        "Signin.AccountSwitchingPromo.ConfirmationBubble.Event",
+        signin::AccountSwitchingConfirmationBubbleEvent::kNotDisplayed, 1);
+    histogram_tester.ExpectBucketCount(
+        "Signin.AccountSwitchingPromo.ConfirmationBubble.Event",
+        signin::AccountSwitchingConfirmationBubbleEvent::kShown, 1);
+    histogram_tester.ExpectBucketCount(
+        "Signin.AccountSwitchingPromo.ConfirmationBubble.Event",
+        signin::AccountSwitchingConfirmationBubbleEvent::kIgnored, 1);
+    histogram_tester.ExpectTotalCount(
+        "Signin.AccountSwitchingPromo.ConfirmationBubble.Event", 3);
   }
 
   // Signing out while RunWhenVisible is pending aborts showing the bubble.
   {
+    base::HistogramTester histogram_tester;
     ASSERT_TRUE(WaitForAvatarElementVisible(false));
     SigninViewController::From(browser())
         ->ShowAccountSwitchingConfirmationBubble(AccountInfo());
@@ -3477,6 +3499,9 @@ IN_PROC_BROWSER_TEST_F(
     EXPECT_FALSE(ToolbarButtonProvider::From(browser())
                      ->GetAvatarToolbarButtonInterface()
                      ->HasExplicitButtonState());
+    histogram_tester.ExpectUniqueSample(
+        "Signin.AccountSwitchingPromo.ConfirmationBubble.Event",
+        signin::AccountSwitchingConfirmationBubbleEvent::kNotDisplayed, 1);
   }
 }
 
