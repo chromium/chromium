@@ -47,6 +47,13 @@ blink::mojom::PermissionStatus WebEnginePermissionDelegate::GetPermissionStatus(
     const blink::mojom::PermissionDescriptorPtr& permission_descriptor,
     const GURL& requesting_origin,
     const GURL& embedding_origin) {
+  // WebEngine doesn't support activating the GPU API permission, so it is
+  // always granted, including for workers.
+  if (blink::PermissionDescriptorToPermissionType(permission_descriptor) ==
+      blink::PermissionType::GPU) {
+    return blink::mojom::PermissionStatus::GRANTED;
+  }
+
   // Although GetPermissionStatusForCurrentDocument() should be used for most
   // permissions, some use cases (e.g., BACKGROUND_SYNC) do not have a frame.
   //

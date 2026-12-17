@@ -111,6 +111,12 @@ void FramePermissionController::SetDefaultPermissionState(
 PermissionStatus FramePermissionController::GetPermissionState(
     PermissionType permission,
     const url::Origin& requesting_origin) {
+  // WebEngine doesn't support activating the GPU API permission, so it is
+  // always granted and web APIs that run code on the GPU work as-is.
+  if (permission == PermissionType::GPU) {
+    return PermissionStatus::GRANTED;
+  }
+
   url::Origin embedding_origin = url::Origin::Create(
       permissions::PermissionUtil::GetLastCommittedOriginAsURL(
           web_contents_->GetPrimaryMainFrame()));
