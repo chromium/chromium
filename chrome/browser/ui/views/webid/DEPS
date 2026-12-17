@@ -1,0 +1,9 @@
+specific_include_rules = {
+  # Enforce that the E2E suite stays decoupled from internal FedCM UI and
+  # protocol headers across refactors (testing only through public boundaries).
+  "fedcm_e2e_browsertest\\.cc": [
+    "-chrome/browser/ui/views/webid",
+    "-chrome/browser/ui/webid",
+    "-content/browser/webid",
+  ],
+}
