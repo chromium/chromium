@@ -25,7 +25,7 @@
 #include "chrome/browser/glic/host/glic_features.mojom.h"
 #include "chrome/browser/glic/host/guest_util.h"
 #include "chrome/browser/glic/public/provider_features.h"
-#include "chrome/browser/glic/test_support/interactive_glic_test.h"
+#include "chrome/browser/glic/test_support/glic_browser_interactive_test.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profile_test_util.h"
 #include "chrome/browser/renderer_context_menu/render_view_context_menu_browsertest_util.h"
@@ -194,24 +194,28 @@ IN_PROC_BROWSER_TEST_F(ContextMenuUiTest,
 #endif  // !BUILDFLAG(IS_MAC)
 
 class GlicInteractiveContextMenuTestBase
-    : public glic::test::InteractiveGlicTest {
+    : public glic::GlicBrowserInteractiveTest {
  public:
-  GlicInteractiveContextMenuTestBase() = default;
+  GlicInteractiveContextMenuTestBase() {
+    SetGlicPagePath("/glic/test_client/index.html");
+  }
   ~GlicInteractiveContextMenuTestBase() override = default;
 
   void SetUpOnMainThread() override {
-    glic::test::InteractiveGlicTest::SetUpOnMainThread();
+    glic::GlicBrowserInteractiveTest::SetUpOnMainThread();
     host_resolver()->AddRule("*", "127.0.0.1");
   }
 
   void SetUpCommandLine(base::CommandLine* command_line) override {
-    base::CommandLine::ForCurrentProcess()->AppendSwitch(::switches::kGlicDev);
+    glic::GlicBrowserInteractiveTest::SetUpCommandLine(command_line);
+    command_line->AppendSwitch(::switches::kGlicDev);
   }
 
   auto PollForAndCompleteOnboarding() {
     return Steps(InAnyContext(PollUntil(
                      [this]() {
-                       if (auto* instance = GetGlicInstanceImpl()) {
+                       if (auto* instance = GetInstanceForTab(
+                               GetTabListInterface()->GetActiveTab())) {
                          return instance->host().IsWebClientConnected();
                        }
                        return false;
@@ -224,25 +228,7 @@ class GlicInteractiveContextMenuTestBase
   }
 
   auto PollForAndInstrumentGlic() {
-    return Steps(UninstrumentWebContents(glic::kGlicContentsElementId, false),
-                 UninstrumentWebContents(glic::kGlicHostElementId, false),
-                 WaitForGlicViewWebContents(),
-                 InAnyContext(Steps(
-                     InstrumentNonTabWebView(glic::kGlicContentsElementId,
-                                             kGlicViewElementId),
-                     InstrumentNonTabWebView(glic::kGlicHostElementId,
-                                             kGlicViewElementId),
-                     WaitForWebContentsReady(glic::kGlicContentsElementId),
-                     // TODO(b:448604727): State observation is currently
-                     // unsupported with multi- instance, so we will poll.
-                     PollUntil(
-                         [this]() {
-                           if (auto* instance = GetGlicInstanceImpl()) {
-                             return instance->host().IsWebClientConnected();
-                           }
-                           return false;
-                         },
-                         "polling until web client is ready"))));
+    return WaitForAndInstrumentGlicForActiveTab(/*wait_for_client=*/true);
   }
 
   auto CheckHistograms() {
@@ -259,7 +245,7 @@ class GlicInteractiveContextMenuTestBase
   auto CacheCurrentInstance() {
     return Do([this]() {
       if (glic::GlicInstance* instance =
-              glic_service()->GetInstanceForActiveTab(browser())) {
+              service()->GetInstanceForActiveTab(browser())) {
         cached_instance_id_ = instance->id();
       }
     });
@@ -268,7 +254,7 @@ class GlicInteractiveContextMenuTestBase
   auto CheckCachedInstance() {
     return Do([this]() {
       glic::GlicInstance* instance =
-          glic_service()->GetInstanceForActiveTab(browser());
+          service()->GetInstanceForActiveTab(browser());
       EXPECT_TRUE(instance->id().IsValid());
       EXPECT_TRUE(cached_instance_id_.IsValid());
       EXPECT_NE(instance->id(), cached_instance_id_);
@@ -279,7 +265,7 @@ class GlicInteractiveContextMenuTestBase
   auto PollForNewGlicInstance() {
     auto steps = PollUntil(
         [this]() {
-          auto* instance = glic_service()->GetInstanceForActiveTab(browser());
+          auto* instance = service()->GetInstanceForActiveTab(browser());
           return cached_instance_id_.IsValid() && instance &&
                  cached_instance_id_ != instance->id();
         },
@@ -398,11 +384,17 @@ IN_PROC_BROWSER_TEST_F(GlicInteractiveContextMenuTest,
       InstrumentTab(kActiveTab, std::nullopt, browser(), true),
       NavigateWebContents(kActiveTab, url),
       WaitForWebContentsPainted(kActiveTab),
-      ToggleGlicWindow(GlicWindowMode::kAttached),
+      Do([this]() { ToggleGlicForActiveTab(); }),
       PollForAndCompleteOnboarding(),
       // In this case, we will close the detached panel and then open again in
       // side panel. This should still result in a new instance.
-      WaitForAndInstrumentGlic(kHostAndContents), Detach(),
+      WaitForAndInstrumentGlicForActiveTab(/*wait_for_client=*/true),
+      Do([this]() {
+        auto* instance =
+            GetInstanceForTab(GetTabListInterface()->GetActiveTab());
+        ASSERT_TRUE(instance);
+        instance->host().DetachPanel();
+      }),
       CacheCurrentInstance(), MoveMouseTo(kActiveTab, kPathToImg),
       ClickMouse(ui_controls::RIGHT),
       SelectMenuItem(RenderViewContextMenu::kGlicShareImageMenuItem),
