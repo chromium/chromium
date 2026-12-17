@@ -14,9 +14,7 @@
 #import "components/feature_engagement/public/event_constants.h"
 #import "components/feature_engagement/public/tracker.h"
 #import "components/lens/lens_overlay_metrics.h"
-#import "components/omnibox/browser/omnibox_field_trial.h"
 #import "components/omnibox/browser/omnibox_pref_names.h"
-#import "components/omnibox/common/omnibox_features.h"
 #import "components/open_from_clipboard/clipboard_recent_content.h"
 #import "components/prefs/pref_service.h"
 #import "components/strings/grit/components_strings.h"
@@ -1038,12 +1036,7 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
 }
 
 - (BOOL)canPerformAction:(SEL)action withSender:(id)sender {
-  // Allow copying if the steady location bar is visible.
-  if (!self.locationBarSteadyView.hidden && action == @selector(copy:)) {
-    return YES;
-  }
-
-  return NO;
+  return action == @selector(copy:);
 }
 
 - (void)copy:(id)sender {

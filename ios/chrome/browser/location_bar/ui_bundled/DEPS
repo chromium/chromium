@@ -37,7 +37,6 @@ include_rules = [
   "+ios/chrome/browser/ntp/model",
   "+ios/chrome/browser/omnibox/model",
   "+ios/chrome/browser/omnibox/public",
-  "+ios/chrome/browser/omnibox/ui",
   "+ios/chrome/browser/overlays/model/public",
   "+ios/chrome/browser/reader_mode/coordinator",
   "+ios/chrome/browser/reader_mode/model/reader_mode_web_state_utils.h",

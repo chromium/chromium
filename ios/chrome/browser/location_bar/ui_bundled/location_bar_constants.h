@@ -5,12 +5,7 @@
 #ifndef IOS_CHROME_BROWSER_LOCATION_BAR_UI_BUNDLED_LOCATION_BAR_CONSTANTS_H_
 #define IOS_CHROME_BROWSER_LOCATION_BAR_UI_BUNDLED_LOCATION_BAR_CONSTANTS_H_
 
-#import <CoreGraphics/CoreGraphics.h>
 #import <UIKit/UIKit.h>
-
-// The brightness of the location bar placeholder text in regular mode,
-// on an iPhone.
-extern const CGFloat kiPhoneLocationBarPlaceholderColorBrightness;
 
 // FullScreen progress threshold in which to toggle between full screen on and
 // off mode for the leading views in the location bar.

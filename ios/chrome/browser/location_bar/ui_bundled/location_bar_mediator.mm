@@ -7,7 +7,6 @@
 #import "base/check.h"
 #import "base/memory/ptr_util.h"
 #import "base/memory/raw_ptr.h"
-#import "components/omnibox/common/omnibox_features.h"
 #import "components/strings/grit/components_strings.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent_observer_bridge.h"
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_consumer.h"

@@ -4,8 +4,6 @@
 
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_constants.h"
 
-const CGFloat kiPhoneLocationBarPlaceholderColorBrightness = 150 / 255.0;
-
 const double kFullscreenProgressThreshold = 0.85;
 
 NSString* const kDotComTLD = @".com";
