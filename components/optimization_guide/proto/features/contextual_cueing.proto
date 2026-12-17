@@ -76,6 +76,10 @@ message ContextualCueingHistory {
 message ContextualCueingClientCapabilities {
   // Whether the client supports multitab cues.
   bool supports_multitab = 1 [features = { field_presence: EXPLICIT }];
+
+  // Whether the user is eligible for personal context cues (i.e., has at least
+  // one Personal Intelligence source connected).
+  bool supports_personal_context = 2 [features = { field_presence: EXPLICIT }];
 }
 
 // Next ID: 5
