@@ -787,7 +787,8 @@ public class ManageSyncSettingsTest {
 
         // Initially FakeTrustedVaultClientBackend doesn't provide any keys, so PSS should remain
         // in TrustedVaultKeyRequired state.
-        SyncTestUtil.waitForTrustedVaultKeyRequired(true);
+        SyncTestUtil.waitForTrustedVaultKeyRequired(
+                mCtaTestRule.getProfile(/* incognito= */ false), true);
 
         final ManageSyncSettings fragment = startManageSyncPreferences();
         // Mimic the user tapping on Encryption. This should start FakeKeyRetrievalActivity and
@@ -797,7 +798,8 @@ public class ManageSyncSettingsTest {
         clickPreference(encryption);
 
         // Native client should fetch new keys and get out of TrustedVaultKeyRequired state.
-        SyncTestUtil.waitForTrustedVaultKeyRequired(false);
+        SyncTestUtil.waitForTrustedVaultKeyRequired(
+                mCtaTestRule.getProfile(/* incognito= */ false), false);
     }
 
     @Test

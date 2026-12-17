@@ -574,7 +574,8 @@ public class BottomSheetSigninAndHistorySyncIntegrationTest {
                 HistorySyncConfig.OptInMode.NONE, TestAccounts.ACCOUNT1);
 
         // Verify that bookmarks and reading list were enabled.
-        SyncTestUtil.waitForBookmarksAndReadingListEnabled();
+        SyncTestUtil.waitForBookmarksAndReadingListEnabled(
+                mBaseActivityTestRule.getProfile(/* incognito= */ false));
 
         // Verify that the flow completion callback is called.
         verify(mDelegate, timeout(CriteriaHelper.DEFAULT_MAX_TIME_TO_POLL))

@@ -173,7 +173,8 @@ public class SyncTest {
     @Feature({"Sync"})
     public void testIsSyncingUnencryptedUrlsWhileUsingCustomPassphrase() {
         mSyncTestRule.setUpAccountAndSignInForTesting();
-        SyncTestUtil.encryptWithPassphrase("passphrase");
+        SyncTestUtil.encryptWithPassphrase(
+                mCtaTestRule.getProfile(/* incognito= */ false), "passphrase");
         CriteriaHelper.pollUiThread(
                 () ->
                         mSyncTestRule.getSyncService().getPassphraseType()
