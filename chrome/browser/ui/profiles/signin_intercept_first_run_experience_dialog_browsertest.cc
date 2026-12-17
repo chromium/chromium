@@ -903,7 +903,8 @@ IN_PROC_BROWSER_TEST_P(
       feature_engagement::kIPHProfileSwitchFeature));
   ExpectRecordedEvents({});
   ExpectRecordedEvents(
-      {DialogEvent::kStart, DialogEvent::kShowProfileCustomization},
+      {DialogEvent::kStart, DialogEvent::kShowProfileCustomization,
+       DialogEvent::kProfileCustomizationClickDone},
       "Signin.AccountSwitchingPromo.FRE.Event");
 }
 

@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_UI_VIEWS_PROFILES_SIGNIN_VIEW_CONTROLLER_DELEGATE_VIEWS_H_
 
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "build/build_config.h"
 #include "chrome/browser/ui/chrome_web_modal_dialog_manager_delegate.h"
@@ -21,6 +22,10 @@
 #include "ui/views/controls/webview/web_contents_delegate_views.h"
 #include "ui/views/view_observer.h"
 #include "ui/views/window/dialog_delegate.h"
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+#include "chrome/browser/ui/webui/signin/profile_customization_handler.h"
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 class BrowserWindowInterface;
 class GURL;
@@ -74,7 +79,9 @@ class SigninViewControllerDelegateViews
       BrowserWindowInterface* browser,
       ProfileCustomizationStyle style,
       bool show_supervised_user_iph = false,
-      bool show_profile_switch_iph = false);
+      bool show_profile_switch_iph = false,
+      base::OnceCallback<void(ProfileCustomizationHandler::CustomizationResult)>
+          completion_callback = base::NullCallback());
 
   static std::unique_ptr<views::WebView> CreateSignoutConfirmationWebView(
       BrowserWindowInterface* browser,

@@ -309,8 +309,10 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingProfileCreatorBrowserTest,
                                      /* kStart */ 0, 1);
   histogram_tester.ExpectBucketCount("Signin.AccountSwitchingPromo.FRE.Event",
                                      /* kShowProfileCustomization */ 5, 1);
+  histogram_tester.ExpectBucketCount("Signin.AccountSwitchingPromo.FRE.Event",
+                                     /* kProfileCustomizationClickDone */ 6, 1);
   histogram_tester.ExpectTotalCount("Signin.AccountSwitchingPromo.FRE.Event",
-                                    2);
+                                    3);
 }
 
 // Closing the new profile's browser window while Profile Customization is open

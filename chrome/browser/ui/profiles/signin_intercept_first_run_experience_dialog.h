@@ -114,6 +114,9 @@ class SigninInterceptFirstRunExperienceDialog
   void DoCloseModal();
 
   void RecordDialogEvent(DialogEvent event) const;
+  void RecordProfileCustomizationResult(
+      ProfileCustomizationHandler::CustomizationResult customization_result)
+      const;
   void SetDialogDelegate(SigninViewControllerDelegate* delegate);
   void PreloadProfileCustomizationUI();
   void MaybeApplyDefaultProfileColor(ThemeService* theme_service);

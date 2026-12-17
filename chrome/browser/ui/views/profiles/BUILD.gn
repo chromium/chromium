@@ -182,6 +182,9 @@ if (is_win || is_mac || is_linux || is_chromeos) {
       "//ui/views",
       "//ui/views/controls/webview",
     ]
+    if (enable_dice_support) {
+      public_deps += [ "//chrome/browser/ui/webui/signin:profile" ]
+    }
   }
 
   source_set("signin_view_controller_delegate_views_impl") {
