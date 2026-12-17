@@ -1522,7 +1522,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUISameStartupPopupBrowserTest,
   BrowserWindowCreateParams popup_params(BrowserWindowInterface::TYPE_POPUP,
                                          profile, /*from_user_gesture=*/true);
   BrowserWindowInterface* popup_browser =
-      CreateBrowserWindow(std::move(popup_params));
+      CreateBrowserWindowForTesting(std::move(popup_params));
   ASSERT_TRUE(popup_browser);
 
   // Create normal browser.
