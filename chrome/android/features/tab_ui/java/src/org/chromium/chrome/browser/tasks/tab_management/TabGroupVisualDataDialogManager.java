@@ -25,7 +25,6 @@ import androidx.annotation.StringRes;
 import androidx.appcompat.widget.AppCompatEditText;
 import androidx.appcompat.widget.DialogTitle;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.EnsuresNonNull;
 import org.chromium.build.annotations.Initializer;
 import org.chromium.build.annotations.NullMarked;
@@ -123,7 +122,7 @@ public class TabGroupVisualDataDialogManager {
      */
     @Initializer
     public void showDialog(
-            @Nullable Token tabGroupId,
+            TabGroupId tabGroupId,
             TabModel tabModel,
             ModalDialogProperties.Controller dialogController) {
         // If the model is not null, it indicates a chained double show attempt is occurring.
@@ -138,8 +137,7 @@ public class TabGroupVisualDataDialogManager {
             return;
         }
 
-        assert tabGroupId != null;
-        assert tabModel.containsTabGroup(TabGroupId.fromOptionalToken(tabGroupId));
+        assert tabModel.containsTabGroup(tabGroupId);
 
         mCustomView =
                 LayoutInflater.from(mContext).inflate(R.layout.tab_group_visual_data_dialog, null);
@@ -151,9 +149,7 @@ public class TabGroupVisualDataDialogManager {
         setDescriptionText(tabModel);
 
         // Set the default or current title to be displayed in the edit text box.
-        mInitialGroupTitle =
-                TabGroupTitleUtils.getDisplayableTitle(
-                        mContext, tabModel, TabGroupId.fromOptionalToken(tabGroupId));
+        mInitialGroupTitle = TabGroupTitleUtils.getDisplayableTitle(mContext, tabModel, tabGroupId);
         AppCompatEditText editTextView = mCustomView.findViewById(R.id.title_input_text);
         editTextView.setText(mInitialGroupTitle);
         editTextView.setAccessibilityDelegate(
@@ -208,8 +204,7 @@ public class TabGroupVisualDataDialogManager {
                         /* isIncognito= */ false,
                         TabGroupColorPickerLayoutType.DYNAMIC,
                         null);
-        mDefaultColorId =
-                tabModel.getTabGroupColorWithFallback(TabGroupId.fromRawToken(tabGroupId));
+        mDefaultColorId = tabModel.getTabGroupColorWithFallback(tabGroupId);
         mTabGroupColorPickerCoordinator.setSelectedColorItem(mDefaultColorId);
 
         linearLayout.addView(root);

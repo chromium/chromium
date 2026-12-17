@@ -174,7 +174,7 @@ public class PinnedTabStripItemContextMenuCoordinatorTest {
                 /* collaborationId= */ null,
                 /* listViewTouchTracker= */ null);
         verify(mTabModel).createSingleTabGroup(mTab);
-        verify(mTabGroupCreationDialogManager).showDialog(mTabGroupId.getToken(), mTabModel);
+        verify(mTabGroupCreationDialogManager).showDialog(mTabGroupId, mTabModel);
     }
 
     @Test

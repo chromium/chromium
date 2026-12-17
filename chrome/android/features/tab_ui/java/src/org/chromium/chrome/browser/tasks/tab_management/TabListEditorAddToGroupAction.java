@@ -190,8 +190,7 @@ public class TabListEditorAddToGroupAction extends TabListEditorAction {
             List<Tab> tabs, TabModel tabModel, Profile profile, BottomSheetController controller) {
         assert !tabs.isEmpty();
         TabGroupCreationCallback groupCreationCallback =
-                tabGroupId ->
-                        mTabGroupCreationDialogManager.showDialog(tabGroupId.getToken(), tabModel);
+                tabGroupId -> mTabGroupCreationDialogManager.showDialog(tabGroupId, tabModel);
 
         mTabGroupListBottomSheetCoordinator =
                 mFactory.create(
@@ -218,7 +217,7 @@ public class TabListEditorAddToGroupAction extends TabListEditorAction {
                     /* notify= */ TabGroupMergeNotificationType.NOTIFY_IF_NOT_NEW_GROUP);
         }
         mTabGroupCreationDialogManager.showDialog(
-                assumeNonNull(destinationTab.getTabGroupId()).getToken(), tabModel);
+                assumeNonNull(destinationTab.getTabGroupId()), tabModel);
     }
 
     private void destroy() {

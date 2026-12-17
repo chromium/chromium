@@ -385,7 +385,10 @@ public class TabSwitcherPane extends TabSwitcherPaneBase implements TabSwitcherD
         // on the most recently added, which should be ordered later.
         for (int viewIndex = range.second; viewIndex >= range.first; --viewIndex) {
             Token tabGroupId = coordinator.getTabGroupIdForIndex(viewIndex);
-            if (!TabUiUtils.shouldShowIphForSync(mTabGroupSyncService, tabGroupId)) continue;
+            if (!TabUiUtils.shouldShowIphForSync(
+                    mTabGroupSyncService, TabGroupId.fromOptionalToken(tabGroupId))) {
+                continue;
+            }
 
             @Nullable View anchorView = coordinator.getViewByIndex(viewIndex);
             if (anchorView == null) continue;

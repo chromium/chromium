@@ -818,7 +818,7 @@ public class TabListMediator implements TabListNotificationHandler {
                             onGroupClosedFrom(tabId);
                             TabUiUtils.closeTabGroup(
                                     tabModel,
-                                    TabGroupId.toOptionalToken(closingTab.getTabGroupId()),
+                                    closingTab.getTabGroupId(),
                                     tabClosingSource,
                                     allowUndo,
                                     /* hideTabGroups= */ true,
@@ -1869,13 +1869,19 @@ public class TabListMediator implements TabListNotificationHandler {
                             : mCollaborationService;
             mTabListGroupMenuCoordinator =
                     new TabListGroupMenuCoordinator(
-                            mOnTabGroupMenuItemClickedCallback,
+                            (menuId, id, collaborationId, listViewTouchTracker) ->
+                                    mOnTabGroupMenuItemClickedCallback.onClick(
+                                            menuId,
+                                            id.getToken(),
+                                            collaborationId,
+                                            listViewTouchTracker),
                             this::isIncognitoBranded,
                             tabGroupSyncService,
                             collaborationService,
                             mActivity);
         }
-        return mTabListGroupMenuCoordinator.getTabGroupActionListener(tabGroupId);
+        return mTabListGroupMenuCoordinator.getTabGroupActionListener(
+                TabGroupId.fromRawToken(tabGroupId));
     }
 
     private @Nullable TabActionListener getTabClickListener(
@@ -3429,10 +3435,8 @@ public class TabListMediator implements TabListNotificationHandler {
         if (menuId == R.id.close_tab_group || menuId == R.id.delete_tab_group) {
             int tabId =
                     TabUiFeatureUtilities.isAndroidTabUiRefactorEnabled()
-                            ? TabGroupUtils.getFirstTabIdInGroup(
-                                    tabModel, TabGroupId.fromOptionalToken(tabGroupId))
-                            : tabModel.getGroupLastShownTabId(
-                                    TabGroupId.fromOptionalToken(tabGroupId));
+                            ? TabGroupUtils.getFirstTabIdInGroup(tabModel, groupId)
+                            : tabModel.getGroupLastShownTabId(groupId);
             if (tabId == Tab.INVALID_TAB_ID) return;
 
             boolean hideTabGroups = menuId == R.id.close_tab_group;
@@ -3450,17 +3454,17 @@ public class TabListMediator implements TabListNotificationHandler {
             onGroupClosedFrom(tabId);
             TabUiUtils.closeTabGroup(
                     tabModel,
-                    tabGroupId,
+                    groupId,
                     tabClosingSource,
                     allowUndo,
                     hideTabGroups,
                     getOnMaybeTabClosedCallback(tabId));
         } else if (menuId == R.id.edit_group_name) {
             RecordUserAction.record("TabGroupItemMenu.Rename");
-            renameTabGroup(tabModel, tabGroupId);
+            renameTabGroup(tabModel, groupId);
         } else if (menuId == R.id.ungroup_tab) {
             RecordUserAction.record("TabGroupItemMenu.Ungroup");
-            TabUiUtils.ungroupTabGroup(tabModel, tabGroupId);
+            TabUiUtils.ungroupTabGroup(tabModel, groupId);
         } else if (menuId == R.id.delete_shared_group) {
             RecordUserAction.record("TabGroupItemMenu.DeleteShared");
             assumeNonNull(mDataSharingTabManager);
@@ -3487,7 +3491,7 @@ public class TabListMediator implements TabListNotificationHandler {
         }
     }
 
-    private void renameTabGroup(TabModel tabModel, Token tabGroupId) {
+    private void renameTabGroup(TabModel tabModel, TabGroupId tabGroupId) {
         assert mModalDialogManager != null;
 
         var tabGroupVisualDataDialogManager =
@@ -3520,21 +3524,16 @@ public class TabListMediator implements TabListNotificationHandler {
                     @Override
                     public void onDismiss(PropertyModel model, int dismissalCause) {
                         if (dismissalCause == DialogDismissalCause.POSITIVE_BUTTON_CLICKED) {
-                            boolean stillExists =
-                                    tabModel.containsTabGroup(
-                                            TabGroupId.fromOptionalToken(tabGroupId));
+                            boolean stillExists = tabModel.containsTabGroup(tabGroupId);
                             @TabGroupColorId
-                            int oldColorId =
-                                    tabModel.getTabGroupColorWithFallback(
-                                            TabGroupId.fromRawToken(tabGroupId));
+                            int oldColorId = tabModel.getTabGroupColorWithFallback(tabGroupId);
                             @TabGroupColorId
                             int currentColorId =
                                     tabGroupVisualDataDialogManager.getCurrentColorId();
                             boolean didChangeColor = oldColorId != currentColorId;
                             if (didChangeColor) {
                                 if (stillExists) {
-                                    tabModel.setTabGroupColor(
-                                            TabGroupId.fromRawToken(tabGroupId), currentColorId);
+                                    tabModel.setTabGroupColor(tabGroupId, currentColorId);
                                 }
                                 RecordUserAction.record("TabGroup.RenameDialog.ColorChanged");
                             }
@@ -3549,8 +3548,7 @@ public class TabListMediator implements TabListNotificationHandler {
                             // which is displayed as a tab count and chooses not to change it.
                             if (didChangeTitle) {
                                 if (stillExists) {
-                                    tabModel.setTabGroupTitle(
-                                            TabGroupId.fromRawToken(tabGroupId), inputGroupTitle);
+                                    tabModel.setTabGroupTitle(tabGroupId, inputGroupTitle);
                                 }
                                 RecordUserAction.record("TabGroup.RenameDialog.TitleChanged");
                             }

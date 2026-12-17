@@ -291,7 +291,7 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
             EitherGroupId eitherId = EitherGroupId.createLocalId(new LocalTabGroupId(tabGroupId));
 
             if (menuId == R.id.ungroup_tab) {
-                TabUiUtils.ungroupTabGroup(tabModel, tabGroupId.getToken());
+                TabUiUtils.ungroupTabGroup(tabModel, tabGroupId);
                 TabStripMenuMetricsUtils.recordGroupMenuUserAction(
                         GroupMenuAction.UNGROUP, tabStripLayout);
             } else if (menuId == R.id.copy_links_menu_id) {
@@ -302,7 +302,7 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
                 boolean allowUndo = TabClosureParamsUtils.shouldAllowUndo(listViewTouchTracker);
                 TabUiUtils.closeTabGroup(
                         tabModel,
-                        tabGroupId.getToken(),
+                        tabGroupId,
                         tabClosingSource,
                         allowUndo,
                         /* hideTabGroups= */ true,
@@ -313,7 +313,7 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
                 boolean allowUndo = TabClosureParamsUtils.shouldAllowUndo(listViewTouchTracker);
                 TabUiUtils.closeTabGroup(
                         tabModel,
-                        tabGroupId.getToken(),
+                        tabGroupId,
                         tabClosingSource,
                         allowUndo,
                         /* hideTabGroups= */ false,
@@ -790,7 +790,7 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
         @TabGroupColorId
         int newColor =
                 assertNonNull(mTabGroupColorPickerCoordinator.getSelectedColorSupplier().get());
-        if (TabUiUtils.updateTabGroupColor(getTabModel(), mTabGroupId.getToken(), newColor)) {
+        if (TabUiUtils.updateTabGroupColor(getTabModel(), mTabGroupId, newColor)) {
             TabStripMenuMetricsUtils.recordGroupMenuUserAction(
                     GroupMenuAction.COLOR_CHANGED, mTabStripLayout);
         }
@@ -812,7 +812,7 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
                 // ("N tabs"), without clobbering the text in the active EditText.
                 getTabModel().deleteTabGroupTitle(mTabGroupId);
             } else {
-                TabUiUtils.updateTabGroupTitle(getTabModel(), mTabGroupId.getToken(), newTitle);
+                TabUiUtils.updateTabGroupTitle(getTabModel(), mTabGroupId, newTitle);
             }
         }
     }

@@ -33,7 +33,6 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.browser.collaboration.CollaborationServiceFactory;
@@ -47,6 +46,7 @@ import org.chromium.components.data_sharing.member_role.MemberRole;
 import org.chromium.components.tab_group_sync.LocalTabGroupId;
 import org.chromium.components.tab_group_sync.SavedTabGroup;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.listmenu.ListMenuItemProperties;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
@@ -61,7 +61,7 @@ import java.util.List;
 public class TabListGroupMenuCoordinatorUnitTest {
     private static final int TAB_ID = 123;
     private static final String COLLABORATION_ID1 = "A";
-    private static final Token TAB_GROUP_TOKEN = Token.createRandom();
+    private static final TabGroupId TAB_GROUP_ID = TabGroupId.generateNew();
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -73,7 +73,7 @@ public class TabListGroupMenuCoordinatorUnitTest {
     @Mock private CollaborationService mCollaborationService;
     @Mock private ServiceStatus mServiceStatus;
     @Mock private ViewRectProvider mViewRectProvider;
-    @Mock private OnItemClickedCallback<Token> mOnItemClickedCallback;
+    @Mock private OnItemClickedCallback<TabGroupId> mOnItemClickedCallback;
     @Mock private MultiInstanceOrchestrator mMultiInstanceOrchestrator;
 
     @Captor private ArgumentCaptor<ModelList> mModelListCaptor;
@@ -125,7 +125,7 @@ public class TabListGroupMenuCoordinatorUnitTest {
         ModelList modelList = new ModelList();
         when(mServiceStatus.isAllowedToJoin()).thenReturn(false);
 
-        mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_TOKEN);
+        mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_ID);
 
         List<Integer> menuIds =
                 List.of(
@@ -141,9 +141,9 @@ public class TabListGroupMenuCoordinatorUnitTest {
         ModelList modelList = new ModelList();
         when(mServiceStatus.isAllowedToJoin()).thenReturn(false);
 
-        mMenuCoordinator.showMenu(mViewRectProvider, TAB_GROUP_TOKEN, /* focusable= */ true);
+        mMenuCoordinator.showMenu(mViewRectProvider, TAB_GROUP_ID, /* focusable= */ true);
         mMenuCoordinator.destroyMenuForTesting();
-        mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_TOKEN);
+        mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_ID);
 
         for (int i = 0; i < modelList.size(); i++) {
             PropertyModel propertyModel = modelList.get(i).model;
@@ -156,7 +156,7 @@ public class TabListGroupMenuCoordinatorUnitTest {
     public void testBuildMenuItems_viewNotShown() {
         when(mViewRectProvider.isViewShown()).thenReturn(false);
 
-        mMenuCoordinator.showMenu(mViewRectProvider, TAB_GROUP_TOKEN, /* focusable= */ true);
+        mMenuCoordinator.showMenu(mViewRectProvider, TAB_GROUP_ID, /* focusable= */ true);
         verify(mMenuCoordinator, never())
                 .createAndShowMenu(
                         any(),
@@ -173,7 +173,7 @@ public class TabListGroupMenuCoordinatorUnitTest {
     public void testBuildMenuItems_noDelete() {
         setCollaborationState(true);
         ModelList modelList = new ModelList();
-        mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_TOKEN);
+        mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_ID);
 
         List<Integer> menuIds =
                 List.of(R.id.close_tab_group, R.id.edit_group_name, R.id.manage_sharing);
@@ -182,7 +182,7 @@ public class TabListGroupMenuCoordinatorUnitTest {
         modelList = new ModelList();
         mMenuCoordinator.setTabGroupSyncServiceForTesting(null);
         when(mServiceStatus.isAllowedToJoin()).thenReturn(false);
-        mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_TOKEN);
+        mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_ID);
 
         menuIds = List.of(R.id.close_tab_group, R.id.edit_group_name, R.id.ungroup_tab);
         assertListMenuItemsAre(modelList, menuIds);
@@ -191,7 +191,7 @@ public class TabListGroupMenuCoordinatorUnitTest {
         mIsIncognito = true;
         mMenuCoordinator.setTabGroupSyncServiceForTesting(mTabGroupSyncService);
         when(mServiceStatus.isAllowedToJoin()).thenReturn(false);
-        mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_TOKEN);
+        mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_ID);
 
         assertListMenuItemsAre(modelList, menuIds);
     }
@@ -202,7 +202,7 @@ public class TabListGroupMenuCoordinatorUnitTest {
         ModelList modelList = new ModelList();
         when(mServiceStatus.isAllowedToCreate()).thenReturn(false);
         when(mServiceStatus.isAllowedToJoin()).thenReturn(false);
-        mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_TOKEN);
+        mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_ID);
 
         // Eligible for all menu items except share.
         List<Integer> menuIds =
@@ -216,7 +216,7 @@ public class TabListGroupMenuCoordinatorUnitTest {
         modelList = new ModelList();
         when(mServiceStatus.isAllowedToCreate()).thenReturn(true);
         when(mServiceStatus.isAllowedToJoin()).thenReturn(false);
-        mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_TOKEN);
+        mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_ID);
 
         // Eligible for all menu items.
         menuIds =
@@ -230,7 +230,7 @@ public class TabListGroupMenuCoordinatorUnitTest {
 
         modelList = new ModelList();
         mIsIncognito = true;
-        mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_TOKEN);
+        mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_ID);
 
         // Incognito so is not synced so not deletable or shareable.
         menuIds = List.of(R.id.close_tab_group, R.id.edit_group_name, R.id.ungroup_tab);
@@ -239,7 +239,7 @@ public class TabListGroupMenuCoordinatorUnitTest {
         modelList = new ModelList();
         mIsIncognito = false;
         when(mServiceStatus.isAllowedToJoin()).thenReturn(true);
-        mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_TOKEN);
+        mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_ID);
 
         // Already shared and delete depends on collaboration service readback.
         menuIds = List.of(R.id.close_tab_group, R.id.edit_group_name, R.id.manage_sharing);
@@ -262,10 +262,10 @@ public class TabListGroupMenuCoordinatorUnitTest {
                 .thenReturn(MemberRole.MEMBER);
 
         mMenuCoordinator
-                .getTabGroupActionListener(TAB_GROUP_TOKEN)
+                .getTabGroupActionListener(TAB_GROUP_ID)
                 .run(mView, TAB_ID, /* triggeringMotion= */ null);
 
-        verify(mMenuCoordinator).buildMenuActionItems(any(), eq(TAB_GROUP_TOKEN));
+        verify(mMenuCoordinator).buildMenuActionItems(any(), eq(TAB_GROUP_ID));
         verify(mMenuCoordinator)
                 .buildCollaborationMenuItems(mModelListCaptor.capture(), eq(MemberRole.MEMBER));
 
@@ -287,10 +287,10 @@ public class TabListGroupMenuCoordinatorUnitTest {
                 .thenReturn(MemberRole.OWNER);
 
         mMenuCoordinator
-                .getTabGroupActionListener(TAB_GROUP_TOKEN)
+                .getTabGroupActionListener(TAB_GROUP_ID)
                 .run(mView, TAB_ID, /* triggeringMotion= */ null);
 
-        verify(mMenuCoordinator).buildMenuActionItems(any(), eq(TAB_GROUP_TOKEN));
+        verify(mMenuCoordinator).buildMenuActionItems(any(), eq(TAB_GROUP_ID));
         verify(mMenuCoordinator)
                 .buildCollaborationMenuItems(mModelListCaptor.capture(), eq(MemberRole.OWNER));
 
@@ -308,7 +308,7 @@ public class TabListGroupMenuCoordinatorUnitTest {
     @Test
     public void testBuildMenuItems_textAppearance() {
         ModelList modelList = new ModelList();
-        mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_TOKEN);
+        mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_ID);
 
         for (int i = 0; i < modelList.size(); i++) {
             PropertyModel propertyModel = modelList.get(i).model;
@@ -321,7 +321,7 @@ public class TabListGroupMenuCoordinatorUnitTest {
 
         modelList = new ModelList();
         mIsIncognito = true;
-        mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_TOKEN);
+        mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_ID);
 
         for (int i = 0; i < modelList.size(); i++) {
             PropertyModel propertyModel = modelList.get(i).model;
@@ -338,7 +338,7 @@ public class TabListGroupMenuCoordinatorUnitTest {
         // The TabModel stays non-incognito, so the menu must ask the supplier.
         mIsIncognito = true;
 
-        mMenuCoordinator.showMenu(mViewRectProvider, TAB_GROUP_TOKEN, /* focusable= */ true);
+        mMenuCoordinator.showMenu(mViewRectProvider, TAB_GROUP_ID, /* focusable= */ true);
         verify(mMenuCoordinator)
                 .createAndShowMenu(
                         any(),
@@ -352,7 +352,7 @@ public class TabListGroupMenuCoordinatorUnitTest {
         mMenuCoordinator.destroyMenuForTesting();
 
         mMenuCoordinator
-                .getTabGroupActionListener(TAB_GROUP_TOKEN)
+                .getTabGroupActionListener(TAB_GROUP_ID)
                 .run(mView, TAB_ID, /* triggeringMotion= */ null);
         verify(mMenuCoordinator, times(2))
                 .createAndShowMenu(
@@ -372,14 +372,13 @@ public class TabListGroupMenuCoordinatorUnitTest {
         UserActionTester userActionTester = new UserActionTester();
         try {
             when(mViewRectProvider.isViewShown()).thenReturn(false);
-            mMenuCoordinator.showMenu(mViewRectProvider, TAB_GROUP_TOKEN, /* focusable= */ true);
+            mMenuCoordinator.showMenu(mViewRectProvider, TAB_GROUP_ID, /* focusable= */ true);
             assertEquals(0, userActionTester.getActionCount("TabGroupItemMenu.Shown"));
 
             when(mViewRectProvider.isViewShown()).thenReturn(true);
             AnchoredPopupWindow.setShowHookForTesting(() -> {});
             try {
-                mMenuCoordinator.showMenu(
-                        mViewRectProvider, TAB_GROUP_TOKEN, /* focusable= */ true);
+                mMenuCoordinator.showMenu(mViewRectProvider, TAB_GROUP_ID, /* focusable= */ true);
                 assertEquals(0, userActionTester.getActionCount("TabGroupItemMenu.Shown"));
                 // The show hook prevents the popup from showing, so dismiss() does not fire
                 // the onDismissListener that normally destroys mMenuHolder.
@@ -389,12 +388,12 @@ public class TabListGroupMenuCoordinatorUnitTest {
                 AnchoredPopupWindow.setShowHookForTesting(null);
             }
 
-            mMenuCoordinator.showMenu(mViewRectProvider, TAB_GROUP_TOKEN, /* focusable= */ true);
+            mMenuCoordinator.showMenu(mViewRectProvider, TAB_GROUP_ID, /* focusable= */ true);
             assertEquals(1, userActionTester.getActionCount("TabGroupItemMenu.Shown"));
             mMenuCoordinator.destroyMenuForTesting();
 
             mMenuCoordinator
-                    .getTabGroupActionListener(TAB_GROUP_TOKEN)
+                    .getTabGroupActionListener(TAB_GROUP_ID)
                     .run(mView, TAB_ID, /* triggeringMotion= */ null);
             assertEquals(2, userActionTester.getActionCount("TabGroupItemMenu.Shown"));
             mMenuCoordinator.dismiss();

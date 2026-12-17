@@ -7,7 +7,6 @@ package org.chromium.chrome.browser.tasks.tab_management;
 import android.content.Context;
 import android.text.TextUtils;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tabmodel.TabModel;
@@ -37,12 +36,11 @@ public class TabGroupCreationDialogManager {
     }
 
     private class TabGroupCreationDialogController implements Controller {
-        private final Token mTabGroupId;
+        private final TabGroupId mTabGroupId;
         private final TabModel mTabModel;
 
-        private TabGroupCreationDialogController(@Nullable Token tabGroupId, TabModel tabModel) {
-            assert tabGroupId != null;
-            assert tabModel.containsTabGroup(TabGroupId.fromOptionalToken(tabGroupId));
+        private TabGroupCreationDialogController(TabGroupId tabGroupId, TabModel tabModel) {
+            assert tabModel.containsTabGroup(tabGroupId);
 
             mTabGroupId = tabGroupId;
             mTabModel = tabModel;
@@ -64,8 +62,7 @@ public class TabGroupCreationDialogManager {
 
         @Override
         public void onDismiss(PropertyModel model, @DialogDismissalCause int dismissalCause) {
-            boolean stillExists =
-                    mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(mTabGroupId));
+            boolean stillExists = mTabModel.containsTabGroup(mTabGroupId);
 
             final @TabGroupColorId int defaultColorId =
                     mTabGroupVisualDataDialogManager.getDefaultColorId();
@@ -73,7 +70,7 @@ public class TabGroupCreationDialogManager {
                     mTabGroupVisualDataDialogManager.getCurrentColorId();
             boolean didChangeColor = currentColorId != defaultColorId;
             if (stillExists) {
-                mTabModel.setTabGroupColor(TabGroupId.fromRawToken(mTabGroupId), currentColorId);
+                mTabModel.setTabGroupColor(mTabGroupId, currentColorId);
             }
 
             // Only save the group title input text if it has been changed from the suggested
@@ -82,7 +79,7 @@ public class TabGroupCreationDialogManager {
             String inputGroupTitle = mTabGroupVisualDataDialogManager.getCurrentGroupTitle();
             boolean didChangeTitle = !Objects.equals(initialGroupTitle, inputGroupTitle);
             if (didChangeTitle && !TextUtils.isEmpty(inputGroupTitle) && stillExists) {
-                mTabModel.setTabGroupTitle(TabGroupId.fromRawToken(mTabGroupId), inputGroupTitle);
+                mTabModel.setTabGroupTitle(mTabGroupId, inputGroupTitle);
             }
 
             recordDialogSelectionHistogram(didChangeColor, didChangeTitle);
@@ -131,7 +128,7 @@ public class TabGroupCreationDialogManager {
      * @param tabGroupId The destination tab group id of the new tab group that has been created.
      * @param tabModel The current TabModel that this group is created on.
      */
-    public void showDialog(@Nullable Token tabGroupId, TabModel tabModel) {
+    public void showDialog(TabGroupId tabGroupId, TabModel tabModel) {
         mTabGroupCreationDialogController =
                 new TabGroupCreationDialogController(tabGroupId, tabModel);
         mTabGroupVisualDataDialogManager.showDialog(

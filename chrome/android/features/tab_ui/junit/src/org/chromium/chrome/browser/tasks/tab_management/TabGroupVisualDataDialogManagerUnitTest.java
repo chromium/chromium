@@ -38,7 +38,6 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
@@ -68,7 +67,7 @@ import java.util.Collections;
 @RunWith(BaseRobolectricTestRunner.class)
 @DisableFeatures({TabGroupsFeatureMap.UPDATE_TAB_GROUP_COLORS})
 public class TabGroupVisualDataDialogManagerUnitTest {
-    private static final Token TAB_GROUP_ID = new Token(34L, 378L);
+    private static final TabGroupId TAB_GROUP_ID = TabGroupId.generateNew();
     private static final String TAB_GROUP_CREATION_DIALOG_SHOWN =
             EventConstants.TAB_GROUP_CREATION_DIALOG_SHOWN;
     private static final String TAB_GROUP_CREATION_DIALOG_SYNC_TEXT_FEATURE =
@@ -106,10 +105,8 @@ public class TabGroupVisualDataDialogManagerUnitTest {
         SyncServiceFactory.setInstanceForTesting(mSyncService);
         KeyboardVisibilityDelegate.setInstanceForTesting(mKeyboardVisibilityDelegate);
 
-        doReturn(true).when(mTabModel).containsTabGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID));
-        doReturn(UNSET_TAB_GROUP_TITLE)
-                .when(mTabModel)
-                .getTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        doReturn(true).when(mTabModel).containsTabGroup(TAB_GROUP_ID);
+        doReturn(UNSET_TAB_GROUP_TITLE).when(mTabModel).getTabGroupTitle(TAB_GROUP_ID);
         doReturn(mProfile).when(mTabModel).getProfile();
         doReturn(true).when(mTabGroupSyncFeaturesJniMock).isTabGroupSyncEnabled(mProfile);
     }

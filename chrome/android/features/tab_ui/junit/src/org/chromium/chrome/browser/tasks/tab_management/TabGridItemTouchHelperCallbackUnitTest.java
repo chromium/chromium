@@ -1292,11 +1292,10 @@ public class TabGridItemTouchHelperCallbackUnitTest {
 
     @Test
     public void onTabMergeToGroup_willMergingCreateNewGroup() {
-        Token groupId = Token.createRandom();
+        TabGroupId groupId = TabGroupId.generateNew();
         doAnswer(
                         invocation -> {
-                            when(mTab2.getTabGroupId())
-                                    .thenReturn(TabGroupId.fromOptionalToken(groupId));
+                            when(mTab2.getTabGroupId()).thenReturn(groupId);
                             return null;
                         })
                 .when(mTabModel)

@@ -11,7 +11,6 @@ import android.view.View;
 
 import androidx.annotation.VisibleForTesting;
 
-import org.chromium.base.Token;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -21,6 +20,7 @@ import org.chromium.components.browser_ui.widget.ListItemBuilder;
 import org.chromium.components.collaboration.CollaborationService;
 import org.chromium.components.data_sharing.member_role.MemberRole;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.listmenu.ListMenuItemProperties;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 
@@ -32,7 +32,7 @@ import java.util.function.Supplier;
  */
 @NullMarked
 public class TabGridDialogMenuCoordinator extends TabGroupOverflowMenuCoordinator {
-    private final Supplier<@Nullable Token> mTabGroupIdSupplier;
+    private final Supplier<@Nullable TabGroupId> mTabGroupIdSupplier;
 
     /**
      * @param onItemClicked A callback for listening to clicks.
@@ -43,9 +43,9 @@ public class TabGridDialogMenuCoordinator extends TabGroupOverflowMenuCoordinato
      * @param activity The {@link Activity} that the coordinator resides in.
      */
     public TabGridDialogMenuCoordinator(
-            OnItemClickedCallback<Token> onItemClicked,
+            OnItemClickedCallback<TabGroupId> onItemClicked,
             Supplier<TabModel> tabModelSupplier,
-            Supplier<@Nullable Token> tabGroupIdSupplier,
+            Supplier<@Nullable TabGroupId> tabGroupIdSupplier,
             @Nullable TabGroupSyncService tabGroupSyncService,
             CollaborationService collaborationService,
             Activity activity) {
@@ -78,7 +78,7 @@ public class TabGridDialogMenuCoordinator extends TabGroupOverflowMenuCoordinato
 
     @VisibleForTesting
     @Override
-    public void buildMenuActionItems(ModelList itemList, Token tabGroupId) {
+    public void buildMenuActionItems(ModelList itemList, TabGroupId tabGroupId) {
         boolean isIncognito = getTabModel().isIncognitoBranded();
         @Nullable String collaborationId = getCollaborationIdOrNull(tabGroupId);
         boolean hasCollaborationData =

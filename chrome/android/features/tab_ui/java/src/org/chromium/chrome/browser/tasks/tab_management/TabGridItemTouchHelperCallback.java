@@ -670,8 +670,10 @@ public class TabGridItemTouchHelperCallback extends TabListItemTouchHelperCallba
 
         if (willMergingCreateNewGroup) {
             RecordUserAction.record("TabGroup.Created.DropToMergeV2");
-            mTabGroupCreationDialogManager.showDialog(
-                    TabGroupId.toOptionalToken(hoveredCard.getTabGroupId()), tabModel);
+            TabGroupId tabGroupId = hoveredCard.getTabGroupId();
+            if (tabGroupId != null) {
+                mTabGroupCreationDialogManager.showDialog(tabGroupId, tabModel);
+            }
         } else {
             RecordUserAction.record("TabGrid.Drag.DropToMergeV2");
         }

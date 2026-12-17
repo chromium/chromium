@@ -280,8 +280,7 @@ public class TabListEditorAddToGroupActionUnitTest {
 
         assertTrue(mAction.performAction(tabs, Collections.emptyList()));
         verify(mTabModel).mergeListOfTabsToGroup(eq(tabs), eq(mTab1), anyInt());
-        verify(mTabGroupCreationDialogManager)
-                .showDialog(eq(mTabGroupId.getToken()), eq(mTabModel));
+        verify(mTabGroupCreationDialogManager).showDialog(eq(mTabGroupId), eq(mTabModel));
         verify(mCoordinator, never()).showBottomSheet(tabs);
     }
 

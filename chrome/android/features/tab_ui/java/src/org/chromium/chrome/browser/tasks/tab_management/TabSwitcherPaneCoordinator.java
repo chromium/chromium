@@ -1036,7 +1036,7 @@ public class TabSwitcherPaneCoordinator implements BackPressHandler {
 
         ViewRectProvider viewRectProvider =
                 new ViewRectProvider(cardView, TabGridViewRectUpdater::new);
-        Token groupId = TabGroupId.toOptionalToken(tab.getTabGroupId());
+        TabGroupId groupId = tab.getTabGroupId();
         boolean focusable = mIsContextMenuFocusableSupplier.get();
         if (groupId != null) {
             tabListGroupMenuCoordinator.showMenu(viewRectProvider, groupId, focusable);
@@ -1232,8 +1232,7 @@ public class TabSwitcherPaneCoordinator implements BackPressHandler {
                         mActivity,
                         profile,
                         tabGroupId ->
-                                tabGroupCreationDialogManager.showDialog(
-                                        tabGroupId.getToken(), tabModel),
+                                tabGroupCreationDialogManager.showDialog(tabGroupId, tabModel),
                         /* tabMovedCallback= */ null,
                         tabModel,
                         mBottomSheetController,

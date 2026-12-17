@@ -27,7 +27,6 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.browser.collaboration.CollaborationServiceFactory;
@@ -57,7 +56,7 @@ import java.util.List;
 public class TabGridDialogMenuCoordinatorUnitTest {
     private static final int TAB_ID = 123;
     private static final String COLLABORATION_ID1 = "A";
-    private static final Token TAB_GROUP_TOKEN = Token.createRandom();
+    private static final TabGroupId TAB_GROUP_ID = TabGroupId.generateNew();
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -71,7 +70,7 @@ public class TabGridDialogMenuCoordinatorUnitTest {
     @Mock private TabGroupSyncService mTabGroupSyncService;
     @Mock private CollaborationService mCollaborationService;
     @Mock private ServiceStatus mServiceStatus;
-    @Mock private OnItemClickedCallback<Token> mOnItemClickedCallback;
+    @Mock private OnItemClickedCallback<TabGroupId> mOnItemClickedCallback;
     @Mock private MultiInstanceOrchestrator mMultiInstanceOrchestrator;
 
     @Captor private ArgumentCaptor<ModelList> mModelListCaptor;
@@ -85,7 +84,7 @@ public class TabGridDialogMenuCoordinatorUnitTest {
         mActivityScenarioRule.getScenario().onActivity(this::onActivity);
 
         when(mTab.getId()).thenReturn(TAB_ID);
-        when(mTab.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_TOKEN));
+        when(mTab.getTabGroupId()).thenReturn(TAB_GROUP_ID);
         when(mTabModel.getProfile()).thenReturn(mProfile);
         when(mTabModel.isIncognitoBranded()).thenReturn(false);
         MultiInstanceOrchestratorFactory.setInstanceForTesting(mMultiInstanceOrchestrator);
@@ -95,7 +94,6 @@ public class TabGridDialogMenuCoordinatorUnitTest {
         when(mServiceStatus.isAllowedToJoin()).thenReturn(true);
 
         when(mTabModel.getTabById(TAB_ID)).thenReturn(mTab);
-        when(mTab.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_TOKEN));
         SavedTabGroup savedTabGroup = new SavedTabGroup();
         savedTabGroup.collaborationId = COLLABORATION_ID1;
         when(mTabGroupSyncService.getGroup(any(LocalTabGroupId.class))).thenReturn(savedTabGroup);
@@ -105,7 +103,7 @@ public class TabGridDialogMenuCoordinatorUnitTest {
                         new TabGridDialogMenuCoordinator(
                                 mOnItemClickedCallback,
                                 () -> mTabModel,
-                                () -> TAB_GROUP_TOKEN,
+                                () -> TAB_GROUP_ID,
                                 mTabGroupSyncService,
                                 mCollaborationService,
                                 mActivity));
@@ -120,7 +118,7 @@ public class TabGridDialogMenuCoordinatorUnitTest {
     public void testBuildMenuItems_NoCollaborationData() {
         ModelList modelList = new ModelList();
         when(mServiceStatus.isAllowedToJoin()).thenReturn(false);
-        mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_TOKEN);
+        mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_ID);
 
         List<Integer> menuIds =
                 List.of(
@@ -135,7 +133,7 @@ public class TabGridDialogMenuCoordinatorUnitTest {
     @Test
     public void testBuildMenuItems_HasCollaborationData() {
         ModelList modelList = new ModelList();
-        mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_TOKEN);
+        mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_ID);
 
         List<Integer> menuIds =
                 List.of(
@@ -151,7 +149,7 @@ public class TabGridDialogMenuCoordinatorUnitTest {
         ModelList modelList = new ModelList();
         when(mTabModel.isIncognitoBranded()).thenReturn(true);
         when(mServiceStatus.isAllowedToJoin()).thenReturn(false);
-        mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_TOKEN);
+        mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_ID);
 
         List<Integer> menuIds =
                 List.of(
@@ -166,7 +164,7 @@ public class TabGridDialogMenuCoordinatorUnitTest {
     public void testBuildMenuItems_NoDelete() {
         ModelList modelList = new ModelList();
         mMenuCoordinator.setTabGroupSyncServiceForTesting(null);
-        mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_TOKEN);
+        mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_ID);
 
         List<Integer> menuIds =
                 List.of(
@@ -193,7 +191,7 @@ public class TabGridDialogMenuCoordinatorUnitTest {
         View.OnClickListener clickListener = mMenuCoordinator.getOnClickListener();
         clickListener.onClick(mView);
 
-        verify(mMenuCoordinator).buildMenuActionItems(any(), eq(TAB_GROUP_TOKEN));
+        verify(mMenuCoordinator).buildMenuActionItems(any(), eq(TAB_GROUP_ID));
         verify(mMenuCoordinator)
                 .buildCollaborationMenuItems(mModelListCaptor.capture(), eq(MemberRole.MEMBER));
 
@@ -219,7 +217,7 @@ public class TabGridDialogMenuCoordinatorUnitTest {
         View.OnClickListener clickListener = mMenuCoordinator.getOnClickListener();
         clickListener.onClick(mView);
 
-        verify(mMenuCoordinator).buildMenuActionItems(any(), eq(TAB_GROUP_TOKEN));
+        verify(mMenuCoordinator).buildMenuActionItems(any(), eq(TAB_GROUP_ID));
         verify(mMenuCoordinator)
                 .buildCollaborationMenuItems(mModelListCaptor.capture(), eq(MemberRole.OWNER));
 

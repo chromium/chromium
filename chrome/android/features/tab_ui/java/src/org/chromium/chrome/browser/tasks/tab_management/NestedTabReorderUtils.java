@@ -301,7 +301,9 @@ public class NestedTabReorderUtils {
 
         if (isTabGroupHeader(item) || isSolitaryChild(tabModel, item.model)) {
             Token groupId = getTabGroupId(item.model);
-            return groupId != null && TabUiUtils.reorderTabGroup(tabModel, groupId, toPrevious);
+            return groupId != null
+                    && TabUiUtils.reorderTabGroup(
+                            tabModel, TabGroupId.fromRawToken(groupId), toPrevious);
         }
 
         int currentTabId = getTabId(item.model);
@@ -359,7 +361,7 @@ public class NestedTabReorderUtils {
     public static boolean reorderTabGroup(
             @Nullable TabModel tabModel, Token groupId, boolean toPrevious) {
         if (hasAnySplitTab(tabModel)) return false;
-        return TabUiUtils.reorderTabGroup(tabModel, groupId, toPrevious);
+        return TabUiUtils.reorderTabGroup(tabModel, TabGroupId.fromRawToken(groupId), toPrevious);
     }
 
     // TODO(crbug.com/590252449): Atomic Split View reorders are not yet supported in the TabModel

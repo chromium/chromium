@@ -139,7 +139,7 @@ public class TabGroupMenuActionHandler {
     private void onTabGroupCreation(TabGroupId tabGroupId) {
         TabGroupCreationDialogManager manager =
                 new TabGroupCreationDialogManager(mContext, mModalDialogManager, null);
-        manager.showDialog(tabGroupId.getToken(), mTabModel);
+        manager.showDialog(tabGroupId, mTabModel);
     }
 
     /**

@@ -194,7 +194,7 @@ public class TabGridContextMenuCoordinator extends TabOverflowMenuCoordinator<@T
                         List.of(tab),
                         tabModel,
                         /* tabMovedCallback= */ null,
-                        groupId -> dialogManager.showDialog(groupId.getToken(), tabModel));
+                        groupId -> dialogManager.showDialog(groupId, tabModel));
                 recordUserActionWithPrefix("AddToNewGroup");
             } else if (menuId == R.id.add_to_tab_group) {
                 coordinator.showBottomSheet(List.of(tab));

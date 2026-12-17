@@ -5265,7 +5265,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
             var modalDialogManager = assertNonNull(getModalDialogManager());
             TabGroupCreationDialogManager manager =
                     new TabGroupCreationDialogManager(this, modalDialogManager, null);
-            manager.showDialog(groupId.getToken(), tabModel);
+            manager.showDialog(groupId, tabModel);
         }
         return true;
     }

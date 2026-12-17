@@ -223,7 +223,7 @@ public class PinnedTabStripItemContextMenuCoordinator
             if (menuId == R.id.add_to_new_tab_group) {
                 tabModel.createSingleTabGroup(tab);
                 TabGroupId groupId = assumeNonNull(tab.getTabGroupId());
-                dialogManager.showDialog(groupId.getToken(), tabModel);
+                dialogManager.showDialog(groupId, tabModel);
                 recordUserActionWithPrefix("AddToNewGroup");
             } else if (menuId == R.id.add_to_tab_group) {
                 coordinator.showBottomSheet(List.of(tab));

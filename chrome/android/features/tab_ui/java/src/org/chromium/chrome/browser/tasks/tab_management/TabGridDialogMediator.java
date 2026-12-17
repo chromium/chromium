@@ -604,8 +604,7 @@ public class TabGridDialogMediator
             TabGroupCreationDialogManager tabGroupCreationDialogManager =
                     new TabGroupCreationDialogManager(activity, modalDialogManager, null);
             TabGroupCreationCallback tabGroupCreationCallback =
-                    groupId ->
-                            tabGroupCreationDialogManager.showDialog(groupId.getToken(), tabModel);
+                    groupId -> tabGroupCreationDialogManager.showDialog(groupId, tabModel);
 
             // Dismiss the dialog if open. The dialog should be open when the bottom sheet is
             // visible.
@@ -1166,7 +1165,7 @@ public class TabGridDialogMediator
             assumeNonNull(tabModel);
             TabUiUtils.closeTabGroup(
                     tabModel,
-                    tabGroupId,
+                    groupId,
                     TabClosingSource.BOTTOM_TAB_GROUP_STRIP,
                     allowUndo,
                     hideTabGroups,
@@ -1189,10 +1188,16 @@ public class TabGridDialogMediator
         assert mTabListEditorControllerSupplier != null;
 
         if (mTabGridDialogMenuCoordinator == null) {
-            Supplier<@Nullable Token> tabGroupIdSupplier = () -> mCurrentTabGroupId;
+            Supplier<@Nullable TabGroupId> tabGroupIdSupplier =
+                    () -> TabGroupId.fromOptionalToken(mCurrentTabGroupId);
             mTabGridDialogMenuCoordinator =
                     new TabGridDialogMenuCoordinator(
-                            this::onToolbarMenuItemClick,
+                            (menuId, id, collaborationId, listViewTouchTracker) ->
+                                    onToolbarMenuItemClick(
+                                            menuId,
+                                            id.getToken(),
+                                            collaborationId,
+                                            listViewTouchTracker),
                             () -> assumeNonNull(mCurrentTabModelSupplier.get()),
                             tabGroupIdSupplier,
                             mTabGroupSyncService,
@@ -1228,7 +1233,7 @@ public class TabGridDialogMediator
         TabUiUtils.startShareTabGroupFlow(
                 tabModel,
                 mDataSharingTabManager,
-                mCurrentTabGroupId,
+                TabGroupId.fromOptionalToken(mCurrentTabGroupId),
                 CollaborationServiceShareOrManageEntryPoint.DIALOG_TOOLBAR_BUTTON);
     }
 

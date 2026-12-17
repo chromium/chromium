@@ -45,7 +45,9 @@ public class TabKeyEventHandler {
             // group.
             if (tabGroupId != null) {
                 Tab adjacentTab = tabModel.getTabAt(adjacentIndex);
-                if (adjacentTab != null && !tabGroupId.equals(adjacentTab.getTabGroupId())) return;
+                if (adjacentTab != null && !tabGroupId.equals(adjacentTab.getTabGroupId())) {
+                    return;
+                }
             }
 
             tabModel.moveTab(tabId, adjacentIndex);
@@ -53,7 +55,7 @@ public class TabKeyEventHandler {
         }
 
         if (tabGroupId != null) {
-            TabUiUtils.reorderTabGroup(tabModel, tabGroupId.getToken(), toPrevious);
+            TabUiUtils.reorderTabGroup(tabModel, tabGroupId, toPrevious);
             return;
         }
 

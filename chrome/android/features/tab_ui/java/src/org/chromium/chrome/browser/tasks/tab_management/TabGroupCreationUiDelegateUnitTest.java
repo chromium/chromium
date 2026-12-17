@@ -22,7 +22,6 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.hub.PaneId;
 import org.chromium.chrome.browser.hub.PaneManager;
@@ -57,7 +56,7 @@ public class TabGroupCreationUiDelegateUnitTest {
     private Supplier<PaneManager> mPaneManagerSupplier;
     private Supplier<TabModel> mTabModelSupplier;
     private TabGroupCreationUiDelegate mTabGroupCreationUiDelegate;
-    private Token mToken;
+    private TabGroupId mTabGroupId;
     private Activity mActivity;
 
     @Before
@@ -69,8 +68,8 @@ public class TabGroupCreationUiDelegateUnitTest {
 
         when(mTabModel.getTabCreator()).thenReturn(mTabCreator);
         when(mTabModel.isIncognitoBranded()).thenReturn(false);
-        mToken = Token.createRandom();
-        when(mTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(mToken));
+        mTabGroupId = TabGroupId.generateNew();
+        when(mTab.getTabGroupId()).thenReturn(mTabGroupId);
 
         mTabGroupCreationUiDelegate =
                 new TabGroupCreationUiDelegate(
@@ -86,14 +85,14 @@ public class TabGroupCreationUiDelegateUnitTest {
     @Test
     public void testNewTabGroupFlow() {
         mTabGroupCreationUiDelegate.newTabGroupFlow();
-        verify(mTabGroupCreationDialogManager).showDialog(mToken, mTabModel);
+        verify(mTabGroupCreationDialogManager).showDialog(mTabGroupId, mTabModel);
     }
 
     @Test
     public void testNewTabGroupFlow_tabCreationFails() {
         when(mTabCreator.createNewTab(any(), anyInt(), any())).thenReturn(null);
         mTabGroupCreationUiDelegate.newTabGroupFlow();
-        verify(mTabGroupCreationDialogManager, never()).showDialog(mToken, mTabModel);
+        verify(mTabGroupCreationDialogManager, never()).showDialog(mTabGroupId, mTabModel);
     }
 
     @Test
@@ -114,7 +113,7 @@ public class TabGroupCreationUiDelegateUnitTest {
                         });
         mTabGroupCreationUiDelegate.newTabGroupFlow();
         openTabGroupUiContainer.get().run();
-        verify(mTabSwitcherPane).requestOpenTabGroupDialog(mToken);
+        verify(mTabSwitcherPane).requestOpenTabGroupDialog(mTabGroupId.getToken());
     }
 
     @Test
@@ -136,7 +135,7 @@ public class TabGroupCreationUiDelegateUnitTest {
                         });
         mTabGroupCreationUiDelegate.newTabGroupFlow();
         openTabGroupUiContainer.get().run();
-        verify(mTabSwitcherPane).requestOpenTabGroupDialog(mToken);
+        verify(mTabSwitcherPane).requestOpenTabGroupDialog(mTabGroupId.getToken());
     }
 
     @Test

@@ -650,10 +650,10 @@ public class TabSwitcherPaneCoordinatorUnitTest {
         View cardView = new View(mActivity);
 
         @TabId int tabId = 1;
-        Token groupId = Token.createRandom();
+        TabGroupId groupId = TabGroupId.generateNew();
 
         MockTab tab = MockTab.createAndInitialize(tabId, mProfile);
-        tab.setTabGroupId(TabGroupId.fromOptionalToken(groupId));
+        tab.setTabGroupId(groupId);
         mTabModel.addTab(tab, 0, TabLaunchType.FROM_CHROME_UI, TabCreationState.LIVE_IN_FOREGROUND);
 
         mCoordinator.onLongPressOnTabCard(

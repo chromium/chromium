@@ -434,7 +434,7 @@ public class PinnedTabStripMediator {
                             profile,
                             tabGroupId ->
                                     tabGroupCreationDialogManager.showDialog(
-                                            tabGroupId.getToken(), newTabModel),
+                                            tabGroupId, newTabModel),
                             /* tabMovedCallback= */ null,
                             newTabModel,
                             mBottomSheetController,

@@ -4795,7 +4795,7 @@ public class StripLayoutHelper
             seenGroupIds.add(tabGroupId);
             if (!tabGroupId.equals(mGroupIdToHideSupplier.get())) {
                 StripLayoutGroupTitle groupTitle = findOrCreateGroupTitle(tabGroupId);
-                if (TabUiUtils.shouldShowIphForSync(mTabGroupSyncService, tabGroupId.getToken())) {
+                if (TabUiUtils.shouldShowIphForSync(mTabGroupSyncService, tabGroupId)) {
                     mLastSyncedGroupIdForIph = tabGroupId;
                 }
                 groupTitles[groupTitleIndex++] = groupTitle;
@@ -4824,8 +4824,7 @@ public class StripLayoutHelper
                 seenGroupIds.add(nextTabGroupId);
                 if (!nextTabGroupId.equals(mGroupIdToHideSupplier.get())) {
                     StripLayoutGroupTitle groupTitle = findOrCreateGroupTitle(nextTabGroupId);
-                    if (TabUiUtils.shouldShowIphForSync(
-                            mTabGroupSyncService, nextTabGroupId.getToken())) {
+                    if (TabUiUtils.shouldShowIphForSync(mTabGroupSyncService, nextTabGroupId)) {
                         mLastSyncedGroupIdForIph = nextTabGroupId;
                     }
                     groupTitles[groupTitleIndex++] = groupTitle;

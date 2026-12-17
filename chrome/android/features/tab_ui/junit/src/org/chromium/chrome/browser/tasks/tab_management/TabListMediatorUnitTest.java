@@ -1585,7 +1585,8 @@ public class TabListMediatorUnitTest {
                         TabGroupMergeNotificationType.NOTIFY_IF_NOT_NEW_GROUP);
         verify(mGridLayoutManager).removeView(mItemView2);
         verify(mTracker).notifyEvent(eq(EventConstants.TAB_DRAG_AND_DROP_TO_GROUP));
-        verify(mTabGroupCreationDialogManager).showDialog(TAB_GROUP_ID, mTabModel);
+        verify(mTabGroupCreationDialogManager)
+                .showDialog(TabGroupId.fromRawToken(TAB_GROUP_ID), mTabModel);
     }
 
     // Regression test for https://crbug.com/40871078
@@ -1681,8 +1682,10 @@ public class TabListMediatorUnitTest {
         verify(mGridLayoutManager).removeView(mItemView3);
         verify(mTracker, times(3)).notifyEvent(eq(EventConstants.TAB_DRAG_AND_DROP_TO_GROUP));
         // Only the two drops between standalone tabs created a group.
-        verify(mTabGroupCreationDialogManager).showDialog(TAB_GROUP_ID, mTabModel);
-        verify(mTabGroupCreationDialogManager).showDialog(tabGroupId2, mTabModel);
+        verify(mTabGroupCreationDialogManager)
+                .showDialog(TabGroupId.fromRawToken(TAB_GROUP_ID), mTabModel);
+        verify(mTabGroupCreationDialogManager)
+                .showDialog(TabGroupId.fromRawToken(tabGroupId2), mTabModel);
 
         createTabGroup(List.of(mTab1, mTab2, tab3, tab4), TAB_GROUP_ID);
         mTabGroupObserverCaptor.getValue().didMergeTabToGroup(tab3, /* isDestinationTab= */ false);
@@ -1781,8 +1784,10 @@ public class TabListMediatorUnitTest {
         verify(mGridLayoutManager).removeView(mItemView3);
         verify(mTracker, times(3)).notifyEvent(eq(EventConstants.TAB_DRAG_AND_DROP_TO_GROUP));
         // Only the two drops between standalone tabs created a group.
-        verify(mTabGroupCreationDialogManager).showDialog(TAB_GROUP_ID, mTabModel);
-        verify(mTabGroupCreationDialogManager).showDialog(tabGroupId2, mTabModel);
+        verify(mTabGroupCreationDialogManager)
+                .showDialog(TabGroupId.fromRawToken(TAB_GROUP_ID), mTabModel);
+        verify(mTabGroupCreationDialogManager)
+                .showDialog(TabGroupId.fromRawToken(tabGroupId2), mTabModel);
 
         // Merge Group 2 (tab3, tab4) into Group 1 (mTab1, mTab2).
         // 1. tab3 moves from tabGroupId2 into TAB_GROUP_ID.

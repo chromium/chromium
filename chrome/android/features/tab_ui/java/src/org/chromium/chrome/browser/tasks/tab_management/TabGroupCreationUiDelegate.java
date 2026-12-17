@@ -8,7 +8,6 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 
 import android.content.Context;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.hub.PaneId;
@@ -86,7 +85,7 @@ class TabGroupCreationUiDelegate {
         if (tab != null) {
             tabModel.createSingleTabGroup(tab);
             @Nullable ModalDialogManager modalDialogManager = mModalDialogManagerSupplier.get();
-            @Nullable Token tabGroupId = TabGroupId.toOptionalToken(tab.getTabGroupId());
+            @Nullable TabGroupId tabGroupId = tab.getTabGroupId();
             if (tabGroupId != null && modalDialogManager != null) {
                 mFactory.create(mContext, modalDialogManager, () -> openTabGroupUi(tab))
                         .showDialog(tabGroupId, tabModel);
@@ -96,7 +95,7 @@ class TabGroupCreationUiDelegate {
 
     private void openTabGroupUi(Tab tab) {
         @Nullable PaneManager paneManager = mPaneManagerSupplier.get();
-        @Nullable Token groupId = TabGroupId.toOptionalToken(tab.getTabGroupId());
+        @Nullable TabGroupId groupId = tab.getTabGroupId();
 
         TabModel tabModel = assumeNonNull(mTabModelSupplier.get());
         @PaneId
@@ -107,7 +106,7 @@ class TabGroupCreationUiDelegate {
             @Nullable TabSwitcherPaneBase tabSwitcherPaneBase =
                     (TabSwitcherPaneBase) paneManager.getPaneForId(tabSwitcher);
             if (tabSwitcherPaneBase != null) {
-                tabSwitcherPaneBase.requestOpenTabGroupDialog(groupId);
+                tabSwitcherPaneBase.requestOpenTabGroupDialog(groupId.getToken());
             }
         }
     }
