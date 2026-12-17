@@ -32,7 +32,7 @@ class Widget;
 
 namespace agents {
 
-// Shows the chrome://agents-flyout.top-chrome WebUI for an agent in a bubble.
+// Shows the chrome://agents-flyout WebUI for an agent in a bubble.
 // There is at most one flyout per window, so showing the flyout for one agent
 // replaces the flyout for any other. The anchor is supplied by the caller so
 // this is independent of where the agents' entry points live.

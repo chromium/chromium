@@ -36,9 +36,9 @@ base::span<const std::string_view> GetChromeUrlsForTest() {
 #endif
       "chrome://actor-internals",
       "chrome://actor-overlay",
-      "chrome://actor-task-side-panel.top-chrome",
+      "chrome://actor-task-side-panel",
       "chrome://agent-permission-prompt",
-      "chrome://agents-flyout.top-chrome",
+      "chrome://agents-flyout",
       "chrome://autofill-ml-internals",
       "chrome://autofill-internals",
 
@@ -181,7 +181,7 @@ base::span<const std::string_view> GetChromeUrlsForTest() {
       "chrome://system",
       "chrome://tab-search.top-chrome",
       "chrome://tab-strip-internals",
-      "chrome://tabs-from-other-devices.top-chrome",
+      "chrome://tabs-from-other-devices",
       "chrome://terms",
       "chrome://traces",
       "chrome://traces-internals",

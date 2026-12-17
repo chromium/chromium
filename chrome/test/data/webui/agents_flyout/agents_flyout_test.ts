@@ -2,11 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://agents-flyout.top-chrome/app.js';
+import 'chrome://agents-flyout/app.js';
 
-import type {Agent, Conversation} from 'chrome://agents-flyout.top-chrome/agents_flyout.mojom-webui.js';
-import {browserProxyFactory, ConversationStatus} from 'chrome://agents-flyout.top-chrome/agents_flyout.mojom-webui.js';
-import type {AgentsFlyoutAppElement} from 'chrome://agents-flyout.top-chrome/app.js';
+import type {Agent, Conversation} from 'chrome://agents-flyout/agents_flyout.mojom-webui.js';
+import {browserProxyFactory, ConversationStatus} from 'chrome://agents-flyout/agents_flyout.mojom-webui.js';
+import type {AgentsFlyoutAppElement} from 'chrome://agents-flyout/app.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';

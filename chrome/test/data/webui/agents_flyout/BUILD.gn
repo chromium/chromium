@@ -14,7 +14,7 @@ build_webui_tests("build") {
     "test_page_handler.ts",
   ]
   ts_path_mappings =
-      [ "chrome://agents-flyout.top-chrome/*|" +
+      [ "chrome://agents-flyout/*|" +
         rebase_path(
             "$root_gen_dir/chrome/browser/resources/agents_flyout/tsc/*",
             target_gen_dir) ]

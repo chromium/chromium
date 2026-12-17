@@ -12,7 +12,7 @@
 
 class ActorTaskSidePanelUI;
 
-// Handles requests from the chrome://actor-task-side-panel.top-chrome page.
+// Handles requests from the chrome://actor-task-side-panel page.
 class ActorTaskSidePanelPageHandler
     : public actor_task_side_panel::mojom::PageHandler {
  public:

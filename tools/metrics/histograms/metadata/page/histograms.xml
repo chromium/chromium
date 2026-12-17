@@ -855,10 +855,10 @@ chromium-metrics-reviews@google.com.
   <variant name=".account-manager-error"/>
   <variant name=".account-migration-welcome"/>
   <variant name=".actor-overlay"/>
-  <variant name=".actor-task-side-panel.top-chrome"/>
+  <variant name=".actor-task-side-panel"/>
   <variant name=".add-supervision"/>
   <variant name=".agent-permission-prompt"/>
-  <variant name=".agents-flyout.top-chrome"/>
+  <variant name=".agents-flyout"/>
   <variant name=".ai-overlay-dialog"/>
   <variant name=".app-disabled"/>
   <variant name=".app-install-dialog"/>
@@ -1065,7 +1065,7 @@ chromium-metrics-reviews@google.com.
   <variant name=".system"/>
   <variant name=".tab-search.top-chrome"/>
   <variant name=".tab-strip.top-chrome"/>
-  <variant name=".tabs-from-other-devices.top-chrome"/>
+  <variant name=".tabs-from-other-devices"/>
   <variant name=".tabstrip-ntb.top-chrome"/>
   <variant name=".terminal"/>
   <variant name=".terms"/>

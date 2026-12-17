@@ -57,9 +57,9 @@ struct Agent {
   array<Shortcut> shortcuts;
 };
 
-// Used by chrome://agents-flyout.top-chrome to create its PageHandler.
+// Used by chrome://agents-flyout to create its PageHandler.
 interface PageHandlerFactory {
-  // The chrome://agents-flyout.top-chrome page calls this method when it is
+  // The chrome://agents-flyout page calls this method when it is
   // first initialized.
   CreatePageHandler(pending_receiver<PageHandler> handler);
 };

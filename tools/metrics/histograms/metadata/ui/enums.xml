@@ -917,6 +917,7 @@ chromium-metrics-reviews@google.com.
   <int value="-1690355375" label="chrome://mobilesetup/"/>
   <int value="-1683501080" label="chrome://family-link-user-internals/"/>
   <int value="-1681544613" label="chrome://print/"/>
+  <int value="-1680320669" label="chrome://actor-task-side-panel/"/>
   <int value="-1667471433" label="chrome://vc-background/"/>
   <int value="-1663881220" label="chrome://recorder-app/"/>
   <int value="-1649429396" label="chrome://chrome-signin/edu-coexistence/"/>
@@ -926,7 +927,8 @@ chromium-metrics-reviews@google.com.
   <int value="-1636191836"
       label="chrome://history-clusters-side-panel.top-chrome/"/>
   <int value="-1634933990" label="chrome://web-footer-experiment/"/>
-  <int value="-1633058004" label="chrome://actor-task-side-panel.top-chrome/"/>
+  <int value="-1633058004"
+      label="(Obsolete) chrome://actor-task-side-panel.top-chrome/"/>
   <int value="-1631133219" label="chrome://help-app/"/>
   <int value="-1620492168" label="chrome://local-files-migration/"/>
   <int value="-1618666743" label="chrome://office-fallback/"/>
@@ -984,6 +986,7 @@ chromium-metrics-reviews@google.com.
   <int value="-1051629910" label="chrome://mall/"/>
   <int value="-1043041749" label="chrome://offline-internals/"/>
   <int value="-1033927589" label="chrome://files-internals/"/>
+  <int value="-1026409791" label="chrome://tabs-from-other-devices/"/>
   <int value="-1013183905" label="chrome://media-app/"/>
   <int value="-992950394" label="chrome://compare/"/>
   <int value="-992301003" label="chrome://bookmarks-side-panel.top-chrome/"/>
@@ -1158,7 +1161,7 @@ chromium-metrics-reviews@google.com.
   <int value="762064551" label="chrome://graduation/"/>
   <int value="770641362" label="chrome://shortcut-customization/"/>
   <int value="784140714" label="chrome://predictors/"/>
-  <int value="805976384" label="chrome://agents-flyout.top-chrome/"/>
+  <int value="805976384" label="(Obsolete) chrome://agents-flyout.top-chrome/"/>
   <int value="806313658" label="chrome://browser-actuator-internals/"/>
   <int value="807323521" label="chrome://glic-fre/"/>
   <int value="812624791" label="chrome://dom-distiller/"/>
@@ -1271,8 +1274,10 @@ chromium-metrics-reviews@google.com.
   <int value="1797107942" label="chrome://md-settings/"/>
   <int value="1834776370" label="chrome://password-change/"/>
   <int value="1846714330" label="chrome://sanitize/"/>
+  <int value="1862891028" label="chrome://agents-flyout/"/>
   <int value="1866843116" label="chrome://organizer-panel.top-chrome/"/>
-  <int value="1878438412" label="chrome://tabs-from-other-devices.top-chrome/"/>
+  <int value="1878438412"
+      label="(Obsolete) chrome://tabs-from-other-devices.top-chrome/"/>
   <int value="1887784693" label="chrome://policy/"/>
   <int value="1914132589" label="chrome-untrusted://boca-app/"/>
   <int value="1918190389" label="chrome-untrusted://projector-annotator/"/>

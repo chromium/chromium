@@ -26,7 +26,7 @@ class ActorTaskSidePanelUIConfig
   bool IsWebUIEnabled(content::BrowserContext* browser_context) override;
 };
 
-// WebUI controller for chrome://actor-task-side-panel.top-chrome, the actor
+// WebUI controller for chrome://actor-task-side-panel, the actor
 // task side panel.
 class ActorTaskSidePanelUI
     : public TopChromeWebUIController,

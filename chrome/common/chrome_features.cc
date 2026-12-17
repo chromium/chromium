@@ -310,7 +310,7 @@ const base::FeatureParam<std::string>
 BASE_FEATURE(kGlicActorUi, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kGlicConfirmTabClose, base::FEATURE_ENABLED_BY_DEFAULT);
 
-// Enables the actor task UI: chrome://actor-task-side-panel.top-chrome, its
+// Enables the actor task UI: chrome://actor-task-side-panel, its
 // side panel entry, and the task model and caller registry behind them.
 BASE_FEATURE(kActorTaskUi, base::FEATURE_DISABLED_BY_DEFAULT);
 

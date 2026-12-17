@@ -5,7 +5,7 @@
 module actor_task_side_panel.mojom;
 
 // Implemented in the browser process, one per `ActorTaskSidePanelUI`, and
-// called by the chrome://actor-task-side-panel.top-chrome renderer to bootstrap
+// called by the chrome://actor-task-side-panel renderer to bootstrap
 // communication with the browser.
 interface PageHandlerFactory {
   // The WebUI calls this method when the page is first initialized.
@@ -13,7 +13,7 @@ interface PageHandlerFactory {
 };
 
 // Implemented in the browser process, one per `ActorTaskSidePanelUI`, and
-// called by the chrome://actor-task-side-panel.top-chrome renderer.
+// called by the chrome://actor-task-side-panel renderer.
 interface PageHandler {
   // Notifies the embedder that the page is ready to be shown.
   ShowUI();

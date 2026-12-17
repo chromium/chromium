@@ -395,14 +395,14 @@ inline constexpr char kChromeUITabStripNtbURL[] =
 inline constexpr char kChromeUIWebApksHost[] = "webapks";
 #else
 inline constexpr char kChromeUIActorTaskSidePanelHost[] =
-    "actor-task-side-panel.top-chrome";
+    "actor-task-side-panel";
 inline constexpr char kChromeUIActorTaskSidePanelURL[] =
-    "chrome://actor-task-side-panel.top-chrome/";
+    "chrome://actor-task-side-panel/";
 inline constexpr char kChromeUIAgentPermissionPromptHost[] =
     "agent-permission-prompt";
 inline constexpr char kChromeUIAgentPermissionPromptURL[] =
     "chrome://agent-permission-prompt/";
-inline constexpr char kChromeUIAgentsFlyoutHost[] = "agents-flyout.top-chrome";
+inline constexpr char kChromeUIAgentsFlyoutHost[] = "agents-flyout";
 inline constexpr char kChromeUIAppServiceInternalsHost[] =
     "app-service-internals";
 inline constexpr char kChromeUIAutofillMlInternalsHost[] =
@@ -442,9 +442,9 @@ inline constexpr char kChromeUITabSearchHost[] = "tab-search.top-chrome";
 inline constexpr char kChromeUITabSearchURL[] =
     "chrome://tab-search.top-chrome/";
 inline constexpr char kChromeUITabsFromOtherDevicesSidePanelHost[] =
-    "tabs-from-other-devices.top-chrome";
+    "tabs-from-other-devices";
 inline constexpr char kChromeUITabsFromOtherDevicesSidePanelURL[] =
-    "chrome://tabs-from-other-devices.top-chrome/";
+    "chrome://tabs-from-other-devices/";
 inline constexpr char kChromeUIUntrustedReadAnythingSidePanelHost[] =
     "read-anything-side-panel.top-chrome";
 inline constexpr char kChromeUIUntrustedReadAnythingSidePanelURL[] =

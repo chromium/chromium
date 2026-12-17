@@ -28,7 +28,7 @@ class AgentsFlyoutUIConfig
   bool ShouldAutoResizeHost() override;
 };
 
-// WebUI controller for chrome://agents-flyout.top-chrome, the flyout shown for
+// WebUI controller for chrome://agents-flyout, the flyout shown for
 // an agent's toolbar entry point.
 class AgentsFlyoutUI : public TopChromeWebUIController,
                        public agents_flyout::mojom::PageHandlerFactory {
