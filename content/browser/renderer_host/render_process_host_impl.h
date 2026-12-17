@@ -594,6 +594,17 @@ class CONTENT_EXPORT RenderProcessHostImpl
       const IsolationContext& isolation_context,
       const SiteInfo& site_info);
 
+  // Returns true if the renderer process limit has been reached and there is a
+  // process that is suitable for `site_info` and already used for its shard
+  // (see BrowserContext::SetSitesForEmbedderShard()). Such a process should be
+  // preferred to an unused one, which can still be used for any shard and would
+  // otherwise become another process of this shard. Returns false if
+  // `features::kReuseShardProcessAtLimit` is disabled, if the BrowserContext
+  // has no shards, or if `site_info` requires a dedicated process.
+  static bool HasExistingProcessHostForShardAtLimit(
+      const IsolationContext& isolation_context,
+      const SiteInfo& site_info);
+
   // Registers the given |process| to be used for all sites identified by
   // |site_instance| within its BrowserContext. This should only be used for
   // process-per-site mode, which can be enabled globally with a command line
@@ -1272,6 +1283,12 @@ class CONTENT_EXPORT RenderProcessHostImpl
       SiteInstanceImpl* site_instance);
   FRIEND_TEST_ALL_PREFIXES(RenderProcessHostUnitTest,
                            GuestsAreNotSuitableHosts);
+
+  // Returns a process for which HasExistingProcessHostForShardAtLimit() is
+  // true, or nullptr.
+  static RenderProcessHost* GetExistingProcessHostForShardAtLimit(
+      const IsolationContext& isolation_context,
+      const SiteInfo& site_info);
 
   // Returns a RenderProcessHost that is rendering a URL corresponding to
   // |site_instance| in one of its frames, or that is expecting a navigation to

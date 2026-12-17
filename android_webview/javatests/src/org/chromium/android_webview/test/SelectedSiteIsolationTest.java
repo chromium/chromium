@@ -256,10 +256,10 @@ public class SelectedSiteIsolationTest {
         }
     }
 
-    @Test
-    @MediumTest
-    @Feature({"AndroidWebView"})
-    public void testSeparateRenderers_newWebViewsShareRenderers() throws Throwable {
+    // A new WebView gets a renderer before it loads anything. Checks that when it then loads a
+    // site, it moves to the renderer that already hosts that kind of site (isolated or not),
+    // instead of using its own renderer as another one for them.
+    private void checkNewWebViewsShareRenderers() throws Throwable {
         try (TestWebServer webServer = TestWebServer.start()) {
             String isolatedOrigin = webServer.setServerHost("isolated.test");
             String unisolatedOrigin = isolatedOrigin.replace("isolated.test", "unisolated.test");
@@ -289,6 +289,23 @@ public class SelectedSiteIsolationTest {
             Assert.assertEquals(unisolatedProcessId, loadInNewWebView(unisolatedUrl));
             Assert.assertEquals(2, RenderProcessHostUtils.getCurrentRenderProcessCount());
         }
+    }
+
+    @Test
+    @MediumTest
+    @Feature({"AndroidWebView"})
+    public void testSeparateRenderers_newWebViewsShareRenderers() throws Throwable {
+        checkNewWebViewsShareRenderers();
+    }
+
+    // Same with only the //content change, without WebView's own workaround.
+    @Test
+    @MediumTest
+    @Feature({"AndroidWebView"})
+    @CommandLineFlags.Add({"disable-features=WebViewReuseIsolatedSiteRenderer"})
+    public void testSeparateRenderers_newWebViewsShareRenderersWithoutWebViewWorkaround()
+            throws Throwable {
+        checkNewWebViewsShareRenderers();
     }
 
     @Test
@@ -483,8 +500,10 @@ public class SelectedSiteIsolationTest {
     @Test
     @MediumTest
     @Feature({"AndroidWebView"})
-    @CommandLineFlags.Add({"disable-features=WebViewReuseIsolatedSiteRenderer"})
-    public void testSeparateRenderers_killSwitchDisabled() throws Throwable {
+    @CommandLineFlags.Add({
+        "disable-features=WebViewReuseIsolatedSiteRenderer,ReuseShardProcessAtLimit"
+    })
+    public void testSeparateRenderers_killSwitchesDisabled() throws Throwable {
         try (TestWebServer webServer = TestWebServer.start()) {
             webServer.setServerHost("isolated.test");
             configureIsolatedSitesOnUiThread(Set.of("http://isolated.test"));

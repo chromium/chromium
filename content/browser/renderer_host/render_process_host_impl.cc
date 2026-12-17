@@ -154,6 +154,7 @@
 #include "content/common/child_process.mojom.h"
 #include "content/common/content_constants_internal.h"
 #include "content/common/content_switches_internal.h"
+#include "content/common/features.h"
 #include "content/common/in_process_child_thread_params.h"
 #include "content/public/browser/browser_child_process_host.h"
 #include "content/public/browser/browser_context.h"
@@ -5557,6 +5558,43 @@ RenderProcessHost* RenderProcessHostImpl::GetExistingProcessHost(
 }
 
 // static
+bool RenderProcessHostImpl::HasExistingProcessHostForShardAtLimit(
+    const IsolationContext& isolation_context,
+    const SiteInfo& site_info) {
+  return GetExistingProcessHostForShardAtLimit(isolation_context, site_info) !=
+         nullptr;
+}
+
+// static
+RenderProcessHost* RenderProcessHostImpl::GetExistingProcessHostForShardAtLimit(
+    const IsolationContext& isolation_context,
+    const SiteInfo& site_info) {
+  // HasShards() comes first so that contexts without shards return right away.
+  // Shards only apply to processes that aren't locked to a site.
+  // TODO(crbug.com/589639909): Also do this when the shard has reached its
+  // per-shard process limit.
+  if (!BrowserContextImpl::From(isolation_context.browser_context())
+           ->HasShards() ||
+      !base::FeatureList::IsEnabled(features::kReuseShardProcessAtLimit) ||
+      site_info.RequiresDedicatedProcess(isolation_context) ||
+      !IsProcessLimitReached()) {
+    return nullptr;
+  }
+
+  // A used process is only suitable for sites in its own shard (see
+  // IsSuitableHost()).
+  std::vector<RenderProcessHost*> used_renderers;
+  for (iterator iter(AllHostsIterator()); !iter.IsAtEnd(); iter.Advance()) {
+    RenderProcessHost* host = iter.GetCurrentValue();
+    if (!host->IsSpare() && !host->IsUnused() &&
+        MayReuseAndIsSuitable(host, isolation_context, site_info)) {
+      used_renderers.push_back(host);
+    }
+  }
+  return used_renderers.empty() ? nullptr : base::RandomChoice(used_renderers);
+}
+
+// static
 RenderProcessHost* RenderProcessHostImpl::GetSoleProcessHostForSite(
     const IsolationContext& isolation_context,
     const SiteInfo& site_info) {
@@ -5719,7 +5757,15 @@ RenderProcessHost* RenderProcessHostImpl::GetProcessHostForSiteInstance(
   // If not (or if none found), see if the process limit was reached, in which
   // case an existing process should be used if possible."
   if (!render_process_host && IsProcessLimitReached()) {
-    render_process_host = GetExistingProcessHost(site_instance);
+    // Prefer a process that is already used for this SiteInstance's shard. An
+    // unused process, such as the one that a navigation is leaving (see
+    // RenderFrameHostManager::DetermineSiteInstanceForURL()), would become
+    // another process of that shard.
+    render_process_host = GetExistingProcessHostForShardAtLimit(
+        site_instance->GetIsolationContext(), site_info);
+    if (!render_process_host) {
+      render_process_host = GetExistingProcessHost(site_instance);
+    }
     if (render_process_host) {
       site_instance->set_process_assignment(
           SiteInstanceProcessAssignment::REUSED_EXISTING_PROCESS);

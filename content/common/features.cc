@@ -766,6 +766,15 @@ BASE_FEATURE(kPreferWarmRendererProcess, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kReusePrerenderingProcessForMainFrames,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// When enabled, with sharded site isolation at the renderer process limit,
+// navigations from an unused process reuse a process that is already used for
+// the destination's shard instead of turning the unused process into another
+// process of that shard. Kill switch for b/597054870.
+// TODO(crbug.com/589639909): Remove this and the global-limit path in
+// RenderProcessHostImpl::GetExistingProcessHostForShardAtLimit() once the
+// per-shard process limit (WebViewRendererProcessLimitPerShard) has launched.
+BASE_FEATURE(kReuseShardProcessAtLimit, base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Allows a reload to replace the initial navigation entry if it is
 // the first navigation to commit. This fixes the case where a browser-initiated
 // reload occurs before the first navigation has committed, resulting in

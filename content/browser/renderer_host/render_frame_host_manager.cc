@@ -4109,6 +4109,26 @@ RenderFrameHostManager::DetermineSiteInstanceForURL(
                                     SiteInstanceRelation::RELATED);
     }
 
+    // With sharded site isolation, if the process limit has been reached and a
+    // process is already used for the destination's shard, use a new
+    // SiteInstance, which will reuse that process (see
+    // RenderProcessHostImpl::GetProcessHostForSiteInstance()). Otherwise the
+    // unused process of `current_instance`, e.g. the one that a new WebContents
+    // got before its first navigation, would become another process of that
+    // shard, since a SiteInstance keeps its process once it has one. The first
+    // check returns right away for contexts without shards.
+    if (RenderProcessHostImpl::HasExistingProcessHostForShardAtLimit(
+            current_instance->GetIsolationContext(), dest_site_info) &&
+        SiteInstanceImpl::ShouldAssignSiteForUrlInfo(dest_url_info) &&
+        current_instance->HasProcess() &&
+        current_instance->GetProcess()->IsUnused()) {
+      AppendReason(reason,
+                   "DetermineSiteInstanceForURL / !current->HasSite / "
+                   "shard-at-process-limit");
+      return SiteInstanceDescriptor(dest_url_info,
+                                    SiteInstanceRelation::RELATED);
+    }
+
     // If we are currently in an empty process, we might want to swap to a new
     // SiteInstance if there's a "warm" locked process available for the
     // destination. This is specifically useful on Android where NTP reuses its

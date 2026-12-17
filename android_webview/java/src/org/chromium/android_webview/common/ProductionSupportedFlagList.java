@@ -1122,6 +1122,11 @@ public final class ProductionSupportedFlagList {
                 NetFeatures.RESTRICT_ABUSE_PORTS_ON_LOCALHOST,
                 "Used to restrict connections to specified ports on localhost."),
         Flag.baseFeature(
+                "ReuseShardProcessAtLimit",
+                "Reuses an existing renderer process for the destination shard at the process"
+                        + " limit instead of turning an unused process into another one for that"
+                        + " shard."),
+        Flag.baseFeature(
                 BaseFeatures.RUN_TASKS_BY_BATCHES,
                 "Run tasks in queue for 8ms before before sending a system message."),
         Flag.baseFeature(
