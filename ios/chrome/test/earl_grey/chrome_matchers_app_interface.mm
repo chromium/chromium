@@ -1599,7 +1599,10 @@ UIWindow* WindowWithAccessibilityIdentifier(NSString* accessibility_id) {
           [ChromeMatchersAppInterface tabGridIncognitoTabsPanelButton]),
       grey_descendant([ChromeMatchersAppInterface tabGridOpenTabsPanelButton]),
       grey_descendant([ChromeMatchersAppInterface tabGridTabGroupsPanelButton]),
-      grey_ancestor(grey_kindOfClassName(@"UIToolbar")),
+      grey_anyOf(grey_ancestor(grey_kindOfClassName(@"UIToolbar")),
+                 grey_ancestor(grey_accessibilityID(
+                     kTabGridFloatingPageControlIdentifier)),
+                 nil),
       grey_sufficientlyVisible(), nil);
 }
 

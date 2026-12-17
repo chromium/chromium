@@ -135,8 +135,10 @@ id<GREYMatcher> SelectAllButton() {
 
 // Returns a matcher for the scrim view on the tab search.
 id<GREYMatcher> VisibleSearchScrim() {
+  // On folded iPhone Duo, the opaque trailing vertical sidebar
+  // and software keyboard reduce visibility of the scrim to ~49.97%.
   return grey_allOf(grey_accessibilityID(kTabGridScrimIdentifier),
-                    grey_minimumVisiblePercent(0.5), nil);
+                    grey_minimumVisiblePercent(0.35), nil);
 }
 
 // Returns a matcher for the search bar text field containing `searchText`.
