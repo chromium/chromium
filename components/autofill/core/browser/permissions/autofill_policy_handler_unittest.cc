@@ -8,6 +8,7 @@
 
 #include "base/test/values_test_util.h"
 #include "base/values.h"
+#include "build/build_config.h"
 #include "components/autofill/core/common/autofill_prefs.h"
 #include "components/policy/core/browser/configuration_policy_handler.h"
 #include "components/policy/core/browser/configuration_policy_handler_parameters.h"
@@ -28,6 +29,8 @@ using ::testing::ElementsAre;
 // Test cases for the Autofill policy setting.
 class AutofillPolicyHandlerTest : public testing::Test {};
 
+// The deprecated AutoFillEnabled policy is not supported on iOS.
+#if !BUILDFLAG(IS_IOS)
 TEST_F(AutofillPolicyHandlerTest, Default) {
   policy::PolicyMap policy;
   PrefValueMap prefs;
@@ -119,6 +122,8 @@ TEST_F(AutofillPolicyHandlerTest, DeprecatedPolicyIgnored_CreditCardEnabled) {
   EXPECT_FALSE(prefs.GetValue(prefs::kAutofillProfileEnabled, nullptr));
   EXPECT_FALSE(prefs.GetValue(prefs::kAutofillCreditCardEnabled, nullptr));
 }
+
+#endif  // !BUILDFLAG(IS_IOS)
 
 TEST_F(AutofillPolicyHandlerTest, CheckPolicySettings_AllPoliciesWrongType) {
   policy::PolicyMap policy;

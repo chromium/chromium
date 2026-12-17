@@ -8,8 +8,8 @@
 
 #import "base/check.h"
 #import "base/functional/bind.h"
+#import "components/autofill/core/browser/permissions/autofill_policy_handler.h"
 #import "components/autofill/core/browser/policy/autofill_gen_ai_settings_policy_handler.h"
-#import "components/autofill/core/common/autofill_prefs.h"
 #import "components/bookmarks/common/bookmark_pref_names.h"
 #import "components/bookmarks/managed/managed_bookmarks_policy_handler.h"
 #import "components/browsing_data/core/pref_names.h"
@@ -265,12 +265,6 @@ std::unique_ptr<policy::ConfigurationPolicyHandlerList> BuildPolicyHandlerList(
   handlers->AddHandler(std::make_unique<policy::BooleanDisablingPolicyHandler>(
       policy::key::kAllowDeletingBrowserHistory,
       browsing_data::prefs::kDeleteBrowsingHistory));
-  handlers->AddHandler(std::make_unique<policy::BooleanDisablingPolicyHandler>(
-      policy::key::kAutofillAddressEnabled,
-      autofill::prefs::kAutofillProfileEnabled));
-  handlers->AddHandler(std::make_unique<policy::BooleanDisablingPolicyHandler>(
-      policy::key::kAutofillCreditCardEnabled,
-      autofill::prefs::kAutofillCreditCardEnabled));
   handlers->AddHandler(
       std::make_unique<policy::BrowserSigninPolicyHandler>(chrome_schema));
   handlers->AddHandler(std::make_unique<DeveloperToolsPolicyHandler>());
@@ -305,14 +299,10 @@ std::unique_ptr<policy::ConfigurationPolicyHandlerList> BuildPolicyHandlerList(
           policy::SimpleSchemaValidatingPolicyHandler::RECOMMENDED_PROHIBITED,
           policy::SimpleSchemaValidatingPolicyHandler::MANDATORY_ALLOWED));
 
+  // Handles AutofillSettings and the legacy AutofillAddressEnabled and
+  // AutofillCreditCardEnabled policies, like on other platforms.
   handlers->AddHandler(
-      std::make_unique<policy::SimpleSchemaValidatingPolicyHandler>(
-          policy::key::kAutofillSettings,
-          autofill::prefs::kAutofillTypesBlocked, chrome_schema,
-          policy::SchemaOnErrorStrategy::
-              SCHEMA_ALLOW_UNKNOWN_AND_INVALID_LIST_ENTRY,
-          policy::SimpleSchemaValidatingPolicyHandler::RECOMMENDED_PROHIBITED,
-          policy::SimpleSchemaValidatingPolicyHandler::MANDATORY_ALLOWED));
+      std::make_unique<autofill::AutofillSettingsPolicyHandler>(chrome_schema));
 
   handlers->AddHandler(std::make_unique<policy::CloudUserOnlyPolicyChecker>(
       std::make_unique<policy::SimpleSchemaValidatingPolicyHandler>(

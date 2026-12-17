@@ -38,6 +38,77 @@
             ]
           }
         }
+      },
+      {
+        "note": "Enabled legacy policies do not add wildcard block rules.",
+        "policies": {
+          "AutofillAddressEnabled": true,
+          "AutofillCreditCardEnabled": true
+        },
+        "prefs": {
+          "autofill.types_blocked": {
+            "default_value": []
+          }
+        }
+      },
+      {
+        "note": "Disabled legacy AutofillAddressEnabled is merged as a wildcard rule.",
+        "policies": {
+          "AutofillAddressEnabled": false
+        },
+        "prefs": {
+          "autofill.types_blocked": {
+            "value": [
+              {
+                "url_pattern": "*",
+                "blocked_types": ["contact_info"]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "note": "Disabled legacy AutofillCreditCardEnabled is merged as a wildcard rule.",
+        "policies": {
+          "AutofillCreditCardEnabled": false
+        },
+        "prefs": {
+          "autofill.types_blocked": {
+            "value": [
+              {
+                "url_pattern": "*",
+                "blocked_types": ["payments"]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "note": "Legacy policies are merged after the AutofillSettings rules.",
+        "policies": {
+          "AutofillSettings": [
+            {
+              "url_pattern": "https://[*.]sensitive-portal.com",
+              "blocked_types": ["travel"]
+            }
+          ],
+          "AutofillAddressEnabled": false,
+          "AutofillCreditCardEnabled": false
+        },
+        "prefs": {
+          "autofill.types_blocked": {
+            "value": [
+              {
+                "url_pattern": "https://[*.]sensitive-portal.com",
+                "blocked_types": ["travel"]
+              },
+              {
+                "url_pattern": "*",
+                "blocked_types": ["contact_info", "payments"]
+              }
+            ]
+          }
+        }
       }
     ]
   }

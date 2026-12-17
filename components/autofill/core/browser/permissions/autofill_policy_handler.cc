@@ -5,6 +5,7 @@
 #include "components/autofill/core/browser/permissions/autofill_policy_handler.h"
 
 #include "base/values.h"
+#include "build/build_config.h"
 #include "components/autofill/core/common/autofill_prefs.h"
 #include "components/policy/core/browser/configuration_policy_handler.h"
 #include "components/policy/core/common/policy_map.h"
@@ -33,6 +34,7 @@ bool IsPolicySetToFalse(const base::Value* value) {
 
 }  // namespace
 
+#if !BUILDFLAG(IS_IOS)
 AutofillPolicyHandler::AutofillPolicyHandler()
     : policy::TypeCheckingPolicyHandler(policy::key::kAutoFillEnabled,
                                         base::Value::Type::BOOLEAN) {}
@@ -60,6 +62,7 @@ void AutofillPolicyHandler::ApplyPolicySettings(
     prefs->SetBoolean(prefs::kAutofillProfileEnabled, false);
   }
 }
+#endif  // !BUILDFLAG(IS_IOS)
 
 AutofillSettingsPolicyHandler::AutofillSettingsPolicyHandler(
     policy::Schema schema)

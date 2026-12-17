@@ -5,11 +5,14 @@
 #ifndef COMPONENTS_AUTOFILL_CORE_BROWSER_PERMISSIONS_AUTOFILL_POLICY_HANDLER_H_
 #define COMPONENTS_AUTOFILL_CORE_BROWSER_PERMISSIONS_AUTOFILL_POLICY_HANDLER_H_
 
+#include "build/build_config.h"
 #include "components/policy/core/browser/configuration_policy_handler.h"
 
 namespace autofill {
 
-// ConfigurationPolicyHandler for the AutofillEnabled policy.
+#if !BUILDFLAG(IS_IOS)
+// ConfigurationPolicyHandler for the AutofillEnabled policy. The policy is not
+// supported on iOS.
 class AutofillPolicyHandler : public policy::TypeCheckingPolicyHandler {
  public:
   AutofillPolicyHandler();
@@ -23,6 +26,7 @@ class AutofillPolicyHandler : public policy::TypeCheckingPolicyHandler {
   void ApplyPolicySettings(const policy::PolicyMap& policies,
                            PrefValueMap* prefs) override;
 };
+#endif  // !BUILDFLAG(IS_IOS)
 
 // ConfigurationPolicyHandler to reconcile AutofillAddressEnabled and
 // AutofillCreditCardEnabled boolean policies with unified AutofillSettings

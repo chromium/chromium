@@ -1187,6 +1187,8 @@ static_library("browser") {
     "payments/webauthn_callback_types.h",
     "permissions/autofill_ai/autofill_ai_permission_util.cc",
     "permissions/autofill_ai/autofill_ai_permission_util.h",
+    "permissions/autofill_policy_handler.cc",
+    "permissions/autofill_policy_handler.h",
     "permissions/autofill_policy_service.cc",
     "permissions/autofill_policy_service.h",
     "permissions/device_reauth_util.cc",
@@ -1476,8 +1478,6 @@ static_library("browser") {
     sources += [
       "payments/credit_card_fido_authenticator.cc",
       "payments/credit_card_fido_authenticator.h",
-      "permissions/autofill_policy_handler.cc",
-      "permissions/autofill_policy_handler.h",
       "strike_databases/payments/fido_authentication_strike_database.h",
     ]
   }
@@ -2305,6 +2305,7 @@ source_set("unit_tests") {
     "payments/virtual_card_enrollment_manager_unittest.cc",
     "payments/wait_for_signal_or_timeout_unittest.cc",
     "payments/wallet_reminder_notice_manager_unittest.cc",
+    "permissions/autofill_policy_handler_unittest.cc",
     "single_field_fillers/autocomplete/autocomplete_history_manager_unittest.cc",
     "single_field_fillers/payments/merchant_promo_code_manager_unittest.cc",
     "single_field_fillers/single_field_fill_router_unittest.cc",
@@ -2398,8 +2399,6 @@ source_set("unit_tests") {
 
   if (!is_ios) {
     sources += [
-      "permissions/autofill_policy_handler_unittest.cc",
-
       # Not included on iOS because the files need to be bundled specially.
       "heuristic_classification_unittest.cc",
     ]
