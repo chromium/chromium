@@ -2159,6 +2159,13 @@ ContextualSearchboxHandler* OmniboxContextMenuController::GetOmniboxHandler()
 }
 
 bool OmniboxContextMenuController::IsAimPopupOpen() const {
+  // Standalone Omnibox Everywhere widgets have no `OmniboxController`, so
+  // `GetOmniboxController()` is null; query `OmniboxEverywhereUI` directly to
+  // detect Composebox mode and show the active-model checkmark.
+  if (auto* omnibox_everywhere_ui =
+          GetOmniboxEverywhereUI(web_contents_.get())) {
+    return omnibox_everywhere_ui->is_composebox_mode();
+  }
   auto* omnibox_controller = GetOmniboxController();
   return omnibox_controller && omnibox_controller->popup_state_manager() &&
          omnibox_controller->popup_state_manager()->popup_state() ==
