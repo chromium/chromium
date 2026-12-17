@@ -51,6 +51,14 @@
 #include "ui/gfx/codec/png_codec.h"
 #include "url/gurl.h"
 
+#if BUILDFLAG(IS_ANDROID)
+#include <cstdint>
+
+#include "content/browser/accessibility/browser_accessibility_android.h"
+#include "content/browser/accessibility/web_contents_accessibility_base.h"
+#include "content/public/browser/web_contents_observer.h"
+#endif
+
 namespace content {
 
 namespace {
@@ -1710,5 +1718,81 @@ IN_PROC_BROWSER_TEST_F(AccessibilityCrossProcessActionBrowserTest,
   EXPECT_EQ(ax::mojom::Role::kInlineTextBox,
             para->InternalGetChild(0)->InternalGetChild(0)->GetRole());
 }
+
+#if BUILDFLAG(IS_ANDROID)
+class AccessibilityAsyncActionAndroidBrowserTest
+    : public AccessibilityActionBrowserTest {
+ public:
+  AccessibilityAsyncActionAndroidBrowserTest() {
+    feature_list_.InitAndEnableFeature(features::kAccessibilityAsyncActions);
+  }
+
+  void SetUp() override { ContentBrowserTest::SetUp(); }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(AccessibilityAsyncActionAndroidBrowserTest,
+                       PerformEditActionNotifiesInteractionAndPaste) {
+  LoadInitialAccessibilityTreeFromHtml(
+      R"HTML(<input id="edit" type="text" value="hello">)HTML");
+
+  auto* web_contents = static_cast<WebContentsImpl*>(shell()->web_contents());
+  auto* wcax = static_cast<WebContentsAccessibilityBase*>(
+      web_contents->GetPrimaryMainFrame()
+          ->AccessibilityGetWebContentsAccessibility());
+  if (!wcax) {
+    wcax = new WebContentsAccessibilityBase(web_contents);
+  }
+  ui::BrowserAccessibility* input = FindNode(ax::mojom::Role::kTextField, "");
+  ASSERT_NE(nullptr, input);
+  const int32_t unique_id =
+      static_cast<BrowserAccessibilityAndroid*>(input)->GetUniqueId();
+
+  class PasteObserver : public WebContentsObserver {
+   public:
+    explicit PasteObserver(WebContentsImpl* wc) : WebContentsObserver(wc) {}
+    void OnPaste() override { ++paste_count_; }
+    int paste_count() const { return paste_count_; }
+
+   private:
+    int paste_count_ = 0;
+  };
+  PasteObserver observer(web_contents);
+
+  web_contents->SetFocusedFrame(
+      web_contents->GetPrimaryFrameTree().root(),
+      web_contents->GetPrimaryMainFrame()->GetSiteInstance()->group());
+  ASSERT_EQ(web_contents->GetPrimaryMainFrame(),
+            web_contents->GetFocusedFrame());
+  ASSERT_FALSE(web_contents->HasRecentInteraction());
+
+  // When input events are ignored, the guard skips NotifyEditAction().
+  {
+    auto ignore_input = web_contents->IgnoreInputEvents(std::nullopt);
+    EXPECT_TRUE(wcax->PerformEditAction(
+        /*env=*/nullptr, unique_id,
+        static_cast<int32_t>(ax::mojom::Action::kPaste)));
+    EXPECT_FALSE(web_contents->HasRecentInteraction());
+    EXPECT_EQ(0, observer.paste_count());
+  }
+
+  // kCopy updates HasRecentInteraction() without firing OnPaste().
+  EXPECT_TRUE(wcax->PerformEditAction(
+      /*env=*/nullptr, unique_id,
+      static_cast<int32_t>(ax::mojom::Action::kCopy)));
+  EXPECT_TRUE(web_contents->HasRecentInteraction());
+  EXPECT_EQ(0, observer.paste_count());
+
+  // kPaste updates HasRecentInteraction() and fires
+  // WebContentsObserver::OnPaste().
+  EXPECT_TRUE(wcax->PerformEditAction(
+      /*env=*/nullptr, unique_id,
+      static_cast<int32_t>(ax::mojom::Action::kPaste)));
+  EXPECT_TRUE(web_contents->HasRecentInteraction());
+  EXPECT_EQ(1, observer.paste_count());
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 }  // namespace content

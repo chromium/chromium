@@ -329,6 +329,13 @@ AutomationInternalPerformActionFunction::Result ConvertToAXActionData(
     case api::automation::ActionType::kRequestLayoutBasedAction:
       action->action = ax::mojom::Action::kRequestLayoutBasedAction;
       break;
+    case api::automation::ActionType::kCopy:
+    case api::automation::ActionType::kCut:
+    case api::automation::ActionType::kImeEnter:
+    case api::automation::ActionType::kPaste:
+      // Internal-only Android edit/IME actions; rejected from extension
+      // callers.
+      return validation_error_result;
     case api::automation::ActionType::kAnnotatePageImages:
     case api::automation::ActionType::kSignalEndOfTest:
     case api::automation::ActionType::kStitchChildTree:

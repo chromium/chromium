@@ -7549,7 +7549,7 @@ void WebContentsImpl::CutForWidget(RenderWidgetHostImpl* widget_host) {
     return;
   }
 
-  last_interaction_time_ = ui::EventTimeForNow();
+  NotifyEditAction(/*is_paste=*/false);
   input_handler->Cut();
   RecordAction(base::UserMetricsAction("Cut"));
 }
@@ -7567,7 +7567,7 @@ void WebContentsImpl::CopyForWidget(RenderWidgetHostImpl* widget_host) {
     return;
   }
 
-  last_interaction_time_ = ui::EventTimeForNow();
+  NotifyEditAction(/*is_paste=*/false);
   input_handler->Copy();
   RecordAction(base::UserMetricsAction("Copy"));
 }
@@ -7613,9 +7613,8 @@ void WebContentsImpl::PasteForWidget(RenderWidgetHostImpl* widget_host) {
     return;
   }
 
-  last_interaction_time_ = ui::EventTimeForNow();
   input_handler->Paste();
-  observers_.NotifyObservers(&WebContentsObserver::OnPaste);
+  NotifyEditAction(/*is_paste=*/true);
   RecordAction(base::UserMetricsAction("Paste"));
 }
 
@@ -7626,10 +7625,16 @@ void WebContentsImpl::PasteAndMatchStyle() {
     return;
   }
 
-  last_interaction_time_ = ui::EventTimeForNow();
   input_handler->PasteAndMatchStyle();
-  observers_.NotifyObservers(&WebContentsObserver::OnPaste);
+  NotifyEditAction(/*is_paste=*/true);
   RecordAction(base::UserMetricsAction("PasteAndMatchStyle"));
+}
+
+void WebContentsImpl::NotifyEditAction(bool is_paste) {
+  last_interaction_time_ = ui::EventTimeForNow();
+  if (is_paste) {
+    observers_.NotifyObservers(&WebContentsObserver::OnPaste);
+  }
 }
 
 void WebContentsImpl::Delete() {

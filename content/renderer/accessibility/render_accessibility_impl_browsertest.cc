@@ -11,17 +11,25 @@
 #include <utility>
 #include <vector>
 
+#include "base/functional/callback_helpers.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/threading/sequence_bound.h"
+#include "base/threading/thread.h"
 #include "content/public/common/buildflags.h"
 #include "content/public/renderer/plugin_ax_tree_action_target_adapter.h"
 #include "content/renderer/accessibility/ax_action_target_factory.h"
 #include "content/renderer/accessibility/render_accessibility_impl_test.h"
 #include "content/renderer/render_frame_impl.h"
+#include "content/test/mock_clipboard_host.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/system/message_pipe.h"
 #include "services/metrics/public/cpp/mojo_ukm_recorder.h"
 #include "services/metrics/public/mojom/ukm_interface.mojom.h"
+#include "third_party/blink/public/mojom/clipboard/clipboard.mojom.h"
+#include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
 #include "third_party/blink/public/web/web_testing_support.h"
 #include "third_party/blink/public/web/web_view.h"
 #include "ui/accessibility/accessibility_features.h"
@@ -1219,6 +1227,190 @@ TEST_F(RenderAccessibilityImplAsyncActionsTest,
   EXPECT_EQ("a1,a2:40,", document.Body().GetAttribute("data-log").Utf8());
   ASSERT_TRUE(hit.ran && hit.response);
   EXPECT_EQ(target.AxID(), hit.response->hit_node_id);
+}
+
+TEST_F(RenderAccessibilityImplAsyncActionsTest,
+       DeferredEditCommandsAndImeEnterPreserveFifoOrder) {
+  LoadHTMLAndRefreshAccessibilityTree(R"HTML(
+      <body>
+        <div id="spacer" style="height:10px"></div>
+        <input id="edit" type="text" value="alpha bravo charlie">
+        <form id="f"
+              onsubmit="document.body.dataset.sub=search.value;return false;">
+          <input id="search" type="search" value="">
+        </form>
+        <script>
+          const edit = document.getElementById('edit');
+          const search = document.getElementById('search');
+          edit.addEventListener('copy', () => {
+            document.body.dataset.copied =
+                edit.value.slice(edit.selectionStart, edit.selectionEnd);
+          });
+        </script>
+      </body>)HTML");
+  WebDocument document = GetMainFrame()->GetDocument();
+  WebAXObject edit = AXById(document, "edit");
+  WebAXObject search = AXById(document, "search");
+  ASSERT_FALSE(edit.IsDetached() || search.IsDetached());
+
+  RenderAccessibilityImpl* rai = GetRenderAccessibilityImpl();
+  auto set_selection = [&](int start, int end) {
+    ui::AXActionData data;
+    data.action = ax::mojom::Action::kSetSelection;
+    data.anchor_node_id = edit.AxID();
+    data.anchor_offset = start;
+    data.focus_node_id = edit.AxID();
+    data.focus_offset = end;
+    rai->PerformAction(data);
+  };
+
+  // Queue SET_SELECTION -> COPY -> SET_SELECTION(0,0) on dirty layout and
+  // verify strict FIFO execution (copy runs before selection is restored).
+  ExecuteJavaScriptForTests("spacer.style.height='20px';");
+  PerformAction(rai, edit.AxID(), ax::mojom::Action::kFocus);
+  set_selection(6, 11);
+  PerformAction(rai, edit.AxID(), ax::mojom::Action::kCopy);
+  set_selection(0, 0);
+  EXPECT_FALSE(document.Body().HasAttribute("data-copied"));
+
+  SendPendingAccessibilityEvents();
+  EXPECT_EQ("bravo", document.Body().GetAttribute("data-copied").Utf8());
+  ExecuteJavaScriptForTests(
+      "const e = document.getElementById('edit');"
+      "document.body.dataset.sel = e.selectionStart + ':' + e.selectionEnd;");
+  EXPECT_EQ("0:0", document.Body().GetAttribute("data-sel").Utf8());
+
+  // Queue SET_SELECTION -> CUT on dirty layout and verify FIFO execution.
+  ExecuteJavaScriptForTests("spacer.style.height='25px';");
+  set_selection(6, 11);
+  PerformAction(rai, edit.AxID(), ax::mojom::Action::kCut);
+  SendPendingAccessibilityEvents();
+  ExecuteJavaScriptForTests(
+      "document.body.dataset.val = document.getElementById('edit').value;");
+  EXPECT_EQ("alpha  charlie", document.Body().GetAttribute("data-val").Utf8());
+
+  // Queue SET_VALUE -> IME_ENTER on dirty layout and verify form submits the
+  // updated value.
+  ExecuteJavaScriptForTests("spacer.style.height='30px';");
+  PerformAction(rai, search.AxID(), ax::mojom::Action::kFocus);
+  ui::AXActionData set_val;
+  set_val.action = ax::mojom::Action::kSetValue;
+  set_val.target_node_id = search.AxID();
+  set_val.value = "hello async";
+  rai->PerformAction(set_val);
+  PerformAction(rai, search.AxID(), ax::mojom::Action::kImeEnter);
+  EXPECT_FALSE(document.Body().HasAttribute("data-sub"));
+
+  SendPendingAccessibilityEvents();
+  EXPECT_EQ("hello async", document.Body().GetAttribute("data-sub").Utf8());
+}
+
+TEST_F(RenderAccessibilityImplAsyncActionsTest,
+       EditCommandsAndImeEnterEdgeCases) {
+  // Bind MockClipboardHost on a dedicated thread so Blink's synchronous
+  // ClipboardHost calls during kPaste do not deadlock on the test main thread.
+  base::Thread clipboard_thread("MockClipboard");
+  ASSERT_TRUE(clipboard_thread.Start());
+  base::SequenceBound<MockClipboardHost> clipboard_host(
+      clipboard_thread.task_runner());
+  clipboard_host.AsyncCall(&MockClipboardHost::WriteText).WithArgs(u"ZZ");
+  clipboard_host.AsyncCall(&MockClipboardHost::CommitWrite);
+  GetMainRenderFrame()->GetBrowserInterfaceBroker().SetBinderForTesting(
+      blink::mojom::ClipboardHost::Name_,
+      base::BindLambdaForTesting([&](mojo::ScopedMessagePipeHandle handle) {
+        clipboard_host.AsyncCall(&MockClipboardHost::Bind)
+            .WithArgs(mojo::PendingReceiver<blink::mojom::ClipboardHost>(
+                std::move(handle)));
+      }));
+  base::ScopedClosureRunner reset_clipboard_binder(
+      base::BindLambdaForTesting([&]() {
+        GetMainRenderFrame()->GetBrowserInterfaceBroker().SetBinderForTesting(
+            blink::mojom::ClipboardHost::Name_, {});
+      }));
+
+  LoadHTMLAndRefreshAccessibilityTree(R"HTML(
+      <body>
+        <div id="spacer" style="height:10px"></div>
+        <p id="readonly">fixed text</p>
+        <input id="prevent" type="text" value="">
+        <textarea id="area">ab</textarea>
+        <script>
+          const prevent = document.getElementById('prevent');
+          const area = document.getElementById('area');
+          prevent.addEventListener('keydown', (e) => {
+            document.body.dataset.preventDown = e.key;
+            e.preventDefault();
+          });
+          prevent.addEventListener('keypress', () => {
+            document.body.dataset.preventPress = 'yes';
+          });
+          prevent.addEventListener('keyup', (e) => {
+            document.body.dataset.preventUp = e.key;
+          });
+          area.addEventListener('paste', () => {
+            document.body.dataset.pasteOrder =
+                (document.body.dataset.pasteOrder || '') +
+                'paste:' + area.value;
+          });
+        </script>
+      </body>)HTML");
+  WebDocument document = GetMainFrame()->GetDocument();
+  WebAXObject readonly_para = AXById(document, "readonly");
+  WebAXObject prevent = AXById(document, "prevent");
+  WebAXObject area = AXById(document, "area");
+  ASSERT_FALSE(readonly_para.IsDetached() || prevent.IsDetached() ||
+               area.IsDetached());
+
+  RenderAccessibilityImpl* rai = GetRenderAccessibilityImpl();
+
+  // kCut on non-editable text does not mutate the paragraph or grant
+  // user activation.
+  EXPECT_FALSE(GetMainFrame()->HasTransientUserActivation());
+  PerformAction(rai, readonly_para.AxID(), ax::mojom::Action::kCut);
+  SendPendingAccessibilityEvents();
+  EXPECT_FALSE(GetMainFrame()->HasTransientUserActivation());
+  ExecuteJavaScriptForTests(
+      "document.body.dataset.ro = "
+      "document.getElementById('readonly').textContent;");
+  EXPECT_EQ("fixed text", document.Body().GetAttribute("data-ro").Utf8());
+
+  // kPaste preserves FIFO order after kSetValue on dirty layout.
+  ExecuteJavaScriptForTests("spacer.style.height='15px';");
+  PerformAction(rai, area.AxID(), ax::mojom::Action::kFocus);
+  ui::AXActionData set_val;
+  set_val.action = ax::mojom::Action::kSetValue;
+  set_val.target_node_id = area.AxID();
+  set_val.value = "xy";
+  rai->PerformAction(set_val);
+  PerformAction(rai, area.AxID(), ax::mojom::Action::kPaste);
+  EXPECT_FALSE(document.Body().HasAttribute("data-paste-order"));
+  SendPendingAccessibilityEvents();
+  EXPECT_EQ("paste:xy",
+            document.Body().GetAttribute("data-paste-order").Utf8());
+  ExecuteJavaScriptForTests(
+      "document.body.dataset.afterPaste = "
+      "document.getElementById('area').value;");
+  EXPECT_EQ("xyZZ", document.Body().GetAttribute("data-after-paste").Utf8());
+
+  // kImeEnter in <textarea> inserts a newline.
+  ExecuteJavaScriptForTests(
+      "const a = document.getElementById('area'); a.value = 'xy'; "
+      "a.setSelectionRange(1, 1);");
+  PerformAction(rai, area.AxID(), ax::mojom::Action::kImeEnter);
+  SendPendingAccessibilityEvents();
+  ExecuteJavaScriptForTests(
+      "document.body.dataset.areaVal = "
+      "JSON.stringify(document.getElementById('area').value);");
+  EXPECT_EQ("\"x\\ny\"", document.Body().GetAttribute("data-area-val").Utf8());
+
+  // kImeEnter suppresses keypress (kChar) when keydown calls preventDefault(),
+  // while still dispatching keyup.
+  PerformAction(rai, prevent.AxID(), ax::mojom::Action::kFocus);
+  PerformAction(rai, prevent.AxID(), ax::mojom::Action::kImeEnter);
+  SendPendingAccessibilityEvents();
+  EXPECT_EQ("Enter", document.Body().GetAttribute("data-prevent-down").Utf8());
+  EXPECT_FALSE(document.Body().HasAttribute("data-prevent-press"));
+  EXPECT_EQ("Enter", document.Body().GetAttribute("data-prevent-up").Utf8());
 }
 
 class RenderAccessibilityImplAsyncActionsDisabledTest

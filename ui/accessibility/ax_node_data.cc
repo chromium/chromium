@@ -523,6 +523,10 @@ void AXNodeData::AddAction(ax::mojom::Action action_enum) {
     case ax::mojom::Action::kSuspendMedia:
     case ax::mojom::Action::kLongClick:
     case ax::mojom::Action::kRequestLayoutBasedAction:
+    case ax::mojom::Action::kCopy:
+    case ax::mojom::Action::kCut:
+    case ax::mojom::Action::kImeEnter:
+    case ax::mojom::Action::kPaste:
       break;
   }
 

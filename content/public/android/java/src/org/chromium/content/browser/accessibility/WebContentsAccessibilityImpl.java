@@ -102,6 +102,7 @@ import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
 import org.jni_zero.NativeMethods;
 
+import org.chromium.ax.mojom.Action;
 import org.chromium.base.ActivityLifecycleCallbacksAdapter;
 import org.chromium.base.CommandLine;
 import org.chromium.base.ContextUtils;
@@ -1865,24 +1866,10 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
             return scrollForward(virtualViewId);
         } else if (action == ACTION_SCROLL_BACKWARD.getId()) {
             return scrollBackward(virtualViewId);
-        } else if (action == ACTION_CUT.getId()) {
-            if (mDelegate.getWebContents() != null) {
-                ((WebContentsImpl) mDelegate.getWebContents()).cut();
-                return true;
-            }
-            return false;
-        } else if (action == ACTION_COPY.getId()) {
-            if (mDelegate.getWebContents() != null) {
-                ((WebContentsImpl) mDelegate.getWebContents()).copy();
-                return true;
-            }
-            return false;
-        } else if (action == ACTION_PASTE.getId()) {
-            if (mDelegate.getWebContents() != null) {
-                ((WebContentsImpl) mDelegate.getWebContents()).paste();
-                return true;
-            }
-            return false;
+        } else if (action == ACTION_CUT.getId()
+                || action == ACTION_COPY.getId()
+                || action == ACTION_PASTE.getId()) {
+            return performEditAction(action, virtualViewId);
         } else if (action == ACTION_EXPAND.getId()) {
             return WebContentsAccessibilityImplJni.get().expand(mNativeObj, virtualViewId);
         } else if (action == ACTION_COLLAPSE.getId()) {
@@ -1931,7 +1918,11 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
             WebContents webContents = mDelegate.getWebContents();
             if (webContents != null) {
                 ImeAdapterImpl adapter = ImeAdapterImpl.fromWebContents(webContents);
-                if (adapter != null) {
+                if (adapter != null && adapter.isValid()) {
+                    if (WebContentsAccessibilityImplJni.get()
+                            .performEditAction(mNativeObj, virtualViewId, Action.IME_ENTER)) {
+                        return true;
+                    }
                     // We send an unspecified action to ensure Enter key is hit
                     return adapter.performEditorAction(EditorInfo.IME_ACTION_UNSPECIFIED);
                 }
@@ -1985,6 +1976,31 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
 
             return false;
         }
+    }
+
+    private boolean performEditAction(int action, int virtualViewId) {
+        WebContentsImpl webContents = (WebContentsImpl) mDelegate.getWebContents();
+        if (webContents == null) return false;
+        int axAction;
+        if (action == ACTION_CUT.getId()) {
+            axAction = Action.CUT;
+        } else if (action == ACTION_COPY.getId()) {
+            axAction = Action.COPY;
+        } else {
+            axAction = Action.PASTE;
+        }
+        if (WebContentsAccessibilityImplJni.get()
+                .performEditAction(mNativeObj, virtualViewId, axAction)) {
+            return true;
+        }
+        if (action == ACTION_CUT.getId()) {
+            webContents.cut();
+        } else if (action == ACTION_COPY.getId()) {
+            webContents.copy();
+        } else {
+            webContents.paste();
+        }
+        return true;
     }
 
     @Override
@@ -3132,6 +3148,8 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
                 int endOffsetType);
 
         boolean clearExtendedSelection(long nativeWebContentsAccessibilityBase, int id);
+
+        boolean performEditAction(long nativeWebContentsAccessibilityBase, int id, int action);
 
         boolean moveAtGranularity(
                 long nativeWebContentsAccessibilityBase,

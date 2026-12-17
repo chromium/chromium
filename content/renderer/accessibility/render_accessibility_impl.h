@@ -184,6 +184,8 @@ class CONTENT_EXPORT RenderAccessibilityImpl : public RenderAccessibility,
   // Handlers for messages from the browser to the renderer.
   void OnGetImageData(const ui::AXActionTarget* target,
                       const gfx::Size& max_size);
+  void PerformEditCommand(const char* command, bool is_paste);
+  void PerformImeEnter();
 
   // If the document is loaded, fire a load complete event.
   void FireLoadCompleteIfLoaded();

@@ -1187,6 +1187,14 @@ const char* ToString(ax::mojom::Action action) {
       return "longClick";
     case ax::mojom::Action::kRequestLayoutBasedAction:
       return "requestLayoutBasedAction";
+    case ax::mojom::Action::kCopy:
+      return "copy";
+    case ax::mojom::Action::kCut:
+      return "cut";
+    case ax::mojom::Action::kImeEnter:
+      return "imeEnter";
+    case ax::mojom::Action::kPaste:
+      return "paste";
   }
 
   return "";

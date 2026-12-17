@@ -238,6 +238,13 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   // and does not make the request if the node does not exist.
   bool ClearExtendedSelection(JNIEnv* env, int32_t id);
 
+  // Dispatch Cut, Copy, Paste, or IME Enter (`ax::mojom::Action`) through
+  // `RenderAccessibility` so it stays ordered with deferred accessibility edit
+  // actions when `kAccessibilityAsyncActions` is enabled. Returns false when
+  // the feature is disabled or the target frame/node is unavailable so Java
+  // falls back to the legacy WebContents / ImeAdapter path.
+  bool PerformEditAction(JNIEnv* env, int32_t id, int32_t action);
+
   // Request that Blink adjust the slider on node `id`, incrementing or
   // decrementing according to `increment`. Returns false and does not make the
   // request if the node does not exist, is disabled, or is not a slider.

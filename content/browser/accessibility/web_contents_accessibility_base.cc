@@ -43,6 +43,7 @@
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "ui/accessibility/accessibility_features.h"
 #include "ui/accessibility/accessibility_prefs.h"
+#include "ui/accessibility/ax_action_data.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/accessibility/ax_node.h"
 #include "ui/accessibility/ax_node_data.h"
@@ -54,6 +55,7 @@
 #include "ui/accessibility/ax_tree_data.h"
 #include "ui/accessibility/ax_tree_manager.h"
 #include "ui/accessibility/platform/ax_android_constants.h"
+#include "ui/accessibility/platform/ax_platform.h"
 #include "ui/accessibility/platform/ax_style_data.h"
 #include "ui/accessibility/platform/browser_accessibility.h"
 #include "ui/accessibility/platform/browser_accessibility_manager.h"
@@ -2629,6 +2631,67 @@ bool WebContentsAccessibilityBase::ClearExtendedSelection(JNIEnv* env,
   }
 
   focused_manager->ClearSelection();
+  return true;
+}
+
+bool WebContentsAccessibilityBase::PerformEditAction(JNIEnv* env,
+                                                     int32_t unique_id,
+                                                     int32_t action) {
+  if (!features::IsAccessibilityAsyncActionsEnabled() || !web_contents_) {
+    return false;
+  }
+  const auto ax_action = static_cast<ax::mojom::Action>(action);
+  switch (ax_action) {
+    case ax::mojom::Action::kCopy:
+    case ax::mojom::Action::kCut:
+    case ax::mojom::Action::kImeEnter:
+    case ax::mojom::Action::kPaste:
+      break;
+    default:
+      return false;
+  }
+  BrowserAccessibilityAndroid* node = GetAXFromUniqueID(unique_id);
+  if (!node) {
+    return false;
+  }
+  RenderFrameHostImpl* target_rfh = nullptr;
+  if (BrowserAccessibilityManagerAndroid* root_manager =
+          GetRootBrowserAccessibilityManager();
+      root_manager && node == root_manager->GetBrowserAccessibilityRoot()) {
+    target_rfh = web_contents_->GetFocusedFrame();
+  }
+  if (!target_rfh) {
+    target_rfh =
+        RenderFrameHostImpl::FromAXTreeID(node->manager()->GetTreeID());
+  }
+  ui::BrowserAccessibilityManager* target_manager =
+      target_rfh ? target_rfh->browser_accessibility_manager() : nullptr;
+  ui::BrowserAccessibility* target_root =
+      target_manager ? target_manager->GetBrowserAccessibilityRoot() : nullptr;
+  if (!target_root) {
+    return false;
+  }
+  WebContentsImpl* target_web_contents =
+      WebContentsImpl::FromRenderFrameHostImpl(target_rfh);
+  const bool should_notify_edit_action =
+      target_web_contents && target_rfh->IsActive() &&
+      !target_web_contents->ShouldIgnoreInputEvents() &&
+      target_web_contents->GetFocusedWebContents() == target_web_contents;
+
+  ui::AXActionData action_data;
+  action_data.action = ax_action;
+  action_data.target_node_id = target_root->GetId();
+  target_rfh->AccessibilityPerformAction(action_data);
+  if (should_notify_edit_action) {
+    // Update recent interaction time (so IsClipboardPasteAllowed() permits
+    // ACTION_PASTE in Chrome and WebView) and notify
+    // WebContentsObserver::OnPaste on the owning focused WebContentsImpl after
+    // dispatching the async action IPC so `target_rfh` is not used after
+    // synchronous observers.
+    target_web_contents->NotifyEditAction(ax_action ==
+                                          ax::mojom::Action::kPaste);
+  }
+  ui::AXPlatform::GetInstance().OnActionFromAssistiveTech();
   return true;
 }
 

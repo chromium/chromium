@@ -18,6 +18,7 @@
 #include "base/metrics/histogram_macros.h"
 #include "base/task/common/task_annotator.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/time/time.h"
 #include "base/timer/elapsed_timer.h"
 #include "build/build_config.h"
 #include "content/public/renderer/render_thread.h"
@@ -29,9 +30,17 @@
 #include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "services/metrics/public/cpp/mojo_ukm_recorder.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
+#include "third_party/blink/public/common/input/web_coalesced_input_event.h"
+#include "third_party/blink/public/common/input/web_input_event.h"
+#include "third_party/blink/public/common/input/web_keyboard_event.h"
+#include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom.h"
 #include "third_party/blink/public/platform/task_type.h"
+#include "third_party/blink/public/platform/web_input_event_result.h"
+#include "third_party/blink/public/platform/web_string.h"
 #include "third_party/blink/public/web/web_disallow_transition_scope.h"
 #include "third_party/blink/public/web/web_document.h"
+#include "third_party/blink/public/web/web_frame_widget.h"
+#include "third_party/blink/public/web/web_local_frame.h"
 #include "third_party/blink/public/web/web_page_popup.h"
 #include "third_party/blink/public/web/web_settings.h"
 #include "third_party/blink/public/web/web_view.h"
@@ -39,7 +48,11 @@
 #include "ui/accessibility/ax_event_intent.h"
 #include "ui/accessibility/ax_mode_histogram_logger.h"
 #include "ui/accessibility/ax_tree_id.h"
+#include "ui/events/keycodes/dom/dom_code.h"
+#include "ui/events/keycodes/dom/dom_key.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/geometry/vector2d_conversions.h"
+#include "ui/latency/latency_info.h"
 
 using blink::WebAXContext;
 using blink::WebAXObject;
@@ -422,6 +435,18 @@ void RenderAccessibilityImpl::PerformActionAfterLayout(
                                     data.scroll_behavior);
       }
       break;
+    case ax::mojom::Action::kCopy:
+      PerformEditCommand("Copy", /*is_paste=*/false);
+      break;
+    case ax::mojom::Action::kCut:
+      PerformEditCommand("Cut", /*is_paste=*/false);
+      break;
+    case ax::mojom::Action::kPaste:
+      PerformEditCommand("Paste", /*is_paste=*/true);
+      break;
+    case ax::mojom::Action::kImeEnter:
+      PerformImeEnter();
+      break;
     case ax::mojom::Action::kBlur:
     case ax::mojom::Action::kClearAccessibilityFocus:
     case ax::mojom::Action::kCollapse:
@@ -685,6 +710,109 @@ void RenderAccessibilityImpl::OnGetImageData(const ui::AXActionTarget* target,
   HandleAXEvent(ui::AXEvent(obj.AxID(), ax::mojom::Event::kImageFrameUpdated,
                             ax::mojom::EventFrom::kAction,
                             ax::mojom::Action::kGetImageData));
+}
+
+namespace {
+
+// Sets `WebWidget::SetHandlingInputEvent(true)` for the duration of a synthetic
+// edit command or IME Enter dispatch so `DidChangeSelection()` runs
+// `SyncSelectionIfRequired()` and `UpdateSelectionBounds()`. Observes the
+// local root `RenderFrame` so restoring is safe if a child frame or the local
+// root itself detaches while JS listeners run.
+class ScopedHandlingInputEvent : public RenderFrameObserver {
+ public:
+  explicit ScopedHandlingInputEvent(blink::WebLocalFrame* web_frame)
+      : RenderFrameObserver(
+            web_frame ? RenderFrameImpl::FromWebFrame(web_frame->LocalRoot())
+                      : nullptr) {
+    if (blink::WebFrameWidget* widget = GetWidget()) {
+      was_handling_ = widget->HandlingInputEvent();
+      widget->SetHandlingInputEvent(true);
+    }
+  }
+  ~ScopedHandlingInputEvent() override {
+    if (blink::WebFrameWidget* widget = GetWidget()) {
+      widget->SetHandlingInputEvent(was_handling_);
+    }
+  }
+
+  void OnDestruct() override {}
+
+ private:
+  blink::WebFrameWidget* GetWidget() const {
+    return render_frame() ? static_cast<RenderFrameImpl*>(render_frame())
+                                ->GetLocalRootWebFrameWidget()
+                          : nullptr;
+  }
+
+  bool was_handling_ = false;
+};
+
+}  // namespace
+
+void RenderAccessibilityImpl::PerformEditCommand(const char* command,
+                                                 bool is_paste) {
+  blink::WebLocalFrame* web_frame = render_frame_->GetWebFrame();
+  if (!web_frame) {
+    return;
+  }
+  ScopedHandlingInputEvent handling_scope(web_frame);
+  if (is_paste && web_frame->IsCommandEnabled("Paste")) {
+    web_frame->NotifyUserActivation(
+        blink::mojom::UserActivationNotificationType::kInteraction);
+  }
+  web_frame->ExecuteCommand(blink::WebString::FromUtf8(command));
+}
+
+void RenderAccessibilityImpl::PerformImeEnter() {
+  blink::WebLocalFrame* web_frame = render_frame_->GetWebFrame();
+  blink::WebFrameWidget* widget =
+      web_frame ? render_frame_->GetLocalRootWebFrameWidget() : nullptr;
+  if (!widget) {
+    return;
+  }
+  base::WeakPtr<RenderAccessibilityImpl> weak_self =
+      weak_factory_for_actions_.GetWeakPtr();
+  ScopedHandlingInputEvent handling_scope(web_frame);
+
+  const base::TimeTicks now = base::TimeTicks::Now();
+  auto make_enter = [now](blink::WebInputEvent::Type type) {
+    blink::WebKeyboardEvent enter(type, blink::WebInputEvent::kNoModifiers,
+                                  now);
+    enter.dom_key = ui::DomKey::ENTER;
+    enter.dom_code = static_cast<int>(ui::DomCode::ENTER);
+    enter.native_key_code = ui::VKEY_RETURN;
+    enter.windows_key_code = ui::VKEY_RETURN;
+    enter.text[0] = ui::VKEY_RETURN;
+    enter.unmodified_text[0] = ui::VKEY_RETURN;
+    return enter;
+  };
+  auto dispatch = [&make_enter](blink::WebFrameWidget* target_widget,
+                                blink::WebInputEvent::Type type) {
+    return target_widget->HandleInputEvent(
+        blink::WebCoalescedInputEvent(make_enter(type), ui::LatencyInfo()));
+  };
+
+  blink::WebInputEventResult key_down_result =
+      dispatch(widget, blink::WebInputEvent::Type::kRawKeyDown);
+  if (!weak_self || !render_frame_->GetWebFrame()) {
+    return;
+  }
+  widget = render_frame_->GetLocalRootWebFrameWidget();
+  if (!widget) {
+    return;
+  }
+  if (key_down_result == blink::WebInputEventResult::kNotHandled) {
+    dispatch(widget, blink::WebInputEvent::Type::kChar);
+    if (!weak_self || !render_frame_->GetWebFrame()) {
+      return;
+    }
+    widget = render_frame_->GetLocalRootWebFrameWidget();
+    if (!widget) {
+      return;
+    }
+  }
+  dispatch(widget, blink::WebInputEvent::Type::kKeyUp);
 }
 
 void RenderAccessibilityImpl::OnDestruct() {

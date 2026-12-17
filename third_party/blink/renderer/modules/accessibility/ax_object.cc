@@ -8422,12 +8422,16 @@ bool AXObject::PerformAction(const ui::AXActionData& action_data) {
     case ax::mojom::blink::Action::kHideTooltip:
       return RequestHideTooltipAction();
     case ax::mojom::blink::Action::kAnnotatePageImages:
+    case ax::mojom::blink::Action::kCopy:
     case ax::mojom::blink::Action::kCustomAction:
+    case ax::mojom::blink::Action::kCut:
     case ax::mojom::blink::Action::kGetImageData:
     case ax::mojom::blink::Action::kGetTextLocation:
     case ax::mojom::blink::Action::kHitTest:
+    case ax::mojom::blink::Action::kImeEnter:
     case ax::mojom::blink::Action::kInternalInvalidateTree:
     case ax::mojom::blink::Action::kNone:
+    case ax::mojom::blink::Action::kPaste:
     case ax::mojom::blink::Action::kReplaceSelectedText:
     case ax::mojom::blink::Action::kSetSelection:
     case ax::mojom::blink::Action::kSignalEndOfTest:

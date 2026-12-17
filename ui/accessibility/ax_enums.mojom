@@ -400,8 +400,8 @@ enum State {
 // An action to be taken on an accessibility node.
 // In contrast to |AXDefaultActionVerb|, these describe what happens to the
 // object, e.g. "FOCUS".
-// Next version: 7
-// Next value: 43
+// Next version: 8
+// Next value: 47
 [Extensible, Stable, Uuid="ed8e4466-0522-4f98-ac28-59a523b70232"]
 enum Action {
   [Default]kNone = 0,
@@ -420,9 +420,15 @@ enum Action {
   // Collapse the collapsible node.
   kCollapse = 4,
 
+  // Copy the current selection to the clipboard.
+  [MinVersion=7] kCopy = 43,
+
   // Used for custom actions in Android window. See kCustomActionIds for
   // more info.
   kCustomAction = 5,
+
+  // Cut the current selection to the clipboard.
+  [MinVersion=7] kCut = 44,
 
   // Decrement a slider or range control by one step value.
   kDecrement = 6,
@@ -447,6 +453,10 @@ enum Action {
   // |AXActionData.hit_test_event_to_fire| event on it in response.
   kHitTest = 13,
 
+  // Dispatch an Enter key press on the target editable control (e.g. Android
+  // ACTION_IME_ENTER).
+  [MinVersion=7] kImeEnter = 45,
+
   // Increment a slider or range control by one step value.
   kIncrement = 14,
 
@@ -460,6 +470,9 @@ enum Action {
   kLoadInlineTextBoxes = 16,
 
   [MinVersion=2] kLongClick = 38,
+
+  // Paste from the clipboard at the current selection.
+  [MinVersion=7] kPaste = 46,
 
   // Replace ranges provided via the kTextOperationStart*/kTextOperationEnd*
   // int list attributes with the corresponding replacements strings provided

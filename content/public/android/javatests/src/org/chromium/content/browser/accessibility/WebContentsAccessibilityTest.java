@@ -22,6 +22,7 @@ import static androidx.core.view.accessibility.AccessibilityNodeInfoCompat.Acces
 import static androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CUT;
 import static androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_EXPAND;
 import static androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_FOCUS;
+import static androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_IME_ENTER;
 import static androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK;
 import static androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_NEXT_AT_MOVEMENT_GRANULARITY;
 import static androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_NEXT_HTML_ELEMENT;
@@ -5761,6 +5762,296 @@ public class WebContentsAccessibilityTest {
 
         // Verify text has been properly pasted into the input field.
         Assert.assertEquals(PERFORM_ACTION_ERROR, "test text", mNodeInfo.getText().toString());
+    }
+
+    private void setupLayoutChurnTestHtml(String bodyHtml) {
+        setupTestWithHTML(
+                "<div id='churn'>0</div>"
+                        + bodyHtml
+                        + """
+                        <script>
+                          let __n = 0;
+                          function __tick() {
+                            const c = document.getElementById('churn');
+                            c.style.paddingLeft = (++__n % 20) + 'px';
+                            c.textContent = String(__n);
+                            requestAnimationFrame(__tick);
+                          }
+                          requestAnimationFrame(__tick);
+                        </script>
+                        """);
+    }
+
+    private void pollJsEquals(String expression, String expectedJson) {
+        CriteriaHelper.pollInstrumentationThread(
+                () -> {
+                    try {
+                        String actual =
+                                JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                                        mActivityTestRule.getWebContents(), expression);
+                        Criteria.checkThat(actual, Matchers.is(expectedJson));
+                    } catch (Exception e) {
+                        throw new AssertionError(e);
+                    }
+                });
+    }
+
+    private static Bundle selectionBundle(int start, int end) {
+        Bundle args = new Bundle();
+        args.putInt(ACTION_ARGUMENT_SELECTION_START_INT, start);
+        args.putInt(ACTION_ARGUMENT_SELECTION_END_INT, end);
+        return args;
+    }
+
+    /**
+     * Regression test verifying that back-to-back edit actions (ACTION_SET_SELECTION followed
+     * immediately by ACTION_COPY + ACTION_SET_SELECTION or ACTION_CUT) preserve FIFO order under
+     * continuous rAF layout churn when AccessibilityAsyncActions is enabled.
+     */
+    @Test
+    @SmallTest
+    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_ASYNC_ACTIONS)
+    public void testPerformAction_asyncActions_selectionCopyRestoreAndCutOrdering()
+            throws Throwable {
+        setupLayoutChurnTestHtml(
+                """
+                <input id='edit' type='text' value='alpha bravo charlie'>
+                <script>
+                  window.__copied = '';
+                  const edit = document.getElementById('edit');
+                  edit.addEventListener('copy', () => {
+                    window.__copied = edit.value.slice(edit.selectionStart, edit.selectionEnd);
+                  });
+                </script>
+                """);
+
+        int vvid = waitForNodeMatching(sViewIdResourceNameMatcher, "edit");
+        focusNode(vvid);
+
+        // 3-step sequence mirroring Voice Access CopySelectedTextAction:
+        // SET_SELECTION(6, 11) -> COPY -> SET_SELECTION(0, 0) in one UI-thread turn (0ms gap).
+        Bundle selectBravo = selectionBundle(6, 11);
+        Bundle restoreSelection = selectionBundle(0, 0);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    Assert.assertTrue(
+                            mActivityTestRule.mWcax.performAction(
+                                    vvid, ACTION_SET_SELECTION.getId(), selectBravo));
+                    Assert.assertTrue(
+                            mActivityTestRule.mWcax.performAction(vvid, ACTION_COPY.getId(), null));
+                    Assert.assertTrue(
+                            mActivityTestRule.mWcax.performAction(
+                                    vvid, ACTION_SET_SELECTION.getId(), restoreSelection));
+                });
+
+        pollJsEquals(
+                "window.__copied + '|' + edit.selectionStart + ':' + edit.selectionEnd",
+                "\"bravo|0:0\"");
+
+        // 2-step sequence: SET_SELECTION(6, 11) -> CUT in one UI-thread turn (0ms gap).
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    Assert.assertTrue(
+                            mActivityTestRule.mWcax.performAction(
+                                    vvid, ACTION_SET_SELECTION.getId(), selectBravo));
+                    Assert.assertTrue(
+                            mActivityTestRule.mWcax.performAction(vvid, ACTION_CUT.getId(), null));
+                });
+
+        pollJsEquals("edit.value", "\"alpha  charlie\"");
+    }
+
+    /**
+     * Regression test verifying ACTION_SET_SELECTION -> ACTION_PASTE -> ACTION_CLICK preserves FIFO
+     * order under continuous rAF layout churn when AccessibilityAsyncActions is enabled.
+     */
+    @Test
+    @SmallTest
+    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_ASYNC_ACTIONS)
+    public void testPerformAction_asyncActions_pasteAndClickOrdering() throws Throwable {
+        setupLayoutChurnTestHtml(
+                """
+                <input id='edit' type='text' value='alpha bravo charlie'>
+                <button id='submit' onclick='window.__clickedVal = edit.value;'>Submit</button>
+                <script>
+                  window.__clickedVal = '';
+                  const edit = document.getElementById('edit');
+                </script>
+                """);
+
+        int editVvid = waitForNodeMatching(sViewIdResourceNameMatcher, "edit");
+        int submitVvid = waitForNodeMatching(sViewIdResourceNameMatcher, "submit");
+
+        // Wait for the activity to hold window focus so Android allows the browser to read the
+        // system clipboard during ACTION_PASTE (crbug.com/40213937).
+        CriteriaHelper.pollUiThread(
+                () -> mActivityTestRule.getActivity().hasWindowFocus(),
+                "Activity must have window focus for clipboard access.");
+
+        ClipboardManager clipboardManager = getClipboardManager();
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> clipboardManager.setPrimaryClip(ClipData.newPlainText("paste", "OMEGA")));
+        focusNode(editVvid);
+
+        Bundle selectBravo = selectionBundle(6, 11);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    Assert.assertTrue(
+                            mActivityTestRule.mWcax.performAction(
+                                    editVvid, ACTION_SET_SELECTION.getId(), selectBravo));
+                    Assert.assertTrue(
+                            mActivityTestRule.mWcax.performAction(
+                                    editVvid, ACTION_PASTE.getId(), null));
+                    Assert.assertTrue(
+                            mActivityTestRule.mWcax.performAction(
+                                    submitVvid, ACTION_CLICK.getId(), null));
+                });
+
+        pollJsEquals("window.__clickedVal", "\"alpha OMEGA charlie\"");
+    }
+
+    /**
+     * Verifies that root-targeted ACTION_COPY and ACTION_CUT redirect to the focused same-process
+     * iframe, ACTION_IME_ENTER works on the iframe input directly, and invalid virtualViewIds are
+     * rejected before dispatch.
+     */
+    @Test
+    @SmallTest
+    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_ASYNC_ACTIONS)
+    public void testPerformAction_asyncActions_rootEditActionTargetsFocusedIframe()
+            throws Throwable {
+        setupLayoutChurnTestHtml(
+                """
+                <p id='p1'>Main paragraph</p>
+                <iframe id='f1' srcdoc="
+                  <form onsubmit='parent.__iframeSubmitted = iframeEdit.value; return false;'>
+                    <input id='iframeEdit' type='text' value='alpha bravo charlie'>
+                  </form>
+                  <script>
+                    const iframeEdit = document.getElementById('iframeEdit');
+                    document.addEventListener('copy', () => {
+                      parent.__iframeCopied =
+                          iframeEdit.value.slice(iframeEdit.selectionStart, iframeEdit.selectionEnd);
+                    });
+                  </script>
+                "></iframe>
+                <script>
+                  window.__iframeCopied = '';
+                  window.__iframeSubmitted = '';
+                </script>
+                """);
+
+        int rootVvid = waitForNodeMatching(sClassNameMatcher, "android.webkit.WebView");
+        int iframeEditVvid = waitForNodeMatching(sViewIdResourceNameMatcher, "iframeEdit");
+
+        // Focus an input inside the iframe, select text, and invoke ACTION_COPY, ACTION_CUT, and
+        // ACTION_IME_ENTER on the main frame root / iframe input.
+        focusNode(iframeEditVvid);
+        Bundle selectBravo = selectionBundle(6, 11);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    Assert.assertTrue(
+                            mActivityTestRule.mWcax.performAction(
+                                    iframeEditVvid, ACTION_SET_SELECTION.getId(), selectBravo));
+                    Assert.assertTrue(
+                            mActivityTestRule.mWcax.performAction(
+                                    rootVvid, ACTION_COPY.getId(), null));
+                    Assert.assertTrue(
+                            mActivityTestRule.mWcax.performAction(
+                                    rootVvid, ACTION_CUT.getId(), null));
+                    Assert.assertTrue(
+                            mActivityTestRule.mWcax.performAction(
+                                    iframeEditVvid, ACTION_IME_ENTER.getId(), null));
+                });
+
+        pollJsEquals("window.__iframeCopied", "\"bravo\"");
+        pollJsEquals("window.__iframeSubmitted", "\"alpha  charlie\"");
+
+        // An invalid virtualViewId is rejected before dispatching to WebContentsImpl.
+        Assert.assertFalse(performActionOnUiThread(Integer.MAX_VALUE, ACTION_CUT, null));
+    }
+
+    /**
+     * Regression test verifying that back-to-back ACTION_SET_TEXT -> ACTION_IME_ENTER preserves
+     * FIFO order under continuous rAF layout churn when AccessibilityAsyncActions is enabled.
+     */
+    @Test
+    @SmallTest
+    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_ASYNC_ACTIONS)
+    public void testPerformAction_asyncActions_setTextAndImeEnterOrdering() throws Throwable {
+        setupLayoutChurnTestHtml(
+                """
+                <form id='searchForm' onsubmit='window.__submitted = search.value; return false;'>
+                  <input id='search' type='search' value=''>
+                </form>
+                <script>
+                  window.__submitted = '';
+                  const search = document.getElementById('search');
+                </script>
+                """);
+
+        int vvid = waitForNodeMatching(sViewIdResourceNameMatcher, "search");
+        focusNode(vvid);
+
+        Bundle textArgs = new Bundle();
+        textArgs.putCharSequence(ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "hello async");
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    Assert.assertTrue(
+                            mActivityTestRule.mWcax.performAction(
+                                    vvid, ACTION_SET_TEXT.getId(), textArgs));
+                    Assert.assertTrue(
+                            mActivityTestRule.mWcax.performAction(
+                                    vvid, ACTION_IME_ENTER.getId(), null));
+                });
+
+        pollJsEquals("window.__submitted", "\"hello async\"");
+    }
+
+    /**
+     * Verifies cut, copy, paste, and IME enter continue to work synchronously when the
+     * AccessibilityAsyncActions kill switch is disabled.
+     */
+    @Test
+    @SmallTest
+    @DisableFeatures(AccessibilityFeatures.ACCESSIBILITY_ASYNC_ACTIONS)
+    public void testPerformAction_asyncActionsDisabled_cutAndImeEnterWork() throws Throwable {
+        setupTestWithHTML(
+                """
+                <input id='edit' type='text' value='alpha bravo charlie'>
+                <form id='searchForm' onsubmit='window.__submitted = search.value; return false;'>
+                  <input id='search' type='search' value=''>
+                </form>
+                <script>
+                  window.__submitted = '';
+                  window.__copied = '';
+                  window.__pasted = false;
+                  const edit = document.getElementById('edit');
+                  const search = document.getElementById('search');
+                  edit.addEventListener('copy', () => {
+                    window.__copied = edit.value.slice(edit.selectionStart, edit.selectionEnd);
+                  });
+                  edit.addEventListener('paste', () => {
+                    window.__pasted = true;
+                  });
+                </script>
+                """);
+
+        int editVvid = waitForNodeMatching(sViewIdResourceNameMatcher, "edit");
+        focusNode(editVvid);
+        Assert.assertTrue(setSelection(editVvid, /* start= */ 6, /* end= */ 11));
+        Assert.assertTrue(performActionOnUiThread(editVvid, ACTION_COPY, null));
+        pollJsEquals("window.__copied", "\"bravo\"");
+        Assert.assertTrue(performActionOnUiThread(editVvid, ACTION_CUT, null));
+        pollJsEquals("edit.value", "\"alpha  charlie\"");
+        Assert.assertTrue(performActionOnUiThread(editVvid, ACTION_PASTE, null));
+        pollJsEquals("window.__pasted", "true");
+
+        int searchVvid = waitForNodeMatching(sViewIdResourceNameMatcher, "search");
+        focusNode(searchVvid);
+        Assert.assertTrue(setText(searchVvid, "sync query"));
+        Assert.assertTrue(performActionOnUiThread(searchVvid, ACTION_IME_ENTER, null));
+        pollJsEquals("window.__submitted", "\"sync query\"");
     }
 
     /** Test that the performAction for ACTION_SET_PROGRESS works properly with accessibility. */
