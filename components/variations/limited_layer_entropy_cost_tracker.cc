@@ -41,35 +41,19 @@ int64_t GetTimestamp(int64_t t, int64_t default_if_not_valid) {
 // for `study`, or `std::nullopt` if the study can never be visible at runtime.
 std::optional<std::pair<int64_t, int64_t>> GetWebVisibilityWindow(
     const Study& study) {
-  const int64_t filter_start =
-      GetTimestamp(study.filter().start_date(), kMinTimeStamp);
-  const int64_t filter_end =
-      GetTimestamp(study.filter().end_date(), kMaxTimeStamp);
-  const int64_t gws_start =
-      GetTimestamp(study.google_web_visibility_start_date(), kMinTimeStamp);
-  const int64_t gws_end =
-      GetTimestamp(study.google_web_visibility_end_date(), kMaxTimeStamp);
-
-  // Strictly inverted filter dates never pass `CheckStudyStartDate()` and
-  // `CheckStudyEndDate()` (which use inclusive `>=` bounds), and empty or
-  // inverted GWS visibility dates yield an empty `TimeWindow` where
-  // `TimeWindow::Contains()` is always false.
-  if (filter_start > filter_end || gws_start >= gws_end) {
+  const int64_t start_time = std::max(
+      GetTimestamp(study.filter().start_date(), kMinTimeStamp),
+      GetTimestamp(study.google_web_visibility_start_date(), kMinTimeStamp));
+  const int64_t end_time = std::min(
+      GetTimestamp(study.filter().end_date(), kMaxTimeStamp),
+      GetTimestamp(study.google_web_visibility_end_date(), kMaxTimeStamp));
+  // Matches `VariationsSeedProcessor::GetWebVisibilityTimeWindow()`: whenever
+  // `start_time >= end_time`, the resulting `TimeWindow` is empty so the study
+  // can never transmit VariationIDs.
+  if (start_time >= end_time) {
     return std::nullopt;
   }
-
-  const int64_t start_time = std::max(filter_start, gws_start);
-  const int64_t end_time = std::min(filter_end, gws_end);
-  if (start_time < end_time) {
-    return std::pair{start_time, end_time};
-  }
-
-  // Both filter and GWS windows can individually pass (e.g.
-  // `filter.start_date == filter.end_date`, or cross-field windows such as
-  // `google_web_visibility_start_date >= filter.end_date`). Since
-  // `GetWebVisibilityTimeWindow()` does not enforce filter dates, fall back to
-  // the non-empty GWS visibility window `[gws_start, gws_end)`.
-  return std::pair{gws_start, gws_end};
+  return std::pair{start_time, end_time};
 }
 
 // Converts a probability value (represented by numerator/denominator) to an

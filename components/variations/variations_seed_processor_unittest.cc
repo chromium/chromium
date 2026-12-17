@@ -1037,6 +1037,119 @@ TYPED_TEST(VariationsSeedProcessorTest, LimitedEntropyStudyTest) {
   }
 }
 
+TYPED_TEST(VariationsSeedProcessorTest,
+           WebVisibilityTimeWindowIntersectsFilterDates) {
+  const base::Time now = base::Time::Now();
+  const base::Time yesterday = now - base::Days(1);
+  const base::Time tomorrow = now + base::Days(1);
+  const base::Time in_two_days = now + base::Days(2);
+
+  VariationsSeed seed;
+  Study* study = seed.add_study();
+  study->set_name("FilterBoundedStudy");
+  study->set_activation_type(Study::ACTIVATE_ON_STARTUP);
+  study->set_default_experiment_name("Default");
+  Study::Filter* filter = study->mutable_filter();
+  filter->add_platform(Study::PLATFORM_ANDROID);
+  filter->add_platform(Study::PLATFORM_ANDROID_WEBVIEW);
+  filter->set_start_date(
+      static_cast<int64_t>(yesterday.InSecondsFSinceUnixEpoch()));
+  filter->set_end_date(
+      static_cast<int64_t>(tomorrow.InSecondsFSinceUnixEpoch()));
+  // GWS visibility extends beyond `filter.{start,end}_date`, so effective
+  // visibility is clamped to the filter window.
+  study->set_google_web_visibility_start_date(static_cast<int64_t>(
+      (yesterday - base::Days(1)).InSecondsFSinceUnixEpoch()));
+  study->set_google_web_visibility_end_date(
+      static_cast<int64_t>(in_two_days.InSecondsFSinceUnixEpoch()));
+  AddExperiment("Group1", 100, kExperimentId, study);
+  AddExperiment(study->default_experiment_name(), 0, study);
+
+  this->CreateTrialsFromSeed(seed);
+  EXPECT_EQ("Group1", base::FieldTrialList::FindFullName(study->name()));
+
+  EXPECT_EQ(EMPTY_ID, GetGoogleVariationID(GOOGLE_WEB_PROPERTIES_ANY_CONTEXT,
+                                           study->name(), "Group1",
+                                           yesterday - base::Hours(1)));
+  EXPECT_EQ(kExperimentId,
+            GetGoogleVariationID(GOOGLE_WEB_PROPERTIES_ANY_CONTEXT,
+                                 study->name(), "Group1", now));
+  EXPECT_EQ(EMPTY_ID, GetGoogleVariationID(GOOGLE_WEB_PROPERTIES_ANY_CONTEXT,
+                                           study->name(), "Group1",
+                                           tomorrow + base::Hours(1)));
+}
+
+TYPED_TEST(VariationsSeedProcessorTest,
+           WebVisibilityTimeWindowEmptyOnDisjointFilterAndGwsDates) {
+  const base::Time now = base::Time::Now();
+  const base::Time yesterday = now - base::Days(1);
+  const base::Time tomorrow = now + base::Days(1);
+  const base::Time in_two_days = now + base::Days(2);
+  const base::Time in_three_days = now + base::Days(3);
+
+  VariationsSeed seed;
+  // GWS window begins after `filter.end_date`.
+  Study* gws_after_filter = seed.add_study();
+  gws_after_filter->set_name("GwsAfterFilterStudy");
+  gws_after_filter->set_activation_type(Study::ACTIVATE_ON_STARTUP);
+  gws_after_filter->set_default_experiment_name("Default");
+  Study::Filter* filter1 = gws_after_filter->mutable_filter();
+  filter1->add_platform(Study::PLATFORM_ANDROID);
+  filter1->add_platform(Study::PLATFORM_ANDROID_WEBVIEW);
+  filter1->set_start_date(
+      static_cast<int64_t>(yesterday.InSecondsFSinceUnixEpoch()));
+  filter1->set_end_date(
+      static_cast<int64_t>(tomorrow.InSecondsFSinceUnixEpoch()));
+  gws_after_filter->set_google_web_visibility_start_date(
+      static_cast<int64_t>(in_two_days.InSecondsFSinceUnixEpoch()));
+  gws_after_filter->set_google_web_visibility_end_date(
+      static_cast<int64_t>(in_three_days.InSecondsFSinceUnixEpoch()));
+  AddExperiment("Group1", 100, kExperimentId, gws_after_filter);
+  AddExperiment(gws_after_filter->default_experiment_name(), 0,
+                gws_after_filter);
+
+  // GWS window ends before `filter.start_date`.
+  Study* gws_before_filter = seed.add_study();
+  gws_before_filter->set_name("GwsBeforeFilterStudy");
+  gws_before_filter->set_activation_type(Study::ACTIVATE_ON_STARTUP);
+  gws_before_filter->set_default_experiment_name("Default");
+  Study::Filter* filter2 = gws_before_filter->mutable_filter();
+  filter2->add_platform(Study::PLATFORM_ANDROID);
+  filter2->add_platform(Study::PLATFORM_ANDROID_WEBVIEW);
+  filter2->set_start_date(
+      static_cast<int64_t>(yesterday.InSecondsFSinceUnixEpoch()));
+  filter2->set_end_date(
+      static_cast<int64_t>(tomorrow.InSecondsFSinceUnixEpoch()));
+  gws_before_filter->set_google_web_visibility_start_date(static_cast<int64_t>(
+      (yesterday - base::Days(2)).InSecondsFSinceUnixEpoch()));
+  gws_before_filter->set_google_web_visibility_end_date(static_cast<int64_t>(
+      (yesterday - base::Days(1)).InSecondsFSinceUnixEpoch()));
+  AddExperiment("Group1", 100, kExperimentId + 1, gws_before_filter);
+  AddExperiment(gws_before_filter->default_experiment_name(), 0,
+                gws_before_filter);
+
+  this->CreateTrialsFromSeed(seed);
+  EXPECT_EQ("Group1",
+            base::FieldTrialList::FindFullName(gws_after_filter->name()));
+  EXPECT_EQ("Group1",
+            base::FieldTrialList::FindFullName(gws_before_filter->name()));
+
+  EXPECT_EQ(EMPTY_ID,
+            GetGoogleVariationID(GOOGLE_WEB_PROPERTIES_ANY_CONTEXT,
+                                 gws_after_filter->name(), "Group1", now));
+  EXPECT_EQ(EMPTY_ID, GetGoogleVariationID(GOOGLE_WEB_PROPERTIES_ANY_CONTEXT,
+                                           gws_after_filter->name(), "Group1",
+                                           in_two_days + base::Hours(1)));
+  EXPECT_EQ(EMPTY_ID,
+            GetGoogleVariationID(GOOGLE_WEB_PROPERTIES_ANY_CONTEXT,
+                                 gws_before_filter->name(), "Group1", now));
+  EXPECT_EQ(EMPTY_ID, GetGoogleVariationID(GOOGLE_WEB_PROPERTIES_ANY_CONTEXT,
+                                           gws_before_filter->name(), "Group1",
+                                           yesterday - base::Hours(36)));
+  // Empty windows must not schedule a future refresh event.
+  EXPECT_EQ(base::Time::Max(), GetNextTimeWindowEvent(now));
+}
+
 TYPED_TEST(VariationsSeedProcessorTest, StudyWithInvalidLayer) {
   VariationsSeed seed;
 
