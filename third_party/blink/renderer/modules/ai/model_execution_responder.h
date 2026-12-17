@@ -5,6 +5,7 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_MODULES_AI_MODEL_EXECUTION_RESPONDER_H_
 #define THIRD_PARTY_BLINK_RENDERER_MODULES_AI_MODEL_EXECUTION_RESPONDER_H_
 
+#include <memory>
 #include <tuple>
 
 #include "base/functional/callback_forward.h"
@@ -18,6 +19,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
 #include "third_party/blink/renderer/core/dom/abort_signal.h"
 #include "third_party/blink/renderer/modules/ai/ai_metrics.h"
+#include "third_party/blink/renderer/modules/ai/ai_session_metrics.h"
 #include "third_party/blink/renderer/modules/ai/exception_helpers.h"
 #include "third_party/blink/renderer/modules/modules_export.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
@@ -46,7 +48,8 @@ CreateModelExecutionStreamingResponder(
     base::OnceCallback<void(mojom::blink::ModelExecutionContextInfoPtr)>
         complete_callback,
     base::RepeatingClosure overflow_callback,
-    bool is_ad_script_in_stack);
+    bool is_ad_script_in_stack,
+    std::unique_ptr<AIFirstChunkRecorder> first_chunk_recorder = nullptr);
 
 // Creates a ModelStreamingResponder that handles the streaming output of the
 // model execution.
@@ -65,7 +68,8 @@ CreateModelExecutionResponder(
     base::RepeatingClosure overflow_callback,
     base::OnceCallback<void(DOMException*)> error_callback,
     base::OnceCallback<void()> abort_callback,
-    bool is_ad_script_in_stack);
+    bool is_ad_script_in_stack,
+    std::unique_ptr<AIFirstChunkRecorder> first_chunk_recorder = nullptr);
 
 // Creates a closed ReadableStream without any chunk.
 MODULES_EXPORT

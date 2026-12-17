@@ -76,18 +76,20 @@ class Responder final : public GarbageCollected<Responder>,
                         public mojom::blink::ModelStreamingResponder,
                         public ContextLifecycleObserver {
  public:
-  Responder(ScriptState* script_state,
-            AbortSignal* signal,
-            AIMetrics::AISessionType session_type,
-            base::OnceCallback<void(const String&,
-                                    mojom::blink::ModelExecutionContextInfoPtr)>
-                complete_callback,
-            base::RepeatingCallback<void(Vector<mojom::blink::ToolCallPtr>)>
-                tool_call_callback,
-            base::RepeatingClosure overflow_callback,
-            base::OnceCallback<void(DOMException* exception)> error_callback,
-            base::OnceCallback<void()> abort_callback,
-            bool is_ad_script_in_stack)
+  Responder(
+      ScriptState* script_state,
+      AbortSignal* signal,
+      AIMetrics::AISessionType session_type,
+      base::OnceCallback<void(const String&,
+                              mojom::blink::ModelExecutionContextInfoPtr)>
+          complete_callback,
+      base::RepeatingCallback<void(Vector<mojom::blink::ToolCallPtr>)>
+          tool_call_callback,
+      base::RepeatingClosure overflow_callback,
+      base::OnceCallback<void(DOMException* exception)> error_callback,
+      base::OnceCallback<void()> abort_callback,
+      bool is_ad_script_in_stack,
+      std::unique_ptr<AIFirstChunkRecorder> first_chunk_recorder = nullptr)
       : script_state_(script_state),
         receiver_(this, ExecutionContext::From(script_state)),
         abort_signal_(signal),
@@ -97,6 +99,7 @@ class Responder final : public GarbageCollected<Responder>,
         overflow_callback_(overflow_callback),
         error_callback_(std::move(error_callback)),
         abort_callback_(std::move(abort_callback)),
+        first_chunk_recorder_(std::move(first_chunk_recorder)),
         start_time_(base::TimeTicks::Now()),
         is_ad_script_in_stack_(is_ad_script_in_stack) {
     SetContextLifecycleNotifier(ExecutionContext::From(script_state));
@@ -136,6 +139,9 @@ class Responder final : public GarbageCollected<Responder>,
       base::UmaHistogramMediumTimes(
           AIMetrics::GetAISessionFirstResponseTimeMetricName(session_type_),
           base::TimeTicks::Now() - start_time_);
+      if (first_chunk_recorder_) {
+        first_chunk_recorder_->RecordFirstChunkSuccess();
+      }
     }
     // Update the response with the latest value.
     response_ = StrCat({response_, text});
@@ -150,6 +156,9 @@ class Responder final : public GarbageCollected<Responder>,
     RecordResponseStatusMetrics(
         mojom::blink::ModelStreamingResponseStatus::kComplete);
     response_callback_count_++;
+    if (response_callback_count_ == 1 && first_chunk_recorder_) {
+      first_chunk_recorder_->RecordFirstChunkSuccess();
+    }
 
     RecordCompletionMetrics(session_type_, start_time_,
                             response_callback_count_, context_info);
@@ -163,6 +172,9 @@ class Responder final : public GarbageCollected<Responder>,
 
   void OnError(mojom::blink::ModelStreamingResponseStatus status,
                mojom::blink::QuotaErrorInfoPtr quota_error_info) override {
+    if (first_chunk_recorder_) {
+      first_chunk_recorder_->RecordStreamingError(status);
+    }
     RecordResponseStatusMetrics(status);
     response_callback_count_++;
     std::move(error_callback_)
@@ -186,6 +198,9 @@ class Responder final : public GarbageCollected<Responder>,
       base::UmaHistogramMediumTimes(
           AIMetrics::GetAISessionFirstResponseTimeMetricName(session_type_),
           base::TimeTicks::Now() - start_time_);
+      if (first_chunk_recorder_) {
+        first_chunk_recorder_->RecordFirstChunkSuccess();
+      }
     }
     if (tool_call_callback_) {
       tool_call_callback_.Run(std::move(tool_calls));
@@ -202,6 +217,13 @@ class Responder final : public GarbageCollected<Responder>,
 
  private:
   void OnAborted() {
+    if (!abort_callback_) {
+      return;
+    }
+    if (first_chunk_recorder_) {
+      first_chunk_recorder_->RecordFailure(
+          AISessionFirstChunkResult::kAbortedOrContextDestroyed);
+    }
     std::move(abort_callback_).Run();
     Cleanup();
   }
@@ -229,6 +251,10 @@ class Responder final : public GarbageCollected<Responder>,
   }
 
   void Cleanup() {
+    first_chunk_recorder_.reset();
+    complete_callback_.Reset();
+    error_callback_.Reset();
+    abort_callback_.Reset();
     receiver_.reset();
     keep_alive_.Clear();
     if (abort_handle_) {
@@ -259,6 +285,7 @@ class Responder final : public GarbageCollected<Responder>,
   base::OnceCallback<void(DOMException*)> error_callback_;
   // Callback invoked on AbortSignal abort.
   base::OnceCallback<void()> abort_callback_;
+  std::unique_ptr<AIFirstChunkRecorder> first_chunk_recorder_;
   base::TimeTicks start_time_;
   const bool is_ad_script_in_stack_;
 };
@@ -277,7 +304,8 @@ class StreamingResponder final
       base::OnceCallback<void(mojom::blink::ModelExecutionContextInfoPtr)>
           complete_callback,
       base::RepeatingClosure overflow_callback,
-      bool is_ad_script_in_stack)
+      bool is_ad_script_in_stack,
+      std::unique_ptr<AIFirstChunkRecorder> first_chunk_recorder = nullptr)
       : UnderlyingSourceBase(script_state),
         script_state_(script_state),
         receiver_(this, ExecutionContext::From(script_state)),
@@ -285,6 +313,7 @@ class StreamingResponder final
         session_type_(session_type),
         complete_callback_(std::move(complete_callback)),
         overflow_callback_(overflow_callback),
+        first_chunk_recorder_(std::move(first_chunk_recorder)),
         start_time_(base::TimeTicks::Now()),
         is_ad_script_in_stack_(is_ad_script_in_stack) {
     if (abort_signal_) {
@@ -331,6 +360,11 @@ class StreamingResponder final
   ScriptPromise<IDLUndefined> Cancel(ScriptState* script_state,
                                      ScriptValue reason,
                                      ExceptionState& exception_state) override {
+    if (first_chunk_recorder_) {
+      first_chunk_recorder_->RecordFailure(
+          AISessionFirstChunkResult::kAbortedOrContextDestroyed);
+      first_chunk_recorder_.reset();
+    }
     return ToResolvedUndefinedPromise(script_state);
   }
 
@@ -344,6 +378,9 @@ class StreamingResponder final
       base::UmaHistogramMediumTimes(
           AIMetrics::GetAISessionFirstResponseTimeMetricName(session_type_),
           base::TimeTicks::Now() - start_time_);
+      if (first_chunk_recorder_) {
+        first_chunk_recorder_->RecordFirstChunkSuccess();
+      }
     }
     response_size_ += static_cast<int>(text.length());
     v8::HandleScope handle_scope(script_state_->GetIsolate());
@@ -359,6 +396,9 @@ class StreamingResponder final
     RecordResponseStatusMetrics(
         mojom::blink::ModelStreamingResponseStatus::kComplete);
     response_callback_count_++;
+    if (response_callback_count_ == 1 && first_chunk_recorder_) {
+      first_chunk_recorder_->RecordFirstChunkSuccess();
+    }
 
     RecordCompletionMetrics(session_type_, start_time_,
                             response_callback_count_, context_info);
@@ -373,6 +413,9 @@ class StreamingResponder final
 
   void OnError(ModelStreamingResponseStatus status,
                mojom::blink::QuotaErrorInfoPtr quota_error_info) override {
+    if (first_chunk_recorder_) {
+      first_chunk_recorder_->RecordStreamingError(status);
+    }
     RecordResponseStatusMetrics(status);
     response_callback_count_++;
     Controller()->Error(ConvertModelStreamingResponseErrorToDOMException(
@@ -405,10 +448,18 @@ class StreamingResponder final
                                        exception_state);
 
     if (exception_state.HadException()) {
+      if (first_chunk_recorder_) {
+        first_chunk_recorder_->RecordFailure(
+            AISessionFirstChunkResult::kErrorOther);
+      }
       Controller()->Error(DOMException::Create(
           "Failed to convert tool call arguments",
           DOMException::GetErrorName(DOMExceptionCode::kDataError)));
       return;
+    }
+
+    if (response_callback_count_ == 1 && first_chunk_recorder_) {
+      first_chunk_recorder_->RecordFirstChunkSuccess();
     }
 
     ScriptState::Scope scope(script_state_);
@@ -419,6 +470,11 @@ class StreamingResponder final
     }
   }
 
+  void ContextDestroyed() override {
+    UnderlyingSourceBase::ContextDestroyed();
+    Cleanup();
+  }
+
   void OnExecutionDuration(base::TimeDelta execution_duration) override {
     ReportAiCpuTiming(ExecutionContext::From(script_state_),
                       is_ad_script_in_stack_, execution_duration);
@@ -426,6 +482,13 @@ class StreamingResponder final
 
  private:
   void OnAborted() {
+    if (!script_state_) {
+      return;
+    }
+    if (first_chunk_recorder_) {
+      first_chunk_recorder_->RecordFailure(
+          AISessionFirstChunkResult::kAbortedOrContextDestroyed);
+    }
     auto reason = abort_signal_->reason(script_state_);
     if (reason.IsEmpty()) {
       Controller()->Error(DOMException::Create(
@@ -460,6 +523,7 @@ class StreamingResponder final
   }
 
   void Cleanup() {
+    first_chunk_recorder_.reset();
     script_state_ = nullptr;
     receiver_.reset();
     if (abort_handle_) {
@@ -482,6 +546,7 @@ class StreamingResponder final
   base::OnceCallback<void(mojom::blink::ModelExecutionContextInfoPtr)>
       complete_callback_;
   base::RepeatingClosure overflow_callback_;
+  std::unique_ptr<AIFirstChunkRecorder> first_chunk_recorder_;
   base::TimeTicks start_time_;
   const bool is_ad_script_in_stack_;
 };
@@ -500,12 +565,13 @@ CreateModelExecutionResponder(
     base::RepeatingClosure overflow_callback,
     base::OnceCallback<void(DOMException*)> error_callback,
     base::OnceCallback<void()> abort_callback,
-    bool is_ad_script_in_stack) {
+    bool is_ad_script_in_stack,
+    std::unique_ptr<AIFirstChunkRecorder> first_chunk_recorder) {
   Responder* responder = MakeGarbageCollected<Responder>(
       script_state, signal, session_type, std::move(complete_callback),
       std::move(tool_call_callback), overflow_callback,
       std::move(error_callback), std::move(abort_callback),
-      is_ad_script_in_stack);
+      is_ad_script_in_stack, std::move(first_chunk_recorder));
   return responder->BindNewPipeAndPassRemote(task_runner);
 }
 
@@ -519,11 +585,13 @@ CreateModelExecutionStreamingResponder(
     base::OnceCallback<void(mojom::blink::ModelExecutionContextInfoPtr)>
         complete_callback,
     base::RepeatingClosure overflow_callback,
-    bool is_ad_script_in_stack) {
+    bool is_ad_script_in_stack,
+    std::unique_ptr<AIFirstChunkRecorder> first_chunk_recorder) {
   StreamingResponder* streaming_responder =
       MakeGarbageCollected<StreamingResponder>(
           script_state, signal, session_type, std::move(complete_callback),
-          overflow_callback, is_ad_script_in_stack);
+          overflow_callback, is_ad_script_in_stack,
+          std::move(first_chunk_recorder));
   return std::make_tuple(
       streaming_responder->CreateReadableStream(),
       streaming_responder->BindNewPipeAndPassRemote(task_runner));

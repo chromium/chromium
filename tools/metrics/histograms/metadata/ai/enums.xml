@@ -147,6 +147,23 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//third_party/blink/renderer/modules/ai/ai_session_metrics.h:AISessionCreateResult) -->
 
+<!-- LINT.IfChange(AISessionFirstChunkResult) -->
+
+<enum name="AISessionFirstChunkResult">
+  <int value="0" label="Success"/>
+  <int value="1" label="AbortedOrContextDestroyed"/>
+  <int value="2" label="SessionDestroyedOrServiceCrashed"/>
+  <int value="3" label="ErrorInputTooLarge"/>
+  <int value="4" label="ErrorResponseExceedsMaxTokensOrRemainingContext"/>
+  <int value="5" label="ErrorInvalidRequest"/>
+  <int value="6" label="ErrorUnsupportedLanguage"/>
+  <int value="7" label="ErrorFilteredOrLowQuality"/>
+  <int value="8" label="ErrorDisabledOrPermissionDenied"/>
+  <int value="9" label="ErrorOther"/>
+</enum>
+
+<!-- LINT.ThenChange(//third_party/blink/renderer/modules/ai/ai_session_metrics.h:AISessionFirstChunkResult) -->
+
 <!-- LINT.IfChange(Availability) -->
 
 <enum name="Availability">

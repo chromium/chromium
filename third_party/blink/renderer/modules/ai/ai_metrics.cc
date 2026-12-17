@@ -134,6 +134,22 @@ std::string AIMetrics::GetAISessionCreateDurationMetricName(
 }
 
 // static
+std::string AIMetrics::GetAISessionFirstChunkResultMetricName(
+    AISessionType session_type,
+    std::string_view start_state_suffix) {
+  return base::StrCat({"AI.Session.", GetAISessionTypeName(session_type),
+                       ".FirstChunkResult.", start_state_suffix});
+}
+
+// static
+std::string AIMetrics::GetAISessionFirstChunkTimeMetricName(
+    AISessionType session_type,
+    std::string_view start_state_suffix) {
+  return base::StrCat({"AI.Session.", GetAISessionTypeName(session_type),
+                       ".FirstChunkTime.", start_state_suffix});
+}
+
+// static
 AIMetrics::LanguageModelInputType AIMetrics::ToLanguageModelInputType(
     mojom::blink::AILanguageModelPromptContent::Tag type) {
   using MojoEnum = mojom::blink::AILanguageModelPromptContent::Tag;

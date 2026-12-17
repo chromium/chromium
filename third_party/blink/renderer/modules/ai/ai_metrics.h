@@ -92,6 +92,12 @@ class MODULES_EXPORT AIMetrics {
   static std::string GetAISessionCreateDurationMetricName(
       AISessionType session_type,
       std::string_view start_state_suffix);
+  static std::string GetAISessionFirstChunkResultMetricName(
+      AISessionType session_type,
+      std::string_view start_state_suffix);
+  static std::string GetAISessionFirstChunkTimeMetricName(
+      AISessionType session_type,
+      std::string_view start_state_suffix);
 
   // Enum mappings from mojo/V8 enums to metric enums. Returns nullopt if the
   // enum is not mapped.

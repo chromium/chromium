@@ -493,6 +493,51 @@ chromium-metrics-reviews@google.com.
   <token key="StartState" variants="AISessionStartState"/>
 </histogram>
 
+<histogram name="AI.Session.{SessionType}.FirstChunkResult.{StartState}"
+    enum="AISessionFirstChunkResult" expires_after="2027-06-02">
+  <owner>memmott@chromium.org</owner>
+  <owner>mustjab@microsoft.com</owner>
+  <owner>chrome-chia-dev@google.com</owner>
+  <owner>src/chrome/browser/ai/OWNERS</owner>
+  <summary>
+    Records whether the first output-producing call on a newly created
+    {SessionType} session ({StartState}) produced a response chunk, tool call,
+    or one-shot result, or failed before any output was returned. Claimed on the
+    first such call on a valid execution context so synchronous input or
+    constraint validation errors, pre-aborted signals, and destroyed-session
+    rejections are counted once alongside async and backend failures. If the
+    request or returned stream is cancelled, the execution context is destroyed,
+    or the request is dropped and collected before any output arrives, it is
+    recorded as aborted or context-destroyed. Context-only
+    LanguageModel.append() calls do not produce output chunks and neither emit
+    nor consume this metric; not recorded for subsequent calls or cloned
+    sessions.
+  </summary>
+  <token key="SessionType" variants="SessionType"/>
+  <token key="StartState" variants="AISessionStartState"/>
+</histogram>
+
+<histogram name="AI.Session.{SessionType}.FirstChunkTime.{StartState}"
+    units="ms" expires_after="2027-06-02">
+  <owner>memmott@chromium.org</owner>
+  <owner>mustjab@microsoft.com</owner>
+  <owner>chrome-chia-dev@google.com</owner>
+  <owner>src/chrome/browser/ai/OWNERS</owner>
+  <summary>
+    Latency from the start of the first output-producing call on a newly created
+    {SessionType} session ({StartState}) until the first output chunk, tool
+    call, or one-shot result arrives. Context-only LanguageModel.append() calls
+    do not consume the first-call slot (just as initialPrompts prefill context
+    during create()). Recorded at most once per created session when the first
+    output-producing call produces its first output (even if the call later
+    fails or aborts mid-stream); not recorded if that call fails, aborts, or is
+    rejected before any output is returned, on subsequent calls, or on cloned
+    sessions.
+  </summary>
+  <token key="SessionType" variants="SessionType"/>
+  <token key="StartState" variants="AISessionStartState"/>
+</histogram>
+
 <histogram name="AI.Session.{SessionType}.FirstResponseTime" units="ms"
     expires_after="2027-05-23">
   <owner>iahouma@google.com</owner>

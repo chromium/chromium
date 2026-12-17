@@ -507,6 +507,7 @@ void LanguageModelCreateClient::OnResult(
     if (!CompleteDownloadProgress()) {
       return;
     }
+    const AISessionStartState session_start_state = GetStartState();
     if (GetCreateRecorder()) {
       GetCreateRecorder()->RecordSuccess();
     }
@@ -518,7 +519,7 @@ void LanguageModelCreateClient::OnResult(
         options_->hasInitialPrompts() && !options_->initialPrompts().empty();
     auto* language_model = MakeGarbageCollected<LanguageModel>(
         GetExecutionContext(), std::move(pending_remote), task_runner_,
-        std::move(info), has_context);
+        std::move(info), has_context, session_start_state);
     language_model->MaybeWarnNonBalancedSamplingForThinking();
     GetResolver()->Resolve(language_model);
   } else {

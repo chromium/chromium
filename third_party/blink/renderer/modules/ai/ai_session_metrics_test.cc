@@ -43,12 +43,15 @@
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/script/classic_script.h"
 #include "third_party/blink/renderer/modules/ai/language_model.h"
+#include "third_party/blink/renderer/modules/ai/model_execution_responder.h"
 #include "third_party/blink/renderer/modules/ai/on_device_translation/language_detector.h"
 #include "third_party/blink/renderer/modules/ai/on_device_translation/translator.h"
 #include "third_party/blink/renderer/modules/ai/semantic_embedder.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
+#include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 
@@ -74,10 +77,21 @@ class FakeSessionLanguageModel : public mojom::blink::AILanguageModel {
               on_device_model::mojom::blink::ResponseConstraintPtr /*c*/,
               std::optional<mojom::blink::AILanguageModelThinkingEffort> /*e*/,
               mojo::PendingRemote<mojom::blink::ModelStreamingResponder>
-              /*pending_responder*/) override {}
+                  pending_responder) override {
+    mojo::Remote<mojom::blink::ModelStreamingResponder> responder(
+        std::move(pending_responder));
+    responder->OnStreaming("hello");
+    responder->OnCompletion(mojom::blink::ModelExecutionContextInfo::New(
+        /*current_tokens=*/5, /*response_tokens=*/2));
+  }
   void Append(Vector<mojom::blink::AILanguageModelPromptPtr> /*prompt*/,
               mojo::PendingRemote<mojom::blink::ModelStreamingResponder>
-              /*client*/) override {}
+                  pending_responder) override {
+    mojo::Remote<mojom::blink::ModelStreamingResponder> responder(
+        std::move(pending_responder));
+    responder->OnCompletion(mojom::blink::ModelExecutionContextInfo::New(
+        /*current_tokens=*/3, /*response_tokens=*/0));
+  }
   void MeasureInputUsage(
       Vector<mojom::blink::AILanguageModelPromptPtr> /*prompt*/,
       MeasureInputUsageCallback callback) override {
@@ -1213,6 +1227,664 @@ TEST(AISessionCreateRecorderMappingTest, CoversTranslatorErrorsAndStatuses) {
             AISessionCreateResult::kUnknown);
   recorder.RecordFailure(
       AISessionCreateResult::kUnavailableUnsupportedLanguage);
+}
+
+TEST_F(AISessionMetricsTest,
+       LanguageModelDownloadRequiredFirstChunkAndCloneDoesNotDuplicate) {
+  manager_.availability_result_ =
+      mojom::blink::ModelAvailabilityCheckResult::kDownloadable;
+  V8TestingScope scope(KURL("https://example.com"));
+  ScriptState* script_state = scope.GetScriptState();
+  auto unbind = BindInterfaces(scope);
+
+  LocalFrame::NotifyUserActivation(
+      &scope.GetFrame(), mojom::blink::UserActivationNotificationType::kTest);
+
+  base::HistogramTester histograms;
+  ClassicScript* script = ClassicScript::CreateUnspecifiedScript(R"JS(
+    (async () => {
+      const session = await LanguageModel.create();
+      await session.prompt('first turn');
+      await session.prompt('second turn');
+      const cloned = await session.clone();
+      await cloned.prompt('cloned turn');
+      return true;
+    })()
+  )JS");
+  ScriptEvaluationResult eval_result =
+      script->RunScriptOnScriptStateAndReturnValue(script_state);
+  ASSERT_EQ(eval_result.GetResultType(),
+            ScriptEvaluationResult::ResultType::kSuccess);
+  ScriptPromiseTester tester(script_state,
+                             ScriptPromise<IDLBoolean>::FromV8Value(
+                                 script_state, eval_result.GetSuccessValue()));
+  tester.WaitUntilSettled();
+  ASSERT_TRUE(tester.IsFulfilled());
+
+  // Only the original create() and its very first prompt() emit first-chunk
+  // histograms; the second turn and cloned session must not duplicate them.
+  histograms.ExpectUniqueSample(
+      "AI.Session.LanguageModel.CreateResult.DownloadRequired",
+      AISessionCreateResult::kSuccess, 1);
+  histograms.ExpectUniqueSample(
+      "AI.Session.LanguageModel.FirstChunkResult.DownloadRequired",
+      AISessionFirstChunkResult::kSuccess, 1);
+  histograms.ExpectTotalCount(
+      "AI.Session.LanguageModel.FirstChunkTime.DownloadRequired", 1);
+  histograms.ExpectTotalCount(
+      "AI.Session.LanguageModel.FirstChunkResult.Available", 0);
+  histograms.ExpectTotalCount(
+      "AI.Session.LanguageModel.FirstChunkTime.Available", 0);
+}
+
+TEST_F(AISessionMetricsTest, ResponderCompletionWithoutStreaming) {
+  V8TestingScope scope;
+  ScriptState* script_state = scope.GetScriptState();
+  scoped_refptr<base::SequencedTaskRunner> task_runner =
+      scope.GetExecutionContext()->GetTaskRunner(TaskType::kInternalDefault);
+
+  // 1. Non-streaming Responder receiving OnCompletion() with zero OnStreaming()
+  // chunks still records FirstChunkResult::kSuccess and FirstChunkTime.
+  {
+    base::HistogramTester histograms;
+    AIFirstChunkTracker tracker(AIMetrics::AISessionType::kLanguageModel,
+                                AISessionStartState::kAvailable);
+
+    base::test::TestFuture<void> completed;
+    mojo::Remote<mojom::blink::ModelStreamingResponder> remote(
+        CreateModelExecutionResponder(
+            script_state, /*signal=*/nullptr, task_runner,
+            AIMetrics::AISessionType::kLanguageModel,
+            blink::BindOnce(
+                [](base::OnceClosure done, const String&,
+                   mojom::blink::ModelExecutionContextInfoPtr) {
+                  std::move(done).Run();
+                },
+                completed.GetCallback()),
+            /*tool_call_callback=*/base::NullCallback(),
+            /*overflow_callback=*/base::DoNothing(),
+            /*error_callback=*/base::DoNothing(),
+            /*abort_callback=*/base::DoNothing(),
+            /*is_ad_script_in_stack=*/false,
+            tracker.ClaimFirstRequestRecorder()));
+    remote->OnCompletion(nullptr);
+    ASSERT_TRUE(completed.Wait());
+
+    histograms.ExpectUniqueSample(
+        "AI.Session.LanguageModel.FirstChunkResult.Available",
+        AISessionFirstChunkResult::kSuccess, 1);
+    histograms.ExpectTotalCount(
+        "AI.Session.LanguageModel.FirstChunkTime.Available", 1);
+  }
+
+  // 2. StreamingResponder receiving OnCompletion() without OnStreaming() chunks
+  // also records FirstChunkResult::kSuccess and FirstChunkTime.
+  {
+    base::HistogramTester histograms;
+    AIFirstChunkTracker tracker(AIMetrics::AISessionType::kLanguageModel,
+                                AISessionStartState::kDownloadRequired);
+
+    auto [stream, pending_remote] = CreateModelExecutionStreamingResponder(
+        script_state, /*signal=*/nullptr, task_runner,
+        AIMetrics::AISessionType::kLanguageModel,
+        /*complete_callback=*/base::DoNothing(),
+        /*overflow_callback=*/base::DoNothing(),
+        /*is_ad_script_in_stack=*/false, tracker.ClaimFirstRequestRecorder());
+    ASSERT_NE(stream, nullptr);
+    mojo::Remote<mojom::blink::ModelStreamingResponder> remote(
+        std::move(pending_remote));
+    remote->OnCompletion(nullptr);
+    remote.FlushForTesting();
+
+    histograms.ExpectUniqueSample(
+        "AI.Session.LanguageModel.FirstChunkResult.DownloadRequired",
+        AISessionFirstChunkResult::kSuccess, 1);
+    histograms.ExpectTotalCount(
+        "AI.Session.LanguageModel.FirstChunkTime.DownloadRequired", 1);
+  }
+}
+
+TEST_F(AISessionMetricsTest,
+       FirstChunkResponderErrorsToolCallsAndInputRejections) {
+  using mojom::blink::ModelStreamingResponseStatus;
+  V8TestingScope scope(KURL("https://example.com"));
+  ScriptState* script_state = scope.GetScriptState();
+  scoped_refptr<base::SequencedTaskRunner> task_runner =
+      scope.GetExecutionContext()->GetTaskRunner(TaskType::kInternalDefault);
+  auto unbind = BindInterfaces(scope);
+
+  // 1. All ModelStreamingResponseStatus error categories map to their expected
+  // AISessionFirstChunkResult buckets without emitting FirstChunkTime.
+  for (const auto& [status, expected] : std::to_array<
+           std::pair<ModelStreamingResponseStatus, AISessionFirstChunkResult>>({
+           {ModelStreamingResponseStatus::kErrorCancelled,
+            AISessionFirstChunkResult::kAbortedOrContextDestroyed},
+           {ModelStreamingResponseStatus::kErrorSessionDestroyed,
+            AISessionFirstChunkResult::kSessionDestroyedOrServiceCrashed},
+           {ModelStreamingResponseStatus::kErrorInputTooLarge,
+            AISessionFirstChunkResult::kErrorInputTooLarge},
+           {ModelStreamingResponseStatus::kErrorResponseExceedsRemainingContext,
+            AISessionFirstChunkResult::
+                kErrorResponseExceedsMaxTokensOrRemainingContext},
+           {ModelStreamingResponseStatus::kErrorResponseExceedsMaxTokens,
+            AISessionFirstChunkResult::
+                kErrorResponseExceedsMaxTokensOrRemainingContext},
+           {ModelStreamingResponseStatus::kErrorInvalidRequest,
+            AISessionFirstChunkResult::kErrorInvalidRequest},
+           {ModelStreamingResponseStatus::kErrorAwaitingToolResponses,
+            AISessionFirstChunkResult::kErrorInvalidRequest},
+           {ModelStreamingResponseStatus::kErrorInvalidToolResponse,
+            AISessionFirstChunkResult::kErrorInvalidRequest},
+           {ModelStreamingResponseStatus::kErrorUnsupportedLanguage,
+            AISessionFirstChunkResult::kErrorUnsupportedLanguage},
+           {ModelStreamingResponseStatus::kErrorFiltered,
+            AISessionFirstChunkResult::kErrorFilteredOrLowQuality},
+           {ModelStreamingResponseStatus::kErrorPermissionDenied,
+            AISessionFirstChunkResult::kErrorDisabledOrPermissionDenied},
+           {ModelStreamingResponseStatus::kErrorGenericFailure,
+            AISessionFirstChunkResult::kErrorOther},
+       })) {
+    base::HistogramTester histograms;
+    AIFirstChunkTracker tracker(AIMetrics::AISessionType::kLanguageModel,
+                                AISessionStartState::kAvailable);
+
+    auto [stream, pending_remote] = CreateModelExecutionStreamingResponder(
+        script_state, /*signal=*/nullptr, task_runner,
+        AIMetrics::AISessionType::kLanguageModel,
+        /*complete_callback=*/base::DoNothing(),
+        /*overflow_callback=*/base::DoNothing(),
+        /*is_ad_script_in_stack=*/false, tracker.ClaimFirstRequestRecorder());
+    ASSERT_NE(stream, nullptr);
+    mojo::Remote<mojom::blink::ModelStreamingResponder> remote(
+        std::move(pending_remote));
+    remote->OnError(status,
+                    status == ModelStreamingResponseStatus::kErrorInputTooLarge
+                        ? mojom::blink::QuotaErrorInfo::New(10, 5)
+                        : nullptr);
+    remote.FlushForTesting();
+
+    histograms.ExpectUniqueSample(
+        "AI.Session.LanguageModel.FirstChunkResult.Available", expected, 1);
+    histograms.ExpectTotalCount(
+        "AI.Session.LanguageModel.FirstChunkTime.Available", 0);
+  }
+
+  // 2. Responder and StreamingResponder OnToolCalls + AbortSignal abort.
+  {
+    base::HistogramTester histograms;
+    AIFirstChunkTracker tracker1(AIMetrics::AISessionType::kLanguageModel,
+                                 AISessionStartState::kAvailable);
+    mojo::Remote<mojom::blink::ModelStreamingResponder> remote1(
+        CreateModelExecutionResponder(script_state, /*signal=*/nullptr,
+                                      task_runner,
+                                      AIMetrics::AISessionType::kLanguageModel,
+                                      /*complete_callback=*/base::DoNothing(),
+                                      /*tool_call_callback=*/base::DoNothing(),
+                                      /*overflow_callback=*/base::DoNothing(),
+                                      /*error_callback=*/base::DoNothing(),
+                                      /*abort_callback=*/base::DoNothing(),
+                                      /*is_ad_script_in_stack=*/false,
+                                      tracker1.ClaimFirstRequestRecorder()));
+    Vector<mojom::blink::ToolCallPtr> calls1;
+    calls1.push_back(
+        mojom::blink::ToolCall::New("c1", "fn", base::DictValue()));
+    remote1->OnToolCalls(std::move(calls1));
+    remote1.FlushForTesting();
+
+    AIFirstChunkTracker tracker2(AIMetrics::AISessionType::kLanguageModel,
+                                 AISessionStartState::kDownloadRequired);
+    auto [stream2, pending_remote2] = CreateModelExecutionStreamingResponder(
+        script_state, /*signal=*/nullptr, task_runner,
+        AIMetrics::AISessionType::kLanguageModel,
+        /*complete_callback=*/base::DoNothing(),
+        /*overflow_callback=*/base::DoNothing(),
+        /*is_ad_script_in_stack=*/false, tracker2.ClaimFirstRequestRecorder());
+    ASSERT_NE(stream2, nullptr);
+    mojo::Remote<mojom::blink::ModelStreamingResponder> remote2(
+        std::move(pending_remote2));
+    remote2->OnToolCalls(Vector<mojom::blink::ToolCallPtr>());
+    remote2.FlushForTesting();
+
+    histograms.ExpectUniqueSample(
+        "AI.Session.LanguageModel.FirstChunkResult.Available",
+        AISessionFirstChunkResult::kSuccess, 1);
+    histograms.ExpectUniqueSample(
+        "AI.Session.LanguageModel.FirstChunkResult.DownloadRequired",
+        AISessionFirstChunkResult::kSuccess, 1);
+  }
+  {
+    base::HistogramTester histograms;
+    AbortController* controller1 = AbortController::Create(script_state);
+    AIFirstChunkTracker tracker1(AIMetrics::AISessionType::kLanguageModel,
+                                 AISessionStartState::kAvailable);
+    auto pending1 = CreateModelExecutionResponder(
+        script_state, controller1->signal(), task_runner,
+        AIMetrics::AISessionType::kLanguageModel,
+        /*complete_callback=*/base::DoNothing(),
+        /*tool_call_callback=*/base::NullCallback(),
+        /*overflow_callback=*/base::DoNothing(),
+        /*error_callback=*/base::DoNothing(),
+        /*abort_callback=*/base::DoNothing(),
+        /*is_ad_script_in_stack=*/false, tracker1.ClaimFirstRequestRecorder());
+    controller1->abort(script_state);
+
+    AbortController* controller2 = AbortController::Create(script_state);
+    AIFirstChunkTracker tracker2(AIMetrics::AISessionType::kLanguageModel,
+                                 AISessionStartState::kDownloadRequired);
+    auto [stream2, pending2] = CreateModelExecutionStreamingResponder(
+        script_state, controller2->signal(), task_runner,
+        AIMetrics::AISessionType::kLanguageModel,
+        /*complete_callback=*/base::DoNothing(),
+        /*overflow_callback=*/base::DoNothing(),
+        /*is_ad_script_in_stack=*/false, tracker2.ClaimFirstRequestRecorder());
+    ASSERT_NE(stream2, nullptr);
+    controller2->abort(script_state);
+
+    histograms.ExpectUniqueSample(
+        "AI.Session.LanguageModel.FirstChunkResult.Available",
+        AISessionFirstChunkResult::kAbortedOrContextDestroyed, 1);
+    histograms.ExpectUniqueSample(
+        "AI.Session.LanguageModel.FirstChunkResult.DownloadRequired",
+        AISessionFirstChunkResult::kAbortedOrContextDestroyed, 1);
+  }
+
+  // 3. LanguageModel prompt() and promptStreaming() input-conversion rejections
+  // (prefix on non-assistant role) record kErrorInvalidRequest.
+  {
+    base::HistogramTester histograms;
+    ClassicScript* script = ClassicScript::CreateUnspecifiedScript(R"JS(
+      (async () => {
+        const s1 = await LanguageModel.create();
+        try {
+          await s1.prompt([{ role: 'user', content: 'hi', prefix: true }]);
+        } catch {}
+
+        const s2 = await LanguageModel.create();
+        try {
+          const stream = s2.promptStreaming([
+            { role: 'user', content: 'hi', prefix: true }
+          ]);
+          await stream.getReader().read();
+        } catch {}
+        return true;
+      })()
+    )JS");
+    ScriptEvaluationResult eval_result =
+        script->RunScriptOnScriptStateAndReturnValue(script_state);
+    ASSERT_EQ(eval_result.GetResultType(),
+              ScriptEvaluationResult::ResultType::kSuccess);
+    ScriptPromiseTester tester(
+        script_state, ScriptPromise<IDLBoolean>::FromV8Value(
+                          script_state, eval_result.GetSuccessValue()));
+    tester.WaitUntilSettled();
+    ASSERT_TRUE(tester.IsFulfilled());
+
+    histograms.ExpectUniqueSample(
+        "AI.Session.LanguageModel.FirstChunkResult.Available",
+        AISessionFirstChunkResult::kErrorInvalidRequest, 2);
+  }
+
+  // 4. Calling destroy() immediately after promptStreaming() (before async
+  // ProcessEntry runs ExecutePrompt) deterministically records
+  // kSessionDestroyedOrServiceCrashed even if Oilpan GC sweeps before the
+  // queued Mojo disconnect task runs.
+  {
+    base::HistogramTester histograms;
+    ClassicScript* create_script = ClassicScript::CreateUnspecifiedScript(R"JS(
+      (async () => {
+        window.__lm = await LanguageModel.create();
+        return true;
+      })()
+    )JS");
+    ScriptEvaluationResult eval_result =
+        create_script->RunScriptOnScriptStateAndReturnValue(script_state);
+    ASSERT_EQ(eval_result.GetResultType(),
+              ScriptEvaluationResult::ResultType::kSuccess);
+    ScriptPromiseTester tester(
+        script_state, ScriptPromise<IDLBoolean>::FromV8Value(
+                          script_state, eval_result.GetSuccessValue()));
+    tester.WaitUntilSettled();
+    ASSERT_TRUE(tester.IsFulfilled());
+
+    ClassicScript* destroy_script = ClassicScript::CreateUnspecifiedScript(R"JS(
+      (() => {
+        window.__lm.promptStreaming('hello');
+        window.__lm.destroy();
+        delete window.__lm;
+      })()
+    )JS");
+    std::ignore =
+        destroy_script->RunScriptOnScriptStateAndReturnValue(script_state);
+    task_runner->PostTask(
+        FROM_HERE, BindOnce(
+                       [](v8::Isolate* isolate) {
+                         isolate->RequestGarbageCollectionForTesting(
+                             v8::Isolate::kFullGarbageCollection);
+                         ThreadState::Current()->CollectAllGarbageForTesting(
+                             ThreadState::StackState::kNoHeapPointers);
+                       },
+                       Unretained(scope.GetIsolate())));
+    test::RunPendingTasks();
+
+    histograms.ExpectUniqueSample(
+        "AI.Session.LanguageModel.FirstChunkResult.Available",
+        AISessionFirstChunkResult::kSessionDestroyedOrServiceCrashed, 1);
+  }
+}
+
+TEST_F(AISessionMetricsTest,
+       CompositeAbortDetachingContextBeforeDependentAbortDoesNotCrash) {
+  // Regression test for composite AbortSignal (`AbortSignal.any([c.signal])`):
+  // `SignalAbort()` marks dependent signals `aborted()` before running source
+  // abort steps. If a source abort step destroys the ExecutionContext,
+  // `Cleanup()` nulls `script_state_` while `AbortSignal::RemoveAlgorithm()`
+  // early-returns, and `OnAborted()` still runs afterward on the dependent
+  // signal.
+  {
+    base::HistogramTester histograms;
+    V8TestingScope scope(KURL("https://example.com"));
+    ScriptState* script_state = scope.GetScriptState();
+    scoped_refptr<base::SequencedTaskRunner> task_runner =
+        scope.GetExecutionContext()->GetTaskRunner(TaskType::kInternalDefault);
+
+    AbortController* controller = AbortController::Create(script_state);
+    AbortSignal::AlgorithmHandle* detach_handle =
+        controller->signal()->AddAlgorithm(blink::BindOnce(
+            [](ExecutionContext* context) {
+              context->NotifyContextDestroyed();
+            },
+            WrapPersistent(scope.GetExecutionContext())));
+    ASSERT_NE(detach_handle, nullptr);
+
+    HeapVector<Member<AbortSignal>> signals;
+    signals.push_back(controller->signal());
+    auto* composite_signal =
+        MakeGarbageCollected<AbortSignal>(script_state, signals);
+
+    AIFirstChunkTracker tracker(AIMetrics::AISessionType::kLanguageModel,
+                                AISessionStartState::kAvailable);
+    auto [stream, pending_remote] = CreateModelExecutionStreamingResponder(
+        script_state, composite_signal, task_runner,
+        AIMetrics::AISessionType::kLanguageModel,
+        /*complete_callback=*/base::DoNothing(),
+        /*overflow_callback=*/base::DoNothing(),
+        /*is_ad_script_in_stack=*/false, tracker.ClaimFirstRequestRecorder());
+    ASSERT_NE(stream, nullptr);
+
+    controller->abort(script_state);
+    histograms.ExpectUniqueSample(
+        "AI.Session.LanguageModel.FirstChunkResult.Available",
+        AISessionFirstChunkResult::kAbortedOrContextDestroyed, 1);
+  }
+  {
+    base::HistogramTester histograms;
+    V8TestingScope scope(KURL("https://example.com"));
+    ScriptState* script_state = scope.GetScriptState();
+    scoped_refptr<base::SequencedTaskRunner> task_runner =
+        scope.GetExecutionContext()->GetTaskRunner(TaskType::kInternalDefault);
+
+    AbortController* controller = AbortController::Create(script_state);
+    AbortSignal::AlgorithmHandle* detach_handle =
+        controller->signal()->AddAlgorithm(blink::BindOnce(
+            [](ExecutionContext* context) {
+              context->NotifyContextDestroyed();
+            },
+            WrapPersistent(scope.GetExecutionContext())));
+    ASSERT_NE(detach_handle, nullptr);
+
+    HeapVector<Member<AbortSignal>> signals;
+    signals.push_back(controller->signal());
+    auto* composite_signal =
+        MakeGarbageCollected<AbortSignal>(script_state, signals);
+
+    AIFirstChunkTracker tracker(AIMetrics::AISessionType::kLanguageModel,
+                                AISessionStartState::kDownloadRequired);
+    bool abort_callback_ran = false;
+    auto pending_remote = CreateModelExecutionResponder(
+        script_state, composite_signal, task_runner,
+        AIMetrics::AISessionType::kLanguageModel,
+        /*complete_callback=*/base::DoNothing(),
+        /*tool_call_callback=*/base::NullCallback(),
+        /*overflow_callback=*/base::DoNothing(),
+        /*error_callback=*/base::DoNothing(),
+        /*abort_callback=*/
+        blink::BindOnce([](bool* ran) { *ran = true; },
+                        Unretained(&abort_callback_ran)),
+        /*is_ad_script_in_stack=*/false, tracker.ClaimFirstRequestRecorder());
+
+    controller->abort(script_state);
+    EXPECT_FALSE(abort_callback_ran);
+    histograms.ExpectUniqueSample(
+        "AI.Session.LanguageModel.FirstChunkResult.DownloadRequired",
+        AISessionFirstChunkResult::kAbortedOrContextDestroyed, 1);
+  }
+}
+
+TEST_F(AISessionMetricsTest,
+       LanguageModelEarlyValidationRejectionsAndAppendBeforePrompt) {
+  ScopedAIPromptAPIStructuredOutputForTest scoped_structured_output(false);
+  V8TestingScope scope(KURL("https://example.com"));
+  ScriptState* script_state = scope.GetScriptState();
+  auto unbind = BindInterfaces(scope);
+
+  // 1. Pre-aborted AbortSignal on first prompt() and promptStreaming() counts
+  // as kAbortedOrContextDestroyed and consumes the session's first-request
+  // slot.
+  {
+    base::HistogramTester histograms;
+    ClassicScript* script = ClassicScript::CreateUnspecifiedScript(R"JS(
+      (async () => {
+        const s1 = await LanguageModel.create();
+        try {
+          await s1.prompt('hi', { signal: AbortSignal.abort() });
+        } catch {}
+        await s1.prompt('second call');
+
+        const s2 = await LanguageModel.create();
+        try {
+          s2.promptStreaming('hi', { signal: AbortSignal.abort() });
+        } catch {}
+        await s2.prompt('second call');
+        return true;
+      })()
+    )JS");
+    ScriptEvaluationResult eval_result =
+        script->RunScriptOnScriptStateAndReturnValue(script_state);
+    ASSERT_EQ(eval_result.GetResultType(),
+              ScriptEvaluationResult::ResultType::kSuccess);
+    ScriptPromiseTester tester(
+        script_state, ScriptPromise<IDLBoolean>::FromV8Value(
+                          script_state, eval_result.GetSuccessValue()));
+    tester.WaitUntilSettled();
+    ASSERT_TRUE(tester.IsFulfilled());
+
+    histograms.ExpectUniqueSample(
+        "AI.Session.LanguageModel.FirstChunkResult.Available",
+        AISessionFirstChunkResult::kAbortedOrContextDestroyed, 2);
+    histograms.ExpectTotalCount(
+        "AI.Session.LanguageModel.FirstChunkTime.Available", 0);
+  }
+
+  // 2. Calling prompt() or promptStreaming() on an already-destroyed session
+  // counts as kSessionDestroyedOrServiceCrashed.
+  {
+    base::HistogramTester histograms;
+    ClassicScript* script = ClassicScript::CreateUnspecifiedScript(R"JS(
+      (async () => {
+        const s1 = await LanguageModel.create();
+        s1.destroy();
+        try { await s1.prompt('hi'); } catch {}
+
+        const s2 = await LanguageModel.create();
+        s2.destroy();
+        try { s2.promptStreaming('hi'); } catch {}
+        return true;
+      })()
+    )JS");
+    ScriptEvaluationResult eval_result =
+        script->RunScriptOnScriptStateAndReturnValue(script_state);
+    ASSERT_EQ(eval_result.GetResultType(),
+              ScriptEvaluationResult::ResultType::kSuccess);
+    ScriptPromiseTester tester(
+        script_state, ScriptPromise<IDLBoolean>::FromV8Value(
+                          script_state, eval_result.GetSuccessValue()));
+    tester.WaitUntilSettled();
+    ASSERT_TRUE(tester.IsFulfilled());
+
+    histograms.ExpectUniqueSample(
+        "AI.Session.LanguageModel.FirstChunkResult.Available",
+        AISessionFirstChunkResult::kSessionDestroyedOrServiceCrashed, 2);
+  }
+
+  // 3. Synchronous ValidateAndProcessPromptInput rejections (non-first system
+  // role, unsupported responseConstraint, and thinkingEffort toggle mismatch)
+  // record kErrorInvalidRequest and consume the first-request slot.
+  {
+    ScopedAIPromptAPIThinkingModeForTest scoped_thinking(true);
+    base::HistogramTester histograms;
+    ClassicScript* script = ClassicScript::CreateUnspecifiedScript(R"JS(
+      (async () => {
+        const s1 = await LanguageModel.create();
+        try {
+          await s1.prompt([
+            { role: 'user', content: 'hi' },
+            { role: 'system', content: 'late system' }
+          ]);
+        } catch {}
+        await s1.prompt('valid second call');
+
+        const s2 = await LanguageModel.create();
+        try {
+          s2.promptStreaming('hi', { responseConstraint: { type: 'object' } });
+        } catch {}
+        await s2.prompt('valid second call');
+
+        const s3 = await LanguageModel.create({ thinkingEffort: 'none' });
+        try {
+          await s3.prompt('hi', { thinkingEffort: 'low' });
+        } catch {}
+        await s3.prompt('valid second call');
+        return true;
+      })()
+    )JS");
+    ScriptEvaluationResult eval_result =
+        script->RunScriptOnScriptStateAndReturnValue(script_state);
+    ASSERT_EQ(eval_result.GetResultType(),
+              ScriptEvaluationResult::ResultType::kSuccess);
+    ScriptPromiseTester tester(
+        script_state, ScriptPromise<IDLBoolean>::FromV8Value(
+                          script_state, eval_result.GetSuccessValue()));
+    tester.WaitUntilSettled();
+    ASSERT_TRUE(tester.IsFulfilled());
+
+    histograms.ExpectUniqueSample(
+        "AI.Session.LanguageModel.FirstChunkResult.Available",
+        AISessionFirstChunkResult::kErrorInvalidRequest, 3);
+    histograms.ExpectTotalCount(
+        "AI.Session.LanguageModel.FirstChunkTime.Available", 0);
+  }
+
+  // 4. Context-only append() before prompt() does not claim the recorder; the
+  // subsequent prompt() still records FirstChunkResult::kSuccess.
+  {
+    base::HistogramTester histograms;
+    ClassicScript* script = ClassicScript::CreateUnspecifiedScript(R"JS(
+      (async () => {
+        const session = await LanguageModel.create();
+        await session.append('background context');
+        await session.prompt('question');
+        return true;
+      })()
+    )JS");
+    ScriptEvaluationResult eval_result =
+        script->RunScriptOnScriptStateAndReturnValue(script_state);
+    ASSERT_EQ(eval_result.GetResultType(),
+              ScriptEvaluationResult::ResultType::kSuccess);
+    ScriptPromiseTester tester(
+        script_state, ScriptPromise<IDLBoolean>::FromV8Value(
+                          script_state, eval_result.GetSuccessValue()));
+    tester.WaitUntilSettled();
+    ASSERT_TRUE(tester.IsFulfilled());
+
+    histograms.ExpectUniqueSample(
+        "AI.Session.LanguageModel.FirstChunkResult.Available",
+        AISessionFirstChunkResult::kSuccess, 1);
+    histograms.ExpectTotalCount(
+        "AI.Session.LanguageModel.FirstChunkTime.Available", 1);
+  }
+}
+
+TEST_F(AISessionMetricsTest, StreamCancelBeforeAndAfterFirstChunk) {
+  V8TestingScope scope(KURL("https://example.com"));
+  ScriptState* script_state = scope.GetScriptState();
+  scoped_refptr<base::SequencedTaskRunner> task_runner =
+      scope.GetExecutionContext()->GetTaskRunner(TaskType::kInternalDefault);
+
+  // 1. Cancelling a ReadableStream before any chunk arrives deterministically
+  // records kAbortedOrContextDestroyed even if OnStreaming() arrives afterward
+  // on the still-bound receiver.
+  {
+    base::HistogramTester histograms;
+    AIFirstChunkTracker tracker(AIMetrics::AISessionType::kLanguageModel,
+                                AISessionStartState::kAvailable);
+    auto [stream, pending_remote] = CreateModelExecutionStreamingResponder(
+        script_state, /*signal=*/nullptr, task_runner,
+        AIMetrics::AISessionType::kLanguageModel,
+        /*complete_callback=*/base::DoNothing(),
+        /*overflow_callback=*/base::DoNothing(),
+        /*is_ad_script_in_stack=*/false, tracker.ClaimFirstRequestRecorder());
+    ASSERT_NE(stream, nullptr);
+
+    DummyExceptionStateForTesting exception_state;
+    ScriptPromiseTester cancel_tester(
+        script_state, stream->cancel(script_state, exception_state));
+    cancel_tester.WaitUntilSettled();
+    ASSERT_TRUE(cancel_tester.IsFulfilled());
+
+    mojo::Remote<mojom::blink::ModelStreamingResponder> remote(
+        std::move(pending_remote));
+    remote->OnStreaming("late chunk");
+    remote->OnCompletion(nullptr);
+    remote.FlushForTesting();
+
+    histograms.ExpectUniqueSample(
+        "AI.Session.LanguageModel.FirstChunkResult.Available",
+        AISessionFirstChunkResult::kAbortedOrContextDestroyed, 1);
+    histograms.ExpectTotalCount(
+        "AI.Session.LanguageModel.FirstChunkTime.Available", 0);
+  }
+
+  // 2. Cancelling a ReadableStream after the first chunk has already arrived
+  // preserves kSuccess and FirstChunkTime.
+  {
+    base::HistogramTester histograms;
+    AIFirstChunkTracker tracker(AIMetrics::AISessionType::kLanguageModel,
+                                AISessionStartState::kDownloadRequired);
+    auto [stream, pending_remote] = CreateModelExecutionStreamingResponder(
+        script_state, /*signal=*/nullptr, task_runner,
+        AIMetrics::AISessionType::kLanguageModel,
+        /*complete_callback=*/base::DoNothing(),
+        /*overflow_callback=*/base::DoNothing(),
+        /*is_ad_script_in_stack=*/false, tracker.ClaimFirstRequestRecorder());
+    ASSERT_NE(stream, nullptr);
+
+    mojo::Remote<mojom::blink::ModelStreamingResponder> remote(
+        std::move(pending_remote));
+    remote->OnStreaming("first chunk");
+    remote.FlushForTesting();
+
+    DummyExceptionStateForTesting exception_state;
+    ScriptPromiseTester cancel_tester(
+        script_state, stream->cancel(script_state, exception_state));
+    cancel_tester.WaitUntilSettled();
+    ASSERT_TRUE(cancel_tester.IsFulfilled());
+
+    histograms.ExpectUniqueSample(
+        "AI.Session.LanguageModel.FirstChunkResult.DownloadRequired",
+        AISessionFirstChunkResult::kSuccess, 1);
+    histograms.ExpectTotalCount(
+        "AI.Session.LanguageModel.FirstChunkTime.DownloadRequired", 1);
+  }
 }
 
 }  // namespace

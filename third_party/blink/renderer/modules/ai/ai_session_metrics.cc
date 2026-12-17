@@ -4,12 +4,14 @@
 
 #include "third_party/blink/renderer/modules/ai/ai_session_metrics.h"
 
+#include <memory>
 #include <string_view>
 
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "components/language_detection/content/common/language_detection.mojom-blink.h"
 #include "third_party/blink/public/mojom/ai/ai_manager.mojom-blink.h"
+#include "third_party/blink/public/mojom/ai/model_streaming_responder.mojom-blink.h"
 #include "third_party/blink/public/mojom/on_device_translation/translation_manager.mojom-blink.h"
 
 namespace blink {
@@ -32,6 +34,48 @@ void EmitOverallCreateResult(AIMetrics::AISessionType session_type,
                              AISessionCreateResult result) {
   base::UmaHistogramEnumeration(
       AIMetrics::GetAISessionCreateResultMetricName(session_type), result);
+}
+
+AISessionFirstChunkResult MapStreamingStatusToFirstChunkResult(
+    mojom::blink::ModelStreamingResponseStatus status) {
+  using mojom::blink::ModelStreamingResponseStatus;
+  switch (status) {
+    case ModelStreamingResponseStatus::kOngoing:
+    case ModelStreamingResponseStatus::kComplete:
+      return AISessionFirstChunkResult::kSuccess;
+    case ModelStreamingResponseStatus::kErrorCancelled:
+      return AISessionFirstChunkResult::kAbortedOrContextDestroyed;
+    case ModelStreamingResponseStatus::kErrorSessionDestroyed:
+      return AISessionFirstChunkResult::kSessionDestroyedOrServiceCrashed;
+    case ModelStreamingResponseStatus::kErrorInputTooLarge:
+      return AISessionFirstChunkResult::kErrorInputTooLarge;
+    case ModelStreamingResponseStatus::kErrorResponseExceedsRemainingContext:
+    case ModelStreamingResponseStatus::kErrorResponseExceedsMaxTokens:
+      return AISessionFirstChunkResult::
+          kErrorResponseExceedsMaxTokensOrRemainingContext;
+    case ModelStreamingResponseStatus::kErrorInvalidRequest:
+    case ModelStreamingResponseStatus::kErrorAwaitingToolResponses:
+    case ModelStreamingResponseStatus::kErrorInvalidToolResponse:
+      return AISessionFirstChunkResult::kErrorInvalidRequest;
+    case ModelStreamingResponseStatus::kErrorUnsupportedLanguage:
+      return AISessionFirstChunkResult::kErrorUnsupportedLanguage;
+    case ModelStreamingResponseStatus::kErrorFiltered:
+    case ModelStreamingResponseStatus::kErrorResponseLowQuality:
+      return AISessionFirstChunkResult::kErrorFilteredOrLowQuality;
+    case ModelStreamingResponseStatus::kErrorPermissionDenied:
+    case ModelStreamingResponseStatus::kErrorDisabled:
+      return AISessionFirstChunkResult::kErrorDisabledOrPermissionDenied;
+    case ModelStreamingResponseStatus::kErrorUnknown:
+    case ModelStreamingResponseStatus::kErrorRequestThrottled:
+    case ModelStreamingResponseStatus::kErrorGenericFailure:
+    case ModelStreamingResponseStatus::kErrorRetryableError:
+    case ModelStreamingResponseStatus::kErrorNonRetryableError:
+    case ModelStreamingResponseStatus::kErrorFailedToCountTokens:
+    case ModelStreamingResponseStatus::kErrorResponseParsingFailed:
+    case ModelStreamingResponseStatus::kErrorFailedToRunSafety:
+      return AISessionFirstChunkResult::kErrorOther;
+  }
+  NOTREACHED();
 }
 
 }  // namespace
@@ -259,6 +303,85 @@ void AISessionCreateRecorder::Emit(AISessionCreateResult result) {
           base::TimeTicks::Now() - start_time_);
     }
   }
+}
+
+AIFirstChunkRecorder::AIFirstChunkRecorder(
+    AIMetrics::AISessionType session_type,
+    AISessionStartState start_state)
+    : session_type_(session_type),
+      start_state_(start_state),
+      start_time_(base::TimeTicks::Now()) {}
+
+AIFirstChunkRecorder::~AIFirstChunkRecorder() {
+  if (!did_record_) {
+    Emit(AISessionFirstChunkResult::kAbortedOrContextDestroyed);
+  }
+}
+
+void AIFirstChunkRecorder::RecordFirstChunkSuccess() {
+  Emit(AISessionFirstChunkResult::kSuccess);
+}
+
+void AIFirstChunkRecorder::RecordFailure(AISessionFirstChunkResult result) {
+  Emit(result);
+}
+
+void AIFirstChunkRecorder::RecordStreamingError(
+    mojom::blink::ModelStreamingResponseStatus status) {
+  Emit(MapStreamingStatusToFirstChunkResult(status));
+}
+
+void AIFirstChunkRecorder::Emit(AISessionFirstChunkResult result) {
+  if (did_record_) {
+    return;
+  }
+  did_record_ = true;
+  const std::string_view state_suffix = StartStateToMetricSuffix(start_state_);
+  if (state_suffix.empty()) {
+    return;
+  }
+  base::UmaHistogramEnumeration(
+      AIMetrics::GetAISessionFirstChunkResultMetricName(session_type_,
+                                                        state_suffix),
+      result);
+  if (result == AISessionFirstChunkResult::kSuccess) {
+    base::UmaHistogramMediumTimes(
+        AIMetrics::GetAISessionFirstChunkTimeMetricName(session_type_,
+                                                        state_suffix),
+        base::TimeTicks::Now() - start_time_);
+  }
+}
+
+AIFirstChunkTracker::AIFirstChunkTracker(AIMetrics::AISessionType session_type,
+                                         AISessionStartState start_state)
+    : session_type_(session_type), state_([start_state]() {
+        switch (start_state) {
+          case AISessionStartState::kAvailable:
+            return State::kPendingAvailable;
+          case AISessionStartState::kDownloadRequired:
+            return State::kPendingDownloadRequired;
+          case AISessionStartState::kUnknownOrUnavailable:
+            return State::kNotTracked;
+        }
+        NOTREACHED();
+      }()) {}
+
+std::unique_ptr<AIFirstChunkRecorder>
+AIFirstChunkTracker::ClaimFirstRequestRecorder() {
+  switch (state_) {
+    case State::kPendingAvailable:
+      state_ = State::kConsumed;
+      return std::make_unique<AIFirstChunkRecorder>(
+          session_type_, AISessionStartState::kAvailable);
+    case State::kPendingDownloadRequired:
+      state_ = State::kConsumed;
+      return std::make_unique<AIFirstChunkRecorder>(
+          session_type_, AISessionStartState::kDownloadRequired);
+    case State::kNotTracked:
+    case State::kConsumed:
+      return nullptr;
+  }
+  NOTREACHED();
 }
 
 }  // namespace blink
