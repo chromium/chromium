@@ -23,6 +23,8 @@ constexpr CGFloat kTabGroupLabelOffset = 1.5;
 constexpr CGFloat kLegacyTabGroupLabelOffset = 3.0;
 // The size of the button image.
 constexpr CGFloat kButtonImageSize = 23;
+// Size of the box inside the tab count symbol that the count fits in.
+constexpr CGFloat kTabCountLabelSize = 14;
 
 }  // namespace
 
@@ -77,12 +79,10 @@ constexpr CGFloat kButtonImageSize = 23;
     _tabCountLabel = [[UILabel alloc] init];
     _tabCountLabel.translatesAutoresizingMaskIntoConstraints = NO;
     _tabCountLabel.textColor = self.tintColor;
-    if (!IsGlassToolbarEnabled()) {
-      _tabCountLabel.adjustsFontSizeToFitWidth = YES;
-      _tabCountLabel.minimumScaleFactor = 0.1;
-      _tabCountLabel.baselineAdjustment = UIBaselineAdjustmentAlignCenters;
-      _tabCountLabel.textAlignment = NSTextAlignmentCenter;
-    }
+    _tabCountLabel.adjustsFontSizeToFitWidth = YES;
+    _tabCountLabel.minimumScaleFactor = 0.1;
+    _tabCountLabel.baselineAdjustment = UIBaselineAdjustmentAlignCenters;
+    _tabCountLabel.textAlignment = NSTextAlignmentCenter;
     [_tabGridContentView addSubview:_tabCountLabel];
 
     CGFloat labelOffset = IsGlassToolbarEnabled() ? kTabGroupLabelOffset
@@ -104,12 +104,11 @@ constexpr CGFloat kButtonImageSize = 23;
                          constant:labelOffset],
     ];
 
-    if (!IsGlassToolbarEnabled()) {
-      [NSLayoutConstraint activateConstraints:@[
-        [_tabCountLabel.widthAnchor constraintEqualToConstant:14],
-        [_tabCountLabel.heightAnchor constraintEqualToConstant:14],
-      ]];
-    }
+    [NSLayoutConstraint activateConstraints:@[
+      [_tabCountLabel.widthAnchor constraintEqualToConstant:kTabCountLabelSize],
+      [_tabCountLabel.heightAnchor
+          constraintEqualToConstant:kTabCountLabelSize],
+    ]];
 
     [_tabGridContentView bringSubviewToFront:_tabCountLabel];
     [self updateTabGridButtonAppearance];
@@ -124,8 +123,7 @@ constexpr CGFloat kButtonImageSize = 23;
     return;
   }
   _tabCount = tabCount;
-  CGFloat fontSize = IsGlassToolbarEnabled() ? kTabGridFontSize : 13;
-  _tabCountLabel.attributedText = TextForTabCount(tabCount, fontSize);
+  [self updateTabCountText];
   [self setAccessibilityValue:[NSString stringWithFormat:@"%lu", tabCount]];
 }
 
@@ -135,6 +133,17 @@ constexpr CGFloat kButtonImageSize = 23;
   }
   _inTabGroup = inTabGroup;
   [self updateTabGridButtonAppearance];
+}
+
+- (void)setTabCountFontSize:(CGFloat)tabCountFontSize {
+  if (_tabCountFontSize == tabCountFontSize) {
+    return;
+  }
+  _tabCountFontSize = tabCountFontSize;
+  // Like `-setTabCount:`, only show a count once one was set.
+  if (_tabCountLabel.attributedText) {
+    [self updateTabCountText];
+  }
 }
 
 - (NSString*)accessibilityLabel {
@@ -154,6 +163,16 @@ constexpr CGFloat kButtonImageSize = 23;
 }
 
 #pragma mark - Private
+
+// Shows `tabCount` in the custom font size if one was set, else the toolbar's.
+- (void)updateTabCountText {
+  CGFloat customFontSize = self.tabCountFontSize;
+  CGFloat fontSize = customFontSize > 0
+                         ? customFontSize
+                         : (IsGlassToolbarEnabled() ? kTabGridFontSize : 13);
+  _tabCountLabel.attributedText =
+      TextForTabCount(static_cast<int>(self.tabCount), fontSize);
+}
 
 - (void)updateTabGridButtonAppearance {
   if (IsGlassToolbarEnabled()) {

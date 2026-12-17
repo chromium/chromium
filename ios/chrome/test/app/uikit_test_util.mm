@@ -106,4 +106,17 @@ UIAction* FindActionWithId(UIMenu* menu,
       expect_uniqueness, location);
 }
 
+bool IsSameDynamicColor(UIColor* color, UIColor* expected) {
+  for (UIUserInterfaceStyle style :
+       {UIUserInterfaceStyleLight, UIUserInterfaceStyleDark}) {
+    UITraitCollection* traits =
+        [UITraitCollection traitCollectionWithUserInterfaceStyle:style];
+    if (![[color resolvedColorWithTraitCollection:traits]
+            isEqual:[expected resolvedColorWithTraitCollection:traits]]) {
+      return false;
+    }
+  }
+  return true;
+}
+
 }  // namespace chrome_test_util

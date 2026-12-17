@@ -17,8 +17,16 @@
 // Handler for Gemini commands.
 @property(nonatomic, weak) id<GeminiCommands> geminiHandler;
 
-// Initializer for this factory in `incognito`.
-- (instancetype)initWithIncognito:(BOOL)incognito NS_DESIGNATED_INITIALIZER;
+// Initializer for this factory in `incognito`, making buttons with symbols of
+// `symbolPointSize` (except `-makeTabGridButton`, which keeps
+// `ToolbarTabGridBadgeButton`'s fixed 23pt/24pt symbol size).
+- (instancetype)initWithIncognito:(BOOL)incognito
+                  symbolPointSize:(CGFloat)symbolPointSize
+    NS_DESIGNATED_INITIALIZER;
+
+// Initializer for this factory in `incognito`, making buttons with the
+// toolbar's symbol size.
+- (instancetype)initWithIncognito:(BOOL)incognito;
 - (instancetype)init NS_UNAVAILABLE;
 
 // Creates a back button.

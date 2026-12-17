@@ -23,13 +23,21 @@ constexpr CGFloat kSymbolPointSize = 23.0;
 
 @implementation ToolbarButtonFactory {
   BOOL _incognito;
+  // Point size of the symbols of the buttons it makes.
+  CGFloat _symbolPointSize;
+}
+
+- (instancetype)initWithIncognito:(BOOL)incognito
+                  symbolPointSize:(CGFloat)symbolPointSize {
+  if ((self = [super init])) {
+    _incognito = incognito;
+    _symbolPointSize = symbolPointSize;
+  }
+  return self;
 }
 
 - (instancetype)initWithIncognito:(BOOL)incognito {
-  if ((self = [super init])) {
-    _incognito = incognito;
-  }
-  return self;
+  return [self initWithIncognito:incognito symbolPointSize:kSymbolPointSize];
 }
 
 - (ToolbarButton*)makeBackButton {
@@ -69,9 +77,10 @@ constexpr CGFloat kSymbolPointSize = 23.0;
 }
 
 - (ToolbarButton*)makeShareButton {
+  CGFloat pointSize = _symbolPointSize;
   // Shift the button up 2px by adding 4px of padding at the bottom.
   UIImage* (^imageLoader)(void) = ^UIImage* {
-    UIImage* image = SymbolWithPointSize(SymbolShare, kSymbolPointSize);
+    UIImage* image = SymbolWithPointSize(SymbolShare, pointSize);
     CGSize newSize = CGSizeMake(image.size.width, image.size.height + 4);
 
     UIGraphicsImageRendererFormat* format =
@@ -152,9 +161,10 @@ constexpr CGFloat kSymbolPointSize = 23.0;
 
 // Returns a toolbar button with the given symbol.
 - (ToolbarButton*)toolbarButtonForSymbol:(Symbol)symbol {
+  CGFloat pointSize = _symbolPointSize;
   ToolbarButton* button = [[ToolbarButton alloc]
       initWithImageLoader:^UIImage* {
-        return SymbolWithPointSize(symbol, kSymbolPointSize);
+        return SymbolWithPointSize(symbol, pointSize);
       }
                 incognito:_incognito];
   button.geminiHandler = self.geminiHandler;

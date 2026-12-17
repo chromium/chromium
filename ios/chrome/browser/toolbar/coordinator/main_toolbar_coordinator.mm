@@ -47,6 +47,7 @@
 #import "ios/chrome/browser/shared/public/commands/text_zoom_commands.h"
 #import "ios/chrome/browser/shared/public/commands/toolbar_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/chrome/browser/shared/ui/elements/vertical_sidebar_button_style.h"
 #import "ios/chrome/browser/shared/ui/elements/vertical_sidebar_view.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
@@ -799,7 +800,9 @@ UIImage* PadImageWithEdgeStretching(UIImage* snapshot,
                                          topPosition:topPosition];
   toolbarViewController.layoutGuideCenter =
       LayoutGuideCenterForBrowser(browser);
-  toolbarViewController.buttonFactory = [self createToolbarButtonFactory];
+  toolbarViewController.buttonFactory =
+      [self configuredToolbarButtonFactory:[[ToolbarButtonFactory alloc]
+                                               initWithIncognito:incognito]];
   toolbarViewController.buttonActions = _toolbarButtonActions;
   toolbarViewController.mutator = mediator;
   toolbarViewController.browserCoordinatorHandler =
@@ -896,14 +899,11 @@ UIImage* PadImageWithEdgeStretching(UIImage* snapshot,
   _toolbarButtonsMediator.tabGridMenuConsumer = _toolbarButtonActions;
 }
 
-// Creates a factory for the buttons of the toolbars and of the vertical
-// sidebar. Outside incognito, the buttons hide the Gemini floaty while their
-// context menu shows.
-- (ToolbarButtonFactory*)createToolbarButtonFactory {
-  BOOL incognito = self.profile->IsOffTheRecord();
-  ToolbarButtonFactory* factory =
-      [[ToolbarButtonFactory alloc] initWithIncognito:incognito];
-  if (!incognito) {
+// Gives `factory` the Gemini handler outside incognito, so the buttons hide
+// the Gemini floaty while their context menu shows, and returns it.
+- (ToolbarButtonFactory*)configuredToolbarButtonFactory:
+    (ToolbarButtonFactory*)factory {
+  if (!self.profile->IsOffTheRecord()) {
     factory.geminiHandler = HandlerForProtocol(
         self.browser->GetCommandDispatcher(), GeminiCommands);
   }
@@ -913,9 +913,15 @@ UIImage* PadImageWithEdgeStretching(UIImage* snapshot,
 // Creates the vertical sidebar, with the shared buttons' actions.
 - (VerticalSidebarViewController*)createVerticalSidebarViewController {
   BOOL incognito = self.profile->IsOffTheRecord();
+  // The sidebar's buttons have the system vertical bar's symbol size.
+  ToolbarButtonFactory* factory =
+      [self configuredToolbarButtonFactory:
+                [[ToolbarButtonFactory alloc]
+                    initWithIncognito:incognito
+                      symbolPointSize:kVerticalSidebarSymbolPointSize]];
   VerticalSidebarViewController* sidebar =
       [[VerticalSidebarViewController alloc]
-          initWithButtonFactory:[self createToolbarButtonFactory]
+          initWithButtonFactory:factory
                         actions:_toolbarButtonActions
               layoutGuideCenter:LayoutGuideCenterForBrowser(self.browser)];
   if (incognito) {

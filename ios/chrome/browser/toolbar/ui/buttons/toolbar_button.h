@@ -38,6 +38,14 @@ using ToolbarButtonImageLoader = UIImage* (^)(void);
 // When true, shadow and background are removed from this button. Default NO.
 @property(nonatomic, assign) BOOL shadowAndBackgroundRemoved;
 
+// The color of the button's symbol while enabled. Defaults to nil, for the
+// toolbar's color.
+@property(nonatomic, strong) UIColor* symbolColor;
+
+// The color of the button's symbol while disabled. Defaults to nil, for a
+// translucent `symbolColor` (or toolbar's color).
+@property(nonatomic, strong) UIColor* disabledSymbolColor;
+
 // The string to be used for the accessibility label when the blue dot is
 // visible.
 @property(nonatomic, copy) NSString* blueDotAccessibilityLabel;

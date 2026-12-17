@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_vertical_sidebar_view_controller.h"
 
+#import "ios/chrome/browser/shared/ui/elements/vertical_sidebar_button_style.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_constants.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_paging.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_new_tab_button.h"
@@ -269,12 +270,24 @@ TEST_F(TabGridVerticalSidebarViewControllerTest,
   EXPECT_FALSE(label.isAccessibilityElement);
   EXPECT_EQ(NSTextAlignmentCenter, label.textAlignment);
   EXPECT_NSEQ(@"12", label.text);
-  UIColor* enabled_color = label.textColor;
+  ASSERT_GT(label.attributedText.length, 0u);
+  UIFont* font = [label.attributedText attribute:NSFontAttributeName
+                                         atIndex:0
+                                  effectiveRange:nullptr];
+  EXPECT_EQ(kVerticalSidebarTabCountFontSize, font.pointSize);
+  // The tab grid is always dark.
+  UITraitCollection* dark = [UITraitCollection
+      traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleDark];
+  EXPECT_NSEQ(
+      [VerticalSidebarSymbolColor() resolvedColorWithTraitCollection:dark],
+      [label.textColor resolvedColorWithTraitCollection:dark]);
 
   configuration.done_button_enabled = false;
   [view_controller_ applyConfiguration:configuration];
   [done_button updateConfiguration];
-  EXPECT_NSNE(enabled_color, label.textColor);
+  EXPECT_NSEQ([VerticalSidebarDisabledSymbolColor()
+                  resolvedColorWithTraitCollection:dark],
+              [label.textColor resolvedColorWithTraitCollection:dark]);
 }
 
 }  // namespace

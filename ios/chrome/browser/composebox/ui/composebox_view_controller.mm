@@ -16,6 +16,7 @@
 #import "ios/chrome/browser/omnibox/public/omnibox_constants.h"
 #import "ios/chrome/browser/omnibox/ui/popup/omnibox_popup_util.h"
 #import "ios/chrome/browser/shared/ui/elements/extended_touch_target_button.h"
+#import "ios/chrome/browser/shared/ui/elements/vertical_sidebar_button_style.h"
 #import "ios/chrome/browser/shared/ui/elements/vertical_sidebar_view.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
@@ -38,10 +39,6 @@ const CGFloat kInputPlateTopPadding = 4.0f;
 const CGFloat kMinInputPlateTopPadding = 8.0f;
 /// The size for the close button.
 const CGFloat kCloseButtonSize = 30.0f;
-/// The sizes of the vertical bar close button and its symbol, matching the
-/// vertical sidebar's buttons.
-const CGFloat kVerticalBarCloseButtonSize = 38.0f;
-const CGFloat kVerticalBarCloseSymbolPointSize = 22.0f;
 /// The amount of padding to add vertically to the incognito view content.
 const CGFloat kIncognitoVerticalPadding = 24.0f;
 /// The bottom margin between the composebox and the container.
@@ -771,26 +768,13 @@ UIImage* CloseButtonImage(UIColor* backgroundColor, BOOL highlighted) {
 
 // Returns the close button shown in the vertical sidebar.
 - (UIButton*)makeVerticalBarCloseButton {
-  UIButtonConfiguration* configuration =
-      [UIButtonConfiguration plainButtonConfiguration];
-  configuration.image =
-      SymbolWithPointSize(SymbolXMark, kVerticalBarCloseSymbolPointSize);
-  configuration.contentInsets = NSDirectionalEdgeInsetsZero;
-  // Like the vertical sidebar's enabled toolbar buttons.
-  configuration.baseForegroundColor = [UIColor colorNamed:kSolidBlackColor];
-  UIButton* button = [UIButton buttonWithConfiguration:configuration
-                                         primaryAction:nil];
-  button.translatesAutoresizingMaskIntoConstraints = NO;
+  UIButton* button = CreateVerticalSidebarButton(SymbolXMark);
   // Shares `_closeButton`'s identifier, as only one of them is ever visible.
   button.accessibilityIdentifier = kOmniboxCancelButtonAccessibilityIdentifier;
   button.accessibilityLabel = l10n_util::GetNSString(IDS_IOS_ICON_CLOSE);
   [button addTarget:self
                 action:@selector(closeButtonTapped)
       forControlEvents:UIControlEventTouchUpInside];
-  [NSLayoutConstraint activateConstraints:@[
-    [button.widthAnchor constraintEqualToConstant:kVerticalBarCloseButtonSize],
-    [button.heightAnchor constraintEqualToConstant:kVerticalBarCloseButtonSize],
-  ]];
   return button;
 }
 

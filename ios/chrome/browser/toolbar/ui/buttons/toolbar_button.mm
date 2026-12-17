@@ -256,6 +256,23 @@ UIColor* ActiveHighlightBackgroundColor() {
   [self updateHighlight];
 }
 
+- (void)setSymbolColor:(UIColor*)symbolColor {
+  if (_symbolColor == symbolColor || [_symbolColor isEqual:symbolColor]) {
+    return;
+  }
+  _symbolColor = symbolColor;
+  [self updateTintColor];
+}
+
+- (void)setDisabledSymbolColor:(UIColor*)disabledSymbolColor {
+  if (_disabledSymbolColor == disabledSymbolColor ||
+      [_disabledSymbolColor isEqual:disabledSymbolColor]) {
+    return;
+  }
+  _disabledSymbolColor = disabledSymbolColor;
+  [self updateTintColor];
+}
+
 #pragma mark - Private
 
 // Animates the visibility of `_activeHighlightView`.
@@ -312,9 +329,13 @@ UIColor* ActiveHighlightBackgroundColor() {
 
 // Updates the tint color based on the enabled state.
 - (void)updateTintColor {
-  self.tintColor = self.enabled ? NormalTintColor()
-                                : [NormalTintColor()
-                                      colorWithAlphaComponent:kDisabledOpacity];
+  if (self.enabled) {
+    self.tintColor = self.symbolColor ?: NormalTintColor();
+    return;
+  }
+  self.tintColor = self.disabledSymbolColor
+                       ?: [(self.symbolColor ?: NormalTintColor())
+                              colorWithAlphaComponent:kDisabledOpacity];
 }
 
 // Updates the mask on the background for the blue dot.

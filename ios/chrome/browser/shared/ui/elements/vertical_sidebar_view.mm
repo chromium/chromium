@@ -8,6 +8,7 @@
 #import "base/notreached.h"
 #import "ios/chrome/browser/shared/ui/elements/elements_constants.h"
 #import "ios/chrome/browser/shared/ui/elements/passthrough_stack_view.h"
+#import "ios/chrome/browser/shared/ui/elements/vertical_sidebar_button_style.h"
 #import "ios/chrome/browser/shared/ui/elements/vertical_sidebar_cell.h"
 #import "ios/chrome/browser/shared/ui/elements/vertical_sidebar_view+Testing.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
@@ -20,7 +21,7 @@ namespace {
 // a 52pt pitch, centered on the vertical status bar's axis.
 // TODO(crbug.com/585252907): Use system metrics if an API for them ships.
 constexpr CGFloat kPillWidth = 48;
-constexpr CGFloat kItemSize = 38;
+constexpr CGFloat kItemSize = kVerticalSidebarButtonSize;
 constexpr CGFloat kItemPitch = 52;
 constexpr CGFloat kPillPadding = 5;
 constexpr CGFloat kPillGap = 28;

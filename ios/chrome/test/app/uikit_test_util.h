@@ -173,6 +173,11 @@ UIAction* FindActionWithId(UIMenu* menu,
                            bool expect_uniqueness = true,
                            const base::Location& location = FROM_HERE);
 
+// Returns whether `color` and `expected` resolve to the same color in both
+// light and dark mode, e.g. to compare dynamic colors made separately. Returns
+// false if either argument is nil (including when both are nil).
+bool IsSameDynamicColor(UIColor* color, UIColor* expected);
+
 }  // namespace chrome_test_util
 
 #endif  // IOS_CHROME_TEST_APP_UIKIT_TEST_UTIL_H_

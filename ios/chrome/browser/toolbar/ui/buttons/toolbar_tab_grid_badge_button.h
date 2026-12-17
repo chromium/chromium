@@ -16,6 +16,9 @@
 // Sets whether the active tab is part of a group, updating the symbol layout.
 @property(nonatomic, assign) BOOL inTabGroup;
 
+// Font size of the tab count, instead of the toolbar's (0 uses the default).
+@property(nonatomic, assign) CGFloat tabCountFontSize;
+
 @end
 
 #endif  // IOS_CHROME_BROWSER_TOOLBAR_UI_BUTTONS_TOOLBAR_TAB_GRID_BADGE_BUTTON_H_

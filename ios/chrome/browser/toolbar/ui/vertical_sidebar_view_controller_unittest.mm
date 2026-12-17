@@ -8,16 +8,21 @@
 #import "base/test/scoped_feature_list.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/shared/public/commands/popup_menu_commands.h"
+#import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/chrome/browser/shared/ui/elements/vertical_sidebar_button_style.h"
 #import "ios/chrome/browser/shared/ui/elements/vertical_sidebar_view.h"
+#import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/browser/shared/ui/util/disabled_buttons_tap_gesture_recognizer.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/browser/toolbar/ui/buttons/toolbar_button.h"
 #import "ios/chrome/browser/toolbar/ui/buttons/toolbar_button_actions.h"
 #import "ios/chrome/browser/toolbar/ui/buttons/toolbar_button_factory.h"
+#import "ios/chrome/browser/toolbar/ui/buttons/toolbar_button_visibility.h"
 #import "ios/chrome/browser/toolbar/ui/buttons/toolbar_tab_grid_badge_button.h"
 #import "ios/chrome/browser/toolbar/ui/toolbar_buttons_mutator.h"
 #import "ios/chrome/browser/toolbar/ui/toolbar_constants.h"
+#import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/app/uikit_test_util.h"
 #import "testing/gtest_mac.h"
@@ -45,9 +50,13 @@ class VerticalSidebarViewControllerTest : public PlatformTest {
     actions_.mutator = mutator_;
     actions_.popupMenuHandler = popup_menu_handler_;
     layout_guide_center_ = [[LayoutGuideCenter alloc] init];
+    // As MainToolbarCoordinator does, the sidebar gets its own factory, making
+    // buttons with the system vertical bar's symbol size.
+    ToolbarButtonFactory* factory = [[ToolbarButtonFactory alloc]
+        initWithIncognito:NO
+          symbolPointSize:kVerticalSidebarSymbolPointSize];
     view_controller_ = [[VerticalSidebarViewController alloc]
-        initWithButtonFactory:[[ToolbarButtonFactory alloc]
-                                  initWithIncognito:NO]
+        initWithButtonFactory:factory
                       actions:actions_
             layoutGuideCenter:layout_guide_center_];
   }
@@ -292,6 +301,91 @@ TEST_F(VerticalSidebarViewControllerTest,
 
   [view_controller_ setActorControlled:YES];
   EXPECT_FALSE(DisabledNavigationTapRecognizer());
+}
+
+// Tests that with `kGlassToolbar` disabled, the sidebar's buttons have the
+// sidebar's symbol colors, size and tab count font instead of the toolbar's,
+// while other toolbar buttons keep the toolbar's colors.
+TEST_F(VerticalSidebarViewControllerTest, ButtonsHaveSidebarSymbolStyle) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kGlassToolbar);
+  ShowInCompactHeightWindow();
+  ToolbarButton* back = Button(kToolbarBackButtonIdentifier);
+  ASSERT_TRUE(back);
+  [view_controller_ setCanGoBack:YES];
+  EXPECT_TRUE(chrome_test_util::IsSameDynamicColor(
+      back.tintColor, VerticalSidebarSymbolColor()));
+  [view_controller_ setCanGoBack:NO];
+  EXPECT_TRUE(chrome_test_util::IsSameDynamicColor(
+      back.tintColor, VerticalSidebarDisabledSymbolColor()));
+
+  // A toolbar button, not set up by the sidebar, shown in the same window.
+  ToolbarButton* toolbar_back =
+      [[[ToolbarButtonFactory alloc] initWithIncognito:NO] makeBackButton];
+  toolbar_back.hidden = NO;
+  toolbar_back.visibilityMask = ToolbarButtonVisibility::kAlways;
+  [window_ addSubview:toolbar_back];
+  EXPECT_TRUE(chrome_test_util::IsSameDynamicColor(
+      toolbar_back.tintColor, [UIColor colorNamed:kToolbarButtonColor]));
+  ASSERT_TRUE(back.currentImage);
+  EXPECT_TRUE(CGSizeEqualToSize(
+      SymbolWithPointSize(SymbolBack, kVerticalSidebarSymbolPointSize).size,
+      back.currentImage.size));
+
+  // The tab count, in the sidebar's font and symbol color.
+  [view_controller_ updateTabCount:3];
+  UILabel* tab_count = chrome_test_util::FindViewByClass<UILabel>(
+      Button(kToolbarTabGridButtonIdentifier));
+  ASSERT_TRUE(tab_count);
+  EXPECT_NSEQ(@"3", tab_count.text);
+  ASSERT_GT(tab_count.attributedText.length, 0u);
+  UIFont* font = [tab_count.attributedText attribute:NSFontAttributeName
+                                             atIndex:0
+                                      effectiveRange:nullptr];
+  EXPECT_EQ(kVerticalSidebarTabCountFontSize, font.pointSize);
+  EXPECT_TRUE(chrome_test_util::IsSameDynamicColor(
+      tab_count.textColor, VerticalSidebarSymbolColor()));
+}
+
+// Tests that with `kGlassToolbar` enabled, the sidebar still applies its symbol
+// colors, size, and 14pt tab count font, and bounds/fits the tab count label so
+// multi-digit counts don't overflow the badge square.
+TEST_F(VerticalSidebarViewControllerTest,
+       ButtonsHaveSidebarSymbolStyleWithGlassToolbar) {
+  base::test::ScopedFeatureList feature_list(kGlassToolbar);
+  ShowInCompactHeightWindow();
+  ToolbarButton* back = Button(kToolbarBackButtonIdentifier);
+  ASSERT_TRUE(back);
+  [view_controller_ setCanGoBack:YES];
+  EXPECT_TRUE(chrome_test_util::IsSameDynamicColor(
+      back.tintColor, VerticalSidebarSymbolColor()));
+  [view_controller_ setCanGoBack:NO];
+  EXPECT_TRUE(chrome_test_util::IsSameDynamicColor(
+      back.tintColor, VerticalSidebarDisabledSymbolColor()));
+  UIImage* back_image = back.currentImage;
+  ASSERT_TRUE(back_image);
+  EXPECT_TRUE(CGSizeEqualToSize(
+      SymbolWithPointSize(SymbolBack, kVerticalSidebarSymbolPointSize).size,
+      back_image.size));
+
+  [view_controller_ updateTabCount:12];
+  [window_ layoutIfNeeded];
+  UILabel* tab_count = chrome_test_util::FindViewByClass<UILabel>(
+      Button(kToolbarTabGridButtonIdentifier));
+  ASSERT_TRUE(tab_count);
+  EXPECT_NSEQ(@"12", tab_count.text);
+  NSAttributedString* attributed_text = tab_count.attributedText;
+  ASSERT_EQ(2u, attributed_text.length);
+  UIFont* font = [attributed_text attribute:NSFontAttributeName
+                                    atIndex:0
+                             effectiveRange:nullptr];
+  EXPECT_EQ(kVerticalSidebarTabCountFontSize, font.pointSize);
+  EXPECT_TRUE(chrome_test_util::IsSameDynamicColor(
+      tab_count.textColor, VerticalSidebarSymbolColor()));
+  EXPECT_TRUE(tab_count.adjustsFontSizeToFitWidth);
+  EXPECT_EQ(NSTextAlignmentCenter, tab_count.textAlignment);
+  EXPECT_EQ(UIBaselineAdjustmentAlignCenters, tab_count.baselineAdjustment);
+  EXPECT_TRUE(CGSizeEqualToSize(CGSizeMake(14, 14), tab_count.bounds.size));
 }
 
 // Tests that the buttons keep no shadow, the pills being their background, even
