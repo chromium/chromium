@@ -47,6 +47,7 @@
 #include "chrome/browser/download/download_ui_safe_browsing_util.h"
 #include "chrome/browser/download/insecure_download_blocking.h"
 #include "chrome/browser/download/save_package_file_picker.h"
+#include "chrome/browser/enterprise/connectors/analysis/content_analysis_info.h"
 #include "chrome/browser/enterprise/connectors/common.h"
 #include "chrome/browser/history/history_service_factory.h"
 #include "chrome/browser/platform_util.h"
@@ -2709,9 +2710,9 @@ void ChromeDownloadManagerDelegate::OnCheckDownloadAllowedComplete(
   std::move(check_download_allowed_cb).Run(allow);
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 void ChromeDownloadManagerDelegate::AttachExtraInfo(
     download::DownloadItem* item) {
+#if !BUILDFLAG(IS_ANDROID)
   content::WebContents* web_contents =
       content::DownloadItemUtils::GetWebContents(item);
   BrowserWindowInterface* browser =
@@ -2724,14 +2725,18 @@ void ChromeDownloadManagerDelegate::AttachExtraInfo(
     DownloadItemWebAppData::CreateAndAttachToItem(
         item, web_app::AppBrowserController::From(browser)->app_id());
   }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) && \
     BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   // Attach the extension that `CheckDownloadAllowed()` saved for this download.
   enterprise_connectors::ExtensionActorTracker::TagDownload(item);
 #endif
+
+  // Capture the Google account active in the tab now. The tab can show another
+  // page or account by the time the download is scanned or reported.
+  enterprise_connectors::DownloadContentAreaUserProvider::CaptureAccount(*item);
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_ANDROID)
 bool ChromeDownloadManagerDelegate::IsFromExternalApp(

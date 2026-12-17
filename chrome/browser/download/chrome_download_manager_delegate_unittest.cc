@@ -83,14 +83,20 @@
 #endif
 
 #if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
+#include "chrome/browser/enterprise/connectors/analysis/content_analysis_info.h"
 #include "chrome/browser/enterprise/connectors/common.h"
 #include "chrome/browser/enterprise/connectors/test/deep_scanning_test_utils.h"
 #include "chrome/browser/policy/dm_token_utils.h"
 #include "chrome/browser/safe_browsing/download_protection/download_protection_service.h"
 #include "chrome/browser/safe_browsing/download_protection/download_protection_util.h"
 #include "chrome/browser/safe_browsing/test_safe_browsing_service.h"
+#include "chrome/browser/signin/chrome_signin_client_factory.h"
+#include "chrome/browser/signin/chrome_signin_client_test_util.h"
+#include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
+#include "components/enterprise/connectors/core/features.h"
 #include "components/safe_browsing/core/common/proto/csd.pb.h"
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
+#include "services/network/test/test_url_loader_factory.h"
 #endif
 
 #if BUILDFLAG(ENABLE_PLUGINS)
@@ -559,7 +565,62 @@ void ChromeDownloadManagerDelegateTest::VerifyMixedContentExtensionOverride(
   EXPECT_EQ(insecure_download_status, target_info.insecure_download_status);
 }
 
+#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
+class ChromeDownloadManagerDelegateAccountCaptureTest
+    : public ChromeDownloadManagerDelegateTest {
+ public:
+  // Capturing the account asks the profile's `IdentityManager` for the
+  // accounts signed in on the web, which makes its sign-in client start a
+  // request. The client built here sends it to `test_url_loader_factory_`
+  // instead of the network.
+  TestingProfile::TestingFactories GetTestingFactories() const override {
+    return IdentityTestEnvironmentProfileAdaptor::
+        GetIdentityTestEnvironmentFactoriesWithAppendedFactories(
+            {TestingProfile::TestingFactory{
+                ChromeSigninClientFactory::GetInstance(),
+                base::BindRepeating(&BuildChromeSigninClientWithURLLoader,
+                                    &test_url_loader_factory_)}});
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_{
+      enterprise_connectors::kEnterpriseActiveAccountMetaTag};
+  // Mutable so that `GetTestingFactories()`, which is const, can hand it out.
+  mutable network::TestURLLoaderFactory test_url_loader_factory_;
+};
+#endif  // BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
+
 }  // namespace
+
+#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
+// The content area account is attached to a download when it is created.
+TEST_F(ChromeDownloadManagerDelegateAccountCaptureTest,
+       AttachExtraInfoCapturesAccount) {
+  enterprise_connectors::test::SetAnalysisConnector(
+      profile()->GetPrefs(), enterprise_connectors::FILE_DOWNLOADED,
+      R"({"service_provider": "google",
+          "enable": [{"url_list": ["*"], "tags": ["dlp"]}]})");
+
+  GURL tab_url("https://mail.google.com/mail/u/0/");
+  NavigateAndCommit(tab_url);
+  std::unique_ptr<download::MockDownloadItem> item =
+      CreateActiveDownloadItem(0);
+  ON_CALL(*item, GetTabUrl()).WillByDefault(ReturnRefOfCopy(tab_url));
+  ASSERT_EQ(
+      std::nullopt,
+      enterprise_connectors::DownloadContentAreaAccountData::GetCapturedEmail(
+          *item));
+
+  delegate()->AttachExtraInfo(item.get());
+
+  // No account is signed in on the web in this test, so what is captured is
+  // an empty email.
+  EXPECT_EQ(
+      std::optional<std::string>(""),
+      enterprise_connectors::DownloadContentAreaAccountData::GetCapturedEmail(
+          *item));
+}
+#endif  // BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
 
 TEST_F(ChromeDownloadManagerDelegateTest, LastSavePath) {
   GURL download_url("http://example.com/foo.txt");

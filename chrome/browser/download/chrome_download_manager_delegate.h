@@ -182,9 +182,8 @@ class ChromeDownloadManagerDelegate
   bool IsFromExternalApp(download::DownloadItem* item) override;
   bool ShouldOpenPdfInline() override;
   bool IsDownloadRestrictedByPolicy() override;
-#else
-  void AttachExtraInfo(download::DownloadItem* item) override;
 #endif  // BUILDFLAG(IS_ANDROID)
+  void AttachExtraInfo(download::DownloadItem* item) override;
   bool SupportsHistoryLoading() override;
 
   // Opens a download using the platform handler. DownloadItem::OpenDownload,

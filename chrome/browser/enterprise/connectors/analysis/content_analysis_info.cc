@@ -4,6 +4,7 @@
 
 #include "chrome/browser/enterprise/connectors/analysis/content_analysis_info.h"
 
+#include <memory>
 #include <utility>
 
 #include "base/check.h"
@@ -11,6 +12,7 @@
 #include "base/feature_list.h"
 #include "base/strings/string_number_conversions.h"
 #include "chrome/browser/enterprise/connectors/common.h"
+#include "chrome/browser/enterprise/connectors/connectors_service.h"
 #include "chrome/browser/enterprise/connectors/referrer_cache_utils.h"
 #include "chrome/browser/enterprise/connectors/reporting/event_initiator_utils.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
@@ -25,6 +27,7 @@
 #include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "content/public/browser/download_item_utils.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "net/base/url_util.h"
 #include "third_party/re2/src/re2/re2.h"
@@ -34,6 +37,23 @@
 #endif
 
 namespace enterprise_connectors {
+
+namespace {
+
+// Returns the referrer chain used to find the account of `download_item`. It
+// includes the URL of the download.
+google::protobuf::RepeatedPtrField<::safe_browsing::ReferrerChainEntry>
+GetDownloadReferrerChain(download::DownloadItem& download_item) {
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+  if (base::FeatureList::IsEnabled(safe_browsing::kEnhancedFieldsForSecOps)) {
+    return safe_browsing::GetOrIdentifyReferrerChainForEnterprise(
+        download_item);
+  }
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+  return {};
+}
+
+}  // namespace
 
 ContentAnalysisInfo::ContentAnalysisInfo() = default;
 
@@ -46,18 +66,20 @@ void ContentAnalysisInfo::InitializeRequest(
 }
 
 std::string ContentAnalysisInfo::GetContentAreaAccountEmail() const {
+  if (content_area_account_email_) {
+    return *content_area_account_email_;
+  }
+
   if (!CanRetrieveActiveUser(tab_url())) {
     return "";
   }
 
   if (base::FeatureList::IsEnabled(kEnterpriseActiveAccountMetaTag)) {
-    if (!content_area_account_email_) {
-      // An empty result is kept too. A later call that found an account would
-      // make a report name an account that the request didn't.
-      std::optional<UrlHeuristicAccount> account = GetUrlHeuristicAccount();
-      content_area_account_email_ =
-          account ? std::move(account->email) : std::string();
-    }
+    // An empty result is kept too. A later call that found an account would
+    // make a report name an account that the request didn't.
+    std::optional<UrlHeuristicAccount> account = GetUrlHeuristicAccount();
+    content_area_account_email_ =
+        account ? std::move(account->email) : std::string();
     return *content_area_account_email_;
   }
 
@@ -119,11 +141,16 @@ ContentAnalysisInfo::extension_initiator() const {
 }
 
 // static
-std::string ContentAreaUserProvider::GetUser(Profile* profile,
-                                             content::WebContents* web_contents,
-                                             const GURL& tab_url) {
+std::string ContentAreaUserProvider::GetUser(
+    Profile* profile,
+    content::WebContents* web_contents,
+    const GURL& tab_url,
+    std::optional<
+        google::protobuf::RepeatedPtrField<::safe_browsing::ReferrerChainEntry>>
+        referrer_chain) {
   return ContentAreaUserProvider(IdentityManagerFactory::GetForProfile(profile),
-                                 web_contents, tab_url)
+                                 web_contents, tab_url,
+                                 std::move(referrer_chain))
       .GetContentAreaAccountEmail();
 }
 
@@ -197,17 +224,36 @@ content::WebContents* ContentAreaUserProvider::web_contents() const {
 ContentAreaUserProvider::ContentAreaUserProvider(
     signin::IdentityManager* im,
     content::WebContents* web_contents,
-    const GURL& tab_url)
+    const GURL& tab_url,
+    std::optional<
+        google::protobuf::RepeatedPtrField<::safe_browsing::ReferrerChainEntry>>
+        referrer_chain)
     : im_(im),
       web_contents_(web_contents ? web_contents->GetWeakPtr() : nullptr),
       tab_url_(tab_url) {
-  if (web_contents) {
+  if (referrer_chain) {
+    referrer_chain_ = std::move(*referrer_chain);
+  } else if (web_contents) {
     referrer_chain_ =
         enterprise_connectors::GetReferrerChain(tab_url, *web_contents);
   }
 }
 
 ContentAreaUserProvider::~ContentAreaUserProvider() = default;
+
+// static
+std::optional<std::string> DownloadContentAreaAccountData::GetCapturedEmail(
+    const download::DownloadItem& item) {
+  const auto* data = static_cast<const DownloadContentAreaAccountData*>(
+      item.GetUserData(kKey));
+  return data ? std::make_optional(data->email) : std::nullopt;
+}
+
+DownloadContentAreaAccountData::DownloadContentAreaAccountData(
+    std::string email)
+    : email(std::move(email)) {}
+
+DownloadContentAreaAccountData::~DownloadContentAreaAccountData() = default;
 
 DownloadContentAreaUserProvider::DownloadContentAreaUserProvider(
     download::DownloadItem& download_item)
@@ -221,12 +267,11 @@ DownloadContentAreaUserProvider::DownloadContentAreaUserProvider(
                     &download_item)
                     ->GetWeakPtr()
               : nullptr) {
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-  if (base::FeatureList::IsEnabled(safe_browsing::kEnhancedFieldsForSecOps)) {
-    referrer_chain_ =
-        safe_browsing::GetOrIdentifyReferrerChainForEnterprise(download_item);
+  if (std::optional<std::string> captured_email =
+          DownloadContentAreaAccountData::GetCapturedEmail(download_item)) {
+    set_content_area_account_email(std::move(*captured_email));
   }
-#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+  referrer_chain_ = GetDownloadReferrerChain(download_item);
   frame_url_chain_ = enterprise_connectors::CollectFrameUrls(
       web_contents_.get(), enterprise_connectors::DeepScanAccessPoint::DOWNLOAD,
       std::make_optional(
@@ -235,6 +280,49 @@ DownloadContentAreaUserProvider::DownloadContentAreaUserProvider(
 }
 
 DownloadContentAreaUserProvider::~DownloadContentAreaUserProvider() = default;
+
+// static
+void DownloadContentAreaUserProvider::CaptureAccount(
+    download::DownloadItem& download_item) {
+  // The account of a page the download didn't start in is never captured:
+  // the frame it started in must be active and the tab still at its URL.
+  content::WebContents* tab =
+      content::DownloadItemUtils::GetWebContents(&download_item);
+  content::RenderFrameHost* frame =
+      content::DownloadItemUtils::GetRenderFrameHost(&download_item);
+  if (!base::FeatureList::IsEnabled(kEnterpriseActiveAccountMetaTag) || !tab ||
+      !frame || !frame->IsActive() ||
+      tab->GetLastCommittedURL().GetWithoutRef() !=
+          download_item.GetTabUrl().GetWithoutRef() ||
+      !CanRetrieveActiveUser(download_item.GetTabUrl()) ||
+      DownloadContentAreaAccountData::GetCapturedEmail(download_item)) {
+    return;
+  }
+
+  // The account is only used by download scans and reporting events, so
+  // profiles that have neither don't pay for computing it.
+  content::BrowserContext* browser_context =
+      content::DownloadItemUtils::GetBrowserContext(&download_item);
+  ConnectorsService* connectors_service =
+      ConnectorsServiceFactory::GetForBrowserContext(browser_context);
+  if (!connectors_service || (!connectors_service->IsConnectorEnabled(
+                                  AnalysisConnector::FILE_DOWNLOADED) &&
+                              !connectors_service->GetReportingSettings())) {
+    return;
+  }
+
+  // `ContentAreaUserProvider` only computes the account. A
+  // `DownloadContentAreaUserProvider` would also compute what reporting events
+  // need, and record histograms about it, for a download that may never be
+  // scanned or reported.
+  download_item.SetUserData(
+      DownloadContentAreaAccountData::kKey,
+      std::make_unique<DownloadContentAreaAccountData>(
+          ContentAreaUserProvider::GetUser(
+              Profile::FromBrowserContext(browser_context), tab,
+              download_item.GetTabUrl(),
+              GetDownloadReferrerChain(download_item))));
+}
 
 const GURL& DownloadContentAreaUserProvider::url() const {
   return url_;

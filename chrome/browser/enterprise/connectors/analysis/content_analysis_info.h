@@ -7,9 +7,11 @@
 
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/supports_user_data.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/enterprise/connectors/core/cloud_content_scanning/binary_upload_service.h"
 #include "components/enterprise/connectors/core/content_analysis_info_base.h"
@@ -48,11 +50,17 @@ class ContentAnalysisInfo : public ContentAnalysisInfoBase {
   // on the first call and the same value is returned for the lifetime of this
   // object, so that a scan and the events reported for it name the same
   // account even if the page or the signed-in accounts change in between.
+  // Returns the email given to `set_content_area_account_email()`, if any.
   std::string GetContentAreaAccountEmail() const override;
 
   // Defaults to `std::nullopt`.
   std::optional<::safe_browsing::ExtensionTelemetryReportRequest::ExtensionInfo>
   extension_initiator() const override;
+
+ protected:
+  void set_content_area_account_email(std::string email) {
+    content_area_account_email_ = std::move(email);
+  }
 
  private:
   // Infers the account from URLs and the Gaia cookie jar. Returns
@@ -61,7 +69,8 @@ class ContentAnalysisInfo : public ContentAnalysisInfoBase {
   std::optional<UrlHeuristicAccount> GetUrlHeuristicAccount() const;
 
   // The email returned by the first call of `GetContentAreaAccountEmail()`
-  // while `kEnterpriseActiveAccountMetaTag` is enabled.
+  // while `kEnterpriseActiveAccountMetaTag` is enabled, or the one given to
+  // `set_content_area_account_email()`.
   mutable std::optional<std::string> content_area_account_email_;
 };
 
@@ -71,9 +80,12 @@ class ContentAnalysisInfo : public ContentAnalysisInfoBase {
 // implemented.
 class ContentAreaUserProvider : public ContentAnalysisInfo {
  public:
-  static std::string GetUser(Profile* profile,
-                             content::WebContents* web_contents,
-                             const GURL& tab_url);
+  static std::string GetUser(
+      Profile* profile,
+      content::WebContents* web_contents,
+      const GURL& tab_url,
+      std::optional<google::protobuf::RepeatedPtrField<
+          ::safe_browsing::ReferrerChainEntry>> referrer_chain = std::nullopt);
   static std::string GetUser(const content::ClipboardEndpoint& endpoint);
 
   ~ContentAreaUserProvider() override;
@@ -97,13 +109,36 @@ class ContentAreaUserProvider : public ContentAnalysisInfo {
   explicit ContentAreaUserProvider(
       signin::IdentityManager* im,
       content::WebContents* web_contents,
-      const GURL& tab_url);
+      const GURL& tab_url,
+      std::optional<google::protobuf::RepeatedPtrField<
+          ::safe_browsing::ReferrerChainEntry>> referrer_chain = std::nullopt);
 
   raw_ptr<signin::IdentityManager> im_;
   base::WeakPtr<content::WebContents> web_contents_;
   raw_ref<const GURL> tab_url_;
   google::protobuf::RepeatedPtrField<::safe_browsing::ReferrerChainEntry>
       referrer_chain_;
+};
+
+// User data holding the email of the Google account that was active in the tab
+// when a download was created, attached to the `DownloadItem` by
+// `DownloadContentAreaUserProvider::CaptureAccount()`. A download is scanned
+// and reported after the tab may have moved to another page or account, so
+// code that needs the account later reads this value instead of the tab. It is
+// not persisted, so a download restored after a restart has none.
+struct DownloadContentAreaAccountData : public base::SupportsUserData::Data {
+  static constexpr char kKey[] =
+      "enterprise_connectors.download_content_area_account_key";
+
+  // Returns the email captured for `item`, which is empty if the tab had no
+  // active account, or `std::nullopt` if none was captured.
+  static std::optional<std::string> GetCapturedEmail(
+      const download::DownloadItem& item);
+
+  explicit DownloadContentAreaAccountData(std::string email);
+  ~DownloadContentAreaAccountData() override;
+
+  std::string email;
 };
 
 // Download-specific implementation of `ContentAnalysisInfo`. This is meant to
@@ -113,6 +148,20 @@ class DownloadContentAreaUserProvider : public ContentAnalysisInfo {
   explicit DownloadContentAreaUserProvider(
       download::DownloadItem& download_item);
   ~DownloadContentAreaUserProvider() override;
+
+  // Computes the content area account of `download_item` and attaches it to
+  // the item as `DownloadContentAreaAccountData`, which makes every
+  // `DownloadContentAreaUserProvider` created for the item afterwards return
+  // it. Must be called when the download is created, which includes pages
+  // saved with "Save page as".
+  //
+  // Does nothing unless `kEnterpriseActiveAccountMetaTag` is enabled, the tab
+  // and frame the download started in are known, the tab still shows the page
+  // the download started in and that page is a Google page, and the profile
+  // scans or reports downloads. Such a download has its account computed when
+  // it is read: nothing for a tab outside Google, and the account the URLs
+  // point at for a download restored after a restart.
+  static void CaptureAccount(download::DownloadItem& download_item);
 
   // ContentAnalysisInfo:
   const GURL& url() const override;
