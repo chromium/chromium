@@ -37,6 +37,7 @@
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_view.h"
+#include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "ui/accessibility/ax_mode.h"
 
 namespace blink {
@@ -158,6 +159,54 @@ class InspectorAccessibilityAgentTest : public PageTestBase {
     }
   }
 
+  std::unique_ptr<AXNodeArray> GetFullAXTree() {
+    std::unique_ptr<AXNodeArray> nodes;
+    EXPECT_TRUE(EnsureAgent()
+                    .getFullAXTree(std::nullopt, std::nullopt, &nodes)
+                    .IsSuccess());
+    EXPECT_TRUE(nodes);
+    return nodes;
+  }
+
+  // Returns the string value of `property_name` on the AXNode for
+  // `#element_id`, or a null `String` if the node or string property is absent.
+  String FindStringProperty(const AXNodeArray& nodes,
+                            const char* element_id,
+                            const StringView& property_name) {
+    Element* element = GetElementById(element_id);
+    if (!element) {
+      ADD_FAILURE() << "No Element for #" << element_id;
+      return String();
+    }
+    const int backend_node_id = IdentifiersFactory::IntIdForNode(element);
+    for (const std::unique_ptr<protocol::Accessibility::AXNode>& node : nodes) {
+      if (node->getBackendDOMNodeId(0) != backend_node_id) {
+        continue;
+      }
+      protocol::Array<protocol::Accessibility::AXProperty>* props =
+          node->getProperties(nullptr);
+      if (!props) {
+        return String();
+      }
+      for (const std::unique_ptr<protocol::Accessibility::AXProperty>& prop :
+           *props) {
+        if (prop->getName() != property_name) {
+          continue;
+        }
+        protocol::Accessibility::AXValue* ax_value = prop->getValue();
+        protocol::Value* raw_value =
+            ax_value ? ax_value->getValue(nullptr) : nullptr;
+        String property_value;
+        if (raw_value && raw_value->asString(&property_value)) {
+          return property_value;
+        }
+      }
+      return String();
+    }
+    ADD_FAILURE() << "No AXNode for #" << element_id;
+    return String();
+  }
+
   std::unique_ptr<AXNodeArray> QueryAXTree(
       std::optional<String> accessible_name,
       std::optional<String> role) {
@@ -238,10 +287,7 @@ class InspectorAccessibilityAgentMockTimeTest : public PageTestBase {
 // created by a one-shot request alive until GC finalizes the agent.
 TEST_F(InspectorAccessibilityAgentTest,
        DisableClearsContextCreatedWithoutEnable) {
-  std::unique_ptr<AXNodeArray> nodes;
-  ASSERT_TRUE(EnsureAgent()
-                  .getFullAXTree(std::nullopt, std::nullopt, &nodes)
-                  .IsSuccess());
+  ASSERT_TRUE(GetFullAXTree());
   ASSERT_TRUE(GetDocument().ExistingAXObjectCache());
 
   DisposeAgent();
@@ -258,10 +304,8 @@ TEST_F(InspectorAccessibilityAgentTest, DescriptionDoesNotRepeatName) {
     <details><summary id="summary">More info</summary>Hidden</details>
   )HTML");
 
-  std::unique_ptr<AXNodeArray> nodes;
-  ASSERT_TRUE(EnsureAgent()
-                  .getFullAXTree(std::nullopt, std::nullopt, &nodes)
-                  .IsSuccess());
+  std::unique_ptr<AXNodeArray> nodes = GetFullAXTree();
+  ASSERT_TRUE(nodes);
 
   // Returns the description of the AXNode for the element with `id`.
   auto description_of = [&](const char* id) -> std::string {
@@ -417,6 +461,35 @@ TEST_F(InspectorAccessibilityAgentTest,
   AXObject* ax_status = cache->Get(status);
   ASSERT_TRUE(ax_status);
   EXPECT_EQ(1u, cache->RetrieveAriaNotifications(ax_status).Size());
+}
+
+// String attributes decoded from `AXNodeData` must preserve non-ASCII UTF-8
+// rather than reinterpreting UTF-8 bytes as Latin-1.
+TEST_F(InspectorAccessibilityAgentTest, StringPropertiesDecodeUtf8) {
+  SetBodyInnerHTML(R"HTML(
+    <section id="rd" aria-label="Slide" aria-roledescription="caf&#233;">
+      Slide
+    </section>
+    <button id="ks" aria-keyshortcuts="Alt+&#233;">Shortcut</button>
+    <input id="spin" type="text" role="spinbutton" value="50&#176;C"
+           aria-label="Temp">
+    <div id="empty-slider" role="slider" aria-label="Empty"></div>
+  )HTML");
+
+  std::unique_ptr<AXNodeArray> nodes = GetFullAXTree();
+  ASSERT_TRUE(nodes);
+
+  EXPECT_EQ(String::FromUtf8("caf\xC3\xA9"),
+            FindStringProperty(*nodes, "rd", "roledescription"));
+  EXPECT_EQ(String::FromUtf8("Alt+\xC3\xA9"),
+            FindStringProperty(*nodes, "ks", "keyshortcuts"));
+  EXPECT_EQ(String::FromUtf8("50\xC2\xB0"
+                             "C"),
+            FindStringProperty(*nodes, "spin", "valuetext"));
+  const String empty_valuetext =
+      FindStringProperty(*nodes, "empty-slider", "valuetext");
+  EXPECT_FALSE(empty_valuetext.IsNull());
+  EXPECT_EQ("", empty_valuetext);
 }
 
 TEST_F(InspectorAccessibilityAgentMockTimeTest,
