@@ -7,8 +7,11 @@
 #import <algorithm>
 #import <cmath>
 #import <string>
+#import <string_view>
 #import <utility>
 
+#import "base/json/values_util.h"
+#import "base/numerics/safe_conversions.h"
 #import "base/strings/string_number_conversions.h"
 #import "base/values.h"
 #import "components/prefs/pref_service.h"
@@ -24,12 +27,127 @@ namespace {
 // floating-point overflow.
 constexpr size_t kMaxBackoffExponent = 20;
 
+// Tolerance for small backward wall-clock steps (e.g. routine NTP adjustments)
+// so recently recorded global timestamps and capped backoff end times are not
+// immediately dropped.
+constexpr base::TimeDelta kClockSkewTolerance = base::Minutes(5);
+
 // Keys used in the `prefs::kIOSContextualCueingVerticalUiState` dictionary.
 constexpr char kSwitchedToOmniboxKey[] = "switched_to_omnibox";
 constexpr char kConsecutiveMessageIgnoresKey[] = "consecutive_message_ignores";
 
+// Keys used in the `prefs::kIOSContextualCueingCapState` dictionary.
+constexpr char kGlobalShownTimestampsKey[] = "global_shown_timestamps";
+constexpr char kShownBackoffEndTimeKey[] = "shown_backoff_end_time";
+constexpr char kDismissBackoffEndTimeKey[] = "dismiss_backoff_end_time";
+constexpr char kClickBackoffEndTimeKey[] = "click_backoff_end_time";
+constexpr char kConsecutiveShownWithoutInteractionKey[] =
+    "consecutive_shown_without_interaction";
+constexpr char kConsecutiveDismissalsKey[] = "consecutive_dismissals";
+
 std::string CategoryKey(page_content_annotations::CategoryType category) {
   return base::NumberToString(static_cast<int>(category));
+}
+
+// Returns whether `duration` is a finite, strictly positive backoff duration.
+bool IsValidBackoffDuration(base::TimeDelta duration) {
+  return duration.is_positive() && !duration.is_inf();
+}
+
+// Computes `base_backoff * multiplier_base ^ consecutive_count` with the
+// exponent capped at `kMaxBackoffExponent`, clamped to `max_backoff`. Returns
+// zero when `base_backoff` or `max_backoff` is non-positive (matching desktop)
+// or infinite (to avoid permanent persisted lockouts), and treats negative or
+// non-finite multipliers as 0.0.
+base::TimeDelta ComputeExponentialBackoff(base::TimeDelta base_backoff,
+                                          double multiplier_base,
+                                          size_t consecutive_count,
+                                          base::TimeDelta max_backoff) {
+  if (!IsValidBackoffDuration(base_backoff) ||
+      !IsValidBackoffDuration(max_backoff)) {
+    return base::TimeDelta();
+  }
+  double clamped_base =
+      std::isfinite(multiplier_base) ? std::max(0.0, multiplier_base) : 0.0;
+  double multiplier =
+      std::pow(clamped_base, std::min(consecutive_count, kMaxBackoffExponent));
+  return std::min(base_backoff * multiplier, max_backoff);
+}
+
+// Returns `now + duration` when `duration` is valid and the resulting timestamp
+// is finite, or `std::nullopt` otherwise.
+std::optional<base::Time> ComputeBackoffEndTime(base::Time now,
+                                                base::TimeDelta duration) {
+  if (!IsValidBackoffDuration(duration)) {
+    return std::nullopt;
+  }
+  base::Time end_time = now + duration;
+  return end_time.is_inf() ? std::nullopt : std::optional<base::Time>(end_time);
+}
+
+// Returns whether `timestamp` is finite, non-null, and within `[now - duration,
+// now + kClockSkewTolerance]` for a non-negative `duration`.
+bool IsWithinWindow(base::Time timestamp,
+                    base::Time now,
+                    base::TimeDelta duration) {
+  return !timestamp.is_null() && !timestamp.is_inf() &&
+         !duration.is_negative() && timestamp <= now + kClockSkewTolerance &&
+         now - timestamp <= duration;
+}
+
+// Returns whether `end_time` is finite, strictly after `now`, and within
+// `max_duration + kClockSkewTolerance` of `now`, treating non-positive or
+// infinite `max_duration` as disabled. Far-future deadlines from larger
+// backward clock jumps are ignored.
+bool IsBackoffActive(std::optional<base::Time> end_time,
+                     base::Time now,
+                     base::TimeDelta max_duration) {
+  if (!IsValidBackoffDuration(max_duration) || !end_time ||
+      end_time->is_inf() || now >= *end_time) {
+    return false;
+  }
+  return *end_time - now <= max_duration + kClockSkewTolerance;
+}
+
+// Reads a persisted backoff end time from `dict`, returning `std::nullopt` if
+// the backoff is disabled or the stored timestamp is missing, invalid,
+// infinite, expired, or farther than `max_duration + kClockSkewTolerance` ahead
+// of `now`.
+std::optional<base::Time> LoadBackoffEndTime(const base::DictValue& dict,
+                                             std::string_view key,
+                                             base::Time now,
+                                             base::TimeDelta base_duration,
+                                             base::TimeDelta max_duration) {
+  if (!IsValidBackoffDuration(base_duration)) {
+    return std::nullopt;
+  }
+  std::optional<base::Time> end_time = base::ValueToTime(dict.Find(key));
+  return IsBackoffActive(end_time, now, max_duration) ? end_time : std::nullopt;
+}
+
+// Reads a non-negative integer counter from `dict`, returning 0 when missing or
+// negative.
+size_t LoadNonNegativeCount(const base::DictValue& dict, std::string_view key) {
+  return base::saturated_cast<size_t>(dict.FindInt(key).value_or(0));
+}
+
+// Resets `end_time` if it is no longer active relative to `now` and
+// `max_duration`.
+void ClearBackoffIfInactive(std::optional<base::Time>& end_time,
+                            base::Time now,
+                            base::TimeDelta max_duration) {
+  if (!IsBackoffActive(end_time, now, max_duration)) {
+    end_time.reset();
+  }
+}
+
+// Stores `end_time` under `key` in `dict` when present.
+void SetBackoffEndTimeIfPresent(base::DictValue& dict,
+                                std::string_view key,
+                                std::optional<base::Time> end_time) {
+  if (end_time.has_value()) {
+    dict.Set(key, base::TimeToValue(*end_time));
+  }
 }
 
 }  // namespace
@@ -45,8 +163,10 @@ ContextualCueingCapTrackerService::Config::Config()
       min_page_count_between_nudges(kMinPageCountBetweenNudges.Get()),
       min_time_between_nudges(kMinTimeBetweenNudges.Get()),
       ignore_backoff_multiplier_base(kIgnoreBackoffMultiplierBase.Get()),
+      max_ignore_backoff_time(kMaxIgnoreBackoffTime.Get()),
       base_dismiss_backoff_time(kBaseDismissBackoffTime.Get()),
       dismiss_backoff_multiplier_base(kDismissBackoffMultiplierBase.Get()),
+      max_dismiss_backoff_time(kMaxDismissBackoffTime.Get()),
       click_backoff_time(kClickBackoffTime.Get()),
       disable_frequency_capping_and_backoff(
           kDisableFrequencyCappingAndBackoff.Get() ||
@@ -85,9 +205,9 @@ ContextualCueingCapTrackerService::ContextualCueingCapTrackerService(
     Config config)
     : pref_service_(pref_service),
       config_(std::move(config)),
-      global_tracker_(config_.global_cap_count, config_.global_duration),
       origin_trackers_(config_.visited_origins_limit) {
   LoadVerticalUiStatesFromPrefs();
+  LoadCapStateFromPrefs();
 }
 
 ContextualCueingCapTrackerService::~ContextualCueingCapTrackerService() =
@@ -111,22 +231,24 @@ ContextualCueingDecision ContextualCueingCapTrackerService::CanShowNudge(
     return ContextualCueingDecision::kNotEnoughPageLoadsSinceLastCue;
   }
 
-  if (shown_backoff_end_time_ &&
-      base::TimeTicks::Now() < *shown_backoff_end_time_) {
+  const base::Time now = base::Time::Now();
+
+  if (IsBackoffActive(shown_backoff_end_time_, now,
+                      config_.max_ignore_backoff_time)) {
     return ContextualCueingDecision::kNotEnoughTimeSinceLastCue;
   }
 
-  if (dismiss_backoff_end_time_ &&
-      base::TimeTicks::Now() < *dismiss_backoff_end_time_) {
+  if (IsBackoffActive(dismiss_backoff_end_time_, now,
+                      config_.max_dismiss_backoff_time)) {
     return ContextualCueingDecision::kNotEnoughTimeSinceLastDismissal;
   }
 
-  if (click_backoff_end_time_ &&
-      base::TimeTicks::Now() < *click_backoff_end_time_) {
+  if (IsBackoffActive(click_backoff_end_time_, now,
+                      config_.click_backoff_time)) {
     return ContextualCueingDecision::kNotEnoughTimeSinceLastClick;
   }
 
-  if (!global_tracker_.CanShowNudge()) {
+  if (!CanShowGlobalNudge(now)) {
     return ContextualCueingDecision::kTooManyCuesShownToTheUser;
   }
 
@@ -181,18 +303,24 @@ void ContextualCueingCapTrackerService::RecordCueShown(
                                ? config_.min_page_count_between_nudges + 1
                                : 0;
 
+  const base::Time now = base::Time::Now();
+
   // Calculates exponential backoff for shown / ignored cues without
   // interaction.
-  double multiplier = std::pow(
-      config_.ignore_backoff_multiplier_base,
-      std::min(consecutive_shown_without_interaction_, kMaxBackoffExponent));
-  base::TimeDelta backoff = config_.min_time_between_nudges * multiplier;
-  shown_backoff_end_time_ = base::TimeTicks::Now() + backoff;
+  base::TimeDelta backoff = ComputeExponentialBackoff(
+      config_.min_time_between_nudges, config_.ignore_backoff_multiplier_base,
+      consecutive_shown_without_interaction_, config_.max_ignore_backoff_time);
+  shown_backoff_end_time_ = ComputeBackoffEndTime(now, backoff);
 
   consecutive_shown_without_interaction_++;
 
-  // Records global timestamp.
-  global_tracker_.CueingNudgeShown();
+  // Records global timestamp while preserving ascending order across small
+  // backward clock steps within `kClockSkewTolerance`.
+  PruneGlobalShownTimestamps(now);
+  auto insert_pos = std::upper_bound(global_shown_timestamps_.begin(),
+                                     global_shown_timestamps_.end(), now);
+  global_shown_timestamps_.insert(insert_pos, now);
+  TrimGlobalShownTimestamps();
 
   // Records per-origin timestamp.
   if (config_.visited_origins_limit > 0) {
@@ -229,6 +357,8 @@ void ContextualCueingCapTrackerService::RecordCueShown(
       SaveVerticalUiState(*category);
     }
   }
+
+  SaveCapStateToPrefs(now);
 }
 
 void ContextualCueingCapTrackerService::RecordCueDismissed(
@@ -254,11 +384,12 @@ void ContextualCueingCapTrackerService::RecordCueDismissed(
   consecutive_shown_without_interaction_ = 0;
 
   // Calculates exponential backoff for explicit dismissals.
-  double multiplier =
-      std::pow(config_.dismiss_backoff_multiplier_base,
-               std::min(consecutive_dismissals_, kMaxBackoffExponent));
-  base::TimeDelta backoff = config_.base_dismiss_backoff_time * multiplier;
-  dismiss_backoff_end_time_ = base::TimeTicks::Now() + backoff;
+  const base::Time now = base::Time::Now();
+  base::TimeDelta backoff = ComputeExponentialBackoff(
+      config_.base_dismiss_backoff_time,
+      config_.dismiss_backoff_multiplier_base, consecutive_dismissals_,
+      config_.max_dismiss_backoff_time);
+  dismiss_backoff_end_time_ = ComputeBackoffEndTime(now, backoff);
 
   consecutive_dismissals_++;
 
@@ -270,6 +401,8 @@ void ContextualCueingCapTrackerService::RecordCueDismissed(
     state.consecutive_message_ignores = 0;
     SaveVerticalUiState(*category);
   }
+
+  SaveCapStateToPrefs(now);
 }
 
 void ContextualCueingCapTrackerService::RecordCueClicked(
@@ -284,7 +417,9 @@ void ContextualCueingCapTrackerService::RecordCueClicked(
   consecutive_dismissals_ = 0;
   consecutive_shown_without_interaction_ = 0;
 
-  click_backoff_end_time_ = base::TimeTicks::Now() + config_.click_backoff_time;
+  const base::Time now = base::Time::Now();
+  click_backoff_end_time_ =
+      ComputeBackoffEndTime(now, config_.click_backoff_time);
 
   // Accepting a Message UI cue allows showing Message UI again next time for
   // that vertical and resets consecutive ignore count. Once switched to
@@ -298,6 +433,8 @@ void ContextualCueingCapTrackerService::RecordCueClicked(
       SaveVerticalUiState(*category);
     }
   }
+
+  SaveCapStateToPrefs(now);
 }
 
 void ContextualCueingCapTrackerService::RecordPageNavigation() {
@@ -307,10 +444,120 @@ void ContextualCueingCapTrackerService::RecordPageNavigation() {
   }
 }
 
-std::optional<base::TimeTicks>
+std::optional<base::Time>
 ContextualCueingCapTrackerService::GetMostRecentNudgeTime() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  return global_tracker_.GetMostRecentNudgeTime();
+  if (global_shown_timestamps_.empty()) {
+    return std::nullopt;
+  }
+  return global_shown_timestamps_.back();
+}
+
+bool ContextualCueingCapTrackerService::CanShowGlobalNudge(
+    base::Time now) const {
+  if (config_.global_cap_count == 0) {
+    return true;
+  }
+  size_t recent_count = 0;
+  for (base::Time timestamp : global_shown_timestamps_) {
+    if (IsWithinWindow(timestamp, now, config_.global_duration) &&
+        ++recent_count >= config_.global_cap_count) {
+      return false;
+    }
+  }
+  return true;
+}
+
+void ContextualCueingCapTrackerService::PruneGlobalShownTimestamps(
+    base::Time now) {
+  std::erase_if(global_shown_timestamps_, [this, now](base::Time timestamp) {
+    return !IsWithinWindow(timestamp, now, config_.global_duration);
+  });
+}
+
+void ContextualCueingCapTrackerService::TrimGlobalShownTimestamps() {
+  const size_t max_entries = std::max<size_t>(config_.global_cap_count, 1);
+  if (global_shown_timestamps_.size() > max_entries) {
+    global_shown_timestamps_.erase(
+        global_shown_timestamps_.begin(),
+        global_shown_timestamps_.end() -
+            base::checked_cast<std::ptrdiff_t>(max_entries));
+  }
+}
+
+void ContextualCueingCapTrackerService::LoadCapStateFromPrefs() {
+  // `pref_service_` may be null in tests using the `Config`-only constructors.
+  if (!pref_service_ ||
+      !pref_service_->FindPreference(prefs::kIOSContextualCueingCapState)) {
+    return;
+  }
+
+  const base::Time now = base::Time::Now();
+  const base::DictValue& dict =
+      pref_service_->GetDict(prefs::kIOSContextualCueingCapState);
+
+  if (const base::ListValue* timestamps =
+          dict.FindList(kGlobalShownTimestampsKey)) {
+    for (const base::Value& entry : *timestamps) {
+      std::optional<base::Time> timestamp = base::ValueToTime(entry);
+      if (!timestamp ||
+          !IsWithinWindow(*timestamp, now, config_.global_duration)) {
+        continue;
+      }
+      global_shown_timestamps_.push_back(*timestamp);
+    }
+    std::sort(global_shown_timestamps_.begin(), global_shown_timestamps_.end());
+    TrimGlobalShownTimestamps();
+  }
+
+  shown_backoff_end_time_ = LoadBackoffEndTime(
+      dict, kShownBackoffEndTimeKey, now, config_.min_time_between_nudges,
+      config_.max_ignore_backoff_time);
+  dismiss_backoff_end_time_ = LoadBackoffEndTime(
+      dict, kDismissBackoffEndTimeKey, now, config_.base_dismiss_backoff_time,
+      config_.max_dismiss_backoff_time);
+  click_backoff_end_time_ = LoadBackoffEndTime(dict, kClickBackoffEndTimeKey,
+                                               now, config_.click_backoff_time,
+                                               config_.click_backoff_time);
+
+  consecutive_shown_without_interaction_ =
+      LoadNonNegativeCount(dict, kConsecutiveShownWithoutInteractionKey);
+  consecutive_dismissals_ =
+      LoadNonNegativeCount(dict, kConsecutiveDismissalsKey);
+}
+
+void ContextualCueingCapTrackerService::SaveCapStateToPrefs(base::Time now) {
+  PruneGlobalShownTimestamps(now);
+  ClearBackoffIfInactive(shown_backoff_end_time_, now,
+                         config_.max_ignore_backoff_time);
+  ClearBackoffIfInactive(dismiss_backoff_end_time_, now,
+                         config_.max_dismiss_backoff_time);
+  ClearBackoffIfInactive(click_backoff_end_time_, now,
+                         config_.click_backoff_time);
+  if (config_.disable_frequency_capping_and_backoff || !pref_service_ ||
+      !pref_service_->FindPreference(prefs::kIOSContextualCueingCapState)) {
+    return;
+  }
+
+  base::ListValue timestamps;
+  timestamps.reserve(global_shown_timestamps_.size());
+  for (base::Time timestamp : global_shown_timestamps_) {
+    timestamps.Append(base::TimeToValue(timestamp));
+  }
+
+  base::DictValue dict;
+  dict.Set(kGlobalShownTimestampsKey, std::move(timestamps));
+  SetBackoffEndTimeIfPresent(dict, kShownBackoffEndTimeKey,
+                             shown_backoff_end_time_);
+  SetBackoffEndTimeIfPresent(dict, kDismissBackoffEndTimeKey,
+                             dismiss_backoff_end_time_);
+  SetBackoffEndTimeIfPresent(dict, kClickBackoffEndTimeKey,
+                             click_backoff_end_time_);
+  dict.Set(kConsecutiveShownWithoutInteractionKey,
+           base::saturated_cast<int>(consecutive_shown_without_interaction_));
+  dict.Set(kConsecutiveDismissalsKey,
+           base::saturated_cast<int>(consecutive_dismissals_));
+  pref_service_->SetDict(prefs::kIOSContextualCueingCapState, std::move(dict));
 }
 
 void ContextualCueingCapTrackerService::LoadVerticalUiStatesFromPrefs() {

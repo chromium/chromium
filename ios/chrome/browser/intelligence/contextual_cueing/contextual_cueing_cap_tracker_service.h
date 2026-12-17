@@ -7,6 +7,7 @@
 
 #include <cstddef>
 #include <optional>
+#include <vector>
 
 #import "base/containers/flat_map.h"
 #import "base/containers/lru_cache.h"
@@ -65,16 +66,25 @@ class ContextualCueingCapTrackerService : public KeyedService {
     size_t min_page_count_between_nudges;
 
     // Base backoff cooldown applied when a cue is shown / ignored without
-    // interaction, and exponential multiplier on subsequent ignores.
+    // interaction, exponential multiplier on subsequent ignores, and upper
+    // bound on the computed cooldown. Non-positive or infinite values for
+    // `min_time_between_nudges` or `max_ignore_backoff_time` disable ignore
+    // backoff.
     base::TimeDelta min_time_between_nudges;
     double ignore_backoff_multiplier_base;
+    base::TimeDelta max_ignore_backoff_time;
 
-    // Base backoff cooldown applied after user explicitly dismisses a cue, and
-    // exponential multiplier on subsequent dismissals.
+    // Base backoff cooldown applied after user explicitly dismisses a cue,
+    // exponential multiplier on subsequent dismissals, and upper bound on the
+    // computed cooldown. Non-positive values for `base_dismiss_backoff_time` or
+    // `max_dismiss_backoff_time` disable dismiss backoff (matching desktop);
+    // infinite values also disable it to avoid permanent persisted lockouts.
     base::TimeDelta base_dismiss_backoff_time;
     double dismiss_backoff_multiplier_base;
+    base::TimeDelta max_dismiss_backoff_time;
 
-    // Backoff cooldown applied after user accepts (clicks) a cue.
+    // Backoff cooldown applied after user accepts (clicks) a cue. Non-positive
+    // or infinite values disable click backoff.
     base::TimeDelta click_backoff_time;
 
     // Whether all frequency capping and cooldown backoff logic is completely
@@ -133,8 +143,10 @@ class ContextualCueingCapTrackerService : public KeyedService {
   // Notifies the tracker of a new page navigation to update page spacing.
   void RecordPageNavigation();
 
-  // Returns the timestamp of the most recent cue shown, if any.
-  std::optional<base::TimeTicks> GetMostRecentNudgeTime() const;
+  // Returns the timestamp of the most recent cue shown currently retained in
+  // memory, if any. Expired or future-skewed entries are dropped on reload and
+  // when recording cue events (shown, dismissed, or clicked).
+  std::optional<base::Time> GetMostRecentNudgeTime() const;
 
   const Config& config() const { return config_; }
 
@@ -148,6 +160,32 @@ class ContextualCueingCapTrackerService : public KeyedService {
     ContextualCueUiType last_shown_ui_type = ContextualCueUiType::kMessage;
   };
 
+  // Returns whether showing a cue at `now` is within the global frequency cap.
+  // Entries in the future beyond the clock-skew tolerance or older than
+  // `global_duration` are ignored.
+  bool CanShowGlobalNudge(base::Time now) const;
+
+  // Removes entries from `global_shown_timestamps_` that are in the future
+  // beyond the clock-skew tolerance relative to `now` or older than
+  // `global_duration`.
+  void PruneGlobalShownTimestamps(base::Time now);
+
+  // Trims the oldest entries from `global_shown_timestamps_` so its size does
+  // not exceed `max(config_.global_cap_count, 1)`, keeping the newest entry
+  // available for `GetMostRecentNudgeTime()` even when `global_cap_count` is 0.
+  void TrimGlobalShownTimestamps();
+
+  // Loads persisted global cap timestamps, backoff end times, and backoff
+  // counters from `pref_service_`, dropping expired, invalid, and clock-skewed
+  // entries without writing back to prefs.
+  void LoadCapStateFromPrefs();
+
+  // Prunes expired and clock-skewed cap state relative to `now`, then persists
+  // global cap timestamps, active backoff end times, and backoff counters to
+  // `pref_service_`. Skips writing to prefs when
+  // `config_.disable_frequency_capping_and_backoff` is true.
+  void SaveCapStateToPrefs(base::Time now);
+
   // Loads persisted per-vertical UI transition states from `pref_service_`.
   void LoadVerticalUiStatesFromPrefs();
 
@@ -157,10 +195,12 @@ class ContextualCueingCapTrackerService : public KeyedService {
   raw_ptr<PrefService> pref_service_ = nullptr;
   const Config config_;
 
-  // Global timestamp tracker.
-  NudgeCapTracker global_tracker_;
+  // Global cue-shown timestamps in ascending wall-clock order (persisted across
+  // restarts via `pref_service_`).
+  std::vector<base::Time> global_shown_timestamps_;
 
-  // Per-origin timestamp trackers.
+  // Per-origin timestamp trackers (in-memory only to avoid storing visited
+  // origins on disk).
   base::LRUCache<url::Origin, NudgeCapTracker> origin_trackers_;
 
   // Per-vertical UI surface transition state.
@@ -170,10 +210,11 @@ class ContextualCueingCapTrackerService : public KeyedService {
   // Remaining quiet page loads before another cue can be shown.
   size_t remaining_quiet_loads_ = 0;
 
-  // Timestamps marking the end of various backoff cooldowns.
-  std::optional<base::TimeTicks> shown_backoff_end_time_;
-  std::optional<base::TimeTicks> dismiss_backoff_end_time_;
-  std::optional<base::TimeTicks> click_backoff_end_time_;
+  // Wall-clock timestamps marking the end of various backoff cooldowns
+  // (persisted across restarts via `pref_service_`).
+  std::optional<base::Time> shown_backoff_end_time_;
+  std::optional<base::Time> dismiss_backoff_end_time_;
+  std::optional<base::Time> click_backoff_end_time_;
 
   // Number of consecutive dismissals and cues shown without interaction
   // (for exponential backoff).

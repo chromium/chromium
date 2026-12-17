@@ -4,17 +4,42 @@
 
 #import "ios/chrome/browser/intelligence/contextual_cueing/contextual_cueing_cap_tracker_service.h"
 
+#import <atomic>
+#import <cstdint>
+#import <limits>
+#import <memory>
+#import <string>
+#import <utility>
+
+#import "base/json/values_util.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/task_environment.h"
+#import "base/time/time_override.h"
+#import "base/values.h"
+#import "components/prefs/pref_service.h"
 #import "ios/chrome/browser/intelligence/contextual_cueing/contextual_cueing_cap_tracker_service_factory.h"
 #import "ios/chrome/browser/intelligence/contextual_cueing/features.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
+#import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 #import "url/gurl.h"
 
 namespace contextual_cueing {
+
+namespace {
+
+// Keys stored in `prefs::kIOSContextualCueingCapState`.
+constexpr char kGlobalShownTimestampsKey[] = "global_shown_timestamps";
+constexpr char kShownBackoffEndTimeKey[] = "shown_backoff_end_time";
+constexpr char kDismissBackoffEndTimeKey[] = "dismiss_backoff_end_time";
+constexpr char kClickBackoffEndTimeKey[] = "click_backoff_end_time";
+constexpr char kConsecutiveShownWithoutInteractionKey[] =
+    "consecutive_shown_without_interaction";
+constexpr char kConsecutiveDismissalsKey[] = "consecutive_dismissals";
+
+}  // namespace
 
 class ContextualCueingCapTrackerServiceTest : public PlatformTest {
  protected:
@@ -528,8 +553,10 @@ TEST_F(ContextualCueingCapTrackerServiceTest, FinchParamOverrides) {
           {kMinPageCountBetweenNudges.name, "3"},
           {kMinTimeBetweenNudges.name, "15m"},
           {kIgnoreBackoffMultiplierBase.name, "2.5"},
+          {kMaxIgnoreBackoffTime.name, "48h"},
           {kBaseDismissBackoffTime.name, "6h"},
           {kDismissBackoffMultiplierBase.name, "3.0"},
+          {kMaxDismissBackoffTime.name, "240h"},
           {kClickBackoffTime.name, "10m"},
           {kDisableFrequencyCappingAndBackoff.name, "false"},
           {kMaxConsecutiveMessageIgnores.name, "4"},
@@ -547,8 +574,10 @@ TEST_F(ContextualCueingCapTrackerServiceTest, FinchParamOverrides) {
   EXPECT_EQ(config.min_page_count_between_nudges, 3u);
   EXPECT_EQ(config.min_time_between_nudges, base::Minutes(15));
   EXPECT_DOUBLE_EQ(config.ignore_backoff_multiplier_base, 2.5);
+  EXPECT_EQ(config.max_ignore_backoff_time, base::Hours(48));
   EXPECT_EQ(config.base_dismiss_backoff_time, base::Hours(6));
   EXPECT_DOUBLE_EQ(config.dismiss_backoff_multiplier_base, 3.0);
+  EXPECT_EQ(config.max_dismiss_backoff_time, base::Hours(240));
   EXPECT_EQ(config.click_backoff_time, base::Minutes(10));
   EXPECT_FALSE(config.disable_frequency_capping_and_backoff);
   EXPECT_EQ(config.max_consecutive_message_ignores, 4u);
@@ -863,6 +892,418 @@ TEST_F(ContextualCueingCapTrackerServiceTest,
     EXPECT_EQ(service.GetCueUiTypeForCategory(kEdu),
               ContextualCueUiType::kOmniboxChip);
   }
+}
+
+namespace {
+
+using Service = ContextualCueingCapTrackerService;
+using Config = Service::Config;
+using Decision = ContextualCueingDecision;
+
+Config MakePersistenceConfig() {
+  Config config;
+  config.global_cap_count = 100;
+  config.origin_cap_count = 100;
+  config.min_page_count_between_nudges = 0;
+  config.min_time_between_nudges = base::TimeDelta();
+  return config;
+}
+
+void ExpectTimestampCount(const base::DictValue& state, size_t count) {
+  const base::ListValue* list = state.FindList(kGlobalShownTimestampsKey);
+  ASSERT_NE(list, nullptr);
+  EXPECT_EQ(list->size(), count);
+}
+
+}  // namespace
+
+class ContextualCueingCapTrackerPersistenceTest
+    : public ContextualCueingCapTrackerServiceTest {
+ protected:
+  PrefService* prefs() { return profile_->GetPrefs(); }
+  const base::DictValue& CapState() {
+    return prefs()->GetDict(prefs::kIOSContextualCueingCapState);
+  }
+  void ClearState() { prefs()->ClearPref(prefs::kIOSContextualCueingCapState); }
+  void Advance(base::TimeDelta d) { task_environment_.FastForwardBy(d); }
+  Decision CanShow(const Config& c, const GURL& u) {
+    return Service(prefs(), c).CanShowNudge(u);
+  }
+  Decision CanShow(const Config& c) { return CanShow(c, url_); }
+  void RecordAll(const Config& c) {
+    Service s(prefs(), c);
+    s.RecordCueDismissed(url_);
+    s.RecordCueShown(url_);
+    s.RecordCueClicked(url_);
+  }
+  void SeedBackoffs(base::Time t) {
+    base::DictValue d;
+    d.Set(kShownBackoffEndTimeKey, base::TimeToValue(t));
+    d.Set(kDismissBackoffEndTimeKey, base::TimeToValue(t));
+    d.Set(kClickBackoffEndTimeKey, base::TimeToValue(t));
+    prefs()->SetDict(prefs::kIOSContextualCueingCapState, std::move(d));
+  }
+
+  const GURL url_{"https://example.com"};
+  std::unique_ptr<TestProfileIOS> profile_ = TestProfileIOS::Builder().Build();
+};
+
+// Tests global cap persistence, expiry, and `global_cap_count == 0` trimming.
+TEST_F(ContextualCueingCapTrackerPersistenceTest, GlobalCapPersistsAndExpires) {
+  Config c = MakePersistenceConfig();
+  c.global_cap_count = 2;
+  c.global_duration = base::Hours(8);
+  Service(prefs(), c).RecordCueShown(url_);
+  Advance(base::Minutes(1));
+  const base::Time second = base::Time::Now();
+  Service(prefs(), c).RecordCueShown(url_);
+
+  EXPECT_EQ(Service(prefs(), c).GetMostRecentNudgeTime(), second);
+  EXPECT_EQ(CanShow(c), Decision::kTooManyCuesShownToTheUser);
+  Advance(base::Hours(7) + base::Minutes(59));
+  EXPECT_EQ(CanShow(c), Decision::kTooManyCuesShownToTheUser);
+  Advance(base::Microseconds(1));
+  EXPECT_EQ(CanShow(c), Decision::kSuccess);
+
+  // `global_cap_count == 0` retains only the newest entry without blocking.
+  ClearState();
+  c.global_cap_count = 0;
+  Service(prefs(), c).RecordCueShown(url_);
+  Advance(base::Minutes(1));
+  const base::Time latest = base::Time::Now();
+  Service(prefs(), c).RecordCueShown(url_);
+  ExpectTimestampCount(CapState(), 1u);
+  EXPECT_EQ(Service(prefs(), c).GetMostRecentNudgeTime(), latest);
+  EXPECT_EQ(CanShow(c), Decision::kSuccess);
+}
+
+// Tests backoff persistence, escalation, max caps, and `TimeDelta` saturation.
+TEST_F(ContextualCueingCapTrackerPersistenceTest,
+       BackoffsPersistEscalateAndRespectMaxCaps) {
+  // Ignore: 60m -> 120m (capped to 90m).
+  Config c = MakePersistenceConfig();
+  c.min_time_between_nudges = base::Minutes(60);
+  c.ignore_backoff_multiplier_base = 2.0;
+  c.max_ignore_backoff_time = base::Minutes(90);
+  Service(prefs(), c).RecordCueShown(url_);
+  Advance(base::Minutes(45));
+  EXPECT_EQ(CanShow(c), Decision::kNotEnoughTimeSinceLastCue);
+  Advance(base::Minutes(20));
+  Service(prefs(), c).RecordCueShown(url_);
+  Advance(base::Minutes(80));
+  EXPECT_EQ(CanShow(c), Decision::kNotEnoughTimeSinceLastCue);
+  Advance(base::Minutes(15));
+  EXPECT_EQ(CanShow(c), Decision::kSuccess);
+
+  // Dismiss: 24h -> 48h (capped to 36h).
+  ClearState();
+  c.min_time_between_nudges = base::TimeDelta();
+  c.base_dismiss_backoff_time = base::Hours(24);
+  c.dismiss_backoff_multiplier_base = 2.0;
+  c.max_dismiss_backoff_time = base::Hours(36);
+  Service(prefs(), c).RecordCueDismissed(url_);
+  Advance(base::Hours(20));
+  EXPECT_EQ(CanShow(c), Decision::kNotEnoughTimeSinceLastDismissal);
+  Advance(base::Hours(5));
+  Service(prefs(), c).RecordCueDismissed(url_);
+  Advance(base::Hours(30));
+  EXPECT_EQ(CanShow(c), Decision::kNotEnoughTimeSinceLastDismissal);
+  Advance(base::Hours(7));
+  EXPECT_EQ(CanShow(c), Decision::kSuccess);
+
+  // `24h * 3^17` saturates `TimeDelta`; finite cap stays active and finite.
+  ClearState();
+  c.dismiss_backoff_multiplier_base = 3.0;
+  c.max_dismiss_backoff_time = base::Days(32);
+  Service s(prefs(), c);
+  for (int i = 0; i < 20; ++i) {
+    s.RecordCueDismissed(url_);
+  }
+  EXPECT_EQ(base::ValueToTime(CapState().Find(kDismissBackoffEndTimeKey)),
+            base::Time::Now() + base::Days(32));
+  Advance(base::Days(31));
+  EXPECT_EQ(s.CanShowNudge(url_), Decision::kNotEnoughTimeSinceLastDismissal);
+  Advance(base::Days(1));
+  EXPECT_EQ(s.CanShowNudge(url_), Decision::kSuccess);
+
+  // `base > max` clamps immediately, and `double` overflow in `std::pow` clamps
+  // to `max_dismiss_backoff_time`.
+  ClearState();
+  c.base_dismiss_backoff_time = base::Hours(48);
+  c.dismiss_backoff_multiplier_base = 1e308;
+  c.max_dismiss_backoff_time = base::Hours(24);
+  Service overflow_service(prefs(), c);
+  overflow_service.RecordCueDismissed(url_);  // `base > max`.
+  EXPECT_EQ(base::ValueToTime(CapState().Find(kDismissBackoffEndTimeKey)),
+            base::Time::Now() + base::Hours(24));
+  overflow_service.RecordCueDismissed(url_);
+  overflow_service.RecordCueDismissed(url_);  // `1e308^2` overflows to `+inf`.
+  EXPECT_EQ(base::ValueToTime(CapState().Find(kDismissBackoffEndTimeKey)),
+            base::Time::Now() + base::Hours(24));
+}
+
+// Tests dismiss/click resets of persisted state and click backoff persistence.
+TEST_F(ContextualCueingCapTrackerPersistenceTest,
+       DismissAndClickResetPersistedBackoffsAndCounters) {
+  Config c = MakePersistenceConfig();
+  c.min_time_between_nudges = base::Minutes(60);
+  c.ignore_backoff_multiplier_base = 2.0;
+  c.base_dismiss_backoff_time = base::Hours(12);
+  c.dismiss_backoff_multiplier_base = 2.0;
+  c.click_backoff_time = base::Minutes(30);
+
+  Service s(prefs(), c);
+  s.RecordCueShown(url_);
+  Advance(base::Hours(25));
+  // Reuse `s` so the expired timestamp is pruned on save rather than on load.
+  s.RecordCueDismissed(url_);
+  EXPECT_FALSE(CapState().contains(kShownBackoffEndTimeKey));
+  EXPECT_EQ(CapState().FindInt(kConsecutiveShownWithoutInteractionKey), 0);
+  ExpectTimestampCount(CapState(), 0u);
+
+  Advance(base::Hours(12));
+  Service(prefs(), c).RecordCueShown(url_);
+  Advance(base::Minutes(60));  // Tier 0 (60m), not 120m.
+  EXPECT_EQ(CanShow(c), Decision::kSuccess);
+
+  // Dismissing while a persisted shown backoff is still active clears it.
+  Service(prefs(), c).RecordCueShown(url_);
+  ASSERT_TRUE(CapState().contains(kShownBackoffEndTimeKey));
+  Advance(base::Minutes(10));
+  Service(prefs(), c).RecordCueDismissed(url_);
+  EXPECT_FALSE(CapState().contains(kShownBackoffEndTimeKey));
+  EXPECT_EQ(CapState().FindInt(kConsecutiveShownWithoutInteractionKey), 0);
+
+  RecordAll(c);
+  EXPECT_FALSE(CapState().contains(kShownBackoffEndTimeKey));
+  EXPECT_FALSE(CapState().contains(kDismissBackoffEndTimeKey));
+  EXPECT_EQ(CapState().FindInt(kConsecutiveShownWithoutInteractionKey), 0);
+  EXPECT_EQ(CapState().FindInt(kConsecutiveDismissalsKey), 0);
+  Advance(base::Minutes(15));
+  EXPECT_EQ(CanShow(c), Decision::kNotEnoughTimeSinceLastClick);
+  Advance(base::Minutes(20));
+  EXPECT_EQ(CanShow(c), Decision::kSuccess);
+  Service(prefs(), c).RecordCueDismissed(url_);
+  Advance(base::Hours(12));  // Tier 0 (12h), not 24h.
+  EXPECT_EQ(CanShow(c), Decision::kSuccess);
+}
+
+// Tests that disabled (non-positive or infinite) durations drop persisted end
+// times on load and omit each key immediately when recording.
+TEST_F(ContextualCueingCapTrackerPersistenceTest,
+       DisabledBackoffsDropPersistedAndOmitOnSave) {
+  for (const auto& [base, max] :
+       {std::pair{base::TimeDelta(), base::Days(7)},
+        std::pair{-base::Hours(1), base::Days(7)},
+        std::pair{base::TimeDelta::Min(), base::Days(7)},
+        std::pair{base::TimeDelta::Max(), base::Days(7)},
+        std::pair{base::Hours(1), base::TimeDelta()},
+        std::pair{base::Hours(1), -base::Hours(1)},
+        std::pair{base::Hours(1), base::TimeDelta::Min()},
+        std::pair{base::Hours(1), base::TimeDelta::Max()}}) {
+    SeedBackoffs(base::Time::Now() + base::Hours(1));
+    Config c = MakePersistenceConfig();
+    c.min_time_between_nudges = c.base_dismiss_backoff_time = base;
+    c.max_ignore_backoff_time = c.max_dismiss_backoff_time = max;
+    c.click_backoff_time = (base.is_positive() && !base.is_inf()) ? max : base;
+
+    Service s(prefs(), c);
+    EXPECT_EQ(s.CanShowNudge(url_), Decision::kSuccess);
+    s.RecordCueShown(url_);
+    EXPECT_FALSE(CapState().contains(kShownBackoffEndTimeKey));
+    s.RecordCueDismissed(url_);
+    EXPECT_FALSE(CapState().contains(kDismissBackoffEndTimeKey));
+    s.RecordCueClicked(url_);
+    EXPECT_FALSE(CapState().contains(kClickBackoffEndTimeKey));
+  }
+}
+
+// Tests that negative, NaN, and infinite multiplier bases clamp to 0.0.
+TEST_F(ContextualCueingCapTrackerPersistenceTest,
+       InvalidMultiplierBasesClampedToZero) {
+  for (double bad : {-2.0, std::numeric_limits<double>::quiet_NaN(),
+                     std::numeric_limits<double>::infinity(),
+                     -std::numeric_limits<double>::infinity()}) {
+    ClearState();
+    Config c = MakePersistenceConfig();
+    c.min_time_between_nudges = base::Hours(1);
+    c.ignore_backoff_multiplier_base = bad;
+    Service s(prefs(), c);
+    s.RecordCueShown(url_);
+    EXPECT_EQ(s.CanShowNudge(url_), Decision::kNotEnoughTimeSinceLastCue);
+    Advance(base::Hours(1));
+    s.RecordCueShown(url_);
+    EXPECT_EQ(s.CanShowNudge(url_), Decision::kSuccess);
+    EXPECT_FALSE(CapState().contains(kShownBackoffEndTimeKey));
+  }
+}
+
+// Tests that invalid/skewed timestamps, unsorted entries, negative counters,
+// and far-future/infinite backoffs are sanitized on load without writing back.
+TEST_F(ContextualCueingCapTrackerPersistenceTest,
+       SkewedAndInvalidStateSanitizedOnLoadWithoutWritingPrefs) {
+  const base::Time now = base::Time::Now();
+  base::ListValue ts;
+  for (base::Time t :
+       {now - base::Hours(25), base::Time(), base::Time::Min(),
+        base::Time::Max(), now + base::Hours(1), now - base::Minutes(10),
+        now - base::Minutes(5), now - base::Minutes(20)}) {
+    ts.Append(base::TimeToValue(t));
+  }
+  ts.Append(base::Value("invalid_timestamp"));
+  base::DictValue seeded;
+  seeded.Set(kGlobalShownTimestampsKey, std::move(ts));
+  seeded.Set(kConsecutiveShownWithoutInteractionKey, -3);
+  seeded.Set(kConsecutiveDismissalsKey, -5);
+  const base::DictValue expected = seeded.Clone();
+  prefs()->SetDict(prefs::kIOSContextualCueingCapState, std::move(seeded));
+
+  Config c = MakePersistenceConfig();
+  c.global_cap_count = 2;
+  c.global_duration = base::Hours(24);
+  Service s(prefs(), c);
+  EXPECT_EQ(s.GetMostRecentNudgeTime(), now - base::Minutes(5));
+  EXPECT_EQ(s.CanShowNudge(url_), Decision::kTooManyCuesShownToTheUser);
+  EXPECT_EQ(CapState(), expected);
+  Advance(base::Hours(24) - base::Minutes(9));
+  EXPECT_EQ(s.CanShowNudge(url_), Decision::kSuccess);
+  s.RecordCueShown(url_);
+  EXPECT_EQ(CapState().FindInt(kConsecutiveShownWithoutInteractionKey), 1);
+  EXPECT_EQ(CapState().FindInt(kConsecutiveDismissalsKey), 0);
+
+  // Far-future/infinite backoffs are dropped even with positive durations.
+  Config bc = MakePersistenceConfig();
+  bc.min_time_between_nudges = bc.base_dismiss_backoff_time = base::Hours(1);
+  bc.max_ignore_backoff_time = base::Hours(2);
+  bc.max_dismiss_backoff_time = base::Hours(4);
+  bc.click_backoff_time = base::Hours(6);
+  const base::Time bnow = base::Time::Now();
+  for (base::Time bad : {bnow + base::Days(3650), base::Time::Max(),
+                         base::Time::Min(), base::Time()}) {
+    SeedBackoffs(bad);
+    const base::DictValue before = CapState().Clone();
+    EXPECT_EQ(CanShow(bc), Decision::kSuccess);
+    EXPECT_EQ(CapState(), before);
+  }
+  SeedBackoffs(bnow + base::Hours(1));
+  EXPECT_EQ(CanShow(bc), Decision::kNotEnoughTimeSinceLastCue);
+}
+
+// Tests that per-origin caps, quiet page loads, and disabled capping do not
+// write cap state to prefs.
+TEST_F(ContextualCueingCapTrackerPersistenceTest,
+       InMemoryStateAndDisabledCappingDoNotWritePrefs) {
+  Config c = MakePersistenceConfig();
+  c.origin_cap_count = 1;
+  c.min_page_count_between_nudges = 5;
+  {
+    Service s(prefs(), c);
+    s.RecordPageNavigation();
+    EXPECT_FALSE(prefs()->HasPrefPath(prefs::kIOSContextualCueingCapState));
+    s.RecordCueShown(GURL("https://example.com/item1"));
+    const base::DictValue before = CapState().Clone();
+    s.RecordPageNavigation();
+    EXPECT_EQ(CapState(), before);
+  }
+  const std::string dump = CapState().DebugString();
+  EXPECT_EQ(dump.find("example.com"), std::string::npos);
+  EXPECT_EQ(CanShow(c, GURL("https://example.com/item2")), Decision::kSuccess);
+
+  // Disabled capping neither creates the pref nor overwrites prior cap state.
+  ClearState();
+  Config disabled = MakePersistenceConfig();
+  disabled.disable_frequency_capping_and_backoff = true;
+  disabled.min_time_between_nudges = base::Hours(1);
+  RecordAll(disabled);
+  EXPECT_FALSE(prefs()->HasPrefPath(prefs::kIOSContextualCueingCapState));
+
+  Config enabled = MakePersistenceConfig();
+  enabled.min_time_between_nudges = base::Hours(1);
+  Service(prefs(), enabled).RecordCueShown(url_);
+  const base::DictValue prior = CapState().Clone();
+  RecordAll(disabled);
+  EXPECT_EQ(CapState(), prior);
+  EXPECT_EQ(CanShow(enabled), Decision::kNotEnoughTimeSinceLastCue);
+}
+
+using ContextualCueingCapTrackerClockSkewTest = PlatformTest;
+
+// Tests in-session backward clock jumps (unsupported by `MOCK_TIME`).
+TEST_F(ContextualCueingCapTrackerClockSkewTest, InSessionBackwardClockJump) {
+  static std::atomic<int64_t> now_us{0};
+  auto set_now = [](base::Time t) {
+    now_us.store(t.ToDeltaSinceWindowsEpoch().InMicroseconds(),
+                 std::memory_order_relaxed);
+  };
+  const base::Time t0 = base::Time::FromSecondsSinceUnixEpoch(1'700'000'000);
+  set_now(t0);
+  base::subtle::ScopedTimeClockOverrides time_override(
+      []() {
+        return base::Time::FromDeltaSinceWindowsEpoch(
+            base::Microseconds(now_us.load(std::memory_order_relaxed)));
+      },
+      nullptr, nullptr);
+  base::test::TaskEnvironment task_environment;
+  auto profile = TestProfileIOS::Builder().Build();
+  PrefService* prefs = profile->GetPrefs();
+  const GURL url("https://example.com");
+
+  Config c = MakePersistenceConfig();
+  c.global_cap_count = 2;
+  c.base_dismiss_backoff_time = base::Hours(24);
+  c.max_dismiss_backoff_time = base::Days(32);
+
+  Service s(prefs, c);
+  s.RecordCueShown(url);
+  set_now(t0 - base::Seconds(10));
+  // Within tolerance: both entries count and ascending order is preserved.
+  s.RecordCueShown(url);
+  EXPECT_EQ(s.GetMostRecentNudgeTime(), t0);
+  EXPECT_EQ(s.CanShowNudge(url), Decision::kTooManyCuesShownToTheUser);
+  set_now(t0 - base::Hours(1));
+  EXPECT_EQ(s.CanShowNudge(url), Decision::kSuccess);
+
+  set_now(t0);
+  s.RecordCueDismissed(url);    // End time: `t0 + 24h`.
+  set_now(t0 - base::Days(1));  // 48h <= 32d: stays active and persisted.
+  EXPECT_EQ(s.CanShowNudge(url), Decision::kNotEnoughTimeSinceLastDismissal);
+  s.RecordCueShown(url);
+  EXPECT_EQ(
+      base::ValueToTime(prefs->GetDict(prefs::kIOSContextualCueingCapState)
+                            .Find(kDismissBackoffEndTimeKey)),
+      t0 + base::Hours(24));
+
+  set_now(t0 - base::Days(40));  // 41d > 32d: dropped on save, no reactivation.
+  EXPECT_EQ(s.CanShowNudge(url), Decision::kSuccess);
+  s.RecordCueShown(url);
+  const base::DictValue& state =
+      prefs->GetDict(prefs::kIOSContextualCueingCapState);
+  EXPECT_FALSE(state.contains(kDismissBackoffEndTimeKey));
+  ExpectTimestampCount(state, 1u);
+
+  set_now(t0 - base::Days(31));
+  EXPECT_EQ(s.CanShowNudge(url), Decision::kSuccess);
+  EXPECT_EQ(Service(prefs, c).CanShowNudge(url), Decision::kSuccess);
+
+  // A small backward step within tolerance retains a capped click backoff;
+  // exceeding tolerance drops it on save.
+  c.click_backoff_time = base::Minutes(30);
+  set_now(t0);
+  Service click_service(prefs, c);
+  click_service.RecordCueClicked(url);
+  set_now(t0 - base::Seconds(10));
+  EXPECT_EQ(click_service.CanShowNudge(url),
+            Decision::kNotEnoughTimeSinceLastClick);
+  click_service.RecordCueShown(url);
+  EXPECT_EQ(
+      base::ValueToTime(prefs->GetDict(prefs::kIOSContextualCueingCapState)
+                            .Find(kClickBackoffEndTimeKey)),
+      t0 + base::Minutes(30));
+  set_now(t0 - base::Minutes(6));
+  EXPECT_EQ(click_service.CanShowNudge(url), Decision::kSuccess);
+  click_service.RecordCueShown(url);
+  EXPECT_FALSE(prefs->GetDict(prefs::kIOSContextualCueingCapState)
+                   .contains(kClickBackoffEndTimeKey));
 }
 
 }  // namespace contextual_cueing

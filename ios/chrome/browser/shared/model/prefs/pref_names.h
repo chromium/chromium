@@ -894,6 +894,11 @@ inline constexpr char kIOSGeminiAutoBrowseSetting[] =
 inline constexpr char kIOSContextualCueingVerticalUiState[] =
     "ios.contextual_cueing.vertical_ui_state";
 
+// A dictionary storing persisted global frequency cap timestamps, backoff
+// cooldown end times, and exponential backoff counters for contextual cueing.
+inline constexpr char kIOSContextualCueingCapState[] =
+    "ios.contextual_cueing.cap_state";
+
 // A boolean specifying whether the Gemini Live closed captioning setting is
 // enabled.
 inline constexpr char kIOSGeminiLiveClosedCaptioningSetting[] =
