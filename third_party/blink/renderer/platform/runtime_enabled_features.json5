@@ -4178,12 +4178,6 @@
       status: "stable",
     },
     {
-      // Kill switch for ignoring head start tags in the "in head noscript"
-      // insertion mode. https://crbug.com/40775952
-      name: "HTMLParserIgnoreHeadInNoscript",
-      status: "stable",
-    },
-    {
       // Feature flag for optimizing HTML parser yielding when the document is
       // render-blocked only on document parsing (e.g. <link rel="expect">).
       // https://crbug.com/40278624

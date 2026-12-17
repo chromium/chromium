@@ -1687,11 +1687,6 @@ void HTMLTreeBuilder::ProcessStartTag(AtomicHTMLToken* token) {
           return;
         }
         case HTMLTag::kHead:
-          if (!RuntimeEnabledFeatures::
-                  HTMLParserIgnoreHeadInNoscriptEnabled()) {
-            break;
-          }
-          [[fallthrough]];
         case HTMLTag::kNoscript:
           ParseError(token);
           return;
