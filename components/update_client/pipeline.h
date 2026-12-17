@@ -49,6 +49,7 @@ void MakePipeline(
     scoped_refptr<Configurator> config,
     base::RepeatingCallback<int64_t(const base::FilePath&)> get_available_space,
     bool is_foreground,
+    bool allow_updates_on_metered_connection,
     const std::string& session_id,
     scoped_refptr<CrxCache> crx_cache,
     crx_file::VerifierFormat crx_format,

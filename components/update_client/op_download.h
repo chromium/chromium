@@ -39,6 +39,7 @@ CancelCallback DownloadOperation(
     scoped_refptr<Configurator> config,
     const std::string& id,
     bool is_foreground,
+    bool allow_updates_on_metered_connection,
     const std::vector<GURL>& urls,
     int64_t size,
     const std::string& hash,

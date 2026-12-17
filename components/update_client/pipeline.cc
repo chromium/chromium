@@ -269,6 +269,7 @@ std::queue<Operation> MakeOperations(
     scoped_refptr<Configurator> config,
     base::RepeatingCallback<int64_t(const base::FilePath&)> get_available_space,
     bool is_foreground,
+    bool allow_updates_on_metered_connection,
     const std::string& session_id,
     scoped_refptr<CrxCache> crx_cache,
     crx_file::VerifierFormat crx_format,
@@ -311,9 +312,9 @@ std::queue<Operation> MakeOperations(
       ops.push(SkipIfCached(
           cache_check,
           base::BindOnce(&DownloadOperation, config, id, is_foreground,
-                         operation.urls, operation.size, operation.sha256_out,
-                         event_adder, state_tracker,
-                         download_progress_callback)));
+                         allow_updates_on_metered_connection, operation.urls,
+                         operation.size, operation.sha256_out, event_adder,
+                         state_tracker, download_progress_callback)));
     } else if (operation.type == "puff") {
       // expects: `previous` (hash object) and `out` (hash object)
       if (operation.sha256_previous.empty() || operation.sha256_out.empty()) {
@@ -393,6 +394,7 @@ void MakePipeline(
     scoped_refptr<Configurator> config,
     base::RepeatingCallback<int64_t(const base::FilePath&)> get_available_space,
     bool is_foreground,
+    bool allow_updates_on_metered_connection,
     const std::string& session_id,
     scoped_refptr<CrxCache> crx_cache,
     crx_file::VerifierFormat crx_format,
@@ -469,7 +471,8 @@ void MakePipeline(
     // previously-assembled pipeline.
     fallback = base::MakeRefCounted<Pipeline>(
         MakeOperations(
-            config, get_available_space, is_foreground, session_id, crx_cache,
+            config, get_available_space, is_foreground,
+            allow_updates_on_metered_connection, session_id, crx_cache,
             crx_format, id, pk_hash, install_data_index, installer,
             state_tracker,
             base::BindRepeating(

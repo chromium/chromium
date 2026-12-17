@@ -51,7 +51,8 @@ class CrxDownloaderFactoryChromium : public CrxDownloaderFactory {
   scoped_refptr<CrxDownloader> MakeCrxDownloader(
       const std::string& app_id,
       const std::string& prod_id,
-      bool background_download_enabled) const override;
+      bool background_download_enabled,
+      bool allow_updates_on_metered_connection) const override;
 
  private:
   ~CrxDownloaderFactoryChromium() override = default;
@@ -68,7 +69,8 @@ class CrxDownloaderFactoryChromium : public CrxDownloaderFactory {
 scoped_refptr<CrxDownloader> CrxDownloaderFactoryChromium::MakeCrxDownloader(
     const std::string& app_id,
     const std::string& prod_id,
-    bool background_download_enabled) const {
+    bool background_download_enabled,
+    bool /*allow_updates_on_metered_connection*/) const {
   scoped_refptr<CrxDownloader> url_fetcher_downloader =
       base::MakeRefCounted<UrlFetcherDownloader>(
           nullptr, network_fetcher_factory_, app_id, prod_id,

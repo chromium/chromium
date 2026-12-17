@@ -26,11 +26,16 @@ class CrxDownloaderFactory
   CrxDownloaderFactory& operator=(const CrxDownloaderFactory&) = delete;
 
   // Creates a downloader for `app_id` (the component/app being downloaded)
-  // using `prod_id` (the embedder product identifier).
+  // using `prod_id` (the embedder product identifier). If
+  // `background_download_enabled` is true, the downloader may use an OS
+  // background download service. If `allow_updates_on_metered_connection` is
+  // false, the downloader may avoid metered networks, but it can still
+  // download over one.
   virtual scoped_refptr<CrxDownloader> MakeCrxDownloader(
       const std::string& app_id,
       const std::string& prod_id,
-      bool background_download_enabled) const = 0;
+      bool background_download_enabled,
+      bool allow_updates_on_metered_connection) const = 0;
 
  protected:
   friend class base::RefCountedThreadSafe<CrxDownloaderFactory>;

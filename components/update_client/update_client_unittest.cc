@@ -187,8 +187,11 @@ class MockCrxStateChangeReceiver
 
 class MockCrxDownloaderFactory : public CrxDownloaderFactory {
  public:
-  explicit MockCrxDownloaderFactory(scoped_refptr<CrxDownloader> crx_downloader)
-      : crx_downloader_(crx_downloader) {}
+  explicit MockCrxDownloaderFactory(scoped_refptr<CrxDownloader> crx_downloader,
+                                    base::RepeatingCallback<void(bool)>
+                                        on_make_downloader = base::DoNothing())
+      : crx_downloader_(crx_downloader),
+        on_make_downloader_(std::move(on_make_downloader)) {}
 
  private:
   ~MockCrxDownloaderFactory() override = default;
@@ -197,11 +200,14 @@ class MockCrxDownloaderFactory : public CrxDownloaderFactory {
   scoped_refptr<CrxDownloader> MakeCrxDownloader(
       const std::string& /*app_id*/,
       const std::string& /*prod_id*/,
-      bool /*background_download_enabled*/) const override {
+      bool /*background_download_enabled*/,
+      bool allow_updates_on_metered_connection) const override {
+    on_make_downloader_.Run(allow_updates_on_metered_connection);
     return crx_downloader_;
   }
 
   scoped_refptr<CrxDownloader> crx_downloader_;
+  base::RepeatingCallback<void(bool)> on_make_downloader_;
 };
 
 // Mocks the completion callback.
@@ -3194,7 +3200,8 @@ TEST_F(UpdateClientTest, OneCrxInstall) {
           .app_id = "jebgalgnebhfojomionfpkfelancnnkf",
           .version = base::Version("0.0"),
           .name = "test_jebg",
-          .crx_format_requirement = crx_file::VerifierFormat::CRX3}});
+          .crx_format_requirement = crx_file::VerifierFormat::CRX3,
+          .allow_updates_on_metered_connection = false}});
     }
   };
 
@@ -3258,7 +3265,12 @@ TEST_F(UpdateClientTest, OneCrxInstall) {
     }
   };
 
-  SetMockCrxDownloader<MockCrxDownloader>();
+  std::optional<bool> recorded_allow_metered;
+  config()->SetCrxDownloaderFactory(
+      base::MakeRefCounted<MockCrxDownloaderFactory>(
+          base::MakeRefCounted<MockCrxDownloader>(),
+          base::BindLambdaForTesting(
+              [&](bool allow) { recorded_allow_metered = allow; })));
   scoped_refptr<UpdateClient> update_client =
       base::MakeRefCounted<UpdateClientImpl>(
           config(), base::MakeRefCounted<MockPingManager>(config()),
@@ -3317,6 +3329,8 @@ TEST_F(UpdateClientTest, OneCrxInstall) {
       base::BindRepeating(&MockCrxStateChangeReceiver::Receive, receiver),
       ExpectErrorThenQuit(runloop_, Error::NONE));
   runloop_.Run();
+
+  EXPECT_EQ(recorded_allow_metered, false);
 
   EXPECT_EQ(6u, items.size());
   EXPECT_EQ(ComponentState::kChecking, items[0].state);

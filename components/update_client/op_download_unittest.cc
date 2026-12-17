@@ -97,17 +97,23 @@ class FakeFactory : public CrxDownloaderFactory {
   FakeFactory(const base::FilePath& dest,
               std::vector<FakeDownloadStep> steps,
               std::string expected_app_id,
+              bool expected_allow_updates_on_metered_connection,
               std::optional<CancelMode>* cancelled_mode)
       : dest_(dest),
         steps_(std::move(steps)),
         expected_app_id_(std::move(expected_app_id)),
+        expected_allow_updates_on_metered_connection_(
+            expected_allow_updates_on_metered_connection),
         cancelled_mode_(cancelled_mode) {}
 
   scoped_refptr<CrxDownloader> MakeCrxDownloader(
       const std::string& app_id,
       const std::string& prod_id,
-      bool background_download_enabled) const override {
+      bool background_download_enabled,
+      bool allow_updates_on_metered_connection) const override {
     EXPECT_EQ(app_id, expected_app_id_);
+    EXPECT_EQ(allow_updates_on_metered_connection,
+              expected_allow_updates_on_metered_connection_);
     scoped_refptr<CrxDownloader> downloader;
     for (auto it = steps_.rbegin(); it != steps_.rend(); ++it) {
       downloader = base::MakeRefCounted<FakeDownloader>(
@@ -123,6 +129,7 @@ class FakeFactory : public CrxDownloaderFactory {
   const base::FilePath dest_;
   const std::vector<FakeDownloadStep> steps_;
   const std::string expected_app_id_;
+  const bool expected_allow_updates_on_metered_connection_;
   raw_ptr<std::optional<CancelMode>> cancelled_mode_;
 };
 
@@ -137,17 +144,21 @@ class OpDownloadTest : public testing::Test {
 
   scoped_refptr<TestConfigurator> MakeConfigurator(
       base::expected<std::string, int> result,
-      const CrxDownloader::DownloadMetrics& metrics) {
-    return MakeConfigurator({{result, metrics}});
+      const CrxDownloader::DownloadMetrics& metrics,
+      bool expected_allow_updates_on_metered_connection = true) {
+    return MakeConfigurator({{result, metrics}},
+                            expected_allow_updates_on_metered_connection);
   }
 
   scoped_refptr<TestConfigurator> MakeConfigurator(
-      std::vector<FakeDownloadStep> steps) {
+      std::vector<FakeDownloadStep> steps,
+      bool expected_allow_updates_on_metered_connection = true) {
     scoped_refptr<TestConfigurator> config =
         base::MakeRefCounted<TestConfigurator>(pref_.get());
     config->SetCrxDownloaderFactory(base::MakeRefCounted<FakeFactory>(
         temp_dir_.GetPath().Append(FILE_PATH_LITERAL("OpDownloadTest_File")),
-        std::move(steps), "appid", &cancelled_mode_));
+        std::move(steps), "appid", expected_allow_updates_on_metered_connection,
+        &cancelled_mode_));
     return config;
   }
 
@@ -171,11 +182,13 @@ class OpDownloadTest : public testing::Test {
 
   void Download(scoped_refptr<Configurator> config,
                 int64_t length,
-                const std::string& hash) {
-    DownloadOperation(config, "appid",
-                      /*is_foreground=*/false, {GURL("http://localhost:111")},
-                      length, hash, MakePingCallback(), base::DoNothing(),
-                      MakeProgressCallback(), {}, MakeDoneCallback());
+                const std::string& hash,
+                bool allow_updates_on_metered_connection = true) {
+    DownloadOperation(
+        config, "appid",
+        /*is_foreground=*/false, allow_updates_on_metered_connection,
+        {GURL("http://localhost:111")}, length, hash, MakePingCallback(),
+        base::DoNothing(), MakeProgressCallback(), {}, MakeDoneCallback());
     runloop_.Run();
   }
 
@@ -338,10 +351,11 @@ TEST_F(OpDownloadTest, DownloadCancelled) {
            .downloaded_bytes = 12,
            .total_bytes = 78,
            .download_time_ms = 90}),
-      "appid", /*is_foreground=*/false, {GURL("http://localhost:111")},
-      data.length(), base::HexEncode(crypto::hash::Sha256(data)),
-      MakePingCallback(), base::DoNothing(), MakeProgressCallback(), {},
-      MakeDoneCallback());
+      "appid", /*is_foreground=*/false,
+      /*allow_updates_on_metered_connection=*/true,
+      {GURL("http://localhost:111")}, data.length(),
+      base::HexEncode(crypto::hash::Sha256(data)), MakePingCallback(),
+      base::DoNothing(), MakeProgressCallback(), {}, MakeDoneCallback());
   std::move(cancel).Run(CancelMode::kKeepPartialDownload);
   runloop_.Run();
 
@@ -359,6 +373,23 @@ TEST_F(OpDownloadTest, DownloadCancelled) {
       "UpdateClient.CrxDownloader.UrlFetcher.FailureTime", 0);
   histograms.ExpectTotalCount("UpdateClient.CrxDownloader.FinalDownloader", 0);
   histograms.ExpectTotalCount("UpdateClient.DownloadTime2", 0);
+}
+
+TEST_F(OpDownloadTest, ForwardsAllowUpdatesOnMeteredConnectionFalse) {
+  const std::string data = "data";
+  Download(MakeConfigurator(
+               data,
+               {.url = GURL("http://test"),
+                .downloader =
+                    CrxDownloader::DownloadMetrics::Downloader::kUrlFetcher,
+                .error = 0,
+                .downloaded_bytes = 4,
+                .total_bytes = 4,
+                .download_time_ms = 10},
+               /*expected_allow_updates_on_metered_connection=*/false),
+           data.length(), base::HexEncode(crypto::hash::Sha256(data)),
+           /*allow_updates_on_metered_connection=*/false);
+  EXPECT_TRUE(outcome_.has_value());
 }
 
 }  // namespace update_client

@@ -151,6 +151,7 @@ CancelCallback DownloadOperation(
     scoped_refptr<Configurator> config,
     const std::string& id,
     bool is_foreground,
+    bool allow_updates_on_metered_connection,
     const std::vector<GURL>& urls,
     int64_t size,
     const std::string& hash,
@@ -167,7 +168,8 @@ CancelCallback DownloadOperation(
       config->GetCrxDownloaderFactory()->MakeCrxDownloader(
           id, config->GetProdId(),
           CanDoBackgroundDownload(is_foreground,
-                                  config->EnabledBackgroundDownloader(), size));
+                                  config->EnabledBackgroundDownloader(), size),
+          allow_updates_on_metered_connection);
   cancellation->OnCancel(crx_downloader->StartDownload(
       urls, hash,
       base::BindRepeating(

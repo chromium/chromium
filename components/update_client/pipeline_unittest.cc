@@ -135,13 +135,18 @@ class RecordingDownloader : public CrxDownloader {
 class RecordingDownloaderFactory : public CrxDownloaderFactory {
  public:
   explicit RecordingDownloaderFactory(
-      scoped_refptr<RecordingDownloader> downloader)
-      : downloader_(std::move(downloader)) {}
+      scoped_refptr<RecordingDownloader> downloader,
+      base::RepeatingCallback<void(bool)> on_make_downloader =
+          base::DoNothing())
+      : downloader_(std::move(downloader)),
+        on_make_downloader_(std::move(on_make_downloader)) {}
 
   scoped_refptr<CrxDownloader> MakeCrxDownloader(
       const std::string& /*app_id*/,
       const std::string& /*prod_id*/,
-      bool /*background_download_enabled*/) const override {
+      bool /*background_download_enabled*/,
+      bool allow_updates_on_metered_connection) const override {
+    on_make_downloader_.Run(allow_updates_on_metered_connection);
     return downloader_;
   }
 
@@ -149,6 +154,7 @@ class RecordingDownloaderFactory : public CrxDownloaderFactory {
   ~RecordingDownloaderFactory() override = default;
 
   scoped_refptr<RecordingDownloader> downloader_;
+  base::RepeatingCallback<void(bool)> on_make_downloader_;
 };
 
 // Fails every unzip and xz decode operation without touching the filesystem.
@@ -242,7 +248,8 @@ class FixedFileDownloaderFactory final : public CrxDownloaderFactory {
   scoped_refptr<CrxDownloader> MakeCrxDownloader(
       const std::string& /*app_id*/,
       const std::string& /*prod_id*/,
-      bool /*background_download_enabled*/) const override {
+      bool /*background_download_enabled*/,
+      bool /*allow_updates_on_metered_connection*/) const override {
     return base::MakeRefCounted<FixedFileDownloader>(root_dir_);
   }
 
@@ -370,7 +377,8 @@ class FileServingDownloaderFactory : public CrxDownloaderFactory {
   scoped_refptr<CrxDownloader> MakeCrxDownloader(
       const std::string& /*app_id*/,
       const std::string& /*prod_id*/,
-      bool /*background_download_enabled*/) const override {
+      bool /*background_download_enabled*/,
+      bool /*allow_updates_on_metered_connection*/) const override {
     return base::MakeRefCounted<FileServingDownloader>(
         temp_root_, url_to_test_file_, on_download_);
   }
@@ -476,7 +484,8 @@ class PipelineTest : public testing::Test {
       scoped_refptr<Configurator> config,
       scoped_refptr<CrxCache> crx_cache,
       const ProtocolParser::App& app,
-      bool is_foreground = false) {
+      bool is_foreground = false,
+      bool allow_updates_on_metered_connection = true) {
     base::test::TestFuture<
         base::expected<PipelineStartCallback, CategorizedError>>
         pipeline_future;
@@ -484,8 +493,9 @@ class PipelineTest : public testing::Test {
         std::move(config),
         base::BindRepeating(
             [](const base::FilePath&) -> int64_t { return 1 << 20; }),
-        is_foreground, "session_id", std::move(crx_cache),
-        crx_file::VerifierFormat::CRX3, "appid", std::vector<uint8_t>{},
+        is_foreground, allow_updates_on_metered_connection, "session_id",
+        std::move(crx_cache), crx_file::VerifierFormat::CRX3, "appid",
+        std::vector<uint8_t>{},
         /*install_data_index=*/"",
         base::MakeRefCounted<ReadOnlyTestInstaller>(temp_dir_.GetPath()),
         base::DoNothing(), base::DoNothing(), base::DoNothing(),
@@ -509,8 +519,9 @@ class PipelineTest : public testing::Test {
         config_, base::BindRepeating([](const base::FilePath&) -> int64_t {
           return 1 << 20;
         }),
-        /*is_foreground=*/true, "session_id", std::move(cache),
-        crx_file::VerifierFormat::CRX3, kIhfoAppId, base::ToVector(ihfo_hash),
+        /*is_foreground=*/true, /*allow_updates_on_metered_connection=*/true,
+        "session_id", std::move(cache), crx_file::VerifierFormat::CRX3,
+        kIhfoAppId, base::ToVector(ihfo_hash),
         /*install_data_index=*/"", std::move(installer), base::DoNothing(),
         base::BindLambdaForTesting([this](base::DictValue event) {
           events_.push_back(std::move(event));
@@ -757,7 +768,8 @@ TEST_F(PipelineTest, SpaceCheckUsesConfiguredDownloadCacheRoot) {
       base::expected<PipelineStartCallback, CategorizedError>>
       pipeline_future;
   MakePipeline(config_, get_available_space, /*is_foreground=*/false,
-               "session_id", base::MakeRefCounted<CrxCache>(std::nullopt),
+               /*allow_updates_on_metered_connection=*/true, "session_id",
+               base::MakeRefCounted<CrxCache>(std::nullopt),
                crx_file::VerifierFormat::CRX3, "appid", std::vector<uint8_t>{},
                /*install_data_index=*/"",
                base::MakeRefCounted<ReadOnlyTestInstaller>(temp_dir_.GetPath()),
@@ -829,7 +841,8 @@ TEST_F(PipelineTest, DiffPipelineSpaceCheckPreservesFullFallbackPartial) {
       base::expected<PipelineStartCallback, CategorizedError>>
       pipeline_future;
   MakePipeline(config_, get_available_space, /*is_foreground=*/false,
-               "session_id", base::MakeRefCounted<CrxCache>(std::nullopt),
+               /*allow_updates_on_metered_connection=*/true, "session_id",
+               base::MakeRefCounted<CrxCache>(std::nullopt),
                crx_file::VerifierFormat::CRX3, "appid", std::vector<uint8_t>{},
                /*install_data_index=*/"",
                base::MakeRefCounted<ReadOnlyTestInstaller>(temp_dir_.GetPath()),
@@ -898,7 +911,8 @@ TEST_F(PipelineTest, FullFallbackSpaceCheckReclaimsFailedDiffPartial) {
       base::expected<PipelineStartCallback, CategorizedError>>
       pipeline_future;
   MakePipeline(config_, get_available_space, /*is_foreground=*/false,
-               "session_id", base::MakeRefCounted<CrxCache>(std::nullopt),
+               /*allow_updates_on_metered_connection=*/true, "session_id",
+               base::MakeRefCounted<CrxCache>(std::nullopt),
                crx_file::VerifierFormat::CRX3, "appid", std::vector<uint8_t>{},
                /*install_data_index=*/"",
                base::MakeRefCounted<ReadOnlyTestInstaller>(temp_dir_.GetPath()),
@@ -1114,6 +1128,46 @@ TEST_F(PipelineTest, CorruptedCachedFileEvictedAndFallsBackToFull) {
   ASSERT_TRUE(cached.has_value());
   EXPECT_TRUE(
       base::ContentsEqual(GetTestFilePath(kIhfoV2CrxFileName), cached.value()));
+}
+
+TEST_F(PipelineTest, ForwardsAllowUpdatesOnMeteredConnection) {
+  for (const auto& [is_foreground, allow_metered] :
+       {std::pair{true, false}, std::pair{false, true}}) {
+    auto downloader = base::MakeRefCounted<RecordingDownloader>();
+    std::optional<bool> recorded_allow_metered;
+    config_->SetCrxDownloaderFactory(
+        base::MakeRefCounted<RecordingDownloaderFactory>(
+            downloader, base::BindLambdaForTesting([&](bool allow) {
+              recorded_allow_metered = allow;
+            })));
+
+    ProtocolParser::Pipeline pipeline;
+    pipeline.pipeline_id = "p1";
+    pipeline.operations = {
+        {.type = "download",
+         .sha256_out = kDummyPayloadSha256,
+         .size = 10,
+         .urls = {GURL("http://localhost/download/file.crx")}},
+        {.type = "crx3", .sha256_in = kDummyPayloadSha256},
+    };
+    ProtocolParser::App app;
+    app.status = "ok";
+    app.pipelines = {std::move(pipeline)};
+
+    auto start_callback =
+        BuildPipeline(config_, base::MakeRefCounted<CrxCache>(std::nullopt),
+                      app, is_foreground, allow_metered);
+    ASSERT_TRUE(start_callback.has_value());
+
+    base::test::TestFuture<CategorizedError> done;
+    CancelCallback cancel =
+        std::move(*start_callback)
+            .Run(done.GetCallback<const CategorizedError&>());
+    ASSERT_TRUE(base::test::RunUntil([&] { return downloader->started(); }));
+    EXPECT_EQ(recorded_allow_metered, allow_metered);
+    std::move(cancel).Run(CancelMode::kKeepPartialDownload);
+    ASSERT_TRUE(done.Wait());
+  }
 }
 
 }  // namespace update_client

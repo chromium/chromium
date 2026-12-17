@@ -153,8 +153,9 @@ void Component::SetUpdateCheckResult(std::optional<ProtocolParser::App> result,
     }
     MakePipeline(
         update_context_->config, update_context_->get_available_space,
-        update_context_->is_foreground, update_context_->session_id,
-        update_context_->config->GetCrxCache(),
+        update_context_->is_foreground,
+        crx_component_->allow_updates_on_metered_connection,
+        update_context_->session_id, update_context_->config->GetCrxCache(),
         crx_component_->crx_format_requirement, crx_component_->app_id,
         crx_component_->pk_hash, crx_component_->install_data_index,
         crx_component_->installer,

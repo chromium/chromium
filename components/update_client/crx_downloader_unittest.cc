@@ -242,7 +242,9 @@ void CrxDownloaderTest::SetUp() {
               test_shared_url_loader_factory_,
               base::BindRepeating([](const GURL& url) { return false; })),
           /*download_cache_root=*/std::nullopt)
-          ->MakeCrxDownloader("app_id", "CrxDownloaderTest", false);
+          ->MakeCrxDownloader("app_id", "CrxDownloaderTest",
+                              /*background_download_enabled=*/false,
+                              /*allow_updates_on_metered_connection=*/true);
 
   test_url_loader_factory_.SetInterceptor(base::BindLambdaForTesting(
       [&](const network::ResourceRequest& request) { interceptor_count_++; }));
