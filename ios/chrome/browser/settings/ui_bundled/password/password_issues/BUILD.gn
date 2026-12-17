@@ -12,6 +12,7 @@ source_set("password_issues") {
   deps = [
     ":password_issues_ui",
     "//base",
+    "//base/i18n:language_tag",
     "//components/application_locale_storage",
     "//components/google/core/common",
     "//components/password_manager/core/browser",

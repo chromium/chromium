@@ -7,6 +7,7 @@
 #import <memory>
 #import <utility>
 
+#import "base/i18n/language_tag.h"
 #import "base/memory/raw_ptr.h"
 #import "base/strings/string_number_conversions.h"
 #import "base/strings/sys_string_conversions.h"
@@ -334,13 +335,11 @@ NSInteger GetDismissedWarningsCount(
   NSString* headerText = l10n_util::GetNSString(headerTextID);
   CrURL* localizedHeaderURL =
       headerURL.has_value()
-          ? [[CrURL alloc]
-                initWithGURL:google_util::AppendGoogleLocaleParam(
-                                 headerURL.value(),
-                                 std::string(GetApplicationContext()
-                                                 ->GetApplicationLocaleStorage()
-                                                 ->GetTag()
-                                                 .tag_string()))]
+          ? [[CrURL alloc] initWithGURL:google_util::AppendGoogleLocaleParam(
+                                            headerURL.value(),
+                                            GetApplicationContext()
+                                                ->GetApplicationLocaleStorage()
+                                                ->GetTag())]
           : nil;
 
   [self.consumer setHeader:headerText URL:localizedHeaderURL];

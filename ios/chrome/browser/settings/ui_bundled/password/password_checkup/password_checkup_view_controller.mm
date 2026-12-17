@@ -7,6 +7,7 @@
 #import <optional>
 
 #import "base/apple/foundation_util.h"
+#import "base/i18n/language_tag.h"
 #import "base/metrics/user_metrics.h"
 #import "base/strings/string_number_conversions.h"
 #import "base/time/time.h"
@@ -416,10 +417,9 @@ NSString* NotificationsOptInItemText(BOOL enabled) {
           google_util::AppendGoogleLocaleParam(
               GURL(password_manager::
                        kPasswordManagerHelpCenterChangeUnsafePasswordsURL),
-              std::string(GetApplicationContext()
-                              ->GetApplicationLocaleStorage()
-                              ->GetTag()
-                              .tag_string()))];
+              GetApplicationContext()
+                  ->GetApplicationLocaleStorage()
+                  ->GetTag())];
   footerItem.urls = @[ footerURL ];
   return footerItem;
 }
