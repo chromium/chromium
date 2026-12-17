@@ -103,12 +103,6 @@
   }
   _viewController.delegate = self;
 
-  if ([self.baseViewController
-          conformsToProtocol:@protocol(OmniboxPopupPresenterDelegate)]) {
-    _viewController.proxiedPresenterDelegate =
-        static_cast<id<OmniboxPopupPresenterDelegate>>(self.baseViewController);
-  }
-
   UrlLoadingBrowserAgent* urlLoadingBrowserAgent =
       UrlLoadingBrowserAgent::FromBrowser(self.browser);
   id<BrowserCoordinatorCommands> browserCoordinatorHandler = HandlerForProtocol(
@@ -246,14 +240,10 @@
                    composeboxGeneralEvent:composebox_debugger::event::
                                               Composebox::kClosed]];
   [_debuggerCoordinator stop];
+  _debuggerCoordinator = nil;
 
   [_aimComposeboxCoordinator stop];
   _aimComposeboxCoordinator = nil;
-
-  if (experimental_flags::IsOmniboxDebuggingEnabled()) {
-    [_debuggerCoordinator stop];
-    _debuggerCoordinator = nil;
-  }
 
   [_navigationMediator disconnect];
   _navigationMediator = nil;

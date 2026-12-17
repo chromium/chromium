@@ -870,7 +870,6 @@ UIImage* CloseButtonImage(UIColor* backgroundColor, BOOL highlighted) {
 - (void)popupDidOpenForPresenter:(OmniboxPopupPresenter*)presenter {
   _incognitoView.hidden = YES;
   _omniboxPopupContainer.hidden = NO;
-  [self.proxiedPresenterDelegate popupDidOpenForPresenter:presenter];
 }
 
 - (void)popupDidCloseForPresenter:(OmniboxPopupPresenter*)presenter {
@@ -883,7 +882,6 @@ UIImage* CloseButtonImage(UIColor* backgroundColor, BOOL highlighted) {
     _omniboxPreferredContentHeight = 0;
     [self updatePreferredContentSize:_inputViewController];
   }
-  [self.proxiedPresenterDelegate popupDidCloseForPresenter:presenter];
 }
 
 #pragma mark - UIScrollViewDelegate

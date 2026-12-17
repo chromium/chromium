@@ -1239,7 +1239,7 @@ TEST_F(BrowserViewControllerVerticalSidebarTest,
 TEST_F(BrowserViewControllerVerticalSidebarTest,
        VerticalSidebarHiddenFromAccessibilityUnderOmniboxPopup) {
   SetVerticalBarColumnFrame(CGRectNull);
-  [bvc_ popupDidOpenForPresenter:nil];
+  bvc_.visibilityState = BrowserViewVisibilityState::kCoveredByOmniboxPopup;
 
   SetVerticalBarColumnFrame(kRightVerticalBarColumnFrame);
   UIView* sidebar =
@@ -1247,7 +1247,7 @@ TEST_F(BrowserViewControllerVerticalSidebarTest,
   ASSERT_NE(sidebar, nil);
   EXPECT_TRUE(sidebar.accessibilityElementsHidden);
 
-  [bvc_ popupDidCloseForPresenter:nil];
+  bvc_.visibilityState = BrowserViewVisibilityState::kVisible;
   EXPECT_FALSE(sidebar.accessibilityElementsHidden);
 }
 

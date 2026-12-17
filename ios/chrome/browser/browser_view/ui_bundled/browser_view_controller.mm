@@ -51,7 +51,6 @@
 #import "ios/chrome/browser/ntp/model/new_tab_page_util.h"
 #import "ios/chrome/browser/ntp/ui_bundled/logo_animation_controller.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_coordinator.h"
-#import "ios/chrome/browser/omnibox/public/omnibox_ui_features.h"
 #import "ios/chrome/browser/popup_menu/coordinator/popup_menu_coordinator.h"
 #import "ios/chrome/browser/reading_list/model/reading_list_browser_agent.h"
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_util.h"
@@ -500,7 +499,10 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
   if (self.active && !wasAppeared && [self appeared]) {
     [self invalidateFullscreenInsetRange];
   }
-  self.contentArea.accessibilityElementsHidden = self.contentAreaObstructed;
+  const BOOL contentAreaObstructed = self.contentAreaObstructed;
+  self.contentArea.accessibilityElementsHidden = contentAreaObstructed;
+  self.toolbarCoordinator.secondaryToolbarViewController.view
+      .accessibilityElementsHidden = contentAreaObstructed;
   [self updateVerticalSidebarAccessibility];
 }
 
@@ -2043,39 +2045,6 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
   CGRect bounds = self.view.bounds;
   return CGPointMake(CGRectGetMidX(bounds),
                      CGRectGetMinY(bounds) + self.headerHeight);
-}
-
-#pragma mark - OmniboxPopupPresenterDelegate methods.
-
-- (UIView*)popupParentViewForPresenter:(OmniboxPopupPresenter*)presenter {
-  return self.view;
-}
-
-- (UIViewController*)popupParentViewControllerForPresenter:
-    (OmniboxPopupPresenter*)presenter {
-  return self;
-}
-
-- (UIColor*)popupBackgroundColorForPresenter:(OmniboxPopupPresenter*)presenter {
-  return [UIColor colorNamed:kBackgroundColor];
-}
-
-- (void)popupDidOpenForPresenter:(OmniboxPopupPresenter*)presenter {
-  self.visibilityState = BrowserViewVisibilityState::kCoveredByOmniboxPopup;
-  self.toolbarCoordinator.secondaryToolbarViewController.view
-      .accessibilityElementsHidden = YES;
-}
-
-- (void)popupDidCloseForPresenter:(OmniboxPopupPresenter*)presenter {
-  self.visibilityState = BrowserViewVisibilityState::kVisible;
-  self.toolbarCoordinator.secondaryToolbarViewController.view
-      .accessibilityElementsHidden = NO;
-  if (IsPageActionMenuEnabled()) {
-    [self.geminiHandler
-        updateFloatyVisibilityIfEligibleAnimated:NO
-                                      fromSource:gemini::FloatyUpdateSource::
-                                                     ViewTransition];
-  }
 }
 
 #pragma mark - FullscreenUIElement methods
