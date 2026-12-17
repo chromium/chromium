@@ -5098,8 +5098,8 @@
   },
   {
     "name": "feed-background-refresh-ios",
-    "owners": [ "ginnyhuang@google.com", "bling-pandamonium@google.com" ],
-    "expiry_milestone": 140
+    "owners": [ "sreeshmanair@google.com", "discover-ios-blr@google.com" ],
+    "expiry_milestone": 170
   },
   {
     "name": "feed-containment",
