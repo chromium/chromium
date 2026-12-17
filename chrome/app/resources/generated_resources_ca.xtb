@@ -633,6 +633,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="1677306805708094828">No es pot afegir l'<ph name="EXTENSION_TYPE_PARAMETER" /></translation>
 <translation id="1678849866171627536">Ha fallat l'escaneig. Aquest fitxer pot ser un virus o programari maliciós.</translation>
 <translation id="1679068421605151609">Eines per a desenvolupadors</translation>
+<translation id="1680276953419215057">Crea un perfil per al compte de l'altre ordinador</translation>
 <translation id="1682195225331129001">Prova ara</translation>
 <translation id="1682548588986054654">Finestra d'incògnit nova</translation>
 <translation id="1682867089915960590">Vols activar la navegació amb cursor de text?</translation>
@@ -890,6 +891,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="1949332606889020901">Identificadors de bloquejos</translation>
 <translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> en temps real)</translation>
 <translation id="1949980990364952348">Nom de l'aplicació</translation>
+<translation id="1950875465199125152">Pots tornar a moure les pestanyes al lateral fent clic amb el botó dret a la barra de pestanyes i seleccionant Mostra les pestanyes verticalment</translation>
 <translation id="1951823516285577843">Cerca una alternativa</translation>
 <translation id="1953626242273481999">Vols permetre la depuració remota?</translation>
 <translation id="1953796913175502363">Configura el perfil de treball</translation>
@@ -2107,7 +2109,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="3275464924531706548">Replega <ph name="HEADER" /></translation>
 <translation id="3275778913554317645">Obre com a finestra</translation>
 <translation id="3277325180914877290">Fes el text més gran</translation>
-<translation id="3278775704893809168">Mantén els títols de les pàgines visibles i gestiona els grups de pestanyes fàcilment canviant a les pestanyes verticals</translation>
+<translation id="3278775704893809168">Mantén els títols de les pàgines visibles i gestiona fàcilment els grups de pestanyes canviant a les pestanyes verticals</translation>
 <translation id="3280237271814976245">Desa &amp;com a...</translation>
 <translation id="3280243678470289153">Continua a Chrome</translation>
 <translation id="3282210178675490297">S'està compartint una pestanya amb <ph name="APP_NAME" /></translation>
@@ -2758,6 +2760,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="3920938867981797493">Polítiques de l'actualitzador</translation>
 <translation id="3921132130819999051">Deixa que Chrome navegui per tu</translation>
 <translation id="3922823422695198027">S'han configurat altres aplicacions per obrir els mateixos enllaços que <ph name="APP_NAME" />. Es desactivarà l'obertura d'enllaços compatibles des de les aplicacions <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> i <ph name="APP_NAME_4" />.</translation>
+<translation id="3922981856298530337">Torna</translation>
 <translation id="3923676227229836009">Aquesta pàgina té permís per veure fitxers</translation>
 <translation id="3923958273791212723">Alertes de problemes de rendiment</translation>
 <translation id="3924487862883651986">Envia URL a Navegació segura perquè els comprovi. També envia una petita mostra de pàgines, baixades, activitat d'extensions i informació del sistema per ajudar a detectar amenaces noves. Enllaça temporalment aquestes dades al teu Compte de Google quan tens la sessió iniciada per protegir-te a les aplicacions de Google.</translation>
@@ -2992,6 +2995,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="4206585797409671301">Amb permís per mostrar sol·licituds</translation>
 <translation id="4207638506590582629"><ph name="DEVICE_NAME" /> (<ph name="LAST_ACTIVE_TIME" />)</translation>
 <translation id="4207932031282227921">S'ha sol·licitat permís, prem F6 per respondre</translation>
+<translation id="4208735142505895994">S'ha creat un perfil per a <ph name="USER_EMAIL" />. Pots canviar de perfil en aquest menú.</translation>
 <translation id="4209092469652827314">Gran</translation>
 <translation id="4209247656298167054">Cap actualització</translation>
 <translation id="4209251085232852247">S'ha desactivat</translation>
@@ -3050,6 +3054,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="4265517943561857930">Deixa de silenciar el lloc web de la part superior</translation>
 <translation id="426564820080660648">Per comprovar si hi ha actualitzacions, feu servir Ethernet, Wi-Fi o dades mòbils.</translation>
 <translation id="426652736638196239">Aquest IBAN només es desarà en aquest dispositiu</translation>
+<translation id="4266880267902413153">Si aquesta opció està activada, les dades es desen al teu Compte de Google, <ph name="EMAIL" />, i es poden utilitzar en tots els teus dispositius. Si està desactivada, les dades només es desen en aquest dispositiu.</translation>
 <translation id="4267792239557443927">{COUNT,plural, =0{No s'ha trobat cap contrasenya}=1{S'ha trobat 1 resultat}other{S'han trobat {COUNT} resultats}}</translation>
 <translation id="4268168858499812335">Dreceres de llocs web disponibles</translation>
 <translation id="4268516942564021145">Aquesta opció de configuració no està disponible per al teu compte.</translation>
@@ -3524,6 +3529,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="4777866634702576038">Vols suprimir el grup de pestanyes?</translation>
 <translation id="4778630024246633221">Gestor de certificats</translation>
 <translation id="4778653490315793244">Encara no hi ha res per mostrar</translation>
+<translation id="4778654838507641640">Canvia al compte de l'altre ordinador</translation>
 <translation id="4779083564647765204">Zoom</translation>
 <translation id="4779136857077979611">Onigiri</translation>
 <translation id="4780321648949301421">Anomena i desa la pàgina...</translation>
@@ -3696,6 +3702,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="4954652437333037880">Arxiu</translation>
 <translation id="4954831709600868883">Pregunta sobre <ph name="TEXT" /></translation>
 <translation id="4956593309300508411">Vols deixar de compartir?</translation>
+<translation id="4957834029862932650">L'altre ordinador utilitza un compte diferent amb més informació desada. Per utilitzar el compte en qüestió en aquest ordinador, crea un perfil en una finestra nova. Les pestanyes actuals es mantenen obertes.</translation>
 <translation id="4958009531430054995">Vols desar-la en una carpeta només en aquest dispositiu?</translation>
 <translation id="4958931830785526368">Silencia el lloc web de la part inferior</translation>
 <translation id="4959262764292427323">Les contrasenyes es desen al Compte de Google perquè les puguis utilitzar en tots els dispositius</translation>
@@ -3731,6 +3738,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="4994754230098574403">S'està configurant</translation>
 <translation id="4995676741161760215">L'extensió està activada</translation>
 <translation id="4996127101220660414">El telèfon utilitza un altre compte amb més informació desada. També pots utilitzar el compte en aquest ordinador. Les pestanyes actuals es mantenen obertes.</translation>
+<translation id="4996607983523315798">Torna</translation>
 <translation id="4997086284911172121">No hi ha connexió a Internet.</translation>
 <translation id="4999850761179946438">Pregunta a Gemini sobre aquesta imatge</translation>
 <translation id="5001526427543320409">Galetes de tercers</translation>
@@ -4034,6 +4042,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="5340787663756381836">&amp;Cerca i edita</translation>
 <translation id="534449933710420173">Carpeta sense nom</translation>
 <translation id="5345916423802287046">Obre l'aplicació en iniciar la sessió</translation>
+<translation id="5346502268358693029">Si aquesta opció està activada, les dades es desen al teu Compte de Google, <ph name="EMAIL" />, i es poden utilitzar en tots els teus dispositius. Si està desactivada, les dades només es desen en aquest dispositiu. Per veure les opcions de sincronització de ChromeOS, ves a la <ph name="LINK_BEGIN" />configuració de ChromeOS<ph name="LINK_END" />.</translation>
 <translation id="5350116201946341974">Fantasiós</translation>
 <translation id="535123479159372765">Text copiat des d'un altre dispositiu</translation>
 <translation id="5352257124367865087">Gestiona els permisos dels llocs web</translation>
@@ -4621,6 +4630,7 @@ Assegureu-vos que no es pugui accedir a informació sensible.</translation>
 <translation id="6022659036123304283">Personalitza Chrome</translation>
 <translation id="6024317249717725918">&amp;Cerca un fotograma amb <ph name="VISUAL_SEARCH_PROVIDER" /></translation>
 <translation id="6025215716629925253">Traça de la pila</translation>
+<translation id="6025847581686394662">Pots moure les pestanyes al lateral obrint el menú contextual d'una pestanya i seleccionant Mostra les pestanyes verticalment</translation>
 <translation id="6026819612896463875"><ph name="WINDOW_TITLE" />: hi ha un dispositiu USB connectat</translation>
 <translation id="6027945736510816438">Volies dir <ph name="WEBSITE" />?</translation>
 <translation id="6028117231645531007">Afegeix una empremta digital</translation>
@@ -4783,6 +4793,7 @@ Assegureu-vos que no es pugui accedir a informació sensible.</translation>
 <translation id="6200780647297916498">Posició de la pestanya</translation>
 <translation id="6201345951596836663">S'ha copiat l'enllaç</translation>
 <translation id="6203247599828309566">Has desat una nota sobre una contrasenya d'aquest lloc web. Per veure-la, fes clic a la icona de la clau.</translation>
+<translation id="6205807433466016885">Pots tornar a moure les pestanyes al lateral fent clic amb el botó dret a la barra de pestanyes i seleccionant Mostra les pestanyes verticalment</translation>
 <translation id="6205993460077903908"><ph name="WINDOW_TITLE" />: el micròfon està gravant</translation>
 <translation id="6206199626856438589">Se't tancarà la sessió dels llocs web que es mostren, també de les pestanyes obertes</translation>
 <translation id="6206311232642889873">Cop&amp;ia la imatge</translation>
@@ -5847,6 +5858,7 @@ Tens # contrasenyes més en perill. El gestor de contrasenyes de Google recomana
 <translation id="7328162502911382168">(<ph name="COUNT" />)</translation>
 <translation id="732845903678043302">{BOOKMARK_COUNT,plural, =1{1 adreça d'interès s'ha desat només en aquest dispositiu. Per utilitzar-la als altres dispositius que fas servir, desa-la al teu Compte de Google.}other{{BOOKMARK_COUNT} adreces d'interès s'han desat només en aquest dispositiu. Per utilitzar-les als altres dispositius que fas servir, desa-les al teu Compte de Google.}}</translation>
 <translation id="7328867076235380839">La combinació no és vàlida</translation>
+<translation id="7329498115253166766">L'altre ordinador utilitza un compte diferent amb més informació desada. També pots utilitzar el compte en qüestió en aquest ordinador. Les pestanyes actuals es mantenen obertes.</translation>
 <translation id="733058866272972585">No es permet que aquest lloc web utilitzi identificadors per reproduir contingut protegit.</translation>
 <translation id="7332618715997319332">Iniciat</translation>
 <translation id="7335974957018254119">Fes servir el corrector ortogràfic per a</translation>
@@ -6123,6 +6135,7 @@ Tens # contrasenyes més en perill. El gestor de contrasenyes de Google recomana
 <translation id="7627749368210392160">Els llocs web poden utilitzar aquesta funció per accedir a altres dispositius de la teva xarxa local</translation>
 <translation id="7629206210984165492">Apagat</translation>
 <translation id="7631887513477658702">Obre &amp;sempre els fitxers d'aquest tipus</translation>
+<translation id="7634098349019154859">Obre Drive</translation>
 <translation id="7635048370253485243">Fixada per l'administrador</translation>
 <translation id="7635733478696751470">Fes clic amb el botó dret per agrupar les pestanyes relacionades</translation>
 <translation id="7636175154537919400">Fes clic amb el botó dret per amagar altres pestanyes temporalment</translation>
@@ -6441,6 +6454,7 @@ que pot incloure dades del programari instal·lat, de fitxers, del navegador, de
 <translation id="798779949890829624">El teu administrador gestiona aquesta opció de configuració</translation>
 <translation id="7988355189918024273">Activa les funcions d'accessibilitat</translation>
 <translation id="7992462686695281167">&amp;Incògnit</translation>
+<translation id="7995510082635820598">Pots moure les pestanyes al lateral obrint el menú contextual d'una pestanya i seleccionant Mostra les pestanyes verticalment</translation>
 <translation id="7997826902155442747">Prioritat del procés</translation>
 <translation id="7998701048266085837">URL</translation>
 <translation id="7999229196265990314">S'han creat els fitxers següents:
@@ -7301,6 +7315,7 @@ que pot incloure dades del programari instal·lat, de fitxers, del navegador, de
 <translation id="8904787158537906492">Enllaç copiat al porta-retalls</translation>
 <translation id="890518297681039136">Ha fallat l'operació a causa d'un motiu desconegut.</translation>
 <translation id="8905253417215700291"><ph name="GOOGLE_PASSWORD_MANAGER" /> ha creat una contrasenya segura per a aquest lloc web</translation>
+<translation id="8905373190779815968">Envia comentaris sobre la IA al dispositiu</translation>
 <translation id="890616557918890486">Canvia la font</translation>
 <translation id="8909833622202089127">El lloc web està fent un seguiment de la teva ubicació</translation>
 <translation id="8911478306361447917">Les teves dreceres de funcions i extensions</translation>

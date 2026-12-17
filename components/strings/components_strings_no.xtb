@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Last inn siden senere</translation>
 <translation id="1010225406377140704">Kontakt avsenderen for å be om en ny link</translation>
 <translation id="1011206368273183593">Klargjør filer</translation>
+<translation id="1014131330798096362">Dette mønsteret ser ikke ut til å samsvare med et gyldig e-postdomene. Det kan hende at brukere ikke kan logge på, eller at de blir logget av.</translation>
 <translation id="1014509239502131234">Angrer resultatet</translation>
 <translation id="1015730422737071372">Oppgi flere detaljer</translation>
 <translation id="1016671033299705843">Legg til førerkortet på en sikker måte</translation>
@@ -2212,6 +2213,7 @@ Gå til <ph name="BEGIN_LINK" />betalingsinnstillingene<ph name="END_LINK" /> fo
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Virtuell virkelighet</translation>
 <translation id="4671339777629075741">DL-konvolutt</translation>
+<translation id="4673368870541813206">Data sendes ut av en nettside</translation>
 <translation id="4675391562155186035">Passnøkkel • Chrome-profilen din</translation>
 <translation id="467662567472608290">Denne tjeneren kunne ikke bevise at den er <ph name="DOMAIN" />. Sikkerhetssertifikatet til tjeneren inneholder feil. Dette kan være forårsaket av en feilkonfigurering eller en angriper som avskjærer tilkoblingen din.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> ber om å svare på tilgjengelighetshendelser</translation>
@@ -4479,6 +4481,7 @@ Gå til <ph name="BEGIN_LINK" />betalingsinnstillingene<ph name="END_LINK" /> fo
 <translation id="8406071103346257942">slutte å bruke skjermlåsen til å fylle ut passord</translation>
 <translation id="8407618705357144341">Microsoft Entra-tilkobling:</translation>
 <translation id="8409413588194360210">betalingsbehandlere</translation>
+<translation id="8410622133567216434">Innhold som sendes ut av sider du besøker på bestemte nettsteder, for eksempel bakgrunnsforespørsler, skjemaoppføringer eller forespørsler, sendes til Google Cloud eller tredjeparter for analyse. Basert på retningslinjene for organisasjonen din kan data bli skannet for sensitivt innhold eller lagret for gjennomgang av en administrator.</translation>
 <translation id="8410956920192583322">Månedlig eller i 4 avdrag</translation>
 <translation id="8412145213513410671">Kræsj (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Du må angi den samme passordfrasen to ganger.</translation>

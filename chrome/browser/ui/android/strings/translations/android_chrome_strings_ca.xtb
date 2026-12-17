@@ -128,6 +128,7 @@ Per veure més opcions de configuració que utilitzin dades per millorar la teva
 <translation id="1437543266176261764">S'està executant a <ph name="APP_NAME" /></translation>
 <translation id="1452651021404174820">Tria un dispositiu</translation>
 <translation id="1455845192930279203">Vols baixar "<ph name="FILE_NAME" />" (<ph name="FILE_SIZE" />) de <ph name="DOWNLOAD_DOMAIN" /> igualment?</translation>
+<translation id="1458392174670503936">Personalitza Chrome i emporta-te'l allà on vagis</translation>
 <translation id="1460751212339734034">Estalvia temps, escriu menys</translation>
 <translation id="146522654774760805">Contrasenyes i emplenament automàtic</translation>
 <translation id="1466383950273130737">Tria l'idioma de Chrome</translation>
@@ -862,6 +863,7 @@ Només les persones que sàpiguen la teva frase de contrasenya podran llegir les
 <translation id="4320177379694898372">No hi ha connexió a Internet</translation>
 <translation id="4326079409704643112">Per utilitzar i desar les dades de Chrome al teu Compte de Google, verifica la teva identitat</translation>
 <translation id="4335835283689002019">La funció Navegació segura està desactivada</translation>
+<translation id="4340891501470176587">Inicia la sessió a Chrome per accedir a les teves adreces d'interès, contrasenyes i altres dades en tots els teus dispositius</translation>
 <translation id="4343250402091037179">Per cercar en un lloc web específic o en una part de Chrome, escriu la drecera corresponent a la barra d'adreces, seguida de la tecla de drecera que prefereixis.</translation>
 <translation id="4349691813584114052">No es poden tornar a obrir les pestanyes</translation>
 <translation id="4351244548802238354">Tanca el quadre de diàleg</translation>

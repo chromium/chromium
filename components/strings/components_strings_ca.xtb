@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Carrega la pàgina més tard</translation>
 <translation id="1010225406377140704">Contacta amb el remitent per demanar-li un enllaç nou</translation>
 <translation id="1011206368273183593">S'estan preparant els fitxers</translation>
+<translation id="1014131330798096362">Sembla que aquest patró no coincideix amb un domini d'adreça electrònica vàlid. És possible que els usuaris no puguin iniciar la sessió o que se'ls tanqui.</translation>
 <translation id="1014509239502131234">S'està desfent el resultat</translation>
 <translation id="1015730422737071372">Proporcioneu més informació</translation>
 <translation id="1016671033299705843">Afegeix el permís de conduir de manera segura</translation>
@@ -2212,6 +2213,7 @@ Per amagar les opcions de Paga més tard, ves a la <ph name="BEGIN_LINK" />confi
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Realitat virtual</translation>
 <translation id="4671339777629075741">Sobre DL</translation>
+<translation id="4673368870541813206">Una pàgina web envia dades</translation>
 <translation id="4675391562155186035">Clau d'accés • El teu perfil de Chrome</translation>
 <translation id="467662567472608290">El servidor no ha pogut comprovar que sigui <ph name="DOMAIN" /> perquè el seu certificat de seguretat conté errors. Això pot ser a causa d'una configuració incorrecta o d'un atacant que intercepta la vostra connexió.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> vol respondre als esdeveniments d'accessibilitat</translation>
@@ -4480,6 +4482,7 @@ Detalls addicionals:
 <translation id="8406071103346257942">deixar d'utilitzar el bloqueig de pantalla per emplenar les contrasenyes</translation>
 <translation id="8407618705357144341">Unió a Microsoft Entra:</translation>
 <translation id="8409413588194360210">gestors de pagament</translation>
+<translation id="8410622133567216434">El contingut que envien les pàgines que visites en determinats llocs web, com ara sol·licituds en segon pla, dades introduïdes als formularis o indicacions, s'envia a Google Cloud o a tercers perquè s'analitzi. D'acord amb les polítiques de la teva organització, és possible que s'analitzin les dades per detectar-hi contingut sensible o que s'emmagatzemin perquè un administrador les revisi.</translation>
 <translation id="8410956920192583322">Mensual o 4 terminis</translation>
 <translation id="8412145213513410671">Bloqueigs (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Heu d'introduir la mateixa frase de contrasenya dues vegades.</translation>

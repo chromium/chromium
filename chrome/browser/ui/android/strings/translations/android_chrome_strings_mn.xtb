@@ -128,6 +128,7 @@
 <translation id="1437543266176261764"><ph name="APP_NAME" />-д ажиллуулж байна</translation>
 <translation id="1452651021404174820">Төхөөрөмж сонгох</translation>
 <translation id="1455845192930279203">Та ямартай ч "<ph name="FILE_NAME" />" (<ph name="FILE_SIZE" />)-г <ph name="DOWNLOAD_DOMAIN" />-с татмаар байна уу?</translation>
+<translation id="1458392174670503936">Chrome-г өөрийн болгож, өөртөө авч яваарай</translation>
 <translation id="1460751212339734034">Цаг хэмнэж, бага бичээрэй</translation>
 <translation id="146522654774760805">Нууц үг, автоматаар бөглөх хэсэг</translation>
 <translation id="1466383950273130737">Chrome-н хэл сонгоно уу</translation>
@@ -862,6 +863,7 @@
 <translation id="4320177379694898372">Интернетийн холболтгүй байна</translation>
 <translation id="4326079409704643112">Google Бүртгэлдээ Chrome-н өгөгдлийг ашиглах болон хадгалахын тулд өөрийгөө мөн болохыг баталгаажуулна уу</translation>
 <translation id="4335835283689002019">Аюулгүй үзэх тохиргоо унтраалттай байна</translation>
+<translation id="4340891501470176587">Хавчуурга, нууц үг болон бусад зүйлээ бүх төхөөрөмждөө авахын тулд Chrome-д нэвтэрнэ үү</translation>
 <translation id="4343250402091037179">Тодорхой сайт эсвэл Chrome-н хэсгийг хайхын тулд хаяг оруулах хэсэгт түүний товчлолын араас сонгосон товчлуурын шууд холбоосоо бичнэ үү.</translation>
 <translation id="4349691813584114052">Табуудыг дахин нээх боломжгүй</translation>
 <translation id="4351244548802238354">Харилцах цонхыг хаах</translation>

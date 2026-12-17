@@ -2608,6 +2608,7 @@
 <translation id="3786224729726357296">刪除 <ph name="SITE" /> 的網站資料和權限</translation>
 <translation id="3786890785076278600">靜態行</translation>
 <translation id="3787434344076711519">正在等待翻譯</translation>
+<translation id="378881628763859478">下一場會議時間為明天<ph name="START_TIME" /></translation>
 <translation id="3789432704615470433">SharePoint 和 OneDrive 檔案</translation>
 <translation id="3789493399245366422">全螢幕, 全螢幕模式, 放到最大, 最大化, 沉浸式, 隱藏工具列, 簡報, F11</translation>
 <translation id="3789841737615482174">安裝</translation>
@@ -2888,6 +2889,7 @@
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">設定儲存完畢，已開始同步處理。</translation>
+<translation id="4090539374356483788">今天沒有會議</translation>
 <translation id="4091346685368677743">分享時包含系統音訊。這部裝置將設為靜音，以避免音訊回授。</translation>
 <translation id="4092709865241032354">請新增你在這個網站的使用者名稱，Google 密碼管理工具才能儲存登入資訊</translation>
 <translation id="4093955363990068916">本機檔案：</translation>
@@ -4017,6 +4019,7 @@
 <translation id="5357010010552553606">不允許自動進入全螢幕模式</translation>
 <translation id="5359910752122114278">1 項搜尋結果</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> 個分頁</translation>
+<translation id="5361178654165527562">未來 7 天的會議會顯示在這裡</translation>
 <translation id="5362741141255528695">選取秘密金鑰檔案。</translation>
 <translation id="536278396489099088">ChromeOS 系統狀態和報告</translation>
 <translation id="5362916924854054326">不要顯示 SharePoint 和 OneDrive 檔案</translation>
@@ -5619,6 +5622,7 @@
 <translation id="71200494435060621">以<ph name="OWNER_FULL_NAME" />的身分加入</translation>
 <translation id="7121728544325372695">智慧型破折號</translation>
 <translation id="7123030151043029868">可以自動下載多個檔案</translation>
+<translation id="7123552243137865079">今天和明天的會議會顯示在這裡</translation>
 <translation id="7124712201233930202">不符合貴機構的政策規定</translation>
 <translation id="7125576351373654452">在任何裝置上登入帳戶，都能存取擴充功能和其他資料</translation>
 <translation id="7127980134843952133">下載記錄</translation>
@@ -6568,6 +6572,7 @@
 <translation id="8160775796528709999">只要在設定中啟用即時字幕功能，即可取得音訊和視訊的字幕</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> - <ph name="RECEIVED_AMOUNT" />，<ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">繼續瀏覽</translation>
+<translation id="8162119658466024976">下一場會議時間為<ph name="DAY" /><ph name="START_TIME" /></translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{將分頁移到新視窗}other{將分頁移到新視窗}}</translation>
 <translation id="8163152278172770963">不允許網站自動進入子母畫面</translation>
 <translation id="8163708146810922598">由舊到新</translation>

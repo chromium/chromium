@@ -106,6 +106,7 @@ Sommige functies zijn wellicht niet beschikbaar en wijzigingen in voorkeuren wor
 <translation id="1896602904211344018">Download de Chrome-app</translation>
 <translation id="1919130412786645364">Inloggen bij Chrome toestaan</translation>
 <translation id="1925069572871307609">Als je toekomstige Google Chrome-updates wilt krijgen, heb je Windows 10 versie 1809 of hoger nodig. Deze computer gebruikt een oudere versie van Windows 10.</translation>
+<translation id="196082935038228643">Je account in Chrome terugzetten naar <ph name="USER_EMAIL" />?</translation>
 <translation id="1975069140856174874">De volgende keer dat je Chrome op je <ph name="DEVICE_TYPE" /> opent, zie je een prompt om de beste beveiligingsfuncties van Google te gebruiken.</translation>
 <translation id="1975400514743766362">Neem de beveiliging van Google overal mee naartoe met de Chrome-app op je <ph name="DEVICE_TYPE" /></translation>
 <translation id="1979600810166324878">Blijf onderweg beter beveiligd met de uitgebreide versie van Safe Browsing op Chrome voor iOS</translation>
@@ -188,6 +189,7 @@ Als deze pagina niet werkt zoals verwacht, kun je optimalisatie toestaan.</trans
 <translation id="2747021967398957654">{count,plural, =1{Sommige van je Chrome-gegevens zijn nog niet opgeslagen in je Google-account. Wacht een paar minuten voordat je uitlogt. Als je nu uitlogt, worden deze gegevens (1 item) verwijderd.}other{Sommige van je Chrome-gegevens zijn nog niet opgeslagen in je Google-account. Wacht een paar minuten voordat je uitlogt. Als je nu uitlogt, worden deze gegevens ({count} items) verwijderd.}}</translation>
 <translation id="2753623023919742414">Klik om te zoeken</translation>
 <translation id="2757826245013442432">{COUNT,plural, =0{Voor Geavanceerde beveiliging moet je Chrome herstarten om een update toe te passen}=1{Voor Geavanceerde beveiliging moet je Chrome herstarten om een update toe te passen. Je incognitovenster kan niet opnieuw worden geopend.}other{Voor Geavanceerde beveiliging moet je Chrome herstarten om een update toe te passen. Je # incognitovensters kunnen niet opnieuw worden geopend.}}</translation>
+<translation id="2774258043933839337">Als je <ph name="USER_EMAIL" /> niet meer gebruikt als je account in Chrome, kun je niet verdergaan waar je was gebleven op je tablet.</translation>
 <translation id="2797864378188255696">Als je met <ph name="USER_EMAIL" /> inlogt bij Google-services zoals Gmail of YouTube, kun je met hetzelfde account automatisch inloggen bij Chrome</translation>
 <translation id="2799162042226656283">Jouw Chrome</translation>
 <translation id="2799223571221894425">Opnieuw starten</translation>
@@ -222,6 +224,7 @@ Als deze pagina niet werkt zoals verwacht, kun je optimalisatie toestaan.</trans
 <translation id="304285957253771186">Waarschuwing: Google Chrome kan niet voorkomen dat extensies je browsegeschiedenis registreren. Als je deze extensie in de geïsoleerde modus wilt uitzetten, verwijder je het vinkje bij deze optie.</translation>
 <translation id="3045032126857188731">Vertaalde taal: <ph name="LANGUAGE" /></translation>
 <translation id="3047590466164881923">Dialoogvenster voor feedback sluiten</translation>
+<translation id="3053451595142418545">Maak een nieuw profiel om beide accounts in Chrome te gebruiken.</translation>
 <translation id="306179102415443347">Gebruik je snelkoppeling om snel naar Google Wachtwoordmanager te gaan. Je kunt je snelkoppeling verplaatsen naar het startscherm of de App Launcher van je computer.</translation>
 <translation id="3065168410429928842">Chrome-tabblad</translation>
 <translation id="3080151273017101988">Achtergrondapps blijven uitvoeren wanneer Google Chrome is gesloten</translation>
@@ -324,6 +327,7 @@ Als deze pagina niet werkt zoals verwacht, kun je optimalisatie toestaan.</trans
 <translation id="4103543596018881622">Google Zoeken in Chrome vastgezet op werkbalk.</translation>
 <translation id="4110895483821904099">Je nieuwe Chrome-profiel instellen</translation>
 <translation id="4111566860456076004">Chrome kan niet verifiëren waar deze extensie vandaan komt en de extensie is misschien onveilig. Verwijder de extensie uit Chrome zodat deze je gegevens (waaronder je persoonlijke informatie) niet meer kan bekijken en wijzigen op sites die je bezoekt.</translation>
+<translation id="4148337376737923185">Bepaal hoe de browsegeschiedenis wordt gebruikt met je andere gegevens in Google-services. Zet Web- en app-activiteit aan en neem de Chrome-geschiedenis en -activiteit op om meer gepersonaliseerde functies te krijgen.</translation>
 <translation id="4148957013307229264">Installeren...</translation>
 <translation id="4149882025268051530">Het installatieprogramma kan het archief niet uitpakken. Download Google Chrome opnieuw.</translation>
 <translation id="415112847282352845">Log in bij Chrome om onder andere je adressen te gebruiken op al je apparaten. Dit adres wordt opgeslagen in je Google-account nadat je bent ingelogd.</translation>
@@ -359,6 +363,7 @@ Als deze pagina niet werkt zoals verwacht, kun je optimalisatie toestaan.</trans
 <translation id="4440999670272408191">Je kunt ze altijd verwijderen. Chrome kan ze automatisch opnieuw downloaden als een site of functie ze nodig heeft.</translation>
 <translation id="4450664632294415862">Chrome - Inloggen op netwerk - <ph name="PAGE_TITLE" /></translation>
 <translation id="4458462641685292929">Er wordt een andere bewerking in Google Chrome uitgevoerd. Probeer het later opnieuw.</translation>
+<translation id="4486932506039159635">Als je <ph name="USER_EMAIL" /> niet meer gebruikt als je account in Chrome, kun je niet verdergaan waar je was gebleven op je andere apparaten.</translation>
 <translation id="4493028449971051158">Opstartfout: voer het installatieprogramma uit als beheerder.</translation>
 <translation id="4501471624619070934">De installatie is mislukt omdat de toegang is beperkt in dit land.</translation>
 <translation id="4501839397124711198">Je kunt Google Zoeken vastzetten in het zijvenster om vragen te stellen terwijl je browst</translation>
@@ -371,6 +376,7 @@ Als deze pagina niet werkt zoals verwacht, kun je optimalisatie toestaan.</trans
 <translation id="4608435347866444037">Deze afbeelding doorzoeken met Google Lens</translation>
 <translation id="4624065194742029982">Chrome-incognitomodus</translation>
 <translation id="4680828127924988555">Installatie annuleren</translation>
+<translation id="4708752532105362423">Als je <ph name="USER_EMAIL" /> niet meer gebruikt als je account in Chrome, kun je niet verdergaan waar je was gebleven op je telefoon.</translation>
 <translation id="4720851490453439956">Interne Google Updater-service</translation>
 <translation id="4724676981607797757">De installatie is mislukt vanwege een fout met een niet-ondersteund protocol.</translation>
 <translation id="4728575227883772061">De installatie is mislukt wegens een onbekende fout. Als Google Chrome momenteel actief is, sluit je het programma af en probeer je het opnieuw.</translation>
@@ -404,6 +410,7 @@ Als deze pagina niet werkt zoals verwacht, kun je optimalisatie toestaan.</trans
 <translation id="5003967926796347400">Klik op Google Wachtwoordmanager</translation>
 <translation id="5043786843026425788">Meer informatie over zoeken met Google Lens in Chrome</translation>
 <translation id="504867494566807945">Open links in Chrome vanuit elke app. Voor snelle toegang wordt Chrome vastgezet op je taakbalk.</translation>
+<translation id="5063105938851626283">Als je <ph name="USER_EMAIL" /> niet meer gebruikt als je account in Chrome, kun je niet verdergaan waar je was gebleven op je andere computer.</translation>
 <translation id="507983337152787026">Nieuw gesprek starten met Google Zoeken</translation>
 <translation id="5098698934038952252">{COUNT,plural, =1{Voor Geavanceerde beveiliging moet je Chrome herstarten om een update toe te passen. Er is een incognito- of geïsoleerd venster geopend. Het wordt niet opnieuw geopend na de herstart.}other{Voor Geavanceerde beveiliging moet je Chrome herstarten om een update toe te passen. Er zijn # incognito- en geïsoleerde vensters geopend in verschillende profielen. Ze worden niet opnieuw geopend na de herstart.}}</translation>
 <translation id="5105120510934353742">Als je toekomstige Google Chrome-updates wilt krijgen, heb je macOS 13 of hoger nodig. Deze computer gebruikt macOS 12.</translation>
@@ -572,6 +579,7 @@ Sommige functies zijn wellicht niet beschikbaar. Geef een andere profieldirector
 <translation id="6532945796722480006">Gemini in Chrome Canary openen</translation>
 <translation id="6539493053177300926">Makkelijke toegang om Gemini in Chrome te gebruiken op je apparaat, zelfs als Chrome is geminimaliseerd.</translation>
 <translation id="6556755379298048869">Zoeken met een sneltoets.</translation>
+<translation id="6568596721337235845">Als je <ph name="USER_EMAIL" /> niet meer gebruikt als je account in Chrome, kun je niet verdergaan waar je was gebleven op je andere apparaat.</translation>
 <translation id="6585124893636629274">Gemini in Chrome sluiten</translation>
 <translation id="659498884637196217">In Google Wachtwoordmanager op dit apparaat</translation>
 <translation id="6612152958212564387">Je stuurt geen gebruiksstatistieken en crashrapporten naar Google. <ph name="BEGIN_LINK" />Beheren<ph name="END_LINK" /></translation>
