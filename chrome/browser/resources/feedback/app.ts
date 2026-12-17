@@ -24,6 +24,9 @@ import {takeScreenshot} from './js/take_screenshot.js';
 
 // Set in FeedbackPrivateAPI::CreateFeedbackInfo().
 const EXTRA_DIAGNOSTICS_KEY = 'EXTRA_DIAGNOSTICS';
+// Set in
+// chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_feedback.cc.
+const OMNIBOX_EVERYWHERE_DOGFOOD_CATEGORY_TAG = 'loomnibox_dogfood';
 const MAX_ATTACH_FILE_SIZE: number = 3 * 1024 * 1024;
 const MAX_SCREENSHOT_WIDTH: number = 100;
 
@@ -173,9 +176,19 @@ export class AppElement extends CrLitElement {
       this.getRequiredElement('#sys-info-container').hidden = true;
     }
 
-    const whenScreenshotUpdated = takeScreenshot().then((screenshotCanvas) => {
-      // We've taken our screenshot, show the feedback page without any
-      // further delay.
+    // Omnibox Everywhere closes on deactivation when the feedback dialog opens,
+    // so there is nothing of it left on screen to screenshot; skip screen
+    // capture to avoid a needless screen-recording permission prompt.
+    const skipScreenshot =
+        feedbackInfo.categoryTag === OMNIBOX_EVERYWHERE_DOGFOOD_CATEGORY_TAG;
+    if (skipScreenshot) {
+      this.getRequiredElement('#screenshot-container').hidden = true;
+    }
+    const screenshotPromise =
+        skipScreenshot ? Promise.resolve(null) : takeScreenshot();
+    const whenScreenshotUpdated = screenshotPromise.then((screenshotCanvas) => {
+      // Show the feedback page without any further delay once screenshot
+      // handling completes.
       window.requestAnimationFrame(this.resizeAppWindow.bind(this));
 
       FeedbackBrowserProxyImpl.getInstance().showDialog();
@@ -199,8 +212,8 @@ export class AppElement extends CrLitElement {
           const image =
               this.getRequiredElement<HTMLImageElement>('#screenshot-image');
           image.src = URL.createObjectURL(blob);
-          // Only set the alt text when the src url is available, otherwise we'd
-          // get a broken image picture instead. crbug.com/41349393.
+          // Only set the alt text when the src url is available, otherwise
+          // we'd get a broken image picture instead. crbug.com/41349393.
           image.alt = 'screenshot';
           image.classList.toggle(
               'wide-screen', image.width > MAX_SCREENSHOT_WIDTH);
