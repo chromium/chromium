@@ -13,11 +13,14 @@
 
 #include "base/barrier_closure.h"
 #include "base/cfi_buildflags.h"
+#include "base/check.h"
 #include "base/check_deref.h"
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/json/values_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/no_destructor.h"
@@ -370,6 +373,13 @@ class BrowserAddedWaiter : public BrowserCollectionObserver {
   ~BrowserAddedWaiter() override = default;
 
   BrowserWindowInterface* Wait() {
+    base::ScopedClosureRunner cleanup(base::BindOnce(
+        [](BrowserAddedWaiter* self) {
+          self->observation_.Reset();
+          self->initial_browsers_.clear();
+          self->browser_ = nullptr;
+        },
+        base::Unretained(this)));
     if (browser_) {
       return browser_;
     }
@@ -387,7 +397,7 @@ class BrowserAddedWaiter : public BrowserCollectionObserver {
       }
     }
     run_loop_.Run();
-    EXPECT_TRUE(browser_);
+    CHECK(browser_);
     return browser_;
   }
 
@@ -401,10 +411,14 @@ class BrowserAddedWaiter : public BrowserCollectionObserver {
     run_loop_.Quit();
   }
 
+  void OnBrowserClosed(BrowserWindowInterface* browser) override {
+    EXPECT_NE(browser_, browser);
+    initial_browsers_.erase(browser);
+  }
+
   const size_t total_count_;
   const ReturnMode return_mode_;
-  raw_ptr<BrowserWindowInterface, AcrossTasksDanglingUntriaged> browser_ =
-      nullptr;
+  raw_ptr<BrowserWindowInterface> browser_ = nullptr;
   std::set<raw_ptr<BrowserWindowInterface>> initial_browsers_;
   base::RunLoop run_loop_;
   base::ScopedObservation<GlobalBrowserCollection, BrowserCollectionObserver>
