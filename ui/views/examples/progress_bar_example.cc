@@ -28,7 +28,6 @@ ProgressBarExample::~ProgressBarExample() = default;
 
 void ProgressBarExample::CreateExampleView(View* container) {
   Builder<View>(container)
-      .SetUseDefaultFillLayout(true)
       .AddChild(CreateFillingExampleLayout().AddChild(
           Builder<TableLayoutView>()
               .AddColumn(LayoutAlignment::kEnd, LayoutAlignment::kCenter,

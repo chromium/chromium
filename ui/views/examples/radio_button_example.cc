@@ -49,7 +49,6 @@ void RadioButtonExample::CreateExampleView(View* container) {
   };
 
   Builder<View>(container)
-      .SetUseDefaultFillLayout(true)
       .AddChild(CreateExampleLayout().AddChildren(
           radio_button(0), radio_button(1), radio_button(2),
           Builder<LabelButton>()

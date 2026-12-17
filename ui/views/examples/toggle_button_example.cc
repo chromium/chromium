@@ -42,7 +42,6 @@ ToggleButtonExample::~ToggleButtonExample() = default;
 
 void ToggleButtonExample::CreateExampleView(View* container) {
   Builder<View>(container)
-      .SetUseDefaultFillLayout(true)
       .AddChild(
           CreateExampleLayout()
               .SetBetweenChildSpacing(LayoutProvider::Get()->GetDistanceMetric(

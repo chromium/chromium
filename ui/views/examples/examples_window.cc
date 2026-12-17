@@ -223,6 +223,10 @@ class ExamplesWindowContentsView : public View, public TabbedPaneListener {
     // one step. Some examples (e.g. NotificationExample) observe the container
     // and rely on OnViewAddedToWidget() being called when it is attached.
     auto container = std::make_unique<View>();
+    // The container fills its child, so an example's root view (e.g. from
+    // CreateExampleLayout()) takes up the whole tab. Examples that set their
+    // own layout manager on the container replace this.
+    container->SetUseDefaultFillLayout(true);
     slot.instance->SetContainer(container.get());
     slot.instance->CreateExampleView(container.get());
     slot.host->AddChildView(std::move(container));

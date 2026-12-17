@@ -133,7 +133,6 @@ void LoginBubbleDialogExample::CreateExampleView(View* container) {
   };
 
   Builder<View>(container)
-      .SetUseDefaultFillLayout(true)
       .AddChild(CreateExampleLayout().AddChild(
           Builder<TableLayoutView>()
               .AddColumn(LayoutAlignment::kStart, LayoutAlignment::kStretch,

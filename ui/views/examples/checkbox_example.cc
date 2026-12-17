@@ -20,7 +20,6 @@ CheckboxExample::~CheckboxExample() = default;
 
 void CheckboxExample::CreateExampleView(View* container) {
   Builder<View>(container)
-      .SetUseDefaultFillLayout(true)
       .AddChild(CreateExampleLayout().AddChildren(
           Builder<Checkbox>()
               .SetText(u"Checkbox")

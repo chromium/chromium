@@ -14,13 +14,13 @@
 //
 //   void FooExample::CreateExampleView(View* container) {
 //     Builder<View>(container)
-//         .SetUseDefaultFillLayout(true)
 //         .AddChild(CreateExampleLayout().AddChildren(...))
 //         .BuildChildren();
 //   }
 //
-// An example that needs a different layout (e.g. FlexLayout) adds it as a
-// child of the root.
+// The examples window gives `container` a fill layout, so the root takes up
+// the whole example area. An example that needs a different layout (e.g.
+// FlexLayout) adds it as a child of the root.
 
 namespace views::examples {
 
