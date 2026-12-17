@@ -95,6 +95,8 @@ import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.layouts.toolbar.ToolbarWidthConsumer;
 import org.chromium.chrome.browser.lens.LensController;
+import org.chromium.chrome.browser.lens.LensEntryPoint;
+import org.chromium.chrome.browser.lens.LensQueryParams;
 import org.chromium.chrome.browser.omnibox.LocationBarDataProvider.AppInstallState;
 import org.chromium.chrome.browser.omnibox.OmniboxMetrics.ImeActionKeyDownResult;
 import org.chromium.chrome.browser.omnibox.OmniboxPrerender.NativeOmniboxPrerender;
@@ -8022,6 +8024,58 @@ public class LocationBarMediatorUnitTest {
 
         mMediator.updateButtonVisibility();
         verify(mLocationBarLayout, atLeastOnce()).setLensButtonVisibility(true);
+    }
+
+    @Test
+    public void testTemplateUrlServiceAvailable_refreshesLensEligibilityAndVisibility() {
+        OneshotSupplierImpl<TemplateUrlService> templateUrlServiceSupplier =
+                new OneshotSupplierImpl<>();
+        LocationBarMediator mediator =
+                new LocationBarMediator(
+                        mContext,
+                        mLocationBarLayout,
+                        mLocationBarDataProvider,
+                        mOmniboxResourceProvider,
+                        mUiOverrides,
+                        mProfileSupplier,
+                        mNavigator,
+                        templateUrlServiceSupplier,
+                        mOverrideBackKeyBehaviorDelegate,
+                        mWindowAndroid,
+                        /* isTablet= */ false,
+                        mLensController,
+                        () -> mIsToolbarMicEnabled,
+                        mEmbedderImpl,
+                        mBrowserControlsStateProvider,
+                        () -> mModalDialogManager,
+                        mPageZoomIndicatorCoordinator,
+                        mFuseboxCoordinator,
+                        mFuseboxGuidedTourController,
+                        mLocationBarEmbedder,
+                        /* omniboxChipManager= */ null,
+                        mScrimHandler,
+                        mWindowHasFocusSupplier);
+        mediator.setCoordinators(mUrlCoordinator, mAutocompleteCoordinator, mStatusCoordinator);
+        doAnswer(
+                        invocation -> {
+                            LensQueryParams params = invocation.getArgument(0);
+                            return params.getTemplateUrlService() == mTemplateUrlService;
+                        })
+                .when(mLensController)
+                .isLensEnabled(any());
+        doReturn("").when(mUrlCoordinator).getTextWithAutocomplete();
+
+        mediator.onFinishNativeInitialization();
+        mediator.onUrlFocusChange(/* hasFocus= */ true);
+        assertFalse(mediator.isLensEnabled(LensEntryPoint.OMNIBOX));
+        verify(mLocationBarLayout, atLeastOnce()).setLensButtonVisibility(false);
+        clearInvocations(mLocationBarLayout);
+
+        templateUrlServiceSupplier.set(mTemplateUrlService);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertTrue(mediator.isLensEnabled(LensEntryPoint.OMNIBOX));
+        verify(mLocationBarLayout).setLensButtonVisibility(true);
     }
 
     @Test

@@ -48,6 +48,7 @@ import org.chromium.base.test.RobolectricUtil;
 import org.chromium.chrome.browser.composeplate.ComposeplateUtils;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.lens.LensController;
+import org.chromium.chrome.browser.lens.LensQueryParams;
 import org.chromium.chrome.browser.omnibox.voice.VoiceRecognitionUtil;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
@@ -407,6 +408,10 @@ public class SearchActivityPreferencesManagerTest {
 
         SearchActivityPreferencesManager.updateFeatureAvailability(
                 ContextUtils.getApplicationContext(), null);
+        ArgumentCaptor<LensQueryParams> lensParamsCaptor =
+                ArgumentCaptor.forClass(LensQueryParams.class);
+        verify(mLensController).isLensEnabled(lensParamsCaptor.capture());
+        assertEquals(mTemplateUrlServiceMock, lensParamsCaptor.getValue().getTemplateUrlService());
         var data = SearchActivityPreferencesManager.getCurrent();
         assertTrue(data.googleLensAvailable);
         assertTrue(data.voiceSearchAvailable);

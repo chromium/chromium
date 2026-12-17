@@ -8,6 +8,7 @@ import android.net.Uri;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.components.search_engines.TemplateUrlService;
 import org.chromium.content_public.browser.WebContents;
 
 /**
@@ -22,6 +23,7 @@ public class LensQueryParams {
     private @Nullable String mPageTitle;
     private @Nullable WebContents mWebContents;
     private @Nullable String mSrcUrl;
+    private @Nullable TemplateUrlService mTemplateUrlService;
     private boolean mIsIncognito;
     private @LensEntryPoint int mLensEntryPoint;
     private boolean mIsTablet;
@@ -34,6 +36,7 @@ public class LensQueryParams {
         private @Nullable String mPageTitle;
         private @Nullable WebContents mWebContents;
         private @Nullable String mSrcUrl;
+        private @Nullable TemplateUrlService mTemplateUrlService;
         private final boolean mIsIncognito;
         private final @LensEntryPoint int mLensEntryPoint;
         private final boolean mIsTablet;
@@ -104,6 +107,16 @@ public class LensQueryParams {
             return this;
         }
 
+        /**
+         * Sets the {@link TemplateUrlService} associated with the profile.
+         *
+         * @param templateUrlService The {@link TemplateUrlService} to set as a parameter.
+         */
+        public Builder withTemplateUrlService(@Nullable TemplateUrlService templateUrlService) {
+            this.mTemplateUrlService = templateUrlService;
+            return this;
+        }
+
         /** Build LensQueryParams object from parameters set. */
         public LensQueryParams build() {
             LensQueryParams lensQueryParams = new LensQueryParams();
@@ -114,6 +127,7 @@ public class LensQueryParams {
             lensQueryParams.mPageTitle = this.mPageTitle;
             lensQueryParams.mWebContents = this.mWebContents;
             lensQueryParams.mSrcUrl = this.mSrcUrl;
+            lensQueryParams.mTemplateUrlService = this.mTemplateUrlService;
             lensQueryParams.mIsIncognito = this.mIsIncognito;
             lensQueryParams.mIsTablet = this.mIsTablet;
             return lensQueryParams;
@@ -158,6 +172,11 @@ public class LensQueryParams {
     /** Returns the src url for this set of params. */
     public @Nullable String getSrcUrl() {
         return mSrcUrl;
+    }
+
+    /** Returns the {@link TemplateUrlService} for this set of params. */
+    public @Nullable TemplateUrlService getTemplateUrlService() {
+        return mTemplateUrlService;
     }
 
     /** Returns the isIncognito for this set of params. */

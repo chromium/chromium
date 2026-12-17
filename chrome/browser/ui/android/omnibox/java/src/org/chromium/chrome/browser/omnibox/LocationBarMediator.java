@@ -832,6 +832,10 @@ public class LocationBarMediator
                             Profile profile = mProfileSupplier.get();
                             assert profile != null;
                             templateUrlService.addObserver(this);
+                            if (mIsLensOnOmniboxEnabled != null) {
+                                onTemplateURLServiceChanged();
+                                updateLensButtonVisibility(/* notifyEmbedder= */ true);
+                            }
                             GeolocationHeader.primeLocationForGeoHeaderIfEnabled(
                                     profile, templateUrlService);
                         }));
@@ -3709,6 +3713,7 @@ public class LocationBarMediator
         return mLensController.isLensEnabled(
                 new LensQueryParams.Builder(
                                 lensEntryPoint, mLocationBarDataProvider.isIncognito(), mIsTablet)
+                        .withTemplateUrlService(mTemplateUrlServiceSupplier.get())
                         .build());
     }
 

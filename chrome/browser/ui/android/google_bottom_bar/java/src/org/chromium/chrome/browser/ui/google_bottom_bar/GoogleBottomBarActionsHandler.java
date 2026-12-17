@@ -28,6 +28,7 @@ import org.chromium.chrome.browser.lens.LensController;
 import org.chromium.chrome.browser.lens.LensEntryPoint;
 import org.chromium.chrome.browser.lens.LensIntentParams;
 import org.chromium.chrome.browser.lens.LensQueryParams;
+import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.share.ShareDelegate;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.google_bottom_bar.BottomBarConfig.ButtonConfig;
@@ -124,6 +125,8 @@ class GoogleBottomBarActionsHandler {
                                 LensEntryPoint.GOOGLE_BOTTOM_BAR,
                                 isIncognito,
                                 DeviceFormFactor.isWindowOnTablet(window))
+                        .withTemplateUrlService(
+                                TemplateUrlServiceFactory.getForProfile(tab.getProfile()))
                         .build();
 
         if (lensController.isLensEnabled(lensQueryParams)) {

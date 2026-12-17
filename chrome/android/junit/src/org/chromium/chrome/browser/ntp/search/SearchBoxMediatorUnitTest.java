@@ -60,6 +60,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.lens.LensController;
 import org.chromium.chrome.browser.lens.LensEntryPoint;
 import org.chromium.chrome.browser.lens.LensIntentParams;
+import org.chromium.chrome.browser.lens.LensQueryParams;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.ntp.NewTabPageManager;
 import org.chromium.chrome.browser.ntp.NewTabPageUtils;
@@ -814,6 +815,10 @@ public class SearchBoxMediatorUnitTest {
         assertTrue(
                 mMediator.isLensEnabled(
                         LensEntryPoint.NEW_TAB_PAGE, /* isIncognito= */ false, /* isLff= */ false));
+        ArgumentCaptor<LensQueryParams> paramsCaptor =
+                ArgumentCaptor.forClass(LensQueryParams.class);
+        verify(mLensController).isLensEnabled(paramsCaptor.capture());
+        assertEquals(mTemplateUrlService, paramsCaptor.getValue().getTemplateUrlService());
 
         BrowserUiUtils.setIsAndroidAutoProjectedForTesting(true);
         assertFalse(

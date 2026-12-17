@@ -320,7 +320,9 @@ class SearchBoxMediator implements DestroyObserver {
         }
         return LensController.getInstance()
                 .isLensEnabled(
-                        new LensQueryParams.Builder(lensEntryPoint, isIncognito, isLff).build());
+                        new LensQueryParams.Builder(lensEntryPoint, isIncognito, isLff)
+                                .withTemplateUrlService(mTemplateUrlService)
+                                .build());
     }
 
     void setHeight(int height) {

@@ -53,10 +53,14 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.lens.LensController;
 import org.chromium.chrome.browser.lens.LensEntryPoint;
 import org.chromium.chrome.browser.lens.LensIntentParams;
+import org.chromium.chrome.browser.lens.LensQueryParams;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.share.ShareDelegate;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.google_bottom_bar.BottomBarConfig.ButtonId;
 import org.chromium.components.browser_ui.widget.textbubble.TextBubble;
+import org.chromium.components.search_engines.TemplateUrlService;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.url.GURL;
@@ -81,6 +85,8 @@ public class GoogleBottomBarActionsHandlerTest {
 
     @Mock private WindowAndroid mWindowAndroid;
     @Mock private Tab mTab;
+    @Mock private Profile mProfile;
+    @Mock private TemplateUrlService mTemplateUrlService;
     @Mock private Supplier<Tab> mTabSupplier;
     @Mock private LensController mLensController;
 
@@ -88,6 +94,7 @@ public class GoogleBottomBarActionsHandlerTest {
     @Mock private Supplier<ShareDelegate> mShareDelegateSupplier;
 
     @Captor private ArgumentCaptor<LensIntentParams> mLensIntentParamsArgumentCaptor;
+    @Captor private ArgumentCaptor<LensQueryParams> mLensQueryParamsArgumentCaptor;
 
     private Activity mActivity;
     private GoogleBottomBarActionsHandler mGoogleBottomBarActionsHandler;
@@ -105,9 +112,11 @@ public class GoogleBottomBarActionsHandlerTest {
 
         when(mTabSupplier.get()).thenReturn(mTab);
         when(mTab.getUrl()).thenReturn(mGURL);
+        when(mTab.getProfile()).thenReturn(mProfile);
         when(mTab.getWindowAndroid()).thenReturn(mWindowAndroid);
         when(mWindowAndroid.getContext()).thenReturn(new WeakReference<>(mActivity));
         when(mShareDelegateSupplier.get()).thenReturn(mShareDelegate);
+        TemplateUrlServiceFactory.setInstanceForTesting(mTemplateUrlService);
     }
 
     @Test
@@ -536,6 +545,10 @@ public class GoogleBottomBarActionsHandlerTest {
         Context context = mActivity;
         mGoogleBottomBarActionsHandler.onSearchboxLensTap(new View(context));
 
+        verify(mLensController).isLensEnabled(mLensQueryParamsArgumentCaptor.capture());
+        assertEquals(
+                mTemplateUrlService,
+                mLensQueryParamsArgumentCaptor.getValue().getTemplateUrlService());
         verify(mLensController)
                 .startLens(any(WindowAndroid.class), mLensIntentParamsArgumentCaptor.capture());
         LensIntentParams params = mLensIntentParamsArgumentCaptor.getValue();

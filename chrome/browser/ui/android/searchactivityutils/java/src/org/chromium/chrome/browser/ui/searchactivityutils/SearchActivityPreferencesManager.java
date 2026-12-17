@@ -273,7 +273,9 @@ public class SearchActivityPreferencesManager implements LoadListener, TemplateU
                         .setVoiceSearchAvailable(
                                 VoiceRecognitionUtil.isVoiceSearchEnabled(
                                         permissionDelegate, profile))
-                        .setGoogleLensAvailable(isLensEnabled(context))
+                        .setGoogleLensAvailable(
+                                isLensEnabled(
+                                        context, TemplateUrlServiceFactory.getForProfile(profile)))
                         .setIncognitoAvailable(IncognitoUtils.isIncognitoModeEnabled(profile))
                         .setAiModeAvailable(ComposeplateUtils.isComposeplateEnabled(profile))
                         .build();
@@ -291,12 +293,13 @@ public class SearchActivityPreferencesManager implements LoadListener, TemplateU
                 : null;
     }
 
-    private static boolean isLensEnabled(Context context) {
+    private static boolean isLensEnabled(Context context, TemplateUrlService templateUrlService) {
         LensQueryParams params =
                 new LensQueryParams.Builder(
                                 LensEntryPoint.QUICK_ACTION_SEARCH_WIDGET,
                                 /* isIncognito= */ false,
                                 DeviceFormFactor.isNonMultiDisplayContextOnTablet(context))
+                        .withTemplateUrlService(templateUrlService)
                         .build();
         return LensController.getInstance().isLensEnabled(params);
     }
