@@ -20848,6 +20848,27 @@
             ]
         }
     ],
+    "TabUiDataVirtualization": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "params": {
+                        "enable_flat": "true",
+                        "enable_grouped": "true",
+                        "enable_nested": "true"
+                    },
+                    "enable_features": [
+                        "TabUiDataVirtualization"
+                    ]
+                }
+            ]
+        }
+    ],
     "TaskInfoMetricsMac": [
         {
             "platforms": [
