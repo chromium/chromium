@@ -164,22 +164,8 @@
       setAdditionalVerticalContentInset:additionalVerticalContentInset];
 }
 
-#pragma mark - ToolbarOmniboxConsumer
-
 - (void)setPreferredOmniboxPosition:(ToolbarType)preferredOmniboxPosition {
   _preferredOmniboxPosition = preferredOmniboxPosition;
-}
-
-- (void)setIsNTP:(BOOL)isNTP {
-  // NO-OP.
-}
-
-- (void)steadyStateOmniboxMovedToToolbar:(ToolbarType)toolbarType {
-  // NO-OP.
-}
-
-- (void)setBottomOmniboxOffsetForPopup:(CGFloat)bottomOmniboxOffset {
-  // NO-OP.
 }
 
 #pragma mark - Private

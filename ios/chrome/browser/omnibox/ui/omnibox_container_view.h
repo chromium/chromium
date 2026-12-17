@@ -50,9 +50,6 @@
 - (void)setLeadingImage:(UIImage*)image
     withAccessibilityIdentifier:(NSString*)accessibilityIdentifier;
 
-/// Sets the scale of the leading image view.
-- (void)setLeadingImageScale:(CGFloat)scaleValue;
-
 /// Hides or shows the clear button.
 - (void)setClearButtonHidden:(BOOL)isHidden;
 

@@ -28,11 +28,6 @@ extern const CGFloat kOmniboxLeadingImageViewEdgeOffset;
 // Space between the leading button and the textfield when a button is shown.
 extern const CGFloat kOmniboxTextFieldLeadingOffsetImage;
 
-// The offset from the leading edge to the textfield when an image is shown.
-// This is a sum of kOmniboxLeadingImageViewEdgeOffset,
-// kOmniboxLeadingImageSize, and kOmniboxTextFieldLeadingOffsetImage.
-extern const CGFloat kOmniboxEditOffset;
-
 // The top padding of the omnibox popup tableview.
 extern const CGFloat kOmniboxPopupTopPadding;
 

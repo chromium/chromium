@@ -8,7 +8,6 @@
 #import <UIKit/UIKit.h>
 
 #import "ios/chrome/browser/omnibox/public/omnibox_presentation_context.h"
-#import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_omnibox_consumer.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_type.h"
 
 @class OmniboxPopupPresenter;
@@ -44,7 +43,7 @@
 /// Positions the `popupViewController` on the screen using the
 /// `presenterDelegate`. Displays the necessary chrome (backgrounds, rounded
 /// corners, ...) The presentation differs between phones and tablets.
-@interface OmniboxPopupPresenter : NSObject <ToolbarOmniboxConsumer>
+@interface OmniboxPopupPresenter : NSObject
 
 /// Whether the popup is open
 @property(nonatomic, assign, getter=isOpen) BOOL open;
@@ -62,6 +61,9 @@
 /// Sets additional insets on the popup.
 - (void)setAdditionalVerticalContentInset:
     (UIEdgeInsets)additionalVerticalContentInset;
+
+/// Sets the preferred omnibox position.
+- (void)setPreferredOmniboxPosition:(ToolbarType)preferredOmniboxPosition;
 
 - (instancetype)
     initWithPopupPresenterDelegate:

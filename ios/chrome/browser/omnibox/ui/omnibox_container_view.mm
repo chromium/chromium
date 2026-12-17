@@ -304,11 +304,6 @@ UIButton* CreateClearButton(OmniboxPresentationContext presentationContext) {
   _leadingImageView.accessibilityIdentifier = accessibilityIdentifier;
 }
 
-- (void)setLeadingImageScale:(CGFloat)scaleValue {
-  _leadingImageView.transform =
-      CGAffineTransformMakeScale(scaleValue, scaleValue);
-}
-
 - (UIButton*)thumbnailButton {
   return _thumbnailButton;
 }
