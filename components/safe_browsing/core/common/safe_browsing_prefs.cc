@@ -7,8 +7,6 @@
 #include "base/check_op.h"
 #include "base/command_line.h"
 #include "base/metrics/field_trial_params.h"
-#include "base/metrics/histogram_macros.h"
-#include "base/notreached.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/time/time.h"
 #include "components/pref_registry/pref_registry_syncable.h"
@@ -64,35 +62,6 @@ const SafeBrowsingState kStandardSecurityBundleDefault =
     SafeBrowsingState::STANDARD_PROTECTION;
 const SafeBrowsingState kEnhancedSecurityBundleDefault =
     SafeBrowsingState::ENHANCED_PROTECTION;
-
-// Update the correct UMA metric based on which pref was changed and which UI
-// the change was made on.
-void RecordExtendedReportingPrefChanged(
-    const PrefService& prefs,
-    safe_browsing::ExtendedReportingOptInLocation location) {
-  bool pref_value = safe_browsing::IsExtendedReportingEnabled(prefs);
-
-  switch (location) {
-    case safe_browsing::SBER_OPTIN_SITE_CHROME_SETTINGS:
-      UMA_HISTOGRAM_BOOLEAN("SafeBrowsing.Pref.Extended.ChromeSettings",
-                            pref_value);
-      break;
-    case safe_browsing::SBER_OPTIN_SITE_ANDROID_SETTINGS:
-      UMA_HISTOGRAM_BOOLEAN("SafeBrowsing.Pref.Extended.AndroidSettings",
-                            pref_value);
-      break;
-    case safe_browsing::SBER_OPTIN_SITE_DOWNLOAD_FEEDBACK_POPUP:
-      UMA_HISTOGRAM_BOOLEAN("SafeBrowsing.Pref.Extended.DownloadPopup",
-                            pref_value);
-      break;
-    case safe_browsing::SBER_OPTIN_SITE_SECURITY_INTERSTITIAL:
-      UMA_HISTOGRAM_BOOLEAN("SafeBrowsing.Pref.Extended.SecurityInterstitial",
-                            pref_value);
-      break;
-    default:
-      NOTREACHED();
-  }
-}
 
 // A helper function to return a GURL containing just the scheme, host, port,
 // and path from a URL. Equivalent to clearing any username, password, query,
@@ -322,19 +291,6 @@ bool IsSafeBrowsingProceedAnywayDisabled(const PrefService& prefs) {
   return prefs.GetBoolean(prefs::kSafeBrowsingProceedAnywayDisabled);
 }
 
-// TODO(crbug.com/349632699): Remove the metric, SafeBrowsing.Pref.Extended, and
-// its related code.
-void RecordExtendedReportingMetrics(const PrefService& prefs) {
-  // This metric tracks the extended browsing opt-in based on whichever setting
-  // the user is currently seeing. It tells us whether extended reporting is
-  // happening for this user.
-  if (IsExtendedReportingDeprecated()) {
-    return;
-  }
-  UMA_HISTOGRAM_BOOLEAN("SafeBrowsing.Pref.Extended",
-                        IsExtendedReportingEnabled(prefs));
-}
-
 void RegisterProfilePrefs(PrefRegistrySimple* registry) {
   registry->RegisterBooleanPref(
       prefs::kJavascriptOptimizerBlockedForUnfamiliarSites, false);
@@ -478,17 +434,6 @@ void SetLastUploadTimeForExtensionTelemetry(PrefService& prefs,
 
 void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
   registry->RegisterDictionaryPref(prefs::kSafeBrowsingTriggerEventTimestamps);
-}
-
-void SetExtendedReportingPrefAndMetric(
-    PrefService* prefs,
-    bool value,
-    ExtendedReportingOptInLocation location) {
-  // TODO(crbug.com/336547987): Re-enable this DCHECK after the stage 2 is
-  // rolloed out. During stage 1, we still allow users to opt-in and opt-out.
-  // DCHECK(!base::FeatureList::IsEnabled(kExtendedReportingRemovePrefDependency));
-  prefs->SetBoolean(prefs::kSafeBrowsingScoutReportingEnabled, value);
-  RecordExtendedReportingPrefChanged(*prefs, location);
 }
 
 void SetExtendedReportingPrefForTests(PrefService* prefs, bool value) {

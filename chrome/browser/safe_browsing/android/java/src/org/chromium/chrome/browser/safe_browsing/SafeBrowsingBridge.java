@@ -34,30 +34,9 @@ public final class SafeBrowsingBridge {
         return SafeBrowsingBridgeJni.get().umaValueForFile(path);
     }
 
-    /**
-     * @return Whether Safe Browsing Extended Reporting is currently enabled.
-     */
-    public boolean isSafeBrowsingExtendedReportingEnabled() {
-        return SafeBrowsingBridgeJni.get().getSafeBrowsingExtendedReportingEnabled(mProfile);
-    }
-
-    /**
-     * @param enabled Whether Safe Browsing Extended Reporting should be enabled.
-     */
-    public void setSafeBrowsingExtendedReportingEnabled(boolean enabled) {
-        SafeBrowsingBridgeJni.get().setSafeBrowsingExtendedReportingEnabled(mProfile, enabled);
-    }
-
     /** Set the Safe Browsing setting set locally pref as true. */
     public void enableSafeBrowsingSettingSetLocallyPref() {
         SafeBrowsingBridgeJni.get().enableSafeBrowsingSettingSetLocallyPref(mProfile);
-    }
-
-    /**
-     * @return Whether Safe Browsing Extended Reporting is managed
-     */
-    public boolean isSafeBrowsingExtendedReportingManaged() {
-        return SafeBrowsingBridgeJni.get().getSafeBrowsingExtendedReportingManaged(mProfile);
     }
 
     /**
@@ -95,13 +74,6 @@ public final class SafeBrowsingBridge {
     @VisibleForTesting(otherwise = VisibleForTesting.PACKAGE_PRIVATE)
     public interface Natives {
         int umaValueForFile(@JniType("std::string") String path);
-
-        boolean getSafeBrowsingExtendedReportingEnabled(@JniType("Profile*") Profile profile);
-
-        void setSafeBrowsingExtendedReportingEnabled(
-                @JniType("Profile*") Profile profile, boolean enabled);
-
-        boolean getSafeBrowsingExtendedReportingManaged(@JniType("Profile*") Profile profile);
 
         @SafeBrowsingState
         int getSafeBrowsingState(@JniType("Profile*") Profile profile);

@@ -538,22 +538,11 @@ void SafeBrowsingServiceImpl::OnProfileAdded(Profile* profile) {
         site_protection::ComputeDefaultJavascriptOptimizerSetting(profile));
   }
 
-  // Extended Reporting metrics are handled together elsewhere.
-  RecordExtendedReportingMetrics(*pref_service);
-
-  // TODO(crbug.com/339468572): Set the new pref value in iOS and WebView
-  // For users in the extended reporting deprecation experiment group, save the
-  // extended reporting preference value.
-  if (base::FeatureList::IsEnabled(kExtendedReportingRemovePrefDependency)) {
-    pref_service->SetBoolean(
-        prefs::kSafeBrowsingScoutReportingEnabledWhenDeprecated,
-        pref_service->GetBoolean(prefs::kSafeBrowsingScoutReportingEnabled));
-  } else {
-    // Set the pref value to false as this feature is not deprecated when the
-    // feature flag is off.
-    pref_service->SetBoolean(
-        prefs::kSafeBrowsingScoutReportingEnabledWhenDeprecated, false);
-  }
+  // TODO(crbug.com/339468572): Set the new pref value in WebView.
+  // Save the extended reporting preference value before deprecation.
+  pref_service->SetBoolean(
+      prefs::kSafeBrowsingScoutReportingEnabledWhenDeprecated,
+      pref_service->GetBoolean(prefs::kSafeBrowsingScoutReportingEnabled));
 
   // Create pref change handler for each profile.
   profile_state.pref_change_handler =

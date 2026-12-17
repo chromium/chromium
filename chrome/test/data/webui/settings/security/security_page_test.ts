@@ -1232,13 +1232,10 @@ suite('SafeBrowsingLabelsAndToggles', function() {
   // </if>
 
   test(
-      'SafeBrowsingReportingToggleNotVisibleWhenExtendedReportingDeprecatedAndHprtSampled',
-      async function() {
-        // The safeBrowsingReportingToggle should not be visible if the extended
-        // reporting deprecation flag is enabled and HPRT sampled lookup flag is
-        // enabled.
+      'SafeBrowsingReportingToggleNotVisibleWhenHprtSampled', async function() {
+        // The safeBrowsingReportingToggle should not be visible if the HPRT
+        // sampled lookup flag is enabled.
         loadTimeData.overrideValues({
-          extendedReportingRemovePrefDependency: true,
           hashPrefixRealTimeLookupsSamplePing: true,
         });
         resetRouterForTesting();
@@ -1253,13 +1250,10 @@ suite('SafeBrowsingLabelsAndToggles', function() {
       });
 
   test(
-      'SafeBrowsingReportingToggleVisibleWhenExtendedReportingDeprecatedAndHprtNotSampled',
-      async function() {
-        // The safeBrowsingReportingToggle should be visible if the extended
-        // reporting deprecation flag is enabled and HPRT sampled lookup flag is
-        // disabled.
+      'SafeBrowsingReportingToggleVisibleWhenHprtNotSampled', async function() {
+        // The safeBrowsingReportingToggle should be visible if the HPRT sampled
+        // lookup flag is disabled.
         loadTimeData.overrideValues({
-          extendedReportingRemovePrefDependency: true,
           hashPrefixRealTimeLookupsSamplePing: false,
         });
         resetRouterForTesting();

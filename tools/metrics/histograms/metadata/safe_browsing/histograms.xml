@@ -2572,25 +2572,17 @@ useful for Chirp alerts (go/crca-alerts). -->
   </summary>
 </histogram>
 
-<histogram name="SafeBrowsing.Pref.Extended{SafeBrowsingScoutOptInLocations}"
-    enum="BooleanEnabled" expires_after="2026-08-23">
+<histogram name="SafeBrowsing.Pref.Extended.SecurityInterstitial"
+    enum="BooleanEnabled" expires_after="2027-06-16">
   <owner>vakh@chromium.org</owner>
   <owner>chrome-counter-abuse-alerts@google.com</owner>
   <summary>
     Whether the Safe Browsing extended reporting service is currently enabled.
-    Recorded for all non-Incognito profiles on profile startup.
+    Recorded when toggled on one of the Security Interstitials (malware, SSL,
+    etc).
 
     This metric is used to populate a dashboard on go/crsb-site.
-    {SafeBrowsingScoutOptInLocations}
   </summary>
-  <token key="SafeBrowsingScoutOptInLocations">
-    <variant name=""/>
-    <variant name=".AndroidSettings" summary="The settings UI on Android"/>
-    <variant name=".ChromeSettings" summary="The settings UI on Desktop"/>
-    <variant name=".DownloadPopup" summary="The Download Feedback popup"/>
-    <variant name=".SecurityInterstitial"
-        summary="One of the Security Interstitials (malware, SSL, etc)"/>
-  </token>
 </histogram>
 
 <histogram name="SafeBrowsing.Pref.General" enum="BooleanEnabled"

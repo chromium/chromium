@@ -20,10 +20,7 @@ import org.chromium.chrome.browser.safe_browsing.SafeBrowsingBridge;
 import org.chromium.chrome.browser.safe_browsing.SafeBrowsingState;
 import org.chromium.chrome.browser.settings.SettingsTestRule;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
-import org.chromium.components.browser_ui.settings.ChromeSwitchPreference;
 import org.chromium.components.browser_ui.settings.TextMessagePreference;
-import org.chromium.components.prefs.PrefService;
-import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.content_public.browser.test.NativeLibraryTestUtils;
 
 /** Tests for {@link StandardProtectionSettingsFragment}. */
@@ -34,7 +31,6 @@ public class StandardProtectionSettingsFragmentTest {
     public SettingsTestRule<StandardProtectionSettingsFragment> mTestRule =
             new SettingsTestRule<>(StandardProtectionSettingsFragment.class);
 
-    private ChromeSwitchPreference mExtendedReportingPreference;
     private TextMessagePreference mStandardProtectionSubtitle;
 
     @Before
@@ -45,8 +41,6 @@ public class StandardProtectionSettingsFragmentTest {
     private void startSettings() {
         mTestRule.startSettingsActivity();
         StandardProtectionSettingsFragment fragment = mTestRule.getFragment();
-        mExtendedReportingPreference =
-                fragment.findPreference(StandardProtectionSettingsFragment.PREF_EXTENDED_REPORTING);
         mStandardProtectionSubtitle =
                 fragment.findPreference(StandardProtectionSettingsFragment.PREF_SUBTITLE);
     }
@@ -62,7 +56,7 @@ public class StandardProtectionSettingsFragmentTest {
     @Test
     @SmallTest
     @Feature({"SafeBrowsing"})
-    public void testSafeBrowsingSettingsStandardProtection_ExtendedReportingHidden() {
+    public void testSafeBrowsingSettingsStandardProtection() {
         setSafeBrowsingState(SafeBrowsingState.STANDARD_PROTECTION);
         startSettings();
 
@@ -76,15 +70,7 @@ public class StandardProtectionSettingsFragmentTest {
 
                     Assert.assertEquals(
                             standardProtectionSubtitle, mStandardProtectionSubtitle.getTitle());
-
-                    // Assert the Extended Reporting preference is NOT present.
-                    Assert.assertNull(
-                            "Extended Reporting preference should not be shown.",
-                            mExtendedReportingPreference);
+                    Assert.assertEquals(1, fragment.getPreferenceScreen().getPreferenceCount());
                 });
-    }
-
-    PrefService getPrefService() {
-        return UserPrefs.get(ProfileManager.getLastUsedRegularProfile());
     }
 }

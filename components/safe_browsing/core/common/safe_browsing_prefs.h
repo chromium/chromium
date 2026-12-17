@@ -365,23 +365,6 @@ enum class SecuritySettingsBundleToastState {
   kMaxValue = kShown,
 };
 
-// Enumerates all the places where the Safe Browsing Extended Reporting
-// preference can be changed.
-// These values are written to logs.  New enum values can be added, but
-// existing enums must never be renumbered or deleted and reused.
-enum ExtendedReportingOptInLocation {
-  // The chrome://settings UI.
-  SBER_OPTIN_SITE_CHROME_SETTINGS = 0,
-  // The Android settings UI.
-  SBER_OPTIN_SITE_ANDROID_SETTINGS = 1,
-  // The Download Feedback popup.
-  SBER_OPTIN_SITE_DOWNLOAD_FEEDBACK_POPUP = 2,
-  // Any security interstitial (malware, SSL, etc).
-  SBER_OPTIN_SITE_SECURITY_INTERSTITIAL = 3,
-  // New sites must be added before SBER_OPTIN_SITE_MAX.
-  SBER_OPTIN_SITE_MAX
-};
-
 // Enumerates all the triggers of password protection.
 enum PasswordProtectionTrigger {
   // Password protection is off.
@@ -499,9 +482,6 @@ bool AreHashPrefixRealTimeLookupsAllowedByPolicy(const PrefService& prefs);
 // Returns whether deep scanning is allowed based on enterprise policy.
 bool AreDeepScansAllowedByPolicy(const PrefService& prefs);
 
-// Updates UMA metrics about Safe Browsing Extended Reporting states.
-void RecordExtendedReportingMetrics(const PrefService& prefs);
-
 // Registers user preferences related to Safe Browsing.
 void RegisterProfilePrefs(PrefRegistrySimple* registry);
 
@@ -513,13 +493,7 @@ void RegisterLocalStatePrefs(PrefRegistrySimple* registry);
 void EnableSafeBrowsingSettingSetLocallyPref(PrefService* prefs);
 
 // Sets the currently active Safe Browsing Extended Reporting preference to the
-// specified value. The |location| indicates the UI where the change was
-// made.
-void SetExtendedReportingPrefAndMetric(PrefService* prefs,
-                                       bool value,
-                                       ExtendedReportingOptInLocation location);
-
-// This variant is used to simplify test code by omitting the location.
+// specified value. Only used for tests.
 void SetExtendedReportingPrefForTests(PrefService* prefs, bool value);
 
 // Set the current configuration being used by the Extension Telemetry Service

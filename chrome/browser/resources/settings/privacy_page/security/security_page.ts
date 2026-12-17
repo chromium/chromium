@@ -174,7 +174,6 @@ export class SettingsSecurityPageElement extends
   private accessor isRouteSecurity_: boolean = true;
   private eventTracker_: EventTracker = new EventTracker();
   protected readonly hideExtendedReportingRadioButton_: boolean =
-      loadTimeData.getBoolean('extendedReportingRemovePrefDependency') &&
       loadTimeData.getBoolean('hashPrefixRealTimeLookupsSamplePing');
   private accessor safeBrowsingPref_:
       chrome.settingsPrivate.PrefObject<SafeBrowsingSetting>|undefined;

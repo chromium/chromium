@@ -12,11 +12,4 @@ found in the LICENSE file.
         android:key="subtitle"
         android:title="@string/safe_browsing_standard_protection_subtitle"
         app:allowDividerBelow="false" />
-
-    <org.chromium.components.browser_ui.settings.ChromeSwitchPreference
-        android:key="extended_reporting"
-        android:title="@string/safe_browsing_standard_protection_extended_reporting_title"
-        android:summary="@string/safe_browsing_standard_protection_extended_reporting_summary"
-        android:persistent="false"
-        app:allowDividerBelow="false" />
 </PreferenceScreen>

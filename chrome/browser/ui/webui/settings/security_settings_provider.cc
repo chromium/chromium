@@ -22,11 +22,6 @@ void AddSecurityData(content::WebUIDataSource* html_source) {
                               IsHashRealTimeLookupEligibleInSession());
 
   html_source->AddBoolean(
-      "extendedReportingRemovePrefDependency",
-      base::FeatureList::IsEnabled(
-          safe_browsing::kExtendedReportingRemovePrefDependency));
-
-  html_source->AddBoolean(
       "hashPrefixRealTimeLookupsSamplePing",
       base::FeatureList::IsEnabled(
           safe_browsing::kHashPrefixRealTimeLookupsSamplePing));

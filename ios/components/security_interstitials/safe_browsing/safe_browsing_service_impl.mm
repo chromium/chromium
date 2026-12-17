@@ -20,7 +20,6 @@
 #import "components/safe_browsing/core/browser/url_checker/safe_browsing_url_checker_impl.h"
 #import "components/safe_browsing/core/browser/url_checker/url_checker_delegate.h"
 #import "components/safe_browsing/core/browser/utils/url_loader_factory_params.h"
-#import "components/safe_browsing/core/common/features.h"
 #import "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #import "components/safe_browsing/core/common/safebrowsing_constants.h"
 #import "components/sessions/core/session_id.h"
@@ -139,16 +138,9 @@ void SafeBrowsingServiceImpl::OnBrowserStateCreated(
   // SafeBrowsing.Pref.Enhanced.RegularProfile metric to support multi-profile.
   UMA_HISTOGRAM_BOOLEAN("SafeBrowsing.Pref.Enhanced.RegularProfile",
                         prefs->GetBoolean(prefs::kSafeBrowsingEnhanced));
-  safe_browsing::RecordExtendedReportingMetrics(*prefs);
-  if (base::FeatureList::IsEnabled(
-          safe_browsing::kExtendedReportingRemovePrefDependency)) {
-    prefs->SetBoolean(
-        prefs::kSafeBrowsingScoutReportingEnabledWhenDeprecated,
-        prefs->GetBoolean(prefs::kSafeBrowsingScoutReportingEnabled));
-  } else {
-    prefs->SetBoolean(prefs::kSafeBrowsingScoutReportingEnabledWhenDeprecated,
-                      false);
-  }
+  prefs->SetBoolean(
+      prefs::kSafeBrowsingScoutReportingEnabledWhenDeprecated,
+      prefs->GetBoolean(prefs::kSafeBrowsingScoutReportingEnabled));
   UpdateSafeBrowsingEnabledState();
 
   if (metrics_collector) {
