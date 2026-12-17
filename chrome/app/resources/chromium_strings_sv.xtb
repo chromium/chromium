@@ -41,6 +41,7 @@ Vissa funktioner kanske inte är tillgängliga och ändringar i inställningarna
 <translation id="1330562121671411446">Identifiera språk</translation>
 <translation id="1344429655882689538">{COUNT,plural, =1{Avancerat skydd kräver att du startar om Chromium så att en uppdatering tillämpas. Det finns ett öppet inkognitofönster eller isolerat fönster. Det öppnas inte på nytt när programmet startas om.}other{Avancerat skydd kräver att du startar om Chromium så att en uppdatering tillämpas. Det finns # inkognitofönster eller isolerade fönster öppna i olika profiler. De öppnas inte på nytt när programmet startas om.}}</translation>
 <translation id="1345251407431278948">Fäst! Du kan komma åt Bildsökning igen från den nya knappen i verktygsfältet</translation>
+<translation id="1371721670344140302">Om du slutar använda <ph name="USER_EMAIL" /> som konto i Chromium kan du inte fortsätta där du slutade på telefonen.</translation>
 <translation id="1383876407941801731">Sök</translation>
 <translation id="141901961143729572">Dela dina tankar</translation>
 <translation id="1465192221147974788">För att dela fönstret tillåter du skärminspelning för Chromium i systeminställningarna.</translation>
@@ -165,6 +166,7 @@ Vissa funktioner kanske inte är tillgängliga och ändringar i inställningarna
 <translation id="2635452620547538388">Verifiera din identitet för att använda och spara Chromium-data i ditt konto, <ph name="ACCOUNT_EMAIL" /></translation>
 <translation id="2637732208198500597">{COUNT,plural, =0{Avancerat skydd kräver att du startar om Chromium så att en uppdatering tillämpas}=1{Avancerat skydd kräver att du startar om Chromium så att en uppdatering tillämpas. Inkognitofönstret öppnas inte igen.}other{Avancerat skydd kräver att du startar om Chromium så att en uppdatering tillämpas. De # inkognitofönstren öppnas inte igen.}}</translation>
 <translation id="263863604136125912">Starta Chromium</translation>
+<translation id="2640178793698001348">Om du slutar använda <ph name="USER_EMAIL" /> som konto i Chromium kan du inte fortsätta där du slutade på din andra enhet.</translation>
 <translation id="2648074677641340862">Ett operativsystemsfel inträffade under installationen. Ladda ned Chromium igen.</translation>
 <translation id="2676569452213089702">Enkel åtkomst till Gemini i Chromium på alla dina enheter, även när Chromium är minimerat.</translation>
 <translation id="2711502716910134313">Chromium-flik</translation>
@@ -258,6 +260,7 @@ Vissa funktioner kanske inte är tillgängliga och ändringar i inställningarna
 <translation id="3728124580182886854">Länka Chromium och andra tjänster från Google för anpassning och andra syften</translation>
 <translation id="3729187154190517324">Fördjupa sökningen genom att lägga till flera flikar, filer och verktyg med knappen Lägg till en flik med mera.</translation>
 <translation id="3751920144677881410">Med knappen Sök i sidopanelen i verktygsfältet kan du öppna Sök i sidopanelen för att ställa frågor medan du surfar</translation>
+<translation id="3752825155028161026">Styr hur webbhistoriken används tillsammans med din andra data i Googles tjänster. Aktivera webb- och appaktivitet och inkludera historik och aktivitet från Chromium för att få en mer anpassad upplevelse.</translation>
 <translation id="3788675262216168505">Hantera Chromium-profiler</translation>
 <translation id="3790262771324122253">Läs mer om varför vissa nedladdningar blockeras i Chromium</translation>
 <translation id="3793196697433239004">Använder enhetens lagringsutrymme. Chromium tar bort AI-modeller som inte används efter 45 dagar eller när lagringsutrymmet är lågt.</translation>
@@ -336,6 +339,7 @@ Vissa funktioner kanske inte är tillgängliga och ändringar i inställningarna
 <translation id="4549180975214802957">Förbättra onlinesäkerheten för alla när du rapporterar en webbplats som du tror är skadlig.</translation>
 <translation id="4570813286784708942">Den här nedladdningen blockerades av Chromium eftersom du har inaktiverat Säker webbsökning och filen inte kan verifieras</translation>
 <translation id="4583692638088316420">Testa Google Lens med Chromium på telefonen</translation>
+<translation id="4585792140112663256">Skapa en ny profil om du vill använda båda kontona i Chromium.</translation>
 <translation id="4594305310729380060">I Lösenordshantering på den här enheten</translation>
 <translation id="459535195905078186">Chromium-appar</translation>
 <translation id="4598116752460667024">Sök efter en process i listan.</translation>
@@ -349,6 +353,7 @@ Vissa funktioner kanske inte är tillgängliga och ändringar i inställningarna
 <translation id="4673151026126227699">Om du även delar Chromium-användningsrapporter ingår webbadresserna du besöker i dessa rapporter</translation>
 <translation id="4673710618874938871">Inloggad som <ph name="USER_NAME" />, medlemskap. Öppna kontomenyn</translation>
 <translation id="4677944499843243528">Profilen verkar användas av en annan Chromium-process (<ph name="PROCESS_ID" />) på en annan dator (<ph name="HOST_NAME" />). Profilen har låsts så att den inte används på otillåtet sätt. Om du är säker på att profilen inte används i några andra processer låser du upp profilen och startar om Chromium.</translation>
+<translation id="4678301364380025386">Om du slutar använda <ph name="USER_EMAIL" /> som konto i Chromium kan du inte fortsätta där du slutade på surfplattan.</translation>
 <translation id="4680828127924988555">Avbryt installationen</translation>
 <translation id="4708193446201257833">När du är inloggad kan du använda dina lösenord och annat från ditt Google-konto i Chromium. Du kan ändra dina inställningar för Googles tjänster med <ph name="SHORTCUT" />.</translation>
 <translation id="4708774505295300557">Någon har tidigare loggat in i Chrome som <ph name="ACCOUNT_EMAIL_LAST" /> på den här datorn. Skapa en ny Chromium-användare så att dina uppgifter hålls separat.</translation>
@@ -387,6 +392,7 @@ Vissa funktioner kanske inte är tillgängliga och ändringar i inställningarna
 <translation id="5289287148052354622">Skaffa Chromium-appen</translation>
 <translation id="5294316920224716406">När du surfar i inkognitoläge visas en varning i Chromium innan en webbplats läses in med en osäker anslutning</translation>
 <translation id="5296581118566748922">Sök med Chromium</translation>
+<translation id="5296599232588824197">Om du slutar använda <ph name="USER_EMAIL" /> som konto i Chromium kan du inte fortsätta där du slutade på din andra dator.</translation>
 <translation id="5313228254328109263">Intern tjänst för Chromium-uppdatering</translation>
 <translation id="5324450571874973775">Använd dem tillsammans med andra Gemini-funktioner i Chromium</translation>
 <translation id="5346389065299425353">Fördjupa sökningen genom att lägga till flera flikar, filer och verktyg</translation>
@@ -538,6 +544,7 @@ Om sidan inte fungerar som förväntat kan du testa att tillåta optimering.</tr
 <translation id="6637855549677695722">Nästa gång du öppnar Chromium på din <ph name="DEVICE_TYPE" /> visas en uppmaning om att skaffa Chromiums bästa säkerhetsfunktioner.</translation>
 <translation id="6637908313088374648">Chromium startas nu när Windows startas så att du kan börja surfa direkt. Du kan inaktivera detta i inställningarna.</translation>
 <translation id="6644846457769259194">Enheten uppdateras(<ph name="PROGRESS_PERCENT" />)</translation>
+<translation id="6651251230970242022">Vill du byta tillbaka till kontot <ph name="USER_EMAIL" /> i Chromium?</translation>
 <translation id="665732753414869868">Du behöver ge Chromium kamerabehörighet om du vill skapa en 3D-karta över dina omgivningar</translation>
 <translation id="6669284030132180248">Om du även sparar bokmärken i Google-kontot kan du bevaka produktpriser i Chromium och få en avisering när priset sänks.</translation>
 <translation id="6676384891291319759">Gå ut på Internet</translation>
@@ -608,6 +615,7 @@ Nya bokmärken kan inte sparas i ditt konto förrän du har raderat några. Om d
 <translation id="7252276985725323153">Börja surfa direkt: Chromium kan nu startas när Windows startar.</translation>
 <translation id="7274695763216404502">Fäst! Använd Bildsökning igen från verktygsfältet</translation>
 <translation id="7288567540154601580">Flikar och tillägg</translation>
+<translation id="7292471077214270524">Om du slutar använda <ph name="USER_EMAIL" /> som konto i Chromium kan du inte fortsätta där du slutade på dina andra enheter.</translation>
 <translation id="7295544978856094497">{NUM_EXTENSIONS,plural, =1{Vi rekommenderar att du tar bort detta}other{Vi rekommenderar att du tar bort dessa}}</translation>
 <translation id="7296334833518879294">Om du vill dela systemljud öppnar du systeminställningarna och tillåter att endast systemljud spelas in för Chromium. Du måste sedan starta om Chromium.</translation>
 <translation id="7299899569525778554">Sök från datorn</translation>

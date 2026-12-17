@@ -128,6 +128,7 @@ Du hittar fler inställningar som använder data för att förbättra Chrome-upp
 <translation id="1437543266176261764">Körs i <ph name="APP_NAME" /></translation>
 <translation id="1452651021404174820">Välj en enhet</translation>
 <translation id="1455845192930279203">Vill du ladda ned <ph name="FILE_NAME" /> (<ph name="FILE_SIZE" />) från <ph name="DOWNLOAD_DOMAIN" /> ändå?</translation>
+<translation id="1458392174670503936">Anpassa Chrome och ta med det</translation>
 <translation id="1460751212339734034">Skriv mindre och spara tid</translation>
 <translation id="146522654774760805">Lösenord och autofyll</translation>
 <translation id="1466383950273130737">Välj språk i Chrome</translation>
@@ -863,6 +864,7 @@ Din krypterade data kan endast läsas av en person som har din lösenfras. Löse
 <translation id="4320177379694898372">Ingen internetanslutning</translation>
 <translation id="4326079409704643112">Verifiera din identitet om du vill använda och spara Chrome-data i Google-kontot</translation>
 <translation id="4335835283689002019">Säker webbsökning har inaktiverats</translation>
+<translation id="4340891501470176587">Logga in i Chrome om du vill få dina bokmärken, lösenord med mera på alla dina enheter</translation>
 <translation id="4343250402091037179">Du kan söka på en viss webbplats eller i en viss avdelning i Chrome genom att först skriva genvägen i adressfältet och därefter trycka på önskat kortkommando.</translation>
 <translation id="4349691813584114052">Det går inte att öppna flikarna igen</translation>
 <translation id="4351244548802238354">Stäng dialogrutan</translation>

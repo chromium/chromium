@@ -39,6 +39,7 @@
 <translation id="1330562121671411446">Tunnista kieli</translation>
 <translation id="1344429655882689538">{COUNT,plural, =1{Lisäsuojaus edellyttää Chromiumin uudelleenkäynnistystä, jotta päivitys voidaan ottaa käyttöön. Incognito- tai eristetty selainikkuna on auki. Sitä ei avata uudelleenkäynnistyksen jälkeen.}other{Lisäsuojaus edellyttää Chromiumin uudelleenkäynnistystä, jotta päivitys voidaan ottaa käyttöön. Profiileissa on auki # incognito- ja eristettyä selainikkunaa. Niitä ei avata uudelleen uudelleenkäynnistyksen jälkeen.}}</translation>
 <translation id="1345251407431278948">Kiinnitetty! Voit käyttää kuvahakua jatkossa yläpalkin uudella painikkeella</translation>
+<translation id="1371721670344140302">Jos <ph name="USER_EMAIL" /> ei enää ole Chromiumissa käyttämäsi tili, et voi jatkaa siitä, mihin jäit puhelimella.</translation>
 <translation id="1383876407941801731">Haku</translation>
 <translation id="141901961143729572">Kerro mielipiteesi</translation>
 <translation id="1465192221147974788">Jos haluat jakaa ikkunan, salli Chromiumin näytön tallennus järjestelmäasetuksista.</translation>
@@ -163,6 +164,7 @@
 <translation id="2635452620547538388">Vahvista henkilöllisyytesi, jotta voit käyttää ja tallentaa Chromium-dataa tililläsi: <ph name="ACCOUNT_EMAIL" /></translation>
 <translation id="2637732208198500597">{COUNT,plural, =0{Lisäsuojaus edellyttää Chromiumin uudelleenkäynnistystä, jotta päivitys voidaan ottaa käyttöön}=1{Lisäsuojaus edellyttää Chromiumin uudelleenkäynnistystä, jotta päivitys voidaan ottaa käyttöön. Incognito-ikkunaa ei avata uudelleen.}other{Lisäsuojaus edellyttää Chromiumin uudelleenkäynnistystä, jotta päivitys voidaan ottaa käyttöön. # incognito-ikkunaa ei avata uudelleen.}}</translation>
 <translation id="263863604136125912">Käynnistä Chromium</translation>
+<translation id="2640178793698001348">Jos <ph name="USER_EMAIL" /> ei enää ole Chromiumissa käyttämäsi tili, et voi jatkaa siitä, mihin jäit toisella laitteella.</translation>
 <translation id="2648074677641340862">Asennuksessa ilmeni käyttöjärjestelmävirhe. Lataa Chromium uudelleen.</translation>
 <translation id="2676569452213089702">Gemini in Chromium on helposti käytettävissä laitteella, vaikka Chromium olisi pienennettynä.</translation>
 <translation id="2711502716910134313">Chromium-välilehti</translation>
@@ -256,6 +258,7 @@
 <translation id="3728124580182886854">Linkitä Chromium ja muita Googlen palveluja esimerkiksi personointia varten</translation>
 <translation id="3729187154190517324">Tee hausta tarkempi lisäämällä useita välilehtiä, tiedostoja ja työkaluja "Lisää välilehti ja muuta" ‑painikkeella.</translation>
 <translation id="3751920144677881410">Yläpalkin "Haun sivupaneeli" ‑painikkeella voit avata Haun sivupaneelin uudelleen ja esittää kysymyksiä selaamisen aikana</translation>
+<translation id="3752825155028161026">Valitse, miten selaushistoriaa käytetään muun datan kanssa Googlen palveluissa. Jos haluat personoidumman käyttökokemuksen, laita verkko- ja sovellustoiminta päälle ja sisällytä Chromium-historia ja -toiminta.</translation>
 <translation id="3788675262216168505">Ylläpidä Chromium-profiileja</translation>
 <translation id="3790262771324122253">Katso, miksi Chromium estää joitakin latauksia</translation>
 <translation id="3793196697433239004">Käyttää laitteen tallennustilaa. Chromium poistaa käyttämättömät tekoälymallit 45 päivän kuluttua tai kun tallennustila on vähissä</translation>
@@ -334,6 +337,7 @@
 <translation id="4549180975214802957">Auta parantamaan kaikkien verkkoturvallisuutta ilmoittamalla sivustosta, jonka uskot olevan haitallinen.</translation>
 <translation id="4570813286784708942">Chromium on estänyt tämän latauksen, koska laitoit Selaussuojan pois päältä eikä tiedostoa voi vahvistaa</translation>
 <translation id="4583692638088316420">Kokeile Google Lensia Chromiumin avulla puhelimella</translation>
+<translation id="4585792140112663256">Jos haluat käyttää molempia tilejä Chromiumissa, luo uusi profiili.</translation>
 <translation id="4594305310729380060">Googlen Salasanojen ylläpitoon tällä laitteella</translation>
 <translation id="459535195905078186">Chromium-sovellukset</translation>
 <translation id="4598116752460667024">Hae mitä tahansa prosessia listalta.</translation>
@@ -347,6 +351,7 @@
 <translation id="4673151026126227699">Jos jaat myös Chromiumin käyttöraportteja, avaamasi URL-osoitteet näkyvät niissä</translation>
 <translation id="4673710618874938871">Kirjautuneena tilillä <ph name="USER_NAME" />, jäsenyys. Avaa tilivalikko</translation>
 <translation id="4677944499843243528">Profiili näyttäisi olevan toisen Chromium-prosessin (<ph name="PROCESS_ID" />) käytössä toisella tietokoneella (<ph name="HOST_NAME" />). Chromium on lukinnut profiilin, jotta se ei vioitu. Jos olet varma, että mikään toinen prosessi ei käytä tätä profiilia, voit poistaa profiilin lukituksen ja käynnistää Chromiumin uudelleen.</translation>
+<translation id="4678301364380025386">Jos <ph name="USER_EMAIL" /> ei enää ole Chromiumissa käyttämäsi tili, et voi jatkaa siitä, mihin jäit tabletilla.</translation>
 <translation id="4680828127924988555">Peru asennus</translation>
 <translation id="4708193446201257833">Kun olet kirjautunut sisään, voit käyttää esimerkiksi Google-tilin salasanoja Chromiumissa. <ph name="SHORTCUT" /> voi muuttaa Googlen palvelujen asetuksiasi.</translation>
 <translation id="4708774505295300557">Joku on jo kirjautunut tällä tietokoneella Chromiumiin käyttäjätilillä <ph name="ACCOUNT_EMAIL_LAST" />. Luo uusi Chromium-käyttäjä, jos haluat pitää tiedot erillään.</translation>
@@ -385,6 +390,7 @@
 <translation id="5289287148052354622">Lataa Chromium-sovellus</translation>
 <translation id="5294316920224716406">Kun selaat incognito-tilassa, Chromium varoittaa sinua ennen kuin sivusto ladataan suojaamattomalla yhteydellä</translation>
 <translation id="5296581118566748922">Hae Chromiumilla</translation>
+<translation id="5296599232588824197">Jos <ph name="USER_EMAIL" /> ei enää ole Chromiumissa käyttämäsi tili, et voi jatkaa siitä, mihin jäit tietokoneella.</translation>
 <translation id="5313228254328109263">Chromiumin sisäinen päivityspalvelu</translation>
 <translation id="5324450571874973775">Käytä niitä yhdessä muiden Gemini in Chromiumin ominaisuuksien kanssa</translation>
 <translation id="5346389065299425353">Tarkenna hakua lisäämällä useita välilehtiä, tiedostoja ja työkaluja</translation>
@@ -536,6 +542,7 @@ Jos tämä sivu ei toimi odotetulla tavalla, kokeile sallia optimointi.</transla
 <translation id="6637855549677695722">Kun seuraavan kerran avaat Chromiumin laitteella (<ph name="DEVICE_TYPE" />), näet kehotteen ottaa käyttöön Googlen parhaat suojausominaisuudet.</translation>
 <translation id="6637908313088374648">Chromium käynnistyy nyt Windowsin käynnistyessä, joten voit aloittaa selaamisen heti. Voit poistaa tämän käytöstä asetuksissa.</translation>
 <translation id="6644846457769259194">Päivitetään laitetta (<ph name="PROGRESS_PERCENT" />)</translation>
+<translation id="6651251230970242022">Haluatko että Chromiumissa käyttämäsi tili on taas <ph name="USER_EMAIL" />?</translation>
 <translation id="665732753414869868">Chromium tarvitsee kameran luvan, jotta se voi luoda 3D-kartan ympäristöstäsi</translation>
 <translation id="6669284030132180248">Jos tallennat kirjanmerkit myös Google-tilillesi, voit seurata tuotteiden hintoja Chromiumissa ja saada ilmoituksen, kun hinta laskee</translation>
 <translation id="6676384891291319759">Käytä internetiä</translation>
@@ -606,6 +613,7 @@ Uusia kirjanmerkkejä ei voi tallentaa tilillesi, ennen kuin poistat joitakin. J
 <translation id="7252276985725323153">Aloita selaaminen heti: Chromium voi nyt käynnistyä Windowsin käynnistyessä.</translation>
 <translation id="7274695763216404502">Kiinnitetty! Löydät kuvahaun jatkossa yläpalkista</translation>
 <translation id="7288567540154601580">Välilehdet ja laajennukset</translation>
+<translation id="7292471077214270524">Jos <ph name="USER_EMAIL" /> ei enää ole Chromiumissa käyttämäsi tili, et voi jatkaa siitä, mihin jäit muilla laitteilla.</translation>
 <translation id="7295544978856094497">{NUM_EXTENSIONS,plural, =1{Chromium suosittelee sen poistamista}other{Chromium suosittelee niiden poistamista}}</translation>
 <translation id="7296334833518879294">Jos haluat jakaa järjestelmän audion, avaa Järjestelmäasetukset ja salli Chromiumille "Vain järjestelmän audion tallennus". Käynnistä Chromium uudelleen.</translation>
 <translation id="7299899569525778554">Hae tietokoneelta</translation>

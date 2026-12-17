@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">페이지 나중에 로드하기</translation>
 <translation id="1010225406377140704">발신자에게 새 링크를 요청하세요.</translation>
 <translation id="1011206368273183593">파일 준비 중</translation>
+<translation id="1014131330798096362">이 패턴은 유효한 이메일 주소 도메인과 일치하지 않는 것으로 보입니다. 사용자가 로그인할 수 없거나 로그아웃될 수 있습니다.</translation>
 <translation id="1014509239502131234">결과 실행취소</translation>
 <translation id="1015730422737071372">추가 세부정보 제공</translation>
 <translation id="1016671033299705843">안전하게 운전면허증 추가</translation>
@@ -2212,6 +2213,7 @@
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">가상 현실</translation>
 <translation id="4671339777629075741">봉투 DL</translation>
+<translation id="4673368870541813206">웹페이지에서 데이터를 전송함</translation>
 <translation id="4675391562155186035">패스키 • 내 Chrome 프로필</translation>
 <translation id="467662567472608290">이 서버가 <ph name="DOMAIN" />임을 입증할 수 없으며 서버의 보안 인증서에 오류가 있습니다. 서버를 잘못 설정했거나 불법 사용자가 연결을 가로채고 있기 때문일 수 있습니다.</translation>
 <translation id="4677585247300749148"><ph name="URL" />에서 접근성 이벤트에 응답하려고 합니다</translation>
@@ -4479,6 +4481,7 @@
 <translation id="8406071103346257942">비밀번호 입력 시 화면 잠금 사용 중지</translation>
 <translation id="8407618705357144341">Microsoft Entra 가입:</translation>
 <translation id="8409413588194360210">결제 핸들러</translation>
+<translation id="8410622133567216434">특정 웹사이트에서 방문한 페이지에서 전송한 콘텐츠(예: 백그라운드 요청, 양식 항목, 프롬프트)가 분석을 위해 Google Cloud 또는 서드 파티로 전송됩니다. 조직의 정책에 따라 데이터에서 민감한 콘텐츠를 검사하거나 관리자가 검토할 수 있도록 데이터를 저장할 수 있습니다.</translation>
 <translation id="8410956920192583322">월별 또는 4회 할부</translation>
 <translation id="8412145213513410671">비정상 종료(<ph name="CRASH_COUNT" />회)</translation>
 <translation id="8412392972487953978">동일한 암호를 두 번 입력해야 합니다.</translation>
