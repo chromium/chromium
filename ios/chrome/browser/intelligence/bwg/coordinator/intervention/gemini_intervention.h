@@ -75,7 +75,7 @@ using GeminiInterventionAnswerCallback =
 @interface GeminiIntervention : NSObject
 
 // Card of the task titled `taskTitle` paused by the user, with a button calling
-// `resumeHandler`.
+// `resumeHandler`, also offered by the minimized header.
 + (GeminiIntervention*)taskPausedCardWithTaskTitle:(NSString*)taskTitle
                                      resumeHandler:
                                          (ProceduralBlock)resumeHandler;

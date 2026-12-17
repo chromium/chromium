@@ -30,6 +30,8 @@ constexpr CGFloat kIconSize = 16.0;
   // Item appended when answered, or `nil` to show the title of the tapped
   // button as the user's response.
   ActuationWorklogItem* _answerItem;
+  // Action of `_data` also offered by the minimized header, if any.
+  ActuationInterventionAction* _headerAction;
   GeminiInterventionActionHandler _handler;
 }
 
@@ -54,7 +56,10 @@ constexpr CGFloat kIconSize = 16.0;
   ActuationInterventionAction* action = [[ActuationInterventionAction alloc]
       initWithIdentifier:InterventionActionIdentifier::kContinue
                    title:l10n_util::GetNSString(
-                             IDS_IOS_ACTOR_WORKLOG_RESUME_TASK_BUTTON)];
+                             IDS_IOS_ACTOR_WORKLOG_RESUME_TASK_BUTTON)
+              shortTitle:l10n_util::GetNSString(
+                             IDS_IOS_ACTOR_HEADER_RESUME_BUTTON)
+                    icon:nil];
   ActuationInterventionData* data = [ActuationInterventionData
       cardItemWithTitle:l10n_util::GetNSString(
                             IDS_IOS_ACTOR_WORKLOG_TASK_PAUSED)
@@ -72,6 +77,8 @@ constexpr CGFloat kIconSize = 16.0;
                     handler:handler];
   if (self) {
     _answerItem = ActuationWorklogItemForTaskContinues();
+    // The minimized header hides the card, so it offers resuming directly.
+    _headerAction = action;
   }
   return self;
 }
@@ -116,6 +123,10 @@ constexpr CGFloat kIconSize = 16.0;
 
 - (ActuationInterventionData*)data {
   return _data;
+}
+
+- (ActuationInterventionAction*)headerAction {
+  return _headerAction;
 }
 
 - (ProceduralBlock)handleAction:(ActuationInterventionAction*)action {

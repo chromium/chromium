@@ -329,7 +329,8 @@ TEST_F(ActuationWorklogViewControllerTest,
 }
 
 // Tests that taps on the intervention action button of the minimized header are
-// routed to the mutator with the intervention action of the minimized content.
+// routed to the mutator with the intervention action of the minimized content,
+// and request the intervention from the delegate.
 TEST_F(ActuationWorklogViewControllerTest,
        TestInterventionActionButtonRoutesActionToMutator) {
   IntelligenceHeaderItem* action_item = [IntelligenceHeaderItem
@@ -364,7 +365,8 @@ TEST_F(ActuationWorklogViewControllerTest,
   [action_button
       sendActionsForControlEvents:UIControlEventPrimaryActionTriggered];
   EXPECT_EQ(fake_mutator_.triggeredAction, action);
-  EXPECT_FALSE(fake_delegate_.interventionRequested);
+  // The delegate returns the sheet to the medium detent.
+  EXPECT_TRUE(fake_delegate_.interventionRequested);
   EXPECT_FALSE(fake_mutator_.stopActuationCalled);
 }
 

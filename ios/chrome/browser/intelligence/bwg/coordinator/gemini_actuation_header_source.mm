@@ -141,6 +141,12 @@ IntelligenceHeaderConfiguration* ConfigurationForDetent(
     ActuationHeaderContent* content = [_dataSource.state.headerContent
         contentForDisplayMode:ActuationWorklogDisplayModeMinimized];
     [_actionHandler resolveInterventionWithAction:content.interventionAction];
+    // Returns to the medium detent to show the task continuing. Expands after
+    // resolving so the worklog no longer shows the resolved intervention.
+    if (_dataSource) {
+      [self.containerHandler
+          animateAssistantContainerToDetent:AssistantContainerDetent::kMedium];
+    }
     return;
   }
   NOTREACHED();

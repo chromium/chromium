@@ -84,8 +84,9 @@ bool IsDuplicateOfLastItem(ActuationWorklogItem* item,
       return [last_item.title isEqualToString:item.title];
     case ActuationWorklogItemStyle::kLabeledFreeform:
       // Avoids duplicating a prompt shown again after resuming from outside
-      // the worklog; resuming from the paused card appends "Task continues"
-      // first, so the prompt is then appended again.
+      // the worklog; resuming from the paused card or its minimized header
+      // button appends "Task continues" first, so the prompt is then appended
+      // again.
       return [last_item.subtitle isEqualToString:item.subtitle];
     case ActuationWorklogItemStyle::kLabeled:
     case ActuationWorklogItemStyle::kCard:

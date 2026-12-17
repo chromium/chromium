@@ -28,8 +28,8 @@ using GeminiInterventionActionHandler = void (^)(InterventionActionIdentifier);
     NS_DESIGNATED_INITIALIZER;
 
 // Card of the task titled `taskTitle` paused by the user, with a button calling
-// `resumeHandler`. The worklog shows that the task is paused, then that it
-// continues once resumed from the card.
+// `resumeHandler`, also offered by the minimized header. The worklog shows that
+// the task is paused, then that it continues once resumed.
 - (instancetype)initTaskPausedCardWithTaskTitle:(NSString*)taskTitle
                                   resumeHandler:(ProceduralBlock)resumeHandler;
 

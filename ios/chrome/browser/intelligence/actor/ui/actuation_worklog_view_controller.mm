@@ -304,6 +304,9 @@ IntelligenceHeaderDensity HeaderDensityForDisplayMode(
     ActuationHeaderContent* content = [_headerContentVariants
         contentForDisplayMode:ActuationWorklogDisplayModeMinimized];
     [self.mutator didTriggerInterventionAction:content.interventionAction];
+    // Returns to the medium detent to show the task continuing, like revealing
+    // the intervention.
+    [self.delegate worklogViewControllerDidRequestIntervention:self];
     return;
   }
   NOTREACHED();

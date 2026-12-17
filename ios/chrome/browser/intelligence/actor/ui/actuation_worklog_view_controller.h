@@ -23,7 +23,9 @@
     (ActuationWorklogViewController*)viewController;
 
 // Called when the user asks to see the pending intervention, which isn't
-// displayed in `ActuationWorklogDisplayModeMinimized`.
+// displayed in `ActuationWorklogDisplayModeMinimized`, or triggers its action
+// from the minimized header.
+// TODO(crbug.com/583897274): Remove once the host owns the header.
 - (void)worklogViewControllerDidRequestIntervention:
     (ActuationWorklogViewController*)viewController;
 

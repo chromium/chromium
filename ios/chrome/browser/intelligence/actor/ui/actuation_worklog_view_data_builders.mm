@@ -103,7 +103,6 @@ ActuationHeaderContent* MinimizedHeaderContent(
     case actor::ActorTaskState::kInit:
     case actor::ActorTaskState::kActing:
     case actor::ActorTaskState::kReflecting:
-    case actor::ActorTaskState::kPausedByUser:
       // TODO(crbug.com/571141885): Show a placeholder subtitle for the `kInit`
       // state, since at that point we don't have a task update yet.
       return [[ActuationHeaderContent alloc] initWithTitle:task_title
@@ -118,6 +117,10 @@ ActuationHeaderContent* MinimizedHeaderContent(
                                primary_item, @[ ViewHeaderItem() ]);
     case actor::ActorTaskState::kFinished:
       return ContentWithStatus(IDS_IOS_ACTOR_HEADER_TASK_DONE, task_title,
+                               primary_item);
+    // Matches the worklog item, unlike `kCancelled`, which can't be resumed.
+    case actor::ActorTaskState::kPausedByUser:
+      return ContentWithStatus(IDS_IOS_ACTOR_WORKLOG_TASK_PAUSED, task_title,
                                primary_item);
     // `kCancelled` covers stops without a completion or failure outcome, e.g.
     // by the user.

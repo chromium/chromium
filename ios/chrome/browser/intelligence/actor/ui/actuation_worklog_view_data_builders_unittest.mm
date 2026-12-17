@@ -84,12 +84,10 @@ TEST_F(ActuationWorklogViewDataBuildersTest,
   }
 }
 
-// Tests that while the task runs, including while paused by the user, the
-// minimized header shows the task title above the current step, and the other
-// modes only show the task title.
+// Tests that while the task runs, the minimized header shows the task title
+// above the current step, and the other modes only show the task title.
 TEST_F(ActuationWorklogViewDataBuildersTest, TestHeaderContentWhileRunning) {
-  for (actor::ActorTaskState state :
-       {kInit, kActing, kReflecting, kPausedByUser}) {
+  for (actor::ActorTaskState state : {kInit, kActing, kReflecting}) {
     SCOPED_TRACE(static_cast<int>(state));
     ActuationHeaderContentVariants* variants =
         ActuationHeaderContentVariantsForTask(kTaskTitle, state, kCurrentStep);
@@ -120,6 +118,7 @@ TEST_F(ActuationWorklogViewDataBuildersTest, TestHeaderContentShowsStatus) {
        l10n_util::GetNSString(IDS_IOS_ACTOR_HEADER_TAKING_OVER)},
       {kFinished, l10n_util::GetNSString(IDS_IOS_ACTOR_HEADER_TASK_DONE)},
       {kCancelled, l10n_util::GetNSString(IDS_IOS_ACTOR_HEADER_TASK_STOPPED)},
+      {kPausedByUser, @"Task paused"},
       {kFailed, l10n_util::GetNSString(IDS_IOS_ACTOR_HEADER_TASK_FAILED)},
   };
   for (const auto& [state, status] : kStatuses) {
@@ -192,7 +191,8 @@ TEST_F(ActuationWorklogViewDataBuildersTest,
                    title:@"action_title"
               shortTitle:@"action_short_title"
                     icon:nil];
-  for (actor::ActorTaskState state : {kPausedByActor, kWaitingOnUser}) {
+  for (actor::ActorTaskState state :
+       {kPausedByActor, kPausedByUser, kWaitingOnUser}) {
     SCOPED_TRACE(static_cast<int>(state));
     ActuationHeaderContentVariants* variants =
         ActuationHeaderContentVariantsForTask(kTaskTitle, state, kCurrentStep,

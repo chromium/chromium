@@ -368,6 +368,9 @@
       <message name="IDS_IOS_ACTOR_HEADER_INPUT_NEEDED" desc="Title of the minimized actuation header when the actor is waiting for input or confirmation from the user. The task title is displayed below it. [iOS only]">
         Input needed
       </message>
+      <message name="IDS_IOS_ACTOR_HEADER_RESUME_BUTTON" desc="Short label of the button in the minimized actuation header while the user paused an AI task. Tapping it resumes the task. This text is a verb. [iOS only] [CHAR_LIMIT=15]">
+        Resume
+      </message>
       <message name="IDS_IOS_ACTOR_HEADER_TAKING_OVER" desc="Title of the minimized actuation header while the user has taken over browser control from the AI actor. The task title is displayed below it. [iOS only]">
         You're taking over
       </message>

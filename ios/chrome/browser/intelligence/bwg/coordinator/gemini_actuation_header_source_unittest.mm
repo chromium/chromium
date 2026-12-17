@@ -393,9 +393,13 @@ TEST_F(GeminiActuationHeaderSourceTest, TestItemTriggersRouteToActionHandler) {
 }
 
 // Tests that the intervention action item resolves the intervention action of
-// the minimized header content, and is a no-op after stopping.
+// the minimized header content and animates the container to medium, and is a
+// no-op after stopping.
 TEST_F(GeminiActuationHeaderSourceTest,
        TestInterventionActionItemResolvesMinimizedInterventionAction) {
+  id mock_container_handler =
+      OCMStrictProtocolMock(@protocol(AssistantContainerCommands));
+  source_.containerHandler = mock_container_handler;
   FakeActuationHeaderTaskDataSource* data_source =
       [[FakeActuationHeaderTaskDataSource alloc] init];
   ActuationInterventionAction* action = [[ActuationInterventionAction alloc]
@@ -426,17 +430,22 @@ TEST_F(GeminiActuationHeaderSourceTest,
              suggestionsEntry:nil];
   [source_ startObservingDataSource:data_source actionHandler:data_source];
 
+  OCMExpect([mock_container_handler
+      animateAssistantContainerToDetent:AssistantContainerDetent::kMedium]);
   [source_ didTriggerItemWithIdentifier:
                kActuationHeaderInterventionActionItemIdentifier];
+  EXPECT_OCMOCK_VERIFY(mock_container_handler);
   ASSERT_EQ(data_source.resolveInterventionCallCount, 1u);
   ASSERT_EQ(data_source.resolvedActions.count, 1u);
   EXPECT_EQ(data_source.resolvedActions.firstObject, action);
   EXPECT_EQ(data_source.stopTaskCallCount, 0u);
 
+  // The strict mock fails on any further container animation.
   [source_ stopObservingDataSource];
   [source_ didTriggerItemWithIdentifier:
                kActuationHeaderInterventionActionItemIdentifier];
   EXPECT_EQ(data_source.resolveInterventionCallCount, 1u);
+  EXPECT_OCMOCK_VERIFY(mock_container_handler);
 }
 
 // Tests that re-observing the same data source updates the action handler

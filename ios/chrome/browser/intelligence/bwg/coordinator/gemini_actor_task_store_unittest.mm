@@ -1945,6 +1945,42 @@ TEST_F(GeminiActorTaskStoreTest, PauseShowsResumeCard) {
       base::test::RunUntil([&]() { return observer_.state.actuationActive; }));
 }
 
+// Tests that the minimized header offers resuming the task paused by the user
+// next to the close button, and that resolving the header's action resumes the
+// task like the card's button.
+TEST_F(GeminiActorTaskStoreTest, PauseShowsResumeInMinimizedHeader) {
+  AttachAndRegister();
+  actor_service_->PauseTask(task_id_);
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return observer_.intervention != nil; }));
+  EXPECT_EQ(actor_service_->GetActiveTaskState(), kPausedByUser);
+  // Drain remaining notifications before checking the header.
+  actor::FlushCurrentSequence();
+
+  ActuationHeaderContent* minimized =
+      HeaderContent(ActuationWorklogDisplayModeMinimized);
+  // Asserted since resolving a wrong action would not resume the task.
+  ASSERT_EQ(minimized.interventionAction,
+            observer_.intervention.actions.firstObject);
+  ASSERT_EQ(minimized.secondaryItems.count, 1u);
+  EXPECT_NSEQ(minimized.secondaryItems[0].identifier,
+              kActuationHeaderInterventionActionItemIdentifier);
+  EXPECT_NSEQ(minimized.secondaryItems[0].title,
+              l10n_util::GetNSString(IDS_IOS_ACTOR_HEADER_RESUME_BUTTON));
+  EXPECT_NSEQ(minimized.primaryItem.identifier,
+              kActuationHeaderCloseItemIdentifier);
+
+  [store_ resolveInterventionWithAction:minimized.interventionAction];
+  EXPECT_EQ(observer_.intervention, nil);
+  EXPECT_FALSE(
+      HeaderContent(ActuationWorklogDisplayModeMinimized).interventionAction);
+  EXPECT_NSEQ(observer_.items.lastObject.title,
+              l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_TASK_CONTINUES));
+  // The resume is enqueued as a command.
+  actor::FlushCurrentSequence();
+  EXPECT_EQ(actor_service_->GetActiveTaskState(), kReflecting);
+}
+
 // Tests that the resume card and its unanswered task paused item are discarded
 // when the task is resumed from outside the worklog.
 TEST_F(GeminiActorTaskStoreTest, ResumeFromServiceDiscardsResumeCard) {
