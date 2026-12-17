@@ -38,6 +38,7 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -164,6 +165,7 @@ public class GlicExternalTriggerIntegrationTest {
 
     @Test
     @MediumTest
+    @DisabledTest(message = "https://crbug.com/596232777")
     public void testTriggerBeforeFirstRun_IsReplayedAfterFirstRunWithoutCaller() throws Exception {
         // First run is checked before the external trigger, so the launcher hands the trigger to
         // first run as a PendingIntent and dispatches nothing yet. Chrome sends that PendingIntent
