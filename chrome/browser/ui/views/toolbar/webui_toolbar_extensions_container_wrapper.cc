@@ -32,6 +32,7 @@
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
+#include "ui/views/view.h"
 
 WebUIToolbarExtensionsContainerWrapper::WebUIToolbarExtensionsContainerWrapper(
     WebUIToolbarControlDelegate* delegate)
@@ -223,7 +224,10 @@ void WebUIToolbarExtensionsContainerWrapper::OnActionRemoved(
 void WebUIToolbarExtensionsContainerWrapper::OnActionPoppedOut(
     const std::string& action_id,
     base::OnceClosure callback) {
-  if (!extensions_container_) {
+  // If the toolbar isn't drawn (e.g. in fullscreen on platforms without
+  // immersive mode), the WebUI won't report its tracked elements as shown, so
+  // don't wait for them.
+  if (!extensions_container_ || !delegate_->GetView()->IsDrawn()) {
     std::move(callback).Run();
     return;
   }

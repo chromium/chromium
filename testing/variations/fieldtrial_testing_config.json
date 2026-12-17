@@ -23254,6 +23254,7 @@
                         "WebUIBundledCodeCache",
                         "WebUIBundledCodeCacheForNewTabPage",
                         "WebUIBypassMojoConnections",
+                        "WebUIExtensionsContainer",
                         "WebUIHomeButton",
                         "WebUIInProcessResourceLoadingV2",
                         "WebUILocationBar",
