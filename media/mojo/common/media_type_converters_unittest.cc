@@ -166,6 +166,73 @@ TEST(MediaTypeConvertersTest, ConvertDecoderBuffer_UnknownDuration) {
   EXPECT_EQ(kNoTimestamp, result->duration());
 }
 
+// Makes sure invalid `front_discard` / `back_discard` values arriving from
+// another process are rejected by both the Mojo `TypeConverter` and
+// `ValidateAndConvertMojoDecoderBuffer()`.
+TEST(MediaTypeConvertersTest, ConvertDecoderBuffer_InvalidDiscardPadding) {
+  constexpr base::TimeDelta kNegativeDiscard = base::Microseconds(-1);
+  constexpr base::TimeDelta kPositiveBackDiscard = base::Microseconds(1);
+  constexpr auto kInvalidCases = std::to_array<DecoderBuffer::DiscardPadding>({
+      {kNegativeDiscard, base::TimeDelta()},
+      {kNoTimestamp, base::TimeDelta()},
+      {base::TimeDelta(), kNegativeDiscard},
+      {base::TimeDelta(), kNoTimestamp},
+      {base::TimeDelta(), kInfiniteDuration},
+      {kInfiniteDuration, kPositiveBackDiscard},
+      {kInfiniteDuration, kInfiniteDuration},
+  });
+
+  for (const auto& [front_discard, back_discard] : kInvalidCases) {
+    SCOPED_TRACE(testing::Message()
+                 << "front=" << front_discard << ", back=" << back_discard);
+
+    auto side_data = mojom::DecoderBufferSideData::New();
+    side_data->front_discard = front_discard;
+    side_data->back_discard = back_discard;
+    EXPECT_FALSE(side_data.To<std::unique_ptr<DecoderBufferSideData>>());
+
+    auto data = mojom::DataDecoderBuffer::New();
+    data->side_data = side_data.Clone();
+    auto ptr = mojom::DecoderBuffer::NewData(std::move(data));
+    EXPECT_FALSE(ptr.To<scoped_refptr<DecoderBuffer>>());
+
+    EXPECT_FALSE(ValidateAndConvertMojoDecoderBuffer(std::move(ptr)));
+  }
+}
+
+TEST(MediaTypeConvertersTest, ConvertDecoderBuffer_ValidDiscardPadding) {
+  constexpr base::TimeDelta kFrontDiscard = base::Milliseconds(5);
+  constexpr base::TimeDelta kBackDiscard = base::Milliseconds(6);
+  constexpr auto kValidCases = std::to_array<DecoderBuffer::DiscardPadding>({
+      {base::TimeDelta(), base::TimeDelta()},
+      {kFrontDiscard, base::TimeDelta()},
+      {base::TimeDelta(), kBackDiscard},
+      {kFrontDiscard, kBackDiscard},
+      {kInfiniteDuration, base::TimeDelta()},
+  });
+
+  for (const auto& expected_padding : kValidCases) {
+    SCOPED_TRACE(testing::Message() << "front=" << expected_padding.first
+                                    << ", back=" << expected_padding.second);
+
+    auto data = mojom::DataDecoderBuffer::New();
+    data->side_data = mojom::DecoderBufferSideData::New();
+    data->side_data->front_discard = expected_padding.first;
+    data->side_data->back_discard = expected_padding.second;
+    auto ptr = mojom::DecoderBuffer::NewData(std::move(data));
+
+    scoped_refptr<DecoderBuffer> result =
+        ptr.To<scoped_refptr<DecoderBuffer>>();
+    ASSERT_TRUE(result);
+    EXPECT_EQ(expected_padding, result->discard_padding());
+
+    scoped_refptr<DecoderBuffer> validated =
+        ValidateAndConvertMojoDecoderBuffer(std::move(ptr));
+    ASSERT_TRUE(validated);
+    EXPECT_EQ(expected_padding, validated->discard_padding());
+  }
+}
+
 TEST(MediaTypeConvertersTest, ConvertDecoderBuffer_EOS) {
   // Original.
   scoped_refptr<DecoderBuffer> buffer(DecoderBuffer::CreateEOSBuffer());

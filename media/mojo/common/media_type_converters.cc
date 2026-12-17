@@ -98,6 +98,18 @@ TypeConverter<std::unique_ptr<media::DecoderBufferSideData>,
     return nullptr;
   }
 
+  // Reject invalid discard padding from IPC: negative durations, infinite back
+  // discard, or non-zero back discard when front discard is infinite (see the
+  // contract on `DecoderBufferSideData::discard_padding`).
+  if (input->front_discard.is_negative() || input->back_discard.is_negative() ||
+      input->back_discard == media::kInfiniteDuration ||
+      (input->front_discard == media::kInfiniteDuration &&
+       !input->back_discard.is_zero())) {
+    DVLOG(1) << __func__ << ": Invalid discard padding ("
+             << input->front_discard << ", " << input->back_discard << ")";
+    return nullptr;
+  }
+
   auto side_data = std::make_unique<media::DecoderBufferSideData>();
   side_data->spatial_layers = input->spatial_layers;
   if (!input->alpha_data.empty()) {
@@ -189,13 +201,20 @@ TypeConverter<scoped_refptr<media::DecoderBuffer>,
     return nullptr;
   }
 
+  std::unique_ptr<media::DecoderBufferSideData> side_data;
+  if (mojo_buffer->side_data) {
+    side_data = mojo_buffer->side_data
+                    .To<std::unique_ptr<media::DecoderBufferSideData>>();
+    if (!side_data) {
+      return nullptr;
+    }
+  }
+
   auto buffer = base::MakeRefCounted<media::DecoderBuffer>(
       base::strict_cast<size_t>(mojo_buffer->data_size));
 
-  if (mojo_buffer->side_data) {
-    buffer->set_side_data(
-        mojo_buffer->side_data
-            .To<std::unique_ptr<media::DecoderBufferSideData>>());
+  if (side_data) {
+    buffer->set_side_data(std::move(side_data));
   }
 
   buffer->set_timestamp(mojo_buffer->timestamp);

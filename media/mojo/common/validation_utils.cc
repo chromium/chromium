@@ -4,6 +4,8 @@
 
 #include "media/mojo/common/validation_utils.h"
 
+#include "media/mojo/common/media_type_converters.h"
+
 namespace media {
 
 std::unique_ptr<media::DecryptConfig> ValidateAndConvertMojoDecryptConfig(
@@ -42,17 +44,7 @@ ValidateAndConvertMojoDecoderBufferSideData(
   if (side_data->spatial_layers.size() > kMaxSpatialLayers) {
     return nullptr;
   }
-  auto media_side_data = std::make_unique<media::DecoderBufferSideData>();
-  media_side_data->spatial_layers = side_data->spatial_layers;
-  if (!side_data->alpha_data.empty()) {
-    media_side_data->alpha_data =
-        base::HeapArray<uint8_t>::CopiedFrom(side_data->alpha_data);
-  }
-  media_side_data->hdr_metadata = side_data->hdr_metadata;
-  media_side_data->secure_handle = side_data->secure_handle;
-  media_side_data->discard_padding.first = side_data->front_discard;
-  media_side_data->discard_padding.second = side_data->back_discard;
-  return media_side_data;
+  return side_data.To<std::unique_ptr<media::DecoderBufferSideData>>();
 }
 
 scoped_refptr<media::DecoderBuffer> ValidateAndConvertMojoDecoderBuffer(
