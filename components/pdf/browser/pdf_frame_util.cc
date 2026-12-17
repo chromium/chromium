@@ -13,15 +13,12 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
-#include "pdf/pdf_features.h"
 #include "url/origin.h"
 
 namespace pdf_frame_util {
 
 content::RenderFrameHost* FindFullPagePdfExtensionHost(
     content::WebContents* contents) {
-  CHECK(chrome_pdf::features::IsOopifPdfEnabled());
-
   // MIME type associated with `contents` must be `application/pdf` for a
   // full-page PDF.
   if (contents->GetContentsMimeType() != pdf::kPDFMimeType) {
@@ -72,9 +69,7 @@ content::RenderFrameHost* FindPdfChildFrame(
 }
 
 content::RenderFrameHost* GetEmbedderHost(
-    content::RenderFrameHost* content_host) {
-  CHECK(chrome_pdf::features::IsOopifPdfEnabled());
-
+    const content::RenderFrameHost* content_host) {
   if (!content_host) {
     return nullptr;
   }
@@ -101,18 +96,7 @@ url::Origin GetPdfOrigin(const content::RenderFrameHost& pdf_content_frame) {
   // would have had without `features::kPdfOpaqueOrigin`. Unlike unwrapping the
   // opaque origin's precursor, this also preserves origins that would have been
   // opaque anyway.
-  //
-  // The PDF content frame is a child of the PDF extension frame. For the OOPIF
-  // PDF viewer, the extension frame is a subframe of the embedder. For the
-  // GuestView PDF viewer, the extension frame is the main frame of the
-  // MimeHandlerViewGuest, and escaping the GuestView leads to the guest's
-  // owner, which is the embedder.
-  content::RenderFrameHost* extension_host = pdf_content_frame.GetParent();
-  content::RenderFrameHost* embedder_host =
-      extension_host &&
-              IsPdfExtensionOrigin(extension_host->GetLastCommittedOrigin())
-          ? extension_host->GetParentOrOuterDocumentOrEmbedder()
-          : nullptr;
+  content::RenderFrameHost* embedder_host = GetEmbedderHost(&pdf_content_frame);
   if (embedder_host) {
     return embedder_host->GetLastCommittedOrigin();
   }

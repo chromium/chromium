@@ -23,7 +23,6 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
-#include "extensions/browser/guest_view/mime_handler_view/mime_handler_view_guest.h"
 #include "extensions/browser/mime_handler/mime_handler_stream_manager.h"
 #include "extensions/browser/mime_handler/stream_container.h"
 #include "extensions/common/api/mime_handler.mojom.h"
@@ -124,25 +123,16 @@ std::optional<GURL> ChromePdfStreamDelegate::MapToOriginalUrl(
   content::WebContents* contents = navigation_handle.GetWebContents();
   base::WeakPtr<extensions::StreamContainer> stream;
   content::RenderFrameHost* embedder_parent_frame = embedder_frame->GetParent();
-  if (chrome_pdf::features::IsOopifPdfEnabled()) {
-    if (embedder_parent_frame) {
-      // For the PDF viewer, the `embedder_frame` is the PDF extension frame.
-      // The `StreamContainer` is stored using the PDF viewer's embedder frame,
-      // which is the parent of the extension frame.
-      auto* mime_handler_stream_manager =
-          extensions::mime_handler::MimeHandlerStreamManager::FromWebContents(
-              contents);
-      if (mime_handler_stream_manager) {
-        stream = mime_handler_stream_manager->GetStreamContainer(
-            embedder_parent_frame);
-      }
-    }
-  } else {
-    extensions::MimeHandlerViewGuest* guest =
-        extensions::MimeHandlerViewGuest::FromNavigationHandle(
-            &navigation_handle);
-    if (guest) {
-      stream = guest->GetStreamWeakPtr();
+  if (embedder_parent_frame) {
+    // For the PDF viewer, the `embedder_frame` is the PDF extension frame.
+    // The `StreamContainer` is stored using the PDF viewer's embedder frame,
+    // which is the parent of the extension frame.
+    auto* mime_handler_stream_manager =
+        extensions::mime_handler::MimeHandlerStreamManager::FromWebContents(
+            contents);
+    if (mime_handler_stream_manager) {
+      stream = mime_handler_stream_manager->GetStreamContainer(
+          embedder_parent_frame);
     }
   }
 
@@ -164,16 +154,13 @@ std::optional<GURL> ChromePdfStreamDelegate::MapToOriginalUrl(
     info.allow_javascript = stream->pdf_plugin_attributes()->allow_javascript;
     info.use_skia = ShouldEnableSkiaRenderer(contents);
     info.allow_xfa_forms = ShouldEnableXfaForms(contents);
-    if (chrome_pdf::features::IsOopifPdfEnabled()) {
-      const net::HttpResponseHeaders* response_headers =
-          stream->response_headers();
-      if (response_headers) {
-        std::optional<std::string> coep_header =
-            response_headers->GetNormalizedHeader(
-                "Cross-Origin-Embedder-Policy");
-        if (coep_header.has_value()) {
-          info.coep_header = coep_header.value();
-        }
+    const net::HttpResponseHeaders* response_headers =
+        stream->response_headers();
+    if (response_headers) {
+      std::optional<std::string> coep_header =
+          response_headers->GetNormalizedHeader("Cross-Origin-Embedder-Policy");
+      if (coep_header.has_value()) {
+        info.coep_header = coep_header.value();
       }
     }
 #if BUILDFLAG(ENABLE_PRINT_PREVIEW)
@@ -228,8 +215,6 @@ ChromePdfStreamDelegate::GetStreamInfo(
 
 bool ChromePdfStreamDelegate::MaybeDeleteSandboxedStream(
     content::FrameTreeNodeId frame_tree_node_id) {
-  CHECK(chrome_pdf::features::IsOopifPdfEnabled());
-
   auto* web_contents =
       content::WebContents::FromFrameTreeNodeId(frame_tree_node_id);
   if (!web_contents) {
@@ -251,42 +236,10 @@ bool ChromePdfStreamDelegate::MaybeDeleteSandboxedStream(
   return true;
 }
 
-bool ChromePdfStreamDelegate::ShouldAllowPdfExtensionFrameNavigation(
-    content::NavigationHandle* navigation_handle) {
-  // If PdfOopif is enabled, or if this is an about:blank navigation, allow it.
-  if (chrome_pdf::features::IsOopifPdfEnabled() ||
-      navigation_handle->GetURL().IsAboutBlank()) {
-    return true;
-  }
-
-  // Verify this is a guest, otherwise allow the navigation to proceed.
-  auto* guest =
-      extensions::MimeHandlerViewGuest::FromNavigationHandle(navigation_handle);
-  if (!guest) {
-    return true;
-  }
-
-  // Since this is the PDF delegate, don't suppress navigations for other stream
-  // types (should they exist).
-  base::WeakPtr<extensions::StreamContainer> stream = guest->GetStreamWeakPtr();
-  if (!stream || stream->extension_id() != extension_misc::kPdfExtensionId) {
-    return true;
-  }
-
-  return url::IsSameOriginWith(stream->handler_url(),
-                               navigation_handle->GetURL());
-}
-
 bool ChromePdfStreamDelegate::ShouldAllowPdfFrameNavigation(
     content::NavigationHandle* navigation_handle) {
   // Blocks any non-setup navigations in the PDF extension frame and the PDF
   // content frame.
-
-  // OOPIF PDF viewer only.
-  if (!chrome_pdf::features::IsOopifPdfEnabled()) {
-    return true;
-  }
-
   auto* mime_handler_stream_manager =
       extensions::mime_handler::MimeHandlerStreamManager::FromWebContents(
           navigation_handle->GetWebContents());

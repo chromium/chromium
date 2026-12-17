@@ -24,7 +24,6 @@
 #include "mojo/public/cpp/system/string_data_source.h"
 #include "net/base/net_errors.h"
 #include "net/http/http_response_headers.h"
-#include "pdf/pdf_features.h"
 #include "services/network/public/cpp/url_loader_completion_status.h"
 #include "services/network/public/mojom/url_loader.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
@@ -147,8 +146,7 @@ void PluginResponseWriter::Start(base::OnceClosure done_callback) {
       base::MakeRefCounted<net::HttpResponseHeaders>("HTTP/1.1 200 OK");
   // Allow the PDF plugin to be embedded in cross-origin sites if the original
   // PDF has a COEP: require-corp or COEP: credentialless header.
-  if (chrome_pdf::features::IsOopifPdfEnabled() &&
-      (coep_header_ == "require-corp" || coep_header_ == "credentialless")) {
+  if (coep_header_ == "require-corp" || coep_header_ == "credentialless") {
     response->headers->AddHeader("Cross-Origin-Embedder-Policy", coep_header_);
     response->headers->AddHeader("Cross-Origin-Resource-Policy",
                                  "cross-origin");

@@ -16,9 +16,9 @@ class Origin;
 
 namespace pdf_frame_util {
 
-// For full-page OOPIF PDF viewer only. Searches the children of the primary
-// main frame of `contents` to find a `RenderFrameHost` that hosts the PDF
-// extension. Full-page PDF viewers must have only one PDF extension host.
+// Searches the children of the primary main frame of `contents` to find a
+// `RenderFrameHost` that hosts the PDF extension. Full-page PDF viewers must
+// have only one PDF extension host.
 content::RenderFrameHost* FindFullPagePdfExtensionHost(
     content::WebContents* contents);
 
@@ -27,11 +27,10 @@ content::RenderFrameHost* FindFullPagePdfExtensionHost(
 content::RenderFrameHost* FindPdfChildFrame(
     content::RenderFrameHost* extension_host);
 
-// For OOPIF PDF viewer only. Gets the embedder `RenderFrameHost` given the PDF
-// content host. Returns nullptr if `content_host` is an invalid PDF content
-// host.
+// Gets the embedder `RenderFrameHost` given the PDF content host. Returns
+// nullptr if `content_host` is an invalid PDF content host.
 content::RenderFrameHost* GetEmbedderHost(
-    content::RenderFrameHost* content_host);
+    const content::RenderFrameHost* content_host);
 
 // Returns the origin of the PDF document hosted in `pdf_content_frame`, i.e.
 // the origin committed by the PDF's placeholder document: the document in the
@@ -41,10 +40,9 @@ content::RenderFrameHost* GetEmbedderHost(
 // frame commits an opaque origin as an implementation detail of how PDF content
 // is isolated (see https://crbug.com/559567801).
 //
-// Intended for PDFs shown in the PDF viewer (either the OOPIF or GuestView
-// version). For other PDF content frames, such as Print Preview's, this returns
-// the frame's own committed origin, which is opaque with
-// `features::kPdfOpaqueOrigin`.
+// Intended for PDFs shown in the PDF viewer. For other PDF content frames, such
+// as Print Preview's, this returns the frame's own committed origin, which is
+// opaque with `features::kPdfOpaqueOrigin`.
 url::Origin GetPdfOrigin(const content::RenderFrameHost& pdf_content_frame);
 
 }  // namespace pdf_frame_util

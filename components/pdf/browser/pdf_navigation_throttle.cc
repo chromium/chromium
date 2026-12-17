@@ -21,7 +21,6 @@
 #include "content/public/browser/page_navigator.h"
 #include "content/public/browser/web_contents.h"
 #include "net/http/http_response_headers.h"
-#include "pdf/pdf_features.h"
 #include "services/network/public/cpp/web_sandbox_flags.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
@@ -30,11 +29,6 @@ namespace pdf {
 
 content::NavigationThrottle::ThrottleCheckResult
 PdfNavigationThrottle::WillProcessResponse() {
-  // OOPIF PDF viewer only.
-  if (!chrome_pdf::features::IsOopifPdfEnabled()) {
-    return PROCEED;
-  }
-
   const net::HttpResponseHeaders* response_headers =
       navigation_handle()->GetResponseHeaders();
   if (!response_headers) {
@@ -84,14 +78,8 @@ content::NavigationThrottle::ThrottleCheckResult
 PdfNavigationThrottle::WillStartRequest() {
   // Intercepts navigations to a PDF stream URL in a PDF content frame and
   // re-navigates to the original PDF URL.
-
-  // The main frame may contain the PDF extension for non-PdfOopif cases; it
-  // should never be navigated away from the extension.
   if (navigation_handle()->IsInMainFrame()) {
-    return stream_delegate_->ShouldAllowPdfExtensionFrameNavigation(
-               navigation_handle())
-               ? PROCEED
-               : BLOCK_REQUEST;
+    return PROCEED;
   }
 
   // Skip unless navigating to the stream URL.
@@ -167,16 +155,8 @@ PdfNavigationThrottle::WillStartRequest() {
             content::OpenURLParams new_params = params;
             new_params.source_site_instance = embedder_frame->GetSiteInstance();
 
-            // `MimeHandlerViewGuest` navigates its embedder for calls to
-            // `WebContents::OpenURL()`, so use `LoadURLWithParams()` directly
-            // instead.
             embedder_frame->GetController().LoadURLWithParams(
                 content::NavigationController::LoadURLParams(new_params));
-
-            // Note that we don't need to register the stream's URL loader as a
-            // subresource, as `MimeHandlerViewGuest::ReadyToCommitNavigation()`
-            // will handle this as soon as we navigate to a
-            // non-`kPdfExtensionId` URL.
           },
           embedder_frame->GetGlobalId(), std::move(params)));
   return CANCEL_AND_IGNORE;

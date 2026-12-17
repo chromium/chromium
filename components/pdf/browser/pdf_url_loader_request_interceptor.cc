@@ -74,8 +74,6 @@ PdfURLLoaderRequestInterceptor::CreateRequestHandler(
   if (tentative_resource_request.mode != network::mojom::RequestMode::kNavigate)
     return {};
 
-  // Only intercept requests within a `MimeHandlerViewGuest` containing the PDF
-  // viewer extension.
   content::WebContents* contents =
       content::WebContents::FromFrameTreeNodeId(frame_tree_node_id_);
   if (!contents)
