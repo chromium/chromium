@@ -14,6 +14,7 @@
 #include "base/json/json_reader.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
 #include "base/strings/utf_string_conversions.h"
@@ -710,6 +711,15 @@ void RenderFrameDevToolsAgentHost::DidStartNavigation(
   NavigationRequest* request = NavigationRequest::From(navigation_handle);
   if (request->frame_tree_node() != frame_tree_node_)
     return;
+  if (navigation_handle->IsInPrimaryMainFrame()) {
+    base::WeakPtr<NavigationRequest> weak_request = request->GetWeakPtr();
+    for (auto* handler : protocol::PageHandler::ForAgentHost(this)) {
+      handler->DidStartPrimaryMainFrameNavigation();
+      if (!weak_request) {
+        return;
+      }
+    }
+  }
   if (request->IsSameDocument()) {
     return;
   }

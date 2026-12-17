@@ -1,0 +1,42 @@
+Tests navigating away while a JavaScript dialog is open.
+Initial URL: https://a.example/page1.html
+--- cross-process ---
+Dialog opening: alert "cross-process"
+Page.navigate result: {
+    id : <number>
+    result : {
+        frameId : <string>
+        isDownload : false
+        loaderId : <string>
+    }
+    sessionId : <string>
+}
+Dialog closed: result=false
+URL: https://b.example/page2.html
+--- same-process ---
+Dialog opening: alert "same-process"
+Page.navigate result: {
+    id : <number>
+    result : {
+        frameId : <string>
+        isDownload : false
+        loaderId : <string>
+    }
+    sessionId : <string>
+}
+Dialog closed: result=false
+URL: https://b.example/page3.html
+--- same-document ---
+Dialog opening: alert "same-document"
+Page.navigate result: {
+    id : <number>
+    result : {
+        frameId : <string>
+        isDownload : false
+    }
+    sessionId : <string>
+}
+Dialog closed: result=false
+URL: https://b.example/page3.html#section
+Dialog opening: alert "after"
+Dialog closed: result=true

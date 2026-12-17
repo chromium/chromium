@@ -699,6 +699,8 @@ void PageHandler::DidRunJavaScriptDialog(const GURL& url,
   // confident it won't be triggered.
   DCHECK(pending_dialog_.is_null());
   pending_dialog_ = std::move(callback);
+  pending_dialog_is_before_unload_ = false;
+  pending_dialog_has_non_devtools_handler_ = has_non_devtools_handlers;
   std::string type = Page::DialogTypeEnum::Alert;
   if (dialog_type == JAVASCRIPT_DIALOG_TYPE_CONFIRM) {
     type = Page::DialogTypeEnum::Confirm;
@@ -723,6 +725,8 @@ void PageHandler::DidRunBeforeUnloadConfirm(
   // confident it won't be triggered.
   DCHECK(pending_dialog_.is_null());
   pending_dialog_ = std::move(callback);
+  pending_dialog_is_before_unload_ = true;
+  pending_dialog_has_non_devtools_handler_ = has_non_devtools_handlers;
   frontend_->JavascriptDialogOpening(url.spec(), frame_id.ToString(),
                                      std::string(),
                                      Page::DialogTypeEnum::Beforeunload,
@@ -737,8 +741,25 @@ void PageHandler::DidCloseJavaScriptDialog(
     return;
   }
   pending_dialog_.Reset();
+  pending_dialog_is_before_unload_ = false;
+  pending_dialog_has_non_devtools_handler_ = false;
   frontend_->JavascriptDialogClosed(frame_id.ToString(), success,
                                     base::UTF16ToUTF8(user_input));
+}
+
+void PageHandler::CancelPendingDialog() {
+  if (pending_dialog_.is_null() || pending_dialog_has_non_devtools_handler_) {
+    return;
+  }
+  pending_dialog_is_before_unload_ = false;
+  pending_dialog_has_non_devtools_handler_ = false;
+  std::move(pending_dialog_).Run(false, std::u16string());
+}
+
+void PageHandler::DidStartPrimaryMainFrameNavigation() {
+  if (!pending_dialog_is_before_unload_) {
+    CancelPendingDialog();
+  }
 }
 
 Response PageHandler::Enable(
@@ -778,21 +799,12 @@ Response PageHandler::Disable() {
   StopScreencast();
 
   if (!pending_dialog_.is_null()) {
-    ResponseOrWebContents result = GetWebContentsForTopLevelActiveFrame();
-    // Only a top level frame can have a dialog.
-    // TODO(crbug.com/558971359): CHECK-exclusion: Convert to a CHECK once we
-    // are confident it won't be triggered.
-    DCHECK(std::holds_alternative<WebContentsImpl*>(result));
-    WebContentsImpl* web_contents = std::get<WebContentsImpl*>(result);
     // Leave dialog hanging if there is a manager that can take care of it,
     // cancel and send ack otherwise.
-    bool has_dialog_manager =
-        web_contents && web_contents->GetDelegate() &&
-        web_contents->GetDelegate()->GetJavaScriptDialogManager(web_contents);
-    if (!has_dialog_manager) {
-      std::move(pending_dialog_).Run(false, std::u16string());
-    }
+    CancelPendingDialog();
     pending_dialog_.Reset();
+    pending_dialog_is_before_unload_ = false;
+    pending_dialog_has_non_devtools_handler_ = false;
   }
 
   for (download::DownloadItem* item : pending_downloads_) {
@@ -2141,6 +2153,8 @@ Response PageHandler::HandleJavaScriptDialog(
   if (prompt_text.has_value()) {
     prompt_override = base::UTF8ToUTF16(prompt_text.value());
   }
+  pending_dialog_is_before_unload_ = false;
+  pending_dialog_has_non_devtools_handler_ = false;
   std::move(pending_dialog_).Run(accept, prompt_override);
 
   // Clean up the dialog UI if any.

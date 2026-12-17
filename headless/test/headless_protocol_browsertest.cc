@@ -285,6 +285,8 @@ HEADLESS_PROTOCOL_TEST(
     "emulation/virtual-time-commit-while-resuming-loaders.js")
 
 HEADLESS_PROTOCOL_TEST(PageBeforeUnload, "page/page-before-unload.js")
+HEADLESS_PROTOCOL_TEST(PageNavigateWhileDialogOpen,
+                       "shared/navigate-while-dialog-open.js")
 
 // http://crbug.com/633321
 #if BUILDFLAG(IS_ANDROID)

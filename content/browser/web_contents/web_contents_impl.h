@@ -109,6 +109,7 @@
 
 namespace base {
 class FilePath;
+class UnguessableToken;
 }  // namespace base
 
 namespace device {
@@ -2079,10 +2080,12 @@ class CONTENT_EXPORT WebContentsImpl
   int GetNextDownloadId();
 
   // Callback function when showing JavaScript dialogs. Takes in a routing ID
-  // pair to identify the RenderFrameHost that opened the dialog, because it's
-  // possible for the RenderFrameHost to be deleted by the time this is called.
+  // pair and DevTools frame token to identify the RenderFrameHost that opened
+  // the dialog, because it's possible for the RenderFrameHost to be deleted by
+  // the time this is called.
   void OnDialogClosed(int render_process_id,
                       int render_frame_id,
+                      const base::UnguessableToken& devtools_frame_token,
                       JavaScriptDialogCallback response_callback,
                       base::ScopedClosureRunner fullscreen_block,
                       bool dialog_was_suppressed,

@@ -57,6 +57,7 @@
 #include "base/trace_event/optional_trace_event.h"
 #include "base/trace_event/trace_event.h"
 #include "base/trace_event/trace_session_observer.h"
+#include "base/unguessable_token.h"
 #include "build/build_config.h"
 #include "cc/input/browser_controls_offset_tag_modifications.h"
 #include "components/download/public/common/download_stats.h"
@@ -10294,7 +10295,8 @@ void WebContentsImpl::RunJavaScriptDialog(
   auto callback = base::BindOnce(
       &WebContentsImpl::OnDialogClosed, weak_factory_.GetWeakPtr(),
       render_frame_host->GetProcess()->GetDeprecatedID(),
-      render_frame_host->GetRoutingID(), std::move(response_callback),
+      render_frame_host->GetRoutingID(),
+      render_frame_host->devtools_frame_token(), std::move(response_callback),
       std::move(*blocker));
 
   std::vector<protocol::PageHandler*> page_handlers =
@@ -10357,6 +10359,7 @@ void WebContentsImpl::RunJavaScriptDialog(
       new CloseDialogCallbackWrapper(std::move(callback));
 
   is_showing_javascript_dialog_ = true;
+  created_dialog_since_last_cancel_ = true;
 
   std::u16string normalized_message = NormalizeLineBreaks(message);
 
@@ -10369,7 +10372,6 @@ void WebContentsImpl::RunJavaScriptDialog(
   }
 
   if (dialog_manager) {
-    created_dialog_since_last_cancel_ = true;
     dialog_manager->RunJavaScriptDialog(
         this, render_frame_host, dialog_type, normalized_message,
         default_prompt,
@@ -10431,7 +10433,8 @@ void WebContentsImpl::RunBeforeUnloadConfirm(
   auto callback = base::BindOnce(
       &WebContentsImpl::OnDialogClosed, weak_factory_.GetWeakPtr(),
       render_frame_host->GetProcess()->GetDeprecatedID(),
-      render_frame_host->GetRoutingID(), std::move(response_callback),
+      render_frame_host->GetRoutingID(),
+      render_frame_host->devtools_frame_token(), std::move(response_callback),
       std::move(*blocker));
 
   std::vector<protocol::PageHandler*> page_handlers =
@@ -10463,6 +10466,7 @@ void WebContentsImpl::RunBeforeUnloadConfirm(
   }
 
   is_showing_before_unload_dialog_ = true;
+  created_dialog_since_last_cancel_ = true;
 
   scoped_refptr<CloseDialogCallbackWrapper> wrapper =
       new CloseDialogCallbackWrapper(std::move(callback));
@@ -10476,7 +10480,6 @@ void WebContentsImpl::RunBeforeUnloadConfirm(
   }
 
   if (dialog_manager) {
-    created_dialog_since_last_cancel_ = true;
     dialog_manager->RunBeforeUnloadDialog(
         this, render_frame_host, is_reload,
         base::BindOnce(&CloseDialogCallbackWrapper::Run, wrapper, false));
@@ -12136,9 +12139,6 @@ void WebContentsImpl::CancelDialogManagerDialogs(bool reset_state) {
   if (reset_state) {
     created_dialog_since_last_cancel_ = false;
   }
-  if (!delegate_) {
-    return;
-  }
   // Callers (e.g. RenderFrameHostManager::CommitPending(),
   // DidNavigateAnyFramePostCommit(), RenderViewTerminated()) keep using `this`
   // and its FrameTree after canceling dialogs, so `this` must not be destroyed
@@ -12148,12 +12148,15 @@ void WebContentsImpl::CancelDialogManagerDialogs(bool reset_state) {
           kPreventWebContentsDestructionDuringDialogCancel)) {
     scope.emplace(&prevent_destruction_, true);
   }
-  JavaScriptDialogManager* dialog_manager =
-      delegate_->GetJavaScriptDialogManager(this);
-  if (!dialog_manager) {
-    return;
+  if (JavaScriptDialogManager* dialog_manager =
+          delegate_ ? delegate_->GetJavaScriptDialogManager(this) : nullptr) {
+    dialog_manager->CancelDialogs(this, reset_state);
   }
-  dialog_manager->CancelDialogs(this, reset_state);
+  if (is_showing_javascript_dialog_ || is_showing_before_unload_dialog_) {
+    for (auto* handler : protocol::PageHandler::EnabledForWebContents(this)) {
+      handler->CancelPendingDialog();
+    }
+  }
 }
 
 void WebContentsImpl::CancelModalDialogsForRenderManager() {
@@ -12461,13 +12464,15 @@ int WebContentsImpl::GetNextDownloadId() {
   return ++next_image_download_id;
 }
 
-void WebContentsImpl::OnDialogClosed(int render_process_id,
-                                     int render_frame_id,
-                                     JavaScriptDialogCallback response_callback,
-                                     base::ScopedClosureRunner fullscreen_block,
-                                     bool dialog_was_suppressed,
-                                     bool success,
-                                     const std::u16string& user_input) {
+void WebContentsImpl::OnDialogClosed(
+    int render_process_id,
+    int render_frame_id,
+    const base::UnguessableToken& devtools_frame_token,
+    JavaScriptDialogCallback response_callback,
+    base::ScopedClosureRunner fullscreen_block,
+    bool dialog_was_suppressed,
+    bool success,
+    const std::u16string& user_input) {
   // TODO(crbug.com/379869738): Remove FromUnsafeValue().
   RenderFrameHostImpl* rfh = RenderFrameHostImpl::FromID(
       ChildProcessId::FromUnsafeValue(render_process_id), render_frame_id);
@@ -12501,7 +12506,7 @@ void WebContentsImpl::OnDialogClosed(int render_process_id,
   std::vector<protocol::PageHandler*> page_handlers =
       protocol::PageHandler::EnabledForWebContents(this);
   for (auto* handler : page_handlers) {
-    handler->DidCloseJavaScriptDialog(rfh->devtools_frame_token(), success,
+    handler->DidCloseJavaScriptDialog(devtools_frame_token, success,
                                       user_input);
   }
 

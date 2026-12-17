@@ -50,6 +50,8 @@
 #include "content/public/browser/child_process_security_policy.h"
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/context_menu_params.h"
+#include "content/public/browser/devtools_agent_host.h"
+#include "content/public/browser/devtools_agent_host_client.h"
 #include "content/public/browser/global_request_id.h"
 #include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/javascript_dialog_manager.h"
@@ -3625,6 +3627,150 @@ TEST_F(WebContentsImplTest,
                           "prevent_destruction_");
 
   contents()->SetDelegate(nullptr);
+}
+
+TEST_F(WebContentsImplTest, DevToolsOnlyDialogCanceledOnNavigationStart) {
+  NavigationSimulator::NavigateAndCommitFromBrowser(contents(),
+                                                    GURL("http://a.test/"));
+  contents()->SetDelegate(nullptr);
+
+  class MinimalDevToolsClient : public DevToolsAgentHostClient {
+   public:
+    void DispatchProtocolMessage(DevToolsAgentHost* agent_host,
+                                 base::span<const uint8_t> message) override {}
+    void AgentHostClosed(DevToolsAgentHost* agent_host) override {}
+  };
+
+  MinimalDevToolsClient client;
+  scoped_refptr<DevToolsAgentHost> agent_host =
+      DevToolsAgentHost::GetOrCreateFor(contents());
+  agent_host->AttachClient(&client);
+  agent_host->DispatchProtocolMessage(
+      &client, base::as_byte_span(
+                   std::string_view(R"({"id":1,"method":"Page.enable"})")));
+
+  // Add a subframe so we can verify subframe DidStartNavigation does not
+  // cancel a primary main frame dialog (mirroring TabModalDialogManager).
+  TestRenderFrameHost* subframe = main_test_rfh()->AppendChild("child");
+  NavigationSimulator::NavigateAndCommitFromDocument(GURL("http://a.test/sub"),
+                                                     subframe);
+
+  // Open a DevTools-only alert() dialog.
+  base::test::TestFuture<bool, const std::u16string&> dialog1;
+  contents()->RunJavaScriptDialog(
+      main_test_rfh(), u"msg1", u"", JAVASCRIPT_DIALOG_TYPE_ALERT,
+      /*disable_third_party_subframe_suppresion=*/false, dialog1.GetCallback());
+  EXPECT_TRUE(contents()->IsJavaScriptDialogShowing());
+  EXPECT_FALSE(dialog1.IsReady());
+
+  // Starting a subframe navigation must not cancel the dialog.
+  auto subframe_nav = NavigationSimulator::CreateRendererInitiated(
+      GURL("http://a.test/sub2"), subframe);
+  subframe_nav->Start();
+  EXPECT_FALSE(dialog1.IsReady());
+  EXPECT_TRUE(contents()->IsJavaScriptDialogShowing());
+  subframe_nav->Fail(net::ERR_ABORTED);
+
+  // Starting a primary main frame cross-document navigation cancels it.
+  auto main_nav = NavigationSimulator::CreateBrowserInitiated(
+      GURL("http://b.test/"), contents());
+  main_nav->Start();
+  ASSERT_TRUE(dialog1.IsReady());
+  EXPECT_FALSE(dialog1.Get<0>());
+  EXPECT_FALSE(contents()->IsJavaScriptDialogShowing());
+  main_nav->Commit();
+
+  // Starting a primary main frame same-document navigation also cancels it.
+  base::test::TestFuture<bool, const std::u16string&> dialog2;
+  contents()->RunJavaScriptDialog(
+      main_test_rfh(), u"msg2", u"", JAVASCRIPT_DIALOG_TYPE_ALERT,
+      /*disable_third_party_subframe_suppresion=*/false, dialog2.GetCallback());
+  EXPECT_FALSE(dialog2.IsReady());
+  auto same_doc_nav = NavigationSimulator::CreateBrowserInitiated(
+      GURL("http://b.test/#section"), contents());
+  same_doc_nav->CommitSameDocument();
+  ASSERT_TRUE(dialog2.IsReady());
+  EXPECT_FALSE(dialog2.Get<0>());
+
+  // Detaching the client cancels an open DevTools-only dialog.
+  base::test::TestFuture<bool, const std::u16string&> dialog3;
+  contents()->RunJavaScriptDialog(
+      main_test_rfh(), u"msg3", u"", JAVASCRIPT_DIALOG_TYPE_ALERT,
+      /*disable_third_party_subframe_suppresion=*/false, dialog3.GetCallback());
+  EXPECT_FALSE(dialog3.IsReady());
+
+  agent_host->DetachClient(&client);
+  ASSERT_TRUE(dialog3.IsReady());
+  EXPECT_FALSE(dialog3.Get<0>());
+}
+
+TEST_F(WebContentsImplTest, DevToolsOnlyBeforeUnloadDialogLifecycle) {
+  NavigationSimulator::NavigateAndCommitFromBrowser(contents(),
+                                                    GURL("http://a.test/"));
+  contents()->SetDelegate(nullptr);
+
+  class MinimalDevToolsClient : public DevToolsAgentHostClient {
+   public:
+    void DispatchProtocolMessage(DevToolsAgentHost* agent_host,
+                                 base::span<const uint8_t> message) override {}
+    void AgentHostClosed(DevToolsAgentHost* agent_host) override {}
+  };
+
+  MinimalDevToolsClient client;
+  scoped_refptr<DevToolsAgentHost> agent_host =
+      DevToolsAgentHost::GetOrCreateFor(contents());
+  agent_host->AttachClient(&client);
+  agent_host->DispatchProtocolMessage(
+      &client, base::as_byte_span(
+                   std::string_view(R"({"id":1,"method":"Page.enable"})")));
+
+  // Beforeunload dialogs are not canceled by DidStartNavigation (matching
+  // TabModalDialogManager, which delegates them to AppModalDialogManager), but
+  // are canceled by CancelActiveAndPendingDialogs(), CommitPending(), and
+  // WebContents destruction.
+  base::test::TestFuture<bool, const std::u16string&> beforeunload1;
+  contents()->RunBeforeUnloadConfirm(main_test_rfh(), /*is_reload=*/false,
+                                     beforeunload1.GetCallback());
+  EXPECT_FALSE(beforeunload1.IsReady());
+
+  auto same_doc_nav = NavigationSimulator::CreateRendererInitiated(
+      GURL("http://a.test/#hash"), main_test_rfh());
+  same_doc_nav->SetHasUserGesture(false);
+  same_doc_nav->CommitSameDocument();
+  EXPECT_FALSE(beforeunload1.IsReady());
+
+  auto cross_doc_nav = NavigationSimulator::CreateRendererInitiated(
+      GURL("http://b.test/"), main_test_rfh());
+  cross_doc_nav->SetHasUserGesture(false);
+  cross_doc_nav->Start();
+  EXPECT_FALSE(beforeunload1.IsReady());
+  cross_doc_nav->Fail(net::ERR_ABORTED);
+
+  contents()->CancelActiveAndPendingDialogs();
+  ASSERT_TRUE(beforeunload1.IsReady());
+  EXPECT_FALSE(beforeunload1.Get<0>());
+
+  // Committing a cross-document navigation cancels a pending beforeunload
+  // dialog (via CancelModalDialogsForRenderManager /
+  // DidNavigateAnyFramePostCommit).
+  base::test::TestFuture<bool, const std::u16string&> beforeunload2;
+  contents()->RunBeforeUnloadConfirm(main_test_rfh(), /*is_reload=*/false,
+                                     beforeunload2.GetCallback());
+  EXPECT_FALSE(beforeunload2.IsReady());
+  NavigationSimulator::NavigateAndCommitFromBrowser(contents(),
+                                                    GURL("http://c.test/"));
+  ASSERT_TRUE(beforeunload2.IsReady());
+  EXPECT_FALSE(beforeunload2.Get<0>());
+
+  // Beforeunload dialog is also cleanly canceled during WebContents
+  // destruction.
+  base::test::TestFuture<bool, const std::u16string&> beforeunload3;
+  contents()->RunBeforeUnloadConfirm(main_test_rfh(), /*is_reload=*/false,
+                                     beforeunload3.GetCallback());
+  EXPECT_FALSE(beforeunload3.IsReady());
+  DeleteContents();
+  ASSERT_TRUE(beforeunload3.IsReady());
+  EXPECT_FALSE(beforeunload3.Get<0>());
 }
 
 TEST_F(WebContentsImplTest, StartingSandboxFlags) {

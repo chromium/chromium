@@ -113,6 +113,8 @@ class PageHandler : public DevToolsDomainHandler,
   void DidCloseJavaScriptDialog(const base::UnguessableToken& frame_id,
                                 bool success,
                                 const std::u16string& user_input);
+  void CancelPendingDialog();
+  void DidStartPrimaryMainFrameNavigation();
   void NavigationReset(NavigationRequest* navigation_request);
   void DownloadWillBegin(FrameTreeNode* ftn, download::DownloadItem* item);
   void DidStartNavigating(FrameTreeNode& ftn,
@@ -391,6 +393,8 @@ class PageHandler : public DevToolsDomainHandler,
   base::ScopedObservation<RenderWidgetHost, RenderWidgetHostObserver>
       observation_{this};
   JavaScriptDialogCallback pending_dialog_;
+  bool pending_dialog_is_before_unload_ = false;
+  bool pending_dialog_has_non_devtools_handler_ = false;
   FileChooserInterceptionMode file_chooser_interception_mode_ =
       FileChooserInterceptionMode::kDisabled;
   scoped_refptr<PendingFileChooser> pending_file_chooser_;
