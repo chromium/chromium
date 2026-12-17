@@ -7,11 +7,13 @@
 
 #include <string>
 
+#include "base/functional/callback.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "chromeos/ash/components/network/network_state_handler_observer.h"
 #include "chromeos/dbus/power/power_manager_client.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "net/base/network_change_notifier.h"
 #include "services/network/public/mojom/network_change_manager.mojom.h"
@@ -66,11 +68,14 @@ class NetworkChangeManagerClient
   // |dns_changed| is set to true if we must report a DNS config change.
   // |connection_subtype_changed| is set to true if we must report a connection
   // subtype change.
+  // `connection_cost_changed` is set to true if we must report a connection
+  // cost change.
   void UpdateState(const NetworkState* default_network,
                    bool* dns_changed,
                    bool* ip_address_changed,
                    bool* connection_type_changed,
-                   bool* connection_subtype_changed);
+                   bool* connection_subtype_changed,
+                   bool* connection_cost_changed);
 
   // Notifies NetworkChangeNotifier and NetworkChangeManager.
   void NotifyObservers(
@@ -79,7 +84,9 @@ class NetworkChangeManagerClient
       bool connection_type_changed,
       net::NetworkChangeNotifier::ConnectionType connection_type,
       bool connection_subtype_changed,
-      net::NetworkChangeNotifier::ConnectionSubtype connection_subtype);
+      net::NetworkChangeNotifier::ConnectionSubtype connection_subtype,
+      bool connection_cost_changed,
+      net::NetworkChangeNotifier::ConnectionCost connection_cost);
 
   // Maps the shill network type and technology to its NetworkChangeNotifier
   // equivalent.
@@ -99,6 +106,8 @@ class NetworkChangeManagerClient
 
   net::NetworkChangeNotifier::ConnectionType connection_type_;
   net::NetworkChangeNotifier::ConnectionSubtype connection_subtype_;
+  net::NetworkChangeNotifier::ConnectionCost connection_cost_ =
+      net::NetworkChangeNotifier::CONNECTION_COST_UNKNOWN;
   // IP address for the current default network.
   std::string ip_address_;
   // DNS servers for the current default network.
@@ -111,6 +120,9 @@ class NetworkChangeManagerClient
 
   raw_ptr<net::NetworkChangeNotifierPassive> network_change_notifier_;
   mojo::Remote<network::mojom::NetworkChangeManager> network_change_manager_;
+  base::RepeatingCallback<void(
+      mojo::PendingReceiver<network::mojom::NetworkChangeManager>)>
+      connect_to_network_change_manager_for_testing_;
 };
 
 }  // namespace ash

@@ -5,12 +5,15 @@
 #include "chrome/browser/ash/network_change_manager/network_change_manager_client.h"
 
 #include <optional>
+#include <utility>
 
+#include "base/check_is_test.h"
 #include "base/functional/bind.h"
 #include "chromeos/ash/components/dbus/dbus_thread_manager.h"
 #include "chromeos/ash/components/network/network_event_log.h"
 #include "chromeos/ash/components/network/network_state.h"
 #include "chromeos/ash/components/network/network_state_handler.h"
+#include "chromeos/ash/components/network/tether_constants.h"
 #include "content/public/browser/network_service_instance.h"
 #include "content/public/browser/network_service_util.h"
 #include "net/base/network_change_notifier_passive.h"
@@ -20,7 +23,29 @@ namespace ash {
 
 namespace {
 NetworkChangeManagerClient* g_network_change_manager_client = nullptr;
+
+net::NetworkChangeNotifier::ConnectionCost ConnectionCostFromNetworkState(
+    const NetworkState& network) {
+  // Instant Tethering is not backed by Shill, so `metered()` stays false even
+  // though `NetworkStateHandler` treats tethered networks as metered.
+  return (network.metered() || network.type() == kTypeTether)
+             ? net::NetworkChangeNotifier::CONNECTION_COST_METERED
+             : net::NetworkChangeNotifier::CONNECTION_COST_UNMETERED;
 }
+
+const char* ConnectionCostToString(
+    net::NetworkChangeNotifier::ConnectionCost cost) {
+  switch (cost) {
+    case net::NetworkChangeNotifier::CONNECTION_COST_UNKNOWN:
+    case net::NetworkChangeNotifier::CONNECTION_COST_LAST:
+      return "UNKNOWN";
+    case net::NetworkChangeNotifier::CONNECTION_COST_UNMETERED:
+      return "UNMETERED";
+    case net::NetworkChangeNotifier::CONNECTION_COST_METERED:
+      return "METERED";
+  }
+}
+}  // namespace
 
 NetworkChangeManagerClient::NetworkChangeManagerClient(
     net::NetworkChangeNotifierPassive* network_change_notifier)
@@ -62,7 +87,8 @@ void NetworkChangeManagerClient::SuspendDone(base::TimeDelta sleep_duration) {
       /*connection_type_changed=*/false,
       net::NetworkChangeNotifier::ConnectionType::CONNECTION_UNKNOWN,
       /*connection_subtype_changed=*/false,
-      net::NetworkChangeNotifier::ConnectionSubtype::SUBTYPE_NONE);
+      net::NetworkChangeNotifier::ConnectionSubtype::SUBTYPE_NONE,
+      /*connection_cost_changed=*/false, connection_cost_);
 }
 
 void NetworkChangeManagerClient::DefaultNetworkChanged(
@@ -71,21 +97,30 @@ void NetworkChangeManagerClient::DefaultNetworkChanged(
   bool connection_subtype_changed = false;
   bool ip_address_changed = false;
   bool dns_changed = false;
+  bool connection_cost_changed = false;
 
   UpdateState(default_network, &dns_changed, &ip_address_changed,
-              &connection_type_changed, &connection_subtype_changed);
+              &connection_type_changed, &connection_subtype_changed,
+              &connection_cost_changed);
 
   NotifyObservers(dns_changed, ip_address_changed, connection_type_changed,
                   connection_type_, connection_subtype_changed,
-                  connection_subtype_);
+                  connection_subtype_, connection_cost_changed,
+                  connection_cost_);
 }
 
 void NetworkChangeManagerClient::ConnectToNetworkChangeManager() {
-  if (network_change_manager_.is_bound())
+  if (network_change_manager_.is_bound()) {
     network_change_manager_.reset();
+  }
 
-  content::GetNetworkService()->GetNetworkChangeManager(
-      network_change_manager_.BindNewPipeAndPassReceiver());
+  auto receiver = network_change_manager_.BindNewPipeAndPassReceiver();
+  if (connect_to_network_change_manager_for_testing_) {
+    CHECK_IS_TEST();
+    connect_to_network_change_manager_for_testing_.Run(std::move(receiver));
+  } else {
+    content::GetNetworkService()->GetNetworkChangeManager(std::move(receiver));
+  }
   network_change_manager_.set_disconnect_handler(base::BindOnce(
       &NetworkChangeManagerClient::ReconnectToNetworkChangeManager,
       base::Unretained(this)));
@@ -94,14 +129,13 @@ void NetworkChangeManagerClient::ConnectToNetworkChangeManager() {
 void NetworkChangeManagerClient::ReconnectToNetworkChangeManager() {
   ConnectToNetworkChangeManager();
 
-  // Tell the restarted network service what the current connection type is.
+  // Tell the restarted network service what the current connection state is.
   network_change_manager_->OnNetworkChanged(
       /*dns_changed=*/false,
       network::mojom::IPAddressChangeType::IP_ADDRESS_CHANGE_NONE,
       /*connection_type_changed=*/true, connection_type_,
       /*connection_subtype_changed=*/true,
-      network::mojom::ConnectionSubtype(connection_subtype_),
-      net::NetworkChangeNotifier::CONNECTION_COST_UNKNOWN);
+      network::mojom::ConnectionSubtype(connection_subtype_), connection_cost_);
 }
 
 void NetworkChangeManagerClient::UpdateState(
@@ -109,11 +143,13 @@ void NetworkChangeManagerClient::UpdateState(
     bool* dns_changed,
     bool* ip_address_changed,
     bool* connection_type_changed,
-    bool* connection_subtype_changed) {
+    bool* connection_subtype_changed,
+    bool* connection_cost_changed) {
   *connection_type_changed = false;
   *connection_subtype_changed = false;
   *ip_address_changed = false;
   *dns_changed = false;
+  *connection_cost_changed = false;
 
   if (!default_network || !default_network->IsConnectedState()) {
     // If we lost a default network, we must update our state and notify
@@ -127,6 +163,11 @@ void NetworkChangeManagerClient::UpdateState(
       *connection_subtype_changed = true;
       connection_type_ = net::NetworkChangeNotifier::CONNECTION_NONE;
       connection_subtype_ = net::NetworkChangeNotifier::SUBTYPE_NONE;
+      if (connection_cost_ !=
+          net::NetworkChangeNotifier::CONNECTION_COST_UNKNOWN) {
+        connection_cost_ = net::NetworkChangeNotifier::CONNECTION_COST_UNKNOWN;
+        *connection_cost_changed = true;
+      }
       service_path_.clear();
       ip_address_.clear();
       dns_servers_.clear();
@@ -194,6 +235,15 @@ void NetworkChangeManagerClient::UpdateState(
     connection_subtype_ = new_subtype;
     *connection_subtype_changed = true;
   }
+  const net::NetworkChangeNotifier::ConnectionCost new_connection_cost =
+      ConnectionCostFromNetworkState(*default_network);
+  if (new_connection_cost != connection_cost_) {
+    NET_LOG(EVENT) << "NCN Default connection cost changed: "
+                   << ConnectionCostToString(connection_cost_) << " -> "
+                   << ConnectionCostToString(new_connection_cost);
+    connection_cost_ = new_connection_cost;
+    *connection_cost_changed = true;
+  }
 }
 
 void NetworkChangeManagerClient::NotifyObservers(
@@ -202,24 +252,32 @@ void NetworkChangeManagerClient::NotifyObservers(
     bool connection_type_changed,
     net::NetworkChangeNotifier::ConnectionType connection_type,
     bool connection_subtype_changed,
-    net::NetworkChangeNotifier::ConnectionSubtype connection_subtype) {
+    net::NetworkChangeNotifier::ConnectionSubtype connection_subtype,
+    bool connection_cost_changed,
+    net::NetworkChangeNotifier::ConnectionCost connection_cost) {
   // If `test_notifications_only_` is set, skip notifying.
-  if (network_change_notifier_->IsTestNotificationsOnly())
+  if (network_change_notifier_->IsTestNotificationsOnly()) {
     return;
+  }
 
   // Notify NetworkChangeNotifier.
-  if (ip_address_changed)
+  if (ip_address_changed) {
     network_change_notifier_->OnIPAddressChanged(
         net::NetworkChangeNotifier::IP_ADDRESS_CHANGE_NORMAL);
-  if (dns_changed)
-    network_change_notifier_->OnDNSChanged();
-  if (connection_type_changed) {
-    network_change_notifier_->OnConnectionChanged(
-        connection_type, net::NetworkChangeNotifier::CONNECTION_COST_UNKNOWN);
   }
-  if (connection_subtype_changed || connection_type_changed)
+  if (dns_changed) {
+    network_change_notifier_->OnDNSChanged();
+  }
+  if (connection_type_changed) {
+    network_change_notifier_->OnConnectionChanged(connection_type,
+                                                  connection_cost);
+  } else if (connection_cost_changed) {
+    network_change_notifier_->OnConnectionCostChanged(connection_cost);
+  }
+  if (connection_subtype_changed || connection_type_changed) {
     network_change_notifier_->OnConnectionSubtypeChanged(connection_type,
                                                          connection_subtype);
+  }
 
   // Notify NetworkChangeManager if exists.
   if (network_change_manager_) {
@@ -230,8 +288,8 @@ void NetworkChangeManagerClient::NotifyObservers(
             : network::mojom::IPAddressChangeType::IP_ADDRESS_CHANGE_NONE,
         connection_type_changed, connection_type, connection_subtype_changed,
         network::mojom::ConnectionSubtype(connection_subtype),
-        connection_type_changed
-            ? std::optional(net::NetworkChangeNotifier::CONNECTION_COST_UNKNOWN)
+        (connection_type_changed || connection_cost_changed)
+            ? std::optional(connection_cost)
             : std::nullopt);
   }
 }
