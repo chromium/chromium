@@ -163,7 +163,10 @@ test("native_theme_unittests") {
       "native_theme_mac_unittest.mm",
       "scrollbar_animator_mac_unittest.cc",
     ]
-    deps += [ "//ui/gfx:test_support" ]
+    deps += [
+      "//cc/paint",
+      "//ui/gfx:test_support",
+    ]
   }
 
   if (is_win) {

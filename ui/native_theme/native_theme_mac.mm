@@ -20,6 +20,7 @@
 #include "cc/paint/paint_shader.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "third_party/skia/include/core/SkPoint.h"
+#include "third_party/skia/include/core/SkRRect.h"
 #include "third_party/skia/include/core/SkScalar.h"
 #include "third_party/skia/include/core/SkTileMode.h"
 #include "ui/color/color_id.h"
@@ -28,6 +29,7 @@
 #include "ui/gfx/color_utils.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/geometry/skia_conversions.h"
 #include "ui/native_theme/native_theme.h"
@@ -73,6 +75,44 @@ void CaptionSettingsChangedNotificationCallback(CFNotificationCenterRef,
                                                 const void*,
                                                 CFDictionaryRef) {
   NativeTheme::GetInstanceForWeb()->NotifyOnCaptionStyleUpdated();
+}
+
+// Draws a ring around `thumb_bounds`, `offset` away from it and `width` wide.
+void PaintScrollbarThumbRing(cc::PaintCanvas* canvas,
+                             const gfx::Rect& thumb_bounds,
+                             float offset,
+                             float width,
+                             SkColor color) {
+  const auto outset_thumb = [&thumb_bounds](float outset) {
+    gfx::RectF bounds(thumb_bounds);
+    bounds.Outset(outset);
+    const float radius = std::min(bounds.width(), bounds.height()) / 2;
+    return SkRRect::MakeRectXY(gfx::RectFToSkRect(bounds), radius, radius);
+  };
+
+  cc::PaintFlags flags;
+  flags.setAntiAlias(true);
+  flags.setColor(color);
+  canvas->drawDRRect(outset_thumb(offset + width), outset_thumb(offset), flags);
+}
+
+// Draws the outline that AppKit puts around the thumb of overlay scrollbars. It
+// keeps the thumb visible if the content below it has the thumb's color.
+void PaintOverlayScrollbarThumbOutline(cc::PaintCanvas* canvas,
+                                       const gfx::Rect& thumb_bounds,
+                                       float scale_from_dip,
+                                       bool dark_mode) {
+  if (dark_mode) {
+    const float width = 0.5f * scale_from_dip;
+    PaintScrollbarThumbRing(canvas, thumb_bounds, /*offset=*/0, width,
+                            SkColorSetARGB(0x35, 0, 0, 0));
+    PaintScrollbarThumbRing(canvas, thumb_bounds, /*offset=*/width, width,
+                            SkColorSetARGB(0x0A, 0, 0, 0));
+  } else {
+    PaintScrollbarThumbRing(canvas, thumb_bounds, /*offset=*/0,
+                            /*width=*/scale_from_dip,
+                            SkColorSetARGB(0x26, 0xFF, 0xFF, 0xFF));
+  }
 }
 
 }  // namespace
@@ -179,6 +219,12 @@ void NativeThemeMac::PaintMacScrollbarThumb(
   flags.setColor(GetMacScrollbarThumbColor(dark_mode, state, color_provider,
                                            extra_params));
   gfx::Canvas(canvas, 1.0f).DrawRoundRect(bounds, radius, flags);
+
+  // Pages that set their own thumb color get exactly that color.
+  if (extra_params.is_overlay && !extra_params.thumb_color.has_value()) {
+    PaintOverlayScrollbarThumbOutline(canvas, bounds,
+                                      extra_params.scale_from_dip, dark_mode);
+  }
 }
 
 namespace {
