@@ -171,7 +171,6 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
     private final SearchEngineService mSearchEngineService;
     private final BackPressManager mBackPressManager;
     private final SearchProviderInfoDelegate mSearchProviderInfoDelegate;
-    private final boolean mIsIncognitoModeEnabled;
 
     /**
      * The predefined baseline vertical scroll distance before the fake search box reaches the top
@@ -345,7 +344,6 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
 
         mIsAim3pEntrypointEnabled = OmniboxFeatures.isAim3pEntrypointEnabled();
         mIsAiModeButtonRedirectEnabled = NewTabPageUtils.isAiModeButtonRedirectEnabled();
-        mIsIncognitoModeEnabled = IncognitoUtils.isIncognitoModeEnabled(mProfile);
         mIsBesideMvtModuleEnabled = NewTabPageUtils.isBesideMvtModuleEnabled();
         mMerchandisingChipsType = NewTabPageUtils.getMerchandisingChipsType();
 
@@ -653,7 +651,9 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
         // row is hidden when Incognito mode is disabled and the Incognito chip would be part of
         // it. However, in the layout where the AI Mode section is positioned beside the MVT, the
         // AI Mode button must remain visible even if Incognito mode is disabled.
-        if (!mIsBesideMvtModuleEnabled && !mIsIncognitoModeEnabled && shouldShowIncognitoButton()) {
+        if (!mIsBesideMvtModuleEnabled
+                && shouldShowIncognitoButton()
+                && !IncognitoUtils.isIncognitoModeEnabled(mProfile)) {
             return false;
         }
 
@@ -767,7 +767,9 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
     }
 
     private void onIncognitoButtonClicked(View view) {
-        if (!mIsIncognitoModeEnabled) return;
+        // Whether the chip is shown is decided when the composeplate flags are initialized, so
+        // check the current value in case incognito mode was disabled after that.
+        if (!IncognitoUtils.isIncognitoModeEnabled(mProfile)) return;
 
         UrlConstantResolver resolver = UrlConstantResolverFactory.getForProfile(mProfile);
         mManager.loadUrl(new LoadUrlParams(resolver.getNtpUrl()), /* incognito= */ true);

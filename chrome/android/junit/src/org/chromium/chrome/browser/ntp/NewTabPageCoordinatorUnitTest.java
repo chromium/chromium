@@ -1462,6 +1462,25 @@ public class NewTabPageCoordinatorUnitTest {
     @Test
     @EnableFeatures({
         ChromeFeatureList.NTP_AURORA,
+        ChromeFeatureList.NTP_AURORA_V2 + ":action_chips/1"
+    })
+    public void testIncognitoButtonClicked_disabledAfterCreation_doesNotOpenIncognitoTab() {
+        View incognitoButton = mNewTabPageLayout.findViewById(R.id.trailing_button);
+
+        // While incognito mode is enabled, a click opens an incognito tab.
+        incognitoButton.performClick();
+        verify(mManager).loadUrl(any(LoadUrlParams.class), /* incognito= */ eq(true));
+
+        clearInvocations(mManager);
+        IncognitoUtils.setEnabledForTesting(/* enabled= */ false);
+        incognitoButton.performClick();
+
+        verify(mManager, never()).loadUrl(any(LoadUrlParams.class), /* incognito= */ eq(true));
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.NTP_AURORA,
         ChromeFeatureList.NTP_AURORA_V2 + ":action_chips/2"
     })
     public void testCreateImageButtonClicked() {
@@ -1690,8 +1709,8 @@ public class NewTabPageCoordinatorUnitTest {
     }
 
     private void recreateCoordinatorWithIncognitoDisabled() {
-        // Incognito availability is read when the coordinator is created, so recreate it after
-        // disabling incognito mode.
+        // Incognito availability is read when the composeplate flags are initialized, so recreate
+        // the coordinator after disabling incognito mode.
         mCoordinator.destroy();
         IncognitoUtils.setEnabledForTesting(/* enabled= */ false);
         createCoordinator();
