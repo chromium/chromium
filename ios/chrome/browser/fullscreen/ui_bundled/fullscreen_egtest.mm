@@ -626,12 +626,12 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
   [ChromeEarlGreyUI waitForToolbarVisible:YES];
 
   // Reloading the page forces exit fullscreen via navigation, logging
-  // kForcedByCode.
+  // kPageReload.
   NSError* exitError = [MetricsAppInterface
        expectCount:1
          forBucket:static_cast<int>(
-                       FullscreenModeTransitionTrigger::kForcedByCode)
-      forHistogram:@"IOS.Fullscreen.TransitionTrigger.Exit"];
+                       FullscreenModeTransitionTrigger::kPageReload)
+      forHistogram:@(kExitFullscreenModeTransitionTriggerHistogram)];
   GREYAssertNil(exitError, @"Histogram error: %@", exitError);
 
   GREYAssertNil([MetricsAppInterface releaseHistogramTester],
@@ -782,6 +782,12 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
 
   [ChromeEarlGrey waitForWebStateContainingText:"link1"];
   [ChromeEarlGrey waitForPageToFinishLoading];
+  GREYAssertNil([MetricsAppInterface setupHistogramTester],
+                @"Failed to set up histogram tester.");
+  [self addTeardownBlock:^{
+    GREYAssertNil([MetricsAppInterface releaseHistogramTester],
+                  @"Failed to release histogram tester.");
+  }];
   // Dismiss the toolbar.
   HideToolbarUsingUI();
   [ChromeEarlGreyUI waitForToolbarVisible:NO];
@@ -793,6 +799,12 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
 
   // Make sure toolbar is shown since a new load has started.
   [ChromeEarlGreyUI waitForToolbarVisible:YES];
+  NSError* exitError = [MetricsAppInterface
+       expectCount:1
+         forBucket:static_cast<int>(
+                       FullscreenModeTransitionTrigger::kNavigation)
+      forHistogram:@(kExitFullscreenModeTransitionTriggerHistogram)];
+  GREYAssertNil(exitError, @"Histogram error: %@", exitError);
 
   // Dismiss the toolbar.
   HideToolbarUsingUI();
@@ -803,6 +815,12 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
 
   // Make sure the toolbar has loaded now that a new page has loaded.
   [ChromeEarlGreyUI waitForToolbarVisible:YES];
+  exitError = [MetricsAppInterface
+       expectCount:2
+         forBucket:static_cast<int>(
+                       FullscreenModeTransitionTrigger::kNavigation)
+      forHistogram:@(kExitFullscreenModeTransitionTriggerHistogram)];
+  GREYAssertNil(exitError, @"Histogram error: %@", exitError);
 }
 
 // Tests that the header is shown when a native page is loaded from a page where

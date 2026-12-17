@@ -34,6 +34,7 @@
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
+#import "ui/base/page_transition_types.h"
 
 // Test pan gesture recognizer subclass that stores translation without
 // requiring an active touch sequence.
@@ -214,6 +215,25 @@ class FullscreenMediatorTest : public PlatformTest {
         WebStateList::InsertionParams::Automatic().Activate());
 
     return {scroll_view, scroll_view_proxy};
+  }
+
+  // Collapses the toolbars without animation and asserts the collapsed state.
+  void CollapseToolbars() {
+    [mediator_ enterFullscreenWithTrigger:FullscreenModeTransitionTrigger::
+                                              kUserControlled
+                                 animated:NO];
+    ASSERT_EQ(FullscreenState::kUICollapsed, agent_->State());
+  }
+
+  // Simulates `webState:didFinishNavigation:` on the active WebState.
+  void FinishNavigation(bool is_same_document, ui::PageTransition transition) {
+    web::WebState* web_state = browser_->GetWebStateList()->GetActiveWebState();
+    id<CRWWebStateObserver> web_state_observer =
+        static_cast<id<CRWWebStateObserver>>(mediator_);
+    web::FakeNavigationContext context;
+    context.SetIsSameDocument(is_same_document);
+    context.SetPageTransition(transition);
+    [web_state_observer webState:web_state didFinishNavigation:&context];
   }
 
   base::test::TaskEnvironment task_environment_{
@@ -1589,4 +1609,80 @@ TEST_F(FullscreenMediatorTest, ScopedFullscreenDisablerForwardsTrigger) {
   histogram_tester.ExpectBucketCount(
       kExitFullscreenModeTransitionTriggerHistogram,
       FullscreenModeTransitionTrigger::kForcedByCode, 1);
+}
+
+// Tests that `webState:didFinishNavigation:` exits fullscreen with
+// `kPageReload` for reload navigations and `kNavigation` for other
+// cross-document navigations (including back/forward navigations to previously
+// reloaded history entries), while ignoring same-document navigations.
+TEST_F(FullscreenMediatorTest, DidFinishNavigationRecordsExitTrigger) {
+  SetUpActiveWebStateWithScrollView();
+
+  base::HistogramTester histogram_tester;
+
+  // Same-document navigation does not exit fullscreen or record a trigger.
+  ASSERT_NO_FATAL_FAILURE(CollapseToolbars());
+  FinishNavigation(/*is_same_document=*/true, ui::PAGE_TRANSITION_RELOAD);
+  EXPECT_EQ(FullscreenState::kUICollapsed, agent_->State());
+  histogram_tester.ExpectTotalCount(
+      kExitFullscreenModeTransitionTriggerHistogram, 0);
+
+  // Regular cross-document navigation exits fullscreen with `kNavigation`.
+  FinishNavigation(/*is_same_document=*/false, ui::PAGE_TRANSITION_LINK);
+  EXPECT_EQ(FullscreenState::kUIExpanded, agent_->State());
+  histogram_tester.ExpectBucketCount(
+      kExitFullscreenModeTransitionTriggerHistogram,
+      FullscreenModeTransitionTrigger::kNavigation, 1);
+
+  // Navigating while already expanded does not record another exit sample.
+  FinishNavigation(/*is_same_document=*/false, ui::PAGE_TRANSITION_LINK);
+  histogram_tester.ExpectTotalCount(
+      kExitFullscreenModeTransitionTriggerHistogram, 1);
+
+  // Reload navigation exits fullscreen with `kPageReload`.
+  ASSERT_NO_FATAL_FAILURE(CollapseToolbars());
+  FinishNavigation(/*is_same_document=*/false, ui::PAGE_TRANSITION_RELOAD);
+  EXPECT_EQ(FullscreenState::kUIExpanded, agent_->State());
+  histogram_tester.ExpectBucketCount(
+      kExitFullscreenModeTransitionTriggerHistogram,
+      FullscreenModeTransitionTrigger::kPageReload, 1);
+
+  // Qualified reload navigation (e.g. from the address bar) still records
+  // `kPageReload`.
+  ASSERT_NO_FATAL_FAILURE(CollapseToolbars());
+  FinishNavigation(
+      /*is_same_document=*/false,
+      ui::PageTransitionFromInt(ui::PAGE_TRANSITION_RELOAD |
+                                ui::PAGE_TRANSITION_FROM_ADDRESS_BAR));
+  EXPECT_EQ(FullscreenState::kUIExpanded, agent_->State());
+  histogram_tester.ExpectBucketCount(
+      kExitFullscreenModeTransitionTriggerHistogram,
+      FullscreenModeTransitionTrigger::kPageReload, 2);
+
+  // Back/forward navigation to a previously reloaded history entry preserves
+  // `PAGE_TRANSITION_RELOAD` as its core type but must record `kNavigation`.
+  ASSERT_NO_FATAL_FAILURE(CollapseToolbars());
+  FinishNavigation(
+      /*is_same_document=*/false,
+      ui::PageTransitionFromInt(ui::PAGE_TRANSITION_RELOAD |
+                                ui::PAGE_TRANSITION_FORWARD_BACK));
+  EXPECT_EQ(FullscreenState::kUIExpanded, agent_->State());
+  histogram_tester.ExpectBucketCount(
+      kExitFullscreenModeTransitionTriggerHistogram,
+      FullscreenModeTransitionTrigger::kNavigation, 2);
+
+  // Cross-document navigation while forced fullscreen via `kHideToolbars`
+  // clears the force feature and exits with `kNavigation`.
+  [mediator_ forceFullscreen:YES feature:ForceFullscreenFeature::kHideToolbars];
+  ASSERT_TRUE(agent_->IsForceFullscreen());
+  ASSERT_EQ(FullscreenState::kUICollapsed, agent_->State());
+  FinishNavigation(/*is_same_document=*/false, ui::PAGE_TRANSITION_TYPED);
+  EXPECT_FALSE(agent_->IsForceFullscreen());
+  EXPECT_EQ(FullscreenState::kUIExpanded, agent_->State());
+  histogram_tester.ExpectBucketCount(
+      kExitFullscreenModeTransitionTriggerHistogram,
+      FullscreenModeTransitionTrigger::kNavigation, 3);
+
+  histogram_tester.ExpectTotalCount(
+      kExitFullscreenModeTransitionTriggerHistogram, 5);
 }

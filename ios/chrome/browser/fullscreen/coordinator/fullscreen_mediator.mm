@@ -35,6 +35,7 @@
 #import "ios/web/public/ui/crw_web_view_scroll_view_proxy.h"
 #import "ios/web/public/web_state.h"
 #import "ios/web/public/web_state_observer_bridge.h"
+#import "ui/base/page_transition_types.h"
 
 // C++ factory class that generates the PassKey required to mutate
 // the FullscreenBrowserAgent.
@@ -305,11 +306,19 @@ bool IsAnimatingViewportInsets(const FullscreenBrowserAgent* browser_agent) {
     didFinishNavigation:(web::NavigationContext*)navigationContext {
   if (!navigationContext->IsSameDocument()) {
     [self resetScrollTrackingState];
+    const ui::PageTransition transition =
+        navigationContext->GetPageTransition();
+    // Exclude back/forward navigations to a previously reloaded history entry,
+    // which preserve `PAGE_TRANSITION_RELOAD` as their core type.
+    const BOOL isReload =
+        !(transition & ui::PAGE_TRANSITION_FORWARD_BACK) &&
+        ui::PageTransitionCoreTypeIs(transition, ui::PAGE_TRANSITION_RELOAD);
+    const FullscreenModeTransitionTrigger trigger =
+        isReload ? FullscreenModeTransitionTrigger::kPageReload
+                 : FullscreenModeTransitionTrigger::kNavigation;
     _browserAgent->ClearForceFullscreen(PassKey(),
                                         ForceFullscreenFeature::kHideToolbars);
-    _browserAgent->ExitFullscreen(
-        PassKey(), FullscreenModeTransitionTrigger::kForcedByCode,
-        /*animated=*/true);
+    _browserAgent->ExitFullscreen(PassKey(), trigger, /*animated=*/true);
     if (!IsAnimatingViewportInsets(_browserAgent)) {
       [self updateViewportInsets];
     }

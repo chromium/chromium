@@ -26,6 +26,7 @@ source_set("coordinator") {
     "//ios/chrome/browser/web/model/web_view_proxy",
     "//ios/chrome/common/ui/util",
     "//ios/web/public",
+    "//ui/base",
   ]
 }
 
@@ -55,5 +56,6 @@ source_set("unit_tests") {
     "//ios/web/public/test/fakes",
     "//testing/gtest",
     "//third_party/ocmock",
+    "//ui/base",
   ]
 }
