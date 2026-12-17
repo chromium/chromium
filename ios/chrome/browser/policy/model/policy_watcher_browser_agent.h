@@ -28,6 +28,7 @@ class IdentityManager;
 class Browser;
 @protocol PolicyChangeCommands;
 class PolicyWatcherBrowserAgentObserver;
+@class PolicyWatcherSceneStateObserver;
 
 // NSUserDefault global key to track if the sync disable alert was shown.
 extern NSString* kSyncDisabledAlertShownKey;
@@ -82,6 +83,10 @@ class PolicyWatcherBrowserAgent
   // AuthenticationServiceObserver implementation.
   void OnPrimaryAccountRestricted() override;
 
+  // Shows the restrict-account sign-out prompt once the scene UI is enabled and
+  // foreground active, unless the user has signed back in in the meantime.
+  void ShowRestrictAccountSignedOutPromptWhenSceneReady();
+
   // The IdentityManager, used to check the primary account.
   raw_ptr<signin::IdentityManager> identity_manager_ = nullptr;
 
@@ -102,6 +107,10 @@ class PolicyWatcherBrowserAgent
 
   // Handler to send commands.
   id<PolicyChangeCommands> handler_ = nil;
+
+  // Observer waiting for the scene UI to be enabled and foreground active
+  // before showing the restrict-account sign-out prompt.
+  PolicyWatcherSceneStateObserver* scene_state_observer_ = nil;
 
   // AuthenticationService observer.
   base::ScopedObservation<AuthenticationService, AuthenticationServiceObserver>

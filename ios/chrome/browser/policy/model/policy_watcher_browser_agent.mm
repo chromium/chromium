@@ -7,13 +7,17 @@
 #import <Foundation/Foundation.h>
 
 #import <optional>
+#import <utility>
 #import <vector>
 
 #import "base/apple/backup_util.h"
 #import "base/apple/foundation_util.h"
 #import "base/barrier_closure.h"
+#import "base/check.h"
 #import "base/files/file_path.h"
 #import "base/files/file_util.h"
+#import "base/functional/bind.h"
+#import "base/functional/callback.h"
 #import "base/functional/callback_helpers.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/path_service.h"
@@ -42,8 +46,92 @@
 #import "ios/web/public/thread/web_task_traits.h"
 
 namespace {
+
 const std::vector<base::FilePath>* g_app_group_paths_for_testing = nullptr;
+
+// Returns whether `scene_state` has UI enabled and is foreground active, so
+// modal prompts can be presented on its browser view controller.
+bool IsSceneReadyForPrompt(SceneState* scene_state) {
+  return scene_state.UIEnabled &&
+         scene_state.activationLevel >= SceneActivationLevelForegroundActive;
+}
+
 }  // namespace
+
+// Observes `SceneState` UI enablement and activation level changes and invokes
+// a one-shot callback once the scene has UI enabled and reaches
+// `SceneActivationLevelForegroundActive`.
+@interface PolicyWatcherSceneStateObserver : NSObject <SceneStateObserver>
+
+// Initializes the observer and immediately starts observing `sceneState`.
+// `sceneState` must be non-nil and `onSceneReady` must be non-null (enforced
+// by `CHECK`).
+- (instancetype)initWithSceneState:(SceneState*)sceneState
+                      onSceneReady:(base::OnceClosure)onSceneReady
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+
+// Unregisters from `SceneState` and drops any pending callback.
+- (void)disconnect;
+
+@end
+
+@implementation PolicyWatcherSceneStateObserver {
+  // Observed scene state; non-owning, cleared on `-disconnect` or once the
+  // scene becomes ready.
+  __weak SceneState* _sceneState;
+
+  // One-shot callback invoked when the scene becomes ready, or reset on
+  // `-disconnect`.
+  base::OnceClosure _onSceneReady;
+}
+
+#pragma mark - Public
+
+- (instancetype)initWithSceneState:(SceneState*)sceneState
+                      onSceneReady:(base::OnceClosure)onSceneReady {
+  CHECK(sceneState);
+  CHECK(onSceneReady);
+  if ((self = [super init])) {
+    _sceneState = sceneState;
+    _onSceneReady = std::move(onSceneReady);
+    [_sceneState addObserver:self];
+  }
+  return self;
+}
+
+- (void)disconnect {
+  [_sceneState removeObserver:self];
+  _sceneState = nil;
+  _onSceneReady.Reset();
+}
+
+#pragma mark - SceneStateObserver
+
+- (void)sceneState:(SceneState*)sceneState
+    transitionedToActivationLevel:(SceneActivationLevel)level {
+  [self notifyIfSceneReady:sceneState];
+}
+
+- (void)sceneStateDidEnableUI:(SceneState*)sceneState {
+  [self notifyIfSceneReady:sceneState];
+}
+
+#pragma mark - Private
+
+// Unregisters and invokes `_onSceneReady` once `sceneState` is ready for prompt
+// presentation.
+- (void)notifyIfSceneReady:(SceneState*)sceneState {
+  if (!IsSceneReadyForPrompt(sceneState) || !_onSceneReady) {
+    return;
+  }
+  [_sceneState removeObserver:self];
+  _sceneState = nil;
+  base::OnceClosure callback = std::move(_onSceneReady);
+  std::move(callback).Run();
+}
+
+@end
 
 PolicyWatcherBrowserAgent::PolicyWatcherBrowserAgent(Browser* browser)
     : BrowserUserData(browser) {
@@ -52,7 +140,10 @@ PolicyWatcherBrowserAgent::PolicyWatcherBrowserAgent(Browser* browser)
   profile_prefs_change_observer_.Init(browser->GetProfile()->GetPrefs());
 }
 
-PolicyWatcherBrowserAgent::~PolicyWatcherBrowserAgent() = default;
+PolicyWatcherBrowserAgent::~PolicyWatcherBrowserAgent() {
+  [scene_state_observer_ disconnect];
+  scene_state_observer_ = nil;
+}
 
 // static
 void PolicyWatcherBrowserAgent::SetAppGroupPathsForTesting(
@@ -230,5 +321,29 @@ void PolicyWatcherBrowserAgent::RemoveObserver(
 }
 
 void PolicyWatcherBrowserAgent::OnPrimaryAccountRestricted() {
-  [handler_ showRestrictAccountSignedOutPrompt];
+  SceneState* scene_state = browser_->GetSceneState();
+  if (IsSceneReadyForPrompt(scene_state)) {
+    [scene_state_observer_ disconnect];
+    scene_state_observer_ = nil;
+    [handler_ showRestrictAccountSignedOutPrompt];
+    return;
+  }
+  if (scene_state && !scene_state_observer_) {
+    scene_state_observer_ = [[PolicyWatcherSceneStateObserver alloc]
+        initWithSceneState:scene_state
+              onSceneReady:
+                  base::BindOnce(
+                      &PolicyWatcherBrowserAgent::
+                          ShowRestrictAccountSignedOutPromptWhenSceneReady,
+                      weak_factory_.GetWeakPtr())];
+  }
+}
+
+void PolicyWatcherBrowserAgent::
+    ShowRestrictAccountSignedOutPromptWhenSceneReady() {
+  [scene_state_observer_ disconnect];
+  scene_state_observer_ = nil;
+  if (!identity_manager_->HasPrimaryAccount(signin::ConsentLevel::kSignin)) {
+    [handler_ showRestrictAccountSignedOutPrompt];
+  }
 }

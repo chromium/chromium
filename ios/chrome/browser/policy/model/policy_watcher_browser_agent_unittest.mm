@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/policy/model/policy_watcher_browser_agent.h"
 
+#import <string_view>
+#import <utility>
 #import <vector>
 
 #import "base/apple/backup_util.h"
@@ -13,8 +15,11 @@
 #import "base/files/scoped_temp_dir.h"
 #import "base/memory/raw_ptr.h"
 #import "base/path_service.h"
+#import "base/run_loop.h"
+#import "base/scoped_observation.h"
 #import "base/task/thread_pool/thread_pool_instance.h"
 #import "base/test/ios/wait_util.h"
+#import "base/values.h"
 #import "build/build_config.h"
 #import "components/policy/core/common/policy_pref_names.h"
 #import "components/pref_registry/pref_registry_syncable.h"
@@ -42,6 +47,7 @@
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
+#import "ios/chrome/browser/signin/model/authentication_service_observer.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity_manager.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
@@ -57,6 +63,28 @@ using sync_preferences::PrefServiceMockFactory;
 using sync_preferences::PrefServiceSyncable;
 using user_prefs::PrefRegistrySyncable;
 using web::WebTaskEnvironment;
+
+namespace {
+
+// Waits for `AuthenticationServiceObserver::OnPrimaryAccountRestricted()`.
+class PrimaryAccountRestrictedWaiter : public AuthenticationServiceObserver {
+ public:
+  explicit PrimaryAccountRestrictedWaiter(AuthenticationService* auth_service) {
+    observation_.Observe(auth_service);
+  }
+
+  void Wait() { run_loop_.Run(); }
+
+  // AuthenticationServiceObserver implementation.
+  void OnPrimaryAccountRestricted() override { run_loop_.Quit(); }
+
+ private:
+  base::RunLoop run_loop_;
+  base::ScopedObservation<AuthenticationService, AuthenticationServiceObserver>
+      observation_{this};
+};
+
+}  // namespace
 
 class PolicyWatcherBrowserAgentTest : public PlatformTest {
  protected:
@@ -80,6 +108,7 @@ class PolicyWatcherBrowserAgentTest : public PlatformTest {
     scene_state_ = [[FakeSceneState alloc] initWithProfile:profile_.get()];
     scene_state_.profileState = profile_state_;
     scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+    scene_state_.UIEnabled = YES;
 
     // Create the Browser Agent under test.
     PolicyWatcherBrowserAgent::CreateForBrowser(browser());
@@ -93,15 +122,30 @@ class PolicyWatcherBrowserAgentTest : public PlatformTest {
     }
   }
 
-  // Sign in in the authentication service with a fake identity.
-  void SignIn() {
-    FakeSystemIdentity* identity = [FakeSystemIdentity fakeIdentity1];
+  // Signs in with `fakeIdentity1` in the authentication service.
+  void SignIn() { SignIn([FakeSystemIdentity fakeIdentity1]); }
+
+  // Signs in with `identity` in the authentication service.
+  void SignIn(FakeSystemIdentity* identity) {
     FakeSystemIdentityManager* system_identity_manager =
         FakeSystemIdentityManager::FromSystemIdentityManager(
             GetApplicationContext()->GetSystemIdentityManager());
     system_identity_manager->AddIdentity(identity);
     AuthenticationServiceFactory::GetForProfile(profile_.get())
         ->SignIn(identity, signin_metrics::AccessPoint::kStartPage);
+  }
+
+  // Restricts device accounts to `pattern` and waits until
+  // `AuthenticationService` signs out the restricted primary account and
+  // notifies its observers.
+  void RestrictAccountsToPatternAndWait(std::string_view pattern) {
+    PrimaryAccountRestrictedWaiter waiter(
+        AuthenticationServiceFactory::GetForProfile(profile_.get()));
+    base::ListValue allowed_patterns;
+    allowed_patterns.Append(pattern);
+    GetLocalState()->SetList(prefs::kRestrictAccountsToPatterns,
+                             std::move(allowed_patterns));
+    waiter.Wait();
   }
 
   PrefService* GetLocalState() {
@@ -114,6 +158,10 @@ class PolicyWatcherBrowserAgentTest : public PlatformTest {
 
   PolicyWatcherBrowserAgent* agent() {
     return PolicyWatcherBrowserAgent::FromBrowser(browser());
+  }
+
+  signin::IdentityManager* identity_manager() {
+    return IdentityManagerFactory::GetForProfile(profile_.get());
   }
 
   web::WebTaskEnvironment task_environment_;
@@ -192,8 +240,9 @@ TEST_F(PolicyWatcherBrowserAgentTest, NoCommandIfNotSignedIn) {
       identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin));
 
   // Strict mock, will fail if a method is called.
-  id mockHandler = OCMStrictProtocolMock(@protocol(PolicyChangeCommands));
-  agent()->Initialize(mockHandler);
+  id mock_policy_change_handler =
+      OCMStrictProtocolMock(@protocol(PolicyChangeCommands));
+  agent()->Initialize(mock_policy_change_handler);
 
   // Action: disable browser sign-in.
   GetLocalState()->SetInteger(prefs::kBrowserSigninPolicy,
@@ -246,8 +295,9 @@ TEST_F(PolicyWatcherBrowserAgentTest, NoCommandIfNotActive) {
       identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin));
 
   // Strict mock, will fail if a method is called.
-  id mockHandler = OCMStrictProtocolMock(@protocol(PolicyChangeCommands));
-  agent()->Initialize(mockHandler);
+  id mock_policy_change_handler =
+      OCMStrictProtocolMock(@protocol(PolicyChangeCommands));
+  agent()->Initialize(mock_policy_change_handler);
 
   // Action: disable browser sign-in.
   GetLocalState()->SetInteger(prefs::kBrowserSigninPolicy,
@@ -321,24 +371,25 @@ TEST_F(PolicyWatcherBrowserAgentTest, UINotShownWhileSignOut) {
                               static_cast<int>(BrowserSigninMode::kDisabled));
 
   // Strict protocol: method calls will fail until the method is stubbed.
-  id mockHandler = OCMStrictProtocolMock(@protocol(PolicyChangeCommands));
-  agent()->Initialize(mockHandler);
+  id mock_policy_change_handler =
+      OCMStrictProtocolMock(@protocol(PolicyChangeCommands));
+  agent()->Initialize(mock_policy_change_handler);
   [browser()->GetCommandDispatcher()
-      startDispatchingToTarget:mockHandler
+      startDispatchingToTarget:mock_policy_change_handler
                    forProtocol:@protocol(PolicyChangeCommands)];
 
   // As the SignOut callback hasn't been called yet, this shouldn't trigger a UI
   // update.
   agent()->SignInUIDismissed();
 
-  OCMExpect([mockHandler showForceSignedOutPrompt]);
+  OCMExpect([mock_policy_change_handler showForceSignedOutPrompt]);
 
   base::RunLoop().RunUntilIdle();
   ASSERT_FALSE(
       identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin));
 
   // Once the SignOut callback is executed, the command should be sent.
-  EXPECT_OCMOCK_VERIFY(mockHandler);
+  EXPECT_OCMOCK_VERIFY(mock_policy_change_handler);
 }
 
 // Tests that the command to show the UI is sent when the Browser Agent is
@@ -350,19 +401,21 @@ TEST_F(PolicyWatcherBrowserAgentTest, CommandSentWhenUIIsDismissed) {
                               static_cast<int>(BrowserSigninMode::kDisabled));
 
   // Strict protocol: method calls will fail until the method is stubbed.
-  id mockHandler = OCMStrictProtocolMock(@protocol(PolicyChangeCommands));
+  id mock_policy_change_handler =
+      OCMStrictProtocolMock(@protocol(PolicyChangeCommands));
   base::RunLoop run_loop;
   base::RunLoop* run_loop_ptr = &run_loop;
-  OCMExpect([mockHandler showForceSignedOutPrompt]).andDo(^(NSInvocation*) {
-    run_loop_ptr->Quit();
-  });
-  agent()->Initialize(mockHandler);
+  OCMExpect([mock_policy_change_handler showForceSignedOutPrompt])
+      .andDo(^(NSInvocation*) {
+        run_loop_ptr->Quit();
+      });
+  agent()->Initialize(mock_policy_change_handler);
   [browser()->GetCommandDispatcher()
-      startDispatchingToTarget:mockHandler
+      startDispatchingToTarget:mock_policy_change_handler
                    forProtocol:@protocol(PolicyChangeCommands)];
   run_loop.Run();
 
-  EXPECT_OCMOCK_VERIFY(mockHandler);
+  EXPECT_OCMOCK_VERIFY(mock_policy_change_handler);
 }
 
 // Tests that the handler is called and the alert shown as expected.
@@ -431,6 +484,129 @@ TEST_F(PolicyWatcherBrowserAgentTest, AlertIfSyncDisabledChangedAtColdStart) {
     EXPECT_FALSE(profile_prefs->GetBoolean(
         policy::policy_prefs::kSyncDisabledAlertShown));
   }
+}
+
+// Tests that restricting the primary account dispatches
+// `-showRestrictAccountSignedOutPrompt` immediately when the scene is
+// foreground active.
+TEST_F(PolicyWatcherBrowserAgentTest,
+       ShowRestrictAccountPromptImmediatelyWhenSceneActive) {
+  SignIn();
+  id mock_policy_change_handler =
+      OCMStrictProtocolMock(@protocol(PolicyChangeCommands));
+  agent()->Initialize(mock_policy_change_handler);
+
+  OCMExpect([mock_policy_change_handler showRestrictAccountSignedOutPrompt]);
+  RestrictAccountsToPatternAndWait("restricted");
+
+  EXPECT_OCMOCK_VERIFY(mock_policy_change_handler);
+  EXPECT_FALSE(
+      identity_manager()->HasPrimaryAccount(signin::ConsentLevel::kSignin));
+}
+
+// Tests that restricting the primary account while the scene is not foreground
+// active defers `-showRestrictAccountSignedOutPrompt` until the scene reaches
+// `SceneActivationLevelForegroundActive`, and only shows it once.
+TEST_F(PolicyWatcherBrowserAgentTest,
+       DeferRestrictAccountPromptUntilSceneBecomesActive) {
+  scene_state_.activationLevel = SceneActivationLevelBackground;
+  SignIn();
+  id mock_policy_change_handler =
+      OCMStrictProtocolMock(@protocol(PolicyChangeCommands));
+  agent()->Initialize(mock_policy_change_handler);
+
+  RestrictAccountsToPatternAndWait("restricted");
+  ASSERT_FALSE(
+      identity_manager()->HasPrimaryAccount(signin::ConsentLevel::kSignin));
+
+  // Transitioning to foreground inactive must still not trigger the prompt.
+  scene_state_.activationLevel = SceneActivationLevelForegroundInactive;
+
+  // Transitioning to foreground active dispatches the prompt once.
+  OCMExpect([mock_policy_change_handler showRestrictAccountSignedOutPrompt]);
+  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+  EXPECT_OCMOCK_VERIFY(mock_policy_change_handler);
+
+  // Subsequent activation transitions must not re-show the prompt.
+  scene_state_.activationLevel = SceneActivationLevelBackground;
+  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+  EXPECT_OCMOCK_VERIFY(mock_policy_change_handler);
+}
+
+// Tests that when the primary account was restricted before `Initialize` runs
+// while the scene is foreground inactive and UI is not yet enabled (such as
+// during cold start), `-showRestrictAccountSignedOutPrompt` is deferred until
+// both UI is enabled and the scene becomes foreground active.
+TEST_F(PolicyWatcherBrowserAgentTest,
+       DeferRestrictAccountPromptAtColdStartUntilSceneBecomesActive) {
+  scene_state_.UIEnabled = NO;
+  scene_state_.activationLevel = SceneActivationLevelForegroundInactive;
+  SignIn();
+
+  RestrictAccountsToPatternAndWait("restricted");
+  ASSERT_FALSE(
+      identity_manager()->HasPrimaryAccount(signin::ConsentLevel::kSignin));
+
+  id mock_policy_change_handler =
+      OCMStrictProtocolMock(@protocol(PolicyChangeCommands));
+  agent()->Initialize(mock_policy_change_handler);
+
+  // Enabling UI while still foreground inactive must not trigger the prompt.
+  scene_state_.UIEnabled = YES;
+  OCMExpect([mock_policy_change_handler showRestrictAccountSignedOutPrompt]);
+  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+  EXPECT_OCMOCK_VERIFY(mock_policy_change_handler);
+}
+
+// Tests that when the primary account was restricted before `Initialize` runs
+// while the scene is already foreground active but UI is not yet enabled (such
+// as during cold start before `-createInitialUI:` completes),
+// `-showRestrictAccountSignedOutPrompt` is deferred until `UIEnabled` becomes
+// YES, and only shown once.
+TEST_F(PolicyWatcherBrowserAgentTest,
+       DeferRestrictAccountPromptAtColdStartUntilUIEnabled) {
+  scene_state_.UIEnabled = NO;
+  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+  SignIn();
+
+  RestrictAccountsToPatternAndWait("restricted");
+  ASSERT_FALSE(
+      identity_manager()->HasPrimaryAccount(signin::ConsentLevel::kSignin));
+
+  id mock_policy_change_handler =
+      OCMStrictProtocolMock(@protocol(PolicyChangeCommands));
+  agent()->Initialize(mock_policy_change_handler);
+
+  OCMExpect([mock_policy_change_handler showRestrictAccountSignedOutPrompt]);
+  scene_state_.UIEnabled = YES;
+  EXPECT_OCMOCK_VERIFY(mock_policy_change_handler);
+
+  // Subsequent activation transitions must not re-show the prompt.
+  scene_state_.activationLevel = SceneActivationLevelBackground;
+  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+  EXPECT_OCMOCK_VERIFY(mock_policy_change_handler);
+}
+
+// Tests that a deferred restrict-account prompt is skipped if the user signs
+// in with an allowed account before the scene becomes foreground active.
+TEST_F(PolicyWatcherBrowserAgentTest,
+       SkipDeferredRestrictAccountPromptWhenSignedInBeforeSceneBecomesActive) {
+  scene_state_.activationLevel = SceneActivationLevelBackground;
+  SignIn([FakeSystemIdentity fakeIdentity1]);
+  id mock_policy_change_handler =
+      OCMStrictProtocolMock(@protocol(PolicyChangeCommands));
+  agent()->Initialize(mock_policy_change_handler);
+
+  RestrictAccountsToPatternAndWait("foo2@gmail.com");
+  ASSERT_FALSE(
+      identity_manager()->HasPrimaryAccount(signin::ConsentLevel::kSignin));
+
+  SignIn([FakeSystemIdentity fakeIdentity2]);
+  ASSERT_TRUE(
+      identity_manager()->HasPrimaryAccount(signin::ConsentLevel::kSignin));
+
+  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+  EXPECT_OCMOCK_VERIFY(mock_policy_change_handler);
 }
 
 // Tests that disabling the backup-allowed preference marks the app container

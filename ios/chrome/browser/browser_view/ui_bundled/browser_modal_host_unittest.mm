@@ -1253,8 +1253,6 @@ TEST_F(BrowserModalHostTest, StartsAndStopsEnterprisePromptCoordinator) {
 // a new one (both for the same prompt type and for a different prompt type).
 TEST_F(BrowserModalHostTest,
        StopsExistingEnterprisePromptCoordinatorBeforeCreatingNewOne) {
-  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
-
   id first_mock = OCMStrictClassMock([EnterprisePromptCoordinator class]);
   id second_mock = OCMStrictClassMock([EnterprisePromptCoordinator class]);
   id class_mock = OCMStrictClassMock([EnterprisePromptCoordinator class]);

@@ -2251,23 +2251,8 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
 }
 
 - (void)showRestrictAccountSignedOutPrompt {
-  if (!_browser) {
-    return;
-  }
-  SceneState* sceneState = _browser->GetSceneState();
-  if (sceneState.activationLevel >= SceneActivationLevelForegroundActive) {
-    [self showEnterprisePromptWithType:
-              EnterprisePromptTypeRestrictAccountSignedOut];
-  } else {
-    __weak BrowserModalHost* weakSelf = self;
-    // TODO(crbug.com/545541991): Don't dispatch_after here, this should be
-    // triggered by the activation level observer.
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
-                                 static_cast<int64_t>(1 * NSEC_PER_SEC)),
-                   dispatch_get_main_queue(), ^{
-                     [weakSelf showRestrictAccountSignedOutPrompt];
-                   });
-  }
+  [self showEnterprisePromptWithType:
+            EnterprisePromptTypeRestrictAccountSignedOut];
 }
 
 - (void)hideEnterprisePrompt {
