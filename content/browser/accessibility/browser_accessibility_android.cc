@@ -2846,7 +2846,7 @@ bool BrowserAccessibilityAndroid::ShouldPromoteValueToTextProperty(
 }
 
 bool BrowserAccessibilityAndroid::CanFireEvents() const {
-  return !IsChildOfLeaf();
+  return !IsIgnored() && !IsChildOfLeaf();
 }
 
 void BrowserAccessibilityAndroid::OnDataChanged() {

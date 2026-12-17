@@ -577,6 +577,12 @@ void BrowserAccessibilityManagerAndroid::FireGeneratedEvent(
   CHECK(wrapper, base::NotFatalUntil::M159);
   BrowserAccessibilityAndroid* android_node =
       static_cast<BrowserAccessibilityAndroid*>(wrapper);
+  // Some direct callers (such as `AXTreeManager::OnNodeWillBeDeleted()` for
+  // ignored menus and `BrowserAccessibilityManager::OnLocationChanges()`) skip
+  // node-level `CanFireEvents()`, so guard against ignored nodes here.
+  if (android_node->IsIgnored()) {
+    return;
+  }
 
   // Always send AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED to notify
   // the Android system that the accessibility hierarchy rooted at this
@@ -593,7 +599,14 @@ void BrowserAccessibilityManagerAndroid::FireGeneratedEvent(
   switch (event_type) {
     case ui::AXEventGenerator::Event::ACTIVE_DESCENDANT_CHANGED: {
       active_descendant_changed_node_ids_.insert(node->id());
-      wcax->HandleActiveDescendantChanged(android_node->GetUniqueId());
+      auto* target = static_cast<BrowserAccessibilityAndroid*>(
+          GetActiveDescendant(android_node));
+      // Reject ignored nodes (including focused-and-ignored) and unexposed leaf
+      // children (such as `kComboBoxSelect` options).
+      if (!target->CanFireEvents()) {
+        target = android_node;
+      }
+      wcax->HandleActiveDescendantChanged(target->GetUniqueId());
       break;
     }
     case ui::AXEventGenerator::Event::ALERT: {
@@ -605,7 +618,7 @@ void BrowserAccessibilityManagerAndroid::FireGeneratedEvent(
       // ALERT events are only fired on the root node of the alert live region,
       // but verify that `node` is in fact an atomic live region root.
       if (node->data().IsAtomicLiveRegionRoot()) {
-        wcax->HandleAtomicLiveRegionChanged(android_node->GetUniqueId());
+        wcax->HandleAtomicLiveRegionChanged(*android_node);
       }
       break;
     }
@@ -693,7 +706,7 @@ void BrowserAccessibilityManagerAndroid::FireGeneratedEvent(
       // at the root node and notify Android of every single node within the
       // subtree of this atomic live region root.
       if (node->data().IsAtomicLiveRegionRoot()) {
-        wcax->HandleAtomicLiveRegionChanged(android_node->GetUniqueId());
+        wcax->HandleAtomicLiveRegionChanged(*android_node);
       }
       break;
     }
@@ -764,7 +777,12 @@ void BrowserAccessibilityManagerAndroid::FireGeneratedEvent(
     case ui::AXEventGenerator::Event::SORT_CHANGED:
       // TODO(crbug.com/465804174): Verify if removing aria-sort triggers this
       // event.
-      wcax->HandleSortDirectionChanged(android_node->GetUniqueId());
+      // `RetargetForEvents()` can walk up from a header inside a leaf to a
+      // non-header leaf ancestor, so re-check `IsTableHeader()` here (matching
+      // `VALUE_IN_TEXT_FIELD_CHANGED` below).
+      if (android_node->IsTableHeader()) {
+        wcax->HandleSortDirectionChanged(android_node->GetUniqueId());
+      }
       break;
     case ui::AXEventGenerator::Event::SUBTREE_CREATED: {
       // When a dialog is shown, we will send a SUBTREE_CREATED event.

@@ -452,7 +452,7 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   void HandleMenuOpened(int32_t unique_id);
   virtual void HandleWindowContentChange(int32_t unique_id, int32_t subType);
   void HandleScrollPositionChanged(int32_t unique_id);
-  void HandleSortDirectionChanged(int32_t unique_id);
+  virtual void HandleSortDirectionChanged(int32_t unique_id);
   void HandleScrolledToAnchor(int32_t unique_id);
   // Fires `HandlePaneOpened()` for a dialog (`kDialog` / `kAlertDialog`) unless
   // it has already been announced as the active or most recently opened dialog.
@@ -463,7 +463,8 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   virtual void HandlePaneOpened(int32_t unique_id);
   virtual void HandlePaneClosed(int32_t unique_id);
   // Dispatches events for atomic live region changes over the JNI Bridge.
-  void HandleAtomicLiveRegionChanged(int32_t unique_id);
+  void HandleAtomicLiveRegionChanged(
+      BrowserAccessibilityAndroid& android_root_node);
   // Dispatches LIVE_REGION_NODE_CHANGED AxGeneratedEvents over the JNI Bridge.
   void HandleLiveRegionNodeChanged(int32_t unique_id);
   void HandleDefaultActionVerbChanged(int32_t unique_id);

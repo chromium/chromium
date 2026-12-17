@@ -437,9 +437,6 @@ void DeleteAutofillPopupProxy() {
 // but small enough to prevent wasting memory and cpu if abused.
 const int kMaxCharacterBoundingBoxLen = 1024;
 
-// This is the value of View.NO_ID, used to mark a View that has no ID.
-const int kViewNoId = -1;
-
 std::optional<int> MaybeFindRowColumn(ui::BrowserAccessibility* start_node,
                                       std::u16string element_type,
                                       bool forwards) {
@@ -1200,8 +1197,6 @@ void WebContentsAccessibilityBase::HandleSortDirectionChanged(
   if (obj.is_null()) {
     return;
   }
-  BrowserAccessibilityAndroid* node = GetAXFromUniqueID(unique_id);
-  CHECK(node && node->IsTableHeader());
 
   Java_WebContentsAccessibilityImpl_handleSortDirectionChanged(env, obj,
                                                                unique_id);
@@ -1213,7 +1208,8 @@ void WebContentsAccessibilityBase::HandleScrolledToAnchor(int32_t unique_id) {
   if (obj.is_null()) {
     return;
   }
-  Java_WebContentsAccessibilityImpl_handleScrolledToAnchor(env, obj, unique_id);
+  Java_WebContentsAccessibilityImpl_handleMoveAccessibilityFocus(env, obj,
+                                                                 unique_id);
 }
 
 void WebContentsAccessibilityBase::HandleDialogPaneOpened(int32_t unique_id) {
@@ -1254,12 +1250,9 @@ void WebContentsAccessibilityBase::HandlePaneClosed(int32_t unique_id) {
 }
 
 void WebContentsAccessibilityBase::HandleAtomicLiveRegionChanged(
-    int32_t unique_id) {
-  BrowserAccessibilityAndroid* android_root_node = GetAXFromUniqueID(unique_id);
-
+    BrowserAccessibilityAndroid& android_root_node) {
   bool root_has_nonempty_name =
-      !android_root_node
-           ->GetString16Attribute(ax::mojom::StringAttribute::kName)
+      !android_root_node.GetString16Attribute(ax::mojom::StringAttribute::kName)
            .empty();
 
   // TODO(crbug.com/478972594): this condition isn't technically part of
@@ -1267,21 +1260,21 @@ void WebContentsAccessibilityBase::HandleAtomicLiveRegionChanged(
   // that support `ui::SupportsNamingFromChildContents`. This condition makes it
   // so that we rarely if ever traverse into descendants.
   bool root_has_nonempty_text =
-      !android_root_node->GetTextContentUTF16().empty();
+      !android_root_node.GetTextContentUTF16().empty();
 
   // If our root node is a leaf, is "interesting", and has an accessible name
   // which can be announced, simply fire a node changed event for our current
   // node and return early.
-  if (android_root_node->IsLeaf() &&
-      android_root_node->IsInterestingOnAndroid() &&
+  if (android_root_node.IsLeaf() &&
+      android_root_node.IsInterestingOnAndroid() &&
       (root_has_nonempty_name || root_has_nonempty_text)) {
-    return HandleLiveRegionNodeChanged(android_root_node->GetUniqueId());
+    return HandleLiveRegionNodeChanged(android_root_node.GetUniqueId());
   }
 
   // Begin iterating over the atomic subtree, jumping to the next interesting
   // element while we are still inside of our atomic live region rooted at
   // `android_root_node`.
-  BrowserAccessibilityAndroid* current_node = android_root_node;
+  BrowserAccessibilityAndroid* current_node = &android_root_node;
   while (current_node) {
     // If node has an accessible name which can be announced, fire a node
     // changed event.
@@ -1297,7 +1290,7 @@ void WebContentsAccessibilityBase::HandleAtomicLiveRegionChanged(
     // OneShotAccessibilityTreeSearch. We pass in the `scope_node` to the
     // constructor. When going forwards, we search all of the nodes in the
     // subtree rooted at `scope_node`.
-    ui::OneShotAccessibilityTreeSearch tree_search(android_root_node);
+    ui::OneShotAccessibilityTreeSearch tree_search(&android_root_node);
     // The first potential match from the predicate will be the one immediate
     // following the start node.
     tree_search.SetStartNode(current_node);
@@ -1385,21 +1378,8 @@ void WebContentsAccessibilityBase::HandleActiveDescendantChanged(
     return;
   }
 
-  BrowserAccessibilityAndroid* node = GetAXFromUniqueID(unique_id);
-  int active_descendant_id_attribute =
-      node->GetIntAttribute(ax::mojom::IntAttribute::kActivedescendantId);
-  ui::BrowserAccessibility* active_descendant_element =
-      node->manager()->GetFromID(active_descendant_id_attribute);
-
-  int active_descendant_id = kViewNoId;
-  if (active_descendant_element) {
-    active_descendant_id =
-        static_cast<BrowserAccessibilityAndroid*>(active_descendant_element)
-            ->GetUniqueId();
-  }
-
-  Java_WebContentsAccessibilityImpl_handleActiveDescendantChanged(
-      env, obj, unique_id, active_descendant_id);
+  Java_WebContentsAccessibilityImpl_handleMoveAccessibilityFocus(env, obj,
+                                                                 unique_id);
 }
 
 void WebContentsAccessibilityBase::SignalEndOfTestForTesting(JNIEnv* env) {
