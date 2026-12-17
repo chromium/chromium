@@ -59,6 +59,8 @@ source_set("tab_helper") {
     "permissions_metrics.mm",
     "permissions_tab_helper.h",
     "permissions_tab_helper.mm",
+    "permissions_tab_helper_observer_bridge.h",
+    "permissions_tab_helper_observer_bridge.mm",
   ]
   deps = [
     ":infobar_delegate",

@@ -5,10 +5,16 @@
 #import "ios/chrome/browser/badges/ui_bundled/badge_mediator.h"
 
 #import <map>
+#import <optional>
+#import <utility>
+#import <vector>
 
 #import "base/apple/foundation_util.h"
+#import "base/check.h"
 #import "base/memory/raw_ptr.h"
 #import "base/metrics/user_metrics.h"
+#import "base/not_fatal_until.h"
+#import "base/scoped_observation.h"
 #import "ios/chrome/browser/badges/ui_bundled/badge_button.h"
 #import "ios/chrome/browser/badges/ui_bundled/badge_button_factory.h"
 #import "ios/chrome/browser/badges/ui_bundled/badge_consumer.h"
@@ -34,6 +40,8 @@
 #import "ios/chrome/browser/overlays/model/public/overlay_presenter.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_presenter_observer_bridge.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request_queue.h"
+#import "ios/chrome/browser/permissions/model/permissions_tab_helper.h"
+#import "ios/chrome/browser/permissions/model/permissions_tab_helper_observer_bridge.h"
 #import "ios/chrome/browser/reader_mode/model/reader_mode_tab_helper.h"
 #import "ios/chrome/browser/reader_mode/model/reader_mode_tab_helper_observer_bridge.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
@@ -117,11 +125,106 @@ LocationBarBadgeType LocationBarBadgeTypeFromBadgeType(BadgeType badgeType) {
   }
 }
 
+// Returns true if `badges` contains a blocked-permission badge.
+bool HasBlockedPermissionsBadge(NSArray<id<BadgeItem>>* badges) {
+  for (id<BadgeItem> item in badges) {
+    if (IsBlockedPermissionsBadgeType(item.badgeType)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Creates a `BadgeTappableItem` for `badge_type` with `badge_state`. Clears
+// `BadgeStateAccepted` on blocked-permission badges because camera and
+// microphone share one `kInfobarTypePermissions` infobar, so
+// `BadgeStateAccepted` can be set when the other permission is allowed.
+BadgeTappableItem* CreateBadgeItem(BadgeType badge_type,
+                                   BadgeState badge_state) {
+  BadgeTappableItem* item =
+      [[BadgeTappableItem alloc] initWithBadgeType:badge_type];
+  if (IsBlockedPermissionsBadgeType(badge_type)) {
+    badge_state &= ~BadgeStateAccepted;
+  }
+  item.badgeState = badge_state;
+  return item;
+}
+
+// Returns true if `permission` is recorded as denied on `tab_helper`.
+// Relies on `RecordExplicitlyBlockedPermissions` gating insertions on
+// `IsBlockedPermissionsBadgeEnabled()` to avoid unnecessary Finch exposure.
+bool IsPermissionDenied(PermissionsTabHelper* tab_helper,
+                        web::Permission permission) {
+  return tab_helper && tab_helper->denied_permissions().contains(permission);
+}
+
+// Appends active or blocked camera and microphone badge items for `web_state`
+// to `badges` for multi-badge display under the Page Action Menu.
+void AppendPermissionBadges(web::WebState* web_state,
+                            BadgeState badge_state,
+                            NSMutableArray<id<BadgeItem>>* badges) {
+  CHECK(web_state);
+  struct PermissionBadgeMapping {
+    web::Permission permission;
+    BadgeType allowed_type;
+    BadgeType blocked_type;
+  };
+  static constexpr PermissionBadgeMapping kMappings[] = {
+      {web::PermissionCamera, kBadgeTypePermissionsCamera,
+       kBadgeTypePermissionsCameraBlocked},
+      {web::PermissionMicrophone, kBadgeTypePermissionsMicrophone,
+       kBadgeTypePermissionsMicrophoneBlocked},
+  };
+  PermissionsTabHelper* tab_helper =
+      PermissionsTabHelper::FromWebState(web_state);
+  for (const PermissionBadgeMapping& mapping : kMappings) {
+    const bool denied = IsPermissionDenied(tab_helper, mapping.permission);
+    if (!denied && web_state->GetStateForPermission(mapping.permission) !=
+                       web::PermissionStateAllowed) {
+      continue;
+    }
+    [badges addObject:CreateBadgeItem(
+                          denied ? mapping.blocked_type : mapping.allowed_type,
+                          badge_state)];
+  }
+}
+
+// Returns up to two badges for multi-badge display (first badge plus overflow
+// when `badges` has more than two items). If `did_overflow` is non-null, sets
+// it to true when the overflow badge was appended.
+NSArray<id<BadgeItem>>* BadgesForMultiBadgeDisplay(
+    NSArray<id<BadgeItem>>* badges,
+    bool* did_overflow) {
+  const bool overflow = badges.count > 2;
+  if (did_overflow) {
+    *did_overflow = overflow;
+  }
+  if (!overflow) {
+    return [badges copy];
+  }
+  id<BadgeItem> overflow_badge =
+      [[BadgeTappableItem alloc] initWithBadgeType:kBadgeTypeOverflow];
+  return @[ badges[0], overflow_badge ];
+}
+
+using BadgeSnapshot = std::vector<std::pair<BadgeType, BadgeState>>;
+
+// Returns a value snapshot of `badges` for skipping duplicate refreshes.
+BadgeSnapshot CreateBadgeSnapshot(NSArray<id<BadgeItem>>* badges) {
+  BadgeSnapshot snapshot;
+  snapshot.reserve(badges.count);
+  for (id<BadgeItem> item in badges) {
+    snapshot.emplace_back(item.badgeType, item.badgeState);
+  }
+  return snapshot;
+}
+
 }  // namespace
 
 @interface BadgeMediator () <CRWWebStateObserver,
                              InfobarBadgeTabHelperDelegate,
                              OverlayPresenterObserving,
+                             PermissionsTabHelperObserving,
                              ReaderModeTabHelperObserving,
                              WebStateListObserving> {
   std::unique_ptr<OverlayPresenterObserver> _overlayPresenterObserver;
@@ -159,6 +262,16 @@ LocationBarBadgeType LocationBarBadgeTypeFromBadgeType(BadgeType badgeType) {
   raw_ptr<WebStateList> _webStateList;
   raw_ptr<web::WebState> _webState;
   raw_ptr<OverlayPresenter> _overlayPresenter;
+  // `_permissionsObserver` must be declared before `_permissionsObservation` so
+  // it outlives the observation holding a raw pointer to it.
+  std::unique_ptr<PermissionsTabHelperObserverBridge> _permissionsObserver;
+  std::unique_ptr<base::ScopedObservation<PermissionsTabHelper,
+                                          PermissionsTabHelper::Observer>>
+      _permissionsObservation;
+  // Last `(BadgeType, BadgeState)` snapshot emitted by
+  // `-updateBadgesShownForWebState:`, used to skip duplicate refreshes in
+  // `-permissionsTabHelperDidChangeDeniedPermissions:`.
+  std::optional<BadgeSnapshot> _lastBadgeSnapshot;
 }
 
 - (instancetype)initWithWebStateList:(WebStateList*)webStateList
@@ -174,6 +287,11 @@ LocationBarBadgeType LocationBarBadgeTypeFromBadgeType(BadgeType badgeType) {
     _webStateList = webStateList;
     _webState = _webStateList->GetActiveWebState();
 
+    _permissionsObserver =
+        std::make_unique<PermissionsTabHelperObserverBridge>(self);
+    _permissionsObservation = std::make_unique<base::ScopedObservation<
+        PermissionsTabHelper, PermissionsTabHelper::Observer>>(
+        _permissionsObserver.get());
     _readerModeObserver =
         std::make_unique<ReaderModeTabHelperObserverBridge>(self);
     _webStateListObserver = std::make_unique<WebStateListObserverBridge>(self);
@@ -181,6 +299,10 @@ LocationBarBadgeType LocationBarBadgeTypeFromBadgeType(BadgeType badgeType) {
     _webStateObserver = std::make_unique<web::WebStateObserverBridge>(self);
 
     if (_webState) {
+      if (PermissionsTabHelper* permissionsTabHelper =
+              PermissionsTabHelper::FromWebState(_webState)) {
+        _permissionsObservation->Observe(permissionsTabHelper);
+      }
       if (ReaderModeTabHelper* readerModeTabHelper =
               ReaderModeTabHelper::FromWebState(_webState)) {
         readerModeTabHelper->AddObserver(_readerModeObserver.get());
@@ -198,8 +320,14 @@ LocationBarBadgeType LocationBarBadgeTypeFromBadgeType(BadgeType badgeType) {
 }
 
 - (void)disconnect {
+  _lastBadgeSnapshot.reset();
   self.consumer = nil;
+  // `-disconnectWebState` sets `self.webState = nullptr`, which resets
+  // `_permissionsObservation`, so reset the observation only afterward and
+  // reset `_permissionsObserver` last (reverse order of creation).
   [self disconnectWebState];
+  _permissionsObservation.reset();
+  _permissionsObserver.reset();
   [self disconnectWebStateList];
   [self disconnectOverlayPresenter];
 }
@@ -297,25 +425,10 @@ LocationBarBadgeType LocationBarBadgeTypeFromBadgeType(BadgeType badgeType) {
     if (infobarTypeBadgeStatePair.first ==
         InfobarType::kInfobarTypePermissions) {
       // TODO(crbug.com/584804875): Migrate to `LocationBarBadge`.
-      if (self.webState && IsPageActionMenuEnabled()) {
-        // Check camera permission.
-        if (self.webState->GetStateForPermission(web::PermissionCamera) ==
-            web::PermissionStateAllowed) {
-          BadgeTappableItem* cameraItem = [[BadgeTappableItem alloc]
-              initWithBadgeType:kBadgeTypePermissionsCamera];
-          cameraItem.badgeState = infobarTypeBadgeStatePair.second;
-          [badges addObject:cameraItem];
-        }
-
-        // Check microphone permission.
-        if (self.webState->GetStateForPermission(web::PermissionMicrophone) ==
-            web::PermissionStateAllowed) {
-          BadgeTappableItem* microphoneItem = [[BadgeTappableItem alloc]
-              initWithBadgeType:kBadgeTypePermissionsMicrophone];
-          microphoneItem.badgeState = infobarTypeBadgeStatePair.second;
-          [badges addObject:microphoneItem];
-        }
-
+      if (web::WebState* webState = self.webState;
+          webState && IsPageActionMenuEnabled()) {
+        AppendPermissionBadges(webState, infobarTypeBadgeStatePair.second,
+                               badges);
         continue;
       } else {
         // Fallback to original behavior when the Page Action Menu is disabled.
@@ -332,10 +445,8 @@ LocationBarBadgeType LocationBarBadgeTypeFromBadgeType(BadgeType badgeType) {
       continue;
     }
 
-    BadgeTappableItem* item =
-        [[BadgeTappableItem alloc] initWithBadgeType:badgeType];
-    item.badgeState = infobarTypeBadgeStatePair.second;
-    [badges addObject:item];
+    [badges
+        addObject:CreateBadgeItem(badgeType, infobarTypeBadgeStatePair.second)];
   }
   return badges;
 }
@@ -360,6 +471,7 @@ LocationBarBadgeType LocationBarBadgeTypeFromBadgeType(BadgeType badgeType) {
     if (self.active) {
       InfobarBadgeTabHelper::FromWebState(_webState)->SetDelegate(nil);
     }
+    _permissionsObservation->Reset();
     if (ReaderModeTabHelper* readerModeTabHelper =
             ReaderModeTabHelper::FromWebState(_webState)) {
       readerModeTabHelper->RemoveObserver(_readerModeObserver.get());
@@ -370,6 +482,10 @@ LocationBarBadgeType LocationBarBadgeTypeFromBadgeType(BadgeType badgeType) {
   if (_webState) {
     if (self.active) {
       InfobarBadgeTabHelper::FromWebState(_webState)->SetDelegate(self);
+    }
+    if (PermissionsTabHelper* permissionsTabHelper =
+            PermissionsTabHelper::FromWebState(_webState)) {
+      _permissionsObservation->Observe(permissionsTabHelper);
     }
     if (ReaderModeTabHelper* readerModeTabHelper =
             ReaderModeTabHelper::FromWebState(_webState)) {
@@ -386,9 +502,20 @@ LocationBarBadgeType LocationBarBadgeTypeFromBadgeType(BadgeType badgeType) {
 }
 
 - (BadgeType)permissionsBadgeType {
-  DCHECK(self.webState != nullptr);
+  web::WebState* webState = self.webState;
+  CHECK(webState);
+  PermissionsTabHelper* tabHelper =
+      PermissionsTabHelper::FromWebState(webState);
+  // Blocked permissions take precedence over active ones (matching Desktop;
+  // iOS still displays its own status-bar indicator for active capture).
+  if (IsPermissionDenied(tabHelper, web::PermissionCamera)) {
+    return kBadgeTypePermissionsCameraBlocked;
+  }
+  if (IsPermissionDenied(tabHelper, web::PermissionMicrophone)) {
+    return kBadgeTypePermissionsMicrophoneBlocked;
+  }
   NSDictionary<NSNumber*, NSNumber*>* permissionStates =
-      self.webState->GetStatesForAllPermissions();
+      webState->GetStatesForAllPermissions();
   return permissionStates[@(web::PermissionMicrophone)].unsignedIntValue >
                  permissionStates[@(web::PermissionCamera)].unsignedIntValue
              ? kBadgeTypePermissionsMicrophone
@@ -399,10 +526,29 @@ LocationBarBadgeType LocationBarBadgeTypeFromBadgeType(BadgeType badgeType) {
 
 // Updates the consumer for the current active WebState.
 - (void)updateConsumer {
-  if (!self.consumer) {
+  _lastBadgeSnapshot.reset();
+  id<BadgeConsumer> consumer = self.consumer;
+  if (!consumer) {
     return;
   }
   NSArray<id<BadgeItem>>* badges = self.badges;
+
+  // TODO(crbug.com/598280903): Consider preserving multi-badge display for all
+  // badges when `IsPageActionMenuEnabled()` is true and
+  // `!IsLocationBarBadgeMigrationEnabled()`, removing the
+  // `HasBlockedPermissionsBadge` gate.
+  if (HasBlockedPermissionsBadge(badges) && IsPageActionMenuEnabled() &&
+      !IsLocationBarBadgeMigrationEnabled()) {
+    // Preserve multi-badge display on tab switch, Reader Mode changes, and
+    // consumer setup when a blocked-permission badge is present, the Page
+    // Action Menu is enabled, and Location Bar Badge migration is disabled, so
+    // the blocked badge is not collapsed into a single overflow badge. Pass
+    // `nullptr` so these refreshes do not record overflow metrics. Otherwise,
+    // fall through to the existing single-badge / overflow setup below.
+    [consumer updateDisplayedBadges:BadgesForMultiBadgeDisplay(
+                                        badges, /*did_overflow=*/nullptr)];
+    return;
+  }
 
   BOOL shouldDisplayOverflowBadge = badges.count > 1;
   id<BadgeItem> displayedBadge = nil;
@@ -425,7 +571,7 @@ LocationBarBadgeType LocationBarBadgeTypeFromBadgeType(BadgeType badgeType) {
     }
   } else {
     // Update the consumer with the new badge items.
-    [self.consumer setupWithDisplayedBadge:displayedBadge];
+    [consumer setupWithDisplayedBadge:displayedBadge];
   }
 }
 
@@ -496,26 +642,19 @@ LocationBarBadgeType LocationBarBadgeTypeFromBadgeType(BadgeType badgeType) {
     [self handleSingleBadgeDisplay:badges];
   }
 
+  _lastBadgeSnapshot = CreateBadgeSnapshot(badges);
   [self updateConsumerReadStatus];
 }
 
 // Handles the multi badge state when the Page Action Menu is enabled.
 - (void)handleMultiBadgeDisplay:(NSArray<id<BadgeItem>>*)badges {
-  NSMutableArray<id<BadgeItem>>* badgesToDisplay =
-      [[NSMutableArray alloc] init];
-
-  if ([badges count] > 2) {
-    // Show first badge + overflow badge.
-    [badgesToDisplay addObject:badges[0]];
-    id<BadgeItem> overflowBadge =
-        [[BadgeTappableItem alloc] initWithBadgeType:kBadgeTypeOverflow];
-    [badgesToDisplay addObject:overflowBadge];
+  bool didOverflow = false;
+  [self.consumer
+      updateDisplayedBadges:BadgesForMultiBadgeDisplay(badges, &didOverflow)];
+  if (didOverflow) {
     base::RecordAction(
         base::UserMetricsAction(kInfobarOverflowBadgeShownUserAction));
-  } else {
-    [badgesToDisplay addObjectsFromArray:badges];
   }
-  [self.consumer updateDisplayedBadges:badgesToDisplay];
 }
 
 // Handles original single-badge logic.
@@ -604,6 +743,28 @@ LocationBarBadgeType LocationBarBadgeTypeFromBadgeType(BadgeType badgeType) {
 - (void)webStateDestroyed:(web::WebState*)webState {
   DCHECK_EQ(webState, self.webState);
   [self disconnectWebState];
+}
+
+#pragma mark - PermissionsTabHelperObserving
+
+- (void)permissionsTabHelperDidChangeDeniedPermissions:
+    (PermissionsTabHelper*)tabHelper {
+  web::WebState* webState = self.webState;
+  CHECK(webState, base::NotFatalUntil::M166);
+  if (!webState) {
+    return;
+  }
+  // Skip when the immediately preceding `AddInfoBar` already refreshed the
+  // consumer with the same badges, avoiding duplicate overflow user actions.
+  if (_lastBadgeSnapshot &&
+      CreateBadgeSnapshot(self.badges) == *_lastBadgeSnapshot) {
+    return;
+  }
+  [self updateBadgesShownForWebState:webState];
+}
+
+- (void)permissionsTabHelperDestroyed:(PermissionsTabHelper*)tabHelper {
+  _permissionsObservation->Reset();
 }
 
 #pragma mark - ReaderModeTabHelperObserving

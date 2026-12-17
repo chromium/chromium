@@ -5,8 +5,10 @@
 #import "ios/chrome/browser/badges/ui_bundled/badge_mediator.h"
 
 #import <map>
+#import <vector>
 
 #import "base/apple/foundation_util.h"
+#import "base/containers/flat_map.h"
 #import "base/memory/raw_ptr.h"
 #import "base/strings/utf_string_conversions.h"
 #import "base/test/scoped_feature_list.h"
@@ -34,6 +36,7 @@
 #import "ios/chrome/browser/overlays/model/public/overlay_request.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request_queue.h"
 #import "ios/chrome/browser/overlays/model/test/fake_overlay_presentation_context.h"
+#import "ios/chrome/browser/permissions/model/permissions_tab_helper.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
@@ -66,6 +69,33 @@ enum class TestParam {
   kNormal,
   kOffTheRecord,
 };
+
+// Expected `BadgeType` and accepted flag for `ExpectDisplayedBadges`.
+struct ExpectedBadge {
+  BadgeType type;
+  bool accepted;
+};
+
+// Verifies that `actual` matches `expected` in order, type, and accepted state.
+void ExpectDisplayedBadges(NSArray<id<BadgeItem>>* actual,
+                           const std::vector<ExpectedBadge>& expected) {
+  ASSERT_EQ(expected.size(), actual.count);
+  for (size_t i = 0; i < expected.size(); ++i) {
+    SCOPED_TRACE(testing::Message() << "badge index " << i);
+    EXPECT_EQ(expected[i].type, actual[i].badgeType);
+    EXPECT_EQ(expected[i].accepted,
+              (actual[i].badgeState & BadgeStateAccepted) != 0);
+  }
+}
+
+// Holds a `ScopedFeatureList` initialized before `WebTaskEnvironment` starts.
+struct ScopedFeatureListInit {
+  explicit ScopedFeatureListInit(
+      const base::flat_map<base::test::FeatureRef, bool>& feature_states) {
+    feature_list.InitWithFeatureStates(feature_states);
+  }
+  base::test::ScopedFeatureList feature_list;
+};
 }  // namespace
 
 // Fake of BadgeViewVisibilityDelegate recording visibility and pill state.
@@ -93,6 +123,7 @@ enum class TestParam {
 // Fake of BadgeConsumer.
 @interface FakeBadgeConsumer : NSObject <BadgeConsumer>
 @property(nonatomic, strong) id<BadgeItem> displayedBadge;
+@property(nonatomic, copy) NSArray<id<BadgeItem>>* displayedBadges;
 @property(nonatomic, assign) BOOL hasUnreadBadge;
 @end
 
@@ -101,26 +132,35 @@ enum class TestParam {
 
 - (void)setupWithDisplayedBadge:(id<BadgeItem>)displayedBadgeItem {
   self.displayedBadge = displayedBadgeItem;
+  self.displayedBadges = displayedBadgeItem ? @[ displayedBadgeItem ] : @[];
 }
 - (void)updateDisplayedBadge:(id<BadgeItem>)displayedBadgeItem
                      infoBar:(InfoBarIOS*)infoBar {
   self.displayedBadge = displayedBadgeItem;
+  self.displayedBadges = displayedBadgeItem ? @[ displayedBadgeItem ] : @[];
 }
 - (void)markDisplayedBadgeAsRead:(BOOL)read {
   self.hasUnreadBadge = !read;
 }
 - (void)updateDisplayedBadges:(NSArray<id<BadgeItem>>*)badgesToDisplay {
   self.displayedBadge = [badgesToDisplay firstObject];
+  self.displayedBadges = badgesToDisplay;
 }
 @end
 
 class BadgeMediatorTest : public testing::TestWithParam<TestParam> {
  protected:
   BadgeMediatorTest()
-      : badge_consumer_([[FakeBadgeConsumer alloc] init]),
+      : BadgeMediatorTest(
+            {{kGeminiKillSwitch, true}, {kPageActionMenu, false}}) {}
+
+  // Initializes `feature_list_init_` before `environment_` is constructed.
+  explicit BadgeMediatorTest(
+      const base::flat_map<base::test::FeatureRef, bool>& feature_states)
+      : feature_list_init_(feature_states),
+        badge_consumer_([[FakeBadgeConsumer alloc] init]),
         profile_(TestProfileIOS::Builder().Build()),
         browser_(std::make_unique<TestBrowser>(profile())) {
-    feature_list_.InitWithFeatures({kGeminiKillSwitch}, {kPageActionMenu});
     overlay_presenter_ = OverlayPresenter::FromBrowser(
         browser(), OverlayModality::kInfobarBanner);
     overlay_presenter_->SetPresentationContext(&overlay_presentation_context_);
@@ -144,6 +184,8 @@ class BadgeMediatorTest : public testing::TestWithParam<TestParam> {
     web_state->SetBrowserState(profile());
     InfoBarManagerImpl::CreateForWebState(web_state.get());
     InfobarBadgeTabHelper::CreateForWebState(web_state.get());
+    OverlayRequestQueue::CreateForWebState(web_state.get());
+    PermissionsTabHelper::CreateForWebState(web_state.get());
     web_state_list()->InsertWebState(
         std::move(web_state),
         WebStateList::InsertionParams::Automatic().Activate());
@@ -187,9 +229,14 @@ class BadgeMediatorTest : public testing::TestWithParam<TestParam> {
   InfobarBadgeTabHelper* tab_helper() {
     return InfobarBadgeTabHelper::FromWebState(web_state());
   }
+  // Returns the active WebState's PermissionsTabHelper.
+  PermissionsTabHelper* permissions_tab_helper() {
+    return PermissionsTabHelper::FromWebState(web_state());
+  }
 
+  // Declared before `environment_` so feature overrides outlive it.
+  ScopedFeatureListInit feature_list_init_;
   web::WebTaskEnvironment environment_;
-  base::test::ScopedFeatureList feature_list_;
   FakeBadgeConsumer* badge_consumer_;
   std::unique_ptr<ProfileIOS> profile_;
   std::unique_ptr<Browser> browser_;
@@ -405,6 +452,123 @@ TEST_P(BadgeMediatorTest, PermissionsBadgeButtonTappedShowsPageInfo) {
 
 INSTANTIATE_TEST_SUITE_P(/* No InstantiationName */,
                          BadgeMediatorTest,
+                         testing::Values(TestParam::kNormal,
+                                         TestParam::kOffTheRecord));
+
+// Fixture with `kDomainLevelSitePermissions` and `kBlockedPermissionsBadge`
+// enabled and `kPageActionMenu` disabled (single-badge mode).
+class BadgeMediatorBlockedPermissionsSingleTest : public BadgeMediatorTest {
+ protected:
+  BadgeMediatorBlockedPermissionsSingleTest()
+      : BadgeMediatorTest({{kGeminiKillSwitch, true},
+                           {kPageActionMenu, false},
+                           {kDomainLevelSitePermissions, true},
+                           {kBlockedPermissionsBadge, true}}) {}
+};
+
+// Tests that single-badge mode prioritizes blocked over allowed (clearing
+// `BadgeStateAccepted`), picks camera over microphone on ties, opens Page Info
+// on tap, and survives `PermissionsTabHelper` destruction while observing.
+TEST_P(BadgeMediatorBlockedPermissionsSingleTest,
+       ShowsBlockedBadgeWithPrecedenceAndOpensPageInfo) {
+  AppendActivatedWebState();
+  auto* fake_web_state = static_cast<web::FakeWebState*>(web_state());
+
+  permissions_tab_helper()->RecordDeniedPermissions(
+      {web::PermissionMicrophone});
+  ASSERT_NO_FATAL_FAILURE(
+      ExpectDisplayedBadges(badge_consumer_.displayedBadges,
+                            {{kBadgeTypePermissionsMicrophoneBlocked, false}}));
+
+  // Allowing camera keeps the blocked microphone badge non-accepted.
+  fake_web_state->SetStateForPermission(web::PermissionStateAllowed,
+                                        web::PermissionCamera);
+  ASSERT_NO_FATAL_FAILURE(
+      ExpectDisplayedBadges(badge_consumer_.displayedBadges,
+                            {{kBadgeTypePermissionsMicrophoneBlocked, false}}));
+
+  // Blocking camera as well switches to blocked camera (camera wins ties).
+  permissions_tab_helper()->RecordDeniedPermissions({web::PermissionCamera});
+  ASSERT_NO_FATAL_FAILURE(
+      ExpectDisplayedBadges(badge_consumer_.displayedBadges,
+                            {{kBadgeTypePermissionsCameraBlocked, false}}));
+
+  // Tapping the blocked badge opens Page Info.
+  id mock_page_info_handler =
+      OCMStrictProtocolMock(@protocol(PageInfoCommands));
+  badge_mediator_.pageInfoHandler = mock_page_info_handler;
+  OCMExpect([mock_page_info_handler showPageInfo]);
+  BadgeButton* button =
+      [BadgeButton badgeButtonWithType:kBadgeTypePermissionsCameraBlocked];
+  [badge_mediator_ permissionsBadgeButtonTapped:button];
+  EXPECT_OCMOCK_VERIFY(mock_page_info_handler);
+
+  // Removing the infobar clears the badge, and destroying
+  // `PermissionsTabHelper` before `BadgeMediator` detaches cleanly via
+  // `permissionsTabHelperDestroyed:`. Notify `WebStateDestroyed` first because
+  // `PermissionsTabHelper` removes itself from `WebStateObserver` there rather
+  // than in its destructor.
+  infobar_manager()->RemoveAllInfoBars(/*animate=*/false);
+  EXPECT_FALSE(badge_consumer_.displayedBadge);
+  permissions_tab_helper()->WebStateDestroyed(web_state());
+  web_state()->RemoveUserData(PermissionsTabHelper::UserDataKey());
+}
+
+INSTANTIATE_TEST_SUITE_P(/* No InstantiationName */,
+                         BadgeMediatorBlockedPermissionsSingleTest,
+                         testing::Values(TestParam::kNormal,
+                                         TestParam::kOffTheRecord));
+
+// Fixture with `kPageActionMenu`, `kDomainLevelSitePermissions`, and
+// `kBlockedPermissionsBadge` enabled (multi-badge mode).
+class BadgeMediatorBlockedPermissionsMultiTest : public BadgeMediatorTest {
+ protected:
+  BadgeMediatorBlockedPermissionsMultiTest()
+      : BadgeMediatorTest({{kGeminiKillSwitch, false},
+                           {kPageActionMenu, true},
+                           {kDomainLevelSitePermissions, true},
+                           {kBlockedPermissionsBadge, true}}) {}
+};
+
+// Tests that multi-badge mode shows blocked badges alongside allowed ones,
+// keeps both blocked badges on tab switch (without collapsing to overflow), and
+// avoids emitting duplicate active+blocked badges while a revocation is
+// pending.
+TEST_P(BadgeMediatorBlockedPermissionsMultiTest,
+       ShowsBlockedBadgesAndPreservesOnTabSwitch) {
+  AppendActivatedWebState();
+  auto* fake_web_state = static_cast<web::FakeWebState*>(web_state());
+
+  // Camera allowed + microphone blocked.
+  permissions_tab_helper()->RecordDeniedPermissions(
+      {web::PermissionMicrophone});
+  fake_web_state->SetStateForPermission(web::PermissionStateAllowed,
+                                        web::PermissionCamera);
+  ASSERT_NO_FATAL_FAILURE(
+      ExpectDisplayedBadges(badge_consumer_.displayedBadges,
+                            {{kBadgeTypePermissionsCamera, true},
+                             {kBadgeTypePermissionsMicrophoneBlocked, false}}));
+
+  // Marking camera denied while `WebState` still reports `Allowed` emits only
+  // the blocked camera badge (plus blocked microphone).
+  permissions_tab_helper()->RecordDeniedPermissions({web::PermissionCamera});
+  ASSERT_NO_FATAL_FAILURE(
+      ExpectDisplayedBadges(badge_consumer_.displayedBadges,
+                            {{kBadgeTypePermissionsCameraBlocked, false},
+                             {kBadgeTypePermissionsMicrophoneBlocked, false}}));
+
+  // Switching to another tab and back preserves both blocked badges.
+  AppendActivatedWebState();
+  EXPECT_EQ(0U, badge_consumer_.displayedBadges.count);
+  web_state_list()->ActivateWebStateAt(0);
+  ASSERT_NO_FATAL_FAILURE(
+      ExpectDisplayedBadges(badge_consumer_.displayedBadges,
+                            {{kBadgeTypePermissionsCameraBlocked, false},
+                             {kBadgeTypePermissionsMicrophoneBlocked, false}}));
+}
+
+INSTANTIATE_TEST_SUITE_P(/* No InstantiationName */,
+                         BadgeMediatorBlockedPermissionsMultiTest,
                          testing::Values(TestParam::kNormal,
                                          TestParam::kOffTheRecord));
 
