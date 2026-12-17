@@ -237,6 +237,25 @@ chromium-metrics-reviews@google.com.
   <int value="-2146893772" label="NTE_ENCRYPTION_FAILURE">
     Encryption failed.
   </int>
+  <int value="-2146893771" label="NTE_DEVICE_NOT_FOUND">
+    The device that is required by this cryptographic provider is not found on
+    this platform.
+  </int>
+  <int value="-2146893770" label="NTE_USER_CANCELLED">
+    The action was cancelled by the user.
+  </int>
+  <int value="-2146893769" label="NTE_PASSWORD_CHANGE_REQUIRED">
+    The password is no longer valid and must be changed.
+  </int>
+  <int value="-2146893768" label="NTE_NOT_ACTIVE_CONSOLE">
+    The operation cannot be completed from Terminal Server client sessions.
+  </int>
+  <int value="-2146893767" label="NTE_VBS_UNAVAILABLE">
+    VBS key protection is not available.
+  </int>
+  <int value="-2146893766" label="NTE_VBS_CANNOT_DECRYPT_KEY">
+    Cannot decrypt a VBS-isolated key.
+  </int>
   <int value="-2144862208" label="TPM_E_ERROR_MASK">
     This is an error mask to convert TPM hardware errors to win errors.
   </int>

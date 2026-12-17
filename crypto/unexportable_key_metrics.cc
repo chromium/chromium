@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
 #include "base/containers/span.h"
 #include "base/functional/function_ref.h"
 #include "base/metrics/histogram_functions.h"
@@ -53,8 +54,12 @@ using SecureEnclaveMldsaProbe =
 constexpr std::string_view kTpmMetricsApplicationTagSuffix = ".tpm-metrics";
 #endif  // BUILDFLAG(IS_APPLE)
 
-// Whether the hardware provider can generate a key of some algorithm and
-// produce a valid signature with it.
+// Name of the hardware key provider in histograms. The names of the software
+// ones come from `internal::SoftwareKeyKind`.
+constexpr std::string_view kHardwareProvider = "Hardware";
+
+// Whether the provider can generate a key of some algorithm and produce a
+// valid signature with it.
 enum class KeySupport {
   kUnsupported,
   kSupported,
@@ -65,9 +70,12 @@ enum class KeyOperationResult {
   kSuccess,
 };
 
-void RecordKeySupport(KeyAlgorithm algorithm, KeySupport support) {
+void RecordKeySupport(KeyAlgorithm algorithm,
+                      KeySupport support,
+                      std::string_view provider = kHardwareProvider) {
   base::UmaHistogramBoolean(
-      absl::StrFormat("Crypto.UnexportableKeySupport.%v.Hardware", algorithm),
+      absl::StrFormat("Crypto.UnexportableKeySupport.%v.%v", algorithm,
+                      provider),
       support == KeySupport::kSupported);
 }
 
@@ -75,19 +83,104 @@ void RecordKeySupport(KeyAlgorithm algorithm, KeySupport support) {
 void RecordKeyOperation(KeyAlgorithm algorithm,
                         UnexportableKeyOperation operation,
                         base::TimeDelta duration,
-                        KeyOperationResult result) {
+                        KeyOperationResult result,
+                        std::string_view provider = kHardwareProvider) {
   const bool success = result == KeyOperationResult::kSuccess;
   base::UmaHistogramBoolean(
-      absl::StrFormat("Crypto.UnexportableKeyOperationSuccess.%v.Hardware.%v",
-                      algorithm, operation),
+      absl::StrFormat("Crypto.UnexportableKeyOperationSuccess.%v.%v.%v",
+                      algorithm, provider, operation),
       success);
   if (success) {
     base::UmaHistogramMediumTimes(
-        absl::StrFormat(
-            "Crypto.UnexportableKeyOperationDuration.%v.Hardware.%v", algorithm,
-            operation),
+        absl::StrFormat("Crypto.UnexportableKeyOperationDuration.%v.%v.%v",
+                        algorithm, provider, operation),
         duration);
   }
+}
+
+void RecordSoftwareKeyOperationError(std::string_view provider,
+                                     UnexportableKeyOperation operation,
+                                     int32_t status) {
+  base::UmaHistogramSparse(
+      absl::StrFormat("Crypto.%vOperation.Win.%v.Error", provider, operation),
+      status);
+}
+
+// Records per-operation outcomes, durations, errors, and overall support from
+// `result` under the provider name of `kind`. Support reflects signing key
+// creation and message signing only, independent of attestation or
+// certification. Records nothing for an empty `result`.
+void RecordSoftwareKeyProbeResult(
+    internal::SoftwareKeyKind kind,
+    const internal::SoftwareKeyProbeResult& result) {
+  const std::string provider = absl::StrFormat("%v", kind);
+  if (result.provider_open_error) {
+    // There is no separate operation for opening the provider, so record the
+    // error under `kNewKeyCreation`; omit support and operation samples
+    // because no algorithm could be probed.
+    CHECK(result.algorithms.empty());
+    RecordSoftwareKeyOperationError(provider,
+                                    UnexportableKeyOperation::kNewKeyCreation,
+                                    *result.provider_open_error);
+    return;
+  }
+
+  for (const internal::SoftwareKeyAlgorithmResult& alg : result.algorithms) {
+    if (kind == internal::SoftwareKeyKind::kPlain) {
+      // Plain software keys have no histograms for attestation key creation
+      // and key certification.
+      CHECK(!alg.new_attestation_key_creation);
+      CHECK(!alg.key_certification);
+    }
+
+    // Records `op_result` if the probe ran `operation`. Returns whether the
+    // operation ran and succeeded.
+    auto record_operation =
+        [&](UnexportableKeyOperation operation,
+            const std::optional<internal::SoftwareKeyOperationResult>&
+                op_result) {
+          if (!op_result) {
+            return false;
+          }
+          const bool success = op_result->Succeeded();
+          RecordKeyOperation(alg.algorithm, operation, op_result->duration,
+                             success ? KeyOperationResult::kSuccess
+                                     : KeyOperationResult::kFailure,
+                             provider);
+          if (!success) {
+            RecordSoftwareKeyOperationError(provider, operation,
+                                            op_result->status);
+          }
+          return success;
+        };
+
+    bool supported = false;
+    if (record_operation(UnexportableKeyOperation::kNewKeyCreation,
+                         alg.new_key_creation)) {
+      if (record_operation(UnexportableKeyOperation::kNewAttestationKeyCreation,
+                           alg.new_attestation_key_creation)) {
+        record_operation(UnexportableKeyOperation::kKeyCertification,
+                         alg.key_certification);
+      }
+      supported = record_operation(UnexportableKeyOperation::kMessageSigning,
+                                   alg.message_signing);
+    }
+    RecordKeySupport(
+        alg.algorithm,
+        supported ? KeySupport::kSupported : KeySupport::kUnsupported,
+        provider);
+  }
+}
+
+// Probes software keys of `kind`. Returns an empty result on platforms other
+// than Windows.
+internal::SoftwareKeyProbeResult ProbeSoftwareKeys(
+    internal::SoftwareKeyKind kind) {
+#if BUILDFLAG(IS_WIN)
+  return ProbeSoftwareKeysWin(kind);
+#else
+  return {};
+#endif  // BUILDFLAG(IS_WIN)
 }
 
 bool VerifySignature(sign::SignatureKind alg,
@@ -243,7 +336,8 @@ void RecordSecureEnclaveMldsaKeys(
 }
 #endif  // BUILDFLAG(IS_MAC)
 
-void MeasureTpmOperationsInternal(
+// Records platform support histograms and measures the hardware key provider.
+void MeasureSupportAndHardwareKeyOperations(
     UnexportableKeyProvider::Config config,
     SecureEnclaveMldsaProbe secure_enclave_mldsa_probe) {
 #if BUILDFLAG(IS_WIN)
@@ -308,8 +402,8 @@ void MeasureTpmOperationsInternal(
   // replaced it.
   base::UmaHistogramEnumeration("Crypto.TPMSupport2", supported_algo);
   if (!provider) {
-    // `Crypto.UnexportableKeySupport.*` only covers machines with a provider.
-    // `Crypto.KeyHardwareSupport.*` covers the others.
+    // `Crypto.UnexportableKeySupport.*.Hardware` only covers machines with a
+    // hardware provider. `Crypto.KeyHardwareSupport.*` covers the others.
     return;
   }
 
@@ -345,14 +439,36 @@ void MeasureTpmOperationsInternal(
 #endif  // BUILDFLAG(IS_MAC)
 }
 
+// Records platform support histograms and measures the hardware key provider,
+// then records what `software_probe` returns for Windows VBS and plain
+// software keys.
+void MeasureTpmOperationsInternal(
+    UnexportableKeyProvider::Config config,
+    SecureEnclaveMldsaProbe secure_enclave_mldsa_probe,
+    base::FunctionRef<internal::SoftwareKeyProbeResult(
+        internal::SoftwareKeyKind)> software_probe) {
+  MeasureSupportAndHardwareKeyOperations(std::move(config),
+                                         secure_enclave_mldsa_probe);
+
+  // Run after hardware measurements so software/VBS probing does not delay
+  // them, and even when there is no hardware provider.
+  for (internal::SoftwareKeyKind kind :
+       {internal::SoftwareKeyKind::kVbs, internal::SoftwareKeyKind::kPlain}) {
+    RecordSoftwareKeyProbeResult(kind, software_probe(kind));
+  }
+}
+
 }  // namespace
 
 namespace internal {
 
 void MeasureTpmOperationsInternalForTesting(
     UnexportableKeyProvider::Config config,
-    SecureEnclaveMldsaProbe secure_enclave_mldsa_probe) {
-  MeasureTpmOperationsInternal(std::move(config), secure_enclave_mldsa_probe);
+    base::FunctionRef<std::vector<SecureEnclaveKeyAlgorithmResult>()>
+        secure_enclave_mldsa_probe,
+    base::FunctionRef<SoftwareKeyProbeResult(SoftwareKeyKind)> software_probe) {
+  MeasureTpmOperationsInternal(std::move(config), secure_enclave_mldsa_probe,
+                               software_probe);
 }
 
 }  // namespace internal
@@ -384,11 +500,13 @@ std::string AlgorithmToString(sign::SignatureKind algorithm) {
 void MaybeMeasureTpmOperations(UnexportableKeyProvider::Config config) {
 #if BUILDFLAG(IS_MAC)
   MeasureTpmOperationsInternal(std::move(config),
-                               &apple::ProbeSecureEnclaveMldsaKeysMac);
+                               &apple::ProbeSecureEnclaveMldsaKeysMac,
+                               &ProbeSoftwareKeys);
 #else
-  MeasureTpmOperationsInternal(std::move(config), [] {
-    return std::vector<SecureEnclaveKeyAlgorithmResult>();
-  });
+  MeasureTpmOperationsInternal(
+      std::move(config),
+      [] { return std::vector<SecureEnclaveKeyAlgorithmResult>(); },
+      &ProbeSoftwareKeys);
 #endif  // BUILDFLAG(IS_MAC)
 }
 

@@ -18,8 +18,11 @@
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/containers/transparent_hash.h"
+#include "base/functional/function_ref.h"
 #include "base/strings/strcat.h"
+#include "base/test/gtest_util.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "crypto/mock_unexportable_key.h"
 #include "crypto/scoped_fake_unexportable_key_provider.h"
@@ -58,6 +61,11 @@ using ::testing::SizeIs;
 #if BUILDFLAG(IS_MAC)
 using ::testing::UnorderedElementsAre;
 #endif  // BUILDFLAG(IS_MAC)
+using internal::KeyAlgorithm;
+using internal::SoftwareKeyAlgorithmResult;
+using internal::SoftwareKeyKind;
+using internal::SoftwareKeyOperationResult;
+using internal::SoftwareKeyProbeResult;
 
 constexpr auto kAllOperations = std::to_array<std::string_view>({
     "NewKeyCreation",
@@ -271,35 +279,37 @@ class FakeRsa2048Provider : public UnexportableKeyProvider {
       GetSoftwareUnsecureUnexportableKeyProvider();
 };
 
-// Expects that `operation` on an `algorithm` key was recorded once as
-// successful, together with its duration.
+// Expects that `operation` on an `algorithm` key backed by `provider` was
+// recorded once as successful, together with its duration.
 void ExpectKeyOperationSuccess(const base::HistogramTester& histogram_tester,
                                std::string_view algorithm,
-                               std::string_view operation) {
+                               std::string_view operation,
+                               std::string_view provider = "Hardware") {
   SCOPED_TRACE(operation);
   histogram_tester.ExpectUniqueSample(
-      absl::StrFormat("Crypto.UnexportableKeyOperationSuccess.%s.Hardware.%s",
-                      algorithm, operation),
+      absl::StrFormat("Crypto.UnexportableKeyOperationSuccess.%s.%s.%s",
+                      algorithm, provider, operation),
       true, 1);
   histogram_tester.ExpectTotalCount(
-      absl::StrFormat("Crypto.UnexportableKeyOperationDuration.%s.Hardware.%s",
-                      algorithm, operation),
+      absl::StrFormat("Crypto.UnexportableKeyOperationDuration.%s.%s.%s",
+                      algorithm, provider, operation),
       1);
 }
 
-// Expects that `operation` on an `algorithm` key was recorded once as failed,
-// without a duration.
+// Expects that `operation` on an `algorithm` key backed by `provider` was
+// recorded once as failed, without a duration.
 void ExpectKeyOperationFailure(const base::HistogramTester& histogram_tester,
                                std::string_view algorithm,
-                               std::string_view operation) {
+                               std::string_view operation,
+                               std::string_view provider = "Hardware") {
   SCOPED_TRACE(operation);
   histogram_tester.ExpectUniqueSample(
-      absl::StrFormat("Crypto.UnexportableKeyOperationSuccess.%s.Hardware.%s",
-                      algorithm, operation),
+      absl::StrFormat("Crypto.UnexportableKeyOperationSuccess.%s.%s.%s",
+                      algorithm, provider, operation),
       false, 1);
   histogram_tester.ExpectTotalCount(
-      absl::StrFormat("Crypto.UnexportableKeyOperationDuration.%s.Hardware.%s",
-                      algorithm, operation),
+      absl::StrFormat("Crypto.UnexportableKeyOperationDuration.%s.%s.%s",
+                      algorithm, provider, operation),
       0);
 }
 
@@ -505,6 +515,336 @@ TEST(UnexportableKeyMetricNoProviderTest, RecordsKeyHardwareSupport) {
 #endif
 }
 
+struct SoftwareProbeAlgorithm {
+  KeyAlgorithm algorithm;
+  std::string_view name;
+};
+
+constexpr auto kAllSoftwareProbeAlgorithms =
+    std::to_array<SoftwareProbeAlgorithm>({
+        {.algorithm = KeyAlgorithm::kEcdsaP256Sha256,
+         .name = "ECDSA_P256_SHA256"},
+        {.algorithm = KeyAlgorithm::kEcdsaP384Sha384,
+         .name = "ECDSA_P384_SHA384"},
+        {.algorithm = KeyAlgorithm::kEcdsaP521Sha512,
+         .name = "ECDSA_P521_SHA512"},
+        {.algorithm = KeyAlgorithm::kRsa2048Pkcs1Sha256,
+         .name = "RSA2048_PKCS1_SHA256"},
+        {.algorithm = KeyAlgorithm::kRsa3072Pkcs1Sha256,
+         .name = "RSA3072_PKCS1_SHA256"},
+        {.algorithm = KeyAlgorithm::kMldsa44, .name = "MLDSA_44"},
+        {.algorithm = KeyAlgorithm::kMldsa65, .name = "MLDSA_65"},
+        {.algorithm = KeyAlgorithm::kMldsa87, .name = "MLDSA_87"},
+    });
+
+// The tests below spell out CNG SECURITY_STATUS values, so that they also build
+// on platforms other than Windows.
+constexpr int32_t kNteFail = static_cast<int32_t>(0x80090020);
+
+constexpr SoftwareKeyOperationResult FailedOp(int32_t status) {
+  return {.status = status, .duration = base::Milliseconds(1)};
+}
+
+SoftwareKeyAlgorithmResult MakeSucceededAlgorithm(KeyAlgorithm algorithm,
+                                                  SoftwareKeyKind kind) {
+  static constexpr SoftwareKeyOperationResult kSucceededOp{
+      .status = 0,
+      .duration = base::Milliseconds(1),
+  };
+  SoftwareKeyAlgorithmResult result{
+      .algorithm = algorithm,
+      .new_key_creation = kSucceededOp,
+      .message_signing = kSucceededOp,
+  };
+  if (kind == SoftwareKeyKind::kVbs) {
+    result.new_attestation_key_creation = kSucceededOp;
+    result.key_certification = kSucceededOp;
+  }
+  return result;
+}
+
+// Runs the measurement with `software_probe` and without Secure Enclave ML-DSA
+// results.
+void MeasureWithSoftwareProbe(
+    base::FunctionRef<SoftwareKeyProbeResult(SoftwareKeyKind)> software_probe) {
+  internal::MeasureTpmOperationsInternalForTesting(
+      /*config=*/{},
+      [] { return std::vector<internal::SecureEnclaveKeyAlgorithmResult>(); },
+      software_probe);
+}
+
+struct SoftwareProbeTestParam {
+  SoftwareKeyKind kind;
+  std::string_view provider;
+  std::vector<std::string_view> operations;
+};
+
+class UnexportableKeySoftwareProbeMetricTest
+    : public testing::TestWithParam<SoftwareProbeTestParam> {
+ protected:
+  void MeasureWithProbe(const SoftwareKeyProbeResult& result) {
+    MeasureWithSoftwareProbe([&](SoftwareKeyKind kind) {
+      return kind == GetParam().kind ? result : SoftwareKeyProbeResult();
+    });
+  }
+
+  // Expects that support for `algorithm` was recorded once, as `supported`.
+  void ExpectSupport(std::string_view algorithm, bool supported) const {
+    histogram_tester_.ExpectUniqueSample(
+        absl::StrFormat("Crypto.UnexportableKeySupport.%s.%s", algorithm,
+                        GetParam().provider),
+        supported, 1);
+  }
+
+  // Expects that the error histogram of `operation` has `count` samples, all
+  // of them `status`.
+  void ExpectError(std::string_view operation,
+                   int32_t status,
+                   int count = 1) const {
+    histogram_tester_.ExpectUniqueSample(
+        absl::StrFormat("Crypto.%sOperation.Win.%s.Error", GetParam().provider,
+                        operation),
+        status, count);
+  }
+
+  base::HistogramTester histogram_tester_;
+
+ private:
+  ScopedNullUnexportableKeyProvider null_provider_;
+};
+
+// Runs even when there is no hardware provider, recording all 8 algorithms.
+TEST_P(UnexportableKeySoftwareProbeMetricTest,
+       AllSuccessWithoutHardwareProvider) {
+  const SoftwareProbeTestParam& param = GetParam();
+
+  MeasureWithProbe(
+      {.algorithms = base::ToVector(
+           kAllSoftwareProbeAlgorithms, [&](SoftwareProbeAlgorithm entry) {
+             return MakeSucceededAlgorithm(entry.algorithm, param.kind);
+           })});
+
+  EXPECT_THAT(histogram_tester_.GetAllSamples("Crypto.TPMSupport2"),
+              BucketsAre(base::Bucket(internal::TPMSupport::kNone, 1)));
+  for (const SoftwareProbeAlgorithm& entry : kAllSoftwareProbeAlgorithms) {
+    ExpectSupport(entry.name, true);
+    for (std::string_view op : param.operations) {
+      ExpectKeyOperationSuccess(histogram_tester_, entry.name, op,
+                                param.provider);
+    }
+  }
+  EXPECT_THAT(histogram_tester_.GetTotalCountsForPrefix(
+                  "Crypto.UnexportableKeySupport."),
+              SizeIs(kAllSoftwareProbeAlgorithms.size()));
+  EXPECT_THAT(
+      histogram_tester_.GetTotalCountsForPrefix(
+          "Crypto.UnexportableKeyOperationSuccess."),
+      SizeIs(kAllSoftwareProbeAlgorithms.size() * param.operations.size()));
+  EXPECT_THAT(histogram_tester_.GetTotalCountsForPrefix(
+                  absl::StrFormat("Crypto.%sOperation.Win.", param.provider)),
+              IsEmpty());
+}
+
+// When key creation fails for every algorithm (e.g. VBS turned off or OS
+// without VBS keys), each algorithm records a `NewKeyCreation` failure, an
+// error sample, and unsupported.
+TEST_P(UnexportableKeySoftwareProbeMetricTest, AllKeyCreationsFail) {
+  MeasureWithProbe(
+      {.algorithms = base::ToVector(
+           kAllSoftwareProbeAlgorithms, [](SoftwareProbeAlgorithm entry) {
+             return SoftwareKeyAlgorithmResult{
+                 .algorithm = entry.algorithm,
+                 .new_key_creation = FailedOp(kNteFail),
+             };
+           })});
+
+  for (const SoftwareProbeAlgorithm& entry : kAllSoftwareProbeAlgorithms) {
+    ExpectSupport(entry.name, false);
+    ExpectKeyOperationFailure(histogram_tester_, entry.name, "NewKeyCreation",
+                              GetParam().provider);
+  }
+  EXPECT_THAT(histogram_tester_.GetTotalCountsForPrefix(
+                  "Crypto.UnexportableKeyOperationSuccess."),
+              SizeIs(kAllSoftwareProbeAlgorithms.size()));
+  EXPECT_THAT(histogram_tester_.GetTotalCountsForPrefix(
+                  "Crypto.UnexportableKeyOperationDuration."),
+              IsEmpty());
+  ExpectError("NewKeyCreation", kNteFail, kAllSoftwareProbeAlgorithms.size());
+}
+
+// Partial failures record per-operation success/error and define Support from
+// signing key creation + message signing only.
+TEST_P(UnexportableKeySoftwareProbeMetricTest, PartialFailures) {
+  static constexpr int32_t kNteBadSignature = static_cast<int32_t>(0x80090006);
+  static constexpr int32_t kNteNotSupported = static_cast<int32_t>(0x80090029);
+  static constexpr int32_t kNteInternalError = static_cast<int32_t>(0x8009002d);
+  const SoftwareProbeTestParam& param = GetParam();
+  // 1. P-256: all succeed.
+  // 2. P-384: signing fails -> unsupported (even when VBS cert succeeds).
+  SoftwareKeyAlgorithmResult p384 =
+      MakeSucceededAlgorithm(KeyAlgorithm::kEcdsaP384Sha384, param.kind);
+  p384.message_signing = FailedOp(kNteBadSignature);
+  SoftwareKeyProbeResult probe{
+      .algorithms = {
+          MakeSucceededAlgorithm(KeyAlgorithm::kEcdsaP256Sha256, param.kind),
+          p384,
+          // 3. ML-DSA-44: algorithm not supported on older Windows.
+          {.algorithm = KeyAlgorithm::kMldsa44,
+           .new_key_creation = FailedOp(kNteNotSupported)},
+      }};
+  if (param.kind == SoftwareKeyKind::kVbs) {
+    // 4. P-521: attestation creation fails -> cert skipped, still supported.
+    SoftwareKeyAlgorithmResult p521 =
+        MakeSucceededAlgorithm(KeyAlgorithm::kEcdsaP521Sha512, param.kind);
+    p521.new_attestation_key_creation = FailedOp(kNteFail);
+    p521.key_certification.reset();
+    // 5. ML-DSA-65: certification fails (observed on Windows 11 25H2), signing
+    // still supported.
+    SoftwareKeyAlgorithmResult mldsa65 =
+        MakeSucceededAlgorithm(KeyAlgorithm::kMldsa65, param.kind);
+    mldsa65.key_certification = FailedOp(kNteInternalError);
+    probe.algorithms.push_back(p521);
+    probe.algorithms.push_back(mldsa65);
+  }
+
+  MeasureWithProbe(probe);
+
+  ExpectSupport("ECDSA_P256_SHA256", true);
+  ExpectSupport("ECDSA_P384_SHA384", false);
+  ExpectSupport("MLDSA_44", false);
+
+  // The operations before the failed one are still recorded as successful.
+  ExpectKeyOperationSuccess(histogram_tester_, "ECDSA_P384_SHA384",
+                            "NewKeyCreation", param.provider);
+  ExpectKeyOperationFailure(histogram_tester_, "ECDSA_P384_SHA384",
+                            "MessageSigning", param.provider);
+  ExpectError("MessageSigning", kNteBadSignature);
+
+  ExpectKeyOperationFailure(histogram_tester_, "MLDSA_44", "NewKeyCreation",
+                            param.provider);
+  ExpectError("NewKeyCreation", kNteNotSupported);
+
+  if (param.kind == SoftwareKeyKind::kVbs) {
+    ExpectKeyOperationSuccess(histogram_tester_, "ECDSA_P384_SHA384",
+                              "NewAttestationKeyCreation", param.provider);
+    ExpectKeyOperationSuccess(histogram_tester_, "ECDSA_P384_SHA384",
+                              "KeyCertification", param.provider);
+
+    ExpectSupport("ECDSA_P521_SHA512", true);
+    ExpectKeyOperationFailure(histogram_tester_, "ECDSA_P521_SHA512",
+                              "NewAttestationKeyCreation", param.provider);
+    histogram_tester_.ExpectTotalCount(
+        "Crypto.UnexportableKeyOperationSuccess.ECDSA_P521_SHA512.SoftwareVBS."
+        "KeyCertification",
+        0);
+    ExpectError("NewAttestationKeyCreation", kNteFail);
+
+    ExpectSupport("MLDSA_65", true);
+    ExpectKeyOperationFailure(histogram_tester_, "MLDSA_65", "KeyCertification",
+                              param.provider);
+    ExpectError("KeyCertification", kNteInternalError);
+  }
+}
+
+TEST_P(UnexportableKeySoftwareProbeMetricTest, ProviderOpenFailure) {
+  static constexpr int32_t kNteProviderDllFail =
+      static_cast<int32_t>(0x8009001d);
+  MeasureWithProbe({.provider_open_error = kNteProviderDllFail});
+
+  EXPECT_THAT(histogram_tester_.GetTotalCountsForPrefix(
+                  "Crypto.UnexportableKeySupport."),
+              IsEmpty());
+  EXPECT_THAT(histogram_tester_.GetTotalCountsForPrefix(
+                  "Crypto.UnexportableKeyOperationSuccess."),
+              IsEmpty());
+  ExpectError("NewKeyCreation", kNteProviderDllFail);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    UnexportableKeySoftwareProbeMetricTest,
+    testing::Values(
+        SoftwareProbeTestParam{
+            .kind = SoftwareKeyKind::kVbs,
+            .provider = "SoftwareVBS",
+            .operations = {"NewKeyCreation", "MessageSigning",
+                           "NewAttestationKeyCreation", "KeyCertification"},
+        },
+        SoftwareProbeTestParam{
+            .kind = SoftwareKeyKind::kPlain,
+            .provider = "Software",
+            .operations = {"NewKeyCreation", "MessageSigning"},
+        }),
+    [](const testing::TestParamInfo<SoftwareProbeTestParam>& info) {
+      return std::string(info.param.provider);
+    });
+
+// Plain software keys have no histograms for attestation key creation and key
+// certification, so a probe result that reports them is a bug.
+TEST(UnexportableKeySoftwareProbeMetricDeathTest, PlainKeyWithAttestation) {
+  static constexpr SoftwareKeyOperationResult kSucceededOp{
+      .status = 0,
+      .duration = base::Milliseconds(1),
+  };
+  ScopedNullUnexportableKeyProvider null_provider;
+  // Measures a plain key whose result is `alg`.
+  auto measure_plain = [](const SoftwareKeyAlgorithmResult& alg) {
+    MeasureWithSoftwareProbe([&](SoftwareKeyKind kind) {
+      return kind == SoftwareKeyKind::kPlain
+                 ? SoftwareKeyProbeResult{.algorithms = {alg}}
+                 : SoftwareKeyProbeResult();
+    });
+  };
+
+  SoftwareKeyAlgorithmResult with_attestation = MakeSucceededAlgorithm(
+      KeyAlgorithm::kEcdsaP256Sha256, SoftwareKeyKind::kPlain);
+  with_attestation.new_attestation_key_creation = kSucceededOp;
+  EXPECT_CHECK_DEATH(measure_plain(with_attestation));
+
+  SoftwareKeyAlgorithmResult with_certification = MakeSucceededAlgorithm(
+      KeyAlgorithm::kEcdsaP256Sha256, SoftwareKeyKind::kPlain);
+  with_certification.key_certification = kSucceededOp;
+  EXPECT_CHECK_DEATH(measure_plain(with_certification));
+}
+
+// A probe that could not open the provider has no algorithm results.
+TEST(UnexportableKeySoftwareProbeMetricDeathTest,
+     ProviderOpenFailureWithAlgorithms) {
+  ScopedNullUnexportableKeyProvider null_provider;
+  const SoftwareKeyProbeResult probe{
+      .provider_open_error = kNteFail,
+      .algorithms = {MakeSucceededAlgorithm(KeyAlgorithm::kEcdsaP256Sha256,
+                                            SoftwareKeyKind::kPlain)},
+  };
+
+  EXPECT_CHECK_DEATH(
+      MeasureWithSoftwareProbe([&](SoftwareKeyKind) { return probe; }));
+}
+
+TEST_F(UnexportableKeyMetricTest,
+       SoftwareAndVbsProbesRunAlongsideHardwareProvider) {
+  internal::SetUnexportableKeyProviderForTesting(
+      GetUnexportableKeyProviderMock);
+  base::HistogramTester histogram_tester;
+
+  MeasureWithSoftwareProbe([&](SoftwareKeyKind kind) {
+    // The probes run after the hardware measurements.
+    histogram_tester.ExpectUniqueSample(
+        "Crypto.UnexportableKeySupport.ECDSA_P256_SHA256.Hardware", true, 1);
+    return SoftwareKeyProbeResult{
+        .algorithms = {MakeSucceededAlgorithm(KeyAlgorithm::kEcdsaP256Sha256,
+                                              kind)},
+    };
+  });
+
+  histogram_tester.ExpectUniqueSample(
+      "Crypto.UnexportableKeySupport.ECDSA_P256_SHA256.Hardware", true, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Crypto.UnexportableKeySupport.ECDSA_P256_SHA256.SoftwareVBS", true, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Crypto.UnexportableKeySupport.ECDSA_P256_SHA256.Software", true, 1);
+}
+
 #if BUILDFLAG(IS_WIN)
 // Crypto.MLDSASupport.Win.* doesn't depend on the key provider either.
 TEST(UnexportableKeyMetricNoProviderTest, RecordsMldsaSupport) {
@@ -532,17 +872,26 @@ TEST(UnexportableKeyMetricNoProviderTest, RecordsMldsaSupport) {
           BucketsAre(base::Bucket(WinMldsaSupport::kSupported, 1))));
 }
 
-constexpr auto kAllSoftwareProbeAlgorithms =
-    std::to_array<internal::KeyAlgorithm>({
-        internal::KeyAlgorithm::kEcdsaP256Sha256,
-        internal::KeyAlgorithm::kEcdsaP384Sha384,
-        internal::KeyAlgorithm::kEcdsaP521Sha512,
-        internal::KeyAlgorithm::kRsa2048Pkcs1Sha256,
-        internal::KeyAlgorithm::kRsa3072Pkcs1Sha256,
-        internal::KeyAlgorithm::kMldsa44,
-        internal::KeyAlgorithm::kMldsa65,
-        internal::KeyAlgorithm::kMldsa87,
-    });
+// Verifies `MaybeMeasureTpmOperations()` wires the real Windows key probes.
+TEST(UnexportableKeyMetricNoProviderTest, MeasuresSoftwareAndVbsKeys) {
+  ScopedNullUnexportableKeyProvider null_provider;
+  base::HistogramTester histogram_tester;
+
+  MaybeMeasureTpmOperations({});
+
+  for (const SoftwareProbeAlgorithm& entry : kAllSoftwareProbeAlgorithms) {
+    histogram_tester.ExpectTotalCount(
+        absl::StrFormat("Crypto.UnexportableKeySupport.%s.Software",
+                        entry.name),
+        1);
+    histogram_tester.ExpectTotalCount(
+        absl::StrFormat("Crypto.UnexportableKeySupport.%s.SoftwareVBS",
+                        entry.name),
+        1);
+  }
+  histogram_tester.ExpectUniqueSample(
+      "Crypto.UnexportableKeySupport.ECDSA_P256_SHA256.Software", true, 1);
+}
 
 bool IsMldsaAlgorithm(internal::KeyAlgorithm algorithm) {
   return algorithm == internal::KeyAlgorithm::kMldsa44 ||
@@ -563,9 +912,10 @@ TEST(UnexportableKeyWinProbeTest, VbsKeys) {
       ProbeSoftwareKeysWin(internal::SoftwareKeyKind::kVbs);
 
   ASSERT_EQ(result.provider_open_error, std::nullopt);
-  ASSERT_THAT(base::ToVector(result.algorithms,
-                             &internal::SoftwareKeyAlgorithmResult::algorithm),
-              ElementsAreArray(kAllSoftwareProbeAlgorithms));
+  ASSERT_THAT(
+      base::ToVector(result.algorithms, &SoftwareKeyAlgorithmResult::algorithm),
+      ElementsAreArray(base::ToVector(kAllSoftwareProbeAlgorithms,
+                                      &SoftwareProbeAlgorithm::algorithm)));
 
   // On a machine without VBS (NTE_VBS_UNAVAILABLE) or a Windows version without
   // VBS-isolated keys (NTE_NOT_SUPPORTED, e.g. Windows 10), no key can be
@@ -606,9 +956,10 @@ TEST(UnexportableKeyWinProbeTest, PlainSoftwareKeys) {
       ProbeSoftwareKeysWin(internal::SoftwareKeyKind::kPlain);
 
   ASSERT_EQ(result.provider_open_error, std::nullopt);
-  ASSERT_THAT(base::ToVector(result.algorithms,
-                             &internal::SoftwareKeyAlgorithmResult::algorithm),
-              ElementsAreArray(kAllSoftwareProbeAlgorithms));
+  ASSERT_THAT(
+      base::ToVector(result.algorithms, &SoftwareKeyAlgorithmResult::algorithm),
+      ElementsAreArray(base::ToVector(kAllSoftwareProbeAlgorithms,
+                                      &SoftwareProbeAlgorithm::algorithm)));
 
   for (const internal::SoftwareKeyAlgorithmResult& alg : result.algorithms) {
     SCOPED_TRACE(absl::StrFormat("%v", alg.algorithm));

@@ -233,6 +233,7 @@ void AbslStringify(Sink& sink, KeyAlgorithm algorithm) {
 
 // Kind of ephemeral key in the Windows Microsoft Software Key Storage Provider
 // probed at startup.
+// LINT.IfChange(SoftwareKeyKind)
 enum class SoftwareKeyKind {
   // Plain software key (no VBS isolation, creation flags 0). Only signing key
   // creation and message signing are probed.
@@ -241,6 +242,21 @@ enum class SoftwareKeyKind {
   // attestation key creation and VBS identity claim certification.
   kVbs,
 };
+
+// Formats `kind` as the key provider name it has in histograms.
+template <typename Sink>
+void AbslStringify(Sink& sink, SoftwareKeyKind kind) {
+  switch (kind) {
+    case SoftwareKeyKind::kPlain:
+      sink.Append("Software");
+      return;
+    case SoftwareKeyKind::kVbs:
+      sink.Append("SoftwareVBS");
+      return;
+  }
+  NOTREACHED();
+}
+// LINT.ThenChange(//tools/metrics/histograms/metadata/crypto/histograms.xml:KeyProvider)
 
 // Result of a single operation on an ephemeral Windows software/VBS key.
 struct SoftwareKeyOperationResult {
@@ -294,11 +310,16 @@ struct SecureEnclaveKeyAlgorithmResult {
 // Exported for testing. `secure_enclave_mldsa_probe` replaces
 // `apple::ProbeSecureEnclaveMldsaKeysMac()`, which only macOS calls. By
 // default it reports that the Secure Enclave does not offer ML-DSA.
+// `software_probe` replaces `ProbeSoftwareKeysWin()`, which only Windows
+// calls. By default it returns an empty result, which records nothing, so that
+// tests of the other providers do not run the real Windows probe.
 CRYPTO_EXPORT void MeasureTpmOperationsInternalForTesting(
     UnexportableKeyProvider::Config config = {},
     base::FunctionRef<std::vector<SecureEnclaveKeyAlgorithmResult>()>
         secure_enclave_mldsa_probe =
-            [] { return std::vector<SecureEnclaveKeyAlgorithmResult>(); });
+            [] { return std::vector<SecureEnclaveKeyAlgorithmResult>(); },
+    base::FunctionRef<SoftwareKeyProbeResult(SoftwareKeyKind)> software_probe =
+        [](SoftwareKeyKind) { return SoftwareKeyProbeResult(); });
 }  // namespace internal
 
 }  // namespace crypto
