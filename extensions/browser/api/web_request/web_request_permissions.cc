@@ -127,12 +127,16 @@ PermissionsData::PageAccess CanExtensionAccessURLInternal(
       // withheld, check if the extension has access to the initiator. If it
       // does, allow the extension to see the request. This is important for
       // extensions with webRequest to work well with runtime host permissions.
+      // Exclude the extension's own origin as an initiator:
+      // GetHostAccessForURL() always returns kAllowed for it, so requests
+      // initiated by the extension itself must still require access to the
+      // target URL.
       if (!is_navigation_request &&
-          access == PermissionsData::PageAccess::kWithheld) {
+          access == PermissionsData::PageAccess::kWithheld && initiator &&
+          !initiator->opaque() &&
+          !initiator->IsSameOriginWith(extension->origin())) {
         PermissionsData::PageAccess initiator_access =
-            initiator
-                ? GetHostAccessForURL(*extension, initiator->GetURL(), tab_id)
-                : PermissionsData::PageAccess::kDenied;
+            GetHostAccessForURL(*extension, initiator->GetURL(), tab_id);
         if (initiator_access == PermissionsData::PageAccess::kAllowed) {
           access = PermissionsData::PageAccess::kAllowed;
         }
@@ -158,7 +162,12 @@ PermissionsData::PageAccess CanExtensionAccessURLInternal(
         return request_access;
       }
 
-      if (!initiator || initiator->opaque()) {
+      // If there is no initiator, the initiator is opaque, or the request was
+      // initiated by the extension itself, evaluate access solely against the
+      // request URL. GetHostAccessForURL() always returns kAllowed for the
+      // extension's own origin, which must not upgrade a withheld target URL.
+      if (!initiator || initiator->opaque() ||
+          initiator->IsSameOriginWith(extension->origin())) {
         return request_access;
       }
 

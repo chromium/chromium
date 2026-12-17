@@ -10,6 +10,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -109,6 +110,7 @@
 #include "extensions/browser/load_error_reporter.h"
 #include "extensions/browser/permissions/active_tab_permission_granter.h"
 #include "extensions/browser/permissions/scripting_permissions_modifier.h"
+#include "extensions/browser/permissions_manager.h"
 #include "extensions/browser/test_extension_registry_observer.h"
 #include "extensions/browser/warning_service.h"
 #include "extensions/browser/warning_set.h"
@@ -128,6 +130,7 @@
 #include "extensions/common/url_pattern_set.h"
 #include "extensions/test/extension_background_page_waiter.h"
 #include "extensions/test/extension_test_message_listener.h"
+#include "extensions/test/permissions_manager_waiter.h"
 #include "net/base/filename_util.h"
 #include "net/base/net_errors.h"
 #include "net/dns/mock_host_resolver.h"
@@ -3522,6 +3525,187 @@ IN_PROC_BROWSER_TEST_P(DeclarativeNetRequestBrowserTest,
   NavigateToURL(embedded_test_server()->GetURL(
       "foo.com", "/pages_with_script/index.html"));
   EXPECT_TRUE(WasFrameWithScriptLoaded(GetPrimaryMainFrame()));
+}
+
+enum class FetchSource { kBackground, kMainFrame };
+
+TestRule CreateXhrModifyHeadersRule(
+    const std::string& url_filter,
+    std::vector<TestHeaderInfo> response_headers) {
+  TestRule rule = CreateGenericRule();
+  rule.id = kMinValidID;
+  rule.priority = kMinValidPriority;
+  rule.condition->url_filter = url_filter;
+  rule.condition->resource_types = std::vector<std::string>({"xmlhttprequest"});
+  rule.action->type = "modifyHeaders";
+  rule.action->request_headers = std::vector<TestHeaderInfo>(
+      {TestHeaderInfo("x-test-header", "set", "modified")});
+  rule.action->response_headers = std::move(response_headers);
+  return rule;
+}
+
+std::string BuildCorsFetchScript(const GURL& url,
+                                 std::string_view credentials_mode,
+                                 bool send_script_result) {
+  std::string script = content::JsReplace(
+      "fetch($1, {credentials: $2, cache: 'no-store'})"
+      "    .then(r => r.text())"
+      "    .catch(() => 'cors_error')",
+      url, credentials_mode);
+  if (send_script_result) {
+    script += ".then(r => chrome.test.sendScriptResult(r));";
+  }
+  return script;
+}
+
+void VerifyModifyHeadersFetchResult(
+    std::string_view label,
+    std::string_view fetch_result,
+    const std::map<GURL, net::test_server::HttpRequest>& seen_requests,
+    const GURL& expected_server_url,
+    bool expected_modified) {
+  SCOPED_TRACE(label);
+  EXPECT_EQ(expected_modified ? "Echo" : "cors_error", fetch_result);
+  ASSERT_TRUE(seen_requests.contains(expected_server_url));
+  const auto& headers = seen_requests.at(expected_server_url).headers;
+  if (expected_modified) {
+    auto it = headers.find("x-test-header");
+    ASSERT_NE(headers.end(), it);
+    EXPECT_EQ("modified", it->second);
+  } else {
+    EXPECT_FALSE(headers.contains("x-test-header"));
+  }
+}
+
+void WithholdAllAndGrantHost(Profile* profile,
+                             const Extension& extension,
+                             const GURL& granted_url) {
+  ScriptingPermissionsModifier modifier(profile,
+                                        base::WrapRefCounted(&extension));
+  {
+    PermissionsManagerWaiter waiter(PermissionsManager::Get(profile));
+    modifier.SetWithholdHostPermissions(true);
+    waiter.WaitForExtensionPermissionsUpdate();
+  }
+  {
+    PermissionsManagerWaiter waiter(PermissionsManager::Get(profile));
+    modifier.GrantHostPermission(granted_url);
+    waiter.WaitForExtensionPermissionsUpdate();
+  }
+}
+
+// Ensures that modifyHeaders rules do not apply to sub-resource requests
+// initiated by the extension itself when host permissions for the target URL
+// are withheld, while still applying when host permissions are granted for the
+// target URL or for a web-page initiator.
+IN_PROC_BROWSER_TEST_P(DeclarativeNetRequestBrowserTest,
+                       WithheldPermissions_ModifyHeadersExtensionInitiated) {
+  set_config_flags(
+      ConfigFlag::kConfig_HasBackgroundScript |
+      ConfigFlag::kConfig_HasDelarativeNetRequestWithHostAccessPermission |
+      ConfigFlag::kConfig_OmitDeclarativeNetRequestPermission);
+
+  constexpr char kWebEchoPath[] = "/echo?web=1";
+  constexpr char kCredEchoPath[] = "/echo?cred=1";
+
+  TestRule web_rule = CreateXhrModifyHeadersRule(
+      kWebEchoPath,
+      {TestHeaderInfo("access-control-allow-origin", "set", "*")});
+  ASSERT_NO_FATAL_FAILURE(LoadExtensionWithRules(
+      {web_rule}, "test_extension", {URLPattern::kAllUrlsPattern}));
+  const Extension* extension = last_loaded_extension();
+  ASSERT_TRUE(extension);
+
+  TestRule cred_rule = CreateXhrModifyHeadersRule(
+      kCredEchoPath,
+      {TestHeaderInfo("access-control-allow-origin", "set",
+                      extension->origin().Serialize()),
+       TestHeaderInfo("access-control-allow-credentials", "set", "true")});
+  ASSERT_NO_FATAL_FAILURE(UpdateSessionRules(extension->id(), {}, {cred_rule}));
+
+  const GURL server_cred_url = embedded_test_server()->GetURL(kCredEchoPath);
+  const GURL server_web_url = embedded_test_server()->GetURL(kWebEchoPath);
+  const GURL withheld_cred_url =
+      embedded_test_server()->GetURL("example.com", kCredEchoPath);
+  const GURL withheld_web_url =
+      embedded_test_server()->GetURL("example.com", kWebEchoPath);
+  const GURL allowed_cred_url =
+      embedded_test_server()->GetURL("allowed.com", kCredEchoPath);
+
+  auto verify_fetch = [&](std::string_view label, FetchSource source,
+                          const GURL& url, std::string_view credentials_mode,
+                          const GURL& expected_server_url,
+                          bool expected_modified) {
+    GetAndResetRequestsToServer();
+    std::string result =
+        source == FetchSource::kBackground
+            ? ExecuteScriptInBackgroundPageAndReturnString(
+                  extension->id(),
+                  BuildCorsFetchScript(url, credentials_mode,
+                                       /*send_script_result=*/true))
+            : content::EvalJs(
+                  GetPrimaryMainFrame(),
+                  BuildCorsFetchScript(url, credentials_mode,
+                                       /*send_script_result=*/false))
+                  .ExtractString();
+    VerifyModifyHeadersFetchResult(label, result, GetAndResetRequestsToServer(),
+                                   expected_server_url, expected_modified);
+  };
+
+  // Initially <all_urls> is active, so the extension's credentialed fetch and
+  // modifyHeaders rule succeed.
+  verify_fetch("baseline granted all_urls", FetchSource::kBackground,
+               withheld_cred_url, "include", server_cred_url,
+               /*expected_modified=*/true);
+
+  // Withhold access to all hosts, then grant access only to allowed.com.
+  WithholdAllAndGrantHost(profile(), *extension, GURL("http://allowed.com/"));
+
+  // 1. Extension background script fetching a withheld host: headers must not
+  // be modified, so CORS blocks reading the response.
+  verify_fetch("background fetch to withheld host", FetchSource::kBackground,
+               withheld_cred_url, "include", server_cred_url,
+               /*expected_modified=*/false);
+
+  // 2. Extension page tab fetching a withheld host: headers must not be
+  // modified, and no blocked action is recorded on the extension's own tab.
+  NavigateToURL(extension->GetResourceURL("manifest.json"));
+  ASSERT_EQ(content::PAGE_TYPE_NORMAL, GetPageType());
+  verify_fetch("extension tab fetch to withheld host", FetchSource::kMainFrame,
+               withheld_cred_url, "include", server_cred_url,
+               /*expected_modified=*/false);
+  ExtensionActionRunner* runner =
+      ExtensionActionRunner::GetForWebContents(GetActiveWebContents());
+  ASSERT_TRUE(runner);
+  EXPECT_EQ(BLOCKED_ACTION_NONE, runner->GetBlockedActions(extension->id()));
+
+  // 3. Cross-origin redirect from a granted host to a withheld host: headers
+  // must not be modified on the withheld redirect target. Uses credentials:
+  // 'omit' with `web_rule` (ACAO: *) so the tainted redirect origin still
+  // exercises the CORS response-header assertion as well as the request header.
+  const GURL redirect_to_withheld_url = embedded_test_server()->GetURL(
+      "allowed.com", "/server-redirect?" + withheld_web_url.spec());
+  verify_fetch("background redirect from granted to withheld host",
+               FetchSource::kBackground, redirect_to_withheld_url, "omit",
+               server_web_url, /*expected_modified=*/false);
+
+  // 4. Extension background script and extension page tab fetching a granted
+  // host: modifyHeaders should still apply.
+  verify_fetch("background fetch to granted host", FetchSource::kBackground,
+               allowed_cred_url, "include", server_cred_url,
+               /*expected_modified=*/true);
+  verify_fetch("extension tab fetch to granted host", FetchSource::kMainFrame,
+               allowed_cred_url, "include", server_cred_url,
+               /*expected_modified=*/true);
+
+  // 5. Web page on a granted host fetching a cross-origin resource on a
+  // withheld host: modifyHeaders should still apply based on the web initiator.
+  NavigateToURL(embedded_test_server()->GetURL(
+      "allowed.com", "/pages_with_script/index.html"));
+  ASSERT_EQ(content::PAGE_TYPE_NORMAL, GetPageType());
+  verify_fetch("granted web page fetch to withheld host",
+               FetchSource::kMainFrame, withheld_web_url, "omit",
+               server_web_url, /*expected_modified=*/true);
 }
 
 // Tests the dynamic rule support.
