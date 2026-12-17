@@ -238,6 +238,7 @@ build_webui("build") {
     "color_scheme.ts",
     "context_library.html.ts",
     "context_library.ts",
+    "debug_ui_borders.ts",
     "lens_button_app.html.ts",
     "lens_button_app.ts",
     "lens_chip_app.html.ts",

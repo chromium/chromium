@@ -818,6 +818,9 @@ base::DictValue ContextualTasksUIBase::GetContextualTasksLoadTimeData(
 #endif
   dict.Set("contextualTasksUnboundedMenuEnabled",
            contextual_tasks::IsContextualTasksUnboundedMenuEnabled());
+  dict.Set("debugUiBordersEnabled",
+           contextual_tasks::ContextualTasksUiService::
+               IsDebugUiBordersEnabledForProfile(profile));
   dict.Merge(GetDogfoodFeedbackLoadTimeData());
 
   const bool use_google_com_sign_out_label = base::FeatureList::IsEnabled(

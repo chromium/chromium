@@ -668,6 +668,9 @@ base::DictValue ContextualTasksUI::GetContextualTasksLoadTimeData(
                contextual_tasks::kContextualTasksHideMenuOnAiPage));
   dict.Set("contextualTasksUnboundedMenuEnabled",
            contextual_tasks::IsContextualTasksUnboundedMenuEnabled());
+  dict.Set("debugUiBordersEnabled",
+           contextual_tasks::ContextualTasksUiService::
+               IsDebugUiBordersEnabledForProfile(profile));
   dict.Set(
       "contextualTasksEnableSpatialModelToolbarLayout",
       contextual_tasks::GetContextualTasksSpatialModelToolbarLayoutEnabled());
