@@ -18312,6 +18312,24 @@
             ]
         }
     ],
+    "RendererNeverLittleAffinity": [
+        {
+            "platforms": [
+                "android"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled_20261215",
+                    "enable_features": [
+                        "RendererNeverLittleAffinity"
+                    ],
+                    "exclude_hardware_manufacturers": [
+                        "Google"
+                    ]
+                }
+            ]
+        }
+    ],
     "RendererProcessLimitOnAndroid": [
         {
             "platforms": [
