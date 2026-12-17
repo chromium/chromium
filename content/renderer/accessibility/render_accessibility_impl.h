@@ -52,7 +52,7 @@ class RenderAccessibilityManager;
 // The browser process implements native accessibility APIs, allowing assistive
 // technology (e.g., screen readers, magnifiers) to access and control the web
 // contents with high-level APIs. These APIs are also used by automation tools,
-// and Windows 8 uses them to determine when the on-screen keyboard should be
+// and Windows uses them to determine when the on-screen keyboard should be
 // shown.
 //
 // An instance of this class belongs to the RenderAccessibilityManager object.

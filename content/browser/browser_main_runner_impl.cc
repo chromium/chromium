@@ -96,9 +96,8 @@ int BrowserMainRunnerImpl::Initialize(MainFunctionParams parameters) {
 
 #if BUILDFLAG(IS_WIN)
     base::win::EnableHighDPISupport();
-    // Ole must be initialized before starting message pump, so that TSF
-    // (Text Services Framework) module can interact with the message pump
-    // on Windows 8 Metro mode.
+    // OLE must be initialized before starting the message pump so that TSF
+    // (Text Services Framework) and other COM/OLE consumers can use the UI STA.
     ole_initializer_ = std::make_unique<ui::ScopedOleInitializer>();
 #endif  // BUILDFLAG(IS_WIN)
 

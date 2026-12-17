@@ -14,7 +14,7 @@ namespace content {
 
 // Windows implementation of FontEnumerationDataSource.
 //
-// Calls DirectWrite font APIs. Requires Windows 7 with KB2670838 and newer.
+// Calls DirectWrite font APIs.
 class FontEnumerationDataSourceWin : public FontEnumerationDataSource {
  public:
   FontEnumerationDataSourceWin();

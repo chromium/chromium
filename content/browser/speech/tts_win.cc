@@ -157,8 +157,8 @@ class TtsPlatformImplBackgroundWorker {
  private:
   void GetVoices(std::vector<VoiceData>* voices);
 
-  // Search the newer OneCore or the older SAPI locations for voice tokens.
-  // This ensures new voices are shown and that the method works on Windows 7.
+  // Tries the OneCore voice registry location first, falling back to the legacy
+  // SAPI location if unavailable.
   bool GetVoiceTokens(Microsoft::WRL::ComPtr<IEnumSpObjectTokens>* out_tokens);
 
   void SetVoiceFromName(const std::string& name);

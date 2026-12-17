@@ -507,9 +507,9 @@ void RenderWidgetHostViewEventHandler::OnScrollEvent(ui::ScrollEvent* event) {
   }
 
   if (event->type() == ui::EventType::kScroll) {
+    // On Windows, ui::ScrollEvent created from WM_VSCROLL/WM_HSCROLL leaves
+    // finger_count() at 0 because ui::GetScrollOffsets() does not populate it.
 #if !BUILDFLAG(IS_WIN)
-    // TODO(ananta)
-    // Investigate if this is true for Windows 8 Metro ASH as well.
     if (event->finger_count() != 2)
       return;
 #endif

@@ -110,13 +110,6 @@ std::optional<std::string> GetFamilyName(IDWriteFontFamily* family) {
 std::optional<std::string> GetFontPostScriptName(IDWriteFont* font) {
   std::optional<std::string> postscript_name;
 
-  // DWRITE_INFORMATIONAL_STRING_POSTSCRIPT_NAME and
-  // DWRITE_INFORMATIONAL_STRING_FULL_NAME are only supported on Windows 7 with
-  // KB2670838 (https://support.microsoft.com/en-us/kb/2670838) installed. It is
-  // possible to use a fallback as can be observed in Firefox:
-  // https://bugzilla.mozilla.org/show_bug.cgi?id=947812 However, this might not
-  // be worth the effort.
-
   Microsoft::WRL::ComPtr<IDWriteLocalizedStrings> postscript_names =
       GetFontInformation(font, DWRITE_INFORMATIONAL_STRING_POSTSCRIPT_NAME);
   if (!postscript_names) {
