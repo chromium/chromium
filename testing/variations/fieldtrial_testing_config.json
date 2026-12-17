@@ -14853,6 +14853,22 @@
             ]
         }
     ],
+    "OffThreadAndroidTtsBinding": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "OffThreadAndroidTtsBinding"
+                    ]
+                }
+            ]
+        }
+    ],
     "OffThreadVariationsSeedPostProcessing": [
         {
             "platforms": [
