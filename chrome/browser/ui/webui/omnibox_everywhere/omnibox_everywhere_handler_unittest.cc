@@ -1211,10 +1211,10 @@ TEST_F(OmniboxEverywhereHandlerTest,
       page_handler_remote.BindNewPipeAndPassReceiver(), mojo::NullRemote(),
       &ui);
 
-  EXPECT_EQ(profile()->GetPrefs()->GetInteger(
-                omnibox_everywhere::prefs::kOmniboxEverywhereShowShortcuts),
-            static_cast<int>(
-                omnibox_everywhere::prefs::ShowShortcutsPrefValue::kUnset));
+  profile()->GetPrefs()->SetInteger(
+      omnibox_everywhere::prefs::kOmniboxEverywhereShowShortcuts,
+      static_cast<int>(
+          omnibox_everywhere::prefs::ShowShortcutsPrefValue::kEnabled));
   EXPECT_TRUE(
       omnibox_everywhere::prefs::IsOmniboxEverywhereShortcutsVisible(
           profile()));

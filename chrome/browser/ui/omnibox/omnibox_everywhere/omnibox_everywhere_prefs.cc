@@ -90,7 +90,7 @@ void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
 void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterIntegerPref(
       kOmniboxEverywhereShowShortcuts,
-      std::to_underlying(ShowShortcutsPrefValue::kUnset));
+      std::to_underlying(ShowShortcutsPrefValue::kDisabled));
   registry->RegisterBooleanPref(kOmniboxEverywhereShowAiMode, true);
   registry->RegisterBooleanPref(kFreDismissed, false);
   registry->RegisterIntegerPref(kFreImpressionCount, 0);
