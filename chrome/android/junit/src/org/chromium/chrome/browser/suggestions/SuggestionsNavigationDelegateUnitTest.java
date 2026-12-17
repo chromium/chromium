@@ -27,7 +27,9 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.chrome.browser.page_load_metrics.ChromeNavigationInitiator;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.renderer_host.ChromeNavigationUiData;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tabmodel.TabModel;
@@ -113,7 +115,38 @@ public class SuggestionsNavigationDelegateUnitTest {
                 JUnitTestGURLs.RED_1.getSpec(),
                 mLoadUrlParamsCaptor.getAllValues().get(3).getUrl());
 
+        for (LoadUrlParams capturedParams : mLoadUrlParamsCaptor.getAllValues()) {
+            Assert.assertTrue(
+                    capturedParams.getNavigationUIDataSupplier() instanceof ChromeNavigationUiData);
+            ChromeNavigationUiData uiData =
+                    (ChromeNavigationUiData) capturedParams.getNavigationUIDataSupplier();
+            Assert.assertEquals(
+                    Integer.valueOf(ChromeNavigationInitiator.NEW_TAB_PAGE),
+                    uiData.getNavigationInitiatorForTesting());
+        }
+
         // Skip WindowOpenDisposition.{NEW_WINDOW,SAVE_TO_DISK}, which are difficult to mock.
+    }
+
+    @Test
+    public void testNavigateToSuggestionUrl_InGroupAttachesNtpNavigationInitiator() {
+        mSuggestionsNavigationDelegate.navigateToSuggestionUrl(
+                WindowOpenDisposition.NEW_BACKGROUND_TAB, JUnitTestGURLs.URL_1.getSpec(), true);
+        verify(mTabModelSelector)
+                .openNewTab(
+                        mLoadUrlParamsCaptor.capture(),
+                        eq(TabLaunchType.FROM_LONGPRESS_BACKGROUND_IN_GROUP),
+                        eq(mTab),
+                        eq(false));
+        LoadUrlParams capturedParams = mLoadUrlParamsCaptor.getValue();
+        Assert.assertEquals(JUnitTestGURLs.URL_1.getSpec(), capturedParams.getUrl());
+        Assert.assertTrue(
+                capturedParams.getNavigationUIDataSupplier() instanceof ChromeNavigationUiData);
+        ChromeNavigationUiData uiData =
+                (ChromeNavigationUiData) capturedParams.getNavigationUIDataSupplier();
+        Assert.assertEquals(
+                Integer.valueOf(ChromeNavigationInitiator.NEW_TAB_PAGE),
+                uiData.getNavigationInitiatorForTesting());
     }
 
     @Test

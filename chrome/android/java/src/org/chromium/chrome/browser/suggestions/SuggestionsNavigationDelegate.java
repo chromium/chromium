@@ -9,7 +9,9 @@ import android.app.Activity;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.native_page.NativePageNavigationDelegateImpl;
+import org.chromium.chrome.browser.page_load_metrics.ChromeNavigationInitiator;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.renderer_host.ChromeNavigationUiData;
 import org.chromium.chrome.browser.suggestions.UrlSimilarityScorer.MatchResult;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabSelectionType;
@@ -45,6 +47,8 @@ public class SuggestionsNavigationDelegate extends NativePageNavigationDelegateI
      */
     public void navigateToSuggestionUrl(int windowOpenDisposition, String url, boolean inGroup) {
         LoadUrlParams loadUrlParams = new LoadUrlParams(url, PageTransition.AUTO_BOOKMARK);
+        ChromeNavigationUiData.getOrCreate(loadUrlParams)
+                .setNavigationInitiator(ChromeNavigationInitiator.NEW_TAB_PAGE);
         if (inGroup) {
             assert windowOpenDisposition != WindowOpenDisposition.NEW_WINDOW
                     : "Tabs in groups cannot be opened in another window.";
