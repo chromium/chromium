@@ -5,10 +5,10 @@
 #include <array>
 
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/blink/renderer/core/css/css_param_value_pair.h"
+#include "third_party/blink/renderer/core/css/css_param_value.h"
+#include "third_party/blink/renderer/core/css/css_unparsed_declaration_value.h"
 #include "third_party/blink/renderer/core/css/css_value_list.h"
 #include "third_party/blink/renderer/core/css/parser/css_parser_context.h"
-#include "third_party/blink/renderer/core/css/parser/css_parser_local_context.h"
 #include "third_party/blink/renderer/core/css/parser/css_parser_token_stream.h"
 #include "third_party/blink/renderer/core/css/properties/css_parsing_utils.h"
 #include "third_party/blink/renderer/core/execution_context/security_context.h"
@@ -23,10 +23,7 @@ CSSValue* Parse(StringView input) {
   CSSParserTokenStream stream(input);
   auto* context = MakeGarbageCollected<CSSParserContext>(
       kHTMLStandardMode, SecureContextMode::kInsecureContext);
-  CSSParserLocalContext local_context =
-      CSSParserLocalContext::CreateWithoutPropertyForTest();
-  CSSValue* result =
-      css_parsing_utils::ConsumeLinkParameters(stream, *context, local_context);
+  CSSValue* result = css_parsing_utils::ConsumeLinkParameters(stream, *context);
   // The property parser infrastructure verifies the entire value was consumed.
   // Simulate that check here.
   if (result && !stream.AtEnd()) {
@@ -41,14 +38,9 @@ const CSSValueList* ParseAsList(StringView input) {
   return DynamicTo<CSSValueList>(result);
 }
 
-// Extracts the name string from a CSSParamValuePair.
-String GetName(const CSSParamValuePair& pair) {
-  return pair.Name().CustomCSSText();
-}
-
-// Extracts the value string from a CSSParamValuePair.
-String GetValue(const CSSParamValuePair& pair) {
-  return pair.Value().CustomCSSText();
+// Extracts the value string from a CSSParamValue.
+String GetValue(const CSSParamValue& param) {
+  return param.Value().CustomCSSText();
 }
 
 struct Param {
@@ -72,10 +64,10 @@ TEST_P(CSSLinkParametersValidParseTest, ParsesSuccessfully) {
   ASSERT_NE(result, nullptr) << "Failed to parse: " << test_case.input;
   ASSERT_EQ(result->length(), test_case.expected_params.size());
   for (wtf_size_t i = 0; i < result->length(); ++i) {
-    const auto& pair = To<CSSParamValuePair>(result->Item(i));
-    EXPECT_EQ(GetName(pair), test_case.expected_params[i].name)
+    const auto& param = To<CSSParamValue>(result->Item(i));
+    EXPECT_EQ(param.Name(), test_case.expected_params[i].name)
         << "Param " << i << " name mismatch";
-    EXPECT_EQ(GetValue(pair), test_case.expected_params[i].value)
+    EXPECT_EQ(GetValue(param), test_case.expected_params[i].value)
         << "Param " << i << " value mismatch";
   }
 }
@@ -181,9 +173,10 @@ TEST(CSSLinkParametersTest, Serialization) {
 TEST(CSSLinkParametersTest, SerializationRoundTrip) {
   test::TaskEnvironment task_environment;
   const CSSValueList* result =
-      ParseAsList("param(--a: hello), param(--b: world)");
+      ParseAsList("param(--a: hello), param(--b\\:c: world)");
   ASSERT_NE(result, nullptr);
   String serialized = result->CssText();
+  EXPECT_EQ(serialized, "param(--a: hello), param(--b\\:c: world)");
 
   // Parse the serialized output again.
   const CSSValueList* reparsed = ParseAsList(serialized);

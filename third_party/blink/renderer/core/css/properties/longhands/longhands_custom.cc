@@ -29,7 +29,7 @@
 #include "third_party/blink/renderer/core/css/css_layout_function_value.h"
 #include "third_party/blink/renderer/core/css/css_light_dark_value_pair.h"
 #include "third_party/blink/renderer/core/css/css_numeric_literal_value.h"
-#include "third_party/blink/renderer/core/css/css_param_value_pair.h"
+#include "third_party/blink/renderer/core/css/css_param_value.h"
 #include "third_party/blink/renderer/core/css/css_primitive_value.h"
 #include "third_party/blink/renderer/core/css/css_quad_value.h"
 #include "third_party/blink/renderer/core/css/css_ratio_value.h"
@@ -6756,13 +6756,12 @@ const CSSValue* LineHeight::CSSValueFromComputedStyleInternal(
 const CSSValue* LinkParameters::ParseSingleValue(
     CSSParserTokenStream& stream,
     const CSSParserContext& context,
-    CSSParserLocalContext& local_context) const {
+    CSSParserLocalContext&) const {
   if (const CSSValue* value =
           css_parsing_utils::ConsumeIdent<CSSValueID::kNone>(stream)) {
     return value;
   }
-  return css_parsing_utils::ConsumeLinkParameters(stream, context,
-                                                  local_context);
+  return css_parsing_utils::ConsumeLinkParameters(stream, context);
 }
 
 const CSSValue* LinkParameters::CSSValueFromComputedStyleInternal(
@@ -6777,11 +6776,10 @@ const CSSValue* LinkParameters::CSSValueFromComputedStyleInternal(
 
   CSSValueList* list = CSSValueList::CreateCommaSeparated();
   for (const LinkParameterList::Parameter& parameter : params->Parameters()) {
-    CSSCustomIdentValue* name =
-        MakeGarbageCollected<CSSCustomIdentValue>(parameter.Name());
     CSSUnparsedDeclarationValue* value =
         MakeGarbageCollected<CSSUnparsedDeclarationValue>(parameter.Value());
-    list->Append(*MakeGarbageCollected<CSSParamValuePair>(*name, *value));
+    list->Append(
+        *MakeGarbageCollected<CSSParamValue>(parameter.Name(), *value));
   }
   return list;
 }

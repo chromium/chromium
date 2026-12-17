@@ -57,7 +57,7 @@
 #include "third_party/blink/renderer/core/css/css_math_function_value.h"
 #include "third_party/blink/renderer/core/css/css_numeric_literal_value.h"
 #include "third_party/blink/renderer/core/css/css_palette_mix_value.h"
-#include "third_party/blink/renderer/core/css/css_param_value_pair.h"
+#include "third_party/blink/renderer/core/css/css_param_value.h"
 #include "third_party/blink/renderer/core/css/css_path_value.h"
 #include "third_party/blink/renderer/core/css/css_pending_system_font_value.h"
 #include "third_party/blink/renderer/core/css/css_primitive_value.h"
@@ -2585,7 +2585,7 @@ scoped_refptr<QuotesData> StyleBuilderConverter::ConvertQuotes(
 }
 
 LinkParameterList* StyleBuilderConverter::ConvertLinkParameters(
-    StyleResolverState& state,
+    StyleResolverState&,
     const CSSValue& value) {
   if (auto* ident = DynamicTo<CSSIdentifierValue>(value)) {
     CHECK_EQ(ident->GetValueID(), CSSValueID::kNone);
@@ -2595,11 +2595,8 @@ LinkParameterList* StyleBuilderConverter::ConvertLinkParameters(
   LinkParameterList::ParameterVector params;
   params.ReserveInitialCapacity(list.length());
   for (const Member<const CSSValue>& item : list) {
-    const auto& pair = To<CSSParamValuePair>(*item);
-    // Link parameter names are global in the linked resource, so the embedding
-    // document's tree scope does not apply.
-    params.emplace_back(ConvertCustomIdentUnscoped(state, pair.Name()),
-                        pair.Value().VariableDataValue());
+    const auto& param = To<CSSParamValue>(*item);
+    params.emplace_back(param.Name(), param.Value().VariableDataValue());
   }
   return MakeGarbageCollected<LinkParameterList>(std::move(params));
 }
