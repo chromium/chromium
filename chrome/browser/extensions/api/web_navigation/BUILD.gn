@@ -49,7 +49,6 @@ source_set("web_navigation") {
     deps += [
       "//components/pdf/common:util",
       "//pdf:buildflags",
-      "//pdf:features",
     ]
   }
 

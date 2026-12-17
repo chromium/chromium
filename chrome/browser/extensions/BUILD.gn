@@ -1218,13 +1218,7 @@ source_set("extensions") {
     }
 
     if (enable_pdf) {
-      deps += [
-        "//chrome/browser/pdf",
-        "//components/pdf/browser",
-        "//components/pdf/common:util",
-        "//pdf:buildflags",
-        "//pdf:features",
-      ]
+      deps += [ "//chrome/browser/pdf" ]
     }
 
     if (enable_rlz_support) {

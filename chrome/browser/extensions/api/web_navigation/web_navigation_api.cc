@@ -27,7 +27,6 @@
 
 #if BUILDFLAG(ENABLE_PDF)
 #include "components/pdf/common/pdf_util.h"  // nogncheck
-#include "pdf/pdf_features.h"
 #endif  // BUILDFLAG(ENABLE_PDF)
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
@@ -174,15 +173,13 @@ ExtensionFunction::ResponseAction WebNavigationGetAllFramesFunction::Run() {
             }
 
 #if BUILDFLAG(ENABLE_PDF)
-            if (chrome_pdf::features::IsOopifPdfEnabled()) {
-              // Don't expose any child frames of the PDF extension frame, such
-              // as the PDF content frame.
-              content::RenderFrameHost* parent = render_frame_host->GetParent();
-              if (parent &&
-                  IsPdfExtensionOrigin(parent->GetLastCommittedOrigin())) {
-                return content::RenderFrameHost::FrameIterationAction::
-                    kSkipChildren;
-              }
+            // Don't expose any child frames of the PDF extension frame, such as
+            // the PDF content frame.
+            content::RenderFrameHost* parent = render_frame_host->GetParent();
+            if (parent &&
+                IsPdfExtensionOrigin(parent->GetLastCommittedOrigin())) {
+              return content::RenderFrameHost::FrameIterationAction::
+                  kSkipChildren;
             }
 #endif  // BUILDFLAG(ENABLE_PDF)
 

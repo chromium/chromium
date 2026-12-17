@@ -43,7 +43,6 @@ source_set("debugger") {
     "//extensions/common:common_constants",
     "//extensions/common:extension_features",
     "//pdf:buildflags",
-    "//pdf:features",
     "//ui/base",
     "//ui/gfx",
     "//ui/strings:ui_strings",

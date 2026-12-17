@@ -24,16 +24,11 @@ source_set("util") {
   deps = [
     "//base",
     "//extensions/buildflags",
-    "//pdf:buildflags",
     "//url",
   ]
 
   if (enable_extensions) {
     deps += [ "//extensions/common:common_constants" ]
-  }
-
-  if (enable_pdf) {
-    deps += [ "//pdf:features" ]
   }
 }
 

@@ -8,7 +8,6 @@
 
 #include "base/metrics/histogram_macros.h"
 #include "extensions/buildflags/buildflags.h"
-#include "pdf/buildflags.h"
 #include "url/origin.h"
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)

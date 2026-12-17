@@ -90,7 +90,6 @@
 
 #if BUILDFLAG(ENABLE_PDF)
 #include "components/pdf/common/pdf_util.h"
-#include "pdf/pdf_features.h"
 #endif  // BUILDFLAG(ENABLE_PDF)
 
 #if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
@@ -363,8 +362,7 @@ bool ExtensionMayAttachToRenderFrameHost(
         // because this method may be called in the middle of a navigation where
         // the SecurityPrincipal has been updated but navigation hasn't
         // committed yet.
-        if (chrome_pdf::features::IsOopifPdfEnabled() &&
-            rfh != render_frame_host &&
+        if (rfh != render_frame_host &&
             (IsPdfExtensionOrigin(rfh->GetLastCommittedOrigin()) ||
              IsPdfExtensionPrincipal(
                  rfh->GetSiteInstance()->GetSecurityPrincipal()))) {
@@ -1643,13 +1641,12 @@ ExtensionFunction::ResponseAction DebuggerGetTargetsFunction::Run() {
       }
     }
 #if BUILDFLAG(ENABLE_PDF)
-    // OOPIF PDF viewer only. Don't list the `content::DevToolsAgentHost`s for
-    // inner PDF frames. PDF extension frames and PDF content frames shouldn't
-    // be exposed to chrome.debugger clients.
+    // Don't list the `content::DevToolsAgentHost`s for inner PDF frames. PDF
+    // extension frames and PDF content frames shouldn't be exposed to
+    // chrome.debugger clients.
     auto* process_host = host->GetProcessHost();
-    if (chrome_pdf::features::IsOopifPdfEnabled() &&
-        (IsPdfExtensionUrl(host->GetURL()) ||
-         (process_host && process_host->IsPdf()))) {
+    if (IsPdfExtensionUrl(host->GetURL()) ||
+        (process_host && process_host->IsPdf())) {
       continue;
     }
 #endif  // BUILDFLAG(ENABLE_PDF)

@@ -91,10 +91,6 @@
 #include "components/user_manager/user_manager_impl.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
-#if BUILDFLAG(ENABLE_PDF)
-#include "pdf/pdf_features.h"
-#endif  // BUILDFLAG(ENABLE_PDF)
-
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
 using blink::web_pref::WebPreferences;
@@ -825,15 +821,13 @@ void ChromeContentBrowserClientExtensionsPart::SiteInstanceGotProcessAndSite(
   // process that needs to be classified as privileged in order to expose the
   // appropriate API methods to it.
 #if BUILDFLAG(ENABLE_PDF)
-  const bool is_oopif_pdf_extension =
-      chrome_pdf::features::IsOopifPdfEnabled() &&
+  const bool is_pdf_extension =
       extension->id() == extension_misc::kPdfExtensionId;
 #else
-  constexpr bool is_oopif_pdf_extension = false;
+  constexpr bool is_pdf_extension = false;
 #endif  // BUILDFLAG(ENABLE_PDF)
 
-  if (site_instance->GetSecurityPrincipal().IsGuest() &&
-      !is_oopif_pdf_extension) {
+  if (site_instance->GetSecurityPrincipal().IsGuest() && !is_pdf_extension) {
     return;
   }
 #endif  // BUILDFLAG(ENABLE_GUEST_VIEW)
