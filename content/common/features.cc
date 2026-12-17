@@ -210,6 +210,21 @@ BASE_FEATURE(kClipboardSourceForClosedTab, base::FEATURE_ENABLED_BY_DEFAULT);
 // When enabled, code cache does not use a browsing_data filter for deletions.
 BASE_FEATURE(kCodeCacheDeletionWithoutFilter, base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Umbrella feature for startup optimizations in //content. Individual
+// optimizations are controlled via default-true boolean parameters on this
+// feature.
+BASE_FEATURE(kContentStartupOptimizations, base::FEATURE_DISABLED_BY_DEFAULT);
+
+// Omits `Cache-Control: no-cache` on unmodified static bundled `.pak` WebUI
+// resources in `LocalResourceURLLoaderFactory` so Blink's `MemoryCache` can
+// reuse them (including decoded scripts and attached cached bytecode) across
+// documents in the same renderer, for WebUI sources opted in via
+// `WebUIDataSource::EnableStaticResourceCaching()`.
+BASE_FEATURE_PARAM(bool,
+                   kWebUICacheStaticResources,
+                   &kContentStartupOptimizations,
+                   true);
+
 // Turn on a bug fix for crbug.com/456537756, ensuring that the callback passed
 // to RenderWidgetHostView::CopyFromSurface() is always called.
 BASE_FEATURE(kCopyFromSurfaceAlwaysCallCallback,

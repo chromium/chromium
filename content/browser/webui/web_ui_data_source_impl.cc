@@ -7,6 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <atomic>
 #include <iterator>
 #include <memory>
 #include <ranges>
@@ -220,7 +221,11 @@ class WebUIDataSourceImpl::InternalDataSource : public URLDataSource {
 WebUIDataSourceImpl::WebUIDataSourceImpl(const std::string& source_name)
     : URLDataSourceImpl(source_name,
                         std::make_unique<InternalDataSource>(this)),
-      source_name_(source_name) {
+      source_name_(source_name),
+      id_([] {
+        static std::atomic<uint64_t> next_id(1);
+        return next_id.fetch_add(1, std::memory_order_relaxed);
+      }()) {
   // |source_name| is assumed to match one of the following patterns:
   //
   // some-host
@@ -304,12 +309,14 @@ void WebUIDataSourceImpl::UseStringsJs() {
 void WebUIDataSourceImpl::AddResourcePath(std::string_view path,
                                           int resource_id) {
   CHECK(!resources_frozen_);
+  CHECK(!path_to_idr_frozen_);
   path_to_idr_map_.insert_or_assign(path, resource_id);
 }
 
 void WebUIDataSourceImpl::AddResourcePaths(
     base::span<const webui::ResourcePath> paths) {
   CHECK(!resources_frozen_);
+  CHECK(!path_to_idr_frozen_);
   if (paths.empty()) {
     return;
   }
@@ -425,6 +432,12 @@ void WebUIDataSourceImpl::DisableDenyXFrameOptions() {
 void WebUIDataSourceImpl::EnableReplaceI18nInJS() {
   CHECK(!resources_frozen_);
   should_replace_i18n_in_js_ = true;
+}
+
+void WebUIDataSourceImpl::EnableStaticResourceCaching() {
+  CHECK(!resources_frozen_);
+  CHECK(!path_to_idr_frozen_);
+  allow_static_resource_caching_ = true;
 }
 
 const ui::TemplateReplacements* WebUIDataSourceImpl::GetReplacements() const {

@@ -91,6 +91,7 @@ class FakeWebUIDataSource : public content::WebUIDataSource {
   void DisableDenyXFrameOptions() override {}
   void AddFrameAncestor(const GURL& frame_ancestor) override {}
   void EnableReplaceI18nInJS() override { replace_i18n_in_js_enabled_ = true; }
+  void EnableStaticResourceCaching() override {}
   std::string GetSource() override { return source_name_; }
   url::Origin GetOrigin() override { return url::Origin(); }
   void SetSupportedScheme(std::string_view scheme) override {}

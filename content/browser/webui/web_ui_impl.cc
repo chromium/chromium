@@ -164,6 +164,7 @@ bool ShouldIncludeDataSource(const WebUIDataSourceImpl& webui_data_source,
 // Helper to add a single data source to the config.
 void AddDataSourceToConfig(
     WebUIDataSourceImpl* webui_data_source,
+    URLDataManagerBackend* data_backend,
     const url::Origin& current_origin,
     blink::mojom::LocalResourceLoaderConfig* loader_config,
     bool enable_in_process_loading_v2) {
@@ -183,6 +184,9 @@ void AddDataSourceToConfig(
           ->raw_headers();
   loader_source->should_replace_i18n_in_js =
       webui_data_source->source()->ShouldReplaceI18nInJS();
+  loader_source->allow_static_resource_caching =
+      webui_data_source->allow_static_resource_caching();
+  data_backend->VerifyStaticResourceMapping(*webui_data_source);
   PopulateLocalResourceMap(*webui_data_source, *loader_source,
                            enable_in_process_loading_v2);
   loader_config->sources[origin] = std::move(loader_source);
@@ -216,7 +220,7 @@ blink::mojom::LocalResourceLoaderConfigPtr CreateLocalResourceLoaderConfig(
     }
     auto* webui_data_source =
         static_cast<WebUIDataSourceImpl*>(data_source.get());
-    AddDataSourceToConfig(webui_data_source, current_origin,
+    AddDataSourceToConfig(webui_data_source, data_backend, current_origin,
                           loader_config.get(), enable_in_process_loading_v2);
   }
 

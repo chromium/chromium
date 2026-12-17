@@ -187,6 +187,13 @@ class WebUIDataSource {
   // using Polymer 3.
   virtual void EnableReplaceI18nInJS() = 0;
 
+  // Allows unmodified static bundled `.pak` resources served in-process to be
+  // cached in Blink's `MemoryCache` across same-origin documents. Sources that
+  // opt in must keep their path-to-resource-ID mappings identical across
+  // navigations within a BrowserContext (enforced by a CHECK when building
+  // LocalResourceLoaderConfig).
+  virtual void EnableStaticResourceCaching() = 0;
+
   // The |source_name| this WebUIDataSource was created with.
   virtual std::string GetSource() = 0;
 

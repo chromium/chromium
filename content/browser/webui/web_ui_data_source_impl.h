@@ -67,6 +67,7 @@ class CONTENT_EXPORT WebUIDataSourceImpl : public URLDataSourceImpl,
   void DisableTrustedTypesCSP() override;
   void DisableDenyXFrameOptions() override;
   void EnableReplaceI18nInJS() override;
+  void EnableStaticResourceCaching() override;
   std::string GetSource() override;
   url::Origin GetOrigin() override;
   void SetSupportedScheme(std::string_view scheme) override;
@@ -88,6 +89,16 @@ class CONTENT_EXPORT WebUIDataSourceImpl : public URLDataSourceImpl,
   const std::map<std::string, std::string>& path_to_response_map() const {
     return path_to_response_map_;
   }
+
+  uint64_t id() const { return id_; }
+
+  bool allow_static_resource_caching() const {
+    return allow_static_resource_caching_;
+  }
+
+  // Prevents further modifications to `path_to_idr_map_` while still allowing
+  // `WebUIDataSource::Update()` to update localized strings.
+  void FreezePathToIdrMap() { path_to_idr_frozen_ = true; }
 
  protected:
   explicit WebUIDataSourceImpl(const std::string& source_name);
@@ -157,12 +168,15 @@ class CONTENT_EXPORT WebUIDataSourceImpl : public URLDataSourceImpl,
   std::set<url::Origin> access_control_allow_origins_;
   bool deny_xframe_options_ = true;
   bool add_load_time_data_defaults_ = true;
+  const uint64_t id_;
   bool should_replace_i18n_in_js_ = false;
+  bool allow_static_resource_caching_ = false;
   std::set<GURL> frame_ancestors_;
 
   // Supported scheme if not one of the default supported schemes.
   std::optional<std::string> supported_scheme_;
 
+  bool path_to_idr_frozen_ = false;
   mutable bool resources_frozen_ = false;
 };
 

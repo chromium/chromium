@@ -299,6 +299,7 @@ WebUIToolbarUI::WebUIToolbarUI(content::WebUI* web_ui)
 
   webui::SetupWebUIDataSource(source, kWebuiToolbarResources,
                               IDR_WEBUI_TOOLBAR_WEBUI_TOOLBAR_HTML);
+  source->EnableStaticResourceCaching();
 
   WebUIToolbarLayoutCssHelper::SetAsRequestFilter(source);
 

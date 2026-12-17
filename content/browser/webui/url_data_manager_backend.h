@@ -5,11 +5,14 @@
 #ifndef CONTENT_BROWSER_WEBUI_URL_DATA_MANAGER_BACKEND_H_
 #define CONTENT_BROWSER_WEBUI_URL_DATA_MANAGER_BACKEND_H_
 
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "base/containers/flat_map.h"
 #include "base/memory/weak_ptr.h"
 #include "base/supports_user_data.h"
 #include "base/values.h"
@@ -26,6 +29,7 @@ namespace content {
 
 class BrowserContext;
 class URLDataSourceImpl;
+class WebUIDataSourceImpl;
 
 // URLDataManagerBackend is used internally by ChromeURLDataManager on the UI
 // thread. In most cases you can use the API in ChromeURLDataManager and ignore
@@ -82,9 +86,20 @@ class CONTENT_EXPORT URLDataManagerBackend
   // tests that inject custom WebUI schemes, which may otherwise not be seen.
   static void SetDisallowWebUISchemeCachingForTesting(bool disallow_caching);
 
+  // When static resource caching is enabled via feature flags, verifies that
+  // sources opted into static resource caching keep identical
+  // path-to-resource-ID mappings across navigations within this
+  // BrowserContext, and never revert to opted-out.
+  void VerifyStaticResourceMapping(WebUIDataSourceImpl& source);
+
  private:
   // Custom sources of data, keyed by source path (e.g. "favicon").
   DataSourceMap data_sources_;
+
+  // Snapshotted (last-verified source ID, path-to-IDR map) for sources opted
+  // into static resource caching.
+  std::map<std::string, std::pair<uint64_t, base::flat_map<std::string, int>>>
+      verified_static_resource_maps_;
 
   // Vends weak pointers to URLDataSources, allowing them to continue referring
   // to the backend that originally owned them, even if they've been replaced

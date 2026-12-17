@@ -92,6 +92,7 @@ TEST_F(WebUIImplLocalResourceLoaderConfigTest,
   ASSERT_TRUE(config_source);
   EXPECT_TRUE(config_source->headers.starts_with("HTTP/1.1 200 OK"));
   EXPECT_EQ(config_source->should_replace_i18n_in_js, false);
+  EXPECT_TRUE(config_source->allow_static_resource_caching);
   EXPECT_GT(config_source->path_to_resource_map.size(), 0ul);
   EXPECT_GT(config_source->replacement_strings.size(), 0ul);
   EXPECT_TRUE(
@@ -120,6 +121,7 @@ TEST_F(WebUIImplLocalResourceLoaderConfigTest,
   ASSERT_TRUE(config_source);
   EXPECT_TRUE(config_source->headers.starts_with("HTTP/1.1 200 OK"));
   EXPECT_EQ(config_source->should_replace_i18n_in_js, true);
+  EXPECT_FALSE(config_source->allow_static_resource_caching);
   EXPECT_EQ(config_source->path_to_resource_map["path/to/resource"]
                 ->get_resource_id(),
             42);
@@ -473,6 +475,85 @@ TEST_F(WebUIImplRenderViewHostTest,
   EXPECT_EQ(config_source->replacement_strings["key"], "value");
 }
 
+TEST_F(WebUIImplLocalResourceLoaderConfigTest,
+       StaticResourceCachingOptInAllowsIdenticalReplacementAndStringUpdates) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(
+      features::kContentStartupOptimizations);
+
+  URLDataManagerBackend data_backend;
+  const url::Origin origin = url::Origin::Create(GURL("chrome://static-ui"));
+  auto* first = CreateDataSource("static-ui");
+  first->AddResourcePath("app.js", 10);
+  first->EnableStaticResourceCaching();
+  data_backend.AddDataSource(first);
+
+  auto config1 = WebUIImpl::GetLocalResourceLoaderConfigForTesting(
+      &browser_context_, &data_backend, origin, /*controller=*/nullptr);
+  EXPECT_TRUE(config1->sources[origin]->allow_static_resource_caching);
+  // Localized string updates remain allowed after freezing path-to-IDR.
+  first->AddString("theme", "dark");
+
+  auto* second = CreateDataSource("static-ui");
+  second->AddResourcePath("app.js", 10);
+  second->EnableStaticResourceCaching();
+  data_backend.AddDataSource(second);
+  auto config2 = WebUIImpl::GetLocalResourceLoaderConfigForTesting(
+      &browser_context_, &data_backend, origin, /*controller=*/nullptr);
+  EXPECT_TRUE(config2->sources[origin]->allow_static_resource_caching);
+}
+
+TEST_F(WebUIImplLocalResourceLoaderConfigTest,
+       StaticResourceCachingSkippedWhenFeatureDisabled) {
+  const url::Origin origin = url::Origin::Create(GURL("chrome://static-ui"));
+  for (bool umbrella_enabled : {false, true}) {
+    base::test::ScopedFeatureList scoped_feature_list;
+    if (umbrella_enabled) {
+      scoped_feature_list.InitAndEnableFeatureWithParameters(
+          features::kContentStartupOptimizations,
+          {{features::kWebUICacheStaticResources.name, "false"}});
+    } else {
+      scoped_feature_list.InitAndDisableFeature(
+          features::kContentStartupOptimizations);
+    }
+
+    URLDataManagerBackend backend;
+    auto* first = CreateDataSource("static-ui");
+    first->AddResourcePath("logo.svg", 10);
+    first->EnableStaticResourceCaching();
+    backend.AddDataSource(first);
+    WebUIImpl::GetLocalResourceLoaderConfigForTesting(
+        &browser_context_, &backend, origin, /*controller=*/nullptr);
+
+    // Neither freezing nor mapping verification runs when disabled.
+    first->AddResourcePath("logo.svg", 20);
+    auto config = WebUIImpl::GetLocalResourceLoaderConfigForTesting(
+        &browser_context_, &backend, origin, /*controller=*/nullptr);
+    EXPECT_EQ(config->sources[origin]
+                  ->path_to_resource_map["logo.svg"]
+                  ->get_resource_id(),
+              20);
+
+    auto* remapped = CreateDataSource("static-ui");
+    remapped->AddResourcePath("logo.svg", 30);
+    remapped->EnableStaticResourceCaching();
+    backend.AddDataSource(remapped);
+    config = WebUIImpl::GetLocalResourceLoaderConfigForTesting(
+        &browser_context_, &backend, origin, /*controller=*/nullptr);
+    EXPECT_EQ(config->sources[origin]
+                  ->path_to_resource_map["logo.svg"]
+                  ->get_resource_id(),
+              30);
+
+    auto* opted_out = CreateDataSource("static-ui");
+    opted_out->AddResourcePath("logo.svg", 30);
+    backend.AddDataSource(opted_out);
+    config = WebUIImpl::GetLocalResourceLoaderConfigForTesting(
+        &browser_context_, &backend, origin, /*controller=*/nullptr);
+    EXPECT_FALSE(config->sources[origin]->allow_static_resource_caching);
+  }
+}
+
 #if defined(GTEST_HAS_DEATH_TEST) && !BUILDFLAG(IS_ANDROID)
 TEST_F(WebUIImplLocalResourceLoaderConfigTest, AddStringAfterFreezeCrashes) {
   URLDataManagerBackend data_backend;
@@ -486,6 +567,57 @@ TEST_F(WebUIImplLocalResourceLoaderConfigTest, AddStringAfterFreezeCrashes) {
   source->PopulateWebUIResources(resource_map);
 
   EXPECT_DEATH(source->AddString("baz", "qux"), "");
+}
+
+TEST_F(WebUIImplLocalResourceLoaderConfigTest,
+       StaticResourceCachingEnforcesImmutablePathMapping) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(
+      features::kContentStartupOptimizations);
+  const url::Origin origin = url::Origin::Create(GURL("chrome://static-ui"));
+  auto setup = [&](URLDataManagerBackend& backend) {
+    auto* first = CreateDataSource("static-ui");
+    first->AddResourcePath("logo.svg", 10);
+    first->EnableStaticResourceCaching();
+    backend.AddDataSource(first);
+    WebUIImpl::GetLocalResourceLoaderConfigForTesting(
+        &browser_context_, &backend, origin, /*controller=*/nullptr);
+    return first;
+  };
+
+  // Mutating path-to-IDR after building config crashes.
+  {
+    URLDataManagerBackend backend;
+    WebUIDataSourceImpl* source = setup(backend);
+    EXPECT_DEATH(source->AddResourcePath("logo.svg", 20), "");
+  }
+
+  // Replacing an opted-in source with a different resource ID crashes.
+  {
+    URLDataManagerBackend backend;
+    setup(backend);
+    auto* remapped = CreateDataSource("static-ui");
+    remapped->AddResourcePath("logo.svg", 20);
+    remapped->EnableStaticResourceCaching();
+    backend.AddDataSource(remapped);
+    EXPECT_DEATH(WebUIImpl::GetLocalResourceLoaderConfigForTesting(
+                     &browser_context_, &backend, origin,
+                     /*controller=*/nullptr),
+                 "");
+  }
+
+  // Replacing an opted-in source with an opted-out source crashes.
+  {
+    URLDataManagerBackend backend;
+    setup(backend);
+    auto* opted_out = CreateDataSource("static-ui");
+    opted_out->AddResourcePath("logo.svg", 10);
+    backend.AddDataSource(opted_out);
+    EXPECT_DEATH(WebUIImpl::GetLocalResourceLoaderConfigForTesting(
+                     &browser_context_, &backend, origin,
+                     /*controller=*/nullptr),
+                 "");
+  }
 }
 #endif
 

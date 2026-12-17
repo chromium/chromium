@@ -85,6 +85,7 @@ content::WebUIDataSource* CreateAndAddNewTabPageUiHtmlSource(
 
   webui::SetupWebUIDataSource(source, kNewTabPageResources,
                               IDR_NEW_TAB_PAGE_NEW_TAB_PAGE_HTML);
+  source->EnableStaticResourceCaching();
 
 #if BUILDFLAG(OPTIMIZE_WEBUI)
   // By default, `SetupWebUIDataSource` maps `new_tab_page.js` to the bundle

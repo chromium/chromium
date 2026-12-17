@@ -8,6 +8,8 @@
 #include <set>
 #include <utility>
 
+#include "base/check.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/memory/ptr_util.h"
@@ -22,6 +24,7 @@
 #include "content/browser/webui/shared_resources_data_source.h"
 #include "content/browser/webui/url_data_source_impl.h"
 #include "content/browser/webui/web_ui_data_source_impl.h"
+#include "content/common/features.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
@@ -121,6 +124,26 @@ void URLDataManagerBackend::AddDataSource(URLDataSourceImpl* source) {
   }
   data_sources_[source->source_name()] = source;
   source->backend_ = weak_factory_.GetWeakPtr();
+}
+
+void URLDataManagerBackend::VerifyStaticResourceMapping(
+    WebUIDataSourceImpl& source) {
+  if (!base::FeatureList::IsEnabled(features::kContentStartupOptimizations) ||
+      !features::kWebUICacheStaticResources.Get()) {
+    return;
+  }
+  if (!source.allow_static_resource_caching()) {
+    CHECK(!verified_static_resource_maps_.contains(source.source_name()));
+    return;
+  }
+  source.FreezePathToIdrMap();
+  auto [it, inserted] = verified_static_resource_maps_.try_emplace(
+      source.source_name(), source.id(), source.path_to_idr_map());
+  if (inserted || it->second.first == source.id()) {
+    return;
+  }
+  CHECK(it->second.second == source.path_to_idr_map());
+  it->second.first = source.id();
 }
 
 void URLDataManagerBackend::UpdateWebUIDataSource(

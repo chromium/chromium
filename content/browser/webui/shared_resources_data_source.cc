@@ -121,6 +121,7 @@ void PopulateSharedResourcesDataSource(WebUIDataSourceImpl* source) {
   // The shared resources are static assets bundled with Chrome, meant to be
   // readable by every WebUI origin (both chrome:// and chrome-untrusted://).
   source->SetAllowAllOrigins(true);
+  source->EnableStaticResourceCaching();
 
   source->AddResourcePaths(kWebuiResources);
 #if BUILDFLAG(IS_CHROMEOS)

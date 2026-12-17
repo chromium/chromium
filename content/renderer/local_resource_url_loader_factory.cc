@@ -6,12 +6,15 @@
 
 #include <cstdint>
 #include <memory>
+#include <string_view>
 #include <utility>
 
 #include "base/check.h"
 #include "base/containers/span.h"
+#include "base/feature_list.h"
 #include "base/memory/ref_counted_memory.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/metrics/field_trial_params.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "base/strings/string_view_util.h"
@@ -19,6 +22,7 @@
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
 #include "base/types/expected.h"
+#include "content/common/features.h"
 #include "content/common/web_ui_loading_util.h"
 #include "content/public/common/content_client.h"
 #include "content/public/common/url_constants.h"
@@ -26,6 +30,7 @@
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "net/base/mime_util.h"
+#include "net/http/http_request_headers.h"
 #include "net/http/http_response_headers.h"
 #include "net/socket/socket.h"
 #include "services/network/public/cpp/parsed_headers.h"
@@ -41,6 +46,40 @@
 namespace content {
 
 namespace {
+
+// Returns true for static `.pak` MIME types safe to reuse from Blink's
+// `MemoryCache` across same-origin WebUI documents sharing a renderer. Callers
+// separately ensure the response is a range-free, unmodified `resource_id`.
+// - HTML (also `GetMimeType()`'s unknown-extension fallback) and standalone CSS
+//   stay uncached; modern WebUI CSS modules compile to `.css.js` and are
+//   covered under `text/javascript`, while standalone `.css` files often carry
+//   `$i18n{...}` substitutions.
+// - Fonts match three forms: `.woff` (`application/font-woff`), `.woff2`
+//   (`application/font-woff2`), and platform-DB `font/*` types.
+bool IsCacheableStaticMimeType(std::string_view mime_type) {
+  return mime_type == "text/javascript" || mime_type == "application/wasm" ||
+         mime_type == "application/font-woff" ||
+         mime_type == "application/font-woff2" ||
+         mime_type.starts_with("image/") || mime_type.starts_with("font/");
+}
+
+// Removes `Cache-Control` for cacheable static `.pak` resources when
+// `kContentStartupOptimizations` and `kWebUICacheStaticResources` are enabled.
+// `no-cache` is the only directive `URLDataManagerBackend::GetHeaders()` sets
+// on WebUI source headers, and `ParsedHeaders` does not parse `Cache-Control`,
+// so mutating `headers` after `PopulateParsedHeaders()` is safe. Called only
+// after confirming the request is range-free and unmodified so ineligible
+// requests do not activate the Finch trial.
+void MaybeAllowCaching(net::HttpResponseHeaders& headers,
+                       const blink::mojom::LocalResourceSourcePtr& source,
+                       std::string_view mime_type) {
+  if (source->allow_static_resource_caching &&
+      IsCacheableStaticMimeType(mime_type) &&
+      base::FeatureList::IsEnabled(features::kContentStartupOptimizations) &&
+      features::kWebUICacheStaticResources.Get()) {
+    headers.RemoveHeader(net::HttpRequestHeaders::kCacheControl);
+  }
+}
 
 std::map<url::Origin, LocalResourceURLLoaderFactory::Source>
 ConvertConfigToSourcesMap(blink::mojom::LocalResourceLoaderConfigPtr config) {
@@ -170,6 +209,72 @@ scoped_refptr<base::RefCountedMemory> GetResourceBytes(
   CHECK(value->is_resource_id());
   int resource_id = value->get_resource_id();
   return GetContentClient()->GetDataResourceBytes(resource_id);
+}
+
+struct LoadedResource {
+  scoped_refptr<base::RefCountedMemory> bytes;
+  // True only when `bytes` came from a `.pak` resource ID and was not modified
+  // by template substitution.
+  bool is_unmodified_bundled = false;
+};
+
+// Loads the resource bytes for `url` from `source`, applying template
+// replacements when applicable. `CanServe()` must have been called for `url`.
+// Sets `is_unmodified_bundled` to true only for `.pak` resource IDs that are
+// returned byte-for-byte; when template substitution runs, checks byte equality
+// only if `check_unmodified` is true (failing closed to false otherwise).
+LoadedResource LoadResource(
+    const GURL& url,
+    const blink::mojom::LocalResourceSourcePtr& source,
+    const std::map<std::string, std::string>& replacement_strings,
+    const std::string& mime_type,
+    bool check_unmodified) {
+  // Get resource.
+  std::string path_key = GetWebUIResourcePath(url);
+  auto resource_it = source->path_to_resource_map.find(path_key);
+  // CanServe should have been called before this point, which would have
+  // confirmed that there exists a resource corresponding to the URL path.
+  if (resource_it == source->path_to_resource_map.end()) {
+    SCOPED_CRASH_KEY_STRING256("Bug470579309", "url", url.spec());
+    SCOPED_CRASH_KEY_STRING256("Bug470579309", "path", path_key);
+    SCOPED_CRASH_KEY_NUMBER("Bug470579309", "resource_map_size",
+                            source->path_to_resource_map.size());
+    NOTREACHED();
+  }
+  if (resource_it->second->is_response_body()) {
+    // The resource is a direct response. Note that this should already be
+    // handled earlier for callers from `GetResourceAndRespond()`, so this path
+    // is only for direct callers of `GetResource()`.
+    return {base::MakeRefCounted<base::RefCountedString>(
+                resource_it->second->get_response_body()),
+            false};
+  }
+
+  // Load bytes using a resource ID.
+  scoped_refptr<base::RefCountedMemory> raw_bytes =
+      GetResourceBytes(resource_it->second);
+  // CanServe should have been called before this point, which would have
+  // confirmed that the ResourceBundle will return non-null for the given
+  // resource ID.
+  CHECK(raw_bytes);
+  std::string_view bytes(base::as_string_view(*raw_bytes));
+
+  if (ShouldReplaceStrings(source, replacement_strings, mime_type)) {
+    std::string replaced_string;
+    if (mime_type == "text/javascript") {
+      CHECK(ui::ReplaceTemplateExpressionsInJS(bytes, replacement_strings,
+                                               &replaced_string));
+    } else {
+      replaced_string =
+          ui::ReplaceTemplateExpressions(bytes, replacement_strings);
+    }
+    const bool unmodified = check_unmodified && replaced_string == bytes;
+    return {base::MakeRefCounted<base::RefCountedString>(
+                std::move(replaced_string)),
+            unmodified};
+  }
+
+  return {std::move(raw_bytes), true};
 }
 
 }  // namespace
@@ -327,17 +432,28 @@ void LocalResourceURLLoaderFactory::GetResourceAndRespond(
     auto resource_it =
         source->path_to_resource_map.find(GetWebUIResourcePath(request.url));
     // Response bodies were handled by FindResponse() above. Missing paths fall
-    // through so that GetResource() reports them.
+    // through so that LoadResource() reports them.
     if (resource_it != source->path_to_resource_map.end()) {
+      MaybeAllowCaching(*headers, source, mime_type);
       webui::SendDataResource(std::move(url_response_head), std::move(client),
                               resource_it->second->get_resource_id());
       return;
     }
   }
 
-  webui::SendData(
-      std::move(url_response_head), std::move(client), maybe_range,
-      GetResource(request.url, source, replacement_strings, mime_type));
+  // Modern WebUIs call `webui::SetupWebUIDataSource()`, which enables
+  // `$i18n{...}` replacement in JS. Unmodified bundled JS still qualifies for
+  // caching here.
+  const bool may_cache = source->allow_static_resource_caching &&
+                         !maybe_range && IsCacheableStaticMimeType(mime_type);
+  LoadedResource loaded =
+      LoadResource(request.url, source, replacement_strings, mime_type,
+                   /*check_unmodified=*/may_cache);
+  if (may_cache && loaded.is_unmodified_bundled) {
+    MaybeAllowCaching(*headers, source, mime_type);
+  }
+  webui::SendData(std::move(url_response_head), std::move(client), maybe_range,
+                  std::move(loaded.bytes));
 }
 
 // static
@@ -347,50 +463,9 @@ LocalResourceURLLoaderFactory::GetResource(
     const blink::mojom::LocalResourceSourcePtr& source,
     const std::map<std::string, std::string>& replacement_strings,
     const std::string& mime_type) {
-  // Get resource.
-  std::string path_key = GetWebUIResourcePath(url);
-  auto resource_it = source->path_to_resource_map.find(path_key);
-  // CanServe should have been called before this point, which would have
-  // confirmed that there exists a resource corresponding to the URL path.
-  if (resource_it == source->path_to_resource_map.end()) {
-    SCOPED_CRASH_KEY_STRING256("Bug470579309", "url", url.spec());
-    SCOPED_CRASH_KEY_STRING256("Bug470579309", "path", path_key);
-    SCOPED_CRASH_KEY_NUMBER("Bug470579309", "resource_map_size",
-                            source->path_to_resource_map.size());
-    NOTREACHED();
-  }
-  if (resource_it->second->is_response_body()) {
-    // The resource is a direct response. Note that this should already be
-    // handled earlier for callers from `GetResourceAndRespond()`, so this path
-    // is only for direct callers for `GetResource()`.
-    return base::MakeRefCounted<base::RefCountedString>(
-        resource_it->second->get_response_body());
-  }
-
-  // Load bytes using a resource ID.
-  scoped_refptr<base::RefCountedMemory> raw_bytes =
-      GetResourceBytes(resource_it->second);
-  // CanServe should have been called before this point, which would have
-  // confirmed that the ResourceBundle will return non-null for the given
-  // resource ID.
-  CHECK(raw_bytes);
-  std::string_view bytes(base::as_string_view(*raw_bytes));
-
-  scoped_refptr<base::RefCountedMemory> bytes_after_replacement = raw_bytes;
-  if (ShouldReplaceStrings(source, replacement_strings, mime_type)) {
-    std::string replaced_string;
-    if (mime_type == "text/javascript") {
-      CHECK(ui::ReplaceTemplateExpressionsInJS(bytes, replacement_strings,
-                                               &replaced_string));
-    } else {
-      replaced_string =
-          ui::ReplaceTemplateExpressions(bytes, replacement_strings);
-    }
-    bytes_after_replacement = base::MakeRefCounted<base::RefCountedString>(
-        std::move(replaced_string));
-  }
-
-  return bytes_after_replacement;
+  return LoadResource(url, source, replacement_strings, mime_type,
+                      /*check_unmodified=*/false)
+      .bytes;
 }
 
 }  // namespace content

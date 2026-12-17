@@ -26,6 +26,11 @@ struct LocalResourceSource {
 
   bool should_replace_i18n_in_js;
 
+  // Whether unmodified static bundled resources from this source may omit
+  // `Cache-Control: no-cache` so Blink's `MemoryCache` can reuse them across
+  // same-origin documents in the renderer.
+  bool allow_static_resource_caching = false;
+
   // Map from URL path to resource value.
   map<string, LocalResourceValue> path_to_resource_map;
 

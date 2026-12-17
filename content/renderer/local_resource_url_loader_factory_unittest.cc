@@ -10,16 +10,19 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/check.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/span.h"
+#include "base/feature.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted_memory.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/metrics/field_trial_params.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "base/test/bind.h"
@@ -34,7 +37,9 @@
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/system/data_pipe_utils.h"
+#include "net/base/mime_util.h"
 #include "net/base/net_errors.h"
+#include "net/http/http_request_headers.h"
 #include "net/http/http_response_headers.h"
 #include "net/http/http_version.h"
 #include "net/socket/socket.h"
@@ -50,6 +55,7 @@
 #include "ui/base/resource/mock_resource_bundle_delegate.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/base/resource/resource_scale_factor.h"
+#include "url/gurl.h"
 #include "url/origin.h"
 #include "url/url_util.h"
 
@@ -171,6 +177,10 @@ class LocalResourceURLLoaderFactoryTest : public ::testing::Test {
       const base::Feature& enabled_feature)
       : feature_list_(enabled_feature),
         direct_load_content_client_(std::in_place) {}
+  explicit LocalResourceURLLoaderFactoryTest(
+      base::test::ScopedFeatureList feature_list)
+      : feature_list_(std::move(feature_list)),
+        direct_load_content_client_(std::in_place) {}
   DirectLoadContentClient& direct_load_content_client() {
     return *direct_load_content_client_;
   }
@@ -182,8 +192,18 @@ class LocalResourceURLLoaderFactoryTest : public ::testing::Test {
     return loader_factory_.get();
   }
 
+  void SetSourceHeaders(std::string headers) {
+    source_->headers = std::move(headers);
+    UpdateLoaderFactory();
+  }
+
   void SetShouldReplaceI18nInJs(bool value) {
     source_->should_replace_i18n_in_js = value;
+    UpdateLoaderFactory();
+  }
+
+  void SetAllowStaticResourceCaching(bool value) {
+    source_->allow_static_resource_caching = value;
     UpdateLoaderFactory();
   }
 
@@ -312,6 +332,92 @@ class LocalResourceURLLoaderFactoryDirectLoadTest
     }
     return ReadAllData(client);
   }
+};
+
+enum class CachingFeatureState {
+  kUmbrellaDisabled,
+  kParamDisabled,
+  kEnabled,
+};
+
+class LocalResourceURLLoaderFactoryCachingTest
+    : public LocalResourceURLLoaderFactoryTest,
+      public ::testing::WithParamInterface<CachingFeatureState> {
+ public:
+  LocalResourceURLLoaderFactoryCachingTest()
+      : LocalResourceURLLoaderFactoryTest(CreateFeatureList(GetParam())) {}
+
+  void SetUp() override {
+    LocalResourceURLLoaderFactoryTest::SetUp();
+    SetAllowStaticResourceCaching(true);
+    SetSourceHeaders(
+        net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200 OK")
+            .AddHeader(net::HttpRequestHeaders::kCacheControl, "no-cache")
+            .AddHeader("Vary", "Origin")
+            .Build()
+            ->raw_headers());
+  }
+
+ protected:
+  void AddResource(const std::string& path,
+                   std::string data = "resource body") {
+    direct_load_content_client().AddResource(next_id_, std::move(data));
+    AddResourceID(path, next_id_++);
+  }
+
+  void ExpectCacheControl(
+      std::string_view path,
+      bool cacheable,
+      std::optional<std::string_view> range = std::nullopt) {
+    SCOPED_TRACE(path);
+    network::TestURLLoaderClient client;
+    network::ResourceRequest request;
+    request.url = GURL(std::string("chrome://sourcename/").append(path));
+    if (range) {
+      request.headers.SetHeader(net::HttpRequestHeaders::kRange, *range);
+    }
+    mojo::PendingRemote<network::mojom::URLLoader> loader;
+    loader_factory()->CreateLoaderAndStart(
+        loader.InitWithNewPipeAndPassReceiver(), 0, 0, request,
+        client.CreateRemote(), net::MutableNetworkTrafficAnnotationTag());
+    client.RunUntilComplete();
+    ASSERT_EQ(net::OK, client.completion_status().error_code);
+    ASSERT_TRUE(client.response_head());
+    const net::HttpResponseHeaders* headers =
+        client.response_head()->headers.get();
+    ASSERT_TRUE(headers);
+    EXPECT_EQ("Origin", headers->GetNormalizedHeader("Vary"));
+    if (GetParam() == CachingFeatureState::kEnabled && cacheable) {
+      EXPECT_FALSE(headers->HasHeader(net::HttpRequestHeaders::kCacheControl));
+    } else {
+      EXPECT_EQ("no-cache", headers->GetNormalizedHeader(
+                                net::HttpRequestHeaders::kCacheControl));
+    }
+  }
+
+ private:
+  static base::test::ScopedFeatureList CreateFeatureList(
+      CachingFeatureState state) {
+    base::test::ScopedFeatureList feature_list;
+    switch (state) {
+      case CachingFeatureState::kUmbrellaDisabled:
+        feature_list.InitAndDisableFeature(
+            features::kContentStartupOptimizations);
+        break;
+      case CachingFeatureState::kParamDisabled:
+        feature_list.InitAndEnableFeatureWithParameters(
+            features::kContentStartupOptimizations,
+            {{features::kWebUICacheStaticResources.name, "false"}});
+        break;
+      case CachingFeatureState::kEnabled:
+        feature_list.InitAndEnableFeature(
+            features::kContentStartupOptimizations);
+        break;
+    }
+    return feature_list;
+  }
+
+  int next_id_ = 1;
 };
 
 }  // namespace
@@ -594,3 +700,67 @@ TEST_F(LocalResourceURLLoaderFactoryDirectLoadTest,
   EXPECT_EQ(0, direct_load_content_client().load_into_count());
   EXPECT_EQ(1, direct_load_content_client().get_bytes_count());
 }
+
+TEST_P(LocalResourceURLLoaderFactoryCachingTest, CacheControlForResourceTypes) {
+  struct TestCase {
+    const char* path;
+    bool cacheable;
+    std::optional<std::string_view> range;
+    std::optional<std::string_view> mime_override;
+  };
+  constexpr TestCase kCases[] = {
+      {"script.js", true},
+      {"module.mjs", true},
+      {"module.wasm", true},
+      {"icon.svg", true},
+      {"image.png", true},
+      {"font.woff", true, std::nullopt, "application/font-woff"},
+      {"font.woff2", true},
+      {"font.bin", true, std::nullopt, "font/woff2"},
+      {"index", false},
+      {"index.html", false},
+      {"styles.css", false},
+      {"data.xml", false},
+      {"range.js", false, "bytes=0-5"},
+  };
+
+  for (const auto& tc : kCases) {
+    AddResource(tc.path);
+    std::optional<net::ScopedOverrideGetMimeTypeForTesting> override_mime;
+    if (tc.mime_override) {
+      override_mime.emplace(*tc.mime_override);
+    }
+    ExpectCacheControl(tc.path, tc.cacheable, tc.range);
+  }
+}
+
+TEST_P(LocalResourceURLLoaderFactoryCachingTest, OptOutSourceStaysUncached) {
+  SetAllowStaticResourceCaching(false);
+  AddResource("script.js");
+  AddResource("icon.svg");
+  ExpectCacheControl("script.js", /*cacheable=*/false);
+  ExpectCacheControl("icon.svg", /*cacheable=*/false);
+}
+
+TEST_P(LocalResourceURLLoaderFactoryCachingTest, ResponseBodyStaysUncached) {
+  AddPathToResponse("strings.m.js", "export const data = {};");
+  ExpectCacheControl("strings.m.js", /*cacheable=*/false);
+}
+
+TEST_P(LocalResourceURLLoaderFactoryCachingTest, JsTemplateReplacementCaching) {
+  SetShouldReplaceI18nInJs(true);
+  AddReplacementString("foo", "bar");
+  AddResource("plain.js", "export const x = 1;");
+  AddResource("templated.js",
+              "const t = `<!--_html_template_start_-->$i18n{foo}"
+              "<!--_html_template_end_-->`;");
+  ExpectCacheControl("plain.js", /*cacheable=*/true);
+  ExpectCacheControl("templated.js", /*cacheable=*/false);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    LocalResourceURLLoaderFactoryCachingTest,
+    ::testing::Values(CachingFeatureState::kUmbrellaDisabled,
+                      CachingFeatureState::kParamDisabled,
+                      CachingFeatureState::kEnabled));

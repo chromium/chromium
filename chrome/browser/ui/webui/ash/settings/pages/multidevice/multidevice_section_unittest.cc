@@ -72,6 +72,7 @@ class MockWebUIDataSource : public content::WebUIDataSource {
   void DisableTrustedTypesCSP() override {}
   void DisableDenyXFrameOptions() override {}
   void EnableReplaceI18nInJS() override {}
+  void EnableStaticResourceCaching() override {}
   std::string GetSource() override { return ""; }
   url::Origin GetOrigin() override { return url::Origin(); }
   void AddFrameAncestor(const GURL& frame_ancestor) override {}

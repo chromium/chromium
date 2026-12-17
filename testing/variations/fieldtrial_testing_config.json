@@ -20249,6 +20249,7 @@
                 {
                     "name": "Enabled_160_20261111",
                     "enable_features": [
+                        "ContentStartupOptimizations",
                         "OptimizeVariationsIpc",
                         "PrioritizeWebUINavigationURLLoader"
                     ]
@@ -23179,6 +23180,7 @@
                     },
                     "enable_features": [
                         "BypassOutdatedSurfaceActivation",
+                        "ContentStartupOptimizations",
                         "DeferBackgroundTabLoadsWhileVisiblePageLoads",
                         "DeferHistoryBackendInit",
                         "DeferLayoutDuringBrowserStartup",
@@ -23245,6 +23247,7 @@
                     },
                     "enable_features": [
                         "BypassOutdatedSurfaceActivation",
+                        "ContentStartupOptimizations",
                         "DeferBackgroundTabLoadsWhileVisiblePageLoads",
                         "DeferHistoryBackendInit",
                         "DeferLayoutDuringBrowserStartup",
