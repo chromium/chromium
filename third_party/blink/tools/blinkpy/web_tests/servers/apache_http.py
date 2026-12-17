@@ -30,6 +30,7 @@
 import logging
 import socket
 
+from blinkpy.common.path_finder import PathFinder, WPT_RESOURCE_SCRIPTS
 from blinkpy.web_tests.servers import server_base
 
 _log = logging.getLogger(__name__)
@@ -101,20 +102,36 @@ class ApacheHTTP(server_base.ServerBase):
             "'%s' does not exist." % generated_sources_dir
         )
 
+        # Alias legacy URLs for WPT scripts to their canonical copies. These must
+        # come before any directory aliases that would otherwise match, since
+        # Apache uses the first matching alias.
+        path_finder = PathFinder(self._filesystem)
+        wpt_resource_script_aliases = []
+        for url_dir in ['/resources', '/js-test-resources', '/w3c/resources']:
+            for name, path in sorted(WPT_RESOURCE_SCRIPTS.items()):
+                local_path = path_finder.path_from_chromium_base(
+                    *path.split('/')
+                )
+                wpt_resource_script_aliases.extend(
+                    [
+                        '-c',
+                        f'Alias {url_dir}/{name} "{local_path}"',
+                    ]
+                )
+
         # yapf: disable
         start_cmd = [
             executable,
             '-f', '%s' % self._port_obj.path_to_apache_config_file(),
             '-C', 'ServerRoot "%s"' % self._port_obj.apache_server_root(),
             '-C', 'DocumentRoot "%s"' % document_root,
+            *wpt_resource_script_aliases,
             '-c', 'Alias /js-test-resources "%s/resources"' % test_dir,
             '-c', 'Alias /geolocation-api/js-test-resources "%s/geolocation-api/resources"' % test_dir,
             # TODO(509038): To be removed after bluetooth tests are ported to WPT.
             '-c', 'Alias /resources/chromium "%s/external/wpt/resources/chromium"' % test_dir,
-            '-c', 'Alias /resources/testharness.js "%s/resources/testharness.js"' % test_dir,
             '-c', 'Alias /resources/testharness-helpers.js "%s/resources/testharness-helpers.js"' % test_dir,
             '-c', 'Alias /resources/testharnessreport.js "%s/resources/testharnessreport.js"' % test_dir,
-            '-c', 'Alias /resources/testdriver.js "%s/resources/testdriver.js"' % test_dir,
             '-c', 'Alias /resources/testdriver-vendor.js "%s/resources/testdriver-vendor.js"' % test_dir,
             '-c', 'Alias /w3c/resources "%s/resources"' % test_dir,
             # TODO(509038): To be removed after bluetooth tests are ported to WPT.

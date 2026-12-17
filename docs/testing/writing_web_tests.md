@@ -190,14 +190,18 @@ Some points that are not immediately obvious from the example:
 
 *** promo
 Web tests that load from `file://` origins must currently use relative paths
-to point to
-[/resources/testharness.js](../../third_party/blink/web_tests/resources/testharness.js)
-and
-[/resources/testharnessreport.js](../../third_party/blink/web_tests/resources/testharnessreport.js).
+to point to [/resources/testharness.js][testharness.js] and
+[/resources/testharnessreport.js][testharnessreport.js].
 This is contrary to the WPT guidelines, which call for absolute paths.
 This limitation does not apply to the tests in `web_tests/http`, which rely on
 an HTTP server, or to the tests in `web_tests/external/wpt`, which are
-imported from the [WPT repository](https://github.com/web-platform-tests/wpt).
+imported from the [WPT repository][wpt-repo].
+`web_tests/resources/testharness.js` isn't checked in; content shell loads
+[the WPT copy][testharness.js] instead.
+
+[testharness.js]: https://chromium.googlesource.com/chromium/src/+/main/third_party/blink/web_tests/external/wpt/resources/testharness.js
+[testharnessreport.js]: https://chromium.googlesource.com/chromium/src/+/main/third_party/blink/web_tests/resources/testharnessreport.js
+[wpt-repo]: https://github.com/web-platform-tests/wpt
 ***
 
 ### WPT Supplemental Testing APIs

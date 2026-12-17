@@ -7,6 +7,9 @@
 
 #include <map>
 #include <string>
+#include <string_view>
+
+class GURL;
 
 namespace content {
 
@@ -16,6 +19,13 @@ class TestRunnerUtils {
   // map of {"key1": "value1", "key2": "value2"}.
   static std::map<std::string_view, std::string_view> ParseWebSettingsString(
       std::string_view web_settings);
+
+  // Legacy web tests load some WPT scripts (e.g., `testharness.js`) from
+  // `//third_party/blink/web_tests/resources/` with relative `file:` URLs, but
+  // Chromium only checks in the canonical copies from WPT. If `url` points to
+  // one of those scripts, returns a `file:` URL to the canonical copy.
+  // Otherwise, returns `url` unchanged.
+  static GURL RedirectWPTResourceScript(const GURL& url);
 };
 
 }  // namespace content

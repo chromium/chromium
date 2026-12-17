@@ -24,7 +24,7 @@ struct TestPreferences;
 void ExportWebTestSpecificPreferences(const TestPreferences& from,
                                       blink::web_pref::WebPreferences* to);
 
-// Rewrites a URL requested from a web test. There are two rules:
+// Rewrites a URL requested from a web test. There are four rules:
 // 1. If the URL is an absolute file path requested from a WPT test like
 //    'file:///resources/testharness.js', then return a file URL to the file
 //    under WPT test directory. This is used only when the test is run manually
@@ -33,6 +33,9 @@ void ExportWebTestSpecificPreferences(const TestPreferences& from,
 //    to a temporary file under the web_tests directory.
 // 3. If the URL starts with file:///gen/, then return a file URL to the file
 //    under the gen/ directory of the build out.
+// 4. If the URL is a file URL to a WPT script under `web_tests/resources/`
+//    (see `TestRunnerUtils::RedirectWPTResourceScript()`), then return a file
+//    URL to the canonical copy. Applied after rule 2.
 blink::WebURL RewriteWebTestsURL(std::string_view utf8_url, bool is_wpt_mode);
 
 // Applies the rewrite rules except 1 of RewriteWebTestsURL().

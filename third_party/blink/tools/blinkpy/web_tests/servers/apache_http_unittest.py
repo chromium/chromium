@@ -75,3 +75,19 @@ class TestApacheHTTP(unittest.TestCase):
         self.assertIn('StartServers 4', logs)
         self.assertIn('MinSpareServers 4', logs)
         self.assertIn('MaxSpareServers 4', logs)
+
+        # WPT scripts are aliased to their canonical copies, ahead of the
+        # directory aliases that would otherwise match.
+        testharness_alias = (
+            'Alias /js-test-resources/testharness.js "/mock-checkout/'
+            'third_party/blink/web_tests/external/wpt/resources/'
+            'testharness.js"'
+        )
+        testdriver_alias = (
+            'Alias /resources/testdriver.js "/mock-checkout/'
+            'third_party/wpt_tools/src/resources/testdriver.js"'
+        )
+        dir_alias = 'Alias /js-test-resources "'
+        self.assertIn(testharness_alias, logs)
+        self.assertIn(testdriver_alias, logs)
+        self.assertLess(logs.index(testharness_alias), logs.index(dir_alias))

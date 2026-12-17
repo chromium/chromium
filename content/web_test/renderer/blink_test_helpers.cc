@@ -16,9 +16,11 @@
 #include "content/public/common/content_switches.h"
 #include "content/web_test/common/web_test_switches.h"
 #include "content/web_test/renderer/test_preferences.h"
+#include "content/web_test/renderer/test_runner_utils.h"
 #include "net/base/filename_util.h"
 #include "third_party/blink/public/common/web_preferences/web_preferences.h"
 #include "ui/display/display.h"
+#include "url/gurl.h"
 
 #if BUILDFLAG(IS_MAC)
 #include "base/apple/bundle_locations.h"
@@ -132,13 +134,13 @@ WebURL RewriteWebTestsURL(std::string_view utf8_url, bool is_wpt_mode) {
   static constexpr std::string_view kPrefix = "file:///tmp/web_tests/";
 
   if (!utf8_url.starts_with(kPrefix)) {
-    return WebURL(GURL(utf8_url));
+    return WebURL(TestRunnerUtils::RedirectWPTResourceScript(GURL(utf8_url)));
   }
 
   std::string new_url("file://");
   new_url.append(GetWebTestsFilePath().AsUTF8Unsafe());
   new_url.append(utf8_url.substr(kPrefix.size()));
-  return WebURL(GURL(new_url));
+  return WebURL(TestRunnerUtils::RedirectWPTResourceScript(GURL(new_url)));
 }
 
 WebURL RewriteFileURLToLocalResource(std::string_view resource) {

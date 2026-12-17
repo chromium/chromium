@@ -6,20 +6,17 @@
 
 import glob
 import os
-import pathlib
 import subprocess
 import sys
-import time
 
-BUG_QUERY_URLS = ["https://issues.chromium.org/issues?q=status:open%20customfield1223031:WPT-Tooling-Roll",
-                  "https://issues.chromium.org/issues?q=status:open%20customfield1223031:WPT-JS-Roll"]
+BUG_QUERY_URL = "https://issues.chromium.org/issues?q=status:open%20customfield1223031:WPT-Tooling-Roll"
 
 
 def main():
     current_branch = subprocess.check_output(['git', 'rev-parse', '--abbrev-ref', 'HEAD'])
     current_branch = current_branch.rstrip().decode('utf-8')
     print("Roll wpt on branch: %s" % current_branch)
-    print("Are there outstanding bugs at %s (Y/n)? " % BUG_QUERY_URLS[0],
+    print(f"Are there outstanding bugs at {BUG_QUERY_URL} (Y/n)? ",
           end='', flush=True)
     yesno = sys.stdin.readline().strip()
     if yesno not in ['N', 'n']:
@@ -81,65 +78,6 @@ def main():
     print("Please monitor the results on WPT try bots.")
     print("One common failure is that some dependency is not satisfied.")
     print("Please consider update WPTIncludeList in such case.")
-
-    print("\n\nNow roll wpt javascript")
-    print("Are there outstanding bugs at %s (Y/n)? " % BUG_QUERY_URLS[1],
-          end='', flush=True)
-    yesno = sys.stdin.readline().strip()
-    if yesno not in ['N', 'n']:
-        return 1
-    chromium_src_dir = pathlib.Path(__file__).resolve().parents[2]
-    tools_resources_dir = pathlib.Path(path_to_wpt_tools_dir, "src",
-                                       "resources")
-    tests_resources_dir = pathlib.Path(chromium_src_dir, "third_party", "blink",
-                                       "web_tests", "external", "wpt",
-                                       "resources")
-    dst_dir = pathlib.Path(chromium_src_dir, "third_party", "blink",
-                           "web_tests", "resources")
-    file_contents = {}
-    for src in [
-            tools_resources_dir / "testdriver.js",
-            tools_resources_dir / "testdriver-actions.js",
-            tests_resources_dir / "testharness.js",
-            tests_resources_dir / "check-layout-th.js",
-    ]:
-        file_contents[src.name] = src.read_bytes()
-
-    javascript_branch = "%s-%d" % (current_branch, int(time.time()))
-    print("Roll wpt javascript on branch: %s" % javascript_branch)
-    subprocess.check_call(['git', 'new-branch', javascript_branch])
-    for f, content in file_contents.items():
-        (dst_dir / f).write_bytes(content)
-
-    change_files = subprocess.check_output(['git',
-                                            'diff',
-                                            'HEAD',
-                                            '--no-renames',
-                                            '--name-only'])
-    change_files = change_files.decode('utf-8').strip()
-    if change_files == '':
-        print("No javascript changes to roll!")
-    else:
-        for f in file_contents:
-            subprocess.check_call(['git', 'add', str(dst_dir / f)])
-        message = ("Roll wpt javascript\n\nThis rolls wpt javascript to latest commit at\n"
-                   "%s.\n" % upstream_url)
-        subprocess.check_call(['git', 'commit', '-m', message])
-        subprocess.check_call(['git',
-                               'cl',
-                               'upload',
-                               '--enable-auto-submit',
-                               '--cq-dry-run',
-                               '--bypass-hooks',
-                               '-f'])
-        output = subprocess.check_output(['git', 'cl', 'issue']).decode('utf-8')
-        issue_number = output.strip().split()[2]
-        print("\nCL uploaded to https://chromium-review.googlesource.com/%s" % issue_number)
-
-
-    print("Deleting branch %s.\nCurrent branch is %s." % (javascript_branch, current_branch))
-    subprocess.check_call(['git', 'checkout', current_branch])
-    subprocess.check_call(['git', 'branch', '-D', javascript_branch])
     return 0
 
 

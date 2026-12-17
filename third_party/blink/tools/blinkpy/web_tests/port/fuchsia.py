@@ -38,6 +38,7 @@ import time
 from argparse import Namespace  # noqa: F401
 from blinkpy.common import exit_codes
 from blinkpy.common.path_finder import WEB_TESTS_LAST_COMPONENT
+from blinkpy.common.path_finder import WPT_RESOURCE_SCRIPTS
 from blinkpy.common.path_finder import get_chromium_src_dir
 from blinkpy.web_tests.port import base
 from blinkpy.web_tests.port import driver
@@ -243,6 +244,14 @@ class FuchsiaPort(base.Port):
         additional_dirs['/third_party/blink/PerformanceTests'] = (
             self._perf_tests_dir()
         )
+        # Legacy tests are served over HTTP instead of loaded from `file:` URLs,
+        # so alias their WPT scripts to the canonical copies like content shell
+        # does. These must come before the directory alias below, since Apache
+        # uses the first matching alias.
+        for name, path in sorted(WPT_RESOURCE_SCRIPTS.items()):
+            additional_dirs[f'{WEB_TESTS_PATH_PREFIX}/resources/{name}'] = (
+                self._path_from_chromium_base(*path.split('/'))
+            )
         additional_dirs[WEB_TESTS_PATH_PREFIX] = (
             self._path_finder.web_tests_dir()
         )

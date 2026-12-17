@@ -17,6 +17,11 @@ group("web_tests") {
     # Shared helpers used by legacy tests in webaudio/.
     "external/wpt/webaudio/resources/",
 
+    # Canonical copies of WPT scripts (e.g., `testharness.js`) that legacy
+    # tests load from `resources/`. Content shell and the Apache HTTP servers
+    # redirect those requests here.
+    "external/wpt/resources/",
+
     # === List Test Cases folders here ===
     "accessibility/",
     "animations/",

@@ -282,7 +282,10 @@ static_library("test_support") {
     "renderer/test_runner_utils.h",
   ]
 
-  deps = [ "//base" ]
+  deps = [
+    "//base",
+    "//url",
+  ]
 
   public_deps = []
 }
