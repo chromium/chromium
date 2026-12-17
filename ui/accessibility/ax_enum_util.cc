@@ -4,9 +4,28 @@
 
 #include "ui/accessibility/ax_enum_util.h"
 
+#include <string_view>
+
+#include "base/containers/fixed_flat_map.h"
+#include "base/notreached.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 
 namespace ui {
+
+namespace {
+
+template <typename EnumT, size_t N>
+EnumT LookupEnumFromString(
+    const base::fixed_flat_map<std::string_view, EnumT, N>& map,
+    std::string_view str,
+    std::string_view error_prefix) {
+  if (auto it = map.find(str); it != map.end()) {
+    return it->second;
+  }
+  NOTREACHED() << error_prefix << str;
+}
+
+}  // namespace
 
 const char* ToString(ax::mojom::Event event) {
   switch (event) {
@@ -571,438 +590,228 @@ const char* ToString(ax::mojom::Role role) {
 }
 
 ax::mojom::Role StringToRole(const std::string& role) {
-  if (role == "kNone") {
-    return ax::mojom::Role::kNone;
-  } else if (role == "kAbbr") {
-    return ax::mojom::Role::kAbbr;
-  } else if (role == "kAlertDialog") {
-    return ax::mojom::Role::kAlertDialog;
-  } else if (role == "kAlert") {
-    return ax::mojom::Role::kAlert;
-  } else if (role == "kApplication") {
-    return ax::mojom::Role::kApplication;
-  } else if (role == "kArticle") {
-    return ax::mojom::Role::kArticle;
-  } else if (role == "kAudio") {
-    return ax::mojom::Role::kAudio;
-  } else if (role == "kBanner") {
-    return ax::mojom::Role::kBanner;
-  } else if (role == "kBlockquote") {
-    return ax::mojom::Role::kBlockquote;
-  } else if (role == "kButton") {
-    return ax::mojom::Role::kButton;
-  } else if (role == "kCanvas") {
-    return ax::mojom::Role::kCanvas;
-  } else if (role == "kCaption") {
-    return ax::mojom::Role::kCaption;
-  } else if (role == "kCaret") {
-    return ax::mojom::Role::kCaret;
-  } else if (role == "kCell") {
-    return ax::mojom::Role::kCell;
-  } else if (role == "kCheckBox") {
-    return ax::mojom::Role::kCheckBox;
-  } else if (role == "kClient") {
-    return ax::mojom::Role::kClient;
-  } else if (role == "kCode") {
-    return ax::mojom::Role::kCode;
-  } else if (role == "kColorWell") {
-    return ax::mojom::Role::kColorWell;
-  } else if (role == "kColumnHeader") {
-    return ax::mojom::Role::kColumnHeader;
-  } else if (role == "kColumn") {
-    return ax::mojom::Role::kColumn;
-  } else if (role == "kComboBoxGrouping") {
-    return ax::mojom::Role::kComboBoxGrouping;
-  } else if (role == "kComboBoxMenuButton") {
-    return ax::mojom::Role::kComboBoxMenuButton;
-  } else if (role == "kComboBoxSelect") {
-    return ax::mojom::Role::kComboBoxSelect;
-  } else if (role == "kComment") {
-    return ax::mojom::Role::kComment;
-  } else if (role == "kComplementary") {
-    return ax::mojom::Role::kComplementary;
-  } else if (role == "kContentDeletion") {
-    return ax::mojom::Role::kContentDeletion;
-  } else if (role == "kContentInsertion") {
-    return ax::mojom::Role::kContentInsertion;
-  } else if (role == "kContentInfo") {
-    return ax::mojom::Role::kContentInfo;
-  } else if (role == "kDate") {
-    return ax::mojom::Role::kDate;
-  } else if (role == "kDateTime") {
-    return ax::mojom::Role::kDateTime;
-  } else if (role == "kDefinition") {
-    return ax::mojom::Role::kDefinition;
-  } else if (role == "kDescriptionList") {
-    return ax::mojom::Role::kDescriptionList;
-  } else if (role == "kDescriptionListTermDeprecated") {
-    return ax::mojom::Role::kDescriptionListTermDeprecated;
-  } else if (role == "kDescriptionListDetailDeprecated") {
-    return ax::mojom::Role::kDescriptionListDetailDeprecated;
-  } else if (role == "kDesktop") {
-    return ax::mojom::Role::kDesktop;
-  } else if (role == "kDetails") {
-    return ax::mojom::Role::kDetails;
-  } else if (role == "kDialog") {
-    return ax::mojom::Role::kDialog;
-  } else if (role == "kDirectoryDeprecated") {
-    return ax::mojom::Role::kDirectoryDeprecated;
-  } else if (role == "kDisclosureTriangle") {
-    return ax::mojom::Role::kDisclosureTriangle;
-  } else if (role == "kDisclosureTriangleGrouped") {
-    return ax::mojom::Role::kDisclosureTriangleGrouped;
-  } else if (role == "kDocAbstract") {
-    return ax::mojom::Role::kDocAbstract;
-  } else if (role == "kDocAcknowledgments") {
-    return ax::mojom::Role::kDocAcknowledgments;
-  } else if (role == "kDocAfterword") {
-    return ax::mojom::Role::kDocAfterword;
-  } else if (role == "kDocAppendix") {
-    return ax::mojom::Role::kDocAppendix;
-  } else if (role == "kDocBackLink") {
-    return ax::mojom::Role::kDocBackLink;
-  } else if (role == "kDocBiblioEntry") {
-    return ax::mojom::Role::kDocBiblioEntry;
-  } else if (role == "kDocBibliography") {
-    return ax::mojom::Role::kDocBibliography;
-  } else if (role == "kDocBiblioRef") {
-    return ax::mojom::Role::kDocBiblioRef;
-  } else if (role == "kDocChapter") {
-    return ax::mojom::Role::kDocChapter;
-  } else if (role == "kDocColophon") {
-    return ax::mojom::Role::kDocColophon;
-  } else if (role == "kDocConclusion") {
-    return ax::mojom::Role::kDocConclusion;
-  } else if (role == "kDocCover") {
-    return ax::mojom::Role::kDocCover;
-  } else if (role == "kDocCredit") {
-    return ax::mojom::Role::kDocCredit;
-  } else if (role == "kDocCredits") {
-    return ax::mojom::Role::kDocCredits;
-  } else if (role == "kDocDedication") {
-    return ax::mojom::Role::kDocDedication;
-  } else if (role == "kDocEndnote") {
-    return ax::mojom::Role::kDocEndnote;
-  } else if (role == "kDocEndnotes") {
-    return ax::mojom::Role::kDocEndnotes;
-  } else if (role == "kDocEpigraph") {
-    return ax::mojom::Role::kDocEpigraph;
-  } else if (role == "kDocEpilogue") {
-    return ax::mojom::Role::kDocEpilogue;
-  } else if (role == "kDocErrata") {
-    return ax::mojom::Role::kDocErrata;
-  } else if (role == "kDocExample") {
-    return ax::mojom::Role::kDocExample;
-  } else if (role == "kDocFootnote") {
-    return ax::mojom::Role::kDocFootnote;
-  } else if (role == "kDocForeword") {
-    return ax::mojom::Role::kDocForeword;
-  } else if (role == "kDocGlossary") {
-    return ax::mojom::Role::kDocGlossary;
-  } else if (role == "kDocGlossRef") {
-    return ax::mojom::Role::kDocGlossRef;
-  } else if (role == "kDocIndex") {
-    return ax::mojom::Role::kDocIndex;
-  } else if (role == "kDocIntroduction") {
-    return ax::mojom::Role::kDocIntroduction;
-  } else if (role == "kDocNoteRef") {
-    return ax::mojom::Role::kDocNoteRef;
-  } else if (role == "kDocNotice") {
-    return ax::mojom::Role::kDocNotice;
-  } else if (role == "kDocPageBreak") {
-    return ax::mojom::Role::kDocPageBreak;
-  } else if (role == "kDocPageFooter") {
-    return ax::mojom::Role::kDocPageFooter;
-  } else if (role == "kDocPageHeader") {
-    return ax::mojom::Role::kDocPageHeader;
-  } else if (role == "kDocPageList") {
-    return ax::mojom::Role::kDocPageList;
-  } else if (role == "kDocPart") {
-    return ax::mojom::Role::kDocPart;
-  } else if (role == "kDocPreface") {
-    return ax::mojom::Role::kDocPreface;
-  } else if (role == "kDocPrologue") {
-    return ax::mojom::Role::kDocPrologue;
-  } else if (role == "kDocPullquote") {
-    return ax::mojom::Role::kDocPullquote;
-  } else if (role == "kDocQna") {
-    return ax::mojom::Role::kDocQna;
-  } else if (role == "kDocSubtitle") {
-    return ax::mojom::Role::kDocSubtitle;
-  } else if (role == "kDocTip") {
-    return ax::mojom::Role::kDocTip;
-  } else if (role == "kDocToc") {
-    return ax::mojom::Role::kDocToc;
-  } else if (role == "kDocument") {
-    return ax::mojom::Role::kDocument;
-  } else if (role == "kEmbeddedObject") {
-    return ax::mojom::Role::kEmbeddedObject;
-  } else if (role == "kEmphasis") {
-    return ax::mojom::Role::kEmphasis;
-  } else if (role == "kFeed") {
-    return ax::mojom::Role::kFeed;
-  } else if (role == "kFigcaption") {
-    return ax::mojom::Role::kFigcaption;
-  } else if (role == "kFigure") {
-    return ax::mojom::Role::kFigure;
-  } else if (role == "kFooter") {
-    return ax::mojom::Role::kFooter;
-  } else if (role == "kForm") {
-    return ax::mojom::Role::kForm;
-  } else if (role == "kGenericContainer") {
-    return ax::mojom::Role::kGenericContainer;
-  } else if (role == "kGraphicsDocument") {
-    return ax::mojom::Role::kGraphicsDocument;
-  } else if (role == "kGraphicsObject") {
-    return ax::mojom::Role::kGraphicsObject;
-  } else if (role == "kGraphicsSymbol") {
-    return ax::mojom::Role::kGraphicsSymbol;
-  } else if (role == "kGrid") {
-    return ax::mojom::Role::kGrid;
-  } else if (role == "kGridCell") {
-    return ax::mojom::Role::kGridCell;
-  } else if (role == "kGroup") {
-    return ax::mojom::Role::kGroup;
-  } else if (role == "kHeader") {
-    return ax::mojom::Role::kHeader;
-  } else if (role == "kHeading") {
-    return ax::mojom::Role::kHeading;
-  } else if (role == "kIframe") {
-    return ax::mojom::Role::kIframe;
-  } else if (role == "kIframePresentational") {
-    return ax::mojom::Role::kIframePresentational;
-  } else if (role == "kImage") {
-    return ax::mojom::Role::kImage;
-  } else if (role == "kImeCandidate") {
-    return ax::mojom::Role::kImeCandidate;
-  } else if (role == "kInlineTextBox") {
-    return ax::mojom::Role::kInlineTextBox;
-  } else if (role == "kInputTime") {
-    return ax::mojom::Role::kInputTime;
-  } else if (role == "kKeyboard") {
-    return ax::mojom::Role::kKeyboard;
-  } else if (role == "kLabelText") {
-    return ax::mojom::Role::kLabelText;
-  } else if (role == "kLayoutTable") {
-    return ax::mojom::Role::kLayoutTable;
-  } else if (role == "kLayoutTableCell") {
-    return ax::mojom::Role::kLayoutTableCell;
-  } else if (role == "kLayoutTableRow") {
-    return ax::mojom::Role::kLayoutTableRow;
-  } else if (role == "kLegend") {
-    return ax::mojom::Role::kLegend;
-  } else if (role == "kLineBreak") {
-    return ax::mojom::Role::kLineBreak;
-  } else if (role == "kLink") {
-    return ax::mojom::Role::kLink;
-  } else if (role == "kList") {
-    return ax::mojom::Role::kList;
-  } else if (role == "kListBoxOption") {
-    return ax::mojom::Role::kListBoxOption;
-  } else if (role == "kListBox") {
-    return ax::mojom::Role::kListBox;
-  } else if (role == "kListGrid") {
-    return ax::mojom::Role::kListGrid;
-  } else if (role == "kListItem") {
-    return ax::mojom::Role::kListItem;
-  } else if (role == "kListMarker") {
-    return ax::mojom::Role::kListMarker;
-  } else if (role == "kLog") {
-    return ax::mojom::Role::kLog;
-  } else if (role == "kMain") {
-    return ax::mojom::Role::kMain;
-  } else if (role == "kMark") {
-    return ax::mojom::Role::kMark;
-  } else if (role == "kMarquee") {
-    return ax::mojom::Role::kMarquee;
-  } else if (role == "kMath") {
-    return ax::mojom::Role::kMath;
-  } else if (role == "kMathMLFraction") {
-    return ax::mojom::Role::kMathMLFraction;
-  } else if (role == "kMathMLIdentifier") {
-    return ax::mojom::Role::kMathMLIdentifier;
-  } else if (role == "kMathMLMath") {
-    return ax::mojom::Role::kMathMLMath;
-  } else if (role == "kMathMLMultiscripts") {
-    return ax::mojom::Role::kMathMLMultiscripts;
-  } else if (role == "kMathMLNoneScript") {
-    return ax::mojom::Role::kMathMLNoneScript;
-  } else if (role == "kMathMLNumber") {
-    return ax::mojom::Role::kMathMLNumber;
-  } else if (role == "kMathMLOperator") {
-    return ax::mojom::Role::kMathMLOperator;
-  } else if (role == "kMathMLOver") {
-    return ax::mojom::Role::kMathMLOver;
-  } else if (role == "kMathMLPrescriptDelimiter") {
-    return ax::mojom::Role::kMathMLPrescriptDelimiter;
-  } else if (role == "kMathMLRoot") {
-    return ax::mojom::Role::kMathMLRoot;
-  } else if (role == "kMathMLRow") {
-    return ax::mojom::Role::kMathMLRow;
-  } else if (role == "kMathMLSquareRoot") {
-    return ax::mojom::Role::kMathMLSquareRoot;
-  } else if (role == "kMathMLStringLiteral") {
-    return ax::mojom::Role::kMathMLStringLiteral;
-  } else if (role == "kMathMLSub") {
-    return ax::mojom::Role::kMathMLSub;
-  } else if (role == "kMathMLSubSup") {
-    return ax::mojom::Role::kMathMLSubSup;
-  } else if (role == "kMathMLSup") {
-    return ax::mojom::Role::kMathMLSup;
-  } else if (role == "kMathMLTable") {
-    return ax::mojom::Role::kMathMLTable;
-  } else if (role == "kMathMLTableCell") {
-    return ax::mojom::Role::kMathMLTableCell;
-  } else if (role == "kMathMLTableRow") {
-    return ax::mojom::Role::kMathMLTableRow;
-  } else if (role == "kMathMLText") {
-    return ax::mojom::Role::kMathMLText;
-  } else if (role == "kMathMLUnder") {
-    return ax::mojom::Role::kMathMLUnder;
-  } else if (role == "kMathMLUnderOver") {
-    return ax::mojom::Role::kMathMLUnderOver;
-  } else if (role == "kMenu") {
-    return ax::mojom::Role::kMenu;
-  } else if (role == "kMenuBar") {
-    return ax::mojom::Role::kMenuBar;
-  } else if (role == "kMenuItem") {
-    return ax::mojom::Role::kMenuItem;
-  } else if (role == "kMenuItemCheckBox") {
-    return ax::mojom::Role::kMenuItemCheckBox;
-  } else if (role == "kMenuItemRadio") {
-    return ax::mojom::Role::kMenuItemRadio;
-  } else if (role == "kMenuItemSeparator") {
-    return ax::mojom::Role::kMenuItemSeparator;
-  } else if (role == "kMenuListOption") {
-    return ax::mojom::Role::kMenuListOption;
-  } else if (role == "kMenuListPopup") {
-    return ax::mojom::Role::kMenuListPopup;
-  } else if (role == "kMeter") {
-    return ax::mojom::Role::kMeter;
-  } else if (role == "kNavigation") {
-    return ax::mojom::Role::kNavigation;
-  } else if (role == "kNote") {
-    return ax::mojom::Role::kNote;
-  } else if (role == "kPane") {
-    return ax::mojom::Role::kPane;
-  } else if (role == "kParagraph") {
-    return ax::mojom::Role::kParagraph;
-  } else if (role == "kPdfActionableHighlight") {
-    return ax::mojom::Role::kPdfActionableHighlight;
-  } else if (role == "kPdfRoot") {
-    return ax::mojom::Role::kPdfRoot;
-  } else if (role == "kPluginObject") {
-    return ax::mojom::Role::kPluginObject;
-  } else if (role == "kPopUpButton") {
-    return ax::mojom::Role::kPopUpButton;
-  } else if (role == "kPortal") {
-    return ax::mojom::Role::kPortalDeprecated;
-  } else if (role == "kPreDeprecated") {
-    return ax::mojom::Role::kPreDeprecated;
-  } else if (role == "kProgressIndicator") {
-    return ax::mojom::Role::kProgressIndicator;
-  } else if (role == "kRadioButton") {
-    return ax::mojom::Role::kRadioButton;
-  } else if (role == "kRadioGroup") {
-    return ax::mojom::Role::kRadioGroup;
-  } else if (role == "kRegion") {
-    return ax::mojom::Role::kRegion;
-  } else if (role == "kRootWebArea") {
-    return ax::mojom::Role::kRootWebArea;
-  } else if (role == "kRow") {
-    return ax::mojom::Role::kRow;
-  } else if (role == "kRowGroup") {
-    return ax::mojom::Role::kRowGroup;
-  } else if (role == "kRowHeader") {
-    return ax::mojom::Role::kRowHeader;
-  } else if (role == "kRuby") {
-    return ax::mojom::Role::kRuby;
-  } else if (role == "kRubyAnnotation") {
-    return ax::mojom::Role::kRubyAnnotation;
-  } else if (role == "kSection") {
-    return ax::mojom::Role::kSection;
-  } else if (role == "kSectionFooter") {
-    return ax::mojom::Role::kSectionFooter;
-  } else if (role == "kSectionHeader") {
-    return ax::mojom::Role::kSectionHeader;
-  } else if (role == "kSectionWithoutName") {
-    return ax::mojom::Role::kSectionWithoutName;
-  } else if (role == "kStrong") {
-    return ax::mojom::Role::kStrong;
-  } else if (role == "kSubscript") {
-    return ax::mojom::Role::kSubscript;
-  } else if (role == "kSuggestion") {
-    return ax::mojom::Role::kSuggestion;
-  } else if (role == "kSuperscript") {
-    return ax::mojom::Role::kSuperscript;
-  } else if (role == "kSvgRoot") {
-    return ax::mojom::Role::kSvgRoot;
-  } else if (role == "kScrollBar") {
-    return ax::mojom::Role::kScrollBar;
-  } else if (role == "kScrollView") {
-    return ax::mojom::Role::kScrollView;
-  } else if (role == "kSearch") {
-    return ax::mojom::Role::kSearch;
-  } else if (role == "kSearchBox") {
-    return ax::mojom::Role::kSearchBox;
-  } else if (role == "kSlider") {
-    return ax::mojom::Role::kSlider;
-  } else if (role == "kSpinButton") {
-    return ax::mojom::Role::kSpinButton;
-  } else if (role == "kSplitter") {
-    return ax::mojom::Role::kSplitter;
-  } else if (role == "kStaticText") {
-    return ax::mojom::Role::kStaticText;
-  } else if (role == "kStatus") {
-    return ax::mojom::Role::kStatus;
-  } else if (role == "kSwitch") {
-    return ax::mojom::Role::kSwitch;
-  } else if (role == "kTabList") {
-    return ax::mojom::Role::kTabList;
-  } else if (role == "kTabPanel") {
-    return ax::mojom::Role::kTabPanel;
-  } else if (role == "kTab") {
-    return ax::mojom::Role::kTab;
-  } else if (role == "kTable") {
-    return ax::mojom::Role::kTable;
-  } else if (role == "kTableHeaderContainer") {
-    return ax::mojom::Role::kTableHeaderContainer;
-  } else if (role == "kTerm") {
-    return ax::mojom::Role::kTerm;
-  } else if (role == "kTextField") {
-    return ax::mojom::Role::kTextField;
-  } else if (role == "kTextFieldWithComboBox") {
-    return ax::mojom::Role::kTextFieldWithComboBox;
-  } else if (role == "kTime") {
-    return ax::mojom::Role::kTime;
-  } else if (role == "kTimer") {
-    return ax::mojom::Role::kTimer;
-  } else if (role == "kTitleBar") {
-    return ax::mojom::Role::kTitleBar;
-  } else if (role == "kToggleButton") {
-    return ax::mojom::Role::kToggleButton;
-  } else if (role == "kToolbar") {
-    return ax::mojom::Role::kToolbar;
-  } else if (role == "kTreeGrid") {
-    return ax::mojom::Role::kTreeGrid;
-  } else if (role == "kTreeItem") {
-    return ax::mojom::Role::kTreeItem;
-  } else if (role == "kTree") {
-    return ax::mojom::Role::kTree;
-  } else if (role == "kUnknown") {
-    return ax::mojom::Role::kUnknown;
-  } else if (role == "kTooltip") {
-    return ax::mojom::Role::kTooltip;
-  } else if (role == "kVideo") {
-    return ax::mojom::Role::kVideo;
-  } else if (role == "kWebView") {
-    return ax::mojom::Role::kWebView;
-  } else if (role == "kWindow") {
-    return ax::mojom::Role::kWindow;
-  }
-
-  // We should never pass in an invalid role.
-  NOTREACHED() << "Invalid role was provided: " << role;
+  static constexpr auto kMap =
+      base::MakeFixedFlatMap<std::string_view, ax::mojom::Role>({
+          {"kNone", ax::mojom::Role::kNone},
+          {"kAbbr", ax::mojom::Role::kAbbr},
+          {"kAlertDialog", ax::mojom::Role::kAlertDialog},
+          {"kAlert", ax::mojom::Role::kAlert},
+          {"kApplication", ax::mojom::Role::kApplication},
+          {"kArticle", ax::mojom::Role::kArticle},
+          {"kAudio", ax::mojom::Role::kAudio},
+          {"kBanner", ax::mojom::Role::kBanner},
+          {"kBlockquote", ax::mojom::Role::kBlockquote},
+          {"kButton", ax::mojom::Role::kButton},
+          {"kCanvas", ax::mojom::Role::kCanvas},
+          {"kCaption", ax::mojom::Role::kCaption},
+          {"kCaret", ax::mojom::Role::kCaret},
+          {"kCell", ax::mojom::Role::kCell},
+          {"kCheckBox", ax::mojom::Role::kCheckBox},
+          {"kClient", ax::mojom::Role::kClient},
+          {"kCode", ax::mojom::Role::kCode},
+          {"kColorWell", ax::mojom::Role::kColorWell},
+          {"kColumnHeader", ax::mojom::Role::kColumnHeader},
+          {"kColumn", ax::mojom::Role::kColumn},
+          {"kComboBoxGrouping", ax::mojom::Role::kComboBoxGrouping},
+          {"kComboBoxMenuButton", ax::mojom::Role::kComboBoxMenuButton},
+          {"kComboBoxSelect", ax::mojom::Role::kComboBoxSelect},
+          {"kComment", ax::mojom::Role::kComment},
+          {"kComplementary", ax::mojom::Role::kComplementary},
+          {"kContentDeletion", ax::mojom::Role::kContentDeletion},
+          {"kContentInsertion", ax::mojom::Role::kContentInsertion},
+          {"kContentInfo", ax::mojom::Role::kContentInfo},
+          {"kDate", ax::mojom::Role::kDate},
+          {"kDateTime", ax::mojom::Role::kDateTime},
+          {"kDefinition", ax::mojom::Role::kDefinition},
+          {"kDescriptionList", ax::mojom::Role::kDescriptionList},
+          {"kDescriptionListTermDeprecated",
+           ax::mojom::Role::kDescriptionListTermDeprecated},
+          {"kDescriptionListDetailDeprecated",
+           ax::mojom::Role::kDescriptionListDetailDeprecated},
+          {"kDesktop", ax::mojom::Role::kDesktop},
+          {"kDetails", ax::mojom::Role::kDetails},
+          {"kDialog", ax::mojom::Role::kDialog},
+          {"kDirectoryDeprecated", ax::mojom::Role::kDirectoryDeprecated},
+          {"kDisclosureTriangle", ax::mojom::Role::kDisclosureTriangle},
+          {"kDisclosureTriangleGrouped",
+           ax::mojom::Role::kDisclosureTriangleGrouped},
+          {"kDocAbstract", ax::mojom::Role::kDocAbstract},
+          {"kDocAcknowledgments", ax::mojom::Role::kDocAcknowledgments},
+          {"kDocAfterword", ax::mojom::Role::kDocAfterword},
+          {"kDocAppendix", ax::mojom::Role::kDocAppendix},
+          {"kDocBackLink", ax::mojom::Role::kDocBackLink},
+          {"kDocBiblioEntry", ax::mojom::Role::kDocBiblioEntry},
+          {"kDocBibliography", ax::mojom::Role::kDocBibliography},
+          {"kDocBiblioRef", ax::mojom::Role::kDocBiblioRef},
+          {"kDocChapter", ax::mojom::Role::kDocChapter},
+          {"kDocColophon", ax::mojom::Role::kDocColophon},
+          {"kDocConclusion", ax::mojom::Role::kDocConclusion},
+          {"kDocCover", ax::mojom::Role::kDocCover},
+          {"kDocCredit", ax::mojom::Role::kDocCredit},
+          {"kDocCredits", ax::mojom::Role::kDocCredits},
+          {"kDocDedication", ax::mojom::Role::kDocDedication},
+          {"kDocEndnote", ax::mojom::Role::kDocEndnote},
+          {"kDocEndnotes", ax::mojom::Role::kDocEndnotes},
+          {"kDocEpigraph", ax::mojom::Role::kDocEpigraph},
+          {"kDocEpilogue", ax::mojom::Role::kDocEpilogue},
+          {"kDocErrata", ax::mojom::Role::kDocErrata},
+          {"kDocExample", ax::mojom::Role::kDocExample},
+          {"kDocFootnote", ax::mojom::Role::kDocFootnote},
+          {"kDocForeword", ax::mojom::Role::kDocForeword},
+          {"kDocGlossary", ax::mojom::Role::kDocGlossary},
+          {"kDocGlossRef", ax::mojom::Role::kDocGlossRef},
+          {"kDocIndex", ax::mojom::Role::kDocIndex},
+          {"kDocIntroduction", ax::mojom::Role::kDocIntroduction},
+          {"kDocNoteRef", ax::mojom::Role::kDocNoteRef},
+          {"kDocNotice", ax::mojom::Role::kDocNotice},
+          {"kDocPageBreak", ax::mojom::Role::kDocPageBreak},
+          {"kDocPageFooter", ax::mojom::Role::kDocPageFooter},
+          {"kDocPageHeader", ax::mojom::Role::kDocPageHeader},
+          {"kDocPageList", ax::mojom::Role::kDocPageList},
+          {"kDocPart", ax::mojom::Role::kDocPart},
+          {"kDocPreface", ax::mojom::Role::kDocPreface},
+          {"kDocPrologue", ax::mojom::Role::kDocPrologue},
+          {"kDocPullquote", ax::mojom::Role::kDocPullquote},
+          {"kDocQna", ax::mojom::Role::kDocQna},
+          {"kDocSubtitle", ax::mojom::Role::kDocSubtitle},
+          {"kDocTip", ax::mojom::Role::kDocTip},
+          {"kDocToc", ax::mojom::Role::kDocToc},
+          {"kDocument", ax::mojom::Role::kDocument},
+          {"kEmbeddedObject", ax::mojom::Role::kEmbeddedObject},
+          {"kEmphasis", ax::mojom::Role::kEmphasis},
+          {"kFeed", ax::mojom::Role::kFeed},
+          {"kFigcaption", ax::mojom::Role::kFigcaption},
+          {"kFigure", ax::mojom::Role::kFigure},
+          {"kFooter", ax::mojom::Role::kFooter},
+          {"kForm", ax::mojom::Role::kForm},
+          {"kGenericContainer", ax::mojom::Role::kGenericContainer},
+          {"kGraphicsDocument", ax::mojom::Role::kGraphicsDocument},
+          {"kGraphicsObject", ax::mojom::Role::kGraphicsObject},
+          {"kGraphicsSymbol", ax::mojom::Role::kGraphicsSymbol},
+          {"kGrid", ax::mojom::Role::kGrid},
+          {"kGridCell", ax::mojom::Role::kGridCell},
+          {"kGroup", ax::mojom::Role::kGroup},
+          {"kHeader", ax::mojom::Role::kHeader},
+          {"kHeading", ax::mojom::Role::kHeading},
+          {"kIframe", ax::mojom::Role::kIframe},
+          {"kIframePresentational", ax::mojom::Role::kIframePresentational},
+          {"kImage", ax::mojom::Role::kImage},
+          {"kImeCandidate", ax::mojom::Role::kImeCandidate},
+          {"kInlineTextBox", ax::mojom::Role::kInlineTextBox},
+          {"kInputTime", ax::mojom::Role::kInputTime},
+          {"kKeyboard", ax::mojom::Role::kKeyboard},
+          {"kLabelText", ax::mojom::Role::kLabelText},
+          {"kLayoutTable", ax::mojom::Role::kLayoutTable},
+          {"kLayoutTableCell", ax::mojom::Role::kLayoutTableCell},
+          {"kLayoutTableRow", ax::mojom::Role::kLayoutTableRow},
+          {"kLegend", ax::mojom::Role::kLegend},
+          {"kLineBreak", ax::mojom::Role::kLineBreak},
+          {"kLink", ax::mojom::Role::kLink},
+          {"kList", ax::mojom::Role::kList},
+          {"kListBoxOption", ax::mojom::Role::kListBoxOption},
+          {"kListBox", ax::mojom::Role::kListBox},
+          {"kListGrid", ax::mojom::Role::kListGrid},
+          {"kListItem", ax::mojom::Role::kListItem},
+          {"kListMarker", ax::mojom::Role::kListMarker},
+          {"kLog", ax::mojom::Role::kLog},
+          {"kMain", ax::mojom::Role::kMain},
+          {"kMark", ax::mojom::Role::kMark},
+          {"kMarquee", ax::mojom::Role::kMarquee},
+          {"kMath", ax::mojom::Role::kMath},
+          {"kMathMLFraction", ax::mojom::Role::kMathMLFraction},
+          {"kMathMLIdentifier", ax::mojom::Role::kMathMLIdentifier},
+          {"kMathMLMath", ax::mojom::Role::kMathMLMath},
+          {"kMathMLMultiscripts", ax::mojom::Role::kMathMLMultiscripts},
+          {"kMathMLNoneScript", ax::mojom::Role::kMathMLNoneScript},
+          {"kMathMLNumber", ax::mojom::Role::kMathMLNumber},
+          {"kMathMLOperator", ax::mojom::Role::kMathMLOperator},
+          {"kMathMLOver", ax::mojom::Role::kMathMLOver},
+          {"kMathMLPrescriptDelimiter",
+           ax::mojom::Role::kMathMLPrescriptDelimiter},
+          {"kMathMLRoot", ax::mojom::Role::kMathMLRoot},
+          {"kMathMLRow", ax::mojom::Role::kMathMLRow},
+          {"kMathMLSquareRoot", ax::mojom::Role::kMathMLSquareRoot},
+          {"kMathMLStringLiteral", ax::mojom::Role::kMathMLStringLiteral},
+          {"kMathMLSub", ax::mojom::Role::kMathMLSub},
+          {"kMathMLSubSup", ax::mojom::Role::kMathMLSubSup},
+          {"kMathMLSup", ax::mojom::Role::kMathMLSup},
+          {"kMathMLTable", ax::mojom::Role::kMathMLTable},
+          {"kMathMLTableCell", ax::mojom::Role::kMathMLTableCell},
+          {"kMathMLTableRow", ax::mojom::Role::kMathMLTableRow},
+          {"kMathMLText", ax::mojom::Role::kMathMLText},
+          {"kMathMLUnder", ax::mojom::Role::kMathMLUnder},
+          {"kMathMLUnderOver", ax::mojom::Role::kMathMLUnderOver},
+          {"kMenu", ax::mojom::Role::kMenu},
+          {"kMenuBar", ax::mojom::Role::kMenuBar},
+          {"kMenuItem", ax::mojom::Role::kMenuItem},
+          {"kMenuItemCheckBox", ax::mojom::Role::kMenuItemCheckBox},
+          {"kMenuItemRadio", ax::mojom::Role::kMenuItemRadio},
+          {"kMenuItemSeparator", ax::mojom::Role::kMenuItemSeparator},
+          {"kMenuListOption", ax::mojom::Role::kMenuListOption},
+          {"kMenuListPopup", ax::mojom::Role::kMenuListPopup},
+          {"kMeter", ax::mojom::Role::kMeter},
+          {"kNavigation", ax::mojom::Role::kNavigation},
+          {"kNote", ax::mojom::Role::kNote},
+          {"kPane", ax::mojom::Role::kPane},
+          {"kParagraph", ax::mojom::Role::kParagraph},
+          {"kPdfActionableHighlight", ax::mojom::Role::kPdfActionableHighlight},
+          {"kPdfRoot", ax::mojom::Role::kPdfRoot},
+          {"kPluginObject", ax::mojom::Role::kPluginObject},
+          {"kPopUpButton", ax::mojom::Role::kPopUpButton},
+          {"kPortal", ax::mojom::Role::kPortalDeprecated},
+          {"kPreDeprecated", ax::mojom::Role::kPreDeprecated},
+          {"kProgressIndicator", ax::mojom::Role::kProgressIndicator},
+          {"kRadioButton", ax::mojom::Role::kRadioButton},
+          {"kRadioGroup", ax::mojom::Role::kRadioGroup},
+          {"kRegion", ax::mojom::Role::kRegion},
+          {"kRootWebArea", ax::mojom::Role::kRootWebArea},
+          {"kRow", ax::mojom::Role::kRow},
+          {"kRowGroup", ax::mojom::Role::kRowGroup},
+          {"kRowHeader", ax::mojom::Role::kRowHeader},
+          {"kRuby", ax::mojom::Role::kRuby},
+          {"kRubyAnnotation", ax::mojom::Role::kRubyAnnotation},
+          {"kSection", ax::mojom::Role::kSection},
+          {"kSectionFooter", ax::mojom::Role::kSectionFooter},
+          {"kSectionHeader", ax::mojom::Role::kSectionHeader},
+          {"kSectionWithoutName", ax::mojom::Role::kSectionWithoutName},
+          {"kStrong", ax::mojom::Role::kStrong},
+          {"kSubscript", ax::mojom::Role::kSubscript},
+          {"kSuggestion", ax::mojom::Role::kSuggestion},
+          {"kSuperscript", ax::mojom::Role::kSuperscript},
+          {"kSvgRoot", ax::mojom::Role::kSvgRoot},
+          {"kScrollBar", ax::mojom::Role::kScrollBar},
+          {"kScrollView", ax::mojom::Role::kScrollView},
+          {"kSearch", ax::mojom::Role::kSearch},
+          {"kSearchBox", ax::mojom::Role::kSearchBox},
+          {"kSlider", ax::mojom::Role::kSlider},
+          {"kSpinButton", ax::mojom::Role::kSpinButton},
+          {"kSplitter", ax::mojom::Role::kSplitter},
+          {"kStaticText", ax::mojom::Role::kStaticText},
+          {"kStatus", ax::mojom::Role::kStatus},
+          {"kSwitch", ax::mojom::Role::kSwitch},
+          {"kTabList", ax::mojom::Role::kTabList},
+          {"kTabPanel", ax::mojom::Role::kTabPanel},
+          {"kTab", ax::mojom::Role::kTab},
+          {"kTable", ax::mojom::Role::kTable},
+          {"kTableHeaderContainer", ax::mojom::Role::kTableHeaderContainer},
+          {"kTerm", ax::mojom::Role::kTerm},
+          {"kTextField", ax::mojom::Role::kTextField},
+          {"kTextFieldWithComboBox", ax::mojom::Role::kTextFieldWithComboBox},
+          {"kTime", ax::mojom::Role::kTime},
+          {"kTimer", ax::mojom::Role::kTimer},
+          {"kTitleBar", ax::mojom::Role::kTitleBar},
+          {"kToggleButton", ax::mojom::Role::kToggleButton},
+          {"kToolbar", ax::mojom::Role::kToolbar},
+          {"kTreeGrid", ax::mojom::Role::kTreeGrid},
+          {"kTreeItem", ax::mojom::Role::kTreeItem},
+          {"kTree", ax::mojom::Role::kTree},
+          {"kUnknown", ax::mojom::Role::kUnknown},
+          {"kTooltip", ax::mojom::Role::kTooltip},
+          {"kVideo", ax::mojom::Role::kVideo},
+          {"kWebView", ax::mojom::Role::kWebView},
+          {"kWindow", ax::mojom::Role::kWindow},
+      });
+  return LookupEnumFromString(kMap, role, "Invalid role was provided: ");
 }
 
 const char* ToString(ax::mojom::State state) {
@@ -1055,48 +864,29 @@ const char* ToString(ax::mojom::State state) {
 }
 
 ax::mojom::State StringToState(const std::string& str) {
-  if (str == "kNone") {
-    return ax::mojom::State::kNone;
-  } else if (str == "kAutofillAvailable") {
-    return ax::mojom::State::kAutofillAvailable;
-  } else if (str == "kCollapsed") {
-    return ax::mojom::State::kCollapsed;
-  } else if (str == "kDefault") {
-    return ax::mojom::State::kDefault;
-  } else if (str == "kEditable") {
-    return ax::mojom::State::kEditable;
-  } else if (str == "kExpanded") {
-    return ax::mojom::State::kExpanded;
-  } else if (str == "kFocusable") {
-    return ax::mojom::State::kFocusable;
-  } else if (str == "kHorizontal") {
-    return ax::mojom::State::kHorizontal;
-  } else if (str == "kHovered") {
-    return ax::mojom::State::kHovered;
-  } else if (str == "kIgnored") {
-    return ax::mojom::State::kIgnored;
-  } else if (str == "kInvisible") {
-    return ax::mojom::State::kInvisible;
-  } else if (str == "kLinked") {
-    return ax::mojom::State::kLinked;
-  } else if (str == "kMultiline") {
-    return ax::mojom::State::kMultiline;
-  } else if (str == "kMultiselectable") {
-    return ax::mojom::State::kMultiselectable;
-  } else if (str == "kProtected") {
-    return ax::mojom::State::kProtected;
-  } else if (str == "kRequired") {
-    return ax::mojom::State::kRequired;
-  } else if (str == "kRichlyEditable") {
-    return ax::mojom::State::kRichlyEditable;
-  } else if (str == "kVertical") {
-    return ax::mojom::State::kVertical;
-  } else if (str == "kVisited") {
-    return ax::mojom::State::kVisited;
-  }
-
-  // We should never pass in an invalid state.
-  NOTREACHED() << "An invalid state was provided: " << str;
+  static constexpr auto kMap =
+      base::MakeFixedFlatMap<std::string_view, ax::mojom::State>({
+          {"kNone", ax::mojom::State::kNone},
+          {"kAutofillAvailable", ax::mojom::State::kAutofillAvailable},
+          {"kCollapsed", ax::mojom::State::kCollapsed},
+          {"kDefault", ax::mojom::State::kDefault},
+          {"kEditable", ax::mojom::State::kEditable},
+          {"kExpanded", ax::mojom::State::kExpanded},
+          {"kFocusable", ax::mojom::State::kFocusable},
+          {"kHorizontal", ax::mojom::State::kHorizontal},
+          {"kHovered", ax::mojom::State::kHovered},
+          {"kIgnored", ax::mojom::State::kIgnored},
+          {"kInvisible", ax::mojom::State::kInvisible},
+          {"kLinked", ax::mojom::State::kLinked},
+          {"kMultiline", ax::mojom::State::kMultiline},
+          {"kMultiselectable", ax::mojom::State::kMultiselectable},
+          {"kProtected", ax::mojom::State::kProtected},
+          {"kRequired", ax::mojom::State::kRequired},
+          {"kRichlyEditable", ax::mojom::State::kRichlyEditable},
+          {"kVertical", ax::mojom::State::kVertical},
+          {"kVisited", ax::mojom::State::kVisited},
+      });
+  return LookupEnumFromString(kMap, str, "An invalid state was provided: ");
 }
 
 const char* ToString(ax::mojom::Action action) {
@@ -1377,102 +1167,67 @@ const char* ToString(ax::mojom::StringAttribute string_attribute) {
 
 ax::mojom::StringAttribute StringToStringAttribute(
     const std::string& string_attribute) {
-  if (string_attribute == "kNone") {
-    return ax::mojom::StringAttribute::kNone;
-  } else if (string_attribute == "kAccessKey") {
-    return ax::mojom::StringAttribute::kAccessKey;
-  } else if (string_attribute == "kApp") {
-    return ax::mojom::StringAttribute::kAppId;
-  } else if (string_attribute == "kAriaCellColumnIndexText") {
-    return ax::mojom::StringAttribute::kAriaCellColumnIndexText;
-  } else if (string_attribute == "kAriaCellRowIndexText") {
-    return ax::mojom::StringAttribute::kAriaCellRowIndexText;
-  } else if (string_attribute == "kAriaInvalidValueDeprecated") {
-    return ax::mojom::StringAttribute::kAriaInvalidValueDeprecated;
-  } else if (string_attribute == "kAutoComplete") {
-    return ax::mojom::StringAttribute::kAutoComplete;
-  } else if (string_attribute == "kAriaBrailleLabel") {
-    return ax::mojom::StringAttribute::kAriaBrailleLabel;
-  } else if (string_attribute == "kAriaBrailleRoleDescription") {
-    return ax::mojom::StringAttribute::kAriaBrailleRoleDescription;
-  } else if (string_attribute == "kAriaNotificationAnnouncementDeprecated") {
-    return ax::mojom::StringAttribute::kAriaNotificationAnnouncementDeprecated;
-  } else if (string_attribute == "kAriaNotificationIdDeprecated") {
-    return ax::mojom::StringAttribute::kAriaNotificationIdDeprecated;
-  } else if (string_attribute == "kCanvasAnnotation") {
-    return ax::mojom::StringAttribute::kCanvasAnnotation;
-  } else if (string_attribute == "kCheckedStateDescription") {
-    return ax::mojom::StringAttribute::kCheckedStateDescription;
-  } else if (string_attribute == "kChildTreeId") {
-    return ax::mojom::StringAttribute::kChildTreeId;
-  } else if (string_attribute == "kChildTreeNodeAppId") {
-    return ax::mojom::StringAttribute::kChildTreeNodeAppId;
-  } else if (string_attribute == "kClassName") {
-    return ax::mojom::StringAttribute::kClassName;
-  } else if (string_attribute == "kContainerLiveRelevant") {
-    return ax::mojom::StringAttribute::kContainerLiveRelevant;
-  } else if (string_attribute == "kContainerLiveStatus") {
-    return ax::mojom::StringAttribute::kContainerLiveStatus;
-  } else if (string_attribute == "kDateTime") {
-    return ax::mojom::StringAttribute::kDateTime;
-  } else if (string_attribute == "kDescription") {
-    return ax::mojom::StringAttribute::kDescription;
-  } else if (string_attribute == "kDisplay") {
-    return ax::mojom::StringAttribute::kDisplay;
-  } else if (string_attribute == "kDoDefaultLabel") {
-    return ax::mojom::StringAttribute::kDoDefaultLabel;
-  } else if (string_attribute == "kFontFamily") {
-    return ax::mojom::StringAttribute::kFontFamily;
-  } else if (string_attribute == "kHtmlId") {
-    return ax::mojom::StringAttribute::kHtmlId;
-  } else if (string_attribute == "kHtmlInputName") {
-    return ax::mojom::StringAttribute::kHtmlInputName;
-  } else if (string_attribute == "kHtmlTag") {
-    return ax::mojom::StringAttribute::kHtmlTag;
-  } else if (string_attribute == "kImageAnnotation") {
-    return ax::mojom::StringAttribute::kImageAnnotation;
-  } else if (string_attribute == "kImageDataUrl") {
-    return ax::mojom::StringAttribute::kImageDataUrl;
-  } else if (string_attribute == "kInputType") {
-    return ax::mojom::StringAttribute::kInputType;
-  } else if (string_attribute == "kKeyShortcuts") {
-    return ax::mojom::StringAttribute::kKeyShortcuts;
-  } else if (string_attribute == "kLanguage") {
-    return ax::mojom::StringAttribute::kLanguage;
-  } else if (string_attribute == "kLiveRelevant") {
-    return ax::mojom::StringAttribute::kLiveRelevant;
-  } else if (string_attribute == "kLiveStatus") {
-    return ax::mojom::StringAttribute::kLiveStatus;
-  } else if (string_attribute == "kMathArg") {
-    return ax::mojom::StringAttribute::kMathArg;
-  } else if (string_attribute == "kMathContent") {
-    return ax::mojom::StringAttribute::kMathContent;
-  } else if (string_attribute == "kMathIntent") {
-    return ax::mojom::StringAttribute::kMathIntent;
-  } else if (string_attribute == "kName") {
-    return ax::mojom::StringAttribute::kName;
-  } else if (string_attribute == "kPlaceholder") {
-    return ax::mojom::StringAttribute::kPlaceholder;
-  } else if (string_attribute == "kRole") {
-    return ax::mojom::StringAttribute::kRole;
-  } else if (string_attribute == "kRoleDescription") {
-    return ax::mojom::StringAttribute::kRoleDescription;
-  } else if (string_attribute == "kLongClickLabel") {
-    return ax::mojom::StringAttribute::kLongClickLabel;
-  } else if (string_attribute == "kToolTip") {
-    return ax::mojom::StringAttribute::kTooltip;
-  } else if (string_attribute == "kUrl") {
-    return ax::mojom::StringAttribute::kUrl;
-  } else if (string_attribute == "kValue") {
-    return ax::mojom::StringAttribute::kValue;
-  } else if (string_attribute == "kAriaValueText") {
-    return ax::mojom::StringAttribute::kAriaValueText;
-  } else if (string_attribute == "kVirtualContent") {
-    return ax::mojom::StringAttribute::kVirtualContent;
-  } else {
-    NOTREACHED() << "An invalid StringAttribute was provided: "
-                 << string_attribute;
-  }
+  static constexpr auto kMap =
+      base::MakeFixedFlatMap<std::string_view, ax::mojom::StringAttribute>({
+          {"kNone", ax::mojom::StringAttribute::kNone},
+          {"kAccessKey", ax::mojom::StringAttribute::kAccessKey},
+          {"kApp", ax::mojom::StringAttribute::kAppId},
+          {"kAriaCellColumnIndexText",
+           ax::mojom::StringAttribute::kAriaCellColumnIndexText},
+          {"kAriaCellRowIndexText",
+           ax::mojom::StringAttribute::kAriaCellRowIndexText},
+          {"kAriaInvalidValueDeprecated",
+           ax::mojom::StringAttribute::kAriaInvalidValueDeprecated},
+          {"kAutoComplete", ax::mojom::StringAttribute::kAutoComplete},
+          {"kAriaBrailleLabel", ax::mojom::StringAttribute::kAriaBrailleLabel},
+          {"kAriaBrailleRoleDescription",
+           ax::mojom::StringAttribute::kAriaBrailleRoleDescription},
+          {"kAriaNotificationAnnouncementDeprecated",
+           ax::mojom::StringAttribute::kAriaNotificationAnnouncementDeprecated},
+          {"kAriaNotificationIdDeprecated",
+           ax::mojom::StringAttribute::kAriaNotificationIdDeprecated},
+          {"kCanvasAnnotation", ax::mojom::StringAttribute::kCanvasAnnotation},
+          {"kCheckedStateDescription",
+           ax::mojom::StringAttribute::kCheckedStateDescription},
+          {"kChildTreeId", ax::mojom::StringAttribute::kChildTreeId},
+          {"kChildTreeNodeAppId",
+           ax::mojom::StringAttribute::kChildTreeNodeAppId},
+          {"kClassName", ax::mojom::StringAttribute::kClassName},
+          {"kContainerLiveRelevant",
+           ax::mojom::StringAttribute::kContainerLiveRelevant},
+          {"kContainerLiveStatus",
+           ax::mojom::StringAttribute::kContainerLiveStatus},
+          {"kDateTime", ax::mojom::StringAttribute::kDateTime},
+          {"kDescription", ax::mojom::StringAttribute::kDescription},
+          {"kDisplay", ax::mojom::StringAttribute::kDisplay},
+          {"kDoDefaultLabel", ax::mojom::StringAttribute::kDoDefaultLabel},
+          {"kFontFamily", ax::mojom::StringAttribute::kFontFamily},
+          {"kHtmlId", ax::mojom::StringAttribute::kHtmlId},
+          {"kHtmlInputName", ax::mojom::StringAttribute::kHtmlInputName},
+          {"kHtmlTag", ax::mojom::StringAttribute::kHtmlTag},
+          {"kImageAnnotation", ax::mojom::StringAttribute::kImageAnnotation},
+          {"kImageDataUrl", ax::mojom::StringAttribute::kImageDataUrl},
+          {"kInputType", ax::mojom::StringAttribute::kInputType},
+          {"kKeyShortcuts", ax::mojom::StringAttribute::kKeyShortcuts},
+          {"kLanguage", ax::mojom::StringAttribute::kLanguage},
+          {"kLiveRelevant", ax::mojom::StringAttribute::kLiveRelevant},
+          {"kLiveStatus", ax::mojom::StringAttribute::kLiveStatus},
+          {"kMathArg", ax::mojom::StringAttribute::kMathArg},
+          {"kMathContent", ax::mojom::StringAttribute::kMathContent},
+          {"kMathIntent", ax::mojom::StringAttribute::kMathIntent},
+          {"kName", ax::mojom::StringAttribute::kName},
+          {"kPlaceholder", ax::mojom::StringAttribute::kPlaceholder},
+          {"kRole", ax::mojom::StringAttribute::kRole},
+          {"kRoleDescription", ax::mojom::StringAttribute::kRoleDescription},
+          {"kLongClickLabel", ax::mojom::StringAttribute::kLongClickLabel},
+          {"kToolTip", ax::mojom::StringAttribute::kTooltip},
+          {"kUrl", ax::mojom::StringAttribute::kUrl},
+          {"kValue", ax::mojom::StringAttribute::kValue},
+          {"kAriaValueText", ax::mojom::StringAttribute::kAriaValueText},
+          {"kVirtualContent", ax::mojom::StringAttribute::kVirtualContent},
+      });
+  return LookupEnumFromString(kMap, string_attribute,
+                              "An invalid StringAttribute was provided: ");
 }
 
 const char* ToString(ax::mojom::IntAttribute int_attribute) {
@@ -1623,145 +1378,84 @@ const char* ToString(ax::mojom::IntAttribute int_attribute) {
 }
 
 ax::mojom::IntAttribute StringToIntAttribute(const std::string& int_attribute) {
-  if (int_attribute == "kNone") {
-    return ax::mojom::IntAttribute::kNone;
-  } else if (int_attribute == "kDefaultActionVerb") {
-    return ax::mojom::IntAttribute::kDefaultActionVerb;
-  } else if (int_attribute == "kDropeffectDeprecated") {
-    return ax::mojom::IntAttribute::kDropeffectDeprecated;
-  } else if (int_attribute == "kScrollX") {
-    return ax::mojom::IntAttribute::kScrollX;
-  } else if (int_attribute == "kScrollXMin") {
-    return ax::mojom::IntAttribute::kScrollXMin;
-  } else if (int_attribute == "kScrollXMax") {
-    return ax::mojom::IntAttribute::kScrollXMax;
-  } else if (int_attribute == "kScrollY") {
-    return ax::mojom::IntAttribute::kScrollY;
-  } else if (int_attribute == "kScrollYMin") {
-    return ax::mojom::IntAttribute::kScrollYMin;
-  } else if (int_attribute == "kScrollYMax") {
-    return ax::mojom::IntAttribute::kScrollYMax;
-  } else if (int_attribute == "kTextSelStart") {
-    return ax::mojom::IntAttribute::kTextSelStart;
-  } else if (int_attribute == "kTextSelEnd") {
-    return ax::mojom::IntAttribute::kTextSelEnd;
-  } else if (int_attribute == "kAriaColumnCount") {
-    return ax::mojom::IntAttribute::kAriaColumnCount;
-  } else if (int_attribute == "kAriaCellColumnIndex") {
-    return ax::mojom::IntAttribute::kAriaCellColumnIndex;
-  } else if (int_attribute == "kAriaCellColumnSpan") {
-    return ax::mojom::IntAttribute::kAriaCellColumnSpan;
-  } else if (int_attribute == "kAriaRowCount") {
-    return ax::mojom::IntAttribute::kAriaRowCount;
-  } else if (int_attribute == "kAriaCellRowIndex") {
-    return ax::mojom::IntAttribute::kAriaCellRowIndex;
-  } else if (int_attribute == "kAriaCellRowSpan") {
-    return ax::mojom::IntAttribute::kAriaCellRowSpan;
-  } else if (int_attribute == "kTableRowCount") {
-    return ax::mojom::IntAttribute::kTableRowCount;
-  } else if (int_attribute == "kTableColumnCount") {
-    return ax::mojom::IntAttribute::kTableColumnCount;
-  } else if (int_attribute == "kTableHeaderId") {
-    return ax::mojom::IntAttribute::kTableHeaderId;
-  } else if (int_attribute == "kTableRowIndex") {
-    return ax::mojom::IntAttribute::kTableRowIndex;
-  } else if (int_attribute == "kTableRowHeaderId") {
-    return ax::mojom::IntAttribute::kTableRowHeaderId;
-  } else if (int_attribute == "kTableColumnIndex") {
-    return ax::mojom::IntAttribute::kTableColumnIndex;
-  } else if (int_attribute == "kTableColumnHeaderId") {
-    return ax::mojom::IntAttribute::kTableColumnHeaderId;
-  } else if (int_attribute == "kTableCellColumnIndex") {
-    return ax::mojom::IntAttribute::kTableCellColumnIndex;
-  } else if (int_attribute == "kTableCellColumnSpan") {
-    return ax::mojom::IntAttribute::kTableCellColumnSpan;
-  } else if (int_attribute == "kTableCellRowIndex") {
-    return ax::mojom::IntAttribute::kTableCellRowIndex;
-  } else if (int_attribute == "kTableCellRowSpan") {
-    return ax::mojom::IntAttribute::kTableCellRowSpan;
-  } else if (int_attribute == "kSortDirection") {
-    return ax::mojom::IntAttribute::kSortDirection;
-  } else if (int_attribute == "kHierarchicalLevel") {
-    return ax::mojom::IntAttribute::kHierarchicalLevel;
-  } else if (int_attribute == "kNameFrom") {
-    return ax::mojom::IntAttribute::kNameFrom;
-  } else if (int_attribute == "kDescriptionFrom") {
-    return ax::mojom::IntAttribute::kDescriptionFrom;
-  } else if (int_attribute == "kDetailsFrom") {
-    return ax::mojom::IntAttribute::kDetailsFrom;
-  } else if (int_attribute == "kActivedescendantId") {
-    return ax::mojom::IntAttribute::kActivedescendantId;
-  } else if (int_attribute == "kErrormessageId") {
-    return ax::mojom::IntAttribute::kErrormessageIdDeprecated;
-  } else if (int_attribute == "kInPageLinkTargetId") {
-    return ax::mojom::IntAttribute::kInPageLinkTargetId;
-  } else if (int_attribute == "kMemberOfId") {
-    return ax::mojom::IntAttribute::kMemberOfId;
-  } else if (int_attribute == "kNextOnLineId") {
-    return ax::mojom::IntAttribute::kNextOnLineId;
-  } else if (int_attribute == "kPopupForId") {
-    return ax::mojom::IntAttribute::kPopupForId;
-  } else if (int_attribute == "kPreviousOnLineId") {
-    return ax::mojom::IntAttribute::kPreviousOnLineId;
-  } else if (int_attribute == "kRestriction") {
-    return ax::mojom::IntAttribute::kRestriction;
-  } else if (int_attribute == "kSetSize") {
-    return ax::mojom::IntAttribute::kSetSize;
-  } else if (int_attribute == "kPosInSet") {
-    return ax::mojom::IntAttribute::kPosInSet;
-  } else if (int_attribute == "kColorValue") {
-    return ax::mojom::IntAttribute::kColorValue;
-  } else if (int_attribute == "kAriaCurrentState") {
-    return ax::mojom::IntAttribute::kAriaCurrentState;
-  } else if (int_attribute == "kBackgroundColor") {
-    return ax::mojom::IntAttribute::kBackgroundColor;
-  } else if (int_attribute == "kColor") {
-    return ax::mojom::IntAttribute::kColor;
-  } else if (int_attribute == "kHasPopup") {
-    return ax::mojom::IntAttribute::kHasPopup;
-  } else if (int_attribute == "kIsPopup") {
-    return ax::mojom::IntAttribute::kIsPopup;
-  } else if (int_attribute == "kInvalidState") {
-    return ax::mojom::IntAttribute::kInvalidState;
-  } else if (int_attribute == "kCheckedState") {
-    return ax::mojom::IntAttribute::kCheckedState;
-  } else if (int_attribute == "kListStyle") {
-    return ax::mojom::IntAttribute::kListStyle;
-  } else if (int_attribute == "kTextAlign") {
-    return ax::mojom::IntAttribute::kTextAlign;
-  } else if (int_attribute == "kTextDirection") {
-    return ax::mojom::IntAttribute::kTextDirection;
-  } else if (int_attribute == "kTextPosition") {
-    return ax::mojom::IntAttribute::kTextPosition;
-  } else if (int_attribute == "kTextStyle") {
-    return ax::mojom::IntAttribute::kTextStyle;
-  } else if (int_attribute == "kTextOverlineStyle") {
-    return ax::mojom::IntAttribute::kTextOverlineStyle;
-  } else if (int_attribute == "kTextStrikethroughStyle") {
-    return ax::mojom::IntAttribute::kTextStrikethroughStyle;
-  } else if (int_attribute == "kTextUnderlineStyle") {
-    return ax::mojom::IntAttribute::kTextUnderlineStyle;
-  } else if (int_attribute == "kPreviousFocusId") {
-    return ax::mojom::IntAttribute::kPreviousFocusId;
-  } else if (int_attribute == "kNextFocusId") {
-    return ax::mojom::IntAttribute::kNextFocusId;
-  } else if (int_attribute == "kImageAnnotationStatus") {
-    return ax::mojom::IntAttribute::kImageAnnotationStatus;
-  } else if (int_attribute == "kDomNodeId") {
-    return ax::mojom::IntAttribute::kDOMNodeIdDeprecated;
-  } else if (int_attribute == "kNextWindowFocusId") {
-    return ax::mojom::IntAttribute::kNextWindowFocusId;
-  } else if (int_attribute == "kPreviousWindowFocusId") {
-    return ax::mojom::IntAttribute::kPreviousWindowFocusId;
-  } else if (int_attribute == "kAriaNotificationInterruptDeprecated") {
-    return ax::mojom::IntAttribute::kAriaNotificationInterruptDeprecated;
-  } else if (int_attribute == "kAriaNotificationPriorityDeprecated") {
-    return ax::mojom::IntAttribute::kAriaNotificationPriorityDeprecated;
-  } else if (int_attribute == "kMaxLength") {
-    return ax::mojom::IntAttribute::kMaxLength;
-  }
-
-  NOTREACHED() << "An invalid IntAttribute was provided: " << int_attribute;
+  static constexpr auto kMap = base::MakeFixedFlatMap<std::string_view,
+                                                      ax::mojom::IntAttribute>({
+      {"kNone", ax::mojom::IntAttribute::kNone},
+      {"kDefaultActionVerb", ax::mojom::IntAttribute::kDefaultActionVerb},
+      {"kDropeffectDeprecated", ax::mojom::IntAttribute::kDropeffectDeprecated},
+      {"kScrollX", ax::mojom::IntAttribute::kScrollX},
+      {"kScrollXMin", ax::mojom::IntAttribute::kScrollXMin},
+      {"kScrollXMax", ax::mojom::IntAttribute::kScrollXMax},
+      {"kScrollY", ax::mojom::IntAttribute::kScrollY},
+      {"kScrollYMin", ax::mojom::IntAttribute::kScrollYMin},
+      {"kScrollYMax", ax::mojom::IntAttribute::kScrollYMax},
+      {"kTextSelStart", ax::mojom::IntAttribute::kTextSelStart},
+      {"kTextSelEnd", ax::mojom::IntAttribute::kTextSelEnd},
+      {"kAriaColumnCount", ax::mojom::IntAttribute::kAriaColumnCount},
+      {"kAriaCellColumnIndex", ax::mojom::IntAttribute::kAriaCellColumnIndex},
+      {"kAriaCellColumnSpan", ax::mojom::IntAttribute::kAriaCellColumnSpan},
+      {"kAriaRowCount", ax::mojom::IntAttribute::kAriaRowCount},
+      {"kAriaCellRowIndex", ax::mojom::IntAttribute::kAriaCellRowIndex},
+      {"kAriaCellRowSpan", ax::mojom::IntAttribute::kAriaCellRowSpan},
+      {"kTableRowCount", ax::mojom::IntAttribute::kTableRowCount},
+      {"kTableColumnCount", ax::mojom::IntAttribute::kTableColumnCount},
+      {"kTableHeaderId", ax::mojom::IntAttribute::kTableHeaderId},
+      {"kTableRowIndex", ax::mojom::IntAttribute::kTableRowIndex},
+      {"kTableRowHeaderId", ax::mojom::IntAttribute::kTableRowHeaderId},
+      {"kTableColumnIndex", ax::mojom::IntAttribute::kTableColumnIndex},
+      {"kTableColumnHeaderId", ax::mojom::IntAttribute::kTableColumnHeaderId},
+      {"kTableCellColumnIndex", ax::mojom::IntAttribute::kTableCellColumnIndex},
+      {"kTableCellColumnSpan", ax::mojom::IntAttribute::kTableCellColumnSpan},
+      {"kTableCellRowIndex", ax::mojom::IntAttribute::kTableCellRowIndex},
+      {"kTableCellRowSpan", ax::mojom::IntAttribute::kTableCellRowSpan},
+      {"kSortDirection", ax::mojom::IntAttribute::kSortDirection},
+      {"kHierarchicalLevel", ax::mojom::IntAttribute::kHierarchicalLevel},
+      {"kNameFrom", ax::mojom::IntAttribute::kNameFrom},
+      {"kDescriptionFrom", ax::mojom::IntAttribute::kDescriptionFrom},
+      {"kDetailsFrom", ax::mojom::IntAttribute::kDetailsFrom},
+      {"kActivedescendantId", ax::mojom::IntAttribute::kActivedescendantId},
+      {"kErrormessageId", ax::mojom::IntAttribute::kErrormessageIdDeprecated},
+      {"kInPageLinkTargetId", ax::mojom::IntAttribute::kInPageLinkTargetId},
+      {"kMemberOfId", ax::mojom::IntAttribute::kMemberOfId},
+      {"kNextOnLineId", ax::mojom::IntAttribute::kNextOnLineId},
+      {"kPopupForId", ax::mojom::IntAttribute::kPopupForId},
+      {"kPreviousOnLineId", ax::mojom::IntAttribute::kPreviousOnLineId},
+      {"kRestriction", ax::mojom::IntAttribute::kRestriction},
+      {"kSetSize", ax::mojom::IntAttribute::kSetSize},
+      {"kPosInSet", ax::mojom::IntAttribute::kPosInSet},
+      {"kColorValue", ax::mojom::IntAttribute::kColorValue},
+      {"kAriaCurrentState", ax::mojom::IntAttribute::kAriaCurrentState},
+      {"kBackgroundColor", ax::mojom::IntAttribute::kBackgroundColor},
+      {"kColor", ax::mojom::IntAttribute::kColor},
+      {"kHasPopup", ax::mojom::IntAttribute::kHasPopup},
+      {"kIsPopup", ax::mojom::IntAttribute::kIsPopup},
+      {"kInvalidState", ax::mojom::IntAttribute::kInvalidState},
+      {"kCheckedState", ax::mojom::IntAttribute::kCheckedState},
+      {"kListStyle", ax::mojom::IntAttribute::kListStyle},
+      {"kTextAlign", ax::mojom::IntAttribute::kTextAlign},
+      {"kTextDirection", ax::mojom::IntAttribute::kTextDirection},
+      {"kTextPosition", ax::mojom::IntAttribute::kTextPosition},
+      {"kTextStyle", ax::mojom::IntAttribute::kTextStyle},
+      {"kTextOverlineStyle", ax::mojom::IntAttribute::kTextOverlineStyle},
+      {"kTextStrikethroughStyle",
+       ax::mojom::IntAttribute::kTextStrikethroughStyle},
+      {"kTextUnderlineStyle", ax::mojom::IntAttribute::kTextUnderlineStyle},
+      {"kPreviousFocusId", ax::mojom::IntAttribute::kPreviousFocusId},
+      {"kNextFocusId", ax::mojom::IntAttribute::kNextFocusId},
+      {"kImageAnnotationStatus",
+       ax::mojom::IntAttribute::kImageAnnotationStatus},
+      {"kDomNodeId", ax::mojom::IntAttribute::kDOMNodeIdDeprecated},
+      {"kNextWindowFocusId", ax::mojom::IntAttribute::kNextWindowFocusId},
+      {"kPreviousWindowFocusId",
+       ax::mojom::IntAttribute::kPreviousWindowFocusId},
+      {"kAriaNotificationInterruptDeprecated",
+       ax::mojom::IntAttribute::kAriaNotificationInterruptDeprecated},
+      {"kAriaNotificationPriorityDeprecated",
+       ax::mojom::IntAttribute::kAriaNotificationPriorityDeprecated},
+      {"kMaxLength", ax::mojom::IntAttribute::kMaxLength},
+  });
+  return LookupEnumFromString(kMap, int_attribute,
+                              "An invalid IntAttribute was provided: ");
 }
 
 const char* ToString(ax::mojom::FloatAttribute float_attribute) {
@@ -1848,53 +1542,41 @@ const char* ToString(ax::mojom::BoolAttribute bool_attribute) {
 
 ax::mojom::BoolAttribute StringToBoolAttribute(
     const std::string& bool_attribute) {
-  if (bool_attribute == "kNone") {
-    return ax::mojom::BoolAttribute::kNone;
-  } else if (bool_attribute == "kBusy") {
-    return ax::mojom::BoolAttribute::kBusy;
-  } else if (bool_attribute == "kNonAtomicTextFieldRoot") {
-    return ax::mojom::BoolAttribute::kNonAtomicTextFieldRoot;
-  } else if (bool_attribute == "kContainerLiveAtomic") {
-    return ax::mojom::BoolAttribute::kContainerLiveAtomic;
-  } else if (bool_attribute == "kContainerLiveBusy") {
-    return ax::mojom::BoolAttribute::kContainerLiveBusy;
-  } else if (bool_attribute == "kGrabbedDeprecated") {
-    return ax::mojom::BoolAttribute::kGrabbedDeprecated;
-  } else if (bool_attribute == "kLiveAtomic") {
-    return ax::mojom::BoolAttribute::kLiveAtomic;
-  } else if (bool_attribute == "kModal") {
-    return ax::mojom::BoolAttribute::kModal;
-  } else if (bool_attribute == "kUpdateLocationOnly") {
-    return ax::mojom::BoolAttribute::kUpdateLocationOnly;
-  } else if (bool_attribute == "kCanvasHasFallback") {
-    return ax::mojom::BoolAttribute::kCanvasHasFallback;
-  } else if (bool_attribute == "kScrollable") {
-    return ax::mojom::BoolAttribute::kScrollable;
-  } else if (bool_attribute == "kClickable") {
-    return ax::mojom::BoolAttribute::kClickable;
-  } else if (bool_attribute == "kClipsChildren") {
-    return ax::mojom::BoolAttribute::kClipsChildren;
-  } else if (bool_attribute == "kNotUserSelectableStyle") {
-    return ax::mojom::BoolAttribute::kNotUserSelectableStyle;
-  } else if (bool_attribute == "kSelected") {
-    return ax::mojom::BoolAttribute::kSelected;
-  } else if (bool_attribute == "kSelectedFromFocus") {
-    return ax::mojom::BoolAttribute::kSelectedFromFocus;
-  } else if (bool_attribute == "kSupportsTextLocation") {
-    return ax::mojom::BoolAttribute::kSupportsTextLocation;
-  } else if (bool_attribute == "kIsLineBreakingObject") {
-    return ax::mojom::BoolAttribute::kIsLineBreakingObject;
-  } else if (bool_attribute == "kIsPageBreakingObject") {
-    return ax::mojom::BoolAttribute::kIsPageBreakingObject;
-  } else if (bool_attribute == "kHasAriaAttribute") {
-    return ax::mojom::BoolAttribute::kHasAriaAttribute;
-  } else if (bool_attribute == "kTouchPassthroughDeprecated") {
-    return ax::mojom::BoolAttribute::kTouchPassthroughDeprecated;
-  } else if (bool_attribute == "kLongClickable") {
-    return ax::mojom::BoolAttribute::kLongClickable;
-  } else {
-    NOTREACHED() << "An invalid BoolAttribute was provided: " << bool_attribute;
-  }
+  static constexpr auto kMap =
+      base::MakeFixedFlatMap<std::string_view, ax::mojom::BoolAttribute>({
+          {"kNone", ax::mojom::BoolAttribute::kNone},
+          {"kBusy", ax::mojom::BoolAttribute::kBusy},
+          {"kNonAtomicTextFieldRoot",
+           ax::mojom::BoolAttribute::kNonAtomicTextFieldRoot},
+          {"kContainerLiveAtomic",
+           ax::mojom::BoolAttribute::kContainerLiveAtomic},
+          {"kContainerLiveBusy", ax::mojom::BoolAttribute::kContainerLiveBusy},
+          {"kGrabbedDeprecated", ax::mojom::BoolAttribute::kGrabbedDeprecated},
+          {"kLiveAtomic", ax::mojom::BoolAttribute::kLiveAtomic},
+          {"kModal", ax::mojom::BoolAttribute::kModal},
+          {"kUpdateLocationOnly",
+           ax::mojom::BoolAttribute::kUpdateLocationOnly},
+          {"kCanvasHasFallback", ax::mojom::BoolAttribute::kCanvasHasFallback},
+          {"kScrollable", ax::mojom::BoolAttribute::kScrollable},
+          {"kClickable", ax::mojom::BoolAttribute::kClickable},
+          {"kClipsChildren", ax::mojom::BoolAttribute::kClipsChildren},
+          {"kNotUserSelectableStyle",
+           ax::mojom::BoolAttribute::kNotUserSelectableStyle},
+          {"kSelected", ax::mojom::BoolAttribute::kSelected},
+          {"kSelectedFromFocus", ax::mojom::BoolAttribute::kSelectedFromFocus},
+          {"kSupportsTextLocation",
+           ax::mojom::BoolAttribute::kSupportsTextLocation},
+          {"kIsLineBreakingObject",
+           ax::mojom::BoolAttribute::kIsLineBreakingObject},
+          {"kIsPageBreakingObject",
+           ax::mojom::BoolAttribute::kIsPageBreakingObject},
+          {"kHasAriaAttribute", ax::mojom::BoolAttribute::kHasAriaAttribute},
+          {"kTouchPassthroughDeprecated",
+           ax::mojom::BoolAttribute::kTouchPassthroughDeprecated},
+          {"kLongClickable", ax::mojom::BoolAttribute::kLongClickable},
+      });
+  return LookupEnumFromString(kMap, bool_attribute,
+                              "An invalid BoolAttribute was provided: ");
 }
 
 const char* ToString(ax::mojom::IntListAttribute int_list_attribute) {
