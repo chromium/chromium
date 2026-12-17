@@ -126,13 +126,6 @@ id<GREYMatcher> DownloadManagerCannotBeRetriedLabel() {
                     grey_sufficientlyVisible(), nil);
 }
 
-// Matcher for the close button on the Download Manager UI.
-id<GREYMatcher> DownloadManagerCloseButton() {
-  return grey_allOf(
-      grey_accessibilityID(kDownloadManagerCloseButtonAccessibilityIdentifier),
-      grey_sufficientlyVisible(), nil);
-}
-
 // Matcher for the account picker.
 id<GREYMatcher> AccountPicker() {
   return grey_allOf(
@@ -200,7 +193,7 @@ constexpr int kDownloadProtectionWarnBucket = 0;
 
 // Half and total byte sizes and poll interval for the gated download response.
 // Sending the first chunk with headers lets WebKit initiate the download while
-// holding completion until the test hides tab 0.
+// holding completion until the test releases the download.
 constexpr size_t kGatedDownloadChunkSize = 1024;
 constexpr size_t kGatedDownloadTotalSize = kGatedDownloadChunkSize * 2;
 constexpr base::TimeDelta kGatedDownloadPollInterval = base::Milliseconds(50);
@@ -305,7 +298,8 @@ std::unique_ptr<net::test_server::HttpResponse> HandleGatedDownload(
       &net::test_server::HandlePrefixedRequest, "/download-example",
       base::BindRepeating(&testing::HandleDownload)));
 
-  if (isHiddenTabWarningTest) {
+  if (isHiddenTabWarningTest ||
+      [self isRunningTest:@selector(testSaveToDriveAccountRemoved)]) {
     _downloadReleased = base::MakeRefCounted<DownloadReleaseFlag>();
     scoped_refptr<DownloadReleaseFlag> downloadReleased = _downloadReleased;
     __weak __typeof(self) weakSelf = self;
@@ -848,42 +842,11 @@ std::unique_ptr<net::test_server::HttpResponse> HandleGatedDownload(
 // Tests that removing the account while a Save to Drive download is in progress
 // fails the download and shows an error, instead of getting stuck.
 - (void)testSaveToDriveAccountRemoved {
-  // Sign-in.
+  // Hold the second half of the download response until the account is removed
+  // so the download cannot complete before sign-out finishes.
   FakeSystemIdentity* fakeIdentity = [FakeSystemIdentity fakeIdentity1];
-  [SigninEarlGrey signinWithFakeIdentity:fakeIdentity];
-
-  // Load a page with a download button and tap the download button. Use a
-  // larger size so the download is still in progress when the identity is
-  // removed.
-  [ChromeEarlGrey loadURL:self.testServer->GetURL("/?size=100000")];
-  [ChromeEarlGrey waitForWebStateContainingText:"Download"];
-  [ChromeEarlGrey tapWebStateElementWithID:@"download"];
-
-  // Check that the "Drive" button is presented and tap it.
-  [ChromeEarlGrey
-      waitForUIElementToAppearWithMatcher:
-          grey_allOf(grey_accessibilityID(
-                         kDownloadManagerSaveEllipsisAccessibilityIdentifier),
-                     grey_enabled(), nil)];
-  [[EarlGrey
-      selectElementWithMatcher:
-          grey_allOf(grey_accessibilityID(
-                         kDownloadManagerSaveEllipsisAccessibilityIdentifier),
-                     grey_enabled(), nil)] performAction:grey_tap()];
-
-  // Wait for the account picker to appear, select "Drive" and tap "Save".
-  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:AccountPicker()];
-  [ChromeEarlGrey
-      waitForUIElementToAppearWithMatcher:FileDestinationDriveButton()];
-  [[EarlGrey selectElementWithMatcher:FileDestinationDriveButton()]
-      performAction:grey_tap()];
-  [[EarlGrey selectElementWithMatcher:AccountPickerPrimaryButton()]
-      performAction:grey_tap()];
-
-  // Wait for the download manager to appear (signifying that the picker was
-  // successfully dismissed and download has started).
-  [ChromeEarlGrey
-      waitForUIElementToAppearWithMatcher:DownloadManagerCloseButton()];
+  [self startSaveToDriveDownloadAtPath:"/gated-download-page"
+                          withIdentity:fakeIdentity];
 
   // While download is in progress, remove account.
   [SigninEarlGrey forgetFakeIdentity:fakeIdentity];
@@ -898,6 +861,10 @@ std::unique_ptr<net::test_server::HttpResponse> HandleGatedDownload(
 
   // Verify that the user is signed out.
   [SigninEarlGrey verifySignedOut];
+
+  // Release the download so it completes after the account is removed and
+  // triggers the non-resumable Save to Drive failure.
+  _downloadReleased->data.store(true);
 
   // Verify that "Couldn't download" error is displayed.
   [ChromeEarlGrey
@@ -1079,7 +1046,8 @@ std::unique_ptr<net::test_server::HttpResponse> HandleGatedDownload(
   [AnalysisConnectorsAppInterface setNonBlockingDownloadProtectionRules];
   [AnalysisConnectorsAppInterface setBrowserDMToken];
 
-  [self startSaveToDriveDownloadAtPath:"/?size=5000"];
+  [self startSaveToDriveDownloadAtPath:"/?size=5000"
+                          withIdentity:[FakeSystemIdentity fakeIdentity1]];
 
   // Upload to Drive proceeds after the non-blocking file clone completes.
   [ChromeEarlGrey
@@ -1108,7 +1076,8 @@ std::unique_ptr<net::test_server::HttpResponse> HandleGatedDownload(
   // Hold the second half of the download response until tab 0 is hidden so the
   // blocking DLP scan cannot complete and present its alert while tab 0 is
   // still visible.
-  [self startSaveToDriveDownloadAtPath:"/gated-download-page"];
+  [self startSaveToDriveDownloadAtPath:"/gated-download-page"
+                          withIdentity:[FakeSystemIdentity fakeIdentity1]];
   [ChromeEarlGrey openNewTab];
   [ChromeEarlGrey waitForMainTabCount:2];
   _downloadReleased->data.store(true);
@@ -1160,10 +1129,13 @@ std::unique_ptr<net::test_server::HttpResponse> HandleGatedDownload(
   _downloadReleased.reset();
 }
 
-// Signs in, loads the download page at `relativePath`, opens the Save to Drive
-// picker, selects Drive, and starts the download.
-- (void)startSaveToDriveDownloadAtPath:(const std::string&)relativePath {
-  [SigninEarlGrey signinWithFakeIdentity:[FakeSystemIdentity fakeIdentity1]];
+// Resets the memorized destination, signs in with `fakeIdentity`, loads the
+// download page at `relativePath`, opens the Save to Drive picker, selects
+// Drive, and starts the download.
+- (void)startSaveToDriveDownloadAtPath:(const std::string&)relativePath
+                          withIdentity:(FakeSystemIdentity*)fakeIdentity {
+  [ChromeEarlGrey clearUserPrefWithName:prefs::kIosSaveToDriveDefaultGaiaId];
+  [SigninEarlGrey signinWithFakeIdentity:fakeIdentity];
   [ChromeEarlGrey loadURL:self.testServer->GetURL(relativePath)];
   [ChromeEarlGrey waitForWebStateContainingText:"Download"];
   [ChromeEarlGrey tapWebStateElementWithID:@"download"];
@@ -1175,6 +1147,12 @@ std::unique_ptr<net::test_server::HttpResponse> HandleGatedDownload(
       waitForUIElementToAppearWithMatcher:FileDestinationDriveButton()];
   [[EarlGrey selectElementWithMatcher:FileDestinationDriveButton()]
       performAction:grey_tap()];
+  // Wait for the identity chooser reveal animation and sheet resize to finish
+  // before tapping Save so the button does not shift mid-tap.
+  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:
+                      grey_allOf(chrome_test_util::AccountChooserButtonMatcher(
+                                     fakeIdentity),
+                                 grey_interactable(), nil)];
   [[EarlGrey selectElementWithMatcher:AccountPickerPrimaryButton()]
       performAction:grey_tap()];
   [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:AccountPicker()];
