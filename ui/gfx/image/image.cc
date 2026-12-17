@@ -59,9 +59,7 @@ Image& Image::operator=(Image&& other) noexcept = default;
 
 Image::~Image() = default;
 
-bool Image::operator==(const Image& other) const {
-  return storage_ == other.storage_;
-}
+bool Image::operator==(const Image& other) const = default;
 
 // static
 Image Image::CreateFrom1xBitmap(const SkBitmap& bitmap) {

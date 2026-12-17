@@ -18,15 +18,7 @@ namespace gfx {
 
 // A collection of parameters describing how text should be rendered on Linux.
 struct COMPONENT_EXPORT(GFX) FontRenderParams {
-  bool operator==(const FontRenderParams& other) const {
-    return antialiasing == other.antialiasing &&
-           text_contrast == other.text_contrast &&
-           text_gamma == other.text_gamma &&
-           subpixel_positioning == other.subpixel_positioning &&
-           autohinter == other.autohinter && use_bitmaps == other.use_bitmaps &&
-           hinting == other.hinting &&
-           subpixel_rendering == other.subpixel_rendering;
-  }
+  bool operator==(const FontRenderParams& other) const = default;
 
   // Level of hinting to be applied.
   enum Hinting {

@@ -33,9 +33,7 @@ class COMPONENT_EXPORT(GFX) GenericSharedMemoryId {
 
   bool is_valid() const { return id >= 0; }
 
-  bool operator==(const GenericSharedMemoryId& other) const {
-    return id == other.id;
-  }
+  bool operator==(const GenericSharedMemoryId& other) const = default;
 
   bool operator<(const GenericSharedMemoryId& other) const {
     return id < other.id;

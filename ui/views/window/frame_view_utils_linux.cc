@@ -146,10 +146,7 @@ ui::NavButtonProvider::FrameButtonDisplayType GetFrameButtonDisplayType(
 }
 
 bool DrawFrameButtonParams::operator==(
-    const DrawFrameButtonParams& other) const {
-  return top_area_height == other.top_area_height &&
-         maximized == other.maximized && active == other.active;
-}
+    const DrawFrameButtonParams& other) const = default;
 
 void MaybeUpdateCachedFrameButtonImages(
     ui::NavButtonProvider* nav_button_provider,

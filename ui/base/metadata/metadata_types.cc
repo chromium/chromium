@@ -135,10 +135,7 @@ ClassMetaData::ClassMemberIterator::ClassMemberIterator(
 }
 
 bool ClassMetaData::ClassMemberIterator::operator==(
-    const ClassMemberIterator& rhs) const {
-  return current_vector_index_ == rhs.current_vector_index_ &&
-         current_collection_ == rhs.current_collection_;
-}
+    const ClassMemberIterator& rhs) const = default;
 
 ClassMetaData::ClassMemberIterator&
 ClassMetaData::ClassMemberIterator::operator++() {

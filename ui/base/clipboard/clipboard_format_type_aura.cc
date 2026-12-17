@@ -42,9 +42,8 @@ bool ClipboardFormatType::operator<(const ClipboardFormatType& other) const {
   return data_ < other.data_;
 }
 
-bool ClipboardFormatType::operator==(const ClipboardFormatType& other) const {
-  return data_ == other.data_;
-}
+bool ClipboardFormatType::operator==(const ClipboardFormatType& other) const =
+    default;
 
 // static
 ClipboardFormatType ClipboardFormatType::CustomPlatformType(

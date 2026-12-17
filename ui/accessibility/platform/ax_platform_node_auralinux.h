@@ -83,10 +83,7 @@ struct FindInPageResultInfo {
   int start_offset;
   int end_offset;
 
-  bool operator==(const FindInPageResultInfo& other) const {
-    return (node == other.node) && (start_offset == other.start_offset) &&
-           (end_offset == other.end_offset);
-  }
+  bool operator==(const FindInPageResultInfo& other) const = default;
 };
 
 // This class with an enum is used to generate a bitmask which tracks the ATK

@@ -321,10 +321,8 @@ ResourceBundle::FontDetails::FontDetails(std::string typeface,
                                          gfx::Font::Weight weight)
     : typeface(typeface), size_delta(size_delta), weight(weight) {}
 
-bool ResourceBundle::FontDetails::operator==(const FontDetails& rhs) const {
-  return std::tie(typeface, size_delta, weight) ==
-         std::tie(rhs.typeface, rhs.size_delta, rhs.weight);
-}
+bool ResourceBundle::FontDetails::operator==(const FontDetails& rhs) const =
+    default;
 
 bool ResourceBundle::FontDetails::operator<(const FontDetails& rhs) const {
   return std::tie(typeface, size_delta, weight) <

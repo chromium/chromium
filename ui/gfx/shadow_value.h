@@ -43,10 +43,7 @@ class COMPONENT_EXPORT(GFX) ShadowValue {
   constexpr SkColor color() const { return color_; }
   constexpr bool is_pill_shaped() const { return is_pill_shaped_; }
 
-  constexpr bool operator==(const ShadowValue& other) const {
-    return offset_ == other.offset_ && blur_ == other.blur_ &&
-           color_ == other.color_ && is_pill_shaped_ == other.is_pill_shaped_;
-  }
+  constexpr bool operator==(const ShadowValue& other) const = default;
 
   constexpr bool operator<(const ShadowValue& other) const {
     return std::make_tuple(x(), y(), blur_, color_, is_pill_shaped_) <

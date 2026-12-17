@@ -41,12 +41,7 @@ struct COMPONENT_EXPORT(EVDEV) PalmFilterSample {
   gfx::PointF point;
   base::TimeTicks time;
 
-  bool operator==(const PalmFilterSample& other) const {
-    return major_radius == other.major_radius &&
-           minor_radius == other.minor_radius && pressure == other.pressure &&
-           edge == other.edge && tracking_id == other.tracking_id &&
-           point == other.point && time == other.time;
-  }
+  bool operator==(const PalmFilterSample& other) const = default;
 };
 
 COMPONENT_EXPORT(EVDEV)

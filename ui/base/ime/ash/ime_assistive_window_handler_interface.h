@@ -32,9 +32,7 @@ struct Bounds {
   // Position of the autocorrect span, or `caret` if not present.
   gfx::Rect autocorrect;
 
-  bool operator==(const Bounds& rhs) const {
-    return caret == rhs.caret && autocorrect == rhs.autocorrect;
-  }
+  bool operator==(const Bounds& rhs) const = default;
 };
 
 // A interface to handle the assistive windows related method call.

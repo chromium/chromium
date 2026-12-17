@@ -39,9 +39,7 @@ class COMPONENT_EXPORT(GEOMETRY) Vector2d {
   // Subtract the components of the |other| vector from the current vector.
   void Subtract(const Vector2d& other);
 
-  constexpr bool operator==(const Vector2d& other) const {
-    return x_ == other.x_ && y_ == other.y_;
-  }
+  constexpr bool operator==(const Vector2d& other) const = default;
   void operator+=(const Vector2d& other) { Add(other); }
   void operator-=(const Vector2d& other) { Subtract(other); }
 

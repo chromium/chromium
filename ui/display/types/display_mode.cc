@@ -60,11 +60,7 @@ bool DisplayMode::operator>(const DisplayMode& other) const {
   return other < *this;
 }
 
-bool DisplayMode::operator==(const DisplayMode& other) const {
-  return size_ == other.size_ && is_interlaced_ == other.is_interlaced_ &&
-         refresh_rate_ == other.refresh_rate_ &&
-         vsync_rate_min_ == other.vsync_rate_min_;
-}
+bool DisplayMode::operator==(const DisplayMode& other) const = default;
 
 std::string DisplayMode::ToString() const {
   return base::StringPrintf("[size=%s %srate=%f vsync_min=%f]",

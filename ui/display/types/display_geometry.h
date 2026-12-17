@@ -11,9 +11,7 @@
 namespace display {
 
 struct DISPLAY_TYPES_EXPORT DisplayGeometry {
-  bool operator==(const DisplayGeometry& other) const {
-    return bounds_px == other.bounds_px && scale == other.scale;
-  }
+  bool operator==(const DisplayGeometry& other) const = default;
 
   gfx::Rect bounds_px;
   float scale;

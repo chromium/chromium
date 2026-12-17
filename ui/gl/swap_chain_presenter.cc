@@ -368,10 +368,7 @@ SwapChainPresenter::ColorSpaceSupportedKey::ColorSpaceSupportedKey(
 SwapChainPresenter::ColorSpaceSupportedKey::~ColorSpaceSupportedKey() = default;
 
 bool SwapChainPresenter::ColorSpaceSupportedKey::operator==(
-    const ColorSpaceSupportedKey& other) const {
-  return format == other.format && color_space == other.color_space &&
-         output == other.output;
-}
+    const ColorSpaceSupportedKey& other) const = default;
 
 SwapChainPresenter::SwapChainPresenter(
     DCLayerTree* layer_tree,

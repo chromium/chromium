@@ -53,10 +53,7 @@ struct COLOR_SPACE_EXPORT HDRStaticMetadata {
   HDRStaticMetadata(const HDRStaticMetadata& rhs);
   HDRStaticMetadata& operator=(const HDRStaticMetadata& rhs);
 
-  bool operator==(const HDRStaticMetadata& rhs) const {
-    return ((max == rhs.max) && (max_avg == rhs.max_avg) && (min == rhs.min) &&
-            supported_eotf_mask == rhs.supported_eotf_mask);
-  }
+  bool operator==(const HDRStaticMetadata& rhs) const = default;
 
   bool IsEotfSupported(Eotf eotf) const {
     return (supported_eotf_mask & EotfMask({eotf})) != 0;

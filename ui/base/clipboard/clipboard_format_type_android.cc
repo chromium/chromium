@@ -38,9 +38,8 @@ bool ClipboardFormatType::operator<(const ClipboardFormatType& other) const {
   return data_ < other.data_;
 }
 
-bool ClipboardFormatType::operator==(const ClipboardFormatType& other) const {
-  return data_ == other.data_;
-}
+bool ClipboardFormatType::operator==(const ClipboardFormatType& other) const =
+    default;
 
 // static
 std::string ClipboardFormatType::WebCustomFormatName(int index) {

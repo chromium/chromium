@@ -29,11 +29,7 @@ AXEventIntent::AXEventIntent(const AXEventIntent& intent) = default;
 
 AXEventIntent& AXEventIntent::operator=(const AXEventIntent& intent) = default;
 
-bool operator==(const AXEventIntent& a, const AXEventIntent& b) {
-  return a.command == b.command && a.input_event_type == b.input_event_type &&
-         a.text_boundary == b.text_boundary &&
-         a.move_direction == b.move_direction;
-}
+bool operator==(const AXEventIntent& a, const AXEventIntent& b) = default;
 
 std::string AXEventIntent::ToString() const {
   return std::string("AXEventIntent(") + ui::ToString(command) + ',' +

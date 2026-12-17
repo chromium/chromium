@@ -160,9 +160,7 @@ struct Swatch {
   // The population correlates to a count, so it should be 1 or greater.
   size_t population;
 
-  bool operator==(const Swatch& other) const {
-    return color == other.color && population == other.population;
-  }
+  bool operator==(const Swatch& other) const = default;
 };
 
 // Used to filter colors from swatches. Called with the candidate color and will
