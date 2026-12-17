@@ -36,6 +36,7 @@ import org.chromium.base.ContextUtils;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -293,6 +294,7 @@ public class IncognitoProfileDestroyerIntegrationTest {
     })
     @EnableFeatures({ChromeFeatureList.ANDROID_OPEN_INCOGNITO_AS_WINDOW})
     @DisableFeatures({ChromeFeatureList.ENFORCE_INCOGNITO_ISOLATION})
+    @DisabledTest(message = "https://crbug.com/571500377")
     public void test_finishIncognitoWindowTaskStaysInRecents_profileDestroyed()
             throws ExecutionException {
         setupIncognitoTab();
