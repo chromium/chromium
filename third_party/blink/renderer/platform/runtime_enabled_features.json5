@@ -5154,6 +5154,12 @@
       implied_by: ["RouteMatching"],
     },
     {
+      // Kill switch for https://crbug.com/590186059. Ensures that
+      // PerformanceNavigationTiming's responseEnd doesn't precede responseStart.
+      name: "NavigationTimingClampResponseEndToResponseStart",
+      status: "stable",
+    },
+    {
       // Exposes navigation redirect timing (redirectCount, redirectStart and
       // redirectEnd) for cross-origin redirect chains when every redirect opts
       // in to the navigation's destination origin via Timing-Allow-Origin and

@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/core/timing/performance_navigation_timing.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <utility>
@@ -342,9 +343,21 @@ DOMHighResTimeStamp PerformanceNavigationTiming::fetchStart() const {
 }
 
 DOMHighResTimeStamp PerformanceNavigationTiming::responseEnd() const {
-  return Performance::MonotonicTimeToDOMHighResTimeStamp(
-      TimeOrigin(), document_load_timing_values_->response_end,
-      AllowNegativeValues(), CrossOriginIsolatedCapability());
+  const base::TimeTicks response_end =
+      document_load_timing_values_->response_end;
+  DOMHighResTimeStamp result = Performance::MonotonicTimeToDOMHighResTimeStamp(
+      TimeOrigin(), response_end, AllowNegativeValues(),
+      CrossOriginIsolatedCapability());
+  // responseEnd shouldn't precede responseStart. It can, e.g. when a
+  // navigational prefetch completed before responseStart, which is clamped to
+  // fetchStart. A null response_end means the response hasn't ended yet, so
+  // keep returning 0 rather than responseStart.
+  if (!response_end.is_null() &&
+      RuntimeEnabledFeatures::
+          NavigationTimingClampResponseEndToResponseStartEnabled()) {
+    result = std::max(result, responseStart());
+  }
+  return result;
 }
 
 // Overriding PerformanceEntry's attributes.
