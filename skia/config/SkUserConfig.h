@@ -158,8 +158,6 @@ SK_API void SkLog_FileLine(const char* file,
 
 #define SK_LEGACY_SPECIAL_IMAGE_SAMPLING
 
-#define SK_LEGACY_SHADER_BLUR_1D_BOUNDS
-
 // Use pure gamma 2.4 for SkNamedTransferFn::kRec2020 (matching CSS Color 4 and
 // ITU-R BT.1886).
 #define SK_USE_GAMMA_24_FOR_REC2020
