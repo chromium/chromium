@@ -1,0 +1,5 @@
+This is a testharness.js-based test.
+[FAIL] Test stopping one MediaStream's tracks silences only its detector (cloned tracks, MediaStreamAudioSourceNode@32000, MediaStreamAudioSourceNode@44100, MediaStreamAudioSourceNode@96000)
+  assert_true: Detector in context with rate 32000 should have no input after operation. expected true got false
+Harness: the test ran to completion.
+
