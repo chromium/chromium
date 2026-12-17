@@ -177,7 +177,10 @@
       <parameter name="to" code="insh" description="The new location for the object(s)." type="location specifier">
         <cocoa key="ToLocation"/>
       </parameter>
-      <result description="the moved object(s)" type="specifier"/>
+      <result description="the moved object(s)">
+        <type type="specifier"/>
+        <type type="specifier" list="yes"/>
+      </result>
     </command>
 
     <command name="print" code="aevtpdoc" description="Print an object.">

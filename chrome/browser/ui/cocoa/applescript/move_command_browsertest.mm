@@ -10,14 +10,18 @@
 
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #import "base/apple/foundation_util.h"
+#include "base/strings/sys_string_conversions.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #import "chrome/browser/ui/cocoa/applescript/applescript_test_utils.h"
+#import "chrome/browser/ui/cocoa/applescript/browsercrapplication+applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/constants_applescript.h"
+#import "chrome/browser/ui/cocoa/applescript/error_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/tab_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/window_applescript.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
@@ -103,6 +107,23 @@ TabAppleScript* ResolveTabFromDescriptor(NSAppleEventDescriptor* desc) {
   }
   return base::apple::ObjCCast<TabAppleScript>(
       spec.objectsByEvaluatingSpecifier);
+}
+
+NSArray<TabAppleScript*>* ResolveTabListFromDescriptor(
+    NSAppleEventDescriptor* desc) {
+  if (!desc || desc.descriptorType != typeAEList) {
+    return nil;
+  }
+  NSMutableArray<TabAppleScript*>* tabs =
+      [NSMutableArray arrayWithCapacity:desc.numberOfItems];
+  for (NSInteger i = 1; i <= desc.numberOfItems; ++i) {
+    TabAppleScript* tab = ResolveTabFromDescriptor([desc descriptorAtIndex:i]);
+    if (!tab) {
+      return nil;
+    }
+    [tabs addObject:tab];
+  }
+  return tabs;
 }
 
 NSIndexSpecifier* MakeTabIndexSpecifier(WindowAppleScript* window,
@@ -448,6 +469,51 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveAcrossWindows) {
     EXPECT_NSEQ(@5, moved.index);
   }
 
+  // Draining a multi-tab window via `every tab of fourthWindow` appends all of
+  // its tabs in order and immediately excludes the closing source window from
+  // `[NSApp appleScriptWindows]` even before destruction finishes.
+  {
+    BrowserWindowInterface* fourth_browser =
+        CreateBrowser(browser()->GetProfile());
+    ASSERT_TRUE(fourth_browser);
+    content::WebContents* drain_tab1 =
+        fourth_browser->GetTabStripModel()->GetActiveWebContents();
+    content::WebContents* drain_tab2 = chrome::AddSelectedTabWithURL(
+        fourth_browser, url1, ui::PAGE_TRANSITION_TYPED);
+    ASSERT_TRUE(content::WaitForLoadStop(drain_tab2));
+    WindowAppleScript* window4 =
+        [[WindowAppleScript alloc] initWithBrowser:fourth_browser];
+    NSString* window4_id = [window4.uniqueID copy];
+
+    ui_test_utils::BrowserDestroyedObserver destroyed_observer(fourth_browser);
+    MoveEventResult result = ExecuteMoveEvent(
+        MakeTabsPropertySpecifier(window4).descriptor,
+        MakeInsertionLocationDescriptor(
+            MakeTabsPropertySpecifier(window2).descriptor, kAEEnd));
+    ASSERT_EQ(0, result.error_number);
+
+    // Before the run loop finishes tearing down `fourth_browser`,
+    // `GetWindowsForContainer` must already filter out `window4`.
+    for (WindowAppleScript* live_window in [NSApp appleScriptWindows]) {
+      EXPECT_NSNE(window4_id, live_window.uniqueID);
+    }
+
+    destroyed_observer.Wait();
+
+    NSArray<TabAppleScript*>* moved =
+        ResolveTabListFromDescriptor(result.descriptor);
+    ASSERT_EQ(2u, moved.count);
+    EXPECT_EQ(drain_tab1, moved[0].webContents);
+    EXPECT_EQ(drain_tab2, moved[1].webContents);
+    EXPECT_NSEQ(window2, moved[0].window);
+    EXPECT_NSEQ(window2, moved[1].window);
+    EXPECT_EQ(7, second_browser->GetTabStripModel()->count());
+    EXPECT_EQ(drain_tab1,
+              second_browser->GetTabStripModel()->GetWebContentsAt(5));
+    EXPECT_EQ(drain_tab2,
+              second_browser->GetTabStripModel()->GetWebContentsAt(6));
+  }
+
   // Moving between two incognito windows of the same profile succeeds.
   {
     BrowserWindowInterface* incog1 = CreateIncognitoBrowser();
@@ -511,6 +577,280 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveAcrossWindows) {
 
     CloseBrowserSynchronously(guest1);
     CloseBrowserSynchronously(guest2);
+  }
+
+  CloseBrowserSynchronously(second_browser);
+}
+
+IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveMultipleTabs) {
+  ASSERT_TRUE(EnsureAppleScriptSuiteLoaded());
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  const GURL url1 = embedded_test_server()->GetURL("/title1.html");
+  const GURL url2 = embedded_test_server()->GetURL("/title2.html");
+
+  // window1 = [A(url1), B(url2), C(url1), D(url2)].
+  content::WebContents* tab_a =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(content::NavigateToURL(tab_a, url1));
+  content::WebContents* tab_b =
+      chrome::AddSelectedTabWithURL(browser(), url2, ui::PAGE_TRANSITION_TYPED);
+  ASSERT_TRUE(content::WaitForLoadStop(tab_b));
+  content::WebContents* tab_c =
+      chrome::AddSelectedTabWithURL(browser(), url1, ui::PAGE_TRANSITION_TYPED);
+  ASSERT_TRUE(content::WaitForLoadStop(tab_c));
+  content::WebContents* tab_d =
+      chrome::AddSelectedTabWithURL(browser(), url2, ui::PAGE_TRANSITION_TYPED);
+  ASSERT_TRUE(content::WaitForLoadStop(tab_d));
+
+  BrowserWindowInterface* second_browser =
+      CreateBrowser(browser()->GetProfile());
+  ASSERT_TRUE(second_browser);
+  content::WebContents* tab_e =
+      second_browser->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(content::NavigateToURL(tab_e, url1));
+
+  WindowAppleScript* window1 =
+      [[WindowAppleScript alloc] initWithBrowser:browser()];
+  WindowAppleScript* window2 =
+      [[WindowAppleScript alloc] initWithBrowser:second_browser];
+  NSScriptClassDescription* window_class_desc =
+      window1.objectSpecifier.keyClassDescription;
+  NSScriptClassDescription* tab_class_desc =
+      [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
+          classDescriptionWithAppleEventCode:'CrTb'];
+  ASSERT_TRUE(tab_class_desc);
+
+  // Range specifier: `move (tabs 1 thru 2 of window 1) to end of tabs of
+  // window 1` -> [C, D, A, B].
+  {
+    NSIndexSpecifier* start_spec = [[NSIndexSpecifier alloc]
+        initWithContainerClassDescription:window_class_desc
+                       containerSpecifier:nil
+                                      key:AppleScript::kTabsProperty
+                                    index:0];
+    start_spec.containerIsRangeContainerObject = YES;
+    NSIndexSpecifier* end_spec = [[NSIndexSpecifier alloc]
+        initWithContainerClassDescription:window_class_desc
+                       containerSpecifier:nil
+                                      key:AppleScript::kTabsProperty
+                                    index:1];
+    end_spec.containerIsRangeContainerObject = YES;
+    NSRangeSpecifier* range_spec = [[NSRangeSpecifier alloc]
+        initWithContainerClassDescription:window_class_desc
+                       containerSpecifier:window1.objectSpecifier
+                                      key:AppleScript::kTabsProperty
+                           startSpecifier:start_spec
+                             endSpecifier:end_spec];
+
+    MoveEventResult result = ExecuteMoveEvent(
+        range_spec.descriptor,
+        MakeInsertionLocationDescriptor(
+            MakeTabsPropertySpecifier(window1).descriptor, kAEEnd));
+    ASSERT_EQ(0, result.error_number);
+    EXPECT_EQ((std::vector<content::WebContents*>{tab_c, tab_d, tab_a, tab_b}),
+              GetTabWebContentsOrder(browser()));
+    NSArray<TabAppleScript*>* moved =
+        ResolveTabListFromDescriptor(result.descriptor);
+    ASSERT_EQ(2u, moved.count);
+    EXPECT_EQ(tab_a, moved[0].webContents);
+    EXPECT_EQ(tab_b, moved[1].webContents);
+  }
+
+  // Move D (url2) to window2 so window1 has only one url2 tab (B) for the
+  // 1-match `whose` test below: window1 = [C(url1), A(url1), B(url2)],
+  // window2 = [E(url1), D(url2)].
+  {
+    MoveEventResult result = ExecuteMoveEvent(
+        MakeTabIndexSpecifier(window1, 1).descriptor,
+        MakeInsertionLocationDescriptor(
+            MakeTabsPropertySpecifier(window2).descriptor, kAEEnd));
+    ASSERT_EQ(0, result.error_number);
+  }
+
+  NSScriptCommandDescription* move_desc =
+      [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
+          commandDescriptionWithAppleEventClass:kAECoreSuite
+                              andAppleEventCode:kAEMove];
+  ASSERT_TRUE(move_desc);
+
+  // `NSWhoseSpecifier` (0 matches, 1 match, and cross-window matches):
+  auto make_url_whose = [&](NSScriptObjectSpecifier* container_spec,
+                            const GURL& target_url) {
+    NSPropertySpecifier* url_spec = [[NSPropertySpecifier alloc]
+        initWithContainerClassDescription:tab_class_desc
+                       containerSpecifier:nil
+                                      key:@"URL"];
+    url_spec.containerIsObjectBeingTested = YES;
+    NSSpecifierTest* test = [[NSSpecifierTest alloc]
+        initWithObjectSpecifier:url_spec
+             comparisonOperator:NSEqualToComparison
+                     testObject:base::SysUTF8ToNSString(target_url.spec())];
+    return [[NSWhoseSpecifier alloc]
+        initWithContainerClassDescription:window_class_desc
+                       containerSpecifier:container_spec
+                                      key:AppleScript::kTabsProperty
+                                     test:test];
+  };
+
+  // 0 matches returns empty array without error.
+  {
+    NSScriptCommand* cmd = [move_desc createCommandInstance];
+    cmd.receiversSpecifier =
+        make_url_whose(window1.objectSpecifier, GURL("https://no-match.test/"));
+    cmd.arguments = @{
+      @"ToLocation" : [[NSPositionalSpecifier alloc]
+          initWithPosition:NSPositionEnd
+           objectSpecifier:MakeTabsPropertySpecifier(window2)],
+    };
+    id result = [cmd executeCommand];
+    EXPECT_EQ(0, cmd.scriptErrorNumber);
+    NSArray* moved_specs = base::apple::ObjCCast<NSArray>(result);
+    ASSERT_TRUE(moved_specs);
+    EXPECT_EQ(0u, moved_specs.count);
+  }
+
+  // 1 match (`every tab of window 1 whose URL is url2` -> [B]) still returns a
+  // 1-element array of specifiers.
+  {
+    NSScriptCommand* cmd = [move_desc createCommandInstance];
+    cmd.receiversSpecifier = make_url_whose(window1.objectSpecifier, url2);
+    cmd.arguments = @{
+      @"ToLocation" : [[NSPositionalSpecifier alloc]
+          initWithPosition:NSPositionEnd
+           objectSpecifier:MakeTabsPropertySpecifier(window2)],
+    };
+    id result = [cmd executeCommand];
+    EXPECT_EQ(0, cmd.scriptErrorNumber);
+    NSArray* moved_specs = base::apple::ObjCCast<NSArray>(result);
+    ASSERT_EQ(1u, moved_specs.count);
+    NSScriptObjectSpecifier* spec =
+        base::apple::ObjCCast<NSScriptObjectSpecifier>(moved_specs[0]);
+    ASSERT_TRUE(spec);
+    TabAppleScript* moved_tab = base::apple::ObjCCast<TabAppleScript>(
+        spec.objectsByEvaluatingSpecifier);
+    ASSERT_TRUE(moved_tab);
+    EXPECT_EQ(tab_b, moved_tab.webContents);
+    EXPECT_NSEQ(window2, moved_tab.window);
+    EXPECT_EQ((std::vector<content::WebContents*>{tab_c, tab_a}),
+              GetTabWebContentsOrder(browser()));
+    EXPECT_EQ((std::vector<content::WebContents*>{tab_e, tab_d, tab_b}),
+              GetTabWebContentsOrder(second_browser));
+  }
+
+  // Cross-window `every tab of every window whose URL is url1` moved to
+  // beginning of window2 pulls [C, A] from window1 and keeps E from window2.
+  {
+    NSScriptClassDescription* app_class_desc =
+        [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
+            classDescriptionWithAppleEventCode:cApplication];
+    ASSERT_TRUE(app_class_desc);
+    NSPropertySpecifier* all_windows_spec = [[NSPropertySpecifier alloc]
+        initWithContainerClassDescription:app_class_desc
+                       containerSpecifier:nil
+                                      key:AppleScript::kWindowsProperty];
+
+    // Add an extra tab to window1 so window1 stays open during teardown.
+    content::WebContents* tab_keep = chrome::AddSelectedTabWithURL(
+        browser(), url2, ui::PAGE_TRANSITION_TYPED);
+    ASSERT_TRUE(content::WaitForLoadStop(tab_keep));
+
+    NSScriptCommand* cmd = [move_desc createCommandInstance];
+    cmd.receiversSpecifier = make_url_whose(all_windows_spec, url1);
+    cmd.arguments = @{
+      @"ToLocation" : [[NSPositionalSpecifier alloc]
+          initWithPosition:NSPositionBeginning
+           objectSpecifier:MakeTabsPropertySpecifier(window2)],
+    };
+    id result = [cmd executeCommand];
+    EXPECT_EQ(0, cmd.scriptErrorNumber);
+    NSArray* moved_specs = base::apple::ObjCCast<NSArray>(result);
+    ASSERT_EQ(3u, moved_specs.count);
+
+    EXPECT_EQ((std::vector<content::WebContents*>{tab_keep}),
+              GetTabWebContentsOrder(browser()));
+    // All 3 url1 tabs (C, A, E) are now at the beginning of window2 before D
+    // and B.
+    std::vector<content::WebContents*> win2_order =
+        GetTabWebContentsOrder(second_browser);
+    ASSERT_EQ(5u, win2_order.size());
+    EXPECT_EQ(tab_d, win2_order[3]);
+    EXPECT_EQ(tab_b, win2_order[4]);
+  }
+
+  // Array-valued `before`/`after` anchor specifiers use the first/last matched
+  // tab respectively, and an empty anchor fails with `kInvalidTab`.
+  {
+    std::vector<content::WebContents*> before_order =
+        GetTabWebContentsOrder(second_browser);
+    ASSERT_EQ(5u, before_order.size());
+    content::WebContents* last_tab = before_order[4];
+
+    NSIndexSpecifier* anchor_start = [[NSIndexSpecifier alloc]
+        initWithContainerClassDescription:window_class_desc
+                       containerSpecifier:nil
+                                      key:AppleScript::kTabsProperty
+                                    index:1];
+    anchor_start.containerIsRangeContainerObject = YES;
+    NSIndexSpecifier* anchor_end = [[NSIndexSpecifier alloc]
+        initWithContainerClassDescription:window_class_desc
+                       containerSpecifier:nil
+                                      key:AppleScript::kTabsProperty
+                                    index:2];
+    anchor_end.containerIsRangeContainerObject = YES;
+    NSRangeSpecifier* anchor_range = [[NSRangeSpecifier alloc]
+        initWithContainerClassDescription:window_class_desc
+                       containerSpecifier:window2.objectSpecifier
+                                      key:AppleScript::kTabsProperty
+                           startSpecifier:anchor_start
+                             endSpecifier:anchor_end];
+
+    // `before (tabs 2 thru 3 of window2)` anchors before index 1 (first match).
+    {
+      NSScriptCommand* cmd = [move_desc createCommandInstance];
+      cmd.receiversSpecifier = MakeTabIndexSpecifier(window2, 4);
+      cmd.arguments = @{
+        @"ToLocation" :
+            [[NSPositionalSpecifier alloc] initWithPosition:NSPositionBefore
+                                            objectSpecifier:anchor_range],
+      };
+      EXPECT_TRUE([cmd executeCommand]);
+      ASSERT_EQ(0, cmd.scriptErrorNumber);
+      EXPECT_EQ(last_tab,
+                second_browser->GetTabStripModel()->GetWebContentsAt(1));
+    }
+
+    // `after (tabs 2 thru 3 of window2)` anchors after index 2 (last match),
+    // moving index 0 to index 2.
+    {
+      content::WebContents* first_tab =
+          second_browser->GetTabStripModel()->GetWebContentsAt(0);
+      NSScriptCommand* cmd = [move_desc createCommandInstance];
+      cmd.receiversSpecifier = MakeTabIndexSpecifier(window2, 0);
+      cmd.arguments = @{
+        @"ToLocation" :
+            [[NSPositionalSpecifier alloc] initWithPosition:NSPositionAfter
+                                            objectSpecifier:anchor_range],
+      };
+      EXPECT_TRUE([cmd executeCommand]);
+      ASSERT_EQ(0, cmd.scriptErrorNumber);
+      EXPECT_EQ(first_tab,
+                second_browser->GetTabStripModel()->GetWebContentsAt(2));
+    }
+
+    // `before (every tab of window2 whose URL is "https://no-match.test/")`
+    // evaluates to an empty array and fails with `kInvalidTab`.
+    NSScriptCommand* empty_anchor_cmd = [move_desc createCommandInstance];
+    empty_anchor_cmd.receiversSpecifier = MakeTabIndexSpecifier(window2, 0);
+    empty_anchor_cmd.arguments = @{
+      @"ToLocation" : [[NSPositionalSpecifier alloc]
+          initWithPosition:NSPositionBefore
+           objectSpecifier:make_url_whose(window2.objectSpecifier,
+                                          GURL("https://no-match.test/"))],
+    };
+    EXPECT_FALSE([empty_anchor_cmd executeCommand]);
+    EXPECT_EQ(std::to_underlying(Error::kInvalidTab),
+              empty_anchor_cmd.scriptErrorNumber);
   }
 
   CloseBrowserSynchronously(second_browser);
