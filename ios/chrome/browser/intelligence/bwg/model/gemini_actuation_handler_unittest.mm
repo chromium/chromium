@@ -44,6 +44,7 @@
 #import "ios/chrome/browser/tab_insertion/model/tab_insertion_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_notifier_browser_agent.h"
+#import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/public/provider/chrome/browser/bwg/gemini_api.h"
 #import "ios/web/public/navigation/web_state_policy_decider.h"
@@ -55,6 +56,7 @@
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
+#import "ui/base/l10n/l10n_util.h"
 #import "url/gurl.h"
 #import "url/origin.h"
 #import "url/url_constants.h"
@@ -131,9 +133,6 @@ NSString* const kTestTaskTitle = @"Test Task";
 NSString* const kTestChatMessage = @"Start task";
 NSString* const kTestSessionID = @"session_id";
 NSString* const kTestConversationID = @"conversation_id";
-
-// Mirrors `kTakeoverCompletedUserResponse` in `gemini_actuation_handler.mm`.
-NSString* const kExpectedTakeoverUserResponse = @"Give back task";
 
 class GeminiActuationHandlerTest : public PlatformTest {
  public:
@@ -1930,7 +1929,9 @@ TEST_F(GeminiActuationHandlerTest,
   GeminiActuationResponse* response = future.Get();
   ASSERT_NE(nil, response);
   EXPECT_EQ(actor::mojom::ActionResultCode::kOk, response.resultCode);
-  EXPECT_NSEQ(kExpectedTakeoverUserResponse, response.userResponse);
+  EXPECT_NSEQ(
+      l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_GIVE_BACK_TASK_BUTTON),
+      response.userResponse);
   ASSERT_NE(nil, response.serializedActionsResult);
   optimization_guide::proto::ActionsResult actions_result;
   ASSERT_TRUE(

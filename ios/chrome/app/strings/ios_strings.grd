@@ -362,8 +362,14 @@
       <message name="IDS_IOS_ACTOR_CLOSE_TAB_ALERT_TITLE" desc="Title of the alert shown when the user closes a tab on which an AI actor is performing a task, asking whether to close the tab and end the task. [iOS only]">
         Close tab and end task?
       </message>
+      <message name="IDS_IOS_ACTOR_HEADER_GIVE_BACK_BUTTON" desc="Short label of the button in the minimized actuation header while the user has taken over browser control. Tapping it returns control of the task to the AI actor. [iOS only] [CHAR_LIMIT=15]">
+        Give back
+      </message>
       <message name="IDS_IOS_ACTOR_HEADER_INPUT_NEEDED" desc="Title of the minimized actuation header when the actor is waiting for input or confirmation from the user. The task title is displayed below it. [iOS only]">
         Input needed
+      </message>
+      <message name="IDS_IOS_ACTOR_HEADER_TAKING_OVER" desc="Title of the minimized actuation header while the user has taken over browser control from the AI actor. The task title is displayed below it. [iOS only]">
+        You're taking over
       </message>
       <message name="IDS_IOS_ACTOR_HEADER_TASK_DONE" desc="Title of the minimized actuation header when the actor successfully completed the task. The task title is displayed below it. [iOS only]">
         Task done
@@ -386,6 +392,9 @@
       <message name="IDS_IOS_ACTOR_OVERLAY_INTERACTION_LIMITED_SNACKBAR" desc="Snackbar message shown when the user taps on the page or disabled navigation buttons while Gemini is actively performing a task on the tab, explaining that they must stop the task or wait for Gemini to finish before interacting with the site. [iOS only]">
         To interact with this site, stop the current task or wait for Gemini to finish working
       </message>
+      <message name="IDS_IOS_ACTOR_WORKLOG_ANSWER_BUTTON" desc="Label of the button shown when the AI actor asks the user a question or requests confirmation. Tapping it opens a text field to type an answer. This text is a verb. [iOS only]" meaning="Action button (verb) to open the reply field and answer the AI actor">
+        Answer
+      </message>
       <message name="IDS_IOS_ACTOR_WORKLOG_CHIP_CLICKING" desc="Worklog chip label indicating the actor is clicking an element on the page. [iOS only]">
         Clicking
       </message>
@@ -407,8 +416,14 @@
       <message name="IDS_IOS_ACTOR_WORKLOG_CHIP_WAITING" desc="Worklog chip label indicating the actor is waiting. [iOS only]">
         Waiting
       </message>
+      <message name="IDS_IOS_ACTOR_WORKLOG_END_TASK_BUTTON" desc="Secondary button label shown when the user paused an AI task. Tapping it permanently ends the task. [iOS only]">
+        End task
+      </message>
+      <message name="IDS_IOS_ACTOR_WORKLOG_GIVE_BACK_TASK_BUTTON" desc="Label of the button shown while the user has taken over browser control from the AI actor. Tapping it returns control of the task to the AI actor and also sends this text as the user's reply to resume the task. [iOS only]">
+        Give back task
+      </message>
       <message name="IDS_IOS_ACTOR_WORKLOG_NAVIGATION_CONFIRMATION_CONTINUE_BUTTON" desc="Primary button label allowing Gemini to continue navigating to a sensitive site. [iOS only]">
-        Continue
+        Continue task
       </message>
       <message name="IDS_IOS_ACTOR_WORKLOG_NAVIGATION_CONFIRMATION_DECLINE_BUTTON" desc="Secondary button label declining Gemini navigation to a sensitive site. [iOS only]">
         Don't use this site
@@ -418,6 +433,9 @@
       </message>
       <message name="IDS_IOS_ACTOR_WORKLOG_NAVIGATION_CONFIRMATION_TITLE" desc="Title in the actuation worklog asking the user whether to let Gemini navigate to a specific domain. [iOS only]">
         Let Gemini go to <ph name="SITE_DOMAIN">$1<ex>healthequity.com</ex></ph>?
+      </message>
+      <message name="IDS_IOS_ACTOR_WORKLOG_RESUME_TASK_BUTTON" desc="Label of the button shown when the user paused an AI task. Tapping it resumes the task. [iOS only]">
+        Resume task
       </message>
       <message name="IDS_IOS_ACTOR_WORKLOG_SUGGESTIONS_ADDRESS_TITLE" desc="Title of worklog card prompting the user to select an address. [iOS only]">
         Select address
@@ -449,6 +467,9 @@
       <message name="IDS_IOS_ACTOR_WORKLOG_SUGGESTIONS_PAYMENT_TITLE" desc="Title of worklog card prompting the user to fill payment info. [iOS only]">
         Filling payment info
       </message>
+      <message name="IDS_IOS_ACTOR_WORKLOG_TAKE_OVER_TASK_BUTTON" desc="Label of the button shown when the AI actor asks the user to take over browser control to complete a step manually. [iOS only]">
+        Take over task
+      </message>
       <message name="IDS_IOS_ACTOR_WORKLOG_TASK_CONTINUES" desc="Title of the worklog step shown when an actor task resumes after the user responded. [iOS only]">
         Task continues
       </message>
@@ -460,6 +481,12 @@
       </message>
       <message name="IDS_IOS_ACTOR_WORKLOG_TASK_FAILED_TITLE" desc="Title of the worklog step shown when an actor task fails. [iOS only]">
         Something went wrong
+      </message>
+      <message name="IDS_IOS_ACTOR_WORKLOG_TASK_PAUSED" desc="Title of the worklog step and intervention card shown when the user paused an AI task. [iOS only]">
+        Task paused
+      </message>
+      <message name="IDS_IOS_ACTOR_WORKLOG_TASK_STOPPED" desc="Title of the worklog step shown when the user stopped an AI task. [iOS only]">
+        Task stopped
       </message>
       <message name="IDS_IOS_ACTOR_WORKLOG_USER_RESPONDED_TITLE" desc="Title of the worklog step shown when the user responds to the actor, either by typing a message or by tapping a button. [iOS only]">
         You responded

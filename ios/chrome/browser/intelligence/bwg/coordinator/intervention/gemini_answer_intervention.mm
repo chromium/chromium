@@ -31,12 +31,11 @@
     _message = [message copy];
     _callback = callback;
     _placeholder = placeholder.length > 0 ? [placeholder copy] : nil;
-    // TODO(crbug.com/573515833): Use a dedicated string for the button.
     ActuationInterventionAction* answerAction =
         [[ActuationInterventionAction alloc]
             initWithIdentifier:InterventionActionIdentifier::kAnswer
                          title:l10n_util::GetNSString(
-                                   IDS_IOS_ACTOR_INPUT_PLATE_PLACEHOLDER)];
+                                   IDS_IOS_ACTOR_WORKLOG_ANSWER_BUTTON)];
     _data = [ActuationInterventionData rowItemWithActions:@[ answerAction ]];
   }
   return self;

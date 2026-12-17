@@ -13,16 +13,10 @@
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data_builders.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/intervention/gemini_intervention+subclassing.h"
+#import "ios/chrome/grit/ios_strings.h"
+#import "ui/base/l10n/l10n_util.h"
 
 namespace {
-
-// TODO(crbug.com/573515833): Localize the strings.
-// Label of the intervention button starting user takeover.
-NSString* const kTakeOverTaskButtonText = @"Take over task";
-// Label of the intervention button returning control after user takeover.
-NSString* const kGiveBackTaskButtonText = @"Give back task";
-// Shorter label of the button returning control, e.g. in the minimized header.
-NSString* const kGiveBackTaskButtonShortText = @"Give back";
 
 // Returns a row intervention with a single action identified by `identifier`,
 // labeled `title`, and `short_title` where room is limited.
@@ -60,8 +54,9 @@ ActuationInterventionData* SingleActionData(
     _message = [message copy];
     _startCallback = startCallback;
     _completionCallback = completionCallback;
-    _data = SingleActionData(InterventionActionIdentifier::kTakeOver,
-                             kTakeOverTaskButtonText);
+    _data = SingleActionData(
+        InterventionActionIdentifier::kTakeOver,
+        l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_TAKE_OVER_TASK_BUTTON));
   }
   return self;
 }
@@ -86,9 +81,10 @@ ActuationInterventionData* SingleActionData(
       // Swaps to the give-back action in place, keeping the takeover pending.
       ProceduralBlock startCallback = std::exchange(_startCallback, nil);
       CHECK(startCallback);
-      _data = SingleActionData(InterventionActionIdentifier::kContinue,
-                               kGiveBackTaskButtonText,
-                               kGiveBackTaskButtonShortText);
+      _data = SingleActionData(
+          InterventionActionIdentifier::kContinue,
+          l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_GIVE_BACK_TASK_BUTTON),
+          l10n_util::GetNSString(IDS_IOS_ACTOR_HEADER_GIVE_BACK_BUTTON));
       [self notifyDidChange];
       // Called last, as it may synchronously update the task.
       startCallback();

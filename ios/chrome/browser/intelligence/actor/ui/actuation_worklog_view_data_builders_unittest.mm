@@ -116,7 +116,8 @@ TEST_F(ActuationWorklogViewDataBuildersTest, TestHeaderContentShowsStatus) {
   const std::pair<actor::ActorTaskState, NSString*> kStatuses[] = {
       {kWaitingOnUser,
        l10n_util::GetNSString(IDS_IOS_ACTOR_HEADER_INPUT_NEEDED)},
-      {kPausedByActor, @"You're taking over"},
+      {kPausedByActor,
+       l10n_util::GetNSString(IDS_IOS_ACTOR_HEADER_TAKING_OVER)},
       {kFinished, l10n_util::GetNSString(IDS_IOS_ACTOR_HEADER_TASK_DONE)},
       {kCancelled, l10n_util::GetNSString(IDS_IOS_ACTOR_HEADER_TASK_STOPPED)},
       {kFailed, l10n_util::GetNSString(IDS_IOS_ACTOR_HEADER_TASK_FAILED)},
@@ -282,7 +283,8 @@ TEST_F(ActuationWorklogViewDataBuildersTest, TestItemForTaskPaused) {
   ActuationWorklogItem* item = ActuationWorklogItemForTaskPaused();
 
   EXPECT_EQ(item.style, ActuationWorklogItemStyle::kLabeled);
-  EXPECT_NSEQ(item.title, @"Task paused");
+  EXPECT_NSEQ(item.title,
+              l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_TASK_PAUSED));
   EXPECT_FALSE(item.subtitle);
   EXPECT_TRUE(item.icon);
 }

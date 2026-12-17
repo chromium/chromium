@@ -43,10 +43,12 @@
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
+#import "ios/chrome/grit/ios_strings.h"
 #import "ios/public/provider/chrome/browser/bwg/gemini_api.h"
 #import "ios/web/public/web_state.h"
 #import "ios/web/public/web_state_id.h"
 #import "third_party/abseil-cpp/absl/container/flat_hash_set.h"
+#import "ui/base/l10n/l10n_util.h"
 #import "url/gurl.h"
 #import "url/origin.h"
 
@@ -112,12 +114,6 @@ struct TaskTab {
 @end
 
 namespace {
-
-// Returned to the SDK as the user's response once the user resumes after
-// taking over browser control.
-// TODO(crbug.com/573515833): Get the string approved and decide whether it
-// should be localized.
-NSString* const kTakeoverCompletedUserResponse = @"Give back task";
 
 // Returns `message` without leading and trailing whitespace, or nil when
 // `message` is nil.
@@ -287,8 +283,9 @@ GeminiActuationResponse* MakeInterruptTaskResponse(
           base::SysUTF8ToNSString(result.reply.answer()),
           result.observation.get());
     case actor::InterruptResponse::kTakeoverCompleted:
-      return MakeObservedInterruptResponse(kTakeoverCompletedUserResponse,
-                                           result.observation.get());
+      return MakeObservedInterruptResponse(
+          l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_GIVE_BACK_TASK_BUTTON),
+          result.observation.get());
     case actor::InterruptResponse::kPausedAndResumed:
       return MakeObservedInterruptResponse(/*userResponse=*/nil,
                                            result.observation.get());

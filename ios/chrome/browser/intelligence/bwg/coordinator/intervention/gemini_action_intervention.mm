@@ -19,12 +19,6 @@ namespace {
 // Point size of the SF symbols of the prompt items.
 constexpr CGFloat kIconSize = 16.0;
 
-// TODO(crbug.com/573515833): Localize the strings.
-// Title of the intervention card shown while the user paused the task.
-NSString* const kTaskPausedCardTitle = @"Task paused";
-// Label of the intervention button resuming the task paused by the user.
-NSString* const kResumeTaskButtonText = @"Resume task";
-
 }  // namespace
 
 @implementation GeminiActionIntervention {
@@ -59,11 +53,13 @@ NSString* const kResumeTaskButtonText = @"Resume task";
   // TODO(crbug.com/578069792): Show the input plate to send a message.
   ActuationInterventionAction* action = [[ActuationInterventionAction alloc]
       initWithIdentifier:InterventionActionIdentifier::kContinue
-                   title:kResumeTaskButtonText];
-  ActuationInterventionData* data =
-      [ActuationInterventionData cardItemWithTitle:kTaskPausedCardTitle
-                                          subtitle:taskTitle
-                                            action:action];
+                   title:l10n_util::GetNSString(
+                             IDS_IOS_ACTOR_WORKLOG_RESUME_TASK_BUTTON)];
+  ActuationInterventionData* data = [ActuationInterventionData
+      cardItemWithTitle:l10n_util::GetNSString(
+                            IDS_IOS_ACTOR_WORKLOG_TASK_PAUSED)
+               subtitle:taskTitle
+                 action:action];
   GeminiInterventionActionHandler handler =
       ^(InterventionActionIdentifier actionIdentifier) {
         CHECK_EQ(actionIdentifier, InterventionActionIdentifier::kContinue);

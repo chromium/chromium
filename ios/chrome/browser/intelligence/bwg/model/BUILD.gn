@@ -97,6 +97,7 @@ source_set("model") {
     "//ios/web/public",
     "//net",
     "//third_party/abseil-cpp:absl",
+    "//ui/base",
     "//url",
   ]
   public_deps = [ "//base" ]
@@ -563,6 +564,7 @@ source_set("unit_tests") {
     "//net",
     "//testing/gtest",
     "//third_party/ocmock",
+    "//ui/base",
     "//url",
   ]
 }
