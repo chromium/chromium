@@ -2,9 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/webui/side_panel/reading_list/reading_list_ui.h"
+#include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_config.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -19,6 +22,7 @@
 #include "content/public/test/web_ui_browsertest_util.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/webui/untrusted_web_ui_browsertest_util.h"
 #include "url/gurl.h"
@@ -114,7 +118,7 @@ IN_PROC_BROWSER_TEST_F(
 IN_PROC_BROWSER_TEST_F(ChromeWebUINavigationBrowserTest,
                        ShouldReuseRendererWhenTopChromePagesPresent) {
   const GURL top_chrome_url1(chrome::kChromeUITabSearchURL);
-  const GURL top_chrome_url2(chrome::kChromeUIReadLaterURL);
+  const GURL top_chrome_url2 = ReadingListUIConfig::GetURL();
   const GURL non_top_chrome_url(chrome::kChromeUIVersionURL);
 
   content::RenderFrameHost* top_chrome_rfh1 =
@@ -153,4 +157,40 @@ IN_PROC_BROWSER_TEST_F(ChromeWebUINavigationBrowserTest,
   EXPECT_NE(top_chrome_process, non_top_chrome_process1);
   EXPECT_NE(top_chrome_process, non_top_chrome_process2);
   EXPECT_NE(non_top_chrome_process1, non_top_chrome_process2);
+}
+
+class ChromeWebUINavigationKillSwitchBrowserTest : public InProcessBrowserTest {
+ public:
+  ChromeWebUINavigationKillSwitchBrowserTest() {
+    scoped_feature_list_.InitAndDisableFeature(
+        features::kRemoveReadLaterTopChromeSuffix);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(ChromeWebUINavigationKillSwitchBrowserTest,
+                       ReadLaterFallsBackToTopChromeSuffixWhenDisabled) {
+  const GURL legacy_url(chrome::kChromeUIReadLaterTopChromeURL);
+  const GURL new_url(chrome::kChromeUIReadLaterURL);
+
+  EXPECT_EQ(ReadingListUIConfig::GetURL(), legacy_url);
+  EXPECT_NE(TopChromeWebUIConfig::From(GetProfile(), legacy_url), nullptr);
+  EXPECT_EQ(TopChromeWebUIConfig::From(GetProfile(), new_url), nullptr);
+
+  content::RenderFrameHost* tab_search_rfh = ui_test_utils::NavigateToURL(
+      browser(), GURL(chrome::kChromeUITabSearchURL));
+  ASSERT_TRUE(tab_search_rfh);
+  content::RenderFrameHost* read_later_rfh =
+      ui_test_utils::NavigateToURLWithDisposition(
+          browser(), legacy_url,
+          ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+          ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+  ASSERT_TRUE(read_later_rfh);
+  EXPECT_EQ(read_later_rfh->GetLastCommittedURL(), legacy_url);
+  EXPECT_EQ(tab_search_rfh->GetProcess(), read_later_rfh->GetProcess());
+  EXPECT_EQ(true,
+            content::EvalJs(read_later_rfh,
+                            "Boolean(customElements.get('reading-list-app'))"));
 }

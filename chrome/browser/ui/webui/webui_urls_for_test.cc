@@ -162,7 +162,7 @@ base::span<const std::string_view> GetChromeUrlsForTest() {
       "chrome://process-internals",
       "chrome://profile-internals",
       "chrome://quota-internals",
-      "chrome://read-later.top-chrome",
+      "chrome://read-later",
       "chrome://regional-capabilities-internals",
       "chrome://reset-password",
       "chrome://safe-browsing",
@@ -346,6 +346,10 @@ base::span<const std::string_view> GetUntestedChromeUrlsForTest() {
       // regular browser tab.
       "chrome://profile-picker",
 #endif
+      // TODO(crbug.com/434151253): Remove once the
+      // `features::kRemoveReadLaterTopChromeSuffix` kill switch is removed.
+      // Disabled by default while the kill switch is enabled.
+      "chrome://read-later.top-chrome",
       "chrome://signin-dice-web-intercept.top-chrome",
       "chrome://signin-error",
       "chrome://skills",

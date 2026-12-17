@@ -187,6 +187,7 @@ if (!is_android) {
       "//chrome/browser/ui/webui:webui_url_utils",
       "//chrome/browser/ui/webui:webui_util",
       "//chrome/browser/ui/webui/omnibox_popup",
+      "//chrome/browser/ui/webui/side_panel/reading_list",
       "//chrome/browser/ui/webui/webui_toolbar",
       "//chrome/browser/ui/webui/webui_toolbar:test_support",
       "//chrome/browser/ui/webui/webui_toolbar/adapters:impl",

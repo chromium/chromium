@@ -60,6 +60,7 @@
 #include "chrome/browser/ui/waap/waap_utils.h"
 #include "chrome/browser/ui/waap/window_creation.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_web_contents_helper.h"
+#include "chrome/browser/ui/webui/side_panel/reading_list/reading_list_ui.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_profile.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_user_profile.h"
 #include "chrome/browser/ui/webui/top_chrome/webui_contents_prerenderer.h"
@@ -414,7 +415,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
             initial_webui_web_contents2->GetPrimaryMainFrame()->GetProcess());
 
   // 4) Navigate to another non-Initial TopChrome WebUI in a new WebContents.
-  GURL url3(chrome::kChromeUIReadLaterURL);
+  GURL url3 = ReadingListUIConfig::GetURL();
   EXPECT_TRUE(UsesTopChromeWebUIProcess(url3));
   std::unique_ptr<content::WebContents> non_initial_webui_web_contents2 =
       CreateAndNavigateWebContents(url3, nullptr);

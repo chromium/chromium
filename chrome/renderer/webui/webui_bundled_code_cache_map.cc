@@ -108,6 +108,11 @@ std::optional<int> GetWebUIBundledCodeCacheResourceId(
           {chrome::kChromeUIReadLaterHost,
            {kSidePanelReadingListCodeCacheResources,
             kSidePanelSharedCodeCacheResources}},
+          // TODO(crbug.com/434151253): Remove once
+          // `kRemoveReadLaterTopChromeSuffix` is removed.
+          {chrome::kChromeUIReadLaterTopChromeHost,
+           {kSidePanelReadingListCodeCacheResources,
+            kSidePanelSharedCodeCacheResources}},
           {chrome::kChromeUITabsFromOtherDevicesSidePanelHost,
            {kSidePanelTabsFromOtherDevicesCodeCacheResources,
             kSidePanelSharedCodeCacheResources}},

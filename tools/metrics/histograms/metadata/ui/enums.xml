@@ -1112,6 +1112,7 @@ chromium-metrics-reviews@google.com.
   <int value="361621847" label="chrome://make-metro/"/>
   <int value="372516928" label="chrome://histograms/"/>
   <int value="399773145" label="chrome://commander/"/>
+  <int value="399775436" label="chrome://read-later/"/>
   <int value="402408777" label="chrome-untrusted://crosh/"/>
   <int value="405280734" label="chrome://data-sharing-internals/"/>
   <int value="435700552" label="chrome-untrusted://scalable-iph-debug/"/>

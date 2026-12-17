@@ -53,6 +53,8 @@
 #include "chrome/browser/ui/search/instant_test_base.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
+#include "chrome/browser/ui/webui/side_panel/reading_list/reading_list_ui.h"
+#include "chrome/browser/ui/webui/webui_url_utils.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/pref_names.h"
@@ -122,6 +124,7 @@
 #include "net/test/embedded_test_server/http_response.h"
 #include "services/network/public/cpp/url_loader_factory_builder.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/webpreferences/web_preferences.mojom.h"
 #include "ui/base/clipboard/clipboard.h"
 #include "ui/base/clipboard/clipboard_buffer.h"
@@ -2629,14 +2632,14 @@ IN_PROC_BROWSER_TEST_P(BundledCodeCacheChromeContentBrowserClientTest,
                        ConfiguresRendererForDisallowV8FeatureOverrides) {
   ASSERT_TRUE(embedded_test_server()->Start());
   const GURL top_chrome_url1(chrome::kChromeUITabSearchURL);
-  const GURL top_chrome_url2(chrome::kChromeUIReadLaterURL);
+  const GURL top_chrome_url2 = ReadingListUIConfig::GetURL();
   const GURL non_top_chrome_url1(chrome::kChromeUISettingsURL);
   const GURL non_top_chrome_url2(
       embedded_test_server()->GetURL("/title1.html"));
-  EXPECT_TRUE(top_chrome_url1.DomainIs(chrome::kChromeUITopChromeDomain));
-  EXPECT_TRUE(top_chrome_url2.DomainIs(chrome::kChromeUITopChromeDomain));
-  EXPECT_FALSE(non_top_chrome_url1.DomainIs(chrome::kChromeUITopChromeDomain));
-  EXPECT_FALSE(non_top_chrome_url2.DomainIs(chrome::kChromeUITopChromeDomain));
+  EXPECT_TRUE(UsesTopChromeWebUIProcess(top_chrome_url1));
+  EXPECT_TRUE(UsesTopChromeWebUIProcess(top_chrome_url2));
+  EXPECT_FALSE(UsesTopChromeWebUIProcess(non_top_chrome_url1));
+  EXPECT_FALSE(UsesTopChromeWebUIProcess(non_top_chrome_url2));
 
   // Disallow V8 feature flag overrides should apply only to opted-in WebUI
   // sites whose bundled code cache features are enabled.

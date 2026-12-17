@@ -84,6 +84,13 @@ TEST(WebUIBundledCodeCacheMapTest, FindsBundledCodeCacheResourceIds) {
                 "chrome://customize-chrome-side-panel.top-chrome/app.js")));
   EXPECT_EQ(IDR_SIDE_PANEL_SHARED_CODE_CACHE_SP_HEADING_JS_CODE_CACHE,
             GetWebUIBundledCodeCacheResourceId(
+                GURL("chrome://read-later/shared/sp_heading.js")));
+  EXPECT_EQ(
+      IDR_SIDE_PANEL_READING_LIST_CODE_CACHE_READING_LIST_APP_JS_CODE_CACHE,
+      GetWebUIBundledCodeCacheResourceId(
+          GURL("chrome://read-later/reading_list_app.js")));
+  EXPECT_EQ(IDR_SIDE_PANEL_SHARED_CODE_CACHE_SP_HEADING_JS_CODE_CACHE,
+            GetWebUIBundledCodeCacheResourceId(
                 GURL("chrome://read-later.top-chrome/shared/sp_heading.js")));
   EXPECT_EQ(
       IDR_SIDE_PANEL_READING_LIST_CODE_CACHE_READING_LIST_APP_JS_CODE_CACHE,

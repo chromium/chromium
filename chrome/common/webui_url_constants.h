@@ -424,8 +424,13 @@ inline constexpr char kChromeUIMultistepFilterInternalsHost[] =
     "multistep-filter-internals";
 inline constexpr char kChromeUINearbyInternalsHost[] = "nearby-internals";
 inline constexpr char kChromeUIOnDeviceInternalsHost[] = "on-device-internals";
-inline constexpr char kChromeUIReadLaterHost[] = "read-later.top-chrome";
-inline constexpr char kChromeUIReadLaterURL[] =
+inline constexpr char kChromeUIReadLaterHost[] = "read-later";
+inline constexpr char kChromeUIReadLaterURL[] = "chrome://read-later/";
+// TODO(crbug.com/434151253): Remove once the
+// `features::kRemoveReadLaterTopChromeSuffix` kill switch is removed.
+inline constexpr char kChromeUIReadLaterTopChromeHost[] =
+    "read-later.top-chrome";
+inline constexpr char kChromeUIReadLaterTopChromeURL[] =
     "chrome://read-later.top-chrome/";
 inline constexpr char kChromeUISearchEngineChoiceHost[] =
     "search-engine-choice";

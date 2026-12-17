@@ -45,6 +45,9 @@ const std::string_view* GetWebUIMetricsHostname(const GURL& webui_url) {
           {chrome::kChromeUIUntrustedReadAnythingSidePanelHost,
            "ReadAnythingSidePanel"},
           {chrome::kChromeUIReadLaterHost, "ReadLater"},
+          // TODO(crbug.com/434151253): Remove once
+          // `kRemoveReadLaterTopChromeSuffix` is removed.
+          {chrome::kChromeUIReadLaterTopChromeHost, "ReadLater"},
           {content::kChromeUIResourcesHost, "Resources"},
           {chrome::kChromeUISettingsHost, "Settings"},
           {chrome::kChromeUITabSearchHost, "TabSearch"},

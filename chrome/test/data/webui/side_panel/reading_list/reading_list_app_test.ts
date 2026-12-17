@@ -2,12 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://read-later.top-chrome/reading_list_app.js';
+import 'chrome://read-later/reading_list_app.js';
 
-import type {ReadLaterEntriesByStatus} from 'chrome://read-later.top-chrome/reading_list.mojom-webui.js';
-import {browserProxyFactory} from 'chrome://read-later.top-chrome/reading_list.mojom-webui.js';
-import type {ReadingListAppElement} from 'chrome://read-later.top-chrome/reading_list_app.js';
-import type {ReadingListItemElement} from 'chrome://read-later.top-chrome/reading_list_item.js';
+import type {ReadLaterEntriesByStatus} from 'chrome://read-later/reading_list.mojom-webui.js';
+import {browserProxyFactory} from 'chrome://read-later/reading_list.mojom-webui.js';
+import type {ReadingListAppElement} from 'chrome://read-later/reading_list_app.js';
+import type {ReadingListItemElement} from 'chrome://read-later/reading_list_item.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {keyDownOn} from 'chrome://webui-test/keyboard_mock_interactions.js';

@@ -422,7 +422,6 @@
       "chrome://password-manager/*",
       "chrome://personalization/*",
       "chrome://profile-picker/*",
-      "chrome://read-later.top-chrome/*",
       "chrome://settings/*",
       "chrome://tab-search.top-chrome/*",
       "chrome://tab-strip.top-chrome/*",

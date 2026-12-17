@@ -23,10 +23,9 @@ source_set("reading_list") {
   ]
   public_deps = [
     ":mojo_bindings",
+    "//base",
     "//chrome/browser/ui/webui:webui_load_timer",
     "//chrome/browser/ui/webui/top_chrome",
-    "//chrome/common",
-    "//chrome/common:constants",
     "//components/reading_list/core",
     "//components/user_education/webui",
     "//content/public/browser",
@@ -65,6 +64,7 @@ source_set("impl") {
     "//components/user_education/webui",
     "//ui/webui",
     "//ui/webui/tracked_element",
+    "//url",
   ]
 }
 

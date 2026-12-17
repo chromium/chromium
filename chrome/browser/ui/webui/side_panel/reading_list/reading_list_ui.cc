@@ -7,11 +7,15 @@
 #include <string>
 #include <utility>
 
+#include "base/feature.h"
+#include "base/feature_list.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/webui/favicon_source.h"
 #include "chrome/browser/ui/webui/side_panel/reading_list/reading_list_page_handler.h"
 #include "chrome/browser/ui/webui/theme_source.h"
+#include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_config.h"
+#include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/grit/side_panel_reading_list_resources.h"
 #include "chrome/grit/side_panel_reading_list_resources_map.h"
@@ -22,19 +26,53 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"
 #include "content/public/browser/web_ui_data_source.h"
+#include "content/public/common/url_constants.h"
 #include "ui/base/webui/web_ui_util.h"
 #include "ui/views/style/platform_style.h"
 #include "ui/webui/tracked_element/tracked_element_handler_document_singleton.h"
 #include "ui/webui/webui_util.h"
+#include "url/gurl.h"
 
-ReadingListUI::ReadingListUI(content::WebUI* web_ui)
+namespace features {
+BASE_FEATURE(kRemoveReadLaterTopChromeSuffix, base::FEATURE_ENABLED_BY_DEFAULT);
+}  // namespace features
+
+ReadingListUIConfig::ReadingListUIConfig()
+    : DefaultTopChromeWebUIConfig(content::kChromeUIScheme,
+                                  chrome::kChromeUIReadLaterHost) {}
+
+// static
+GURL ReadingListUIConfig::GetURL() {
+  return GURL(
+      base::FeatureList::IsEnabled(features::kRemoveReadLaterTopChromeSuffix)
+          ? chrome::kChromeUIReadLaterURL
+          : chrome::kChromeUIReadLaterTopChromeURL);
+}
+
+bool ReadingListUIConfig::IsWebUIEnabled(
+    content::BrowserContext* browser_context) {
+  return base::FeatureList::IsEnabled(
+      features::kRemoveReadLaterTopChromeSuffix);
+}
+
+LegacyReadingListUIConfig::LegacyReadingListUIConfig()
+    : DefaultTopChromeWebUIConfig(content::kChromeUIScheme,
+                                  chrome::kChromeUIReadLaterTopChromeHost) {}
+
+bool LegacyReadingListUIConfig::IsWebUIEnabled(
+    content::BrowserContext* browser_context) {
+  return !base::FeatureList::IsEnabled(
+      features::kRemoveReadLaterTopChromeSuffix);
+}
+
+ReadingListUI::ReadingListUI(content::WebUI* web_ui, const GURL& url)
     : TopChromeWebUIController(web_ui),
       webui_load_timer_(web_ui->GetWebContents(),
                         "ReadingList.WebUI.LoadDocumentTime",
                         "ReadingList.WebUI.LoadCompletedTime") {
   Profile* const profile = Profile::FromWebUI(web_ui);
-  content::WebUIDataSource* source = content::WebUIDataSource::CreateAndAdd(
-      profile, chrome::kChromeUIReadLaterHost);
+  content::WebUIDataSource* source =
+      content::WebUIDataSource::CreateAndAdd(profile, url.GetHost());
   static constexpr webui::LocalizedString kLocalizedStrings[] = {
       {"addCurrentTab", IDS_READ_LATER_ADD_CURRENT_TAB},
       {"collapseButtonAriaLabel", IDS_READ_LATER_COLLAPSE_BUTTON_ARIA_LABEL},

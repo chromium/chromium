@@ -7,16 +7,29 @@
 
 #include <memory>
 
+#include "base/feature.h"
 #include "chrome/browser/ui/webui/side_panel/reading_list/reading_list.mojom.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_web_ui_controller.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_config.h"
 #include "chrome/browser/ui/webui/webui_load_timer.h"
-#include "chrome/common/webui_url_constants.h"
 #include "components/user_education/webui/help_bubble_handler.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "ui/webui/resources/cr_components/help_bubble/help_bubble.mojom.h"
+
+class GURL;
+
+namespace content {
+class BrowserContext;
+}  // namespace content
+
+namespace features {
+// Kill switch: serve the Reading List side panel at `chrome://read-later/`
+// instead of the legacy `chrome://read-later.top-chrome/` URL.
+// TODO(crbug.com/434151253): Remove once the migration is verified in stable.
+BASE_DECLARE_FEATURE(kRemoveReadLaterTopChromeSuffix);
+}  // namespace features
 
 class ReadingListPageHandler;
 
@@ -24,16 +37,32 @@ class ReadingListUI;
 
 class ReadingListUIConfig : public DefaultTopChromeWebUIConfig<ReadingListUI> {
  public:
-  ReadingListUIConfig()
-      : DefaultTopChromeWebUIConfig(content::kChromeUIScheme,
-                                    chrome::kChromeUIReadLaterHost) {}
+  ReadingListUIConfig();
+
+  // Returns the active Reading List WebUI URL, controlled by the
+  // `features::kRemoveReadLaterTopChromeSuffix` kill switch.
+  static GURL GetURL();
+
+  // content::WebUIConfig:
+  bool IsWebUIEnabled(content::BrowserContext* browser_context) override;
+};
+
+// TODO(crbug.com/434151253): Remove once the
+// `features::kRemoveReadLaterTopChromeSuffix` kill switch is removed.
+class LegacyReadingListUIConfig
+    : public DefaultTopChromeWebUIConfig<ReadingListUI> {
+ public:
+  LegacyReadingListUIConfig();
+
+  // content::WebUIConfig:
+  bool IsWebUIEnabled(content::BrowserContext* browser_context) override;
 };
 
 class ReadingListUI : public TopChromeWebUIController,
                       public reading_list::mojom::PageHandlerFactory,
                       public help_bubble::mojom::HelpBubbleHandlerFactory {
  public:
-  explicit ReadingListUI(content::WebUI* web_ui);
+  ReadingListUI(content::WebUI* web_ui, const GURL& url);
   ReadingListUI(const ReadingListUI&) = delete;
   ReadingListUI& operator=(const ReadingListUI&) = delete;
   ~ReadingListUI() override;
