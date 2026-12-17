@@ -33,6 +33,7 @@ import org.chromium.base.task.PostTask;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.StorageLoadedData.LoadedTabState;
 import org.chromium.chrome.browser.tab.Tab;
@@ -72,7 +73,7 @@ public class ActiveTabCacheUnitTest {
         PostTask.setPrenativeThreadPoolExecutorForTesting(mExecutor);
         TabCacheManager.resetForTesting();
         // Clear global state to ensure a clean start.
-        ActiveTabCache.clearGlobalState();
+        ActiveTabCache.clearGlobalState(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN);
         // Run the clear global state task.
         mExecutor.runAll();
         mSessionStateCryptor = new SessionStateCryptor();
@@ -81,7 +82,7 @@ public class ActiveTabCacheUnitTest {
     @After
     public void tearDown() {
         TabCacheManager.resetForTesting();
-        ActiveTabCache.clearGlobalState();
+        ActiveTabCache.clearGlobalState(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN);
         mExecutor.runAll();
         TabStateExtractor.resetTabStatesForTesting();
     }
@@ -379,12 +380,20 @@ public class ActiveTabCacheUnitTest {
         assertTrue(getCacheFile(false).exists());
 
         // Constructing a second window should not wipe the first window's entry.
-        new ActiveTabCache("window_tag_2", mTabModelSelector, /* sessionStateCryptor= */ null);
+        new ActiveTabCache(
+                ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
+                "window_tag_2",
+                mTabModelSelector,
+                /* sessionStateCryptor= */ null);
         mExecutor.runAll();
         assertTrue(getCacheFile(false).exists());
 
         ActiveTabCache reloadedWindow1 =
-                new ActiveTabCache(WINDOW_TAG, mTabModelSelector, /* sessionStateCryptor= */ null);
+                new ActiveTabCache(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
+                        WINDOW_TAG,
+                        mTabModelSelector,
+                        /* sessionStateCryptor= */ null);
         mExecutor.runAll();
         LoadedTabState loaded = reloadedWindow1.getPreLoadedActiveTabOrLoad(/* incognito= */ false);
         assertNotNull(loaded);
@@ -394,6 +403,7 @@ public class ActiveTabCacheUnitTest {
     private void initActiveTabCache(boolean hasSessionStateCryptor) {
         mActiveTabCache =
                 new ActiveTabCache(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         WINDOW_TAG,
                         mTabModelSelector,
                         hasSessionStateCryptor ? mSessionStateCryptor : null);
@@ -434,7 +444,11 @@ public class ActiveTabCacheUnitTest {
         assertTrue(getCacheFile(false).exists());
 
         ActiveTabCache cache =
-                new ActiveTabCache(WINDOW_TAG, mTabModelSelector, /* sessionStateCryptor= */ null);
+                new ActiveTabCache(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
+                        WINDOW_TAG,
+                        mTabModelSelector,
+                        /* sessionStateCryptor= */ null);
         assertEquals(
                 PersistentStoreMigrationManagerImpl.MANAGER_VERSION,
                 ChromeSharedPreferences.getInstance()

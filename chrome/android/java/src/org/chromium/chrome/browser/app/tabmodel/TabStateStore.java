@@ -19,6 +19,8 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.app.tabmodel.CombinedTabRestorer.CombinedTabRestorerDelegate;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
+import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.ScopedStorageBatch;
 import org.chromium.chrome.browser.tab.StorageLoadedData;
@@ -58,6 +60,8 @@ public class TabStateStore implements TabPersistentStore {
     private final TabCreatorManager mTabCreatorManager;
     private final TabModelSelector mTabModelSelector;
     private final String mWindowTag;
+    private final ProfileToken mProfileToken;
+
     private final TabCountTracker mTabCountTracker;
     private final ModelTrackingOrchestrator.Factory mOrchestratorFactory;
     private final TabPersistencePolicy mTabPersistencePolicy;
@@ -193,6 +197,7 @@ public class TabStateStore implements TabPersistentStore {
      *     mode this store is in, this will be the real selector with real models. This should be
      *     treated as a read only object, no modifications should go through it.
      * @param windowTag The window tag to use for the window.
+     * @param originalProfileToken The token of the regular profile.
      * @param tabCreatorManager Used to create new tabs on initial load. This may return real
      *     creators, or faked out creators if in non-authoritative mode.
      * @param tabPersistencePolicy The {@link TabPersistencePolicy} to use for the window.
@@ -210,6 +215,7 @@ public class TabStateStore implements TabPersistentStore {
             @TabOrchestratorType int orchestratorType,
             TabModelSelector tabModelSelector,
             String windowTag,
+            ProfileToken originalProfileToken,
             TabCreatorManager tabCreatorManager,
             TabPersistencePolicy tabPersistencePolicy,
             PersistentStoreMigrationManager migrationManager,
@@ -222,6 +228,7 @@ public class TabStateStore implements TabPersistentStore {
         mOrchestratorType = orchestratorType;
         mTabModelSelector = tabModelSelector;
         mWindowTag = windowTag;
+        mProfileToken = originalProfileToken;
         mTabCreatorManager = tabCreatorManager;
         mTabPersistencePolicy = tabPersistencePolicy;
         mMigrationManager = migrationManager;
@@ -233,7 +240,8 @@ public class TabStateStore implements TabPersistentStore {
 
         // Begins fetching the active tab immediately.
         mActiveTabCache =
-                activeTabCacheFactory.build(mWindowTag, mTabModelSelector, mSessionStateCryptor);
+                activeTabCacheFactory.build(
+                        mProfileToken, mWindowTag, mTabModelSelector, mSessionStateCryptor);
     }
 
     @Initializer
@@ -842,7 +850,8 @@ public class TabStateStore implements TabPersistentStore {
             assert service != null;
             service.clearState();
             TabCountTracker.clearGlobalState();
-            ActiveTabCache.clearGlobalState();
+            ProfileToken profileToken = ProfileTokenProvider.fromProfile(profile);
+            ActiveTabCache.clearGlobalState(profileToken);
         }
 
         /**
@@ -861,7 +870,8 @@ public class TabStateStore implements TabPersistentStore {
 
             service.clearWindow(windowTag);
             TabCountTracker.cleanupWindow(windowTag);
-            ActiveTabCache.cleanupWindow(windowTag);
+            ProfileToken profileToken = ProfileTokenProvider.fromProfile(profile);
+            ActiveTabCache.cleanupWindow(profileToken, windowTag);
         }
     }
 }

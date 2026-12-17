@@ -13,6 +13,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.StorageLoadedData.LoadedTabState;
 import org.chromium.chrome.browser.tab.Tab;
@@ -36,11 +37,13 @@ public class ActiveTabCache {
     @FunctionalInterface
     public interface Factory {
         /**
+         * @param profileToken The token of the regular profile.
          * @param windowTag The tag for the window being tracked.
          * @param selector The selector associated with the window.
          * @param sessionStateCryptor The {@link SessionStateCryptor} for the store.
          */
         ActiveTabCache build(
+                ProfileToken profileToken,
                 String windowTag,
                 TabModelSelector selector,
                 @Nullable SessionStateCryptor sessionStateCryptor);
@@ -59,12 +62,14 @@ public class ActiveTabCache {
     private final TabCache mTabCache;
 
     /**
+     * @param profileToken The token of the regular profile.
      * @param windowTag The tag for the window being tracked.
      * @param selector The {@link TabModelSelector} to track.
      * @param sessionStateCryptor The {@link SessionStateCryptor} used to encrypt the incognito
      *     file.
      */
     public ActiveTabCache(
+            ProfileToken profileToken,
             String windowTag,
             TabModelSelector selector,
             @Nullable SessionStateCryptor sessionStateCryptor) {
@@ -159,15 +164,20 @@ public class ActiveTabCache {
     /**
      * Cleans up the active tab cache for the given window tag.
      *
+     * @param profileToken The token of the regular profile.
      * @param windowTag The window tag to clean up.
      */
-    public static void cleanupWindow(String windowTag) {
+    public static void cleanupWindow(ProfileToken profileToken, String windowTag) {
         TabCache.cleanup(CACHE_TAG, new TabCacheKey(windowTag, /* isIncognito= */ false));
         TabCache.cleanup(CACHE_TAG, new TabCacheKey(windowTag, /* isIncognito= */ true));
     }
 
-    /** Clears all active tab cache global state. */
-    public static void clearGlobalState() {
+    /**
+     * Clears all active tab cache global state.
+     *
+     * @param profileToken The token of the regular profile.
+     */
+    public static void clearGlobalState(ProfileToken profileToken) {
         assertOnUiThread();
         TabCache.clearGlobalState(CACHE_TAG);
     }

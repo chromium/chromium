@@ -37,6 +37,8 @@ import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.MockTab;
 import org.chromium.chrome.browser.tab.ScopedStorageBatch;
@@ -98,7 +100,8 @@ public class TabStateStoreUnitTest {
 
     private final ModelTrackingOrchestrator.Factory mModelTrackingOrchestratorFactory =
             (a, b, c, d, e, f, g) -> mModelTrackingOrchestrator;
-    private final ActiveTabCache.Factory mActiveTabCacheFactory = (a, b, c) -> mActiveTabCache;
+    private final ActiveTabCache.Factory mActiveTabCacheFactory =
+            (token, a, b, c) -> mActiveTabCache;
     private final SettableNullableObservableSupplier<Tab> mRegularTabSupplier =
             ObservableSuppliers.createNullable();
     private final SettableNullableObservableSupplier<Tab> mIncognitoTabSupplier =
@@ -125,6 +128,7 @@ public class TabStateStoreUnitTest {
                         TabOrchestratorType.TABBED,
                         mTabModelSelector,
                         WINDOW_TAG,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabCreatorManager,
                         mTabPersistencePolicy,
                         mMigrationManager,
@@ -176,6 +180,7 @@ public class TabStateStoreUnitTest {
                 .thenReturn(ObservableSuppliers.createMonotonic(mRegularTabModel));
         when(mRegularTabModel.getProfile()).thenReturn(mProfile);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        when(mProfile.getBaseName()).thenReturn(ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         TabStateStorageServiceFactory.setForTesting(mTabStateStorageService);
         when(mTabStateStorageService.createBatch()).thenReturn(mScopedStorageBatch);
@@ -185,6 +190,7 @@ public class TabStateStoreUnitTest {
                         TabOrchestratorType.TABBED,
                         mTabModelSelector,
                         WINDOW_TAG,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabCreatorManager,
                         mTabPersistencePolicy,
                         mMigrationManager,
@@ -434,6 +440,7 @@ public class TabStateStoreUnitTest {
                         TabOrchestratorType.TABBED,
                         mTabModelSelector,
                         WINDOW_TAG,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabCreatorManager,
                         mTabPersistencePolicy,
                         mMigrationManager,
@@ -461,6 +468,7 @@ public class TabStateStoreUnitTest {
                         TabOrchestratorType.TABBED,
                         mTabModelSelector,
                         WINDOW_TAG,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabCreatorManager,
                         mTabPersistencePolicy,
                         mMigrationManager,
@@ -488,6 +496,7 @@ public class TabStateStoreUnitTest {
                         TabOrchestratorType.TABBED,
                         mTabModelSelector,
                         WINDOW_TAG,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabCreatorManager,
                         mTabPersistencePolicy,
                         mMigrationManager,
@@ -515,6 +524,7 @@ public class TabStateStoreUnitTest {
                         TabOrchestratorType.TABBED,
                         mTabModelSelector,
                         WINDOW_TAG,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabCreatorManager,
                         mTabPersistencePolicy,
                         mMigrationManager,
@@ -559,6 +569,7 @@ public class TabStateStoreUnitTest {
                         TabOrchestratorType.TABBED,
                         mTabModelSelector,
                         WINDOW_TAG,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabCreatorManager,
                         mTabPersistencePolicy,
                         mMigrationManager,
@@ -880,6 +891,7 @@ public class TabStateStoreUnitTest {
                         TabOrchestratorType.TABBED,
                         mTabModelSelector,
                         WINDOW_TAG,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabCreatorManager,
                         mTabPersistencePolicy,
                         mMigrationManager,
@@ -930,6 +942,7 @@ public class TabStateStoreUnitTest {
                         TabOrchestratorType.TABBED,
                         mTabModelSelector,
                         WINDOW_TAG,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabCreatorManager,
                         mTabPersistencePolicy,
                         mMigrationManager,
@@ -1092,6 +1105,7 @@ public class TabStateStoreUnitTest {
                         TabOrchestratorType.TABBED,
                         mTabModelSelector,
                         WINDOW_TAG,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabCreatorManager,
                         mTabPersistencePolicy,
                         mMigrationManager,
@@ -1158,6 +1172,7 @@ public class TabStateStoreUnitTest {
                         TabOrchestratorType.TABBED,
                         mTabModelSelector,
                         WINDOW_TAG,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabCreatorManager,
                         mTabPersistencePolicy,
                         mMigrationManager,
@@ -1214,6 +1229,7 @@ public class TabStateStoreUnitTest {
                         TabOrchestratorType.TABBED,
                         mTabModelSelector,
                         WINDOW_TAG,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabCreatorManager,
                         mTabPersistencePolicy,
                         mMigrationManager,
@@ -1279,6 +1295,7 @@ public class TabStateStoreUnitTest {
                         TabOrchestratorType.TABBED,
                         mTabModelSelector,
                         WINDOW_TAG,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabCreatorManager,
                         mTabPersistencePolicy,
                         mMigrationManager,
@@ -1358,6 +1375,7 @@ public class TabStateStoreUnitTest {
                         TabOrchestratorType.TABBED,
                         mTabModelSelector,
                         WINDOW_TAG,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabCreatorManager,
                         mTabPersistencePolicy,
                         mMigrationManager,
@@ -1446,6 +1464,7 @@ public class TabStateStoreUnitTest {
                         TabOrchestratorType.TABBED,
                         mTabModelSelector,
                         WINDOW_TAG,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabCreatorManager,
                         mTabPersistencePolicy,
                         mMigrationManager,

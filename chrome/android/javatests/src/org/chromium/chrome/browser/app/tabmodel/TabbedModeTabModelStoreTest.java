@@ -38,6 +38,7 @@ import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.tab.StorageLoadedData;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabGroupCollectionData;
@@ -836,6 +837,7 @@ public class TabbedModeTabModelStoreTest {
                 () -> {
                     ActiveTabCache activeTabCache =
                             new ActiveTabCache(
+                                    ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                                     WINDOW_TAG,
                                     mActivityTestRule.getActivity().getTabModelSelector(),
                                     null);

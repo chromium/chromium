@@ -27,6 +27,7 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.build.BuildConfig;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.StorageLoadedData.LoadedTabState;
 import org.chromium.chrome.browser.tab.Tab;
@@ -55,7 +56,8 @@ public class ActiveTabCacheTest {
 
     @After
     public void tearDown() {
-        ThreadUtils.runOnUiThreadBlocking(ActiveTabCache::clearGlobalState);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> ActiveTabCache.clearGlobalState(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN));
     }
 
     @Test
@@ -89,6 +91,7 @@ public class ActiveTabCacheTest {
                 () -> {
                     mActiveTabCache =
                             new ActiveTabCache(
+                                    ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                                     WINDOW_TAG,
                                     page.getActivity().getTabModelSelectorSupplier().get(),
                                     mSessionStateCryptor);
@@ -268,7 +271,10 @@ public class ActiveTabCacheTest {
         ThreadUtils.runOnUiThreadBlocking(() -> mActiveTabCache.saveActiveTab(tab));
         waitForActiveTabFileCreation(/* incognito= */ false);
 
-        ThreadUtils.runOnUiThreadBlocking(() -> ActiveTabCache.cleanupWindow(WINDOW_TAG));
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        ActiveTabCache.cleanupWindow(
+                                ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG));
         waitForActiveTabFileDeletion(/* incognito= */ false);
 
         ThreadUtils.runOnUiThreadBlocking(
@@ -289,7 +295,8 @@ public class ActiveTabCacheTest {
         ThreadUtils.runOnUiThreadBlocking(() -> mActiveTabCache.saveActiveTab(tab));
         waitForActiveTabFileCreation(/* incognito= */ false);
 
-        ThreadUtils.runOnUiThreadBlocking(ActiveTabCache::clearGlobalState);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> ActiveTabCache.clearGlobalState(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN));
         waitForActiveTabFileDeletion(/* incognito= */ false);
 
         ThreadUtils.runOnUiThreadBlocking(
@@ -359,6 +366,7 @@ public class ActiveTabCacheTest {
                 () -> {
                     mActiveTabCache =
                             new ActiveTabCache(
+                                    ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                                     WINDOW_TAG,
                                     finalPage.getActivity().getTabModelSelectorSupplier().get(),
                                     mSessionStateCryptor);
@@ -414,6 +422,7 @@ public class ActiveTabCacheTest {
                 () -> {
                     mActiveTabCache =
                             new ActiveTabCache(
+                                    ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                                     WINDOW_TAG,
                                     mActivityTestRule
                                             .getActivity()
