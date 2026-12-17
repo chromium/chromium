@@ -22,6 +22,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
+#include "base/types/expected.h"
 #include "base/version.h"
 #include "build/build_config.h"
 #include "components/country_codes/country_codes.h"
@@ -76,10 +77,18 @@ namespace search_engines {
 namespace {
 
 const CountryId kBelgiumCountryId = CountryId("BE");
+constexpr CountryId kJapanCountryId = CountryId("JP");
 
-#if BUILDFLAG(CHOICE_SCREEN_IN_CHROME)
-const CountryId kJapanCountryId = CountryId("JP");
-#endif
+// Mirrors the Taiyaki program attributes needed by cross-platform tests, since
+// `GetSettingsForProgram(Program::kTaiyaki)` is restricted to iOS and Android.
+constexpr regional_capabilities::ProgramSettings kTaiyakiSettings{
+    .program = regional_capabilities::Program::kTaiyaki,
+    .selection_from_settings_counts_as_choice_screen_choice = false,
+    .choice_screen_eligibility_config =
+        regional_capabilities::ChoiceScreenEligibilityConfig{
+            .should_preserve_imported_choice = true,
+        },
+};
 
 // Checks for the given histogram name and the Profile1 variant.
 template <typename T>
@@ -244,6 +253,111 @@ TEST_F(SearchEngineChoiceServiceTest, PreserveImportedChoice) {
       search_engine_choice_service().GetDynamicChoiceScreenConditions(
           template_url_service(), {.allow_unknown_current_location = false}),
       expected_condition);
+}
+
+class SearchEngineChoiceServiceImportedChoiceTest
+    : public SearchEngineChoiceServiceTest {
+ protected:
+  ChoiceCompletionMetadata InitWithImportedChoice(
+      CountryId country_id,
+      const regional_capabilities::ProgramSettings& active_settings,
+      regional_capabilities::Program stored_program) {
+    base::CommandLine::ForCurrentProcess()->RemoveSwitch(
+        switches::kSearchEngineChoiceCountry);
+    GetOrInitEnvironment(
+        {.force_reset = true, .choice_predates_restore = true});
+    regional_capabilities_service().SetCacheForTesting(country_id,
+                                                       active_settings);
+    const ChoiceCompletionMetadata metadata{
+        .timestamp = base::Time::FromSecondsSinceUnixEpoch(1000),
+        .version = base::Version("1.0.0.0"),
+        .serialized_program =
+            regional_capabilities::SerializeProgram(stored_program),
+    };
+    ChoiceCompletionMetadataStore(*pref_service()).SetMetadata(metadata);
+    return metadata;
+  }
+
+ private:
+#if !BUILDFLAG(IS_IOS)
+  base::test::ScopedFeatureList scoped_feature_list_{
+      switches::kInvalidateSearchEngineChoiceOnDeviceRestoreDetection};
+#endif
+};
+
+TEST_F(SearchEngineChoiceServiceImportedChoiceTest,
+       RecordChoiceMade_PreservesImportedChoiceWhenConfigured) {
+  const ChoiceCompletionMetadata initial_metadata =
+      InitWithImportedChoice(kJapanCountryId, kTaiyakiSettings,
+                             regional_capabilities::Program::kTaiyaki);
+  ASSERT_EQ(
+      search_engine_choice_service().EvaluateSearchProviderChoiceForTesting(
+          template_url_service()),
+      SearchEngineChoiceService::ChoiceStatus::kValidAndImported);
+
+  search_engine_choice_service().RecordChoiceMade(
+      ChoiceMadeLocation::kSearchEngineSettings, &template_url_service());
+
+  ChoiceCompletionMetadataOrError stored_metadata =
+      ChoiceCompletionMetadataStore(*pref_service()).GetLatestMetadata();
+  ASSERT_TRUE(stored_metadata.has_value());
+  EXPECT_EQ(stored_metadata->timestamp, initial_metadata.timestamp);
+  EXPECT_EQ(stored_metadata->version, initial_metadata.version);
+  EXPECT_EQ(stored_metadata->serialized_program,
+            initial_metadata.serialized_program);
+  histogram_tester_.ExpectTotalCount(kSearchEngineChoiceWipeReasonHistogram, 0);
+}
+
+TEST_F(SearchEngineChoiceServiceImportedChoiceTest,
+       RecordChoiceMade_WipesImportedChoiceFromOtherProgram) {
+  InitWithImportedChoice(kJapanCountryId, kTaiyakiSettings,
+                         regional_capabilities::Program::kWaffle);
+  ASSERT_EQ(
+      search_engine_choice_service().EvaluateSearchProviderChoiceForTesting(
+          template_url_service()),
+      SearchEngineChoiceService::ChoiceStatus::kNotMade);
+
+  base::HistogramTester scoped_histogram_tester;
+  search_engine_choice_service().RecordChoiceMade(
+      ChoiceMadeLocation::kSearchEngineSettings, &template_url_service());
+
+  scoped_histogram_tester.ExpectUniqueSample(
+      kSearchEngineChoiceWipeReasonHistogram,
+      SearchEngineChoiceWipeReason::kProgramChanged, 1);
+  scoped_histogram_tester.ExpectUniqueSample(
+      "RegionalCapabilities.Debug.ProgramSpecificExclusion",
+      regional_capabilities::ProgramSpecificExclusion::
+          kNotRecordingChoiceFromSettings,
+      1);
+  EXPECT_EQ(ChoiceCompletionMetadataStore(*pref_service()).GetLatestMetadata(),
+            base::unexpected(ChoiceCompletionMetadata::ParseError::kAbsent));
+}
+
+TEST_F(SearchEngineChoiceServiceImportedChoiceTest,
+       RecordChoiceMade_WipesImportedChoiceWhenNotPreserved) {
+  const ChoiceCompletionMetadata initial_metadata =
+      InitWithImportedChoice(kBelgiumCountryId,
+                             regional_capabilities::GetSettingsForProgram(
+                                 regional_capabilities::Program::kWaffle),
+                             regional_capabilities::Program::kWaffle);
+  ASSERT_EQ(
+      search_engine_choice_service().EvaluateSearchProviderChoiceForTesting(
+          template_url_service()),
+      SearchEngineChoiceService::ChoiceStatus::kFromRestoredDevice);
+
+  search_engine_choice_service().RecordChoiceMade(
+      ChoiceMadeLocation::kSearchEngineSettings, &template_url_service());
+
+  histogram_tester_.ExpectUniqueSample(
+      kSearchEngineChoiceWipeReasonHistogram,
+      SearchEngineChoiceWipeReason::kChoiceRemadeAfterImport, 1);
+  ChoiceCompletionMetadataOrError stored_metadata =
+      ChoiceCompletionMetadataStore(*pref_service()).GetLatestMetadata();
+  ASSERT_TRUE(stored_metadata.has_value());
+  EXPECT_GT(stored_metadata->timestamp, initial_metadata.timestamp);
+  EXPECT_EQ(stored_metadata->version, version_info::GetVersion());
+  EXPECT_EQ(stored_metadata->serialized_program,
+            initial_metadata.serialized_program);
 }
 
 TEST_F(SearchEngineChoiceServiceTest, RecordChoiceMade) {

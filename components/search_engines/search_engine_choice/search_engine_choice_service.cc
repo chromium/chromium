@@ -804,8 +804,10 @@ void SearchEngineChoiceService::RecordChoiceMade(
   profile_metrics_service_->UmaHistogramEnumeration(
       kSearchEngineChoiceMadeLocationHistogram, choice_location);
 
-  const bool is_in_choice_screen_region =
-      regional_capabilities_service_->IsInSearchEngineChoiceScreenRegion();
+  const std::optional<regional_capabilities::ChoiceScreenEligibilityConfig>&
+      eligibility_config =
+          regional_capabilities_service_->GetChoiceScreenEligibilityConfig();
+  const bool is_in_choice_screen_region = eligibility_config.has_value();
 
   // TODO(https://crbug.com/435638443): Add regression test to check that
   // choices made after restore detection are properly recorded.
@@ -815,9 +817,15 @@ void SearchEngineChoiceService::RecordChoiceMade(
       completion_metadata.has_value()) {
     std::optional<SearchEngineChoiceWipeReason> record_wipe_reason =
         std::nullopt;
+    // Match `GetChoiceRenewalReasons()`: don't renew imported choices when the
+    // active program preserves them (e.g. Taiyaki).
+    const bool should_preserve_imported_choice =
+        eligibility_config.has_value() &&
+        eligibility_config->should_preserve_imported_choice;
     // TODO(crbug.com/596904689): Review how imported choices are handled once
     // multiple completion records can be persisted across programs.
-    if (IsChoiceImported(*completion_metadata, CHECK_DEREF(client_.get()))) {
+    if (!should_preserve_imported_choice &&
+        IsChoiceImported(*completion_metadata, CHECK_DEREF(client_.get()))) {
       // Clear sentinel data associated with the previous choice being renewed.
       record_wipe_reason =
           SearchEngineChoiceWipeReason::kChoiceRemadeAfterImport;
