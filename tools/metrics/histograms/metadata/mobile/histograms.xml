@@ -1061,9 +1061,6 @@ chromium-metrics-reviews@google.com.
     <variant name="InitialLoadCompleted"
         summary="the initial load is completed"/>
     <variant name="NativeInitialized" summary="the native code is initialized"/>
-    <variant name="NativePolicyAndChildStatusLoaded"
-        summary="(Obsolete) The native code, policies and child account
-                 status are loaded"/>
     <variant name="PoliciesLoaded" summary="policies are loaded"/>
     <variant name="TosAccepted" summary="the ToS is accepted"/>
     <variant name="TriggerLayoutInflation"

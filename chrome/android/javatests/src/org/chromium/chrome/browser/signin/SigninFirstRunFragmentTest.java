@@ -1536,7 +1536,7 @@ public class SigninFirstRunFragmentTest {
 
     @Test
     @MediumTest
-    public void testNativePolicyAndChildStatusLoadMetricRecordedOnlyOnce() {
+    public void testLoadCompletedHistogramsRecordedOnlyOnce() {
         launchActivityWithFragment();
         verify(mFirstRunPageDelegateMock, timeout(CriteriaHelper.DEFAULT_MAX_TIME_TO_POLL))
                 .recordLoadCompletedHistograms(FullscreenSigninLoadPoint.NATIVE_INITIALIZATION);

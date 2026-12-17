@@ -1055,11 +1055,6 @@ public class FirstRunActivity extends FirstRunActivityBase
 
     @Override
     public void recordLoadCompletedHistograms(@FullscreenSigninLoadPoint int slowestLoadPoint) {
-        // TODO: crbug.com/462005651 - Remove obsolete
-        // "MobileFre.FromLaunch.NativePolicyAndChildStatusLoaded" histogram.
-        RecordHistogram.recordTimesHistogram(
-                "MobileFre.FromLaunch.NativePolicyAndChildStatusLoaded",
-                SystemClock.elapsedRealtime() - mIntentCreationElapsedRealtimeMs);
         RecordHistogram.recordTimesHistogram(
                 "MobileFre.FromLaunch.InitialLoadCompleted",
                 SystemClock.elapsedRealtime() - mIntentCreationElapsedRealtimeMs);

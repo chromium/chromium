@@ -306,7 +306,6 @@ class FullscreenSigninMediatorLegacy
                 && !mInitialLoadCompleted) {
             mInitialLoadCompleted = true;
             onInitialLoadCompleted(mDelegate.getPolicyLoadListener().get());
-            // TODO(crbug.com/40235150): Rename this method and the corresponding histogram.
             mDelegate.recordLoadCompletedHistograms(slowestLoadPoint);
         }
     }
