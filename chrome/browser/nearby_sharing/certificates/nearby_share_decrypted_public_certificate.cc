@@ -7,6 +7,7 @@
 #include <array>
 #include <utility>
 
+#include "base/containers/to_vector.h"
 #include "chrome/browser/nearby_sharing/certificates/common.h"
 #include "chrome/browser/nearby_sharing/certificates/constants.h"
 #include "chromeos/ash/components/nearby/common/proto/timestamp.pb.h"
@@ -22,27 +23,25 @@ namespace {
 bool IsDataValid(base::Time not_before,
                  base::Time not_after,
                  base::span<const uint8_t> public_key,
-                 base::span<const uint8_t> id,
-                 base::span<const uint8_t> encrypted_metadata,
-                 base::span<const uint8_t> metadata_encryption_key_tag) {
+                 base::span<const uint8_t> encrypted_metadata) {
   return not_before < not_after && !public_key.empty() &&
-         id.size() == kNearbyShareNumBytesCertificateId &&
-         !encrypted_metadata.empty() &&
-         metadata_encryption_key_tag.size() ==
-             kNearbyShareNumBytesMetadataEncryptionKeyTag;
+         !encrypted_metadata.empty();
 }
 
 // Attempts to decrypt |encrypted_metadata_key| using the |secret_key|.
-// Return std::nullopt if the decryption was unsuccessful.
-std::optional<std::vector<uint8_t>> DecryptMetadataKey(
+std::array<uint8_t, kNearbyShareNumBytesMetadataEncryptionKey>
+DecryptMetadataKey(
     const NearbyShareEncryptedMetadataKey& encrypted_metadata_key,
     base::span<const uint8_t, kNearbyShareNumBytesSecretKey> secret_key) {
   auto counter = DeriveNearbyShareKey<crypto::aes_ctr::kCounterSize>(
       encrypted_metadata_key.salt());
 
-  return crypto::aes_ctr::Decrypt(
-      secret_key, counter,
-      base::as_byte_span(encrypted_metadata_key.encrypted_key()));
+  std::array<uint8_t, kNearbyShareNumBytesMetadataEncryptionKey>
+      decrypted_metadata_key;
+  crypto::aes_ctr::Decrypt(secret_key, counter,
+                           encrypted_metadata_key.encrypted_key(),
+                           decrypted_metadata_key);
+  return decrypted_metadata_key;
 }
 
 // Attempts to decrypt |encrypted_metadata| with |metadata_encryption_key|,
@@ -50,7 +49,8 @@ std::optional<std::vector<uint8_t>> DecryptMetadataKey(
 // was unsuccessful.
 std::optional<std::vector<uint8_t>> DecryptMetadataPayload(
     base::span<const uint8_t> encrypted_metadata,
-    base::span<const uint8_t> metadata_encryption_key,
+    base::span<const uint8_t, kNearbyShareNumBytesMetadataEncryptionKey>
+        metadata_encryption_key,
     base::span<const uint8_t, kNearbyShareNumBytesSecretKey> secret_key) {
   const auto key = DeriveNearbyShareKey<kNearbyShareNumBytesAesGcmKey>(
       metadata_encryption_key);
@@ -63,17 +63,18 @@ std::optional<std::vector<uint8_t>> DecryptMetadataPayload(
 // Returns true if the HMAC of |decrypted_metadata_key| is
 // |metadata_encryption_key_tag|.
 bool VerifyMetadataEncryptionKeyTag(
-    base::span<const uint8_t> decrypted_metadata_key,
-    base::span<const uint8_t> metadata_encryption_key_tag) {
-  const auto tag =
-      metadata_encryption_key_tag.to_fixed_extent<crypto::hash::kSha256Size>();
-
+    base::span<const uint8_t, kNearbyShareNumBytesMetadataEncryptionKey>
+        decrypted_metadata_key,
+    base::span<const uint8_t, kNearbyShareNumBytesMetadataEncryptionKeyTag>
+        metadata_encryption_key_tag) {
+  static_assert(kNearbyShareNumBytesMetadataEncryptionKeyTag ==
+                crypto::hash::kSha256Size);
   // This array of 0x00 is used to conform with the GmsCore implementation. This
   // turns HMAC into a slow hash function; see b/433801272.
   constexpr std::array<uint8_t, kNearbyShareNumBytesMetadataEncryptionKeyTag>
       key = {0};
-  return tag.has_value() &&
-         crypto::hmac::VerifySha256(key, decrypted_metadata_key, *tag);
+  return crypto::hmac::VerifySha256(key, decrypted_metadata_key,
+                                    metadata_encryption_key_tag);
 }
 
 }  // namespace
@@ -90,26 +91,21 @@ NearbyShareDecryptedPublicCertificate::DecryptPublicCertificate(
       public_certificate.start_time().seconds());
   base::Time not_after = base::Time::FromSecondsSinceUnixEpoch(
       public_certificate.end_time().seconds());
-  std::vector<uint8_t> public_key(public_certificate.public_key().begin(),
-                                  public_certificate.public_key().end());
+  base::span<const uint8_t> public_key =
+      base::as_byte_span(public_certificate.public_key());
 
   auto secret_key = base::as_byte_span(public_certificate.secret_key())
                         .to_fixed_extent<kNearbyShareNumBytesSecretKey>();
-  if (!secret_key) {
-    return std::nullopt;
-  }
+  auto id = base::as_byte_span(public_certificate.secret_id())
+                .to_fixed_extent<kNearbyShareNumBytesCertificateId>();
+  base::span<const uint8_t> encrypted_metadata =
+      base::as_byte_span(public_certificate.encrypted_metadata_bytes());
+  auto metadata_encryption_key_tag =
+      base::as_byte_span(public_certificate.metadata_encryption_key_tag())
+          .to_fixed_extent<kNearbyShareNumBytesMetadataEncryptionKeyTag>();
 
-  std::vector<uint8_t> id(public_certificate.secret_id().begin(),
-                          public_certificate.secret_id().end());
-  std::vector<uint8_t> encrypted_metadata(
-      public_certificate.encrypted_metadata_bytes().begin(),
-      public_certificate.encrypted_metadata_bytes().end());
-  std::vector<uint8_t> metadata_encryption_key_tag(
-      public_certificate.metadata_encryption_key_tag().begin(),
-      public_certificate.metadata_encryption_key_tag().end());
-
-  if (!IsDataValid(not_before, not_after, public_key, id, encrypted_metadata,
-                   metadata_encryption_key_tag)) {
+  if (!secret_key || !id || !metadata_encryption_key_tag ||
+      !IsDataValid(not_before, not_after, public_key, encrypted_metadata)) {
     return std::nullopt;
   }
 
@@ -120,18 +116,18 @@ NearbyShareDecryptedPublicCertificate::DecryptPublicCertificate(
   // potentially be calling DecryptPublicCertificate() on all of our public
   // certificates with the same encrypted metadata key until we find the correct
   // one.
-  std::optional<std::vector<uint8_t>> decrypted_metadata_key =
-      DecryptMetadataKey(encrypted_metadata_key, *secret_key);
-  if (!decrypted_metadata_key ||
-      !VerifyMetadataEncryptionKeyTag(*decrypted_metadata_key,
-                                      metadata_encryption_key_tag)) {
+  std::array<uint8_t, kNearbyShareNumBytesMetadataEncryptionKey>
+      decrypted_metadata_key =
+          DecryptMetadataKey(encrypted_metadata_key, *secret_key);
+  if (!VerifyMetadataEncryptionKeyTag(decrypted_metadata_key,
+                                      *metadata_encryption_key_tag)) {
     return std::nullopt;
   }
 
   // If the key was able to be decrypted, we expect the metadata to be able to
   // be decrypted.
   std::optional<std::vector<uint8_t>> decrypted_metadata_bytes =
-      DecryptMetadataPayload(encrypted_metadata, *decrypted_metadata_key,
+      DecryptMetadataPayload(encrypted_metadata, decrypted_metadata_key,
                              *secret_key);
   if (!decrypted_metadata_bytes) {
     CD_LOG(ERROR, Feature::NS)
@@ -150,7 +146,7 @@ NearbyShareDecryptedPublicCertificate::DecryptPublicCertificate(
   }
 
   return NearbyShareDecryptedPublicCertificate(
-      not_before, not_after, *secret_key, std::move(public_key), std::move(id),
+      not_before, not_after, *secret_key, public_key, *id,
       std::move(unencrypted_metadata), public_certificate.for_self_share());
 }
 
@@ -158,39 +154,25 @@ NearbyShareDecryptedPublicCertificate::NearbyShareDecryptedPublicCertificate(
     base::Time not_before,
     base::Time not_after,
     base::span<const uint8_t, kNearbyShareNumBytesSecretKey> secret_key,
-    std::vector<uint8_t> public_key,
-    std::vector<uint8_t> id,
+    base::span<const uint8_t> public_key,
+    base::span<const uint8_t, kNearbyShareNumBytesCertificateId> id,
     nearby::sharing::proto::EncryptedMetadata unencrypted_metadata,
     bool for_self_share)
     : not_before_(not_before),
       not_after_(not_after),
-      public_key_(std::move(public_key)),
-      id_(std::move(id)),
+      public_key_(base::ToVector(public_key)),
       unencrypted_metadata_(std::move(unencrypted_metadata)),
       for_self_share_(for_self_share) {
   base::span(secret_key_).copy_from(secret_key);
+  base::span(id_).copy_from(id);
 }
 
 NearbyShareDecryptedPublicCertificate::NearbyShareDecryptedPublicCertificate(
-    const NearbyShareDecryptedPublicCertificate& other) {
-  *this = other;
-}
+    const NearbyShareDecryptedPublicCertificate& other) = default;
 
 NearbyShareDecryptedPublicCertificate&
 NearbyShareDecryptedPublicCertificate::operator=(
-    const NearbyShareDecryptedPublicCertificate& other) {
-  if (this == &other)
-    return *this;
-
-  not_before_ = other.not_before_;
-  not_after_ = other.not_after_;
-  base::span(secret_key_).copy_from(other.secret_key_);
-  public_key_ = other.public_key_;
-  id_ = other.id_;
-  unencrypted_metadata_ = other.unencrypted_metadata_;
-  for_self_share_ = other.for_self_share_;
-  return *this;
-}
+    const NearbyShareDecryptedPublicCertificate& other) = default;
 
 NearbyShareDecryptedPublicCertificate::NearbyShareDecryptedPublicCertificate(
     NearbyShareDecryptedPublicCertificate&&) = default;

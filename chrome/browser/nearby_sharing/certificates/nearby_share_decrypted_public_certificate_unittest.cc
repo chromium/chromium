@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/containers/span.h"
 #include "base/strings/string_view_util.h"
 #include "chrome/browser/nearby_sharing/certificates/common.h"
 #include "chrome/browser/nearby_sharing/certificates/constants.h"
@@ -48,9 +49,7 @@ TEST(NearbyShareDecryptedPublicCertificateTest, Decrypt) {
   EXPECT_EQ(
       base::Time::FromSecondsSinceUnixEpoch(proto_cert.end_time().seconds()),
       cert->not_after());
-  EXPECT_EQ(std::vector<uint8_t>(proto_cert.secret_id().begin(),
-                                 proto_cert.secret_id().end()),
-            cert->id());
+  EXPECT_EQ(base::as_byte_span(proto_cert.secret_id()), cert->id());
   EXPECT_EQ(GetNearbyShareTestMetadata().SerializeAsString(),
             cert->unencrypted_metadata().SerializeAsString());
   EXPECT_EQ(proto_cert.for_self_share(), cert->for_self_share());

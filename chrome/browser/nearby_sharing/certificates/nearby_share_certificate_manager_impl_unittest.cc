@@ -7,6 +7,7 @@
 #include <string>
 #include <utility>
 
+#include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -607,9 +608,8 @@ TEST_P(NearbyShareCertificateManagerImplTest,
   GetPublicCertificatesCallback(true, public_certificates_);
 
   ASSERT_TRUE(decrypted_pub_cert);
-  std::vector<uint8_t> id(public_certificates_[0].secret_id().begin(),
-                          public_certificates_[0].secret_id().end());
-  EXPECT_EQ(decrypted_pub_cert->id(), id);
+  EXPECT_EQ(decrypted_pub_cert->id(),
+            base::as_byte_span(public_certificates_[0].secret_id()));
   EXPECT_EQ(decrypted_pub_cert->unencrypted_metadata().SerializeAsString(),
             GetNearbyShareTestMetadata().SerializeAsString());
 }

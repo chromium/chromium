@@ -6,7 +6,6 @@
 #define CHROME_BROWSER_NEARBY_SHARING_CERTIFICATES_NEARBY_SHARE_DECRYPTED_PUBLIC_CERTIFICATE_H_
 
 #include <array>
-#include <memory>
 #include <optional>
 #include <vector>
 
@@ -44,7 +43,9 @@ class NearbyShareDecryptedPublicCertificate {
 
   virtual ~NearbyShareDecryptedPublicCertificate();
 
-  const std::vector<uint8_t>& id() const { return id_; }
+  base::span<const uint8_t, kNearbyShareNumBytesCertificateId> id() const {
+    return id_;
+  }
   base::Time not_before() const { return not_before_; }
   base::Time not_after() const { return not_after_; }
   const nearby::sharing::proto::EncryptedMetadata& unencrypted_metadata()
@@ -69,8 +70,8 @@ class NearbyShareDecryptedPublicCertificate {
       base::Time not_before,
       base::Time not_after,
       base::span<const uint8_t, kNearbyShareNumBytesSecretKey> secret_key,
-      std::vector<uint8_t> public_key,
-      std::vector<uint8_t> id,
+      base::span<const uint8_t> public_key,
+      base::span<const uint8_t, kNearbyShareNumBytesCertificateId> id,
       nearby::sharing::proto::EncryptedMetadata unencrypted_metadata,
       bool for_self_share);
 
@@ -89,7 +90,7 @@ class NearbyShareDecryptedPublicCertificate {
   std::vector<uint8_t> public_key_;
 
   // An ID for the certificate, most likely generated from the secret key.
-  std::vector<uint8_t> id_;
+  std::array<uint8_t, kNearbyShareNumBytesCertificateId> id_;
 
   // Unencrypted device metadata. The proto name is misleading; it holds data
   // that was previously serialized and encrypted.
