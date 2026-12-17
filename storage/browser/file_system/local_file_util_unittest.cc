@@ -579,6 +579,76 @@ TEST_F(LocalFileUtilTest, MoveDirectory) {
   EXPECT_EQ(1020, GetSize(to_file));
 }
 
+TEST_F(LocalFileUtilTest, MoveDirectory_OverwriteNonEmptyDirectoryFails) {
+  const char* from_dir = "fromdir";
+  const char* from_file = "fromdir/note.txt";
+  const char* to_dir = "todir";
+  const char* existing_file = "todir/existing.txt";
+
+  std::unique_ptr<FileSystemOperationContext> context = NewContext();
+  ASSERT_EQ(base::File::FILE_OK,
+            file_util()->CreateDirectory(context.get(), CreateURL(from_dir),
+                                         /*exclusive=*/false,
+                                         /*recursive=*/false));
+  ASSERT_EQ(base::File::FILE_OK,
+            file_util()->CreateDirectory(context.get(), CreateURL(to_dir),
+                                         /*exclusive=*/false,
+                                         /*recursive=*/false));
+  ASSERT_TRUE(base::WriteFile(LocalPath(from_dir).AppendASCII("note.txt"),
+                              "modified_input"));
+  ASSERT_TRUE(base::WriteFile(LocalPath(to_dir).AppendASCII("existing.txt"),
+                              "keep_data"));
+
+#if BUILDFLAG(IS_POSIX)
+  base::ScopedTempDir external_dir;
+  ASSERT_TRUE(external_dir.CreateUniqueTempDir());
+  base::FilePath external_file = external_dir.GetPath().AppendASCII("note.txt");
+  ASSERT_TRUE(base::WriteFile(external_file, "placeholder_text"));
+  ASSERT_TRUE(base::CreateSymbolicLink(
+      external_dir.GetPath(), LocalPath(to_dir).AppendASCII(from_dir)));
+#endif
+
+  EXPECT_EQ(base::File::FILE_ERROR_NOT_EMPTY,
+            AsyncFileTestHelper::Move(file_system_context(),
+                                      CreateURL(from_dir), CreateURL(to_dir)));
+
+  EXPECT_TRUE(DirectoryExists(from_dir));
+  EXPECT_TRUE(FileExists(from_file));
+  EXPECT_TRUE(FileExists(existing_file));
+#if BUILDFLAG(IS_POSIX)
+  std::string external_contents;
+  ASSERT_TRUE(base::ReadFileToString(external_file, &external_contents));
+  EXPECT_EQ("placeholder_text", external_contents);
+#endif
+}
+
+#if BUILDFLAG(IS_POSIX)
+TEST_F(LocalFileUtilTest, MoveDirectory_DestinationWithDanglingSymlinkFails) {
+  const char* from_dir = "fromdir";
+  const char* to_dir = "dangling_todir";
+
+  std::unique_ptr<FileSystemOperationContext> context = NewContext();
+  ASSERT_EQ(base::File::FILE_OK,
+            file_util()->CreateDirectory(context.get(), CreateURL(from_dir),
+                                         /*exclusive=*/false,
+                                         /*recursive=*/false));
+  ASSERT_EQ(base::File::FILE_OK,
+            file_util()->CreateDirectory(context.get(), CreateURL(to_dir),
+                                         /*exclusive=*/false,
+                                         /*recursive=*/false));
+  ASSERT_TRUE(
+      base::WriteFile(LocalPath(from_dir).AppendASCII("note.txt"), "data"));
+  ASSERT_TRUE(base::CreateSymbolicLink(
+      base::FilePath(FILE_PATH_LITERAL("missing_target")),
+      LocalPath(to_dir).AppendASCII("dangling")));
+
+  EXPECT_EQ(base::File::FILE_ERROR_NOT_EMPTY,
+            AsyncFileTestHelper::Move(file_system_context(),
+                                      CreateURL(from_dir), CreateURL(to_dir)));
+  EXPECT_TRUE(DirectoryExists(from_dir));
+}
+#endif  // BUILDFLAG(IS_POSIX)
+
 // Test that CreateFileEnumerator will propagate any underlying file system
 // error when walking a directory. An easy way to trigger a file system error,
 // on POSIX, is to chmod a freshly created directory so that its rwx (read

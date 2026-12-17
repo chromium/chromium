@@ -2,17 +2,19 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "storage/browser/file_system/native_file_util.h"
+
 #include <stdint.h>
 
 #include <memory>
 #include <set>
+#include <string>
 
 #include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "build/build_config.h"
-#include "storage/browser/file_system/native_file_util.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 #if BUILDFLAG(IS_ANDROID)
@@ -573,6 +575,77 @@ TEST_F(NativeFileUtilTest, MoveFile_OverwriteEmptyDirectory) {
   EXPECT_TRUE(base::DirectoryExists(to_directory));
   EXPECT_TRUE(FileExists(to_file));
   EXPECT_EQ(1020, GetSize(to_file));
+}
+
+TEST_F(NativeFileUtilTest, MoveFile_OverwriteNonEmptyDirectoryFails) {
+  base::FilePath external_directory = Path("external_dir");
+  base::FilePath external_existing = external_directory.AppendASCII("note.txt");
+  base::FilePath external_added = external_directory.AppendASCII("extra.txt");
+  ASSERT_TRUE(base::CreateDirectory(external_directory));
+  ASSERT_TRUE(base::WriteFile(external_existing, "placeholder_text"));
+
+  base::FilePath from_directory = Path("src.d");
+  base::FilePath to_directory = Path("dest.d");
+  base::FilePath from_file = from_directory.AppendASCII("note.txt");
+  base::FilePath extra_file = from_directory.AppendASCII("extra.txt");
+  base::FilePath existing_file = to_directory.AppendASCII("existing.txt");
+  ASSERT_TRUE(base::CreateDirectory(from_directory));
+  ASSERT_TRUE(base::CreateDirectory(to_directory));
+  ASSERT_TRUE(base::WriteFile(from_file, "modified_input"));
+  ASSERT_TRUE(base::WriteFile(extra_file, "sample_data"));
+  ASSERT_TRUE(base::WriteFile(existing_file, "keep_data"));
+#if BUILDFLAG(IS_POSIX)
+  ASSERT_TRUE(base::CreateSymbolicLink(external_directory,
+                                       to_directory.AppendASCII("src.d")));
+#endif
+
+  EXPECT_EQ(
+      base::File::FILE_ERROR_NOT_EMPTY,
+      NativeFileUtil::CopyOrMoveFile(from_directory, to_directory,
+                                     FileSystemOperation::CopyOrMoveOptionSet(),
+                                     NativeFileUtil::MOVE));
+
+  EXPECT_TRUE(base::DirectoryExists(from_directory));
+  EXPECT_TRUE(FileExists(from_file));
+  EXPECT_TRUE(FileExists(existing_file));
+  std::string external_contents;
+  ASSERT_TRUE(base::ReadFileToString(external_existing, &external_contents));
+  EXPECT_EQ("placeholder_text", external_contents);
+  EXPECT_FALSE(base::PathExists(external_added));
+}
+#endif
+
+#if BUILDFLAG(IS_POSIX)
+TEST_F(NativeFileUtilTest, MoveFile_DestinationWithDanglingSymlinkFails) {
+  base::FilePath from_directory = Path("src.d");
+  base::FilePath to_directory = Path("dangling_dest.d");
+  ASSERT_TRUE(base::CreateDirectory(from_directory));
+  ASSERT_TRUE(base::WriteFile(from_directory.AppendASCII("note.txt"), "data"));
+  ASSERT_TRUE(base::CreateDirectory(to_directory));
+  ASSERT_TRUE(base::CreateSymbolicLink(Path("missing_target"),
+                                       to_directory.AppendASCII("dangling")));
+
+  EXPECT_EQ(
+      base::File::FILE_ERROR_NOT_EMPTY,
+      NativeFileUtil::CopyOrMoveFile(from_directory, to_directory,
+                                     FileSystemOperation::CopyOrMoveOptionSet(),
+                                     NativeFileUtil::MOVE));
+  EXPECT_TRUE(base::DirectoryExists(from_directory));
+}
+
+TEST_F(NativeFileUtilTest, DeleteDirectory_WithDanglingSymlinkFails) {
+  base::FilePath directory = Path("dir_with_dangling_link");
+  base::FilePath link_path = directory.AppendASCII("dangling_link");
+  ASSERT_TRUE(base::CreateDirectory(directory));
+  ASSERT_TRUE(base::CreateSymbolicLink(Path("missing_target"), link_path));
+
+  EXPECT_EQ(base::File::FILE_ERROR_NOT_EMPTY,
+            NativeFileUtil::DeleteDirectory(directory));
+  EXPECT_TRUE(base::DirectoryExists(directory));
+
+  ASSERT_TRUE(base::DeleteFile(link_path));
+  EXPECT_EQ(base::File::FILE_OK, NativeFileUtil::DeleteDirectory(directory));
+  EXPECT_FALSE(base::DirectoryExists(directory));
 }
 #endif
 

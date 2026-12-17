@@ -11,6 +11,8 @@
 #include "base/containers/span.h"
 #include "base/files/file_enumerator.h"
 #include "base/files/file_util.h"
+#include "base/location.h"
+#include "base/threading/scoped_blocking_call.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
@@ -26,6 +28,9 @@
 
 #if BUILDFLAG(IS_WIN)
 #include "windows.h"
+#else
+#include <errno.h>
+#include <stdio.h>
 #endif  // BUILDFLAG(IS_WIN)
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -73,6 +78,88 @@ bool CopyFileAndSync(const base::FilePath& from, const base::FilePath& to) {
   }
 
   return outfile.Flush();
+}
+
+// Moves `src_path` to `dest_path` without falling back to `base::CopyDirectory`
+// when a directory move fails (e.g. non-empty destination, across volumes, or
+// concurrent destination creation race), avoiding symlink-following recursive
+// copies.
+base::File::Error MoveEntry(const base::FilePath& src_path,
+                            const base::FilePath& dest_path,
+                            bool src_is_directory) {
+  if (src_path.ReferencesParent() || dest_path.ReferencesParent()) {
+    return base::File::FILE_ERROR_FAILED;
+  }
+
+#if BUILDFLAG(IS_WIN)
+  const DWORD flags = src_is_directory
+                          ? 0
+                          : (MOVEFILE_COPY_ALLOWED | MOVEFILE_REPLACE_EXISTING);
+  DWORD last_error = ERROR_SUCCESS;
+  {
+    base::ScopedBlockingCall scoped_blocking_call(
+        FROM_HERE, base::BlockingType::MAY_BLOCK);
+    if (::MoveFileEx(src_path.value().c_str(), dest_path.value().c_str(),
+                     flags) != 0) {
+      return base::File::FILE_OK;
+    }
+    last_error = ::GetLastError();
+  }
+
+  if (src_is_directory) {
+    if (last_error == ERROR_NOT_SAME_DEVICE) {
+      return base::File::FILE_ERROR_NOT_A_FILE;
+    }
+    if (last_error == ERROR_ALREADY_EXISTS || last_error == ERROR_FILE_EXISTS) {
+      return base::DirectoryExists(dest_path)
+                 ? base::File::FILE_ERROR_NOT_A_FILE
+                 : base::File::FILE_ERROR_INVALID_OPERATION;
+    }
+    return base::File::OSErrorToFileError(last_error);
+  }
+
+  if (last_error == ERROR_ACCESS_DENIED && base::DirectoryExists(dest_path)) {
+    return base::File::FILE_ERROR_INVALID_OPERATION;
+  }
+  return base::File::OSErrorToFileError(last_error);
+#else
+  int saved_errno = 0;
+  {
+    base::ScopedBlockingCall scoped_blocking_call(
+        FROM_HERE, base::BlockingType::MAY_BLOCK);
+    if (rename(src_path.value().c_str(), dest_path.value().c_str()) == 0) {
+      return base::File::FILE_OK;
+    }
+    saved_errno = errno;
+  }
+
+  if (src_is_directory) {
+    if (saved_errno == ENOTEMPTY || saved_errno == EEXIST) {
+      return base::File::FILE_ERROR_NOT_EMPTY;
+    }
+    if (saved_errno == EXDEV) {
+      // Delegate cross-mount directory moves to `RecursiveOperationDelegate` so
+      // directory entries are enumerated and validated individually.
+      return base::File::FILE_ERROR_NOT_A_FILE;
+    }
+    if (saved_errno == ENOTDIR || saved_errno == EISDIR ||
+        saved_errno == EINVAL) {
+      return base::File::FILE_ERROR_INVALID_OPERATION;
+    }
+    return base::File::OSErrorToFileError(saved_errno);
+  }
+
+  if (saved_errno == EXDEV) {
+    if (!base::CopyFile(src_path, dest_path) || !base::DeleteFile(src_path)) {
+      return base::File::FILE_ERROR_FAILED;
+    }
+    return base::File::FILE_OK;
+  }
+  if (saved_errno == EISDIR || saved_errno == ENOTDIR) {
+    return base::File::FILE_ERROR_INVALID_OPERATION;
+  }
+  return base::File::OSErrorToFileError(saved_errno);
+#endif  // BUILDFLAG(IS_WIN)
 }
 
 }  // namespace
@@ -394,8 +481,10 @@ base::File::Error NativeFileUtil::CopyOrMoveFile(
         return base::File::FILE_ERROR_FAILED;
       break;
     case MOVE:
-      if (!base::Move(src_path, dest_path))
-        return base::File::FILE_ERROR_FAILED;
+      error = MoveEntry(src_path, dest_path, src_is_directory);
+      if (error != base::File::FILE_OK) {
+        return error;
+      }
       break;
   }
 
@@ -432,8 +521,13 @@ base::File::Error NativeFileUtil::DeleteDirectory(const base::FilePath& path) {
     return base::File::FILE_ERROR_NOT_FOUND;
   if (!base::DirectoryExists(path))
     return base::File::FILE_ERROR_NOT_A_DIRECTORY;
-  if (!base::IsDirectoryEmpty(path))
+  // Enumerate with `NAMES_ONLY` so dangling symlinks are reported as entries
+  // making `path` non-empty; `base::IsDirectoryEmpty()` skips them.
+  base::FileEnumerator enumerator(path, /*recursive=*/false,
+                                  base::FileEnumerator::NAMES_ONLY);
+  if (!enumerator.Next().empty()) {
     return base::File::FILE_ERROR_NOT_EMPTY;
+  }
   if (!base::DeleteFile(path))
     return base::File::FILE_ERROR_FAILED;
   return base::File::FILE_OK;

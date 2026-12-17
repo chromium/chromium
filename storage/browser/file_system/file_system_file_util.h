@@ -155,8 +155,10 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) FileSystemFileUtil {
   // - File::FILE_ERROR_NOT_A_FILE if |src_url| exists but is not a file and the
   //   operation is copy or the implementation does not support moving
   //   directories.
-  // - File::FILE_ERROR_INVALID_OPERATION if |dest_url| exists and
-  //   is not a file.
+  // - File::FILE_ERROR_NOT_EMPTY if `src_url` and `dest_url` are directories
+  //   and `dest_url` is not empty.
+  // - File::FILE_ERROR_INVALID_OPERATION if `dest_url` exists and
+  //   its type does not match `src_url`.
   // - File::FILE_ERROR_FAILED if |dest_url| does not exist and
   //   its parent path is a file.
   //

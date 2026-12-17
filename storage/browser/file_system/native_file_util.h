@@ -59,6 +59,11 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) NativeFileUtil {
   static base::File::Error Truncate(const base::FilePath& path, int64_t length);
   static bool PathExists(const base::FilePath& path);
   static bool DirectoryExists(const base::FilePath& path);
+  // Copies or moves a single file, or atomically moves a directory on the same
+  // volume when `mode` is `MOVE`. Directory moves never fall back to recursive
+  // copying: returns `FILE_ERROR_NOT_EMPTY` if `dest_path` is a non-empty
+  // directory, and `FILE_ERROR_NOT_A_FILE` if an atomic directory move is not
+  // supported (e.g. across volumes or overwriting a directory on Windows).
   static base::File::Error CopyOrMoveFile(
       const base::FilePath& src_path,
       const base::FilePath& dest_path,
