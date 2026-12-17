@@ -20,13 +20,12 @@
 namespace password_manager {
 
 LeakDetectionDelegateHelper::LeakDetectionDelegateHelper(
-    scoped_refptr<PasswordStoreInterface> profile_store,
-    scoped_refptr<PasswordStoreInterface> account_store,
+    PasswordStoreInterface* profile_store,
+    PasswordStoreInterface* account_store,
     LeakTypeReply callback)
-    : profile_store_(std::move(profile_store)),
-      account_store_(std::move(account_store)),
+    : profile_store_(raw_ref<PasswordStoreInterface>::from_ptr(profile_store)),
+      account_store_(account_store),
       callback_(std::move(callback)) {
-  DCHECK(profile_store_);
   // `account_store_` may be null.
 }
 

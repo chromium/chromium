@@ -109,10 +109,13 @@ class LeakDetectionDelegateHelperTest
         base::MakeRefCounted<testing::StrictMock<MockPasswordStoreInterface>>();
 
     delegate_helper_ = std::make_unique<LeakDetectionDelegateHelper>(
-        store_, /*account_store=*/nullptr, callback_.Get());
+        store_.get(), /*account_store=*/nullptr, callback_.Get());
   }
 
-  void TearDown() override { store_ = nullptr; }
+  void TearDown() override {
+    delegate_helper_.reset();
+    store_ = nullptr;
+  }
 
   // Sets the |PasswordForm|s which are retrieve from the |PasswordStore|.
   void SetGetAutofillableLoginsConsumerInvocation(
@@ -313,10 +316,11 @@ class LeakDetectionDelegateHelperWithTwoStoreTest
     account_store_->Init();
 
     delegate_helper_ = std::make_unique<LeakDetectionDelegateHelper>(
-        profile_store_, account_store_, callback_.Get());
+        profile_store_.get(), account_store_.get(), callback_.Get());
   }
 
   void TearDown() override {
+    delegate_helper_.reset();
     account_store_->ShutdownOnUIThread();
     profile_store_->ShutdownOnUIThread();
     task_environment_.RunUntilIdle();

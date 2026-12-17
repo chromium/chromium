@@ -11,6 +11,7 @@
 
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/types/expected.h"
 #include "components/password_manager/core/browser/leak_detection_dialog_utils.h"
@@ -36,10 +37,11 @@ class LeakDetectionDelegateHelper : public PasswordStoreConsumer {
                                                 StoredCredential,
                                                 std::vector<GURL>)>;
 
-  LeakDetectionDelegateHelper(
-      scoped_refptr<PasswordStoreInterface> profile_store,
-      scoped_refptr<PasswordStoreInterface> account_store,
-      LeakTypeReply callback);
+  // `profile_store` must be non-null and outlive this object.
+  // `account_store` may be null; if non-null, it must also outlive this object.
+  LeakDetectionDelegateHelper(PasswordStoreInterface* profile_store,
+                              PasswordStoreInterface* account_store,
+                              LeakTypeReply callback);
 
   LeakDetectionDelegateHelper(const LeakDetectionDelegateHelper&) = delete;
   LeakDetectionDelegateHelper& operator=(const LeakDetectionDelegateHelper&) =
@@ -64,8 +66,8 @@ class LeakDetectionDelegateHelper : public PasswordStoreConsumer {
   // resulting credential type and invokes `callback_`.
   void ProcessResults();
 
-  scoped_refptr<PasswordStoreInterface> profile_store_;
-  scoped_refptr<PasswordStoreInterface> account_store_;
+  const raw_ref<PasswordStoreInterface> profile_store_;
+  raw_ptr<PasswordStoreInterface> account_store_;
   LeakTypeReply callback_;
   StoredCredential credentials_;
 
