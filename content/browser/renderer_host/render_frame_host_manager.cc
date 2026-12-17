@@ -4109,14 +4109,15 @@ RenderFrameHostManager::DetermineSiteInstanceForURL(
                                     SiteInstanceRelation::RELATED);
     }
 
-    // With sharded site isolation, if the process limit has been reached and a
-    // process is already used for the destination's shard, use a new
-    // SiteInstance, which will reuse that process (see
+    // With sharded site isolation, if the per-shard or global process limit has
+    // been reached and a process is already used for the destination's shard,
+    // use a new SiteInstance, which will reuse that process (see
     // RenderProcessHostImpl::GetProcessHostForSiteInstance()). Otherwise the
     // unused process of `current_instance`, e.g. the one that a new WebContents
     // got before its first navigation, would become another process of that
     // shard, since a SiteInstance keeps its process once it has one. The first
-    // check returns right away for contexts without shards.
+    // check returns right away for contexts without shards or a per-shard
+    // limit.
     if (RenderProcessHostImpl::HasExistingProcessHostForShardAtLimit(
             current_instance->GetIsolationContext(), dest_site_info) &&
         SiteInstanceImpl::ShouldAssignSiteForUrlInfo(dest_url_info) &&

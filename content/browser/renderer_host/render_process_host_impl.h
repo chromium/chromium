@@ -594,13 +594,15 @@ class CONTENT_EXPORT RenderProcessHostImpl
       const IsolationContext& isolation_context,
       const SiteInfo& site_info);
 
-  // Returns true if the renderer process limit has been reached and there is a
-  // process that is suitable for `site_info` and already used for its shard
-  // (see BrowserContext::SetSitesForEmbedderShard()). Such a process should be
+  // Returns true if the per-shard renderer process limit (or, when
+  // `features::kReuseShardProcessAtLimit` is enabled on a sharded context,
+  // the global process limit) has been reached and there is a process that is
+  // suitable for `site_info` and already used for its shard (see
+  // BrowserContext::SetSitesForEmbedderShard()). Such a process should be
   // preferred to an unused one, which can still be used for any shard and would
-  // otherwise become another process of this shard. Returns false if
-  // `features::kReuseShardProcessAtLimit` is disabled, if the BrowserContext
-  // has no shards, or if `site_info` requires a dedicated process.
+  // otherwise become another process of this shard. Unlike
+  // IsPerShardProcessLimitReached(), this doesn't count unused processes.
+  // Returns false if `site_info` requires a dedicated process.
   static bool HasExistingProcessHostForShardAtLimit(
       const IsolationContext& isolation_context,
       const SiteInfo& site_info);

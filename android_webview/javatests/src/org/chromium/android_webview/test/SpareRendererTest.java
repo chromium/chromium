@@ -158,6 +158,48 @@ public class SpareRendererTest extends AwParameterizedTest {
         doTestWarmUpSpareWithIsolatedSites("unisolated.test", "isolated.test");
     }
 
+    // Tests that a new WebView, which gets a renderer when it is created, moves to the renderer of
+    // the isolated sites when it loads one of them. This disables
+    // WebViewInitRendererDuringWebContentsCreation, which would start a renderer for the second
+    // WebView that it then doesn't use, and WebViewReuseIsolatedSiteRenderer so this exercises the
+    // //content per-shard limit path.
+    @Test
+    @MediumTest
+    @OnlyRunIn(MULTI_PROCESS)
+    @Feature({"AndroidWebView"})
+    @CommandLineFlags.Add({
+        ContentSwitches.HOST_RESOLVER_RULES + "=MAP * 127.0.0.1",
+        "enable-features=WebViewRendererProcessLimitPerShard",
+        "disable-features=CreateSpareRendererForDefaultProfile,"
+                + "WebViewInitRendererDuringWebContentsCreation,"
+                + "WebViewReuseIsolatedSiteRenderer"
+    })
+    public void testNewWebViewReusesRendererOfIsolatedSites() throws Throwable {
+        mRule.startBrowserProcess();
+        AwBrowserContext profile = AwBrowserContext.getDefault();
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        profile.configureSiteIsolationPolicy(
+                                /* enablePartialSiteIsolation= */ false,
+                                Set.of("http://isolated.test")));
+        try (TestWebServer webServer = TestWebServer.start()) {
+            webServer.setServerHost("isolated.test");
+            String url = webServer.setResponse("/test.html", "<html></html>", new ArrayList<>());
+            loadInNewWebView(profile, url);
+            loadInNewWebView(profile, url);
+            assertEquals(1, RenderProcessHostUtils.getCurrentRenderProcessCount());
+
+            // The next WebView takes the spare when it is created, and leaves it when it loads an
+            // isolated site. The WebView after that uses it for another site.
+            warmUpSpareRenderer(profile);
+            assertEquals(1, RenderProcessHostUtils.getSpareRenderProcessHostCount());
+            loadInNewWebView(profile, url);
+            assertEquals(2, RenderProcessHostUtils.getCurrentRenderProcessCount());
+            loadInNewWebView(profile, url.replace("isolated.test", "unisolated.test"));
+            assertEquals(2, RenderProcessHostUtils.getCurrentRenderProcessCount());
+        }
+    }
+
     @Test
     @MediumTest
     @OnlyRunIn(MULTI_PROCESS)

@@ -122,7 +122,14 @@ void AwRenderProcessKeepAlive::RemoveAwContents() {
   CHECK_GT(aw_contents_count_, 0);
   aw_contents_count_--;
   if (aw_contents_count_ == 0 && kept_alive_) {
-    if (marked_used_for_default_shard_ &&
+    // An unused host without a running process isn't worth keeping, and it
+    // would count towards the process limit of every shard.
+    bool release_unused_for_per_shard_limit =
+        base::FeatureList::IsEnabled(
+            features::kWebViewRendererProcessLimitPerShard) &&
+        render_process_host_->IsUnused();
+    if ((marked_used_for_default_shard_ ||
+         release_unused_for_per_shard_limit) &&
         !render_process_host_->IsInitializedAndNotDead() &&
         !render_process_host_->AreRefCountsDisabled()) {
       kept_alive_ = false;

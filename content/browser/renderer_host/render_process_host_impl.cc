@@ -5480,6 +5480,39 @@ bool RenderProcessHost::IsProcessLimitReached() {
   return false;
 }
 
+namespace {
+
+// Returns the processes in `browser_context` that are used for `shard` and
+// aren't locked to a site or spare. If `include_unused` is true, also returns
+// unused processes, since those can still be used for any shard.
+std::vector<RenderProcessHost*> GetProcessHostsForShard(
+    BrowserContext* browser_context,
+    SiteShard shard,
+    bool include_unused) {
+  std::vector<RenderProcessHost*> hosts;
+  for (RenderProcessHost::iterator iter(RenderProcessHost::AllHostsIterator());
+       !iter.IsAtEnd(); iter.Advance()) {
+    RenderProcessHost* host = iter.GetCurrentValue();
+    if (host->GetBrowserContext() != browser_context || host->IsSpare()) {
+      continue;
+    }
+    const ProcessLock process_lock = host->GetProcessLock();
+    if (process_lock.IsLockedToSite()) {
+      continue;
+    }
+    if (host->IsUnused()) {
+      if (include_unused) {
+        hosts.push_back(host);
+      }
+    } else if (process_lock.shard() == shard) {
+      hosts.push_back(host);
+    }
+  }
+  return hosts;
+}
+
+}  // namespace
+
 // static
 bool RenderProcessHostImpl::IsPerShardProcessLimitReached(
     BrowserContext* browser_context,
@@ -5489,21 +5522,9 @@ bool RenderProcessHostImpl::IsPerShardProcessLimitReached(
     return false;
   }
 
-  size_t count = 0;
-  for (iterator iter(AllHostsIterator()); !iter.IsAtEnd(); iter.Advance()) {
-    RenderProcessHost* host = iter.GetCurrentValue();
-    if (host->GetBrowserContext() != browser_context || host->IsSpare()) {
-      continue;
-    }
-    const ProcessLock process_lock = host->GetProcessLock();
-    if (!process_lock.IsLockedToSite() &&
-        (host->IsUnused() || process_lock.shard() == shard)) {
-      if (++count >= limit) {
-        return true;
-      }
-    }
-  }
-  return false;
+  return GetProcessHostsForShard(browser_context, shard,
+                                 /*include_unused=*/true)
+             .size() >= limit;
 }
 
 // static
@@ -5569,29 +5590,36 @@ bool RenderProcessHostImpl::HasExistingProcessHostForShardAtLimit(
 RenderProcessHost* RenderProcessHostImpl::GetExistingProcessHostForShardAtLimit(
     const IsolationContext& isolation_context,
     const SiteInfo& site_info) {
-  // HasShards() comes first so that contexts without shards return right away.
-  // Shards only apply to processes that aren't locked to a site.
-  // TODO(crbug.com/589639909): Also do this when the shard has reached its
-  // per-shard process limit.
-  if (!BrowserContextImpl::From(isolation_context.browser_context())
-           ->HasShards() ||
-      !base::FeatureList::IsEnabled(features::kReuseShardProcessAtLimit) ||
-      site_info.RequiresDedicatedProcess(isolation_context) ||
-      !IsProcessLimitReached()) {
+  BrowserContext* browser_context = isolation_context.browser_context();
+  const size_t per_shard_limit =
+      GetMaxRendererProcessCountPerShard(browser_context);
+  auto is_global_limit_reached = [&]() {
+    return BrowserContextImpl::From(browser_context)->HasShards() &&
+           base::FeatureList::IsEnabled(features::kReuseShardProcessAtLimit) &&
+           IsProcessLimitReached();
+  };
+  if (per_shard_limit == 0 && !is_global_limit_reached()) {
     return nullptr;
   }
 
-  // A used process is only suitable for sites in its own shard (see
-  // IsSuitableHost()).
-  std::vector<RenderProcessHost*> used_renderers;
-  for (iterator iter(AllHostsIterator()); !iter.IsAtEnd(); iter.Advance()) {
-    RenderProcessHost* host = iter.GetCurrentValue();
-    if (!host->IsSpare() && !host->IsUnused() &&
-        MayReuseAndIsSuitable(host, isolation_context, site_info)) {
-      used_renderers.push_back(host);
-    }
+  // Shards only apply to sites that don't require a dedicated process
+  // (dedicated-process SiteInfos always have kDefault as their shard), so we
+  // shouldn't match unlocked kDefault hosts for them or scan all hosts
+  // unnecessarily.
+  if (site_info.RequiresDedicatedProcess(isolation_context)) {
+    return nullptr;
   }
-  return used_renderers.empty() ? nullptr : base::RandomChoice(used_renderers);
+
+  std::vector<RenderProcessHost*> hosts = GetProcessHostsForShard(
+      browser_context, site_info.shard(), /*include_unused=*/false);
+  if (hosts.empty() || (per_shard_limit > 0 && hosts.size() < per_shard_limit &&
+                        !is_global_limit_reached())) {
+    return nullptr;
+  }
+  std::erase_if(hosts, [&](RenderProcessHost* host) {
+    return !MayReuseAndIsSuitable(host, isolation_context, site_info);
+  });
+  return hosts.empty() ? nullptr : base::RandomChoice(hosts);
 }
 
 // static
@@ -5722,13 +5750,15 @@ RenderProcessHost* RenderProcessHostImpl::GetProcessHostForSiteInstance(
   // meant for another shard.
   // TODO(crbug.com/590120856): Merge this into the IsProcessLimitReached()
   // check below once spares can be warmed up for a specific shard.
-  // TODO(crbug.com/589639909): A SiteInstance without a site counts as the
-  // default shard here, so the initial SiteInstance of a new WebContents can
-  // take the spare, or get a new process, and then be used for a shard that
-  // has already reached its limit. Fix this before WebView enables the limit.
   if (!render_process_host &&
       IsPerShardProcessLimitReached(browser_context, site_info.shard())) {
-    render_process_host = GetExistingProcessHost(site_instance);
+    // Prefer a process that is already used for the shard. An unused process
+    // would become another process of the shard.
+    render_process_host = GetExistingProcessHostForShardAtLimit(
+        site_instance->GetIsolationContext(), site_info);
+    if (!render_process_host) {
+      render_process_host = GetExistingProcessHost(site_instance);
+    }
   }
   if (render_process_host) {
     site_instance->set_process_assignment(
