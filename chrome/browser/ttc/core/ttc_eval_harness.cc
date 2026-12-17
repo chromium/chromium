@@ -179,8 +179,13 @@ void TtcEvalHarness::PumpAudio() {
 
   constexpr size_t kChunkSamples = 640;  // 40 ms at 16 kHz.
   if (injected_audio_offset_ < injected_audio_.size()) {
-    size_t chunk_size = std::min(
-        kChunkSamples, injected_audio_.size() - injected_audio_offset_);
+    const size_t remaining = injected_audio_.size() - injected_audio_offset_;
+    // Stream real-time until the server detects speech (user turn) and the
+    // resulting APC fetch has been sent; once both have happened, send the rest
+    // in one chunk to avoid waiting for real-time playback.
+    const size_t chunk_size = (user_turn_started_ && page_context_sent_)
+                                  ? remaining
+                                  : std::min(kChunkSamples, remaining);
     audio_controller_->InjectCapturedAudio(
         base::span(injected_audio_)
             .subspan(injected_audio_offset_, chunk_size));
@@ -197,6 +202,20 @@ void TtcEvalHarness::StopAudioInjection() {
   audio_pump_timer_.Stop();
   injected_audio_.clear();
   injected_audio_offset_ = 0;
+  user_turn_started_ = false;
+  page_context_sent_ = false;
+}
+
+void TtcEvalHarness::OnSpeakerChanged(Speaker speaker) {
+  if (speaker == Speaker::kUser) {
+    user_turn_started_ = true;
+  }
+}
+
+void TtcEvalHarness::OnPageContextSent() {
+  if (user_turn_started_) {
+    page_context_sent_ = true;
+  }
 }
 
 void TtcEvalHarness::OnInputTranscription(const std::string& text) {

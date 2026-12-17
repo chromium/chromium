@@ -72,6 +72,8 @@ class TtcEvalHarness : public SessionController::Observer {
                                 const ToolResponse& response) override;
   void OnInputTranscription(const std::string& text) override;
   void OnOutputTranscription(const std::string& text) override;
+  void OnSpeakerChanged(Speaker speaker) override;
+  void OnPageContextSent() override;
 
   EvalAudioController* audio_controller() { return audio_controller_.get(); }
 
@@ -98,6 +100,8 @@ class TtcEvalHarness : public SessionController::Observer {
   // Canned audio pump state.
   std::vector<int16_t> injected_audio_;
   size_t injected_audio_offset_ = 0;
+  bool user_turn_started_ = false;
+  bool page_context_sent_ = false;
   base::RepeatingTimer audio_pump_timer_;
 
   base::WeakPtrFactory<TtcEvalHarness> weak_factory_{this};

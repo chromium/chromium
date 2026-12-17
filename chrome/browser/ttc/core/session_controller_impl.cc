@@ -770,23 +770,28 @@ void SessionControllerImpl::OnPageContextFetched(content::Page& page,
           url.is_valid() && !url.IsAboutBlank()) {
         NotifyWarning(WarningCode::kPageRestricted);
       }
-      return;
+    } else {
+      // Replace the model's context with just the tab, so that it doesn't keep
+      // using context of a page that's no longer shown, or whose content isn't
+      // available (e.g. a PDF).
+      content::RenderFrameHost& main_frame = page.GetMainDocument();
+      conversation_->SendContextUpdate(SharedPageContext(
+          TabContextInfo(main_frame.GetLastCommittedURL(),
+                         base::UTF16ToUTF8(contents->GetTitle()),
+                         page.GetContentsMimeType())));
     }
-    // Replace the model's context with just the tab, so that it doesn't keep
-    // using context of a page that's no longer shown, or whose content isn't
-    // available (e.g. a PDF).
-    content::RenderFrameHost& main_frame = page.GetMainDocument();
-    conversation_->SendContextUpdate(SharedPageContext(TabContextInfo(
-        main_frame.GetLastCommittedURL(),
-        base::UTF16ToUTF8(contents->GetTitle()), page.GetContentsMimeType())));
-    return;
+  } else {
+    cached_page_context_.emplace(page.GetWeakPtr(), *result);
+    TabContextInfo tab_info(GURL(result->main_frame_data().url()),
+                            result->main_frame_data().title(),
+                            page.GetContentsMimeType());
+    conversation_->SendContextUpdate(
+        SharedPageContext(std::move(tab_info), std::move(*result)));
   }
-  cached_page_context_.emplace(page.GetWeakPtr(), *result);
-  TabContextInfo tab_info(GURL(result->main_frame_data().url()),
-                          result->main_frame_data().title(),
-                          page.GetContentsMimeType());
-  conversation_->SendContextUpdate(
-      SharedPageContext(std::move(tab_info), std::move(*result)));
+
+  for (SessionController::Observer& observer : observers_) {
+    observer.OnPageContextSent();
+  }
 }
 
 void SessionControllerImpl::OnInactivityTimeout() {

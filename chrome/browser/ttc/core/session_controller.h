@@ -71,6 +71,9 @@ class SessionController {
     // it: a view that marks the points keeps the marks that it is showing.
     virtual void OnPointerLocationsReported(
         base::span<const gfx::Point> points) {}
+    // Fresh page context (or a restriction / fetch-failure update) was sent to
+    // the conversation.
+    virtual void OnPageContextSent() {}
   };
 
   virtual ~SessionController() = default;
