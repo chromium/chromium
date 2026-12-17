@@ -3433,28 +3433,6 @@ targets.bundle(
 )
 
 targets.bundle(
-    name = "gpu_common_gtests_validating",
-    targets = [
-        "gl_tests_validating",
-        "gl_unittests",
-    ],
-    per_test_modifications = {
-        "gl_tests_validating": targets.mixin(
-            chromeos_args = [
-                "--stop-ui",
-                targets.magic_args.CROS_GTEST_FILTER_FILE,
-            ],
-            desktop_args = [
-                "--use-gpu-in-tests",
-            ],
-            linux_args = [
-                "--no-xvfb",
-            ],
-        ),
-    },
-)
-
-targets.bundle(
     name = "gpu_common_metal_passthrough_graphite_telemetry_tests",
     targets = [
         "context_lost_metal_passthrough_graphite_tests",
@@ -4263,7 +4241,6 @@ targets.bundle(
 targets.bundle(
     name = "gpu_fyi_android_arm_release_gtests",
     targets = [
-        "gpu_common_gtests_validating",
         "gpu_fyi_and_optional_non_linux_gtests",
 
         # Migrated individual tests below.
@@ -4271,6 +4248,7 @@ targets.bundle(
         # directly included.
         "angle_unittests",
         "gl_tests_passthrough",
+        "gl_tests_validating",
         "gl_unittests",
     ],
 )
@@ -4297,7 +4275,6 @@ targets.bundle(
 targets.bundle(
     name = "gpu_fyi_android_gtests",
     targets = [
-        "gpu_common_gtests_validating",
         "gpu_fyi_and_optional_non_linux_gtests",
 
         # Migrated individual tests below.
@@ -4305,6 +4282,7 @@ targets.bundle(
         # directly included.
         "angle_unittests",
         "gl_tests_passthrough",
+        "gl_tests_validating",
         "gl_unittests",
     ],
 )
@@ -4312,7 +4290,6 @@ targets.bundle(
 targets.bundle(
     name = "gpu_fyi_android_release_gtests",
     targets = [
-        "gpu_common_gtests_validating",
         "gpu_fyi_and_optional_non_linux_gtests",
 
         # Migrated individual tests below.
@@ -4320,6 +4297,7 @@ targets.bundle(
         # directly included.
         "angle_unittests",
         "gl_tests_passthrough",
+        "gl_tests_validating",
         "gl_unittests",
     ],
 )
