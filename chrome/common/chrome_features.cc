@@ -365,6 +365,15 @@ const base::FeatureParam<int> kGlicActorUiMagicCursorMaxDuration{
 // progress text.
 BASE_FEATURE(kGlicActorUiMagicCursorChip, base::FEATURE_DISABLED_BY_DEFAULT);
 
+const base::FeatureParam<double> kGlicActorUiMagicCursorChipSpeed{
+    &kGlicActorUiMagicCursorChip, "magic-cursor-chip-speed-px-per-ms", 0.5};
+
+const base::FeatureParam<int> kGlicActorUiMagicCursorChipMinDuration{
+    &kGlicActorUiMagicCursorChip, "magic-cursor-chip-min-duration-ms", 400};
+
+const base::FeatureParam<int> kGlicActorUiMagicCursorChipMaxDuration{
+    &kGlicActorUiMagicCursorChip, "magic-cursor-chip-max-duration-ms", 800};
+
 // If enabled, tool execution is split into separate Validate and Execute steps.
 // The Validate step initializes the tool in the renderer and returns the
 // target's coordinate point early, before the actual execution occurs.

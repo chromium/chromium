@@ -86,6 +86,9 @@ export class ActorOverlayAppElement extends CrLitElement {
 
   override connectedCallback() {
     super.connectedCallback();
+    this.classList.toggle(
+        'magic-cursor-chip-enabled',
+        loadTimeData.getBoolean('isMagicCursorChipEnabled'));
     const proxy = browserProxyFactory.getInstance();
     this.eventTracker_.add(this, 'pointerenter', () => {
       proxy.handler.onHoverStatusChanged(true);

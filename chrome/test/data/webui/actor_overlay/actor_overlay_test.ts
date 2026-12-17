@@ -228,7 +228,16 @@ suite('MagicCursor', function() {
   const originalMatchMedia = window.matchMedia;
   const originalDir = document.documentElement.dir;
 
+  let defaultMagicCursorSpeed: number;
+  let defaultMagicCursorMinDurationMs: number;
+  let defaultMagicCursorMaxDurationMs: number;
+
   suiteSetup(function() {
+    defaultMagicCursorSpeed = Number(loadTimeData.getValue('magicCursorSpeed'));
+    defaultMagicCursorMinDurationMs =
+        loadTimeData.getInteger('magicCursorMinDurationMs');
+    defaultMagicCursorMaxDurationMs =
+        loadTimeData.getInteger('magicCursorMaxDurationMs');
     loadTimeData.overrideValues({
       isMagicCursorEnabled: true,
       magicCursorSpeed: 0.667,
@@ -485,6 +494,13 @@ suite('MagicCursor', function() {
     assertEquals(
         'transform',
         (style.get('transition-property') as CSSKeywordValue).value);
+  });
+
+  test('DefaultTimingValues', function() {
+    assertFalse(loadTimeData.getBoolean('isMagicCursorChipEnabled'));
+    assertEquals(1.5, defaultMagicCursorSpeed);
+    assertEquals(50, defaultMagicCursorMinDurationMs);
+    assertEquals(300, defaultMagicCursorMaxDurationMs);
   });
 
   test('DynamicDurationCalculation', async function() {
@@ -2068,5 +2084,73 @@ suite('MagicCursor', function() {
     page.$.magicCursor.dispatchEvent(new Event('transitionend'));
     await movePromise;
     assertEquals(0, getCursorImageOpacity());
+  });
+});
+
+suite('MagicCursorChipGlide', function() {
+  let page: ActorOverlayAppElement;
+  let testRemote: ActorOverlayPageRemote;
+  const originalDpr = window.devicePixelRatio;
+
+  suiteSetup(function() {
+    const handler = new TestActorOverlayPageHandler();
+    const {instance, remote} = browserProxyFactory.createForTest(handler);
+    browserProxyFactory.setInstance(instance);
+    testRemote = remote;
+  });
+
+  setup(function() {
+    Object.defineProperty(window, 'devicePixelRatio', {
+      writable: true,
+      configurable: true,
+      value: 1.0,
+    });
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    page = document.createElement('actor-overlay-app');
+    document.body.appendChild(page);
+  });
+
+  teardown(function() {
+    page.remove();
+    Object.defineProperty(window, 'devicePixelRatio', {
+      writable: true,
+      configurable: true,
+      value: originalDpr,
+    });
+  });
+
+  async function moveCursorAndWait(x: number, y: number) {
+    const movePromise = testRemote.moveCursorTo({x, y});
+    await microtasksFinished();
+    page.$.magicCursor.dispatchEvent(new Event('transitionend'));
+    await movePromise;
+  }
+
+  test('UsesChipTimingAndCurve', async function() {
+    assertTrue(loadTimeData.getBoolean('isMagicCursorChipEnabled'));
+    assertEquals(0.5, Number(loadTimeData.getValue('magicCursorSpeed')));
+    assertEquals(400, loadTimeData.getInteger('magicCursorMinDurationMs'));
+    assertEquals(800, loadTimeData.getInteger('magicCursorMaxDurationMs'));
+
+    const magicCursor = page.$.magicCursor;
+    const style = magicCursor.computedStyleMap();
+    assertEquals(
+        'cubic-bezier(0.25, 1, 0.5, 1)',
+        (style.get('transition-timing-function') as CSSStyleValue).toString());
+
+    // (0, 0) -> (100, 100): ~141px / 0.5px/ms = ~283ms, clamped to 400ms.
+    await moveCursorAndWait(100, 100);
+    assertEquals('400ms', magicCursor.style.transitionDuration);
+    assertEquals(
+        'cubic-bezier(0.25, 1, 0.5, 1)',
+        (style.get('transition-timing-function') as CSSStyleValue).toString());
+
+    // (100, 100) -> (400, 100): 300px / 0.5px/ms = 600ms.
+    await moveCursorAndWait(400, 100);
+    assertEquals('600ms', magicCursor.style.transitionDuration);
+
+    // (400, 100) -> (900, 100): 500px / 0.5px/ms = 1000ms, capped at 800ms.
+    await moveCursorAndWait(900, 100);
+    assertEquals('800ms', magicCursor.style.transitionDuration);
   });
 });

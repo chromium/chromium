@@ -34,16 +34,30 @@ ActorOverlayUI::ActorOverlayUI(content::WebUI* web_ui)
       Profile::FromWebUI(web_ui), chrome::kChromeUIActorOverlayHost);
   webui::SetupWebUIDataSource(source, kActorOverlayResources,
                               IDR_ACTOR_OVERLAY_ACTOR_OVERLAY_HTML);
+  // When kGlicActorUiMagicCursorChip is enabled, use its timing params so
+  // kGlicActorUiMagicCursor experiments and variations (such as no-animation)
+  // stay independent of the chip rollout.
+  const bool is_cursor_chip_enabled =
+      base::FeatureList::IsEnabled(features::kGlicActorUiMagicCursorChip);
   source->AddBoolean(
       "isMagicCursorEnabled",
       base::FeatureList::IsEnabled(features::kGlicActorUiMagicCursor));
+  source->AddBoolean("isMagicCursorChipEnabled", is_cursor_chip_enabled);
   source->AddResourcePath("magic_cursor.svg", IDR_ACTOR_OVERLAY_MAGIC_CURSOR);
   source->AddDouble("magicCursorSpeed",
-                    features::kGlicActorUiMagicCursorSpeed.Get());
-  source->AddInteger("magicCursorMinDurationMs",
-                     features::kGlicActorUiMagicCursorMinDuration.Get());
-  source->AddInteger("magicCursorMaxDurationMs",
-                     features::kGlicActorUiMagicCursorMaxDuration.Get());
+                    is_cursor_chip_enabled
+                        ? features::kGlicActorUiMagicCursorChipSpeed.Get()
+                        : features::kGlicActorUiMagicCursorSpeed.Get());
+  source->AddInteger(
+      "magicCursorMinDurationMs",
+      is_cursor_chip_enabled
+          ? features::kGlicActorUiMagicCursorChipMinDuration.Get()
+          : features::kGlicActorUiMagicCursorMinDuration.Get());
+  source->AddInteger(
+      "magicCursorMaxDurationMs",
+      is_cursor_chip_enabled
+          ? features::kGlicActorUiMagicCursorChipMaxDuration.Get()
+          : features::kGlicActorUiMagicCursorMaxDuration.Get());
 }
 
 WEB_UI_CONTROLLER_TYPE_IMPL(ActorOverlayUI)

@@ -84,6 +84,10 @@
   transition-timing-function: cubic-bezier(0.6, 0.0, 0.4, 1.0);
 }
 
+:host(.magic-cursor-chip-enabled) #magicCursor {
+  transition-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
+}
+
 #cursorImage {
   width: 24px;
   height: 24px;
