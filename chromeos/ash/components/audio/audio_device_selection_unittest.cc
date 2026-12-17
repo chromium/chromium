@@ -9,6 +9,7 @@
 #include "chromeos/ash/components/audio/audio_device_encoding.h"
 #include "chromeos/ash/components/audio/audio_device_metrics_handler.h"
 #include "chromeos/ash/components/audio/audio_device_selection_test_base.h"
+#include "chromeos/ash/components/audio/audio_devices_pref_handler.h"
 #include "chromeos/ash/components/audio/cras_audio_handler.h"
 #include "testing/gtest/include/gtest/gtest.h"
 

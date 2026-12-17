@@ -9,11 +9,13 @@
 #include <stdint.h>
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
 #include "base/component_export.h"
+#include "base/containers/flat_map.h"
 #include "base/functional/callback.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -24,21 +26,16 @@
 #include "base/timer/timer.h"
 #include "chromeos/ash/components/audio/audio_device.h"
 #include "chromeos/ash/components/audio/audio_device_metrics_handler.h"
-#include "chromeos/ash/components/audio/audio_devices_pref_handler.h"
 #include "chromeos/ash/components/audio/audio_pref_observer.h"
-#include "chromeos/ash/components/audio/audio_selection_notification_handler.h"
-#include "chromeos/ash/components/audio/public/mojom/cros_audio_config.mojom-shared.h"
+#include "chromeos/ash/components/audio/device_activate_type.h"
+#include "chromeos/ash/components/audio/public/mojom/cros_audio_config.mojom-forward.h"
 #include "chromeos/ash/components/dbus/audio/audio_node.h"
 #include "chromeos/ash/components/dbus/audio/cras_audio_client.h"
-#include "chromeos/ash/components/dbus/audio/fake_cras_audio_client.h"
 #include "chromeos/ash/components/dbus/audio/voice_isolation_ui_appearance.h"
 #include "chromeos/ash/components/dbus/audio/volume_state.h"
 #include "media/base/video_facing.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
-#include "mojo/public/cpp/bindings/receiver.h"
-#include "mojo/public/cpp/bindings/remote.h"
-#include "services/media_session/public/mojom/media_controller.mojom.h"
-#include "services/media_session/public/mojom/media_session.mojom.h"
+#include "services/media_session/public/mojom/media_controller.mojom-forward.h"
 #include "ui/events/devices/microphone_mute_switch_monitor.h"
 
 namespace base {
@@ -48,6 +45,8 @@ class SingleThreadTaskRunner;
 namespace ash {
 
 class AudioDevicesPrefHandler;
+class AudioSelectionNotificationHandler;
+class FakeCrasAudioClient;
 class VideoCaptureObserverProxy;
 
 // Callback to handle response of methods without result.
@@ -76,8 +75,7 @@ using OnSpatialAudioSupportedCallback = base::OnceCallback<void()>;
 class COMPONENT_EXPORT(CHROMEOS_ASH_COMPONENTS_AUDIO) CrasAudioHandler
     : public CrasAudioClient::Observer,
       public ui::MicrophoneMuteSwitchMonitor::Observer,
-      public AudioPrefObserver,
-      public media_session::mojom::MediaControllerObserver {
+      public AudioPrefObserver {
  public:
   typedef std::vector<uint64_t> NodeIdList;
 
@@ -321,19 +319,6 @@ class COMPONENT_EXPORT(CHROMEOS_ASH_COMPONENTS_AUDIO) CrasAudioHandler
 
   CrasAudioHandler(const CrasAudioHandler&) = delete;
   CrasAudioHandler& operator=(const CrasAudioHandler&) = delete;
-
-  // Overrides media_session::mojom::MediaControllerObserver.
-  void MediaSessionInfoChanged(
-      media_session::mojom::MediaSessionInfoPtr session_info) override;
-  void MediaSessionMetadataChanged(
-      const std::optional<media_session::MediaMetadata>& metadata) override;
-  void MediaSessionActionsChanged(
-      const std::vector<media_session::mojom::MediaSessionAction>& actions)
-      override {}
-  void MediaSessionChanged(
-      const std::optional<base::UnguessableToken>& request_id) override {}
-  void MediaSessionPositionChanged(
-      const std::optional<media_session::MediaPosition>& position) override;
 
   // ui::MicrophoneMuteSwitchMonitor::Observer:
   void OnMicrophoneMuteSwitchValueChanged(bool muted) override;
@@ -1076,11 +1061,6 @@ class COMPONENT_EXPORT(CHROMEOS_ASH_COMPONENTS_AUDIO) CrasAudioHandler
   void OnVideoCaptureStartedOnMainThread(media::VideoFacingMode facing);
   void OnVideoCaptureStoppedOnMainThread(media::VideoFacingMode facing);
 
-  void BindMediaControllerObserver();
-
-  // Handle null Metadata from MediaSession.
-  void HandleMediaSessionMetadataReset();
-
   // Calls CRAS over D-Bus to get the number of streams ignoring Ui Gains.
   void GetNumStreamIgnoreUiGains();
 
@@ -1131,14 +1111,9 @@ class COMPONENT_EXPORT(CHROMEOS_ASH_COMPONENTS_AUDIO) CrasAudioHandler
   static std::unique_ptr<CrasAudioHandler::AudioSurvey> AbstractAudioSurvey(
       const base::flat_map<std::string, std::string>& survey_specific_data);
 
-  mojo::Remote<media_session::mojom::MediaControllerManager>
-      media_controller_manager_;
+  class MediaControllerObserverImpl;
 
-  mojo::Remote<media_session::mojom::MediaController>
-      media_session_controller_remote_;
-
-  mojo::Receiver<media_session::mojom::MediaControllerObserver>
-      media_controller_observer_receiver_{this};
+  std::unique_ptr<MediaControllerObserverImpl> media_controller_observer_;
 
   scoped_refptr<AudioDevicesPrefHandler> audio_pref_handler_;
   // TODO(crbug.com/484371187): Investigate if reentrancy can be removed.
@@ -1152,7 +1127,8 @@ class COMPONENT_EXPORT(CHROMEOS_ASH_COMPONENTS_AUDIO) CrasAudioHandler
   AudioDeviceMetricsHandler audio_device_metrics_handler_;
 
   // Handles creation and display of audio selection notification.
-  AudioSelectionNotificationHandler audio_selection_notification_handler_;
+  std::unique_ptr<AudioSelectionNotificationHandler>
+      audio_selection_notification_handler_;
 
   // Timer for remove notification.
   base::OneShotTimer remove_notification_timer_for_input_;
@@ -1216,8 +1192,6 @@ class COMPONENT_EXPORT(CHROMEOS_ASH_COMPONENTS_AUDIO) CrasAudioHandler
 
   int num_active_output_streams_ = 0;
   int32_t num_active_nonchrome_output_streams_ = 0;
-
-  bool fetch_media_session_duration_ = false;
 
   // Whether the audio input is muted because the microphone mute switch is on.
   // In this case, input mute changes will be disabled.
