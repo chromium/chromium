@@ -1317,7 +1317,10 @@ TEST_P(CWVAutofillControllerTest, LoadRiskDataViaDelegateAfterVerifierRequest) {
           }]]);
   [autofill_controller_
       showUnmaskPromptForCard:autofill::test::GetMaskedServerCard()
-      cardUnmaskPromptOptions:autofill::CardUnmaskPromptOptions()
+      cardUnmaskPromptOptions:autofill::CardUnmaskPromptOptions(
+                                  /*challenge_option=*/std::nullopt,
+                                  autofill::payments::PaymentsAutofillClient::
+                                      UnmaskCardReason::kAutofill)
                      delegate:nullptr];
   ASSERT_NE(verifier, nil);
   base::test::TestFuture<std::string> unmask_risk_data_future;

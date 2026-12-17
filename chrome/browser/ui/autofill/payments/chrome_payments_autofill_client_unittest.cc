@@ -1168,7 +1168,10 @@ TEST_F(ChromePaymentsAutofillClientTest,
   // None of the following calls should crash or dereference null/dangling
   // pointers.
   payments_client.ShowUnmaskPrompt(
-      test::GetCreditCard(), CardUnmaskPromptOptions(),
+      test::GetCreditCard(),
+      CardUnmaskPromptOptions(
+          /*challenge_option=*/std::nullopt,
+          payments::PaymentsAutofillClient::UnmaskCardReason::kAutofill),
       /*delegate=*/base::WeakPtr<CardUnmaskDelegate>());
 
   payments_client.ShowAutofillProgressDialog(

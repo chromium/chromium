@@ -4,11 +4,14 @@
 
 #import "ios/chrome/browser/autofill/ui_bundled/card_unmask_prompt_view_controller.h"
 
+#import <optional>
+
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/scoped_feature_list.h"
 #import "components/autofill/core/browser/data_manager/test_personal_data_manager.h"
 #import "components/autofill/core/browser/payments/card_unmask_delegate.h"
+#import "components/autofill/core/browser/payments/payments_autofill_client.h"
 #import "components/autofill/core/browser/test_utils/autofill_test_util.h"
 #import "components/autofill/core/browser/ui/payments/card_unmask_prompt_controller_impl.h"
 #import "components/autofill/core/common/autofill_payments_features.h"
@@ -336,7 +339,9 @@ class CardUnmaskPromptViewControllerTest
   // holds raw_ptrs to both and notifies the controller in its destructor.
   std::unique_ptr<NiceMock<MockCardUnmaskPromptViewBridge>>
       card_unmask_prompt_bridge_;
-  autofill::CardUnmaskPromptOptions challenge_option_;
+  autofill::CardUnmaskPromptOptions challenge_option_{
+      /*challenge_option=*/std::nullopt,
+      autofill::payments::PaymentsAutofillClient::UnmaskCardReason::kAutofill};
   ScopedKeyWindow scoped_window_;
   UIViewController* root_view_controller_;
   autofill::CreditCard card_ = autofill::test::GetMaskedServerCard();

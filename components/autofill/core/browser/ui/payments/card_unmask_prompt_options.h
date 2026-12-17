@@ -10,13 +10,13 @@
 #include "components/autofill/core/browser/foundations/autofill_client.h"
 #include "components/autofill/core/browser/payments/card_unmask_challenge_option.h"
 #include "components/autofill/core/browser/payments/payments_autofill_client.h"
+#include "components/autofill/core/common/is_required.h"
 
 namespace autofill {
 
 // Holds additional parameters needed to call ShowDialog in the Card Unmask
 // Prompt Controller.
 struct CardUnmaskPromptOptions {
-  CardUnmaskPromptOptions();
   CardUnmaskPromptOptions(
       const std::optional<CardUnmaskChallengeOption>& challenge_option,
       payments::PaymentsAutofillClient::UnmaskCardReason reason);
@@ -29,8 +29,10 @@ struct CardUnmaskPromptOptions {
   // challenge option is supported.
   std::optional<CardUnmaskChallengeOption> challenge_option;
 
-  // The origin of the unmask request.
-  payments::PaymentsAutofillClient::UnmaskCardReason reason;
+  // The origin of the unmask request. Has no meaningful default, so callers
+  // must always provide it.
+  payments::PaymentsAutofillClient::UnmaskCardReason reason =
+      internal::IsRequired();
 };
 
 }  // namespace autofill

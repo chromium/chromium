@@ -11,8 +11,6 @@
 
 namespace autofill {
 
-CardUnmaskPromptOptions::CardUnmaskPromptOptions() = default;
-
 CardUnmaskPromptOptions::CardUnmaskPromptOptions(
     const std::optional<CardUnmaskChallengeOption>& challenge_option,
     payments::PaymentsAutofillClient::UnmaskCardReason reason)
