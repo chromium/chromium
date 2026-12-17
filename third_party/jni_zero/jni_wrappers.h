@@ -572,7 +572,7 @@ static ScopedJavaLocalRef<JArray<T>> NewArray(JNIEnv* env,
   // Skip the local frame when elements are already `JavaRef`s, since
   // `ToJniInFrame` borrows them directly without allocating new local refs.
   internal::ConditionalLocalFrame<!IsJavaRef<U>> frame(
-      env, ScopedJavaLocalFrame::kChunkCapacity);
+      ScopedJavaLocalFrame::kChunkCapacity);
   for (size_t i = 0; i < buf.size();) {
     env->SetObjectArrayElement(ret, static_cast<int32_t>(i),
                                internal::ToJniInFrame<T>(buf[i]));

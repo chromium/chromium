@@ -1276,7 +1276,7 @@ inline std::vector<bool> Java_SampleForTests_primitiveArrays(
     std::vector<float> const& f,
     std::vector<double> const& d) {
   ::jni_zero::internal::AssumeThreadEnv(env);
-  ::jni_zero::ScopedJavaLocalFrame _local_frame(env);
+  ::jni_zero::ScopedJavaLocalFrame _local_frame;
   JArray<int8_t> converted_b = jni_zero::internal::ToJniInFrame<JArray<int8_t>>(std::move(b));
   JArray<uint16_t> converted_c = jni_zero::internal::ToJniInFrame<JArray<uint16_t>>(std::move(c));
   JArray<int16_t> converted_s = jni_zero::internal::ToJniInFrame<JArray<int16_t>>(std::move(s));

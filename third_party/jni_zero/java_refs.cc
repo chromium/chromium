@@ -44,13 +44,12 @@ jobject PopLocalFrame(JNIEnv* env, jobject result) {
   return env->PopLocalFrame(result);
 }
 
-}  // namespace internal
-
-// static
-void ScopedJavaLocalFrame::ResetChunkImpl(JNIEnv* env) {
+void ResetLocalFrameChunk(JNIEnv* env) {
   env->PopLocalFrame(nullptr);
-  internal::PushLocalFrame(env, kChunkCapacity);
+  PushLocalFrame(env, ScopedJavaLocalFrame::kChunkCapacity);
 }
+
+}  // namespace internal
 
 #if JNI_ZERO_DCHECK_IS_ON()
 // static

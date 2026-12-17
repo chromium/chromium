@@ -287,36 +287,38 @@ JNI_ZERO_NEVER_INLINE void PushLocalFrame(JNIEnv* env);
 JNI_ZERO_NEVER_INLINE void PushLocalFrame(JNIEnv* env, int capacity);
 JNI_ZERO_NEVER_INLINE void PopLocalFrame(JNIEnv* env);
 JNI_ZERO_NEVER_INLINE jobject PopLocalFrame(JNIEnv* env, jobject result);
+JNI_ZERO_NEVER_INLINE void ResetLocalFrameChunk(JNIEnv* env);
 }  // namespace internal
 
 // Creates a new local reference frame, in which at least a given number of
 // local references can be created. Note that local references already created
 // in previous local frames are still valid in the current local frame.
+// Must be destroyed on the same thread on which it was created.
 class ScopedJavaLocalFrame {
  public:
-  explicit ScopedJavaLocalFrame(JNIEnv* env) : env_(env) {
-    internal::PushLocalFrame(env_);
+  JNI_ZERO_ALWAYS_INLINE ScopedJavaLocalFrame() {
+    internal::PushLocalFrame(internal::GetThreadEnv());
   }
-  ScopedJavaLocalFrame(JNIEnv* env, int capacity) : env_(env) {
-    internal::PushLocalFrame(env_, capacity);
+  JNI_ZERO_ALWAYS_INLINE explicit ScopedJavaLocalFrame(int capacity) {
+    internal::PushLocalFrame(internal::GetThreadEnv(), capacity);
   }
 
   ScopedJavaLocalFrame(const ScopedJavaLocalFrame&) = delete;
   ScopedJavaLocalFrame& operator=(const ScopedJavaLocalFrame&) = delete;
 
-  ~ScopedJavaLocalFrame() {
+  JNI_ZERO_ALWAYS_INLINE ~ScopedJavaLocalFrame() {
     if (!popped_) {
-      internal::PopLocalFrame(env_);
+      internal::PopLocalFrame(internal::GetThreadEnv());
     }
   }
 
   // Pops the local frame and promotes |result| into the enclosing frame.
   // |result| is invalidated and the caller takes ownership of the returned
   // local ref. Subsequent destruction is a no-op.
-  [[nodiscard]] jobject Pop(jobject result) {
+  [[nodiscard]] JNI_ZERO_ALWAYS_INLINE jobject Pop(jobject result) {
     JNI_ZERO_DCHECK(!popped_);
     popped_ = true;
-    return internal::PopLocalFrame(env_, result);
+    return internal::PopLocalFrame(internal::GetThreadEnv(), result);
   }
 
   // Chunk size for container conversion loops: stays well below API 24-25's
@@ -338,24 +340,17 @@ class ScopedJavaLocalFrame {
     JNI_ZERO_DCHECK(!popped_);
     JNI_ZERO_DCHECK(count > 0);
     if ((count & (kChunkCapacity - 1)) == 0) [[unlikely]] {
-      ResetChunkImpl(env_);
+      internal::ResetLocalFrameChunk(internal::GetThreadEnv());
     }
   }
 
  private:
-  // Static (taking `env` rather than `this`) so `ScopedJavaLocalFrame` does not
-  // escape to an out-of-line call and remains SROA-eligible in registers.
-  JNI_ZERO_NEVER_INLINE static void ResetChunkImpl(JNIEnv* env);
-
-  // This class is only good for use on the thread it was created on so
-  // it's safe to cache the non-threadsafe JNIEnv* inside this object.
-  JNIEnv* env_;
   bool popped_ = false;
 };
 
 namespace internal {
 struct NoOpLocalFrame {
-  NoOpLocalFrame(JNIEnv* /*env*/, int /*capacity*/) {}
+  explicit NoOpLocalFrame(int /*capacity*/) {}
   void MaybeResetChunk(size_t /*count*/) {}
 };
 

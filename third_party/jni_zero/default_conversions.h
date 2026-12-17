@@ -345,7 +345,7 @@ struct FromJniTrait<ContainerType, JArrayType> {
     // since popping the frame would invalidate them.
     constexpr bool kRetainsLocalRef = kHoldsLocalRef<ElementType>;
     internal::ConditionalLocalFrame<!kRetainsLocalRef> frame(
-        env, ScopedJavaLocalFrame::kChunkCapacity);
+        ScopedJavaLocalFrame::kChunkCapacity);
     for (jsize i = 0; i < array_jsize;) {
       auto j_elem =
           static_cast<JElementType>(env->GetObjectArrayElement(j_array, i));
@@ -478,6 +478,7 @@ struct ToJniTrait<JArrayType, ContainerType> {
   static ScopedJavaLocalRef<JArrayType> Convert(JNIEnv* env,
                                                 const ContainerType& collection,
                                                 jclass leaf_clazz) {
+    internal::AssumeThreadEnv(env);
     jsize array_jsize = static_cast<jsize>(collection.size());
     ScopedJavaLocalRef<jclass> local_elem_clazz;
     jclass elem_clazz = leaf_clazz;
@@ -506,7 +507,7 @@ struct ToJniTrait<JArrayType, ContainerType> {
     // Skip the local frame when elements are already `JavaRef`s, since
     // `ToJniInFrame` borrows them directly without allocating new local refs.
     internal::ConditionalLocalFrame<!IsJavaRef<ElementType>> frame(
-        env, ScopedJavaLocalFrame::kChunkCapacity);
+        ScopedJavaLocalFrame::kChunkCapacity);
     jsize i = 0;
     for (auto&& value : collection) {
       if constexpr (internal::IsJObjectArray<JElementType> &&
@@ -579,6 +580,7 @@ struct ToJniTrait<JCollectionType, ContainerType> {
   static ScopedJavaLocalRef<JCollectionType> Convert(
       JNIEnv* env,
       const ContainerType& collection) {
+    internal::AssumeThreadEnv(env);
     if (collection.size() == 0) {
       return g_empty_list.AsLocalRef(env).template As<JCollectionType>();
     }
@@ -590,7 +592,7 @@ struct ToJniTrait<JCollectionType, ContainerType> {
       // Skip the local frame when elements are already `JavaRef`s, since
       // `ToJniInFrame` borrows them directly without allocating new local refs.
       internal::ConditionalLocalFrame<!IsJavaRef<ElementType>> elem_frame(
-          env, ScopedJavaLocalFrame::kChunkCapacity);
+          ScopedJavaLocalFrame::kChunkCapacity);
       jsize i = 0;
       for (auto&& value : collection) {
         env->SetObjectArrayElement(arr.obj(), i,
@@ -631,7 +633,7 @@ struct FromJniTrait<ContainerType, JMapType> {
     constexpr bool kRetainsLocalRef =
         kHoldsLocalRef<KeyType> || kHoldsLocalRef<ValueType>;
     internal::ConditionalLocalFrame<!kRetainsLocalRef> elem_frame(
-        env, ScopedJavaLocalFrame::kChunkCapacity);
+        ScopedJavaLocalFrame::kChunkCapacity);
     for (jsize i = 0; i < array_jsize;) {
       auto j_key =
           static_cast<JKeyType>(env->GetObjectArrayElement(j_array.obj(), i));
@@ -658,6 +660,7 @@ struct ToJniTrait<JMapType, ContainerType> {
 
   static ScopedJavaLocalRef<JMapType> Convert(JNIEnv* env,
                                               const ContainerType& map) {
+    internal::AssumeThreadEnv(env);
     jsize map_jsize = static_cast<jsize>(map.size());
     if (map_jsize == 0) {
       return g_empty_map.AsLocalRef(env).template As<JMapType>();
@@ -673,7 +676,7 @@ struct ToJniTrait<JMapType, ContainerType> {
       // refs.
       internal::ConditionalLocalFrame<!(IsJavaRef<KeyType> &&
                                         IsJavaRef<ValueType>)>
-          elem_frame(env, ScopedJavaLocalFrame::kChunkCapacity);
+          elem_frame(ScopedJavaLocalFrame::kChunkCapacity);
       jsize i = 0;
       for (auto const& [key, value] : map) {
         env->SetObjectArrayElement(j_array.obj(), i++,

@@ -6,6 +6,7 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <map>
 #include <optional>
 #include <set>
@@ -843,25 +844,20 @@ TEST_F(TypeConversionsTest, JvmCollectionsMapsAndTypedApis) {
 
 TEST_F(TypeConversionsTest, PushLocalFrameFailureCrashes) {
   JNINativeInterface funcs{};
-  funcs.PushLocalFrame = [](JNIEnv*, jint) -> jint { return JNI_ERR; };
+  funcs.PushLocalFrame = [](JNIEnv*, jint) -> jint {
+    std::fprintf(stderr, "push_local_frame_failed\n");
+    return JNI_ERR;
+  };
   funcs.PopLocalFrame = [](JNIEnv*, jobject) -> jobject { return nullptr; };
   JNIEnv fake_env{&funcs};
 
-  EXPECT_DEATH_IF_SUPPORTED({ ScopedJavaLocalFrame frame(&fake_env, 16); }, "");
-
-  // Also verify MaybeResetChunk crashes if the re-push fails.
-  static int g_push_calls = 0;
-  funcs.PushLocalFrame = [](JNIEnv*, jint) -> jint {
-    return ++g_push_calls == 1 ? JNI_OK : JNI_ERR;
-  };
   EXPECT_DEATH_IF_SUPPORTED(
-      {
-        g_push_calls = 0;
-        ScopedJavaLocalFrame frame(&fake_env,
-                                   ScopedJavaLocalFrame::kChunkCapacity);
-        frame.MaybeResetChunk(ScopedJavaLocalFrame::kChunkCapacity);
-      },
-      "");
+      { internal::PushLocalFrame(&fake_env, 16); }, "push_local_frame_failed");
+
+  // Also verify ResetLocalFrameChunk crashes if the re-push fails.
+  EXPECT_DEATH_IF_SUPPORTED(
+      { internal::ResetLocalFrameChunk(&fake_env); },
+      "push_local_frame_failed");
 }
 
 class ScopedLocalFrameCounterHook {
@@ -1073,7 +1069,7 @@ TEST_F(TypeConversionsTest, JvmCalledByNativeLocalFrameHelpers) {
     std::vector<ScopedJavaLocalRef<jstring>> items;
     items.push_back(NewAsciiString(env, "one"));
     items.push_back(NewAsciiString(env, "two"));
-    ScopedJavaLocalFrame frame(env);
+    ScopedJavaLocalFrame frame;
     jclass string_clazz = env->FindClass("java/lang/String");
     JArray<jstring> raw_arr =
         internal::ToJniInFrame<JArray<jstring>>(items, string_clazz);
@@ -1092,7 +1088,7 @@ TEST_F(TypeConversionsTest, JvmCalledByNativeLocalFrameHelpers) {
   // ScopedJavaLocalFrame::Pop(nullptr) returns nullptr cleanly with 1 pop.
   hook.Reset();
   {
-    ScopedJavaLocalFrame frame(env);
+    ScopedJavaLocalFrame frame;
     EXPECT_EQ(nullptr, frame.Pop(nullptr));
   }
   EXPECT_EQ(1, hook.push_calls());
@@ -1107,7 +1103,7 @@ TEST_F(TypeConversionsTest, JvmCalledByNativeLocalFrameHelpers) {
     std::optional<ScopedJavaLocalRef<jstring>> outer_opt =
         NewAsciiString(env, "outer");
     {
-      ScopedJavaLocalFrame frame(env);
+      ScopedJavaLocalFrame frame;
       jstring inner_raw = internal::ToJniInFrame<jstring>(std::move(outer_opt));
       EXPECT_NE(nullptr, inner_raw);
       ASSERT_TRUE(outer_opt.has_value());  // NOLINT(bugprone-use-after-move)

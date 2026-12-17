@@ -456,9 +456,9 @@ def method_definition(sb,
       # CreationContextToJava) under -Xcheck:jni.
       frame_slots = local_ref_count + (1 if has_obj_return else 0) + 2
       # LINT.IfChange(kDefaultLocalFrameCapacity)
-      cap_arg = f', {frame_slots}' if frame_slots > 16 else ''
+      cap_arg = f'({frame_slots})' if frame_slots > 16 else ''
       # LINT.ThenChange(//third_party/jni_zero/java_refs.cc:kDefaultLocalFrameCapacity)
-      sb(f'::jni_zero::ScopedJavaLocalFrame _local_frame(env{cap_arg});\n')
+      sb(f'::jni_zero::ScopedJavaLocalFrame _local_frame{cap_arg};\n')
     param_args = [
         _prep_param(sb, java_class, cbn, p, in_local_frame=use_local_frame)
         for p in cbn.params
