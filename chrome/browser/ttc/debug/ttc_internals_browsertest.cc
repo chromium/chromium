@@ -303,6 +303,79 @@ void RecordSampleSession(TtcDebugSession& session) {
   session.OnServerFrame(DebugSink::TurnComplete());
 }
 
+// No card spills out of its box, from wide desktop windows down to phone
+// widths. Wide tables scroll inside their card instead. Checks overflow and
+// computed styles rather than pixel sizes, which depend on fonts and DPI.
+IN_PROC_BROWSER_TEST_F(TtcInternalsBrowserTest, LayoutFitsNarrowPages) {
+  TtcDebugToolsService* service = TtcDebugToolsService::Get(profile());
+  TtcDebugSession* session = service->BeginSession(/*journal=*/nullptr);
+  RecordSampleSession(*session);
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), GURL(kTtcInternalsURL)));
+  ASSERT_TRUE(WaitForJsCondition(web_contents(), R"(
+      document.querySelector('#turns tbody tr') !== null &&
+      document.querySelector('#tool-calls tbody tr') !== null)"));
+  EXPECT_EQ(content::EvalJs(web_contents(), R"((async () => {
+    const frame = () => new Promise(r => requestAnimationFrame(r));
+    const page = document.getElementById('page');
+    const columns = document.querySelector('.columns');
+    const problems = [];
+    // Show a tool call's details, which span the shown columns.
+    document.querySelector('#tool-calls tr.summary').click();
+    const toolCalls = document.getElementById('tool-calls');
+    for (const width of [1400, 1000, 820, 600, 400]) {
+      page.style.width = `${width}px`;
+      await frame();
+      await frame();
+      for (const card of document.querySelectorAll('.card')) {
+        if (card.scrollWidth > card.clientWidth + 1) {
+          problems.push(`${width}: #${card.id || card.className} overflows ` +
+                        `(${card.scrollWidth} > ${card.clientWidth})`);
+        }
+      }
+      // Cells stay on one line (columns are never squeezed into wrapping).
+      for (const cell of document.querySelectorAll(
+               '#turns td, #tool-calls tr.summary td')) {
+        if (getComputedStyle(cell).whiteSpace !== 'nowrap') {
+          problems.push(`${width}: ${cell.closest('table').id} cells wrap`);
+          break;
+        }
+      }
+      // Every shown column has room for its header, so headers never run
+      // into each other.
+      for (const th of document.querySelectorAll('#turns th, #tool-calls th')) {
+        if (th.getClientRects().length === 0) {
+          continue;
+        }
+        if (th.clientWidth < 32 || th.scrollWidth > th.clientWidth + 1) {
+          problems.push(`${width}: ${th.closest('table').id} column ` +
+                        `"${th.textContent}" is too narrow ` +
+                        `(${th.scrollWidth} > ${th.clientWidth})`);
+        }
+      }
+      // The details row adds no columns: the last header ends at the table's
+      // edge.
+      const shown = [...toolCalls.querySelectorAll('th')].filter(
+          th => th.getClientRects().length > 0);
+      if (shown.at(-1).getBoundingClientRect().right <
+          toolCalls.getBoundingClientRect().right - 1) {
+        problems.push(`${width}: tool-calls has columns without a header`);
+      }
+      // Turns and Transcript sit side by side on wide pages only.
+      const columnCount =
+          getComputedStyle(columns).gridTemplateColumns.split(' ').length;
+      if (width <= 1000 && columnCount !== 1) {
+        problems.push(`${width}: turns and transcript not stacked`);
+      }
+      if (width >= 1400 && columnCount !== 2) {
+        problems.push(`${width}: turns and transcript stacked`);
+      }
+    }
+    return problems.join('\n') || 'ok';
+  })())"),
+            "ok");
+  service->EndSession(session);
+}
+
 // Text before and after a tool call gets separate transcript lines, with the
 // tool call in between, even when the same side speaks in the same turn. So
 // does text before and after the end of a turn.

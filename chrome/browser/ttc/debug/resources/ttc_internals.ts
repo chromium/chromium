@@ -553,6 +553,19 @@ function toolCallDetails(call: ToolCall): HTMLTableRowElement {
          actorSteps(call)));
 }
 
+// Makes the details rows of the Tool calls table span the columns that are
+// shown: narrow cards hide some.
+function updateToolCallDetailsSpan() {
+  const table = $<HTMLTableElement>('tool-calls');
+  const shown = [...table.tHead!.rows[0]!.cells]
+                    .filter(th => th.getClientRects().length > 0)
+                    .length;
+  for (const cell of table.querySelectorAll<HTMLTableCellElement>(
+           'tr.expanded > td')) {
+    cell.colSpan = shown || cell.colSpan;
+  }
+}
+
 function renderToolCalls() {
   const body = $<HTMLTableElement>('tool-calls').tBodies[0]!;
   // Keep keyboard focus on the disclosure button across the rebuild.
@@ -623,6 +636,7 @@ function renderToolCalls() {
     }
   }
   body.replaceChildren(...rows);
+  updateToolCallDetailsSpan();
   if (focusedId) {
     body.querySelector<HTMLElement>(`tr[data-id="${focusedId}"] .disclosure`)
         ?.focus({preventScroll: true});
@@ -872,6 +886,9 @@ function main() {
   });
 
   $('show-frames').addEventListener('change', () => renderEvents());
+  // The columns that are shown change with the width of the card.
+  new ResizeObserver(updateToolCallDetailsSpan)
+      .observe($('tool-calls').parentElement!);
   $('show-resolved').addEventListener('change', () => renderProblems());
   $('problems-badge').addEventListener('click', () => {
     $('problems-card').scrollIntoView({behavior: 'smooth', block: 'start'});

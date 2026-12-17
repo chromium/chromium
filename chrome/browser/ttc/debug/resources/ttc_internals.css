@@ -374,6 +374,116 @@ td button {
   padding: 0 8px;
 }
 
+/* Data tables: fixed column widths, one line per cell. Long values are
+ * truncated (full text in the tooltip or the expanded row) and narrow pages
+ * scroll the table sideways rather than squeezing columns. */
+#turns,
+#tool-calls {
+  table-layout: fixed;
+}
+
+/* Column widths below include the cell padding, and the flexible column
+ * (audio, arguments or target) gets whatever the fixed columns leave. */
+#turns th,
+#tool-calls th {
+  box-sizing: border-box;
+}
+
+/* The audio column takes the space left by the fixed columns (696px), and at
+ * least 128px for its buttons. */
+#turns {
+  min-width: 824px;
+}
+
+/* The arguments column takes the space left by the fixed columns (804px), and
+ * at least 166px. */
+#tool-calls {
+  min-width: 970px;
+}
+
+#turns th,
+#turns td,
+#tool-calls th,
+#tool-calls tr.summary td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#turns th:nth-child(1) { width: 40px; }
+
+#turns th:nth-child(2) { width: 96px; }
+
+#turns th:nth-child(3) { width: 96px; }
+
+#turns th:nth-child(4) { width: 120px; }
+
+#turns th:nth-child(5) { width: 100px; }
+
+#turns th:nth-child(6) { width: 92px; }
+
+#turns th:nth-child(7) { width: 64px; }
+
+#turns th:nth-child(8) { width: 88px; }
+
+#turns th:nth-child(9) { width: auto; }
+
+#tool-calls th:nth-child(1) { width: 48px; }
+
+#tool-calls th:nth-child(2) { width: 72px; }
+
+#tool-calls th:nth-child(3) { width: 132px; }
+
+#tool-calls th:nth-child(4) { width: auto; }
+
+#tool-calls th:nth-child(5) { width: 200px; }
+
+#tool-calls th:nth-child(6) { width: 104px; }
+
+#tool-calls th:nth-child(7) { width: 96px; }
+
+#tool-calls th:nth-child(8) { width: 64px; }
+
+#tool-calls th:nth-child(9) { width: 88px; }
+
+/* Narrow cards drop the arguments and duration columns, which the expanded
+ * row shows too, and let the target take the remaining space (484px fixed,
+ * target at least 126px). */
+@container table-scroll (max-width: 969px) {
+  #tool-calls {
+    min-width: 610px;
+  }
+
+  #tool-calls th:nth-child(4),
+  #tool-calls tr.summary td:nth-child(4),
+  #tool-calls th:nth-child(8),
+  #tool-calls tr.summary td:nth-child(8) {
+    display: none;
+  }
+
+  #tool-calls th:nth-child(1) { width: 44px; }
+  #tool-calls th:nth-child(3) { width: 112px; }
+  #tool-calls th:nth-child(5) { width: auto; }
+  #tool-calls th:nth-child(6) { width: 88px; }
+  #tool-calls th:nth-child(7) { width: 88px; }
+  #tool-calls th:nth-child(9) { width: 80px; }
+}
+
+/* Numbers line up on the right. */
+#turns th:nth-child(1),
+#turns td:nth-child(1),
+#turns th:nth-child(n+3):nth-child(-n+8),
+#turns td:nth-child(n+3):nth-child(-n+8),
+#tool-calls th:nth-child(1),
+#tool-calls tr.summary td:nth-child(1),
+#tool-calls th:nth-child(2),
+#tool-calls tr.summary td:nth-child(2),
+#tool-calls th:nth-child(8),
+#tool-calls tr.summary td:nth-child(8) {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
 .transcript {
   max-height: 280px;
   overflow-wrap: anywhere;
@@ -673,6 +783,13 @@ button.chip {
   padding-left: 16px;
 }
 
+
+/* Narrow pages: stack the Turns and Transcript cards and tighten spacing. */
+@container page (max-width: 1100px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 
 @container page (max-width: 720px) {
   .arrow {
