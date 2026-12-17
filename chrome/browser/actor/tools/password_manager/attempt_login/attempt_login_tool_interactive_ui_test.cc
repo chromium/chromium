@@ -6,6 +6,7 @@
 
 #include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
+#include "base/test/gmock_expected_support.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/actor/actor_test_util.h"
@@ -13,11 +14,9 @@
 #include "chrome/browser/actor/tools/tools_test_util.h"
 #include "chrome/browser/glic/host/glic_features.mojom.h"
 #include "chrome/browser/glic/public/features.h"
-#include "chrome/browser/glic/test_support/interactive_glic_test.h"
-#include "chrome/browser/glic/test_support/interactive_test_util.h"
+#include "chrome/browser/glic/test_support/glic_browser_interactive_test.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
-#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "components/actor/core/actor_features.h"
 #include "components/favicon/core/test/mock_favicon_service.h"
 #include "components/password_manager/core/browser/features/password_features.h"
@@ -155,7 +154,7 @@ class AttemptLoginToolInteractiveUiTestBase
 // TODO(crbug.com/441533831): We should migrate the Javascript tests to
 // typescript.
 class AttemptLoginToolInteractiveUiTest
-    : public glic::test::InteractiveGlicTestMixin<
+    : public glic::GlicBrowserInteractiveTestMixin<
           AttemptLoginToolInteractiveUiTestBase>,
       public testing::WithParamInterface<bool> {
  public:
@@ -175,6 +174,7 @@ class AttemptLoginToolInteractiveUiTest
   }
 
   AttemptLoginToolInteractiveUiTest() {
+    SetGlicPagePath("/glic/test_client/index.html");
     std::vector<base::test::FeatureRef> enabled_features = {
         password_manager::features::kActorLogin};
     std::vector<base::test::FeatureRef> disabled_features;
@@ -191,11 +191,10 @@ class AttemptLoginToolInteractiveUiTest
   bool federation_enabled() const { return GetParam(); }
 
   void SetUpOnMainThread() override {
-    glic::test::InteractiveGlicTestMixin<
+    glic::GlicBrowserInteractiveTestMixin<
         AttemptLoginToolInteractiveUiTestBase>::SetUpOnMainThread();
 
-    // Open glic window and track instance.
-    RunTestSequence(OpenGlic());
+    ASSERT_TRUE(RunTestSequence(OpenGlicSidePanel()));
 
     RunTestSequence(InAnyContext(
         WithElement(glic::kGlicContentsElementId, [](::ui::TrackedElement* el) {
@@ -215,26 +214,8 @@ class AttemptLoginToolInteractiveUiTest
             )JS"));
         })));
 
-    TrackGlicInstanceWithTabIndex(
-        InProcessBrowserTest::browser()->tab_strip_model()->active_index());
     // Create new task with instance as ActorTaskDelegate.
-    base::test::TestFuture<
-        base::expected<int32_t, glic::mojom::CreateTaskErrorReason>>
-        create_task_future;
-    ASSERT_TRUE(GetGlicInstanceImpl());
-    ASSERT_TRUE(base::test::RunUntil([&]() {
-      return GetGlicInstanceImpl()
-                 ->GetActorTaskManager()
-                 ->GetClientSessionForTesting() != nullptr;
-    }));
-    GetGlicInstanceImpl()
-        ->GetActorTaskManager()
-        ->GetClientSessionForTesting()
-        ->CreateTask(actor::webui::mojom::TaskOptions::New(),
-                     create_task_future.GetCallback());
-    auto create_task_result = create_task_future.Get();
-    ASSERT_TRUE(create_task_result.has_value());
-    task_id_ = TaskId(create_task_result.value());
+    ASSERT_OK_AND_ASSIGN(task_id_, CreateActorTask());
 
     ON_CALL(mock_execution_engine(), GetActorLoginService())
         .WillByDefault(ReturnRef(mock_login_service_));
@@ -257,7 +238,7 @@ class AttemptLoginToolInteractiveUiTest
     // Must enable the pixel output. Otherwise the PNG icons will not be
     // rendered.
     command_line->AppendSwitch(::switches::kEnablePixelOutputInTests);
-    glic::test::InteractiveGlicTestMixin<
+    glic::GlicBrowserInteractiveTestMixin<
         AttemptLoginToolInteractiveUiTestBase>::SetUpCommandLine(command_line);
   }
 
