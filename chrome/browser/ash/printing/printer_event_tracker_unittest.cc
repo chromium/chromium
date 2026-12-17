@@ -21,7 +21,12 @@ constexpr int kVendorId = 0x3241;
 constexpr int kProductId = 0x1337;
 constexpr char kUsbManufacturer[] = "Usb MakesPrinters";
 constexpr char kUsbModel[] = "Printer ModelName";
-constexpr char kDeviceId[] = "USB DeviceId";
+constexpr char kDeviceId[] =
+    "MFG:DeviceId Manufacturer;MDL:DeviceId Model;CMD:PCL,PDF;SERN:123456;";
+constexpr char kDeviceIdManufacturer[] = "DeviceId Manufacturer";
+constexpr char kDeviceIdModel[] = "DeviceId Model";
+constexpr char kFirstCommandSet[] = "PCL";
+constexpr char kSecondCommandSet[] = "PDF";
 
 constexpr char kMakeAndModel[] = "Chromium RazLazer X4321er";
 constexpr char kEffectiveMakeAndModel[] = "Generic PostScript";
@@ -288,11 +293,15 @@ TEST_F(PrinterEventTrackerTest, InstalledUsbPrinter) {
   chromeos::Printer::PpdReference ppd_reference;
   ppd_reference.effective_make_and_model = kEffectiveMakeAndModel;
   chromeos::PrinterSearchData ppd_search_data;
-  ppd_search_data.usb_vendor_id = kVendorId,
-  ppd_search_data.usb_product_id = kProductId,
-  ppd_search_data.usb_manufacturer = kUsbManufacturer,
-  ppd_search_data.usb_model = kUsbModel,
-  ppd_search_data.printer_id.set_raw_id(kDeviceId),
+  ppd_search_data.usb_vendor_id = kVendorId;
+  ppd_search_data.usb_product_id = kProductId;
+  ppd_search_data.usb_manufacturer = kUsbManufacturer;
+  ppd_search_data.usb_model = kUsbModel;
+  ppd_search_data.printer_id.set_make(kDeviceIdManufacturer);
+  ppd_search_data.printer_id.set_model(kDeviceIdModel);
+  ppd_search_data.printer_id.set_command_set(
+      {kFirstCommandSet, kSecondCommandSet});
+  ppd_search_data.printer_id.set_raw_id(kDeviceId);
 
   tracker_.RecordUsbPrinterInstalled(ppd_reference, ppd_search_data,
                                      PrinterEventTracker::SetupMode::kUser,
@@ -307,7 +316,12 @@ TEST_F(PrinterEventTrackerTest, InstalledUsbPrinter) {
   EXPECT_EQ(kProductId, record.usb_model_id());
   EXPECT_EQ(kUsbManufacturer, record.usb_printer_manufacturer());
   EXPECT_EQ(kUsbModel, record.usb_printer_model());
-  EXPECT_EQ(kDeviceId, record.device_id());
+  EXPECT_FALSE(record.has_device_id());
+  ASSERT_TRUE(record.has_parsed_device_id());
+  EXPECT_EQ(kDeviceIdManufacturer, record.parsed_device_id().manufacturer());
+  EXPECT_EQ(kDeviceIdModel, record.parsed_device_id().model());
+  EXPECT_THAT(record.parsed_device_id().command_set(),
+              testing::ElementsAre(kFirstCommandSet, kSecondCommandSet));
 
   EXPECT_EQ(kEffectiveMakeAndModel, record.ppd_identifier());
   EXPECT_EQ(kPpdFilename, record.ppd_file_name());
@@ -351,6 +365,10 @@ TEST_F(PrinterEventTrackerTest, AbandonedUsbPrinter) {
   ppd_search_data.usb_product_id = kProductId;
   ppd_search_data.usb_manufacturer = kUsbManufacturer;
   ppd_search_data.usb_model = kUsbModel;
+  ppd_search_data.printer_id.set_make(kDeviceIdManufacturer);
+  ppd_search_data.printer_id.set_model(kDeviceIdModel);
+  ppd_search_data.printer_id.set_command_set(
+      {kFirstCommandSet, kSecondCommandSet});
   ppd_search_data.printer_id.set_raw_id(kDeviceId);
 
   tracker_.RecordUsbSetupAbandoned(ppd_search_data);
@@ -364,10 +382,56 @@ TEST_F(PrinterEventTrackerTest, AbandonedUsbPrinter) {
   EXPECT_EQ(kProductId, record.usb_model_id());
   EXPECT_EQ(kUsbManufacturer, record.usb_printer_manufacturer());
   EXPECT_EQ(kUsbModel, record.usb_printer_model());
-  EXPECT_EQ(kDeviceId, record.device_id());
+  EXPECT_FALSE(record.has_device_id());
+  ASSERT_TRUE(record.has_parsed_device_id());
+  EXPECT_EQ(kDeviceIdManufacturer, record.parsed_device_id().manufacturer());
+  EXPECT_EQ(kDeviceIdModel, record.parsed_device_id().model());
+  EXPECT_THAT(record.parsed_device_id().command_set(),
+              testing::ElementsAre(kFirstCommandSet, kSecondCommandSet));
 
   EXPECT_FALSE(record.has_user_ppd());
   EXPECT_FALSE(record.has_ppd_identifier());
+}
+
+TEST_F(PrinterEventTrackerTest, UsbPrinterPartialParsedDeviceId) {
+  tracker_.set_logging(true);
+
+  chromeos::PrinterSearchData ppd_search_data;
+  ppd_search_data.usb_vendor_id = kVendorId;
+  ppd_search_data.usb_product_id = kProductId;
+  ppd_search_data.printer_id.set_make(kDeviceIdManufacturer);
+  ppd_search_data.printer_id.set_raw_id(
+      "MFG:DeviceId Manufacturer;SERN:123456;");
+
+  tracker_.RecordUsbSetupAbandoned(ppd_search_data);
+
+  auto events = GetEvents();
+  ASSERT_FALSE(events.empty());
+
+  metrics::PrinterEventProto record = events.front();
+  EXPECT_FALSE(record.has_device_id());
+  ASSERT_TRUE(record.has_parsed_device_id());
+  EXPECT_EQ(kDeviceIdManufacturer, record.parsed_device_id().manufacturer());
+  EXPECT_FALSE(record.parsed_device_id().has_model());
+  EXPECT_TRUE(record.parsed_device_id().command_set().empty());
+}
+
+TEST_F(PrinterEventTrackerTest, UsbPrinterRawIdOnlyNotLogged) {
+  tracker_.set_logging(true);
+
+  chromeos::PrinterSearchData ppd_search_data;
+  ppd_search_data.usb_vendor_id = kVendorId;
+  ppd_search_data.usb_product_id = kProductId;
+  ppd_search_data.printer_id.set_raw_id("SERN:123456;");
+
+  tracker_.RecordUsbSetupAbandoned(ppd_search_data);
+
+  auto events = GetEvents();
+  ASSERT_FALSE(events.empty());
+
+  metrics::PrinterEventProto record = events.front();
+  EXPECT_FALSE(record.has_device_id());
+  EXPECT_FALSE(record.has_parsed_device_id());
 }
 
 TEST_F(PrinterEventTrackerTest, RemovedPrinter) {

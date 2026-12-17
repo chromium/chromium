@@ -6,6 +6,7 @@
 
 #include "chromeos/printing/ppd_provider.h"
 #include "chromeos/printing/printer_configuration.h"
+#include "chromeos/printing/usb_printer_id.h"
 
 namespace ash {
 namespace {
@@ -154,7 +155,20 @@ void SetUsbInfo(metrics::PrinterEventProto* event,
   event->set_usb_model_id(ppd_search_data.usb_product_id);
   event->set_usb_printer_manufacturer(ppd_search_data.usb_manufacturer);
   event->set_usb_printer_model(ppd_search_data.usb_model);
-  event->set_device_id(ppd_search_data.printer_id.raw_id());
+
+  // Only record the parsed MFG/MDL/CMD subset of the IEEE 1284 Device ID;
+  // raw_id() can contain printer serial numbers.
+  const chromeos::UsbPrinterId& printer_id = ppd_search_data.printer_id;
+  if (!printer_id.make().empty()) {
+    event->mutable_parsed_device_id()->set_manufacturer(printer_id.make());
+  }
+  if (!printer_id.model().empty()) {
+    event->mutable_parsed_device_id()->set_model(printer_id.model());
+  }
+  if (!printer_id.command_set().empty()) {
+    event->mutable_parsed_device_id()->mutable_command_set()->Assign(
+        printer_id.command_set().begin(), printer_id.command_set().end());
+  }
 }
 
 // Add information to the |event| that only network printers have.
