@@ -1,0 +1,15 @@
+This is a testharness.js-based test.
+[FAIL] :not(.foo-*) in subject position is invalidated when the element gains/loses a matching class
+  assert_equals: expected "rgb(1, 2, 3)" but got "rgb(0, 0, 0)"
+[FAIL] :not(.foo-*) on an ancestor invalidates descendants when the ancestor gains/loses a matching class
+  assert_equals: expected "rgb(4, 5, 6)" but got "rgb(0, 0, 0)"
+[FAIL] :is(.foo-*) on a preceding sibling invalidates the following sibling
+  assert_equals: expected "rgb(7, 8, 9)" but got "rgb(0, 0, 0)"
+[FAIL] :nth-child(2 of .foo-*) is invalidated on siblings when an earlier sibling gains/loses a matching class
+  assert_equals: expected "rgb(10, 11, 12)" but got "rgb(0, 0, 0)"
+[FAIL] :nth-last-child(1 of .foo-*) is invalidated on siblings when a later sibling gains/loses a matching class
+  assert_equals: expected "rgb(13, 14, 15)" but got "rgb(0, 0, 0)"
+[FAIL] :nth-child(1 of :not(.foo-*)) is invalidated on siblings when an earlier sibling gains/loses a matching class
+  assert_equals: expected "rgb(16, 17, 18)" but got "rgb(0, 0, 0)"
+Harness: the test ran to completion.
+

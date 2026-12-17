@@ -1,0 +1,11 @@
+This is a testharness.js-based test.
+[FAIL] Removing and adding the attribute after adoption creates a new one
+  assert_true: expected true got false
+[FAIL] Removing an earlier attribute after adoption
+  assert_true: added after adoption expected true got false
+[FAIL] Adoption into a third realm
+  assert_true: added in the second realm expected true got false
+[FAIL] Adoption back into the original realm and out again
+  assert_true: added after the first adoption expected true got false
+Harness: the test ran to completion.
+

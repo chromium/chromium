@@ -1,0 +1,11 @@
+This is a testharness.js-based test.
+[FAIL] :host(.foo-*) is invalidated when the host gains/loses a matching class
+  assert_equals: expected "rgb(1, 2, 3)" but got "rgb(0, 0, 0)"
+[FAIL] :host(:not(.bar-*)) is invalidated when the host gains/loses a matching class
+  assert_equals: expected "rgb(4, 5, 6)" but got "rgba(0, 0, 0, 0)"
+[FAIL] :host(.baz-*) #inner is invalidated in the shadow tree when the host gains/loses a matching class
+  assert_equals: expected "rgb(7, 8, 9)" but got "rgb(0, 0, 0)"
+[FAIL] ::slotted(.foo-*) is invalidated when a slotted element gains/loses a matching class
+  assert_equals: expected "rgb(10, 11, 12)" but got "rgb(0, 0, 0)"
+Harness: the test ran to completion.
+

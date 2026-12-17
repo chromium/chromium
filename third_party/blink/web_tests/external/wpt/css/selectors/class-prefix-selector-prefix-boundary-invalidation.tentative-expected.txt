@@ -1,0 +1,15 @@
+This is a testharness.js-based test.
+[FAIL] a class name invalidates every prefix selector it matches, and only those
+  assert_equals: "foo-bar-baz" matches .foo-* expected "rgb(1, 2, 3)" but got "rgb(0, 0, 0)"
+[FAIL] switching between a single and a double hyphen after the prefix invalidates both prefix selectors
+  assert_equals: "foo--x" matches .foo--* expected "rgb(10, 11, 12)" but got "rgba(0, 0, 0, 0)"
+[FAIL] a class name equal to the prefix never matches, before or after a class change
+  assert_equals: expected "rgb(13, 14, 15)" but got "rgb(0, 0, 0)"
+[FAIL] replacing one matching class by another in a single mutation keeps the prefix selector matching
+  assert_equals: expected "rgb(16, 17, 18)" but got "rgb(0, 0, 0)"
+[FAIL] class prefix selectors with non-Latin-1 characters are invalidated
+  assert_equals: expected "rgb(22, 23, 24)" but got "rgb(0, 0, 0)"
+[FAIL] class prefix selector invalidation is case-sensitive in no-quirks mode
+  assert_equals: expected "rgb(25, 26, 27)" but got "rgb(0, 0, 0)"
+Harness: the test ran to completion.
+
