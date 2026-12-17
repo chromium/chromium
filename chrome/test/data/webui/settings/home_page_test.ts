@@ -33,6 +33,10 @@ const defaultBrowserInfo: DefaultBrowserInfo = {
 // </if>
 
 suite('HomePage', function() {
+  // <if expr="is_chromeos">
+  const initialIsAccountManagerEnabled =
+      loadTimeData.getBoolean('isAccountManagerEnabled');
+  // </if>
   let homePage: SettingsHomePageElement;
   let openWindowProxy: TestOpenWindowProxy;
   let profileInfoBrowserProxy: TestProfileInfoBrowserProxy;
@@ -45,6 +49,9 @@ suite('HomePage', function() {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     loadTimeData.overrideValues({
       settingsRefresh2026: 'settings-refresh-2026',
+      // <if expr="is_chromeos">
+      isAccountManagerEnabled: false,
+      // </if>
       // <if expr="not is_chromeos">
       showWhatsNewChip: true,
       // </if>
@@ -87,6 +94,9 @@ suite('HomePage', function() {
     homePage.remove();
     loadTimeData.overrideValues({
       settingsRefresh2026: '',
+      // <if expr="is_chromeos">
+      isAccountManagerEnabled: initialIsAccountManagerEnabled,
+      // </if>
       // <if expr="not is_chromeos">
       showWhatsNewChip: false,
       // </if>

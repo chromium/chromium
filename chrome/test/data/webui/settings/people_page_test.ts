@@ -18,9 +18,10 @@ import {TestProfileInfoBrowserProxy} from './test_profile_info_browser_proxy.js'
 import {TestSyncBrowserProxy} from './test_sync_browser_proxy.js';
 
 // <if expr="is_chromeos">
-import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
-import type {Account, AccountManagerBrowserProxy} from 'chrome://settings/settings.js';
+import type {Account} from 'chrome://settings/settings.js';
 import {AccountManagerBrowserProxyImpl} from 'chrome://settings/settings.js';
+
+import {TestAccountManagerBrowserProxy} from './test_account_manager_browser_proxy.js';
 // </if>
 
 // <if expr="not is_chromeos">
@@ -42,25 +43,6 @@ type TestAccount = StoredAccount;
 // </if>
 
 // <if expr="is_chromeos">
-class TestAccountManagerBrowserProxy extends TestBrowserProxy implements
-    AccountManagerBrowserProxy {
-  private accounts_: Account[] = [];
-
-  constructor() {
-    super([
-      'getAccounts',
-    ]);
-  }
-
-  setAccounts(accounts: Account[]) {
-    this.accounts_ = accounts;
-  }
-
-  getAccounts() {
-    this.methodCalled('getAccounts');
-    return Promise.resolve(this.accounts_);
-  }
-}
 let accountManagerBrowserProxy: TestAccountManagerBrowserProxy;
 // </if>
 
@@ -507,6 +489,7 @@ suite('PeoplePageAccountSettings', function() {
 
     // <if expr="is_chromeos">
     accountManagerBrowserProxy = new TestAccountManagerBrowserProxy();
+    accountManagerBrowserProxy.setAccounts([]);
     AccountManagerBrowserProxyImpl.setInstance(accountManagerBrowserProxy);
     // </if>
 

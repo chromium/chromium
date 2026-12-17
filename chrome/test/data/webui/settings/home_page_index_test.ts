@@ -26,6 +26,10 @@ import {TestSyncBrowserProxy} from './test_sync_browser_proxy.js';
 // clang-format on
 
 suite('HomePageIndex', function() {
+  // <if expr="is_chromeos">
+  const initialIsAccountManagerEnabled =
+      loadTimeData.getBoolean('isAccountManagerEnabled');
+  // </if>
   let index: SettingsHomePageIndexElement;
   let browserProxy: TestSyncBrowserProxy;
   let profileInfoBrowserProxy: TestProfileInfoBrowserProxy;
@@ -37,6 +41,9 @@ suite('HomePageIndex', function() {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     loadTimeData.overrideValues({
       settingsRefresh2026: 'settings-refresh-2026',
+      // <if expr="is_chromeos">
+      isAccountManagerEnabled: false,
+      // </if>
       // <if expr="not is_chromeos">
       showWhatsNewChip: true,
       // </if>
@@ -73,6 +80,9 @@ suite('HomePageIndex', function() {
   teardown(function() {
     loadTimeData.overrideValues({
       settingsRefresh2026: '',
+      // <if expr="is_chromeos">
+      isAccountManagerEnabled: initialIsAccountManagerEnabled,
+      // </if>
       // <if expr="not is_chromeos">
       showWhatsNewChip: false,
       // </if>

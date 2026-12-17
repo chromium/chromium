@@ -244,7 +244,10 @@ build_webui_tests("build") {
   ]
 
   if (is_chromeos) {
-    files += [ "people_page_test_cros.ts" ]
+    files += [
+      "people_page_test_cros.ts",
+      "test_account_manager_browser_proxy.ts",
+    ]
   } else {
     files += [
       "clear_browsing_data_account_indicator_test.ts",

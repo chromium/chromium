@@ -6,41 +6,18 @@
 import 'chrome://settings/lazy_load.js';
 import 'chrome://settings/settings.js';
 
-import type {AccountManagerBrowserProxy, CrLinkRowElement, SettingsPeoplePageElement} from 'chrome://settings/settings.js';
+import type {CrLinkRowElement, SettingsPeoplePageElement} from 'chrome://settings/settings.js';
 import {AccountManagerBrowserProxyImpl, loadTimeData, PrefService, PrefsBrowserProxy, ProfileInfoBrowserProxyImpl, Router, SignedInState, StatusAction, SyncBrowserProxyImpl} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {simulateSyncStatus} from './sync_test_util.js';
+import {TestAccountManagerBrowserProxy} from './test_account_manager_browser_proxy.js';
 import {TestPrefsBrowserProxy} from './test_prefs_browser_proxy.js';
 import {TestProfileInfoBrowserProxy} from './test_profile_info_browser_proxy.js';
 import {TestSyncBrowserProxy} from './test_sync_browser_proxy.js';
 
 // clang-format on
-
-class TestAccountManagerBrowserProxy extends TestBrowserProxy implements
-    AccountManagerBrowserProxy {
-  constructor() {
-    super([
-      'getAccounts',
-    ]);
-  }
-
-  getAccounts() {
-    this.methodCalled('getAccounts');
-    return Promise.resolve([{
-      id: '123',
-      accountType: 1,
-      isDeviceAccount: false,
-      isSignedIn: true,
-      unmigrated: false,
-      fullName: 'Primary Account',
-      email: 'user@gmail.com',
-      pic: 'data:image/png;base64,primaryAccountPicData',
-    }]);
-  }
-}
 
 let accountManagerBrowserProxy: TestAccountManagerBrowserProxy;
 

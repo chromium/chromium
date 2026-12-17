@@ -2,22 +2,38 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+// clang-format off
 import {webUIListenerCallback} from 'chrome://resources/js/cr.js';
 import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import type {ProfileHeaderElement, ProfileInfo} from 'chrome://settings/settings.js';
 import {ProfileInfoBrowserProxyImpl} from 'chrome://settings/settings.js';
+// <if expr="is_chromeos">
+import {AccountManagerBrowserProxyImpl, loadTimeData} from 'chrome://settings/settings.js';
+// </if>
 import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
+// <if expr="is_chromeos">
+import {TestAccountManagerBrowserProxy} from './test_account_manager_browser_proxy.js';
+// </if>
 import {TestProfileInfoBrowserProxy} from './test_profile_info_browser_proxy.js';
+// clang-format on
 
 suite('ProfileHeader', function() {
+  // <if expr="is_chromeos">
+  const initialIsAccountManagerEnabled =
+      loadTimeData.getBoolean('isAccountManagerEnabled');
+  // </if>
   let profileHeader: ProfileHeaderElement;
   let profileInfoBrowserProxy: TestProfileInfoBrowserProxy;
   let profileInfoResolver: PromiseResolver<ProfileInfo>;
 
   setup(function() {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    // <if expr="is_chromeos">
+    loadTimeData.overrideValues({isAccountManagerEnabled: false});
+    // </if>
+
     profileInfoBrowserProxy = new TestProfileInfoBrowserProxy();
     profileInfoResolver = new PromiseResolver<ProfileInfo>();
     profileInfoBrowserProxy.getProfileInfo = () => profileInfoResolver.promise;
@@ -27,6 +43,14 @@ suite('ProfileHeader', function() {
     document.body.appendChild(profileHeader);
     return microtasksFinished();
   });
+
+  // <if expr="is_chromeos">
+  teardown(function() {
+    loadTimeData.overrideValues({
+      isAccountManagerEnabled: initialIsAccountManagerEnabled,
+    });
+  });
+  // </if>
 
   test('RendersProfileInfoAndUpdates', async function() {
     assertFalse(isVisible(profileHeader.$.avatar));
@@ -83,4 +107,115 @@ suite('ProfileHeader', function() {
         'chrome://theme/IDR_PROFILE_AVATAR_PLACEHOLDER_LARGE',
         profileHeader.$.avatar.getAttribute('src'));
   });
+
+  // <if expr="is_chromeos">
+  test('RendersChromeOsAccountManagerInfo', async function() {
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    loadTimeData.overrideValues({isAccountManagerEnabled: true});
+    const freshProfileInfoProxy = new TestProfileInfoBrowserProxy();
+    ProfileInfoBrowserProxyImpl.setInstance(freshProfileInfoProxy);
+    const accountManagerBrowserProxy = new TestAccountManagerBrowserProxy();
+    AccountManagerBrowserProxyImpl.setInstance(accountManagerBrowserProxy);
+
+    const header = document.createElement('profile-header');
+    document.body.appendChild(header);
+    await accountManagerBrowserProxy.whenCalled('getAccounts');
+    await microtasksFinished();
+
+    assertEquals(0, freshProfileInfoProxy.getCallCount('getProfileInfo'));
+    assertTrue(isVisible(header.$.avatar));
+    assertTrue(isVisible(header.$.name));
+    assertEquals('Primary Account', header.$.name.textContent.trim());
+    assertEquals(
+        'data:image/png;base64,primaryAccountPicData',
+        header.$.avatar.getAttribute('src'));
+
+    // Profile info updates should be ignored when Account Manager is enabled.
+    webUIListenerCallback('profile-info-changed', {
+      name: 'Ignored Profile',
+      iconUrl: 'chrome://theme/IDR_PROFILE_AVATAR_PLACEHOLDER_LARGE',
+    });
+    await microtasksFinished();
+    assertEquals('Primary Account', header.$.name.textContent.trim());
+    assertEquals(
+        'data:image/png;base64,primaryAccountPicData',
+        header.$.avatar.getAttribute('src'));
+
+    accountManagerBrowserProxy.resetResolver('getAccounts');
+    accountManagerBrowserProxy.setAccounts([{
+      id: '456',
+      accountType: 1,
+      isDeviceAccount: true,
+      isSignedIn: true,
+      unmigrated: false,
+      fullName: 'Updated Account',
+      email: 'updated@example.com',
+      pic: 'data:image/png;base64,updatedAccountPicData',
+    }]);
+    webUIListenerCallback('accounts-changed');
+    await accountManagerBrowserProxy.whenCalled('getAccounts');
+    await microtasksFinished();
+
+    assertEquals('Updated Account', header.$.name.textContent.trim());
+    assertEquals(
+        'data:image/png;base64,updatedAccountPicData',
+        header.$.avatar.getAttribute('src'));
+  });
+
+  test('HandlesEmptyChromeOsAccounts', async function() {
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    loadTimeData.overrideValues({isAccountManagerEnabled: true});
+    const accountManagerBrowserProxy = new TestAccountManagerBrowserProxy();
+    accountManagerBrowserProxy.setAccounts([]);
+    AccountManagerBrowserProxyImpl.setInstance(accountManagerBrowserProxy);
+
+    const header = document.createElement('profile-header');
+    document.body.appendChild(header);
+    await accountManagerBrowserProxy.whenCalled('getAccounts');
+    await microtasksFinished();
+
+    assertFalse(isVisible(header.$.avatar));
+    assertFalse(header.$.avatar.hasAttribute('src'));
+    assertFalse(isVisible(header.$.name));
+
+    accountManagerBrowserProxy.resetResolver('getAccounts');
+    accountManagerBrowserProxy.setAccounts([{
+      id: '123',
+      accountType: 1,
+      isDeviceAccount: true,
+      isSignedIn: true,
+      unmigrated: false,
+      fullName: 'Loaded Account',
+      email: 'loaded@example.com',
+      pic: 'data:image/png;base64,loadedAccountPicData',
+    }]);
+    webUIListenerCallback('accounts-changed');
+    await accountManagerBrowserProxy.whenCalled('getAccounts');
+    await microtasksFinished();
+
+    assertTrue(isVisible(header.$.avatar));
+    assertTrue(isVisible(header.$.name));
+    assertEquals('Loaded Account', header.$.name.textContent.trim());
+    assertEquals(
+        'data:image/png;base64,loadedAccountPicData',
+        header.$.avatar.getAttribute('src'));
+  });
+
+  test('ConvertsChromeOsPngProfileInfo', async function() {
+    profileInfoResolver.resolve(profileInfoBrowserProxy.fakeProfileInfo);
+    await microtasksFinished();
+
+    const pngIconUrl = 'data:image/png;base64,' +
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAE' +
+        'hQGAhKmMIQAAAABJRU5ErkJggg==';
+    webUIListenerCallback(
+        'profile-info-changed', {name: 'ChromeOS User', iconUrl: pngIconUrl});
+    await microtasksFinished();
+
+    assertEquals('ChromeOS User', profileHeader.$.name.textContent.trim());
+    const renderedSrc = profileHeader.$.avatar.getAttribute('src') || '';
+    assertTrue(renderedSrc.startsWith('data:image/png;base64,'));
+    assertNotEquals(pngIconUrl, renderedSrc);
+  });
+  // </if>
 });
