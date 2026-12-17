@@ -58,3 +58,16 @@ source_set("ui") {
   ]
   frameworks = [ "UIKit.framework" ]
 }
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "most_visited_tile_view_unittest.mm" ]
+  deps = [
+    ":ui",
+    "//base",
+    "//ios/chrome/test:test_support",
+    "//testing/gtest",
+    "//url",
+  ]
+  frameworks = [ "UIKit.framework" ]
+}

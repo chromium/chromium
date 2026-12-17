@@ -34,6 +34,13 @@ namespace {
 // The width of a Most Visited Tile's favicon.
 constexpr CGFloat kMostVisitedFaviconWidth = 24.0;
 
+// Insets applied to the tile's bounds to pad the context menu preview path.
+constexpr CGFloat kContextMenuPreviewHorizontalInset = -2.0;
+constexpr CGFloat kContextMenuPreviewVerticalInset = -12.0;
+
+// Corner radius of the context menu preview path.
+constexpr CGFloat kContextMenuPreviewCornerRadius = 12.0;
+
 }  // namespace
 
 @interface MostVisitedTileView ()
@@ -47,6 +54,8 @@ constexpr CGFloat kMostVisitedFaviconWidth = 24.0;
   UIStackView* _stackView;
   // The icon for the AIM tile.
   UIImageView* _aimIconView;
+  // Rounded backdrop displayed behind the tile while its context menu is open.
+  UIView* _contextMenuHighlightView;
 }
 
 @synthesize configuration = _configuration;
@@ -222,18 +231,56 @@ constexpr CGFloat kMostVisitedFaviconWidth = 24.0;
 
 - (UITargetedPreview*)contextMenuInteraction:
                           (UIContextMenuInteraction*)interaction
-    previewForHighlightingMenuWithConfiguration:
-        (UIContextMenuConfiguration*)configuration {
-  // This ensures that the background of the context menu matches the background
-  // behind the tile.
-  UIPreviewParameters* previewParameters = [[UIPreviewParameters alloc] init];
-  previewParameters.backgroundColor =
+                               configuration:
+                                   (UIContextMenuConfiguration*)configuration
+       highlightPreviewForItemWithIdentifier:(id<NSCopying>)identifier {
+  return [self contextMenuTargetedPreview];
+}
+
+- (UITargetedPreview*)contextMenuInteraction:
+                          (UIContextMenuInteraction*)interaction
+                               configuration:
+                                   (UIContextMenuConfiguration*)configuration
+       dismissalPreviewForItemWithIdentifier:(id<NSCopying>)identifier {
+  return [self contextMenuTargetedPreview];
+}
+
+- (void)contextMenuInteraction:(UIContextMenuInteraction*)interaction
+    willDisplayMenuForConfiguration:(UIContextMenuConfiguration*)configuration
+                           animator:
+                               (id<UIContextMenuInteractionAnimating>)animator {
+  UIView* highlightView = [[UIView alloc] init];
+  highlightView.translatesAutoresizingMaskIntoConstraints = NO;
+  // TODO(crbug.com/597857061): Adapt highlight color to NTP background
+  // customization.
+  highlightView.backgroundColor =
       [UIColor colorNamed:kGroupedSecondaryBackgroundColor];
-  CGRect previewPath = CGRectInset(interaction.view.bounds, -2, -12);
-  previewParameters.visiblePath =
-      [UIBezierPath bezierPathWithRoundedRect:previewPath cornerRadius:12];
-  return [[UITargetedPreview alloc] initWithView:self
-                                      parameters:previewParameters];
+  highlightView.layer.cornerRadius = kContextMenuPreviewCornerRadius;
+  [self insertSubview:highlightView atIndex:0];
+  AddSameConstraintsWithInsets(
+      highlightView, self,
+      NSDirectionalEdgeInsetsMake(kContextMenuPreviewVerticalInset,
+                                  kContextMenuPreviewHorizontalInset,
+                                  kContextMenuPreviewVerticalInset,
+                                  kContextMenuPreviewHorizontalInset));
+  // Lay out before animating alpha so the backdrop does not animate from
+  // `CGRectZero`.
+  [self layoutIfNeeded];
+  _contextMenuHighlightView = highlightView;
+
+  if (animator) {
+    highlightView.alpha = 0.0;
+    [animator addAnimations:^{
+      highlightView.alpha = 1.0;
+    }];
+  }
+}
+
+- (void)contextMenuInteraction:(UIContextMenuInteraction*)interaction
+       willEndForConfiguration:(UIContextMenuConfiguration*)configuration
+                      animator:(id<UIContextMenuInteractionAnimating>)animator {
+  [_contextMenuHighlightView removeFromSuperview];
+  _contextMenuHighlightView = nil;
 }
 
 #pragma mark - NewTabPageColorUpdating
@@ -343,6 +390,29 @@ constexpr CGFloat kMostVisitedFaviconWidth = 24.0;
   [attributedString
       appendAttributedString:[[NSAttributedString alloc] initWithString:title]];
   return attributedString;
+}
+
+// Returns a transparent targeted preview for the tile's context menu so UIKit
+// does not fade an opaque platter across its slower dismissal spring, while
+// preserving the padded `visiblePath` around the tile.
+- (UITargetedPreview*)contextMenuTargetedPreview {
+  // `UITargetedPreview` requires a window; `nil` falls back to UIKit's default
+  // preview/fade-out (not "no preview").
+  if (!self.window) {
+    return nil;
+  }
+
+  UIPreviewParameters* previewParameters = [[UIPreviewParameters alloc] init];
+  previewParameters.backgroundColor = [UIColor clearColor];
+  previewParameters.shadowPath = [UIBezierPath bezierPath];
+  CGRect previewPath =
+      CGRectInset(self.bounds, kContextMenuPreviewHorizontalInset,
+                  kContextMenuPreviewVerticalInset);
+  previewParameters.visiblePath =
+      [UIBezierPath bezierPathWithRoundedRect:previewPath
+                                 cornerRadius:kContextMenuPreviewCornerRadius];
+  return [[UITargetedPreview alloc] initWithView:self
+                                      parameters:previewParameters];
 }
 
 - (UIStackView*)createStackView {

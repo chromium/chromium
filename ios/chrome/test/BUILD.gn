@@ -342,6 +342,7 @@ test("ios_chrome_unittests") {
     "//ios/chrome/browser/content_suggestions/magic_stack/coordinator:unit_tests",
     "//ios/chrome/browser/content_suggestions/magic_stack/ui:unit_tests",
     "//ios/chrome/browser/content_suggestions/most_visited_tiles/coordinator:unit_tests",
+    "//ios/chrome/browser/content_suggestions/most_visited_tiles/ui:unit_tests",
     "//ios/chrome/browser/content_suggestions/price_tracking_promo/coordinator:unit_tests",
     "//ios/chrome/browser/content_suggestions/safety_check/coordinator:unit_tests",
     "//ios/chrome/browser/content_suggestions/safety_check/model:unit_tests",
