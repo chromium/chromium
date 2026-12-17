@@ -14,6 +14,7 @@
 #include "chrome/browser/glic/public/context/glic_sharing_manager.h"
 #include "chrome/browser/glic/public/glic_instance.h"
 #include "chrome/browser/profiles/profile.h"
+#include "components/actor/core/actor_surface.h"
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/task_source_info.h"
 #include "components/tabs/public/tab_interface.h"
@@ -172,6 +173,19 @@ bool ActorTaskAndroid::IsActingOnTab(int32_t tab_id) {
       if (tab_android->GetAndroidId() == tab_id) {
         return true;
       }
+    }
+  }
+  return false;
+}
+
+bool ActorTaskAndroid::HasHeadlessSurface() const {
+  if (!task_) {
+    return false;
+  }
+  for (const auto& actor_surface_handle : task_->GetActorSurfaces()) {
+    if (ActorSurface* surface = actor_surface_handle.Get();
+        surface && !surface->IsTab()) {
+      return true;
     }
   }
   return false;

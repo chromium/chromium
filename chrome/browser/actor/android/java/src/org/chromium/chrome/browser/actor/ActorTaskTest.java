@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.actor;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
@@ -90,5 +91,22 @@ public class ActorTaskTest {
         when(mActorTaskJni.getGlicPinnedTabs(NATIVE_TASK_PTR)).thenReturn(new int[] {10, 20});
 
         assertEquals(Set.of(10, 20), mTask.getGlicPinnedTabs());
+    }
+
+    @Test
+    public void testHasHeadlessSurface_nullNativePtr_returnsFalse() {
+        mTask.clearNativePtr();
+
+        assertFalse(mTask.hasHeadlessSurface());
+        verify(mActorTaskJni, never()).hasHeadlessSurface(anyLong());
+    }
+
+    @Test
+    public void testHasHeadlessSurface_delegatesToNative() {
+        when(mActorTaskJni.hasHeadlessSurface(NATIVE_TASK_PTR)).thenReturn(false);
+        assertFalse(mTask.hasHeadlessSurface());
+
+        when(mActorTaskJni.hasHeadlessSurface(NATIVE_TASK_PTR)).thenReturn(true);
+        assertTrue(mTask.hasHeadlessSurface());
     }
 }

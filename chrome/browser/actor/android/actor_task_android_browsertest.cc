@@ -5,6 +5,7 @@
 #include "chrome/browser/actor/android/actor_task_android.h"
 
 #include "base/android/android_info.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
@@ -115,6 +116,29 @@ IN_PROC_BROWSER_TEST_F(ActorTaskAndroidBrowserTest,
   ASSERT_TRUE(sharing_manager->UnpinTabs({active_tab()->GetHandle()},
                                          glic::GlicUnpinTrigger::kTabPicker));
   EXPECT_TRUE(task_android->GetGlicPinnedTabs().empty());
+}
+
+IN_PROC_BROWSER_TEST_F(ActorTaskAndroidBrowserTest, HasHeadlessSurface) {
+  TaskId task_id = actor_keyed_service()->CreateTask(
+      TestTaskSourceInfo(), NoEnterprisePolicyChecker());
+  ActorTask* task = actor_keyed_service()->GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  ActorTaskAndroid* task_android = ActorTaskAndroid::GetForTask(task);
+  ASSERT_TRUE(task_android);
+  EXPECT_FALSE(task_android->HasHeadlessSurface());
+
+  AddTabToTask(*active_tab(), *task);
+  EXPECT_FALSE(task_android->HasHeadlessSurface());
+
+  ScopedHeadlessActorSurface headless =
+      actor_keyed_service()->CreateHeadlessActorSurface();
+  task->AddActorSurface(headless.actor_surface_handle(),
+                        /*stop_task_on_detach=*/true, base::DoNothing());
+  EXPECT_TRUE(task_android->HasHeadlessSurface());
+
+  task->RemoveActorSurface(headless.actor_surface_handle());
+  EXPECT_FALSE(task_android->HasHeadlessSurface());
 }
 
 }  // namespace actor

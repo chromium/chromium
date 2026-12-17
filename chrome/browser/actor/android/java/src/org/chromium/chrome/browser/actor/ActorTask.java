@@ -192,6 +192,12 @@ public class ActorTask {
         return ActorTaskJni.get().isActingOnTab(mNativeTask, tabId);
     }
 
+    /** Returns true if the task is currently associated with any headless surface. */
+    public boolean hasHeadlessSurface() {
+        if (mNativeTask == 0) return false;
+        return ActorTaskJni.get().hasHeadlessSurface(mNativeTask);
+    }
+
     /**
      * @return The {@link Profile} associated with this task.
      */
@@ -254,5 +260,7 @@ public class ActorTask {
         int getLastActuatedTabId(long nativeActorTaskAndroid);
 
         boolean isActingOnTab(long nativeActorTaskAndroid, int tabId);
+
+        boolean hasHeadlessSurface(long nativeActorTaskAndroid);
     }
 }
