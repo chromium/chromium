@@ -1122,10 +1122,10 @@ TEST_F(ReadAnythingAppControllerTest, OnLanguagePrefChange) {
   controller().OnLanguagePrefChange(disabled_lang, false);
 
   EXPECT_CALL(page_handler_, OnLanguagePrefChange).Times(3);
-  ASSERT_TRUE(
-      read_aloud_model().languages_enabled_in_pref().contains(enabled_lang));
-  ASSERT_FALSE(
-      read_aloud_model().languages_enabled_in_pref().contains(disabled_lang));
+  EXPECT_THAT(read_aloud_model().languages_enabled_in_pref(),
+              testing::Contains(enabled_lang));
+  EXPECT_THAT(read_aloud_model().languages_enabled_in_pref(),
+              testing::Not(testing::Contains(disabled_lang)));
 }
 
 TEST_F(ReadAnythingAppControllerTest, GetStoredVoice_ReturnsLatestVoice) {
@@ -1216,34 +1216,50 @@ TEST_F(ReadAnythingAppControllerTest,
 
 TEST_F(ReadAnythingAppControllerTest,
        OnSettingsRestoredFromPrefs_WithLineFocusFlag) {
-  auto line_spacing = read_anything::mojom::LineSpacing::kVeryLoose;
-  auto letter_spacing = read_anything::mojom::LetterSpacing::kVeryWide;
-  std::string font_name = "Roboto";
-  double font_size = 3.0;
-  bool links_enabled = false;
-  bool images_enabled = true;
-  auto color = read_anything::mojom::Colors::kDefaultValue;
-  double speech_rate = 1.5;
-  std::string voice_value = "Italian voice 3";
+  auto settings = read_anything::mojom::ReadAnythingSettings::New();
+  settings->line_spacing = read_anything::mojom::LineSpacing::kVeryLoose;
+  settings->letter_spacing = read_anything::mojom::LetterSpacing::kVeryWide;
+  settings->font = "Roboto";
+  settings->font_size = 3.0;
+  settings->links_enabled = false;
+  settings->images_enabled = true;
+  settings->color = read_anything::mojom::Colors::kDefaultValue;
+  settings->speech_rate = 1.5;
   std::string language_value = "it";
-  base::DictValue voices = base::DictValue();
-  voices.Set(language_value, voice_value);
-  base::ListValue languages_enabled_in_pref = base::ListValue();
-  languages_enabled_in_pref.Append(language_value);
-  auto highlight_granularity =
-      read_anything::mojom::HighlightGranularity::kDefaultValue;
+  settings->voices[language_value] = "Italian voice 3";
+  settings->languages_enabled_in_pref.push_back(language_value);
+  settings->granularity = read_anything::mojom::HighlightGranularity::kWord;
   auto line_focus_enabled_mode = read_anything::mojom::LineFocus::kLineCursor;
+  settings->line_focus = read_anything::mojom::LineFocus::kOff;
+  settings->last_non_disabled_line_focus = line_focus_enabled_mode;
   controller().SetLanguageForTesting(language_value);
 
-  controller().OnSettingsRestoredFromPrefs(
-      line_spacing, letter_spacing, font_name, font_size, links_enabled,
-      images_enabled, color, speech_rate, std::move(voices),
-      std::move(languages_enabled_in_pref), highlight_granularity,
-      line_focus_enabled_mode, false);
+  controller().OnSettingsRestoredFromPrefs(std::move(settings));
 
-  EXPECT_EQ(static_cast<int>(line_focus_enabled_mode),
+  EXPECT_EQ(1.5, controller().SpeechRate());
+  EXPECT_EQ("Italian voice 3", controller().GetStoredVoice());
+  EXPECT_THAT(controller().GetLanguagesEnabledInPref(),
+              ElementsAre(language_value));
+  EXPECT_EQ(
+      std::to_underlying(read_anything::mojom::HighlightGranularity::kWord),
+      controller().HighlightGranularity());
+  EXPECT_EQ(std::to_underlying(line_focus_enabled_mode),
             controller().LastNonDisabledLineFocus());
   EXPECT_FALSE(controller().IsLineFocusOn());
+}
+
+TEST_F(ReadAnythingAppControllerTest,
+       OnSettingsRestoredFromPrefs_LineFocusEnabled) {
+  auto settings = read_anything::mojom::ReadAnythingSettings::New();
+  auto line_focus_mode = read_anything::mojom::LineFocus::kLineCursor;
+  settings->line_focus = line_focus_mode;
+  settings->last_non_disabled_line_focus = line_focus_mode;
+
+  controller().OnSettingsRestoredFromPrefs(std::move(settings));
+
+  EXPECT_EQ(std::to_underlying(line_focus_mode),
+            controller().LastNonDisabledLineFocus());
+  EXPECT_TRUE(controller().IsLineFocusOn());
 }
 
 TEST_F(ReadAnythingAppControllerTest,
@@ -2573,29 +2589,6 @@ TEST_F(ReadAnythingAppControllerTest, RequestImageData) {
   EXPECT_CALL(page_handler_, OnImageDataRequested(tree_id_, ax_node_id))
       .Times(1);
 
-  auto line_spacing = read_anything::mojom::LineSpacing::kDefaultValue;
-  auto letter_spacing = read_anything::mojom::LetterSpacing::kDefaultValue;
-  std::string font_name = "Roboto";
-  double font_size = 18.0;
-  bool links_enabled = false;
-  bool images_enabled = true;
-  auto color = read_anything::mojom::Colors::kDefaultValue;
-  double speech_rate = 1.5;
-  std::string voice_value = "Italian voice 3";
-  std::string language_value = "it-IT";
-  base::DictValue voices = base::DictValue();
-  voices.Set(language_value, voice_value);
-  base::ListValue languages_enabled_in_pref = base::ListValue();
-  languages_enabled_in_pref.Append(language_value);
-  auto highlight_granularity =
-      read_anything::mojom::HighlightGranularity::kDefaultValue;
-  auto line_focus_enabled_mode = read_anything::mojom::LineFocus::kDefaultValue;
-
-  controller().OnSettingsRestoredFromPrefs(
-      line_spacing, letter_spacing, font_name, font_size, links_enabled,
-      images_enabled, color, speech_rate, std::move(voices),
-      std::move(languages_enabled_in_pref), highlight_granularity,
-      line_focus_enabled_mode, false);
   controller().RequestImageData(ax_node_id);
   page_handler_.FlushForTesting();
   Mock::VerifyAndClearExpectations(distiller_);

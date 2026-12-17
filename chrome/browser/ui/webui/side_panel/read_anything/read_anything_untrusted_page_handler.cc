@@ -282,6 +282,51 @@ EngineInstallationState GetTtsEngineInstallationState(
 }
 #endif
 
+read_anything::mojom::ReadAnythingSettingsPtr GetReadAnythingSettings(
+    const PrefService& prefs) {
+  auto settings = read_anything::mojom::ReadAnythingSettings::New();
+  settings->line_spacing = static_cast<read_anything::mojom::LineSpacing>(
+      prefs.GetInteger(prefs::kAccessibilityReadAnythingLineSpacing));
+  settings->letter_spacing = static_cast<read_anything::mojom::LetterSpacing>(
+      prefs.GetInteger(prefs::kAccessibilityReadAnythingLetterSpacing));
+  settings->color = static_cast<read_anything::mojom::Colors>(
+      prefs.GetInteger(prefs::kAccessibilityReadAnythingColorInfo));
+  settings->granularity =
+      static_cast<read_anything::mojom::HighlightGranularity>(prefs.GetInteger(
+          prefs::kAccessibilityReadAnythingHighlightGranularity));
+  settings->font = prefs.GetString(prefs::kAccessibilityReadAnythingFontName);
+  settings->font_size =
+      prefs.GetDouble(prefs::kAccessibilityReadAnythingFontScale);
+  settings->speech_rate =
+      prefs.GetDouble(prefs::kAccessibilityReadAnythingSpeechRate);
+  settings->links_enabled =
+      prefs.GetBoolean(prefs::kAccessibilityReadAnythingLinksEnabled);
+  settings->images_enabled =
+      prefs.GetBoolean(prefs::kAccessibilityReadAnythingImagesEnabled);
+  const base::DictValue& voices =
+      prefs.GetDict(prefs::kAccessibilityReadAnythingVoiceName);
+  settings->voices.reserve(voices.size());
+  for (const auto [lang, voice] : voices) {
+    if (voice.is_string()) {
+      settings->voices.emplace(lang, voice.GetString());
+    }
+  }
+  const base::ListValue& enabled_languages =
+      prefs.GetList(prefs::kAccessibilityReadAnythingLanguagesEnabled);
+  settings->languages_enabled_in_pref.reserve(enabled_languages.size());
+  for (const base::Value& lang : enabled_languages) {
+    if (lang.is_string()) {
+      settings->languages_enabled_in_pref.push_back(lang.GetString());
+    }
+  }
+  settings->line_focus = static_cast<read_anything::mojom::LineFocus>(
+      prefs.GetInteger(prefs::kAccessibilityReadAnythingLineFocus));
+  settings->last_non_disabled_line_focus =
+      static_cast<read_anything::mojom::LineFocus>(prefs.GetInteger(
+          prefs::kAccessibilityReadAnythingLastNonDisabledLineFocus));
+  return settings;
+}
+
 }  // namespace
 
 void ReadAnythingUntrustedPageHandler::ObserveWebContents(
@@ -772,7 +817,8 @@ void ReadAnythingUntrustedPageHandler::OnSendFeedback() {
     return;
   }
 
-  PrefService* prefs = profile_->GetPrefs();
+  const read_anything::mojom::ReadAnythingSettingsPtr settings =
+      GetReadAnythingSettings(CHECK_DEREF(profile_->GetPrefs()));
   base::DictValue diagnostics =
       base::DictValue()
           .Set("presentation_state",
@@ -780,29 +826,17 @@ void ReadAnythingUntrustedPageHandler::OnSendFeedback() {
                    read_anything_controller_->GetWebUiOwner().value()))
           .Set("distillation_state", std::to_underlying(distillation_state_))
           .Set("is_pdf", accessibility_bridge_.IsPdf())
-          .Set("font_name",
-               prefs->GetString(prefs::kAccessibilityReadAnythingFontName))
-          .Set("font_scale",
-               prefs->GetDouble(prefs::kAccessibilityReadAnythingFontScale))
-          .Set("color_theme",
-               prefs->GetInteger(prefs::kAccessibilityReadAnythingColorInfo))
-          .Set("line_spacing",
-               prefs->GetInteger(prefs::kAccessibilityReadAnythingLineSpacing))
-          .Set(
-              "letter_spacing",
-              prefs->GetInteger(prefs::kAccessibilityReadAnythingLetterSpacing))
-          .Set("links_enabled",
-               prefs->GetBoolean(prefs::kAccessibilityReadAnythingLinksEnabled))
-          .Set(
-              "images_enabled",
-              prefs->GetBoolean(prefs::kAccessibilityReadAnythingImagesEnabled))
-          .Set("line_focus",
-               prefs->GetInteger(prefs::kAccessibilityReadAnythingLineFocus))
-          .Set("speech_rate",
-               prefs->GetDouble(prefs::kAccessibilityReadAnythingSpeechRate))
+          .Set("font_name", settings->font)
+          .Set("font_scale", settings->font_size)
+          .Set("color_theme", std::to_underlying(settings->color))
+          .Set("line_spacing", std::to_underlying(settings->line_spacing))
+          .Set("letter_spacing", std::to_underlying(settings->letter_spacing))
+          .Set("links_enabled", settings->links_enabled)
+          .Set("images_enabled", settings->images_enabled)
+          .Set("line_focus", std::to_underlying(settings->line_focus))
+          .Set("speech_rate", settings->speech_rate)
           .Set("highlight_granularity",
-               prefs->GetInteger(
-                   prefs::kAccessibilityReadAnythingHighlightGranularity));
+               std::to_underlying(settings->granularity));
 #if !BUILDFLAG(IS_CHROMEOS)
   diagnostics.Set("tts_engine_state",
                   std::to_underlying(GetTtsEngineInstallationState(
@@ -1790,64 +1824,27 @@ void ReadAnythingUntrustedPageHandler::LogExtensionState() {
 void ReadAnythingUntrustedPageHandler::LogTextStyle() {
   // This is called when the side panel closes, so retrieving the values from
   // preferences won't happen very often.
-  PrefService* prefs = profile_->GetPrefs();
-  LogFontScale(prefs->GetDouble(prefs::kAccessibilityReadAnythingFontScale));
-  LogFontName(prefs->GetString(prefs::kAccessibilityReadAnythingFontName));
-  read_anything::mojom::Colors color =
-      static_cast<read_anything::mojom::Colors>(
-          prefs->GetInteger(prefs::kAccessibilityReadAnythingColorInfo));
-  base::UmaHistogramEnumeration("Accessibility.ReadAnything.Color", color);
-  read_anything::mojom::LineSpacing line_spacing =
-      static_cast<read_anything::mojom::LineSpacing>(
-          prefs->GetInteger(prefs::kAccessibilityReadAnythingLineSpacing));
+  const read_anything::mojom::ReadAnythingSettingsPtr settings =
+      GetReadAnythingSettings(CHECK_DEREF(profile_->GetPrefs()));
+  LogFontScale(settings->font_size);
+  LogFontName(settings->font);
+  base::UmaHistogramEnumeration("Accessibility.ReadAnything.Color",
+                                settings->color);
   base::UmaHistogramEnumeration("Accessibility.ReadAnything.LineSpacing",
-                                line_spacing);
-  read_anything::mojom::LetterSpacing letter_spacing =
-      static_cast<read_anything::mojom::LetterSpacing>(
-          prefs->GetInteger(prefs::kAccessibilityReadAnythingLetterSpacing));
+                                settings->line_spacing);
   base::UmaHistogramEnumeration("Accessibility.ReadAnything.LetterSpacing",
-                                letter_spacing);
-  base::UmaHistogramBoolean(
-      "Accessibility.ReadAnything.Images",
-      prefs->GetBoolean(prefs::kAccessibilityReadAnythingImagesEnabled));
-  base::UmaHistogramBoolean(
-      "Accessibility.ReadAnything.Links",
-      prefs->GetBoolean(prefs::kAccessibilityReadAnythingLinksEnabled));
-  auto line_focus = static_cast<read_anything::mojom::LineFocus>(
-      prefs->GetInteger(prefs::kAccessibilityReadAnythingLineFocus));
+                                settings->letter_spacing);
+  base::UmaHistogramBoolean("Accessibility.ReadAnything.Images",
+                            settings->images_enabled);
+  base::UmaHistogramBoolean("Accessibility.ReadAnything.Links",
+                            settings->links_enabled);
   base::UmaHistogramEnumeration("Accessibility.ReadAnything.LineFocus",
-                                line_focus);
+                                settings->line_focus);
 }
 
 void ReadAnythingUntrustedPageHandler::RestoreSettingsFromPrefs() {
-  PrefService* prefs = profile_->GetPrefs();
-  base::DictValue voices = base::DictValue();
-  voices = prefs->GetDict(prefs::kAccessibilityReadAnythingVoiceName).Clone();
-  read_anything::mojom::LineFocus line_focus =
-      static_cast<read_anything::mojom::LineFocus>(
-          prefs->GetInteger(prefs::kAccessibilityReadAnythingLineFocus));
-  bool line_focus_enabled = line_focus != read_anything::mojom::LineFocus::kOff;
-  read_anything::mojom::LineFocus last_non_disabled_line_focus =
-      static_cast<read_anything::mojom::LineFocus>(prefs->GetInteger(
-          prefs::kAccessibilityReadAnythingLastNonDisabledLineFocus));
-
   page_->OnSettingsRestoredFromPrefs(
-      static_cast<read_anything::mojom::LineSpacing>(
-          prefs->GetInteger(prefs::kAccessibilityReadAnythingLineSpacing)),
-      static_cast<read_anything::mojom::LetterSpacing>(
-          prefs->GetInteger(prefs::kAccessibilityReadAnythingLetterSpacing)),
-      prefs->GetString(prefs::kAccessibilityReadAnythingFontName),
-      prefs->GetDouble(prefs::kAccessibilityReadAnythingFontScale),
-      prefs->GetBoolean(prefs::kAccessibilityReadAnythingLinksEnabled),
-      prefs->GetBoolean(prefs::kAccessibilityReadAnythingImagesEnabled),
-      static_cast<read_anything::mojom::Colors>(
-          prefs->GetInteger(prefs::kAccessibilityReadAnythingColorInfo)),
-      prefs->GetDouble(prefs::kAccessibilityReadAnythingSpeechRate),
-      std::move(voices),
-      prefs->GetList(prefs::kAccessibilityReadAnythingLanguagesEnabled).Clone(),
-      static_cast<read_anything::mojom::HighlightGranularity>(prefs->GetDouble(
-          prefs::kAccessibilityReadAnythingHighlightGranularity)),
-      last_non_disabled_line_focus, line_focus_enabled);
+      GetReadAnythingSettings(CHECK_DEREF(profile_->GetPrefs())));
 }
 
 void ReadAnythingUntrustedPageHandler::

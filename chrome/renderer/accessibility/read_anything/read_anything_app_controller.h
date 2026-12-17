@@ -15,7 +15,6 @@
 #include "base/functional/callback.h"
 #include "base/scoped_observation.h"
 #include "base/timer/timer.h"
-#include "base/values.h"
 #include "chrome/common/read_anything/read_anything.mojom.h"
 #include "chrome/renderer/accessibility/read_anything/read_aloud_app_model.h"
 #include "chrome/renderer/accessibility/read_anything/read_anything_app_model.h"
@@ -137,19 +136,7 @@ class ReadAnythingAppController
                              ui::AXNodeID node_id,
                              const SkBitmap& image) override;
   void OnSettingsRestoredFromPrefs(
-      read_anything::mojom::LineSpacing line_spacing,
-      read_anything::mojom::LetterSpacing letter_spacing,
-      const std::string& font,
-      double font_size,
-      bool links_enabled,
-      bool images_enabled,
-      read_anything::mojom::Colors color,
-      double speech_rate,
-      base::DictValue voices,
-      base::ListValue languages_enabled_in_pref,
-      read_anything::mojom::HighlightGranularity granularity,
-      read_anything::mojom::LineFocus last_non_disabled_line_focus,
-      bool line_focus_enabled) override;
+      read_anything::mojom::ReadAnythingSettingsPtr settings) override;
   void SetLanguageCode(const std::string& code) override;
   void SetDefaultLanguageCode(const std::string& code) override;
   void ScreenAIServiceReady() override;
@@ -234,7 +221,7 @@ class ReadAnythingAppController
   int DistillationTypeReadability() const;
   bool IsInSelectionMode() const;
   std::string GetStoredVoice() const;
-  std::vector<std::string> GetLanguagesEnabledInPref() const;
+  const std::vector<std::string>& GetLanguagesEnabledInPref() const;
   std::vector<ui::AXNodeID> GetChildren(ui::AXNodeID ax_node_id) const;
   std::string GetHtmlTag(ui::AXNodeID ax_node_id) const;
   std::string GetLanguage(ui::AXNodeID ax_node_id) const;

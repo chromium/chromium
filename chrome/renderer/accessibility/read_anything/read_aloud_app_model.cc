@@ -5,10 +5,12 @@
 #include "chrome/renderer/accessibility/read_anything/read_aloud_app_model.h"
 
 #include <string>
+#include <utility>
+#include <vector>
 
+#include "base/containers/flat_map.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/time/time.h"
-#include "base/values.h"
 
 ReadAloudAppModel::ReadAloudAppModel() {
   // TODO(crbug.com/580978096): Each SingleSampleMetric records its sample when
@@ -21,21 +23,21 @@ ReadAloudAppModel::~ReadAloudAppModel() = default;
 
 void ReadAloudAppModel::OnSettingsRestoredFromPrefs(
     double speech_rate,
-    base::ListValue* languages_enabled_in_pref,
-    base::DictValue* voices,
+    std::vector<std::string> languages_enabled_in_pref,
+    base::flat_map<std::string, std::string> voices,
     read_anything::mojom::HighlightGranularity granularity) {
   speech_rate_ = speech_rate;
-  languages_enabled_in_pref_ = languages_enabled_in_pref->Clone();
-  voices_ = voices->Clone();
+  languages_enabled_in_pref_ = std::move(languages_enabled_in_pref);
+  voices_ = std::move(voices);
   highlight_granularity_ = static_cast<size_t>(granularity);
 }
 
 void ReadAloudAppModel::SetLanguageEnabled(const std::string& lang,
                                            bool enabled) {
   if (enabled) {
-    languages_enabled_in_pref_.Append(lang);
+    languages_enabled_in_pref_.push_back(lang);
   } else {
-    languages_enabled_in_pref_.EraseValue(base::Value(lang));
+    std::erase(languages_enabled_in_pref_, lang);
   }
 }
 

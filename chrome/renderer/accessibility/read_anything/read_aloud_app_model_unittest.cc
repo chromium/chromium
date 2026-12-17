@@ -6,11 +6,14 @@
 
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "base/containers/flat_map.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 class ReadAnythingReadAloudAppModelTest : public testing::Test {
@@ -45,7 +48,7 @@ class ReadAnythingReadAloudAppModelTest : public testing::Test {
     model_->set_speech_rate(speech_rate);
   }
 
-  const base::ListValue& EnabledLanguages() {
+  const std::vector<std::string>& EnabledLanguages() {
     return model_->languages_enabled_in_pref();
   }
 
@@ -53,7 +56,9 @@ class ReadAnythingReadAloudAppModelTest : public testing::Test {
     model_->SetLanguageEnabled(lang, enabled);
   }
 
-  const base::DictValue& Voices() { return model_->voices(); }
+  const base::flat_map<std::string, std::string>& Voices() {
+    return model_->voices();
+  }
 
   void SetVoice(const std::string& voice, const std::string& lang) {
     model_->SetVoice(voice, lang);
@@ -161,6 +166,21 @@ TEST_F(ReadAnythingReadAloudAppModelTest, SetAudioCurrentlyPlaying_LogsDelay) {
       ReadAloudAppModel::kAudioStartTimeFailureHistogramName, 0);
 }
 
+TEST_F(ReadAnythingReadAloudAppModelTest, OnSettingsRestoredFromPrefs) {
+  model().OnSettingsRestoredFromPrefs(
+      /*speech_rate=*/1.5, {"en", "fr"}, {{"en", "Mulan"}, {"fr", "Shang"}},
+      read_anything::mojom::HighlightGranularity::kWord);
+
+  EXPECT_EQ(SpeechRate(), 1.5);
+  EXPECT_THAT(EnabledLanguages(), testing::ElementsAre("en", "fr"));
+  EXPECT_THAT(Voices(),
+              testing::UnorderedElementsAre(testing::Pair("en", "Mulan"),
+                                            testing::Pair("fr", "Shang")));
+  EXPECT_EQ(
+      HighlightGranularity(),
+      std::to_underlying(read_anything::mojom::HighlightGranularity::kWord));
+}
+
 TEST_F(ReadAnythingReadAloudAppModelTest, SpeechPlaying) {
   EXPECT_FALSE(SpeechPlaying());
 
@@ -188,10 +208,11 @@ TEST_F(ReadAnythingReadAloudAppModelTest, EnabledLanguages) {
 
   const std::string enabled_lang = "fr";
   SetLanguageEnabled(enabled_lang, true);
-  EXPECT_TRUE(EnabledLanguages().contains(enabled_lang));
+  EXPECT_THAT(EnabledLanguages(), testing::Contains(enabled_lang));
 
   SetLanguageEnabled(enabled_lang, false);
-  EXPECT_FALSE(EnabledLanguages().contains(enabled_lang));
+  EXPECT_THAT(EnabledLanguages(),
+              testing::Not(testing::Contains(enabled_lang)));
 }
 
 TEST_F(ReadAnythingReadAloudAppModelTest, Voices) {
@@ -203,16 +224,15 @@ TEST_F(ReadAnythingReadAloudAppModelTest, Voices) {
   const char* voice2 = "Shang";
   SetVoice(voice1, lang1);
   SetVoice(voice2, lang2);
-  EXPECT_TRUE(Voices().contains(lang1));
-  EXPECT_TRUE(Voices().contains(lang2));
-  EXPECT_STREQ(Voices().FindString(lang1)->c_str(), voice1);
-  EXPECT_STREQ(Voices().FindString(lang2)->c_str(), voice2);
+  EXPECT_THAT(Voices(),
+              testing::UnorderedElementsAre(testing::Pair(lang1, voice1),
+                                            testing::Pair(lang2, voice2)));
 
   const char* voice3 = "Mushu";
   SetVoice(voice3, lang2);
-  EXPECT_TRUE(Voices().contains(lang1));
-  EXPECT_TRUE(Voices().contains(lang2));
-  EXPECT_STREQ(Voices().FindString(lang2)->c_str(), voice3);
+  EXPECT_THAT(Voices(),
+              testing::UnorderedElementsAre(testing::Pair(lang1, voice1),
+                                            testing::Pair(lang2, voice3)));
 }
 
 TEST_F(ReadAnythingReadAloudAppModelTest, Highlight) {

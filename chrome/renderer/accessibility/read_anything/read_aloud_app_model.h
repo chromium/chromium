@@ -8,10 +8,11 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <vector>
 
+#include "base/containers/flat_map.h"
 #include "base/metrics/single_sample_metrics.h"
 #include "base/time/time.h"
-#include "base/values.h"
 #include "chrome/common/read_anything/read_anything.mojom.h"
 
 class ReadAnythingReadAloudAppModelTest;
@@ -77,13 +78,15 @@ class ReadAloudAppModel {
   void SetAudioCurrentlyPlaying(bool is_playing);
   double speech_rate() const { return speech_rate_; }
   void set_speech_rate(double rate) { speech_rate_ = rate; }
-  const base::ListValue& languages_enabled_in_pref() const {
+  const std::vector<std::string>& languages_enabled_in_pref() const {
     return languages_enabled_in_pref_;
   }
   void SetLanguageEnabled(const std::string& lang, bool enabled);
-  const base::DictValue& voices() const { return voices_; }
+  const base::flat_map<std::string, std::string>& voices() const {
+    return voices_;
+  }
   void SetVoice(const std::string& voice, const std::string& lang) {
-    voices_.Set(lang, voice);
+    voices_[lang] = voice;
   }
   int highlight_granularity() const { return highlight_granularity_; }
   void set_highlight_granularity(int granularity) {
@@ -99,8 +102,8 @@ class ReadAloudAppModel {
   bool IsHighlightOn();
   void OnSettingsRestoredFromPrefs(
       double speech_rate,
-      base::ListValue* languages_enabled_in_pref,
-      base::DictValue* voices,
+      std::vector<std::string> languages_enabled_in_pref,
+      base::flat_map<std::string, std::string> voices,
       read_anything::mojom::HighlightGranularity granularity);
 
   void ResetAndLogSingleSampleMetrics();
@@ -127,11 +130,11 @@ class ReadAloudAppModel {
   double speech_rate_ = 1.0;
 
   // The languages that the user has enabled for reading aloud.
-  base::ListValue languages_enabled_in_pref_;
+  std::vector<std::string> languages_enabled_in_pref_;
 
   // The user's preferred voices. Maps from a language to the last chosen
   // voice for that language.
-  base::DictValue voices_;
+  base::flat_map<std::string, std::string> voices_;
 
   // The current granularity being used for the reading highlight.
   int highlight_granularity_ =

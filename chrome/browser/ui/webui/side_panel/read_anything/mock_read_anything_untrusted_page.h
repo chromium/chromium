@@ -9,7 +9,6 @@
 #include <string>
 #include <vector>
 
-#include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/common/read_anything/read_anything.mojom.h"
 #include "chrome/common/read_anything/read_anything_webui_enums.mojom-shared.h"
@@ -54,19 +53,7 @@ class MockReadAnythingUntrustedPage
   MOCK_METHOD(void, SetDefaultLanguageCode, (const std::string&), (override));
   MOCK_METHOD(void,
               OnSettingsRestoredFromPrefs,
-              (read_anything::mojom::LineSpacing line_spacing,
-               read_anything::mojom::LetterSpacing letter_spacing,
-               const std::string& font,
-               double font_size,
-               bool links_enabled,
-               bool images_enabled,
-               read_anything::mojom::Colors color,
-               double speech_rate,
-               base::DictValue voices,
-               base::ListValue languages_enabled_in_pref,
-               read_anything::mojom::HighlightGranularity granularity,
-               read_anything::mojom::LineFocus last_non_disabled_line_focus,
-               bool line_focus_enabled),
+              (read_anything::mojom::ReadAnythingSettingsPtr settings),
               (override));
   MOCK_METHOD(void, ScreenAIServiceReady, (), (override));
   MOCK_METHOD(void,

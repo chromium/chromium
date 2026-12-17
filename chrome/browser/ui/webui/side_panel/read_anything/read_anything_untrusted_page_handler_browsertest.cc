@@ -680,8 +680,9 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
   double expected_speech_rate = 1.0;
   read_anything::mojom::HighlightGranularity expected_highlight_granularity =
       read_anything::mojom::HighlightGranularity::kDefaultValue;
-  auto expected_line_focus = read_anything::mojom::LineFocus::kDefaultValue;
-  bool expected_line_focus_enabled = false;
+  auto expected_line_focus = read_anything::mojom::LineFocus::kLineStatic;
+  auto expected_last_non_disabled_line_focus =
+      read_anything::mojom::LineFocus::kMediumCursorWindow;
   PrefService* prefs = browser()->GetProfile()->GetPrefs();
   prefs->SetInteger(prefs::kAccessibilityReadAnythingLineSpacing, 3);
   prefs->SetInteger(prefs::kAccessibilityReadAnythingLetterSpacing, 2);
@@ -694,18 +695,35 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
   prefs->SetBoolean(prefs::kAccessibilityReadAnythingImagesEnabled,
                     expected_images_enabled);
   prefs->SetInteger(prefs::kAccessibilityReadAnythingColorInfo, 4);
+  prefs->SetInteger(prefs::kAccessibilityReadAnythingLineFocus,
+                    std::to_underlying(expected_line_focus));
+  prefs->SetInteger(prefs::kAccessibilityReadAnythingLastNonDisabledLineFocus,
+                    std::to_underlying(expected_last_non_disabled_line_focus));
 
+  using Settings = read_anything::mojom::ReadAnythingSettings;
   EXPECT_CALL(
       page_,
-      OnSettingsRestoredFromPrefs(
-          expected_line_spacing, expected_letter_spacing, expected_font_name,
-          expected_font_scale, expected_links_enabled, expected_images_enabled,
-          expected_color, expected_speech_rate, testing::IsEmpty(),
-          testing::IsEmpty(), expected_highlight_granularity,
-          expected_line_focus, expected_line_focus_enabled))
+      OnSettingsRestoredFromPrefs(testing::Pointee(testing::AllOf(
+          testing::Field(&Settings::line_spacing, expected_line_spacing),
+          testing::Field(&Settings::letter_spacing, expected_letter_spacing),
+          testing::Field(&Settings::font, expected_font_name),
+          testing::Field(&Settings::font_size, expected_font_scale),
+          testing::Field(&Settings::links_enabled, expected_links_enabled),
+          testing::Field(&Settings::images_enabled, expected_images_enabled),
+          testing::Field(&Settings::color, expected_color),
+          testing::Field(&Settings::speech_rate, expected_speech_rate),
+          testing::Field(&Settings::voices, testing::IsEmpty()),
+          testing::Field(&Settings::languages_enabled_in_pref,
+                         testing::IsEmpty()),
+          testing::Field(&Settings::granularity,
+                         expected_highlight_granularity),
+          testing::Field(&Settings::line_focus, expected_line_focus),
+          testing::Field(&Settings::last_non_disabled_line_focus,
+                         expected_last_non_disabled_line_focus)))))
       .Times(1);
 
   handler_ = CreateHandler();
+  page_.receiver_.FlushForTesting();
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
@@ -1151,12 +1169,12 @@ IN_PROC_BROWSER_TEST_F(
     ReadAnythingUntrustedPageHandlerTest,
     OnHandlerConstructed_WithReadAloud_SendsStoredReadAloudInfo) {
   // Build the voice and lang info.
-  const char kLang1[] = "en";
-  const char kLang2[] = "fr";
-  const char kLang3[] = "it";
-  const char kVoice1[] = "Rapunzel";
-  const char kVoice2[] = "Eugene";
-  const char kVoice3[] = "Cassandra";
+  static constexpr char kLang1[] = "en";
+  static constexpr char kLang2[] = "fr";
+  static constexpr char kLang3[] = "it";
+  static constexpr char kVoice1[] = "Rapunzel";
+  static constexpr char kVoice2[] = "Eugene";
+  static constexpr char kVoice3[] = "Cassandra";
   base::DictValue voices = base::DictValue()
                                .Set(kLang1, kVoice1)
                                .Set(kLang2, kVoice2)
@@ -1179,24 +1197,24 @@ IN_PROC_BROWSER_TEST_F(
   prefs->SetInteger(prefs::kAccessibilityReadAnythingHighlightGranularity, 1);
 
   // Verify the values passed to the page are correct.
-  EXPECT_CALL(page_, OnSettingsRestoredFromPrefs(
-                         _, _, _, _, _, _, _, expected_speech_rate, _, _,
-                         expected_highlight_granularity, _, _))
-      .Times(1)
-      .WillOnce(testing::WithArgs<8, 9>([&](base::DictValue voices,
-                                            base::ListValue langs) {
-        EXPECT_THAT(voices,
-                    base::test::DictionaryHasValues(base::DictValue()
-                                                        .Set(kLang1, kVoice1)
-                                                        .Set(kLang2, kVoice2)
-                                                        .Set(kLang3, kVoice3)));
-        EXPECT_EQ(3u, langs.size());
-        EXPECT_EQ(langs[0].GetString(), kLang1);
-        EXPECT_EQ(langs[1].GetString(), kLang2);
-        EXPECT_EQ(langs[2].GetString(), kLang3);
-      }));
+  using Settings = read_anything::mojom::ReadAnythingSettings;
+  EXPECT_CALL(
+      page_,
+      OnSettingsRestoredFromPrefs(testing::Pointee(testing::AllOf(
+          testing::Field(&Settings::speech_rate, expected_speech_rate),
+          testing::Field(&Settings::granularity,
+                         expected_highlight_granularity),
+          testing::Field(
+              &Settings::voices,
+              testing::UnorderedElementsAre(testing::Pair(kLang1, kVoice1),
+                                            testing::Pair(kLang2, kVoice2),
+                                            testing::Pair(kLang3, kVoice3))),
+          testing::Field(&Settings::languages_enabled_in_pref,
+                         testing::ElementsAre(kLang1, kLang2, kLang3))))))
+      .Times(1);
 
   handler_ = CreateHandler();
+  page_.receiver_.FlushForTesting();
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
@@ -1210,9 +1228,10 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
                     static_cast<int>(read_anything::mojom::Colors::kDark));
 
   // Re-activating the handler should restore settings.
-  EXPECT_CALL(page_, OnSettingsRestoredFromPrefs(
-                         _, _, _, _, _, _, read_anything::mojom::Colors::kDark,
-                         _, _, _, _, _, _))
+  EXPECT_CALL(page_,
+              OnSettingsRestoredFromPrefs(testing::Pointee(testing::Field(
+                  &read_anything::mojom::ReadAnythingSettings::color,
+                  read_anything::mojom::Colors::kDark))))
       .Times(1);
 
   Activate(true);

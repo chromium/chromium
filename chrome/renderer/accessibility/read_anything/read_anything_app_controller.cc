@@ -17,6 +17,7 @@
 #include "base/check.h"
 #include "base/check_deref.h"
 #include "base/containers/fixed_flat_map.h"
+#include "base/containers/map_util.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -34,6 +35,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/common/read_anything/read_anything.mojom-shared.h"
 #include "chrome/common/read_anything/read_anything_util.h"
@@ -1317,25 +1319,18 @@ void ReadAnythingAppController::LogEmptyState() {
 }
 
 void ReadAnythingAppController::OnSettingsRestoredFromPrefs(
-    read_anything::mojom::LineSpacing line_spacing,
-    read_anything::mojom::LetterSpacing letter_spacing,
-    const std::string& font,
-    double font_size,
-    bool links_enabled,
-    bool images_enabled,
-    read_anything::mojom::Colors color,
-    double speech_rate,
-    base::DictValue voices,
-    base::ListValue languages_enabled_in_pref,
-    read_anything::mojom::HighlightGranularity granularity,
-    read_anything::mojom::LineFocus last_non_disabled_line_focus,
-    bool line_focus_enabled) {
+    read_anything::mojom::ReadAnythingSettingsPtr settings) {
   read_aloud_model_.OnSettingsRestoredFromPrefs(
-      speech_rate, &languages_enabled_in_pref, &voices, granularity);
-  bool needs_redraw_for_links = model_.links_enabled() != links_enabled;
+      settings->speech_rate, std::move(settings->languages_enabled_in_pref),
+      std::move(settings->voices), settings->granularity);
+  bool needs_redraw_for_links =
+      model_.links_enabled() != settings->links_enabled;
   model_.OnSettingsRestoredFromPrefs(
-      line_spacing, letter_spacing, font, font_size, links_enabled,
-      images_enabled, color, last_non_disabled_line_focus, line_focus_enabled);
+      settings->line_spacing, settings->letter_spacing,
+      std::move(settings->font), settings->font_size, settings->links_enabled,
+      settings->images_enabled, settings->color,
+      settings->last_non_disabled_line_focus,
+      settings->line_focus != read_anything::mojom::LineFocus::kOff);
   ExecuteJavaScript("chrome.readingMode.restoreSettingsFromPrefs();");
   // Only redraw if there is an active tree.
   if (needs_redraw_for_links &&
@@ -1650,18 +1645,13 @@ double ReadAnythingAppController::SpeechRate() const {
 
 std::string ReadAnythingAppController::GetStoredVoice() const {
   const std::string* const voice =
-      read_aloud_model_.voices().FindString(model_.base_language_code());
+      base::FindOrNull(read_aloud_model_.voices(), model_.base_language_code());
   return voice ? *voice : std::string();
 }
 
-std::vector<std::string> ReadAnythingAppController::GetLanguagesEnabledInPref()
-    const {
-  std::vector<std::string> languages_enabled_in_pref;
-  for (const base::Value& value :
-       read_aloud_model_.languages_enabled_in_pref()) {
-    languages_enabled_in_pref.push_back(value.GetString());
-  }
-  return languages_enabled_in_pref;
+const std::vector<std::string>&
+ReadAnythingAppController::GetLanguagesEnabledInPref() const {
+  return read_aloud_model_.languages_enabled_in_pref();
 }
 
 int ReadAnythingAppController::HighlightGranularity() const {
