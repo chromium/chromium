@@ -190,10 +190,7 @@ class PLATFORM_EXPORT DisplayItem {
       HashKey() = default;
       explicit HashKey(const DisplayItem::Id& id)
           : client_id(id.client_id), type(id.type), fragment(id.fragment) {}
-      bool operator==(const HashKey& other) const {
-        return client_id == other.client_id && type == other.type &&
-               fragment == other.fragment;
-      }
+      bool operator==(const HashKey& other) const = default;
 
       DisplayItemClientId client_id = kInvalidDisplayItemClientId;
       DisplayItem::Type type = kUninitializedType;
@@ -201,6 +198,8 @@ class PLATFORM_EXPORT DisplayItem {
     };
 
     HashKey AsHashKey() const { return HashKey(*this); }
+
+    friend bool operator==(const Id&, const Id&) = default;
   };
 
   Id GetId() const { return Id(client_id_, GetType(), fragment_); }
@@ -342,11 +341,6 @@ class PLATFORM_EXPORT DisplayItem {
   // For DrawingDisplayItem to save memory.
   mutable uint8_t opaqueness_ : 2;
 };
-
-inline bool operator==(const DisplayItem::Id& a, const DisplayItem::Id& b) {
-  return a.client_id == b.client_id && a.type == b.type &&
-         a.fragment == b.fragment;
-}
 
 PLATFORM_EXPORT std::ostream& operator<<(std::ostream&, DisplayItem::Type);
 // These are mainly for DCHECK and unit tests. They don't output debug names of

@@ -106,12 +106,7 @@ struct ShapeCacheKey {
     return hash;
   }
 
-  bool operator==(const ShapeCacheKey& other) const {
-    return text_ == other.text_ && start_offset_ == other.start_offset_ &&
-           end_offset_ == other.end_offset_ && locale_ == other.locale_ &&
-           font_features_ == other.font_features_ &&
-           direction_ == other.direction_;
-  }
+  bool operator==(const ShapeCacheKey& other) const = default;
 
   const String& GetText() const { return text_; }
 

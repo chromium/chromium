@@ -382,15 +382,7 @@ class PLATFORM_EXPORT Color {
   static const Color kLightGray;
   static const Color kTransparent;
 
-  inline bool operator==(const Color& other) const {
-    return color_space_ == other.color_space_ &&
-           param0_is_none_ == other.param0_is_none_ &&
-           param1_is_none_ == other.param1_is_none_ &&
-           param2_is_none_ == other.param2_is_none_ &&
-           alpha_is_none_ == other.alpha_is_none_ && param0_ == other.param0_ &&
-           param1_ == other.param1_ && param2_ == other.param2_ &&
-           alpha_ == other.alpha_;
-  }
+  bool operator==(const Color& other) const = default;
 
   uint32_t GetHash() const;
 

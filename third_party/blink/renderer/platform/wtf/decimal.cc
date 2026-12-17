@@ -251,10 +251,8 @@ Decimal::EncodedData::EncodedData(Sign sign, int exponent, uint64_t coefficient)
   exponent_ = static_cast<int16_t>(exponent);
 }
 
-bool Decimal::EncodedData::operator==(const EncodedData& another) const {
-  return sign_ == another.sign_ && format_class_ == another.format_class_ &&
-         exponent_ == another.exponent_ && coefficient_ == another.coefficient_;
-}
+bool Decimal::EncodedData::operator==(const EncodedData& another) const =
+    default;
 
 Decimal::Decimal(int32_t i32)
     : data_(i32 < 0 ? kNegative : kPositive,

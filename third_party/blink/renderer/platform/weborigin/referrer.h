@@ -53,11 +53,9 @@ struct PLATFORM_EXPORT Referrer {
 
   AtomicString referrer;
   network::mojom::ReferrerPolicy referrer_policy;
-};
 
-inline bool operator==(const Referrer& a, const Referrer& b) {
-  return a.referrer == b.referrer && a.referrer_policy == b.referrer_policy;
-}
+  friend bool operator==(const Referrer&, const Referrer&) = default;
+};
 
 }  // namespace blink
 

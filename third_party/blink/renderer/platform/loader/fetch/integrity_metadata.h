@@ -28,10 +28,7 @@ struct PLATFORM_EXPORT IntegrityMetadataSet {
 
   void Insert(IntegrityMetadata pair);
 
-  bool operator==(const IntegrityMetadataSet& other) const {
-    return this->hashes == other.hashes &&
-           this->public_keys == other.public_keys;
-  }
+  bool operator==(const IntegrityMetadataSet& other) const = default;
 };
 
 enum class ResourceIntegrityDisposition : uint8_t {

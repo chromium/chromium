@@ -71,7 +71,7 @@ class PLATFORM_EXPORT FontSelectionValue {
   constexpr FontSelectionValue operator*(const FontSelectionValue& other) const;
   constexpr FontSelectionValue operator/(const FontSelectionValue& other) const;
   constexpr FontSelectionValue operator-() const;
-  constexpr bool operator==(const FontSelectionValue& other) const;
+  constexpr bool operator==(const FontSelectionValue& other) const = default;
   constexpr bool operator<(const FontSelectionValue& other) const;
   constexpr bool operator<=(const FontSelectionValue& other) const;
   constexpr bool operator>(const FontSelectionValue& other) const;
@@ -130,11 +130,6 @@ inline constexpr FontSelectionValue FontSelectionValue::operator/(
 
 inline constexpr FontSelectionValue FontSelectionValue::operator-() const {
   return FontSelectionValue(-backing_, RawTag::RawTag);
-}
-
-inline constexpr bool FontSelectionValue::operator==(
-    const FontSelectionValue& other) const {
-  return backing_ == other.backing_;
 }
 
 inline constexpr bool FontSelectionValue::operator<(
@@ -302,10 +297,7 @@ struct PLATFORM_EXPORT FontSelectionRequest {
 
   uint32_t GetHash() const;
 
-  bool operator==(const FontSelectionRequest& other) const {
-    return weight == other.weight && width == other.width &&
-           slope == other.slope;
-  }
+  bool operator==(const FontSelectionRequest& other) const = default;
 
   String ToString() const;
 
@@ -327,9 +319,7 @@ struct FontSelectionRequestKey {
 
   bool IsHashTableDeletedValue() const { return isDeletedValue; }
 
-  bool operator==(const FontSelectionRequestKey& other) const {
-    return request == other.request && isDeletedValue == other.isDeletedValue;
-  }
+  bool operator==(const FontSelectionRequestKey& other) const = default;
 
   FontSelectionRequest request;
   bool isDeletedValue{false};
@@ -364,11 +354,7 @@ struct FontSelectionCapabilities {
            !is_deleted_value_;
   }
 
-  bool operator==(const FontSelectionCapabilities& other) const {
-    return width == other.width && slope == other.slope &&
-           weight == other.weight &&
-           is_deleted_value_ == other.is_deleted_value_;
-  }
+  bool operator==(const FontSelectionCapabilities& other) const = default;
 
   FontSelectionRange width{kFontSelectionZeroValue, kFontSelectionZeroValue};
   FontSelectionRange slope{kFontSelectionZeroValue, kFontSelectionZeroValue};

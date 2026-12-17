@@ -131,9 +131,8 @@ class PLATFORM_EXPORT FrameOrWorkerScheduler {
       }
     }
     void Clear() { details_list.clear(); }
-    bool operator==(const BFCacheBlockingFeatureAndLocations& other) const {
-      return details_list == other.details_list;
-    }
+    bool operator==(const BFCacheBlockingFeatureAndLocations& other) const =
+        default;
 
     Vector<FeatureAndJSLocationBlockingBFCache> details_list;
   };

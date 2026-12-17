@@ -46,9 +46,7 @@ struct PLATFORM_EXPORT UnicodeRange final {
     return from_ < other.from_;
   }
   bool operator<(UChar32 c) const { return to_ < c; }
-  bool operator==(const UnicodeRange& other) const {
-    return other.from_ == from_ && other.to_ == to_;
-  }
+  bool operator==(const UnicodeRange& other) const = default;
 
  private:
   UChar32 from_;

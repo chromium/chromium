@@ -16,9 +16,7 @@ struct PLATFORM_EXPORT TouchActionRect {
   gfx::Rect rect;
   TouchAction allowed_touch_action = TouchAction::kNone;
 
-  bool operator==(const TouchActionRect& rhs) const {
-    return rect == rhs.rect && allowed_touch_action == rhs.allowed_touch_action;
-  }
+  bool operator==(const TouchActionRect& rhs) const = default;
 
   String ToString() const;
 };

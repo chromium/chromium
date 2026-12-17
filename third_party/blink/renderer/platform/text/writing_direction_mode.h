@@ -80,10 +80,7 @@ class PLATFORM_EXPORT WritingDirectionMode {
   LogicalDirection Left() const;
   LogicalDirection Bottom() const;
 
-  bool operator==(const WritingDirectionMode& other) const {
-    return writing_mode_ == other.writing_mode_ &&
-           direction_ == other.direction_;
-  }
+  bool operator==(const WritingDirectionMode& other) const = default;
 
  private:
   WritingMode writing_mode_;

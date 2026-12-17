@@ -84,9 +84,7 @@ class PLATFORM_EXPORT BidiParagraph {
     wtf_size_t Length() const { return end - start; }
     TextDirection Direction() const { return DirectionFromLevel(level); }
 
-    bool operator==(const Run& other) const {
-      return start == other.start && end == other.end && level == other.level;
-    }
+    bool operator==(const Run& other) const = default;
 
     wtf_size_t start;
     wtf_size_t end;

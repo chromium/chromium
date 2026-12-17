@@ -60,9 +60,7 @@ class BloomFilter {
   void Merge(const BloomFilter<kKeyBits>& other);
 
   friend bool operator==(const BloomFilter<kKeyBits>& a,
-                         const BloomFilter<kKeyBits>& b) {
-    return a.bit_array_ == b.bit_array_;
-  }
+                         const BloomFilter<kKeyBits>& b) = default;
 
   base::span<uint32_t> GetRawData() { return base::span(bit_array_); }
 

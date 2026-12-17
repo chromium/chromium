@@ -359,9 +359,7 @@ WebRtcVideoFrameAdapter::ScaledBufferSize::ScaledBufferSize(
       natural_size(std::move(natural_size)) {}
 
 bool WebRtcVideoFrameAdapter::ScaledBufferSize::operator==(
-    const ScaledBufferSize& rhs) const {
-  return visible_rect == rhs.visible_rect && natural_size == rhs.natural_size;
-}
+    const ScaledBufferSize& rhs) const = default;
 
 WebRtcVideoFrameAdapter::ScaledBufferSize
 WebRtcVideoFrameAdapter::ScaledBufferSize::CropAndScale(

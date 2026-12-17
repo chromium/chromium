@@ -43,9 +43,7 @@ struct LengthPoint {
 
   LengthPoint(const Length& x, const Length& y) : x_(x), y_(y) {}
 
-  bool operator==(const LengthPoint& o) const {
-    return x_ == o.x_ && y_ == o.y_;
-  }
+  bool operator==(const LengthPoint& o) const = default;
 
   void SetX(const Length& x) { x_ = x; }
   const Length& X() const { return x_; }

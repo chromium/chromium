@@ -56,9 +56,7 @@ class OrdinalNumber final {
   int ZeroBasedInt() const { return zero_based_value_; }
   int OneBasedInt() const { return zero_based_value_ + 1; }
 
-  bool operator==(OrdinalNumber other) const {
-    return zero_based_value_ == other.zero_based_value_;
-  }
+  bool operator==(const OrdinalNumber& other) const = default;
 
   static OrdinalNumber First() { return OrdinalNumber(0); }
   static OrdinalNumber BeforeFirst() { return OrdinalNumber(-1); }
@@ -81,9 +79,7 @@ class TextPosition final {
   // Use MinimumPosition() instead.
   TextPosition() = delete;
 
-  bool operator==(const TextPosition& other) const {
-    return line_ == other.line_ && column_ == other.column_;
-  }
+  bool operator==(const TextPosition& other) const = default;
   WTF_EXPORT OrdinalNumber ToOffset(const Vector<wtf_size_t>& line_endings);
 
   // A 'minimum' value of position, used as a default value.

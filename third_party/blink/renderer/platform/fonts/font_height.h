@@ -29,9 +29,7 @@ struct PLATFORM_EXPORT FontHeight {
 
   LayoutUnit LineHeight() const { return ascent + descent; }
 
-  bool operator==(const FontHeight& other) const {
-    return ascent == other.ascent && descent == other.descent;
-  }
+  bool operator==(const FontHeight& other) const = default;
 
   // True if `other`'s ascent and descent are both equal to or less than `this`.
   bool Contains(const FontHeight& other) const {

@@ -67,8 +67,10 @@ class WTF_EXPORT AtomicStringTable final {
 
     bool IsNull() const { return ptr_value_ == 0; }
 
+    friend bool operator==(const WeakResult& lhs,
+                           const WeakResult& rhs) = default;
+
    private:
-    friend bool operator==(const WeakResult& lhs, const WeakResult& rhs);
     friend bool operator==(const StringImpl* lhs, const WeakResult& rhs);
 
     // Contains the pointer a string in a non-deferenceable form. Do NOT cast
@@ -120,11 +122,6 @@ class WTF_EXPORT AtomicStringTable final {
   HashSet<StringImpl*> table_ GUARDED_BY(lock_);
   static_assert(HashTraits<StringImpl*>::x == 10);
 };
-
-inline bool operator==(const AtomicStringTable::WeakResult& lhs,
-                       const AtomicStringTable::WeakResult& rhs) {
-  return lhs.ptr_value_ == rhs.ptr_value_;
-}
 
 inline bool operator==(const AtomicStringTable::WeakResult& lhs,
                        const StringImpl* rhs) {

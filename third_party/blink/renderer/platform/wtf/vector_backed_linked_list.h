@@ -411,9 +411,7 @@ class VectorBackedLinkedListIterator {
     return copy;
   }
 
-  bool operator==(const VectorBackedLinkedListIterator& other) const {
-    return iterator_ == other.iterator_;
-  }
+  bool operator==(const VectorBackedLinkedListIterator& other) const = default;
 
   operator const_iterator() const { return iterator_; }
 
@@ -566,9 +564,8 @@ class VectorBackedLinkedListReverseIterator {
     return copy;
   }
 
-  bool operator==(const VectorBackedLinkedListReverseIterator& other) const {
-    return iterator_ == other.iterator_;
-  }
+  bool operator==(const VectorBackedLinkedListReverseIterator& other) const =
+      default;
 
   operator const_reverse_iterator() const { return iterator_; }
 

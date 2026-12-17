@@ -30,11 +30,9 @@ struct TabSize {
 
   float float_value_;
   uint32_t is_spaces_ : 1;
-};
 
-inline bool operator==(const TabSize& a, const TabSize& b) {
-  return (a.float_value_ == b.float_value_) && (a.is_spaces_ == b.is_spaces_);
-}
+  friend bool operator==(const TabSize&, const TabSize&) = default;
+};
 
 }  // namespace blink
 

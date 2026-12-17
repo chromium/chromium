@@ -20,9 +20,7 @@ struct PreloadKey final {
   PreloadKey(const KURL& url, ResourceType type)
       : url(RemoveFragmentFromUrl(url)), type(type) {}
 
-  bool operator==(const PreloadKey& x) const {
-    return url == x.url && type == x.type;
-  }
+  bool operator==(const PreloadKey& x) const = default;
 
   static KURL RemoveFragmentFromUrl(const KURL& src) {
     if (!src.HasFragmentIdentifier())

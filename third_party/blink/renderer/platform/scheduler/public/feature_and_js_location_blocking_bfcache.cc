@@ -39,10 +39,6 @@ FeatureAndJSLocationBlockingBFCache::~FeatureAndJSLocationBlockingBFCache() =
     default;
 
 bool FeatureAndJSLocationBlockingBFCache::operator==(
-    const FeatureAndJSLocationBlockingBFCache& other) const {
-  return (feature_ == other.feature_ && url_ == other.url_ &&
-          function_ == other.function_ && line_number_ == other.line_number_ &&
-          column_number_ == other.column_number_);
-}
+    const FeatureAndJSLocationBlockingBFCache& other) const = default;
 
 }  // namespace blink

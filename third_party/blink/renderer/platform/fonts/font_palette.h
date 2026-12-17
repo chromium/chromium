@@ -34,9 +34,7 @@ class PLATFORM_EXPORT FontPalette : public RefCounted<FontPalette> {
     uint16_t index;
     Color color;
 
-    bool operator==(const FontPaletteOverride& other) const {
-      return index == other.index && color == other.color;
-    }
+    bool operator==(const FontPaletteOverride& other) const = default;
     DISALLOW_NEW();
   };
 
@@ -52,9 +50,7 @@ class PLATFORM_EXPORT FontPalette : public RefCounted<FontPalette> {
     int index;
 
     bool HasValue() { return type != kNoBasePalette; }
-    bool operator==(const BasePaletteValue& other) const {
-      return type == other.type && index == other.index;
-    }
+    bool operator==(const BasePaletteValue& other) const = default;
     DISALLOW_NEW();
   };
 

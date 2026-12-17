@@ -80,18 +80,7 @@ struct PLATFORM_EXPORT TrackedElementSubRect {
   std::optional<LocalFrameToken> parent_frame_token;
 
   // Comparison operators for use with WTF::HashSet and other containers.
-  bool operator==(const TrackedElementSubRect& other) const {
-    return id == other.id &&
-           should_add_to_compositor_frame_metadata ==
-               other.should_add_to_compositor_frame_metadata &&
-           should_exclude_fixed_and_sticky_occlusions ==
-               other.should_exclude_fixed_and_sticky_occlusions &&
-           sub_rect == other.sub_rect && frame_token == other.frame_token &&
-           parent_frame_token == other.parent_frame_token;
-  }
-  bool operator!=(const TrackedElementSubRect& other) const {
-    return !(*this == other);
-  }
+  bool operator==(const TrackedElementSubRect& other) const = default;
 
   gfx::Rect GetEffectiveBounds(const gfx::Rect& element_paint_rect) const;
 };

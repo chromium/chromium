@@ -41,9 +41,7 @@ class FontTagValuePair {
            (tag_ & 0xff00) >= 0x2000 && (tag_ & 0xff) < 0x7f &&
            (tag_ & 0xff) >= 0x20);
   }
-  bool operator==(const FontTagValuePair& other) const {
-    return tag_ == other.tag_ && value_ == other.value_;
-  }
+  bool operator==(const FontTagValuePair& other) const = default;
   bool operator<(const FontTagValuePair& other) const {
     return tag_ < other.tag_;
   }
@@ -67,9 +65,7 @@ class FontSettings {
   wtf_size_t size() const { return list_.size(); }
   const T& operator[](wtf_size_t index) const { return list_[index]; }
   const T& at(wtf_size_t index) const { return list_.at(index); }
-  bool operator==(const FontSettings& other) const {
-    return list_ == other.list_;
-  }
+  bool operator==(const FontSettings& other) const = default;
   String ToString() const {
     StringBuilder builder;
     wtf_size_t num_features = size();

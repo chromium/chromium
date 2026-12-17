@@ -62,13 +62,10 @@ struct DecoderCacheKey {
         size_(SkISize::Make(0, 0)),
         alpha_option_(static_cast<blink::ImageDecoder::AlphaOption>(0)),
         client_id_(cc::PaintImage::kDefaultGeneratorClientId) {}
-};
 
-static inline bool operator==(const DecoderCacheKey& a,
-                              const DecoderCacheKey& b) {
-  return a.gen_ == b.gen_ && a.size_ == b.size_ &&
-         a.alpha_option_ == b.alpha_option_ && a.client_id_ == b.client_id_;
-}
+  friend bool operator==(const DecoderCacheKey&,
+                         const DecoderCacheKey&) = default;
+};
 
 // Base class for all cache entries.
 class CacheEntry : public DoublyLinkedListNode<CacheEntry> {

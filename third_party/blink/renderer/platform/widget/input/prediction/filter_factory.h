@@ -30,10 +30,7 @@ enum class FilterType {
 // Structure used as key in the unordered_map to store different filter params
 // in function of a trio {Filter, Predictor, Feature}
 struct FilterParamMapKey {
-  bool operator==(const FilterParamMapKey& other) const {
-    return filter_type == other.filter_type &&
-           predictor_type == other.predictor_type;
-  }
+  bool operator==(const FilterParamMapKey& other) const = default;
   input_prediction::FilterType filter_type;
   input_prediction::PredictorType predictor_type;
 };

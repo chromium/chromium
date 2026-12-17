@@ -60,14 +60,12 @@ class WTF_EXPORT TextEncoding final {
 
   bool IsNonByteBasedEncoding() const;
 
+  friend bool operator==(const TextEncoding&, const TextEncoding&) = default;
+
  private:
   // A canonical encoding name, or a null AtomicString.
   AtomicString name_;
 };
-
-inline bool operator==(const TextEncoding& a, const TextEncoding& b) {
-  return a.GetName() == b.GetName();
-}
 
 WTF_EXPORT const TextEncoding& AsciiEncoding();
 WTF_EXPORT const TextEncoding& Latin1Encoding();

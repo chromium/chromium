@@ -84,9 +84,7 @@ Path& Path::operator=(const SkPath& other) {
   return *this;
 }
 
-bool Path::operator==(const Path& other) const {
-  return path_ == other.path_;
-}
+bool Path::operator==(const Path& other) const = default;
 
 bool Path::Contains(const gfx::PointF& point) const {
   if (!std::isfinite(point.x()) || !std::isfinite(point.y())) {

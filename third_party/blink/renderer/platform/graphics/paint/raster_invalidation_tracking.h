@@ -34,14 +34,10 @@ struct RasterInvalidationInfo {
   // raster invalidations to cc raster invalidations.
   gfx::Rect rect;
   PaintInvalidationReason reason = PaintInvalidationReason::kLayout;
-};
 
-inline bool operator==(const RasterInvalidationInfo& a,
-                       const RasterInvalidationInfo& b) {
-  return a.client_id == b.client_id &&
-         a.client_debug_name == b.client_debug_name && a.rect == b.rect &&
-         a.reason == b.reason;
-}
+  friend bool operator==(const RasterInvalidationInfo&,
+                         const RasterInvalidationInfo&) = default;
+};
 
 inline std::ostream& operator<<(std::ostream& os,
                                 const RasterInvalidationInfo& info) {

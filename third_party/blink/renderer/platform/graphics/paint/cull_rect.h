@@ -68,6 +68,8 @@ class PLATFORM_EXPORT CullRect {
 
   String ToString() const { return String(rect_.ToString()); }
 
+  friend bool operator==(const CullRect&, const CullRect&) = default;
+
  private:
   friend class CullRectTest;
 
@@ -92,10 +94,6 @@ class PLATFORM_EXPORT CullRect {
 
   gfx::Rect rect_;
 };
-
-inline bool operator==(const CullRect& a, const CullRect& b) {
-  return a.Rect() == b.Rect();
-}
 
 inline std::ostream& operator<<(std::ostream& os, const CullRect& cull_rect) {
   return os << cull_rect.ToString();

@@ -67,9 +67,7 @@ class PLATFORM_EXPORT ImageOrientation final {
   // right-handed coordinate system.
   AffineTransform TransformToDefault(const gfx::SizeF& drawn_size) const;
 
-  inline bool operator==(const ImageOrientation& other) const {
-    return other.orientation_ == orientation_;
-  }
+  bool operator==(const ImageOrientation& other) const = default;
 
   ImageOrientationEnum Orientation() const { return orientation_; }
 

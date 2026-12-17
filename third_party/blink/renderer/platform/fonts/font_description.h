@@ -165,10 +165,7 @@ class PLATFORM_EXPORT FontDescription {
     uint32_t historical : 2;
     uint32_t contextual : 2;
 
-    bool operator==(const VariantLigatures& other) const {
-      return common == other.common && discretionary == other.discretionary
-        && historical == other.historical && contextual == other.contextual;
-    }
+    bool operator==(const VariantLigatures& other) const = default;
   };
 
   struct Size {

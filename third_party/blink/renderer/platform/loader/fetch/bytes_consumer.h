@@ -54,7 +54,7 @@ class PLATFORM_EXPORT BytesConsumer : public GarbageCollected<BytesConsumer> {
     Error() {}
     explicit Error(const String& message) : message_(message) {}
     const String& Message() const { return message_; }
-    bool operator==(const Error& e) const { return e.message_ == message_; }
+    bool operator==(const Error& e) const = default;
 
    private:
     String message_;

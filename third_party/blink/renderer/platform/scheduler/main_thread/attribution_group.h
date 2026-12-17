@@ -25,10 +25,7 @@ struct AttributionGroup {
 
   bool IsHashTableDeletedValue() const { return is_deleted_value; }
 
-  bool operator==(const AttributionGroup& other) const {
-    return attribution == other.attribution &&
-           is_deleted_value == other.is_deleted_value;
-  }
+  bool operator==(const AttributionGroup& other) const = default;
 
   WebInputEventAttribution attribution = {};
   bool is_deleted_value = false;
