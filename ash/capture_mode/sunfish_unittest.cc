@@ -76,15 +76,14 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "chromeos/ash/components/policy/device_local_account/device_local_account_type.h"
 #include "chromeos/ash/components/specialized_features/feature_access_checker.h"
 #include "components/account_id/account_id.h"
-#include "components/account_id/account_id_literal.h"
 #include "components/manta/manta_status.h"
 #include "components/manta/proto/scanner.pb.h"
 #include "components/manta/scanner_provider.h"
-#include "components/session_manager/core/session_manager.h"
-#include "components/user_manager/test_helper.h"
 #include "components/user_manager/user_manager.h"
+#include "components/user_manager/user_names.h"
 #include "disclaimer_view.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "testing/gmock/include/gmock/gmock-matchers.h"
@@ -119,15 +118,6 @@ using chromeos::AppType;
 
 namespace {
 
-// Matches AshTestHelper's own default SimulateUserLogin() account, so
-// SessionController and session_manager::SessionManager agree on who's
-// logged in. A Gaia-typed AccountId is required: AccountId::GetAccountIdKey(),
-// used when persisting the user, NOTREACHEs for an email-only,
-// AccountType::UNKNOWN id.
-constexpr auto kDefaultAccountId =
-    AccountId::Literal::FromUserEmailGaiaId("user0@tray",
-                                            GaiaId::Literal("fake-gaia-id"));
-
 using ::base::test::InvokeFuture;
 using ::base::test::RunOnceCallback;
 using ::specialized_features::FeatureAccessFailure;
@@ -158,6 +148,34 @@ constexpr base::TimeDelta kImageSearchRequestStartDelay = base::Seconds(1);
 // The length of an edge for a small capture region where the capture label
 // button cannot fit inside.
 constexpr int kSmallRegionEdgeLength = 20;
+
+// The account the nudge test signs in for `user_type`. Guest and
+// device-local users have account ids of their own shape, and
+// registering them rejects anything else.
+AccountId NudgeTestAccountId(user_manager::UserType user_type) {
+  switch (user_type) {
+    case user_manager::UserType::kRegular:
+      return AccountId::FromUserEmailGaiaId("regular@test",
+                                            GaiaId("regular-gaia-id"));
+    case user_manager::UserType::kChild:
+      return AccountId::FromUserEmailGaiaId("child@test",
+                                            GaiaId("child-gaia-id"));
+    case user_manager::UserType::kGuest:
+      return user_manager::GuestAccountId();
+    case user_manager::UserType::kPublicAccount:
+      return AccountId::FromUserEmail(policy::GenerateDeviceLocalAccountUserId(
+          "test-public-session",
+          policy::DeviceLocalAccountType::kPublicSession));
+    case user_manager::UserType::kKioskChromeApp:
+      return AccountId::FromUserEmail(policy::GenerateDeviceLocalAccountUserId(
+          "test-kiosk-app", policy::DeviceLocalAccountType::kKioskApp));
+    case user_manager::UserType::kKioskWebApp:
+      return AccountId::FromUserEmail(policy::GenerateDeviceLocalAccountUserId(
+          "test-web-kiosk-app", policy::DeviceLocalAccountType::kWebKioskApp));
+    default:
+      NOTREACHED() << "Unhandled user type";
+  }
+}
 
 // Waits until an image has been captured for `expected_capture_type`. The
 // callback the test API takes is a OnceCallback that the controller consumes
@@ -251,39 +269,15 @@ class SunfishTestBase : public AshTestBase {
   ~SunfishTestBase() override = default;
 
   // AshTestBase:
-  void SetUpInitParams(AshTestHelper::InitParams& init_params) override {
-    AshTestBase::SetUpInitParams(init_params);
-    // TODO(crbug.com/473653626): Migrate to AshTestHelper::LogIn(). SetUp()
-    // registers the default user to UserManager by itself.
-    init_params.use_legacy_login = true;
-  }
-
   void SetUp() override {
     base::CommandLine::ForCurrentProcess()->AppendSwitch(
         switches::kAshDebugShortcuts);
     AshTestBase::SetUp();
 
-    // CaptureModeController::OnImageCapturedForSearch() reads
-    // session_manager::SessionManager::Get()->GetActiveSession() to look up
-    // the account a Lens search should be made for (see
-    // TODO(crbug.com/546860700) at that call site). AshTestHelper constructs
-    // the UserManager/SessionManager pair, but nothing registers a user or
-    // starts a session: its SimulateUserLogin() only drives ash's
-    // SessionController, and the ash::test::TestUserSessionManager it owns is
-    // private, so its AddRegularUser()/LogIn() aren't reachable from here. Do
-    // both directly.
-    user_manager::User* user =
-        user_manager::TestHelper(user_manager::UserManager::Get())
-            .AddRegularUser(kDefaultAccountId);
-    CHECK(user);
-    session_manager::SessionManager::Get()->CreateSession(
-        kDefaultAccountId,
-        user_manager::TestHelper::GetFakeUsernameHash(kDefaultAccountId),
-        /*new_user=*/false, /*has_active_session=*/true);
-
     AckScannerDisclaimer(ScannerEntryPoint::kSmartActionsButton);
     AckScannerDisclaimer(ScannerEntryPoint::kSunfishSession);
   }
+
   void TearDown() override {
     // Clear the clipboard in case text was saved during a test.
     ui::Clipboard::GetForCurrentThread()->Clear(
@@ -2966,36 +2960,58 @@ TEST_F(SunfishTest, NudgeBehaviorWhenSelectingRegion) {
             session->current_root());
 }
 
-TEST_F(SunfishTest, NudgeDoesNotShowForAllUserTypes) {
-  struct {
-    std::string trace;
-    user_manager::UserType user_type;
-    bool can_see_nudge;
-  } kUserTypeTestCases[] = {
-      {"regular user", user_manager::UserType::kRegular, true},
-      {"child", user_manager::UserType::kChild, true},
-      {"guest", user_manager::UserType::kGuest, false},
-      {"public account", user_manager::UserType::kPublicAccount, false},
-      {"kiosk app", user_manager::UserType::kKioskChromeApp, false},
-      {"web kiosk app", user_manager::UserType::kKioskWebApp, false},
-  };
-
-  for (const auto& test_case : kUserTypeTestCases) {
-    SCOPED_TRACE(test_case.trace);
-    ClearLogin();
-    SimulateUserLogin(
-        {.account_id = AccountId::FromUserEmail("example@gmail.com"),
-         .user_type = test_case.user_type});
-
-    auto* controller = StartCaptureSession(CaptureModeSource::kRegion,
-                                           CaptureModeType::kImage);
-    ASSERT_EQ(test_case.can_see_nudge, controller->CanShowSunfishRegionNudge());
-
-    auto* nudge_controller = GetUserNudgeController();
-    ASSERT_EQ(test_case.can_see_nudge, !!nudge_controller);
-
-    controller->Stop();
+// Signs one user of the parameterised type in instead of SunfishTestBase's
+// regular user. One type per test instance, because UserSessionTestEnvironment
+// takes new users only before the first sign-in, so a single test cannot sign
+// six of them in one after another.
+class SunfishNudgeUserTypeTest
+    : public SunfishTestBase,
+      public testing::WithParamInterface<user_manager::UserType> {
+ public:
+  // SunfishTestBase:
+  void SetUpInitParams(AshTestHelper::InitParams& init_params) override {
+    init_params.users.clear();
+    init_params.users.push_back({.account_id = NudgeTestAccountId(GetParam()),
+                                 .user_type = GetParam()});
   }
+};
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    SunfishNudgeUserTypeTest,
+    testing::Values(user_manager::UserType::kRegular,
+                    user_manager::UserType::kChild,
+                    user_manager::UserType::kGuest,
+                    user_manager::UserType::kPublicAccount,
+                    user_manager::UserType::kKioskChromeApp,
+                    user_manager::UserType::kKioskWebApp),
+    [](const testing::TestParamInfo<user_manager::UserType>& info) {
+      switch (info.param) {
+        case user_manager::UserType::kRegular:
+          return "RegularUser";
+        case user_manager::UserType::kChild:
+          return "Child";
+        case user_manager::UserType::kGuest:
+          return "Guest";
+        case user_manager::UserType::kPublicAccount:
+          return "PublicAccount";
+        case user_manager::UserType::kKioskChromeApp:
+          return "KioskApp";
+        case user_manager::UserType::kKioskWebApp:
+          return "WebKioskApp";
+        default:
+          NOTREACHED() << "Unhandled user type";
+      }
+    });
+
+TEST_P(SunfishNudgeUserTypeTest, NudgeOnlyShowsForRegularAndChildUsers) {
+  const bool can_see_nudge = GetParam() == user_manager::UserType::kRegular ||
+                             GetParam() == user_manager::UserType::kChild;
+
+  auto* controller =
+      StartCaptureSession(CaptureModeSource::kRegion, CaptureModeType::kImage);
+  ASSERT_EQ(can_see_nudge, controller->CanShowSunfishRegionNudge());
+  EXPECT_EQ(can_see_nudge, !!GetUserNudgeController());
 }
 
 using SunfishMultiDisplayTest = SunfishTest;

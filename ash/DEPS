@@ -218,12 +218,6 @@ specific_include_rules = {
     "+chromeos/ash/components/fwupd",
   ],
   # See the TODO(crbug.com/546860700) comment on capture_mode_controller.cc
-  # above: this test drives the real SessionManager because AshTestHelper's
-  # SimulateUserLogin() only updates ash's SessionController.
-  "sunfish_unittest\\.cc": [
-    "+components/session_manager/core/session_manager.h",
-  ],
-  # See the TODO(crbug.com/546860700) comment on capture_mode_controller.cc
   # above.
   "unified_keyboard_brightness_slider_controller\\.cc": [
     "+components/session_manager/core/session.h",

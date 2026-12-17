@@ -4586,6 +4586,7 @@ test("ash_unittests") {
     "//chromeos/ash/components/osauth/test_support",
     "//chromeos/ash/components/phonehub:test_support",
     "//chromeos/ash/components/policy",
+    "//chromeos/ash/components/policy/device_local_account",
     "//chromeos/ash/components/settings",
     "//chromeos/ash/components/signin:identity_manager_provider",
     "//chromeos/ash/components/signin:test_support",
