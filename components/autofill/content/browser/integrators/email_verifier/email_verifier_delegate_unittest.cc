@@ -2790,4 +2790,66 @@ TEST_F(EmailVerifierDelegateTest, DoesNotTriggerInOffTheRecordMode) {
   ExpectNoFlowResultLogged();
 }
 
+// Verifies that `accepted_algs` parsed from the document's `<meta>` tag in
+// `<head>` is forwarded to `EmailVerifier::CheckIfVerifiable()`.
+TEST_F(EmailVerifierDelegateTest, ForwardsAcceptedAlgsToCheckIfVerifiable) {
+  FormStructure* form = SetUpValidForm();
+  const FieldGlobalId field_id = form->field(0)->global_id();
+  const std::optional<std::vector<std::string>> kAcceptedAlgs =
+      std::vector<std::string>{"ML-DSA-44", "RS256"};
+
+  EXPECT_CALL(driver(), GetEmailVerificationParams(field_id, _))
+      .WillOnce(RunOnceCallback<1>(
+          EmailVerificationParams("test_nonce", kAcceptedAlgs)));
+  EXPECT_CALL(email_verifier(),
+              CheckIfVerifiable("johndoe@hades.com", kAcceptedAlgs, _, _))
+      .WillOnce(RunOnceCallback<3>(
+          CreateVerifiableResult(),
+          blink::mojom::EmailVerificationRequestResult::kSuccess,
+          base::Milliseconds(100)));
+  EXPECT_CALL(client(), ShowEmailVerificationPopup)
+      .WillOnce(RunOnceCallback<4>(
+          AutofillClient::EmailVerificationPermissionUiStatus::kAllowed));
+  EXPECT_CALL(email_verifier(), Verify(_, "test_nonce", _))
+      .WillOnce(RunOnceCallback<2>(
+          std::optional<std::string>("test_token"),
+          blink::mojom::EmailVerificationRequestResult::kSuccess,
+          base::Milliseconds(200)));
+  EXPECT_CALL(driver(), SendEmailVerificationToken(
+                            field_id, "johndoe@hades.com", "test_token"));
+
+  TriggerDefaultFormFill(*form);
+}
+
+// Verifies that when `CheckIfVerifiable()` fails due to incompatible
+// algorithms (e.g. an empty
+// `<meta http-equiv="Email-Verification-Accepted-Alg-Values" content="">`),
+// no permission prompt is shown and `Verify()` is not invoked.
+TEST_F(EmailVerifierDelegateTest,
+       UnsupportedAcceptedAlgsFailsPrePromptWithoutShowingPopup) {
+  base::HistogramTester histogram_tester;
+  FormStructure* form = SetUpValidForm();
+  const FieldGlobalId field_id = form->field(0)->global_id();
+  const std::optional<std::vector<std::string>> kEmptyAlgs =
+      std::vector<std::string>{};
+
+  EXPECT_CALL(driver(), GetEmailVerificationParams(field_id, _))
+      .WillOnce(RunOnceCallback<1>(
+          EmailVerificationParams("test_nonce", kEmptyAlgs)));
+  EXPECT_CALL(email_verifier(),
+              CheckIfVerifiable("johndoe@hades.com", kEmptyAlgs, _, _))
+      .WillOnce(
+          RunOnceCallback<3>(std::nullopt,
+                             blink::mojom::EmailVerificationRequestResult::
+                                 kWellKnownUnsupportedSigningAlgorithm,
+                             base::Milliseconds(5)));
+  EXPECT_CALL(client(), ShowEmailVerificationPopup).Times(0);
+  EXPECT_CALL(email_verifier(), Verify).Times(0);
+
+  TriggerDefaultFormFill(*form);
+
+  histogram_tester.ExpectUniqueSample("Blink.Evp.Autofill.FlowResult",
+                                      EvpAutofillFlowResult::kNotVerifiable, 1);
+}
+
 }  // namespace autofill

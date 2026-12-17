@@ -4,14 +4,17 @@
 
 #include "components/autofill/content/renderer/email_verification_handler.h"
 
+#include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/run_loop.h"
+#include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
@@ -21,17 +24,20 @@
 #include "components/autofill/content/renderer/autofill_agent_test_api.h"
 #include "components/autofill/content/renderer/autofill_renderer_test.h"
 #include "components/autofill/content/renderer/form_autofill_util.h"
+#include "components/autofill/core/common/autofill_constants.h"
 #include "components/autofill/core/common/email_verification_params.h"
 #include "content/public/renderer/render_frame.h"
 #include "content/public/renderer/render_frame_observer.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/associated_interfaces/associated_interface_registry.h"
 #include "third_party/blink/public/platform/web_runtime_features.h"
 #include "third_party/blink/public/platform/web_string.h"
 #include "third_party/blink/public/web/web_document.h"
 #include "third_party/blink/public/web/web_element.h"
 #include "third_party/blink/public/web/web_form_control_element.h"
 #include "third_party/blink/public/web/web_form_element.h"
+#include "third_party/blink/public/web/web_local_frame.h"
 
 namespace autofill {
 
@@ -96,6 +102,17 @@ class ScopedSynchronousBlurOnRemoval {
 class EmailVerificationHandlerTest : public test::AutofillRendererTest {
  public:
   EmailVerificationHandlerTest() = default;
+
+  std::optional<EmailVerificationParams> GetEmailVerificationParams(
+      std::string_view email_field_id) {
+    base::test::TestFuture<const std::optional<EmailVerificationParams>&>
+        future;
+    autofill_agent().GetEmailVerificationParams(
+        form_util::GetFieldRendererId(
+            GetFormControlElementById(email_field_id)),
+        future.GetCallback());
+    return future.Get();
+  }
 };
 
 // Tests that the verification token is injected into the token field if the
@@ -245,9 +262,10 @@ TEST_F(EmailVerificationHandlerTest,
   EXPECT_EQ(verification_element.Value().Utf16(), u"");
 }
 
-// Tests that GetEmailVerificationParams correctly queries the parameters from
-// the verification token field (including both type="hidden" and boolean
-// hidden attribute) and ignores non-hidden fields.
+// Tests that GetEmailVerificationParams correctly queries the nonce from the
+// verification token field (including both type="hidden" and boolean hidden
+// attribute, with `accepted_algs` omitted when no matching `<meta>` tag is
+// present in `<head>`) and ignores non-hidden fields.
 TEST_F(EmailVerificationHandlerTest, GetEmailVerificationParams) {
   EXPECT_CALL(autofill_driver(), FormsSeen);
   LoadHTML(R"(<body>
@@ -302,6 +320,209 @@ TEST_F(EmailVerificationHandlerTest, GetEmailVerificationParams) {
   autofill_agent().GetEmailVerificationParams(
       form_util::GetFieldRendererId(email2_element), future2.GetCallback());
   EXPECT_EQ(future2.Get(), std::nullopt);
+}
+
+// Tests that GetEmailVerificationParams fails closed when the nonce is longer
+// than the Mojo StructTraits allow.
+TEST_F(EmailVerificationHandlerTest, GetEmailVerificationParamsOversizedNonce) {
+  EXPECT_CALL(autofill_driver(), FormsSeen);
+  LoadHTML(base::StrCat({R"(<body>
+    <form id="form">
+      <input type="email" id="email" value="a@example.com">
+      <input type="hidden" id="verification"
+             autocomplete="email-verification-token" nonce=")",
+                         std::string(kMaxStringLength + 1, 'a'), R"(">
+    </form>
+  </body>)"}));
+  WaitForFormsSeen();
+
+  base::test::TestFuture<const std::optional<EmailVerificationParams>&> future;
+  autofill_agent().GetEmailVerificationParams(
+      form_util::GetFieldRendererId(GetFormControlElementById("email")),
+      future.GetCallback());
+  EXPECT_EQ(future.Get(), std::nullopt);
+}
+
+// Tests that GetEmailVerificationParams dynamically reads and parses
+// `<meta http-equiv="Email-Verification-Accepted-Alg-Values">` elements in
+// `<head>` as an RFC 8941 Structured Field List of tokens (distinguishing
+// omitted, empty/whitespace/malformed, multiple tags, `<head>` scoping, and
+// live DOM mutations).
+TEST_F(EmailVerificationHandlerTest, GetEmailVerificationParamsAcceptedAlgs) {
+  EXPECT_CALL(autofill_driver(), FormsSeen);
+  LoadHTML(R"(
+    <head>
+      <meta id="algs_meta"
+            http-equiv="Email-Verification-Accepted-Alg-Values"
+            content="  ML-DSA-44, RS256, ML-DSA-44  ">
+    </head>
+    <body>
+      <form id="form">
+        <input type="email" id="email" value="a@example.com">
+        <input type="hidden" id="token"
+               autocomplete="email-verification-token"
+               nonce="nonce_1">
+      </form>
+    </body>)");
+  WaitForFormsSeen();
+
+  // Case-sensitive tokens are deduplicated in document order.
+  EXPECT_EQ(GetEmailVerificationParams("email"),
+            EmailVerificationParams(
+                "nonce_1", std::vector<std::string>{"ML-DSA-44", "RS256"}));
+
+  // When multiple matching `<meta>` tags exist in `<head>` (with
+  // case-insensitive `http-equiv`), the last one wins.
+  ExecuteJavaScriptForTests(
+      "const meta2 = document.createElement('meta');"
+      "meta2.setAttribute('http-equiv', "
+      "'email-verification-accepted-alg-values');"
+      "meta2.setAttribute('content', 'RS256, ES256');"
+      "document.head.appendChild(meta2);");
+  EXPECT_EQ(GetEmailVerificationParams("email"),
+            EmailVerificationParams(
+                "nonce_1", std::vector<std::string>{"RS256", "ES256"}));
+
+  // If the last matching `<meta>` tag is malformed, it still wins and fails
+  // closed as an empty vector rather than falling back to an earlier tag.
+  ExecuteJavaScriptForTests(
+      "const meta3 = document.createElement('meta');"
+      "meta3.setAttribute('http-equiv', "
+      "'Email-Verification-Accepted-Alg-Values');"
+      "meta3.setAttribute('content', 'invalid@@syntax');"
+      "document.head.appendChild(meta3);");
+  EXPECT_EQ(GetEmailVerificationParams("email"),
+            EmailVerificationParams("nonce_1", std::vector<std::string>{}));
+
+  // Conversely, a valid `<meta>` tag appended after a malformed one wins.
+  ExecuteJavaScriptForTests(
+      "const meta4 = document.createElement('meta');"
+      "meta4.setAttribute('http-equiv', "
+      "'Email-Verification-Accepted-Alg-Values');"
+      "meta4.setAttribute('content', 'ML-DSA-87');"
+      "document.head.appendChild(meta4);");
+  EXPECT_EQ(GetEmailVerificationParams("email"),
+            EmailVerificationParams("nonce_1",
+                                    std::vector<std::string>{"ML-DSA-87"}));
+
+  // Dynamic mutation of `content` is reflected on the next query.
+  ExecuteJavaScriptForTests(
+      "document.querySelectorAll('head meta').forEach((m, i) => {"
+      "  if (i > 0) m.remove();"
+      "});"
+      "document.getElementById('algs_meta').setAttribute("
+      "'content', 'ML-DSA-65, Ed25519');");
+  EXPECT_EQ(GetEmailVerificationParams("email"),
+            EmailVerificationParams(
+                "nonce_1", std::vector<std::string>{"ML-DSA-65", "Ed25519"}));
+
+  // Empty, whitespace-only, or malformed `content` fails closed as an empty
+  // vector (distinct from `std::nullopt`).
+  ExecuteJavaScriptForTests(
+      "document.getElementById('algs_meta').setAttribute('content', '');");
+  EXPECT_EQ(GetEmailVerificationParams("email"),
+            EmailVerificationParams("nonce_1", std::vector<std::string>{}));
+
+  ExecuteJavaScriptForTests(
+      "document.getElementById('algs_meta').setAttribute('content', '   ');");
+  EXPECT_EQ(GetEmailVerificationParams("email"),
+            EmailVerificationParams("nonce_1", std::vector<std::string>{}));
+
+  ExecuteJavaScriptForTests(
+      "document.getElementById('algs_meta').setAttribute("
+      "'content', 'invalid@@syntax');");
+  EXPECT_EQ(GetEmailVerificationParams("email"),
+            EmailVerificationParams("nonce_1", std::vector<std::string>{}));
+
+  // A `<meta>` without a `content` attribute is ignored (`std::nullopt`).
+  ExecuteJavaScriptForTests(
+      "document.getElementById('algs_meta').removeAttribute('content');");
+  EXPECT_EQ(GetEmailVerificationParams("email"),
+            EmailVerificationParams("nonce_1"));
+
+  // Removing the `<head>` `<meta>` restores `std::nullopt`, and a `<meta>`
+  // placed inside `<body>` is ignored.
+  ExecuteJavaScriptForTests(
+      "document.getElementById('algs_meta').remove();"
+      "const bodyMeta = document.createElement('meta');"
+      "bodyMeta.setAttribute('http-equiv', "
+      "'Email-Verification-Accepted-Alg-Values');"
+      "bodyMeta.setAttribute('content', 'ML-DSA-44');"
+      "document.body.appendChild(bodyMeta);");
+  EXPECT_EQ(GetEmailVerificationParams("email"),
+            EmailVerificationParams("nonce_1"));
+}
+
+// Tests that when a form and its
+// `<meta http-equiv="Email-Verification-Accepted-Alg-Values">` tag are declared
+// inside an iframe, `GetEmailVerificationParams()` reads the iframe document's
+// `<meta>` tag rather than the top-level document's.
+TEST_F(EmailVerificationHandlerTest,
+       GetEmailVerificationParamsAcceptedAlgsInIframe) {
+  LoadHTML(R"(
+    <head>
+      <meta http-equiv="Email-Verification-Accepted-Alg-Values"
+            content="ES256">
+    </head>
+    <body>
+      <iframe id="child" srcdoc='
+        <head>
+          <meta id="iframe_meta"
+                http-equiv="Email-Verification-Accepted-Alg-Values"
+                content="ML-DSA-44, RS256">
+        </head>
+        <body>
+          <form>
+            <input type="email" id="iframe_email" value="a@example.com">
+            <input type="hidden" id="iframe_token"
+                   autocomplete="email-verification-token"
+                   nonce="iframe_nonce">
+          </form>
+        </body>'>
+      </iframe>
+    </body>)");
+
+  blink::WebLocalFrame* child_frame =
+      GetMainFrame()->FirstChild()->ToWebLocalFrame();
+  ASSERT_TRUE(child_frame);
+  content::RenderFrame* child_render_frame =
+      content::RenderFrame::FromWebFrame(child_frame);
+  ASSERT_TRUE(child_render_frame);
+
+  blink::AssociatedInterfaceRegistry child_registry;
+  std::unique_ptr<AutofillAgent> child_autofill_agent = CreateAutofillAgent(
+      child_render_frame,
+      /*password_autofill_agent=*/nullptr,
+      /*password_generation_agent=*/nullptr, &child_registry);
+
+  blink::WebFormControlElement email_element =
+      child_frame->GetDocument()
+          .GetElementById("iframe_email")
+          .DynamicTo<blink::WebFormControlElement>();
+  ASSERT_TRUE(email_element);
+
+  auto query_child_params = [&]() {
+    base::test::TestFuture<const std::optional<EmailVerificationParams>&>
+        future;
+    child_autofill_agent->GetEmailVerificationParams(
+        form_util::GetFieldRendererId(email_element), future.GetCallback());
+    return future.Get();
+  };
+
+  // Reads the iframe's own `<meta>` tag rather than the top-level document's.
+  EXPECT_EQ(query_child_params(),
+            EmailVerificationParams("iframe_nonce", std::vector<std::string>{
+                                                        "ML-DSA-44", "RS256"}));
+
+  // Removing the iframe's `<meta>` tag yields `std::nullopt` (does not fall
+  // back to the top-level document's `<meta>` tag).
+  ExecuteJavaScriptForTests(
+      "document.getElementById('child').contentDocument"
+      ".getElementById('iframe_meta').remove();");
+  EXPECT_EQ(query_child_params(), EmailVerificationParams("iframe_nonce"));
+
+  child_frame->SetAutofillClient(nullptr);
+  child_autofill_agent.reset();
 }
 
 // Tests that GetEmailVerificationParams returns the token field's nonce even

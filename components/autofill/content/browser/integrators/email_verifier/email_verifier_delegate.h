@@ -151,7 +151,8 @@ class EmailVerifierDelegate : public AutofillManager::Observer,
     void OnFlowCompleted(const RequestMetrics& metrics) override;
   };
 
-  // Queries the renderer for the token field parameters.
+  // Queries the renderer for email verification parameters (nonce and optional
+  // accepted signing algorithms).
   void QueryEmailVerificationParams(AutofillManager& manager,
                                     const AutofillField& email_field,
                                     const std::u16string& email_value);

@@ -74,6 +74,13 @@ inline constexpr size_t kMaxSelectedTextLength = 50 * kMaxStringLength;
 // process.
 inline constexpr size_t kMaxListSize = 512;
 
+// The maximum number of signing algorithms that a page can list in its
+// `Email-Verification-Accepted-Alg-Values` `<meta>` tag. Each one is at most
+// `kMaxStringLength` long.
+// This limit prevents sending overly large lists via IPC to the browser
+// process.
+inline constexpr size_t kMaxEmailVerificationAcceptedAlgs = 64;
+
 // The maximum number of allowed calls to CreditCard::GetMatchingTypes() and
 // AutofillProfile::GetMatchingTypeAndValidities().
 // If #fields * (#profiles + #credit-cards) exceeds this number, type matching

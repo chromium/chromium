@@ -23,9 +23,10 @@ namespace autofill {
 class AutofillAgent;
 struct EmailVerificationParams;
 
-// Handles querying email verification parameters (such as the token field's
-// nonce) and storing email verification tokens received from the browser
-// process and injecting them into the form when the form is submitted.
+// Handles querying email verification parameters (the token field's nonce and
+// the document's accepted signing algorithms) and storing email verification
+// tokens received from the browser process and injecting them into the form
+// when the form is submitted.
 class EmailVerificationHandler : public blink::WebLocalFrameObserver {
  public:
   using GetEmailVerificationParamsCallback =

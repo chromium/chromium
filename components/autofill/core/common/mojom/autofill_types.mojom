@@ -667,6 +667,12 @@ struct JavaScriptFieldModification {
 // (components/autofill/core/common/email_verification_params.h)
 struct EmailVerificationParams {
   string nonce;
+
+  // Signing algorithms accepted by the relying party (parsed from the
+  // document's `<meta http-equiv="Email-Verification-Accepted-Alg-Values">`
+  // tag). Null when no matching `<meta>` tag is present; an empty array when
+  // present with no valid tokens.
+  array<string>? accepted_algs;
 };
 
 // Observer interface to receive visibility notifications for a field.

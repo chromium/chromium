@@ -145,6 +145,11 @@ struct StructTraits<autofill::mojom::EmailVerificationParamsDataView,
     return r.nonce;
   }
 
+  static const std::optional<std::vector<std::string>>& accepted_algs(
+      const autofill::EmailVerificationParams& r) {
+    return r.accepted_algs;
+  }
+
   static bool Read(autofill::mojom::EmailVerificationParamsDataView data,
                    autofill::EmailVerificationParams* out);
 };

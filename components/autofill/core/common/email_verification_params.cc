@@ -4,15 +4,19 @@
 
 #include "components/autofill/core/common/email_verification_params.h"
 
+#include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace autofill {
 
 EmailVerificationParams::EmailVerificationParams() = default;
 
-EmailVerificationParams::EmailVerificationParams(std::string nonce)
-    : nonce(std::move(nonce)) {}
+EmailVerificationParams::EmailVerificationParams(
+    std::string nonce,
+    std::optional<std::vector<std::string>> accepted_algs)
+    : nonce(std::move(nonce)), accepted_algs(std::move(accepted_algs)) {}
 
 EmailVerificationParams::EmailVerificationParams(
     const EmailVerificationParams&) = default;

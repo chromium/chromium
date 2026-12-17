@@ -140,12 +140,15 @@ interface AutofillAgent {
 
   // Part of the Email Verification Protocol (EVP).
   // The website can include an email field and a hidden token field with a
-  // `nonce` attribute in the same form.
+  // `nonce` attribute in the same form, and optionally declare accepted
+  // signing algorithms via a
+  // `<meta http-equiv="Email-Verification-Accepted-Alg-Values">` tag.
   // When the user autofills the email, the browser detects this and tries to
   // verify the email.
   // This method queries the renderer if it has an email-verification-token
   // field in the form owning the `email_field_id`. If so, returns its
-  // parameters. Otherwise, returns nullopt.
+  // parameters (nonce and optional accepted signing algorithms). Otherwise,
+  // returns nullopt.
   GetEmailVerificationParams(FieldRendererId email_field_id)
       => (EmailVerificationParams? params);
 

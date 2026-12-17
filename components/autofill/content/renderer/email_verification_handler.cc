@@ -4,8 +4,13 @@
 
 #include "components/autofill/content/renderer/email_verification_handler.h"
 
+#include <algorithm>
+#include <cstddef>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 #include "base/feature_list.h"
 #include "base/strings/string_util.h"
@@ -16,16 +21,20 @@
 #include "components/autofill/content/renderer/form_autofill_util.h"
 #include "components/autofill/content/renderer/timing.h"
 #include "components/autofill/core/common/autocomplete_parsing_util.h"
+#include "components/autofill/core/common/autofill_constants.h"
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/email_verification_params.h"
 #include "components/autofill/core/common/form_data.h"
 #include "content/public/renderer/render_frame.h"
+#include "net/http/structured_headers.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 #include "third_party/blink/public/platform/web_string.h"
 #include "third_party/blink/public/web/web_document.h"
+#include "third_party/blink/public/web/web_element.h"
 #include "third_party/blink/public/web/web_form_control_element.h"
 #include "third_party/blink/public/web/web_form_element.h"
-#include "third_party/blink/public/web/web_input_element.h"
 #include "third_party/blink/public/web/web_local_frame.h"
+#include "third_party/blink/public/web/web_node.h"
 
 namespace autofill {
 
@@ -75,6 +84,82 @@ blink::WebFormControlElement FindTokenFieldForEmailField(
   return blink::WebFormControlElement();
 }
 
+// Reads and parses the document's last
+// `<meta http-equiv="Email-Verification-Accepted-Alg-Values" content="...">`
+// direct child of `<head>` as an RFC 8941 Structured Field List of tokens (e.g.
+// `"ML-DSA-44, ML-DSA-65"`).
+//
+// Returns `std::nullopt` when `<head>` contains no matching `<meta>` tag with a
+// `content` attribute. Returns an empty vector when the last matching `<meta>`
+// tag has an empty, whitespace-only, or unparsable `content` value (failing
+// closed). When multiple matching `<meta>` tags are present in `<head>`, the
+// last one wins.
+//
+// https://github.com/WICG/email-verification/issues/67
+std::optional<std::vector<std::string>> GetAcceptedAlgsFromDocument(
+    blink::WebDocument document) {
+  blink::WebElement head = document.Head();
+  if (!head) {
+    return std::nullopt;
+  }
+
+  static constexpr std::string_view kAcceptedAlgsHeaderName =
+      "Email-Verification-Accepted-Alg-Values";
+  blink::WebElement last_meta;
+  for (blink::WebNode node = head.LastChild(); node;
+       node = node.PreviousSibling()) {
+    blink::WebElement element = node.DynamicTo<blink::WebElement>();
+    if (!element || !element.HasHTMLTagName("meta") ||
+        !element.HasAttribute("content")) {
+      continue;
+    }
+    if (base::EqualsCaseInsensitiveASCII(
+            element.GetAttribute("http-equiv").Utf8(),
+            kAcceptedAlgsHeaderName)) {
+      last_meta = element;
+      break;
+    }
+  }
+  if (!last_meta) {
+    return std::nullopt;
+  }
+
+  std::optional<net::structured_headers::List> list =
+      net::structured_headers::ParseList(
+          last_meta.GetAttribute("content").Utf8());
+  if (!list) {
+    return std::vector<std::string>{};
+  }
+
+  // Match the Mojo StructTraits upper bounds,
+  // `kMaxEmailVerificationAcceptedAlgs` and `kMaxStringLength`, so pages with
+  // oversized `<meta>` markup fail closed gracefully instead of triggering a
+  // bad-message kill.
+  std::vector<std::string> algs;
+  const size_t reserve_count =
+      std::min(list->size(), kMaxEmailVerificationAcceptedAlgs);
+  algs.reserve(reserve_count);
+  absl::flat_hash_set<std::string_view> seen;
+  seen.reserve(reserve_count);
+  for (const net::structured_headers::ParameterizedMember& member : *list) {
+    const net::structured_headers::ParameterizedItem* item = member.GetIfItem();
+    if (!item) {
+      continue;
+    }
+    const std::string* token = item->item.GetIfToken();
+    if (!token || token->size() > kMaxStringLength) {
+      continue;
+    }
+    if (seen.insert(*token).second) {
+      if (algs.size() >= kMaxEmailVerificationAcceptedAlgs) {
+        return std::vector<std::string>{};
+      }
+      algs.push_back(*token);
+    }
+  }
+  return algs;
+}
+
 }  // namespace
 
 EmailVerificationHandler::EmailVerificationHandler(AutofillAgent* agent)
@@ -88,16 +173,24 @@ void EmailVerificationHandler::GetEmailVerificationParams(
     GetEmailVerificationParamsCallback callback) {
   blink::WebFormControlElement token_element =
       FindTokenFieldForEmailField(agent_->GetDocument(), email_field_id);
-  if (token_element) {
-    // Read the element's internal cryptographic nonce rather than the `nonce`
-    // content attribute, which is cleared upon insertion into a document with
-    // a header-delivered Content-Security-Policy. See
-    // https://html.spec.whatwg.org/multipage/urls-and-fetching.html#nonce-attributes
-    std::move(callback).Run(
-        EmailVerificationParams(token_element.Nonce().Utf8()));
-  } else {
+  if (!token_element) {
     std::move(callback).Run(std::nullopt);
+    return;
   }
+  // Read the element's internal cryptographic nonce rather than the `nonce`
+  // content attribute, which is cleared upon insertion into a document with
+  // a header-delivered Content-Security-Policy. See
+  // https://html.spec.whatwg.org/multipage/urls-and-fetching.html#nonce-attributes
+  std::string nonce = token_element.Nonce().Utf8();
+  // Match the Mojo StructTraits upper bound, so that pages with an oversized
+  // nonce fail closed gracefully instead of triggering a bad-message kill.
+  if (nonce.size() > kMaxStringLength) {
+    std::move(callback).Run(std::nullopt);
+    return;
+  }
+  std::move(callback).Run(EmailVerificationParams(
+      std::move(nonce),
+      GetAcceptedAlgsFromDocument(token_element.GetDocument())));
 }
 
 void EmailVerificationHandler::StoreEmailVerificationToken(

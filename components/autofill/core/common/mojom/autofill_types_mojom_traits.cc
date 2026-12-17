@@ -4,15 +4,20 @@
 
 #include "components/autofill/core/common/mojom/autofill_types_mojom_traits.h"
 
+#include <cstddef>
+#include <string>
 #include <variant>
 
 #include "base/check.h"
 #include "base/i18n/rtl.h"
+#include "components/autofill/core/common/autofill_constants.h"
 #include "components/autofill/core/common/email_verification_params.h"
 #include "components/autofill/core/common/form_field_data.h"
 #include "components/autofill/core/common/html_field_types.h"
 #include "mojo/public/cpp/base/string16_mojom_traits.h"
 #include "mojo/public/cpp/base/time_mojom_traits.h"
+#include "mojo/public/cpp/bindings/array_data_view.h"
+#include "mojo/public/cpp/bindings/string_data_view.h"
 #include "ui/gfx/geometry/mojom/geometry_mojom_traits.h"
 #include "url/mojom/origin_mojom_traits.h"
 #include "url/mojom/url_gurl_mojom_traits.h"
@@ -108,7 +113,34 @@ bool StructTraits<autofill::mojom::EmailVerificationParamsDataView,
                   autofill::EmailVerificationParams>::
     Read(autofill::mojom::EmailVerificationParamsDataView data,
          autofill::EmailVerificationParams* out) {
-  return data.ReadNonce(&out->nonce);
+  // Cap the length of the nonce, and the number and length of algorithm
+  // identifiers, so that a compromised renderer (or an adversarial `<meta>`
+  // tag) cannot send arbitrarily large payloads into browser UI-thread
+  // processing and async callbacks. The sizes are checked on the serialized
+  // views, before anything is copied out of the message.
+  mojo::StringDataView nonce;
+  data.GetNonceDataView(&nonce);
+  if (nonce.value().size() > autofill::kMaxStringLength) {
+    return false;
+  }
+
+  mojo::ArrayDataView<mojo::StringDataView> algs;
+  data.GetAcceptedAlgsDataView(&algs);
+  if (!algs.is_null()) {
+    if (algs.size() > autofill::kMaxEmailVerificationAcceptedAlgs) {
+      return false;
+    }
+    for (size_t i = 0; i < algs.size(); ++i) {
+      mojo::StringDataView alg;
+      algs.GetDataView(i, &alg);
+      if (alg.value().size() > autofill::kMaxStringLength) {
+        return false;
+      }
+    }
+  }
+
+  return data.ReadNonce(&out->nonce) &&
+         data.ReadAcceptedAlgs(&out->accepted_algs);
 }
 
 // static

@@ -2,7 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <optional>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/run_loop.h"
@@ -499,8 +502,11 @@ TEST(AutofillTypesMojomTraitsTest,
 
 TEST(AutofillTypesMojomTraitsTest, EmailVerificationParams) {
   const autofill::EmailVerificationParams kCases[] = {
-      autofill::EmailVerificationParams(""),
-      autofill::EmailVerificationParams("nonce1"),
+      autofill::EmailVerificationParams("", std::nullopt),
+      autofill::EmailVerificationParams("nonce1", std::nullopt),
+      autofill::EmailVerificationParams("nonce2", std::vector<std::string>{}),
+      autofill::EmailVerificationParams(
+          "nonce3", std::vector<std::string>{"ML-DSA-44", "RS256"}),
   };
 
   for (const auto& original : kCases) {
@@ -508,6 +514,26 @@ TEST(AutofillTypesMojomTraitsTest, EmailVerificationParams) {
     EXPECT_TRUE(mojo::test::SerializeAndDeserialize<
                 autofill::mojom::EmailVerificationParams>(original, copy));
     EXPECT_EQ(original, copy);
+  }
+}
+
+// Tests that EmailVerificationParams with an oversized nonce, too many accepted
+// algorithms, or an oversized accepted algorithm are rejected.
+TEST(AutofillTypesMojomTraitsTest, EmailVerificationParamsRejectsOversized) {
+  const std::string kLongString(autofill::kMaxStringLength + 1, 'a');
+  const autofill::EmailVerificationParams kCases[] = {
+      autofill::EmailVerificationParams(kLongString, std::nullopt),
+      autofill::EmailVerificationParams(
+          "nonce", std::vector<std::string>(
+                       autofill::kMaxEmailVerificationAcceptedAlgs + 1, "a")),
+      autofill::EmailVerificationParams(
+          "nonce", std::vector<std::string>{"ES256", kLongString}),
+  };
+
+  for (const auto& original : kCases) {
+    autofill::EmailVerificationParams copy;
+    EXPECT_FALSE(mojo::test::SerializeAndDeserialize<
+                 autofill::mojom::EmailVerificationParams>(original, copy));
   }
 }
 

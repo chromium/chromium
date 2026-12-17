@@ -405,7 +405,8 @@ class AutofillDriver {
           response_callback) = 0;
 
   // Queries the renderer if it has an email-verification-token field in the
-  // form owning the `email_field_id`. If so, returns its parameters.
+  // form owning the `email_field_id`. If so, returns its parameters (nonce and
+  // optional accepted signing algorithms).
   virtual void GetEmailVerificationParams(
       FieldGlobalId email_field_id,
       base::OnceCallback<void(const std::optional<EmailVerificationParams>&)>
