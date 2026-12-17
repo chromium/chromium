@@ -69,6 +69,7 @@ import org.chromium.chrome.browser.tabpersistence.TabStateFileManager;
 import org.chromium.components.split_tabs.SplitTabId;
 import org.chromium.components.split_tabs.SplitTabLayout;
 import org.chromium.components.split_tabs.SplitTabVisualData;
+import org.chromium.components.split_tabs.SplitUpdateType;
 import org.chromium.components.tab_groups.TabGroupColorId;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.content_public.browser.LoadUrlParams;
@@ -743,6 +744,9 @@ public class CustomTabAppTabModelUnitTest {
                 UnsupportedOperationException.class,
                 () -> model.createSplit(singleTabList, splitVisualData));
         assertThrows(UnsupportedOperationException.class, () -> model.unsplit(splitTabId));
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> model.updateTabInSplit(liveTab, liveTab, SplitUpdateType.REPLACE));
         assertThrows(UnsupportedOperationException.class, () -> model.reverseSplit(splitTabId));
         assertThrows(
                 UnsupportedOperationException.class,

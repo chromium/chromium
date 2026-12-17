@@ -28,6 +28,7 @@ import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot;
 import org.chromium.chrome.browser.ui.browser_window.NativeBrowserWindowInterface;
 import org.chromium.components.split_tabs.SplitTabId;
 import org.chromium.components.split_tabs.SplitTabVisualData;
+import org.chromium.components.split_tabs.SplitUpdateType;
 import org.chromium.components.tab_group_sync.TabGroupUiActionHandler;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.components.tabs.TabStripCollection;
@@ -770,6 +771,11 @@ class IncognitoTabModelImpl implements IncognitoTabModelInternal {
     @Override
     public void unsplit(SplitTabId splitTabId) {
         mDelegateModel.unsplit(splitTabId);
+    }
+
+    @Override
+    public void updateTabInSplit(Tab tabInSplit, Tab tabToMove, @SplitUpdateType int updateType) {
+        mDelegateModel.updateTabInSplit(tabInSplit, tabToMove, updateType);
     }
 
     @Override

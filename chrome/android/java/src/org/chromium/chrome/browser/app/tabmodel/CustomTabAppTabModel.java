@@ -59,6 +59,7 @@ import org.chromium.chrome.browser.tabpersistence.TabStateFileManager;
 import org.chromium.chrome.browser.ui.browser_window.NativeBrowserWindowInterface;
 import org.chromium.components.split_tabs.SplitTabId;
 import org.chromium.components.split_tabs.SplitTabVisualData;
+import org.chromium.components.split_tabs.SplitUpdateType;
 import org.chromium.components.tab_group_sync.TabGroupUiActionHandler;
 import org.chromium.components.tab_groups.TabGroupColorId;
 import org.chromium.components.tab_groups.TabGroupId;
@@ -873,6 +874,11 @@ public class CustomTabAppTabModel implements TabModel, Destroyable {
 
     @Override
     public void unsplit(SplitTabId splitTabId) {
+        throw unsupported();
+    }
+
+    @Override
+    public void updateTabInSplit(Tab tabInSplit, Tab tabToMove, @SplitUpdateType int updateType) {
         throw unsupported();
     }
 

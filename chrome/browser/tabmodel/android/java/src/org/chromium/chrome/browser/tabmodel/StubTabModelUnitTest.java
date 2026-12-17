@@ -24,6 +24,7 @@ import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.components.split_tabs.SplitTabId;
 import org.chromium.components.split_tabs.SplitTabLayout;
 import org.chromium.components.split_tabs.SplitTabVisualData;
+import org.chromium.components.split_tabs.SplitUpdateType;
 
 import java.lang.reflect.Method;
 import java.util.Arrays;
@@ -233,6 +234,9 @@ public class StubTabModelUnitTest {
                 UnsupportedOperationException.class,
                 () -> stubTabModel.createSplit(tabs, splitTabVisualData));
         assertThrows(UnsupportedOperationException.class, () -> stubTabModel.unsplit(splitTabId));
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> stubTabModel.updateTabInSplit(firstTab, secondTab, SplitUpdateType.REPLACE));
         assertThrows(
                 UnsupportedOperationException.class, () -> stubTabModel.reverseSplit(splitTabId));
         assertThrows(

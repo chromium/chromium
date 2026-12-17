@@ -26,6 +26,7 @@ import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot;
 import org.chromium.chrome.browser.ui.browser_window.NativeBrowserWindowInterface;
 import org.chromium.components.split_tabs.SplitTabId;
 import org.chromium.components.split_tabs.SplitTabVisualData;
+import org.chromium.components.split_tabs.SplitUpdateType;
 import org.chromium.components.tab_group_sync.TabGroupUiActionHandler;
 import org.chromium.components.tab_groups.TabGroupColorId;
 import org.chromium.components.tab_groups.TabGroupId;
@@ -745,6 +746,28 @@ public interface TabModel extends TabList {
      * individual tabs. No-op if {@code splitTabId} does not exist in this {@link TabModel}.
      */
     void unsplit(SplitTabId splitTabId);
+
+    /**
+     * Updates a {@link Tab} in an existing Split View.
+     *
+     * <p>Moves {@code tabToMove} into {@code tabInSplit}'s pane slot (inheriting {@code
+     * tabInSplit}'s tab group membership and pinned state), preserves the Split View's ID and
+     * visual data, and activates {@code tabToMove} if {@code tabInSplit} was active.
+     *
+     * <p>With {@link SplitUpdateType#REPLACE}, closes {@code tabInSplit} without undo.
+     *
+     * <p>With {@link SplitUpdateType#SWAP}, moves {@code tabInSplit} to {@code tabToMove}'s former
+     * tab-strip position (inheriting {@code tabToMove}'s tab group membership and pinned state),
+     * keeping both tabs open.
+     *
+     * <p>No-op if either tab is not in this {@link TabModel}. Otherwise, {@code tabInSplit} must
+     * belong to a Split View and {@code tabToMove} must not belong to any Split View.
+     *
+     * @param tabInSplit The {@link Tab} currently in a Split View.
+     * @param tabToMove The {@link Tab} to be moved into {@code tabInSplit}'s pane slot.
+     * @param updateType How to update the Split View. See {@link SplitUpdateType}.
+     */
+    void updateTabInSplit(Tab tabInSplit, Tab tabToMove, @SplitUpdateType int updateType);
 
     /**
      * Reverses the pane order of the {@link Tab}s in the Split View identified by {@code

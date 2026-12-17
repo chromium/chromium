@@ -76,6 +76,7 @@ import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot;
 import org.chromium.chrome.browser.ui.android.split_view.SplitViewEnabledFn;
 import org.chromium.components.split_tabs.SplitTabId;
 import org.chromium.components.split_tabs.SplitTabVisualData;
+import org.chromium.components.split_tabs.SplitUpdateType;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.components.tab_group_sync.TabGroupUiActionHandler;
 import org.chromium.components.tab_groups.TabGroupColorId;
@@ -1807,6 +1808,11 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
             mForegroundTabs.updateNow(mForegroundTabs.getActiveTab());
             notifySplitTabRemoved(removedSplitTabData);
         }
+    }
+
+    @Override
+    public void updateTabInSplit(Tab tabInSplit, Tab tabToMove, @SplitUpdateType int updateType) {
+        // TODO(crbug.com/585321774): Implement this.
     }
 
     @Override
