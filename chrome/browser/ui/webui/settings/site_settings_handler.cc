@@ -2406,22 +2406,26 @@ void SiteSettingsHandler::GetHostCookies(
     AllSitesMap* all_sites_map,
     std::map<std::pair<std::string, std::optional<std::string>>, int>*
         host_cookie_map) {
-  for (const auto& [owner, key, details] : *browsing_data_model_) {
+  for (const auto& entry : *browsing_data_model_) {
     const net::CanonicalCookie* cookie =
-        std::get_if<net::CanonicalCookie>(&key.get());
+        std::get_if<net::CanonicalCookie>(&entry.data_key.get());
     // Skip data keys that don't have cookies.
     if (!cookie) {
       continue;
     }
     std::optional<std::string> partition_etld_plus1;
     std::optional<GroupingKey> partition_grouping_key;
-    if (cookie->IsPartitioned()) {
-      partition_etld_plus1 = cookie->PartitionKey()->site().GetURL().host();
+    // Match BrowsingDataModel's partitioning classification so first-party
+    // partitioned cookies are treated as unpartitioned (matching
+    // GetOriginStorage and RemoveUnpartitionedBrowsingData).
+    if (std::optional<net::SchemefulSite> third_party_partitioning_site =
+            entry.GetThirdPartyPartitioningSite()) {
+      partition_etld_plus1 = third_party_partitioning_site->GetURL().host();
       partition_grouping_key =
           GroupingKey::CreateFromEtldPlus1(*partition_etld_plus1);
     }
 
-    const auto owner_host = BrowsingDataModel::GetHost(owner.get());
+    const auto owner_host = BrowsingDataModel::GetHost(entry.data_owner.get());
     const auto origin = BrowsingDataModel::GetOriginForDataKey(*cookie);
     InsertOriginIntoGroup(all_sites_map, origin,
                           /*is_origin_with_cookies=*/true,

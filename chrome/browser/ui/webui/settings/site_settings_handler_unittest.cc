@@ -1934,17 +1934,14 @@ TEST_F(SiteSettingsHandlerTest, OnStorageFetched) {
     const base::ListValue* origin_list = site_group.FindList("origins");
     ASSERT_TRUE(origin_list);
 
-    // The unpartitioned cookie set for google.com.au should be associated with
-    // the eTLD+1, and thus won't have an origin entry as other origin entries
-    // exist for the unpartitioned storage. The partitioned cookie for
-    // google.com.au, partitioned by google.com.au should have also created an
-    // entry.
-    EXPECT_EQ(3U, origin_list->size());
+    // Both the unpartitioned cookie and the first-party partitioned cookie set
+    // for google.com.au are associated with the eTLD+1 and thus won't have an
+    // origin entry as other origin entries exist in the site group.
+    EXPECT_EQ(2U, origin_list->size());
 
     const base::DictValue& partitioned_origin_one_info =
         (*origin_list)[0].GetDict();
-
-    EXPECT_EQ("https://google.com.au/",
+    EXPECT_EQ("https://www.another-example.com/",
               CHECK_DEREF(partitioned_origin_one_info.FindString("origin")));
     EXPECT_EQ(0, partitioned_origin_one_info.FindDouble("engagement"));
     EXPECT_EQ(0, partitioned_origin_one_info.FindDouble("usage"));
@@ -1954,26 +1951,14 @@ TEST_F(SiteSettingsHandlerTest, OnStorageFetched) {
 
     const base::DictValue& partitioned_origin_two_info =
         (*origin_list)[1].GetDict();
-    EXPECT_EQ("https://www.another-example.com/",
+
+    EXPECT_EQ("https://www.example.com/",
               CHECK_DEREF(partitioned_origin_two_info.FindString("origin")));
     EXPECT_EQ(0, partitioned_origin_two_info.FindDouble("engagement"));
-    EXPECT_EQ(0, partitioned_origin_two_info.FindDouble("usage"));
+    EXPECT_EQ(400, partitioned_origin_two_info.FindDouble("usage"));
     EXPECT_EQ(1, partitioned_origin_two_info.FindDouble("numCookies"));
     EXPECT_TRUE(
         partitioned_origin_two_info.FindBool("isPartitioned").value_or(false));
-
-    const base::DictValue& partitioned_origin_three_info =
-        (*origin_list)[2].GetDict();
-
-    EXPECT_EQ("https://www.example.com/",
-              CHECK_DEREF(partitioned_origin_three_info.FindString("origin")));
-    EXPECT_EQ(0, partitioned_origin_three_info.FindDouble("engagement"));
-    // This partitioned row only includes www.example.com's storage under
-    // google.com.au: kExampleOnGoogleAuEntry (400 B).
-    EXPECT_EQ(400, partitioned_origin_three_info.FindDouble("usage"));
-    EXPECT_EQ(1, partitioned_origin_three_info.FindDouble("numCookies"));
-    EXPECT_TRUE(partitioned_origin_three_info.FindBool("isPartitioned")
-                    .value_or(false));
   }
 
   {
@@ -6272,6 +6257,88 @@ TEST_F(SiteSettingsHandlerTest, HandleClearSiteGroupDataAndCookies) {
 
   storage_and_cookie_list = GetOnStorageFetchedSentList();
   EXPECT_EQ(0U, storage_and_cookie_list.size());
+}
+
+TEST_F(SiteSettingsHandlerTest,
+       FirstPartyPartitionedCookiesReportedUnpartitionedAndCleared) {
+  const browsing_data_model_test_util::BrowsingDataEntry
+      kSubdomain1PPartitionedCookie{
+          "sub.google.com.au",
+          *(CreateCookieKey(GURL("https://sub.google.com.au"),
+                            "__Host-A=1; Path=/; Partitioned; Secure;",
+                            net::CookiePartitionKey::FromURLForTesting(
+                                GURL("https://google.com.au")))),
+          {{BrowsingDataModel::StorageType::kCookie},
+           /*storage_size=*/0,
+           /*cookie_count=*/1}};
+
+  // First, verify a subdomain first-party partitioned cookie is reported as
+  // unpartitioned and removed when clearing the site group.
+  SetupModel(base::BindLambdaForTesting([&](const TestModel& model) {
+    model.browsing_data_model->AddBrowsingData(
+        kSubdomain1PPartitionedCookie.data_key,
+        BrowsingDataModel::StorageType::kCookie, /*storage_size=*/0,
+        /*cookie_count=*/1);
+  }));
+
+  base::ListValue storage_and_cookie_list = GetOnStorageFetchedSentList();
+  ASSERT_EQ(1U, storage_and_cookie_list.size());
+  {
+    const base::DictValue& site_group = storage_and_cookie_list[0].GetDict();
+    ASSERT_THAT(CHECK_DEREF(site_group.FindString("groupingKey")),
+                IsEtldPlus1("google.com.au"));
+    EXPECT_EQ(1, site_group.FindDouble("numCookies"));
+
+    const base::ListValue* origin_list = site_group.FindList("origins");
+    ASSERT_TRUE(origin_list);
+    ASSERT_EQ(1U, origin_list->size());
+    const base::DictValue& origin_info = (*origin_list)[0].GetDict();
+    EXPECT_EQ("https://sub.google.com.au/",
+              CHECK_DEREF(origin_info.FindString("origin")));
+    EXPECT_EQ(1, origin_info.FindDouble("numCookies"));
+    EXPECT_FALSE(origin_info.FindBool("isPartitioned").value_or(true));
+  }
+
+  base::ListValue clear_group_args;
+  clear_group_args.Append(
+      GroupingKey::CreateFromEtldPlus1("google.com.au").Serialize());
+  handler()->HandleClearSiteGroupDataAndCookies(clear_group_args);
+
+  browsing_data_model_test_util::ValidateBrowsingDataEntries(
+      handler()->GetBrowsingDataModelForTesting(), {});
+  EXPECT_TRUE(GetOnStorageFetchedSentList().empty());
+
+  // Second, verify a bare eTLD+1 first-party partitioned cookie is also
+  // reported as unpartitioned so origin-level deletion clears it.
+  SetupModel(base::BindLambdaForTesting([this](const TestModel& model) {
+    model.browsing_data_model->AddBrowsingData(
+        kPartitionedHttpsGoogleAu1PCookie.data_key,
+        BrowsingDataModel::StorageType::kCookie, /*storage_size=*/0,
+        /*cookie_count=*/1);
+  }));
+
+  storage_and_cookie_list = GetOnStorageFetchedSentList();
+  ASSERT_EQ(1U, storage_and_cookie_list.size());
+  std::string reported_origin;
+  {
+    const base::DictValue& site_group = storage_and_cookie_list[0].GetDict();
+    const base::ListValue* origin_list = site_group.FindList("origins");
+    ASSERT_TRUE(origin_list);
+    ASSERT_EQ(1U, origin_list->size());
+    const base::DictValue& origin_info = (*origin_list)[0].GetDict();
+    reported_origin = CHECK_DEREF(origin_info.FindString("origin"));
+    EXPECT_EQ("http://google.com.au/", reported_origin);
+    EXPECT_EQ(1, origin_info.FindDouble("numCookies"));
+    EXPECT_FALSE(origin_info.FindBool("isPartitioned").value_or(true));
+  }
+
+  base::ListValue clear_origin_args;
+  clear_origin_args.Append(reported_origin);
+  handler()->HandleClearUnpartitionedUsage(clear_origin_args);
+
+  browsing_data_model_test_util::ValidateBrowsingDataEntries(
+      handler()->GetBrowsingDataModelForTesting(), {});
+  EXPECT_TRUE(GetOnStorageFetchedSentList().empty());
 }
 
 #if BUILDFLAG(IS_WIN)
