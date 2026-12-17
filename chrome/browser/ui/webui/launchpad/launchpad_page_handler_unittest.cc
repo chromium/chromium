@@ -21,6 +21,7 @@
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
+#include "base/uuid.h"
 #include "chrome/browser/glic/glic_profile_manager.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
@@ -37,6 +38,7 @@
 #include "chrome/browser/personal_context/personal_context_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
+#include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
@@ -56,6 +58,10 @@
 #include "components/personal_context/proto/context_memory_service.pb.h"
 #include "components/personal_context/proto/features/auto_todos.pb.h"
 #include "components/personal_context/proto/features/common_data.pb.h"
+#include "components/saved_tab_groups/public/saved_tab_group.h"
+#include "components/saved_tab_groups/public/tab_group_sync_service.h"
+#include "components/saved_tab_groups/public/types.h"
+#include "components/saved_tab_groups/test_support/mock_tab_group_sync_service.h"
 #include "components/tab_groups/tab_group_color.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tab_groups/tab_group_visual_data.h"
@@ -205,16 +211,18 @@ class LaunchpadPageHandlerTest : public ChromeRenderViewHostTestHarness {
   }
 
   // Configures `mock_browser_window_.OpenURL()` to append a test WebContents to
-  // `tab_strip_model_` and record each opened URL in `opened_urls`.
-  void EnableTestTabOpening(std::vector<GURL>& opened_urls) {
+  // `tab_strip_model_` and optionally record each opened URL in `opened_urls`.
+  void EnableTestTabOpening(std::vector<GURL>* opened_urls = nullptr) {
     ON_CALL(mock_browser_window_, OpenURL(_, _))
         .WillByDefault(
-            [this, &opened_urls](
+            [this, opened_urls](
                 const content::OpenURLParams& params,
                 base::OnceCallback<void(content::NavigationHandle&)>) {
               EXPECT_TRUE(ui::PageTransitionCoreTypeIs(
                   params.transition, ui::PAGE_TRANSITION_AUTO_BOOKMARK));
-              opened_urls.push_back(params.url);
+              if (opened_urls) {
+                opened_urls->push_back(params.url);
+              }
               std::unique_ptr<content::WebContents> new_contents =
                   content::WebContentsTester::CreateTestWebContents(profile(),
                                                                     nullptr);
@@ -223,6 +231,24 @@ class LaunchpadPageHandlerTest : public ChromeRenderViewHostTestHarness {
                                                   /*foreground=*/false);
               return raw_contents;
             });
+  }
+
+  void EnableTestTabOpening(std::vector<GURL>& opened_urls) {
+    EnableTestTabOpening(&opened_urls);
+  }
+
+  tab_groups::MockTabGroupSyncService* SetUpMockTabGroupSyncService() {
+    auto* mock_sync_service = static_cast<tab_groups::MockTabGroupSyncService*>(
+        tab_groups::TabGroupSyncServiceFactory::GetInstance()
+            ->SetTestingFactoryAndUse(
+                profile(),
+                base::BindRepeating([](content::BrowserContext*)
+                                        -> std::unique_ptr<KeyedService> {
+                  return std::make_unique<
+                      testing::NiceMock<tab_groups::MockTabGroupSyncService>>();
+                })));
+    EXPECT_TRUE(mock_sync_service);
+    return mock_sync_service;
   }
 
   base::test::ScopedFeatureList feature_list_;
@@ -1255,6 +1281,298 @@ TEST_F(LaunchpadPageHandlerTest, OpenUrlsInTabGroup_TruncatesLongGroupLabel) {
   ASSERT_TRUE(tab_group);
   EXPECT_EQ(std::u16string(launchpad::mojom::kMaxTabGroupLabelLength - 1, u'a'),
             tab_group->visual_data()->title());
+}
+
+TEST_F(LaunchpadPageHandlerTest, OpenUrlsInTabGroup_UnpinsCreatedTabGroup) {
+  EnableTestTabOpening();
+
+  auto* mock_sync_service = SetUpMockTabGroupSyncService();
+  ASSERT_TRUE(mock_sync_service);
+
+  const base::Uuid test_guid = base::Uuid::GenerateRandomV4();
+  ON_CALL(*mock_sync_service,
+          GetGroup(testing::A<const tab_groups::LocalTabGroupID&>()))
+      .WillByDefault([test_guid](const tab_groups::LocalTabGroupID& local_id) {
+        return tab_groups::SavedTabGroup(u"Research Todo",
+                                         tab_groups::TabGroupColorId::kBlue, {},
+                                         /*position=*/0, test_guid, local_id);
+      });
+
+  EXPECT_CALL(*mock_sync_service,
+              UpdateGroupPosition(test_guid, std::optional<bool>(false),
+                                  std::optional<int>(std::nullopt)));
+
+  base::test::TestFuture<bool> future;
+  remote_->OpenUrlsInTabGroup(
+      "Research Todo",
+      {GURL("https://example.com/1"), GURL("https://example.com/2")},
+      future.GetCallback());
+  EXPECT_TRUE(future.Get());
+}
+
+TEST_F(LaunchpadPageHandlerTest,
+       OpenUrlsInTabGroup_DefersUnpinUntilTabGroupSyncServiceInitialized) {
+  EnableTestTabOpening();
+
+  auto* mock_sync_service = SetUpMockTabGroupSyncService();
+  ASSERT_TRUE(mock_sync_service);
+
+  tab_groups::TabGroupSyncService::Observer* captured_observer = nullptr;
+  EXPECT_CALL(*mock_sync_service, AddObserver(_))
+      .WillOnce([&](tab_groups::TabGroupSyncService::Observer* observer) {
+        captured_observer = observer;
+      });
+  EXPECT_CALL(*mock_sync_service, RemoveObserver(_)).Times(0);
+
+  // Simulate `TabGroupSyncService` not yet initialized: `GetGroup()` returns
+  // `std::nullopt` during `OpenUrlsInTabGroup`.
+  ON_CALL(*mock_sync_service,
+          GetGroup(testing::A<const tab_groups::LocalTabGroupID&>()))
+      .WillByDefault(testing::Return(std::nullopt));
+  EXPECT_CALL(*mock_sync_service, UpdateGroupPosition(_, _, _)).Times(0);
+
+  base::test::TestFuture<bool> future;
+  remote_->OpenUrlsInTabGroup(
+      "Research Todo",
+      {GURL("https://example.com/1"), GURL("https://example.com/2")},
+      future.GetCallback());
+  EXPECT_TRUE(future.Get());
+  ASSERT_TRUE(captured_observer);
+  testing::Mock::VerifyAndClearExpectations(mock_sync_service);
+
+  // Once `TabGroupSyncService` finishes initializing and drains its pending
+  // `AddGroup` action, `OnInitialized()` unpins the group and stops observing.
+  const base::Uuid test_guid = base::Uuid::GenerateRandomV4();
+  ON_CALL(*mock_sync_service,
+          GetGroup(testing::A<const tab_groups::LocalTabGroupID&>()))
+      .WillByDefault([test_guid](const tab_groups::LocalTabGroupID& local_id) {
+        return tab_groups::SavedTabGroup(u"Research Todo",
+                                         tab_groups::TabGroupColorId::kBlue, {},
+                                         /*position=*/0, test_guid, local_id);
+      });
+  EXPECT_CALL(*mock_sync_service,
+              UpdateGroupPosition(test_guid, std::optional<bool>(false),
+                                  std::optional<int>(std::nullopt)));
+  EXPECT_CALL(*mock_sync_service, RemoveObserver(captured_observer));
+
+  captured_observer->OnInitialized();
+}
+
+TEST_F(LaunchpadPageHandlerTest,
+       OpenUrlsInTabGroup_DoesNotUpdateAlreadyUnpinnedGroup) {
+  EnableTestTabOpening();
+
+  auto* mock_sync_service = SetUpMockTabGroupSyncService();
+  ASSERT_TRUE(mock_sync_service);
+
+  const base::Uuid test_guid = base::Uuid::GenerateRandomV4();
+  ON_CALL(*mock_sync_service,
+          GetGroup(testing::A<const tab_groups::LocalTabGroupID&>()))
+      .WillByDefault([test_guid](const tab_groups::LocalTabGroupID& local_id) {
+        return tab_groups::SavedTabGroup(
+            u"Research Todo", tab_groups::TabGroupColorId::kBlue, {},
+            /*position=*/std::nullopt, test_guid, local_id);
+      });
+
+  EXPECT_CALL(*mock_sync_service, UpdateGroupPosition(_, _, _)).Times(0);
+  EXPECT_CALL(*mock_sync_service, AddObserver(_)).Times(0);
+
+  base::test::TestFuture<bool> future;
+  remote_->OpenUrlsInTabGroup("Research Todo", {GURL("https://example.com/1")},
+                              future.GetCallback());
+  EXPECT_TRUE(future.Get());
+}
+
+TEST_F(LaunchpadPageHandlerTest,
+       OpenUrlsInTabGroup_DeferredUnpinSurvivesHandlerDestruction) {
+  EnableTestTabOpening();
+
+  auto* mock_sync_service = SetUpMockTabGroupSyncService();
+  ASSERT_TRUE(mock_sync_service);
+
+  tab_groups::TabGroupSyncService::Observer* captured_observer = nullptr;
+  EXPECT_CALL(*mock_sync_service, AddObserver(_))
+      .WillOnce([&](tab_groups::TabGroupSyncService::Observer* observer) {
+        captured_observer = observer;
+      });
+  ON_CALL(*mock_sync_service,
+          GetGroup(testing::A<const tab_groups::LocalTabGroupID&>()))
+      .WillByDefault(testing::Return(std::nullopt));
+
+  base::test::TestFuture<bool> future;
+  remote_->OpenUrlsInTabGroup("Research Todo", {GURL("https://example.com/1")},
+                              future.GetCallback());
+  EXPECT_TRUE(future.Get());
+  ASSERT_TRUE(captured_observer);
+
+  // Simulate closing the WebUI tab before `TabGroupSyncService` finishes
+  // initializing.
+  handler_.reset();
+  remote_.reset();
+  testing::Mock::VerifyAndClearExpectations(mock_sync_service);
+
+  const base::Uuid test_guid = base::Uuid::GenerateRandomV4();
+  ON_CALL(*mock_sync_service,
+          GetGroup(testing::A<const tab_groups::LocalTabGroupID&>()))
+      .WillByDefault([test_guid](const tab_groups::LocalTabGroupID& local_id) {
+        return tab_groups::SavedTabGroup(u"Research Todo",
+                                         tab_groups::TabGroupColorId::kBlue, {},
+                                         /*position=*/0, test_guid, local_id);
+      });
+  EXPECT_CALL(*mock_sync_service,
+              UpdateGroupPosition(test_guid, std::optional<bool>(false),
+                                  std::optional<int>(std::nullopt)));
+  EXPECT_CALL(*mock_sync_service, RemoveObserver(captured_observer));
+
+  captured_observer->OnInitialized();
+}
+
+TEST_F(LaunchpadPageHandlerTest,
+       OpenUrlsInTabGroup_SyncServiceDestroyedBeforeInitialization) {
+  EnableTestTabOpening();
+
+  auto* mock_sync_service = SetUpMockTabGroupSyncService();
+  ASSERT_TRUE(mock_sync_service);
+
+  tab_groups::TabGroupSyncService::Observer* captured_observer = nullptr;
+  EXPECT_CALL(*mock_sync_service, AddObserver(_))
+      .WillOnce([&](tab_groups::TabGroupSyncService::Observer* observer) {
+        captured_observer = observer;
+      });
+  ON_CALL(*mock_sync_service,
+          GetGroup(testing::A<const tab_groups::LocalTabGroupID&>()))
+      .WillByDefault(testing::Return(std::nullopt));
+
+  base::test::TestFuture<bool> future;
+  remote_->OpenUrlsInTabGroup("Research Todo", {GURL("https://example.com/1")},
+                              future.GetCallback());
+  EXPECT_TRUE(future.Get());
+  ASSERT_TRUE(captured_observer);
+
+  EXPECT_CALL(*mock_sync_service, RemoveObserver(captured_observer));
+  captured_observer->OnWillBeDestroyed();
+}
+
+TEST_F(LaunchpadPageHandlerTest,
+       OpenUrlsInTabGroup_SyncInitializedOnAddObserverResetsObservation) {
+  EnableTestTabOpening();
+
+  auto* mock_sync_service = SetUpMockTabGroupSyncService();
+  ASSERT_TRUE(mock_sync_service);
+
+  ON_CALL(*mock_sync_service,
+          GetGroup(testing::A<const tab_groups::LocalTabGroupID&>()))
+      .WillByDefault(testing::Return(std::nullopt));
+  EXPECT_CALL(*mock_sync_service, AddObserver(_))
+      .WillOnce([](tab_groups::TabGroupSyncService::Observer* observer) {
+        observer->OnInitialized();
+      });
+  EXPECT_CALL(*mock_sync_service, RemoveObserver(_)).Times(1);
+  EXPECT_CALL(*mock_sync_service, UpdateGroupPosition(_, _, _)).Times(0);
+
+  base::test::TestFuture<bool> future;
+  remote_->OpenUrlsInTabGroup("Research Todo", {GURL("https://example.com/1")},
+                              future.GetCallback());
+  EXPECT_TRUE(future.Get());
+}
+
+TEST_F(LaunchpadPageHandlerTest,
+       OpenUrlsInTabGroup_DefersMultipleGroupsUntilInitialized) {
+  EnableTestTabOpening();
+
+  auto* mock_sync_service = SetUpMockTabGroupSyncService();
+  ASSERT_TRUE(mock_sync_service);
+
+  tab_groups::TabGroupSyncService::Observer* captured_observer = nullptr;
+  EXPECT_CALL(*mock_sync_service, AddObserver(_))
+      .Times(1)
+      .WillOnce([&](tab_groups::TabGroupSyncService::Observer* observer) {
+        captured_observer = observer;
+      });
+  ON_CALL(*mock_sync_service,
+          GetGroup(testing::A<const tab_groups::LocalTabGroupID&>()))
+      .WillByDefault(testing::Return(std::nullopt));
+
+  base::test::TestFuture<bool> first_future;
+  remote_->OpenUrlsInTabGroup("Group 1", {GURL("https://example.com/1")},
+                              first_future.GetCallback());
+  EXPECT_TRUE(first_future.Get());
+  ASSERT_TRUE(captured_observer);
+
+  base::test::TestFuture<bool> second_future;
+  remote_->OpenUrlsInTabGroup("Group 2", {GURL("https://example.com/2")},
+                              second_future.GetCallback());
+  EXPECT_TRUE(second_future.Get());
+
+  std::optional<tab_groups::TabGroupId> first_group_id =
+      tab_strip_model_->GetTabGroupForTab(0);
+  std::optional<tab_groups::TabGroupId> second_group_id =
+      tab_strip_model_->GetTabGroupForTab(1);
+  ASSERT_TRUE(first_group_id.has_value());
+  ASSERT_TRUE(second_group_id.has_value());
+  ASSERT_NE(first_group_id, second_group_id);
+  testing::Mock::VerifyAndClearExpectations(mock_sync_service);
+
+  const base::Uuid first_guid = base::Uuid::GenerateRandomV4();
+  const base::Uuid second_guid = base::Uuid::GenerateRandomV4();
+  ON_CALL(*mock_sync_service,
+          GetGroup(testing::A<const tab_groups::LocalTabGroupID&>()))
+      .WillByDefault([&](const tab_groups::LocalTabGroupID& local_id)
+                         -> std::optional<tab_groups::SavedTabGroup> {
+        if (local_id == *first_group_id) {
+          return tab_groups::SavedTabGroup(
+              u"Group 1", tab_groups::TabGroupColorId::kBlue, {},
+              /*position=*/0, first_guid, local_id);
+        }
+        if (local_id == *second_group_id) {
+          return tab_groups::SavedTabGroup(
+              u"Group 2", tab_groups::TabGroupColorId::kBlue, {},
+              /*position=*/0, second_guid, local_id);
+        }
+        return std::nullopt;
+      });
+
+  EXPECT_CALL(*mock_sync_service,
+              UpdateGroupPosition(first_guid, std::optional<bool>(false),
+                                  std::optional<int>(std::nullopt)));
+  EXPECT_CALL(*mock_sync_service,
+              UpdateGroupPosition(second_guid, std::optional<bool>(false),
+                                  std::optional<int>(std::nullopt)));
+  EXPECT_CALL(*mock_sync_service, RemoveObserver(captured_observer));
+
+  captured_observer->OnInitialized();
+}
+
+TEST_F(LaunchpadPageHandlerTest,
+       OpenUrlsInTabGroup_PostInitNullGroupSkipsObservation) {
+  EnableTestTabOpening();
+
+  auto* mock_sync_service = SetUpMockTabGroupSyncService();
+  ASSERT_TRUE(mock_sync_service);
+
+  ON_CALL(*mock_sync_service,
+          GetGroup(testing::A<const tab_groups::LocalTabGroupID&>()))
+      .WillByDefault(testing::Return(std::nullopt));
+  EXPECT_CALL(*mock_sync_service, AddObserver(_))
+      .Times(1)
+      .WillOnce([](tab_groups::TabGroupSyncService::Observer* observer) {
+        observer->OnInitialized();
+      });
+  EXPECT_CALL(*mock_sync_service, RemoveObserver(_)).Times(1);
+
+  base::test::TestFuture<bool> first_future;
+  remote_->OpenUrlsInTabGroup("Group 1", {GURL("https://example.com/1")},
+                              first_future.GetCallback());
+  EXPECT_TRUE(first_future.Get());
+  testing::Mock::VerifyAndClearExpectations(mock_sync_service);
+
+  // Subsequent call after `OnInitialized()` short-circuits without
+  // re-observing.
+  EXPECT_CALL(*mock_sync_service, AddObserver(_)).Times(0);
+  base::test::TestFuture<bool> second_future;
+  remote_->OpenUrlsInTabGroup("Group 2", {GURL("https://example.com/2")},
+                              second_future.GetCallback());
+  EXPECT_TRUE(second_future.Get());
 }
 
 class LaunchpadPageHandlerDeadlineMockTimeTest

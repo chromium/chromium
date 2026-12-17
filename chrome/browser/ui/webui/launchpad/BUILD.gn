@@ -12,6 +12,8 @@ source_set("launchpad") {
   sources = [
     "launchpad_deadline_formatter.cc",
     "launchpad_page_handler.cc",
+    "launchpad_tab_group_sync_observer.cc",
+    "launchpad_tab_group_sync_observer.h",
   ]
 
   public_deps = [
@@ -25,9 +27,11 @@ source_set("launchpad") {
     "//base:i18n",
     "//chrome/browser/launchpad",
     "//chrome/browser/profiles:profile",
+    "//chrome/browser/tab_group_sync:factories",
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/tabs:tab_strip",
     "//chrome/browser/ui/webui:webui_util",
+    "//components/saved_tab_groups/public",
     "//components/tab_groups",
     "//content/public/browser",
     "//third_party/abseil-cpp:absl",
@@ -56,6 +60,7 @@ source_set("unit_tests") {
     "//chrome/browser/personal_context",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/signin",
+    "//chrome/browser/tab_group_sync:factories",
     "//chrome/browser/ui/browser_window/test:test_support",
     "//chrome/browser/ui/tabs:tab_group",
     "//chrome/browser/ui/tabs:tab_strip",
@@ -69,6 +74,8 @@ source_set("unit_tests") {
     "//components/personal_context/core",
     "//components/personal_context/core:test_support",
     "//components/personal_context/proto:personal_context_proto",
+    "//components/saved_tab_groups/public",
+    "//components/saved_tab_groups/test_support",
     "//components/tab_groups",
     "//components/tabs:public",
     "//content/public/browser",

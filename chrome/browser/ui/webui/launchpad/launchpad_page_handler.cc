@@ -28,10 +28,13 @@
 #include "chrome/browser/launchpad/launchpad_service_factory.h"
 #include "chrome/browser/launchpad/launchpad_task.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/webui/launchpad/launchpad_deadline_formatter.h"
+#include "chrome/browser/ui/webui/launchpad/launchpad_tab_group_sync_observer.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
+#include "components/saved_tab_groups/public/tab_group_sync_service.h"
 #include "components/tab_groups/tab_group_color.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tab_groups/tab_group_visual_data.h"
@@ -344,6 +347,16 @@ void LaunchpadPageHandler::OpenUrlsInTabGroup(
       tab_groups::TabGroupColorId::kBlue,
       /*is_collapsed=*/false);
   tab_strip->ChangeTabGroupVisuals(group_id, visual_data);
+
+  // Tab groups created by Launchpad should not be pinned to the bookmarks bar.
+  // If `TabGroupSyncService` has not finished initializing yet, `AddGroup()` is
+  // queued and `GetGroup()` returns `std::nullopt`, so defer unpinning until
+  // `OnInitialized()`.
+  if (tab_groups::TabGroupSyncService* sync_service =
+          tab_groups::TabGroupSyncServiceFactory::GetForProfile(
+              &profile_.get())) {
+    LaunchpadTabGroupSyncObserver::UnpinOrDefer(sync_service, group_id);
+  }
 
   // Re-resolve the first opened tab after `AddToNewGroup` in case grouping
   // moved the tabs (e.g. out of an existing group).
