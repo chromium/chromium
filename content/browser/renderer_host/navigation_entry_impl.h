@@ -16,7 +16,7 @@
 #include "base/containers/flat_map.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
-#include "base/memory/safety_checks.h"
+#include "base/memory/sanitized_object.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "content/browser/back_forward_cache/back_forward_cache_metrics.h"
