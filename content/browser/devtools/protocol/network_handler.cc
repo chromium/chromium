@@ -2872,14 +2872,16 @@ Response NetworkHandler::EmulateNetworkConditions(
     std::optional<double> packet_loss,
     std::optional<int> packet_queue_length,
     std::optional<bool> packet_reordering) {
-  // The renderer doesn't support this command for dedicated workers, as it
-  // overrides the network state of the whole process. Reject it before it
-  // applies the conditions to the requests of the worker, so that it has no
-  // effect when it fails. Network.emulateNetworkConditionsByRule is the
-  // command that dedicated workers support.
+  // The renderer doesn't support this command for dedicated workers or
+  // worklets, as it overrides the network state of the whole process. Reject it
+  // before it applies the conditions to the requests of the worker or worklet,
+  // so that it has no effect when it fails.
+  // Network.emulateNetworkConditionsByRule is the command that dedicated
+  // workers and worklets support.
   if (scoped_refptr<DevToolsAgentHostImpl> host =
           DevToolsAgentHostImpl::GetForId(host_id_);
-      host && host->GetType() == DevToolsAgentHost::kTypeDedicatedWorker) {
+      host && (host->GetType() == DevToolsAgentHost::kTypeDedicatedWorker ||
+               host->GetType() == DevToolsAgentHost::kTypeWorklet)) {
     return Response::ServerError("Not supported");
   }
   std::vector<network::mojom::MatchedNetworkConditionsPtr> network_conditions;

@@ -95,7 +95,8 @@ void DevToolsRendererChannel::ClearPreservedWorkerNetworkConditions(
   for (WorkerOrWorkletDevToolsAgentHost* host : child_targets_) {
     host->GetRendererChannel()->ClearPreservedWorkerNetworkConditions(
         parent_frame_id);
-    if (host->GetParentFrameId() == parent_frame_id) {
+    if (host->GetParentFrameIdForPreservedNetworkConditions() ==
+        parent_frame_id) {
       host->ClearPreservedNetworkConditions();
     }
   }
@@ -257,6 +258,8 @@ void DevToolsRendererChannel::ChildTargetCreated(
       agent_host = base::MakeRefCounted<WorkletDevToolsAgentHost>(
           process_id_, filtered_url, std::move(name),
           devtools_worker_token.value(), owner_->GetId(),
+          frame_host_ ? frame_host_->GetDevToolsFrameToken().ToString()
+                      : std::string(),
           base::BindOnce(&DevToolsRendererChannel::ChildTargetDestroyed,
                          weak_factory_.GetWeakPtr()));
       break;

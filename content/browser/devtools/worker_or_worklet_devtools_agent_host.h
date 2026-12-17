@@ -60,17 +60,19 @@ class CONTENT_EXPORT WorkerOrWorkletDevToolsAgentHost
 
   // Keeps the network conditions that the attached sessions emulate after the
   // sessions detach. Call this before a forced detach of the sessions of a
-  // worker that continues to run. The conditions are cleared when the worker
-  // disconnects, when a new session attaches, or when the client that set them
-  // disconnects. Only dedicated workers have sessions with network conditions
-  // (see DedicatedWorkerDevToolsAgentHost::AttachSession()), so this does
-  // nothing for worklets.
+  // worker or worklet that continues to run. The conditions are cleared when
+  // the worker or worklet disconnects, when a new session of the same client
+  // attaches, or when the client that set them disconnects.
   void PreserveNetworkConditions();
   // Clears the network conditions that PreserveNetworkConditions() kept.
   void ClearPreservedNetworkConditions();
   // Clears the preserved network conditions that belong to `root_session`.
   void ClearPreservedNetworkConditionsForRootSession(
       DevToolsSession* root_session);
+  // Returns the owning frame ID for back/forward cache cleanup. Defaults to
+  // GetParentFrameId(); WorkletDevToolsAgentHost overrides this without
+  // exposing parentFrameId in CDP TargetInfo.
+  virtual std::string GetParentFrameIdForPreservedNetworkConditions();
 
  protected:
   WorkerOrWorkletDevToolsAgentHost(

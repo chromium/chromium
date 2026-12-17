@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "base/containers/span.h"
+#include "base/functional/callback_helpers.h"
 #include "base/json/json_reader.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
@@ -23,6 +24,7 @@
 #include "base/values.h"
 #include "content/browser/devtools/devtools_agent_host_impl.h"
 #include "content/browser/devtools/protocol/runtime.h"
+#include "content/browser/devtools/worklet_devtools_agent_host.h"
 #include "content/browser/storage_partition_impl.h"
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/devtools_agent_host_client.h"
@@ -1693,6 +1695,70 @@ TEST_F(NetworkHandlerRendererReportTest, SanitizesStringsOfReport) {
             *event.FindStringByDottedPath("params.response.statusText"));
   EXPECT_EQ("\xc3\xbf",
             *event.FindStringByDottedPath("params.response.mimeType"));
+}
+
+// WorkletDevToolsAgentHost attaches a NetworkHandler that reads per-process
+// response records and reports its parent frame ID for bfcache cleanup.
+TEST_F(NetworkHandlerRendererReportTest,
+       WorkletAgentHostAttachesNetworkHandler) {
+  const std::string parent_frame_id =
+      main_test_rfh()->GetDevToolsFrameToken().ToString();
+  auto worklet_host = base::MakeRefCounted<WorkletDevToolsAgentHost>(
+      main_test_rfh()->GetProcess()->GetID().GetUnsafeValue(),
+      GURL("https://a.test/worklet.js"), "worklet",
+      base::UnguessableToken::Create(), agent_host().GetId(), parent_frame_id,
+      base::DoNothing());
+  EXPECT_TRUE(static_cast<DevToolsAgentHostImpl*>(worklet_host.get())
+                  ->GetParentFrameId()
+                  .empty());
+  EXPECT_EQ(parent_frame_id,
+            static_cast<WorkerOrWorkletDevToolsAgentHost*>(worklet_host.get())
+                ->GetParentFrameIdForPreservedNetworkConditions());
+  TestDevToolsClient worklet_client;
+  ASSERT_TRUE(worklet_host->AttachClient(&worklet_client));
+  base::ScopedClosureRunner detach_worklet(base::BindOnce(
+      [](scoped_refptr<WorkletDevToolsAgentHost> host,
+         TestDevToolsClient* client) {
+        EXPECT_TRUE(host->DetachClient(client));
+      },
+      worklet_host, &worklet_client));
+
+  // Disable the main frame's NetworkHandler so this test verifies that the
+  // worklet handler opens the per-process response record gate on its own.
+  handler().Disable();
+
+  std::vector<NetworkHandler*> handlers =
+      NetworkHandler::ForAgentHost(worklet_host.get());
+  ASSERT_EQ(handlers.size(), 1u);
+  NetworkHandler* worklet_handler = handlers.front();
+  worklet_handler->Enable(std::nullopt, std::nullopt, std::nullopt,
+                          std::nullopt, std::nullopt);
+
+  // EmulateNetworkConditions is rejected before applying conditions on
+  // worklets.
+  EXPECT_TRUE(worklet_handler
+                  ->EmulateNetworkConditions(
+                      /*offline=*/true, /*latency=*/0,
+                      /*download_throughput=*/0, /*upload_throughput=*/0,
+                      std::nullopt, std::nullopt, std::nullopt, std::nullopt)
+                  .IsError());
+
+  AddRecord("w1", "https://a.test/worklet.js", *MakeRecord());
+  worklet_handler->RendererReportedNetworkEvent(MakeResponseReceived(
+      "w1", MakeRendererResponse("https://a.test/worklet.js")));
+
+  bool found_response = false;
+  for (const std::string& raw : worklet_client.messages()) {
+    std::optional<base::DictValue> message =
+        base::JSONReader::ReadDict(raw, base::JSON_PARSE_RFC);
+    if (message && message->FindStr("method") == "Network.responseReceived") {
+      EXPECT_EQ("secure",
+                message->FindStrByDottedPath("params.response.securityState"));
+      EXPECT_EQ("h2", message->FindStrByDottedPath("params.response.protocol"));
+      found_response = true;
+    }
+  }
+  EXPECT_TRUE(found_response);
 }
 
 }  // namespace

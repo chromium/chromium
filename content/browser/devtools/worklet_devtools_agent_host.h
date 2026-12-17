@@ -6,10 +6,12 @@
 #define CONTENT_BROWSER_DEVTOOLS_WORKLET_DEVTOOLS_AGENT_HOST_H_
 
 #include "content/browser/devtools/worker_or_worklet_devtools_agent_host.h"
+#include "content/common/content_export.h"
 
 namespace content {
 
-class WorkletDevToolsAgentHost final : public WorkerOrWorkletDevToolsAgentHost {
+class CONTENT_EXPORT WorkletDevToolsAgentHost final
+    : public WorkerOrWorkletDevToolsAgentHost {
  public:
   WorkletDevToolsAgentHost(
       int process_id,
@@ -17,6 +19,7 @@ class WorkletDevToolsAgentHost final : public WorkerOrWorkletDevToolsAgentHost {
       const std::string& name,
       const base::UnguessableToken& devtools_worker_token,
       const std::string& parent_id,
+      const std::string& parent_frame_id,
       base::OnceCallback<void(DevToolsAgentHostImpl*)> destroyed_callback);
 
  private:
@@ -25,8 +28,13 @@ class WorkletDevToolsAgentHost final : public WorkerOrWorkletDevToolsAgentHost {
   // DevToolsAgentHost overrides
   std::string GetType() override;
 
+  // WorkerOrWorkletDevToolsAgentHost overrides
+  std::string GetParentFrameIdForPreservedNetworkConditions() override;
+
   // DevToolsAgentHostImpl overrides
   bool AttachSession(DevToolsSession* session) override;
+
+  const std::string parent_frame_id_;
 };
 
 }  // namespace content

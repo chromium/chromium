@@ -79,6 +79,11 @@ void WorkerOrWorkletDevToolsAgentHost::ClearPreservedNetworkConditions() {
   }
 }
 
+std::string WorkerOrWorkletDevToolsAgentHost::
+    GetParentFrameIdForPreservedNetworkConditions() {
+  return GetParentFrameId();
+}
+
 void WorkerOrWorkletDevToolsAgentHost::
     ClearPreservedNetworkConditionsForRootSession(
         DevToolsSession* root_session) {
