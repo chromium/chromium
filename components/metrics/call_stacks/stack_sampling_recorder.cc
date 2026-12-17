@@ -5,6 +5,8 @@
 #include "components/metrics/call_stacks/stack_sampling_recorder.h"
 
 #include <sys/file.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #include <string>
 #include <utility>
@@ -31,6 +33,42 @@ constexpr char kDefaultFilePath[] = "/tmp/stack-sampling-data";
 // part of an integration test and the test doesn't want to have a large
 // timeout.
 constexpr base::TimeDelta kTimeBetweenWrites = base::Seconds(1);
+
+// Verifies that `file` refers to a safe output file before locking or writing.
+// Because the default path is in the world-writable /tmp directory, another
+// user could pre-create a special file or a file with permissive permissions at
+// that path.
+bool IsSafeOutputFile(const base::File& file, const base::FilePath& file_path) {
+  struct stat file_stat;
+  if (fstat(file.GetPlatformFile(), &file_stat) != 0) {
+    PLOG(ERROR) << "Unable to stat " << file_path;
+    return false;
+  }
+
+  // Only write to regular files (reject directories, FIFOs, devices, sockets).
+  if (!S_ISREG(file_stat.st_mode)) {
+    LOG(ERROR) << "Refusing to write to non-regular file " << file_path;
+    return false;
+  }
+
+  // Require the file to be owned by the current user so we do not write to a
+  // file pre-created by another user in /tmp.
+  if (file_stat.st_uid != geteuid()) {
+    LOG(ERROR) << "Refusing to write to file not owned by current user "
+               << file_path;
+    return false;
+  }
+
+  // Reject group- or world-writable files so other local users cannot tamper
+  // with the output.
+  if ((file_stat.st_mode & (S_IWGRP | S_IWOTH)) != 0) {
+    LOG(ERROR) << "Refusing to write to group- or world-writable file "
+               << file_path;
+    return false;
+  }
+
+  return true;
+}
 }  // namespace
 
 StackSamplingRecorder::StackSamplingRecorder()
@@ -79,13 +117,19 @@ void StackSamplingRecorder::WriteFileHelper() {
   }
 
   // Don't use the open flags that truncate the file; we can't truncate until
-  // the lock succeeds.
-  base::File file(file_path_,
-                  base::File::FLAG_OPEN_ALWAYS | base::File::FLAG_WRITE);
+  // the lock succeeds. Use FLAG_NO_FOLLOW to avoid following symlinks in the
+  // world-writable /tmp directory.
+  base::File file(file_path_, base::File::FLAG_OPEN_ALWAYS |
+                                  base::File::FLAG_WRITE |
+                                  base::File::FLAG_NO_FOLLOW);
 
   if (!file.IsValid()) {
     LOG(ERROR) << "Failed to open " << file_path_ << ": "
                << base::File::ErrorToString(file.error_details());
+    return;
+  }
+
+  if (!IsSafeOutputFile(file, file_path_)) {
     return;
   }
 

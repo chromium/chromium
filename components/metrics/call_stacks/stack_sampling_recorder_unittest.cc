@@ -7,6 +7,8 @@
 #include <sys/file.h>
 
 #include <memory>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/check.h"
@@ -239,6 +241,52 @@ TEST_F(StackSamplingRecorderTest, DoesNotCrashOnUnwritableFile) {
   recorder_->SetSuccessfullyCollectedCounts(counts);
 
   recorder_->WriteFileHelper();
+}
+
+TEST_F(StackSamplingRecorderTest, DoesNotFollowSymlink) {
+  base::FilePath target_path = tmp_dir_.GetPath().Append("target-file");
+  constexpr std::string_view kOriginalContent = "do not overwrite";
+  ASSERT_TRUE(base::WriteFile(target_path, kOriginalContent));
+  ASSERT_TRUE(base::CreateSymbolicLink(target_path, output_path_));
+
+  metrics::CallStackProfileMetricsProvider::ProcessThreadCount counts;
+  counts[metrics::BROWSER_PROCESS][metrics::MAIN_THREAD] = 5;
+  recorder_->SetSuccessfullyCollectedCounts(counts);
+
+  recorder_->WriteFileHelper();
+
+  std::string actual_content;
+  ASSERT_TRUE(base::ReadFileToString(target_path, &actual_content));
+  EXPECT_EQ(actual_content, kOriginalContent);
+}
+
+TEST_F(StackSamplingRecorderTest, DoesNotFollowDanglingSymlink) {
+  base::FilePath target_path = tmp_dir_.GetPath().Append("nonexistent-target");
+  ASSERT_TRUE(base::CreateSymbolicLink(target_path, output_path_));
+
+  metrics::CallStackProfileMetricsProvider::ProcessThreadCount counts;
+  counts[metrics::BROWSER_PROCESS][metrics::MAIN_THREAD] = 5;
+  recorder_->SetSuccessfullyCollectedCounts(counts);
+
+  recorder_->WriteFileHelper();
+
+  EXPECT_FALSE(base::PathExists(target_path));
+}
+
+TEST_F(StackSamplingRecorderTest, DoesNotWriteToGroupOrWorldWritableFile) {
+  constexpr std::string_view kOriginalContent = "do not overwrite";
+  ASSERT_TRUE(base::WriteFile(output_path_, kOriginalContent));
+  ASSERT_TRUE(base::SetPosixFilePermissions(output_path_, 0666));
+
+  metrics::CallStackProfileMetricsProvider::ProcessThreadCount counts;
+  counts[metrics::BROWSER_PROCESS][metrics::MAIN_THREAD] = 5;
+  recorder_->SetSuccessfullyCollectedCounts(counts);
+
+  recorder_->WriteFileHelper();
+
+  std::string actual_content;
+  ASSERT_TRUE(base::ReadFileToString(output_path_, &actual_content));
+  EXPECT_EQ(actual_content, kOriginalContent);
 }
 
 // Called on a second thread to make sure the file doesn't change while locked.
