@@ -9,12 +9,11 @@
 #include <memory>
 #include <string>
 #include <utility>
-#include <vector>
 
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/json/json_writer.h"
-#include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/syslog_logging.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/win/win_util.h"
@@ -183,6 +182,10 @@ class CredentialProviderWebUIMessageHandler
     OnSigninComplete(args);
   }
 
+  base::WeakPtr<CredentialProviderWebUIMessageHandler> GetWeakPtr() {
+    return weak_ptr_factory_.GetWeakPtr();
+  }
+
  private:
   base::DictValue ParseArgs(const base::ListValue& args, int* out_exit_code) {
     CHECK(out_exit_code, base::NotFatalUntil::M162);
@@ -255,6 +258,8 @@ class CredentialProviderWebUIMessageHandler
 
   HandleGcpwSigninCompleteResult signin_callback_;
   const std::string additional_mdm_oauth_scopes_;
+  base::WeakPtrFactory<CredentialProviderWebUIMessageHandler> weak_ptr_factory_{
+      this};
 };
 
 }  // namespace
@@ -280,9 +285,12 @@ class CredentialProviderWebDialogDelegate : public ui::WebDialogDelegate {
         reauth_gaia_id_(std::move(reauth_gaia_id)),
         email_domains_(std::move(email_domains)),
         gcpw_endpoint_path_(std::move(gcpw_endpoint_path)),
-        additional_mdm_oauth_scopes_(std::move(additional_mdm_oauth_scopes)),
-        show_tos_(std::move(show_tos)),
-        signin_callback_(std::move(signin_callback)) {}
+        show_tos_(std::move(show_tos)) {
+    auto handler = std::make_unique<CredentialProviderWebUIMessageHandler>(
+        std::move(signin_callback), std::move(additional_mdm_oauth_scopes));
+    handler_ = handler->GetWeakPtr();
+    AddWebUIMessageHandler(std::move(handler));
+  }
 
   CredentialProviderWebDialogDelegate(
       const CredentialProviderWebDialogDelegate&) = delete;
@@ -341,15 +349,6 @@ class CredentialProviderWebDialogDelegate : public ui::WebDialogDelegate {
     return std::string();
   }
 
-  void GetWebUIMessageHandlers(
-      std::vector<content::WebUIMessageHandler*>* handlers) override {
-    // The WebDialogUI will own and delete this message handler.
-    CHECK(!handler_, base::NotFatalUntil::M162);
-    handler_ = new CredentialProviderWebUIMessageHandler(
-        std::move(signin_callback_), std::move(additional_mdm_oauth_scopes_));
-    handlers->push_back(handler_);
-  }
-
   void GetDialogSize(gfx::Size* size) const override {
     // TODO(crbug.com/40601014): Figure out exactly what size the dialog should
     // be.
@@ -368,7 +367,9 @@ class CredentialProviderWebDialogDelegate : public ui::WebDialogDelegate {
     // this function is also called when the user completes the sign in
     // successfully and output has already been written.  In this case the
     // abort is not possible and this call is a noop.
-    handler_->AbortIfPossible();
+    if (handler_) {
+      handler_->AbortIfPossible();
+    }
 
     // Class owns itself and thus needs to be deleted eventually after the
     // closed call back has been signalled since it will no longer be accessed
@@ -402,19 +403,13 @@ class CredentialProviderWebDialogDelegate : public ui::WebDialogDelegate {
   // Specific gaia endpoint path to use for signin page.
   const std::string gcpw_endpoint_path_;
 
-  // Additional mdm oauth scopes flag value.
-  std::string additional_mdm_oauth_scopes_;
-
   // Show tos page in the login path when this parameter is set to 1.
   const std::string show_tos_;
 
-  // Callback that will be called when a valid sign in has been completed
-  // through the dialog.
-  mutable HandleGcpwSigninCompleteResult signin_callback_;
-
-  mutable raw_ptr<CredentialProviderWebUIMessageHandler,
-                  AcrossTasksDanglingUntriaged>
-      handler_ = nullptr;
+  // WebUI takes ownership of the handler once HandleRenderFrameCreated() runs,
+  // so if WebUI is torn down or swapped before OnDialogClosed(), a raw pointer
+  // would dangle.
+  base::WeakPtr<CredentialProviderWebUIMessageHandler> handler_;
 };
 
 bool ValidateSigninCompleteResult(const std::string& access_token,
