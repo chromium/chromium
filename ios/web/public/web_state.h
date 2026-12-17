@@ -592,10 +592,18 @@ class WebState : public base::SupportsUserData {
   // cloned starts in `kDefault`. On an unrealized `WebState`, the mode is
   // stored without realizing it.
   //
+  // Web views are created in the stored mode. They are created in `kDefault`
+  // instead if the `WebState` was opened by another page (`HasOpener()`) or if
+  // `kActive` cannot be set up.
+  //
   // Does nothing and returns false if `mode` is `kActive` and
   // `web::IsSustainedPageModeSupported()` returns false.
   //
-  // Returns whether this started a reload of the page.
+  // Returns whether this started a reload of the page: if the current web view
+  // was not created in `mode`, it is replaced by one that is, which reloads the
+  // page.
+  // TODO(crbug.com/587358758): Replace the current web view. Until then, this
+  // returns false.
   virtual bool SetSustainedPageMode(SustainedPageMode mode);
 
   // Helper that calls ForceRealizedWithPolicy() with default policy.

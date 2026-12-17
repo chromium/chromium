@@ -28,6 +28,7 @@
 #import "base/trace_event/trace_event.h"
 #import "build/branding_buildflags.h"
 #import "build/config/ios/buildflags.h"
+#import "ios/public/provider/web/sustained_page_api.h"
 #import "ios/public/provider/web/zoom_api.h"
 #import "ios/web/common/annotations_utils.h"
 #import "ios/web/common/crw_edit_menu_builder.h"
@@ -59,6 +60,7 @@
 #import "ios/web/public/js_messaging/web_frames_manager.h"
 #import "ios/web/public/navigation/referrer.h"
 #import "ios/web/public/permissions/permissions.h"
+#import "ios/web/public/sustained_page_mode.h"
 #import "ios/web/public/ui/crw_web_view_scroll_view_proxy.h"
 #import "ios/web/public/web_client.h"
 #import "ios/web/public/web_state.h"
@@ -1563,8 +1565,24 @@ CrFullscreenState CrFullscreenStateFromWKFullscreenState(
 // Creates a web view if it's not yet created.
 - (WKWebView*)ensureWebViewCreated {
   TRACE_EVENT("ui", "-[CRWWebController ensureWebViewCreated]");
-  WKWebViewConfiguration* config =
-      [self webViewConfigurationProvider].GetWebViewConfiguration();
+  // A configuration is only needed to create a web view.
+  WKWebViewConfiguration* config = nil;
+  if (!self.webView) {
+    config = [self webViewConfigurationProvider].GetWebViewConfiguration();
+
+    // Whether the web view is created in `SustainedPageMode::kActive`; see
+    // `WebState::SetSustainedPageMode()`.
+    web::WebStateImpl* webState = self.webStateImpl;
+    const BOOL sustainedPageModeActive =
+        webState->GetSustainedPageMode() == web::SustainedPageMode::kActive &&
+        !webState->HasOpener() && web::IsSustainedPageModeSupported();
+    if (sustainedPageModeActive) {
+      // If the provider cannot prepare `config`, the web view is created in
+      // `SustainedPageMode::kDefault`.
+      web::provider::PrepareWebViewConfigurationForSustainedPage(config);
+    }
+  }
+
   return [self ensureWebViewCreatedWithConfiguration:config];
 }
 
