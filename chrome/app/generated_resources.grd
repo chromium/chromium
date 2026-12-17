@@ -9142,6 +9142,48 @@ Keep your key file in a safe place. You will need it to create new versions of y
         <message name="IDS_AGENTS_GIVE_TASK_BACK" desc="Placeholder label for the button on the agent actuation overlay that resumes agent control of the tab after the user took over." translateable="false">
           Give task back
         </message>
+        <message name="IDS_AGENT_PERMISSION_PROMPT_TITLE" desc="Document title for the agent permission prompt WebUI." translateable="false">
+          Agent Permission Prompt
+        </message>
+        <message name="IDS_AGENT_PERMISSION_PROMPT_HEADING" desc="Heading of the agent permission prompt indicating which extension is requesting permissions." translateable="false">
+          <ph name="REQUESTER">$1<ex>My Extension</ex></ph> wants to
+        </message>
+        <message name="IDS_AGENT_PERMISSION_PROMPT_DEFAULT_REQUESTER" desc="Fallback requester name shown when an extension name cannot be resolved." translateable="false">
+          This page
+        </message>
+        <message name="IDS_AGENT_PERMISSION_PROMPT_SHARE_TABS_HEADER" desc="Section heading listing browser tabs the extension requests to share." translateable="false">
+          Share these tabs
+        </message>
+        <message name="IDS_AGENT_PERMISSION_PROMPT_READ_ONLY" desc="Dropdown option indicating read-only access to a shared tab." translateable="false">
+          Read-only
+        </message>
+        <message name="IDS_AGENT_PERMISSION_PROMPT_ACTUATE" desc="Dropdown option indicating interactive (read-write / actuate) access to a shared tab." translateable="false">
+          Actuate
+        </message>
+        <message name="IDS_AGENT_PERMISSION_PROMPT_TAB_ACCESS_MODE_LABEL" desc="Accessible label for the per-tab access level dropdown." translateable="false">
+          Tab access level
+        </message>
+        <message name="IDS_AGENT_PERMISSION_PROMPT_ORIGINS_HEADER" desc="Section heading listing site origins the extension requests permission to navigate to." translateable="false">
+          Navigate to these sites
+        </message>
+        <message name="IDS_AGENT_PERMISSION_PROMPT_UNKNOWN_TAB" desc="Fallback label for a requested tab whose title and URL could not be resolved." translateable="false">
+          Unknown tab
+        </message>
+        <message name="IDS_AGENT_PERMISSION_PROMPT_ALLOW" desc="Label of the primary button granting the requested agent permissions." translateable="false">
+          Allow
+        </message>
+        <message name="IDS_AGENT_PERMISSION_PROMPT_DENY" desc="Label of the secondary button denying the requested agent permissions." translateable="false">
+          Don't allow
+        </message>
+        <message name="IDS_AGENT_PERMISSION_PROMPT_ALLOWED" desc="Status badge shown after the user clicks Allow." translateable="false">
+          Allowed
+        </message>
+        <message name="IDS_AGENT_PERMISSION_PROMPT_DENIED" desc="Status badge shown after the user clicks Don't allow." translateable="false">
+          Denied
+        </message>
+        <message name="IDS_AGENT_PERMISSION_PROMPT_IDLE" desc="Placeholder status shown when no permissions have been requested." translateable="false">
+          No permissions requested
+        </message>
       </if>
 
       <!-- Bookmarks strings -->

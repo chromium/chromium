@@ -1,0 +1,82 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+module agent_permission_prompt.mojom;
+
+import "ui/gfx/geometry/mojom/geometry.mojom";
+
+// User decision state for the current permission request.
+enum Decision {
+  kNone,
+  kAllowed,
+  kDenied,
+};
+
+// A resolved tab entry displayed in the permission prompt.
+struct TabEntry {
+  int32 tab_id;
+  string title;
+  string subtitle;
+  string url;
+};
+
+// A navigation origin displayed in the permission prompt.
+struct OriginEntry {
+  // Serialized origin (e.g. "https://example.com") used for approval matching.
+  string origin;
+  // Security-formatted display label (IDN-decoded, HTTPS scheme elided).
+  string display_label;
+};
+
+// Snapshot of the current permission prompt state pushed to the WebUI page.
+struct PromptState {
+  // Monotonic generation counter for the current request, used to reject stale
+  // GetState() replies and stale Approve()/Deny() calls.
+  uint64 request_id;
+  string requester;
+  Decision last_decision;
+  array<TabEntry> read_tabs;
+  array<TabEntry> actuate_tabs;
+  array<OriginEntry> origins;
+};
+
+// Browser-side bootstrap interface implemented in the browser process and
+// called by the chrome://agent-permission-prompt/ WebUI renderer. Bound 1:1
+// per AgentPermissionPromptUI document via BrowserInterfaceBroker.
+interface PageHandlerFactory {
+  // Binds the bidirectional PageHandler / Page pair for this WebUI document,
+  // replacing any previous handler bound for the same document.
+  CreatePageHandler(pending_remote<Page> page,
+                    pending_receiver<PageHandler> handler);
+};
+
+// Browser-side handler implemented in the browser process and called by the
+// chrome://agent-permission-prompt/ WebUI renderer. Vended 1:1 per WebUI
+// document via PageHandlerFactory::CreatePageHandler().
+interface PageHandler {
+  // Requests the current prompt state snapshot.
+  GetState() => (PromptState state);
+
+  // Records that the user approved the permission request identified by
+  // `request_id`. Ignored if `request_id` is stale or already decided.
+  Approve(uint64 request_id);
+
+  // Records that the user denied the permission request identified by
+  // `request_id`. Ignored if `request_id` is stale or already decided.
+  Deny(uint64 request_id);
+
+  // Reports the rendered card's preferred size in CSS pixels. Non-positive
+  // dimensions are ignored; positive dimensions are clamped to 2000px.
+  SetPreferredSize(gfx.mojom.Size size);
+};
+
+// WebUI-side page interface implemented in the
+// chrome://agent-permission-prompt/ renderer and called by the browser
+// process. Bound 1:1 per WebUI document via
+// PageHandlerFactory::CreatePageHandler().
+interface Page {
+  // Pushes an updated prompt state snapshot whenever the underlying request or
+  // recorded decision changes.
+  OnPromptStateChanged(PromptState state);
+};

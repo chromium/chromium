@@ -2,26 +2,51 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//mojo/public/tools/bindings/mojom.gni")
+
 assert(!is_android)
+
+mojom("mojo_bindings") {
+  sources = [ "agent_permission_prompt.mojom" ]
+  webui_module_path = "/"
+  public_deps = [ "//ui/gfx/geometry/mojom" ]
+}
 
 source_set("agent_permission_prompt") {
   visibility = [ "//chrome/browser/*" ]
 
   public = [ "agent_permission_prompt_ui.h" ]
 
-  sources = [ "agent_permission_prompt_ui.cc" ]
+  sources = [
+    "agent_permission_prompt_page_handler.cc",
+    "agent_permission_prompt_page_handler.h",
+    "agent_permission_prompt_ui.cc",
+  ]
 
   public_deps = [
+    ":mojo_bindings",
     "//content/public/browser",
+    "//mojo/public/cpp/bindings",
     "//ui/webui",
   ]
 
   deps = [
     "//base",
+    "//chrome/app:generated_resources",
+    "//chrome/browser/agents/permissions",
+    "//chrome/browser/devtools",
+    "//chrome/browser/extensions",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/resources/agent_permission_prompt:resources",
+    "//chrome/browser/ui/webui:favicon_source",
     "//chrome/common",
+    "//chrome/common/agents/permissions/mojom",
+    "//components/favicon_base",
+    "//components/url_formatter",
     "//content/public/common",
+    "//ui/base",
+    "//ui/gfx/geometry",
+    "//url",
   ]
 }
 
@@ -34,15 +59,21 @@ source_set("browser_tests") {
 
   deps = [
     ":agent_permission_prompt",
+    ":mojo_bindings",
     "//base/test:test_support",
+    "//chrome/browser/agents/permissions",
+    "//chrome/browser/extensions",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/tabs:tab_strip",
     "//chrome/common",
+    "//chrome/common/agents/permissions/mojom",
     "//chrome/test/base:in_process_browser_test",
     "//content/public/browser",
     "//content/test:test_support",
+    "//mojo/public/cpp/bindings",
     "//testing/gtest",
+    "//ui/gfx/geometry",
     "//url",
   ]
 }

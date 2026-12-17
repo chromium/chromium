@@ -30,6 +30,8 @@
 #include "chrome/browser/ui/webui/access_code_cast/access_code_cast_ui.h"
 #include "chrome/browser/ui/webui/actor_task/side_panel/actor_task_side_panel.mojom.h"
 #include "chrome/browser/ui/webui/actor_task/side_panel/actor_task_side_panel_ui.h"
+#include "chrome/browser/ui/webui/agent_permission_prompt/agent_permission_prompt.mojom.h"
+#include "chrome/browser/ui/webui/agent_permission_prompt/agent_permission_prompt_ui.h"
 #include "chrome/browser/ui/webui/agents_flyout/agents_flyout.mojom.h"
 #include "chrome/browser/ui/webui/agents_flyout/agents_flyout_ui.h"
 #include "chrome/browser/ui/webui/app_service_internals/app_service_internals.mojom.h"
@@ -571,6 +573,10 @@ void PopulateChromeWebUIFrameInterfaceBrokersTrustedPartsDesktop(
       .Add<drive_picker_host::mojom::DrivePickerHostHandler>();
 
   if (base::FeatureList::IsEnabled(features::kAgents)) {
+    if (base::FeatureList::IsEnabled(features::kAgentsPermissionElement)) {
+      registry.ForWebUI<AgentPermissionPromptUI>()
+          .Add<agent_permission_prompt::mojom::PageHandlerFactory>();
+    }
     registry.ForWebUI<AgentsFlyoutUI>()
         .Add<agents_flyout::mojom::PageHandlerFactory>();
   }
