@@ -6662,6 +6662,12 @@ inline constexpr char kTabStripLinkDragDropDescription[] =
     "Enables dragging and dropping links onto the tab strip to open them in a "
     "new tab or in an existing tab.";
 
+inline constexpr char kTabStripSwitchTabOnMouseDownName[] =
+    "Tab strip switch tab on mousedown";
+inline constexpr char kTabStripSwitchTabOnMouseDownDescription[] =
+    "Switches tabs on primary mouse button press instead of release in the tab "
+    "strip.";
+
 inline constexpr char kTabbedCctIfAllowedByEmbedderName[] =
     "Tabbed CCT if allowed by Embedder";
 inline constexpr char kTabbedCctIfAllowedByEmbedderDescription[] =

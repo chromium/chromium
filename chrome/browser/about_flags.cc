@@ -9939,6 +9939,11 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kTabStripLinkDragDropDescription, kOsAndroid,
      FEATURE_VALUE_TYPE(chrome::android::kTabStripLinkDragDrop)},
 
+    {"tab-strip-switch-tab-on-mouse-down",
+     flag_descriptions::kTabStripSwitchTabOnMouseDownName,
+     flag_descriptions::kTabStripSwitchTabOnMouseDownDescription, kOsAndroid,
+     FEATURE_VALUE_TYPE(chrome::android::kTabStripSwitchTabOnMouseDown)},
+
 #endif  // BUILDFLAG(IS_ANDROID)
 
     {"data-sharing-debug-logs", flag_descriptions::kDataSharingDebugLogsName,
