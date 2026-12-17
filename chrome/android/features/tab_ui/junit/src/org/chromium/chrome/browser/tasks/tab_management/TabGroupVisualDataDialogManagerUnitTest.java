@@ -143,11 +143,7 @@ public class TabGroupVisualDataDialogManagerUnitTest {
 
     @Test
     public void testVisualDataDialog_descriptionTextNotSet() {
-        // Set the opposite values for the conditional statement to be true.
-        doReturn(true).when(mTabModel).isIncognitoBranded();
-        doReturn(false)
-                .when(mTracker)
-                .shouldTriggerHelpUi(TAB_GROUP_CREATION_DIALOG_SYNC_TEXT_FEATURE);
+        doReturn(true).when(mTabModel).isOffTheRecord();
 
         mTabGroupVisualDataDialogManager.showDialog(TAB_GROUP_ID, mTabModel, mDialogController);
         verify(mModalDialogManager).showDialog(mModelCaptor.capture(), eq(ModalDialogType.APP));
@@ -157,6 +153,7 @@ public class TabGroupVisualDataDialogManagerUnitTest {
                 model.get(ModalDialogProperties.CUSTOM_VIEW)
                         .findViewById(R.id.visual_data_dialog_description);
         Assert.assertEquals(View.GONE, description.getVisibility());
+        verify(mTracker, never()).shouldTriggerHelpUi(TAB_GROUP_CREATION_DIALOG_SYNC_TEXT_FEATURE);
         verify(mTracker, never()).notifyEvent(eq(TAB_GROUP_CREATION_DIALOG_SHOWN));
 
         mTabGroupVisualDataDialogManager.onHideDialog();
@@ -165,7 +162,7 @@ public class TabGroupVisualDataDialogManagerUnitTest {
 
     @Test
     public void testVisualDataDialog_descriptionTextSetButNotSyncing() {
-        doReturn(false).when(mTabModel).isIncognitoBranded();
+        doReturn(false).when(mTabModel).isOffTheRecord();
         doReturn(true)
                 .when(mTracker)
                 .shouldTriggerHelpUi(TAB_GROUP_CREATION_DIALOG_SYNC_TEXT_FEATURE);
@@ -192,7 +189,7 @@ public class TabGroupVisualDataDialogManagerUnitTest {
 
     @Test
     public void testVisualDataDialog_descriptionTextSetAndSyncing() {
-        doReturn(false).when(mTabModel).isIncognitoBranded();
+        doReturn(false).when(mTabModel).isOffTheRecord();
         doReturn(true)
                 .when(mTracker)
                 .shouldTriggerHelpUi(TAB_GROUP_CREATION_DIALOG_SYNC_TEXT_FEATURE);

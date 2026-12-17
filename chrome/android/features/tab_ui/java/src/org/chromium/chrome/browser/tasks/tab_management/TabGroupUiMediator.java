@@ -525,7 +525,7 @@ public class TabGroupUiMediator implements BackPressHandler {
     private void updateTabGroupIdForShareByTab(@Nullable Tab tab) {
         if (mTransitiveSharedGroupObserver == null) return;
 
-        if (tab == null || tab.isIncognitoBranded()) {
+        if (tab == null || tab.isOffTheRecord()) {
             mTransitiveSharedGroupObserver.setTabGroupId(/* tabGroupId= */ null);
             return;
         }

@@ -658,9 +658,9 @@ public class HistoricalTabModelObserverUnitTest {
                 /* isUndoable= */ true);
         UndoBarCallbackHost.dispatchPendingClosure(mTabModel, CallbackUtils.emptyRunnable());
 
-        // 3. Incognito-branded model -> skips undo callback.
+        // 3. Off-the-record model (even when not incognito-branded) -> skips undo callback.
         when(mHistoricalTabSaver.createHistoricalTab(mockTab)).thenReturn(42);
-        when(mTabModel.isIncognitoBranded()).thenReturn(true);
+        when(mTabModel.isOffTheRecord()).thenReturn(true);
         mObserver.onFinishingMultipleTabClosure(
                 List.of(mockTab),
                 /* canRestore= */ true,
@@ -671,7 +671,7 @@ public class HistoricalTabModelObserverUnitTest {
         UndoBarCallbackHost.dispatchPendingClosure(mTabModel, CallbackUtils.emptyRunnable());
 
         // 4. No registered callback -> skips cleanly without error.
-        when(mTabModel.isIncognitoBranded()).thenReturn(false);
+        when(mTabModel.isOffTheRecord()).thenReturn(false);
         UndoBarCallbackHost.removeCallback(mTabModel, mUndoClosureCallback);
         mObserver.onFinishingMultipleTabClosure(
                 List.of(mockTab),

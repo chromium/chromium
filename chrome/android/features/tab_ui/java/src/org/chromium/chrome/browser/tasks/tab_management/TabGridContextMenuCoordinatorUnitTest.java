@@ -702,13 +702,13 @@ public class TabGridContextMenuCoordinatorUnitTest {
     }
 
     @Test
-    public void testBuildMenuActionItems_sendTabToSelf_incognito() {
+    public void testBuildMenuActionItems_sendTabToSelf_offTheRecord() {
         when(mSendTabToSelfAndroidBridgeNatives.getEntryPointDisplayReason(any(), any()))
                 .thenReturn(EntryPointDisplayReason.OFFER_FEATURE);
 
         mUrl = new GURL(LOCALHOST_URL);
         when(mTab.getUrl()).thenReturn(mUrl);
-        when(mTab.isIncognitoBranded()).thenReturn(true);
+        when(mTab.isOffTheRecord()).thenReturn(true);
         mCoordinator.buildMenuActionItems(mMenuItemList, TAB_ID);
 
         assertEquals(7, mMenuItemList.size());
@@ -719,6 +719,8 @@ public class TabGridContextMenuCoordinatorUnitTest {
         assertEquals(R.string.mute_site, getMenuItemTitleId(4));
         assertEquals(R.string.select_tab, getMenuItemTitleId(5));
         assertEquals(R.string.close_tab, getMenuItemTitleId(6));
+        verify(mSendTabToSelfAndroidBridgeNatives, never())
+                .getEntryPointDisplayReason(any(), any());
     }
 
     @Test

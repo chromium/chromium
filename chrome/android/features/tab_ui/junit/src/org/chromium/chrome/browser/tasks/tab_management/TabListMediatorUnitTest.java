@@ -210,6 +210,7 @@ import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.components.browser_ui.util.motion.MotionEventInfo;
 import org.chromium.components.browser_ui.util.motion.MotionEventTestUtils;
 import org.chromium.components.browser_ui.widget.ActionConfirmationResult;
+import org.chromium.components.browser_ui.widget.BrowserUiListMenuUtils;
 import org.chromium.components.browser_ui.widget.list_view.FakeListViewTouchTracker;
 import org.chromium.components.browser_ui.widget.list_view.ListViewTouchTracker;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectionDelegate;
@@ -240,9 +241,11 @@ import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.content_public.browser.NavigationController;
 import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.content_public.browser.WebContents;
+import org.chromium.ui.listmenu.ListMenuItemProperties;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modelutil.ListObservable.ListObserver;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
+import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.modelutil.PropertyModel.ReadableObjectPropertyKey;
@@ -5025,6 +5028,40 @@ public class TabListMediatorUnitTest {
                         .get(TabProperties.ACTION_BUTTON_DESCRIPTION_TEXT_RESOLVER)
                         .resolve(mContext),
                 equalTo(emptyTitleTargetString));
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.DATA_SHARING})
+    public void
+            testActionButtonDescriptionStringGroupOverflowMenu_TabSwitcherSharedGroup_OffTheRecord() {
+        when(mProfile.isOffTheRecord()).thenReturn(false);
+        when(mTabGroupSyncFeaturesJniMock.isTabGroupSyncEnabled(mProfile)).thenReturn(true);
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        when(mTabModel.isOffTheRecord()).thenReturn(true);
+
+        Tab tab3 = prepareTab(TAB3_ID, TAB3_TITLE, TAB3_URL);
+        List<Tab> group1 = List.of(mTab2, tab3);
+        createTabGroup(group1, TAB_GROUP_ID);
+        setupSyncedGroup(/* isShared= */ true);
+
+        String expected =
+                mResources.getString(
+                        R.string
+                                .accessibility_open_tab_group_overflow_menu_with_group_name_with_color,
+                        TabGroupTitleUtils.getDefaultTitle(mActivity, group1.size()),
+                        mResources.getString(
+                                TabGroupColorPickerUtils
+                                        .getTabGroupColorPickerItemColorAccessibilityString(
+                                                TabGroupColorId.GREY)));
+
+        mMediator.resetWithListOfTabs(group1, null, false);
+        assertThat(
+                mModelList
+                        .get(POSITION2)
+                        .model
+                        .get(TabProperties.ACTION_BUTTON_DESCRIPTION_TEXT_RESOLVER)
+                        .resolve(mContext),
+                equalTo(expected));
     }
 
     @Test
@@ -9874,6 +9911,7 @@ public class TabListMediatorUnitTest {
     public void testDataProvider_GroupCard_UsesProviderIncognito() {
         // Only the provider says incognito; the current TabModel doesn't.
         when(mTabListDataProvider.isIncognitoBranded()).thenReturn(true);
+        when(mTabListDataProvider.isOffTheRecord()).thenReturn(true);
         when(mTabListDataProvider.getProfile()).thenReturn(mProfile);
 
         setupGroupCardInProviderMediator(TabListLayoutType.GROUPED, /* isCollapsed= */ true);
@@ -9897,14 +9935,53 @@ public class TabListMediatorUnitTest {
     }
 
     @Test
+    public void testTabGroupOverflowMenu_NonIncognitoOffTheRecord() {
+        Profile otrProfile = Mockito.mock(Profile.class);
+        CollaborationService otrCollaborationService = Mockito.mock(CollaborationService.class);
+        ServiceStatus otrServiceStatus = Mockito.mock(ServiceStatus.class);
+        when(otrServiceStatus.isAllowedToJoin()).thenReturn(false);
+        when(otrServiceStatus.isAllowedToCreate()).thenReturn(false);
+        when(otrCollaborationService.getServiceStatus()).thenReturn(otrServiceStatus);
+        CollaborationServiceFactory.setForTesting(otrCollaborationService);
+
+        when(mServiceStatus.isAllowedToCreate()).thenReturn(true);
+        when(mTabModel.isOffTheRecord()).thenReturn(true);
+        when(mTabModel.getProfile()).thenReturn(otrProfile);
+        Tab tab3 = prepareTab(TAB3_ID, TAB3_TITLE, TAB3_URL);
+        List<Tab> group1 = List.of(mTab2, tab3);
+        createTabGroup(group1, TAB_GROUP_ID);
+
+        mMediator.resetWithListOfTabs(group1, /* tabGroupSyncIds= */ null, /* quickMode= */ false);
+
+        TabListGroupMenuCoordinator menuCoordinator = mMediator.getTabListGroupMenuCoordinator();
+        assertNotNull(menuCoordinator);
+        ModelList menuItems = new ModelList();
+        menuCoordinator.configureMenuItemsForTesting(
+                menuItems, TabGroupId.fromRawToken(TAB_GROUP_ID));
+
+        assertEquals(3, menuItems.size());
+        assertEquals(
+                R.id.close_tab_group,
+                menuItems.get(0).model.get(ListMenuItemProperties.MENU_ITEM_ID));
+        assertEquals(
+                R.id.edit_group_name,
+                menuItems.get(1).model.get(ListMenuItemProperties.MENU_ITEM_ID));
+        assertEquals(
+                R.id.ungroup_tab, menuItems.get(2).model.get(ListMenuItemProperties.MENU_ITEM_ID));
+        assertEquals(
+                BrowserUiListMenuUtils.getDefaultTextAppearanceStyle(),
+                menuItems.get(0).model.get(ListMenuItemProperties.TEXT_APPEARANCE_ID));
+    }
+
+    @Test
     @EnableFeatures({ChromeFeatureList.DATA_SHARING})
-    public void testDataProvider_SharedGroupDescription_UsesProviderIncognito() {
+    public void testDataProvider_SharedGroupDescription_UsesProviderOffTheRecord() {
         when(mProfile.isOffTheRecord()).thenReturn(false);
         when(mTabGroupSyncFeaturesJniMock.isTabGroupSyncEnabled(mProfile)).thenReturn(true);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
         setupSyncedGroup(/* isShared= */ true);
-        // Only the provider says incognito, so the shared group isn't described as shared.
-        when(mTabListDataProvider.isIncognitoBranded()).thenReturn(true);
+        // Only the provider says off the record, so the shared group isn't described as shared.
+        when(mTabListDataProvider.isOffTheRecord()).thenReturn(true);
         when(mTabListDataProvider.getProfile()).thenReturn(mProfile);
 
         setupGroupCardInProviderMediator(TabListLayoutType.GROUPED, /* isCollapsed= */ true);

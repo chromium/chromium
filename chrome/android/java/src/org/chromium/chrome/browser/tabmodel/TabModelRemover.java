@@ -132,7 +132,7 @@ class TabModelRemover {
     /** Returns the {@link TabModelInternal} for the regular tab model. */
     /*package*/ TabModelInternal getTabModelInternal() {
         TabModelInternal tabModel = (TabModelInternal) mTabModelSupplier.get();
-        assert tabModel != null && !tabModel.isIncognitoBranded();
+        assert tabModel != null && !tabModel.isOffTheRecord();
         return tabModel;
     }
 

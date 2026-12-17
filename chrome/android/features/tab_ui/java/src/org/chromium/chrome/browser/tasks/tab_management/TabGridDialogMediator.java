@@ -1227,8 +1227,7 @@ public class TabGridDialogMediator
 
         TabModel tabModel = mCurrentTabModelSupplier.get();
         assumeNonNull(tabModel);
-        boolean isIncognitoBranded = tabModel.isIncognitoBranded();
-        if (isIncognitoBranded
+        if (tabModel.isOffTheRecord()
                 || !mCollaborationService.getServiceStatus().isAllowedToJoin()
                 || mCurrentTabGroupId == null) {
             mTransitiveSharedGroupObserver.setTabGroupId(/* tabGroupId= */ null);
@@ -1249,7 +1248,7 @@ public class TabGridDialogMediator
     }
 
     private boolean shouldShowShareButton() {
-        return !assumeNonNull(mCurrentTabModelSupplier.get()).isIncognitoBranded()
+        return !assumeNonNull(mCurrentTabModelSupplier.get()).isOffTheRecord()
                 && mCollaborationService.getServiceStatus().isAllowedToCreate();
     }
 
@@ -1427,7 +1426,7 @@ public class TabGridDialogMediator
                     "Tab.CloseUndoBar.Undone", getUndoBarUmaType(snapshot));
             // Reference equality is intentional: each closure creates a distinct snapshot
             // instance, and only the most recently queued closure may reselect a tab.
-            boolean reselect = !model.isIncognitoBranded() && snapshot == mReselectableSnapshot;
+            boolean reselect = !model.isOffTheRecord() && snapshot == mReselectableSnapshot;
             mReselectableSnapshot = null;
             UndoClosureRestorer.restoreClosure(
                     model,

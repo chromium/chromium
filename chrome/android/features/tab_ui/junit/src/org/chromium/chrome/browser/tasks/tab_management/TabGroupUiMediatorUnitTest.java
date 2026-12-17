@@ -1233,6 +1233,17 @@ public class TabGroupUiMediatorUnitTest {
     }
 
     @Test
+    public void testImageTiles_OffTheRecord() {
+        when(mTab2.isOffTheRecord()).thenReturn(true);
+
+        initAndAssertProperties(mTab2);
+
+        assertTrue(mModel.get(TabGroupUiProperties.SHOW_GROUP_DIALOG_BUTTON_VISIBLE));
+        assertFalse(mModel.get(TabGroupUiProperties.IMAGE_TILES_CONTAINER_VISIBLE));
+        verify(mTabGroupSyncService, never()).getGroup(any(LocalTabGroupId.class));
+    }
+
+    @Test
     public void testSnapshotToken() {
         doReturn(Color.RED).when(mThemeColorProvider).getThemeColor();
         initAndAssertProperties(mTab1);

@@ -222,6 +222,18 @@ public abstract class TabListDataProvider {
     }
 
     /**
+     * Returns whether the TabModels this provider shows tabs from are off the record or false when
+     * there are none. {@link #haveSameProfile} asserts that all of them give the same answer, so
+     * the first model answers for all of them.
+     */
+    public boolean isOffTheRecord() {
+        // Reads the supplier's list for the same reason as isIncognitoBranded().
+        List<TabModel> models = mTabModelListSupplier.get();
+        assert haveSameProfile(models) : "All TabModels in one list must share one Profile.";
+        return !models.isEmpty() && models.get(0).isOffTheRecord();
+    }
+
+    /**
      * Returns the Profile of the TabModels this provider shows tabs from, or null when none has one
      * yet (e.g. an incognito model with no tabs). {@link #haveSameProfile} asserts that every model
      * with a Profile has the same one.

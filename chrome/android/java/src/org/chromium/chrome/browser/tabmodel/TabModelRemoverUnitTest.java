@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.tabmodel;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.doAnswer;
@@ -123,7 +124,7 @@ public class TabModelRemoverUnitTest {
         mTabModel.setTabCreatorForTesting(mTabCreator);
         mTabModel.setActive(true);
 
-        when(mTabModel.isIncognitoBranded()).thenReturn(false);
+        doReturn(false).when(mTabModel).isOffTheRecord();
         when(mTabModel.containsTabGroup(TAB_GROUP_1.tabGroupId)).thenReturn(true);
         when(mTabModel.containsTabGroup(TAB_GROUP_2.tabGroupId)).thenReturn(true);
         when(mTabModel.getTabGroupTitle(any(TabGroupId.class))).thenReturn(TAB_GROUP_TITLE);
@@ -167,6 +168,12 @@ public class TabModelRemoverUnitTest {
     @Test
     public void testGetTabModelInternal() {
         assertEquals(mTabModel, mTabModelRemover.getTabModelInternal());
+    }
+
+    @Test
+    public void testGetTabModelInternal_offTheRecord_throwsAssertionError() {
+        doReturn(true).when(mTabModel).isOffTheRecord();
+        assertThrows(AssertionError.class, mTabModelRemover::getTabModelInternal);
     }
 
     @Test

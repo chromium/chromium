@@ -112,7 +112,9 @@ public class TabGridDialogMenuCoordinator extends TabGroupOverflowMenuCoordinato
                         .withStartIconRes(R.drawable.ic_tab_close_24dp)
                         .withIsIncognito(isIncognito)
                         .build());
-        if (mTabGroupSyncService != null && !isIncognito && !hasCollaborationData) {
+        if (mTabGroupSyncService != null
+                && !getTabModel().isOffTheRecord()
+                && !hasCollaborationData) {
             itemList.add(
                     new ListItemBuilder()
                             .withTitleRes(R.string.tab_grid_dialog_toolbar_delete_group)

@@ -313,9 +313,9 @@ public class TabGroupVisualDataDialogManager {
             TextView descriptionView =
                     mCustomView.findViewById(R.id.visual_data_dialog_description);
             Tracker tracker = TrackerFactory.getTrackerForProfile(profile);
-            // Only set text if the current model is not incognito, and both the TabGroupSync and
-            // TabGroupPane flags are enabled.
-            if (!tabModel.isIncognitoBranded()
+            // Only set text if the current model is not off the record, and both the TabGroupSync
+            // and TabGroupPane flags are enabled.
+            if (!tabModel.isOffTheRecord()
                     && TabGroupSyncFeatures.isTabGroupSyncEnabled(profile)
                     && tracker.shouldTriggerHelpUi(
                             FeatureConstants.TAB_GROUP_CREATION_DIALOG_SYNC_TEXT_FEATURE)) {

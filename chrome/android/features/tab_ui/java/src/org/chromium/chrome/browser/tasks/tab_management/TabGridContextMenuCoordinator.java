@@ -207,7 +207,7 @@ public class TabGridContextMenuCoordinator extends TabOverflowMenuCoordinator<@T
                 tabBookmarker.addOrEditBookmark(tab, /* anchorView= */ null);
                 recordUserActionWithPrefix("AddBookmark");
             } else if (menuId == R.id.send_tab_to_self) {
-                assert !tab.isIncognitoBranded();
+                assert !tab.isOffTheRecord();
                 assumeNonNull(shareDelegateSupplier.get()).sendTabToSelf(tab);
                 recordUserActionWithPrefix("SendTabToSelf");
             } else if (menuId == R.id.select_tabs) {
@@ -295,7 +295,7 @@ public class TabGridContextMenuCoordinator extends TabOverflowMenuCoordinator<@T
                             .build());
         }
 
-        if (!isIncognito) {
+        if (!tab.isOffTheRecord()) {
             Integer sendTabToSelfDisplayReason =
                     SendTabToSelfAndroidBridge.getEntryPointDisplayReason(
                             assumeNonNull(mTabModel.getProfile()), tab.getUrl().getSpec());

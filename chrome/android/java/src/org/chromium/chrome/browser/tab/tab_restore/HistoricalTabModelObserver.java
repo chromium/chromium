@@ -111,7 +111,7 @@ public class HistoricalTabModelObserver implements TabModelObserver {
         @TabRestoreEntryId int entryId = saveToTabRestoreService(tabs);
         if (!isUndoable
                 || !ChromeFeatureList.sUndoableTabClosureRework.isEnabled()
-                || mTabModel.isIncognitoBranded()
+                || mTabModel.isOffTheRecord()
                 || !UndoBarCallbackHost.hasCallbacks(mTabModel)) {
             return;
         }

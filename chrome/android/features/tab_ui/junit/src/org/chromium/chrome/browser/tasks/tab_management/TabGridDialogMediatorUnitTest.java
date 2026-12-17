@@ -318,7 +318,7 @@ public class TabGridDialogMediatorUnitTest {
         when(mTabModel.getUserDataHost()).thenReturn(mTabModelUserDataHost);
         mCurrentTabModelSupplier.set(mTabModel);
         when(mTabModel.getProfile()).thenReturn(mProfile);
-        when(mTabModel.isIncognitoBranded()).thenReturn(false);
+        when(mTabModel.isOffTheRecord()).thenReturn(false);
         when(mTabModel.getTabRemover()).thenReturn(mTabRemover);
         when(mTabModel.getTabCreator()).thenReturn(mTabCreator);
         mockTabsInGroup(TAB_GROUP_ID, new ArrayList<>(Arrays.asList(mTab2)));
@@ -2054,10 +2054,10 @@ public class TabGridDialogMediatorUnitTest {
     }
 
     @Test
-    public void testSnackbarController_onAction_undoClosureSnapshot_incognito_doesNotReselect() {
+    public void testSnackbarController_onAction_undoClosureSnapshot_offTheRecord_doesNotReselect() {
         UndoClosureSnapshot snapshot = createUndoClosureSnapshot();
         mMediator.setReselectableSnapshotForTesting(snapshot);
-        when(mTabModel.isIncognitoBranded()).thenReturn(true);
+        when(mTabModel.isOffTheRecord()).thenReturn(true);
         when(mTabModel.restoreClosedTabsForUndo(
                         snapshot, /* reselect= */ false, /* tabGroupUiActionHandler= */ null))
                 .thenReturn(new int[] {TAB1_ID});
@@ -2711,7 +2711,7 @@ public class TabGridDialogMediatorUnitTest {
     }
 
     @Test
-    public void testUpdateShareData_Incognito() {
+    public void testUpdateShareData_OffTheRecord() {
         assertFalse(mModel.get(TabGridDialogProperties.SHOW_SHARE_BUTTON));
         assertFalse(mModel.get(TabGridDialogProperties.SHOW_IMAGE_TILES));
         assertFalse(mModel.get(TabGridDialogProperties.SHOW_SEND_FEEDBACK));
@@ -2720,8 +2720,9 @@ public class TabGridDialogMediatorUnitTest {
         verify(mSharedImageTilesCoordinator)
                 .onGroupMembersChanged(COLLABORATION_ID1, List.of(GROUP_MEMBER1));
 
-        when(mTabModel.isIncognitoBranded()).thenReturn(true);
-        resetForDataSharing(/* isShared= */ false);
+        when(mTabModel.isOffTheRecord()).thenReturn(true);
+        assertTrue(mMediator.onReset(new ArrayList<>(Arrays.asList(mTab1, mTab2))));
+        RobolectricUtil.runAllBackgroundAndUi();
 
         assertFalse(mModel.get(TabGridDialogProperties.SHOW_SHARE_BUTTON));
         assertFalse(mModel.get(TabGridDialogProperties.SHOW_IMAGE_TILES));

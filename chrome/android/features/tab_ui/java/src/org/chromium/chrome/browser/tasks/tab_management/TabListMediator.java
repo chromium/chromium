@@ -990,6 +990,16 @@ public class TabListMediator implements TabListNotificationHandler {
     }
 
     /**
+     * Returns whether the tabs shown are off the record, from the {@link TabListDataProvider}'s
+     * TabModels, or from the current TabModel without a provider.
+     */
+    private boolean isOffTheRecord() {
+        TabListDataProvider dataProvider = mTabListConfig.dataProvider;
+        if (dataProvider != null) return dataProvider.isOffTheRecord();
+        return getCurrentTabModelChecked().isOffTheRecord();
+    }
+
+    /**
      * Returns the Profile of the tabs shown, from the {@link TabListDataProvider}'s TabModels, or
      * from the current TabModel without a provider. Null when there is no Profile yet.
      */
@@ -1860,11 +1870,11 @@ public class TabListMediator implements TabListNotificationHandler {
 
     private TabActionListener getTabGroupOverflowMenuClickListener(Token tabGroupId) {
         if (mTabListGroupMenuCoordinator == null) {
-            boolean isIncognito = isIncognitoBranded();
-            TabGroupSyncService tabGroupSyncService = isIncognito ? null : mTabGroupSyncService;
+            boolean isOffTheRecord = isOffTheRecord();
+            TabGroupSyncService tabGroupSyncService = isOffTheRecord ? null : mTabGroupSyncService;
             assert mCollaborationService != null;
             CollaborationService collaborationService =
-                    isIncognito
+                    isOffTheRecord
                             ? CollaborationServiceFactory.getForProfile(assumeNonNull(getProfile()))
                             : mCollaborationService;
             mTabListGroupMenuCoordinator =
@@ -3604,7 +3614,7 @@ public class TabListMediator implements TabListNotificationHandler {
      * @return Whether the tab group has an active, valid collaboration ID.
      */
     private boolean hasCollaboration(TabGroupId tabGroupId) {
-        if (isIncognitoBranded()) return false;
+        if (isOffTheRecord()) return false;
 
         TabGroupSyncService tabGroupSyncService = null;
         if (mOriginalProfile != null

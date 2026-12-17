@@ -111,6 +111,7 @@ public class FlatTabListDataProviderUnitTest extends TabListDataProviderTestBase
 
         assertResetWithItems();
         assertFalse(mProvider.isIncognitoBranded());
+        assertFalse(mProvider.isOffTheRecord());
         assertNull(mProvider.getProfile());
     }
 
@@ -980,12 +981,26 @@ public class FlatTabListDataProviderUnitTest extends TabListDataProviderTestBase
         setUpSortedProvider(mTabModel, mOtherTabModel);
 
         assertTrue(mProvider.isIncognitoBranded());
+        assertTrue(mProvider.isOffTheRecord());
         assertEquals(mProfile, mProvider.getProfile());
 
         // Still answers once the provider stops observing the models.
         mProvider.stop();
         assertTrue(mProvider.isIncognitoBranded());
+        assertTrue(mProvider.isOffTheRecord());
         assertEquals(mProfile, mProvider.getProfile());
+    }
+
+    @Test
+    public void testMultipleModels_NonIncognitoOffTheRecordModels_IsOffTheRecord() {
+        when(mTabModel.isOffTheRecord()).thenReturn(true);
+        when(mOtherTabModel.isOffTheRecord()).thenReturn(true);
+        when(mTabModel.getProfile()).thenReturn(mProfile);
+        when(mOtherTabModel.getProfile()).thenReturn(mProfile);
+        setUpSortedProvider(mTabModel, mOtherTabModel);
+
+        assertFalse(mProvider.isIncognitoBranded());
+        assertTrue(mProvider.isOffTheRecord());
     }
 
     @Test
@@ -1035,6 +1050,7 @@ public class FlatTabListDataProviderUnitTest extends TabListDataProviderTestBase
 
         // Reading or re-attaching after a profile materialized while detached must also revalidate.
         assertThrows(AssertionError.class, mProvider::isIncognitoBranded);
+        assertThrows(AssertionError.class, mProvider::isOffTheRecord);
         assertThrows(AssertionError.class, mProvider::getProfile);
         assertThrows(AssertionError.class, mProvider::requestDataReset);
     }
