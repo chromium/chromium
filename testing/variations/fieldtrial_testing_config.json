@@ -12080,6 +12080,22 @@
             ]
         }
     ],
+    "IOSAppBarAndToolbarPerformance": [
+        {
+            "platforms": [
+                "ios"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled_All",
+                    "enable_features": [
+                        "AppBarStaticSymbolWhenHidden",
+                        "LocationBarPerformanceImprovements"
+                    ]
+                }
+            ]
+        }
+    ],
     "IOSAppSwitcherAISummarization": [
         {
             "platforms": [
