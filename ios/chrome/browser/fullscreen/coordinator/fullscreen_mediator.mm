@@ -758,6 +758,10 @@ bool IsAnimatingViewportInsets(const FullscreenBrowserAgent* browser_agent) {
     UIEdgeInsets updatedContentInset = scrollView.contentInset;
     updatedContentInset.bottom = bottomContentInset;
     scrollView.contentInset = updatedContentInset;
+    if (!scrollView.automaticallyAdjustsScrollIndicatorInsets) {
+      scrollView.verticalScrollIndicatorInsets = updatedContentInset;
+      scrollView.horizontalScrollIndicatorInsets = updatedContentInset;
+    }
   }
 }
 

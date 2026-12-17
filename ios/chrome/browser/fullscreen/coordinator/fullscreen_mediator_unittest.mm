@@ -714,14 +714,16 @@ TEST_F(FullscreenMediatorTest,
 }
 
 // Tests that setting the keyboard obscured inset updates the scroll view's
-// bottom content inset without modifying the web view's obscured insets or
-// viewport insets.
-TEST_F(FullscreenMediatorTest, KeyboardInsetUpdatesScrollViewContentInsetOnly) {
+// bottom content inset (and scroll indicator insets only when automatic
+// indicator adjustment is disabled) without modifying toolbar or viewport
+// insets.
+TEST_F(FullscreenMediatorTest, KeyboardInsetUpdatesScrollViewInsetsOnly) {
   constexpr CGFloat kBottomToolbarHeight = 60.0;
   constexpr CGFloat kKeyboardHeight = 300.0;
 
   observer_.set_max_bottom_inset(kBottomToolbarHeight);
   auto [scroll_view, scroll_view_proxy] = SetUpActiveWebStateWithScrollView();
+  scroll_view.automaticallyAdjustsScrollIndicatorInsets = YES;
   agent_->InvalidateInsetRange();
 
   CGFloat expected_resting_bottom_inset = 0.0;
@@ -736,17 +738,35 @@ TEST_F(FullscreenMediatorTest, KeyboardInsetUpdatesScrollViewContentInsetOnly) {
   EXPECT_EQ(agent_->insets().bottom, kBottomToolbarHeight);
   EXPECT_EQ(scroll_view.contentInset.bottom, expected_resting_bottom_inset);
 
-  // Set keyboard inset.
+  // With automatic indicator adjustment enabled, showing and hiding the
+  // keyboard updates `contentInset.bottom` without mutating explicit indicator
+  // insets.
   agent_->SetKeyboardObscuredInset(kKeyboardHeight);
-
-  // The scroll view's bottom content inset must expand for the keyboard.
   EXPECT_EQ(scroll_view.contentInset.bottom, expected_keyboard_bottom_inset);
-  // Toolbar insets must not include the keyboard height.
+  EXPECT_EQ(scroll_view.verticalScrollIndicatorInsets.bottom, 0.0);
+  EXPECT_EQ(scroll_view.horizontalScrollIndicatorInsets.bottom, 0.0);
   EXPECT_EQ(agent_->insets().bottom, kBottomToolbarHeight);
 
-  // Hide the keyboard.
   agent_->SetKeyboardObscuredInset(0.0);
   EXPECT_EQ(scroll_view.contentInset.bottom, expected_resting_bottom_inset);
+
+  // With automatic indicator adjustment disabled, both scroll indicator insets
+  // track `contentInset.bottom` across keyboard show and hide.
+  scroll_view.automaticallyAdjustsScrollIndicatorInsets = NO;
+  agent_->SetKeyboardObscuredInset(kKeyboardHeight);
+  EXPECT_EQ(scroll_view.contentInset.bottom, expected_keyboard_bottom_inset);
+  EXPECT_EQ(scroll_view.verticalScrollIndicatorInsets.bottom,
+            expected_keyboard_bottom_inset);
+  EXPECT_EQ(scroll_view.horizontalScrollIndicatorInsets.bottom,
+            expected_keyboard_bottom_inset);
+  EXPECT_EQ(agent_->insets().bottom, kBottomToolbarHeight);
+
+  agent_->SetKeyboardObscuredInset(0.0);
+  EXPECT_EQ(scroll_view.contentInset.bottom, expected_resting_bottom_inset);
+  EXPECT_EQ(scroll_view.verticalScrollIndicatorInsets.bottom,
+            expected_resting_bottom_inset);
+  EXPECT_EQ(scroll_view.horizontalScrollIndicatorInsets.bottom,
+            expected_resting_bottom_inset);
 }
 
 // Tests that transitioning from a docked keyboard to a floating keyboard via

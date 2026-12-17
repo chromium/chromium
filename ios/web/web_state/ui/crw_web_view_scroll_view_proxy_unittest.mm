@@ -207,6 +207,38 @@ TEST_F(CRWWebViewScrollViewProxyTest, ScrollViewPresent) {
       kScrollIndicatorInsets,
       [web_view_scroll_view_proxy_ scrollIndicatorInsets]));
 
+  const UIEdgeInsets kVerticalIndicatorInsets = UIEdgeInsetsMake(10, 5, 15, 25);
+  web_view_scroll_view_proxy_.verticalScrollIndicatorInsets =
+      kVerticalIndicatorInsets;
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(
+      kVerticalIndicatorInsets,
+      fake_underlying_scroll_view_.verticalScrollIndicatorInsets));
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(
+      kVerticalIndicatorInsets,
+      web_view_scroll_view_proxy_.verticalScrollIndicatorInsets));
+
+  const UIEdgeInsets kHorizontalIndicatorInsets =
+      UIEdgeInsetsMake(0, 12, 8, 24);
+  web_view_scroll_view_proxy_.horizontalScrollIndicatorInsets =
+      kHorizontalIndicatorInsets;
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(
+      kHorizontalIndicatorInsets,
+      fake_underlying_scroll_view_.horizontalScrollIndicatorInsets));
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(
+      kHorizontalIndicatorInsets,
+      web_view_scroll_view_proxy_.horizontalScrollIndicatorInsets));
+
+  web_view_scroll_view_proxy_.automaticallyAdjustsScrollIndicatorInsets = NO;
+  EXPECT_FALSE(
+      fake_underlying_scroll_view_.automaticallyAdjustsScrollIndicatorInsets);
+  EXPECT_FALSE(
+      web_view_scroll_view_proxy_.automaticallyAdjustsScrollIndicatorInsets);
+  web_view_scroll_view_proxy_.automaticallyAdjustsScrollIndicatorInsets = YES;
+  EXPECT_TRUE(
+      fake_underlying_scroll_view_.automaticallyAdjustsScrollIndicatorInsets);
+  EXPECT_TRUE(
+      web_view_scroll_view_proxy_.automaticallyAdjustsScrollIndicatorInsets);
+
   // Arbitrary size.
   const CGSize kContentSize = CGSizeMake(19, 19);
   fake_underlying_scroll_view_.contentSize = kContentSize;
@@ -276,6 +308,14 @@ TEST_F(CRWWebViewScrollViewProxyTest, ScrollViewAbsent) {
       UIEdgeInsetsZero, [web_view_scroll_view_proxy_ contentInset]));
   EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(
       UIEdgeInsetsZero, [web_view_scroll_view_proxy_ scrollIndicatorInsets]));
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(
+      UIEdgeInsetsZero,
+      web_view_scroll_view_proxy_.verticalScrollIndicatorInsets));
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(
+      UIEdgeInsetsZero,
+      web_view_scroll_view_proxy_.horizontalScrollIndicatorInsets));
+  EXPECT_TRUE(
+      web_view_scroll_view_proxy_.automaticallyAdjustsScrollIndicatorInsets);
   EXPECT_TRUE(
       CGSizeEqualToSize(CGSizeZero, [web_view_scroll_view_proxy_ contentSize]));
   EXPECT_TRUE(
@@ -297,6 +337,9 @@ TEST_F(CRWWebViewScrollViewProxyTest, ScrollViewAbsent) {
   const UIEdgeInsets kContentInset = UIEdgeInsetsMake(10, 10, 10, 10);
   [web_view_scroll_view_proxy_ setContentInset:kContentInset];
   [web_view_scroll_view_proxy_ setScrollIndicatorInsets:kContentInset];
+  web_view_scroll_view_proxy_.verticalScrollIndicatorInsets = kContentInset;
+  web_view_scroll_view_proxy_.horizontalScrollIndicatorInsets = kContentInset;
+  web_view_scroll_view_proxy_.automaticallyAdjustsScrollIndicatorInsets = NO;
   // Arbitrary size.
   const CGSize kContentSize = CGSizeMake(19, 19);
   [web_view_scroll_view_proxy_ setContentSize:kContentSize];

@@ -513,6 +513,59 @@ TEST_F(CRWWebViewContentViewTest,
                                             scrollView.contentInset));
 }
 
+// Tests that `kContentInset` mode disables automatic scroll indicator inset
+// adjustments and applies `obscuredInsets` expanded for `safeAreaInsets` to
+// both vertical and horizontal scroll indicator insets.
+TEST_F(CRWWebViewContentViewTest,
+       ContentInsetModeUpdatesScrollIndicatorInsets) {
+  CRWWebView* web_view = [[CRWWebView alloc] init];
+  UIScrollView* scroll_view = [[UIScrollView alloc] init];
+  [web_view addSubview:scroll_view];
+  CRWWebViewContentView* content_view = [[CRWWebViewContentView alloc]
+      initWithWebView:web_view
+           scrollView:scroll_view
+      fullscreenState:CrFullscreenState::kNotInFullScreen];
+  content_view.webViewResizingType = WebViewResizingType::kContentInset;
+
+  id mock_content_view = OCMPartialMock(content_view);
+  __block UIEdgeInsets current_safe_area = UIEdgeInsetsZero;
+  OCMStub([mock_content_view safeAreaInsets])
+      .andDo(^(NSInvocation* invocation) {
+        [invocation setReturnValue:&current_safe_area];
+      });
+
+  const UIEdgeInsets kInitialObscuredInsets = UIEdgeInsetsMake(70, 0, 50, 84);
+  content_view.obscuredInsets = kInitialObscuredInsets;
+  EXPECT_FALSE(scroll_view.automaticallyAdjustsScrollIndicatorInsets);
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(
+      kInitialObscuredInsets, scroll_view.verticalScrollIndicatorInsets));
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(
+      kInitialObscuredInsets, scroll_view.horizontalScrollIndicatorInsets));
+
+  current_safe_area = UIEdgeInsetsMake(20, 62, 21, 0);
+  [content_view safeAreaInsetsDidChange];
+  const UIEdgeInsets kSafeAreaAdjustedInsets = UIEdgeInsetsMake(70, 62, 50, 84);
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(
+      kSafeAreaAdjustedInsets, scroll_view.verticalScrollIndicatorInsets));
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(
+      kSafeAreaAdjustedInsets, scroll_view.horizontalScrollIndicatorInsets));
+
+  current_safe_area = UIEdgeInsetsZero;
+  const UIEdgeInsets kClearedHorizontalInsets = UIEdgeInsetsMake(70, 0, 50, 0);
+  content_view.obscuredInsets = kClearedHorizontalInsets;
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(
+      kClearedHorizontalInsets, scroll_view.verticalScrollIndicatorInsets));
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(
+      kClearedHorizontalInsets, scroll_view.horizontalScrollIndicatorInsets));
+
+  // Verify re-applying the same `obscuredInsets` restores drifted indicator
+  // insets instead of returning early.
+  scroll_view.verticalScrollIndicatorInsets = UIEdgeInsetsZero;
+  content_view.obscuredInsets = kClearedHorizontalInsets;
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(
+      kClearedHorizontalInsets, scroll_view.verticalScrollIndicatorInsets));
+}
+
 // Tests that `safeAreaInsetsDidChange` updates `webView.frame` in `kFrame`
 // mode when `safeAreaInsets` changes after `obscuredInsets` was set.
 TEST_F(CRWWebViewContentViewTest,

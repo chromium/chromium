@@ -437,12 +437,15 @@ const int kMaxNumberOfAttemptsAtTypingTextInOmnibox = 3;
   // sidebar, which doesn't collapse in fullscreen. Use the share button
   // instead: it's the only toolbar button left in that layout (in the omnibox,
   // or the toolbar in the five button layout) and fades out with the toolbar.
-  // The NTP hides the share button, and has no fullscreen.
-  id<GREYMatcher> toolbarButtonMatcher =
-      [ChromeEarlGrey isDuoFoldedLayout] && ![ChromeEarlGrey isCurrentTabNTP]
-          ? chrome_test_util::TabShareButton()
-          : chrome_test_util::ToolsMenuButton();
+  // The NTP hides the share button, and has no fullscreen. Evaluate
+  // `isCurrentTabNTP` inside the polling block so async navigations to or from
+  // the NTP update the matcher while waiting.
+  BOOL isDuoFoldedLayout = [ChromeEarlGrey isDuoFoldedLayout];
   ConditionBlock condition = ^{
+    id<GREYMatcher> toolbarButtonMatcher =
+        isDuoFoldedLayout && ![ChromeEarlGrey isCurrentTabNTP]
+            ? chrome_test_util::TabShareButton()
+            : chrome_test_util::ToolsMenuButton();
     NSError* error = nil;
     id<GREYMatcher> visibleMatcher = isVisible ? grey_notNil() : grey_nil();
     [[EarlGrey selectElementWithMatcher:toolbarButtonMatcher]

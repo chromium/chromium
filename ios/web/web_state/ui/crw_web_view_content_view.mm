@@ -336,8 +336,13 @@ constexpr CGFloat kTopScrollOffsetTolerance = 0.1;
         contentInsets.bottom =
             std::max(contentInsets.bottom, _scrollView.contentInset.bottom);
       }
-      appliedInsetsEqual = UIEdgeInsetsEqualToEdgeInsets(
-          _scrollView.contentInset, contentInsets);
+      appliedInsetsEqual =
+          UIEdgeInsetsEqualToEdgeInsets(_scrollView.contentInset,
+                                        contentInsets) &&
+          UIEdgeInsetsEqualToEdgeInsets(
+              _scrollView.verticalScrollIndicatorInsets, contentInsets) &&
+          UIEdgeInsetsEqualToEdgeInsets(
+              _scrollView.horizontalScrollIndicatorInsets, contentInsets);
       break;
     }
     case WebViewResizingType::kFrame:
@@ -363,8 +368,14 @@ constexpr CGFloat kTopScrollOffsetTolerance = 0.1;
     case WebViewResizingType::kContentInset: {
       _scrollView.contentInsetAdjustmentBehavior =
           UIScrollViewContentInsetAdjustmentNever;
+      // Disable automatic indicator inset adjustment so UIKit uses
+      // `contentInsets` directly for all four edges without double-counting
+      // `adjustedContentInset`.
+      _scrollView.automaticallyAdjustsScrollIndicatorInsets = NO;
       UIEdgeInsets oldInsets = _scrollView.contentInset;
       _scrollView.contentInset = contentInsets;
+      _scrollView.verticalScrollIndicatorInsets = contentInsets;
+      _scrollView.horizontalScrollIndicatorInsets = contentInsets;
       // Keep non-PDF pages pinned to the top edge when the top inset changes
       // while scrolled to the top (PDFs manage their own offset).
       CGFloat topDelta = contentInsets.top - oldInsets.top;

@@ -65,6 +65,9 @@
 
 @property(nonatomic, readonly) CGFloat zoomScale;
 @property(nonatomic, assign) UIEdgeInsets scrollIndicatorInsets;
+@property(nonatomic, assign) UIEdgeInsets verticalScrollIndicatorInsets;
+@property(nonatomic, assign) UIEdgeInsets horizontalScrollIndicatorInsets;
+@property(nonatomic, assign) BOOL automaticallyAdjustsScrollIndicatorInsets;
 @property(nonatomic, getter=isScrollEnabled) BOOL scrollEnabled;
 @property(nonatomic, assign) BOOL bounces;
 @property(nonatomic, assign) BOOL scrollsToTop;
