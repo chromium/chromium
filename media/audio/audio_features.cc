@@ -20,7 +20,9 @@ namespace features {
 BASE_FEATURE(kUseAAudioDriver, base::FEATURE_ENABLED_BY_DEFAULT);
 
 // Enables loading and using AAudio instead of OpenSLES on compatible devices,
-// for audio input streams.
+// for audio input streams. Kept for now because this feature is still used
+// downstream in Cobalt (https://github.com/youtube/cobalt/pull/9866), though
+// OpenSLES is deprecated and this should eventually be removed.
 BASE_FEATURE(kUseAAudioInput, base::FEATURE_ENABLED_BY_DEFAULT);
 
 // Enables selection of audio devices for each individual AAudio stream instead
