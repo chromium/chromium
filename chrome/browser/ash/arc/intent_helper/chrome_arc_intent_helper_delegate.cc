@@ -7,9 +7,11 @@
 #include <string>
 
 #include "ash/constants/ash_pref_names.h"
+#include "ash/constants/geolocation_access_level.h"
 #include "ash/system/privacy_hub/geolocation_privacy_switch_controller.h"
 #include "ash/system/privacy_hub/privacy_hub_controller.h"
 #include "base/logging.h"
+#include "chrome/browser/ash/arc/intent_helper/arc_settings_service.h"
 #include "chrome/browser/ash/arc/session/arc_session_manager.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chromeos/ash/experiences/arc/arc_prefs.h"
@@ -39,10 +41,9 @@ void ChromeArcIntentHelperDelegate::HandleUpdateAndroidSettings(
     // update.
     case mojom::AndroidSetting::kGeoLocationAtBoot:
       if (IsInitialLocationSettingsSyncRequired()) {
-        // This is to handle scenario when we migrate from existing settings.
-        // Currently, android has location settings whereas ChromeOS doesn't.
-        // We want to migrate the android setting one time from android to
-        // ChromeOS.
+        // One-time initial sync from Android: import a disabled state into
+        // ChromeOS, or push ChromeOS's blocking state back to Android if
+        // Android reports location enabled.
         VLOG(1) << "Syncing initial location settings from Android.";
         UpdateLocationSettings(is_enabled);
         UpdateLocationAccuracySettings(is_enabled);
@@ -58,19 +59,33 @@ void ChromeArcIntentHelperDelegate::HandleUpdateAndroidSettings(
       UpdateLocationAccuracySettings(is_enabled);
       return;
     case mojom::AndroidSetting::kUnknown:
-      break;
+      // `AndroidSetting` is an extensible enum; ignore unknown values from
+      // newer Android images.
+      DVLOG(1) << "Unknown Android Setting: " << setting;
+      return;
   }
-  NOTREACHED() << "Unknown Android Setting: " << setting;
+  NOTREACHED() << "Invalid Android Setting: " << setting;
 }
 
 void ChromeArcIntentHelperDelegate::UpdateLocationSettings(bool is_enabled) {
   CHECK(profile_);
   VLOG(1) << "Update Location toggle called with value: " << is_enabled;
 
-  if (auto* controller = ash::GeolocationPrivacySwitchController::Get()) {
-    controller->ApplyArcLocationUpdate(is_enabled);
-  } else {
+  auto* controller = ash::GeolocationPrivacySwitchController::Get();
+  if (!controller) {
     LOG(ERROR) << "GeolocationPrivacySwitchController is not available.";
+    return;
+  }
+
+  controller->ApplyArcLocationUpdate(is_enabled);
+  if (is_enabled && controller->IsReady() &&
+      controller->AccessLevel() != ash::GeolocationAccessLevel::kAllowed) {
+    // ChromeOS rejected the ARC enable update; push the blocking state back
+    // to Android so both sides stay synchronized.
+    if (auto* settings_service =
+            ArcSettingsService::GetForBrowserContext(profile_)) {
+      settings_service->SyncUserGeolocation();
+    }
   }
 }
 
@@ -85,8 +100,20 @@ void ChromeArcIntentHelperDelegate::UpdateLocationAccuracySettings(
   CHECK(profile_);
   VLOG(1) << "Update Location Accuracy toggle called with value: "
           << is_enabled;
+  if (is_enabled) {
+    // Location accuracy is only re-enabled from ChromeOS surfaces; push the
+    // disabled state back to Android if ChromeOS currently has it off.
+    if (!profile_->GetPrefs()->GetBoolean(
+            ash::prefs::kUserGeolocationAccuracyEnabled)) {
+      if (auto* settings_service =
+              ArcSettingsService::GetForBrowserContext(profile_)) {
+        settings_service->SyncUserGeolocationAccuracy();
+      }
+    }
+    return;
+  }
   profile_->GetPrefs()->SetBoolean(ash::prefs::kUserGeolocationAccuracyEnabled,
-                                   is_enabled);
+                                   false);
 }
 
 }  // namespace arc

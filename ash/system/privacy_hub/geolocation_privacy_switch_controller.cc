@@ -212,14 +212,15 @@ void GeolocationPrivacySwitchController::UpdateNotification() {
 
 void GeolocationPrivacySwitchController::ApplyArcLocationUpdate(
     bool geolocation_enabled) {
-  if (!features::IsCrosPrivacyHubLocationEnabled()) {
+  if (!IsReady() || !features::IsCrosPrivacyHubLocationEnabled()) {
     return;
   }
-  if (geolocation_enabled &&
-      AccessLevel() != GeolocationAccessLevel::kAllowed) {
-    SetAccessLevel(GeolocationAccessLevel::kAllowed);
-  } else if (!geolocation_enabled &&
-             AccessLevel() == ash::GeolocationAccessLevel::kAllowed) {
+  if (geolocation_enabled) {
+    // Only ChromeOS surfaces (e.g. Settings) may raise the system geolocation
+    // access level; ARC updates may only lower it.
+    return;
+  }
+  if (AccessLevel() == GeolocationAccessLevel::kAllowed) {
     // Restore previous location level, which is blocking.
     SetAccessLevel(PreviousAccessLevel());
   }

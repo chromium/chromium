@@ -7,11 +7,14 @@
 #include <memory>
 
 #include "ash/constants/ash_pref_names.h"
+#include "ash/constants/geolocation_access_level.h"
+#include "ash/system/privacy_hub/geolocation_privacy_switch_controller.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "chrome/browser/ash/arc/arc_optin_uma.h"
 #include "chrome/browser/ash/arc/arc_util.h"
+#include "chrome/browser/ash/arc/intent_helper/chrome_arc_intent_helper_delegate.h"
 #include "chrome/browser/ash/arc/session/arc_provisioning_result.h"
 #include "chrome/browser/ash/arc/session/arc_session_manager.h"
 #include "chrome/browser/ash/arc/test/test_arc_session_manager.h"
@@ -31,6 +34,7 @@
 #include "chromeos/ash/experiences/arc/dlc_installer/arc_dlc_installer.h"
 #include "chromeos/ash/experiences/arc/metrics/arc_metrics_service.h"
 #include "chromeos/ash/experiences/arc/metrics/stability_metrics_manager.h"
+#include "chromeos/ash/experiences/arc/mojom/intent_helper.mojom.h"
 #include "chromeos/ash/experiences/arc/session/arc_bridge_service.h"
 #include "chromeos/ash/experiences/arc/session/arc_service_manager.h"
 #include "chromeos/ash/experiences/arc/test/arc_util_test_support.h"
@@ -56,6 +60,10 @@ namespace {
 
 constexpr char kActionLocaionEnabled[] =
     "org.chromium.arc.intent_helper.SET_LOCATION_SERVICE_ENABLED";
+constexpr char kActionUserGeolocation[] =
+    "org.chromium.arc.intent_helper.SET_USER_GEOLOCATION";
+constexpr char kActionUserGeolocationAccuracy[] =
+    "org.chromium.arc.intent_helper.SET_USER_GEOLOCATION_ACCURACY_ENABLED";
 
 bool IsSameCaptionColor(const arc::mojom::CaptionColor* l,
                         const arc::mojom::CaptionColor* r) {
@@ -384,6 +392,169 @@ TEST_F(ArcSettingsServiceTest, CaptionStyleNotSetReturnEmpty) {
   EXPECT_EQ(nullptr, style->background_color.get());
   EXPECT_EQ("", style->user_locale);
   EXPECT_EQ(arc::mojom::CaptionTextShadowType::kNone, style->text_shadow_type);
+}
+
+TEST_F(ArcSettingsServiceTest, AndroidLocationEnableDoesNotRaiseAccessLevel) {
+  SetInstances();
+  ChromeArcIntentHelperDelegate delegate(profile());
+  auto* const controller = ash::GeolocationPrivacySwitchController::Get();
+  ASSERT_TRUE(controller);
+  PrefService* const prefs = profile()->GetPrefs();
+
+  for (const ash::GeolocationAccessLevel level :
+       {ash::GeolocationAccessLevel::kDisallowed,
+        ash::GeolocationAccessLevel::kOnlyAllowedForSystem}) {
+    prefs->SetInteger(ash::prefs::kUserGeolocationAccessLevel,
+                      static_cast<int>(level));
+    ASSERT_EQ(level, controller->AccessLevel());
+    const size_t broadcasts_before =
+        intent_helper_instance()
+            ->GetBroadcastsForAction(kActionUserGeolocation)
+            .size();
+
+    delegate.HandleUpdateAndroidSettings(
+        mojom::AndroidSetting::kGeoLocationUserTriggered, /*is_enabled=*/true);
+    EXPECT_EQ(static_cast<int>(level),
+              prefs->GetInteger(ash::prefs::kUserGeolocationAccessLevel));
+    auto broadcasts = intent_helper_instance()->GetBroadcastsForAction(
+        kActionUserGeolocation);
+    ASSERT_EQ(broadcasts_before + 1, broadcasts.size());
+    EXPECT_NE(broadcasts.back().extras.find("\"enabled\":false"),
+              std::string::npos);
+
+    delegate.HandleUpdateAndroidSettings(mojom::AndroidSetting::kGeoLocation,
+                                         /*is_enabled=*/true);
+    EXPECT_EQ(static_cast<int>(level),
+              prefs->GetInteger(ash::prefs::kUserGeolocationAccessLevel));
+    broadcasts = intent_helper_instance()->GetBroadcastsForAction(
+        kActionUserGeolocation);
+    ASSERT_EQ(broadcasts_before + 2, broadcasts.size());
+    EXPECT_NE(broadcasts.back().extras.find("\"enabled\":false"),
+              std::string::npos);
+  }
+}
+
+TEST_F(ArcSettingsServiceTest, AndroidLocationDisableRestoresPreviousLevel) {
+  ChromeArcIntentHelperDelegate delegate(profile());
+  PrefService* const prefs = profile()->GetPrefs();
+
+  prefs->SetInteger(ash::prefs::kUserGeolocationAccessLevel,
+                    static_cast<int>(ash::GeolocationAccessLevel::kDisallowed));
+  prefs->SetInteger(ash::prefs::kUserGeolocationAccessLevel,
+                    static_cast<int>(ash::GeolocationAccessLevel::kAllowed));
+
+  delegate.HandleUpdateAndroidSettings(
+      mojom::AndroidSetting::kGeoLocationUserTriggered, /*is_enabled=*/false);
+
+  EXPECT_EQ(static_cast<int>(ash::GeolocationAccessLevel::kDisallowed),
+            prefs->GetInteger(ash::prefs::kUserGeolocationAccessLevel));
+}
+
+TEST_F(ArcSettingsServiceTest, AndroidLocationAccuracyEnableIsIgnored) {
+  SetInstances();
+  ChromeArcIntentHelperDelegate delegate(profile());
+  PrefService* const prefs = profile()->GetPrefs();
+
+  prefs->SetBoolean(ash::prefs::kUserGeolocationAccuracyEnabled, false);
+  const size_t broadcasts_before =
+      intent_helper_instance()
+          ->GetBroadcastsForAction(kActionUserGeolocationAccuracy)
+          .size();
+
+  delegate.HandleUpdateAndroidSettings(
+      mojom::AndroidSetting::kGeoLocationAccuracyUserTriggered,
+      /*is_enabled=*/true);
+
+  EXPECT_FALSE(prefs->GetBoolean(ash::prefs::kUserGeolocationAccuracyEnabled));
+  const auto broadcasts = intent_helper_instance()->GetBroadcastsForAction(
+      kActionUserGeolocationAccuracy);
+  ASSERT_EQ(broadcasts_before + 1, broadcasts.size());
+  EXPECT_NE(broadcasts.back().extras.find("\"enabled\":false"),
+            std::string::npos);
+}
+
+TEST_F(ArcSettingsServiceTest, AndroidLocationAccuracyDisableIsApplied) {
+  ChromeArcIntentHelperDelegate delegate(profile());
+  PrefService* const prefs = profile()->GetPrefs();
+
+  ASSERT_TRUE(prefs->GetBoolean(ash::prefs::kUserGeolocationAccuracyEnabled));
+
+  delegate.HandleUpdateAndroidSettings(
+      mojom::AndroidSetting::kGeoLocationAccuracyUserTriggered,
+      /*is_enabled=*/false);
+
+  EXPECT_FALSE(prefs->GetBoolean(ash::prefs::kUserGeolocationAccuracyEnabled));
+}
+
+TEST_F(ArcSettingsServiceTest, InitialAndroidLocationSyncDoesNotRaiseLevel) {
+  SetInstances();
+  ChromeArcIntentHelperDelegate delegate(profile());
+  PrefService* const prefs = profile()->GetPrefs();
+
+  ASSERT_TRUE(prefs->GetBoolean(prefs::kArcInitialLocationSettingSyncRequired));
+  prefs->SetInteger(ash::prefs::kUserGeolocationAccessLevel,
+                    static_cast<int>(ash::GeolocationAccessLevel::kDisallowed));
+  prefs->SetBoolean(ash::prefs::kUserGeolocationAccuracyEnabled, false);
+  const size_t geo_broadcasts_before =
+      intent_helper_instance()
+          ->GetBroadcastsForAction(kActionUserGeolocation)
+          .size();
+  const size_t accuracy_broadcasts_before =
+      intent_helper_instance()
+          ->GetBroadcastsForAction(kActionUserGeolocationAccuracy)
+          .size();
+
+  delegate.HandleUpdateAndroidSettings(
+      mojom::AndroidSetting::kGeoLocationAtBoot, /*is_enabled=*/true);
+
+  EXPECT_EQ(static_cast<int>(ash::GeolocationAccessLevel::kDisallowed),
+            prefs->GetInteger(ash::prefs::kUserGeolocationAccessLevel));
+  EXPECT_FALSE(prefs->GetBoolean(ash::prefs::kUserGeolocationAccuracyEnabled));
+  EXPECT_FALSE(
+      prefs->GetBoolean(prefs::kArcInitialLocationSettingSyncRequired));
+  const auto geo_broadcasts =
+      intent_helper_instance()->GetBroadcastsForAction(kActionUserGeolocation);
+  ASSERT_EQ(geo_broadcasts_before + 1, geo_broadcasts.size());
+  EXPECT_NE(geo_broadcasts.back().extras.find("\"enabled\":false"),
+            std::string::npos);
+  const auto accuracy_broadcasts =
+      intent_helper_instance()->GetBroadcastsForAction(
+          kActionUserGeolocationAccuracy);
+  ASSERT_EQ(accuracy_broadcasts_before + 1, accuracy_broadcasts.size());
+  EXPECT_NE(accuracy_broadcasts.back().extras.find("\"enabled\":false"),
+            std::string::npos);
+}
+
+TEST_F(ArcSettingsServiceTest, InitialAndroidLocationSyncImportsDisabled) {
+  ChromeArcIntentHelperDelegate delegate(profile());
+  PrefService* const prefs = profile()->GetPrefs();
+
+  ASSERT_TRUE(prefs->GetBoolean(prefs::kArcInitialLocationSettingSyncRequired));
+  ASSERT_EQ(static_cast<int>(ash::GeolocationAccessLevel::kAllowed),
+            prefs->GetInteger(ash::prefs::kUserGeolocationAccessLevel));
+
+  delegate.HandleUpdateAndroidSettings(
+      mojom::AndroidSetting::kGeoLocationAtBoot, /*is_enabled=*/false);
+
+  EXPECT_EQ(static_cast<int>(ash::GeolocationAccessLevel::kDisallowed),
+            prefs->GetInteger(ash::prefs::kUserGeolocationAccessLevel));
+  EXPECT_FALSE(prefs->GetBoolean(ash::prefs::kUserGeolocationAccuracyEnabled));
+  EXPECT_FALSE(
+      prefs->GetBoolean(prefs::kArcInitialLocationSettingSyncRequired));
+}
+
+TEST_F(ArcSettingsServiceTest, UnknownAndroidSettingChangeIsIgnored) {
+  ChromeArcIntentHelperDelegate delegate(profile());
+  PrefService* const prefs = profile()->GetPrefs();
+
+  prefs->SetInteger(ash::prefs::kUserGeolocationAccessLevel,
+                    static_cast<int>(ash::GeolocationAccessLevel::kDisallowed));
+
+  delegate.HandleUpdateAndroidSettings(mojom::AndroidSetting::kUnknown,
+                                       /*is_enabled=*/true);
+
+  EXPECT_EQ(static_cast<int>(ash::GeolocationAccessLevel::kDisallowed),
+            prefs->GetInteger(ash::prefs::kUserGeolocationAccessLevel));
 }
 
 TEST_F(ArcSettingsServiceTest, EnableAccessibilityFeatures) {

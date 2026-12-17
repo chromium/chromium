@@ -261,6 +261,11 @@ class ArcSettingsServiceImpl : public TimezoneSettings::Observer,
   // initial Android boot and send it to Android. Called by ArcSettingsService.
   void SyncInitialSettings() const;
 
+  // Sends ChromeOS's current geolocation / location-accuracy pref state to
+  // Android. Called by `ArcSettingsService`.
+  void SyncUserGeolocation() const;
+  void SyncUserGeolocationAccuracy() const;
+
  private:
   PrefService* GetPrefs() const { return profile_->GetPrefs(); }
 
@@ -297,8 +302,6 @@ class ArcSettingsServiceImpl : public TimezoneSettings::Observer,
   void SyncTimeZone() const;
   void SyncTimeZoneByGeolocation() const;
   void SyncUse24HourClock() const;
-  void SyncUserGeolocation() const;
-  void SyncUserGeolocationAccuracy() const;
 
   // Resets Android's font scale to the default value.
   void ResetFontScaleToDefault() const;
@@ -900,9 +903,9 @@ void ArcSettingsServiceImpl::SyncUse24HourClock() const {
 }
 
 void ArcSettingsServiceImpl::SyncUserGeolocation() const {
-  // We are purposefully not calling SyncUserGeolocation() at boot,
-  // as we sync this property from Android. We might need to sync
-  // in case of disable but not in case of enable (default).
+  // ChromeOS is authoritative for enabling geolocation; this broadcast is
+  // pushed on ChromeOS pref changes and whenever an ARC enable request is
+  // rejected while ChromeOS blocks ARC geolocation.
 
   // We need to map tri-state of ChromeOS toggle to boolean ARC++ toggle.
   const PrefService::Preference* pref = registrar_.prefs()->FindPreference(
@@ -1094,6 +1097,18 @@ void ArcSettingsService::OnArcInitialStart() {
   }
 
   impl_->SyncInitialSettings();
+}
+
+void ArcSettingsService::SyncUserGeolocation() const {
+  if (impl_) {
+    impl_->SyncUserGeolocation();
+  }
+}
+
+void ArcSettingsService::SyncUserGeolocationAccuracy() const {
+  if (impl_) {
+    impl_->SyncUserGeolocationAccuracy();
+  }
 }
 
 void ArcSettingsService::SetInitialSettingsPending(bool pending) {

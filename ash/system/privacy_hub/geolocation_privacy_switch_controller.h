@@ -83,12 +83,12 @@ class ASH_EXPORT GeolocationPrivacySwitchController : public SessionObserver {
   // or apps started/stopped attempting to use geolocation).
   void UpdateNotification();
 
-  // Handles location change events originated from the ARC world. Enable events
-  // are directly propagated to ChromeOS. ARC doesn't trigger Disable events,
-  // but CrOS need to handle the case when user declines the confirmation dialog
-  // when they switched location from
-  // (`kDisallowed` | `kOnlyAllowedForSystem`) to `kAllowed`. In which case, we
-  // restore to the original state.
+  // Handles location change events originated from the ARC world. The ChromeOS
+  // access level is authoritative and can only be raised from ChromeOS
+  // surfaces (e.g. the Settings UI), so enable events are ignored. A disable
+  // event (e.g. the user declines the ARC-side confirmation dialog after
+  // switching location on) restores the previous blocking access level if the
+  // current level is `kAllowed`.
   void ApplyArcLocationUpdate(bool geolocation_enabled);
 
   // Sets/unsets the UI frontend delegate.

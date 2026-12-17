@@ -265,12 +265,11 @@ BooleanSyncTransitionTable GenerateTransitionTable() {
         continue;
       }
       for (const bool incoming_enable : {true, false}) {
-        const bool is_noop = (incoming_enable && !is_blocking(current_level)) ||
-                             (!incoming_enable && is_blocking(current_level));
+        // Enable updates from ARC are ignored; disable updates only apply when
+        // the current level is `kAllowed`.
+        const bool is_noop = incoming_enable || is_blocking(current_level);
         const GeolocationAccessLevel expected_new_current_level =
-            is_noop ? current_level
-                    : (incoming_enable ? GeolocationAccessLevel::kAllowed
-                                       : previous_level);
+            is_noop ? current_level : previous_level;
         const GeolocationAccessLevel expected_new_previous_level =
             is_noop ? previous_level : current_level;
         table.push_back(std::make_tuple(
@@ -285,6 +284,26 @@ BooleanSyncTransitionTable GenerateTransitionTable() {
 INSTANTIATE_TEST_SUITE_P(AllCombinations,
                          PrivacyHubGeolocationApplyArcLocationUpdatesTest,
                          testing::ValuesIn(GenerateTransitionTable()));
+
+TEST_F(PrivacyHubGeolocationTestBase,
+       ApplyArcLocationUpdateDoesNotRaiseAccessLevel) {
+  for (const GeolocationAccessLevel blocking_level :
+       {GeolocationAccessLevel::kDisallowed,
+        GeolocationAccessLevel::kOnlyAllowedForSystem}) {
+    SetAccessLevel(GeolocationAccessLevel::kAllowed);
+    SetAccessLevel(blocking_level);
+    ASSERT_EQ(blocking_level, controller_->AccessLevel());
+    ASSERT_EQ(GeolocationAccessLevel::kAllowed,
+              controller_->PreviousAccessLevel());
+
+    controller_->ApplyArcLocationUpdate(true);
+
+    EXPECT_EQ(blocking_level, controller_->AccessLevel());
+    EXPECT_EQ(blocking_level, GetAccessLevel());
+    EXPECT_EQ(GeolocationAccessLevel::kAllowed,
+              controller_->PreviousAccessLevel());
+  }
+}
 
 // Regression test for crbug.com/558527652:
 // Verify that `ApplyArcLocationUpdate(false)` does not crash if
@@ -315,28 +334,32 @@ TEST_F(PrivacyHubGeolocationTestBase,
   auto* const prefs = static_cast<TestingPrefServiceSimple*>(
       Shell::Get()->session_controller()->GetActivePrefService());
 
-  // User sets location to kDisallowed (so user pref has current=kDisallowed,
-  // previous=kAllowed).
+  // Start with user pref `kAllowed` and previous `kDisallowed`.
   controller_->SetAccessLevel(GeolocationAccessLevel::kDisallowed);
-  EXPECT_EQ(GeolocationAccessLevel::kDisallowed, controller_->AccessLevel());
-  EXPECT_EQ(GeolocationAccessLevel::kAllowed,
+  controller_->SetAccessLevel(GeolocationAccessLevel::kAllowed);
+  ASSERT_EQ(GeolocationAccessLevel::kAllowed, controller_->AccessLevel());
+  ASSERT_EQ(GeolocationAccessLevel::kDisallowed,
             controller_->PreviousAccessLevel());
 
-  // Enterprise policy enforces kDisallowed.
+  // Enterprise policy enforces `kAllowed`.
   prefs->SetManagedPref(
       prefs::kUserGeolocationAccessLevel,
-      base::Value(static_cast<int>(GeolocationAccessLevel::kDisallowed)));
+      base::Value(static_cast<int>(GeolocationAccessLevel::kAllowed)));
   ASSERT_TRUE(prefs->IsManagedPreference(prefs::kUserGeolocationAccessLevel));
 
-  // Attempt to enable via ARC update while managed by policy.
-  controller_->ApplyArcLocationUpdate(true);
-  EXPECT_EQ(GeolocationAccessLevel::kDisallowed, controller_->AccessLevel());
-
-  // The underlying user pref must not be mutated to kAllowed (which would
-  // corrupt UserPrefStore so both current and previous user prefs equal
-  // kAllowed).
+  // Direct `SetAccessLevel()` and ARC disable updates (which reach
+  // `SetAccessLevel()`) must not mutate the underlying user pref store while
+  // the preference is managed by policy.
+  controller_->SetAccessLevel(GeolocationAccessLevel::kDisallowed);
+  EXPECT_EQ(GeolocationAccessLevel::kAllowed, controller_->AccessLevel());
   EXPECT_EQ(
-      static_cast<int>(GeolocationAccessLevel::kDisallowed),
+      static_cast<int>(GeolocationAccessLevel::kAllowed),
+      prefs->GetUserPrefValue(prefs::kUserGeolocationAccessLevel)->GetInt());
+
+  controller_->ApplyArcLocationUpdate(false);
+  EXPECT_EQ(GeolocationAccessLevel::kAllowed, controller_->AccessLevel());
+  EXPECT_EQ(
+      static_cast<int>(GeolocationAccessLevel::kAllowed),
       prefs->GetUserPrefValue(prefs::kUserGeolocationAccessLevel)->GetInt());
   EXPECT_NE(
       prefs->GetUserPrefValue(prefs::kUserGeolocationAccessLevel)->GetInt(),
@@ -383,6 +406,19 @@ TEST_F(PrivacyHubGeolocationNoSessionTest,
   EXPECT_EQ(GeolocationAccessLevel::kDisallowed, controller->AccessLevel());
   EXPECT_EQ(GeolocationAccessLevel::kAllowed,
             controller->PreviousAccessLevel());
+}
+
+TEST_F(PrivacyHubGeolocationNoSessionTest,
+       ApplyArcLocationUpdateIgnoredBeforeSessionReady) {
+  auto* const controller = GeolocationPrivacySwitchController::Get();
+  ASSERT_TRUE(controller);
+  ASSERT_FALSE(controller->IsReady());
+
+  // Before an active user pref service is initialized, ARC location updates
+  // must return cleanly without crashing.
+  controller->ApplyArcLocationUpdate(false);
+  controller->ApplyArcLocationUpdate(true);
+  EXPECT_FALSE(controller->IsReady());
 }
 
 }  // namespace ash

@@ -51,6 +51,11 @@ class ArcSettingsService
   void OnArcPlayStoreEnabledChanged(bool enabled) override;
   void OnArcInitialStart() override;
 
+  // Pushes ChromeOS's current geolocation / location-accuracy prefs to Android
+  // if the intent helper connection is ready.
+  void SyncUserGeolocation() const;
+  void SyncUserGeolocationAccuracy() const;
+
   static void EnsureFactoryBuilt();
 
  private:
