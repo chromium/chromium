@@ -10,6 +10,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -151,6 +152,13 @@ void CleanupDirectoriesOlderThan(const base::FilePath& dir,
 // `cache_root` or `app_id` is empty.
 base::FilePath GetPartialDownloadAppDir(const base::FilePath& cache_root,
                                         const std::string& app_id);
+
+// Returns `<cache_root>/url_fetcher_partial/<sha256_prefix(app_id)>/
+// <lowercase_hash>`, or an empty path if `cache_root` or `app_id` is empty,
+// or if `expected_hash` is not a 64-character hexadecimal SHA-256 string.
+base::FilePath GetPartialDownloadDir(const base::FilePath& cache_root,
+                                     const std::string& app_id,
+                                     std::string_view expected_hash);
 
 // Deletes the directory returned by `GetPartialDownloadAppDir(cache_root,
 // app_id)` and prunes `url_fetcher_partial` if empty. Does nothing if

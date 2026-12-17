@@ -443,6 +443,30 @@ TEST(UpdateClientUtils, GetPartialDownloadAppDir) {
             GetPartialDownloadAppDir(cache_root, "appid"));
 }
 
+TEST(UpdateClientUtils, GetPartialDownloadDir) {
+  const base::FilePath cache_root(FILE_PATH_LITERAL("/cache"));
+  const std::string upper_hash(64, 'A');
+  const std::string lower_hash(64, 'a');
+
+  EXPECT_TRUE(
+      GetPartialDownloadDir(base::FilePath(), "app_id", lower_hash).empty());
+  EXPECT_TRUE(GetPartialDownloadDir(cache_root, "", lower_hash).empty());
+  EXPECT_TRUE(GetPartialDownloadDir(cache_root, "app_id", "").empty());
+  EXPECT_TRUE(GetPartialDownloadDir(cache_root, "app_id", std::string(63, 'a'))
+                  .empty());
+  EXPECT_TRUE(GetPartialDownloadDir(cache_root, "app_id", std::string(65, 'a'))
+                  .empty());
+  EXPECT_TRUE(GetPartialDownloadDir(cache_root, "app_id", std::string(64, 'g'))
+                  .empty());
+
+  const base::FilePath dir =
+      GetPartialDownloadDir(cache_root, "app_id", upper_hash);
+  EXPECT_EQ(
+      dir,
+      GetPartialDownloadAppDir(cache_root, "app_id").AppendUTF8(lower_hash));
+  EXPECT_EQ(dir.DirName(), GetPartialDownloadAppDir(cache_root, "app_id"));
+}
+
 TEST(UpdateClientUtils, PurgePartialDownloads) {
   base::ScopedTempDir cache_dir;
   ASSERT_TRUE(cache_dir.CreateUniqueTempDir());

@@ -12,6 +12,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -292,8 +293,19 @@ base::FilePath GetPartialDownloadAppDir(const base::FilePath& cache_root,
   // reserved names, trailing dots/spaces, or case-insensitive collisions).
   const std::array<uint8_t, crypto::hash::kSha256Size> digest =
       crypto::hash::Sha256(app_id);
-  return cache_root.AppendASCII(kUrlFetcherPartialDir)
-      .AppendASCII(base::HexEncodeLower(base::span(digest).first<16>()));
+  return cache_root.AppendUTF8(kUrlFetcherPartialDir)
+      .AppendUTF8(base::HexEncodeLower(base::span(digest).first<16>()));
+}
+
+base::FilePath GetPartialDownloadDir(const base::FilePath& cache_root,
+                                     const std::string& app_id,
+                                     std::string_view expected_hash) {
+  const base::FilePath app_dir = GetPartialDownloadAppDir(cache_root, app_id);
+  if (app_dir.empty() || expected_hash.size() != 64 ||
+      !std::ranges::all_of(expected_hash, base::IsHexDigit<char>)) {
+    return base::FilePath();
+  }
+  return app_dir.AppendUTF8(base::ToLowerASCII(expected_hash));
 }
 
 void PurgePartialDownloads(const base::FilePath& cache_root,
@@ -303,7 +315,7 @@ void PurgePartialDownloads(const base::FilePath& cache_root,
     return;
   }
   const base::FilePath partial_root =
-      cache_root.AppendASCII(kUrlFetcherPartialDir);
+      cache_root.AppendUTF8(kUrlFetcherPartialDir);
   if (base::IsLink(partial_root)) {
     VLOG(1) << "Skipping partial download purge under symlinked root: "
             << partial_root;
@@ -330,7 +342,7 @@ void CleanupStalePartialDownloads(const base::FilePath& cache_root,
     return;
   }
   const base::FilePath partial_root =
-      cache_root.AppendASCII(kUrlFetcherPartialDir);
+      cache_root.AppendUTF8(kUrlFetcherPartialDir);
   if (base::IsLink(partial_root) || !base::DirectoryExists(partial_root)) {
     return;
   }

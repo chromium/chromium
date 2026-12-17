@@ -15,6 +15,7 @@
 
 #include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
+#include "base/feature_list.h"
 #include "base/files/file.h"
 #include "base/files/file_enumerator.h"
 #include "base/files/file_path.h"
@@ -25,18 +26,19 @@
 #include "base/location.h"
 #include "base/logging.h"
 #include "base/numerics/clamped_math.h"
-#include "base/strings/string_util.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
+#include "base/types/optional_util.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "components/update_client/pipeline_util.h"
 #include "components/update_client/protocol_definition.h"
 #include "components/update_client/protocol_parser.h"
 #include "components/update_client/update_client_errors.h"
+#include "components/update_client/url_fetcher_downloader.h"
 #include "components/update_client/utils.h"
 
 namespace update_client {
@@ -86,17 +88,25 @@ int64_t CalculateRequiredDiskSpace(const ProtocolParser::Pipeline& pipeline) {
          (download_size != expected_crx_size ? expected_crx_size : 0);
 }
 
-// Collects valid hex download output hashes in `pipeline` mapped to their
-// total download size.
+// Collects valid 64-hex download output hashes in `pipeline` mapped to their
+// total download size. `download_cache_root` may be null; returns an empty map
+// if `download_cache_root` is null or empty, or if `id` is empty.
 base::flat_map<base::FilePath::StringType, int64_t> CollectDownloadTargets(
-    const ProtocolParser::Pipeline& pipeline) {
+    const ProtocolParser::Pipeline& pipeline,
+    const base::FilePath* download_cache_root,
+    const std::string& id) {
   base::flat_map<base::FilePath::StringType, int64_t> targets;
+  if (!download_cache_root || download_cache_root->empty() || id.empty()) {
+    return targets;
+  }
   for (const ProtocolParser::Operation& op : pipeline.operations) {
-    if (op.type == "download" && op.size > 0 && !op.sha256_out.empty() &&
-        std::ranges::all_of(op.sha256_out, base::IsHexDigit<char>)) {
-      const base::FilePath::StringType key =
-          base::FilePath::FromUTF8Unsafe(op.sha256_out).value();
-      targets[key] = base::ClampAdd(targets[key], op.size);
+    if (op.type == "download" && op.size > 0) {
+      const base::FilePath hash_dir =
+          GetPartialDownloadDir(*download_cache_root, id, op.sha256_out);
+      if (!hash_dir.empty()) {
+        const base::FilePath::StringType key = hash_dir.BaseName().value();
+        targets[key] = base::ClampAdd(targets[key], op.size);
+      }
     }
   }
   return targets;
@@ -105,15 +115,19 @@ base::flat_map<base::FilePath::StringType, int64_t> CollectDownloadTargets(
 // Returns the set of download hashes that space cleanup must keep intact.
 base::flat_set<base::FilePath::StringType> CollectProtectedHashes(
     const base::flat_map<base::FilePath::StringType, int64_t>& download_targets,
-    const std::vector<std::string>& protected_download_hashes) {
+    const std::vector<std::string>& protected_download_hashes,
+    const base::FilePath& download_cache_root,
+    const std::string& id) {
   std::vector<base::FilePath::StringType> keys;
   keys.reserve(download_targets.size() + protected_download_hashes.size());
   for (const auto& [key, unused_size] : download_targets) {
     keys.push_back(key);
   }
   for (const std::string& hash : protected_download_hashes) {
-    if (!hash.empty() && std::ranges::all_of(hash, base::IsHexDigit<char>)) {
-      keys.push_back(base::FilePath::FromUTF8Unsafe(hash).value());
+    const base::FilePath hash_dir =
+        GetPartialDownloadDir(download_cache_root, id, hash);
+    if (!hash_dir.empty()) {
+      keys.push_back(hash_dir.BaseName().value());
     }
   }
   return base::flat_set<base::FilePath::StringType>(std::move(keys));
@@ -403,7 +417,8 @@ SpaceCheckResult CheckAndReclaimDiskSpace(
   }
 
   const base::flat_set<base::FilePath::StringType> protected_hashes =
-      CollectProtectedHashes(download_targets, protected_download_hashes);
+      CollectProtectedHashes(download_targets, protected_download_hashes,
+                             *download_cache_root, id);
   AppPartialCacheSummary summary = InspectAppPartialCache(
       context->app_dir, download_targets, protected_hashes,
       base::Time::Now() - kPartialDownloadTtl);
@@ -435,13 +450,20 @@ base::OnceClosure SpaceCheckOperation(
     const base::FilePath& path,
     base::OnceCallback<void(base::expected<base::FilePath, CategorizedError>)>
         callback) {
+  base::flat_map<base::FilePath::StringType, int64_t> download_targets;
+  if (base::FeatureList::IsEnabled(kUrlFetcherPartialDownloadResume)) {
+    download_targets = CollectDownloadTargets(
+        pipeline, base::OptionalToPtr(download_cache_root), id);
+  } else {
+    protected_download_hashes.clear();
+  }
   base::ThreadPool::PostTaskAndReplyWithResult(
       FROM_HERE,
       {base::MayBlock(), base::TaskPriority::USER_VISIBLE,
        base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN},
       base::BindOnce(&CheckAndReclaimDiskSpace, get_available_space,
                      are_same_volume, CalculateRequiredDiskSpace(pipeline),
-                     CollectDownloadTargets(pipeline),
+                     std::move(download_targets),
                      std::move(protected_download_hashes),
                      std::move(download_cache_root), id),
       base::BindOnce(

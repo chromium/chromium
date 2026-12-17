@@ -21,6 +21,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
@@ -30,6 +31,7 @@
 #include "components/update_client/protocol_parser.h"
 #include "components/update_client/update_client.h"
 #include "components/update_client/update_client_errors.h"
+#include "components/update_client/url_fetcher_downloader.h"
 #include "components/update_client/utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -49,8 +51,7 @@ constexpr char kFullHash[] =
 base::FilePath MakePartialPayloadPath(const base::FilePath& cache_root,
                                       const std::string& app_id,
                                       std::string_view hash) {
-  return GetPartialDownloadAppDir(cache_root, app_id)
-      .AppendUTF8(hash)
+  return GetPartialDownloadDir(cache_root, app_id, hash)
       .Append(kPartialPayloadFileName);
 }
 
@@ -993,6 +994,57 @@ TEST_F(OpSpaceCheckTest, FailedRemeasurementAfterCleanupFails) {
     EXPECT_FALSE(base::PathExists(expired_partial));
     EXPECT_TRUE(base::PathExists(fresh_other));
   }
+}
+
+TEST_F(OpSpaceCheckTest,
+       FeatureDisabledDoesNotCreditOrProtectPartialDownloads) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kUrlFetcherPartialDownloadResume);
+
+  base::ScopedTempDir cache_dir;
+  ASSERT_TRUE(cache_dir.CreateUniqueTempDir());
+  const base::FilePath matching_partial =
+      MakePartialPayloadPath(cache_dir.GetPath(), "app_id", kMatchingHash);
+  const base::FilePath protected_partial =
+      MakePartialPayloadPath(cache_dir.GetPath(), "app_id", kFullHash);
+  ASSERT_TRUE(base::CreateDirectory(matching_partial.DirName()));
+  ASSERT_TRUE(base::CreateDirectory(protected_partial.DirName()));
+  ASSERT_TRUE(base::WriteFile(matching_partial, std::string(1500, 'm')));
+  ASSERT_TRUE(base::WriteFile(protected_partial, std::string(1500, 'f')));
+
+  const ProtocolParser::Pipeline pipeline = {
+      .operations = {
+          {.type = "download", .sha256_out = kMatchingHash, .size = 5000},
+          {.type = "crx3", .size = 5000}}};
+
+  // Both files must be reclaimed to close the 2000-byte deficit, proving
+  // neither matching credit nor hash protection applies when disabled.
+  auto get_available_space =
+      base::BindLambdaForTesting([&](const base::FilePath&) -> int64_t {
+        int64_t reclaimed = 0;
+        if (!base::PathExists(matching_partial)) {
+          reclaimed += 1500;
+        }
+        if (!base::PathExists(protected_partial)) {
+          reclaimed += 1500;
+        }
+        return 8000 + reclaimed;
+      });
+
+  base::FilePath path_in(FILE_PATH_LITERAL("some_path"));
+  base::RunLoop run_loop;
+  SpaceCheckOperation(
+      pipeline, get_available_space, SameVolume(true), MakePingCallback(),
+      "app_id", cache_dir.GetPath(), {kFullHash}, path_in,
+      base::BindLambdaForTesting(
+          [&](base::expected<base::FilePath, CategorizedError> outcome) {
+            ASSERT_EQ(outcome, path_in);
+            run_loop.Quit();
+          }));
+  run_loop.Run();
+
+  EXPECT_FALSE(base::PathExists(matching_partial));
+  EXPECT_FALSE(base::PathExists(protected_partial));
 }
 
 }  // namespace update_client

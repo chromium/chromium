@@ -732,12 +732,12 @@ TEST_F(PipelineTest, SpaceCheckUsesConfiguredDownloadCacheRoot) {
   ASSERT_TRUE(cache_dir.CreateUniqueTempDir());
   config_->SetDownloadCacheRoot(cache_dir.GetPath());
 
-  const base::FilePath app_dir =
-      GetPartialDownloadAppDir(cache_dir.GetPath(), "appid");
   const base::FilePath matching_partial =
-      app_dir.AppendUTF8(kDummyPayloadSha256).Append(kPartialPayloadFileName);
+      GetPartialDownloadDir(cache_dir.GetPath(), "appid", kDummyPayloadSha256)
+          .Append(kPartialPayloadFileName);
   const base::FilePath expired_partial =
-      app_dir.AppendUTF8(std::string(64, 'e')).Append(kPartialPayloadFileName);
+      GetPartialDownloadDir(cache_dir.GetPath(), "appid", std::string(64, 'e'))
+          .Append(kPartialPayloadFileName);
   ASSERT_TRUE(base::CreateDirectory(matching_partial.DirName()));
   ASSERT_TRUE(base::CreateDirectory(expired_partial.DirName()));
   ASSERT_TRUE(base::WriteFile(matching_partial, "m"));
@@ -797,10 +797,9 @@ TEST_F(PipelineTest, DiffPipelineSpaceCheckPreservesFullFallbackPartial) {
   ASSERT_TRUE(cache_dir.CreateUniqueTempDirUnderPath(*temp_root));
   config_->SetDownloadCacheRoot(cache_dir.GetPath());
 
-  const base::FilePath app_dir =
-      GetPartialDownloadAppDir(cache_dir.GetPath(), "appid");
   const base::FilePath full_partial =
-      app_dir.AppendUTF8(kDummyPayloadSha256).Append(kPartialPayloadFileName);
+      GetPartialDownloadDir(cache_dir.GetPath(), "appid", kDummyPayloadSha256)
+          .Append(kPartialPayloadFileName);
   ASSERT_TRUE(base::CreateDirectory(full_partial.DirName()));
   ASSERT_TRUE(base::WriteFile(full_partial, std::string(3000, 'f')));
 
@@ -870,10 +869,9 @@ TEST_F(PipelineTest, FullFallbackSpaceCheckReclaimsFailedDiffPartial) {
   config_->SetDownloadCacheRoot(cache_dir.GetPath());
 
   const std::string diff_hash(64, 'b');
-  const base::FilePath app_dir =
-      GetPartialDownloadAppDir(cache_dir.GetPath(), "appid");
   const base::FilePath diff_partial =
-      app_dir.AppendUTF8(diff_hash).Append(kPartialPayloadFileName);
+      GetPartialDownloadDir(cache_dir.GetPath(), "appid", diff_hash)
+          .Append(kPartialPayloadFileName);
   ASSERT_TRUE(base::CreateDirectory(diff_partial.DirName()));
   ASSERT_TRUE(base::WriteFile(diff_partial, std::string(3000, 'b')));
 

@@ -139,6 +139,8 @@ class CrxDownloader : public base::RefCountedThreadSafe<CrxDownloader> {
   // Returns the url which is currently being downloaded from.
   GURL url() const;
 
+  const std::string& expected_hash() const { return expected_hash_; }
+
   scoped_refptr<base::SequencedTaskRunner> main_task_runner() const {
     return main_task_runner_;
   }
