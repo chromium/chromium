@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.customtabs.content;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -25,6 +26,8 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 
+import androidx.browser.customtabs.TrustedWebUtils;
+
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -33,6 +36,7 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
+import org.chromium.base.ContextUtils;
 import org.chromium.base.IntentUtils;
 import org.chromium.base.supplier.SupplierUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -45,6 +49,9 @@ import org.chromium.chrome.browser.autofill.AutofillClientProviderUtils;
 import org.chromium.chrome.browser.customtabs.CustomTabIntentDataProvider;
 import org.chromium.chrome.browser.customtabs.apptabs.AppTabsPlaceholder;
 import org.chromium.chrome.browser.customtabs.features.minimizedcustomtab.CustomTabMinimizationManager;
+import org.chromium.chrome.browser.flags.ActivityType;
+import org.chromium.chrome.browser.page_load_metrics.ChromeNavigationInitiator;
+import org.chromium.chrome.browser.renderer_host.ChromeNavigationUiData;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefsJni;
@@ -367,6 +374,110 @@ public class CustomTabActivityUrlLoadingTest {
                 IntentUtils.safeGetBooleanExtra(
                         env.mIntent, IntentHandler.EXTRA_SKIP_LOAD_ON_REPARENTING, false));
         verify(hiddenTab).loadUrl(any());
+    }
+
+    @Test
+    public void attachesCctNavigationInitiator_ForRegularCustomTab() {
+        mTabController.setUpInitialTab(null);
+        mTabController.finishNativeInitialization();
+
+        LoadUrlParams params = new LoadUrlParams(OTHER_URL);
+        mNavigationController.navigate(params, new Intent());
+
+        assertCctNavigationInitiatorAttached(params);
+    }
+
+    @Test
+    public void attachesCctNavigationInitiator_ForAuthTab() {
+        mTabController.setUpInitialTab(null);
+        mTabController.finishNativeInitialization();
+        when(env.intentDataProvider.getActivityType()).thenReturn(ActivityType.AUTH_TAB);
+
+        LoadUrlParams params = new LoadUrlParams(OTHER_URL);
+        mNavigationController.navigate(params, new Intent());
+
+        assertCctNavigationInitiatorAttached(params);
+    }
+
+    @Test
+    public void doesNotAttachCctNavigationInitiator_ForTrustedWebActivity() {
+        mTabController.setUpInitialTab(null);
+        mTabController.finishNativeInitialization();
+        when(env.intentDataProvider.getActivityType())
+                .thenReturn(ActivityType.TRUSTED_WEB_ACTIVITY);
+
+        LoadUrlParams params = new LoadUrlParams(OTHER_URL);
+        mNavigationController.navigate(params, new Intent());
+
+        assertNull(params.getNavigationUIDataSupplier());
+    }
+
+    @Test
+    public void doesNotAttachCctNavigationInitiator_ForWebappOrWebApk() {
+        mTabController.setUpInitialTab(null);
+        mTabController.finishNativeInitialization();
+
+        when(env.intentDataProvider.getActivityType()).thenReturn(ActivityType.WEBAPP);
+        LoadUrlParams webappParams = new LoadUrlParams(OTHER_URL);
+        mNavigationController.navigate(webappParams, new Intent());
+        assertNull(webappParams.getNavigationUIDataSupplier());
+
+        when(env.intentDataProvider.getActivityType()).thenReturn(ActivityType.WEB_APK);
+        LoadUrlParams webApkParams = new LoadUrlParams(OTHER_URL);
+        mNavigationController.navigate(webApkParams, new Intent());
+        assertNull(webApkParams.getNavigationUIDataSupplier());
+    }
+
+    @Test
+    public void doesNotAttachCctNavigationInitiator_ForDevToolsActivity() {
+        mTabController.setUpInitialTab(null);
+        mTabController.finishNativeInitialization();
+        when(env.intentDataProvider.getActivityType()).thenReturn(ActivityType.DEV_TOOLS);
+
+        LoadUrlParams params = new LoadUrlParams(OTHER_URL);
+        mNavigationController.navigate(params, new Intent());
+
+        assertNull(params.getNavigationUIDataSupplier());
+    }
+
+    @Test
+    public void doesNotAttachCctNavigationInitiator_ForOpenedByChrome() {
+        mTabController.setUpInitialTab(null);
+        mTabController.finishNativeInitialization();
+        when(env.intentDataProvider.isOpenedByChrome()).thenReturn(true);
+
+        LoadUrlParams params = new LoadUrlParams(OTHER_URL);
+        mNavigationController.navigate(params, new Intent());
+
+        assertNull(params.getNavigationUIDataSupplier());
+    }
+
+    @Test
+    public void doesNotAttachCctNavigationInitiator_ForTwaOrChromeNewIntentOnCct() {
+        mTabController.setUpInitialTab(null);
+        mTabController.finishNativeInitialization();
+
+        Intent twaIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(OTHER_URL));
+        twaIntent.putExtra(TrustedWebUtils.EXTRA_LAUNCH_AS_TRUSTED_WEB_ACTIVITY, true);
+        LoadUrlParams twaParams = new LoadUrlParams(OTHER_URL);
+        mNavigationController.navigate(twaParams, twaIntent);
+        assertNull(twaParams.getNavigationUIDataSupplier());
+
+        Intent chromeIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(OTHER_URL));
+        chromeIntent.setPackage(ContextUtils.getApplicationContext().getPackageName());
+        IntentUtils.addTrustedIntentExtras(chromeIntent);
+        LoadUrlParams chromeParams = new LoadUrlParams(OTHER_URL);
+        mNavigationController.navigate(chromeParams, chromeIntent);
+        assertNull(chromeParams.getNavigationUIDataSupplier());
+    }
+
+    private static void assertCctNavigationInitiatorAttached(LoadUrlParams params) {
+        assertTrue(params.getNavigationUIDataSupplier() instanceof ChromeNavigationUiData);
+        ChromeNavigationUiData uiData =
+                (ChromeNavigationUiData) params.getNavigationUIDataSupplier();
+        assertEquals(
+                Integer.valueOf(ChromeNavigationInitiator.CHROME_CUSTOM_TABS),
+                uiData.getNavigationInitiatorForTesting());
     }
 
     private CustomTabIntentDataProvider createDataProviderForNewIntent() {

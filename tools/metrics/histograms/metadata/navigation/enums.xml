@@ -358,6 +358,7 @@ chromium-metrics-reviews@google.com.
   <int value="200" label="New Tab Page Realbox"/>
   <int value="201" label="WebView.loadUrl()"/>
   <int value="202" label="WebViewCompat.navigate()"/>
+  <int value="203" label="Chrome Custom Tabs"/>
   <int value="204" label="Omnibox AI Mode"/>
   <int value="205" label="New Tab Page AI Mode"/>
 </enum>

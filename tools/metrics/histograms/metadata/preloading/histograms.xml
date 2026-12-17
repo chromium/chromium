@@ -59,6 +59,7 @@ chromium-metrics-reviews@google.com.
 <variants name="NavigationInitiator">
   <variant name="Backward" summary="Initiated by a back navigation"/>
   <variant name="BookmarkBar" summary="Initiated from BookmarkBar"/>
+  <variant name="ChromeCustomTabs" summary="Initiated from Chrome Custom Tabs"/>
   <variant name="ContextMenuOpenLink"
       summary="Initiated by opening a link from the context menu"/>
   <variant name="ContextMenuSearch"

@@ -20,6 +20,7 @@ TEST(ChromeNavigationInitiatorTest, FromIdResolvesKnownAndUnknownIds) {
   EXPECT_EQ(kContextMenuSearch, FromId(kContextMenuSearch.id()));
   EXPECT_EQ(kContextMenuOpenLink, FromId(kContextMenuOpenLink.id()));
   EXPECT_EQ(kNewTabPageRealbox, FromId(kNewTabPageRealbox.id()));
+  EXPECT_EQ(kChromeCustomTabs, FromId(kChromeCustomTabs.id()));
   EXPECT_EQ(kOmniboxAiMode, FromId(kOmniboxAiMode.id()));
   EXPECT_EQ(kNewTabPageAiMode, FromId(kNewTabPageAiMode.id()));
   // 0 is `page_load_metrics::navigation_initiator::kOther` in

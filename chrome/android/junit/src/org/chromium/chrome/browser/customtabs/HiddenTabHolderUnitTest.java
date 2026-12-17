@@ -22,15 +22,19 @@ import android.net.Uri;
 import android.os.Bundle;
 
 import androidx.browser.customtabs.CustomTabsSessionToken;
+import androidx.browser.customtabs.TrustedWebUtils;
 
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
+import org.chromium.base.ContextUtils;
+import org.chromium.base.IntentUtils;
 import org.chromium.base.UserDataHost;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
@@ -41,8 +45,11 @@ import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntent
 import org.chromium.chrome.browser.browserservices.intents.SessionHolder;
 import org.chromium.chrome.browser.customtabs.HiddenTabHolder.HiddenTab;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.page_load_metrics.ChromeNavigationInitiator;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.renderer_host.ChromeNavigationUiData;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.url.JUnitTestGURLs;
 import org.chromium.url.Origin;
 
@@ -415,5 +422,61 @@ public class HiddenTabHolderUnitTest {
         mHolder.destroyHiddenTabIfAccountMismatch(CLIENT_PACKAGE, "acct_B");
         assertFalse(mHolder.hasHiddenTab());
         verify(mTab).destroy();
+    }
+
+    @Test
+    public void launchUrlInHiddenTab_attachesCctNavigationInitiator() {
+        speculateWithExtras(new Bundle());
+
+        assertCctNavigationInitiatorAttached(captureLoadedUrlParams());
+    }
+
+    @Test
+    public void startEarlyNavigation_attachesCctNavigationInitiator() {
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(URL));
+        assertTrue(mHolder.startEarlynavigation(mProfile, intent));
+
+        assertCctNavigationInitiatorAttached(captureLoadedUrlParams());
+    }
+
+    @Test
+    public void startEarlyNavigation_trustedWebActivity_doesNotAttachCctNavigationInitiator() {
+        CustomTabsConnection mockConnection = mock(CustomTabsConnection.class);
+        when(mockConnection.getClientPackageNameForSession(any())).thenReturn(CLIENT_PACKAGE);
+        CustomTabsConnection.setInstanceForTesting(mockConnection);
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(URL));
+            intent.putExtra(TrustedWebUtils.EXTRA_LAUNCH_AS_TRUSTED_WEB_ACTIVITY, true);
+            assertTrue(mHolder.startEarlynavigation(mProfile, intent));
+
+            assertNull(captureLoadedUrlParams().getNavigationUIDataSupplier());
+        } finally {
+            CustomTabsConnection.setInstanceForTesting(null);
+        }
+    }
+
+    @Test
+    public void startEarlyNavigation_openedByChrome_doesNotAttachCctNavigationInitiator() {
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(URL));
+        intent.setPackage(ContextUtils.getApplicationContext().getPackageName());
+        IntentUtils.addTrustedIntentExtras(intent);
+        assertTrue(mHolder.startEarlynavigation(mProfile, intent));
+
+        assertNull(captureLoadedUrlParams().getNavigationUIDataSupplier());
+    }
+
+    private LoadUrlParams captureLoadedUrlParams() {
+        ArgumentCaptor<LoadUrlParams> paramsCaptor = ArgumentCaptor.forClass(LoadUrlParams.class);
+        verify(mTab).loadUrl(paramsCaptor.capture());
+        return paramsCaptor.getValue();
+    }
+
+    private static void assertCctNavigationInitiatorAttached(LoadUrlParams params) {
+        assertTrue(params.getNavigationUIDataSupplier() instanceof ChromeNavigationUiData);
+        ChromeNavigationUiData uiData =
+                (ChromeNavigationUiData) params.getNavigationUIDataSupplier();
+        assertEquals(
+                Integer.valueOf(ChromeNavigationInitiator.CHROME_CUSTOM_TABS),
+                uiData.getNavigationInitiatorForTesting());
     }
 }

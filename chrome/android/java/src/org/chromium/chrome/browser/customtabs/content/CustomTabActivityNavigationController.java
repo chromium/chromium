@@ -22,6 +22,7 @@ import android.text.TextUtils;
 
 import androidx.annotation.ChecksSdkIntAtLeast;
 import androidx.annotation.IntDef;
+import androidx.browser.customtabs.TrustedWebUtils;
 import androidx.core.app.ActivityOptionsCompat;
 
 import org.chromium.base.Callback;
@@ -50,6 +51,7 @@ import org.chromium.chrome.browser.customtabs.CloseButtonNavigator;
 import org.chromium.chrome.browser.customtabs.CustomTabObserver;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.externalnav.ExternalNavigationDelegateImpl;
+import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
@@ -58,7 +60,9 @@ import org.chromium.chrome.browser.lifecycle.StartStopWithNativeObserver;
 import org.chromium.chrome.browser.media.MediaCaptureDevicesDispatcherAndroid;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
+import org.chromium.chrome.browser.page_load_metrics.ChromeNavigationInitiator;
 import org.chromium.chrome.browser.preloading.PreloadingDataBridge;
+import org.chromium.chrome.browser.renderer_host.ChromeNavigationUiData;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
@@ -279,7 +283,29 @@ public class CustomTabActivityNavigationController
             }
         }
 
+        if (shouldAttachCctNavigationInitiator(sourceIntent)) {
+            ChromeNavigationUiData.getOrCreate(params)
+                    .setNavigationInitiator(ChromeNavigationInitiator.CHROME_CUSTOM_TABS);
+        }
+
         tab.loadUrl(params);
+    }
+
+    private boolean shouldAttachCctNavigationInitiator(Intent sourceIntent) {
+        @ActivityType int activityType = mIntentDataProvider.getActivityType();
+        if (activityType != ActivityType.CUSTOM_TAB && activityType != ActivityType.AUTH_TAB) {
+            return false;
+        }
+        if (mIntentDataProvider.isOpenedByChrome()) {
+            return false;
+        }
+        // Also guard against a TWA or Chrome-opened onNewIntent routed into an existing CCT
+        // Activity.
+        if (IntentUtils.safeGetBooleanExtra(
+                sourceIntent, TrustedWebUtils.EXTRA_LAUNCH_AS_TRUSTED_WEB_ACTIVITY, false)) {
+            return false;
+        }
+        return !IntentHandler.wasIntentSenderChrome(sourceIntent);
     }
 
     /** Handles back button navigation. */
