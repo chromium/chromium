@@ -5068,6 +5068,9 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
             }
 
             createQuickDeleteController().showDialog();
+            if (fromMenu) {
+                RecordUserAction.record("MobileMenuQuickDelete");
+            }
         } else if (id == R.id.ntp_customization_id) {
             openCustomizeChrome();
         } else if (id == R.id.menu_item_content_filter_help_center_id) {
@@ -5076,6 +5079,9 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                     new LoadUrlParams(
                             SupervisedUserConstants.DEVICE_FILTERS_HELP_CENTER_URL,
                             PageTransition.AUTO_TOPLEVEL));
+            if (fromMenu) {
+                RecordUserAction.record("MobileMenuContentFilterHelpCenter");
+            }
         } else if (id == R.id.listen_to_feed_id) {
             assumeNonNull(currentTab);
             if (currentTab.getNativePage() instanceof NewTabPage newTabPage) {
@@ -5292,7 +5298,8 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                 : null;
     }
 
-    private QuickDeleteController createQuickDeleteController() {
+    @VisibleForTesting
+    QuickDeleteController createQuickDeleteController() {
         Profile profile = assertNonNull(mTabModelProfileSupplier.get());
         var modalDialogManager = assertNonNull(getModalDialogManager());
         return QuickDeleteDelegateImpl.createController(

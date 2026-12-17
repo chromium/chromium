@@ -3730,6 +3730,9 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
 
         if (id == R.id.managed_by_menu_id) {
             openChromeManagementPage();
+            if (fromMenu) {
+                RecordUserAction.record("MobileMenuManagedBy");
+            }
             return true;
         }
 
@@ -3793,6 +3796,9 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
                         this, currentProfile, url.getSpec(), modalDialogManager);
             }
 
+            if (fromMenu) {
+                RecordUserAction.record("MobileMenuAutoDark");
+            }
             return true;
         }
 

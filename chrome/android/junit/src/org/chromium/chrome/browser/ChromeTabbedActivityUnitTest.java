@@ -21,6 +21,7 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -66,6 +67,7 @@ import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.app.tabmodel.TabModelOrchestrator;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
+import org.chromium.chrome.browser.compositor.layouts.LayoutManagerChrome;
 import org.chromium.chrome.browser.download.DownloadActivityTabHelper;
 import org.chromium.chrome.browser.educational_tip.EducationTipModuleActionDelegate;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
@@ -77,6 +79,7 @@ import org.chromium.chrome.browser.hub.PaneId;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.incognito.IncognitoUtilsJni;
 import org.chromium.chrome.browser.incognito.reauth.IncognitoReauthControllerImpl;
+import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.NativeInitObserver;
 import org.chromium.chrome.browser.locale.LocaleManager;
@@ -88,6 +91,7 @@ import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.profiles.ProfileResolver;
 import org.chromium.chrome.browser.profiles.ProfileResolverJni;
 import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
+import org.chromium.chrome.browser.quick_delete.QuickDeleteController;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
@@ -111,9 +115,12 @@ import org.chromium.chrome.browser.ui.RootUiCoordinator;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.feature_engagement.Tracker;
+import org.chromium.components.supervised_user.SupervisedUserConstants;
+import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.ui.base.ActivityWindowAndroid;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.url.GURL;
+import org.chromium.url.JUnitTestGURLs;
 
 import java.util.ArrayList;
 import java.util.Base64;
@@ -142,6 +149,9 @@ public class ChromeTabbedActivityUnitTest {
         private PersistableBundle mPersistentInstanceStateForTesting;
         private boolean mShouldPersistAcrossRebootsForTesting;
         private Runnable mOnCreateRootUiCoordinatorForTesting;
+        private LayoutManagerChrome mLayoutManager;
+        private Tab mActivityTab;
+        private QuickDeleteController mQuickDeleteController;
 
         public void setOnCreateRootUiCoordinatorForTesting(Runnable callback) {
             mOnCreateRootUiCoordinatorForTesting = callback;
@@ -210,6 +220,36 @@ public class ChromeTabbedActivityUnitTest {
                 mOnCreateRootUiCoordinatorForTesting.run();
             }
             return super.createRootUiCoordinator();
+        }
+
+        public void setLayoutManagerForTesting(LayoutManagerChrome layoutManager) {
+            mLayoutManager = layoutManager;
+        }
+
+        public void setActivityTabForTesting(Tab activityTab) {
+            mActivityTab = activityTab;
+        }
+
+        public void setQuickDeleteControllerForTesting(
+                QuickDeleteController quickDeleteController) {
+            mQuickDeleteController = quickDeleteController;
+        }
+
+        @Override
+        public LayoutManagerChrome getLayoutManager() {
+            return mLayoutManager != null ? mLayoutManager : super.getLayoutManager();
+        }
+
+        @Override
+        public Tab getActivityTab() {
+            return mActivityTab != null ? mActivityTab : super.getActivityTab();
+        }
+
+        @Override
+        QuickDeleteController createQuickDeleteController() {
+            return mQuickDeleteController != null
+                    ? mQuickDeleteController
+                    : super.createQuickDeleteController();
         }
 
         @Override
@@ -1833,5 +1873,74 @@ public class ChromeTabbedActivityUnitTest {
         return Base64.getUrlEncoder()
                 .withoutPadding()
                 .encodeToString(builder.build().toByteArray());
+    }
+
+    @Test
+    public void testQuickDeleteMenuAction() {
+        TestChromeTabbedActivity activity = new TestChromeTabbedActivity();
+        TabModelSelectorBase tabModelSelector = mock(TabModelSelectorBase.class);
+        TabModel tabModel = mock(TabModel.class);
+        when(tabModelSelector.getCurrentModel()).thenReturn(tabModel);
+        activity.setTabModelSelectorForTesting(tabModelSelector);
+
+        LayoutManagerChrome layoutManager = mock(LayoutManagerChrome.class);
+        when(layoutManager.getActiveLayoutType()).thenReturn(LayoutType.BROWSING);
+        activity.setLayoutManagerForTesting(layoutManager);
+
+        QuickDeleteController quickDeleteController = mock(QuickDeleteController.class);
+        activity.setQuickDeleteControllerForTesting(quickDeleteController);
+
+        UserActionTester userActionTester = new UserActionTester();
+        try {
+            // Incognito returns false and does not record the user action.
+            when(tabModel.isIncognito()).thenReturn(true);
+            assertFalse(
+                    activity.onMenuOrKeyboardAction(
+                            R.id.quick_delete_menu_id, /* fromMenu= */ true));
+            verify(quickDeleteController, never()).showDialog();
+            assertEquals(0, userActionTester.getActionCount("MobileMenuQuickDelete"));
+
+            when(tabModel.isIncognito()).thenReturn(false);
+            assertTrue(
+                    activity.onMenuOrKeyboardAction(
+                            R.id.quick_delete_menu_id, /* fromMenu= */ false));
+            assertEquals(0, userActionTester.getActionCount("MobileMenuQuickDelete"));
+
+            assertTrue(
+                    activity.onMenuOrKeyboardAction(
+                            R.id.quick_delete_menu_id, /* fromMenu= */ true));
+            verify(quickDeleteController, times(2)).showDialog();
+            assertEquals(1, userActionTester.getActionCount("MobileMenuQuickDelete"));
+        } finally {
+            userActionTester.tearDown();
+        }
+    }
+
+    @Test
+    public void testContentFilterHelpCenterMenuAction() {
+        TestChromeTabbedActivity activity = new TestChromeTabbedActivity();
+        Tab tab = mock(Tab.class);
+        when(tab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
+        activity.setActivityTabForTesting(tab);
+        UserActionTester userActionTester = new UserActionTester();
+        try {
+            assertTrue(
+                    activity.onMenuOrKeyboardAction(
+                            R.id.menu_item_content_filter_help_center_id, /* fromMenu= */ false));
+            assertEquals(0, userActionTester.getActionCount("MobileMenuContentFilterHelpCenter"));
+
+            assertTrue(
+                    activity.onMenuOrKeyboardAction(
+                            R.id.menu_item_content_filter_help_center_id, /* fromMenu= */ true));
+            ArgumentCaptor<LoadUrlParams> paramsCaptor =
+                    ArgumentCaptor.forClass(LoadUrlParams.class);
+            verify(tab, times(2)).loadUrl(paramsCaptor.capture());
+            assertEquals(
+                    SupervisedUserConstants.DEVICE_FILTERS_HELP_CENTER_URL,
+                    paramsCaptor.getValue().getUrl());
+            assertEquals(1, userActionTester.getActionCount("MobileMenuContentFilterHelpCenter"));
+        } finally {
+            userActionTester.tearDown();
+        }
     }
 }

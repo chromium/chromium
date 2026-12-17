@@ -15,6 +15,7 @@ import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
@@ -82,11 +83,13 @@ import org.chromium.chrome.browser.app.metrics.LaunchCauseMetrics;
 import org.chromium.chrome.browser.app.tab_activity_glue.TabReparentingController;
 import org.chromium.chrome.browser.app.tabmodel.TabModelOrchestrator;
 import org.chromium.chrome.browser.compositor.layouts.LayoutManagerImpl;
+import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager;
 import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.media.FullscreenVideoPictureInPictureController;
+import org.chromium.chrome.browser.night_mode.WebContentsDarkModeController;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.profiles.ProfileManagerJni;
@@ -112,6 +115,7 @@ import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.components.embedder_support.view.ContentView;
+import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.components.policy.EnterpriseInfo;
 import org.chromium.components.ukm.UkmRecorder;
 import org.chromium.components.ukm.UkmRecorderJni;
@@ -123,6 +127,7 @@ import org.chromium.ui.base.KeyEventPreHandleResult;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.base.UiAndroidFeatures;
 import org.chromium.ui.display.DisplayUtil;
+import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.theme.ThemeResourceWrapper;
 import org.chromium.ui.theme.ThemeResourceWrapperProvider;
 import org.chromium.ui.util.KeyEventUtils;
@@ -162,6 +167,10 @@ public class ChromeActivityUnitTest {
     @Mock private TabStateThemeResourceProvider mThemeResourceProvider;
     @Mock LayoutManagerImpl mLayoutManagerMock;
     @Mock TabReparentingController mTabReparentingController;
+    @Mock WebContentsDarkModeController.Impl mDarkModeImpl;
+    @Mock Tracker mTracker;
+    @Mock ModalDialogManager mModalDialogManagerMock;
+    @Mock WebContents mWebContents;
     @Captor ArgumentCaptor<LoadUrlParams> mLoadUrlParamsCaptor;
 
     private final SettableMonotonicObservableSupplier<ReadAloudController>
@@ -182,6 +191,7 @@ public class ChromeActivityUnitTest {
         private @Nullable Resources mResources;
         private boolean mIsFinishingOrDestroyed;
         private int mRecreateCount;
+        private @Nullable ModalDialogManager mModalDialogManager;
 
         public TestChromeActivity() {
             mRootUiCoordinator = mRootUiCoordinatorMock;
@@ -392,6 +402,17 @@ public class ChromeActivityUnitTest {
         public void recreate() {
             // Skip super.recreate() since TestChromeActivity is not attached to an ActivityThread.
             mRecreateCount++;
+        }
+
+        public void setModalDialogManagerForTesting(ModalDialogManager modalDialogManager) {
+            mModalDialogManager = modalDialogManager;
+        }
+
+        @Override
+        public @Nullable ModalDialogManager getModalDialogManager() {
+            return mModalDialogManager != null
+                    ? mModalDialogManager
+                    : super.getModalDialogManager();
         }
     }
 
@@ -1292,5 +1313,71 @@ public class ChromeActivityUnitTest {
         assertTrue(
                 chromeActivity.handleKeyboardEvent(
                         new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_F11)));
+    }
+
+    @Test
+    public void testManagedByMenuAction() {
+        TestChromeActivity chromeActivity = new TestChromeActivity();
+        UserActionTester userActionTester = new UserActionTester();
+
+        when(mTabModel.getProfile()).thenReturn(mProfile);
+
+        assertTrue(
+                chromeActivity.onMenuOrKeyboardAction(
+                        R.id.managed_by_menu_id, /* fromMenu= */ false));
+        assertEquals(0, userActionTester.getActionCount("MobileMenuManagedBy"));
+
+        assertTrue(
+                chromeActivity.onMenuOrKeyboardAction(
+                        R.id.managed_by_menu_id, /* fromMenu= */ true));
+        verify(mTabCreator, times(2))
+                .createNewTab(
+                        mLoadUrlParamsCaptor.capture(),
+                        eq(TabLaunchType.FROM_CHROME_UI),
+                        eq(mActivityTab));
+        assertEquals(UrlConstants.MANAGEMENT_URL, mLoadUrlParamsCaptor.getValue().getUrl());
+        assertEquals(1, userActionTester.getActionCount("MobileMenuManagedBy"));
+    }
+
+    @Test
+    public void testAutoDarkWebContentsMenuAction() {
+        TestChromeActivity chromeActivity = new TestChromeActivity();
+        UserActionTester userActionTester = new UserActionTester();
+
+        WebContentsDarkModeController.setInstanceForTesting(mDarkModeImpl);
+        TrackerFactory.setTrackerForTests(mTracker);
+        chromeActivity.setModalDialogManagerForTesting(mModalDialogManagerMock);
+
+        when(mTabModel.getProfile()).thenReturn(mProfile);
+        when(mActivityTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
+
+        // Unhandled early-return when WebContents is null does not record the user action.
+        when(mActivityTab.getWebContents()).thenReturn(null);
+        assertFalse(
+                chromeActivity.onMenuOrKeyboardAction(
+                        R.id.auto_dark_web_contents_id, /* fromMenu= */ true));
+        assertEquals(0, userActionTester.getActionCount("MobileMenuAutoDark"));
+
+        when(mActivityTab.getWebContents()).thenReturn(mWebContents);
+        when(mDarkModeImpl.isEnabledForUrl(mProfile, JUnitTestGURLs.EXAMPLE_URL)).thenReturn(false);
+
+        assertTrue(
+                chromeActivity.onMenuOrKeyboardAction(
+                        R.id.auto_dark_web_contents_id, /* fromMenu= */ false));
+        assertEquals(0, userActionTester.getActionCount("MobileMenuAutoDark"));
+
+        assertTrue(
+                chromeActivity.onMenuOrKeyboardAction(
+                        R.id.auto_dark_web_contents_id, /* fromMenu= */ true));
+        verify(mDarkModeImpl, times(2))
+                .setEnabledForUrl(mProfile, JUnitTestGURLs.EXAMPLE_URL, true);
+        assertEquals(1, userActionTester.getActionCount("MobileMenuAutoDark"));
+
+        when(mDarkModeImpl.isEnabledForUrl(mProfile, JUnitTestGURLs.EXAMPLE_URL)).thenReturn(true);
+        assertTrue(
+                chromeActivity.onMenuOrKeyboardAction(
+                        R.id.auto_dark_web_contents_check_id, /* fromMenu= */ true));
+        verify(mDarkModeImpl).setEnabledForUrl(mProfile, JUnitTestGURLs.EXAMPLE_URL, false);
+        assertEquals(2, userActionTester.getActionCount("MobileMenuAutoDark"));
     }
 }

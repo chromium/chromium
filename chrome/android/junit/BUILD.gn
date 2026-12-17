@@ -489,6 +489,7 @@ if (is_android) {
       "//chrome/browser/ntp_customization:public_java",
       "//chrome/browser/settings:java",
       "//chrome/browser/tabpersistence:java",
+      "//components/supervised_user/android:content_filters_observer_bridge_java",
       "//third_party/android_deps:playcore_app_update_java",
       "//third_party/android_swipe_refresh:android_swipe_refresh_java",
     ]

@@ -22429,6 +22429,15 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
+<action name="MobileMenuAutoDark">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-app-team@google.com</owner>
+  <description>
+    User toggled the auto-dark / Dark theme site setting on or off from the
+    Android app menu.
+  </description>
+</action>
+
 <action name="MobileMenuBack">
   <owner>aurimas@chromium.org</owner>
   <description>User pressed the back icon in the app menu.</description>
@@ -22499,6 +22508,15 @@ should be able to be added at any place in this file.
     <variant name="" summary="aggregated"/>
     <variant name=".LongTapMenu" summary="Users closed a tab by long tap menu"/>
   </token>
+</action>
+
+<action name="MobileMenuContentFilterHelpCenter">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-app-team@google.com</owner>
+  <description>
+    User pressed the supervised user content filter help center link in the
+    Android app menu.
+  </description>
 </action>
 
 <action name="MobileMenuCopyLink">
@@ -22699,6 +22717,14 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
+<action name="MobileMenuManagedBy">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-app-team@google.com</owner>
+  <description>
+    User opened the Chrome management page from the Android app menu.
+  </description>
+</action>
+
 <action name="MobileMenuManageExtensions">
   <owner>massan@google.com</owner>
   <owner>emiliapaz@chromium.org</owner>
@@ -22881,6 +22907,15 @@ should be able to be added at any place in this file.
 <action name="MobileMenuQRCode">
   <owner>massan@google.com</owner>
   <description>User pressed 'QR Code' in the app menu.</description>
+</action>
+
+<action name="MobileMenuQuickDelete">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-app-team@google.com</owner>
+  <description>
+    User opened the Quick Delete dialog to delete browsing data from the Android
+    app menu.
+  </description>
 </action>
 
 <action name="MobileMenuReadAloud">
