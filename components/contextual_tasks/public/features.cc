@@ -152,8 +152,9 @@ BASE_FEATURE(kEnableContextualTasksPinButtonOnSrp, kEnabledByPinningLaunch);
 // toolbar buttons for the new right-hand Search in Chrome (SiC) side panel.
 BASE_FEATURE(kContextualTasksPinningV2, kEnabledByPinningLaunch);
 
-// Under Pinning V2, shows the Lens toolbar button ephemerally, and highlights
-// it, while the Lens overlay is showing on the active tab.
+// Under Pinning V2, shows the Lens toolbar button ephemerally while the Lens
+// overlay is showing on the active tab or the side panel is open on the Lens
+// results page, and highlights it while the overlay is showing.
 BASE_FEATURE(kContextualTasksPinningV2LensToolbarButton,
              base::FEATURE_DISABLED_BY_DEFAULT);
 

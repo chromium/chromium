@@ -13,6 +13,10 @@ bool ContextualTasksPanelController::IsOnboardingTooltipVisible() const {
   return false;
 }
 
+bool ContextualTasksPanelController::IsShowingLensResults() const {
+  return false;
+}
+
 gfx::Size ContextualTasksPanelController::GetContentViewportSize() const {
   return gfx::Size();
 }

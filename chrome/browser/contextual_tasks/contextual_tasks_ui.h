@@ -297,6 +297,11 @@ class ContextualTasksUI
       std::unique_ptr<
           contextual_tasks::ContextualTasksComposeboxHandlerInterface> handler);
 
+  // Observes `inner_contents` as the embedded results page, as if the WebUI's
+  // webview had created it. No-op if an embedded page is already observed.
+  void SetInnerWebContentsForTesting(  // IN-TEST
+      content::WebContents* inner_contents);
+
   // Shows an OAuth error dialog.
   void ShowOauthErrorDialog();
 

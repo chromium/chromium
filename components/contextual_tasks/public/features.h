@@ -703,8 +703,9 @@ extern bool IsContextualTasksPinButtonInToolbarEnabled();
 extern bool IsContextualTasksPinningV2Enabled();
 
 // Returns whether, under Pinning V2, the Lens toolbar button should be shown
-// ephemerally, and highlighted, while the Lens overlay is showing on the active
-// tab. Always false unless Pinning V2 is enabled.
+// ephemerally while the Lens overlay is showing on the active tab or the side
+// panel is open on the Lens results page, and highlighted while the overlay is
+// showing. Always false unless Pinning V2 is enabled.
 extern bool IsContextualTasksPinningV2LensToolbarButtonEnabled();
 
 // Returns whether the ephemeral pin button refactor is enabled under Pinning

@@ -1419,12 +1419,17 @@ void ContextualTasksUIBase::NotifyPermissionDashboardStateChanged(
 void ContextualTasksUIBase::SetIsAiPage(bool is_ai_page) {
   is_ai_page_ = is_ai_page;
   NotifyAiPageStatusChanged(is_ai_page);
-  if (contextual_tasks::IsContextualTasksSidePanelRearchitectureEnabled()) {
-    if (ContextualTasksPanelController* panel_controller =
-            GetPanelController()) {
-      panel_controller->NotifyExpandToFullTabStateChanged();
-    }
+  ContextualTasksPanelController* panel_controller = GetPanelController();
+  if (!panel_controller) {
+    return;
   }
+  if (contextual_tasks::IsContextualTasksSidePanelRearchitectureEnabled()) {
+    panel_controller->NotifyExpandToFullTabStateChanged();
+  }
+  // This runs on every committed navigation of the results page, in both the
+  // inner-frame and rearchitected panel layouts, so it doubles as the
+  // results-page-changed signal.
+  panel_controller->NotifyResultsPageChanged();
 }
 
 bool ContextualTasksUIBase::CanExpandToFullTab() const {

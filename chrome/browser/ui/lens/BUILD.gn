@@ -143,6 +143,7 @@ if (!is_android) {
       "//base",
       "//chrome/browser/companion/text_finder",
       "//chrome/browser/content_extraction",
+      "//chrome/browser/contextual_tasks",
       "//chrome/browser/lens/core/mojom:mojo_bindings",
       "//chrome/browser/search_engines",
       "//chrome/browser/themes",

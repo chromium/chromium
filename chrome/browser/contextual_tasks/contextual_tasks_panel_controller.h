@@ -52,6 +52,10 @@ class ContextualTasksPanelController {
     virtual void OnSurfaceStateChanged(
         ContextualTasksPanelHost::SurfaceState state,
         ContextualTasksPanelHost::StateChangeReason reason) {}
+    // Called when the page shown in the panel changes without the panel
+    // opening or closing: the panel swaps to a different task, or the results
+    // page navigates (e.g. between Lens results and AI Mode).
+    virtual void OnResultsPageChanged() {}
     virtual void OnControllerDestroyed() {}
   };
 
@@ -162,6 +166,10 @@ class ContextualTasksPanelController {
   // Returns the entry source of the currently active panel.
   virtual EntrySource GetActiveEntrySource() const = 0;
 
+  // Returns true if the active tab's side panel has Lens results loaded (e.g.
+  // a Lens Overlay entry or a non-AIM Search Results Page / Lens SRP).
+  virtual bool IsShowingLensResults() const;
+
   // Returns true if the onboarding or Ask Google tooltip bubble is visible.
   virtual bool IsOnboardingTooltipVisible() const;
 
@@ -233,6 +241,10 @@ class ContextualTasksPanelController {
   // Notify expand to full tab state changed for showing/hiding
   // ContextualTasksCloseTabButton.
   virtual void NotifyExpandToFullTabStateChanged() = 0;
+
+  // Notifies observers that the page shown in the panel changed. See
+  // `Observer::OnResultsPageChanged()`.
+  virtual void NotifyResultsPageChanged() = 0;
 
   // Whether the side panel can expand to full tab.
   virtual bool CanExpandToFullTab() const = 0;
