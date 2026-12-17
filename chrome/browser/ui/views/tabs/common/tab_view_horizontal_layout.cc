@@ -15,6 +15,7 @@
 #include "chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.h"
 #include "chrome/browser/ui/views/tabs/common/tab_view.h"
 #include "chrome/browser/ui/views/tabs/shared/tab_strip_types.h"
+#include "chrome/browser/ui/views/tabs/tab/agent_tab_indicator_view.h"
 #include "chrome/browser/ui/views/tabs/tab/alert_indicator_button.h"
 #include "chrome/browser/ui/views/tabs/tab/tab_close_button.h"
 #include "chrome/browser/ui/views/tabs/tab/tab_icon.h"
@@ -37,6 +38,9 @@ static constexpr int kTouchMinimumContentsWidthForCloseButtons = 100;
 // indicator when `extra_alert_indicator_padding` is true.
 constexpr int kTabAlertIndicatorCloseButtonPaddingAdjustmentTouchUI = 8;
 constexpr int kTabAlertIndicatorCloseButtonPaddingAdjustment = 4;
+
+// Horizontal gap between the leading agent indicator badge and the tab favicon.
+constexpr int kAgentIndicatorToFaviconGap = 4;
 
 // Returns the coordinate for an object of size `item_size` centered in a region
 // of size `size`, biasing towards placing any extra space ahead of the object.
@@ -104,8 +108,9 @@ views::ProposedLayout TabViewHorizontalLayout::CalculateProposedLayout(
   gfx::Rect contents_rect = gfx::Rect(layouts.host_size);
   contents_rect.Inset(TabView().GetInsets());
 
-  auto [showing_icon, showing_alert_indicator, showing_close_button, show_title,
-        center_icon, extra_alert_indicator_padding] =
+  auto [showing_icon, showing_agent_indicator, showing_alert_indicator,
+        showing_close_button, show_title, center_icon,
+        extra_alert_indicator_padding] =
       CalculateChildVisibilities(width, contents_rect.width());
 
   const int start = contents_rect.x();
@@ -124,6 +129,19 @@ views::ProposedLayout TabViewHorizontalLayout::CalculateProposedLayout(
         TabView().glic_tab_underline_view_->GetVisible(), glic_bounds);
   }
 
+  gfx::Rect agent_indicator_bounds;
+  if (showing_agent_indicator) {
+    const gfx::Size badge_size = TabView().agent_indicator_->GetPreferredSize();
+    const int x = center_icon ? Center(width, badge_size.width()) : start;
+    const int y =
+        contents_rect.y() + Center(contents_rect.height(), badge_size.height());
+    agent_indicator_bounds =
+        gfx::Rect(x, y, badge_size.width(), badge_size.height());
+  }
+  layouts.child_layouts.emplace_back(TabView().agent_indicator_.get(),
+                                     showing_agent_indicator,
+                                     agent_indicator_bounds);
+
   // The bounds for the favicon will include extra width for the attention
   // indicator, but visually it will be smaller at kFaviconSize wide.
   gfx::Rect favicon_bounds(start, contents_rect.y(), 0, 0);
@@ -132,6 +150,9 @@ views::ProposedLayout TabViewHorizontalLayout::CalculateProposedLayout(
       // When centering the favicon, the favicon is allowed to escape the normal
       // contents rect.
       favicon_bounds.set_x(Center(width, gfx::kFaviconSize));
+    } else if (showing_agent_indicator) {
+      favicon_bounds.set_x(agent_indicator_bounds.right() +
+                           kAgentIndicatorToFaviconGap);
     }
 
     // Add space for insets outside the favicon bounds.
@@ -223,6 +244,11 @@ views::ProposedLayout TabViewHorizontalLayout::CalculateProposedLayout(
           gfx::kFaviconSize +
           GetLayoutConstant(LayoutConstant::kTabPreTitlePadding);
       title_left = std::max(title_left, after_favicon);
+    } else if (showing_agent_indicator) {
+      const int after_agent_indicator =
+          agent_indicator_bounds.right() +
+          GetLayoutConstant(LayoutConstant::kTabPreTitlePadding);
+      title_left = std::max(title_left, after_agent_indicator);
     }
     int title_right = contents_rect.right();
     if (showing_alert_indicator) {
@@ -288,9 +314,9 @@ TabViewHorizontalLayout::ChildVisibilities
 TabViewHorizontalLayout::CalculateChildVisibilities(int width,
                                                     int available_width) const {
   ChildVisibilities icon_visibilities;
-  auto& [showing_icon, showing_alert_indicator, showing_close_button,
-         show_title, center_icon, extra_alert_indicator_padding] =
-      icon_visibilities;
+  auto& [showing_icon, showing_agent_indicator, showing_alert_indicator,
+         showing_close_button, show_title, center_icon,
+         extra_alert_indicator_padding] = icon_visibilities;
 
   // When a tab is less than its minimum inactive width it's implied that it's
   // closing, but some favicon functionality can escape the bounds of the tab
@@ -301,6 +327,7 @@ TabViewHorizontalLayout::CalculateChildVisibilities(int width,
   }
 
   const bool has_favicon = TabView().data().should_display_favicon;
+  const bool has_agent_indicator = TabView().agent_indicator_->HasIndicator();
   bool has_alert_icon =
       TabView().alert_indicator_->showing_alert_state().has_value();
   std::optional<tabs::TabAlert> current_alert_state =
@@ -316,10 +343,13 @@ TabViewHorizontalLayout::CalculateChildVisibilities(int width,
   }
 
   if (TabView().pinned_) {
-    // When the tab is pinned, we can show one of the two icons; the alert icon
-    // is given priority over the favicon. The close button is never shown.
+    // When the tab is pinned, only one icon fits: alert icon takes priority,
+    // followed by the favicon, then the leading agent badge if no favicon is
+    // shown. The close button is never shown.
     showing_alert_indicator = has_alert_icon;
     showing_icon = has_favicon && !has_alert_icon;
+    showing_agent_indicator =
+        has_agent_indicator && !showing_alert_indicator && !showing_icon;
     showing_close_button = false;
 
     show_title = false;
@@ -333,7 +363,12 @@ TabViewHorizontalLayout::CalculateChildVisibilities(int width,
   }
 
   const bool touch_ui = ui::TouchUiController::Get()->touch_ui();
+  const int extra_alert_padding =
+      touch_ui ? kTabAlertIndicatorCloseButtonPaddingAdjustmentTouchUI
+               : kTabAlertIndicatorCloseButtonPaddingAdjustment;
   const int favicon_width = gfx::kFaviconSize;
+  const int agent_indicator_width =
+      TabView().agent_indicator_->GetPreferredSize().width();
   const int alert_icon_width =
       TabView().alert_indicator_->GetPreferredSize().width();
   // In case of touch optimized UI, the close button has an extra padding on the
@@ -377,10 +412,14 @@ TabViewHorizontalLayout::CalculateChildVisibilities(int width,
       }
     }
 
+    const int alert_padding =
+        showing_close_button && large_enough_for_close_button
+            ? extra_alert_padding
+            : 0;
     showing_alert_indicator =
-        has_alert_icon && alert_icon_width <= available_width;
+        has_alert_icon && alert_icon_width + alert_padding <= available_width;
     if (showing_alert_indicator) {
-      available_width -= alert_icon_width;
+      available_width -= alert_icon_width + alert_padding;
     }
 
     showing_icon = has_favicon && favicon_width <= available_width;
@@ -388,12 +427,27 @@ TabViewHorizontalLayout::CalculateChildVisibilities(int width,
       available_width -= favicon_width;
     }
 
+    const int needed_agent_width =
+        agent_indicator_width +
+        (showing_icon ? kAgentIndicatorToFaviconGap : 0);
+    showing_agent_indicator =
+        has_agent_indicator && needed_agent_width <= available_width;
+    if (showing_agent_indicator) {
+      available_width -= needed_agent_width;
+    }
+
     if (active_tab_declutter_eligible) {
-      showing_close_button =
-          should_show_close_button && ((!has_alert_icon && !has_favicon) ||
-                                       close_button_width <= available_width);
+      const int needed_close_width =
+          close_button_width +
+          (showing_alert_indicator && large_enough_for_close_button
+               ? extra_alert_padding
+               : 0);
+      showing_close_button = should_show_close_button &&
+                             ((!showing_alert_indicator && !showing_icon &&
+                               !showing_agent_indicator) ||
+                              needed_close_width <= available_width);
       if (showing_close_button) {
-        available_width -= close_button_width;
+        available_width -= needed_close_width;
       }
     }
   } else {
@@ -407,6 +461,16 @@ TabViewHorizontalLayout::CalculateChildVisibilities(int width,
     if (showing_icon) {
       available_width -= favicon_width;
     }
+
+    const int needed_agent_width =
+        agent_indicator_width +
+        (showing_icon ? kAgentIndicatorToFaviconGap : 0);
+    showing_agent_indicator =
+        has_agent_indicator && needed_agent_width <= available_width;
+    if (showing_agent_indicator) {
+      available_width -= needed_agent_width;
+    }
+
     showing_close_button =
         should_show_close_button && large_enough_for_close_button &&
         !(declutter_eligible &&
@@ -415,17 +479,27 @@ TabViewHorizontalLayout::CalculateChildVisibilities(int width,
               features::kTabStripDeclutterMaxTabWidthForCloseHide.Get());
     if (showing_close_button) {
       available_width -= close_button_width;
+      if (showing_alert_indicator && large_enough_for_close_button) {
+        available_width -= extra_alert_padding;
+      }
+      if (showing_agent_indicator && available_width < 0) {
+        showing_agent_indicator = false;
+        available_width += needed_agent_width;
+      }
     }
 
-    // If no other controls are visible, show the alert icon or the favicon
-    // even though we don't have enough space. We'll clip the icon in
-    // PaintChildren().
-    if (!showing_close_button && !showing_alert_indicator && !showing_icon) {
+    // If no other controls are visible, show the alert icon, favicon, or
+    // leading agent badge even though we don't have enough space. We'll clip
+    // the icon in PaintChildren().
+    if (!showing_close_button && !showing_alert_indicator && !showing_icon &&
+        !showing_agent_indicator) {
       showing_alert_indicator = has_alert_icon;
       showing_icon = !showing_alert_indicator && has_favicon;
+      showing_agent_indicator =
+          !showing_alert_indicator && !showing_icon && has_agent_indicator;
 
       // See comments near top of function on why this conditional is here.
-      if (showing_alert_indicator || showing_icon) {
+      if (showing_alert_indicator || showing_icon || showing_agent_indicator) {
         center_icon = true;
       }
     }
@@ -436,8 +510,9 @@ TabViewHorizontalLayout::CalculateChildVisibilities(int width,
         GetLayoutConstant(LayoutConstant::kTabPreTitlePadding) +
         GetLayoutConstant(LayoutConstant::kTabAfterTitlePadding);
 
-    const int num_icons_showing =
-        showing_icon + showing_alert_indicator + showing_close_button;
+    const int num_icons_showing = showing_icon + showing_agent_indicator +
+                                  showing_alert_indicator +
+                                  showing_close_button;
 
     if (available_width < max_width_to_center_icon && num_icons_showing == 1) {
       center_icon = true;

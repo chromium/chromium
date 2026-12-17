@@ -32,6 +32,7 @@
 #include "ui/views/view.h"
 #include "ui/views/view_observer.h"
 
+class AgentTabIndicatorView;
 class GlowHoverController;
 class SplitTabView;
 class TabAgentActivityPainter;
@@ -118,6 +119,12 @@ class TabView : public views::View,
   TabTitle* title_for_testing() { return title_; }
   TabCloseButton* close_button_for_testing() { return close_button_; }
   TabIcon* GetTabIconForTesting() { return icon_; }
+  AgentTabIndicatorView* agent_indicator_for_testing() {
+    return agent_indicator_;
+  }
+  AlertIndicatorButton* alert_indicator_for_testing() {
+    return alert_indicator_;
+  }
   void SetDataForTesting(const tabs::TabData& data);
 
   // HoverCardAnchorTarget:
@@ -229,6 +236,7 @@ class TabView : public views::View,
   std::unique_ptr<TabStyleViews> tab_styling_;
 
   const raw_ptr<TabTitle> title_;
+  const raw_ptr<AgentTabIndicatorView> agent_indicator_;
   const raw_ptr<TabIcon> icon_;
   const raw_ptr<AlertIndicatorButton> alert_indicator_;
   const raw_ptr<TabCloseButton> close_button_;

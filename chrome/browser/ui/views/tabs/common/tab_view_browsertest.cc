@@ -55,6 +55,7 @@
 #include "chrome/browser/ui/views/tabs/hovercard/fade_label_view.h"
 #include "chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.h"
 #include "chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.h"
+#include "chrome/browser/ui/views/tabs/tab/agent_tab_indicator_view.h"
 #include "chrome/browser/ui/views/tabs/tab/glow_hover_controller.h"
 #include "chrome/browser/ui/views/tabs/tab/tab_close_button.h"
 #include "chrome/browser/ui/views/tabs/tab/tab_icon.h"
@@ -4054,5 +4055,146 @@ IN_PROC_BROWSER_TEST_P(TabViewAgentActivityNewPinnedPillTest,
     ASSERT_FALSE(pinned_split_tab->size().IsEmpty());
     ExpectAgentActivityPaintsDelta(pinned_split_tab,
                                    tabs::AgentActivityState::kPaused);
+  }
+}
+
+IN_PROC_BROWSER_TEST_P(TabViewAgentActivityTest,
+                       LeadingAgentIndicatorLayoutAndPriority) {
+  AppendTab();
+  WaitForContainerAnimations(unpinned_collection_node());
+
+  TabView* tab = GetTabView(1);
+  ASSERT_TRUE(tab);
+  AgentTabIndicatorView* agent_indicator = tab->agent_indicator_for_testing();
+  TabIcon* icon = tab->GetTabIconForTesting();
+  TabTitle* title = tab->title_for_testing();
+  AlertIndicatorButton* alert_indicator = tab->alert_indicator_for_testing();
+  ASSERT_TRUE(agent_indicator);
+  ASSERT_TRUE(icon);
+  ASSERT_TRUE(title);
+  ASSERT_TRUE(alert_indicator);
+
+  // kLeftOfFavicon: renders leading agent badge to the left of the favicon,
+  // shifts favicon and title right, and coexists with kAudioPlaying.
+  tabs::TabData data = tab->data();
+  data.title = u"Agent Tab";
+  data.should_display_favicon = true;
+  data.agent_indicator_state = tabs::AgentIndicatorState::kWorking;
+  data.agent_tab_indicator_style = tabs::AgentTabIndicatorStyle::kLeftOfFavicon;
+  data.alert_state = tabs::TabAlert::kAudioPlaying;
+  tab->SetDataForTesting(data);
+  RunScheduledLayouts();
+
+  EXPECT_TRUE(agent_indicator->GetVisible());
+  EXPECT_TRUE(icon->GetVisible());
+  EXPECT_TRUE(alert_indicator->GetVisible());
+  EXPECT_LT(agent_indicator->bounds().right(),
+            icon->bounds().x() + icon->GetInsets().left());
+  EXPECT_LT(icon->bounds().right(), title->bounds().x());
+
+  // kRightOfTab: leading badge is hidden.
+  data.agent_tab_indicator_style = tabs::AgentTabIndicatorStyle::kRightOfTab;
+  tab->SetDataForTesting(data);
+  RunScheduledLayouts();
+
+  EXPECT_FALSE(agent_indicator->GetVisible());
+
+  // Pinned tabs under kLeftOfFavicon: favicon takes priority over leading
+  // badge.
+  AppendPinnedTab();
+  WaitForContainerAnimations(pinned_collection_node());
+  TabView* pinned_tab = GetTabView(0);
+  ASSERT_TRUE(pinned_tab);
+  tabs::TabData pinned_data = pinned_tab->data();
+  pinned_data.should_display_favicon = true;
+  pinned_data.alert_state = std::nullopt;
+  pinned_data.agent_indicator_state =
+      tabs::AgentIndicatorState::kNeedsAttention;
+  pinned_data.agent_tab_indicator_style =
+      tabs::AgentTabIndicatorStyle::kLeftOfFavicon;
+  pinned_tab->SetDataForTesting(pinned_data);
+  RunScheduledLayouts();
+
+  EXPECT_TRUE(pinned_tab->GetTabIconForTesting()->GetVisible());
+  EXPECT_FALSE(pinned_tab->agent_indicator_for_testing()->GetVisible());
+
+  // Toggling `should_display_favicon` off on a pinned tab immediately reveals
+  // the leading agent badge without needing an unrelated layout pass.
+  pinned_data.should_display_favicon = false;
+  pinned_tab->SetDataForTesting(pinned_data);
+  RunScheduledLayouts();
+
+  EXPECT_TRUE(pinned_tab->agent_indicator_for_testing()->GetVisible());
+}
+
+IN_PROC_BROWSER_TEST_P(TabViewAgentActivityTest,
+                       LeadingAgentIndicatorAvoidsOverlapAtNarrowWidths) {
+  AppendTab();
+  WaitForContainerAnimations(unpinned_collection_node());
+
+  TabView* tab = GetTabView(1);
+  ASSERT_TRUE(tab);
+  AgentTabIndicatorView* agent_indicator = tab->agent_indicator_for_testing();
+  TabIcon* icon = tab->GetTabIconForTesting();
+  AlertIndicatorButton* alert_indicator = tab->alert_indicator_for_testing();
+  ASSERT_TRUE(agent_indicator);
+  ASSERT_TRUE(icon);
+  ASSERT_TRUE(alert_indicator);
+
+  tabs::TabData data = tab->data();
+  data.title = u"Agent Tab";
+  data.should_display_favicon = true;
+  data.agent_activity_state = tabs::AgentActivityState::kPaused;
+  data.agent_indicator_state = tabs::AgentIndicatorState::kNeedsAttention;
+  data.agent_tab_indicator_style = tabs::AgentTabIndicatorStyle::kLeftOfFavicon;
+  data.alert_state = tabs::TabAlert::kAudioPlaying;
+  tab->SetDataForTesting(data);
+  RunScheduledLayouts();
+
+  if (GetParam() == TabStripOrientation::kHorizontal) {
+    // At contents_width 76px (active tab) and 70px (inactive tab with close
+    // button), all four icons cannot fit with extra alert padding; the leading
+    // agent indicator yields so alert_indicator_ never overlaps the favicon.
+    const int insets_width = tab->GetInsets().width();
+    const int height = tab->height();
+
+    // Active hovered tab at 76px contents width (close button forced visible):
+    // extra_alert_indicator_padding makes all four icons exceed 76px, so
+    // agent_indicator_ yields and alert_indicator_ never overlaps the favicon.
+    tab_strip_model()->ActivateTabAt(1);
+    tab->UpdateHovered(true);
+    RunScheduledLayouts();
+    tab->SetBounds(0, 0, 76 + insets_width, height);
+    LayoutTab(tab);
+    EXPECT_FALSE(agent_indicator->GetVisible());
+    EXPECT_TRUE(icon->GetVisible());
+    EXPECT_TRUE(alert_indicator->GetVisible());
+    EXPECT_LE(icon->bounds().right() - icon->GetInsets().right(),
+              alert_indicator->bounds().x());
+
+    // Inactive tab at 70px contents width.
+    tab->UpdateHovered(false);
+    tab_strip_model()->ActivateTabAt(0);
+    RunScheduledLayouts();
+    tab->SetBounds(0, 0, 70 + insets_width, height);
+    LayoutTab(tab);
+    EXPECT_FALSE(agent_indicator->GetVisible());
+    EXPECT_TRUE(icon->GetVisible());
+    EXPECT_TRUE(alert_indicator->GetVisible());
+    EXPECT_LE(icon->bounds().right() - icon->GetInsets().right(),
+              alert_indicator->bounds().x());
+  } else {
+    // Vertical tab with close button + audio indicator at 80px contents width:
+    // agent_indicator_ yields so icon_ keeps non-empty bounds instead of being
+    // evicted by the trailing children.
+    tab_strip_model()->ActivateTabAt(1);
+    RunScheduledLayouts();
+    const int contents_insets_width =
+        tab->tab_styling()->GetContentsInsets().width();
+    tab->SetBounds(0, 0, 80 + contents_insets_width, tab->height());
+    LayoutTab(tab);
+    EXPECT_FALSE(agent_indicator->GetVisible());
+    EXPECT_TRUE(icon->GetVisible());
+    EXPECT_FALSE(icon->bounds().IsEmpty());
   }
 }

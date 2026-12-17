@@ -40,6 +40,7 @@ class TabViewHorizontalLayout : public TabView::LayoutManager,
  private:
   struct ChildVisibilities {
     bool showing_icon = false;
+    bool showing_agent_indicator = false;
     bool showing_alert_indicator = false;
     bool showing_close_button = false;
     bool show_title = false;

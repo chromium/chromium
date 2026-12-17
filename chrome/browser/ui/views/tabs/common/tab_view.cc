@@ -52,6 +52,7 @@
 #include "chrome/browser/ui/views/tabs/common/vertical_tab_style_views.h"
 #include "chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.h"
 #include "chrome/browser/ui/views/tabs/shared/tab_strip_types.h"
+#include "chrome/browser/ui/views/tabs/tab/agent_tab_indicator_view.h"
 #include "chrome/browser/ui/views/tabs/tab/alert_indicator_button.h"
 #include "chrome/browser/ui/views/tabs/tab/glow_hover_controller.h"
 #include "chrome/browser/ui/views/tabs/tab/tab_close_button.h"
@@ -309,6 +310,7 @@ TabView::TabView(TabCollectionNode* collection_node)
       // Title must be below the favicon in the z-order as the title should be
       // drawn under the favicon during the title animation for horizontal tabs.
       title_(AddChildView(std::make_unique<TabTitle>())),
+      agent_indicator_(AddChildView(std::make_unique<AgentTabIndicatorView>())),
       icon_(AddChildView(std::make_unique<TabIcon>())),
       alert_indicator_(
           AddChildView(std::make_unique<AlertIndicatorButton>(this))),
@@ -1227,6 +1229,16 @@ void TabView::UpdateTabData(const tabs::TabData& data) {
   alert_indicator_->TransitionToAlertState(
       tab_data_.GetAlertStateForIndicator());
   alert_indicator_->SetAgentIcon(tab_data_.agent_icon);
+  const bool had_agent_indicator = agent_indicator_->HasIndicator();
+  const tabs::AgentIndicatorState leading_indicator_state =
+      tab_data_.agent_tab_indicator_style ==
+              tabs::AgentTabIndicatorStyle::kLeftOfFavicon
+          ? tab_data_.agent_indicator_state
+          : tabs::AgentIndicatorState::kNone;
+  agent_indicator_->SetIndicator(leading_indicator_state, tab_data_.agent_icon);
+  if (had_agent_indicator != agent_indicator_->HasIndicator()) {
+    InvalidateLayout();
+  }
   if (base::FeatureList::IsEnabled(features::kAgents)) {
     if (!active_ && !pinned_ &&
         (old_data.agent_activity_state == tabs::AgentActivityState::kWorking) !=
