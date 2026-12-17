@@ -2148,8 +2148,8 @@ IN_PROC_BROWSER_TEST_F(NoStatePrefetchPrerenderBrowserTest,
                        ShouldNotRecordNavigation) {
   const GURL initial_url = embedded_test_server()->GetURL("/empty.html");
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), initial_url));
-  bool recorded = GetNoStatePrefetchManager()->HasRecentlyBeenNavigatedTo(
-      ORIGIN_NONE, initial_url);
+  bool recorded =
+      GetNoStatePrefetchManager()->HasRecentlyBeenNavigatedTo(initial_url);
   EXPECT_TRUE(recorded);
 
   const GURL prerender_url = embedded_test_server()->GetURL(kPrefetchPage);
@@ -2161,15 +2161,15 @@ IN_PROC_BROWSER_TEST_F(NoStatePrefetchPrerenderBrowserTest,
                                                      host_id);
   EXPECT_FALSE(host_observer.was_activated());
   // NoStatePrefetchManager should not record the navigation in prerendering.
-  recorded = GetNoStatePrefetchManager()->HasRecentlyBeenNavigatedTo(
-      ORIGIN_NONE, prerender_url);
+  recorded =
+      GetNoStatePrefetchManager()->HasRecentlyBeenNavigatedTo(prerender_url);
   EXPECT_FALSE(recorded);
 
   // Activate the page from the prerendering.
   prerender_helper()->NavigatePrimaryPage(prerender_url);
   EXPECT_TRUE(host_observer.was_activated());
-  recorded = GetNoStatePrefetchManager()->HasRecentlyBeenNavigatedTo(
-      ORIGIN_NONE, prerender_url);
+  recorded =
+      GetNoStatePrefetchManager()->HasRecentlyBeenNavigatedTo(prerender_url);
   EXPECT_TRUE(recorded);
 }
 

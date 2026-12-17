@@ -150,7 +150,7 @@ class NoStatePrefetchManager : public content::RenderProcessHostObserver,
   GetAllNoStatePrefetchingContentsForTesting() const;
 
   // Checks whether |url| has been recently navigated to.
-  bool HasRecentlyBeenNavigatedTo(Origin origin, const GURL& url);
+  bool HasRecentlyBeenNavigatedTo(const GURL& url);
 
   // Returns a `base::DictValue` object containing the active pages being
   // prerendered, and a history of pages which were prerendered.
@@ -354,7 +354,7 @@ class NoStatePrefetchManager : public content::RenderProcessHostObserver,
   // automatically be cancelled.
   void PostCleanupTask();
 
-  base::TimeTicks GetExpiryTimeForNewPrerender(Origin origin) const;
+  base::TimeTicks GetExpiryTimeForNewPrerender() const;
   base::TimeTicks GetExpiryTimeForNavigatedAwayPrerender() const;
 
   void DeleteOldEntries();
@@ -424,8 +424,8 @@ class NoStatePrefetchManager : public content::RenderProcessHostObserver,
       Origin origin,
       FinalStatus final_status) const;
 
-  // May initiate a preconnect to |url_arg| based on |origin|.
-  void MaybePreconnect(Origin origin, const GURL& url_arg) const;
+  // May initiate a preconnect to |url_arg|.
+  void MaybePreconnect(const GURL& url_arg) const;
 
   // The configuration.
   NoStatePrefetchConfig config_;

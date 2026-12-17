@@ -379,7 +379,7 @@ bool NoStatePrefetchContents::CheckURL(const GURL& url) {
     Destroy(FINAL_STATUS_UNSUPPORTED_SCHEME);
     return false;
   }
-  if (no_state_prefetch_manager_->HasRecentlyBeenNavigatedTo(origin(), url)) {
+  if (no_state_prefetch_manager_->HasRecentlyBeenNavigatedTo(url)) {
     Destroy(FINAL_STATUS_RECENTLY_VISITED);
     return false;
   }

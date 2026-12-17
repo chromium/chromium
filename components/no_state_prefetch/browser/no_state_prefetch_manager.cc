@@ -339,8 +339,7 @@ NoStatePrefetchManager::GetAllNoStatePrefetchingContentsForTesting() const {
   return result;
 }
 
-bool NoStatePrefetchManager::HasRecentlyBeenNavigatedTo(Origin origin,
-                                                        const GURL& url) {
+bool NoStatePrefetchManager::HasRecentlyBeenNavigatedTo(const GURL& url) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
 
   CleanUpOldNavigations(&navigations_,
@@ -486,8 +485,7 @@ bool NoStatePrefetchManager::IsPredictionEnabled(Origin origin) {
   return delegate_->IsNetworkPredictionPreferenceEnabled();
 }
 
-void NoStatePrefetchManager::MaybePreconnect(Origin origin,
-                                             const GURL& url_arg) const {
+void NoStatePrefetchManager::MaybePreconnect(const GURL& url_arg) const {
   delegate_->MaybePreconnect(url_arg);
 }
 
@@ -628,7 +626,7 @@ NoStatePrefetchManager::StartPrefetchingWithPreconnectFallback(
       no_state_prefetch_contents.get();
   active_prefetches_.push_back(std::make_unique<NoStatePrefetchData>(
       this, std::move(no_state_prefetch_contents),
-      GetExpiryTimeForNewPrerender(origin)));
+      GetExpiryTimeForNewPrerender()));
   if (!no_state_prefetch_contents_ptr->Init()) {
     DCHECK(active_prefetches_.end() == FindIteratorForNoStatePrefetchContents(
                                            no_state_prefetch_contents_ptr));
@@ -711,8 +709,7 @@ void NoStatePrefetchManager::PostCleanupTask() {
                                 weak_factory_.GetWeakPtr()));
 }
 
-base::TimeTicks NoStatePrefetchManager::GetExpiryTimeForNewPrerender(
-    Origin origin) const {
+base::TimeTicks NoStatePrefetchManager::GetExpiryTimeForNewPrerender() const {
   return GetCurrentTimeTicks() + config_.time_to_live;
 }
 
@@ -944,7 +941,7 @@ void NoStatePrefetchManager::SkipNoStatePrefetchContentsAndMaybePreconnect(
   if (final_status == FINAL_STATUS_LOW_END_DEVICE ||
       final_status == FINAL_STATUS_DUPLICATE ||
       final_status == FINAL_STATUS_TOO_MANY_PROCESSES) {
-    MaybePreconnect(origin, url);
+    MaybePreconnect(url);
   }
 
   static_assert(
