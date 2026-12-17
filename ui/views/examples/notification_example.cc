@@ -22,10 +22,10 @@
 #include "ui/message_center/public/cpp/notification_types.h"
 #include "ui/message_center/public/cpp/notifier_id.h"
 #include "ui/message_center/views/notification_view.h"
+#include "ui/views/examples/example_layout.h"
 #include "ui/views/examples/examples_color_id.h"
 #include "ui/views/examples/grit/views_examples_resources.h"
-#include "ui/views/layout/flex_layout.h"
-#include "ui/views/layout/flex_layout_types.h"
+#include "ui/views/metadata/view_factory.h"
 #include "url/gurl.h"
 
 namespace {
@@ -65,8 +65,9 @@ NotificationExample::~NotificationExample() {
 }
 
 void NotificationExample::CreateExampleView(View* container) {
-  container->SetLayoutManager(std::make_unique<FlexLayout>())
-      ->SetCrossAxisAlignment(LayoutAlignment::kStart);
+  Builder<View>(container)
+      .AddChild(CreateExampleLayout().CopyAddressTo(&notification_parent_))
+      .BuildChildren();
   observer_.Observe(container);
 }
 
@@ -91,16 +92,14 @@ void NotificationExample::OnViewAddedToWidget(View* observed_view) {
   notification.set_buttons(buttons);
   message_center::MessageCenter::Get()->AddNotification(
       std::make_unique<message_center::Notification>(notification));
-  auto* const notification_view = observed_view->AddChildView(
+  notification_parent_->AddChildView(
       std::make_unique<message_center::NotificationView>(notification));
-  notification_view->SetProperty(
-      views::kFlexBehaviorKey,
-      FlexSpecification(MinimumFlexSizeRule::kPreferredSnapToMinimum,
-                        MaximumFlexSizeRule::kPreferred));
 }
 
 void NotificationExample::OnViewIsDeleting(View* observed_view) {
   observer_.Reset();
+  // `notification_parent_` is a child of the container being deleted.
+  notification_parent_ = nullptr;
 }
 
 }  // namespace views::examples

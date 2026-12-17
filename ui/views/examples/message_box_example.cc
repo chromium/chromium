@@ -5,16 +5,17 @@
 #include "ui/views/examples/message_box_example.h"
 
 #include <memory>
-#include <utility>
 
-#include "base/strings/utf_string_conversions.h"
+#include "base/functional/bind.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/views/controls/button/label_button.h"
 #include "ui/views/controls/message_box_view.h"
+#include "ui/views/examples/example_layout.h"
 #include "ui/views/examples/examples_window.h"
 #include "ui/views/examples/grit/views_examples_resources.h"
 #include "ui/views/layout/box_layout.h"
-#include "ui/views/layout/flex_layout.h"
+#include "ui/views/layout/box_layout_view.h"
+#include "ui/views/metadata/view_factory.h"
 #include "ui/views/view.h"
 
 using l10n_util::GetStringUTF16;
@@ -27,31 +28,30 @@ MessageBoxExample::MessageBoxExample() = default;
 MessageBoxExample::~MessageBoxExample() = default;
 
 void MessageBoxExample::CreateExampleView(View* container) {
-  container->SetLayoutManager(
-      std::make_unique<BoxLayout>(BoxLayout::Orientation::kVertical));
+  auto toggle_check_box = [](MessageBoxExample* example) {
+    MessageBoxView* const message_box = example->message_box_view_;
+    message_box->SetCheckBoxSelected(!message_box->IsCheckBoxSelected());
+  };
 
-  message_box_view_ = container->AddChildView(std::make_unique<MessageBoxView>(
-      GetStringUTF16(IDS_MESSAGE_INTRO_LABEL)));
-  message_box_view_->SetCheckBoxLabel(
-      GetStringUTF16(IDS_MESSAGE_CHECK_BOX_LABEL));
-
-  View* button_panel = container->AddChildView(std::make_unique<View>());
-  button_panel->SetLayoutManager(std::make_unique<FlexLayout>())
-      ->SetOrientation(LayoutOrientation::kHorizontal)
-      .SetMainAxisAlignment(LayoutAlignment::kStart);
-
-  button_panel->AddChildView(std::make_unique<LabelButton>(
-      base::BindRepeating(&MessageBoxExample::StatusButtonPressed,
-                          base::Unretained(this)),
-      GetStringUTF16(IDS_MESSAGE_STATUS_LABEL)));
-  button_panel->AddChildView(std::make_unique<LabelButton>(
-      base::BindRepeating(
-          [](MessageBoxView* message_box) {
-            message_box->SetCheckBoxSelected(
-                !message_box->IsCheckBoxSelected());
-          },
-          base::Unretained(message_box_view_)),
-      GetStringUTF16(IDS_MESSAGE_TOGGLE_LABEL)));
+  Builder<View>(container)
+      .AddChild(CreateExampleLayout().AddChildren(
+          Builder<MessageBoxView>(std::make_unique<MessageBoxView>(
+                                      GetStringUTF16(IDS_MESSAGE_INTRO_LABEL)))
+              .CopyAddressTo(&message_box_view_)
+              .SetCheckBoxLabel(GetStringUTF16(IDS_MESSAGE_CHECK_BOX_LABEL)),
+          Builder<BoxLayoutView>()
+              .SetOrientation(BoxLayout::Orientation::kHorizontal)
+              .AddChildren(
+                  Builder<LabelButton>()
+                      .SetText(GetStringUTF16(IDS_MESSAGE_STATUS_LABEL))
+                      .SetCallback(base::BindRepeating(
+                          &MessageBoxExample::StatusButtonPressed,
+                          base::Unretained(this))),
+                  Builder<LabelButton>()
+                      .SetText(GetStringUTF16(IDS_MESSAGE_TOGGLE_LABEL))
+                      .SetCallback(base::BindRepeating(
+                          toggle_check_box, base::Unretained(this))))))
+      .BuildChildren();
 }
 
 void MessageBoxExample::StatusButtonPressed() {

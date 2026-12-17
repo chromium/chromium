@@ -4,16 +4,14 @@
 
 #include "ui/views/examples/textarea_example.h"
 
-#include <memory>
-#include <utility>
-
-#include "base/strings/utf_string_conversions.h"
 #include "ui/base/l10n/l10n_util.h"
-#include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/textarea/textarea.h"
+#include "ui/views/examples/example_layout.h"
 #include "ui/views/examples/grit/views_examples_resources.h"
-#include "ui/views/layout/fill_layout.h"
+#include "ui/views/layout/box_layout.h"
+#include "ui/views/metadata/view_factory.h"
 #include "ui/views/view.h"
+#include "ui/views/view_class_properties.h"
 
 namespace views::examples {
 
@@ -28,12 +26,13 @@ void TextareaExample::CreateExampleView(View* container) {
       u"reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla "
       u"pariatur.\n\nExcepteur sint occaecat cupidatat non proident, sunt in "
       u"culpa qui officia deserunt mollit anim id est laborum.";
-  auto textarea = std::make_unique<Textarea>();
-  textarea->SetText(kLongText);
-  textarea->GetViewAccessibility().SetName(
-      l10n_util::GetStringUTF16(IDS_TEXTAREA_NAME));
-  container->SetLayoutManager(std::make_unique<views::FillLayout>());
-  container->AddChildView(std::move(textarea));
+  Builder<View>(container)
+      .AddChild(CreateFillingExampleLayout().AddChild(
+          Builder<Textarea>()
+              .SetText(kLongText)
+              .SetAccessibleName(l10n_util::GetStringUTF16(IDS_TEXTAREA_NAME))
+              .SetProperty(kBoxLayoutFlexKey, BoxLayoutFlexSpecification())))
+      .BuildChildren();
 }
 
 }  // namespace views::examples

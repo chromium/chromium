@@ -7,6 +7,8 @@
 #include <memory>
 #include <utility>
 
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -16,9 +18,12 @@
 #include "ui/views/background.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/label.h"
+#include "ui/views/examples/example_layout.h"
 #include "ui/views/examples/examples_color_id.h"
 #include "ui/views/examples/grit/views_examples_resources.h"
 #include "ui/views/layout/box_layout.h"
+#include "ui/views/layout/box_layout_view.h"
+#include "ui/views/metadata/view_factory.h"
 #include "ui/views/view.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/window/dialog_delegate.h"
@@ -27,36 +32,55 @@ using l10n_util::GetStringUTF16;
 
 namespace views::examples {
 
+namespace {
+
+// Returns a builder for a button that calls `on_pressed` with the button
+// itself, e.g. to anchor a widget to it.
+Builder<LabelButton> CreateButton(
+    int message_id,
+    base::RepeatingCallback<void(View*)> on_pressed) {
+  return Builder<LabelButton>()
+      .SetText(GetStringUTF16(message_id))
+      .SetRequestFocusOnPress(true)
+      .CustomConfigure(base::BindOnce(
+          [](base::RepeatingCallback<void(View*)> on_pressed,
+             LabelButton* button) {
+            button->SetCallback(base::BindRepeating(on_pressed, button));
+          },
+          std::move(on_pressed)));
+}
+
+}  // namespace
+
 WidgetExample::WidgetExample() = default;
 
 WidgetExample::~WidgetExample() = default;
 
 void WidgetExample::CreateExampleView(View* container) {
-  container->SetLayoutManager(std::make_unique<BoxLayout>(
-      BoxLayout::Orientation::kHorizontal, gfx::Insets(), 10));
-  LabelButton* popup_button =
-      BuildButton(container, GetStringUTF16(IDS_WIDGET_POPUP_BUTTON_LABEL));
-  popup_button->SetCallback(
-      base::BindRepeating(&WidgetExample::ShowWidget, base::Unretained(this),
-                          popup_button, Widget::InitParams::TYPE_POPUP));
-  LabelButton* dialog_button =
-      BuildButton(container, GetStringUTF16(IDS_WIDGET_DIALOG_BUTTON_LABEL));
-  dialog_button->SetCallback(
-      base::BindRepeating(&WidgetExample::CreateDialogWidget,
-                          base::Unretained(this), dialog_button, false));
-  LabelButton* modal_button =
-      BuildButton(container, GetStringUTF16(IDS_WIDGET_MODAL_BUTTON_LABEL));
-  modal_button->SetCallback(
-      base::BindRepeating(&WidgetExample::CreateDialogWidget,
-                          base::Unretained(this), modal_button, true));
+  Builder<BoxLayoutView> layout =
+      CreateExampleLayout()
+          .SetOrientation(BoxLayout::Orientation::kHorizontal)
+          .SetBetweenChildSpacing(10);
+  layout.AddChildren(
+      CreateButton(IDS_WIDGET_POPUP_BUTTON_LABEL,
+                   base::BindRepeating(&WidgetExample::ShowWidget,
+                                       base::Unretained(this),
+                                       Widget::InitParams::TYPE_POPUP)),
+      CreateButton(IDS_WIDGET_DIALOG_BUTTON_LABEL,
+                   base::BindRepeating(&WidgetExample::CreateDialogWidget,
+                                       base::Unretained(this), false)),
+      CreateButton(IDS_WIDGET_MODAL_BUTTON_LABEL,
+                   base::BindRepeating(&WidgetExample::CreateDialogWidget,
+                                       base::Unretained(this), true)));
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
   // Windows does not support TYPE_CONTROL top-level widgets.
-  LabelButton* control_button = BuildButton(
-      container, GetStringUTF16(IDS_WIDGET_CHILD_WIDGET_BUTTON_LABEL));
-  control_button->SetCallback(
+  layout.AddChild(CreateButton(
+      IDS_WIDGET_CHILD_WIDGET_BUTTON_LABEL,
       base::BindRepeating(&WidgetExample::ShowWidget, base::Unretained(this),
-                          control_button, Widget::InitParams::TYPE_CONTROL));
+                          Widget::InitParams::TYPE_CONTROL)));
 #endif
+
+  Builder<View>(container).AddChild(std::move(layout)).BuildChildren();
 }
 
 LabelButton* WidgetExample::BuildButton(View* container,
@@ -67,7 +91,7 @@ LabelButton* WidgetExample::BuildButton(View* container,
   return button;
 }
 
-void WidgetExample::CreateDialogWidget(View* sender, bool modal) {
+void WidgetExample::CreateDialogWidget(bool modal, View* sender) {
   auto dialog =
       std::make_unique<DialogDelegateView>(DialogDelegateView::CreatePassKey());
   dialog->SetTitle(IDS_WIDGET_WINDOW_TITLE);
@@ -89,7 +113,7 @@ void WidgetExample::CreateDialogWidget(View* sender, bool modal) {
       ->Show();
 }
 
-void WidgetExample::ShowWidget(View* sender, Widget::InitParams::Type type) {
+void WidgetExample::ShowWidget(Widget::InitParams::Type type, View* sender) {
   // Setup shared Widget hierarchy and bounds parameters.
   Widget::InitParams params(Widget::InitParams::NATIVE_WIDGET_OWNS_WIDGET,
                             type);

@@ -5,6 +5,7 @@
 #ifndef UI_VIEWS_EXAMPLES_NOTIFICATION_EXAMPLE_H_
 #define UI_VIEWS_EXAMPLES_NOTIFICATION_EXAMPLE_H_
 
+#include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "ui/views/examples/example_base.h"
 #include "ui/views/view.h"
@@ -29,6 +30,10 @@ class VIEWS_EXAMPLES_EXPORT NotificationExample : public ExampleBase,
 
  private:
   base::ScopedObservation<View, ViewObserver> observer_{this};
+
+  // The view that the notification is added to once the container is in a
+  // widget (the notification needs the widget's color provider).
+  raw_ptr<View> notification_parent_ = nullptr;
 };
 
 }  // namespace views::examples

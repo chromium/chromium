@@ -33,10 +33,10 @@ class VIEWS_EXAMPLES_EXPORT WidgetExample : public ExampleBase {
   // Construct a button with the specified |label| in |container|.
   LabelButton* BuildButton(View* container, const std::u16string& label);
 
-  void CreateDialogWidget(View* sender, bool modal);
+  void CreateDialogWidget(bool modal, View* sender);
 
   // Construct a Widget for |sender|, initialize with |type|, and call Show().
-  void ShowWidget(View* sender, Widget::InitParams::Type type);
+  void ShowWidget(Widget::InitParams::Type type, View* sender);
 };
 
 }  // namespace examples

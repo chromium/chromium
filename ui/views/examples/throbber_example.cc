@@ -10,8 +10,10 @@
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/views/controls/throbber.h"
+#include "ui/views/examples/example_layout.h"
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/layout/delegating_layout_manager.h"
+#include "ui/views/metadata/view_factory.h"
 #include "ui/views/view.h"
 
 namespace views::examples {
@@ -89,10 +91,16 @@ ThrobberExample::ThrobberExample() {}
 ThrobberExample::~ThrobberExample() = default;
 
 void ThrobberExample::CreateExampleView(View* container) {
-  auto* layout = container->SetLayoutManager(std::make_unique<BoxLayout>());
-  layout->SetDefaultFlex(1);
-  container->AddChildView(std::make_unique<ThrobberView>());
-  container->AddChildView(std::make_unique<ThrobberView>(/*diameter=*/50));
+  // The two throbbers share the width equally; each is centered in its half.
+  Builder<View>(container)
+      .AddChild(
+          CreateFillingExampleLayout()
+              .SetOrientation(BoxLayout::Orientation::kHorizontal)
+              .SetDefaultFlex(1)
+              .AddChildren(Builder<View>(std::make_unique<ThrobberView>()),
+                           Builder<View>(std::make_unique<ThrobberView>(
+                               /*diameter=*/50))))
+      .BuildChildren();
 }
 
 }  // namespace views::examples
