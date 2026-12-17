@@ -98,6 +98,7 @@
 #include "third_party/blink/renderer/core/intersection_observer/element_intersection_observer_data.h"
 #include "third_party/blink/renderer/core/layout/block_node.h"
 #include "third_party/blink/renderer/core/layout/custom/layout_custom.h"
+#include "third_party/blink/renderer/core/layout/disable_layout_side_effects_scope.h"
 #include "third_party/blink/renderer/core/layout/flex/layout_flexible_box.h"
 #include "third_party/blink/renderer/core/layout/forms/layout_fieldset.h"
 #include "third_party/blink/renderer/core/layout/geometry/axis.h"
@@ -1824,6 +1825,30 @@ void LayoutObject::SetIntrinsicLogicalWidthsDirty(
 void LayoutObject::ClearIntrinsicLogicalWidthsDirty() {
   NOT_DESTROYED();
   intrinsic_logical_widths_dirty_ = false;
+}
+
+void LayoutObject::SealScrollMarkerGroupForLayout() {
+  NOT_DESTROYED();
+  DCHECK(IsScrollMarkerGroup());
+  DCHECK(!DisableLayoutSideEffectsScope::IsDisabled());
+  if (NeedsLayout()) {
+    // It already needs layout. We don't have to seal it.
+    return;
+  }
+
+  // A scroll-marker-group is usually a box sibling of its originating scroller
+  // element (except if this is the root node, in which case it's a child of its
+  // originating element).
+  //
+  // If it is a sibling, it may still not be a true sibling of its originating
+  // element in the box fragment tree, if one of them is out-of-flow positioned,
+  // and the other one is not. Make sure that detaching/attaching doesn't mark
+  // outside the scroll-marker-group (and thus parts of the document tree that
+  // we may already be done with).
+  SetNeedsLayout(layout_invalidation_reason::kScrollMarkersChanged,
+                 kMarkOnlyThis);
+  SetChildNeedsLayout(kMarkOnlyThis);
+  is_scroll_marker_group_sealed_for_layout_ = true;
 }
 
 bool LayoutObject::IsFontFallbackValid() const {

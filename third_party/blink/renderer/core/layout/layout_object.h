@@ -1983,6 +1983,20 @@ class CORE_EXPORT LayoutObject : public GarbageCollected<LayoutObject>,
   inline void SetNeedsLayoutAndIntrinsicWidthsRecalcAndFullPaintInvalidation(
       LayoutInvalidationReasonForTracing reason);
 
+  // Scroll marker groups are populated with nodes during layout, so make sure
+  // that no ancestor is marked for layout. Layout is performed manually when
+  // the group has been populated.
+  void SealScrollMarkerGroupForLayout();
+
+  bool IsScrollMarkerGroupSealedForLayout() const {
+    NOT_DESTROYED();
+    return is_scroll_marker_group_sealed_for_layout_;
+  }
+  void ClearIsScrollMarkerGroupSealedForLayout() {
+    NOT_DESTROYED();
+    is_scroll_marker_group_sealed_for_layout_ = false;
+  }
+
   // Returns false when certain font changes (e.g., font-face rule changes, web
   // font loaded, etc) have occurred, in which case |this| needs relayout.
   virtual bool IsFontFallbackValid() const;
@@ -3891,6 +3905,8 @@ class CORE_EXPORT LayoutObject : public GarbageCollected<LayoutObject>,
   // Also maybe set to inline boxes to optimize the propagation.
   unsigned needs_collect_inlines_ : 1 = false;
 
+  unsigned is_scroll_marker_group_sealed_for_layout_ : 1 = false;
+
   // Paint related dirty bits.
   unsigned should_check_for_paint_invalidation_ : 1 = true;
   unsigned subtree_should_check_for_paint_invalidation_ : 1 = false;
@@ -4206,6 +4222,8 @@ inline void LayoutObject::ClearNeedsLayoutWithoutPaintInvalidation() {
   SetScrollAnchorDisablingStyleChanged(false);
 
   SetShouldSkipLayoutCache(false);
+
+  ClearIsScrollMarkerGroupSealedForLayout();
 }
 
 inline void LayoutObject::ClearNeedsLayout() {
