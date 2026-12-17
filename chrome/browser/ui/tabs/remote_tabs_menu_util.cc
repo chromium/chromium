@@ -143,6 +143,12 @@ OtherDeviceTabsMenuState GetOtherDeviceTabsMenuState(Profile* profile) {
     return OtherDeviceTabsMenuState::kHidden;
   }
 
+  // Checked before `kHistorySyncOff` using `IsPassphraseRequired()` so the
+  // opt-in prompt is not shown when SESSIONS would still need a passphrase.
+  if (sync_service->GetUserSettings()->IsPassphraseRequired()) {
+    return OtherDeviceTabsMenuState::kHidden;
+  }
+
   if (!sync_service->GetUserSettings()->GetSelectedTypes().HasAll(
           {syncer::UserSelectableType::kHistory,
            syncer::UserSelectableType::kTabs})) {

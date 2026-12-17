@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/containers/span.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
@@ -44,6 +45,7 @@
 #include "components/history/core/browser/history_service.h"
 #include "components/history/core/browser/history_types.h"
 #include "components/history/core/common/pref_names.h"
+#include "components/keyed_service/core/keyed_service.h"
 #include "components/keyed_service/core/service_access_type.h"
 #include "components/policy/core/browser/browser_policy_connector.h"
 #include "components/policy/core/common/mock_configuration_policy_provider.h"
@@ -73,6 +75,7 @@
 #include "components/sync/service/sync_user_settings.h"
 #include "components/sync/test/mock_commit_queue.h"
 #include "components/sync/test/mock_sync_invalidations_service.h"
+#include "components/sync/test/test_sync_service.h"
 #include "components/sync_device_info/device_info.h"
 #include "components/sync_device_info/fake_device_info_sync_service.h"
 #include "components/sync_device_info/fake_device_info_tracker.h"
@@ -561,6 +564,114 @@ IN_PROC_BROWSER_TEST_F(
 
   user_settings->SetSelectedTypes(
       /*sync_everything=*/true, user_settings->GetRegisteredSelectableTypes());
+  EXPECT_TRUE(VerifyAppMenuRowVisible(browser(), /*expected_visible=*/true));
+  EXPECT_EQ(2u, CreateModel()->GetItemCount());
+}
+
+class OtherDeviceTabsSubMenuModelPassphraseTest
+    : public OtherDeviceTabsSubMenuModelTest {
+ public:
+  void SetUpBrowserContextKeyedServices(
+      content::BrowserContext* context) override {
+    OtherDeviceTabsSubMenuModelTest::SetUpBrowserContextKeyedServices(context);
+    SyncServiceFactory::GetInstance()->SetTestingFactory(
+        context,
+        base::BindRepeating(
+            [](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+              return std::make_unique<syncer::TestSyncService>();
+            }));
+  }
+
+  syncer::TestSyncService* test_sync_service() {
+    return static_cast<syncer::TestSyncService*>(
+        SyncServiceFactory::GetForProfile(browser()->GetProfile()));
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelPassphraseTest,
+                       AppMenuRowHiddenWhenPassphraseRequired) {
+  SetUpSignedInWithTabSync();
+  RegisterDevices({1});
+  EXPECT_EQ(remote_tabs_menu_util::OtherDeviceTabsMenuState::kShowingTabs,
+            remote_tabs_menu_util::GetOtherDeviceTabsMenuState(
+                browser()->GetProfile()));
+  EXPECT_TRUE(VerifyAppMenuRowVisible(browser(), /*expected_visible=*/true));
+  ASSERT_EQ(2u, CreateModel()->GetItemCount());
+
+  test_sync_service()->GetUserSettings()->SetIsUsingExplicitPassphrase(true);
+  test_sync_service()->GetUserSettings()->SetPassphraseRequired("passphrase");
+  ASSERT_TRUE(test_sync_service()->GetUserSettings()->IsPassphraseRequired());
+  EXPECT_EQ(remote_tabs_menu_util::OtherDeviceTabsMenuState::kHidden,
+            remote_tabs_menu_util::GetOtherDeviceTabsMenuState(
+                browser()->GetProfile()));
+  EXPECT_TRUE(VerifyAppMenuRowVisible(browser(), /*expected_visible=*/false));
+  EXPECT_EQ(0u, CreateModel()->GetItemCount());
+
+  ASSERT_TRUE(test_sync_service()->GetUserSettings()->SetDecryptionPassphrase(
+      "passphrase"));
+  EXPECT_EQ(remote_tabs_menu_util::OtherDeviceTabsMenuState::kShowingTabs,
+            remote_tabs_menu_util::GetOtherDeviceTabsMenuState(
+                browser()->GetProfile()));
+  EXPECT_TRUE(VerifyAppMenuRowVisible(browser(), /*expected_visible=*/true));
+  EXPECT_EQ(2u, CreateModel()->GetItemCount());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    OtherDeviceTabsSubMenuModelPassphraseTest,
+    AppMenuRowHiddenWhenPassphraseRequiredAndHistorySyncOff) {
+  SignIn();
+  SetHistorySyncSelected(false);
+  SetTabSyncSelected(false);
+
+  // Passphrase check runs before the kHistorySyncOff check.
+  test_sync_service()->GetUserSettings()->SetIsUsingExplicitPassphrase(true);
+  test_sync_service()->GetUserSettings()->SetPassphraseRequired("passphrase");
+  ASSERT_TRUE(test_sync_service()->GetUserSettings()->IsPassphraseRequired());
+  EXPECT_EQ(remote_tabs_menu_util::OtherDeviceTabsMenuState::kHidden,
+            remote_tabs_menu_util::GetOtherDeviceTabsMenuState(
+                browser()->GetProfile()));
+  EXPECT_TRUE(VerifyAppMenuRowVisible(browser(), /*expected_visible=*/false));
+  EXPECT_EQ(0u, CreateModel()->GetItemCount());
+
+  ASSERT_TRUE(test_sync_service()->GetUserSettings()->SetDecryptionPassphrase(
+      "passphrase"));
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  EXPECT_EQ(remote_tabs_menu_util::OtherDeviceTabsMenuState::kHistorySyncOff,
+            remote_tabs_menu_util::GetOtherDeviceTabsMenuState(
+                browser()->GetProfile()));
+  EXPECT_TRUE(VerifyAppMenuRowVisible(browser(), /*expected_visible=*/true));
+  EXPECT_EQ(2u, CreateModel()->GetItemCount());
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+}
+
+IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelPassphraseTest,
+                       AppMenuRowHiddenWhenSyncingUserNeedsPassphrase) {
+  signin::MakePrimaryAccountAvailable(
+      IdentityManagerFactory::GetForProfile(browser()->GetProfile()),
+      "test@gmail.com", signin::ConsentLevel::kSync);
+  test_sync_service()->SetSignedIn(signin::ConsentLevel::kSync);
+  StartSessionSync();
+  RegisterDevices({1});
+  EXPECT_EQ(remote_tabs_menu_util::OtherDeviceTabsMenuState::kShowingTabs,
+            remote_tabs_menu_util::GetOtherDeviceTabsMenuState(
+                browser()->GetProfile()));
+  EXPECT_TRUE(VerifyAppMenuRowVisible(browser(), /*expected_visible=*/true));
+  ASSERT_EQ(2u, CreateModel()->GetItemCount());
+
+  test_sync_service()->GetUserSettings()->SetIsUsingExplicitPassphrase(true);
+  test_sync_service()->GetUserSettings()->SetPassphraseRequired("passphrase");
+  ASSERT_TRUE(test_sync_service()->GetUserSettings()->IsPassphraseRequired());
+  EXPECT_EQ(remote_tabs_menu_util::OtherDeviceTabsMenuState::kHidden,
+            remote_tabs_menu_util::GetOtherDeviceTabsMenuState(
+                browser()->GetProfile()));
+  EXPECT_TRUE(VerifyAppMenuRowVisible(browser(), /*expected_visible=*/false));
+  EXPECT_EQ(0u, CreateModel()->GetItemCount());
+
+  ASSERT_TRUE(test_sync_service()->GetUserSettings()->SetDecryptionPassphrase(
+      "passphrase"));
+  EXPECT_EQ(remote_tabs_menu_util::OtherDeviceTabsMenuState::kShowingTabs,
+            remote_tabs_menu_util::GetOtherDeviceTabsMenuState(
+                browser()->GetProfile()));
   EXPECT_TRUE(VerifyAppMenuRowVisible(browser(), /*expected_visible=*/true));
   EXPECT_EQ(2u, CreateModel()->GetItemCount());
 }

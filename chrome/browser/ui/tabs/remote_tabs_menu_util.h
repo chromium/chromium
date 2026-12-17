@@ -44,11 +44,8 @@ enum class OtherDeviceTabsMenuState {
 };
 
 // Returns the state of the "Other device tabs" app menu entry for `profile`.
-// Returns `kHidden` when the feature is disabled, `profile` is null or
-// off-the-record, browser history saving is disabled, the user is signed out,
-// web-only signed in, in sign-in pending state, or sync-paused, sync / tabs /
-// history sync is unavailable or disallowed by policy, or a syncing user has
-// tabs or history sync off.
+// Returns `kHidden` when `profile` is null or the entry cannot be shown (e.g.,
+// feature disabled, signed out, disallowed by policy, or passphrase required).
 OtherDeviceTabsMenuState GetOtherDeviceTabsMenuState(Profile* profile);
 
 // Returns true if the "Other device tabs" app menu entry should be shown for

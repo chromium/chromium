@@ -1454,4 +1454,109 @@ TEST_F(ActionAppMenuManagerTest,
   EXPECT_NE(rebuild_and_find(), nullptr);
 }
 
+TEST_F(ActionAppMenuManagerTest,
+       OtherDeviceTabsSubmenuHiddenWhenPassphraseRequired) {
+  base::test::ScopedFeatureList feature_list(syncer::kCrossDeviceTabsInAppMenu);
+  SignIn();
+  auto* sync_service = static_cast<syncer::TestSyncService*>(
+      SyncServiceFactory::GetForProfile(profile_.get()));
+  ASSERT_NE(sync_service, nullptr);
+
+  ActionAppMenuManager menu_manager(&mock_window_interface_,
+                                    &mock_drag_and_drop_host_);
+  actions::ActionItem* root = menu_manager.GetAppMenuRoot();
+  ASSERT_NE(root, nullptr);
+
+  auto rebuild_and_find = [&]() {
+    root->ResetActionList();
+    menu_manager.CreateMenuHierarchy();
+    actions::ActionItem* your_chrome_section = GetYourChromeSection(root);
+    EXPECT_NE(your_chrome_section, nullptr);
+    return FindBaseAction(your_chrome_section, kActionOtherDeviceTabsSubmenu);
+  };
+
+  EXPECT_NE(rebuild_and_find(), nullptr);
+
+  sync_service->GetUserSettings()->SetIsUsingExplicitPassphrase(true);
+  sync_service->GetUserSettings()->SetPassphraseRequired("passphrase");
+  ASSERT_TRUE(sync_service->GetUserSettings()->IsPassphraseRequired());
+  EXPECT_EQ(rebuild_and_find(), nullptr);
+
+  ASSERT_TRUE(
+      sync_service->GetUserSettings()->SetDecryptionPassphrase("passphrase"));
+  EXPECT_NE(rebuild_and_find(), nullptr);
+}
+
+TEST_F(ActionAppMenuManagerTest,
+       OtherDeviceTabsSubmenuHiddenWhenPassphraseRequiredAndHistorySyncOff) {
+  base::test::ScopedFeatureList feature_list(syncer::kCrossDeviceTabsInAppMenu);
+  SignIn();
+  auto* sync_service = static_cast<syncer::TestSyncService*>(
+      SyncServiceFactory::GetForProfile(profile_.get()));
+  ASSERT_NE(sync_service, nullptr);
+  sync_service->GetUserSettings()->SetSelectedType(
+      syncer::UserSelectableType::kTabs, false);
+  sync_service->GetUserSettings()->SetSelectedType(
+      syncer::UserSelectableType::kHistory, false);
+
+  ActionAppMenuManager menu_manager(&mock_window_interface_,
+                                    &mock_drag_and_drop_host_);
+  actions::ActionItem* root = menu_manager.GetAppMenuRoot();
+  ASSERT_NE(root, nullptr);
+
+  auto rebuild_and_find = [&]() {
+    root->ResetActionList();
+    menu_manager.CreateMenuHierarchy();
+    actions::ActionItem* your_chrome_section = GetYourChromeSection(root);
+    EXPECT_NE(your_chrome_section, nullptr);
+    return FindBaseAction(your_chrome_section, kActionOtherDeviceTabsSubmenu);
+  };
+
+  // Passphrase-required takes precedence over the history-sync-off state.
+  sync_service->GetUserSettings()->SetIsUsingExplicitPassphrase(true);
+  sync_service->GetUserSettings()->SetPassphraseRequired("passphrase");
+  ASSERT_TRUE(sync_service->GetUserSettings()->IsPassphraseRequired());
+  EXPECT_EQ(rebuild_and_find(), nullptr);
+
+  ASSERT_TRUE(
+      sync_service->GetUserSettings()->SetDecryptionPassphrase("passphrase"));
+  actions::BaseAction* other_device_tabs = rebuild_and_find();
+  ASSERT_NE(other_device_tabs, nullptr);
+  EXPECT_TRUE(other_device_tabs->GetActionItem()->GetVisible());
+}
+
+TEST_F(ActionAppMenuManagerTest,
+       OtherDeviceTabsSubmenuHiddenWhenSyncingUserHasPassphraseRequired) {
+  base::test::ScopedFeatureList feature_list(syncer::kCrossDeviceTabsInAppMenu);
+  SignIn(signin::ConsentLevel::kSync);
+  auto* sync_service = static_cast<syncer::TestSyncService*>(
+      SyncServiceFactory::GetForProfile(profile_.get()));
+  ASSERT_NE(sync_service, nullptr);
+  sync_service->SetSignedIn(signin::ConsentLevel::kSync);
+
+  ActionAppMenuManager menu_manager(&mock_window_interface_,
+                                    &mock_drag_and_drop_host_);
+  actions::ActionItem* root = menu_manager.GetAppMenuRoot();
+  ASSERT_NE(root, nullptr);
+
+  auto rebuild_and_find = [&]() {
+    root->ResetActionList();
+    menu_manager.CreateMenuHierarchy();
+    actions::ActionItem* your_chrome_section = GetYourChromeSection(root);
+    EXPECT_NE(your_chrome_section, nullptr);
+    return FindBaseAction(your_chrome_section, kActionOtherDeviceTabsSubmenu);
+  };
+
+  EXPECT_NE(rebuild_and_find(), nullptr);
+
+  sync_service->GetUserSettings()->SetIsUsingExplicitPassphrase(true);
+  sync_service->GetUserSettings()->SetPassphraseRequired("passphrase");
+  ASSERT_TRUE(sync_service->GetUserSettings()->IsPassphraseRequired());
+  EXPECT_EQ(rebuild_and_find(), nullptr);
+
+  ASSERT_TRUE(
+      sync_service->GetUserSettings()->SetDecryptionPassphrase("passphrase"));
+  EXPECT_NE(rebuild_and_find(), nullptr);
+}
+
 }  // namespace
