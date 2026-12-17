@@ -41,6 +41,8 @@ import org.robolectric.Robolectric;
 import org.robolectric.shadows.DragEventBuilder;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabHidingType;
 import org.chromium.chrome.browser.tab.TabObserver;
@@ -571,18 +573,27 @@ public class ForegroundTabHolderUnitTest {
     }
 
     @Test
+    @DisableFeatures(ChromeFeatureList.VIRTUAL_KEYBOARD_LIVE_HEIGHT_ONCE_SETTLED)
     public void testSetTab_otherTab_keepsVirtualKeyboardState() {
-        // Arrange: a holder whose virtual keyboard state has a mode that is not the default.
+        // Arrange: a holder whose virtual keyboard state has a stable height of 900.
         ForegroundTabHolder holder = createHolderWithTab();
         VirtualKeyboardState keyboardState = holder.getVirtualKeyboardState();
-        keyboardState.setMode(VirtualKeyboardMode.OVERLAYS_CONTENT);
+        VirtualKeyboardState.KeyboardStateProvider keyboardStateProvider =
+                mock(VirtualKeyboardState.KeyboardStateProvider.class);
+        keyboardState.clampWebContentsHeight(
+                VirtualKeyboardMode.RESIZES_VISUAL, 900, keyboardStateProvider);
 
         // Act: set another tab.
         holder.setTab(mOtherTab);
 
-        // Assert: the holder keeps the same state object, and the mode stays.
+        // Assert: the holder keeps the same state object, and the stable height stays. A height
+        // is still clamped to it while the keyboard is visible.
         assertSame(keyboardState, holder.getVirtualKeyboardState());
-        assertEquals(VirtualKeyboardMode.OVERLAYS_CONTENT, keyboardState.getMode());
+        when(keyboardStateProvider.isKeyboardVisible()).thenReturn(true);
+        assertEquals(
+                900,
+                keyboardState.clampWebContentsHeight(
+                        VirtualKeyboardMode.RESIZES_VISUAL, 950, keyboardStateProvider));
     }
 
     /** Returns the observer that the holder added to {@code tab}. */

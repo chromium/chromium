@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.compositor;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -42,90 +43,78 @@ public class VirtualKeyboardStateUnitTest {
     @Mock private VirtualKeyboardState.KeyboardStateProvider mKeyboardStateProvider;
 
     @Test
-    public void testNewState_hasDefaultMode() {
+    public void testNewState_isLastOverlayRectEmpty() {
         // Act: create a state.
         VirtualKeyboardState state = new VirtualKeyboardState();
 
-        // Assert: the mode is the default, which does not resize the WebContents. No overlay
-        // rect was sent yet, so the flag for an empty last overlay rect is set.
-        assertEquals(VirtualKeyboardMode.RESIZES_VISUAL, state.getMode());
-        assertTrue(state.isOutsetWebContentsMode());
+        // Assert: no overlay rect was sent yet, so the flag for an empty last overlay rect is
+        // set.
         assertTrue(state.isLastOverlayRectEmpty());
     }
 
     @Test
-    public void testSetMode_overlaysContent_isOutsetWebContentsMode() {
-        // Arrange: a state with the default mode.
-        VirtualKeyboardState state = new VirtualKeyboardState();
-
-        // Act: set OVERLAYS_CONTENT.
-        boolean changed = state.setMode(VirtualKeyboardMode.OVERLAYS_CONTENT);
-
-        // Assert: the mode changed, and it does not resize the WebContents either.
-        assertTrue(changed);
-        assertEquals(VirtualKeyboardMode.OVERLAYS_CONTENT, state.getMode());
-        assertTrue(state.isOutsetWebContentsMode());
+    public void testIsOutsetWebContentsMode() {
+        // Assert: the keyboard does not resize the WebContents in RESIZES_VISUAL mode, which is
+        // the default, and in OVERLAYS_CONTENT mode. It does in RESIZES_CONTENT mode.
+        assertTrue(
+                VirtualKeyboardState.isOutsetWebContentsMode(VirtualKeyboardMode.RESIZES_VISUAL));
+        assertTrue(
+                VirtualKeyboardState.isOutsetWebContentsMode(VirtualKeyboardMode.OVERLAYS_CONTENT));
+        assertFalse(
+                VirtualKeyboardState.isOutsetWebContentsMode(VirtualKeyboardMode.RESIZES_CONTENT));
     }
 
     @Test
-    public void testSetMode_resizesContent_isNotOutsetWebContentsMode() {
-        // Arrange: a state with the default mode.
+    public void testClampWebContentsHeight_outsetModes_useSameStableHeight() {
+        // Arrange: a state with a stable height of 900 that was recorded in RESIZES_VISUAL mode.
+        // The keyboard is visible.
         VirtualKeyboardState state = new VirtualKeyboardState();
-
-        // Act: set RESIZES_CONTENT.
-        boolean changed = state.setMode(VirtualKeyboardMode.RESIZES_CONTENT);
-
-        // Assert: the mode changed, and it resizes the WebContents.
-        assertTrue(changed);
-        assertEquals(VirtualKeyboardMode.RESIZES_CONTENT, state.getMode());
-        assertFalse(state.isOutsetWebContentsMode());
-    }
-
-    @Test
-    public void testSetMode_newMode_clearsStableHeight() {
-        // Arrange: a state with the default mode and a stable height of 900.
-        VirtualKeyboardState state = new VirtualKeyboardState();
-        clampWebContentsHeight(state, 900);
-
-        // Act: set another mode that does not resize the WebContents.
-        state.setMode(VirtualKeyboardMode.OVERLAYS_CONTENT);
-
-        // Assert: the stable height is cleared. A height is not clamped to it while the keyboard
-        // is visible.
+        clampWebContentsHeight(state, VirtualKeyboardMode.RESIZES_VISUAL, 900);
         when(mKeyboardStateProvider.isKeyboardVisible()).thenReturn(true);
-        assertEquals(950, clampWebContentsHeight(state, 950));
+
+        // Act: clamp another height in OVERLAYS_CONTENT mode.
+        int height = clampWebContentsHeight(state, VirtualKeyboardMode.OVERLAYS_CONTENT, 950);
+
+        // Assert: the stable height is returned. The state does not clear it for another mode.
+        // The caller has to do that.
+        assertEquals(900, height);
     }
 
     @Test
-    public void testSetMode_sameMode_keepsStableHeight() {
-        // Arrange: a state with the default mode and a stable height of 900.
+    public void testClampWebContentsHeight_resizesContentAfterOutsetMode_notCleared_asserts() {
+        // Arrange: a state with a stable height that was recorded in RESIZES_VISUAL mode.
         VirtualKeyboardState state = new VirtualKeyboardState();
-        clampWebContentsHeight(state, 900);
+        clampWebContentsHeight(state, VirtualKeyboardMode.RESIZES_VISUAL, 900);
 
-        // Act: set the mode that the state already has.
-        boolean changed = state.setMode(VirtualKeyboardMode.RESIZES_VISUAL);
-
-        // Assert: nothing changed. A height is still clamped to the stable height while the
-        // keyboard is visible.
-        assertFalse(changed);
-        when(mKeyboardStateProvider.isKeyboardVisible()).thenReturn(true);
-        assertEquals(900, clampWebContentsHeight(state, 950));
+        // Act and Assert: clamping in RESIZES_CONTENT mode fails. The stable height is not for
+        // this mode, and the caller did not clear it.
+        assertThrows(
+                AssertionError.class,
+                () -> clampWebContentsHeight(state, VirtualKeyboardMode.RESIZES_CONTENT, 1000));
     }
 
     @Test
-    public void testSetMode_awayFromResizesContentAndBack_clearsClosedHeight() {
-        // Arrange: a state in RESIZES_CONTENT mode with a closed height of 900 and an open
-        // height of 500.
-        VirtualKeyboardState state = createResizesContentState(900, 500);
+    public void testClampWebContentsHeight_outsetModeAfterResizesContent_notCleared_asserts() {
+        // Arrange: a state with a stable height that was recorded in RESIZES_CONTENT mode.
+        VirtualKeyboardState state = new VirtualKeyboardState();
+        clampWebContentsHeight(state, VirtualKeyboardMode.RESIZES_CONTENT, 900);
 
-        // Act: set another mode, then set RESIZES_CONTENT again.
-        state.setMode(VirtualKeyboardMode.RESIZES_VISUAL);
-        state.setMode(VirtualKeyboardMode.RESIZES_CONTENT);
+        // Act and Assert: clamping in RESIZES_VISUAL mode fails. The stable height is not for
+        // this mode, and the caller did not clear it.
+        assertThrows(
+                AssertionError.class,
+                () -> clampWebContentsHeight(state, VirtualKeyboardMode.RESIZES_VISUAL, 1000));
+    }
 
-        // Assert: a taller height is not clamped to the closed height while the keyboard is
-        // visible.
-        when(mKeyboardStateProvider.isKeyboardVisible()).thenReturn(true);
-        assertEquals(1000, clampWebContentsHeight(state, 1000));
+    @Test
+    public void testClampWebContentsHeight_unsetMode_asserts() {
+        // Arrange: a new state.
+        VirtualKeyboardState state = new VirtualKeyboardState();
+
+        // Act and Assert: clamping in UNSET mode fails. The caller has to pass the mode in use.
+        assertThrows(
+                AssertionError.class,
+                () -> clampWebContentsHeight(state, VirtualKeyboardMode.UNSET, 900));
     }
 
     @Test
@@ -143,24 +132,23 @@ public class VirtualKeyboardStateUnitTest {
     }
 
     @Test
-    public void testOnTabChanged_keepsModeAndStableHeight() {
-        // Arrange: a state with a mode that is not the default and a stable height of 900.
+    public void testOnTabChanged_keepsStableHeight() {
+        // Arrange: a state with a stable height of 900.
         VirtualKeyboardState state = new VirtualKeyboardState();
-        state.setMode(VirtualKeyboardMode.OVERLAYS_CONTENT);
         clampWebContentsHeight(state, 900);
 
         // Act: the foreground tab changes.
         state.onTabChanged();
 
-        // Assert: the mode and the stable height stay.
-        assertEquals(VirtualKeyboardMode.OVERLAYS_CONTENT, state.getMode());
+        // Assert: the stable height stays. A height is still clamped to it while the keyboard
+        // is visible.
         when(mKeyboardStateProvider.isKeyboardVisible()).thenReturn(true);
         assertEquals(900, clampWebContentsHeight(state, 950));
     }
 
     @Test
     public void testOnTabChanged_resizesContent_keepsClosedAndOpenHeight() {
-        // Arrange: a state in RESIZES_CONTENT mode with a closed height of 900 and an open
+        // Arrange: RESIZES_CONTENT mode. The state has a closed height of 900 and an open
         // height of 500.
         VirtualKeyboardState state = createResizesContentState(900, 500);
 
@@ -170,14 +158,14 @@ public class VirtualKeyboardStateUnitTest {
         // Assert: both heights stay. They still clamp a taller height while the keyboard is
         // visible, and a smaller height while it is hidden.
         when(mKeyboardStateProvider.isKeyboardVisible()).thenReturn(true);
-        assertEquals(900, clampWebContentsHeight(state, 1000));
+        assertEquals(900, clampWebContentsHeight(state, VirtualKeyboardMode.RESIZES_CONTENT, 1000));
         when(mKeyboardStateProvider.isKeyboardVisible()).thenReturn(false);
-        assertEquals(500, clampWebContentsHeight(state, 400));
+        assertEquals(500, clampWebContentsHeight(state, VirtualKeyboardMode.RESIZES_CONTENT, 400));
     }
 
     @Test
     public void testOnViewportSizeChanged_notKeyboardTransition_clearsClosedHeight() {
-        // Arrange: a state in RESIZES_CONTENT mode with a closed height of 900 and an open
+        // Arrange: RESIZES_CONTENT mode. The state has a closed height of 900 and an open
         // height of 500.
         VirtualKeyboardState state = createResizesContentState(900, 500);
 
@@ -187,12 +175,13 @@ public class VirtualKeyboardStateUnitTest {
         // Assert: a taller height is not clamped to the closed height while the keyboard is
         // visible.
         when(mKeyboardStateProvider.isKeyboardVisible()).thenReturn(true);
-        assertEquals(1000, clampWebContentsHeight(state, 1000));
+        assertEquals(
+                1000, clampWebContentsHeight(state, VirtualKeyboardMode.RESIZES_CONTENT, 1000));
     }
 
     @Test
     public void testOnViewportSizeChanged_notKeyboardTransition_clearsOpenHeight() {
-        // Arrange: a state in RESIZES_CONTENT mode with a closed height of 900 and an open
+        // Arrange: RESIZES_CONTENT mode. The state has a closed height of 900 and an open
         // height of 500.
         VirtualKeyboardState state = createResizesContentState(900, 500);
 
@@ -201,12 +190,12 @@ public class VirtualKeyboardStateUnitTest {
 
         // Assert: a smaller height is not clamped to the open height while the keyboard is
         // hidden.
-        assertEquals(400, clampWebContentsHeight(state, 400));
+        assertEquals(400, clampWebContentsHeight(state, VirtualKeyboardMode.RESIZES_CONTENT, 400));
     }
 
     @Test
     public void testOnViewportSizeChanged_keyboardTransition_keepsClosedAndOpenHeight() {
-        // Arrange: a state in RESIZES_CONTENT mode with a closed height of 900 and an open
+        // Arrange: RESIZES_CONTENT mode. The state has a closed height of 900 and an open
         // height of 500.
         VirtualKeyboardState state = createResizesContentState(900, 500);
 
@@ -216,14 +205,14 @@ public class VirtualKeyboardStateUnitTest {
         // Assert: both heights stay. They still clamp a taller height while the keyboard is
         // visible, and a smaller height while it is hidden.
         when(mKeyboardStateProvider.isKeyboardVisible()).thenReturn(true);
-        assertEquals(900, clampWebContentsHeight(state, 1000));
+        assertEquals(900, clampWebContentsHeight(state, VirtualKeyboardMode.RESIZES_CONTENT, 1000));
         when(mKeyboardStateProvider.isKeyboardVisible()).thenReturn(false);
-        assertEquals(500, clampWebContentsHeight(state, 400));
+        assertEquals(500, clampWebContentsHeight(state, VirtualKeyboardMode.RESIZES_CONTENT, 400));
     }
 
     @Test
     public void testOnViewportSizeChanged_notKeyboardTransition_keepsStableHeightOfOutsetMode() {
-        // Arrange: a state with the default mode and a stable height of 900.
+        // Arrange: a state with a stable height of 900, recorded in the default mode.
         VirtualKeyboardState state = new VirtualKeyboardState();
         clampWebContentsHeight(state, 900);
 
@@ -237,7 +226,7 @@ public class VirtualKeyboardStateUnitTest {
 
     @Test
     public void testClearStableWebContentsHeights_clearsStableHeightOfOutsetMode() {
-        // Arrange: a state with the default mode and a stable height of 900.
+        // Arrange: a state with a stable height of 900, recorded in the default mode.
         VirtualKeyboardState state = new VirtualKeyboardState();
         clampWebContentsHeight(state, 900);
 
@@ -251,7 +240,7 @@ public class VirtualKeyboardStateUnitTest {
 
     @Test
     public void testClearStableWebContentsHeights_resizesContent_clearsClosedHeight() {
-        // Arrange: a state in RESIZES_CONTENT mode with a closed height of 900 and an open
+        // Arrange: RESIZES_CONTENT mode. The state has a closed height of 900 and an open
         // height of 500.
         VirtualKeyboardState state = createResizesContentState(900, 500);
 
@@ -261,7 +250,58 @@ public class VirtualKeyboardStateUnitTest {
         // Assert: a taller height is not clamped to the closed height while the keyboard is
         // visible.
         when(mKeyboardStateProvider.isKeyboardVisible()).thenReturn(true);
-        assertEquals(1000, clampWebContentsHeight(state, 1000));
+        assertEquals(
+                1000, clampWebContentsHeight(state, VirtualKeyboardMode.RESIZES_CONTENT, 1000));
+    }
+
+    @Test
+    public void testClearStableWebContentsHeights_afterOutsetMode_resizesContentStartsEmpty() {
+        // Arrange: a state with a stable height of 900 that was recorded in RESIZES_VISUAL mode.
+        VirtualKeyboardState state = new VirtualKeyboardState();
+        clampWebContentsHeight(state, VirtualKeyboardMode.RESIZES_VISUAL, 900);
+
+        // Act: clear the stable heights, as the caller does when the mode changes. Then the
+        // keyboard shows, and a taller height is clamped in RESIZES_CONTENT mode.
+        state.clearStableWebContentsHeights();
+        when(mKeyboardStateProvider.isKeyboardVisible()).thenReturn(true);
+        int height = clampWebContentsHeight(state, VirtualKeyboardMode.RESIZES_CONTENT, 1000);
+
+        // Assert: the height is returned as it is. RESIZES_CONTENT mode has no stable height
+        // yet.
+        assertEquals(1000, height);
+    }
+
+    @Test
+    public void testClearStableWebContentsHeights_afterResizesContent_outsetModeStartsEmpty() {
+        // Arrange: a state with a closed height of 900 and an open height of 500 that were
+        // recorded in RESIZES_CONTENT mode.
+        VirtualKeyboardState state = createResizesContentState(900, 500);
+
+        // Act: clear the stable heights, as the caller does when the mode changes. Then the
+        // keyboard shows, and a taller height is clamped in RESIZES_VISUAL mode.
+        state.clearStableWebContentsHeights();
+        when(mKeyboardStateProvider.isKeyboardVisible()).thenReturn(true);
+        int height = clampWebContentsHeight(state, VirtualKeyboardMode.RESIZES_VISUAL, 1000);
+
+        // Assert: the height is returned as it is. The modes that do not resize the WebContents
+        // have no stable height yet.
+        assertEquals(1000, height);
+    }
+
+    @Test
+    public void testOnViewportSizeChanged_newState_recordsStableHeightAfterwards() {
+        // Arrange: a new state. It has no stable heights yet.
+        VirtualKeyboardState state = new VirtualKeyboardState();
+
+        // Act: the viewport size changes, and the keyboard is not the reason. Then a height of
+        // 900 is clamped in the default mode.
+        state.onViewportSizeChanged(/* isKeyboardTransition= */ false);
+        clampWebContentsHeight(state, 900);
+
+        // Assert: 900 is the stable height. A height is clamped to it while the keyboard is
+        // visible.
+        when(mKeyboardStateProvider.isKeyboardVisible()).thenReturn(true);
+        assertEquals(900, clampWebContentsHeight(state, 950));
     }
 
     // Tests of clampWebContentsHeight() in the modes in which the keyboard does not resize the
@@ -270,7 +310,7 @@ public class VirtualKeyboardStateUnitTest {
 
     @Test
     public void testClampWebContentsHeight_keyboardSettled_returnsHeight() {
-        // Arrange: a state with the default mode. The keyboard is hidden and its inset is
+        // Arrange: the default mode. The keyboard is hidden and its inset is
         // settled.
         VirtualKeyboardState state = new VirtualKeyboardState();
 
@@ -361,15 +401,14 @@ public class VirtualKeyboardStateUnitTest {
 
     @Test
     public void testClampWebContentsHeight_overlaysContent_keyboardVisible_returnsStableHeight() {
-        // Arrange: a state in OVERLAYS_CONTENT mode with a stable height of 900. The keyboard is
+        // Arrange: OVERLAYS_CONTENT mode. The state has a stable height of 900. The keyboard is
         // visible.
         VirtualKeyboardState state = new VirtualKeyboardState();
-        state.setMode(VirtualKeyboardMode.OVERLAYS_CONTENT);
-        clampWebContentsHeight(state, 900);
+        clampWebContentsHeight(state, VirtualKeyboardMode.OVERLAYS_CONTENT, 900);
         when(mKeyboardStateProvider.isKeyboardVisible()).thenReturn(true);
 
         // Act: clamp another height.
-        int height = clampWebContentsHeight(state, 950);
+        int height = clampWebContentsHeight(state, VirtualKeyboardMode.OVERLAYS_CONTENT, 950);
 
         // Assert: the stable height is returned.
         assertEquals(900, height);
@@ -448,15 +487,14 @@ public class VirtualKeyboardStateUnitTest {
 
     @Test
     public void testClampWebContentsHeight_resizesContent_keyboardVisible_clampsToClosedHeight() {
-        // Arrange: a state in RESIZES_CONTENT mode. A height of 900 was clamped while the
+        // Arrange: RESIZES_CONTENT mode. A height of 900 was clamped while the
         // keyboard was hidden, so it is the closed height. The keyboard is visible now.
         VirtualKeyboardState state = new VirtualKeyboardState();
-        state.setMode(VirtualKeyboardMode.RESIZES_CONTENT);
-        clampWebContentsHeight(state, 900);
+        clampWebContentsHeight(state, VirtualKeyboardMode.RESIZES_CONTENT, 900);
         when(mKeyboardStateProvider.isKeyboardVisible()).thenReturn(true);
 
         // Act: clamp a taller height.
-        int height = clampWebContentsHeight(state, 1000);
+        int height = clampWebContentsHeight(state, VirtualKeyboardMode.RESIZES_CONTENT, 1000);
 
         // Assert: the closed height is returned.
         assertEquals(900, height);
@@ -464,18 +502,19 @@ public class VirtualKeyboardStateUnitTest {
 
     @Test
     public void testClampWebContentsHeight_resizesContent_keyboardHidden_clampsToOpenHeight() {
-        // Arrange: a state in RESIZES_CONTENT mode with a closed height of 900. The keyboard is
+        // Arrange: RESIZES_CONTENT mode. The state has a closed height of 900. The keyboard is
         // visible.
         VirtualKeyboardState state = new VirtualKeyboardState();
-        state.setMode(VirtualKeyboardMode.RESIZES_CONTENT);
-        clampWebContentsHeight(state, 900);
+        clampWebContentsHeight(state, VirtualKeyboardMode.RESIZES_CONTENT, 900);
         when(mKeyboardStateProvider.isKeyboardVisible()).thenReturn(true);
 
         // Act: clamp a smaller height. Then the keyboard hides, and an even smaller height is
         // clamped.
-        int heightWithKeyboard = clampWebContentsHeight(state, 500);
+        int heightWithKeyboard =
+                clampWebContentsHeight(state, VirtualKeyboardMode.RESIZES_CONTENT, 500);
         when(mKeyboardStateProvider.isKeyboardVisible()).thenReturn(false);
-        int heightWithoutKeyboard = clampWebContentsHeight(state, 400);
+        int heightWithoutKeyboard =
+                clampWebContentsHeight(state, VirtualKeyboardMode.RESIZES_CONTENT, 400);
 
         // Assert: the height with the keyboard is returned as it is. It became the open height,
         // so it is returned after the keyboard hid.
@@ -485,17 +524,16 @@ public class VirtualKeyboardStateUnitTest {
 
     @Test
     public void testClampWebContentsHeight_resizesContent_aboveClosedHeight_isNotOpenHeight() {
-        // Arrange: a state in RESIZES_CONTENT mode with a closed height of 900. While the
+        // Arrange: RESIZES_CONTENT mode. The state has a closed height of 900. While the
         // keyboard was visible, a taller height was clamped to the closed height.
         VirtualKeyboardState state = new VirtualKeyboardState();
-        state.setMode(VirtualKeyboardMode.RESIZES_CONTENT);
-        clampWebContentsHeight(state, 900);
+        clampWebContentsHeight(state, VirtualKeyboardMode.RESIZES_CONTENT, 900);
         when(mKeyboardStateProvider.isKeyboardVisible()).thenReturn(true);
-        assertEquals(900, clampWebContentsHeight(state, 1000));
+        assertEquals(900, clampWebContentsHeight(state, VirtualKeyboardMode.RESIZES_CONTENT, 1000));
 
         // Act: the keyboard hides. Clamp a height that is less than the closed height.
         when(mKeyboardStateProvider.isKeyboardVisible()).thenReturn(false);
-        int height = clampWebContentsHeight(state, 850);
+        int height = clampWebContentsHeight(state, VirtualKeyboardMode.RESIZES_CONTENT, 850);
 
         // Assert: the height is returned as it is. The clamped height did not become the open
         // height, which would be a lower limit now.
@@ -504,15 +542,15 @@ public class VirtualKeyboardStateUnitTest {
 
     @Test
     public void testClampWebContentsHeight_resizesContent_belowOpenHeight_isNotClosedHeight() {
-        // Arrange: a state in RESIZES_CONTENT mode with a closed height of 900 and an open
+        // Arrange: RESIZES_CONTENT mode. The state has a closed height of 900 and an open
         // height of 500. While the keyboard was hidden, a smaller height was clamped to the open
         // height.
         VirtualKeyboardState state = createResizesContentState(900, 500);
-        assertEquals(500, clampWebContentsHeight(state, 400));
+        assertEquals(500, clampWebContentsHeight(state, VirtualKeyboardMode.RESIZES_CONTENT, 400));
 
         // Act: the keyboard shows. Clamp a height between the open and the closed height.
         when(mKeyboardStateProvider.isKeyboardVisible()).thenReturn(true);
-        int height = clampWebContentsHeight(state, 700);
+        int height = clampWebContentsHeight(state, VirtualKeyboardMode.RESIZES_CONTENT, 700);
 
         // Assert: the height is returned as it is. The clamped height did not become the closed
         // height, which would be an upper limit now.
@@ -522,13 +560,12 @@ public class VirtualKeyboardStateUnitTest {
     @Test
     @DisableFeatures(ChromeFeatureList.VIRTUAL_KEYBOARD_RESIZES_CONTENT_TRANSIENT_OVERSHOOT_FIX)
     public void testClampWebContentsHeight_resizesContent_overshootFixDisabled_returnsHeight() {
-        // Arrange: a state in RESIZES_CONTENT mode. A height of 900 was clamped.
+        // Arrange: RESIZES_CONTENT mode. A height of 900 was clamped.
         VirtualKeyboardState state = new VirtualKeyboardState();
-        state.setMode(VirtualKeyboardMode.RESIZES_CONTENT);
-        clampWebContentsHeight(state, 900);
+        clampWebContentsHeight(state, VirtualKeyboardMode.RESIZES_CONTENT, 900);
 
         // Act: clamp a taller height.
-        int height = clampWebContentsHeight(state, 1000);
+        int height = clampWebContentsHeight(state, VirtualKeyboardMode.RESIZES_CONTENT, 1000);
 
         // Assert: with the fix disabled, the height is returned as it is without consulting the
         // keyboard state.
@@ -536,22 +573,34 @@ public class VirtualKeyboardStateUnitTest {
         verifyNoInteractions(mKeyboardStateProvider);
     }
 
-    /** Clamps {@code webContentsHeight} with the keyboard state of the mock provider. */
+    /**
+     * Clamps {@code webContentsHeight} in RESIZES_VISUAL mode, which is the default mode, with the
+     * keyboard state of the mock provider.
+     */
     private int clampWebContentsHeight(VirtualKeyboardState state, int webContentsHeight) {
-        return state.clampWebContentsHeight(webContentsHeight, mKeyboardStateProvider);
+        return clampWebContentsHeight(state, VirtualKeyboardMode.RESIZES_VISUAL, webContentsHeight);
     }
 
     /**
-     * Returns a state in RESIZES_CONTENT mode with {@code closedHeight} as the stable height for
-     * the closed keyboard and {@code openHeight} as the stable height for the open keyboard. Leaves
-     * the keyboard hidden.
+     * Clamps {@code webContentsHeight} in {@code mode} with the keyboard state of the mock
+     * provider.
+     */
+    private int clampWebContentsHeight(
+            VirtualKeyboardState state,
+            @VirtualKeyboardMode.EnumType int mode,
+            int webContentsHeight) {
+        return state.clampWebContentsHeight(mode, webContentsHeight, mKeyboardStateProvider);
+    }
+
+    /**
+     * Returns a state with the stable heights of RESIZES_CONTENT mode: {@code closedHeight} for the
+     * closed keyboard and {@code openHeight} for the open keyboard. Leaves the keyboard hidden.
      */
     private VirtualKeyboardState createResizesContentState(int closedHeight, int openHeight) {
         VirtualKeyboardState state = new VirtualKeyboardState();
-        state.setMode(VirtualKeyboardMode.RESIZES_CONTENT);
-        clampWebContentsHeight(state, closedHeight);
+        clampWebContentsHeight(state, VirtualKeyboardMode.RESIZES_CONTENT, closedHeight);
         when(mKeyboardStateProvider.isKeyboardVisible()).thenReturn(true);
-        clampWebContentsHeight(state, openHeight);
+        clampWebContentsHeight(state, VirtualKeyboardMode.RESIZES_CONTENT, openHeight);
         when(mKeyboardStateProvider.isKeyboardVisible()).thenReturn(false);
         return state;
     }

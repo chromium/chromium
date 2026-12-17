@@ -3144,6 +3144,97 @@ public class CompositorViewHolderUnitTest {
     }
 
     @Test
+    @DisableFeatures(ChromeFeatureList.VIRTUAL_KEYBOARD_LIVE_HEIGHT_ONCE_SETTLED)
+    public void testUpdateVirtualKeyboardMode_newMode_clearsStableHeights() {
+        // Arrange: the keyboard resizes only the visual viewport. Size the WebContents while the
+        // keyboard is hidden, so that this height is the stable height. Then the keyboard shows.
+        mCompositorViewHolder.updateVirtualKeyboardMode(VirtualKeyboardMode.RESIZES_VISUAL);
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(false);
+        mCompositorViewHolder.setWidthForTesting(VIEWPORT_WIDTH);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(true);
+        clearInvocations(mWebContents);
+
+        // Act: the mode changes to another mode in which the keyboard does not resize the
+        // WebContents. Then the view is taller for a moment.
+        mCompositorViewHolder.updateVirtualKeyboardMode(VirtualKeyboardMode.OVERLAYS_CONTENT);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT + 100);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+
+        // Assert: the WebContents gets the taller height. The stable height from the old mode
+        // does not clamp it.
+        verify(mWebContents).setSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT + 100);
+        verify(mWebContents, never()).setSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT);
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.VIRTUAL_KEYBOARD_LIVE_HEIGHT_ONCE_SETTLED)
+    public void testUpdateVirtualKeyboardMode_sameMode_keepsStableHeights() {
+        // Arrange: the keyboard resizes only the visual viewport. Size the WebContents while the
+        // keyboard is hidden, so that this height is the stable height. Then the keyboard shows.
+        mCompositorViewHolder.updateVirtualKeyboardMode(VirtualKeyboardMode.RESIZES_VISUAL);
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(false);
+        mCompositorViewHolder.setWidthForTesting(VIEWPORT_WIDTH);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(true);
+        clearInvocations(mWebContents);
+
+        // Act: the mode is set to the mode that is already in use. Then the view is taller for
+        // a moment.
+        mCompositorViewHolder.updateVirtualKeyboardMode(VirtualKeyboardMode.RESIZES_VISUAL);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT + 100);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+
+        // Assert: the stable height still clamps the taller height.
+        verify(mWebContents).setSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT);
+        verify(mWebContents, never()).setSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT + 100);
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.VIRTUAL_KEYBOARD_LIVE_HEIGHT_ONCE_SETTLED)
+    public void testUpdateVirtualKeyboardMode_newMode_clearsStableHeightsOfSecondHolder() {
+        // Arrange: the virtual keyboard state of the second ForegroundTabHolder has a stable
+        // height of 900.
+        VirtualKeyboardState secondState =
+                mCompositorViewHolder.mForegroundTabHolders[1].getVirtualKeyboardState();
+        VirtualKeyboardState.KeyboardStateProvider keyboardStateProvider =
+                mock(VirtualKeyboardState.KeyboardStateProvider.class);
+        secondState.clampWebContentsHeight(
+                VirtualKeyboardMode.RESIZES_VISUAL, 900, keyboardStateProvider);
+
+        // Act: the mode changes.
+        mCompositorViewHolder.updateVirtualKeyboardMode(VirtualKeyboardMode.OVERLAYS_CONTENT);
+
+        // Assert: the stable height is cleared. A height is not clamped to it while the keyboard
+        // is visible.
+        when(keyboardStateProvider.isKeyboardVisible()).thenReturn(true);
+        assertEquals(
+                950,
+                secondState.clampWebContentsHeight(
+                        VirtualKeyboardMode.OVERLAYS_CONTENT, 950, keyboardStateProvider));
+    }
+
+    @Test
+    public void testSetApplicationViewportInsetSupplier_tellsTrackerTheVirtualKeyboardMode() {
+        // Arrange: a CompositorViewHolder that has no inset tracker yet. Its virtual keyboard
+        // mode is not the default.
+        CompositorViewHolder compositorViewHolder = new TestCompositorViewHolder(mContext);
+        compositorViewHolder.updateVirtualKeyboardMode(VirtualKeyboardMode.RESIZES_CONTENT);
+        ApplicationViewportInsetTracker insetTracker =
+                ApplicationViewportInsetTracker.createForTests();
+        assertFalse(insetTracker.insetsAffectWebContentsSize());
+
+        // Act: set the inset tracker.
+        compositorViewHolder.setApplicationViewportInsetSupplier(insetTracker);
+
+        // Assert: the tracker got the mode. Only in RESIZES_CONTENT mode do its insets affect
+        // the WebContents size.
+        assertTrue(insetTracker.insetsAffectWebContentsSize());
+    }
+
+    @Test
     public void testSwitchTab_afterKeyboardGeometryChange_incomingTabGetsNoKeyboardHidden() {
         // Arrange: show the current tab. Its page asked for the keyboard to overlay content. The
         // keyboard shows, so the page is told the keyboard geometry. Add another tab whose page

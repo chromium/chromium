@@ -306,6 +306,17 @@ public class CompositorViewHolder extends FrameLayout
                 }
             };
 
+    /**
+     * The virtual keyboard mode in use for this window. The page of the visible tab sets it. By
+     * default, the virtual keyboard only resizes the visual viewport. Web content can use APIs that
+     * can change this to cause the WebContents to be resized.
+     *
+     * <p>The mode is kept once for the window, not in each {@link ForegroundTabHolder}: the window
+     * has one virtual keyboard, and its insets are computed for one mode.
+     */
+    @VirtualKeyboardMode.EnumType
+    private int mVirtualKeyboardMode = VirtualKeyboardMode.RESIZES_VISUAL;
+
     private @Nullable OnscreenContentProvider mOnscreenContentProvider;
 
     private final Set<Runnable> mOnCompositorLayoutCallbacks = new HashSet<>();
@@ -724,7 +735,7 @@ public class CompositorViewHolder extends FrameLayout
     public void setApplicationViewportInsetSupplier(ApplicationViewportInsetTracker supplier) {
         assert mApplicationBottomInsetSupplier == null;
         mApplicationBottomInsetSupplier = supplier;
-        mApplicationBottomInsetSupplier.setVirtualKeyboardMode(getVirtualKeyboardState().getMode());
+        mApplicationBottomInsetSupplier.setVirtualKeyboardMode(mVirtualKeyboardMode);
 
         int initialWebContentsInset =
                 mApplicationBottomInsetSupplier.getInsets().webContentsHeightInset;
@@ -751,18 +762,18 @@ public class CompositorViewHolder extends FrameLayout
     }
 
     /**
-     * Returns the virtual keyboard state that this view uses. It is the state that the first of
-     * {@link #mForegroundTabHolders} keeps for its tab.
+     * Returns the virtual keyboard state that the first of {@link #mForegroundTabHolders} keeps for
+     * its tab. The virtual keyboard mode is not part of it, see {@link #mVirtualKeyboardMode}.
      */
-    // TODO(crbug.com/590252660): When Split View shows two tabs, use the state of the
-    // ForegroundTabHolder that shows the current tab.
+    // TODO(crbug.com/590252154): Each ForegroundTabHolder has its own state. Use the state of the
+    // ForegroundTabHolder that shows the tab in question.
     private VirtualKeyboardState getVirtualKeyboardState() {
         return getFirstForegroundTabHolder().getVirtualKeyboardState();
     }
 
     private void updateDeferredWebContentsHeightInset(int newWebContentsHeightInset) {
         if (!ChromeFeatureList.sVirtualKeyboardTransientInnerHeightFix.isEnabled()
-                || !getVirtualKeyboardState().isOutsetWebContentsMode()) {
+                || !VirtualKeyboardState.isOutsetWebContentsMode(mVirtualKeyboardMode)) {
             mAppliedWebContentsHeightInset = newWebContentsHeightInset;
             mDeferredWebContentsHeightInsetUpdate = null;
             return;
@@ -820,7 +831,7 @@ public class CompositorViewHolder extends FrameLayout
 
     private void onKeyboardAnimationEnded() {
         if (!isLiveHeightOnceSettledEnabled()
-                || !getVirtualKeyboardState().isOutsetWebContentsMode()) {
+                || !VirtualKeyboardState.isOutsetWebContentsMode(mVirtualKeyboardMode)) {
             return;
         }
 
@@ -845,8 +856,7 @@ public class CompositorViewHolder extends FrameLayout
             if (mApplicationBottomInsetSupplier.insetsAffectWebContentsSize()) {
                 tryUpdateControlsAndWebContentsSizing();
             } else if (BaseFeatureList.sVirtualKeyboardGeometryAndInsetFixes.isEnabled()
-                    && getVirtualKeyboardState().getMode()
-                            == VirtualKeyboardMode.OVERLAYS_CONTENT) {
+                    && mVirtualKeyboardMode == VirtualKeyboardMode.OVERLAYS_CONTENT) {
                 // TODO(crbug.com/590252660): Tell every foreground tab.
                 WebContents webContents = getFirstForegroundTabHolder().getWebContents();
                 if (webContents != null) {
@@ -1409,7 +1419,10 @@ public class CompositorViewHolder extends FrameLayout
         if (mApplicationBottomInsetSupplier != null) {
             webContentsHeight =
                     getVirtualKeyboardState()
-                            .clampWebContentsHeight(webContentsHeight, mKeyboardStateProvider);
+                            .clampWebContentsHeight(
+                                    mVirtualKeyboardMode,
+                                    webContentsHeight,
+                                    mKeyboardStateProvider);
         }
 
         if (isAttachedToWindow(view)) {
@@ -1418,7 +1431,7 @@ public class CompositorViewHolder extends FrameLayout
             // Dispatch the geometrychange JavaScript event to the page.
             // TODO(bokan): This doesn't belong in updateWebContentsSize. Ideally the content/ layer
             // would listen to changes in keyboard state and dispatch this event itself.
-            if (getVirtualKeyboardState().getMode() == VirtualKeyboardMode.OVERLAYS_CONTENT) {
+            if (mVirtualKeyboardMode == VirtualKeyboardMode.OVERLAYS_CONTENT) {
                 int geometryChangeWidth =
                         BaseFeatureList.sVirtualKeyboardGeometryAndInsetFixes.isEnabled()
                                 ? webContentsWidth
@@ -1462,7 +1475,7 @@ public class CompositorViewHolder extends FrameLayout
      */
     private void notifyVirtualKeyboardOverlayGeometryChangeEvent(
             int viewportWidth, int viewportHeight, WebContents webContents) {
-        assert getVirtualKeyboardState().getMode() == VirtualKeyboardMode.OVERLAYS_CONTENT;
+        assert mVirtualKeyboardMode == VirtualKeyboardMode.OVERLAYS_CONTENT;
 
         int keyboardHeight =
                 KeyboardVisibilityDelegate.getInstance()
@@ -2385,14 +2398,19 @@ public class CompositorViewHolder extends FrameLayout
     void updateVirtualKeyboardMode(@VirtualKeyboardMode.EnumType int newMode) {
         // UNSET means the author hasn't explicitly set a preference but the mode should have been
         // set to the default in that case.
-        assert getVirtualKeyboardState().getMode() != VirtualKeyboardMode.UNSET;
+        assert mVirtualKeyboardMode != VirtualKeyboardMode.UNSET;
 
         if (newMode == VirtualKeyboardMode.UNSET) {
             newMode = defaultVirtualKeyboardMode();
         }
 
-        // This also clears the stable WebContents heights if the mode changes.
-        if (!getVirtualKeyboardState().setMode(newMode)) return;
+        if (mVirtualKeyboardMode == newMode) return;
+        mVirtualKeyboardMode = newMode;
+
+        // The stable WebContents heights were recorded in the old mode.
+        for (ForegroundTabHolder holder : mForegroundTabHolders) {
+            holder.getVirtualKeyboardState().clearStableWebContentsHeights();
+        }
 
         if (mApplicationBottomInsetSupplier != null) {
             mApplicationBottomInsetSupplier.setVirtualKeyboardMode(newMode);
@@ -2851,7 +2869,7 @@ public class CompositorViewHolder extends FrameLayout
 
     @VirtualKeyboardMode.EnumType
     public int getVirtualKeyboardModeForTesting() {
-        return getVirtualKeyboardState().getMode();
+        return mVirtualKeyboardMode;
     }
 
     /** Release any DragAndDropPermissions currently held. */

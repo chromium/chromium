@@ -13,15 +13,20 @@ import org.chromium.ui.mojom.VirtualKeyboardMode;
  * The virtual keyboard state that {@link CompositorViewHolder} keeps for one foreground tab. {@link
  * ForegroundTabHolder} owns it.
  *
- * <p>This state is per tab, because the page of a tab sets the virtual keyboard mode. Split View
- * shows two tabs at once, so it is needed once per foreground tab. State of the virtual keyboard
- * that belongs to the window, such as the keyboard insets, stays in {@link CompositorViewHolder}.
- * {@link CompositorViewHolder} provides it through {@link KeyboardStateProvider}.
+ * <p>It holds the state that differs between tabs: the WebContents heights that are remembered
+ * while the virtual keyboard shows or hides, and whether the WebContents of the tab was told the
+ * rectangle of the keyboard. Split View shows two tabs at once, so this state is needed once per
+ * foreground tab.
+ *
+ * <p>State of the virtual keyboard that belongs to the window stays in {@link
+ * CompositorViewHolder}: the virtual keyboard mode in use, and the keyboard insets. {@link
+ * CompositorViewHolder} passes the mode to {@link #clampWebContentsHeight(int, int,
+ * KeyboardStateProvider)}, and provides the rest through {@link KeyboardStateProvider}.
  */
 @NullMarked
 final class VirtualKeyboardState {
     /**
-     * Provides the state of the virtual keyboard that {@link #clampWebContentsHeight(int,
+     * Provides the state of the virtual keyboard that {@link #clampWebContentsHeight(int, int,
      * KeyboardStateProvider)} needs. {@link CompositorViewHolder} keeps this state, because its
      * window has one virtual keyboard.
      */
@@ -55,24 +60,23 @@ final class VirtualKeyboardState {
      * keyboard shows or hides. A height is null until it is recorded.
      *
      * <p>Which heights are remembered depends on the virtual keyboard mode, so there is one
-     * implementation for each group of modes. {@link #setMode(int)} creates a new one when the mode
-     * changes, which also clears the heights.
+     * implementation for each group of modes. A {@link VirtualKeyboardState} has the one for the
+     * mode in use, see {@link #mStableWebContentsHeights}.
      */
     private sealed interface StableWebContentsHeights
             permits StableWebContentsHeights.OutsetMode,
                     StableWebContentsHeights.ResizesContentMode {
-        /** See {@link VirtualKeyboardState#clampWebContentsHeight(int, KeyboardStateProvider)}. */
+        /**
+         * See {@link VirtualKeyboardState#clampWebContentsHeight(int, int, KeyboardStateProvider)}.
+         */
         int clamp(int webContentsHeight, KeyboardStateProvider keyboardStateProvider);
 
         /** See {@link VirtualKeyboardState#onViewportSizeChanged(boolean)}. */
         void onViewportSizeChanged(boolean isKeyboardTransition);
 
-        /** Clears all heights. */
-        void clear();
-
         /**
          * The stable height for the modes of {@link
-         * VirtualKeyboardState#isOutsetWebContentsMode()}.
+         * VirtualKeyboardState#isOutsetWebContentsMode(int)}.
          */
         final class OutsetMode implements StableWebContentsHeights {
             /**
@@ -121,11 +125,6 @@ final class VirtualKeyboardState {
             @Override
             public void onViewportSizeChanged(boolean isKeyboardTransition) {
                 // The last stable height is kept.
-            }
-
-            @Override
-            public void clear() {
-                mLastStableHeight = null;
             }
         }
 
@@ -186,13 +185,9 @@ final class VirtualKeyboardState {
 
             @Override
             public void onViewportSizeChanged(boolean isKeyboardTransition) {
+                if (isKeyboardTransition) return;
                 // After a size change that does not come from the keyboard, the heights are for
                 // the old size.
-                if (!isKeyboardTransition) clear();
-            }
-
-            @Override
-            public void clear() {
                 mKeyboardClosedHeight = null;
                 mKeyboardOpenHeight = null;
             }
@@ -200,15 +195,11 @@ final class VirtualKeyboardState {
     }
 
     /**
-     * The virtual keyboard mode that {@link CompositorViewHolder} uses for the tab. By default, the
-     * virtual keyboard only resizes the visual viewport. Web content can use APIs that can change
-     * this to cause the WebContents to be resized.
+     * The stable WebContents heights for the virtual keyboard mode in use. Null until {@link
+     * #clampWebContentsHeight(int, int, KeyboardStateProvider)} is called, and after {@link
+     * #clearStableWebContentsHeights()}.
      */
-    @VirtualKeyboardMode.EnumType private int mMode = VirtualKeyboardMode.RESIZES_VISUAL;
-
-    /** The stable WebContents heights for {@link #mMode}. */
-    private StableWebContentsHeights mStableWebContentsHeights =
-            createStableWebContentsHeights(mMode);
+    private @Nullable StableWebContentsHeights mStableWebContentsHeights;
 
     /**
      * Only used in {@link VirtualKeyboardMode#OVERLAYS_CONTENT} mode. In this mode, {@link
@@ -225,35 +216,15 @@ final class VirtualKeyboardState {
      */
     private boolean mIsLastOverlayRectEmpty = true;
 
-    /** Returns the virtual keyboard mode. See {@link #mMode}. */
-    @VirtualKeyboardMode.EnumType
-    int getMode() {
-        return mMode;
-    }
-
     /**
-     * Sets the virtual keyboard mode. If the mode changes, also clears the stable WebContents
-     * heights.
-     *
-     * @param mode The new mode. Must not be {@link VirtualKeyboardMode#UNSET}.
-     * @return Whether the mode changed.
-     */
-    boolean setMode(@VirtualKeyboardMode.EnumType int mode) {
-        assert mode != VirtualKeyboardMode.UNSET;
-        if (mMode == mode) return false;
-        mMode = mode;
-        mStableWebContentsHeights = createStableWebContentsHeights(mode);
-        return true;
-    }
-
-    /**
-     * Returns whether the mode is {@link VirtualKeyboardMode#OVERLAYS_CONTENT} or {@link
+     * Returns whether {@code mode} is {@link VirtualKeyboardMode#OVERLAYS_CONTENT} or {@link
      * VirtualKeyboardMode#RESIZES_VISUAL}. In these modes the virtual keyboard does not resize the
      * WebContents, so {@link CompositorViewHolder} outsets the WebContents height to counter the
      * view resize that the keyboard causes.
      */
-    boolean isOutsetWebContentsMode() {
-        return isOutsetWebContentsMode(mMode);
+    static boolean isOutsetWebContentsMode(@VirtualKeyboardMode.EnumType int mode) {
+        return mode == VirtualKeyboardMode.OVERLAYS_CONTENT
+                || mode == VirtualKeyboardMode.RESIZES_VISUAL;
     }
 
     /** See {@link #mIsLastOverlayRectEmpty}. */
@@ -268,8 +239,7 @@ final class VirtualKeyboardState {
 
     /**
      * Called when the foreground tab changes. Resets {@link #mIsLastOverlayRectEmpty} to true.
-     * Keeps the mode and the stable WebContents heights; {@link CompositorViewHolder} sets the mode
-     * of the new tab afterwards.
+     * Keeps the stable WebContents heights.
      */
     void onTabChanged() {
         mIsLastOverlayRectEmpty = true;
@@ -283,12 +253,13 @@ final class VirtualKeyboardState {
      *     are cleared.
      */
     void onViewportSizeChanged(boolean isKeyboardTransition) {
+        if (mStableWebContentsHeights == null) return;
         mStableWebContentsHeights.onViewportSizeChanged(isKeyboardTransition);
     }
 
     /** Clears the stable WebContents heights. */
     void clearStableWebContentsHeights() {
-        mStableWebContentsHeights.clear();
+        mStableWebContentsHeights = null;
     }
 
     /**
@@ -300,24 +271,31 @@ final class VirtualKeyboardState {
      * records {@code webContentsHeight} as a stable height, or returns a stable height that it
      * recorded before.
      *
+     * <p>A stable height that was recorded in one mode is not right for another mode. The caller
+     * must call {@link #clearStableWebContentsHeights()} when the mode changes.
+     *
+     * @param mode The virtual keyboard mode in use. Must not be {@link VirtualKeyboardMode#UNSET}.
      * @param webContentsHeight The height computed from the size and the insets of {@link
      *     CompositorViewHolder}.
      * @param keyboardStateProvider Provides the state of the virtual keyboard.
      * @return The height to set on the WebContents.
      */
-    int clampWebContentsHeight(int webContentsHeight, KeyboardStateProvider keyboardStateProvider) {
+    int clampWebContentsHeight(
+            @VirtualKeyboardMode.EnumType int mode,
+            int webContentsHeight,
+            KeyboardStateProvider keyboardStateProvider) {
+        boolean isOutsetMode = isOutsetWebContentsMode(mode);
+        assert isOutsetMode || mode == VirtualKeyboardMode.RESIZES_CONTENT;
+        if (mStableWebContentsHeights == null) {
+            mStableWebContentsHeights =
+                    isOutsetMode
+                            ? new StableWebContentsHeights.OutsetMode()
+                            : new StableWebContentsHeights.ResizesContentMode();
+        }
+        assert isOutsetMode
+                        == (mStableWebContentsHeights
+                                instanceof StableWebContentsHeights.OutsetMode)
+                : "Call clearStableWebContentsHeights() when the virtual keyboard mode changes.";
         return mStableWebContentsHeights.clamp(webContentsHeight, keyboardStateProvider);
-    }
-
-    private static boolean isOutsetWebContentsMode(@VirtualKeyboardMode.EnumType int mode) {
-        return mode == VirtualKeyboardMode.OVERLAYS_CONTENT
-                || mode == VirtualKeyboardMode.RESIZES_VISUAL;
-    }
-
-    private static StableWebContentsHeights createStableWebContentsHeights(
-            @VirtualKeyboardMode.EnumType int mode) {
-        if (isOutsetWebContentsMode(mode)) return new StableWebContentsHeights.OutsetMode();
-        assert mode == VirtualKeyboardMode.RESIZES_CONTENT;
-        return new StableWebContentsHeights.ResizesContentMode();
     }
 }
