@@ -1393,6 +1393,9 @@ public class StripLayoutHelperManager
 
         mTrailingButtonsCoordinator.updateGlicButtonOpacity(
                 isInMultiWindowMode(), mIsTopResumedActivity);
+        if (isAppInDesktopWindow()) {
+            mRenderHost.requestRender();
+        }
     }
 
     @Override

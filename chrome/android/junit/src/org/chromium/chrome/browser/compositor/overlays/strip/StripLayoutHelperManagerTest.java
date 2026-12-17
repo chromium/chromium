@@ -378,6 +378,7 @@ public class StripLayoutHelperManagerTest {
                 "Initial strip background color is incorrect.",
                 SemanticColorUtils.getColorSurfaceContainerHighest(mActivity),
                 mStripLayoutHelperManager.getBackgroundColor());
+        clearInvocations(mRenderHost);
         // Assume the current activity lost focus.
         mStripLayoutHelperManager.onTopResumedActivityChanged(false);
         assertEquals(
@@ -385,6 +386,7 @@ public class StripLayoutHelperManagerTest {
                         + " while not in desktop window.",
                 SemanticColorUtils.getColorSurfaceContainerHighest(mActivity),
                 mStripLayoutHelperManager.getBackgroundColor());
+        verify(mRenderHost, never()).requestRender();
     }
 
     @Test
@@ -431,6 +433,7 @@ public class StripLayoutHelperManagerTest {
                 "Initial strip background color is incorrect.",
                 focusedColor,
                 mStripLayoutHelperManager.getBackgroundColor());
+        clearInvocations(mRenderHost);
         // Assume the current activity lost focus.
         mStripLayoutHelperManager.onTopResumedActivityChanged(false);
         assertEquals(
@@ -438,6 +441,8 @@ public class StripLayoutHelperManagerTest {
                         + " false.",
                 unfocusedColor,
                 mStripLayoutHelperManager.getBackgroundColor());
+        verify(mRenderHost).requestRender();
+        clearInvocations(mRenderHost);
         // Assume the current activity gained focus.
         mStripLayoutHelperManager.onTopResumedActivityChanged(true);
         assertEquals(
@@ -445,6 +450,7 @@ public class StripLayoutHelperManagerTest {
                         + " true.",
                 focusedColor,
                 mStripLayoutHelperManager.getBackgroundColor());
+        verify(mRenderHost).requestRender();
     }
 
     @Test
