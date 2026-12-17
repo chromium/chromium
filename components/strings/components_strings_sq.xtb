@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Ngarkoje faqen më vonë</translation>
 <translation id="1010225406377140704">Kontakto me dërguesin për t'i kërkuar një lidhje të re</translation>
 <translation id="1011206368273183593">Skedarët po përgatiten</translation>
+<translation id="1014131330798096362">Me sa duket ky motiv nuk përputhet me një domen të vlefshëm të adresës së email-it. Përdoruesit mund të mos jenë në gjendje të identifikohen ose mund të dalin nga llogaria.</translation>
 <translation id="1014509239502131234">Po zhbëhen rezultatet</translation>
 <translation id="1015730422737071372">Jep detaje të tjera</translation>
 <translation id="1016671033299705843">Shto lejen e drejtimit në mënyrë të sigurt</translation>
@@ -2207,6 +2208,7 @@ Për të fshehur opsionet e "Paguaj më vonë", shko te <ph name="BEGIN_LINK" />
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Realiteti virtual</translation>
 <translation id="4671339777629075741">Zarf DL</translation>
+<translation id="4673368870541813206">Të dhënat dërgohen nga një faqe uebi</translation>
 <translation id="4675391562155186035">Çelësi i kalimit • profili yt i Chrome</translation>
 <translation id="467662567472608290">Ky server nuk mund të dëshmonte se është <ph name="DOMAIN" />; certifikata e tij e sigurisë përmban gabime. Kjo mund të shkaktohet nga një konfigurim i pasaktë ose nga ndërhyrja e një sulmuesi në lidhjen tënde.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> kërkon të reagojë ndaj ngjarjeve të qasshmërisë</translation>
@@ -4471,6 +4473,7 @@ Detaje shtesë:
 <translation id="8406071103346257942">të ndalojë përdorimin e kyçjes së ekranit për plotësimin e fjalëkalimeve</translation>
 <translation id="8407618705357144341">Bashkimi në Microsoft Entra:</translation>
 <translation id="8409413588194360210">përpunuesit e pagesave</translation>
+<translation id="8410622133567216434">Përmbajtjet e dërguara nga faqet që viziton në uebsajte të caktuara, si p.sh. kërkesat në sfond, hyrjet e formularëve ose kërkesat, dërgohen te Google Cloud ose te palë të treta për analizim. Bazuar në politikat e organizatës sate, të dhënat mund të skanohen për përmbajtje delikate ose mund të ruhen për t'u rishikuar nga një administrator.</translation>
 <translation id="8410956920192583322">Çdo muaj ose me 4 këste</translation>
 <translation id="8412145213513410671">Ndërprerjet aksidentale (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Duhet ta fusësh dy herë të njëjtën frazë kalimi.</translation>

@@ -102,6 +102,7 @@
 <translation id="1896602904211344018">Installa l'app Chrome</translation>
 <translation id="1919130412786645364">Consenti l'accesso a Chrome</translation>
 <translation id="1925069572871307609">Per ricevere gli aggiornamenti futuri di Google Chrome, devi avere Windows 10 versione 1809 o successive. Questo computer utilizza una versione meno recente di Windows 10.</translation>
+<translation id="196082935038228643">Vuoi tornare all'account <ph name="USER_EMAIL" /> in Chrome?</translation>
 <translation id="1975069140856174874">La prossima volta che aprirai Chrome sul tuo <ph name="DEVICE_TYPE" />, ti verrà chiesto se vuoi attivare le migliori funzionalità di sicurezza di Google.</translation>
 <translation id="1975400514743766362">Porta con te la sicurezza di Google ovunque ti trovi con l'app Chrome sul tuo <ph name="DEVICE_TYPE" /></translation>
 <translation id="1979600810166324878">Maggiore sicurezza ovunque ti trovi con la Navigazione sicura avanzata su Chrome per iOS</translation>
@@ -184,6 +185,7 @@ Se questa pagina non funziona come previsto, prova a consentire l'ottimizzazione
 <translation id="2747021967398957654">{count,plural, =1{Alcuni dati di Chrome non sono ancora stati salvati nel tuo Account Google. Prova ad attendere qualche minuto prima di uscire. Se esci ora, questi dati (1 elemento) verranno eliminati.}other{Alcuni dati di Chrome non sono ancora stati salvati nel tuo Account Google. Prova ad attendere qualche minuto prima di uscire. Se esci ora, questi dati ({count} elementi) verranno eliminati.}}</translation>
 <translation id="2753623023919742414">Fai clic per cercare</translation>
 <translation id="2757826245013442432">{COUNT,plural, =0{La protezione avanzata richiede il riavvio di Chrome per installare un aggiornamento}=1{La protezione avanzata richiede il riavvio di Chrome per installare un aggiornamento. La finestra Incognito non verrà riaperta.}other{La protezione avanzata richiede il riavvio di Chrome per installare un aggiornamento. # finestre Incognito non verranno riaperte.}}</translation>
+<translation id="2774258043933839337">Se smetti di usare <ph name="USER_EMAIL" /> come account in Chrome, non potrai riprendere da dove avevi interrotto sul tablet.</translation>
 <translation id="2797864378188255696">Quando accedi a servizi Google come Gmail o YouTube con <ph name="USER_EMAIL" />, puoi accedere automaticamente a Chrome con lo stesso account</translation>
 <translation id="2799162042226656283">Il tuo Chrome</translation>
 <translation id="2799223571221894425">Riavvia</translation>
@@ -218,6 +220,7 @@ Se questa pagina non funziona come previsto, prova a consentire l'ottimizzazione
 <translation id="304285957253771186">Avviso: Google Chrome non è in grado di impedire alle estensioni di registrare la tua cronologia di navigazione. Per disattivare questa estensione in modalità isolata, deseleziona questa opzione.</translation>
 <translation id="3045032126857188731">Lingua di destinazione: <ph name="LANGUAGE" /></translation>
 <translation id="3047590466164881923">Chiudi finestra di dialogo di feedback</translation>
+<translation id="3053451595142418545">Per usare entrambi gli account in Chrome, crea un nuovo profilo.</translation>
 <translation id="306179102415443347">Usa la scorciatoia per accedere rapidamente a Gestore delle password di Google. Puoi spostare la scorciatoia nella schermata Home del computer o in Avvio applicazioni.</translation>
 <translation id="3065168410429928842">Scheda Chrome</translation>
 <translation id="3080151273017101988">Continua a eseguire applicazioni in background dopo la chiusura di Google Chrome</translation>
@@ -320,6 +323,7 @@ Se questa pagina non funziona come previsto, prova a consentire l'ottimizzazione
 <translation id="4103543596018881622">Ricerca Google in Chrome fissata alla barra degli strumenti.</translation>
 <translation id="4110895483821904099">Configura il tuo nuovo profilo di Chrome</translation>
 <translation id="4111566860456076004">Chrome non può verificare la provenienza dell'estensione. Potrebbe non essere sicura. Rimuovila da Chrome in modo che non possa più vedere e modificare i tuoi dati sui siti che visiti, incluse le informazioni personali.</translation>
+<translation id="4148337376737923185">Controlla il modo in cui la cronologia di navigazione viene utilizzata con gli altri tuoi dati sui servizi Google Per esperienze più personalizzate, attiva l'Attività web e app e includi la cronologia di Chrome e l'attività.</translation>
 <translation id="4148957013307229264">Installazione...</translation>
 <translation id="4149882025268051530">Il programma di installazione non è riuscito a decomprimere il file. Scarica nuovamente Google Chrome.</translation>
 <translation id="415112847282352845">Accedi a Chrome per trovare gli indirizzi e altri dati su tutti i dispositivi Questo indirizzo verrà salvato nel tuo Account Google dopo l'accesso.</translation>
@@ -355,6 +359,7 @@ Se questa pagina non funziona come previsto, prova a consentire l'ottimizzazione
 <translation id="4440999670272408191">Puoi rimuoverli in qualsiasi momento. Chrome potrebbe scaricarli di nuovo automaticamente quando un sito o una funzionalità ne ha bisogno.</translation>
 <translation id="4450664632294415862">Chrome - Accesso rete - <ph name="PAGE_TITLE" /></translation>
 <translation id="4458462641685292929">C'è un'altra operazione in corso su Google Chrome. Riprova più tardi.</translation>
+<translation id="4486932506039159635">Se smetti di usare <ph name="USER_EMAIL" /> come account in Chrome, non potrai riprendere da dove avevi interrotto sugli altri dispositivi.</translation>
 <translation id="4493028449971051158">Errore di avvio: esegui il programma di installazione come amministratore.</translation>
 <translation id="4501471624619070934">Installazione non riuscita perché l'accesso in questo paese è sottoposto a limitazioni.</translation>
 <translation id="4501839397124711198">Puoi fissare la Ricerca Google nel riquadro laterale per porre domande mentre navighi</translation>
@@ -367,6 +372,7 @@ Se questa pagina non funziona come previsto, prova a consentire l'ottimizzazione
 <translation id="4608435347866444037">Cerca nell'immagine con Google Lens</translation>
 <translation id="4624065194742029982">Modalità Incognito di Chrome</translation>
 <translation id="4680828127924988555">Annulla l'installazione</translation>
+<translation id="4708752532105362423">Se smetti di usare <ph name="USER_EMAIL" /> come account in Chrome, non potrai riprendere da dove avevi interrotto sul tuo smartphone.</translation>
 <translation id="4720851490453439956">Servizio interno di Google Updater</translation>
 <translation id="4724676981607797757">Installazione non riuscita a causa di un errore di protocollo non supportato.</translation>
 <translation id="4728575227883772061">Installazione non riuscita a causa di un errore non specificato. Se Google Chrome è attivo, chiudilo e riprova.</translation>
@@ -400,6 +406,7 @@ Se questa pagina non funziona come previsto, prova a consentire l'ottimizzazione
 <translation id="5003967926796347400">Fai clic su "Gestore delle password di Google"</translation>
 <translation id="5043786843026425788">Scopri di più sulla ricerca con Google Lens in Chrome</translation>
 <translation id="504867494566807945">Apri i link in Chrome da qualsiasi app. Inoltre, per un accesso più facile, l'app viene fissata sulla barra delle applicazioni.</translation>
+<translation id="5063105938851626283">Se smetti di usare <ph name="USER_EMAIL" /> come account in Chrome, non potrai riprendere da dove avevi interrotto sull'altro computer.</translation>
 <translation id="507983337152787026">Avvia un nuovo thread con la Ricerca Google</translation>
 <translation id="5098698934038952252">{COUNT,plural, =1{La protezione avanzata richiede il riavvio di Chrome per applicare un aggiornamento. C'è una finestra Incognito o isolata aperta. Non verrà riaperta dopo il riavvio.}other{La protezione avanzata richiede il riavvio di Chrome per applicare un aggiornamento. Ci sono # finestre Incognito e isolate aperte nei profili. Non verranno riaperte dopo il riavvio.}}</translation>
 <translation id="5105120510934353742">Per ricevere gli aggiornamenti futuri di Google Chrome, devi avere macOS 13 o versioni successive. Su questo computer è installato macOS 12.</translation>
@@ -566,6 +573,7 @@ Se questa pagina non funziona come previsto, prova a consentire l'ottimizzazione
 <translation id="6532945796722480006">Apri Gemini in Chrome Canary</translation>
 <translation id="6539493053177300926">Accedi facilmente per usare Gemini in Chrome sul tuo dispositivo, anche se Chrome è ridotto a icona.</translation>
 <translation id="6556755379298048869">Cerca con una scorciatoia da tastiera.</translation>
+<translation id="6568596721337235845">Se smetti di usare <ph name="USER_EMAIL" /> come account in Chrome, non potrai riprendere da dove avevi interrotto sull'altro dispositivo.</translation>
 <translation id="6585124893636629274">Chiudi Gemini in Chrome</translation>
 <translation id="659498884637196217">In Gestore delle password di Google su questo dispositivo</translation>
 <translation id="6612152958212564387">Non stai inviando a Google le statistiche sull'utilizzo e i report sugli arresti anomali. <ph name="BEGIN_LINK" />Gestisci<ph name="END_LINK" /></translation>

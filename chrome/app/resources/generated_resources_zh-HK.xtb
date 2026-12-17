@@ -634,6 +634,7 @@
 <translation id="1677306805708094828">無法新增<ph name="EXTENSION_TYPE_PARAMETER" /></translation>
 <translation id="1678849866171627536">掃瞄失敗。此檔案可能是病毒或惡意軟件。</translation>
 <translation id="1679068421605151609">開發人員工具</translation>
+<translation id="1680276953419215057">為另一部電腦上的帳戶建立設定檔</translation>
 <translation id="1682195225331129001">立即試用</translation>
 <translation id="1682548588986054654">新增無痕式視窗</translation>
 <translation id="1682867089915960590">要開啟「鍵盤瀏覽」功能嗎？</translation>
@@ -899,6 +900,7 @@
 <translation id="1949332606889020901">當機 ID</translation>
 <translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> 使用中)</translation>
 <translation id="1949980990364952348">應用程式名稱</translation>
+<translation id="1950875465199125152">如要將分頁移回側邊，請在分頁列按一下右鍵，然後選取 [直向顯示分頁]</translation>
 <translation id="1951823516285577843">尋找替代擴充程式</translation>
 <translation id="1953626242273481999">允許遠端偵錯嗎？</translation>
 <translation id="1953796913175502363">設定工作設定檔</translation>
@@ -2770,6 +2772,7 @@
 <translation id="3920938867981797493">更新工具政策</translation>
 <translation id="3921132130819999051">讓 Chrome 為你瀏覽</translation>
 <translation id="3922823422695198027">其他應用程式所設定會開啟的連結與 <ph name="APP_NAME" /> 的設定相同，這會導致<ph name="APP_NAME_2" />、<ph name="APP_NAME_3" />和<ph name="APP_NAME_4" />無法開啟支援的連結。</translation>
+<translation id="3922981856298530337">切換回去</translation>
 <translation id="3923676227229836009">此網頁可查看檔案</translation>
 <translation id="3923958273791212723">效能問題警示</translation>
 <translation id="3924487862883651986">將網址傳送至「安全瀏覽」功能檢查。同時傳送少量網頁、下載檔案、擴充程式活動及系統資料，以協助探索新威脅。當您登入 Google 帳戶時，這些資料會暫時連結至您的帳戶，保護各項 Google app 的使用安全。</translation>
@@ -3005,6 +3008,7 @@
 <translation id="4206585797409671301">允許咗顯示要求</translation>
 <translation id="4207638506590582629"><ph name="DEVICE_NAME" /> (<ph name="LAST_ACTIVE_TIME" />)</translation>
 <translation id="4207932031282227921">要求咗權限，㩒 F6 掣就可以回覆</translation>
+<translation id="4208735142505895994">已為 <ph name="USER_EMAIL" /> 建立設定檔。你可在此選單中切換設定檔。</translation>
 <translation id="4209092469652827314">大</translation>
 <translation id="4209247656298167054">沒有更新</translation>
 <translation id="4209251085232852247">已關閉</translation>
@@ -3063,6 +3067,7 @@
 <translation id="4265517943561857930">將頂部網站取消靜音</translation>
 <translation id="426564820080660648">如要檢查更新，請使用乙太網絡、Wi-Fi 或流動數據。</translation>
 <translation id="426652736638196239">此 IBAN 只會儲存在此裝置上</translation>
+<translation id="4266880267902413153">開啟時，資料會儲存至 Google 帳戶 (<ph name="EMAIL" />)，且所有裝置皆可使用。關閉後，資料只會儲存至此裝置。</translation>
 <translation id="4267792239557443927">{COUNT,plural, =0{搵唔到密碼}=1{搵到 1 個結果}other{搵到 {COUNT} 個結果}}</translation>
 <translation id="4268168858499812335">可用網站捷徑</translation>
 <translation id="4268516942564021145">你的帳戶無法使用此設定。</translation>
@@ -3537,6 +3542,7 @@
 <translation id="4777866634702576038">要刪除分頁群組嗎？</translation>
 <translation id="4778630024246633221">憑證管理員</translation>
 <translation id="4778653490315793244">未有可以顯示內容</translation>
+<translation id="4778654838507641640">切換至另一部電腦上的帳戶</translation>
 <translation id="4779083564647765204">縮放</translation>
 <translation id="4779136857077979611">飯糰</translation>
 <translation id="4780321648949301421">另存網頁…</translation>
@@ -3709,6 +3715,7 @@
 <translation id="4954652437333037880">檔案</translation>
 <translation id="4954831709600868883">查詢有關<ph name="TEXT" />的問題</translation>
 <translation id="4956593309300508411">要停止分享嗎？</translation>
+<translation id="4957834029862932650">你另一部電腦使用的另一個帳戶儲存了更多資料，如要在電腦上使用該帳戶，請在新視窗中建立設定檔。目前的分頁會保持開啟。</translation>
 <translation id="4958009531430054995">只將資料夾儲存至此裝置嗎？</translation>
 <translation id="4958931830785526368">將底部網站靜音</translation>
 <translation id="4959262764292427323">密碼會儲存在您的 Google 帳戶中，讓您可在任何裝置上使用</translation>
@@ -3744,6 +3751,7 @@
 <translation id="4994754230098574403">正在設定</translation>
 <translation id="4995676741161760215">開啟，擴充程式已啟用</translation>
 <translation id="4996127101220660414">你的手機使用的另一個帳戶儲存了更多資料，該帳戶也可以在此電腦上使用。目前的分頁會保持開啟。</translation>
+<translation id="4996607983523315798">切換回去</translation>
 <translation id="4997086284911172121">沒有互聯網連線。</translation>
 <translation id="4999850761179946438">問 Gemini 有關此圖片的問題</translation>
 <translation id="5001526427543320409">第三方 Cookie</translation>
@@ -4046,6 +4054,7 @@
 <translation id="5340787663756381836">尋找並編輯(&amp;F)</translation>
 <translation id="534449933710420173">未命名的資料夾</translation>
 <translation id="5345916423802287046">當您登入時啟動應用程式</translation>
+<translation id="5346502268358693029">開啟時，資料會儲存至 Google 帳戶 (<ph name="EMAIL" />)，且所有裝置皆可使用。關閉後，資料只會儲存至此裝置。如要查看 ChromeOS 同步選項，請前往 <ph name="LINK_BEGIN" />ChromeOS 設定<ph name="LINK_END" />。</translation>
 <translation id="5350116201946341974">異想天開</translation>
 <translation id="535123479159372765">從其他裝置複製的文字</translation>
 <translation id="5352257124367865087">管理網站權限</translation>
@@ -4632,6 +4641,7 @@
 <translation id="6022659036123304283">自訂屬於您的 Chrome</translation>
 <translation id="6024317249717725918">透過「<ph name="VISUAL_SEARCH_PROVIDER" />」搜尋影片影格</translation>
 <translation id="6025215716629925253">堆疊追蹤</translation>
+<translation id="6025847581686394662">如要將分頁移至側邊，請開啟分頁內容選單，然後選取 [直向顯示分頁]</translation>
 <translation id="6026819612896463875"><ph name="WINDOW_TITLE" /> - 已連接 USB 裝置</translation>
 <translation id="6027945736510816438">您是不是要輸入 <ph name="WEBSITE" />？</translation>
 <translation id="6028117231645531007">新增指紋</translation>
@@ -4794,6 +4804,7 @@
 <translation id="6200780647297916498">分頁位置</translation>
 <translation id="6201345951596836663">已複製連結</translation>
 <translation id="6203247599828309566">你儲存咗呢個網站某個密碼嘅備註。如要查看該備註，請按一下鎖匙圖示。</translation>
+<translation id="6205807433466016885">如要將分頁移回側邊，請在分頁列按一下右鍵，然後選取 [直向顯示分頁]</translation>
 <translation id="6205993460077903908"><ph name="WINDOW_TITLE" /> - 麥克風錄製緊內容</translation>
 <translation id="6206199626856438589">您將會從已顯示的網站 (包括已開啟的分頁) 中登出</translation>
 <translation id="6206311232642889873">複製圖片(&amp;Y)</translation>
@@ -5858,6 +5869,7 @@
 <translation id="7328162502911382168">(<ph name="COUNT" />)</translation>
 <translation id="732845903678043302">{BOOKMARK_COUNT,plural, =1{1 個書籤只會儲存至此裝置。如要在其他裝置上使用，請將項目儲存至 Google 帳戶。}other{{BOOKMARK_COUNT} 個書籤只會儲存至此裝置。如要在其他裝置上使用，請將項目儲存至 Google 帳戶。}}</translation>
 <translation id="7328867076235380839">無效的組合</translation>
+<translation id="7329498115253166766">你另一部電腦使用的另一個帳戶儲存了更多資料，該帳戶也可以在此電腦上使用。目前的分頁會保持開啟。</translation>
 <translation id="733058866272972585">已禁止此網站使用識別碼來播放受保護的內容。</translation>
 <translation id="7332618715997319332">已開始</translation>
 <translation id="7335974957018254119">使用拼字檢查的語言：</translation>
@@ -6134,6 +6146,7 @@
 <translation id="7627749368210392160">網站可使用此功能存取區域網絡上的其他裝置</translation>
 <translation id="7629206210984165492">柔和</translation>
 <translation id="7631887513477658702">保持開啟這類檔案(&amp;A)</translation>
+<translation id="7634098349019154859">開啟「雲端硬碟」</translation>
 <translation id="7635048370253485243">已由管理員固定</translation>
 <translation id="7635733478696751470">按一下右鍵即可將相關分頁分組</translation>
 <translation id="7636175154537919400">按一下右鍵即可暫時隱藏其他分頁</translation>
@@ -6450,6 +6463,7 @@
 <translation id="798779949890829624">此設定由管理員管理</translation>
 <translation id="7988355189918024273">啟用無障礙功能</translation>
 <translation id="7992462686695281167">無痕模式</translation>
+<translation id="7995510082635820598">如要將分頁移至側邊，請開啟分頁內容選單，然後選取 [直向顯示分頁]</translation>
 <translation id="7997826902155442747">處理優先次序</translation>
 <translation id="7998701048266085837">網址</translation>
 <translation id="7999229196265990314">已建立下列檔案：
@@ -7308,6 +7322,7 @@
 <translation id="8904787158537906492">連結已複製到剪貼簿</translation>
 <translation id="890518297681039136">操作因不明原因而失敗。</translation>
 <translation id="8905253417215700291">「<ph name="GOOGLE_PASSWORD_MANAGER" />」已為此網站建立安全度高的密碼</translation>
+<translation id="8905373190779815968">提供你對「裝置內置 AI」的意見</translation>
 <translation id="890616557918890486">變更來源</translation>
 <translation id="8909833622202089127">網站正在追蹤您的位置</translation>
 <translation id="8911478306361447917">功能和擴充程式捷徑</translation>

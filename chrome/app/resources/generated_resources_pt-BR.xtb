@@ -633,6 +633,7 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="1677306805708094828">Não é possível adicionar <ph name="EXTENSION_TYPE_PARAMETER" /></translation>
 <translation id="1678849866171627536">Falha na verificação. Esse arquivo pode ser um vírus ou malware.</translation>
 <translation id="1679068421605151609">Ferramentas para desenvolvedores</translation>
+<translation id="1680276953419215057">Crie um perfil para a conta no seu outro computador</translation>
 <translation id="1682195225331129001">Quero testar</translation>
 <translation id="1682548588986054654">Nova janela anônima</translation>
 <translation id="1682867089915960590">Ativar Caret Browsing?</translation>
@@ -899,6 +900,7 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="1949332606889020901">IDs de falha</translation>
 <translation id="1949393936404125385"><ph name="MEMORY" /> (ativa: <ph name="MEMORY_LIVE" />)</translation>
 <translation id="1949980990364952348">Nome do app</translation>
+<translation id="1950875465199125152">Para mover as guias de volta para a lateral, clique com o botão direito do mouse na barra de guias e selecione "Mostrar guias verticalmente"</translation>
 <translation id="1951823516285577843">Encontrar alternativa</translation>
 <translation id="1953626242273481999">Permitir a depuração remota?</translation>
 <translation id="1953796913175502363">Configurar perfil de trabalho</translation>
@@ -2772,6 +2774,7 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="3920938867981797493">Políticas do atualizador</translation>
 <translation id="3921132130819999051">Deixe o Chrome navegar por você</translation>
 <translation id="3922823422695198027">Outros apps estão configurados para abrir os mesmos links que <ph name="APP_NAME" />. Esta ação impedirá que <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> e <ph name="APP_NAME_4" /> abram links compatíveis.</translation>
+<translation id="3922981856298530337">Voltar</translation>
 <translation id="3923676227229836009">Esta página tem permissão para ver arquivos</translation>
 <translation id="3923958273791212723">Alertas de problemas de desempenho</translation>
 <translation id="3924487862883651986">Envia URLs para a verificação pelo recurso Navegação segura. Também envia uma pequena amostra de páginas, downloads, atividades de extensões e informações do sistema para ajudar a descobrir novas ameaças. Vincula temporariamente esses dados à sua Conta do Google quando ela está conectada para proteger você nos apps do Google.</translation>
@@ -3007,6 +3010,7 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="4206585797409671301">A exibição de solicitações está permitida</translation>
 <translation id="4207638506590582629"><ph name="DEVICE_NAME" /> (<ph name="LAST_ACTIVE_TIME" />)</translation>
 <translation id="4207932031282227921">Permissão solicitada. Pressione F6 para responder</translation>
+<translation id="4208735142505895994">Perfil criado para <ph name="USER_EMAIL" />. Você pode trocar de perfil neste menu.</translation>
 <translation id="4209092469652827314">Grande</translation>
 <translation id="4209247656298167054">Nenhuma atualização</translation>
 <translation id="4209251085232852247">Desativado</translation>
@@ -3065,6 +3069,7 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="4265517943561857930">Ativar som do site de cima</translation>
 <translation id="426564820080660648">Para verificar se há atualizações, utilize Ethernet, Wi-Fi ou a rede de dados móveis.</translation>
 <translation id="426652736638196239">O IBAN vai ser salvo apenas neste dispositivo</translation>
+<translation id="4266880267902413153">Quando ativada, os dados são salvos na sua Conta do Google, <ph name="EMAIL" />, e podem ser usados em todos os dispositivos. Quando desativada, os dados são salvos apenas neste dispositivo.</translation>
 <translation id="4267792239557443927">{COUNT,plural, =0{Nenhuma senha encontrada}=1{1 resultado encontrado}one{{COUNT} resultado encontrado}other{{COUNT} resultados encontrados}}</translation>
 <translation id="4268168858499812335">Atalhos do site disponíveis</translation>
 <translation id="4268516942564021145">Esta configuração não está disponível para sua conta.</translation>
@@ -3539,6 +3544,7 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="4777866634702576038">Excluir grupo de guias?</translation>
 <translation id="4778630024246633221">Gerenciador de certificados</translation>
 <translation id="4778653490315793244">Nada para mostrar no momento</translation>
+<translation id="4778654838507641640">Mudar para a conta do seu outro computador</translation>
 <translation id="4779083564647765204">Zoom</translation>
 <translation id="4779136857077979611">Oniguiri</translation>
 <translation id="4780321648949301421">Salvar página como...</translation>
@@ -3712,6 +3718,7 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="4954652437333037880">Arquivo</translation>
 <translation id="4954831709600868883">Pergunte sobre <ph name="TEXT" /></translation>
 <translation id="4956593309300508411">Parar de compartilhar?</translation>
+<translation id="4957834029862932650">Seu outro computador usa uma conta diferente com mais informações salvas. Para trazer essa conta para este computador, crie um perfil em uma nova janela. As guias atuais vão continuar abertas.</translation>
 <translation id="4958009531430054995">Salvar em uma pasta apenas neste dispositivo?</translation>
 <translation id="4958931830785526368">Desativar som do site de baixo</translation>
 <translation id="4959262764292427323">As senhas são salvas na sua Conta do Google para que você possa usá-las em qualquer dispositivo</translation>
@@ -3747,6 +3754,7 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="4994754230098574403">Configurando</translation>
 <translation id="4995676741161760215">Extensão ativada</translation>
 <translation id="4996127101220660414">Seu celular usa outra conta com mais informações salvas. Você também pode usar essa conta neste computador. As guias atuais vão continuar abertas.</translation>
+<translation id="4996607983523315798">Voltar</translation>
 <translation id="4997086284911172121">Sem conexão com a Internet.</translation>
 <translation id="4999850761179946438">Pergunte ao Gemini sobre esta imagem</translation>
 <translation id="5001526427543320409">Cookies de terceiros</translation>
@@ -4050,6 +4058,7 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="5340787663756381836">Localizar e editar</translation>
 <translation id="534449933710420173">Pasta sem nome</translation>
 <translation id="5345916423802287046">Iniciar app ao fazer login</translation>
+<translation id="5346502268358693029">Quando ativada, os dados são salvos na sua Conta do Google, <ph name="EMAIL" />, e podem ser usados em todos os dispositivos. Quando desativada, os dados são salvos apenas neste dispositivo. Acesse as <ph name="LINK_BEGIN" />configurações do ChromeOS<ph name="LINK_END" /> para ver as opções de sincronização.</translation>
 <translation id="5350116201946341974">Extravagante</translation>
 <translation id="535123479159372765">Texto copiado de outro dispositivo</translation>
 <translation id="5352257124367865087">Gerenciar permissões de sites</translation>
@@ -4640,6 +4649,7 @@ Não exponha nenhuma informação confidencial.</translation>
 <translation id="6022659036123304283">Deixe o Chrome do seu jeito</translation>
 <translation id="6024317249717725918">Pesquisar frame do vídeo com o <ph name="VISUAL_SEARCH_PROVIDER" /></translation>
 <translation id="6025215716629925253">Rastreamento de pilha</translation>
+<translation id="6025847581686394662">Para mover as guias para o lado, abra o menu de contexto de uma guia e selecione "Mostrar guias verticalmente"</translation>
 <translation id="6026819612896463875"><ph name="WINDOW_TITLE" /> - Dispositivo USB conectado</translation>
 <translation id="6027945736510816438">Você quis dizer <ph name="WEBSITE" />?</translation>
 <translation id="6028117231645531007">Adicionar impressão digital</translation>
@@ -4802,6 +4812,7 @@ Não exponha nenhuma informação confidencial.</translation>
 <translation id="6200780647297916498">Posição da guia</translation>
 <translation id="6201345951596836663">Link copiado</translation>
 <translation id="6203247599828309566">Você salvou uma observação para uma senha neste site. Para conferir, clique no ícone de chave.</translation>
+<translation id="6205807433466016885">Para mover as guias de volta para a lateral, clique com o botão direito do mouse na barra de guias e selecione "Mostrar guias verticalmente"</translation>
 <translation id="6205993460077903908"><ph name="WINDOW_TITLE" />: gravação de microfone</translation>
 <translation id="6206199626856438589">Sua conta será desconectada dos sites mostrados, inclusive nas guias abertas</translation>
 <translation id="6206311232642889873">&amp;Copiar imagem</translation>
@@ -5868,6 +5879,7 @@ Há # outras senhas comprometidas. O Gerenciador de senhas do Google recomenda q
 <translation id="7328162502911382168">(<ph name="COUNT" />)</translation>
 <translation id="732845903678043302">{BOOKMARK_COUNT,plural, =1{1 favorito foi salvo apenas neste dispositivo. Salve na sua Conta do Google para usar em outros dispositivos.}one{{BOOKMARK_COUNT} favorito foi salvo apenas neste dispositivo. Salve na sua Conta do Google para usar em outros dispositivos.}other{{BOOKMARK_COUNT} favoritos foram salvos apenas neste dispositivo. Salve na sua Conta do Google para usar em outros dispositivos.}}</translation>
 <translation id="7328867076235380839">Combinação inválida</translation>
+<translation id="7329498115253166766">Seu outro computador usa uma conta diferente com mais informações salvas. Você também pode usar essa conta neste computador. As guias atuais vão continuar abertas.</translation>
 <translation id="733058866272972585">Este site foi impedido de usar identificadores para abrir conteúdo protegido.</translation>
 <translation id="7332618715997319332">Iniciada</translation>
 <translation id="7335974957018254119">Usar verificação ortográfica para</translation>
@@ -6143,6 +6155,7 @@ Há # outras senhas comprometidas. O Gerenciador de senhas do Google recomenda q
 <translation id="7627749368210392160">Os sites podem usar esse recurso para acessar outros dispositivos na sua rede local</translation>
 <translation id="7629206210984165492">Suave</translation>
 <translation id="7631887513477658702">&amp;Sempre abrir arquivos deste tipo</translation>
+<translation id="7634098349019154859">Abrir o Google Drive</translation>
 <translation id="7635048370253485243">Fixada pelo administrador</translation>
 <translation id="7635733478696751470">Clique com o botão direito do mouse para agrupar guias relacionadas</translation>
 <translation id="7636175154537919400">Clique com o botão direito do mouse para ocultar outras guias temporariamente</translation>
@@ -6461,6 +6474,7 @@ Isso pode incluir informações sobre softwares instalados, arquivos, seu navega
 <translation id="798779949890829624">Esta configuração é gerenciada pelo administrador</translation>
 <translation id="7988355189918024273">Ativa os recursos de acessibilidade</translation>
 <translation id="7992462686695281167">&amp;Navegação anônima</translation>
+<translation id="7995510082635820598">Para mover as guias para o lado, abra o menu de contexto de uma guia e selecione "Mostrar guias verticalmente"</translation>
 <translation id="7997826902155442747">Prioridade de processo</translation>
 <translation id="7998701048266085837">URLs</translation>
 <translation id="7999229196265990314">Os seguintes arquivos foram criados:
@@ -7321,6 +7335,7 @@ Isso pode incluir informações sobre softwares instalados, arquivos, seu navega
 <translation id="8904787158537906492">Link copiado na área de transferência</translation>
 <translation id="890518297681039136">A operação falhou por um motivo desconhecido.</translation>
 <translation id="8905253417215700291">O <ph name="GOOGLE_PASSWORD_MANAGER" /> criou uma senha forte para este site</translation>
+<translation id="8905373190779815968">Enviar feedback sobre a IA no dispositivo</translation>
 <translation id="890616557918890486">Alterar origem</translation>
 <translation id="8909833622202089127">O site está rastreando seu local</translation>
 <translation id="8911478306361447917">Seus atalhos de recursos e extensões</translation>

@@ -633,6 +633,7 @@ Jelszavait bármikor ellenőrizheti itt: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="1677306805708094828">A(z) <ph name="EXTENSION_TYPE_PARAMETER" /> nem adható hozzá</translation>
 <translation id="1678849866171627536">Sikertelen ellenőrzés. Lehet, hogy ez a fájl vírus vagy rosszindulatú program.</translation>
 <translation id="1679068421605151609">Fejlesztői eszközök</translation>
+<translation id="1680276953419215057">Profil létrehozása a másik számítógépen lévő fiókhoz</translation>
 <translation id="1682195225331129001">Kipróbálom</translation>
 <translation id="1682548588986054654">Új &amp;inkognitó ablak</translation>
 <translation id="1682867089915960590">Bekapcsolja a billentyűzettel böngészést?</translation>
@@ -897,6 +898,7 @@ Jelszavait bármikor ellenőrizheti itt: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="1949332606889020901">Összeomlás-azonosító</translation>
 <translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> élő)</translation>
 <translation id="1949980990364952348">Alkalmazásnév</translation>
+<translation id="1950875465199125152">Visszahelyezheti a lapokat oldalra, ha jobb egérgombbal rákattint a lapsorra, és kiválasztja a „Lapok megjelenítése függőlegesen” lehetőséget.</translation>
 <translation id="1951823516285577843">Másik bővítmény keresése</translation>
 <translation id="1953626242273481999">Engedélyezi a távoli hibaelhárítást?</translation>
 <translation id="1953796913175502363">A munkaprofil beállítása</translation>
@@ -2770,6 +2772,7 @@ Jelszavait bármikor ellenőrizheti itt: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="3920938867981797493">Frissítési házirendek</translation>
 <translation id="3921132130819999051">A Chrome böngészhet Ön helyett</translation>
 <translation id="3922823422695198027">Más alkalmazásoknál is be van állítva, hogy megnyissák ugyanazokat a linkeket, mint a(z) <ph name="APP_NAME" />. Ezzel a művelettel letiltja a következők számára a támogatott linkek megnyitását: <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> és <ph name="APP_NAME_4" />.</translation>
+<translation id="3922981856298530337">Visszaváltás</translation>
 <translation id="3923676227229836009">Ez az oldal megtekinthet fájlokat</translation>
 <translation id="3923958273791212723">Teljesítményt érintő problémákkal kapcsolatos értesítések</translation>
 <translation id="3924487862883651986">Elküldi az URL-eket a Biztonságos Böngészésnek ellenőrzésre. Elküldi továbbá az oldalakkal, letöltésekkel, bővítményekkel és rendszerrel kapcsolatos adatok egy mintáját annak érdekében, hogy a jövőben könnyebben felismerhessük az új fenyegetéseket. Amikor bejelentkezik, ideiglenesen a Google-fiókjához kapcsolja ezeket az adatokat , hogy megvédhessük Önt a Google-alkalmazásokban.</translation>
@@ -3004,6 +3007,7 @@ Elindítja a következőt: <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation
 <translation id="4206585797409671301">Megjeleníthet kérelmeket</translation>
 <translation id="4207638506590582629"><ph name="DEVICE_NAME" /> (<ph name="LAST_ACTIVE_TIME" />)</translation>
 <translation id="4207932031282227921">Engedély kérelmezve, a válaszhoz nyomja le az F6 billentyűt</translation>
+<translation id="4208735142505895994">Profil létrehozva a következőhöz: <ph name="USER_EMAIL" />. Ebben a menüben válthat profilt.</translation>
 <translation id="4209092469652827314">Nagy</translation>
 <translation id="4209247656298167054">Nincs frissítés</translation>
 <translation id="4209251085232852247">Kikapcsolva</translation>
@@ -3062,6 +3066,7 @@ Elindítja a következőt: <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation
 <translation id="4265517943561857930">Felső webhely némításának feloldása</translation>
 <translation id="426564820080660648">Kérjük, frissítések kereséséhez Ethernetet, Wi-Fit vagy mobiladat-forgalmat használjon.</translation>
 <translation id="426652736638196239">A rendszer csak erre az eszközre menti az IBAN-t</translation>
+<translation id="4266880267902413153">Ha be van kapcsolva, a rendszer az Ön Google-fiókjába (<ph name="EMAIL" />) menti az adatokat, és Ön az összes eszközén használhatja őket. Ha ki van kapcsolva, a rendszer csak erre az eszközre menti az adatokat.</translation>
 <translation id="4267792239557443927">{COUNT,plural, =0{Nem találhatók jelszavak}=1{1 találat}other{{COUNT} találat}}</translation>
 <translation id="4268168858499812335">Rendelkezésre álló gyorsparancsok webhelyekhez</translation>
 <translation id="4268516942564021145">Ez a beállítás nem áll rendelkezésre a fiókjában.</translation>
@@ -3536,6 +3541,7 @@ Elindítja a következőt: <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation
 <translation id="4777866634702576038">Törli a lapcsoportot?</translation>
 <translation id="4778630024246633221">Tanúsítványkezelő</translation>
 <translation id="4778653490315793244">Még nincs megjeleníthető tartalom</translation>
+<translation id="4778654838507641640">Váltson a másik számítógépén lévő fiókra</translation>
 <translation id="4779083564647765204">Nagyítás</translation>
 <translation id="4779136857077979611">Onigiri</translation>
 <translation id="4780321648949301421">Oldal mentése &amp;másként...</translation>
@@ -3709,6 +3715,7 @@ Elindítja a következőt: <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation
 <translation id="4954652437333037880">Fájl</translation>
 <translation id="4954831709600868883">Kérdés feltevése a következőről: <ph name="TEXT" /></translation>
 <translation id="4956593309300508411">Leállítja a megosztást?</translation>
+<translation id="4957834029862932650">A másik számítógépe egy másik fiókot használ, amely több mentett információval rendelkezik. Ha át szeretné hozni azt a fiókot erre a számítógépre, hozzon létre egy profilt egy új ablakban. A jelenlegi lapok nyitva maradnak.</translation>
 <translation id="4958009531430054995">Csak az ezen az eszközön lévő mappába menti a könyvjelzőt?</translation>
 <translation id="4958931830785526368">Alsó webhely némítása</translation>
 <translation id="4959262764292427323">A jelszavakat Google-fiókjába mentjük, hogy bármelyik eszközén használhassa őket</translation>
@@ -3744,6 +3751,7 @@ Elindítja a következőt: <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation
 <translation id="4994754230098574403">Beállítás</translation>
 <translation id="4995676741161760215">Bekapcsolva, bővítmény engedélyezve</translation>
 <translation id="4996127101220660414">Telefonja egy másik fiókot használ, amely több mentett információt tartalmaz. Azt a fiókot ezen a számítógépen is használhatja. A jelenlegi lapok nyitva maradnak.</translation>
+<translation id="4996607983523315798">Visszaváltás</translation>
 <translation id="4997086284911172121">Nincs internetkapcsolat.</translation>
 <translation id="4999850761179946438">Kérdezés a Geminitől erről a képről</translation>
 <translation id="5001526427543320409">Harmadik felektől származó cookie-k</translation>
@@ -4047,6 +4055,7 @@ Elindítja a következőt: <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation
 <translation id="5340787663756381836">&amp;Keresés és szerkesztés</translation>
 <translation id="534449933710420173">Név nélküli mappa</translation>
 <translation id="5345916423802287046">Alkalmazás indítása bejelentkezéskor</translation>
+<translation id="5346502268358693029">Ha be van kapcsolva, a rendszer az Ön Google-fiókjába (<ph name="EMAIL" />) menti az adatokat, és Ön az összes eszközén használhatja őket. Ha ki van kapcsolva, a rendszer csak erre az eszközre menti az adatokat. A ChromeOS szinkronizálási lehetőségeiért lépjen a <ph name="LINK_BEGIN" />ChromeOS beállításaihoz<ph name="LINK_END" />.</translation>
 <translation id="5350116201946341974">Bolondos</translation>
 <translation id="535123479159372765">Szöveg vágólapra másolva másik eszközről</translation>
 <translation id="5352257124367865087">Webhelyengedélyek kezelése</translation>
@@ -4637,6 +4646,7 @@ Győződjön meg arról, hogy nem ad ki bizalmas adatokat.</translation>
 <translation id="6022659036123304283">Tegye személyessé a Chrome-ot</translation>
 <translation id="6024317249717725918">Videóképkocka keresése a következővel: <ph name="VISUAL_SEARCH_PROVIDER" /></translation>
 <translation id="6025215716629925253">Veremkivonat</translation>
+<translation id="6025847581686394662">A lapokat oldalra helyezheti, ha megnyitja valamelyik lap helyi menüjét, és kiválasztja a „Lapok megjelenítése függőlegesen” lehetőséget.</translation>
 <translation id="6026819612896463875"><ph name="WINDOW_TITLE" /> – USB-eszköz csatlakoztatva</translation>
 <translation id="6027945736510816438">Erre gondolt: <ph name="WEBSITE" />?</translation>
 <translation id="6028117231645531007">Ujjlenyomat hozzáadása</translation>
@@ -4799,6 +4809,7 @@ Győződjön meg arról, hogy nem ad ki bizalmas adatokat.</translation>
 <translation id="6200780647297916498">Lap pozíciója</translation>
 <translation id="6201345951596836663">Link másolva</translation>
 <translation id="6203247599828309566">Jelszóra vonatkozó megjegyzést mentett ezen a webhelyen. A megtekintéséhez kattintson a kulcs ikonra.</translation>
+<translation id="6205807433466016885">Visszahelyezheti a lapokat oldalra, ha jobb egérgombbal rákattint a lapsorra, és kiválasztja a „Lapok megjelenítése függőlegesen” lehetőséget.</translation>
 <translation id="6205993460077903908"><ph name="WINDOW_TITLE" /> – A mikrofon felvételt készít</translation>
 <translation id="6206199626856438589">A rendszer kijelentkezteti a megjelenített webhelyekről (a megnyitott lapok esetében is)</translation>
 <translation id="6206311232642889873">Ké&amp;p másolása</translation>
@@ -5863,6 +5874,7 @@ Győződjön meg arról, hogy nem ad ki bizalmas adatokat.</translation>
 <translation id="7328162502911382168">(<ph name="COUNT" />)</translation>
 <translation id="732845903678043302">{BOOKMARK_COUNT,plural, =1{1 könyvjelzőt csak erre az eszközre ment a rendszer. Ha szeretné más eszközökön is használni, mentse Google-fiókjába.}other{{BOOKMARK_COUNT} könyvjelző csak ezen az eszközön kerül mentésre. Ha a többi eszközén is használni szeretné őket, mentse őket a Google-fiókjába.}}</translation>
 <translation id="7328867076235380839">Érvénytelen kombináció</translation>
+<translation id="7329498115253166766">A másik számítógépe egy másik fiókot használ, amely több mentett információval rendelkezik. Ezt a fiókot ezen a számítógépen is használhatja. A jelenlegi lapok nyitva maradnak.</translation>
 <translation id="733058866272972585">Ez a webhely nem használhat azonosítókat a védett tartalmak lejátszásához.</translation>
 <translation id="7332618715997319332">Elindítva</translation>
 <translation id="7335974957018254119">Helyesírás-ellenőrzés használata a következő nyelveknél:</translation>
@@ -6138,6 +6150,7 @@ Győződjön meg arról, hogy nem ad ki bizalmas adatokat.</translation>
 <translation id="7627749368210392160">A webhelyek ezt a funkciót használhatják a helyi hálózaton lévő más eszközökhöz való hozzáféréshez</translation>
 <translation id="7629206210984165492">Levert</translation>
 <translation id="7631887513477658702">&amp;Az ilyen típusú fájlokat mindig nyissa meg</translation>
+<translation id="7634098349019154859">A Drive megnyitása</translation>
 <translation id="7635048370253485243">A rendszergazda tűzte ki</translation>
 <translation id="7635733478696751470">A kapcsolódó lapok csoportosításához kattintson jobb egérgombbal</translation>
 <translation id="7636175154537919400">Kattintson a jobb egérgombbal a többi lap ideiglenes elrejtéséhez</translation>
@@ -6456,6 +6469,7 @@ Ide tartozhatnak a telepített szoftverekkel, valamint a fájlokkal, a böngész
 <translation id="798779949890829624">Ezt a beállítást a rendszergazdája kezeli</translation>
 <translation id="7988355189918024273">Kisegítő lehetőségek bekapcsolása</translation>
 <translation id="7992462686695281167">&amp;Inkognitó</translation>
+<translation id="7995510082635820598">A lapokat oldalra helyezheti, ha megnyitja valamelyik lap helyi menüjét, és kiválasztja a „Lapok megjelenítése függőlegesen” lehetőséget.</translation>
 <translation id="7997826902155442747">Folyamatprioritás</translation>
 <translation id="7998701048266085837">URL-ek</translation>
 <translation id="7999229196265990314">A rendszer a következő fájlokat hozta létre:
@@ -7316,6 +7330,7 @@ Ide tartozhatnak a telepített szoftverekkel, valamint a fájlokkal, a böngész
 <translation id="8904787158537906492">A link vágólapra másolása sikerült.</translation>
 <translation id="890518297681039136">A művelet ismeretlen okból nem sikerült.</translation>
 <translation id="8905253417215700291">A <ph name="GOOGLE_PASSWORD_MANAGER" /> erős jelszót hozott létre ehhez a webhelyhez</translation>
+<translation id="8905373190779815968">Visszajelzés küldése az eszközalapú AI-ról</translation>
 <translation id="890616557918890486">Forrás módosítása</translation>
 <translation id="8909833622202089127">A webhely nyomon követi a tartózkodási helyét</translation>
 <translation id="8911478306361447917">A funkciók és a bővítmények gyorsparancsai</translation>

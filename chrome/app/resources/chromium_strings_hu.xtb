@@ -39,6 +39,7 @@
 <translation id="1330562121671411446">Nyelvfelismerés</translation>
 <translation id="1344429655882689538">{COUNT,plural, =1{A Speciális védelemhez újra kell indítania a Chromiumot a frissítés alkalmazásához. Van megnyitott inkognitó vagy izolált ablak. Az újraindítás után nem fog újra megnyílni.}other{A Speciális védelemhez újra kell indítania a Chromiumot a frissítés alkalmazásához. # inkognitó és izolált ablak van megnyitva a profilokban. Az újraindítás után nem fognak újra megnyílni.}}</translation>
 <translation id="1345251407431278948">Sikeres kitűzés. A Képkereső funkcióhoz az eszköztár új gombjával is hozzáférhet</translation>
+<translation id="1371721670344140302">Ha nem használja tovább a(z) <ph name="USER_EMAIL" /> fiókot a Chromiumban, nem fogja tudni ott folytatni a böngészést, ahol abbahagyta a telefonján.</translation>
 <translation id="1383876407941801731">Keresés</translation>
 <translation id="141901961143729572">Ossza meg gondolatait</translation>
 <translation id="1465192221147974788">Az ablak megosztásához engedélyezze a Chromium számára a képernyőrögzítést a Rendszerbeállításokban.</translation>
@@ -163,6 +164,7 @@
 <translation id="2635452620547538388">Igazolja személyazonosságát, ha a Chromium-adatokat szeretné használni és tárolni a fiókjában (<ph name="ACCOUNT_EMAIL" />)</translation>
 <translation id="2637732208198500597">{COUNT,plural, =0{A Speciális védelemhez újra kell indítania a Chromiumot a frissítés alkalmazásához}=1{A Speciális védelemhez újra kell indítania a Chromiumot a frissítés alkalmazásához. Az inkognitó ablak nem fog újra megnyílni.}other{A Speciális védelemhez újra kell indítania a Chromiumot a frissítés alkalmazásához. A(z) # inkognitóablak nem fog újra megnyílni.}}</translation>
 <translation id="263863604136125912">A Chromium indítása</translation>
+<translation id="2640178793698001348">Ha nem használja tovább a(z) <ph name="USER_EMAIL" /> fiókot a Chromiumban, nem fogja tudni ott folytatni a böngészést, ahol abbahagyta a másik eszközén.</translation>
 <translation id="2648074677641340862">Az operációs rendszer hibát jelzett a telepítés során. Kérjük, töltse le újra a Chromiumot.</translation>
 <translation id="2676569452213089702">Könnyen hozzáférhet a Gemini a Chromiumban szolgáltatáshoz az eszközén, még akkor is, ha a Chromium kis méretre van állítva.</translation>
 <translation id="2711502716910134313">Chromium lap</translation>
@@ -256,6 +258,7 @@
 <translation id="3728124580182886854">A Chromium és más Google-szolgáltatások összekapcsolása személyre szabási és egyéb célokból</translation>
 <translation id="3729187154190517324">A „Lap és egyebek hozzáadása” gombbal több lapot, fájlt és eszközt is hozzáadhat a keresés elmélyítése céljából.</translation>
 <translation id="3751920144677881410">Az eszköztáron található „Kereső oldalsó panelje” gombbal újra megnyithatja a Kereső oldalsó paneljét, hogy kérdéseket tehessen fel böngészés közben</translation>
+<translation id="3752825155028161026">Vezérlelheti, hogy a böngészési előzmények hogyan legyenek használhatók az Ön egyéb adataival a Google-szolgáltatásokban. A személyre szabottabb élmény érdekében kapcsolja be az Internetes és alkalmazástevékenységek beállítást, és adja hozzá a Chromium-előzményeket és -tevékenységeket.</translation>
 <translation id="3788675262216168505">Chromium-profilok kezelése</translation>
 <translation id="3790262771324122253">További információ arról, hogy miért tilt le bizonyos letöltéseket a Chromium</translation>
 <translation id="3793196697433239004">Az eszköz tárhelyét használja. A Chromium 45 nap elteltével vagy kevés tárhely esetén eltávolítja a nem használt AI-modelleket.</translation>
@@ -334,6 +337,7 @@
 <translation id="4549180975214802957">Ha bejelent egy olyan webhelyet, amelyről úgy gondolja, hogy káros, azzal mindenki számára biztonságosabbá teszi az internetezést.</translation>
 <translation id="4570813286784708942">A Chromium letiltotta ezt a letöltést, mert Ön kikapcsolta a Biztonságos Böngészést, és a fájl nem ellenőrizhető</translation>
 <translation id="4583692638088316420">A Google Lens kipróbálása a Chromiummal telefonon</translation>
+<translation id="4585792140112663256">Ha mindkét fiókot használni szeretné a Chromiumban, hozzon létre egy új profilt.</translation>
 <translation id="4594305310729380060">Az eszközön található Jelszókezelőbe</translation>
 <translation id="459535195905078186">Chromium-alkalmazások</translation>
 <translation id="4598116752460667024">Keressen rá a listában található bármelyik folyamatra.</translation>
@@ -347,6 +351,7 @@
 <translation id="4673151026126227699">Ha a Chromium használati jelentéseit is megosztja, ezek a jelentések tartalmazzák az Ön által felkeresett URL-eket.</translation>
 <translation id="4673710618874938871">Bejelentkezve mint <ph name="USER_NAME" />, tagság. A fiók menüjének megnyitása</translation>
 <translation id="4677944499843243528">Úgy tűnik, a profilt egy másik Chromium-folyamat (<ph name="PROCESS_ID" />) használja egy másik számítógépen (<ph name="HOST_NAME" />). A Chromium zárolta a profilt, hogy az ne sérülhessen. Ha biztos benne, hogy nem használja másik folyamat a profilt, feloldhatja azt, és újraindíthatja a Chromiumot.</translation>
+<translation id="4678301364380025386">Ha nem használja tovább a(z) <ph name="USER_EMAIL" /> fiókot a Chromiumban, nem fogja tudni ott folytatni a böngészést, ahol abbahagyta a táblagépén.</translation>
 <translation id="4680828127924988555">Telepítés megszakítása</translation>
 <translation id="4708193446201257833">Amíg be van jelentkezve, használhatja a Google-fiókjában tárolt jelszavait és egyéb tartalmait a Chromiumban. A(z) <ph name="SHORTCUT" /> billentyűparancs módosíthatja a Google-szolgáltatásokra vonatkozó beállításait.</translation>
 <translation id="4708774505295300557">Valaki korábban <ph name="ACCOUNT_EMAIL_LAST" /> néven bejelentkezett a Chromiumba erről a számítógépről. Az adatai elkülönítéséhez hozzon létre új Chromium-felhasználót.</translation>
@@ -385,6 +390,7 @@
 <translation id="5289287148052354622">A Chromium app letöltése</translation>
 <translation id="5294316920224716406">Inkognitó módban való böngészéskor a Chromium figyelmezteti Önt a nem biztonságos kapcsolatot használó webhelyek betöltése előtt</translation>
 <translation id="5296581118566748922">Keresés a Chromiummal</translation>
+<translation id="5296599232588824197">Ha nem használja tovább a(z) <ph name="USER_EMAIL" /> fiókot a Chromiumban, akkor nem fogja tudni ott folytatni a böngészést, ahol abbahagyta a másik számítógépén.</translation>
 <translation id="5313228254328109263">Chromium-frissítési belső szolgáltatás</translation>
 <translation id="5324450571874973775">Használhatja őket a Chromiumban a Gemini egyéb funkcióival együtt</translation>
 <translation id="5346389065299425353">Több lap, fájl és eszköz hozzáadásával elmélyítheti a keresést</translation>
@@ -536,6 +542,7 @@ Ha ez az oldal nem a várt módon működik, próbálkozzon az optimalizálás e
 <translation id="6637855549677695722">Amikor legközelebb megnyitja a Chromiumot <ph name="DEVICE_TYPE" /> eszközén, megjelenik egy üzenet, amely a Chromium legjobb biztonsági funkcióinak használatát javasolja.</translation>
 <translation id="6637908313088374648">A Chromium mostantól elindul a Windows indításakor, így azonnal elkezdheti a böngészést. Ezt a funkciót a beállítások között lehet kikapcsolni.</translation>
 <translation id="6644846457769259194">Eszköz frissítése (<ph name="PROGRESS_PERCENT" />)</translation>
+<translation id="6651251230970242022">Visszavált a Chromiumban a következő fiókra: <ph name="USER_EMAIL" />?</translation>
 <translation id="665732753414869868">A Chromiumnak kamerahasználati engedélyre van szüksége, hogy 3D-s térképet készíthessen az Ön környezetéről</translation>
 <translation id="6669284030132180248">Ha Google-fiókjába is menti könyvjelzőit, a Chromiumban nyomon követheti a termékek árait, és értesítést kaphat, amikor az árak csökkennek.</translation>
 <translation id="6676384891291319759">Internetelérés</translation>
@@ -604,6 +611,7 @@ Ha ez az oldal nem a várt módon működik, próbálkozzon az optimalizálás e
 <translation id="7252276985725323153">Azonnal elkezdheti a böngészést: a Chromium mostantól a Windows indításakor is elindulhat.</translation>
 <translation id="7274695763216404502">Sikeres kitűzés. Ha megint használni szeretné a Képkeresőt, megteheti az eszköztárból</translation>
 <translation id="7288567540154601580">Lapok és bővítmények</translation>
+<translation id="7292471077214270524">Ha nem használja tovább a(z) <ph name="USER_EMAIL" /> fiókot a Chromiumban, nem fogja tudni ott folytatni a böngészést, ahol abbahagyta a többi eszközén.</translation>
 <translation id="7295544978856094497">{NUM_EXTENSIONS,plural, =1{A Chromium az eltávolítását javasolja}other{A Chromium az eltávolításukat javasolja}}</translation>
 <translation id="7296334833518879294">A rendszerhang megosztásához nyissa meg a Rendszerbeállításokat, és engedélyezze a „System Audio Recording Only” (Csak a rendszerhang rögzítése) beállítást a Chromiumra vonatkozóan. Ezután újra kell indítania a Chromiumot.</translation>
 <translation id="7299899569525778554">Keresés az asztalról</translation>

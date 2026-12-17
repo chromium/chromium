@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Laadi leht hiljem</translation>
 <translation id="1010225406377140704">Võtke uue lingi küsimiseks ühendust saatjaga</translation>
 <translation id="1011206368273183593">Failide ettevalmistamine</translation>
+<translation id="1014131330798096362">See muster ei näi vastavat kehtivale e-posti aadressi domeenile. Kasutajad ei pruugi saada sisse logida või nad võidakse välja logida.</translation>
 <translation id="1014509239502131234">Tulemuse tagasivõtmine</translation>
 <translation id="1015730422737071372">Esitage lisateavet</translation>
 <translation id="1016671033299705843">Juhiloa turvaliselt lisamine</translation>
@@ -2212,6 +2213,7 @@ Hiljem maksmise valikute peitmiseks avage <ph name="BEGIN_LINK" />makseseaded<ph
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Virtuaalreaalsus</translation>
 <translation id="4671339777629075741">Ümbrik DL</translation>
+<translation id="4673368870541813206">Veebileht saadab andmeid välja</translation>
 <translation id="4675391562155186035">Pääsuvõti • teie Chrome Profile</translation>
 <translation id="467662567472608290">Server ei suutnud tõestada, et see on domeen <ph name="DOMAIN" />, selle turvasertifikaat sisaldab vigu. Selle põhjuseks võib olla vale seadistus või ründaja, kes on sekkunud teie ühendusse.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> soovib vastata juurdepääsetavuse sündmustele</translation>
@@ -4480,6 +4482,7 @@ Lisateave:
 <translation id="8406071103346257942">peatada teie ekraaniluku kasutamise paroolide sisestamiseks</translation>
 <translation id="8407618705357144341">Microsoft Entraga liitumine:</translation>
 <translation id="8409413588194360210">maksetöötlejad</translation>
+<translation id="8410622133567216434">Sisu, mille saadavad välja teie külastatavad lehed teatud veebisaitidel (nt taustataotlused, vormikirjed või viibad), saadetakse analüüsimiseks Google Cloudi või kolmandatele osapooltele. Teie organisatsiooni eeskirjade kohaselt võidakse andmeid skannida tundliku sisu suhtes või talletada administraatorile ülevaatamiseks.</translation>
 <translation id="8410956920192583322">Igakuiselt või neli osamakset</translation>
 <translation id="8412145213513410671">Krahhid (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Peate sisestama sama parooli kaks korda.</translation>

@@ -102,6 +102,7 @@
 <translation id="1896602904211344018">Hent Chrome-appen</translation>
 <translation id="1919130412786645364">Tillad login i Chrome</translation>
 <translation id="1925069572871307609">Hvis du vil have fremtidige Google Chrome-opdateringer, skal du have Windows 10 version 1809 eller nyere. Denne computer anvender en ældre version af Windows 10.</translation>
+<translation id="196082935038228643">Vil du skifte din konto i Chrome tilbage til <ph name="USER_EMAIL" />?</translation>
 <translation id="1975069140856174874">Næste gang du åbner Chrome på din <ph name="DEVICE_TYPE" />, får du en meddelelse, hvor du kan aktivere Chromiums bedste sikkerhedsfunktioner.</translation>
 <translation id="1975400514743766362">Tag Googles sikkerhedsfunktioner med på farten med Chrome-appen på din <ph name="DEVICE_TYPE" /></translation>
 <translation id="1979600810166324878">Øg sikkerheden på farten med Udvidet beskyttet browsing i Chrome til iOS</translation>
@@ -184,6 +185,7 @@ Hvis denne side ikke fungerer som forventet, kan du prøve at tillade optimering
 <translation id="2747021967398957654">{count,plural, =1{Nogle af dine Chrome-data er endnu ikke gemt på din Google-konto. Prøv at vente et par minutter, før du logger ud. Hvis du logger ud nu, slettes disse data (1 element).}one{Nogle af dine Chrome-data er endnu ikke gemt på din Google-konto. Prøv at vente et par minutter, før du logger ud. Hvis du logger ud nu, slettes disse data ({count} element).}other{Nogle af dine Chrome-data er endnu ikke gemt på din Google-konto. Prøv at vente et par minutter, før du logger ud. Hvis du logger ud nu, slettes disse data ({count} elementer).}}</translation>
 <translation id="2753623023919742414">Klik for at søge</translation>
 <translation id="2757826245013442432">{COUNT,plural, =0{Avanceret beskyttelse kræver, at du genstarter Chrome for at anvende en opdatering}=1{Avanceret beskyttelse kræver, at du genstarter Chrome for at anvende en opdatering. Dit inkognitovindue åbnes ikke igen.}one{Avanceret beskyttelse kræver, at du genstarter Chrome for at anvende en opdatering. # inkognitovindue åbnes ikke igen.}other{Avanceret beskyttelse kræver, at du genstarter Chrome for at anvende en opdatering. # inkognitovinduer åbnes ikke igen.}}</translation>
+<translation id="2774258043933839337">Hvis du stopper med at bruge <ph name="USER_EMAIL" /> som din konto i Chrome, kan du ikke fortsætte, hvor du slap, på din tablet.</translation>
 <translation id="2797864378188255696">Når du logger ind i Google-tjenester som f.eks. Gmail eller YouTube med <ph name="USER_EMAIL" />, kan du automatisk logge ind i Chrome med den samme konto</translation>
 <translation id="2799162042226656283">Dit Chrome</translation>
 <translation id="2799223571221894425">Genstart</translation>
@@ -218,6 +220,7 @@ Hvis denne side ikke fungerer som forventet, kan du prøve at tillade optimering
 <translation id="304285957253771186">Advarsel! Google Chrome kan ikke forhindre udvidelser i at registrere din browserhistorik. Fjern markeringen af denne valgmulighed for at deaktivere denne udvidelse i isoleret tilstand.</translation>
 <translation id="3045032126857188731">Oversat sprog: <ph name="LANGUAGE" /></translation>
 <translation id="3047590466164881923">Luk dialogboks til feedback</translation>
+<translation id="3053451595142418545">Hvis du vil bruge begge konti i Chrome, skal du oprette en ny profil.</translation>
 <translation id="306179102415443347">Brug din genvej til hurtigt at gå til Google Adgangs­kode­admin­istrator. Du kan flytte din genvej til din computers startskærm eller appliste.</translation>
 <translation id="3065168410429928842">Fanen Chrome</translation>
 <translation id="3080151273017101988">Fortsæt med at køre baggrundsapps, når Google Chrome er lukket</translation>
@@ -321,6 +324,7 @@ Hvis denne side ikke fungerer som forventet, kan du prøve at tillade optimering
 <translation id="4103543596018881622">Google Søgning i Chrome er fastgjort til værktøjslinjen.</translation>
 <translation id="4110895483821904099">Konfigurer din nye Chrome-profil</translation>
 <translation id="4111566860456076004">Chrome kan ikke verificere, hvor denne udvidelse kommer fra, og den kan derfor være skadelig. Du bør fjerne udvidelsen fra Chrome, så den ikke længere kan se og ændre dine data på de websites, du besøger, bl.a. dine personlige oplysninger.</translation>
+<translation id="4148337376737923185">Administrer, hvordan browserhistorik bruges sammen med dine øvrige data i Google-tjenester. Aktivér Web- og appaktivitet, og medtag Chrome-historik og -aktivitet for at få en mere personligt tilpasset brugeroplevelse.</translation>
 <translation id="4148957013307229264">Installerer...</translation>
 <translation id="4149882025268051530">Installationsprogrammet kunne ikke pakke arkivet ud. Download Google Chrome igen.</translation>
 <translation id="415112847282352845">For at kunne se dine adresser m.m. på alle dine enheder skal du logge ind i Chrome. Denne adresse gemmes på din Google-konto, når du er logget ind.</translation>
@@ -356,6 +360,7 @@ Hvis denne side ikke fungerer som forventet, kan du prøve at tillade optimering
 <translation id="4440999670272408191">Du kan til enhver tid fjerne dem. Chrome kan automatisk downloade dem igen, når et website eller en funktion har brug for dem.</translation>
 <translation id="4450664632294415862">Chrome – Login på netværk – <ph name="PAGE_TITLE" /></translation>
 <translation id="4458462641685292929">En anden handling i Google Chrome er i gang. Prøv igen senere.</translation>
+<translation id="4486932506039159635">Hvis du stopper med at bruge <ph name="USER_EMAIL" /> som din konto i Chrome, kan du ikke fortsætte, hvor du slap, på dine andre enheder.</translation>
 <translation id="4493028449971051158">Opstartsfejl: Kør installationsprogrammet som administrator.</translation>
 <translation id="4501471624619070934">Installationen mislykkedes, fordi der er begrænset adgang i dette land.</translation>
 <translation id="4501839397124711198">Du kan fastgøre Google Søgning i sidepanelet, så du kan stille spørgsmål, mens du browser</translation>
@@ -368,6 +373,7 @@ Hvis denne side ikke fungerer som forventet, kan du prøve at tillade optimering
 <translation id="4608435347866444037">Søg med dette billede via Google Lens</translation>
 <translation id="4624065194742029982">Inkognitotilstand i Chrome</translation>
 <translation id="4680828127924988555">Annuller installation</translation>
+<translation id="4708752532105362423">Hvis du stopper med at bruge <ph name="USER_EMAIL" /> som din konto i Chrome, kan du ikke fortsætte, hvor du slap, på din telefon.</translation>
 <translation id="4720851490453439956">Google Updater Internal Service</translation>
 <translation id="4724676981607797757">Installationen mislykkedes på grund af en fejl med ikke-understøttet protokol.</translation>
 <translation id="4728575227883772061">Installationen mislykkedes på grund af en ikke-specificeret fejl. Hvis Google Chrome kører, bedes du lukke programmet og prøve igen.</translation>
@@ -401,6 +407,7 @@ Hvis denne side ikke fungerer som forventet, kan du prøve at tillade optimering
 <translation id="5003967926796347400">Klik på "Google Adgangs­kode­admin­istrator"</translation>
 <translation id="5043786843026425788">Få flere oplysninger om at søge med Google Lens i Chrome</translation>
 <translation id="504867494566807945">Åbn links i Chrome fra en hvilken som helst app. Den fastgøres også til proceslinjen, så du nemt kan tilgå den.</translation>
+<translation id="5063105938851626283">Hvis du stopper med at bruge <ph name="USER_EMAIL" /> som din konto i Chrome, kan du ikke fortsætte, hvor du slap, på din anden computer.</translation>
 <translation id="507983337152787026">Start en ny tråd med Google Søgning</translation>
 <translation id="5098698934038952252">{COUNT,plural, =1{Avanceret beskyttelse kræver, at du genstarter Chrome for at anvende en opdatering. Der er et åbent inkognitovindue eller isoleret vindue. Det åbnes ikke igen, når du har genstartet.}one{Avanceret beskyttelse kræver, at du genstarter Chrome for at anvende en opdatering. Der er # inkognitovindue og isoleret vindue åbent på tværs af profilerne. De åbnes ikke igen, når du har genstartet.}other{Avanceret beskyttelse kræver, at du genstarter Chrome for at anvende en opdatering. Der er # inkognitovinduer og isolerede vinduer åbne på tværs af profilerne. De åbnes ikke igen, når du har genstartet.}}</translation>
 <translation id="5105120510934353742">Hvis du vil have Google Chrome-opdateringer fremover, skal du have macOS 13 eller nyere. Denne computer anvender macOS 12.</translation>
@@ -567,6 +574,7 @@ Hvis denne side ikke fungerer som forventet, kan du prøve at tillade optimering
 <translation id="6532945796722480006">Åbn Gemini i Chrome Canary</translation>
 <translation id="6539493053177300926">Nem adgang til Gemini i Chrome på din enhed, selvom Chrome er minimeret.</translation>
 <translation id="6556755379298048869">Søg med en tastaturgenvej.</translation>
+<translation id="6568596721337235845">Hvis du stopper med at bruge <ph name="USER_EMAIL" /> som din konto i Chrome, kan du ikke fortsætte, hvor du slap, på din anden enhed.</translation>
 <translation id="6585124893636629274">Luk Gemini i Chrome</translation>
 <translation id="659498884637196217">I Google Adgangs­kode­admin­istrator på denne enhed</translation>
 <translation id="6612152958212564387">Du sender ikke brugsstatistik og nedbrudsrapporter til Google. <ph name="BEGIN_LINK" />Administrer<ph name="END_LINK" /></translation>

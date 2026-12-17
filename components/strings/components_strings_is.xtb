@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Hlaða síðu seinna</translation>
 <translation id="1010225406377140704">Hafðu samband við sendandann til að biðja um nýjan tengil.</translation>
 <translation id="1011206368273183593">Undirbýr skrár</translation>
+<translation id="1014131330798096362">Þetta mynstur virðist ekki passa við gilt lén netfangs. Notendur geta hugsanlega ekki skráð sig inn eða verða skráðir út.</translation>
 <translation id="1014509239502131234">Afturkallar niðurstöðu</translation>
 <translation id="1015730422737071372">Veita frekari upplýsingar</translation>
 <translation id="1016671033299705843">Bættu ökuskírteini við á öruggan hátt</translation>
@@ -2212,6 +2213,7 @@ Farðu í <ph name="BEGIN_LINK" />greiðslustillingar<ph name="END_LINK" /> til 
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Sýndarveruleiki</translation>
 <translation id="4671339777629075741">Umslag: DL</translation>
+<translation id="4673368870541813206">Vefsíða sendir gögn</translation>
 <translation id="4675391562155186035">Aðgangslykill • Chrome-prófíllinn þinn</translation>
 <translation id="467662567472608290">Þessi þjónn gat ekki sannað að hann sé <ph name="DOMAIN" />; öryggisvottorð hans inniheldur villur. Þetta kann að orsakast af vanstillingu eða tölvuþrjóti sem komist hefur inn í tenginguna.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> vill svara aðgengisatburðum</translation>
@@ -4479,6 +4481,7 @@ Farðu í <ph name="BEGIN_LINK" />greiðslustillingar<ph name="END_LINK" /> til 
 <translation id="8406071103346257942">hætta að nota skjálásinn til að fylla út aðgangsorð</translation>
 <translation id="8407618705357144341">Microsoft Entra-tenging:</translation>
 <translation id="8409413588194360210">greiðslumiðlara</translation>
+<translation id="8410622133567216434">Efni sem er sent af síðum sem þú opnar á tilteknum vefsvæðum, t.d. bakgrunnsbeiðnir, færslur á eyðublöðum eða tilkynningar, er sent til Google Cloud eða þriðju aðila til greiningar. Samkvæmt reglum fyrirtækisins þíns kunna gögn að vera skönnuð í leit að viðkvæmu efni eða geymd til yfirferðar hjá kerfisstjóra.</translation>
 <translation id="8410956920192583322">Mánaðarlegar eða 4 afborganir</translation>
 <translation id="8412145213513410671">Hrun (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Þú verður að slá sama aðgangsorðið inn tvisvar.</translation>

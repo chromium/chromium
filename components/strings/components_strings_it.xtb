@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Carica la pagina più tardi</translation>
 <translation id="1010225406377140704">Contatta l'utente che ha inviato l'invito per chiedergli di inviarti un nuovo link</translation>
 <translation id="1011206368273183593">Preparazione file</translation>
+<translation id="1014131330798096362">Questo pattern non sembra corrispondere a un dominio di indirizzo email valido. Gli utenti potrebbero non essere in grado di accedere o potrebbero essere disconnessi.</translation>
 <translation id="1014509239502131234">Annullamento del risultato in corso…</translation>
 <translation id="1015730422737071372">Fornisci ulteriori dettagli</translation>
 <translation id="1016671033299705843">Aggiungi la patente di guida in modo sicuro</translation>
@@ -2209,6 +2210,7 @@ Per nascondere le opzioni di pagamento posticipato, vai alle <ph name="BEGIN_LIN
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Realtà virtuale</translation>
 <translation id="4671339777629075741">Busta DL</translation>
+<translation id="4673368870541813206">I dati vengono inviati da una pagina web</translation>
 <translation id="4675391562155186035">Passkey • Il tuo profilo Chrome</translation>
 <translation id="467662567472608290">Questo server non è riuscito a dimostrare che si tratta di <ph name="DOMAIN" />; il relativo certificato di sicurezza contiene errori. Il problema potrebbe essere dovuto a un'errata configurazione o a un attaccante che intercetta la connessione.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> vuole rispondere agli eventi di accessibilità</translation>
@@ -4476,6 +4478,7 @@ Ulteriori dettagli:
 <translation id="8406071103346257942">non usare più il blocco schermo per inserire le password</translation>
 <translation id="8407618705357144341">Aggiunta a Microsoft Entra:</translation>
 <translation id="8409413588194360210">gestori dei pagamenti</translation>
+<translation id="8410622133567216434">I contenuti inviati dalle pagine che visiti su determinati siti web, come richieste in background, voci di moduli o prompt, vengono inviati a Google Cloud o a terze parti per essere analizzati. In base alle policy della tua organizzazione, i dati potrebbero essere analizzati per rilevare contenuti sensibili o archiviati per essere esaminati da un amministratore.</translation>
 <translation id="8410956920192583322">Mensile o in 4 rate</translation>
 <translation id="8412145213513410671">Arresti anomali (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Devi inserire la stessa passphrase due volte.</translation>

@@ -41,6 +41,7 @@ Sumir eiginleikar kunna að vera óaðgengilegir og breytingar á kjörstillingu
 <translation id="1330562121671411446">Greina tungumál</translation>
 <translation id="1344429655882689538">{COUNT,plural, =1{Ítarleg vernd krefst þess að þú endurræsir Chromium til að setja upp uppfærslu. Huliðsgluggi eða einangraður gluggi er opinn. Hann opnast ekki aftur að endurræsingu lokinni.}one{Ítarleg vernd krefst þess að þú endurræsir Chromium til að setja upp uppfærslu. # gluggi (huliðsgluggar og einangraðir gluggar) er opinn á prófílum. Þessi gluggar opnast ekki aftur eftir endurræsingu.}other{Ítarleg vernd krefst þess að þú endurræsir Chromium til að setja upp uppfærslu. # huliðsgluggar og einangraðir gluggar eru opnir á prófílum. Þessi gluggar opnast ekki aftur eftir endurræsingu.}}</translation>
 <translation id="1345251407431278948">Fest! Nú geturðu opnað myndaleit aftur með því að ýta á nýja hnappinn á tækjastikunni</translation>
+<translation id="1371721670344140302">Ef þú hættir að nota <ph name="USER_EMAIL" /> sem reikninginn þinn í Chromium muntu ekki geta haldið áfram þar sem frá var horfið í símanum.</translation>
 <translation id="1383876407941801731">Leita</translation>
 <translation id="141901961143729572">Segðu skoðun þína</translation>
 <translation id="1465192221147974788">Leyfðu skjáupptöku í Chromium í kerfisstillingunum til að deila glugganum þínum.</translation>
@@ -165,6 +166,7 @@ Sumir eiginleikar kunna að vera óaðgengilegir og breytingar á kjörstillingu
 <translation id="2635452620547538388">Staðfestu að þetta sért þú til að nota og vista Chromium-gögn á reikningnum þínum, <ph name="ACCOUNT_EMAIL" /></translation>
 <translation id="2637732208198500597">{COUNT,plural, =0{Ítarleg vernd krefst þess að þú endurræsir Chromium til að setja upp uppfærslu}=1{Ítarleg vernd krefst þess að þú endurræsir Chromium til að setja upp uppfærslu. Huliðsglugginn enduropnast ekki.}one{Ítarleg vernd krefst þess að þú endurræsir Chromium til að setja upp uppfærslu. # huliðsgluggi enduropnast ekki.}other{Ítarleg vernd krefst þess að þú endurræsir Chromium til að setja upp uppfærslu. # huliðsgluggar enduropnast ekki.}}</translation>
 <translation id="263863604136125912">Ræsa Chromium</translation>
+<translation id="2640178793698001348">Ef þú hættir að nota <ph name="USER_EMAIL" /> sem reikninginn þinn í Chromium muntu ekki geta haldið áfram þar sem frá var horfið í hinu tækinu þínu.</translation>
 <translation id="2648074677641340862">Stýrikerfisvilla kom upp við uppsetningu. Sæktu Chromium aftur.</translation>
 <translation id="2676569452213089702">Auðvelt aðgengi að Gemini í Chromium í öðrum tækjum, jafnvel þó Chromium sé minnkað.</translation>
 <translation id="2711502716910134313">Chromium flipi</translation>
@@ -258,6 +260,7 @@ Sumir eiginleikar kunna að vera óaðgengilegir og breytingar á kjörstillingu
 <translation id="3728124580182886854">Tengdu Chromium við aðrar Google-þjónustur til að sérsníða upplifun þína og fleira</translation>
 <translation id="3729187154190517324">Þrengdu leitina með því að bæta við mörgum flipum, skrám og verkfærum með því að nota hnappinn „Bæta við flipa og fleiru“.</translation>
 <translation id="3751920144677881410">Með hnappinum „Leit í hliðarglugga“ á tækjastikunni getur þú opnað leit í hliðarglugga aftur til að spyrja spurninga á meðan þú vafrar</translation>
+<translation id="3752825155028161026">Stjórnaðu því hvernig vafraferillinn er notaður með öðrum gögnum úr Google-þjónustum. Kveiktu á vef- og forritavirkni og taktu Chromium-feril og -virkni með til að njóta sérsniðnari upplifunar.</translation>
 <translation id="3788675262216168505">Stjórna Chromium-prófílum</translation>
 <translation id="3790262771324122253">Kynntu þér hvers vegna Chromium lokar á sumt niðurhal</translation>
 <translation id="3793196697433239004">Notar geymslurými tækis. Chromium fjarlægir ónotuð gervigreindarlíkön eftir 45 daga eða þegar geymslurými er lítið</translation>
@@ -336,6 +339,7 @@ Sumir eiginleikar kunna að vera óaðgengilegir og breytingar á kjörstillingu
 <translation id="4549180975214802957">Auktu netöryggi allra með því að tilkynna vefsvæði sem þú telur að sé skaðlegt.</translation>
 <translation id="4570813286784708942">Chromium lokaði á þetta niðurhal vegna þess að þú slökktir á öruggri vefskoðun og ekki er hægt að staðfesta skrána</translation>
 <translation id="4583692638088316420">Prófaðu Google-linsu með Chromium í símanum þínum</translation>
+<translation id="4585792140112663256">Ef þú ætlar að nota báða reikningana í Chromium þarftu að búa til nýjan prófíl.</translation>
 <translation id="4594305310729380060">Í Aðgangsorðastjórnun í þessu tæki</translation>
 <translation id="459535195905078186">Chromium forrit</translation>
 <translation id="4598116752460667024">Leitaðu að hvaða ferli sem er á listanum.</translation>
@@ -349,6 +353,7 @@ Sumir eiginleikar kunna að vera óaðgengilegir og breytingar á kjörstillingu
 <translation id="4673151026126227699">Ef þú deilir einnig Chromium notkunarskýrslum innihalda þær skýrslur vefslóðirnar sem þú opnar</translation>
 <translation id="4673710618874938871">Skráð(ur) inn sem <ph name="USER_NAME" />, aðild. Opna reikningsvalmyndina</translation>
 <translation id="4677944499843243528">Annað Chromium-ferli (<ph name="PROCESS_ID" />) virðist vera að nota þennan prófíl í annarri tölvu (<ph name="HOST_NAME" />). Chromium hefur læst prófílnum svo að hann skemmist ekki. Ef þú ert viss um að engin önnur ferli séu að nota þennan prófíl geturðu tekið hann úr lás og endurræst Chromium.</translation>
+<translation id="4678301364380025386">Ef þú hættir að nota <ph name="USER_EMAIL" /> sem reikninginn þinn í Chromium muntu ekki geta haldið áfram þar sem frá var horfið í spjaldtölvunni þinni.</translation>
 <translation id="4680828127924988555">Hætta við uppsetningu</translation>
 <translation id="4708193446201257833">Á meðan þú ert innskráð(ur) geturðu notað aðgangsorðin þín og fleira af Google-reikningnum þínum í Chromium. <ph name="SHORTCUT" /> getur breytt stillingum þínum fyrir Google-þjónustur.</translation>
 <translation id="4708774505295300557">Einhver skráði sig inn á Chromium úr þessari tölvu sem <ph name="ACCOUNT_EMAIL_LAST" />. Stofnaðu nýjan notanda í Chromium til að halda þínum upplýsingum aðskildum frá hinum notandanum.</translation>
@@ -387,6 +392,7 @@ Sumir eiginleikar kunna að vera óaðgengilegir og breytingar á kjörstillingu
 <translation id="5289287148052354622">Sækja Chromium-forritið</translation>
 <translation id="5294316920224716406">Þegar vafrað er í huliðsstillingu mun Chromium vara þig við áður en vefsvæði með ótrygga tengingu er hlaðið</translation>
 <translation id="5296581118566748922">Leita með Chromium</translation>
+<translation id="5296599232588824197">Ef þú hættir að nota <ph name="USER_EMAIL" /> sem reikninginn þinn í Chromium muntu ekki geta haldið áfram þaðan sem frá var horfið í hinni tölvunni þinni.</translation>
 <translation id="5313228254328109263">Innri uppfærsluþjónusta Chromium</translation>
 <translation id="5324450571874973775">Notaðu hana samhliða öðrum Gemini-eiginleikum í Chromium</translation>
 <translation id="5346389065299425353">Dýpkaðu leitina þína með því að bæta við mörgum flipum, skrám og verkfærum</translation>
@@ -538,6 +544,7 @@ Ef þessi síða virkar ekki sem skyldi skaltu prófa að leyfa fínstillingu.</
 <translation id="6637855549677695722">Næst þegar þú opnar Chromium í <ph name="DEVICE_TYPE" /> muntu sjá ábendingu um að fá bestu öryggiseiginleika Chromium.</translation>
 <translation id="6637908313088374648">Chromium ræsist nú þegar Windows ræsist, svo að þú getur byrjað að vafra samstundis. Þú getur slökkt á þessu í stillingunum.</translation>
 <translation id="6644846457769259194">Uppfærir tækið (<ph name="PROGRESS_PERCENT" />)</translation>
+<translation id="6651251230970242022">Viltu breyta reikningnum þínum í Chromium aftur í <ph name="USER_EMAIL" />?</translation>
 <translation id="665732753414869868">Chromium verður að fá leyfi fyrir myndavél til að búa til þrívíddarkort af umhverfi þínu</translation>
 <translation id="6669284030132180248">Ef þú vistar bókamerkin þín einnig á Google-reikningnum þínum geturðu vaktað verð á vörum í Chromium og fengið tilkynningar þegar verð lækka</translation>
 <translation id="6676384891291319759">Aðgangur að internetinu</translation>
@@ -608,6 +615,7 @@ Ekki er hægt að vista ný bókamerki á reikningnum þínum fyrr en þú eyði
 <translation id="7252276985725323153">Byrjaðu að vafra samstundis: Nú getur Chromium ræst þegar Windows ræsist.</translation>
 <translation id="7274695763216404502">Fest! Opnaðu myndaleit aftur af tækjastikunni</translation>
 <translation id="7288567540154601580">Flipar og viðbætur</translation>
+<translation id="7292471077214270524">Ef þú hættir að nota <ph name="USER_EMAIL" /> sem reikninginn þinn í Chromium muntu ekki geta haldið áfram þaðan sem frá var horfið í hinum tækjunum þínum.</translation>
 <translation id="7295544978856094497">{NUM_EXTENSIONS,plural, =1{Chromium mælir með að þú fjarlægir hana}one{Chromium mælir með að þú fjarlægir þær}other{Chromium mælir með að þú fjarlægir þær}}</translation>
 <translation id="7296334833518879294">Til að deila kerfishljóði skaltu opna kerfisstillingarnar og leyfa „Aðeins upptaka kerfishljóðs“ fyrir Chromium. Þú þarft að endurræsa Chromium í kjölfarið.</translation>
 <translation id="7299899569525778554">Leita úr tölvu</translation>

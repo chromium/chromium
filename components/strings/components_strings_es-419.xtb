@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Cargar la página más tarde</translation>
 <translation id="1010225406377140704">Comunícate con el remitente para solicitar un nuevo vínculo</translation>
 <translation id="1011206368273183593">Preparando archivos</translation>
+<translation id="1014131330798096362">Parece que este patrón no coincide con un dominio de dirección de correo electrónico válido. Es posible que los usuarios no puedan acceder o que se cierre su sesión.</translation>
 <translation id="1014509239502131234">Deshaciendo resultado</translation>
 <translation id="1015730422737071372">Proporciona más detalles</translation>
 <translation id="1016671033299705843">Agregar una licencia de conducir de forma segura</translation>
@@ -2213,6 +2214,7 @@ Para ocultar las opciones de pago más tarde, ve a la <ph name="BEGIN_LINK" />co
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Realidad virtual</translation>
 <translation id="4671339777629075741">Sobre DL</translation>
+<translation id="4673368870541813206">Una página web envía datos</translation>
 <translation id="4675391562155186035">Llave de acceso • tu perfil de Chrome</translation>
 <translation id="467662567472608290">Este servidor no pudo probar que su dominio es <ph name="DOMAIN" />; el certificado de seguridad contiene errores. Es posible que esto se deba a una configuración incorrecta o a que un atacante interceptó la conexión.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> desea responder a los eventos de accesibilidad</translation>
@@ -4481,6 +4483,7 @@ Detalles adicionales:
 <translation id="8406071103346257942">dejar de usar el bloqueo de pantalla para completar contraseñas.</translation>
 <translation id="8407618705357144341">Unión a Microsoft Entra:</translation>
 <translation id="8409413588194360210">controladores de pago</translation>
+<translation id="8410622133567216434">El contenido que envían las páginas que visitas en ciertos sitios web, como solicitudes en segundo plano, entradas de formularios o mensajes, se manda a Google Cloud o a terceros para su análisis. Según las políticas de tu organización, es posible que los datos se analicen en busca de contenido sensible o que se almacenen para que los revise un administrador.</translation>
 <translation id="8410956920192583322">Mensual o en 4 cuotas</translation>
 <translation id="8412145213513410671">Fallas (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Debes ingresar la misma frase de contraseña dos veces.</translation>

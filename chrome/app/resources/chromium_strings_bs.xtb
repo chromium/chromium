@@ -376,7 +376,7 @@ Neke funkcije možda neće biti dostupne i promjene postavki se neće sačuvati.
 <translation id="5088350632679445418">Pokreni novu prepisku s Pretraživanjem</translation>
 <translation id="5123973130450702873">Chromium treba odobrenje da prati vaše ruke</translation>
 <translation id="5141988424377517949">Niste je posjetili već neko vrijeme. Chromium je uklonio odobrenja "<ph name="PERMISSION_1" />", "<ph name="PERMISSION_2" />" i "<ph name="PERMISSION_3" />".</translation>
-<translation id="5168954962162525521">Postavite pitanje o ovoj stranici</translation>
+<translation id="5168954962162525521">Pitajte o ovoj stranici</translation>
 <translation id="5171868502429358653">Prijavite se u Chromium</translation>
 <translation id="5174969993834422967">Obično blokirate obavještenja. Da dozvolite ovoj web lokaciji da vas obavještava, kliknite na ikonu obavještenja u desnom uglu lokacijske trake.</translation>
 <translation id="5174983315706567306">Nema dovoljno prostora na disku.</translation>
@@ -714,7 +714,7 @@ Chromium ne može vratiti vaše postavke.</translation>
 <translation id="81770708095080097">Ovaj fajl je opasan pa ga je Chromium blokirao.</translation>
 <translation id="8177354974561647890">Da koristite ovaj profil uz Pretraživanje putem Chromiuma, otvorite Chromium i prijavite se</translation>
 <translation id="8177472873527554730">Nije moguće pronaći sadržaj na stranici</translation>
-<translation id="8177569936387833594">Zatvori pretraživanje slika</translation>
+<translation id="8177569936387833594">Zatvaranje pretraživanja pomoću slika</translation>
 <translation id="8200109504272824693">Unesite pristupni izraz da koristite i sačuvate podatke Chromiuma na računu <ph name="USER_EMAIL" /></translation>
 <translation id="820759916613250543">Pretražite ovu sliku uz pretraživanje pomoću slika</translation>
 <translation id="8221491193165283816">Obično blokirate obavještenja. Da dozvolite ovoj web lokaciji da vas obavještava, kliknite ovdje.</translation>
