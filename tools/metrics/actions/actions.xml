@@ -38038,6 +38038,15 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
+<action name="Signin_Signin_FromTtcEntryPoint">
+  <owner>iansong@google.com</owner>
+  <owner>chrome-signin-team@google.com</owner>
+  <description>
+    Recorded on sign in start from access point
+    signin_metrics::AccessPoint::kTtcEntryPoint.
+  </description>
+</action>
+
 <action name="Signin_Signin_FromUserManager">
   <owner>gogerald@chromium.org</owner>
   <description>

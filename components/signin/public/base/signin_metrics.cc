@@ -658,7 +658,6 @@ void RecordSigninUserActionForAccessPoint(AccessPoint access_point) {
     case AccessPoint::kAppSwitcherAISummarization:
     case AccessPoint::kGeminiExternalAppStoreEvent:
     case AccessPoint::kEnterpriseProxy:
-    case AccessPoint::kTtcEntryPoint:
       NOTREACHED() << "Access point " << static_cast<int>(access_point)
                    << " is not supposed to log signin user actions.";
     case AccessPoint::kCollaborationShareTabGroup:
@@ -861,6 +860,10 @@ void RecordSigninUserActionForAccessPoint(AccessPoint access_point) {
     case AccessPoint::kGeminiMagicStackTip:
       base::RecordAction(
           base::UserMetricsAction("Signin_Signin_FromGeminiMagicStackTip"));
+      break;
+    case AccessPoint::kTtcEntryPoint:
+      base::RecordAction(
+          base::UserMetricsAction("Signin_Signin_FromTtcEntryPoint"));
       break;
   }
 }

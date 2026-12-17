@@ -397,7 +397,8 @@ enum class AccessPoint : int {
   // Triggered when entering the Gemini flow from the Magic Stack Chrome Tip
   // card. iOS only.
   kGeminiMagicStackTip = 119,
-  // Triggered when a signed-out user starts a TTC session. Android only.
+  // Triggered when a signed-out user, or one needing reauth, starts a TTC
+  // session. Android and Desktop.
   kTtcEntryPoint = 120,
   // Add values above this line with a corresponding label to the
   // "SigninAccessPoint" enum in

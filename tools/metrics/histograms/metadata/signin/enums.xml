@@ -1565,7 +1565,7 @@ chromium-metrics-reviews@google.com.
   <int value="117" label="Account switching promo"/>
   <int value="118" label="Profile menu switch account (Desktop only)"/>
   <int value="119" label="Gemini Magic Stack tip (iOS only)"/>
-  <int value="120" label="TTC entry point (Android only)"/>
+  <int value="120" label="TTC entry point (Android and Desktop)"/>
 </enum>
 
 <enum name="SigninAccountReconcilorState">

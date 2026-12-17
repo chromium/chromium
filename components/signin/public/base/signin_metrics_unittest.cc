@@ -61,6 +61,7 @@ const AccessPoint kAccessPointsThatSupportUserAction[] = {
     AccessPoint::kAccountSwitchingPromo,
     AccessPoint::kProfileMenuSwitchAccount,
     AccessPoint::kGeminiMagicStackTip,
+    AccessPoint::kTtcEntryPoint,
 };
 
 const AccessPoint kAccessPointsThatSupportImpression[] = {
