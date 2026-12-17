@@ -15,6 +15,7 @@
 
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/sanitizer_buildflags.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
@@ -26,7 +27,10 @@
 #include "cc/layers/append_quads_data.h"
 #include "cc/layers/picture_layer.h"
 #include "cc/paint/deferred_value_map.h"
+#include "cc/paint/discardable_image_map.h"
+#include "cc/paint/display_item_list.h"
 #include "cc/paint/draw_image.h"
+#include "cc/paint/paint_op.h"
 #include "cc/test/fake_content_layer_client.h"
 #include "cc/test/fake_impl_task_runner_provider.h"
 #include "cc/test/fake_layer_tree_frame_sink.h"
@@ -6392,6 +6396,146 @@ TEST_F(LegacySWPictureLayerImplTest, InvalidateRasterInducingScrolls) {
   EXPECT_EQ(info2.visual_rect, active_layer()->invalidation().bounds());
   EXPECT_EQ(pending_image_map, pending_layer()->discardable_image_map());
   EXPECT_EQ(pending_image_map, active_layer()->discardable_image_map());
+}
+
+TEST_F(LegacySWPictureLayerImplTest,
+       ReusesEmptyDiscardableImageMapWithoutDiscardableImages) {
+  constexpr gfx::Size kLayerBounds(100, 100);
+  auto make_raster_source = [&](scoped_refptr<DisplayItemList> display_list) {
+    FakeContentLayerClient client;
+    client.set_display_item_list(std::move(display_list));
+    RecordingSource recording;
+    Region invalidation;
+    recording.Update(kLayerBounds, 1, client, invalidation);
+    return FakeRasterSource::CreateFromRecordingSource(recording);
+  };
+
+  auto make_solid_list = [&](SkColor4f color) {
+    auto list = base::MakeRefCounted<DisplayItemList>();
+    list->StartPaint();
+    list->push<DrawColorOp>(color, SkBlendMode::kSrcOver);
+    list->EndPaintOfUnpaired(gfx::Rect(kLayerBounds));
+    list->Finalize();
+    return list;
+  };
+
+  auto make_image_list = [&]() {
+    auto list = base::MakeRefCounted<DisplayItemList>();
+    PaintImage image = CreateDiscardablePaintImage(gfx::Size(50, 50));
+    list->StartPaint();
+    list->push<DrawImageOp>(image, 0.0f, 0.0f);
+    list->EndPaintOfUnpaired(gfx::Rect(kLayerBounds));
+    list->Finalize();
+    return list;
+  };
+
+  SetupPendingTree();
+  pending_layer()->SetBounds(kLayerBounds);
+
+  // First display list without discardable images allocates an empty map.
+  pending_layer()->SetRasterSource(
+      make_raster_source(make_solid_list(SkColors::kRed)), Region());
+  scoped_refptr<const DiscardableImageMap> first_empty_map =
+      pending_layer()->discardable_image_map();
+  ASSERT_TRUE(first_empty_map);
+  EXPECT_TRUE(first_empty_map->empty());
+
+  // Consecutive display list without discardable images reuses the same empty
+  // map instance.
+  pending_layer()->SetRasterSource(
+      make_raster_source(make_solid_list(SkColors::kBlue)), Region());
+  EXPECT_EQ(first_empty_map, pending_layer()->discardable_image_map());
+
+  // Transitioning to a display list with a discardable image allocates a new
+  // non-empty map.
+  pending_layer()->SetRasterSource(make_raster_source(make_image_list()),
+                                   Region());
+  scoped_refptr<const DiscardableImageMap> map_with_image =
+      pending_layer()->discardable_image_map();
+  ASSERT_TRUE(map_with_image);
+  EXPECT_NE(first_empty_map, map_with_image);
+  EXPECT_FALSE(map_with_image->empty());
+
+  // Transitioning from a non-empty map back to a display list without
+  // discardable images allocates a new empty map.
+  pending_layer()->SetRasterSource(
+      make_raster_source(make_solid_list(SkColors::kGreen)), Region());
+  scoped_refptr<const DiscardableImageMap> second_empty_map =
+      pending_layer()->discardable_image_map();
+  ASSERT_TRUE(second_empty_map);
+  EXPECT_NE(map_with_image, second_empty_map);
+  EXPECT_TRUE(second_empty_map->empty());
+
+  // Another consecutive display list without discardable images reuses the new
+  // empty map instance.
+  pending_layer()->SetRasterSource(
+      make_raster_source(make_solid_list(SkColors::kYellow)), Region());
+  EXPECT_EQ(second_empty_map, pending_layer()->discardable_image_map());
+}
+
+TEST_F(LegacySWPictureLayerImplTest,
+       ClearsPaintWorkletRecordsOnActivationWhenDisplayListHasNoImages) {
+  constexpr gfx::Size kLayerBounds(100, 100);
+  auto make_raster_source = [&](scoped_refptr<DisplayItemList> display_list) {
+    FakeContentLayerClient client;
+    client.set_display_item_list(std::move(display_list));
+    RecordingSource recording;
+    Region invalidation;
+    recording.Update(kLayerBounds, 1, client, invalidation);
+    return FakeRasterSource::CreateFromRecordingSource(recording);
+  };
+
+  auto make_solid_list = [&](SkColor4f color) {
+    auto list = base::MakeRefCounted<DisplayItemList>();
+    list->StartPaint();
+    list->push<DrawColorOp>(color, SkBlendMode::kSrcOver);
+    list->EndPaintOfUnpaired(gfx::Rect(kLayerBounds));
+    list->Finalize();
+    return list;
+  };
+
+  scoped_refptr<TestPaintWorkletInput> input =
+      base::MakeRefCounted<TestPaintWorkletInput>(gfx::SizeF(50, 50));
+  auto worklet_list = base::MakeRefCounted<DisplayItemList>();
+  worklet_list->StartPaint();
+  worklet_list->push<DrawImageOp>(CreatePaintWorkletPaintImage(input), 0.0f,
+                                  0.0f);
+  worklet_list->EndPaintOfUnpaired(gfx::Rect(kLayerBounds));
+  worklet_list->Finalize();
+
+  SetupPendingTree(make_raster_source(worklet_list), gfx::Size(),
+                   Region(gfx::Rect(kLayerBounds)));
+  ASSERT_EQ(pending_layer()->GetPaintWorkletRecordMap().size(), 1u);
+  EXPECT_TRUE(pending_layer()->GetPaintWorkletRecordMap().contains(input));
+  scoped_refptr<const DiscardableImageMap> map_with_worklet =
+      pending_layer()->discardable_image_map();
+  ASSERT_TRUE(map_with_worklet);
+
+  ActivateTree();
+  ASSERT_EQ(active_layer()->GetPaintWorkletRecordMap().size(), 1u);
+  EXPECT_TRUE(active_layer()->GetPaintWorkletRecordMap().contains(input));
+
+  // Transitioning to a display list without discardable images must allocate a
+  // new empty map so activation syncs the cleared paint worklet records to the
+  // active layer.
+  SetupPendingTree(make_raster_source(make_solid_list(SkColors::kRed)),
+                   gfx::Size(), Region(gfx::Rect(kLayerBounds)));
+  scoped_refptr<const DiscardableImageMap> empty_map =
+      pending_layer()->discardable_image_map();
+  ASSERT_TRUE(empty_map);
+  EXPECT_NE(map_with_worklet, empty_map);
+  EXPECT_TRUE(empty_map->empty());
+  EXPECT_TRUE(pending_layer()->GetPaintWorkletRecordMap().empty());
+
+  ActivateTree();
+  EXPECT_EQ(empty_map, active_layer()->discardable_image_map());
+  EXPECT_TRUE(active_layer()->GetPaintWorkletRecordMap().empty());
+
+  // A subsequent display list without discardable images or paint worklets
+  // reuses the empty map instance.
+  SetupPendingTree(make_raster_source(make_solid_list(SkColors::kBlue)),
+                   gfx::Size(), Region(gfx::Rect(kLayerBounds)));
+  EXPECT_EQ(empty_map, pending_layer()->discardable_image_map());
 }
 
 enum {

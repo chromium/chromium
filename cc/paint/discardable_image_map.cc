@@ -373,9 +373,11 @@ scoped_refptr<DiscardableImageMap> DiscardableImageMap::Generate(
     PaintWorkletInputs* paint_worklet_inputs) {
   TRACE_EVENT0("cc", "DiscardableImageMap::Generate");
   scoped_refptr<DiscardableImageMap> image_map(new DiscardableImageMap());
-  Generator generator(*image_map, paint_op_buffer, bounds,
-                      raster_inducing_scroll_offsets, decoding_mode_map,
-                      paint_worklet_inputs);
+  if (paint_op_buffer.has_discardable_images()) {
+    Generator generator(*image_map, paint_op_buffer, bounds,
+                        raster_inducing_scroll_offsets, decoding_mode_map,
+                        paint_worklet_inputs);
+  }
   CHECK(!image_map->images_rtree_);
   return image_map;
 }
