@@ -5280,6 +5280,8 @@ void Element::DetachLayoutTree(bool performing_reattach) {
     if (!performing_reattach) {
       DetachOverscroll();
       data->ClearPseudoElements();
+      // Re-fetch RareData() in case ClearPseudoElements() reallocated it.
+      data = RareData();
       data->ClearContainerQueryData();
       data->ClearOutOfFlowData();
       data->RemoveScrollMarkerGroupData();

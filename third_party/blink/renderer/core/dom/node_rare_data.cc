@@ -138,8 +138,8 @@ void NodeRareData::ClearPseudoElements() {
   PseudoElementData* data =
       static_cast<PseudoElementData*>(GetField(FieldId::kPseudoElementData));
   if (data) {
-    data->ClearPseudoElements();
     SetFieldToNullIfExists(FieldId::kPseudoElementData);
+    data->ClearPseudoElements();
   }
 }
 RareDataUpdate<void> NodeRareData::SetPseudoElement(
