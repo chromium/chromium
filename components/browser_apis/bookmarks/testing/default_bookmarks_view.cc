@@ -105,14 +105,15 @@ mojom::PermanentFolderType DefaultBookmarksView::GetPermanentFolderType(
 
 base::Uuid DefaultBookmarksView::GetUuid(const bookmarks::BookmarkNode* node) {
   CHECK(node);
-  const bool in_account_storage =
-      model_->GetNodeByUuid(
-          node->uuid(),
-          bookmarks::BookmarkModel::NodeTypeForUuidLookup::kAccountNodes) ==
-      node;
-  return uuid_mapper_.GetUuidFor(node, in_account_storage
-                                           ? BookmarkStorage::kAccount
-                                           : BookmarkStorage::kLocal);
+  return uuid_mapper_.GetUuidFor(node, [this, node]() {
+    const bool in_account_storage =
+        model_->GetNodeByUuid(
+            node->uuid(),
+            bookmarks::BookmarkModel::NodeTypeForUuidLookup::kAccountNodes) ==
+        node;
+    return in_account_storage ? BookmarkStorage::kAccount
+                              : BookmarkStorage::kLocal;
+  });
 }
 
 bool DefaultBookmarksView::IsSynced(const bookmarks::BookmarkNode* node) const {

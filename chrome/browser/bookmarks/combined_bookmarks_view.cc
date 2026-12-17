@@ -152,14 +152,15 @@ base::Uuid CombinedBookmarksView::GetUuid(const bookmarks::BookmarkNode* node) {
   if (node == synthetic_root_node_.get()) {
     return synthetic_root_node_->uuid();
   }
-  const bool in_account_storage =
-      model_->GetNodeByUuid(
-          node->uuid(),
-          bookmarks::BookmarkModel::NodeTypeForUuidLookup::kAccountNodes) ==
-      node;
-  return uuid_mapper_.GetUuidFor(
-      node, in_account_storage ? bookmarks_api::BookmarkStorage::kAccount
-                               : bookmarks_api::BookmarkStorage::kLocal);
+  return uuid_mapper_.GetUuidFor(node, [this, node]() {
+    const bool in_account_storage =
+        model_->GetNodeByUuid(
+            node->uuid(),
+            bookmarks::BookmarkModel::NodeTypeForUuidLookup::kAccountNodes) ==
+        node;
+    return in_account_storage ? bookmarks_api::BookmarkStorage::kAccount
+                              : bookmarks_api::BookmarkStorage::kLocal;
+  });
 }
 
 bool CombinedBookmarksView::IsSynced(

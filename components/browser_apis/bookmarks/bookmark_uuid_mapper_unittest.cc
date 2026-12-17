@@ -313,6 +313,51 @@ TEST_F(BookmarkUuidMapperTest, SameUuidInDifferentStoragesGetDistinctUuids) {
             account_api_uuid);
 }
 
+TEST_F(BookmarkUuidMapperTest, LazyStorageCallbackOnlyInvokedOnCacheMiss) {
+  const base::Uuid native_uuid =
+      base::Uuid::ParseLowercase(kSharedNativeUuidStr);
+  bookmarks::BookmarkNode node(/*id=*/1, native_uuid,
+                               GURL("https://example.com"));
+  BookmarkUuidMapper mapper;
+
+  int storage_calls = 0;
+  auto resolve_storage = [&storage_calls]() {
+    ++storage_calls;
+    return BookmarkStorage::kAccount;
+  };
+
+  const base::Uuid derived_uuid = mapper.GetUuidFor(&node, resolve_storage);
+  EXPECT_EQ(storage_calls, 1);
+
+  BookmarkUuidMapper reference_mapper;
+  EXPECT_EQ(derived_uuid,
+            reference_mapper.GetUuidFor(&node, BookmarkStorage::kAccount));
+
+  // Warm hit reuses cached mapping without invoking the storage callback.
+  EXPECT_EQ(mapper.GetUuidFor(&node, resolve_storage), derived_uuid);
+  EXPECT_EQ(storage_calls, 1);
+
+  // Removing the node clears the cache, so the next lookup resolves again.
+  mapper.RemoveNode(&node);
+  EXPECT_EQ(mapper.GetUuidFor(&node, resolve_storage), derived_uuid);
+  EXPECT_EQ(storage_calls, 2);
+
+  // Explicit overrides also bypass the storage callback.
+  bookmarks::BookmarkNode override_node(/*id=*/2,
+                                        base::Uuid::GenerateRandomV4(),
+                                        GURL("https://override.example.com"));
+  const base::Uuid custom_uuid = base::Uuid::GenerateRandomV4();
+  mapper.SetUuidOverride(&override_node, custom_uuid);
+  int override_storage_calls = 0;
+  EXPECT_EQ(mapper.GetUuidFor(&override_node,
+                              [&override_storage_calls]() {
+                                ++override_storage_calls;
+                                return BookmarkStorage::kLocal;
+                              }),
+            custom_uuid);
+  EXPECT_EQ(override_storage_calls, 0);
+}
+
 }  // namespace
 
 }  // namespace bookmarks_api

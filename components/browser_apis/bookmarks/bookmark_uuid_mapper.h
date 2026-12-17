@@ -10,6 +10,7 @@
 #include <optional>
 #include <vector>
 
+#include "base/functional/function_ref.h"
 #include "base/uuid.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 
@@ -102,6 +103,11 @@ class BookmarkUuidMapper {
   // `storage` must be the storage `node` is in.
   base::Uuid GetUuidFor(const bookmarks::BookmarkNode* node,
                         BookmarkStorage storage);
+
+  // Same as above, but resolves `storage` lazily via `get_storage` only when
+  // `node` has no existing mapping or override.
+  base::Uuid GetUuidFor(const bookmarks::BookmarkNode* node,
+                        base::FunctionRef<BookmarkStorage()> get_storage);
 
   // Returns the underlying BookmarkIdTuple associated with `api_uuid` if
   // mapped.

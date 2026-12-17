@@ -12,6 +12,7 @@
 #include "base/check.h"
 #include "base/check_deref.h"
 #include "base/containers/span.h"
+#include "base/functional/function_ref.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "components/bookmarks/browser/bookmark_node.h"
@@ -125,6 +126,12 @@ bool BookmarkUuidMapper::HasOverrideFor(const BookmarkIdTuple& tuple) const {
 
 base::Uuid BookmarkUuidMapper::GetUuidFor(const bookmarks::BookmarkNode* node,
                                           BookmarkStorage storage) {
+  return GetUuidFor(node, [storage]() { return storage; });
+}
+
+base::Uuid BookmarkUuidMapper::GetUuidFor(
+    const bookmarks::BookmarkNode* node,
+    base::FunctionRef<BookmarkStorage()> get_storage) {
   const BookmarkIdTuple tuple(node);
   CHECK(tuple.uuid().is_valid());
   auto [tuple_to_uuid_it, tuple_to_uuid_inserted] =
@@ -133,7 +140,7 @@ base::Uuid BookmarkUuidMapper::GetUuidFor(const bookmarks::BookmarkNode* node,
     return tuple_to_uuid_it->second;
   }
 
-  base::Uuid api_uuid = DeriveApiUuid(node, storage);
+  base::Uuid api_uuid = DeriveApiUuid(node, get_storage());
   // Only possible if the model violates UUID uniqueness within a storage, or a
   // node that was moved across storages is still cached. Stay unique at the
   // cost of stability for this node.
