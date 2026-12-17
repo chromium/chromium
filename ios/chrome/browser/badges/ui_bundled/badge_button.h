@@ -32,6 +32,10 @@
 // Keeps track of the FullScreen mode of the button.
 @property(nonatomic, assign) BOOL fullScreenOn;
 
+// Whether the button is displayed on a highlighted pill background and should
+// use the highlighted foreground style even when `accepted` is NO.
+@property(nonatomic, assign) BOOL onHighlightedBackground;
+
 // Sets the badge color to the accepted color if `accepted` is YES or the
 // default color if `accepted` is NO. Will animate change if `animated` is YES.
 - (void)setAccepted:(BOOL)accepted animated:(BOOL)animated;

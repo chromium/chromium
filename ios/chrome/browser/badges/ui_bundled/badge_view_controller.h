@@ -8,16 +8,17 @@
 #import <UIKit/UIKit.h>
 
 #import "ios/chrome/browser/badges/ui_bundled/badge_consumer.h"
+#import "ios/chrome/browser/badges/ui_bundled/badge_view_visibility_delegate.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_ui_element.h"
 
 @class BadgeButtonFactory;
-@protocol BadgeViewVisibilityDelegate;
 @class LayoutGuideCenter;
 
 // Manages badges to display that are received through BadgeConsumer. Currently
 // only displays the newest badge.
-@interface BadgeViewController
-    : UIViewController <BadgeConsumer, FullscreenUIElement>
+@interface BadgeViewController : UIViewController <BadgeConsumer,
+                                                   BadgePillBackgroundObserving,
+                                                   FullscreenUIElement>
 
 // The layout guide center to use to reference the displayed badge.
 @property(nonatomic, strong) LayoutGuideCenter* layoutGuideCenter;

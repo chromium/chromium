@@ -69,14 +69,28 @@ const CGFloat kSeparatorVerticalPadding = 12.0;
   BOOL _incognitoBadgeViewShouldBeVisible;
   /// Whether the badge view should be visible.
   BOOL _badgeViewShouldBeVisible;
+  /// Whether the badge view requires a highlighted pill when visible. Defaults
+  /// to YES so the container preserves existing behavior unless a badge
+  /// explicitly opts into a neutral pill.
+  BOOL _badgeViewRequiresHighlightedPill;
+  /// Observer notified when the shared pill switches between neutral and
+  /// highlighted.
+  __weak id<BadgePillBackgroundObserving> _pillBackgroundObserver;
+  /// Last pill highlight state delivered to `_pillBackgroundObserver`.
+  BOOL _lastNotifiedPillHighlighted;
+  /// Whether the contextual panel entrypoint is in the `kAvailable` state.
+  BOOL _contextualPanelEntrypointAvailable;
   /// Whether the reader mode chip should be visible.
   BOOL _readerModeChipShouldBeVisible;
 }
+
+@synthesize pillBackgroundObserver = _pillBackgroundObserver;
 
 - (instancetype)init {
   self = [super initWithFrame:CGRectZero];
 
   if (self) {
+    _badgeViewRequiresHighlightedPill = YES;
     _outerStackView = [[UIStackView alloc] init];
     _outerStackView.isAccessibilityElement = NO;
     _outerStackView.axis = UILayoutConstraintAxisHorizontal;
@@ -173,9 +187,28 @@ const CGFloat kSeparatorVerticalPadding = 12.0;
 
 #pragma mark - BadgeViewVisibilityDelegate
 
+- (void)setPillBackgroundObserver:
+    (id<BadgePillBackgroundObserving>)pillBackgroundObserver {
+  if (_pillBackgroundObserver == pillBackgroundObserver) {
+    return;
+  }
+  _pillBackgroundObserver = pillBackgroundObserver;
+  if (_availableStateOverlay) {
+    _lastNotifiedPillHighlighted = [self isPillHighlighted];
+    [pillBackgroundObserver
+        badgePillBackgroundDidChangeHighlighted:_lastNotifiedPillHighlighted];
+  }
+}
+
 - (void)setBadgeViewHidden:(BOOL)hidden {
   _badgeViewShouldBeVisible = !hidden;
   [self updateViewsVisibility];
+}
+
+- (void)setBadgeViewHidden:(BOOL)hidden
+    requiresHighlightedPill:(BOOL)requiresHighlightedPill {
+  _badgeViewRequiresHighlightedPill = requiresHighlightedPill;
+  [self setBadgeViewHidden:hidden];
 }
 
 #pragma mark - ContextualPanelEntrypointVisibilityDelegate
@@ -212,8 +245,12 @@ const CGFloat kSeparatorVerticalPadding = 12.0;
 
 - (void)setContextualPanelEntrypointState:
     (ContextualPanelEntrypointState)state {
-  _availableStateOverlay.hidden =
-      (state != ContextualPanelEntrypointState::kAvailable);
+  BOOL available = (state == ContextualPanelEntrypointState::kAvailable);
+  if (_contextualPanelEntrypointAvailable == available) {
+    return;
+  }
+  _contextualPanelEntrypointAvailable = available;
+  [self updateAvailableStateOverlayVisibility];
 }
 
 - (void)layoutSubviews {
@@ -514,6 +551,45 @@ const CGFloat kSeparatorVerticalPadding = 12.0;
   if (hasVisibleBadges) {
     _badgeBackgroundView.layer.cornerRadius =
         _badgeBackgroundView.bounds.size.height / 2.0;
+  }
+  [self updateAvailableStateOverlayVisibility];
+}
+
+// Returns YES when the shared pill background is currently visible and
+// highlighted (not neutral and not hidden).
+- (BOOL)isPillHighlighted {
+  return _badgeBackgroundView && !_badgeBackgroundView.hidden &&
+         _availableStateOverlay && _availableStateOverlay.hidden;
+}
+
+// Updates `_availableStateOverlay` and notifies `_pillBackgroundObserver` on
+// highlight transitions. Returns early when `_availableStateOverlay` is nil
+// (Page Action Menu disabled). Preserves `!_contextualPanelEntrypointAvailable`
+// unless `badgeView` is visible and explicitly opts into a neutral pill
+// (`!_badgeViewRequiresHighlightedPill`), in which case the pill stays
+// highlighted only while an active contextual panel entrypoint is visible.
+- (void)updateAvailableStateOverlayVisibility {
+  if (!_availableStateOverlay) {
+    return;
+  }
+  UIView* badgeView = self.badgeView;
+  UIView* contextualPanelView = self.contextualPanelEntrypointView;
+  BOOL badgeViewVisible = badgeView && !badgeView.hidden;
+  BOOL contextualPanelVisible =
+      contextualPanelView && !contextualPanelView.hidden;
+  BOOL hasHighlightedContent = !_contextualPanelEntrypointAvailable;
+  if (badgeViewVisible && !_badgeViewRequiresHighlightedPill) {
+    hasHighlightedContent =
+        contextualPanelVisible && !_contextualPanelEntrypointAvailable;
+  }
+  if (_availableStateOverlay.hidden != hasHighlightedContent) {
+    _availableStateOverlay.hidden = hasHighlightedContent;
+  }
+  BOOL pillHighlighted = [self isPillHighlighted];
+  if (pillHighlighted != _lastNotifiedPillHighlighted) {
+    _lastNotifiedPillHighlighted = pillHighlighted;
+    [_pillBackgroundObserver
+        badgePillBackgroundDidChangeHighlighted:pillHighlighted];
   }
 }
 

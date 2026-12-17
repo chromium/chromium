@@ -6,6 +6,7 @@
 
 #import <map>
 
+#import "base/apple/foundation_util.h"
 #import "base/memory/raw_ptr.h"
 #import "base/strings/utf_string_conversions.h"
 #import "base/test/scoped_feature_list.h"
@@ -14,8 +15,11 @@
 #import "ios/chrome/browser/badges/ui_bundled/badge_constants.h"
 #import "ios/chrome/browser/badges/ui_bundled/badge_consumer.h"
 #import "ios/chrome/browser/badges/ui_bundled/badge_item.h"
+#import "ios/chrome/browser/badges/ui_bundled/badge_tappable_item.h"
 #import "ios/chrome/browser/badges/ui_bundled/badge_type.h"
 #import "ios/chrome/browser/badges/ui_bundled/badge_type_util.h"
+#import "ios/chrome/browser/badges/ui_bundled/badge_view_controller.h"
+#import "ios/chrome/browser/badges/ui_bundled/badge_view_visibility_delegate.h"
 #import "ios/chrome/browser/infobars/model/badge_state.h"
 #import "ios/chrome/browser/infobars/model/infobar_badge_tab_helper.h"
 #import "ios/chrome/browser/infobars/model/infobar_badge_tab_helper_delegate.h"
@@ -37,6 +41,7 @@
 #import "ios/chrome/browser/shared/public/commands/browser_coordinator_commands.h"
 #import "ios/chrome/browser/shared/public/commands/page_info_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/web/public/test/fakes/fake_navigation_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
@@ -62,6 +67,28 @@ enum class TestParam {
   kOffTheRecord,
 };
 }  // namespace
+
+// Fake of BadgeViewVisibilityDelegate recording visibility and pill state.
+@interface FakeBadgeViewVisibilityDelegate
+    : NSObject <BadgeViewVisibilityDelegate>
+@property(nonatomic, assign, getter=isHidden) BOOL hidden;
+@property(nonatomic, assign) BOOL requiresHighlightedPill;
+@property(nonatomic, assign) int pillUpdateCount;
+@property(nonatomic, weak) id<BadgePillBackgroundObserving>
+    pillBackgroundObserver;
+@end
+
+@implementation FakeBadgeViewVisibilityDelegate
+- (void)setBadgeViewHidden:(BOOL)hidden {
+  self.hidden = hidden;
+}
+- (void)setBadgeViewHidden:(BOOL)hidden
+    requiresHighlightedPill:(BOOL)requiresHighlightedPill {
+  self.hidden = hidden;
+  self.requiresHighlightedPill = requiresHighlightedPill;
+  self.pillUpdateCount++;
+}
+@end
 
 // Fake of BadgeConsumer.
 @interface FakeBadgeConsumer : NSObject <BadgeConsumer>
@@ -412,4 +439,112 @@ TEST_F(BadgeButtonFactoryBlockedPermissionsTest,
             InfobarTypeForBadgeType(kBadgeTypePermissionsMicrophoneBlocked));
   EXPECT_FALSE(IsBlockedPermissionsBadgeType(kBadgeTypePermissionsCamera));
   EXPECT_FALSE(IsBlockedPermissionsBadgeType(kBadgeTypePermissionsMicrophone));
+}
+
+using BadgeViewControllerBlockedPermissionsTest = PlatformTest;
+
+// Tests that `BadgeViewController` reports pill requirements (including keeping
+// `kBadgeTypeOverflow` on a highlighted pill under the Page Action Menu) and
+// toggles blocked-permission icon tint when the pill highlight changes.
+TEST_F(BadgeViewControllerBlockedPermissionsTest, UpdatesTintForPillHighlight) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatureStates(
+      {{kGeminiKillSwitch, false}, {kPageActionMenu, true}});
+
+  BadgeButtonFactory* factory = [[BadgeButtonFactory alloc] init];
+  BadgeViewController* view_controller =
+      [[BadgeViewController alloc] initWithButtonFactory:factory];
+  FakeBadgeViewVisibilityDelegate* delegate =
+      [[FakeBadgeViewVisibilityDelegate alloc] init];
+  view_controller.visibilityDelegate = delegate;
+  delegate.pillBackgroundObserver = view_controller;
+  [view_controller loadViewIfNeeded];
+
+  BadgeTappableItem* blocked_mic = [[BadgeTappableItem alloc]
+      initWithBadgeType:kBadgeTypePermissionsMicrophoneBlocked];
+  blocked_mic.badgeState = BadgeStateNone;
+  [view_controller updateDisplayedBadges:@[ blocked_mic ]];
+  EXPECT_FALSE(delegate.hidden);
+  EXPECT_FALSE(delegate.requiresHighlightedPill);
+  ASSERT_EQ(1U, view_controller.view.subviews.count);
+  UIStackView* stack_view = base::apple::ObjCCastStrict<UIStackView>(
+      view_controller.view.subviews[0]);
+  ASSERT_EQ(1U, stack_view.arrangedSubviews.count);
+  BadgeButton* displayed_mic =
+      base::apple::ObjCCastStrict<BadgeButton>(stack_view.arrangedSubviews[0]);
+  // Defaults to white to match the highlighted-by-default pill background.
+  EXPECT_NSEQ(UIColor.whiteColor, displayed_mic.tintColor);
+
+  // When the container switches between neutral and highlighted pill
+  // backgrounds, the blocked icon toggles between toolbar tint and white, and
+  // stays order-independent with `-setAccepted:animated:`.
+  [delegate.pillBackgroundObserver badgePillBackgroundDidChangeHighlighted:NO];
+  EXPECT_NSEQ([UIColor colorNamed:kToolbarButtonColor],
+              displayed_mic.tintColor);
+  [delegate.pillBackgroundObserver badgePillBackgroundDidChangeHighlighted:YES];
+  EXPECT_NSEQ(UIColor.whiteColor, displayed_mic.tintColor);
+  [displayed_mic setAccepted:NO animated:NO];
+  EXPECT_NSEQ(UIColor.whiteColor, displayed_mic.tintColor);
+
+  BadgeTappableItem* allowed_camera =
+      [[BadgeTappableItem alloc] initWithBadgeType:kBadgeTypePermissionsCamera];
+  allowed_camera.badgeState = BadgeStateAccepted;
+  [view_controller updateDisplayedBadges:@[ allowed_camera, blocked_mic ]];
+  EXPECT_FALSE(delegate.hidden);
+  EXPECT_TRUE(delegate.requiresHighlightedPill);
+
+  // Non-blocked non-accepted badges keep `requiresHighlightedPill = YES`.
+  BadgeTappableItem* translate =
+      [[BadgeTappableItem alloc] initWithBadgeType:kBadgeTypeTranslate];
+  translate.badgeState = BadgeStateNone;
+  [view_controller updateDisplayedBadges:@[ translate ]];
+  EXPECT_FALSE(delegate.hidden);
+  EXPECT_TRUE(delegate.requiresHighlightedPill);
+
+  // Under the Page Action Menu, `kBadgeTypeOverflow` renders an always-original
+  // white glyph, so it requires a highlighted pill even with `BadgeStateNone`.
+  BadgeTappableItem* overflow =
+      [[BadgeTappableItem alloc] initWithBadgeType:kBadgeTypeOverflow];
+  overflow.badgeState = BadgeStateNone;
+  [view_controller setupWithDisplayedBadge:overflow];
+  EXPECT_FALSE(delegate.hidden);
+  EXPECT_TRUE(delegate.requiresHighlightedPill);
+  [view_controller updateDisplayedBadges:@[ blocked_mic, overflow ]];
+  EXPECT_FALSE(delegate.hidden);
+  EXPECT_TRUE(delegate.requiresHighlightedPill);
+}
+
+// Tests that `BadgeViewController` does not re-tint a blocked permission button
+// to white when `kPageActionMenu` is disabled, even if the pill observer
+// callback fires.
+TEST_F(BadgeViewControllerBlockedPermissionsTest,
+       IgnoresPillHighlightWhenPageActionMenuDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kPageActionMenu);
+
+  BadgeButtonFactory* factory = [[BadgeButtonFactory alloc] init];
+  BadgeViewController* view_controller =
+      [[BadgeViewController alloc] initWithButtonFactory:factory];
+  FakeBadgeViewVisibilityDelegate* delegate =
+      [[FakeBadgeViewVisibilityDelegate alloc] init];
+  view_controller.visibilityDelegate = delegate;
+  delegate.pillBackgroundObserver = view_controller;
+  [view_controller loadViewIfNeeded];
+
+  BadgeTappableItem* blocked_mic = [[BadgeTappableItem alloc]
+      initWithBadgeType:kBadgeTypePermissionsMicrophoneBlocked];
+  blocked_mic.badgeState = BadgeStateNone;
+  [view_controller setupWithDisplayedBadge:blocked_mic];
+  EXPECT_FALSE(delegate.hidden);
+  EXPECT_EQ(0, delegate.pillUpdateCount);
+  UIStackView* stack_view = base::apple::ObjCCastStrict<UIStackView>(
+      view_controller.view.subviews[0]);
+  BadgeButton* displayed_mic =
+      base::apple::ObjCCastStrict<BadgeButton>(stack_view.arrangedSubviews[0]);
+  UIColor* initial_tint = displayed_mic.tintColor;
+  EXPECT_NSNE(UIColor.whiteColor, initial_tint);
+
+  [delegate.pillBackgroundObserver badgePillBackgroundDidChangeHighlighted:NO];
+  [delegate.pillBackgroundObserver badgePillBackgroundDidChangeHighlighted:YES];
+  EXPECT_NSEQ(initial_tint, displayed_mic.tintColor);
 }

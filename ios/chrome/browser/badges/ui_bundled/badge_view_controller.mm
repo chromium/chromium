@@ -4,12 +4,13 @@
 
 #import "ios/chrome/browser/badges/ui_bundled/badge_view_controller.h"
 
+#import "base/apple/foundation_util.h"
 #import "base/check.h"
 #import "ios/chrome/browser/badges/ui_bundled/badge_button.h"
 #import "ios/chrome/browser/badges/ui_bundled/badge_button_factory.h"
 #import "ios/chrome/browser/badges/ui_bundled/badge_constants.h"
 #import "ios/chrome/browser/badges/ui_bundled/badge_item.h"
-#import "ios/chrome/browser/badges/ui_bundled/badge_view_visibility_delegate.h"
+#import "ios/chrome/browser/badges/ui_bundled/badge_type_util.h"
 #import "ios/chrome/browser/infobars/model/badge_state.h"
 #import "ios/chrome/browser/infobars/model/infobar_ios.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
@@ -44,6 +45,36 @@ CGFloat const kDividerCornerRadius = 1;
 // Vertical padding for separator.
 CGFloat const kDividerVerticalPadding = 12.0;
 
+// Returns true if `item` has `BadgeStateAccepted` set.
+bool IsBadgeItemAccepted(id<BadgeItem> item) {
+  return (item.badgeState & BadgeStateAccepted) != 0;
+}
+
+// Returns true if `item` needs a highlighted pill background on its own under
+// the Page Action Menu. `BadgeButtonFactory` configures `kBadgeTypeOverflow`
+// with an always-original white glyph, so it must stay on a highlighted pill to
+// remain visible in light mode.
+bool BadgeItemNeedsHighlightedPill(id<BadgeItem> item) {
+  return IsBadgeItemAccepted(item) || item.badgeType == kBadgeTypeOverflow;
+}
+
+// Returns true if `badges` should use a highlighted pill under the Page Action
+// Menu. Opts into a neutral pill when at least one blocked permission badge is
+// present and no badge requires a highlighted pill (accepted or overflow); all
+// other states return true to preserve existing behavior.
+bool RequiresHighlightedPillForBadges(NSArray<id<BadgeItem>>* badges) {
+  bool has_blocked_badge = false;
+  for (id<BadgeItem> item in badges) {
+    if (BadgeItemNeedsHighlightedPill(item)) {
+      return true;
+    }
+    if (IsBlockedPermissionsBadgeType(item.badgeType)) {
+      has_blocked_badge = true;
+    }
+  }
+  return !has_blocked_badge;
+}
+
 }  // namespace
 
 @interface BadgeViewController ()
@@ -71,6 +102,11 @@ CGFloat const kDividerVerticalPadding = 12.0;
   NSMutableArray<UIView*>* _separatorViews;
   // Array of currently displayed badges (Page Action Menu enabled only).
   NSArray<id<BadgeItem>>* _currentlyDisplayedBadges;
+  // Whether the shared pill background behind this view is highlighted. In
+  // production, `-setPillBackgroundObserver:` immediately pushes the
+  // container's current state at setup (initially `NO` while hidden); defaults
+  // to `YES` for callers and tests without a wired observer.
+  BOOL _pillHighlighted;
 }
 
 @synthesize forceDisabled = _forceDisabled;
@@ -82,6 +118,7 @@ CGFloat const kDividerVerticalPadding = 12.0;
     _buttonFactory = buttonFactory;
     _stackView = [[UIStackView alloc] init];
     _separatorViews = [[NSMutableArray alloc] init];
+    _pillHighlighted = YES;
   }
   return self;
 }
@@ -97,7 +134,8 @@ CGFloat const kDividerVerticalPadding = 12.0;
 #pragma mark BadgeConsumer
 
 - (void)setupWithDisplayedBadge:(id<BadgeItem>)displayedBadgeItem {
-  if (IsPageActionMenuEnabled()) {
+  const bool pageActionMenuEnabled = IsPageActionMenuEnabled();
+  if (pageActionMenuEnabled) {
     [self clearAllBadges];
     if (displayedBadgeItem) {
       BadgeButton* newButton = [self.buttonFactory
@@ -105,6 +143,9 @@ CGFloat const kDividerVerticalPadding = 12.0;
                      usingInfoBar:nil];
       [newButton setAccepted:displayedBadgeItem.badgeState & BadgeStateAccepted
                     animated:NO];
+      if (IsBlockedPermissionsBadgeType(newButton.badgeType)) {
+        newButton.onHighlightedBackground = _pillHighlighted;
+      }
       [self.stackView addArrangedSubview:newButton];
       if (displayedBadgeItem.badgeType == BadgeType::kBadgeTypeReaderMode) {
         [self.layoutGuideCenter
@@ -127,7 +168,14 @@ CGFloat const kDividerVerticalPadding = 12.0;
     }
   }
 
-  [self.visibilityDelegate setBadgeViewHidden:!displayedBadgeItem];
+  if (pageActionMenuEnabled) {
+    [self.visibilityDelegate
+             setBadgeViewHidden:!displayedBadgeItem
+        requiresHighlightedPill:RequiresHighlightedPillForBadges(
+                                    _currentlyDisplayedBadges)];
+  } else {
+    [self.visibilityDelegate setBadgeViewHidden:!displayedBadgeItem];
+  }
 }
 
 - (void)updateDisplayedBadge:(id<BadgeItem>)displayedBadgeItem
@@ -230,8 +278,10 @@ CGFloat const kDividerVerticalPadding = 12.0;
     BadgeButton* badgeButton =
         [self.buttonFactory badgeButtonForBadgeType:badgeItem.badgeType
                                        usingInfoBar:nil];
-    [badgeButton setAccepted:badgeItem.badgeState & BadgeStateAccepted
-                    animated:NO];
+    [badgeButton setAccepted:IsBadgeItemAccepted(badgeItem) animated:NO];
+    if (IsBlockedPermissionsBadgeType(badgeButton.badgeType)) {
+      badgeButton.onHighlightedBackground = _pillHighlighted;
+    }
 
     if (badgeItem.badgeType == BadgeType::kBadgeTypeReaderMode) {
       [self.layoutGuideCenter referenceView:badgeButton
@@ -241,7 +291,27 @@ CGFloat const kDividerVerticalPadding = 12.0;
     [self.stackView addArrangedSubview:badgeButton];
   }
 
-  [self.visibilityDelegate setBadgeViewHidden:(badgesToDisplay.count == 0)];
+  [self.visibilityDelegate setBadgeViewHidden:(badgesToDisplay.count == 0)
+                      requiresHighlightedPill:RequiresHighlightedPillForBadges(
+                                                  badgesToDisplay)];
+}
+
+#pragma mark - BadgePillBackgroundObserving
+
+- (void)badgePillBackgroundDidChangeHighlighted:(BOOL)highlighted {
+  if (_pillHighlighted == highlighted) {
+    return;
+  }
+  _pillHighlighted = highlighted;
+  if (!IsPageActionMenuEnabled()) {
+    return;
+  }
+  for (UIView* view in self.stackView.arrangedSubviews) {
+    BadgeButton* badgeButton = base::apple::ObjCCast<BadgeButton>(view);
+    if (badgeButton && IsBlockedPermissionsBadgeType(badgeButton.badgeType)) {
+      badgeButton.onHighlightedBackground = _pillHighlighted;
+    }
+  }
 }
 
 #pragma mark FullscreenUIElement

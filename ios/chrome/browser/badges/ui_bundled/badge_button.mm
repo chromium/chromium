@@ -52,12 +52,7 @@ const CGFloat kButtonCircularCornerRadiusDivisor = 2.0;
 - (void)setAccepted:(BOOL)accepted animated:(BOOL)animated {
   self.accepted = accepted;
   void (^changeTintColor)() = ^{
-    if (accepted) {
-      ConfigureIPHImageStyleForButton(self);
-    } else {
-      RemoveIPHImageStyleFromButton(self);
-      self.tintColor = [UIColor colorNamed:kToolbarButtonColor];
-    }
+    [self updateForegroundStyle];
     self.accessibilityIdentifier =
         [self accessibilityIdentifierForAcceptedState:accepted];
   };
@@ -67,6 +62,14 @@ const CGFloat kButtonCircularCornerRadiusDivisor = 2.0;
   } else {
     changeTintColor();
   }
+}
+
+- (void)setOnHighlightedBackground:(BOOL)onHighlightedBackground {
+  if (_onHighlightedBackground == onHighlightedBackground) {
+    return;
+  }
+  _onHighlightedBackground = onHighlightedBackground;
+  [self updateForegroundStyle];
 }
 
 - (void)setFullScreenOn:(BOOL)fullScreenOn {
@@ -87,6 +90,17 @@ const CGFloat kButtonCircularCornerRadiusDivisor = 2.0;
 }
 
 #pragma mark - Private
+
+// Updates the button's foreground style from `accepted` and
+// `onHighlightedBackground`.
+- (void)updateForegroundStyle {
+  if (self.accepted || self.onHighlightedBackground) {
+    ConfigureIPHImageStyleForButton(self);
+  } else {
+    RemoveIPHImageStyleFromButton(self);
+    self.tintColor = [UIColor colorNamed:kToolbarButtonColor];
+  }
+}
 
 - (NSString*)accessibilityIdentifierForAcceptedState:(BOOL)accepted {
   switch (self.badgeType) {

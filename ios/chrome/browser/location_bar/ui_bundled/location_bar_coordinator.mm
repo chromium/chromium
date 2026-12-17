@@ -702,8 +702,13 @@ const size_t kMaxURLDisplayChars = 32 * 1024;
   self.badgeViewController.layoutGuideCenter =
       LayoutGuideCenterForBrowser(self.browser);
   if (!IsLocationBarBadgeMigrationEnabled()) {
-    self.badgeViewController.visibilityDelegate =
+    id<BadgeViewVisibilityDelegate> visibilityDelegate =
         [self.viewController badgeViewVisibilityDelegate];
+    self.badgeViewController.visibilityDelegate = visibilityDelegate;
+    // TODO(crbug.com/569998074): Remove when migration is complete.
+    // TODO(crbug.com/598213297): Support neutral pill styling for blocked
+    // permission badges in `LocationBarBadgeViewController`.
+    visibilityDelegate.pillBackgroundObserver = self.badgeViewController;
   }
   [self.viewController addChildViewController:self.badgeViewController];
   [self.viewController setBadgeView:self.badgeViewController.view];

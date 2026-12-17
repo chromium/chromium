@@ -9,6 +9,9 @@
 
 #import "base/apple/foundation_util.h"
 #import "base/strings/sys_string_conversions.h"
+#import "base/test/scoped_feature_list.h"
+#import "ios/chrome/browser/badges/ui_bundled/badge_view_visibility_delegate.h"
+#import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/location_bar/ui_bundled/badges_container_view.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
@@ -276,4 +279,130 @@ TEST_F(LocationBarSteadyViewTest,
   [view_ setLocationBarBadgeView:badge_view];
   EXPECT_EQ(entrypoint_view,
             view_.badgesContainerView.contextualPanelEntrypointView);
+}
+
+// Observer recording pill highlight updates from
+// `LocationBarBadgesContainerView`.
+@interface FakeBadgePillBackgroundObserver
+    : NSObject <BadgePillBackgroundObserving>
+@property(nonatomic, assign, getter=isHighlighted) BOOL highlighted;
+@property(nonatomic, assign) int updateCount;
+@end
+
+@implementation FakeBadgePillBackgroundObserver
+
+- (instancetype)init {
+  self = [super init];
+  if (self) {
+    _highlighted = YES;
+  }
+  return self;
+}
+
+- (void)badgePillBackgroundDidChangeHighlighted:(BOOL)highlighted {
+  self.highlighted = highlighted;
+  self.updateCount++;
+}
+
+@end
+
+namespace {
+
+// Fixture configuring a `LocationBarBadgesContainerView` with the Page Action
+// Menu enabled and a `FakeBadgePillBackgroundObserver`.
+class LocationBarBadgesContainerViewPillHighlightTest : public PlatformTest {
+ protected:
+  void SetUp() override {
+    PlatformTest::SetUp();
+    feature_list_.InitWithFeatureStates(
+        {{kGeminiKillSwitch, false}, {kPageActionMenu, true}});
+    container_ = [[LocationBarBadgesContainerView alloc] init];
+    container_.badgeView = [[UIView alloc] init];
+    container_.contextualPanelEntrypointView = [[UIView alloc] init];
+    observer_ = [[FakeBadgePillBackgroundObserver alloc] init];
+  }
+
+  base::test::ScopedFeatureList feature_list_;
+  LocationBarBadgesContainerView* container_;
+  FakeBadgePillBackgroundObserver* observer_;
+};
+
+}  // namespace
+
+// Tests that `LocationBarBadgesContainerView` uses a neutral pill only when the
+// badge view explicitly opts out of highlight and no active contextual panel
+// entrypoint is visible, pushes current state on observer registration (and
+// replacement), notifies only on transitions, and reports non-highlighted when
+// the proactive overlay hides the shared pill background.
+TEST_F(LocationBarBadgesContainerViewPillHighlightTest,
+       PropagatesHighlightState) {
+  // Assigning the observer pushes the initial non-highlighted state (pill
+  // background is hidden before any badge is visible).
+  container_.pillBackgroundObserver = observer_;
+  EXPECT_EQ(1, observer_.updateCount);
+  EXPECT_FALSE(observer_.isHighlighted);
+
+  // Showing a badge that requires a highlighted pill (default) highlights the
+  // pill.
+  [container_ setBadgeViewHidden:NO];
+  EXPECT_TRUE(observer_.isHighlighted);
+  EXPECT_EQ(2, observer_.updateCount);
+
+  // Opting into a neutral pill (e.g., blocked-only badge) switches to neutral.
+  [container_ setBadgeViewHidden:NO requiresHighlightedPill:NO];
+  EXPECT_FALSE(observer_.isHighlighted);
+  EXPECT_EQ(3, observer_.updateCount);
+
+  // Repeat updates that keep the pill neutral do not re-notify the observer.
+  [container_ setBadgeViewHidden:NO];
+  EXPECT_EQ(3, observer_.updateCount);
+
+  // Replacing the observer while neutral immediately pushes the neutral state.
+  FakeBadgePillBackgroundObserver* replacement_observer =
+      [[FakeBadgePillBackgroundObserver alloc] init];
+  container_.pillBackgroundObserver = replacement_observer;
+  EXPECT_EQ(1, replacement_observer.updateCount);
+  EXPECT_FALSE(replacement_observer.isHighlighted);
+  container_.pillBackgroundObserver = observer_;
+  EXPECT_EQ(4, observer_.updateCount);
+  EXPECT_FALSE(observer_.isHighlighted);
+
+  // Requiring a highlighted pill restores highlight.
+  [container_ setBadgeViewHidden:NO requiresHighlightedPill:YES];
+  EXPECT_TRUE(observer_.isHighlighted);
+  EXPECT_EQ(5, observer_.updateCount);
+
+  // Returning to neutral.
+  [container_ setBadgeViewHidden:NO requiresHighlightedPill:NO];
+  EXPECT_FALSE(observer_.isHighlighted);
+  EXPECT_EQ(6, observer_.updateCount);
+
+  // Showing an active contextual panel entrypoint highlights the pill;
+  // switching it to available reverts to neutral.
+  [container_ setContextualPanelEntrypointState:ContextualPanelEntrypointState::
+                                                    kActive];
+  [container_ setContextualPanelEntrypointHidden:NO];
+  EXPECT_TRUE(observer_.isHighlighted);
+
+  [container_ setContextualPanelEntrypointState:ContextualPanelEntrypointState::
+                                                    kAvailable];
+  EXPECT_FALSE(observer_.isHighlighted);
+
+  [container_ setContextualPanelEntrypointState:ContextualPanelEntrypointState::
+                                                    kActive];
+  EXPECT_TRUE(observer_.isHighlighted);
+
+  // Disabling the proactive suggestion overlay (e.g., while a Gemini chip is
+  // displayed) hides the pill background, so the observer switches to
+  // non-highlighted even while the active entrypoint is visible.
+  [container_ disableProactiveSuggestionOverlay:YES];
+  [container_ setContextualPanelEntrypointHidden:YES];
+  [container_ setContextualPanelEntrypointHidden:NO];
+  EXPECT_FALSE(observer_.isHighlighted);
+
+  [container_ disableProactiveSuggestionOverlay:NO];
+  [container_ setContextualPanelEntrypointHidden:YES];
+  EXPECT_FALSE(observer_.isHighlighted);
+  [container_ setBadgeViewHidden:NO requiresHighlightedPill:YES];
+  EXPECT_TRUE(observer_.isHighlighted);
 }
