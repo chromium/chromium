@@ -6468,6 +6468,27 @@ Keep consistent with active providers. Doesn't need to include every provider in
   </summary>
 </histogram>
 
+<histogram name="OmniboxEverywhere.WindowChips.Result"
+    enum="OmniboxEverywhereWindowChipResult" expires_after="2027-09-01">
+  <owner>alsan@google.com</owner>
+  <owner>chrome-sis-eng@google.com</owner>
+  <summary>
+    Recorded when the user clicks an Omnibox Everywhere window chip, with what
+    happened: the window's screenshot was attached, or why it wasn't. Not
+    recorded when the click is ignored before checking whether the chip is
+    stale: window chips are unavailable (e.g. AI Mode or content sharing is off,
+    or the popup isn't showing), the query already has the maximum number of
+    attachments, or there was no user gesture. Also not recorded if the
+    screenshot disclosure is not accepted (declined, dismissed, or already
+    open), or if window chips become unavailable or the page reloads or closes
+    before capture starts. &quot;Capture or attach failed&quot; also includes
+    queries rejecting the attachment (e.g. active tool mode or per-type limits)
+    and captures abandoned by WebUI or handler teardown mid-capture (e.g.
+    browser shutdown, profile switch, page reload, or closing Composebox).
+    Window chips are only available on Windows for now.
+  </summary>
+</histogram>
+
 <histogram name="ShortcutsProvider.DatabaseSize" units="units"
     expires_after="2027-05-23">
   <owner>jdonnelly@chromium.org</owner>

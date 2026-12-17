@@ -12,7 +12,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/i18n/rtl.h"
 #include "base/memory/raw_ptr.h"
-#include "base/memory/raw_ref.h"
+#include "base/notreached.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
@@ -20,6 +20,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/time/time.h"
 #include "base/types/expected.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/autocomplete/chrome_aim_eligibility_service.h"
@@ -79,6 +80,7 @@
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_capturer.h"
+#include "third_party/webrtc/modules/desktop_capture/desktop_frame.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/shell_dialogs/fake_select_file_dialog.h"
@@ -1476,6 +1478,7 @@ TEST_F(OmniboxEverywhereHandlerTest,
 }
 
 TEST_F(OmniboxEverywhereHandlerTest, NoWindowChipsWithoutDesktopWindowService) {
+  base::HistogramTester histograms;
   // The mock browser process has no `OmniboxEverywhereService` (and therefore
   // no `DesktopWindowService`), like with `kOmniboxEverywhereSmartChips` off.
   OmniboxEverywhereUI ui(&web_ui_);
@@ -1492,33 +1495,75 @@ TEST_F(OmniboxEverywhereHandlerTest, NoWindowChipsWithoutDesktopWindowService) {
   base::test::TestFuture<bool> attached;
   ui.AddWindowChipContext(/*chip_id=*/0, attached.GetCallback());
   EXPECT_FALSE(attached.Get());
+  histograms.ExpectTotalCount("OmniboxEverywhere.WindowChips.Result", 0);
 }
 
 class FakeWindowCapturer : public webrtc::DesktopCapturer {
  public:
-  explicit FakeWindowCapturer(std::optional<SourceId>& selected_source_id)
-      : selected_source_id_(selected_source_id) {}
+  enum class Mode {
+    kFailSelectSource,
+    kStallCapture,
+    kSucceed,
+  };
+
+  explicit FakeWindowCapturer(
+      Mode mode,
+      std::optional<SourceId>* selected_source_id = nullptr)
+      : mode_(mode), selected_source_id_(selected_source_id) {}
   ~FakeWindowCapturer() override = default;
 
   void Start(Callback* callback) override { callback_ = callback; }
   void CaptureFrame() override {
-    callback_->OnCaptureResult(Result::ERROR_TEMPORARY, nullptr);
+    switch (mode_) {
+      case Mode::kStallCapture:
+        return;
+      case Mode::kSucceed: {
+        auto frame = std::make_unique<webrtc::BasicDesktopFrame>(
+            webrtc::DesktopSize(2, 2));
+        frame->SetFrameDataToBlack();
+        callback_->OnCaptureResult(Result::SUCCESS, std::move(frame));
+        return;
+      }
+      case Mode::kFailSelectSource:
+        NOTREACHED();
+    }
   }
   bool GetSourceList(SourceList* sources) override { return true; }
   bool SelectSource(SourceId id) override {
-    *selected_source_id_ = id;
-    return false;
+    if (selected_source_id_) {
+      *selected_source_id_ = id;
+      // Clear once recorded so later calls won't dereference a dead test local.
+      selected_source_id_ = nullptr;
+    }
+    return mode_ != Mode::kFailSelectSource;
   }
 
  private:
-  const raw_ref<std::optional<SourceId>> selected_source_id_;
+  Mode mode_;
+  raw_ptr<std::optional<SourceId>> selected_source_id_;
   raw_ptr<Callback> callback_ = nullptr;
 };
 
 class OmniboxEverywhereWindowChipsTest : public OmniboxEverywhereHandlerTest {
  public:
+  TestingProfile::TestingFactories GetTestingFactories() const override {
+    auto factories = OmniboxEverywhereHandlerTest::GetTestingFactories();
+    // Use a mock contextual search service so fake-captured screenshots can
+    // attach to the query in tests.
+    factories.push_back(TestingProfile::TestingFactory{
+        ContextualSearchServiceFactory::GetInstance(),
+        base::BindRepeating(&BuildMockContextualSearchServiceInstance)});
+    return factories;
+  }
+
   void SetUp() override {
     OmniboxEverywhereHandlerTest::SetUp();
+    // Configure attachment limits so fake-captured PNG screenshots can attach.
+    auto* composebox = scoped_config().config.mutable_composebox();
+    composebox->set_max_num_files(5);
+    composebox->mutable_attachment_upload()->set_max_size_bytes(1024 * 1024);
+    composebox->mutable_image_upload()->set_mime_types_allowed("image/png");
+
     web_ui_.set_render_frame_host(web_contents()->GetPrimaryMainFrame());
     SetUpAimEligibilityService(/*is_fusebox_eligible=*/true);
     service_ = SetUpMockService();
@@ -1602,6 +1647,15 @@ class OmniboxEverywhereWindowChipsTest : public OmniboxEverywhereHandlerTest {
         });
   }
 
+  void HoldNextDisclosure(base::OnceClosure* on_accepted_out) {
+    EXPECT_CALL(*service_,
+                ShowScreenshotDisclosureDialog(testing::_, testing::_))
+        .WillOnce([on_accepted_out](base::OnceClosure on_accepted,
+                                    base::OnceClosure /*on_cancelled*/) {
+          *on_accepted_out = std::move(on_accepted);
+        });
+  }
+
   void StubWindowLookup(
       base::expected<omnibox_everywhere::CurrentWindow,
                      omnibox_everywhere::WindowUnavailable> result) {
@@ -1620,6 +1674,20 @@ class OmniboxEverywhereWindowChipsTest : public OmniboxEverywhereHandlerTest {
                 omnibox_everywhere::WindowId,
                 omnibox_everywhere::DesktopWindowService::CurrentWindowCallback
                     cb) { *callback_out = std::move(cb); });
+  }
+
+  std::unique_ptr<content::desktop_capture::ScopedDesktopCapturerForTesting>
+  StartStalledCapture(uint32_t chip_id,
+                      base::test::TestFuture<bool>* result_out) {
+    omnibox_everywhere::prefs::SetScreenshotDisclosureAccepted(profile(), true);
+    StubWindowLookup(
+        omnibox_everywhere::CurrentWindow{.media_id = kWindowMediaId});
+    auto capturer = std::make_unique<
+        content::desktop_capture::ScopedDesktopCapturerForTesting>(
+        std::make_unique<FakeWindowCapturer>(
+            FakeWindowCapturer::Mode::kStallCapture));
+    StartAddWindowChipContext(chip_id, result_out->GetCallback());
+    return capturer;
   }
 
   testing::StrictMock<MockDesktopWindowService> desktop_windows_;
@@ -1676,6 +1744,7 @@ TEST_F(OmniboxEverywhereWindowChipsTest, GetWindowChipsRespectsGating) {
 // or for an unknown chip id before reaching disclosure or capture.
 TEST_F(OmniboxEverywhereWindowChipsTest,
        AddWindowChipContextRequiresUserActivationAndValidChip) {
+  base::HistogramTester histograms;
   const uint32_t chip_id = LoadSingleChip();
 
   EXPECT_CALL(*service_, ShowScreenshotDisclosureDialog).Times(0);
@@ -1683,16 +1752,33 @@ TEST_F(OmniboxEverywhereWindowChipsTest,
 
   EXPECT_FALSE(AddWindowChipContext(chip_id, /*with_user_activation=*/false));
   EXPECT_FALSE(
+      AddWindowChipContext(chip_id + 1, /*with_user_activation=*/false));
+
+  // Stale clicks when window chips are unavailable don't record `kStaleChip`.
+  ON_CALL(*service_, IsPopupVisibleForProfile)
+      .WillByDefault(testing::Return(false));
+  EXPECT_FALSE(
       AddWindowChipContext(chip_id + 1, /*with_user_activation=*/true));
+  ON_CALL(*service_, IsPopupVisibleForProfile)
+      .WillByDefault(testing::Return(true));
+  histograms.ExpectTotalCount("OmniboxEverywhere.WindowChips.Result", 0);
+
+  EXPECT_FALSE(
+      AddWindowChipContext(chip_id + 1, /*with_user_activation=*/true));
+  histograms.ExpectUniqueSample(
+      "OmniboxEverywhere.WindowChips.Result",
+      OmniboxEverywhereUI::WindowChipResult::kStaleChip, 1);
 }
 
 // Cancelling screenshot disclosure or finding the window unavailable after
 // disclosure returns false without opening Composebox.
 TEST_F(OmniboxEverywhereWindowChipsTest,
        AddWindowChipContextDisclosureCancelAndUnavailableWindow) {
+  base::HistogramTester histograms;
   const uint32_t chip_id = LoadSingleChip();
 
-  // Declining disclosure notifies upload cancelled without checking the window.
+  // Declining disclosure notifies upload cancelled without checking the window
+  // or recording a chip result.
   StubDisclosure(/*accept=*/false);
   EXPECT_CALL(mock_everywhere_page_, OnContextUploadCancelled()).Times(1);
   EXPECT_CALL(desktop_windows_, GetCurrentWindow).Times(0);
@@ -1700,20 +1786,35 @@ TEST_F(OmniboxEverywhereWindowChipsTest,
   EXPECT_FALSE(AddWindowChipContext(chip_id));
   mock_everywhere_page_.FlushForTesting();
   testing::Mock::VerifyAndClearExpectations(&mock_everywhere_page_);
+  histograms.ExpectTotalCount("OmniboxEverywhere.WindowChips.Result", 0);
 
-  // Accepting disclosure proceeds to window re-check; a closed window fails
-  // without opening Composebox.
+  // Accepting disclosure proceeds to window re-check; closed or hidden windows
+  // fail and record the matching result without opening Composebox.
   StubDisclosure(/*accept=*/true);
   StubWindowLookup(
       base::unexpected(omnibox_everywhere::WindowUnavailable::kClosed));
   EXPECT_CALL(mock_everywhere_page_, OpenComposebox).Times(0);
   EXPECT_FALSE(AddWindowChipContext(chip_id));
+  histograms.ExpectUniqueSample(
+      "OmniboxEverywhere.WindowChips.Result",
+      OmniboxEverywhereUI::WindowChipResult::kWindowClosed, 1);
+
+  StubDisclosure(/*accept=*/true);
+  StubWindowLookup(
+      base::unexpected(omnibox_everywhere::WindowUnavailable::kNotVisible));
+  EXPECT_CALL(mock_everywhere_page_, OpenComposebox).Times(0);
+  EXPECT_FALSE(AddWindowChipContext(chip_id));
+  histograms.ExpectBucketCount(
+      "OmniboxEverywhere.WindowChips.Result",
+      OmniboxEverywhereUI::WindowChipResult::kWindowNotVisible, 1);
+  histograms.ExpectTotalCount("OmniboxEverywhere.WindowChips.Result", 2);
 }
 
 // After window re-check, `StartWindowChipCapture()` aborts if popup
 // visibility was lost, and otherwise delegates capture to `CaptureWindow()`.
 TEST_F(OmniboxEverywhereWindowChipsTest,
        AddWindowChipContextRechecksEligibilityAndDelegatesCapture) {
+  base::HistogramTester histograms;
   omnibox_everywhere::prefs::SetScreenshotDisclosureAccepted(profile(), true);
   const uint32_t chip_id = LoadSingleChip();
 
@@ -1732,6 +1833,7 @@ TEST_F(OmniboxEverywhereWindowChipsTest,
   std::move(pending_window_callback)
       .Run(omnibox_everywhere::CurrentWindow{.media_id = kWindowMediaId});
   EXPECT_FALSE(demoted_result.Get());
+  histograms.ExpectTotalCount("OmniboxEverywhere.WindowChips.Result", 0);
   testing::Mock::VerifyAndClearExpectations(service_);
   testing::Mock::VerifyAndClearExpectations(&mock_everywhere_page_);
 
@@ -1742,13 +1844,92 @@ TEST_F(OmniboxEverywhereWindowChipsTest,
   StubWindowLookup(
       omnibox_everywhere::CurrentWindow{.media_id = kWindowMediaId});
   std::optional<webrtc::DesktopCapturer::SourceId> selected_source_id;
-  content::desktop_capture::ScopedDesktopCapturerForTesting scoped_capturer(
-      std::make_unique<FakeWindowCapturer>(selected_source_id));
+  content::desktop_capture::ScopedDesktopCapturerForTesting fail_capturer(
+      std::make_unique<FakeWindowCapturer>(
+          FakeWindowCapturer::Mode::kFailSelectSource, &selected_source_id));
   EXPECT_CALL(mock_everywhere_page_, OpenComposebox).Times(0);
   EXPECT_CALL(mock_everywhere_page_, OnContextUploadCancelled()).Times(0);
 
   EXPECT_FALSE(AddWindowChipContext(chip_id));
+  mock_everywhere_page_.FlushForTesting();
   EXPECT_EQ(selected_source_id, 42);
+  histograms.ExpectUniqueSample(
+      "OmniboxEverywhere.WindowChips.Result",
+      OmniboxEverywhereUI::WindowChipResult::kCaptureFailed, 1);
+}
+
+// Successful capture attaches the screenshot and records `kAttached`.
+TEST_F(OmniboxEverywhereWindowChipsTest,
+       AddWindowChipContextAttachesAndRecordsMetric) {
+  base::HistogramTester histograms;
+  omnibox_everywhere::prefs::SetScreenshotDisclosureAccepted(profile(), true);
+  const uint32_t chip_id = LoadSingleChip();
+
+  StubWindowLookup(
+      omnibox_everywhere::CurrentWindow{.media_id = kWindowMediaId});
+  std::optional<webrtc::DesktopCapturer::SourceId> selected_source_id;
+  content::desktop_capture::ScopedDesktopCapturerForTesting success_capturer(
+      std::make_unique<FakeWindowCapturer>(FakeWindowCapturer::Mode::kSucceed,
+                                           &selected_source_id));
+
+  EXPECT_TRUE(AddWindowChipContext(chip_id));
+  EXPECT_EQ(selected_source_id, 42);
+  histograms.ExpectUniqueSample(
+      "OmniboxEverywhere.WindowChips.Result",
+      OmniboxEverywhereUI::WindowChipResult::kAttached, 1);
+}
+
+// Busy clicks before disclosure, after disclosure, or after the window
+// re-check record `kBusy` once without also recording `kCaptureFailed`.
+TEST_F(OmniboxEverywhereWindowChipsTest,
+       AddWindowChipContextRecordsBusyWhenScreenshareInProgress) {
+  base::HistogramTester histograms;
+  const uint32_t chip_id = LoadSingleChip();
+
+  base::OnceClosure pending_disclosure;
+  HoldNextDisclosure(&pending_disclosure);
+  base::test::TestFuture<bool> post_disclosure_result;
+  StartAddWindowChipContext(chip_id, post_disclosure_result.GetCallback());
+
+  omnibox_everywhere::prefs::SetScreenshotDisclosureAccepted(profile(), true);
+
+  omnibox_everywhere::DesktopWindowService::CurrentWindowCallback
+      pending_window_callback;
+  HoldNextWindowLookup(&pending_window_callback);
+  base::test::TestFuture<bool> post_recheck_result;
+  StartAddWindowChipContext(chip_id, post_recheck_result.GetCallback());
+
+  base::test::TestFuture<bool> stalled_capture_result;
+  auto stall_capturer = StartStalledCapture(chip_id, &stalled_capture_result);
+
+  EXPECT_FALSE(AddWindowChipContext(chip_id));
+  std::move(pending_disclosure).Run();
+  EXPECT_FALSE(post_disclosure_result.Get());
+  std::move(pending_window_callback)
+      .Run(omnibox_everywhere::CurrentWindow{.media_id = kWindowMediaId});
+  EXPECT_FALSE(post_recheck_result.Get());
+
+  histograms.ExpectUniqueSample("OmniboxEverywhere.WindowChips.Result",
+                                OmniboxEverywhereUI::WindowChipResult::kBusy,
+                                3);
+}
+
+// Tearing down the UI mid-capture records `kCaptureFailed`.
+TEST_F(OmniboxEverywhereWindowChipsTest,
+       AddWindowChipContextMidCaptureTeardownRecordsCaptureFailed) {
+  base::HistogramTester histograms;
+  const uint32_t chip_id = LoadSingleChip();
+
+  base::test::TestFuture<bool> capture_result;
+  auto stall_capturer = StartStalledCapture(chip_id, &capture_result);
+
+  page_handler_remote_.reset();
+  searchbox_handler_remote_.reset();
+  ui_.reset();
+  EXPECT_FALSE(capture_result.Get());
+  histograms.ExpectUniqueSample(
+      "OmniboxEverywhere.WindowChips.Result",
+      OmniboxEverywhereUI::WindowChipResult::kCaptureFailed, 1);
 }
 
 TEST_F(OmniboxEverywhereHandlerTest,

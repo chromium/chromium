@@ -113,6 +113,27 @@ class OmniboxEverywhereUI
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/omnibox/enums.xml:OmniboxEverywhereScreenshareOption)
 
+  // What happened when the user clicked a window chip. These values are
+  // persisted to logs. Entries should not be renumbered and numeric values
+  // should never be reused.
+  //
+  // LINT.IfChange(OmniboxEverywhereWindowChipResult)
+  enum class WindowChipResult {
+    kAttached = 0,
+    // The chip came from an older chip list.
+    kStaleChip = 1,
+    kWindowClosed = 2,
+    // Minimized, on another desktop, or otherwise hidden.
+    kWindowNotVisible = 3,
+    // Another capture was running.
+    kBusy = 4,
+    // Capture, attach (including attachment limits or active tool mode), or
+    // mid-capture teardown failed after the window re-check.
+    kCaptureFailed = 5,
+    kMaxValue = kCaptureFailed,
+  };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/omnibox/enums.xml:OmniboxEverywhereWindowChipResult)
+
   ~OmniboxEverywhereUI() override;
 
   static constexpr std::string_view GetWebUIName() {
@@ -317,6 +338,9 @@ class OmniboxEverywhereUI
   bool CanUseWindowChips() const;
   // Whether the controller is ready to capture and attach a window chip.
   bool CanCaptureWindowChip() const;
+  // Checks `CanCaptureWindowChip()` and records `kBusy` if a screenshare is
+  // already in progress. Call only once per click stage.
+  bool CanStartWindowChipCaptureOrRecordBusy();
   // Whether either handler has a screenshot in progress.
   bool IsAnyScreenshareInProgress() const;
   void CaptureWindowChip(omnibox_everywhere::WindowId window,
