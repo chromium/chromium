@@ -270,6 +270,14 @@ void SetRefreshMargins(views::View* button, bool expanded) {
                       : kBrowserAppMenuRefreshCollapsedMargin));
 }
 
+bool IsGlicLeftOfProfile() {
+  return features::kGlicToolbarButtonLocationParam.Get() ==
+             features::GlicToolbarButtonLocation::kLeftOfProfileChip ||
+         features::kGlicToolbarButtonLocationParam.Get() ==
+             features::GlicToolbarButtonLocation::
+                 kLeftOfProfileChipWithBackground;
+}
+
 }  // namespace
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -471,19 +479,22 @@ void ToolbarView::Init() {
     location_bar_ = toolbar_webview_->GetLocationBar();
   }
 
-  // Agent entry points sit adjacent to the Views location bar (left or right
-  // depending on `agents::prefs::kAgentsEntryPointPosition`). The service is
-  // null for profiles that don't support agents.
-  // TODO(erikchen): Support the WebUI location bar.
-  if (location_bar_view_) {
-    if (agents::AgentService* agent_service =
-            agents::AgentServiceFactory::GetForProfile(
-                browser_->GetProfile())) {
-      agent_buttons_container_ =
-          AddChildView(std::make_unique<agents::AgentToolbarButtonsContainer>(
-              browser_, *agent_service));
+  auto maybe_add_agent_buttons = [&]() {
+    // Agent entry points sit immediately left of the Glic button when placed
+    // to the right of the omnibox (or immediately left of the Views location
+    // bar when configured via `agents::prefs::kAgentsEntryPointPosition`). The
+    // service is null for profiles that don't support agents.
+    // TODO(erikchen): Support the WebUI location bar.
+    if (location_bar_view_) {
+      if (agents::AgentService* agent_service =
+              agents::AgentServiceFactory::GetForProfile(
+                  browser_->GetProfile())) {
+        agent_buttons_container_ =
+            AddChildView(std::make_unique<agents::AgentToolbarButtonsContainer>(
+                browser_, *agent_service));
+      }
     }
-  }
+  };
 
   if (features::IsWebUIGlicButtonEnabled() && toolbar_webview_ &&
       glic::GlicEnabling::IsProfileEligible(browser_view_->GetProfile()) &&
@@ -492,11 +503,10 @@ void ToolbarView::Init() {
     glic_secondary_button_ = toolbar_webview_->GetGlicActorTaskIconControl();
   }
 
-  bool is_glic_left_of_profile =
-      features::kGlicToolbarButtonLocationParam.Get() ==
-          features::GlicToolbarButtonLocation::kLeftOfProfileChip ||
-      features::kGlicToolbarButtonLocationParam.Get() ==
-          features::GlicToolbarButtonLocation::kLeftOfProfileChipWithBackground;
+  const bool is_glic_left_of_profile = IsGlicLeftOfProfile();
+  if (!is_glic_left_of_profile) {
+    maybe_add_agent_buttons();
+  }
   if (glic::GlicEnabling::IsProfileEligible(browser_view_->GetProfile()) &&
       !is_glic_left_of_profile) {
     if (features::IsWebUIGlicButtonEnabled() && toolbar_webview_) {
@@ -591,6 +601,9 @@ void ToolbarView::Init() {
     }
   }
 
+  if (is_glic_left_of_profile) {
+    maybe_add_agent_buttons();
+  }
   if (is_glic_left_of_profile &&
       glic::GlicEnabling::IsProfileEligible(browser_view_->GetProfile())) {
     if (features::IsWebUIGlicButtonEnabled() && toolbar_webview_) {
@@ -1294,19 +1307,39 @@ void ToolbarView::UpdateAgentButtonsVisibility() {
     agent_buttons_container_->SetFlyoutArrow(
         left_of_omnibox ? views::BubbleBorder::TOP_LEFT
                         : views::BubbleBorder::TOP_RIGHT);
-    const std::optional<size_t> location_index = GetIndexOf(location_bar_view_);
     const std::optional<size_t> current_index =
         GetIndexOf(agent_buttons_container_);
-    if (location_index.has_value() && current_index.has_value()) {
-      const size_t target_index =
-          left_of_omnibox
-              ? (*current_index < *location_index ? *location_index - 1
-                                                  : *location_index)
-              : (*current_index < *location_index ? *location_index
-                                                  : *location_index + 1);
-      if (*current_index != target_index) {
+    if (current_index.has_value()) {
+      std::optional<size_t> target_index;
+      views::View* anchor = nullptr;
+      if (left_of_omnibox) {
+        anchor = location_bar_view_;
+      } else if (glic_actor_button_container_) {
+        anchor = glic_actor_button_container_;
+      } else if (glic_button_view_) {
+        anchor = glic_button_view_;
+      } else if (IsGlicLeftOfProfile()) {
+        if (avatar_) {
+          anchor = avatar_;
+        } else if (overflow_button_) {
+          anchor = overflow_button_;
+        } else if (app_menu_button_) {
+          anchor = app_menu_button_;
+        }
+      }
+      if (anchor) {
+        if (const std::optional<size_t> anchor_index = GetIndexOf(anchor)) {
+          target_index = *current_index < *anchor_index ? *anchor_index - 1
+                                                        : *anchor_index;
+        }
+      } else if (const std::optional<size_t> location_index =
+                     GetIndexOf(location_bar_view_)) {
+        target_index = *current_index < *location_index ? *location_index
+                                                        : *location_index + 1;
+      }
+      if (target_index.has_value() && *current_index != *target_index) {
         agent_buttons_container_->CloseFlyout();
-        ReorderChildView(agent_buttons_container_, target_index);
+        ReorderChildView(agent_buttons_container_, *target_index);
       }
     }
   }

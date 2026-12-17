@@ -1026,11 +1026,18 @@ IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
 
   PrefService* prefs = browser->GetProfile()->GetPrefs();
 
-  // Default: immediately right of the omnibox, TOP_RIGHT flyout arrow.
+  // Default: right of the omnibox (left of the Glic / profile slot), TOP_RIGHT
+  // flyout arrow.
   EXPECT_TRUE(toolbar_container->GetVisible());
   EXPECT_FALSE(tabstrip_container->GetVisible());
-  EXPECT_EQ(*toolbar->GetIndexOf(toolbar->location_bar_view()) + 1,
-            *toolbar->GetIndexOf(toolbar_container));
+  const std::optional<size_t> default_index =
+      toolbar->GetIndexOf(toolbar_container);
+  ASSERT_TRUE(default_index.has_value());
+  EXPECT_LT(*toolbar->GetIndexOf(toolbar->location_bar_view()), *default_index);
+  if (views::View* extensions_container =
+          toolbar->extensions_container_for_testing()) {
+    EXPECT_LT(*toolbar->GetIndexOf(extensions_container), *default_index);
+  }
   EXPECT_EQ(views::BubbleBorder::TOP_RIGHT,
             toolbar_container->flyout_for_testing().arrow());
 
@@ -1056,15 +1063,14 @@ IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
   EXPECT_FALSE(toolbar_container->GetVisible());
   EXPECT_TRUE(tabstrip_container->GetVisible());
 
-  // Back to right of omnibox.
+  // Back to right of omnibox: restores left-of-Glic / profile slot.
   prefs->SetInteger(
       agents::prefs::kAgentsEntryPointPosition,
       static_cast<int>(agents::prefs::EntryPointPosition::kRightOfOmnibox));
   views::test::RunScheduledLayout(browser_view);
   EXPECT_TRUE(toolbar_container->GetVisible());
   EXPECT_FALSE(tabstrip_container->GetVisible());
-  EXPECT_EQ(*toolbar->GetIndexOf(toolbar->location_bar_view()) + 1,
-            *toolbar->GetIndexOf(toolbar_container));
+  EXPECT_EQ(*default_index, *toolbar->GetIndexOf(toolbar_container));
   EXPECT_EQ(views::BubbleBorder::TOP_RIGHT,
             toolbar_container->flyout_for_testing().arrow());
 }
@@ -1267,7 +1273,7 @@ class ToolbarViewAgentsGlicLocationTest
 };
 
 IN_PROC_BROWSER_TEST_P(ToolbarViewAgentsGlicLocationTest,
-                       ShowsAgentButtonsImmediatelyRightOfOmnibox) {
+                       ShowsAgentButtonsImmediatelyLeftOfGlicButton) {
   agents::AgentService* service =
       agents::AgentServiceFactory::GetForProfile(browser()->GetProfile());
   ASSERT_TRUE(service);
@@ -1281,8 +1287,8 @@ IN_PROC_BROWSER_TEST_P(ToolbarViewAgentsGlicLocationTest,
 
   ToolbarView* toolbar = GetToolbar(browser());
   toolbar->SetGlicShowState(true);
-  views::test::RunScheduledLayout(
-      BrowserView::GetBrowserViewForBrowser(browser()));
+  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+  views::test::RunScheduledLayout(browser_view);
 
   agents::AgentToolbarButtonsContainer* container = GetAgentButtons(browser());
   views::LabelButton* glic_button = toolbar->GetGlicButton();
@@ -1291,17 +1297,51 @@ IN_PROC_BROWSER_TEST_P(ToolbarViewAgentsGlicLocationTest,
   ASSERT_TRUE(container->GetVisible());
   ASSERT_TRUE(glic_button->GetVisible());
 
-  const std::optional<size_t> location_index =
-      toolbar->GetIndexOf(toolbar->location_bar_view());
-  const std::optional<size_t> agent_index = toolbar->GetIndexOf(container);
-  const std::optional<size_t> glic_index = toolbar->GetIndexOf(glic_button);
-  ASSERT_TRUE(location_index.has_value());
-  ASSERT_TRUE(agent_index.has_value());
-  ASSERT_TRUE(glic_index.has_value());
-  EXPECT_EQ(*location_index + 1, *agent_index);
-  EXPECT_LE(toolbar->location_bar_view()->bounds().right(), container->x());
-  EXPECT_LT(*agent_index, *glic_index);
-  EXPECT_LE(container->bounds().right(), glic_button->x());
+  auto expect_immediately_left_of_glic = [&]() {
+    const std::optional<size_t> agent_index = toolbar->GetIndexOf(container);
+    const std::optional<size_t> glic_index = toolbar->GetIndexOf(glic_button);
+    ASSERT_TRUE(agent_index.has_value());
+    ASSERT_TRUE(glic_index.has_value());
+    EXPECT_LT(*agent_index, *glic_index);
+    EXPECT_LE(container->bounds().right(), glic_button->x());
+    // No other visible toolbar views sit between the agent container and the
+    // Glic button.
+    for (size_t i = *agent_index + 1; i < *glic_index; ++i) {
+      EXPECT_FALSE(toolbar->children()[i]->GetVisible());
+    }
+    if (!IsLeftOfProfile()) {
+      const std::optional<size_t> location_index =
+          toolbar->GetIndexOf(toolbar->location_bar_view());
+      ASSERT_TRUE(location_index.has_value());
+      EXPECT_EQ(*location_index + 1, *agent_index);
+      EXPECT_LE(toolbar->location_bar_view()->bounds().right(), container->x());
+    }
+  };
+
+  expect_immediately_left_of_glic();
+
+  // Switching to left-of-omnibox and back restores immediately left of Glic.
+  PrefService* prefs = browser()->GetProfile()->GetPrefs();
+  prefs->SetInteger(
+      agents::prefs::kAgentsEntryPointPosition,
+      static_cast<int>(agents::prefs::EntryPointPosition::kLeftOfOmnibox));
+  views::test::RunScheduledLayout(browser_view);
+  EXPECT_EQ(*toolbar->GetIndexOf(container) + 1,
+            *toolbar->GetIndexOf(toolbar->location_bar_view()));
+
+  prefs->SetInteger(
+      agents::prefs::kAgentsEntryPointPosition,
+      static_cast<int>(agents::prefs::EntryPointPosition::kRightOfOmnibox));
+  views::test::RunScheduledLayout(browser_view);
+  expect_immediately_left_of_glic();
+
+  // Toggling the split Glic secondary button preserves the agent container's
+  // position immediately left of the Glic button.
+  toolbar->ShowGlicSecondaryButton();
+  toolbar->HideGlicSecondaryButton();
+  toolbar->FinalizeHideGlicSecondaryButton();
+  EXPECT_EQ(glic_button->parent(), toolbar);
+  expect_immediately_left_of_glic();
 }
 
 INSTANTIATE_TEST_SUITE_P(All,
