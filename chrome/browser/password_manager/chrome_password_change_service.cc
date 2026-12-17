@@ -61,31 +61,12 @@ GURL ResolveChangePasswordUrl(
     return override_url;
   }
   if (details.change_password_url_match &&
-      details.change_password_url_match->change_password_url.is_valid()) {
+      details.change_password_url_match->has_change_password_url()) {
     return details.change_password_url_match->change_password_url;
   }
   CHECK(base::FeatureList::IsEnabled(
       password_change::features::kPasswordChangeWithGlic));
   return details.credentials.url;
-}
-
-// Resolves the target change-password URL and writes it into
-// `details.change_password_url_match`, preserving any fetched affiliations.
-void PopulateChangePasswordUrl(
-    GURL override_url,
-    password_manager::LeakedPasswordDetails& details) {
-  GURL change_pwd_url =
-      ResolveChangePasswordUrl(std::move(override_url), details);
-  if (details.change_password_url_match) {
-    details.change_password_url_match->change_password_url =
-        std::move(change_pwd_url);
-  } else {
-    // TODO(crbug.com/592152421): When `kPasswordChangeWithGlic` is enabled or a
-    // URL override is set, this leaves affiliations and the ePSL empty.
-    // Fix this so they are passed from `AffiliationService` even without a
-    // change-password URL.
-    details.change_password_url_match.emplace(std::move(change_pwd_url));
-  }
 }
 #endif
 
@@ -261,14 +242,28 @@ GURL ChromePasswordChangeService::GetChangePasswordURLOverride(
   }
   return GURL();
 }
+
+void ChromePasswordChangeService::PopulateChangePasswordUrl(
+    password_manager::LeakedPasswordDetails& details) const {
+  GURL change_pwd_url = ResolveChangePasswordUrl(
+      GetChangePasswordURLOverride(details.credentials.url), details);
+  if (details.change_password_url_match) {
+    details.change_password_url_match->change_password_url =
+        std::move(change_pwd_url);
+  } else {
+    // TODO(crbug.com/592152421): Reached when the affiliation fetch was
+    // skipped, failed, or canceled, with `kPasswordChangeWithGlic` enabled or
+    // a URL override set. This leaves affiliations and the ePSL empty.
+    details.change_password_url_match.emplace(std::move(change_pwd_url));
+  }
+}
 #endif
 
 void ChromePasswordChangeService::OfferPasswordChangeUi(
     password_manager::LeakedPasswordDetails details,
     content::WebContents* originator) {
 #if !BUILDFLAG(IS_ANDROID)
-  PopulateChangePasswordUrl(
-      GetChangePasswordURLOverride(details.credentials.url), details);
+  PopulateChangePasswordUrl(details);
 
   password_change_delegates_.emplace_back(
       std::make_unique<PasswordChangeDelegateImpl>(
@@ -478,7 +473,7 @@ PasswordChangeAvailability ChromePasswordChangeService::GetPerSiteAvailability(
 
   const bool has_change_url =
       details.change_password_url_match.has_value() &&
-      details.change_password_url_match->change_password_url.is_valid();
+      details.change_password_url_match->has_change_password_url();
   base::UmaHistogramBoolean(kHasPasswordChangeUrlHistogram, has_change_url);
   if (logger) {
     logger->LogBoolean(Logger::STRING_PASSWORD_CHANGE_URL_AVAILABLE,

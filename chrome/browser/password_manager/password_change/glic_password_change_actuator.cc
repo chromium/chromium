@@ -214,7 +214,7 @@ GlicPasswordChangeActuator::GlicPasswordChangeActuator(
       change_password_url_match_(
           std::move(leak_details.change_password_url_match).value()),
       originator_(originator ? originator->GetWeakPtr() : nullptr) {
-  CHECK(change_password_url_match_.change_password_url.is_valid());
+  CHECK(change_password_url_match_.has_change_password_url());
 }
 
 GlicPasswordChangeActuator::GlicPasswordChangeActuator(
@@ -226,7 +226,7 @@ GlicPasswordChangeActuator::GlicPasswordChangeActuator(
       // features might not work as expected.
       change_password_url_match_(credential_.url),
       originator_(originator ? originator->GetWeakPtr() : nullptr) {
-  CHECK(change_password_url_match_.change_password_url.is_valid());
+  CHECK(change_password_url_match_.has_change_password_url());
 }
 
 GlicPasswordChangeActuator::~GlicPasswordChangeActuator() {

@@ -110,13 +110,10 @@ struct AffiliationServiceImpl::FetchInfo {
     }
   }
 
-  std::optional<ChangePasswordUrlMatch> GetResult(
+  ChangePasswordUrlMatch GetResult(
       const AffiliationFetcherInterface::ParsedFetchResponse& result,
       const base::flat_set<std::string>& psl_extension_list) const {
     GURL change_password_url = GetChangePasswordURL(result, psl_extension_list);
-    if (change_password_url.is_empty()) {
-      return std::nullopt;
-    }
     return ChangePasswordUrlMatch(std::move(change_password_url),
                                   GetAffiliations(result), psl_extension_list);
   }

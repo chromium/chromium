@@ -436,6 +436,40 @@ TEST_P(WellKnownChangePasswordStateTest,
   background_task_runner->FastForwardUntilNoTasksRemain();
 }
 
+TEST_P(WellKnownChangePasswordStateTest,
+       FetchCallbackWithEmptyUrlStopsTimerAndFinishes) {
+  testing::NiceMock<affiliations::MockAffiliationService>
+      mock_affiliation_service;
+  affiliations::AffiliationService::ChangePasswordUrlCallback prefetch_callback;
+  EXPECT_CALL(mock_affiliation_service, FetchChangePasswordURL)
+      .WillOnce([&](const GURL& url,
+                    affiliations::AffiliationService::ChangePasswordUrlCallback
+                        callback) { prefetch_callback = std::move(callback); });
+  state()->FetchChangePasswordURL(&mock_affiliation_service,
+                                  GURL("https://example.com"));
+
+  ResponseDelayParams params = GetParam();
+  RespondeToChangePasswordRequest(net::HTTP_NOT_FOUND,
+                                  params.change_password_delay);
+  RespondeToNonExistingRequest(net::HTTP_NOT_FOUND, params.not_exist_delay);
+  const int64_t ms_to_forward =
+      std::max(params.change_password_delay, params.not_exist_delay) + 1;
+  FastForwardBy(base::Milliseconds(ms_to_forward));
+
+  EXPECT_CALL(*delegate(), OnProcessingFinished(false)).Times(1);
+  std::move(prefetch_callback)
+      .Run(affiliations::AffiliationService::ChangePasswordUrlMatch(
+          GURL(),
+          {affiliations::FacetURI::FromCanonicalSpec("https://example.com")},
+          {"example.com"}));
+  EXPECT_TRUE(state()->change_password_url_override().is_empty());
+  testing::Mock::VerifyAndClearExpectations(delegate());
+
+  // Advancing past the fetch timeout must not trigger a duplicate callback.
+  EXPECT_CALL(*delegate(), OnProcessingFinished).Times(0);
+  FastForwardBy(WellKnownChangePasswordState::kFetchTimeout);
+}
+
 constexpr ResponseDelayParams kDelayParams[] = {{0, 1}, {1, 0}};
 
 INSTANTIATE_TEST_SUITE_P(All,

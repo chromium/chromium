@@ -309,11 +309,13 @@ TEST_F(AffiliationServiceImplTest,
   test_result.groupings.push_back(group);
   std::move(fetch_result_callback).Run(GetSuccessfulFetchResult(test_result));
 
-  EXPECT_EQ(std::nullopt, completion_callback.Get());
+  EXPECT_EQ(AffiliationService::ChangePasswordUrlMatch(GURL()),
+            completion_callback.Get());
 }
 
-TEST_F(AffiliationServiceImplTest,
-       OnFetchSucceededReturnsEmptyWhenNoChangePasswordURLsAvailable) {
+TEST_F(
+    AffiliationServiceImplTest,
+    OnFetchSucceededReturnsOnlyAffiliationsAndEpslWhenNoChangePasswordURLsAvailable) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndDisableFeature(kFetchChangePasswordPatterns);
 
@@ -343,9 +345,15 @@ TEST_F(AffiliationServiceImplTest,
   test_result.affiliations.push_back(
       {Facet(FacetURI::FromCanonicalSpec(k1ExampleURL)),
        Facet(FacetURI::FromCanonicalSpec("https://affiliated.org"))});
+  test_result.psl_extensions = {"foo.com"};
   std::move(fetch_result_callback).Run(GetSuccessfulFetchResult(test_result));
 
-  EXPECT_EQ(std::nullopt, completion_callback.Get());
+  EXPECT_EQ(AffiliationService::ChangePasswordUrlMatch(
+                GURL(),
+                {FacetURI::FromCanonicalSpec(k1ExampleURL),
+                 FacetURI::FromCanonicalSpec("https://affiliated.org")},
+                {"foo.com"}),
+            completion_callback.Get());
 }
 
 TEST_F(AffiliationServiceImplTest, OnFetchFailedResetsFetcher) {
@@ -371,7 +379,7 @@ TEST_F(AffiliationServiceImplTest, OnFetchFailedResetsFetcher) {
   service()->FetchChangePasswordURL(GURL(k1ExampleURL), callback.GetCallback());
 
   std::move(fetch_result_callback).Run(fetch_result);
-  base::test::RunUntil([&]() { return callback.IsReady(); });
+  EXPECT_EQ(std::nullopt, callback.Get());
   EXPECT_FALSE(mock_fetcher);
 }
 
@@ -397,7 +405,7 @@ TEST_F(AffiliationServiceImplTest, OnMalformedResponseResetsFetcher) {
       callback;
   service()->FetchChangePasswordURL(GURL(k1ExampleURL), callback.GetCallback());
   std::move(fetch_result_callback).Run(fetch_result);
-  base::test::RunUntil([&]() { return callback.IsReady(); });
+  EXPECT_EQ(std::nullopt, callback.Get());
   EXPECT_FALSE(mock_fetcher);
 }
 
@@ -411,7 +419,7 @@ TEST_F(AffiliationServiceImplTest,
 
   service()->FetchChangePasswordURL(GURL(k1ExampleURL),
                                     completion_callback.GetCallback());
-  base::test::RunUntil([&]() { return completion_callback.IsReady(); });
+  EXPECT_EQ(std::nullopt, completion_callback.Get());
 }
 
 TEST_F(AffiliationServiceImplTest,
@@ -1124,7 +1132,8 @@ TEST_F(
   std::move(fetch_result_callback).Run(GetSuccessfulFetchResult(test_result));
   base::test::RunUntil([&]() { return completion_callback.IsReady(); });
 
-  EXPECT_EQ(std::nullopt, completion_callback.Get());
+  EXPECT_EQ(AffiliationService::ChangePasswordUrlMatch(GURL()),
+            completion_callback.Get());
 }
 
 TEST_F(AffiliationServiceImplTest,
@@ -1292,7 +1301,9 @@ TEST_F(AffiliationServiceImplTest,
   response.psl_extensions = {"example.com"};
   std::move(fetch_result_callback).Run(GetSuccessfulFetchResult(response));
 
-  EXPECT_EQ(std::nullopt, completion_callback.Get());
+  EXPECT_EQ(
+      AffiliationService::ChangePasswordUrlMatch(GURL(), {}, {"example.com"}),
+      completion_callback.Get());
 }
 
 }  // namespace affiliations

@@ -137,6 +137,13 @@ class ChromePasswordChangeService
   // availability.
   bool UserIsActivePasswordChangeUser() const;
 
+#if defined(UNIT_TEST) && !BUILDFLAG(IS_ANDROID)
+  void PopulateChangePasswordUrlForTesting(
+      password_manager::LeakedPasswordDetails& details) const {
+    PopulateChangePasswordUrl(details);
+  }
+#endif  // defined(UNIT_TEST) && !BUILDFLAG(IS_ANDROID)
+
  private:
   // KeyedService impl.
   void Shutdown() override;
@@ -146,6 +153,11 @@ class ChromePasswordChangeService
 
   bool HasChangePasswordUrlOverride() const;
   GURL GetChangePasswordURLOverride(const GURL& url) const;
+  // Resolves the target change-password URL and writes it into
+  // `details.change_password_url_match`, preserving any fetched affiliations
+  // and ePSL.
+  void PopulateChangePasswordUrl(
+      password_manager::LeakedPasswordDetails& details) const;
   PasswordChangeAvailability GetPerSiteAvailability(
       const password_manager::LeakedPasswordDetails& details,
       bool is_non_password_login_detected = false) const;

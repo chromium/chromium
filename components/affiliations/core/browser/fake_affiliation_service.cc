@@ -5,7 +5,6 @@
 #include "components/affiliations/core/browser/fake_affiliation_service.h"
 
 #include <algorithm>
-#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -14,6 +13,7 @@
 #include "base/functional/callback.h"
 #include "base/task/sequenced_task_runner.h"
 #include "components/affiliations/core/browser/affiliation_utils.h"
+#include "url/gurl.h"
 
 namespace affiliations {
 
@@ -59,8 +59,9 @@ void FakeAffiliationService::SetPSLExtensions(
 void FakeAffiliationService::FetchChangePasswordURL(
     const GURL& url,
     ChangePasswordUrlCallback callback) {
-  GetTaskRunner()->PostTask(FROM_HERE,
-                            base::BindOnce(std::move(callback), std::nullopt));
+  GetTaskRunner()->PostTask(
+      FROM_HERE,
+      base::BindOnce(std::move(callback), ChangePasswordUrlMatch(GURL())));
 }
 
 void FakeAffiliationService::GetAffiliationsAndBranding(

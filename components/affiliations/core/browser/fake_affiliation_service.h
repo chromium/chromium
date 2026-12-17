@@ -52,6 +52,7 @@ class FakeAffiliationService : public AffiliationService {
   void SetPSLExtensions(std::vector<std::string> psl_extensions);
 
   // AffiliationService:
+  // Invokes `callback` with an empty successful `ChangePasswordUrlMatch`.
   void FetchChangePasswordURL(const GURL& url,
                               ChangePasswordUrlCallback callback) override;
   void GetAffiliationsAndBranding(

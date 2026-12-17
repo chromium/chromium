@@ -136,8 +136,7 @@ PasswordChangeDelegateImpl::PasswordChangeDelegateImpl(
       profile_(Profile::FromBrowserContext(originator_->GetBrowserContext())),
       ukm_source_id_(originator_->GetPrimaryMainFrame()->GetPageUkmSourceId()) {
   CHECK(leak_details_.change_password_url_match.has_value());
-  CHECK(
-      leak_details_.change_password_url_match->change_password_url.is_valid());
+  CHECK(leak_details_.change_password_url_match->has_change_password_url());
   tab_will_detach_subscription_ = tab_interface->RegisterWillDetach(
       base::BindRepeating(&PasswordChangeDelegateImpl::OnTabWillDetach,
                           weak_ptr_factory_.GetWeakPtr()));

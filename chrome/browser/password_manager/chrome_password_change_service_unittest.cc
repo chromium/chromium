@@ -5,9 +5,12 @@
 #include "chrome/browser/password_manager/chrome_password_change_service.h"
 
 #include <optional>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "base/command_line.h"
+#include "base/containers/flat_set.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
@@ -18,6 +21,7 @@
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "components/affiliations/core/browser/affiliation_service.h"
+#include "components/affiliations/core/browser/affiliation_utils.h"
 #include "components/affiliations/core/browser/mock_affiliation_service.h"
 #include "components/autofill/core/browser/logging/log_router.h"
 #include "components/metrics/enabled_state_provider.h"
@@ -109,16 +113,15 @@ password_manager::PasswordForm CreateTestForm(const GURL& url,
   return form;
 }
 
+// Creates details as they are after a successful affiliation fetch, which
+// returns a match even if no change password URL is known.
 password_manager::LeakedPasswordDetails CreateLeakDetails(
     password_manager::PasswordForm form,
     GURL change_password_url = GURL()) {
-  std::optional<affiliations::AffiliationService::ChangePasswordUrlMatch> match;
-  if (change_password_url.is_valid()) {
-    match.emplace(std::move(change_password_url));
-  }
   return password_manager::LeakedPasswordDetails(
       /*leak_type=*/0, std::move(form), /*in_account_store=*/false,
-      std::move(match));
+      affiliations::AffiliationService::ChangePasswordUrlMatch(
+          std::move(change_password_url)));
 }
 
 class FakePasswordChangeUIController : public PasswordChangeUIController {
@@ -347,6 +350,30 @@ TEST_F(ChromePasswordChangeServiceTest, NoChangePasswordUrl) {
   histogram_tester.ExpectUniqueSample(
       "PasswordManager.PasswordChangeAvailability",
       PasswordChangeAvailability::kNotSupportedSite, 1);
+}
+
+TEST_F(ChromePasswordChangeServiceTest,
+       PasswordChangeNotSupportedWhenAffiliationFetchFailed) {
+  base::HistogramTester histogram_tester;
+  EXPECT_CALL(settings_service(), IsSettingEnabled)
+      .WillOnce(testing::Return(true));
+  EXPECT_CALL(*feature_manager(), IsGenerationEnabled)
+      .WillOnce(testing::Return(true));
+
+  // No `change_password_url_match` means that the affiliation fetch failed or
+  // was skipped.
+  password_manager::LeakedPasswordDetails details(
+      /*leak_type=*/0,
+      CreateTestForm(GURL("https://test.com/"), /*is_signup_form=*/false),
+      /*in_account_store=*/false, /*change_password_url_match=*/std::nullopt);
+
+  EXPECT_FALSE(change_service()->IsPasswordChangeSupported(
+      details, /*is_non_password_login_detected=*/false));
+  histogram_tester.ExpectUniqueSample(
+      "PasswordManager.PasswordChangeAvailability",
+      PasswordChangeAvailability::kNotSupportedSite, 1);
+  histogram_tester.ExpectUniqueSample(
+      ChromePasswordChangeService::kHasPasswordChangeUrlHistogram, false, 1);
 }
 
 TEST_F(ChromePasswordChangeServiceTest, DifferentCountry) {
@@ -727,6 +754,78 @@ TEST_F(ChromePasswordChangeServiceGlicEnabledTest,
       PasswordChangeAvailability::kAvailable, 1);
   histogram_tester.ExpectUniqueSample(
       ChromePasswordChangeService::kHasPasswordChangeUrlHistogram, false, 1);
+}
+
+TEST_F(ChromePasswordChangeServiceGlicEnabledTest,
+       PasswordChangeSupportedWhenAffiliationFetchFailed) {
+  base::HistogramTester histogram_tester;
+  EXPECT_CALL(settings_service(), IsSettingEnabled)
+      .WillOnce(testing::Return(true));
+  EXPECT_CALL(*feature_manager(), IsGenerationEnabled)
+      .WillOnce(testing::Return(true));
+
+  // No `change_password_url_match` means that the affiliation fetch failed or
+  // was skipped.
+  password_manager::LeakedPasswordDetails details(
+      /*leak_type=*/0,
+      CreateTestForm(GURL("https://test.com/"), /*is_signup_form=*/false),
+      /*in_account_store=*/false, /*change_password_url_match=*/std::nullopt);
+
+  EXPECT_TRUE(change_service()->IsPasswordChangeSupported(
+      details, /*is_non_password_login_detected=*/false));
+  histogram_tester.ExpectUniqueSample(
+      "PasswordManager.PasswordChangeAvailability",
+      PasswordChangeAvailability::kAvailable, 1);
+  histogram_tester.ExpectUniqueSample(
+      ChromePasswordChangeService::kHasPasswordChangeUrlHistogram, false, 1);
+}
+
+TEST_F(ChromePasswordChangeServiceGlicEnabledTest,
+       PopulateChangePasswordUrlKeepsAffiliationsAndEPSL) {
+  using ChangePasswordUrlMatch =
+      affiliations::AffiliationService::ChangePasswordUrlMatch;
+  const GURL url("https://sub1.example.com/login");
+  const std::vector<affiliations::FacetURI> affiliations = {
+      affiliations::FacetURI::FromCanonicalSpec("https://affiliated.org")};
+  const base::flat_set<std::string> psl_extensions = {"example.com"};
+
+  // A successful affiliation fetch that found no change password URL.
+  password_manager::LeakedPasswordDetails details(
+      /*leak_type=*/0, CreateTestForm(url, /*is_signup_form=*/false),
+      /*in_account_store=*/false,
+      ChangePasswordUrlMatch(GURL(), affiliations, psl_extensions));
+
+  static_cast<ChromePasswordChangeService*>(change_service())
+      ->PopulateChangePasswordUrlForTesting(details);
+
+  // The URL falls back to the credential's URL; the rest is kept.
+  EXPECT_EQ(details.change_password_url_match,
+            ChangePasswordUrlMatch(url, affiliations, psl_extensions));
+}
+
+TEST_F(ChromePasswordChangeServiceGlicEnabledTest,
+       PopulateChangePasswordUrlPrefersUrlOverrideOverFetchedUrl) {
+  using ChangePasswordUrlMatch =
+      affiliations::AffiliationService::ChangePasswordUrlMatch;
+  const GURL override_url("https://example.com/override_url");
+  const std::vector<affiliations::FacetURI> affiliations = {
+      affiliations::FacetURI::FromCanonicalSpec("https://affiliated.org")};
+  const base::flat_set<std::string> psl_extensions = {"example.org"};
+  auto* service = static_cast<ChromePasswordChangeService*>(change_service());
+  service->AddChangePasswordUrlOverride(override_url);
+
+  password_manager::LeakedPasswordDetails details(
+      /*leak_type=*/0,
+      CreateTestForm(GURL("https://sub1.example.com/login"),
+                     /*is_signup_form=*/false),
+      /*in_account_store=*/false,
+      ChangePasswordUrlMatch(GURL("https://sub1.example.com/password"),
+                             affiliations, psl_extensions));
+
+  service->PopulateChangePasswordUrlForTesting(details);
+
+  EXPECT_EQ(details.change_password_url_match,
+            ChangePasswordUrlMatch(override_url, affiliations, psl_extensions));
 }
 
 class ChromePasswordChangeServiceCredentialsProviderTest

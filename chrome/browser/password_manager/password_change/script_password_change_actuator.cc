@@ -105,7 +105,7 @@ ScriptPasswordChangeActuator::ScriptPasswordChangeActuator(
       original_password_(std::move(leak_details.credentials.password_value)),
       profile_(profile),
       logs_uploader_(logs_uploader) {
-  CHECK(change_password_url_match_.change_password_url.is_valid());
+  CHECK(change_password_url_match_.has_change_password_url());
 }
 
 ScriptPasswordChangeActuator::~ScriptPasswordChangeActuator() = default;

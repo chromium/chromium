@@ -24,10 +24,10 @@ namespace affiliations {
 // See affiliation_utils.h for details of what this means.
 class AffiliationService : public KeyedService {
  public:
-  // Encapsulates the change password URL and the facets affiliated with the
-  // requested URL's facet, as returned by
-  // `FetchChangePasswordURL()`. It also contains the ePSL to compute the
-  // eTLD+1 of the domains synchronously.
+  // Result of a successful `FetchChangePasswordURL()`: the change password URL
+  // for the requested URL, the facets affiliated with its facet, and the ePSL
+  // to compute the eTLD+1 of domains synchronously. `change_password_url` is
+  // empty if no change password URL matched.
   struct ChangePasswordUrlMatch {
     explicit ChangePasswordUrlMatch(
         GURL change_password_url,
@@ -41,6 +41,11 @@ class AffiliationService : public KeyedService {
 
     friend bool operator==(const ChangePasswordUrlMatch&,
                            const ChangePasswordUrlMatch&) = default;
+
+    // Returns true iff `change_password_url` is a valid, usable URL.
+    bool has_change_password_url() const {
+      return change_password_url.is_valid();
+    }
 
     GURL change_password_url;
     std::vector<FacetURI> affiliations;
@@ -58,9 +63,11 @@ class AffiliationService : public KeyedService {
   using GroupsCallback =
       base::OnceCallback<void(const std::vector<GroupedFacets>&)>;
 
-  // Fetches the change password URL and affiliated facets for `url`. Invokes
-  // `callback` with `std::nullopt` if no change password URL is found or the
-  // fetch fails.
+  // Fetches the change password URL, affiliated facets, and ePSL for `url`.
+  // On a successful fetch, invokes `callback` with a `ChangePasswordUrlMatch`
+  // whose `change_password_url` may be empty if no change password URL matched.
+  // Invokes `callback` with `std::nullopt` if `url` does not map to a valid
+  // facet or the fetch fails or is canceled.
   virtual void FetchChangePasswordURL(const GURL& url,
                                       ChangePasswordUrlCallback callback) = 0;
 

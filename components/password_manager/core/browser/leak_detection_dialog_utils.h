@@ -69,6 +69,10 @@ struct LeakedPasswordDetails {
   CredentialLeakType leak_type;
   PasswordForm credentials;
   bool in_account_store;
+  // Affiliation info and change password URL for `credentials.url`, or
+  // `std::nullopt` if the fetch was skipped, failed, or canceled. When present,
+  // `change_password_url` may be empty if no URL matched and may later be
+  // populated with a fallback or override URL before starting password change.
   std::optional<affiliations::AffiliationService::ChangePasswordUrlMatch>
       change_password_url_match;
 };
