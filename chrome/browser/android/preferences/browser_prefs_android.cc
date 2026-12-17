@@ -95,6 +95,8 @@ void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
                                 true);
   registry->RegisterBooleanPref(prefs::kCrossDeviceImportFinishedNonNtpSettings,
                                 false);
+  registry->RegisterStringPref(
+      prefs::kDefaultSearchProviderOsChoiceAppliedToken, std::string());
   registry->RegisterBooleanPref(prefs::kDesktopSiteGlobalSettingDefaultEnabled,
                                 false);
   registry->RegisterBooleanPref(prefs::kDesktopSiteWindowSettingEnabled, false);

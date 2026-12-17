@@ -60,6 +60,13 @@ inline constexpr char kCrossDeviceImportFinishedAllSettings[] =
 inline constexpr char kCrossDeviceImportFinishedNonNtpSettings[] =
     "cross_device_import.finished_non_ntp_settings";
 
+// String token identifying the OS-level search engine choice that was last
+// successfully applied as this profile's default search engine. The token is
+// opaque and only compared for equality. Empty if no OS choice has been
+// applied to this profile. Only used for regular (non-incognito) profiles.
+inline constexpr char kDefaultSearchProviderOsChoiceAppliedToken[] =
+    "default_search_provider.os_choice_applied_token";
+
 // Boolean that is true once the request desktop site global setting has been
 // enabled by default for this profile (on large screen devices), so that it is
 // only default-enabled once. Migrated from the Android SharedPreferences key
