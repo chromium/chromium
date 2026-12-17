@@ -9,7 +9,9 @@ import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.Callback;
+import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.lifetime.Destroyable;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -26,6 +28,21 @@ public final class BrowsingDataBridge {
             new ProfileKeyedMap<>(ProfileKeyedMap.noRequiredCleanupAction());
 
     private final Profile mProfile;
+
+    /**
+     * Delegate allowing the archived tabs subsystem to initialize and hold a lease while {@link
+     * BrowsingDataType#TABS} browsing data is cleared. Implementations are discovered via {@link
+     * ServiceLoaderUtil#maybeCreate} (annotated with {@code @ServiceImpl}).
+     */
+    public interface ArchivedTabsLeaseDelegate {
+        /**
+         * Prepares archived tabs for {@code profile} and invokes {@code onReady} strictly once on
+         * the UI thread (including on timeout or teardown), transferring ownership of any returned
+         * non-null {@link Destroyable} lease (which the caller destroys once native clearing
+         * completes) or {@code null} if no lease is needed.
+         */
+        void runWithArchivedTabsReady(Profile profile, Callback<@Nullable Destroyable> onReady);
+    }
 
     /** Interface for a class that is listening to clear browser data events. */
     public interface OnClearBrowsingDataListener {
@@ -79,6 +96,13 @@ public final class BrowsingDataBridge {
         return sProfileMap.getForProfile(profile, BrowsingDataBridge::new);
     }
 
+    private static boolean containsTabsDataType(int[] dataTypes) {
+        for (int dataType : dataTypes) {
+            if (dataType == BrowsingDataType.TABS) return true;
+        }
+        return false;
+    }
+
     /**
      * Clear the specified types of browsing data asynchronously. |listener| is an object to be
      * notified when clearing completes. It can be null, but many operations (e.g. navigation) are
@@ -100,7 +124,11 @@ public final class BrowsingDataBridge {
     /**
      * Same as above, but now we can specify a list of domains to exclude from clearing browsing
      * data. Do not use this method unless caller knows what they're doing. Not all backends are
-     * supported yet, and more data than expected could be deleted. See crbug.com/40152186.
+     * supported yet, and more data than expected could be deleted. See crbug.com/40152186. When
+     * {@link BrowsingDataType#TABS} is included for a non-incognito profile (including from
+     * Sign-Out), the single native removal call for all requested types may be deferred until
+     * archived tab state finishes initializing (or times out) so native per-call metrics and
+     * completion callbacks remain atomic.
      *
      * @param listener A listener to call back when the clearing is finished.
      * @param dataTypes An array of browsing data types to delete, represented as values from the
@@ -116,9 +144,50 @@ public final class BrowsingDataBridge {
             @TimePeriod int timePeriod,
             String[] excludedDomains,
             String @Nullable [] ignoredDomains) {
-        BrowsingDataBridgeJni.get()
-                .clearBrowsingData(
-                        mProfile, listener, dataTypes, timePeriod, excludedDomains, ignoredDomains);
+        ArchivedTabsLeaseDelegate delegate =
+                !mProfile.isOffTheRecord() && containsTabsDataType(dataTypes)
+                        ? ServiceLoaderUtil.maybeCreate(ArchivedTabsLeaseDelegate.class)
+                        : null;
+        if (delegate == null) {
+            BrowsingDataBridgeJni.get()
+                    .clearBrowsingData(
+                            mProfile,
+                            listener,
+                            dataTypes,
+                            timePeriod,
+                            excludedDomains,
+                            ignoredDomains);
+            return;
+        }
+        if (mProfile.shutdownStarted()) return;
+        delegate.runWithArchivedTabsReady(
+                mProfile,
+                (lease) -> {
+                    ThreadUtils.assertOnUiThread();
+                    if (mProfile.shutdownStarted()) {
+                        // Profile shutdown on Android implies process teardown; release the
+                        // lease and skip native removal and UI listener callbacks.
+                        if (lease != null) lease.destroy();
+                        return;
+                    }
+                    OnClearBrowsingDataListener wrappedListener =
+                            lease == null
+                                    ? listener
+                                    : () -> {
+                                        lease.destroy();
+                                        if (listener != null) {
+                                            listener.onBrowsingDataCleared();
+                                        }
+                                    };
+                    BrowsingDataBridgeJni.get()
+                            .clearBrowsingData(
+                                    mProfile,
+                                    wrappedListener,
+                                    dataTypes,
+                                    timePeriod,
+                                    excludedDomains,
+                                    ignoredDomains);
+                });
     }
 
     /**
