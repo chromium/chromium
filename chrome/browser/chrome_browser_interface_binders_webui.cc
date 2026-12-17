@@ -4,6 +4,7 @@
 
 #include "chrome/browser/chrome_browser_interface_binders_webui.h"
 
+#include "base/feature_list.h"
 #include "build/android_buildflags.h"
 #include "chrome/browser/browser_actuator/internals/browser_actuator_internals.mojom.h"
 #include "chrome/browser/browser_actuator/internals/browser_actuator_internals_ui.h"
@@ -16,6 +17,7 @@
 #include "chrome/browser/media/media_engagement_score_details.mojom.h"
 #include "chrome/browser/optimization_guide/optimization_guide_internals_ui.h"
 #include "chrome/browser/ui/webui/actor_internals/actor_internals_ui.h"
+#include "chrome/browser/ui/webui/actor_task/shared/actor_task.mojom.h"
 #include "chrome/browser/ui/webui/bluetooth_internals/bluetooth_internals.mojom.h"
 #include "chrome/browser/ui/webui/bluetooth_internals/bluetooth_internals_ui.h"
 #include "chrome/browser/ui/webui/chrome_urls/chrome_urls_ui.h"
@@ -39,6 +41,7 @@
 #include "chrome/browser/ui/webui/suggest_internals/suggest_internals_ui.h"
 #include "chrome/browser/ui/webui/usb_internals/usb_internals.mojom.h"
 #include "chrome/browser/ui/webui/usb_internals/usb_internals_ui.h"
+#include "components/actor/core/actor_features.h"
 #include "components/actor/public/mojom/actor_internals.mojom.h"
 #include "components/commerce/content/browser/commerce_internals_ui.h"
 #include "components/commerce/core/internals/mojom/commerce_internals.mojom.h"
@@ -266,9 +269,6 @@ void PopulateChromeWebUIFrameBindersPartsAllPlatforms(
 
   RegisterWebUIControllerInterfaceBinder<::mojom::LocationInternalsHandler,
                                          LocationInternalsUI>(map);
-
-  RegisterWebUIControllerInterfaceBinder<
-      actor_internals::mojom::PageHandlerFactory, ActorInternalsUI>(map);
 
   if (base::FeatureList::IsEnabled(
           policy::features::kPolicyPageMojoMigration)) {
@@ -504,6 +504,12 @@ void PopulateTrustedChromeWebUIFrameInterfaceBrokers(
       .Add<most_visited::mojom::MostVisitedPageHandlerFactory>()
       .Add<new_tab_page_third_party::mojom::PageHandlerFactory>();
 #endif  // BUILDFLAG(ENABLE_WEBUI_NTP)
+
+  auto actor_internals = registry.ForWebUI<ActorInternalsUI>();
+  actor_internals.Add<actor_internals::mojom::PageHandlerFactory>();
+  if (base::FeatureList::IsEnabled(actor::kActorTaskViewerDebugUI)) {
+    actor_internals.Add<actor_task::mojom::TaskListHandlerFactory>();
+  }
 
   registry.AddGlobal<color_change_listener::mojom::PageHandler>(
       base::BindRepeating(&BindColorChangeListener));

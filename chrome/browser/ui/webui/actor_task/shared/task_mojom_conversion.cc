@@ -10,6 +10,8 @@
 #include "base/notreached.h"
 #include "chrome/browser/actor/task_ui/actor_task_ui_model.h"
 #include "chrome/browser/ui/webui/actor_task/shared/actor_task.mojom.h"
+#include "components/actor/core/actor_surface.h"
+#include "components/actor/core/actor_surface_handle.h"
 
 namespace actor_task {
 
@@ -60,6 +62,15 @@ mojom::UserRequestKind ToMojom(
   NOTREACHED();
 }
 
+mojom::SurfaceType ResolveSurfaceType(actor::ActorSurfaceHandle handle) {
+  const actor::ActorSurface* surface = handle.Get();
+  if (!surface) {
+    return mojom::SurfaceType::kNone;
+  }
+  return surface->IsTab() ? mojom::SurfaceType::kTab
+                          : mojom::SurfaceType::kHeadless;
+}
+
 }  // namespace
 
 mojom::TaskPtr ToMojom(const TaskView& task) {
@@ -97,6 +108,7 @@ mojom::TaskPtr ToMojom(const TaskView& task) {
     }
   }
   result->allowed_controls = std::move(allowed_controls);
+  result->surface_type = ResolveSurfaceType(task.actor_surface_handle);
   return result;
 }
 

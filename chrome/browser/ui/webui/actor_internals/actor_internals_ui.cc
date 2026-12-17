@@ -5,13 +5,14 @@
 #include "chrome/browser/ui/webui/actor_internals/actor_internals_ui.h"
 
 #include <memory>
+#include <utility>
 
+#include "base/check.h"
 #include "base/feature_list.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
-#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/actor/task_ui/actor_task_ui_model.h"
 #include "chrome/browser/ui/webui/actor_internals/actor_internals_ui_handler.h"
-#include "chrome/common/chrome_features.h"
-#include "chrome/common/url_constants.h"
+#include "chrome/browser/ui/webui/actor_task/shared/actor_task_list_handler.h"
 #include "chrome/grit/actor_internals_tasks_viewer_resources.h"
 #include "chrome/grit/actor_internals_tasks_viewer_resources_map.h"
 #include "components/actor/core/actor_features.h"
@@ -59,9 +60,30 @@ void ActorInternalsUI::BindInterface(
   page_factory_receiver_.Bind(std::move(receiver));
 }
 
+void ActorInternalsUI::BindInterface(
+    mojo::PendingReceiver<actor_task::mojom::TaskListHandlerFactory> receiver) {
+  CHECK(base::FeatureList::IsEnabled(actor::kActorTaskViewerDebugUI));
+  task_list_factory_receiver_.reset();
+  task_list_factory_receiver_.Bind(std::move(receiver));
+}
+
 void ActorInternalsUI::CreatePageHandler(
     mojo::PendingRemote<actor_internals::mojom::Page> page,
     mojo::PendingReceiver<actor_internals::mojom::PageHandler> receiver) {
   page_handler_ = std::make_unique<ActorInternalsUIHandler>(
       web_ui()->GetWebContents(), std::move(page), std::move(receiver));
+}
+
+void ActorInternalsUI::CreateTaskListHandler(
+    mojo::PendingRemote<actor_task::mojom::TaskListClient> client,
+    mojo::PendingReceiver<actor_task::mojom::TaskListHandler> handler) {
+  actor::ActorKeyedService* service = actor::ActorKeyedService::Get(
+      web_ui()->GetWebContents()->GetBrowserContext());
+  actor::ActorTaskUiModel* model =
+      service ? service->GetActorTaskUiModel() : nullptr;
+  if (!model) {
+    return;
+  }
+  task_list_handler_ = std::make_unique<actor_task::ActorTaskListHandler>(
+      *model, std::move(client), std::move(handler));
 }

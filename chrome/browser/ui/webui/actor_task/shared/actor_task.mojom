@@ -5,10 +5,10 @@
 // Types and interfaces shared by the WebUI surfaces that show actor tasks, such
 // as the actor task side panel and chrome://actor-internals/tasks-viewer. The
 // types mirror `actor::ActorTaskUiModel`
-// (//chrome/browser/actor/task_ui/actor_task_ui_model.h), minus the
-// browser-internal IDs and handles (the actor task ID, the server task ID, and
-// the surface handle). These structs are read-only snapshots sent from the
-// browser process to trusted WebUI renderers.
+// (//chrome/browser/actor/task_ui/actor_task_ui_model.h), omitting
+// browser-internal IDs (`actor_task_id`, `server_task_id`) and raw surface
+// handles. Live surface type is exposed via `SurfaceType`. These structs are
+// read-only snapshots sent from the browser process to trusted WebUI renderers.
 module actor_task.mojom;
 
 import "mojo/public/mojom/base/time.mojom";
@@ -71,6 +71,18 @@ struct WorklogEntry {
   string text;
 };
 
+// Live actuation surface backing a task, derived from
+// `actor::ActorSurface::IsTab()`.
+enum SurfaceType {
+  // No live surface on this device (e.g. before a surface attaches, after the
+  // surface closes, or for a non-local task).
+  kNone,
+  // Backed by a visible browser tab.
+  kTab,
+  // Backed by an unparented headless WebContents.
+  kHeadless,
+};
+
 // A read-only snapshot of one task. Mirrors
 // `actor::ActorTaskUiModel::TaskView`.
 struct Task {
@@ -101,6 +113,8 @@ struct Task {
   // Controls the task currently allows. Surfaces should offer only those set
   // to true.
   AllowedControls allowed_controls;
+  // Live actuation surface type resolved when this snapshot or update is sent.
+  SurfaceType surface_type;
 };
 
 // Implemented in the browser process by each WebUI that shows actor tasks, and

@@ -12,8 +12,10 @@ source_set("actor_internals") {
 
   public_deps = [
     "//base",
+    "//chrome/browser/ui/webui/actor_task/shared:mojo_bindings",
     "//components/actor/public/mojom:mojo_bindings",
     "//content/public/browser",
+    "//mojo/public/cpp/bindings",
     "//ui/webui",
   ]
 
@@ -21,14 +23,68 @@ source_set("actor_internals") {
     "//chrome/browser:browser_process",
     "//chrome/browser:global_features",
     "//chrome/browser/actor",
+    "//chrome/browser/actor/task_ui",
     "//chrome/browser/profiles",
     "//chrome/browser/resources/actor_internals/tasks_viewer:resources",
+    "//chrome/browser/ui/webui/actor_task/shared",
     "//chrome/common",
     "//components/actor/core:features",
     "//components/actor/core:journal",
     "//components/actor/core/internals/browser",
     "//components/actor/core/internals/resources",
-    "//content/public/browser",
     "//ui/shell_dialogs",
   ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "actor_internals_ui_unittest.cc" ]
+  deps = [
+    ":actor_internals",
+    "//base/test:test_support",
+    "//chrome/browser/actor",
+    "//chrome/browser/actor/task_ui",
+    "//chrome/browser/actor/task_ui/test:test_support",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/ui/webui/actor_task/shared:mojo_bindings",
+    "//chrome/common:chrome_features",
+    "//chrome/test/base:chrome_render_view_host_test_harness",
+    "//components/actor/core:features",
+    "//content/public/browser",
+    "//content/test:test_support",
+    "//mojo/public/cpp/bindings",
+    "//testing/gtest",
+  ]
+}
+
+if (!is_android) {
+  source_set("browser_tests") {
+    testonly = true
+    defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+    sources = [ "actor_internals_ui_browsertest.cc" ]
+    deps = [
+      ":actor_internals",
+      "//base/test:test_support",
+      "//chrome/browser:browser_process",
+      "//chrome/browser/actor",
+      "//chrome/browser/actor/task_ui",
+      "//chrome/browser/actor/task_ui/test:test_support",
+      "//chrome/browser/profiles:profile",
+      "//chrome/browser/ui/browser_window",
+      "//chrome/browser/ui/tabs:tab_strip",
+      "//chrome/browser/ui/webui/actor_task/shared:mojo_bindings",
+      "//chrome/common",
+      "//chrome/common:chrome_features",
+      "//chrome/test/base:in_process_browser_test",
+      "//chrome/test/base:ui_test_utils",
+      "//components/actor/core:features",
+      "//components/actor/public/mojom:mojo_bindings",
+      "//components/prefs",
+      "//components/webui/chrome_urls",
+      "//content/public/browser",
+      "//content/test:test_support",
+      "//mojo/public/cpp/bindings",
+      "//testing/gtest",
+    ]
+  }
 }

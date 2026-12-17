@@ -23,6 +23,7 @@ source_set("shared") {
     "//chrome/browser/actor/task_ui",
     "//mojo/public/cpp/bindings",
   ]
+  deps = [ "//components/actor/core:actor_surface" ]
 }
 
 source_set("unit_tests") {
@@ -35,8 +36,16 @@ source_set("unit_tests") {
     ":shared",
     "//base",
     "//base/test:test_support",
+    "//chrome/browser/actor",
     "//chrome/browser/actor/task_ui/test:test_support",
+    "//chrome/test/base:testing_profile",
+    "//components/actor/core:actor_surface",
+    "//components/tabs:public",
+    "//components/tabs:test_support",
+    "//content/public/browser",
+    "//content/test:test_support",
     "//mojo/public/cpp/bindings",
+    "//testing/gmock",
     "//testing/gtest",
   ]
 }

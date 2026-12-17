@@ -4,12 +4,26 @@
 
 #include "chrome/browser/ui/webui/actor_task/shared/task_mojom_conversion.h"
 
+#include <memory>
 #include <utility>
 #include <vector>
 
 #include "base/time/time.h"
+#include "chrome/browser/actor/actor_keyed_service.h"
+#include "chrome/browser/actor/actor_surface_registry.h"
+#include "chrome/browser/actor/headless_web_contents_manager.h"
 #include "chrome/browser/actor/task_ui/actor_task_ui_model.h"
 #include "chrome/browser/ui/webui/actor_task/shared/actor_task.mojom.h"
+#include "chrome/test/base/testing_profile.h"
+#include "components/actor/core/actor_surface.h"
+#include "components/actor/core/actor_surface_handle.h"
+#include "components/tabs/public/mock_tab_interface.h"
+#include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/test/browser_task_environment.h"
+#include "content/public/test/test_renderer_host.h"
+#include "content/public/test/web_contents_tester.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace actor_task {
@@ -65,6 +79,7 @@ TEST(TaskMojomConversionTest, CopiesAllFields) {
   EXPECT_FALSE(result->allowed_controls->pause);
   EXPECT_TRUE(result->allowed_controls->take_over);
   EXPECT_FALSE(result->allowed_controls->resume);
+  EXPECT_EQ(result->surface_type, mojom::SurfaceType::kNone);
 }
 
 TEST(TaskMojomConversionTest, LeavesUnsetOptionalFieldsUnset) {
@@ -135,6 +150,83 @@ TEST(TaskMojomConversionTest, MapsEveryUserRequestKind) {
     task.user_request = UserRequest{.kind = kind};
     EXPECT_EQ(ToMojom(task)->user_request->kind, expected);
   }
+}
+
+class TaskMojomConversionSurfaceTest : public testing::Test {
+ protected:
+  void SetUp() override {
+    web_contents_ =
+        content::WebContentsTester::CreateTestWebContents(&profile_, nullptr);
+    ON_CALL(tab_, GetContents())
+        .WillByDefault(testing::Return(web_contents_.get()));
+  }
+
+  content::BrowserTaskEnvironment task_environment_;
+  content::RenderViewHostTestEnabler rvh_test_enabler_;
+  TestingProfile profile_;
+  std::unique_ptr<content::WebContents> web_contents_;
+  // Declared before headless_manager_ and surface_registry_ so headless
+  // WebContents user data and tab-backed surfaces are destroyed before
+  // their backing TabInterface.
+  tabs::MockTabInterface tab_;
+  actor::HeadlessWebContentsManager headless_manager_{&profile_};
+  actor::ActorSurfaceRegistry surface_registry_{&headless_manager_};
+};
+
+TEST_F(TaskMojomConversionSurfaceTest, MapsTabAndDestroyedTabSurfaceType) {
+  TaskView unregistered_task;
+  unregistered_task.actor_surface_handle =
+      actor::ActorSurfaceHandle::CreateForTesting();
+  EXPECT_EQ(ToMojom(unregistered_task)->surface_type,
+            mojom::SurfaceType::kNone);
+
+  surface_registry_.OnTabCreated(tab_);
+  actor::ActorSurface* surface = surface_registry_.GetForTab(tab_.GetHandle());
+  ASSERT_TRUE(surface);
+
+  TaskView tab_task;
+  tab_task.actor_surface_handle = surface->GetHandle();
+  EXPECT_EQ(ToMojom(tab_task)->surface_type, mojom::SurfaceType::kTab);
+
+  surface_registry_.OnTabWillBeDestroyed(tab_.GetHandle());
+  EXPECT_EQ(ToMojom(tab_task)->surface_type, mojom::SurfaceType::kNone);
+}
+
+TEST_F(TaskMojomConversionSurfaceTest,
+       MapsHeadlessAndDestroyedHeadlessSurfaceType) {
+  actor::ActorSurface* surface = surface_registry_.CreateHeadlessWebContents(
+      actor::ActorKeyedService::GetPassKeyForTesting());
+  ASSERT_TRUE(surface);
+  const actor::ActorSurfaceHandle handle = surface->GetHandle();
+
+  TaskView task;
+  task.actor_surface_handle = handle;
+  EXPECT_EQ(ToMojom(task)->surface_type, mojom::SurfaceType::kHeadless);
+
+  surface_registry_.DestroyHeadlessActorSurface(
+      handle, actor::ActorKeyedService::GetPassKeyForTesting());
+  EXPECT_EQ(ToMojom(task)->surface_type, mojom::SurfaceType::kNone);
+}
+
+TEST_F(TaskMojomConversionSurfaceTest,
+       MapsInPlacePromotionAndDemotionSurfaceType) {
+  actor::ActorSurface* surface = surface_registry_.CreateHeadlessWebContents(
+      actor::ActorKeyedService::GetPassKeyForTesting());
+  ASSERT_TRUE(surface);
+  content::WebContents* contents = surface->GetWebContents();
+  const actor::ActorSurfaceHandle handle = surface->GetHandle();
+
+  TaskView task;
+  task.actor_surface_handle = handle;
+  EXPECT_EQ(ToMojom(task)->surface_type, mojom::SurfaceType::kHeadless);
+
+  ON_CALL(tab_, GetContents()).WillByDefault(testing::Return(contents));
+  tabs::TabLookupFromWebContents::CreateForWebContents(contents, &tab_);
+  surface_registry_.OnSurfacePromoted(handle);
+  EXPECT_EQ(ToMojom(task)->surface_type, mojom::SurfaceType::kTab);
+
+  surface_registry_.OnSurfaceWillBeDemoted(handle);
+  EXPECT_EQ(ToMojom(task)->surface_type, mojom::SurfaceType::kHeadless);
 }
 
 }  // namespace
