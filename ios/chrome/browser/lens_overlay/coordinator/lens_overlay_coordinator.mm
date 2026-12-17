@@ -1454,7 +1454,7 @@ const base::TimeDelta kSearchWithCameraTooltipHintDelay = base::Seconds(2.0);
   id<FullscreenCommands> fullscreenHandler =
       HandlerForProtocol(browser->GetCommandDispatcher(), FullscreenCommands);
   [fullscreenHandler
-      exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kForcedByCode
+      exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kLensOverlay
                        animated:animated];
 }
 

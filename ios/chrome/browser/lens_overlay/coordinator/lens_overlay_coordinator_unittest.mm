@@ -18,6 +18,7 @@
 #import "ios/chrome/app/profile/profile_state.h"
 #import "ios/chrome/browser/autocomplete/model/autocomplete_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
+#import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 #import "ios/chrome/browser/lens_overlay/model/lens_overlay_tab_helper.h"
 #import "ios/chrome/browser/lens_overlay/ui/lens_overlay_consent_view_controller.h"
 #import "ios/chrome/browser/lens_overlay/ui/lens_overlay_container_view_controller.h"
@@ -381,6 +382,34 @@ TEST_F(LensOverlayCoordinatorTest, ShouldDestroyTheUIUponRequest) {
 
   // Then the UI should not appear shown anymore.
   EXPECT_FALSE(tab_helper_->IsLensOverlayUIAttachedAndAlive());
+}
+
+// Tests that destroying the Lens Overlay UI exits fullscreen with
+// `kLensOverlay`.
+TEST_F(LensOverlayCoordinatorTest,
+       ShouldExitFullscreenWithLensOverlayTriggerOnDestroy) {
+  [coordinator_ start];
+  [HandlerForProtocol(dispatcher_, LensOverlayCommands)
+      createAndShowLensUI:NO
+               entrypoint:LensOverlayEntrypoint::kLocationBar
+               completion:nil];
+  ASSERT_TRUE(
+      WaitUntilConditionOrTimeout(kWaitForUIElementTimeout, true, ^bool {
+        return coordinator_.isLensOverlayVisible;
+      }));
+
+  OCMExpect([fullscreen_handler_
+      exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kLensOverlay
+                       animated:NO]);
+  [HandlerForProtocol(dispatcher_, LensOverlayCommands)
+      destroyLensUI:NO
+             reason:lens::LensOverlayDismissalSource::kOverlayCloseButton];
+
+  EXPECT_TRUE(
+      WaitUntilConditionOrTimeout(kWaitForUIElementTimeout, true, ^bool {
+        return !tab_helper_->IsLensOverlayUIAttachedAndAlive();
+      }));
+  EXPECT_OCMOCK_VERIFY((id)fullscreen_handler_);
 }
 
 // When the UI is not created the `show` command should do nothing.

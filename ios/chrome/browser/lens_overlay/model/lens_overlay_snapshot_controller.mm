@@ -307,9 +307,9 @@ void LensOverlaySnapshotController::CaptureFullscreenSnapshot(
     ShowStaticSnapshotOfBaseWindowIfNeeded();
   } else {
     fullscreen_agent_->AddObserver(this);
-    [fullscreen_handler_ enterFullscreenWithTrigger:
-                             FullscreenModeTransitionTrigger::kUserControlled
-                                           animated:YES];
+    [fullscreen_handler_
+        enterFullscreenWithTrigger:FullscreenModeTransitionTrigger::kLensOverlay
+                          animated:YES];
   }
 }
 
