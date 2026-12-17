@@ -2417,7 +2417,7 @@ chromium-metrics-reviews@google.com.
   <int value="3" label="No input device, accessibility flag"/>
 </enum>
 
-<!-- LINT.ThenChange(//chrome/android/java/src/org/chromium/chrome/browser/PointerDownProvenanceRecorder.java:PointerDownProvenance) -->
+<!-- LINT.ThenChange(//chrome/browser/android/activity/java/src/org/chromium/chrome/browser/PointerDownProvenanceRecorder.java:PointerDownProvenance) -->
 
 <enum name="PreAssignedActivityState">
   <int value="0" label="Unknown"/>

@@ -87,6 +87,7 @@ if (is_android) {
       "//chrome/android/webapk/libs/common:splash_java",
       "//chrome/android/webapk/test:junit_test_support",
       "//chrome/browser/actor/android:java",
+      "//chrome/browser/android/activity:java",
       "//chrome/browser/android/browserservices/intents:java",
       "//chrome/browser/android/browserservices/metrics:java",
       "//chrome/browser/android/browserservices/verification:java",

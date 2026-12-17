@@ -227,6 +227,7 @@ android_library("javatests") {
     "//build/android:build_java",
     "//chrome/android:chrome_java",
     "//chrome/android/javatests:chrome_test_java_helper",
+    "//chrome/browser/android/activity:java",
     "//chrome/browser/flags:java",
     "//chrome/browser/omaha/android:java",
     "//chrome/browser/password_manager/android:java",

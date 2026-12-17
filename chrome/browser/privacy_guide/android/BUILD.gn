@@ -130,6 +130,7 @@ android_library("javatests") {
     "//base/test:public_transit_java",
     "//build/android:build_java",
     "//chrome/android:chrome_java",
+    "//chrome/browser/android/activity:java",
     "//chrome/browser/flags:java",
     "//chrome/browser/preferences:java",
     "//chrome/browser/profiles/android:java",

@@ -329,7 +329,7 @@ if (_is_default_toolchain) {
       "//chrome/android/webapk/libs/common:splash_java",
       "//chrome/android/webapk/libs/runtime_library:webapk_service_aidl_java",
       "//chrome/browser/accessibility/hierarchysnapshotter/android:java",
-      "//chrome/browser/android/activity:glic_task_snackbar_delegate_java",
+      "//chrome/browser/android/activity:java",
       "//chrome/browser/android/activity:startup_delegate_java",
       "//chrome/browser/android/browserservices/intents:java",
       "//chrome/browser/android/browserservices/metrics:java",

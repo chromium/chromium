@@ -136,6 +136,7 @@ android_library("test_support_java") {
     "//base:base_java",
     "//base:base_java_test_support",
     "//chrome/android:chrome_java",
+    "//chrome/browser/android/activity:java",
     "//chrome/browser/android/lifecycle:java",
     "//chrome/browser/profiles/android:java",
     "//chrome/browser/settings:java",
