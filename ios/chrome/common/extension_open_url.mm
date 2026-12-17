@@ -6,7 +6,8 @@
 
 bool ExtensionOpenURL(NSURL* url,
                       UIResponder* responder,
-                      BlockWithBoolean pre_open_block) {
+                      BlockWithBoolean pre_open_block,
+                      BlockWithBoolean completion) {
   while ((responder = responder.nextResponder)) {
     SEL open_url_selector = @selector(openURL:options:completionHandler:);
     if ([responder respondsToSelector:open_url_selector]) {
@@ -22,8 +23,8 @@ bool ExtensionOpenURL(NSURL* url,
       [open_invocation setArgument:&url atIndex:2];
       NSDictionary* options = nil;
       [open_invocation setArgument:&options atIndex:3];
-      void (^completion)(BOOL) = nil;
-      [open_invocation setArgument:&completion atIndex:4];
+      BlockWithBoolean completion_copy = [completion copy];
+      [open_invocation setArgument:&completion_copy atIndex:4];
       [open_invocation retainArguments];
       [open_invocation invoke];
       return YES;
@@ -31,6 +32,9 @@ bool ExtensionOpenURL(NSURL* url,
   }
   if (pre_open_block) {
     pre_open_block(NO);
+  }
+  if (completion) {
+    completion(NO);
   }
   return NO;
 }

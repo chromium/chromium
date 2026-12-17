@@ -121,6 +121,7 @@ source_set("unit_tests") {
     "passkey_request_details_unittest.mm",
     "passkey_util_unittest.mm",
     "passkey_welcome_screen_util_unittest.mm",
+    "reauthentication_handler_unittest.mm",
   ]
   deps = [
     ":account_verification_provider",
@@ -133,6 +134,7 @@ source_set("unit_tests") {
     ":passkey_util",
     ":passkey_util_swift",
     ":passkey_welcome_screen_util",
+    ":reauthentication_handler",
     "//base",
     "//base/test:test_support",
     "//components/cbor",
@@ -144,6 +146,7 @@ source_set("unit_tests") {
     "//crypto",
     "//device/fido",
     "//device/fido/public",
+    "//ios/chrome/common:extension_open_url",
     "//ios/chrome/common/app_group",
     "//ios/chrome/common/credential_provider",
     "//ios/chrome/common/credential_provider:passkey_keychain_provider_bridge_extension",
@@ -172,6 +175,7 @@ source_set("reauthentication_handler") {
   deps = [
     ":generated_strings",
     "//base",
+    "//ios/chrome/common:extension_open_url",
     "//ios/chrome/common/app_group",
     "//ios/chrome/common/app_group:command",
     "//ios/chrome/common/ui/reauthentication",
