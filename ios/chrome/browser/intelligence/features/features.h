@@ -707,4 +707,12 @@ BASE_DECLARE_FEATURE(kActorTabObservationScreenshotJpeg);
 // Returns true if `kActorTabObservationScreenshotJpeg` is enabled.
 bool IsActorTabObservationScreenshotJpegEnabled();
 
+// Feature flag to hide the Gemini container on dismissal without ending the
+// session.
+BASE_DECLARE_FEATURE(kGeminiHideContainerOnDismiss);
+
+// Returns true if both `kGeminiHideContainerOnDismiss` and
+// `kIOSGeminiBottomSheetMigration` are enabled.
+bool IsGeminiHideContainerOnDismissEnabled();
+
 #endif  // IOS_CHROME_BROWSER_INTELLIGENCE_FEATURES_FEATURES_H_

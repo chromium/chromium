@@ -3118,6 +3118,10 @@ constexpr auto kFeatureEntries = std::to_array<flags_ui::FeatureEntry>({
      flag_descriptions::kGeminiActorAllFormFactorsName,
      flag_descriptions::kGeminiActorAllFormFactorsDescription, flags_ui::kOsIos,
      FEATURE_VALUE_TYPE(kGeminiActorAllFormFactors)},
+    {"gemini-hide-container-on-dismiss",
+     flag_descriptions::kGeminiHideContainerOnDismissName,
+     flag_descriptions::kGeminiHideContainerOnDismissDescription,
+     flags_ui::kOsIos, FEATURE_VALUE_TYPE(kGeminiHideContainerOnDismiss)},
 });
 
 bool SkipConditionalFeatureEntry(const flags_ui::FeatureEntry& entry) {

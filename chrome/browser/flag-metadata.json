@@ -5457,6 +5457,14 @@
     "expiry_milestone": 180
   },
   {
+    "name": "gemini-hide-container-on-dismiss",
+    "owners": [
+      "gayane@google.com",
+      "bling-alchemy-eng@google.com"
+    ],
+    "expiry_milestone": 175
+  },
+  {
     "name": "gemini-host-experiment-ids",
     "owners": [ "amarjotgill@google.com", "bling-alchemy-eng@google.com" ],
     "expiry_milestone": 170

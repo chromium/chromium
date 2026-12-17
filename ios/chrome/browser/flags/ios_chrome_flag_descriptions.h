@@ -943,6 +943,13 @@ inline constexpr char kGeminiExperimentalGuidedOnboardingDescription[] =
     "Enables the experimental Gemini guided onboarding. Meant for "
     "experiments only.";
 
+inline constexpr char kGeminiHideContainerOnDismissName[] =
+    "Gemini Hide Container On Dismiss";
+inline constexpr char kGeminiHideContainerOnDismissDescription[] =
+    "When enabled, dismissing the Gemini bottom sheet hides the container "
+    "without ending the session. Requires 'iOS Gemini Bottom Sheet Migration' "
+    "to be enabled.";
+
 inline constexpr char kGeminiHostExperimentIDsName[] =
     "Gemini Host Experiment IDs";
 inline constexpr char kGeminiHostExperimentIDsDescription[] =

@@ -1331,3 +1331,10 @@ BASE_FEATURE(kActorTabObservationScreenshotJpeg,
 bool IsActorTabObservationScreenshotJpegEnabled() {
   return base::FeatureList::IsEnabled(kActorTabObservationScreenshotJpeg);
 }
+
+BASE_FEATURE(kGeminiHideContainerOnDismiss, base::FEATURE_DISABLED_BY_DEFAULT);
+
+bool IsGeminiHideContainerOnDismissEnabled() {
+  return IsIOSGeminiBottomSheetMigrationEnabled() &&
+         base::FeatureList::IsEnabled(kGeminiHideContainerOnDismiss);
+}
