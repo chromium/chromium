@@ -6,6 +6,7 @@
 
 #include <utility>
 
+#include "base/i18n/language_tag.h"
 #include "chrome/browser/translate/chrome_translate_client.h"
 #include "components/translate/core/browser/language_state.h"
 #include "components/translate/core/browser/translate_ui_delegate.h"
@@ -104,8 +105,8 @@ std::optional<size_t> TranslateBubbleModelImpl::GetTargetLanguageIndexForCode(
   return std::nullopt;
 }
 
-std::string TranslateBubbleModelImpl::GetSourceLanguageCode() const {
-  return ui_languages_manager_->GetSourceLanguageCode();
+base::i18n::LanguageTag TranslateBubbleModelImpl::GetSourceLanguageTag() const {
+  return ui_languages_manager_->GetSourceLanguageTag();
 }
 
 int TranslateBubbleModelImpl::GetSourceLanguageIndex() const {
@@ -184,6 +185,8 @@ bool TranslateBubbleModelImpl::IsPageTranslatedInCurrentLanguages() const {
   const translate::LanguageState* language_state =
       ui_delegate_->GetLanguageState();
   if (language_state) {
+    // TODO: Migrate IsPageTranslatedInCurrentLanguages() and
+    // PartialTranslateBubbleModel::GetSourceLanguageCode() to LanguageTag.
     return ui_languages_manager_->GetSourceLanguageCode() ==
                language_state->source_language() &&
            ui_languages_manager_->GetTargetLanguageCode() ==

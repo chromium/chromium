@@ -7,6 +7,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/strings/utf_string_conversions.h"
@@ -105,11 +106,11 @@ class MockTranslateBubbleModel : public TranslateBubbleModel {
     return 1;
   }
 
-  std::string GetSourceLanguageCode() const override {
+  base::i18n::LanguageTag GetSourceLanguageTag() const override {
     if (source_language_index_ == 0) {
-      return "und";
+      return base::i18n::GetKnownLanguageTag("und");
     }
-    return "eng-US";
+    return base::i18n::GetKnownLanguageTag("en-US");
   }
 
   int GetSourceLanguageIndex() const override { return source_language_index_; }

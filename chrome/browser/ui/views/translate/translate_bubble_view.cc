@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/i18n/language_tag.h"
 #include "base/i18n/string_compare.h"
 #include "base/memory/singleton.h"
 #include "base/metrics/field_trial_params.h"
@@ -37,7 +38,6 @@
 #include "chrome/common/url_constants.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/grit/theme_resources.h"
-#include "components/language_detection/core/constants.h"
 #include "components/prefs/pref_service.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/translate/core/browser/translate_download_manager.h"
@@ -305,8 +305,7 @@ void TranslateBubbleView::ResetLanguage() {
         source_language_combobox_->GetSelectedIndex().value());
     // SetSelectedIndex() does not trigger SourceLanguageChanged(), so refresh
     // the source-language-dependent state explicitly.
-    should_always_translate_ = model_->GetSourceLanguageCode() !=
-                                   language_detection::kUnknownLanguageCode &&
+    should_always_translate_ = !model_->GetSourceLanguageTag().IsUndefined() &&
                                model_->ShouldAlwaysTranslate();
     UpdateChildVisibilities();
   } else {
@@ -396,12 +395,11 @@ void TranslateBubbleView::ShowOptionsMenu(views::Button* source) {
   // is not showing, which invalidates these text strings.
   options_menu_model_ = std::make_unique<ui::SimpleMenuModel>(this);
 
-  auto source_language_code = model_->GetSourceLanguageCode();
+  base::i18n::LanguageTag source_language_tag = model_->GetSourceLanguageTag();
   auto source_language =
       model_->GetSourceLanguageNameAt(model_->GetSourceLanguageIndex());
 
-  const bool has_valid_source_language =
-      source_language_code != language_detection::kUnknownLanguageCode;
+  const bool has_valid_source_language = !source_language_tag.IsUndefined();
   const bool should_show_target_search_ui =
       base::FeatureList::IsEnabled(translate::kTranslateLanguageSearchUI) &&
       !ShouldShowAlwaysTranslate();
@@ -603,8 +601,7 @@ void TranslateBubbleView::SourceLanguageChanged() {
       source_language_index != model_->GetSourceLanguageIndex();
   model_->UpdateSourceLanguageIndex(source_language_index);
   if (source_language_changed) {
-    should_always_translate_ = model_->GetSourceLanguageCode() !=
-                                   language_detection::kUnknownLanguageCode &&
+    should_always_translate_ = !model_->GetSourceLanguageTag().IsUndefined() &&
                                model_->ShouldAlwaysTranslate();
   }
   UpdateChildVisibilities();
@@ -637,8 +634,7 @@ void TranslateBubbleView::AlwaysTranslatePressed() {
 
 void TranslateBubbleView::UpdateChildVisibilities() {
   const bool has_valid_source_language =
-      model_->GetSourceLanguageCode() !=
-      language_detection::kUnknownLanguageCode;
+      !model_->GetSourceLanguageTag().IsUndefined();
   const bool show_always_translate_shortcut =
       has_valid_source_language && ShouldShowAlwaysTranslate();
   const bool show_advanced_always_translate =

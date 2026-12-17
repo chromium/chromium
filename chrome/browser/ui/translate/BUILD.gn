@@ -42,7 +42,10 @@ source_set("translate") {
     public_deps += [ "//ui/views" ]
   }
 
-  deps = [ "//components/language_detection/core" ]
+  deps = [
+    "//base/i18n:language_tag",
+    "//components/language_detection/core",
+  ]
 }
 
 if (!is_android) {

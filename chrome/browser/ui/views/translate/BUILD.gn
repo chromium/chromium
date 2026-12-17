@@ -68,7 +68,6 @@ source_set("impl") {
     "//chrome/browser/ui/views/controls",
     "//chrome/browser/ui/views/frame:browser_view_header",
     "//chrome/browser/ui/views/frame:toolbar_button_provider",
-    "//components/language_detection/core",
     "//components/prefs",
     "//components/strings:components_strings",
     "//components/touch_to_search/core/browser",
@@ -101,6 +100,7 @@ source_set("unit_tests") {
   deps = [
     ":translate",
     "//base",
+    "//base/i18n:language_tag",
     "//base/test:test_support",
     "//chrome/app:generated_resources",
     "//chrome/browser/translate",

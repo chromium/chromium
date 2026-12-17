@@ -58,6 +58,9 @@ class TranslateUILanguagesManager {
   // Returns the source language code.
   std::string GetSourceLanguageCode() const;
 
+  // Returns the source language tag, or "und" if none is selected.
+  base::i18n::LanguageTag GetSourceLanguageTag() const;
+
   // Returns the target language index.
   size_t GetTargetLanguageIndex() const { return target_language_index_; }
 

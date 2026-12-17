@@ -11,6 +11,10 @@
 #include "components/translate/core/browser/translate_metrics_logger_impl.h"
 #include "components/translate/core/common/translate_errors.h"
 
+namespace base::i18n {
+class LanguageTag;
+}  // namespace base::i18n
+
 // The model for the Full Page Translate bubble UX. This manages the user's
 // manipulation of the bubble and offers the data to show on the bubble.
 class TranslateBubbleModel : public TranslateLanguageListModel {
@@ -60,8 +64,8 @@ class TranslateBubbleModel : public TranslateLanguageListModel {
   int GetTargetLanguageIndex() const override = 0;
   void UpdateTargetLanguageIndex(int index) override = 0;
 
-  // Returns the source language code.
-  virtual std::string GetSourceLanguageCode() const = 0;
+  // Returns the source language tag.
+  virtual base::i18n::LanguageTag GetSourceLanguageTag() const = 0;
 
   // Invoked when the user actively declines to translate the page - e.g.
   // selects 'nope', 'never translate this language', etc.

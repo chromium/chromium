@@ -148,6 +148,12 @@ std::string TranslateUILanguagesManager::GetSourceLanguageCode() const {
                    GetLanguageTagAt(GetSourceLanguageIndex()).tag_string());
 }
 
+LanguageTag TranslateUILanguagesManager::GetSourceLanguageTag() const {
+  return (GetSourceLanguageIndex() == kNoIndex)
+             ? GetKnownLanguageTag("und")
+             : GetLanguageTagAt(GetSourceLanguageIndex());
+}
+
 std::string TranslateUILanguagesManager::GetTargetLanguageCode() const {
   return (GetTargetLanguageIndex() == kNoIndex)
              ? language_detection::kUnknownLanguageCode

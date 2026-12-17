@@ -6,6 +6,7 @@
 
 #include <memory>
 
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/observer_list.h"
 #include "base/test/bind.h"
@@ -63,7 +64,9 @@ class FakeTranslateBubbleModel : public TranslateBubbleModel {
     return 1;
   }
 
-  std::string GetSourceLanguageCode() const override { return "eng-US"; }
+  base::i18n::LanguageTag GetSourceLanguageTag() const override {
+    return base::i18n::GetKnownLanguageTag("en-US");
+  }
 
   int GetSourceLanguageIndex() const override { return 1; }
 

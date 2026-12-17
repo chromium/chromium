@@ -116,6 +116,8 @@ TEST_F(TranslateUILanguagesManagerTest, UnknownSourceLanguage) {
       languages, base::i18n::GetKnownLanguageTag("und"),
       base::i18n::GetKnownLanguageTag("fr"));
   EXPECT_EQ("und", unknown_manager->GetSourceLanguageCode());
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("und"),
+            unknown_manager->GetSourceLanguageTag());
 }
 
 TEST_F(TranslateUILanguagesManagerTest, LanguageTags) {
@@ -127,6 +129,8 @@ TEST_F(TranslateUILanguagesManagerTest, LanguageTags) {
   auto manager = std::make_unique<TranslateUILanguagesManager>(
       languages, base::i18n::GetKnownLanguageTag("ar"),
       base::i18n::GetKnownLanguageTag("fr"));
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("ar"),
+            manager->GetSourceLanguageTag());
   EXPECT_EQ(base::i18n::GetKnownLanguageTag("fr"),
             manager->GetTargetLanguageTag());
 
