@@ -8,6 +8,7 @@
 #import <Foundation/Foundation.h>
 
 #import <memory>
+#import <optional>
 
 #import "base/apple/foundation_util.h"
 #import "base/functional/callback_helpers.h"
@@ -142,6 +143,52 @@ class GeminiFirstRunCoordinatorTest : public PlatformTest {
     [base_view_controller_.presentedViewController viewDidAppear:NO];
   }
 
+  // Stubs `AVCaptureDevice` audio authorization status (and optionally its
+  // access request result) and returns a cleanup runner that stops mocking.
+  base::ScopedClosureRunner StubMicrophoneAuthorization(
+      AVAuthorizationStatus status,
+      std::optional<bool> request_result = std::nullopt) {
+    id mock_device = OCMClassMock([AVCaptureDevice class]);
+    OCMStub([mock_device authorizationStatusForMediaType:AVMediaTypeAudio])
+        .andReturn(status);
+    if (request_result.has_value()) {
+      bool granted = *request_result;
+      __block void (^mic_handler)(BOOL) = nil;
+      OCMStub([mock_device
+                  requestAccessForMediaType:AVMediaTypeAudio
+                          completionHandler:[OCMArg checkWithBlock:^BOOL(
+                                                        void (^handler)(BOOL)) {
+                            mic_handler = handler;
+                            return YES;
+                          }]])
+          .andDo(^(NSInvocation* invocation) {
+            if (mic_handler) {
+              mic_handler(granted);
+            }
+          });
+    }
+    return base::ScopedClosureRunner(
+        base::BindOnce([](id mock) { [mock stopMocking]; }, mock_device));
+  }
+
+  // Invokes `geminiFirstRunMediator:dismissFirstRunUIWithConsent:completion:`
+  // on `coordinator_` and waits for its completion result.
+  std::optional<bool> DismissFirstRunUIWithConsent(bool consented) {
+    base::test::TestFuture<bool> future;
+    [(id<GeminiFirstRunMediatorDelegate>)coordinator_
+              geminiFirstRunMediator:nil
+        dismissFirstRunUIWithConsent:consented
+                          completion:base::CallbackToBlock(
+                                         base::BindLambdaForTesting(
+                                             [&](BOOL success) {
+                                               future.SetValue(success);
+                                             }))];
+    if (!future.Wait()) {
+      return std::nullopt;
+    }
+    return future.Get();
+  }
+
  protected:
   base::test::ScopedFeatureList page_action_menu_feature_list_;
   base::test::ScopedFeatureList feature_list_;
@@ -253,39 +300,95 @@ TEST_F(GeminiFirstRunCoordinatorTest, TestPageActionMenuIPHNotPresented) {
   EXPECT_OCMOCK_VERIFY(mock_help_command_handler_);
 }
 
-// Tests that dismissGeminiConsentUIWithCompletion for kLive when user consented
-// and microphone permission is granted logs kSuccess.
+// Tests that geminiFirstRunMediator:dismissFirstRunUIWithConsent:completion:
+// for kLive when user consented and microphone permission is granted logs
+// kSuccess and invokes completion with YES.
 TEST_F(GeminiFirstRunCoordinatorTest,
-       TestDismissGeminiConsentUI_LiveConsented_MicGranted) {
+       TestDismissGeminiFirstRunUI_LiveConsented_MicGranted) {
   base::HistogramTester histogram_tester;
   ProfileIOS* profile = browser_->GetProfile();
-  profile->GetPrefs()->SetBoolean(prefs::kIOSGeminiLiveConsent, true);
   profile->GetPrefs()->SetBoolean(prefs::kIOSGeminiLiveMicrophoneSetting, true);
 
-  id mock_device = OCMClassMock([AVCaptureDevice class]);
-  OCMStub([mock_device authorizationStatusForMediaType:AVMediaTypeAudio])
-      .andReturn(AVAuthorizationStatusAuthorized);
+  base::ScopedClosureRunner stop_mocking =
+      StubMicrophoneAuthorization(AVAuthorizationStatusAuthorized);
 
   StartCoordinator(gemini::EntryPoint::AIHub, GeminiFirstRunType::kLive);
 
-  [(id<GeminiFirstRunMediatorDelegate>)coordinator_
-      dismissGeminiConsentUIWithCompletion:^{
-      }];
-
+  std::optional<bool> result = DismissFirstRunUIWithConsent(true);
+  ASSERT_TRUE(result.has_value());
+  EXPECT_TRUE(*result);
   histogram_tester.ExpectUniqueSample(kGeminiLiveFREOutcomeHistogram,
                                       IOSGeminiLiveFREOutcome::kSuccess, 1);
   [coordinator_ stop];
-  [mock_device stopMocking];
+}
+
+// Tests that geminiFirstRunMediator:dismissFirstRunUIWithConsent:completion:
+// for kLive when user consented and microphone permission is denied logs
+// kDeniedOSMicPermission and invokes completion with NO.
+TEST_F(GeminiFirstRunCoordinatorTest,
+       TestDismissGeminiFirstRunUI_LiveConsented_MicDenied) {
+  base::HistogramTester histogram_tester;
+
+  base::ScopedClosureRunner stop_mocking = StubMicrophoneAuthorization(
+      AVAuthorizationStatusNotDetermined, /*request_result=*/false);
+
+  StartCoordinator(gemini::EntryPoint::AIHub, GeminiFirstRunType::kLive);
+
+  std::optional<bool> result = DismissFirstRunUIWithConsent(true);
+  ASSERT_TRUE(result.has_value());
+  EXPECT_FALSE(*result);
+  histogram_tester.ExpectUniqueSample(
+      kGeminiLiveFREOutcomeHistogram,
+      IOSGeminiLiveFREOutcome::kDeniedOSMicPermission, 1);
+
+  [coordinator_ stop];
+  coordinator_ = nil;
+}
+
+// Tests that stopping the coordinator while the microphone permission request
+// is pending invokes the completion handler exactly once with NO.
+TEST_F(GeminiFirstRunCoordinatorTest, TestStopWhileLiveMicPermissionPending) {
+  base::ScopedClosureRunner stop_mocking =
+      StubMicrophoneAuthorization(AVAuthorizationStatusNotDetermined);
+
+  __block int fre_completion_call_count = 0;
+  __block bool fre_completion_success = true;
+  StartCoordinator(gemini::EntryPoint::AIHub, GeminiFirstRunType::kLive,
+                   ^(BOOL success) {
+                     fre_completion_call_count++;
+                     fre_completion_success = success;
+                   });
+
+  __block int consent_completion_call_count = 0;
+  __block bool consent_completion_success = true;
+  [(id<GeminiFirstRunMediatorDelegate>)coordinator_
+            geminiFirstRunMediator:nil
+      dismissFirstRunUIWithConsent:YES
+                        completion:^(BOOL success) {
+                          consent_completion_call_count++;
+                          consent_completion_success = success;
+                        }];
+
+  EXPECT_EQ(0, consent_completion_call_count);
+  EXPECT_EQ(0, fre_completion_call_count);
+
+  [coordinator_ stop];
+  coordinator_ = nil;
+
+  EXPECT_EQ(1, consent_completion_call_count);
+  EXPECT_FALSE(consent_completion_success);
+  EXPECT_EQ(1, fre_completion_call_count);
+  EXPECT_FALSE(fre_completion_success);
 }
 
 // Tests presentationControllerDidDismiss: for kLive flow.
 TEST_F(GeminiFirstRunCoordinatorTest, TestPresentationControllerDidDismiss) {
   base::HistogramTester histogram_tester;
-  __block BOOL completion_called = NO;
-  __block BOOL completion_success = YES;
+  __block int completion_call_count = 0;
+  __block bool completion_success = true;
   StartCoordinator(gemini::EntryPoint::AIHub, GeminiFirstRunType::kLive,
                    ^(BOOL success) {
-                     completion_called = YES;
+                     completion_call_count++;
                      completion_success = success;
                    });
 
@@ -293,12 +396,13 @@ TEST_F(GeminiFirstRunCoordinatorTest, TestPresentationControllerDidDismiss) {
       base_view_controller_.presentedViewController.presentationController;
   [(id<UISheetPresentationControllerDelegate>)coordinator_
       presentationControllerDidDismiss:presentationController];
-  EXPECT_TRUE(completion_called);
+  EXPECT_EQ(1, completion_call_count);
   EXPECT_FALSE(completion_success);
   histogram_tester.ExpectUniqueSample(
       kGeminiLiveFREOutcomeHistogram,
       IOSGeminiLiveFREOutcome::kDismissedOnConsent, 1);
   [coordinator_ stop];
+  EXPECT_EQ(1, completion_call_count);
 }
 
 // Tests that dismissGeminiFlowForLinkClick for kLive flow logs kLinkClick

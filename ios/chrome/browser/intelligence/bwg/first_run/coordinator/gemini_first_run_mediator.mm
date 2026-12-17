@@ -91,22 +91,23 @@
 
 - (void)dealloc {
   // Make sure the completion handler has already been executed.
-  // TODO(crbug.com/595801365): Uncomment the next line once Live FRE teardown
-  // properly disconnects the mediator.
-  // CHECK(!_FRECompletion, base::NotFatalUntil::M166);
+  CHECK(!_FRECompletion, base::NotFatalUntil::M166);
 }
 
 - (void)disconnect {
-  if (_FRECompletion) {
-    void (^completion)(BOOL) = _FRECompletion;
-    _FRECompletion = nil;
-    completion(NO);
-  }
+  // Clear raw_ptr service references before invoking `_FRECompletion` because
+  // the completion block may synchronously stop the coordinator and deallocate
+  // `self`.
   _prefService = nullptr;
   _geminiService = nullptr;
   _tracker = nullptr;
   _variationsService = nullptr;
   _authService = nullptr;
+  if (_FRECompletion) {
+    void (^completion)(BOOL) = _FRECompletion;
+    _FRECompletion = nil;
+    completion(NO);
+  }
 }
 
 - (GeminiConsentConfiguration*)consentConfigurationForFirstRunType:
@@ -168,25 +169,21 @@
                                   _entryPoint);
       gemini::UpdateUserConsentPrefs(YES, _prefService);
       [self handleFRECompletion:YES];
-      break;
-    case GeminiFirstRunType::kLive: {
+      return;
+    case GeminiFirstRunType::kLive:
       gemini::UpdateUserConsentToLivePrefs(YES, _prefService);
-      __weak __typeof(self) weakSelf = self;
-      [_delegate dismissGeminiConsentUIWithCompletion:^{
-        [weakSelf handleFRECompletion:YES];
-      }];
       break;
-    }
-    case GeminiFirstRunType::kActor: {
+    case GeminiFirstRunType::kActor:
       RecordActorFirstRunConsentAction(IOSGeminiFirstRunAction::kAccept);
       gemini::UpdateUserConsentToActorPrefs(YES, _prefService);
-      __weak __typeof(self) weakSelf = self;
-      [_delegate dismissGeminiConsentUIWithCompletion:^{
-        [weakSelf handleFRECompletion:YES];
-      }];
       break;
-    }
   }
+  __weak __typeof(self) weakSelf = self;
+  [self.delegate geminiFirstRunMediator:self
+           dismissFirstRunUIWithConsent:YES
+                             completion:^(BOOL success) {
+                               [weakSelf handleFRECompletion:success];
+                             }];
 }
 
 - (void)didDeclineConsent {
@@ -202,9 +199,11 @@
       [[fallthrough]];
     case GeminiFirstRunType::kLive: {
       __weak __typeof(self) weakSelf = self;
-      [_delegate dismissGeminiConsentUIWithCompletion:^{
-        [weakSelf handleFRECompletion:NO];
-      }];
+      [self.delegate geminiFirstRunMediator:self
+               dismissFirstRunUIWithConsent:NO
+                                 completion:^(BOOL success) {
+                                   [weakSelf handleFRECompletion:success];
+                                 }];
       break;
     }
   }

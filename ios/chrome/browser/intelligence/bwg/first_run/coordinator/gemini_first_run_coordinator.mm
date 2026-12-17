@@ -57,17 +57,17 @@
   // Type of Gemini First Run.
   GeminiFirstRunType _firstRunType;
 
-  // The completion block passed from Mediator when consent UI is dismissed.
-  void (^_consentCompletion)(void);
-
   // Pref service.
   raw_ptr<PrefService> _prefService;
 
   // The feature engagement tracker.
   raw_ptr<feature_engagement::Tracker> _tracker;
 
-  // Completion block to be called when the FRE flow finishes.
+  // Completion block to be handed off to `_mediator` in `-start`.
   void (^_completion)(BOOL success);
+
+  // The completion block passed from mediator when consent UI is dismissed.
+  void (^_consentCompletion)(BOOL success);
 
   // The outcome of the Gemini Live FRE flow, if applicable.
   IOSGeminiLiveFREOutcome _liveFREOutcome;
@@ -123,6 +123,8 @@
                  entryPoint:_entryPoint
                firstRunType:_firstRunType
           completionHandler:_completion];
+  // Reset after passing the completion handler to the mediator.
+  _completion = nil;
   _mediator.sceneHandler =
       HandlerForProtocol(self.browser->GetCommandDispatcher(), SceneCommands);
 
@@ -190,43 +192,42 @@
 
   _viewController = nil;
   _geminiHandler = nil;
+  [self invokeConsentCompletionWithSuccess:NO];
   [_mediator disconnect];
   _mediator = nil;
   _prefService = nil;
   _tracker = nil;
   _completion = nil;
-  if (!_consentCompletion) {
-    if (strongSelf) {
-      [strongSelf dismissPresentedViewWithCompletion:completion];
-    } else {
-      [self dismissPresentedViewWithCompletion:completion];
-    }
+  if (strongSelf) {
+    [strongSelf dismissPresentedViewWithCompletion:completion];
+  } else {
+    [self dismissPresentedViewWithCompletion:completion];
   }
   [super stop];
 }
 
 #pragma mark - GeminiFirstRunMediatorDelegate
 
-- (void)dismissGeminiConsentUIWithCompletion:(void (^)())completion {
-  BOOL hasConsented = _prefService->GetBoolean(prefs::kIOSGeminiLiveConsent);
+- (void)geminiFirstRunMediator:(GeminiFirstRunMediator*)mediator
+    dismissFirstRunUIWithConsent:(BOOL)consented
+                      completion:(void (^)(BOOL success))completion {
   if (_firstRunType == GeminiFirstRunType::kLive) {
-    if (hasConsented) {
+    if (consented) {
       if (completion) {
         _consentCompletion = completion;
       }
       [self handleLiveMicPermission];
       return;
-    } else {
-      [self logLiveFREOutcome];
     }
+    [self logLiveFREOutcome];
   }
 
+  _viewController = nil;
   [self dismissPresentedViewWithCompletion:^{
     if (completion) {
-      completion();
+      completion(consented);
     }
   }];
-  _viewController = nil;
 }
 
 - (void)dismissGeminiFlowForLinkClick {
@@ -247,11 +248,6 @@
     [self logLiveFREOutcome];
   }
   [_mediator disconnect];
-  if (_completion) {
-    void (^completion)(BOOL) = _completion;
-    _completion = nil;
-    completion(NO);
-  }
 }
 
 #pragma mark - Private
@@ -319,39 +315,27 @@
 - (void)handleLiveMicPermissionResult:(BOOL)granted {
   if (granted) {
     _liveFREOutcome = IOSGeminiLiveFREOutcome::kSuccess;
-    [self logLiveFREOutcome];
-    __weak __typeof(self) weakSelf = self;
-    [self dismissPresentedViewWithCompletion:^{
-      __strong __typeof(weakSelf) strongSelf = weakSelf;
-      if (!strongSelf) {
-        return;
-      }
-      if (strongSelf->_consentCompletion) {
-        strongSelf->_consentCompletion();
-      }
-      strongSelf->_consentCompletion = nil;
-    }];
-    _viewController = nil;
   } else {
     AVAuthorizationStatus status =
         [AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeAudio];
-    if (status == AVAuthorizationStatusAuthorized) {
-      _liveFREOutcome = IOSGeminiLiveFREOutcome::kDeniedChromeMicPermission;
-    } else {
-      _liveFREOutcome = IOSGeminiLiveFREOutcome::kDeniedOSMicPermission;
-    }
-    [self logLiveFREOutcome];
-    _consentCompletion = nil;
-    __weak __typeof(self) weakSelf = self;
-    [self dismissPresentedViewWithCompletion:^{
-      __strong __typeof(weakSelf) strongSelf = weakSelf;
-      if (strongSelf && strongSelf->_completion) {
-        void (^completion)(BOOL) = strongSelf->_completion;
-        strongSelf->_completion = nil;
-        completion(NO);
-      }
-    }];
-    _viewController = nil;
+    _liveFREOutcome = status == AVAuthorizationStatusAuthorized
+                          ? IOSGeminiLiveFREOutcome::kDeniedChromeMicPermission
+                          : IOSGeminiLiveFREOutcome::kDeniedOSMicPermission;
+  }
+  [self logLiveFREOutcome];
+  _viewController = nil;
+  __weak __typeof(self) weakSelf = self;
+  [self dismissPresentedViewWithCompletion:^{
+    [weakSelf invokeConsentCompletionWithSuccess:granted];
+  }];
+}
+
+// Invokes and clears `_consentCompletion`.
+- (void)invokeConsentCompletionWithSuccess:(BOOL)success {
+  void (^completion)(BOOL) = _consentCompletion;
+  _consentCompletion = nil;
+  if (completion) {
+    completion(success);
   }
 }
 

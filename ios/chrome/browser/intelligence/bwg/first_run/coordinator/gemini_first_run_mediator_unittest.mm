@@ -90,6 +90,28 @@ class GeminiFirstRunMediatorTest : public PlatformTest {
         first_run_type);
   }
 
+  // Expects `mock_delegate_` to receive
+  // `geminiFirstRunMediator:dismissFirstRunUIWithConsent:completion:` with
+  // `expected_consented` and immediately invokes the completion block with
+  // `result`.
+  void ExpectDismissConsentUI(bool expected_consented, bool result) {
+    __block void (^captured_completion)(BOOL) = nil;
+    OCMExpect(
+        [mock_delegate_
+                  geminiFirstRunMediator:mediator_
+            dismissFirstRunUIWithConsent:expected_consented
+                              completion:[OCMArg checkWithBlock:^BOOL(
+                                                     void (^completion)(BOOL)) {
+                                captured_completion = completion;
+                                return YES;
+                              }]])
+        .andDo(^(NSInvocation* invocation) {
+          if (captured_completion) {
+            captured_completion(result);
+          }
+        });
+  }
+
   GeminiFirstRunMediator* CreateMediator(
       gemini::EntryPoint entry_point,
       void (^completion)(BOOL success),
@@ -161,8 +183,7 @@ TEST_F(GeminiFirstRunMediatorTest, TestDidAcceptConsent_Live) {
   EXPECT_FALSE(prefs->GetBoolean(prefs::kIOSGeminiLiveConsent));
   EXPECT_TRUE(prefs->GetBoolean(prefs::kIOSGeminiLiveMicrophoneSetting));
 
-  OCMExpect([mock_delegate_
-      dismissGeminiConsentUIWithCompletion:[OCMArg invokeBlock]]);
+  ExpectDismissConsentUI(/*expected_consented=*/true, /*result=*/true);
 
   [mediator_ didAcceptConsent];
 
@@ -171,6 +192,21 @@ TEST_F(GeminiFirstRunMediatorTest, TestDidAcceptConsent_Live) {
   EXPECT_TRUE(completion_called_);
   EXPECT_TRUE(completion_success_);
   histogram_tester.ExpectTotalCount(kFirstRunConsentActionHistogram, 0);
+  EXPECT_OCMOCK_VERIFY(mock_delegate_);
+}
+
+// Tests that when the delegate overrides a consented Live FRE dismissal with
+// NO (e.g., microphone permission denied), the completion block is called with
+// NO.
+TEST_F(GeminiFirstRunMediatorTest,
+       TestDidAcceptConsent_Live_OverriddenToFailure) {
+  SetUpMediatorForFirstRunType(GeminiFirstRunType::kLive);
+  ExpectDismissConsentUI(/*expected_consented=*/true, /*result=*/false);
+
+  [mediator_ didAcceptConsent];
+
+  EXPECT_TRUE(completion_called_);
+  EXPECT_FALSE(completion_success_);
   EXPECT_OCMOCK_VERIFY(mock_delegate_);
 }
 
@@ -222,8 +258,7 @@ TEST_F(GeminiFirstRunMediatorTest, TestDidAcceptConsent_Actor) {
   PrefService* prefs = profile_->GetPrefs();
   ASSERT_FALSE(prefs->GetBoolean(prefs::kIOSGeminiActorConsent));
 
-  OCMExpect([mock_delegate_
-      dismissGeminiConsentUIWithCompletion:[OCMArg invokeBlock]]);
+  ExpectDismissConsentUI(/*expected_consented=*/true, /*result=*/true);
 
   [mediator_ didAcceptConsent];
 
@@ -244,8 +279,7 @@ TEST_F(GeminiFirstRunMediatorTest, TestDidDeclineConsent_Actor) {
   PrefService* prefs = profile_->GetPrefs();
   ASSERT_FALSE(prefs->GetBoolean(prefs::kIOSGeminiActorConsent));
 
-  OCMExpect([mock_delegate_
-      dismissGeminiConsentUIWithCompletion:[OCMArg invokeBlock]]);
+  ExpectDismissConsentUI(/*expected_consented=*/false, /*result=*/false);
 
   [mediator_ didDeclineConsent];
 
@@ -264,8 +298,7 @@ TEST_F(GeminiFirstRunMediatorTest, TestDidDeclineConsent_Live) {
   SetUpMediatorForFirstRunType(GeminiFirstRunType::kLive);
   base::HistogramTester histogram_tester;
 
-  OCMExpect([mock_delegate_
-      dismissGeminiConsentUIWithCompletion:[OCMArg invokeBlock]]);
+  ExpectDismissConsentUI(/*expected_consented=*/false, /*result=*/false);
   [mediator_ didDeclineConsent];
   EXPECT_TRUE(completion_called_);
   EXPECT_FALSE(completion_success_);

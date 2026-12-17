@@ -2995,18 +2995,19 @@ void DisplaySafariDataImportAfterClosingViews(
   }
 }
 
-// Returns a completion block wrapper that resets
+// Returns a completion block wrapper that stops
 // `_geminiLiveFirstRunCoordinator` when executed.
 - (void (^)(BOOL))geminiCompletionWrapperForCompletion:
     (void (^)(BOOL))completion {
   __weak SceneCoordinator* weakSelf = self;
   return ^(BOOL success) {
+    // Stops the Live FRE coordinator before invoking `completion` when the FRE
+    // finishes on its own. If this block is invoked while `SceneCoordinator` is
+    // already stopping the coordinator, `_geminiLiveFirstRunCoordinator` is
+    // already nil, so this call does nothing.
+    [weakSelf stopGeminiLiveFirstRunCoordinator];
     if (completion) {
       completion(success);
-    }
-    SceneCoordinator* strongSelf = weakSelf;
-    if (strongSelf) {
-      strongSelf->_geminiLiveFirstRunCoordinator = nil;
     }
   };
 }
