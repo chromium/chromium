@@ -23,7 +23,7 @@ import com.airbnb.lottie.LottieAnimationView;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.glic.R;
 import org.chromium.components.browser_ui.styles.SemanticColorUtils;
 import org.chromium.components.browser_ui.util.CustomTabLauncher;
@@ -123,9 +123,7 @@ class GlicBottomSheetFreCoordinator {
         if (!isEnterpriseAccount) {
             return R.string.glic_fre_dialog_tab_sharing_description_bold;
         }
-        return ChromeFeatureList.getFieldTrialParamByFeatureAsBoolean(
-                        ChromeFeatureList.GLIC_NATIVE_FRE_ANDROID,
-                        ChromeFeatureList.GLIC_NATIVE_FRE_ANDROID_USE_TRAIN_ENTERPRISE_COPY)
+        return ChromeFeatures.GlicNativeFreAndroidUseTrainEnterpriseCopy.getValue()
                 ? R.string.glic_fre_dialog_enterprise_description_bold_v2
                 : R.string.glic_fre_dialog_enterprise_description_bold;
     }

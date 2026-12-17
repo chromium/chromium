@@ -19,7 +19,6 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.build.BuildConfig;
-import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
@@ -211,17 +210,11 @@ public class ChromeCachedFlagsTest {
                 for (Map.Entry<String, String> defaultValueEntry : innerMap.entrySet()) {
                     String paramName = defaultValueEntry.getKey();
                     String defaultValueInTests = defaultValueEntry.getValue();
-                    String defaultValue = getParamDefaultValue(featureMap, featureName, paramName);
-                    // Params queried through FeatureMap#getParamValueAs*() use the default values
-                    // of their native params, which are not in getParamsDefaultValues(). For
-                    // those, fall back to the default value in tests, so that only the values set
-                    // in fieldtrial_testing_config.json are checked.
-                    if (defaultValue == null) {
-                        defaultValue = defaultValueInTests;
-                    }
+                    // Fall back to the default value in tests, so that only the values set in
+                    // fieldtrial_testing_config.json are checked.
                     String jsonValue =
                             featureMap.getFieldTrialParamByFeatureAsString(
-                                    featureName, paramName, defaultValue);
+                                    featureName, paramName, defaultValueInTests);
                     if (!defaultValueInTests.equals(jsonValue)) {
                         notMatching.add(featureName + "-" + paramName);
                     }
@@ -236,18 +229,5 @@ public class ChromeCachedFlagsTest {
                             + "fieldtrial_testing_config.json value do not match for params: "
                             + String.join(", ", notMatching));
         }
-    }
-
-    /**
-     * Returns the default value of the param in {@link FeatureMap#getParamsDefaultValues()}, or
-     * null if the map does not contain the param.
-     */
-    private static @Nullable String getParamDefaultValue(
-            FeatureMap featureMap, String featureName, String paramName) {
-        Map<String, Map<String, String>> paramsDefaultValues = featureMap.getParamsDefaultValues();
-        if (paramsDefaultValues == null) return null;
-        Map<String, String> paramNameToDefaultValue = paramsDefaultValues.get(featureName);
-        if (paramNameToDefaultValue == null) return null;
-        return paramNameToDefaultValue.get(paramName);
     }
 }

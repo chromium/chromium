@@ -53,11 +53,6 @@ public class ChromeFeatureMap extends FeatureMap {
     }
 
     @Override
-    public @Nullable Map<String, Map<String, String>> getParamsDefaultValues() {
-        return ChromeFeatureList.sParamsDefaultValues;
-    }
-
-    @Override
     public @Nullable Map<String, Map<String, String>> getParamsDefaultValuesInTests() {
         return ChromeFeatures.PARAMS_DEFAULT_VALUES_IN_TESTS;
     }

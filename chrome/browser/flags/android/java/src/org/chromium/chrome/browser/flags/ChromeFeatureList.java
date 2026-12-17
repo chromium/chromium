@@ -61,8 +61,8 @@ public abstract class ChromeFeatureList {
      * <p>Note: Features queried through this API must be added to the array
      * |kFeaturesExposedToJava| in chrome/browser/flags/android/chrome_feature_list.cc
      *
-     * @deprecated Use {@link ChromeFeatureList#getFieldTrialParamByFeatureAsString(String, String)}
-     *     instead.
+     * @deprecated Use {@code ChromeFeatures.<ParamName>.getValue()} instead, after adding the param
+     *     to |kStringParamsExposedToJava| in chrome/browser/flags/android/chrome_feature_list.cc.
      */
     public static String getFieldTrialParamByFeature(String featureName, String paramName) {
         return ChromeFeatureMap.getInstance().getFieldTrialParamByFeature(featureName, paramName);
@@ -75,8 +75,8 @@ public abstract class ChromeFeatureList {
      * <p>Note: Features queried through this API must be added to the array
      * |kFeaturesExposedToJava| in chrome/browser/flags/android/chrome_feature_list.cc
      *
-     * @deprecated Use {@link ChromeFeatureList#getFieldTrialParamByFeatureAsBoolean(String,
-     *     String)} instead.
+     * @deprecated Use {@code ChromeFeatures.<ParamName>.getValue()} instead, after adding the param
+     *     to |kBooleanParamsExposedToJava| in chrome/browser/flags/android/chrome_feature_list.cc.
      */
     public static boolean getFieldTrialParamByFeatureAsBoolean(
             String featureName, String paramName, boolean defaultValue) {
@@ -86,26 +86,13 @@ public abstract class ChromeFeatureList {
 
     /**
      * Convenience method to get Chrome-layer feature field trial params, see {@link
-     * FeatureMap#getFieldTrialParamByFeatureAsBoolean(String, String)}.
-     *
-     * <p>Note: Features queried through this API must be added to the array
-     * |kFeaturesExposedToJava| in chrome/browser/flags/android/chrome_feature_list.cc
-     */
-    public static boolean getFieldTrialParamByFeatureAsBoolean(
-            String featureName, String paramName) {
-        return ChromeFeatureMap.getInstance()
-                .getFieldTrialParamByFeatureAsBoolean(featureName, paramName);
-    }
-
-    /**
-     * Convenience method to get Chrome-layer feature field trial params, see {@link
      * FeatureMap#getFieldTrialParamByFeatureAsInt(String, String, int)}.
      *
      * <p>Note: Features queried through this API must be added to the array
      * |kFeaturesExposedToJava| in chrome/browser/flags/android/chrome_feature_list.cc
      *
-     * @deprecated Use {@link ChromeFeatureList#getFieldTrialParamByFeatureAsInt(String, String)}
-     *     instead.
+     * @deprecated Use {@code ChromeFeatures.<ParamName>.getValue()} instead, after adding the param
+     *     to |kIntParamsExposedToJava| in chrome/browser/flags/android/chrome_feature_list.cc.
      */
     public static int getFieldTrialParamByFeatureAsInt(
             String featureName, String paramName, int defaultValue) {
@@ -115,25 +102,13 @@ public abstract class ChromeFeatureList {
 
     /**
      * Convenience method to get Chrome-layer feature field trial params, see {@link
-     * FeatureMap#getFieldTrialParamByFeatureAsInt(String, String)}.
-     *
-     * <p>Note: Features queried through this API must be added to the array
-     * |kFeaturesExposedToJava| in chrome/browser/flags/android/chrome_feature_list.cc
-     */
-    public static int getFieldTrialParamByFeatureAsInt(String featureName, String paramName) {
-        return ChromeFeatureMap.getInstance()
-                .getFieldTrialParamByFeatureAsInt(featureName, paramName);
-    }
-
-    /**
-     * Convenience method to get Chrome-layer feature field trial params, see {@link
      * FeatureMap#getFieldTrialParamByFeatureAsDouble(String, String, double)}.
      *
      * <p>Note: Features queried through this API must be added to the array
      * |kFeaturesExposedToJava| in chrome/browser/flags/android/chrome_feature_list.cc
      *
-     * @deprecated Use {@link ChromeFeatureList#getFieldTrialParamByFeatureAsDouble(String, String)}
-     *     instead.
+     * @deprecated Use {@code ChromeFeatures.<ParamName>.getValue()} instead, after adding the param
+     *     to |kDoubleParamsExposedToJava| in chrome/browser/flags/android/chrome_feature_list.cc.
      */
     public static double getFieldTrialParamByFeatureAsDouble(
             String featureName, String paramName, double defaultValue) {
@@ -143,42 +118,19 @@ public abstract class ChromeFeatureList {
 
     /**
      * Convenience method to get Chrome-layer feature field trial params, see {@link
-     * FeatureMap#getFieldTrialParamByFeatureAsDouble(String, String)}.
-     *
-     * <p>Note: Features queried through this API must be added to the array
-     * |kFeaturesExposedToJava| in chrome/browser/flags/android/chrome_feature_list.cc
-     */
-    public static double getFieldTrialParamByFeatureAsDouble(String featureName, String paramName) {
-        return ChromeFeatureMap.getInstance()
-                .getFieldTrialParamByFeatureAsDouble(featureName, paramName);
-    }
-
-    /**
-     * Convenience method to get Chrome-layer feature field trial params, see {@link
      * FeatureMap#getFieldTrialParamByFeatureAsString(String, String, String)}.
      *
      * <p>Note: Features queried through this API must be added to the array
      * |kFeaturesExposedToJava| in chrome/browser/flags/android/chrome_feature_list.cc
      *
-     * @deprecated This should only be used in tests. In production, use {@link
-     *     ChromeFeatureList#getFieldTrialParamByFeatureAsString(String, String)} instead.
+     * @deprecated This should only be used in tests. In production, use {@code
+     *     ChromeFeatures.<ParamName>.getValue()} instead, after adding the param to
+     *     |kStringParamsExposedToJava| in chrome/browser/flags/android/chrome_feature_list.cc.
      */
     public static String getFieldTrialParamByFeatureAsString(
             String featureName, String paramName, String defaultValue) {
         return ChromeFeatureMap.getInstance()
                 .getFieldTrialParamByFeatureAsString(featureName, paramName, defaultValue);
-    }
-
-    /**
-     * Convenience method to get Chrome-layer feature field trial params, see {@link
-     * FeatureMap#getFieldTrialParamByFeatureAsString(String, String)}.
-     *
-     * <p>Note: Features queried through this API must be added to the array
-     * |kFeaturesExposedToJava| in chrome/browser/flags/android/chrome_feature_list.cc
-     */
-    public static String getFieldTrialParamByFeatureAsString(String featureName, String paramName) {
-        return ChromeFeatureMap.getInstance()
-                .getFieldTrialParamByFeatureAsString(featureName, paramName);
     }
 
     /**
@@ -2019,46 +1971,6 @@ public abstract class ChromeFeatureList {
     public static final String XPLAT_SYNCED_SETUP_THEMES_OBSERVATION_ONLY = "observation_only";
 
     // keep-sorted end
-
-    /**
-     * This map contains each parameter's default value, which is previously a CachedFeatureParam's
-     * defaultValue. This is what gets returned when you run functions like {@link
-     * ChromeFeatureList#getFieldTrialParamByFeatureAsBoolean(String, String)} when the specified
-     * parameter does not exist in the field trial. It should be in sync with the native param's
-     * default value, if there is a corresponding native param.
-     *
-     * <p>Params queried through functions like {@link
-     * ChromeFeatureList#getParamValueAsBoolean(String, String)} use the default value of the native
-     * param, so they should not be added to this map.
-     */
-    static final Map<String, Map<String, String>> sParamsDefaultValues =
-            Map.ofEntries(
-                    Map.entry(
-                            ANDROID_DEVICE_SIGNALS_DISCLAIMER,
-                            Map.of(ANDROID_DEVICE_SIGNALS_DISCLAIMER_CLEAR_CONSENT, "false")),
-                    Map.entry(
-                            FRE_STRING_CHANGES,
-                            Map.ofEntries(
-                                    Map.entry(FRE_STRING_CHANGES_PERSONALIZED, "false"),
-                                    Map.entry(FRE_STRING_CHANGES_SAFETY, "false"),
-                                    Map.entry(FRE_STRING_CHANGES_SEAMLESSNESS, "false"))),
-                    Map.entry(
-                            GLIC_NATIVE_FRE_ANDROID,
-                            Map.ofEntries(
-                                    Map.entry(GLIC_NATIVE_FRE_ANDROID_SKELETON_TIMEOUT_MS, "15000"),
-                                    Map.entry(
-                                            GLIC_NATIVE_FRE_ANDROID_USE_TRAIN_ENTERPRISE_COPY,
-                                            "false"))),
-                    Map.entry(
-                            IPH_BOOKMARK_BAR_VISIBILITY,
-                            Map.of(IPH_BOOKMARK_BAR_VISIBILITY_VARIANT, "medium")),
-                    Map.entry(
-                            SETTINGS_IA_REORGANIZATION,
-                            Map.of(SETTINGS_IA_REORGANIZATION_ARM, "direction_1")),
-                    Map.entry(USE_P_LINK_IN_HELP, Map.of(USE_P_LINK_IN_HELP_HOMEPAGE_CONTEXTS, "")),
-                    Map.entry(
-                            XPLAT_SYNCED_SETUP_THEMES,
-                            Map.of(XPLAT_SYNCED_SETUP_THEMES_OBSERVATION_ONLY, "false")));
 
     // CachedFeatureParam instances.
     /* Alphabetical order by feature name, arbitrary order by param name: */

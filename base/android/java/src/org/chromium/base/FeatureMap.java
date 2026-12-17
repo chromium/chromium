@@ -52,14 +52,6 @@ public abstract class FeatureMap {
 
     /**
      * Returns a map from the feature name, to a map from the param name to the param's default
-     * value, for all params associated with this feature map.
-     */
-    public @Nullable Map<String, Map<String, String>> getParamsDefaultValues() {
-        return null;
-    }
-
-    /**
-     * Returns a map from the feature name, to a map from the param name to the param's default
      * value in tests, for all params associated with this feature map. These values are only used
      * while native is not initialized.
      */
@@ -85,30 +77,6 @@ public abstract class FeatureMap {
             return null;
         }
         return flagsDefaultValuesInTests.get(featureName);
-    }
-
-    /**
-     * Given a feature name and a param name, retrieve the default value of that param from {@link
-     * FeatureMap#getParamsDefaultValues()}. This method throws when the default value cannot be
-     * found, because we must have a default value, which is the value to use when the specified
-     * param does not exist in the field trial.
-     */
-    public String getParamDefaultValue(String featureName, String paramName) {
-        Map<String, Map<String, String>> paramsDefaultValues = getParamsDefaultValues();
-        if (paramsDefaultValues == null) {
-            throw new RuntimeException(
-                    "You did not override getParamsDefaultValues() in the "
-                            + "FeatureMap subclass");
-        }
-        Map<String, String> paramNameToDefaultValue = paramsDefaultValues.get(featureName);
-        if (paramNameToDefaultValue == null) {
-            throw new RuntimeException("sParamsDefaultValues does not contain " + featureName);
-        }
-        String defaultValue = paramNameToDefaultValue.get(paramName);
-        if (defaultValue == null) {
-            throw new RuntimeException("sParamsDefaultValues does not contain " + paramName);
-        }
-        return defaultValue;
     }
 
     /**
@@ -186,8 +154,7 @@ public abstract class FeatureMap {
      * @param paramName The name of the param for which to get as an integer.
      * @return The parameter value as a String. The string is empty if the feature does not exist or
      *     the specified parameter does not exist.
-     * @deprecated Use {@link FeatureMap#getFieldTrialParamByFeatureAsString(String, String)}
-     *     instead.
+     * @deprecated Use {@link FeatureMap#getParamValueAsString(String, String)} instead.
      */
     public String getFieldTrialParamByFeature(String featureName, String paramName) {
         String testValue = FeatureOverrides.getTestValueForFieldTrialParam(featureName, paramName);
@@ -206,8 +173,7 @@ public abstract class FeatureMap {
      * @param defaultValue The boolean value to use if the param is not available.
      * @return The parameter value as a boolean. Default value if the feature does not exist or the
      *     specified parameter does not exist or its string value is neither "true" nor "false".
-     * @deprecated Use {@link FeatureMap#getFieldTrialParamByFeatureAsBoolean(String, String)}
-     *     instead.
+     * @deprecated Use {@link FeatureMap#getParamValueAsBoolean(String, String)} instead.
      */
     public boolean getFieldTrialParamByFeatureAsBoolean(
             String featureName, String paramName, boolean defaultValue) {
@@ -221,28 +187,6 @@ public abstract class FeatureMap {
     }
 
     /**
-     * Returns a field trial param as a boolean for the specified feature.
-     *
-     * @param featureName The name of the feature to retrieve a param for.
-     * @param paramName The name of the param for which to get value for.
-     * @return The parameter value as a boolean. Default value from {@link
-     *     FeatureMap#getParamsDefaultValues()} if the feature does not exist or the specified
-     *     parameter does not exist or its string value is neither "true" nor "false".
-     */
-    public boolean getFieldTrialParamByFeatureAsBoolean(String featureName, String paramName) {
-        String testValue = FeatureOverrides.getTestValueForFieldTrialParam(featureName, paramName);
-        if (testValue != null) return Boolean.valueOf(testValue);
-        String defaultValueInTests = getParamDefaultValueInTests(featureName, paramName);
-        if (defaultValueInTests != null) return Boolean.valueOf(defaultValueInTests);
-        if (FeatureList.getDisableNativeForTesting()) throwException(featureName, paramName);
-        ensureNativeMapInit();
-        String defaultValue = getParamDefaultValue(featureName, paramName);
-        return FeatureMapJni.get()
-                .getFieldTrialParamByFeatureAsBoolean(
-                        mNativeMapPtr, featureName, paramName, Boolean.valueOf(defaultValue));
-    }
-
-    /**
      * Returns a field trial param as an int for the specified feature.
      *
      * @param featureName The name of the feature to retrieve a param for.
@@ -250,7 +194,7 @@ public abstract class FeatureMap {
      * @param defaultValue The integer value to use if the param is not available.
      * @return The parameter value as an int. Default value if the feature does not exist or the
      *     specified parameter does not exist or its string value does not represent an int.
-     * @deprecated Use {@link FeatureMap#getFieldTrialParamByFeatureAsInt(String, String)} instead.
+     * @deprecated Use {@link FeatureMap#getParamValueAsInt(String, String)} instead.
      */
     public int getFieldTrialParamByFeatureAsInt(
             String featureName, String paramName, int defaultValue) {
@@ -264,28 +208,6 @@ public abstract class FeatureMap {
     }
 
     /**
-     * Returns a field trial param as an int for the specified feature.
-     *
-     * @param featureName The name of the feature to retrieve a param for.
-     * @param paramName The name of the param for which to get value for.
-     * @return The parameter value as an int. Default value from {@link
-     *     FeatureMap#getParamsDefaultValues()} if the feature does not exist or the specified
-     *     parameter does not exist or its string value does not represent an int.
-     */
-    public int getFieldTrialParamByFeatureAsInt(String featureName, String paramName) {
-        String testValue = FeatureOverrides.getTestValueForFieldTrialParam(featureName, paramName);
-        if (testValue != null) return Integer.valueOf(testValue);
-        String defaultValueInTests = getParamDefaultValueInTests(featureName, paramName);
-        if (defaultValueInTests != null) return Integer.valueOf(defaultValueInTests);
-        if (FeatureList.getDisableNativeForTesting()) throwException(featureName, paramName);
-        ensureNativeMapInit();
-        String defaultValue = getParamDefaultValue(featureName, paramName);
-        return FeatureMapJni.get()
-                .getFieldTrialParamByFeatureAsInt(
-                        mNativeMapPtr, featureName, paramName, Integer.valueOf(defaultValue));
-    }
-
-    /**
      * Returns a field trial param as a double for the specified feature.
      *
      * @param featureName The name of the feature to retrieve a param for.
@@ -293,8 +215,7 @@ public abstract class FeatureMap {
      * @param defaultValue The double value to use if the param is not available.
      * @return The parameter value as a double. Default value if the feature does not exist or the
      *     specified parameter does not exist or its string value does not represent a double.
-     * @deprecated Use {@link FeatureMap#getFieldTrialParamByFeatureAsDouble(String, String)}
-     *     instead.
+     * @deprecated Use {@link FeatureMap#getParamValueAsDouble(String, String)} instead.
      */
     public double getFieldTrialParamByFeatureAsDouble(
             String featureName, String paramName, double defaultValue) {
@@ -308,28 +229,6 @@ public abstract class FeatureMap {
     }
 
     /**
-     * Returns a field trial param as a double for the specified feature.
-     *
-     * @param featureName The name of the feature to retrieve a param for.
-     * @param paramName The name of the param for which to get value for.
-     * @return The parameter value as a double. Default value from {@link
-     *     FeatureMap#getParamsDefaultValues()} if the feature does not exist or the specified
-     *     parameter does not exist or its string value does not represent a double.
-     */
-    public double getFieldTrialParamByFeatureAsDouble(String featureName, String paramName) {
-        String testValue = FeatureOverrides.getTestValueForFieldTrialParam(featureName, paramName);
-        if (testValue != null) return Double.valueOf(testValue);
-        String defaultValueInTests = getParamDefaultValueInTests(featureName, paramName);
-        if (defaultValueInTests != null) return Double.valueOf(defaultValueInTests);
-        if (FeatureList.getDisableNativeForTesting()) throwException(featureName, paramName);
-        ensureNativeMapInit();
-        String defaultValue = getParamDefaultValue(featureName, paramName);
-        return FeatureMapJni.get()
-                .getFieldTrialParamByFeatureAsDouble(
-                        mNativeMapPtr, featureName, paramName, Double.valueOf(defaultValue));
-    }
-
-    /**
      * Returns a field trial param as a String for the specified feature.
      *
      * @param featureName The name of the feature to retrieve a param for.
@@ -338,7 +237,7 @@ public abstract class FeatureMap {
      * @return The parameter value as a String. Default value if the feature does not exist or the
      *     specified parameter does not exist.
      * @deprecated This should only be used in tests. In production, use {@link
-     *     FeatureMap#getFieldTrialParamByFeatureAsString(String, String)} instead.
+     *     FeatureMap#getParamValueAsString(String, String)} instead.
      */
     public String getFieldTrialParamByFeatureAsString(
             String featureName, String paramName, String defaultValue) {
@@ -346,28 +245,6 @@ public abstract class FeatureMap {
         if (testValue != null) return testValue;
         if (FeatureList.getDisableNativeForTesting()) return defaultValue;
         ensureNativeMapInit();
-        return FeatureMapJni.get()
-                .getFieldTrialParamByFeatureAsString(
-                        mNativeMapPtr, featureName, paramName, defaultValue);
-    }
-
-    /**
-     * Returns a field trial param as a String for the specified feature.
-     *
-     * @param featureName The name of the feature to retrieve a param for.
-     * @param paramName The name of the param for which to get value for.
-     * @return The parameter value as a String. Default value from {@link
-     *     FeatureMap#getParamsDefaultValues()} if the feature does not exist or the specified
-     *     parameter does not exist.
-     */
-    public String getFieldTrialParamByFeatureAsString(String featureName, String paramName) {
-        String testValue = FeatureOverrides.getTestValueForFieldTrialParam(featureName, paramName);
-        if (testValue != null) return testValue;
-        String defaultValueInTests = getParamDefaultValueInTests(featureName, paramName);
-        if (defaultValueInTests != null) return defaultValueInTests;
-        if (FeatureList.getDisableNativeForTesting()) throwException(featureName, paramName);
-        ensureNativeMapInit();
-        String defaultValue = getParamDefaultValue(featureName, paramName);
         return FeatureMapJni.get()
                 .getFieldTrialParamByFeatureAsString(
                         mNativeMapPtr, featureName, paramName, defaultValue);

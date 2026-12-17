@@ -12,6 +12,7 @@ import androidx.annotation.StringRes;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.components.browser_ui.settings.search.BaseSearchIndexProvider;
 import org.chromium.components.browser_ui.settings.search.SettingsIndexData;
 
@@ -150,10 +151,7 @@ public final class SettingsIaArmHelper {
      * enabled.
      */
     static @Arm String getArm() {
-        String arm =
-                ChromeFeatureList.getFieldTrialParamByFeatureAsString(
-                        ChromeFeatureList.SETTINGS_IA_REORGANIZATION,
-                        ChromeFeatureList.SETTINGS_IA_REORGANIZATION_ARM);
+        String arm = ChromeFeatures.SettingsIaReorganizationArm.getValue();
         switch (arm) {
             case Arm.DIRECTION_2:
             case Arm.DIRECTION_3:

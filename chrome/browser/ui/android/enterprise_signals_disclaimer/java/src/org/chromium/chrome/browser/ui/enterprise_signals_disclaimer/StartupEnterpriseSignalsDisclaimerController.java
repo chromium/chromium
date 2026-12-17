@@ -13,7 +13,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.enterprise.util.ManagedBrowserUtils;
 import org.chromium.chrome.browser.enterprise.util.ManagementAcceptanceObserver;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
@@ -119,9 +119,7 @@ public class StartupEnterpriseSignalsDisclaimerController
      */
     public boolean maybeShowOnStartup() {
         // This is used for testing only and will be removed together with the flag.
-        if (ChromeFeatureList.getFieldTrialParamByFeatureAsBoolean(
-                ChromeFeatureList.ANDROID_DEVICE_SIGNALS_DISCLAIMER,
-                ChromeFeatureList.ANDROID_DEVICE_SIGNALS_DISCLAIMER_CLEAR_CONSENT)) {
+        if (ChromeFeatures.AndroidDeviceSignalsDisclaimerClearConsent.getValue()) {
             // Clears the acknowledgment for the primary account, so the disclaimer is shown again
             // on each startup.
             final AccountInfo primaryAccountInfo =

@@ -698,6 +698,7 @@ const std::array<const base::FeatureParam<double>*, 0> kDoubleParamsExposedToJav
 // Alphabetical:
 const base::FeatureParam<std::string>* const kStringParamsExposedToJava[] = {
 // go/keep-sorted start
+    &kSettingsIaReorganizationArm,
     &kUsePLinkInHelpHomepageContexts,
 // go/keep-sorted end
 };
@@ -1157,6 +1158,11 @@ BASE_FEATURE_PARAM(int,
                    &kNtpAuroraV2,
                    "layout_type",
                    0);
+BASE_FEATURE_PARAM(std::string,
+                   kSettingsIaReorganizationArm,
+                   &kSettingsIaReorganization,
+                   "arm",
+                   "direction_1");
 BASE_FEATURE_PARAM(std::string,
                    kUsePLinkInHelpHomepageContexts,
                    &kUsePLinkInHelp,

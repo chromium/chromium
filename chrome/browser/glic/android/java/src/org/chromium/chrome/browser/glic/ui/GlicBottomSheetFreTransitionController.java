@@ -17,7 +17,7 @@ import androidx.annotation.VisibleForTesting;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.ui.interpolators.Interpolators;
 
 import java.lang.annotation.Retention;
@@ -116,10 +116,7 @@ class GlicBottomSheetFreTransitionController {
             mPulseAnimator.start();
         }
 
-        int timeoutMs =
-                ChromeFeatureList.getFieldTrialParamByFeatureAsInt(
-                        ChromeFeatureList.GLIC_NATIVE_FRE_ANDROID,
-                        ChromeFeatureList.GLIC_NATIVE_FRE_ANDROID_SKELETON_TIMEOUT_MS);
+        int timeoutMs = ChromeFeatures.GlicNativeFreAndroidSkeletonTimeoutMs.getValue();
         mHandler.postDelayed(this::onSkeletonTimeout, timeoutMs);
     }
 

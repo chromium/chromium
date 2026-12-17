@@ -15,6 +15,7 @@ import org.chromium.base.Log;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -77,10 +78,7 @@ public interface HelpAndFeedbackLauncherDelegate {
                         Arrays.asList(
                                 context.getResources()
                                         .getStringArray(R.array.help_contexts_using_homepage)));
-        String extraHomepageHelpContexts =
-                ChromeFeatureList.getFieldTrialParamByFeatureAsString(
-                        ChromeFeatureList.USE_P_LINK_IN_HELP,
-                        ChromeFeatureList.USE_P_LINK_IN_HELP_HOMEPAGE_CONTEXTS);
+        String extraHomepageHelpContexts = ChromeFeatures.UsePLinkInHelpHomepageContexts.getValue();
         for (String extraContext : extraHomepageHelpContexts.split(",")) {
             String trimmed = extraContext.trim();
             if (!trimmed.isEmpty()) homepageHelpContexts.add(trimmed);
