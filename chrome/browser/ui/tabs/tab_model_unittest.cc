@@ -16,6 +16,7 @@
 #include "chrome/test/base/testing_profile.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/sessions/core/session_id.h"
+#include "components/split_tabs/split_update_type.h"
 #include "components/tabs/public/split_tab_data.h"
 #include "components/tabs/public/tab_handle_factory.h"
 #include "content/public/browser/navigation_controller.h"
@@ -485,7 +486,7 @@ TEST_F(TabModelTest, SplitChangedCallbackUpdateTabInSplit) {
         verify_split_tabs(surviving_tab, swap_tab, first_partner);
       });
   tab_strip.UpdateTabInSplit(first_partner->GetHandle(), swap_tab->GetHandle(),
-                             TabStripModel::SplitUpdateType::kSwap);
+                             split_tabs::SplitUpdateType::kSwap);
   testing::Mock::VerifyAndClearExpectations(&callback);
 
   // Swapping the tab at index 0 of the split puts the incoming tab at index 0
@@ -502,7 +503,7 @@ TEST_F(TabModelTest, SplitChangedCallbackUpdateTabInSplit) {
       });
   tab_strip.UpdateTabInSplit(surviving_tab->GetHandle(),
                              first_partner->GetHandle(),
-                             TabStripModel::SplitUpdateType::kSwap);
+                             split_tabs::SplitUpdateType::kSwap);
   testing::Mock::VerifyAndClearExpectations(&callback);
 
   // Replacing a partner tab must not notify the surviving tab either.
@@ -515,7 +516,7 @@ TEST_F(TabModelTest, SplitChangedCallbackUpdateTabInSplit) {
         EXPECT_TRUE(replace_tab->IsSelected());
       });
   tab_strip.UpdateTabInSplit(swap_tab->GetHandle(), replace_tab->GetHandle(),
-                             TabStripModel::SplitUpdateType::kReplace);
+                             split_tabs::SplitUpdateType::kReplace);
   testing::Mock::VerifyAndClearExpectations(&callback);
 }
 

@@ -100,6 +100,7 @@
 #include "components/sessions/core/session_id.h"
 #include "components/split_tabs/split_tab_id.h"
 #include "components/split_tabs/split_tab_visual_data.h"
+#include "components/split_tabs/split_update_type.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tab_groups/tab_group_visual_data.h"
 #include "components/tabs/public/pinned_tab_collection.h"
@@ -2265,7 +2266,7 @@ void TabStripModel::UpdateSplitRatio(split_tabs::SplitTabId split_id,
 
 void TabStripModel::UpdateTabInSplit(tabs::TabHandle split_tab,
                                      tabs::TabHandle update_tab,
-                                     SplitUpdateType update_type) {
+                                     split_tabs::SplitUpdateType update_type) {
   ReentrancyCheck reentrancy_check(&reentrancy_guard_);
 
   tabs::TabInterface* split_tab_ptr = split_tab.Get();
@@ -2279,7 +2280,7 @@ void TabStripModel::UpdateTabInSplit(tabs::TabHandle split_tab,
   // Show the deletion dialog if the group is being deleted. In `kSwap` case the
   // group should be retained for the `update_tab` since the active tab will
   // be swapped with it into the group.
-  if (update_type == SplitUpdateType::kReplace &&
+  if (update_type == split_tabs::SplitUpdateType::kReplace &&
       update_tab_ptr->GetGroup().has_value() &&
       group_model_->GetTabGroup(update_tab_ptr->GetGroup().value())
               ->tab_count() == 1) {
@@ -5442,9 +5443,10 @@ void TabStripModel::RemoveSplitImpl(
   NotifySplitTabRemoved(split_id, tab_handles, reason);
 }
 
-void TabStripModel::UpdateTabInSplitImpl(tabs::TabHandle split_tab,
-                                         tabs::TabHandle update_tab,
-                                         SplitUpdateType update_type) {
+void TabStripModel::UpdateTabInSplitImpl(
+    tabs::TabHandle split_tab,
+    tabs::TabHandle update_tab,
+    split_tabs::SplitUpdateType update_type) {
   tabs::TabInterface* split_tab_ptr = split_tab.Get();
   tabs::TabInterface* update_tab_ptr = update_tab.Get();
   CHECK(split_tab_ptr);
@@ -5492,7 +5494,7 @@ void TabStripModel::UpdateTabInSplitImpl(tabs::TabHandle split_tab,
                   SplitTabChange::SplitTabRemoveReason::kSplitTabUpdated);
 
   const int update_index = GetIndexOfTab(update_tab_ptr);
-  if (update_type == SplitUpdateType::kReplace) {
+  if (update_type == split_tabs::SplitUpdateType::kReplace) {
     const int split_index = GetIndexOfTab(split_tab_ptr);
     MoveTabToIndexImpl(update_index, split_index, split_tab_ptr->GetGroup(),
                        split_tab_ptr->IsPinned(),

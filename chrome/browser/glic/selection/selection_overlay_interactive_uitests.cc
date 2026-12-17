@@ -79,6 +79,7 @@
 #include "components/page_content_annotations/content/page_context_fetcher_options.h"
 #include "components/prefs/pref_service.h"
 #include "components/split_tabs/split_tab_visual_data.h"
+#include "components/split_tabs/split_update_type.h"
 #include "components/vector_icons/vector_icons.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/content_features.h"
@@ -2223,7 +2224,7 @@ IN_PROC_BROWSER_TEST_F(SelectionOverlayInteractiveTestWithSplitView,
         browser()->tab_strip_model()->UpdateTabInSplit(
             tab_0->GetHandle(),
             browser()->tab_strip_model()->GetTabAtIndex(2)->GetHandle(),
-            TabStripModel::SplitUpdateType::kSwap);
+            split_tabs::SplitUpdateType::kSwap);
       }),
       WaitForState(kActiveTabChanged, true),
       CheckResult(GetOverlayVisibilityAt(2), false),
@@ -2257,7 +2258,7 @@ IN_PROC_BROWSER_TEST_F(SelectionOverlayInteractiveTestWithSplitView,
         browser()->tab_strip_model()->UpdateTabInSplit(
             tab_1->GetHandle(),
             browser()->tab_strip_model()->GetTabAtIndex(2)->GetHandle(),
-            TabStripModel::SplitUpdateType::kSwap);
+            split_tabs::SplitUpdateType::kSwap);
       }),
       CheckResult(GetOverlayVisibilityAt(0), true),
       CheckOverlayBoundsMatchContents(0));

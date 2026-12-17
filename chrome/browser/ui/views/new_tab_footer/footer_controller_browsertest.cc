@@ -32,6 +32,7 @@
 #include "components/search/ntp_features.h"
 #include "components/sessions/core/serialized_navigation_entry.h"
 #include "components/sessions/core/serialized_user_agent_override.h"
+#include "components/split_tabs/split_update_type.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_navigation_observer.h"
@@ -458,13 +459,13 @@ IN_PROC_BROWSER_TEST_F(FooterControllerSplitViewTest, SwapTabInSplit) {
     tab_strip_model()->UpdateTabInSplit(
         tab_strip_model()->GetActiveTab()->GetHandle(),
         tab_strip_model()->GetTabAtIndex(non_split_tab_index)->GetHandle(),
-        TabStripModel::SplitUpdateType::kSwap);
+        split_tabs::SplitUpdateType::kSwap);
     EXPECT_TRUE(footer()->GetVisible());
 
     tab_strip_model()->UpdateTabInSplit(
         tab_strip_model()->GetActiveTab()->GetHandle(),
         tab_strip_model()->GetTabAtIndex(non_split_tab_index)->GetHandle(),
-        TabStripModel::SplitUpdateType::kSwap);
+        split_tabs::SplitUpdateType::kSwap);
     EXPECT_FALSE(footer()->GetVisible());
   }
 }

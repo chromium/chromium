@@ -20,6 +20,7 @@
 #include "chrome/browser/ui/views/test/tab_strip_browser_test_mixin.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/split_tabs/split_update_type.h"
 #include "components/ukm/test_ukm_recorder.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
@@ -376,7 +377,7 @@ IN_PROC_BROWSER_TEST_P(SplitTabViewTest, SwapTabIntoSplitUKMLogged) {
   tab_strip_model()->UpdateTabInSplit(
       tab_strip_model()->GetTabAtIndex(0)->GetHandle(),
       tab_strip_model()->GetTabAtIndex(2)->GetHandle(),
-      TabStripModel::SplitUpdateType::kSwap);
+      split_tabs::SplitUpdateType::kSwap);
 
   // Ensure UKM is recorded.
   auto entries = ukm_recorder->GetEntriesByName(

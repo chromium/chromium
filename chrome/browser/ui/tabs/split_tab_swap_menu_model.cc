@@ -9,6 +9,7 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/split_tabs/split_tab_visual_data.h"
+#include "components/split_tabs/split_update_type.h"
 #include "components/tabs/public/split_tab_data.h"
 #include "components/tabs/public/tab_interface.h"
 #include "ui/base/interaction/element_identifier.h"
@@ -115,11 +116,11 @@ void SplitTabSwapMenuModel::ExecuteCommand(int command_id, int event_flags) {
   if (id == CommandId::kSwapStartTab) {
     tab_strip_model_->UpdateTabInSplit(tabs_in_split[0]->GetHandle(),
                                        context_tab_,
-                                       TabStripModel::SplitUpdateType::kSwap);
+                                       split_tabs::SplitUpdateType::kSwap);
   } else if (id == CommandId::kSwapEndTab) {
     tab_strip_model_->UpdateTabInSplit(tabs_in_split[1]->GetHandle(),
                                        context_tab_,
-                                       TabStripModel::SplitUpdateType::kSwap);
+                                       split_tabs::SplitUpdateType::kSwap);
   }
 }
 

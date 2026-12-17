@@ -12,6 +12,7 @@ source_set("split_tabs") {
     "split_tab_id.h",
     "split_tab_visual_data.cc",
     "split_tab_visual_data.h",
+    "split_update_type.h",
   ]
 
   public_deps = [
@@ -37,7 +38,10 @@ source_set("split_tabs") {
 if (is_android) {
   java_cpp_enum("java_enums") {
     visibility = [ ":*" ]
-    sources = [ "split_tab_visual_data.h" ]
+    sources = [
+      "split_tab_visual_data.h",
+      "split_update_type.h",
+    ]
   }
 
   generate_jni("split_tabs_jni_headers") {

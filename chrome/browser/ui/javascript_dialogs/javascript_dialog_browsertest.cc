@@ -27,6 +27,7 @@
 #include "components/embedder_support/switches.h"
 #include "components/javascript_dialogs/app_modal_dialog_manager.h"
 #include "components/javascript_dialogs/tab_modal_dialog_manager.h"
+#include "components/split_tabs/split_update_type.h"
 #include "components/ukm/test_ukm_recorder.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/render_frame_host.h"
@@ -598,7 +599,7 @@ IN_PROC_BROWSER_TEST_F(JavaScriptDialogTest,
   tab_strip_model()->UpdateTabInSplit(
       tab_strip_model()->GetTabAtIndex(1)->GetHandle(),
       tab_strip_model()->GetTabAtIndex(2)->GetHandle(),
-      TabStripModel::SplitUpdateType::kSwap);
+      split_tabs::SplitUpdateType::kSwap);
   ASSERT_TRUE(js_helper->IsShowingDialogForTesting());
   ASSERT_EQ(0, tab_strip_model()->active_index());
 

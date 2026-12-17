@@ -12,6 +12,7 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_delegate.h"
 #include "components/browser_apis/tab_strip/types/tab_states.h"
+#include "components/split_tabs/split_update_type.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tab_groups/tab_group_visual_data.h"
 #include "components/tabs/public/split_tab_collection.h"
@@ -347,7 +348,7 @@ TabStripModelAdapterImpl::ReplaceTabInSplit(tabs::TabHandle tab_to_replace,
   tab_strip_model_->UpdateTabInSplit(
       tab_to_replace,
       tab_strip_model_->GetTabAtIndex(tab_to_insert_index)->GetHandle(),
-      TabStripModel::SplitUpdateType::kReplace);
+      split_tabs::SplitUpdateType::kReplace);
   return base::ok();
 }
 

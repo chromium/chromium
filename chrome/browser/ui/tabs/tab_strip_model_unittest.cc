@@ -59,6 +59,7 @@
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/split_tabs/split_tab_id.h"
 #include "components/split_tabs/split_tab_visual_data.h"
+#include "components/split_tabs/split_update_type.h"
 #include "components/tab_groups/tab_group_color.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tabs/public/split_tab_data.h"
@@ -4664,7 +4665,7 @@ TEST_F(TabStripModelTest, ReplaceActiveTabInSplit) {
 
   tabstrip()->UpdateTabInSplit(tabstrip()->GetTabAtIndex(0)->GetHandle(),
                                tabstrip()->GetTabAtIndex(3)->GetHandle(),
-                               TabStripModel::SplitUpdateType::kReplace);
+                               split_tabs::SplitUpdateType::kReplace);
   EXPECT_EQ("2ps 3ps 1p 4", GetTabStripStateString(tabstrip()));
 
   tabstrip()->CloseAllTabs();
@@ -4694,7 +4695,7 @@ TEST_F(TabStripModelTest, SwapActiveTabInSplit) {
 
   tabstrip()->UpdateTabInSplit(tabstrip()->GetTabAtIndex(0)->GetHandle(),
                                tabstrip()->GetTabAtIndex(3)->GetHandle(),
-                               TabStripModel::SplitUpdateType::kSwap);
+                               split_tabs::SplitUpdateType::kSwap);
   EXPECT_EQ("2ps 3ps 1p 0 4", GetTabStripStateString(tabstrip()));
   testing::Mock::VerifyAndClearExpectations(&will_become_hiden_callback);
 
@@ -4720,7 +4721,7 @@ TEST_F(TabStripModelTest, SwapActiveTabInSplitWithOnlyTabInGroup) {
 
   tabstrip()->UpdateTabInSplit(tabstrip()->GetTabAtIndex(0)->GetHandle(),
                                tabstrip()->GetTabAtIndex(3)->GetHandle(),
-                               TabStripModel::SplitUpdateType::kSwap);
+                               split_tabs::SplitUpdateType::kSwap);
   EXPECT_EQ("2ps 3ps 1p 0 4", GetTabStripStateString(tabstrip()));
   EXPECT_EQ(tabstrip()->GetTabGroupForTab(3), update_group_id);
   tabstrip()->CloseAllTabs();
@@ -4740,12 +4741,12 @@ TEST_F(TabStripModelTest, UpdateTabInSplitWithNullOrDetachedTabDoesNotCrash) {
   // no-op.
   tabstrip()->UpdateTabInSplit(tabs::TabHandle::Null(),
                                tabstrip()->GetTabAtIndex(3)->GetHandle(),
-                               TabStripModel::SplitUpdateType::kSwap);
+                               split_tabs::SplitUpdateType::kSwap);
   tabstrip()->UpdateTabInSplit(tabstrip()->GetTabAtIndex(0)->GetHandle(),
                                tabs::TabHandle::Null(),
-                               TabStripModel::SplitUpdateType::kSwap);
+                               split_tabs::SplitUpdateType::kSwap);
   tabstrip()->UpdateTabInSplit(tabs::TabHandle::Null(), tabs::TabHandle::Null(),
-                               TabStripModel::SplitUpdateType::kSwap);
+                               split_tabs::SplitUpdateType::kSwap);
 
   EXPECT_EQ("0ps 3ps 1p 2 4", GetTabStripStateString(tabstrip()));
   tabstrip()->CloseAllTabs();
@@ -4802,7 +4803,7 @@ TEST_F(TabStripModelTest, ReverseAndReplaceTabsInSplit) {
 
   tabstrip()->UpdateTabInSplit(tabstrip()->GetTabAtIndex(1)->GetHandle(),
                                tabstrip()->GetTabAtIndex(0)->GetHandle(),
-                               TabStripModel::SplitUpdateType::kReplace);
+                               split_tabs::SplitUpdateType::kReplace);
   EXPECT_EQ("0s 1s", GetTabStripStateString(tabstrip()));
 
   tabstrip()->CloseAllTabs();

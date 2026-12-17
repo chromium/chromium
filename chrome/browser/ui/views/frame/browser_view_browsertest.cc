@@ -112,6 +112,7 @@
 #include "components/search/ntp_features.h"
 #include "components/sessions/core/session_id.h"
 #include "components/split_tabs/split_tab_visual_data.h"
+#include "components/split_tabs/split_update_type.h"
 #include "components/tabs/public/split_tab_collection.h"
 #include "components/vector_icons/vector_icons.h"
 #include "content/public/browser/desktop_capture_pip_utils.h"
@@ -1993,7 +1994,7 @@ IN_PROC_BROWSER_TEST_F(BrowserViewTest, ScrimForTabModalInSplitView) {
   browser()->GetTabStripModel()->UpdateTabInSplit(
       browser()->GetTabStripModel()->GetTabAtIndex(1)->GetHandle(),
       browser()->GetTabStripModel()->GetTabAtIndex(2)->GetHandle(),
-      TabStripModel::SplitUpdateType::kSwap);
+      split_tabs::SplitUpdateType::kSwap);
   EXPECT_EQ(0, browser()->GetTabStripModel()->active_index());
   EXPECT_TRUE(
       inactive_contents_container_view()->contents_scrim_view()->GetVisible());

@@ -48,6 +48,7 @@
 #include "components/policy/policy_constants.h"
 #include "components/saved_tab_groups/public/features.h"
 #include "components/split_tabs/split_tab_visual_data.h"
+#include "components/split_tabs/split_update_type.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/webapps/common/web_app_id.h"
@@ -359,7 +360,7 @@ IN_PROC_BROWSER_TEST_F(TabStripModelBrowserTest,
   tab_strip_model->UpdateTabInSplit(
       tab_strip_model->GetTabAtIndex(1)->GetHandle(),
       tab_strip_model->GetTabAtIndex(4)->GetHandle(),
-      TabStripModel::SplitUpdateType::kReplace);
+      split_tabs::SplitUpdateType::kReplace);
 
   // Make sure the dialog is shown, and fake clicking the button.
   tab_groups::DeletionDialogController* deletion_dialog_controller =

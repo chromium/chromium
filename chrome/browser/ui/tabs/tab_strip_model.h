@@ -71,6 +71,7 @@ class SplitTabVisualData;
 enum class SplitTabLayout;
 enum class SplitTabCreatedSource;
 enum class SplitTabOrientationChangeSource;
+enum class SplitUpdateType;
 }  // namespace split_tabs
 
 namespace tabs {
@@ -678,10 +679,9 @@ class TabStripModel {
 
   // Updates `split_tab` with `update_tab`. The split that includes
   // `split_tab` must include the active tab in the tab strip.
-  enum class SplitUpdateType { kReplace, kSwap };
   void UpdateTabInSplit(tabs::TabHandle split_tab,
                         tabs::TabHandle update_tab,
-                        SplitUpdateType update_type);
+                        split_tabs::SplitUpdateType update_type);
 
   // Reverses the order of tabs with `split_id`.
   void ReverseTabsInSplit(split_tabs::SplitTabId split_id);
@@ -1331,7 +1331,7 @@ class TabStripModel {
 
   void UpdateTabInSplitImpl(tabs::TabHandle split_tab,
                             tabs::TabHandle update_tab,
-                            SplitUpdateType update_type);
+                            split_tabs::SplitUpdateType update_type);
 
   // Adds tabs to newly-allocated group id `new_group`. This group must be new
   // and have no tabs in it.
