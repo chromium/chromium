@@ -4057,8 +4057,10 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorWayfindingPromoBrowserTest,
 
 // Opening Glic in another window drops the pending tip and the first window's
 // held Gemini-open look.
+// TODO(crbug.com/598089296): ASan stack-use-after-return in the
+// MaybeShowFeaturePromo default action during browser shutdown.
 IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorWayfindingPromoBrowserTest,
-                       OpeningGlicInSecondWindowReleasesOpenLook) {
+                       DISABLED_OpeningGlicInSecondWindowReleasesOpenLook) {
   GetProfile()->GetPrefs()->SetTime(prefs::kGlicLastPromptTime,
                                     base::Time::Now());
   tabs::TabInterface* tab1 = GetTabListInterface()->GetActiveTab();
