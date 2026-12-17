@@ -297,6 +297,46 @@ button:hover {
   overflow-x: auto;
 }
 
+/* Scrollbar under the plot. The thumb is the visible window; its width shows
+ * how much of the session is in view. */
+.timeline-scrollbar {
+  background: var(--idle-bg);
+  border-radius: 6px;
+  cursor: pointer;
+  height: 12px;
+  margin-top: 6px;
+  position: relative;
+  touch-action: none;
+}
+
+.timeline-scrollbar:focus-visible {
+  outline: 2px solid #1a73e8;
+  outline-offset: 2px;
+}
+
+.timeline-scrollbar .thumb {
+  background: #9aa0a6;
+  border-radius: 6px;
+  bottom: 0;
+  cursor: grab;
+  position: absolute;
+  top: 0;
+}
+
+.timeline-scrollbar .thumb:hover,
+.timeline-scrollbar .thumb.dragging {
+  background: #5f6368;
+}
+
+.timeline-scrollbar .thumb.dragging {
+  cursor: grabbing;
+}
+
+.timeline-scrollbar.full .thumb {
+  background: #dadce0;
+  cursor: default;
+}
+
 .timeline-controls {
   align-items: center;
   display: flex;

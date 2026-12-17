@@ -42,6 +42,7 @@ const MAX_SPAN_MS = 2 * 60 * 60 * 1000;
 const ZOOM_STEP = 1.5;
 // Fraction of the visible span moved by the pan buttons.
 const PAN_STEP = 0.5;
+const MIN_THUMB_PX = 24;
 const MIC_LEVEL_SCALE = 1.6;
 // How often the browser reports the mic level, and so how wide a bar of the
 // mic lane is: TtcDebugSession::kChunkDuration.
@@ -50,6 +51,9 @@ const MIC_LEVEL_INTERVAL_MS = 40;
 const OUTPUT_BAR_MS = 50;
 // How much input audio a click on the mic lane plays.
 const CLICK_PLAY_MS = 8000;
+// The scrollbar's ARIA values are rounded to this, so that screen readers are
+// not told about every frame of a live session.
+const ARIA_STEP_MS = 1000;
 
 const SEVERITIES = new Set(['error', 'warning', 'info']);
 const SEVERITY_COLORS: Record<string, string> = {
@@ -108,6 +112,16 @@ export function issueSeverity(event: TimelineEvent): string {
   const separator = event.label.indexOf(':');
   const severity = separator < 0 ? '' : event.label.slice(0, separator);
   return SEVERITIES.has(severity) ? severity : '';
+}
+
+function setAttributeIfChanged(node: HTMLElement, name: string, value: string) {
+  if (node.getAttribute(name) !== value) {
+    node.setAttribute(name, value);
+  }
+}
+
+function roundForAria(ms: number): number {
+  return Math.round(ms / ARIA_STEP_MS) * ARIA_STEP_MS;
 }
 
 function lane(id: string): Lane {
@@ -189,6 +203,37 @@ function updateControls() {
   $<HTMLButtonElement>('zoom-out').disabled = state.viewSpanMs >= MAX_SPAN_MS;
   $<HTMLButtonElement>('pan-left').disabled = start <= 1;
   $<HTMLButtonElement>('pan-right').disabled = atEnd;
+
+  // The scrollbar sits under the plot; its thumb is the visible window.
+  const track = $('timeline-scrollbar');
+  const thumb = $('timeline-thumb');
+  track.style.marginLeft = `${plotLeft}px`;
+  const fraction = Math.min(1, state.viewSpanMs / total);
+  const {thumbWidth, travel} = thumbGeometry();
+  const position = total > state.viewSpanMs ?
+      Math.max(0, start) / (total - state.viewSpanMs) :
+      0;
+  thumb.style.width = `${thumbWidth}px`;
+  thumb.style.left = `${position * travel}px`;
+  track.classList.toggle('full', fraction >= 1);
+  const ariaStart = roundForAria(Math.max(0, start));
+  setAttributeIfChanged(
+      track, 'aria-valuemax',
+      String(roundForAria(Math.max(0, total - state.viewSpanMs))));
+  setAttributeIfChanged(track, 'aria-valuenow', String(ariaStart));
+  setAttributeIfChanged(
+      track, 'aria-valuetext',
+      `${formatClock(ariaStart)} to ` +
+          `${formatClock(roundForAria(state.viewEndMs))}`);
+}
+
+// Thumb width (at least MIN_THUMB_PX) and how far it can move, in pixels.
+function thumbGeometry(): {thumbWidth: number, travel: number} {
+  const trackWidth = $('timeline-scrollbar').clientWidth;
+  const fraction = Math.min(1, state.viewSpanMs / totalMs());
+  const thumbWidth =
+      Math.min(trackWidth, Math.max(MIN_THUMB_PX, fraction * trackWidth));
+  return {thumbWidth, travel: Math.max(0, trackWidth - thumbWidth)};
 }
 
 // Shows the window starting at `startMs`.
