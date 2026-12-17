@@ -291,6 +291,24 @@ try_.builder(
 )
 
 try_.builder(
+    name = "android-14-automotive-landscape-x64-rel-cq",
+    # TODO(crbug.com/568037510): Enable on branches once stable.
+    # branch_selector = branches.selector.ANDROID_BRANCHES,
+    mirrors = [
+        "ci/android-14-automotive-landscape-x64-rel-cq",
+    ],
+    gn_args = gn_args.config(
+        configs = [
+            "ci/android-14-automotive-landscape-x64-rel-cq",
+            "release_try_builder",
+        ],
+    ),
+    ssd = True,
+    contact_team_email = "clank-engprod@google.com",
+    siso_remote_jobs = siso.remote_jobs.LOW_JOBS_FOR_CQ,
+)
+
+try_.builder(
     name = "android-14-x64-rel",
     mirrors = [
         "ci/android-14-x64-rel",

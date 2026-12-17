@@ -148,6 +148,16 @@ targets.bundle(
 )
 
 targets.bundle(
+    name = "android_14_automotive_rel_cq_gtests",
+    targets = [
+        "chrome_public_test_apk_automotive",
+    ],
+    mixins = [
+        "force-main-user",
+    ],
+)
+
+targets.bundle(
     name = "android_14_device_ci_only_gtests",
     targets = [
         "system_webview_shell_instrumentation_tests",

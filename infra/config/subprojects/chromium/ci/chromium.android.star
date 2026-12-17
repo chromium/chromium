@@ -3773,6 +3773,36 @@ ci.builder(
 )
 
 ci.builder(
+    name = "android-14-automotive-landscape-x64-rel-cq",
+    # TODO(crbug.com/568037510): Enable on branches once stable.
+    # branch_selector = branches.selector.ANDROID_BRANCHES,
+    description_html = "Run CQ-specific Chromium test suites on Android 14 " +
+                       "automotive landscape emulator.",
+    builder_spec = builder_config.copy_from("ci/android-17-x64-rel"),
+    gn_args = "ci/android-17-x64-rel",
+    targets = targets.bundle(
+        targets = "android_14_automotive_rel_cq_gtests",
+        mixins = [
+            "14-automotive-landscape-x64-emulator",
+            "emulator-8-cores",
+            "has_native_resultdb_integration",
+            "linux-jammy",
+        ],
+    ),
+    ssd = None,
+    # TODO(crbug.com/568037510): Enable gardener_rotations once stable.
+    gardener_rotations = args.ignore_default(None),
+    # TODO(crbug.com/568037510): Enable tree_closing once stable.
+    tree_closing = False,
+    console_view_entry = consoles.console_view_entry(
+        # TODO(crbug.com/568037510): Change to "on_cq|x64" once mirrored on CQ.
+        category = "builder_tester|x64",
+        short_name = "14A-cq",
+    ),
+    contact_team_email = "clank-engprod@google.com",
+)
+
+ci.builder(
     name = "android-14-tablet-landscape-arm64-rel",
     branch_selector = branches.selector.ANDROID_BRANCHES,
     description_html = "Run chromium tests on Android 14 tablets in Landscape Mode.",
