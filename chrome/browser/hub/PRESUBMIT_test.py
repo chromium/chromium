@@ -3,7 +3,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-"""Unit tests for Java User Action presubmit checks."""
+"""Unit tests for Java User Action and button click metric checks."""
 
 import os
 import sys
@@ -163,6 +163,25 @@ class UserActionPresubmitTest(unittest.TestCase):
         forbid_old=True,
       ),
       _StrictReadFile(
+        'chrome/browser/hub/res/values/strings.xml',
+        ['<resources/>'],
+        action='M',
+        forbid_old=True,
+        forbid_new=True,
+      ),
+      _StrictReadFile(
+        'chrome/browser/hub/res/layout/new_bar.xml',
+        ['<LinearLayout/>'],
+        action='A',
+        forbid_old=True,
+      ),
+      _StrictReadFile(
+        'chrome/browser/hub/res/layout/modified_bar.xml',
+        ['<LinearLayout/>'],
+        action='M',
+        forbid_old=True,
+      ),
+      _StrictReadFile(
         'chrome/browser/other/Unrelated.java',
         ['RecordUserAction.record("Other.Missing");'],
         action='M',
@@ -313,6 +332,28 @@ class UserActionPresubmitTest(unittest.TestCase):
     self.assertIn('Hub.MissingAction', results[0].items[0])
     self.assertIsInstance(results[1], MockOutputApi.PresubmitNotifyResult)
     self.assertIn('failed to read old', results[1].message)
+
+  def testUnreadableOldActionsXmlSkipsButtonMetricNotice(self):
+    files = [
+      MockAffectedFile(
+        'chrome/browser/hub/java/res/layout/hub_bar.xml',
+        ['<Button android:id="@+id/new_btn" />'],
+        action='A',
+      ),
+      _StrictReadFile(
+        _ACTIONS_XML,
+        _BASE_ACTIONS_XML,
+        action='M',
+        forbid_old=True,
+      ),
+    ]
+    results = PRESUBMIT.CheckUserActions(_MakeMockInput(files), MockOutputApi())
+    self.assertEqual(1, len(results))
+    self.assertIsInstance(results[0], MockOutputApi.PresubmitNotifyResult)
+    self.assertIn(
+      'Skipped User Action and button metric checks: failed to read old',
+      results[0].message,
+    )
 
   def testMalformedActionsXmlNotifiesWithoutError(self):
     files = [
@@ -616,6 +657,370 @@ class UserActionPresubmitTest(unittest.TestCase):
     ]
     results = PRESUBMIT.CheckUserActions(_MakeMockInput(files), MockOutputApi())
     self.assertEqual([], results)
+
+  def testActionsXmlParseErrorStillRunsButtonCheck(self):
+    files = [
+      MockAffectedFile(
+        'chrome/browser/hub/HubFoo.java',
+        ['mButton.setOnClickListener(this::onClick);'],
+        action='A',
+      ),
+      _MakeModifiedFile(_ACTIONS_XML, ['<malformed'], _BASE_ACTIONS_XML),
+    ]
+    results = PRESUBMIT.CheckUserActions(_MakeMockInput(files), MockOutputApi())
+    self.assertEqual(2, len(results))
+    self.assertIn('failed to parse', results[0].message)
+    self.assertIn('click binding (+1)', results[1].items[0])
+
+  def testNewXmlButtonWithoutMetricNotifies(self):
+    files = [
+      _MakeModifiedFile(
+        'chrome/browser/hub/internal/android/res/layout/hub_foo.xml',
+        [
+          '<LinearLayout>',
+          '  <ImageButton android:id="@+id/foo_action" />',
+          '  <org.chromium.ui.widget.ButtonCompat'
+          ' tools:text="Next >" android:id="@id/save_cta" />',
+          '  <Button android:text="OK" />',
+          '  <ImageView android:id="@+id/custom_bar_button" />',
+          '  <FrameLayout android:id="@+id/foo_button_container" />',
+          '  <!-- <Button android:id="@+id/ignored_button" /> -->',
+          '</LinearLayout>',
+        ],
+        ['<LinearLayout>', '</LinearLayout>'],
+      ),
+    ]
+    results = PRESUBMIT.CheckUserActions(_MakeMockInput(files), MockOutputApi())
+    self.assertEqual(1, len(results))
+    self.assertEqual('notify', results[0].type)
+    self.assertIsInstance(results[0], MockOutputApi.PresubmitNotifyResult)
+    joined = '\n'.join(results[0].items)
+    self.assertIn('@+id/foo_action', joined)
+    self.assertIn('@+id/save_cta', joined)
+    self.assertIn('<Button>', joined)
+    self.assertIn('@+id/custom_bar_button', joined)
+    self.assertNotIn('foo_button_container', joined)
+    self.assertNotIn('ignored_button', joined)
+
+  def testNewClickPropertyKeyAndSetterBindingsNotify(self):
+    files = [
+      MockAffectedFile(
+        'chrome/browser/hub/HubFoo.java',
+        [
+          'WritableObjectPropertyKey<Callback<View>> ON_PRESS_CALLBACK ='
+          ' new WritableObjectPropertyKey<>();',
+          'ReadableObjectPropertyKey<Runnable> ON_CLOSE_CLICK ='
+          ' new ReadableObjectPropertyKey<>();',
+          'mFooButton.setOnClickListener(v -> doFoo());',
+          'mFooButton.setClickCallback(this::onTap);',
+          'new DelegateButtonData.Builder(d).setOnPress(this::onTap);',
+          'mModel.with(ActionProperties.ON_CLOSE_CLICK, this::onTap);',
+        ],
+        action='A',
+      ),
+    ]
+    results = PRESUBMIT.CheckUserActions(_MakeMockInput(files), MockOutputApi())
+    self.assertEqual(1, len(results))
+    self.assertEqual('notify', results[0].type)
+    self.assertIsInstance(results[0], MockOutputApi.PresubmitNotifyResult)
+    joined = '\n'.join(results[0].items)
+    self.assertIn('click property ON_PRESS_CALLBACK', joined)
+    self.assertIn('click property ON_CLOSE_CLICK', joined)
+    self.assertIn('click binding (+4)', joined)
+
+  def testLongNonClickGenericPropertyKeyDoesNotBacktrack(self):
+    files = [
+      MockAffectedFile(
+        'chrome/browser/hub/HubPaneHostProperties.java',
+        [
+          'WritableObjectPropertyKey<'
+          'HubPaneHostView.InteractiveElementChecker>'
+          ' INTERACTIVE_ELEMENT_CHECKER = new WritableObjectPropertyKey<>();',
+          'WritableObjectPropertyKey<'
+          'MessageCardView.ServiceDismissActionProvider<@MessageType Integer>>'
+          ' MESSAGE_SERVICE_DISMISS_ACTION_PROVIDER ='
+          ' new WritableObjectPropertyKey<>();',
+        ],
+        action='A',
+      ),
+    ]
+    results = PRESUBMIT.CheckUserActions(_MakeMockInput(files), MockOutputApi())
+    self.assertEqual([], results)
+
+  def testSharedClickKeyNameAcrossFilesNotCancelled(self):
+    existing = [
+      'WritableObjectPropertyKey<Runnable> ON_PRESS_CALLBACK ='
+      ' new WritableObjectPropertyKey<>();',
+    ]
+    files = [
+      _MakeModifiedFile(
+        'chrome/browser/hub/ExistingProperties.java',
+        existing + ['// comment'],
+        existing,
+      ),
+      MockAffectedFile(
+        'chrome/browser/hub/NewCardProperties.java', existing, action='A'
+      ),
+    ]
+    results = PRESUBMIT.CheckUserActions(_MakeMockInput(files), MockOutputApi())
+    self.assertEqual(1, len(results))
+    self.assertEqual(
+      [
+        'chrome/browser/hub/NewCardProperties.java: click property'
+        ' ON_PRESS_CALLBACK'
+      ],
+      results[0].items,
+    )
+
+  def testNullClickListenerTeardownAndDisabledButtonIgnored(self):
+    files = [
+      MockAffectedFile(
+        'chrome/browser/hub/HubFoo.java',
+        [
+          'mFooButton.setOnClickListener(null);',
+          'mFooButton.setClickCallback(\n    null // teardown\n);',
+          'mModel.set(ActionProperties.ON_PRESS_CALLBACK, null);',
+          'new DelegateButtonData.Builder(d).build();',
+        ],
+        action='A',
+      ),
+    ]
+    results = PRESUBMIT.CheckUserActions(_MakeMockInput(files), MockOutputApi())
+    self.assertEqual([], results)
+
+  def testReplacingExistingClickListenerDoesNotNotify(self):
+    files = [
+      _MakeModifiedFile(
+        'chrome/browser/hub/HubFoo.java',
+        ['mFooButton.setOnClickListener(this::newHandler);'],
+        ['mFooButton.setOnClickListener(this::oldHandler);'],
+      ),
+    ]
+    results = PRESUBMIT.CheckUserActions(_MakeMockInput(files), MockOutputApi())
+    self.assertEqual([], results)
+
+  def testLocalRefactorOutOfModifiedFileOffsetsButtonAndMetricCounts(self):
+    move_files = [
+      _MakeModifiedFile(
+        'chrome/browser/hub/OldHub.java',
+        ['class OldHub {}'],
+        ['mButton.setOnClickListener(this::onClick);'],
+      ),
+      MockAffectedFile(
+        'chrome/browser/hub/NewHub.java',
+        ['mButton.setOnClickListener(this::onClick);'],
+        action='A',
+      ),
+      _MakeModifiedFile(
+        'chrome/browser/hub/res/layout/old_bar.xml',
+        ['<LinearLayout/>'],
+        [
+          '<LinearLayout>',
+          '  <ImageButton android:id="@+id/moved_btn" />',
+          '</LinearLayout>',
+        ],
+      ),
+      MockAffectedFile(
+        'chrome/browser/hub/res/layout/new_bar.xml',
+        [
+          '<LinearLayout>',
+          '  <ImageButton android:id="@+id/moved_btn" />',
+          '</LinearLayout>',
+        ],
+        action='A',
+      ),
+    ]
+    self.assertEqual(
+      [],
+      PRESUBMIT.CheckUserActions(_MakeMockInput(move_files), MockOutputApi()),
+    )
+
+    unchanged_metric = [
+      'RecordHistogram.recordBooleanHistogram("Android.Hub.Old", true);'
+    ]
+    masked_files = [
+      _MakeModifiedFile(
+        'chrome/browser/hub/ExistingMetrics.java',
+        unchanged_metric + ['// comment edit'],
+        unchanged_metric,
+      ),
+      MockAffectedFile(
+        'chrome/browser/hub/NewHub.java',
+        ['mButton.setOnClickListener(this::onClick);'],
+        action='A',
+      ),
+    ]
+    results = PRESUBMIT.CheckUserActions(
+      _MakeMockInput(masked_files), MockOutputApi()
+    )
+    self.assertEqual(1, len(results))
+    self.assertIn('click binding (+1)', results[0].items[0])
+
+  def testModifiedNonLocalFilesDoNotCancelNewButtonsAndCountMetrics(self):
+    other_xml = ['<LinearLayout><Button android:text="OK" /></LinearLayout>']
+    other_java = ['mOther.setOnClickListener(this::onOther);']
+    files = [
+      _MakeModifiedFile(
+        'chrome/browser/other/res/layout/other.xml',
+        other_xml + ['<!-- tweak -->'],
+        other_xml,
+      ),
+      _MakeModifiedFile(
+        'chrome/browser/other/Other.java',
+        other_java + ['// tweak'],
+        other_java,
+      ),
+      MockAffectedFile(
+        'chrome/browser/hub/res/layout/hub_new.xml',
+        ['<LinearLayout><Button android:text="Save" /></LinearLayout>'],
+        action='A',
+      ),
+      MockAffectedFile(
+        'chrome/browser/hub/HubNew.java',
+        ['mButton.setOnClickListener(this::onSave);'],
+        action='A',
+      ),
+    ]
+    results = PRESUBMIT.CheckUserActions(_MakeMockInput(files), MockOutputApi())
+    self.assertEqual(1, len(results))
+    joined = '\n'.join(results[0].items)
+    self.assertIn('layout button <Button>', joined)
+    self.assertIn('click binding (+1)', joined)
+
+    with_helper_metric = [
+      MockAffectedFile(
+        'chrome/browser/hub/HubNew.java',
+        ['mButton.setOnClickListener(this::onSave);'],
+        action='A',
+      ),
+      _MakeModifiedFile(
+        'chrome/browser/tab_ui/TabUiMetricsHelper.java',
+        ['RecordHistogram.recordBooleanHistogram("Android.Hub.Save", true);'],
+        ['class TabUiMetricsHelper {}'],
+      ),
+    ]
+    self.assertEqual(
+      [],
+      PRESUBMIT.CheckUserActions(
+        _MakeMockInput(with_helper_metric), MockOutputApi()
+      ),
+    )
+
+  def testModularizationFileMoveDoesNotNotify(self):
+    layout = [
+      '<LinearLayout>',
+      '  <ImageButton android:id="@+id/moved_button" />',
+      '</LinearLayout>',
+    ]
+    java = [
+      'mButton.setOnClickListener(this::onClick);',
+      'RecordUserAction.record("Hub.ExistingAction");',
+    ]
+    files = [
+      MockAffectedFile(
+        'chrome/browser/tab_ui/android/java/res/layout/moved.xml',
+        [],
+        old_contents=layout,
+        action='D',
+      ),
+      MockAffectedFile(
+        'chrome/browser/hub/internal/android/res/layout/moved.xml',
+        layout,
+        action='A',
+      ),
+      MockAffectedFile(
+        'chrome/browser/tab_ui/android/java/src/Moved.java',
+        [],
+        old_contents=java,
+        action='D',
+      ),
+      MockAffectedFile(
+        'chrome/browser/hub/internal/android/java/src/Moved.java',
+        java,
+        action='A',
+      ),
+    ]
+    results = PRESUBMIT.CheckUserActions(_MakeMockInput(files), MockOutputApi())
+    self.assertEqual([], results)
+
+  def testNewButtonWithHistogramMetricOrHelperCallPasses(self):
+    for metric_call in (
+      'RecordHistogram.recordEnumeratedHistogram("Android.Hub.Foo", 1, 2);',
+      'TabUiMetricsHelper.recordSelectionEditorActionMetrics(1);',
+      'BrowserUiUtils.recordModuleClickHistogram(1);',
+      'RecordUserAction.record("Hub." + suffix);',
+    ):
+      files = [
+        MockAffectedFile(
+          'chrome/browser/hub/HubFoo.java',
+          ['mButton.setOnClickListener(v -> {', f'  {metric_call}', '});'],
+          action='A',
+        ),
+      ]
+      results = PRESUBMIT.CheckUserActions(
+        _MakeMockInput(files), MockOutputApi()
+      )
+      self.assertEqual([], results, f'Failed for {metric_call}')
+
+  def testNewButtonWithHistogramXmlSkipsActionsXmlRead(self):
+    files = [
+      MockAffectedFile(
+        'chrome/browser/hub/HubFoo.java',
+        ['mButton.setOnClickListener(this::onClick);'],
+        action='A',
+      ),
+      _MakeModifiedFile(
+        'tools/metrics/histograms/metadata/android/histograms.xml',
+        ['<histogram name="Android.Hub.Foo"/>'],
+        [],
+      ),
+      _StrictReadFile(
+        _ACTIONS_XML,
+        ['<malformed'],
+        action='M',
+        forbid_old=True,
+        forbid_new=True,
+      ),
+    ]
+    results = PRESUBMIT.CheckUserActions(_MakeMockInput(files), MockOutputApi())
+    self.assertEqual([], results)
+
+  def testNewButtonWithAddedActionsXmlPasses(self):
+    new_actions_xml = _ActionsXmlWithExtra(
+      [
+        '<action name="Hub.DynamicAction">',
+        '  <owner>dev@chromium.org</owner>',
+        '  <description>Recorded via helper.</description>',
+        '</action>',
+      ]
+    )
+    files = [
+      MockAffectedFile(
+        'chrome/browser/hub/HubFoo.java',
+        ['mButton.setOnClickListener(this::onClick);'],
+        action='A',
+      ),
+      _MakeModifiedFile(_ACTIONS_XML, new_actions_xml, _BASE_ACTIONS_XML),
+    ]
+    results = PRESUBMIT.CheckUserActions(_MakeMockInput(files), MockOutputApi())
+    self.assertEqual([], results)
+
+  def testNewButtonWithNonAdditiveActionsXmlEditStillNotifies(self):
+    edited_xml = [
+      line.replace('Existing Hub action.', 'Updated description.')
+      for line in _BASE_ACTIONS_XML
+    ]
+    files = [
+      MockAffectedFile(
+        'chrome/browser/hub/HubFoo.java',
+        ['mButton.setOnClickListener(this::onClick);'],
+        action='A',
+      ),
+      _MakeModifiedFile(_ACTIONS_XML, edited_xml, _BASE_ACTIONS_XML),
+    ]
+    results = PRESUBMIT.CheckUserActions(_MakeMockInput(files), MockOutputApi())
+    self.assertEqual(1, len(results))
+    self.assertIn('click binding (+1)', results[0].items[0])
 
   def testMovedActionLiteralDoesNotTriggerCheck(self):
     java = ['RecordUserAction.record("Hub.MovedAction");']

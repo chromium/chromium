@@ -2,20 +2,22 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-"""Shared non-blocking Java User Action presubmit checks.
+"""Shared non-blocking Java User Action and button click metric checks.
 
 Unregistered Java RecordUserAction literals return PresubmitPromptOrNotify
-(prompts on upload, notifies on commit). Missing UserActionTester coverage
-returns PresubmitNotifyResult.
+(prompts on upload, notifies on commit). Missing button click metrics and
+UserActionTester coverage return PresubmitNotifyResult.
 """
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Sequence
 import re
 import subprocess
 
 ACTIONS_XML_PATH = 'tools/metrics/actions/actions.xml'
+HISTOGRAMS_DIR_PREFIX = 'tools/metrics/histograms/'
 
 _JAVA_EXTENSION = '.java'
 _TEST_PATH_SEGMENTS = ('/javatests/', '/junit/')
@@ -26,6 +28,24 @@ _TEST_SUFFIXES = (
   'TestHelper.java',
   'TestRule.java',
   'TestUtils.java',
+)
+_NON_BUTTON_ID_SUFFIXES = (
+  '_background',
+  '_bar',
+  '_barrier',
+  '_container',
+  '_container_shadow',
+  '_divider',
+  '_group',
+  '_holder',
+  '_icon',
+  '_label',
+  '_layout',
+  '_shadow',
+  '_spacer',
+  '_stub',
+  '_text',
+  '_wrapper',
 )
 
 # Tokenizes Java text blocks, string/char literals, and line/block comments in
@@ -46,6 +66,53 @@ _JAVA_STRING_OR_COMMENT_RE = re.compile(
 _JAVA_ACTION_LITERAL_RE = re.compile(
   r'\bRecordUserAction\.record\(\s*"([^"]+)"\s*\)'
 )
+_CLICK_METRIC_CALL_RE = re.compile(
+  r'\b(?:'
+  r'RecordUserAction\.record|'
+  r'RecordHistogram\.record[A-Za-z0-9_]*|'
+  r'[A-Za-z0-9_]*Metrics(?:Helper|Recorder|Utils)?\.record[A-Za-z0-9_]*|'
+  r'BrowserUiUtils\.record[A-Za-z0-9_]*'
+  r')\('
+)
+
+# XML layout button detection.
+_XML_COMMENT_RE = re.compile(r'<!--.*?-->', re.DOTALL)
+_XML_OPEN_TAG_RE = re.compile(
+  r'<([A-Za-z0-9_.$]+)\b((?:[^>"\']|"[^"]*"|\'[^\']*\')*?)/?>',
+  re.DOTALL,
+)
+_XML_ID_RE = re.compile(r'\bandroid:id\s*=\s*["\']@\+?id/([^"\']+)["\']')
+_BUTTON_TAG_SIMPLE_NAME_RE = re.compile(
+  r'^[A-Za-z0-9_]*Button(?:Compat|View)?$'
+)
+_BUTTON_ID_TOKEN_RE = re.compile(r'(?:^|_)button(?:$|_)', re.IGNORECASE)
+
+# Java click wiring detection (ignores null teardowns).
+_CLICK_PROP_KEY_NAME = (
+  r'(?:ON_PRESS_CALLBACK|ON_CLICK_LISTENER|CLICK_LISTENER|CLICK_HANDLER|'
+  r'CLICK_WITH_META_CALLBACK|ON_[A-Z0-9_]*_CLICK|'
+  r'[A-Z0-9_]*_CLICK_(?:LISTENER|HANDLER|RUNNABLE)|'
+  r'[A-Z0-9_]*_BUTTON_CALLBACK)'
+)
+# Unrolled-loop pattern: each nested repetition is delimited by '<' and '>',
+# keeping runtime O(N) on long non-matching generic property keys.
+_TYPE_ARG_L0 = r'[^<>]*'
+_TYPE_ARG_L1 = rf'[^<>]*(?:<{_TYPE_ARG_L0}>[^<>]*)*'
+_TYPE_ARG_L2 = rf'[^<>]*(?:<{_TYPE_ARG_L1}>[^<>]*)*'
+_NESTED_TYPE_ARGS = rf'<(?!>){_TYPE_ARG_L2}>'
+_JAVA_CLICK_KEY_DECL_RE = re.compile(
+  rf'\b(?:Writable|Readable)ObjectPropertyKey{_NESTED_TYPE_ARGS}\s+'
+  rf'({_CLICK_PROP_KEY_NAME})\b'
+)
+_JAVA_CLICK_BINDING_RE = re.compile(
+  r'(?:'
+  r'\.setOnClickListener\((?!\s*null\s*\))|'
+  r'\.setClickCallback\((?!\s*null\s*\))|'
+  r'\.setOnPress\((?!\s*null\s*\))|'
+  rf'\.(?:set|with)\(\s*(?:[A-Za-z0-9_.]+\.)?{_CLICK_PROP_KEY_NAME}'
+  r'\s*,(?!\s*null\s*\))'
+  r')'
+)
 
 
 def _NormalizeUnixPath(path: str) -> str:
@@ -61,6 +128,16 @@ def _IsTestFile(unix_path: str) -> bool:
   )
 
 
+def _IsLayoutXml(unix_path: str) -> bool:
+  return unix_path.endswith('.xml') and '/res/layout' in unix_path
+
+
+def _IsHistogramXml(unix_path: str) -> bool:
+  return unix_path.startswith(HISTOGRAMS_DIR_PREFIX) and unix_path.endswith(
+    '.xml'
+  )
+
+
 def _StripCodeComments(text: str) -> str:
   def _Replace(match: re.Match[str]) -> str:
     token = match.group(0)
@@ -72,8 +149,60 @@ def _StripCodeComments(text: str) -> str:
   return _JAVA_STRING_OR_COMMENT_RE.sub(_Replace, text)
 
 
-def _ExtractActionLiterals(cleaned_text: str) -> set[str]:
-  return set(_JAVA_ACTION_LITERAL_RE.findall(cleaned_text))
+def _ExtractXmlButtons(text: str) -> Counter:
+  """Returns a Counter of button identifiers or widget tags in a layout XML."""
+  cleaned = _XML_COMMENT_RE.sub('', text)
+  buttons: Counter = Counter()
+  for tag_name, attrs in _XML_OPEN_TAG_RE.findall(cleaned):
+    simple_name = tag_name.rsplit('.', 1)[-1]
+    id_match = _XML_ID_RE.search(attrs)
+    view_id = id_match.group(1) if id_match else None
+
+    if _BUTTON_TAG_SIMPLE_NAME_RE.match(simple_name):
+      if view_id:
+        buttons[f'@+id/{view_id}'] += 1
+      else:
+        buttons[f'<{simple_name}>'] += 1
+    elif view_id and _BUTTON_ID_TOKEN_RE.search(view_id):
+      if not view_id.lower().endswith(_NON_BUTTON_ID_SUFFIXES):
+        buttons[f'@+id/{view_id}'] += 1
+  return buttons
+
+
+class _JavaSignalTotals:
+  """CL-wide totals for Java User Action, click, and metric signals."""
+
+  def __init__(self) -> None:
+    self.literals: set[str] = set()
+    self.click_keys: Counter = Counter()
+    self.click_bindings = 0
+    self.metric_calls = 0
+
+  def Add(
+    self,
+    literals: set[str],
+    click_keys: Counter,
+    click_bindings: int,
+    metric_calls: int,
+  ) -> None:
+    self.literals.update(literals)
+    self.click_keys.update(click_keys)
+    self.click_bindings += click_bindings
+    self.metric_calls += metric_calls
+
+
+def _ScanJavaSignals(
+  cleaned_text: str,
+) -> tuple[set[str], Counter, int, int]:
+  """Extracts (action_literals, click_keys, click_bindings, metric_calls)."""
+  if not cleaned_text:
+    return set(), Counter(), 0, 0
+  return (
+    set(_JAVA_ACTION_LITERAL_RE.findall(cleaned_text)),
+    Counter(_JAVA_CLICK_KEY_DECL_RE.findall(cleaned_text)),
+    len(_JAVA_CLICK_BINDING_RE.findall(cleaned_text)),
+    len(_CLICK_METRIC_CALL_RE.findall(cleaned_text)),
+  )
 
 
 def _AllAffectedFiles(input_api):
@@ -159,7 +288,7 @@ def _LoadAddedExpandedActions(
 
 
 def CheckUserActions(input_api, output_api) -> list:
-  """Runs non-blocking Java User Action registration and test checks.
+  """Runs non-blocking Java User Action and button click metric checks.
 
   Args:
     input_api: Depot tools presubmit InputApi.
@@ -180,21 +309,73 @@ def CheckUserActions(input_api, output_api) -> list:
   local_prefix = '' if local_dir == '.' else local_dir + '/'
 
   actions_xml_file = None
-  cl_old_literals: set[str] = set()
+  cl_edited_histogram_xml = False
+
+  # CL-wide totals prevent false positives on file moves and modularization.
+  cl_old_java = _JavaSignalTotals()
+  cl_new_java = _JavaSignalTotals()
+  cl_old_xml_buttons: Counter = Counter()
+  cl_new_xml_buttons: Counter = Counter()
+
+  # Directory-scoped signals to report if CL-wide net additions are positive.
   local_added_literals: dict[str, set[str]] = {}
+  local_added_xml_buttons: dict[str, Counter] = {}
+  local_added_click_keys: dict[str, Counter] = {}
+  local_click_binding_deltas: dict[str, int] = {}
+
+  unread_old_xml_files = []
+  unread_new_xml_files = []
   unread_old_java_files = []
+  unread_new_java_files = []
   candidate_test_files = []
 
-  # Phase 1: inspect local non-deleted Java files first so changes with no
-  # local User Action additions avoid reading unrelated files across the CL.
+  def _ReadErrorNotice(path: str, error: Exception) -> list:
+    return [
+      output_api.PresubmitNotifyResult(
+        f'Skipped User Action checks: failed to read old contents of'
+        f' {path}: {error}'
+      )
+    ]
+
+  # Phase 1: inspect local non-deleted files first so changes with no local
+  # User Action or button additions avoid reading unrelated files across the CL.
   for f in _AllAffectedFiles(input_api):
     unix_path = _NormalizeUnixPath(f.LocalPath())
     action = f.Action()
     is_deleted = action == 'D'
+    is_local = unix_path.startswith(local_prefix)
 
     if unix_path == ACTIONS_XML_PATH:
       if not is_deleted:
         actions_xml_file = f
+      continue
+
+    if _IsHistogramXml(unix_path):
+      if not is_deleted:
+        cl_edited_histogram_xml = True
+      continue
+
+    if _IsLayoutXml(unix_path):
+      if is_local and not is_deleted:
+        new_buttons = _ExtractXmlButtons('\n'.join(f.NewContents()))
+        cl_new_xml_buttons.update(new_buttons)
+        if not new_buttons:
+          if action != 'A':
+            unread_old_xml_files.append((f, unix_path))
+          continue
+        old_text, read_error = _ReadOldText(f)
+        if read_error is not None:
+          return _ReadErrorNotice(unix_path, read_error)
+        old_buttons = _ExtractXmlButtons(old_text) if old_text else Counter()
+        cl_old_xml_buttons.update(old_buttons)
+        file_added_buttons = new_buttons - old_buttons
+        if file_added_buttons:
+          local_added_xml_buttons[unix_path] = file_added_buttons
+      else:
+        if action != 'A':
+          unread_old_xml_files.append((f, unix_path))
+        if not is_deleted:
+          unread_new_xml_files.append(f)
       continue
 
     if not unix_path.endswith(_JAVA_EXTENSION):
@@ -205,107 +386,164 @@ def CheckUserActions(input_api, output_api) -> list:
         candidate_test_files.append(f)
       continue
 
-    if not is_deleted and unix_path.startswith(local_prefix):
+    if is_local and not is_deleted:
       new_cleaned = _StripCodeComments('\n'.join(f.NewContents()))
-      new_literals = _ExtractActionLiterals(new_cleaned)
-      if not new_literals:
+      new_signals = _ScanJavaSignals(new_cleaned)
+      new_literals, new_keys, new_bindings, _ = new_signals
+      cl_new_java.Add(*new_signals)
+      if not (new_literals or new_keys or new_bindings):
         if action != 'A':
           unread_old_java_files.append((f, unix_path))
         continue
       old_text, read_error = _ReadOldText(f)
       if read_error is not None:
-        return [
-          output_api.PresubmitNotifyResult(
-            f'Skipped User Action checks: failed to read old contents of'
-            f' {unix_path}: {read_error}'
-          )
-        ]
-      old_literals = (
-        _ExtractActionLiterals(_StripCodeComments(old_text))
-        if old_text
-        else set()
-      )
-      cl_old_literals.update(old_literals)
+        return _ReadErrorNotice(unix_path, read_error)
+      old_cleaned = _StripCodeComments(old_text) if old_text else ''
+      old_signals = _ScanJavaSignals(old_cleaned)
+      old_literals, old_keys, old_bindings, _ = old_signals
+      cl_old_java.Add(*old_signals)
       file_added_literals = new_literals - old_literals
       if file_added_literals:
         local_added_literals[unix_path] = file_added_literals
-    elif action != 'A':
-      unread_old_java_files.append((f, unix_path))
+      added_keys = new_keys - old_keys
+      if added_keys:
+        local_added_click_keys[unix_path] = added_keys
+      binding_delta = new_bindings - old_bindings
+      if binding_delta > 0:
+        local_click_binding_deltas[unix_path] = binding_delta
+    else:
+      if action != 'A':
+        unread_old_java_files.append((f, unix_path))
+      if not is_deleted:
+        unread_new_java_files.append(f)
 
-  if not local_added_literals:
+  if not (
+    local_added_literals
+    or local_added_xml_buttons
+    or local_added_click_keys
+    or local_click_binding_deltas
+  ):
     return []
 
-  # Phase 2: check pre-change contents of remaining Java files to ignore
-  # literals moved from another file in the same CL.
+  # Phase 2: finish CL-wide net-delta and metric accounting for moves/refactors.
+  if local_added_xml_buttons:
+    for f, unix_path in unread_old_xml_files:
+      old_text, read_error = _ReadOldText(f)
+      if read_error is not None:
+        return _ReadErrorNotice(unix_path, read_error)
+      if old_text:
+        cl_old_xml_buttons.update(_ExtractXmlButtons(old_text))
+    for f in unread_new_xml_files:
+      cl_new_xml_buttons.update(_ExtractXmlButtons('\n'.join(f.NewContents())))
+
   for f, unix_path in unread_old_java_files:
     old_text, read_error = _ReadOldText(f)
     if read_error is not None:
-      return [
-        output_api.PresubmitNotifyResult(
-          f'Skipped User Action checks: failed to read old contents of'
-          f' {unix_path}: {read_error}'
-        )
-      ]
+      return _ReadErrorNotice(unix_path, read_error)
     if old_text:
-      cl_old_literals.update(
-        _ExtractActionLiterals(_StripCodeComments(old_text))
-      )
+      cl_old_java.Add(*_ScanJavaSignals(_StripCodeComments(old_text)))
 
+  for f in unread_new_java_files:
+    cl_new_java.Add(
+      *_ScanJavaSignals(_StripCodeComments('\n'.join(f.NewContents())))
+    )
+
+  net_cl_added_literals = cl_new_java.literals - cl_old_java.literals
   filtered_local_literals: dict[str, set[str]] = {}
   for path, literals in local_added_literals.items():
-    added = literals - cl_old_literals
+    added = literals & net_cl_added_literals
     if added:
       filtered_local_literals[path] = added
 
-  if not filtered_local_literals:
-    return []
+  new_button_signals = _CollectNewButtonSignals(
+    cl_new_xml_buttons - cl_old_xml_buttons,
+    local_added_xml_buttons,
+    cl_new_java.click_keys - cl_old_java.click_keys,
+    local_added_click_keys,
+    cl_new_java.click_bindings - cl_old_java.click_bindings,
+    local_click_binding_deltas,
+  )
+  has_non_xml_metric = bool(
+    net_cl_added_literals
+    or cl_edited_histogram_xml
+    or cl_new_java.metric_calls > cl_old_java.metric_calls
+  )
+  need_xml_for_buttons = bool(
+    new_button_signals
+    and not has_non_xml_metric
+    and actions_xml_file is not None
+  )
 
   results = []
-  expanded_actions, parse_error = _LoadExpandedActions(
-    input_api, actions_xml_file
-  )
-  if parse_error is not None:
+  expanded_actions = None
+  if filtered_local_literals or need_xml_for_buttons:
+    expanded_actions, parse_error = _LoadExpandedActions(
+      input_api, actions_xml_file
+    )
+    if parse_error is not None:
+      results.append(
+        output_api.PresubmitNotifyResult(
+          f'Skipped User Action checks: failed to parse {ACTIONS_XML_PATH}:'
+          f' {parse_error}'
+        )
+      )
+
+  # 1. New Java User Action literals missing from actions.xml.
+  matched_local_literals: set[str] = set()
+  if filtered_local_literals and expanded_actions is not None:
+    missing_items = []
+    for path in sorted(filtered_local_literals):
+      for name in sorted(filtered_local_literals[path]):
+        if name not in expanded_actions:
+          missing_items.append(f'{path}: "{name}"')
+        else:
+          matched_local_literals.add(name)
+    if missing_items:
+      results.append(
+        output_api.PresubmitPromptOrNotify(
+          f'New User Action literals are missing from {ACTIONS_XML_PATH}.'
+          ' Run tools/metrics/actions/extract_actions.py or add them with'
+          ' owners and a description:',
+          items=missing_items,
+        )
+      )
+
+  added_expanded_actions: list[str] = []
+  old_xml_error = None
+  if (
+    actions_xml_file is not None
+    and expanded_actions is not None
+    and (need_xml_for_buttons or matched_local_literals)
+  ):
+    added_expanded_actions, old_xml_error = _LoadAddedExpandedActions(
+      input_api, actions_xml_file, expanded_actions
+    )
+
+  # 2. New button or click binding added without a click metric.
+  if new_button_signals and not (
+    has_non_xml_metric or added_expanded_actions or old_xml_error is not None
+  ):
     results.append(
       output_api.PresubmitNotifyResult(
-        f'Skipped User Action checks: failed to parse {ACTIONS_XML_PATH}:'
-        f' {parse_error}'
+        'New button or click binding added without a click metric.'
+        ' Consider adding a User Action (for ordered funnels: entry,'
+        ' success, dismiss/opt-out) or an enum histogram (for raw counts):',
+        items=new_button_signals,
+      )
+    )
+
+  if old_xml_error is not None:
+    results.append(
+      output_api.PresubmitNotifyResult(
+        'Skipped User Action and button metric checks: failed to read old'
+        f' {ACTIONS_XML_PATH}: {old_xml_error}'
       )
     )
     return results
 
-  # 1. New Java User Action literals missing from actions.xml.
-  missing_items = []
-  matched_local_literals: set[str] = set()
-  for path in sorted(filtered_local_literals):
-    for name in sorted(filtered_local_literals[path]):
-      if name not in expanded_actions:
-        missing_items.append(f'{path}: "{name}"')
-      else:
-        matched_local_literals.add(name)
-  if missing_items:
-    results.append(
-      output_api.PresubmitPromptOrNotify(
-        f'New User Action literals are missing from {ACTIONS_XML_PATH}.'
-        ' Run tools/metrics/actions/extract_actions.py or add them with'
-        ' owners and a description:',
-        items=missing_items,
-      )
-    )
-
-  # 2. Added actions.xml entries (including variants) matching a local added
+  # 3. Added actions.xml entries (including variants) matching a local added
   #    literal without a new UserActionTester assertion.
-  if actions_xml_file is not None and matched_local_literals:
-    added_expanded_actions, old_xml_error = _LoadAddedExpandedActions(
-      input_api, actions_xml_file, expanded_actions
-    )
-    if old_xml_error is not None:
-      results.append(
-        output_api.PresubmitNotifyResult(
-          f'Skipped User Action test check: failed to read old'
-          f' {ACTIONS_XML_PATH}: {old_xml_error}'
-        )
-      )
-      return results
+  if added_expanded_actions and matched_local_literals:
     scoped_added = [
       name for name in added_expanded_actions if name in matched_local_literals
     ]
@@ -336,6 +574,33 @@ def CheckUserActions(input_api, output_api) -> list:
         )
 
   return results
+
+
+def _CollectNewButtonSignals(
+  net_xml_buttons: Counter,
+  local_added_xml_buttons: dict[str, Counter],
+  net_click_keys: Counter,
+  local_added_click_keys: dict[str, Counter],
+  net_click_binding_delta: int,
+  local_click_binding_deltas: dict[str, int],
+) -> list[str]:
+  signals: list[str] = []
+  for path in sorted(local_added_xml_buttons):
+    for button_id in sorted(local_added_xml_buttons[path]):
+      if net_xml_buttons[button_id] > 0:
+        signals.append(f'{path}: layout button {button_id}')
+
+  for path in sorted(local_added_click_keys):
+    for key_name in sorted(local_added_click_keys[path]):
+      if net_click_keys[key_name] > 0:
+        signals.append(f'{path}: click property {key_name}')
+
+  if net_click_binding_delta > 0:
+    for path in sorted(local_click_binding_deltas):
+      delta = local_click_binding_deltas[path]
+      signals.append(f'{path}: click binding (+{delta})')
+
+  return signals
 
 
 def _CollectUserActionTests(
