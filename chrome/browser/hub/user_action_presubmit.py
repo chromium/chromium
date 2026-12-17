@@ -11,7 +11,7 @@ UserActionTester coverage return PresubmitNotifyResult.
 
 from __future__ import annotations
 
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Sequence
 import re
 import subprocess
@@ -28,6 +28,21 @@ _TEST_SUFFIXES = (
   'TestHelper.java',
   'TestRule.java',
   'TestUtils.java',
+)
+_IGNORED_ENUM_ENTRIES = frozenset(
+  {
+    'ALL',
+    'COUNT',
+    'FOR_TESTING',
+    'MAX_VALUE',
+    'MIN_VALUE',
+    'NONE',
+    'NUM_ENTRIES',
+  }
+)
+_WRAPPER_PRESUBMITS = (
+  ('chrome', 'android', 'features', 'tab_ui', 'PRESUBMIT.py'),
+  ('chrome', 'browser', 'tab_ui', 'PRESUBMIT.py'),
 )
 _NON_BUTTON_ID_SUFFIXES = (
   '_background',
@@ -109,6 +124,7 @@ _JAVA_CLICK_BINDING_RE = re.compile(
   r'\.setOnClickListener\((?!\s*null\s*\))|'
   r'\.setClickCallback\((?!\s*null\s*\))|'
   r'\.setOnPress\((?!\s*null\s*\))|'
+  r'\bnew\s+TabActionButtonData\(\s*(?:[^,()]|\([^()]*\))*,(?!\s*null\s*\))|'
   rf'\.(?:set|with)\(\s*(?:[A-Za-z0-9_.]+\.)?{_CLICK_PROP_KEY_NAME}'
   r'\s*,(?!\s*null\s*\))'
   r')'
@@ -205,6 +221,81 @@ def _ScanJavaSignals(
   )
 
 
+def _StripStringAndCharLiterals(cleaned_text: str) -> str:
+  def _Blank(match: re.Match[str]) -> str:
+    token = match.group(0)
+    newlines = token.count('\n')
+    return '\n' * newlines if newlines else ' '
+
+  return _JAVA_STRING_OR_COMMENT_RE.sub(_Blank, cleaned_text)
+
+
+def _ExtractEnumEntries(cleaned_text: str, enum_name: str) -> set[str]:
+  """Extracts Java @IntDef or enum constant names at top-level brace depth."""
+  sanitized = _StripStringAndCharLiterals(cleaned_text)
+  header = re.search(
+    rf'(@interface|\benum)\s+{re.escape(enum_name)}\b[^{{]*\{{',
+    sanitized,
+  )
+  if not header:
+    return set()
+  is_java_enum = header.group(1) == 'enum'
+  depth = 1
+  paren_depth = 0
+  pos = header.end()
+  top_level_chars: list[str] = []
+  while pos < len(sanitized) and depth > 0:
+    ch = sanitized[pos]
+    if ch == '{':
+      depth += 1
+    elif ch == '}':
+      depth -= 1
+    elif depth == 1:
+      if is_java_enum:
+        if ch == '(':
+          paren_depth += 1
+        elif ch == ')':
+          paren_depth = max(0, paren_depth - 1)
+        elif paren_depth == 0:
+          if ch == ';':
+            break
+          top_level_chars.append(ch)
+      else:
+        top_level_chars.append(ch)
+    pos += 1
+  body = ''.join(top_level_chars)
+  entries: set[str] = set()
+  if is_java_enum:
+    for item in body.split(','):
+      stripped = re.sub(
+        r'^(?:@[A-Za-z0-9_.]+(?:\([^)]*\))?\s*)+', '', item.strip()
+      )
+      match = re.match(r'^([A-Z][A-Z0-9_]*)\b', stripped)
+      if match:
+        name = match.group(1)
+        if name not in _IGNORED_ENUM_ENTRIES and not name.startswith(
+          'DEPRECATED_'
+        ):
+          entries.add(name)
+    return entries
+
+  for line in body.splitlines():
+    stripped = line.strip()
+    if stripped.startswith('@'):
+      stripped = re.sub(r'^(?:@[A-Za-z0-9_.]+(?:\([^)]*\))?\s*)+', '', stripped)
+    match = re.match(
+      r'^(?:(?:public|static|final)\s+)*int\s+([A-Z][A-Z0-9_]*)\s*=',
+      stripped,
+    )
+    if not match:
+      continue
+    name = match.group(1)
+    if name in _IGNORED_ENUM_ENTRIES or name.startswith('DEPRECATED_'):
+      continue
+    entries.add(name)
+  return entries
+
+
 def _AllAffectedFiles(input_api):
   change_files = input_api.change.AffectedFiles(include_deletes=True)
   if change_files:
@@ -287,12 +378,83 @@ def _LoadAddedExpandedActions(
   return sorted(expanded_actions.keys() - old_expanded_actions.keys()), None
 
 
-def CheckUserActions(input_api, output_api) -> list:
+def CheckPresubmitTests(input_api, output_api) -> list:
+  """Runs chrome/browser/hub/PRESUBMIT_test.py when shared checks change.
+
+  Root PRESUBMIT.py runs PRESUBMIT_test.py only when hub/PRESUBMIT.py or
+  hub/PRESUBMIT_test.py changes. This covers edits to user_action_presubmit.py
+  or wrapper PRESUBMIT.py files without double-running.
+  """
+  if input_api.no_diffs:
+    return []
+  os_path = input_api.os_path
+
+  def _Norm(path: str) -> str:
+    return os_path.normcase(os_path.normpath(path))
+
+  repo_root = input_api.change.RepositoryRoot()
+  hub_dir = os_path.normpath(
+    os_path.join(repo_root, 'chrome', 'browser', 'hub')
+  )
+  hub_test = os_path.join(hub_dir, 'PRESUBMIT_test.py')
+  if not os_path.isfile(hub_test):
+    return []
+
+  local_dir = os_path.normpath(input_api.PresubmitLocalPath())
+  local_dir_key = _Norm(local_dir)
+  hub_dir_key = _Norm(hub_dir)
+
+  changed_paths = {
+    _Norm(f.AbsoluteLocalPath())
+    for f in _AllAffectedFiles(input_api)
+    if f.Action() != 'D'
+  }
+  hub_presubmit_key = _Norm(os_path.join(hub_dir, 'PRESUBMIT.py'))
+  hub_test_key = _Norm(hub_test)
+  hub_helper_key = _Norm(os_path.join(hub_dir, 'user_action_presubmit.py'))
+  if changed_paths & {hub_presubmit_key, hub_test_key}:
+    return []
+
+  if local_dir_key == hub_dir_key:
+    if hub_helper_key not in changed_paths:
+      return []
+  else:
+    local_presubmit_key = _Norm(os_path.join(local_dir, 'PRESUBMIT.py'))
+    if (
+      local_presubmit_key not in changed_paths
+      or hub_helper_key in changed_paths
+    ):
+      return []
+    changed_wrappers = sorted(
+      _Norm(os_path.join(repo_root, *parts))
+      for parts in _WRAPPER_PRESUBMITS
+      if _Norm(os_path.join(repo_root, *parts)) in changed_paths
+    )
+    if changed_wrappers and local_presubmit_key != changed_wrappers[0]:
+      return []
+
+  return input_api.RunTests(
+    input_api.canned_checks.GetUnitTestsInDirectory(
+      input_api,
+      output_api,
+      hub_dir,
+      files_to_check=[r'^PRESUBMIT_test\.py$'],
+    )
+  )
+
+
+def CheckUserActions(
+  input_api,
+  output_api,
+  target_enums: Sequence[tuple[str, str]] = (),
+) -> list:
   """Runs non-blocking Java User Action and button click metric checks.
 
   Args:
     input_api: Depot tools presubmit InputApi.
     output_api: Depot tools presubmit OutputApi.
+    target_enums: Optional sequence of (repo_relative_path, enum_name) pairs
+      for surface enums whose new entries should include a click metric.
 
   Returns:
     List of PresubmitPromptOrNotify and PresubmitNotifyResult items (never
@@ -307,6 +469,9 @@ def CheckUserActions(input_api, output_api) -> list:
     os_path.relpath(input_api.PresubmitLocalPath(), repo_root)
   )
   local_prefix = '' if local_dir == '.' else local_dir + '/'
+  normalized_enums: dict[str, list[str]] = defaultdict(list)
+  for path, enum_name in target_enums:
+    normalized_enums[_NormalizeUnixPath(path)].append(enum_name)
 
   actions_xml_file = None
   cl_edited_histogram_xml = False
@@ -322,17 +487,34 @@ def CheckUserActions(input_api, output_api) -> list:
   local_added_xml_buttons: dict[str, Counter] = {}
   local_added_click_keys: dict[str, Counter] = {}
   local_click_binding_deltas: dict[str, int] = {}
+  local_added_enum_entries: list[tuple[str, str, str]] = []
+  missing_target_enums: list[str] = []
 
   unread_old_xml_files = []
   unread_new_xml_files = []
   unread_old_java_files = []
   unread_new_java_files = []
+  phase1_old_java_cleaned: list[str] = []
   candidate_test_files = []
 
-  def _ReadErrorNotice(path: str, error: Exception) -> list:
+  def _MissingTargetEnumResults() -> list:
+    if not missing_target_enums:
+      return []
+    presubmit_path = (
+      f'{local_prefix}PRESUBMIT.py' if local_prefix else 'PRESUBMIT.py'
+    )
     return [
       output_api.PresubmitNotifyResult(
-        f'Skipped User Action checks: failed to read old contents of'
+        'Watched surface enums were moved, renamed, or deleted. Update'
+        f' _TARGET_ENUMS in {presubmit_path}:',
+        items=sorted(set(missing_target_enums)),
+      )
+    ]
+
+  def _ReadErrorNotice(path: str, error: Exception) -> list:
+    return _MissingTargetEnumResults() + [
+      output_api.PresubmitNotifyResult(
+        'Skipped User Action checks: failed to read old contents of'
         f' {path}: {error}'
       )
     ]
@@ -391,7 +573,16 @@ def CheckUserActions(input_api, output_api) -> list:
       new_signals = _ScanJavaSignals(new_cleaned)
       new_literals, new_keys, new_bindings, _ = new_signals
       cl_new_java.Add(*new_signals)
-      if not (new_literals or new_keys or new_bindings):
+      watched_enums = normalized_enums.get(unix_path, ())
+      new_enum_map = {
+        enum_name: _ExtractEnumEntries(new_cleaned, enum_name)
+        for enum_name in watched_enums
+      }
+      for enum_name, new_entries in new_enum_map.items():
+        if not new_entries:
+          missing_target_enums.append(f'{unix_path}: {enum_name}')
+      has_new_enum_entries = any(new_enum_map.values())
+      if not (new_literals or new_keys or new_bindings or has_new_enum_entries):
         if action != 'A':
           unread_old_java_files.append((f, unix_path))
         continue
@@ -399,6 +590,8 @@ def CheckUserActions(input_api, output_api) -> list:
       if read_error is not None:
         return _ReadErrorNotice(unix_path, read_error)
       old_cleaned = _StripCodeComments(old_text) if old_text else ''
+      if old_cleaned:
+        phase1_old_java_cleaned.append(old_cleaned)
       old_signals = _ScanJavaSignals(old_cleaned)
       old_literals, old_keys, old_bindings, _ = old_signals
       cl_old_java.Add(*old_signals)
@@ -411,19 +604,30 @@ def CheckUserActions(input_api, output_api) -> list:
       binding_delta = new_bindings - old_bindings
       if binding_delta > 0:
         local_click_binding_deltas[unix_path] = binding_delta
+      for enum_name, new_entries in new_enum_map.items():
+        old_entries = (
+          _ExtractEnumEntries(old_cleaned, enum_name) if old_cleaned else set()
+        )
+        for entry in sorted(new_entries - old_entries):
+          local_added_enum_entries.append((unix_path, enum_name, entry))
     else:
+      if is_local and is_deleted and unix_path in normalized_enums:
+        for enum_name in normalized_enums[unix_path]:
+          missing_target_enums.append(f'{unix_path}: {enum_name}')
       if action != 'A':
         unread_old_java_files.append((f, unix_path))
       if not is_deleted:
         unread_new_java_files.append(f)
 
+  results = _MissingTargetEnumResults()
   if not (
     local_added_literals
     or local_added_xml_buttons
     or local_added_click_keys
     or local_click_binding_deltas
+    or local_added_enum_entries
   ):
-    return []
+    return results
 
   # Phase 2: finish CL-wide net-delta and metric accounting for moves/refactors.
   if local_added_xml_buttons:
@@ -436,17 +640,38 @@ def CheckUserActions(input_api, output_api) -> list:
     for f in unread_new_xml_files:
       cl_new_xml_buttons.update(_ExtractXmlButtons('\n'.join(f.NewContents())))
 
+  watched_added_enum_names = {
+    enum_name for _, enum_name, _ in local_added_enum_entries
+  }
+  cl_old_enum_entries: dict[str, set[str]] = defaultdict(set)
+  for old_cleaned in phase1_old_java_cleaned:
+    for enum_name in watched_added_enum_names:
+      cl_old_enum_entries[enum_name].update(
+        _ExtractEnumEntries(old_cleaned, enum_name)
+      )
+
   for f, unix_path in unread_old_java_files:
     old_text, read_error = _ReadOldText(f)
     if read_error is not None:
       return _ReadErrorNotice(unix_path, read_error)
     if old_text:
-      cl_old_java.Add(*_ScanJavaSignals(_StripCodeComments(old_text)))
+      old_cleaned = _StripCodeComments(old_text)
+      cl_old_java.Add(*_ScanJavaSignals(old_cleaned))
+      for enum_name in watched_added_enum_names:
+        cl_old_enum_entries[enum_name].update(
+          _ExtractEnumEntries(old_cleaned, enum_name)
+        )
 
   for f in unread_new_java_files:
     cl_new_java.Add(
       *_ScanJavaSignals(_StripCodeComments('\n'.join(f.NewContents())))
     )
+
+  added_enum_entries = [
+    f'{path}: {enum_name}.{entry}'
+    for path, enum_name, entry in local_added_enum_entries
+    if entry not in cl_old_enum_entries[enum_name]
+  ]
 
   net_cl_added_literals = cl_new_java.literals - cl_old_java.literals
   filtered_local_literals: dict[str, set[str]] = {}
@@ -462,6 +687,7 @@ def CheckUserActions(input_api, output_api) -> list:
     local_added_click_keys,
     cl_new_java.click_bindings - cl_old_java.click_bindings,
     local_click_binding_deltas,
+    added_enum_entries,
   )
   has_non_xml_metric = bool(
     net_cl_added_literals
@@ -474,7 +700,6 @@ def CheckUserActions(input_api, output_api) -> list:
     and actions_xml_file is not None
   )
 
-  results = []
   expanded_actions = None
   if filtered_local_literals or need_xml_for_buttons:
     expanded_actions, parse_error = _LoadExpandedActions(
@@ -519,13 +744,13 @@ def CheckUserActions(input_api, output_api) -> list:
       input_api, actions_xml_file, expanded_actions
     )
 
-  # 2. New button or click binding added without a click metric.
+  # 2. New button or surface enum entry added without a click metric.
   if new_button_signals and not (
     has_non_xml_metric or added_expanded_actions or old_xml_error is not None
   ):
     results.append(
       output_api.PresubmitNotifyResult(
-        'New button or click binding added without a click metric.'
+        'New button or surface entry added without a click metric.'
         ' Consider adding a User Action (for ordered funnels: entry,'
         ' success, dismiss/opt-out) or an enum histogram (for raw counts):',
         items=new_button_signals,
@@ -583,6 +808,7 @@ def _CollectNewButtonSignals(
   local_added_click_keys: dict[str, Counter],
   net_click_binding_delta: int,
   local_click_binding_deltas: dict[str, int],
+  added_enum_entries: Sequence[str],
 ) -> list[str]:
   signals: list[str] = []
   for path in sorted(local_added_xml_buttons):
@@ -600,6 +826,7 @@ def _CollectNewButtonSignals(
       delta = local_click_binding_deltas[path]
       signals.append(f'{path}: click binding (+{delta})')
 
+  signals.extend(sorted(added_enum_entries))
   return signals
 
 

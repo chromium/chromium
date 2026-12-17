@@ -32,40 +32,6 @@ def CheckUserActions(input_api, output_api):
 
 
 def CheckUserActionPresubmitTests(input_api, output_api):
-  if input_api.no_diffs:
-    return []
-  os_path = input_api.os_path
-
-  def _Norm(path):
-    return os_path.normcase(os_path.normpath(path))
-
-  local_dir = os_path.normpath(input_api.PresubmitLocalPath())
-  test_file = os_path.join(local_dir, 'PRESUBMIT_test.py')
-  if not os_path.isfile(test_file):
-    return []
-
-  local_dir_key = _Norm(local_dir)
-  direct_files = {
-    _Norm(f.AbsoluteLocalPath())
-    for f in input_api.AffectedFiles(include_deletes=False)
-    if _Norm(os_path.dirname(os_path.normpath(f.AbsoluteLocalPath())))
-    == local_dir_key
-  }
-  helper_key = _Norm(os_path.join(local_dir, 'user_action_presubmit.py'))
-  presubmit_key = _Norm(os_path.join(local_dir, 'PRESUBMIT.py'))
-  test_key = _Norm(test_file)
-  # Root PRESUBMIT.py runs PRESUBMIT_test.py when PRESUBMIT.py or
-  # PRESUBMIT_test.py changes. Cover edits to user_action_presubmit.py alone so
-  # its tests still run on CQ without double-running when PRESUBMIT.py changes.
-  if helper_key not in direct_files or (
-    direct_files & {presubmit_key, test_key}
-  ):
-    return []
-  return input_api.RunTests(
-    input_api.canned_checks.GetUnitTestsInDirectory(
-      input_api,
-      output_api,
-      local_dir,
-      files_to_check=[r'^PRESUBMIT_test\.py$'],
-    )
+  return _ImportUserActionPresubmit(input_api).CheckPresubmitTests(
+    input_api, output_api
   )

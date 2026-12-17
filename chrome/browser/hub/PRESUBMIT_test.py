@@ -5,6 +5,7 @@
 
 """Unit tests for Java User Action and button click metric checks."""
 
+import importlib.util
 import os
 import sys
 import unittest
@@ -20,6 +21,10 @@ from chrome.browser.hub import user_action_presubmit  # noqa: E402
 
 _ACTIONS_XML = 'tools/metrics/actions/actions.xml'
 _HUB_DIR = os.path.join(_REPO_ROOT, 'chrome', 'browser', 'hub')
+_TAB_UI_DIR = os.path.join(_REPO_ROOT, 'chrome', 'browser', 'tab_ui')
+_FEATURES_TAB_UI_DIR = os.path.join(
+  _REPO_ROOT, 'chrome', 'android', 'features', 'tab_ui'
+)
 
 _BASE_ACTIONS_XML = [
   '<actions>',
@@ -54,6 +59,22 @@ def _MakeMockInput(files, local_path=_HUB_DIR, no_diffs=False):
   ]
   mock_input.change = MockChange(list(files))
   return mock_input
+
+
+def _LoadPresubmitModule(rel_path, module_name):
+  abs_path = os.path.join(_REPO_ROOT, rel_path)
+  spec = importlib.util.spec_from_file_location(module_name, abs_path)
+  module = importlib.util.module_from_spec(spec)
+  spec.loader.exec_module(module)
+  return module
+
+
+_TAB_UI_PRESUBMIT = _LoadPresubmitModule(
+  'chrome/browser/tab_ui/PRESUBMIT.py', 'tab_ui_presubmit'
+)
+_FEATURES_TAB_UI_PRESUBMIT = _LoadPresubmitModule(
+  'chrome/android/features/tab_ui/PRESUBMIT.py', 'features_tab_ui_presubmit'
+)
 
 
 def _MakeModifiedFile(path, new_contents, old_contents):
@@ -1087,6 +1108,419 @@ class UserActionPresubmitTest(unittest.TestCase):
       result, _, get_calls, _ = _RunPresubmitTestsCheck(PRESUBMIT, case_files)
       self.assertEqual([], result)
       self.assertEqual([], get_calls)
+
+  def testTabUiWrappersRunPresubmitTestsWithoutDoubleRunning(self):
+    tab_ui_path = 'chrome/browser/tab_ui/PRESUBMIT.py'
+    features_path = 'chrome/android/features/tab_ui/PRESUBMIT.py'
+    for module, local_dir, rel_path in (
+      (_TAB_UI_PRESUBMIT, _TAB_UI_DIR, tab_ui_path),
+      (_FEATURES_TAB_UI_PRESUBMIT, _FEATURES_TAB_UI_DIR, features_path),
+    ):
+      result, sentinel, get_calls, run_calls = _RunPresubmitTestsCheck(
+        module,
+        [MockAffectedFile(rel_path, ['# edit'], action='M')],
+        local_path=local_dir,
+      )
+      self.assertEqual(sentinel, result)
+      self.assertEqual(
+        [(os.path.normpath(_HUB_DIR), [r'^PRESUBMIT_test\.py$'])], get_calls
+      )
+      self.assertEqual([['fake_cmd']], run_calls)
+
+      for skip_files in (
+        [
+          MockAffectedFile(
+            'chrome/browser/tab_ui/Foo.java', ['class Foo {}'], action='M'
+          )
+        ],
+        [
+          MockAffectedFile(rel_path, ['# edit'], action='M'),
+          MockAffectedFile(
+            'chrome/browser/hub/user_action_presubmit.py',
+            ['# edit'],
+            action='M',
+          ),
+        ],
+        [
+          MockAffectedFile(rel_path, ['# edit'], action='M'),
+          MockAffectedFile(
+            'chrome/browser/hub/PRESUBMIT_test.py', ['# edit'], action='M'
+          ),
+        ],
+        [MockAffectedFile(rel_path, [], action='D')],
+      ):
+        result, _, get_calls, _ = _RunPresubmitTestsCheck(
+          module, skip_files, local_path=local_dir
+        )
+        self.assertEqual([], result)
+        self.assertEqual([], get_calls)
+
+    both_wrappers = [
+      MockAffectedFile(tab_ui_path, ['# edit'], action='M'),
+      MockAffectedFile(features_path, ['# edit'], action='M'),
+    ]
+    res_features, sentinel_features, get_features, _ = _RunPresubmitTestsCheck(
+      _FEATURES_TAB_UI_PRESUBMIT,
+      both_wrappers,
+      local_path=_FEATURES_TAB_UI_DIR,
+    )
+    res_tab_ui, _, get_tab_ui, _ = _RunPresubmitTestsCheck(
+      _TAB_UI_PRESUBMIT, both_wrappers, local_path=_TAB_UI_DIR
+    )
+    self.assertEqual(sentinel_features, res_features)
+    self.assertEqual(1, len(get_features))
+    self.assertEqual([], res_tab_ui)
+    self.assertEqual([], get_tab_ui)
+
+  def testTabUiWrapperCheckUserActionsFlagsNewButton(self):
+    files = [
+      MockAffectedFile(
+        'chrome/browser/tab_ui/android/java/src/TabUiFoo.java',
+        ['mButton.setOnClickListener(this::onClick);'],
+        action='A',
+      ),
+    ]
+    results = _TAB_UI_PRESUBMIT.CheckUserActions(
+      _MakeMockInput(files, local_path=_TAB_UI_DIR), MockOutputApi()
+    )
+    self.assertEqual(1, len(results))
+    self.assertIsInstance(results[0], MockOutputApi.PresubmitNotifyResult)
+    self.assertIn('click binding (+1)', results[0].items[0])
+
+  def testNewSurfaceEnumEntryNotifiesAndIgnoresSentinels(self):
+    enum_path = (
+      'chrome/android/features/tab_ui/java/src/org/chromium/chrome/browser/'
+      'tasks/tab_management/TabActionButtonData.java'
+    )
+    files = [
+      _MakeModifiedFile(
+        enum_path,
+        [
+          'public @interface TabActionButtonType {',
+          '  int CLOSE = 0;',
+          '  int ARCHIVE = 4;',
+          '  int DEPRECATED_OLD = 5;',
+          '  int FOR_TESTING = 6;',
+          '  int COUNT = 7;',
+          '}',
+        ],
+        [
+          'public @interface TabActionButtonType {',
+          '  int CLOSE = 0;',
+          '}',
+        ],
+      ),
+    ]
+    results = _FEATURES_TAB_UI_PRESUBMIT.CheckUserActions(
+      _MakeMockInput(files, local_path=_FEATURES_TAB_UI_DIR), MockOutputApi()
+    )
+    self.assertEqual(1, len(results))
+    self.assertEqual('notify', results[0].type)
+    self.assertIsInstance(results[0], MockOutputApi.PresubmitNotifyResult)
+    self.assertEqual(
+      [f'{enum_path}: TabActionButtonType.ARCHIVE'], results[0].items
+    )
+
+  def testMultipleTargetEnumsInSameFileAndJavaEnumMethods(self):
+    path = 'chrome/browser/hub/DualEnums.java'
+    files = [
+      _MakeModifiedFile(
+        path,
+        [
+          'public @interface FirstEnum {',
+          '  int A = 0;',
+          '  @Deprecated int B = 1;',
+          '}',
+          'public enum SecondEnum {',
+          '  X("}") {',
+          '    void ignored() {}',
+          '  },',
+          '  Y("}", IGNORED_ARG);',
+          '  public static final int A = 1, IGNORED_STATIC = 2;',
+          '  void helper() {',
+          '    int IGNORED_LOCAL = 3;',
+          '  }',
+          '}',
+          'public enum InlineEnum { P, Q, R; }',
+        ],
+        [
+          'public @interface FirstEnum {',
+          '  int A = 0;',
+          '}',
+          'public enum SecondEnum {',
+          '  X("}") {',
+          '    void ignored() {}',
+          '  };',
+          '}',
+          'public enum InlineEnum { P, Q; }',
+        ],
+      ),
+    ]
+    results = user_action_presubmit.CheckUserActions(
+      _MakeMockInput(files),
+      MockOutputApi(),
+      target_enums=(
+        (path, 'FirstEnum'),
+        (path, 'SecondEnum'),
+        (path, 'InlineEnum'),
+      ),
+    )
+    self.assertEqual(1, len(results))
+    self.assertEqual(
+      [
+        f'{path}: FirstEnum.B',
+        f'{path}: InlineEnum.R',
+        f'{path}: SecondEnum.Y',
+      ],
+      results[0].items,
+    )
+
+  def testNewSurfaceEnumWithEnumsXmlUpdatePasses(self):
+    enum_path = (
+      'chrome/android/features/tab_ui/java/src/org/chromium/chrome/browser/'
+      'tasks/tab_management/TabActionButtonData.java'
+    )
+    files = [
+      _MakeModifiedFile(
+        enum_path,
+        [
+          'public @interface TabActionButtonType {',
+          '  int CLOSE = 0;',
+          '  int ARCHIVE = 4;',
+          '}',
+        ],
+        [
+          'public @interface TabActionButtonType {',
+          '  int CLOSE = 0;',
+          '}',
+        ],
+      ),
+      _MakeModifiedFile(
+        'tools/metrics/histograms/metadata/android/enums.xml',
+        ['<int value="4" label="Archive"/>'],
+        [],
+      ),
+    ]
+    results = _FEATURES_TAB_UI_PRESUBMIT.CheckUserActions(
+      _MakeMockInput(files, local_path=_FEATURES_TAB_UI_DIR), MockOutputApi()
+    )
+    self.assertEqual([], results)
+
+  def testTabActionButtonDataTriggersOnNonNullAndIgnoresNullListener(self):
+    null_files = [
+      MockAffectedFile(
+        'chrome/android/features/tab_ui/java/src/PinBadge.java',
+        [
+          'new TabActionButtonData('
+          'TabActionButtonType.PIN, /* tabActionListener= */ null);',
+        ],
+        action='A',
+      ),
+    ]
+    self.assertEqual(
+      [],
+      _FEATURES_TAB_UI_PRESUBMIT.CheckUserActions(
+        _MakeMockInput(null_files, local_path=_FEATURES_TAB_UI_DIR),
+        MockOutputApi(),
+      ),
+    )
+
+    clickable_files = [
+      MockAffectedFile(
+        'chrome/android/features/tab_ui/java/src/Foo.java',
+        ['new TabActionButtonData(TabActionButtonType.CLOSE, handler);'],
+        action='A',
+      ),
+    ]
+    results = _FEATURES_TAB_UI_PRESUBMIT.CheckUserActions(
+      _MakeMockInput(clickable_files, local_path=_FEATURES_TAB_UI_DIR),
+      MockOutputApi(),
+    )
+    self.assertEqual(1, len(results))
+    self.assertIn('click binding (+1)', results[0].items[0])
+
+  def testFeaturesTabUiTargetEnumFilesExistOnDisk(self):
+    for rel_path, enum_name in _FEATURES_TAB_UI_PRESUBMIT._TARGET_ENUMS:
+      self.assertTrue(
+        rel_path.startswith('chrome/android/features/tab_ui/'),
+        f'Target enum must live under wrapper directory: {rel_path}',
+      )
+      abs_path = os.path.join(_REPO_ROOT, rel_path)
+      self.assertTrue(
+        os.path.isfile(abs_path),
+        f'Target enum file moved or deleted: {rel_path}',
+      )
+      with open(abs_path, 'r', encoding='utf-8') as f:
+        cleaned = user_action_presubmit._StripCodeComments(f.read())
+        entries = user_action_presubmit._ExtractEnumEntries(cleaned, enum_name)
+      self.assertTrue(
+        entries,
+        f'Enum {enum_name} not found in {rel_path}',
+      )
+
+  def testDeletedOrRemovedTargetEnumNotifies(self):
+    enum_path = (
+      'chrome/android/features/tab_ui/java/src/org/chromium/chrome/browser/'
+      'tasks/tab_management/TabSwitcherMessageManager.java'
+    )
+    deleted_files = [
+      _StrictReadFile(
+        enum_path,
+        [],
+        action='D',
+        forbid_old=True,
+        forbid_new=True,
+      ),
+      _StrictReadFile(
+        'chrome/browser/tab_ui/Moved.java',
+        ['class Moved {}'],
+        action='A',
+        forbid_old=True,
+        forbid_new=True,
+      ),
+    ]
+    results = _FEATURES_TAB_UI_PRESUBMIT.CheckUserActions(
+      _MakeMockInput(deleted_files, local_path=_FEATURES_TAB_UI_DIR),
+      MockOutputApi(),
+    )
+    self.assertEqual(1, len(results))
+    self.assertEqual('notify', results[0].type)
+    self.assertIn(
+      'chrome/android/features/tab_ui/PRESUBMIT.py', results[0].message
+    )
+    self.assertEqual([f'{enum_path}: MessageType'], results[0].items)
+
+    removed_symbol_files = [
+      _MakeModifiedFile(
+        enum_path,
+        ['class TabSwitcherMessageManager {}'],
+        ['@interface MessageType { int PROMO = 0; }'],
+      ),
+      MockAffectedFile(
+        'chrome/android/features/tab_ui/java/res/layout/new_btn.xml',
+        ['<Button android:id="@+id/new_btn" />'],
+        action='A',
+      ),
+    ]
+    results = _FEATURES_TAB_UI_PRESUBMIT.CheckUserActions(
+      _MakeMockInput(removed_symbol_files, local_path=_FEATURES_TAB_UI_DIR),
+      MockOutputApi(),
+    )
+    self.assertEqual(2, len(results))
+    self.assertEqual([f'{enum_path}: MessageType'], results[0].items)
+    self.assertIn('@+id/new_btn', results[1].items[0])
+
+    # Phase 1 and Phase 2 read errors both preserve missing_target_enums.
+    phase1_error_files = [
+      _StrictReadFile(
+        enum_path,
+        ['RecordUserAction.record("TabUi.NewAction");'],
+        action='M',
+        forbid_old=True,
+      ),
+    ]
+    results = _FEATURES_TAB_UI_PRESUBMIT.CheckUserActions(
+      _MakeMockInput(phase1_error_files, local_path=_FEATURES_TAB_UI_DIR),
+      MockOutputApi(),
+    )
+    self.assertEqual(2, len(results))
+    self.assertEqual([f'{enum_path}: MessageType'], results[0].items)
+    self.assertIn('failed to read old contents', results[1].message)
+
+    phase2_error_files = [
+      MockAffectedFile(enum_path, [], action='D'),
+      MockAffectedFile(
+        'chrome/android/features/tab_ui/java/src/NewBtn.java',
+        ['view.setOnClickListener(this::onClick);'],
+        action='A',
+      ),
+      _StrictReadFile(
+        'chrome/browser/other/Unrelated.java',
+        ['class Unrelated {}'],
+        action='M',
+        forbid_old=True,
+      ),
+    ]
+    results = _FEATURES_TAB_UI_PRESUBMIT.CheckUserActions(
+      _MakeMockInput(phase2_error_files, local_path=_FEATURES_TAB_UI_DIR),
+      MockOutputApi(),
+    )
+    self.assertEqual(2, len(results))
+    self.assertEqual([f'{enum_path}: MessageType'], results[0].items)
+    self.assertIn('failed to read old contents', results[1].message)
+
+  def testMovingOrExtractingWatchedSurfaceEnumDoesNotFalsePositive(self):
+    enum_body = [
+      'public @interface MessageType {',
+      '  int PROMO = 0;',
+      '  int ARCHIVE = 1;',
+      '}',
+    ]
+    moved_path = (
+      'chrome/browser/tab_ui/android/java/src/org/chromium/chrome/browser/'
+      'tab_ui/MessageType.java'
+    )
+    move_files = [
+      MockAffectedFile(
+        'chrome/android/features/tab_ui/java/src/OldMessageType.java',
+        [],
+        old_contents=enum_body,
+        action='D',
+      ),
+      MockAffectedFile(moved_path, enum_body, action='A'),
+    ]
+    self.assertEqual(
+      [],
+      user_action_presubmit.CheckUserActions(
+        _MakeMockInput(move_files, local_path=_TAB_UI_DIR),
+        MockOutputApi(),
+        target_enums=((moved_path, 'MessageType'),),
+      ),
+    )
+
+    extract_files = [
+      _MakeModifiedFile(
+        'chrome/browser/tab_ui/android/java/src/Manager.java',
+        ['view.setOnClickListener(this::onClick);'],
+        ['view.setOnClickListener(this::onClick);'] + enum_body,
+      ),
+      MockAffectedFile(
+        moved_path,
+        enum_body[:-1] + ['  int BRAND_NEW = 2;', '}'],
+        action='A',
+      ),
+    ]
+    results = user_action_presubmit.CheckUserActions(
+      _MakeMockInput(extract_files, local_path=_TAB_UI_DIR),
+      MockOutputApi(),
+      target_enums=((moved_path, 'MessageType'),),
+    )
+    self.assertEqual(1, len(results))
+    self.assertEqual([f'{moved_path}: MessageType.BRAND_NEW'], results[0].items)
+
+  def testModularizationMoveBetweenTabUiDirectoriesDoesNotNotify(self):
+    layout = [
+      '<LinearLayout>',
+      '  <ImageButton android:id="@+id/moved_button" />',
+      '</LinearLayout>',
+    ]
+    files = [
+      MockAffectedFile(
+        'chrome/android/features/tab_ui/java/res/layout/moved.xml',
+        [],
+        old_contents=layout,
+        action='D',
+      ),
+      MockAffectedFile(
+        'chrome/browser/tab_ui/android/java/res/layout/moved.xml',
+        layout,
+        action='A',
+      ),
+    ]
+    results = _TAB_UI_PRESUBMIT.CheckUserActions(
+      _MakeMockInput(files, local_path=_TAB_UI_DIR), MockOutputApi()
+    )
+    self.assertEqual([], results)
 
 
 if __name__ == '__main__':
