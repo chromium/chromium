@@ -35,6 +35,7 @@
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/constants.h"
 #include "extensions/common/extension_builder.h"
+#include "extensions/common/extension_features.h"
 #include "extensions/common/extension_urls.h"
 #include "extensions/common/manifest.h"
 #include "extensions/common/manifest_constants.h"
@@ -554,6 +555,10 @@ class StandardManagementPolicyProviderIsolatedModeTest
                 IsIsolatedMode())} {}
 
   bool IsIsolatedMode() const { return GetParam(); }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_{
+      extensions_features::kExtensionIsolatedModeSettings};
 };
 
 INSTANTIATE_TEST_SUITE_P(All,

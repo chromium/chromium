@@ -3955,6 +3955,8 @@ TEST_F(DeveloperPrivateApiUnitTest,
 class DeveloperPrivateApiIsolatedModeUnitTest
     : public DeveloperPrivateApiUnitTest {
  private:
+  base::test::ScopedFeatureList scoped_feature_list_{
+      extensions_features::kExtensionIsolatedModeSettings};
   enterprise_isolated_mode::ScopedIsolatedModeOverrideForTesting
       scoped_isolated_mode_;
 };

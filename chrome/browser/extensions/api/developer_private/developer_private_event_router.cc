@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/feature_list.h"
 #include "base/values.h"
 #include "chrome/browser/enterprise/isolated_mode/isolated_mode_settings_service_factory.h"
 #include "chrome/browser/extensions/api/developer_private/profile_info_generator.h"
@@ -40,6 +41,7 @@
 #include "extensions/browser/warning_service.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/command.h"
+#include "extensions/common/extension_features.h"
 #include "extensions/common/extension_id.h"
 #include "extensions/common/extension_set.h"
 
@@ -343,6 +345,10 @@ void DeveloperPrivateEventRouter::
   if (!enterprise_isolated_mode::IsolatedModeReplacesIncognito(profile_)) {
     return;
   }
+  if (!base::FeatureList::IsEnabled(
+          extensions_features::kExtensionIsolatedModeSettings)) {
+    return;
+  }
   ExtensionManagement* management =
       ExtensionManagementFactory::GetForBrowserContext(profile_);
   const ExtensionSet extensions =
@@ -360,6 +366,10 @@ void DeveloperPrivateEventRouter::
 void DeveloperPrivateEventRouter::
     OnIsolatedModeUserInstalledExtensionsSettingsChanged() {
   if (!enterprise_isolated_mode::IsolatedModeReplacesIncognito(profile_)) {
+    return;
+  }
+  if (!base::FeatureList::IsEnabled(
+          extensions_features::kExtensionIsolatedModeSettings)) {
     return;
   }
   ExtensionManagement* management =

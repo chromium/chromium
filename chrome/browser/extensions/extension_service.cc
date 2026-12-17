@@ -19,6 +19,7 @@
 #include "base/command_line.h"
 #include "base/debug/alias.h"
 #include "base/debug/dump_without_crashing.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
@@ -1008,6 +1009,10 @@ void ExtensionService::
   if (!enterprise_isolated_mode::IsolatedModeReplacesIncognito(profile_)) {
     return;
   }
+  if (!base::FeatureList::IsEnabled(
+          extensions_features::kExtensionIsolatedModeSettings)) {
+    return;
+  }
   ExtensionManagement* management =
       ExtensionManagementFactory::GetForBrowserContext(profile_);
   // Reload enabled, incognito-capable force-installed extensions whose
@@ -1033,6 +1038,10 @@ void ExtensionService::
 
 void ExtensionService::OnIsolatedModeUserInstalledExtensionsSettingsChanged() {
   if (!enterprise_isolated_mode::IsolatedModeReplacesIncognito(profile_)) {
+    return;
+  }
+  if (!base::FeatureList::IsEnabled(
+          extensions_features::kExtensionIsolatedModeSettings)) {
     return;
   }
   ExtensionManagement* management =

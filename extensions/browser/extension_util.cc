@@ -9,6 +9,7 @@
 
 #include "base/barrier_closure.h"
 #include "base/command_line.h"
+#include "base/feature_list.h"
 #include "base/no_destructor.h"
 #include "base/strings/string_util.h"
 #include "build/chromeos_buildflags.h"
@@ -41,6 +42,7 @@
 #include "extensions/browser/shared_module_service.h"
 #include "extensions/browser/ui_util.h"
 #include "extensions/common/extension.h"
+#include "extensions/common/extension_features.h"
 #include "extensions/common/extension_id.h"
 #include "extensions/common/extension_set.h"
 #include "extensions/common/feature_switch.h"
@@ -109,6 +111,10 @@ bool ExtensionIsFromWebstore(const Extension& extension) {
 // Mode when no user preference is stored in `ExtensionPrefs`.
 bool IsEnabledInIsolatedModeByDefault(const ExtensionId& extension_id,
                                       content::BrowserContext* context) {
+  if (!base::FeatureList::IsEnabled(
+          extensions_features::kExtensionIsolatedModeSettings)) {
+    return false;
+  }
   // No need to check `IsolatedModeForceInstalledExtensionsSettings` here:
   // `kAlwaysEnabled` is already handled by `MustRemainIsolatedModeEnabled()`,
   // and `kEnabledByDefault` enables force-installed extensions by default.

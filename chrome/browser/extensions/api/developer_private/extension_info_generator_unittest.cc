@@ -17,6 +17,7 @@
 #include "base/run_loop.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/types/optional_util.h"
 #include "base/values.h"
 #include "build/build_config.h"
@@ -1721,6 +1722,14 @@ class ExtensionInfoGeneratorIsolatedModeUnitTest
     : public ExtensionInfoGeneratorUnitTest,
       public testing::WithParamInterface<bool> {
  public:
+  void SetUp() override {
+    ExtensionInfoGeneratorUnitTest::SetUp();
+    // Initialized in `SetUp()` rather than as a member initializer so it nests
+    // after `ExtensionInfoGeneratorUnitTest::SetUp()`'s `feature_list_`.
+    scoped_feature_list_.InitAndEnableFeature(
+        extensions_features::kExtensionIsolatedModeSettings);
+  }
+
   bool IsIsolatedMode() const { return GetParam(); }
 
   void SetExtensionForceInstalled(const ExtensionId& extension_id) {
@@ -1742,6 +1751,7 @@ class ExtensionInfoGeneratorIsolatedModeUnitTest
   }
 
  private:
+  base::test::ScopedFeatureList scoped_feature_list_;
   enterprise_isolated_mode::ScopedIsolatedModeOverrideForTesting
       scoped_isolated_mode_{IsIsolatedMode()};
 };
