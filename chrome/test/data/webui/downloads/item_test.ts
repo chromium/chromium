@@ -2,12 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {CrIconElement, CrToastManagerElement, DownloadsItemElement} from 'chrome://downloads/downloads.js';
-import {browserProxyFactory, DangerType, IconLoaderImpl, loadTimeData, SafeBrowsingState, State, TailoredWarningType} from 'chrome://downloads/downloads.js';
-import {assertEquals, assertFalse, assertNotReached, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
-
-import {createDownload, FakePageHandler, TestIconLoader} from './test_support.js';
+import type {CrIconElement, CrToastManagerElement, DownloadsItemElement} from 'chrome/browser/resources/downloads/downloads.js';
+import {browserProxyFactory, DangerType, IconLoaderImpl, loadTimeData, SafeBrowsingState, State, TailoredWarningType} from 'chrome/browser/resources/downloads/downloads.js';
+import {assertEquals, assertFalse, assertNotReached, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {createDownload, FakePageHandler, TestIconLoader} from 'chrome/test/data/webui/downloads/test_support.js';
+import {eventToPromise, isVisible, microtasksFinished} from 'chrome/test/data/webui/test_util.js';
 
 suite('ItemTest', function() {
   let item: DownloadsItemElement;

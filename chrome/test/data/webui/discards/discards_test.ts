@@ -2,15 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://discards/memory_tab.js';
+import 'chrome/browser/resources/discards/memory_tab.js';
 
 import {LifecycleUnitDiscardReason, LifecycleUnitLoadingState} from 'chrome/browser/resource_coordinator/lifecycle_unit_state.mojom-webui.js';
+import {durationToString, maybeMakePlural} from 'chrome/browser/resources/discards/discards.js';
+import {getSortFunctionForKey} from 'chrome/browser/resources/discards/discards_tab.js';
 import type {TabDiscardsInfo} from 'chrome/browser/ui/webui/discards/discards.mojom-webui.js';
 import {CanFreeze} from 'chrome/browser/ui/webui/discards/discards.mojom-webui.js';
-import {durationToString, maybeMakePlural} from 'chrome://discards/discards.js';
-import {getSortFunctionForKey} from 'chrome://discards/discards_tab.js';
-import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {microtasksFinished} from 'chrome://webui-test/test_util.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {microtasksFinished} from 'chrome/test/data/webui/test_util.js';
 
 suite('discards', function() {
   test('GetSortFunctionForKey', function() {

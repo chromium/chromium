@@ -2,14 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {CrToastManagerElement, DownloadsManagerElement, PageRemote} from 'chrome://downloads/downloads.js';
-import {browserProxyFactory, DangerType, loadTimeData, State} from 'chrome://downloads/downloads.js';
-import {isMac} from 'chrome://resources/js/platform.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {keyDownOn} from 'chrome://webui-test/keyboard_mock_interactions.js';
-import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
-
-import {createDownload, FakePageHandler} from './test_support.js';
+import type {CrToastManagerElement, DownloadsManagerElement, PageRemote} from 'chrome/browser/resources/downloads/downloads.js';
+import {browserProxyFactory, DangerType, loadTimeData, State} from 'chrome/browser/resources/downloads/downloads.js';
+import {assertEquals, assertFalse, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {createDownload, FakePageHandler} from 'chrome/test/data/webui/downloads/test_support.js';
+import {keyDownOn} from 'chrome/test/data/webui/keyboard_mock_interactions.js';
+import {isVisible, microtasksFinished} from 'chrome/test/data/webui/test_util.js';
+import {isMac} from 'ui/webui/resources/js/platform.js';
 
 suite('manager tests', function() {
   let manager: DownloadsManagerElement;

@@ -2,10 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {browserProxyFactory, SearchService} from 'chrome://downloads/downloads.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-
-import {FakePageHandler} from './test_support.js';
+import {browserProxyFactory, SearchService} from 'chrome/browser/resources/downloads/downloads.js';
+import {assertEquals, assertFalse, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {FakePageHandler} from 'chrome/test/data/webui/downloads/test_support.js';
 
 function str(list: string[]): string {
   return JSON.stringify(list);

@@ -2,12 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {CrToastManagerElement, DownloadsToolbarElement} from 'chrome://downloads/downloads.js';
-import {SearchService} from 'chrome://downloads/downloads.js';
-import {assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {microtasksFinished} from 'chrome://webui-test/test_util.js';
-
-import {createDownload} from './test_support.js';
+import type {CrToastManagerElement, DownloadsToolbarElement} from 'chrome/browser/resources/downloads/downloads.js';
+import {SearchService} from 'chrome/browser/resources/downloads/downloads.js';
+import {assertFalse, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {createDownload} from 'chrome/test/data/webui/downloads/test_support.js';
+import {microtasksFinished} from 'chrome/test/data/webui/test_util.js';
 
 suite('toolbar tests', function() {
   let toolbar: DownloadsToolbarElement;

@@ -58,9 +58,6 @@ build_webui("build") {
     "//ui/webui/resources/js:build_ts",
   ]
 
-  optimize = optimize_webui
-  if (optimize) {
-    optimize_webui_host = "downloads"
-    optimize_webui_in_files = [ "downloads.js" ]
-  }
+  optimize_webui_host = "downloads"
+  optimize_webui_in_files = [ "downloads.js" ]
 }
