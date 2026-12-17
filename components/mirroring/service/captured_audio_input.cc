@@ -5,6 +5,8 @@
 #include "components/mirroring/service/captured_audio_input.h"
 
 #include "base/check_op.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
@@ -79,8 +81,18 @@ void CapturedAudioInput::StreamCreated(
   DCHECK(!stream_);
   DCHECK(!stream_client_receiver_.is_bound());
 
-  stream_.Bind(std::move(stream));
   stream_client_receiver_.Bind(std::move(client_receiver));
+
+  if (!data_pipe) {
+    // Wait for any queued AudioInputStreamClient::OnError() (such as
+    // kSystemPermissions) before treating pipe closure as an unknown failure.
+    stream_client_receiver_.set_disconnect_handler(
+        base::BindOnce(&CapturedAudioInput::OnError, base::Unretained(this),
+                       media::mojom::InputStreamErrorCode::kUnknown));
+    return;
+  }
+
+  stream_.Bind(std::move(stream));
 
   DCHECK(data_pipe->socket.is_valid_platform_file());
   base::ScopedPlatformFile socket_handle = data_pipe->socket.TakePlatformFile();
@@ -97,6 +109,7 @@ void CapturedAudioInput::StreamCreated(
 void CapturedAudioInput::OnError(media::mojom::InputStreamErrorCode code) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK(delegate_);
+  stream_client_receiver_.set_disconnect_handler(base::NullCallback());
   logger_.LogError("InputStreamErrorCode " +
                    base::NumberToString(static_cast<int>(code)));
   delegate_->OnError(media::ConvertToCaptureCallbackCode(code));

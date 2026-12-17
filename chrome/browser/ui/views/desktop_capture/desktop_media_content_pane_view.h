@@ -28,12 +28,17 @@ class DesktopMediaContentPaneView : public views::View {
   // If `show_audio_recommendation` is true (and `share_audio_view` is
   // non-null), an audio recommendation card is added between the separator and
   // the `share_audio_view`. `style_audio_toggle` specifies how the audio
-  // sharing toggle should be styled.
+  // sharing toggle should be styled. On macOS, if
+  // `enable_audio_permission_warning` is true, an `AudioPermissionWarningView`
+  // is constructed (whether or not `share_audio_view` is provided) so callers
+  // that capture audio without offering a toggle can still surface permission
+  // warnings.
   // TODO(crbug.com/340098903): Create ShareAudioView in the constructor.
   DesktopMediaContentPaneView(std::unique_ptr<views::View> content_view,
                               std::unique_ptr<ShareAudioView> share_audio_view,
                               bool show_audio_recommendation,
-                              AudioSharingToggleStyle style_audio_toggle);
+                              AudioSharingToggleStyle style_audio_toggle,
+                              bool enable_audio_permission_warning);
 
   DesktopMediaContentPaneView(const DesktopMediaContentPaneView&) = delete;
   DesktopMediaContentPaneView& operator=(const DesktopMediaContentPaneView&) =
@@ -62,10 +67,14 @@ class DesktopMediaContentPaneView : public views::View {
 #endif  // BUILDFLAG(IS_MAC)
 
  private:
+#if BUILDFLAG(IS_MAC)
+  void MaybeCreateAudioWarningView(bool enable_audio_permission_warning);
+#endif  // BUILDFLAG(IS_MAC)
   raw_ptr<views::View> audio_recommendation_view_ = nullptr;
   raw_ptr<ShareAudioView> share_audio_view_ = nullptr;
 #if BUILDFLAG(IS_MAC)
   raw_ptr<AudioPermissionWarningView> audio_warning_view_ = nullptr;
+  bool audio_warning_dismissed_ = false;
 #endif  // BUILDFLAG(IS_MAC)
 };
 

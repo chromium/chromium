@@ -89,22 +89,20 @@ class DesktopMediaPicker {
     // dialog for what is specific target within the app_name is requesting the
     // picker.
     std::u16string target_name;
-    // Whether audio capture should be shown as an option in the picker.
+    // Whether audio capture should be requested (shown as an option in the
+    // picker unless `force_audio_on` is true).
     bool request_audio = false;
+    // If true, audio is always captured when supported for the selected surface
+    // without showing an audio toggle in the picker. Requires `request_audio`
+    // to be true.
+    bool force_audio_on = false;
     // If audio is requested, |exclude_system_audio| indicates that
     // audio should not be offered to the user when sharing a window surface.
-    // Mutually exclusive with |force_audio_checkboxes_to_default_checked|.
     bool exclude_system_audio = false;
     // If audio is requested, |window_audio_preference| can indicate that
     // audio should be offered to the user when sharing a window surface.
-    // Mutually exclusive with |force_audio_checkboxes_to_default_checked|.
     blink::mojom::WindowAudioPreference window_audio_preference =
         blink::mojom::WindowAudioPreference::kExclude;
-    // Normally, the media-picker sets the default states for the audio
-    // checkboxes. If |force_audio_checkboxes_to_default_checked| is |true|,
-    // it sets them all to |checked|. This is used by Chromecasting.
-    // It is mutually exclusive with |exclude_system_audio|.
-    bool force_audio_checkboxes_to_default_checked = false;
     // Indicates that, if audio ends up being captured, then local playback
     // over the user's local speakers should be suppressed.
     bool suppress_local_audio_playback = false;

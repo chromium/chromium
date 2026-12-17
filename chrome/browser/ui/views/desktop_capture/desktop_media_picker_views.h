@@ -212,6 +212,7 @@ class DesktopMediaPickerDialogView : public views::DialogDelegateView,
   const DesktopMediaPicker::Params::RequestSource request_source_;
   const bool audio_selection_preferred_;
   const bool audio_requested_;
+  const bool force_audio_on_;
   // JS-exposed as systemAudio.
   const bool screen_exclude_system_audio_requested_;
   // Indicates whether audio is currently being offered for screen captures.

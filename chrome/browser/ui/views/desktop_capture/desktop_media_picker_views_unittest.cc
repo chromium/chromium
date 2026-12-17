@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
@@ -189,7 +190,8 @@ class DesktopMediaPickerViewsTestBase
           DesktopMediaPicker::Params::RequestSource::kUnknown,
       bool audio_selection_preferred = false,
       bool suppress_local_audio_playback = false,
-      bool restrict_own_audio = false) {
+      bool restrict_own_audio = false,
+      bool force_audio_on = false) {
     if (picker_views_ && GetPickerDialogView()) {
       GetPickerDialogView()->GetWidget()->CloseNow();
       if (widget_destroyed_waiter_) {
@@ -212,6 +214,7 @@ class DesktopMediaPickerViewsTestBase
     picker_params.app_name = kAppName;
     picker_params.target_name = kAppName;
     picker_params.request_audio = request_audio;
+    picker_params.force_audio_on = force_audio_on;
     picker_params.exclude_system_audio = screen_exclude_system_audio;
     picker_params.window_audio_preference = window_audio_preference;
     picker_params.preferred_display_surface = preferred_display_surface;
@@ -1187,6 +1190,76 @@ TEST_F(DesktopMediaPickerViewsSystemAudioTest,
                     DesktopMediaPicker::Params::RequestSource::kGetDisplayMedia)
                     ? IDS_DESKTOP_MEDIA_PICKER_AUDIO_SHARE_HINT_TAB_OR_SCREEN
                     : IDS_DESKTOP_MEDIA_PICKER_AUDIO_SHARE_HINT_TAB));
+}
+
+TEST_F(DesktopMediaPickerViewsSystemAudioTest,
+       ForceAudioOnHidesAudioControlAndSetsAudioShareWhenSupported) {
+  base::ScopedClosureRunner reset_support(base::BindOnce(
+      &DesktopMediaPickerController::SetSystemAudioCaptureSupportedForTesting,
+      std::nullopt));
+  DesktopMediaPickerController::SetSystemAudioCaptureSupportedForTesting(true);
+
+  source_types_ = {DesktopMediaList::Type::kScreen};
+  CreatePickerViews(/*request_audio=*/true,
+                    /*screen_exclude_system_audio=*/false,
+                    blink::mojom::WindowAudioPreference::kExclude,
+                    blink::mojom::PreferredDisplaySurface::NO_PREFERENCE,
+                    DesktopMediaPicker::Params::RequestSource::kCast,
+                    /*audio_selection_preferred=*/false,
+                    /*suppress_local_audio_playback=*/false,
+                    /*restrict_own_audio=*/false,
+                    /*force_audio_on=*/true);
+
+  EXPECT_FALSE(test_api_.HasAudioShareControl());
+  EXPECT_TRUE(test_api_.GetAudioLabelText().empty());
+
+  const content::DesktopMediaID kScreenId(content::DesktopMediaID::TYPE_SCREEN,
+                                          42);
+  media_lists_[DesktopMediaList::Type::kScreen]->AddSourceByFullMediaID(
+      kScreenId);
+  test_api_.FocusSourceAtIndex(0);
+  GetPickerDialogView()->AcceptDialog();
+
+  const PickedIdOrErrorCode result = WaitForPickerResult();
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(result->type, content::DesktopMediaID::TYPE_SCREEN);
+  EXPECT_EQ(result->id, 42);
+  EXPECT_TRUE(result->audio_share);
+}
+
+TEST_F(DesktopMediaPickerViewsSystemAudioTest,
+       ForceAudioOnHidesAudioControlAndDisablesAudioWhenUnsupported) {
+  base::ScopedClosureRunner reset_support(base::BindOnce(
+      &DesktopMediaPickerController::SetSystemAudioCaptureSupportedForTesting,
+      std::nullopt));
+  DesktopMediaPickerController::SetSystemAudioCaptureSupportedForTesting(false);
+
+  source_types_ = {DesktopMediaList::Type::kScreen};
+  CreatePickerViews(/*request_audio=*/true,
+                    /*screen_exclude_system_audio=*/false,
+                    blink::mojom::WindowAudioPreference::kExclude,
+                    blink::mojom::PreferredDisplaySurface::NO_PREFERENCE,
+                    DesktopMediaPicker::Params::RequestSource::kCast,
+                    /*audio_selection_preferred=*/false,
+                    /*suppress_local_audio_playback=*/false,
+                    /*restrict_own_audio=*/false,
+                    /*force_audio_on=*/true);
+
+  EXPECT_FALSE(test_api_.HasAudioShareControl());
+  EXPECT_TRUE(test_api_.GetAudioLabelText().empty());
+
+  const content::DesktopMediaID kScreenId(content::DesktopMediaID::TYPE_SCREEN,
+                                          42);
+  media_lists_[DesktopMediaList::Type::kScreen]->AddSourceByFullMediaID(
+      kScreenId);
+  test_api_.FocusSourceAtIndex(0);
+  GetPickerDialogView()->AcceptDialog();
+
+  const PickedIdOrErrorCode result = WaitForPickerResult();
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(result->type, content::DesktopMediaID::TYPE_SCREEN);
+  EXPECT_EQ(result->id, 42);
+  EXPECT_FALSE(result->audio_share);
 }
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
@@ -2293,6 +2366,89 @@ TEST_F(DesktopMediaPickerAudioPermissionTest,
   // Call the method under test.
   TriggerOnAudioPermissionUpdate();
 
+  EXPECT_FALSE(pane_->IsAudioWarningVisible());
+}
+
+class DesktopMediaPickerForceAudioOnPermissionTest
+    : public DesktopMediaPickerAudioPermissionTest {
+ public:
+  void MaybeCreatePickerViews() override {
+    CreatePickerViews(/*request_audio=*/true,
+                      /*screen_exclude_system_audio=*/false,
+                      blink::mojom::WindowAudioPreference::kExclude,
+                      blink::mojom::PreferredDisplaySurface::NO_PREFERENCE,
+                      DesktopMediaPicker::Params::RequestSource::kCast,
+                      /*audio_selection_preferred=*/false,
+                      /*suppress_local_audio_playback=*/false,
+                      /*restrict_own_audio=*/false,
+                      /*force_audio_on=*/true);
+  }
+};
+
+TEST_F(DesktopMediaPickerForceAudioOnPermissionTest,
+       RunsAudioPermissionCheckWithoutAudioToggle) {
+  EXPECT_FALSE(test_api_.HasAudioShareControl());
+  EXPECT_EQ(pane_->GetAudioToggleButtonForTesting(), nullptr);
+  EXPECT_TRUE(fake_audio_permission_checker_->run_check_called());
+  EXPECT_FALSE(pane_->IsAudioWarningVisible());
+}
+
+TEST_F(DesktopMediaPickerForceAudioOnPermissionTest,
+       ShowsAndDismissesAudioWarningWhenPermissionDenied) {
+  fake_audio_permission_checker_->SetState(
+      AudioCapturePermissionChecker::State::kDenied);
+
+  TriggerOnAudioPermissionUpdate();
+  EXPECT_TRUE(pane_->IsAudioWarningVisible());
+
+  pane_->CancelAudioSharingForTesting();
+  EXPECT_FALSE(pane_->IsAudioWarningVisible());
+
+  // Subsequent permission updates must not re-show a dismissed warning.
+  TriggerOnAudioPermissionUpdate();
+  EXPECT_FALSE(pane_->IsAudioWarningVisible());
+}
+
+TEST_F(DesktopMediaPickerForceAudioOnPermissionTest,
+       HidesAudioWarningWhenPermissionGranted) {
+  fake_audio_permission_checker_->SetState(
+      AudioCapturePermissionChecker::State::kGranted);
+
+  TriggerOnAudioPermissionUpdate();
+  EXPECT_FALSE(pane_->IsAudioWarningVisible());
+}
+
+class DesktopMediaPickerForceAudioOnUnsupportedAudioPermissionTest
+    : public DesktopMediaPickerAudioPermissionTest {
+ public:
+  void MaybeCreatePickerViews() override {
+    DesktopMediaPickerController::SetSystemAudioCaptureSupportedForTesting(
+        false);
+    CreatePickerViews(/*request_audio=*/true,
+                      /*screen_exclude_system_audio=*/false,
+                      blink::mojom::WindowAudioPreference::kExclude,
+                      blink::mojom::PreferredDisplaySurface::NO_PREFERENCE,
+                      DesktopMediaPicker::Params::RequestSource::kCast,
+                      /*audio_selection_preferred=*/false,
+                      /*suppress_local_audio_playback=*/false,
+                      /*restrict_own_audio=*/false,
+                      /*force_audio_on=*/true);
+  }
+
+  void TearDown() override {
+    DesktopMediaPickerAudioPermissionTest::TearDown();
+    DesktopMediaPickerController::SetSystemAudioCaptureSupportedForTesting(
+        std::nullopt);
+  }
+};
+
+TEST_F(DesktopMediaPickerForceAudioOnUnsupportedAudioPermissionTest,
+       SkipsAudioPermissionCheckWhenSystemAudioUnsupported) {
+  EXPECT_FALSE(fake_audio_permission_checker_->run_check_called());
+
+  fake_audio_permission_checker_->SetState(
+      AudioCapturePermissionChecker::State::kDenied);
+  TriggerOnAudioPermissionUpdate();
   EXPECT_FALSE(pane_->IsAudioWarningVisible());
 }
 

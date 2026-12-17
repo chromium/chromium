@@ -18,7 +18,8 @@ DesktopMediaPaneView::DesktopMediaPaneView(
     std::unique_ptr<views::View> content_view,
     std::unique_ptr<ShareAudioView> share_audio_view,
     bool show_audio_recommendation,
-    AudioSharingToggleStyle style_audio_toggle)
+    AudioSharingToggleStyle style_audio_toggle,
+    bool enable_audio_permission_warning)
 #if BUILDFLAG(IS_MAC)
     : type_(type)
 #endif
@@ -31,7 +32,8 @@ DesktopMediaPaneView::DesktopMediaPaneView(
   content_pane_view_ =
       AddChildView(std::make_unique<DesktopMediaContentPaneView>(
           std::move(content_view), std::move(share_audio_view),
-          show_audio_recommendation, style_audio_toggle));
+          show_audio_recommendation, style_audio_toggle,
+          enable_audio_permission_warning));
   layout_->SetFlexForView(content_pane_view_, 1);
 }
 
@@ -139,6 +141,10 @@ void DesktopMediaPaneView::SetAudioWarningVisible(bool visible) {
 
 bool DesktopMediaPaneView::IsAudioWarningVisible() const {
   return content_pane_view_->IsAudioWarningVisible();
+}
+
+void DesktopMediaPaneView::CancelAudioSharingForTesting() {
+  content_pane_view_->CancelAudioSharing();
 }
 #endif  // BUILDFLAG(IS_MAC)
 

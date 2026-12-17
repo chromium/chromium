@@ -29,6 +29,9 @@
 #include "chrome/browser/media/router/mojo/media_router_mojo_metrics.h"
 #include "chrome/browser/media/router/test/media_router_mojo_test.h"
 #include "chrome/browser/media/router/test/provider_test_helpers.h"
+#include "chrome/browser/media/webrtc/desktop_media_picker.h"
+#include "chrome/browser/media/webrtc/desktop_media_picker_controller.h"
+#include "chrome/browser/media/webrtc/fake_desktop_media_picker_factory.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_browser_process.h"
@@ -40,6 +43,7 @@
 #include "components/media_router/common/media_route.h"
 #include "components/media_router/common/media_source.h"
 #include "components/media_router/common/test/test_helper.h"
+#include "content/public/browser/desktop_media_id.h"
 #include "content/public/test/mock_media_session.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
@@ -168,6 +172,11 @@ class MediaRouterDesktopTest : public MediaRouterMojoTest {
  public:
   MediaRouterDesktopTest() = default;
   ~MediaRouterDesktopTest() override = default;
+
+  void SetDesktopPickerForTest(
+      std::unique_ptr<DesktopMediaPickerController> desktop_picker) {
+    router()->desktop_picker_ = std::move(desktop_picker);
+  }
 
  protected:
   void ExpectCastResultBucketCount(const std::string& operation,
@@ -1448,5 +1457,69 @@ TEST_F(MediaRouterDesktopTest,
   SetMockSinkServiceForTest(nullptr);
 }
 #endif  // !BUILDFLAG(IS_MAC) && !BUILDFLAG(IS_WIN)
+
+TEST_F(MediaRouterDesktopTest,
+       CreateRouteWithDesktopSourceRequestsForcedAudioOn) {
+  ProvideTestSink(mojom::MediaRouteProviderId::CAST, kSinkId);
+  content::RenderViewHostTestEnabler rvh_test_enabler;
+  std::unique_ptr<content::WebContents> web_contents(
+      content::WebContentsTester::CreateTestWebContents(profile(), nullptr));
+
+  for (bool audio_share : {true, false}) {
+    const content::DesktopMediaID kScreenId(
+        content::DesktopMediaID::TYPE_SCREEN, 42, audio_share);
+    FakeDesktopMediaPickerFactory::TestFlags test_flags[] = {{
+        .expect_screens = true,
+        .expect_audio = true,
+        .picker_result = kScreenId,
+    }};
+    FakeDesktopMediaPickerFactory picker_factory;
+    picker_factory.SetTestFlags(test_flags);
+
+    SetDesktopPickerForTest(
+        std::make_unique<DesktopMediaPickerController>(&picker_factory));
+    base::ScopedClosureRunner reset_picker(
+        base::BindOnce(&MediaRouterDesktopTest::SetDesktopPickerForTest,
+                       base::Unretained(this), nullptr));
+
+    const std::string expected_source_id =
+        MediaSource::ForDesktop(kScreenId.ToString(), audio_share).id();
+    EXPECT_CALL(
+        mock_cast_provider_,
+        CreateRouteInternal(expected_source_id, kSinkId, _,
+                            url::Origin::Create(GURL(kOrigin)), _, _, _))
+        .WillOnce(
+            WithArg<6>([&expected_source_id](
+                           mojom::MediaRouteProvider::CreateRouteCallback& cb) {
+              std::move(cb).Run(
+                  MediaRoute(kRouteId, MediaSource(expected_source_id), kSinkId,
+                             kDescription, true),
+                  nullptr, std::nullopt, mojom::RouteRequestResultCode::OK);
+            }));
+
+    RouteResponseCallbackHandler handler;
+    base::RunLoop run_loop;
+    EXPECT_CALL(handler, DoInvoke(testing::NotNull(), Not(""), "",
+                                  mojom::RouteRequestResultCode::OK, _))
+        .WillOnce([&run_loop]() { run_loop.Quit(); });
+    static_cast<MediaRouter*>(router())->CreateRoute(
+        MediaSource::ForUnchosenDesktop().id(), kSinkId,
+        url::Origin::Create(GURL(kOrigin)), web_contents.get(),
+        base::BindOnce(&RouteResponseCallbackHandler::Invoke,
+                       base::Unretained(&handler)),
+        base::Milliseconds(kTimeoutMillis));
+    run_loop.Run();
+
+    EXPECT_TRUE(test_flags[0].picker_shown);
+    ASSERT_TRUE(picker_factory.picker());
+    const DesktopMediaPicker::Params params =
+        picker_factory.picker()->GetParams();
+    EXPECT_EQ(params.request_source,
+              DesktopMediaPicker::Params::RequestSource::kCast);
+    EXPECT_TRUE(params.select_only_screen);
+    EXPECT_TRUE(params.request_audio);
+    EXPECT_TRUE(params.force_audio_on);
+  }
+}
 
 }  // namespace media_router

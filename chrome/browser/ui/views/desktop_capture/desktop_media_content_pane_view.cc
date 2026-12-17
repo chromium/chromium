@@ -58,7 +58,8 @@ DesktopMediaContentPaneView::DesktopMediaContentPaneView(
     std::unique_ptr<views::View> content_view,
     std::unique_ptr<ShareAudioView> share_audio_view,
     bool show_audio_recommendation,
-    AudioSharingToggleStyle style_audio_toggle) {
+    AudioSharingToggleStyle style_audio_toggle,
+    bool enable_audio_permission_warning) {
   float bottom_radius = 8;
   SetBackground(views::CreateRoundedRectBackground(ui::kColorSysSurface4,
                                                    /*top_radius=*/0,
@@ -72,6 +73,9 @@ DesktopMediaContentPaneView::DesktopMediaContentPaneView(
     SetPaintToLayer();
     layer()->SetRoundedCornerRadius(
         gfx::RoundedCornersF(0, 0, bottom_radius, bottom_radius));
+#if BUILDFLAG(IS_MAC)
+    MaybeCreateAudioWarningView(enable_audio_permission_warning);
+#endif  // BUILDFLAG(IS_MAC)
     return;
   }
 
@@ -88,11 +92,7 @@ DesktopMediaContentPaneView::DesktopMediaContentPaneView(
   }
 
 #if BUILDFLAG(IS_MAC)
-  audio_warning_view_ =
-      AddChildView(std::make_unique<AudioPermissionWarningView>(
-          base::BindRepeating(&DesktopMediaContentPaneView::CancelAudioSharing,
-                              base::Unretained(this))));
-  audio_warning_view_->SetVisible(false);
+  MaybeCreateAudioWarningView(enable_audio_permission_warning);
 #endif  // BUILDFLAG(IS_MAC)
 
   share_audio_view_ = AddChildView(std::move(share_audio_view));
@@ -137,12 +137,25 @@ DesktopMediaContentPaneView::GetAudioToggleButtonForTesting() const {
 }
 
 #if BUILDFLAG(IS_MAC)
+void DesktopMediaContentPaneView::MaybeCreateAudioWarningView(
+    bool enable_audio_permission_warning) {
+  if (!enable_audio_permission_warning) {
+    return;
+  }
+  audio_warning_view_ =
+      AddChildView(std::make_unique<AudioPermissionWarningView>(
+          base::BindRepeating(&DesktopMediaContentPaneView::CancelAudioSharing,
+                              base::Unretained(this))));
+  audio_warning_view_->SetVisible(false);
+}
+
 void DesktopMediaContentPaneView::SetAudioWarningVisible(bool visible) {
-  if (audio_warning_view_) {
-    audio_warning_view_->SetWarningVisible(visible);
-    if (!visible) {
-      share_audio_view_->RequestFocus();
-    }
+  if (!audio_warning_view_ || (visible && audio_warning_dismissed_)) {
+    return;
+  }
+  audio_warning_view_->SetWarningVisible(visible);
+  if (!visible && share_audio_view_) {
+    share_audio_view_->RequestFocus();
   }
 }
 
@@ -151,7 +164,11 @@ bool DesktopMediaContentPaneView::IsAudioWarningVisible() const {
 }
 
 void DesktopMediaContentPaneView::CancelAudioSharing() {
-  SetAudioSharingApprovedByUser(false);
+  if (share_audio_view_) {
+    SetAudioSharingApprovedByUser(false);
+  } else {
+    audio_warning_dismissed_ = true;
+  }
   SetAudioWarningVisible(false);
 }
 #endif  // BUILDFLAG(IS_MAC)

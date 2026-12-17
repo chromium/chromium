@@ -5,6 +5,7 @@
 #include "components/mirroring/service/audio_capturing_callback.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -46,21 +47,31 @@ TEST(AudioCapturingCallbackTest, DataCallbackCalled) {
 TEST(AudioCapturingCallbackTest, ErrorCallbackCalled) {
   base::test::TaskEnvironment task_environment;
 
-  bool error_callback_called = false;
-  auto error_callback =
-      base::BindOnce([](bool* called, std::string message) { *called = true; },
-                     &error_callback_called);
+  for (const auto expected_code :
+       {media::AudioCapturerSource::ErrorCode::kUnknown,
+        media::AudioCapturerSource::ErrorCode::kSystemPermissions}) {
+    std::optional<media::AudioCapturerSource::ErrorCode> received_code;
+    std::string received_message;
+    auto error_callback = base::BindOnce(
+        [](std::optional<media::AudioCapturerSource::ErrorCode>* out_code,
+           std::string* out_message, media::AudioCapturerSource::ErrorCode code,
+           std::string message) {
+          *out_code = code;
+          *out_message = std::move(message);
+        },
+        &received_code, &received_message);
 
-  mojo::Remote<mojom::SessionObserver> observer;
+    mojo::Remote<mojom::SessionObserver> observer;
 
-  AudioCapturingCallback callback(base::DoNothing(), std::move(error_callback),
-                                  observer);
+    AudioCapturingCallback callback(base::DoNothing(),
+                                    std::move(error_callback), observer);
 
-  media::AudioCapturerSource::CaptureCallback* capture_callback = &callback;
-  capture_callback->OnCaptureError(
-      media::AudioCapturerSource::ErrorCode::kUnknown, "test error");
+    media::AudioCapturerSource::CaptureCallback* capture_callback = &callback;
+    capture_callback->OnCaptureError(expected_code, "test error");
 
-  EXPECT_TRUE(error_callback_called);
+    EXPECT_EQ(received_code, expected_code);
+    EXPECT_NE(received_message.find("test error"), std::string::npos);
+  }
 }
 
 }  // namespace mirroring

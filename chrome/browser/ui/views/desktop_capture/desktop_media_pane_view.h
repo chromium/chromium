@@ -29,7 +29,8 @@ class DesktopMediaPaneView : public views::View {
                        std::unique_ptr<views::View> content_view,
                        std::unique_ptr<ShareAudioView> share_audio_view,
                        bool show_audio_recommendation,
-                       AudioSharingToggleStyle style_audio_toggle);
+                       AudioSharingToggleStyle style_audio_toggle,
+                       bool enable_audio_permission_warning);
   bool IsAudioRecommendationVisible() const;
   void SetAudioRecommendationVisible(bool visible);
 
@@ -60,6 +61,7 @@ class DesktopMediaPaneView : public views::View {
   void SimulatePermissionButtonClickForTesting();
   void SetAudioWarningVisible(bool visible);
   bool IsAudioWarningVisible() const;
+  void CancelAudioSharingForTesting();
 #endif
 
  private:

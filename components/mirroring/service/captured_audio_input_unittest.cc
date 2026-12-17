@@ -4,6 +4,8 @@
 
 #include "components/mirroring/service/captured_audio_input.h"
 
+#include <optional>
+#include <tuple>
 #include <utility>
 
 #include "base/functional/bind.h"
@@ -88,6 +90,26 @@ class CapturedAudioInputTest : public ::testing::Test {
          mojo::PlatformHandle(foreign_socket.Take())});
   }
 
+  void FailMockStreamCreation(
+      std::optional<media::mojom::InputStreamErrorCode> error_code,
+      mojo::PendingRemote<mojom::AudioStreamCreatorClient> client,
+      const media::AudioParameters& params,
+      uint32_t total_segments) {
+    mojo::PendingRemote<media::mojom::AudioInputStream> pending_stream;
+    std::ignore = pending_stream.InitWithNewPipeAndPassReceiver();
+    stream_client_.reset();
+    auto client_receiver = stream_client_.BindNewPipeAndPassReceiver();
+    if (error_code.has_value()) {
+      stream_client_->OnError(*error_code);
+    }
+    stream_client_.reset();
+    mojo::Remote<mojom::AudioStreamCreatorClient> audio_client(
+        std::move(client));
+    audio_client->StreamCreated(std::move(pending_stream),
+                                std::move(client_receiver),
+                                /*data_pipe=*/nullptr);
+  }
+
  protected:
   void CreateStream() {
     audio_input_ = std::make_unique<CapturedAudioInput>(
@@ -97,6 +119,24 @@ class CapturedAudioInputTest : public ::testing::Test {
     base::RunLoop run_loop;
     EXPECT_CALL(delegate_, StreamCreated())
         .WillOnce(InvokeWithoutArgs(&run_loop, &base::RunLoop::Quit));
+    audio_input_->CreateStream(&delegate_, media::AudioParameters(), false, 10);
+    run_loop.Run();
+  }
+
+  void FailStreamCreation(
+      std::optional<media::mojom::InputStreamErrorCode> error_code,
+      AudioSourceErrorCode expected_error) {
+    audio_input_ = std::make_unique<CapturedAudioInput>(
+        base::BindRepeating(&CapturedAudioInputTest::FailMockStreamCreation,
+                            base::Unretained(this), error_code),
+        observer_);
+    base::RunLoop run_loop;
+    EXPECT_CALL(delegate_, StreamCreated()).Times(0);
+    EXPECT_CALL(delegate_, OnError(expected_error))
+        .WillOnce(InvokeWithoutArgs(&run_loop, &base::RunLoop::Quit));
+    if (expected_error != AudioSourceErrorCode::kUnknown) {
+      EXPECT_CALL(delegate_, OnError(AudioSourceErrorCode::kUnknown)).Times(0);
+    }
     audio_input_->CreateStream(&delegate_, media::AudioParameters(), false, 10);
     run_loop.Run();
   }
@@ -199,6 +239,19 @@ TEST_F(CapturedAudioInputTest, SetVolume) {
 TEST_F(CapturedAudioInputTest, Record) {
   CreateStream();
   Record();
+  CloseStream();
+}
+
+TEST_F(CapturedAudioInputTest,
+       StreamCreatedWithNullDataPipePreservesQueuedPermissionsError) {
+  FailStreamCreation(media::mojom::InputStreamErrorCode::kSystemPermissions,
+                     AudioSourceErrorCode::kSystemPermissions);
+  CloseStream();
+}
+
+TEST_F(CapturedAudioInputTest,
+       StreamCreatedWithNullDataPipeReportsUnknownOnDisconnect) {
+  FailStreamCreation(std::nullopt, AudioSourceErrorCode::kUnknown);
   CloseStream();
 }
 

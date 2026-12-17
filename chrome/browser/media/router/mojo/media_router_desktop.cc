@@ -105,8 +105,11 @@ DesktopMediaPickerController::Params MakeDesktopPickerParams(
   params.app_name = l10n_util::GetStringUTF16(IDS_SHORT_PRODUCT_NAME);
   params.target_name = params.app_name;
   params.select_only_screen = true;
+  // Cast desktop mirroring always captures system audio when supported by
+  // the platform, so do not show an audio-sharing toggle in the screen
+  // picker.
   params.request_audio = true;
-  params.force_audio_checkboxes_to_default_checked = true;
+  params.force_audio_on = true;
   params.includable_web_contents_filter =
       base::BindRepeating([](content::WebContents* wc) { return true; });
 

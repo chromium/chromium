@@ -861,6 +861,27 @@ void OpenscreenSessionHost::ReportAndLogError(SessionError error,
   StopSession();
 }
 
+void OpenscreenSessionHost::OnAudioCaptureError(
+    media::AudioCapturerSource::ErrorCode code,
+    std::string message) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (code == media::AudioCapturerSource::ErrorCode::kSystemPermissions &&
+      session_params_.type == SessionType::AUDIO_AND_VIDEO &&
+      state_ == State::kMirroring) {
+    logger_.LogError(SessionError::AUDIO_CAPTURE_ERROR,
+                     base::StrCat({"Audio capture permission denied; "
+                                   "renegotiating as video-only. ",
+                                   message}));
+    session_params_.type = SessionType::VIDEO_ONLY;
+    StopStreaming();
+    if (pending_offer_mode_ == PendingOfferMode::kNone) {
+      NegotiateMirroring();
+    }
+    return;
+  }
+  ReportAndLogError(SessionError::AUDIO_CAPTURE_ERROR, std::move(message));
+}
+
 void OpenscreenSessionHost::StopStreaming() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   logger_.LogInfo(
@@ -912,6 +933,7 @@ void OpenscreenSessionHost::StopSession() {
   session_.reset();
 
   weak_factory_.InvalidateWeakPtrs();
+  audio_capture_weak_factory_.InvalidateWeakPtrs();
 
   if (observer_) {
     observer_->DidStop();
@@ -1474,9 +1496,8 @@ void OpenscreenSessionHost::StartCapturingAudio() {
   audio_capturing_callback_ = std::make_unique<AudioCapturingCallback>(
       std::move(encode_callback),
       base::BindPostTaskToCurrentDefault(
-          base::BindOnce(&OpenscreenSessionHost::ReportAndLogError,
-                         audio_capture_weak_factory_.GetWeakPtr(),
-                         SessionError::AUDIO_CAPTURE_ERROR)),
+          base::BindOnce(&OpenscreenSessionHost::OnAudioCaptureError,
+                         audio_capture_weak_factory_.GetWeakPtr())),
       observer_);
 
   audio_input_device_ = base::MakeRefCounted<media::AudioInputDevice>(

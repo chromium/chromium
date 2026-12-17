@@ -57,9 +57,9 @@ void AudioCapturingCallback::OnCaptureError(
     const std::string& message) {
   if (error_callback_) {
     std::move(error_callback_)
-        .Run(base::StrCat({"AudioCaptureError occurred, code: ",
-                           base::NumberToString(static_cast<int>(code)),
-                           ", message: ", message}));
+        .Run(code, base::StrCat({"AudioCaptureError occurred, code: ",
+                                 base::NumberToString(static_cast<int>(code)),
+                                 ", message: ", message}));
   }
 }
 

@@ -23,7 +23,8 @@ class DesktopMediaPaneViewTest : public ::testing::Test {
           std::make_unique<views::View>(),
           nullptr,
           /*show_audio_recommendation=*/false,
-          AudioSharingToggleStyle::kDefault);
+          AudioSharingToggleStyle::kDefault,
+          /*enable_audio_permission_warning=*/false);
 };
 
 TEST_F(DesktopMediaPaneViewTest, TestDefaultState) {

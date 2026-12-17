@@ -16,12 +16,14 @@ import "services/viz/public/mojom/gpu.mojom";
 
 // This interface is used by ResourceProvider to notify that an audio input
 // stream is created as requested. The lifetime of the stream is limited by the
-// lifetime of this client.
+// lifetime of this client. When stream creation fails in the Audio Service,
+// `data_pipe` is null while `client_receiver` is still passed so any queued
+// `AudioInputStreamClient::OnError` reason is delivered.
 interface AudioStreamCreatorClient {
   StreamCreated(
       pending_remote<media.mojom.AudioInputStream> stream,
       pending_receiver<media.mojom.AudioInputStreamClient> client_receiver,
-      media.mojom.ReadWriteAudioDataPipe data_pipe);
+      media.mojom.ReadWriteAudioDataPipe? data_pipe);
 };
 
 // This interface is used by the Mirroring Service to ask the browser to provide

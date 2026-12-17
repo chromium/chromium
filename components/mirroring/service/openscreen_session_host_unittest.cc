@@ -6,8 +6,10 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -17,6 +19,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
@@ -40,6 +43,8 @@
 #include "media/cast/test/openscreen_test_helpers.h"
 #include "media/cast/test/utility/default_config.h"
 #include "media/media_buildflags.h"
+#include "media/mojo/mojom/audio_data_pipe.mojom.h"
+#include "media/mojo/mojom/audio_input_stream.mojom.h"
 #include "media/video/video_decode_accelerator.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
@@ -310,7 +315,26 @@ class OpenscreenSessionHostTest : public mojom::ResourceProvider,
       mojo::PendingRemote<mojom::AudioStreamCreatorClient> client,
       const media::AudioParameters& params,
       uint32_t total_segments) override {
+    audio_stream_creator_client_ = std::move(client);
     OnCreateAudioStream();
+  }
+
+  void FailAudioStreamCreation(
+      std::optional<media::mojom::InputStreamErrorCode> error_code) {
+    ASSERT_TRUE(audio_stream_creator_client_);
+    mojo::PendingRemote<media::mojom::AudioInputStream> stream_remote;
+    std::ignore = stream_remote.InitWithNewPipeAndPassReceiver();
+    mojo::Remote<media::mojom::AudioInputStreamClient> client_remote;
+    mojo::PendingReceiver<media::mojom::AudioInputStreamClient>
+        client_receiver = client_remote.BindNewPipeAndPassReceiver();
+    if (error_code.has_value()) {
+      client_remote->OnError(*error_code);
+    }
+    client_remote.reset();
+    mojo::Remote<mojom::AudioStreamCreatorClient>(
+        std::move(audio_stream_creator_client_))
+        ->StreamCreated(std::move(stream_remote), std::move(client_receiver),
+                        /*data_pipe=*/nullptr);
   }
 
   void ConnectToRemotingSource(
@@ -912,6 +936,18 @@ class OpenscreenSessionHostTest : public mojom::ResourceProvider,
     session_host_->UpdateBandwidthEstimate(bandwidth_estimate);
   }
 
+  void PostAudioCaptureErrorForTesting(
+      media::AudioCapturerSource::ErrorCode code,
+      const std::string& message) {
+    static_cast<media::AudioCapturerSource::CaptureCallback*>(
+        session_host_->audio_capturing_callback_.get())
+        ->OnCaptureError(code, message);
+  }
+
+  void FlushSessionObserverForTesting() {
+    session_observer_receiver_.FlushForTesting();
+  }
+
   void InsertVideoFrame(scoped_refptr<media::VideoFrame> video_frame) {
     session_host_->InsertVideoFrame(std::move(video_frame));
   }
@@ -1007,6 +1043,8 @@ class OpenscreenSessionHostTest : public mojom::ResourceProvider,
   bool force_letterboxing_{false};
 
   base::OnceClosure session_host_deletion_cb_;
+  mojo::PendingRemote<mojom::AudioStreamCreatorClient>
+      audio_stream_creator_client_;
   std::unique_ptr<MockSocketFactory> socket_factory_;
   std::unique_ptr<openscreen::cast::Answer> answer_;
   bool confirm_dscp_in_answer_ = false;
@@ -2614,6 +2652,125 @@ TEST_F(OpenscreenSessionHostHardwareH264AndVp860FpsTest,
   fallback_capture_loop.Run();
   EXPECT_EQ(video_host_->GetVideoCaptureParams().requested_format.frame_rate,
             60.0f);
+  StopSession();
+}
+
+TEST_F(OpenscreenSessionHostTest, FallsBackToVideoOnlyOnAudioPermissionsError) {
+  CreateSession(SessionType::AUDIO_AND_VIDEO);
+  StartSession();
+
+  base::RunLoop offer_loop;
+  EXPECT_CALL(*this, OnError(_)).Times(0);
+  EXPECT_CALL(*this, DidStop()).Times(0);
+  // Both CapturedAudioInput and OpenscreenSessionHost log error messages.
+  EXPECT_CALL(*this, LogErrorMessage(_)).Times(2);
+  EXPECT_CALL(*this, OnOutboundMessage(SenderMessage::Type::kOffer))
+      .WillOnce(InvokeWithoutArgs(&offer_loop, &base::RunLoop::Quit));
+  EXPECT_CALL(*this, OnRemotingStateChanged(false));
+  EXPECT_CALL(*video_host_, OnPaused());
+  FailAudioStreamCreation(
+      media::mojom::InputStreamErrorCode::kSystemPermissions);
+  offer_loop.Run();
+  video_host_->FlushForTesting();
+  FlushSessionObserverForTesting();
+  Mock::VerifyAndClearExpectations(this);
+  Mock::VerifyAndClearExpectations(video_host_.get());
+
+  ASSERT_EQ(last_sent_offer().type, SenderMessage::Type::kOffer);
+  const auto& fallback_offer = std::get<Offer>(last_sent_offer().body);
+  EXPECT_TRUE(fallback_offer.audio_streams.empty());
+  EXPECT_FALSE(fallback_offer.video_streams.empty());
+
+  base::RunLoop resume_loop;
+  EXPECT_CALL(*this, OnCreateAudioStream()).Times(0);
+  EXPECT_CALL(*video_host_, OnResumed())
+      .WillOnce(InvokeWithoutArgs(&resume_loop, &base::RunLoop::Quit));
+  GenerateAndReplyWithAnswer();
+  resume_loop.Run();
+  FlushSessionObserverForTesting();
+  Mock::VerifyAndClearExpectations(this);
+  Mock::VerifyAndClearExpectations(video_host_.get());
+
+  StopSession();
+}
+
+TEST_F(OpenscreenSessionHostTest,
+       StopsAudioOnlySessionOnAudioPermissionsError) {
+  CreateSession(SessionType::AUDIO_ONLY);
+  StartSession();
+
+  base::RunLoop stop_loop;
+  EXPECT_CALL(*this, OnError(SessionError::AUDIO_CAPTURE_ERROR));
+  EXPECT_CALL(*this, DidStop())
+      .WillOnce(InvokeWithoutArgs(&stop_loop, &base::RunLoop::Quit));
+  // Both CapturedAudioInput and OpenscreenSessionHost log error messages.
+  EXPECT_CALL(*this, LogErrorMessage(_)).Times(2);
+  EXPECT_CALL(*this, OnOutboundMessage(SenderMessage::Type::kOffer)).Times(0);
+  FailAudioStreamCreation(
+      media::mojom::InputStreamErrorCode::kSystemPermissions);
+  stop_loop.Run();
+  Mock::VerifyAndClearExpectations(this);
+}
+
+TEST_F(OpenscreenSessionHostTest,
+       StopsSessionOnNonPermissionAudioCaptureError) {
+  CreateSession(SessionType::AUDIO_AND_VIDEO);
+  StartSession();
+
+  base::RunLoop stop_loop;
+  EXPECT_CALL(*this, OnError(SessionError::AUDIO_CAPTURE_ERROR));
+  EXPECT_CALL(*this, DidStop())
+      .WillOnce(InvokeWithoutArgs(&stop_loop, &base::RunLoop::Quit));
+  // Both CapturedAudioInput and OpenscreenSessionHost log error messages.
+  EXPECT_CALL(*this, LogErrorMessage(_)).Times(2);
+  EXPECT_CALL(*this, OnOutboundMessage(SenderMessage::Type::kOffer)).Times(0);
+  FailAudioStreamCreation(media::mojom::InputStreamErrorCode::kUnknown);
+  stop_loop.Run();
+  Mock::VerifyAndClearExpectations(this);
+}
+
+TEST_F(OpenscreenSessionHostTest,
+       IgnoresQueuedAudioCaptureErrorAfterSwitchingToRemoting) {
+  CreateSession(SessionType::AUDIO_AND_VIDEO);
+  StartSession();
+  SendRemotingCapabilities();
+  StartRemoting();
+
+  openscreen::cast::SessionConfig config(
+      1, 2, 48000, 2, std::chrono::milliseconds(400), {}, {});
+  openscreen::cast::SenderSession::ConfiguredSenders senders;
+  senders.audio_sender = std::make_unique<MockSender>(config);
+  senders.audio_config.codec = openscreen::cast::AudioCodec::kOpus;
+  senders.video_sender = std::make_unique<MockSender>(config);
+  senders.video_config.codec = openscreen::cast::VideoCodec::kVp8;
+
+  base::RunLoop started_loop;
+  EXPECT_CALL(*this, OnError(_)).Times(0);
+  EXPECT_CALL(*this, DidStop()).Times(0);
+  EXPECT_CALL(*this, OnOutboundMessage(_)).Times(0);
+  EXPECT_CALL(*this, LogErrorMessage(_)).Times(0);
+  EXPECT_CALL(remoting_source_, OnStarted())
+      .WillOnce(InvokeWithoutArgs(&started_loop, &base::RunLoop::Quit));
+
+  // Queue an async audio capture error before transitioning to remoting stops
+  // audio capture and invalidates the audio capture weak pointer factory.
+  PostAudioCaptureErrorForTesting(
+      media::AudioCapturerSource::ErrorCode::kSystemPermissions,
+      "permission denied");
+  session_host_->OnNegotiated(
+      nullptr, std::move(senders),
+      openscreen::cast::capture_recommendations::Recommendations{});
+  started_loop.Run();
+
+  // Flush the sequence and observer pipe to verify the queued task was dropped.
+  base::RunLoop flush_loop;
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, flush_loop.QuitClosure());
+  flush_loop.Run();
+  FlushSessionObserverForTesting();
+  Mock::VerifyAndClearExpectations(this);
+  Mock::VerifyAndClearExpectations(&remoting_source_);
+
   StopSession();
 }
 

@@ -33,7 +33,9 @@ class COMPONENT_EXPORT(MIRRORING_SERVICE) AudioCapturingCallback final
 
   // NOTE: the caller is expected to take ownership of the error message, since
   // we cannot otherwise make any guarantees about its lifetime.
-  using ErrorCallback = base::OnceCallback<void(std::string)>;
+  using ErrorCallback =
+      base::OnceCallback<void(media::AudioCapturerSource::ErrorCode,
+                              std::string)>;
 
   AudioCapturingCallback(AudioDataCallback audio_data_callback,
                          ErrorCallback error_callback,
