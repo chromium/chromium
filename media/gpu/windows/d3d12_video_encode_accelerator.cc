@@ -28,6 +28,9 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "base/win/scoped_handle.h"
+#include "gpu/command_buffer/common/scheduling_priority.h"
+#include "gpu/command_buffer/common/sync_token.h"
+#include "gpu/command_buffer/service/scheduler.h"
 #include "gpu/command_buffer/service/shared_context_state.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_manager.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_representation.h"
@@ -160,9 +163,8 @@ class VideoEncodeDelegateFactory
   const gpu::GpuDriverBugWorkarounds gpu_workarounds_;
 };
 
-void GenerateResourceOnSynTokenReleased(
+void GenerateResourceOnSyncTokenReleased(
     scoped_refptr<VideoFrame> frame,
-    Microsoft::WRL::ComPtr<ID3D11Device> d3d11_device,
     D3D11FenceAndValue fence_and_value,
     scoped_refptr<CommandBufferHelper> command_buffer_helper,
     FrameAvailableCB frame_available_cb) {
@@ -175,6 +177,11 @@ void GenerateResourceOnSynTokenReleased(
                                     "Failed to get shared context state");
   }
   auto shared_context_state = shared_image_stub->shared_context_state();
+  Microsoft::WRL::ComPtr<ID3D11Device> d3d11_device =
+      shared_context_state->GetD3D11Device();
+  if (!d3d11_device) {
+    RETURN_ON_FAILURE_WITH_CALLBACK(E_FAIL, "Failed to get D3D11 device");
+  }
   if (!shared_context_state->MakeCurrent(nullptr, /*needs_gl=*/true)) {
     RETURN_ON_FAILURE_WITH_CALLBACK(E_FAIL, "Failed to make context current");
   }
@@ -326,25 +333,12 @@ void D3D12GenerateResourceFromSharedImageVideoFrame(
     scoped_refptr<VideoFrame> frame,
     D3D11FenceAndValue fence_and_value,
     scoped_refptr<CommandBufferHelper> command_buffer_helper,
+    gpu::Scheduler* gpu_scheduler,
+    gpu::SequenceId wait_sequence_id,
     FrameAvailableCB frame_available_cb) {
+  CHECK(gpu_scheduler);
+  CHECK(!wait_sequence_id.is_null());
   if (!frame->HasSharedImage()) {
-    std::move(frame_available_cb)
-        .Run(std::move(frame), base::win::ScopedHandle(),
-             Microsoft::WRL::ComPtr<SharedImageReadLock>(), 0, E_FAIL);
-    return;
-  }
-
-  auto* shared_image_stub = command_buffer_helper->GetSharedImageStub();
-  if (!shared_image_stub || !shared_image_stub->shared_context_state()) {
-    std::move(frame_available_cb)
-        .Run(std::move(frame), base::win::ScopedHandle(),
-             Microsoft::WRL::ComPtr<SharedImageReadLock>(), 0, E_FAIL);
-    return;
-  }
-
-  Microsoft::WRL::ComPtr<ID3D11Device> d3d11_device =
-      shared_image_stub->shared_context_state()->GetD3D11Device();
-  if (!d3d11_device) {
     std::move(frame_available_cb)
         .Run(std::move(frame), base::win::ScopedHandle(),
              Microsoft::WRL::ComPtr<SharedImageReadLock>(), 0, E_FAIL);
@@ -354,11 +348,13 @@ void D3D12GenerateResourceFromSharedImageVideoFrame(
   std::vector<gpu::SyncToken> acquire_sync_tokens =
       frame->shared_image()->GetSyncTokensForVideoFrame(
           frame->acquire_sync_token());
-  command_buffer_helper->WaitForSyncTokens(
-      std::move(acquire_sync_tokens),
-      base::BindOnce(&GenerateResourceOnSynTokenReleased, std::move(frame),
-                     d3d11_device, fence_and_value, command_buffer_helper,
-                     std::move(frame_available_cb)));
+  gpu_scheduler->ScheduleTask(gpu::Scheduler::Task(
+      wait_sequence_id,
+      base::BindOnce(&GenerateResourceOnSyncTokenReleased, std::move(frame),
+                     std::move(fence_and_value),
+                     std::move(command_buffer_helper),
+                     std::move(frame_available_cb)),
+      std::move(acquire_sync_tokens)));
 }
 
 bool ProfileMatchesConfig(
@@ -485,11 +481,13 @@ GetCommandBufferHelperOnGpuThread(
 
 D3D12VideoEncodeAccelerator::D3D12VideoEncodeAccelerator(
     Microsoft::WRL::ComPtr<ID3D12Device> device,
-    const gpu::GpuDriverBugWorkarounds& gpu_workarounds)
+    const gpu::GpuDriverBugWorkarounds& gpu_workarounds,
+    gpu::Scheduler* gpu_scheduler)
     : device_(std::move(device)),
       child_task_runner_(base::SequencedTaskRunner::GetCurrentDefault()),
       encoder_task_runner_(base::ThreadPool::CreateSingleThreadTaskRunner(
           {base::MayBlock(), base::TaskPriority::USER_VISIBLE})),
+      gpu_scheduler_(gpu_scheduler),
       encoder_factory_(
           std::make_unique<VideoEncodeDelegateFactory>(gpu_workarounds)),
       use_persistent_upload_buffer_map_(
@@ -529,6 +527,11 @@ D3D12VideoEncodeAccelerator::D3D12VideoEncodeAccelerator(
 D3D12VideoEncodeAccelerator::~D3D12VideoEncodeAccelerator() {
   VLOGF(2);
   DCHECK_CALLED_ON_VALID_SEQUENCE(encoder_sequence_checker_);
+
+  if (!wait_sequence_id_.is_null()) {
+    gpu_scheduler_->DestroySequence(wait_sequence_id_);
+    wait_sequence_id_ = gpu::SequenceId();
+  }
 
   // Wait for any in-flight copy to complete before the members are destroyed,
   // so that the resources backing the copy (e.g. `upload_buffer_`,
@@ -1223,17 +1226,7 @@ void D3D12VideoEncodeAccelerator::EncodeTask(
     if (acquired_command_buffer_) {
       // If we don't have a command buffer yet, we will resolve the shared image
       // later when the command buffer is available.
-      gpu_task_runner_->PostTask(
-          FROM_HERE,
-          base::BindOnce(
-              &D3D12GenerateResourceFromSharedImageVideoFrame, frame,
-              source_texture_fence_->GetD3D11FenceAndIncrementValue(),
-              command_buffer_helper_,
-              base::BindPostTask(
-                  encoder_task_runner_,
-                  base::BindOnce(
-                      &D3D12VideoEncodeAccelerator::OnSharedImageResolved,
-                      encoder_weak_this_))));
+      ResolveSharedImageFrame(std::move(frame));
     }
     return;
   } else {
@@ -1531,6 +1524,25 @@ void D3D12VideoEncodeAccelerator::OnSharedImageResolved(
   TryEncodeFrames();
 }
 
+void D3D12VideoEncodeAccelerator::ResolveSharedImageFrame(
+    scoped_refptr<VideoFrame> frame) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(encoder_sequence_checker_);
+  CHECK(gpu_scheduler_);
+  CHECK(gpu_task_runner_);
+  if (wait_sequence_id_.is_null()) {
+    wait_sequence_id_ = gpu_scheduler_->CreateSequence(
+        gpu::SchedulingPriority::kNormal, gpu_task_runner_);
+  }
+
+  D3D12GenerateResourceFromSharedImageVideoFrame(
+      std::move(frame), source_texture_fence_->GetD3D11FenceAndIncrementValue(),
+      command_buffer_helper_, gpu_scheduler_, wait_sequence_id_,
+      base::BindPostTask(
+          encoder_task_runner_,
+          base::BindOnce(&D3D12VideoEncodeAccelerator::OnSharedImageResolved,
+                         encoder_weak_this_)));
+}
+
 void D3D12VideoEncodeAccelerator::ResolveQueuedSharedImages() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(encoder_sequence_checker_);
 
@@ -1538,18 +1550,7 @@ void D3D12VideoEncodeAccelerator::ResolveQueuedSharedImages() {
     if (ShouldResolveSharedImage(*input_frame.frame) &&
         !input_frame.resolve_shared_image_requested) {
       input_frame.resolve_shared_image_requested = true;
-      gpu_task_runner_->PostTask(
-          FROM_HERE,
-          base::BindOnce(
-              &D3D12GenerateResourceFromSharedImageVideoFrame,
-              input_frame.frame,
-              source_texture_fence_->GetD3D11FenceAndIncrementValue(),
-              command_buffer_helper_,
-              base::BindPostTask(
-                  encoder_task_runner_,
-                  base::BindOnce(
-                      &D3D12VideoEncodeAccelerator::OnSharedImageResolved,
-                      encoder_weak_this_))));
+      ResolveSharedImageFrame(input_frame.frame);
     }
   }
 }

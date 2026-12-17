@@ -147,7 +147,7 @@ std::unique_ptr<VideoEncodeAccelerator> CreateD3D12VEA(
     const gpu::GpuPreferences&,
     const gpu::GpuDriverBugWorkarounds& gpu_workarounds,
     const gpu::GPUInfo::GPUDevice& gpu_device,
-    gpu::Scheduler*) {
+    gpu::Scheduler* gpu_scheduler) {
   if (gpu_workarounds.disable_d3d12_video_encoder) {
     return nullptr;
   }
@@ -168,8 +168,8 @@ std::unique_ptr<VideoEncodeAccelerator> CreateD3D12VEA(
     return nullptr;
   }
   return base::WrapUnique<VideoEncodeAccelerator>(
-      new D3D12VideoEncodeAccelerator(std::move(d3d12_device),
-                                      gpu_workarounds));
+      new D3D12VideoEncodeAccelerator(std::move(d3d12_device), gpu_workarounds,
+                                      gpu_scheduler));
 }
 #endif
 

@@ -20,7 +20,9 @@
 #include "base/containers/circular_deque.h"
 #include "base/containers/lru_cache.h"
 #include "base/containers/queue.h"
+#include "base/memory/raw_ptr.h"
 #include "base/sequence_checker.h"
+#include "gpu/command_buffer/service/sequence_id.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_representation.h"
 #include "gpu/config/gpu_driver_bug_workarounds.h"
 #include "gpu/ipc/service/command_buffer_stub.h"
@@ -35,6 +37,10 @@
 #include "media/gpu/windows/d3d12_video_encode_delegate.h"
 #include "media/gpu/windows/packed_yuv_utils.h"
 #include "media/video/video_encode_accelerator.h"
+
+namespace gpu {
+class Scheduler;
+}  // namespace gpu
 
 namespace media {
 
@@ -86,7 +92,8 @@ class MEDIA_GPU_EXPORT D3D12VideoEncodeAccelerator
       base::RepeatingCallback<gpu::CommandBufferStub*()>;
   explicit D3D12VideoEncodeAccelerator(
       Microsoft::WRL::ComPtr<ID3D12Device> device,
-      const gpu::GpuDriverBugWorkarounds& gpu_workarounds);
+      const gpu::GpuDriverBugWorkarounds& gpu_workarounds,
+      gpu::Scheduler* gpu_scheduler = nullptr);
   ~D3D12VideoEncodeAccelerator() override;
 
   void SetEncoderFactoryForTesting(
@@ -181,6 +188,8 @@ class MEDIA_GPU_EXPORT D3D12VideoEncodeAccelerator
 
   void TryEncodeFrames();
 
+  void ResolveSharedImageFrame(scoped_refptr<VideoFrame> frame);
+
   void ResolveQueuedSharedImages();
 
   void DestroyTask();
@@ -222,6 +231,9 @@ class MEDIA_GPU_EXPORT D3D12VideoEncodeAccelerator
 
   // Helper for accessing shared textures.
   scoped_refptr<CommandBufferHelper> command_buffer_helper_
+      GUARDED_BY_CONTEXT(encoder_sequence_checker_);
+  const raw_ptr<gpu::Scheduler> gpu_scheduler_;
+  gpu::SequenceId wait_sequence_id_
       GUARDED_BY_CONTEXT(encoder_sequence_checker_);
 
   VideoEncoderInfo encoder_info_;
