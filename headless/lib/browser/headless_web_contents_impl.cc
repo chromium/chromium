@@ -46,6 +46,8 @@
 #include "headless/lib/browser/headless_browser_impl.h"
 #include "headless/lib/browser/headless_browser_main_parts.h"
 #include "headless/lib/browser/headless_platform_delegate.h"
+#include "headless/lib/browser/headless_window.h"
+#include "headless/lib/browser/headless_window_tree_host.h"
 #include "headless/public/switches.h"
 #include "printing/buildflags/buildflags.h"
 #include "third_party/blink/public/common/peerconnection/webrtc_ip_handling_policy.h"
@@ -124,6 +126,9 @@ class HeadlessWebContentsImpl::Delegate : public content::WebContentsDelegate {
   }
 
   void ActivateContents(content::WebContents* contents) override {
+    if (contents->IsNeverComposited()) {
+      return;
+    }
     contents->GetPrimaryMainFrame()->GetRenderViewHost()->GetWidget()->Focus();
     contents->Focus();
   }
@@ -202,7 +207,9 @@ class HeadlessWebContentsImpl::Delegate : public content::WebContentsDelegate {
         }
         HeadlessWebContents::CreateParams create_params(
             headless_web_contents_->browser_context());
-        create_params.window_bounds = source->GetContainerBounds();
+        if (!source->IsNeverComposited()) {
+          create_params.window_bounds = source->GetContainerBounds();
+        }
         create_params.source_site_instance = params.source_site_instance;
         // Disable the initial about:blank navigation and the creation of a
         // temporary RenderFrameHost. We will navigate below anyway.
@@ -393,19 +400,23 @@ class HeadlessWebContentsImpl::PendingFrame final
 // static
 std::unique_ptr<HeadlessWebContentsImpl> HeadlessWebContentsImpl::Create(
     const HeadlessWebContents::CreateParams& params) {
+  CHECK(!(params.is_never_composited && params.enable_begin_frame_control));
   content::WebContents::CreateParams create_params(
       HeadlessBrowserContextImpl::From(params.browser_context));
   if (params.source_site_instance) {
     create_params.site_instance = params.source_site_instance;
   }
+  create_params.is_never_composited = params.is_never_composited;
   auto headless_web_contents = base::WrapUnique(
       new HeadlessWebContentsImpl(content::WebContents::Create(create_params)));
 
-  headless_web_contents->begin_frame_control_enabled_ =
-      params.enable_begin_frame_control ||
-      headless_web_contents->browser()->options()->enable_begin_frame_control;
-  headless_web_contents->InitializeWindow(params.window_bounds,
-                                          params.window_state);
+  if (!params.is_never_composited) {
+    headless_web_contents->begin_frame_control_enabled_ =
+        params.enable_begin_frame_control ||
+        headless_web_contents->browser()->options()->enable_begin_frame_control;
+    headless_web_contents->InitializeWindow(params.window_bounds,
+                                            params.window_state);
+  }
   if (params.initial_url.has_value() &&
       !headless_web_contents->OpenURL(*params.initial_url)) {
     return nullptr;
@@ -419,6 +430,7 @@ HeadlessWebContentsImpl::CreateForChildContents(
     HeadlessWebContentsImpl* parent,
     std::unique_ptr<content::WebContents> child_contents,
     bool is_always_on_top_popup) {
+  CHECK(!child_contents->IsNeverComposited());
   auto child =
       base::WrapUnique(new HeadlessWebContentsImpl(std::move(child_contents)));
   child->web_contents_delegate_->set_is_always_on_top_popup(
@@ -426,7 +438,9 @@ HeadlessWebContentsImpl::CreateForChildContents(
 
   // Child contents have their own root window and inherit the BeginFrameControl
   // setting.
-  child->begin_frame_control_enabled_ = parent->begin_frame_control_enabled_;
+  child->begin_frame_control_enabled_ =
+      parent->begin_frame_control_enabled_ ||
+      child->browser()->options()->enable_begin_frame_control;
   child->InitializeWindow(child->web_contents_->GetContainerBounds(),
                           HeadlessWindowState::kNormal);
   return child;
@@ -445,29 +459,39 @@ void HeadlessWebContentsImpl::InitializeWindow(
 }
 
 void HeadlessWebContentsImpl::SetVisible(bool visible) {
-  headless_window_->SetVisible(visible);
+  if (headless_window_) {
+    headless_window_->SetVisible(visible);
+  }
 }
 
 void HeadlessWebContentsImpl::SetWindowState(HeadlessWindowState window_state) {
-  headless_window_->SetWindowState(window_state);
+  if (headless_window_) {
+    headless_window_->SetWindowState(window_state);
+  }
 }
 
 HeadlessWindowState HeadlessWebContentsImpl::GetWindowState() const {
-  return headless_window_->window_state();
+  return headless_window_ ? headless_window_->window_state()
+                          : HeadlessWindowState::kNormal;
 }
 
 void HeadlessWebContentsImpl::SetBounds(const gfx::Rect& bounds) {
-  headless_window_->SetBounds(bounds);
+  if (headless_window_) {
+    headless_window_->SetBounds(bounds);
+  }
 }
 
 HeadlessWebContentsImpl::HeadlessWebContentsImpl(
     std::unique_ptr<content::WebContents> web_contents)
-    : web_contents_delegate_(new HeadlessWebContentsImpl::Delegate(this)),
-      headless_window_(std::make_unique<HeadlessWindow>(this)),
+    : web_contents_delegate_(
+          std::make_unique<HeadlessWebContentsImpl::Delegate>(this)),
       web_contents_(std::move(web_contents)) {
+  if (!web_contents_->IsNeverComposited()) {
+    headless_window_ = std::make_unique<HeadlessWindow>(this);
 #if BUILDFLAG(ENABLE_PRINTING)
-  HeadlessPrintManager::CreateForWebContents(web_contents_.get());
+    HeadlessPrintManager::CreateForWebContents(web_contents_.get());
 #endif
+  }
   UpdatePrefsFromSystemSettings(web_contents_->GetMutableRendererPrefs());
   web_contents_->GetMutableRendererPrefs()->accept_languages =
       browser_context()->options()->accept_language();
@@ -485,10 +509,12 @@ HeadlessWebContentsImpl::HeadlessWebContentsImpl(
 }
 
 HeadlessWebContentsImpl::~HeadlessWebContentsImpl() {
-  // Defer destruction of WindowTreeHost, as it does sync mojo calls
-  // in the destructor of ui::Compositor.
-  base::SequencedTaskRunner::GetCurrentDefault()->DeleteSoon(
-      FROM_HERE, std::move(window_tree_host_));
+  // Defer destruction of `WindowTreeHost`, as it does sync mojo calls
+  // in the destructor of `ui::Compositor`.
+  if (window_tree_host_) {
+    base::SequencedTaskRunner::GetCurrentDefault()->DeleteSoon(
+        FROM_HERE, std::move(window_tree_host_));
+  }
 }
 
 bool HeadlessWebContentsImpl::OpenURL(const GURL& url) {
@@ -520,6 +546,11 @@ HeadlessBrowserImpl* HeadlessWebContentsImpl::browser() const {
 
 HeadlessBrowserContextImpl* HeadlessWebContentsImpl::browser_context() const {
   return HeadlessBrowserContextImpl::From(web_contents()->GetBrowserContext());
+}
+
+void HeadlessWebContentsImpl::set_window_tree_host(
+    std::unique_ptr<HeadlessWindowTreeHost> host) {
+  window_tree_host_ = std::move(host);
 }
 
 void HeadlessWebContentsImpl::BeginFrame(

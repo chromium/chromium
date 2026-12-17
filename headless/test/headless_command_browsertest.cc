@@ -12,6 +12,7 @@
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
+#include "base/process/process.h"
 #include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/to_string.h"
@@ -23,10 +24,15 @@
 #include "components/headless/command_handler/headless_command_switches.h"
 #include "components/headless/test/bitmap_utils.h"
 #include "components/headless/test/capture_std_stream.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_process_host.h"
+#include "content/public/browser/visibility.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/test/browser_test.h"
 #include "headless/lib/browser/headless_browser_context_impl.h"
 #include "headless/lib/browser/headless_browser_impl.h"
+#include "headless/lib/browser/headless_command_web_contents.h"
 #include "headless/lib/browser/headless_web_contents_impl.h"
 #include "headless/public/headless_browser.h"
 #include "headless/public/headless_browser_context.h"
@@ -41,6 +47,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
+#include "ui/accessibility/ax_mode.h"
 #include "ui/display/display_switches.h"
 #include "ui/gfx/codec/png_codec.h"
 #include "ui/gfx/geometry/point.h"
@@ -77,8 +84,8 @@ class HeadlessCommandBrowserTest : public HeadlessBrowserTest,
 
     browser()->SetDefaultBrowserContext(browser_context);
 
-    HeadlessWebContents* web_contents = browser_context->CreateWebContents(
-        HeadlessCommandHandler::GetHandlerUrl());
+    HeadlessWebContents* web_contents =
+        CreateCommandHandlerWebContents(*browser_context);
     ASSERT_TRUE(web_contents);
 
     content::WebContents* content_web_contents =
@@ -780,6 +787,49 @@ IN_PROC_BROWSER_TEST_F(HeadlessCommandHandlerInjectionBrowserTest,
 IN_PROC_BROWSER_TEST_F(HeadlessCommandHandlerInjectionBrowserTest, Backtic) {
   SetDelimeter('`');
   RunInjectionTest();
+}
+
+// Command handler `WebContents` tests ----------------------------------------
+
+class HeadlessCommandHandlerWebContentsBrowserTest
+    : public HeadlessDumpDomCommandBrowserTest {
+ public:
+  HeadlessCommandHandlerWebContentsBrowserTest() = default;
+
+  // `content::WebContentsObserver` implementation:
+  void DocumentOnLoadCompletedInPrimaryMainFrame() override {
+    handler_loaded_ = true;
+    EXPECT_TRUE(web_contents()->IsNeverComposited());
+    EXPECT_TRUE(web_contents()->GetAccessibilityMode().is_mode_off());
+    EXPECT_EQ(web_contents()->GetVisibility(), content::Visibility::VISIBLE);
+    EXPECT_EQ(
+        web_contents()->GetPrimaryMainFrame()->GetProcess()->GetPriority(),
+        base::Process::Priority::kUserBlocking);
+
+    HeadlessWebContentsImpl* headless_web_contents =
+        HeadlessWebContentsImpl::From(web_contents());
+    ASSERT_NE(headless_web_contents, nullptr);
+    EXPECT_EQ(headless_web_contents->window_tree_host(), nullptr);
+    EXPECT_EQ(headless_web_contents->window_id(), std::nullopt);
+  }
+
+  bool handler_loaded() const { return handler_loaded_; }
+
+ private:
+  bool handler_loaded_ = false;
+};
+
+IN_PROC_BROWSER_TEST_F(HeadlessCommandHandlerWebContentsBrowserTest,
+                       RunsNeverCompositedAtForegroundPriority) {
+  base::ScopedAllowBlockingForTesting allow_blocking;
+
+  CaptureStdOut capture_stdout;
+  capture_stdout.StartCapture();
+  RunTest();
+  capture_stdout.StopCapture();
+
+  EXPECT_TRUE(handler_loaded());
+  ASSERT_THAT(result(), testing::Eq(HeadlessCommandHandler::Result::kSuccess));
 }
 
 }  // namespace headless

@@ -39,6 +39,7 @@
 
 #if defined(HEADLESS_ENABLE_COMMANDS)
 #include "components/headless/command_handler/headless_command_handler.h"  // nogncheck
+#include "headless/lib/browser/headless_command_web_contents.h"  // nogncheck
 #endif
 
 namespace headless {
@@ -124,11 +125,11 @@ void HeadlessShell::OnBrowserStart(HeadlessBrowser* browser) {
   // that will execute the commands against the target page.
 #if defined(HEADLESS_ENABLE_COMMANDS)
   if (HeadlessCommandHandler::HasHeadlessCommandSwitches(command_line)) {
-    GURL handler_url = HeadlessCommandHandler::GetHandlerUrl();
     HeadlessWebContents* web_contents =
-        browser_context->CreateWebContents(handler_url);
+        CreateCommandHandlerWebContents(*browser_context);
     if (!web_contents) {
-      LOG(ERROR) << "Navigation to " << handler_url << " failed.";
+      LOG(ERROR) << "Navigation to " << HeadlessCommandHandler::GetHandlerUrl()
+                 << " failed.";
       ShutdownSoon();
       return;
     }

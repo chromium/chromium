@@ -76,12 +76,17 @@ void HeadlessPlatformDelegate::SetWebContentsBounds(
   }
 
   // Update RootWindow.
-  web_contents->window_tree_host()->SetBoundsInPixels(bounds);
+  if (HeadlessWindowTreeHost* window_tree_host =
+          web_contents->window_tree_host()) {
+    window_tree_host->SetBoundsInPixels(bounds);
+  }
 }
 
 ui::Compositor* HeadlessPlatformDelegate::GetCompositor(
     HeadlessWebContentsImpl* web_contents) {
-  return web_contents->window_tree_host()->compositor();
+  return web_contents->window_tree_host()
+             ? web_contents->window_tree_host()->compositor()
+             : nullptr;
 }
 
 }  // namespace headless

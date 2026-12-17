@@ -6,18 +6,13 @@
 #define HEADLESS_LIB_BROWSER_HEADLESS_WEB_CONTENTS_IMPL_H_
 
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "base/functional/callback.h"
-#include "base/memory/raw_ptr.h"
-#include "base/memory/scoped_refptr.h"
-#include "base/observer_list.h"
+#include "base/memory/weak_ptr.h"
 #include "components/viz/common/frame_sinks/begin_frame_args.h"
-#include "content/public/browser/render_process_host_observer.h"
-#include "content/public/browser/web_contents_observer.h"
-#include "headless/lib/browser/headless_window.h"
 #include "headless/lib/browser/headless_window_delegate.h"
-#include "headless/lib/browser/headless_window_tree_host.h"
 #include "headless/public/headless_export.h"
 #include "headless/public/headless_web_contents.h"
 #include "headless/public/headless_window_state.h"
@@ -35,6 +30,8 @@ class Rect;
 namespace headless {
 class HeadlessBrowserImpl;
 class HeadlessBrowserContextImpl;
+class HeadlessWindow;
+class HeadlessWindowTreeHost;
 
 // Exported for tests.
 class HEADLESS_EXPORT HeadlessWebContentsImpl : public HeadlessWebContents,
@@ -65,13 +62,11 @@ class HEADLESS_EXPORT HeadlessWebContentsImpl : public HeadlessWebContents,
   HeadlessBrowserImpl* browser() const;
   HeadlessBrowserContextImpl* browser_context() const;
 
-  void set_window_tree_host(std::unique_ptr<HeadlessWindowTreeHost> host) {
-    window_tree_host_ = std::move(host);
-  }
+  void set_window_tree_host(std::unique_ptr<HeadlessWindowTreeHost> host);
   HeadlessWindowTreeHost* window_tree_host() const {
     return window_tree_host_.get();
   }
-  int window_id() const { return window_id_; }
+  std::optional<int> window_id() const { return window_id_; }
 
   // Set the WebContent's platform window visibility.
   void SetVisible(bool visible);
@@ -121,7 +116,7 @@ class HEADLESS_EXPORT HeadlessWebContentsImpl : public HeadlessWebContents,
   std::unique_ptr<Delegate> web_contents_delegate_;
   std::unique_ptr<HeadlessWindowTreeHost> window_tree_host_;
   std::unique_ptr<HeadlessWindow> headless_window_;
-  int window_id_ = 0;
+  std::optional<int> window_id_;
   std::unique_ptr<content::WebContents> const web_contents_;
   bool restore_minimized_window_focus_ = false;
 

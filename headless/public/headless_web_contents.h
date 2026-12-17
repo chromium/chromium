@@ -6,12 +6,10 @@
 #define HEADLESS_PUBLIC_HEADLESS_WEB_CONTENTS_H_
 
 #include <optional>
-#include <string_view>
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/stack_allocated.h"
-#include "base/process/kill.h"
 #include "headless/public/headless_export.h"
 #include "headless/public/headless_window_state.h"
 #include "ui/gfx/geometry/rect.h"
@@ -65,6 +63,12 @@ class HEADLESS_EXPORT HeadlessWebContents {
 
     // Whether BeginFrames should be controlled via DevTools commands.
     bool enable_begin_frame_control = false;
+
+    // True if the `WebContents` is never user-visible, avoiding compositor,
+    // GPU, and platform window allocation while keeping timers unthrottled.
+    // Ignores `window_bounds` and `window_state`, and must not be combined
+    // with `enable_begin_frame_control`.
+    bool is_never_composited = false;
 
     // Optional source SiteInstance.
     scoped_refptr<content::SiteInstance> source_site_instance = nullptr;

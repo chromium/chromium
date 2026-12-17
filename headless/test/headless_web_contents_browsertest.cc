@@ -36,21 +36,26 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_widget_host_view.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "headless/lib/browser/headless_browser_impl.h"
 #include "headless/lib/browser/headless_web_contents_impl.h"
 #include "headless/public/headless_browser.h"
 #include "headless/test/headless_browser_test.h"
 #include "headless/test/headless_browser_test_utils.h"
 #include "headless/test/headless_devtooled_browsertest.h"
+#include "printing/buildflags/buildflags.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/switches.h"
+#include "third_party/inspector_protocol/crdtp/dispatch.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/gfx/codec/png_codec.h"
 #include "ui/gfx/geometry/size.h"
@@ -191,8 +196,9 @@ class HeadlessWebContentsScreenshotWindowPositionTest
  public:
   void RunDevTooledTest() override {
     base::DictValue params;
-    params.Set("windowId",
-               HeadlessWebContentsImpl::From(web_contents_)->window_id());
+    params.Set(
+        "windowId",
+        HeadlessWebContentsImpl::From(web_contents_)->window_id().value());
     params.SetByDottedPath("bounds.left", 600);
     params.SetByDottedPath("bounds.top", 100);
     params.SetByDottedPath("bounds.width", 800);
@@ -809,6 +815,277 @@ IN_PROC_BROWSER_TEST_F(HeadlessWebContentsAIPageContentTest, GetAIPageContent) {
     }
   }
   EXPECT_TRUE(has_text);
+}
+
+IN_PROC_BROWSER_TEST_F(HeadlessWebContentsTest,
+                       NeverCompositedPrintToPdfReturnsError) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  HeadlessBrowserContext* browser_context = browser()->CreateBrowserContext();
+  ASSERT_TRUE(browser_context);
+
+  HeadlessWebContents* web_contents = nullptr;
+  {
+    HeadlessWebContents::CreateParams create_params(
+        browser_context, embedded_test_server()->GetURL("/hello.html"));
+    create_params.is_never_composited = true;
+    web_contents = browser_context->CreateWebContents(create_params);
+  }
+  ASSERT_TRUE(web_contents);
+  ASSERT_TRUE(WaitForLoad(web_contents));
+
+  SimpleDevToolsProtocolClient devtools_client;
+  devtools_client.AttachToWebContents(
+      HeadlessWebContentsImpl::From(web_contents)->web_contents());
+
+  base::DictValue result = SendCommandSync(devtools_client, "Page.printToPDF");
+  devtools_client.DetachClient();
+
+#if BUILDFLAG(ENABLE_PRINTING)
+  EXPECT_EQ(result.FindStrByDottedPath("error.message"),
+            "Printing is not available");
+#else
+  EXPECT_EQ(result.FindStrByDottedPath("error.message"),
+            "Printing is not enabled");
+#endif
+}
+
+IN_PROC_BROWSER_TEST_F(HeadlessWebContentsTest,
+                       NeverCompositedBrowserWindowErrors) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  HeadlessBrowserContext* browser_context = browser()->CreateBrowserContext();
+  ASSERT_TRUE(browser_context);
+
+  HeadlessWebContents* web_contents = nullptr;
+  {
+    HeadlessWebContents::CreateParams create_params(
+        browser_context, embedded_test_server()->GetURL("/hello.html"));
+    create_params.is_never_composited = true;
+    web_contents = browser_context->CreateWebContents(create_params);
+  }
+  ASSERT_TRUE(web_contents);
+  ASSERT_TRUE(WaitForLoad(web_contents));
+
+  auto* browser_impl = static_cast<HeadlessBrowserImpl*>(browser());
+  EXPECT_EQ(browser_impl->GetWebContentsForWindowId(0), nullptr);
+  EXPECT_EQ(browser_impl->GetWebContentsForWindowId(-1), nullptr);
+  EXPECT_EQ(
+      browser_impl->GetCompositor(HeadlessWebContentsImpl::From(web_contents)),
+      nullptr);
+
+  SimpleDevToolsProtocolClient devtools_client;
+  devtools_client.AttachToWebContents(
+      HeadlessWebContentsImpl::From(web_contents)->web_contents());
+
+  {
+    base::DictValue result =
+        SendCommandSync(devtools_client, "Browser.getWindowForTarget");
+    EXPECT_EQ(result.FindIntByDottedPath("error.code"),
+              static_cast<int>(crdtp::DispatchCode::INVALID_PARAMS));
+    EXPECT_EQ(result.FindStrByDottedPath("error.message"),
+              "Browser window not found");
+  }
+  {
+    base::DictValue result =
+        SendCommandSync(devtools_client, "Browser.getWindowForTarget",
+                        Param("targetId", "non-existent-target-id"));
+    EXPECT_EQ(result.FindIntByDottedPath("error.code"),
+              static_cast<int>(crdtp::DispatchCode::INVALID_PARAMS));
+    EXPECT_EQ(result.FindStrByDottedPath("error.message"),
+              "No target with given id");
+  }
+  EXPECT_EQ(SendCommandSync(devtools_client, "Browser.getWindowBounds",
+                            Param("windowId", 0))
+                .FindStrByDottedPath("error.message"),
+            "Browser window not found");
+  {
+    base::DictValue set_bounds_params;
+    set_bounds_params.Set("windowId", 0);
+    set_bounds_params.SetByDottedPath("bounds.width", 400);
+    EXPECT_EQ(SendCommandSync(devtools_client, "Browser.setWindowBounds",
+                              std::move(set_bounds_params))
+                  .FindStrByDottedPath("error.message"),
+              "Browser window not found");
+  }
+  {
+    base::DictValue set_size_params;
+    set_size_params.Set("windowId", 0);
+    set_size_params.Set("width", 400);
+    EXPECT_EQ(SendCommandSync(devtools_client, "Browser.setContentsSize",
+                              std::move(set_size_params))
+                  .FindStrByDottedPath("error.message"),
+              "Browser window not found");
+  }
+
+  devtools_client.DetachClient();
+}
+
+IN_PROC_BROWSER_TEST_F(HeadlessWebContentsTest,
+                       NeverCompositedIgnoresGlobalBeginFrameControl) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  options()->enable_begin_frame_control = true;
+
+  HeadlessBrowserContext* browser_context = browser()->CreateBrowserContext();
+  ASSERT_TRUE(browser_context);
+
+  HeadlessWebContents* web_contents = nullptr;
+  {
+    HeadlessWebContents::CreateParams create_params(
+        browser_context, embedded_test_server()->GetURL("/hello.html"));
+    create_params.is_never_composited = true;
+    web_contents = browser_context->CreateWebContents(create_params);
+  }
+  ASSERT_TRUE(web_contents);
+  ASSERT_TRUE(WaitForLoad(web_contents));
+
+  HeadlessWebContentsImpl* headless_web_contents =
+      HeadlessWebContentsImpl::From(web_contents);
+  EXPECT_FALSE(headless_web_contents->begin_frame_control_enabled());
+  EXPECT_EQ(static_cast<HeadlessBrowserImpl*>(browser())->GetCompositor(
+                headless_web_contents),
+            nullptr);
+
+  SimpleDevToolsProtocolClient devtools_client;
+  devtools_client.AttachToWebContents(headless_web_contents->web_contents());
+
+  EXPECT_EQ(SendCommandSync(devtools_client, "HeadlessExperimental.beginFrame")
+                .FindStrByDottedPath("error.message"),
+            "Command is only supported if BeginFrameControl is enabled.");
+
+  devtools_client.DetachClient();
+}
+
+IN_PROC_BROWSER_TEST_F(HeadlessWebContentsTest,
+                       HiddenTargetRunsNeverComposited) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  HeadlessBrowserContext* browser_context = browser()->CreateBrowserContext();
+  ASSERT_TRUE(browser_context);
+  browser()->SetDefaultBrowserContext(browser_context);
+
+  SimpleDevToolsProtocolClient browser_devtools_client;
+  browser_devtools_client.AttachToBrowser();
+
+  {
+    base::DictValue result =
+        SendCommandSync(browser_devtools_client, "Browser.getWindowForTarget");
+    EXPECT_EQ(result.FindIntByDottedPath("error.code"),
+              static_cast<int>(crdtp::DispatchCode::INVALID_PARAMS));
+    EXPECT_EQ(result.FindStrByDottedPath("error.message"),
+              "No web contents for the given target id");
+  }
+
+  {
+    base::DictValue invalid_params;
+    invalid_params.Set("url",
+                       embedded_test_server()->GetURL("/hello.html").spec());
+    invalid_params.Set("hidden", true);
+    invalid_params.Set("enableBeginFrameControl", true);
+    base::DictValue invalid_result =
+        SendCommandSync(browser_devtools_client, "Target.createTarget",
+                        std::move(invalid_params));
+    EXPECT_EQ(invalid_result.FindIntByDottedPath("error.code"),
+              static_cast<int>(crdtp::DispatchCode::INVALID_PARAMS));
+    EXPECT_EQ(invalid_result.FindStrByDottedPath("error.message"),
+              "Hidden target cannot be created with BeginFrameControl");
+  }
+
+  {
+    base::DictValue params;
+    params.Set("url", embedded_test_server()->GetURL("/hello.html").spec());
+    params.Set("hidden", true);
+    params.Set("enableBeginFrameControl", false);
+    base::DictValue result = SendCommandSync(
+        browser_devtools_client, "Target.createTarget", std::move(params));
+    EXPECT_TRUE(result.FindStrByDottedPath("result.targetId").has_value());
+  }
+
+  base::DictValue create_params;
+  create_params.Set("url",
+                    embedded_test_server()->GetURL("/hello.html").spec());
+  create_params.Set("hidden", true);
+  base::DictValue create_result = SendCommandSync(
+      browser_devtools_client, "Target.createTarget", std::move(create_params));
+  std::optional<std::string_view> target_id =
+      create_result.FindStrByDottedPath("result.targetId");
+  ASSERT_TRUE(target_id.has_value());
+
+  scoped_refptr<content::DevToolsAgentHost> agent_host =
+      content::DevToolsAgentHost::GetForId(std::string(*target_id));
+  ASSERT_TRUE(agent_host);
+  content::WebContents* content_web_contents = agent_host->GetWebContents();
+  ASSERT_TRUE(content_web_contents);
+
+  EXPECT_TRUE(content_web_contents->IsNeverComposited());
+  EXPECT_EQ(content_web_contents->GetVisibility(),
+            content::Visibility::VISIBLE);
+
+  HeadlessWebContentsImpl* headless_web_contents =
+      HeadlessWebContentsImpl::From(content_web_contents);
+  ASSERT_NE(headless_web_contents, nullptr);
+  EXPECT_EQ(headless_web_contents->window_tree_host(), nullptr);
+  EXPECT_EQ(headless_web_contents->window_id(), std::nullopt);
+
+  {
+    base::DictValue result =
+        SendCommandSync(browser_devtools_client, "Browser.getWindowForTarget",
+                        Param("targetId", std::string(*target_id)));
+    EXPECT_EQ(result.FindIntByDottedPath("error.code"),
+              static_cast<int>(crdtp::DispatchCode::INVALID_PARAMS));
+    EXPECT_EQ(result.FindStrByDottedPath("error.message"),
+              "Browser window not found");
+  }
+
+  browser_devtools_client.DetachClient();
+}
+
+IN_PROC_BROWSER_TEST_F(HeadlessWebContentsTest, NeverCompositedOpenURLFromTab) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  HeadlessBrowserContext* browser_context = browser()->CreateBrowserContext();
+  ASSERT_TRUE(browser_context);
+
+  HeadlessWebContents* web_contents = nullptr;
+  {
+    HeadlessWebContents::CreateParams create_params(
+        browser_context, embedded_test_server()->GetURL("/hello.html"));
+    create_params.is_never_composited = true;
+    web_contents = browser_context->CreateWebContents(create_params);
+  }
+  ASSERT_TRUE(web_contents);
+  ASSERT_TRUE(WaitForLoad(web_contents));
+
+  content::WebContents* content_web_contents =
+      HeadlessWebContentsImpl::From(web_contents)->web_contents();
+
+  // Navigating in the current tab should keep the never-composited
+  // `WebContents` unfocused.
+  content::OpenURLParams same_tab_params(
+      embedded_test_server()->GetURL("/link.html"), content::Referrer(),
+      ui::mojom::WindowOpenDisposition::kCurrentTab, ui::PAGE_TRANSITION_LINK,
+      /*is_renderer_initiated=*/false);
+  ASSERT_EQ(content_web_contents->OpenURL(same_tab_params,
+                                          /*navigation_handle_callback=*/{}),
+            content_web_contents);
+  EXPECT_TRUE(content::WaitForLoadStop(content_web_contents));
+  EXPECT_THAT(EvaluateScript(web_contents, "document.hasFocus()"),
+              DictHasValue("result.result.value", false));
+
+  // Opening a new tab from a never-composited `WebContents` should inherit the
+  // default window size rather than an empty `0x0` container rect.
+  content::OpenURLParams new_tab_params(
+      embedded_test_server()->GetURL("/hello.html"), content::Referrer(),
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui::PAGE_TRANSITION_LINK,
+      /*is_renderer_initiated=*/false);
+  content::WebContents* new_contents = content_web_contents->OpenURL(
+      new_tab_params, /*navigation_handle_callback=*/{});
+  ASSERT_TRUE(new_contents);
+  EXPECT_TRUE(content::WaitForLoadStop(new_contents));
+  EXPECT_FALSE(new_contents->IsNeverComposited());
+  EXPECT_EQ(new_contents->GetContainerBounds().size(), options()->window_size);
 }
 
 }  // namespace headless

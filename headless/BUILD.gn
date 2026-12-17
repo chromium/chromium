@@ -437,6 +437,14 @@ source_set("headless_browser") {
     ]
   }
 
+  if (headless_enable_commands) {
+    sources += [
+      "lib/browser/headless_command_web_contents.cc",
+      "lib/browser/headless_command_web_contents.h",
+    ]
+    deps += [ "//components/headless/command_handler" ]
+  }
+
   if (headless_support_field_trials) {
     sources += [
       "lib/browser/headless_field_trials.cc",
@@ -730,6 +738,7 @@ test("headless_browsertests") {
     "//testing/gmock",
     "//testing/gtest",
     "//tools/v8_context_snapshot:buildflags",
+    "//ui/accessibility:ax_base",
     "//ui/base/clipboard",
     "//ui/base/clipboard:clipboard_test_support",
     "//ui/shell_dialogs",

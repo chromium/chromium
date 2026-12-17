@@ -22,6 +22,7 @@ include_rules = [
   "+services/device/public/cpp/test/fake_geolocation_system_permission_manager.h",
   "+services/device/public/cpp/geolocation/geolocation_system_permission_manager.h",
   "+tools/v8_context_snapshot/buildflags.h",
+  "+ui/accessibility/ax_mode.h",
 ]
 specific_include_rules = {
   "headless_browser_browsertest.*": [

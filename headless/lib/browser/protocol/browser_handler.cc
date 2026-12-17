@@ -52,12 +52,20 @@ Response BrowserHandler::GetWindowForTarget(
     std::unique_ptr<Browser::Bounds>* out_bounds) {
   auto agent_host =
       content::DevToolsAgentHost::GetForId(target_id.value_or(target_id_));
+  if (!agent_host) {
+    return Response::InvalidParams("No target with given id");
+  }
   HeadlessWebContentsImpl* web_contents =
       HeadlessWebContentsImpl::From(agent_host->GetWebContents());
-  if (!web_contents)
-    return Response::ServerError("No web contents for the given target id");
+  if (!web_contents) {
+    return Response::InvalidParams("No web contents for the given target id");
+  }
+  std::optional<int> window_id = web_contents->window_id();
+  if (!window_id) {
+    return Response::InvalidParams("Browser window not found");
+  }
 
-  *out_window_id = web_contents->window_id();
+  *out_window_id = *window_id;
   *out_bounds = CreateBrowserBounds(web_contents);
   return Response::Success();
 }

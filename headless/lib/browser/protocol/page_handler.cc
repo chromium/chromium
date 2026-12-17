@@ -80,15 +80,21 @@ void PageHandler::PrintToPDF(std::optional<bool> landscape,
   DCHECK(std::holds_alternative<printing::mojom::PrintPagesParamsPtr>(
       print_pages_params));
 
+  auto* print_manager =
+      HeadlessPrintManager::FromWebContents(web_contents_.get());
+  if (!print_manager) {
+    callback->sendFailure(Response::ServerError("Printing is not available"));
+    return;
+  }
+
   bool return_as_stream = transfer_mode.value_or("") ==
                           Page::PrintToPDF::TransferModeEnum::ReturnAsStream;
-  HeadlessPrintManager::FromWebContents(web_contents_.get())
-      ->PrintToPdf(
-          web_contents_->GetPrimaryMainFrame(), page_ranges.value_or(""),
-          std::move(std::get<printing::mojom::PrintPagesParamsPtr>(
-              print_pages_params)),
-          base::BindOnce(&PageHandler::PDFCreated, weak_factory_.GetWeakPtr(),
-                         return_as_stream, std::move(callback)));
+  print_manager->PrintToPdf(
+      web_contents_->GetPrimaryMainFrame(), page_ranges.value_or(""),
+      std::move(
+          std::get<printing::mojom::PrintPagesParamsPtr>(print_pages_params)),
+      base::BindOnce(&PageHandler::PDFCreated, weak_factory_.GetWeakPtr(),
+                     return_as_stream, std::move(callback)));
 #else
   callback->sendFailure(Response::ServerError("Printing is not enabled"));
   return;

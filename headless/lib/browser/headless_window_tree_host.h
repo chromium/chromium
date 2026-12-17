@@ -70,7 +70,9 @@ class HeadlessWindowTreeHost : public aura::WindowTreeHost,
 }  // namespace headless
 
 #else   // defined(USE_AURA)
+namespace headless {
 class HeadlessWindowTreeHost {};
+}  // namespace headless
 #endif  // defined(USE_AURA)
 
 #endif  // HEADLESS_LIB_BROWSER_HEADLESS_WINDOW_TREE_HOST_H_
