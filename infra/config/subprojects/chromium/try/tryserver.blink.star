@@ -108,6 +108,15 @@ _rebaseline_builder(
     ),
     os = os.LINUX_DEFAULT,
     ssd = True,
+    # This builder isn't gardened, and the location filter below only adds a
+    # few builds, so don't alert on it like other CQ builders.
+    alerts_enabled = False,
+    cq_settings = try_.cq_settings(
+        location_filters = [
+            # Covers WPT tooling rolls, which can break `webdriver_wpt_tests`.
+            "third_party/wpt_tools/.+",
+        ],
+    ),
     main_list_view = "try",
 )
 

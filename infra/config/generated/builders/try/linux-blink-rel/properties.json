@@ -43,6 +43,9 @@
       "targets_spec_directory": "infra/config/generated/builders/try/linux-blink-rel/targets"
     }
   },
+  "$build/flakiness": {
+    "check_for_flakiness": true
+  },
   "$build/siso": {
     "configs": [
       "builder"
@@ -64,5 +67,6 @@
     ]
   },
   "builder_group": "tryserver.blink",
+  "cq": "path-based",
   "recipe": "chromium_trybot"
 }
