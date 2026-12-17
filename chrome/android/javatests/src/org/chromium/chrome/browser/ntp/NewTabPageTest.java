@@ -178,7 +178,8 @@ public class NewTabPageTest {
         ComposeboxQueryControllerBridgeJni.setInstanceForTesting(mComposeboxBridgeJni);
         when(mComposeboxBridgeJni.isFuseboxEligibleForProfile(any())).thenReturn(true);
         WebPageStation blankPage = mActivityTestRule.startOnBlankPage();
-        NewTabPageTestUtils.fakeGoogleAiModeButtonUiConfig();
+        NewTabPageTestUtils.fakeGoogleAiModeButtonUiConfig(
+                mActivityTestRule.getProfile(/* incognito= */ false));
         TemplateUrlService originalService =
                 ThreadUtils.runOnUiThreadBlocking(
                         () ->

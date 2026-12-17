@@ -10,7 +10,7 @@ import org.chromium.base.ContextUtils;
 import org.chromium.base.ThreadUtils;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.omnibox.SearchEngineService;
-import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.suggestions.SiteSuggestion;
 import org.chromium.chrome.browser.suggestions.tile.TileSectionType;
 import org.chromium.chrome.browser.suggestions.tile.TileSource;
@@ -100,7 +100,7 @@ public class NewTabPageTestUtils {
      * shown on the NTP. Native only hands a config to a client which is eligible for AI Mode, which
      * a test device isn't, so without this the entry point stays hidden.
      */
-    public static void fakeGoogleAiModeButtonUiConfig() {
+    public static void fakeGoogleAiModeButtonUiConfig(Profile profile) {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     Context context = ContextUtils.getApplicationContext();
@@ -116,7 +116,7 @@ public class NewTabPageTestUtils {
                                     /* faviconUrl= */ GURL.emptyGURL(),
                                     /* navigationUrl= */ "",
                                     /* navigationUrlEmpty= */ GURL.emptyGURL());
-                    SearchEngineService.getForProfile(ProfileManager.getLastUsedRegularProfile())
+                    SearchEngineService.getForProfile(profile)
                             .setAiModeButtonUiConfigForTesting(config);
                 });
     }

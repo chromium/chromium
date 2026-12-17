@@ -64,7 +64,8 @@ public class NewTabPageMemoryLeakTest {
     public void setUp() throws Exception {
         ComposeplateUtils.setIsEnabledForTesting(true);
         WebPageStation blankPage = mActivityTestRule.startOnBlankPage();
-        NewTabPageTestUtils.fakeGoogleAiModeButtonUiConfig();
+        NewTabPageTestUtils.fakeGoogleAiModeButtonUiConfig(
+                mActivityTestRule.getProfile(/* incognito= */ false));
         var templateUrlService =
                 ThreadUtils.runOnUiThreadBlocking(
                         () ->
