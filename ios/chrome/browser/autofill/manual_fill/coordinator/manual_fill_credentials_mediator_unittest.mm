@@ -1042,6 +1042,85 @@ TEST_F(ManualFillCredentialsMediatorTest,
   ExpectAndTapAutofillFormButton(affiliated_credential,
                                  /*expected_should_reauth=*/true,
                                  /*expected_requires_same_frame=*/false);
+
+  // Refocus the main frame so the All Passwords checks below start pinned to
+  // `web::kMainFakeFrameId`.
+  auto main_frame =
+      web::FakeWebFrame::CreateMainWebFrame(Origin::Create(GURL(kExampleURL)));
+  SimulateFocusInFrame(main_frame.get(), /*has_user_gesture=*/true);
+
+  // In the All Passwords context (`actionSectionEnabled` = `NO`), injection is
+  // pinned to both the confirmed origin and confirmed frame ID: rejected taps
+  // must dismiss the stale sheet via the delegate without injecting content.
+  mediator().actionSectionEnabled = NO;
+  auto expect_dismiss_on_all_actions = [&] {
+    for (int i = 0; i < 3; ++i) {
+      OCMExpect([delegate()
+          manualFillCredentialsMediatorWantsToBeDismissed:mediator()]);
+    }
+    TapAllCredentialActions(mediator(), affiliated_credential);
+  };
+
+  // Same-origin frame switch must be rejected and dismiss the sheet.
+  content_injector().activeOrigin = Origin::Create(GURL(kExampleURL));
+  content_injector().activeFrameID = web::kChildFakeFrameId;
+  expect_dismiss_on_all_actions();
+
+  // Cross-origin frame with the same frame ID must be rejected.
+  content_injector().activeOrigin = Origin::Create(GURL(kOtherExampleURL));
+  content_injector().activeFrameID = web::kMainFakeFrameId;
+  expect_dismiss_on_all_actions();
+
+  // Opaque active origin must be rejected.
+  content_injector().activeOrigin = Origin();
+  expect_dismiss_on_all_actions();
+
+  // Matching empty `frameID` and `activeFrameID` must fail closed.
+  ManualFillCredentialsMediator* empty_frame_mediator =
+      CreateMediator(Origin::Create(GURL(kExampleURL)),
+                     /*show_autofill_form_button=*/true, /*frame_id=*/"");
+  OCMockObject<ManualFillCredentialsMediatorDelegate>* empty_frame_delegate =
+      OCMStrictProtocolMock(@protocol(ManualFillCredentialsMediatorDelegate));
+  empty_frame_mediator.actionSectionEnabled = NO;
+  empty_frame_mediator.contentInjector = content_injector();
+  empty_frame_mediator.delegate = empty_frame_delegate;
+  content_injector().activeOrigin = Origin::Create(GURL(kExampleURL));
+  content_injector().activeFrameID = std::string();
+  OCMExpect([empty_frame_delegate
+      manualFillCredentialsMediatorWantsToBeDismissed:empty_frame_mediator]);
+  [empty_frame_mediator didTapUsernameChipForCredential:affiliated_credential];
+  EXPECT_OCMOCK_VERIFY(empty_frame_delegate);
+  [empty_frame_mediator disconnect];
+
+  // Matching opaque origin (same nonce) on both mediator and active frame must
+  // still fail closed.
+  const Origin shared_opaque_origin;
+  ManualFillCredentialsMediator* opaque_mediator =
+      CreateMediator(shared_opaque_origin, /*show_autofill_form_button=*/true);
+  OCMockObject<ManualFillCredentialsMediatorDelegate>* opaque_delegate =
+      OCMStrictProtocolMock(@protocol(ManualFillCredentialsMediatorDelegate));
+  opaque_mediator.actionSectionEnabled = NO;
+  opaque_mediator.contentInjector = content_injector();
+  opaque_mediator.delegate = opaque_delegate;
+  content_injector().activeOrigin = shared_opaque_origin;
+  content_injector().activeFrameID = web::kMainFakeFrameId;
+  OCMExpect([opaque_delegate
+      manualFillCredentialsMediatorWantsToBeDismissed:opaque_mediator]);
+  [opaque_mediator didTapUsernameChipForCredential:affiliated_credential];
+  EXPECT_OCMOCK_VERIFY(opaque_delegate);
+  [opaque_mediator disconnect];
+
+  EXPECT_OCMOCK_VERIFY(delegate());
+  EXPECT_EQ(content_injector().didPickContentCount, 2);
+  EXPECT_EQ(content_injector().autofillFormCount, 1);
+
+  // Matching both the confirmed origin and frame ID allows All Passwords
+  // injection without reauthentication.
+  content_injector().activeOrigin = Origin::Create(GURL(kExampleURL));
+  content_injector().activeFrameID = web::kMainFakeFrameId;
+  ExpectAndTapAutofillFormButton(affiliated_credential,
+                                 /*expected_should_reauth=*/false,
+                                 /*expected_requires_same_frame=*/true);
 }
 
 // Tests that `file://host/` origins preserve their host without round-tripping
@@ -1060,18 +1139,10 @@ TEST_F(ManualFillCredentialsMediatorTest,
       OCMStrictProtocolMock(@protocol(ManualFillPasswordConsumer));
   OCMockObject<ManualFillCredentialsMediatorDelegate>* strict_delegate =
       OCMStrictProtocolMock(@protocol(ManualFillCredentialsMediatorDelegate));
-  file_mediator.actionSectionEnabled = YES;
+  file_mediator.actionSectionEnabled = NO;
   file_mediator.consumer = strict_consumer;
   file_mediator.contentInjector = content_injector();
   file_mediator.delegate = strict_delegate;
-
-  // Complete an initial fetch so site-scoped credentials are ready.
-  auto fake_fetcher = std::make_unique<password_manager::FakeFormFetcher>();
-  [file_mediator setFormFetcher:std::move(fake_fetcher)];
-  OCMExpect([strict_consumer presentCredentials:CredentialItemsWithCount(0u)]);
-  OCMExpect([strict_consumer presentActions:[OCMArg isNotNil]]);
-  [static_cast<id<FormFetcherConsumer>>(file_mediator) fetchDidComplete];
-  EXPECT_OCMOCK_VERIFY(strict_consumer);
 
   ManualFillCredential* credential =
       CreateManualFillCredential(/*is_backup_credential=*/false);
@@ -1084,14 +1155,18 @@ TEST_F(ManualFillCredentialsMediatorTest,
   EXPECT_OCMOCK_VERIFY(strict_delegate);
   EXPECT_EQ(content_injector().didPickContentCount, 1);
 
-  // A `file:///` origin with an empty host is distinct and must be rejected.
+  // A `file:///` origin with an empty host is distinct and must be rejected and
+  // dismiss the All Passwords sheet.
   content_injector().activeOrigin = Origin::Create(GURL("file:///"));
+  OCMExpect([strict_delegate
+      manualFillCredentialsMediatorWantsToBeDismissed:file_mediator]);
   [file_mediator didTapUsernameChipForCredential:credential];
   EXPECT_OCMOCK_VERIFY(strict_delegate);
   EXPECT_EQ(content_injector().didPickContentCount, 1);
 
-  // Focusing the same `file://fileserver/` origin must not trigger an
-  // origin-change clear/refetch.
+  // In site-scoped context, focusing the same `file://fileserver/` origin must
+  // not trigger an origin-change clear/refetch.
+  file_mediator.actionSectionEnabled = YES;
   auto same_origin_frame =
       web::FakeWebFrame::CreateMainWebFrame(file_host_origin);
   SimulateFocusInFrame(file_mediator, same_origin_frame.get(),
@@ -1121,6 +1196,16 @@ TEST_F(ManualFillCredentialsMediatorTest,
 
   SimulateFocusInFrame(cross_origin_frame.get(), /*has_user_gesture=*/true);
   EXPECT_OCMOCK_VERIFY(strict_consumer);
+
+  // Because the confirmed origin remains `kExampleURL`, a tap while active
+  // origin is `kOtherExampleURL` must still fail closed and dismiss.
+  content_injector().activeOrigin = Origin::Create(GURL(kOtherExampleURL));
+  content_injector().activeFrameID = web::kMainFakeFrameId;
+  OCMExpect(
+      [delegate() manualFillCredentialsMediatorWantsToBeDismissed:mediator()]);
+  [mediator() didTapUsernameChipForCredential:credential];
+  EXPECT_OCMOCK_VERIFY(delegate());
+  EXPECT_EQ(content_injector().didPickContentCount, 0);
 
   // In site-scoped mode, focusing an opaque frame synchronously clears
   // credentials via `presentCredentials:@[]` and blocks injection.

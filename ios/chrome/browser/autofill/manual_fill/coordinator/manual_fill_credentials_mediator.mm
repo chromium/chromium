@@ -731,12 +731,6 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
 // Returns YES if credentials held by this mediator can be injected into the
 // currently active web frame.
 - (BOOL)canInjectCredentialsForActiveFrame {
-  // TODO(crbug.com/553404461): Pin All Passwords to the confirmed frame in the
-  // follow-up CL.
-  if ([self isFromAllPasswordsContext]) {
-    return YES;
-  }
-
   id<ManualFillContentInjector> contentInjector = self.contentInjector;
   if (![self hasValidTargetFrame] || !contentInjector) {
     return NO;
@@ -748,7 +742,9 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
     return NO;
   }
 
-  return self.credentialsWereFetched;
+  // All Passwords is not origin-fetched, so `credentialsWereFetched` only gates
+  // site-scoped credentials.
+  return [self isFromAllPasswordsContext] || self.credentialsWereFetched;
 }
 
 - (void)removePasskeyModelObserver {
@@ -820,21 +816,29 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
 - (void)didTapUsernameChipForCredential:(ManualFillCredential*)credential {
   CHECK(credential);
   if (![self canInjectCredentialsForActiveFrame]) {
+    if ([self isFromAllPasswordsContext]) {
+      [self.delegate manualFillCredentialsMediatorWantsToBeDismissed:self];
+    }
     return;
   }
+  id<ManualFillContentInjector> contentInjector = self.contentInjector;
+  BOOL fromAllPasswordsContext = [self isFromAllPasswordsContext];
   base::RecordAction(
       base::UserMetricsAction("ManualFallback_Password_SelectUsername"));
   [self.delegate manualFillCredentialsMediatorWillInjectContent:self];
-  [self.contentInjector userDidPickContent:credential.username
-                             passwordField:NO
-                             requiresHTTPS:NO
-                           jumpToNextField:YES
-                         requiresSameFrame:[self isFromAllPasswordsContext]];
+  [contentInjector userDidPickContent:credential.username
+                        passwordField:NO
+                        requiresHTTPS:NO
+                      jumpToNextField:YES
+                    requiresSameFrame:fromAllPasswordsContext];
 }
 
 - (void)didTapPasswordChipForCredential:(ManualFillCredential*)credential {
   CHECK(credential);
   if (![self canInjectCredentialsForActiveFrame]) {
+    if ([self isFromAllPasswordsContext]) {
+      [self.delegate manualFillCredentialsMediatorWantsToBeDismissed:self];
+    }
     return;
   }
   id<ManualFillContentInjector> contentInjector = self.contentInjector;
@@ -850,10 +854,8 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
     if (!strongInjector) {
       return;
     }
-    if (!fromAllPasswordsContext &&
-        (![strongInjector activeWebFrameOrigin].IsSameOriginWith(
-             targetOrigin) ||
-         [strongInjector activeWebFrameID] != targetFrameID)) {
+    if (![strongInjector activeWebFrameOrigin].IsSameOriginWith(targetOrigin) ||
+        [strongInjector activeWebFrameID] != targetFrameID) {
       return;
     }
     base::RecordAction(base::UserMetricsAction(
@@ -881,6 +883,9 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
   CHECK(credential);
   CHECK_GE(cellIndex, 0);
   if (![self canInjectCredentialsForActiveFrame]) {
+    if ([self isFromAllPasswordsContext]) {
+      [self.delegate manualFillCredentialsMediatorWantsToBeDismissed:self];
+    }
     return;
   }
   id<ManualFillContentInjector> contentInjector = self.contentInjector;
@@ -901,10 +906,8 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
     if (!strongInjector) {
       return;
     }
-    if (!fromAllPasswordsContext &&
-        (![strongInjector activeWebFrameOrigin].IsSameOriginWith(
-             targetOrigin) ||
-         [strongInjector activeWebFrameID] != targetFrameID)) {
+    if (![strongInjector activeWebFrameOrigin].IsSameOriginWith(targetOrigin) ||
+        [strongInjector activeWebFrameID] != targetFrameID) {
       return;
     }
     LogAutofillFormButtonTappedMetrics(

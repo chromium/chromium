@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/autofill/manual_fill/coordinator/manual_fill_all_password_coordinator.h"
 
+#import <utility>
+
 #import "base/ios/block_types.h"
 #import "components/keyed_service/core/service_access_type.h"
 #import "components/password_manager/core/browser/password_store/password_store_interface.h"
@@ -57,6 +59,27 @@
   // Service which gives us a view on users' saved passwords.
   std::unique_ptr<password_manager::SavedPasswordsPresenter>
       _savedPasswordsPresenter;
+
+  // The frame security origin and ID confirmed by the user before opening this
+  // coordinator.
+  url::Origin _confirmedOrigin;
+  std::string _confirmedFrameID;
+}
+
+- (instancetype)initWithBaseViewController:(UIViewController*)viewController
+                                   browser:(Browser*)browser
+                          injectionHandler:
+                              (ManualFillInjectionHandler*)injectionHandler
+                           confirmedOrigin:(url::Origin)confirmedOrigin
+                          confirmedFrameID:(std::string)confirmedFrameID {
+  self = [super initWithBaseViewController:viewController
+                                   browser:browser
+                          injectionHandler:injectionHandler];
+  if (self) {
+    _confirmedOrigin = std::move(confirmedOrigin);
+    _confirmedFrameID = std::move(confirmedFrameID);
+  }
+  return self;
 }
 
 - (void)start {
@@ -88,14 +111,12 @@
   // Initialize `credentialsMediator` with a nil `profilePasswordStore` and
   // 'accountPasswordStore` as these arguments are only used to create a
   // PasswordCounterObserver, which is not needed in this case.
-  // TODO(crbug.com/553404461): Thread the confirmed active frame origin and
-  // frame ID from `FormInputAccessoryCoordinator` in the follow-up CL.
   self.credentialsMediator = [[ManualFillCredentialsMediator alloc]
          initWithFaviconLoader:faviconLoader
                       webState:webState
                    syncService:syncService
-                        origin:url::Origin()
-                       frameID:std::string()
+                        origin:_confirmedOrigin
+                       frameID:_confirmedFrameID
       invokedOnObfuscatedField:NO
           profilePasswordStore:nil
           accountPasswordStore:nil
@@ -154,6 +175,12 @@
   [self.manualFillAllPasswordCoordinatorDelegate
       manualFillAllPasswordCoordinatorWantsToBeDismissed:self];  // The job is
                                                                  // done.
+}
+
+- (void)manualFillCredentialsMediatorWantsToBeDismissed:
+    (ManualFillCredentialsMediator*)mediator {
+  [self.manualFillAllPasswordCoordinatorDelegate
+      manualFillAllPasswordCoordinatorWantsToBeDismissed:self];
 }
 
 - (void)manualFillCredentialsMediator:(ManualFillCredentialsMediator*)mediator

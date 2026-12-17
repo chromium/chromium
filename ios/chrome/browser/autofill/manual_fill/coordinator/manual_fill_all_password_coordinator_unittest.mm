@@ -6,11 +6,17 @@
 
 #import <UIKit/UIKit.h>
 
+#import <string>
+
 #import "base/apple/foundation_util.h"
 #import "base/test/bind.h"
 #import "base/test/ios/wait_util.h"
 #import "components/password_manager/core/browser/password_manager_test_utils.h"
 #import "components/password_manager/core/browser/password_store/test_password_store.h"
+#import "ios/chrome/browser/autofill/manual_fill/coordinator/manual_fill_all_password_coordinator_delegate.h"
+#import "ios/chrome/browser/autofill/manual_fill/coordinator/manual_fill_credentials_mediator.h"
+#import "ios/chrome/browser/autofill/manual_fill/model/manual_fill_credential.h"
+#import "ios/chrome/browser/autofill/manual_fill/model/manual_fill_injection_handler.h"
 #import "ios/chrome/browser/autofill/manual_fill/ui/password_view_controller.h"
 #import "ios/chrome/browser/device_reauth/model/fake_reauthentication_service_util.h"
 #import "ios/chrome/browser/device_reauth/model/reauthentication_service.h"
@@ -36,6 +42,58 @@
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
+#import "url/gurl.h"
+#import "url/origin.h"
+
+namespace {
+
+constexpr char kConfirmedURL[] = "https://example.com/";
+constexpr char kConfirmedFrameID[] = "frame-1";
+
+}  // namespace
+
+// Exposes the credentials mediator owned by `ManualFillAllPasswordCoordinator`
+// for testing.
+@interface ManualFillAllPasswordCoordinator (Testing)
+@property(nonatomic, strong) ManualFillCredentialsMediator* credentialsMediator;
+@end
+
+// `ManualFillInjectionHandler` subclass returning a configurable active origin
+// and frame ID while tracking injection calls.
+@interface FakeAllPasswordInjectionHandler : ManualFillInjectionHandler
+// Security origin reported by `-activeWebFrameOrigin`.
+@property(nonatomic, assign) url::Origin activeOrigin;
+// Frame ID reported by `-activeWebFrameID`.
+@property(nonatomic, assign) std::string activeFrameID;
+// Number of times `-userDidPickContent:...` was called.
+@property(nonatomic, assign) int didPickContentCount;
+@end
+
+@implementation FakeAllPasswordInjectionHandler
+
+#pragma mark - ManualFillContentInjector
+
+- (void)userDidPickContent:(NSString*)content
+             passwordField:(BOOL)passwordField
+             requiresHTTPS:(BOOL)requiresHTTPS
+           jumpToNextField:(BOOL)jumpToNextField
+         requiresSameFrame:(BOOL)requiresSameFrame {
+  self.didPickContentCount++;
+}
+
+- (BOOL)isActiveFormAPasswordForm {
+  return NO;
+}
+
+- (url::Origin)activeWebFrameOrigin {
+  return self.activeOrigin;
+}
+
+- (std::string)activeWebFrameID {
+  return self.activeFrameID;
+}
+
+@end
 
 // Test fixture for ManualFillAllPasswordCoordinator.
 class ManualFillAllPasswordCoordinatorTest : public PlatformTest {
@@ -95,10 +153,25 @@ class ManualFillAllPasswordCoordinatorTest : public PlatformTest {
     root_view_controller_ = [[UIViewController alloc] init];
     scoped_window_.Get().rootViewController = root_view_controller_;
 
+    injection_handler_ = [[FakeAllPasswordInjectionHandler alloc]
+          initWithWebStateList:browser_->GetWebStateList()
+          securityAlertHandler:nil
+        reauthenticationModule:nil
+          formSuggestionClient:nil
+        autofillProviderGetter:base::BindRepeating(
+                                   [](web::WebState* web_state)
+                                       -> id<FormSuggestionProvider> {
+                                     return nil;
+                                   })];
+    injection_handler_.activeOrigin = url::Origin::Create(GURL(kConfirmedURL));
+    injection_handler_.activeFrameID = std::string(kConfirmedFrameID);
+
     coordinator_ = [[ManualFillAllPasswordCoordinator alloc]
         initWithBaseViewController:root_view_controller_
                            browser:browser_.get()
-                  injectionHandler:nil];
+                  injectionHandler:injection_handler_
+                   confirmedOrigin:url::Origin::Create(GURL(kConfirmedURL))
+                  confirmedFrameID:std::string(kConfirmedFrameID)];
   }
 
   void TearDown() override {
@@ -134,6 +207,7 @@ class ManualFillAllPasswordCoordinatorTest : public PlatformTest {
   ScopedKeyWindow scoped_window_;
   FakeReauthenticationModule* fake_reauth_module_ = nil;
   id mocked_scene_handler_;
+  FakeAllPasswordInjectionHandler* injection_handler_ = nil;
   ManualFillAllPasswordCoordinator* coordinator_ = nil;
 };
 
@@ -149,4 +223,45 @@ TEST_F(ManualFillAllPasswordCoordinatorTest,
 
   // Successful auth should leave Passwords visible.
   ASSERT_TRUE(ArePasswordsVisible());
+}
+
+// Tests that `ManualFillAllPasswordCoordinator` pins its mediator to the
+// confirmed origin and frame ID and forwards dismissal without injecting when
+// the active frame changes.
+TEST_F(ManualFillAllPasswordCoordinatorTest,
+       DismissesCoordinatorWithoutInjectionWhenConfirmedFrameDrifts) {
+  OCMockObject<ManualFillAllPasswordCoordinatorDelegate>* mock_delegate =
+      OCMStrictProtocolMock(
+          @protocol(ManualFillAllPasswordCoordinatorDelegate));
+  coordinator_.manualFillAllPasswordCoordinatorDelegate = mock_delegate;
+  StartCoordinator();
+
+  ASSERT_NE(coordinator_.credentialsMediator, nil);
+
+  ManualFillCredential* credential =
+      [[ManualFillCredential alloc] initWithUsername:@"user@example.com"
+                                            password:@"secret"
+                                         displayName:nil
+                                            siteName:@"example.com"
+                                                host:@"example.com"
+                                                 URL:GURL(kConfirmedURL)
+                                  isBackupCredential:NO];
+
+  // A same-origin frame switch must reject injection and ask the delegate to
+  // dismiss the stale sheet.
+  injection_handler_.activeFrameID = "frame-2";
+  OCMExpect([mock_delegate
+      manualFillAllPasswordCoordinatorWantsToBeDismissed:coordinator_]);
+  [coordinator_.credentialsMediator didTapUsernameChipForCredential:credential];
+  EXPECT_OCMOCK_VERIFY(mock_delegate);
+  EXPECT_EQ(injection_handler_.didPickContentCount, 0);
+
+  // Restoring the confirmed origin and frame ID allows injection and notifies
+  // the delegate to dismiss the coordinator.
+  injection_handler_.activeFrameID = std::string(kConfirmedFrameID);
+  OCMExpect([mock_delegate
+      manualFillAllPasswordCoordinatorWantsToBeDismissed:coordinator_]);
+  [coordinator_.credentialsMediator didTapUsernameChipForCredential:credential];
+  EXPECT_OCMOCK_VERIFY(mock_delegate);
+  EXPECT_EQ(injection_handler_.didPickContentCount, 1);
 }

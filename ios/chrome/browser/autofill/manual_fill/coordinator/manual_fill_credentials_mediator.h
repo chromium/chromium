@@ -46,6 +46,11 @@ class FaviconLoader;
 - (void)manualFillCredentialsMediatorWillInjectContent:
     (ManualFillCredentialsMediator*)mediator;
 
+// Requests the delegate to dismiss the credentials UI without injecting
+// content (for example, when the target frame's origin changed while open).
+- (void)manualFillCredentialsMediatorWantsToBeDismissed:
+    (ManualFillCredentialsMediator*)mediator;
+
 // Requests the delegate to open the details of a credential in edit mode.
 - (void)manualFillCredentialsMediator:(ManualFillCredentialsMediator*)mediator
     didTriggerOpenPasswordDetailsInEditMode:

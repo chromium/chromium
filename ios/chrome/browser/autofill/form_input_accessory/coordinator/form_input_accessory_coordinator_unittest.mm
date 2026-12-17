@@ -6,8 +6,12 @@
 
 #import <UIKit/UIKit.h>
 
+#import <string>
+#import <string_view>
+
 #import "base/apple/foundation_util.h"
 #import "base/functional/callback_helpers.h"
+#import "base/memory/raw_ptr.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
@@ -21,6 +25,8 @@
 #import "components/autofill/ios/common/javascript_feature_util.h"
 #import "components/autofill/ios/form_util/form_activity_params.h"
 #import "components/autofill/ios/form_util/test_form_activity_tab_helper.h"
+#import "components/password_manager/core/browser/password_manager_test_utils.h"
+#import "components/password_manager/core/browser/password_store/test_password_store.h"
 #import "ios/chrome/browser/autofill/autofill_ai/ui/autofill_ai_source_item.h"
 #import "ios/chrome/browser/autofill/autofill_ai/ui/autofill_ai_sources_view_controller.h"
 #import "ios/chrome/browser/autofill/form_input_accessory/public/autofill_suggestion_context_menu_handler.h"
@@ -30,12 +36,18 @@
 #import "ios/chrome/browser/autofill/manual_fill/public/manual_fill_constants.h"
 #import "ios/chrome/browser/autofill/model/ios_autofill_entity_data_manager_factory.h"
 #import "ios/chrome/browser/autofill/public/autofill_settings_navigator.h"
+#import "ios/chrome/browser/device_reauth/model/fake_reauthentication_service_util.h"
+#import "ios/chrome/browser/device_reauth/model/reauthentication_service_factory.h"
+#import "ios/chrome/browser/passwords/model/ios_chrome_profile_password_store_factory.h"
+#import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/open_new_tab_command.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
+#import "ios/chrome/browser/sync/model/mock_sync_service_utils.h"
+#import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/webdata_services/model/web_data_service_factory.h"
 #import "ios/chrome/test/scoped_key_window.h"
 #import "ios/web/public/test/fakes/fake_web_frame.h"
@@ -49,14 +61,19 @@
 #import "url/gurl.h"
 #import "url/origin.h"
 
-// Category exposing protocol conformance of `FormInputAccessoryCoordinator` for
-// unit tests.
+// Category exposing protocol conformance and private methods of
+// `FormInputAccessoryCoordinator` for unit tests.
 @interface FormInputAccessoryCoordinator (Testing) <
     AutofillAiSourcesViewControllerDelegate,
     AutofillSuggestionContextMenuHandler,
     FormInputAccessoryViewControllerDelegate,
     PasswordCoordinatorDelegate>
+
 @property(nonatomic, strong) ManualFillInjectionHandler* injectionHandler;
+
+- (void)showConfirmationDialogToUseOtherPassword;
+- (void)showAllPasswordsForConfirmedOrigin:(const url::Origin&)confirmedOrigin
+                                   frameID:(const std::string&)frameID;
 @end
 
 namespace {
@@ -81,6 +98,8 @@ constexpr char kFlightReservationGuid[] =
 constexpr char kOrderGuid[] = "00000000-0000-4000-8000-000000000008";
 constexpr char kShipmentGuid[] = "00000000-0000-4000-8000-000000000009";
 constexpr char kTestSourceUrl[] = "https://mail.google.com/mail/u/0/#inbox/1";
+constexpr char kExampleOriginUrl[] = "https://example.com/";
+constexpr char kMainFrameID[] = "frame-1";
 
 // Creates a `FormSuggestion` of `type` with an empty payload.
 FormSuggestion* CreateSuggestion(SuggestionType type) {
@@ -141,6 +160,34 @@ constexpr OpenSettingsTestCase kOpenSettingsTestCases[] = {
 
 }  // namespace
 
+// `ManualFillInjectionHandler` subclass returning a configurable active frame
+// origin and frame ID.
+@interface FakeOriginManualFillInjectionHandler : ManualFillInjectionHandler
+// Security origin reported by `-activeWebFrameOrigin`.
+@property(nonatomic, assign) url::Origin activeOrigin;
+// Frame ID reported by `-activeWebFrameID`.
+@property(nonatomic, assign) std::string activeFrameID;
+// Number of times `-recordFocusedFrame` was called.
+@property(nonatomic, assign) int recordFocusedFrameCount;
+@end
+
+@implementation FakeOriginManualFillInjectionHandler
+
+- (url::Origin)activeWebFrameOrigin {
+  return self.activeOrigin;
+}
+
+- (std::string)activeWebFrameID {
+  return self.activeFrameID;
+}
+
+- (void)recordFocusedFrame {
+  self.recordFocusedFrameCount++;
+  [super recordFocusedFrame];
+}
+
+@end
+
 class FormInputAccessoryCoordinatorTest : public PlatformTest {
  protected:
   void SetUp() override {
@@ -149,11 +196,23 @@ class FormInputAccessoryCoordinatorTest : public PlatformTest {
     TestProfileIOS::Builder builder;
     builder.AddTestingFactory(ios::WebDataServiceFactory::GetInstance(),
                               ios::WebDataServiceFactory::GetDefaultFactory());
+    builder.AddTestingFactory(
+        IOSChromeProfilePasswordStoreFactory::GetInstance(),
+        base::BindOnce(&password_manager::BuildPasswordStore<
+                       password_manager::TestPasswordStore>));
+    builder.AddTestingFactory(SyncServiceFactory::GetInstance(),
+                              base::BindOnce(&CreateMockSyncService));
+    builder.AddTestingFactory(ReauthenticationServiceFactory::GetInstance(),
+                              base::BindOnce(&CreateFakeReauthService));
     profile_ = std::move(builder).Build();
-    browser_ = std::make_unique<TestBrowser>(profile_.get());
+
+    scene_state_ = [[SceneState alloc] init];
+    scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+    browser_ = std::make_unique<TestBrowser>(profile_.get(), scene_state_);
 
     auto web_state = std::make_unique<web::FakeWebState>();
-    web_state->SetBrowserState(profile_.get());
+    web_state_ = web_state.get();
+    web_state_->SetBrowserState(profile_.get());
     browser_->GetWebStateList()->InsertWebState(
         std::move(web_state),
         WebStateList::InsertionParams::Automatic().Activate());
@@ -176,8 +235,31 @@ class FormInputAccessoryCoordinatorTest : public PlatformTest {
   void TearDown() override {
     [coordinator_ stop];
     coordinator_ = nil;
+    web_state_ = nullptr;
     base_view_controller_ = nil;
     PlatformTest::TearDown();
+  }
+
+  // Installs a `FakeOriginManualFillInjectionHandler` returning `origin` and
+  // `frame_id` on `coordinator_`.
+  FakeOriginManualFillInjectionHandler* SetActiveFrame(
+      const url::Origin& origin,
+      std::string_view frame_id) {
+    FakeOriginManualFillInjectionHandler* injection_handler =
+        [[FakeOriginManualFillInjectionHandler alloc]
+              initWithWebStateList:browser_->GetWebStateList()
+              securityAlertHandler:nil
+            reauthenticationModule:nil
+              formSuggestionClient:nil
+            autofillProviderGetter:base::BindRepeating(
+                                       [](web::WebState* web_state)
+                                           -> id<FormSuggestionProvider> {
+                                         return nil;
+                                       })];
+    injection_handler.activeOrigin = origin;
+    injection_handler.activeFrameID = std::string(frame_id);
+    coordinator_.injectionHandler = injection_handler;
+    return injection_handler;
   }
 
   // Populates `EntityDataManager` with one test entity for each Autofill AI
@@ -255,7 +337,9 @@ class FormInputAccessoryCoordinatorTest : public PlatformTest {
       autofill::features::kAutofillAiWithDataSchema};
   web::WebTaskEnvironment task_environment_;
   std::unique_ptr<TestProfileIOS> profile_;
+  SceneState* scene_state_ = nil;
   std::unique_ptr<TestBrowser> browser_;
+  raw_ptr<web::FakeWebState> web_state_ = nullptr;
   UIViewController* base_view_controller_;
   ScopedKeyWindow scoped_key_window_;
   id mock_navigator_;
@@ -667,5 +751,103 @@ TEST_F(FormInputAccessoryCoordinatorTest,
   [coordinator_ showGroupedPasswordConfirmationForOrigin:@"example.org"
                                               completion:^{
                                               }];
+  EXPECT_EQ(base_view_controller_.presentedViewController, nil);
+}
+
+// Tests that `showConfirmationDialogToUseOtherPassword` presents a confirmation
+// alert displaying the top-level committed URL for a valid active frame.
+TEST_F(FormInputAccessoryCoordinatorTest,
+       OtherPasswordDialogPresentsTopLevelURLForValidActiveFrame) {
+  web_state_->SetCurrentURL(GURL("https://top-level.example/login"));
+  FakeOriginManualFillInjectionHandler* injection_handler = SetActiveFrame(
+      url::Origin::Create(GURL("https://iframe.example/")), "iframe-1");
+
+  [coordinator_ showConfirmationDialogToUseOtherPassword];
+
+  EXPECT_EQ(injection_handler.recordFocusedFrameCount, 1);
+  UIAlertController* alert_controller =
+      base::apple::ObjCCast<UIAlertController>(
+          base_view_controller_.presentedViewController);
+  ASSERT_NE(alert_controller, nil);
+  EXPECT_TRUE([alert_controller.message containsString:@"top-level.example"]);
+  EXPECT_FALSE([alert_controller.message containsString:@"iframe.example"]);
+}
+
+// Tests that `showConfirmationDialogToUseOtherPassword` fails closed without
+// presenting an alert when the active web frame origin is opaque or its frame
+// ID is empty.
+TEST_F(FormInputAccessoryCoordinatorTest,
+       OtherPasswordDialogFailsClosedForOpaqueOriginOrEmptyFrameID) {
+  web_state_->SetCurrentURL(GURL("https://top-level.example/login"));
+
+  FakeOriginManualFillInjectionHandler* injection_handler =
+      SetActiveFrame(url::Origin(), kMainFrameID);
+  [coordinator_ showConfirmationDialogToUseOtherPassword];
+  EXPECT_EQ(injection_handler.recordFocusedFrameCount, 0);
+  EXPECT_EQ(base_view_controller_.presentedViewController, nil);
+
+  injection_handler =
+      SetActiveFrame(url::Origin::Create(GURL(kExampleOriginUrl)), "");
+  [coordinator_ showConfirmationDialogToUseOtherPassword];
+  EXPECT_EQ(injection_handler.recordFocusedFrameCount, 0);
+  EXPECT_EQ(base_view_controller_.presentedViewController, nil);
+
+  // Opaque top-level URL (e.g., `about:blank`) must also fail closed even when
+  // the active frame is valid.
+  web_state_->SetCurrentURL(GURL("about:blank"));
+  injection_handler = SetActiveFrame(
+      url::Origin::Create(GURL(kExampleOriginUrl)), kMainFrameID);
+  [coordinator_ showConfirmationDialogToUseOtherPassword];
+  EXPECT_EQ(injection_handler.recordFocusedFrameCount, 0);
+  EXPECT_EQ(base_view_controller_.presentedViewController, nil);
+}
+
+// Tests that `showAllPasswordsForConfirmedOrigin:frameID:` presents All
+// Passwords when the active web frame matches the confirmed origin and frame
+// ID.
+TEST_F(FormInputAccessoryCoordinatorTest,
+       OtherPasswordContinuePresentsForMatchingActiveFrame) {
+  const url::Origin confirmed_origin =
+      url::Origin::Create(GURL(kExampleOriginUrl));
+  SetActiveFrame(confirmed_origin, kMainFrameID);
+
+  [coordinator_ showAllPasswordsForConfirmedOrigin:confirmed_origin
+                                           frameID:std::string(kMainFrameID)];
+
+  EXPECT_TRUE([base_view_controller_.presentedViewController
+      isKindOfClass:[UINavigationController class]]);
+}
+
+// Tests that `showAllPasswordsForConfirmedOrigin:frameID:` fails closed when
+// the active web frame's origin changes, its frame ID changes (even within the
+// same origin), or the confirmed snapshot is invalid.
+TEST_F(FormInputAccessoryCoordinatorTest,
+       OtherPasswordContinueFailsClosedWhenFrameOrOriginChanges) {
+  const url::Origin confirmed_origin =
+      url::Origin::Create(GURL(kExampleOriginUrl));
+
+  // Cross-origin frame under the same frame ID must fail closed.
+  SetActiveFrame(url::Origin::Create(GURL("https://other.test/")),
+                 kMainFrameID);
+  [coordinator_ showAllPasswordsForConfirmedOrigin:confirmed_origin
+                                           frameID:std::string(kMainFrameID)];
+  EXPECT_EQ(base_view_controller_.presentedViewController, nil);
+
+  // Same-origin frame switch to a different frame ID must fail closed.
+  SetActiveFrame(confirmed_origin, "frame-2");
+  [coordinator_ showAllPasswordsForConfirmedOrigin:confirmed_origin
+                                           frameID:std::string(kMainFrameID)];
+  EXPECT_EQ(base_view_controller_.presentedViewController, nil);
+
+  // Matching opaque origin (same nonce) must still fail closed.
+  const url::Origin opaque_origin;
+  SetActiveFrame(opaque_origin, kMainFrameID);
+  [coordinator_ showAllPasswordsForConfirmedOrigin:opaque_origin
+                                           frameID:std::string(kMainFrameID)];
+  EXPECT_EQ(base_view_controller_.presentedViewController, nil);
+
+  // Matching empty frame ID must still fail closed.
+  SetActiveFrame(confirmed_origin, "");
+  [coordinator_ showAllPasswordsForConfirmedOrigin:confirmed_origin frameID:""];
   EXPECT_EQ(base_view_controller_.presentedViewController, nil);
 }

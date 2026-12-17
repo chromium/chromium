@@ -1121,11 +1121,28 @@ void UndoInSessionSuppressedEntity(
 
 // Shows confirmation dialog before opening Other passwords.
 - (void)showConfirmationDialogToUseOtherPassword {
-  web::WebState* activeWebState = [self activeWebState];
+  // Snapshot the active frame's origin and ID so Continue can pin All Passwords
+  // to the confirmed frame and fail closed on opaque origins.
+  ManualFillInjectionHandler* injectionHandler = self.injectionHandler;
+  CHECK(injectionHandler);
+  const url::Origin activeOrigin = [injectionHandler activeWebFrameOrigin];
+  const std::string activeFrameID = [injectionHandler activeWebFrameID];
+  if (activeOrigin.opaque() || activeFrameID.empty()) {
+    return;
+  }
 
-  const GURL& URL = activeWebState->GetLastCommittedURL();
-  std::u16string origin = base::ASCIIToUTF16(
+  // TODO(crbug.com/594851242): Display the active frame's origin once aligned
+  // with Security Council and UX.
+  const GURL& URL = [self activeWebState]->GetLastCommittedURL();
+  std::u16string origin = base::UTF8ToUTF16(
       password_manager::GetShownOrigin(url::Origin::Create(URL)));
+  if (origin.empty()) {
+    return;
+  }
+
+  // Pin the recorded frame to the frame being confirmed so All Passwords fills
+  // remain allowed even if focus shifted since manual fill opened.
+  [injectionHandler recordFocusedFrame];
 
   NSString* title = l10n_util::GetNSString(
       IDS_IOS_MANUAL_FALLBACK_SELECT_PASSWORD_DIALOG_TITLE);
@@ -1150,12 +1167,13 @@ void UndoInSessionSuppressedEntity(
 
   NSString* actionTitle =
       l10n_util::GetNSString(IDS_IOS_CONFIRM_USING_OTHER_PASSWORD_CONTINUE);
-  [_alertCoordinator addItemWithTitle:actionTitle
-                               action:^{
-                                 [weakSelf showAllPasswords];
-                                 [weakSelf dismissAlertCoordinator];
-                               }
-                                style:UIAlertActionStyleDefault];
+  [_alertCoordinator
+      addItemWithTitle:actionTitle
+                action:^{
+                  [weakSelf showAllPasswordsForConfirmedOrigin:activeOrigin
+                                                       frameID:activeFrameID];
+                }
+                 style:UIAlertActionStyleDefault];
 
   [_alertCoordinator start];
 }
@@ -1233,8 +1251,22 @@ void UndoInSessionSuppressedEntity(
   }
 }
 
-// Opens other passwords.
-- (void)showAllPasswords {
+// Dismisses the alert and opens other passwords if the active web frame still
+// matches `confirmedOrigin` and `frameID`.
+- (void)showAllPasswordsForConfirmedOrigin:(const url::Origin&)confirmedOrigin
+                                   frameID:(const std::string&)frameID {
+  [self dismissAlertCoordinator];
+  ManualFillInjectionHandler* injectionHandler = self.injectionHandler;
+  CHECK(injectionHandler);
+  if (confirmedOrigin.opaque() || frameID.empty()) {
+    return;
+  }
+  const url::Origin currentOrigin = [injectionHandler activeWebFrameOrigin];
+  const std::string currentFrameID = [injectionHandler activeWebFrameID];
+  if (!currentOrigin.IsSameOriginWith(confirmedOrigin) ||
+      currentFrameID != frameID) {
+    return;
+  }
   [self reset];
   // The old coordinator could still be alive at this point. Stop it and release
   // it before starting a new one. See crbug.com/40063966.
@@ -1243,7 +1275,9 @@ void UndoInSessionSuppressedEntity(
   _allPasswordCoordinator = [[ManualFillAllPasswordCoordinator alloc]
       initWithBaseViewController:self.baseViewController
                          browser:self.browser
-                injectionHandler:self.injectionHandler];
+                injectionHandler:injectionHandler
+                 confirmedOrigin:confirmedOrigin
+                confirmedFrameID:frameID];
   _allPasswordCoordinator.manualFillAllPasswordCoordinatorDelegate = self;
   [_allPasswordCoordinator start];
 }
