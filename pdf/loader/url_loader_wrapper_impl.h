@@ -31,7 +31,7 @@ class URLLoaderWrapperImpl : public URLLoaderWrapper {
   ~URLLoaderWrapperImpl() override;
 
   // URLLoaderWrapper:
-  int GetContentLength() const override;
+  int64_t GetContentLength() const override;
   bool IsAcceptRangesBytes() const override;
   bool IsContentEncoded() const override;
   std::string GetContentType() const override;
@@ -58,7 +58,7 @@ class URLLoaderWrapperImpl : public URLLoaderWrapper {
 
   std::unique_ptr<UrlLoader> url_loader_;
 
-  int content_length_ = -1;
+  int64_t content_length_ = -1;
   bool accept_ranges_bytes_ = false;
   bool content_encoded_ = false;
   std::string content_type_;

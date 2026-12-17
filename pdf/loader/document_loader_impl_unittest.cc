@@ -52,8 +52,8 @@ class TestURLLoader : public URLLoaderWrapper {
       }
     }
 
-    int content_length() const { return content_length_; }
-    void set_content_length(int content_length) {
+    int64_t content_length() const { return content_length_; }
+    void set_content_length(int64_t content_length) {
       content_length_ = content_length;
     }
     bool accept_ranges_bytes() const { return accept_ranges_bytes_; }
@@ -122,7 +122,7 @@ class TestURLLoader : public URLLoaderWrapper {
     base::OnceCallback<void(bool)> did_open_callback_;
     base::OnceCallback<void(int)> did_read_callback_;
 
-    int content_length_ = -1;
+    int64_t content_length_ = -1;
     bool accept_ranges_bytes_ = false;
     bool content_encoded_ = false;
     std::string content_type_;
@@ -142,7 +142,7 @@ class TestURLLoader : public URLLoaderWrapper {
   TestURLLoader& operator=(const TestURLLoader&) = delete;
   ~TestURLLoader() override { Close(); }
 
-  int GetContentLength() const override { return data_->content_length(); }
+  int64_t GetContentLength() const override { return data_->content_length(); }
 
   bool IsAcceptRangesBytes() const override {
     return data_->accept_ranges_bytes();

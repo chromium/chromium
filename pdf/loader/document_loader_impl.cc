@@ -168,8 +168,12 @@ bool DocumentLoaderImpl::Init(std::unique_ptr<URLLoaderWrapper> loader,
   url_ = url;
   loader_ = std::move(loader);
 
-  if (!loader_->IsContentEncoded())
-    chunk_stream_.set_eof_pos(std::max(0, loader_->GetContentLength()));
+  if (!loader_->IsContentEncoded()) {
+    // A length GetDocumentSize() cannot hold leaves the size unknown, which
+    // falls back to sequential loading. See crbug.com/540801224.
+    chunk_stream_.set_eof_pos(
+        base::try_cast<uint32_t>(loader_->GetContentLength()).value_or(0u));
+  }
 
   SetPartialLoadingEnabled(
       partial_loading_enabled_ &&

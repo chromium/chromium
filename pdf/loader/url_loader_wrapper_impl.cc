@@ -6,7 +6,6 @@
 
 #include <stddef.h>
 #include <stdint.h>
-#include <stdlib.h>
 
 #include <memory>
 #include <optional>
@@ -21,6 +20,7 @@
 #include "base/functional/callback.h"
 #include "base/location.h"
 #include "base/numerics/safe_conversions.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/string_view_util.h"
 #include "base/strings/stringprintf.h"
@@ -108,7 +108,7 @@ URLLoaderWrapperImpl::~URLLoaderWrapperImpl() {
   Close();
 }
 
-int URLLoaderWrapperImpl::GetContentLength() const {
+int64_t URLLoaderWrapperImpl::GetContentLength() const {
   return content_length_;
 }
 
@@ -197,7 +197,11 @@ void URLLoaderWrapperImpl::ParseHeaders(const std::string& response_headers) {
   while (it.GetNext()) {
     std::string_view name = it.name_piece();
     if (base::EqualsCaseInsensitiveASCII(name, "content-length")) {
-      content_length_ = atoi(it.values().c_str());
+      int64_t content_length = 0;
+      content_length_ = base::StringToInt64(it.values(), &content_length) &&
+                                content_length >= 0
+                            ? content_length
+                            : -1;
     } else if (base::EqualsCaseInsensitiveASCII(name, "accept-ranges")) {
       accept_ranges_bytes_ =
           base::EqualsCaseInsensitiveASCII(it.values(), kBytes);

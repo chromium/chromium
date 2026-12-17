@@ -18,8 +18,8 @@ class URLLoaderWrapper {
  public:
   virtual ~URLLoaderWrapper() {}
 
-  // Returns length of content, will be -1, if it is unknown.
-  virtual int GetContentLength() const = 0;
+  // Returns length of content, or -1 if it is unknown or malformed.
+  virtual int64_t GetContentLength() const = 0;
 
   // Returns if the response headers contains "accept-ranges".
   virtual bool IsAcceptRangesBytes() const = 0;

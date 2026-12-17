@@ -87,6 +87,14 @@ class URLLoaderWrapperImplTest : public testing::Test {
     return std::make_unique<URLLoaderWrapperImpl>(std::move(url_loader));
   }
 
+  // Returns the content length a response carrying `value` reports.
+  int64_t ParsedContentLength(const char* value) {
+    blink::WebURLResponse response;
+    response.AddHttpHeaderField(blink::WebString::FromUtf8("Content-Length"),
+                                blink::WebString::FromUtf8(value));
+    return CreateWrapperWithResponse(response)->GetContentLength();
+  }
+
   FakeUrlLoaderClient fake_client_;
   NiceMock<base::MockCallback<UrlLoader::OpenCallback>> mock_open_callback_;
 };
@@ -247,6 +255,20 @@ TEST_F(URLLoaderWrapperImplTest, ParseHeadersMultipart) {
                               "multipart/byteranges; boundary=something");
   auto wrapper = CreateWrapperWithResponse(response);
   EXPECT_TRUE(wrapper->IsMultipart());
+}
+
+TEST_F(URLLoaderWrapperImplTest, ParseHeadersContentLength) {
+  EXPECT_EQ(123, ParsedContentLength("123"));
+  EXPECT_EQ(0, ParsedContentLength("0"));
+  EXPECT_EQ(2147483647, ParsedContentLength("2147483647"));
+  EXPECT_EQ(2147483648, ParsedContentLength("2147483648"));
+  EXPECT_EQ(5000000000, ParsedContentLength("5000000000"));
+  EXPECT_EQ(-1, ParsedContentLength("99999999999999999999"));
+  EXPECT_EQ(-1, ParsedContentLength("abc"));
+  EXPECT_EQ(-1, ParsedContentLength("123abc"));
+  EXPECT_EQ(-1, ParsedContentLength(""));
+  EXPECT_EQ(-1, ParsedContentLength("0x10"));
+  EXPECT_EQ(-1, ParsedContentLength("-1"));
 }
 
 }  // namespace chrome_pdf
