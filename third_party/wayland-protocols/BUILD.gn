@@ -262,6 +262,12 @@ wayland_protocol("xdg_toplevel_tag_protocol") {
   sources = [ "src/staging/xdg-toplevel-tag/xdg-toplevel-tag-v1.xml" ]
 }
 
+# Experimental picture-in-picture protocol shipped in KWin 6.5+.
+# Will be replaced by upstream's xdg-pip protocol once it lands.
+wayland_protocol("xx_pip_protocol") {
+  sources = [ "unstable/pip/xx-pip-v1.xml" ]
+}
+
 # Experimental session management protocol shipped in Mutter 47/48.
 # Will be replaced by upstream's version once it lands.
 wayland_protocol("xx_session_management_protocol") {
