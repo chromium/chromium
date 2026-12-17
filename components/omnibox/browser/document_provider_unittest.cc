@@ -17,6 +17,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/icu_test_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
@@ -443,6 +444,10 @@ TEST_F(DocumentProviderTest,
 #endif
 TEST_F(DocumentProviderTest,
        MAYBE_ProductDescriptionStringsAndAccessibleLabels) {
+  // The dates below are formatted in the local (ICU default) timezone. Pin it
+  // so that e.g. 19:45 GMT does not roll over to the next day in UTC+N zones.
+  base::test::ScopedRestoreDefaultTimezone la_time("America/Los_Angeles");
+
   // Dates are kept > 1 year in the past since
   // See comments for GenerateLastModifiedString in this file for references.
   const std::string kGoodJSONResponseWithMimeTypes = base::StringPrintf(
@@ -509,6 +514,9 @@ TEST_F(DocumentProviderTest,
 }
 
 TEST_F(DocumentProviderTest, MatchDescriptionString) {
+  // The dates below are formatted in the local (ICU default) timezone.
+  base::test::ScopedRestoreDefaultTimezone la_time("America/Los_Angeles");
+
   const std::string kGoodJSONResponseWithMimeTypes = base::StringPrintf(
       R"({
       "results": [
