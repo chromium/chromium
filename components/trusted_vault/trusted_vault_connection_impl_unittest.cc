@@ -722,15 +722,15 @@ TEST_P(TrustedVaultConnectionImplTest,
       connection()->RegisterAuthenticationFactor(
           /*account_info=*/CoreAccountInfo(), security_domain(),
           GetTrustedVaultKeysWithVersions(kTrustedVaultKeys,
-                                          /*last_key_version=*/1),
+                                          /*last_key_version=*/2),
           key_pair->public_key(), LocalPhysicalDevice(), callback.Get());
   ASSERT_THAT(request, NotNull());
 
   EXPECT_CALL(callback, Run(Eq(TrustedVaultRegistrationStatus::kSuccess),
-                            /*key_version=*/Eq(1)));
+                            /*key_version=*/Eq(2)));
   EXPECT_TRUE(RespondToJoinSecurityDomainsRequest(
       net::HTTP_OK, MakeJoinSecurityDomainsResponse(security_domain(),
-                                                    /*current_epoch=*/1)
+                                                    /*current_epoch=*/2)
                         .SerializeAsString()));
 
   histogram_tester().ExpectUniqueSample(
@@ -822,7 +822,7 @@ TEST_P(TrustedVaultConnectionImplTest,
       connection()->RegisterAuthenticationFactor(
           /*account_info=*/CoreAccountInfo(), security_domain(),
           GetTrustedVaultKeysWithVersions(kTrustedVaultKeys,
-                                          /*last_key_version=*/0),
+                                          /*last_key_version=*/2),
           key_pair->public_key(), LocalPhysicalDevice(), callback.Get());
   ASSERT_THAT(request, NotNull());
 
@@ -846,7 +846,7 @@ TEST_P(TrustedVaultConnectionImplTest,
       connection()->RegisterAuthenticationFactor(
           /*account_info=*/CoreAccountInfo(), security_domain(),
           GetTrustedVaultKeysWithVersions(kTrustedVaultKeys,
-                                          /*last_key_version=*/0),
+                                          /*last_key_version=*/2),
           key_pair->public_key(), LocalPhysicalDevice(), callback.Get());
   ASSERT_THAT(request, NotNull());
 
@@ -870,7 +870,7 @@ TEST_P(TrustedVaultConnectionImplTest,
       connection()->RegisterAuthenticationFactor(
           /*account_info=*/CoreAccountInfo(), security_domain(),
           GetTrustedVaultKeysWithVersions(kTrustedVaultKeys,
-                                          /*last_key_version=*/1),
+                                          /*last_key_version=*/2),
           key_pair->public_key(), LocalPhysicalDevice(), callback.Get());
   ASSERT_THAT(request, NotNull());
 
@@ -894,7 +894,7 @@ TEST_P(TrustedVaultConnectionImplTest,
       connection()->RegisterAuthenticationFactor(
           /*account_info=*/CoreAccountInfo(), security_domain(),
           GetTrustedVaultKeysWithVersions(kTrustedVaultKeys,
-                                          /*last_key_version=*/1),
+                                          /*last_key_version=*/2),
           key_pair->public_key(), LocalPhysicalDevice(), callback.Get());
   ASSERT_THAT(request, NotNull());
 
@@ -919,7 +919,7 @@ TEST_P(TrustedVaultConnectionImplTest,
       connection()->RegisterAuthenticationFactor(
           /*account_info=*/CoreAccountInfo(), security_domain(),
           GetTrustedVaultKeysWithVersions(kTrustedVaultKeys,
-                                          /*last_key_version=*/1),
+                                          /*last_key_version=*/2),
           key_pair->public_key(), LocalPhysicalDevice(), callback.Get());
   ASSERT_THAT(request, NotNull());
 
@@ -945,7 +945,7 @@ TEST_P(TrustedVaultConnectionImplTest,
       connection()->RegisterAuthenticationFactor(
           /*account_info=*/CoreAccountInfo(), security_domain(),
           GetTrustedVaultKeysWithVersions(kTrustedVaultKeys,
-                                          /*last_key_version=*/1),
+                                          /*last_key_version=*/2),
           key_pair->public_key(), LocalPhysicalDevice(), callback.Get());
   ASSERT_THAT(request, NotNull());
 
@@ -984,7 +984,7 @@ TEST_P(
       connection->RegisterAuthenticationFactor(
           /*account_info=*/CoreAccountInfo(), security_domain(),
           GetTrustedVaultKeysWithVersions(kTrustedVaultKeys,
-                                          /*last_key_version=*/1),
+                                          /*last_key_version=*/2),
           key_pair->public_key(), LocalPhysicalDevice(), callback.Get());
   ASSERT_THAT(request, NotNull());
 
@@ -1004,7 +1004,7 @@ TEST_P(TrustedVaultConnectionImplTest, ShouldCancelJoinSecurityDomainsRequest) {
       connection()->RegisterAuthenticationFactor(
           /*account_info=*/CoreAccountInfo(), security_domain(),
           GetTrustedVaultKeysWithVersions(kTrustedVaultKeys,
-                                          /*last_key_version=*/1),
+                                          /*last_key_version=*/2),
           key_pair->public_key(), LocalPhysicalDevice(), callback.Get());
   ASSERT_THAT(request, NotNull());
 
