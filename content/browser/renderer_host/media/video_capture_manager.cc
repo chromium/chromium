@@ -566,8 +566,12 @@ void VideoCaptureManager::DisconnectClient(
       (controller->HasActiveClient() || controller->HasPausedClient())) {
     // Rotate buffers to prevent cross-renderer information leaks if the
     // renderer was compromised and retained buffer handles.
-    // There is no need to invalidate buffers if the controller is being
-    // destroyed, since the device and its buffer pool will be destroyed anyway.
+    // If this was the last client, the controller and its device are released
+    // below instead. Note that this does not necessarily destroy the
+    // underlying buffer pool: a browser-side subscriber (e.g. a camera
+    // permission prompt preview) may keep the video capture service device
+    // running. VideoSourceImpl handles that case by invalidating the buffers
+    // when a subscription goes away while others remain.
     InvalidateBuffersForClient(controller);
   }
   std::ostringstream string_stream;

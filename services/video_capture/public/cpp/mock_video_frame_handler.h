@@ -26,6 +26,9 @@ class MockVideoFrameHandler : public mojom::VideoFrameHandler {
 
   void HoldAccessPermissions();
   void ReleaseAccessedFrames();
+  // Waits until the service has processed all buffer releases issued so far,
+  // so that the released buffers are available for reuse.
+  void FlushFrameAccessHandler();
   void SetDisconnectHandler(base::OnceClosure handler);
 
   // Use forwarding method to work around gmock not supporting move-only types.

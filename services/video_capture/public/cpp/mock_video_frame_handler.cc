@@ -33,6 +33,12 @@ void MockVideoFrameHandler::ReleaseAccessedFrames() {
   accessed_frame_ids_.clear();
 }
 
+void MockVideoFrameHandler::FlushFrameAccessHandler() {
+  if (frame_access_handler_.is_bound()) {
+    frame_access_handler_.FlushForTesting();
+  }
+}
+
 void MockVideoFrameHandler::SetDisconnectHandler(base::OnceClosure handler) {
   video_frame_handler_.set_disconnect_handler(std::move(handler));
 }

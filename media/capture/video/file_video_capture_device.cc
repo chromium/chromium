@@ -765,7 +765,23 @@ void FileVideoCaptureDevice::OnCaptureTask() {
 }
 
 void FileVideoCaptureDevice::InvalidateBuffers() {
-  client_->InvalidateBuffers();
+  DCHECK(thread_checker_.CalledOnValidThread());
+  if (!capture_thread_.IsRunning()) {
+    return;
+  }
+
+  // Unretained(this) is safe because StopAndDeAllocate() joins
+  // |capture_thread_| before |this| is destroyed.
+  capture_thread_.task_runner()->PostTask(
+      FROM_HERE, base::BindOnce(&FileVideoCaptureDevice::OnInvalidateBuffers,
+                                base::Unretained(this)));
+}
+
+void FileVideoCaptureDevice::OnInvalidateBuffers() {
+  DCHECK(capture_thread_.task_runner()->BelongsToCurrentThread());
+  if (client_) {
+    client_->InvalidateBuffers();
+  }
 }
 
 }  // namespace media

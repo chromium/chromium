@@ -172,22 +172,32 @@ void VideoSourceImpl::OnPushSubscriptionClosedOrDisconnectedOrDiscarded(
   // in order to allow it to send out a callback before being destroyed.
   auto subscription_ownership = std::move(push_subscriptions_[subscription]);
   push_subscriptions_.erase(subscription);
-  if (push_subscriptions_.empty()) {
-    switch (device_status_) {
-      case DeviceStatus::kNotStarted:
-        // Nothing to do here.
-        break;
-      case DeviceStatus::kStartingAsynchronously:
-        // We will check again in OnCreateDeviceResponse() whether or not there
-        // are any subscriptions.
-        break;
-      case DeviceStatus::kStarted:
+  switch (device_status_) {
+    case DeviceStatus::kNotStarted:
+      // Nothing to do here.
+      break;
+    case DeviceStatus::kStartingAsynchronously:
+      // We will check again in OnCreateDeviceResponse() whether or not there
+      // are any subscriptions.
+      break;
+    case DeviceStatus::kStarted:
+      CHECK(device_);
+      if (push_subscriptions_.empty()) {
         StopDeviceAsynchronously();
-        break;
-      case DeviceStatus::kStoppingAsynchronously:
-        // Nothing to do here.
-        break;
-    }
+      } else {
+        // The device and its buffer pool stay alive for the remaining
+        // subscribers. The departing subscriber may have been a compromised
+        // renderer that retained handles to the pool's buffers, so rotate the
+        // buffers to make sure that no further frames, including frames meant
+        // for subscribers that join later, are written to buffers it can still
+        // access.
+        device_->InvalidateBuffers();
+      }
+      break;
+    case DeviceStatus::kStoppingAsynchronously:
+      // Nothing to do here. If a restart is pending, it creates a new device
+      // with a fresh buffer pool.
+      break;
   }
   std::move(done_cb).Run();
 }
