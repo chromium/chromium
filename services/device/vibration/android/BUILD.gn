@@ -12,13 +12,17 @@ generate_jni("vibration_jni_headers") {
 }
 
 android_library("vibration_manager_java") {
-  visibility = [ "//services/device:*" ]
+  visibility = [
+    "//services:*",
+    "//services/device:*",
+  ]
 
   sources =
       [ "java/src/org/chromium/device/vibration/VibrationManagerAndroid.java" ]
 
   deps = [
     "//base:base_java",
+    "//third_party/androidx:androidx_annotation_annotation_java",
     "//third_party/jni_zero:jni_zero_java",
   ]
 }

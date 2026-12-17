@@ -6,8 +6,14 @@ package org.chromium.device.vibration;
 
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.media.AudioAttributes;
 import android.media.AudioManager;
+import android.os.Build;
+import android.os.VibrationAttributes;
+import android.os.VibrationEffect;
 import android.os.Vibrator;
+
+import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
@@ -42,6 +48,14 @@ public class VibrationManagerAndroid {
         }
     }
 
+    @VisibleForTesting
+    VibrationManagerAndroid(
+            AudioManager audioManager, Vibrator vibrator, boolean hasVibratePermission) {
+        mAudioManager = audioManager;
+        mVibrator = vibrator;
+        mHasVibratePermission = hasVibratePermission;
+    }
+
     @CalledByNative
     static VibrationManagerAndroid getInstance() {
         return new VibrationManagerAndroid();
@@ -58,7 +72,26 @@ public class VibrationManagerAndroid {
 
         if (mAudioManager.getRingerMode() != AudioManager.RINGER_MODE_SILENT
                 && mHasVibratePermission) {
-            mVibrator.vibrate(sanitizedMilliseconds);
+            vibrateWithMediaUsage(sanitizedMilliseconds);
+        }
+    }
+
+    private void vibrateWithMediaUsage(long milliseconds) {
+        VibrationEffect effect =
+                VibrationEffect.createOneShot(milliseconds, VibrationEffect.DEFAULT_AMPLITUDE);
+        // Android 13+ reclassifies USAGE_UNKNOWN effects of up to 1000ms as USAGE_TOUCH and drops
+        // them when touch feedback is disabled. Web vibrations are page content rather than touch
+        // feedback, so tag every duration as media.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            VibrationAttributes attributes =
+                    new VibrationAttributes.Builder()
+                            .setUsage(VibrationAttributes.USAGE_MEDIA)
+                            .build();
+            mVibrator.vibrate(effect, attributes);
+        } else {
+            AudioAttributes attributes =
+                    new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build();
+            mVibrator.vibrate(effect, attributes);
         }
     }
 
