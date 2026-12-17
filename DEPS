@@ -2697,7 +2697,7 @@ deps = {
   'src/third_party/libprotobuf-mutator/src':
     Var('chromium_git') + '/external/github.com/google/libprotobuf-mutator.git' + '@' +  Var('libprotobuf-mutator'),
 
-  'src/third_party/libsrtp':
+  'src/third_party/libsrtp/src':
     Var('chromium_git') + '/chromium/deps/libsrtp.git' + '@' + 'cd5d177bf1fde755ddb4c7f0d9ff7693f8b49e5e',
 
   'src/third_party/libva-fake-driver/src':

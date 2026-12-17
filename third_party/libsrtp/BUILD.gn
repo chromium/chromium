@@ -1,0 +1,276 @@
+# Copyright 2014 The Chromium Authors. All rights reserved.
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//testing/test.gni")
+import("//third_party/libsrtp/options.gni")
+
+declare_args() {
+  # Tests may not be appropriate for some build environments, e.g. Windows.
+  # Rather than enumerate valid options, we just let clients ask for them.
+  build_libsrtp_tests = false
+}
+
+config("external_ssl_library") {
+  if (libsrtp_ssl_root != "") {
+    include_dirs = [ libsrtp_ssl_root ]
+  }
+  libs = [
+    "crypto",
+    "ssl",
+  ]
+}
+
+config("libsrtp_config") {
+  defines = [
+    # Package identity
+    "PACKAGE_STRING=\"24b3bf8f19b6f5ab4cd2bcceb4f4064e\"",
+    "PACKAGE_VERSION=\"24b3bf8f19b6f5ab4cd2bcceb4f4064e\"",
+
+    # Config
+    "HAVE_CONFIG_H",
+    "OPENSSL",
+    "GCM",
+
+    # Platform properties
+    "HAVE_STDLIB_H",
+    "HAVE_STRING_H",
+    "HAVE_STDINT_H",
+    "HAVE_INTTYPES_H",
+    "HAVE_INT16_T",
+    "HAVE_INT32_T",
+    "HAVE_INT8_T",
+    "HAVE_UINT16_T",
+    "HAVE_UINT32_T",
+    "HAVE_UINT64_T",
+    "HAVE_UINT8_T",
+  ]
+
+  if (is_posix || is_fuchsia) {
+    defines += [
+      "HAVE_ARPA_INET_H",
+      "HAVE_NETINET_IN_H",
+      "HAVE_SYS_TYPES_H",
+      "HAVE_UNISTD_H",
+    ]
+  }
+  if (is_win) {
+    defines += [ "HAVE_WINSOCK2_H" ]
+  }
+
+  # cryptex is supported since v2.8.0.
+  defines += [ "LIBSRTP_HAVE_CRYPTEX" ]
+
+  # Supports clients depending on SRTP_RELATIVE_PATH.
+  # TODO(mattdr): Remove SRTP_RELATIVE_PATH and this config.
+  include_dirs = [
+    "src",
+    "src/config",
+    "src/include",
+    "src/crypto/include",
+  ]
+}
+
+config("libsrtp_warnings") {
+  cflags = []
+  if (is_win) {
+    cflags += [ "/wd4018" ]  # Signed/unsigned mismatch in comparison
+  }
+}
+
+static_library("libsrtp") {
+  configs -= [ "//build/config/compiler:chromium_code" ]
+  configs += [ "//build/config/compiler:no_chromium_code" ]
+  configs += [ ":libsrtp_warnings" ]
+  public_configs = [ ":libsrtp_config" ]
+  sources = [
+    # includes
+    "src/include/srtp.h",
+
+    # headers
+    "src/crypto/cipher/cipher_test_cases.h",
+    "src/crypto/hash/auth_test_cases.h",
+    "src/crypto/include/aes.h",
+    "src/crypto/include/aes_gcm.h",
+    "src/crypto/include/aes_icm.h",
+    "src/crypto/include/aes_icm_ext.h",
+    "src/crypto/include/alloc.h",
+    "src/crypto/include/auth.h",
+    "src/crypto/include/cipher.h",
+    "src/crypto/include/cipher_priv.h",
+    "src/crypto/include/cipher_types.h",
+    "src/crypto/include/crypto_kernel.h",
+    "src/crypto/include/crypto_types.h",
+    "src/crypto/include/datatypes.h",
+    "src/crypto/include/err.h",
+    "src/crypto/include/integers.h",
+    "src/crypto/include/key.h",
+    "src/crypto/include/null_auth.h",
+    "src/crypto/include/null_cipher.h",
+    "src/crypto/include/rdb.h",
+    "src/crypto/include/rdbx.h",
+    "src/include/srtp_priv.h",
+
+    # sources
+    "src/crypto/cipher/aes_gcm_ossl.c",
+    "src/crypto/cipher/aes_icm_ossl.c",
+    "src/crypto/cipher/cipher.c",
+    "src/crypto/cipher/cipher_test_cases.c",
+    "src/crypto/cipher/null_cipher.c",
+    "src/crypto/hash/auth.c",
+    "src/crypto/hash/auth_test_cases.c",
+    "src/crypto/hash/hmac_ossl.c",
+    "src/crypto/hash/null_auth.c",
+    "src/crypto/kernel/alloc.c",
+    "src/crypto/kernel/crypto_kernel.c",
+    "src/crypto/kernel/err.c",
+    "src/crypto/kernel/key.c",
+    "src/crypto/math/datatypes.c",
+    "src/crypto/replay/rdb.c",
+    "src/crypto/replay/rdbx.c",
+    "src/srtp/srtp.c",
+
+    # TODO(bugs.webrtc.org/11915): The following files are not needed by
+    # WebRTC and they are not part of the build and the checkout.
+    # Adding them to the build, requires the addition of some conditionals
+    # since these files include duplicated symbols and cannot be built
+    # together.
+    #
+    # "src/crypto/include/hmac.h",
+    # "src/crypto/include/sha1.h",
+    # "src/crypto/cipher/aes.c",
+    # "src/crypto/cipher/aes_icm.c",
+    # "src/crypto/hash/hmac.c",
+    # "src/crypto/hash/sha1.c",
+    # "src/crypto/cipher/aes_gcm_nss.c",
+    # "src/crypto/cipher/aes_icm_nss.c",
+  ]
+
+  deps = []
+  if (libsrtp_build_boringssl) {
+    deps += [ "//third_party/boringssl" ]
+  } else {
+    configs += [ ":external_ssl_library" ]
+  }
+}
+
+if (build_libsrtp_tests) {
+  config("srtp_test_config") {
+    include_dirs = [ "src/test" ]
+    configs = [ ":libsrtp_warnings" ]
+  }
+
+  template("srtp_test") {
+    test("${target_name}") {
+      output_name = invoker.target_name
+      output_dir = "${root_out_dir}/srtp_tests"
+      configs -= [ "//build/config/compiler:chromium_code" ]
+      configs += [ "//build/config/compiler:no_chromium_code" ]
+      configs += [ ":srtp_test_config" ]
+      deps = [ ":libsrtp" ]
+      sources = [
+                  "src/test/getopt_s.c",
+                  "src/test/getopt_s.h",
+                  "src/test/ut_sim.c",
+                  "src/test/ut_sim.h",
+                  "src/test/util.c",
+                  "src/test/util.h",
+                ] + invoker.sources
+      testonly = true
+    }
+  }
+
+  srtp_test("rdbx_driver") {
+    sources = [ "src/test/rdbx_driver.c" ]
+  }
+
+  srtp_test("replay_driver") {
+    sources = [ "src/test/replay_driver.c" ]
+  }
+
+  srtp_test("roc_driver") {
+    sources = [ "src/test/roc_driver.c" ]
+  }
+
+  srtp_test("srtp_driver") {
+    sources = [ "src/test/srtp_driver.c" ]
+  }
+
+  srtp_test("test_srtp") {
+    sources = [
+      "src/test/cutest.h",
+      "src/test/test_srtp.c",
+    ]
+  }
+
+  srtp_test("cipher_driver") {
+    sources = [ "src/crypto/test/cipher_driver.c" ]
+  }
+
+  srtp_test("datatypes_driver") {
+    sources = [ "src/crypto/test/datatypes_driver.c" ]
+  }
+
+  srtp_test("kernel_driver") {
+    sources = [ "src/crypto/test/kernel_driver.c" ]
+  }
+
+  executable("rtpw") {
+    configs -= [ "//build/config/compiler:chromium_code" ]
+    configs += [ "//build/config/compiler:no_chromium_code" ]
+    configs += [ ":srtp_test_config" ]
+    output_dir = "${root_out_dir}/srtp_tests"
+    deps = [
+      ":cipher_driver",
+      ":libsrtp",
+    ]
+    sources = [
+      "src/test/getopt_s.c",
+      "src/test/getopt_s.h",
+      "src/test/rtp.c",
+      "src/test/rtp.h",
+      "src/test/rtpw.c",
+      "src/test/util.c",
+      "src/test/util.h",
+
+      # The original Makefile includes this file, but all the functions rtpw
+      # uses have been moved to util.c.
+      "src/crypto/math/datatypes.c",
+    ]
+    defines = [ "HAVE_SYS_SOCKET_H" ]
+    testonly = true
+  }
+
+  copy("test_scripts") {
+    sources = [
+      "src/run_all_tests.sh",
+      "src/test/rtpw_test.sh",
+      "src/test/rtpw_test_gcm.sh",
+    ]
+    outputs = [ "${root_out_dir}/srtp_tests/{{source_file_part}}" ]
+    testonly = true
+  }
+
+  copy("test_data") {
+    sources = [ "src/test/words.txt" ]
+    outputs = [ "${root_out_dir}/srtp_tests/{{source_file_part}}" ]
+    testonly = true
+  }
+
+  group("srtp_tests") {
+    deps = [
+      ":cipher_driver",
+      ":datatypes_driver",
+      ":kernel_driver",
+      ":rdbx_driver",
+      ":replay_driver",
+      ":roc_driver",
+      ":rtpw",
+      ":srtp_driver",
+      ":test_data",
+      ":test_scripts",
+      ":test_srtp",
+    ]
+    testonly = true
+  }
+}

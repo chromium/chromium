@@ -386,8 +386,8 @@
 [submodule "third_party/libprotobuf-mutator/src"]
 	path = third_party/libprotobuf-mutator/src
 	url = https://chromium.googlesource.com/external/github.com/google/libprotobuf-mutator
-[submodule "third_party/libsrtp"]
-	path = third_party/libsrtp
+[submodule "third_party/libsrtp/src"]
+	path = third_party/libsrtp/src
 	url = https://chromium.googlesource.com/chromium/deps/libsrtp
 [submodule "third_party/libva-fake-driver/src"]
 	path = third_party/libva-fake-driver/src

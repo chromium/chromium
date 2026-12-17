@@ -1,0 +1,19 @@
+Name: libsrtp
+URL: https://github.com/cisco/libsrtp
+Version: 2.8.0
+Revision: 24b3bf8f19b6f5ab4cd2bcceb4f4064efca86fd5
+Update Mechanism: Manual
+License: BSD-3-Clause
+License File: src/LICENSE
+Security Critical: Yes
+Shipped: yes
+
+Description:
+  libsrtp provides secure media transmission in real
+  time communications. It's used with WebRTC which
+  provides the p2p session setup.
+
+Local Modifications:
+* removed many unused files, e.g. all non-OpenSSL cipher implementations
+* renamed VERSION to LIBSRTP_VERSION
+* cherry-picked the upstream format specifier fix for Windows, see webrtc:361372443

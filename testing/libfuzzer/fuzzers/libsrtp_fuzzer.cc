@@ -13,9 +13,9 @@
 #include "base/containers/span.h"
 #include "base/containers/span_reader.h"
 #include "testing/libfuzzer/libfuzzer_base_wrappers.h"
-#include "third_party/libsrtp/include/srtp.h"
-#include "third_party/libsrtp/include/srtp_priv.h"
-#include "third_party/libsrtp/test/rtp.h"
+#include "third_party/libsrtp/src/include/srtp.h"
+#include "third_party/libsrtp/src/include/srtp_priv.h"
+#include "third_party/libsrtp/src/test/rtp.h"
 
 // TODO(katrielc) Also test the authenticated path, which is what
 // WebRTC uses.  This is nontrivial because you need to bypass the MAC
