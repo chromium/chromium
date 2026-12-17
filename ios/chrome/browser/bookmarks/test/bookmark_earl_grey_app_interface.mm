@@ -30,7 +30,6 @@
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/test/app/chrome_test_util.h"
 #import "ios/testing/nserror_util.h"
-#import "ui/base/models/tree_node_iterator.h"
 #import "url/gurl.h"
 
 namespace {
