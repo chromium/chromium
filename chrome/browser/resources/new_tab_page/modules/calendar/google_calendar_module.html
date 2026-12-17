@@ -8,6 +8,7 @@
 </ntp-module-header>
 <ntp-calendar id="calendar"
     .events="${this.events}"
+    .showSignInPrompt="${this.widgetPlatformEnabled_ && !this.isSignedIn_}"
     calendar-link="https://calendar.google.com"
     module-name="GoogleCalendar">
 </ntp-calendar>

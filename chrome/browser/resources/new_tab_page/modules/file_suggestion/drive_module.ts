@@ -52,6 +52,8 @@ export class DriveModuleElement extends DriveModuleElementBase {
       loadTimeData.getBoolean('showDriveModuleSeeMoreLink');
   protected readonly widgetPlatformEnabled_: boolean =
       loadTimeData.getBoolean('widgetPlatformEnabled');
+  protected readonly isSignedIn_: boolean =
+      loadTimeData.getBoolean('isSignedIn');
 
   protected getMenuItems_(): MenuItem[] {
     return [
@@ -103,8 +105,13 @@ declare global {
 customElements.define(DriveModuleElement.is, DriveModuleElement);
 
 async function createDriveElement(): Promise<DriveModuleElement|null> {
+  const widgetPlatformEnabled =
+      loadTimeData.getBoolean('widgetPlatformEnabled');
+  if (widgetPlatformEnabled && !loadTimeData.getBoolean('isSignedIn')) {
+    return document.createElement('ntp-drive-module');
+  }
   const {files} = await FileProxy.getHandler().getFiles();
-  if (files.length === 0 && !loadTimeData.getBoolean('widgetPlatformEnabled')) {
+  if (files.length === 0 && !widgetPlatformEnabled) {
     return null;
   }
   const element = document.createElement('ntp-drive-module');

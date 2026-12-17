@@ -9,6 +9,7 @@ import './page_favicon.js';
 import '../icons.html.js';
 import '../info_dialog.js';
 import '../module_header.js';
+import '../widget_platform/widget_sign_in_prompt.js';
 
 import {assert} from 'chrome://resources/js/assert.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
@@ -86,6 +87,11 @@ export class MostRelevantTabResumptionModuleElement extends I18nMixinLit
           'mostRelevantTabResumptionAllowFaviconServerFallback');
   protected readonly widgetPlatformEnabled_: boolean =
       loadTimeData.getBoolean('widgetPlatformEnabled');
+  private readonly isSignedIn_: boolean = loadTimeData.getBoolean('isSignedIn');
+
+  protected shouldShowSignInPrompt_(): boolean {
+    return this.widgetPlatformEnabled_ && !this.isSignedIn_;
+  }
 
   protected getMenuItems_(): MenuItem[] {
     return [
@@ -231,10 +237,13 @@ customElements.define(
 
 async function createElement():
     Promise<MostRelevantTabResumptionModuleElement|null> {
-  const {urlVisits} = await MostRelevantTabResumptionProxyImpl.getInstance()
-                          .handler.getURLVisits();
   const widgetPlatformEnabled =
       loadTimeData.getBoolean('widgetPlatformEnabled');
+  if (widgetPlatformEnabled && !loadTimeData.getBoolean('isSignedIn')) {
+    return document.createElement('ntp-most-relevant-tab-resumption-module');
+  }
+  const {urlVisits} = await MostRelevantTabResumptionProxyImpl.getInstance()
+                          .handler.getURLVisits();
   if (!urlVisits || (!widgetPlatformEnabled && urlVisits.length === 0)) {
     return null;
   }

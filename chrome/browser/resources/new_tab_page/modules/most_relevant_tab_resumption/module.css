@@ -189,3 +189,14 @@ cr-icon-button {
 :host-context([widget-platform-enabled]) #urlVisitsList {
   overflow: clip;
 }
+
+#urlVisits[signed-out] {
+  background-color: transparent;
+  border-radius: 0;
+  flex: 1 1 auto;
+}
+
+#urlVisits[signed-out] #urlVisitsList {
+  display: flex;
+  flex-direction: column;
+}

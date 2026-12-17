@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
 import '../icons.html.js';
+import '../widget_platform/widget_sign_in_prompt.js';
 import './calendar_event.js';
 import './calendar_timeline.js';
 
@@ -40,12 +41,6 @@ function formatZeroStateStartTime(date: Date): string {
       .trim();
 }
 
-export interface CalendarElement {
-  $: {
-    seeMore: HTMLElement,
-  };
-}
-
 const CalendarElementBase = I18nMixinLit(CrLitElement);
 
 /**
@@ -69,6 +64,7 @@ export class CalendarElement extends CalendarElementBase {
       calendarLink: {type: String},
       events: {type: Array},
       moduleName: {type: String},
+      showSignInPrompt: {type: Boolean},
       doubleBookedIndices_: {type: Array},
       expandedEventIndex_: {type: Number},
       zeroState_: {type: Object},
@@ -78,6 +74,7 @@ export class CalendarElement extends CalendarElementBase {
   accessor calendarLink: string = '';
   accessor events: CalendarEvent[] = [];
   accessor moduleName: string = '';
+  accessor showSignInPrompt: boolean = false;
 
   protected readonly widgetPlatformEnabled_: boolean =
       loadTimeData.getBoolean('widgetPlatformEnabled');
@@ -106,12 +103,21 @@ export class CalendarElement extends CalendarElementBase {
   override willUpdate(changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties);
 
+    if (this.showSignInPrompt) {
+      this.zeroState_ = null;
+      this.expandedEventIndex_ = -1;
+      this.doubleBookedIndices_ = [];
+      return;
+    }
+
+    const signInChanged = changedProperties.has('showSignInPrompt');
     if (this.widgetPlatformEnabled_ &&
-        (!this.hasUpdated || changedProperties.has('events'))) {
+        (!this.hasUpdated || changedProperties.has('events') ||
+         signInChanged)) {
       this.zeroState_ = this.computeZeroState_();
     }
 
-    if (changedProperties.has('events')) {
+    if (changedProperties.has('events') || signInChanged) {
       this.lastUpdatedMs_ = WindowProxy.getInstance().currentTimeMs();
       if (this.zeroState_) {
         this.expandedEventIndex_ = -1;

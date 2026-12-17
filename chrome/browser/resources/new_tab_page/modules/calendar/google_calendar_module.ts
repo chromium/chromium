@@ -49,6 +49,10 @@ export class GoogleCalendarModuleElement extends
   }
 
   accessor events: CalendarEvent[] = [];
+  protected readonly widgetPlatformEnabled_: boolean =
+      loadTimeData.getBoolean('widgetPlatformEnabled');
+  protected readonly isSignedIn_: boolean =
+      loadTimeData.getBoolean('isSignedIn');
   protected accessor showInfoDialog_: boolean = false;
 
   protected getMenuItems_(): MenuItem[] {
@@ -101,10 +105,14 @@ customElements.define(
 
 async function createGoogleCalendarElement():
     Promise<GoogleCalendarModuleElement|null> {
+  const widgetPlatformEnabled =
+      loadTimeData.getBoolean('widgetPlatformEnabled');
+  if (widgetPlatformEnabled && !loadTimeData.getBoolean('isSignedIn')) {
+    return document.createElement('ntp-google-calendar-module');
+  }
   const {events} =
       await GoogleCalendarProxyImpl.getInstance().handler.getEvents();
-  if (events.length === 0 &&
-      !loadTimeData.getBoolean('widgetPlatformEnabled')) {
+  if (events.length === 0 && !widgetPlatformEnabled) {
     return null;
   }
   const element = document.createElement('ntp-google-calendar-module');

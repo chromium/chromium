@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {DismissModuleElementEvent, MostRelevantTabResumptionModuleElement} from 'chrome://new-tab-page/lazy_load.js';
+import type {DismissModuleElementEvent, MostRelevantTabResumptionModuleElement, WidgetSignInPromptElement} from 'chrome://new-tab-page/lazy_load.js';
 import {mostRelevantTabResumptionDescriptor, MostRelevantTabResumptionProxyImpl} from 'chrome://new-tab-page/lazy_load.js';
 import type {URLVisit} from 'chrome://new-tab-page/new_tab_page.js';
 import {$$, DecorationType, FormFactor, ScoredURLUserAction, TabResumptionPageHandlerRemote as PageHandlerRemote, VisitSource} from 'chrome://new-tab-page/new_tab_page.js';
@@ -11,7 +11,7 @@ import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_as
 import type {MetricsTracker} from 'chrome://webui-test/metrics_test_support.js';
 import {fakeMetricsPrivate} from 'chrome://webui-test/metrics_test_support.js';
 import type {TestMock} from 'chrome://webui-test/test_mock.js';
-import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
+import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {installMock} from '../../test_support.js';
 
@@ -52,6 +52,7 @@ suite('NewTabPageModulesMostRelevantTabResumptionModuleTest', () => {
 
   suiteSetup(() => {
     loadTimeData.overrideValues({
+      isSignedIn: true,
       modulesRedesignedEnabled: true,
       modulesMostRelevantTabResumptionSeeMoreAcc: 'See more tabs',
       widgetPlatformEnabled: false,
@@ -106,11 +107,10 @@ suite('NewTabPageModulesMostRelevantTabResumptionModuleTest', () => {
       const actionMenuItems =
           [...actionMenu.querySelectorAll('button.dropdown-item')];
       assertEquals(3, actionMenuItems.length);
-      ['disable', 'info', 'customize-module'].forEach(
-          (action, index) => {
-            assertEquals(
-                action, actionMenuItems[index]!.getAttribute('data-action'));
-          });
+      ['disable', 'info', 'customize-module'].forEach((action, index) => {
+        assertEquals(
+            action, actionMenuItems[index]!.getAttribute('data-action'));
+      });
     });
 
     test('Header info button click opens info dialog', async () => {
@@ -246,6 +246,7 @@ suite('NewTabPageModulesMostRelevantTabResumptionModuleTest', () => {
   suite('WidgetPlatform', () => {
     setup(() => {
       loadTimeData.overrideValues({
+        isSignedIn: true,
         widgetPlatformEnabled: true,
         modulesTabResumptionZeroStateTitle: 'No recent tabs yet',
         modulesTabResumptionZeroStateText:
@@ -254,7 +255,10 @@ suite('NewTabPageModulesMostRelevantTabResumptionModuleTest', () => {
     });
 
     teardown(() => {
-      loadTimeData.overrideValues({widgetPlatformEnabled: false});
+      loadTimeData.overrideValues({
+        isSignedIn: true,
+        widgetPlatformEnabled: false,
+      });
     });
 
     test('Renders and records all visits beyond the max', async () => {
@@ -316,6 +320,35 @@ suite('NewTabPageModulesMostRelevantTabResumptionModuleTest', () => {
       assertEquals(
           1, moduleElement.shadowRoot.querySelectorAll('a.url-visit').length);
       assertEquals(1, handler.getCallCount('restoreURLVisit'));
+    });
+
+    test('Shows sign-in prompt when signed out', async () => {
+      loadTimeData.overrideValues({
+        isSignedIn: false,
+        widgetSignInButton: 'Sign in',
+        modulesTabResumptionSignInHeading: 'Sign in to see tabs',
+        modulesTabResumptionSignInDescription:
+            'Tabs on your other devices show up here.',
+      });
+
+      const moduleElement =
+          await mostRelevantTabResumptionDescriptor.initialize(0) as
+          MostRelevantTabResumptionModuleElement;
+      assertTrue(!!moduleElement);
+      document.body.append(moduleElement);
+      await microtasksFinished();
+
+      assertEquals(0, handler.getCallCount('getURLVisits'));
+      const prompt =
+          moduleElement.shadowRoot.querySelector<WidgetSignInPromptElement>(
+              '#signInPrompt');
+      assertTrue(isVisible(prompt));
+      assertEquals('cr:devices', prompt!.icon);
+      assertEquals('Sign in to see tabs', prompt!.heading);
+      assertEquals(
+          'Tabs on your other devices show up here.', prompt!.description);
+      assertEquals(null, $$(moduleElement, '#zeroState'));
+      assertEquals(null, $$(moduleElement, '#seeMoreButtonContainer'));
     });
   });
 });

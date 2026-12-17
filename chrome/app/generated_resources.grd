@@ -8767,6 +8767,24 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_WIDGET_SIGN_IN_BUTTON" desc="Label for the action button on signed-out New Tab Page widget cards that opens Chrome sign-in.">
         Sign in
       </message>
+      <message name="IDS_NTP_MODULES_CALENDAR_SIGN_IN_HEADING" desc="Heading shown on the New Tab Page Calendar widget when the user is signed out of Chrome.">
+        Sign in to see your meetings
+      </message>
+      <message name="IDS_NTP_MODULES_CALENDAR_SIGN_IN_DESCRIPTION" desc="Description shown on the New Tab Page Calendar widget when the user is signed out of Chrome.">
+        Today's meetings and what's next show up here.
+      </message>
+      <message name="IDS_NTP_MODULES_DRIVE_SIGN_IN_HEADING" desc="Heading shown on the New Tab Page Drive widget when the user is signed out of Chrome.">
+        Sign in to see your files
+      </message>
+      <message name="IDS_NTP_MODULES_DRIVE_SIGN_IN_DESCRIPTION" desc="Description shown on the New Tab Page Drive widget when the user is signed out of Chrome.">
+        Files you open or that are shared with you show up here.
+      </message>
+      <message name="IDS_NTP_MODULES_TAB_RESUMPTION_SIGN_IN_HEADING" desc="Heading shown on the New Tab Page Tab Resumption widget when the user is signed out of Chrome.">
+        Sign in to see tabs
+      </message>
+      <message name="IDS_NTP_MODULES_TAB_RESUMPTION_SIGN_IN_DESCRIPTION" desc="Description shown on the New Tab Page Tab Resumption widget when the user is signed out of Chrome.">
+        Tabs on your other devices show up here.
+      </message>
 
       <message name="IDS_NTP_WIDGET_OPEN_WINDOWS_TITLE" desc="Title for the Open Windows widget on the New Tab Page.">
         Open windows

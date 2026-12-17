@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {DisableModuleEvent, DriveModuleElement} from 'chrome://new-tab-page/lazy_load.js';
+import type {DisableModuleEvent, DriveModuleElement, WidgetSignInPromptElement} from 'chrome://new-tab-page/lazy_load.js';
 import {driveModuleDescriptor, FileProxy} from 'chrome://new-tab-page/lazy_load.js';
 import {$$, DriveSuggestionHandlerRemote} from 'chrome://new-tab-page/new_tab_page.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
@@ -27,7 +27,10 @@ suite('DriveModuleV2', () => {
 
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
-    loadTimeData.overrideValues({widgetPlatformEnabled: false});
+    loadTimeData.overrideValues({
+      isSignedIn: true,
+      widgetPlatformEnabled: false,
+    });
     handler = installMock(DriveSuggestionHandlerRemote, FileProxy.setHandler);
   });
 
@@ -329,5 +332,38 @@ suite('DriveModuleV2', () => {
             '#seeMoreButtonContainer a');
         assertTrue(isVisible(link));
         assertEquals('Open Drive', link!.textContent.trim());
+      });
+
+  test(
+      'shows sign-in prompt when signed out under widget platform',
+      async () => {
+        loadTimeData.overrideValues({
+          isSignedIn: false,
+          widgetPlatformEnabled: true,
+          widgetSignInButton: 'Sign in',
+          modulesDriveSignInHeading: 'Sign in to see your files',
+          modulesDriveSignInDescription:
+              'Files you open or that are shared with you show up here.',
+        });
+
+        const module =
+            await driveModuleDescriptor.initialize(0) as DriveModuleElement;
+        assertTrue(!!module);
+        document.body.append(module);
+        await microtasksFinished();
+
+        assertEquals(0, handler.getCallCount('getFiles'));
+        const fileShadow = module.$.fileSuggestion.shadowRoot;
+        const prompt = fileShadow.querySelector<WidgetSignInPromptElement>(
+            '#signInPrompt');
+        assertTrue(isVisible(prompt));
+        assertEquals('modules:description', prompt!.icon);
+        assertEquals('Sign in to see your files', prompt!.heading);
+        assertEquals(
+            'Files you open or that are shared with you show up here.',
+            prompt!.description);
+        assertFalse(!!fileShadow.querySelector('#zeroState'));
+        assertFalse(!!fileShadow.querySelector('a.file-row'));
+        assertFalse(!!fileShadow.querySelector('#seeMoreButtonContainer'));
       });
 });

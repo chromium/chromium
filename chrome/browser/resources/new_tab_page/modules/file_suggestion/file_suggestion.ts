@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import '../widget_platform/widget_sign_in_prompt.js';
+
 import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
@@ -73,6 +75,7 @@ export class FileSuggestionElement extends FileSuggestionElementBase {
       seeMoreUrl: {type: String},
       seeMoreText: {type: String},
       seeMoreAriaLabel: {type: String},
+      showSignInPrompt: {type: Boolean},
       zeroStateIconUrl: {type: String},
       widgetPlatformEnabled_: {
         type: Boolean,
@@ -88,6 +91,7 @@ export class FileSuggestionElement extends FileSuggestionElementBase {
   accessor seeMoreUrl: string = '';
   accessor seeMoreText: string = '';
   accessor seeMoreAriaLabel: string = '';
+  accessor showSignInPrompt: boolean = false;
   accessor zeroStateIconUrl: string = '';
   protected accessor widgetPlatformEnabled_: boolean =
       loadTimeData.getBoolean('widgetPlatformEnabled');
@@ -121,7 +125,9 @@ export class FileSuggestionElement extends FileSuggestionElementBase {
 
   override updated(changedProperties: PropertyValues<this>) {
     super.updated(changedProperties);
-    if (this.widgetPlatformEnabled_ && changedProperties.has('files')) {
+    if (this.widgetPlatformEnabled_ &&
+        (changedProperties.has('files') ||
+         changedProperties.has('showSignInPrompt'))) {
       this.updateVisibleItems_();
     }
   }

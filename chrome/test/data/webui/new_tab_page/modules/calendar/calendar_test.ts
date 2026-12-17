@@ -172,8 +172,10 @@ suite('NewTabPageModulesCalendarTest', () => {
       await microtasksFinished();
 
       // Assert.
-      assertTrue(isVisible(element.$.seeMore));
-      const anchor = element.$.seeMore.querySelector<HTMLAnchorElement>('a');
+      const seeMore = element.shadowRoot.querySelector<HTMLElement>('#seeMore');
+      assertTrue(!!seeMore);
+      assertTrue(isVisible(seeMore));
+      const anchor = seeMore.querySelector<HTMLAnchorElement>('a');
       assertTrue(!!anchor);
       assertEquals('https://foo.com/', anchor.href);
       assertEquals('See more', anchor.innerText);
@@ -255,7 +257,7 @@ suite('NewTabPageModulesCalendarTest', () => {
       assertTrue(eventElements[0]!.expanded);
 
       const footerLink =
-          element.$.seeMore.querySelector<HTMLAnchorElement>('a');
+          element.shadowRoot.querySelector<HTMLAnchorElement>('#seeMore a');
       assertTrue(!!footerLink);
       assertEquals('Open Calendar', footerLink.innerText.trim());
     });
@@ -288,8 +290,10 @@ suite('NewTabPageModulesCalendarTest', () => {
       assertTrue(!!timeline);
       assertEquals(2, timeline.events.length);
       assertEquals(-1, timeline.expandedEventIndex);
-      assertTrue(isVisible(element.$.seeMore));
-      assertEquals('Open Calendar', element.$.seeMore.innerText.trim());
+      const seeMore = element.shadowRoot.querySelector<HTMLElement>('#seeMore');
+      assertTrue(!!seeMore);
+      assertTrue(isVisible(seeMore));
+      assertEquals('Open Calendar', seeMore.innerText.trim());
     });
 
     test(
@@ -408,12 +412,14 @@ suite('NewTabPageModulesCalendarTest', () => {
           await new Promise(resolve => requestAnimationFrame(resolve));
 
           const hostRect = host.getBoundingClientRect();
-          const seeMoreRect = element.$.seeMore.getBoundingClientRect();
+          const seeMore =
+              element.shadowRoot.querySelector<HTMLElement>('#seeMore');
+          assertTrue(!!seeMore);
+          const seeMoreRect = seeMore.getBoundingClientRect();
           assertTrue(Math.abs(seeMoreRect.height - 32) <= 1);
           assertTrue(Math.abs(seeMoreRect.bottom - hostRect.bottom) <= 1);
 
-          const footerLink =
-              element.$.seeMore.querySelector<HTMLAnchorElement>('a');
+          const footerLink = seeMore.querySelector<HTMLAnchorElement>('a');
           assertTrue(!!footerLink);
           const footerLinkStyle = getComputedStyle(footerLink);
           assertEquals('12px', footerLinkStyle.fontSize);
@@ -452,7 +458,7 @@ suite('NewTabPageModulesCalendarTest', () => {
           await microtasksFinished();
           assertTrue(
               Math.abs(
-                  element.$.seeMore.getBoundingClientRect().bottom -
+                  seeMore.getBoundingClientRect().bottom -
                   host.getBoundingClientRect().bottom) <= 1);
         });
   });
@@ -559,7 +565,7 @@ suite('NewTabPageModulesCalendarTest', () => {
           zeroState.querySelector('#zeroStateDescription')!.textContent.trim());
       assertEquals(
           0, element.shadowRoot.querySelectorAll('ntp-calendar-event').length);
-      assertTrue(isVisible(element.$.seeMore));
+      assertTrue(isVisible(element.shadowRoot.querySelector('#seeMore')));
     });
 
     test('renders weekday and time when next meeting is after tomorrow',
@@ -602,7 +608,8 @@ suite('NewTabPageModulesCalendarTest', () => {
 
       // Act.
       // Prevent navigating to href.
-      const seeMoreLink = element.$.seeMore.querySelector('a')!;
+      const seeMoreLink =
+          element.shadowRoot.querySelector<HTMLAnchorElement>('#seeMore a')!;
       seeMoreLink.addEventListener('click', (e) => e.preventDefault());
       seeMoreLink.click();
 

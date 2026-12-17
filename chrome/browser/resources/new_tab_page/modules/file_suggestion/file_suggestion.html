@@ -1,58 +1,66 @@
 <div id="files">
   <div id="filesList">
     ${this.widgetPlatformEnabled_ ? html`
-      ${this.files.length === 0 ? html`
-        <div id="zeroState">
-          <div class="hero-mark">
-            <img is="cr-auto-img"
-                class="file-icon"
-                draggable="false"
-                alt=""
-                .autoSrc="${this.zeroStateIconUrl}">
-          </div>
-          <div class="hero-info">
-            <div class="empty-title">
-              ${this.i18n('modulesFilesZeroStateTitle')}
-            </div>
-            <div class="empty-description">
-              ${this.i18n('modulesFilesZeroStateText')}
-            </div>
-          </div>
-        </div>
+      ${this.showSignInPrompt ? html`
+        <ntp-widget-sign-in-prompt id="signInPrompt"
+            icon="modules:description"
+            heading="${this.i18n('modulesDriveSignInHeading')}"
+            description="${this.i18n('modulesDriveSignInDescription')}">
+        </ntp-widget-sign-in-prompt>
       ` : html`
-        ${this.visibleSections_.map(section => html`
-          <div class="section-group">
-            ${section.label ? html`
-              <div class="section-header">${section.label}</div>
-            ` : ''}
-            <div class="section-list">
-              ${section.items.map(item => html`
-                <a class="file-row widget-file"
-                    data-file-type="${this.getFileType_(item.file.iconUrl)}"
-                    href="${item.file.itemUrl}"
-                    data-index="${item.originalIndex}"
-                    title="${item.file.title}"
-                    @click="${this.onFileClick_}">
-                  <div class="hover-layer" aria-hidden="true"></div>
-                  <div class="row-mark">
-                    <img is="cr-auto-img"
-                        class="file-icon"
-                        draggable="false"
-                        alt=""
-                        .autoSrc="${item.file.iconUrl}">
-                  </div>
-                  <div class="widget-file-info">
-                    <div class="widget-file-title">${item.file.title}</div>
-                    <div class="widget-file-description ${item.file.hasMention ?
-                        'mention' : ''}">
-                      ${item.file.justificationText}
-                    </div>
-                  </div>
-                </a>
-              `)}
+        ${this.files.length === 0 ? html`
+          <div id="zeroState">
+            <div class="hero-mark">
+              <img is="cr-auto-img"
+                  class="file-icon"
+                  draggable="false"
+                  alt=""
+                  .autoSrc="${this.zeroStateIconUrl}">
+            </div>
+            <div class="hero-info">
+              <div class="empty-title">
+                ${this.i18n('modulesFilesZeroStateTitle')}
+              </div>
+              <div class="empty-description">
+                ${this.i18n('modulesFilesZeroStateText')}
+              </div>
             </div>
           </div>
-        `)}
+        ` : html`
+          ${this.visibleSections_.map(section => html`
+            <div class="section-group">
+              ${section.label ? html`
+                <div class="section-header">${section.label}</div>
+              ` : ''}
+              <div class="section-list">
+                ${section.items.map(item => html`
+                  <a class="file-row widget-file"
+                      data-file-type="${this.getFileType_(item.file.iconUrl)}"
+                      href="${item.file.itemUrl}"
+                      data-index="${item.originalIndex}"
+                      title="${item.file.title}"
+                      @click="${this.onFileClick_}">
+                    <div class="hover-layer" aria-hidden="true"></div>
+                    <div class="row-mark">
+                      <img is="cr-auto-img"
+                          class="file-icon"
+                          draggable="false"
+                          alt=""
+                          .autoSrc="${item.file.iconUrl}">
+                    </div>
+                    <div class="widget-file-info">
+                      <div class="widget-file-title">${item.file.title}</div>
+                      <div class="widget-file-description ${item.file.hasMention ?
+                          'mention' : ''}">
+                        ${item.file.justificationText}
+                      </div>
+                    </div>
+                  </a>
+                `)}
+              </div>
+            </div>
+          `)}
+        `}
       `}
     ` : html`
       ${this.files.map((item, index) => html`
@@ -73,7 +81,7 @@
       `)}
     `}
   </div>
-  ${this.seeMoreUrl ? html`
+  ${this.seeMoreUrl && !this.showSignInPrompt ? html`
     <div id="seeMoreButtonContainer">
       <a href="${this.seeMoreUrl}"
           @click="${this.onSeeMoreClick_}"

@@ -672,6 +672,17 @@ base::DictValue BuildLoadTimeData(Profile* profile,
 
       // Widget platform sign-in prompts.
       {"widgetSignInButton", IDS_NTP_WIDGET_SIGN_IN_BUTTON},
+      {"modulesCalendarSignInHeading",
+       IDS_NTP_MODULES_CALENDAR_SIGN_IN_HEADING},
+      {"modulesCalendarSignInDescription",
+       IDS_NTP_MODULES_CALENDAR_SIGN_IN_DESCRIPTION},
+      {"modulesDriveSignInHeading", IDS_NTP_MODULES_DRIVE_SIGN_IN_HEADING},
+      {"modulesDriveSignInDescription",
+       IDS_NTP_MODULES_DRIVE_SIGN_IN_DESCRIPTION},
+      {"modulesTabResumptionSignInHeading",
+       IDS_NTP_MODULES_TAB_RESUMPTION_SIGN_IN_HEADING},
+      {"modulesTabResumptionSignInDescription",
+       IDS_NTP_MODULES_TAB_RESUMPTION_SIGN_IN_DESCRIPTION},
 
       // Open windows widget.
       {"widgetsOpenWindowsTitle", IDS_NTP_WIDGET_OPEN_WINDOWS_TITLE},
