@@ -81,7 +81,7 @@ class TtcInternalsBrowserTestBase : public PlatformBrowserTest {
   // e.g. Chrome's page for disabled internal debugging pages.
   bool ShowsTtcInternals() {
     return content::EvalJs(web_contents(),
-                           "!!document.getElementById('transport-chip')")
+                           "!!document.getElementById('timeline')")
         .ExtractBool();
   }
 };
@@ -447,7 +447,7 @@ IN_PROC_BROWSER_TEST_F(TtcInternalsBrowserTest, ControlsAreAligned) {
       }
     }
     for (const button of document.querySelectorAll(
-             'header button:not(.chip)')) {
+             '.timeline-controls button, header button:not(.chip)')) {
       const style = getComputedStyle(button);
       if (style.minHeight !== controlHeight) {
         problems.push(`${describe(button)} is ${style.minHeight} high`);
@@ -457,7 +457,7 @@ IN_PROC_BROWSER_TEST_F(TtcInternalsBrowserTest, ControlsAreAligned) {
       }
     }
     for (const node of document.querySelectorAll(
-             '.card-header')) {
+             '.card-header, .timeline-controls')) {
       if (getComputedStyle(node).alignItems !== 'center') {
         problems.push(`${node.className} doesn't center its contents`);
       }

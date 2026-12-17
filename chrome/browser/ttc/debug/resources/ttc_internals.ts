@@ -14,7 +14,7 @@ import type {TimeDelta} from '//resources/mojo/mojo/public/mojom/base/time.mojom
 import {exportWav, playRange} from './audio.js';
 import {BrowserProxy} from './browser_proxy.js';
 import {hasSession, isLive, markAllDirty, markTimelineDirty, scheduleRender, sessionNowMs, setFrameCallback, state} from './state.js';
-import {drawTimeline, initTimeline} from './timeline.js';
+import {drawTimeline, initTimeline, setLive} from './timeline.js';
 import {AudioStream, Health, IssueCategory, IssueSeverity, ToolEffect, ToolStatus} from './ttc_debug.mojom-webui.js';
 import type {AudioSegment, Issue, Snapshot, State, TabSnapshot, TimelineEvent, ToolCall, Turn} from './ttc_debug.mojom-webui.js';
 import {$, download, el, flash, formatClock, formatMs, kvTable, logError, num, prettyJson, toMs, TOOL_EFFECT_NAME, TOOL_STATUS_NAME, toolEffectText, TURN_STATUS_NAME} from './util.js';
@@ -892,10 +892,12 @@ function main() {
     // reply comes after this message, so it has the new session.
     state.expandedToolCalls.clear();
     state.openEvidence.clear();
+    setLive(true);
     requestState();
   });
 
   initTimeline();
+  $('live-toggle').addEventListener('click', () => setLive(!state.live));
   $('show-frames').addEventListener('change', () => renderEvents());
   // The columns that are shown change with the width of the card.
   new ResizeObserver(updateToolCallDetailsSpan)

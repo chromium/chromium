@@ -297,6 +297,18 @@ button:hover {
   overflow-x: auto;
 }
 
+.timeline-controls {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.timeline-controls button {
+  min-width: var(--control-height);
+  padding: 0 10px;
+}
+
 .card-header h2 {
   margin: 0;
 }

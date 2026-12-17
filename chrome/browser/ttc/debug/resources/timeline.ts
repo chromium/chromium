@@ -15,6 +15,7 @@ interface Lane {
 
 const LANES: Lane[] = [
   {id: 'mic', label: 'Mic level', height: 70},
+  {id: 'sent', label: 'Sent', height: 22},
 ];
 // Space between the lane labels and the plot.
 const LABEL_PADDING = 16;
@@ -23,6 +24,8 @@ const MIC_LEVEL_SCALE = 1.6;
 // How often the browser reports the mic level, and so how wide a bar of the
 // mic lane is: TtcDebugSession::kChunkDuration.
 const MIC_LEVEL_INTERVAL_MS = 40;
+
+const MUTED_COLOR = 'rgba(95, 99, 104, 0.25)';
 
 let canvas: HTMLCanvasElement;
 let ctx: CanvasRenderingContext2D;
@@ -60,6 +63,14 @@ function niceStep(ms: number): number {
     }
   }
   return 600000;
+}
+
+export function setLive(live: boolean) {
+  state.live = live;
+  const toggle = $('live-toggle');
+  toggle.textContent = live ? 'Pause' : 'Live';
+  toggle.title = live ? 'Stop following the present' : 'Follow the present';
+  markTimelineDirty();
 }
 
 // The x coordinate of session time `t` on the canvas.
@@ -102,10 +113,68 @@ function drawLaneLabels() {
   }
 }
 
+function drawLaneBackgrounds() {
+  for (const l of LANES) {
+    ctx.fillStyle = '#f8f9fa';
+    ctx.fillRect(plotLeft, laneTop(l.id) + 1, plotWidth, l.height - 2);
+  }
+}
+
+// Shades the mic lane where speech was detected.
+function drawSpeechRegions() {
+  const micTop = laneTop('mic');
+  const micHeight = lane('mic').height;
+  let speechStart: number|null = null;
+  ctx.fillStyle = 'rgba(26, 115, 232, 0.12)';
+  for (const event of state.events) {
+    if (event.kind === 'speech_start') {
+      speechStart = event.tMs;
+    } else if (event.kind === 'speech_end' && speechStart !== null) {
+      ctx.fillRect(
+          timeToX(speechStart), micTop,
+          timeToX(event.tMs) - timeToX(speechStart), micHeight);
+      speechStart = null;
+    }
+  }
+  if (speechStart !== null && state.snapshot && state.snapshot.speaking) {
+    ctx.fillRect(
+        timeToX(speechStart), micTop,
+        timeToX(sessionNowMs()) - timeToX(speechStart), micHeight);
+  }
+}
+
+// Shades the mic lane while capture was muted (e.g. a hardware mute switch).
+function drawMutedRegions() {
+  const micTop = laneTop('mic');
+  const micHeight = lane('mic').height;
+  let mutedStart: number|null = null;
+  ctx.fillStyle = MUTED_COLOR;
+  const fillMuted = (start: number, end: number) => {
+    ctx.fillRect(
+        timeToX(start), micTop, timeToX(end) - timeToX(start), micHeight);
+  };
+  for (const event of state.events) {
+    if (event.kind !== 'capture_muted') {
+      continue;
+    }
+    if (event.value && mutedStart === null) {
+      mutedStart = event.tMs;
+    } else if (!event.value && mutedStart !== null) {
+      fillMuted(mutedStart, event.tMs);
+      mutedStart = null;
+    }
+  }
+  if (mutedStart !== null) {
+    fillMuted(mutedStart, sessionNowMs());
+  }
+}
+
 // Draws the events that are single marks in their lane, such as mic levels.
 function drawEventMarks() {
   const micTop = laneTop('mic');
   const micHeight = lane('mic').height;
+  const sentTop = laneTop('sent');
+  const sentHeight = lane('sent').height;
   const barWidth =
       Math.max(1, MIC_LEVEL_INTERVAL_MS / state.viewSpanMs * plotWidth - 0.5);
 
@@ -124,6 +193,14 @@ function drawEventMarks() {
             Math.max(1, h));
         break;
       }
+      case 'chunk_sent':
+        ctx.fillStyle = '#5f6368';
+        ctx.fillRect(ex - 0.5, sentTop + 5, 1, sentHeight - 10);
+        break;
+      case 'frame_dropped':
+        ctx.fillStyle = '#d93025';
+        ctx.fillRect(ex - 1, sentTop + 2, 2, sentHeight - 4);
+        break;
       default:
         break;
     }
@@ -163,6 +240,9 @@ export function drawTimeline() {
   ctx.beginPath();
   ctx.rect(plotLeft, 0, plotWidth, height);
   ctx.clip();
+  drawLaneBackgrounds();
+  drawSpeechRegions();
+  drawMutedRegions();
   drawEventMarks();
   const plotHeight = height - AXIS_HEIGHT;
   drawTimeAxis(plotHeight);
