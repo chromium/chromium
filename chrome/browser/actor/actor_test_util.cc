@@ -48,6 +48,7 @@
 #include "chrome/browser/actor/tools/translate_page_tool_request.h"
 #include "chrome/browser/actor/tools/type_tool_request.h"
 #include "chrome/browser/actor/tools/wait_tool_request.h"
+#include "chrome/browser/enterprise/browser_management/management_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/actor.mojom.h"
 #include "chrome/common/actor/action_result.h"
@@ -62,6 +63,8 @@
 #include "components/optimization_guide/core/hints/hints_manager.h"
 #include "components/optimization_guide/proto/features/actions_data.pb.h"
 #include "components/optimization_guide/proto/hints.pb.h"
+#include "components/policy/core/common/management/management_service.h"
+#include "components/policy/core/common/management/scoped_management_service_override_for_testing.h"
 #include "components/sessions/core/session_id.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/global_routing_id.h"
@@ -1190,5 +1193,17 @@ void ActorJournalRecorder::WillAddJournalEntry(
     recorded.details.emplace(detail->key, detail->value);
   }
 }
+
+ScopedUnmanagedForTesting::ScopedUnmanagedForTesting(Profile* profile)
+    : platform_override_(
+          std::make_unique<policy::ScopedManagementServiceOverrideForTesting>(
+              policy::ManagementServiceFactory::GetForPlatform(),
+              policy::EnterpriseManagementAuthority::NONE)),
+      profile_override_(
+          std::make_unique<policy::ScopedManagementServiceOverrideForTesting>(
+              policy::ManagementServiceFactory::GetForProfile(profile),
+              policy::EnterpriseManagementAuthority::NONE)) {}
+
+ScopedUnmanagedForTesting::~ScopedUnmanagedForTesting() = default;
 
 }  // namespace actor

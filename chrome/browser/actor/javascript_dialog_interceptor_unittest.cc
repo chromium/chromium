@@ -31,6 +31,7 @@
 #include "chrome/browser/actor/enterprise_policy_checker.h"
 #include "chrome/browser/actor/tools/fake_tool_request.h"
 #include "chrome/browser/actor/tools/tool_result.h"
+#include "chrome/browser/enterprise/browser_management/management_service_factory.h"
 #include "chrome/common/actor.mojom.h"
 #include "chrome/common/actor/action_result.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
@@ -41,6 +42,8 @@
 #include "components/actor/core/task_source_info.h"
 #include "components/javascript_dialogs/tab_modal_dialog_manager.h"
 #include "components/javascript_dialogs/tab_modal_dialog_manager_delegate.h"
+#include "components/policy/core/common/management/management_service.h"
+#include "components/policy/core/common/management/scoped_management_service_override_for_testing.h"
 #include "content/public/browser/javascript_dialog_manager.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
@@ -140,8 +143,15 @@ class JavaScriptDialogInterceptorTest : public ChromeRenderViewHostTestHarness {
 
   void SetUp() override {
     ChromeRenderViewHostTestHarness::SetUp();
+    unmanaged_override_ =
+        std::make_unique<ScopedUnmanagedForTesting>(profile());
     NavigateAndCommit(GURL("https://example.com/"));
     JavaScriptDialogInterceptor::CreateForWebContents(web_contents());
+  }
+
+  void TearDown() override {
+    unmanaged_override_.reset();
+    ChromeRenderViewHostTestHarness::TearDown();
   }
 
   JavaScriptDialogInterceptor* interceptor() {
@@ -150,6 +160,7 @@ class JavaScriptDialogInterceptorTest : public ChromeRenderViewHostTestHarness {
 
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
+  std::unique_ptr<ScopedUnmanagedForTesting> unmanaged_override_;
 };
 
 TEST_F(JavaScriptDialogInterceptorTest, InterceptsAlertConfirmPromptInOrder) {
@@ -1179,6 +1190,89 @@ TEST_F(JavaScriptDialogInterceptorTest,
       JavaScriptDialogInterceptor::MaybeGetForWebContents(headless_contents),
       nullptr);
   EXPECT_TRUE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+
+  actor_service->StopTask(task_id, ActorTask::StoppedReason::kTaskComplete);
+}
+
+TEST_F(JavaScriptDialogInterceptorTest,
+       BlockedForManagedProfileAndDeviceWithoutActivatingTrial) {
+  base::test::ScopedFeatureList trial_features;
+  trial_features.InitWithFeaturesAndParameters(
+      {{kActorInterceptJavaScriptDialogs, {}}}, {kActorExecuteJsForEnterprise});
+  base::FieldTrial* trial =
+      base::FeatureList::GetFieldTrial(kActorInterceptJavaScriptDialogs);
+  ASSERT_TRUE(trial);
+  ASSERT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+
+  ActorKeyedService* actor_service = ActorKeyedService::Get(profile());
+  ASSERT_TRUE(actor_service);
+  ScopedHeadlessActorSurface headless =
+      actor_service->CreateHeadlessActorSurface();
+  const ActorSurfaceHandle handle = headless.actor_surface_handle();
+  content::WebContents* headless_contents = handle.Get()->GetWebContents();
+  ASSERT_TRUE(headless_contents);
+
+  const TaskId task_id =
+      actor_service->CreateTask(TaskSourceInfo(TaskSourceInfo::Client::kTest),
+                                GetNullEnterprisePolicyChecker());
+  ActorTask* task = actor_service->GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  base::test::TestFuture<mojom::ActionResultPtr> add_future;
+  task->AddActorSurface(handle, /*stop_task_on_detach=*/false,
+                        add_future.GetCallback());
+  ASSERT_TRUE(add_future.Wait());
+  task->SetState(ActorTask::State::kReflecting);
+
+  javascript_dialogs::TabModalDialogManager::CreateForWebContents(
+      web_contents(), std::make_unique<FakeTabModalDialogManagerDelegate>());
+  auto* tab_modal = javascript_dialogs::TabModalDialogManager::FromWebContents(
+      web_contents());
+  ASSERT_NE(tab_modal, nullptr);
+  bool suppressed = true;
+  tab_modal->RunJavaScriptDialog(
+      web_contents(), main_rfh(), content::JAVASCRIPT_DIALOG_TYPE_ALERT,
+      u"pending alert", u"",
+      base::BindLambdaForTesting([](bool, const std::u16string&) {}),
+      &suppressed);
+  ASSERT_TRUE(tab_modal->HasDialogOrPendingDialog());
+
+  {
+    policy::ScopedManagementServiceOverrideForTesting profile_override(
+        policy::ManagementServiceFactory::GetForProfile(profile()),
+        policy::EnterpriseManagementAuthority::CLOUD);
+    EXPECT_EQ(
+        JavaScriptDialogInterceptor::MaybeGetForWebContents(headless_contents),
+        nullptr);
+    JavaScriptDialogInterceptor::DismissExistingTabModalDialog(*web_contents());
+    EXPECT_TRUE(tab_modal->HasDialogOrPendingDialog());
+    EXPECT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+  }
+
+  {
+    policy::ScopedManagementServiceOverrideForTesting platform_override(
+        policy::ManagementServiceFactory::GetForPlatform(),
+        policy::EnterpriseManagementAuthority::DOMAIN_LOCAL);
+    EXPECT_EQ(
+        JavaScriptDialogInterceptor::MaybeGetForWebContents(headless_contents),
+        nullptr);
+    JavaScriptDialogInterceptor::DismissExistingTabModalDialog(*web_contents());
+    EXPECT_TRUE(tab_modal->HasDialogOrPendingDialog());
+    EXPECT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+  }
+
+  {
+    policy::ScopedManagementServiceOverrideForTesting profile_override(
+        policy::ManagementServiceFactory::GetForProfile(profile()),
+        policy::EnterpriseManagementAuthority::CLOUD);
+    base::test::ScopedFeatureList enterprise_feature(
+        kActorExecuteJsForEnterprise);
+    EXPECT_NE(
+        JavaScriptDialogInterceptor::MaybeGetForWebContents(headless_contents),
+        nullptr);
+    JavaScriptDialogInterceptor::DismissExistingTabModalDialog(*web_contents());
+    EXPECT_FALSE(tab_modal->HasDialogOrPendingDialog());
+  }
 
   actor_service->StopTask(task_id, ActorTask::StoppedReason::kTaskComplete);
 }

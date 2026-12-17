@@ -23,12 +23,15 @@
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/execution_engine.h"
+#include "chrome/browser/actor/javascript_dialog_interceptor.h"
 #include "chrome/browser/actor/tab_observation_strategy.h"
 #include "chrome/browser/actor/tools/execute_js_tool_host.h"
 #include "chrome/browser/actor/tools/execute_js_tool_request.h"
 #include "chrome/browser/actor/tools/sensitive_data_taint.h"
 #include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/browser/actor/tools/tools_test_util.h"
+#include "chrome/browser/enterprise/browser_management/management_service_factory.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/common/actor.mojom.h"
 #include "chrome/common/actor/action_result.h"
 #include "chrome/common/actor/actor_constants.h"
@@ -39,6 +42,8 @@
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/javascript_dialogs/tab_modal_dialog_manager.h"
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
+#include "components/policy/core/common/management/management_service.h"
+#include "components/policy/core/common/management/scoped_management_service_override_for_testing.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/site_instance.h"
@@ -137,7 +142,14 @@ class ActorToolsExecuteJsTest : public ActorToolsTest {
 
   void SetUpOnMainThread() override {
     ActorToolsTest::SetUpOnMainThread();
+    unmanaged_override_ = std::make_unique<ScopedUnmanagedForTesting>(
+        Profile::FromBrowserContext(web_contents()->GetBrowserContext()));
     ASSERT_TRUE(embedded_https_test_server().Start());
+  }
+
+  void TearDownOnMainThread() override {
+    unmanaged_override_.reset();
+    ActorToolsTest::TearDownOnMainThread();
   }
 
   // Page actions on localhost are gated as sensitive (see
@@ -212,6 +224,7 @@ class ActorToolsExecuteJsTest : public ActorToolsTest {
 
  private:
   base::test::ScopedFeatureList features_;
+  std::unique_ptr<ScopedUnmanagedForTesting> unmanaged_override_;
 };
 
 IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsTest, SimpleReturn) {
@@ -3293,6 +3306,174 @@ IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsTrustedTypesOnlyTest,
   ASSERT_TRUE(fetch_result);
   EXPECT_EQ(fetch_result->code, mojom::ActionResultCode::kOk);
   EXPECT_EQ(GetResponse(*fetch_result), "\"allowed\"");
+}
+
+class ActorToolsExecuteJsEnterpriseDisabledTest
+    : public ActorToolsExecuteJsTest {
+ public:
+  ActorToolsExecuteJsEnterpriseDisabledTest() {
+    features_.InitAndDisableFeature(kActorExecuteJsForEnterprise);
+  }
+
+ private:
+  base::test::ScopedFeatureList features_;
+};
+
+IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsEnterpriseDisabledTest,
+                       BlockedOnManagedProfileAndDevice) {
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), GetTestPageUrl()));
+  Profile* profile =
+      Profile::FromBrowserContext(web_contents()->GetBrowserContext());
+  base::UnguessableToken document_id =
+      optimization_guide::DocumentIdentifierUserData::
+          GetOrCreateForCurrentDocument(main_frame())
+              ->token();
+
+  {
+    policy::ScopedManagementServiceOverrideForTesting profile_override(
+        policy::ManagementServiceFactory::GetForProfile(profile),
+        policy::EnterpriseManagementAuthority::CLOUD);
+    // Verify `TimeOfUseValidation()` itself rejects before `Invoke()` runs.
+    ExecuteJsToolHost host(actor_task().id(), actor_task().GetExecutionEngine(),
+                           ActorSurfaceHandle::From(active_tab()->GetHandle()),
+                           document_id, "window.scriptRan = true;",
+                           /*timeout_ms=*/5000);
+    mojom::ActionResultPtr validation_result =
+        host.TimeOfUseValidation(/*last_observation=*/nullptr);
+    ASSERT_TRUE(validation_result);
+    EXPECT_EQ(validation_result->code, mojom::ActionResultCode::kToolUnknown);
+
+    mojom::ActionResultPtr result =
+        RunExecuteJsTool("window.scriptRan = true; 'ran'");
+    ASSERT_TRUE(result);
+    EXPECT_EQ(result->code, mojom::ActionResultCode::kToolUnknown);
+    EXPECT_EQ(false, content::EvalJs(web_contents(), "!!window.scriptRan",
+                                     content::EXECUTE_SCRIPT_DEFAULT_OPTIONS,
+                                     ISOLATED_WORLD_ID_ACTOR));
+  }
+
+  {
+    policy::ScopedManagementServiceOverrideForTesting platform_override(
+        policy::ManagementServiceFactory::GetForPlatform(),
+        policy::EnterpriseManagementAuthority::DOMAIN_LOCAL);
+    mojom::ActionResultPtr result =
+        RunExecuteJsTool("window.scriptRan = true; 'ran'");
+    ASSERT_TRUE(result);
+    EXPECT_EQ(result->code, mojom::ActionResultCode::kToolUnknown);
+    EXPECT_EQ(false, content::EvalJs(web_contents(), "!!window.scriptRan",
+                                     content::EXECUTE_SCRIPT_DEFAULT_OPTIONS,
+                                     ISOLATED_WORLD_ID_ACTOR));
+  }
+}
+
+// Even if `TimeOfUseValidation()` passed before the profile became managed,
+// `Invoke()` re-checks and refuses to run the script.
+IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsEnterpriseDisabledTest,
+                       ManagedAfterTimeOfUseValidationBlocksInvoke) {
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), GetTestPageUrl()));
+  base::UnguessableToken document_id =
+      optimization_guide::DocumentIdentifierUserData::
+          GetOrCreateForCurrentDocument(main_frame())
+              ->token();
+  ExecuteJsToolHost host(actor_task().id(), actor_task().GetExecutionEngine(),
+                         ActorSurfaceHandle::From(active_tab()->GetHandle()),
+                         document_id, "window.scriptRan = true;",
+                         /*timeout_ms=*/5000);
+  mojom::ActionResultPtr validation_result =
+      host.TimeOfUseValidation(/*last_observation=*/nullptr);
+  ASSERT_TRUE(validation_result);
+  ASSERT_EQ(validation_result->code, mojom::ActionResultCode::kOk);
+
+  policy::ScopedManagementServiceOverrideForTesting profile_override(
+      policy::ManagementServiceFactory::GetForProfile(
+          Profile::FromBrowserContext(web_contents()->GetBrowserContext())),
+      policy::EnterpriseManagementAuthority::CLOUD);
+
+  base::test::TestFuture<mojom::ActionResultPtr> invoke_result;
+  host.Invoke(invoke_result.GetCallback());
+  ASSERT_TRUE(invoke_result.Get());
+  EXPECT_EQ(invoke_result.Get()->code, mojom::ActionResultCode::kToolUnknown);
+  EXPECT_EQ(false, content::EvalJs(web_contents(), "!!window.scriptRan",
+                                   content::EXECUTE_SCRIPT_DEFAULT_OPTIONS,
+                                   ISOLATED_WORLD_ID_ACTOR));
+}
+
+class ActorToolsExecuteJsEnterpriseDisabledDialogTest
+    : public ActorToolsExecuteJsEnterpriseDisabledTest {
+ public:
+  ActorToolsExecuteJsEnterpriseDisabledDialogTest() {
+    dialog_features_.InitAndEnableFeature(kActorInterceptJavaScriptDialogs);
+  }
+
+ private:
+  base::test::ScopedFeatureList dialog_features_;
+};
+
+// If the profile becomes managed while a script is in flight, `OnToolInvoked()`
+// withholds the script's response and clears any JavaScript dialogs intercepted
+// before the transition.
+IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsEnterpriseDisabledDialogTest,
+                       ManagedWhileScriptRunningWithholdsResultAndDialogs) {
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), GetTestPageUrl()));
+
+  content::TitleWatcher title_watcher(web_contents(), u"waiting");
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(MakeRequest("new Promise(resolve => {"
+                                             "  window.alert('before-managed');"
+                                             "  window.settle = resolve;"
+                                             "  document.title = 'waiting';"
+                                             "})",
+                                             /*timeout_ms=*/kMaxTimeoutMs)),
+                   result.GetCallback());
+  ASSERT_EQ(title_watcher.WaitAndGetTitle(), u"waiting");
+  // `window.alert()` is a sync IPC that blocks until `RunJavaScriptDialog()`
+  // buffers and resolves it; confirm the interceptor attached before flipping
+  // management.
+  ASSERT_NE(JavaScriptDialogInterceptor::FromWebContents(web_contents()),
+            nullptr);
+
+  policy::ScopedManagementServiceOverrideForTesting profile_override(
+      policy::ManagementServiceFactory::GetForProfile(
+          Profile::FromBrowserContext(web_contents()->GetBrowserContext())),
+      policy::EnterpriseManagementAuthority::CLOUD);
+
+  ASSERT_TRUE(content::ExecJs(web_contents(), "window.settle('withheld');",
+                              content::EXECUTE_SCRIPT_DEFAULT_OPTIONS,
+                              ISOLATED_WORLD_ID_ACTOR));
+
+  const auto& action_results = result.Get();
+  ASSERT_EQ(action_results.size(), 1u);
+  const mojom::ActionResultPtr& action_result =
+      action_results[0].tool_result.deprecated_action_result();
+  ASSERT_TRUE(action_result);
+  EXPECT_EQ(action_result->code, mojom::ActionResultCode::kToolUnknown);
+  EXPECT_FALSE(action_result->execute_js_response);
+  EXPECT_TRUE(action_results[0].javascript_dialogs.empty());
+}
+
+class ActorToolsExecuteJsEnterpriseEnabledTest
+    : public ActorToolsExecuteJsTest {
+ public:
+  ActorToolsExecuteJsEnterpriseEnabledTest() {
+    features_.InitAndEnableFeature(kActorExecuteJsForEnterprise);
+  }
+
+ private:
+  base::test::ScopedFeatureList features_;
+};
+
+IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsEnterpriseEnabledTest,
+                       AllowedOnManagedProfile) {
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), GetTestPageUrl()));
+  policy::ScopedManagementServiceOverrideForTesting profile_override(
+      policy::ManagementServiceFactory::GetForProfile(
+          Profile::FromBrowserContext(web_contents()->GetBrowserContext())),
+      policy::EnterpriseManagementAuthority::CLOUD);
+
+  mojom::ActionResultPtr result = RunExecuteJsTool("2 + 2");
+  ASSERT_TRUE(result);
+  EXPECT_EQ(result->code, mojom::ActionResultCode::kOk);
+  EXPECT_EQ(GetResponse(*result), "4");
 }
 
 }  // namespace actor

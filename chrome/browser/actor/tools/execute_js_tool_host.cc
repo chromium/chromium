@@ -9,12 +9,16 @@
 #include <string>
 #include <utility>
 
+#include "base/check_deref.h"
 #include "base/strings/string_util.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
+#include "chrome/browser/actor/actor_enterprise_policy_checker.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/aggregated_journal_render_frame_binder.h"
+#include "chrome/browser/actor/javascript_dialog_interceptor.h"
 #include "chrome/browser/actor/tools/sensitive_data_taint.h"
+#include "chrome/browser/actor/tools/tool_delegate.h"
 #include "chrome/common/actor/action_result.h"
 #include "chrome/common/actor/actor_constants.h"
 #include "components/actor/core/actor_surface.h"
@@ -40,6 +44,10 @@ constexpr char kDocumentTaintedMessage[] =
     "An actor tool filled sensitive data, such as credentials, payment "
     "details, or personal information, into this document or a document its "
     "script could access.";
+
+constexpr char kEnterpriseBlockedMessage[] =
+    "ExecuteJs is disabled on enterprise-managed browsers, devices, and "
+    "accounts.";
 
 }  // namespace
 
@@ -91,6 +99,12 @@ mojom::ActionResultPtr ExecuteJsToolHost::TimeOfUseValidation(
   if (!actor_surface) {
     return MakeResult(mojom::ActionResultCode::kTabWentAway);
   }
+  if (!ActorEnterprisePolicyChecker::IsExecuteJsAllowed(
+          &tool_delegate().GetProfile())) {
+    return MakeResult(mojom::ActionResultCode::kToolUnknown,
+                      /*requires_page_stabilization=*/false,
+                      kEnterpriseBlockedMessage);
+  }
 
   content::RenderFrameHost* target_frame =
       optimization_guide::GetRenderFrameForDocumentIdentifier(
@@ -132,8 +146,18 @@ void ExecuteJsToolHost::Invoke(DeprecatedToolCallback callback) {
     return;
   }
   // Check again right before running the script, rather than relying on
-  // `TimeOfUseValidation()` alone, as a script must never run where it could
-  // read sensitive data.
+  // `TimeOfUseValidation()` alone, in case enterprise management or account
+  // state changed or a document became tainted in the meantime.
+  if (!ActorEnterprisePolicyChecker::IsExecuteJsAllowed(
+          &tool_delegate().GetProfile())) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(std::move(callback),
+                       MakeResult(mojom::ActionResultCode::kToolUnknown,
+                                  /*requires_page_stabilization=*/false,
+                                  kEnterpriseBlockedMessage)));
+    return;
+  }
   if (CanScriptReachTaintedDocument(*frame)) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
@@ -270,12 +294,30 @@ void ExecuteJsToolHost::OnToolInvoked(mojom::ActionResultPtr result) {
                     "Target frame is no longer valid.");
     return;
   }
+  const bool became_enterprise_blocked =
+      !ActorEnterprisePolicyChecker::IsExecuteJsAllowed(
+          &tool_delegate().GetProfile());
   const bool became_tainted = CanScriptReachTaintedDocument(*frame);
 
   lifecycle_ = Lifecycle::kDone;
   auto callback = std::move(tool_done_callback_);
   TearDown();
 
+  if (became_enterprise_blocked) {
+    // The script has already run in the renderer, so only its result is
+    // withheld (page side effects are not undone). Also clear any dialogs
+    // intercepted before management state changed so
+    // `ExecutionEngine::FinishedToolInvoke()` does not drain and attach them
+    // via `TakeInterceptedJavaScriptDialogs()`.
+    JavaScriptDialogInterceptor::ClearInterceptedDialogs(
+        CHECK_DEREF(content::WebContents::FromRenderFrameHost(frame)));
+    if (callback) {
+      std::move(callback).Run(MakeResult(mojom::ActionResultCode::kToolUnknown,
+                                         /*requires_page_stabilization=*/false,
+                                         kEnterpriseBlockedMessage));
+    }
+    return;
+  }
   if (became_tainted) {
     if (callback) {
       std::move(callback).Run(MakeResult(

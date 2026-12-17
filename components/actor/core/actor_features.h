@@ -218,6 +218,16 @@ BASE_DECLARE_FEATURE(kActorScriptToolTransientUserActivation);
 BASE_DECLARE_FEATURE(kActorScriptToolIdValidation);
 
 BASE_DECLARE_FEATURE(kActorExecuteJsTool);
+// When enabled, allows `kActorExecuteJsTool` and the bundled
+// `kActorInterceptJavaScriptDialogs` on enterprise-managed browsers, managed
+// devices, Gemini Enterprise (GEiC) profiles, enterprise accounts, and
+// signed-in primary accounts with unknown managed state (still subject to those
+// feature flags and actor enterprise policies). Do not bundle this feature in
+// the same field-trial study as `kActorExecuteJsTool` or
+// `kActorInterceptJavaScriptDialogs` (even as disabled) when targeting
+// non-enterprise populations, or querying it will activate that study on
+// blocked enterprise clients.
+BASE_DECLARE_FEATURE(kActorExecuteJsForEnterprise);
 // When enabled, JavaScript dialogs (`alert`, `confirm`, `prompt`) triggered on
 // WebContents controlled by an active actor task are intercepted and
 // auto-dismissed at the browser layer, and their type and message are recorded

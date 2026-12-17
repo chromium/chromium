@@ -4,18 +4,22 @@
 
 #include "chrome/browser/glic/host/guest_util.h"
 
+#include <memory>
 #include <optional>
 #include <vector>
 
 #include "base/command_line.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/metrics/field_trial.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "build/build_config.h"
+#include "chrome/browser/enterprise/browser_management/management_service_factory.h"
 #include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/host/context/glic_pin_candidate_search.h"
@@ -41,6 +45,8 @@
 #include "components/actor/core/actor_features.h"
 #include "components/browser_actuator/public/features.h"
 #include "components/page_content_annotations/content/page_context_fetcher.h"
+#include "components/policy/core/common/management/management_service.h"
+#include "components/policy/core/common/management/scoped_management_service_override_for_testing.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
@@ -94,11 +100,25 @@ class GuestUtilMultiInstanceTest : public testing::Test {
                                                        disabled_features);
   }
 
-  void SetUp() override { ASSERT_TRUE(profile_manager_.SetUp()); }
+  void SetUp() override {
+    ASSERT_TRUE(profile_manager_.SetUp());
+    // Override platform management to NONE so tests behave consistently on
+    // managed developer machines.
+    platform_management_override_ =
+        std::make_unique<policy::ScopedManagementServiceOverrideForTesting>(
+            policy::ManagementServiceFactory::GetForPlatform(),
+            policy::EnterpriseManagementAuthority::NONE);
+  }
+
+  void TearDown() override {
+    profile_management_overrides_.clear();
+    platform_management_override_.reset();
+  }
 
   TestingProfile* CreateTestingProfile(
       const std::string& name = "test_profile") {
-    return profile_manager_.CreateTestingProfile(name);
+    return OverrideProfileManagementToNone(
+        profile_manager_.CreateTestingProfile(name));
   }
 
   TestingProfile* CreateTestingProfileWithPrimaryAccount(
@@ -113,8 +133,9 @@ class GuestUtilMultiInstanceTest : public testing::Test {
                     ChromeSigninClientFactory::GetInstance(),
                     base::BindRepeating(&BuildChromeSigninClientWithURLLoader,
                                         &test_url_loader_factory_)}});
-    TestingProfile* profile = profile_manager_.CreateTestingProfile(
-        name, std::move(testing_factories));
+    TestingProfile* profile =
+        OverrideProfileManagementToNone(profile_manager_.CreateTestingProfile(
+            name, std::move(testing_factories)));
     IdentityTestEnvironmentProfileAdaptor adaptor(profile);
     adaptor.identity_test_env()->SetTestURLLoaderFactory(
         &test_url_loader_factory_);
@@ -144,18 +165,34 @@ class GuestUtilMultiInstanceTest : public testing::Test {
     RegisterUserProfilePrefs(pref_service->registry());
     pref_service->SetManagedPref(prefs::kGlicGeminiEnterpriseUrl,
                                  base::Value(url));
-    return profile_manager_.CreateTestingProfile(
-        name, std::move(pref_service), base::UTF8ToUTF16(name),
-        /*avatar_id=*/0, /*testing_factories=*/{});
+    return OverrideProfileManagementToNone(
+        profile_manager_.CreateTestingProfile(
+            name, std::move(pref_service), base::UTF8ToUTF16(name),
+            /*avatar_id=*/0, /*testing_factories=*/{}));
   }
 
  protected:
   base::test::ScopedFeatureList scoped_feature_list_;
 
  private:
+  TestingProfile* OverrideProfileManagementToNone(TestingProfile* profile) {
+    // Override profile management to NONE so tests behave consistently on
+    // machines with machine-level policies or CBCM enrollment.
+    profile_management_overrides_.push_back(
+        std::make_unique<policy::ScopedManagementServiceOverrideForTesting>(
+            policy::ManagementServiceFactory::GetForProfile(profile),
+            policy::EnterpriseManagementAuthority::NONE));
+    return profile;
+  }
+
   content::BrowserTaskEnvironment task_environment_;
   TestingProfileManager profile_manager_;
   network::TestURLLoaderFactory test_url_loader_factory_;
+  std::unique_ptr<policy::ScopedManagementServiceOverrideForTesting>
+      platform_management_override_;
+  std::vector<
+      std::unique_ptr<policy::ScopedManagementServiceOverrideForTesting>>
+      profile_management_overrides_;
 };
 
 TEST_F(GuestUtilTest, GetLocalizedGuestURLDoesNotChangeLanguageParameter) {
@@ -755,6 +792,55 @@ TEST_F(GuestUtilMultiInstanceTest,
 
   EXPECT_THAT(state->host_capabilities,
               Contains(mojom::HostCapability::kExecuteJs));
+}
+
+TEST_F(GuestUtilMultiInstanceTest,
+       PopulateGlobalClientInitialState_ExecuteJsBlockedOnManagedProfile) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeaturesAndParameters(
+      {{actor::kActorExecuteJsTool, {}}},
+      {actor::kActorExecuteJsForEnterprise});
+  base::FieldTrial* trial =
+      base::FeatureList::GetFieldTrial(actor::kActorExecuteJsTool);
+  ASSERT_TRUE(trial);
+  ASSERT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+
+  TestingProfile* profile = CreateTestingProfile();
+  policy::ScopedManagementServiceOverrideForTesting management_override(
+      policy::ManagementServiceFactory::GetForProfile(profile),
+      policy::EnterpriseManagementAuthority::CLOUD);
+
+  auto state = mojom::WebClientInitialState::New();
+  PopulateGlobalClientInitialState(state.get(), profile);
+
+  EXPECT_THAT(state->host_capabilities,
+              Not(Contains(mojom::HostCapability::kExecuteJs)));
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+
+  base::test::ScopedFeatureList enterprise_feature_list(
+      actor::kActorExecuteJsForEnterprise);
+  auto enabled_state = mojom::WebClientInitialState::New();
+  PopulateGlobalClientInitialState(enabled_state.get(), profile);
+  EXPECT_THAT(enabled_state->host_capabilities,
+              Contains(mojom::HostCapability::kExecuteJs));
+}
+
+TEST_F(GuestUtilMultiInstanceTest,
+       PopulateGlobalClientInitialState_ExecuteJsBlockedOnManagedDevice) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({actor::kActorExecuteJsTool},
+                                {actor::kActorExecuteJsForEnterprise});
+
+  policy::ScopedManagementServiceOverrideForTesting platform_override(
+      policy::ManagementServiceFactory::GetForPlatform(),
+      policy::EnterpriseManagementAuthority::DOMAIN_LOCAL);
+
+  TestingProfile* profile = CreateTestingProfile();
+  auto state = mojom::WebClientInitialState::New();
+  PopulateGlobalClientInitialState(state.get(), profile);
+
+  EXPECT_THAT(state->host_capabilities,
+              Not(Contains(mojom::HostCapability::kExecuteJs)));
 }
 
 TEST_F(GuestUtilMultiInstanceTest,
@@ -1449,7 +1535,7 @@ TEST_F(GuestUtilMultiInstanceTest,
        glic::mojom::features::kGlicActorTabContext,
        features::kGlicActorAutofillOneTimePassword,
        features::kFedCmEmbedderInitiatedLogin, actor::kActorExecuteJsTool},
-      {});
+      {actor::kActorExecuteJsForEnterprise});
   TestingProfile* profile = CreateTestingProfileWithGeicPolicyUrl(
       "https://business.gemini.google/home/cid/abc123",
       "geic_actuation_profile");
@@ -1468,7 +1554,16 @@ TEST_F(GuestUtilMultiInstanceTest,
               Contains(mojom::HostCapability::kAutoLoginSignInWithGoogle));
   EXPECT_THAT(state->host_capabilities,
               Contains(mojom::HostCapability::kAttemptOtpFilling));
+  // GEiC-latched profiles are treated as enterprise, so `kExecuteJs` requires
+  // `kActorExecuteJsForEnterprise` even when the browser/device is unmanaged.
   EXPECT_THAT(state->host_capabilities,
+              Not(Contains(mojom::HostCapability::kExecuteJs)));
+
+  base::test::ScopedFeatureList enterprise_feature_list(
+      actor::kActorExecuteJsForEnterprise);
+  auto enabled_state = mojom::WebClientInitialState::New();
+  PopulateGlobalClientInitialState(enabled_state.get(), profile);
+  EXPECT_THAT(enabled_state->host_capabilities,
               Contains(mojom::HostCapability::kExecuteJs));
 }
 

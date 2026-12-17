@@ -56,17 +56,31 @@
 namespace actor {
 namespace {
 
-class JavaScriptDialogInterceptorBrowserTest : public ActorToolsTest {
+class JavaScriptDialogInterceptorBrowserTestBase : public ActorToolsTest {
+ public:
+  void SetUpOnMainThread() override {
+    ActorToolsTest::SetUpOnMainThread();
+    unmanaged_override_ =
+        std::make_unique<ScopedUnmanagedForTesting>(GetProfile());
+    ASSERT_TRUE(embedded_https_test_server().Start());
+  }
+
+  void TearDownOnMainThread() override {
+    unmanaged_override_.reset();
+    ActorToolsTest::TearDownOnMainThread();
+  }
+
+ private:
+  std::unique_ptr<ScopedUnmanagedForTesting> unmanaged_override_;
+};
+
+class JavaScriptDialogInterceptorBrowserTest
+    : public JavaScriptDialogInterceptorBrowserTestBase {
  public:
   JavaScriptDialogInterceptorBrowserTest() {
     features_.InitWithFeatures(
         {features::kGlicActor, kActorInterceptJavaScriptDialogs},
         {kGlicSkipBeforeUnloadDialogAndNavigate});
-  }
-
-  void SetUpOnMainThread() override {
-    ActorToolsTest::SetUpOnMainThread();
-    ASSERT_TRUE(embedded_https_test_server().Start());
   }
 
   GURL GetTestPageUrl(std::string_view path = "/title1.html") {
@@ -1051,7 +1065,8 @@ IN_PROC_BROWSER_TEST_F(JavaScriptDialogInterceptorBrowserTest,
   EXPECT_EQ(second_proto.javascript_dialogs(0).dialog_message(), "second js");
 }
 
-class JavaScriptDialogInterceptorDisabledBrowserTest : public ActorToolsTest {
+class JavaScriptDialogInterceptorDisabledBrowserTest
+    : public JavaScriptDialogInterceptorBrowserTestBase {
  public:
   JavaScriptDialogInterceptorDisabledBrowserTest() {
     // Enable `kActorExecuteJsTool` while disabling
@@ -1059,11 +1074,6 @@ class JavaScriptDialogInterceptorDisabledBrowserTest : public ActorToolsTest {
     // controlled independently of ExecuteJs.
     features_.InitWithFeatures({features::kGlicActor, kActorExecuteJsTool},
                                {kActorInterceptJavaScriptDialogs});
-  }
-
-  void SetUpOnMainThread() override {
-    ActorToolsTest::SetUpOnMainThread();
-    ASSERT_TRUE(embedded_https_test_server().Start());
   }
 
  private:
@@ -1138,17 +1148,13 @@ IN_PROC_BROWSER_TEST_F(JavaScriptDialogInterceptorDisabledBrowserTest,
   EXPECT_FALSE(tab_modal_manager->IsShowingDialogForTesting());
 }
 
-class JavaScriptDialogInterceptorFieldTrialBrowserTest : public ActorToolsTest {
+class JavaScriptDialogInterceptorFieldTrialBrowserTest
+    : public JavaScriptDialogInterceptorBrowserTestBase {
  public:
   JavaScriptDialogInterceptorFieldTrialBrowserTest() {
     features_.InitWithFeaturesAndParameters(
         {{features::kGlicActor, {}}, {kActorInterceptJavaScriptDialogs, {}}},
         {});
-  }
-
-  void SetUpOnMainThread() override {
-    ActorToolsTest::SetUpOnMainThread();
-    ASSERT_TRUE(embedded_https_test_server().Start());
   }
 
  private:

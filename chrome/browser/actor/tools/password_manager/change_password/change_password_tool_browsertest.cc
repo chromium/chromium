@@ -233,6 +233,7 @@ IN_PROC_BROWSER_TEST_F(ChangePasswordToolBrowserTest,
 // them back.
 IN_PROC_BROWSER_TEST_F(ChangePasswordToolBrowserTest,
                        Invoke_BlocksScriptsInFilledDocument) {
+  ScopedUnmanagedForTesting unmanaged_override(GetProfile());
   ASSERT_TRUE(NavigateAndCaptureApc());
   std::optional<DomNode> new_password_node =
       GetDomNodeOnPage(*main_frame(), "#new_password");

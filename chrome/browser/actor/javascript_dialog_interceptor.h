@@ -65,9 +65,11 @@ class JavaScriptDialogInterceptor
   ~JavaScriptDialogInterceptor() override;
 
   // Returns this WebContents' interceptor if `kActorInterceptJavaScriptDialogs`
-  // is enabled and an active actor task is currently controlling
-  // `web_contents`, creating it on demand. Otherwise returns nullptr so the
-  // delegate falls back to its regular JavaScriptDialogManager.
+  // is enabled, permitted by `ActorEnterprisePolicyChecker::IsExecuteJsAllowed`
+  // (since dialog interception is bundled with `kActorExecuteJsTool`), and an
+  // active actor task is currently controlling `web_contents`, creating it on
+  // demand. Otherwise returns nullptr so the delegate falls back to its regular
+  // JavaScriptDialogManager.
   static content::JavaScriptDialogManager* MaybeGetForWebContents(
       content::WebContents* web_contents);
 
@@ -81,7 +83,8 @@ class JavaScriptDialogInterceptor
   static void ClearInterceptedDialogs(content::WebContents& web_contents);
 
   // Dismisses any active or pending TabModalDialogManager dialog on
-  // `web_contents` when `kActorInterceptJavaScriptDialogs` is enabled, without
+  // `web_contents` when `kActorInterceptJavaScriptDialogs` is enabled and
+  // permitted by `ActorEnterprisePolicyChecker::IsExecuteJsAllowed`, without
   // affecting app-modal `beforeunload` dialogs. Called when a WebContents
   // enters actor control so a pre-existing modal dialog does not leave the
   // renderer blocked before the first actor action runs.

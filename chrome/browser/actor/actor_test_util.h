@@ -48,6 +48,8 @@
 #include "third_party/protobuf/src/google/protobuf/descriptor.h"
 #include "ui/gfx/geometry/point.h"
 
+class Profile;
+
 namespace base {
 class CommandLine;
 }  // namespace base
@@ -55,6 +57,10 @@ class CommandLine;
 namespace content {
 class RenderFrameHost;
 }  // namespace content
+
+namespace policy {
+class ScopedManagementServiceOverrideForTesting;
+}  // namespace policy
 
 namespace tabs {
 class TabInterface;
@@ -606,6 +612,25 @@ class ActorJournalRecorder : public AggregatedJournal::Observer {
   std::vector<Entry> entries_;
   base::ScopedObservation<AggregatedJournal, AggregatedJournal::Observer>
       observation_{this};
+};
+
+// Overrides both platform and `profile` enterprise management authorities to
+// `NONE` for the lifetime of the object so tests behave deterministically on
+// managed bots and developer machines. Must be destroyed before `profile`.
+class ScopedUnmanagedForTesting {
+ public:
+  explicit ScopedUnmanagedForTesting(Profile* profile);
+  ScopedUnmanagedForTesting(const ScopedUnmanagedForTesting&) = delete;
+  ScopedUnmanagedForTesting& operator=(const ScopedUnmanagedForTesting&) =
+      delete;
+  ~ScopedUnmanagedForTesting();
+
+ private:
+  // Destroy `profile_override_` before `platform_override_`.
+  std::unique_ptr<policy::ScopedManagementServiceOverrideForTesting>
+      platform_override_;
+  std::unique_ptr<policy::ScopedManagementServiceOverrideForTesting>
+      profile_override_;
 };
 
 }  // namespace actor

@@ -19,12 +19,18 @@
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/common/chrome_features.h"
+#include "components/actor/core/actor_features.h"
 #include "components/enterprise/buildflags/buildflags.h"
 #include "components/policy/core/browser/configuration_policy_handler.h"
 #include "components/policy/core/browser/url_list/url_blocklist_manager.h"
 #include "components/prefs/pref_service.h"
+#include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/identity_manager/identity_manager.h"
+#include "components/signin/public/identity_manager/tribool.h"
 #include "components/url_matcher/url_util.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
@@ -60,7 +66,50 @@ bool IsActuationEnabledByManagedPolicy(Profile& profile) {
          glic::prefs::GlicActuationOnWebPolicyState::kEnabled;
 }
 
+bool IsExemptFromEnterprisePolicy(const Profile& profile) {
+  return base::FeatureList::IsEnabled(
+             features::kGlicActorPolicyControlExemption) ||
+         (glic::GlicEnabling::IsLikelyDogfoodClient() &&
+          gaia::IsGoogleInternalAccountEmail(profile.GetProfileUserName()));
+}
+
+// Returns whether `profile` has a signed-in primary account whose managed
+// state is still `kUnknown` (e.g. before extended `AccountInfo` finishes
+// fetching). `IsExecuteJsAllowed()` fails closed in this window by default.
+// Because `glic::mojom::WebClientInitialState::host_capabilities` is populated
+// once at web-client init (see `PopulateGlobalClientInitialState()`), a
+// consumer account hitting it stays without `HostCapability::kExecuteJs` until
+// the next web-client load, even after its managed state resolves.
+bool HasPrimaryAccountWithUnknownManagement(Profile* profile) {
+  signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfile(profile);
+  return identity_manager &&
+         identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin) &&
+         glic::GlicEnabling::IsAccountManaged(profile) ==
+             signin::Tribool::kUnknown;
+}
+
 }  // namespace
+
+// static
+bool ActorEnterprisePolicyChecker::IsExecuteJsAllowed(Profile* profile) {
+  if (!profile) {
+    return false;
+  }
+  const bool is_enterprise =
+      glic::GlicEnabling::IsBrowserManaged(profile) ||
+      glic::GlicEnabling::IsDeviceManaged() ||
+      glic::GlicEnabling::IsEnterpriseAccount(profile) ||
+      glic::GetGlicProviderSpec(profile).GetGeicSpec() != nullptr ||
+      HasPrimaryAccountWithUnknownManagement(profile);
+  if (!is_enterprise) {
+    return true;
+  }
+  if (IsExemptFromEnterprisePolicy(*profile)) {
+    return true;
+  }
+  return base::FeatureList::IsEnabled(kActorExecuteJsForEnterprise);
+}
 
 ActorEnterprisePolicyChecker::ActorEnterprisePolicyChecker(Profile* profile)
     : profile_(profile),
@@ -94,10 +143,7 @@ EnterprisePolicyChecker::UrlBlockReason ActorEnterprisePolicyChecker::Evaluate(
     return UrlBlockReason::kExplicitlyAllowed;
   }
 
-  if (!base::FeatureList::IsEnabled(
-          features::kGlicActorPolicyControlExemption) &&
-      !(glic::GlicEnabling::IsLikelyDogfoodClient() &&
-        gaia::IsGoogleInternalAccountEmail(profile_->GetProfileUserName()))) {
+  if (!IsExemptFromEnterprisePolicy(*profile_)) {
     if (glic::GlicEnabling::IsBrowserManaged(profile_)) {
       if (!IsActuationEnabledByManagedPolicy(*profile_)) {
         return UrlBlockReason::kExplicitlyBlocked;

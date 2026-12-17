@@ -15,11 +15,13 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
+#include "chrome/browser/actor/actor_enterprise_policy_checker.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_metrics.h"
 #include "chrome/browser/actor/actor_surface_registry.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_util.h"
+#include "chrome/browser/profiles/profile.h"
 #include "components/actor/core/actor_features.h"
 #include "components/actor/core/aggregated_journal.h"
 #include "components/actor/core/journal_details_builder.h"
@@ -110,7 +112,12 @@ JavaScriptDialogInterceptor::MaybeGetForWebContents(
     return nullptr;
   }
 
-  if (!base::FeatureList::IsEnabled(kActorInterceptJavaScriptDialogs)) {
+  // Check enterprise eligibility before querying the feature flag so blocked
+  // managed/enterprise clients do not activate the bundled
+  // `kActorInterceptJavaScriptDialogs` field trial.
+  if (!ActorEnterprisePolicyChecker::IsExecuteJsAllowed(
+          Profile::FromBrowserContext(web_contents->GetBrowserContext())) ||
+      !base::FeatureList::IsEnabled(kActorInterceptJavaScriptDialogs)) {
     return nullptr;
   }
 
@@ -147,6 +154,8 @@ void JavaScriptDialogInterceptor::DismissExistingTabModalDialog(
   javascript_dialogs::TabModalDialogManager* tab_modal_manager =
       javascript_dialogs::TabModalDialogManager::FromWebContents(&web_contents);
   if (!tab_modal_manager || !tab_modal_manager->HasDialogOrPendingDialog() ||
+      !ActorEnterprisePolicyChecker::IsExecuteJsAllowed(
+          Profile::FromBrowserContext(web_contents.GetBrowserContext())) ||
       !base::FeatureList::IsEnabled(kActorInterceptJavaScriptDialogs)) {
     return;
   }

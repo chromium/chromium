@@ -27,6 +27,20 @@ namespace actor {
 // for actor tasks.
 class ActorEnterprisePolicyChecker : public EnterprisePolicyChecker {
  public:
+  // Returns whether actor JavaScript execution (and its bundled JavaScript
+  // dialog interception) is permitted for `profile` under enterprise management
+  // gating. Returns false for null profiles and for enterprise-managed
+  // browsers, managed devices, Gemini Enterprise (GEiC) profiles, enterprise
+  // accounts, or signed-in primary accounts whose managed state is not yet
+  // known, unless exempted (policy control exemption or internal Google dogfood
+  // client) or `kActorExecuteJsForEnterprise` is enabled. Does not query
+  // `kActorExecuteJsTool` or `kActorInterceptJavaScriptDialogs`, so callers can
+  // check this first to avoid activating those field trials on blocked clients.
+  // TODO(crbug.com/582387123): This blanket block is temporary until
+  // `DefaultJavaScriptSetting` / `JavaScriptBlockedForUrls` policy support and
+  // data-protection evaluation are in place.
+  static bool IsExecuteJsAllowed(Profile* profile);
+
   explicit ActorEnterprisePolicyChecker(Profile* profile);
   ActorEnterprisePolicyChecker(const ActorEnterprisePolicyChecker&) = delete;
   ActorEnterprisePolicyChecker& operator=(const ActorEnterprisePolicyChecker&) =

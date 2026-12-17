@@ -1159,6 +1159,7 @@ TEST_F(ExecutionEngineTest,
 TEST_F(ExecutionEngineTest, ExecuteJsTimeoutPreservesInterceptedDialogs) {
   using ProtoDialog =
       optimization_guide::proto::ExecuteJsResult::JavaScriptDialog;
+  ScopedUnmanagedForTesting unmanaged_override(profile());
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("http://localhost/"));
   const ActorSurfaceHandle surface =
