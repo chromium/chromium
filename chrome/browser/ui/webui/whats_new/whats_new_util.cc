@@ -30,6 +30,16 @@ bool g_is_remote_content_disabled = false;
 BASE_FEATURE(kForceEnabled,
              "WhatsNewForceEnabled",
              base::FEATURE_DISABLED_BY_DEFAULT);
+
+BASE_FEATURE(kCrossOriginCspMitigation,
+             "WhatsNewCrossOriginCspMitigation",
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
+const base::FeatureParam<bool> kRejectFetcherCrossOriginRedirects{
+    &kCrossOriginCspMitigation, "reject_fetcher_redirects", true};
+
+const base::FeatureParam<bool> kHandleAutoOpenCspBlock{
+    &kCrossOriginCspMitigation, "handle_auto_open_csp_block", true};
 #endif
 
 bool IsEnabled() {

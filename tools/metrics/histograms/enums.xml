@@ -29480,6 +29480,8 @@ This is true even if the type has been removed from the mojom file.
   <int value="11" label="IsochronousTransferOut"/>
 </enum>
 
+<!-- LINT.IfChange(WhatsNewLoadEvent) -->
+
 <enum name="WhatsNewLoadEvent">
   <int value="0" label="Load started"/>
   <int value="1" label="Load succeeded"/>
@@ -29488,7 +29490,12 @@ This is true even if the type has been removed from the mojom file.
   <int value="4" label="Load failed and tab was closed"/>
   <int value="5" label="Load failed in preload and tab was never opened"/>
   <int value="6" label="Load aborted before request returned"/>
+  <int value="7"
+      label="Load failed in preload due to cross-origin redirect and tab was
+             never opened"/>
 </enum>
+
+<!-- LINT.ThenChange(//chrome/browser/ui/webui/whats_new/whats_new_fetcher.h:WhatsNewLoadEvent) -->
 
 <enum name="WhatsNewModulePosition">
   <int value="1" label="Position 1 in 'Spotlight'"/>

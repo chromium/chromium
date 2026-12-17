@@ -7,6 +7,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/webui/whats_new/whats_new.mojom.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "content/public/browser/web_contents_observer.h"
@@ -68,6 +69,8 @@ class WhatsNewUI : public ui::MojoWebUIController,
   // content::WebContentsObserver:
   void DidStartNavigation(
       content::NavigationHandle* navigation_handle) override;
+  void DidFinishNavigation(
+      content::NavigationHandle* navigation_handle) override;
 
   WhatsNewUI(const WhatsNewUI&) = delete;
   WhatsNewUI& operator=(const WhatsNewUI&) = delete;
@@ -86,12 +89,20 @@ class WhatsNewUI : public ui::MojoWebUIController,
       mojo::PendingReceiver<browser_command::mojom::CommandHandler>
           pending_handler) override;
 
+  // Closes an auto-opened tab (or falls back to the NTP if it is the only tab)
+  // when the embedded What's New iframe is blocked by CSP.
+  void HandleAutoOpenCspBlock();
+
   std::unique_ptr<BrowserCommandHandler> command_handler_;
   mojo::Receiver<browser_command::mojom::CommandHandlerFactory>
       browser_command_factory_receiver_;
   raw_ptr<Profile> profile_;
+  // Whether this tab was auto-opened via chrome://whats-new/?auto=true.
+  bool is_auto_open_ = false;
+  bool handled_auto_open_csp_block_ = false;
   // Time the page started loading. Used for logging performance metrics.
   base::Time navigation_start_time_;
+  base::WeakPtrFactory<WhatsNewUI> weak_ptr_factory_{this};
   WEB_UI_CONTROLLER_TYPE_DECL();
 };
 

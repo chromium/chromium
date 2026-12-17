@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_UI_WEBUI_WHATS_NEW_WHATS_NEW_UTIL_H_
 
 #include "base/feature_list.h"
+#include "base/metrics/field_trial_params.h"
 #include "url/gurl.h"
 
 class PrefService;
@@ -30,6 +31,13 @@ enum class StartupType {
 #if !BUILDFLAG(IS_CHROMEOS)
 // Exposed for testing.
 BASE_DECLARE_FEATURE(kForceEnabled);
+
+// Mitigates chrome://whats-new frame-src CSP blocks by rejecting cross-origin
+// redirects in WhatsNewFetcher and closing (or falling back to the NTP for)
+// auto-opened tabs whose embedded iframe hits ERR_BLOCKED_BY_CSP.
+BASE_DECLARE_FEATURE(kCrossOriginCspMitigation);
+extern const base::FeatureParam<bool> kRejectFetcherCrossOriginRedirects;
+extern const base::FeatureParam<bool> kHandleAutoOpenCspBlock;
 #endif
 
 bool IsEnabled();

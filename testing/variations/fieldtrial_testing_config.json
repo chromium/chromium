@@ -23975,6 +23975,27 @@
             ]
         }
     ],
+    "WhatsNewCrossOriginCspMitigation": [
+        {
+            "platforms": [
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "params": {
+                        "handle_auto_open_csp_block": "true",
+                        "reject_fetcher_redirects": "true"
+                    },
+                    "enable_features": [
+                        "WhatsNewCrossOriginCspMitigation"
+                    ]
+                }
+            ]
+        }
+    ],
     "WhatsNewHats": [
         {
             "platforms": [

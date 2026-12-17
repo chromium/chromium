@@ -825,10 +825,13 @@ chromium-metrics-reviews@google.com.
     Records load events for the What's New page when a load event occurs. This
     tracks how many times loading remote content is attempted, and whether it
     succeeds, fails and results in an error page, fails and redirects to the New
-    Tab Page, fails and doesn't open the tab (for preloading), or fails and
-    closes the tab. Load is attempted when the page is first opened or on first
-    startup after updating to a new milestone. Success or failure will occur
-    when the network request completes. Desktop only.
+    Tab Page (e.g. if an auto-opened tab is the only tab and its iframe is
+    blocked by CSP), fails and doesn't open the tab (for preloading, including
+    when redirected cross-origin), or fails and closes the tab (e.g. if an
+    auto-opened tab's iframe is blocked by CSP). Load is attempted when the page
+    is first opened or on first startup after updating to a new milestone.
+    Success or failure will occur when the network request completes. Desktop
+    only.
   </summary>
 </histogram>
 

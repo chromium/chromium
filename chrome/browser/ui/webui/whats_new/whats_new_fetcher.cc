@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "base/check.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/i18n/language_tag.h"
@@ -34,10 +35,12 @@
 #include "content/public/browser/browser_thread.h"
 #include "net/base/url_util.h"
 #include "net/http/http_util.h"
+#include "net/url_request/redirect_info.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/simple_url_loader.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace whats_new {
 const char kChromeWhatsNewURL[] = "https://www.google.com/chrome/whats-new/";
@@ -98,12 +101,20 @@ GURL GetServerURLForRender(const WhatsNewRegistry& whats_new_registry,
 
 namespace {
 
+bool ShouldRejectCrossOriginRedirects() {
+  return base::FeatureList::IsEnabled(kCrossOriginCspMitigation) &&
+         kRejectFetcherCrossOriginRedirects.Get();
+}
+
 // TODO(crbug.com/417823694): Migrate this to BrowserWindowFeatures and refactor
 // it such that it is not self-owned.
 class WhatsNewFetcher {
  public:
-  explicit WhatsNewFetcher(BrowserWindowInterface* browser)
-      : browser_(browser) {
+  explicit WhatsNewFetcher(
+      BrowserWindowInterface* browser,
+      network::mojom::URLLoaderFactory* loader_factory = nullptr,
+      base::OnceCallback<void(const GURL&)> open_tab_callback = {})
+      : browser_(browser), open_tab_callback_(std::move(open_tab_callback)) {
     browser_did_close_subscription_ =
         browser_->RegisterBrowserDidClose(base::BindRepeating(
             &WhatsNewFetcher::OnBrowserClosed, base::Unretained(this)));
@@ -111,6 +122,7 @@ class WhatsNewFetcher {
     const WhatsNewRegistry* whats_new_registry =
         g_browser_process->GetFeatures()->whats_new_registry();
     GURL server_url = GetServerURL(*whats_new_registry);
+    expected_origin_ = url::Origin::Create(server_url);
     startup_url_ = GetWebUIStartupURL();
 
     if (IsRemoteContentDisabled()) {
@@ -157,9 +169,10 @@ class WhatsNewFetcher {
               }
             }
           })");
-    network::mojom::URLLoaderFactory* loader_factory =
-        g_browser_process->system_network_context_manager()
-            ->GetURLLoaderFactory();
+    if (!loader_factory) {
+      loader_factory = g_browser_process->system_network_context_manager()
+                           ->GetURLLoaderFactory();
+    }
     auto request = std::make_unique<network::ResourceRequest>();
 
     // Inform the server of the top browser language via the
@@ -175,13 +188,19 @@ class WhatsNewFetcher {
       }
     }
 
-    // Don't allow redirects when checking if the page is valid for the current
-    // milestone.
+    // Allow same-origin redirects (e.g. version fallbacks on www.google.com),
+    // but when enabled, abort before following cross-origin redirects (e.g.
+    // captive portals or intercepting proxies) because the WebUI's frame-src
+    // CSP will block cross-origin loads.
     request->url = server_url;
     simple_loader_ = network::SimpleURLLoader::Create(std::move(request),
                                                       traffic_annotation);
-    // base::Unretained is safe here because only OnResponseLoaded deletes
-    // |this|.
+    // base::Unretained is safe here because |simple_loader_| is owned by |this|
+    // and only OnRedirect / OnResponseLoaded / OnBrowserClosed delete |this|.
+    if (ShouldRejectCrossOriginRedirects()) {
+      simple_loader_->SetOnRedirectCallback(base::BindRepeating(
+          &WhatsNewFetcher::OnRedirect, base::Unretained(this)));
+    }
     simple_loader_->DownloadToString(
         loader_factory,
         base::BindOnce(&WhatsNewFetcher::OnResponseLoaded,
@@ -201,6 +220,10 @@ class WhatsNewFetcher {
 
  private:
   void AddWhatsNewTab(BrowserWindowInterface* browser) {
+    if (open_tab_callback_) {
+      std::move(open_tab_callback_).Run(startup_url_);
+      return;
+    }
     chrome::AddTabAt(browser, startup_url_, 0, true);
     browser->GetTabStripModel()->ActivateTabAt(
         browser->GetTabStripModel()->IndexOfFirstNonPinnedTab());
@@ -216,6 +239,31 @@ class WhatsNewFetcher {
     }
 
     AddWhatsNewTab(browser_);
+    delete this;
+  }
+
+  void OnRedirect(const GURL& url_before_redirect,
+                  const net::RedirectInfo& redirect_info,
+                  const network::mojom::URLResponseHead& response_head,
+                  std::vector<std::string>* removed_headers) {
+    if (expected_origin_.IsSameOriginWith(redirect_info.new_url)) {
+      return;
+    }
+
+    if (response_head.headers) {
+      base::UmaHistogramSparse("WhatsNew.LoadResponseCode",
+                               net::HttpUtil::MapStatusCodeForHistogram(
+                                   response_head.headers->response_code()));
+    }
+
+    // Abort before SimpleURLLoader follows the cross-origin redirect.
+    // Deleting |this| destroys |simple_loader_|, which safely cancels the
+    // redirect per SimpleURLLoader::SetOnRedirectCallback's contract.
+    if (!browser_->IsActive()) {
+      LogLoadEvent(LoadEvent::kLoadAbort);
+    } else {
+      LogLoadEvent(LoadEvent::kLoadFailCrossOriginRedirect);
+    }
     delete this;
   }
 
@@ -242,11 +290,17 @@ class WhatsNewFetcher {
     success = success && error_or_response_code >= 200 &&
               error_or_response_code <= 302 && body;
 
+    const bool is_same_origin =
+        expected_origin_.IsSameOriginWith(simple_loader_->GetFinalURL());
+
     if (!browser_->IsActive()) {
       // If the browser was moved to the background while What's New was loading
       // log the appropriate event and immediately destroy the dialog to avoid
       // leaking memory.
       LogLoadEvent(LoadEvent::kLoadAbort);
+    } else if (success && !is_same_origin &&
+               ShouldRejectCrossOriginRedirects()) {
+      LogLoadEvent(LoadEvent::kLoadFailCrossOriginRedirect);
     } else {
       LogLoadEvent(success ? LoadEvent::kLoadSuccess
                            : LoadEvent::kLoadFailAndDoNotShow);
@@ -260,7 +314,9 @@ class WhatsNewFetcher {
 
   std::unique_ptr<network::SimpleURLLoader> simple_loader_;
   raw_ptr<BrowserWindowInterface> browser_;
+  url::Origin expected_origin_;
   GURL startup_url_;
+  base::OnceCallback<void(const GURL&)> open_tab_callback_;
   base::CallbackListSubscription browser_did_close_subscription_;
 };
 
@@ -268,6 +324,13 @@ class WhatsNewFetcher {
 
 void StartWhatsNewFetch(BrowserWindowInterface* browser) {
   new WhatsNewFetcher(browser);
+}
+
+void StartWhatsNewFetchForTesting(
+    BrowserWindowInterface* browser,
+    network::mojom::URLLoaderFactory* loader_factory,
+    base::OnceCallback<void(const GURL&)> open_tab_callback) {
+  new WhatsNewFetcher(browser, loader_factory, std::move(open_tab_callback));
 }
 
 }  // namespace whats_new
