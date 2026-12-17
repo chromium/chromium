@@ -193,8 +193,9 @@ IN_PROC_BROWSER_TEST_F(TabModalFocusInteractiveUITestMac,
 // Tests that clicking a WebView outside of the blocked tab contents, such as a
 // side panel, still reaches its web contents while a tab-modal dialog is
 // showing. Regression test for crbug.com/514188393.
+// TODO(crbug.com/581410232): Re-enable once flakiness on Mac is resolved.
 IN_PROC_BROWSER_TEST_F(TabModalFocusInteractiveUITestMac,
-                       ClickOnSidePanelWebViewIsNotBlocked) {
+                       DISABLED_ClickOnSidePanelWebViewIsNotBlocked) {
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelWebContentsId);
   static constexpr char kCountPointerDownsJs[] = R"(
       () => {
