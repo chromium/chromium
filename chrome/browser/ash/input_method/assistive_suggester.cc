@@ -9,6 +9,7 @@
 #include "ash/constants/ash_pref_names.h"
 #include "ash/public/cpp/window_properties.h"
 #include "ash/shell.h"
+#include "base/check_deref.h"
 #include "base/containers/fixed_flat_set.h"
 #include "base/functional/bind.h"
 #include "base/hash/hash.h"
@@ -163,13 +164,12 @@ AssistiveSuggester::AssistiveSuggester(
     SuggestionHandlerInterface* suggestion_handler,
     Profile* profile,
     std::unique_ptr<AssistiveSuggesterSwitch> suggester_switch)
-    : profile_(profile),
+    : prefs_(CHECK_DEREF(profile->GetPrefs())),
       multi_word_suggester_(suggestion_handler, profile),
       longpress_diacritics_suggester_(suggestion_handler),
       longpress_control_v_suggester_(suggestion_handler),
       suggester_switch_(std::move(suggester_switch)),
-      context_(TextInputMethod::InputContext(ui::TEXT_INPUT_TYPE_NONE)) {
-}
+      context_(TextInputMethod::InputContext(ui::TEXT_INPUT_TYPE_NONE)) {}
 
 AssistiveSuggester::~AssistiveSuggester() = default;
 
@@ -184,20 +184,17 @@ void AssistiveSuggester::FetchEnabledSuggestionsFromBrowserContextThen(
 }
 
 bool AssistiveSuggester::IsMultiWordSuggestEnabled() {
-  return IsPredictiveWritingPrefEnabled(*profile_->GetPrefs(),
-                                        active_engine_id_);
+  return IsPredictiveWritingPrefEnabled(*prefs_, active_engine_id_);
 }
 
 bool AssistiveSuggester::IsDiacriticsOnPhysicalKeyboardLongpressEnabled() {
   return IsUsEnglishEngine(active_engine_id_) &&
-         IsDiacriticsOnLongpressPrefEnabled(profile_->GetPrefs(),
-                                            active_engine_id_);
+         IsDiacriticsOnLongpressPrefEnabled(&prefs_.get(), active_engine_id_);
 }
 
 DisabledReason AssistiveSuggester::GetDisabledReasonForMultiWord(
     const AssistiveSuggesterSwitch::EnabledSuggestions& enabled_suggestions) {
-  if (!profile_->GetPrefs()->GetBoolean(
-          prefs::kAssistPredictiveWritingEnabled)) {
+  if (!prefs_->GetBoolean(prefs::kAssistPredictiveWritingEnabled)) {
     return DisabledReason::kUserSettingsOff;
   }
   if (!enabled_suggestions.multi_word_suggestions) {
@@ -402,7 +399,7 @@ void AssistiveSuggester::ProcessExternalSuggestions(
 
 void AssistiveSuggester::RecordTextInputStateMetrics(
     const AssistiveSuggesterSwitch::EnabledSuggestions& enabled_suggestions) {
-  RecordMultiWordTextInputState(profile_->GetPrefs(), active_engine_id_,
+  RecordMultiWordTextInputState(&prefs_.get(), active_engine_id_,
                                 enabled_suggestions);
 }
 
@@ -500,10 +497,10 @@ void AssistiveSuggester::OnActivate(const std::string& engine_id) {
   longpress_diacritics_suggester_.SetEngineId(engine_id);
 
   RecordAssistiveUserPrefForMultiWord(
-      IsPredictiveWritingPrefEnabled(*profile_->GetPrefs(), engine_id));
+      IsPredictiveWritingPrefEnabled(*prefs_, engine_id));
   if (IsUsEnglishEngine(active_engine_id_)) {
     RecordAssistiveUserPrefForDiacriticsOnLongpress(
-        IsDiacriticsOnLongpressPrefEnabled(profile_->GetPrefs(), engine_id));
+        IsDiacriticsOnLongpressPrefEnabled(&prefs_.get(), engine_id));
   }
 }
 

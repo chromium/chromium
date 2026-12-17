@@ -620,7 +620,8 @@ void PeopleSection::AddHandlers(content::WebUI* web_ui) {
   web_ui->AddMessageHandler(
       std::make_unique<QuickUnlockHandler>(profile(), pref_service_));
 
-  web_ui->AddMessageHandler(std::make_unique<FingerprintHandler>(profile()));
+  web_ui->AddMessageHandler(std::make_unique<FingerprintHandler>(CHECK_DEREF(
+      BrowserContextHelper::Get()->GetUserByBrowserContext(profile()))));
 
   if (!profile()->IsGuestSession() &&
       ShouldShowParentalControlSettings(profile())) {

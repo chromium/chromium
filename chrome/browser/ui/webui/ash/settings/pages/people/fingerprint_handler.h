@@ -7,6 +7,7 @@
 
 #include "base/containers/flat_map.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/scoped_observation.h"
 #include "components/session_manager/core/session_manager.h"
 #include "components/session_manager/core/session_manager_observer.h"
@@ -15,7 +16,11 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/device/public/mojom/fingerprint.mojom.h"
 
-class Profile;
+class PrefService;
+
+namespace user_manager {
+class User;
+}  // namespace user_manager
 
 namespace ash::settings {
 
@@ -24,7 +29,10 @@ class FingerprintHandler : public content::WebUIMessageHandler,
                            public device::mojom::FingerprintObserver,
                            public session_manager::SessionManagerObserver {
  public:
-  explicit FingerprintHandler(Profile* profile);
+  // `user` is the user whose fingerprint records this handler manages, and
+  // is only read here: their profile must already be loaded, and it is that
+  // profile's PrefService which must outlive `this`.
+  explicit FingerprintHandler(user_manager::User& user);
 
   FingerprintHandler(const FingerprintHandler&) = delete;
   FingerprintHandler& operator=(const FingerprintHandler&) = delete;
@@ -72,7 +80,8 @@ class FingerprintHandler : public content::WebUIMessageHandler,
   void OnEndCurrentAuthSession(bool success);
   bool CheckAuthTokenValidity(const std::string& auth_token);
 
-  raw_ptr<Profile> profile_;  // unowned
+  // The prefs of the user whose fingerprint records this handler manages.
+  const raw_ref<PrefService> prefs_;
 
   std::vector<std::string> fingerprints_labels_;
   std::vector<std::string> fingerprints_paths_;

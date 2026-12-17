@@ -9,6 +9,7 @@
 
 #include "ash/constants/ash_features.h"
 #include "ash/constants/ash_pref_names.h"
+#include "base/check_deref.h"
 #include "base/functional/bind.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
@@ -17,11 +18,10 @@
 #include "chrome/browser/ash/login/quick_unlock/auth_token.h"
 #include "chrome/browser/ash/login/quick_unlock/quick_unlock_factory.h"
 #include "chrome/browser/ash/login/quick_unlock/quick_unlock_storage.h"
-#include "chrome/browser/profiles/profile.h"
-#include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
 #include "chromeos/ash/components/osauth/public/auth_session_storage.h"
 #include "chromeos/ash/experiences/settings_ui/resources/grit/ash_settings_strings.h"
 #include "components/prefs/pref_service.h"
+#include "components/user_manager/user.h"
 #include "content/public/browser/device_service.h"
 #include "ui/base/l10n/l10n_util.h"
 
@@ -57,10 +57,11 @@ base::DictValue GetFingerprintsInfo(
 
 }  // namespace
 
-FingerprintHandler::FingerprintHandler(Profile* profile) : profile_(profile) {
+FingerprintHandler::FingerprintHandler(user_manager::User& user)
+    : prefs_(CHECK_DEREF(user.GetProfilePrefs())),
+      user_id_(user.username_hash()) {
   content::GetDeviceService().BindFingerprint(
       fp_service_.BindNewPipeAndPassReceiver());
-  user_id_ = BrowserContextHelper::GetUserIdHashFromBrowserContext(profile);
 }
 
 FingerprintHandler::~FingerprintHandler() = default;
@@ -173,8 +174,8 @@ void FingerprintHandler::OnGetFingerprintsList(
     fingerprints_labels_.push_back(it->second);
   }
 
-  profile_->GetPrefs()->SetInteger(prefs::kQuickUnlockFingerprintRecord,
-                                   fingerprints_list_mapping.size());
+  prefs_->SetInteger(prefs::kQuickUnlockFingerprintRecord,
+                     fingerprints_list_mapping.size());
 
   ResolveJavascriptCallback(base::Value(callback_id),
                             GetFingerprintsInfo(fingerprints_labels_));
@@ -185,7 +186,7 @@ void FingerprintHandler::HandleGetNumFingerprints(const base::ListValue& args) {
   const std::string& callback_id = args[0].GetString();
 
   int fingerprints_num =
-      profile_->GetPrefs()->GetInteger(prefs::kQuickUnlockFingerprintRecord);
+      prefs_->GetInteger(prefs::kQuickUnlockFingerprintRecord);
 
   AllowJavascript();
   ResolveJavascriptCallback(base::Value(callback_id),

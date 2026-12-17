@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/apps/app_service/app_service_proxy_forward.h"
 #include "chrome/browser/ui/webui/ash/settings/pages/apps/mojom/app_parental_controls_handler.mojom.h"
@@ -17,6 +18,7 @@
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote_set.h"
 
+class PrefService;
 class Profile;
 
 namespace ash {
@@ -36,6 +38,8 @@ class AppParentalControlsHandler
     : public app_parental_controls::mojom::AppParentalControlsHandler,
       public apps::AppRegistryCache::Observer {
  public:
+  // `profile` is the user whose app controls this handler reads and
+  // writes. It must be non-null and must outlive `this`.
   AppParentalControlsHandler(apps::AppServiceProxy* app_service_proxy,
                              Profile* profile);
   ~AppParentalControlsHandler() override;
@@ -81,7 +85,8 @@ class AppParentalControlsHandler
 
   std::unique_ptr<on_device_controls::BlockedAppRegistry> blocked_app_registry_;
 
-  const raw_ptr<Profile> profile_;
+  // The prefs of the user whose app controls this handler reads and writes.
+  const raw_ref<PrefService> prefs_;
 
   mojo::Receiver<app_parental_controls::mojom::AppParentalControlsHandler>
       receiver_{this};

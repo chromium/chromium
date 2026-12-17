@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "ash/constants/ash_pref_names.h"
+#include "base/check_deref.h"
 #include "chrome/browser/apps/app_service/app_service_proxy.h"
 #include "chrome/browser/ash/child_accounts/on_device_controls/app_controls_notifier.h"
 #include "chrome/browser/ash/child_accounts/on_device_controls/blocked_app_registry.h"
@@ -65,7 +66,7 @@ AppParentalControlsHandler::AppParentalControlsHandler(
           std::make_unique<on_device_controls::BlockedAppRegistry>(
               app_service_proxy,
               profile->GetPrefs())),
-      profile_(profile) {
+      prefs_(CHECK_DEREF(profile->GetPrefs())) {
   CHECK(app_service_proxy_);
   CHECK(blocked_app_registry_);
 
@@ -104,10 +105,8 @@ void AppParentalControlsHandler::AddObserver(
 }
 
 void AppParentalControlsHandler::OnControlsDisabled() {
-  profile_->GetPrefs()->SetString(prefs::kOnDeviceAppControlsPin,
-                                  std::string());
-  profile_->GetPrefs()->SetBoolean(prefs::kOnDeviceAppControlsSetupCompleted,
-                                   false);
+  prefs_->SetString(prefs::kOnDeviceAppControlsPin, std::string());
+  prefs_->SetBoolean(prefs::kOnDeviceAppControlsSetupCompleted, false);
   blocked_app_registry_->RemoveAllApps();
 }
 
@@ -124,24 +123,22 @@ void AppParentalControlsHandler::SetUpPin(const std::string& pin,
     std::move(callback).Run(false);
     return;
   }
-  profile_->GetPrefs()->SetString(prefs::kOnDeviceAppControlsPin, pin);
-  profile_->GetPrefs()->SetBoolean(prefs::kOnDeviceAppControlsSetupCompleted,
-                                   true);
-  profile_->GetPrefs()->CommitPendingWrite();
+  prefs_->SetString(prefs::kOnDeviceAppControlsPin, pin);
+  prefs_->SetBoolean(prefs::kOnDeviceAppControlsSetupCompleted, true);
+  prefs_->CommitPendingWrite();
   std::move(callback).Run(true);
 }
 
 void AppParentalControlsHandler::VerifyPin(const std::string& pin,
                                            VerifyPinCallback callback) {
-  std::string stored_pin =
-      profile_->GetPrefs()->GetString(prefs::kOnDeviceAppControlsPin);
+  std::string stored_pin = prefs_->GetString(prefs::kOnDeviceAppControlsPin);
   std::move(callback).Run(pin == stored_pin);
 }
 
 void AppParentalControlsHandler::IsSetupCompleted(
     IsSetupCompletedCallback callback) {
-  std::move(callback).Run(profile_->GetPrefs()->GetBoolean(
-      prefs::kOnDeviceAppControlsSetupCompleted));
+  std::move(callback).Run(
+      prefs_->GetBoolean(prefs::kOnDeviceAppControlsSetupCompleted));
 }
 
 void AppParentalControlsHandler::OnAppUpdate(const apps::AppUpdate& update) {
