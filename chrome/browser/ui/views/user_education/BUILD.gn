@@ -244,9 +244,10 @@ source_set("unit_tests") {
     "//chrome/browser/ui/user_education",
     "//chrome/browser/ui/views/global_media_controls",
     "//chrome/browser/user_education",
-    "//chrome/test:test_support",
     "//chrome/test/base:chrome_render_view_host_test_harness",
     "//chrome/test/base:testing_browser_process",
+    "//chrome/test/base:testing_profile",
+    "//chrome/test/views",
     "//components/browser_apis/tab_strip/types",
     "//components/keyed_service/core",
     "//components/pdf/browser",
@@ -270,6 +271,7 @@ source_set("unit_tests") {
     "//ui/base/interaction:test_support",
     "//ui/base/unowned_user_data",
     "//ui/views",
+    "//ui/views/interaction:test_support",
     "//url",
   ]
 }
@@ -300,8 +302,10 @@ source_set("browser_tests") {
     "//chrome/browser/ui/user_education",
     "//chrome/browser/ui/views/frame:browser_view_header",
     "//chrome/browser/ui/views/tabs/groups",
+    "//chrome/browser/ui/views/toolbar",
     "//chrome/browser/user_education",
-    "//chrome/test:test_support",
+    "//chrome/test/base:in_process_browser_test",
+    "//chrome/test/interaction",
     "//components/feature_engagement/test:test_support",
     "//components/user_education/common",
     "//components/user_education/test",
@@ -309,6 +313,7 @@ source_set("browser_tests") {
     "//testing/gmock",
     "//testing/gtest",
     "//ui/views",
+    "//ui/views:test_support",
   ]
 }
 
@@ -367,8 +372,11 @@ if (!is_chromeos_device) {
       "//chrome/browser/user_education",
       "//chrome/browser/web_applications:features",
       "//chrome/browser/web_applications:web_applications_test_support",
-      "//chrome/test:test_support",
+      "//chrome/test/base:in_process_browser_test",
+      "//chrome/test/base:interactive_test_utils",
+      "//chrome/test/base:ui_test_utils",
       "//chrome/test/data/webui:resources_grit",
+      "//chrome/test/interaction",
       "//chrome/test/user_education",
       "//components/live_caption:utils",
       "//components/user_education/common",

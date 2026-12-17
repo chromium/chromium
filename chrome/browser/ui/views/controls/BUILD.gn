@@ -53,7 +53,7 @@ source_set("unit_tests") {
   sources = [ "rich_hover_button_unittest.cc" ]
   deps = [
     ":controls",
-    "//chrome/test:test_support",
+    "//chrome/test/views",
     "//testing/gtest",
     "//ui/base",
     "//ui/views",

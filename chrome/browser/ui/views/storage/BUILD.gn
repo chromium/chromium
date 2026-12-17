@@ -47,8 +47,10 @@ source_set("browser_tests") {
   deps = [
     ":storage",
     "//chrome/browser/ui:storage_pressure_bubble",
-    "//chrome/test:test_support",
+    "//chrome/browser/ui/test:dialog",
+    "//chrome/test/base:in_process_browser_test",
     "//content/test:test_support",
     "//testing/gtest",
+    "//ui/views:test_support",
   ]
 }

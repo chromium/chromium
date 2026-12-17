@@ -76,6 +76,8 @@ source_set("unit_tests") {
     "//chrome/browser/ui/webui/drive_picker_host",
     "//chrome/common",
     "//chrome/test:test_support",
+    "//chrome/test/base:testing_profile",
+    "//chrome/test/views",
     "//components/omnibox/common",
     "//components/web_modal:test_support",
     "//content/test:test_support",
