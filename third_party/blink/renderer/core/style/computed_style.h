@@ -2634,7 +2634,7 @@ class ComputedStyle final : public ComputedStyleBase {
   // Returns true if the element is rendered in the top layer. That is the case
   // when the overlay property computes to 'auto', or when the element is a
   // ::backdrop pseudo.
-  bool IsRenderedInTopLayer(const Element& element) const;
+  CORE_EXPORT bool IsRenderedInTopLayer(const Element& element) const;
 
   static mojom::blink::ColorScheme UsedColorScheme(bool is_dark_color_scheme) {
     return is_dark_color_scheme ? mojom::blink::ColorScheme::kDark

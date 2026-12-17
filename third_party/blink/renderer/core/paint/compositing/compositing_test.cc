@@ -5193,4 +5193,99 @@ TEST_P(CompositingSimTest, CanvasDrawElementSubframeAgentClusterIsolation) {
   EXPECT_EQ(target_color(), SkColorSetRGB(0, 0, 255));
 }
 
+TEST_P(CompositingSimTest, TopLayerDrawableInNestedCanvasNotMerged) {
+  InitializeWithHTML(R"HTML(
+    <!DOCTYPE html>
+    <canvas id="parent_canvas" width="200" height="200" content=drawable>
+      <div id="parent_child" drawable style="width: 100px; height: 100px;">
+        <canvas id="nested_canvas" width="100" height="100" content=drawable>
+          <div id="popover_child" drawable popover="manual" style="width: 50px; height: 50px; background: green; will-change: opacity;"></div>
+        </canvas>
+      </div>
+    </canvas>
+    <canvas id="top_canvas" width="100" height="100" content=drawable popover="manual">
+      <div id="top_canvas_drawable" drawable style="width: 50px; height: 50px;">
+        <div id="top_canvas_descendant" style="width: 10px; height: 10px; will-change: opacity;"></div>
+      </div>
+    </canvas>
+  )HTML");
+
+  auto* popover = To<HTMLElement>(GetElementById("popover_child"));
+  popover->showPopover(ASSERT_NO_EXCEPTION);
+  auto* top_canvas = To<HTMLElement>(GetElementById("top_canvas"));
+  top_canvas->showPopover(ASSERT_NO_EXCEPTION);
+  Compositor().BeginFrame();
+
+  EXPECT_TRUE(CcLayerByDOMElementId("parent_child"));
+  EXPECT_TRUE(CcLayerByDOMElementId("top_canvas_drawable"));
+  EXPECT_FALSE(CcLayerByDOMElementId("top_canvas_descendant"));
+  auto* popover_layer = CcLayerByDOMElementId("popover_child");
+  ASSERT_TRUE(popover_layer);
+  EXPECT_FALSE(popover_layer->canvas_drawable_id());
+  EXPECT_FALSE(paint_artifact_compositor()->GetCanvasDrawablePaintRecord(
+      popover->GetDomNodeId()));
+
+  auto parent_child_record =
+      paint_artifact_compositor()->GetCanvasDrawablePaintRecord(
+          GetElementById("parent_child")->GetDomNodeId());
+  ASSERT_TRUE(parent_child_record);
+  SkBitmap bitmap = PlaybackToBitmap(parent_child_record->record, 100, 100);
+  EXPECT_EQ(bitmap.getColor(25, 25), SK_ColorTRANSPARENT);
+}
+
+TEST_P(CompositingSimTest, TopLayerIframeInCanvasCompositing) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  SimRequest escaped_frame("https://example.com/escaped.html", "text/html");
+  SimRequest contained_frame("https://example.com/contained.html", "text/html");
+  LoadURL("https://example.com/");
+
+  main_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <canvas id="outer_canvas" width="200" height="200" content=drawable>
+      <div id="escaped_popover" popover="manual" style="width: 100px; height: 100px;">
+        <iframe id="escaped_iframe" src="https://example.com/escaped.html"
+                style="display: block; width: 100px; height: 100px; border: none;"></iframe>
+      </div>
+    </canvas>
+    <canvas id="top_canvas" width="200" height="200" content=drawable popover="manual">
+      <div id="top_drawable" drawable style="width: 100px; height: 100px;">
+        <iframe id="contained_iframe" src="https://example.com/contained.html"
+                style="display: block; width: 100px; height: 100px; border: none;"></iframe>
+      </div>
+    </canvas>
+  )HTML");
+  escaped_frame.Complete(R"HTML(
+    <!DOCTYPE html>
+    <div id="escaped_target" style="width: 20px; height: 20px; will-change: opacity;"></div>
+  )HTML");
+  contained_frame.Complete(R"HTML(
+    <!DOCTYPE html>
+    <div id="contained_target" style="width: 20px; height: 20px; will-change: opacity;"></div>
+  )HTML");
+
+  auto* escaped_popover = To<HTMLElement>(GetElementById("escaped_popover"));
+  escaped_popover->showPopover(ASSERT_NO_EXCEPTION);
+  auto* top_canvas = To<HTMLElement>(GetElementById("top_canvas"));
+  top_canvas->showPopover(ASSERT_NO_EXCEPTION);
+  Compositor().BeginFrame();
+
+  auto* escaped_iframe =
+      To<HTMLIFrameElement>(GetElementById("escaped_iframe"));
+  Document* escaped_doc = escaped_iframe->contentDocument();
+  ASSERT_TRUE(escaped_doc);
+  Element* escaped_target =
+      escaped_doc->getElementById(AtomicString("escaped_target"));
+  EXPECT_TRUE(escaped_target);
+  EXPECT_TRUE(CcLayerByDOMElementId("escaped_target"));
+
+  auto* contained_iframe =
+      To<HTMLIFrameElement>(GetElementById("contained_iframe"));
+  Document* contained_doc = contained_iframe->contentDocument();
+  ASSERT_TRUE(contained_doc);
+  Element* contained_target =
+      contained_doc->getElementById(AtomicString("contained_target"));
+  EXPECT_TRUE(contained_target);
+  EXPECT_FALSE(CcLayerByDOMElementId("contained_target"));
+}
+
 }  // namespace blink

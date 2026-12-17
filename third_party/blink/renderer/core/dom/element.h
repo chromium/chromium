@@ -1223,28 +1223,29 @@ class CORE_EXPORT Element : public ContainerNode {
   // returns the nearest flat-tree DOM ancestor <canvas> (in the same document)
   // if that <canvas> has `content=drawable`; returns nullptr otherwise.
   // Warning: This is a DOM check and does not check whether the element has a
-  // drawable LayoutObject or escapes its canvas into the top layer. See also
-  // `LayoutObject::CanvasForDrawingLayoutObject()` and
+  // drawable LayoutObject or has escaped its canvas into the top layer. See
+  // also `LayoutObject::CanvasForDrawingLayoutObject()` and
   // `EffectPaintPropertyNode::IsInDrawableCanvasSubtree()`.
   HTMLCanvasElement* CanvasForDrawing() const;
   void RequestCanvasPaintOnDrawableRemoved();
 
   // Returns the transform that should be used for mapping the border-box,
-  // before CSS transforms, to the canvas coordinate space. When the element
-  // has a CanvasForDrawing, this affects the geometry of the element (e.g.,
-  // for hit-testing, `getBoundingClientRect()`) and can be used to make the
-  // element's geometry match its drawn position in a canvas. Returns nullptr
-  // if the element does not have a CanvasForDrawing.
+  // before CSS transforms, to the canvas coordinate space. When the element's
+  // LayoutObject has a CanvasForDrawingLayoutObject, this affects the geometry
+  // of the element (e.g., for hit-testing, `getBoundingClientRect()`) and can
+  // be used to make the element's geometry match its drawn position in a
+  // canvas. Returns nullptr if the element does not have a
+  // CanvasForDrawingLayoutObject.
   const gfx::Transform* GetUsedCanvasTransform() const;
   const gfx::Transform* GetCanvasTransform() const;
   void SetCanvasTransform(const gfx::Transform& transform);
   void ClearCanvasTransform();
 
   // Returns the clip that should be used for hit-testing in the coordinate
-  // space of the element's canvas transform. When the element has a
-  // CanvasForDrawing, this affects hit-testing of the element and its
-  // descendants. Returns an infinite clip rect if the element does not have a
-  // CanvasForDrawing.
+  // space of the element's canvas transform. When the element's LayoutObject
+  // has a CanvasForDrawingLayoutObject, this affects hit-testing of the element
+  // and its descendants. Returns an infinite clip rect if the element does not
+  // have a CanvasForDrawingLayoutObject.
   FloatClipRect GetUsedCanvasClip() const;
   FloatClipRect GetCanvasClip() const;
   void SetCanvasClip(const FloatClipRect& clip);

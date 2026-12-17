@@ -2791,11 +2791,11 @@ class CORE_EXPORT LayoutObject : public GarbageCollected<LayoutObject>,
                                   MapCoordinatesFlags) const;
 
   bool ShouldUseTransformFromContainer(const LayoutObject* container) const;
-  // If this object is a non-SVG box model object, returns the
-  // `LayoutHTMLCanvas` for its element's `CanvasForDrawing()`.
-  // Warning: This delegates to `Element::CanvasForDrawing()` and can be
-  // non-null for elements that escape their canvas into the top layer. See
-  // also `EffectPaintPropertyNode::HasCanvasDrawableState()` and
+
+  // If this object is a non-SVG box model object that does not escape its
+  // canvas into the top layer, returns the `LayoutHTMLCanvas` for its
+  // element's `CanvasForDrawing()`. See also
+  // `EffectPaintPropertyNode::HasCanvasDrawableState()` and
   // `EffectPaintPropertyNode::IsInDrawableCanvasSubtree()`.
   LayoutHTMLCanvas* CanvasForDrawingLayoutObject() const;
 

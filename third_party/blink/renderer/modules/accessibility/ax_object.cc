@@ -131,6 +131,7 @@
 #include "third_party/blink/renderer/core/page/page_popup_client.h"
 #include "third_party/blink/renderer/core/page/scrolling/top_document_root_scroller_controller.h"
 #include "third_party/blink/renderer/core/scroll/scroll_into_view_util.h"
+#include "third_party/blink/renderer/core/style/computed_style.h"
 #include "third_party/blink/renderer/core/style/computed_style_constants.h"
 #include "third_party/blink/renderer/core/svg/svg_desc_element.h"
 #include "third_party/blink/renderer/core/svg/svg_element.h"
@@ -7949,18 +7950,40 @@ bool AXObject::IsInCanvasSubtreeWithoutCanvasTransform() const {
   if (!element || !element->IsInCanvasSubtree()) {
     return false;
   }
-  for (const Node* curr = element; curr;
-       curr = GetParentNodeAcrossFrames(curr)) {
-    if (const Element* curr_elem = DynamicTo<Element>(curr)) {
-      if (curr_elem->GetUsedCanvasTransform()) {
-        return false;
+
+  const Element* nearest_drawable = nullptr;
+  const Node* curr = node;
+  while (curr) {
+    if (curr != node) {
+      if (const auto* canvas = DynamicTo<HTMLCanvasElement>(curr)) {
+        return canvas->IsContentDrawable() &&
+               (!nearest_drawable || !nearest_drawable->GetCanvasTransform());
       }
     }
-    if (auto* canvas = DynamicTo<HTMLCanvasElement>(curr)) {
-      return canvas->IsContentDrawable();
+    if (const Element* curr_elem = DynamicTo<Element>(curr)) {
+      if (!curr_elem->GetDocument().TopLayerElements().empty()) {
+        if (const ComputedStyle* style = curr_elem->GetComputedStyle();
+            style && style->IsRenderedInTopLayer(*curr_elem)) {
+          // Top-layer elements escape any enclosing <canvas> in the same
+          // document. Discard any drawable encountered inside the top-layer
+          // subtree and jump to the enclosing frame owner (if any) so
+          // top-layer elements inside an iframe under an outer <canvas> remain
+          // governed by that outer <canvas>.
+          nearest_drawable = nullptr;
+          curr = curr_elem->GetDocument().LocalOwner();
+          continue;
+        }
+      }
+      if (!nearest_drawable && curr_elem->CanvasForDrawing()) {
+        nearest_drawable = curr_elem;
+      }
     }
+    curr = GetParentNodeAcrossFrames(curr);
   }
-  NOTREACHED();
+  // Style can be stale (e.g., under a display-locked ancestor moved out of a
+  // `<canvas>` subtree, or before style recalc), or the node escaped into the
+  // top layer.
+  return false;
 }
 
 void AXObject::GetRelativeBounds(AXObject** out_container,

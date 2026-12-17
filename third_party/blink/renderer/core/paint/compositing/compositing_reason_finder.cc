@@ -18,9 +18,9 @@
 #include "third_party/blink/renderer/core/html/canvas/html_canvas_element.h"
 #include "third_party/blink/renderer/core/html/html_body_element.h"
 #include "third_party/blink/renderer/core/html/html_element.h"
+#include "third_party/blink/renderer/core/html/html_frame_owner_element.h"
 #include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/layout/layout_embedded_content.h"
-#include "third_party/blink/renderer/core/layout/layout_html_canvas.h"
 #include "third_party/blink/renderer/core/layout/layout_view.h"
 #include "third_party/blink/renderer/core/layout/svg/layout_svg_transformable_container.h"
 #include "third_party/blink/renderer/core/layout/transform_utils.h"
@@ -36,6 +36,41 @@
 namespace blink {
 
 namespace {
+
+// Returns true if `object` (already known to be in a DOM canvas subtree) is
+// still within an enclosing <canvas>'s layout subtree rather than having
+// escaped into the top layer of the outermost document.
+bool IsInCanvasLayoutSubtree(const LayoutObject& object) {
+  DCHECK(object.IsInCanvasSubtree());
+  // If no document in the local ancestor frame chain has active top-layer
+  // elements, `object` cannot have escaped its canvas into the top layer.
+  bool has_top_layer = false;
+  for (const Document* doc = &object.GetDocument(); doc;) {
+    if (!doc->TopLayerElements().empty()) {
+      has_top_layer = true;
+      break;
+    }
+    const auto* owner = doc->LocalOwner();
+    doc = owner ? &owner->GetDocument() : nullptr;
+  }
+  if (!has_top_layer) {
+    return true;
+  }
+  // Walk up the layout tree (crossing same-process iframe boundaries) to
+  // determine whether an enclosing <canvas> is still a layout ancestor.
+  for (const LayoutObject* ancestor = object.Parent(); ancestor;) {
+    if (ancestor->IsCanvas()) {
+      return true;
+    }
+    if (const LocalFrame* frame =
+            IsA<LayoutView>(*ancestor) ? ancestor->GetFrame() : nullptr) {
+      ancestor = frame->OwnerLayoutObject();
+    } else {
+      ancestor = ancestor->Parent();
+    }
+  }
+  return false;
+}
 
 bool ShouldPreferCompositingForLayoutView(const LayoutView& layout_view) {
   if (layout_view.GetFrame()->IsLocalRoot()) {
@@ -391,27 +426,19 @@ CompositingReasons CompositingReasonFinder::DirectReasonsForPaintProperties(
 
   auto* element = DynamicTo<Element>(object.GetNode());
 
+  // `element` is null for `LayoutView` (whose node is `Document`),
+  // intentionally excluding it here so
+  // `PaintPropertyTreeBuilder::UpdateForSelf()` can keep `kIFrame` for
+  // top-layer subframes inside <canvas>.
   if (element && element->IsInCanvasSubtree()) [[unlikely]] {
-    bool top_layer = false;
-    if (auto* canvas = object.CanvasForDrawingLayoutObject()) {
-      for (auto* ancestor = &object; ancestor != canvas;
-           ancestor = ancestor->Parent()) {
-        if (auto* ancestor_element = DynamicTo<Element>(ancestor->GetNode())) {
-          if (ancestor->Style().IsRenderedInTopLayer(*ancestor_element)) {
-            top_layer = true;
-            break;
-          }
-        }
-      }
-      if (!top_layer) {
-        reasons.Put(CompositingReason::kCanvasDrawableElement);
-      }
+    if (object.CanvasForDrawingLayoutObject()) {
+      return {CompositingReason::kCanvasDrawableElement};
     }
-    if (!top_layer) {
+    if (IsInCanvasLayoutSubtree(object)) {
       // In canvas subtrees, only drawable elements can have a compositing
       // reason (kCanvasDrawableElement), and no other compositing reasons
       // apply.
-      return reasons;
+      return {};
     }
   }
 

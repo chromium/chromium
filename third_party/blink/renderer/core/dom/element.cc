@@ -4751,7 +4751,14 @@ const gfx::Transform* Element::GetCanvasTransform() const {
 }
 
 const gfx::Transform* Element::GetUsedCanvasTransform() const {
-  return CanvasForDrawing() ? GetCanvasTransform() : nullptr;
+  const gfx::Transform* transform = GetCanvasTransform();
+  if (!transform) {
+    return nullptr;
+  }
+  const LayoutObject* layout_object = GetLayoutObject();
+  return layout_object && layout_object->CanvasForDrawingLayoutObject()
+             ? transform
+             : nullptr;
 }
 
 void Element::SetCanvasTransform(const gfx::Transform& transform) {
@@ -4781,7 +4788,16 @@ FloatClipRect Element::GetCanvasClip() const {
 }
 
 FloatClipRect Element::GetUsedCanvasClip() const {
-  return CanvasForDrawing() ? GetCanvasClip() : FloatClipRect();
+  // Fast-path when no clip is set to avoid walking ancestors in
+  // `CanvasForDrawingLayoutObject()`.
+  FloatClipRect clip = GetCanvasClip();
+  if (clip.IsInfinite()) {
+    return clip;
+  }
+  const LayoutObject* layout_object = GetLayoutObject();
+  return layout_object && layout_object->CanvasForDrawingLayoutObject()
+             ? clip
+             : FloatClipRect();
 }
 
 void Element::SetCanvasClip(const FloatClipRect& clip) {

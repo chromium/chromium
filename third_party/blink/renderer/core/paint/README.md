@@ -564,12 +564,16 @@ information.
     DOM-based helpers `IsCanvasOrInCanvasSubtree()` and `IsInCanvasSubtree()`
     (true for any flat-tree descendant of a `<canvas>`, including non-drawable
     and top-layer elements), as well as `Element::CanvasForDrawing()` and
-    `LayoutObject::CanvasForDrawingLayoutObject()` to retrieve the target
+    `LayoutObject::CanvasForDrawingLayoutObject()` (which also excludes
+    elements that escape their canvas into the top layer) to retrieve the target
     `<canvas content=drawable>` for `[drawable]` elements. During PrePaint and
     paint, `EffectPaintPropertyNode::IsInDrawableCanvasSubtree()` tracks
     whether an object is actually within a painted `[drawable]` subtree
-    (excluding non-drawable canvas subtrees, top-layer elements, and
-    descendants of SVG hidden containers).
+    (excluding non-drawable canvas subtrees, descendants of SVG hidden
+    containers, and elements—along with their subtrees—that escape their canvas
+    into the top layer, unless under a nested `<canvas content=drawable>`; a
+    top-layer element inside an iframe under an outer `[drawable]` canvas
+    remains in that outer drawable subtree).
 *   Direct children rendered in the top layer are excluded from static
     positioning/blockification as canvas children since they are reparented to
     LayoutView.
