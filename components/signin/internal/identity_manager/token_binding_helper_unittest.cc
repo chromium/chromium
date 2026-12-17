@@ -7,11 +7,14 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
 
 #include "base/containers/to_vector.h"
+#include "base/strings/string_number_conversions.h"
+#include "base/test/bind.h"
 #include "base/test/gmock_expected_support.h"
 #include "base/test/gtest_util.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -906,6 +909,211 @@ TEST_F(TokenBindingHelperUpgradeTest,
     local_helper.reset();
   }
   RunBackgroundTasks();
+  EXPECT_EQ(url_loader_factory.NumPending(), 0);
+  histogram_tester().ExpectTotalCount("Signin.TokenBinding.UpgradeResult", 0);
+}
+
+TEST_F(TokenBindingHelperUpgradeTest,
+       ReEntrantUpgradesInSaveBindingKeyCallbackAreSafe) {
+  // Re-entrant `PerformTokenBindingUpgrade()` inside
+  // `save_binding_key_callback_` (reallocating `upgrade_flows_`) must not
+  // leave a dangling reference into `upgrade_flows_`.
+  const CoreAccountId account_1 = CoreAccountId::FromGaiaId(GaiaId("gaia_1"));
+  const CoreAccountId account_2 = CoreAccountId::FromGaiaId(GaiaId("gaia_2"));
+  EXPECT_CALL(mock_save_callback(),
+              Run(account_1, std::string_view("test_token"), _))
+      .WillOnce([&](const CoreAccountId&, std::string_view,
+                    std::vector<uint8_t> wrapped_key) {
+        helper().SetBindingKey(account_1, wrapped_key);
+        // Insert several accounts to force `base::flat_map` reallocation.
+        for (int i = 10; i < 20; ++i) {
+          StartUpgrade(CoreAccountId::FromGaiaId(
+              GaiaId("extra_" + base::NumberToString(i))));
+        }
+        StartUpgrade(account_2);
+        return TokenBindingHelper::SaveBindingKeyResult::kSuccess;
+      });
+  EXPECT_CALL(mock_save_callback(),
+              Run(testing::Ne(account_1), std::string_view("test_token"), _))
+      .WillRepeatedly(
+          Return(TokenBindingHelper::SaveBindingKeyResult::kSuccess));
+
+  StartUpgrade(account_1);
+  RunBackgroundTasks();
+  EXPECT_EQ(test_url_loader_factory()->NumPending(), 12);
+}
+
+TEST_F(TokenBindingHelperUpgradeTest, ClearAllKeysCancelsUpgradeRequest) {
+  // `ClearAllKeys()` cancels an `OAuth2UpgradeTokenFlow` whose HTTP request is
+  // in flight, without recording a result.
+  StartUpgrade(CoreAccountId::FromGaiaId(GaiaId("gaia_1")));
+  RunBackgroundTasks();
+  ASSERT_EQ(test_url_loader_factory()->NumPending(), 1);
+
+  helper().ClearAllKeys();
+  RunBackgroundTasks();
+
+  EXPECT_EQ(test_url_loader_factory()->NumPending(), 0);
+  histogram_tester().ExpectTotalCount("Signin.TokenBinding.UpgradeResult", 0);
+}
+
+TEST_F(TokenBindingHelperUpgradeTest,
+       UpgradeRestartsAfterClearAllKeysWhileSigning) {
+  // Make the registration key ready so that the upgrade below is waiting on
+  // the signing operation rather than on key loading.
+  helper().OnAllCredentialsLoaded(/*has_refresh_tokens=*/true);
+  RunBackgroundTasks();
+  ASSERT_TRUE(helper().IsRegistrationKeyReady());
+
+  // `BindingKeyRegistrationTokenHelper` drops the pending signing callback when
+  // `ClearAllKeys()` destroys it, so only the second upgrade reaches the save
+  // callback.
+  const CoreAccountId account = CoreAccountId::FromGaiaId(GaiaId("gaia_1"));
+  EXPECT_CALL(mock_save_callback(),
+              Run(account, std::string_view("test_token"), _))
+      .WillOnce(Return(TokenBindingHelper::SaveBindingKeyResult::kSuccess));
+
+  StartUpgrade(account);
+  helper().ClearAllKeys();
+  RunBackgroundTasks();
+
+  EXPECT_EQ(test_url_loader_factory()->NumPending(), 0);
+  histogram_tester().ExpectTotalCount("Signin.TokenBinding.UpgradeResult", 0);
+
+  // The dropped flow must not block a later upgrade for the same account.
+  StartUpgrade(account);
+  RunBackgroundTasks();
+
+  EXPECT_EQ(test_url_loader_factory()->NumPending(), 1);
+}
+
+TEST_F(TokenBindingHelperUpgradeTest,
+       ClearAllKeysWhileKeyLoadingDoesNotRecordFailure) {
+  // Start an upgrade on a fresh helper so `UnexportableKeyLoader` is still in
+  // `State::kLoading`. `ClearAllKeys()` must clear `upgrade_flows_` before
+  // resetting `registration_token_helper_` so that the synchronous
+  // `std::nullopt` callback from `~UnexportableKeyLoader()` hits the early
+  // return in `OnUpgradeRegistrationTokenGenerated()` instead of recording
+  // `kTokenGenerationFailure`.
+  EXPECT_CALL(mock_save_callback(), Run).Times(0);
+  const CoreAccountId account = CoreAccountId::FromGaiaId(GaiaId("gaia_1"));
+  StartUpgrade(account);
+  helper().ClearAllKeys();
+  RunBackgroundTasks();
+
+  EXPECT_EQ(test_url_loader_factory()->NumPending(), 0);
+  histogram_tester().ExpectTotalCount("Signin.TokenBinding.UpgradeResult", 0);
+}
+
+TEST_F(TokenBindingHelperUpgradeTest,
+       ClearAllKeysDoesNotAbortUpgradeStartedByCancelledCallback) {
+  const CoreAccountId account = CoreAccountId::FromGaiaId(GaiaId("gaia_1"));
+  // Both the registration and the upgrade below wait for the registration key
+  // to load. `ClearAllKeys()` cancels them in that order, and the cancelled
+  // registration starts a new upgrade for `account`.
+  helper().GenerateBindingKeyRegistrationToken(
+      {crypto::sign::ECDSA_SHA256}, signin::TokenBindingAuthCode("auth_code"),
+      base::BindLambdaForTesting(
+          [&](std::optional<signin::BindingKeyRegistrationTokenResult> result) {
+            EXPECT_FALSE(result.has_value());
+            StartUpgrade(account);
+          }));
+  StartUpgrade(account);
+
+  helper().ClearAllKeys();
+  RunBackgroundTasks();
+
+  // The cancelled callback of the dropped upgrade must not abort the new one.
+  EXPECT_EQ(test_url_loader_factory()->NumPending(), 1);
+  histogram_tester().ExpectTotalCount("Signin.TokenBinding.UpgradeResult", 0);
+}
+
+TEST_F(TokenBindingHelperUpgradeTest,
+       ClearAllKeysInSaveBindingKeyCallbackDoesNotStartUpgradeFlow) {
+  const CoreAccountId account = CoreAccountId::FromGaiaId(GaiaId("gaia_1"));
+  EXPECT_CALL(mock_save_callback(),
+              Run(account, std::string_view("test_token"), _))
+      .WillOnce(
+          [&](const CoreAccountId&, std::string_view, std::vector<uint8_t>) {
+            helper().ClearAllKeys();
+            return TokenBindingHelper::SaveBindingKeyResult::kSuccess;
+          });
+
+  StartUpgrade(account);
+  RunBackgroundTasks();
+
+  EXPECT_EQ(test_url_loader_factory()->NumPending(), 0);
+  histogram_tester().ExpectTotalCount("Signin.TokenBinding.UpgradeResult", 0);
+}
+
+TEST_F(TokenBindingHelperUpgradeTest,
+       RestartInSaveBindingKeyCallbackDoesNotReuseRegistrationToken) {
+  // The save callback drops the upgrade it is called for and starts a new one
+  // for the same account. The registration token of the dropped upgrade must
+  // not be used for the new one.
+  const CoreAccountId account = CoreAccountId::FromGaiaId(GaiaId("gaia_1"));
+  std::vector<uint8_t> first_wrapped_key;
+  std::vector<uint8_t> second_wrapped_key;
+  EXPECT_CALL(mock_save_callback(),
+              Run(account, std::string_view("test_token"), _))
+      .WillOnce([&](const CoreAccountId&, std::string_view,
+                    std::vector<uint8_t> wrapped_key) {
+        first_wrapped_key = std::move(wrapped_key);
+        helper().ClearAllKeys();
+        StartUpgrade(account);
+        return TokenBindingHelper::SaveBindingKeyResult::kSuccess;
+      })
+      .WillOnce(
+          DoAll(SaveArg<2>(&second_wrapped_key),
+                Return(TokenBindingHelper::SaveBindingKeyResult::kSuccess)));
+
+  StartUpgrade(account);
+  RunBackgroundTasks();
+
+  // Only the new upgrade sends a request, with a registration token signed by
+  // the key that was generated for it.
+  const std::vector<network::TestURLLoaderFactory::PendingRequest>& pending =
+      *test_url_loader_factory()->pending_requests();
+  ASSERT_EQ(pending.size(), 1u);
+  base::DictValue parsed_body =
+      base::test::ParseJsonDict(network::GetUploadData(pending[0].request));
+  std::optional<std::string_view> registration_jwt =
+      parsed_body.FindStr("tokenBindingRegistrationJwt");
+  ASSERT_TRUE(registration_jwt.has_value());
+
+  ASSERT_FALSE(first_wrapped_key.empty());
+  ASSERT_FALSE(second_wrapped_key.empty());
+  EXPECT_NE(first_wrapped_key, second_wrapped_key);
+  UnexportableSigningKeyId key_id = UnwrapKey(second_wrapped_key);
+  EXPECT_TRUE(signin::VerifyJwtSignature(
+      *registration_jwt, *unexportable_key_service().GetAlgorithm(key_id),
+      *unexportable_key_service().GetSubjectPublicKeyInfo(key_id)));
+  histogram_tester().ExpectTotalCount("Signin.TokenBinding.UpgradeResult", 0);
+}
+
+TEST_F(TokenBindingHelperUpgradeTest,
+       DestructionInSaveBindingKeyCallbackDoesNotCrash) {
+  network::TestURLLoaderFactory url_loader_factory;
+  auto shared_factory =
+      base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
+          &url_loader_factory);
+  auto local_helper =
+      std::make_unique<TokenBindingHelper>(unexportable_key_service());
+  const CoreAccountId account = CoreAccountId::FromGaiaId(GaiaId("gaia_1"));
+  EXPECT_CALL(mock_save_callback(),
+              Run(account, std::string_view("token_1"), _))
+      .WillOnce(
+          [&](const CoreAccountId&, std::string_view, std::vector<uint8_t>) {
+            local_helper.reset();
+            return TokenBindingHelper::SaveBindingKeyResult::kSuccess;
+          });
+  local_helper->SetSaveBindingKeyCallback(mock_save_callback().Get());
+  local_helper->PerformTokenBindingUpgrade(account, "token_1", shared_factory,
+                                           "device_id", "challenge",
+                                           {crypto::sign::ECDSA_SHA256});
+  RunBackgroundTasks();
+
+  EXPECT_EQ(local_helper, nullptr);
   EXPECT_EQ(url_loader_factory.NumPending(), 0);
   histogram_tester().ExpectTotalCount("Signin.TokenBinding.UpgradeResult", 0);
 }

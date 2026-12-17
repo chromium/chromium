@@ -10,6 +10,7 @@
 
 #include "base/functional/callback.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "google_apis/gaia/oauth2_api_call_flow.h"
@@ -52,6 +53,8 @@ class OAuth2UpgradeTokenFlow : public OAuth2ApiCallFlow {
   void StartWithRegistrationToken(std::string binding_registration_token);
   void AbortWithError(OAuth2UpgradeTokenFlowResult result);
 
+  base::WeakPtr<OAuth2UpgradeTokenFlow> GetWeakPtr();
+
  protected:
   // OAuth2ApiCallFlow:
   GURL CreateApiCallUrl() override;
@@ -81,6 +84,8 @@ class OAuth2UpgradeTokenFlow : public OAuth2ApiCallFlow {
   std::string binding_registration_token_;
 
   base::OnceClosure callback_;
+
+  base::WeakPtrFactory<OAuth2UpgradeTokenFlow> weak_ptr_factory_{this};
 };
 
 }  // namespace signin

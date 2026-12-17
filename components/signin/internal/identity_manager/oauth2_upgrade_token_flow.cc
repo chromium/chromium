@@ -11,6 +11,7 @@
 #include "base/functional/callback.h"
 #include "base/json/json_writer.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/values.h"
 #include "google_apis/gaia/gaia_urls.h"
@@ -65,6 +66,10 @@ void OAuth2UpgradeTokenFlow::AbortWithError(
     OAuth2UpgradeTokenFlowResult result) {
   CHECK_NE(result, OAuth2UpgradeTokenFlowResult::kSuccess);
   ProcessResult(result, std::nullopt);
+}
+
+base::WeakPtr<OAuth2UpgradeTokenFlow> OAuth2UpgradeTokenFlow::GetWeakPtr() {
+  return weak_ptr_factory_.GetWeakPtr();
 }
 
 GURL OAuth2UpgradeTokenFlow::CreateApiCallUrl() {

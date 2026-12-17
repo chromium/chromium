@@ -105,7 +105,8 @@ class TokenBindingHelper {
   // This method returns `true` even if the key has failed to load.
   bool HasBindingKey(const CoreAccountId& account_id) const;
 
-  // Removes all keys from the helper.
+  // Removes all keys from the helper and drops in-flight token binding
+  // upgrades.
   // To remove a key for a specific account, use `SetBindingKey()` with an empty
   // key parameter.
   void ClearAllKeys();
@@ -192,6 +193,7 @@ class TokenBindingHelper {
       base::span<const crypto::sign::SignatureKind> supported_algorithms);
   void OnUpgradeRegistrationTokenGenerated(
       const CoreAccountId& account_id,
+      base::WeakPtr<signin::OAuth2UpgradeTokenFlow> upgrade_flow,
       std::optional<signin::BindingKeyRegistrationTokenResult> result);
   void OnUpgradeTokenFinished(const CoreAccountId& account_id);
 

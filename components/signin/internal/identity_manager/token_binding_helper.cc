@@ -12,13 +12,16 @@
 #include <vector>
 
 #include "base/barrier_callback.h"
+#include "base/check_op.h"
 #include "base/containers/flat_map.h"
+#include "base/containers/map_util.h"
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/process/process.h"
@@ -121,6 +124,10 @@ bool TokenBindingHelper::HasBindingKey(const CoreAccountId& account_id) const {
 
 void TokenBindingHelper::ClearAllKeys() {
   binding_keys_.clear();
+  // Drop in-flight upgrade flows before resetting `registration_token_helper_`
+  // so that upgrade callbacks cancelled by the reset find their flow gone and
+  // return without recording failure metrics.
+  upgrade_flows_.clear();
   registration_token_helper_.reset();
 }
 
@@ -314,7 +321,8 @@ void TokenBindingHelper::PerformTokenBindingUpgrade(
       supported_algorithms,
       signin::TokenBindingChallenge(std::string(challenge)),
       base::BindOnce(&TokenBindingHelper::OnUpgradeRegistrationTokenGenerated,
-                     weak_ptr_factory_.GetWeakPtr(), account_id));
+                     weak_ptr_factory_.GetWeakPtr(), account_id,
+                     upgrade_flow->GetWeakPtr()));
 }
 
 void TokenBindingHelper::SetSaveBindingKeyCallback(
@@ -326,13 +334,18 @@ void TokenBindingHelper::SetSaveBindingKeyCallback(
 
 void TokenBindingHelper::OnUpgradeRegistrationTokenGenerated(
     const CoreAccountId& account_id,
+    base::WeakPtr<signin::OAuth2UpgradeTokenFlow> upgrade_flow,
     std::optional<signin::BindingKeyRegistrationTokenResult> result) {
   CHECK(base::FeatureList::IsEnabled(
       switches::kEnableChromeRefreshTokenBindingUpgrade));
 
-  auto it = upgrade_flows_.find(account_id);
-  CHECK(it != upgrade_flows_.end());
-  std::unique_ptr<signin::OAuth2UpgradeTokenFlow>& upgrade_flow = it->second;
+  // `upgrade_flows_` owns the flow, so `upgrade_flow` is invalidated when the
+  // flow is dropped (e.g. by `ClearAllKeys()`), even if a new flow has been
+  // started for `account_id` since.
+  if (!upgrade_flow) {
+    return;
+  }
+  CHECK_EQ(base::FindPtrOrNull(upgrade_flows_, account_id), upgrade_flow.get());
 
   if (!result.has_value()) {
     upgrade_flow->AbortWithError(
@@ -341,11 +354,19 @@ void TokenBindingHelper::OnUpgradeRegistrationTokenGenerated(
   }
 
   CHECK(save_binding_key_callback_);
-  SaveBindingKeyResult save_key_result =
-      save_binding_key_callback_.Run(account_id, upgrade_flow->refresh_token(),
-                                     std::move(result->wrapped_binding_key));
+  // `save_binding_key_callback_` may start further upgrades (reallocating
+  // `upgrade_flows_`), call `ClearAllKeys()` or destroy `this`. `upgrade_flow`
+  // stays valid when the map reallocates and is invalidated in the other
+  // cases, so check it again afterwards.
+  const std::string refresh_token = upgrade_flow->refresh_token();
+  SaveBindingKeyResult save_key_result = save_binding_key_callback_.Run(
+      account_id, refresh_token, std::move(result->wrapped_binding_key));
   base::UmaHistogramEnumeration(
       "Signin.TokenBinding.UpgradeSaveBindingKeyResult", save_key_result);
+  if (!upgrade_flow) {
+    return;
+  }
+  CHECK_EQ(base::FindPtrOrNull(upgrade_flows_, account_id), upgrade_flow.get());
   if (save_key_result != SaveBindingKeyResult::kSuccess) {
     upgrade_flow->AbortWithError(
         signin::OAuth2UpgradeTokenFlowResult::kFailedToSaveBindingKey);
