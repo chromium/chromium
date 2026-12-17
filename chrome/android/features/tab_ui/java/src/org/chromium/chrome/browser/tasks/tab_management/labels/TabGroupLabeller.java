@@ -6,7 +6,6 @@ package org.chromium.chrome.browser.tasks.tab_management.labels;
 
 import static org.chromium.build.NullUtil.assumeNonNull;
 
-import org.chromium.base.Token;
 import org.chromium.base.supplier.NullableObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -24,7 +23,7 @@ import java.util.Map;
 
 /** Pushes label updates to UI for tab groups. */
 @NullMarked
-public class TabGroupLabeller extends TabObjectLabeller<Token> {
+public class TabGroupLabeller extends TabObjectLabeller<TabGroupId> {
     private final NullableObservableSupplier<TabModel> mTabModelSupplier;
 
     public TabGroupLabeller(
@@ -57,12 +56,12 @@ public class TabGroupLabeller extends TabObjectLabeller<Token> {
     }
 
     @Override
-    protected Token getKey(PersistentMessage message) {
-        return assumeNonNull(TabGroupId.toOptionalToken(MessageUtils.extractTabGroupId(message)));
+    protected TabGroupId getKey(PersistentMessage message) {
+        return assumeNonNull(MessageUtils.extractTabGroupId(message));
     }
 
     @Override
-    protected void applyLabels(Map<Token, @Nullable TabCardLabelData> cardLabels) {
+    protected void applyLabels(Map<TabGroupId, @Nullable TabCardLabelData> cardLabels) {
         mTabListNotificationHandler.updateTabGroupCardLabels(cardLabels);
     }
 }

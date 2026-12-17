@@ -8,11 +8,11 @@ import android.graphics.drawable.Drawable;
 import android.util.Size;
 
 import org.chromium.base.Callback;
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.components.tab_groups.TabGroupColorId;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.url.GURL;
 
 import java.util.Collections;
@@ -29,7 +29,7 @@ public interface ThumbnailProvider {
      */
     class MultiThumbnailMetadata {
         public final int tabId;
-        public final @Nullable Token tabGroupId;
+        public final @Nullable TabGroupId tabGroupId;
         public final List<GURL> urlList;
         public final boolean isIncognito;
         public final @Nullable @TabGroupColorId Integer tabGroupColor;
@@ -37,7 +37,7 @@ public interface ThumbnailProvider {
 
         private MultiThumbnailMetadata(
                 int tabId,
-                @Nullable Token tabGroupId,
+                @Nullable TabGroupId tabGroupId,
                 List<GURL> urlList,
                 boolean isIncognito,
                 @Nullable @TabGroupColorId Integer tabGroupColor,
@@ -88,14 +88,14 @@ public interface ThumbnailProvider {
         /**
          * Creates a {@link MultiThumbnailMetadata} object for a tab group.
          *
-         * @param tabGroupId The {@link Token} ID of the tab group.
+         * @param tabGroupId The {@link TabGroupId} of the tab group.
          * @param isIncognito Whether the tab group is in incognito mode.
          * @param tabGroupColor The color ID of the tab group.
          * @param actingTabIds The list of tab IDs currently acting in the group.
          * @return The {@link MultiThumbnailMetadata} for the tab group.
          */
         public static MultiThumbnailMetadata createMetadataForTabGroup(
-                Token tabGroupId,
+                TabGroupId tabGroupId,
                 boolean isIncognito,
                 @TabGroupColorId int tabGroupColor,
                 List<Integer> actingTabIds) {

@@ -304,7 +304,7 @@ public class StripDragShadowView extends FrameLayout {
                 mMultiThumbnailCardProvider,
                 tab,
                 MultiThumbnailMetadata.createMetadataForTabGroup(
-                        tabGroupId.getToken(),
+                        tabGroupId,
                         isIncognito,
                         colorId,
                         /* actingTabIds= */ Collections.emptyList()),

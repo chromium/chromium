@@ -12,11 +12,11 @@ import android.widget.TextView;
 
 import androidx.annotation.Px;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.List;
 
@@ -76,10 +76,10 @@ public class TabGroupHoverCardView extends HoverCardView {
      * Resolves group metadata via {@link TabGroupHoverCardPresenter} and binds the data to the
      * hover card view.
      *
-     * @param tabGroupId The stable tab group ID (Token).
+     * @param tabGroupId The stable tab group ID.
      * @return True if data was successfully bound, false if group is invalid.
      */
-    public boolean bindData(@Nullable Token tabGroupId) {
+    public boolean bindData(@Nullable TabGroupId tabGroupId) {
         if (mPresenter == null) return false;
         return mPresenter.bindData(this, tabGroupId);
     }

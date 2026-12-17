@@ -1421,8 +1421,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
         if (tabIds.size() != 1) return null;
         var tab = getTabModel().getTabById(tabIds.get(0));
         if (tab == null) return null;
-        return TabShareUtils.getCollaborationIdOrNull(
-                TabGroupId.toOptionalToken(tab.getTabGroupId()), mTabGroupSyncService);
+        return TabShareUtils.getCollaborationIdOrNull(tab.getTabGroupId(), mTabGroupSyncService);
     }
 
     @Override

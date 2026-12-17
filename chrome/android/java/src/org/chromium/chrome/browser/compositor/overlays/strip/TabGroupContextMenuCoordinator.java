@@ -721,7 +721,7 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
 
     @Override
     protected @Nullable String getCollaborationIdOrNull(TabGroupId id) {
-        return TabShareUtils.getCollaborationIdOrNull(id.getToken(), mTabGroupSyncService);
+        return TabShareUtils.getCollaborationIdOrNull(id, mTabGroupSyncService);
     }
 
     @Override

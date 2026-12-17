@@ -13,7 +13,6 @@ import android.graphics.drawable.Drawable;
 import androidx.annotation.ColorInt;
 
 import org.chromium.base.Callback;
-import org.chromium.base.Token;
 import org.chromium.base.supplier.NullableObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -45,14 +44,14 @@ import java.util.Objects;
 public class TabLabeller extends TabObjectLabeller<Integer> {
     private final Context mContext;
     private final DataSharingUIDelegate mDataSharingUiDelegate;
-    private final NullableObservableSupplier<Token> mTabGroupIdSupplier;
+    private final NullableObservableSupplier<TabGroupId> mTabGroupIdSupplier;
 
     public TabLabeller(
             Profile profile,
             Context context,
             DataSharingUIDelegate dataSharingUiDelegate,
             TabListNotificationHandler tabListNotificationHandler,
-            NullableObservableSupplier<Token> tabGroupIdSupplier) {
+            NullableObservableSupplier<TabGroupId> tabGroupIdSupplier) {
         super(profile, tabListNotificationHandler);
         mContext = context;
         mDataSharingUiDelegate = dataSharingUiDelegate;
@@ -64,8 +63,7 @@ public class TabLabeller extends TabObjectLabeller<Integer> {
     protected boolean shouldApply(PersistentMessage message) {
         return mTabGroupIdSupplier.get() != null
                 && Objects.equals(
-                        mTabGroupIdSupplier.get(),
-                        TabGroupId.toOptionalToken(MessageUtils.extractTabGroupId(message)))
+                        mTabGroupIdSupplier.get(), MessageUtils.extractTabGroupId(message))
                 && message.type == PersistentNotificationType.DIRTY_TAB
                 && getKey(message) != Tab.INVALID_TAB_ID
                 && getTextRes(message) != Resources.ID_NULL;
@@ -84,9 +82,9 @@ public class TabLabeller extends TabObjectLabeller<Integer> {
 
     @Override
     protected List<PersistentMessage> getAllMessages() {
-        Token tabGroupId = mTabGroupIdSupplier.get();
+        TabGroupId tabGroupId = mTabGroupIdSupplier.get();
         if (tabGroupId == null) return Collections.emptyList();
-        LocalTabGroupId localTabGroupId = new LocalTabGroupId(TabGroupId.fromRawToken(tabGroupId));
+        LocalTabGroupId localTabGroupId = new LocalTabGroupId(tabGroupId);
         EitherGroupId eitherGroupId = EitherGroupId.createLocalId(localTabGroupId);
         return mMessagingBackendService.getMessagesForGroup(
                 eitherGroupId, PersistentNotificationType.DIRTY_TAB);

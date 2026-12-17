@@ -27,7 +27,6 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.Token;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -50,7 +49,7 @@ import java.util.Map;
 /** Unit tests for {@link TabGroupLabeller}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class TabGroupLabellerUnitTest {
-    private static final Token GROUP_ID1 = new Token(1L, 11L);
+    private static final TabGroupId GROUP_ID1 = TabGroupId.generateNew();
 
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -60,7 +59,7 @@ public class TabGroupLabellerUnitTest {
     @Mock private TabModel mTabModel;
 
     @Captor private ArgumentCaptor<PersistentMessageObserver> mPersistentMessageObserverCaptor;
-    @Captor private ArgumentCaptor<Map<Token, TabCardLabelData>> mLabelDataCaptor;
+    @Captor private ArgumentCaptor<Map<TabGroupId, TabCardLabelData>> mLabelDataCaptor;
 
     private final SettableNullableObservableSupplier<TabModel> mTabModelSupplier =
             ObservableSuppliers.createNullable();
@@ -73,7 +72,7 @@ public class TabGroupLabellerUnitTest {
         MessagingBackendServiceFactory.setForTesting(mMessagingBackendService);
         mContext = ApplicationProvider.getApplicationContext();
         mTabModelSupplier.set(mTabModel);
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(GROUP_ID1))).thenReturn(true);
+        when(mTabModel.containsTabGroup(GROUP_ID1)).thenReturn(true);
         mTabGroupLabeller =
                 new TabGroupLabeller(mProfile, mTabListNotificationHandler, mTabModelSupplier);
     }
@@ -83,12 +82,11 @@ public class TabGroupLabellerUnitTest {
         message.type = PersistentNotificationType.DIRTY_TAB_GROUP;
         message.attribution = new MessageAttribution();
         message.attribution.tabGroupMetadata = new TabGroupMessageMetadata();
-        message.attribution.tabGroupMetadata.localTabGroupId =
-                new LocalTabGroupId(TabGroupId.fromRawToken(GROUP_ID1));
+        message.attribution.tabGroupMetadata.localTabGroupId = new LocalTabGroupId(GROUP_ID1);
         return message;
     }
 
-    private void assertContainsLabel(Map<Token, TabCardLabelData> labelDataMap) {
+    private void assertContainsLabel(Map<TabGroupId, TabCardLabelData> labelDataMap) {
         assertTrue(labelDataMap.containsKey(GROUP_ID1));
         TabCardLabelData labelData = labelDataMap.get(GROUP_ID1);
         assertEquals(TabCardLabelType.ACTIVITY_UPDATE, labelData.labelType);
@@ -96,7 +94,7 @@ public class TabGroupLabellerUnitTest {
         assertEquals("New activity", labelData.textResolver.resolve(mContext));
     }
 
-    private void assertContainsNullLabel(Map<Token, TabCardLabelData> labelDataMap) {
+    private void assertContainsNullLabel(Map<TabGroupId, TabCardLabelData> labelDataMap) {
         assertTrue(labelDataMap.containsKey(GROUP_ID1));
         TabCardLabelData labelData = labelDataMap.get(GROUP_ID1);
         assertNull(labelData);

@@ -27,7 +27,6 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.Callback;
-import org.chromium.base.Token;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
@@ -46,7 +45,7 @@ import java.util.List;
 /** Unit tests for {@link SharedGroupObserver}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class SharedGroupObserverUnitTest {
-    private static final Token TAB_GROUP_ID = Token.createRandom();
+    private static final TabGroupId TAB_GROUP_ID = TabGroupId.generateNew();
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -240,7 +239,7 @@ public class SharedGroupObserverUnitTest {
     @Test
     public void testOnSyncChanged() {
         SavedTabGroup syncGroup = new SavedTabGroup();
-        syncGroup.localId = new LocalTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        syncGroup.localId = new LocalTabGroupId(TAB_GROUP_ID);
         syncGroup.collaborationId = null;
         when(mTabGroupSyncService.getGroup(any(LocalTabGroupId.class))).thenReturn(syncGroup);
 
@@ -271,7 +270,7 @@ public class SharedGroupObserverUnitTest {
     @Test
     public void testNoCollaborationOnInitUntilLocalIdEvent() {
         SavedTabGroup syncGroup = new SavedTabGroup();
-        syncGroup.localId = new LocalTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        syncGroup.localId = new LocalTabGroupId(TAB_GROUP_ID);
         syncGroup.collaborationId = null;
         when(mTabGroupSyncService.getGroup(any(LocalTabGroupId.class))).thenReturn(syncGroup);
 

@@ -346,8 +346,7 @@ public class TabGridContextMenuCoordinator extends TabOverflowMenuCoordinator<@T
     protected String getCollaborationIdOrNull(Integer id) {
         @Nullable Tab tab = getTabById(() -> mTabModel, id);
         if (tab == null) return null;
-        return TabShareUtils.getCollaborationIdOrNull(
-                TabGroupId.toOptionalToken(tab.getTabGroupId()), mTabGroupSyncService);
+        return TabShareUtils.getCollaborationIdOrNull(tab.getTabGroupId(), mTabGroupSyncService);
     }
 
     @Nullable

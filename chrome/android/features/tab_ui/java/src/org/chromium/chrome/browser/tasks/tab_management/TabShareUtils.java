@@ -6,7 +6,6 @@ package org.chromium.chrome.browser.tasks.tab_management;
 
 import android.text.TextUtils;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.Contract;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -54,12 +53,6 @@ public class TabShareUtils {
      * @return The collaboration id or null.
      */
     public static @Nullable String getCollaborationIdOrNull(
-            @Nullable Token tabGroupId, @Nullable TabGroupSyncService tabGroupSyncService) {
-        return getCollaborationIdOrNull(
-                TabGroupId.fromOptionalToken(tabGroupId), tabGroupSyncService);
-    }
-
-    private static @Nullable String getCollaborationIdOrNull(
             @Nullable TabGroupId tabGroupId, @Nullable TabGroupSyncService tabGroupSyncService) {
         if (tabGroupId == null || tabGroupSyncService == null) return null;
 

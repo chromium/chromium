@@ -36,7 +36,6 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.MathUtils;
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.chrome.browser.data_sharing.ui.shared_image_tiles.SharedImageTilesConfig;
@@ -59,9 +58,9 @@ import org.chromium.ui.base.TestActivity;
 @RunWith(BaseRobolectricTestRunner.class)
 @DisableFeatures({TabGroupsFeatureMap.UPDATE_TAB_GROUP_COLORS})
 public class TabGroupColorViewProviderUnitTest {
-    private static final Token REGULAR_TAB_GROUP_ID = new Token(3L, 4L);
-    private static final Token INCOGNITO_TAB_GROUP_ID = new Token(5L, 6L);
-    private static final Token OTHER_TAB_GROUP_ID = new Token(3L, 89L);
+    private static final TabGroupId REGULAR_TAB_GROUP_ID = TabGroupId.generateNew();
+    private static final TabGroupId INCOGNITO_TAB_GROUP_ID = TabGroupId.generateNew();
+    private static final TabGroupId OTHER_TAB_GROUP_ID = TabGroupId.generateNew();
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -96,8 +95,7 @@ public class TabGroupColorViewProviderUnitTest {
         mRegularColorViewProvider =
                 new TabGroupColorViewProvider(
                         activity,
-                        EitherGroupId.createLocalId(
-                                new LocalTabGroupId(TabGroupId.fromRawToken(REGULAR_TAB_GROUP_ID))),
+                        EitherGroupId.createLocalId(new LocalTabGroupId(REGULAR_TAB_GROUP_ID)),
                         /* isIncognito= */ false,
                         TabGroupColorId.RED,
                         mTabGroupSyncService,
@@ -109,9 +107,7 @@ public class TabGroupColorViewProviderUnitTest {
         mIncognitoColorViewProvider =
                 new TabGroupColorViewProvider(
                         activity,
-                        EitherGroupId.createLocalId(
-                                new LocalTabGroupId(
-                                        TabGroupId.fromRawToken(INCOGNITO_TAB_GROUP_ID))),
+                        EitherGroupId.createLocalId(new LocalTabGroupId(INCOGNITO_TAB_GROUP_ID)),
                         /* isIncognito= */ true,
                         TabGroupColorId.BLUE,
                         /* tabGroupSyncService= */ null,
@@ -132,29 +128,16 @@ public class TabGroupColorViewProviderUnitTest {
     public void testSetAndGetTabGroupId() {
         assertEquals(
                 REGULAR_TAB_GROUP_ID,
-                mRegularColorViewProvider
-                        .getTabGroupIdForTesting()
-                        .getLocalId()
-                        .tabGroupId
-                        .getToken());
+                mRegularColorViewProvider.getTabGroupIdForTesting().getLocalId().tabGroupId);
         assertEquals(
                 INCOGNITO_TAB_GROUP_ID,
-                mIncognitoColorViewProvider
-                        .getTabGroupIdForTesting()
-                        .getLocalId()
-                        .tabGroupId
-                        .getToken());
+                mIncognitoColorViewProvider.getTabGroupIdForTesting().getLocalId().tabGroupId);
 
         mRegularColorViewProvider.setTabGroupId(
-                EitherGroupId.createLocalId(
-                        new LocalTabGroupId(TabGroupId.fromRawToken(OTHER_TAB_GROUP_ID))));
+                EitherGroupId.createLocalId(new LocalTabGroupId(OTHER_TAB_GROUP_ID)));
         assertEquals(
                 OTHER_TAB_GROUP_ID,
-                mRegularColorViewProvider
-                        .getTabGroupIdForTesting()
-                        .getLocalId()
-                        .tabGroupId
-                        .getToken());
+                mRegularColorViewProvider.getTabGroupIdForTesting().getLocalId().tabGroupId);
     }
 
     @Test
@@ -218,8 +201,7 @@ public class TabGroupColorViewProviderUnitTest {
         verifyColorViewCollaboration(TabGroupColorId.CYAN);
 
         mRegularColorViewProvider.setTabGroupId(
-                EitherGroupId.createLocalId(
-                        new LocalTabGroupId(TabGroupId.fromRawToken(OTHER_TAB_GROUP_ID))));
+                EitherGroupId.createLocalId(new LocalTabGroupId(OTHER_TAB_GROUP_ID)));
         assertFalse(mRegularColorViewProvider.hasCollaborationId());
 
         // Verify the view is back to the unshared state.
@@ -233,8 +215,7 @@ public class TabGroupColorViewProviderUnitTest {
     @Test
     public void testColorView_NotSharedToSharedIdChange() {
         mRegularColorViewProvider.setTabGroupId(
-                EitherGroupId.createLocalId(
-                        new LocalTabGroupId(TabGroupId.fromRawToken(OTHER_TAB_GROUP_ID))));
+                EitherGroupId.createLocalId(new LocalTabGroupId(OTHER_TAB_GROUP_ID)));
 
         verifyColorView(
                 mRegularColorViewProvider,
@@ -246,8 +227,7 @@ public class TabGroupColorViewProviderUnitTest {
         assertFalse(mRegularColorViewProvider.hasCollaborationId());
 
         mRegularColorViewProvider.setTabGroupId(
-                EitherGroupId.createLocalId(
-                        new LocalTabGroupId(TabGroupId.fromRawToken(REGULAR_TAB_GROUP_ID))));
+                EitherGroupId.createLocalId(new LocalTabGroupId(REGULAR_TAB_GROUP_ID)));
         assertTrue(mRegularColorViewProvider.hasCollaborationId());
 
         verifyColorViewCollaboration(TabGroupColorId.CYAN);
@@ -273,8 +253,7 @@ public class TabGroupColorViewProviderUnitTest {
     private void createCollaboration() {
         SavedTabGroup savedTabGroup = new SavedTabGroup();
         savedTabGroup.collaborationId = COLLABORATION_ID1;
-        when(mTabGroupSyncService.getGroup(
-                        new LocalTabGroupId(TabGroupId.fromRawToken(REGULAR_TAB_GROUP_ID))))
+        when(mTabGroupSyncService.getGroup(new LocalTabGroupId(REGULAR_TAB_GROUP_ID)))
                 .thenReturn(savedTabGroup);
         var groupData =
                 SharedGroupTestHelper.newGroupData(COLLABORATION_ID1, GROUP_MEMBER1, GROUP_MEMBER2);

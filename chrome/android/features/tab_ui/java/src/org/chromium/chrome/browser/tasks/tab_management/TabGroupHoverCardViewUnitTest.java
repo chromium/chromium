@@ -25,7 +25,6 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 
-import org.chromium.base.Token;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -40,7 +39,7 @@ import java.util.List;
 /** Unit tests for {@link TabGroupHoverCardView}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class TabGroupHoverCardViewUnitTest {
-    private static final Token TAB_GROUP_ID = new Token(1L, 2L);
+    private static final TabGroupId TAB_GROUP_ID = TabGroupId.generateNew();
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -150,11 +149,9 @@ public class TabGroupHoverCardViewUnitTest {
     }
 
     @Test
-    public void testBindData_withToken() {
-        when(mTabModel.getTabsInGroup(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(List.of(mTab1, mTab2));
-        when(mTabModel.getTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn("Token Group");
+    public void testBindData_withTabGroupId() {
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(List.of(mTab1, mTab2));
+        when(mTabModel.getTabGroupTitle(TAB_GROUP_ID)).thenReturn("Tab Group");
 
         assertFalse(mHoverCardView.bindData(TAB_GROUP_ID));
 
@@ -163,7 +160,7 @@ public class TabGroupHoverCardViewUnitTest {
         assertTrue(mHoverCardView.bindData(TAB_GROUP_ID));
 
         assertEquals(
-                "Token Group", mHoverCardView.getGroupTitleViewForTesting().getText().toString());
+                "Tab Group", mHoverCardView.getGroupTitleViewForTesting().getText().toString());
         TextView[] childViews = mHoverCardView.getChildTabViewsForTesting();
         assertEquals(View.VISIBLE, childViews[0].getVisibility());
         assertEquals("• Tab 1", childViews[0].getText().toString());
@@ -203,8 +200,7 @@ public class TabGroupHoverCardViewUnitTest {
 
     @Test
     public void testDestroy() {
-        when(mTabModel.getTabsInGroup(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(List.of(mTab1));
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(List.of(mTab1));
         mHoverCardView.initialize(mTabModelSelector);
         assertTrue(mHoverCardView.bindData(TAB_GROUP_ID));
         mHoverCardView.show(/* x= */ 10f, /* y= */ 20f);

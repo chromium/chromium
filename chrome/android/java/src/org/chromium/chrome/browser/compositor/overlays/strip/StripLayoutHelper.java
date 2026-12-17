@@ -45,7 +45,6 @@ import androidx.core.view.ViewCompat;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.MathUtils;
 import org.chromium.base.ResettersForTesting;
-import org.chromium.base.Token;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
@@ -3072,8 +3071,7 @@ public class StripLayoutHelper
                     new TabBubbler(
                             assertNonNull(mModel.getProfile()),
                             this,
-                            ObservableSuppliers.createNonNull(
-                                    groupTitle.getTabGroupId().getToken()));
+                            ObservableSuppliers.createNonNull(groupTitle.getTabGroupId()));
             groupTitle.setTabBubbler(tabBubbler);
             // During copyTabsWithGroupTitles(), the new groupTitle is not yet in
             // mStripGroupTitles; rebuildStripViews() will call
@@ -3514,7 +3512,7 @@ public class StripLayoutHelper
         if (mTabGroupHoverCardView == null) {
             return;
         }
-        if (!mTabGroupHoverCardView.bindData(hoveredGroupTitle.getTabGroupId().getToken())) {
+        if (!mTabGroupHoverCardView.bindData(hoveredGroupTitle.getTabGroupId())) {
             return;
         }
         float[] position =
@@ -5703,7 +5701,7 @@ public class StripLayoutHelper
     }
 
     @Override
-    public void updateTabGroupCardLabels(Map<Token, @Nullable TabCardLabelData> labelData) {
+    public void updateTabGroupCardLabels(Map<TabGroupId, @Nullable TabCardLabelData> labelData) {
         // Not implemented for tablet tab strip.
     }
 

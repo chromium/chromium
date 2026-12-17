@@ -4,10 +4,10 @@
 
 package org.chromium.chrome.browser.tasks.tab_management;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tasks.tab_management.labels.TabCardLabelData;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.Map;
 import java.util.Set;
@@ -37,5 +37,5 @@ public interface TabListNotificationHandler {
      * @param labelData A map of tab group IDs to {@link TabCardLabelData} to update. Can use a null
      *     value to reset.
      */
-    void updateTabGroupCardLabels(Map<Token, @Nullable TabCardLabelData> labelData);
+    void updateTabGroupCardLabels(Map<TabGroupId, @Nullable TabCardLabelData> labelData);
 }

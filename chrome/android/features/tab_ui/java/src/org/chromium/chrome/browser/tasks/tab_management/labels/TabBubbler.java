@@ -4,7 +4,6 @@
 
 package org.chromium.chrome.browser.tasks.tab_management.labels;
 
-import org.chromium.base.Token;
 import org.chromium.base.supplier.NullableObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -26,12 +25,12 @@ import java.util.Set;
 /** Pushes bubble/dot notifications for tabs. */
 @NullMarked
 public class TabBubbler extends TabObjectNotificationUpdater {
-    private final NullableObservableSupplier<Token> mTabGroupIdSupplier;
+    private final NullableObservableSupplier<TabGroupId> mTabGroupIdSupplier;
 
     public TabBubbler(
             Profile profile,
             TabListNotificationHandler tabListNotificationHandler,
-            NullableObservableSupplier<Token> tabGroupIdSupplier) {
+            NullableObservableSupplier<TabGroupId> tabGroupIdSupplier) {
         super(profile, tabListNotificationHandler);
         mTabGroupIdSupplier = tabGroupIdSupplier;
         // Do not observe mTabGroupIdSupplier. We will be told to #showAll() is this changes.
@@ -39,9 +38,9 @@ public class TabBubbler extends TabObjectNotificationUpdater {
 
     @Override
     public void showAll() {
-        Token tabGroupId = mTabGroupIdSupplier.get();
+        TabGroupId tabGroupId = mTabGroupIdSupplier.get();
         if (tabGroupId == null) return;
-        LocalTabGroupId localTabGroupId = new LocalTabGroupId(TabGroupId.fromRawToken(tabGroupId));
+        LocalTabGroupId localTabGroupId = new LocalTabGroupId(tabGroupId);
         EitherGroupId eitherGroupId = EitherGroupId.createLocalId(localTabGroupId);
         List<PersistentMessage> messageList =
                 mMessagingBackendService.getMessagesForGroup(
@@ -82,7 +81,6 @@ public class TabBubbler extends TabObjectNotificationUpdater {
                 && message.type == PersistentNotificationType.DIRTY_TAB
                 && MessageUtils.extractTabId(message) != Tab.INVALID_TAB_ID
                 && Objects.equals(
-                        TabGroupId.toOptionalToken(MessageUtils.extractTabGroupId(message)),
-                        mTabGroupIdSupplier.get());
+                        MessageUtils.extractTabGroupId(message), mTabGroupIdSupplier.get());
     }
 }

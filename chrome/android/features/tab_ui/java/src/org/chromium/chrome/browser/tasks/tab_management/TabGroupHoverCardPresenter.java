@@ -6,7 +6,6 @@ package org.chromium.chrome.browser.tasks.tab_management;
 
 import android.text.TextUtils;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
@@ -41,17 +40,17 @@ class TabGroupHoverCardPresenter {
      * Resolves group metadata and binds the data to the hover card view.
      *
      * @param hoverCardView The {@link TabGroupHoverCardView} to populate.
-     * @param tabGroupId The stable tab group ID (Token).
+     * @param tabGroupId The stable tab group ID.
      * @return True if data was successfully bound, false if group is invalid.
      */
-    boolean bindData(TabGroupHoverCardView hoverCardView, @Nullable Token tabGroupId) {
+    boolean bindData(TabGroupHoverCardView hoverCardView, @Nullable TabGroupId tabGroupId) {
         if (tabGroupId == null) {
             return false;
         }
         TabModel currentModel = mTabModelSelector.getCurrentModel();
         boolean isIncognito = currentModel.isIncognitoBranded();
 
-        List<Tab> rawTabs = currentModel.getTabsInGroup(TabGroupId.fromOptionalToken(tabGroupId));
+        List<Tab> rawTabs = currentModel.getTabsInGroup(tabGroupId);
         if (rawTabs.isEmpty()) {
             return false;
         }
@@ -68,7 +67,7 @@ class TabGroupHoverCardPresenter {
         int totalTabsCount = tabsInGroup.size();
 
         // Group Title.
-        String title = currentModel.getTabGroupTitle(TabGroupId.fromRawToken(tabGroupId));
+        String title = currentModel.getTabGroupTitle(tabGroupId);
         if (TextUtils.isEmpty(title)) {
             title = TabGroupTitleUtils.getDefaultTitle(hoverCardView.getContext(), totalTabsCount);
         }

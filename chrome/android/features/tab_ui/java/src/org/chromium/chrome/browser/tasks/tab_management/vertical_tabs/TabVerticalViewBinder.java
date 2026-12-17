@@ -46,6 +46,7 @@ import org.chromium.components.browser_ui.styles.SemanticColorUtils;
 import org.chromium.components.browser_ui.util.TextResolver;
 import org.chromium.components.browser_ui.util.motion.MotionEventInfo;
 import org.chromium.components.tab_groups.TabGroupColorPickerUtils;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.components.tabs.TabAlert;
 import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -1018,7 +1019,7 @@ class TabVerticalViewBinder {
 
         VerticalTabItemHoverController.setupTabGroupHeaderHover(
                 listener,
-                tabGroupId,
+                TabGroupId.fromOptionalToken(tabGroupId),
                 view,
                 menuButton,
                 (isHovered) -> updateGroupHeaderIcons(model, view, isHovered));

@@ -19,7 +19,6 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.chromium.base.Callback;
-import org.chromium.base.Token;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -32,6 +31,7 @@ import org.chromium.chrome.browser.tasks.tab_management.TabGroupHoverCardView;
 import org.chromium.chrome.browser.tasks.tab_management.TabHoverCardView;
 import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils;
 import org.chromium.chrome.tab_ui.R;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
@@ -59,11 +59,12 @@ public class VerticalTabItemHoverController {
         /**
          * Called when a tab group header view hover or keyboard focus state changes.
          *
-         * @param tabGroupId The stable ID (Token) of the group being hovered/focused.
+         * @param tabGroupId The stable ID of the group being hovered/focused.
          * @param view The tab group header view being hovered or focused.
          * @param isHovered True if hover or keyboard focus became active, false if both exited.
          */
-        void onTabGroupHoverStateChanged(@Nullable Token tabGroupId, View view, boolean isHovered);
+        void onTabGroupHoverStateChanged(
+                @Nullable TabGroupId tabGroupId, View view, boolean isHovered);
 
         /**
          * @return Whether any context menu is currently showing.
@@ -97,8 +98,8 @@ public class VerticalTabItemHoverController {
 
                 @Override
                 public void onTabGroupHoverStateChanged(
-                        @Nullable Token tabGroupId, View view, boolean isHovered) {
-                    // Tab group headers are identified by their group Token rather than a tab ID.
+                        @Nullable TabGroupId tabGroupId, View view, boolean isHovered) {
+                    // Tab group headers are identified by their group ID rather than a tab ID.
                     handleHoverStateChanged(
                             /* tabId= */ Tab.INVALID_TAB_ID,
                             tabGroupId,
@@ -212,18 +213,18 @@ public class VerticalTabItemHoverController {
      * optional menu button, orchestrating hover state transitions and visual updates.
      *
      * @param listener The {@link TabHoverListener} to notify of state changes, or null.
-     * @param tabGroupId The {@link Token} ID of the tab group.
+     * @param tabGroupId The {@link TabGroupId} of the tab group.
      * @param view The root ViewGroup representing the tab group header row item.
      * @param menuButton The optional menu button within the row.
      * @param onHoverVisualStateChanged Callback invoked to apply or clear visual hover state.
      */
     public static void setupTabGroupHeaderHover(
             @Nullable TabHoverListener listener,
-            @Nullable Token tabGroupId,
+            @Nullable TabGroupId tabGroupId,
             ViewGroup view,
             @Nullable View menuButton,
             Callback<Boolean> onHoverVisualStateChanged) {
-        // Tab group headers are identified by their group Token rather than a tab ID.
+        // Tab group headers are identified by their group ID rather than a tab ID.
         setupItemHover(
                 listener,
                 /* tabId= */ Tab.INVALID_TAB_ID,
@@ -237,7 +238,7 @@ public class VerticalTabItemHoverController {
     private static void setupItemHover(
             @Nullable TabHoverListener listener,
             @TabId int tabId,
-            @Nullable Token tabGroupId,
+            @Nullable TabGroupId tabGroupId,
             boolean isGroupHeader,
             ViewGroup view,
             @Nullable View childButton,
@@ -323,7 +324,7 @@ public class VerticalTabItemHoverController {
     private static void onItemHover(
             @Nullable TabHoverListener listener,
             @TabId int tabId,
-            @Nullable Token tabGroupId,
+            @Nullable TabGroupId tabGroupId,
             boolean isGroupHeader,
             View view,
             boolean isHovered) {
@@ -345,7 +346,7 @@ public class VerticalTabItemHoverController {
     private static void notifyHoverListener(
             TabHoverListener listener,
             @TabId int tabId,
-            @Nullable Token tabGroupId,
+            @Nullable TabGroupId tabGroupId,
             boolean isGroupHeader,
             View view,
             boolean isHovered) {
@@ -433,7 +434,7 @@ public class VerticalTabItemHoverController {
      */
     private void handleHoverStateChanged(
             @TabId int tabId,
-            @Nullable Token tabGroupId,
+            @Nullable TabGroupId tabGroupId,
             boolean isGroupHeader,
             View view,
             boolean isHovered) {
@@ -561,7 +562,7 @@ public class VerticalTabItemHoverController {
         mTabHoverCardView.show(position[0], position[1]);
     }
 
-    private void showGroupHoverCard(@Nullable Token tabGroupId, View view) {
+    private void showGroupHoverCard(@Nullable TabGroupId tabGroupId, View view) {
         if (isContextMenuShowing()) {
             return;
         }

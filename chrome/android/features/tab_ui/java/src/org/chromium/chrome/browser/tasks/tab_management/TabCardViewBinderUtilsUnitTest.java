@@ -22,7 +22,6 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -71,8 +70,7 @@ public class TabCardViewBinderUtilsUnitTest {
         mTabGroupColorViewProvider =
                 new TabGroupColorViewProvider(
                         activity,
-                        EitherGroupId.createLocalId(
-                                new LocalTabGroupId(TabGroupId.fromRawToken(new Token(2L, 1L)))),
+                        EitherGroupId.createLocalId(new LocalTabGroupId(TabGroupId.generateNew())),
                         /* isIncognito= */ false,
                         TabGroupColorId.RED,
                         mTabGroupSyncService,

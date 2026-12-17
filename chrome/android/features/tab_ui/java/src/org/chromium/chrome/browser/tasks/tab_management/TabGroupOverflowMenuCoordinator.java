@@ -15,6 +15,7 @@ import org.chromium.chrome.browser.multiwindow.MultiInstanceManager;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.components.collaboration.CollaborationService;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.function.Supplier;
 
@@ -58,7 +59,8 @@ public abstract class TabGroupOverflowMenuCoordinator extends TabOverflowMenuCoo
 
     @Override
     protected @Nullable String getCollaborationIdOrNull(Token tabGroupId) {
-        return TabShareUtils.getCollaborationIdOrNull(tabGroupId, mTabGroupSyncService);
+        return TabShareUtils.getCollaborationIdOrNull(
+                TabGroupId.fromRawToken(tabGroupId), mTabGroupSyncService);
     }
 
     public void setTabGroupSyncServiceForTesting(TabGroupSyncService tabGroupSyncService) {

@@ -40,7 +40,6 @@ import org.robolectric.Robolectric;
 import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.Callback;
-import org.chromium.base.Token;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -82,8 +81,8 @@ public class VerticalTabItemHoverControllerUnitTest {
     private static final int TAB_VIEW_Y_PX = 100;
     private static final int PINNED_TAB_VIEW_X_PX = 20;
     private static final int PINNED_TAB_VIEW_Y_PX = 30;
-    private static final Token GROUP_ID_1 = new Token(1L, 2L);
-    private static final Token GROUP_ID_2 = new Token(3L, 4L);
+    private static final TabGroupId GROUP_ID_1 = TabGroupId.generateNew();
+    private static final TabGroupId GROUP_ID_2 = TabGroupId.generateNew();
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -187,12 +186,10 @@ public class VerticalTabItemHoverControllerUnitTest {
         when(mTabModelSelector.getTabById(TAB_ID_2)).thenReturn(mTab2);
         when(mTabModelSelector.getTabById(PINNED_TAB_ID)).thenReturn(mPinnedTab);
         when(mTabModelSelector.getCurrentModel()).thenReturn(mTabModel);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(GROUP_ID_1)))
-                .thenReturn(List.of(mTab1, mTab2));
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(GROUP_ID_2)))
-                .thenReturn(List.of(mTab1));
-        when(mTabModel.getTabGroupTitle(TabGroupId.fromRawToken(GROUP_ID_1))).thenReturn("Group 1");
-        when(mTabModel.getTabGroupTitle(TabGroupId.fromRawToken(GROUP_ID_2))).thenReturn("Group 2");
+        when(mTabModel.getTabsInGroup(GROUP_ID_1)).thenReturn(List.of(mTab1, mTab2));
+        when(mTabModel.getTabsInGroup(GROUP_ID_2)).thenReturn(List.of(mTab1));
+        when(mTabModel.getTabGroupTitle(GROUP_ID_1)).thenReturn("Group 1");
+        when(mTabModel.getTabGroupTitle(GROUP_ID_2)).thenReturn("Group 2");
 
         mController =
                 new VerticalTabItemHoverController(
@@ -659,9 +656,8 @@ public class VerticalTabItemHoverControllerUnitTest {
 
     @Test
     public void testTabGroup_EmptyGroup_DoesNotShowHoverCard() {
-        Token emptyGroupId = new Token(99L, 99L);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(emptyGroupId)))
-                .thenReturn(List.of());
+        TabGroupId emptyGroupId = TabGroupId.generateNew();
+        when(mTabModel.getTabsInGroup(emptyGroupId)).thenReturn(List.of());
 
         TabHoverListener listener = mController.getTabHoverListener();
         assertNotNull(listener);

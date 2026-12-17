@@ -1245,7 +1245,7 @@ public class TabGridDialogMediator
             return;
         }
 
-        mTransitiveSharedGroupObserver.setTabGroupId(mCurrentTabGroupId);
+        mTransitiveSharedGroupObserver.setTabGroupId(TabGroupId.fromRawToken(mCurrentTabGroupId));
     }
 
     private void onCollaborationIdChanged(@Nullable String collaborationId) {
@@ -1617,7 +1617,8 @@ public class TabGridDialogMediator
 
     private void dismissAllDirtyTabMessagesForCurrentGroup() {
         @Nullable String collaborationId =
-                TabShareUtils.getCollaborationIdOrNull(mCurrentTabGroupId, mTabGroupSyncService);
+                TabShareUtils.getCollaborationIdOrNull(
+                        TabGroupId.fromOptionalToken(mCurrentTabGroupId), mTabGroupSyncService);
         if (mMessagingBackendService != null && collaborationId != null) {
             mMessagingBackendService.clearDirtyTabMessagesForGroup(collaborationId);
         }

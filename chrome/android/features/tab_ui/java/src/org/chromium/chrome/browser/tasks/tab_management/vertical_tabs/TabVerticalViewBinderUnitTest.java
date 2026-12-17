@@ -70,6 +70,7 @@ import org.chromium.components.browser_ui.styles.SemanticColorUtils;
 import org.chromium.components.browser_ui.util.TextResolver;
 import org.chromium.components.tab_groups.TabGroupColorId;
 import org.chromium.components.tab_groups.TabGroupColorPickerUtils;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.components.tab_groups.TabGroupsFeatureMap;
 import org.chromium.components.tabs.TabAlert;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -1604,7 +1605,10 @@ public class TabVerticalViewBinderUnitTest {
         enterEvent.setSource(InputDevice.SOURCE_MOUSE);
         headerView.dispatchGenericMotionEvent(enterEvent);
         verify(mTabHoverListener)
-                .onTabGroupHoverStateChanged(TEST_TAB_GROUP_ID, headerView, /* isHovered= */ true);
+                .onTabGroupHoverStateChanged(
+                        TabGroupId.fromRawToken(TEST_TAB_GROUP_ID),
+                        headerView,
+                        /* isHovered= */ true);
 
         @SuppressWarnings("unchecked")
         Callback<Boolean> visualCallback =
@@ -1626,7 +1630,10 @@ public class TabVerticalViewBinderUnitTest {
         exitEvent.setSource(InputDevice.SOURCE_MOUSE);
         headerView.dispatchGenericMotionEvent(exitEvent);
         verify(mTabHoverListener)
-                .onTabGroupHoverStateChanged(TEST_TAB_GROUP_ID, headerView, /* isHovered= */ false);
+                .onTabGroupHoverStateChanged(
+                        TabGroupId.fromRawToken(TEST_TAB_GROUP_ID),
+                        headerView,
+                        /* isHovered= */ false);
         visualCallback.onResult(false);
         assertEquals(View.GONE, menuButton.getVisibility());
         exitEvent.recycle();
@@ -1710,12 +1717,18 @@ public class TabVerticalViewBinderUnitTest {
         // Focus gain
         headerView.getOnFocusChangeListener().onFocusChange(headerView, true);
         verify(mTabHoverListener)
-                .onTabGroupHoverStateChanged(TEST_TAB_GROUP_ID, headerView, /* isHovered= */ true);
+                .onTabGroupHoverStateChanged(
+                        TabGroupId.fromRawToken(TEST_TAB_GROUP_ID),
+                        headerView,
+                        /* isHovered= */ true);
 
         // Focus loss
         headerView.getOnFocusChangeListener().onFocusChange(headerView, false);
         verify(mTabHoverListener)
-                .onTabGroupHoverStateChanged(TEST_TAB_GROUP_ID, headerView, /* isHovered= */ false);
+                .onTabGroupHoverStateChanged(
+                        TabGroupId.fromRawToken(TEST_TAB_GROUP_ID),
+                        headerView,
+                        /* isHovered= */ false);
     }
 
     @Test

@@ -19,7 +19,6 @@ import androidx.annotation.ColorInt;
 import androidx.annotation.LayoutRes;
 
 import org.chromium.base.Callback;
-import org.chromium.base.Token;
 import org.chromium.base.TraceEvent;
 import org.chromium.base.supplier.LazyOneshotSupplier;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
@@ -100,7 +99,7 @@ public class TabGroupUiCoordinator implements TabGroupUiMediator.ResetHandler, T
     private final TabCreatorManager mTabCreatorManager;
     private final TabContentManager mTabContentManager;
     private final ModalDialogManager mModalDialogManager;
-    private final SettableNullableObservableSupplier<Token> mCurrentTabGroupId =
+    private final SettableNullableObservableSupplier<TabGroupId> mCurrentTabGroupId =
             ObservableSuppliers.createNullable();
     private final ThemeColorProvider mThemeColorProvider;
     private final UndoBarThrottle mUndoBarThrottle;
@@ -225,11 +224,8 @@ public class TabGroupUiCoordinator implements TabGroupUiMediator.ResetHandler, T
                                         currentTabModelSupplier),
                                 /* highlightTabModelSupplier= */ null,
                                 tab -> {
-                                    Token id = mCurrentTabGroupId.get();
-                                    return id != null
-                                            && id.equals(
-                                                    TabGroupId.toOptionalToken(
-                                                            tab.getTabGroupId()));
+                                    TabGroupId id = mCurrentTabGroupId.get();
+                                    return id != null && id.equals(tab.getTabGroupId());
                                 },
                                 /* comparator= */ null,
                                 /* supportsMultipleModels= */ false);
@@ -351,10 +347,7 @@ public class TabGroupUiCoordinator implements TabGroupUiMediator.ResetHandler, T
     public void resetStripWithListOfTabs(@Nullable List<Tab> tabs) {
         assumeNonNull(mTabStripCoordinator);
         // Set before the list reset so the data provider's filter sees the new group.
-        mCurrentTabGroupId.set(
-                tabs == null || tabs.isEmpty()
-                        ? null
-                        : TabGroupId.toOptionalToken(tabs.get(0).getTabGroupId()));
+        mCurrentTabGroupId.set(tabs == null || tabs.isEmpty() ? null : tabs.get(0).getTabGroupId());
         mTabStripCoordinator.resetWithListOfTabs(
                 tabs, /* tabGroupSyncIds= */ null, /* quickMode= */ false);
 

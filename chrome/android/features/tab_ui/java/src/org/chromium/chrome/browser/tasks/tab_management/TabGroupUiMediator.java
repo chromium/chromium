@@ -529,8 +529,7 @@ public class TabGroupUiMediator implements BackPressHandler {
             return;
         }
 
-        mTransitiveSharedGroupObserver.setTabGroupId(
-                TabGroupId.toOptionalToken(tab.getTabGroupId()));
+        mTransitiveSharedGroupObserver.setTabGroupId(tab.getTabGroupId());
     }
 
     private void onGroupMembersChanged(@Nullable List<GroupMember> members) {

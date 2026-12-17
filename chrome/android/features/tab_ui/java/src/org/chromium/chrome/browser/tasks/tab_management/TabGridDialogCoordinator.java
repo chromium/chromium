@@ -25,7 +25,6 @@ import androidx.annotation.LayoutRes;
 import androidx.appcompat.content.res.AppCompatResources;
 
 import org.chromium.base.Callback;
-import org.chromium.base.Token;
 import org.chromium.base.TraceEvent;
 import org.chromium.base.supplier.LazyOneshotSupplier;
 import org.chromium.base.supplier.NonNullObservableSupplier;
@@ -109,7 +108,7 @@ public class TabGridDialogCoordinator implements TabGridDialogMediator.DialogCon
     private @Nullable final TabLabeller mTabLabeller;
     private final SettableNonNullObservableSupplier<Boolean> mShowingOrAnimationSupplier =
             ObservableSuppliers.createNonNull(false);
-    private final SettableNullableObservableSupplier<Token> mCurrentTabGroupId =
+    private final SettableNullableObservableSupplier<TabGroupId> mCurrentTabGroupId =
             ObservableSuppliers.createNullable();
     private final @Nullable TabListDataProvider mDataProvider;
     private final TabContentManager mTabContentManager;
@@ -405,8 +404,8 @@ public class TabGridDialogCoordinator implements TabGridDialogMediator.DialogCon
                 TabListDataProvider.createSingleModelListSupplier(mCurrentTabModelSupplier),
                 /* highlightTabModelSupplier= */ null,
                 tab -> {
-                    Token id = mCurrentTabGroupId.get();
-                    return id != null && id.equals(TabGroupId.toOptionalToken(tab.getTabGroupId()));
+                    TabGroupId id = mCurrentTabGroupId.get();
+                    return id != null && id.equals(tab.getTabGroupId());
                 },
                 /* comparator= */ null,
                 /* supportsMultipleModels= */ false);
@@ -552,10 +551,7 @@ public class TabGridDialogCoordinator implements TabGridDialogMediator.DialogCon
     public void resetWithListOfTabs(@Nullable List<Tab> tabs) {
         mAttachViewCallback.onResult(mDialogView);
         // Set before the list reset so the data provider's filter sees the new group.
-        mCurrentTabGroupId.set(
-                tabs == null || tabs.isEmpty()
-                        ? null
-                        : TabGroupId.toOptionalToken(tabs.get(0).getTabGroupId()));
+        mCurrentTabGroupId.set(tabs == null || tabs.isEmpty() ? null : tabs.get(0).getTabGroupId());
         mTabListCoordinator.resetWithListOfTabs(
                 tabs, /* tabGroupSyncIds= */ null, /* quickMode= */ false);
         boolean startedToShow = mMediator.onReset(tabs);

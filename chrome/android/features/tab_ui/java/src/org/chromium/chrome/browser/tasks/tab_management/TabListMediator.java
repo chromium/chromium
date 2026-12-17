@@ -2280,7 +2280,7 @@ public class TabListMediator implements TabListNotificationHandler {
                                                 title,
                                                 numTabsInGroup);
                     } else if (TabUiUtils.isDataSharingFunctionalityEnabled()
-                            && hasCollaboration(tabGroupId)) {
+                            && hasCollaboration(groupId)) {
                         TabCardLabelData tabCardLabelData =
                                 model.get(TabProperties.TAB_CARD_LABEL_DATA);
                         CharSequence tabCardLabelDesc = "";
@@ -3292,7 +3292,7 @@ public class TabListMediator implements TabListNotificationHandler {
     }
 
     @Override
-    public void updateTabGroupCardLabels(Map<Token, @Nullable TabCardLabelData> labelData) {
+    public void updateTabGroupCardLabels(Map<TabGroupId, @Nullable TabCardLabelData> labelData) {
         assert mTabListConfig.tabUiType == UiType.TAB
                 : "Tab card labels are only supported for tab card UI type.";
 
@@ -3300,7 +3300,9 @@ public class TabListMediator implements TabListNotificationHandler {
             PropertyModel model = mModelList.get(i).model;
             if (!TabProperties.isTabGroupHeader(model)) continue;
 
-            Token tabGroupId = assumeNonNull(model.get(TabProperties.TAB_GROUP_HEADER_ID));
+            TabGroupId tabGroupId =
+                    TabGroupId.fromRawToken(
+                            assumeNonNull(model.get(TabProperties.TAB_GROUP_HEADER_ID)));
             if (labelData.containsKey(tabGroupId)) {
                 model.set(TabProperties.TAB_CARD_LABEL_DATA, labelData.get(tabGroupId));
                 updateDescriptionString(model);
@@ -3580,7 +3582,7 @@ public class TabListMediator implements TabListNotificationHandler {
                             colorId);
             String colorDesc = res.getString(colorDescRes);
             String descriptionTitle = getDisplayableTabGroupTitle(context, groupId);
-            if (!TabUiUtils.isDataSharingFunctionalityEnabled() || !hasCollaboration(tabGroupId)) {
+            if (!TabUiUtils.isDataSharingFunctionalityEnabled() || !hasCollaboration(groupId)) {
                 return res.getString(
                         R.string
                                 .accessibility_open_tab_group_overflow_menu_with_group_name_with_color,
@@ -3599,10 +3601,10 @@ public class TabListMediator implements TabListNotificationHandler {
     /**
      * Checks if the given tab group is being shared.
      *
-     * @param tabGroupId The {@link Token} identifying the tab group.
+     * @param tabGroupId The {@link TabGroupId} identifying the tab group.
      * @return Whether the tab group has an active, valid collaboration ID.
      */
-    private boolean hasCollaboration(Token tabGroupId) {
+    private boolean hasCollaboration(TabGroupId tabGroupId) {
         if (isIncognitoBranded()) return false;
 
         TabGroupSyncService tabGroupSyncService = null;
@@ -3724,7 +3726,10 @@ public class TabListMediator implements TabListNotificationHandler {
                 }
                 metadata =
                         MultiThumbnailMetadata.createMetadataForTabGroup(
-                                tabGroupId, isIncognitoBranded(), tabGroupColor, actingTabIds);
+                                TabGroupId.fromRawToken(tabGroupId),
+                                isIncognitoBranded(),
+                                tabGroupColor,
+                                actingTabIds);
             } else {
                 metadata = MultiThumbnailMetadata.createMetadataForSingleTab(tabId);
             }

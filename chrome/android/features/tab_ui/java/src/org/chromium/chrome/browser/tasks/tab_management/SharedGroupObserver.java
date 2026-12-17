@@ -8,7 +8,6 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 
 import android.text.TextUtils;
 
-import org.chromium.base.Token;
 import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.NullableObservableSupplier;
@@ -114,14 +113,14 @@ public class SharedGroupObserver implements Destroyable {
      * @param collaborationService Used to fetch current share data.
      */
     public SharedGroupObserver(
-            Token tabGroupId,
+            TabGroupId tabGroupId,
             TabGroupSyncService tabGroupSyncService,
             DataSharingService dataSharingService,
             CollaborationService collaborationService) {
         mTabGroupSyncService = tabGroupSyncService;
         mDataSharingService = dataSharingService;
         mCollaborationService = collaborationService;
-        mLocalTabGroupId = new LocalTabGroupId(TabGroupId.fromRawToken(tabGroupId));
+        mLocalTabGroupId = new LocalTabGroupId(tabGroupId);
 
         @Nullable SavedTabGroup group = mTabGroupSyncService.getGroup(mLocalTabGroupId);
         if (group == null || !TabShareUtils.isCollaborationIdValid(group.collaborationId)) {

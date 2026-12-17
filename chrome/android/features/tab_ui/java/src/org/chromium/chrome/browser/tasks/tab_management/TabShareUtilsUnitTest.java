@@ -17,7 +17,6 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabModel;
@@ -38,7 +37,7 @@ import org.chromium.google_apis.gaia.GaiaId;
 @RunWith(BaseRobolectricTestRunner.class)
 public class TabShareUtilsUnitTest {
     private static final int TAB_ID = 34789;
-    private static final Token TAB_GROUP_ID = new Token(87493L, 3489L);
+    private static final TabGroupId TAB_GROUP_ID = TabGroupId.generateNew();
     private static final GaiaId GAIA_ID = new GaiaId("asdf");
     private static final String GROUP_ID = "group";
     private static final String DISPLAY_NAME = "display_name";
@@ -53,8 +52,7 @@ public class TabShareUtilsUnitTest {
     @Mock TabGroupSyncService mTabGroupSyncService;
     @Mock IdentityManager mIdentityManager;
 
-    private final LocalTabGroupId mLocalTabGroupId =
-            new LocalTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID));
+    private final LocalTabGroupId mLocalTabGroupId = new LocalTabGroupId(TAB_GROUP_ID);
     private SavedTabGroup mSavedTabGroup;
     private GroupDataOrFailureOutcome mGroupDataOutcome;
 
@@ -77,7 +75,7 @@ public class TabShareUtilsUnitTest {
         mSavedTabGroup.collaborationId = COLLABORATION_ID;
 
         when(mTabModel.getTabById(TAB_ID)).thenReturn(mTab);
-        when(mTab.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        when(mTab.getTabGroupId()).thenReturn(TAB_GROUP_ID);
 
         when(mTabGroupSyncService.getGroup(mLocalTabGroupId)).thenReturn(mSavedTabGroup);
 
@@ -99,7 +97,7 @@ public class TabShareUtilsUnitTest {
 
         when(mTab.getTabGroupId()).thenReturn(null);
         assertNull(TabShareUtils.getCollaborationIdOrNull(TAB_ID, mTabModel, mTabGroupSyncService));
-        when(mTab.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        when(mTab.getTabGroupId()).thenReturn(TAB_GROUP_ID);
 
         when(mTabGroupSyncService.getGroup(mLocalTabGroupId)).thenReturn(null);
         assertNull(TabShareUtils.getCollaborationIdOrNull(TAB_ID, mTabModel, mTabGroupSyncService));

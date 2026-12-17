@@ -23,7 +23,6 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.tab.Tab;
@@ -37,7 +36,7 @@ import java.util.List;
 /** Unit tests for {@link TabGroupHoverCardPresenter}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class TabGroupHoverCardPresenterUnitTest {
-    private static final Token TAB_GROUP_ID = new Token(1L, 2L);
+    private static final TabGroupId TAB_GROUP_ID = TabGroupId.generateNew();
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -79,9 +78,8 @@ public class TabGroupHoverCardPresenterUnitTest {
     @Test
     public void testBindData_customTitle() {
         List<Tab> tabs = List.of(mTab1, mTab2);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID))).thenReturn(tabs);
-        when(mTabModel.getTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn("Custom Group");
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(tabs);
+        when(mTabModel.getTabGroupTitle(TAB_GROUP_ID)).thenReturn("Custom Group");
 
         assertTrue(mPresenter.bindData(mHoverCardView, TAB_GROUP_ID));
 
@@ -95,8 +93,8 @@ public class TabGroupHoverCardPresenterUnitTest {
     @Test
     public void testBindData_fallbackTitle() {
         List<Tab> tabs = List.of(mTab1, mTab2, mTab3);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID))).thenReturn(tabs);
-        when(mTabModel.getTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID))).thenReturn(null);
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(tabs);
+        when(mTabModel.getTabGroupTitle(TAB_GROUP_ID)).thenReturn(null);
 
         assertTrue(mPresenter.bindData(mHoverCardView, TAB_GROUP_ID));
 
@@ -107,9 +105,8 @@ public class TabGroupHoverCardPresenterUnitTest {
     @Test
     public void testBindData_childTabsLimitAndExcessCounter() {
         List<Tab> tabs = List.of(mTab1, mTab2, mTab3, mTab4, mTab5, mTab6);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID))).thenReturn(tabs);
-        when(mTabModel.getTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn("Big Group");
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(tabs);
+        when(mTabModel.getTabGroupTitle(TAB_GROUP_ID)).thenReturn("Big Group");
 
         assertTrue(mPresenter.bindData(mHoverCardView, TAB_GROUP_ID));
 
@@ -122,8 +119,7 @@ public class TabGroupHoverCardPresenterUnitTest {
 
     @Test
     public void testBindData_emptyGroupReturnsFalse() {
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(List.of());
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(List.of());
 
         assertFalse(mPresenter.bindData(mHoverCardView, TAB_GROUP_ID));
     }
@@ -136,10 +132,8 @@ public class TabGroupHoverCardPresenterUnitTest {
     @Test
     public void testBindData_incognito() {
         when(mTabModel.isIncognitoBranded()).thenReturn(true);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(List.of(mTab1));
-        when(mTabModel.getTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn("Incognito Group");
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(List.of(mTab1));
+        when(mTabModel.getTabGroupTitle(TAB_GROUP_ID)).thenReturn("Incognito Group");
 
         assertTrue(mPresenter.bindData(mHoverCardView, TAB_GROUP_ID));
 
@@ -151,8 +145,8 @@ public class TabGroupHoverCardPresenterUnitTest {
         when(mTab2.isClosing()).thenReturn(true);
         when(mTab3.isDestroyed()).thenReturn(true);
         List<Tab> tabs = List.of(mTab1, mTab2, mTab3);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID))).thenReturn(tabs);
-        when(mTabModel.getTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID))).thenReturn(null);
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(tabs);
+        when(mTabModel.getTabGroupTitle(TAB_GROUP_ID)).thenReturn(null);
 
         assertTrue(mPresenter.bindData(mHoverCardView, TAB_GROUP_ID));
 
@@ -167,7 +161,7 @@ public class TabGroupHoverCardPresenterUnitTest {
         when(mTab1.isClosing()).thenReturn(true);
         when(mTab2.isDestroyed()).thenReturn(true);
         List<Tab> tabs = List.of(mTab1, mTab2);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID))).thenReturn(tabs);
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(tabs);
 
         assertFalse(mPresenter.bindData(mHoverCardView, TAB_GROUP_ID));
     }

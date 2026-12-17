@@ -22,7 +22,6 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.Callback;
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.components.collaboration.CollaborationService;
 import org.chromium.components.data_sharing.DataSharingService;
@@ -31,15 +30,16 @@ import org.chromium.components.data_sharing.SharedGroupTestHelper;
 import org.chromium.components.tab_group_sync.LocalTabGroupId;
 import org.chromium.components.tab_group_sync.SavedTabGroup;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.List;
 
 /** Unit tests for {@link TransitiveSharedGroupObserver}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class TransitiveSharedGroupObserverUnitTest {
-    private static final Token TAB_GROUP_ID_1 = new Token(1L, 2L);
-    private static final Token TAB_GROUP_ID_2 = new Token(4L, 3L);
-    private static final Token TAB_GROUP_ID_3 = new Token(4L, 6L);
+    private static final TabGroupId TAB_GROUP_ID_1 = TabGroupId.generateNew();
+    private static final TabGroupId TAB_GROUP_ID_2 = TabGroupId.generateNew();
+    private static final TabGroupId TAB_GROUP_ID_3 = TabGroupId.generateNew();
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 

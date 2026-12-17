@@ -6533,8 +6533,8 @@ public class TabListMediatorUnitTest {
                         /* asyncImageFactory= */ null,
                         (_) -> "Alice changed");
 
-        Map<Token, TabCardLabelData> dataMap = new HashMap<>();
-        dataMap.put(TAB_GROUP_ID, tabCardLabelData);
+        Map<TabGroupId, TabCardLabelData> dataMap = new HashMap<>();
+        dataMap.put(TabGroupId.fromRawToken(TAB_GROUP_ID), tabCardLabelData);
 
         mMediator.updateTabGroupCardLabels(dataMap);
 
@@ -6560,7 +6560,7 @@ public class TabListMediatorUnitTest {
                         .get(TabProperties.CONTENT_DESCRIPTION_TEXT_RESOLVER)
                         .resolve(mContext));
 
-        dataMap.replace(TAB_GROUP_ID, null);
+        dataMap.replace(TabGroupId.fromRawToken(TAB_GROUP_ID), null);
         mMediator.updateTabGroupCardLabels(dataMap);
         String targetString3 = "Expand shared Cool Tabs tab group with 2 tabs, color Grey.";
         assertEquals(
@@ -9823,7 +9823,7 @@ public class TabListMediatorUnitTest {
                 .fetch(new Size(100, 100), /* isSelected= */ false, d -> {});
         verify(mThumbnailProvider, atLeastOnce())
                 .getTabThumbnailWithCallback(metadataCaptor.capture(), any(), anyBoolean(), any());
-        assertEquals(TAB_GROUP_ID, metadataCaptor.getValue().tabGroupId);
+        assertEquals(TabGroupId.fromRawToken(TAB_GROUP_ID), metadataCaptor.getValue().tabGroupId);
         assertEquals(List.of(TAB4_ID), metadataCaptor.getValue().actingTabIds);
         assertEquals(Integer.valueOf(COLOR_2), metadataCaptor.getValue().tabGroupColor);
     }

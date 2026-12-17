@@ -32,7 +32,6 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.Callback;
-import org.chromium.base.Token;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -63,8 +62,8 @@ import java.util.Map;
 public class TabLabellerUnitTest {
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
 
-    private static final Token GROUP_ID1 = new Token(1L, 11L);
-    private static final Token GROUP_ID2 = new Token(2L, 22L);
+    private static final TabGroupId GROUP_ID1 = TabGroupId.generateNew();
+    private static final TabGroupId GROUP_ID2 = TabGroupId.generateNew();
     private static final int TAB_ID1 = 1;
     private static final int TAB_ID2 = 2;
 
@@ -79,7 +78,7 @@ public class TabLabellerUnitTest {
     @Captor private ArgumentCaptor<Map<Integer, TabCardLabelData>> mLabelDataCaptor;
     @Captor private ArgumentCaptor<DataSharingAvatarBitmapConfig> mAvatarConfigCaptor;
 
-    private final SettableNullableObservableSupplier<Token> mTabGroupIdSupplier =
+    private final SettableNullableObservableSupplier<TabGroupId> mTabGroupIdSupplier =
             ObservableSuppliers.createNullable(GROUP_ID1);
 
     private Context mContext;
@@ -108,8 +107,7 @@ public class TabLabellerUnitTest {
         message.attribution.tabMetadata = new TabMessageMetadata();
         message.attribution.tabMetadata.localTabId = 1;
         message.attribution.tabGroupMetadata = new TabGroupMessageMetadata();
-        message.attribution.tabGroupMetadata.localTabGroupId =
-                new LocalTabGroupId(TabGroupId.fromRawToken(GROUP_ID1));
+        message.attribution.tabGroupMetadata.localTabGroupId = new LocalTabGroupId(GROUP_ID1);
         message.collaborationEvent = CollaborationEvent.TAB_ADDED;
         return message;
     }
@@ -167,8 +165,7 @@ public class TabLabellerUnitTest {
     @Test
     public void testShowAll_DifferentTabGroup() {
         PersistentMessage message = makeStandardMessage();
-        message.attribution.tabGroupMetadata.localTabGroupId =
-                new LocalTabGroupId(TabGroupId.fromRawToken(GROUP_ID2));
+        message.attribution.tabGroupMetadata.localTabGroupId = new LocalTabGroupId(GROUP_ID2);
         List<PersistentMessage> messageList = List.of(message);
         when(mMessagingBackendService.getMessagesForGroup(any(), anyInt())).thenReturn(messageList);
 
