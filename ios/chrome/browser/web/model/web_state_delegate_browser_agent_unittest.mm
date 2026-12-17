@@ -4,6 +4,9 @@
 
 #import "ios/chrome/browser/web/model/web_state_delegate_browser_agent.h"
 
+#import <set>
+#import <utility>
+
 #import "base/functional/callback_helpers.h"
 #import "base/memory/raw_ptr.h"
 #import "base/run_loop.h"
@@ -155,7 +158,15 @@ class StubAppLauncherTabHelperDelegate : public AppLauncherTabHelperDelegate {
 // Test fixture for WebStateDelegateTabHelper.
 class WebStateDelegateBrowserAgentTest : public PlatformTest {
  public:
-  WebStateDelegateBrowserAgentTest() {
+  WebStateDelegateBrowserAgentTest()
+      : WebStateDelegateBrowserAgentTest(base::test::ScopedFeatureList()) {}
+  ~WebStateDelegateBrowserAgentTest() override = default;
+
+ protected:
+  // Initializes `feature_list_` before `task_environment_` is constructed.
+  explicit WebStateDelegateBrowserAgentTest(
+      base::test::ScopedFeatureList feature_list)
+      : feature_list_(std::move(feature_list)) {
     // Ensure RequestToLaunchApp() treats the application as active on device
     // bots.
     application_state_swizzler_ = std::make_unique<ScopedBlockSwizzler>(
@@ -169,7 +180,6 @@ class WebStateDelegateBrowserAgentTest : public PlatformTest {
     app_launcher_presentation_provider_ =
         [[WebStateDelegateTestAppLauncherPresentationProvider alloc] init];
   }
-  ~WebStateDelegateBrowserAgentTest() override = default;
 
   web::WebStateDelegate* delegate() {
     return WebStateDelegateBrowserAgent::FromBrowser(browser_.get());
@@ -185,6 +195,7 @@ class WebStateDelegateBrowserAgentTest : public PlatformTest {
     std::unique_ptr<web::WebState> web_state =
         web::WebState::Create(create_params);
     OverlayRequestQueue::CreateForWebState(web_state.get());
+    InfoBarManagerImpl::CreateForWebState(web_state.get());
     BlockedPopupTabHelper::CreateForWebState(web_state.get());
     SnapshotTabHelper::CreateForWebState(web_state.get());
     SnapshotSourceTabHelper::CreateForWebState(web_state.get());
@@ -202,9 +213,12 @@ class WebStateDelegateBrowserAgentTest : public PlatformTest {
   web::FakeWebState* InsertFakeWebState(const GURL& url) {
     auto web_state = std::make_unique<web::FakeWebState>();
     web_state->SetBrowserState(profile_.get());
+    web_state->SetNavigationManager(
+        std::make_unique<web::FakeNavigationManager>());
     web_state->SetCurrentURL(url);
     web_state->WasShown();
     OverlayRequestQueue::CreateForWebState(web_state.get());
+    InfoBarManagerImpl::CreateForWebState(web_state.get());
     PermissionsTabHelper::CreateForWebState(web_state.get());
     web::FakeWebState* raw_web_state = web_state.get();
     browser_->GetWebStateList()->InsertWebState(
@@ -246,6 +260,9 @@ class WebStateDelegateBrowserAgentTest : public PlatformTest {
   }
 
  protected:
+  // Declared before `task_environment_` so feature overrides are initialized
+  // before it starts and outlive its destruction.
+  base::test::ScopedFeatureList feature_list_;
   web::WebTaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
@@ -723,6 +740,70 @@ TEST_F(WebStateDelegateBrowserAgentTest,
       web_state, OverlayModality::kWebContentArea);
   EXPECT_EQ(0U, queue->size());
 }
+
+// Fixture for testing `HandlePermissionsDecisionRequest` denied-permission
+// recording with `kBlockedPermissionsBadge` parameterized before
+// `WebTaskEnvironment` starts.
+class WebStateDelegateBlockedPermissionsBadgeTest
+    : public WebStateDelegateBrowserAgentTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  WebStateDelegateBlockedPermissionsBadgeTest()
+      : WebStateDelegateBrowserAgentTest(
+            GetParam()
+                ? base::test::ScopedFeatureList(
+                      {kDomainLevelSitePermissions, kBlockedPermissionsBadge})
+                : base::test::ScopedFeatureList({kDomainLevelSitePermissions},
+                                                {kBlockedPermissionsBadge})) {}
+};
+
+// Tests that `HandlePermissionsDecisionRequest` records only permissions with
+// an explicit per-site `CONTENT_SETTING_BLOCK` exception (excluding allowed
+// permissions in a mixed request and wildcard global-default blocks) when
+// `kBlockedPermissionsBadge` is enabled, and records nothing when disabled.
+TEST_P(WebStateDelegateBlockedPermissionsBadgeTest,
+       RecordsOnlyExplicitBlocksWhenEnabled) {
+  const GURL url(kURL1);
+  web::FakeWebState* web_state = InsertFakeWebState(url);
+
+  scoped_refptr<HostContentSettingsMap> settings_map =
+      ios::HostContentSettingsMapFactory::GetForProfile(profile_.get());
+  settings_map->SetContentSettingDefaultScope(
+      url, url, ContentSettingsType::MEDIASTREAM_CAMERA, CONTENT_SETTING_ALLOW);
+  settings_map->SetContentSettingDefaultScope(
+      url, url, ContentSettingsType::MEDIASTREAM_MIC, CONTENT_SETTING_BLOCK);
+
+  const url::Origin origin = url::Origin::Create(url);
+  base::test::TestFuture<web::PermissionDecision> mixed_future;
+  delegate()->HandlePermissionsDecisionRequest(
+      web_state, @[ @(web::PermissionCamera), @(web::PermissionMicrophone) ],
+      origin, base::CallbackToBlock(mixed_future.GetCallback()));
+  EXPECT_EQ(web::PermissionDecisionDeny, mixed_future.Get());
+
+  PermissionsTabHelper* tab_helper =
+      PermissionsTabHelper::FromWebState(web_state);
+  const std::set<web::Permission> expected_denied =
+      GetParam() ? std::set<web::Permission>{web::PermissionMicrophone}
+                 : std::set<web::Permission>{};
+  EXPECT_EQ(expected_denied, tab_helper->denied_permissions());
+
+  // A wildcard global-default block denies the request without recording it.
+  settings_map->SetContentSettingDefaultScope(
+      url, url, ContentSettingsType::MEDIASTREAM_CAMERA,
+      CONTENT_SETTING_DEFAULT);
+  settings_map->SetDefaultContentSetting(
+      ContentSettingsType::MEDIASTREAM_CAMERA, CONTENT_SETTING_BLOCK);
+  base::test::TestFuture<web::PermissionDecision> default_block_future;
+  delegate()->HandlePermissionsDecisionRequest(
+      web_state, @[ @(web::PermissionCamera) ], origin,
+      base::CallbackToBlock(default_block_future.GetCallback()));
+  EXPECT_EQ(web::PermissionDecisionDeny, default_block_future.Get());
+  EXPECT_EQ(expected_denied, tab_helper->denied_permissions());
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         WebStateDelegateBlockedPermissionsBadgeTest,
+                         testing::Bool());
 
 // Tests that HandlePermissionsDecisionRequest falls back to presenting a dialog
 // when one requested permission is ALLOW but another is unconfigured (ASK).
@@ -1273,9 +1354,6 @@ TEST_F(WebStateDelegateBrowserAgentTest,
                                });
   base::HistogramTester histogram_tester;
   web::FakeWebState* web_state = InsertFakeWebState(GURL(kURL1));
-  web_state->SetNavigationManager(
-      std::make_unique<web::FakeNavigationManager>());
-  InfoBarManagerImpl::CreateForWebState(web_state);
   InfobarOverlayRequestInserter::CreateForWebState(
       web_state, &DefaultInfobarOverlayRequestFactory);
   InfobarOverlayTabHelper::CreateForWebState(web_state);

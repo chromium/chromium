@@ -451,6 +451,10 @@ void WebStateDelegateBrowserAgent::HandlePermissionsDecisionRequest(
         handler(web::PermissionDecisionDeny);
         return;
       }
+      if (*decision == web::PermissionDecisionDeny) {
+        RecordExplicitlyBlockedPermissions(*source, settings_map.get(), url,
+                                           permissions);
+      }
       RecordPermissionRequestResolution(
           permissions,
           *decision == web::PermissionDecisionGrant

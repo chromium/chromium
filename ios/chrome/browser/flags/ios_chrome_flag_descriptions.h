@@ -419,6 +419,13 @@ inline constexpr char kBestOfAppFREDescription[] =
     "When enabled, displays some views during the FRE highlighting the best "
     "features in the app.";
 
+inline constexpr char kBlockedPermissionsBadgeName[] =
+    "Blocked Permissions Badge";
+inline constexpr char kBlockedPermissionsBadgeDescription[] =
+    "Shows a blocked microphone or camera badge in the address bar when a "
+    "site's permission request is denied (requires Domain Level Site "
+    "Permissions).";
+
 inline constexpr char kBreakpadNoDelayInitialUploadName[] =
     "Remove delay on initial crash upload";
 inline constexpr char kBreakpadNoDelayInitialUploadDescription[] =

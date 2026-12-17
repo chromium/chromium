@@ -3110,6 +3110,10 @@ constexpr auto kFeatureEntries = std::to_array<flags_ui::FeatureEntry>({
      flags_ui::kOsIos,
      FEATURE_VALUE_TYPE(
          autofill::features::kAutofillEnablePrioritizeCvcSaveOverVcn)},
+    {"blocked-permissions-badge",
+     flag_descriptions::kBlockedPermissionsBadgeName,
+     flag_descriptions::kBlockedPermissionsBadgeDescription, flags_ui::kOsIos,
+     FEATURE_VALUE_TYPE(kBlockedPermissionsBadge)},
 });
 
 bool SkipConditionalFeatureEntry(const flags_ui::FeatureEntry& entry) {

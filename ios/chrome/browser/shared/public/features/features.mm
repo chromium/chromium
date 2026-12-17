@@ -979,6 +979,13 @@ bool IsDomainLevelSitePermissionsEnabled() {
   return base::FeatureList::IsEnabled(kDomainLevelSitePermissions);
 }
 
+BASE_FEATURE(kBlockedPermissionsBadge, base::FEATURE_DISABLED_BY_DEFAULT);
+
+bool IsBlockedPermissionsBadgeEnabled() {
+  return IsDomainLevelSitePermissionsEnabled() &&
+         base::FeatureList::IsEnabled(kBlockedPermissionsBadge);
+}
+
 BASE_FEATURE(kAimHistoryThreadsManagement, base::FEATURE_DISABLED_BY_DEFAULT);
 
 bool IsAimHistoryThreadsManagementEnabled() {

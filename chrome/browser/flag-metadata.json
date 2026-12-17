@@ -1557,6 +1557,11 @@
     "expiry_milestone": 180
   },
   {
+    "name": "blocked-permissions-badge",
+    "owners": [ "scottyoder@google.com", "bling-pandamonium@google.com" ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "blocking-focus-without-user-activation",
     "owners": [ "ffiori@microsoft.com" ],
     "expiry_milestone": 170

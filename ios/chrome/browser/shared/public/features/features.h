@@ -782,6 +782,14 @@ BASE_DECLARE_FEATURE(kDomainLevelSitePermissions);
 // Returns true if DomainLevelSitePermissions is enabled.
 bool IsDomainLevelSitePermissionsEnabled();
 
+// Feature to show a blocked microphone or camera badge in the omnibox when a
+// site's permission request is denied.
+BASE_DECLARE_FEATURE(kBlockedPermissionsBadge);
+
+// Returns true if both `kDomainLevelSitePermissions` and
+// `kBlockedPermissionsBadge` are enabled.
+bool IsBlockedPermissionsBadgeEnabled();
+
 // Enables the AimHistoryThreadsManagement feature.
 BASE_DECLARE_FEATURE(kAimHistoryThreadsManagement);
 

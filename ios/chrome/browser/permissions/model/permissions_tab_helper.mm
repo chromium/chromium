@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/permissions/model/permissions_tab_helper.h"
 
+#import "base/check.h"
+#import "base/not_fatal_until.h"
 #import "base/task/sequenced_task_runner.h"
 #import "base/timer/timer.h"
 #import "components/content_settings/core/common/content_settings.h"
@@ -20,8 +22,22 @@
 #import "ios/chrome/browser/overlays/model/public/web_content_area/permissions_dialog_overlay.h"
 #import "ios/chrome/browser/permissions/model/permissions_infobar_delegate.h"
 #import "ios/chrome/browser/permissions/model/permissions_metrics.h"
+#import "ios/chrome/browser/permissions/model/permissions_origin_util.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/web/public/navigation/navigation_context.h"
+
+namespace {
+
+// Returns true if `setting` and `setting_info` represent an explicit,
+// non-wildcard per-site block.
+bool IsExplicitBlock(ContentSetting setting,
+                     const content_settings::SettingInfo& setting_info) {
+  return setting == CONTENT_SETTING_BLOCK &&
+         !setting_info.primary_pattern.MatchesAllHosts();
+}
+
+}  // namespace
 
 ContentSettingsType ContentSettingsTypeForPermission(
     web::Permission permission) {
@@ -33,27 +49,62 @@ ContentSettingsType ContentSettingsTypeForPermission(
   }
 }
 
+bool IsPermissionExplicitlyBlocked(HostContentSettingsMap* settings_map,
+                                   const GURL& url,
+                                   web::Permission permission) {
+  if (!settings_map || !url.is_valid()) {
+    return false;
+  }
+  content_settings::SettingInfo setting_info;
+  ContentSetting setting = settings_map->GetContentSetting(
+      url, url, ContentSettingsTypeForPermission(permission), &setting_info);
+  return IsExplicitBlock(setting, setting_info);
+}
+
+void RecordExplicitlyBlockedPermissions(web::WebState& web_state,
+                                        HostContentSettingsMap* settings_map,
+                                        const GURL& url,
+                                        NSArray<NSNumber*>* permissions) {
+  if (!IsBlockedPermissionsBadgeEnabled() || !settings_map || !url.is_valid()) {
+    return;
+  }
+  PermissionsTabHelper* tab_helper =
+      PermissionsTabHelper::FromWebState(&web_state);
+  if (!tab_helper) {
+    return;
+  }
+  std::set<web::Permission> blocked_permissions;
+  for (NSNumber* permission_number in permissions) {
+    auto permission =
+        static_cast<web::Permission>(permission_number.unsignedIntegerValue);
+    if (IsPermissionExplicitlyBlocked(settings_map, url, permission)) {
+      blocked_permissions.insert(permission);
+    }
+  }
+  tab_helper->RecordDeniedPermissions(blocked_permissions);
+}
+
 namespace {
 
 constexpr base::TimeDelta kTimeout = base::Milliseconds(250);
 
+// Returns the `HostContentSettingsMap` for `web_state`, or nullptr if
+// unavailable.
+scoped_refptr<HostContentSettingsMap> GetHostContentSettingsMap(
+    web::WebState& web_state) {
+  ProfileIOS* profile =
+      ProfileIOS::FromBrowserState(web_state.GetBrowserState());
+  return profile ? ios::HostContentSettingsMapFactory::GetForProfile(profile)
+                 : nullptr;
+}
+
 // Commits the user's sticky permission decision to HostContentSettingsMap.
 void CommitPermissionDecisionToHostContentSettingsMap(
-    web::WebState* web_state,
+    HostContentSettingsMap* settings_map,
     const GURL& url,
     NSArray<NSNumber*>* permissions,
     PermissionDialogDecision decision) {
-  if (!web_state || !url.is_valid()) {
-    return;
-  }
-  ProfileIOS* profile =
-      ProfileIOS::FromBrowserState(web_state->GetBrowserState());
-  if (!profile) {
-    return;
-  }
-  scoped_refptr<HostContentSettingsMap> settings_map =
-      ios::HostContentSettingsMapFactory::GetForProfile(profile);
-  if (!settings_map) {
+  if (!settings_map || !url.is_valid()) {
     return;
   }
 
@@ -107,9 +158,19 @@ void HandlePermissionDialogResponse(
         break;
     }
     if (IsDomainLevelSitePermissionsEnabled() && weak_web_state) {
+      scoped_refptr<HostContentSettingsMap> settings_map =
+          GetHostContentSettingsMap(*weak_web_state);
       CommitPermissionDecisionToHostContentSettingsMap(
-          weak_web_state.get(), requesting_url, permissions,
+          settings_map.get(), requesting_url, permissions,
           dialog_response->decision());
+      if (IsBlockedPermissionsBadgeEnabled() &&
+          dialog_response->decision() == PermissionDialogDecision::kDontAllow &&
+          requesting_url.is_valid() &&
+          IsSameOriginOrSameURL(weak_web_state->GetLastCommittedURL(),
+                                requesting_url)) {
+        RecordExplicitlyBlockedPermissions(*weak_web_state, settings_map.get(),
+                                           requesting_url, permissions);
+      }
     }
     decision = dialog_response->capture_allow() ? web::PermissionDecisionGrant
                                                 : web::PermissionDecisionDeny;
@@ -131,6 +192,12 @@ void HandlePermissionDialogResponse(
 
 }  // namespace
 
+void PermissionsTabHelper::Observer::DeniedPermissionsDidChange(
+    PermissionsTabHelper* tab_helper) {}
+
+void PermissionsTabHelper::Observer::PermissionsTabHelperDestroyed(
+    PermissionsTabHelper* tab_helper) {}
+
 PermissionsTabHelper::PermissionsTabHelper(web::WebState* web_state)
     : web_state_(web_state) {
   DCHECK(web_state);
@@ -141,7 +208,43 @@ PermissionsTabHelper::PermissionsTabHelper(web::WebState* web_state)
   web_state_->AddObserver(this);
 }
 
-PermissionsTabHelper::~PermissionsTabHelper() {}
+PermissionsTabHelper::~PermissionsTabHelper() {
+  for (Observer& observer : observers_) {
+    observer.PermissionsTabHelperDestroyed(this);
+  }
+}
+
+void PermissionsTabHelper::AddObserver(Observer* observer) {
+  observers_.AddObserver(observer);
+}
+
+void PermissionsTabHelper::RemoveObserver(Observer* observer) {
+  observers_.RemoveObserver(observer);
+}
+
+void PermissionsTabHelper::RecordDeniedPermissions(
+    const std::set<web::Permission>& permissions) {
+  CHECK(IsBlockedPermissionsBadgeEnabled(), base::NotFatalUntil::M165);
+  if (!IsBlockedPermissionsBadgeEnabled() || !web_state_ ||
+      web_state_->IsBeingDestroyed() || permissions.empty()) {
+    return;
+  }
+  EnsureObservingContentSettings();
+  bool changed = false;
+  for (web::Permission permission : permissions) {
+    // Do not filter on `GetStateForPermission`: revoking an active or muted
+    // permission via `WKWebView` completes asynchronously, so the state has not
+    // necessarily transitioned to `PermissionStateNotAccessible` yet.
+    changed |= denied_permissions_.insert(permission).second;
+  }
+  if (!changed) {
+    return;
+  }
+  if (!infobar_) {
+    AddInfoBar(@[], /*skip_banner=*/true);
+  }
+  NotifyDeniedPermissionsChanged();
+}
 
 void PermissionsTabHelper::
     PresentPermissionsDecisionDialogWithCompletionHandler(
@@ -161,31 +264,28 @@ void PermissionsTabHelper::
       ->AddRequest(std::move(request));
 }
 
+void PermissionsTabHelper::DidFinishNavigation(
+    web::WebState* web_state,
+    web::NavigationContext* navigation_context) {
+  CHECK_EQ(web_state_, web_state);
+  if (!navigation_context->HasCommitted() ||
+      navigation_context->IsSameDocument() || denied_permissions_.empty()) {
+    return;
+  }
+  denied_permissions_.clear();
+  UpdateOrRemoveInfoBar();
+  NotifyDeniedPermissionsChanged();
+}
+
 void PermissionsTabHelper::PermissionStateChanged(web::WebState* web_state,
                                                   web::Permission permission) {
   DCHECK_EQ(web_state_, web_state);
   web::PermissionState new_state =
       web_state_->GetStateForPermission(permission);
-  // Removes infobar if no permission is accessible.
+  // Removes infobar if no permission is accessible or denied.
   if (new_state == web::PermissionStateNotAccessible) {
     permissions_to_state_[@(permission)] = @(new_state);
-    BOOL shouldRemoveInfobar = YES;
-    for (NSNumber* permission_number in permissions_to_state_) {
-      if (permissions_to_state_[permission_number].unsignedIntegerValue >
-          web::PermissionStateNotAccessible) {
-        shouldRemoveInfobar = NO;
-        break;
-      }
-    }
-    if (infobar_ != nullptr) {
-      if (shouldRemoveInfobar) {
-        infobars::InfoBarManager* infobar_manager =
-            InfoBarManagerImpl::FromWebState(web_state_);
-        infobar_manager->RemoveInfoBar(infobar_);
-      } else {
-        UpdateIsInfoBarAccepted();
-      }
-    }
+    UpdateOrRemoveInfoBar();
     return;
   }
   EnsureObservingContentSettings();
@@ -203,8 +303,12 @@ void PermissionsTabHelper::PermissionStateChanged(web::WebState* web_state,
     [recently_accessible_permissions_ addObject:@(permission)];
   }
   permissions_to_state_[@(permission)] = @(new_state);
+  const bool removed_denied = denied_permissions_.erase(permission) > 0;
   if (infobar_ != nullptr) {
     UpdateIsInfoBarAccepted();
+  }
+  if (removed_denied) {
+    NotifyDeniedPermissionsChanged();
   }
 }
 
@@ -224,6 +328,10 @@ void PermissionsTabHelper::OnInfoBarRemoved(infobars::InfoBar* infobar,
   if (infobar == infobar_) {
     infobar_manager_scoped_observation_.Reset();
     infobar_ = nullptr;
+    if (!denied_permissions_.empty()) {
+      denied_permissions_.clear();
+      NotifyDeniedPermissionsChanged();
+    }
   }
 }
 
@@ -231,6 +339,7 @@ void PermissionsTabHelper::OnManagerWillBeDestroyed(
     infobars::InfoBarManager* manager) {
   DCHECK(infobar_manager_scoped_observation_.IsObservingSource(manager));
   infobar_manager_scoped_observation_.Reset();
+  infobar_ = nullptr;
 }
 
 void PermissionsTabHelper::OnContentSettingChanged(
@@ -254,12 +363,15 @@ void PermissionsTabHelper::OnContentSettingChanged(
       web::PermissionCamera,
       web::PermissionMicrophone,
   };
+  bool denied_changed = false;
   for (web::Permission permission : kPermissions) {
     ContentSettingsType type = ContentSettingsTypeForPermission(permission);
     if (!content_type_set.Contains(type)) {
       continue;
     }
-    ContentSetting setting = settings_map->GetContentSetting(url, url, type);
+    content_settings::SettingInfo setting_info;
+    ContentSetting setting =
+        settings_map->GetContentSetting(url, url, type, &setting_info);
     if (setting != CONTENT_SETTING_ALLOW) {
       // Setting `PermissionStateNotAccessible` maps to
       // `WKMediaCaptureStateNone` on `WKWebView`, which calls
@@ -269,29 +381,26 @@ void PermissionsTabHelper::OnContentSettingChanged(
       web_state_->SetStateForPermission(web::PermissionStateNotAccessible,
                                         permission);
     }
+    if (!IsExplicitBlock(setting, setting_info)) {
+      denied_changed |= denied_permissions_.erase(permission) > 0;
+    }
+  }
+  if (denied_changed) {
+    UpdateOrRemoveInfoBar();
+    NotifyDeniedPermissionsChanged();
   }
 }
 
 void PermissionsTabHelper::ShowInfoBar() {
-  infobars::InfoBarManager* infobar_manager =
-      InfoBarManagerImpl::FromWebState(web_state_);
-  if (!infobar_manager_scoped_observation_.IsObservingSource(infobar_manager)) {
-    infobar_manager_scoped_observation_.Observe(infobar_manager);
-  }
-
-  std::unique_ptr<PermissionsInfobarDelegate> delegate(
-      std::make_unique<PermissionsInfobarDelegate>(
-          recently_accessible_permissions_, web_state_));
-
   BOOL first_activation = infobar_ == nullptr;
-  std::unique_ptr<infobars::InfoBar> infobar = std::make_unique<InfoBarIOS>(
-      InfobarType::kInfobarTypePermissions, std::move(delegate));
-  infobar_ = infobar_manager->AddInfoBar(std::move(infobar), true);
-
-  UpdateIsInfoBarAccepted();
-  // Infobar replacement does not display the banner a second time, hence here
-  // we use overlay inserter to manually show it again.
-  if (!first_activation) {
+  AddInfoBar(recently_accessible_permissions_, /*skip_banner=*/false);
+  if (!infobar_) {
+    return;
+  }
+  // Infobar replacement does not display the banner a second time, so use the
+  // overlay inserter to show it again when present (non-standard-navigation
+  // `WebState`s omit `InfobarOverlayRequestInserter`).
+  if (!first_activation && banner_queue_ && inserter_) {
     size_t index = 0;
     bool request_found = GetInfobarOverlayRequestIndex(
         banner_queue_, static_cast<InfoBarIOS*>(infobar_), &index);
@@ -304,6 +413,52 @@ void PermissionsTabHelper::ShowInfoBar() {
     params.source = InfobarOverlayInsertionSource::kInfoBarDelegate;
     inserter_->InsertOverlayRequest(params);
   }
+}
+
+void PermissionsTabHelper::AddInfoBar(
+    NSArray<NSNumber*>* recently_accessible_permissions,
+    bool skip_banner) {
+  infobars::InfoBarManager* infobar_manager =
+      InfoBarManagerImpl::FromWebState(web_state_);
+  CHECK(infobar_manager);
+  if (!infobar_manager_scoped_observation_.IsObservingSource(infobar_manager)) {
+    infobar_manager_scoped_observation_.Observe(infobar_manager);
+  }
+
+  auto delegate = std::make_unique<PermissionsInfobarDelegate>(
+      recently_accessible_permissions, web_state_);
+  auto infobar = std::make_unique<InfoBarIOS>(
+      InfobarType::kInfobarTypePermissions, std::move(delegate), skip_banner);
+  infobar_ = infobar_manager->AddInfoBar(std::move(infobar), true);
+
+  UpdateIsInfoBarAccepted();
+}
+
+bool PermissionsTabHelper::HasAccessibleOrDeniedPermissions() const {
+  if (!denied_permissions_.empty()) {
+    return true;
+  }
+  for (NSNumber* permission_number in permissions_to_state_) {
+    if (permissions_to_state_[permission_number].unsignedIntegerValue >
+        web::PermissionStateNotAccessible) {
+      return true;
+    }
+  }
+  return false;
+}
+
+void PermissionsTabHelper::UpdateOrRemoveInfoBar() {
+  if (!infobar_) {
+    return;
+  }
+  if (HasAccessibleOrDeniedPermissions()) {
+    UpdateIsInfoBarAccepted();
+    return;
+  }
+  infobars::InfoBarManager* infobar_manager =
+      InfoBarManagerImpl::FromWebState(web_state_);
+  CHECK(infobar_manager);
+  infobar_manager->RemoveInfoBar(infobar_);
 }
 
 void PermissionsTabHelper::UpdateIsInfoBarAccepted() {
@@ -321,19 +476,25 @@ void PermissionsTabHelper::UpdateIsInfoBarAccepted() {
   static_cast<InfoBarIOS*>(infobar_)->set_accepted(accepted);
 }
 
+void PermissionsTabHelper::NotifyDeniedPermissionsChanged() {
+  if (!web_state_ || web_state_->IsBeingDestroyed()) {
+    // `InfoBarManagerImpl` is attached before this helper and removes infobars
+    // while `IsBeingDestroyed()` is true, before `WebStateDestroyed` clears
+    // `web_state_`. Skip spurious change events right before destruction.
+    return;
+  }
+  for (Observer& observer : observers_) {
+    observer.DeniedPermissionsDidChange(this);
+  }
+}
+
 void PermissionsTabHelper::EnsureObservingContentSettings() {
   if (!web_state_ || content_settings_scoped_observation_.IsObserving() ||
       !IsDomainLevelSitePermissionsEnabled()) {
     return;
   }
-  ProfileIOS* profile =
-      ProfileIOS::FromBrowserState(web_state_->GetBrowserState());
-  if (!profile) {
-    return;
-  }
-  scoped_refptr<HostContentSettingsMap> settings_map =
-      ios::HostContentSettingsMapFactory::GetForProfile(profile);
-  if (settings_map) {
+  if (scoped_refptr<HostContentSettingsMap> settings_map =
+          GetHostContentSettingsMap(*web_state_)) {
     content_settings_scoped_observation_.Observe(settings_map.get());
   }
 }

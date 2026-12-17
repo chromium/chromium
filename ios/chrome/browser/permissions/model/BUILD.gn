@@ -62,6 +62,7 @@ source_set("tab_helper") {
   ]
   deps = [
     ":infobar_delegate",
+    ":origin_util",
     "//components/content_settings/core/browser",
     "//components/content_settings/core/common",
     "//components/infobars/core",
