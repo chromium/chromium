@@ -12474,6 +12474,21 @@
             ]
         }
     ],
+    "IOSPasskeyOnDeviceEncryptionStateTracker": [
+        {
+            "platforms": [
+                "ios"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "IOSPasskeyOnDeviceEncryptionStateTracker"
+                    ]
+                }
+            ]
+        }
+    ],
     "IOSPasswordAutofillAutoSubmission": [
         {
             "platforms": [
