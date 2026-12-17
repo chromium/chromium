@@ -43,7 +43,6 @@ import org.chromium.base.Callback;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.SysUtils;
 import org.chromium.base.TimeUtils.UptimeMillisTimer;
-import org.chromium.base.Token;
 import org.chromium.base.TraceEvent;
 import org.chromium.base.ValueChangedCallback;
 import org.chromium.base.metrics.RecordHistogram;
@@ -435,7 +434,7 @@ public class TabSwitcherPaneCoordinator implements BackPressHandler {
                                 }
 
                                 @Override
-                                public int getIndexFromTabGroupId(Token tabGroupId) {
+                                public int getIndexFromTabGroupId(TabGroupId tabGroupId) {
                                     return TabSwitcherPaneCoordinator.this.getIndexFromTabGroupId(
                                             tabGroupId);
                                 }
@@ -972,7 +971,7 @@ public class TabSwitcherPaneCoordinator implements BackPressHandler {
      *
      * @param tabGroupId The tab group ID of the group.
      */
-    public void requestOpenTabGroupDialog(Token tabGroupId) {
+    public void requestOpenTabGroupDialog(TabGroupId tabGroupId) {
         mMediator.openTabGroupDialog(tabGroupId, /* shouldScroll= */ true);
     }
 
@@ -1087,13 +1086,13 @@ public class TabSwitcherPaneCoordinator implements BackPressHandler {
     }
 
     @VisibleForTesting
-    @Nullable View getTabGridDialogAnimationSourceView(Token tabGroupId) {
+    @Nullable View getTabGridDialogAnimationSourceView(TabGroupId tabGroupId) {
         // Returning null causes the animation to be a fade.
         // Do so if we are animating to show or hide the HubLayout or this is a low end device.
         if (mIsAnimatingSupplier.get() || SysUtils.isLowEndDevice()) return null;
 
         TabListCoordinator coordinator = mTabListCoordinator;
-        int index = coordinator.getIndexFromTabGroupId(tabGroupId);
+        int index = coordinator.getIndexFromTabGroupId(tabGroupId.getToken());
         if (index == TabModel.INVALID_TAB_INDEX) return null;
 
         ViewHolder sourceViewHolder =
@@ -1187,18 +1186,18 @@ public class TabSwitcherPaneCoordinator implements BackPressHandler {
      * at that index is not a tab group.
      *
      * @param viewIndex The view index in the recycler view.
-     * @return The {@link Token} tab group ID or null.
+     * @return The {@link TabGroupId}, or null.
      */
-    @Nullable Token getTabGroupIdForIndex(int viewIndex) {
-        return mTabListCoordinator.getTabGroupIdForIndex(viewIndex);
+    @Nullable TabGroupId getTabGroupIdForIndex(int viewIndex) {
+        return TabGroupId.fromOptionalToken(mTabListCoordinator.getTabGroupIdForIndex(viewIndex));
     }
 
     private int getIndexFromTabId(@TabId int tabId) {
         return mTabListCoordinator.getIndexFromTabId(tabId);
     }
 
-    private int getIndexFromTabGroupId(Token tabGroupId) {
-        return mTabListCoordinator.getIndexFromTabGroupId(tabGroupId);
+    private int getIndexFromTabGroupId(TabGroupId tabGroupId) {
+        return mTabListCoordinator.getIndexFromTabGroupId(tabGroupId.getToken());
     }
 
     private void updateBottomPadding() {

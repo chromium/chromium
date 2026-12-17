@@ -83,9 +83,7 @@ class VerticalTabGroupSpineDecoration extends RecyclerView.ItemDecoration {
                     if (payload == PayloadType.COLOR) {
                         mInvalidationTrigger.run();
                     } else if (payload == PayloadType.COLLAPSED) {
-                        onGroupCollapsedChanged(
-                                TabGroupId.fromRawToken(groupItem.getTabGroupId()),
-                                groupItem.isCollapsed());
+                        onGroupCollapsedChanged(groupItem.getTabGroupId(), groupItem.isCollapsed());
                     }
                 }
             };

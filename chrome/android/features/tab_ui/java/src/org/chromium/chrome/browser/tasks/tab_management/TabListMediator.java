@@ -3057,7 +3057,9 @@ public class TabListMediator implements TabListNotificationHandler {
             } else if (item instanceof TabGroupItem groupItem) {
                 // The observer manager returns a copy since removeObserversForTab() mutates the
                 // observed set.
-                for (Tab tab : mObserverManager.getObservedTabsInGroup(groupItem.getTabGroupId())) {
+                for (Tab tab :
+                        mObserverManager.getObservedTabsInGroup(
+                                groupItem.getTabGroupId().getToken())) {
                     removeObserversForTab(tab);
                 }
             } else {
@@ -3078,14 +3080,13 @@ public class TabListMediator implements TabListNotificationHandler {
         if (!mTrackingTabs) return;
 
         if (item instanceof TabGroupItem groupItem) {
-            Token tabGroupId = groupItem.getTabGroupId();
+            TabGroupId groupId = groupItem.getTabGroupId();
+            Token tabGroupId = groupId.getToken();
             switch (payload) {
                 case PayloadType.TITLE -> updateTabGroupTitle(tabGroupId);
-                case PayloadType.COLOR -> {
-                    TabGroupId groupId = TabGroupId.fromRawToken(tabGroupId);
-                    mTabListLayoutDelegate.didChangeTabGroupColor(
-                            groupId, getTabGroupColor(groupId));
-                }
+                case PayloadType.COLOR ->
+                        mTabListLayoutDelegate.didChangeTabGroupColor(
+                                groupId, getTabGroupColor(groupId));
                 case PayloadType.COLLAPSED ->
                         updateTabGroupCollapsed(tabGroupId, groupItem.isCollapsed());
                 case PayloadType.TAB_GROUP_ORDER -> updateTabGroupThumbnail(tabGroupId);
@@ -3164,8 +3165,8 @@ public class TabListMediator implements TabListNotificationHandler {
             addObserversForTab(tab);
             return true;
         } else if (item instanceof TabGroupItem groupItem) {
-            Token tabGroupId = groupItem.getTabGroupId();
-            List<Tab> groupTabs = getTabsInGroup(TabGroupId.fromRawToken(tabGroupId));
+            TabGroupId tabGroupId = groupItem.getTabGroupId();
+            List<Tab> groupTabs = getTabsInGroup(tabGroupId);
             if (groupTabs.isEmpty()) return false;
             Tab firstTab = groupTabs.get(0);
             boolean isCollapsed = groupItem.isCollapsed();
@@ -3173,7 +3174,7 @@ public class TabListMediator implements TabListNotificationHandler {
                 mModelList.get(cardIndex).model.set(TabProperties.IS_COLLAPSED, isCollapsed);
                 updateTabInPlace(cardIndex, firstTab, quickMode);
             } else {
-                addTabInfoToModelForGroup(firstTab, tabGroupId, cardIndex, isCollapsed);
+                addTabInfoToModelForGroup(firstTab, tabGroupId.getToken(), cardIndex, isCollapsed);
             }
             // Observe member tabs only when the group card stands in for them (GROUPED). NESTED
             // group headers don't show member tab state.
@@ -3808,11 +3809,11 @@ public class TabListMediator implements TabListNotificationHandler {
     private void updateTabGroupMembership(TabGroupItem groupItem) {
         int index = mModelList.indexFromItem(groupItem);
         if (index == TabModel.INVALID_TAB_INDEX) return;
-        Token tabGroupId = groupItem.getTabGroupId();
-        List<Tab> groupTabs = getTabsInGroup(TabGroupId.fromRawToken(tabGroupId));
+        TabGroupId tabGroupId = groupItem.getTabGroupId();
+        List<Tab> groupTabs = getTabsInGroup(tabGroupId);
         // The observer manager returns a copy since removeObserversForTab() mutates the observed
         // set.
-        for (Tab tab : mObserverManager.getObservedTabsInGroup(tabGroupId)) {
+        for (Tab tab : mObserverManager.getObservedTabsInGroup(tabGroupId.getToken())) {
             if (!groupTabs.contains(tab)) removeObserversForTab(tab);
         }
         addOrUpdateCardForItem(groupItem, index, /* updateInPlace= */ true, /* quickMode= */ false);

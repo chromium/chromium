@@ -49,7 +49,6 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
-import org.chromium.base.Token;
 import org.chromium.base.supplier.LazyOneshotSupplier;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
@@ -88,7 +87,7 @@ public class TabSwitcherPaneMediatorUnitTest {
     private static final int UNGROUPED_TAB_ID = 1;
     private static final int GROUPED_TAB_1_ID = 2;
     private static final int GROUPED_TAB_2_ID = 3;
-    private static final Token GROUP_ID = new Token(1L, 2L);
+    private static final TabGroupId GROUP_ID = TabGroupId.generateNew();
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -159,12 +158,11 @@ public class TabSwitcherPaneMediatorUnitTest {
         mUngroupedTab = mTabModel.getTabAt(0);
         mGroupedTab1 = mTabModel.getTabAt(1);
         mGroupedTab2 = mTabModel.getTabAt(2);
-        mGroupedTab1.setTabGroupId(TabGroupId.fromRawToken(GROUP_ID));
-        mGroupedTab2.setTabGroupId(TabGroupId.fromRawToken(GROUP_ID));
+        mGroupedTab1.setTabGroupId(GROUP_ID);
+        mGroupedTab2.setTabGroupId(GROUP_ID);
         mTabList = List.of(mUngroupedTab, mGroupedTab1);
         when(mTabModel.getRepresentativeTabList()).thenReturn(mTabList);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromRawToken(GROUP_ID)))
-                .thenReturn(List.of(mGroupedTab1, mGroupedTab2));
+        when(mTabModel.getTabsInGroup(GROUP_ID)).thenReturn(List.of(mGroupedTab1, mGroupedTab2));
         when(mTabIndexLookup.getIndexFromTabId(UNGROUPED_TAB_ID)).thenReturn(0);
         when(mTabIndexLookup.getIndexFromTabId(GROUPED_TAB_1_ID)).thenReturn(1);
         when(mTabIndexLookup.getIndexFromTabId(GROUPED_TAB_2_ID)).thenReturn(1);
@@ -384,7 +382,7 @@ public class TabSwitcherPaneMediatorUnitTest {
 
     @Test
     public void testOnTabGroupClicked() {
-        TabActionListener listener = mMediator.onTabGroupClicked(TabGroupId.fromRawToken(GROUP_ID));
+        TabActionListener listener = mMediator.onTabGroupClicked(GROUP_ID);
         assertNotNull(listener);
         listener.run(mCustomView, Tab.INVALID_TAB_ID, /* triggeringMotion= */ null);
 

@@ -59,7 +59,6 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.Callback;
-import org.chromium.base.Token;
 import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
@@ -843,10 +842,8 @@ public class TabSwitcherPaneCoordinatorUnitTest {
 
     @Test
     public void testGetTabGridDialogAnimationSourceView_UnknownGroup_ReturnsNull() {
-        Token unknownGroupId = new Token(123L, 456L);
-        doReturn(Collections.emptyList())
-                .when(mTabModel)
-                .getTabsInGroup(TabGroupId.fromOptionalToken(unknownGroupId));
+        TabGroupId unknownGroupId = TabGroupId.generateNew();
+        doReturn(Collections.emptyList()).when(mTabModel).getTabsInGroup(unknownGroupId);
 
         assertNull(mCoordinator.getTabGridDialogAnimationSourceView(unknownGroupId));
     }
@@ -857,7 +854,7 @@ public class TabSwitcherPaneCoordinatorUnitTest {
         TabGroupId tabGroupId = TabGroupId.generateNew();
         setUpTabInGroup(tabGroupId);
 
-        assertNull(mCoordinator.getTabGridDialogAnimationSourceView(tabGroupId.getToken()));
+        assertNull(mCoordinator.getTabGridDialogAnimationSourceView(tabGroupId));
     }
 
     @Test
@@ -872,7 +869,7 @@ public class TabSwitcherPaneCoordinatorUnitTest {
         recyclerView.measure(0, 0);
         recyclerView.layout(0, 0, 100, 1000);
         assertEquals(1, recyclerView.getChildCount());
-        assertNotNull(mCoordinator.getTabGridDialogAnimationSourceView(tabGroupId.getToken()));
+        assertNotNull(mCoordinator.getTabGridDialogAnimationSourceView(tabGroupId));
 
         mIsVisibleSupplier.set(false);
     }

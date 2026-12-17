@@ -61,7 +61,6 @@ import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.Callback;
-import org.chromium.base.Token;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
@@ -1010,14 +1009,13 @@ public class TabSearchOverlayCoordinatorUnitTest {
         showOverlay();
         verifySearchUiCoordinatorInitialized();
 
-        Token groupId = new Token(1, 2);
+        TabGroupId groupId = TabGroupId.generateNew();
         SavedTabGroup syncGroup = new SavedTabGroup();
         syncGroup.syncId = "sync_id_1";
-        syncGroup.localId = new LocalTabGroupId(TabGroupId.fromRawToken(groupId));
+        syncGroup.localId = new LocalTabGroupId(groupId);
 
         when(mTabGroupSyncService.getGroup("group_id_1")).thenReturn(syncGroup);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
-                .thenReturn(List.of(mTab));
+        when(mTabModel.getTabsInGroup(groupId)).thenReturn(List.of(mTab));
         when(mTabModel.indexOf(mTab)).thenReturn(2);
 
         Callback<String> callback = mBringTabGroupToFrontCallbackCaptor.getValue();
@@ -1040,20 +1038,19 @@ public class TabSearchOverlayCoordinatorUnitTest {
         showOverlay();
         verifySearchUiCoordinatorInitialized();
 
-        Token groupId = new Token(1, 2);
+        TabGroupId groupId = TabGroupId.generateNew();
         SavedTabGroup syncGroupBefore = new SavedTabGroup();
         syncGroupBefore.syncId = "sync_id_1";
         syncGroupBefore.localId = null;
 
         SavedTabGroup syncGroupAfter = new SavedTabGroup();
         syncGroupAfter.syncId = "sync_id_1";
-        syncGroupAfter.localId = new LocalTabGroupId(TabGroupId.fromRawToken(groupId));
+        syncGroupAfter.localId = new LocalTabGroupId(groupId);
 
         when(mTabGroupSyncService.getGroup("group_id_1"))
                 .thenReturn(syncGroupBefore)
                 .thenReturn(syncGroupAfter);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
-                .thenReturn(List.of(mTab));
+        when(mTabModel.getTabsInGroup(groupId)).thenReturn(List.of(mTab));
         when(mTabModel.indexOf(mTab)).thenReturn(2);
 
         Callback<String> callback = mBringTabGroupToFrontCallbackCaptor.getValue();

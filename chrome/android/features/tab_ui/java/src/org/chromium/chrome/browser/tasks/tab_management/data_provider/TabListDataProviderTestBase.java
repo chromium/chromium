@@ -19,7 +19,6 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.Token;
 import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
@@ -60,8 +59,8 @@ abstract class TabListDataProviderTestBase {
     static final @TabId int TAB2_ID = 2;
     static final @TabId int TAB3_ID = 3;
     static final @TabId int TAB4_ID = 4;
-    static final Token TAB_GROUP_ID = new Token(/* high= */ 1L, /* low= */ 2L);
-    static final Token TAB_GROUP_ID_2 = new Token(/* high= */ 3L, /* low= */ 4L);
+    static final TabGroupId TAB_GROUP_ID = TabGroupId.generateNew();
+    static final TabGroupId TAB_GROUP_ID_2 = TabGroupId.generateNew();
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -78,7 +77,7 @@ abstract class TabListDataProviderTestBase {
     final MockTab mTab4 = new MockTab(TAB4_ID, /* profile= */ null);
     final List<Tab> mModelTabs = new ArrayList<>();
     final List<Tab> mOtherModelTabs = new ArrayList<>();
-    final Map<Token, Boolean> mCollapsed = new HashMap<>();
+    final Map<TabGroupId, Boolean> mCollapsed = new HashMap<>();
     final Set<Integer> mMultiSelectedTabIds = new HashSet<>();
     final SettableNullableObservableSupplier<TabModel> mTabModelSupplier =
             ObservableSuppliers.createNullable();
@@ -129,8 +128,7 @@ abstract class TabListDataProviderTestBase {
                 .thenAnswer(
                         invocation -> {
                             TabGroupId tabGroupId = invocation.getArgument(0);
-                            return mCollapsed.getOrDefault(
-                                    TabGroupId.toOptionalToken(tabGroupId), true);
+                            return mCollapsed.getOrDefault(tabGroupId, true);
                         });
         when(model.containsTabGroup(any()))
                 .thenAnswer(
@@ -241,22 +239,22 @@ abstract class TabListDataProviderTestBase {
         mTabGroupObserver.didMoveWithinGroup(tab, curIndex, newIndex);
     }
 
-    void moveTabGroup(Token tabGroupId, int newIndex) {
+    void moveTabGroup(TabGroupId tabGroupId, int newIndex) {
         List<Tab> groupTabs = new ArrayList<>();
         for (Tab tab : mModelTabs) {
-            if (tabGroupId.equals(TabGroupId.toOptionalToken(tab.getTabGroupId()))) {
+            if (tabGroupId.equals(tab.getTabGroupId())) {
                 groupTabs.add(tab);
             }
         }
         int oldIndex = mModelTabs.indexOf(groupTabs.get(0));
         mModelTabs.removeAll(groupTabs);
         mModelTabs.addAll(newIndex, groupTabs);
-        mTabGroupObserver.onTabGroupMoved(TabGroupId.fromRawToken(tabGroupId), oldIndex, newIndex);
+        mTabGroupObserver.onTabGroupMoved(tabGroupId, oldIndex, newIndex);
     }
 
-    void mergeTabToGroup(Tab tab, Token groupId, int newIndex, boolean isDestinationTab) {
+    void mergeTabToGroup(Tab tab, TabGroupId groupId, int newIndex, boolean isDestinationTab) {
         int curIndex = mModelTabs.indexOf(tab);
-        tab.setTabGroupId(TabGroupId.fromRawToken(groupId));
+        tab.setTabGroupId(groupId);
         if (curIndex != newIndex) {
             mModelTabs.remove(curIndex);
             mModelTabs.add(newIndex, tab);
@@ -265,7 +263,7 @@ abstract class TabListDataProviderTestBase {
         mTabGroupObserver.didMergeTabToGroup(tab, isDestinationTab);
     }
 
-    void ungroupTab(Tab tab, Token oldGroupId, int newIndex) {
+    void ungroupTab(Tab tab, TabGroupId oldGroupId, int newIndex) {
         int curIndex = mModelTabs.indexOf(tab);
         tab.setTabGroupId(/* tabGroupId= */ null);
         if (curIndex != newIndex) {
@@ -273,7 +271,7 @@ abstract class TabListDataProviderTestBase {
             mModelTabs.add(newIndex, tab);
             mTabModelObserver.didMoveTab(tab, newIndex, curIndex);
         }
-        mTabGroupObserver.didMoveTabOutOfGroup(tab, TabGroupId.fromRawToken(oldGroupId));
+        mTabGroupObserver.didMoveTabOutOfGroup(tab, oldGroupId);
     }
 
     void closeTab(Tab tab) {
@@ -281,12 +279,12 @@ abstract class TabListDataProviderTestBase {
         mTabModelObserver.didRemoveTabForClosure(tab);
     }
 
-    void removingTabGroup(Token tabGroupId) {
-        mTabGroupObserver.onTabGroupRemoving(TabGroupId.fromRawToken(tabGroupId));
+    void removingTabGroup(TabGroupId tabGroupId) {
+        mTabGroupObserver.onTabGroupRemoving(tabGroupId);
     }
 
-    void removeTabGroup(Token tabGroupId, @DidRemoveTabGroupReason int reason) {
-        mTabGroupObserver.didRemoveTabGroup(TabGroupId.fromRawToken(tabGroupId), reason);
+    void removeTabGroup(TabGroupId tabGroupId, @DidRemoveTabGroupReason int reason) {
+        mTabGroupObserver.didRemoveTabGroup(tabGroupId, reason);
     }
 
     void undoCloseTab(Tab tab, int modelIndex) {
@@ -319,9 +317,9 @@ abstract class TabListDataProviderTestBase {
         assertEquals(expectedList, mProvider.getItemsForTesting());
     }
 
-    static void groupTabs(@Nullable Token groupId, Tab... tabs) {
+    static void groupTabs(@Nullable TabGroupId groupId, Tab... tabs) {
         for (Tab tab : tabs) {
-            tab.setTabGroupId(TabGroupId.fromOptionalToken(groupId));
+            tab.setTabGroupId(groupId);
         }
     }
 
@@ -348,7 +346,7 @@ abstract class TabListDataProviderTestBase {
                 tabId, /* isSelected= */ false, /* isPinned= */ false, /* isMultiSelected= */ true);
     }
 
-    static TabGroupItem group(Token tabGroupId, boolean isSelected, boolean isCollapsed) {
+    static TabGroupItem group(TabGroupId tabGroupId, boolean isSelected, boolean isCollapsed) {
         return new TabGroupItem(tabGroupId, isSelected, isCollapsed);
     }
 }

@@ -8565,7 +8565,10 @@ public class TabListMediatorUnitTest {
                 List.of(mTab1, newTab), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
 
         TabGroupItem groupItem =
-                new TabGroupItem(TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ true);
+                new TabGroupItem(
+                        TabGroupId.fromRawToken(TAB_GROUP_ID),
+                        /* isSelected= */ false,
+                        /* isCollapsed= */ true);
 
         mDataObserver.onDataReset(List.of(groupItem, createTabItem(TAB2_ID)));
 
@@ -8762,7 +8765,10 @@ public class TabListMediatorUnitTest {
         mMediator.resetWithListOfTabs(
                 List.of(mTab1, otherModelTab), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
         TabGroupItem groupItem =
-                new TabGroupItem(TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ true);
+                new TabGroupItem(
+                        TabGroupId.fromRawToken(TAB_GROUP_ID),
+                        /* isSelected= */ false,
+                        /* isCollapsed= */ true);
         mDataObserver.onDataReset(List.of(createTabItem(TAB1_ID), groupItem));
 
         assertEquals(1, mMediator.getGroupHeaderIndexForTabId(TAB3_ID));
@@ -8804,9 +8810,8 @@ public class TabListMediatorUnitTest {
         setUpProviderMediator(TabListLayoutType.GROUPED, /* supportsModifierMultiSelect= */ false);
         mMediator.resetWithListOfTabs(
                 List.of(mTab1, mTab2), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
-        Token emptyGroupId = Token.createRandom();
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(emptyGroupId)))
-                .thenReturn(List.of());
+        TabGroupId emptyGroupId = TabGroupId.generateNew();
+        when(mTabModel.getTabsInGroup(emptyGroupId)).thenReturn(List.of());
         TabGroupItem emptyGroupItem =
                 new TabGroupItem(emptyGroupId, /* isSelected= */ false, /* isCollapsed= */ true);
 
@@ -8924,7 +8929,10 @@ public class TabListMediatorUnitTest {
         mMediator.resetWithListOfTabs(
                 List.of(mTab1, newTab), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
         TabGroupItem groupItem =
-                new TabGroupItem(TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ true);
+                new TabGroupItem(
+                        TabGroupId.fromRawToken(TAB_GROUP_ID),
+                        /* isSelected= */ false,
+                        /* isCollapsed= */ true);
         List<TabListItem> items = List.of(groupItem, createTabItem(TAB2_ID));
         mDataObserver.onDataReset(items);
         PropertyModel groupModel = mModelList.get(0).model;
@@ -8946,7 +8954,10 @@ public class TabListMediatorUnitTest {
         mMediator.resetWithListOfTabs(
                 List.of(mTab1, newTab), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
         TabGroupItem groupItem =
-                new TabGroupItem(TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ true);
+                new TabGroupItem(
+                        TabGroupId.fromRawToken(TAB_GROUP_ID),
+                        /* isSelected= */ false,
+                        /* isCollapsed= */ true);
         List<TabListItem> items = List.of(groupItem, createTabItem(TAB2_ID));
         mDataObserver.onDataReset(items);
         // The current TabModel still reports GREY, but the provider's model has the group as BLUE.
@@ -9004,7 +9015,10 @@ public class TabListMediatorUnitTest {
         mMediator.resetWithListOfTabs(
                 List.of(mTab1, newTab), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
         TabGroupItem groupItem =
-                new TabGroupItem(TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ true);
+                new TabGroupItem(
+                        TabGroupId.fromRawToken(TAB_GROUP_ID),
+                        /* isSelected= */ false,
+                        /* isCollapsed= */ true);
         List<TabListItem> items = List.of(groupItem);
         mDataObserver.onDataReset(items);
         PropertyModel groupModel = mModelList.get(0).model;
@@ -9096,7 +9110,9 @@ public class TabListMediatorUnitTest {
                 List.of(
                         createTabItem(TAB1_ID),
                         new TabGroupItem(
-                                TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ true)));
+                                TabGroupId.fromRawToken(TAB_GROUP_ID),
+                                /* isSelected= */ false,
+                                /* isCollapsed= */ true)));
 
         assertEquals(2, mModelList.size());
         assertTrue(TabProperties.isTabGroupHeader(mModelList.get(1).model));
@@ -9119,7 +9135,9 @@ public class TabListMediatorUnitTest {
                 List.of(
                         createTabItem(TAB1_ID),
                         new TabGroupItem(
-                                TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ true)));
+                                TabGroupId.fromRawToken(TAB_GROUP_ID),
+                                /* isSelected= */ false,
+                                /* isCollapsed= */ true)));
 
         // The card follows the provider's item, not the TabModel.
         assertTrue(mModelList.get(1).model.get(TabProperties.IS_COLLAPSED));
@@ -9188,7 +9206,10 @@ public class TabListMediatorUnitTest {
                 /* tabGroupSyncIds= */ null,
                 /* quickMode= */ false);
         TabGroupItem groupItem =
-                new TabGroupItem(TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ false);
+                new TabGroupItem(
+                        TabGroupId.fromRawToken(TAB_GROUP_ID),
+                        /* isSelected= */ false,
+                        /* isCollapsed= */ false);
         mDataObserver.onDataReset(List.of(groupItem, createTabItem(TAB2_ID)));
 
         // Simulates expanding the group into its member tabs.
@@ -9221,7 +9242,9 @@ public class TabListMediatorUnitTest {
         mDataObserver.onItemsInserted(
                 List.of(
                         new TabGroupItem(
-                                TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ true)),
+                                TabGroupId.fromRawToken(TAB_GROUP_ID),
+                                /* isSelected= */ false,
+                                /* isCollapsed= */ true)),
                 createTabItem(TAB1_ID));
 
         assertEquals(2, mModelList.size());
@@ -9245,7 +9268,9 @@ public class TabListMediatorUnitTest {
         mDataObserver.onItemsInserted(
                 List.of(
                         new TabGroupItem(
-                                TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ true)),
+                                TabGroupId.fromRawToken(TAB_GROUP_ID),
+                                /* isSelected= */ false,
+                                /* isCollapsed= */ true)),
                 createTabItem(TAB1_ID));
 
         assertEquals(2, mModelList.size());
@@ -9336,7 +9361,10 @@ public class TabListMediatorUnitTest {
                 /* tabGroupSyncIds= */ null,
                 /* quickMode= */ false);
         TabGroupItem groupItem =
-                new TabGroupItem(TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ true);
+                new TabGroupItem(
+                        TabGroupId.fromRawToken(TAB_GROUP_ID),
+                        /* isSelected= */ false,
+                        /* isCollapsed= */ true);
         mDataObserver.onDataReset(
                 List.of(createTabItem(TAB1_ID), createTabItem(TAB2_ID), groupItem));
 
@@ -9360,7 +9388,10 @@ public class TabListMediatorUnitTest {
                 /* tabGroupSyncIds= */ null,
                 /* quickMode= */ false);
         TabGroupItem groupItem =
-                new TabGroupItem(TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ false);
+                new TabGroupItem(
+                        TabGroupId.fromRawToken(TAB_GROUP_ID),
+                        /* isSelected= */ false,
+                        /* isCollapsed= */ false);
         mDataObserver.onDataReset(
                 List.of(
                         groupItem,
@@ -9521,7 +9552,10 @@ public class TabListMediatorUnitTest {
                 /* tabGroupSyncIds= */ null,
                 /* quickMode= */ false);
         TabGroupItem groupItem =
-                new TabGroupItem(TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ false);
+                new TabGroupItem(
+                        TabGroupId.fromRawToken(TAB_GROUP_ID),
+                        /* isSelected= */ false,
+                        /* isCollapsed= */ false);
         mDataObserver.onDataReset(
                 List.of(
                         groupItem,
@@ -9814,7 +9848,9 @@ public class TabListMediatorUnitTest {
         mDataObserver.onItemsInserted(
                 List.of(
                         new TabGroupItem(
-                                TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ true)),
+                                TabGroupId.fromRawToken(TAB_GROUP_ID),
+                                /* isSelected= */ false,
+                                /* isCollapsed= */ true)),
                 createTabItem(TAB1_ID));
 
         assertThat(
@@ -10084,13 +10120,19 @@ public class TabListMediatorUnitTest {
         groupCardModel.set(TabProperties.IS_SELECTED, false);
 
         mDataObserver.onItemUpdated(
-                new TabGroupItem(TAB_GROUP_ID, /* isSelected= */ true, /* isCollapsed= */ true),
+                new TabGroupItem(
+                        TabGroupId.fromRawToken(TAB_GROUP_ID),
+                        /* isSelected= */ true,
+                        /* isCollapsed= */ true),
                 PayloadType.SELECTION);
 
         assertTrue(groupCardModel.get(TabProperties.IS_SELECTED));
 
         mDataObserver.onItemUpdated(
-                new TabGroupItem(TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ true),
+                new TabGroupItem(
+                        TabGroupId.fromRawToken(TAB_GROUP_ID),
+                        /* isSelected= */ false,
+                        /* isCollapsed= */ true),
                 PayloadType.SELECTION);
 
         assertFalse(groupCardModel.get(TabProperties.IS_SELECTED));
@@ -10152,7 +10194,10 @@ public class TabListMediatorUnitTest {
         mMediator.resetWithListOfTabs(
                 List.of(mTab1, mTab2, newTab), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
         TabGroupItem groupItem =
-                new TabGroupItem(TAB_GROUP_ID, /* isSelected= */ true, /* isCollapsed= */ true);
+                new TabGroupItem(
+                        TabGroupId.fromRawToken(TAB_GROUP_ID),
+                        /* isSelected= */ true,
+                        /* isCollapsed= */ true);
 
         mDataObserver.onDataReset(List.of(createTabItem(TAB1_ID), groupItem));
 
@@ -10670,7 +10715,10 @@ public class TabListMediatorUnitTest {
                 List.of(mTab1, tab3, tab4), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
         mDataObserver.onDataReset(List.of(createTabItem(TAB1_ID)));
         TabGroupItem groupItem =
-                new TabGroupItem(TAB_GROUP_ID, /* isSelected= */ false, isCollapsed);
+                new TabGroupItem(
+                        TabGroupId.fromRawToken(TAB_GROUP_ID),
+                        /* isSelected= */ false,
+                        isCollapsed);
         mDataObserver.onItemsInserted(List.of(groupItem), createTabItem(TAB1_ID));
         assertEquals(2, mModelList.size());
         return groupItem;

@@ -29,7 +29,6 @@ import androidx.recyclerview.widget.RecyclerView;
 import org.chromium.base.Callback;
 import org.chromium.base.CallbackUtils;
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.Token;
 import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.metrics.RecordUserAction;
@@ -302,8 +301,8 @@ public class ArchivedTabsDialogCoordinator implements SnackbarManager.SnackbarMa
                                     (TabSwitcherPaneBase)
                                             mPaneManagerSupplier.get().getDefaultPane();
                             assumeNonNull(tabSwitcherPaneBase);
-                            Callback<Token> requestOpenTabGroupDialog =
-                                    (Token tabGroupId) ->
+                            Callback<TabGroupId> requestOpenTabGroupDialog =
+                                    (TabGroupId tabGroupId) ->
                                             hide(
                                                     ANIM_DURATION_MS,
                                                     () ->

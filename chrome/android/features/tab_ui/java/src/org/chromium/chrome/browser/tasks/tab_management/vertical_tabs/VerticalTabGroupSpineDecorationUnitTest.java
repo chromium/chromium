@@ -137,7 +137,7 @@ public class VerticalTabGroupSpineDecorationUnitTest {
         captureDataObserver(dataProvider)
                 .onItemUpdated(
                         new TabGroupItem(
-                                new Token(1L, 2L),
+                                TabGroupId.generateNew(),
                                 /* isSelected= */ false,
                                 /* isCollapsed= */ false),
                         PayloadType.COLOR);
@@ -160,7 +160,7 @@ public class VerticalTabGroupSpineDecorationUnitTest {
                         /* isMultiSelected= */ false);
         TabGroupItem groupItem =
                 new TabGroupItem(
-                        new Token(1L, 2L), /* isSelected= */ false, /* isCollapsed= */ true);
+                        TabGroupId.generateNew(), /* isSelected= */ false, /* isCollapsed= */ true);
         observer.onItemUpdated(tabItem, PayloadType.COLOR);
         observer.onItemUpdated(tabItem, PayloadType.COLLAPSED);
         observer.onItemUpdated(groupItem, PayloadType.TITLE);
@@ -301,7 +301,7 @@ public class VerticalTabGroupSpineDecorationUnitTest {
                     () ->
                             observer.onItemUpdated(
                                     new TabGroupItem(
-                                            groupId,
+                                            TabGroupId.fromRawToken(groupId),
                                             /* isSelected= */ false,
                                             /* isCollapsed= */ isCollapsing),
                                     PayloadType.COLLAPSED);

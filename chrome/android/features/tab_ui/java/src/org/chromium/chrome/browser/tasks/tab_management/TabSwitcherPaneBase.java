@@ -30,7 +30,6 @@ import org.chromium.base.Callback;
 import org.chromium.base.Log;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.SysUtils;
-import org.chromium.base.Token;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
@@ -77,6 +76,7 @@ import org.chromium.chrome.browser.user_education.UserEducationHelper;
 import org.chromium.chrome.tab_ui.R;
 import org.chromium.components.browser_ui.styles.ChromeColors;
 import org.chromium.components.feature_engagement.Tracker;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.base.DeviceFormFactor;
 
 import java.util.ArrayList;
@@ -631,7 +631,7 @@ public abstract class TabSwitcherPaneBase extends PaneBase
     }
 
     @Override
-    public boolean requestOpenTabGroupDialog(Token tabGroupId) {
+    public boolean requestOpenTabGroupDialog(TabGroupId tabGroupId) {
         if (!mIsVisibleSupplier.get()) return false;
 
         @Nullable TabSwitcherPaneCoordinator coordinator =

@@ -29,7 +29,6 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.Callback;
 import org.chromium.base.DeviceInfo;
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -55,7 +54,7 @@ import java.util.List;
 @RunWith(BaseRobolectricTestRunner.class)
 public class TabSwitcherUtilsUnitTest {
     private static final int TAB_ID_1 = 9;
-    private static final Token TAB_GROUP_ID_1 = new Token(12, 34);
+    private static final TabGroupId TAB_GROUP_ID_1 = TabGroupId.generateNew();
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
     @Mock private TabModelSelector mTabModelSelector;
@@ -64,7 +63,7 @@ public class TabSwitcherUtilsUnitTest {
     @Mock private LayoutManager mLayoutManager;
     @Mock private TabGroupSyncService mTabGroupSyncService;
     @Mock private TabGroupUiActionHandler mTabGroupUiActionHandler;
-    @Mock private Callback<Token> mRequestOpenTabGroupDialog;
+    @Mock private Callback<TabGroupId> mRequestOpenTabGroupDialog;
 
     @Before
     public void setUp() {
@@ -108,10 +107,9 @@ public class TabSwitcherUtilsUnitTest {
         SavedTabGroup syncGroup1 = new SavedTabGroup();
         syncGroup1.syncId = SYNC_GROUP_ID1;
         SavedTabGroup syncGroup2 = new SavedTabGroup();
-        syncGroup2.localId = new LocalTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID_1));
+        syncGroup2.localId = new LocalTabGroupId(TAB_GROUP_ID_1);
         when(mTabGroupSyncService.getGroup(SYNC_GROUP_ID1)).thenReturn(syncGroup1);
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID_1)))
-                .thenReturn(true);
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID_1)).thenReturn(true);
         doAnswer(
                         invocation -> {
                             Mockito.reset(mTabGroupSyncService);
@@ -135,10 +133,9 @@ public class TabSwitcherUtilsUnitTest {
     @Test
     public void testFocusTabGroup_groupDoesNotExist() {
         SavedTabGroup syncGroup = new SavedTabGroup();
-        syncGroup.localId = new LocalTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID_1));
+        syncGroup.localId = new LocalTabGroupId(TAB_GROUP_ID_1);
         when(mTabGroupSyncService.getGroup(SYNC_GROUP_ID1)).thenReturn(syncGroup);
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID_1)))
-                .thenReturn(false);
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID_1)).thenReturn(false);
 
         TabSwitcherUtils.focusTabGroup(
                 SYNC_GROUP_ID1,
@@ -154,10 +151,9 @@ public class TabSwitcherUtilsUnitTest {
     @Test
     public void testFocusTabGroup_alreadyOpen() {
         SavedTabGroup syncGroup = new SavedTabGroup();
-        syncGroup.localId = new LocalTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID_1));
+        syncGroup.localId = new LocalTabGroupId(TAB_GROUP_ID_1);
         when(mTabGroupSyncService.getGroup(SYNC_GROUP_ID1)).thenReturn(syncGroup);
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID_1)))
-                .thenReturn(true);
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID_1)).thenReturn(true);
 
         TabSwitcherUtils.focusTabGroup(
                 SYNC_GROUP_ID1,
@@ -331,12 +327,10 @@ public class TabSwitcherUtilsUnitTest {
     public void testFocusTabGroup_disabledOnDesktop_selectsTabAndDoesNotOpenDialog() {
         DeviceInfo.setIsDesktopForTesting(true);
         SavedTabGroup syncGroup = new SavedTabGroup();
-        syncGroup.localId = new LocalTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID_1));
+        syncGroup.localId = new LocalTabGroupId(TAB_GROUP_ID_1);
         when(mTabGroupSyncService.getGroup(SYNC_GROUP_ID1)).thenReturn(syncGroup);
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID_1)))
-                .thenReturn(true);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID_1)))
-                .thenReturn(List.of(mTab));
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID_1)).thenReturn(true);
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID_1)).thenReturn(List.of(mTab));
         when(mTabModel.indexOf(mTab)).thenReturn(0);
 
         TabSwitcherUtils.focusTabGroup(

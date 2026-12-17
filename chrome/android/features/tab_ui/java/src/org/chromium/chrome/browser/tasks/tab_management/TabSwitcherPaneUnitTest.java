@@ -49,7 +49,6 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.Callback;
 import org.chromium.base.CallbackUtils;
-import org.chromium.base.Token;
 import org.chromium.base.UnownedUserDataHost;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.NonNullObservableSupplier;
@@ -187,8 +186,7 @@ public class TabSwitcherPaneUnitTest {
 
     private final OneshotSupplierImpl<ProfileProvider> mProfileProviderSupplier =
             new OneshotSupplierImpl<>();
-    private final Token mToken = new Token(1L, 2L);
-    private final TabGroupId mTabGroupId = TabGroupId.fromRawToken(mToken);
+    private final TabGroupId mTabGroupId = TabGroupId.generateNew();
 
     private Context mContext;
     private HubContainerView mHubContainerView;
@@ -454,7 +452,7 @@ public class TabSwitcherPaneUnitTest {
     @Test
     public void testRequestOpenTabGroupDialog_OnlyWhenVisible() {
         mTabModel.setActive(/* active= */ true);
-        Token tabGroupId = Token.createRandom();
+        TabGroupId tabGroupId = TabGroupId.generateNew();
 
         mTabSwitcherPane.notifyLoadHint(LoadHint.COLD);
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
@@ -1117,7 +1115,7 @@ public class TabSwitcherPaneUnitTest {
     public void testRemoteGroupIph_onShown() {
         mTabSwitcherPane.setPaneHubController(mPaneHubController);
         when(mTabSwitcherPaneCoordinator.getVisibleRange()).thenReturn(new Pair<>(0, 0));
-        when(mTabSwitcherPaneCoordinator.getTabGroupIdForIndex(anyInt())).thenReturn(mToken);
+        when(mTabSwitcherPaneCoordinator.getTabGroupIdForIndex(anyInt())).thenReturn(mTabGroupId);
         when(mTabGroupSyncService.getGroup(any(LocalTabGroupId.class))).thenReturn(mSavedTabGroup);
         when(mTabGroupSyncService.isRemoteDevice(any())).thenReturn(true);
         when(mTabSwitcherPaneCoordinator.getViewByIndex(anyInt())).thenReturn(mAnchorView);
@@ -1133,7 +1131,7 @@ public class TabSwitcherPaneUnitTest {
         mTabSwitcherPane.notifyLoadHint(LoadHint.HOT);
         mTabSwitcherPane.setPaneHubController(mPaneHubController);
         when(mTabSwitcherPaneCoordinator.getVisibleRange()).thenReturn(new Pair<>(0, 0));
-        when(mTabSwitcherPaneCoordinator.getTabGroupIdForIndex(anyInt())).thenReturn(mToken);
+        when(mTabSwitcherPaneCoordinator.getTabGroupIdForIndex(anyInt())).thenReturn(mTabGroupId);
         when(mTabGroupSyncService.getGroup(any(LocalTabGroupId.class))).thenReturn(mSavedTabGroup);
         when(mTabGroupSyncService.isRemoteDevice(any())).thenReturn(true);
         when(mTabSwitcherPaneCoordinator.getViewByIndex(anyInt())).thenReturn(mAnchorView);
@@ -1153,7 +1151,7 @@ public class TabSwitcherPaneUnitTest {
         verify(mTabModel).addTabGroupObserver(mTabGroupObserverCaptor.capture());
         mTabSwitcherPane.setPaneHubController(mPaneHubController);
         when(mTabSwitcherPaneCoordinator.getVisibleRange()).thenReturn(new Pair<>(0, 0));
-        when(mTabSwitcherPaneCoordinator.getTabGroupIdForIndex(anyInt())).thenReturn(mToken);
+        when(mTabSwitcherPaneCoordinator.getTabGroupIdForIndex(anyInt())).thenReturn(mTabGroupId);
         when(mTabGroupSyncService.getGroup(any(LocalTabGroupId.class))).thenReturn(mSavedTabGroup);
         when(mTabGroupSyncService.isRemoteDevice(any())).thenReturn(true);
         when(mTabSwitcherPaneCoordinator.getViewByIndex(anyInt())).thenReturn(mAnchorView);
@@ -1170,7 +1168,7 @@ public class TabSwitcherPaneUnitTest {
     public void testRemoteGroupIph_nullController() {
         mTabSwitcherPane.setPaneHubController(null);
         when(mTabSwitcherPaneCoordinator.getVisibleRange()).thenReturn(new Pair<>(0, 0));
-        when(mTabSwitcherPaneCoordinator.getTabGroupIdForIndex(anyInt())).thenReturn(mToken);
+        when(mTabSwitcherPaneCoordinator.getTabGroupIdForIndex(anyInt())).thenReturn(mTabGroupId);
         when(mTabGroupSyncService.getGroup(any(LocalTabGroupId.class))).thenReturn(mSavedTabGroup);
         when(mTabGroupSyncService.isRemoteDevice(any())).thenReturn(true);
         when(mTabSwitcherPaneCoordinator.getViewByIndex(anyInt())).thenReturn(mAnchorView);
@@ -1185,7 +1183,7 @@ public class TabSwitcherPaneUnitTest {
     public void testRemoteGroupIph_tabGridDialogVisible() {
         mTabSwitcherPane.setPaneHubController(mPaneHubController);
         when(mTabSwitcherPaneCoordinator.getVisibleRange()).thenReturn(new Pair<>(0, 0));
-        when(mTabSwitcherPaneCoordinator.getTabGroupIdForIndex(anyInt())).thenReturn(mToken);
+        when(mTabSwitcherPaneCoordinator.getTabGroupIdForIndex(anyInt())).thenReturn(mTabGroupId);
         when(mTabGroupSyncService.getGroup(any(LocalTabGroupId.class))).thenReturn(mSavedTabGroup);
         when(mTabGroupSyncService.isRemoteDevice(any())).thenReturn(true);
         when(mTabSwitcherPaneCoordinator.getViewByIndex(anyInt())).thenReturn(mAnchorView);
@@ -1202,7 +1200,7 @@ public class TabSwitcherPaneUnitTest {
     public void testRemoteGroupIph_nullRange() {
         mTabSwitcherPane.setPaneHubController(mPaneHubController);
         when(mTabSwitcherPaneCoordinator.getVisibleRange()).thenReturn(null);
-        when(mTabSwitcherPaneCoordinator.getTabGroupIdForIndex(anyInt())).thenReturn(mToken);
+        when(mTabSwitcherPaneCoordinator.getTabGroupIdForIndex(anyInt())).thenReturn(mTabGroupId);
         when(mTabGroupSyncService.getGroup(any(LocalTabGroupId.class))).thenReturn(mSavedTabGroup);
         when(mTabGroupSyncService.isRemoteDevice(any())).thenReturn(true);
         when(mTabSwitcherPaneCoordinator.getViewByIndex(anyInt())).thenReturn(mAnchorView);
@@ -1220,7 +1218,7 @@ public class TabSwitcherPaneUnitTest {
         TabGroupObserver observer = mTabGroupObserverCaptor.getValue();
         mTabSwitcherPane.setPaneHubController(mPaneHubController);
         when(mTabSwitcherPaneCoordinator.getVisibleRange()).thenReturn(new Pair<>(0, 1));
-        when(mTabSwitcherPaneCoordinator.getTabGroupIdForIndex(0)).thenReturn(mToken);
+        when(mTabSwitcherPaneCoordinator.getTabGroupIdForIndex(0)).thenReturn(mTabGroupId);
         when(mTabGroupSyncService.getGroup(new LocalTabGroupId(mTabGroupId)))
                 .thenReturn(mSavedTabGroup);
         mSavedTabGroup.creatorCacheGuid = "creatorCacheGuid";
@@ -1232,15 +1230,15 @@ public class TabSwitcherPaneUnitTest {
         // For the following cases we set the card at index 1 (since we iterate backward) to not
         // meet the show requirements and verify that we still show the IPH for the card at index 0.
 
-        // Case 1: no token (not a group card or out of bounds).
+        // Case 1: no tab group ID (not a group card or out of bounds).
         when(mTabSwitcherPaneCoordinator.getTabGroupIdForIndex(1)).thenReturn(null);
         observer.onTabGroupCreated(mTabGroupId);
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
         verify(mUserEducationHelper).requestShowIph(argThat(remoteGroupIph()));
 
-        // Case 2: token not in saved tab group.
-        Token tabGroupId = new Token(3789L, 3478L);
-        LocalTabGroupId localTabGroupId = new LocalTabGroupId(TabGroupId.fromRawToken(tabGroupId));
+        // Case 2: tab group ID not in saved tab group.
+        TabGroupId tabGroupId = TabGroupId.generateNew();
+        LocalTabGroupId localTabGroupId = new LocalTabGroupId(tabGroupId);
         when(mTabSwitcherPaneCoordinator.getTabGroupIdForIndex(1)).thenReturn(tabGroupId);
         when(mTabGroupSyncService.getGroup(localTabGroupId)).thenReturn(null);
         observer.onTabGroupCreated(mTabGroupId);
@@ -1271,7 +1269,7 @@ public class TabSwitcherPaneUnitTest {
     }
 
     @Test
-    public void testRemoteGroupIph_nullToken() {
+    public void testRemoteGroupIph_nullTabGroupId() {
         mTabSwitcherPane.setPaneHubController(mPaneHubController);
         when(mTabSwitcherPaneCoordinator.getVisibleRange()).thenReturn(new Pair<>(0, 0));
         when(mTabSwitcherPaneCoordinator.getTabGroupIdForIndex(anyInt())).thenReturn(null);
@@ -1286,7 +1284,7 @@ public class TabSwitcherPaneUnitTest {
     public void testRemoteGroupIph_nullSavedGroup() {
         mTabSwitcherPane.setPaneHubController(mPaneHubController);
         when(mTabSwitcherPaneCoordinator.getVisibleRange()).thenReturn(new Pair<>(0, 0));
-        when(mTabSwitcherPaneCoordinator.getTabGroupIdForIndex(anyInt())).thenReturn(mToken);
+        when(mTabSwitcherPaneCoordinator.getTabGroupIdForIndex(anyInt())).thenReturn(mTabGroupId);
         when(mTabGroupSyncService.getGroup(any(LocalTabGroupId.class))).thenReturn(null);
         when(mTabGroupSyncService.isRemoteDevice(any())).thenReturn(true);
         when(mTabSwitcherPaneCoordinator.getViewByIndex(anyInt())).thenReturn(mAnchorView);
@@ -1301,7 +1299,7 @@ public class TabSwitcherPaneUnitTest {
     public void testRemoteGroupIph_notRemote() {
         mTabSwitcherPane.setPaneHubController(mPaneHubController);
         when(mTabSwitcherPaneCoordinator.getVisibleRange()).thenReturn(new Pair<>(0, 0));
-        when(mTabSwitcherPaneCoordinator.getTabGroupIdForIndex(anyInt())).thenReturn(mToken);
+        when(mTabSwitcherPaneCoordinator.getTabGroupIdForIndex(anyInt())).thenReturn(mTabGroupId);
         when(mTabGroupSyncService.getGroup(any(LocalTabGroupId.class))).thenReturn(mSavedTabGroup);
         when(mTabGroupSyncService.isRemoteDevice(any())).thenReturn(false);
         when(mTabSwitcherPaneCoordinator.getViewByIndex(anyInt())).thenReturn(mAnchorView);
@@ -1316,7 +1314,7 @@ public class TabSwitcherPaneUnitTest {
     public void testRemoteGroupIph_collaboration() {
         mTabSwitcherPane.setPaneHubController(mPaneHubController);
         when(mTabSwitcherPaneCoordinator.getVisibleRange()).thenReturn(new Pair<>(0, 0));
-        when(mTabSwitcherPaneCoordinator.getTabGroupIdForIndex(anyInt())).thenReturn(mToken);
+        when(mTabSwitcherPaneCoordinator.getTabGroupIdForIndex(anyInt())).thenReturn(mTabGroupId);
         when(mTabGroupSyncService.getGroup(any(LocalTabGroupId.class))).thenReturn(mSavedTabGroup);
         when(mTabGroupSyncService.isRemoteDevice(any())).thenReturn(true);
         when(mTabSwitcherPaneCoordinator.getViewByIndex(anyInt())).thenReturn(mAnchorView);
@@ -1332,7 +1330,7 @@ public class TabSwitcherPaneUnitTest {
     public void testRemoteGroupIph_nullView() {
         mTabSwitcherPane.setPaneHubController(mPaneHubController);
         when(mTabSwitcherPaneCoordinator.getVisibleRange()).thenReturn(new Pair<>(0, 0));
-        when(mTabSwitcherPaneCoordinator.getTabGroupIdForIndex(anyInt())).thenReturn(mToken);
+        when(mTabSwitcherPaneCoordinator.getTabGroupIdForIndex(anyInt())).thenReturn(mTabGroupId);
         when(mTabGroupSyncService.getGroup(any(LocalTabGroupId.class))).thenReturn(mSavedTabGroup);
         when(mTabGroupSyncService.isRemoteDevice(any())).thenReturn(true);
         when(mTabSwitcherPaneCoordinator.getViewByIndex(anyInt())).thenReturn(null);

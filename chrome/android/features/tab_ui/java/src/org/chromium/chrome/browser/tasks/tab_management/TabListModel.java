@@ -265,7 +265,7 @@ public class TabListModel extends ModelList {
                     && TabProperties.getTabId(model) == tabItem.getTabId();
         } else if (item instanceof TabGroupItem groupItem) {
             return TabProperties.isTabGroupHeader(model)
-                    && groupItem.getTabGroupId().equals(model.get(TAB_GROUP_HEADER_ID));
+                    && groupItem.getTabGroupId().getToken().equals(model.get(TAB_GROUP_HEADER_ID));
         }
         assert false : "Unsupported TabListItem: " + item;
         return false;

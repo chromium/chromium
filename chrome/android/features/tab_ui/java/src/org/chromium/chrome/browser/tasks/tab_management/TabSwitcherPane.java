@@ -16,7 +16,6 @@ import androidx.core.util.Pair;
 
 import org.chromium.base.Callback;
 import org.chromium.base.CallbackController;
-import org.chromium.base.Token;
 import org.chromium.base.ValueChangedCallback;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
@@ -384,11 +383,8 @@ public class TabSwitcherPane extends TabSwitcherPaneBase implements TabSwitcherD
         // Iterate in reverse because when multiple viable groups are on screen, we want to trigger
         // on the most recently added, which should be ordered later.
         for (int viewIndex = range.second; viewIndex >= range.first; --viewIndex) {
-            Token tabGroupId = coordinator.getTabGroupIdForIndex(viewIndex);
-            if (!TabUiUtils.shouldShowIphForSync(
-                    mTabGroupSyncService, TabGroupId.fromOptionalToken(tabGroupId))) {
-                continue;
-            }
+            TabGroupId tabGroupId = coordinator.getTabGroupIdForIndex(viewIndex);
+            if (!TabUiUtils.shouldShowIphForSync(mTabGroupSyncService, tabGroupId)) continue;
 
             @Nullable View anchorView = coordinator.getViewByIndex(viewIndex);
             if (anchorView == null) continue;

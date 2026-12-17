@@ -11,7 +11,6 @@ import androidx.annotation.IntDef;
 import org.chromium.base.Callback;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.FeatureOverrides;
-import org.chromium.base.Token;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.BuildConfig;
 import org.chromium.build.annotations.NullMarked;
@@ -240,7 +239,7 @@ public class TabSwitcherUtils {
             TabGroupSyncService tabGroupSyncService,
             TabGroupUiActionHandler tabGroupUiActionHandler,
             TabModel tabModel,
-            Callback<Token> requestOpenTabGroupDialog) {
+            Callback<TabGroupId> requestOpenTabGroupDialog) {
         SavedTabGroup syncGroup = tabGroupSyncService.getGroup(syncId);
         if (syncGroup == null) return;
 
@@ -252,12 +251,10 @@ public class TabSwitcherUtils {
             assert syncGroup.localId != null;
         }
 
-        Token tabGroupId = syncGroup.localId.tabGroupId.getToken();
-        if (!tabModel.containsTabGroup(TabGroupId.fromOptionalToken(tabGroupId))) return;
+        TabGroupId tabGroupId = syncGroup.localId.tabGroupId;
+        if (!tabModel.containsTabGroup(tabGroupId)) return;
         if (isGridTabSwitcherDisabled()) {
-            Tab tab =
-                    TabGroupUtils.getSelectedOrFirstTabInGroup(
-                            tabModel, TabGroupId.fromOptionalToken(tabGroupId));
+            Tab tab = TabGroupUtils.getSelectedOrFirstTabInGroup(tabModel, tabGroupId);
             if (tab != null) {
                 tabModel.setIndex(tabModel.indexOf(tab), TabSelectionType.FROM_USER);
             }

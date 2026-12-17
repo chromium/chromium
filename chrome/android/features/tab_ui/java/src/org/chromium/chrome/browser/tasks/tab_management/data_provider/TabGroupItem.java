@@ -4,32 +4,32 @@
 
 package org.chromium.chrome.browser.tasks.tab_management.data_provider;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.Objects;
 
 /**
  * Tab group card or header item representing a tab group in the grouped or nested layout.
  *
- * <p>Immutable. Carries the group {@link Token} plus the selection and collapse states owned by the
+ * <p>Immutable. Carries the {@link TabGroupId} plus the selection and collapse states owned by the
  * provider.
  */
 @NullMarked
 public final class TabGroupItem implements TabListItem {
-    private final Token mTabGroupId;
+    private final TabGroupId mTabGroupId;
     private final boolean mIsSelected;
     private final boolean mIsCollapsed;
 
     /**
      * Constructs a new {@link TabGroupItem}.
      *
-     * @param tabGroupId The unique tab group {@link Token}.
+     * @param tabGroupId The unique {@link TabGroupId}.
      * @param isSelected Whether the group card is selected.
      * @param isCollapsed Whether the group is collapsed.
      */
-    public TabGroupItem(Token tabGroupId, boolean isSelected, boolean isCollapsed) {
+    public TabGroupItem(TabGroupId tabGroupId, boolean isSelected, boolean isCollapsed) {
         mTabGroupId = tabGroupId;
         mIsSelected = isSelected;
         mIsCollapsed = isCollapsed;
@@ -46,8 +46,8 @@ public final class TabGroupItem implements TabListItem {
         return new TabGroupItem(mTabGroupId, isSelected, mIsCollapsed);
     }
 
-    /** Returns the unique tab group {@link Token}. */
-    public Token getTabGroupId() {
+    /** Returns the unique {@link TabGroupId}. */
+    public TabGroupId getTabGroupId() {
         return mTabGroupId;
     }
 

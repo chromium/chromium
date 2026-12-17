@@ -21,6 +21,7 @@ import org.chromium.chrome.browser.tasks.tab_management.TabListModel.CardPropert
 import org.chromium.chrome.browser.tasks.tab_management.TabProperties.UiType;
 import org.chromium.chrome.browser.tasks.tab_management.data_provider.TabGroupItem;
 import org.chromium.chrome.browser.tasks.tab_management.data_provider.TabItem;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.PropertyModel;
 
@@ -367,6 +368,9 @@ public class TabListModelUnitTest {
     }
 
     private TabGroupItem tabGroupItem(Token groupId) {
-        return new TabGroupItem(groupId, /* isSelected= */ false, /* isCollapsed= */ false);
+        return new TabGroupItem(
+                TabGroupId.fromRawToken(groupId),
+                /* isSelected= */ false,
+                /* isCollapsed= */ false);
     }
 }

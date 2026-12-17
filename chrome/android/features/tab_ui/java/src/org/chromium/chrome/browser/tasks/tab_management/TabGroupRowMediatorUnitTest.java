@@ -322,7 +322,7 @@ public class TabGroupRowMediatorUnitTest {
 
         propertyModel.get(OPEN_RUNNABLE).run();
         verify(mPaneManager).focusPane(PaneId.TAB_SWITCHER);
-        verify(mTabSwitcherPaneBase).requestOpenTabGroupDialog(GROUP_ID1.getToken());
+        verify(mTabSwitcherPaneBase).requestOpenTabGroupDialog(GROUP_ID1);
     }
 
     @Test
@@ -333,7 +333,7 @@ public class TabGroupRowMediatorUnitTest {
 
         propertyModel.get(OPEN_RUNNABLE).run();
         verify(mPaneManager).focusPane(PaneId.TAB_SWITCHER);
-        verify(mTabSwitcherPaneBase).requestOpenTabGroupDialog(GROUP_ID1.getToken());
+        verify(mTabSwitcherPaneBase).requestOpenTabGroupDialog(GROUP_ID1);
     }
 
     @Test
@@ -344,7 +344,7 @@ public class TabGroupRowMediatorUnitTest {
         propertyModel.get(OPEN_RUNNABLE).run();
         verify(mTabModel).cancelTabClosure(mFirstTabId);
         verify(mPaneManager).focusPane(PaneId.TAB_SWITCHER);
-        verify(mTabSwitcherPaneBase).requestOpenTabGroupDialog(GROUP_ID1.getToken());
+        verify(mTabSwitcherPaneBase).requestOpenTabGroupDialog(GROUP_ID1);
     }
 
     @Test
@@ -364,7 +364,7 @@ public class TabGroupRowMediatorUnitTest {
         verify(mTabGroupUiActionHandler)
                 .openTabGroup(SYNC_GROUP_ID1, OpeningSource.OPENED_FROM_REVISIT_UI);
         verify(mPaneManager).focusPane(PaneId.TAB_SWITCHER);
-        verify(mTabSwitcherPaneBase).requestOpenTabGroupDialog(GROUP_ID1.getToken());
+        verify(mTabSwitcherPaneBase).requestOpenTabGroupDialog(GROUP_ID1);
     }
 
     @Test
@@ -433,7 +433,7 @@ public class TabGroupRowMediatorUnitTest {
         verify(mTabGroupUiActionHandler)
                 .openTabGroup(SYNC_GROUP_ID1, OpeningSource.OPENED_FROM_REVISIT_UI);
         verify(mPaneManager).focusPane(PaneId.TAB_SWITCHER);
-        verify(mTabSwitcherPaneBase).requestOpenTabGroupDialog(GROUP_ID1.getToken());
+        verify(mTabSwitcherPaneBase).requestOpenTabGroupDialog(GROUP_ID1);
     }
 
     @Test
@@ -520,7 +520,7 @@ public class TabGroupRowMediatorUnitTest {
         verify(mTabGroupUiActionHandler)
                 .openTabGroup(SYNC_GROUP_ID1, OpeningSource.OPENED_FROM_REVISIT_UI);
         verify(mPaneManager).focusPane(PaneId.TAB_SWITCHER);
-        verify(mTabSwitcherPaneBase).requestOpenTabGroupDialog(GROUP_ID1.getToken());
+        verify(mTabSwitcherPaneBase).requestOpenTabGroupDialog(GROUP_ID1);
         assertEquals(1, userActionTester.getActionCount("TabGroups.RestoreFromTabGroupPane"));
         histograms.assertExpected();
         userActionTester.tearDown();

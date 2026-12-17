@@ -41,7 +41,6 @@ import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
 
 import org.chromium.base.CallbackUtils;
-import org.chromium.base.Token;
 import org.chromium.base.UserDataHost;
 import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.supplier.ObservableSuppliers;
@@ -99,7 +98,7 @@ import java.util.List;
 /** Tests for {@link ArchivedTabsDialogCoordinator}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class ArchivedTabsDialogCoordinatorUnitTest {
-    private static final Token TAB_GROUP_ID = Token.createRandom();
+    private static final TabGroupId TAB_GROUP_ID = TabGroupId.generateNew();
     private static final String TAB_GROUP_ID_STRING = TAB_GROUP_ID.toString();
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.LENIENT);
@@ -366,7 +365,7 @@ public class ArchivedTabsDialogCoordinatorUnitTest {
 
         SavedTabGroup savedTabGroupAfter = new SavedTabGroup();
         savedTabGroupAfter.syncId = TAB_GROUP_ID_STRING;
-        savedTabGroupAfter.localId = new LocalTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        savedTabGroupAfter.localId = new LocalTabGroupId(TAB_GROUP_ID);
 
         when(mPaneManager.getPaneForId(PaneId.TAB_SWITCHER)).thenReturn(mTabSwitcherPaneBase);
         when(mPaneManager.getDefaultPane()).thenReturn(mTabSwitcherPaneBase);
@@ -374,8 +373,7 @@ public class ArchivedTabsDialogCoordinatorUnitTest {
                 .thenReturn(savedTabGroupBefore)
                 .thenReturn(savedTabGroupBefore)
                 .thenReturn(savedTabGroupAfter);
-        when(mCurrentTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(true);
+        when(mCurrentTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(true);
         when(mTabListEditorController.isVisible()).thenReturn(true);
 
         // Show the dialog.

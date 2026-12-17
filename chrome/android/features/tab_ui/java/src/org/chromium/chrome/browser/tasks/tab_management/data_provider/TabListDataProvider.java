@@ -6,7 +6,6 @@ package org.chromium.chrome.browser.tasks.tab_management.data_provider;
 
 import org.chromium.base.Callback;
 import org.chromium.base.ObserverList;
-import org.chromium.base.Token;
 import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.NullableObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
@@ -370,7 +369,7 @@ public abstract class TabListDataProvider {
      *
      * @param tabGroupId The ID of the tab group to check.
      */
-    protected boolean isGroupRemoving(Token tabGroupId) {
+    protected boolean isGroupRemoving(TabGroupId tabGroupId) {
         return false;
     }
 
@@ -682,7 +681,7 @@ public abstract class TabListDataProvider {
      *
      * @param tabGroupId The ID of the tab group to find.
      */
-    protected int indexOfTabGroupId(Token tabGroupId) {
+    protected int indexOfTabGroupId(TabGroupId tabGroupId) {
         for (int i = 0; i < mItems.size(); i++) {
             if (matchesTabGroupId(mItems.get(i), tabGroupId)) return i;
         }
@@ -709,7 +708,7 @@ public abstract class TabListDataProvider {
         int itemIndex = 0;
         for (Tab tab : model) {
             int tabId = tab.getId();
-            Token tabGroupId = TabGroupId.toOptionalToken(tab.getTabGroupId());
+            TabGroupId tabGroupId = tab.getTabGroupId();
             // Skip headers of groups being removed. When a group's last tab merges into a later
             // group, its empty header stays in mItems until didRemoveTabGroup, and no TabModel
             // tab would ever step past it.
@@ -759,9 +758,9 @@ public abstract class TabListDataProvider {
      * Returns whether {@code item} is a {@link TabGroupItem} matching {@code tabGroupId}.
      *
      * @param item The {@link TabListItem} to check.
-     * @param tabGroupId The tab group {@link Token} to match against, or null.
+     * @param tabGroupId The {@link TabGroupId} to match against, or null.
      */
-    private static boolean matchesTabGroupId(TabListItem item, @Nullable Token tabGroupId) {
+    private static boolean matchesTabGroupId(TabListItem item, @Nullable TabGroupId tabGroupId) {
         return tabGroupId != null
                 && item instanceof TabGroupItem groupItem
                 && groupItem.getTabGroupId().equals(tabGroupId);

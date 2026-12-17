@@ -113,7 +113,7 @@ public class TabGroupCreationUiDelegateUnitTest {
                         });
         mTabGroupCreationUiDelegate.newTabGroupFlow();
         openTabGroupUiContainer.get().run();
-        verify(mTabSwitcherPane).requestOpenTabGroupDialog(mTabGroupId.getToken());
+        verify(mTabSwitcherPane).requestOpenTabGroupDialog(mTabGroupId);
     }
 
     @Test
@@ -135,7 +135,7 @@ public class TabGroupCreationUiDelegateUnitTest {
                         });
         mTabGroupCreationUiDelegate.newTabGroupFlow();
         openTabGroupUiContainer.get().run();
-        verify(mTabSwitcherPane).requestOpenTabGroupDialog(mTabGroupId.getToken());
+        verify(mTabSwitcherPane).requestOpenTabGroupDialog(mTabGroupId);
     }
 
     @Test

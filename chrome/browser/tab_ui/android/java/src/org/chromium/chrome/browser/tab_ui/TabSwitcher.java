@@ -4,10 +4,10 @@
 
 package org.chromium.chrome.browser.tab_ui;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.List;
 import java.util.function.Supplier;
@@ -26,8 +26,7 @@ public interface TabSwitcher {
      * Returns a {@link TabSwitcherCustomViewManager} that allows to pass custom views to {@link
      * TabSwitcherCoordinator}.
      */
-    @Nullable
-    TabSwitcherCustomViewManager getTabSwitcherCustomViewManager();
+    @Nullable TabSwitcherCustomViewManager getTabSwitcherCustomViewManager();
 
     /** Returns the number of elements in the tab switcher's tab list model. */
     int getTabSwitcherTabListModelSize();
@@ -53,5 +52,5 @@ public interface TabSwitcher {
      * @param tabGroupId The tab group ID of the group.
      * @return Whether the request to show was able to be handled.
      */
-    boolean requestOpenTabGroupDialog(Token tabGroupId);
+    boolean requestOpenTabGroupDialog(TabGroupId tabGroupId);
 }

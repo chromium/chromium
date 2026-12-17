@@ -16,7 +16,6 @@ import android.view.View;
 import android.view.ViewGroup;
 
 import org.chromium.base.Callback;
-import org.chromium.base.Token;
 import org.chromium.base.ValueChangedCallback;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.base.supplier.LazyOneshotSupplier;
@@ -135,7 +134,7 @@ public class TabSwitcherPaneMediator
          *
          * @param tabGroupId The ID of the tab group to look up.
          */
-        int getIndexFromTabGroupId(Token tabGroupId);
+        int getIndexFromTabGroupId(TabGroupId tabGroupId);
     }
 
     private final Context mContext;
@@ -317,7 +316,7 @@ public class TabSwitcherPaneMediator
         return new TabActionListener() {
             @Override
             public void run(View view, int tabId, @Nullable MotionEventInfo triggeringMotion) {
-                openTabGroupDialog(tabGroupId.getToken(), /* shouldScroll= */ false);
+                openTabGroupDialog(tabGroupId, /* shouldScroll= */ false);
                 RecordUserAction.record("TabGridDialog.ExpandedFromSwitcher");
             }
 
@@ -364,7 +363,7 @@ public class TabSwitcherPaneMediator
      *
      * @param tabGroupId The group ID of the tab group to scroll to.
      */
-    public void scrollToTabGroup(Token tabGroupId) {
+    public void scrollToTabGroup(TabGroupId tabGroupId) {
         int index = mTabIndexLookup.getIndexFromTabGroupId(tabGroupId);
         if (index == TabModel.INVALID_TAB_INDEX) return;
 
@@ -452,10 +451,8 @@ public class TabSwitcherPaneMediator
      * @param tabGroupId The tab group ID of the group to show.
      * @param shouldScroll Whether to scroll to the group's card before opening the dialog.
      */
-    public void openTabGroupDialog(Token tabGroupId, boolean shouldScroll) {
-        List<Tab> tabsInGroup =
-                assumeNonNull(mTabModelSupplier.get())
-                        .getTabsInGroup(TabGroupId.fromRawToken(tabGroupId));
+    public void openTabGroupDialog(TabGroupId tabGroupId, boolean shouldScroll) {
+        List<Tab> tabsInGroup = assumeNonNull(mTabModelSupplier.get()).getTabsInGroup(tabGroupId);
         if (tabsInGroup.isEmpty()) {
             tabsInGroup = null;
         } else if (shouldScroll) {

@@ -284,7 +284,7 @@ class TabGroupRowMediator {
         TabSwitcherPaneBase tabSwitcherPaneBase =
                 (TabSwitcherPaneBase) mPaneManager.getPaneForId(PaneId.TAB_SWITCHER);
         assumeNonNull(tabSwitcherPaneBase);
-        tabSwitcherPaneBase.requestOpenTabGroupDialog(localGroupId.getToken());
+        tabSwitcherPaneBase.requestOpenTabGroupDialog(localGroupId);
     }
 
     private void processDeleteGroup() {

@@ -444,7 +444,7 @@ public class TabGroupListMediatorUnitTest {
         PropertyModel model1 = mModelList.get(0).model;
         model1.get(OPEN_RUNNABLE).run();
         verify(mPaneManager).focusPane(PaneId.TAB_SWITCHER);
-        verify(mTabSwitcherPaneBase).requestOpenTabGroupDialog(LOCAL_GROUP_ID1.getToken());
+        verify(mTabSwitcherPaneBase).requestOpenTabGroupDialog(LOCAL_GROUP_ID1);
 
         // Set up mocks to change behavior after #openTabGroup() is called.
         doAnswer(
@@ -468,7 +468,7 @@ public class TabGroupListMediatorUnitTest {
         verify(mTabGroupUiActionHandler)
                 .openTabGroup(SYNC_GROUP_ID2, OpeningSource.OPENED_FROM_REVISIT_UI);
         verify(mPaneManager, times(2)).focusPane(PaneId.TAB_SWITCHER);
-        verify(mTabSwitcherPaneBase).requestOpenTabGroupDialog(LOCAL_GROUP_ID2.getToken());
+        verify(mTabSwitcherPaneBase).requestOpenTabGroupDialog(LOCAL_GROUP_ID2);
     }
 
     @Test
@@ -508,7 +508,7 @@ public class TabGroupListMediatorUnitTest {
                 .openTabGroup(SYNC_GROUP_ID1, OpeningSource.OPENED_FROM_REVISIT_UI);
         verify(mTabModel, never()).cancelTabClosure(TAB_ID1);
         verify(mPaneManager).focusPane(PaneId.TAB_SWITCHER);
-        verify(mTabSwitcherPaneBase).requestOpenTabGroupDialog(LOCAL_GROUP_ID1.getToken());
+        verify(mTabSwitcherPaneBase).requestOpenTabGroupDialog(LOCAL_GROUP_ID1);
     }
 
     @Test
@@ -533,7 +533,7 @@ public class TabGroupListMediatorUnitTest {
         model1.get(OPEN_RUNNABLE).run();
         verify(mTabModel).cancelTabClosure(TAB_ID1);
         verify(mPaneManager).focusPane(PaneId.TAB_SWITCHER);
-        verify(mTabSwitcherPaneBase).requestOpenTabGroupDialog(LOCAL_GROUP_ID1.getToken());
+        verify(mTabSwitcherPaneBase).requestOpenTabGroupDialog(LOCAL_GROUP_ID1);
     }
 
     @Test
@@ -558,21 +558,19 @@ public class TabGroupListMediatorUnitTest {
         model1.get(OPEN_RUNNABLE).run();
         verify(mTabModel, never()).cancelTabClosure(TAB_ID1);
         verify(mPaneManager).focusPane(PaneId.TAB_SWITCHER);
-        verify(mTabSwitcherPaneBase).requestOpenTabGroupDialog(LOCAL_GROUP_ID1.getToken());
+        verify(mTabSwitcherPaneBase).requestOpenTabGroupDialog(LOCAL_GROUP_ID1);
 
         when(mTab1.isClosing()).thenReturn(true);
         model1.get(OPEN_RUNNABLE).run();
         verify(mTabModel, never()).cancelTabClosure(TAB_ID1);
         verify(mPaneManager, times(2)).focusPane(PaneId.TAB_SWITCHER);
-        verify(mTabSwitcherPaneBase, times(2))
-                .requestOpenTabGroupDialog(LOCAL_GROUP_ID1.getToken());
+        verify(mTabSwitcherPaneBase, times(2)).requestOpenTabGroupDialog(LOCAL_GROUP_ID1);
 
         when(mTab2.isClosing()).thenReturn(true);
         model1.get(OPEN_RUNNABLE).run();
         verify(mTabModel).cancelTabClosure(TAB_ID1);
         verify(mPaneManager, times(3)).focusPane(PaneId.TAB_SWITCHER);
-        verify(mTabSwitcherPaneBase, times(3))
-                .requestOpenTabGroupDialog(LOCAL_GROUP_ID1.getToken());
+        verify(mTabSwitcherPaneBase, times(3)).requestOpenTabGroupDialog(LOCAL_GROUP_ID1);
     }
 
     @Test
