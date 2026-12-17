@@ -5,13 +5,6 @@
 module side_panel.mojom;
 
 import "ui/base/mojom/window_open_disposition.mojom";
-import "ui/gfx/geometry/mojom/geometry.mojom";
-
-// Used to indicate the source item from which the action is triggered.
-enum ActionSource {
-  kBookmark,
-  kPriceTracking,
-};
 
 // Used to indicate the order bookmarks are sorted in the side panel.
 // Do not reorder or re-use values, used by profile prefs and metrics.
@@ -95,57 +88,53 @@ interface BookmarksPageHandler {
   DropBookmarks(string folder_id) => ();
 
   // Opens the edit bookmark dialog.
-  ExecuteEditCommand(array<int64> node_ids, ActionSource source);
+  ExecuteEditCommand(array<int64> node_ids);
 
   // Opens the move bookmark dialog.
-  ExecuteMoveCommand(array<int64> node_ids, ActionSource source);
+  ExecuteMoveCommand(array<int64> node_ids);
 
   // Opens the bookmarks specified by `side_panel_ids` in a new background tab,
   // using the same logic as the native bookmarks context menu.
   // Some of the `side_panel_ids` may be a folder or a url node, so it could
   // also map to a merged node that has an actual string representation.
-  ExecuteOpenInNewTabCommand(
-      array<string> side_panel_ids, ActionSource source);
+  ExecuteOpenInNewTabCommand(array<string> side_panel_ids);
 
   // Opens the bookmarks specified by `side_panel_ids` in a new window,
   // using the same logic as the native bookmarks context menu.
   // Some of the `side_panel_ids` may be a folder or a url node, so it could
   // also map to a merged node that has an actual string representation.
-  ExecuteOpenInNewWindowCommand(
-      array<string> side_panel_ids, ActionSource source);
+  ExecuteOpenInNewWindowCommand(array<string> side_panel_ids);
 
   // Opens the bookmarks specified by `side_panel_ids` in a new off-the-record
   // (Incognito or Isolated) window, using the same logic as the native
   // bookmarks context menu.
   // Some of the `side_panel_ids` may be a folder or a url node, so it could
   // also map to a merged node that has an actual string representation.
-  ExecuteOpenInOffTheRecordWindowCommand(
-      array<string> side_panel_ids, ActionSource source);
+  ExecuteOpenInOffTheRecordWindowCommand(array<string> side_panel_ids);
 
   // Opens the bookmarks specified by `side_panel_ids` in a new tab group, using
   // the same logic as the native bookmarks context menu.
   // Some of the `side_panel_ids` may be a folder or a url node, so it could
   // also map to a merged node that has an actual string representation.
-  ExecuteOpenInNewTabGroupCommand(
-      array<string> side_panel_ids, ActionSource source);
+  ExecuteOpenInNewTabGroupCommand(array<string> side_panel_ids);
 
   // Opens the bookmarks specified by node_ids in a new split view, using
   // the same logic as the native bookmarks context menu.
-  ExecuteOpenInSplitViewCommand(array<int64> node_ids, ActionSource source);
+  ExecuteOpenInSplitViewCommand(array<int64> node_ids);
 
   // Moves bookmark specified by node_id to be a direct descendant of the
   // Bookmarks Bar folder, using the same logic as the native bookmarks context
   // menu.
-  ExecuteAddToBookmarksBarCommand(int64 node_id, ActionSource source);
+  ExecuteAddToBookmarksBarCommand(int64 node_id);
 
   // Moves bookmark specified by node_id to be a direct descendant of the
   // Other Bookmarks folder, using the same logic as the native bookmarks
   // context menu.
-  ExecuteRemoveFromBookmarksBarCommand(int64 node_id, ActionSource source);
+  ExecuteRemoveFromBookmarksBarCommand(int64 node_id);
 
   // Deletes bookmarks specified by node_ids, using the same logic as the
   // native bookmarks context menu.
-  ExecuteDeleteCommand(array<int64> node_ids, ActionSource source);
+  ExecuteDeleteCommand(array<int64> node_ids);
 
   // Checks if the bookmarks specified by `side_panel_ids` can be opened in
   // incognito window. Returns the count of bookmarks that can be opened.
@@ -153,12 +142,10 @@ interface BookmarksPageHandler {
       => (int32 incognito_count);
 
   // Opens the bookmark specified by node_id. Passes the parent folder
-  // depth for metrics collection and the action source to identify
-  // from which surface this request is made.
+  // depth for metrics collection.
   OpenBookmark(int64 node_id,
                int32 parent_folder_depth,
-               ui.mojom.ClickModifiers click_modifiers,
-               ActionSource source);
+               ui.mojom.ClickModifiers click_modifiers);
 
   // Triggers the undo from the BookmarkModel.
   Undo();
@@ -181,13 +168,6 @@ interface BookmarksPageHandler {
   // Called when the view option has been updated and the profile pref should be
   // updated.
   SetViewType(ViewType view_type);
-
-  // Opens a context menu for a bookmark node. The id parameter is internally
-  // an int64 but gets passed as a string from the chrome.bookmarks Extension
-  // API. The point parameter is the location where the context menu is
-  // triggered. The source parameter is the type of source item from which
-  // the context menu is triggered.
-  ShowContextMenu(string id, gfx.mojom.Point point, ActionSource source);
 
   // Notify the backend that the UI is ready to be shown.
   ShowUI();

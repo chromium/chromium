@@ -12,7 +12,6 @@ mojom("mojo_bindings") {
   public_deps = [
     "//mojo/public/mojom/base",
     "//ui/base/mojom",
-    "//ui/gfx/geometry/mojom",
     "//url/mojom:url_mojom_gurl",
   ]
 }
@@ -69,7 +68,6 @@ source_set("impl") {
     "//chrome/browser/undo",
     "//chrome/common",
     "//components/bookmarks/managed",
-    "//components/commerce/core:feature_list",
     "//components/favicon_base",
     "//components/page_image_service",
     "//components/prefs",

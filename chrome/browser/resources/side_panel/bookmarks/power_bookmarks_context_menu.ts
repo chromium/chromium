@@ -15,7 +15,6 @@ import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
-import {ActionSource} from './bookmarks.mojom-webui.js';
 import type {BookmarksTreeNode} from './bookmarks.mojom-webui.js';
 import type {BookmarksApiProxy} from './bookmarks_api_proxy.js';
 import {BookmarksApiProxyImpl} from './bookmarks_api_proxy.js';
@@ -389,29 +388,24 @@ export class PowerBookmarksContextMenuElement extends CrLitElement {
     switch (id) {
       case MenuItemId.OPEN_NEW_TAB:
         this.bookmarksApi_.contextMenuOpenBookmarkInNewTab(
-            this.bookmarks_.map(bookmark => bookmark.id),
-            ActionSource.kBookmark);
+            this.bookmarks_.map(bookmark => bookmark.id));
         break;
       case MenuItemId.OPEN_NEW_WINDOW:
         this.bookmarksApi_.contextMenuOpenBookmarkInNewWindow(
-            this.bookmarks_.map(bookmark => bookmark.id),
-            ActionSource.kBookmark);
+            this.bookmarks_.map(bookmark => bookmark.id));
         break;
       case MenuItemId.OPEN_INCOGNITO:
       case MenuItemId.OPEN_ISOLATED:
         this.bookmarksApi_.contextMenuOpenBookmarkInOffTheRecordWindow(
-            this.bookmarks_.map(bookmark => bookmark.id),
-            ActionSource.kBookmark);
+            this.bookmarks_.map(bookmark => bookmark.id));
         break;
       case MenuItemId.OPEN_NEW_TAB_GROUP:
         this.bookmarksApi_.contextMenuOpenBookmarkInNewTabGroup(
-            this.bookmarks_.map(bookmark => bookmark.id),
-            ActionSource.kBookmark);
+            this.bookmarks_.map(bookmark => bookmark.id));
         break;
       case MenuItemId.OPEN_SPLIT_VIEW:
         this.bookmarksApi_.contextMenuOpenBookmarkInSplitView(
-            this.bookmarks_.map(bookmark => bookmark.id),
-            ActionSource.kBookmark);
+            this.bookmarks_.map(bookmark => bookmark.id));
         break;
       case MenuItemId.ADD_TO_BOOKMARKS_BAR:
         assert(this.bookmarks_.length === 1);
@@ -419,7 +413,7 @@ export class PowerBookmarksContextMenuElement extends CrLitElement {
           this.dispatchDisabledFeatureEvent_();
         } else {
           this.bookmarksApi_.contextMenuAddToBookmarksBar(
-              this.bookmarks_[0]!.id, ActionSource.kBookmark);
+              this.bookmarks_[0]!.id);
         }
         break;
       case MenuItemId.REMOVE_FROM_BOOKMARKS_BAR:
@@ -428,7 +422,7 @@ export class PowerBookmarksContextMenuElement extends CrLitElement {
           this.dispatchDisabledFeatureEvent_();
         } else {
           this.bookmarksApi_.contextMenuRemoveFromBookmarksBar(
-              this.bookmarks_[0]!.id, ActionSource.kBookmark);
+              this.bookmarks_[0]!.id);
         }
         break;
       case MenuItemId.TRACK_PRICE:
@@ -465,8 +459,7 @@ export class PowerBookmarksContextMenuElement extends CrLitElement {
           this.dispatchDisabledFeatureEvent_();
         } else {
           this.bookmarksApi_.contextMenuDelete(
-              this.bookmarks_.map(bookmark => bookmark.id),
-              ActionSource.kBookmark);
+              this.bookmarks_.map(bookmark => bookmark.id));
           this.fire('delete-clicked', {bookmarks: this.bookmarks_});
         }
         break;

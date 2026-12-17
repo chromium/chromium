@@ -20,7 +20,6 @@
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webui/bookmarks/bookmark_prefs.h"
 #include "chrome/browser/ui/webui/commerce/price_tracking_handler.h"
-#include "chrome/browser/ui/webui/commerce/shopping_list_context_menu_controller.h"
 #include "chrome/browser/ui/webui/favicon_source.h"
 #include "chrome/browser/ui/webui/plural_string_handler.h"
 #include "chrome/browser/ui/webui/sanitized_image/sanitized_image_source.h"
@@ -33,9 +32,7 @@
 #include "chrome/grit/side_panel_shared_resources_map.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/common/bookmark_pref_names.h"
-#include "components/commerce/core/commerce_feature_list.h"
 #include "components/commerce/core/shopping_service.h"
-#include "components/commerce/core/webui/shopping_service_handler.h"
 #include "components/favicon_base/favicon_url_parser.h"
 #include "components/page_image_service/image_service.h"
 #include "components/page_image_service/image_service_handler.h"
@@ -90,13 +87,6 @@ BookmarksSidePanelUI::BookmarksSidePanelUI(content::WebUI* web_ui)
       {"tooltipNewFolder", IDS_BOOKMARKS_NEW_FOLDER_TOOLTIP},
       {"tooltipEdit", IDS_EDIT},
       {"tooltipBack", IDS_BOOKMARKS_BACK_BUTTON_TOOLTIP},
-      {"shoppingListFolderTitle", IDS_SIDE_PANEL_TRACKED_PRODUCTS},
-      {"shoppingListTrackPriceButtonDescription",
-       IDS_PRICE_TRACKING_TRACK_PRODUCT_ACCESSIBILITY},
-      {"shoppingListUntrackPriceButtonDescription",
-       IDS_PRICE_TRACKING_UNTRACK_PRODUCT_ACCESSIBILITY},
-      {"shoppingListErrorMessage", IDS_PRICE_TRACKING_SIDE_PANEL_ERROR_MESSAGE},
-      {"shoppingListErrorButton", IDS_PRICE_TRACKING_SIDE_PANEL_ERROR_BUTTON},
       {"sortByType", IDS_BOOKMARKS_SORT_BY_TYPE},
       {"allBookmarks", IDS_BOOKMARKS_ALL_BOOKMARKS},
       {"priceTrackingLabel", IDS_BOOKMARKS_LABEL_TRACKED_PRODUCTS},
@@ -181,8 +171,6 @@ BookmarksSidePanelUI::BookmarksSidePanelUI(content::WebUI* web_ui)
   source->AddBoolean(
       "editBookmarksEnabled",
       prefs->GetBoolean(bookmarks::prefs::kEditBookmarksEnabled));
-  source->AddBoolean("shoppingListEnabled",
-                     commerce::IsShoppingListAllowedForEnterprise(prefs));
 
   source->AddBoolean("guestMode", profile->IsGuestSession());
   source->AddBoolean("incognitoMode", profile->IsIncognitoProfile());
@@ -238,13 +226,6 @@ void BookmarksSidePanelUI::BindInterface(
 
 void BookmarksSidePanelUI::BindInterface(
     mojo::PendingReceiver<
-        shopping_service::mojom::ShoppingServiceHandlerFactory> receiver) {
-  shopping_service_factory_receiver_.reset();
-  shopping_service_factory_receiver_.Bind(std::move(receiver));
-}
-
-void BookmarksSidePanelUI::BindInterface(
-    mojo::PendingReceiver<
         commerce::price_tracking::mojom::PriceTrackingHandlerFactory>
         receiver) {
   price_tracking_factory_receiver_.reset();
@@ -265,32 +246,11 @@ void BookmarksSidePanelUI::BindInterface(
           std::move(pending_image_handler), std::move(image_service_weak));
 }
 
-commerce::ShoppingListContextMenuController*
-BookmarksSidePanelUI::GetShoppingListContextMenuController() {
-  return shopping_list_context_menu_controller_.get();
-}
-
 void BookmarksSidePanelUI::CreateBookmarksPageHandler(
     mojo::PendingRemote<side_panel::mojom::BookmarksPage> page,
     mojo::PendingReceiver<side_panel::mojom::BookmarksPageHandler> receiver) {
   bookmarks_page_handler_ = std::make_unique<BookmarksPageHandler>(
       std::move(receiver), std::move(page), this, web_ui());
-}
-
-void BookmarksSidePanelUI::CreateShoppingServiceHandler(
-    mojo::PendingReceiver<shopping_service::mojom::ShoppingServiceHandler>
-        receiver) {
-  Profile* const profile = Profile::FromWebUI(web_ui());
-  bookmarks::BookmarkModel* bookmark_model =
-      BookmarkModelFactory::GetForBrowserContext(profile);
-  commerce::ShoppingService* shopping_service =
-      commerce::ShoppingServiceFactory::GetForBrowserContext(profile);
-  feature_engagement::Tracker* const tracker =
-      feature_engagement::TrackerFactory::GetForBrowserContext(profile);
-  shopping_service_handler_ =
-      std::make_unique<commerce::ShoppingServiceHandler>(
-          std::move(receiver), bookmark_model, shopping_service,
-          profile->GetPrefs(), tracker, nullptr, nullptr);
 }
 
 void BookmarksSidePanelUI::CreatePriceTrackingHandler(
@@ -307,9 +267,6 @@ void BookmarksSidePanelUI::CreatePriceTrackingHandler(
   price_tracking_handler_ = std::make_unique<commerce::PriceTrackingHandler>(
       std::move(page), std::move(receiver), web_ui(), shopping_service, tracker,
       bookmark_model);
-  shopping_list_context_menu_controller_ =
-      std::make_unique<commerce::ShoppingListContextMenuController>(
-          bookmark_model, shopping_service, price_tracking_handler_.get());
 }
 
 bool BookmarksSidePanelUI::IsIncognitoModeAvailable() {

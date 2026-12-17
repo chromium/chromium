@@ -34,7 +34,6 @@ import {PluralStringProxyImpl} from '//resources/js/plural_string_proxy.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 
-import {ActionSource} from './bookmarks.mojom-webui.js';
 import type {BookmarksTreeNode} from './bookmarks.mojom-webui.js';
 import type {BookmarksApiProxy} from './bookmarks_api_proxy.js';
 import {BookmarksApiProxyImpl} from './bookmarks_api_proxy.js';
@@ -526,10 +525,10 @@ export class PowerBookmarksAppElement extends CrLitElement implements
   private showEditDialog_(bookmarks: BookmarksTreeNode[], moveOnly: boolean) {
     if (moveOnly) {
       this.bookmarksApi_.contextMenuMove(
-          bookmarks.map(bookmark => bookmark.id), ActionSource.kBookmark);
+          bookmarks.map(bookmark => bookmark.id));
     } else {
       this.bookmarksApi_.contextMenuEdit(
-          bookmarks.map(bookmark => bookmark.id), ActionSource.kBookmark);
+          bookmarks.map(bookmark => bookmark.id));
     }
   }
 

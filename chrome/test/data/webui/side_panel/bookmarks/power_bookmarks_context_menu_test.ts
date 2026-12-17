@@ -447,7 +447,7 @@ suite('SidePanelPowerBookmarksContextMenuTest', () => {
     assertTrue(!isolatedButton.disabled);
 
     isolatedButton.click();
-    const [ids] = await bookmarksApi.whenCalled(
+    const ids = await bookmarksApi.whenCalled(
         'contextMenuOpenBookmarkInOffTheRecordWindow');
     assertDeepEquals(['3'], ids);
   });

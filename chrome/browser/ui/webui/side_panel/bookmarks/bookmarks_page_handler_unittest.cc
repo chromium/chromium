@@ -1249,8 +1249,7 @@ TEST_F(BookmarksPageHandlerTest, OpenBookmark) {
       &bookmarks::BookmarkNavigationWrapper::SetInstanceForTesting, nullptr));
 
   handler()->OpenBookmark(node->id(), /*parent_folder_depth=*/0,
-                          ui::mojom::ClickModifiers::New(),
-                          side_panel::mojom::ActionSource::kBookmark);
+                          ui::mojom::ClickModifiers::New());
 
   EXPECT_EQ(
       1, user_action_tester.GetActionCount("SidePanel.Bookmarks.Navigation"));
@@ -1284,8 +1283,7 @@ TEST_F(BookmarksPageHandlerTest, OpenBookmarkSynchronouslyDestroysHandler) {
   // handler. Ensure this does not cause a crash or use-after-free, and that
   // metrics are still recorded.
   handler()->OpenBookmark(node->id(), /*parent_folder_depth=*/0,
-                          ui::mojom::ClickModifiers::New(),
-                          side_panel::mojom::ActionSource::kBookmark);
+                          ui::mojom::ClickModifiers::New());
 
   EXPECT_TRUE(handler_destroyed);
   EXPECT_EQ(
@@ -1311,8 +1309,7 @@ TEST_F(BookmarksPageHandlerTest, OpenBookmarkPromptConfirmed) {
       &bookmarks::BookmarkNavigationWrapper::SetInstanceForTesting, nullptr));
 
   handler()->OpenBookmark(folder->id(), /*parent_folder_depth=*/1,
-                          ui::mojom::ClickModifiers::New(),
-                          side_panel::mojom::ActionSource::kBookmark);
+                          ui::mojom::ClickModifiers::New());
 
   // Metrics must not be logged while the confirmation prompt is pending.
   ASSERT_TRUE(wrapper.has_pending_prompt());
@@ -1352,8 +1349,7 @@ TEST_F(BookmarksPageHandlerTest, OpenBookmarkPromptCancelled) {
       &bookmarks::BookmarkNavigationWrapper::SetInstanceForTesting, nullptr));
 
   handler()->OpenBookmark(folder->id(), /*parent_folder_depth=*/0,
-                          ui::mojom::ClickModifiers::New(),
-                          side_panel::mojom::ActionSource::kBookmark);
+                          ui::mojom::ClickModifiers::New());
 
   ASSERT_TRUE(wrapper.has_pending_prompt());
   wrapper.ResolvePrompt(/*confirmed=*/false);
@@ -1383,8 +1379,7 @@ TEST_F(BookmarksPageHandlerTest,
       &bookmarks::BookmarkNavigationWrapper::SetInstanceForTesting, nullptr));
 
   handler()->OpenBookmark(folder->id(), /*parent_folder_depth=*/0,
-                          ui::mojom::ClickModifiers::New(),
-                          side_panel::mojom::ActionSource::kBookmark);
+                          ui::mojom::ClickModifiers::New());
 
   ASSERT_TRUE(wrapper.has_pending_prompt());
 
@@ -1418,8 +1413,7 @@ TEST_F(BookmarksPageHandlerTest, OpenBookmarkDoesNotLogWhenNoBookmarksOpened) {
 
   // Empty folders do not open any tabs.
   handler()->OpenBookmark(empty_folder->id(), /*parent_folder_depth=*/0,
-                          ui::mojom::ClickModifiers::New(),
-                          side_panel::mojom::ActionSource::kBookmark);
+                          ui::mojom::ClickModifiers::New());
   EXPECT_EQ(0u, wrapper.navigate_count());
   EXPECT_EQ(
       0, user_action_tester.GetActionCount("SidePanel.Bookmarks.Navigation"));
@@ -1429,8 +1423,7 @@ TEST_F(BookmarksPageHandlerTest, OpenBookmarkDoesNotLogWhenNoBookmarksOpened) {
   auto middle_click = ui::mojom::ClickModifiers::New();
   middle_click->middle_button = true;
   handler()->OpenBookmark(js_bookmark->id(), /*parent_folder_depth=*/0,
-                          std::move(middle_click),
-                          side_panel::mojom::ActionSource::kBookmark);
+                          std::move(middle_click));
   EXPECT_EQ(0u, wrapper.navigate_count());
   EXPECT_EQ(
       0, user_action_tester.GetActionCount("SidePanel.Bookmarks.Navigation"));
@@ -1438,37 +1431,12 @@ TEST_F(BookmarksPageHandlerTest, OpenBookmarkDoesNotLogWhenNoBookmarksOpened) {
 
   // Javascript bookmarklets opened in the current tab do navigate and log.
   handler()->OpenBookmark(js_bookmark->id(), /*parent_folder_depth=*/0,
-                          ui::mojom::ClickModifiers::New(),
-                          side_panel::mojom::ActionSource::kBookmark);
+                          ui::mojom::ClickModifiers::New());
   EXPECT_EQ(1u, wrapper.navigate_count());
   EXPECT_EQ(
       1, user_action_tester.GetActionCount("SidePanel.Bookmarks.Navigation"));
   histogram_tester.ExpectUniqueSample(
       "Bookmarks.LaunchLocation", BookmarkLaunchLocation::kSidePanelFolder, 1);
-}
-
-TEST_F(BookmarksPageHandlerTest,
-       OpenBookmarkPriceTrackingDoesNotLogNavigation) {
-  base::HistogramTester histogram_tester;
-  base::UserActionTester user_action_tester;
-
-  const bookmarks::BookmarkNode* node =
-      model()->AddURL(model()->bookmark_bar_node(), 0, u"Product",
-                      GURL("https://example.com/product"));
-
-  TestBookmarkNavigationWrapper wrapper;
-  bookmarks::BookmarkNavigationWrapper::SetInstanceForTesting(&wrapper);
-  base::ScopedClosureRunner reset_nav_wrapper(base::BindOnce(
-      &bookmarks::BookmarkNavigationWrapper::SetInstanceForTesting, nullptr));
-
-  handler()->OpenBookmark(node->id(), /*parent_folder_depth=*/0,
-                          ui::mojom::ClickModifiers::New(),
-                          side_panel::mojom::ActionSource::kPriceTracking);
-
-  EXPECT_EQ(1u, wrapper.navigate_count());
-  EXPECT_EQ(
-      0, user_action_tester.GetActionCount("SidePanel.Bookmarks.Navigation"));
-  histogram_tester.ExpectTotalCount("Bookmarks.LaunchLocation", 0);
 }
 
 }  // namespace

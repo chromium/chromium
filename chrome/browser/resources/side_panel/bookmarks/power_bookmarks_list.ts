@@ -25,7 +25,7 @@ import {loadTimeData} from '//resources/js/load_time_data.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 
-import {ActionSource, ViewType} from './bookmarks.mojom-webui.js';
+import {ViewType} from './bookmarks.mojom-webui.js';
 import type {BookmarksTreeNode, SortOrder} from './bookmarks.mojom-webui.js';
 import type {BookmarksApiProxy} from './bookmarks_api_proxy.js';
 import {BookmarksApiProxyImpl} from './bookmarks_api_proxy.js';
@@ -1115,8 +1115,7 @@ export class PowerBookmarksListElement extends CrLitElement implements
               ctrlKey: event.detail.event.ctrlKey,
               metaKey: event.detail.event.metaKey,
               shiftKey: event.detail.event.shiftKey,
-            },
-            ActionSource.kBookmark);
+            });
       }
     }
     // TODO(crbug.com/493823435): Determine if this iron-list related workaround

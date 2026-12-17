@@ -5,7 +5,7 @@
 import type {ChromeEvent} from '/tools/typescript/definitions/chrome_event.js';
 import type {ClickModifiers} from 'chrome://resources/mojo/ui/base/mojom/window_open_disposition.mojom-webui.js';
 
-import type {ActionSource, SortOrder, ViewType} from './bookmarks.mojom-webui.js';
+import type {SortOrder, ViewType} from './bookmarks.mojom-webui.js';
 import {BookmarksPageCallbackRouter, BookmarksPageHandlerFactory, BookmarksPageHandlerRemote} from './bookmarks.mojom-webui.js';
 import type {BookmarksTreeNode} from './bookmarks.mojom-webui.js';
 
@@ -33,24 +33,19 @@ export interface BookmarksApiProxy {
   getIncognitoAvailableCount(ids: string[]): Promise<{incognitoCount: number}>;
   undo(): void;
   renameBookmark(id: string, title: string): void;
-  openBookmark(
-      id: string, depth: number, clickModifiers: ClickModifiers,
-      source: ActionSource): void;
+  openBookmark(id: string, depth: number, clickModifiers: ClickModifiers): void;
 
   // Context menu.
-  showContextMenu(id: string, x: number, y: number, source: ActionSource): void;
-  contextMenuOpenBookmarkInNewTab(ids: string[], source: ActionSource): void;
-  contextMenuOpenBookmarkInNewWindow(ids: string[], source: ActionSource): void;
-  contextMenuOpenBookmarkInOffTheRecordWindow(
-      ids: string[], source: ActionSource): void;
-  contextMenuOpenBookmarkInNewTabGroup(ids: string[], source: ActionSource):
-      void;
-  contextMenuOpenBookmarkInSplitView(ids: string[], source: ActionSource): void;
-  contextMenuEdit(ids: string[], source: ActionSource): void;
-  contextMenuMove(ids: string[], source: ActionSource): void;
-  contextMenuAddToBookmarksBar(id: string, source: ActionSource): void;
-  contextMenuRemoveFromBookmarksBar(id: string, source: ActionSource): void;
-  contextMenuDelete(ids: string[], source: ActionSource): void;
+  contextMenuOpenBookmarkInNewTab(ids: string[]): void;
+  contextMenuOpenBookmarkInNewWindow(ids: string[]): void;
+  contextMenuOpenBookmarkInOffTheRecordWindow(ids: string[]): void;
+  contextMenuOpenBookmarkInNewTabGroup(ids: string[]): void;
+  contextMenuOpenBookmarkInSplitView(ids: string[]): void;
+  contextMenuEdit(ids: string[]): void;
+  contextMenuMove(ids: string[]): void;
+  contextMenuAddToBookmarksBar(id: string): void;
+  contextMenuRemoveFromBookmarksBar(id: string): void;
+  contextMenuDelete(ids: string[]): void;
 }
 
 export class BookmarksApiProxyImpl implements BookmarksApiProxy {
@@ -78,46 +73,44 @@ export class BookmarksApiProxyImpl implements BookmarksApiProxy {
     this.handler.bookmarkCurrentTabInFolder(folderId);
   }
 
-  contextMenuOpenBookmarkInNewTab(ids: string[], source: ActionSource) {
-    this.handler.executeOpenInNewTabCommand(ids, source);
+  contextMenuOpenBookmarkInNewTab(ids: string[]) {
+    this.handler.executeOpenInNewTabCommand(ids);
   }
 
-  contextMenuOpenBookmarkInNewWindow(ids: string[], source: ActionSource) {
-    this.handler.executeOpenInNewWindowCommand(ids, source);
+  contextMenuOpenBookmarkInNewWindow(ids: string[]) {
+    this.handler.executeOpenInNewWindowCommand(ids);
   }
 
-  contextMenuOpenBookmarkInOffTheRecordWindow(
-      ids: string[], source: ActionSource) {
-    this.handler.executeOpenInOffTheRecordWindowCommand(ids, source);
+  contextMenuOpenBookmarkInOffTheRecordWindow(ids: string[]) {
+    this.handler.executeOpenInOffTheRecordWindowCommand(ids);
   }
 
-  contextMenuOpenBookmarkInNewTabGroup(ids: string[], source: ActionSource) {
-    this.handler.executeOpenInNewTabGroupCommand(ids, source);
+  contextMenuOpenBookmarkInNewTabGroup(ids: string[]) {
+    this.handler.executeOpenInNewTabGroupCommand(ids);
   }
 
-  contextMenuOpenBookmarkInSplitView(ids: string[], source: ActionSource) {
-    this.handler.executeOpenInSplitViewCommand(
-        ids.map(id => BigInt(id)), source);
+  contextMenuOpenBookmarkInSplitView(ids: string[]) {
+    this.handler.executeOpenInSplitViewCommand(ids.map(id => BigInt(id)));
   }
 
-  contextMenuEdit(ids: string[], source: ActionSource) {
-    this.handler.executeEditCommand(ids.map(id => BigInt(id)), source);
+  contextMenuEdit(ids: string[]) {
+    this.handler.executeEditCommand(ids.map(id => BigInt(id)));
   }
 
-  contextMenuMove(ids: string[], source: ActionSource) {
-    this.handler.executeMoveCommand(ids.map(id => BigInt(id)), source);
+  contextMenuMove(ids: string[]) {
+    this.handler.executeMoveCommand(ids.map(id => BigInt(id)));
   }
 
-  contextMenuAddToBookmarksBar(id: string, source: ActionSource) {
-    this.handler.executeAddToBookmarksBarCommand(BigInt(id), source);
+  contextMenuAddToBookmarksBar(id: string) {
+    this.handler.executeAddToBookmarksBarCommand(BigInt(id));
   }
 
-  contextMenuRemoveFromBookmarksBar(id: string, source: ActionSource) {
-    this.handler.executeRemoveFromBookmarksBarCommand(BigInt(id), source);
+  contextMenuRemoveFromBookmarksBar(id: string) {
+    this.handler.executeRemoveFromBookmarksBarCommand(BigInt(id));
   }
 
-  contextMenuDelete(ids: string[], source: ActionSource) {
-    this.handler.executeDeleteCommand(ids.map(id => BigInt(id)), source);
+  contextMenuDelete(ids: string[]) {
+    this.handler.executeDeleteCommand(ids.map(id => BigInt(id)));
   }
 
   createFolder(parentId: string, title: string) {
@@ -151,10 +144,8 @@ export class BookmarksApiProxyImpl implements BookmarksApiProxy {
     return chrome.bookmarkManagerPrivate.isActiveTabInSplit();
   }
 
-  openBookmark(
-      id: string, depth: number, clickModifiers: ClickModifiers,
-      source: ActionSource) {
-    this.handler.openBookmark(BigInt(id), depth, clickModifiers, source);
+  openBookmark(id: string, depth: number, clickModifiers: ClickModifiers) {
+    this.handler.openBookmark(BigInt(id), depth, clickModifiers);
   }
 
   renameBookmark(id: string, title: string) {
@@ -167,10 +158,6 @@ export class BookmarksApiProxyImpl implements BookmarksApiProxy {
 
   setViewType(viewType: ViewType) {
     this.handler.setViewType(viewType);
-  }
-
-  showContextMenu(id: string, x: number, y: number, source: ActionSource) {
-    this.handler.showContextMenu(id, {x, y}, source);
   }
 
   showUi() {

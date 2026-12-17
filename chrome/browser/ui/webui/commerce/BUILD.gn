@@ -20,7 +20,6 @@ if (!is_android) {
       "price_insights_handler.h",
       "price_tracking_handler.h",
       "shopping_insights_side_panel_ui.h",
-      "shopping_list_context_menu_controller.h",
       "shopping_ui_handler_delegate.h",
     ]
     public_deps = [
@@ -43,13 +42,11 @@ if (!is_android) {
       "price_insights_handler.cc",
       "price_tracking_handler.cc",
       "shopping_insights_side_panel_ui.cc",
-      "shopping_list_context_menu_controller.cc",
       "shopping_ui_handler_delegate.cc",
     ]
 
     deps = [
       ":commerce",
-      "//chrome/app:command_ids",
       "//chrome/browser:browser_process",
       "//chrome/browser/bookmarks",
       "//chrome/browser/commerce",
@@ -121,14 +118,10 @@ if (!is_android) {
 
   source_set("unit_tests") {
     testonly = true
-    sources = [
-      "price_tracking_handler_unittest.cc",
-      "shopping_list_context_menu_controller_unittest.cc",
-    ]
+    sources = [ "price_tracking_handler_unittest.cc" ]
     deps = [
       ":commerce",
       ":impl",
-      "//chrome/app:command_ids",
       "//components/bookmarks/browser",
       "//components/bookmarks/test",
       "//components/commerce/core:account_checker_test_support",
@@ -138,11 +131,8 @@ if (!is_android) {
       "//components/power_bookmarks/core",
       "//components/power_bookmarks/core:proto",
       "//components/prefs:test_support",
-      "//components/strings:components_strings_grit",
       "//content/test:test_support",
       "//testing/gtest",
-      "//ui/base",
-      "//ui/menus",
     ]
   }
 }

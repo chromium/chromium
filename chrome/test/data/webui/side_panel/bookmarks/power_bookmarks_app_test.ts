@@ -5,7 +5,7 @@
 import 'chrome://bookmarks-side-panel.top-chrome/power_bookmarks_list.js';
 import 'chrome://bookmarks-side-panel.top-chrome/power_bookmarks_app.js';
 
-import {ActionSource, SortOrder, ViewType} from 'chrome://bookmarks-side-panel.top-chrome/bookmarks.mojom-webui.js';
+import {SortOrder, ViewType} from 'chrome://bookmarks-side-panel.top-chrome/bookmarks.mojom-webui.js';
 import {BookmarksApiProxyImpl} from 'chrome://bookmarks-side-panel.top-chrome/bookmarks_api_proxy.js';
 import type {PowerBookmarkRowElement} from 'chrome://bookmarks-side-panel.top-chrome/power_bookmark_row.js';
 import {BOOKMARK_ROW_LOAD_EVENT} from 'chrome://bookmarks-side-panel.top-chrome/power_bookmark_row.js';
@@ -1147,11 +1147,7 @@ suite('General', () => {
 
       // The native edit dialog is opened.
       assertEquals(1, bookmarksApi.getCallCount('contextMenuEdit'));
-      assertEquals(
-          bookmarkId, bookmarksApi.getArgs('contextMenuEdit')[0][0][0]);
-      assertEquals(
-          ActionSource.kBookmark,
-          bookmarksApi.getArgs('contextMenuEdit')[0][1]);
+      assertEquals(bookmarkId, bookmarksApi.getArgs('contextMenuEdit')[0][0]);
     });
 
     test('MoveBookmarks', async () => {
@@ -1184,11 +1180,7 @@ suite('General', () => {
 
       // The native move dialog is opened.
       assertEquals(1, bookmarksApi.getCallCount('contextMenuMove'));
-      assertEquals(
-          bookmarkId, bookmarksApi.getArgs('contextMenuMove')[0][0][0]);
-      assertEquals(
-          ActionSource.kBookmark,
-          bookmarksApi.getArgs('contextMenuMove')[0][1]);
+      assertEquals(bookmarkId, bookmarksApi.getArgs('contextMenuMove')[0][0]);
     });
 
     test('LogsBookmarkCountMetric', async () => {

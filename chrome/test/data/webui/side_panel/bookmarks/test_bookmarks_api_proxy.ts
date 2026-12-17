@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {ActionSource, BookmarksPageRemote, BookmarksTreeNode, SortOrder, ViewType} from 'chrome://bookmarks-side-panel.top-chrome/bookmarks.mojom-webui.js';
+import type {BookmarksPageRemote, BookmarksTreeNode, SortOrder, ViewType} from 'chrome://bookmarks-side-panel.top-chrome/bookmarks.mojom-webui.js';
 import {BookmarksPageCallbackRouter} from 'chrome://bookmarks-side-panel.top-chrome/bookmarks.mojom-webui.js';
 import type {BookmarksApiProxy} from 'chrome://bookmarks-side-panel.top-chrome/bookmarks_api_proxy.js';
 import type {ClickModifiers} from 'chrome://resources/mojo/ui/base/mojom/window_open_disposition.mojom-webui.js';
@@ -43,7 +43,6 @@ export class TestBookmarksApiProxy extends TestBrowserProxy implements
       'renameBookmark',
       'setSortOrder',
       'setViewType',
-      'showContextMenu',
       'showUi',
       'undo',
       'getAllBookmarks',
@@ -78,52 +77,48 @@ export class TestBookmarksApiProxy extends TestBrowserProxy implements
     this.methodCalled('bookmarkCurrentTabInFolder');
   }
 
-  openBookmark(
-      id: string, depth: number, clickModifiers: ClickModifiers,
-      source: ActionSource) {
-    this.methodCalled('openBookmark', id, depth, clickModifiers, source);
+  openBookmark(id: string, depth: number, clickModifiers: ClickModifiers) {
+    this.methodCalled('openBookmark', id, depth, clickModifiers);
   }
 
-  contextMenuOpenBookmarkInNewTab(ids: string[], source: ActionSource) {
-    this.methodCalled('contextMenuOpenBookmarkInNewTab', ids, source);
+  contextMenuOpenBookmarkInNewTab(ids: string[]) {
+    this.methodCalled('contextMenuOpenBookmarkInNewTab', ids);
   }
 
-  contextMenuOpenBookmarkInNewWindow(ids: string[], source: ActionSource) {
-    this.methodCalled('contextMenuOpenBookmarkInNewWindow', ids, source);
+  contextMenuOpenBookmarkInNewWindow(ids: string[]) {
+    this.methodCalled('contextMenuOpenBookmarkInNewWindow', ids);
   }
 
-  contextMenuOpenBookmarkInOffTheRecordWindow(
-      ids: string[], source: ActionSource) {
-    this.methodCalled(
-        'contextMenuOpenBookmarkInOffTheRecordWindow', ids, source);
+  contextMenuOpenBookmarkInOffTheRecordWindow(ids: string[]) {
+    this.methodCalled('contextMenuOpenBookmarkInOffTheRecordWindow', ids);
   }
 
-  contextMenuOpenBookmarkInNewTabGroup(ids: string[], source: ActionSource) {
-    this.methodCalled('contextMenuOpenBookmarkInNewTabGroup', ids, source);
+  contextMenuOpenBookmarkInNewTabGroup(ids: string[]) {
+    this.methodCalled('contextMenuOpenBookmarkInNewTabGroup', ids);
   }
 
-  contextMenuOpenBookmarkInSplitView(ids: string[], source: ActionSource) {
-    this.methodCalled('contextMenuOpenBookmarkInSplitView', ids, source);
+  contextMenuOpenBookmarkInSplitView(ids: string[]) {
+    this.methodCalled('contextMenuOpenBookmarkInSplitView', ids);
   }
 
-  contextMenuEdit(ids: string[], source: ActionSource) {
-    this.methodCalled('contextMenuEdit', ids, source);
+  contextMenuEdit(ids: string[]) {
+    this.methodCalled('contextMenuEdit', ids);
   }
 
-  contextMenuMove(ids: string[], source: ActionSource) {
-    this.methodCalled('contextMenuMove', ids, source);
+  contextMenuMove(ids: string[]) {
+    this.methodCalled('contextMenuMove', ids);
   }
 
-  contextMenuAddToBookmarksBar(id: string, source: ActionSource) {
-    this.methodCalled('contextMenuAddToBookmarksBar', id, source);
+  contextMenuAddToBookmarksBar(id: string) {
+    this.methodCalled('contextMenuAddToBookmarksBar', id);
   }
 
-  contextMenuRemoveFromBookmarksBar(id: string, source: ActionSource) {
-    this.methodCalled('contextMenuRemoveFromBookmarksBar', id, source);
+  contextMenuRemoveFromBookmarksBar(id: string) {
+    this.methodCalled('contextMenuRemoveFromBookmarksBar', id);
   }
 
-  contextMenuDelete(ids: string[], source: ActionSource) {
-    this.methodCalled('contextMenuDelete', ids, source);
+  contextMenuDelete(ids: string[]) {
+    this.methodCalled('contextMenuDelete', ids);
   }
 
   createFolder(parentId: string, title: string):
@@ -152,10 +147,6 @@ export class TestBookmarksApiProxy extends TestBrowserProxy implements
 
   setViewType(viewType: ViewType) {
     this.methodCalled('setViewType', viewType);
-  }
-
-  showContextMenu(id: string, x: number, y: number, source: ActionSource) {
-    this.methodCalled('showContextMenu', id, x, y, source);
   }
 
   showUi() {
