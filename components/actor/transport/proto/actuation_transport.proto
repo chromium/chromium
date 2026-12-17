@@ -84,7 +84,7 @@ message BrowserToServerPayload {
 }
 
 // Downstream request to initiate a task on the target browser instance.
-// Next ID: 7
+// Next ID: 8
 message StartTaskRequest {
   // Human-readable title displayed in browser task UI and indicators.
   string task_title = 1;
@@ -113,6 +113,11 @@ message StartTaskRequest {
   // Omitted (false) by callers that do not render yield screenshots (e.g.
   // control-arm experiments or non-Gemini callers).
   bool capture_yield_screenshots = 6;
+
+  // When true, Chrome skips recording the task's navigations and actions in
+  // browsing history and critical action history. Defaults to false when
+  // unset.
+  bool skip_history_recording = 7;
 }
 
 // Identifies the conversation that started a task.

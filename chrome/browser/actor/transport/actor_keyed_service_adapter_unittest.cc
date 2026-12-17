@@ -485,6 +485,29 @@ TEST_F(ActorKeyedServiceAdapterTest,
   EXPECT_EQ(future.Get<1>().status(), proto::StartTaskResponse::STATUS_OK);
 }
 
+TEST_F(ActorKeyedServiceAdapterTest,
+       StartTaskSkipsHistoryRecordingWhenRequested) {
+  proto::StartTaskRequest request;
+  request.set_skip_history_recording(true);
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> future;
+
+  adapter_.StartTask(request, future.GetCallback());
+
+  ActorTask* task = actor_service_->GetTask(std::get<0>(future.Get()));
+  ASSERT_TRUE(task);
+  EXPECT_TRUE(task->skip_history_recording());
+}
+
+TEST_F(ActorKeyedServiceAdapterTest, StartTaskRecordsHistoryByDefault) {
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> future;
+
+  adapter_.StartTask(proto::StartTaskRequest(), future.GetCallback());
+
+  ActorTask* task = actor_service_->GetTask(std::get<0>(future.Get()));
+  ASSERT_TRUE(task);
+  EXPECT_FALSE(task->skip_history_recording());
+}
+
 TEST_F(ActorKeyedServiceAdapterTest, StartTaskPopulatesTitleAndBoundSurfaces) {
   std::unique_ptr<tabs::MockTabInterface> mock_tab =
       CreateMockTab(/*contents=*/nullptr);

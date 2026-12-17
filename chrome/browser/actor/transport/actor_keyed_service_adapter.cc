@@ -446,6 +446,7 @@ void ActorKeyedServiceAdapter::StartTask(const proto::StartTaskRequest& request,
   options.transport_session_id = transport_session_id_;
   options.initial_flow_turn_index = initial_turn_index;
   options.flow_log_sink = flow_log_sink_;
+  options.skip_history_recording = request.skip_history_recording();
   if (request.has_agent_container_config()) {
     options.agent_container_config = request.agent_container_config();
   }
