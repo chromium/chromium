@@ -1090,6 +1090,11 @@ void TabView::ResetCollectionNode() {
   selected_ = false;
   UpdateZOrder();
 
+  // Disable throbber layer painting so the detached tab does not keep a
+  // ui::Layer alive during the close animation, since
+  // UpdateLoadingAnimations() no longer visits it.
+  icon_->SetCanPaintToLayer(false);
+
   // Update the callbacks for the buttons so that we don't call anything that
   // needs the node.
   close_button_->SetCallback(base::RepeatingClosure(base::DoNothing()));

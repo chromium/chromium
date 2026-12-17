@@ -34,6 +34,7 @@
 #include "chrome/browser/ui/tabs/saved_tab_groups/tab_group_sync_service_initialized_observer.h"
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
 #include "chrome/browser/ui/tabs/tab_change_type.h"
+#include "chrome/browser/ui/tabs/tab_data.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -70,6 +71,7 @@
 #include "components/data_sharing/public/features.h"
 #include "components/saved_tab_groups/public/tab_group_sync_service.h"
 #include "components/tabs/public/tab_alert.h"
+#include "components/tabs/public/tab_network_state.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/test/browser_test.h"
@@ -102,6 +104,7 @@
 #include "ui/views/focus/focus_manager.h"
 #include "ui/views/paint_info.h"
 #include "ui/views/test/mock_activation_controller.h"
+#include "ui/views/view_tracker.h"
 #include "ui/views/widget/widget_utils.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
@@ -3692,6 +3695,41 @@ IN_PROC_BROWSER_TEST_P(TabViewTest, FocusRingColorsUpdateWithTabState) {
   EXPECT_TRUE(tab1->IsActive());
   EXPECT_EQ(focus_ring0->GetColorId(), kColorTabFocusRingInactive);
   EXPECT_EQ(focus_ring1->GetColorId(), kColorTabFocusRingActive);
+}
+
+IN_PROC_BROWSER_TEST_P(TabViewTest, ClosingLoadingTabDestroysThrobberLayer) {
+  const auto enable_rich_animations =
+      gfx::AnimationTestApi::SetRichAnimationRenderMode(
+          gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+  AppendTab();
+  tab_strip_collection_controller()
+      ->animation_coordinator()
+      .StopAllAnimationsForTesting();
+  RunScheduledLayouts();
+  TabView* closing_tab = GetTabView(1);
+  ASSERT_TRUE(closing_tab);
+  TabIcon* icon = closing_tab->GetTabIconForTesting();
+  ASSERT_TRUE(icon);
+  ASSERT_FALSE(icon->GetContentsBounds().IsEmpty());
+  views::ViewTracker closing_tab_tracker(closing_tab);
+  views::ViewTracker icon_tracker(icon);
+  tabs::TabData loading_data = closing_tab->data();
+  loading_data.network_state = tabs::TabNetworkState::kWaiting;
+  closing_tab->SetDataForTesting(loading_data);
+  ASSERT_NE(icon->layer(), nullptr);
+
+  tab_strip_model()->CloseWebContentsAt(1, TabCloseTypes::CLOSE_USER_GESTURE);
+
+  ASSERT_EQ(closing_tab_tracker.view(), closing_tab);
+  ASSERT_EQ(icon_tracker.view(), icon);
+  EXPECT_TRUE(closing_tab->IsClosing());
+  EXPECT_TRUE(
+      tab_strip_collection_controller()->animation_coordinator().IsAnimating());
+  EXPECT_EQ(icon->layer(), nullptr);
+
+  icon->SetBounds(icon->x(), icon->y(), icon->width() + 1, icon->height());
+
+  EXPECT_EQ(icon->layer(), nullptr);
 }
 
 class TabViewAgentActivityTest : public TabViewTest {
