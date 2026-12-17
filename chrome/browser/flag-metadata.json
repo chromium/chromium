@@ -5692,7 +5692,7 @@
       "bryantchandler@chromium.org",
       "//chrome/browser/glic/OWNERS"
     ],
-    "expiry_milestone": 160
+    "expiry_milestone": 164
   },
   {
     "name": "glic-android-tablet",
@@ -5700,7 +5700,7 @@
       "haileywang@google.com",
       "//chrome/browser/glic/OWNERS"
     ],
-    "expiry_milestone": 160
+    "expiry_milestone": 164
   },
   {
     "name": "glic-background-actuation",
