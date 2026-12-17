@@ -195,27 +195,8 @@ bool IsAllowedGeminiEnterpriseHost(const GURL& url) {
 
 bool IsAllowedGeminiEnterprisePreProductionHost(const GURL& url) {
   // IMPORTANT: Consult Chrome Security / CrAISec before adding or widening any
-  // host or pattern.
-
-  // Exact pre-production Gemini Enterprise hosts on `.corp.google.com` and
-  // `.corp.cloud.google`. These are enumerated explicitly rather than using a
-  // `gemini-*` prefix pattern so unrelated internal services on the same
-  // parent domains are not allowed.
-  static constexpr auto kPreProductionHosts =
-      base::MakeFixedFlatSet<std::string_view>({
-          "gemini-autopush.corp.cloud.google",
-          "gemini-autopush.corp.google.com",
-          "gemini-preprod.corp.cloud.google",
-          "gemini-preprod.corp.google.com",
-          "gemini-staging.corp.cloud.google",
-          "gemini-staging.corp.google.com",
-      });
-  if (kPreProductionHosts.contains(url.host())) {
-    return true;
-  }
-
-  // Each pattern is anchored to a Gemini Enterprise product prefix so that
-  // other services on the same parent domain are not allowed.
+  // pattern. Each pattern is anchored to a Gemini Enterprise product prefix so
+  // that other services on the same parent domain are not allowed.
   static constexpr HostPattern kPreProductionHostPatterns[] = {
       // e.g. business-staging.gemini.google
       {"business-", ".gemini.google"},

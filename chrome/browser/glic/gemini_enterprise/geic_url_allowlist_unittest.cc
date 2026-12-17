@@ -21,10 +21,6 @@ TEST_F(GeicUrlAllowlistTest, AllowedHosts) {
   EXPECT_TRUE(IsAllowedGeminiEnterpriseHost(
       GURL("https://business.gemini.google/home")));
   EXPECT_TRUE(IsAllowedGeminiEnterpriseHost(
-      GURL("https://enterprise.gemini.google.com/cid/123")));
-  EXPECT_TRUE(IsAllowedGeminiEnterpriseHost(
-      GURL("https://enterprise.gemini.cloud.google/cid/123")));
-  EXPECT_TRUE(IsAllowedGeminiEnterpriseHost(
       GURL("https://vertexaisearch.cloud.google.com/home")));
   // Gemini Enterprise for Googlers.
   EXPECT_TRUE(IsAllowedGeminiEnterpriseHost(
@@ -44,18 +40,6 @@ TEST_F(GeicUrlAllowlistTest, PreProductionHostsAreNotPolicyHosts) {
       GURL("https://ucs-app-autopush.corp.google.com/home")));
   EXPECT_FALSE(IsAllowedGeminiEnterpriseHost(
       GURL("https://ucs-widget.corp.cloud.google/home")));
-  EXPECT_FALSE(IsAllowedGeminiEnterpriseHost(
-      GURL("https://gemini-autopush.corp.google.com/work/cid/123")));
-  EXPECT_FALSE(IsAllowedGeminiEnterpriseHost(
-      GURL("https://gemini-staging.corp.google.com/work/cid/123")));
-  EXPECT_FALSE(IsAllowedGeminiEnterpriseHost(
-      GURL("https://gemini-preprod.corp.google.com/work/cid/123")));
-  EXPECT_FALSE(IsAllowedGeminiEnterpriseHost(
-      GURL("https://gemini-autopush.corp.cloud.google/work/cid/123")));
-  EXPECT_FALSE(IsAllowedGeminiEnterpriseHost(
-      GURL("https://gemini-staging.corp.cloud.google/work/cid/123")));
-  EXPECT_FALSE(IsAllowedGeminiEnterpriseHost(
-      GURL("https://gemini-preprod.corp.cloud.google/work/cid/123")));
 }
 
 TEST_F(GeicUrlAllowlistTest, PreProductionHosts) {
@@ -65,12 +49,6 @@ TEST_F(GeicUrlAllowlistTest, PreProductionHosts) {
       "https://vertexaisearch-staging.gemini-us.google/home",
       "https://ucs-widget-autopush.corp.google.com/home",
       "https://ucs-app-autopush.corp.cloud.google/home",
-      "https://gemini-autopush.corp.google.com/work/cid/123",
-      "https://gemini-staging.corp.google.com/work/cid/123",
-      "https://gemini-preprod.corp.google.com/work/cid/123",
-      "https://gemini-autopush.corp.cloud.google/work/cid/123",
-      "https://gemini-staging.corp.cloud.google/work/cid/123",
-      "https://gemini-preprod.corp.cloud.google/work/cid/123",
       // A new environment label needs no code change.
       "https://business-preprod.gemini.google/home",
   };
@@ -84,28 +62,18 @@ TEST_F(GeicUrlAllowlistTest, DisallowedPreProductionHosts) {
       // Production hosts are not pre-production hosts.
       "https://business.gemini.google/home",
       "https://enterprise.gemini.google.com/home",
-      "https://enterprise.gemini.cloud.google/cid/123",
       // Other products on the same parent domains.
       "https://gemini.google.com/home",
-      "https://gemini.corp.google.com/work",
-      "https://gemini-other.corp.google.com/work",
-      "https://gemini-other.corp.cloud.google/work",
       "https://foo.gemini.google.com/home",
       "https://foo.corp.google.com/home",
-      // Internal Gemini Enterprise `/work` host intentionally excluded from
-      // the pre-production allowlist until needed.
-      "https://gemini.corp.cloud.google/work",
       // Prefix without an environment label.
       "https://business-.gemini.google/home",
-      "https://gemini-.corp.google.com/work",
       "https://ucs-.corp.google.com/home",
       // Nested labels.
       "https://a.business-staging.gemini.google/home",
-      "https://a.gemini-staging.corp.google.com/work",
       "https://business-a.b.gemini.google/home",
       // Product prefix on the wrong parent domain.
       "https://business-staging.gemini.google.com/home",
-      "https://gemini-staging.google.com/work",
       "https://ucs-widget.google.com/home",
       // Lookalike suffixes.
       "https://business-staging.gemini.google.evil.com/home",
@@ -223,17 +191,6 @@ TEST_F(GeicUrlAllowlistTest, ParseWorkforceAuthPortalUrlValid) {
   EXPECT_TRUE(multi_provider->workforce_provider.empty());
 
   const base::expected<WorkforceAuthPortalInfo, WorkforceAuthPortalUrlError>
-      enterprise_cid = ParseWorkforceAuthPortalUrl(
-          GURL("https://auth.cloud.google/signin/locations/global/"
-               "workforcePools/my-pool-1/providers/okta-saml?continueUrl="
-               "https%3A%2F%2Fenterprise.gemini.cloud.google%2Fcid%2Fcfg-1"));
-  ASSERT_TRUE(enterprise_cid.has_value());
-  EXPECT_EQ(enterprise_cid->inner_url,
-            GURL("https://enterprise.gemini.cloud.google/cid/cfg-1"));
-  EXPECT_EQ(enterprise_cid->workforce_provider,
-            "locations/global/workforcePools/my-pool-1/providers/okta-saml");
-
-  const base::expected<WorkforceAuthPortalInfo, WorkforceAuthPortalUrlError>
       business = ParseWorkforceAuthPortalUrl(
           GURL("https://auth.business.gemini.google/signin/locations/global/"
                "workforcePools/biz-pool/providers/biz-idp?continueUrl="
@@ -262,18 +219,6 @@ TEST_F(GeicUrlAllowlistTest, ParsePreProductionWorkforceAuthPortalUrl) {
       "https://auth-autopush.corp.cloud.google/signin/locations/global/"
       "workforcePools/my-pool-1/providers/my-idp?continueUrl="
       "https%3A%2F%2Fucs-app-autopush.corp.cloud.google%2Fhome%2Fcid%2Fcfg-1");
-  const GURL gemini_autopush(
-      "https://auth-autopush.corp.cloud.google/signin/locations/global/"
-      "workforcePools/my-pool-1/providers/my-idp?continueUrl="
-      "https%3A%2F%2Fgemini-autopush.corp.cloud.google%2Fwork%2Fcid%2Fcfg-1");
-  const GURL gemini_staging(
-      "https://auth-staging.corp.cloud.google/signin/locations/global/"
-      "workforcePools/my-pool-1/providers/my-idp?continueUrl="
-      "https%3A%2F%2Fgemini-staging.corp.cloud.google%2Fwork%2Fcid%2Fcfg-1");
-  const GURL gemini_preprod(
-      "https://auth-staging.corp.cloud.google/signin/locations/global/"
-      "workforcePools/my-pool-1/providers/my-idp?continueUrl="
-      "https%3A%2F%2Fgemini-preprod.corp.cloud.google%2Fwork%2Fcid%2Fcfg-1");
   const GURL staging_business(
       "https://auth-staging.business-staging.gemini.google/signin/locations/"
       "global/workforcePools/my-pool-1/providers/my-idp?continueUrl="
@@ -285,12 +230,6 @@ TEST_F(GeicUrlAllowlistTest, ParsePreProductionWorkforceAuthPortalUrl) {
 
   EXPECT_EQ(ParseWorkforceAuthPortalUrl(corp_cloud).error(),
             WorkforceAuthPortalUrlError::kNotWorkforceAuthPortal);
-  EXPECT_EQ(ParseWorkforceAuthPortalUrl(gemini_autopush).error(),
-            WorkforceAuthPortalUrlError::kNotWorkforceAuthPortal);
-  EXPECT_EQ(ParseWorkforceAuthPortalUrl(gemini_staging).error(),
-            WorkforceAuthPortalUrlError::kNotWorkforceAuthPortal);
-  EXPECT_EQ(ParseWorkforceAuthPortalUrl(gemini_preprod).error(),
-            WorkforceAuthPortalUrlError::kNotWorkforceAuthPortal);
   EXPECT_EQ(ParseWorkforceAuthPortalUrl(staging_business).error(),
             WorkforceAuthPortalUrlError::kNotWorkforceAuthPortal);
   EXPECT_EQ(ParseWorkforceAuthPortalUrl(staging_il5).error(),
@@ -298,38 +237,9 @@ TEST_F(GeicUrlAllowlistTest, ParsePreProductionWorkforceAuthPortalUrl) {
 
   EXPECT_TRUE(ParsePreProductionWorkforceAuthPortalUrl(corp_cloud).has_value());
   EXPECT_TRUE(
-      ParsePreProductionWorkforceAuthPortalUrl(gemini_autopush).has_value());
-  EXPECT_TRUE(
-      ParsePreProductionWorkforceAuthPortalUrl(gemini_staging).has_value());
-  EXPECT_TRUE(
-      ParsePreProductionWorkforceAuthPortalUrl(gemini_preprod).has_value());
-  EXPECT_TRUE(
       ParsePreProductionWorkforceAuthPortalUrl(staging_business).has_value());
   EXPECT_TRUE(
       ParsePreProductionWorkforceAuthPortalUrl(staging_il5).has_value());
-
-  // Production `auth.cloud.google` does not unwrap pre-production
-  // `.corp.cloud.google` hosts.
-  const GURL prod_portal_preprod_inner(
-      "https://auth.cloud.google/signin/locations/global/"
-      "workforcePools/my-pool-1/providers/my-idp?continueUrl="
-      "https%3A%2F%2Fgemini-autopush.corp.cloud.google%2Fwork%2Fcid%2Fcfg-1");
-  EXPECT_EQ(ParseWorkforceAuthPortalUrl(prod_portal_preprod_inner).error(),
-            WorkforceAuthPortalUrlError::kDisallowedInnerHost);
-  EXPECT_EQ(ParsePreProductionWorkforceAuthPortalUrl(prod_portal_preprod_inner)
-                .error(),
-            WorkforceAuthPortalUrlError::kNotWorkforceAuthPortal);
-
-  // 1P `.corp.google.com` inner hosts are rejected even when wrapped in a
-  // pre-production Auth Portal.
-  EXPECT_EQ(
-      ParsePreProductionWorkforceAuthPortalUrl(
-          GURL("https://auth-autopush.corp.cloud.google/signin/locations/"
-               "global/workforcePools/my-pool-1/providers/my-idp?continueUrl="
-               "https%3A%2F%2Fgemini-autopush.corp.google.com%2Fwork%2Fcid%2F"
-               "cfg-1"))
-          .error(),
-      WorkforceAuthPortalUrlError::kDisallowedInnerHost);
 }
 
 TEST_F(GeicUrlAllowlistTest, ParseWorkforceAuthPortalUrlErrors) {
@@ -482,27 +392,6 @@ TEST_F(GeicUrlAllowlistTest,
   EXPECT_TRUE(IsPairedWorkforceAuthPortalOrigin(
       url::Origin::Create(GURL("https://auth-autopush.corp.cloud.google")),
       GURL("https://ucs-app-autopush.corp.cloud.google/side-panel")));
-  EXPECT_TRUE(IsPairedWorkforceAuthPortalOrigin(
-      url::Origin::Create(GURL("https://auth-autopush.corp.cloud.google")),
-      GURL("https://gemini-autopush.corp.cloud.google/work/cid/123/"
-           "side-panel")));
-  EXPECT_TRUE(IsPairedWorkforceAuthPortalOrigin(
-      url::Origin::Create(GURL("https://auth-staging.corp.cloud.google")),
-      GURL(
-          "https://gemini-staging.corp.cloud.google/work/cid/123/side-panel")));
-  EXPECT_TRUE(IsPairedWorkforceAuthPortalOrigin(
-      url::Origin::Create(GURL("https://auth-staging.corp.cloud.google")),
-      GURL(
-          "https://gemini-preprod.corp.cloud.google/work/cid/123/side-panel")));
-  // Production `auth.cloud.google` does not pair with pre-production hosts,
-  // and 1P `.corp.google.com` hosts do not pair with Workforce Auth Portals.
-  EXPECT_FALSE(IsPairedWorkforceAuthPortalOrigin(
-      url::Origin::Create(GURL("https://auth.cloud.google")),
-      GURL("https://gemini-autopush.corp.cloud.google/work/cid/123/"
-           "side-panel")));
-  EXPECT_FALSE(IsPairedWorkforceAuthPortalOrigin(
-      url::Origin::Create(GURL("https://auth-autopush.corp.cloud.google")),
-      GURL("https://gemini-autopush.corp.google.com/work/cid/123/side-panel")));
   EXPECT_TRUE(IsPairedWorkforceAuthPortalOrigin(
       url::Origin::Create(
           GURL("https://auth-staging.business-staging.gemini.google")),
