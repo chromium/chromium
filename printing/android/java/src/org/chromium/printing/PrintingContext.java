@@ -4,8 +4,6 @@
 
 package org.chromium.printing;
 
-import android.app.Activity;
-
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
 
@@ -33,11 +31,7 @@ public class PrintingContext {
     private static boolean startPrint(
             WindowAndroid window, Printable printable, int renderProcessId, int renderFrameId) {
         ThreadUtils.assertOnUiThread();
-        Activity activity = window.getActivity().get();
-        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return false;
-
-        PrintingController controller = PrintingControllerImpl.getInstance(window);
-        return controller.startPrint(
-                printable, new PrintManagerDelegateImpl(activity), renderProcessId, renderFrameId);
+        return PrintingControllerImpl.getInstance(window)
+                .startPrint(printable, renderProcessId, renderFrameId);
     }
 }

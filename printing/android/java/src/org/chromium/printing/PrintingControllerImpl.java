@@ -4,6 +4,8 @@
 
 package org.chromium.printing;
 
+import android.app.Activity;
+
 import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.ResettersForTesting;
@@ -128,6 +130,20 @@ public class PrintingControllerImpl
 
     public boolean hasCurrentSessionForTesting() {
         return mCurrentSession != null;
+    }
+
+    @Override
+    public boolean startPrint(final Printable printable) {
+        return startPrint(printable, /* renderProcessId= */ -1, /* renderFrameId= */ -1);
+    }
+
+    @Override
+    public boolean startPrint(final Printable printable, int renderProcessId, int renderFrameId) {
+        if (isBusy()) return false;
+        Activity activity = mWindowAndroid.getActivity().get();
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return false;
+        return startPrint(
+                printable, new PrintManagerDelegateImpl(activity), renderProcessId, renderFrameId);
     }
 
     @Override

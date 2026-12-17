@@ -32,6 +32,7 @@ import org.chromium.printing.PrintDocumentAdapterWrapper.PdfGenerator;
 import org.chromium.printing.PrintDocumentAdapterWrapper.WriteResultCallbackWrapper;
 import org.chromium.ui.base.ActivityWindowAndroid;
 import org.chromium.ui.base.IntentRequestTracker;
+import org.chromium.ui.base.WindowAndroid;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -311,6 +312,85 @@ public class PrintingControllerImplUnitTest {
         assertFalse(printingController.hasCurrentSessionForTesting());
         assertNull(printingController.getPrintable());
 
+        window.destroy();
+        activityController.destroy();
+    }
+
+    @Test
+    public void testStartPrintDefaultDelegateRejectsFinishingActivity() {
+        ActivityController<Activity> activityController =
+                Robolectric.buildActivity(Activity.class).setup();
+        Activity activity = activityController.get();
+        ActivityWindowAndroid window =
+                new ActivityWindowAndroid(
+                        activity,
+                        /* listenToActivityState= */ false,
+                        IntentRequestTracker.createFromActivity(activity),
+                        /* insetObserver= */ null,
+                        /* occlusionTrackingAllowed= */ true);
+
+        PrintingControllerImpl printingController =
+                (PrintingControllerImpl) PrintingControllerImpl.getInstance(window);
+
+        activity.finish();
+        assertTrue(activity.isFinishing());
+        assertFalse(printingController.startPrint(new FakePrintable()));
+        assertFalse(printingController.isBusy());
+        assertNull(printingController.getPrintable());
+
+        window.destroy();
+        activityController.destroy();
+    }
+
+    @Test
+    public void testStartPrintDefaultDelegateRejectsWindowWithoutActivity() {
+        ActivityController<Activity> activityController =
+                Robolectric.buildActivity(Activity.class).setup();
+        WindowAndroid window =
+                new WindowAndroid(
+                        activityController.get().getApplicationContext(),
+                        /* occlusionTrackingAllowed= */ false);
+
+        PrintingControllerImpl printingController =
+                (PrintingControllerImpl) PrintingControllerImpl.getInstance(window);
+
+        assertFalse(printingController.startPrint(new FakePrintable()));
+        assertFalse(printingController.isBusy());
+        assertNull(printingController.getPrintable());
+
+        window.destroy();
+        activityController.destroy();
+    }
+
+    @Test
+    public void testStartPrintWhenBusyKeepsExistingSession() {
+        ActivityController<Activity> activityController =
+                Robolectric.buildActivity(Activity.class).setup();
+        Activity activity = activityController.get();
+        ActivityWindowAndroid window =
+                new ActivityWindowAndroid(
+                        activity,
+                        /* listenToActivityState= */ false,
+                        IntentRequestTracker.createFromActivity(activity),
+                        /* insetObserver= */ null,
+                        /* occlusionTrackingAllowed= */ true);
+
+        PrintingControllerImpl printingController =
+                (PrintingControllerImpl) PrintingControllerImpl.getInstance(window);
+        PrintManagerDelegate acceptingManager = (printJobName, documentAdapter, attributes) -> true;
+        PrintManagerDelegate failingManager =
+                (printJobName, documentAdapter, attributes) -> {
+                    fail("Second print() must not be invoked while busy.");
+                    return false;
+                };
+
+        Printable first = new FakePrintable();
+        assertTrue(printingController.startPrint(first, acceptingManager));
+        assertFalse(printingController.startPrint(new FakePrintable(), failingManager));
+        assertTrue(printingController.isBusy());
+        assertSame(first, printingController.getPrintable());
+
+        printingController.onActivityDestroyed();
         window.destroy();
         activityController.destroy();
     }
