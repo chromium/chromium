@@ -1438,6 +1438,22 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="WebRTC.PeerConnection.DtlsHelloRetryRequest{Role}"
+    enum="Boolean" expires_after="2027-12-01">
+  <owner>guidou@chromium.org</owner>
+  <owner>webrtc-dev@chromium.org</owner>
+  <summary>
+    Whether the DTLS 1.3 handshake needed a HelloRetryRequest, which costs an
+    extra round trip, when acting as a DTLS {Role}. Recorded once per
+    PeerConnection when its connection state first changes to Connected, only if
+    DTLS 1.3 was negotiated.
+  </summary>
+  <token key="Role">
+    <variant name="ClientRole"/>
+    <variant name="ServerRole"/>
+  </token>
+</histogram>
+
 <histogram name="WebRTC.PeerConnection.DtlsKeyExchangeGroup{Role}"
     enum="ECDHECurves" expires_after="2027-12-01">
 <!-- ECDHECurves are defined in net/enums.xml. -->
