@@ -39,6 +39,11 @@ inline constexpr auto kInitialWebUISurfaceSyncParams =
         {"renderer_commit_delay_ms", "100000"},
     });
 
+inline constexpr auto kOmniboxPopupDeferCreationParams =
+    std::to_array<InitialWebUIFeatureParam>({
+        {"defer_until_first_tab_paint", "true"},
+    });
+
 inline constexpr auto kTopChromeWebUIPrerenderingParams =
     std::to_array<InitialWebUIFeatureParam>({
         {"TopChromeWebUIPrerenderingAtStartup", "false"},
@@ -76,6 +81,7 @@ inline constexpr auto kWebUIReloadButtonParams =
 inline constexpr auto kInitialWebUIFeatures =
     std::to_array<InitialWebUIFeature>({
         {"BypassOutdatedSurfaceActivation"},
+        {"ContentStartupOptimizations"},
         {"DeferBackgroundTabLoadsWhileVisiblePageLoads"},
         {"DeferHistoryBackendInit"},
         {"DeferLayoutDuringBrowserStartup"},
@@ -93,8 +99,10 @@ inline constexpr auto kInitialWebUIFeatures =
         {"LazyKeyedServiceInstantiation"},
         {"MacDeferInputContextUntilFirstPaint"},
         {"MacPumpTasksBeforeFinishLaunching"},
-        {"OmniboxAimPopupDeferCreation"},
-        {"OmniboxWebUIPopupDeferCreation"},
+        {"OmniboxAimPopupDeferCreation",
+         internal::kOmniboxPopupDeferCreationParams},
+        {"OmniboxWebUIPopupDeferCreation",
+         internal::kOmniboxPopupDeferCreationParams},
         {"OnlyUseWindowResizeHelperOnResize"},
         {"OptimizeVariationsIpc"},
         {"PerDependencyDeadlines"},
@@ -103,12 +111,15 @@ inline constexpr auto kInitialWebUIFeatures =
         {"PrioritizeWebUINavigationURLLoader"},
         {"SendGPUChannelEarly"},
         {"SkipIPCChannelPausingForNonGuests"},
+        {"SkipRedundantInitialDwmFrameExtension"},
         {"TopChromeWebUIPrerendering",
          internal::kTopChromeWebUIPrerenderingParams},
         {"TopChromeWebUISharedRenderer"},
+        {"TopSitesUserBlockingInit"},
         {"WebiumMetricsMapping", internal::kWebiumMetricsMappingParams},
         {"WebUIBackForwardButton"},
         {"WebUIBundledCodeCache"},
+        {"WebUIBundledCodeCacheForNewTabPage"},
         {"WebUIBypassMojoConnections"},
         {"WebUIHomeButton"},
         {"WebUIReloadButton", internal::kWebUIReloadButtonParams},

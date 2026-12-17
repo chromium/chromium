@@ -646,19 +646,31 @@ def _browser_startup_crossbench(
 def _browser_startup_optimization_crossbench(
   estimated_runtime: int = 60, flags: tuple[str, ...] = ()
 ):
-  """Browser startup benchmark with StartupOptimizationsStudy flags enabled."""
-  # NOTE: Keep in sync with the Desktop StartupOptimizationsStudy Finch study.
+  """Browser startup benchmark with WebUIReloadButtonStudy startup flags."""
+  # NOTE: Keep in sync with the startup subset of WebUIReloadButtonStudy.
   # When updating this list, also update the matching
   # browser_startup_optimization.crossbench entries in
   # tools/perf/core/shard_maps/{linux-r350,mac-m1-pro,win-10}-perf_map.json;
   # tools/perf/generate_perf_sharding.py validate enforces parity.
   STARTUP_OPTIMIZATION_FEATURES = (
+    "ContentStartupOptimizations,"
     "DeferBackgroundTabLoadsWhileVisiblePageLoads,"
+    "GpuPersistentCacheAsyncInitialize,"
     "GtkCacheNavButtonIcons,"
     "GtkPrefetchNavButtonIcons,"
     "InitialWebUIChromeOptimizations,"
+    "InitialWebUIWithoutSpellCheckForNtp,"
+    "InitialWebUIWithoutTranslateForNtp,"
+    "LazyKeyedServiceInstantiation,"
+    "MacPumpTasksBeforeFinishLaunching,"
     "OptimizeVariationsIpc,"
+    "PrioritizeCompositorTaskRunnerOnStartup,"
+    "PrioritizeResizeTaskRunnerOnStartup,"
     "PrioritizeWebUINavigationURLLoader,"
+    "SkipRedundantInitialDwmFrameExtension,"
+    "TopSitesUserBlockingInit,"
+    "WebUIBundledCodeCache,"
+    "WebUIBundledCodeCacheForNewTabPage,"
     "WebUISyncDataPipeWrite"
   )
   return CrossbenchConfig(
