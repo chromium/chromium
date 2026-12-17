@@ -4,6 +4,9 @@
 
 #import "components/autofill/ios/browser/autofill_util.h"
 
+#import <stddef.h>
+
+#import <algorithm>
 #import <optional>
 #import <utility>
 
@@ -105,9 +108,11 @@ std::optional<FrameTokenWithPredecessor> ExtractRemoteFrameToken(
 }
 
 // Extracts the child frames from the JSON dictionary. Returns an empty vector
-// if the data could not be extracted.
+// if the data could not be extracted or is invalid for a form with
+// `num_fields` fields.
 std::vector<FrameTokenWithPredecessor> ExtractChildFrames(
-    const base::DictValue& form) {
+    const base::DictValue& form,
+    size_t num_fields) {
   std::vector<FrameTokenWithPredecessor> child_frames;
   if (const base::ListValue* child_frames_list =
           form.FindList("child_frames")) {
@@ -124,6 +129,16 @@ std::vector<FrameTokenWithPredecessor> ExtractChildFrames(
   // Validate that the child frames occur in ascending order.
   if (!std::ranges::is_sorted(child_frames, {},
                               &FrameTokenWithPredecessor::predecessor)) {
+    child_frames.clear();
+  }
+  // Validate that every predecessor is either -1 or the index of a field of
+  // the form. The mojo traits of FormData enforce the same on other platforms.
+  if (std::ranges::any_of(
+          child_frames,
+          [&](int predecessor) {
+            return std::cmp_greater_equal(predecessor, num_fields);
+          },
+          &FrameTokenWithPredecessor::predecessor)) {
     child_frames.clear();
   }
   return child_frames;
@@ -313,8 +328,6 @@ base::expected<FormData, ExtractFormDataFailure> ExtractFormData(
     form_data.set_id_attribute(base::UTF8ToUTF16(*id_attribute));
   }
 
-  form_data.set_child_frames(ExtractChildFrames(form));
-
   // Field list (mandatory) is extracted.
   const base::ListValue* fields_list = form.FindList("fields");
   if (!fields_list) {
@@ -339,6 +352,11 @@ base::expected<FormData, ExtractFormDataFailure> ExtractFormData(
     }
   }
   form_data.set_fields(std::move(fields));
+
+  // The child frames are extracted after the fields because their validation
+  // depends on the number of fields.
+  form_data.set_child_frames(
+      ExtractChildFrames(form, form_data.fields().size()));
 
   FormSignature form_signature = CalculateFormSignature(form_data);
   FormSignature structural_form_signature =
@@ -553,8 +571,9 @@ web::WebFramesManager* GetWebFramesManagerForAutofill(
 }
 
 std::vector<FrameTokenWithPredecessor> ExtractChildFramesForTest(  // IN-TEST
-    const base::DictValue& form) {
-  return ExtractChildFrames(form);
+    const base::DictValue& form,
+    size_t num_fields) {
+  return ExtractChildFrames(form, num_fields);
 }
 
 std::optional<FrameTokenWithPredecessor>

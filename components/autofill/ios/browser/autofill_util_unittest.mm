@@ -4,10 +4,16 @@
 
 #import "components/autofill/ios/browser/autofill_util.h"
 
+#import <stddef.h>
+
+#import <initializer_list>
+#import <limits>
 #import <memory>
 #import <optional>
+#import <string>
 #import <utility>
 #import <variant>
+#import <vector>
 
 #import "base/memory/scoped_refptr.h"
 #import "base/strings/string_number_conversions.h"
@@ -332,36 +338,109 @@ TEST_F(AutofillUtilTest, ExtractChildFrames_PredecessorsMustBeSorted) {
   };
 
   base::DictValue form;
-  EXPECT_THAT(ExtractChildFramesForTest(form), IsEmpty());
+  // Large enough for all predecessors below to refer to a field.
+  static constexpr size_t kNumFields = 100;
+  EXPECT_THAT(ExtractChildFramesForTest(form, kNumFields), IsEmpty());
 
   form.Set("child_frames", base::ListValue());
-  EXPECT_THAT(ExtractChildFramesForTest(form), IsEmpty());
+  EXPECT_THAT(ExtractChildFramesForTest(form, kNumFields), IsEmpty());
 
   form.Set("child_frames", create_children());
-  EXPECT_THAT(ExtractChildFramesForTest(form), IsEmpty());
+  EXPECT_THAT(ExtractChildFramesForTest(form, kNumFields), IsEmpty());
 
   form.Set("child_frames", create_children(create_child(
                                "aeefbeefbeefbeefcafecafecafecafe", 12)));
-  EXPECT_THAT(ExtractChildFramesForTest(form), SizeIs(1));
+  EXPECT_THAT(ExtractChildFramesForTest(form, kNumFields), SizeIs(1));
 
   form.Set(
       "child_frames",
       create_children(create_child("aeefbeefbeefbeefcafecafecafecafe", 12),
                       create_child("beefbeefbeefbeefcafecafecafecafe", 23)));
-  EXPECT_THAT(ExtractChildFramesForTest(form), SizeIs(2));
+  EXPECT_THAT(ExtractChildFramesForTest(form, kNumFields), SizeIs(2));
 
   form.Set(
       "child_frames",
       create_children(create_child("aeefbeefbeefbeefcafecafecafecafe", -1),
                       create_child("beefbeefbeefbeefcafecafecafecafe", 12),
                       create_child("ceefbeefbeefbeefcafecafecafecafe", 23)));
-  EXPECT_THAT(ExtractChildFramesForTest(form), SizeIs(3));
+  EXPECT_THAT(ExtractChildFramesForTest(form, kNumFields), SizeIs(3));
 
   form.Set(
       "child_frames",
       create_children(create_child("aeefbeefbeefbeefcafecafecafecafe", 99),
                       create_child("beefbeefbeefbeefcafecafecafecafe", 1)));
-  EXPECT_THAT(ExtractChildFramesForTest(form), IsEmpty());
+  EXPECT_THAT(ExtractChildFramesForTest(form, kNumFields), IsEmpty());
+}
+
+// Tests that ExtractChildFrames() only accepts predecessors that are -1 or the
+// index of a field of the form.
+TEST_F(AutofillUtilTest, ExtractChildFrames_PredecessorsMustBeFieldIndices) {
+  auto create_form = [](std::initializer_list<int> predecessors) {
+    base::ListValue children;
+    for (int predecessor : predecessors) {
+      base::DictValue child;
+      child.Set("token", "beefbeefbeefbeefcafecafecafecafe");
+      child.Set("predecessor", predecessor);
+      children.Append(std::move(child));
+    }
+    base::DictValue form;
+    form.Set("child_frames", std::move(children));
+    return form;
+  };
+
+  // -1 is valid even if the form has no fields.
+  EXPECT_THAT(ExtractChildFramesForTest(create_form({-1}), 0), SizeIs(1));
+  EXPECT_THAT(ExtractChildFramesForTest(create_form({0}), 0), IsEmpty());
+
+  // The last valid predecessor is the index of the last field.
+  EXPECT_THAT(ExtractChildFramesForTest(create_form({-1, 0, 2}), 3), SizeIs(3));
+  EXPECT_THAT(ExtractChildFramesForTest(create_form({3}), 3), IsEmpty());
+  EXPECT_THAT(ExtractChildFramesForTest(
+                  create_form({std::numeric_limits<int>::max()}), 3),
+              IsEmpty());
+
+  // A single out-of-range predecessor invalidates all child frames.
+  EXPECT_THAT(ExtractChildFramesForTest(create_form({-1, 0, 3}), 3), IsEmpty());
+}
+
+// Tests that ExtractFormData() validates the predecessors of the child frames
+// against the fields of the form.
+TEST_F(AutofillUtilTest, ExtractFormData_ChildFramePredecessorOutOfRange) {
+  const std::string frame_id = "11111111111111111111111111111111";
+  auto extract_child_frames = [&](int predecessor) {
+    base::DictValue form_dict;
+    form_dict.Set("name", "form_name");
+    form_dict.Set("origin", "https://example.com");
+    form_dict.Set("host_frame", frame_id);
+    base::ListValue fields;
+    base::DictValue field;
+    field.Set("name", "field_name");
+    field.Set("form_control_type", "text");
+    fields.Append(std::move(field));
+    form_dict.Set("fields", std::move(fields));
+    base::ListValue children;
+    base::DictValue child;
+    child.Set("token", "beefbeefbeefbeefcafecafecafecafe");
+    child.Set("predecessor", predecessor);
+    children.Append(std::move(child));
+    form_dict.Set("child_frames", std::move(children));
+
+    auto field_data_manager = base::MakeRefCounted<FieldDataManager>();
+    base::expected<FormData, ExtractFormDataFailure> result = ExtractFormData(
+        form_dict, /*form_name_filter=*/std::nullopt,
+        GURL("https://example.com"),
+        url::Origin::Create(GURL("https://example.com")),
+        GURL("https://example.com"), *field_data_manager, frame_id);
+    EXPECT_TRUE(result.has_value());
+    return result.has_value() ? result.value().child_frames()
+                              : std::vector<FrameTokenWithPredecessor>();
+  };
+
+  // The form has one field, so only -1 and 0 are valid predecessors.
+  EXPECT_THAT(extract_child_frames(-1), SizeIs(1));
+  EXPECT_THAT(extract_child_frames(0), SizeIs(1));
+  EXPECT_THAT(extract_child_frames(1), IsEmpty());
+  EXPECT_THAT(extract_child_frames(std::numeric_limits<int>::max()), IsEmpty());
 }
 
 // Test fixture for `IsContextSecureForWebState()` with a `FakeWebState`,

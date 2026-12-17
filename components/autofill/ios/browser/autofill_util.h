@@ -5,6 +5,8 @@
 #ifndef COMPONENTS_AUTOFILL_IOS_BROWSER_AUTOFILL_UTIL_H_
 #define COMPONENTS_AUTOFILL_IOS_BROWSER_AUTOFILL_UTIL_H_
 
+#import <stddef.h>
+
 #import <map>
 #import <optional>
 #import <set>
@@ -174,7 +176,8 @@ bool ExtractFillingResults(NSString* json_string,
 web::WebFramesManager* GetWebFramesManagerForAutofill(web::WebState* web_state);
 
 std::vector<FrameTokenWithPredecessor> ExtractChildFramesForTest(
-    const base::DictValue& form);
+    const base::DictValue& form,
+    size_t num_fields);
 
 std::optional<FrameTokenWithPredecessor> ExtractRemoteFrameTokenForTest(
     const base::DictValue& frame_data);
