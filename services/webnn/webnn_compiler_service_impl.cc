@@ -9,7 +9,6 @@
 #include "services/webnn/webnn_switches.h"
 
 #if BUILDFLAG(IS_WIN)
-#include "base/memory/ptr_util.h"
 #include "services/webnn/ort/compiler_context_impl_ort.h"
 #include "services/webnn/public/cpp/ep_device_info.h"
 #elif BUILDFLAG(IS_APPLE)
@@ -23,32 +22,15 @@ WebNNCompilerServiceImpl::WebNNCompilerServiceImpl(
 #if BUILDFLAG(IS_WIN)
     // The switch is already parsed and validated in PreSandboxInit() so it is
     // guaranteed to be valid.
-    : WebNNCompilerServiceImpl(
-          std::move(receiver),
-          EpDeviceInfo::FromSwitchValue(
-              base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
-                  switches::kWebNNCompilerEpDeviceInfo)))
+    : target_device_(EpDeviceInfo::FromSwitchValue(
+          base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
+              switches::kWebNNCompilerEpDeviceInfo))),
+      receiver_(this, std::move(receiver))
 #else
     : receiver_(this, std::move(receiver))
 #endif
 {
 }
-
-#if BUILDFLAG(IS_WIN)
-// static
-std::unique_ptr<WebNNCompilerServiceImpl>
-WebNNCompilerServiceImpl::CreateForTesting(
-    mojo::PendingReceiver<mojom::WebNNCompilerService> receiver,
-    const EpDeviceInfo& target_device) {
-  return base::WrapUnique(
-      new WebNNCompilerServiceImpl(std::move(receiver), target_device));
-}
-
-WebNNCompilerServiceImpl::WebNNCompilerServiceImpl(
-    mojo::PendingReceiver<mojom::WebNNCompilerService> receiver,
-    const EpDeviceInfo& target_device)
-    : target_device_(target_device), receiver_(this, std::move(receiver)) {}
-#endif
 
 WebNNCompilerServiceImpl::~WebNNCompilerServiceImpl() = default;
 

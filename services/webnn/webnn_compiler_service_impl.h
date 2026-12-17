@@ -5,8 +5,6 @@
 #ifndef SERVICES_WEBNN_WEBNN_COMPILER_SERVICE_IMPL_H_
 #define SERVICES_WEBNN_WEBNN_COMPILER_SERVICE_IMPL_H_
 
-#include <memory>
-
 #include "base/component_export.h"
 #include "base/containers/flat_map.h"
 #include "base/types/pass_key.h"
@@ -37,19 +35,8 @@ class CompilerContextImplCoreml;
 class COMPONENT_EXPORT(WEBNN_SERVICE) WebNNCompilerServiceImpl
     : public mojom::WebNNCompilerService {
  public:
-  // On Windows, the target EP device is read from the command line of the
-  // Compiler process.
   explicit WebNNCompilerServiceImpl(
       mojo::PendingReceiver<mojom::WebNNCompilerService> receiver);
-
-#if BUILDFLAG(IS_WIN)
-  // Creates a service that compiles for `target_device`. Used by tests that
-  // run the service in the test process, where the command line does not carry
-  // the target EP device.
-  static std::unique_ptr<WebNNCompilerServiceImpl> CreateForTesting(
-      mojo::PendingReceiver<mojom::WebNNCompilerService> receiver,
-      const EpDeviceInfo& target_device);
-#endif
 
   WebNNCompilerServiceImpl(const WebNNCompilerServiceImpl&) = delete;
   WebNNCompilerServiceImpl& operator=(const WebNNCompilerServiceImpl&) = delete;
@@ -70,12 +57,6 @@ class COMPONENT_EXPORT(WEBNN_SERVICE) WebNNCompilerServiceImpl
 #endif
 
  private:
-#if BUILDFLAG(IS_WIN)
-  WebNNCompilerServiceImpl(
-      mojo::PendingReceiver<mojom::WebNNCompilerService> receiver,
-      const EpDeviceInfo& target_device);
-#endif
-
   // mojom::WebNNCompilerService:
   void CreateCompilerContext(
       mojom::CreateContextOptionsPtr context_options,

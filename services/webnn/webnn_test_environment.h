@@ -26,9 +26,7 @@
 #endif
 
 #if BUILDFLAG(IS_WIN)
-#include "base/containers/flat_map.h"
 #include "services/webnn/host/execution_provider_initializer.h"
-#include "services/webnn/public/cpp/ep_device_info.h"
 #endif
 
 #if BUILDFLAG(WEBNN_USE_LITERT)
@@ -43,6 +41,10 @@ class SyncPointManager;
 }  // namespace gpu
 
 namespace webnn {
+
+#if BUILDFLAG(IS_WIN)
+struct EpDeviceInfo;
+#endif
 
 namespace test {
 
@@ -87,23 +89,8 @@ class FakeWebNNBrowserHostForTesting : public mojom::WebNNBrowserHost
 #endif  // BUILDFLAG(IS_APPLE)
 
  private:
-#if BUILDFLAG(IS_WIN)
-  // Runs the compiler service for one EP device in this process, standing in
-  // for the Compiler process the browser launches for that device.
-  //
-  // The service compiles with the ORT environment shared by this process, not
-  // with one created by `ort::Environment::InitializeForCompilerProcess()`.
-  // Virtual devices are not enabled and the target EP device is not warmed up,
-  // so compilation can behave differently from the Compiler process.
-  class InProcessCompilerHost;
-#endif
-
   mojo::Receiver<mojom::WebNNBrowserHost> receiver_;
-#if BUILDFLAG(IS_WIN)
-  // One per EP device, like the per-EP-device Compiler processes.
-  base::flat_map<EpDeviceInfo, std::unique_ptr<InProcessCompilerHost>>
-      compiler_hosts_;
-#elif BUILDFLAG(IS_APPLE)
+#if BUILDFLAG(IS_APPLE)
   mojo::Remote<mojom::WebNNCompilerService> compiler_service_remote_;
   std::unique_ptr<WebNNCompilerServiceImpl> compiler_service_;
   mojo::ReceiverSet<mojom::WebNNCompilerHost> compiler_host_receivers_;
