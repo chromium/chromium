@@ -571,6 +571,7 @@ source_set("impl") {
     "//components/safe_browsing/core/common:features",
     "//components/safe_browsing/core/common/proto:csd_proto",
     "//components/sessions",
+    "//components/tabs:public",
     "//components/user_prefs",
     "//components/web_distiller/core",
     "//google_apis",

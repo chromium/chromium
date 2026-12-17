@@ -28,6 +28,7 @@ source_set("tabs_public") {
     "//base",
     "//chrome/common:buildflags",
     "//components/compose:buildflags",
+    "//components/enterprise/buildflags",
     "//components/offline_pages/buildflags",
     "//components/safe_browsing:buildflags",
     "//components/signin/public/base:signin_buildflags",

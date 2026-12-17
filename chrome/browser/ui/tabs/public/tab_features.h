@@ -33,6 +33,7 @@
 #include "base/memory/weak_ptr.h"
 #include "chrome/common/buildflags.h"
 #include "components/compose/buildflags.h"
+#include "components/enterprise/buildflags/buildflags.h"
 #include "components/offline_pages/buildflags/buildflags.h"
 #include "components/safe_browsing/buildflags.h"
 #include "components/signin/public/base/signin_buildflags.h"
@@ -165,6 +166,12 @@ class DiscountsPageActionViewController;
 class InStockNotificationManager;
 class PriceInsightsPageActionViewController;
 }  // namespace commerce
+
+#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
+namespace enterprise_connectors {
+class ContentAreaAccountTabHelper;
+}  // namespace enterprise_connectors
+#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
 
 namespace enterprise_data_protection {
 class DataProtectionNavigationController;
@@ -525,6 +532,14 @@ class TabFeatures {
 
   std::unique_ptr<enterprise_net::EnterpriseProxyTabHelper>
       enterprise_proxy_tab_helper_;
+
+#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
+  // Reads the Google account active in the page from its meta tag, for
+  // enterprise content analysis. Only set while
+  // `kEnterpriseActiveAccountMetaTag` is enabled.
+  std::unique_ptr<enterprise_connectors::ContentAreaAccountTabHelper>
+      content_area_account_tab_helper_;
+#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
 
   // Holds subscriptions for TabInterface and feature-lifecycle callbacks.
   std::vector<base::CallbackListSubscription> tab_subscriptions_;

@@ -12,10 +12,18 @@
 #include <vector>
 
 #include "content/public/browser/web_contents_observer.h"
-#include "content/public/browser/web_contents_user_data.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "third_party/blink/public/mojom/content_extraction/ai_page_content_metadata.mojom-forward.h"
 #include "third_party/blink/public/mojom/content_extraction/frame_metadata_observer_registry.mojom.h"
+#include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
+
+namespace content {
+class WebContents;
+}  // namespace content
+
+namespace tabs {
+class TabInterface;
+}  // namespace tabs
 
 namespace enterprise_connectors {
 
@@ -37,11 +45,23 @@ namespace enterprise_connectors {
 // This class only checks the format of the tag. Callers must still check that
 // the returned email belongs to an account that is signed in on the web before
 // using it.
-class ContentAreaAccountTabHelper
-    : public content::WebContentsObserver,
-      public content::WebContentsUserData<ContentAreaAccountTabHelper>,
-      public blink::mojom::MetaTagsObserver {
+//
+// Owned by the `TabFeatures` of a tab while `kEnterpriseActiveAccountMetaTag`
+// is enabled, and created again when the contents of the tab are discarded.
+class ContentAreaAccountTabHelper : public content::WebContentsObserver,
+                                    public blink::mojom::MetaTagsObserver {
  public:
+  DECLARE_USER_DATA(ContentAreaAccountTabHelper);
+
+  // Returns the helper of `tab`, or null if `tab` is null or has no helper.
+  static ContentAreaAccountTabHelper* From(tabs::TabInterface* tab);
+
+  // Returns the helper of the tab that `web_contents` is the contents of, or
+  // null if `web_contents` isn't the contents of a tab or the tab has no
+  // helper.
+  static ContentAreaAccountTabHelper* FromWebContents(
+      content::WebContents* web_contents);
+
   // Name of the meta tag holding the email of the page's active account.
   static constexpr char kMetaTagName[] = "og-profile-acct";
 
@@ -80,6 +100,9 @@ class ContentAreaAccountTabHelper
   static TagResult ParseTag(
       const std::vector<blink::mojom::MetaTagPtr>& meta_tags);
 
+  // `web_contents` is the contents of `tab` to observe.
+  ContentAreaAccountTabHelper(tabs::TabInterface& tab,
+                              content::WebContents* web_contents);
   ContentAreaAccountTabHelper(const ContentAreaAccountTabHelper&) = delete;
   ContentAreaAccountTabHelper& operator=(const ContentAreaAccountTabHelper&) =
       delete;
@@ -95,10 +118,6 @@ class ContentAreaAccountTabHelper
   bool is_observing_for_testing() const { return receiver_.is_bound(); }
 
  private:
-  friend class content::WebContentsUserData<ContentAreaAccountTabHelper>;
-
-  explicit ContentAreaAccountTabHelper(content::WebContents* web_contents);
-
   // content::WebContentsObserver:
   //
   // Called for every change of the primary page: a navigation to a new
@@ -125,7 +144,9 @@ class ContentAreaAccountTabHelper
   // report arrives.
   TagResult tag_;
 
-  WEB_CONTENTS_USER_DATA_KEY_DECL();
+  // Makes this object reachable from the tab with `From()`.
+  ui::ScopedUnownedUserData<ContentAreaAccountTabHelper>
+      scoped_unowned_user_data_;
 };
 
 }  // namespace enterprise_connectors

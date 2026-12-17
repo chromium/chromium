@@ -201,6 +201,8 @@
 #include "components/download/content/factory/navigation_monitor_factory.h"
 #include "components/download/content/public/download_navigation_observer.h"
 #include "components/enterprise/browser/reporting/reporting_features.h"
+#include "components/enterprise/buildflags/buildflags.h"
+#include "components/enterprise/connectors/core/features.h"
 #include "components/enterprise/net/content/enterprise_proxy_tab_helper.h"
 #include "components/history/content/browser/web_contents_top_sites_observer.h"
 #include "components/history/core/browser/top_sites.h"
@@ -371,6 +373,10 @@
 #if BUILDFLAG(ENABLE_PRINTING)
 #include "chrome/browser/printing/printing_init.h"
 #endif
+
+#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
+#include "chrome/browser/enterprise/connectors/analysis/content_area_account_tab_helper.h"
+#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
 
 #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 #include "chrome/browser/enterprise/connectors/referrer_cache_utils.h"
@@ -856,6 +862,16 @@ void TabFeatures::Init(TabInterface& tab, Profile* profile) {
           .CreateInstance<enterprise_net::EnterpriseProxyTabHelper>(
               tab, tab, tab.GetContents(),
               EnterpriseProxyErrorServiceFactory::GetForProfile(profile));
+
+#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
+  if (base::FeatureList::IsEnabled(
+          enterprise_connectors::kEnterpriseActiveAccountMetaTag)) {
+    content_area_account_tab_helper_ =
+        GetUserDataFactory()
+            .CreateInstance<enterprise_connectors::ContentAreaAccountTabHelper>(
+                tab, tab, tab.GetContents());
+  }
+#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
 
   read_anything_controller_ =
       GetUserDataFactory().CreateInstance<ReadAnythingController>(
@@ -1685,6 +1701,19 @@ void TabFeatures::WillDiscardContents(tabs::TabInterface* tab,
           .CreateInstance<enterprise_net::EnterpriseProxyTabHelper>(
               *tab, *tab, new_contents,
               EnterpriseProxyErrorServiceFactory::GetForProfile(profile));
+
+#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
+  if (content_area_account_tab_helper_) {
+    // The reset() must happen first so that the old instance deregisters
+    // itself from the UnownedUserDataHost before the new instance registers
+    // itself.
+    content_area_account_tab_helper_.reset();
+    content_area_account_tab_helper_ =
+        GetUserDataFactory()
+            .CreateInstance<enterprise_connectors::ContentAreaAccountTabHelper>(
+                *tab, *tab, new_contents);
+  }
+#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
 
   http_auth_cache_status_ = std::make_unique<HttpAuthCacheStatus>(new_contents);
 

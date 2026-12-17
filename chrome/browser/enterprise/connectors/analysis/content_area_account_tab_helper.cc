@@ -11,6 +11,7 @@
 #include "base/no_destructor.h"
 #include "base/strings/string_util.h"
 #include "components/enterprise/connectors/core/content_area_user_provider.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "mojo/public/cpp/bindings/remote.h"
@@ -76,10 +77,29 @@ ContentAreaAccountTabHelper::TagResult ContentAreaAccountTabHelper::ParseTag(
   return ValidateTagContent(*content);
 }
 
+DEFINE_USER_DATA(ContentAreaAccountTabHelper);
+
+// static
+ContentAreaAccountTabHelper* ContentAreaAccountTabHelper::From(
+    tabs::TabInterface* tab) {
+  return tab ? Get(tab->GetUnownedUserDataHost()) : nullptr;
+}
+
+// static
+ContentAreaAccountTabHelper* ContentAreaAccountTabHelper::FromWebContents(
+    content::WebContents* web_contents) {
+  // Content analysis also runs for contents that aren't tabs, which have no
+  // helper.
+  return web_contents
+             ? From(tabs::TabInterface::MaybeGetFromContents(web_contents))
+             : nullptr;
+}
+
 ContentAreaAccountTabHelper::ContentAreaAccountTabHelper(
+    tabs::TabInterface& tab,
     content::WebContents* web_contents)
     : content::WebContentsObserver(web_contents),
-      content::WebContentsUserData<ContentAreaAccountTabHelper>(*web_contents) {
+      scoped_unowned_user_data_(tab.GetUnownedUserDataHost(), *this) {
   ObservePrimaryMainDocument();
 }
 
@@ -141,7 +161,5 @@ void ContentAreaAccountTabHelper::OnObserverDisconnected() {
   receiver_.reset();
   tag_ = {};
 }
-
-WEB_CONTENTS_USER_DATA_KEY_IMPL(ContentAreaAccountTabHelper);
 
 }  // namespace enterprise_connectors

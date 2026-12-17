@@ -14,6 +14,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/test/run_until.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
+#include "components/tabs/public/mock_tab_interface.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
@@ -273,13 +274,15 @@ class ContentAreaAccountTabHelperTest : public ChromeRenderViewHostTestHarness {
   }
 
   void TearDown() override {
+    helper_.reset();
     renderer_.reset();
     ChromeRenderViewHostTestHarness::TearDown();
   }
 
   ContentAreaAccountTabHelper* CreateHelper() {
-    ContentAreaAccountTabHelper::CreateForWebContents(web_contents());
-    return ContentAreaAccountTabHelper::FromWebContents(web_contents());
+    helper_ = std::make_unique<ContentAreaAccountTabHelper>(mock_tab_,
+                                                            web_contents());
+    return helper_.get();
   }
 
   // Navigates the tab to `url` and lets the helper's request to observe the
@@ -293,6 +296,8 @@ class ContentAreaAccountTabHelperTest : public ChromeRenderViewHostTestHarness {
 
  private:
   std::unique_ptr<FakeRenderer> renderer_;
+  tabs::MockTabInterface mock_tab_;
+  std::unique_ptr<ContentAreaAccountTabHelper> helper_;
 };
 
 TEST_F(ContentAreaAccountTabHelperTest, NotObservingBeforeNavigation) {

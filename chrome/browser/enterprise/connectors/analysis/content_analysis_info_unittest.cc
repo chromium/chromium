@@ -36,6 +36,8 @@
 #include "components/safe_browsing/core/common/proto/csd.pb.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
+#include "components/tabs/public/mock_tab_interface.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/download_item_utils.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/web_contents_tester.h"
@@ -153,7 +155,11 @@ class ContentAnalysisInfoAccountTest : public ChromeRenderViewHostTestHarness {
         {{kFirstEmail, GaiaId("1")},
          {kSecondEmail, GaiaId("2")},
          {kSignedOutEmail, GaiaId("3"), /*signed_out=*/true}});
-    ContentAreaAccountTabHelper::CreateForWebContents(web_contents());
+    // Make the test's WebContents the contents of a tab that has a helper.
+    tabs::TabLookupFromWebContents::CreateForWebContents(web_contents(),
+                                                         &mock_tab_);
+    account_tab_helper_ = std::make_unique<ContentAreaAccountTabHelper>(
+        mock_tab_, web_contents());
   }
 
   // Navigates the tab to `url` and makes its page report an account tag
@@ -187,9 +193,13 @@ class ContentAnalysisInfoAccountTest : public ChromeRenderViewHostTestHarness {
   }
 
   void TearDown() override {
+    account_tab_helper_.reset();
     identity_adaptor_.reset();
     ChromeRenderViewHostTestHarness::TearDown();
   }
+
+  // Makes the tab one that has no helper.
+  void RemoveAccountTabHelper() { account_tab_helper_.reset(); }
 
   std::string GetEmail(const std::string& tab_url) {
     return TestContentAnalysisInfo(identity_manager(), web_contents(),
@@ -237,6 +247,8 @@ class ContentAnalysisInfoAccountTest : public ChromeRenderViewHostTestHarness {
   mutable network::TestURLLoaderFactory test_url_loader_factory_;
   std::unique_ptr<IdentityTestEnvironmentProfileAdaptor> identity_adaptor_;
   base::HistogramTester histograms_;
+  tabs::MockTabInterface mock_tab_;
+  std::unique_ptr<ContentAreaAccountTabHelper> account_tab_helper_;
 };
 
 class ContentAnalysisInfoAccountFeatureOffTest
@@ -427,7 +439,7 @@ TEST_F(ContentAnalysisInfoAccountTest, NoWebContents) {
 
 TEST_F(ContentAnalysisInfoAccountTest, NoHelper) {
   ShowPageWithTag(kGmailFirstAccountUrl, kSecondEmail);
-  web_contents()->RemoveUserData(ContentAreaAccountTabHelper::UserDataKey());
+  RemoveAccountTabHelper();
 
   EXPECT_EQ(kFirstEmail, GetEmail(kGmailFirstAccountUrl));
   ExpectGmailFallback(ContentAreaAccountFallbackReason::kNoLivePage,

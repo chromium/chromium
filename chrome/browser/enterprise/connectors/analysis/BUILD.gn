@@ -105,6 +105,8 @@ source_set("unit_tests") {
       "//chrome/browser/signin:test_support",
       "//components/download/public/common:test_support",
       "//components/signin/public/identity_manager:test_support",
+      "//components/tabs:public",
+      "//components/tabs:test_support",
       "//google_apis",
       "//third_party/blink/public/common:headers",
     ]
