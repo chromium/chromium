@@ -59,6 +59,10 @@ enum class ResetReason {
 // components/metrics/demographics/demographic_metrics_provider.h.
 BASE_DECLARE_FEATURE(kReportUserNoisedUserBirthYearAndGender);
 
+// Skips decoding persisted UKM logs during selective purges when log metadata
+// records that the requested source category is absent.
+BASE_DECLARE_FEATURE(kSkipRedundantUkmLogPurge);
+
 // The URL-Keyed Metrics (UKM) service is responsible for gathering and
 // uploading reports that contain fine grained performance metrics including
 // URLs for top-level navigations.

@@ -65,6 +65,12 @@ struct LogMetadata {
 
   // For UKM logs, indicates the type of data.
   std::optional<UkmLogSourceType> log_source_type;
+
+  // For UKM logs, bitmask of `ukm::UkmConsentState` (`ToEnumBitmask()`)
+  // indicating which purgeable source categories are verified absent from
+  // this log. `0` (default, or missing in prefs) means unknown or present, so
+  // selective purges decode the log.
+  int ukm_absent_source_flags = 0;
 };
 
 class MetricsServiceClient;

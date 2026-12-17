@@ -173,6 +173,9 @@ class COMPONENT_EXPORT(UKM_RECORDER) UkmRecorderImpl : public UkmRecorder {
     return recordings_.entries;
   }
 
+  // Get the UkmConsentType associated for a given SourceIdType.
+  static UkmConsentType GetConsentType(SourceIdType type);
+
  protected:
   // Returns whether kRestructureMetricsConsentSettings feature is enabled.
   // This is a pure virtual method to force subclasses to override this
@@ -227,9 +230,6 @@ class COMPONENT_EXPORT(UKM_RECORDER) UkmRecorderImpl : public UkmRecorder {
       SourceId source_id,
       const UkmSource::NavigationData& navigation_data) override;
   using UkmRecorder::RecordOtherURL;
-
-  // Get the UkmConsentType associated for a given SourceIdType.
-  static UkmConsentType GetConsentType(SourceIdType type);
 
  private:
   friend ::metrics::UkmBrowserTestBase;

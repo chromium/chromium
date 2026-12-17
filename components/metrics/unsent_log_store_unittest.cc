@@ -1065,4 +1065,73 @@ TEST_F(UnsentLogStoreTest, IgnoresNegativeSamplesCountInPref) {
   EXPECT_FALSE(reloaded_store.staged_log_metadata().samples_count.has_value());
 }
 
+TEST_F(UnsentLogStoreTest, StoreLogWithUkmAbsentSourceFlags) {
+  static constexpr int kInitialFlags = 5;
+  static constexpr int kUpdatedFlags = 1;
+  static constexpr int kZeroFlags = 0;
+  TestUnsentLogStore unsent_log_store(&prefs_, kLogByteLimit);
+  LogMetadata log_metadata;
+  log_metadata.ukm_absent_source_flags = kInitialFlags;
+  unsent_log_store.StoreLog("ukm", log_metadata,
+                            MetricsLogsEventManager::CreateReason::kUnknown);
+  EXPECT_EQ(unsent_log_store.GetLogMetadataAtIndex(0).ukm_absent_source_flags,
+            kInitialFlags);
+
+  unsent_log_store.TrimAndPersistUnsentLogs(/*overwrite_in_memory_store=*/true);
+
+  TestUnsentLogStore read_unsent_log_store(&prefs_, kLogByteLimit);
+  read_unsent_log_store.LoadPersistedUnsentLogs();
+  ASSERT_EQ(1U, read_unsent_log_store.size());
+  EXPECT_EQ(
+      read_unsent_log_store.GetLogMetadataAtIndex(0).ukm_absent_source_flags,
+      kInitialFlags);
+
+  read_unsent_log_store.GetLogMetadataAtIndex(0).ukm_absent_source_flags =
+      kUpdatedFlags;
+  read_unsent_log_store.TrimAndPersistUnsentLogs(
+      /*overwrite_in_memory_store=*/true);
+
+  TestUnsentLogStore final_store(&prefs_, kLogByteLimit);
+  final_store.LoadPersistedUnsentLogs();
+  ASSERT_EQ(1U, final_store.size());
+  final_store.StageNextLog();
+  EXPECT_EQ(final_store.staged_log_metadata().ukm_absent_source_flags,
+            kUpdatedFlags);
+
+  // Verify resetting back to `0` clears the persisted bitmask cleanly.
+  final_store.GetLogMetadataAtIndex(0).ukm_absent_source_flags = kZeroFlags;
+  final_store.TrimAndPersistUnsentLogs(/*overwrite_in_memory_store=*/true);
+
+  TestUnsentLogStore zero_store(&prefs_, kLogByteLimit);
+  zero_store.LoadPersistedUnsentLogs();
+  ASSERT_EQ(1U, zero_store.size());
+  EXPECT_EQ(zero_store.GetLogMetadataAtIndex(0).ukm_absent_source_flags,
+            kZeroFlags);
+}
+
+TEST_F(UnsentLogStoreTest, IgnoresInvalidUkmAbsentSourceFlagsInPref) {
+  {
+    TestUnsentLogStore writer_store(&prefs_, kLogByteLimit);
+    LogMetadata metadata;
+    metadata.ukm_absent_source_flags = 7;
+    writer_store.StoreLog("log1", metadata,
+                          MetricsLogsEventManager::CreateReason::kUnknown);
+    writer_store.StoreLog("log2", metadata,
+                          MetricsLogsEventManager::CreateReason::kUnknown);
+    writer_store.TrimAndPersistUnsentLogs(/*overwrite_in_memory_store=*/true);
+  }
+  {
+    ScopedListPrefUpdate update(&prefs_, kTestPrefName);
+    ASSERT_EQ(2U, update->size());
+    (*update)[0].GetDict().Set("ukm_absent_flags", -1);
+    (*update)[1].GetDict().Set("ukm_absent_flags", "invalid");
+  }
+
+  TestUnsentLogStore reloaded_store(&prefs_, kLogByteLimit);
+  reloaded_store.LoadPersistedUnsentLogs();
+  ASSERT_EQ(2U, reloaded_store.size());
+  EXPECT_EQ(0, reloaded_store.GetLogMetadataAtIndex(0).ukm_absent_source_flags);
+  EXPECT_EQ(0, reloaded_store.GetLogMetadataAtIndex(1).ukm_absent_source_flags);
+}
+
 }  // namespace metrics

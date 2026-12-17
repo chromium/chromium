@@ -4,6 +4,7 @@
 
 #include "components/ukm/ukm_service.h"
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <unordered_set>
@@ -22,6 +23,7 @@
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "components/metrics/log_decoder.h"
+#include "components/metrics/metrics_log.h"
 #include "components/metrics/metrics_pref_names.h"
 #include "components/metrics/metrics_reporting_choice_service.h"
 #include "components/metrics/metrics_service_client.h"
@@ -31,14 +33,17 @@
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
 #include "components/ukm/scheme_constants.h"
+#include "components/ukm/ukm_consent_state.h"
 #include "components/ukm/ukm_pref_names.h"
 #include "components/ukm/ukm_recorder_impl.h"
 #include "components/ukm/ukm_rotation_scheduler.h"
 #include "services/metrics/public/cpp/delegating_ukm_recorder.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "third_party/metrics_proto/ukm/report.pb.h"
+#include "third_party/metrics_proto/ukm/source.pb.h"
 #include "third_party/metrics_proto/ukm/web_features.pb.h"
 #include "third_party/metrics_proto/user_demographics.pb.h"
+#include "url/gurl.h"
 
 namespace ukm {
 
@@ -81,7 +86,7 @@ metrics::UkmLogSourceType GetLogSourceTypeFromSources(
     const google::protobuf::RepeatedPtrField<Source>& sources) {
   bool contains_appkm = false;
   bool contains_ukm = false;
-  for (Source source : sources) {
+  for (const Source& source : sources) {
     if (source.type() == SourceType::APP_ID) {
       contains_appkm = true;
     } else {
@@ -95,6 +100,60 @@ metrics::UkmLogSourceType GetLogSourceTypeFromSources(
   } else {
     return metrics::UkmLogSourceType::UKM_ONLY;
   }
+}
+
+// Returns which `UkmConsentType` purge categories apply to `source`.
+// Note: If future versions widen which sources match an existing
+// `UkmConsentType`, rename/bump `ukm_absent_flags` in `UnsentLogStore` so older
+// persisted absent bits do not skip purging newly matched sources.
+UkmConsentState GetPurgeableSourceFlags(const Source& source) {
+  UkmConsentState flags;
+  const SourceIdType source_id_type = GetSourceIdType(source.id());
+  if (UkmRecorderImpl::GetConsentType(source_id_type) == MSBB) {
+    flags.Put(UkmConsentType::MSBB);
+  }
+  if (source_id_type == SourceIdType::APP_ID ||
+      source_id_type == SourceIdType::IWA_BUNDLE_ID) {
+    flags.Put(UkmConsentType::APPS);
+  }
+  for (const auto& url_info : source.urls()) {
+    const GURL url(url_info.url());
+    if (url.SchemeIs(kExtensionScheme)) {
+      flags.Put(UkmConsentType::EXTENSIONS);
+    }
+    if (url.SchemeIs(kAppScheme) || url.SchemeIs(kIsolatedAppScheme)) {
+      flags.Put(UkmConsentType::APPS);
+    }
+    // Optimization: stop scanning once all URL-based flags are set (`MSBB` only
+    // depends on `source_id_type`).
+    if (flags.HasAll({UkmConsentType::EXTENSIONS, UkmConsentType::APPS})) {
+      return flags;
+    }
+  }
+  return flags;
+}
+
+UkmConsentState GetAbsentSourceFlagsFromSources(
+    const google::protobuf::RepeatedPtrField<Source>& sources) {
+  UkmConsentState absent_flags = UkmConsentState::All();
+  for (const Source& source : sources) {
+    absent_flags.RemoveAll(GetPurgeableSourceFlags(source));
+    if (absent_flags.empty()) {
+      break;
+    }
+  }
+  return absent_flags;
+}
+
+UkmConsentState DecodeAbsentSourceFlags(int raw_flags) {
+  if (raw_flags <= 0) {
+    return {};
+  }
+  const uint64_t bitmask = static_cast<uint64_t>(raw_flags);
+  if ((bitmask & ~UkmConsentState::All().ToEnumBitmask()) != 0) {
+    return {};
+  }
+  return UkmConsentState::FromEnumBitmask(bitmask);
 }
 
 // Remove elements satisfying the predicate by moving them to the end of the
@@ -133,65 +192,91 @@ void FilterReportElements(Predicate predicate,
   mutable_elements->DeleteSubrange(start, entries_size - start);
 }
 
-template <typename Predicate>
+std::string FilterAndReserializeReport(
+    Report& report,
+    const std::unordered_set<SourceId>& relevant_source_ids,
+    const std::string& current_version) {
+  FilterReportElements(
+      [&](const Source& element) {
+        return relevant_source_ids.count(element.id());
+      },
+      report.sources(), report.mutable_sources());
+  FilterReportElements(
+      [&](const Entry& element) {
+        return relevant_source_ids.count(element.source_id());
+      },
+      report.entries(), report.mutable_entries());
+  FilterReportElements(
+      [&](const HighLevelWebFeatures& element) {
+        return relevant_source_ids.count(element.source_id());
+      },
+      report.web_features(), report.mutable_web_features());
+
+  const bool app_version_changed =
+      report.system_profile().app_version() != current_version;
+  UMA_HISTOGRAM_BOOLEAN("UKM.AppVersionDifferentWhenPurging",
+                        app_version_changed);
+  if (app_version_changed) {
+    report.mutable_system_profile()->set_log_written_by_app_version(
+        current_version);
+  }
+  return UkmService::SerializeReportProtoToString(&report);
+}
+
 void PurgeDataFromUnsentLogStore(metrics::UnsentLogStore* ukm_log_store,
-                                 Predicate source_purging_condition,
-                                 const std::string& current_version) {
+                                 const std::string& current_version,
+                                 UkmConsentType required_consent_type) {
+  if (ukm_log_store->size() == 0) {
+    return;
+  }
+  const bool skip_enabled =
+      base::FeatureList::IsEnabled(kSkipRedundantUkmLogPurge);
   for (size_t index = 0; index < ukm_log_store->size(); index++) {
-    // Decode log data from store back into a Report.
-    Report report;
-    bool decode_success = metrics::DecodeLogDataToProto(
-        ukm_log_store->GetLogAtIndex(index), &report);
-    DCHECK(decode_success);
-
-    std::unordered_set<SourceId> relevant_source_ids;
-
-    // Grab ids of all sources satisfying the condition for purging.
-    for (const auto& source : report.sources()) {
-      if (source_purging_condition(source)) {
-        relevant_source_ids.insert(source.id());
-      }
-    }
-    if (relevant_source_ids.empty()) {
+    metrics::LogMetadata& existing_metadata =
+        ukm_log_store->GetLogMetadataAtIndex(index);
+    const UkmConsentState existing_absent_flags =
+        DecodeAbsentSourceFlags(existing_metadata.ukm_absent_source_flags);
+    if (skip_enabled && existing_absent_flags.Has(required_consent_type)) {
       continue;
     }
 
-    // Remove all relevant sources from the report.
-    FilterReportElements(
-        [&](const Source& element) {
-          return relevant_source_ids.count(element.id());
-        },
-        report.sources(), report.mutable_sources());
-
-    // Remove all entries originating from these sources.
-    FilterReportElements(
-        [&](const Entry& element) {
-          return relevant_source_ids.count(element.source_id());
-        },
-        report.entries(), report.mutable_entries());
-
-    // Remove all web features data originating from these sources.
-    FilterReportElements(
-        [&](const HighLevelWebFeatures& element) {
-          return relevant_source_ids.count(element.source_id());
-        },
-        report.web_features(), report.mutable_web_features());
-
-    const bool app_version_changed =
-        report.system_profile().app_version() != current_version;
-    UMA_HISTOGRAM_BOOLEAN("UKM.AppVersionDifferentWhenPurging",
-                          app_version_changed);
-    if (app_version_changed) {
-      report.mutable_system_profile()->set_log_written_by_app_version(
-          current_version);
+    // Decode log data from store back into a Report. Skip corrupt persisted
+    // logs safely without marking categories absent.
+    Report report;
+    if (!metrics::DecodeLogDataToProto(ukm_log_store->GetLogAtIndex(index),
+                                       &report)) {
+      continue;
     }
-    std::string reserialized_log_data =
-        UkmService::SerializeReportProtoToString(&report);
+
+    std::unordered_set<SourceId> relevant_source_ids;
+    UkmConsentState absent_flags = UkmConsentState::All();
+    for (const auto& source : report.sources()) {
+      const UkmConsentState source_flags = GetPurgeableSourceFlags(source);
+      if (source_flags.Has(required_consent_type)) {
+        relevant_source_ids.insert(source.id());
+      } else {
+        absent_flags.RemoveAll(source_flags);
+      }
+    }
+    if (relevant_source_ids.empty()) {
+      if (skip_enabled) {
+        existing_metadata.ukm_absent_source_flags =
+            static_cast<int>(absent_flags.ToEnumBitmask());
+      }
+      continue;
+    }
+
+    std::string reserialized_log_data = FilterAndReserializeReport(
+        report, relevant_source_ids, current_version);
 
     // Replace the compressed log in the store by its filtered version.
     metrics::LogMetadata log_metadata;
     log_metadata.log_source_type =
         GetLogSourceTypeFromSources(report.sources());
+    if (skip_enabled) {
+      log_metadata.ukm_absent_source_flags =
+          static_cast<int>(absent_flags.ToEnumBitmask());
+    }
 
     const std::string old_compressed_log_data =
         ukm_log_store->ReplaceLogAtIndex(index, reserialized_log_data,
@@ -209,6 +294,8 @@ void PurgeDataFromUnsentLogStore(metrics::UnsentLogStore* ukm_log_store,
 BASE_FEATURE(kReportUserNoisedUserBirthYearAndGender,
              "UkmReportNoisedUserBirthYearAndGender",
              base::FEATURE_ENABLED_BY_DEFAULT);
+
+BASE_FEATURE(kSkipRedundantUkmLogPurge, base::FEATURE_DISABLED_BY_DEFAULT);
 
 bool UkmService::LogCanBeParsed(const std::string& serialized_data) {
   Report report;
@@ -434,20 +521,9 @@ void UkmService::PurgeExtensionsData() {
   DVLOG(DebuggingLogLevel::Rare) << "UkmService::PurgeExtensionsData";
   // Filter out any extension-related data from the serialized logs in the
   // UnsentLogStore for uploading, base on having kExtensionScheme URL scheme.
-  PurgeDataFromUnsentLogStore(
-      reporting_service_.ukm_log_store(),
-      [&](const Source& source) {
-        // Check if any URL on the Source has the kExtensionScheme URL scheme.
-        // It is possible that only one of multiple URLs does due to redirect,
-        // in this case, we should still purge the source.
-        for (const auto& url_info : source.urls()) {
-          if (GURL(url_info.url()).SchemeIs(kExtensionScheme)) {
-            return true;
-          }
-        }
-        return false;
-      },
-      client_->GetVersionString());
+  PurgeDataFromUnsentLogStore(reporting_service_.ukm_log_store(),
+                              client_->GetVersionString(),
+                              UkmConsentType::EXTENSIONS);
 
   // Purge data currently in the recordings intended for the next
   // ukm::Report.
@@ -464,23 +540,9 @@ void UkmService::PurgeAppsData() {
   // scheme.
   // For example, OS Settings is an ChromeOS app with "chrome://os-settings" as
   // its URL.
-  PurgeDataFromUnsentLogStore(
-      reporting_service_.ukm_log_store(),
-      [&](const Source& source) {
-        auto source_id_type = GetSourceIdType(source.id());
-        if (source_id_type == SourceIdType::APP_ID ||
-            source_id_type == SourceIdType::IWA_BUNDLE_ID) {
-          return true;
-        }
-        for (const auto& url_info : source.urls()) {
-          GURL url = GURL(url_info.url());
-          if (url.SchemeIs(kAppScheme) || url.SchemeIs(kIsolatedAppScheme)) {
-            return true;
-          }
-        }
-        return false;
-      },
-      client_->GetVersionString());
+  PurgeDataFromUnsentLogStore(reporting_service_.ukm_log_store(),
+                              client_->GetVersionString(),
+                              UkmConsentType::APPS);
 
   // Purge data currently in the recordings intended for the next ukm::Report.
   UkmRecorderImpl::PurgeRecordingsWithUrlScheme(kAppScheme);
@@ -494,13 +556,9 @@ void UkmService::PurgeMsbbData() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   // Filter out any MSBB-related data from the serialized logs in the
   // UnsentLogStore for uploading.
-  PurgeDataFromUnsentLogStore(
-      reporting_service_.ukm_log_store(),
-      [&](const Source& source) {
-        return UkmRecorderImpl::GetConsentType(GetSourceIdType(source.id())) ==
-               MSBB;
-      },
-      client_->GetVersionString());
+  PurgeDataFromUnsentLogStore(reporting_service_.ukm_log_store(),
+                              client_->GetVersionString(),
+                              UkmConsentType::MSBB);
 
   // Purge data currently in the recordings intended for the next ukm::Report.
   UkmRecorderImpl::PurgeRecordingsWithMsbbSources();
@@ -647,6 +705,10 @@ void UkmService::BuildAndStoreLog(
 
   metrics::LogMetadata log_metadata;
   log_metadata.log_source_type = GetLogSourceTypeFromSources(report.sources());
+  if (base::FeatureList::IsEnabled(kSkipRedundantUkmLogPurge)) {
+    log_metadata.ukm_absent_source_flags = static_cast<int>(
+        GetAbsentSourceFlagsFromSources(report.sources()).ToEnumBitmask());
+  }
 
   reporting_service_.ukm_log_store()->StoreLog(serialized_log, log_metadata,
                                                reason);

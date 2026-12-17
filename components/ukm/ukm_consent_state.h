@@ -10,21 +10,23 @@
 namespace ukm {
 
 // Different types of consents that control what types of data can be recorded
-// by UKM.
+// by UKM. Values are persisted to prefs as bit positions (via
+// `UkmConsentState::ToEnumBitmask()`) in `UnsentLogStore` metadata; do not
+// renumber.
 enum UkmConsentType {
   // "Make searches and browsing better" (MSBB) is consented.
   // MSBB is toggled on in chrome://settings for all user profiles.
-  MSBB,
+  MSBB = 0,
   // Extensions are consented, depends on MSBB.
   // Separately controls recording of chrome-extension:// URLs.
   // This flag should reflect the "Extensions" user setting
   // found in chrome://settings/syncSetup/advanced.
-  EXTENSIONS,
+  EXTENSIONS = 1,
   // App Sync is consented, depends on MSBB.
   // Controls recording of app:// and isolated-app:// URLs.
   // This flag should reflect the "Apps" user setting
   // found in chrome://settings/syncSetup/advanced.
-  APPS,
+  APPS = 2,
 };
 
 // Collection of UKM consent type states that have been granted.

@@ -47,6 +47,10 @@ const char kLogSentCountKey[] = "sent_samples_count";
 const char kLogPersistedSizeInKbKey[] = "unsent_persisted_size_in_kb";
 const char kLogUserIdKey[] = "user_id";
 const char kLogSourceType[] = "type";
+// Rename this key if `GetPurgeableSourceFlags()` in ukm_service.cc starts
+// matching more sources for an existing `UkmConsentType`, so that flags
+// persisted under the old rules are ignored.
+constexpr char kLogUkmAbsentSourceFlagsKey[] = "ukm_absent_flags";
 const char kLogSamplesCountKey[] = "samples_count";
 
 std::string EncodeToBase64(const std::string& to_convert) {
@@ -88,6 +92,10 @@ class LogsPrefWriter {
       dict_value.Set(
           kLogSourceType,
           static_cast<int>(log->log_metadata.log_source_type.value()));
+    }
+    if (log->log_metadata.ukm_absent_source_flags != 0) {
+      dict_value.Set(kLogUkmAbsentSourceFlagsKey,
+                     log->log_metadata.ukm_absent_source_flags);
     }
     auto user_id = log->log_metadata.user_id;
     if (user_id.has_value()) {
@@ -332,6 +340,11 @@ const std::string& UnsentLogStore::GetLogAtIndex(size_t index) {
   return list_[index]->compressed_log_data;
 }
 
+LogMetadata& UnsentLogStore::GetLogMetadataAtIndex(size_t index) {
+  CHECK_LT(index, list_.size());
+  return list_[index]->log_metadata;
+}
+
 std::string UnsentLogStore::ReplaceLogAtIndex(size_t index,
                                               const std::string& new_log_data,
                                               const LogMetadata& log_metadata) {
@@ -428,6 +441,14 @@ void UnsentLogStore::ReadLogsFromPrefList(const base::ListValue& list_value) {
     if (log_source_type.has_value()) {
       info->log_metadata.log_source_type =
           static_cast<UkmLogSourceType>(log_source_type.value());
+    }
+
+    // Ignore negative persisted bitmasks so selective purges safely fall back
+    // to decoding the log (`0` means unknown).
+    if (std::optional<int> absent_flags =
+            dict->FindInt(kLogUkmAbsentSourceFlagsKey);
+        absent_flags.has_value() && *absent_flags > 0) {
+      info->log_metadata.ukm_absent_source_flags = *absent_flags;
     }
 
     // Extract user id of the log if it exists.
