@@ -27,6 +27,7 @@
 #include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "content/public/browser/download_item_utils.h"
+#include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "net/base/url_util.h"
@@ -51,6 +52,20 @@ GetDownloadReferrerChain(download::DownloadItem& download_item) {
   }
 #endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
   return {};
+}
+
+// Returns the tab that opened `tab` if `tab` never loaded a page of its own
+// and that opener shows a Google page whose account can be retrieved. A page
+// can open a download in a new tab, which stays blank; the user then acted in
+// the opener. A tab the user browsed in is its own source.
+content::WebContents* GetGoogleOpenerOfBlankTab(content::WebContents& tab) {
+  content::WebContents* opener =
+      tab.GetController().IsInitialBlankNavigation()
+          ? tab.GetFirstWebContentsInLiveOriginalOpenerChain()
+          : nullptr;
+  return opener && CanRetrieveActiveUser(opener->GetLastCommittedURL())
+             ? opener
+             : nullptr;
 }
 
 }  // namespace
@@ -285,16 +300,18 @@ DownloadContentAreaUserProvider::~DownloadContentAreaUserProvider() = default;
 void DownloadContentAreaUserProvider::CaptureAccount(
     download::DownloadItem& download_item) {
   // The account of a page the download didn't start in is never captured:
-  // the frame it started in must be active and the tab still at its URL.
+  // the frame it started in must be active and the tab still at its URL. A
+  // tab that never loaded a page has no URL to compare and no page of another
+  // account.
   content::WebContents* tab =
       content::DownloadItemUtils::GetWebContents(&download_item);
   content::RenderFrameHost* frame =
       content::DownloadItemUtils::GetRenderFrameHost(&download_item);
   if (!base::FeatureList::IsEnabled(kEnterpriseActiveAccountMetaTag) || !tab ||
       !frame || !frame->IsActive() ||
-      tab->GetLastCommittedURL().GetWithoutRef() !=
-          download_item.GetTabUrl().GetWithoutRef() ||
-      !CanRetrieveActiveUser(download_item.GetTabUrl()) ||
+      (!tab->GetController().IsInitialBlankNavigation() &&
+       tab->GetLastCommittedURL().GetWithoutRef() !=
+           download_item.GetTabUrl().GetWithoutRef()) ||
       DownloadContentAreaAccountData::GetCapturedEmail(download_item)) {
     return;
   }
@@ -311,17 +328,32 @@ void DownloadContentAreaUserProvider::CaptureAccount(
     return;
   }
 
+  Profile* profile = Profile::FromBrowserContext(browser_context);
+  content::WebContents* opener = GetGoogleOpenerOfBlankTab(*tab);
+  const bool own_tab_has_account =
+      CanRetrieveActiveUser(download_item.GetTabUrl());
+  // The opener is asked when the download's own tab has no account to offer.
+  bool use_opener = opener && !own_tab_has_account;
+
   // `ContentAreaUserProvider` only computes the account. A
   // `DownloadContentAreaUserProvider` would also compute what reporting events
   // need, and record histograms about it, for a download that may never be
   // scanned or reported.
+  std::string email;
+  if (use_opener) {
+    email = ContentAreaUserProvider::GetUser(profile, opener,
+                                             opener->GetLastCommittedURL());
+  } else if (own_tab_has_account) {
+    email = ContentAreaUserProvider::GetUser(
+        profile, tab, download_item.GetTabUrl(),
+        GetDownloadReferrerChain(download_item));
+  } else {
+    return;
+  }
+
   download_item.SetUserData(
       DownloadContentAreaAccountData::kKey,
-      std::make_unique<DownloadContentAreaAccountData>(
-          ContentAreaUserProvider::GetUser(
-              Profile::FromBrowserContext(browser_context), tab,
-              download_item.GetTabUrl(),
-              GetDownloadReferrerChain(download_item))));
+      std::make_unique<DownloadContentAreaAccountData>(std::move(email)));
 }
 
 const GURL& DownloadContentAreaUserProvider::url() const {

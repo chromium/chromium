@@ -155,12 +155,18 @@ class DownloadContentAreaUserProvider : public ContentAnalysisInfo {
   // it. Must be called when the download is created, which includes pages
   // saved with "Save page as".
   //
+  // The account is the one of the tab the download started in. If that tab
+  // isn't on a Google site and was opened by a Google page only to hold the
+  // download, the account is the one of the page that opened it. The opener
+  // is never asked when the download's own tab can name an account.
+  //
   // Does nothing unless `kEnterpriseActiveAccountMetaTag` is enabled, the tab
   // and frame the download started in are known, the tab still shows the page
-  // the download started in and that page is a Google page, and the profile
-  // scans or reports downloads. Such a download has its account computed when
-  // it is read: nothing for a tab outside Google, and the account the URLs
-  // point at for a download restored after a restart.
+  // the download started in, that tab or the page that opened it is on a
+  // Google site, and the profile scans or reports downloads. Such a download
+  // has its account computed when it is read: nothing for a tab outside
+  // Google, and the account the URLs point at for a download restored after a
+  // restart.
   static void CaptureAccount(download::DownloadItem& download_item);
 
   // ContentAnalysisInfo:

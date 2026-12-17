@@ -33,6 +33,7 @@
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "content/public/browser/download_item_utils.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/test/web_contents_tester.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -50,6 +51,11 @@ constexpr char kSecondEmail[] = "second@example.com";
 constexpr char kGmailFirstAccountUrl[] = "https://mail.google.com/mail/u/0/";
 // A Docs URL without an account index.
 constexpr char kDocsUrl[] = "https://docs.google.com/document/d/1";
+
+// A Gmail URL whose account index selects the second signed-in account.
+constexpr char kGmailSecondAccountUrl[] = "https://mail.google.com/mail/u/1/";
+
+constexpr char kNonGoogleUrl[] = "https://example.com/";
 
 // A policy value that scans every download.
 constexpr char kScanDownloads[] = R"({
@@ -324,6 +330,60 @@ TEST_F(DownloadContentAreaAccountTest, CapturedOnlyOnce) {
   ReverseSignedInAccounts();
   DownloadContentAreaUserProvider::CaptureAccount(item());
   EXPECT_EQ(kFirstEmail, CapturedAccount());
+}
+
+// A page can open a download in a new tab, which never loads a page. If that
+// tab's URL isn't on a Google site, the download takes the account of the
+// page that opened it.
+TEST_F(DownloadContentAreaAccountTest, CapturedFromOpenerTab) {
+  std::unique_ptr<content::WebContents> new_tab = CreateTestWebContents();
+  content::WebContentsTester::For(new_tab.get())
+      ->SetOriginalOpener(web_contents());
+  set_tab_url(kNonGoogleUrl);
+
+  StartDownloadIn(new_tab.get());
+  DownloadContentAreaUserProvider::CaptureAccount(item());
+  EXPECT_EQ(kFirstEmail, CapturedAccount());
+}
+
+// The opener never replaces the account that the download's own tab URL
+// points at.
+TEST_F(DownloadContentAreaAccountTest, OpenerDoesNotOverrideOwnTabUrl) {
+  std::unique_ptr<content::WebContents> new_tab = CreateTestWebContents();
+  content::WebContentsTester::For(new_tab.get())
+      ->SetOriginalOpener(web_contents());
+  set_tab_url(kGmailSecondAccountUrl);
+
+  StartDownloadIn(new_tab.get());
+  DownloadContentAreaUserProvider::CaptureAccount(item());
+  EXPECT_EQ(kSecondEmail, CapturedAccount());
+}
+
+// The opener is not asked once the tab has loaded a page of its own.
+TEST_F(DownloadContentAreaAccountTest, OpenerIgnoredForLoadedTab) {
+  std::unique_ptr<content::WebContents> new_tab = CreateTestWebContents();
+  content::WebContentsTester::For(new_tab.get())
+      ->SetOriginalOpener(web_contents());
+  content::WebContentsTester::For(new_tab.get())
+      ->NavigateAndCommit(GURL(kNonGoogleUrl));
+  set_tab_url(kNonGoogleUrl);
+
+  StartDownloadIn(new_tab.get());
+  DownloadContentAreaUserProvider::CaptureAccount(item());
+  EXPECT_EQ(std::nullopt, CapturedAccount());
+}
+
+// An opener that isn't on a Google site has no account to offer.
+TEST_F(DownloadContentAreaAccountTest, OpenerOutsideGoogleIgnored) {
+  NavigateAndCommit(GURL(kNonGoogleUrl));
+  std::unique_ptr<content::WebContents> new_tab = CreateTestWebContents();
+  content::WebContentsTester::For(new_tab.get())
+      ->SetOriginalOpener(web_contents());
+  set_tab_url(kNonGoogleUrl);
+
+  StartDownloadIn(new_tab.get());
+  DownloadContentAreaUserProvider::CaptureAccount(item());
+  EXPECT_EQ(std::nullopt, CapturedAccount());
 }
 
 // A download restored after a restart has no tab and nothing captured. Its
