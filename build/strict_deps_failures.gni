@@ -296,9 +296,6 @@ check_includes_strict_exceptions = [
     includer = "//third_party/openh264/*"
   },
   {
-    includer = "//third_party/openscreen/*"
-  },
-  {
     includer = "//third_party/openxr/*"
   },
   {
