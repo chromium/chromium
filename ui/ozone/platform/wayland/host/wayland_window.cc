@@ -150,8 +150,7 @@ WaylandWindow::~WaylandWindow() {
     parent_window_->set_child_popup(nullptr);
   }
 
-  WaylandToplevelWindow* root =
-      GetRootParentWindow()->AsWaylandToplevelWindow();
+  WaylandWindow* root = GetRootParentWindow();
   base::WeakPtr<WaylandWindow> weak_root =
       root && root != this ? root->AsWeakPtr() : nullptr;
   const bool was_bubble_ancestor = weak_root && root->IsInBubbleAncestry(this);
@@ -932,11 +931,10 @@ uint32_t WaylandWindow::DispatchEvent(const PlatformEvent& native_event) {
 
   if (event->IsKeyEvent()) {
     auto* root = GetRootParentWindow();
-    if (auto* toplevel = root->AsWaylandToplevelWindow();
-        toplevel && toplevel->active_bubble()) {
+    if (auto* bubble = root->active_bubble()) {
       // Typically wl_keyboard.enter and leave are not called for
       // wl_subsurfaces, so route key events to the active subsurface bubble.
-      return toplevel->active_bubble()->DispatchEventToDelegate(event);
+      return bubble->DispatchEventToDelegate(event);
     }
     return root->DispatchEventToDelegate(event);
   }
@@ -1226,8 +1224,7 @@ WaylandWindow* WaylandWindow::GetTopMostChildWindow() {
 
 WaylandWindow* WaylandWindow::GetXdgParentWindow() {
   auto* xdg_parent_window = parent_window();
-  while (xdg_parent_window && !xdg_parent_window->AsWaylandToplevelWindow() &&
-         !xdg_parent_window->AsWaylandPopup()) {
+  while (xdg_parent_window && !xdg_parent_window->CanBeXdgPopupParent()) {
     xdg_parent_window = xdg_parent_window->parent_window();
   }
   return xdg_parent_window;
@@ -1249,6 +1246,36 @@ void WaylandWindow::HideChildPopups() {
   }
 }
 
+bool WaylandWindow::HideChildWindows() {
+  if (hiding_children_) {
+    return false;
+  }
+  auto weak_this = AsWeakPtr();
+  hiding_children_ = true;
+  SetActiveBubble(nullptr);
+  if (!weak_this) {
+    return false;
+  }
+  if (!GetXdgSurface()) {
+    hiding_children_ = false;
+    return false;
+  }
+  HideChildPopups();
+  if (!weak_this) {
+    return false;
+  }
+  if (!GetXdgSurface()) {
+    hiding_children_ = false;
+    return false;
+  }
+  set_child_popup(nullptr);
+  for (WaylandBubble* bubble : child_bubbles()) {
+    bubble->Hide();
+  }
+  hiding_children_ = false;
+  return true;
+}
+
 bool WaylandWindow::HasVisibleSecuritySurfaceBubble() const {
   return std::ranges::any_of(child_bubbles_, [](const WaylandBubble* bubble) {
     return bubble->is_security_surface() && bubble->IsVisible();
@@ -1261,10 +1288,131 @@ bool WaylandWindow::IsOpaqueWindow() const {
 
 bool WaylandWindow::IsActive() const {
   // Please read the comment where the IsActive method is declared.
-  return false;
+  return is_active_;
 }
 
 bool WaylandWindow::IsSuspended() const {
+  return false;
+}
+
+void WaylandWindow::UpdateActivationState() {
+  // Popups and bubbles follow their root's activation. An orphaned one has
+  // itself as root while its parent is torn down, so skip it here.
+  if (!SupportsBubbleActivation()) {
+    return;
+  }
+
+  bool prev_is_active = is_active_;
+
+  // Determine active state from keyboard focus. If keyboard is unavailable,
+  // determine it from zwp_text_input_v3::{enter,leave}.
+  // If neither of those are available, use GetFallbackActivationState().
+  if (connection()->IsKeyboardAvailable()) {
+    auto* keyboard_focused_window =
+        connection()->window_manager()->GetCurrentKeyboardFocusedWindow();
+    is_active_ = keyboard_focused_window &&
+                 keyboard_focused_window->GetRootParentWindow() == this;
+  } else if (connection()->SupportsTextInputFocus()) {
+    // Note: Some compositors (sway, niri, cosmic etc.) may not send
+    // text-input-v3 enter/leave events if an IM framework is not
+    // installed/running. So text input focus cannot be used always instead of
+    // keyboard focus above. However, if there is no physical keyboard, there
+    // should be an IM framework to facilitate inputting text in some way, e.g.
+    // using a virtual keyboard, and so it should be okay to expect focus to be
+    // received from text-input in that case if text-input-v3 is available.
+    auto* text_input_focused_window =
+        connection()->window_manager()->GetCurrentTextInputFocusedWindow();
+    is_active_ = text_input_focused_window &&
+                 text_input_focused_window->GetRootParentWindow() == this;
+  } else {
+    is_active_ = GetFallbackActivationState();
+  }
+
+  if (prev_is_active != is_active_) {
+    ++bubble_activation_epoch_;
+    // `active_bubble_` is kept across OS deactivation, so that it rather than
+    // this window is reactivated when the window regains activation, e.g.
+    // after a file chooser opened from the bubble closes.
+    if (active_bubble_) {
+      if (!active_bubble_->shutting_down()) {
+        active_bubble_->delegate()->OnActivationChanged(is_active_);
+      }
+    } else {
+      delegate()->OnActivationChanged(is_active_);
+    }
+  }
+}
+
+bool WaylandWindow::CanBeXdgPopupParent() const {
+  return false;
+}
+
+struct xdg_surface* WaylandWindow::GetXdgSurface() const {
+  return nullptr;
+}
+
+void WaylandWindow::SetActiveBubble(WaylandBubble* new_bubble) {
+  if (!SupportsBubbleActivation()) {
+    return;
+  }
+  auto can_activate_bubble = [this] {
+    return !shutting_down() && !hiding_children_ && IsVisible();
+  };
+  // Like Aura activation, a bubble may become active within an unfocused
+  // root window (e.g. one shown before the compositor activates the root).
+  if (new_bubble) {
+    CHECK(new_bubble->activatable());
+    CHECK_EQ(new_bubble->GetRootParentWindow(), this);
+    if (!can_activate_bubble() || !new_bubble->IsVisible() ||
+        new_bubble->shutting_down()) {
+      return;
+    }
+  }
+  if (active_bubble_ == new_bubble) {
+    return;
+  }
+
+  const uint64_t epoch = ++bubble_activation_epoch_;
+  auto weak_this = AsWeakPtr();
+  base::WeakPtr<WaylandWindow> weak_new =
+      new_bubble ? new_bubble->AsWeakPtr() : nullptr;
+
+  if (WaylandBubble* prev = std::exchange(active_bubble_, nullptr)) {
+    if (!prev->shutting_down()) {
+      prev->delegate()->OnActivationChanged(false);
+    }
+  } else if (new_bubble) {
+    delegate()->OnActivationChanged(false);
+  }
+  if (!weak_this || bubble_activation_epoch_ != epoch ||
+      !can_activate_bubble()) {
+    return;
+  }
+
+  if (weak_new && new_bubble->IsVisible() && !new_bubble->shutting_down() &&
+      new_bubble->GetRootParentWindow() == this) {
+    active_bubble_ = new_bubble;
+    new_bubble->delegate()->OnActivationChanged(true);
+  } else if (IsActive()) {
+    delegate()->OnActivationChanged(true);
+  }
+}
+
+bool WaylandWindow::IsInBubbleAncestry(const WaylandWindow* window) const {
+  for (const WaylandWindow* cur = active_bubble_; cur;
+       cur = cur->parent_window()) {
+    if (cur == window) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool WaylandWindow::SupportsBubbleActivation() const {
+  return false;
+}
+
+bool WaylandWindow::GetFallbackActivationState() const {
   return false;
 }
 
@@ -1983,7 +2131,7 @@ void WaylandWindow::SetLatchImmediately(bool latch_immediately) {
 }
 
 void WaylandWindow::ActivateWithinToplevel() {
-  auto* root = GetRootParentWindow()->AsWaylandToplevelWindow();
+  auto* root = GetRootParentWindow();
   if (!root || (!root->IsActive() && !root->active_bubble())) {
     return;
   }

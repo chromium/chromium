@@ -22,10 +22,8 @@
 #include "ui/ozone/platform/wayland/host/wayland_popup.h"
 #include "ui/ozone/platform/wayland/host/wayland_seat.h"
 #include "ui/ozone/platform/wayland/host/wayland_serial_tracker.h"
-#include "ui/ozone/platform/wayland/host/wayland_toplevel_window.h"
 #include "ui/ozone/platform/wayland/host/wayland_window.h"
 #include "ui/ozone/platform/wayland/host/wayland_window_manager.h"
-#include "ui/ozone/platform/wayland/host/xdg_toplevel.h"
 
 namespace ui {
 
@@ -135,14 +133,7 @@ bool XdgPopup::Initialize(const InitParams& params) {
     NOTREACHED() << "xdg_popup does not have a valid parent xdg_surface";
   }
 
-  struct xdg_surface* parent_xdg_surface = nullptr;
-  // If the xdg_parent window is a popup, the surface of that popup must be used
-  // as a parent to create this xdg_popup.
-  if (auto* parent_popup = xdg_parent->AsWaylandPopup()) {
-    parent_xdg_surface = parent_popup->xdg_popup()->xdg_surface();
-  } else if (auto* parent_toplevel = xdg_parent->AsWaylandToplevelWindow()) {
-    parent_xdg_surface = parent_toplevel->xdg_toplevel()->xdg_surface();
-  }
+  struct xdg_surface* parent_xdg_surface = xdg_parent->GetXdgSurface();
 
   CHECK(xdg_surface_ && parent_xdg_surface);
 

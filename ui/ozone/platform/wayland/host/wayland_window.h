@@ -187,6 +187,7 @@ class WaylandWindow : public PlatformWindow,
     return child_bubbles_;
   }
   bool shutting_down() const { return shutting_down_; }
+  bool hiding_children() const { return hiding_children_; }
 
   // Takes over a child bubble's `subsurface` and/or `surface`, deferring their
   // destruction until this window's in-flight applied state request commits:
@@ -423,6 +424,28 @@ class WaylandWindow : public PlatformWindow,
   // changes.
   virtual void OnFrameCallbackOcclusionChanged();
 
+  // Updates this root window's active state from keyboard focus, or text
+  // input focus if no keyboard is available, falling back to
+  // GetFallbackActivationState() if neither is available. Notifies the active
+  // bubble, or this window if none, when the state changes. Does nothing on
+  // windows that don't support bubble activation (see
+  // SupportsBubbleActivation()).
+  void UpdateActivationState();
+
+  // Returns whether this window's role uses an xdg_surface that can parent
+  // an xdg_popup (e.g. xdg_toplevel or xdg_popup).
+  virtual bool CanBeXdgPopupParent() const;
+
+  // Returns the underlying xdg_surface handle if currently mapped, or null.
+  virtual struct xdg_surface* GetXdgSurface() const;
+
+  // Authoritative active subsurface bubble in this root window's tree. Only
+  // set on roots that support bubble activation (see
+  // SupportsBubbleActivation()); SetActiveBubble() does nothing on others.
+  WaylandBubble* active_bubble() const { return active_bubble_; }
+  void SetActiveBubble(WaylandBubble* bubble);
+  bool IsInBubbleAncestry(const WaylandWindow* window) const;
+
   // WaylandWindow can be any type of object - WaylandBubble,
   // WaylandToplevelWindow, WaylandPopup. The following methods cast itself to
   // WaylandBubble, WaylandPopup or WaylandToplevelWindow, if |this| is
@@ -608,6 +631,21 @@ class WaylandWindow : public PlatformWindow,
   // window is already under destruction (i.e: |shutting_down_| is set).
   std::unique_ptr<WaylandSurface> TakeWaylandSurface();
 
+  // Deactivates the active bubble and hides child popups and bubbles before
+  // this root window's xdg role object is destroyed, rejecting bubble
+  // activation meanwhile so that hiding the bubbles runs no delegate code.
+  // Returns false if children are already being hidden, or if `this` was
+  // destroyed or lost its xdg surface meanwhile.
+  bool HideChildWindows();
+
+  // Whether this window, as a root, tracks its own activation and an active
+  // bubble.
+  virtual bool SupportsBubbleActivation() const;
+
+  // The active state used by UpdateActivationState() if neither keyboard nor
+  // text input focus is available.
+  virtual bool GetFallbackActivationState() const;
+
  private:
   friend class WaylandBufferManagerViewportTest;
   friend class BlockableWaylandToplevelWindow;
@@ -734,6 +772,15 @@ class WaylandWindow : public PlatformWindow,
 
   // Set when the window enters in shutdown process.
   bool shutting_down_ = false;
+
+  // Updated by UpdateActivationState().
+  bool is_active_ = false;
+
+  raw_ptr<WaylandBubble> active_bubble_ = nullptr;
+  uint64_t bubble_activation_epoch_ = 0;
+  // Set while HideChildWindows() runs; rejects bubble activation and lets
+  // roots reject re-entrant hiding meanwhile.
+  bool hiding_children_ = false;
 
   // The bounds of the platform window before it went maximized or fullscreen in
   // dip.

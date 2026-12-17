@@ -24,7 +24,6 @@
 #include "ui/ozone/platform/wayland/host/wayland_output.h"
 #include "ui/ozone/platform/wayland/host/wayland_output_manager.h"
 #include "ui/ozone/platform/wayland/host/wayland_subsurface.h"
-#include "ui/ozone/platform/wayland/host/wayland_toplevel_window.h"
 #include "ui/ozone/platform/wayland/host/wayland_window_manager.h"
 #include "ui/ozone/platform/wayland/host/xdg_popup.h"
 #include "ui/ozone/platform/wayland/host/xdg_surface.h"
@@ -55,8 +54,7 @@ WaylandPopup::WaylandPopup(PlatformWindowDelegate* delegate,
   // TODO(crbug.com/330384470): Whether the popup appear depends on whether
   // anchor point is outside of the parent xdg_surface. On Mutter the popup will
   // not show when outside.
-  LOG_IF(WARNING,
-         !parent->AsWaylandToplevelWindow() && !parent->AsWaylandPopup())
+  LOG_IF(WARNING, !parent->CanBeXdgPopupParent())
       << "Popup's parent is a bubble. Wayland shell popup is not guaranteed to "
          "show up.";
 }
@@ -256,7 +254,7 @@ void WaylandPopup::Hide() {
   }
 
   ClearInFlightRequestsSerial();
-  if (auto* root = GetRootParentWindow()->AsWaylandToplevelWindow();
+  if (auto* root = GetRootParentWindow();
       root && root->IsInBubbleAncestry(this)) {
     root->SetActiveBubble(nullptr);
     if (!weak_this) {
@@ -519,6 +517,14 @@ bool WaylandPopup::OnInitialize(PlatformWindowInitProperties properties,
 
 WaylandPopup* WaylandPopup::AsWaylandPopup() {
   return this;
+}
+
+bool WaylandPopup::CanBeXdgPopupParent() const {
+  return true;
+}
+
+struct xdg_surface* WaylandPopup::GetXdgSurface() const {
+  return xdg_popup_ ? xdg_popup_->xdg_surface() : nullptr;
 }
 
 bool WaylandPopup::IsSurfaceConfigured() {

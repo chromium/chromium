@@ -58,13 +58,6 @@ class WaylandToplevelWindow : public WaylandWindow,
   // Sets the window's origin.
   void SetOrigin(const gfx::Point& origin);
 
-  // Notify that this window's active state may change.
-  void UpdateActivationState();
-
-  WaylandBubble* active_bubble() const { return active_bubble_; }
-  void SetActiveBubble(WaylandBubble* bubble);
-  bool IsInBubbleAncestry(const WaylandWindow* window) const;
-
   bool use_unadjusted_movement() const { return use_unadjusted_movement_; }
 
   // WaylandWindow overrides:
@@ -72,6 +65,8 @@ class WaylandToplevelWindow : public WaylandWindow,
   void UpdateWindowScale(bool update_bounds) override;
   WaylandToplevelWindow* AsWaylandToplevelWindow() override;
   const WaylandToplevelWindow* AsWaylandToplevelWindow() const override;
+  bool CanBeXdgPopupParent() const override;
+  struct xdg_surface* GetXdgSurface() const override;
 
   // Configure related:
   void HandleToplevelConfigure(int32_t width,
@@ -95,12 +90,13 @@ class WaylandToplevelWindow : public WaylandWindow,
 
   bool OnInitialize(PlatformWindowInitProperties properties,
                     PlatformWindowDelegate::State* state) override;
-  bool IsActive() const override;
   bool IsSuspended() const override;
   void OnFrameCallbackOcclusionChanged() override;
   void SetWindowGeometry(const PlatformWindowDelegate::State& state) override;
   base::WeakPtr<WaylandWindow> AsWeakPtr() override;
   void OnEnteredOutputsChanged() override;
+  bool SupportsBubbleActivation() const override;
+  bool GetFallbackActivationState() const override;
 
   // WmDragHandler:
   bool ShouldReleaseCaptureForDrag(ui::OSExchangeData* data) const override;
@@ -373,16 +369,10 @@ class WaylandToplevelWindow : public WaylandWindow,
   std::optional<int64_t> pending_bounds_viz_seq_;
   wl::Object<wl_callback> bounds_sync_callback_;
 
-  bool is_active_ = false;
   bool is_xdg_active_ = false;
   bool is_suspended_ = false;
   PlatformWindowOcclusionState occlusion_state_ =
       PlatformWindowOcclusionState::kUnknown;
-
-  // Authoritative active subsurface bubble in this toplevel's window tree.
-  // Cleared when the toplevel loses OS activation.
-  raw_ptr<WaylandBubble> active_bubble_ = nullptr;
-  uint64_t bubble_activation_epoch_ = 0;
 
   // Id of the chromium app passed through
   // PlatformWindowInitProperties::wm_class_name. This is used by Wayland
@@ -432,10 +422,6 @@ class WaylandToplevelWindow : public WaylandWindow,
   // events are ignored meanwhile, as the delegate considers the window hidden
   // and may already be tearing down.
   bool hide_deferred_ = false;
-
-  // Set while HideNow() hides children; makes IsVisible() false and guards
-  // against re-entrant hiding and bubble activation.
-  bool hiding_ = false;
 
   raw_ptr<WorkspaceExtensionDelegate> workspace_extension_delegate_ = nullptr;
 

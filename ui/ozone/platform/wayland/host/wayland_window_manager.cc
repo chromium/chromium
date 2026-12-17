@@ -21,29 +21,24 @@ namespace {
 
 void UpdateToplevelActivation(WaylandWindow* old_focused_window,
                               WaylandWindow* new_focused_window) {
-  auto* old_focused_toplevel_window =
-      old_focused_window
-          ? old_focused_window->GetRootParentWindow()->AsWaylandToplevelWindow()
-          : nullptr;
-  auto* focused_toplevel_window =
-      new_focused_window
-          ? new_focused_window->GetRootParentWindow()->AsWaylandToplevelWindow()
-          : nullptr;
-  if (focused_toplevel_window != old_focused_toplevel_window) {
-    if (old_focused_toplevel_window) {
-      old_focused_toplevel_window->UpdateActivationState();
+  auto* old_focused_root_window =
+      old_focused_window ? old_focused_window->GetRootParentWindow() : nullptr;
+  auto* focused_root_window =
+      new_focused_window ? new_focused_window->GetRootParentWindow() : nullptr;
+  if (focused_root_window != old_focused_root_window) {
+    if (old_focused_root_window) {
+      old_focused_root_window->UpdateActivationState();
     }
-    if (focused_toplevel_window) {
-      focused_toplevel_window->UpdateActivationState();
+    if (focused_root_window) {
+      focused_root_window->UpdateActivationState();
     }
   }
 }
 
 void UpdateParentToplevelAcivationOnRemoval(WaylandWindow* window) {
-  auto* toplevel_window =
-      window->GetRootParentWindow()->AsWaylandToplevelWindow();
-  if (toplevel_window && toplevel_window != window) {
-    toplevel_window->UpdateActivationState();
+  auto* root_window = window->GetRootParentWindow();
+  if (root_window && root_window != window) {
+    root_window->UpdateActivationState();
   }
 }
 
@@ -380,10 +375,7 @@ float WaylandWindowManager::DetermineUiScale() const {
 
 void WaylandWindowManager::UpdateActivationState() {
   for (auto& pair : window_map_) {
-    auto* toplevel_window = pair.second->AsWaylandToplevelWindow();
-    if (toplevel_window) {
-      toplevel_window->UpdateActivationState();
-    }
+    pair.second->UpdateActivationState();
   }
 }
 

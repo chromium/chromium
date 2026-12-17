@@ -12,7 +12,6 @@
 #include "ui/ozone/platform/wayland/host/wayland_connection.h"
 #include "ui/ozone/platform/wayland/host/wayland_data_drag_controller.h"
 #include "ui/ozone/platform/wayland/host/wayland_popup.h"
-#include "ui/ozone/platform/wayland/host/wayland_toplevel_window.h"
 #include "ui/ozone/platform/wayland/host/wayland_window.h"
 #include "ui/ozone/platform/wayland/host/wayland_window_manager.h"
 #include "ui/platform_window/platform_window_init_properties.h"
@@ -29,8 +28,7 @@ WaylandBubble::WaylandBubble(PlatformWindowDelegate* delegate,
 
 WaylandBubble::~WaylandBubble() {
   set_shutting_down();
-  WaylandToplevelWindow* root =
-      GetRootParentWindow()->AsWaylandToplevelWindow();
+  WaylandWindow* root = GetRootParentWindow();
   base::WeakPtr<WaylandWindow> weak_root = root ? root->AsWeakPtr() : nullptr;
   const bool was_bubble_ancestor = root && root->IsInBubbleAncestry(this);
   if (parent_window()) {
@@ -151,14 +149,12 @@ void WaylandBubble::SetInputRegion(
 
 void WaylandBubble::Activate() {
   if (subsurface_ && activatable_) {
-    if (auto* root = GetRootParentWindow()->AsWaylandToplevelWindow()) {
-      root->SetActiveBubble(this);
-    }
+    GetRootParentWindow()->SetActiveBubble(this);
   }
 }
 
 void WaylandBubble::Deactivate() {
-  if (auto* root = GetRootParentWindow()->AsWaylandToplevelWindow();
+  if (auto* root = GetRootParentWindow();
       root && root->IsInBubbleAncestry(this)) {
     root->SetActiveBubble(nullptr);
   }
@@ -202,9 +198,11 @@ base::WeakPtr<WaylandWindow> WaylandBubble::AsWeakPtr() {
 }
 
 bool WaylandBubble::IsActive() const {
-  const auto* root = GetRootParentWindow()->AsWaylandToplevelWindow();
+  const auto* root = GetRootParentWindow();
+  // Check `active_bubble()` first: it is null on a bubble, so this does not
+  // recurse when `root` is `this`.
   bool is_active =
-      activatable_ && root && root->IsActive() && root->active_bubble() == this;
+      activatable_ && root->active_bubble() == this && root->IsActive();
   CHECK(activatable_ || !is_active);
   return is_active;
 }

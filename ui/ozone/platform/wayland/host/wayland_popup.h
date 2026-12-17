@@ -37,6 +37,8 @@ class WaylandPopup final : public WaylandWindow {
   bool OnInitialize(PlatformWindowInitProperties properties,
                     PlatformWindowDelegate::State* state) override;
   WaylandPopup* AsWaylandPopup() override;
+  bool CanBeXdgPopupParent() const override;
+  struct xdg_surface* GetXdgSurface() const override;
   void SetWindowGeometry(const PlatformWindowDelegate::State& state) override;
   void UpdateWindowMask() override;
   base::WeakPtr<WaylandWindow> AsWeakPtr() override;
