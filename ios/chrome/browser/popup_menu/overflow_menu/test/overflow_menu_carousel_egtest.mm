@@ -92,8 +92,6 @@ void CleanupDestinationsHighlightFeaturesData() {
   // Clean up Overflow Menu usage history ranking data.
   [ChromeEarlGrey
       resetDataForLocalStatePref:prefs::kOverflowMenuDestinationUsageHistory];
-  [ChromeEarlGrey
-      resetDataForLocalStatePref:prefs::kOverflowMenuNewDestinations];
   [ChromeEarlGrey resetDataForLocalStatePref:
                       prefs::kIosDefaultBrowserBlueDotPromoFirstDisplay];
 

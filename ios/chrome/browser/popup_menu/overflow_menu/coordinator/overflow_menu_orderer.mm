@@ -9,8 +9,6 @@
 #import "base/metrics/histogram_functions.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/prefs/pref_service.h"
-#import "components/prefs/scoped_user_pref_update.h"
-#import "ios/chrome/browser/commerce/model/push_notification/push_notification_feature.h"
 #import "ios/chrome/browser/popup_menu/overflow_menu/model/destination_usage_history.h"
 #import "ios/chrome/browser/popup_menu/overflow_menu/public/overflow_menu_action_provider.h"
 #import "ios/chrome/browser/popup_menu/overflow_menu/public/overflow_menu_constants.h"
@@ -19,12 +17,8 @@
 #import "ios/chrome/browser/shared/model/prefs/pref_backed_boolean.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/public/features/system_flags.h"
-#import "ios/chrome/browser/whats_new/coordinator/whats_new_util.h"
 
 namespace {
-// The dictionary key used for storing rankings.
-const char kRankingKey[] = "ranking";
-
 // The dictionary key used for storing the shown action ordering.
 const char kShownActionsKey[] = "shown";
 
@@ -57,26 +51,6 @@ void AppendDestinationsToVector(const base::ListValue& from,
     }
 
     to.push_back(*destination);
-  }
-}
-
-// Ingests base::ListValue of destination names (strings) (`from` list),
-// converts each string to an overflow_menu::Destination, then adds each
-// destination to a set (`to` set). Skips over invalid or malformed list
-// items.
-void AddDestinationsToSet(const base::ListValue& from,
-                          std::set<overflow_menu::Destination>& to) {
-  for (const auto& value : from) {
-    if (!value.is_string()) {
-      continue;
-    }
-    std::optional<overflow_menu::Destination> destination =
-        overflow_menu::DestinationForStringName(value.GetString());
-    if (!destination) {
-      continue;
-    }
-
-    to.insert(*destination);
   }
 }
 
@@ -174,10 +148,6 @@ base::DictValue DictFromBadgeData(const BadgeData badgeData) {
 @implementation OverflowMenuOrderer {
   // Whether the current menu is for an incognito page.
   BOOL _isIncognito;
-
-  // New destinations recently added to the overflow menu carousel that have not
-  // yet been clicked by the user.
-  std::set<overflow_menu::Destination> _untappedDestinations;
 
   // The data for the current destinations ordering and show/hide state.
   DestinationOrderData _destinationOrderData;
@@ -313,8 +283,6 @@ base::DictValue DictFromBadgeData(const BadgeData badgeData) {
 #pragma mark - Public
 
 - (void)recordClickForDestination:(overflow_menu::Destination)destination {
-  _untappedDestinations.erase(destination);
-
   if (_destinationBadgeData.contains(destination) &&
       !_destinationBadgeData[destination].isFeatureDrivenBadge) {
     _destinationBadgeData.erase(destination);
@@ -332,13 +300,12 @@ base::DictValue DictFromBadgeData(const BadgeData badgeData) {
       [self.destinationProvider baseDestinations];
 
   DestinationRanking badgedRanking =
-      [self customizationRankingAfterBadgingWithAvailableDestinations:
-                availableDestinations];
+      [self rankingAfterBadgingWithAvailableDestinations:availableDestinations];
   _destinationOrderData.shownDestinations = badgedRanking;
   [self flushDestinationsToPrefs];
 
-  // If customization is enabled, then skip destination usage history if there
-  // are current badges, as those have more important positions.
+  // Skip destination usage history if there are current badges, as those have
+  // more important positions.
   BOOL hasBadgeWithImpressions = NO;
   for (const auto& [key, value] : _destinationBadgeData) {
     if (value.impressionsRemaining > 0) {
@@ -347,7 +314,7 @@ base::DictValue DictFromBadgeData(const BadgeData badgeData) {
     }
   }
   BOOL skipDestinationUsageHistory =
-      (hasBadgeWithImpressions || !_destinationUsageHistoryEnabled.value);
+      hasBadgeWithImpressions || !_destinationUsageHistoryEnabled.value;
 
   if (!skipDestinationUsageHistory && self.destinationUsageHistory) {
     _destinationOrderData.shownDestinations = [self.destinationUsageHistory
@@ -519,12 +486,6 @@ base::DictValue DictFromBadgeData(const BadgeData badgeData) {
 
 // Loads the stored destinations data from local prefs/disk.
 - (void)loadDestinationsFromPrefs {
-  // Fetch the stored list of newly-added, unclicked destinations, then update
-  // `_untappedDestinations` with its data.
-  AddDestinationsToSet(
-      _localStatePrefs->GetList(prefs::kOverflowMenuNewDestinations),
-      _untappedDestinations);
-
   const base::ListValue& storedHiddenDestinations =
       _localStatePrefs->GetList(prefs::kOverflowMenuHiddenDestinations);
   AppendDestinationsToVector(storedHiddenDestinations,
@@ -552,33 +513,10 @@ base::DictValue DictFromBadgeData(const BadgeData badgeData) {
     _destinationBadgeData[*destination] = badgeData.value();
   }
 
-  [self loadShownDestinationsPref];
-}
-
-// Loads and migrates the shown destinations pref from disk.
-- (void)loadShownDestinationsPref {
-  // First try to load new pref.
   const base::ListValue& storedRanking =
       _localStatePrefs->GetList(prefs::kOverflowMenuDestinationsOrder);
-  if (storedRanking.size() > 0) {
-    AppendDestinationsToVector(storedRanking,
-                               _destinationOrderData.shownDestinations);
-    return;
-  }
-  // Fall back to old key.
-  ScopedDictPrefUpdate storedUsageHistoryUpdate(
-      _localStatePrefs, prefs::kOverflowMenuDestinationUsageHistory);
-  base::ListValue* oldRanking = storedUsageHistoryUpdate->FindList(kRankingKey);
-  if (!oldRanking) {
-    return;
-  }
-  base::ListValue& oldRankingRef = *oldRanking;
-  _localStatePrefs->SetList(prefs::kOverflowMenuDestinationsOrder,
-                            oldRankingRef.Clone());
-
-  AppendDestinationsToVector(oldRankingRef,
+  AppendDestinationsToVector(storedRanking,
                              _destinationOrderData.shownDestinations);
-  storedUsageHistoryUpdate->Remove(kRankingKey);
 }
 
 // Load the stored actions data from local prefs/disk.
@@ -673,17 +611,6 @@ base::DictValue DictFromBadgeData(const BadgeData badgeData) {
 
   _localStatePrefs->SetDict(prefs::kOverflowMenuDestinationBadgeData,
                             std::move(badgeDataPref));
-
-  // Flush the new untapped destinations to Prefs.
-  ScopedListPrefUpdate untappedDestinationsUpdate(
-      _localStatePrefs, prefs::kOverflowMenuNewDestinations);
-
-  untappedDestinationsUpdate->clear();
-
-  for (overflow_menu::Destination untappedDestination : _untappedDestinations) {
-    untappedDestinationsUpdate->Append(
-        overflow_menu::StringNameForDestination(untappedDestination));
-  }
 }
 
 // Write stored action data back to local prefs/disk.
@@ -818,9 +745,8 @@ base::DictValue DictFromBadgeData(const BadgeData badgeData) {
 
 #pragma mark - Badging Helpers
 
-// Rerank the destinations, handling any badges and new items, using the new
-// rules introduced during the customization project.
-- (DestinationRanking)customizationRankingAfterBadgingWithAvailableDestinations:
+// Reranks the destinations, handling any badges and new items.
+- (DestinationRanking)rankingAfterBadgingWithAvailableDestinations:
     (DestinationRanking)availableDestinations {
   // First, update the stored badge data.
   [self updateBadgeDataWithAvailableDestinations:availableDestinations];
@@ -908,120 +834,10 @@ base::DictValue DictFromBadgeData(const BadgeData badgeData) {
   return newDestinationRanking;
 }
 
-// Modifies an updated ranking after re-ordering it based on the current badge
-// status of the various destinations.
-- (DestinationRanking)rankingAfterBadgingWithAvailableDestinations:
-    (DestinationRanking)availableDestinations {
-  DestinationRanking newDestinations =
-      [self newDestinationsFromAvailableDestinations:availableDestinations];
-
-  for (overflow_menu::Destination newDestination : newDestinations) {
-    _untappedDestinations.insert(newDestination);
-  }
-
-  // Make sure that all destinations that should end up in the final ranking do.
-  std::set<overflow_menu::Destination> remainingDestinations =
-      [self shownDestinationsFromAvailableDestinations:availableDestinations];
-
-  DestinationRanking sortedDestinations;
-
-  // Reconstruct carousel based on current ranking.
-  //
-  // Add all ranked destinations that don't need be re-sorted back-to-back
-  // following their ranking.
-  //
-  // Destinations that need to be re-sorted for highlight are not added here
-  // where they are re-inserted later. These destinations have a badge and a
-  // position of kNewDestinationsInsertionIndex or worst.
-  for (overflow_menu::Destination rankedDestination :
-       _destinationOrderData.shownDestinations) {
-    if (remainingDestinations.contains(rankedDestination) &&
-        !_untappedDestinations.contains(rankedDestination)) {
-      OverflowMenuDestination* overflowMenuDestination =
-          [self.destinationProvider
-              destinationForDestinationType:rankedDestination];
-      const bool dontSort = overflowMenuDestination.badge == BadgeTypeNone ||
-                            sortedDestinations.size() <
-                                overflow_menu::kNewDestinationsInsertionIndex;
-
-      if (dontSort) {
-        InsertDestination(rankedDestination, remainingDestinations,
-                          sortedDestinations, true);
-      }
-    }
-  }
-
-  // `-calculateNewRanking` excludes any
-  // destinations in `_untappedDestinations` from its result, so new, untapped
-  // destinations must be added to `sortedDestinations` as a separate step. New,
-  // untapped destinations are inserted into the carousel starting at position
-  // `kNewDestinationsInsertionIndex`. Destinations that already have a badge
-  // are inserted in another step where they are inserted before the untapped
-  // destinations that don't have badges.
-  if (!_untappedDestinations.empty()) {
-    for (overflow_menu::Destination untappedDestination :
-         _untappedDestinations) {
-      if (remainingDestinations.contains(untappedDestination)) {
-        OverflowMenuDestination* overflowMenuDestination =
-            [self.destinationProvider
-                destinationForDestinationType:untappedDestination];
-        if (overflowMenuDestination.badge != BadgeTypeNone) {
-          continue;
-        }
-        overflowMenuDestination.badge = BadgeTypeNew;
-
-        InsertDestination(untappedDestination, remainingDestinations,
-                          sortedDestinations, false);
-      }
-    }
-  }
-
-  std::vector<overflow_menu::Destination> allDestinations;
-
-  // Merge all destinations by prioritizing untapped destinations over ranked
-  // destinations in their order of insertion.
-  std::merge(_destinationOrderData.shownDestinations.begin(),
-             _destinationOrderData.shownDestinations.end(),
-             _untappedDestinations.begin(), _untappedDestinations.end(),
-             std::back_inserter(allDestinations));
-
-  // Insert the destinations with a badge that is not for an error at
-  // kNewDestinationsInsertionIndex before the untapped destinations.
-  for (overflow_menu::Destination destination : allDestinations) {
-    if (remainingDestinations.contains(destination)) {
-      OverflowMenuDestination* overflowMenuDestination =
-          [self.destinationProvider destinationForDestinationType:destination];
-      if (overflowMenuDestination.badge == BadgeTypeError) {
-        continue;
-      }
-      InsertDestination(destination, remainingDestinations, sortedDestinations,
-                        false);
-    }
-  }
-
-  // Insert the destinations with an error badge before the destinations with
-  // other types of badges.
-  for (overflow_menu::Destination destination : allDestinations) {
-    if (remainingDestinations.contains(destination) &&
-        [self.destinationProvider destinationForDestinationType:destination]) {
-      InsertDestination(destination, remainingDestinations, sortedDestinations,
-                        false);
-    }
-  }
-
-  // Check that all the destinations to show in the carousel were added to the
-  // sorted destinations output at this point.
-  DCHECK(remainingDestinations.empty());
-
-  return sortedDestinations;
-}
-
 // Erases any necessary badges after the user customizes their destination list.
 // This completely removes all non-feature driven badges and removes all
 // impressions from feature driven ones.
 - (void)eraseBadgesAfterDestinationCustomization {
-  _untappedDestinations.clear();
-
   for (auto it = _destinationBadgeData.begin();
        it != _destinationBadgeData.end();) {
     if (it->second.isFeatureDrivenBadge) {
@@ -1084,8 +900,6 @@ base::DictValue DictFromBadgeData(const BadgeData badgeData) {
       [self newDestinationsFromAvailableDestinations:availableDestinations];
 
   for (overflow_menu::Destination newDestination : newDestinations) {
-    _untappedDestinations.insert(newDestination);
-
     if (!_destinationBadgeData.contains(newDestination)) {
       _destinationBadgeData[newDestination].badgeType = BadgeTypeNew;
       _destinationBadgeData[newDestination].impressionsRemaining = 3;

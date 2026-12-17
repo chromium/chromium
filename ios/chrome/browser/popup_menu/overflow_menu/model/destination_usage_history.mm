@@ -39,9 +39,6 @@ constexpr double kDampening = 1.1;
 // carousel sort.
 constexpr int kInitialUsageThreshold = 3;  // clicks
 
-// The dictionary key used for storing rankings.
-const char kRankingKey[] = "ranking";
-
 // A time delta from the Unix epoch to the beginning of the current day.
 base::TimeDelta TodaysDay() {
   return base::Days(
@@ -107,11 +104,6 @@ DestinationRanking SortByUsage(
 
   // Fetch the stored usage history, then update `_usageHistory` with its data.
   for (const auto&& [key, value] : storedUsageHistory) {
-    if (key == kRankingKey) {
-      // Ranking is now handled by `OverflowMenuOrderer` so ignore it here.
-      continue;
-    }
-
     int storedDay;
 
     // If, for some reason, `key` cannot be converted to a valid day (int),
@@ -294,8 +286,7 @@ DestinationRanking SortByUsage(
   [self flushToPrefs];
 }
 
-// Flushes the latest usage history, ranking, and untapped destinations
-// information to Prefs.
+// Flushes the latest usage history information to Prefs.
 - (void)flushToPrefs {
   if (!_prefService) {
     return;
@@ -304,20 +295,8 @@ DestinationRanking SortByUsage(
   ScopedDictPrefUpdate historyUpdate(
       _prefService, prefs::kOverflowMenuDestinationUsageHistory);
 
-  base::ListValue* possibleStoredRanking = historyUpdate->FindList(kRankingKey);
-  bool hasStoredRanking = possibleStoredRanking != nullptr;
-  base::ListValue storedRanking;
-  if (hasStoredRanking) {
-    storedRanking = possibleStoredRanking->Clone();
-  }
-
-  // Clear the existing usage history and ranking stored in Prefs.
+  // Clear the existing usage history stored in Prefs.
   historyUpdate->clear();
-
-  // Keep stored ranking if it still exists.
-  if (hasStoredRanking) {
-    historyUpdate->Set(kRankingKey, std::move(storedRanking));
-  }
 
   // Flush the new usage history to Prefs.
   for (const auto& dayHistory : _usageHistory) {

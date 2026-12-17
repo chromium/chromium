@@ -605,11 +605,6 @@ inline constexpr char kOverflowMenuDestinationUsageHistory[] =
 extern inline constexpr char kOverflowMenuDestinationUsageHistoryEnabled[] =
     "overflow_menu.destination_usage_history_enabled";
 
-// List preference which tracks new destinations added to the overflow menu
-// carousel.
-inline constexpr char kOverflowMenuNewDestinations[] =
-    "overflow_menu.new_destinations";
-
 // List preference which tracks the current order of the overflow menu's
 // destinations.
 inline constexpr char kOverflowMenuDestinationsOrder[] =

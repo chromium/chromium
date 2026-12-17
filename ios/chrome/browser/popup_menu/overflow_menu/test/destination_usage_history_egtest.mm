@@ -56,8 +56,6 @@ GREYLayoutConstraint* RightConstraintWithOverlap() {
   [ChromeEarlGrey
       resetDataForLocalStatePref:prefs::kOverflowMenuDestinationUsageHistory];
   [ChromeEarlGrey
-      resetDataForLocalStatePref:prefs::kOverflowMenuNewDestinations];
-  [ChromeEarlGrey
       resetDataForLocalStatePref:prefs::kOverflowMenuDestinationsOrder];
   [ChromeEarlGrey
       resetDataForLocalStatePref:prefs::kOverflowMenuHiddenDestinations];

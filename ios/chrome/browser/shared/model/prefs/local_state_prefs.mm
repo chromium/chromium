@@ -126,6 +126,10 @@ constexpr auto kDeprecatedPreferences = std::to_array<DeprecatedPreference>({
         .kind = PreferenceKind::kTime,
         .name = "ios.sendtab.last_opened_timestamp",
     },
+    {
+        .kind = PreferenceKind::kList,
+        .name = "overflow_menu.new_destinations",
+    },
 });
 
 }  // namespace
@@ -191,8 +195,6 @@ void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
                                    PrefRegistry::LOSSY_PREF);
   registry->RegisterTimePref(enterprise_idle::prefs::kLastActiveTimestamp,
                              base::Time(), PrefRegistry::LOSSY_PREF);
-  registry->RegisterListPref(prefs::kOverflowMenuNewDestinations,
-                             PrefRegistry::LOSSY_PREF);
   registry->RegisterListPref(prefs::kOverflowMenuDestinationsOrder);
   registry->RegisterListPref(prefs::kOverflowMenuHiddenDestinations);
   registry->RegisterDictionaryPref(prefs::kOverflowMenuDestinationBadgeData);

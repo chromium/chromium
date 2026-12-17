@@ -72,14 +72,9 @@ class DestinationUsageHistoryTest : public PlatformTest {
       DestinationRanking& ranking,
       base::DictValue& history,
       DestinationRanking default_destinations) {
-    base::ListValue previous_ranking;
-
-    for (overflow_menu::Destination destination : ranking) {
-      previous_ranking.Append(
-          overflow_menu::StringNameForDestination(destination));
-    }
-
-    CreatePrefsWithData(previous_ranking, history);
+    CreatePrefs();
+    prefs_->SetDict(prefs::kOverflowMenuDestinationUsageHistory,
+                    history.Clone());
 
     destination_usage_history_ =
         [[DestinationUsageHistory alloc] initWithPrefService:prefs_.get()];
@@ -104,21 +99,6 @@ class DestinationUsageHistoryTest : public PlatformTest {
     prefs_ = std::make_unique<TestingPrefServiceSimple>();
     prefs_->registry()->RegisterDictionaryPref(
         prefs::kOverflowMenuDestinationUsageHistory, PrefRegistry::LOSSY_PREF);
-    prefs_->registry()->RegisterListPref(prefs::kOverflowMenuNewDestinations,
-                                         PrefRegistry::LOSSY_PREF);
-  }
-
-  // Helper for CreateDestinationUsageHistoryWithData(), inserts day history
-  // data and `ranking` for testing pref service.
-  void CreatePrefsWithData(base::ListValue& stored_ranking,
-                           base::DictValue& stored_history) {
-    CreatePrefs();
-
-    // Set the passed in `stored_history`.
-    base::DictValue history = stored_history.Clone();
-
-    prefs_->SetDict(prefs::kOverflowMenuDestinationUsageHistory,
-                    std::move(history));
   }
 
   // Constructs '<day>.<destination>' dotted-path key for base::DictValue

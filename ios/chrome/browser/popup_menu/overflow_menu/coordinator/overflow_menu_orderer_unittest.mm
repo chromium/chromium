@@ -6,7 +6,6 @@
 
 #import "base/strings/string_number_conversions.h"
 #import "base/test/metrics/histogram_tester.h"
-#import "base/test/scoped_feature_list.h"
 #import "base/values.h"
 #import "components/prefs/pref_registry_simple.h"
 #import "components/prefs/testing_pref_service.h"
@@ -207,8 +206,6 @@ class OverflowMenuOrdererTest : public PlatformTest {
     prefs_ = std::make_unique<TestingPrefServiceSimple>();
     prefs_->registry()->RegisterDictionaryPref(
         prefs::kOverflowMenuDestinationUsageHistory, PrefRegistry::LOSSY_PREF);
-    prefs_->registry()->RegisterListPref(prefs::kOverflowMenuNewDestinations,
-                                         PrefRegistry::LOSSY_PREF);
     prefs_->registry()->RegisterListPref(prefs::kOverflowMenuDestinationsOrder);
     prefs_->registry()->RegisterListPref(
         prefs::kOverflowMenuHiddenDestinations);
@@ -274,44 +271,6 @@ TEST_F(OverflowMenuOrdererTest, StoresInitialDestinationRanking) {
       prefs_->GetList(prefs::kOverflowMenuDestinationsOrder);
 
   EXPECT_EQ(stored_ranking.size(), sample_destinations.size());
-}
-
-// Tests that the old pref format (kOverflowMenuDestinationUsageHistory as a
-// dict containing both usage history and ranking) is correctly migrated to the
-// new format (kOverflowMenuDestinationUsageHistory containing just usage
-// history and kOverflowMenuDestinationsOrder containing ranking).
-TEST_F(OverflowMenuOrdererTest, MigratesDestinationRanking) {
-  CreatePrefs();
-
-  base::ListValue old_ranking =
-      base::ListValue()
-          .Append(overflow_menu::StringNameForDestination(
-              overflow_menu::Destination::Bookmarks))
-          .Append(overflow_menu::StringNameForDestination(
-              overflow_menu::Destination::History));
-  base::DictValue old_usage_history =
-      base::DictValue()
-          .Set(base::NumberToString(TodaysDay().InDays()),
-               base::DictValue().Set(overflow_menu::StringNameForDestination(
-                                         overflow_menu::Destination::Bookmarks),
-                                     5))
-          .Set("ranking", old_ranking.Clone());
-
-  prefs_->SetDict(prefs::kOverflowMenuDestinationUsageHistory,
-                  std::move(old_usage_history));
-
-  overflow_menu_orderer_ = [[OverflowMenuOrderer alloc] initWithIsIncognito:NO];
-
-  // Set prefs here to force orderer to load and migrate.
-  overflow_menu_orderer_.localStatePrefs = prefs_.get();
-
-  const base::ListValue& new_ranking =
-      prefs_->GetList(prefs::kOverflowMenuDestinationsOrder);
-  const base::DictValue& new_usage_history =
-      prefs_->GetDict(prefs::kOverflowMenuDestinationUsageHistory);
-
-  EXPECT_EQ(new_ranking, old_ranking);
-  EXPECT_EQ(1ul, new_usage_history.size());
 }
 
 TEST_F(OverflowMenuOrdererTest, InsertsNewDestinationInMiddleOfRanking) {
@@ -441,7 +400,7 @@ TEST_F(OverflowMenuOrdererTest, InsertsAndRemovesNewDestinationsInRanking) {
 }
 
 // Tests that the destinations that have a badge are moved in the middle of the
-// ranking to get the user's attention; before the untapped destinations.
+// ranking to get the user's attention; before the new destinations.
 TEST_F(OverflowMenuOrdererTest, MoveBadgedDestinationsInRanking) {
   DestinationRanking all_destinations = SampleDestinations();
   DestinationRanking current_destinations = {
@@ -1293,351 +1252,6 @@ TEST_F(OverflowMenuOrdererTest, CustomizingDestinationsClearsBadgeImpressions) {
   EXPECT_TRUE(destination_provider_.badgesCleared);
 }
 
-// Variant of `InsertsNewDestinationInMiddleOfRanking` with customization flag
-// enabled.
-TEST_F(OverflowMenuOrdererTest,
-       Customization_InsertsNewDestinationInMiddleOfRanking) {
-  DestinationRanking all_destinations = SampleDestinations();
-  DestinationRanking current_destinations = {
-      all_destinations[0], all_destinations[1], all_destinations[2],
-      all_destinations[3], all_destinations[4], all_destinations[5],
-      all_destinations[6],
-  };
-
-  // Creates `OverflowMenuOrderer` with initial ranking
-  // `current_destinations`.
-  InitializeOverflowMenuOrdererWithRanking(NO, current_destinations);
-
-  // Same as `current_destinations`, but has a new element,
-  // `all_destinations[7]`, which should eventually be inserted starting at
-  // position 4 in the carousel (this is the expected behavior defined by
-  // product).
-  DestinationRanking updated_destinations = {
-      all_destinations[0],
-      all_destinations[1],
-      all_destinations[2],
-      all_destinations[3],
-      all_destinations[4],
-      all_destinations[5],
-      all_destinations[6],
-      // New destination
-      all_destinations[7],
-  };
-
-  destination_provider_.baseDestinations = updated_destinations;
-
-  [overflow_menu_orderer_ reorderDestinationsForInitialMenu];
-
-  ASSERT_EQ(static_cast<overflow_menu::Destination>(
-                overflow_menu_model_.destinations[3].destination),
-            all_destinations[7]);
-}
-
-// Variant of `InsertsNewDestinationsInMiddleOfRanking` with customization flag
-// enabled.
-TEST_F(OverflowMenuOrdererTest,
-       Customization_InsertsNewDestinationsInMiddleOfRanking) {
-  DestinationRanking all_destinations = SampleDestinations();
-  DestinationRanking current_destinations = {
-      all_destinations[0], all_destinations[1], all_destinations[2],
-      all_destinations[3], all_destinations[4], all_destinations[5],
-  };
-
-  // Initializes `OverflowMenuOrderer` with initial ranking
-  // `current_destinations`.
-  InitializeOverflowMenuOrdererWithRanking(NO, current_destinations);
-
-  // Same as `current_destinations`, but has new elements (`all_destinations[6]`
-  // and `all_destinations[7]`) inserted starting at position 4 in the carousel
-  // (this is the expected behavior defined by product).
-  DestinationRanking updated_destinations = {
-      all_destinations[0],
-      all_destinations[1],
-      all_destinations[2],
-      all_destinations[3],
-      all_destinations[4],
-      all_destinations[5],
-      // New destinations
-      all_destinations[6],
-      all_destinations[7],
-  };
-
-  destination_provider_.baseDestinations = updated_destinations;
-
-  [overflow_menu_orderer_ reorderDestinationsForInitialMenu];
-
-  ASSERT_EQ(static_cast<overflow_menu::Destination>(
-                overflow_menu_model_
-                    .destinations[overflow_menu::kNewDestinationsInsertionIndex]
-                    .destination),
-            all_destinations[7]);
-
-  ASSERT_EQ(
-      static_cast<overflow_menu::Destination>(
-          overflow_menu_model_
-              .destinations[overflow_menu::kNewDestinationsInsertionIndex + 1]
-              .destination),
-      all_destinations[6]);
-}
-
-// Variant of `InsertsAndRemovesNewDestinationsInRanking` with customization
-// flag enabled.
-TEST_F(OverflowMenuOrdererTest,
-       Customization_InsertsAndRemovesNewDestinationsInRanking) {
-  DestinationRanking all_destinations = SampleDestinations();
-  DestinationRanking current_destinations = {
-      all_destinations[0], all_destinations[1], all_destinations[2],
-      all_destinations[3], all_destinations[4], all_destinations[5],
-  };
-
-  // Initializes `OverflowMenuOrderer` with initial ranking
-  // `current_destinations`.
-  InitializeOverflowMenuOrdererWithRanking(NO, current_destinations);
-
-  DestinationRanking updated_destinations = {
-      // NOTE: all_destinations[0] was removed
-      // NOTE: all_destinations[1] was removed
-      all_destinations[2],
-      all_destinations[3],
-      all_destinations[4],
-      all_destinations[5],
-      // New destinations
-      all_destinations[6],
-      all_destinations[7],
-  };
-
-  destination_provider_.baseDestinations = updated_destinations;
-
-  [overflow_menu_orderer_ reorderDestinationsForInitialMenu];
-
-  ASSERT_EQ(static_cast<overflow_menu::Destination>(
-                overflow_menu_model_.destinations[0].destination),
-            all_destinations[2]);
-
-  ASSERT_EQ(static_cast<overflow_menu::Destination>(
-                overflow_menu_model_
-                    .destinations[overflow_menu::kNewDestinationsInsertionIndex]
-                    .destination),
-            all_destinations[7]);
-
-  ASSERT_EQ(
-      static_cast<overflow_menu::Destination>(
-          overflow_menu_model_
-              .destinations[overflow_menu::kNewDestinationsInsertionIndex + 1]
-              .destination),
-      all_destinations[6]);
-}
-
-// Variant of `MoveBadgedDestinationsInRanking` with customization flag enabled.
-// Tests that the destinations that have a badge are moved in the middle of the
-// ranking to get the user's attention; before the untapped destinations.
-TEST_F(OverflowMenuOrdererTest, Customization_MoveBadgedDestinationsInRanking) {
-  DestinationRanking all_destinations = SampleDestinations();
-  DestinationRanking current_destinations = {
-      all_destinations[0], all_destinations[1], all_destinations[2],
-      all_destinations[3], all_destinations[4], all_destinations[5],
-  };
-
-  // Initializes `OverflowMenuOrderer` with initial ranking
-  // `current_destinations`.
-  InitializeOverflowMenuOrdererWithRanking(NO, current_destinations);
-
-  DestinationRanking updated_destinations = {
-      all_destinations[0],
-      all_destinations[1],
-      all_destinations[2],
-      all_destinations[3],
-      all_destinations[4],
-      all_destinations[5],
-      // New destinations
-      all_destinations[6],
-  };
-
-  OverflowMenuDestination* destination =
-      CreateOverflowMenuDestination(all_destinations[4]);
-  destination.badge = BadgeTypeError;
-  [destination_provider_ storeCustomDestination:destination
-                             forDestinationType:all_destinations[4]];
-
-  destination_provider_.baseDestinations = updated_destinations;
-
-  [overflow_menu_orderer_ reorderDestinationsForInitialMenu];
-
-  ASSERT_EQ(static_cast<overflow_menu::Destination>(
-                overflow_menu_model_
-                    .destinations[overflow_menu::kNewDestinationsInsertionIndex]
-                    .destination),
-            all_destinations[4]);
-  ASSERT_EQ(
-      static_cast<overflow_menu::Destination>(
-          overflow_menu_model_
-              .destinations[overflow_menu::kNewDestinationsInsertionIndex + 1]
-              .destination),
-      all_destinations[6]);
-}
-
-// Variant of `PriorityToErrorBadgeOverOtherBadges` with customization flag
-// enabled. Tests that the destinations that have an error badge have priority
-// over the other badges when they are moved.
-TEST_F(OverflowMenuOrdererTest,
-       Customization_PriorityToErrorBadgeOverOtherBadges) {
-  DestinationRanking all_destinations = SampleDestinations();
-  DestinationRanking current_destinations = {
-      all_destinations[0], all_destinations[1], all_destinations[2],
-      all_destinations[3], all_destinations[4], all_destinations[5],
-  };
-
-  OverflowMenuDestination* destination5 =
-      CreateOverflowMenuDestination(all_destinations[5]);
-  destination5.badge = BadgeTypeError;
-  [destination_provider_ storeCustomDestination:destination5
-                             forDestinationType:all_destinations[5]];
-
-  OverflowMenuDestination* destination3 =
-      CreateOverflowMenuDestination(all_destinations[3]);
-  destination3.badge = BadgeTypePromo;
-  [destination_provider_ storeCustomDestination:destination3
-                             forDestinationType:all_destinations[3]];
-
-  destination_provider_.baseDestinations = current_destinations;
-
-  // Initializes `OverflowMenuOrderer`.
-  InitializeOverflowMenuOrderer(NO);
-
-  // Set the initial ranking to `current_destinations`.
-  [overflow_menu_orderer_ reorderDestinationsForInitialMenu];
-
-  ASSERT_EQ(static_cast<overflow_menu::Destination>(
-                overflow_menu_model_
-                    .destinations[overflow_menu::kNewDestinationsInsertionIndex]
-                    .destination),
-            all_destinations[5]);
-  ASSERT_EQ(
-      static_cast<overflow_menu::Destination>(
-          overflow_menu_model_
-              .destinations[overflow_menu::kNewDestinationsInsertionIndex + 1]
-              .destination),
-      all_destinations[3]);
-}
-
-// Variant of `DontMoveBadgedDestinationWithGoodRanking` with customization flag
-// enabled. Tests that the destinations that have a badge but are in a better
-// position than overflow_menu::kNewDestinationsInsertionIndex won't be moved
-// hence not demoted.
-TEST_F(OverflowMenuOrdererTest,
-       Customization_DontMoveBadgedDestinationWithGoodRanking) {
-  DestinationRanking all_destinations = SampleDestinations();
-  DestinationRanking current_destinations = {
-      all_destinations[0], all_destinations[1], all_destinations[2],
-      all_destinations[3], all_destinations[4], all_destinations[5],
-  };
-
-  OverflowMenuDestination* destination =
-      CreateOverflowMenuDestination(all_destinations[0]);
-  destination.badge = BadgeTypePromo;
-  [destination_provider_ storeCustomDestination:destination
-                             forDestinationType:all_destinations[0]];
-
-  destination_provider_.baseDestinations = current_destinations;
-
-  // Initializes `OverflowMenuOrderer`.
-  InitializeOverflowMenuOrderer(NO);
-
-  // Set the initial ranking to `current_destinations`.
-  [overflow_menu_orderer_ reorderDestinationsForInitialMenu];
-
-  // Verify that the destination with a badge and with a better ranking than
-  // overflow_menu::kNewDestinationsInsertionIndex wasn't moved.
-  ASSERT_EQ(static_cast<overflow_menu::Destination>(
-                overflow_menu_model_.destinations[0].destination),
-            all_destinations[0]);
-}
-
-// Variant of `TestNewDestinationsWhenNoHistoryUsageRanking` with customization
-// flag enabled. Tests that the destinations are still promoted when there is no
-// usage history ranking.
-TEST_F(OverflowMenuOrdererTest,
-       Customization_TestNewDestinationsWhenNoHistoryUsageRanking) {
-  DestinationRanking all_destinations = SampleDestinations();
-  DestinationRanking current_destinations = {
-      all_destinations[0], all_destinations[1], all_destinations[2],
-      all_destinations[3], all_destinations[4], all_destinations[5],
-      all_destinations[6],
-  };
-
-  // Creates `OverflowMenuOrderer` with initial ranking
-  // `current_destinations`.
-  InitializeOverflowMenuOrdererWithRanking(YES, current_destinations);
-
-  // Same as `current_destinations`, but has a new element,
-  // `all_destinations[7]`, which should eventually be inserted starting at
-  // position 4 in the carousel (this is the expected behavior defined by
-  // product).
-  DestinationRanking updated_destinations = {
-      all_destinations[0],
-      all_destinations[1],
-      all_destinations[2],
-      all_destinations[3],
-      all_destinations[4],
-      all_destinations[5],
-      all_destinations[6],
-      // New destination
-      all_destinations[7],
-  };
-
-  destination_provider_.baseDestinations = updated_destinations;
-
-  [overflow_menu_orderer_ reorderDestinationsForInitialMenu];
-
-  ASSERT_EQ(static_cast<overflow_menu::Destination>(
-                overflow_menu_model_.destinations[3].destination),
-            all_destinations[7]);
-}
-
-// Variant of `MovesBadgedDestinationsWithNoUsageHistory` with customization
-// flag enabled.
-TEST_F(OverflowMenuOrdererTest,
-       Customization_MovesBadgedDestinationsWithNoUsageHistory) {
-  DestinationRanking all_destinations = SampleDestinations();
-  DestinationRanking current_destinations = {
-      all_destinations[0], all_destinations[1], all_destinations[2],
-      all_destinations[3], all_destinations[4], all_destinations[5],
-  };
-
-  // Initializes `OverflowMenuOrderer` with initial ranking
-  // `current_destinations`.
-  InitializeOverflowMenuOrdererWithRanking(NO, current_destinations);
-
-  DestinationRanking updated_destinations = {
-      all_destinations[0],
-      all_destinations[1],
-      all_destinations[2],
-      all_destinations[3],
-      all_destinations[4],
-      all_destinations[5],
-      // New destinations
-      all_destinations[6],
-  };
-
-  OverflowMenuDestination* destination =
-      CreateOverflowMenuDestination(all_destinations[4]);
-  destination.badge = BadgeTypeError;
-  [destination_provider_ storeCustomDestination:destination
-                             forDestinationType:all_destinations[4]];
-
-  destination_provider_.baseDestinations = updated_destinations;
-
-  [overflow_menu_orderer_ reorderDestinationsForInitialMenu];
-
-  DestinationRanking updated_ranking =
-      RankingFromDestinationArray(overflow_menu_model_.destinations);
-
-  ASSERT_EQ(updated_ranking[overflow_menu::kNewDestinationsInsertionIndex],
-            all_destinations[4]);
-  ASSERT_EQ(updated_ranking[overflow_menu::kNewDestinationsInsertionIndex + 1],
-            all_destinations[6]);
-}
-
 // Tests that calling the simple `-updateDestinations` method doesn't reorder
 // the menu.
 TEST_F(OverflowMenuOrdererTest, UpdateDoesntReorderMenu) {
@@ -1826,7 +1440,7 @@ TEST_F(OverflowMenuOrdererTest, SaveBadgeDataToPrefs) {
 
 // Tests that correct metrics are fired when the menu is reordered due to a new
 // badge.
-TEST_F(OverflowMenuOrdererTest, Customization_NewBadgeReorderingMetrics) {
+TEST_F(OverflowMenuOrdererTest, NewBadgeReorderingMetrics) {
   DestinationRanking all_destinations = SampleDestinations();
   DestinationRanking current_destinations = {
       all_destinations[0], all_destinations[1], all_destinations[2],
@@ -1854,14 +1468,14 @@ TEST_F(OverflowMenuOrdererTest, Customization_NewBadgeReorderingMetrics) {
 
   [overflow_menu_orderer_ reorderDestinationsForInitialMenu];
 
-  // There was one new destination and one with an error badge.
+  // There was one new destination.
   tester.ExpectBucketCount(
       "IOS.OverflowMenu.DestinationsOrderChangedProgrammatically", 1, 1);
 }
 
 // Tests that correct metrics are fired when the menu is reordered due to an
 // error badge.
-TEST_F(OverflowMenuOrdererTest, Customization_ErrorBadgeReorderingMetrics) {
+TEST_F(OverflowMenuOrdererTest, ErrorBadgeReorderingMetrics) {
   DestinationRanking all_destinations = SampleDestinations();
   DestinationRanking current_destinations = {
       all_destinations[0], all_destinations[1], all_destinations[2],
@@ -1889,8 +1503,7 @@ TEST_F(OverflowMenuOrdererTest, Customization_ErrorBadgeReorderingMetrics) {
 
 // Tests that correct metrics are fired when the menu is reordered due to both a
 // new and error badge.
-TEST_F(OverflowMenuOrdererTest,
-       Customization_NewAndErrorBadgeReorderingMetrics) {
+TEST_F(OverflowMenuOrdererTest, NewAndErrorBadgeReorderingMetrics) {
   DestinationRanking all_destinations = SampleDestinations();
   DestinationRanking current_destinations = {
       all_destinations[0], all_destinations[1], all_destinations[2],
@@ -1931,7 +1544,7 @@ TEST_F(OverflowMenuOrdererTest,
 
 // Tests that no metrics are fired when there are badges, but they do not cause
 // the menu to be re-ordered.
-TEST_F(OverflowMenuOrdererTest, Customization_BadgeReorderingMetricsNotFired) {
+TEST_F(OverflowMenuOrdererTest, BadgeReorderingMetricsNotFired) {
   DestinationRanking all_destinations = SampleDestinations();
   DestinationRanking current_destinations = {
       all_destinations[0], all_destinations[1], all_destinations[2],
