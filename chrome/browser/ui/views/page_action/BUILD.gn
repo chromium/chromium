@@ -19,7 +19,6 @@ source_set("page_action") {
     "page_action_view.h",
     "page_action_view_interface.h",
     "page_action_view_params.h",
-    "page_action_view_util.h",
     "webui_page_action_control.h",
     "webui_page_action_view.h",
   ]
@@ -31,7 +30,6 @@ source_set("page_action") {
     "//chrome/browser/ui/actions:actions_headers",
     "//chrome/browser/ui/page_action",
     "//chrome/browser/ui/page_action:icon_type",
-    "//chrome/browser/ui/side_panel",
     "//chrome/browser/ui/tabs",
     "//chrome/browser/ui/toolbar",
     "//chrome/browser/ui/toolbar/pinned_toolbar",
@@ -59,7 +57,6 @@ source_set("impl") {
     "multi_icon_button.h",
     "page_action_container_view.cc",
     "page_action_view.cc",
-    "page_action_view_util.cc",
     "webui_page_action_control.cc",
     "webui_page_action_view.cc",
   ]
@@ -200,6 +197,7 @@ source_set("unit_tests") {
   deps = [
     ":page_action",
     ":test_support",
+    "//base/test:test_support",
     "//chrome/browser/ui:ui_features",
     "//chrome/browser/ui/browser_window/test:test_support",
     "//chrome/browser/ui/color:color_headers",
@@ -220,6 +218,7 @@ source_set("unit_tests") {
     "//ui/gfx",
     "//ui/gfx:test_support",
     "//ui/views",
+    "//ui/views:test_support",
     "//ui/views/interaction:test_support",
   ]
 

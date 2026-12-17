@@ -12,14 +12,15 @@
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/raw_ref.h"
+#include "base/memory/safe_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/notreached.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/types/expected.h"
-#include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/page_action/action_ids.h"
@@ -27,13 +28,10 @@
 #include "chrome/browser/ui/page_action/page_action_model.h"
 #include "chrome/browser/ui/page_action/page_action_properties_provider.h"
 #include "chrome/browser/ui/page_action/page_action_triggers.h"
-#include "chrome/browser/ui/side_panel/side_panel_action_callback.h"
-#include "chrome/browser/ui/side_panel/side_panel_enums.h"
 #include "chrome/browser/ui/tabs/public/tab_features.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/page_action/anchored_message_view.h"
-#include "chrome/browser/ui/views/page_action/page_action_view_util.h"
 #include "chrome/browser/ui/views/page_action/webui_page_action_view.h"
 #include "chrome/browser/ui/views/toolbar/webui_toolbar_web_view.h"
 #include "chrome/browser/ui/webui/webui_toolbar/utils/toolbar_button_utils.h"
@@ -42,6 +40,7 @@
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
 #include "mojo/public/mojom/base/error.mojom.h"
+#include "ui/actions/action_id.h"
 #include "ui/actions/actions.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/interaction/element_tracker.h"
@@ -655,19 +654,17 @@ void WebUIPageActionControl::WebUIPageActionDelegate::NotifyClick(
     return;
   }
 
-  click_callback_.Run(trigger);
-
-  auto builder =
-      actions::ActionInvocationContext::Builder()
-          .SetProperty(page_actions::kPageActionTriggerKey, trigger)
-          .SetProperty(page_actions::kPageActionEntryPointKey,
-                       page_actions::PageActionEntryPoint::kSuggestionChip);
-  if (auto side_panel_trigger =
-          GetSidePanelOpenTriggerForPageAction(action_item_->GetActionId())) {
-    builder = std::move(builder).SetProperty(kSidePanelOpenTriggerKey,
-                                             *side_panel_trigger);
+  actions::ActionItem* action_item = nullptr;
+  actions::ActionId action_id = actions::kActionsStart;
+  {
+    const base::SafeRef<WebUIPageActionDelegate> safe_this =
+        weak_factory_.GetSafeRef();
+    safe_this->click_callback_.Run(trigger);
+    action_item = &safe_this->action_item_.get();
+    action_id = safe_this->action_id_;
   }
-  action_item_->InvokeAction(std::move(builder).Build());
+  action_item->InvokeAction(BuildPageActionInvocationContext(
+      action_id, trigger, PageActionEntryPoint::kSuggestionChip));
 }
 
 void WebUIPageActionControl::WebUIPageActionDelegate::NotifyChipShowingChanged(
@@ -688,20 +685,21 @@ void WebUIPageActionControl::WebUIPageActionDelegate::NotifyChipShowingChanged(
 
 void WebUIPageActionControl::WebUIPageActionDelegate::
     AnchoredMessageChipClick() {
-  click_callback_.Run(page_actions::PageActionTrigger::kMouse);
-  auto builder =
-      actions::ActionInvocationContext::Builder()
-          .SetProperty(page_actions::kPageActionTriggerKey,
-                       page_actions::PageActionTrigger::kMouse)
-          .SetProperty(page_actions::kPageActionEntryPointKey,
-                       page_actions::PageActionEntryPoint::kAnchoredMessage);
-  if (auto side_panel_trigger =
-          GetSidePanelOpenTriggerForPageAction(action_item_->GetActionId())) {
-    builder = std::move(builder).SetProperty(kSidePanelOpenTriggerKey,
-                                             *side_panel_trigger);
+  actions::ActionItem* action_item = nullptr;
+  actions::ActionId action_id = actions::kActionsStart;
+  base::RepeatingClosure close_callback;
+  {
+    const base::SafeRef<WebUIPageActionDelegate> safe_this =
+        weak_factory_.GetSafeRef();
+    safe_this->click_callback_.Run(PageActionTrigger::kMouse);
+    close_callback = safe_this->anchored_message_close_callback_;
+    action_item = &safe_this->action_item_.get();
+    action_id = safe_this->action_id_;
   }
-  action_item_->InvokeAction(std::move(builder).Build());
-  anchored_message_close_callback_.Run();
+  action_item->InvokeAction(
+      BuildPageActionInvocationContext(action_id, PageActionTrigger::kMouse,
+                                       PageActionEntryPoint::kAnchoredMessage));
+  close_callback.Run();
 }
 
 void WebUIPageActionControl::WebUIPageActionDelegate::CloseAnchoredMessage() {

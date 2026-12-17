@@ -15,12 +15,14 @@
 
 #include "base/callback_list.h"
 #include "base/check.h"
+#include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/gmock_expected_support.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -71,6 +73,7 @@
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
 #include "ui/color/color_id.h"
 #include "ui/color/color_provider.h"
+#include "ui/events/test/test_event.h"
 #include "ui/gfx/animation/animation.h"
 #include "ui/gfx/animation/animation_test_api.h"
 #include "ui/gfx/color_utils.h"
@@ -78,8 +81,10 @@
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/views/animation/widget_fade_animator.h"
 #include "ui/views/bubble/bubble_frame_view.h"
+#include "ui/views/controls/button/button.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/interaction/element_tracker_views.h"
+#include "ui/views/test/button_test_api.h"
 #include "ui/views/test/widget_test.h"
 #include "ui/views/view.h"
 #include "ui/views/view_tracker.h"
@@ -2346,6 +2351,42 @@ TEST_F(WebUIPageActionControlAnchoredMessageTest,
   EXPECT_EQ(action_icon_color,
             ResolveRegisteredIconColor(notified_states[1]->icon));
   destroyed_waiter.Wait();
+}
+
+TEST_F(WebUIPageActionControlAnchoredMessageTest,
+       AnchoredMessageChipClickDestroyingControlDoesNotUaf) {
+  AnchoredMessageBubbleView* bubble = ShowAnchoredMessage(kActionShowTranslate);
+  ASSERT_TRUE(bubble);
+  base::WeakPtr<views::Widget> bubble_widget =
+      bubble->GetWidget()->GetWeakPtr();
+
+  views::Button* chip_button =
+      views::ElementTrackerViews::GetInstance()
+          ->GetFirstMatchingViewAs<views::Button>(
+              AnchoredMessageBubbleView::kAnchoredMessageChipId,
+              views::ElementTrackerViews::GetContextForView(bubble));
+  ASSERT_TRUE(chip_button);
+
+  actions::ActionItem* translate_action_item =
+      actions::ActionManager::Get().FindAction(kActionShowTranslate,
+                                               root_action_item_.get());
+  ASSERT_TRUE(translate_action_item);
+
+  int invoke_count = 0;
+  translate_action_item->SetInvokeActionCallback(base::BindLambdaForTesting(
+      [this, &invoke_count](actions::ActionItem*,
+                            actions::ActionInvocationContext) {
+        ++invoke_count;
+        control_.reset();
+      }));
+
+  views::test::ButtonTestApi(chip_button).NotifyClick(ui::test::TestEvent());
+
+  EXPECT_EQ(invoke_count, 1);
+  EXPECT_EQ(control_, nullptr);
+  EXPECT_FALSE(bubble_widget);
+  EXPECT_EQ(controller_->GetActiveAnchoredMessage(), std::nullopt);
+  translate_action_item->SetInvokeActionCallback(base::DoNothing());
 }
 }  // namespace
 

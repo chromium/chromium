@@ -264,6 +264,7 @@ class PageActionController {
         AnchoredMessageExpandCallback callback) = 0;
     virtual void SetAnchoredMessageCollapseCallback(
         AnchoredMessageCollapseCallback callback) = 0;
+    // `callback` must not synchronously destroy this delegate.
     virtual void SetClickCallback(ClickCallback callback) = 0;
     virtual void SetAnchoredMessageDowngradeCallback(
         AnchoredMessageDowngradeCallback callback) = 0;

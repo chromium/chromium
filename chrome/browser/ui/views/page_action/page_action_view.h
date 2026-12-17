@@ -14,6 +14,8 @@
 #include "base/functional/callback_forward.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
+#include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/ui/page_action/page_action_controller.h"
 #include "chrome/browser/ui/page_action/page_action_icon_type.h"
@@ -229,7 +231,11 @@ class PageActionView : public IconLabelBubbleView,
   void HandleSuggestionChipTransition(const PageActionModelInterface& model);
   void CloseWidgetDeferred(base::WeakPtr<views::Widget> widget_to_close);
 
-  base::WeakPtr<actions::ActionItem> action_item_ = nullptr;
+  // Safe because the ActionItem tree is owned by BrowserActions (via
+  // BrowserWindowFeatures), which is owned by Browser. PageActionView is owned
+  // by BrowserView -> BrowserWindow, which Browser::~Browser() destroys before
+  // BrowserWindowFeatures, ensuring `action_item_` outlives this view.
+  const raw_ref<actions::ActionItem> action_item_;
   raw_ptr<PageActionController> current_controller_ = nullptr;
   base::ScopedObservation<PageActionModelInterface, PageActionModelObserver>
       observation_{this};

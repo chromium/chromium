@@ -11,24 +11,24 @@
 #include "base/auto_reset.h"
 #include "base/callback_list.h"
 #include "base/check.h"
+#include "base/check_deref.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/memory/ptr_util.h"
+#include "base/memory/safe_ref.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/task/sequenced_task_runner.h"
-#include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/page_action/page_action_controller.h"
 #include "chrome/browser/ui/page_action/page_action_model.h"
 #include "chrome/browser/ui/page_action/page_action_triggers.h"
-#include "chrome/browser/ui/side_panel/side_panel_action_callback.h"
-#include "chrome/browser/ui/side_panel/side_panel_enums.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/location_bar/icon_label_bubble_view.h"
 #include "chrome/browser/ui/views/location_bar/location_bar_util.h"
 #include "chrome/browser/ui/views/page_action/page_action_view_params.h"
-#include "chrome/browser/ui/views/page_action/page_action_view_util.h"
 #include "chrome/grit/generated_resources.h"
+#include "ui/actions/action_id.h"
 #include "ui/actions/actions.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
@@ -74,7 +74,7 @@ PageActionView::PageActionView(actions::ActionItem* action_item,
                                PageActionIconType type,
                                ui::ElementIdentifier element_identifier)
     : IconLabelBubbleView(gfx::FontList(), params.icon_label_bubble_delegate),
-      action_item_(action_item->GetAsWeakPtr()),
+      action_item_(CHECK_DEREF(action_item)),
       icon_size_(params.icon_size),
       icon_insets_(params.icon_insets),
       type_(type) {
@@ -210,7 +210,7 @@ void PageActionView::OnNewActiveController(PageActionController* controller) {
     // TODO(crbug.com/388524315): Have the controller manage its own ActionItem
     // observation. See bug for more explanation.
     action_item_controller_subscription_ =
-        controller->CreateActionItemSubscription(action_item_.get());
+        controller->CreateActionItemSubscription(&action_item_.get());
     OnPageActionModelChanged(*observation_.GetSource());
   } else {
     SetIsChipShowingChangedCallback(base::DoNothing());
@@ -522,19 +522,17 @@ void PageActionView::NotifyClick(const ui::Event& event) {
   // Therefore, the click metric should be recorded before executing the click
   // callback since that may change the page action visibility.
   CHECK(click_callback_);
-  click_callback_.Run(trigger_source);
-
-  IconLabelBubbleView::NotifyClick(event);
-  auto builder = actions::ActionInvocationContext::Builder()
-                     .SetProperty(kPageActionTriggerKey, trigger_source)
-                     .SetProperty(kPageActionEntryPointKey,
-                                  PageActionEntryPoint::kSuggestionChip);
-  if (auto side_panel_trigger =
-          GetSidePanelOpenTriggerForPageAction(action_item_->GetActionId())) {
-    builder = std::move(builder).SetProperty(kSidePanelOpenTriggerKey,
-                                             *side_panel_trigger);
+  actions::ActionItem* action_item = nullptr;
+  actions::ActionId action_id = actions::kActionsStart;
+  {
+    const base::SafeRef<PageActionView> safe_this = weak_factory_.GetSafeRef();
+    safe_this->click_callback_.Run(trigger_source);
+    safe_this->IconLabelBubbleView::NotifyClick(event);
+    action_item = &safe_this->action_item_.get();
+    action_id = safe_this->GetActionId();
   }
-  action_item_->InvokeAction(std::move(builder).Build());
+  action_item->InvokeAction(BuildPageActionInvocationContext(
+      action_id, trigger_source, PageActionEntryPoint::kSuggestionChip));
 }
 
 void PageActionView::AnimationProgressed(const gfx::Animation* animation) {
@@ -894,19 +892,20 @@ void PageActionView::CloseWidgetDeferred(
 
 void PageActionView::AnchoredMessageChipClick() {
   CHECK(click_callback_);
-  click_callback_.Run(PageActionTrigger::kMouse);
-  auto builder =
-      actions::ActionInvocationContext::Builder()
-          .SetProperty(kPageActionTriggerKey, PageActionTrigger::kMouse)
-          .SetProperty(kPageActionEntryPointKey,
-                       PageActionEntryPoint::kAnchoredMessage);
-  if (auto side_panel_trigger =
-          GetSidePanelOpenTriggerForPageAction(action_item_->GetActionId())) {
-    builder = std::move(builder).SetProperty(kSidePanelOpenTriggerKey,
-                                             *side_panel_trigger);
+  actions::ActionItem* action_item = nullptr;
+  actions::ActionId action_id = actions::kActionsStart;
+  base::RepeatingClosure close_callback;
+  {
+    const base::SafeRef<PageActionView> safe_this = weak_factory_.GetSafeRef();
+    safe_this->click_callback_.Run(PageActionTrigger::kMouse);
+    close_callback = safe_this->anchored_message_close_callback_;
+    action_item = &safe_this->action_item_.get();
+    action_id = safe_this->GetActionId();
   }
-  action_item_->InvokeAction(std::move(builder).Build());
-  anchored_message_close_callback_.Run();
+  action_item->InvokeAction(
+      BuildPageActionInvocationContext(action_id, PageActionTrigger::kMouse,
+                                       PageActionEntryPoint::kAnchoredMessage));
+  close_callback.Run();
 }
 
 void PageActionView::CloseAnchoredMessage() {

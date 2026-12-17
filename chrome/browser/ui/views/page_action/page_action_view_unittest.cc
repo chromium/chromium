@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/test/bind.h"
@@ -56,12 +57,15 @@
 #include "ui/views/animation/widget_fade_animator.h"
 #include "ui/views/background.h"
 #include "ui/views/bubble/bubble_frame_view.h"
+#include "ui/views/controls/button/button.h"
 #include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/interaction/interaction_test_util_views.h"
 #include "ui/views/layout/flex_layout.h"
 #include "ui/views/test/ax_event_counter.h"
+#include "ui/views/test/button_test_api.h"
 #include "ui/views/test/widget_test.h"
 #include "ui/views/view_class_properties.h"
+#include "ui/views/view_tracker.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_observer.h"
 
@@ -232,6 +236,11 @@ class PageActionViewTest : public ChromeViewsTestBase {
   actions::ActionItem* action_item() { return action_item_.get(); }
   int view_icon_size() const { return view_icon_size_; }
   views::Widget* widget() { return widget_.get(); }
+
+  void DestroyPageActionView() {
+    page_action_view_ = nullptr;
+    widget_->SetContentsView(std::make_unique<views::View>());
+  }
 
   AnchoredMessageBubbleView* ShowTestAnchoredMessage() {
     EXPECT_CALL(mock_model_, GetVisible()).WillRepeatedly(Return(true));
@@ -2001,6 +2010,78 @@ TEST_F(PageActionViewWithControllerTest, VisibilityAnimatesOncePerShow) {
   EXPECT_FALSE(
       page_action_view()->GetVisibilityAnimationForTesting().is_animating());
   EXPECT_FALSE(page_action_view()->GetVisible());
+}
+
+TEST_F(PageActionViewTest, AnchoredMessageChipClickDestroyingViewDoesNotUaf) {
+  base::MockCallback<base::RepeatingCallback<void(PageActionTrigger)>>
+      click_callback;
+  base::MockCallback<base::RepeatingClosure> close_callback;
+  page_action_view()->SetClickCallback(click_callback.Get());
+  page_action_view()->SetAnchoredMessageCloseCallback(close_callback.Get());
+
+  AnchoredMessageBubbleView* bubble = ShowTestAnchoredMessage();
+  ASSERT_TRUE(bubble);
+  views::Button* chip_button =
+      views::ElementTrackerViews::GetInstance()
+          ->GetFirstMatchingViewAs<views::Button>(
+              AnchoredMessageBubbleView::kAnchoredMessageChipId,
+              views::ElementTrackerViews::GetContextForView(bubble));
+  ASSERT_TRUE(chip_button);
+
+  views::ViewTracker view_tracker(page_action_view());
+  int invoke_count = 0;
+  action_item()->SetInvokeActionCallback(base::BindLambdaForTesting(
+      [this, &invoke_count](actions::ActionItem*,
+                            actions::ActionInvocationContext) {
+        ++invoke_count;
+        DestroyPageActionView();
+      }));
+
+  EXPECT_CALL(click_callback, Run(PageActionTrigger::kMouse)).Times(1);
+  EXPECT_CALL(close_callback, Run()).Times(1);
+
+  views::test::ButtonTestApi(chip_button).NotifyClick(ui::test::TestEvent());
+
+  EXPECT_EQ(invoke_count, 1);
+  EXPECT_EQ(view_tracker.view(), nullptr);
+  action_item()->SetInvokeActionCallback(base::DoNothing());
+}
+
+TEST_F(PageActionViewTest,
+       AnchoredMessageChipClickRunsOriginalCloseCallbackWhenRebound) {
+  base::MockCallback<base::RepeatingCallback<void(PageActionTrigger)>>
+      click_callback;
+  base::MockCallback<base::RepeatingClosure> original_close_callback;
+  base::MockCallback<base::RepeatingClosure> new_close_callback;
+  page_action_view()->SetClickCallback(click_callback.Get());
+  page_action_view()->SetAnchoredMessageCloseCallback(
+      original_close_callback.Get());
+
+  AnchoredMessageBubbleView* bubble = ShowTestAnchoredMessage();
+  ASSERT_TRUE(bubble);
+  views::Button* chip_button =
+      views::ElementTrackerViews::GetInstance()
+          ->GetFirstMatchingViewAs<views::Button>(
+              AnchoredMessageBubbleView::kAnchoredMessageChipId,
+              views::ElementTrackerViews::GetContextForView(bubble));
+  ASSERT_TRUE(chip_button);
+
+  action_item()->SetInvokeActionCallback(base::BindLambdaForTesting(
+      [this, &new_close_callback](actions::ActionItem*,
+                                  actions::ActionInvocationContext) {
+        page_action_view()->SetAnchoredMessageCloseCallback(
+            new_close_callback.Get());
+      }));
+
+  EXPECT_CALL(click_callback, Run(PageActionTrigger::kMouse)).Times(1);
+  EXPECT_CALL(original_close_callback, Run()).Times(1);
+  EXPECT_CALL(new_close_callback, Run()).Times(0);
+
+  views::test::ButtonTestApi(chip_button).NotifyClick(ui::test::TestEvent());
+
+  action_item()->SetInvokeActionCallback(base::DoNothing());
+  page_action_view()->SetClickCallback(base::DoNothing());
+  page_action_view()->SetAnchoredMessageCloseCallback(base::DoNothing());
 }
 
 }  // namespace
