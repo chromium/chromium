@@ -174,7 +174,8 @@ IGNORED_PATHS = (
   '__init__.py',
   'out/',
   'third_party/rust/chromium_crates_io/vendor/',
-  'third_party/wpt_tools/src/tools/third_party/',
+  # Rolls copy upstream's permissions, so they can't be fixed here.
+  'third_party/wpt_tools/src/',
   # TODO(maruel): Fix these.
   'third_party/devscripts/licensecheck.pl.vanilla',
   'third_party/libxml/linux/xml2-config',
