@@ -77,10 +77,10 @@
           to { color: orange }
         }`));
     document.head.appendChild(sheet);
-    // Recalc for #anim element.
+    // Adding an unused @keyframes rule does not invalidate #anim.
     assert_equals(
-        internals.updateStyleAndReturnAffectedElementCount(), 1,
-        'Adding unused @keyframes causes a style recalc of the #anim element ' +
-        'when an animation is running');
+        internals.updateStyleAndReturnAffectedElementCount(), 0,
+        'Adding unused @keyframes does not cause a style recalc of the #anim ' +
+        'element when an animation is running');
   }, 'Test Style recalc keyframe injection on a running animation');
 </script>
