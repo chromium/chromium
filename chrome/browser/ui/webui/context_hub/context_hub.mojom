@@ -199,15 +199,6 @@ struct MemoryBankEntryAnnotations {
   array<string>? tags;
 };
 
-// Represents feedback on an Auto Todo item.
-struct AutoTodoItemFeedback {
-  // The ID of the Auto Todo item in question.
-  string todo_id;
-  // Whether the item was liked or disliked by the user. Used to gather quick
-  // feedback from teamfood users in a lightweight way.
-  bool liked;
-};
-
 // Represents a search result returned by the Smart Search feature.
 struct SmartSearchResult {
   string description;
@@ -758,22 +749,6 @@ enum MemoryBanksShortcutStatus {
 // The WebUI page (caller) uses this to interact with the browser
 // process (callee).
 interface PageHandler {
-  // Stores or updates feedback on an Auto Todo item in the cache.
-  [RuntimeFeature=kAutoTodos]
-  SetTodoFeedback(AutoTodoItemFeedback feedback) => ();
-
-  // Deletes feedback on an Auto Todo item by Todo item ID from the cache.
-  [RuntimeFeature=kAutoTodos]
-  DeleteTodoFeedback(string id) => ();
-
-  // Clears all todo feedback items from the cache.
-  [RuntimeFeature=kAutoTodos]
-  ClearTodoFeedbacks() => ();
-
-  // Returns all cached todo feedback items from the cache.
-  [RuntimeFeature=kAutoTodos]
-  GetTodoFeedbacks() => (array<AutoTodoItemFeedback> feedbacks);
-
   // Returns initial context details for saving to memory bank.
   GetSaveToMemoryBankContext() => (SaveToMemoryBankContext? context);
 

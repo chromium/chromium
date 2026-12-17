@@ -667,50 +667,6 @@ void ContextHubPageHandler::SetAutoTabGroupsPreferences(
   std::move(callback).Run(service->SetAutoTabGroupsPreferences(text));
 }
 
-void ContextHubPageHandler::SetTodoFeedback(
-    browser::context_hub::mojom::AutoTodoItemFeedbackPtr feedback,
-    SetTodoFeedbackCallback callback) {
-  CHECK(feedback);
-  context_hub::ContextHubService* service =
-      ContextHubServiceFactory::GetForProfile(profile_);
-  if (service) {
-    service->SetTodoFeedback(std::move(feedback));
-  }
-  std::move(callback).Run();
-}
-
-void ContextHubPageHandler::DeleteTodoFeedback(
-    const std::string& id,
-    DeleteTodoFeedbackCallback callback) {
-  context_hub::ContextHubService* service =
-      ContextHubServiceFactory::GetForProfile(profile_);
-  if (service) {
-    service->DeleteTodoFeedback(id);
-  }
-  std::move(callback).Run();
-}
-
-void ContextHubPageHandler::ClearTodoFeedbacks(
-    ClearTodoFeedbacksCallback callback) {
-  context_hub::ContextHubService* service =
-      ContextHubServiceFactory::GetForProfile(profile_);
-  if (service) {
-    service->ClearTodoFeedbacks();
-  }
-  std::move(callback).Run();
-}
-
-void ContextHubPageHandler::GetTodoFeedbacks(
-    GetTodoFeedbacksCallback callback) {
-  context_hub::ContextHubService* service =
-      ContextHubServiceFactory::GetForProfile(profile_);
-  if (service) {
-    std::move(callback).Run(service->GetTodoFeedbacks());
-    return;
-  }
-  std::move(callback).Run({});
-}
-
 void ContextHubPageHandler::GetSaveToMemoryBankContext(
     GetSaveToMemoryBankContextCallback callback) {
   auto* service = ContextHubServiceFactory::GetForProfile(profile_);

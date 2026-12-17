@@ -113,13 +113,6 @@ class ContextHubPageHandler
       browser::context_hub::mojom::PreferencesChangeSource source) override;
 
   // browser::context_hub::mojom::PageHandler:
-  void SetTodoFeedback(
-      browser::context_hub::mojom::AutoTodoItemFeedbackPtr feedback,
-      SetTodoFeedbackCallback callback) override;
-  void DeleteTodoFeedback(const std::string& id,
-                          DeleteTodoFeedbackCallback callback) override;
-  void ClearTodoFeedbacks(ClearTodoFeedbacksCallback callback) override;
-  void GetTodoFeedbacks(GetTodoFeedbacksCallback callback) override;
   void GetSaveToMemoryBankContext(
       GetSaveToMemoryBankContextCallback callback) override;
   void GetAllMemoryBankEntries(

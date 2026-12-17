@@ -252,17 +252,6 @@ class ContextHubService : public KeyedService,
   // Clears all 3P Auto Todos from the AutoTodos store.
   void ClearThirdPartyAutoTodos(AutoTodosStore::OperationCallback callback);
 
-  // Stores or updates a todo feedback item in the in-memory cache.
-  void SetTodoFeedback(
-      browser::context_hub::mojom::AutoTodoItemFeedbackPtr feedback);
-  // Deletes a todo feedback item by id from the in-memory cache.
-  void DeleteTodoFeedback(const std::string& id);
-  // Clears all todo feedback items from the in-memory cache.
-  void ClearTodoFeedbacks();
-  // Returns all cached todo feedback items.
-  std::vector<browser::context_hub::mojom::AutoTodoItemFeedbackPtr>
-  GetTodoFeedbacks() const;
-
   // Fishfood Topic feedback, persisted in the
   // prefs::kContextHubTopicsFishfoodFeedback profile pref so ratings survive
   // tab closure and browser restarts. The pref is cleared on service creation
@@ -740,11 +729,6 @@ class ContextHubService : public KeyedService,
       memory_bank_chat_history_turn_id_generator_;
   base::LRUCache<MemoryBankChatHistoryTurnId, MemoryBankChatHistoryTurn>
       memory_bank_chat_history_cache_;
-
-  // In-memory storage for feedback on Auto Todo items. The key is the ID of the
-  // Auto Todo item in question and the value is whether the item was liked or
-  // disliked by the user. This cache is to gather teamfood feedback only.
-  base::LRUCache<std::string, bool> todo_feedback_cache_;
 
   // Single pending memory bank entry waiting to be saved by the active WebUI
   // dialog.

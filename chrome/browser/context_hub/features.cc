@@ -46,12 +46,6 @@ BASE_FEATURE_PARAM(base::TimeDelta,
                    "first_party_auto_todos_retry_delay",
                    base::Seconds(5));
 
-BASE_FEATURE_PARAM(size_t,
-                   kMaxTodoFeedbackCacheSize,
-                   &browser::context_hub::mojom::kAutoTodos,
-                   "max_todo_feedback_cache_size",
-                   50);
-
 BASE_FEATURE_PARAM(base::TimeDelta,
                    kAutoTodosCacheTTL,
                    &browser::context_hub::mojom::kAutoTodos,
