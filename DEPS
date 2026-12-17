@@ -573,7 +573,7 @@ vars = {
 
   # If you change this, also update the libc++ revision in
   # //buildtools/deps_revisions.gni.
-  'libcxx_revision':       'b6522ccd5442c63ddc0c1567bb064613a69cfaf2',
+  'libcxx_revision':       '2be29ad5ade36a71ad604e71ffd277ca3ea85c6a',
 
   # GN CIPD package version.
   'gn_version': 'git_revision:3592282f644d1cad80a621d2789de2b6cf6ce16a',
