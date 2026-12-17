@@ -340,6 +340,9 @@ DevToolsSession::~DevToolsSession() {
   if (!root_session_) {
     --g_root_session_count;
     CHECK_GE(g_root_session_count, 0);
+    if (g_root_session_count == 0) {
+      protocol::NetworkHandler::ClearWorkerMainScriptRecords();
+    }
   }
   if (proxy_delegate_) {
     proxy_delegate_->Detach(this);

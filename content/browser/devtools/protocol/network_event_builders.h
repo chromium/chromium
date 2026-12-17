@@ -128,9 +128,12 @@ std::unique_ptr<Network::Request> BuildRequestFromRenderer(
 
 // Returns the record of the response of a renderer report, or null.
 // `request_id` is the id of the report. The store returns a record only when
-// its URL is equal to the URL of the response.
+// its URL is equal to the URL of the response. When `response_records` has no
+// record and `response` is not a memory cache hit, falls back to
+// `fallback_response_records` (used only for the worker's own main script).
 const DevToolsResponseStore::Record* FindResponseRecord(
     DevToolsResponseStore* response_records,
+    DevToolsResponseStore* fallback_response_records,
     const std::string& request_id,
     const blink::mojom::DevToolsRendererResponse& response);
 

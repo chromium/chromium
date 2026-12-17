@@ -46,6 +46,7 @@
 #include "third_party/blink/public/mojom/drag/drag.mojom-forward.h"
 #include "third_party/blink/public/mojom/navigation/navigation_params.mojom-forward.h"
 #include "third_party/blink/public/mojom/speculation_rules/speculation_rules.mojom-forward.h"
+#include "third_party/blink/public/mojom/worker/worker_main_script_load_params.mojom-forward.h"
 #include "ui/shell_dialogs/select_file_dialog.h"
 
 class GURL;
@@ -540,6 +541,14 @@ void OnServiceWorkerMainScriptRequestWillBeSent(
     int64_t version_id,
     network::ResourceRequest& request);
 
+// Records trusted connection and security data for an installing service worker
+// main script response fetched in the browser process.
+void OnServiceWorkerMainScriptResponseReceived(
+    const ServiceWorkerContextWrapper* context_wrapper,
+    int64_t version_id,
+    const GURL& url,
+    const network::mojom::URLResponseHead& response_head);
+
 // Fires `Network.onRequestWillBeSent` event for a dedicated worker and shared
 // worker main script. Used for DedicatedWorker and SharedWorker.
 void OnWorkerMainScriptRequestWillBeSent(
@@ -547,6 +556,14 @@ void OnWorkerMainScriptRequestWillBeSent(
     DedicatedWorkerHost* creator_worker,
     const base::UnguessableToken& worker_token,
     network::ResourceRequest& request);
+
+// Records trusted connection and security data for a dedicated or shared worker
+// main script response (and any redirect responses) fetched in the browser.
+void OnWorkerMainScriptResponseReceived(
+    const base::UnguessableToken& worker_token,
+    const GURL& initial_request_url,
+    const GURL& final_response_url,
+    const blink::mojom::WorkerMainScriptLoadParams& load_params);
 
 // Fires `Network.onLoadingFailed` event for a DedicatedWorker main script.
 void OnWorkerMainScriptLoadingFailed(

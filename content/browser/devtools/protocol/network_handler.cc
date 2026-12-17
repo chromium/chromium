@@ -1323,6 +1323,39 @@ class DevToolsResponseRecordRegistry
     return it == stores_.end() ? nullptr : &it->second;
   }
 
+  void AddWorkerMainScriptRecord(
+      const base::UnguessableToken& worker_token,
+      const GURL& url,
+      const network::mojom::URLResponseHead& response_head) {
+    DCHECK_CURRENTLY_ON(BrowserThread::UI);
+    if (worker_token.is_empty() || !url.SchemeIsHTTPOrHTTPS() ||
+        response_head.was_fetched_via_service_worker) {
+      return;
+    }
+    DevToolsResponseStore::Record trusted_record;
+    trusted_record.cert_status = response_head.cert_status;
+    trusted_record.ssl_info = response_head.ssl_info;
+    trusted_record.remote_endpoint = response_head.remote_endpoint;
+    trusted_record.protocol = GetProtocol(
+        url, response_head.alpn_negotiated_protocol,
+        response_head.was_fetched_via_spdy,
+        response_head.headers ? response_head.headers->GetHttpVersion()
+                              : net::HttpVersion());
+    trusted_record.connection_reused = response_head.load_timing.socket_reused;
+    trusted_record.connection_id = response_head.load_timing.socket_log_id;
+    trusted_record.alternate_protocol_usage =
+        response_head.alternate_protocol_usage;
+    worker_main_script_records_.Add(worker_token.ToString(), url,
+                                    std::move(trusted_record));
+  }
+
+  DevToolsResponseStore* GetWorkerMainScriptStore() {
+    DCHECK_CURRENTLY_ON(BrowserThread::UI);
+    return &worker_main_script_records_;
+  }
+
+  void ClearWorkerMainScriptRecords() { worker_main_script_records_.Clear(); }
+
   // network::mojom::DevToolsResponseRecordSink:
   void OnResponseRecord(
       network::RendererProcessId process_id,
@@ -1412,6 +1445,10 @@ class DevToolsResponseRecordRegistry
   // The number of enabled handlers for each renderer process.
   std::map<ChildProcessId, int> enabled_handler_counts_;
   std::map<ChildProcessId, DevToolsResponseStore> stores_;
+  // Trusted records for browser-fetched worker main scripts, keyed by
+  // (worker_token, URL). Only a NetworkHandler with matching `devtools_token_`
+  // reads from this store.
+  DevToolsResponseStore worker_main_script_records_;
   mojo::Receiver<network::mojom::DevToolsResponseRecordSink> sink_receiver_{
       this};
   base::CallbackListSubscription network_service_gone_subscription_;
@@ -1614,6 +1651,20 @@ void NetworkHandler::UpdateResponseRecordGate() {
         response_record_gate_process_id_);
   }
   response_record_gate_process_id_ = wanted_process_id;
+}
+
+// static
+void NetworkHandler::RecordWorkerMainScriptResponse(
+    const base::UnguessableToken& worker_token,
+    const GURL& url,
+    const network::mojom::URLResponseHead& response_head) {
+  DevToolsResponseRecordRegistry::GetInstance().AddWorkerMainScriptRecord(
+      worker_token, url, response_head);
+}
+
+// static
+void NetworkHandler::ClearWorkerMainScriptRecords() {
+  DevToolsResponseRecordRegistry::GetInstance().ClearWorkerMainScriptRecords();
 }
 
 // static
@@ -3476,13 +3527,14 @@ namespace {
 void EmitRequestWillBeSent(
     const blink::mojom::DevToolsRendererRequestWillBeSent& report,
     Network::Frontend& frontend,
-    DevToolsResponseStore* response_records) {
+    DevToolsResponseStore* response_records,
+    DevToolsResponseStore* fallback_response_records) {
   std::unique_ptr<Network::Response> redirect_response;
   if (report.redirect_response) {
     redirect_response = BuildResponseFromRenderer(
         *report.redirect_response,
-        FindResponseRecord(response_records, report.request_id,
-                           *report.redirect_response));
+        FindResponseRecord(response_records, fallback_response_records,
+                           report.request_id, *report.redirect_response));
   }
   frontend.RequestWillBeSent(
       SanitizeRendererString(report.request_id),
@@ -3535,14 +3587,15 @@ void EmitLoadingFailed(
 void EmitRendererReportedNetworkEvent(
     const blink::mojom::DevToolsNetworkEvent& event,
     Network::Frontend& frontend,
-    DevToolsResponseStore* response_records) {
+    DevToolsResponseStore* response_records,
+    DevToolsResponseStore* fallback_response_records) {
   // Each case sends one event. The client can destroy the session when it
   // receives an event.
   using Tag = blink::mojom::DevToolsNetworkEvent::Tag;
   switch (event.which()) {
     case Tag::kRequestWillBeSent:
       EmitRequestWillBeSent(*event.get_request_will_be_sent(), frontend,
-                            response_records);
+                            response_records, fallback_response_records);
       return;
     case Tag::kResponseReceived: {
       const auto& report = *event.get_response_received();
@@ -3553,8 +3606,8 @@ void EmitRendererReportedNetworkEvent(
           BuildResourceTypeFromRenderer(report.resource_type),
           BuildResponseFromRenderer(
               *report.response,
-              FindResponseRecord(response_records, report.request_id,
-                                 *report.response)),
+              FindResponseRecord(response_records, fallback_response_records,
+                                 report.request_id, *report.response)),
           report.has_extra_info, BuildIdFromRenderer(report.frame_id));
       return;
     }
@@ -3609,12 +3662,26 @@ void NetworkHandler::RendererReportedNetworkEvent(
   if (!enabled_) {
     return;
   }
+  auto& registry = DevToolsResponseRecordRegistry::GetInstance();
+  DevToolsResponseStore* fallback_records = nullptr;
+  if (!devtools_token_.is_empty()) {
+    using Tag = blink::mojom::DevToolsNetworkEvent::Tag;
+    const std::string* request_id = nullptr;
+    if (event->which() == Tag::kRequestWillBeSent &&
+        event->get_request_will_be_sent()->redirect_response) {
+      request_id = &event->get_request_will_be_sent()->request_id;
+    } else if (event->which() == Tag::kResponseReceived) {
+      request_id = &event->get_response_received()->request_id;
+    }
+    if (request_id && *request_id == devtools_token_.ToString()) {
+      fallback_records = registry.GetWorkerMainScriptStore();
+    }
+  }
   // The handler does not wait for the record of a response. A record that
   // arrives after this call is not used.
   EmitRendererReportedNetworkEvent(
-      *event, *frontend_,
-      DevToolsResponseRecordRegistry::GetInstance().GetStore(
-          response_record_gate_process_id_));
+      *event, *frontend_, registry.GetStore(response_record_gate_process_id_),
+      fallback_records);
 }
 
 void NetworkHandler::FetchKeepAliveRequestWillBeSent(

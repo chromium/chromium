@@ -999,15 +999,21 @@ std::unique_ptr<Network::Request> BuildRequestFromRenderer(
 
 const DevToolsResponseStore::Record* FindResponseRecord(
     DevToolsResponseStore* response_records,
+    DevToolsResponseStore* fallback_response_records,
     const std::string& request_id,
     const blink::mojom::DevToolsRendererResponse& response) {
-  if (!response_records) {
-    return nullptr;
-  }
   // When the memory cache served the response, use the record of the request
   // that loaded it.
-  return response_records->Find(
-      response.original_request_id.value_or(request_id), response.url);
+  if (response_records) {
+    if (const auto* record = response_records->Find(
+            response.original_request_id.value_or(request_id), response.url)) {
+      return record;
+    }
+  }
+  if (fallback_response_records && !response.original_request_id) {
+    return fallback_response_records->Find(request_id, response.url);
+  }
+  return nullptr;
 }
 
 std::unique_ptr<Network::Response> BuildResponseFromRenderer(

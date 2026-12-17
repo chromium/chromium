@@ -22,6 +22,7 @@
 #include "content/browser/devtools/dedicated_worker_devtools_agent_host.h"
 #include "content/browser/devtools/devtools_issue_storage.h"
 #include "content/browser/devtools/devtools_preload_storage.h"
+#include "content/browser/devtools/devtools_session.h"
 #include "content/browser/devtools/protocol/audits.h"
 #include "content/browser/devtools/protocol/audits_handler.h"
 #include "content/browser/devtools/protocol/browser_handler.h"
@@ -69,6 +70,7 @@
 #include "net/quic/web_transport_error.h"
 #include "net/ssl/ssl_info.h"
 #include "services/network/public/cpp/devtools_observer_util.h"
+#include "services/network/public/cpp/features.h"
 #include "services/network/public/cpp/headers_matcher.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/url_loader_factory_builder.h"
@@ -78,6 +80,7 @@
 #include "third_party/blink/public/mojom/choosers/file_chooser.mojom.h"
 #include "third_party/blink/public/mojom/devtools/inspector_issue.mojom.h"
 #include "third_party/blink/public/mojom/navigation/navigation_params.mojom.h"
+#include "third_party/blink/public/mojom/worker/worker_main_script_load_params.mojom.h"
 
 namespace content {
 namespace devtools_instrumentation {
@@ -2954,6 +2957,27 @@ void OnServiceWorkerMainScriptRequestWillBeSent(
   }
 }
 
+void OnServiceWorkerMainScriptResponseReceived(
+    const ServiceWorkerContextWrapper* context_wrapper,
+    int64_t version_id,
+    const GURL& url,
+    const network::mojom::URLResponseHead& response_head) {
+  if (!base::FeatureList::IsEnabled(
+          network::features::kDevToolsNetworkEventsInBrowser) ||
+      DevToolsSession::GetRootSessionCount() == 0) {
+    return;
+  }
+  ServiceWorkerDevToolsAgentHost* agent_host =
+      ServiceWorkerDevToolsManager::GetInstance()
+          ->GetDevToolsAgentHostForNewInstallingWorker(context_wrapper,
+                                                       version_id);
+  if (!agent_host) {
+    return;
+  }
+  protocol::NetworkHandler::RecordWorkerMainScriptResponse(
+      agent_host->devtools_worker_token(), url, response_head);
+}
+
 void OnWorkerMainScriptLoadingFailed(
     const GURL& url,
     const base::UnguessableToken& worker_token,
@@ -3015,6 +3039,34 @@ void OnWorkerMainScriptRequestWillBeSent(
                    ftn->current_url(),
                    /*initiator_devtools_request_id*/ "",
                    ancestor_frame_host.devtools_frame_token(), timestamp);
+}
+
+void OnWorkerMainScriptResponseReceived(
+    const base::UnguessableToken& worker_token,
+    const GURL& initial_request_url,
+    const GURL& final_response_url,
+    const blink::mojom::WorkerMainScriptLoadParams& load_params) {
+  if (!base::FeatureList::IsEnabled(
+          network::features::kDevToolsNetworkEventsInBrowser) ||
+      DevToolsSession::GetRootSessionCount() == 0) {
+    return;
+  }
+  const size_t redirect_count =
+      std::min(load_params.redirect_infos.size(),
+               load_params.redirect_response_heads.size());
+  for (size_t i = 0; i < redirect_count; ++i) {
+    if (!load_params.redirect_response_heads[i]) {
+      continue;
+    }
+    const GURL& hop_url = i == 0 ? initial_request_url
+                                 : load_params.redirect_infos[i - 1].new_url;
+    protocol::NetworkHandler::RecordWorkerMainScriptResponse(
+        worker_token, hop_url, *load_params.redirect_response_heads[i]);
+  }
+  if (load_params.response_head) {
+    protocol::NetworkHandler::RecordWorkerMainScriptResponse(
+        worker_token, final_response_url, *load_params.response_head);
+  }
 }
 
 void ApplyNetworkContextParamsOverrides(

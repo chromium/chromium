@@ -1697,6 +1697,160 @@ TEST_F(NetworkHandlerRendererReportTest, SanitizesStringsOfReport) {
             *event.FindStringByDottedPath("params.response.mimeType"));
 }
 
+// Browser-recorded worker main script metadata is used when the report's
+// request ID matches the handler's DevTools token.
+TEST_F(NetworkHandlerRendererReportTest, WorkerMainScriptRecordMatchesToken) {
+  const base::UnguessableToken token = main_test_rfh()->devtools_frame_token();
+  auto head = network::mojom::URLResponseHead::New();
+  head->remote_endpoint = net::IPEndPoint(net::IPAddress(1, 2, 3, 4), 8443);
+  head->alpn_negotiated_protocol = "http/1.1";
+  head->load_timing.socket_reused = true;
+  head->load_timing.socket_log_id = 77;
+  head->ssl_info = MakeRecord()->ssl_info;
+  NetworkHandler::RecordWorkerMainScriptResponse(
+      token, GURL("https://a.test/worker.js"), *head);
+
+  // Matching token gets the recorded connection and security metadata.
+  Report(MakeResponseReceived(
+      token.ToString(), MakeRendererResponse("https://a.test/worker.js")));
+  base::DictValue event = TakeOneEvent();
+  const base::DictValue* result = event.FindDictByDottedPath("params.response");
+  ASSERT_TRUE(result);
+  EXPECT_EQ("secure", result->FindStr("securityState"));
+  EXPECT_TRUE(result->FindDict("securityDetails"));
+  EXPECT_EQ("1.2.3.4", result->FindStr("remoteIPAddress"));
+  EXPECT_EQ(8443, result->FindInt("remotePort"));
+  EXPECT_EQ("http/1.1", result->FindStr("protocol"));
+  EXPECT_EQ(true, result->FindBool("connectionReused"));
+  EXPECT_EQ(77.0, result->FindDouble("connectionId"));
+
+  // A different request ID does not read another worker's main script record.
+  const base::UnguessableToken other_token = base::UnguessableToken::Create();
+  NetworkHandler::RecordWorkerMainScriptResponse(
+      other_token, GURL("https://a.test/other.js"), *head);
+  Report(MakeResponseReceived(other_token.ToString(),
+                              MakeRendererResponse("https://a.test/other.js")));
+  event = TakeOneEvent();
+  result = event.FindDictByDottedPath("params.response");
+  ASSERT_TRUE(result);
+  EXPECT_EQ("unknown", result->FindStr("securityState"));
+  EXPECT_FALSE(result->contains("securityDetails"));
+  EXPECT_FALSE(result->contains("remoteIPAddress"));
+  EXPECT_FALSE(result->contains("protocol"));
+}
+
+// Worker main script records survive Network.disable while a root
+// DevToolsSession stays open, and are cleared when the last root session
+// closes.
+TEST_F(NetworkHandlerRendererReportTest,
+       WorkerMainScriptRecordsAreClearedWithLastRootSession) {
+  const base::UnguessableToken token = main_test_rfh()->devtools_frame_token();
+  auto head = network::mojom::URLResponseHead::New();
+  head->remote_endpoint = net::IPEndPoint(net::IPAddress(1, 2, 3, 4), 8443);
+  head->alpn_negotiated_protocol = "http/1.1";
+  NetworkHandler::RecordWorkerMainScriptResponse(
+      token, GURL("https://a.test/worker.js"), *head);
+
+  // Disabling the handler while the root session stays attached keeps the
+  // record so a worker target that enables Network later can still read it.
+  handler().Disable();
+  Enable();
+
+  Report(MakeResponseReceived(
+      token.ToString(), MakeRendererResponse("https://a.test/worker.js")));
+  base::DictValue event = TakeOneEvent();
+  const base::DictValue* result = event.FindDictByDottedPath("params.response");
+  ASSERT_TRUE(result);
+  EXPECT_EQ("1.2.3.4", result->FindStr("remoteIPAddress"));
+  EXPECT_EQ("http/1.1", result->FindStr("protocol"));
+
+  // Detaching the last root session clears the worker main script records.
+  Detach();
+  TestDevToolsClient client2;
+  ASSERT_TRUE(agent_host().AttachClient(&client2));
+  std::vector<NetworkHandler*> handlers = NetworkHandler::ForAgentHost(
+      static_cast<DevToolsAgentHostImpl*>(&agent_host()));
+  ASSERT_EQ(handlers.size(), 1u);
+  NetworkHandler* handler2 = handlers.front();
+  handler2->Enable(std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+                   std::nullopt);
+  handler2->RendererReportedNetworkEvent(MakeResponseReceived(
+      token.ToString(), MakeRendererResponse("https://a.test/worker.js")));
+
+  bool found_response = false;
+  for (const std::string& raw : client2.messages()) {
+    std::optional<base::DictValue> message =
+        base::JSONReader::ReadDict(raw, base::JSON_PARSE_RFC);
+    if (message && message->FindString("method") &&
+        *message->FindString("method") == "Network.responseReceived") {
+      EXPECT_FALSE(
+          message->FindByDottedPath("params.response.remoteIPAddress"));
+      EXPECT_FALSE(message->FindByDottedPath("params.response.protocol"));
+      found_response = true;
+    }
+  }
+  EXPECT_TRUE(found_response);
+  EXPECT_TRUE(agent_host().DetachClient(&client2));
+}
+
+// Per-process store records take precedence over worker main script records.
+TEST_F(NetworkHandlerRendererReportTest,
+       PerProcessRecordTakesPrecedenceOverWorkerMainScriptRecord) {
+  const base::UnguessableToken token = main_test_rfh()->devtools_frame_token();
+  auto head = network::mojom::URLResponseHead::New();
+  head->remote_endpoint = net::IPEndPoint(net::IPAddress(9, 9, 9, 9), 8080);
+  head->alpn_negotiated_protocol = "http/1.1";
+  NetworkHandler::RecordWorkerMainScriptResponse(
+      token, GURL("https://a.test/worker.js"), *head);
+
+  auto record = MakeRecord();
+  AddRecord(token.ToString(), "https://a.test/worker.js", *record);
+
+  Report(MakeResponseReceived(
+      token.ToString(), MakeRendererResponse("https://a.test/worker.js")));
+  base::DictValue event = TakeOneEvent();
+  const base::DictValue* result = event.FindDictByDottedPath("params.response");
+  ASSERT_TRUE(result);
+  EXPECT_EQ("h2", result->FindStr("protocol"));
+  EXPECT_EQ("1.2.3.4", result->FindStr("remoteIPAddress"));
+  EXPECT_EQ(443, result->FindInt("remotePort"));
+}
+
+// Service worker responses and non-HTTP(S) URLs are not recorded as trusted
+// worker main script responses.
+TEST_F(NetworkHandlerRendererReportTest,
+       WorkerMainScriptRecordIgnoresServiceWorkerAndNonHttp) {
+  const base::UnguessableToken token = main_test_rfh()->devtools_frame_token();
+  auto sw_head = network::mojom::URLResponseHead::New();
+  sw_head->remote_endpoint = net::IPEndPoint(net::IPAddress(1, 2, 3, 4), 443);
+  sw_head->alpn_negotiated_protocol = "h2";
+  sw_head->was_fetched_via_service_worker = true;
+  NetworkHandler::RecordWorkerMainScriptResponse(
+      token, GURL("https://a.test/sw-worker.js"), *sw_head);
+
+  Report(MakeResponseReceived(
+      token.ToString(), MakeRendererResponse("https://a.test/sw-worker.js")));
+  base::DictValue event = TakeOneEvent();
+  const base::DictValue* result = event.FindDictByDottedPath("params.response");
+  ASSERT_TRUE(result);
+  EXPECT_FALSE(result->contains("remoteIPAddress"));
+  EXPECT_FALSE(result->contains("protocol"));
+
+  auto blob_head = network::mojom::URLResponseHead::New();
+  blob_head->remote_endpoint = net::IPEndPoint(net::IPAddress(1, 2, 3, 4), 443);
+  blob_head->alpn_negotiated_protocol = "h2";
+  NetworkHandler::RecordWorkerMainScriptResponse(
+      token, GURL("blob:https://a.test/123"), *blob_head);
+
+  Report(MakeResponseReceived(token.ToString(),
+                              MakeRendererResponse("blob:https://a.test/123")));
+  event = TakeOneEvent();
+  result = event.FindDictByDottedPath("params.response");
+  ASSERT_TRUE(result);
+  EXPECT_FALSE(result->contains("remoteIPAddress"));
+  EXPECT_EQ("blob", result->FindStr("protocol"));
+}
+
 // WorkletDevToolsAgentHost attaches a NetworkHandler that reads per-process
 // response records and reports its parent frame ID for bfcache cleanup.
 TEST_F(NetworkHandlerRendererReportTest,
@@ -1759,6 +1913,60 @@ TEST_F(NetworkHandlerRendererReportTest,
     }
   }
   EXPECT_TRUE(found_response);
+}
+
+// RequestWillBeSent with a redirect_response uses the worker main script
+// fallback store when the request ID matches the handler's DevTools token.
+TEST_F(NetworkHandlerRendererReportTest,
+       WorkerMainScriptRecordUsedForRedirectResponse) {
+  const base::UnguessableToken token = main_test_rfh()->devtools_frame_token();
+  auto head = network::mojom::URLResponseHead::New();
+  head->remote_endpoint = net::IPEndPoint(net::IPAddress(1, 2, 3, 4), 8443);
+  head->alpn_negotiated_protocol = "http/1.1";
+  head->ssl_info = MakeRecord()->ssl_info;
+  NetworkHandler::RecordWorkerMainScriptResponse(
+      token, GURL("https://a.test/redirect.js"), *head);
+
+  auto redirect = MakeRendererResponse("https://a.test/redirect.js");
+  redirect->status_code = 302;
+  redirect->status_text = "Found";
+  Report(MakeRequestWillBeSent(token.ToString(), "https://a.test/worker.js",
+                               std::move(redirect)));
+
+  base::DictValue event = TakeOneEvent();
+  const base::DictValue* result =
+      event.FindDictByDottedPath("params.redirectResponse");
+  ASSERT_TRUE(result);
+  EXPECT_EQ("secure", result->FindStr("securityState"));
+  EXPECT_TRUE(result->FindDict("securityDetails"));
+  EXPECT_EQ("1.2.3.4", result->FindStr("remoteIPAddress"));
+  EXPECT_EQ(8443, result->FindInt("remotePort"));
+  EXPECT_EQ("http/1.1", result->FindStr("protocol"));
+}
+
+// A memory cache hit (original_request_id set) skips the worker main script
+// fallback store.
+TEST_F(NetworkHandlerRendererReportTest,
+       MemoryCacheHitSkipsWorkerMainScriptFallback) {
+  const base::UnguessableToken token = main_test_rfh()->devtools_frame_token();
+  auto head = network::mojom::URLResponseHead::New();
+  head->remote_endpoint = net::IPEndPoint(net::IPAddress(1, 2, 3, 4), 8443);
+  head->alpn_negotiated_protocol = "http/1.1";
+  head->ssl_info = MakeRecord()->ssl_info;
+  NetworkHandler::RecordWorkerMainScriptResponse(
+      token, GURL("https://a.test/worker.js"), *head);
+
+  auto response = MakeRendererResponse("https://a.test/worker.js");
+  response->original_request_id = "original-1";
+  Report(MakeResponseReceived(token.ToString(), std::move(response)));
+
+  base::DictValue event = TakeOneEvent();
+  const base::DictValue* result = event.FindDictByDottedPath("params.response");
+  ASSERT_TRUE(result);
+  EXPECT_EQ("unknown", result->FindStr("securityState"));
+  EXPECT_FALSE(result->contains("securityDetails"));
+  EXPECT_FALSE(result->contains("remoteIPAddress"));
+  EXPECT_FALSE(result->contains("protocol"));
 }
 
 }  // namespace

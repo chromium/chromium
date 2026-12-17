@@ -285,6 +285,18 @@ class NetworkHandler : public DevToolsDomainHandler,
   CONTENT_EXPORT void RendererReportedNetworkEvent(
       blink::mojom::DevToolsNetworkEventPtr event);
 
+  // Records trusted connection and security data from a browser-fetched worker
+  // main script response head for `worker_token`. Used when the response was
+  // fetched before the worker target enabled Network or through a
+  // browser-process URLLoaderFactory (installing service workers).
+  CONTENT_EXPORT static void RecordWorkerMainScriptResponse(
+      const base::UnguessableToken& worker_token,
+      const GURL& url,
+      const network::mojom::URLResponseHead& response_head);
+
+  // Clears browser-recorded worker main script metadata. Called when the last
+  // root DevToolsSession closes.
+  CONTENT_EXPORT static void ClearWorkerMainScriptRecords();
   // Handles `record` as a record that the network service sent for the
   // response of `request_id` from `url` to the renderer process `process_id`.
   CONTENT_EXPORT static void OnResponseRecordForTesting(
