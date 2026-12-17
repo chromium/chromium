@@ -901,7 +901,7 @@ SearchboxHandler::CreateAutocompleteResult(
       CreateAutocompleteMatches(result, bookmark_model,
                                 result.suggestion_groups_map(), turl_service),
       base::UTF8ToUTF16(result.smart_compose_inline_hint()),
-      show_aim_activity_link);
+      show_aim_activity_link, result.show_popup_without_matches());
 }
 
 base::flat_map<int32_t, searchbox::mojom::SuggestionGroupPtr>

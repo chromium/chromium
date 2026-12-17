@@ -74,6 +74,7 @@
 #include "components/omnibox/browser/most_visited_sites_provider.h"
 #include "components/omnibox/browser/omnibox_field_trial.h"
 #include "components/omnibox/browser/omnibox_log.h"
+#include "components/omnibox/browser/omnibox_pref_names.h"
 #include "components/omnibox/browser/omnibox_prefs.h"
 #include "components/omnibox/browser/on_device_head_provider.h"
 #include "components/omnibox/browser/open_tab_provider.h"
@@ -92,6 +93,7 @@
 #include "components/omnibox/common/omnibox_feature_configs.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/open_from_clipboard/clipboard_recent_content.h"
+#include "components/prefs/pref_service.h"
 #include "components/search_engines/search_engine_type.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_service.h"
@@ -1689,11 +1691,14 @@ void AutocompleteController::UpdateResult(UpdateType update_type,
   }
 
   PostProcessMatches();
-  // Allows the omnibox popup to show without matches until the result is
-  // cleared, while the AI Mode popup feature is enabled. The popup decides
-  // whether it has content to show (AskG chips or the "+" button).
+  // Lets the popup show without matches for AskG chips or the "+" button.
+  // The "Show AI Mode button" setting also controls the "+" button. Cleared
+  // with the result, so the popup then closes.
+  const auto* client = autocomplete_provider_client();
   internal_result_.set_show_popup_without_matches(
-      autocomplete_provider_client()->IsOmniboxNextAimPopupEnabled());
+      client->IsAskGShowChipEnabled() ||
+      (client->IsOmniboxNextAimPopupEnabled() &&
+       client->GetPrefs()->GetBoolean(omnibox::kShowAiModeOmniboxButton)));
 
   bool default_match_changed = CheckWhetherDefaultMatchChanged(
       old_result.last_default_match,

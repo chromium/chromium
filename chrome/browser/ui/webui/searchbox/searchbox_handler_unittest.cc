@@ -3603,6 +3603,42 @@ TEST_F(WebuiOmniboxHandlerTest, ShowAimActivityLink) {
   }
 }
 
+// Verifies that the result sent to the page has `show_popup_without_matches`.
+TEST_F(WebuiOmniboxHandlerTest, ShowPopupWithoutMatches) {
+  auto fake_autocomplete_controller =
+      std::make_unique<FakeAutocompleteController>(&task_environment_);
+  auto* controller_ptr = fake_autocomplete_controller.get();
+
+  handler_->autocomplete_controller_observation_.Reset();
+  handler_->SetAutocompleteControllerForTesting(
+      std::move(fake_autocomplete_controller));
+
+  for (const bool show_without_matches : {false, true}) {
+    SCOPED_TRACE(show_without_matches);
+    page_.FlushForTesting();
+    testing::Mock::VerifyAndClearExpectations(&page_);
+
+    controller_ptr->published_result_.Reset();
+    controller_ptr->published_result_.set_show_popup_without_matches(
+        show_without_matches);
+
+    searchbox::mojom::AutocompleteResultPtr received_result;
+    EXPECT_CALL(page_, AutocompleteResultChanged)
+        .WillOnce(
+            [&received_result](searchbox::mojom::AutocompleteResultPtr result) {
+              received_result = std::move(result);
+            });
+
+    handler_->OnResultChanged(handler_->autocomplete_controller(), false);
+    page_.FlushForTesting();
+
+    ASSERT_TRUE(received_result);
+    EXPECT_TRUE(received_result->matches.empty());
+    EXPECT_EQ(show_without_matches,
+              received_result->show_popup_without_matches);
+  }
+}
+
 namespace {
 
 class MockActiveTaskContextProvider

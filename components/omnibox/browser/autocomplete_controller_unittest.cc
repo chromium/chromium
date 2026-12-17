@@ -2564,9 +2564,9 @@ TEST_F(AutocompleteControllerTest, UpdateResult_ShowPopupWithoutMatches) {
   zps_input.set_current_url(GURL("https://google.com"));
   zps_input.set_focus_type(metrics::OmniboxFocusType::INTERACTION_FOCUS);
 
-  // Set while the AI Mode popup is enabled, even if the page is paywalled and
-  // neither Lens nor AskG chips are enabled, so that the popup can show the
-  // "+" button without matches.
+  // Set while the AI Mode popup is enabled and the "Show AI Mode button"
+  // setting is on, even if the page is paywalled and Lens is disabled, so that
+  // the popup can show the "+" button without matches.
   EXPECT_CALL(*provider_client(), IsOmniboxNextAimPopupEnabled())
       .WillRepeatedly(testing::Return(true));
   EXPECT_CALL(*provider_client(), IsPagePaywalled())
@@ -2575,6 +2575,7 @@ TEST_F(AutocompleteControllerTest, UpdateResult_ShowPopupWithoutMatches) {
       .WillByDefault(testing::Return(false));
   ON_CALL(*provider_client(), IsAskGShowChipEnabled())
       .WillByDefault(testing::Return(false));
+  pref_service()->SetBoolean(omnibox::kShowAiModeOmniboxButton, true);
   controller_.SimulateAutocompletePass(/*sync=*/true, /*done=*/true, {},
                                        zps_input);
   EXPECT_TRUE(controller_.result().show_popup_without_matches());
@@ -2586,11 +2587,25 @@ TEST_F(AutocompleteControllerTest, UpdateResult_ShowPopupWithoutMatches) {
   controller_.ExpectOnResultChanged(0,
                                     AutocompleteController::UpdateType::kStop);
 
-  // Not set while the AI Mode popup is disabled, even if Lens is enabled.
+  // Not set if the setting is off, which also hides the "+" button.
+  pref_service()->SetBoolean(omnibox::kShowAiModeOmniboxButton, false);
+  controller_.SimulateAutocompletePass(/*sync=*/true, /*done=*/true, {},
+                                       zps_input);
+  EXPECT_FALSE(controller_.result().show_popup_without_matches());
+
+  // Set for AskG chips, even if the setting is off.
+  ON_CALL(*provider_client(), IsAskGShowChipEnabled())
+      .WillByDefault(testing::Return(true));
+  controller_.SimulateAutocompletePass(/*sync=*/true, /*done=*/true, {},
+                                       zps_input);
+  EXPECT_TRUE(controller_.result().show_popup_without_matches());
+
+  // Not set while the AI Mode popup is disabled, even if the setting is on.
   EXPECT_CALL(*provider_client(), IsOmniboxNextAimPopupEnabled())
       .WillRepeatedly(testing::Return(false));
-  ON_CALL(*provider_client(), IsLensEnabled())
-      .WillByDefault(testing::Return(true));
+  ON_CALL(*provider_client(), IsAskGShowChipEnabled())
+      .WillByDefault(testing::Return(false));
+  pref_service()->SetBoolean(omnibox::kShowAiModeOmniboxButton, true);
   controller_.SimulateAutocompletePass(/*sync=*/true, /*done=*/true, {},
                                        zps_input);
   EXPECT_FALSE(controller_.result().show_popup_without_matches());

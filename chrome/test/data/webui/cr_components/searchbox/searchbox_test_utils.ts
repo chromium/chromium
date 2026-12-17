@@ -166,6 +166,7 @@ export function createAutocompleteResult(
     suggestionGroupsMap: {},
     smartComposeInlineHint: null,
     showAimActivityLink: false,
+    showPopupWithoutMatches: false,
     sequenceId: 0,
     ...overrides,
   };
