@@ -46,6 +46,7 @@ static const HashSet<AtomicString>& SupportedTokensLink() {
       AtomicString::FromLiteral<"modulepreload">(),
       AtomicString::FromLiteral<"allowed-alt-sxg">(),
       AtomicString::FromLiteral<"compression-dictionary">(),
+      AtomicString::FromLiteral<"expect">(),
   });
 
   return *tokens;
