@@ -14,17 +14,23 @@ import org.jni_zero.JniType;
  */
 @JNINamespace("hats")
 public class TestSurveyUtilsBridge {
+    private static TestSurveyUtils.TestSurveyFactory sTestSurveyFactory;
+
     @CalledByNative
     private static void setupTestSurveyFactory() {
         TestSurveyUtils.forceShowSurveyForTesting(true);
-        TestSurveyUtils.setUpTestSurveyFactory();
+        sTestSurveyFactory = TestSurveyUtils.setUpTestSurveyFactory();
     }
 
     // Reset methods
     @CalledByNative
     private static void reset() {
         TestSurveyUtils.forceShowSurveyForTesting(null);
-        SurveyMetadata.initializeForTesting(null, null);
+        if (sTestSurveyFactory != null) {
+            sTestSurveyFactory.clearMetadata();
+            sTestSurveyFactory = null;
+        }
+        SurveyMetadata.setDateForTesting(null);
         SurveyClientFactory.setInstanceForTesting(null);
     }
 

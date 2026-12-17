@@ -46,7 +46,6 @@ public class SurveyClientFactory {
 
         assert sInstance == null : "Instance is already #initialized.";
         sInstance = new SurveyClientFactory(privacyPreferencesManager);
-        SurveyMetadata.initializeInBackground();
         ResettersForTesting.register(() -> sInstance = null);
     }
 

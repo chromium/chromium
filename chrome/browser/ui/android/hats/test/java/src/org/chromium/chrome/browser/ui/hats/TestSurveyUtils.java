@@ -6,7 +6,6 @@ package org.chromium.chrome.browser.ui.hats;
 
 import android.app.Activity;
 import android.content.Context;
-import android.content.SharedPreferences;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -16,7 +15,7 @@ import org.junit.runner.Description;
 import org.junit.runners.model.Statement;
 
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.test.util.InMemorySharedPreferences;
+import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
@@ -85,9 +84,7 @@ public class TestSurveyUtils {
 
         /** Return whether the given trigger ID has been attempted to show. */
         public boolean isPromptShownForTriggerId(String triggerId) {
-            return mTestSurveyFactory
-                    .getMetadata()
-                    .contains(SurveyMetadata.KEY_PREFIX_DATE_PROMPT_DISPLAYED + triggerId);
+            return mTestSurveyFactory.isPromptShownForTriggerId(triggerId);
         }
 
         @Override
@@ -99,6 +96,7 @@ public class TestSurveyUtils {
                     try {
                         base.evaluate();
                     } finally {
+                        mTestSurveyFactory.clearMetadata();
                         mTestSurveyFactory = null;
                     }
                 }
@@ -109,15 +107,14 @@ public class TestSurveyUtils {
     /** Test impl of factory that generate SurveyClient using test set up. */
     static class TestSurveyFactory extends SurveyClientFactory {
         private final AlwaysSucceedSurveyController mTestController;
-        private final SharedPreferences mMetadata;
+        private @Nullable SharedPreferencesManager mMetadata;
 
         TestSurveyFactory() {
             super(null);
             mTestController = new AlwaysSucceedSurveyController();
             mCrashUploadPermissionSupplier.set(true);
 
-            mMetadata = new InMemorySharedPreferences();
-            SurveyMetadata.initializeForTesting(mMetadata, 1);
+            SurveyMetadata.setDateForTesting(1);
         }
 
         /** Return the trigger ID of the last shown survey. */
@@ -130,8 +127,17 @@ public class TestSurveyUtils {
             return mTestController.mLastShownSurveyPsd;
         }
 
-        SharedPreferences getMetadata() {
-            return mMetadata;
+        boolean isPromptShownForTriggerId(String triggerId) {
+            return mMetadata != null
+                    && mMetadata.contains(
+                            SurveyMetadata.KEY_PREFIX_DATE_PROMPT_DISPLAYED + triggerId);
+        }
+
+        void clearMetadata() {
+            if (mMetadata != null) {
+                mMetadata.getEditor().clear().apply();
+                mMetadata = null;
+            }
         }
 
         @Override
@@ -141,6 +147,14 @@ public class TestSurveyUtils {
                 @NonNull SurveyUiDelegate uiDelegate,
                 Profile profile,
                 TabModelSelector tabModelSelector) {
+            SharedPreferencesManager store =
+                    SurveyMetadata.getSharedPrefs(profile.getOriginalProfile());
+            if (mMetadata == null) {
+                store.getEditor().clear().apply();
+                mMetadata = store;
+            } else {
+                assert mMetadata == store : "TestSurveyFactory only supports one profile.";
+            }
             return new SurveyClientImpl(
                     config,
                     uiDelegate,

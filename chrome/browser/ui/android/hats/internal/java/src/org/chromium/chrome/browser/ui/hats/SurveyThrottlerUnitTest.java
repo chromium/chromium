@@ -8,19 +8,21 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import android.content.SharedPreferences;
-
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.CommandLineFlags;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
-import org.chromium.base.test.util.InMemorySharedPreferences;
 import org.chromium.chrome.browser.firstrun.FirstRunStatus;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.TestProfile;
 import org.chromium.chrome.browser.ui.hats.SurveyThrottler.FilteringResult;
 
 import java.util.Calendar;
@@ -32,12 +34,14 @@ public class SurveyThrottlerUnitTest {
     private static final int TEST_MONTH = Calendar.JANUARY;
     private static final String TEST_TRIGGER_ID = "foobar";
 
-    private SharedPreferences mSurveyMetadata;
+    private SharedPreferencesManager mSurveyMetadata;
+    private Profile mProfile;
 
     @Before
     public void setup() {
-        mSurveyMetadata = new InMemorySharedPreferences();
-        SurveyMetadata.initializeForTesting(mSurveyMetadata, null);
+        mProfile = TestProfile.createRegular();
+        mSurveyMetadata = SurveyMetadata.getSharedPrefs(mProfile);
+        mSurveyMetadata.getEditor().clear().apply();
 
         FirstRunStatus.setFirstRunTriggeredForTesting(false);
         ThreadUtils.hasSubtleSideEffectsSetThreadAssertsDisabledForTesting(true);
@@ -97,10 +101,7 @@ public class SurveyThrottlerUnitTest {
         final String triggerId2 = "triggerId2";
         int date = 1;
 
-        mSurveyMetadata
-                .edit()
-                .putInt(SurveyMetadata.KEY_PREFIX_DATE_DICE_ROLLED + triggerId1, 1)
-                .apply();
+        mSurveyMetadata.writeInt(SurveyMetadata.KEY_PREFIX_DATE_DICE_ROLLED + triggerId1, 1);
 
         RiggedSurveyThrottler throttler2 =
                 new RiggedSurveyThrottler(/* randomlySelected= */ true, date, triggerId2);
@@ -395,15 +396,80 @@ public class SurveyThrottlerUnitTest {
                 "The last date has no gap for leap year.", 1, dateJan1st2021 - dateDec31th2020);
     }
 
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testMetadataIsPerProfile() {
+        Profile profile1 = TestProfile.createRegular("Profile 1");
+        int date = 1;
+
+        RiggedSurveyThrottler defaultThrottler =
+                new RiggedSurveyThrottler(
+                        mProfile,
+                        /* randomlySelected= */ true,
+                        TEST_YEAR,
+                        TEST_MONTH,
+                        date,
+                        newSurveyConfig(TEST_TRIGGER_ID, false),
+                        0);
+        assertTrue("Survey should be shown in Default.", defaultThrottler.canShowSurvey());
+        defaultThrottler.recordSurveyPromptDisplayed();
+
+        RiggedSurveyThrottler defaultThrottlerAgain =
+                new RiggedSurveyThrottler(
+                        mProfile,
+                        /* randomlySelected= */ true,
+                        TEST_YEAR,
+                        TEST_MONTH,
+                        date + 1,
+                        newSurveyConfig(TEST_TRIGGER_ID, false),
+                        0);
+        assertFalse(
+                "Survey should not be shown again in Default.",
+                defaultThrottlerAgain.canShowSurvey());
+
+        RiggedSurveyThrottler profile1ThrottlerSameDay =
+                new RiggedSurveyThrottler(
+                        profile1,
+                        /* randomlySelected= */ true,
+                        TEST_YEAR,
+                        TEST_MONTH,
+                        date,
+                        newSurveyConfig(TEST_TRIGGER_ID, false),
+                        0);
+        try (HistogramWatcher ignored =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "Android.Survey.SurveyFilteringResults",
+                        FilteringResult.USER_SELECTED_FOR_SURVEY)) {
+            assertTrue(
+                    "Survey displayed in Default should not throttle Profile 1 on the same day.",
+                    profile1ThrottlerSameDay.canShowSurvey());
+        }
+
+        RiggedSurveyThrottler profile1ThrottlerNextDay =
+                new RiggedSurveyThrottler(
+                        profile1,
+                        /* randomlySelected= */ true,
+                        TEST_YEAR,
+                        TEST_MONTH,
+                        date + 1,
+                        newSurveyConfig(TEST_TRIGGER_ID, false),
+                        0);
+        try (HistogramWatcher ignored =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "Android.Survey.SurveyFilteringResults",
+                        FilteringResult.USER_SELECTED_FOR_SURVEY)) {
+            assertTrue(
+                    "Survey displayed in Default should not throttle Profile 1 on the next day.",
+                    profile1ThrottlerNextDay.canShowSurvey());
+        }
+    }
+
     private void setSurveyLastRequestedDate(String triggerId, int value) {
-        mSurveyMetadata
-                .edit()
-                .putInt(SurveyMetadata.KEY_PREFIX_DATE_DICE_ROLLED + triggerId, value)
-                .apply();
+        mSurveyMetadata.writeInt(SurveyMetadata.KEY_PREFIX_DATE_DICE_ROLLED + triggerId, value);
     }
 
     private int getSurveyLastRequestedDate(String triggerId) {
-        return mSurveyMetadata.getInt(SurveyMetadata.KEY_PREFIX_DATE_DICE_ROLLED + triggerId, -1);
+        return mSurveyMetadata.readInt(SurveyMetadata.KEY_PREFIX_DATE_DICE_ROLLED + triggerId, -1);
     }
 
     private static SurveyConfig newSurveyConfig(String triggerId, boolean userPrompted) {
@@ -432,18 +498,19 @@ public class SurveyThrottlerUnitTest {
     }
 
     /** Test class used to test the rate limiting logic for {@link SurveyThrottler}. */
-    private static class RiggedSurveyThrottler extends SurveyThrottler {
+    private class RiggedSurveyThrottler extends SurveyThrottler {
         private final boolean mRandomlySelected;
         private final Calendar mCalendar;
 
         RiggedSurveyThrottler(
+                Profile profile,
                 boolean randomlySelected,
                 int year,
                 int month,
                 int date,
                 SurveyConfig config,
                 long profileCreationTimeMs) {
-            super(config, profileCreationTimeMs);
+            super(config, profile, profileCreationTimeMs);
 
             mRandomlySelected = randomlySelected;
             mCalendar = Calendar.getInstance();
@@ -453,6 +520,16 @@ public class SurveyThrottlerUnitTest {
         RiggedSurveyThrottler(
                 boolean randomlySelected, int year, int month, int date, SurveyConfig config) {
             this(randomlySelected, year, month, date, config, 0);
+        }
+
+        RiggedSurveyThrottler(
+                boolean randomlySelected,
+                int year,
+                int month,
+                int date,
+                SurveyConfig config,
+                long profileCreationTimeMs) {
+            this(mProfile, randomlySelected, year, month, date, config, profileCreationTimeMs);
         }
 
         RiggedSurveyThrottler(boolean randomlySelected, int date, String triggerId) {

@@ -70,7 +70,10 @@ class SurveyClientImpl implements SurveyClient {
         mUiDelegate = uiDelegate;
         mController = controller;
         mCrashUploadPermissionSupplier = crashUploadPermissionSupplier;
-        mThrottler = new SurveyThrottler(mConfig, profile.getCreationTime());
+        // Survey metadata for incognito is stored in the parent regular profile.
+        mThrottler =
+                new SurveyThrottler(
+                        mConfig, profile.getOriginalProfile(), profile.getCreationTime());
         mAggregatedSurveyPsd = new HashMap<>();
         mProfile = profile;
         mTabModelSelector = tabModelSelector;

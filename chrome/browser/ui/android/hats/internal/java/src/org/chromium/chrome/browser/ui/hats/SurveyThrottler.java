@@ -13,6 +13,7 @@ import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.MonotonicNonNull;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.components.browser_ui.util.date.CalendarFactory;
 
 import java.lang.annotation.Retention;
@@ -70,15 +71,18 @@ public class SurveyThrottler {
     }
 
     private final SurveyConfig mSurveyConfig;
+    private final Profile mProfile;
     private final long mProfileCreationTimeMs;
     private @MonotonicNonNull SurveyMetadata mMetadata;
 
     /**
      * @param config Survey config associated with the throttler.
+     * @param profile The regular (non-OTR) profile whose survey metadata is used for throttling.
      * @param profileCreationTimeMs The creation time of the profile in ms.
      */
-    SurveyThrottler(SurveyConfig config, long profileCreationTimeMs) {
+    SurveyThrottler(SurveyConfig config, Profile profile, long profileCreationTimeMs) {
         mSurveyConfig = config;
+        mProfile = profile;
         mProfileCreationTimeMs = profileCreationTimeMs;
     }
 
@@ -104,6 +108,10 @@ public class SurveyThrottler {
 
         // Ignore the random selection since it's a user prompt survey.
         if (mSurveyConfig.mUserPrompted) {
+            // Warm up the side store on this background thread so recordSurveyPromptDisplayed() on
+            // the UI thread does not block on disk I/O.
+            SurveyMetadata.getSharedPrefs(mProfile)
+                    .contains(SurveyMetadata.KEY_LAST_PROMPT_DISPLAYED_DATE);
             recordSurveyFilteringResult(FilteringResult.USER_PROMPT_SURVEY);
             return true;
         }
@@ -111,14 +119,14 @@ public class SurveyThrottler {
         return isRandomlySelectedForSurvey();
     }
 
-    /** Logs in SharedPreferences that the survey prompt was displayed. */
+    /** Logs in the profile's SharedPreferences that the survey prompt was displayed. */
     public void recordSurveyPromptDisplayed() {
         getMetadata().setPromptDisplayed();
     }
 
     private boolean doesCooldownApply() {
         int today = getMetadata().getCurrentDate();
-        return today - SurveyMetadata.getLastPromptDisplayedDateForAnySurvey()
+        return today - getMetadata().getLastPromptDisplayedDateForAnySurvey()
                 < MIN_DAYS_BETWEEN_ANY_PROMPT_DISPLAYED;
     }
 
@@ -167,7 +175,8 @@ public class SurveyThrottler {
     private SurveyMetadata getMetadata() {
         // Create the metadata lazily since getEncodedDate might be blocking.
         if (mMetadata == null) {
-            mMetadata = new SurveyMetadata(mSurveyConfig.mTriggerId, this::getEncodedDate);
+            mMetadata =
+                    new SurveyMetadata(mProfile, mSurveyConfig.mTriggerId, this::getEncodedDate);
         }
         return mMetadata;
     }

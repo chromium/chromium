@@ -32,13 +32,12 @@ import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
-import org.chromium.base.test.util.InMemorySharedPreferences;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.PauseResumeWithNativeObserver;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.privacy.settings.PrivacyPreferencesManager;
-import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.TestProfile;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
@@ -60,16 +59,17 @@ public class SurveyClientUnitTest {
     @Mock private ActivityLifecycleDispatcher mLifecycleDispatcher;
     @Mock private UserPrefs.Natives mUserPrefsJniMock;
     @Mock private PrefService mPrefServiceMock;
-    @Mock private Profile mProfile;
     @Mock private PrivacyPreferencesManager mPrivacyPreferencesManager;
     @Mock private TabModelSelector mTabModelSelector;
     @Captor private ArgumentCaptor<PauseResumeWithNativeObserver> mLifecycleObserverCaptor;
 
+    private TestProfile mProfile;
     private Activity mActivity;
 
     @Before
     public void setup() {
         mActivity = Robolectric.buildActivity(Activity.class).get();
+        mProfile = TestProfile.createRegular();
         ProfileManager.setLastUsedProfileForTesting(mProfile);
         UserPrefsJni.setInstanceForTesting(mUserPrefsJniMock);
         when(mUserPrefsJniMock.get(mProfile)).thenReturn(mPrefServiceMock);
@@ -85,7 +85,6 @@ public class SurveyClientUnitTest {
         mSurveyUiDelegate = new TestSurveyUtils.TestSurveyUiDelegate();
         mSurveyController = new TestSurveyUtils.TestSurveyController();
         SurveyClientFactory.initialize(mPrivacyPreferencesManager);
-        SurveyMetadata.initializeForTesting(new InMemorySharedPreferences(), null);
 
         ThreadUtils.hasSubtleSideEffectsSetThreadAssertsDisabledForTesting(true);
     }
@@ -130,6 +129,36 @@ public class SurveyClientUnitTest {
         assertFalse(
                 "Client should not be destroyed after survey being accepted.",
                 client.isDestroyed());
+    }
+
+    @Test
+    public void showSurveyForIncognitoProfile() {
+        TestProfile incognitoProfile = TestProfile.createIncognito(mProfile);
+        when(mUserPrefsJniMock.get(incognitoProfile)).thenReturn(mPrefServiceMock);
+        doReturn(true).when(mTabModelSelector).isIncognitoSelected();
+
+        SurveyConfig config = newSurveyConfigWithoutPsd(RequestedBrowserType.INCOGNITO);
+        SurveyClientImpl client =
+                new SurveyClientImpl(
+                        config,
+                        mSurveyUiDelegate,
+                        mSurveyController,
+                        mCrashUploadPermissionSupplier,
+                        incognitoProfile,
+                        mTabModelSelector);
+        client.showSurvey(mActivity, mLifecycleDispatcher);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertTrue(
+                "Survey download should be requested.",
+                mSurveyController.hasSurveyDownloadInQueue());
+        mSurveyController.simulateDownloadFinished(TEST_TRIGGER_ID, true);
+        mSurveyUiDelegate.acceptSurvey();
+        assertTrue(
+                "Metadata should be written to the parent regular profile's side store.",
+                SurveyMetadata.getSharedPrefs(mProfile)
+                        .contains(
+                                SurveyMetadata.KEY_PREFIX_DATE_PROMPT_DISPLAYED + TEST_TRIGGER_ID));
     }
 
     @Test
