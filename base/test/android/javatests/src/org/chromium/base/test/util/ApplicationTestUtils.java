@@ -174,7 +174,9 @@ public class ApplicationTestUtils {
             }
             if (backgroundThreadTrigger != null) backgroundThreadTrigger.run();
             activityCallback.waitForOnly(
-                    "No Activity reached target state.", ACTIVITY_TIMEOUT, TimeUnit.MILLISECONDS);
+                    "No " + activityClass.getSimpleName() + " reached target state " + stages + ".",
+                    ACTIVITY_TIMEOUT,
+                    TimeUnit.MILLISECONDS);
             T createdActivity = activityRef.get();
             Assert.assertNotNull("Activity reference is null.", createdActivity);
             return createdActivity;
