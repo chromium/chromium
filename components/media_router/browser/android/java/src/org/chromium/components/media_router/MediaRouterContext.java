@@ -305,8 +305,13 @@ class MediaRouterContext extends ContextWrapper {
      */
     private static boolean isRouteReadable(Bundle route) {
         try {
+            // Since mediarouter 1.9.1, fromBundle() reads the route and returns null if it fails to
+            // unparcel, instead of throwing from the getters below.
             MediaRouteDescriptor descriptor = MediaRouteDescriptor.fromBundle(route);
-            if (descriptor == null) return true;
+            if (descriptor == null) {
+                Log.w(TAG, "Dropped unreadable route from media route provider.");
+                return false;
+            }
             // isValid() reads the control filters. Invalid routes are left for MediaRouter to
             // reject, as it did before.
             descriptor.isValid();

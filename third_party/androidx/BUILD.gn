@@ -240,7 +240,6 @@ if (!limit_android_deps) {
     deps = [
       ":androidx_annotation_annotation_java",
       ":androidx_benchmark_benchmark_common_java",
-      ":androidx_core_core_java",
       ":androidx_test_core_java",
       ":androidx_test_ext_junit_java",
       ":androidx_test_runner_java",
@@ -249,7 +248,6 @@ if (!limit_android_deps) {
       ":androidx_tracing_tracing_perfetto_binary_java",
       ":androidx_tracing_tracing_perfetto_handshake_java",
       ":androidx_tracing_tracing_perfetto_java",
-      "//third_party/android_deps:com_squareup_wire_wire_runtime_java",
       "//third_party/android_deps:kotlin_stdlib_java",
       "//third_party/android_deps:org_jspecify_jspecify_java",
       "//third_party/junit",
@@ -660,6 +658,7 @@ if (!limit_android_deps) {
       ":androidx_credentials_registry_registry_provider_java",
       "$google_play_services_package:google_play_services_identity_credentials_java",
       "//third_party/android_deps:kotlin_stdlib_java",
+      "//third_party/android_deps:org_jetbrains_kotlinx_kotlinx_coroutines_core_java",
     ]
   }
 
@@ -1316,7 +1315,6 @@ if (!limit_android_deps) {
     info_path = "../androidx/committed/libs/androidx_paging_paging_runtime/androidx_paging_paging_runtime.info"
     enable_bytecode_checks = false
     deps = [
-      ":androidx_core_core_ktx_java",
       ":androidx_lifecycle_lifecycle_livedata_ktx_java",
       ":androidx_lifecycle_lifecycle_runtime_ktx_java",
       ":androidx_lifecycle_lifecycle_viewmodel_ktx_java",
@@ -1386,7 +1384,6 @@ if (!limit_android_deps) {
       ":androidx_autofill_autofill_java",
       ":androidx_core_core_java",
       ":androidx_customview_customview_java",
-      ":androidx_exifinterface_exifinterface_java",
       ":androidx_pdf_pdf_core_java",
       ":androidx_recyclerview_recyclerview_java",
       "//third_party/android_deps:com_google_errorprone_error_prone_annotations_java",
@@ -1408,7 +1405,6 @@ if (!limit_android_deps) {
       ":androidx_fragment_fragment_ktx_java",
       ":androidx_lifecycle_lifecycle_runtime_java",
       ":androidx_pdf_pdf_document_service_java",
-      ":androidx_window_window_java",
       "//third_party/android_deps:kotlin_stdlib_java",
       "//third_party/android_deps:material_design_java",
     ]
@@ -3955,7 +3951,6 @@ if (!limit_android_deps) {
     deps = [
       ":androidx_annotation_annotation_java",
       ":androidx_compose_runtime_runtime_java",
-      ":androidx_core_core_ktx_java",
       ":androidx_savedstate_savedstate_java",
       "//third_party/android_deps:kotlin_stdlib_java",
     ]
