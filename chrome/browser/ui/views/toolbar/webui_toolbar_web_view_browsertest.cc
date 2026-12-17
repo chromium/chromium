@@ -5970,8 +5970,11 @@ class WebUIOmniboxDropBrowserTest : public WebUIToolbarWebViewBrowserTest {
     }));
   }
 
-  // The omnibox popup is not showing.
-  void ExpectPopupClosed() { EXPECT_FALSE(omnibox_controller_->IsPopupOpen()); }
+  // The omnibox popup is not showing suggestions. The Full WebUI omnibox's
+  // popup stays open while the omnibox has focus, even without suggestions.
+  void ExpectPopupClosed() {
+    EXPECT_FALSE(omnibox_controller_->IsPopupShowingSuggestions());
+  }
 
   // The active tab did not navigate.
   void ExpectNoNavigation() {

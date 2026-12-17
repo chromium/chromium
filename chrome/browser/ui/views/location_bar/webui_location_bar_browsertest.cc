@@ -338,7 +338,10 @@ IN_PROC_BROWSER_TEST_F(WebUILocationBarBrowserTest, OmniboxPopupOpenClose) {
                                  ->GetLocationBar()
                                  ->GetOmniboxController();
   ASSERT_TRUE(omnibox_controller);
-  EXPECT_FALSE(omnibox_controller->IsPopupOpen());
+  // Check for shown suggestions rather than `IsPopupOpen()`: the Full WebUI
+  // omnibox's popup stays open while the omnibox has focus, even without
+  // suggestions.
+  EXPECT_FALSE(omnibox_controller->IsPopupShowingSuggestions());
 
   // Open the popup.
   omnibox_controller->edit_model()->SetUserText(u"example");
@@ -347,11 +350,11 @@ IN_PROC_BROWSER_TEST_F(WebUILocationBarBrowserTest, OmniboxPopupOpenClose) {
       ChromeAutocompleteSchemeClassifier(browser()->GetProfile()));
   input.set_omit_asynchronous_matches(true);
   omnibox_controller->StartAutocomplete(input);
-  EXPECT_TRUE(omnibox_controller->IsPopupOpen());
+  EXPECT_TRUE(omnibox_controller->IsPopupShowingSuggestions());
 
   // Close the popup.
   omnibox_controller->StopAutocomplete(/*clear_result=*/true);
-  EXPECT_FALSE(omnibox_controller->IsPopupOpen());
+  EXPECT_FALSE(omnibox_controller->IsPopupShowingSuggestions());
 }
 
 IN_PROC_BROWSER_TEST_F(WebUILocationBarBrowserTest, LocationIcon) {
