@@ -14,7 +14,7 @@ import type {TimeDelta} from '//resources/mojo/mojo/public/mojom/base/time.mojom
 import {exportWav, playRange} from './audio.js';
 import {BrowserProxy} from './browser_proxy.js';
 import {hasSession, isLive, markAllDirty, markTimelineDirty, scheduleRender, sessionNowMs, setFrameCallback, state} from './state.js';
-import {drawTimeline, initTimeline, setLive} from './timeline.js';
+import {drawTimeline, initTimeline, issueSeverity, setLive} from './timeline.js';
 import {AudioStream, Health, IssueCategory, IssueSeverity, ToolEffect, ToolStatus} from './ttc_debug.mojom-webui.js';
 import type {AudioSegment, Issue, Snapshot, State, TabSnapshot, TimelineEvent, ToolCall, Turn} from './ttc_debug.mojom-webui.js';
 import {$, download, el, flash, formatClock, formatMs, kvTable, logError, num, prettyJson, toMs, TOOL_EFFECT_NAME, TOOL_STATUS_NAME, toolEffectText, TURN_STATUS_NAME} from './util.js';
@@ -49,8 +49,8 @@ const CATEGORY_NAME: Record<IssueCategory, string> = {
 // frequent events, and actor journal entries. The timeline shows them.
 const VERBOSE_KINDS =
     new Set(['mic_level', 'output_level', 'chunk_sent', 'playback', 'actor']);
-// Events that mean something went wrong or data was lost. Error problems
-// (`issue` events labelled "error: ...") are highlighted too.
+// Events that mean something went wrong or data was lost. Problems (`issue`
+// events) are colored by severity.
 const ERROR_KINDS = new Set([
   'error',
   'frame_dropped',
@@ -812,9 +812,11 @@ function renderTranscript() {
 }
 
 function eventClass(event: TimelineEvent): string {
-  const isError = ERROR_KINDS.has(event.kind) ||
-      (event.kind === 'issue' && event.label.startsWith('error:'));
-  return isError ? 'error' : '';
+  if (event.kind === 'issue') {
+    const severity = issueSeverity(event);
+    return severity === 'error' || severity === 'warning' ? severity : '';
+  }
+  return ERROR_KINDS.has(event.kind) ? 'error' : '';
 }
 
 function renderEvents() {

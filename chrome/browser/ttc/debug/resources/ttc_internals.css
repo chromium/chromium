@@ -599,6 +599,10 @@ td button {
   color: var(--err);
 }
 
+.events .warning {
+  color: var(--warn);
+}
+
 /* Problems */
 
 button.chip {

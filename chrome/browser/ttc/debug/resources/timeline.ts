@@ -5,7 +5,9 @@
 // The canvas timeline of chrome://ttc-internals.
 
 import {markTimelineDirty, sessionNowMs, state} from './state.js';
-import {$, formatClock} from './util.js';
+import {ToolEffect, ToolStatus} from './ttc_debug.mojom-webui.js';
+import type {TimelineEvent} from './ttc_debug.mojom-webui.js';
+import {$, formatClock, toMs} from './util.js';
 
 interface Lane {
   id: string;
@@ -19,6 +21,8 @@ const LANES: Lane[] = [
   {id: 'frames', label: 'Server frames', height: 40},
   // Server audio as it arrived, not as it played: see drawEventMarks().
   {id: 'out', label: 'Audio received', height: 70},
+  {id: 'tools', label: 'Tool calls', height: 32},
+  {id: 'issues', label: 'Problems', height: 24},
 ];
 // Space between the lane labels and the plot.
 const LABEL_PADDING = 16;
@@ -30,6 +34,20 @@ const MIC_LEVEL_INTERVAL_MS = 40;
 // How wide a bar of the audio received lane is, as session time.
 const OUTPUT_BAR_MS = 50;
 
+const SEVERITIES = new Set(['error', 'warning', 'info']);
+const SEVERITY_COLORS: Record<string, string> = {
+  error: '#d93025',
+  warning: '#f9ab00',
+  info: '#1a73e8',
+};
+const TOOL_STATUS_COLORS: Record<ToolStatus, string> = {
+  [ToolStatus.kPending]: '#80868b',
+  [ToolStatus.kRunning]: '#1a73e8',
+  [ToolStatus.kOk]: '#188038',
+  [ToolStatus.kError]: '#d93025',
+  [ToolStatus.kRejected]: '#d93025',
+  [ToolStatus.kInterrupted]: '#e37400',
+};
 const MUTED_COLOR = 'rgba(95, 99, 104, 0.25)';
 const CONTEXT_SENT_COLOR = '#a142f4';
 const FRAME_COLORS: Record<string, string> = {
@@ -43,6 +61,18 @@ const FRAME_COLORS: Record<string, string> = {
   journal: '#bdc1c6',
   other: '#80868b',
 };
+// Kinds drawn as full-height markers.
+const MARKER_COLORS: Record<string, string> = {
+  no_response_suspected: '#d93025',
+  error: '#d93025',
+  transport: '#80868b',
+  turn_complete: '#9334e6',
+  interrupted: '#e37400',
+  session_started: '#188038',
+  audio_cap_reached: '#e37400',
+  items_truncated: '#e37400',
+  session_ended: '#202124',
+};
 
 let canvas: HTMLCanvasElement;
 let ctx: CanvasRenderingContext2D;
@@ -51,6 +81,14 @@ let ctx: CanvasRenderingContext2D;
 let plotLeft = 96;
 let plotWidth = 1;
 let viewStart = 0;
+
+// The severity of an "issue" timeline event, whose label is
+// "<severity>: <title>". Empty if the label has no known severity.
+export function issueSeverity(event: TimelineEvent): string {
+  const separator = event.label.indexOf(':');
+  const severity = separator < 0 ? '' : event.label.slice(0, separator);
+  return SEVERITIES.has(severity) ? severity : '';
+}
 
 function lane(id: string): Lane {
   const found = LANES.find(l => l.id === id);
@@ -259,6 +297,98 @@ function drawEventMarks() {
   }
 }
 
+// Draws each tool call as a bar from the request to the result, with the
+// effect at the end.
+function drawToolCalls() {
+  const toolsTop = laneTop('tools');
+  const toolsHeight = lane('tools').height;
+  for (const call of state.toolCalls.values()) {
+    const start = toMs(call.receivedTime);
+    const running = call.status === ToolStatus.kPending ||
+        call.status === ToolStatus.kRunning;
+    // A call cut off by the end of the session never finished; it ends where
+    // the session ended.
+    const end =
+        call.finishedTime !== null ? toMs(call.finishedTime) : sessionNowMs();
+    if (end < viewStart - 1000 || start > state.viewEndMs + 1000) {
+      continue;
+    }
+    const x0 = timeToX(start);
+    const x1 = Math.max(x0 + 3, timeToX(end));
+    const top = toolsTop + 6;
+    const barHeight = toolsHeight - 12;
+    ctx.fillStyle = TOOL_STATUS_COLORS[call.status];
+    ctx.globalAlpha = running ? 0.5 : 0.85;
+    ctx.fillRect(x0, top, x1 - x0, barHeight);
+    ctx.globalAlpha = 1;
+    if (call.effect === ToolEffect.kNoEffect) {
+      ctx.strokeStyle = '#d93025';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x1 + 2, top);
+      ctx.lineTo(x1 + 2 + barHeight, top + barHeight);
+      ctx.moveTo(x1 + 2 + barHeight, top);
+      ctx.lineTo(x1 + 2, top + barHeight);
+      ctx.stroke();
+      ctx.lineWidth = 1;
+    }
+    if (x1 - x0 > 40) {
+      ctx.fillStyle = 'white';
+      ctx.fillText(call.name, x0 + 3, top + barHeight / 2);
+    }
+  }
+}
+
+// Draws the actor journal entries as ticks under the tool bars.
+function drawActorSteps() {
+  const toolsTop = laneTop('tools');
+  const toolsHeight = lane('tools').height;
+  for (const event of state.events) {
+    if (event.kind !== 'actor' || !isVisible(event.tMs)) {
+      continue;
+    }
+    const ex = timeToX(event.tMs);
+    ctx.fillStyle = event.value ? '#d93025' : '#5f6368';
+    ctx.fillRect(ex - 0.5, toolsTop + toolsHeight - 6, 1, 5);
+  }
+}
+
+// Draws the problems as they were raised.
+function drawIssues() {
+  const issuesTop = laneTop('issues');
+  const issuesHeight = lane('issues').height;
+  for (const event of state.events) {
+    if (event.kind !== 'issue' || !isVisible(event.tMs)) {
+      continue;
+    }
+    const ex = timeToX(event.tMs);
+    const cy = issuesTop + issuesHeight / 2;
+    const severity = issueSeverity(event);
+    ctx.fillStyle = SEVERITY_COLORS[severity] || '#80868b';
+    ctx.beginPath();
+    ctx.arc(ex, cy, 5, 0, 2 * Math.PI);
+    ctx.fill();
+  }
+}
+
+// Draws the events that are full-height markers, down to `plotHeight`.
+function drawMarkers(plotHeight: number) {
+  for (const event of state.events) {
+    const color = MARKER_COLORS[event.kind];
+    if (!color || !isVisible(event.tMs)) {
+      continue;
+    }
+    const ex = timeToX(event.tMs);
+    ctx.strokeStyle = color;
+    ctx.setLineDash(event.kind === 'turn_complete' ? [2, 3] : [5, 3]);
+    ctx.beginPath();
+    ctx.moveTo(ex, 0);
+    ctx.lineTo(ex, plotHeight);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
 // Draws the time axis: grid lines down to `plotHeight`, and the times below
 // them.
 function drawTimeAxis(plotHeight: number) {
@@ -296,7 +426,11 @@ export function drawTimeline() {
   drawSpeechRegions();
   drawMutedRegions();
   drawEventMarks();
+  drawToolCalls();
+  drawActorSteps();
+  drawIssues();
   const plotHeight = height - AXIS_HEIGHT;
+  drawMarkers(plotHeight);
   drawTimeAxis(plotHeight);
   ctx.restore();
 }
