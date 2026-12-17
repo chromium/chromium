@@ -56,6 +56,7 @@ build_webui_tests("build") {
     "deep_link_test.ts",
     "device_tab_visibility_page_test.ts",
     "dictation_page_test.ts",
+    "dictation_section_test.ts",
     "do_not_track_toggle_test.ts",
     "downloads_page_test.ts",
     "dropdown_menu_test.ts",
