@@ -20,8 +20,8 @@ class PrefService;
 namespace password_manager {
 
 // Monitors the on-device encryption state for passkeys via `TrustedVaultClient`
-// of `hw_protected` security domain. Used on Android, where passkey encryption
-// keys are managed via GMSCore.
+// of `hw_protected` security domain. Used on Android and iOS, where passkey
+// encryption keys are managed via GMSCore and the iOS system keychain provider.
 // TODO(crbug.com/540854648): Refactor and consolidate the logic of tracking the
 // passkey states (e.g., consider using `TrustedVaultClient` on all platforms:
 // desktop, Android, and iOS).
@@ -83,7 +83,6 @@ class PasskeyTrustedVaultOnDeviceEncryptionStateTracker
   void ComputeState();
 
   syncer::SyncService* sync_service();
-  trusted_vault::TrustedVaultClient* passkey_trusted_vault_client();
 
   CachingSecurityDomainChecker security_domain_checker_;
 

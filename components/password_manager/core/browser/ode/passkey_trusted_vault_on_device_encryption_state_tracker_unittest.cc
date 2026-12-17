@@ -33,6 +33,7 @@
 #include "components/sync/service/sync_service.h"
 #include "components/sync/test/test_sync_service.h"
 #include "components/trusted_vault/test/fake_trusted_vault_client.h"
+#include "components/trusted_vault/trusted_vault_client.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -890,26 +891,107 @@ TEST_F(PasskeyTrustedVaultOnDeviceEncryptionStateTrackerTest,
 
 #if !BUILDFLAG(IS_ANDROID)
 TEST_F(PasskeyTrustedVaultOnDeviceEncryptionStateTrackerTest,
-       DoesNotRetryWhenDomainCheckUnsupported) {
+       UsesTrustedVaultClientWhenNotEnrolled) {
+  trusted_vault_client_.SetIsEnrolled(false);
   PasskeyTrustedVaultOnDeviceEncryptionStateTracker tracker(
       &sync_service_, &trusted_vault_client_, &pref_service_);
   EXPECT_TRUE(trusted_vault_client_.CompleteAllPendingRequests());
   EXPECT_EQ(tracker.GetEncryptionState(),
             OnDeviceEncryptionState::kOnDeviceEncryptionStateNotAvailable);
+  EXPECT_EQ(trusted_vault_client_.is_enrolled_call_count(), 1);
+  EXPECT_TRUE(trusted_vault_client_.CompleteAllPendingRequests());
+  EXPECT_EQ(tracker.GetEncryptionState(),
+            OnDeviceEncryptionState::kOnDeviceEncryptionNotEnabled);
   EXPECT_EQ(trusted_vault_client_.fetch_count(), 1);
+  EXPECT_EQ(pref_service_.GetInteger(
+                prefs::kOnDeviceEncryptionPasskeyCachedSecurityDomainState),
+            static_cast<int>(
+                CachingSecurityDomainChecker::CachedState::kNoKeysDomainEmpty));
+
+  // The result is cached, so plain sync updates and restarts do not re-fetch.
+  sync_service_.FireStateChanged();
+  PasskeyTrustedVaultOnDeviceEncryptionStateTracker second_tracker(
+      &sync_service_, &trusted_vault_client_, &pref_service_);
+  EXPECT_EQ(second_tracker.GetEncryptionState(),
+            OnDeviceEncryptionState::kOnDeviceEncryptionNotEnabled);
+  EXPECT_EQ(trusted_vault_client_.fetch_count(), 1);
+  EXPECT_EQ(trusted_vault_client_.is_enrolled_call_count(), 1);
+}
+
+TEST_F(PasskeyTrustedVaultOnDeviceEncryptionStateTrackerTest,
+       UsesTrustedVaultClientWhenEnrolled) {
+  trusted_vault_client_.SetIsEnrolled(true);
+  PasskeyTrustedVaultOnDeviceEncryptionStateTracker tracker(
+      &sync_service_, &trusted_vault_client_, &pref_service_);
+  EXPECT_TRUE(trusted_vault_client_.CompleteAllPendingRequests());
+  EXPECT_EQ(tracker.GetEncryptionState(),
+            OnDeviceEncryptionState::kOnDeviceEncryptionStateNotAvailable);
+  EXPECT_EQ(trusted_vault_client_.is_enrolled_call_count(), 1);
+  EXPECT_TRUE(trusted_vault_client_.CompleteAllPendingRequests());
+  EXPECT_EQ(tracker.GetEncryptionState(),
+            OnDeviceEncryptionState::kDeviceNotReady);
+  EXPECT_EQ(
+      pref_service_.GetInteger(
+          prefs::kOnDeviceEncryptionPasskeyCachedSecurityDomainState),
+      static_cast<int>(
+          CachingSecurityDomainChecker::CachedState::kNoKeysDomainNotEmpty));
+
+  // Subsequent sync updates reuse the cached result without re-querying.
+  sync_service_.FireStateChanged();
+  EXPECT_EQ(trusted_vault_client_.is_enrolled_call_count(), 1);
+}
+
+TEST_F(PasskeyTrustedVaultOnDeviceEncryptionStateTrackerTest,
+       UsesTrustedVaultClientWhenEnrollmentStatusUnknown) {
+  trusted_vault_client_.SetIsEnrolled(
+      /*is_enrolled=*/true,
+      trusted_vault::TrustedVaultClient::Staleness::kUnknown);
+  PasskeyTrustedVaultOnDeviceEncryptionStateTracker tracker(
+      &sync_service_, &trusted_vault_client_, &pref_service_);
+  EXPECT_TRUE(trusted_vault_client_.CompleteAllPendingRequests());
+  EXPECT_EQ(trusted_vault_client_.is_enrolled_call_count(), 1);
+  EXPECT_TRUE(trusted_vault_client_.CompleteAllPendingRequests());
+  EXPECT_EQ(tracker.GetEncryptionState(),
+            OnDeviceEncryptionState::kOnDeviceEncryptionStateNotAvailable);
   EXPECT_EQ(
       pref_service_.GetInteger(
           prefs::kOnDeviceEncryptionPasskeyCachedSecurityDomainState),
       static_cast<int>(CachingSecurityDomainChecker::CachedState::kUnknown));
 
-  // `std::nullopt` is cached, so plain sync updates and restarts do not
-  // re-fetch.
+  // Subsequent sync updates reuse the cached result without re-querying.
   sync_service_.FireStateChanged();
-  PasskeyTrustedVaultOnDeviceEncryptionStateTracker second_tracker(
+  EXPECT_EQ(trusted_vault_client_.is_enrolled_call_count(), 1);
+}
+
+TEST_F(PasskeyTrustedVaultOnDeviceEncryptionStateTrackerTest,
+       UsesTrustedVaultClientWhenEnrollmentStatusStale) {
+  trusted_vault_client_.SetIsEnrolled(
+      /*is_enrolled=*/true,
+      trusted_vault::TrustedVaultClient::Staleness::kStale);
+  PasskeyTrustedVaultOnDeviceEncryptionStateTracker tracker(
       &sync_service_, &trusted_vault_client_, &pref_service_);
-  EXPECT_EQ(second_tracker.GetEncryptionState(),
+  EXPECT_TRUE(trusted_vault_client_.CompleteAllPendingRequests());
+  EXPECT_EQ(trusted_vault_client_.is_enrolled_call_count(), 1);
+  EXPECT_TRUE(trusted_vault_client_.CompleteAllPendingRequests());
+  EXPECT_EQ(tracker.GetEncryptionState(),
             OnDeviceEncryptionState::kOnDeviceEncryptionStateNotAvailable);
-  EXPECT_EQ(trusted_vault_client_.fetch_count(), 1);
+  EXPECT_EQ(
+      pref_service_.GetInteger(
+          prefs::kOnDeviceEncryptionPasskeyCachedSecurityDomainState),
+      static_cast<int>(CachingSecurityDomainChecker::CachedState::kUnknown));
+}
+
+TEST_F(PasskeyTrustedVaultOnDeviceEncryptionStateTrackerTest,
+       DoesNotQueryIsEnrolledWhenKeysAvailable) {
+  trusted_vault_client_.StoreKeys(sync_service_.GetAccountInfo().gaia,
+                                  GetTestKeys(), /*last_key_version=*/1,
+                                  /*trigger=*/std::nullopt);
+  PasskeyTrustedVaultOnDeviceEncryptionStateTracker tracker(
+      &sync_service_, &trusted_vault_client_, &pref_service_);
+  EXPECT_TRUE(trusted_vault_client_.CompleteAllPendingRequests());
+  EXPECT_EQ(tracker.GetEncryptionState(),
+            OnDeviceEncryptionState::kDeviceReady);
+  EXPECT_EQ(trusted_vault_client_.is_enrolled_call_count(), 0);
 }
 #endif
 

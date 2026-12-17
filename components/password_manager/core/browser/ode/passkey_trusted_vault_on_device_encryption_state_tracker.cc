@@ -43,6 +43,7 @@ PasskeyTrustedVaultOnDeviceEncryptionStateTracker::
         trusted_vault::TrustedVaultClient* passkey_trusted_vault_client,
         PrefService* pref_service)
     : security_domain_checker_(pref_service,
+                               passkey_trusted_vault_client,
                                CHECK_DEREF(sync_service).GetAccountInfo()) {
   Initialize(sync_service, passkey_trusted_vault_client);
 }
@@ -68,6 +69,7 @@ PasskeyTrustedVaultOnDeviceEncryptionStateTracker::
         CachingSecurityDomainChecker::CheckIsSecurityDomainEmptyCallback
             check_is_security_domain_empty)
     : security_domain_checker_(pref_service,
+                               passkey_trusted_vault_client,
                                CHECK_DEREF(sync_service).GetAccountInfo(),
                                std::move(check_is_security_domain_empty)) {
   Initialize(sync_service, passkey_trusted_vault_client);
@@ -164,7 +166,6 @@ void PasskeyTrustedVaultOnDeviceEncryptionStateTracker::ComputeState() {
   // subobject is destroyed.
   SetState(OnDeviceEncryptionState::kOnDeviceEncryptionStateNotAvailable);
   security_domain_checker_.FetchState(
-      passkey_trusted_vault_client(),
       base::BindOnce(&ToOnDeviceEncryptionState)
           .Then(base::BindOnce(
               &PasskeyTrustedVaultOnDeviceEncryptionStateTracker::SetState,
@@ -174,12 +175,6 @@ void PasskeyTrustedVaultOnDeviceEncryptionStateTracker::ComputeState() {
 syncer::SyncService*
 PasskeyTrustedVaultOnDeviceEncryptionStateTracker::sync_service() {
   return sync_service_observation_.GetSource();
-}
-
-trusted_vault::TrustedVaultClient*
-PasskeyTrustedVaultOnDeviceEncryptionStateTracker::
-    passkey_trusted_vault_client() {
-  return trusted_vault_client_observation_.GetSource();
 }
 
 }  // namespace password_manager

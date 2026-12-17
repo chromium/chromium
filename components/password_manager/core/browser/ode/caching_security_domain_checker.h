@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
@@ -28,12 +29,13 @@ namespace password_manager {
 // profile prefs for 24 hours per account. Used on Android and iOS: if
 // `TrustedVaultClient::FetchKeys()` returns no keys, falls back to the
 // platform security domain check (Android JNI `PasskeySecurityDomainChecker`,
-// or `kUnknown` elsewhere).
+// or `TrustedVaultClient::IsEnrolled()` elsewhere).
 //
-// On Android, `OnTrustedVaultKeysChanged()` only fires from Chrome UI flows, so
-// unlocking passkeys outside Chrome (for example, directly in GMSCore) can
-// leave `kNoKeysDomainNotEmpty` cached for up to 24 hours. This tradeoff keeps
-// GMSCore request volume low across Chrome restarts.
+// On Android and iOS, `OnTrustedVaultKeysChanged()` only fires from Chrome UI
+// flows, so unlocking passkeys outside Chrome (for example, directly in GMSCore
+// on Android or via the Credential Provider Extension on iOS) can leave
+// `kNoKeysDomainNotEmpty` cached for up to 24 hours. This tradeoff keeps
+// backend request volume low across Chrome restarts.
 class CachingSecurityDomainChecker {
  public:
   // Persisted in `prefs::kOnDeviceEncryptionPasskeyCachedSecurityDomainState`.
@@ -57,17 +59,16 @@ class CachingSecurityDomainChecker {
   // Registers prefs used to persist the cached security domain state.
   static void RegisterProfilePrefs(PrefRegistrySimple* registry);
 
-  // `pref_service` must be non-null and outlive this instance. Clears cached
-  // prefs if `initial_account_info` has no Gaia ID.
-  CachingSecurityDomainChecker(PrefService* pref_service,
-                               const CoreAccountInfo& initial_account_info);
-
-  // Test-only constructor that overrides the platform security domain check
-  // with `check_is_security_domain_empty` (must be non-null).
+  // `pref_service` and `trusted_vault_client` must be non-null and outlive this
+  // instance. Clears cached prefs if `initial_account_info` has no Gaia ID.
+  // `check_is_security_domain_empty` overrides the platform security domain
+  // check for testing when non-null.
   CachingSecurityDomainChecker(
       PrefService* pref_service,
+      trusted_vault::TrustedVaultClient* trusted_vault_client,
       const CoreAccountInfo& initial_account_info,
-      CheckIsSecurityDomainEmptyCallback check_is_security_domain_empty);
+      CheckIsSecurityDomainEmptyCallback check_is_security_domain_empty =
+          base::NullCallback());
 
   CachingSecurityDomainChecker(const CachingSecurityDomainChecker&) = delete;
   CachingSecurityDomainChecker& operator=(const CachingSecurityDomainChecker&) =
@@ -82,14 +83,12 @@ class CachingSecurityDomainChecker {
   // hours). The tracked account must have a non-empty Gaia ID.
   std::optional<CachedState> GetCachedState() const;
 
-  // Starts an async fetch via `trusted_vault_client` and invokes
-  // `on_fetched_callback` upon completion if no fetch is already in flight
-  // (only the call that starts the fetch invokes `on_fetched_callback`).
-  // `trusted_vault_client` must be non-null, and the tracked account must have
-  // a non-empty Gaia ID. Completed fetches (including `kUnknown`) are cached
-  // for 24 hours; canceled ones are not.
-  void FetchState(trusted_vault::TrustedVaultClient* trusted_vault_client,
-                  base::OnceCallback<void(CachedState)> on_fetched_callback);
+  // Starts an async fetch and invokes `on_fetched_callback` upon completion if
+  // no fetch is already in flight (only the call that starts the fetch invokes
+  // `on_fetched_callback`). The tracked account must have a non-empty Gaia ID.
+  // Completed fetches (including `kUnknown`) are cached for 24 hours; canceled
+  // ones are not.
+  void FetchState(base::OnceCallback<void(CachedState)> on_fetched_callback);
 
   // Clears persisted cache prefs and cancels any in-flight fetch.
   void ClearCache();
@@ -108,6 +107,7 @@ class CachingSecurityDomainChecker {
   void CacheState(CachedState state);
 
   const raw_ref<PrefService> pref_service_;
+  const raw_ref<trusted_vault::TrustedVaultClient> trusted_vault_client_;
   // Account for which state is currently being checked or cached.
   CoreAccountInfo current_account_info_;
   // Checks whether the security domain is empty; stored as a member so tests

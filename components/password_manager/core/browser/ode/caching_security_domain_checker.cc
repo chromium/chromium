@@ -43,19 +43,31 @@ CachingSecurityDomainChecker::CachedState ToCachedState(
              : CachingSecurityDomainChecker::CachedState::kNoKeysDomainNotEmpty;
 }
 
+#if !BUILDFLAG(IS_ANDROID)
+std::optional<bool> IsEnrolledToIsSecurityDomainEmpty(
+    bool is_enrolled,
+    trusted_vault::TrustedVaultClient::Staleness staleness) {
+  if (staleness != trusted_vault::TrustedVaultClient::Staleness::kFresh) {
+    return std::nullopt;
+  }
+  return !is_enrolled;
+}
+#endif
+
 void QueryIsSecurityDomainEmpty(
+    [[maybe_unused]] trusted_vault::TrustedVaultClient* trusted_vault_client,
     const CoreAccountInfo& account_info,
     base::OnceCallback<void(std::optional<bool>)> callback) {
 #if BUILDFLAG(IS_ANDROID)
-  // TODO(crbug.com/540854648): Refactor and consolidate the logic of tracking
-  // the passkey states (e.g., consider using `TrustedVaultClient` on all
-  // platforms: desktop, Android, and iOS).
+  // TODO(crbug.com/597660361): Remove the Android JNI fallback and
+  // `CheckIsSecurityDomainEmptyCallback` test override once
+  // `TrustedVaultClient::IsEnrolled()` is implemented on Android.
   Java_PasskeySecurityDomainChecker_getIsSecurityDomainEmpty(
       base::android::AttachCurrentThread(), account_info, std::move(callback));
 #else
-  // Complete with `std::nullopt` (`CachedState::kUnknown`) on non-Android
-  // platforms so the fetch finishes and caches for 24 hours.
-  std::move(callback).Run(std::nullopt);
+  trusted_vault_client->IsEnrolled(
+      account_info, base::BindOnce(&IsEnrolledToIsSecurityDomainEmpty)
+                        .Then(std::move(callback)));
 #endif
 }
 
@@ -75,21 +87,17 @@ void CachingSecurityDomainChecker::RegisterProfilePrefs(
 
 CachingSecurityDomainChecker::CachingSecurityDomainChecker(
     PrefService* pref_service,
-    const CoreAccountInfo& initial_account_info)
-    : CachingSecurityDomainChecker(
-          pref_service,
-          initial_account_info,
-          base::BindRepeating(&QueryIsSecurityDomainEmpty)) {}
-
-CachingSecurityDomainChecker::CachingSecurityDomainChecker(
-    PrefService* pref_service,
+    trusted_vault::TrustedVaultClient* trusted_vault_client,
     const CoreAccountInfo& initial_account_info,
     CheckIsSecurityDomainEmptyCallback check_is_security_domain_empty)
     : pref_service_(CHECK_DEREF(pref_service)),
+      trusted_vault_client_(CHECK_DEREF(trusted_vault_client)),
       current_account_info_(initial_account_info),
       check_is_security_domain_empty_(
-          std::move(check_is_security_domain_empty)) {
-  CHECK(check_is_security_domain_empty_);
+          check_is_security_domain_empty
+              ? std::move(check_is_security_domain_empty)
+              : base::BindRepeating(&QueryIsSecurityDomainEmpty,
+                                    base::Unretained(trusted_vault_client))) {
   if (current_account_info_.gaia.empty()) {
     // Clearing the cached preferences for signed-out accounts on startup.
     ClearCache();
@@ -111,17 +119,15 @@ void CachingSecurityDomainChecker::SetCurrentAccount(
 }
 
 void CachingSecurityDomainChecker::FetchState(
-    trusted_vault::TrustedVaultClient* trusted_vault_client,
     base::OnceCallback<void(CachedState)> on_fetched_callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  CHECK(trusted_vault_client);
   CHECK(!current_account_info_.gaia.empty());
   if (is_fetching_) {
     return;
   }
   ClearCache();
   is_fetching_ = true;
-  trusted_vault_client->FetchKeys(
+  trusted_vault_client_->FetchKeys(
       current_account_info_,
       base::BindOnce(&CachingSecurityDomainChecker::OnKeysFetched,
                      weak_ptr_factory_.GetWeakPtr(),

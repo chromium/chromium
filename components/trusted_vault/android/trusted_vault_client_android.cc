@@ -349,7 +349,7 @@ void TrustedVaultClientAndroid::IsEnrolled(
     base::OnceCallback<void(bool, Staleness)> cb) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   CHECK(cb);
-  // TODO(crbug.com/540854648): Implement for Android and migrate
+  // TODO(crbug.com/597660361): Implement for Android and migrate
   // `PasskeySecurityDomainChecker` to use `TrustedVaultClient`.
   NOTIMPLEMENTED();
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
