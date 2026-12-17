@@ -27,6 +27,7 @@
 #endif
 
 #if BUILDFLAG(IS_WIN)
+#include "base/feature_list.h"
 #include "base/win/windows_types.h"
 #endif
 
@@ -39,6 +40,7 @@ class SharedImageInterface;
 }  // namespace gpu
 
 namespace webrtc {
+class DesktopCaptureOptions;
 class DesktopCapturer;
 }  // namespace webrtc
 
@@ -48,6 +50,11 @@ media::VideoPixelFormat CONTENT_EXPORT
 FourCCToVideoPixelFormat(webrtc::FourCC fourcc);
 
 #if BUILDFLAG(IS_WIN)
+// Kill switch. When enabled, non-WGC single-screen captures on Windows end if
+// the display configuration changes after a screen is selected.
+// TODO(crbug.com/575156805): Remove after this has shipped to Stable.
+CONTENT_EXPORT BASE_DECLARE_FEATURE(kStopScreenCaptureOnDisplayChange);
+
 // Returns true if Windows Graphics Capture (WGC) is enabled for screen capture.
 bool CONTENT_EXPORT IsWgcEnabledForScreenCapture();
 #endif
@@ -91,6 +98,10 @@ class CONTENT_EXPORT DesktopCaptureDevice : public media::VideoCaptureDevice {
                            RequestRefreshFrameBeforeStart);
   FRIEND_TEST_ALL_PREFIXES(DesktopCaptureDeviceTest,
                            RequestRefreshFrameAfterStop);
+#if BUILDFLAG(IS_WIN)
+  FRIEND_TEST_ALL_PREFIXES(DesktopCaptureDeviceOptionsTest,
+                           StopOnDisplayChange);
+#endif
   friend class DesktopCaptureDeviceTest;
   friend class DesktopCaptureDeviceTextureTest;
   friend class DesktopCaptureDeviceThrottledTest;
@@ -99,6 +110,9 @@ class CONTENT_EXPORT DesktopCaptureDevice : public media::VideoCaptureDevice {
 
   using SharedImageInterfaceGetter =
       base::OnceCallback<scoped_refptr<gpu::SharedImageInterface>()>;
+
+  static webrtc::DesktopCaptureOptions CreateOptions(
+      DesktopMediaID::Type source_type);
 
   DesktopCaptureDevice(
       std::unique_ptr<webrtc::DesktopCapturer> desktop_capturer,

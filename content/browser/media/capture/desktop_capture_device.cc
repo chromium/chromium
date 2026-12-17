@@ -297,6 +297,9 @@ CreateSharedImageInterfaceOnUIThread() {
 }  // namespace
 
 #if BUILDFLAG(IS_WIN)
+BASE_FEATURE(kStopScreenCaptureOnDisplayChange,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 bool IsWgcEnabledForScreenCapture() {
   // Starting from WIN11 24H2 (build 26100), the Capture API returns empty
   // frame when the captured content is unchanged, helping to maintain
@@ -1428,17 +1431,9 @@ base::TimeTicks DesktopCaptureDevice::Core::NowTicks() const {
 }
 
 // static
-std::unique_ptr<media::VideoCaptureDevice> DesktopCaptureDevice::Create(
-    const DesktopMediaID& source,
-    Client* device_client) {
-  ScopedWebrtcDebugLogging enable_webrtc_logging(device_client);
-  CHECK(source.type == DesktopMediaID::TYPE_WINDOW ||
-        source.type == DesktopMediaID::TYPE_SCREEN);
-
-  VLOG(1) << __func__ << "(source=" << source.ToString() << ")";
+webrtc::DesktopCaptureOptions DesktopCaptureDevice::CreateOptions(
+    DesktopMediaID::Type source_type) {
   auto options = desktop_capture::CreateDesktopCaptureOptions();
-  std::unique_ptr<webrtc::DesktopCapturer> capturer;
-  std::unique_ptr<media::VideoCaptureDevice> result;
 
 #if BUILDFLAG(IS_WIN)
   options.set_allow_cropping_window_capturer(true);
@@ -1452,6 +1447,12 @@ std::unique_ptr<media::VideoCaptureDevice> DesktopCaptureDevice::Create(
   // set to true. GDI does not use this option.
   options.set_prefer_cursor_embedded(true);
 
+  if (source_type == DesktopMediaID::TYPE_SCREEN) {
+    // End single-screen captures if the display configuration changes.
+    options.set_stop_on_display_change(
+        base::FeatureList::IsEnabled(kStopScreenCaptureOnDisplayChange));
+  }
+
 #if defined(RTC_ENABLE_WIN_WGC)
   if (IsWgcEnabledForScreenCapture()) {
     options.set_allow_wgc_screen_capturer(true);
@@ -1462,14 +1463,14 @@ std::unique_ptr<media::VideoCaptureDevice> DesktopCaptureDevice::Create(
     // changed or not. DesktopFrame::updated_region() will be empty if nothing
     // has changed and contain one (damage) region corresponding to the complete
     // screen or window being captured if any change is detected.
-    if (source.type == DesktopMediaID::TYPE_SCREEN) {
+    if (source_type == DesktopMediaID::TYPE_SCREEN) {
       options.set_allow_wgc_zero_hertz(true);
     }
   }
   options.set_allow_wgc_window_capturer(true);
   options.set_allow_fallback_for_wgc_window_capturer(
       base::FeatureList::IsEnabled(features::kWebRtcWgcWindowCroppingFallback));
-  if (source.type == DesktopMediaID::TYPE_WINDOW) {
+  if (source_type == DesktopMediaID::TYPE_WINDOW) {
     options.set_allow_wgc_zero_hertz(true);
   }
   options.set_allow_wgc_using_texture(
@@ -1486,10 +1487,30 @@ std::unique_ptr<media::VideoCaptureDevice> DesktopCaptureDevice::Create(
     options.set_d3d_device_luid({luid.LowPart, luid.HighPart});
   }
 #endif
+#endif
 
+  return options;
+}
+
+// static
+std::unique_ptr<media::VideoCaptureDevice> DesktopCaptureDevice::Create(
+    const DesktopMediaID& source,
+    Client* device_client) {
+  ScopedWebrtcDebugLogging enable_webrtc_logging(device_client);
+  CHECK(source.type == DesktopMediaID::TYPE_WINDOW ||
+        source.type == DesktopMediaID::TYPE_SCREEN);
+
+  VLOG(1) << __func__ << "(source=" << source.ToString() << ")";
+  auto options = CreateOptions(source.type);
+  std::unique_ptr<webrtc::DesktopCapturer> capturer;
+  std::unique_ptr<media::VideoCaptureDevice> result;
+
+#if BUILDFLAG(IS_WIN)
   std::ostringstream string_stream;
   string_stream << "DesktopCaptureOptions: options={prefer_cursor_embedded: "
-                << options.prefer_cursor_embedded();
+                << options.prefer_cursor_embedded()
+                << ", stop_on_display_change: "
+                << options.stop_on_display_change();
 #if defined(RTC_ENABLE_WIN_WGC)
   string_stream << ", allow_wgc_screen_capturer: "
                 << options.allow_wgc_screen_capturer()

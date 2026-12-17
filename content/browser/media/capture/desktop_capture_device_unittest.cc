@@ -21,6 +21,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/synchronization/condition_variable.h"
@@ -35,6 +36,7 @@
 #include "base/time/tick_clock.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
+#include "content/browser/media/capture/desktop_capture_device_uma_types.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/desktop_capture.h"
 #include "content/public/test/browser_task_environment.h"
@@ -359,6 +361,12 @@ class DesktopCaptureDeviceTest : public testing::TestWithParam<bool> {
       std::unique_ptr<webrtc::DesktopCapturer> capturer) {
     capture_device_.reset(new DesktopCaptureDevice(
         std::move(capturer), DesktopMediaID::TYPE_SCREEN));
+  }
+
+  void SetMockTimeForTesting(
+      scoped_refptr<base::SingleThreadTaskRunner> task_runner,
+      const base::TickClock* tick_clock) {
+    capture_device_->SetMockTimeForTesting(std::move(task_runner), tick_clock);
   }
 
   void CopyFrame(media::VideoCaptureDevice::Client::Buffer& buffer,
@@ -1324,6 +1332,84 @@ TEST_P(DesktopCaptureDeviceTest, DropsFrameWhenBufferPoolIsFull) {
   capture_device_->StopAndDeAllocate();
 }
 
+// Verifies that a permanent error from the underlying capturer reports a single
+// error to the client, increments the permanent error counter, and stops
+// scheduling further captures.
+TEST_P(DesktopCaptureDeviceTest, PermanentError) {
+  class PermanentErrorCapturer : public webrtc::DesktopCapturer {
+   public:
+    explicit PermanentErrorCapturer(std::atomic<int>& capture_calls)
+        : capture_calls_(capture_calls) {}
+
+    void Start(Callback* callback) override { callback_ = callback; }
+
+    void CaptureFrame() override {
+      capture_calls_->fetch_add(1, std::memory_order_relaxed);
+      callback_->OnCaptureResult(
+          webrtc::DesktopCapturer::Result::ERROR_PERMANENT, nullptr);
+    }
+
+    bool GetSourceList(SourceList* screens) override { return false; }
+    bool SelectSource(SourceId id) override { return false; }
+
+   private:
+    raw_ptr<Callback> callback_ = nullptr;
+    raw_ref<std::atomic<int>> capture_calls_;
+  };
+
+  std::atomic<int> capture_calls{0};
+  CreateScreenCaptureDevice(
+      std::make_unique<PermanentErrorCapturer>(capture_calls));
+
+  base::WaitableEvent done_event(
+      base::WaitableEvent::ResetPolicy::AUTOMATIC,
+      base::WaitableEvent::InitialState::NOT_SIGNALED);
+  scoped_refptr<base::TestMockTimeTaskRunner> task_runner;
+  bool has_pending_task = true;
+
+  std::unique_ptr<media::MockVideoCaptureDeviceClient> client(
+      CreateMockVideoCaptureDeviceClient());
+  EXPECT_CALL(*client, OnStarted).WillOnce([this, &task_runner] {
+    task_runner = new base::TestMockTimeTaskRunner(
+        base::Time::Now(), base::TimeTicks::Now(),
+        base::TestMockTimeTaskRunner::Type::kStandalone);
+    SetMockTimeForTesting(task_runner, task_runner->GetMockTickClock());
+  });
+  EXPECT_CALL(*client,
+              OnError(media::VideoCaptureError::
+                          kDesktopCaptureDeviceWebrtcDesktopCapturerHasFailed,
+                      _, _))
+      .WillOnce([&task_runner, &has_pending_task, &done_event] {
+        base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE, base::BindLambdaForTesting(
+                           [&task_runner, &has_pending_task, &done_event] {
+                             has_pending_task = task_runner->HasPendingTask();
+                             task_runner->FastForwardBy(base::Seconds(1));
+                             done_event.Signal();
+                           }));
+      });
+  if (GetParam()) {
+    EXPECT_CALL(*client, DoOnIncomingCapturedBufferExt).Times(0);
+  } else {
+    EXPECT_CALL(*client, OnIncomingCapturedData).Times(0);
+  }
+
+  media::VideoCaptureParams capture_params;
+  capture_params.requested_format.frame_size.SetSize(kTestFrameWidth1,
+                                                     kTestFrameHeight1);
+  capture_params.requested_format.frame_rate = kFrameRate;
+  capture_params.requested_format.pixel_format = media::PIXEL_FORMAT_I420;
+  capture_device_->AllocateAndStart(capture_params, std::move(client));
+
+  EXPECT_TRUE(done_event.TimedWait(TestTimeouts::action_max_timeout()));
+  capture_device_->StopAndDeAllocate();
+
+  EXPECT_FALSE(has_pending_task);
+  EXPECT_EQ(capture_calls.load(std::memory_order_relaxed), 1);
+  histogram_tester_.ExpectBucketCount("WebRTC.DesktopCaptureCounters",
+                                      SCREEN_CAPTURER_PERMANENT_ERROR, 1);
+}
+
 class DesktopCaptureDeviceThrottledTest : public DesktopCaptureDeviceTest {
  public:
   // Capture frames at kFrameRate for a duration of total_capture_duration and
@@ -1877,6 +1963,18 @@ TEST_F(DesktopCaptureDeviceTextureTest,
   FlushCaptureThread();
 
   capture_device_->StopAndDeAllocate();
+}
+
+TEST(DesktopCaptureDeviceOptionsTest, StopOnDisplayChange) {
+  EXPECT_TRUE(DesktopCaptureDevice::CreateOptions(DesktopMediaID::TYPE_SCREEN)
+                  .stop_on_display_change());
+  EXPECT_FALSE(DesktopCaptureDevice::CreateOptions(DesktopMediaID::TYPE_WINDOW)
+                   .stop_on_display_change());
+
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kStopScreenCaptureOnDisplayChange);
+  EXPECT_FALSE(DesktopCaptureDevice::CreateOptions(DesktopMediaID::TYPE_SCREEN)
+                   .stop_on_display_change());
 }
 #endif  // BUILDFLAG(IS_WIN)
 
