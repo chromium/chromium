@@ -313,6 +313,20 @@ public class GlicHelperUnitTest {
     }
 
     @Test
+    public void testShowMicDisabledSnackbar_ActivityFinishing() {
+        when(mWindowAndroidMock.hasPermission(Manifest.permission.RECORD_AUDIO)).thenReturn(false);
+        SnackbarManageableActivity activity =
+                Robolectric.buildActivity(SnackbarManageableActivity.class).get();
+        activity.mSnackbarManager = mSnackbarManagerMock;
+        activity.finish();
+        when(mWindowAndroidMock.getActivity()).thenReturn(new WeakReference<>(activity));
+
+        GlicHelper.showMicDisabledSnackbar(mWindowAndroidMock);
+
+        verify(mSnackbarManagerMock, never()).showSnackbar(any());
+    }
+
+    @Test
     public void testShowMicDisabledSnackbar_Success() {
         // Arrange.
         SnackbarManageableActivity activity =
@@ -521,6 +535,38 @@ public class GlicHelperUnitTest {
         GlicHelper.showCameraPermissionDialog(mWindowAndroidMock, results::add);
 
         assertEquals(List.of(CameraDialogResult.DISMISSED), results);
+        assertNull(modalDialogManager.getCurrentDialogForTest());
+    }
+
+    @Test
+    public void testShowMicPermissionDialog_ActivityFinishing() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        activity.finish();
+        when(mWindowAndroidMock.getActivity()).thenReturn(new WeakReference<>(activity));
+        ModalDialogManager modalDialogManager =
+                new ModalDialogManager(mPresenterMock, ModalDialogType.APP);
+        when(mWindowAndroidMock.getModalDialogManager()).thenReturn(modalDialogManager);
+        List<Boolean> results = new ArrayList<>();
+
+        GlicHelper.showMicPermissionDialog(mWindowAndroidMock, results::add);
+
+        assertEquals(List.of(false), results);
+        assertNull(modalDialogManager.getCurrentDialogForTest());
+    }
+
+    @Test
+    public void testShowMicPermissionDialog_ActivityAlreadyDestroyed() {
+        ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class).setup();
+        controller.pause().stop().destroy();
+        when(mWindowAndroidMock.getActivity()).thenReturn(new WeakReference<>(controller.get()));
+        ModalDialogManager modalDialogManager =
+                new ModalDialogManager(mPresenterMock, ModalDialogType.APP);
+        when(mWindowAndroidMock.getModalDialogManager()).thenReturn(modalDialogManager);
+        List<Boolean> results = new ArrayList<>();
+
+        GlicHelper.showMicPermissionDialog(mWindowAndroidMock, results::add);
+
+        assertEquals(List.of(false), results);
         assertNull(modalDialogManager.getCurrentDialogForTest());
     }
 

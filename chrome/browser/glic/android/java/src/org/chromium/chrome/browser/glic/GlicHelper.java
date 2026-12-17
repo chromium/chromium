@@ -82,7 +82,7 @@ public class GlicHelper {
         if (windowAndroid.hasPermission(Manifest.permission.RECORD_AUDIO)) {
             return;
         }
-        Activity activity = windowAndroid.getActivity().get();
+        Activity activity = getLiveActivity(windowAndroid);
         SnackbarManager snackbarManager = getSnackbarManager(activity);
         if (activity == null || snackbarManager == null) {
             return;
@@ -119,12 +119,9 @@ public class GlicHelper {
      */
     @CalledByNative
     static void showCameraDisabledSnackbar(WindowAndroid windowAndroid, boolean openGlicSettings) {
-        Activity activity = windowAndroid.getActivity().get();
+        Activity activity = getLiveActivity(windowAndroid);
         SnackbarManager snackbarManager = getSnackbarManager(activity);
-        if (activity == null
-                || activity.isFinishing()
-                || activity.isDestroyed()
-                || snackbarManager == null) {
+        if (activity == null || snackbarManager == null) {
             return;
         }
 
@@ -173,7 +170,7 @@ public class GlicHelper {
     static void showMicPermissionDialog(
             WindowAndroid windowAndroid,
             @JniType("base::OnceCallback<void(bool)>&&") Callback<Boolean> callback) {
-        Activity activity = windowAndroid.getActivity().get();
+        Activity activity = getLiveActivity(windowAndroid);
         ModalDialogManager modalDialogManager = windowAndroid.getModalDialogManager();
         if (activity == null || modalDialogManager == null) {
             callback.onResult(false);
@@ -198,12 +195,9 @@ public class GlicHelper {
     static void showCameraPermissionDialog(
             WindowAndroid windowAndroid,
             @JniType("base::OnceCallback<void(int32_t)>&&") Callback<Integer> callback) {
-        Activity activity = windowAndroid.getActivity().get();
+        Activity activity = getLiveActivity(windowAndroid);
         ModalDialogManager modalDialogManager = windowAndroid.getModalDialogManager();
-        if (activity == null
-                || activity.isFinishing()
-                || activity.isDestroyed()
-                || modalDialogManager == null) {
+        if (activity == null || modalDialogManager == null) {
             callback.onResult(CameraDialogResult.DISMISSED);
             return;
         }
@@ -256,8 +250,8 @@ public class GlicHelper {
             callback.onResult(true);
             return;
         }
-        Activity activity = windowAndroid.getActivity().get();
-        if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
+        Activity activity = getLiveActivity(windowAndroid);
+        if (activity == null) {
             callback.onResult(false);
             return;
         }
@@ -338,6 +332,13 @@ public class GlicHelper {
         SnackbarManager snackbarManager = getSnackbarManager(activity);
         if (snackbarManager == null) return;
         showUnpinnedSnackbar(snackbarManager, activity, profile);
+    }
+
+    /** Returns the activity of {@code windowAndroid}, or null if it is gone or shutting down. */
+    private static @Nullable Activity getLiveActivity(WindowAndroid windowAndroid) {
+        Activity activity = windowAndroid.getActivity().get();
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return null;
+        return activity;
     }
 
     /** Returns the {@link SnackbarManager} of {@code activity}, or null if it doesn't have one. */
@@ -429,11 +430,8 @@ public class GlicHelper {
         if (windowAndroid == null || windowAndroid.getActivity() == null) {
             return false;
         }
-        Activity activity = windowAndroid.getActivity().get();
-        if (activity == null
-                || activity.isInPictureInPictureMode()
-                || activity.isFinishing()
-                || activity.isDestroyed()) {
+        Activity activity = getLiveActivity(windowAndroid);
+        if (activity == null || activity.isInPictureInPictureMode()) {
             return false;
         }
         @ActivityState int state = windowAndroid.getActivityState();
