@@ -1,0 +1,53 @@
+Tests XHR replaying. Bug 95187
+
+
+Running test: testGetStaticAsync
+Dumping request:
+    url: http://user:password@127.0.0.1:8000/inspector-protocol/network/resources/empty.html
+    requestMethod: GET
+    test request header value: headerValueA
+
+Running test: testGetStaticSync
+Dumping request:
+    url: http://user:password@127.0.0.1:8000/inspector-protocol/network/resources/empty.html
+    requestMethod: GET
+    test request header value: headerValueB
+
+Running test: testGetCachedAsync
+Dumping request:
+    url: http://user:password@127.0.0.1:8000/inspector-protocol/network/resources/random-cached.php
+    requestMethod: GET
+    test request header value: headerValueC
+
+Running test: testGetCachedSync
+Dumping request:
+    url: http://user:password@127.0.0.1:8000/inspector-protocol/network/resources/random-cached.php
+    requestMethod: GET
+    test request header value: headerValueD
+
+Running test: testGetRandomAsync
+Dumping request:
+    url: http://user:password@127.0.0.1:8000/inspector-protocol/network/resources/random.php
+    requestMethod: GET
+    test request header value: headerValueE
+
+Running test: testGetRandomSync
+Dumping request:
+    url: http://user:password@127.0.0.1:8000/inspector-protocol/network/resources/random.php
+    requestMethod: GET
+    test request header value: headerValueF
+
+Running test: testPostAsync
+Dumping request:
+    url: http://user:password@127.0.0.1:8000/inspector-protocol/network/resources/random.php
+    requestFormData: payload
+    requestMethod: POST
+    test request header value: headerValueG
+
+Running test: testPostSync
+Dumping request:
+    url: http://user:password@127.0.0.1:8000/inspector-protocol/network/resources/random.php
+    requestFormData: payload
+    requestMethod: POST
+    test request header value: headerValueH
+
