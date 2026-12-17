@@ -28,7 +28,6 @@ import org.chromium.base.test.util.Manual;
 import org.chromium.chrome.browser.offlinepages.evaluation.OfflinePageEvaluationBridge;
 import org.chromium.chrome.browser.offlinepages.evaluation.OfflinePageEvaluationBridge.OfflinePageEvaluationObserver;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
@@ -229,7 +228,7 @@ public class OfflinePageSavePageLaterEvaluationTest {
                 () -> {
                     // TODO (https://crbug.com/40516851):  Add incognito mode tests to check that
                     // OfflinePageEvaluationBridge is null for incognito.
-                    Profile profile = ProfileManager.getLastUsedRegularProfile();
+                    Profile profile = mActivityTestRule.getProfile(/* incognito= */ false);
                     mBridge = new OfflinePageEvaluationBridge(profile, useTestingScheduler);
                     if (mBridge == null) {
                         Assert.fail("OfflinePageEvaluationBridge initialization failed!");
