@@ -5,6 +5,8 @@
 #ifndef CHROME_BROWSER_GLIC_WIDGET_GLIC_VIEW_H_
 #define CHROME_BROWSER_GLIC_WIDGET_GLIC_VIEW_H_
 
+#include <optional>
+
 #include "base/functional/callback.h"
 #include "build/build_config.h"
 #include "chrome/browser/glic/widget/glic_loading_placeholder_controller.h"
@@ -45,6 +47,16 @@ class GlicView : public views::WebView,
     zoom_changed_callback_ = std::move(callback);
   }
 
+  using AutoResizeCallback = base::RepeatingCallback<void(const gfx::Size&)>;
+  void SetAutoResizeCallback(AutoResizeCallback callback) {
+    auto_resize_callback_ = std::move(callback);
+    last_auto_resize_size_.reset();
+  }
+
+  void EnableAutoResize(const gfx::Size& min_size, const gfx::Size& max_size);
+  void DisableAutoResize();
+  bool auto_resize_enabled() const { return auto_resize_enabled_; }
+
   // content::WebContentsDelegate and
   // pwc::PrivilegedWebContents::EmbedderDelegate:
   bool HandleKeyboardEvent(content::WebContents* source,
@@ -66,6 +78,8 @@ class GlicView : public views::WebView,
   void DraggableRegionsChanged(
       const std::vector<blink::mojom::DraggableRegionPtr>& regions,
       content::WebContents* contents) override;
+  void ResizeDueToAutoResize(content::WebContents* source,
+                             const gfx::Size& new_size) override;
   bool HandleWindowCreation(content::RenderFrameHost* opener,
                             const GURL& target_url,
                             ui::mojom::WindowOpenDisposition disposition,
@@ -112,6 +126,10 @@ class GlicView : public views::WebView,
  private:
   // Informs web_contents() of this view's contents size.
   void UpdateWebContentsSize();
+  bool IsAutoResizeActiveForWebContents() const;
+  void ApplyAutoResizeToRenderWidgetHostView();
+  void DisableAutoResizeOnRenderWidgetHostView(
+      content::WebContents* target_web_contents);
 
   base::WeakPtr<ui::AcceleratorTarget> accelerator_delegate_;
   gfx::RoundedCornersF background_radii_;
@@ -121,6 +139,11 @@ class GlicView : public views::WebView,
   SkRegion draggable_region_;
 
   ZoomCallback zoom_changed_callback_;
+  bool auto_resize_enabled_ = false;
+  gfx::Size auto_resize_min_size_;
+  gfx::Size auto_resize_max_size_;
+  std::optional<gfx::Size> last_auto_resize_size_;
+  AutoResizeCallback auto_resize_callback_;
 #if BUILDFLAG(ENABLE_PRINTING) && !BUILDFLAG(IS_ANDROID)
   // Mirrors `views::UnhandledKeyboardEventHandler::ignore_next_char_event_`:
   // consuming `kRawKeyDown`/`kKeyDown` in `HandleKeyboardEvent()` bypasses

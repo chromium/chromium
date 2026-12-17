@@ -68,6 +68,7 @@ GlicView::GlicView(Profile* profile,
 
 GlicView::~GlicView() {
   loading_placeholder_controller_.ResetCapturer();
+  DisableAutoResize();
   if (SetWebContentsDelegate(web_contents(), /*delegate=*/nullptr,
                              /*expected_delegate=*/this)) {
     RestoreProfileColorProviderSource(web_contents());
@@ -156,21 +157,58 @@ void GlicView::ContentsZoomChange(bool zoom_in) {
   }
 }
 
+void GlicView::EnableAutoResize(const gfx::Size& min_size,
+                                const gfx::Size& max_size) {
+  gfx::Size clamped_min_size(std::max(1, min_size.width()),
+                             std::max(1, min_size.height()));
+  gfx::Size clamped_max_size(
+      std::max(clamped_min_size.width(), max_size.width()),
+      std::max(clamped_min_size.height(), max_size.height()));
+  if (auto_resize_enabled_ && auto_resize_min_size_ == clamped_min_size &&
+      auto_resize_max_size_ == clamped_max_size) {
+    return;
+  }
+  auto_resize_enabled_ = true;
+  auto_resize_min_size_ = clamped_min_size;
+  auto_resize_max_size_ = clamped_max_size;
+  last_auto_resize_size_.reset();
+  ApplyAutoResizeToRenderWidgetHostView();
+}
+
+void GlicView::DisableAutoResize() {
+  if (!auto_resize_enabled_) {
+    return;
+  }
+  auto_resize_enabled_ = false;
+  last_auto_resize_size_.reset();
+  DisableAutoResizeOnRenderWidgetHostView(web_contents());
+}
+
 void GlicView::SetWebContents(content::WebContents* new_web_contents) {
   loading_placeholder_controller_.ResetCapturer();
   content::WebContents* old_web_contents = web_contents();
+  if (old_web_contents != new_web_contents &&
+      IsAutoResizeActiveForWebContents()) {
+    DisableAutoResizeOnRenderWidgetHostView(old_web_contents);
+    last_auto_resize_size_.reset();
+  }
   // Clear the delegate on the old WebContents if this view is currently the
   // delegate. Passing `/*expected_delegate=*/this` avoids clearing the delegate
   // if another view has already taken over (e.g. during transitions between
   // panel and floaty).
   const bool detached_old = SetWebContentsDelegate(
       old_web_contents, /*delegate=*/nullptr, /*expected_delegate=*/this);
+  // Attach this view as the delegate for the new WebContents and disable
+  // auto-resize before `views::WebView::SetWebContents()` attaches the native
+  // view (which can trigger `OnBoundsChanged()` -> `rwhv->SetSize()`).
+  SetWebContentsDelegate(new_web_contents, /*delegate=*/this);
+  if (!auto_resize_enabled_) {
+    DisableAutoResizeOnRenderWidgetHostView(new_web_contents);
+  }
   views::WebView::SetWebContents(new_web_contents);
   if (detached_old && old_web_contents != new_web_contents) {
     RestoreProfileColorProviderSource(old_web_contents);
   }
-  // Attach this view as the delegate for the new WebContents.
-  SetWebContentsDelegate(new_web_contents, /*delegate=*/this);
 
   UpdateWebContentsSize();
   loading_placeholder_controller_.OnWebContentsAttached(new_web_contents);
@@ -195,6 +233,9 @@ void GlicView::RenderFrameCreated(content::RenderFrameHost* render_frame_host) {
   loading_placeholder_controller_.SyncFocusAccessibilityState();
   if (web_contents() &&
       render_frame_host == web_contents()->GetPrimaryMainFrame()) {
+    if (!auto_resize_enabled_) {
+      DisableAutoResizeOnRenderWidgetHostView(web_contents());
+    }
     UpdateWebContentsSize();
   }
 }
@@ -204,6 +245,9 @@ void GlicView::RenderFrameHostChanged(content::RenderFrameHost* old_host,
   views::WebView::RenderFrameHostChanged(old_host, new_host);
   loading_placeholder_controller_.SyncFocusAccessibilityState();
   if (web_contents() && new_host == web_contents()->GetPrimaryMainFrame()) {
+    if (!auto_resize_enabled_) {
+      DisableAutoResizeOnRenderWidgetHostView(web_contents());
+    }
     UpdateWebContentsSize();
   }
 }
@@ -211,10 +255,16 @@ void GlicView::RenderFrameHostChanged(content::RenderFrameHost* old_host,
 void GlicView::OnBoundsChanged(const gfx::Rect& previous_bounds) {
   views::WebView::OnBoundsChanged(previous_bounds);
   loading_placeholder_controller_.UpdateBounds();
-  UpdateWebContentsSize();
+  if (!IsAutoResizeActiveForWebContents()) {
+    UpdateWebContentsSize();
+  }
 }
 
 void GlicView::UpdateWebContentsSize() {
+  if (IsAutoResizeActiveForWebContents()) {
+    ApplyAutoResizeToRenderWidgetHostView();
+    return;
+  }
   const gfx::Size contents_size = GetContentsBounds().size();
   if (!web_contents() || contents_size.IsEmpty()) {
     return;
@@ -225,10 +275,62 @@ void GlicView::UpdateWebContentsSize() {
   InvalidateLayout();
 }
 
+bool GlicView::IsAutoResizeActiveForWebContents() const {
+  return auto_resize_enabled_ && web_contents() &&
+         pwc::PrivilegedWebContents::FromWebContents(web_contents()) != nullptr;
+}
+
+void GlicView::ApplyAutoResizeToRenderWidgetHostView() {
+  if (!IsAutoResizeActiveForWebContents() ||
+      web_contents()->IsBeingDestroyed()) {
+    return;
+  }
+  auto* pwc = pwc::PrivilegedWebContents::FromWebContents(web_contents());
+  if (!pwc || pwc->embedder_delegate() != this) {
+    return;
+  }
+  if (auto* rwhv = web_contents()->GetRenderWidgetHostView()) {
+    rwhv->EnableAutoResize(auto_resize_min_size_, auto_resize_max_size_);
+  }
+}
+
+void GlicView::DisableAutoResizeOnRenderWidgetHostView(
+    content::WebContents* target_web_contents) {
+  if (!target_web_contents || target_web_contents->IsBeingDestroyed()) {
+    return;
+  }
+  if (auto* pwc =
+          pwc::PrivilegedWebContents::FromWebContents(target_web_contents);
+      pwc && pwc->embedder_delegate() == this) {
+    if (auto* rwhv = target_web_contents->GetRenderWidgetHostView()) {
+      rwhv->DisableAutoResize(GetContentsBounds().size());
+    }
+  }
+}
+
 void GlicView::DraggableRegionsChanged(
     const std::vector<blink::mojom::DraggableRegionPtr>& regions,
     content::WebContents* contents) {
   draggable_region_ = gfx::DraggableRegionsToSkRegion(regions);
+}
+
+void GlicView::ResizeDueToAutoResize(content::WebContents* source,
+                                     const gfx::Size& new_size) {
+  if (!auto_resize_callback_ || source != web_contents() ||
+      !IsAutoResizeActiveForWebContents() || new_size.IsEmpty()) {
+    return;
+  }
+
+  gfx::Size clamped_size = new_size;
+  clamped_size.SetToMax(auto_resize_min_size_);
+  clamped_size.SetToMin(auto_resize_max_size_);
+
+  if (last_auto_resize_size_ == clamped_size) {
+    return;
+  }
+
+  last_auto_resize_size_ = clamped_size;
+  auto_resize_callback_.Run(clamped_size);
 }
 
 bool GlicView::HandleWindowCreation(
