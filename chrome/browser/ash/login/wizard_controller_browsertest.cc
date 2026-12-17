@@ -95,6 +95,7 @@
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/ui/ash/login/login_display_host.h"
 #include "chrome/browser/ui/ash/login/webui_login_view.h"
+#include "chrome/browser/ui/webui/ash/login/add_child_screen_handler.h"
 #include "chrome/browser/ui/webui/ash/login/app_launch_splash_screen_handler.h"
 #include "chrome/browser/ui/webui/ash/login/consolidated_consent_screen_handler.h"
 #include "chrome/browser/ui/webui/ash/login/display_size_screen_handler.h"
@@ -656,9 +657,8 @@ class WizardControllerFlowTest : public WizardControllerTest {
             g_browser_process->GetFeatures()->application_locale_storage(),
             g_browser_process->metrics_service(),
             mock_consolidated_consent_screen_view_.get()->AsWeakPtr(),
-            base::BindRepeating(
-                &WizardController::OnConsolidatedConsentScreenExit,
-                base::Unretained(wizard_controller))));
+            wizard_controller->GetScreen<ConsolidatedConsentScreen>()
+                ->get_exit_callback_for_testing()));
 
     // Switch to the initial screen.
     EXPECT_EQ(nullptr, wizard_controller->current_screen());

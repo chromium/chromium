@@ -16,27 +16,20 @@
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/scoped_observation.h"
-#include "chrome/browser/ash/login/choobe_flow_controller.h"
 #include "chrome/browser/ash/login/demo_mode/demo_session.h"
 #include "chrome/browser/ash/login/enrollment/auto_enrollment_check_screen.h"
 #include "chrome/browser/ash/login/fjord_oobe/proto/fjord_oobe_state.pb.h"
 #include "chrome/browser/ash/login/oobe_screen.h"
 #include "chrome/browser/ash/login/quickstart_controller.h"
 #include "chrome/browser/ash/login/screen_manager.h"
-#include "chrome/browser/ash/login/screens/add_child_screen.h"
 #include "chrome/browser/ash/login/screens/ai_intro_screen.h"
 #include "chrome/browser/ash/login/screens/categories_selection_screen.h"
 #include "chrome/browser/ash/login/screens/choobe_screen.h"
-#include "chrome/browser/ash/login/screens/consolidated_consent_screen.h"
-#include "chrome/browser/ash/login/screens/consumer_update_screen.h"
 #include "chrome/browser/ash/login/screens/demo_preferences_screen.h"
 #include "chrome/browser/ash/login/screens/demo_setup_screen.h"
 #include "chrome/browser/ash/login/screens/display_size_screen.h"
-#include "chrome/browser/ash/login/screens/enable_adb_sideloading_screen.h"
-#include "chrome/browser/ash/login/screens/enable_debugging_screen.h"
 #include "chrome/browser/ash/login/screens/family_link_notice_screen.h"
 #include "chrome/browser/ash/login/screens/fjord_image_selection_screen.h"
-#include "chrome/browser/ash/login/screens/gaia_info_screen.h"
 #include "chrome/browser/ash/login/screens/gemini_intro_screen.h"
 #include "chrome/browser/ash/login/screens/gesture_navigation_screen.h"
 #include "chrome/browser/ash/login/screens/guest_tos_screen.h"
@@ -45,10 +38,6 @@
 #include "chrome/browser/ash/login/screens/locale_switch_screen.h"
 #include "chrome/browser/ash/login/screens/marketing_opt_in_screen.h"
 #include "chrome/browser/ash/login/screens/multidevice_setup_screen.h"
-#include "chrome/browser/ash/login/screens/offline_login_screen.h"
-#include "chrome/browser/ash/login/screens/online_authentication_screen.h"
-#include "chrome/browser/ash/login/screens/os_install_screen.h"
-#include "chrome/browser/ash/login/screens/os_trial_screen.h"
 #include "chrome/browser/ash/login/screens/osauth/apply_online_password_screen.h"
 #include "chrome/browser/ash/login/screens/osauth/cryptohome_recovery_setup_screen.h"
 #include "chrome/browser/ash/login/screens/osauth/enter_old_password_screen.h"
@@ -60,14 +49,11 @@
 #include "chrome/browser/ash/login/screens/osauth/recovery_eligibility_screen.h"
 #include "chrome/browser/ash/login/screens/osauth/remove_local_auth_factors_screen.h"
 #include "chrome/browser/ash/login/screens/packaged_license_screen.h"
-#include "chrome/browser/ash/login/screens/parental_handoff_screen.h"
 #include "chrome/browser/ash/login/screens/perks_discovery_screen.h"
 #include "chrome/browser/ash/login/screens/personalized_recommend_apps_screen.h"
 #include "chrome/browser/ash/login/screens/pin_setup_screen.h"
 #include "chrome/browser/ash/login/screens/quick_start_screen.h"
 #include "chrome/browser/ash/login/screens/recommend_apps_screen.h"
-#include "chrome/browser/ash/login/screens/remote_activity_notification_screen.h"
-#include "chrome/browser/ash/login/screens/saml_confirm_password_screen.h"
 #include "chrome/browser/ash/login/screens/signin_fatal_error_screen.h"
 #include "chrome/browser/ash/login/screens/smart_privacy_protection_screen.h"
 #include "chrome/browser/ash/login/screens/split_modifier_keyboard_info_screen.h"
@@ -75,14 +61,9 @@
 #include "chrome/browser/ash/login/screens/theme_selection_screen.h"
 #include "chrome/browser/ash/login/screens/touchpad_scroll_screen.h"
 #include "chrome/browser/ash/login/screens/update_screen.h"
-#include "chrome/browser/ash/login/screens/user_allowlist_check_screen.h"
-#include "chrome/browser/ash/login/screens/user_creation_screen.h"
 #include "chrome/browser/ash/login/screens/welcome_screen.h"
 #include "chrome/browser/ash/policy/enrollment/enrollment_config.h"
-#include "chrome/browser/ui/webui/ash/login/online_authentication_screen_handler.h"
 #include "chrome/browser/ui/webui/ash/login/oobe_ui.h"
-#include "chrome/browser/ui/webui/ash/login/user_allowlist_check_screen_handler.h"
-#include "components/account_id/account_id.h"
 
 class ApplicationLocaleStorage;
 class PrefService;
@@ -110,6 +91,7 @@ class TimeZoneResolverManager;
 }  // namespace system
 
 class BaseScreen;
+class ChoobeFlowController;
 class DemoSetupController;
 class ErrorScreen;
 class FjordImageDownloader;
@@ -466,11 +448,6 @@ class WizardController : public OobeUI::Observer {
   void OnEnableDebuggingScreenExit();
   void OnDemoPreferencesScreenExit(DemoPreferencesScreen::Result result);
   void OnDemoSetupScreenExit(DemoSetupScreen::Result result);
-  void OnUserCreationScreenExit(UserCreationScreen::Result result);
-  // Start of online authentication sub-group
-  void OnSamlConfirmPasswordScreenExit(
-      SamlConfirmPasswordScreen::Result result);
-  // End of online authentication sub-group
   void OnLocaleSwitchScreenExit(LocaleSwitchScreen::Result result);
   void OnRecoveryEligibilityScreenExit(
       RecoveryEligibilityScreen::Result result);
@@ -513,16 +490,9 @@ class WizardController : public OobeUI::Observer {
   void OnOobeFlowFinished();
   void OnPackagedLicenseScreenExit(PackagedLicenseScreen::Result result);
   void OnFamilyLinkNoticeScreenExit(FamilyLinkNoticeScreen::Result result);
-  void OnOnlineAuthenticationScreenExit(OnlineAuthenticationScreen::Result);
-  void OnUserAllowlistCheckScreenExit(UserAllowlistCheckScreen::Result);
   void OnSignInFatalErrorScreenExit();
   void OnEduCoexistenceLoginScreenExit(EduCoexistenceLoginScreenResult result);
-  void OnParentalHandoffScreenExit(ParentalHandoffScreen::Result result);
-  void OnOfflineLoginScreenExit(OfflineLoginScreen::Result result);
   void OnOsInstallScreenExit();
-  void OnOsTrialScreenExit(OsTrialScreen::Result result);
-  void OnConsolidatedConsentScreenExit(
-      ConsolidatedConsentScreen::Result result);
   void OnGuestTosScreenExit(GuestTosScreen::Result result);
   void OnHWDataCollectionScreenExit(HWDataCollectionScreen::Result result);
   void OnSmartPrivacyProtectionScreenExit(
@@ -531,9 +501,6 @@ class WizardController : public OobeUI::Observer {
   void OnChoobeScreenExit(ChoobeScreen::Result result);
   void OnTouchpadScreenExit(TouchpadScrollScreen::Result result);
   void OnDisplaySizeScreenExit(DisplaySizeScreen::Result result);
-  void OnGaiaInfoScreenExit(GaiaInfoScreen::Result result);
-  void OnAddChildScreenExit(AddChildScreen::Result result);
-  void OnConsumerUpdateScreenExit(ConsumerUpdateScreen::Result result);
   void OnLocalPasswordSetupScreenExit(LocalPasswordSetupScreen::Result result);
   void OnApplyOnlinePasswordScreenExit(
       ApplyOnlinePasswordScreen::Result result);
