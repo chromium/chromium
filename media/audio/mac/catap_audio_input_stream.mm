@@ -154,12 +154,6 @@ const char kHistogramFramesMismatchName[] = "FramesMismatch";
 // specific output device it's played on or the device ID set.
 BASE_FEATURE(kMacCatapCaptureAllDevices, base::FEATURE_DISABLED_BY_DEFAULT);
 
-// If this feature is enabled, mono capture is forced for mono devices. This
-// will be upmixed to stereo in CatapAudioInputStreamSource if the output is
-// configured to be sterero.
-BASE_FEATURE(kMacCatapForceMonoCaptureOfMonoDevices,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 // Returns true if the default device should use internal resampling.
 // On macOS 14, CATap does not handle sample rate mismatches, making internal
 // resampling necessary. This issue is resolved in macOS 15+.
@@ -1591,7 +1585,6 @@ AudioInputStream::OpenOutcome CatapAudioInputStream::Open() {
     // but this mechanism can fail. Forcing a direct mono capture for these
     // mono sources serves as a workaround.
     force_mono_capture =
-        base::FeatureList::IsEnabled(kMacCatapForceMonoCaptureOfMonoDevices) &&
         GetVirtualFormatChannels(default_device_ids->id) == 1;
   }
   CatapAudioInputStreamSource::Config config(
