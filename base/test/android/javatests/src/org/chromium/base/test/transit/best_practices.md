@@ -194,7 +194,8 @@ Use `inNewTask().arriveAt(...)` instead of polling
   (and Public Transit test rules) automatically keep `getActivity()` synced
   when their `Activity` is recreated through Public Transit.
 * **Display moves**: add `Outcome#inDisplay(displayId)`. If the move recreates
-  the `Activity`, combine it with `inRecreatedActivity()`.
+  the `Activity`, combine it with `inRecreatedActivity()`. When the `Station`
+  stays, wait for `station.onDisplay(displayId)` instead.
 
 Keep the number of concurrent windows a test leaves open as low as the scenario
 allows.

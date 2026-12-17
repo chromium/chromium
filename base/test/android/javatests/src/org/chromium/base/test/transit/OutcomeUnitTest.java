@@ -235,4 +235,26 @@ public class OutcomeUnitTest {
                     var _ = outcome.inDisplay(Display.DEFAULT_DISPLAY);
                 });
     }
+
+    @Test
+    public void testStationOnDisplay_matchesDefaultDisplay() throws Throwable {
+        TestStation station = hopOn();
+
+        mTransitRule.runTransition(
+                () -> station.noopTo().waitFor(station.onDisplay(Display.DEFAULT_DISPLAY)));
+
+        assertEquals(Phase.ACTIVE, station.getPhase());
+    }
+
+    @Test
+    public void testStationOnDisplay_mismatchedDisplay_failsWithDisplayIds() throws Throwable {
+        TestStation station = hopOn();
+
+        TravelException error =
+                mTransitRule.runTransitionExpectingThrow(
+                        TravelException.class,
+                        () -> station.noopTo().withTimeout(100).waitFor(station.onDisplay(42)));
+
+        assertThat(error.getMessage(), containsString("Expected displayId=42; Actual=0"));
+    }
 }

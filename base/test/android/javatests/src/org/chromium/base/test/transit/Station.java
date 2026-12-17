@@ -251,6 +251,16 @@ public abstract class Station<HostActivityT extends Activity> extends Conditiona
     }
 
     /**
+     * Creates a Condition fulfilled when this Station's Activity is on the display with
+     * |displayId|.
+     */
+    @CheckReturnValue
+    public Condition onDisplay(int displayId) {
+        assert mActivityElement != null : "onDisplay() requires a Station with an Activity";
+        return mActivityElement.onDisplay(displayId);
+    }
+
+    /**
      * Brings the task of the associated Activity to front and waits until it has focus and is on
      * top of overlapping application windows.
      */
