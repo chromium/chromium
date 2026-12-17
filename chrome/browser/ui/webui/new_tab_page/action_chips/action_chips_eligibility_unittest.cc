@@ -14,8 +14,13 @@
 #include "chrome/browser/ui/webui/new_tab_page/composebox/variations/composebox_fieldtrial.h"
 #include "chrome/test/base/scoped_browser_locale.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/omnibox/browser/fake_autocomplete_provider_client.h"
 #include "components/omnibox/browser/mock_aim_eligibility_service.h"
+#include "components/omnibox/common/omnibox_features.h"
 #include "components/search/ntp_features.h"
+#include "components/search_engines/template_url.h"
+#include "components/search_engines/template_url_data.h"
+#include "components/search_engines/template_url_service.h"
 #include "content/public/test/browser_task_environment.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -54,6 +59,15 @@ class ActionChipsEligibilityTest : public testing::Test {
         .WillByDefault(testing::Return(false));
     ON_CALL(*mock_aim_service_, IsCanvasEligible())
         .WillByDefault(testing::Return(false));
+
+    template_url_service_ =
+        TemplateURLServiceFactory::GetForProfile(profile_.get());
+    template_url_service_->Load();
+    autocomplete_client_.set_template_url_service(template_url_service_);
+    ON_CALL(autocomplete_client_, SearchSuggestEnabled())
+        .WillByDefault(testing::Return(true));
+    ON_CALL(autocomplete_client_, IsOffTheRecord())
+        .WillByDefault(testing::Return(false));
   }
 
  protected:
@@ -70,6 +84,8 @@ class ActionChipsEligibilityTest : public testing::Test {
   std::unique_ptr<TestingProfile> profile_;
   raw_ptr<testing::NiceMock<MockAimEligibilityService>> mock_aim_service_ =
       nullptr;
+  raw_ptr<TemplateURLService> template_url_service_ = nullptr;
+  FakeAutocompleteProviderClient autocomplete_client_;
 };
 
 TEST_F(ActionChipsEligibilityTest, NullProfileReturnsFalse) {
@@ -219,6 +235,150 @@ TEST_F(ActionChipsEligibilityTest,
     EXPECT_FALSE(IsScaledActionChipsSmallEnabled()) << launched_locale;
     EXPECT_FALSE(AreActionChipsEligible(profile_.get())) << launched_locale;
   }
+}
+
+TEST_F(ActionChipsEligibilityTest,
+       PrefetchCarryActionChipsDisabledWhenFlagOff) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatures(
+      /*enabled_features=*/{ntp_features::kNtpNextFeatures,
+                            ntp_features::kNtpScaledActionChips},
+      /*disabled_features=*/{omnibox::kZeroSuggestPrefetchActionChips});
+
+  EXPECT_FALSE(CanZeroSuggestPrefetchCarryActionChips(profile_.get(),
+                                                      &autocomplete_client_));
+}
+
+TEST_F(ActionChipsEligibilityTest,
+       PrefetchCarryActionChipsNullInputsReturnFalse) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatures(
+      /*enabled_features=*/{omnibox::kZeroSuggestPrefetchActionChips,
+                            ntp_features::kNtpNextFeatures,
+                            ntp_features::kNtpScaledActionChips},
+      /*disabled_features=*/{});
+
+  EXPECT_FALSE(
+      CanZeroSuggestPrefetchCarryActionChips(nullptr, &autocomplete_client_));
+  EXPECT_FALSE(CanZeroSuggestPrefetchCarryActionChips(profile_.get(), nullptr));
+}
+
+TEST_F(ActionChipsEligibilityTest,
+       PrefetchCarryActionChipsRequiresActionChipsEligible) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatures(
+      /*enabled_features=*/{omnibox::kZeroSuggestPrefetchActionChips,
+                            ntp_features::kNtpNextFeatures,
+                            ntp_features::kNtpScaledActionChips},
+      /*disabled_features=*/{});
+
+  EXPECT_TRUE(CanZeroSuggestPrefetchCarryActionChips(profile_.get(),
+                                                     &autocomplete_client_));
+
+  SetRealboxAndAimEligible(false);
+  EXPECT_FALSE(CanZeroSuggestPrefetchCarryActionChips(profile_.get(),
+                                                      &autocomplete_client_));
+}
+
+TEST_F(ActionChipsEligibilityTest,
+       PrefetchCarryActionChipsFalseWhenStaticTextParamEnabled) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeaturesAndParameters(
+      /*enabled_features=*/
+      {{omnibox::kZeroSuggestPrefetchActionChips, {}},
+       {ntp_features::kNtpNextFeatures,
+        {{ntp_features::kNtpNextShowStaticTextParam.name, "true"}}},
+       {ntp_features::kNtpScaledActionChips, {}}},
+      /*disabled_features=*/{});
+
+  EXPECT_FALSE(CanZeroSuggestPrefetchCarryActionChips(profile_.get(),
+                                                      &autocomplete_client_));
+}
+
+TEST_F(ActionChipsEligibilityTest,
+       PrefetchCarryActionChipsFalseWhenScaledFallbackParamEnabled) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeaturesAndParameters(
+      /*enabled_features=*/
+      {{omnibox::kZeroSuggestPrefetchActionChips, {}},
+       {ntp_features::kNtpNextFeatures, {}},
+       {ntp_features::kNtpScaledActionChips,
+        {{ntp_features::kNtpScaledActionChipsShowFallback.name, "true"}}}},
+      /*disabled_features=*/{});
+
+  EXPECT_FALSE(CanZeroSuggestPrefetchCarryActionChips(profile_.get(),
+                                                      &autocomplete_client_));
+}
+
+TEST_F(ActionChipsEligibilityTest,
+       PrefetchCarryActionChipsFalseWhenSearchSuggestDisabled) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatures(
+      /*enabled_features=*/{omnibox::kZeroSuggestPrefetchActionChips,
+                            ntp_features::kNtpNextFeatures,
+                            ntp_features::kNtpScaledActionChips},
+      /*disabled_features=*/{});
+
+  ON_CALL(autocomplete_client_, SearchSuggestEnabled())
+      .WillByDefault(testing::Return(false));
+  EXPECT_FALSE(CanZeroSuggestPrefetchCarryActionChips(profile_.get(),
+                                                      &autocomplete_client_));
+}
+
+TEST_F(ActionChipsEligibilityTest,
+       PrefetchCarryActionChipsFalseWhenOffTheRecord) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatures(
+      /*enabled_features=*/{omnibox::kZeroSuggestPrefetchActionChips,
+                            ntp_features::kNtpNextFeatures,
+                            ntp_features::kNtpScaledActionChips},
+      /*disabled_features=*/{});
+
+  ON_CALL(autocomplete_client_, IsOffTheRecord())
+      .WillByDefault(testing::Return(true));
+  EXPECT_FALSE(CanZeroSuggestPrefetchCarryActionChips(profile_.get(),
+                                                      &autocomplete_client_));
+}
+
+TEST_F(ActionChipsEligibilityTest,
+       PrefetchCarryActionChipsFalseWhenNonGoogleDefaultSearchEngine) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatures(
+      /*enabled_features=*/{omnibox::kZeroSuggestPrefetchActionChips,
+                            ntp_features::kNtpNextFeatures,
+                            ntp_features::kNtpScaledActionChips},
+      /*disabled_features=*/{});
+
+  TemplateURLData data;
+  data.SetURL("https://example.com/search?q={searchTerms}");
+  data.suggestions_url = "https://example.com/suggest?q={searchTerms}";
+  TemplateURL* non_google =
+      template_url_service_->Add(std::make_unique<TemplateURL>(data));
+  template_url_service_->SetUserSelectedDefaultSearchProvider(non_google);
+
+  EXPECT_FALSE(CanZeroSuggestPrefetchCarryActionChips(profile_.get(),
+                                                      &autocomplete_client_));
+}
+
+TEST_F(ActionChipsEligibilityTest,
+       PrefetchCarryActionChipsFalseWhenSuggestUrlNotSecure) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatures(
+      /*enabled_features=*/{omnibox::kZeroSuggestPrefetchActionChips,
+                            ntp_features::kNtpNextFeatures,
+                            ntp_features::kNtpScaledActionChips},
+      /*disabled_features=*/{});
+
+  TemplateURLData data;
+  data.SetURL("https://www.google.com/search?q={searchTerms}");
+  data.suggestions_url =
+      "http://www.google.com/complete/search?q={searchTerms}";
+  TemplateURL* insecure_google =
+      template_url_service_->Add(std::make_unique<TemplateURL>(data));
+  template_url_service_->SetUserSelectedDefaultSearchProvider(insecure_google);
+
+  EXPECT_FALSE(CanZeroSuggestPrefetchCarryActionChips(profile_.get(),
+                                                      &autocomplete_client_));
 }
 
 }  // namespace

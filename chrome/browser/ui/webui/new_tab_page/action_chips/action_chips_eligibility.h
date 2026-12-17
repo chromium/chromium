@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_UI_WEBUI_NEW_TAB_PAGE_ACTION_CHIPS_ACTION_CHIPS_ELIGIBILITY_H_
 #define CHROME_BROWSER_UI_WEBUI_NEW_TAB_PAGE_ACTION_CHIPS_ACTION_CHIPS_ELIGIBILITY_H_
 
+class AutocompleteProviderClient;
 class Profile;
 
 namespace action_chips {
@@ -23,6 +24,14 @@ bool IsScaledActionChipsSmallEnabled();
 // Returns whether `profile` and active feature flags are eligible to show
 // action chips on the New Tab Page.
 bool AreActionChipsEligible(Profile* profile);
+
+// Returns whether the NTP zero-prefix suggest prefetch can carry action chips
+// for `profile` and `client`. Both the prefetch trigger and the action chips
+// handler use this to determine whether chips will arrive via the combined
+// prefetch or must fall back to the direct chips request.
+bool CanZeroSuggestPrefetchCarryActionChips(
+    Profile* profile,
+    const AutocompleteProviderClient* client);
 
 }  // namespace action_chips
 
