@@ -355,7 +355,16 @@ class CONTENT_EXPORT BrowserContext : public base::SupportsUserData {
   virtual const std::string& UniqueId() const;
 
   // Returns a unique unguessable token associated with this browser context.
+  // This token must not be exposed to untrusted renderers.
   const base::UnguessableToken& UniqueToken() const;
+
+  // Returns the live `BrowserContext` matching `unique_token`, or nullptr if
+  // none exists or shutdown has started for it. Must be called on the UI
+  // thread. Do not expose `FromUniqueToken()` through APIs that accept a
+  // token from an untrusted renderer, to prevent a compromised renderer from
+  // spoofing a `BrowserContext`.
+  static BrowserContext* FromUniqueToken(
+      const base::UnguessableToken& unique_token);
 
   // Gets media service for storing/retrieving video decoding performance stats.
   // Exposed here rather than StoragePartition because all SiteInstances should

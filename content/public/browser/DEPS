@@ -61,6 +61,7 @@ specific_include_rules = {
   ],
 
   ".*unittest\\.cc": [
+    "+content/public/test",
     "+services/network/network_service.h",
   ],
 }

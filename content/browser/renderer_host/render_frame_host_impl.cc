@@ -21419,8 +21419,7 @@ void RenderFrameHostImpl::IsClipboardOwner(
 void RenderFrameHostImpl::OnReadClipboardData(
     base::OnceCallback<void(bool)> callback,
     std::string result) const {
-  auto rfh_token = GlobalRenderFrameHostToken::FromPickle(
-      base::Pickle::WithData(base::as_byte_span(result)));
+  auto rfh_token = ReadSourceClipboardTokenData(result).rfh_token;
 
   std::move(callback).Run(rfh_token &&
                           RenderFrameHost::FromFrameToken(*rfh_token) == this);

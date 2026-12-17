@@ -16,6 +16,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/types/pass_key.h"
+#include "base/unguessable_token.h"
 #include "build/build_config.h"
 #include "content/browser/btm/btm_service_impl.h"
 #include "content/browser/site_shard.h"
@@ -67,6 +68,9 @@ class InMemoryFederatedPermissionContext;
 class CONTENT_EXPORT BrowserContextImpl {
  public:
   static BrowserContextImpl* From(BrowserContext* self);
+  // See comments above `BrowserContext::FromUniqueToken()`.
+  static BrowserContext* FromUniqueToken(
+      const base::UnguessableToken& unique_token);
   ~BrowserContextImpl();
 
   BrowserContextImpl(const BrowserContextImpl&) = delete;

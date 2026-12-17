@@ -199,6 +199,14 @@ BASE_FEATURE(kClearClientCertCacheWithCookies,
 BASE_FEATURE(kClearPendingUrlOnNonEmptyCompositorFrame,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Kill switch for crbug.com/581007260. When the frame that clipboard data was
+// copied from is gone, e.g. because its tab was closed,
+// `GetSourceClipboardEndpoint()` still attributes the data to the
+// `BrowserContext` of that frame while that `BrowserContext` is alive, by
+// returning `ClipboardEndpoint::ForUnloadedTab()`. If disabled, such data is
+// treated as coming from outside Chrome.
+BASE_FEATURE(kClipboardSourceForClosedTab, base::FEATURE_ENABLED_BY_DEFAULT);
+
 // When enabled, code cache does not use a browsing_data filter for deletions.
 BASE_FEATURE(kCodeCacheDeletionWithoutFilter, base::FEATURE_ENABLED_BY_DEFAULT);
 

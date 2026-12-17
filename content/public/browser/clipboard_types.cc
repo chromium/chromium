@@ -4,10 +4,18 @@
 
 #include "content/public/browser/clipboard_types.h"
 
+#include <optional>
+#include <string_view>
+#include <utility>
+
+#include "base/containers/span.h"
+#include "base/feature_list.h"
 #include "base/functional/callback_helpers.h"
 #include "base/no_destructor.h"
 #include "base/pickle.h"
 #include "base/types/optional_util.h"
+#include "base/unguessable_token.h"
+#include "content/common/features.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/global_routing_id.h"
@@ -166,24 +174,66 @@ const ui::ClipboardFormatType& SourceRFHTokenType() {
   return *type;
 }
 
+SourceClipboardTokenData ReadSourceClipboardTokenData(std::string_view data) {
+  SourceClipboardTokenData token_data;
+  base::Pickle pickle = base::Pickle::WithData(base::as_byte_span(data));
+  base::PickleIterator iterator(pickle);
+  std::optional<base::span<const uint8_t>> rfh_bytes = iterator.ReadData();
+  if (!rfh_bytes) {
+    return token_data;
+  }
+
+  token_data.rfh_token = GlobalRenderFrameHostToken::FromPickle(
+      base::Pickle::WithData(*rfh_bytes));
+  if (!token_data.rfh_token) {
+    return token_data;
+  }
+
+  uint64_t bc_high = 0;
+  uint64_t bc_low = 0;
+  if (iterator.ReadUInt64(&bc_high) && iterator.ReadUInt64(&bc_low)) {
+    token_data.browser_context_token =
+        base::UnguessableToken::Deserialize(bc_high, bc_low);
+  }
+  return token_data;
+}
+
 void OnReadSourceRFHToken(ui::ClipboardBuffer clipboard_buffer,
                           base::OnceCallback<void(ClipboardEndpoint)> callback,
                           std::string result) {
-  auto rfh_token = GlobalRenderFrameHostToken::FromPickle(
-      base::Pickle::WithData(base::as_byte_span(result)));
+  SourceClipboardTokenData token_data = ReadSourceClipboardTokenData(result);
+
+  // The token data is always read from the copy/paste buffer, so the
+  // `BrowserContext` token must not be used to attribute what is in another
+  // buffer once the source frame is gone.
+  if (token_data.browser_context_token &&
+      (clipboard_buffer != ui::ClipboardBuffer::kCopyPaste ||
+       !base::FeatureList::IsEnabled(features::kClipboardSourceForClosedTab))) {
+    token_data.browser_context_token.reset();
+  }
 
   ui::Clipboard::GetForCurrentThread()->GetSource(
       clipboard_buffer,
       base::BindOnce(
-          [](std::optional<GlobalRenderFrameHostToken> rfh_token,
+          [](SourceClipboardTokenData token_data,
              base::OnceCallback<void(ClipboardEndpoint)> callback,
              std::optional<ui::DataTransferEndpoint> clipboard_source_dte) {
             RenderFrameHost* rfh = nullptr;
-            if (rfh_token) {
-              rfh = RenderFrameHost::FromFrameToken(*rfh_token);
+            BrowserContext* browser_context = nullptr;
+            // Get `BrowserContext` from the RFH token, fallback to
+            // `browser_context_token`.
+            if (token_data.rfh_token) {
+              rfh = RenderFrameHost::FromFrameToken(*token_data.rfh_token);
+              if (rfh) {
+                browser_context = GetUserBrowserContext(*rfh);
+              }
+            }
+            if (!browser_context && token_data.browser_context_token) {
+              browser_context = BrowserContext::FromUniqueToken(
+                  *token_data.browser_context_token);
             }
 
-            if (!rfh) {
+            if (!browser_context) {
               std::move(callback).Run(
                   ClipboardEndpoint::ForOutsideChrome(clipboard_source_dte));
               return;
@@ -196,27 +246,40 @@ void OnReadSourceRFHToken(ui::ClipboardBuffer clipboard_buffer,
                     *clipboard_source_dte->GetURL(),
                     ui::DataTransferEndpointOptions{
                         .off_the_record =
-                            GetUserBrowserContext(*rfh)->IsOffTheRecord()});
+                            clipboard_source_dte->off_the_record() ||
+                            browser_context->IsOffTheRecord()});
               } else {
                 source_dte = std::move(clipboard_source_dte);
               }
             }
 
+            base::RepeatingCallback<BrowserContext*()> browser_context_fetcher;
+            // If `browser_context_token` wasn't cleared here, prefer it for
+            // longer lifetime over RFH token.
+            if (token_data.browser_context_token) {
+              browser_context_fetcher =
+                  base::BindRepeating(&BrowserContext::FromUniqueToken,
+                                      browser_context->UniqueToken());
+            } else {
+              browser_context_fetcher = base::BindRepeating(
+                  [](GlobalRenderFrameHostToken rfh_token) -> BrowserContext* {
+                    auto* rfh = RenderFrameHost::FromFrameToken(rfh_token);
+                    return rfh ? GetUserBrowserContext(*rfh) : nullptr;
+                  },
+                  rfh->GetGlobalFrameToken());
+            }
+
+            if (!rfh) {
+              std::move(callback).Run(ClipboardEndpoint::ForUnloadedTab(
+                  std::move(source_dte), std::move(browser_context_fetcher)));
+              return;
+            }
+
             std::move(callback).Run(ClipboardEndpoint::ForFrame(
-                std::move(source_dte),
-                base::BindRepeating(
-                    [](GlobalRenderFrameHostToken rfh_token)
-                        -> BrowserContext* {
-                      auto* rfh = RenderFrameHost::FromFrameToken(rfh_token);
-                      if (!rfh) {
-                        return nullptr;
-                      }
-                      return GetUserBrowserContext(*rfh);
-                    },
-                    rfh->GetGlobalFrameToken()),
+                std::move(source_dte), std::move(browser_context_fetcher),
                 *rfh));
           },
-          rfh_token, std::move(callback)));
+          std::move(token_data), std::move(callback)));
 }
 
 void GetSourceClipboardEndpoint(
@@ -233,8 +296,13 @@ void AddSourceDataToClipboardWriter(ui::ScopedClipboardWriter& clipboard_writer,
                                     RenderFrameHost& rfh) {
   clipboard_writer.SetDataSourceURL(rfh.GetMainFrame()->GetLastCommittedURL(),
                                     rfh.GetLastCommittedURL());
-  clipboard_writer.WritePickledData(rfh.GetGlobalFrameToken().ToPickle(),
-                                    SourceRFHTokenType());
+  base::Pickle pickle;
+  pickle.WriteData(rfh.GetGlobalFrameToken().ToPickle().AsBytes());
+  const base::UnguessableToken& browser_context_token =
+      GetUserBrowserContext(rfh)->UniqueToken();
+  pickle.WriteUInt64(browser_context_token.GetHighForSerialization());
+  pickle.WriteUInt64(browser_context_token.GetLowForSerialization());
+  clipboard_writer.WritePickledData(pickle, SourceRFHTokenType());
 }
 
 std::optional<ui::DataTransferEndpoint> CreateDataEndpoint(

@@ -5,10 +5,14 @@
 #ifndef CONTENT_PUBLIC_BROWSER_CLIPBOARD_TYPES_H_
 #define CONTENT_PUBLIC_BROWSER_CLIPBOARD_TYPES_H_
 
+#include <optional>
+#include <string_view>
+
 #include "base/containers/flat_map.h"
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "base/types/optional_ref.h"
+#include "base/unguessable_token.h"
 #include "content/common/content_export.h"
 #include "content/public/browser/global_routing_id.h"
 #include "third_party/skia/include/core/SkBitmap.h"
@@ -87,8 +91,9 @@ class CONTENT_EXPORT ClipboardEndpoint {
       base::optional_ref<const ui::DataTransferEndpoint>
           data_transfer_endpoint);
 
-  // Endpoint for a Chrome tab that has yet to be loaded (i.e., has no render
-  // frame host or web contents, but may have a URL or profile).
+  // Endpoint for a Chrome tab that has no render frame host or web contents,
+  // but may have a URL or profile (e.g. a tab that has yet to be loaded, or
+  // the source of clipboard data whose tab was closed after the copy).
   static ClipboardEndpoint ForUnloadedTab(
       base::optional_ref<const ui::DataTransferEndpoint> data_transfer_endpoint,
       base::RepeatingCallback<BrowserContext*()> browser_context_fetcher);
@@ -169,15 +174,29 @@ class CONTENT_EXPORT ClipboardEndpoint {
   GlobalRenderFrameHostId render_frame_host_id_;
 };
 
-// Chromium-only type to associate clipboard data to the RFH it originated from.
-// This should only be used internally by the browser process to retrieve RFHs,
-// renderers should never have access to a serialized token.
-const ui::ClipboardFormatType& SourceRFHTokenType();
+// Chromium-only type to associate clipboard data with the RFH and
+// BrowserContext it originated from. This should only be used internally by the
+// browser process to retrieve the source RFH or BrowserContext; renderers must
+// never have access to the serialized tokens.
+CONTENT_EXPORT const ui::ClipboardFormatType& SourceRFHTokenType();
 
-// Returns a representation of the last source ClipboardEndpoint. This will
-// either match the last clipboard write if there is an RFH token in the
-// clipboard, or an endpoint built from `Clipboard::GetSource()` called with
-// `clipboard_buffer` otherwise.
+// Parsed tokens from a `SourceRFHTokenType()` clipboard payload.
+struct SourceClipboardTokenData {
+  std::optional<GlobalRenderFrameHostToken> rfh_token;
+  std::optional<base::UnguessableToken> browser_context_token;
+};
+
+// Reads the source RFH and BrowserContext tokens from a `SourceRFHTokenType()`
+// clipboard payload.
+SourceClipboardTokenData ReadSourceClipboardTokenData(std::string_view data);
+
+// Returns a representation of the last source `ClipboardEndpoint`. If there is
+// an RFH token in the clipboard, this matches the last clipboard write: an
+// endpoint for that RFH while it exists, or
+// `ClipboardEndpoint::ForUnloadedTab()` if the RFH is gone but its
+// `BrowserContext` still exists and `clipboard_buffer` is the copy/paste
+// buffer. Otherwise, this is an endpoint built from `Clipboard::GetSource()`
+// called with `clipboard_buffer`.
 //
 // //content maintains additional metadata on top of what the //ui layer already
 // tracks about clipboard data's source, e.g. the WebContents that provided the
@@ -189,7 +208,9 @@ CONTENT_EXPORT void GetSourceClipboardEndpoint(
     base::OnceCallback<void(ClipboardEndpoint)> callback);
 
 // Adds source-tracking metadata to `clipboard_writer` to mark its data as
-// originating from `rfh`.
+// originating from `rfh`. This also writes the unique token of the
+// `BrowserContext` of `rfh`, so that `GetSourceClipboardEndpoint()` can still
+// attribute the data to it once `rfh` is gone.
 CONTENT_EXPORT void AddSourceDataToClipboardWriter(
     ui::ScopedClipboardWriter& clipboard_writer,
     content::RenderFrameHost& rfh);
