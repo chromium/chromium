@@ -22,8 +22,6 @@ bool ParentCompositorDrawConstraints::NeedUpdate(
 }
 
 bool ParentCompositorDrawConstraints::operator==(
-    const ParentCompositorDrawConstraints& other) const {
-  return viewport_size == other.viewport_size && transform == other.transform;
-}
+    const ParentCompositorDrawConstraints& other) const = default;
 
 }  // namespace android_webview
