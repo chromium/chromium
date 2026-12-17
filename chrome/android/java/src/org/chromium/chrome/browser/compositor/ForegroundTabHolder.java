@@ -43,8 +43,12 @@ final class ForegroundTabHolder {
         /** See {@link TabObserver#onContentChanged(Tab)}. */
         void onContentChanged();
 
-        /** See {@link TabObserver#onWillShowBrowserControls(Tab, boolean)}. */
-        void onWillShowBrowserControls(boolean viewTransitionOptIn);
+        /**
+         * See {@link TabObserver#onWillShowBrowserControls(Tab, boolean)}. {@code tab} is the
+         * foreground tab that this call is for. A listener of more than one ForegroundTabHolder
+         * needs it to tell the tabs apart.
+         */
+        void onWillShowBrowserControls(Tab tab, boolean viewTransitionOptIn);
 
         /**
          * Called when the page of the foreground tab changes its virtual keyboard mode, and when a
@@ -114,7 +118,7 @@ final class ForegroundTabHolder {
 
                 @Override
                 public void onWillShowBrowserControls(Tab tab, boolean viewTransitionOptIn) {
-                    mListener.onWillShowBrowserControls(viewTransitionOptIn);
+                    mListener.onWillShowBrowserControls(tab, viewTransitionOptIn);
                 }
 
                 @Override

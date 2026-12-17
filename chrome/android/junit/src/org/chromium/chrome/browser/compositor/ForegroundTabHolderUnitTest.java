@@ -384,8 +384,8 @@ public class ForegroundTabHolderUnitTest {
         // transitions.
         tabObserver.onWillShowBrowserControls(mTab, /* viewTransitionOptIn= */ true);
 
-        // Assert: the holder told the listener, and passed the opt-in.
-        verify(mListener).onWillShowBrowserControls(/* viewTransitionOptIn= */ true);
+        // Assert: the holder told the listener, and passed the tab and the opt-in.
+        verify(mListener).onWillShowBrowserControls(mTab, /* viewTransitionOptIn= */ true);
     }
 
     @Test

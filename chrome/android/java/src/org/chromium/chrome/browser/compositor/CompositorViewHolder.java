@@ -343,7 +343,13 @@ public class CompositorViewHolder extends FrameLayout
                 }
 
                 @Override
-                public void onWillShowBrowserControls(boolean viewTransitionOptIn) {
+                public void onWillShowBrowserControls(Tab tab, boolean viewTransitionOptIn) {
+                    // The window has one set of browser controls, and BrowserControlsManager
+                    // follows only one tab. So only that tab can report that the controls will
+                    // show.
+                    // TODO(crbug.com/590252660): When Split View shows two tabs, this is the
+                    // current tab.
+                    if (tab != getFirstForegroundTabHolder().getTab()) return;
                     CompositorViewHolder.this.onWillShowBrowserControls(viewTransitionOptIn);
                 }
 
@@ -467,14 +473,11 @@ public class CompositorViewHolder extends FrameLayout
     private void internalInit() {
         addOnLayoutChangeListener(
                 (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
-                    // TODO(crbug.com/590252660): Handle every foreground tab here.
-                    Tab tab = getFirstForegroundTabHolder().getTab();
-                    if (tab != null) {
+                    if (hasForegroundTab()) {
                         // Set the size of NTP if we're in the attached state as it may have not
                         // been sized properly when initializing tab. See the comment in
                         // #initializeTab() for why.
-                        boolean attachedNativePage =
-                                tab.isNativePage() && isAttachedToWindow(tab.getView());
+                        boolean attachedNativePage = isAnyForegroundNativePageAttached();
                         boolean sizeChanged =
                                 (right - left) != (oldRight - oldLeft)
                                         || (top - bottom) != (oldTop - oldBottom);
@@ -870,10 +873,9 @@ public class CompositorViewHolder extends FrameLayout
                 tryUpdateControlsAndWebContentsSizing();
             } else if (BaseFeatureList.sVirtualKeyboardGeometryAndInsetFixes.isEnabled()
                     && mVirtualKeyboardMode == VirtualKeyboardMode.OVERLAYS_CONTENT) {
-                // TODO(crbug.com/590252660): Tell every foreground tab.
-                ForegroundTabHolder holder = getFirstForegroundTabHolder();
-                WebContents webContents = holder.getWebContents();
-                if (webContents != null) {
+                for (ForegroundTabHolder holder : mForegroundTabHolders) {
+                    WebContents webContents = holder.getWebContents();
+                    if (webContents == null) continue;
                     notifyVirtualKeyboardOverlayGeometryChangeEvent(
                             holder.getVirtualKeyboardState(), getWidth(), getHeight(), webContents);
                 }
@@ -1271,6 +1273,27 @@ public class CompositorViewHolder extends FrameLayout
         return false;
     }
 
+    /** Returns whether any of {@link #mForegroundTabHolders} has a tab. */
+    private boolean hasForegroundTab() {
+        for (ForegroundTabHolder holder : mForegroundTabHolders) {
+            if (holder.getTab() != null) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Returns whether any foreground tab shows a native page whose view is attached to the window.
+     */
+    private boolean isAnyForegroundNativePageAttached() {
+        for (ForegroundTabHolder holder : mForegroundTabHolders) {
+            Tab tab = holder.getTab();
+            if (tab != null && tab.isNativePage() && isAttachedToWindow(tab.getView())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Returns whether the content of any foreground tab is scrolling. */
     private boolean isAnyContentViewScrolling() {
         for (ForegroundTabHolder holder : mForegroundTabHolders) {
@@ -1339,11 +1362,14 @@ public class CompositorViewHolder extends FrameLayout
     }
 
     /**
+     * Updates the size of the WebContents of every foreground tab.
+     *
      * @see #updateWebContentsSize(Tab)
      */
     void updateWebContentsSize() {
-        // TODO(crbug.com/590252660): Size every foreground tab.
-        updateWebContentsSize(getFirstForegroundTabHolder().getTab());
+        for (ForegroundTabHolder holder : mForegroundTabHolders) {
+            updateWebContentsSize(holder.getTab());
+        }
     }
 
     /**
@@ -1658,34 +1684,40 @@ public class CompositorViewHolder extends FrameLayout
     @Override
     public void onBottomControlsHeightChanged(
             int bottomControlsHeight, int bottomControlsMinHeight) {
-        // TODO(crbug.com/590252660): Do this for every foreground tab.
-        Tab foregroundTab = getFirstForegroundTabHolder().getTab();
-        if (foregroundTab == null) return;
+        if (!hasForegroundTab()) return;
         onBrowserControlsHeightChanged();
-        updateWebContentsSize(foregroundTab);
+        updateWebContentsSize();
         onViewportChanged();
     }
 
     @Override
     public void onTopControlsHeightChanged(int topControlsHeight, int topControlsMinHeight) {
-        // TODO(crbug.com/590252660): Do this for every foreground tab.
-        Tab foregroundTab = getFirstForegroundTabHolder().getTab();
-        if (foregroundTab == null) return;
+        if (!hasForegroundTab()) return;
         onBrowserControlsHeightChanged();
-        updateWebContentsSize(foregroundTab);
+        updateWebContentsSize();
         onViewportChanged();
     }
 
     /**
-     * Notify the {@link WebContents} of the browser controls height changes. Unlike
-     * #updateWebContentsSize, this will make sure the renderer's properties are updated even if the
-     * size didn't change.
+     * Notify the {@link WebContents} of every foreground tab of the browser controls height
+     * changes. Unlike #updateWebContentsSize, this will make sure the renderer's properties are
+     * updated even if the size didn't change.
      */
     private void onBrowserControlsHeightChanged() {
-        // TODO(crbug.com/590252660): Notify every foreground tab.
-        final WebContents webContents = getFirstForegroundTabHolder().getWebContents();
-        if (webContents == null) return;
-        webContents.notifyBrowserControlsHeightChanged();
+        for (ForegroundTabHolder holder : mForegroundTabHolders) {
+            WebContents webContents = holder.getWebContents();
+            if (webContents != null) webContents.notifyBrowserControlsHeightChanged();
+        }
+    }
+
+    /**
+     * Tells the {@link WebContents} of every foreground tab whether the browser controls resize the
+     * view.
+     */
+    private void notifyControlsResizeViewChanged() {
+        for (ForegroundTabHolder holder : mForegroundTabHolders) {
+            onControlsResizeViewChanged(holder.getWebContents(), mControlsResizeView);
+        }
     }
 
     /**
@@ -1713,9 +1745,7 @@ public class CompositorViewHolder extends FrameLayout
         if (controlsResizeViewChanged) {
             // Send this after updateWebContentsSize, so that RenderWidgetHost doesn't
             // SynchronizeVisualProperties in a partly-updated state.
-            // TODO(crbug.com/590252660): Tell every foreground tab.
-            onControlsResizeViewChanged(
-                    getFirstForegroundTabHolder().getWebContents(), mControlsResizeView);
+            notifyControlsResizeViewChanged();
         }
     }
 
@@ -1936,16 +1966,18 @@ public class CompositorViewHolder extends FrameLayout
 
     private void updateContentViewChildrenDimension() {
         TraceEvent.begin("CompositorViewHolder:updateContentViewChildrenDimension");
-        // TODO(crbug.com/590252660): Do this for the ContentView of every foreground tab.
-        ViewGroup view = getFirstForegroundTabHolder().getContentView();
-        if (view != null) {
+        boolean hasContentView = false;
+        for (ForegroundTabHolder holder : mForegroundTabHolders) {
+            ViewGroup view = holder.getContentView();
+            if (view == null) continue;
+            hasContentView = true;
             assert mBrowserControlsManager != null;
             float topViewsTranslation = mBrowserControlsManager.getTopVisibleContentOffset();
             float bottomMargin =
                     BrowserControlsUtils.getBottomContentOffset(mBrowserControlsManager);
             applyMarginToFullscreenChildViews(view, topViewsTranslation, bottomMargin);
-            tryUpdateControlsAndWebContentsSizing();
         }
+        if (hasContentView) tryUpdateControlsAndWebContentsSizing();
         TraceEvent.end("CompositorViewHolder:updateContentViewChildrenDimension");
     }
 
@@ -2357,9 +2389,7 @@ public class CompositorViewHolder extends FrameLayout
         if (mControlsResizeView) return;
         mControlsResizeView = true;
         updateWebContentsSize();
-        // TODO(crbug.com/590252660): Tell every foreground tab.
-        onControlsResizeViewChanged(
-                getFirstForegroundTabHolder().getWebContents(), mControlsResizeView);
+        notifyControlsResizeViewChanged();
     }
 
     /**

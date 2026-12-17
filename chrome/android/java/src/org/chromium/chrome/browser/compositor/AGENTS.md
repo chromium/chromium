@@ -22,8 +22,9 @@ The tab model's current tab, from `getCurrentTab()`, is not always held by the
 Rules for new code:
 
 - To size, position, show or hide tab content, act on the visible tab(s). Use
-  the `ForegroundTabHolder`s in `mForegroundTabHolders` to reach them. While no
-  tab is visible, do not update the current tab instead.
+  the `ForegroundTabHolder`s in `mForegroundTabHolders` to reach them.
+  `updateWebContentsSize()` sizes every visible tab. While no tab is visible, do
+  not update the current tab instead.
 - Loop over `mForegroundTabHolders`. Do this also when the code needs only one
   visible tab, for example the current tab: look for that tab in the loop.
   `getFirstForegroundTabHolder()` is for existing code that handles only one
