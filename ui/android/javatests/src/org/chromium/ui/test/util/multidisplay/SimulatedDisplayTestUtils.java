@@ -22,6 +22,7 @@ import androidx.annotation.VisibleForTesting;
 import org.chromium.base.ActivityState;
 import org.chromium.base.ApplicationStatus;
 import org.chromium.base.ContextUtils;
+import org.chromium.base.Log;
 import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.base.StrictModeContext;
 import org.chromium.base.ThreadUtils;
@@ -45,7 +46,8 @@ import java.util.regex.Pattern;
  * Static helpers to put windows on displays, for use with {@link SimulatedDisplayRule}.
  *
  * <p>Each helper requests what it needs and then waits for the result: a resumed activity on the
- * target display. None of them asserts window bounds.
+ * target display. {@link #startMoveToDisplay} is the exception and leaves the wait to the caller.
+ * None of them asserts window bounds.
  */
 @NullMarked
 public final class SimulatedDisplayTestUtils {
@@ -74,6 +76,8 @@ public final class SimulatedDisplayTestUtils {
 
     /** Unscaled timeout of every wait. One move in the spike took 11.5 s. */
     private static final long WAIT_TIMEOUT_MS = 15000;
+
+    private static final String TAG = "SimDisplayUtils";
 
     private static final long CHECK_INTERVAL_MS = 50;
 
@@ -170,6 +174,61 @@ public final class SimulatedDisplayTestUtils {
                             + displayId);
         }
         return waitForTaskOnDisplay(taskId, displayId);
+    }
+
+    /**
+     * Starts moving the activity's task to {@code displayId} with the display's default bounds, and
+     * returns without waiting. See {@link #startMoveToDisplay(Activity, int, Rect)}.
+     */
+    public static void startMoveToDisplay(Activity activity, int displayId) {
+        startMoveToDisplay(activity, displayId, getDefaultBoundsInPx(displayId));
+    }
+
+    /**
+     * Requests the same move as {@link #moveToDisplay(Activity, int, Rect)} and returns without
+     * waiting for its outcome or for an activity to be resumed on the display. It is for callers
+     * that wait for the result themselves, such as the Trigger of a Public Transit Trip.
+     *
+     * <p>If the platform call throws, the test fails here. An error, or a result on another
+     * display, that is reported later is only logged.
+     *
+     * @param bounds The task bounds to request, in the target display's pixels.
+     */
+    public static void startMoveToDisplay(Activity activity, int displayId, Rect bounds) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) {
+            throw new AssertionError(SimulatedDisplayRule.UNSUPPORTED_DEVICE_MESSAGE);
+        }
+        int taskId = activity.getTaskId();
+        startMoveTaskTo(
+                findAppTask(activity, taskId),
+                taskId,
+                displayId,
+                bounds,
+                createLoggingMoveReceiver(taskId, displayId, bounds));
+    }
+
+    /** Returns a receiver that logs the outcome of a move nothing waits for, if it went wrong. */
+    @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
+    private static OutcomeReceiver<TaskLocation, Exception> createLoggingMoveReceiver(
+            int taskId, int displayId, Rect boundsInPx) {
+        return new OutcomeReceiver<TaskLocation, Exception>() {
+            @Override
+            public void onResult(TaskLocation location) {
+                if (location.getDisplayId() != displayId) {
+                    Log.e(
+                            TAG,
+                            "moveTaskTo for task %d reported display %d, expected %d",
+                            taskId,
+                            location.getDisplayId(),
+                            displayId);
+                }
+            }
+
+            @Override
+            public void onError(Exception e) {
+                Log.e(TAG, describeMove(displayId, boundsInPx) + " failed for task " + taskId, e);
+            }
+        };
     }
 
     /**
@@ -374,25 +433,22 @@ public final class SimulatedDisplayTestUtils {
             ActivityManager.AppTask appTask, int taskId, int displayId, Rect boundsInPx) {
         AtomicReference<@Nullable TaskLocation> result = new AtomicReference<>();
         AtomicReference<@Nullable Exception> error = new AtomicReference<>();
-        try {
-            appTask.moveTaskTo(
-                    new TaskLocation(displayId, boundsInPx),
-                    Runnable::run,
-                    new OutcomeReceiver<TaskLocation, Exception>() {
-                        @Override
-                        public void onResult(TaskLocation location) {
-                            result.set(location);
-                        }
+        startMoveTaskTo(
+                appTask,
+                taskId,
+                displayId,
+                boundsInPx,
+                new OutcomeReceiver<TaskLocation, Exception>() {
+                    @Override
+                    public void onResult(TaskLocation location) {
+                        result.set(location);
+                    }
 
-                        @Override
-                        public void onError(Exception e) {
-                            error.set(e);
-                        }
-                    });
-        } catch (RuntimeException e) {
-            throw new AssertionError(
-                    describeMove(displayId, boundsInPx) + " threw for task " + taskId, e);
-        }
+                    @Override
+                    public void onError(Exception e) {
+                        error.set(e);
+                    }
+                });
         waitFor(
                 () -> {
                     if (result.get() == null && error.get() == null) {
@@ -408,6 +464,25 @@ public final class SimulatedDisplayTestUtils {
         TaskLocation location = result.get();
         assert location != null;
         return location;
+    }
+
+    /**
+     * Calls {@link ActivityManager.AppTask#moveTaskTo}, which reports its outcome to {@code
+     * receiver} later. A platform exception from the call itself fails the test.
+     */
+    @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
+    private static void startMoveTaskTo(
+            ActivityManager.AppTask appTask,
+            int taskId,
+            int displayId,
+            Rect boundsInPx,
+            OutcomeReceiver<TaskLocation, Exception> receiver) {
+        try {
+            appTask.moveTaskTo(new TaskLocation(displayId, boundsInPx), Runnable::run, receiver);
+        } catch (RuntimeException e) {
+            throw new AssertionError(
+                    describeMove(displayId, boundsInPx) + " threw for task " + taskId, e);
+        }
     }
 
     /** Describes a {@code moveTaskTo} call for a failure message. */

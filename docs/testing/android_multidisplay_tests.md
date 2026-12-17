@@ -140,6 +140,16 @@ the same instance after a same-density move, or a new one if Chrome recreated
 it after a move to a different density. It waits as `waitForTaskOnDisplay`
 does. Keep using the returned activity.
 
+### Start a move without waiting: `startMoveToDisplay`
+
+`startMoveToDisplay(Activity, int displayId)` and its `Rect` overload request
+the same move as `moveToDisplay` and return straight away. Use them when
+something else waits for the result, such as the Trigger of a Public Transit
+Trip, whose Conditions start their timeouts before the Trigger runs. A platform
+exception from the request fails the test at once. An error, or a result on
+another display, that the platform reports later is only logged, so the caller's
+wait is what fails the test.
+
 ### Wait for a task: `waitForTaskOnDisplay`
 
 `waitForTaskOnDisplay(int taskId, int displayId)` is for a task that something
