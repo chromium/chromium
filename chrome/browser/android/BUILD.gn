@@ -1376,6 +1376,7 @@ source_set("unit_tests") {
     "//components/commerce/core:pref_names",
     "//components/content_settings/browser",
     "//components/content_settings/browser:test_support",
+    "//components/content_settings/core/common",
     "//components/contextual_search:prefs",
     "//components/contextual_search:test_support",
     "//components/feed/core/common:feed_core_common",

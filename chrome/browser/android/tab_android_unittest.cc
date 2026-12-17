@@ -20,6 +20,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/values.h"
 #include "cc/slim/layer.h"
 #include "chrome/android/chrome_jni_headers/TabAndroidTestHelper_jni.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
@@ -42,8 +43,10 @@
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
 #include "components/actor/core/actor_features.h"
+#include "components/content_settings/core/common/pref_names.h"
 #include "components/split_tabs/split_tab_id.h"
 #include "components/split_tabs/split_tab_visual_data.h"
+#include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "components/sync_sessions/synced_tab_delegate.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tabs/public/async_web_contents_destroyer_data.h"
@@ -79,6 +82,8 @@
 #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
 #include "ui/android/view_android.h"
 #include "ui/android/window_android.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 namespace {
 constexpr int kTabId = 1;
@@ -1510,6 +1515,104 @@ TEST_F(TabAndroidMediaAccessTest, SetMediaCaptureBlockedRejectsMediaAccess) {
       web_contents_.get()));
   EXPECT_FALSE(TabAndroid::IsWebContentsClosing(web_contents_.get()));
   EXPECT_TRUE(CheckAudio(web_contents_.get()));
+}
+
+class TabWebContentsDelegateInsecureContentTest : public TabAndroidTest {
+ protected:
+  void SetUp() override {
+    TabAndroidTest::SetUp();
+    delegate_ = std::make_unique<android::TabWebContentsDelegateAndroid>(
+        env_, base::android::ScopedJavaLocalRef<jobject>(), nullptr);
+  }
+
+  void TearDown() override {
+    delegate_.reset();
+    TabAndroidTest::TearDown();
+  }
+
+  std::unique_ptr<content::WebContents> CreateWebContentsForProfile(
+      Profile* profile) {
+    std::unique_ptr<content::WebContents> web_contents =
+        content::WebContents::Create(
+            content::WebContents::CreateParams(profile));
+    web_contents->SetDelegate(delegate_.get());
+    return web_contents;
+  }
+
+  std::unique_ptr<android::TabWebContentsDelegateAndroid> delegate_;
+};
+
+TEST_F(TabWebContentsDelegateInsecureContentTest,
+       AllowsPerPrefsAndGuardsNullWebContents) {
+  const GURL kResourceUrl("http://b.com/script.js");
+  const url::Origin kOrigin = url::Origin::Create(GURL("https://a.com/"));
+
+  EXPECT_TRUE(delegate_->ShouldAllowRunningInsecureContent(
+      /*web_contents=*/nullptr, /*allowed_per_prefs=*/true, kOrigin,
+      kResourceUrl));
+  EXPECT_FALSE(delegate_->ShouldAllowRunningInsecureContent(
+      /*web_contents=*/nullptr, /*allowed_per_prefs=*/false, kOrigin,
+      kResourceUrl));
+}
+
+TEST_F(TabWebContentsDelegateInsecureContentTest,
+       RespectsManagedPrefAndOffTheRecordInheritance) {
+  const GURL kAllowedPage("https://a.com/");
+  const GURL kBlockedPage("https://b.com/");
+  const GURL kResourceUrl("http://c.com/script.js");
+
+  std::unique_ptr<content::WebContents> web_contents =
+      CreateWebContentsForProfile(profile_.get());
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents.get(),
+                                                             kAllowedPage);
+
+  EXPECT_FALSE(delegate_->ShouldAllowRunningInsecureContent(
+      web_contents.get(), /*allowed_per_prefs=*/false,
+      url::Origin::Create(kAllowedPage), kResourceUrl));
+
+  base::ListValue allowlist;
+  allowlist.Append("https://a.com");
+  profile_->GetTestingPrefService()->SetManagedPref(
+      prefs::kManagedInsecureContentAllowedForUrls, std::move(allowlist));
+
+  EXPECT_TRUE(delegate_->ShouldAllowRunningInsecureContent(
+      web_contents.get(), /*allowed_per_prefs=*/false,
+      url::Origin::Create(kAllowedPage), kResourceUrl));
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents.get(),
+                                                             kBlockedPage);
+  EXPECT_FALSE(delegate_->ShouldAllowRunningInsecureContent(
+      web_contents.get(), /*allowed_per_prefs=*/false,
+      url::Origin::Create(kBlockedPage), kResourceUrl));
+
+  Profile* otr_profile =
+      profile_->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  std::unique_ptr<content::WebContents> otr_contents =
+      CreateWebContentsForProfile(otr_profile);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(otr_contents.get(),
+                                                             kAllowedPage);
+  EXPECT_TRUE(delegate_->ShouldAllowRunningInsecureContent(
+      otr_contents.get(), /*allowed_per_prefs=*/false,
+      url::Origin::Create(kAllowedPage), kResourceUrl));
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(otr_contents.get(),
+                                                             kBlockedPage);
+  EXPECT_FALSE(delegate_->ShouldAllowRunningInsecureContent(
+      otr_contents.get(), /*allowed_per_prefs=*/false,
+      url::Origin::Create(kBlockedPage), kResourceUrl));
+
+  profile_->GetTestingPrefService()->RemoveManagedPref(
+      prefs::kManagedInsecureContentAllowedForUrls);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents.get(),
+                                                             kAllowedPage);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(otr_contents.get(),
+                                                             kAllowedPage);
+  EXPECT_FALSE(delegate_->ShouldAllowRunningInsecureContent(
+      web_contents.get(), /*allowed_per_prefs=*/false,
+      url::Origin::Create(kAllowedPage), kResourceUrl));
+  EXPECT_FALSE(delegate_->ShouldAllowRunningInsecureContent(
+      otr_contents.get(), /*allowed_per_prefs=*/false,
+      url::Origin::Create(kAllowedPage), kResourceUrl));
 }
 
 DEFINE_JNI(TabAndroidTestHelper)

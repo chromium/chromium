@@ -49,6 +49,7 @@
 #include "chrome/test/base/testing_profile_manager.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/content_settings/core/common/content_settings.h"
+#include "components/content_settings/core/common/pref_names.h"
 #include "components/download/public/common/download_danger_type.h"
 #include "components/download/public/common/download_features.h"
 #include "components/download/public/common/download_interrupt_reasons.h"
@@ -1494,8 +1495,6 @@ TEST_F(ChromeDownloadManagerDelegateTest, BlockedAsActiveContent_Block) {
       download::DownloadItem::InsecureDownloadStatus::BLOCK);
 }
 
-// MIXEDSCRIPT content setting only applies to Desktop.
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(ChromeDownloadManagerDelegateTest,
        BlockedAsActiveContent_PolicyOverride) {
   // Verifies that active mixed content download blocking is overridden by the
@@ -1541,6 +1540,66 @@ TEST_F(ChromeDownloadManagerDelegateTest,
       download::DownloadItem::InsecureDownloadStatus::SAFE);
 }
 
+TEST_F(ChromeDownloadManagerDelegateTest,
+       BlockedAsActiveContentManagedPrefOverride) {
+  const GURL kInsecureSilentlyBlockableFile(
+      "http://example.com/foo.silently_blocked_for_testing");
+  const auto kAllowedOrigin = Origin::Create(GURL("https://example.org"));
+  const auto kOtherOrigin = Origin::Create(GURL("https://other.org"));
+
+#if BUILDFLAG(ENABLE_PLUGINS)
+  content::PluginService::GetInstance()->Init();
+#endif
+
+  base::ListValue allowlist;
+  allowlist.Append("https://example.org");
+  profile()->GetTestingPrefService()->SetManagedPref(
+      prefs::kManagedInsecureContentAllowedForUrls, std::move(allowlist));
+
+  std::unique_ptr<download::MockDownloadItem> allowed_item =
+      PrepareDownloadItemForInsecureBlocking(kInsecureSilentlyBlockableFile,
+                                             kAllowedOrigin, std::nullopt);
+  std::unique_ptr<download::MockDownloadItem> other_item =
+      PrepareDownloadItemForInsecureBlocking(kInsecureSilentlyBlockableFile,
+                                             kOtherOrigin, std::nullopt);
+
+  VerifyMixedContentExtensionOverride(
+      allowed_item.get(), {{}}, download::DOWNLOAD_INTERRUPT_REASON_NONE,
+      download::DownloadItem::InsecureDownloadStatus::SAFE);
+  VerifyMixedContentExtensionOverride(
+      other_item.get(), {{}}, download::DOWNLOAD_INTERRUPT_REASON_FILE_BLOCKED,
+      download::DownloadItem::InsecureDownloadStatus::SILENT_BLOCK);
+
+  profile()->GetTestingPrefService()->RemoveManagedPref(
+      prefs::kManagedInsecureContentAllowedForUrls);
+  VerifyMixedContentExtensionOverride(
+      allowed_item.get(), {{}},
+      download::DOWNLOAD_INTERRUPT_REASON_FILE_BLOCKED,
+      download::DownloadItem::InsecureDownloadStatus::SILENT_BLOCK);
+}
+
+TEST_F(ChromeDownloadManagerDelegateTest,
+       BlockedAsActiveContentNullInitiatorWithPolicyDoesNotCrash) {
+  const GURL kInsecureFile("http://example.com/foo.exe");
+
+#if BUILDFLAG(ENABLE_PLUGINS)
+  content::PluginService::GetInstance()->Init();
+#endif
+
+  base::ListValue allowlist;
+  allowlist.Append("https://example.org");
+  profile()->GetTestingPrefService()->SetManagedPref(
+      prefs::kManagedInsecureContentAllowedForUrls, std::move(allowlist));
+
+  std::unique_ptr<download::MockDownloadItem> download_item =
+      PrepareDownloadItemForInsecureBlocking(kInsecureFile, std::nullopt,
+                                             std::nullopt);
+  VerifyMixedContentExtensionOverride(
+      download_item.get(), {{}}, download::DOWNLOAD_INTERRUPT_REASON_NONE,
+      download::DownloadItem::InsecureDownloadStatus::BLOCK);
+}
+
+#if !BUILDFLAG(IS_ANDROID)
 TEST_F(ChromeDownloadManagerDelegateTest, DownloadBlockedForSyncedTab) {
   GURL download_url = GURL("http://test.com/abc");
   EXPECT_CALL(*web_contents_delegate(), CanDownload(_, _, _))

@@ -9,7 +9,6 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
-#include "build/build_config.h"
 #include "build/buildflag.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
@@ -146,10 +145,6 @@ net::RedirectInfo SetupRedirect(
 // or hostname patterns (e.g., [*.]example.com) in site settings.
 bool DoesInsecureContentSettingDisableUpgrading(const GURL& url,
                                                 Profile* profile) {
-  // Mixed content isn't an overridable content setting on Android.
-#if BUILDFLAG(IS_ANDROID)
-  return false;
-#else
   HostContentSettingsMap* content_settings =
       HostContentSettingsMapFactory::GetForProfile(profile);
 
@@ -174,7 +169,6 @@ bool DoesInsecureContentSettingDisableUpgrading(const GURL& url,
     return true;
   }
   return false;
-#endif
 }
 
 // Check for net errors that should not result in an HTTPS-First Mode

@@ -6,11 +6,13 @@
 
 #include <memory>
 #include <string>
+#include <utility>
 
 #include "base/auto_reset.h"
 #include "base/command_line.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/values.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/url_constants.h"
 #include "chrome/test/base/testing_profile.h"
@@ -20,6 +22,7 @@
 #include "components/content_settings/core/browser/permission_settings_registry.h"
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/content_settings/core/common/content_settings_pattern.h"
+#include "components/content_settings/core/common/content_settings_types.h"
 #include "components/content_settings/core/common/content_settings_utils.h"
 #include "components/content_settings/core/common/features.h"
 #include "components/content_settings/core/common/pref_names.h"
@@ -485,6 +488,47 @@ TEST_F(PolicyProviderTest, CookiesAllowedForUrlsUsageHistogram) {
 
     provider.ShutdownOnUIThread();
   }
+}
+
+TEST_F(PolicyProviderTest, InsecureContentAllowedForUrls) {
+  TestingProfile profile;
+  sync_preferences::TestingPrefServiceSyncable* prefs =
+      profile.GetTestingPrefService();
+  PolicyProvider provider(prefs);
+
+  std::unique_ptr<RuleIterator> rule_iterator(
+      provider.GetRuleIterator(ContentSettingsType::MIXEDSCRIPT, false));
+  EXPECT_FALSE(rule_iterator);
+
+  base::ListValue value;
+  value.Append(kTestSubdomainPattern);
+  value.Append("https://example.org");
+  value.Append("http://[invalid");
+  prefs->SetManagedPref(prefs::kManagedInsecureContentAllowedForUrls,
+                        std::move(value));
+
+  const GURL google_url("https://mail.google.com/");
+  const GURL example_url("https://example.org/");
+  const GURL other_url("https://unlisted.test/");
+  EXPECT_EQ(CONTENT_SETTING_ALLOW,
+            TestUtils::GetContentSetting(&provider, google_url, google_url,
+                                         ContentSettingsType::MIXEDSCRIPT,
+                                         /*include_incognito=*/false));
+  EXPECT_EQ(CONTENT_SETTING_ALLOW,
+            TestUtils::GetContentSetting(&provider, example_url, example_url,
+                                         ContentSettingsType::MIXEDSCRIPT,
+                                         /*include_incognito=*/false));
+  EXPECT_EQ(CONTENT_SETTING_DEFAULT,
+            TestUtils::GetContentSetting(&provider, other_url, other_url,
+                                         ContentSettingsType::MIXEDSCRIPT,
+                                         /*include_incognito=*/false));
+
+  prefs->RemoveManagedPref(prefs::kManagedInsecureContentAllowedForUrls);
+  rule_iterator =
+      provider.GetRuleIterator(ContentSettingsType::MIXEDSCRIPT, false);
+  EXPECT_FALSE(rule_iterator);
+
+  provider.ShutdownOnUIThread();
 }
 
 }  // namespace content_settings

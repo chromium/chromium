@@ -2,7 +2,7 @@ caption: Block insecure content on these sites
 desc: |-
   Allows you to set a list of url patterns that specify sites which are not allowed to display blockable (i.e. active) mixed content (i.e. HTTP content on HTTPS sites), and for which optionally blockable (i.e. passive) mixed content will be upgraded.
 
-            If this policy is left not set blockable mixed content will be blocked and optionally blockable mixed content will be upgraded, but users will be allowed to set exceptions to allow it for specific sites.
+            If this policy is left not set blockable mixed content will be blocked and optionally blockable mixed content will be upgraded, but users on desktop platforms will be allowed to set exceptions to allow it for specific sites.
 
             For detailed information on valid url patterns, please see https://chromeenterprise.google/policies/url-patterns. Wildcards, <ph name="WILDCARD_VALUE">*</ph>, are allowed.
 example_value:
@@ -23,4 +23,5 @@ schema:
 supported_on:
 - chrome.*:79-
 - chrome_os:79-
+- android:162-
 tags: []
