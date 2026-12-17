@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Hlaða síðu seinna</translation>
 <translation id="1010225406377140704">Hafðu samband við sendandann til að biðja um nýjan tengil.</translation>
 <translation id="1011206368273183593">Undirbýr skrár</translation>
+<translation id="1014131330798096362">Þetta mynstur virðist ekki passa við gilt lén netfangs. Notendur geta hugsanlega ekki skráð sig inn eða verða skráðir út.</translation>
 <translation id="1014509239502131234">Afturkallar niðurstöðu</translation>
 <translation id="1015730422737071372">Veita frekari upplýsingar</translation>
 <translation id="1016671033299705843">Bættu ökuskírteini við á öruggan hátt</translation>
@@ -85,6 +86,7 @@
 <translation id="1142713751288681188">Pappírsgerð</translation>
 <translation id="1142965388643537393">Ferðaupplýsingar</translation>
 <translation id="1143142264369994168">Vottorðsundirritari</translation>
+<translation id="1146282384965127227"><ph name="ORIGIN" /> er á öllum skjánum – Haltu |<ph name="ACCELERATOR" />| inni til að loka og sjá niðurhal</translation>
 <translation id="1149617035358809955">staðfesta hver þú ert svo hægt sé að fylla út greiðsluupplýsingar</translation>
 <translation id="1150979032973867961">Þessi þjónn gat ekki sannað að hann væri <ph name="DOMAIN" />; stýrikerfi tölvunnar treystir ekki öryggisvottorðinu hans. Þetta kann að orsakast af vanstillingu eða tölvuþrjóti sem komist hefur inn í tenginguna.</translation>
 <translation id="1151858212483238980">Þú getur fyllt út kort sem eru vistuð í Google-veski sjálfkrafa</translation>
@@ -2160,6 +2162,7 @@ Farðu í <ph name="BEGIN_LINK" />greiðslustillingar<ph name="END_LINK" /> til 
 <translation id="459089498662672729">Reglur kerfisstjóra mæla gegn því að límt sé frá <ph name="ORIGIN_NAME" /> á þennan stað</translation>
 <translation id="4592951414987517459">Tengingin við <ph name="DOMAIN" /> er dulkóðuð með nýrri gerð dulkóðunarsafns.</translation>
 <translation id="4594403342090139922">Aft&amp;urkalla eyðingu</translation>
+<translation id="4597370299599968859"><ph name="ORIGIN" /> er á öllum skjánum – Til að loka og sjá niðurhal skaltu ýta á |<ph name="ACCELERATOR" />|</translation>
 <translation id="4598556348158889687">Stjórnun geymslu</translation>
 <translation id="4599572944836204718">Vistaðu kortið þitt til að ganga frá greiðslum á fljótlegri hátt með Google Pay. Kortaupplýsingar eru dulkóðaðar í Google-veski.</translation>
 <translation id="4603727370377253901">Bókaðir flugmiðar</translation>
@@ -2198,6 +2201,7 @@ Farðu í <ph name="BEGIN_LINK" />greiðslustillingar<ph name="END_LINK" /> til 
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Sýndarveruleiki</translation>
 <translation id="4671339777629075741">Umslag: DL</translation>
+<translation id="4673368870541813206">Vefsíða sendir gögn</translation>
 <translation id="4675391562155186035">Aðgangslykill • Chrome-prófíllinn þinn</translation>
 <translation id="467662567472608290">Þessi þjónn gat ekki sannað að hann sé <ph name="DOMAIN" />; öryggisvottorð hans inniheldur villur. Þetta kann að orsakast af vanstillingu eða tölvuþrjóti sem komist hefur inn í tenginguna.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> vill svara aðgengisatburðum</translation>
@@ -2594,6 +2598,7 @@ Farðu í <ph name="BEGIN_LINK" />greiðslustillingar<ph name="END_LINK" /> til 
 <translation id="5286195392366054103">Þessi regla inniheldur fleiri en <ph name="MAX_URL_PATTERNS_LIMIT" /> vefslóðamynstur. Aðeins fyrstu <ph name="MAX_URL_PATTERNS_LIMIT" /> vefslóðarmynstrin verða notuð.</translation>
 <translation id="5288108484102287882">Prófun á reglugildum skilaði viðvörunum</translation>
 <translation id="5289384342738547352">Meðhöndlun margra skjala</translation>
+<translation id="5289784771247434877"><ph name="ORIGIN" /> er á öllum skjánum – Niðurhal hafið. Ýttu á |<ph name="ACCELERATOR" />| til að skoða það.</translation>
 <translation id="5293160437421672778">Finndu fjölskylduvæna veitingastaði sem taka við borðapöntunum. Barnamatseðill og afslappað andrúmsloft eru skilyrði</translation>
 <translation id="5298618990685278995">fyrstu drög</translation>
 <translation id="5299298092464848405">Villa við þáttun stefnu</translation>
@@ -3013,6 +3018,7 @@ Farðu í <ph name="BEGIN_LINK" />greiðslustillingar<ph name="END_LINK" /> til 
 <translation id="6008122969617370890">Röðun N til 1</translation>
 <translation id="6008256403891681546">JCB</translation>
 <translation id="6012135807160718387">Google-dulkóðun verndar upplýsingarnar þínar</translation>
+<translation id="6012698719448220237"><ph name="ORIGIN" /> er á öllum skjánum – Niðurhal hafið. Dragðu ofan frá og snertu hnappinn „til baka“ til að sjá það</translation>
 <translation id="6014801569448771146">Athugaðu aðgangsorðin þín</translation>
 <translation id="6014851866995737824">Hunsað, vegna þess að annað hvort vantar listann yfir „kveikt“ eða „slökkt“.</translation>
 <translation id="6015796118275082299">Ár</translation>
@@ -3186,6 +3192,7 @@ Farðu í <ph name="BEGIN_LINK" />greiðslustillingar<ph name="END_LINK" /> til 
 <translation id="6287497864845330943">Gluggi <ph name="WINDOW_NUMBER" /> · <ph name="NUM_TABS" /> flipar</translation>
 <translation id="628877850550444614">Afsláttur fannst</translation>
 <translation id="6289939620939689042">Síðulitur</translation>
+<translation id="6292159651417905112"><ph name="ORIGIN" /> er á öllum skjánum – Niðurhal hafið. Haltu inni |<ph name="ACCELERATOR" />| til að sjá það.</translation>
 <translation id="6292819926564202163">Leitarvélin þín í Chrome</translation>
 <translation id="6293309776179964942">JIS B5</translation>
 <translation id="6295618774959045776">CVC:</translation>
@@ -4252,6 +4259,7 @@ Farðu í <ph name="BEGIN_LINK" />greiðslustillingar<ph name="END_LINK" /> til 
 <translation id="8075588646978457437">Sjálflímandi pappír</translation>
 <translation id="8075736640322370409">Búa til nýjan Google töflureikni í skyndi</translation>
 <translation id="8075898834294118863">Stjórna stillingum vefsvæðis</translation>
+<translation id="8075956941117599811"><ph name="ORIGIN" /> er á öllum skjánum – Til að loka og sjá niðurhal skaltu draga ofan frá og snerta hnappinn „til baka“</translation>
 <translation id="8076492880354921740">Flipar</translation>
 <translation id="8077465698530018904">Fjarlægja valið svæði</translation>
 <translation id="8077669823243888800">Umslag: kínverskt #8</translation>
@@ -4458,6 +4466,7 @@ Farðu í <ph name="BEGIN_LINK" />greiðslustillingar<ph name="END_LINK" /> til 
 <translation id="8406071103346257942">hætta að nota skjálásinn til að fylla út aðgangsorð</translation>
 <translation id="8407618705357144341">Microsoft Entra-tenging:</translation>
 <translation id="8409413588194360210">greiðslumiðlara</translation>
+<translation id="8410622133567216434">Efni sem er sent af síðum sem þú opnar á tilteknum vefsvæðum, t.d. bakgrunnsbeiðnir, færslur á eyðublöðum eða tilkynningar, er sent til Google Cloud eða þriðju aðila til greiningar. Samkvæmt reglum fyrirtækisins þíns kunna gögn að vera skönnuð í leit að viðkvæmu efni eða geymd til yfirferðar hjá kerfisstjóra.</translation>
 <translation id="8410956920192583322">Mánaðarlegar eða 4 afborganir</translation>
 <translation id="8412145213513410671">Hrun (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Þú verður að slá sama aðgangsorðið inn tvisvar.</translation>
@@ -4540,6 +4549,7 @@ Farðu í <ph name="BEGIN_LINK" />greiðslustillingar<ph name="END_LINK" /> til 
 <translation id="854892890027593466">Umslag: C6/C5</translation>
 <translation id="8554010658308662631">Hlaða meira</translation>
 <translation id="8554912124839363479">{NUM_PERMISSIONS,plural, =1{Endurstilla heimild}one{Endurstilla heimild}other{Endurstilla heimildir}}</translation>
+<translation id="8556453936280060080">Þú getur ekki opnað <ph name="SITE" /> eins og stendur vegna þess að vottorð vefsvæðisins notar veikan lykil. Netkerfisvillur og árásir eru yfirleitt tímabundnar og því mun þessi síða líklega virka síðar.</translation>
 <translation id="8557066899867184262">CVC-númer er aftan á kortinu.</translation>
 <translation id="8558347880669160417">Hljóðnemi og myndavél leyfð í þetta skipti</translation>
 <translation id="8559762987265718583">Ekki er hægt að koma á lokaðri tengingu við <ph name="BEGIN_BOLD" /><ph name="DOMAIN" /><ph name="END_BOLD" /> vegna þess að dag- og tímasetning tækisins (<ph name="DATE_AND_TIME" />) er röng.</translation>

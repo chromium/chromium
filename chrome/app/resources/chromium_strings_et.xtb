@@ -39,6 +39,7 @@
 <translation id="1330562121671411446">Keele tuvastamine</translation>
 <translation id="1344429655882689538">{COUNT,plural, =1{Täiustatud kaitse nõuab, et käivitaksite Chromiumi värskenduse rakendamiseks uuesti. Avatud on inkognito või isoleeritud aken. Taaskäivitamisel ei avata seda uuesti.}other{Täiustatud kaitse nõuab, et käivitaksite Chromiumi värskenduse rakendamiseks uuesti. Eri profiilide peale kokku on avatud # inkognito või isoleeritud akent. Taaskäivitamisel ei avata neid uuesti.}}</translation>
 <translation id="1345251407431278948">Kinnitatud! Pääsete pildiotsingule taas juurde tööriistariba uue nupu abil.</translation>
+<translation id="1371721670344140302">Kui lõpetate Chromiumis konto <ph name="USER_EMAIL" /> kasutamise, ei saa te oma telefonis jätkata sealt, kus pooleli jäite.</translation>
 <translation id="1383876407941801731">Otsi</translation>
 <translation id="141901961143729572">Jagage oma mõtteid</translation>
 <translation id="1465192221147974788">Oma akna jagamiseks lubage menüüs System Settings Chromiumi puhul ekraani salvestamine.</translation>
@@ -163,6 +164,7 @@
 <translation id="2635452620547538388">Kinnitage oma isik, et oma kontol <ph name="ACCOUNT_EMAIL" /> Chromiumi andmeid kasutada ja salvestada</translation>
 <translation id="2637732208198500597">{COUNT,plural, =0{Täiustatud kaitse nõuab, et käivitaksite Chromiumi värskenduse rakendamiseks uuesti.}=1{Täiustatud kaitse nõuab, et käivitaksite Chromiumi värskenduse rakendamiseks uuesti. Teie inkognito akent ei avata uuesti.}other{Täiustatud kaitse nõuab, et käivitaksite Chromiumi värskenduse rakendamiseks uuesti. Teie # inkognito akent ei avata uuesti.}}</translation>
 <translation id="263863604136125912">Käivita Chromium</translation>
+<translation id="2640178793698001348">Kui lõpetate Chromiumis konto <ph name="USER_EMAIL" /> kasutamise, ei saa te oma teises seadmes jätkata sealt, kus pooleli jäite.</translation>
 <translation id="2648074677641340862">Installimisel ilmnes operatsioonisüsteemi viga. Laadige Chromium uuesti alla.</translation>
 <translation id="2676569452213089702">Pääsete Geminile Chromiumis oma seadmes hõlpsalt juurde, isegi kui Chromium on minimeeritud.</translation>
 <translation id="2711502716910134313">Chromiumi vaheleht</translation>
@@ -256,6 +258,7 @@
 <translation id="3728124580182886854">Linkige Chromium ja teised Google’i teenused isikupärastamiseks ja muudel eesmärkidel</translation>
 <translation id="3729187154190517324">Otsingu süvendamiseks lisage mitu vahekaarti, faili ja tööriista, kasutades nuppu „Vahekaardi lisamine ja muu“.</translation>
 <translation id="3751920144677881410">Tööriistaribal oleva nupu „Otsingu külgpaneel“ abil saate otsingu külgpaneeli uuesti avada, et sirvimise ajal küsimusi esitada</translation>
+<translation id="3752825155028161026">Hallake, kuidas kasutatakse sirvimisajalugu teie muude andmetega Google'i teenustes. Isikupärastatuma kasutuskogemuse saamiseks lülitage sisse veebi- ja rakendustegevused ning kaasake Chromiumi ajalugu ja tegevused.</translation>
 <translation id="3788675262216168505">Halda Chromiumi profiile</translation>
 <translation id="3790262771324122253">Vaadake, miks Chromium mõned allalaadimised blokeerib</translation>
 <translation id="3793196697433239004">Kasutab seadme salvestusruumi. Chromium eemaldab kasutamata AI-mudelid 45 päeva möödudes või kui salvestusruumi on vähe</translation>
@@ -334,6 +337,7 @@
 <translation id="4549180975214802957">Kui teatate saidist, mis on teie arvates kahjulik, aitate kõigi jaoks veebiturvalisust parandada.</translation>
 <translation id="4570813286784708942">Chromium blokeeris selle allalaadimise, kuna lülitasite Google'i ohutu sirvimise välja ja faili ei saa kinnitada</translation>
 <translation id="4583692638088316420">Proovige Chromiumiga telefonis Google Lensi</translation>
+<translation id="4585792140112663256">Mõlema konto kasutamiseks Chromiumis looge uus profiil.</translation>
 <translation id="4594305310729380060">Selle seadme paroolihaldurisse</translation>
 <translation id="459535195905078186">Chromiumi rakendused</translation>
 <translation id="4598116752460667024">Otsige loendist mis tahes protsessi.</translation>
@@ -347,6 +351,7 @@
 <translation id="4673151026126227699">Kui jagate ka Chromiumi kasutusaruandeid, hõlmavad need teie külastatavaid URL-e</translation>
 <translation id="4673710618874938871">Sisse logitud kasutajana <ph name="USER_NAME" />, liikmesus. Ava kontomenüü</translation>
 <translation id="4677944499843243528">Näib, et profiili kasutab Chromiumi muu protsess (<ph name="PROCESS_ID" />) mingis muus arvutis (<ph name="HOST_NAME" />). Chromium on profiili lukustanud, et seda ei saaks rikkuda. Kui olete kindel, et ükski muu protsess seda profiili ei kasuta, saate profiili avada ja Chromiumi taaskäivitada.</translation>
+<translation id="4678301364380025386">Kui lõpetate Chromiumis konto <ph name="USER_EMAIL" /> kasutamise, ei saa te oma tahvelarvutis jätkata sealt, kus pooleli jäite.</translation>
 <translation id="4680828127924988555">Tühista installimine</translation>
 <translation id="4708193446201257833">Kui olete sisse logitud, siis saate Chromiumis kasutada oma paroole ja oma Google'i konto teisi võimalusi. <ph name="SHORTCUT" /> saab muuta teie Google'i teenuste seadeid.</translation>
 <translation id="4708774505295300557">Keegi on varem selles arvutis Chromiumi sisse loginud kasutajana <ph name="ACCOUNT_EMAIL_LAST" />. Looge uus Chromiumi kasutaja, et oma teave eraldi hoida.</translation>
@@ -385,6 +390,7 @@
 <translation id="5289287148052354622">Hankige Chromiumi rakendus</translation>
 <translation id="5294316920224716406">Kui sirvite inkognito režiimis, hoiatab Chromium teid enne saidi laadimist ebaturvalise ühenduse kaudu</translation>
 <translation id="5296581118566748922">Otsige Chromiumiga</translation>
+<translation id="5296599232588824197">Kui lõpetate Chromiumis konto <ph name="USER_EMAIL" /> kasutamise, ei saa te oma teises arvutis jätkata sealt, kus pooleli jäite.</translation>
 <translation id="5313228254328109263">Chromium Updater Internal Service</translation>
 <translation id="5324450571874973775">Kasutage neid koos teiste Gemini funktsioonidega Chromiumis</translation>
 <translation id="5346389065299425353">Otsingu süvendamine mitme vahelehe, faili ja tööriista lisamisega.</translation>
@@ -536,6 +542,7 @@ Kui see leht ei tööta ootuspäraselt, proovige optimeerimine lubada.</translat
 <translation id="6637855549677695722">Järgmine kord, kui avate oma seadmes <ph name="DEVICE_TYPE" /> Chromiumi, kuvatakse teile viip Chromiumi parimate ohutusfunktsioonide hankimiseks.</translation>
 <translation id="6637908313088374648">Chromium käivitub nüüd Windowsi käivitamisel, et saaksite kohe sirvimist alustada. Saate selle seadetes välja lülitada.</translation>
 <translation id="6644846457769259194">Seadme värskendamine (<ph name="PROGRESS_PERCENT" />)</translation>
+<translation id="6651251230970242022">Kas soovite Chromiumis uuesti kontole <ph name="USER_EMAIL" /> lülituda?</translation>
 <translation id="665732753414869868">Chromium vajab kaamera kasutamise luba, et luua teie ümbruskonnast 3D-kaart</translation>
 <translation id="6669284030132180248">Kui salvestate ka oma järjehoidjad Google'i kontole, saate jälgida Chromiumis toodete hindu ja saada teateid hinnalanguste kohta</translation>
 <translation id="6676384891291319759">Pääs Internetti</translation>
@@ -606,6 +613,7 @@ Uusi järjehoidjaid ei saa teie kontole salvestada, enne kui mõned kustutate. K
 <translation id="7252276985725323153">Alustage kohe sirvimist: Chromiumi saab nüüd käivitada Windowsi käivitamisel.</translation>
 <translation id="7274695763216404502">Kinnitatud! Kasutage pildiotsingut uuesti tööriistariba kaudu.</translation>
 <translation id="7288567540154601580">Vahelehed ja laiendused</translation>
+<translation id="7292471077214270524">Kui lõpetate Chromiumis konto <ph name="USER_EMAIL" /> kasutamise, ei saa te oma teistes seadmetes jätkata sealt, kus pooleli jäite.</translation>
 <translation id="7295544978856094497">{NUM_EXTENSIONS,plural, =1{Chromium soovitab selle eemaldada}other{Chromium soovitab need eemaldada}}</translation>
 <translation id="7296334833518879294">Süsteemiheli jagamiseks avage System Settings ja lubage Chromiumi jaoks valik „System Audio Recording Only“. Seejärel peate Chromiumi taaskäivitama.</translation>
 <translation id="7299899569525778554">Töölaualt otsimine</translation>

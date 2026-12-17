@@ -7496,13 +7496,6 @@ Microsoft SharePoint 和 OneDrive 資訊卡需要額外的管理員設定。想�
 <translation id="5693469654327063861">允許資料遷移</translation>
 <translation id="56936613186060503">下載管理員無法將檔案儲存到 <ph name="GOOGLE_DRIVE_NAME" />。</translation>
 <translation id="569457565603183">自動允許網址/網域在登入畫面上直接進行安全金鑰認證</translation>
-<translation id="5695209488612697377">允許透過內容選單使用預設搜尋引擎。
-
-          如果將這項政策設為停用，內容選單上將不會出現搭配預設搜尋引擎的搜尋項目。
-
-          如果將這項政策設為啟用或不予設定，內容選單上將出現預設搜尋引擎項目。
-
-          這項政策的值只有在 <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" /> 政策啟用時才適用，在其他情況下一概不適用。</translation>
 <translation id="5697306356229823047">回報裝置使用者</translation>
 <translation id="5697387906103995839">停用企業專用擴充功能系統記錄</translation>
 <translation id="569777361305162263">停用以整個分頁顯示促銷內容</translation>

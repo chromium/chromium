@@ -295,6 +295,7 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="1285484354230578868">lagre data i Google Disk-kontoen din</translation>
 <translation id="1286901453440314450">Ikke-klarerte sertifikater</translation>
 <translation id="1288235441231062220">Tegngrensen på <ph name="MAX_CHARS" /> er nådd</translation>
+<translation id="1291216973208695748">Oppgi flere tilbakemeldinger</translation>
 <translation id="1293556467332435079">Filer</translation>
 <translation id="12951065153783848">Organisasjonen din administrerer kontoen din</translation>
 <translation id="129553762522093515">Nylig lukket</translation>
@@ -6086,6 +6087,7 @@ Du har # passord til som er utsatt for sikkerhetsbrudd. Google Passordlagring an
 <translation id="7568014768212280234">Fanegruppen din er full. Nye medlemmer kan ikke bli med via linken</translation>
 <translation id="756876171895853918">Tilpass brukerbildet</translation>
 <translation id="7568790562536448087">Oppdaterer</translation>
+<translation id="7569074589409043705">Skriv tilbakemelding</translation>
 <translation id="7569983096843329377">Svart</translation>
 <translation id="7573594921350120855">Nettsteder bruker vanligvis videokameraet ditt for å kunne tilby kommunikasjonsfunksjoner, som videochat</translation>
 <translation id="7576690715254076113">I rekkefølge</translation>
@@ -6234,6 +6236,7 @@ Du har # passord til som er utsatt for sikkerhetsbrudd. Google Passordlagring an
 <translation id="7744047395460924128">Se utskriftsloggen</translation>
 <translation id="7744192722284567281">Funnet i databrudd</translation>
 <translation id="7745554356330788383">Last inn denne siden på nytt for å ta i bruk de oppdaterte innstillingene dine for «<ph name="EXTENSION_NAME" />» på dette nettstedet</translation>
+<translation id="7746547737780904959">Forhåndsinnstillinger</translation>
 <translation id="7750228210027921155">Bilde i bilde</translation>
 <translation id="7751260505918304024">Vis alle</translation>
 <translation id="7752832973194460442">Informasjon om Android-appen</translation>

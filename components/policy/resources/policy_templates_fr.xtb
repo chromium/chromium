@@ -7669,13 +7669,6 @@ Cette règle concerne à la fois les flux d'authentification à la connexion et 
 <translation id="5693469654327063861">Autoriser la migration de données</translation>
 <translation id="56936613186060503">Le gestionnaire de téléchargement ne proposera pas l'option d'enregistrer des fichiers dans <ph name="GOOGLE_DRIVE_NAME" />.</translation>
 <translation id="569457565603183">URL/domaines automatiquement autorisés à recevoir une attestation des clés de sécurité sur l'écran de connexion</translation>
-<translation id="5695209488612697377">Permet d'utiliser un moteur de recherche par défaut dans le menu contextuel.
-
-          Si vous désactivez cette règle, l'élément de menu contextuel de recherche qui dépend de votre moteur de recherche par défaut ne sera pas disponible.
-
-          Si cette règle est activée ou si elle n'est pas configurée, l'élément de menu contextuel de votre moteur de recherche par défaut sera disponible.
-
-          La valeur de la règle ne s'applique que si la règle <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" /> est activée, et pas autrement.</translation>
 <translation id="5697306356229823047">Générer une liste des utilisateurs de l'appareil</translation>
 <translation id="5697387906103995839">Désactiver la journalisation système des extensions d'entreprise</translation>
 <translation id="569777361305162263">Désactiver l'affichage du contenu promotionnel en mode "Plein onglet"</translation>

@@ -7597,13 +7597,6 @@ Microsoft SharePoint 和 OneDrive 卡片需要由管理员进行额外配置。�
 <translation id="5693469654327063861">允许数据迁移</translation>
 <translation id="56936613186060503">用户无法通过内容下载管理器将文件保存到 <ph name="GOOGLE_DRIVE_NAME" />。</translation>
 <translation id="569457565603183">在登录屏幕上自动允许直接安全密钥认证的网址/网域</translation>
-<translation id="5695209488612697377">允许在上下文菜单中使用默认搜索服务提供商。
-
-          如果您停用了此政策，依赖您的默认搜索服务提供商的搜索上下文菜单项将不可用。
-
-          如果您启用了或未设置此政策，与您的默认搜索服务提供商对应的上下文菜单项将可用。
-
-          此政策的值仅在 <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" /> 政策设为启用时才适用，在其他情况下一概不适用。</translation>
 <translation id="5697306356229823047">报告设备用户</translation>
 <translation id="5697387906103995839">停用企业扩展程序系统日志记录</translation>
 <translation id="569777361305162263">禁止使用整个标签页显示宣传内容</translation>

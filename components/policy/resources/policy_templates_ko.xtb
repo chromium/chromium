@@ -7815,13 +7815,6 @@ Microsoft SharePoint 및 OneDrive 카드에는 추가 관리자 구성이 필요
 <translation id="5693469654327063861">데이터 이전 허용</translation>
 <translation id="56936613186060503">다운로드 관리자에서 파일을 <ph name="GOOGLE_DRIVE_NAME" />에 저장할 수 없게 됩니다.</translation>
 <translation id="569457565603183">로그인 화면에서 자동으로 직접 보안 키 증명을 허용하는 URL/도메인</translation>
-<translation id="5695209488612697377">컨텍스트 메뉴에서 기본 검색 제공업체를 사용 설정합니다.
-
-          정책을 사용 중지하면 기본 검색 공급업체에 의존하는 검색 컨텍스트 메뉴 항목을 사용할 수 없습니다.
-
-          정책이 사용 설정되거나 설정되지 않으면 기본 검색 공급업체의 컨텍스트 메뉴 항목을 사용할 수 있습니다.
-
-          이 정책 값은 <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" /> 정책이 사용 설정된 경우에만 적용되며 다른 경우에는 적용되지 않습니다.</translation>
 <translation id="5697306356229823047">기기 사용자 보고</translation>
 <translation id="5697387906103995839">엔터프라이즈 확장 프로그램 시스템 로깅 사용 중지</translation>
 <translation id="569777361305162263">전체 탭 프로모션 콘텐츠 표시 기능 사용 안함</translation>

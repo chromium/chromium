@@ -128,6 +128,7 @@ Kui soovite näha veel seadeid, mis kasutavad andmeid teie Chrome'i kasutuskogem
 <translation id="1437543266176261764">Käitatakse rakenduses <ph name="APP_NAME" /></translation>
 <translation id="1452651021404174820">Valige seade</translation>
 <translation id="1455845192930279203">Kas soovite faili „<ph name="FILE_NAME" />“ (<ph name="FILE_SIZE" />) domeenist <ph name="DOWNLOAD_DOMAIN" /> ikkagi alla laadida?</translation>
+<translation id="1458392174670503936">Muutke Chrome omanäoliseks ja võtke see endaga kaasa</translation>
 <translation id="1460751212339734034">Säästke aega, tippige vähem</translation>
 <translation id="146522654774760805">Paroolid ja automaattäide</translation>
 <translation id="1466383950273130737">Valige Chrome'i keel</translation>
@@ -855,6 +856,7 @@ Teie krüpteeritud andmeid saab lugeda ainult isik, kes teab teie parooli. Paroo
 <translation id="4320177379694898372">Interneti-ühendus puudub</translation>
 <translation id="4326079409704643112">Chrome’i andmete kasutamiseks ja salvestamiseks oma Google’i kontol kinnitage, et see olete teie</translation>
 <translation id="4335835283689002019">Google'i ohutu sirvimine on väljas</translation>
+<translation id="4340891501470176587">Logige Chrome'i sisse, et kõikides oma seadmetes kasutada järjehoidjaid, paroole ja muud.</translation>
 <translation id="4343250402091037179">Konkreetsel saidil või Chrome'i osas otsimiseks sisestage selle otsetee aadressiribale ja lisage oma eelistatud klaviatuuriotsetee.</translation>
 <translation id="4349691813584114052">Vahelehti ei saa uuesti avada</translation>
 <translation id="4351244548802238354">Sule dialoog</translation>

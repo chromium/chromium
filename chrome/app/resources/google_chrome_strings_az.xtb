@@ -131,6 +131,7 @@ Bəzi funksiyalar əlçatmaz ola bilər ki, nəticədə tərcihlərə edilən d�
 <translation id="2139300032719313227">ChromeOS'i yenidən başladın</translation>
 <translation id="2147218225094845757">Yan paneli gizlədin</translation>
 <translation id="2151406531797534936">İndi Chrome'u yenidən başladın</translation>
+<translation id="2156074900444679177">Chrome (Canary) ilə axtarın</translation>
 <translation id="2163089732491971196">Google Hesabında Chrome datasını istifadə etmək və yadda saxlamaq üçün parol ifadəsi daxil edin</translation>
 <translation id="2170098639895543546">Səhifədə istədiyinizi seçin</translation>
 <translation id="2174917724755363426">Quraşdırma tamamlanmayıb. Ləğv etmək istədiyinizə əminsiniz?</translation>
@@ -438,6 +439,7 @@ Bəzi funksiyalar əlçatmaz ola bilər. Xüsusi profil direktoriyası göstəri
 <translation id="524751727772074981">Chrome-da Gemini ilə istədiyinizi soruşun</translation>
 <translation id="5247617065091903691">Axtarış edərkən sual vermək üçün Google Axtarış yan panelini bərkidə bilərsiniz</translation>
 <translation id="5271833978500241046">Onları Chrome-da digər Gemini funksiyaları ilə birlikdə istifadə edin</translation>
+<translation id="5283588968558149078">Sİ-ni Chrome-da işə salın</translation>
 <translation id="528611299569739095">Bu idarə olunan brauzer <ph name="DOMAIN" /> tərəfindən iş üçün ayarlanmış Gemini-dan istifadə edə bilər. O, məlumat tapa və təşkilatın faylları və xidmətləri əsasında cavablar təqdim edə bilər. Keçid üçün Chrome-u yenidən başlatmaq lazımdır.</translation>
 <translation id="5320351714793324716">Kukilərə icazə versəniz, əvvəlcədən yükləmə zamanı Chrome onlardan istifadə edə bilər</translation>
 <translation id="5321325624576443340">Google Linza əlçatan deyil. Sonra cəhd edin.</translation>
@@ -664,6 +666,7 @@ Bəzi funksiyalar əlçatmaz ola bilər. Xüsusi profil direktoriyası göstəri
 <translation id="7419819959108735624">Google Linza ilə axtarmaq üçün istədiyinizi seçin</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{Bir və ya bir neçə Chrome artırması 1 USB cihazına daxil olurdu}=1{Bir və ya bir neçə Chrome artırması 1 USB cihazına daxil olur}other{Bir və ya bir neçə Chrome artırması # USB cihazına daxil olur}}</translation>
 <translation id="7426611252293106642">Google Chrome düzgün işləməyə bilər, çünki daha bu Linux sistemi üzərində dəstəklənmir</translation>
+<translation id="7428739545490884944">Chrome (Beta) ilə axtarın</translation>
 <translation id="7437998757836447326">Chrome'dan çıxın</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{Chrome 1 dəqiqə istifadə edilmədikdə təşkilat onu avtomatik bağlayır.}other{Chrome # dəqiqə istifadə edilmədikdə təşkilat onu avtomatik bağlayır.}}</translation>
 <translation id="7450541714075000668">Mətn kopyalandı</translation>
@@ -790,6 +793,7 @@ Bəzilərini silənə qədər yeni əlfəcinləri hesabınızda yadda saxlamaq o
 <translation id="8496177819998570653">Google Parol Meneceri</translation>
 <translation id="8498858610309223613">Google Chrome üçün xüsusi güvənlik güncəllənməsi indicə tətbiq edildi. Brauzeri yenidən başladaraq açıq qalmış tablarınızı bərpa edə bilərsiniz.</translation>
 <translation id="8502181052659370">Bu tabı Google Linza ilə axtarın</translation>
+<translation id="8510716236965023037">Chrome (Dev) ilə axtarın</translation>
 <translation id="8520489851087523435">Google Axtarış yan panelini yenidən açın</translation>
 <translation id="8521348052903287641">mDNS nəqliyyatına icazə vermək üçün Google Chrome Dev ümumi qaydası.</translation>
 <translation id="852529348814672339">Chrome-u bu dildə göstərin</translation>

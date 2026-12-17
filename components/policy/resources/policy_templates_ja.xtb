@@ -7417,13 +7417,6 @@ https://wiki.samba.org/index.php/Samba_4.6_Features_added/changed#Kerberos_clien
 <translation id="5693469654327063861">データ移行を許可する</translation>
 <translation id="56936613186060503"><ph name="GOOGLE_DRIVE_NAME" /> にファイルを保存するオプションをダウンロード マネージャーに表示しない。</translation>
 <translation id="569457565603183">ログイン画面で直接のセキュリティ キー構成証明を自動的に許可する URL またはドメイン</translation>
-<translation id="5695209488612697377">コンテキスト メニューでデフォルトの検索プロバイダを使用できるようにします。
-
-          このポリシーを無効にすると、デフォルトの検索プロバイダに依存する検索コンテキスト メニュー項目は使用できません。
-
-          このポリシーを有効にするか未設定のままにすると、デフォルトの検索プロバイダのコンテキスト メニュー項目を使用できます。
-
-          このポリシーの値は <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" /> ポリシーが有効になっている場合のみ適用されます。それ以外の場合は適用されません。</translation>
 <translation id="5697306356229823047">デバイス ユーザーを報告する</translation>
 <translation id="5697387906103995839">エンタープライズ拡張機能のシステムログを無効にする</translation>
 <translation id="569777361305162263">タブ全体にプロモーション コンテンツを表示しない</translation>

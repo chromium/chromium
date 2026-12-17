@@ -22,6 +22,7 @@
 <translation id="1049743911850919806">Gizli Rejim</translation>
 <translation id="1053651653201045802">Çıxılıb. Hesabda əlfəcin, parol və s. istifadə etmək üçün yenidən daxil olun.</translation>
 <translation id="1054745118061919935">Davam etməklə, <ph name="BEGIN_LINK" />Xidmət Şərtləri<ph name="END_LINK" /> ilə razılaşırsınız.</translation>
+<translation id="1058710515475358002">Bu cihazdan <ph name="USER_EMAIL" /> hesabını silin</translation>
 <translation id="10614374240317010">Heç vaxt saxlanılmır</translation>
 <translation id="1062138828266376352">PIN dəyişdirilmədi. İnternet bağlantısını yoxlayın və yenidən cəhd edin</translation>
 <translation id="1063070031224282617">"<ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" />" (<ph name="FILE_SIZE" />) faylını harada yadda saxlayacağınızı seçin</translation>
@@ -480,6 +481,7 @@
 <translation id="2424805048070062787">Bu tab ilə davam edin</translation>
 <translation id="2426805022920575512">Başqa hesab seçin</translation>
 <translation id="2428543302546523788">Oxu rejimi aktiv olduqda keçidlər göstərilsin</translation>
+<translation id="2429624843405543691"><ph name="TAB_TITLE" />, Gemini bu tabda işləyir</translation>
 <translation id="243275146591958220">Endirməni ləğv edin</translation>
 <translation id="2434405374328098816">Artıq <ph name="WEBSITE" /> saytında "<ph name="USERNAME" />" üçün parolu yadda saxlamısınız</translation>
 <translation id="2434918313224755415">Sola sürüşdürərək Anonim rejimdə baxa bilərsiniz.</translation>
@@ -644,6 +646,7 @@
 <translation id="2957817184363338604">Çatlarınız Gemini tarixçənizdə yadda saxlanılacaq. Tarixçəyə audionuz, Gemini Live videoları və ekran paylaşımları, Gemini ilə paylaşdıqlarınız (məsələn, göstərişlər, <ph name="BEGIN_LINK" />qoşmalar<ph name="END_LINK" /> və <ph name="BEGIN_LINK" />ekranlar<ph name="END_LINK" />), Gemini-ın cavabları, tapşırıqlar və alət zəngləri, rəy, Gemini ilə daxil olduğunuz veb-saytlardan məlumatlar, məhsul istifadəsi datası, cihazınızın ümumi məkanı, IP ünvanı və Google Hesabınızdakı Ev və ya İş ünvanları daxildir. Buraya Gemini ilə birləşdirdiyiniz tətbiqlərdən əldə edilən data da daxil ola bilər.</translation>
 <translation id="2962516096219646456">Bütün Avto doldurma datasına baxın</translation>
 <translation id="2965594942405840553">Bu əməliyyat geri qaytarıla bilməz</translation>
+<translation id="2966390291095181124">{count,plural, =1{Tab qrupu, {title}, 1 tab. Gemini bu qrupda işləyir.}other{Tab qrupu, {title}, {count} tab. Gemini bu qrupda işləyir.}}</translation>
 <translation id="2969979262385602596">Hesaba girmək olmur. Sonra cəhd edin.</translation>
 <translation id="2975761176769946178">Keçid tələb olunur</translation>
 <translation id="2976021065742004496">Səhifədə alış-veriş edin, planlaşdırın və hər şey haqqında soruşun</translation>
@@ -845,6 +848,7 @@
 <translation id="3616161326314492065">Foto çəkin, habelə şəkillər yaratmaq və remiks etmək üçün Gemini ilə paylaşın.</translation>
 <translation id="3622175633937495219">Axtarış tarixçəsi (<ph name="COUNT" /> nəticə tapılıb)</translation>
 <translation id="3622367523017909177">Gemini-ın bu addımla bağlı köməyə ehtiyacı var</translation>
+<translation id="3623571857570510177">Əlavə edin</translation>
 <translation id="3625008969091706597">Kənarı çəkərək geri qayıda bilərsiniz.</translation>
 <translation id="362709345066740529">Kartları, lenti və s. bölmələri burada fərdiləşdirin</translation>
 <translation id="3630104167004786843">Güncəlləmələr almayın</translation>

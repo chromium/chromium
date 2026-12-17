@@ -102,6 +102,7 @@
 <translation id="1896602904211344018">A Chrome alkalmazás letöltése</translation>
 <translation id="1919130412786645364">Chrome-bejelentkezés engedélyezése</translation>
 <translation id="1925069572871307609">Ha a jövőben Google Chrome-frissítéseket szeretne kapni, akkor a Windows 10 1809-es vagy újabb verziójára lesz szüksége. Ezen a számítógépen a Windows 10 régebbi verziója fut.</translation>
+<translation id="196082935038228643">Visszavált a(z) <ph name="USER_EMAIL" /> fiókra a Chrome-ban?</translation>
 <translation id="1975069140856174874">Amikor legközelebb megnyitja a Chrome-ot <ph name="DEVICE_TYPE" /> eszközén, megjelenik egy üzenet a Google legjobb biztonsági funkcióinak használatával kapcsolatban.</translation>
 <translation id="1975400514743766362">A Chrome alkalmazással a Google által nyújtott biztonságot is magával viheti <ph name="DEVICE_TYPE" /> eszközén</translation>
 <translation id="1979600810166324878">A Biztonságos Böngészés fokozott védelemmel funkcióval biztonságosabban böngészhet útközben is az iOS rendszeren működő Chrome-mal.</translation>
@@ -184,6 +185,7 @@ Ha ez az oldal nem a várt módon működik, próbálkozzon az optimalizálás e
 <translation id="2747021967398957654">{count,plural, =1{A Chrome egyes adatait még nem mentette a rendszer a Google-fiókjába. A kijelentkezés előtt várjon néhány percet. Ha most jelentkezik ki, akkor ezek az adatok (1 elem) törlődnek.}other{A Chrome egyes adatait még nem mentette a rendszer a Google-fiókjába. A kijelentkezés előtt várjon néhány percet. Ha most jelentkezik ki, akkor ezek az adatok ({count} elem) törlődnek.}}</translation>
 <translation id="2753623023919742414">Kattintson a kereséshez</translation>
 <translation id="2757826245013442432">{COUNT,plural, =0{A Speciális védelemhez újra kell indítania a Chrome-ot a frissítés alkalmazásához}=1{A Speciális védelemhez újra kell indítania a Chrome-ot a frissítés alkalmazásához. Az inkognitó ablak nem fog újra megnyílni.}other{A Speciális védelemhez újra kell indítania a Chrome-ot a frissítés alkalmazásához. A(z) # inkognitóablak nem fog újra megnyílni.}}</translation>
+<translation id="2774258043933839337">Ha nem használja tovább a(z) <ph name="USER_EMAIL" /> fiókot a Chrome-ban, nem fogja tudni ott folytatni a böngészést, ahol abbahagyta a táblagépén.</translation>
 <translation id="2797864378188255696">Amikor <ph name="USER_EMAIL" /> fiókjával bejelentkezik a Google-szolgáltatásokba (például a Gmailbe vagy a YouTube-ba), ugyanazzal a fiókkal automatikusan bejelentkezhet a Chrome-ba is.</translation>
 <translation id="2799162042226656283">Az Ön Chrome böngészője</translation>
 <translation id="2799223571221894425">Újraindítás</translation>
@@ -218,6 +220,7 @@ Ha ez az oldal nem a várt módon működik, próbálkozzon az optimalizálás e
 <translation id="304285957253771186">Figyelmeztetés: A Google Chrome nem tudja megakadályozni, hogy a bővítmények rögzítsék a böngészési előzményeket. A bővítmény Izolált módban való használatának letiltásához törölje e lehetőség bejelölését.</translation>
 <translation id="3045032126857188731">Fordítás nyelve: <ph name="LANGUAGE" /></translation>
 <translation id="3047590466164881923">Visszajelzési párbeszédpanel bezárása</translation>
+<translation id="3053451595142418545">Ha mindkét fiókot használni szeretné a Chrome-ban, hozzon létre egy új profilt.</translation>
 <translation id="306179102415443347">Parancsikon segítségével gyorsan megnyithatja a Google Jelszókezelőt. A parancsikont áthelyezheti a számítógép kezdőképernyőjére vagy az alkalmazásindítóba.</translation>
 <translation id="3065168410429928842">Chrome-lap</translation>
 <translation id="3080151273017101988">A háttéralkalmazások továbbfuttatása, ha a Google Chrome-ot bezárják</translation>
@@ -321,6 +324,7 @@ Ha ez az oldal nem a várt módon működik, próbálkozzon az optimalizálás e
 <translation id="4103543596018881622">A Google Kereső a Chrome-ban kitűzve az eszköztárra!</translation>
 <translation id="4110895483821904099">Új saját Chrome-profil beállítása</translation>
 <translation id="4111566860456076004">A Chrome nem tudja ellenőrizni, hogy honnan származik a bővítmény, amely lehet, hogy nem biztonságos. Távolítsa el a Chrome-ból, hogy a bővítmény a továbbiakban már ne láthassa és módosíthassa az Ön adatait a felkeresett webhelyeken (a személyes adatokat is beleértve).</translation>
+<translation id="4148337376737923185">Vezérlelheti, hogy a böngészési előzmények hogyan legyenek használhatók az Ön egyéb adataival a Google-szolgáltatásokban. A személyre szabottabb élmény érdekében kapcsolja be az Internetes és alkalmazástevékenységek beállítást, és adja hozzá a Chrome-előzményeket és -tevékenységeket.</translation>
 <translation id="4148957013307229264">Telepítés...</translation>
 <translation id="4149882025268051530">Nem sikerült a telepítőnek kibontani a tömörített állományt. Kérjük, töltse le újra a Google Chrome böngészőt.</translation>
 <translation id="415112847282352845">Ha az összes eszközén szeretne hozzáférni címeihez és egyebekhez, jelentkezzen be a Chrome-ba. Ezt a címet a rendszer az Ön Google-fiókjába menti a bejelentkezés után.</translation>
@@ -356,6 +360,7 @@ Ha ez az oldal nem a várt módon működik, próbálkozzon az optimalizálás e
 <translation id="4440999670272408191">Ezeket bármikor eltávolíthatja. A Chrome automatikusan letöltheti őket újra, amikor egy webhelynek vagy funkciónak szüksége van rájuk.</translation>
 <translation id="4450664632294415862">Chrome – Hálózati bejelentkezés – <ph name="PAGE_TITLE" /></translation>
 <translation id="4458462641685292929">Egy másik Google Chrome-művelet is folyamatban van. Próbálkozzon újra később.</translation>
+<translation id="4486932506039159635">Ha nem használja tovább a(z) <ph name="USER_EMAIL" /> fiókot a Chrome-ban, nem fogja tudni ott folytatni a böngészést, ahol abbahagyta a többi eszközén.</translation>
 <translation id="4493028449971051158">Indítási hiba: rendszergazdaként futtassa a telepítőt.</translation>
 <translation id="4501471624619070934">A telepítés sikertelen volt, mivel a hozzáférés korlátozott ebben az országban.</translation>
 <translation id="4501839397124711198">Kitűzheti a Google Keresőt az oldalsó panelen, hogy böngészés közben kérdéseket tehessen fel.</translation>
@@ -368,6 +373,7 @@ Ha ez az oldal nem a várt módon működik, próbálkozzon az optimalizálás e
 <translation id="4608435347866444037">A kép megkeresése a Google Lens használatával</translation>
 <translation id="4624065194742029982">Chrome inkognitó mód</translation>
 <translation id="4680828127924988555">Telepítés megszakítása</translation>
+<translation id="4708752532105362423">Ha nem használja tovább a(z) <ph name="USER_EMAIL" /> fiókot a Chrome-ban, nem fogja tudni ott folytatni a böngészést, ahol abbahagyta a telefonján.</translation>
 <translation id="4720851490453439956">Google-frissítési belső szolgáltatás</translation>
 <translation id="4724676981607797757">A telepítés nem támogatott protokoll hiba miatt nem sikerült.</translation>
 <translation id="4728575227883772061">A telepítés váratlan hiba miatt nem sikerült. Ha a Google Chrome jelenleg fut, zárja be, majd próbálkozzon újra.</translation>
@@ -401,6 +407,7 @@ Ha ez az oldal nem a várt módon működik, próbálkozzon az optimalizálás e
 <translation id="5003967926796347400">Kattintson a „Google Jelszókezelő” lehetőségre</translation>
 <translation id="5043786843026425788">További információ a Google Lens szolgáltatással való keresésről a Chrome-ban</translation>
 <translation id="504867494566807945">A Chrome-ban bármely alkalmazásból megnyithatja a linkeket. A Chrome a tálcára is ki lesz tűzve, így könnyen hozzáférhet.</translation>
+<translation id="5063105938851626283">Ha nem használja tovább a(z) <ph name="USER_EMAIL" /> fiókot a Chrome-ban, nem fogja tudni ott folytatni a böngészést, ahol abbahagyta a másik számítógépén.</translation>
 <translation id="507983337152787026">Új témaszál indítása a Google Keresővel</translation>
 <translation id="5098698934038952252">{COUNT,plural, =1{A Speciális védelemhez újra kell indítania a Chrome-ot a frissítés alkalmazásához. Van megnyitott inkognitó vagy izolált ablak. Az újraindítás után nem fog újra megnyílni.}other{A Speciális védelemhez újra kell indítania a Chrome-ot a frissítés alkalmazásához. # inkognitó és izolált ablak van megnyitva a profilokban. Az újraindítás után nem fognak újra megnyílni.}}</translation>
 <translation id="5105120510934353742">Ha a jövőben Google Chrome-frissítéseket szeretne kapni, akkor a macOS 13-as vagy újabb verziójára lesz szüksége. Ezen a számítógépen a macOS 12 fut.</translation>
@@ -567,6 +574,7 @@ Ha ez az oldal nem a várt módon működik, próbálkozzon az optimalizálás e
 <translation id="6532945796722480006">A Gemini megnyitása a Chrome Canaryban</translation>
 <translation id="6539493053177300926">Könnyen hozzáférhet a Gemini a Chrome-ban szolgáltatáshoz az eszközén, még akkor is, ha a Chromium kis méretre van állítva.</translation>
 <translation id="6556755379298048869">Keresés billentyűparancs használatával.</translation>
+<translation id="6568596721337235845">Ha nem használja tovább a(z) <ph name="USER_EMAIL" /> fiókot a Chrome-ban, nem fogja tudni ott folytatni a böngészést, ahol abbahagyta a másik eszközén.</translation>
 <translation id="6585124893636629274">A Gemini a Chrome-ban bezárása</translation>
 <translation id="659498884637196217">A Google Jelszókezelőben ezen az eszközön</translation>
 <translation id="6612152958212564387">Ön nem küld használati statisztikákat és hibajelentéseket a Google-nak. <ph name="BEGIN_LINK" />Kezelés<ph name="END_LINK" /></translation>

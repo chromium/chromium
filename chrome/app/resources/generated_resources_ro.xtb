@@ -295,6 +295,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="1285484354230578868">Stocați datele în contul Google Drive</translation>
 <translation id="1286901453440314450">Certificate care nu prezintă încredere</translation>
 <translation id="1288235441231062220">Limita de <ph name="MAX_CHARS" /> de caractere a fost atinsă</translation>
+<translation id="1291216973208695748">Oferă feedback suplimentar</translation>
 <translation id="1293556467332435079">Fișiere</translation>
 <translation id="12951065153783848">Organizația ta îți gestionează contul</translation>
 <translation id="129553762522093515">Închise recent</translation>
@@ -6067,6 +6068,7 @@ Mai ai # de parole compromise. Managerul de parole Google recomandă să verific
 <translation id="7568014768212280234">Grupul de file este plin; membrii noi nu se pot alătura folosind linkul</translation>
 <translation id="756876171895853918">Personalizează avatarul</translation>
 <translation id="7568790562536448087">Se actualizează</translation>
+<translation id="7569074589409043705">Scrie feedback</translation>
 <translation id="7569983096843329377">Negru</translation>
 <translation id="7573594921350120855">Site-urile folosesc de obicei camera video pentru opțiuni de comunicare, cum ar fi chatul video</translation>
 <translation id="7576690715254076113">Colaționează</translation>
@@ -6214,6 +6216,7 @@ Mai ai # de parole compromise. Managerul de parole Google recomandă să verific
 <translation id="7744047395460924128">Vezi istoricul de printare</translation>
 <translation id="7744192722284567281">S-a găsit în urma încălcării securității datelor</translation>
 <translation id="7745554356330788383">Reîncarcă pagina pentru a aplica setările actualizate pentru <ph name="EXTENSION_NAME" /> pe acest site</translation>
+<translation id="7746547737780904959">Presetări</translation>
 <translation id="7750228210027921155">Picture-in-picture</translation>
 <translation id="7751260505918304024">Afișați-le pe toate</translation>
 <translation id="7752832973194460442">Informații despre aplicațiile pentru Android</translation>

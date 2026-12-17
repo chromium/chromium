@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">稍後載入網頁</translation>
 <translation id="1010225406377140704">聯絡發送者索取新連結</translation>
 <translation id="1011206368273183593">正在準備檔案</translation>
+<translation id="1014131330798096362">此模式似乎與有效的電郵地址網域不符。使用者可能會無法登入或會被登出。</translation>
 <translation id="1014509239502131234">正在復原結果</translation>
 <translation id="1015730422737071372">提供額外詳情</translation>
 <translation id="1016671033299705843">安全地新增駕駛執照</translation>
@@ -2197,6 +2198,7 @@
 <translation id="4668929960204016307">，</translation>
 <translation id="4670064810192446073">虛擬實境</translation>
 <translation id="4671339777629075741">DL 信封</translation>
+<translation id="4673368870541813206">資料由網頁傳送</translation>
 <translation id="4675391562155186035">密鑰 • Chrome 設定檔</translation>
 <translation id="467662567472608290">伺服器無法證明其屬於 <ph name="DOMAIN" /> 網域；伺服器的安全性憑證含有錯誤。這可能是因為設定錯誤，或有攻擊者攔截您的連線。</translation>
 <translation id="4677585247300749148"><ph name="URL" /> 希望回應無障礙功能事件</translation>
@@ -4458,6 +4460,7 @@
 <translation id="8406071103346257942">停止使用螢幕鎖定功能填入密碼</translation>
 <translation id="8407618705357144341">Microsoft Entra 加入狀態：</translation>
 <translation id="8409413588194360210">付款處理常式</translation>
+<translation id="8410622133567216434">你在特定網站瀏覽的網頁所傳送的內容 (例如背景要求、表格項目或提示) 會送交 Google Cloud 或第三方分析。根據你機構的政策，系統可能會掃瞄資料以找出敏感內容，或儲存資料以供管理員審核。</translation>
 <translation id="8410956920192583322">每月或分 4 期付款</translation>
 <translation id="8412145213513410671">當機次數 (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">您必須輸入兩次相同的複雜密碼。</translation>

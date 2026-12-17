@@ -295,6 +295,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="1285484354230578868">Lưu trữ dữ liệu trong tài khoản Google Drive của bạn</translation>
 <translation id="1286901453440314450">Chứng chỉ không đáng tin cậy</translation>
 <translation id="1288235441231062220">Đã đạt đến giới hạn <ph name="MAX_CHARS" /> ký tự</translation>
+<translation id="1291216973208695748">Cung cấp thêm ý kiến phản hồi</translation>
 <translation id="1293556467332435079">Tệp</translation>
 <translation id="12951065153783848">Tài khoản của bạn do tổ chức bạn quản lý</translation>
 <translation id="129553762522093515">Các thẻ đã đóng gần đây</translation>
@@ -6093,6 +6094,7 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="7568014768212280234">Nhóm thẻ của bạn đã đầy, thành viên mới không thể tham gia bằng đường liên kết</translation>
 <translation id="756876171895853918">Tùy chỉnh hình đại diện</translation>
 <translation id="7568790562536448087">Đang cập nhật</translation>
+<translation id="7569074589409043705">Viết ý kiến phản hồi</translation>
 <translation id="7569983096843329377">Đen</translation>
 <translation id="7573594921350120855">Các trang web thường sử dụng camera cho các tính năng giao tiếp như trò chuyện video</translation>
 <translation id="7576690715254076113">Đối chiếu</translation>
@@ -6241,6 +6243,7 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="7744047395460924128">Xem lịch sử in của bạn</translation>
 <translation id="7744192722284567281">Phát hiện thấy trong một sự cố rò rỉ dữ liệu</translation>
 <translation id="7745554356330788383">Tải lại trang này để áp dụng chế độ cài đặt đã cập nhật cho "<ph name="EXTENSION_NAME" />" trên trang web này</translation>
+<translation id="7746547737780904959">Giá trị đặt trước</translation>
 <translation id="7750228210027921155">Hình trong hình</translation>
 <translation id="7751260505918304024">Hiển thị tất cả</translation>
 <translation id="7752832973194460442">Thông tin về ứng dụng Android</translation>

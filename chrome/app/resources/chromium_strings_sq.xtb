@@ -40,6 +40,7 @@ Disa funksione mund të mos ofrohen dhe ndryshimet në preferenca nuk do të ruh
 <translation id="1330562121671411446">Zbulo gjuhën</translation>
 <translation id="1344429655882689538">{COUNT,plural, =1{"Mbrojtja e përparuar" kërkon që të nisësh sërish Chromium për të zbatuar një përditësim. Është hapur një "Dritare e izoluar" ose "E fshehtë". Ajo nuk do të rihapet pasi ta nisësh sërish.}other{"Mbrojtja e përparuar" kërkon që të nisësh sërish Chromium për të zbatuar një përditësim. Janë hapur # "Dritare të izoluara" dhe "Të fshehta" nëpër profile. Ato nuk do të rihapen pasi ta nisësh sërish.}}</translation>
 <translation id="1345251407431278948">U gozhdua! Mund të qasesh përsëri te "Kërkimi nëpërmjet imazheve" nga butoni i ri në shiritin e veglave</translation>
+<translation id="1371721670344140302">Nëse ndalon së përdoruri <ph name="USER_EMAIL" /> si llogarinë tënde në Chromium, nuk do të mund të vazhdosh aty ku e ke lënë në telefonin tënd.</translation>
 <translation id="1383876407941801731">Kërko</translation>
 <translation id="141901961143729572">Ndaj mendimet e tua</translation>
 <translation id="1465192221147974788">Për të ndarë dritaren tënde, lejo regjistrimin e ekranit për Chromium te "Cilësimet e sistemit".</translation>
@@ -164,6 +165,7 @@ Disa funksione mund të mos ofrohen dhe ndryshimet në preferenca nuk do të ruh
 <translation id="2635452620547538388">Verifiko që je ti për të përdorur dhe ruajtur të dhënat e Chromium në llogarinë tënde <ph name="ACCOUNT_EMAIL" /></translation>
 <translation id="2637732208198500597">{COUNT,plural, =0{"Mbrojtja e përparuar" kërkon që të hapësh përsëri Chromium për të zbatuar një përditësim}=1{"Mbrojtja e përparuar" kërkon që të hapësh përsëri Chromium për të zbatuar një përditësim. Dritarja jote "e fshehtë" nuk do të rihapet.}other{"Mbrojtja e përparuar" kërkon që të hapësh përsëri Chromium për të zbatuar një përditësim. # dritaret e tua "të fshehta" nuk do të rihapen.}}</translation>
 <translation id="263863604136125912">Nis Chromium</translation>
+<translation id="2640178793698001348">Nëse ndalon së përdoruri <ph name="USER_EMAIL" /> si llogarinë tënde në Chromium, nuk do të mund të vazhdosh aty ku e ke lënë në pajisjen tjetër.</translation>
 <translation id="2648074677641340862">Ndodhi një gabim në sistemin operativ gjatë instalimit. Shkarko përsëri Chromium.</translation>
 <translation id="2676569452213089702">Qasu me lehtësi për të përdorur Gemini në Chromium në pajisjen tënde, edhe nëse Chromium është i minimizuar.</translation>
 <translation id="2711502716910134313">Skeda Chromium</translation>
@@ -257,6 +259,7 @@ Disa funksione mund të mos ofrohen dhe ndryshimet në preferenca nuk do të ruh
 <translation id="3728124580182886854">Lidh Chromium dhe shërbimet e tjera të Google për personalizimin dhe qëllime të tjera</translation>
 <translation id="3729187154190517324">Thelloje kërkimin duke shtuar disa skeda, skedarë dhe vegla duke përdorur butonin "Shto një skedë dhe më shumë".</translation>
 <translation id="3751920144677881410">Nga butoni "Paneli anësor i 'Kërko'" në shiritin e veglave, mund të rihapësh panelin anësor të "Kërko" për të bërë pyetje ndërkohë që shfleton</translation>
+<translation id="3752825155028161026">Kontrollo se si përdoret historiku i shfletimit me të dhënat e tua të tjera në shërbimet e Google. Për të marrë përvoja më të personalizuara, aktivizo "Aktivitetin e uebit dhe të aplikacioneve" dhe përfshi historikun dhe aktivitetin e Chromium.</translation>
 <translation id="3788675262216168505">Menaxho profilet e Chromium</translation>
 <translation id="3790262771324122253">Mëso se pse Chromium i bllokon disa shkarkime</translation>
 <translation id="3793196697433239004">Përdor hapësirën ruajtëse të pajisjes. Chromium i heq modelet e papërdorura të IA-së pas 45 ditësh ose kur hapësira ruajtëse është në nivel të ulët</translation>
@@ -335,6 +338,7 @@ Disa funksione mund të mos ofrohen dhe ndryshimet në preferenca nuk do të ruh
 <translation id="4549180975214802957">Përmirëso sigurinë online për të gjithë kur raporton një sajt që mendon se është i dëmshëm.</translation>
 <translation id="4570813286784708942">Chromium e bllokoi këtë shkarkim sepse ke çaktivizuar "Shfletimin e sigurt" dhe skedari nuk mund të verifikohet</translation>
 <translation id="4583692638088316420">Provo "Lenten e Google" me Chromium në telefonin tënd</translation>
+<translation id="4585792140112663256">Për t'i përdorur të dyja llogaritë në Chromium, krijo një profil të ri.</translation>
 <translation id="4594305310729380060">Te "Menaxheri i Fjalëkalimeve" në këtë pajisje</translation>
 <translation id="459535195905078186">Aplikacionet Chromium</translation>
 <translation id="4598116752460667024">Kërko për çdo proces nga lista.</translation>
@@ -348,6 +352,7 @@ Disa funksione mund të mos ofrohen dhe ndryshimet në preferenca nuk do të ruh
 <translation id="4673151026126227699">Nëse ndan edhe raportet e përdorimit të Chromium, ato raporte përfshijnë URL-të që ti viziton</translation>
 <translation id="4673710618874938871">Identifikuar si <ph name="USER_NAME" />, anëtarësim. Hap menynë e llogarisë</translation>
 <translation id="4677944499843243528">Profili duket të jetë në përdorim nga një tjetër proces i Chromium (<ph name="PROCESS_ID" />) në një tjetër kompjuter (<ph name="HOST_NAME" />). Chromium ka kyçur profilin që të mos dëmtohet. Nëse je i sigurt që asnjë proces tjetër nuk po e përdor këtë profil, mund të shkyçësh profilin dhe ta nisësh sërish Chromium.</translation>
+<translation id="4678301364380025386">Nëse ndalon së përdoruri <ph name="USER_EMAIL" /> si llogarinë tënde në Chromium, nuk do të mund të vazhdosh aty ku e ke lënë në tabletin tënd.</translation>
 <translation id="4680828127924988555">Anulo instalimin</translation>
 <translation id="4708193446201257833">Kur je i identifikuar, mund të përdorësh fjalëkalimet dhe më shumë nga "Llogaria jote e Google" në Chromium. <ph name="SHORTCUT" /> mund të ndryshojë cilësimet e shërbimeve të tua të Google.</translation>
 <translation id="4708774505295300557">Dikush është identifikuar më parë në Chromium në këtë kompjuter si <ph name="ACCOUNT_EMAIL_LAST" />. Krijo një përdorues të ri të Chromium për t'i mbajtur të ndara informacionet e tua.</translation>
@@ -386,6 +391,7 @@ Disa funksione mund të mos ofrohen dhe ndryshimet në preferenca nuk do të ruh
 <translation id="5289287148052354622">Merr aplikacionin e Chromium</translation>
 <translation id="5294316920224716406">Kur shfleton në "Modalitetin 'e fshehtë'", Chromium do të të paralajmërojë para se të ngarkojë një sajt duke përdorur një lidhje të pasigurt</translation>
 <translation id="5296581118566748922">Kërko me Chromium</translation>
+<translation id="5296599232588824197">Nëse ndalon së përdoruri <ph name="USER_EMAIL" /> si llogarinë tënde në Chromium, nuk do të mund të vazhdosh aty ku e ke lënë në kompjuterin tjetër.</translation>
 <translation id="5313228254328109263">Chromium Updater Internal Service</translation>
 <translation id="5324450571874973775">Përdori ato bashkë me veçoritë e tjera të Gemini në Chromium</translation>
 <translation id="5346389065299425353">Thelloje kërkimin duke shtuar disa skeda, skedarë dhe vegla</translation>
@@ -537,6 +543,7 @@ Nëse kjo faqe nuk funksionon siç pritet, provo të lejosh optimizimin.</transl
 <translation id="6637855549677695722">Herën tjetër që do të hapësh Chromium në <ph name="DEVICE_TYPE" />, do të shikosh një kërkesë për të marrë veçoritë më të mira të sigurisë të Chromium.</translation>
 <translation id="6637908313088374648">Chromium tani niset kur niset Windows që të mund të fillosh të shfletosh menjëherë. Mund ta çaktivizosh këtë te cilësimet.</translation>
 <translation id="6644846457769259194">Po përditëson pajisjen (<ph name="PROGRESS_PERCENT" />)</translation>
+<translation id="6651251230970242022">Të ndryshohet llogaria jote në Chromium përsëri në <ph name="USER_EMAIL" />?</translation>
 <translation id="665732753414869868">Chromium ka nevojë për lejen e kamerës për të krijuar një hartë 3D të ambientit tënd rrethues</translation>
 <translation id="6669284030132180248">Nëse i ruan faqeshënuesit e tu vetëm në "Llogarinë tënde të Google", mund t'i monitorosh çmimet e produkteve në Chromium dhe të marrësh njoftime kur të ulet çmimi</translation>
 <translation id="6676384891291319759">Qasu në internet</translation>
@@ -607,6 +614,7 @@ Faqeshënuesit e rinj nuk mund të ruhen në llogarinë tënde derisa të fshish
 <translation id="7252276985725323153">Fillo të shfletosh menjëherë: Chromium tani mund të niset kur të niset Windows.</translation>
 <translation id="7274695763216404502">U gozhdua! Përdor përsëri "Kërkimin nëpërmjet imazheve" nga shiriti i veglave</translation>
 <translation id="7288567540154601580">Skedat dhe shtesat</translation>
+<translation id="7292471077214270524">Nëse ndalon së përdoruri <ph name="USER_EMAIL" /> si llogarinë tënde në Chromium, nuk do të mund të vazhdosh aty ku e ke lënë në pajisjet e tjera.</translation>
 <translation id="7295544978856094497">{NUM_EXTENSIONS,plural, =1{Chromium rekomandon që ta heqësh atë}other{Chromium rekomandon që t'i heqësh ato}}</translation>
 <translation id="7296334833518879294">Për të ndarë audion e sistemit, hap "Cilësimet e sistemit" dhe lejo "Vetëm regjistrimin e audios së sistemit" për Chromium. Më pas do të të duhet të rinisësh Chromium.</translation>
 <translation id="7299899569525778554">Kërko nga desktopi</translation>

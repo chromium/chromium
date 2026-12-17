@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Pakia ukurasa baadaye</translation>
 <translation id="1010225406377140704">Wasiliana na aliyekituma akupe kiungo kipya</translation>
 <translation id="1011206368273183593">Inatayarisha faili</translation>
+<translation id="1014131330798096362">Muundo huu hauonekani kulingana na kikoa sahihi cha anwani ya barua pepe. Huenda watumiaji wakashindwa kuingia katika akaunti au wakaondolewa kwenye akaunti.</translation>
 <translation id="1014509239502131234">Inatendua matokeo</translation>
 <translation id="1015730422737071372">Toa maelezo ya ziada</translation>
 <translation id="1016671033299705843">Weka leseni ya udereva kwa njia salama</translation>
@@ -2198,6 +2199,7 @@ Ili ufiche chaguo za kulipa baadaye, nenda kwenye <ph name="BEGIN_LINK" />mipang
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Uhalisia pepe</translation>
 <translation id="4671339777629075741">Bahasha ya ukubwa wa DL</translation>
+<translation id="4673368870541813206">Data hutumwa na ukurasa wa wavuti</translation>
 <translation id="4675391562155186035">Ufunguo wa siri • Wasifu wako wa Chrome</translation>
 <translation id="467662567472608290">Seva hii haikuweza kuthibitisha kuwa ni <ph name="DOMAIN" />; cheti chake cha usalama kina hitilafu. Hii inaweza kusababishwa na usanidi usiofaa au mvamizi kuingilia muunganisho wako.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> inataka kushughulikia matukio ya zana za walio na matatizo ya kuona au kusikia</translation>
@@ -4457,6 +4459,7 @@ Ili ufiche chaguo za kulipa baadaye, nenda kwenye <ph name="BEGIN_LINK" />mipang
 <translation id="8406071103346257942">acha kutumia mbinu ya kufunga skrini yako ili kujaza manenosiri</translation>
 <translation id="8407618705357144341">Kujiunga na Microsoft Entra:</translation>
 <translation id="8409413588194360210">vidhibiti vya malipo</translation>
+<translation id="8410622133567216434">Maudhui yanayotumwa na kurasa unazotembelea kwenye tovuti fulani, kama vile maombi yanayotumwa chinichini, fomu unazojaza au vidokezo, hutumwa kwenye Wingu la Google au mifumo ya washirika wengine ili kuchanganuliwa. Kulingana na sera za shirika lako, data inaweza kuchanganuliwa ili kubaini ikiwa ina maudhui nyeti au kuhifadhiwa ili ikaguliwe na msimamizi.</translation>
 <translation id="8410956920192583322">Kila mwezi au malipo 4 ya polepole</translation>
 <translation id="8412145213513410671">Mivurugo ( <ph name="CRASH_COUNT" /> )</translation>
 <translation id="8412392972487953978">Lazima uingize kaulisiri ile ile mara mbili.</translation>

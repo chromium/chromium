@@ -7939,13 +7939,6 @@ Esta política afeta os fluxos de autenticação da tela de bloqueio e de login.
 <translation id="5693469654327063861">Permitir migração de dados</translation>
 <translation id="56936613186060503">O gerenciador de downloads não terá a opção de salvar arquivos no <ph name="GOOGLE_DRIVE_NAME" />.</translation>
 <translation id="569457565603183">URLs/domínios com permissão automática para atestado direto de chave de segurança na tela de login</translation>
-<translation id="5695209488612697377">Ativa o uso de um provedor de pesquisa padrão no menu de contexto.
-
-          Se esta política for definida como desativada, o item do menu de contexto da pesquisa que depende do provedor de pesquisa padrão não estará disponível.
-
-          Se esta política for definida como ativada ou não for definida, o item do menu de contexto para o provedor de pesquisa padrão estará disponível.
-
-          O valor da política só é aplicado quando a <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" /> está ativada. Caso contrário, ele não é aplicável.</translation>
 <translation id="5697306356229823047">Reporta os usuários do dispositivo</translation>
 <translation id="5697387906103995839">Desativar a geração de registros do sistema de extensões empresariais</translation>
 <translation id="569777361305162263">Desativar a exibição de conteúdo promocional na guia inteira</translation>

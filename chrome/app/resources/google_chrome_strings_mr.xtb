@@ -132,6 +132,7 @@
 <translation id="2139300032719313227">ChromeOS रीस्टार्ट करा</translation>
 <translation id="2147218225094845757">साइड पॅनल लपवा</translation>
 <translation id="2151406531797534936">कृपया आता Chrome रीस्टार्ट करा</translation>
+<translation id="2156074900444679177">Chrome (कॅनरी) वापरून शोधा</translation>
 <translation id="2163089732491971196">तुमच्या Google खाते मधील Chrome डेटा वापरण्यासाठी आणि सेव्ह करण्यासाठी, तुमचा पासफ्रेझ वापरा</translation>
 <translation id="2170098639895543546">पेजवरील कोणतीही गोष्ट निवडा</translation>
 <translation id="2174917724755363426">इंस्टॉलेशन पूर्ण झाले नाही. तुम्हाला नक्की रद्द करायचे आहे का?</translation>
@@ -667,6 +668,7 @@ Google Chrome तुमची सेटिंग्ज पुन्हा मि
 <translation id="7419819959108735624">Google Lens वापरून शोधण्यासाठी काहीही निवडा</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{1 HID device was being accessed by one or more Chromium extensions}=1{१ USB डिव्हाइस हे एक किंवा त्याहून अधिक Chrome एक्स्टेंशनद्वारे अ‍ॅक्सेस केले जात आहे}other{# USB डिव्हाइस ही एक किंवा त्याहून अधिक Chrome एक्स्टेंशनद्वारे अ‍ॅक्सेस केली जात आहेत}}</translation>
 <translation id="7426611252293106642">Google Chrome कदाचित योग्यरीत्या काम करणार नाही, कारण त्याला आता या Linux डिस्ट्रिब्यूशनवर सपोर्ट नाही</translation>
+<translation id="7428739545490884944">Chrome (बीटा) वापरून शोधा</translation>
 <translation id="7437998757836447326">Chrome मधून साइन आउट करा</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{Chrome १ मिनिटासाठी वापरले जात नाही, तेव्हा तुमची संस्था ते आपोआप बंद करते.}other{Chrome # मिनिटांसाठी वापरले जात नाही, तेव्हा तुमची संस्था ते आपोआप बंद करते.}}</translation>
 <translation id="7450541714075000668">मजकूर कॉपी केला</translation>
@@ -794,6 +796,7 @@ Google Chrome तुमची सेटिंग्ज पुन्हा मि
 <translation id="8496177819998570653">Google Password Manager</translation>
 <translation id="8498858610309223613">Google Chrome साठी आत्ताच एक विशिष्ट सुरक्षितता अपडेट लागू करण्यात आला. आता रीस्टार्ट करा आणि आम्ही तुमचे टॅब रिस्टोअर करू.</translation>
 <translation id="8502181052659370">Google Lens वापरून हा टॅब शोधा</translation>
+<translation id="8510716236965023037">Chrome (डेव्हलपर) वापरून शोधा</translation>
 <translation id="8520489851087523435">Google Search साइड पॅनल पुन्हा उघडा</translation>
 <translation id="8521348052903287641">Google Chrome विकासकाने mDNS रहदारीस अनुमती देण्यासाठी इनबाउंड नियम.</translation>
 <translation id="852529348814672339">Chrome या भाषेमध्ये दाखवा</translation>

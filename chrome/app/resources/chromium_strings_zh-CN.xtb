@@ -38,6 +38,7 @@
 <translation id="1330562121671411446">检测语言</translation>
 <translation id="1344429655882689538">{COUNT,plural, =1{高级保护计划要求您重新启动 Chromium 以应用一项更新。有无痕式窗口或隔离窗口处于打开状态。重新启动后，这个窗口不会重新打开。}other{高级保护计划要求您重新启动 Chromium 以应用一项更新。有 # 个无痕式窗口和隔离窗口在多份个人资料中打开。重新启动后，这些窗口不会重新打开。}}</translation>
 <translation id="1345251407431278948">已固定！您可以通过工具栏中的新按钮再次使用图片搜索功能</translation>
+<translation id="1371721670344140302">如果您停止在 Chromium 中使用 <ph name="USER_EMAIL" /> 账号，您将无法在手机上接续之前的进度。</translation>
 <translation id="1383876407941801731">搜索</translation>
 <translation id="141901961143729572">分享您的想法</translation>
 <translation id="1465192221147974788">若要共享窗口，请在“系统设置”中为 Chromium 启用屏幕录制功能。</translation>
@@ -162,6 +163,7 @@
 <translation id="2635452620547538388">请验证您的身份，以便将 Chromium 数据保存在您的账号 <ph name="ACCOUNT_EMAIL" /> 中并使用这些数据</translation>
 <translation id="2637732208198500597">{COUNT,plural, =0{高级保护计划要求您重新启动 Chromium 以应用一项更新}=1{高级保护计划要求您重新启动 Chromium 以应用一项更新。无痕式窗口将不会重新打开。}other{高级保护计划要求您重新启动 Chromium 以应用一项更新。# 个无痕式窗口将不会重新打开。}}</translation>
 <translation id="263863604136125912">启动 Chromium</translation>
+<translation id="2640178793698001348">如果您停止在 Chromium 中使用 <ph name="USER_EMAIL" /> 账号，您将无法在其他设备上接续之前的进度。</translation>
 <translation id="2648074677641340862">安装过程中出现操作系统错误。请重新下载 Chromium。</translation>
 <translation id="2676569452213089702">在设备上轻松使用 Chromium 中的 Gemini，即使 Chromium 已最小化也无妨。</translation>
 <translation id="2711502716910134313">Chromium 标签页</translation>
@@ -255,6 +257,7 @@
 <translation id="3728124580182886854">关联 Chromium 和其他 Google 服务，以便获得个性化体验和实现其他用途</translation>
 <translation id="3729187154190517324">使用“添加标签页等”按钮，添加多个标签页、文件和工具，让搜索更深入、更精准。</translation>
 <translation id="3751920144677881410">点击工具栏上的“‘搜索’侧边栏”按钮，即可重新打开“搜索”侧边栏，以便在浏览时随时提问</translation>
+<translation id="3752825155028161026">控制如何将浏览记录与您在各项 Google 服务中的其他数据结合使用。如需获得更加个性化的体验，请开启“网络与应用活动记录”，并包含 Chromium 历史记录和活动记录。</translation>
 <translation id="3788675262216168505">管理 Chromium 个人资料</translation>
 <translation id="3790262771324122253">了解 Chromium 为何会拦截部分下载内容</translation>
 <translation id="3793196697433239004">会占用设备存储空间。Chromium 会在 45 天后或存储空间不足时移除未使用的 AI 模型</translation>
@@ -334,6 +337,7 @@
 <translation id="4549180975214802957">举报您认为有害的网站，帮助我们为所有人改善网络安全环境。</translation>
 <translation id="4570813286784708942">Chromium 阻止了此项下载操作，因为您关闭了安全浏览功能，系统无法验证该文件</translation>
 <translation id="4583692638088316420">借助 Chromium 在手机上试用 Google 智能镜头</translation>
+<translation id="4585792140112663256">如需在 Chromium 中使用这两个账号，请创建新的个人资料。</translation>
 <translation id="4594305310729380060">保存到此设备上的密码管理工具中</translation>
 <translation id="459535195905078186">Chromium 应用</translation>
 <translation id="4598116752460667024">从列表中搜索任何进程。</translation>
@@ -347,6 +351,7 @@
 <translation id="4673151026126227699">如果您还分享 Chromium 使用情况报告，这些报告会包含您访问过的网址</translation>
 <translation id="4673710618874938871">已登录身份为：<ph name="USER_NAME" />，会员。打开账号菜单</translation>
 <translation id="4677944499843243528">其他计算机 (<ph name="HOST_NAME" />) 的另一个 Chromium 进程 (<ph name="PROCESS_ID" />) 好像正在使用此个人资料。Chromium 已锁定此个人资料以防止其受损。如果您确定其他进程目前未使用此个人资料，请为其解锁并重新启动 Chromium。</translation>
+<translation id="4678301364380025386">如果您停止在 Chromium 中使用 <ph name="USER_EMAIL" /> 账号，您将无法在平板电脑上接续之前的进度。</translation>
 <translation id="4680828127924988555">取消安装</translation>
 <translation id="4708193446201257833">登录后，您可以在 Chromium 中使用 Google 账号中的密码等信息。使用 <ph name="SHORTCUT" /> 可以更改 Google 服务设置。</translation>
 <translation id="4708774505295300557">之前已有人在此计算机上以 <ph name="ACCOUNT_EMAIL_LAST" /> 的身份登录了 Chromium。请新建一个 Chromium 用户来单独保存您的信息。</translation>
@@ -385,6 +390,7 @@
 <translation id="5289287148052354622">获取 Chromium 应用</translation>
 <translation id="5294316920224716406">当您在无痕模式下浏览内容时，Chromium 会在使用不安全的连接加载网站前向您发出警告</translation>
 <translation id="5296581118566748922">使用 Chromium 搜索</translation>
+<translation id="5296599232588824197">如果您停止在 Chromium 中使用 <ph name="USER_EMAIL" /> 账号，您将无法在另一台电脑上接续之前的进度。</translation>
 <translation id="5313228254328109263">Chromium Updater Internal Service</translation>
 <translation id="5324450571874973775">在 Chromium 中与其他 Gemini 功能搭配使用</translation>
 <translation id="5346389065299425353">添加多个标签页、文件和工具，让搜索更深入、更精准</translation>
@@ -536,6 +542,7 @@
 <translation id="6637855549677695722">下次在 <ph name="DEVICE_TYPE" /> 上打开 Chromium 时，您将看到获取 Chromium 最佳安全功能的提示。</translation>
 <translation id="6637908313088374648">现在，Chromium 会在 Windows 启动时启动，让您可以即刻开启浏览之旅。您可在“设置”中关闭此功能。</translation>
 <translation id="6644846457769259194">正在更新您的设备 (<ph name="PROGRESS_PERCENT" />)</translation>
+<translation id="6651251230970242022">要将 Chromium 中的账号切回 <ph name="USER_EMAIL" /> 吗？</translation>
 <translation id="665732753414869868">Chromium 需要获得摄像头权限才能为您的周边环境创建 3D 地图</translation>
 <translation id="6669284030132180248">如果您还将书签保存在 Google 账号中，则可在 Chromium 中跟踪商品价格，并在降价时收到通知</translation>
 <translation id="6676384891291319759">访问互联网</translation>
@@ -606,6 +613,7 @@
 <translation id="7252276985725323153">即刻开启浏览之旅：Chromium 现在可以在 Windows 启动时启动。</translation>
 <translation id="7274695763216404502">已固定！可通过工具栏再次使用图片搜索功能</translation>
 <translation id="7288567540154601580">标签页和扩展程序</translation>
+<translation id="7292471077214270524">如果您停止在 Chromium 中使用 <ph name="USER_EMAIL" /> 账号，您将无法在其他设备上接续之前的进度。</translation>
 <translation id="7295544978856094497">{NUM_EXTENSIONS,plural, =1{Chromium 建议您移除它}other{Chromium 建议您移除它们}}</translation>
 <translation id="7296334833518879294">如需分享系统音频，请打开“系统设置”，并为 Chromium 启用“仅系统录音”。然后，您需要重启 Chromium。</translation>
 <translation id="7299899569525778554">桌面快捷搜索</translation>

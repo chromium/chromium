@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Indlæs side senere</translation>
 <translation id="1010225406377140704">Kontakt afsenderen for at bede om et nyt link</translation>
 <translation id="1011206368273183593">Forbereder filer</translation>
+<translation id="1014131330798096362">Dette mønster ser ikke ud til at matche et gyldigt mailadressedomæne. Brugerne kan muligvis ikke logge ind, eller de kan blive logget ud.</translation>
 <translation id="1014509239502131234">Fortryder resultat</translation>
 <translation id="1015730422737071372">Angiv yderligere oplysninger</translation>
 <translation id="1016671033299705843">Tilføj et kørekort på sikker vis</translation>
@@ -2198,6 +2199,7 @@ Gå til <ph name="BEGIN_LINK" />betalingsindstillingerne<ph name="END_LINK" /> f
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Virtual reality</translation>
 <translation id="4671339777629075741">Konvolut DL</translation>
+<translation id="4673368870541813206">Data sendes af en webside</translation>
 <translation id="4675391562155186035">Adgangsnøgle • din Chrome-profil</translation>
 <translation id="467662567472608290">Denne server kunne ikke bevise, at den er <ph name="DOMAIN" />, da sikkerhedscertifikatet indeholder fejl. Dette kan skyldes en fejlkonfiguration, eller at en hacker har opfanget din forbindelse.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> anmoder om at reagere på handlinger foretaget i hjælpetilstand</translation>
@@ -4459,6 +4461,7 @@ Yderligere oplysninger:
 <translation id="8406071103346257942">stoppe med at bruge din skærmlås til at udfylde adgangskoder</translation>
 <translation id="8407618705357144341">Microsoft Entra-tilmelding:</translation>
 <translation id="8409413588194360210">betalingshandlers</translation>
+<translation id="8410622133567216434">Indhold, der sendes af sider, du besøger på visse websites, f.eks. baggrundsanmodninger, formularindtastninger eller prompter, sendes til Google Cloud eller tredjeparter, hvor det analyseres. På baggrund af din organisations politikker kan data scannes for følsomt indhold eller gemmes til gennemgang af en administrator.</translation>
 <translation id="8410956920192583322">Månedligt eller i 4 rater</translation>
 <translation id="8412145213513410671">Nedbrud (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Du skal angive den samme adgangssætning to gange.</translation>

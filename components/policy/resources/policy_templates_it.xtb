@@ -7785,13 +7785,6 @@ La policy riguarda i flussi di autenticazione di accesso e della schermata di bl
 <translation id="5693469654327063861">Consenti migrazione dei dati</translation>
 <translation id="56936613186060503">In Gestione dei download non sarà disponibile un'opzione per salvare i file su <ph name="GOOGLE_DRIVE_NAME" />.</translation>
 <translation id="569457565603183">URL/domini autorizzati automaticamente per l'attestazione diretta del token di sicurezza nella schermata di accesso</translation>
-<translation id="5695209488612697377">Consente di attivare l'utilizzo di un provider di ricerca predefinito nel menu contestuale.
-
-          Se la policy viene disattivata, la voce del menu contestuale di ricerca che si basa sul tuo provider di ricerca predefinito non è disponibile.
-
-          Se la policy viene attivata o se non viene configurata, la voce del menu contestuale per il tuo provider di ricerca predefinito è disponibile.
-
-          Il valore della policy viene applicato solo se la policy <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" /> viene attivata e non è applicabile in caso contrario.</translation>
 <translation id="5697306356229823047">Segnala utenti dispositivo</translation>
 <translation id="5697387906103995839">Disattiva il log di sistema per le estensioni aziendali</translation>
 <translation id="569777361305162263">Disattiva la visualizzazione di contenuti promozionali a scheda intera</translation>

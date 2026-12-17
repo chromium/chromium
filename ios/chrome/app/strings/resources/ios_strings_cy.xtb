@@ -22,6 +22,7 @@
 <translation id="1049743911850919806">Anhysbys</translation>
 <translation id="1053651653201045802">Rydych wedi'ch allgofnodi. Mewngofnodwch eto i ddefnyddio'r nodau tudalen, y cyfrineiriau a rhagor yn eich cyfrif.</translation>
 <translation id="1054745118061919935">Drwy barhau, rydych yn cytuno i'r <ph name="BEGIN_LINK" />Telerau Gwasanaeth<ph name="END_LINK" />.</translation>
+<translation id="1058710515475358002">Tynnu <ph name="USER_EMAIL" /> o'r ddyfais hon</translation>
 <translation id="10614374240317010">Erioed wedi'i gadw</translation>
 <translation id="1062138828266376352">Ni chafodd eich PIN ei newid. Gwiriwch eich cysylltiad rhyngrwyd a rhowch gynnig arall arni</translation>
 <translation id="1063070031224282617">Dewiswch ble i gadw "<ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" />" (<ph name="FILE_SIZE" />)</translation>
@@ -645,6 +646,7 @@
 <translation id="2957817184363338604">Bydd eich sgyrsiau yn cael eu cadw yn eich Hanes Gemini. Mae hanes yn cynnwys eich sain, fideos Gemini Live a rhannu sgrin, yr hyn rydych yn ei rannu â Gemini (megis anogwyr, <ph name="BEGIN_LINK" />atodiadau<ph name="END_LINK" />, a <ph name="BEGIN_LINK" />sgriniau<ph name="END_LINK" />), ymatebion Gemini, galwadau tasgau ac offer, adborth, gwybodaeth o wefannau rydych yn ymweld â nhw gyda Gemini, data defnydd cynnyrch, lleoliad cyffredinol eich dyfais, cyfeiriad IP, a chyfeiriadau Cartref neu Waith yn eich Cyfrif Google. Gall hefyd gynnwys data o apiau rydych yn eu cysylltu â Gemini.</translation>
 <translation id="2962516096219646456">Gweler yr holl ddata awtolenwi</translation>
 <translation id="2965594942405840553">Nid oes modd dadwneud y weithred hon</translation>
+<translation id="2966390291095181124">{count,plural, =1{Grŵp tabiau, {title}, 1 tab. Mae Gemini yn gweithio yn y grŵp hwn.}zero{Grŵp tabiau, {title}, {count} tabiau. Mae Gemini yn gweithio yn y grŵp hwn.}two{Grŵp tabiau, {title}, {count} dab. Mae Gemini yn gweithio yn y grŵp hwn.}few{Grŵp tabiau, {title}, {count} o dabiau Mae Gemini yn gweithio yn y grŵp hwn.}many{Grŵp tabiau, {title}, {count} o dabiau Mae Gemini yn gweithio yn y grŵp hwn.}other{Grŵp tabiau, {title}, {count} tab. Mae Gemini yn gweithio yn y grŵp hwn.}}</translation>
 <translation id="2969979262385602596">Wedi methu â mewngofnodi. Rhowch gynnig arall arni'n nes ymlaen.</translation>
 <translation id="2975761176769946178">Mae angen URL</translation>
 <translation id="2976021065742004496">Siopa, cynllunio, a gofyn am unrhyw beth ar eich tudalen</translation>
@@ -846,6 +848,7 @@
 <translation id="3616161326314492065">Tynnwch luniau a rhannwch nhw gyda Gemini i greu ac ailgymysgu lluniau.</translation>
 <translation id="3622175633937495219">Hanes Chwilio (wedi dod o hyd i <ph name="COUNT" />)</translation>
 <translation id="3622367523017909177">Mae angen eich help ar Gemini gyda'r cam hwn</translation>
+<translation id="3623571857570510177">Ychwanegu</translation>
 <translation id="3625008969091706597">Gallwch sweipio'r ymyl i fynd yn ôl.</translation>
 <translation id="362709345066740529">Addaswch eich cardiau, ffrwd a mwy yma</translation>
 <translation id="3630104167004786843">Peidio â chael diweddariadau</translation>

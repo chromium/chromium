@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">保存网页以供日后加载</translation>
 <translation id="1010225406377140704">请联系发送者获取新的链接</translation>
 <translation id="1011206368273183593">正在准备文件</translation>
+<translation id="1014131330798096362">此模式似乎无法匹配有效的邮箱域名。用户可能无法登录，或者系统可能会将其退出登录。</translation>
 <translation id="1014509239502131234">正在撤消结果</translation>
 <translation id="1015730422737071372">提供其他详细信息</translation>
 <translation id="1016671033299705843">安全地添加驾照</translation>
@@ -2194,6 +2195,7 @@
 <translation id="4668929960204016307">、</translation>
 <translation id="4670064810192446073">虚拟现实</translation>
 <translation id="4671339777629075741">DL 信封</translation>
+<translation id="4673368870541813206">数据由网页发出</translation>
 <translation id="4675391562155186035">通行密钥 • 您的 Chrome 资料</translation>
 <translation id="467662567472608290">此服务器无法证明它是<ph name="DOMAIN" />；其安全证书有误。出现此问题的原因可能是配置有误或您的连接被拦截了。</translation>
 <translation id="4677585247300749148"><ph name="URL" /> 想对无障碍事件做出响应</translation>
@@ -4454,6 +4456,7 @@
 <translation id="8406071103346257942">停止使用屏幕锁定功能填充密码</translation>
 <translation id="8407618705357144341">Microsoft Entra 加入类型：</translation>
 <translation id="8409413588194360210">付款处理程序</translation>
+<translation id="8410622133567216434">系统会将您访问的某些网站页面所发出的内容（例如后台请求、表单条目或提示词）发送给 Google Cloud 或第三方进行分析。根据您所在组织的政策，系统可能会扫描数据以检查其中是否包含敏感内容，或者将其存储以供管理员审核。</translation>
 <translation id="8410956920192583322">按月或分 4 期付款</translation>
 <translation id="8412145213513410671">崩溃次数（<ph name="CRASH_COUNT" /> 次）</translation>
 <translation id="8412392972487953978">您两次输入的密码必须相同。</translation>

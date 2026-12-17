@@ -634,6 +634,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1677306805708094828">Ekki er hægt að bæta við <ph name="EXTENSION_TYPE_PARAMETER" /></translation>
 <translation id="1678849866171627536">Skönnun mistókst. Þessi skrá gæti verið vírus eða spilliforrit.</translation>
 <translation id="1679068421605151609">Forritunartól</translation>
+<translation id="1680276953419215057">Búðu til prófíl fyrir reikninginn í hinni tölvunni þinni</translation>
 <translation id="1682195225331129001">Prófa núna</translation>
 <translation id="1682548588986054654">Nýr huliðsgluggi</translation>
 <translation id="1682867089915960590">Viltu kveikja á skoðun með textabendli?</translation>
@@ -899,6 +900,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1949332606889020901">Auðkenni hruns</translation>
 <translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> í notkun)</translation>
 <translation id="1949980990364952348">Heiti forrits</translation>
+<translation id="1950875465199125152">Þú getur fært flipana aftur út til hliðar með því að hægrismella á flipastikuna og velja „Sýna flipa lóðrétt“</translation>
 <translation id="1951823516285577843">Finna annan valkost</translation>
 <translation id="1953626242273481999">Leyfa villuleit um fjartengingu?</translation>
 <translation id="1953796913175502363">Setja upp vinnusnið</translation>
@@ -2768,6 +2770,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="3920938867981797493">Uppfærslureglur</translation>
 <translation id="3921132130819999051">Láttu Chrome skoða fyrir þig</translation>
 <translation id="3922823422695198027">Önnur forrit eru stillt á að opna sömu tengla og <ph name="APP_NAME" />. Þetta slekkur á því að <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> og <ph name="APP_NAME_4" /> opni studda tengla.</translation>
+<translation id="3922981856298530337">Breyta til baka</translation>
 <translation id="3923676227229836009">Þessi síða hefur heimild til að skoða skrár</translation>
 <translation id="3923958273791212723">Viðvaranir vegna vandamála varðandi afköst</translation>
 <translation id="3924487862883651986">Sendir vefslóðir til athugunar í Öruggri vefskoðun. Sendir einnig lítið brot af síðum, niðurhali, virkni viðbóta og kerfisupplýsingar til að auðvelda leit að nýjum ógnum. Tengir þessi gögn tímabundið við Google-reikninginn þinn þegar þú ert skráð(ur) inn til að auka öryggi þitt í Google-forritum.</translation>
@@ -3003,6 +3006,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4206585797409671301">Má sýna beiðnir</translation>
 <translation id="4207638506590582629"><ph name="DEVICE_NAME" /> (<ph name="LAST_ACTIVE_TIME" />)</translation>
 <translation id="4207932031282227921">Heimildar óskað, ýttu á F6 til að svara</translation>
+<translation id="4208735142505895994">Prófíll búinn til fyrir <ph name="USER_EMAIL" />. Þú getur skipt um prófíl á þessari valmynd.</translation>
 <translation id="4209092469652827314">Stórt</translation>
 <translation id="4209247656298167054">Engin uppfærsla</translation>
 <translation id="4209251085232852247">Slökkt</translation>
@@ -3061,6 +3065,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4265517943561857930">Kveikja á hljóði á efsta vefsvæði</translation>
 <translation id="426564820080660648">Notaðu Ethernet, Wi-Fi eða farsímagögn til að leita að uppfærslum.</translation>
 <translation id="426652736638196239">Þetta IBAN-númer verður aðeins vistað í þessu tæki</translation>
+<translation id="4266880267902413153">Ef kveikt er á þessu eru gögn vistuð á Google-reikningnum þínum, <ph name="EMAIL" />, og hægt að nota þau í öllum tækjunum þínum. Ef slökkt er á þessu verða gögn eingöngu vistuð í þessu tæki.</translation>
 <translation id="4267792239557443927">{COUNT,plural, =0{Engin aðgangsorð fundust}=1{1 niðurstaða fannst}one{{COUNT} niðurstaða fannst}other{{COUNT} niðurstöður fundust}}</translation>
 <translation id="4268168858499812335">Tiltækar flýtileiðir á vefsvæði</translation>
 <translation id="4268516942564021145">Þessi stilling er ekki í boði fyrir reikninginn þinn.</translation>
@@ -3536,6 +3541,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4777866634702576038">Eyða flipahóp?</translation>
 <translation id="4778630024246633221">Vottorðastjórnun</translation>
 <translation id="4778653490315793244">Ekkert að sjá enn sem komið er</translation>
+<translation id="4778654838507641640">Skiptu yfir á reikninginn í hinni tölvunni þinni</translation>
 <translation id="4779083564647765204">Aðdráttur</translation>
 <translation id="4779136857077979611">Onigiri</translation>
 <translation id="4780321648949301421">Vista síðu sem...</translation>
@@ -3710,6 +3716,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4954652437333037880">Skrá</translation>
 <translation id="4954831709600868883">Spyrja um <ph name="TEXT" /></translation>
 <translation id="4956593309300508411">Hætta að deila?</translation>
+<translation id="4957834029862932650">Hin tölvan þín notar annan reikning með fleiri vistuðum upplýsingum. Til að flytja þann reikning yfir í þessa tölvu skaltu búa til prófíl í nýjum glugga. Núverandi flipar verða áfram opnir.</translation>
 <translation id="4958009531430054995">Vista í möppu eingöngu í þessu tæki?</translation>
 <translation id="4958931830785526368">Þagga neðsta vefsvæði</translation>
 <translation id="4959262764292427323">Aðgangsorð eru vistuð á Google reikningnum þínum til að þú getir notað þau í hvaða tæki sem er</translation>
@@ -3745,6 +3752,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4994754230098574403">Setur upp</translation>
 <translation id="4995676741161760215">Kveikt, viðbót er virk</translation>
 <translation id="4996127101220660414">Síminn þinn notar annan reikning með fleiri vistuðum upplýsingum. Þú getur einnig notað þann reikning í þessari tölvu. Núverandi flipar verða áfram opnir.</translation>
+<translation id="4996607983523315798">Breyta til baka</translation>
 <translation id="4997086284911172121">Engin tenging við internetið.</translation>
 <translation id="4999850761179946438">Spyrja Gemini út í þessa mynd</translation>
 <translation id="5001526427543320409">Fótspor þriðju aðila</translation>
@@ -3965,6 +3973,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="5240247138804326767">Loka skjáskiptingu</translation>
 <translation id="5241361816687301119">Opna í &amp;einangruðum glugga</translation>
 <translation id="5244474230056479698">Samstillir við <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">Slökkt er á samstillingu ferils í <ph name="DEVICE_NAME" /></translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> hrundi. Smelltu á þessa blöðru til að endurræsa forritið.</translation>
 <translation id="5247243947166567755">Velja <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">Spyrðu að hverju sem er, hvar sem er, með Gemini í Chrome</translation>
@@ -4048,6 +4057,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="5340787663756381836">&amp;Finna og breyta</translation>
 <translation id="534449933710420173">Ónefnd mappa</translation>
 <translation id="5345916423802287046">Ræsa forrit þegar þú skráir þig inn</translation>
+<translation id="5346502268358693029">Ef kveikt er á þessu eru gögn vistuð á Google-reikningnum þínum, <ph name="EMAIL" />, og hægt að nota þau í öllum tækjunum þínum. Ef slökkt er á þessu verða gögn eingöngu vistuð í þessu tæki. Opnaðu <ph name="LINK_BEGIN" />stillingar ChromeOS<ph name="LINK_END" /> til að sjá samstillingarvalkosti fyrir ChromeOS.</translation>
 <translation id="5350116201946341974">Líflegt</translation>
 <translation id="535123479159372765">Texti afritaður úr öðru tæki</translation>
 <translation id="5352257124367865087">Stjórna heimildum vefsvæðis</translation>
@@ -4635,6 +4645,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="6022659036123304283">Gerðu Chrome að þínu</translation>
 <translation id="6024317249717725918">Leita í vídeóramma með <ph name="VISUAL_SEARCH_PROVIDER" /></translation>
 <translation id="6025215716629925253">Staflarakning</translation>
+<translation id="6025847581686394662">Þú getur fært flipana út til hliðar með því að opna efnisvalmynd flipa og velja „Sýna flipa lóðrétt“</translation>
 <translation id="6026819612896463875"><ph name="WINDOW_TITLE" /> – USB-tæki er tengt</translation>
 <translation id="6027945736510816438">Áttirðu við <ph name="WEBSITE" />?</translation>
 <translation id="6028117231645531007">Bæta fingrafari við</translation>
@@ -4797,6 +4808,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="6200780647297916498">Staðsetning flipa</translation>
 <translation id="6201345951596836663">Tengill afritaður</translation>
 <translation id="6203247599828309566">Þú vistaðir glósu um aðgangsorð á þessu vefsvæði. Til að skoða hana skaltu smella á lykilstáknið.</translation>
+<translation id="6205807433466016885">Þú getur fært flipana aftur út til hliðar með því að hægrismella á flipastikuna og velja „Sýna flipa lóðrétt“</translation>
 <translation id="6205993460077903908"><ph name="WINDOW_TITLE" /> – Hljóðnemi tekur upp</translation>
 <translation id="6206199626856438589">Þú verður skráð(ur) út vefsvæðum sem birtast, þar á meðal í opnum flipum</translation>
 <translation id="6206311232642889873">Afrita m&amp;ynd</translation>
@@ -5292,6 +5304,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="6738180164164974883">Leyfa notkun fótspora þriðja aðila</translation>
 <translation id="6739153164244375709">Teiknun Gemini-hýsils</translation>
 <translation id="6739923123728562974">Sýna skjáborðsflýtileið</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 mín.}one{# mín.}other{# mín.}}</translation>
 <translation id="6744397361782514824">Víxla við vinstra yfirlit</translation>
 <translation id="6745569635660688171">Skjámynd af völdu svæði</translation>
 <translation id="6746124502594467657">Færa niður</translation>
@@ -5668,6 +5681,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="7130680050151101667">Ekki sýna þetta spjald</translation>
 <translation id="7131040479572660648">Lesa gögnin þín á <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> og <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Bæta síðu við...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Gluggi · 1 flipi}one{Gluggi · # flipi}other{Gluggi · # flipar}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise getur hjálpað þér að fletta á vefsvæðum, fylla út eyðublöð eða ljúka öðrum verkefnum sem þú gefur því.</translation>
 <translation id="7134227297966612037">Spyrja um þessa síðu</translation>
 <translation id="7134951043985383439">Sóttir hættulega skrá</translation>
@@ -5856,6 +5870,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="7328162502911382168">(<ph name="COUNT" />)</translation>
 <translation id="732845903678043302">{BOOKMARK_COUNT,plural, =1{Eitt bókamerki er aðeins vistað í þessu tæki. Til að nota það í öðrum tækjum skaltu vista það á Google-reikningnum þínum.}one{{BOOKMARK_COUNT} bókamerki er aðeins vistað í þessu tæki. Til að nota þau í öðrum tækjum skaltu vista þau á Google-reikningnum þínum.}other{{BOOKMARK_COUNT} bókamerki eru aðeins vistuð í þessu tæki. Til að nota þau í öðrum tækjum skaltu vista þau á Google-reikningnum þínum.}}</translation>
 <translation id="7328867076235380839">Ógild samsetning</translation>
+<translation id="7329498115253166766">Hin tölvan þín notar annan reikning með fleiri vistuðum upplýsingum. Þú getur einnig notað þann reikning í þessari tölvu. Núverandi flipar verða áfram opnir.</translation>
 <translation id="733058866272972585">Lokað hefur verið fyrir að þetta vefsvæði noti auðkenni til að spila varið efni.</translation>
 <translation id="7332618715997319332">Ræst</translation>
 <translation id="7335974957018254119">Nota ritvilluleit fyrir</translation>
@@ -6132,6 +6147,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="7627749368210392160">Vefsvæði geta notað þennan eiginleika til að fá aðgang að öðrum tækjum á staðarnetinu þínu</translation>
 <translation id="7629206210984165492">Dempað</translation>
 <translation id="7631887513477658702">Opna &amp;alltaf skrár af þessari gerð</translation>
+<translation id="7634098349019154859">Opna Drive</translation>
 <translation id="7635048370253485243">Fest af stjórnandanum þínum</translation>
 <translation id="7635733478696751470">Hægrismelltu til að flokka tengda flipa saman</translation>
 <translation id="7636175154537919400">Hægrismelltu til að fela aðra flipa tímabundið</translation>
@@ -6448,6 +6464,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="798779949890829624">Kerfisstjórinn þinn stjórnar þessari stillingu</translation>
 <translation id="7988355189918024273">Virkja aðgengiseiginleika</translation>
 <translation id="7992462686695281167">&amp;Huliðsstilling</translation>
+<translation id="7995510082635820598">Þú getur fært flipana út til hliðar með því að opna efnisvalmynd flipa og velja „Sýna flipa lóðrétt“</translation>
 <translation id="7997826902155442747">Forgangur ferla</translation>
 <translation id="7998701048266085837">Vefslóðir</translation>
 <translation id="7999229196265990314">Bjó til eftirfarandi skrár:
@@ -7305,6 +7322,7 @@ Geymdu lykilskrána á öruggum stað. Þú þarft hana til að búa til nýjar 
 <translation id="8904787158537906492">Tengill afritaður á klippiborð</translation>
 <translation id="890518297681039136">Aðgerðin mistókst af óþekktri ástæðu.</translation>
 <translation id="8905253417215700291"><ph name="GOOGLE_PASSWORD_MANAGER" /> bjó til traust aðgangsorð fyrir þetta vefsvæði</translation>
+<translation id="8905373190779815968">Senda ábendingu um gervigreind í tæki</translation>
 <translation id="890616557918890486">Breyta uppruna</translation>
 <translation id="8909833622202089127">Vefsvæði er að rekja staðsetningu þína</translation>
 <translation id="8911478306361447917">Flýtileiðir að eiginleikum og viðbótum</translation>

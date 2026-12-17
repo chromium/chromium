@@ -86,6 +86,7 @@
 <translation id="1142713751288681188">पेपर टाइप</translation>
 <translation id="1142965388643537393">प्रवासाशी संबंधित माहिती</translation>
 <translation id="1143142264369994168">सर्टिफिकेट स्वाक्षरीकर्ता</translation>
+<translation id="1146282384965127227"><ph name="ORIGIN" /> फुल स्क्रीनमध्ये आहे – बाहेर पडण्यासाठी आणि डाउनलोड पाहण्यासाठी, |<ph name="ACCELERATOR" />| प्रेस करून धरून ठेवा</translation>
 <translation id="1149617035358809955">हे तुम्हीच आहात याची पडताळणी करा, जेणेकरून त्याला तुमची पेमेंट माहिती भरता येईल</translation>
 <translation id="1150979032973867961">हा सर्व्हर हे <ph name="DOMAIN" /> असल्याचे सिद्ध करू शकला नाही; त्याचे सुरक्षितता प्रमाणपत्र तुमच्या कॉंप्युटरच्या ऑपरेटिंग प्रणालीद्वारे विश्वसनीय नाही. हे कदाचित एका चुकीच्या कॉन्फिगरेशनमुळे किंवा आक्रमणकर्त्याने तुमचे कनेक्शन आंतरखंडित केल्यामुळे झाले असू शकते.</translation>
 <translation id="1151858212483238980">तुम्ही Google Wallet मध्ये सेव्ह केलेली कार्ड ऑटोफिल करू शकता</translation>
@@ -2160,6 +2161,7 @@
 <translation id="459089498662672729">अ‍ॅडमिनिस्ट्रेटर धोरणाने <ph name="ORIGIN_NAME" /> वरून या स्थानावर पेस्ट करण्याची शिफारस केलेली नाही</translation>
 <translation id="4592951414987517459">तुमचे <ph name="DOMAIN" /> वरील कनेक्शन आधुनिक सायफर सूट वापरून एंक्रिप्ट केलेले आहे.</translation>
 <translation id="4594403342090139922">&amp;हटवा पूर्ववत करा</translation>
+<translation id="4597370299599968859"><ph name="ORIGIN" /> फुल स्क्रीनमध्ये आहे – बाहेर पडण्यासाठी आणि डाउनलोड पाहण्यासाठी, |<ph name="ACCELERATOR" />| प्रेस करा</translation>
 <translation id="4598556348158889687">स्टोरेज व्यवस्थापन</translation>
 <translation id="4599572944836204718">तुमचे कार्ड सेव्ह केलेले असताना Google Pay वापरून आणखी जलद पेमेंट करा. कार्डचे तपशील Google Wallet मध्ये एन्क्रिप्ट केलेले असतात.</translation>
 <translation id="4603727370377253901">फ्लाइटची आरक्षणे</translation>
@@ -2595,6 +2597,7 @@
 <translation id="5286195392366054103">या धोरणामध्ये <ph name="MAX_URL_PATTERNS_LIMIT" /> हून अधिक URL पॅटर्न आहेत. फक्त पहिले <ph name="MAX_URL_PATTERNS_LIMIT" /> url पॅटर्न वापरले जातील.</translation>
 <translation id="5288108484102287882">धोरण मूल्यांच्या वैधतेमुळे चेतावण्या वाढल्या आहेत</translation>
 <translation id="5289384342738547352">एकापेक्षा अधिक दस्तऐवज हाताळणे</translation>
+<translation id="5289784771247434877"><ph name="ORIGIN" /> फुल स्क्रीनमध्ये आहे – डाउनलोड सुरू झाले आहे. ते पाहण्यासाठी, |<ph name="ACCELERATOR" />| दाबा.</translation>
 <translation id="5293160437421672778">आरक्षणे स्वीकारणारी कुटुंबस्नेही रेस्टॉरंट शोधा. तेथे लहान मुलांसाठीचा मेनू आणि अनौपचारिक वातावरण असणे आवश्यक आहे</translation>
 <translation id="5298618990685278995">पहिला मसुदा</translation>
 <translation id="5299298092464848405">धोरण पार्स करताना एरर</translation>
@@ -3014,6 +3017,7 @@
 <translation id="6008122969617370890">एन ते १ क्रम</translation>
 <translation id="6008256403891681546">JCB</translation>
 <translation id="6012135807160718387">Google एन्क्रिप्शन तुमच्या माहितीचे संरक्षण करते</translation>
+<translation id="6012698719448220237"><ph name="ORIGIN" /> फुल स्क्रीनमध्ये आहे – डाउनलोड सुरू झाले आहे. ते पाहण्यासाठी, वरून ड्रॅग करा आणि मागे जा बटणाला स्पर्श करा</translation>
 <translation id="6014801569448771146">तुमचे पासवर्ड तपासा</translation>
 <translation id="6014851866995737824">"सुरू करा" किंवा "बंद करा" सूची उपलब्ध नसल्यामुळे दुर्लक्ष केले.</translation>
 <translation id="6015796118275082299">वर्ष</translation>
@@ -3188,6 +3192,7 @@
 <translation id="6287497864845330943">विंडो <ph name="WINDOW_NUMBER" /> · <ph name="NUM_TABS" /> टॅब</translation>
 <translation id="628877850550444614">सवलत सापडली</translation>
 <translation id="6289939620939689042">पेजचा रंग</translation>
+<translation id="6292159651417905112"><ph name="ORIGIN" /> फुल स्क्रीनमध्ये आहे – डाउनलोड सुरू झाले आहे. तो पाहण्यासाठी, |<ph name="ACCELERATOR" />| प्रेस करून धरून ठेवा.</translation>
 <translation id="6292819926564202163">Chrome मधील तुमचे शोध इंजीन</translation>
 <translation id="6293309776179964942">JIS B5</translation>
 <translation id="6295618774959045776">CVC:</translation>
@@ -4255,6 +4260,7 @@
 <translation id="8075588646978457437">सेल्फ-अ‍ढेसिव्ह पेपर</translation>
 <translation id="8075736640322370409">नवीन Google शीट झटपट तयार करा</translation>
 <translation id="8075898834294118863">साइट सेटिंग्ज व्यवस्थापित करा</translation>
+<translation id="8075956941117599811"><ph name="ORIGIN" /> फुल स्क्रीनमध्ये आहे – बाहेर पडण्यासाठी आणि डाउनलोड पाहण्यासाठी, वरून ड्रॅग करा व मागे जा बटणाला स्पर्श करा</translation>
 <translation id="8076492880354921740">टॅब</translation>
 <translation id="8077465698530018904">निवडलेला प्रदेश काढून टाका</translation>
 <translation id="8077669823243888800">एन्व्हलप चायनीज #८</translation>
@@ -4544,6 +4550,7 @@
 <translation id="854892890027593466">एन्व्हलप सी६/सी५</translation>
 <translation id="8554010658308662631">आणखी लोड करा</translation>
 <translation id="8554912124839363479">{NUM_PERMISSIONS,plural, =1{परवानगी रीसेट करा}other{परवानग्या रीसेट करा}}</translation>
+<translation id="8556453936280060080">तुम्ही याक्षणी <ph name="SITE" /> ला भेट देऊ शकत नाही, कारण त्याचे सर्टिफिकेट कमकुवत की वापरते. नेटवर्क एरर आणि हल्ले सहसा तात्पुरते असतात, त्यामुळे हे पेज कदाचित नंतर काम करेल.</translation>
 <translation id="8557066899867184262">CVV तुमच्या कार्डाच्या मागील बाजूस दिलेला असतो.</translation>
 <translation id="8558347880669160417">यावेळी कॅमेरा आणि मायक्रोफोनला अनुमती दिली आहे</translation>
 <translation id="8559762987265718583">आपल्या डिव्हाइसची तारीख आणि वेळ (<ph name="DATE_AND_TIME" />) चुकीची असल्याने <ph name="BEGIN_BOLD" /><ph name="DOMAIN" /><ph name="END_BOLD" /> सह खाजगी कनेक्शन इंस्टॉल केले जाऊ शकले नाही.</translation>

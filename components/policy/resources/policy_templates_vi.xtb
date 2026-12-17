@@ -7807,13 +7807,6 @@ Chính sách này ảnh hưởng đến cả quy trình xác thực khi đăng n
 <translation id="5693469654327063861">Cho phép di chuyển dữ liệu</translation>
 <translation id="56936613186060503">Trình quản lý tải xuống sẽ không có lựa chọn lưu tệp vào <ph name="GOOGLE_DRIVE_NAME" />.</translation>
 <translation id="569457565603183">URL/miền đã tự động cho phép chứng thực Khoá bảo mật trực tiếp trên màn hình đăng nhập</translation>
-<translation id="5695209488612697377">Cho phép sử dụng nhà cung cấp dịch vụ tìm kiếm mặc định trên trình đơn ngữ cảnh.
-
-          Nếu bạn tắt chính sách này, thì mục trình đơn ngữ cảnh tìm kiếm sẽ không hiện đối với nhà cung cấp dịch vụ tìm kiếm mặc định.
-
-          Nếu bạn không đặt chính sách này hoặc đặt thành bật, thì mục trình đơn ngữ cảnh sẽ không hiện đối với nhà cung cấp dịch vụ tìm kiếm mặc định.
-
-          Chính sách này chỉ được áp dụng khi chính sách <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" /> bật và không được áp dụng trong những trường hợp khác.</translation>
 <translation id="5697306356229823047">Báo cáo người dùng thiết bị</translation>
 <translation id="5697387906103995839">Tắt tính năng ghi nhật ký hệ thống của tiện ích dành cho doanh nghiệp</translation>
 <translation id="569777361305162263">Tắt chính sách hiển thị nội dung quảng cáo dưới dạng toàn bộ thẻ</translation>

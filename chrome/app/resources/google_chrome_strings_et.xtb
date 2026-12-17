@@ -104,6 +104,7 @@
 <translation id="1896602904211344018">Hankige Chrome'i rakendus</translation>
 <translation id="1919130412786645364">Luba Chrome'i sisselogimine</translation>
 <translation id="1925069572871307609">Google Chrome'i tulevaste värskenduste saamiseks on teil vaja operatsioonisüsteemi Windows 10 versiooni 1809 või uuemat versiooni. See arvuti kasutab Windows 10 vanemat versiooni.</translation>
+<translation id="196082935038228643">Kas soovite Chrome'is uuesti kontole <ph name="USER_EMAIL" /> lülituda?</translation>
 <translation id="1975069140856174874">Järgmine kord kui avate oma seadmes <ph name="DEVICE_TYPE" /> Chrome'i, kuvatakse teile viip Google'i parimate ohutusfunktsioonide hankimiseks.</translation>
 <translation id="1975400514743766362">Võtke Google'i turvalisus liikvel olles kaasa, kasutades oma seadmes <ph name="DEVICE_TYPE" /> Chrome'i rakendust</translation>
 <translation id="1979600810166324878">iOS-i Chrome pakub täiustatud ohutut sirvimist, mis kaitseb teid liikvel olles paremini</translation>
@@ -186,6 +187,7 @@ Kui see leht ei tööta ootuspäraselt, proovige optimeerimine lubada.</translat
 <translation id="2747021967398957654">{count,plural, =1{Teatud Chrome'i andmeid pole veel teie Google’i kontole salvestatud. Oodake enne väljalogimist paar minutit. Kui logite kohe välja, siis need andmed (üks üksus) kustutatakse.}other{Teatud Chrome'i andmeid pole veel teie Google’i kontole salvestatud. Oodake enne väljalogimist paar minutit. Kui logite kohe välja, siis need andmed ({count} üksust) kustutatakse.}}</translation>
 <translation id="2753623023919742414">Klõpsake otsimiseks</translation>
 <translation id="2757826245013442432">{COUNT,plural, =0{Täiustatud kaitse nõuab, et käivitaksite Chrome'i värskenduse rakendamiseks uuesti.}=1{Täiustatud kaitse nõuab, et käivitaksite Chrome'i värskenduse rakendamiseks uuesti. Teie inkognito akent ei avata uuesti.}other{Täiustatud kaitse nõuab, et käivitaksite Chrome'i värskenduse rakendamiseks uuesti. Teie # inkognito akent ei avata uuesti.}}</translation>
+<translation id="2774258043933839337">Kui lõpetate Chrome'is konto <ph name="USER_EMAIL" /> kasutamise, ei saa te oma tahvelarvutis jätkata sealt, kus pooleli jäite.</translation>
 <translation id="2797864378188255696">E-posti aadressiga <ph name="USER_EMAIL" /> Google'i teenustesse (nt Gmaili või Youtube'i) sisse logides saate Chrome'i automaatselt sisse logida sama kontoga</translation>
 <translation id="2799162042226656283">Teie Chrome</translation>
 <translation id="2799223571221894425">Taaskäivita</translation>
@@ -220,6 +222,7 @@ Kui see leht ei tööta ootuspäraselt, proovige optimeerimine lubada.</translat
 <translation id="304285957253771186">Hoiatus: Google Chrome ei saa laiendustel teie sirvimisajaloo salvestamist takistada. Selle laienduse keelamiseks isoleeritud režiimis tühistage see valik.</translation>
 <translation id="3045032126857188731">Tõlgitud keel: <ph name="LANGUAGE" /></translation>
 <translation id="3047590466164881923">Sulge tagasisidedialoog</translation>
+<translation id="3053451595142418545">Mõlema konto kasutamiseks Chrome'is looge uus profiil.</translation>
 <translation id="306179102415443347">Kasutage oma otseteed, et kiiresti Google'i paroolihalduri juurde pääseda. Saate teisaldada otsetee arvuti avakuvale või rakenduste käivitajale.</translation>
 <translation id="3065168410429928842">Chrome'i vaheleht</translation>
 <translation id="3080151273017101988">Jätka taustal olevate rakenduste tööd, kui Google Chrome on suletud</translation>
@@ -323,6 +326,7 @@ Kui see leht ei tööta ootuspäraselt, proovige optimeerimine lubada.</translat
 <translation id="4103543596018881622">Google'i otsing Chrome'is on kinnitatud tööriistaribale!</translation>
 <translation id="4110895483821904099">Uue Chrome'i profiili seadistamine</translation>
 <translation id="4111566860456076004">Chrome ei suuda tuvastada, kust see laiendus pärineb. Laiendus võib olla ebaturvaline. Eemaldage see Chrome'ist, et see ei saaks enam näha ja muuta teie andmeid saitidel, mida külastate, sealhulgas isiklikku teavet.</translation>
+<translation id="4148337376737923185">Hallake, kuidas kasutatakse sirvimisajalugu teie muude andmetega Google'i teenustes. Isikupärastatuma kasutuskogemuse saamiseks lülitage sisse veebi- ja rakendustegevused ning kaasake Chrome'i ajalugu ja tegevused.</translation>
 <translation id="4148957013307229264">Installimine ...</translation>
 <translation id="4149882025268051530">Installijal ei õnnestunud arhiivi lahti pakkida. Palun laadige Google Chrome uuesti alla.</translation>
 <translation id="415112847282352845">Kõigis seadmetes aadresside ja muude võimaluste kasutamiseks logige sisse Chrome’i. See aadress salvestatakse pärast sisselogimist teie Google’i kontole.</translation>
@@ -358,6 +362,7 @@ Kui see leht ei tööta ootuspäraselt, proovige optimeerimine lubada.</translat
 <translation id="4440999670272408191">Saate need igal ajal eemaldada. Chrome võib need automaatselt uuesti alla laadida, kui sait või funktsioon neid vajab.</translation>
 <translation id="4450664632294415862">Chrome – võrku sisselogimine – <ph name="PAGE_TITLE" /></translation>
 <translation id="4458462641685292929">Teine toiming on Google Chrome'is pooleli. Proovige hiljem uuesti.</translation>
+<translation id="4486932506039159635">Kui lõpetate Chrome'is konto <ph name="USER_EMAIL" /> kasutamise, ei saa te oma teistes seadmetes jätkata sealt, kus pooleli jäite.</translation>
 <translation id="4493028449971051158">Käivitamisel ilmnes viga: käitage installiprogrammi administraatorina.</translation>
 <translation id="4501471624619070934">Installimine nurjus selle riigi juurdepääsupiirangute tõttu.</translation>
 <translation id="4501839397124711198">Saate Google'i otsingu külgpaneelile kinnitada, et sirvimise ajal küsimusi esitada.</translation>
@@ -370,6 +375,7 @@ Kui see leht ei tööta ootuspäraselt, proovige optimeerimine lubada.</translat
 <translation id="4608435347866444037">Otsige seda pilti Google Lensiga</translation>
 <translation id="4624065194742029982">Chrome'i inkognito režiim</translation>
 <translation id="4680828127924988555">Tühista installimine</translation>
+<translation id="4708752532105362423">Kui lõpetate Chrome'is konto <ph name="USER_EMAIL" /> kasutamise, ei saa te oma telefonis jätkata sealt, kus pooleli jäite.</translation>
 <translation id="4720851490453439956">Google Updater Internal Service</translation>
 <translation id="4724676981607797757">Installimine ebaõnnestus toetamata protokolli vea tõttu.</translation>
 <translation id="4728575227883772061">Install ebaõnnestus määramata vea tõttu. Kui Google Chrome parasjagu töötab, siis palun sulgege see ja proovige uuesti.</translation>
@@ -403,6 +409,7 @@ Kui see leht ei tööta ootuspäraselt, proovige optimeerimine lubada.</translat
 <translation id="5003967926796347400">Klõpsake „Google'i paroolihaldur”</translation>
 <translation id="5043786843026425788">Lisateave Chrome'is Google Lensiga otsimise kohta</translation>
 <translation id="504867494566807945">Avage mis tahes rakenduse lingid Chrome'is. Lihtsaks juurdepääsuks kinnitatakse see teie tegumiribale.</translation>
+<translation id="5063105938851626283">Kui lõpetate Chrome'is konto <ph name="USER_EMAIL" /> kasutamise, ei saa te oma teises arvutis jätkata sealt, kus pooleli jäite.</translation>
 <translation id="507983337152787026">Alusta uut lõime Google’i otsinguga</translation>
 <translation id="5098698934038952252">{COUNT,plural, =1{Täiustatud kaitse nõuab, et taaskäivitaksite Chrome'i värskenduse rakendamiseks. Avatud on inkognito või isoleeritud aken. Taaskäivitamisel ei avata seda uuesti.}other{Täiustatud kaitse nõuab, et taaskäivitaksite Chrome'i värskenduse rakendamiseks. Eri profiilide peale kokku on avatud # inkognito või isoleeritud akent. Taaskäivitamisel ei avata neid uuesti.}}</translation>
 <translation id="5105120510934353742">Google Chrome'i tulevaste värskenduste saamiseks on teil vaja operatsioonisüsteemi macOS 13 või uuemat versiooni. See arvuti kasutab operatsioonisüsteemi macOS 12.</translation>
@@ -571,6 +578,7 @@ Mõned funktsioonid ei pruugi saadaval olla. Määrake muu profiilikataloog või
 <translation id="6532945796722480006">Avage teenuse Gemini Chrome'is Canary versioon</translation>
 <translation id="6539493053177300926">Pääsete Geminile Chrome'is oma seadmes hõlpsalt juurde, isegi kui Chrome on minimeeritud.</translation>
 <translation id="6556755379298048869">Otsige klaviatuuri otsetee abil.</translation>
+<translation id="6568596721337235845">Kui lõpetate Chrome'is konto <ph name="USER_EMAIL" /> kasutamise, ei saa te oma teises seadmes jätkata sealt, kus pooleli jäite.</translation>
 <translation id="6585124893636629274">Sulgege Gemini Chrome'is</translation>
 <translation id="659498884637196217">Selle seadme Google'i paroolihalduris</translation>
 <translation id="6612152958212564387">Te ei saada Google'ile kasutusstatistikat ega krahhiaruandeid. <ph name="BEGIN_LINK" />Haldamine<ph name="END_LINK" /></translation>

@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Carregar página mais tarde</translation>
 <translation id="1010225406377140704">Entre em contato com o remetente para pedir um novo link</translation>
 <translation id="1011206368273183593">Preparando arquivos</translation>
+<translation id="1014131330798096362">Parece que este padrão não corresponde a um domínio de e-mail válido. Talvez os usuários não consigam fazer login ou sejam desconectados.</translation>
 <translation id="1014509239502131234">Botão "Desfazer" pressionado</translation>
 <translation id="1015730422737071372">Forneça detalhes adicionais</translation>
 <translation id="1016671033299705843">Adicionar carteira de habilitação com segurança</translation>
@@ -2198,6 +2199,7 @@ Se quiser ocultar as opções para pagar depois, acesse as <ph name="BEGIN_LINK"
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Realidade virtual</translation>
 <translation id="4671339777629075741">Envelope DL</translation>
+<translation id="4673368870541813206">Os dados são enviados por uma página da web</translation>
 <translation id="4675391562155186035">Chave de acesso • seu perfil do Chrome</translation>
 <translation id="467662567472608290">Este servidor não conseguiu provar que é <ph name="DOMAIN" />. O certificado de segurança contém erros. Isso pode ser causado por uma configuração incorreta ou pela interceptação da sua conexão por um invasor.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> quer responder a eventos de acessibilidade</translation>
@@ -4459,6 +4461,7 @@ Mais detalhes:
 <translation id="8406071103346257942">parar de usar o bloqueio de tela para preencher senhas</translation>
 <translation id="8407618705357144341">Conectado ao Microsoft Entra:</translation>
 <translation id="8409413588194360210">gerenciadores de pagamento</translation>
+<translation id="8410622133567216434">O conteúdo enviado pelas páginas que você acessa em determinados sites, como solicitações em segundo plano, respostas de formulários ou comandos, é enviado ao Google Cloud ou a terceiros para análise. Com base nas políticas da sua organização, os dados podem ser verificados em busca de conteúdo sensível ou armazenados para revisão por um administrador.</translation>
 <translation id="8410956920192583322">Mensal ou em 4 parcelas</translation>
 <translation id="8412145213513410671">Falhas (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Você deve inserir a mesma senha duas vezes.</translation>

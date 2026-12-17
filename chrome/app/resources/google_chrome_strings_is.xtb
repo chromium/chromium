@@ -106,6 +106,7 @@ Sumir eiginleikar kunna að vera óaðgengilegir og breytingar á kjörstillingu
 <translation id="1896602904211344018">Sækja Chrome-forritið</translation>
 <translation id="1919130412786645364">Leyfa innskráningu í Chrome</translation>
 <translation id="1925069572871307609">Til að fá frekari uppfærslur á Google Chrome þarftu Windows 10, útgáfu 1809 eða nýrri. Þessi tölva notar eldri útgáfu af Windows 10.</translation>
+<translation id="196082935038228643">Viltu breyta reikningnum þínum í Chrome aftur í <ph name="USER_EMAIL" />?</translation>
 <translation id="1975069140856174874">Næst þegar þú opnar Chrome í <ph name="DEVICE_TYPE" /> muntu sjá ábendingu um að fá bestu öryggiseiginleika Google.</translation>
 <translation id="1975400514743766362">Nýttu þér öryggi Google á ferðinni með Chrome-forritinu í <ph name="DEVICE_TYPE" /></translation>
 <translation id="1979600810166324878">Vertu öruggari á ferðinni með Enn öruggari vefskoðun í Chrome fyrir iOS</translation>
@@ -132,6 +133,7 @@ Sumir eiginleikar kunna að vera óaðgengilegir og breytingar á kjörstillingu
 <translation id="2139300032719313227">Endurræsa ChromeOS</translation>
 <translation id="2147218225094845757">Fela hliðarglugga</translation>
 <translation id="2151406531797534936">Endurræstu Chrome núna</translation>
+<translation id="2156074900444679177">Leita með Chrome (Canary)</translation>
 <translation id="2163089732491971196">Sláðu inn aðgangsorðið þitt til að nota og vista Chrome-gögn á Google-reikningnum þínum</translation>
 <translation id="2170098639895543546">Velja hvað sem er á síðu</translation>
 <translation id="2174917724755363426">Uppsetningunni er ekki lokið. Ertu viss um að þú viljir hætta við?</translation>
@@ -188,6 +190,7 @@ Ef þessi síða virkar ekki sem skyldi skaltu prófa að leyfa fínstillingu.</
 <translation id="2747021967398957654">{count,plural, =1{Einhver Chrome-gögn hafa ekki enn verið vistuð á Google-reikningnum þínum. Prófaðu að bíða í nokkrar mínútur áður en þú skráir þig út. Ef þú skráir þig út núna verður þessum gögnum (1 atriði) eytt.}one{Einhver Chrome-gögn hafa ekki enn verið vistuð á Google-reikningnum þínum. Prófaðu að bíða í nokkrar mínútur áður en þú skráir þig út. Ef þú skráir þig út núna verður þessum gögnum ({count} atriði) eytt.}other{Einhver Chrome-gögn hafa ekki enn verið vistuð á Google-reikningnum þínum. Prófaðu að bíða í nokkrar mínútur áður en þú skráir þig út. Ef þú skráir þig út núna verður þessum gögnum ({count} atriði) eytt.}}</translation>
 <translation id="2753623023919742414">Smelltu til að leita</translation>
 <translation id="2757826245013442432">{COUNT,plural, =0{Ítarleg vernd krefst þess að þú endurræsir Chrome til að setja upp uppfærslu}=1{Ítarleg vernd krefst þess að þú endurræsir Chrome til að setja upp uppfærslu. Huliðsglugginn enduropnast ekki.}one{Ítarleg vernd krefst þess að þú endurræsir Chrome til að setja upp uppfærslu. # huliðsgluggi enduropnast ekki.}other{Ítarleg vernd krefst þess að þú endurræsir Chrome til að setja upp uppfærslu. # huliðsgluggar enduropnast ekki.}}</translation>
+<translation id="2774258043933839337">Ef þú hættir að nota <ph name="USER_EMAIL" /> sem reikninginn þinn í Chrome muntu ekki geta haldið áfram þar sem frá var horfið í spjaldtölvunni þinni.</translation>
 <translation id="2797864378188255696">Þegar þú skráir þig inn í Google-þjónustu á borð við Gmail eða YouTube með <ph name="USER_EMAIL" /> geturðu skráð þig sjálfkrafa inn í Chrome með sama reikningi</translation>
 <translation id="2799162042226656283">Þitt Chrome</translation>
 <translation id="2799223571221894425">Endurræsa</translation>
@@ -222,6 +225,7 @@ Ef þessi síða virkar ekki sem skyldi skaltu prófa að leyfa fínstillingu.</
 <translation id="304285957253771186">Viðvörun: Google Chrome getur ekki komið í veg fyrir að viðbætur skrái vafraferilinn þinn. Afturkallaðu þennan valkost til að gera þessa viðbót óvirka í einangraðri stillingu.</translation>
 <translation id="3045032126857188731">Þýtt tungumál: <ph name="LANGUAGE" /></translation>
 <translation id="3047590466164881923">Loka ábendingaglugga</translation>
+<translation id="3053451595142418545">Ef þú ætlar að nota báða reikningana í Chrome þarftu að búa til nýjan prófíl.</translation>
 <translation id="306179102415443347">Notaðu flýtileiðina til að komast í Google-aðgangsorðastjórnun á skjótan hátt. Þú getur fært flýtileiðina á heimaskjá tölvunnar eða í ræsiforritið.</translation>
 <translation id="3065168410429928842">Chrome flipi</translation>
 <translation id="3080151273017101988">Halda áfram að keyra forrit í bakgrunni þegar Google Chrome er lokað</translation>
@@ -325,6 +329,7 @@ Ef þessi síða virkar ekki sem skyldi skaltu prófa að leyfa fínstillingu.</
 <translation id="4103543596018881622">Google-leit í Chrome fest á tækjastiku!</translation>
 <translation id="4110895483821904099">Settu upp nýja Chrome prófílinn þinn</translation>
 <translation id="4111566860456076004">Chrome getur ekki staðfest hvaðan þessi viðbót kemur og hún gæti verið óörugg. Fjarlægðu hana úr Chrome svo hún geti ekki lengur séð og breytt gögnum á vefsvæðum sem þú heimsækir, þ.m.t. persónuupplýsingum.</translation>
+<translation id="4148337376737923185">Stjórnaðu því hvernig vafraferillinn er notaður með öðrum gögnum úr Google-þjónustum. Kveiktu á vef- og forritavirkni og taktu Chrome-feril og -virkni með til að njóta sérsniðnari upplifunar.</translation>
 <translation id="4148957013307229264">Setur upp...</translation>
 <translation id="4149882025268051530">Uppsetningarforritinu tókst ekki að afþjappa safnskrána. Sæktu Google Chrome aftur.</translation>
 <translation id="415112847282352845">Skráðu þig inn á Chromium til að fá aðgang að heimilisföngum og fleira í öllum tækjunum þínum Þetta heimilisfang verður vistað á Google-reikningnum þínum eftir að þú skráir þig inn.</translation>
@@ -360,6 +365,7 @@ Ef þessi síða virkar ekki sem skyldi skaltu prófa að leyfa fínstillingu.</
 <translation id="4440999670272408191">Þú getur fjarlægt þau hvenær sem er. Chrome kann að sækja þau aftur sjálfkrafa þegar vefsvæði eða eiginleiki þarf á þeim að halda.</translation>
 <translation id="4450664632294415862">Chrome – innskráning á net – <ph name="PAGE_TITLE" /></translation>
 <translation id="4458462641685292929">Önnur aðgerð er í gangi í Google Chrome. Reyndu aftur síðar.</translation>
+<translation id="4486932506039159635">Ef þú hættir að nota <ph name="USER_EMAIL" /> sem reikninginn þinn í Chrome muntu ekki geta haldið áfram þaðan sem frá var horfið í hinum tækjunum þínum.</translation>
 <translation id="4493028449971051158">Villa í ræsingu: keyrðu uppsetningarforritið sem kerfisstjóri.</translation>
 <translation id="4501471624619070934">Uppsetning mistókst vegna þess að aðgangur er takmarkaður í landinu.</translation>
 <translation id="4501839397124711198">Þú getur fest Google-leit í hliðarglugganum til að spyrja spurninga á meðan þú vafrar</translation>
@@ -372,6 +378,7 @@ Ef þessi síða virkar ekki sem skyldi skaltu prófa að leyfa fínstillingu.</
 <translation id="4608435347866444037">Leita á þessari mynd með Google-linsu</translation>
 <translation id="4624065194742029982">Huliðsstilling Chrome</translation>
 <translation id="4680828127924988555">Hætta við uppsetningu</translation>
+<translation id="4708752532105362423">Ef þú hættir að nota <ph name="USER_EMAIL" /> sem reikninginn þinn í Chrome muntu ekki geta haldið áfram þar sem frá var horfið í símanum.</translation>
 <translation id="4720851490453439956">Innri uppfærsluþjónusta Google</translation>
 <translation id="4724676981607797757">Uppsetning mistókst vegna villu sem tengist óstuddri samskiptareglu.</translation>
 <translation id="4728575227883772061">Uppsetning mistókst vegna ótilgreindrar villu. Ef Google Chrome er í gangi eins og er skaltu loka því og reyna aftur.</translation>
@@ -405,6 +412,7 @@ Ef þessi síða virkar ekki sem skyldi skaltu prófa að leyfa fínstillingu.</
 <translation id="5003967926796347400">Smelltu á „Google-aðgangsorðastjórnun“</translation>
 <translation id="5043786843026425788">Nánar um leit með Google-linsu í Chrome</translation>
 <translation id="504867494566807945">Opnaðu tengla úr hvaða forriti sem er í Chrome og festu vafrann þar að auki á forritastikuna þína til að hafa greiðan aðgang að honum</translation>
+<translation id="5063105938851626283">Ef þú hættir að nota <ph name="USER_EMAIL" /> sem reikninginn þinn í Chrome muntu ekki geta haldið áfram þaðan sem frá var horfið í hinni tölvunni þinni.</translation>
 <translation id="507983337152787026">Hefja nýjan þráð með Google-leit</translation>
 <translation id="5098698934038952252">{COUNT,plural, =1{Ítarleg vernd krefst þess að þú endurræsir Chrome til að setja upp uppfærslu. Huliðsgluggi eða einangraður gluggi er opinn. Hann opnast ekki aftur að endurræsingu lokinni.}one{Ítarleg vernd krefst þess að þú endurræsir Chrome til að setja upp uppfærslu. # gluggi (huliðsgluggar og einangraðir gluggar) er opinn á prófílum. Þessi gluggar opnast ekki aftur eftir endurræsingu.}other{Ítarleg vernd krefst þess að þú endurræsir Chrome til að setja upp uppfærslu. # huliðsgluggar og einangraðir gluggar eru opnir á prófílum. Þessi gluggar opnast ekki aftur eftir endurræsingu.}}</translation>
 <translation id="5105120510934353742">Til að halda áfram að fá uppfærslur fyrir Google Chrome þarftu macOS 13 eða nýrri útgáfu. Þessi tölva notar macOS 12.</translation>
@@ -575,6 +583,7 @@ Google Chrome getur ekki endurheimt stillingarnar þínar.</translation>
 <translation id="6532945796722480006">Opna Gemini í Chrome Canary</translation>
 <translation id="6539493053177300926">Auðvelt aðgengi að Gemini í Chrome í öðrum tækjum, jafnvel þó Chrome sé minnkað.</translation>
 <translation id="6556755379298048869">Leita með flýtilykli.</translation>
+<translation id="6568596721337235845">Ef þú hættir að nota <ph name="USER_EMAIL" /> sem reikninginn þinn í Chrome muntu ekki geta haldið áfram þar sem frá var horfið í hinu tækinu þínu.</translation>
 <translation id="6585124893636629274">Loka Gemini í Chrome</translation>
 <translation id="659498884637196217">Í Aðgangsorðastjórnun Google í þessu tæki</translation>
 <translation id="6612152958212564387">Þú ert ekki að senda notkunarupplýsingar og hrunskýrslur til Google. <ph name="BEGIN_LINK" />Stjórna<ph name="END_LINK" /></translation>
@@ -660,6 +669,7 @@ Google Chrome getur ekki endurheimt stillingarnar þínar.</translation>
 <translation id="7419819959108735624">Veldu hvað sem er til að leita með Google-linsu</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{Ein eða fleiri Chrome-viðbætur fengu aðgang að 1 USB-tæki}=1{Ein eða fleiri Chrome-viðbætur hafa aðgang að 1 USB-tæki}one{Ein eða fleiri Chrome-viðbætur hafa aðgang að # USB-tæki}other{Ein eða fleiri Chrome-viðbætur hafa aðgang að # USB-tækjum}}</translation>
 <translation id="7426611252293106642">Vera kann að Chrome virki ekki sem skyldi vegna þess að vafrinn er ekki lengur studdur í þessu Linux-kerfi.</translation>
+<translation id="7428739545490884944">Leita með Chrome (Beta)</translation>
 <translation id="7437998757836447326">Skrá út af Chrome</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{Fyrirtækið lokar Chrome sjálfkrafa eftir aðgerðaleysi í 1 mínútu.}one{Fyrirtækið lokar Chrome sjálfkrafa eftir aðgerðaleysi í # mínútu.}other{Fyrirtækið lokar Chrome sjálfkrafa eftir aðgerðaleysi í # mínútur.}}</translation>
 <translation id="7450541714075000668">Texti afritaður</translation>
@@ -785,6 +795,7 @@ Ekki er hægt að vista ný bókamerki á reikningnum þínum fyrr en þú eyði
 <translation id="8496177819998570653">Google-aðgangsorðastjórnun</translation>
 <translation id="8498858610309223613">Sérstök öryggisuppfærsla fyrir Google Chrome var tekin í notkun. Endurræstu núna og við opnum flipana þína aftur.</translation>
 <translation id="8502181052659370">Leita á þessum flipa með Google-linsu</translation>
+<translation id="8510716236965023037">Leita með Chrome (Dev)</translation>
 <translation id="8520489851087523435">Opna hliðarglugga Google-leitar aftur</translation>
 <translation id="8521348052903287641">Innleiðarregla til að láta Google Chrome Dev leyfa mDNS-umferð.</translation>
 <translation id="852529348814672339">Birta Chrome á þessu tungumáli</translation>
