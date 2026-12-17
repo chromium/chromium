@@ -8,7 +8,10 @@ source_set("public") {
     "manual_fill_constants.mm",
     "manual_fill_content_injector.h",
   ]
-  public_deps = [ "//components/autofill/core/browser" ]
+  public_deps = [
+    "//components/autofill/core/browser",
+    "//url",
+  ]
   deps = [
     "//base",
     "//components/autofill/core/common",

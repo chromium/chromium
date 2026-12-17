@@ -14,7 +14,6 @@
 #import "components/autofill/core/common/unique_ids.h"
 #import "ios/chrome/browser/autofill/manual_fill/public/manual_fill_content_injector.h"
 #import "ios/web/public/web_state.h"
-#import "url/origin.h"
 
 @protocol FormSuggestionClient;
 @protocol FormSuggestionProvider;
@@ -65,16 +64,12 @@ using AutofillProviderGetter =
       formSuggestionClient:(id<FormSuggestionClient>)formSuggestionClient
     autofillProviderGetter:(AutofillProviderGetter)autofillProviderGetter;
 
-// Returns the origin of the active web frame.
-- (url::Origin)activeWebFrameOrigin;
-
 // Records the focused frame when the user opens manual fill. Fills are dropped
 // if focus has moved to another frame since.
 - (void)recordFocusedFrame;
 
 // Returns YES if focus is still in the frame recorded when manual fill opened.
 - (BOOL)isFocusInRecordedFrame;
-
 @end
 
 #endif  // IOS_CHROME_BROWSER_AUTOFILL_MANUAL_FILL_MODEL_MANUAL_FILL_INJECTION_HANDLER_H_

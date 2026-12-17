@@ -219,7 +219,8 @@ class ManualFillCredentialsMediatorTest : public PlatformTest {
         [delegate() manualFillCredentialsMediatorWillInjectContent:mediator()]);
     OCMExpect([content_injector()
         autofillFormWithCredential:credential
-                      shouldReauth:expected_should_reauth]);
+                      shouldReauth:expected_should_reauth
+                 requiresSameFrame:YES]);
 
     [mediator() didTapAutofillFormButtonForCredential:credential
                                             cellIndex:kSampleCellIndex];
@@ -538,7 +539,8 @@ TEST_F(ManualFillCredentialsMediatorTest,
   histogram_tester.ExpectTotalCount(kAcceptedSuggestionHistogram, 0);
 
   OCMExpect([content_injector() autofillFormWithCredential:credential
-                                              shouldReauth:YES]);
+                                              shouldReauth:YES
+                                         requiresSameFrame:YES]);
   confirm();
 
   EXPECT_EQ(

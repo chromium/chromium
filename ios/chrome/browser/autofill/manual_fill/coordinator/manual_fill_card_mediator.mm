@@ -351,19 +351,18 @@ std::vector<CreditCard> FetchCards(
 // `_webState` for the currently focused web frame's non-opaque origin.
 - (const CreditCard*)cachedUnmaskedVirtualCardForServerID:
     (const std::string&)serverID {
-  id<ManualFillContentInjector> contentInjector = self.contentInjector;
-  // TODO(crbug.com/594339983): Remove once activeWebFrameOrigin is part of
-  // ManualFillContentInjector.
-  url::Origin currentOrigin =
-      [contentInjector respondsToSelector:@selector(activeWebFrameOrigin)]
-          ? [(id)contentInjector activeWebFrameOrigin]
-          : url::Origin();
-  if (!IsWebStateAndOriginSecure(_webState.get(), currentOrigin)) {
+  if (!_webState) {
     return nullptr;
   }
   ManualFillVirtualCardCache* cache =
       ManualFillVirtualCardCache::FromWebState(_webState.get());
   if (!cache) {
+    return nullptr;
+  }
+  id<ManualFillContentInjector> contentInjector = self.contentInjector;
+  url::Origin currentOrigin =
+      contentInjector ? [contentInjector activeWebFrameOrigin] : url::Origin();
+  if (!IsWebStateAndOriginSecure(_webState.get(), currentOrigin)) {
     return nullptr;
   }
   return cache->GetUnmaskedCard(serverID, currentOrigin);

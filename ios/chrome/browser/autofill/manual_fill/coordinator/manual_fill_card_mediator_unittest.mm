@@ -125,6 +125,9 @@ class TestChromeAutofillClient : public autofill::ChromeAutofillClientIOS {
 - (url::Origin)activeWebFrameOrigin {
   return self.activeOrigin;
 }
+- (std::string)activeWebFrameID {
+  return std::string();
+}
 - (BOOL)canUserInjectInPasswordField:(BOOL)passwordField
                        requiresHTTPS:(BOOL)requiresHTTPS {
   return YES;
@@ -138,7 +141,8 @@ class TestChromeAutofillClient : public autofill::ChromeAutofillClientIOS {
   self.lastPickedContent = content;
 }
 - (void)autofillFormWithCredential:(ManualFillCredential*)credential
-                      shouldReauth:(BOOL)shouldReauth {
+                      shouldReauth:(BOOL)shouldReauth
+                 requiresSameFrame:(BOOL)requiresSameFrame {
 }
 - (void)autofillFormWithSuggestion:(FormSuggestion*)formSuggestion
                            atIndex:(NSInteger)index {

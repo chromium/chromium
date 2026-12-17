@@ -7,6 +7,9 @@
 
 #import <Foundation/Foundation.h>
 
+#import <string>
+
+#import "url/origin.h"
 @class FormSuggestion;
 @class ManualFillCredential;
 
@@ -48,8 +51,11 @@
 // @param credential The credential to fill out the form with.
 // @param shouldReauth Whether the user should be asked to re-authenticate
 // before filling the form.
+// @param requiresSameFrame YES to skip the fill if focus moved to another
+// frame since manual fill opened.
 - (void)autofillFormWithCredential:(ManualFillCredential*)credential
-                      shouldReauth:(BOOL)shouldReauth;
+                      shouldReauth:(BOOL)shouldReauth
+                 requiresSameFrame:(BOOL)requiresSameFrame;
 
 // Called when the user wants to entirely fill the current form with an
 // autofill suggestion. Should only be used for address and payment method
@@ -63,6 +69,14 @@
 
 // Indicates whether the current form is password-related.
 - (BOOL)isActiveFormAPasswordForm;
+
+// Returns the security origin of the currently focused web frame, or an opaque
+// origin when no frame is focused.
+- (url::Origin)activeWebFrameOrigin;
+
+// Returns the frame ID of the currently focused web frame, or an empty string
+// when no frame is focused.
+- (std::string)activeWebFrameID;
 
 @end
 

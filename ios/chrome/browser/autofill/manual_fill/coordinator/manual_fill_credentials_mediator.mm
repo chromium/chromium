@@ -785,7 +785,8 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
     LogAutofillFormButtonTappedMetrics(
         fromAllPasswordsContext, credential.isBackupCredential, cellIndex);
     [strongInjector autofillFormWithCredential:credential
-                                  shouldReauth:!fromAllPasswordsContext];
+                                  shouldReauth:!fromAllPasswordsContext
+                             requiresSameFrame:YES];
   };
   if (passwordOrigin) {
     [self.navigator showGroupedPasswordConfirmationForOrigin:passwordOrigin
