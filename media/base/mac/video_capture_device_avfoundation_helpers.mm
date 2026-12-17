@@ -6,15 +6,9 @@
 
 #include "base/debug/crash_logging.h"
 #include "base/debug/dump_without_crashing.h"
-#include "base/feature_list.h"
 #include "build/build_config.h"
 
 namespace media {
-
-#if BUILDFLAG(IS_MAC)
-BASE_FEATURE(kUseAVCaptureDeviceTypeContinuity,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-#endif  // BUILDFLAG(IS_MAC)
 
 NSArray<AVCaptureDevice*>* GetVideoCaptureDevices() {
   // Camera device types available on all apple platforms.
@@ -29,10 +23,8 @@ NSArray<AVCaptureDevice*>* GetVideoCaptureDevices() {
         [captureDeviceTypes arrayByAddingObject:AVCaptureDeviceTypeExternal];
     // Continuity cameras are available from MacOS 14.0 and also have to
     // be queried.
-    if (base::FeatureList::IsEnabled(kUseAVCaptureDeviceTypeContinuity)) {
-      captureDeviceTypes = [captureDeviceTypes
-          arrayByAddingObject:AVCaptureDeviceTypeContinuityCamera];
-    }
+    captureDeviceTypes = [captureDeviceTypes
+        arrayByAddingObject:AVCaptureDeviceTypeContinuityCamera];
   } else {
     captureDeviceTypes = [captureDeviceTypes
         arrayByAddingObject:AVCaptureDeviceTypeExternalUnknown];
