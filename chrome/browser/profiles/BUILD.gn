@@ -975,6 +975,7 @@ source_set("profiles_extra_parts_impl") {
       "//chrome/browser/indigo",
       "//chrome/browser/media/router/discovery/access_code:access_code_sink_service",
       "//chrome/browser/new_tab_page",
+      "//chrome/browser/page_content_sharing",
       "//chrome/browser/profile_resetter",
       "//chrome/browser/search",
       "//chrome/browser/search_engine_choice",

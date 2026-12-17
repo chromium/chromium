@@ -7,3 +7,38 @@ source_set("features") {
   sources = [ "page_content_sharing_features.cc" ]
   public_deps = [ "//base" ]
 }
+
+source_set("page_content_sharing") {
+  public = [
+    "page_content_sharing_service.h",
+    "page_content_sharing_service_factory.h",
+  ]
+  sources = [
+    "page_content_sharing_service.cc",
+    "page_content_sharing_service_factory.cc",
+  ]
+  public_deps = [
+    "//base",
+    "//chrome/browser/profiles:profile",
+    "//components/keyed_service/core",
+  ]
+  deps = [
+    ":features",
+    "//components/keyed_service/content",
+    "//content/public/browser",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "page_content_sharing_service_factory_unittest.cc" ]
+  deps = [
+    ":features",
+    ":page_content_sharing",
+    "//base/test:test_support",
+    "//chrome/browser/profiles:profile",
+    "//chrome/test/base:testing_profile",
+    "//content/test:test_support",
+    "//testing/gtest",
+  ]
+}

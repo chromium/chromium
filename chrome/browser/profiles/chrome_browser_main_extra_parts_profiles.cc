@@ -392,6 +392,7 @@
 #include "chrome/browser/hid/hid_connection_tracker_factory.h"
 #include "chrome/browser/media/router/discovery/access_code/access_code_cast_sink_service_factory.h"
 #include "chrome/browser/metrics/desktop_session_duration/desktop_profile_session_durations_service_factory.h"
+#include "chrome/browser/page_content_sharing/page_content_sharing_service_factory.h"  // nogncheck (Desktop only)
 #include "chrome/browser/password_manager/factories/bulk_leak_check_service_factory.h"
 #include "chrome/browser/password_manager/remote_actor/remote_actor_credential_sharing_service_factory.h"
 #include "chrome/browser/payments/payment_request_display_manager_factory.h"
@@ -1274,6 +1275,9 @@ void ChromeBrowserMainExtraPartsProfiles::
   page_content_annotations::PageContentScreenshotServiceFactory::GetInstance();
   page_content_annotations::PageEmbeddingsDarkExperimentServiceFactory::
       GetInstance();
+#if !BUILDFLAG(IS_ANDROID)
+  page_content_sharing::PageContentSharingServiceFactory::GetInstance();
+#endif
   page_image_service::ImageServiceFactory::EnsureFactoryBuilt();
 #if !BUILDFLAG(IS_ANDROID)
   PageColorsControllerFactory::GetInstance();

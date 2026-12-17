@@ -3087,6 +3087,7 @@ test("unit_tests") {
       "//chrome/browser/indigo:unit_tests",
       "//chrome/browser/lifetime:unit_tests",
       "//chrome/browser/new_tab_page/chrome_colors:generate_colors_info",
+      "//chrome/browser/page_content_sharing:unit_tests",
       "//chrome/browser/page_info:unit_tests",
       "//chrome/browser/password_manager/password_change:unit_tests",
       "//chrome/browser/password_manager/remote_actor:unit_tests",
