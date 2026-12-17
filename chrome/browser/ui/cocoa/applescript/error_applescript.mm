@@ -68,6 +68,14 @@ void SetError(Error error_code) {
       error_string =
           l10n_util::GetNSString(IDS_DEV_TOOLS_NOT_ALLOWED_APPLESCRIPT_MAC);
       break;
+    case Error::kMoveTabIncompatibleProfile:
+      error_string = l10n_util::GetNSString(
+          IDS_MOVE_TAB_INCOMPATIBLE_PROFILE_ERROR_APPLESCRIPT_MAC);
+      break;
+    case Error::kMoveTabNotAllowed:
+      error_string = l10n_util::GetNSString(
+          IDS_MOVE_TAB_NOT_ALLOWED_ERROR_APPLESCRIPT_MAC);
+      break;
   }
 
   NSScriptCommand* current_command = GetCurrentScriptCommand();

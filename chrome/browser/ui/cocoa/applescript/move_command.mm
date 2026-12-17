@@ -1,0 +1,295 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#import "chrome/browser/ui/cocoa/applescript/move_command.h"
+
+#import <AppKit/AppKit.h>
+
+#include <algorithm>
+#include <optional>
+
+#include "base/apple/foundation_util.h"
+#include "base/memory/weak_ptr.h"
+#include "chrome/browser/devtools/devtools_window.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/tab_list/tab_list_interface.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/browser_window/public/desktop_browser_window_capabilities.h"
+#include "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
+#include "chrome/browser/ui/cocoa/applescript/constants_applescript.h"
+#include "chrome/browser/ui/cocoa/applescript/error_applescript.h"
+#import "chrome/browser/ui/cocoa/applescript/tab_applescript.h"
+#import "chrome/browser/ui/cocoa/applescript/window_applescript.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "content/public/browser/web_contents.h"
+
+namespace {
+
+enum class MoveSourceKind {
+  // The move command does not target TabAppleScript; defer to NSMoveCommand.
+  kNotTab,
+  // The move command targets TabAppleScript, but evaluating it failed and an
+  // error has already been recorded on the command.
+  kError,
+  // The move command targets an evaluated TabAppleScript object.
+  kTab,
+};
+
+struct MoveSourceResult {
+  MoveSourceKind kind = MoveSourceKind::kNotTab;
+  TabAppleScript* tab = nil;
+};
+
+struct MoveDestination {
+  WindowAppleScript* window = nil;
+  base::WeakPtr<BrowserWindowInterface> browser;
+  // 0-based insertion gap in `browser->GetTabStripModel()`, in [0, count()].
+  int insertion_index = 0;
+};
+
+bool IsTabSpecifier(NSScriptObjectSpecifier* spec) {
+  return [spec.keyClassDescription.implementationClassName
+      isEqualToString:NSStringFromClass([TabAppleScript class])];
+}
+
+bool CanMutateNormalBrowser(BrowserWindowInterface* browser) {
+  return browser && browser->GetTabStripModel() && browser->GetProfile() &&
+         browser->GetType() == BrowserWindowInterface::TYPE_NORMAL &&
+         !browser->IsDeleteScheduled() &&
+         !browser->GetTabStripModel()->closing_all() &&
+         !(browser->capabilities() &&
+           browser->capabilities()->IsAttemptingToCloseBrowser());
+}
+
+void SetSpecifierEvaluationError(NSScriptCommand* command,
+                                 NSInteger specifier_error,
+                                 NSInteger fallback_script_error) {
+  if (specifier_error == NSInvalidIndexSpecifierError) {
+    AppleScript::SetError(AppleScript::Error::kInvalidTab);
+    return;
+  }
+  if (command.scriptErrorNumber == NSNoScriptError) {
+    command.scriptErrorNumber = fallback_script_error;
+  }
+}
+
+MoveSourceResult ExtractSourceTab(ChromeMoveCommand* command) {
+  MoveSourceResult result;
+
+  // For single-specifier direct parameters (e.g. `move tab 1 of window 1`,
+  // `move active tab of window 1`), `NSMoveCommand` splits the innermost
+  // specifier into `keySpecifier` (e.g. `tab 1`, `active tab`) and leaves its
+  // container in `receiversSpecifier` (e.g. `window 1`).
+  if (NSScriptObjectSpecifier* key_spec = command.keySpecifier) {
+    if (!IsTabSpecifier(key_spec)) {
+      return result;
+    }
+
+    id receiver = command.evaluatedReceivers;
+    if (!receiver) {
+      // A nil `evaluatedReceivers` could either refer to the implicit root
+      // container (`NSApp`), or a specifier which failed to evaluate (e.g.
+      // `window "NonExistentWindow" of application "Google Chrome"`). If
+      // there's a `receiversSpecifier`, then it's the latter, so set an error
+      // if one is not already set and bail.
+      if (command.receiversSpecifier) {
+        if (command.scriptErrorNumber == NSNoScriptError) {
+          command.scriptErrorNumber = NSReceiverEvaluationScriptError;
+        }
+        result.kind = MoveSourceKind::kError;
+        return result;
+      }
+      receiver = NSApp;
+    }
+
+    key_spec.evaluationErrorNumber = NSNoSpecifierError;
+    id evaluated = [key_spec objectsByEvaluatingWithContainers:receiver];
+    if (key_spec.evaluationErrorNumber != NSNoSpecifierError) {
+      SetSpecifierEvaluationError(command, key_spec.evaluationErrorNumber,
+                                  NSKeySpecifierEvaluationScriptError);
+      result.kind = MoveSourceKind::kError;
+      return result;
+    }
+    if (!evaluated) {
+      AppleScript::SetError(AppleScript::Error::kInvalidTab);
+      result.kind = MoveSourceKind::kError;
+      return result;
+    }
+
+    TabAppleScript* tab = base::apple::ObjCCast<TabAppleScript>(evaluated);
+    if (!tab) {
+      command.scriptErrorNumber = NSArgumentsWrongScriptError;
+      result.kind = MoveSourceKind::kError;
+      return result;
+    }
+    result.tab = tab;
+    result.kind = MoveSourceKind::kTab;
+    return result;
+  }
+
+  // While a bare `TabAppleScript` in `directParameter` is not actually hit via
+  // Cocoa Scripting today, it is useful for construction during tests, and
+  // theoretically it would be valid for Cocoa Scripting to set it, so handle
+  // this case.
+  if (TabAppleScript* direct_tab =
+          base::apple::ObjCCast<TabAppleScript>(command.directParameter)) {
+    result.tab = direct_tab;
+    result.kind = MoveSourceKind::kTab;
+    return result;
+  }
+
+  return result;
+}
+
+std::optional<MoveDestination> MakeWindowDestination(
+    WindowAppleScript* dest_window,
+    bool at_beginning) {
+  BrowserWindowInterface* browser = dest_window.browser;
+  if (!browser || !browser->GetTabStripModel()) {
+    AppleScript::SetError(AppleScript::Error::kMoveTabNotAllowed);
+    return std::nullopt;
+  }
+  const int insertion_index =
+      at_beginning ? 0 : browser->GetTabStripModel()->count();
+  return MoveDestination{dest_window, browser->GetWeakPtr(), insertion_index};
+}
+
+std::optional<MoveDestination> ResolveMoveDestination(
+    ChromeMoveCommand* command) {
+  id to_location = command.evaluatedArguments[@"ToLocation"];
+  if (!to_location) {
+    if (command.scriptErrorNumber == NSNoScriptError) {
+      command.scriptErrorNumber = NSRequiredArgumentsMissingScriptError;
+    }
+    return std::nullopt;
+  }
+
+  NSPositionalSpecifier* positional =
+      base::apple::ObjCCast<NSPositionalSpecifier>(to_location);
+  if (!positional) {
+    command.scriptErrorNumber = NSArgumentsWrongScriptError;
+    return std::nullopt;
+  }
+
+  switch (positional.position) {
+    case NSPositionBeginning:
+    case NSPositionEnd: {
+      NSScriptClassDescription* tab_class_desc =
+          [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
+              classDescriptionWithAppleEventCode:'CrTb'];
+      if (!tab_class_desc) {
+        command.scriptErrorNumber = NSInternalScriptError;
+        return std::nullopt;
+      }
+
+      [positional setInsertionClassDescription:tab_class_desc];
+      [positional evaluate];
+
+      WindowAppleScript* dest_window = base::apple::ObjCCast<WindowAppleScript>(
+          positional.insertionContainer);
+      if (!dest_window ||
+          ![positional.insertionKey
+              isEqualToString:AppleScript::kTabsProperty] ||
+          positional.insertionReplaces) {
+        if (command.scriptErrorNumber == NSNoScriptError) {
+          command.scriptErrorNumber = NSArgumentsWrongScriptError;
+        }
+        return std::nullopt;
+      }
+
+      return MakeWindowDestination(
+          dest_window,
+          /*at_beginning=*/positional.position == NSPositionBeginning);
+    }
+
+    case NSPositionBefore:
+    case NSPositionAfter:
+    case NSPositionReplace:
+      command.scriptErrorNumber = NSArgumentsWrongScriptError;
+      return std::nullopt;
+  }
+
+  command.scriptErrorNumber = NSArgumentsWrongScriptError;
+  return std::nullopt;
+}
+
+}  // namespace
+
+@implementation ChromeMoveCommand
+
+- (id)performDefaultImplementation {
+  std::optional<AppleScript::ScopedCurrentScriptCommand> current_command;
+  if (!AppleScript::GetCurrentScriptCommand()) {
+    current_command.emplace(self);
+  }
+
+  MoveSourceResult source = ExtractSourceTab(self);
+  if (source.kind == MoveSourceKind::kNotTab) {
+    return [super performDefaultImplementation];
+  }
+  if (source.kind == MoveSourceKind::kError) {
+    return nil;
+  }
+
+  std::optional<MoveDestination> destination = ResolveMoveDestination(self);
+  if (!destination) {
+    return nil;
+  }
+
+  BrowserWindowInterface* dest_browser = destination->browser.get();
+  if (!CanMutateNormalBrowser(dest_browser)) {
+    AppleScript::SetError(AppleScript::Error::kMoveTabNotAllowed);
+    return nil;
+  }
+
+  content::WebContents* web_contents = source.tab.webContents;
+  std::optional<AppleScript::TabStripLocation> source_loc =
+      AppleScript::FindTabStripLocation(web_contents);
+  if (!source_loc) {
+    AppleScript::SetError(AppleScript::Error::kInvalidTab);
+    return nil;
+  }
+
+  BrowserWindowInterface* source_browser = &source_loc->browser.get();
+  if (!CanMutateNormalBrowser(source_browser) ||
+      DevToolsWindow::IsDevToolsWindow(web_contents) ||
+      !TabListInterface::CanEditTabList(*dest_browser->GetProfile())) {
+    AppleScript::SetError(AppleScript::Error::kMoveTabNotAllowed);
+    return nil;
+  }
+
+  TabStripModel* dest_tab_strip = dest_browser->GetTabStripModel();
+  if (&source_loc->tab_strip.get() != dest_tab_strip) {
+    AppleScript::SetError(AppleScript::Error::kMoveTabNotAllowed);
+    return nil;
+  }
+
+  const int from_index = source_loc->index;
+  const bool was_pinned = dest_tab_strip->IsTabPinned(from_index);
+  base::WeakPtr<content::WebContents> web_contents_weak =
+      web_contents->GetWeakPtr();
+
+  // Release `source_loc`'s `raw_ref`s before mutating the tab strip.
+  source_loc.reset();
+
+  const int pinned_count = dest_tab_strip->IndexOfFirstNonPinnedTab();
+  const int gap =
+      was_pinned ? std::clamp(destination->insertion_index, 0, pinned_count)
+                 : std::clamp(destination->insertion_index, pinned_count,
+                              dest_tab_strip->count());
+  const int desired_index = (from_index < gap) ? (gap - 1) : gap;
+  if (desired_index != from_index) {
+    dest_tab_strip->MoveWebContentsAt(from_index, desired_index,
+                                      /*select_after_move=*/false);
+  }
+
+  if (!web_contents_weak) {
+    return nil;
+  }
+  [source.tab setContainer:destination->window
+                  property:AppleScript::kTabsProperty];
+  return source.tab.objectSpecifier;
+}
+
+@end
