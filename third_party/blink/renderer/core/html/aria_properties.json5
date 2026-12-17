@@ -753,7 +753,7 @@
       mustContain: ["textbox"],
       nameFrom: ["author"],
       requiredAttributes: ["aria-controls", "aria-expanded"],
-      superclasses: ["select"],
+      superclasses: ["input"],
       nameRequired: true,
       implicitValues: {
         "aria-expanded": "false",
@@ -998,7 +998,7 @@
       internalRoles: ["kMenuItemCheckBox"],
       nameFrom: ["contents", "author"],
       scope: ["menu", "menubar"],
-      superclasses: ["checkbox", "menuitem"],
+      superclasses: ["menuitem"],
       nameRequired: true,
       childrenPresentational: true,
       implicitValues: {"aria-checked": false}
@@ -1008,7 +1008,7 @@
       internalRoles: ["kMenuItemRadio"],
       nameFrom: ["contents", "author"],
       scope: ["menu", "menubar", "group"],
-      superclasses: ["menuitemcheckbox", "radio"],
+      superclasses: ["menuitem"],
       nameRequired: true,
       childrenPresentational: true,
       implicitValues: {"aria-checked": false}
@@ -1089,7 +1089,7 @@
       name: "range",
       abstract: true,
       nameFrom: ["author"],
-      superclasses: ["widget"],
+      superclasses: ["structure"],
     },
     {
       name: "region",
@@ -1349,13 +1349,13 @@
       name: "sectionfooter",
       internalRoles: ["kSectionFooter"],
       nameFrom: ["author"],
-      superclasses: ["contentinfo"]
+      superclasses: ["section"]
     },
     {
       name: "sectionheader",
       internalRoles: ["kSectionHeader"],
       nameFrom: ["author"],
-      superclasses: ["banner"]
+      superclasses: ["section"]
     },
 
     // DPub-ARIA Module roles
