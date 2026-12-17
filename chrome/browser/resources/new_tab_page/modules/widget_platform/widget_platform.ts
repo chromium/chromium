@@ -484,11 +484,14 @@ export class WidgetPlatformElement extends CrLitElement {
     const breakpointCols = this.computeBreakpointCols_();
     // Of the columns that fit, use as many as pack the cards best: a single
     // row of cards is centered without empty trailing tracks, and several
-    // rows leave as few holes as possible. When trailing slotted elements are
-    // present, keep the full breakpoint width so the final slotted element can
-    // span any remaining columns. Cards can still be resized across all columns
-    // that fit, since the column count follows their spans. All tracks share
-    // the same width so spans are exact multiples of a cell;
+    // rows leave as few holes as possible. Below several rows of cards,
+    // trailing slotted elements never add columns of their own: they flow into
+    // the columns the cards use, so that they never sit in a column that holds
+    // no card. After a single row of cards, each one adds a single column to
+    // that row, as long as it fits, and with no cards at all, they get every
+    // column that fits. Cards can still be resized across all columns that
+    // fit, since the column count follows their spans. All tracks share the
+    // same width so spans are exact multiples of a cell;
     // `<ntp-module-wrapper>` sizes each module and sets its `format` from its
     // span.
     let cols: number;
@@ -496,12 +499,19 @@ export class WidgetPlatformElement extends CrLitElement {
       // Keep the column count stable while dragging, so that the cached drag
       // geometry stays valid, unless fewer columns fit now.
       cols = Math.min(this.activeColumnCount_, breakpointCols);
-    } else if (this.getSlottedElements_().length > 0) {
-      cols = breakpointCols;
+    } else if (this.visibleEntries_.length === 0) {
+      cols = this.getSlottedElements_().length > 0 ? breakpointCols : 0;
     } else {
-      cols = pickOptimalColumns(
-          this.visibleEntries_.map(entry => entry.key), breakpointCols,
-          this.getCardSpans_(breakpointCols));
+      const order = this.visibleEntries_.map(entry => entry.key);
+      const spans = this.getCardSpans_(breakpointCols);
+      cols = pickOptimalColumns(order, breakpointCols, spans);
+      const totalColSpan =
+          [...spans.values()].reduce((sum, span) => sum + span.colSpan, 0);
+      // The cards fit a single row.
+      if (totalColSpan <= breakpointCols) {
+        cols =
+            Math.min(breakpointCols, cols + this.getSlottedElements_().length);
+      }
     }
 
     // Skip no-op recomputations, e.g. `resize` events that do not cross a
