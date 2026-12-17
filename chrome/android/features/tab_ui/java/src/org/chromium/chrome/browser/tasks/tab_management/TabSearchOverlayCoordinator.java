@@ -611,6 +611,11 @@ public class TabSearchOverlayCoordinator
         // safest choice in terms of incognito agnostic wording.
         Profile profile = mProfileSupplier.get();
         boolean isIncognitoBranded = profile != null && profile.isIncognitoBranded();
+        updateUrlBarHintText(locationBarCoordinator, isIncognitoBranded);
+    }
+
+    private void updateUrlBarHintText(
+            LocationBarCoordinator locationBarCoordinator, boolean isIncognitoBranded) {
         int hintTextRes =
                 isIncognitoBranded
                         ? R.string.hub_search_empty_hint_incognito
@@ -1173,6 +1178,8 @@ public class TabSearchOverlayCoordinator
         mSearchBoxDataProvider.initialize(mActivity, isIncognitoBranded, isOffTheRecord);
         if (mSearchUiCoordinator != null) {
             mSearchUiCoordinator.setColorScheme(isIncognitoBranded);
+            updateUrlBarHintText(
+                    mSearchUiCoordinator.getLocationBarCoordinator(), isIncognitoBranded);
         }
         if (isOffTheRecord) {
             cancelPendingSearchMetrics();

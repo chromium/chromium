@@ -1191,6 +1191,39 @@ public class TabSearchOverlayCoordinatorUnitTest {
     }
 
     @Test
+    public void testProfileChanged_updatesUrlBarHintText() {
+        showOverlay();
+
+        String regularHint = mActivity.getResources().getString(R.string.hub_search_empty_hint);
+        String incognitoHint =
+                mActivity.getResources().getString(R.string.hub_search_empty_hint_incognito);
+        verify(mUrlBarCoordinator).setUrlBarHintText(regularHint);
+
+        clearInvocations(mUrlBarCoordinator);
+        mProfileSupplier.set(mIncognitoProfile);
+        verify(mUrlBarCoordinator).setUrlBarHintText(incognitoHint);
+        verify(mUrlBarCoordinator, never()).setUrlBarHintText(regularHint);
+
+        clearInvocations(mUrlBarCoordinator);
+        mProfileSupplier.set(mProfile);
+        verify(mUrlBarCoordinator).setUrlBarHintText(regularHint);
+        verify(mUrlBarCoordinator, never()).setUrlBarHintText(incognitoHint);
+
+        clearInvocations(mUrlBarCoordinator);
+        mProfileSupplier.set(mIncognitoProfile);
+        verify(mUrlBarCoordinator).setUrlBarHintText(incognitoHint);
+        verify(mUrlBarCoordinator, never()).setUrlBarHintText(regularHint);
+
+        TestProfile customOtrProfile = TestProfile.createCustomOtr("TestProfile::CustomOtr");
+        assertTrue(customOtrProfile.isOffTheRecord());
+        assertFalse(customOtrProfile.isIncognitoBranded());
+        clearInvocations(mUrlBarCoordinator);
+        mProfileSupplier.set(customOtrProfile);
+        verify(mUrlBarCoordinator).setUrlBarHintText(regularHint);
+        verify(mUrlBarCoordinator, never()).setUrlBarHintText(incognitoHint);
+    }
+
+    @Test
     public void testBackPressSupplierState() {
         assertFalse(mCoordinator.getHandleBackPressChangedSupplier().get());
 
