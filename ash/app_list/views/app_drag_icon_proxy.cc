@@ -7,15 +7,11 @@
 #include <memory>
 #include <utility>
 
-#include "ash/constants/ash_features.h"
 #include "ash/drag_drop/drag_image_view.h"
-#include "ash/style/style_util.h"
 #include "base/time/time.h"
 #include "ui/aura/window.h"
 #include "ui/base/dragdrop/mojom/drag_drop_types.mojom-shared.h"
-#include "ui/compositor/layer_owner.h"
-#include "ui/compositor/layer_solid_color.h"
-#include "ui/compositor/layer_textured.h"
+#include "ui/compositor/layer.h"
 #include "ui/compositor/scoped_layer_animation_settings.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/rect_f.h"
@@ -48,7 +44,6 @@ AppDragIconProxy::AppDragIconProxy(
     const gfx::Point& pointer_location_in_screen,
     const gfx::Vector2d& pointer_offset_from_center,
     float scale_factor,
-    bool is_folder_icon,
     const gfx::Size& shadow_size) {
   drag_image_widget_ =
       DragImageView::Create(root_window, ui::mojom::DragEventSource::kMouse);
@@ -73,14 +68,12 @@ AppDragIconProxy::AppDragIconProxy(
   drag_image->SetBoundsInScreen(drag_image_bounds);
 
   // Add a layer in order to ensure the icon properly animates when
-  // `AnimateToBoundsAndCloseWidget()` gets called. Layer is also required when
-  // setting blur radius.
+  // `AnimateToBoundsAndCloseWidget()` gets called.
   drag_image->SetPaintToLayer();
   drag_image->layer()->SetFillsBoundsOpaquely(false);
 
   // Create the shadow layer.
-  const float shadow_scale_factor =
-      is_folder_icon ? scale_factor : scale_factor * kShadowScaleFactor;
+  const float shadow_scale_factor = scale_factor * kShadowScaleFactor;
   const gfx::Size scaled_shadow_size =
       gfx::ScaleToRoundedSize(shadow_size, shadow_scale_factor);
   const gfx::Point shadow_offset(
@@ -93,25 +86,6 @@ AppDragIconProxy::AppDragIconProxy(
 
   shadow_->SetContentBounds(gfx::Rect(shadow_offset, scaled_shadow_size));
   shadow_->ObserveColorProviderSource(drag_image_widget_.get());
-
-  if (is_folder_icon) {
-    // The blur should be only added on the background circle, where none of
-    // any existing layer is bounded to that area.
-    // Therefore, the `blurred_background_layer_` is needed here to explicitly
-    // blur the background of the icon.
-    blurred_background_layer_ =
-        std::make_unique<ui::LayerOwner>(std::make_unique<ui::LayerTextured>());
-    ui::Layer* const blurred_layer = blurred_background_layer_->layer();
-    blurred_layer->SetName("AppDragIconProxy:BlurredBackground");
-    drag_image->AddLayerToRegion(blurred_layer, views::LayerRegion::kBelow);
-    blurred_layer->SetBounds(shadow_->GetContentBounds());
-    const float corner_radius = shadow_->GetContentBounds().width() / 2.0f;
-
-    blurred_layer->SetRoundedCornerRadius(
-        {corner_radius, corner_radius, corner_radius, corner_radius});
-    blurred_layer->SetBackgroundBlur(StyleUtil::kBackgroundBlurSigma);
-    blurred_layer->SetBackdropFilterQuality(StyleUtil::kBackgroundBlurQuality);
-  }
 
   drag_image_widget_->SetVisibilityAnimationTransition(
       views::Widget::ANIMATE_NONE);
@@ -190,10 +164,6 @@ ui::Layer* AppDragIconProxy::GetImageLayerForTesting() {
 
 views::Widget* AppDragIconProxy::GetWidgetForTesting() {
   return drag_image_widget_.get();
-}
-
-ui::Layer* AppDragIconProxy::GetBlurredLayerForTesting() {
-  return blurred_background_layer_->layer();
 }
 
 void AppDragIconProxy::OnProxyAnimationCompleted() {

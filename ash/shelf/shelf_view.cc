@@ -1602,8 +1602,7 @@ void ShelfView::PrepareForDrag(Pointer pointer, const ui::LocatedEvent& event) {
     drag_icon_proxy_ = std::make_unique<AppDragIconProxy>(
         root_window, icon_image,
         drag_view_->GetBadgeIconImage(kDragAndDropProxyScale), screen_location,
-        gfx::Vector2d(), /*scale_factor=*/1.0f,
-        /*is_folder_icon=*/false, icon_image.size());
+        gfx::Vector2d(), /*scale_factor=*/1.0f, icon_image.size());
 
     if (pointer == MOUSE) {
       chromeos::haptics_util::PlayHapticTouchpadEffect(
@@ -1747,8 +1746,7 @@ void ShelfView::HandleRipOffDrag(const ui::LocatedEvent& event) {
             drag_view_->GetBadgeIconImage(kDragAndDropProxyScale),
             screen_location,
             /*cursor_offset_from_center=*/gfx::Vector2d(),
-            /*scale_factor=*/1.0f,
-            /*is_folder_icon=*/false, icon_image.size());
+            /*scale_factor=*/1.0f, icon_image.size());
       }
 
       // Re-insert the item and return simply false since the caller will handle
@@ -1786,7 +1784,7 @@ void ShelfView::HandleRipOffDrag(const ui::LocatedEvent& event) {
           root_window, icon_image,
           drag_view_->GetBadgeIconImage(kDragAndDropProxyScale),
           screen_location, cursor_offset_from_center, /*scale_factor=*/1.0f,
-          /*is_folder_icon=*/false, icon_image.size());
+          icon_image.size());
       delegate_->CancelScrollForItemDrag();
     }
 
