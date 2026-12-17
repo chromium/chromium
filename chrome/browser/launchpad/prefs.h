@@ -12,7 +12,8 @@ namespace launchpad::prefs {
 // Wall-clock timestamp of the most recent Launchpad background task generation
 // timer firing (or manual generation reset), used by
 // `signin::PersistentRepeatingTimer` to pace background generation across
-// browser restarts.
+// browser restarts. Cleared when the primary account changes and when a prior
+// background generation auth failure is resolved.
 inline constexpr char kLaunchpadLastBackgroundGenerationTime[] =
     "launchpad.last_background_generation_time";
 
