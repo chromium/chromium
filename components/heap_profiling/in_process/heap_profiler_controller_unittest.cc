@@ -1262,13 +1262,21 @@ TEST_P(HeapProfilerControllerChannelTest,
   histogram_tester_.ExpectUniqueSample("HeapProfiling.InProcess.Enabled",
                                        profiling_enabled, 1);
 
-  // A group is only assigned if the feature is enabled. Otherwise
-  // GetSyntheticFieldTrial() should leave `trial_name` and `group_name` empty.
-  const bool feature_enabled = feature_params().feature_enabled;
+  // A group is only assigned when the process is selected into Enabled or
+  // Control (here `stable.probability` is 0.0 or 1.0, so a group is assigned
+  // iff `profiling_enabled` is true). Otherwise GetSyntheticFieldTrial()
+  // should leave `trial_name` and `group_name` empty.
   std::string trial_name, group_name;
   EXPECT_EQ(
       HeapProfilerController::GetSyntheticFieldTrial(trial_name, group_name),
-      feature_enabled);
+      profiling_enabled);
+  if (profiling_enabled) {
+    EXPECT_EQ(trial_name, "SyntheticHeapProfilingConfiguration");
+    EXPECT_EQ(group_name, "Enabled");
+  } else {
+    EXPECT_TRUE(trial_name.empty());
+    EXPECT_TRUE(group_name.empty());
+  }
 }
 
 TEST_P(HeapProfilerControllerChannelTest, ControllerReusesDecision) {
@@ -1288,6 +1296,21 @@ TEST_P(HeapProfilerControllerChannelTest, ControllerReusesDecision) {
       "HeapProfiling.InProcess.Enabled.Browser", profiling_enabled, 1);
   histogram_tester_.ExpectUniqueSample("HeapProfiling.InProcess.Enabled",
                                        profiling_enabled, 1);
+}
+
+TEST(HeapProfilerControllerSyntheticFieldTrialTest, ControlGroup) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      kHeapProfilerReporting, {{"stable-probability", "0.5"}});
+
+  const bool enabled = HeapProfilerController::DecideIfCollectionIsEnabled(
+      version_info::Channel::STABLE, ProfilerProcessType::kBrowser);
+  std::string trial_name, group_name;
+  EXPECT_TRUE(
+      HeapProfilerController::GetSyntheticFieldTrial(trial_name, group_name));
+  EXPECT_EQ(trial_name, "SyntheticHeapProfilingConfiguration");
+  EXPECT_EQ(group_name, enabled ? "Enabled" : "Control");
+  HeapProfilerController::ResetCollectionDecisionForTesting();
 }
 
 // Test the feature in various processes on the stable channel.

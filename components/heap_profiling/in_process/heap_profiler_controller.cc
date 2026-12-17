@@ -171,7 +171,7 @@ CollectionDecision ComputeCollectionDecision(version_info::Channel channel,
     // Only register a Control group if it can be the same size as Enabled.
     return {false, "Control"};
   }
-  return {false, "Default"};
+  return {false, nullptr};
 }
 
 // The result of ComputeCollectionDecision() for this process. Cached so that
