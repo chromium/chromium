@@ -222,15 +222,14 @@ void IFace_Method_ProxyToResponder::Run(
   params.ClaimInitialPayload();
   mojo::internal::MessageFragment<
       typename decltype(params->result)::BaseType> result_fragment(
-          params.message());
+          params, 8);
   mojo::internal::Serialize<mojo::StringDataView>(
     in_result,
     result_fragment);
-  params.SetPointer(8, result_fragment);
 
   MOJO_INTERNAL_CHECK_SERIALIZATION(
     mojo::internal::SendValidation::kDefault,
-    !(params->result.is_null()),
+    !(result_fragment.is_null()),
     mojo::internal::VALIDATION_ERROR_UNEXPECTED_NULL_POINTER,
     "null result in ");
 

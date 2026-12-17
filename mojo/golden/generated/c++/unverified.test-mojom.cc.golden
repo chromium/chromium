@@ -388,29 +388,27 @@ void UnverifiedInterfaceProxy::OneWay(
   params.ClaimInitialPayload();
   mojo::internal::MessageFragment<
       typename decltype(params->item)::BaseType> item_fragment(
-          params.message());
+          params, 8);
   mojo::internal::Serialize<::golden::NonConstRefStructDataView>(
     in_item,
     item_fragment);
-  params.SetPointer(8, item_fragment);
 
   MOJO_INTERNAL_CHECK_SERIALIZATION(
     mojo::internal::SendValidation::kDefault,
-    !(params->item.is_null()),
+    !(item_fragment.is_null()),
     mojo::internal::VALIDATION_ERROR_UNEXPECTED_NULL_POINTER,
     "null item in UnverifiedInterface.OneWay request");
   mojo::internal::MessageFragment<
       typename decltype(params->imported_structs)::BaseType>
-      imported_structs_fragment(params.message());
+      imported_structs_fragment(params, 16);
   mojo::internal::Serialize<mojo::MapDataView<int32_t, mojo::ArrayDataView<::golden::BasicStructDataView>>>(
     in_imported_structs,
     imported_structs_fragment,
     &mojo::internal::GetMapValidator<*&mojo::internal::GetArrayValidator<0, false, nullptr>(), *&mojo::internal::GetArrayValidator<0, false, &mojo::internal::GetArrayValidator<0, false, nullptr>()>()>());
-  params.SetPointer(16, imported_structs_fragment);
 
   MOJO_INTERNAL_CHECK_SERIALIZATION(
     mojo::internal::SendValidation::kDefault,
-    !(params->imported_structs.is_null()),
+    !(imported_structs_fragment.is_null()),
     mojo::internal::VALIDATION_ERROR_UNEXPECTED_NULL_POINTER,
     "null imported_structs in UnverifiedInterface.OneWay request");
   mojo::internal::MessageFragment<decltype(params->imported_union)>
@@ -428,15 +426,14 @@ void UnverifiedInterfaceProxy::OneWay(
     "null imported_union in UnverifiedInterface.OneWay request");
   mojo::internal::MessageFragment<
       typename decltype(params->verified_imported)::BaseType> verified_imported_fragment(
-          params.message());
+          params, 40);
   mojo::internal::Serialize<::golden::OptionalPrimitivesDataView>(
     in_verified_imported,
     verified_imported_fragment);
-  params.SetPointer(40, verified_imported_fragment);
 
   MOJO_INTERNAL_CHECK_SERIALIZATION(
     mojo::internal::SendValidation::kDefault,
-    !(params->verified_imported.is_null()),
+    !(verified_imported_fragment.is_null()),
     mojo::internal::VALIDATION_ERROR_UNEXPECTED_NULL_POINTER,
     "null verified_imported in UnverifiedInterface.OneWay request");
 
@@ -485,15 +482,14 @@ void UnverifiedInterfaceProxy::OneWayMixed(
   params->value = in_value;
   mojo::internal::MessageFragment<
       typename decltype(params->mutable_item)::BaseType> mutable_item_fragment(
-          params.message());
+          params, 16);
   mojo::internal::Serialize<::golden::NonConstRefStructDataView>(
     in_mutable_item,
     mutable_item_fragment);
-  params.SetPointer(16, mutable_item_fragment);
 
   MOJO_INTERNAL_CHECK_SERIALIZATION(
     mojo::internal::SendValidation::kDefault,
-    !(params->mutable_item.is_null()),
+    !(mutable_item_fragment.is_null()),
     mojo::internal::VALIDATION_ERROR_UNEXPECTED_NULL_POINTER,
     "null mutable_item in UnverifiedInterface.OneWayMixed request");
 
@@ -537,15 +533,14 @@ void UnverifiedInterfaceProxy::VerifiedOnly(
   params.ClaimInitialPayload();
   mojo::internal::MessageFragment<
       typename decltype(params->mutable_item)::BaseType> mutable_item_fragment(
-          params.message());
+          params, 8);
   mojo::internal::Serialize<::golden::NonConstRefStructDataView>(
     in_mutable_item,
     mutable_item_fragment);
-  params.SetPointer(8, mutable_item_fragment);
 
   MOJO_INTERNAL_CHECK_SERIALIZATION(
     mojo::internal::SendValidation::kDefault,
-    !(params->mutable_item.is_null()),
+    !(mutable_item_fragment.is_null()),
     mojo::internal::VALIDATION_ERROR_UNEXPECTED_NULL_POINTER,
     "null mutable_item in UnverifiedInterface.VerifiedOnly request");
 
@@ -606,28 +601,26 @@ bool UnverifiedInterfaceProxy::Method(
     &params->mode);
   mojo::internal::MessageFragment<
       typename decltype(params->unverified_item)::BaseType> unverified_item_fragment(
-          params.message());
+          params, 16);
   mojo::internal::Serialize<::golden::NonConstRefStructDataView>(
     param_unverified_item,
     unverified_item_fragment);
-  params.SetPointer(16, unverified_item_fragment);
 
   MOJO_INTERNAL_CHECK_SERIALIZATION(
     mojo::internal::SendValidation::kDefault,
-    !(params->unverified_item.is_null()),
+    !(unverified_item_fragment.is_null()),
     mojo::internal::VALIDATION_ERROR_UNEXPECTED_NULL_POINTER,
     "null unverified_item in UnverifiedInterface.Method request");
   mojo::internal::MessageFragment<
       typename decltype(params->mutable_item)::BaseType> mutable_item_fragment(
-          params.message());
+          params, 24);
   mojo::internal::Serialize<::golden::NonConstRefStructDataView>(
     param_mutable_item,
     mutable_item_fragment);
-  params.SetPointer(24, mutable_item_fragment);
 
   MOJO_INTERNAL_CHECK_SERIALIZATION(
     mojo::internal::SendValidation::kDefault,
-    !(params->mutable_item.is_null()),
+    !(mutable_item_fragment.is_null()),
     mojo::internal::VALIDATION_ERROR_UNEXPECTED_NULL_POINTER,
     "null mutable_item in UnverifiedInterface.Method request");
 
@@ -700,28 +693,26 @@ void UnverifiedInterfaceProxy::Method(
     &params->mode);
   mojo::internal::MessageFragment<
       typename decltype(params->unverified_item)::BaseType> unverified_item_fragment(
-          params.message());
+          params, 16);
   mojo::internal::Serialize<::golden::NonConstRefStructDataView>(
     in_unverified_item,
     unverified_item_fragment);
-  params.SetPointer(16, unverified_item_fragment);
 
   MOJO_INTERNAL_CHECK_SERIALIZATION(
     mojo::internal::SendValidation::kDefault,
-    !(params->unverified_item.is_null()),
+    !(unverified_item_fragment.is_null()),
     mojo::internal::VALIDATION_ERROR_UNEXPECTED_NULL_POINTER,
     "null unverified_item in UnverifiedInterface.Method request");
   mojo::internal::MessageFragment<
       typename decltype(params->mutable_item)::BaseType> mutable_item_fragment(
-          params.message());
+          params, 24);
   mojo::internal::Serialize<::golden::NonConstRefStructDataView>(
     in_mutable_item,
     mutable_item_fragment);
-  params.SetPointer(24, mutable_item_fragment);
 
   MOJO_INTERNAL_CHECK_SERIALIZATION(
     mojo::internal::SendValidation::kDefault,
-    !(params->mutable_item.is_null()),
+    !(mutable_item_fragment.is_null()),
     mojo::internal::VALIDATION_ERROR_UNEXPECTED_NULL_POINTER,
     "null mutable_item in UnverifiedInterface.Method request");
 
@@ -1143,28 +1134,26 @@ void DirectReturnUnverifiedInterfaceProxy::DirectMethod(
   params->plain = in_plain;
   mojo::internal::MessageFragment<
       typename decltype(params->unverified_item)::BaseType> unverified_item_fragment(
-          params.message());
+          params, 16);
   mojo::internal::Serialize<::golden::NonConstRefStructDataView>(
     in_unverified_item,
     unverified_item_fragment);
-  params.SetPointer(16, unverified_item_fragment);
 
   MOJO_INTERNAL_CHECK_SERIALIZATION(
     mojo::internal::SendValidation::kDefault,
-    !(params->unverified_item.is_null()),
+    !(unverified_item_fragment.is_null()),
     mojo::internal::VALIDATION_ERROR_UNEXPECTED_NULL_POINTER,
     "null unverified_item in DirectReturnUnverifiedInterface.DirectMethod request");
   mojo::internal::MessageFragment<
       typename decltype(params->mutable_item)::BaseType> mutable_item_fragment(
-          params.message());
+          params, 24);
   mojo::internal::Serialize<::golden::NonConstRefStructDataView>(
     in_mutable_item,
     mutable_item_fragment);
-  params.SetPointer(24, mutable_item_fragment);
 
   MOJO_INTERNAL_CHECK_SERIALIZATION(
     mojo::internal::SendValidation::kDefault,
-    !(params->mutable_item.is_null()),
+    !(mutable_item_fragment.is_null()),
     mojo::internal::VALIDATION_ERROR_UNEXPECTED_NULL_POINTER,
     "null mutable_item in DirectReturnUnverifiedInterface.DirectMethod request");
 
@@ -1217,28 +1206,26 @@ void DirectReturnUnverifiedInterfaceProxy::CallbackMethod(
   params->plain = in_plain;
   mojo::internal::MessageFragment<
       typename decltype(params->unverified_item)::BaseType> unverified_item_fragment(
-          params.message());
+          params, 16);
   mojo::internal::Serialize<::golden::NonConstRefStructDataView>(
     in_unverified_item,
     unverified_item_fragment);
-  params.SetPointer(16, unverified_item_fragment);
 
   MOJO_INTERNAL_CHECK_SERIALIZATION(
     mojo::internal::SendValidation::kDefault,
-    !(params->unverified_item.is_null()),
+    !(unverified_item_fragment.is_null()),
     mojo::internal::VALIDATION_ERROR_UNEXPECTED_NULL_POINTER,
     "null unverified_item in DirectReturnUnverifiedInterface.CallbackMethod request");
   mojo::internal::MessageFragment<
       typename decltype(params->mutable_item)::BaseType> mutable_item_fragment(
-          params.message());
+          params, 24);
   mojo::internal::Serialize<::golden::NonConstRefStructDataView>(
     in_mutable_item,
     mutable_item_fragment);
-  params.SetPointer(24, mutable_item_fragment);
 
   MOJO_INTERNAL_CHECK_SERIALIZATION(
     mojo::internal::SendValidation::kDefault,
-    !(params->mutable_item.is_null()),
+    !(mutable_item_fragment.is_null()),
     mojo::internal::VALIDATION_ERROR_UNEXPECTED_NULL_POINTER,
     "null mutable_item in DirectReturnUnverifiedInterface.CallbackMethod request");
 

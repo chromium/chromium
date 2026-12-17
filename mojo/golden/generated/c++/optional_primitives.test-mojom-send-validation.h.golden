@@ -38,48 +38,45 @@ struct SendValidationSerializer<::golden::OptionalPrimitivesDataView, MaybeConst
       decltype(Traits::uints(input)) in_uints = Traits::uints(input);
       mojo::internal::MessageFragment<
           typename decltype(fragment->uints)::BaseType>
-          uints_fragment(fragment.message());
+          uints_fragment(fragment, 24);
       mojo::internal::Serialize<mojo::ArrayDataView<std::optional<uint32_t>>, send_validation>(
         in_uints,
         uints_fragment,
         &mojo::internal::GetArrayValidator<0, true, nullptr>());
-      fragment.SetPointer(24, uints_fragment);
 
       MOJO_INTERNAL_CHECK_SERIALIZATION(
         send_validation,
-        !(fragment->uints.is_null()),
+        !(uints_fragment.is_null()),
         mojo::internal::VALIDATION_ERROR_UNEXPECTED_NULL_POINTER,
         "null uints in OptionalPrimitives struct");
 
       decltype(Traits::boolarray(input)) in_boolarray = Traits::boolarray(input);
       mojo::internal::MessageFragment<
           typename decltype(fragment->boolarray)::BaseType>
-          boolarray_fragment(fragment.message());
+          boolarray_fragment(fragment, 32);
       mojo::internal::Serialize<mojo::ArrayDataView<std::optional<bool>>, send_validation>(
         in_boolarray,
         boolarray_fragment,
         &mojo::internal::GetArrayValidator<0, true, nullptr>());
-      fragment.SetPointer(32, boolarray_fragment);
 
       MOJO_INTERNAL_CHECK_SERIALIZATION(
         send_validation,
-        !(fragment->boolarray.is_null()),
+        !(boolarray_fragment.is_null()),
         mojo::internal::VALIDATION_ERROR_UNEXPECTED_NULL_POINTER,
         "null boolarray in OptionalPrimitives struct");
 
       decltype(Traits::bitmap(input)) in_bitmap = Traits::bitmap(input);
       mojo::internal::MessageFragment<
           typename decltype(fragment->bitmap)::BaseType>
-          bitmap_fragment(fragment.message());
+          bitmap_fragment(fragment, 40);
       mojo::internal::Serialize<mojo::MapDataView<bool, std::optional<bool>>, send_validation>(
         in_bitmap,
         bitmap_fragment,
         &mojo::internal::GetMapValidator<*&mojo::internal::GetArrayValidator<0, false, nullptr>(), *&mojo::internal::GetArrayValidator<0, true, nullptr>()>());
-      fragment.SetPointer(40, bitmap_fragment);
 
       MOJO_INTERNAL_CHECK_SERIALIZATION(
         send_validation,
-        !(fragment->bitmap.is_null()),
+        !(bitmap_fragment.is_null()),
         mojo::internal::VALIDATION_ERROR_UNEXPECTED_NULL_POINTER,
         "null bitmap in OptionalPrimitives struct");
       fragment->int_with_default_$flag = Traits::int_with_default(input).has_value();

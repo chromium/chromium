@@ -74,7 +74,7 @@
 {%-       if kind|is_array_kind or kind|is_map_kind %}
   mojo::internal::MessageFragment<
       typename decltype({{fragment}}->{{name}})::BaseType>
-      {{name}}_fragment({{fragment}}.message());
+      {{name}}_fragment({{fragment}}, {{8 + pf.offset}});
 {%-         set serialization_args =
                 [input_field,
                 name + "_fragment",
@@ -84,7 +84,6 @@
       send_validation_compiler_setting,
       serializer_type,
       serialization_args)|indent(2)}}
-  {{fragment}}.SetPointer({{8 + pf.offset}}, {{name}}_fragment);
 {%-       elif kind|is_union_kind %}
   mojo::internal::MessageFragment<decltype({{fragment}}->{{name}})>
       {{name}}_fragment({{fragment}}.message());
@@ -101,7 +100,7 @@
 {%-       else %}
   mojo::internal::MessageFragment<
       typename decltype({{fragment}}->{{name}})::BaseType> {{name}}_fragment(
-          {{fragment}}.message());
+          {{fragment}}, {{8 + pf.offset}});
 {%-         set serialization_args =
                 [input_field,
                 name + "_fragment"]
@@ -110,13 +109,15 @@
       send_validation_compiler_setting,
       serializer_type,
       serialization_args)|indent(2)}}
-  {{fragment}}.SetPointer({{8 + pf.offset}}, {{name}}_fragment);
 {%-       endif %}
 {%-       if not kind|is_nullable_kind%}
+{%-         set null_check_expr = ("%s->%s.is_null()" | format(fragment, name))
+                                  if (kind|is_union_kind)
+                                  else ("%s_fragment.is_null()" | format(name)) %}
 
   {{send_validation_macros.get_validation_check(
       send_validation_compiler_setting,
-      "%s->%s.is_null()" | format(fragment, name),
+      null_check_expr,
       "mojo::internal::VALIDATION_ERROR_UNEXPECTED_NULL_POINTER",
       "null %s in %s"| format(name, struct_display_name))|indent(2)}}
 {%-       endif %}

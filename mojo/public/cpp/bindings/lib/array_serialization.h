@@ -394,11 +394,10 @@ struct ArraySerializer<MojomType, MaybeConstUserType, UserTypeIterator> {
       const ContainerValidateParams* validate_params) {
     size_t size = input->GetSize();
     for (size_t i = 0; i < size; ++i) {
-      MessageFragment<ElementData> data_fragment(fragment.message());
+      MessageFragment<ElementData> data_fragment = fragment.ElementFragment(i);
       decltype(auto) next = input->GetNext();
       SerializeCaller<Element>::Run(next, data_fragment,
                                     validate_params->element_validate_params);
-      fragment.SetElementPointer(i, data_fragment);
 
       MOJO_INTERNAL_CHECK_SERIALIZATION(
           SendValidation::kDefault,

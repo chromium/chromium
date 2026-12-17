@@ -25,22 +25,21 @@ void UnmappedNativeStructSerializerImpl::Serialize(
   }
 
   fragment.Allocate();
-  MessageFragment<Array_Data<uint8_t>> data_fragment(fragment.message());
+  MessageFragment<Array_Data<uint8_t>> data_fragment(
+      fragment, offsetof(native::internal::NativeStruct_Data, data));
   constexpr const ContainerValidateParams& data_validate_params =
       GetArrayValidator<0, false, nullptr>();
   mojo::internal::Serialize<ArrayDataView<uint8_t>>(input->data, data_fragment,
                                                     &data_validate_params);
-  fragment->data.Set(data_fragment.data());
 
   MessageFragment<Array_Data<Pointer<native::internal::SerializedHandle_Data>>>
-      handles_fragment(fragment.message());
+      handles_fragment(fragment,
+                       offsetof(native::internal::NativeStruct_Data, handles));
   constexpr const ContainerValidateParams& handles_validate_params =
       GetArrayValidator<0, false, nullptr>();
   mojo::internal::Serialize<
       mojo::ArrayDataView<::mojo::native::SerializedHandleDataView>>(
       input->handles, handles_fragment, &handles_validate_params);
-  fragment->handles.Set(handles_fragment.is_null() ? nullptr
-                                                   : handles_fragment.data());
 }
 
 // static
@@ -65,23 +64,23 @@ void UnmappedNativeStructSerializerImpl::SerializeMessageContents(
   fragment.Allocate();
 
   // Allocate a uint8 array, initialize its header, and copy the Pickle in.
-  MessageFragment<Array_Data<uint8_t>> data_fragment(fragment.message());
+  MessageFragment<Array_Data<uint8_t>> data_fragment(
+      fragment, offsetof(native::internal::NativeStruct_Data, data));
   base::span<const uint8_t> payload = ipc_message->payload_bytes();
   data_fragment.AllocateAndCopyArrayData(payload.data(), payload.size());
-  fragment->data.Set(data_fragment.data());
 
   if (ipc_message->attachment_set()->empty()) {
-    fragment->handles.Set(nullptr);
     return;
   }
 
   MessageFragment<Array_Data<Pointer<native::internal::SerializedHandle_Data>>>
-      handles_fragment(fragment.message());
+      handles_fragment(fragment,
+                       offsetof(native::internal::NativeStruct_Data, handles));
   auto* attachments = ipc_message->attachment_set();
   handles_fragment.AllocateArrayData(attachments->size());
   for (unsigned i = 0; i < attachments->size(); ++i) {
-    MessageFragment<native::internal::SerializedHandle_Data> handle_fragment(
-        fragment.message());
+    MessageFragment<native::internal::SerializedHandle_Data> handle_fragment =
+        handles_fragment.ElementFragment(i);
     handle_fragment.Allocate();
 
     auto attachment = attachments->GetAttachmentAt(i);
@@ -90,9 +89,7 @@ void UnmappedNativeStructSerializerImpl::SerializeMessageContents(
         handle, &handle_fragment->the_handle, &fragment.message());
     handle_fragment->type = static_cast<int32_t>(
         mojo::ConvertTo<native::SerializedHandleType>(attachment->GetType()));
-    handles_fragment->at(i).Set(handle_fragment.data());
   }
-  fragment->handles.Set(handles_fragment.data());
 }
 
 // static

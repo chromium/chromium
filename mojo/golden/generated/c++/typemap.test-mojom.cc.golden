@@ -194,15 +194,14 @@ void IFaceWithTypemapProxy::Echo(
   params.ClaimInitialPayload();
   mojo::internal::MessageFragment<
       typename decltype(params->param)::BaseType> param_fragment(
-          params.message());
+          params, 8);
   mojo::internal::Serialize<::golden::TypemappedDataView>(
     in_param,
     param_fragment);
-  params.SetPointer(8, param_fragment);
 
   MOJO_INTERNAL_CHECK_SERIALIZATION(
     mojo::internal::SendValidation::kDefault,
-    !(params->param.is_null()),
+    !(param_fragment.is_null()),
     mojo::internal::VALIDATION_ERROR_UNEXPECTED_NULL_POINTER,
     "null param in IFaceWithTypemap.Echo request");
 
@@ -286,15 +285,14 @@ void IFaceWithTypemap_Echo_ProxyToResponder::Run(
   params.ClaimInitialPayload();
   mojo::internal::MessageFragment<
       typename decltype(params->out)::BaseType> out_fragment(
-          params.message());
+          params, 8);
   mojo::internal::Serialize<::golden::TypemappedDataView>(
     in_out,
     out_fragment);
-  params.SetPointer(8, out_fragment);
 
   MOJO_INTERNAL_CHECK_SERIALIZATION(
     mojo::internal::SendValidation::kDefault,
-    !(params->out.is_null()),
+    !(out_fragment.is_null()),
     mojo::internal::VALIDATION_ERROR_UNEXPECTED_NULL_POINTER,
     "null out in ");
 

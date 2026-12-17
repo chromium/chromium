@@ -10,24 +10,18 @@
 
 namespace mojo::internal {
 
-NOINLINE void MessageFragmentBase::SetPointer(
-    size_t offset_in_parent,
-    const MessageFragmentBase& child_fragment) {
-  DCHECK(!is_null());
-  const size_t slot_index = index_ + offset_in_parent;
-  uint64_t* offset = message_.payload_buffer()->Get<uint64_t>(slot_index);
-  if (child_fragment.is_null()) {
-    *offset = 0;
-  } else {
-    DCHECK_GT(child_fragment.index_, slot_index);
-    *offset = child_fragment.index_ - slot_index;
-  }
-}
-
 void* MessageFragmentBase::AllocateFragment(size_t num_bytes) {
+  DCHECK(is_null());
   Buffer* buffer = message_.payload_buffer();
-  index_ = buffer->Allocate(num_bytes);
-  return buffer->Get<void>(index_);
+  size_t new_index = buffer->Allocate(num_bytes);
+  index_ = new_index;
+  if (parent_index_ != 0) {
+    DCHECK_GT(new_index, parent_index_);
+    uint64_t* slot = buffer->Get<uint64_t>(parent_index_);
+    DCHECK_EQ(*slot, 0u);
+    *slot = new_index - parent_index_;
+  }
+  return buffer->Get<void>(new_index);
 }
 
 NOINLINE void MessageFragmentBase::AllocateUnversionedStructFragment(
@@ -79,16 +73,6 @@ NOINLINE void FixedSizeArrayMessageFragment::AllocateAndCopyArrayFragment(
     UNSAFE_TODO(memcpy(static_cast<char*>(ptr) + sizeof(ArrayHeader), data,
                        num_elements * element_size));
   }
-}
-
-NOINLINE void FixedSizeArrayMessageFragment::SetArrayElementPointer(
-    size_t index,
-    const MessageFragmentBase& child_fragment) {
-  DCHECK(!is_null());
-  DCHECK_LT(index,
-            message_.payload_buffer()->Get<ArrayHeader>(index_)->num_elements);
-  SetPointer(sizeof(ArrayHeader) + index * sizeof(GenericPointer),
-             child_fragment);
 }
 
 }  // namespace mojo::internal

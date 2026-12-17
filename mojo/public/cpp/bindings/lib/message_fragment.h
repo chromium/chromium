@@ -8,7 +8,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include <concepts>
 #include <limits>
 #include <optional>
 #include <type_traits>
@@ -19,21 +18,25 @@
 #include "base/memory/raw_ptr_exclusion.h"
 #include "base/numerics/checked_math.h"
 #include "mojo/public/cpp/bindings/lib/bindings_internal.h"
+#include "mojo/public/cpp/bindings/lib/template_util.h"
 #include "mojo/public/cpp/bindings/message.h"
 
 namespace mojo {
 namespace internal {
 
-// Sentinel value used to denote an invalid index and thus a null fragment. Note
-// that we choose a sentinel value over something more explicit like
-// std::optional because this is used heavily in generated code, so code size
-// is particularly relevant.
-constexpr size_t kInvalidFragmentIndex = std::numeric_limits<size_t>::max();
-
 class COMPONENT_EXPORT(MOJO_CPP_BINDINGS_BASE) MessageFragmentBase {
  public:
   // Constructs a null MessageFragment for `message`.
   explicit MessageFragmentBase(Message& message) : message_(message) {}
+
+  // Constructs an unallocated child MessageFragment linked to the `Pointer<T>`
+  // slot at `offset_in_parent` within `parent`.
+  MessageFragmentBase(MessageFragmentBase& parent, size_t offset_in_parent)
+      : message_(parent.message_) {
+    DCHECK(!parent.is_null());
+    parent_index_ = parent.index_ + offset_in_parent;
+    DCHECK_GT(parent_index_, 0u);
+  }
 
   MessageFragmentBase(const MessageFragmentBase&) = delete;
   MessageFragmentBase& operator=(const MessageFragmentBase&) = delete;
@@ -41,10 +44,7 @@ class COMPONENT_EXPORT(MOJO_CPP_BINDINGS_BASE) MessageFragmentBase {
   Message& message() { return message_; }
 
   // Indicates whether space has been claimed by this fragment.
-  bool is_null() const { return index_ == kInvalidFragmentIndex; }
-
-  void SetPointer(size_t offset_in_parent,
-                  const MessageFragmentBase& child_fragment);
+  bool is_null() const { return index_ == kUnallocated; }
 
   // Claims the initial parameter struct pre-allocated at the start of
   // `message_`'s payload by `Message(..., StructHeader)`.
@@ -65,7 +65,12 @@ class COMPONENT_EXPORT(MOJO_CPP_BINDINGS_BASE) MessageFragmentBase {
 
   // RAW_PTR_EXCLUSION: Binary size increase (~350K on Android).
   RAW_PTR_EXCLUSION Message& message_;
-  size_t index_ = kInvalidFragmentIndex;
+  // Offset of the parent `Pointer<T>` slot to patch upon allocation, or 0 for
+  // standalone fragments (a `Pointer<T>` slot always follows a struct/array
+  // header, so its offset is strictly positive).
+  size_t parent_index_ = 0;
+  static constexpr size_t kUnallocated = std::numeric_limits<size_t>::max();
+  size_t index_ = kUnallocated;
 };
 
 // MessageFragment provides a common interface for serialization code to
@@ -215,8 +220,6 @@ class COMPONENT_EXPORT(MOJO_CPP_BINDINGS_BASE) FixedSizeArrayMessageFragment
   void AllocateAndCopyArrayFragment(const void* data,
                                     size_t num_elements,
                                     uint32_t element_size);
-  void SetArrayElementPointer(size_t index,
-                              const MessageFragmentBase& child_fragment);
 };
 
 // Base for array MessageFragments that pack values or nullability flags into
@@ -272,11 +275,17 @@ class MessageFragment<Array_Data<T>>
     this->AllocateAndCopyArrayFragment(data, num_elements, sizeof(T));
   }
 
-  template <typename U>
-    requires std::same_as<T, Pointer<U>>
-  void SetElementPointer(size_t index,
-                         const MessageFragment<U>& child_fragment) {
-    this->SetArrayElementPointer(index, child_fragment);
+  // Returns an unallocated child `MessageFragment` linked to element `index`'s
+  // `Pointer<...>` slot so allocating it encodes the element's wire offset.
+  auto ElementFragment(size_t index)
+    requires IsSpecializationOf<Pointer, T>::value
+  {
+    DCHECK(!this->is_null());
+    DCHECK_LT(index, this->message_.payload_buffer()
+                         ->template Get<ArrayHeader>(this->index_)
+                         ->num_elements);
+    return MessageFragment<typename T::BaseType>(
+        *this, sizeof(ArrayHeader) + index * sizeof(GenericPointer));
   }
 
   void ClaimElement(size_t index, MessageFragment<T>& element_fragment) {

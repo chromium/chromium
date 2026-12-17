@@ -103,7 +103,7 @@ switch (tag) {
     in_failure = Traits::failure(input);
     mojo::internal::MessageFragment<
       typename decltype(fragment->data.f_failure)::BaseType>
-    value_fragment(fragment.message());
+    value_fragment(fragment, 8);
     mojo::internal::Serialize<::golden::ResultTestErrorDataView>(
       in_failure,
       value_fragment);
@@ -112,7 +112,6 @@ switch (tag) {
       !(value_fragment.is_null()),
       mojo::internal::VALIDATION_ERROR_UNEXPECTED_NULL_POINTER,
       "null failure in ResultInterface_Method_ResponseParam_Result union");
-    fragment.SetPointer(8, value_fragment);
     break;
   }
 }
@@ -168,7 +167,7 @@ switch (tag) {
     in_failure = Traits::failure(input);
     mojo::internal::MessageFragment<
       typename decltype(fragment->data.f_failure)::BaseType>
-    value_fragment(fragment.message());
+    value_fragment(fragment, 8);
     mojo::internal::Serialize<::golden::ResultTestErrorDataView>(
       in_failure,
       value_fragment);
@@ -177,7 +176,6 @@ switch (tag) {
       !(value_fragment.is_null()),
       mojo::internal::VALIDATION_ERROR_UNEXPECTED_NULL_POINTER,
       "null failure in ResultInterface_SyncMethod_ResponseParam_Result union");
-    fragment.SetPointer(8, value_fragment);
     break;
   }
 }

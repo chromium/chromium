@@ -152,15 +152,14 @@ struct Serializer<::golden::StructInUnionDataView, MaybeConstUserType> {
     decltype(Traits::value(input)) in_value = Traits::value(input);
     mojo::internal::MessageFragment<
         typename decltype(fragment->value)::BaseType> value_fragment(
-            fragment.message());
+            fragment, 16);
     mojo::internal::Serialize<mojo::StringDataView>(
       in_value,
       value_fragment);
-    fragment.SetPointer(16, value_fragment);
 
     MOJO_INTERNAL_CHECK_SERIALIZATION(
       mojo::internal::SendValidation::kDefault,
-      !(fragment->value.is_null()),
+      !(value_fragment.is_null()),
       mojo::internal::VALIDATION_ERROR_UNEXPECTED_NULL_POINTER,
       "null value in StructInUnion struct");
   }
@@ -231,7 +230,7 @@ switch (tag) {
     in_struct_value = Traits::struct_value(input);
     mojo::internal::MessageFragment<
       typename decltype(fragment->data.f_struct_value)::BaseType>
-    value_fragment(fragment.message());
+    value_fragment(fragment, 8);
     mojo::internal::Serialize<::golden::StructInUnionDataView>(
       in_struct_value,
       value_fragment);
@@ -240,7 +239,6 @@ switch (tag) {
       !(value_fragment.is_null()),
       mojo::internal::VALIDATION_ERROR_UNEXPECTED_NULL_POINTER,
       "null struct_value in BasicUnion union");
-    fragment.SetPointer(8, value_fragment);
     break;
   }
 }

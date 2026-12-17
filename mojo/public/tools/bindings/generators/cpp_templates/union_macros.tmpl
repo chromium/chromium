@@ -41,7 +41,7 @@ switch (tag) {
 {%-   if kind|is_object_kind %}
     mojo::internal::MessageFragment<
       typename decltype(fragment->data.f_{{name}})::BaseType>
-    value_fragment(fragment.message());
+    value_fragment(fragment, 8);
 {%-     if kind|is_union_kind %}
 {%-       set serialization_args =
             ["in_" + name,
@@ -79,7 +79,6 @@ switch (tag) {
         "mojo::internal::VALIDATION_ERROR_UNEXPECTED_NULL_POINTER",
         "null %s in %s union"| format(name, union.name))|indent(4)}}
 {%-     endif %}
-    fragment.SetPointer(8, value_fragment);
 
 {%-   elif kind|is_any_handle_or_interface_kind %}
 {%-     set serialization_args =
