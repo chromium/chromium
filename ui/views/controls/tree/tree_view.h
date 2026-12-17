@@ -18,7 +18,6 @@
 #include "ui/gfx/image/image_skia.h"
 #include "ui/views/controls/prefix_delegate.h"
 #include "ui/views/controls/textfield/textfield_controller.h"
-#include "ui/views/controls/tree/tree_view_drawing_provider.h"
 #include "ui/views/focus/focus_manager.h"
 #include "ui/views/metadata/view_factory.h"
 #include "ui/views/view.h"
@@ -163,13 +162,6 @@ class VIEWS_EXPORT TreeView : public View,
   int GetRowForNode(ui::TreeModelNode* node);
 
   Textfield* editor() { return editor_; }
-
-  // Replaces this TreeView's TreeViewDrawingProvider with |provider|.
-  void SetDrawingProvider(std::unique_ptr<TreeViewDrawingProvider> provider);
-
-  TreeViewDrawingProvider* drawing_provider() {
-    return drawing_provider_.get();
-  }
 
   void SetInitialAccessibilityAttributes();
 
@@ -339,22 +331,19 @@ class VIEWS_EXPORT TreeView : public View,
   InternalNode* GetInternalNodeForVirtualView(AXVirtualView* ax_view);
 
   // Returns the bounds for a node. This rectangle contains the node's icon,
-  // text, arrow, and auxiliary text (if any). All of the other bounding
-  // rectangles computed by the functions below lie inside this rectangle.
+  // text, and arrow. All of the other bounding rectangles computed by the
+  // functions below lie inside this rectangle.
   gfx::Rect GetBoundsForNode(InternalNode* node);
 
   // Returns the bounds for a node's background.
   gfx::Rect GetBackgroundBoundsForNode(InternalNode* node);
 
   // Return the bounds for a node's foreground, which is the part containing the
-  // expand/collapse symbol (if any), the icon (if any), and the text label.
+  // expand/collapse symbol (if any), the icon, and the text label.
   gfx::Rect GetForegroundBoundsForNode(InternalNode* node);
 
   // Returns the bounds for a node's text label.
   gfx::Rect GetTextBoundsForNode(InternalNode* node);
-
-  // Returns the bounds of a node's auxiliary text label.
-  gfx::Rect GetAuxiliaryTextBoundsForNode(InternalNode* node);
 
   // Implementation of GetTextBoundsForNode. Separated out as some callers
   // already know the row/depth.
@@ -458,9 +447,6 @@ class VIEWS_EXPORT TreeView : public View,
 
   std::unique_ptr<PrefixSelector> selector_;
 
-  // The current drawing provider for this TreeView.
-  std::unique_ptr<TreeViewDrawingProvider> drawing_provider_;
-
   base::ScopedObservation<ui::TreeModel, ui::TreeModelObserver>
       tree_model_observation_{this};
 
@@ -473,7 +459,6 @@ VIEW_BUILDER_PROPERTY(ui::TreeModel*, Model)
 VIEW_BUILDER_PROPERTY(bool, Editable)
 VIEW_BUILDER_PROPERTY(bool, RootShown)
 VIEW_BUILDER_PROPERTY(TreeViewController*, Controller)
-VIEW_BUILDER_PROPERTY(std::unique_ptr<TreeViewDrawingProvider>, DrawingProvider)
 END_VIEW_BUILDER
 
 }  // namespace views

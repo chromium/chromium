@@ -70,8 +70,6 @@ static constexpr int kArrowRegionSize = 12;
 // Padding around the text (on each side).
 static constexpr int kTextVerticalPadding = 3;
 static constexpr int kTextHorizontalPadding = 2;
-// Padding between the auxiliary text and the end of the line, handles RTL.
-static constexpr int kAuxiliaryTextLineEndPadding = 5;
 // How much children are indented from their parent.
 static constexpr int kIndent = 20;
 
@@ -160,7 +158,7 @@ class TreeView::InternalNode {
 
   void UpdateAccessibleName();
 
-  int GetMaxWidth(TreeView* tree, int indent, int depth);
+  int GetMaxWidth(int indent, int depth) const;
 
   std::string AsString() const;
 
@@ -182,8 +180,7 @@ class TreeView::InternalNode {
 
 TreeView::TreeView()
     : root_(std::make_unique<InternalNode>()),
-      row_height_(font_list_.GetHeight() + kTextVerticalPadding * 2),
-      drawing_provider_(std::make_unique<TreeViewDrawingProvider>()) {
+      row_height_(font_list_.GetHeight() + kTextVerticalPadding * 2) {
   // Always focusable, even on Mac (consistent with NSOutlineView).
   SetFocusBehavior(FocusBehavior::ALWAYS);
 
@@ -487,11 +484,6 @@ int TreeView::GetRowForNode(ui::TreeModelNode* node) {
   }
   int depth = 0;
   return GetRowForInternalNode(internal_node, &depth);
-}
-
-void TreeView::SetDrawingProvider(
-    std::unique_ptr<TreeViewDrawingProvider> provider) {
-  drawing_provider_ = std::move(provider);
 }
 
 void TreeView::SetInitialAccessibilityAttributes() {
@@ -1159,7 +1151,7 @@ void TreeView::UpdatePreferredSize() {
   }
 
   preferred_size_.SetSize(
-      root_->GetMaxWidth(this, text_offset_, root_shown_ ? 1 : 0) +
+      root_->GetMaxWidth(text_offset_, root_shown_ ? 1 : 0) +
           kTextHorizontalPadding * 2,
       row_height_ * base::checked_cast<int>(GetRowCount()));
 
@@ -1253,8 +1245,11 @@ void TreeView::PaintRow(gfx::Canvas* canvas,
                         int row,
                         int depth) {
   gfx::Rect bounds(GetForegroundBoundsForNodeImpl(node, row, depth));
-  const SkColor selected_row_bg_color =
-      drawing_provider()->GetBackgroundColorForNode(this, node->model_node());
+  const ui::ColorProvider* color_provider = GetColorProvider();
+  const SkColor selected_row_bg_color = color_provider->GetColor(
+      (HasFocus() || GetEditingNode())
+          ? ui::kColorTreeNodeBackgroundSelectedFocused
+          : ui::kColorTreeNodeBackgroundSelectedUnfocused);
 
   // Paint the row background.
   if constexpr (PlatformStyle::kTreeViewSelectionPaintsEntireRow) {
@@ -1267,9 +1262,7 @@ void TreeView::PaintRow(gfx::Canvas* canvas,
     PaintExpandControl(canvas, bounds, node->is_expanded());
   }
 
-  if (drawing_provider()->ShouldDrawIconForNode(this, node->model_node())) {
-    PaintNodeIcon(canvas, node, bounds);
-  }
+  PaintNodeIcon(canvas, node, bounds);
 
   // Paint the text background and text. In edit mode, the selected node is a
   // separate editing control, so it does not need to be painted here.
@@ -1289,33 +1282,20 @@ void TreeView::PaintRow(gfx::Canvas* canvas,
     }
   }
 
-  // Paint the auxiliary text.
-  std::u16string aux_text =
-      drawing_provider()->GetAuxiliaryTextForNode(this, node->model_node());
-  if (!aux_text.empty()) {
-    gfx::Rect aux_text_bounds = GetAuxiliaryTextBoundsForNode(node);
-    // Only draw if there's actually some space left for the auxiliary text.
-    if (!aux_text_bounds.IsEmpty()) {
-      int align = base::i18n::IsRTL() ? gfx::Canvas::TEXT_ALIGN_LEFT
-                                      : gfx::Canvas::TEXT_ALIGN_RIGHT;
-      canvas->DrawStringRectWithFlags(
-          aux_text, font_list_,
-          drawing_provider()->GetAuxiliaryTextColorForNode(this,
-                                                           node->model_node()),
-          aux_text_bounds, align);
-    }
-  }
-
   // Paint the text.
   const gfx::Rect internal_bounds(
       text_bounds.x() + kTextHorizontalPadding,
       text_bounds.y() + kTextVerticalPadding,
       text_bounds.width() - kTextHorizontalPadding * 2,
       text_bounds.height() - kTextVerticalPadding * 2);
-  canvas->DrawStringRect(
-      node->model_node()->GetTitle(), font_list_,
-      drawing_provider()->GetTextColorForNode(this, node->model_node()),
-      internal_bounds);
+  ui::ColorId text_color_id = ui::kColorTreeNodeForeground;
+  if (selected_node_ == node) {
+    text_color_id = HasFocus() ? ui::kColorTreeNodeForegroundSelectedFocused
+                               : ui::kColorTreeNodeForegroundSelectedUnfocused;
+  }
+  canvas->DrawStringRect(node->model_node()->GetTitle(), font_list_,
+                         color_provider->GetColor(text_color_id),
+                         internal_bounds);
 }
 
 void TreeView::PaintExpandControl(gfx::Canvas* canvas,
@@ -1325,7 +1305,7 @@ void TreeView::PaintExpandControl(gfx::Canvas* canvas,
       features::IsRoundedIconsEnabled() ? vector_icons::kArrowRightFlippableIcon
                                         : vector_icons::kSubmenuArrowOldIcon,
       color_utils::DeriveDefaultIconColor(
-          drawing_provider()->GetTextColorForNode(this, nullptr)));
+          GetColorProvider()->GetColor(ui::kColorTreeNodeForeground)));
   if (expanded) {
     arrow = gfx::ImageSkiaOperations::CreateRotatedImage(
         arrow, base::i18n::IsRTL() ? SkBitmapOperations::ROTATION_270_CW
@@ -1414,41 +1394,14 @@ gfx::Rect TreeView::GetForegroundBoundsForNode(InternalNode* node) {
 
 gfx::Rect TreeView::GetTextBoundsForNode(InternalNode* node) {
   gfx::Rect bounds(GetForegroundBoundsForNode(node));
-  if (drawing_provider()->ShouldDrawIconForNode(this, node->model_node())) {
-    bounds.Inset(gfx::Insets::TLBR(0, text_offset_, 0, 0));
-  } else {
-    bounds.Inset(gfx::Insets::TLBR(0, kArrowRegionSize, 0, 0));
-  }
+  bounds.Inset(gfx::Insets::TLBR(0, text_offset_, 0, 0));
   return bounds;
-}
-
-// The auxiliary text for a node can use all the parts of the row's bounds that
-// are logical-after the row's text, and is aligned opposite to the row's text -
-// that is, in LTR locales it is trailing aligned, and in RTL locales it is
-// leading aligned.
-gfx::Rect TreeView::GetAuxiliaryTextBoundsForNode(InternalNode* node) {
-  gfx::Rect text_bounds = GetTextBoundsForNode(node);
-  int width = base::i18n::IsRTL()
-                  ? text_bounds.x() - kTextHorizontalPadding -
-                        kAuxiliaryTextLineEndPadding
-                  : bounds().width() - text_bounds.right() -
-                        kTextHorizontalPadding - kAuxiliaryTextLineEndPadding;
-  if (width < 0) {
-    return gfx::Rect();
-  }
-  int x = base::i18n::IsRTL()
-              ? kAuxiliaryTextLineEndPadding
-              : bounds().right() - width - kAuxiliaryTextLineEndPadding;
-  return gfx::Rect(x, text_bounds.y(), width, text_bounds.height());
 }
 
 gfx::Rect TreeView::GetForegroundBoundsForNodeImpl(InternalNode* node,
                                                    int row,
                                                    int depth) {
-  int width =
-      drawing_provider()->ShouldDrawIconForNode(this, node->model_node())
-          ? text_offset_ + node->text_width() + kTextHorizontalPadding * 2
-          : kArrowRegionSize + node->text_width() + kTextHorizontalPadding * 2;
+  int width = text_offset_ + node->text_width() + kTextHorizontalPadding * 2;
 
   gfx::Rect rect(depth * kIndent + kHorizontalInset, row * row_height_, width,
                  row_height_);
@@ -1753,16 +1706,13 @@ void TreeView::InternalNode::UpdateAccessibleName() {
   }
 }
 
-int TreeView::InternalNode::GetMaxWidth(TreeView* tree, int indent, int depth) {
-  bool has_icon =
-      tree->drawing_provider()->ShouldDrawIconForNode(tree, model_node());
-  int max_width = (has_icon ? text_width_ : kArrowRegionSize) + indent * depth;
+int TreeView::InternalNode::GetMaxWidth(int indent, int depth) const {
+  int max_width = text_width_ + indent * depth;
   if (!is_expanded_) {
     return max_width;
   }
   for (const auto& child : children()) {
-    max_width =
-        std::max(max_width, child->GetMaxWidth(tree, indent, depth + 1));
+    max_width = std::max(max_width, child->GetMaxWidth(indent, depth + 1));
   }
   return max_width;
 }

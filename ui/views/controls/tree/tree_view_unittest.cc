@@ -28,7 +28,6 @@
 #include "ui/views/controls/prefix_selector.h"
 #include "ui/views/controls/textfield/textfield.h"
 #include "ui/views/controls/tree/tree_view_controller.h"
-#include "ui/views/controls/tree/tree_view_drawing_provider.h"
 #include "ui/views/metadata/view_factory.h"
 #include "ui/views/test/view_metadata_test_utils.h"
 #include "ui/views/test/views_test_base.h"
@@ -857,20 +856,15 @@ class TestController : public TreeViewController {
 // Verifies that the properties set through Builder<TreeView> are applied.
 TEST_F(TreeViewTest, Builder) {
   TestController controller;
-  auto drawing_provider = std::make_unique<TreeViewDrawingProvider>();
-  TreeViewDrawingProvider* const drawing_provider_ptr = drawing_provider.get();
 
-  std::unique_ptr<TreeView> tree_view =
-      Builder<TreeView>()
-          .SetController(&controller)
-          .SetRootShown(false)
-          .SetEditable(false)
-          .SetDrawingProvider(std::move(drawing_provider))
-          .SetModel(&model_)
-          .Build();
+  std::unique_ptr<TreeView> tree_view = Builder<TreeView>()
+                                            .SetController(&controller)
+                                            .SetRootShown(false)
+                                            .SetEditable(false)
+                                            .SetModel(&model_)
+                                            .Build();
 
   EXPECT_EQ(&model_, tree_view->model());
-  EXPECT_EQ(drawing_provider_ptr, tree_view->drawing_provider());
   // The root is hidden, so only its three children are shown.
   EXPECT_EQ(3u, tree_view->GetRowCount());
   // Setting the model selects the first node, which notifies the controller.

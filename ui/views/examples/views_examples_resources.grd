@@ -637,9 +637,6 @@
       </message>
 
       <!-- tree view example -->
-      <message translateable="false" name="IDS_TREE_VIEW_SELECTED_LABEL">
-        Selected
-      </message>
       <message translateable="false" name="IDS_TREE_VIEW_SELECT_LABEL">
         Tree View
       </message>

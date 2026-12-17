@@ -14,37 +14,12 @@
 #include "ui/views/controls/menu/menu_runner.h"
 #include "ui/views/controls/scroll_view.h"
 #include "ui/views/controls/tree/tree_view.h"
-#include "ui/views/controls/tree/tree_view_drawing_provider.h"
 #include "ui/views/examples/grit/views_examples_resources.h"
 #include "ui/views/layout/flex_layout.h"
 #include "ui/views/layout/flex_layout_types.h"
 #include "ui/views/view_class_properties.h"
 
 using l10n_util::GetStringUTF16;
-
-namespace {
-
-class ExampleTreeViewDrawingProvider : public views::TreeViewDrawingProvider {
- public:
-  ExampleTreeViewDrawingProvider() = default;
-  ~ExampleTreeViewDrawingProvider() override = default;
-
-  std::u16string GetAuxiliaryTextForNode(views::TreeView* tree_view,
-                                         ui::TreeModelNode* node) override {
-    if (tree_view->GetSelectedNode() == node) {
-      return GetStringUTF16(IDS_TREE_VIEW_SELECTED_LABEL);
-    }
-    return views::TreeViewDrawingProvider::GetAuxiliaryTextForNode(tree_view,
-                                                                   node);
-  }
-
-  bool ShouldDrawIconForNode(views::TreeView* tree_view,
-                             ui::TreeModelNode* node) override {
-    return tree_view->GetSelectedNode() != node;
-  }
-};
-
-}  // namespace
 
 namespace views::examples {
 
@@ -99,8 +74,6 @@ void TreeViewExample::CreateExampleView(View* container) {
   tree_view->SetRootShown(false);
   tree_view->SetModel(&model_);
   tree_view->SetController(this);
-  tree_view->SetDrawingProvider(
-      std::make_unique<ExampleTreeViewDrawingProvider>());
   auto add = std::make_unique<LabelButton>(
       base::BindRepeating(&TreeViewExample::AddNewNode, base::Unretained(this)),
       GetStringUTF16(IDS_TREE_VIEW_ADD_BUTTON_LABEL));
