@@ -912,6 +912,52 @@ TEST_F(ActorTaskTest, PauseAndResumeAfterInterruptedTakeOverEndsTakeOver) {
   EXPECT_FALSE(task_->IsTakenOver());
 }
 
+TEST_F(ActorTaskTest,
+       TakeOverDuringUserControlledInterruptPreservesReasonAndNotifies) {
+  task_->SetState(ActorTask::State::kReflecting);
+  task_->Interrupt(/*retain_user_control=*/true,
+                   ActorTask::InterruptReason::kWaitingUserTakeOver);
+
+  int callback_count = 0;
+  base::CallbackListSubscription sub =
+      ActorKeyedService::Get(profile_.get())
+          ->AddTaskStateChangedCallback(
+              base::BindLambdaForTesting([&](ActorTask& updated) {
+                EXPECT_EQ(updated.id(), task_->id());
+                EXPECT_EQ(updated.GetState(), ActorTask::State::kWaitingOnUser);
+                EXPECT_TRUE(updated.IsTakenOver());
+                EXPECT_EQ(updated.GetInterruptReason(),
+                          ActorTask::InterruptReason::kWaitingUserTakeOver);
+                ++callback_count;
+              }));
+  EXPECT_CALL(*mock_ui_event_dispatcher_, OnActorTaskSyncChange).Times(0);
+
+  task_->TakeOver(tabs::TabHandle::Null());
+  EXPECT_EQ(callback_count, 1);
+  ExpectState(ActorTask::State::kWaitingOnUser,
+              /*interrupted_needs_user_control=*/true);
+  EXPECT_TRUE(task_->IsTakenOver());
+  EXPECT_EQ(task_->GetInterruptReason(),
+            ActorTask::InterruptReason::kWaitingUserTakeOver);
+}
+
+TEST_F(ActorTaskTest,
+       UninterruptToPausedPreservesTakeOverAndClearsInterruptReason) {
+  task_->SetState(ActorTask::State::kReflecting);
+  task_->Interrupt(/*retain_user_control=*/true,
+                   ActorTask::InterruptReason::kWaitingUserTakeOver);
+  task_->TakeOver(tabs::TabHandle::Null());
+  ASSERT_TRUE(task_->IsTakenOver());
+  ASSERT_EQ(task_->GetInterruptReason(),
+            ActorTask::InterruptReason::kWaitingUserTakeOver);
+
+  ExpectStateChangeNotification(ActorTask::State::kPausedByUser);
+  task_->Uninterrupt(ActorTask::State::kPausedByUser);
+  ExpectState(ActorTask::State::kPausedByUser);
+  EXPECT_TRUE(task_->IsTakenOver());
+  EXPECT_EQ(task_->GetInterruptReason(), std::nullopt);
+}
+
 TEST_F(ActorTaskTest, TabManagement) {
   tabs::MockTabInterface mock_tab;
 

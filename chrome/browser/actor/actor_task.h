@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <variant>
 #include <vector>
 
 #include "base/callback_list.h"
@@ -160,10 +161,10 @@ class ActorTask : public base::SupportsUserData {
     return policy_checker_.get();
   }
 
-  // Once `state_` leaves kCreated it should never go back. Once `state_` enters
+  // Once a task leaves kCreated it should never go back. Once it enters
   // kFinished, kCancelled, or kFailed it should never change. These states are
-  // granular, prefer using the Is[Actor|User]Controlled and IsCompleted methods
-  // rather than querying `state_` directly.
+  // granular; prefer using the Is[Actor|User]Controlled and IsCompleted methods
+  // rather than querying `GetState()` directly.
   //
   // LINT.IfChange(State)
   // GENERATED_JAVA_ENUM_PACKAGE: org.chromium.chrome.browser.actor
@@ -233,9 +234,7 @@ class ActorTask : public base::SupportsUserData {
 
   // Only populated while in `State::kWaitingOnUser`; cleared on any transition
   // out of `State::kWaitingOnUser`.
-  std::optional<InterruptReason> GetInterruptReason() const {
-    return interrupt_reason_;
-  }
+  std::optional<InterruptReason> GetInterruptReason() const;
 
   TaskDuration get_task_duration() const { return duration_; }
 
@@ -281,10 +280,8 @@ class ActorTask : public base::SupportsUserData {
   bool IsTakenOver() const;
 
   // Indicate the task is blocked waiting for user input. The task remains in an
-  // actor-controlled state. User interaction is prevented unless
-  // retain_user_control is set to `true`.
-  // TODO(crbug.com/596037578): Replace `interrupted_task_needs_user_control_`
-  // with a dedicated actor task state for interrupt-with-user-control.
+  // actor-controlled state unless `retain_user_control` is true, in which case
+  // the user can interact with the task's tabs.
   void Interrupt(
       bool retain_user_control = false,
       InterruptReason interrupt_reason = InterruptReason::kUnknownReason);
@@ -326,9 +323,8 @@ class ActorTask : public base::SupportsUserData {
   bool IsCompleted() const;
   static bool IsCompletedState(State state);
 
-  std::optional<StoppedReason> stopped_reason() const {
-    return stopped_reason_;
-  }
+  // Only populated once the task has completed via `Stop()`.
+  std::optional<StoppedReason> stopped_reason() const;
 
   ExecutionEngine& GetExecutionEngine() const;
 
@@ -514,6 +510,39 @@ class ActorTask : public base::SupportsUserData {
     bool stop_task_on_detach = true;
   };
 
+  // Internal state machine pairing `State` with state-scoped payloads so
+  // illegal cross-field combinations (e.g. stale interrupt reasons or takeover
+  // flags outside user-controlled states) cannot be represented.
+  struct InternalState {
+    struct Created {};
+    struct Acting {};
+    struct Reflecting {};
+    struct Paused {
+      bool by_actor = false;
+      bool taken_over = false;
+    };
+    struct WaitingOnUser {
+      enum class Control {
+        // Actor retains page control while waiting (e.g. confirmation prompt).
+        kActor,
+        // User controls the page during the interrupt, without taking over.
+        kUser,
+        // User controls the page and explicitly took over via `TakeOver()`.
+        kUserTakenOver,
+      };
+
+      std::optional<InterruptReason> reason;
+      Control control = Control::kActor;
+    };
+    struct Completed {
+      // Terminal `State` is derived from `reason`; enter only via `Stop()`.
+      StoppedReason reason;
+    };
+
+    using Variant = std::
+        variant<Created, Acting, Reflecting, Paused, WaitingOnUser, Completed>;
+  };
+
   // Transitions a tab/contents into a state where only the actor is responsible
   // for interacting with the tab.
   void DidTabEnterActorControl(ActorSurfaceHandle actor_surface_handle);
@@ -592,7 +621,17 @@ class ActorTask : public base::SupportsUserData {
 
   void RecordFlowStateTransition(State old_state, State new_state);
 
-  State state_ = State::kCreated;
+  static State GetStateOf(const InternalState::Variant& state);
+  void TransitionTo(InternalState::Variant next_state);
+  void PauseInternal(bool from_actor, bool taken_over);
+  void RemoveActorSurfaceInternal(ActorSurfaceHandle actor_surface_handle,
+                                  bool notify_surfaces_changed);
+
+  InternalState::Variant task_state_ = InternalState::Created{};
+
+  // Non-null only while `Stop()` is cancelling in-flight work before entering
+  // `InternalState::Completed`, via `base::AutoReset`.
+  std::optional<StoppedReason> stopping_reason_;
 
   const raw_ref<ActorKeyedService> service_;
 
@@ -715,19 +754,8 @@ class ActorTask : public base::SupportsUserData {
   // Number of interruptions
   size_t total_number_of_interruptions_ = 0;
 
-  // Whether the user should retain control of tabs while a task is interrupted.
-  bool interrupted_task_needs_user_control_ = false;
-  // Whether the user has taken over control of the task via `TakeOver()`.
-  // Cleared when the actor regains control or the task completes.
-  bool taken_over_ = false;
-
   // Progress text for the current step.
   std::string step_progress_;
-
-  // Once a task is stopped what the reason was.
-  std::optional<StoppedReason> stopped_reason_;
-
-  std::optional<InterruptReason> interrupt_reason_;
 
   // This is owned by actor keyed service which owns this class.
   const raw_ref<const EnterprisePolicyChecker> policy_checker_;
