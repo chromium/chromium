@@ -289,18 +289,6 @@ void ProjectorClientImpl::MinimizeProjectorApp() const {
   }
 }
 
-void ProjectorClientImpl::CloseProjectorApp() const {
-  // TODO(crbug.com/278643115): Take `account_id` from the callers.
-  const session_manager::Session* active_session =
-      session_manager::SessionManager::Get()->GetActiveSession();
-  CHECK(active_session);
-  content::BrowserContext* browser_context =
-      ash::BrowserContextHelper::Get()->GetBrowserContextByAccountId(
-          active_session->account_id());
-  CHECK(browser_context);
-  CloseProjectorAppForProfile(Profile::FromBrowserContext(browser_context));
-}
-
 void ProjectorClientImpl::OnNewScreencastPreconditionChanged(
     const ash::NewScreencastPrecondition& precondition) const {
   ash::ProjectorAppClient* app_client = ash::ProjectorAppClient::Get();

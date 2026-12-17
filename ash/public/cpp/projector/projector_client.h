@@ -46,8 +46,6 @@ class ASH_PUBLIC_EXPORT ProjectorClient {
   virtual void OpenProjectorApp() const = 0;
   // Minimizes Projector SWA.
   virtual void MinimizeProjectorApp() const = 0;
-  // Closes Projector SWA.
-  virtual void CloseProjectorApp() const = 0;
   // Notifies the Projector SWA if it can trigger a new Projector session.
   virtual void OnNewScreencastPreconditionChanged(
       const NewScreencastPrecondition& precondition) const = 0;

@@ -280,32 +280,6 @@ IN_PROC_BROWSER_TEST_F(ProjectorClientTest, MinimizeProjectorApp) {
   EXPECT_TRUE(app_browser->IsMinimized());
 }
 
-IN_PROC_BROWSER_TEST_F(ProjectorClientTest, CloseProjectorApp) {
-  auto* profile = browser()->GetProfile();
-  SystemWebAppManager::GetForTest(profile)->InstallSystemAppsForTesting();
-
-  ui_test_utils::BrowserCreatedObserver browser_created_observer;
-  client()->OpenProjectorApp();
-  browser_created_observer.Wait();
-
-  // Verify that Projector App is opened.
-  ash::BrowserDelegate* app_browser = FindSystemWebAppBrowser(
-      profile, SystemWebAppType::PROJECTOR, ash::BrowserType::kApp);
-  ASSERT_TRUE(app_browser);
-
-  content::WebContents* tab = app_browser->GetActiveWebContents();
-  ASSERT_TRUE(tab);
-  EXPECT_EQ(tab->GetController().GetVisibleEntry()->GetPageType(),
-            content::PAGE_TYPE_NORMAL);
-
-  EXPECT_FALSE(app_browser->IsAttemptingToClose());
-  client()->CloseProjectorApp();
-  // Verify that Projector App is closing or closed.
-  ash::BrowserDelegate* closing_browser = FindSystemWebAppBrowser(
-      profile, SystemWebAppType::PROJECTOR, ash::BrowserType::kApp);
-  EXPECT_TRUE(!closing_browser || closing_browser->IsAttemptingToClose());
-}
-
 IN_PROC_BROWSER_TEST_F(ProjectorClientTest, GetDriveFsMountPointPath) {
   ASSERT_TRUE(client()->IsDriveFsMounted());
   ASSERT_FALSE(client()->IsDriveFsMountFailed());

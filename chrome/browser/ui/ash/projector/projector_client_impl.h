@@ -52,7 +52,6 @@ class ProjectorClientImpl : public ash::ProjectorClient,
   bool IsDriveFsMountFailed() const override;
   void OpenProjectorApp() const override;
   void MinimizeProjectorApp() const override;
-  void CloseProjectorApp() const override;
   void OnNewScreencastPreconditionChanged(
       const ash::NewScreencastPrecondition& precondition) const override;
   void ToggleFileSyncingNotificationForPaths(
