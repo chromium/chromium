@@ -36,6 +36,7 @@ source_set("coordinator") {
     "//components/personal_context/first_run",
     "//components/prefs",
     "//components/security_state/ios",
+    "//components/signin/public/base",
     "//components/signin/public/identity_manager",
     "//components/strings",
     "//components/subscription_eligibility",

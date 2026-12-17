@@ -16,6 +16,7 @@
 #import "base/functional/callback.h"
 #import "base/i18n/language_tag.h"
 #import "base/memory/ptr_util.h"
+#import "base/not_fatal_until.h"
 #import "base/notreached.h"
 #import "base/strings/string_util.h"
 #import "base/strings/sys_string_conversions.h"
@@ -59,6 +60,9 @@
 #import "components/personal_context/core/personal_context_eligibility_service.h"
 #import "components/personal_context/first_run/personal_context_first_run_service.h"
 #import "components/security_state/ios/security_state_utils.h"
+#import "components/signin/public/base/consent_level.h"
+#import "components/signin/public/identity_manager/account_info.h"
+#import "components/signin/public/identity_manager/identity_manager.h"
 #import "components/subscription_eligibility/subscription_eligibility_service.h"
 #import "components/sync/service/sync_service.h"
 #import "components/translate/core/browser/translate_manager.h"
@@ -849,12 +853,16 @@ ChromeAutofillClientIOS::GetDeviceAuthAvailabilityChecker() const {
 }
 
 std::optional<std::u16string> ChromeAutofillClientIOS::GetUserEmail() {
-  AuthenticationService* authenticationService =
-      AuthenticationServiceFactory::GetForProfile(profile_);
-  DCHECK(authenticationService);
-  id<SystemIdentity> identity = authenticationService->GetPrimaryIdentity();
-  if (identity) {
-    return base::SysNSStringToUTF16(identity.userEmail);
+  signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfile(profile_);
+  CHECK(identity_manager, base::NotFatalUntil::M167);
+  if (!identity_manager) {
+    return std::nullopt;
+  }
+  CoreAccountInfo account_info =
+      identity_manager->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin);
+  if (!account_info.IsEmpty()) {
+    return base::UTF8ToUTF16(account_info.email);
   }
   return std::nullopt;
 }
