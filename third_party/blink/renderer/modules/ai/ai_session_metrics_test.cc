@@ -321,7 +321,8 @@ class FakeSessionAIManager
     }
     mojo::PendingRemote<mojom::blink::AISummarizer> pending_remote;
     summarizer_.emplace(pending_remote.InitWithNewPipeAndPassReceiver());
-    remote_client->OnResult(std::move(pending_remote), /*context_window=*/4096);
+    remote_client->OnResult(std::move(pending_remote), /*context_window=*/4096,
+                            /*context_usage=*/0);
   }
 
 #if !BUILDFLAG(IS_ANDROID)

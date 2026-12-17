@@ -92,7 +92,11 @@ enum ModelAvailabilityCheckResult {
 interface AIManagerCreateWriterClient {
   // Called with a created writer's mojo interface as a result for the
   // CreateWriter() method of the AIManager.
-  OnResult(pending_remote<blink.mojom.AIWriter> writer, uint64 context_window);
+  // `context_window` is the maximum number of tokens supported by the session.
+  // `context_usage` is the number of those tokens reserved on session creation.
+  OnResult(pending_remote<blink.mojom.AIWriter> writer,
+           uint64 context_window,
+           uint64 context_usage);
 
   // Called when the manager cannot create an AIWriter.
   // `quota_error_info` may provide additional info for kInitialInputTooLarge.
@@ -103,8 +107,11 @@ interface AIManagerCreateWriterClient {
 interface AIManagerCreateRewriterClient {
   // Called with a created rewriter's mojo interface as a result for the
   // CreateRewriter() method of the AIManager.
+  // `context_window` is the maximum number of tokens supported by the session.
+  // `context_usage` is the number of those tokens reserved on session creation.
   OnResult(pending_remote<blink.mojom.AIRewriter> rewriter,
-           uint64 context_window);
+           uint64 context_window,
+           uint64 context_usage);
 
   // Called when the manager cannot create an AIRewriter.
   // `quota_error_info` may provide additional info for kInitialInputTooLarge.
@@ -115,8 +122,11 @@ interface AIManagerCreateRewriterClient {
 interface AIManagerCreateSummarizerClient {
   // Called with a created summarizer's mojo interface as a result for the
   // CreateSummarizer() method of the AIManager.
+  // `context_window` is the maximum number of tokens supported by the session.
+  // `context_usage` is the number of those tokens reserved on session creation.
   OnResult(pending_remote<blink.mojom.AISummarizer> summarizer,
-           uint64 context_window);
+           uint64 context_window,
+           uint64 context_usage);
 
   // Called when the manager cannot create an AISummarizer.
   // `quota_error_info` may provide additional info for kInitialInputTooLarge.
@@ -127,8 +137,11 @@ interface AIManagerCreateSummarizerClient {
 interface AIManagerCreateProofreaderClient {
   // Called with a created proofreader's mojo interface as a result for the
   // CreateProofreader() method of the AIManager.
+  // `context_window` is the maximum number of tokens supported by the session.
+  // `context_usage` is the number of those tokens reserved on session creation.
   OnResult(pending_remote<blink.mojom.AIProofreader> proofreader,
-           uint64 context_window);
+           uint64 context_window,
+           uint64 context_usage);
 
   // Called when the manager cannot create an AIProofreader.
   // `quota_error_info` may provide additional info for kInitialInputTooLarge.

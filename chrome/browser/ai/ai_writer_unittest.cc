@@ -5,8 +5,10 @@
 #include "chrome/browser/ai/ai_writer.h"
 
 #include <memory>
+#include <string_view>
 
 #include "base/run_loop.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_expected_support.h"
@@ -58,9 +60,9 @@ using ::testing::ElementsAreArray;
 using ::testing::HasSubstr;
 using ::testing::Not;
 
-constexpr char kSharedContextString[] = "test shared context";
-constexpr char kContextString[] = "test context";
-constexpr char kInputString[] = "input string";
+constexpr std::string_view kSharedContextString = "test shared context";
+constexpr std::string_view kContextString = "test context";
+constexpr std::string_view kInputString = "input string";
 
 struct Error {
   blink::mojom::AIManagerCreateClientError error;
@@ -84,8 +86,10 @@ class TestCreateWriterClient
   }
 
   void OnResult(mojo::PendingRemote<::blink::mojom::AIWriter> writer,
-                uint64_t context_window) override {
+                uint64_t context_window,
+                uint64_t context_usage) override {
     context_window_ = context_window;
+    context_usage_ = context_usage;
     result_.SetValue(std::move(writer));
   }
 
@@ -97,16 +101,18 @@ class TestCreateWriterClient
 
   TestFuture<CreateWriterResult>& result() { return result_; }
   uint64_t context_window() const { return context_window_; }
+  uint64_t context_usage() const { return context_usage_; }
 
  private:
   TestFuture<CreateWriterResult> result_;
   uint64_t context_window_ = 0;
+  uint64_t context_usage_ = 0;
   mojo::Receiver<blink::mojom::AIManagerCreateWriterClient> receiver_{this};
 };
 
 blink::mojom::AIWriterCreateOptionsPtr GetDefaultOptions() {
   return blink::mojom::AIWriterCreateOptions::New(
-      kSharedContextString, blink::mojom::AIWriterTone::kNeutral,
+      std::string(kSharedContextString), blink::mojom::AIWriterTone::kNeutral,
       blink::mojom::AIWriterFormat::kPlainText,
       blink::mojom::AIWriterLength::kMedium,
       /*expected_input_languages=*/std::vector<AILanguageCodePtr>(),
@@ -188,7 +194,7 @@ class AIWriterTest : public AITestUtils::AITestBase {
     fake_broker_->settings().set_execute_result({"Result text"});
 
     const auto options = blink::mojom::AIWriterCreateOptions::New(
-        kSharedContextString, tone, format, length,
+        std::string(kSharedContextString), tone, format, length,
         /*expected_input_languages=*/std::vector<AILanguageCodePtr>(),
         /*expected_context_languages=*/std::vector<AILanguageCodePtr>(),
         /*output_language=*/AILanguageCode::New(""));
@@ -201,10 +207,11 @@ class AIWriterTest : public AITestUtils::AITestBase {
   }
 
   std::vector<std::string> Write(blink::mojom::AIWriter& writer,
-                                 const std::string& input,
-                                 const std::string& context) {
+                                 std::string_view input,
+                                 std::string_view context) {
     AITestUtils::TestStreamingResponder responder;
-    writer.Write(input, context, responder.BindRemote());
+    writer.Write(std::string(input), std::string(context),
+                 responder.BindRemote());
     EXPECT_TRUE(responder.WaitForCompletion());
     return responder.responses();
   }
@@ -382,7 +389,7 @@ TEST_F(AIWriterTest, CreateWriterContextLimitExceededError) {
 
 TEST_F(AIWriterTest, CreateWriterInputContextLimitExceededError) {
   // The prefilled shared context alone exceeds the input quota.
-  const uint32_t shared_context_size = std::string(kSharedContextString).size();
+  const uint32_t shared_context_size = kSharedContextString.size();
   const uint32_t quota = shared_context_size - 1;
   SetSolutionConfig([&]() {
     auto solution_config = CreateSolution(/*prefill_shared_context=*/true);
@@ -416,6 +423,61 @@ TEST_F(AIWriterTest, ContextWindowUsesContextLimit) {
             blink::mojom::kWritingAssistanceMaxInputTokenSize);
 }
 
+TEST_F(AIWriterTest, ContextUsage) {
+  constexpr std::string_view kInstructionsPrefix = "Instructions.\n";
+  constexpr std::string_view kTextPrefix = "Text: ";
+  const size_t static_prefix_size =
+      kInstructionsPrefix.size() + kTextPrefix.size();
+
+  for (bool prefill_shared_context : {false, true}) {
+    SCOPED_TRACE(testing::Message()
+                 << "prefill_shared_context=" << prefill_shared_context);
+    SetSolutionConfig([&]() {
+      auto solution_config = CreateSolution(prefill_shared_context);
+      auto* input_config =
+          solution_config.mutable_feature()->mutable_input_config();
+      if (prefill_shared_context) {
+        input_config->mutable_input_context_substitutions(0)
+            ->set_string_template(base::StrCat({kInstructionsPrefix, "%s"}));
+        input_config->mutable_execute_substitutions(0)->set_string_template(
+            base::StrCat({kTextPrefix, "%s"}));
+      } else {
+        input_config->mutable_execute_substitutions(0)->set_string_template(
+            base::StrCat({kInstructionsPrefix, "%s"}));
+        input_config->mutable_execute_substitutions(1)->set_string_template(
+            base::StrCat({kTextPrefix, "%s"}));
+      }
+      return solution_config;
+    }());
+
+    for (std::string_view shared_context :
+         {std::string_view(""), kSharedContextString}) {
+      SCOPED_TRACE(testing::Message()
+                   << "shared_context=\"" << shared_context << "\"");
+      TestCreateWriterClient client;
+      auto options = GetDefaultOptions();
+      options->shared_context = shared_context;
+      GetAIManagerRemote()->CreateWriter(client.BindNewPipeAndPassRemote(),
+                                         std::move(options),
+                                         /*monitor=*/mojo::NullRemote());
+      CreateWriterResult result = client.result().Take();
+      ASSERT_TRUE(result.has_value());
+      EXPECT_EQ(client.context_usage(),
+                static_prefix_size + shared_context.size());
+
+      mojo::Remote<blink::mojom::AIWriter> writer_remote(
+          std::move(result.value()));
+      base::test::TestFuture<std::optional<uint32_t>> measure_future;
+      writer_remote->MeasureUsage(std::string(kInputString),
+                                  std::string(kContextString),
+                                  measure_future.GetCallback());
+      EXPECT_EQ(
+          measure_future.Get(),
+          client.context_usage() + kInputString.size() + kContextString.size());
+    }
+  }
+}
+
 TEST_F(AIWriterTest, CustomInputContextLimit) {
   constexpr uint32_t kCustomMaxTokens = 5000;
   SetModelInputContextLimit(kCustomMaxTokens);
@@ -445,7 +507,8 @@ TEST_F(AIWriterTest, CustomInputContextLimit) {
   mojo::Remote<blink::mojom::AIWriter> writer_remote(
       std::move(result.value()));
   AITestUtils::TestStreamingResponder responder;
-  writer_remote->Write(kInputString, kContextString, responder.BindRemote());
+  writer_remote->Write(std::string(kInputString), std::string(kContextString),
+                       responder.BindRemote());
   EXPECT_FALSE(responder.WaitForCompletion());
   EXPECT_EQ(responder.error_status(),
             blink::mojom::ModelStreamingResponseStatus::kErrorInputTooLarge);
@@ -492,7 +555,8 @@ TEST_F(AIWriterTest, InputLimitExceededError) {
       blink::mojom::kWritingAssistanceMaxInputTokenSize + 1);
 
   AITestUtils::TestStreamingResponder responder;
-  writer_remote->Write(kInputString, kContextString, responder.BindRemote());
+  writer_remote->Write(std::string(kInputString), std::string(kContextString),
+                       responder.BindRemote());
   EXPECT_FALSE(responder.WaitForCompletion());
   EXPECT_EQ(responder.error_status(),
             blink::mojom::ModelStreamingResponseStatus::kErrorInputTooLarge);
@@ -529,22 +593,20 @@ TEST_F(AIWriterTest, MeasureUsage) {
   auto writer_remote = GetAIWriterRemote();
 
   base::test::TestFuture<std::optional<uint32_t>> future;
-  writer_remote->MeasureUsage(kInputString, kContextString,
+  writer_remote->MeasureUsage(std::string(kInputString),
+                              std::string(kContextString),
                               future.GetCallback());
 
-  auto size = std::string(kSharedContextString).size() +
-              std::string(kContextString).size() +
-              std::string(kInputString).size();
+  auto size =
+      kSharedContextString.size() + kContextString.size() + kInputString.size();
   EXPECT_EQ(future.Get(), size);
 }
 
 TEST_F(AIWriterTest, InputContextSubstitutionsCountTowardUsageAndQuota) {
   // The execution input (instructions + context) fits within the quota, but
   // the total including the prefilled shared context does not.
-  const uint32_t execution_size =
-      std::string(kInputString).size() + std::string(kContextString).size();
-  const uint32_t total_size =
-      execution_size + std::string(kSharedContextString).size();
+  const uint32_t execution_size = kInputString.size() + kContextString.size();
+  const uint32_t total_size = execution_size + kSharedContextString.size();
   const uint32_t quota = execution_size + 1;
   SetSolutionConfig([&]() {
     auto solution_config = CreateSolution(/*prefill_shared_context=*/true);
@@ -557,13 +619,15 @@ TEST_F(AIWriterTest, InputContextSubstitutionsCountTowardUsageAndQuota) {
   auto writer_remote = GetAIWriterRemote();
 
   base::test::TestFuture<std::optional<uint32_t>> measure_future;
-  writer_remote->MeasureUsage(kInputString, kContextString,
+  writer_remote->MeasureUsage(std::string(kInputString),
+                              std::string(kContextString),
                               measure_future.GetCallback());
   EXPECT_EQ(measure_future.Get(), total_size);
 
   // Write() rejects with the same requested size measureInputUsage() reports.
   AITestUtils::TestStreamingResponder responder;
-  writer_remote->Write(kInputString, kContextString, responder.BindRemote());
+  writer_remote->Write(std::string(kInputString), std::string(kContextString),
+                       responder.BindRemote());
   EXPECT_FALSE(responder.WaitForCompletion());
   EXPECT_EQ(responder.error_status(),
             blink::mojom::ModelStreamingResponseStatus::kErrorInputTooLarge);
@@ -592,7 +656,8 @@ TEST_F(AIWriterTest, ServiceCrash) {
 
   auto writer_remote = GetAIWriterRemote();
   AITestUtils::TestStreamingResponder responder;
-  writer_remote->Write(kInputString, kContextString, responder.BindRemote());
+  writer_remote->Write(std::string(kInputString), std::string(kContextString),
+                       responder.BindRemote());
   fake_broker_->launcher().CrashService();
 
   EXPECT_FALSE(responder.WaitForCompletion());
@@ -611,12 +676,12 @@ TEST_F(AIWriterTest, CrashRecoveryMeasureInputUsage) {
   fake_broker_->launcher().CrashService();
 
   base::test::TestFuture<std::optional<uint32_t>> measure_future;
-  writer_remote->MeasureUsage(kInputString, kContextString,
+  writer_remote->MeasureUsage(std::string(kInputString),
+                              std::string(kContextString),
                               measure_future.GetCallback());
 
-  auto size = std::string(kSharedContextString).size() +
-              std::string(kContextString).size() +
-              std::string(kInputString).size();
+  auto size =
+      kSharedContextString.size() + kContextString.size() + kInputString.size();
   EXPECT_EQ(measure_future.Get(), size);
 }
 

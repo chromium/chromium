@@ -16,7 +16,8 @@
 
 namespace content {
 
-EchoAISummarizer::EchoAISummarizer() = default;
+EchoAISummarizer::EchoAISummarizer(uint32_t context_usage)
+    : context_usage_(context_usage) {}
 
 EchoAISummarizer::~EchoAISummarizer() = default;
 
@@ -34,7 +35,7 @@ void EchoAISummarizer::Summarize(
 void EchoAISummarizer::MeasureUsage(const std::string& input,
                                     const std::string& context,
                                     MeasureUsageCallback callback) {
-  std::move(callback).Run(input.size() + context.size());
+  std::move(callback).Run(context_usage_ + input.size() + context.size());
 }
 
 }  // namespace content

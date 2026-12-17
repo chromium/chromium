@@ -4,11 +4,13 @@
 
 #include "chrome/browser/ai/ai_summarizer.h"
 
+#include <string_view>
 #include <tuple>
 
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/statistics_recorder.h"
 #include "base/run_loop.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_expected_support.h"
@@ -76,9 +78,9 @@ using ::testing::ElementsAreArray;
 using ::testing::HasSubstr;
 using ::testing::Not;
 
-constexpr char kSharedContextString[] = "test shared context";
-constexpr char kContextString[] = "test context";
-constexpr char kInputString[] = "input string";
+constexpr std::string_view kSharedContextString = "test shared context";
+constexpr std::string_view kContextString = "test context";
+constexpr std::string_view kInputString = "input string";
 
 struct Error {
   blink::mojom::AIManagerCreateClientError error;
@@ -103,8 +105,10 @@ class TestCreateSummarizerClient
   }
 
   void OnResult(mojo::PendingRemote<::blink::mojom::AISummarizer> summarizer,
-                uint64_t context_window) override {
+                uint64_t context_window,
+                uint64_t context_usage) override {
     context_window_ = context_window;
+    context_usage_ = context_usage;
     result_.SetValue(std::move(summarizer));
   }
 
@@ -116,10 +120,12 @@ class TestCreateSummarizerClient
 
   TestFuture<CreateSummarizerResult>& result() { return result_; }
   uint64_t context_window() const { return context_window_; }
+  uint64_t context_usage() const { return context_usage_; }
 
  private:
   TestFuture<CreateSummarizerResult> result_;
   uint64_t context_window_ = 0;
+  uint64_t context_usage_ = 0;
   mojo::Receiver<blink::mojom::AIManagerCreateSummarizerClient> receiver_{this};
 };
 
@@ -216,10 +222,11 @@ class AISummarizerTest : public AITestUtils::AITestBase {
   }
 
   std::vector<std::string> Summarize(blink::mojom::AISummarizer& summarizer,
-                                     const std::string& input,
-                                     const std::string& context) {
+                                     std::string_view input,
+                                     std::string_view context) {
     AITestUtils::TestStreamingResponder responder;
-    summarizer.Summarize(input, context, responder.BindRemote());
+    summarizer.Summarize(std::string(input), std::string(context),
+                         responder.BindRemote());
     EXPECT_TRUE(responder.WaitForCompletion());
     return responder.responses();
   }
@@ -407,7 +414,7 @@ TEST_F(AISummarizerTest, CreateSummarizerContextLimitExceededError) {
 
 TEST_F(AISummarizerTest, CreateSummarizerInputContextLimitExceededError) {
   // The prefilled shared context alone exceeds the input quota.
-  const uint32_t shared_context_size = std::string(kSharedContextString).size();
+  const uint32_t shared_context_size = kSharedContextString.size();
   const uint32_t quota = shared_context_size - 1;
   SetSolutionConfig([&]() {
     auto solution_config = CreateSolution(/*prefill_shared_context=*/true);
@@ -473,14 +480,16 @@ TEST_F(AISummarizerTest, InputLimitExceededError) {
   // The requested size includes any input context prefilled at creation, so
   // compare against what MeasureUsage() reports rather than the fake size.
   base::test::TestFuture<std::optional<uint32_t>> measure_future;
-  summarizer_remote->MeasureUsage(kInputString, kContextString,
+  summarizer_remote->MeasureUsage(std::string(kInputString),
+                                  std::string(kContextString),
                                   measure_future.GetCallback());
   ASSERT_TRUE(measure_future.Get().has_value());
   const uint32_t requested = measure_future.Get().value();
   ASSERT_GT(requested, kDefaultInputContextLimit);
 
   AITestUtils::TestStreamingResponder responder;
-  summarizer_remote->Summarize(kInputString, kContextString,
+  summarizer_remote->Summarize(std::string(kInputString),
+                               std::string(kContextString),
                                responder.BindRemote());
   EXPECT_FALSE(responder.WaitForCompletion());
   EXPECT_EQ(responder.error_status(),
@@ -497,6 +506,61 @@ TEST_F(AISummarizerTest, ContextWindowUsesContextLimit) {
   CreateSummarizerResult result = client.result().Take();
   ASSERT_TRUE(result.has_value());
   EXPECT_EQ(client.context_window(), kDefaultInputContextLimit);
+}
+
+TEST_F(AISummarizerTest, ContextUsage) {
+  constexpr std::string_view kInstructionsPrefix = "Instructions.\n";
+  constexpr std::string_view kTextPrefix = "Text: ";
+  const size_t static_prefix_size =
+      kInstructionsPrefix.size() + kTextPrefix.size();
+
+  for (bool prefill_shared_context : {false, true}) {
+    SCOPED_TRACE(testing::Message()
+                 << "prefill_shared_context=" << prefill_shared_context);
+    SetSolutionConfig([&]() {
+      auto solution_config = CreateSolution(prefill_shared_context);
+      auto* input_config =
+          solution_config.mutable_feature()->mutable_input_config();
+      if (prefill_shared_context) {
+        input_config->mutable_input_context_substitutions(0)
+            ->set_string_template(base::StrCat({kInstructionsPrefix, "%s"}));
+        input_config->mutable_execute_substitutions(0)->set_string_template(
+            base::StrCat({kTextPrefix, "%s"}));
+      } else {
+        input_config->mutable_execute_substitutions(0)->set_string_template(
+            base::StrCat({kInstructionsPrefix, "%s"}));
+        input_config->mutable_execute_substitutions(1)->set_string_template(
+            base::StrCat({kTextPrefix, "%s"}));
+      }
+      return solution_config;
+    }());
+
+    for (std::string_view shared_context :
+         {std::string_view(""), kSharedContextString}) {
+      SCOPED_TRACE(testing::Message()
+                   << "shared_context=\"" << shared_context << "\"");
+      TestCreateSummarizerClient client;
+      auto options = GetDefaultOptions();
+      options->shared_context = shared_context;
+      GetAIManagerRemote()->CreateSummarizer(client.BindNewPipeAndPassRemote(),
+                                             std::move(options),
+                                             /*monitor=*/mojo::NullRemote());
+      CreateSummarizerResult result = client.result().Take();
+      ASSERT_TRUE(result.has_value());
+      EXPECT_EQ(client.context_usage(),
+                static_prefix_size + shared_context.size());
+
+      mojo::Remote<blink::mojom::AISummarizer> summarizer_remote(
+          std::move(result.value()));
+      base::test::TestFuture<std::optional<uint32_t>> measure_future;
+      summarizer_remote->MeasureUsage(std::string(kInputString),
+                                      std::string(kContextString),
+                                      measure_future.GetCallback());
+      EXPECT_EQ(
+          measure_future.Get(),
+          client.context_usage() + kInputString.size() + kContextString.size());
+    }
+  }
 }
 
 TEST_F(AISummarizerTest, CustomInputContextLimit) {
@@ -532,14 +596,16 @@ TEST_F(AISummarizerTest, CustomInputContextLimit) {
   // The requested size includes any input context prefilled at creation, so
   // compare against what MeasureUsage() reports rather than the fake size.
   base::test::TestFuture<std::optional<uint32_t>> measure_future;
-  summarizer_remote->MeasureUsage(kInputString, kContextString,
+  summarizer_remote->MeasureUsage(std::string(kInputString),
+                                  std::string(kContextString),
                                   measure_future.GetCallback());
   ASSERT_TRUE(measure_future.Get().has_value());
   const uint32_t requested = measure_future.Get().value();
   ASSERT_GT(requested, kCustomMaxTokens);
 
   AITestUtils::TestStreamingResponder responder;
-  summarizer_remote->Summarize(kInputString, kContextString,
+  summarizer_remote->Summarize(std::string(kInputString),
+                               std::string(kContextString),
                                responder.BindRemote());
   EXPECT_FALSE(responder.WaitForCompletion());
   EXPECT_EQ(responder.error_status(),
@@ -578,7 +644,8 @@ TEST_F(AISummarizerTest, SummarizeReportsExecutionDuration) {
   fake_broker_->settings().set_execute_delay(base::Milliseconds(123));
 
   AITestUtils::TestStreamingResponder responder;
-  summarizer_remote->Summarize(kInputString, kContextString,
+  summarizer_remote->Summarize(std::string(kInputString),
+                               std::string(kContextString),
                                responder.BindRemote());
   task_environment()->FastForwardBy(base::Milliseconds(168));
   EXPECT_TRUE(responder.WaitForCompletion());
@@ -597,21 +664,19 @@ TEST_F(AISummarizerTest, MeasureUsage) {
   auto summarizer_remote = GetAISummarizerRemote(std::move(options));
 
   base::test::TestFuture<std::optional<uint32_t>> measure_future;
-  summarizer_remote->MeasureUsage(kInputString, kContextString,
+  summarizer_remote->MeasureUsage(std::string(kInputString),
+                                  std::string(kContextString),
                                   measure_future.GetCallback());
 
-  EXPECT_EQ(measure_future.Get(), std::string(kInputString).size() +
-                                      std::string(kContextString).size() +
-                                      std::string(kSharedContextString).size());
+  EXPECT_EQ(measure_future.Get(), kInputString.size() + kContextString.size() +
+                                      kSharedContextString.size());
 }
 
 TEST_F(AISummarizerTest, InputContextSubstitutionsCountTowardUsageAndQuota) {
   // The execution input (article + context) fits within the quota, but the
   // total including the prefilled shared context does not.
-  const uint32_t execution_size =
-      std::string(kInputString).size() + std::string(kContextString).size();
-  const uint32_t total_size =
-      execution_size + std::string(kSharedContextString).size();
+  const uint32_t execution_size = kInputString.size() + kContextString.size();
+  const uint32_t total_size = execution_size + kSharedContextString.size();
   const uint32_t quota = execution_size + 1;
   SetSolutionConfig([&]() {
     auto solution_config = CreateSolution(/*prefill_shared_context=*/true);
@@ -626,14 +691,16 @@ TEST_F(AISummarizerTest, InputContextSubstitutionsCountTowardUsageAndQuota) {
   auto summarizer_remote = GetAISummarizerRemote(std::move(options));
 
   base::test::TestFuture<std::optional<uint32_t>> measure_future;
-  summarizer_remote->MeasureUsage(kInputString, kContextString,
+  summarizer_remote->MeasureUsage(std::string(kInputString),
+                                  std::string(kContextString),
                                   measure_future.GetCallback());
   EXPECT_EQ(measure_future.Get(), total_size);
 
   // Summarize() rejects with the same requested size measureInputUsage()
   // reports.
   AITestUtils::TestStreamingResponder responder;
-  summarizer_remote->Summarize(kInputString, kContextString,
+  summarizer_remote->Summarize(std::string(kInputString),
+                               std::string(kContextString),
                                responder.BindRemote());
   EXPECT_FALSE(responder.WaitForCompletion());
   EXPECT_EQ(responder.error_status(),
@@ -667,7 +734,8 @@ TEST_F(AISummarizerTest, ServiceCrash) {
               ElementsAre("hi"));
 
   AITestUtils::TestStreamingResponder responder;
-  summarizer_remote->Summarize(kInputString, kContextString,
+  summarizer_remote->Summarize(std::string(kInputString),
+                               std::string(kContextString),
                                responder.BindRemote());
   fake_broker_->launcher().CrashService();
 
@@ -689,12 +757,12 @@ TEST_F(AISummarizerTest, CrashRecoveryMeasureInputUsage) {
   fake_broker_->launcher().CrashService();
 
   base::test::TestFuture<std::optional<uint32_t>> measure_future;
-  summarizer_remote->MeasureUsage(kInputString, kContextString,
+  summarizer_remote->MeasureUsage(std::string(kInputString),
+                                  std::string(kContextString),
                                   measure_future.GetCallback());
 
-  EXPECT_EQ(measure_future.Get(), std::string(kInputString).size() +
-                                      std::string(kContextString).size() +
-                                      std::string(kSharedContextString).size());
+  EXPECT_EQ(measure_future.Get(), kInputString.size() + kContextString.size() +
+                                      kSharedContextString.size());
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 

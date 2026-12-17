@@ -104,6 +104,7 @@ class AIWritingAssistanceBase : public ExecutionContextClient {
                           mojo::PendingRemote<AIMojoClient> pending_remote,
                           CreateOptions* options,
                           uint64_t context_window,
+                          uint64_t context_usage,
                           bool echo_whitespace_input)
       : ExecutionContextClient(ExecutionContext::From(script_state)),
         remote_(GetExecutionContext()),
@@ -111,6 +112,7 @@ class AIWritingAssistanceBase : public ExecutionContextClient {
         abort_manager_(script_state, options->getSignalOr(nullptr), this),
         task_runner_(std::move(task_runner)),
         context_window_(context_window),
+        context_usage_(context_usage),
         metric_session_type_(GetSessionType()),
         echo_whitespace_input_(echo_whitespace_input) {
     remote_.Bind(std::move(pending_remote), task_runner_);
@@ -401,6 +403,11 @@ class AIWritingAssistanceBase : public ExecutionContextClient {
 
   double inputQuota() const { return static_cast<double>(context_window_); }
 
+  // TODO(crbug.com/570825213): Expose `contextUsage`, `contextWindow`, and
+  // `measureContextUsage()` in WebIDL behind a runtime-enabled feature flag
+  // and add renderer/WPT test coverage.
+  double contextUsage() const { return static_cast<double>(context_usage_); }
+
  protected:
   // Executes a writing assistance task on the remote `AIMojoClient`,
   // such as `Summarize()`, `Write()`, or `Rewrite()`.
@@ -467,6 +474,7 @@ class AIWritingAssistanceBase : public ExecutionContextClient {
   AbortManager abort_manager_;
   scoped_refptr<base::SequencedTaskRunner> task_runner_;
   const uint64_t context_window_;
+  const uint64_t context_usage_;
 
   AIMetrics::AISessionType metric_session_type_;
 

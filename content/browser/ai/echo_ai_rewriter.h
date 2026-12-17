@@ -5,6 +5,8 @@
 #ifndef CONTENT_BROWSER_AI_ECHO_AI_REWRITER_H_
 #define CONTENT_BROWSER_AI_ECHO_AI_REWRITER_H_
 
+#include <cstdint>
+
 #include "third_party/blink/public/mojom/ai/ai_rewriter.mojom.h"
 
 namespace content {
@@ -13,7 +15,8 @@ namespace content {
 // the input text used for testing.
 class EchoAIRewriter : public blink::mojom::AIRewriter {
  public:
-  EchoAIRewriter() = default;
+  explicit EchoAIRewriter(uint32_t context_usage)
+      : context_usage_(context_usage) {}
   EchoAIRewriter(const EchoAIRewriter&) = delete;
   EchoAIRewriter& operator=(const EchoAIRewriter&) = delete;
 
@@ -27,6 +30,9 @@ class EchoAIRewriter : public blink::mojom::AIRewriter {
   void MeasureUsage(const std::string& input,
                     const std::string& context,
                     MeasureUsageCallback callback) override;
+
+ private:
+  const uint32_t context_usage_;
 };
 
 }  // namespace content

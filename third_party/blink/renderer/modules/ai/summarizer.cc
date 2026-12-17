@@ -155,7 +155,8 @@ Summarizer::Summarizer(
     scoped_refptr<base::SequencedTaskRunner> task_runner,
     mojo::PendingRemote<mojom::blink::AISummarizer> pending_remote,
     SummarizerCreateOptions* options,
-    uint64_t context_window)
+    uint64_t context_window,
+    uint64_t context_usage)
     : AIWritingAssistanceBase<Summarizer,
                               mojom::blink::AISummarizer,
                               mojom::blink::AIManagerCreateSummarizerClient,
@@ -167,6 +168,7 @@ Summarizer::Summarizer(
           std::move(pending_remote),
           std::move(options),
           context_window,
+          context_usage,
           /*echo_whitespace_input=*/false) {}
 
 void Summarizer::Trace(Visitor* visitor) const {

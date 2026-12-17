@@ -127,6 +127,13 @@ class EchoAIManagerImpl : public blink::mojom::AIManager {
             typename EchoAIClient>
   void ReturnAIClientCreationResult(mojo::Remote<AIClientRemote> client_remote);
 
+  template <typename AIClientRemote,
+            typename AIPendingRemote,
+            typename EchoAIClient>
+  void ReturnAIWritingAssistanceClientCreationResult(
+      mojo::Remote<AIClientRemote> client_remote,
+      uint32_t context_usage);
+
   void ReturnAIDecisionModelCreationResult(
       mojo::Remote<blink::mojom::AIManagerCreateDecisionModelClient>
           client_remote,

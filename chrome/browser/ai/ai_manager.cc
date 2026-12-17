@@ -1922,7 +1922,8 @@ void AIManager::OnSessionCreated(
       std::make_unique<ContextBoundObjectType>(
           context_bound_object_set_, std::move(session), std::move(options),
           pending_remote.InitWithNewPipeAndPassReceiver()));
-  client_remote->OnResult(std::move(pending_remote), context_window);
+  client_remote->OnResult(std::move(pending_remote), context_window,
+                          /*context_usage=*/0);
 }
 
 template <typename ContextBoundObjectType,
@@ -1968,7 +1969,7 @@ void AIManager::OnGotInitialInputSizeInTokens(
               ContextBoundObjectType, ContextBoundObjectReceiverInterface,
               ClientRemoteInterface, CreateOptionsPtrType>,
           weak_factory_.GetWeakPtr(), std::move(options),
-          std::move(client_remote), prefilling_session));
+          std::move(client_remote), prefilling_session, *initial_input_size));
 }
 
 template <typename ContextBoundObjectType,
@@ -1979,6 +1980,7 @@ void AIManager::OnInitialInputSet(
     CreateOptionsPtrType options,
     mojo::Remote<ClientRemoteInterface> client_remote,
     base::WeakPtr<PrefillingSession> prefilling_session,
+    uint32_t context_usage,
     base::expected<size_t, optimization_guide::OnDeviceError> result) {
   if (!prefilling_session) {
     return;
@@ -1999,7 +2001,8 @@ void AIManager::OnInitialInputSet(
       std::make_unique<ContextBoundObjectType>(
           context_bound_object_set_, std::move(session), std::move(options),
           pending_remote.InitWithNewPipeAndPassReceiver()));
-  client_remote->OnResult(std::move(pending_remote), context_window);
+  client_remote->OnResult(std::move(pending_remote), context_window,
+                          context_usage);
 }
 
 void AIManager::OnModelSessionCreated(

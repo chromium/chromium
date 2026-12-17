@@ -25,7 +25,7 @@ void EchoAIWriter::Write(
 void EchoAIWriter::MeasureUsage(const std::string& input,
                                 const std::string& context,
                                 MeasureUsageCallback callback) {
-  std::move(callback).Run(input.size() + context.size());
+  std::move(callback).Run(context_usage_ + input.size() + context.size());
 }
 
 }  // namespace content

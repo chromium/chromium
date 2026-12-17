@@ -75,8 +75,10 @@ class TestCreateProofreaderClient
   }
 
   void OnResult(mojo::PendingRemote<::blink::mojom::AIProofreader> proofreader,
-                uint64_t context_window) override {
+                uint64_t context_window,
+                uint64_t context_usage) override {
     context_window_ = context_window;
+    context_usage_ = context_usage;
     result_.SetValue(std::move(proofreader));
   }
 
@@ -87,10 +89,12 @@ class TestCreateProofreaderClient
 
   TestFuture<CreateProofreaderResult>& result() { return result_; }
   uint64_t context_window() const { return context_window_; }
+  uint64_t context_usage() const { return context_usage_; }
 
  private:
   TestFuture<CreateProofreaderResult> result_;
   uint64_t context_window_ = 0;
+  uint64_t context_usage_ = 0;
   mojo::Receiver<blink::mojom::AIManagerCreateProofreaderClient> receiver_{
       this};
 };
@@ -247,6 +251,7 @@ TEST_F(AIProofreaderTest, ContextWindowUsesContextLimit) {
   CreateProofreaderResult result = client.result().Take();
   ASSERT_TRUE(result.has_value());
   EXPECT_EQ(client.context_window(), blink::mojom::kTinyModelMaxInputTokenSize);
+  EXPECT_EQ(client.context_usage(), 0u);
 }
 
 TEST_F(AIProofreaderTest, CustomInputContextLimit) {

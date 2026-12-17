@@ -529,8 +529,21 @@ void EchoAIManagerImpl::CreateWritingAssistanceClient(
     return;
   }
 
-  CreateClient<AIClientRemote, AIPendingRemote, EchoAIClient>(
-      std::move(client_remote));
+  const size_t context_usage =
+      options && options->shared_context ? options->shared_context->size() : 0;
+  if (context_usage > kMaxContextSizeInTokens) {
+    client_remote->OnError(
+        blink::mojom::AIManagerCreateClientError::kInitialInputTooLarge,
+        blink::mojom::QuotaErrorInfo::New(context_usage,
+                                          kMaxContextSizeInTokens));
+    return;
+  }
+
+  RunAfterMockDownload(base::BindOnce(
+      &EchoAIManagerImpl::ReturnAIWritingAssistanceClientCreationResult<
+          AIClientRemote, AIPendingRemote, EchoAIClient>,
+      weak_ptr_factory_.GetWeakPtr(), std::move(client_remote),
+      static_cast<uint32_t>(context_usage)));
 }
 
 template <typename AIClientRemote,
@@ -547,8 +560,22 @@ void EchoAIManagerImpl::ReturnAIClientCreationResult(
         std::move(pending_remote),
         blink::mojom::AISemanticEmbedderInfo::New(kMaxContextSizeInTokens));
   } else {
-    client_remote->OnResult(std::move(pending_remote), kMaxContextSizeInTokens);
+    client_remote->OnResult(std::move(pending_remote), kMaxContextSizeInTokens,
+                            /*context_usage=*/0);
   }
+}
+
+template <typename AIClientRemote,
+          typename AIPendingRemote,
+          typename EchoAIClient>
+void EchoAIManagerImpl::ReturnAIWritingAssistanceClientCreationResult(
+    mojo::Remote<AIClientRemote> client_remote,
+    uint32_t context_usage) {
+  mojo::PendingRemote<AIPendingRemote> pending_remote;
+  mojo::MakeSelfOwnedReceiver(std::make_unique<EchoAIClient>(context_usage),
+                              pending_remote.InitWithNewPipeAndPassReceiver());
+  client_remote->OnResult(std::move(pending_remote), kMaxContextSizeInTokens,
+                          context_usage);
 }
 
 void EchoAIManagerImpl::ReturnAILanguageModelCreationResult(

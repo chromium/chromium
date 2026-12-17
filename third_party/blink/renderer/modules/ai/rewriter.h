@@ -31,7 +31,8 @@ class Rewriter final : public ScriptWrappable,
            scoped_refptr<base::SequencedTaskRunner> task_runner,
            mojo::PendingRemote<mojom::blink::AIRewriter> pending_remote,
            RewriterCreateOptions* options,
-           uint64_t context_window);
+           uint64_t context_window,
+           uint64_t context_usage);
   void Trace(Visitor* visitor) const override;
 
   // AIWritingAssistanceBase:

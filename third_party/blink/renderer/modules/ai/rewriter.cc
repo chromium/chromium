@@ -153,7 +153,8 @@ Rewriter::Rewriter(ScriptState* script_state,
                    scoped_refptr<base::SequencedTaskRunner> task_runner,
                    mojo::PendingRemote<mojom::blink::AIRewriter> pending_remote,
                    RewriterCreateOptions* options,
-                   uint64_t context_window)
+                   uint64_t context_window,
+                   uint64_t context_usage)
     : AIWritingAssistanceBase<Rewriter,
                               mojom::blink::AIRewriter,
                               mojom::blink::AIManagerCreateRewriterClient,
@@ -165,6 +166,7 @@ Rewriter::Rewriter(ScriptState* script_state,
           std::move(pending_remote),
           std::move(options),
           context_window,
+          context_usage,
           /*echo_whitespace_input=*/true) {}
 
 void Rewriter::Trace(Visitor* visitor) const {

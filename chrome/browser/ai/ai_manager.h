@@ -316,6 +316,7 @@ class AIManager : public base::SupportsUserData::Data,
       CreateOptionsPtrType options,
       mojo::Remote<ClientRemoteInterface> client_remote,
       base::WeakPtr<PrefillingSession> prefilling_session,
+      uint32_t context_usage,
       base::expected<size_t, optimization_guide::OnDeviceError> result);
 
   // May show user education UI when an on-device model session is created.

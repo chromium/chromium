@@ -76,7 +76,8 @@ class AIWritingAssistanceCreateClient
 
   // AIMojoCreateClient:
   void OnResult(mojo::PendingRemote<AIMojoClient> pending_remote,
-                uint64_t context_window) override {
+                uint64_t context_window,
+                uint64_t context_usage) override {
     // Call `Cleanup` when this function returns.
     RunOnDestruction run_on_destruction(BindOnce(
         &AIWritingAssistanceCreateClient::Cleanup, WrapWeakPersistent(this)));
@@ -92,7 +93,7 @@ class AIWritingAssistanceCreateClient
       CHECK_DEREF(this->GetCreateRecorder()).RecordSuccess();
       this->GetResolver()->Resolve(MakeGarbageCollected<V8SessionObjectType>(
           this->GetScriptState(), task_runner_, std::move(pending_remote),
-          options_, context_window));
+          options_, context_window, context_usage));
     } else {
       CHECK_DEREF(this->GetCreateRecorder())
           .RecordFailure(AISessionCreateResult::kUnableToCreateSession);

@@ -179,6 +179,8 @@ void AITestUtils::AITestBase::SetSolutionConfig(
   auto asset = std::make_unique<optimization_guide::FakeAndroidManifestAsset>();
   asset->AddSolutionConfig(use_case, std::move(solution_config));
   fake_broker_->UpdateManifest(std::move(asset));
+  ai_manager_ =
+      std::make_unique<AIManager>(main_rfh()->GetBrowserContext(), main_rfh());
 }
 #else
 void AITestUtils::AITestBase::SetupBroker() {
