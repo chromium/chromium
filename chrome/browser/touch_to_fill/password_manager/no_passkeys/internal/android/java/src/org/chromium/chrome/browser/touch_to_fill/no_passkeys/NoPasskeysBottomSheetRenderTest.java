@@ -35,7 +35,6 @@ import org.chromium.base.test.params.ParameterizedRunner;
 import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CommandLineFlags;
-import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
@@ -195,7 +194,6 @@ public class NoPasskeysBottomSheetRenderTest {
     @Test
     @MediumTest
     @Feature({"RenderTest"})
-    @DisabledTest(message = "https://crbug.com/597564017")
     public void testRendersAdaptiveUiDialog() throws IOException {
         DeviceInfo.setIsDesktopForTesting(true);
         NoPasskeysBottomSheetCoordinator coordinator =
@@ -214,7 +212,12 @@ public class NoPasskeysBottomSheetRenderTest {
         assertNotNull(dialog.getWindow());
         View dialogView = dialog.getWindow().getDecorView();
         if (mUseRtlLayout) {
-            runOnUiThreadBlocking(() -> dialogView.setLayoutDirection(View.LAYOUT_DIRECTION_RTL));
+            // The window's first traversal resets the decor view's layout direction, so set it on
+            // the content view to keep the RTL render deterministic.
+            runOnUiThreadBlocking(
+                    () ->
+                            dialog.findViewById(android.R.id.content)
+                                    .setLayoutDirection(View.LAYOUT_DIRECTION_RTL));
         }
         mRenderTestRule.render(dialogView, "touch_to_fill_no_passkeys_adaptive_dialog");
     }
