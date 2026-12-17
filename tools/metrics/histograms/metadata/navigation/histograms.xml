@@ -3970,8 +3970,6 @@ chromium-metrics-reviews@google.com.
   <token key="PrerenderSource">
     <variant name="" summary="All prerenders."/>
     <variant name="gws_" summary="GWS triggered prerender."/>
-    <variant name="navigationpredictor_"
-        summary="Triggered by the NavigationPredictor."/>
     <variant name="none_"
         summary="No origin; in the case of prefetch TTFCP this is when no
                  prefetch was involved."/>

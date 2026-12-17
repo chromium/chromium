@@ -561,7 +561,7 @@ NoStatePrefetchManager::StartPrefetchingWithPreconnectFallback(
   }
 
   // Check if enough time has passed since the last prefetch.
-  if (!DoesRateLimitAllowPrefetch(origin)) {
+  if (!DoesRateLimitAllowPrefetch()) {
     // Cancel the prefetch. We could add it to the pending prefetch list but
     // this doesn't make sense as the next prefetch request will be triggered
     // by a navigation and is unlikely to be the same site.
@@ -830,13 +830,9 @@ NoStatePrefetchManager::FindIteratorForNoStatePrefetchContents(
   return active_prefetches_.end();
 }
 
-bool NoStatePrefetchManager::DoesRateLimitAllowPrefetch(Origin origin) const {
+bool NoStatePrefetchManager::DoesRateLimitAllowPrefetch() const {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
 
-  // Allow navigation predictor to manage its own rate limit.
-  if (origin == ORIGIN_NAVIGATION_PREDICTOR) {
-    return true;
-  }
   base::TimeDelta elapsed_time =
       GetCurrentTimeTicks() - last_prefetch_start_time_;
   if (!config_.rate_limit_enabled) {

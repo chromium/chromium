@@ -387,7 +387,7 @@ class NoStatePrefetchManager : public content::RenderProcessHostObserver,
   NoStatePrefetchDataVector::iterator FindIteratorForNoStatePrefetchContents(
       NoStatePrefetchContents* no_state_prefetch_contents);
 
-  bool DoesRateLimitAllowPrefetch(Origin origin) const;
+  bool DoesRateLimitAllowPrefetch() const;
 
   // Deletes old WebContents that have been replaced by prerendered ones.  This
   // is needed because they're replaced in a callback from the old WebContents,

@@ -29,7 +29,7 @@ constexpr auto kOriginNames = std::to_array<const char*>({
     "[Deprecated] Link Rel Next",
     "[Deprecated] External Request Forced Cellular",
     "[Deprecated] Offline",
-    "Navigation Predictor",
+    "[Deprecated] Navigation Predictor",
     "[Deprecated] Isolated Prerender",
     "Speculation Rules Same Origin Prerender",
     "Max",

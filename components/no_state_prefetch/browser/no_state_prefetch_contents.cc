@@ -178,10 +178,6 @@ NoStatePrefetchContents::NoStatePrefetchContents(
       process_pid_(base::kNullProcessId),
       origin_(origin) {
   switch (origin) {
-    case ORIGIN_NAVIGATION_PREDICTOR:
-      DCHECK(!initiator_origin_.has_value());
-      break;
-
     case ORIGIN_LINK_REL_PRERENDER_SAMEDOMAIN:
     case ORIGIN_LINK_REL_PRERENDER_CROSSDOMAIN:
     case ORIGIN_LINK_REL_NEXT:
@@ -307,10 +303,6 @@ void NoStatePrefetchContents::StartPrerendering(
   load_url_params.initiator_navigation_state =
       std::move(initiator_navigation_state);
   load_url_params.transition_type = ui::PAGE_TRANSITION_LINK;
-  if (origin_ == ORIGIN_NAVIGATION_PREDICTOR) {
-    load_url_params.transition_type =
-        ui::PageTransitionFromInt(ui::PAGE_TRANSITION_GENERATED);
-  }
   no_state_prefetch_contents_->GetController().LoadURLWithParams(
       load_url_params);
 }
