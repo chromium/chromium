@@ -578,7 +578,7 @@ void GlicActorClientSession::ResumeActorTask(
   }
   instance_metrics().OnResumeActorTask();
   actor::ActorTask* task = actor_keyed_service().GetTask(actor_task_id);
-  if (!task || !task->IsUnderUserControl()) {
+  if (!task || !task->IsPaused()) {
     std::string error_message = task ? "Task is not paused" : "No such task";
     actor_keyed_service().GetJournal().Log(GURL::EmptyGURL(), actor_task_id,
                                            "Failed to resume task",

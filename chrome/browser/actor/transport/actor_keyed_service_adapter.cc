@@ -611,13 +611,14 @@ void ActorKeyedServiceAdapter::ResumeTask(
     TaskId task_id,
     const proto::ResumeTaskRequest& request,
     ResumeTaskCallback callback) {
+  // The actuation transport reuses `PauseTask`/`ResumeTask` for both full
+  // pauses (`Pause()`/`Resume()`) and confirmation waits
+  // (`Interrupt()`/`Uninterrupt()`, server wiring tracked in
+  // crbug.com/596037710). Only uninterrupt confirmation waits; tool-initiated
+  // waits (such as login reauthentication, including those with
+  // `retain_user_control = true`) keep failing on a stray `ResumeTask()`.
   ActorTask* task = actor_service_->GetTask(task_id);
-  const bool is_paused =
-      task && (task->GetState() == ActorTask::State::kPausedByActor ||
-               task->GetState() == ActorTask::State::kPausedByUser);
-  // Only uninterrupt confirmation waits; tool-initiated waits (such as login
-  // reauthentication, including those with `retain_user_control = true`) keep
-  // failing on a stray `ResumeTask()`.
+  const bool is_paused = task && task->IsPaused();
   const bool is_waiting_for_confirmation =
       task && task->GetState() == ActorTask::State::kWaitingOnUser &&
       task->GetInterruptReason() ==
@@ -632,7 +633,8 @@ void ActorKeyedServiceAdapter::ResumeTask(
   base::WeakPtr<ActorKeyedServiceAdapter> weak_this =
       weak_ptr_factory_.GetWeakPtr();
   // Clear before resuming: state-change observers run synchronously inside
-  // `Uninterrupt()`/`Resume()` and may stop or destroy `task` or `this`.
+  // `Uninterrupt()`/`Resume()` and may stop or destroy `task` or tear down
+  // this adapter.
   task->GetExecutionEngine().set_user_take_over_result(std::nullopt);
   if (is_waiting_for_confirmation) {
     task->Uninterrupt(std::nullopt);
@@ -944,9 +946,7 @@ void ActorKeyedServiceAdapter::OnTaskStateChanged(ActorTask& task) {
   const TaskId task_id = task.id();
   const bool is_completed = task.IsCompleted();
   const bool can_keep_pause_screenshot = CanKeepPauseYieldScreenshot(task);
-  const bool should_invalidate_pending_yield =
-      is_completed || task.GetState() == ActorTask::State::kPausedByActor ||
-      task.GetState() == ActorTask::State::kPausedByUser;
+  const bool should_invalidate_pending_yield = is_completed || task.IsPaused();
 
   if (is_completed) {
     yield_screenshot_enabled_tasks_.erase(task_id);

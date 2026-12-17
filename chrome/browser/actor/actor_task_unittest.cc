@@ -241,10 +241,13 @@ class ActorTaskTest : public testing::Test {
                                  interrupted_needs_user_control);
     EXPECT_EQ(task_->IsUnderActorControl(), is_actor_controlled);
 
-    bool is_user_controlled = state == ActorTask::State::kPausedByActor ||
-                              state == ActorTask::State::kPausedByUser ||
-                              (state == ActorTask::State::kWaitingOnUser &&
-                               interrupted_needs_user_control);
+    bool is_paused = state == ActorTask::State::kPausedByActor ||
+                     state == ActorTask::State::kPausedByUser;
+    EXPECT_EQ(task_->IsPaused(), is_paused);
+
+    bool is_user_controlled =
+        is_paused || (state == ActorTask::State::kWaitingOnUser &&
+                      interrupted_needs_user_control);
     EXPECT_EQ(task_->IsUnderUserControl(), is_user_controlled);
   }
 
@@ -1244,6 +1247,26 @@ TEST_F(ActorTaskTest, ResumeEdgeCases) {
   ExpectState(ActorTask::State::kCreated);
   task_->Resume();
   ExpectState(ActorTask::State::kCreated);
+}
+
+TEST_F(ActorTaskTest, ResumeDoesNotExitUserControlledInterrupt) {
+  task_->SetState(ActorTask::State::kReflecting);
+  // Interrupt-with-user-control emits `kPausedByActor` to `UiEventDispatcher`.
+  ExpectStateChangeNotification(ActorTask::State::kPausedByActor);
+  task_->Interrupt(/*retain_user_control=*/true,
+                   ActorTask::InterruptReason::kWaitingUserTakeOver);
+  ExpectState(ActorTask::State::kWaitingOnUser,
+              /*interrupted_needs_user_control=*/true);
+  EXPECT_FALSE(task_->IsPaused());
+  EXPECT_TRUE(task_->IsUnderUserControl());
+
+  // `Resume()` only exits paused states; interrupts must exit via
+  // `Uninterrupt()`.
+  task_->Resume();
+  ExpectState(ActorTask::State::kWaitingOnUser,
+              /*interrupted_needs_user_control=*/true);
+  EXPECT_EQ(task_->GetInterruptReason(),
+            ActorTask::InterruptReason::kWaitingUserTakeOver);
 }
 
 TEST_F(ActorTaskTest, InterruptEdgeCases) {

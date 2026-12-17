@@ -5,6 +5,7 @@
 #include "chrome/browser/actor/ui/actor_ui_tab_controller.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -17,6 +18,7 @@
 #include "chrome/browser/actor/actor_keyed_service_factory.h"
 #include "chrome/browser/actor/actor_keyed_service_fake.h"
 #include "chrome/browser/actor/actor_surface_registry.h"
+#include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_task_options.h"
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/ui/actor_border_view_controller.h"
@@ -377,6 +379,33 @@ TEST_F(ActorUiTabControllerTest, SetActorTaskStateResume_SetsStateCorrectly) {
   tab_controller()->SetActorTaskResume();
   EXPECT_EQ(actor_keyed_service()->GetTask(task_id())->GetState(),
             ActorTask::State::kReflecting);
+}
+
+TEST_F(ActorUiTabControllerTest,
+       SetActorTaskStateResume_UninterruptsUserControlledInterrupt) {
+  ActorTask* task = actor_keyed_service()->GetTask(task_id());
+  task->SetState(ActorTask::State::kReflecting);
+  task->Interrupt(/*retain_user_control=*/true,
+                  ActorTask::InterruptReason::kWaitingUserTakeOver);
+  ASSERT_EQ(task->GetState(), ActorTask::State::kWaitingOnUser);
+
+  tab_controller()->SetActorTaskResume();
+  EXPECT_EQ(task->GetState(), ActorTask::State::kReflecting);
+  EXPECT_EQ(task->GetInterruptReason(), std::nullopt);
+}
+
+TEST_F(ActorUiTabControllerTest,
+       SetActorTaskStateResume_DoesNotUninterruptActorControlledInterrupt) {
+  ActorTask* task = actor_keyed_service()->GetTask(task_id());
+  task->SetState(ActorTask::State::kReflecting);
+  task->Interrupt(/*retain_user_control=*/false,
+                  ActorTask::InterruptReason::kWaitingUserConfirmation);
+  ASSERT_EQ(task->GetState(), ActorTask::State::kWaitingOnUser);
+
+  tab_controller()->SetActorTaskResume();
+  EXPECT_EQ(task->GetState(), ActorTask::State::kWaitingOnUser);
+  EXPECT_EQ(task->GetInterruptReason(),
+            ActorTask::InterruptReason::kWaitingUserConfirmation);
 }
 
 TEST_F(ActorUiTabControllerTest,

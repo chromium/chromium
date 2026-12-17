@@ -4,6 +4,8 @@
 
 #include "chrome/browser/actor/android/ui/actor_ui_tab_controller_android.h"
 
+#include <optional>
+
 #include "base/android/callback_android.h"
 #include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
@@ -95,7 +97,12 @@ void ActorUiTabControllerAndroid::SetActorTaskPaused() {
 void ActorUiTabControllerAndroid::SetActorTaskResume() {
   if (auto* task = actor_keyed_service_->GetTaskFromActorSurface(
           ActorSurfaceHandle::From(tab_->GetHandle()))) {
-    task->Resume();
+    if (task->GetState() == ActorTask::State::kWaitingOnUser &&
+        task->IsUnderUserControl()) {
+      task->Uninterrupt(std::nullopt);
+    } else {
+      task->Resume();
+    }
   }
 }
 

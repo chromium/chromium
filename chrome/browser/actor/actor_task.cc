@@ -452,8 +452,8 @@ void ActorTask::SetState(State new_state) {
   // stopped_reason_ before they're cleared.
   if (!stopped_reason_) {
     ActorTask::State ui_task_state = new_state;
-    // TODO(crbug.com/484367299): Implement a proper actor task state for
-    // interrupt-with-user-control.
+    // TODO(crbug.com/596037578): Replace `interrupted_task_needs_user_control_`
+    // with a dedicated actor task state for interrupt-with-user-control.
     if (new_state == kWaitingOnUser && interrupted_task_needs_user_control_) {
       ui_task_state = kPausedByActor;
     }
@@ -687,8 +687,8 @@ void ActorTask::Pause(bool from_actor) {
 }
 
 void ActorTask::Resume() {
-  // Only resume from a paused state.
-  if (!IsUnderUserControl()) {
+  // Only resume from a paused state; interrupts must exit via `Uninterrupt()`.
+  if (!IsPaused()) {
     return;
   }
 
@@ -734,8 +734,8 @@ void ActorTask::Interrupt(bool retain_user_control,
   if (!IsStateActorControlledAndNotWaiting(GetState())) {
     return;
   }
-  // TODO(crbug.com/484367299): Implement a proper actor task state for
-  // interrupt-with-user-control.
+  // TODO(crbug.com/596037578): Replace `interrupted_task_needs_user_control_`
+  // with a dedicated actor task state for interrupt-with-user-control.
   interrupted_task_needs_user_control_ = retain_user_control;
   execution_engine_->PauseOngoingAct();
   interrupt_reason_ = interrupt_reason;
@@ -835,10 +835,13 @@ void ActorTask::OnUserNavigatedAwayFromSurface(
   RemoveActorSurface(actor_surface_handle);
 }
 
-bool ActorTask::IsUnderUserControl() const {
+bool ActorTask::IsPaused() const {
   return GetState() == State::kPausedByActor ||
-         GetState() == State::kPausedByUser ||
-         interrupted_task_needs_user_control_;
+         GetState() == State::kPausedByUser;
+}
+
+bool ActorTask::IsUnderUserControl() const {
+  return IsPaused() || interrupted_task_needs_user_control_;
 }
 
 bool ActorTask::IsUnderActorControl() const {

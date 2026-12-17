@@ -263,8 +263,10 @@ class ActorTask : public base::SupportsUserData {
   // in-progress action.
   void Pause(bool from_actor);
 
-  // Resume() puts the task back into an actor-controlled state. The caller is
-  // responsible for updating the actor with the latest state of the browser.
+  // Resume() exits `State::kPausedByUser` or `State::kPausedByActor` back into
+  // `State::kReflecting`. Does nothing for `State::kWaitingOnUser` (use
+  // `Uninterrupt()` for interrupts). The caller is responsible for updating the
+  // actor with the latest state of the browser.
   void Resume();
 
   // Pauses the task as the user if the actor controls it and records that the
@@ -281,8 +283,8 @@ class ActorTask : public base::SupportsUserData {
   // Indicate the task is blocked waiting for user input. The task remains in an
   // actor-controlled state. User interaction is prevented unless
   // retain_user_control is set to `true`.
-  // TODO(crbug.com/484367299): Implement a proper actor task state for
-  // interrupt-with-user-control.
+  // TODO(crbug.com/596037578): Replace `interrupted_task_needs_user_control_`
+  // with a dedicated actor task state for interrupt-with-user-control.
   void Interrupt(
       bool retain_user_control = false,
       InterruptReason interrupt_reason = InterruptReason::kUnknownReason);
@@ -305,9 +307,15 @@ class ActorTask : public base::SupportsUserData {
   // task without stopping the task.
   void OnUserNavigatedAwayFromSurface(ActorSurfaceHandle actor_surface_handle);
 
+  // Returns true if the task is paused (`kPausedByActor` or `kPausedByUser`).
+  // Unlike `IsUnderUserControl()`, this is false for `kWaitingOnUser` even when
+  // `retain_user_control` was passed to `Interrupt()`.
+  bool IsPaused() const;
+
   // Returns true if the task hasn't completed and is under control of the user.
   // That is, the actor cannot send actions and the user is able to interact
-  // with the task's tabs. i.e. the task is "paused".
+  // with the task's tabs (either paused via `Pause()` or interrupted with
+  // `retain_user_control = true`).
   bool IsUnderUserControl() const;
 
   // Returns true if the task hasn't completed and is under control of the

@@ -4,6 +4,8 @@
 
 #include "chrome/browser/actor/ui/actor_ui_tab_controller.h"
 
+#include <optional>
+
 #include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/functional/concurrent_closures.h"
@@ -261,7 +263,12 @@ void ActorUiTabController::SetActorTaskPaused() {
 void ActorUiTabController::SetActorTaskResume() {
   if (auto* task = actor_keyed_service_->GetTaskFromActorSurface(
           ActorSurfaceHandle::From(tab_->GetHandle()))) {
-    task->Resume();
+    if (task->GetState() == ActorTask::State::kWaitingOnUser &&
+        task->IsUnderUserControl()) {
+      task->Uninterrupt(std::nullopt);
+    } else {
+      task->Resume();
+    }
   } else {
     VLOG(1) << "There is no active task acting on this tab.";
   }
