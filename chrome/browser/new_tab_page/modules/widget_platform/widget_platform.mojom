@@ -61,7 +61,8 @@ interface PageHandlerFactory {
 interface PageHandler {
   // Initializes missing built-in presets, starts previewing `classic` if no
   // preset is active, and triggers `Page.SetWidgetPlatformState()`. On the
-  // NTP, ends the preview if the onboarding impression cap has been reached.
+  // NTP, ends the preview if the impression cap is reached, a non-`classic`
+  // preset was selected during onboarding, or one is already active.
   UpdateWidgetPlatformState();
 
   // Counts one onboarding impression; called when the onboarding banner is
@@ -76,7 +77,9 @@ interface PageHandler {
   SetWidgetPosition(string module_id, string? insert_before_module_id);
 
   // Switches the active preset (persists `active_preset_id` and `previewing`).
-  // `previewing` is true only when trying a preset from onboarding.
+  // `previewing` is true only when trying a preset from onboarding; passing
+  // `previewing` true for a non-`classic` preset ends the preview on the next
+  // NTP `UpdateWidgetPlatformState()`.
   SetActiveWidgetPreset(string preset_id, bool previewing);
 
   // Triggers `Page.SetWidgetPresetDetails()` and enables subsequent push
@@ -94,7 +97,7 @@ interface PageHandler {
 
   // Resets the given built-in preset's layout to its built-in default without
   // re-seeding legacy NTP modules. Unknown preset IDs are ignored. Preserves
-  // other presets, `active_preset_id`, and `previewing`.
+  // other presets, `active_preset_id`, and onboarding preview state.
   ResetWidgetPreset(string preset_id);
 };
 

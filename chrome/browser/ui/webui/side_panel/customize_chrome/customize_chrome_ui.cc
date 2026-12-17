@@ -576,8 +576,7 @@ void CustomizeChromeUI::CreatePageHandler(
     mojo::PendingRemote<ntp::widget_platform::mojom::Page> pending_page,
     mojo::PendingReceiver<ntp::widget_platform::mojom::PageHandler>
         pending_page_handler) {
-  // Opening Customize Chrome should not end an open NTP's final preview
-  // impression at the cap.
+  // Opening Customize Chrome should not end an open NTP's active preview.
   widget_platform_page_handler_ = std::make_unique<WidgetPlatformPageHandler>(
       std::move(pending_page_handler), std::move(pending_page),
       profile_->GetPrefs(), module_id_details_,
@@ -587,7 +586,7 @@ void CustomizeChromeUI::CreatePageHandler(
                                             profile);
           },
           base::Unretained(profile_)),
-      /*end_preview_at_impression_cap=*/false);
+      /*end_preview_on_update=*/false);
 }
 
 #if !BUILDFLAG(IS_ANDROID)

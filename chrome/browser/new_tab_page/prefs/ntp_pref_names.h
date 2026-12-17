@@ -88,7 +88,8 @@ inline constexpr char kNtpMostVisitedTileNavigationCount[] =
 
 // Tracks the user's NTP widget platform presets and active preset selection
 // as a dictionary containing the active preset id, per-preset widget layouts
-// (order, grid spans, and enabled/disabled state), and the `previewing` flag.
+// (order, grid spans, and enabled/disabled state), and the `previewing` and
+// `onboarding_preset_selected` flags.
 inline constexpr char kNtpWidgetPlatformPresets[] =
     "ntp.widget_platform_presets";
 

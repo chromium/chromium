@@ -240,6 +240,27 @@ bool IsPreviewing(const base::DictValue& root) {
   return root.FindBool(ntp::kWidgetPlatformPreviewingKey).value_or(true);
 }
 
+// Returns whether `UpdateWidgetPlatformState()` should end an active preview:
+// true once the impression cap is reached, a preset has been selected during
+// onboarding, or a non-default preset is already stored while previewing.
+bool ShouldEndPreviewOnUpdate(const base::DictValue& root,
+                              const PrefService* pref_service) {
+  if (!IsPreviewing(root)) {
+    return false;
+  }
+  if (pref_service->GetInteger(
+          ntp_prefs::kNtpWidgetOnboardingImpressionCount) >=
+      kWidgetOnboardingMaxImpressionCount) {
+    return true;
+  }
+  if (root.FindBool(ntp::kWidgetPlatformOnboardingPresetSelectedKey)
+          .value_or(false)) {
+    return true;
+  }
+  const std::optional<std::string> active_id = GetStoredActivePresetId(root);
+  return active_id.has_value() && *active_id != ntp::kClassicWidgetPresetId;
+}
+
 void SavePresetLayout(PrefService* pref_service,
                       std::string_view preset_id,
                       const std::vector<WidgetLayoutItemPtr>& items) {
@@ -352,10 +373,10 @@ WidgetPlatformPageHandler::WidgetPlatformPageHandler(
     PrefService* pref_service,
     const std::vector<ntp::ModuleIdDetail>& module_id_details,
     LegacyModuleIdsGetter legacy_module_ids_getter,
-    bool end_preview_at_impression_cap)
+    bool end_preview_on_update)
     : pref_service_(pref_service),
       legacy_module_ids_getter_(std::move(legacy_module_ids_getter)),
-      end_preview_at_impression_cap_(end_preview_at_impression_cap),
+      end_preview_on_update_(end_preview_on_update),
       page_(std::move(pending_page)),
       receiver_(this, std::move(pending_page_handler)) {
   CHECK(pref_service_);
@@ -398,11 +419,9 @@ void WidgetPlatformPageHandler::UpdateWidgetPlatformState() {
     modified = true;
   }
 
-  // The impression cap ends the preview; the previewed preset stays active.
-  if (end_preview_at_impression_cap_ && IsPreviewing(updated) &&
-      pref_service_->GetInteger(
-          ntp_prefs::kNtpWidgetOnboardingImpressionCount) >=
-          kWidgetOnboardingMaxImpressionCount) {
+  // Ending a pending preview keeps the active preset.
+  if (end_preview_on_update_ &&
+      ShouldEndPreviewOnUpdate(updated, pref_service_)) {
     updated.Set(ntp::kWidgetPlatformPreviewingKey, false);
     modified = true;
   }
@@ -514,6 +533,9 @@ void WidgetPlatformPageHandler::SetActiveWidgetPreset(
   PopulateMissingBuiltInPresets(root, pref_service_, legacy_module_ids_getter_);
   root.Set(ntp::kWidgetPlatformActivePresetIdKey, preset_id);
   root.Set(ntp::kWidgetPlatformPreviewingKey, previewing);
+  if (previewing && preset_id != ntp::kClassicWidgetPresetId) {
+    root.Set(ntp::kWidgetPlatformOnboardingPresetSelectedKey, true);
+  }
   pref_service_->SetDict(ntp_prefs::kNtpWidgetPlatformPresets, std::move(root));
 }
 

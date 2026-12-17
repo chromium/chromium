@@ -895,9 +895,9 @@ TEST_F(WidgetPlatformPageHandlerTest,
 TEST_F(WidgetPlatformPageHandlerTest, UpdateStopsPreviewingAtImpressionCap) {
   prefs_.SetInteger(ntp_prefs::kNtpWidgetOnboardingImpressionCount,
                     kExpectedImpressionCap - 1);
-  // Stored directly: `SetActiveWidgetPreset()` rejects non-built-in presets.
   base::DictValue stored =
-      MakePresetsPref("other_preset", "other_preset", base::ListValue());
+      MakePresetsPref(ntp::kClassicWidgetPresetId, ntp::kClassicWidgetPresetId,
+                      base::ListValue());
   stored.Set(ntp::kWidgetPlatformPreviewingKey, true);
   ASSERT_TRUE(CapturePush([&] {
     prefs_.SetDict(ntp_prefs::kNtpWidgetPlatformPresets, std::move(stored));
@@ -919,7 +919,7 @@ TEST_F(WidgetPlatformPageHandlerTest, UpdateStopsPreviewingAtImpressionCap) {
   // The next update ends the preview but keeps the previewed preset active.
   state = CaptureUpdateState();
   ASSERT_TRUE(state);
-  EXPECT_EQ(state->active_preset_id, "other_preset");
+  EXPECT_EQ(state->active_preset_id, ntp::kClassicWidgetPresetId);
   EXPECT_FALSE(state->previewing);
   EXPECT_EQ(presets_pref().FindBool(ntp::kWidgetPlatformPreviewingKey), false);
   EXPECT_EQ(impression_count(), kExpectedImpressionCap);
@@ -952,7 +952,7 @@ TEST_F(WidgetPlatformPageHandlerTest,
   WidgetPlatformPageHandler secondary_handler(
       secondary_remote.BindNewPipeAndPassReceiver(),
       secondary_page.BindAndGetRemote(), &prefs_, module_id_details_,
-      MakeLegacyModuleIdsGetter(), /*end_preview_at_impression_cap=*/false);
+      MakeLegacyModuleIdsGetter(), /*end_preview_on_update=*/false);
 
   EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_)).Times(0);
   WidgetPlatformStatePtr secondary_state = CapturePush(
@@ -962,6 +962,91 @@ TEST_F(WidgetPlatformPageHandlerTest,
   EXPECT_EQ(secondary_state->active_preset_id, ntp::kClassicWidgetPresetId);
   EXPECT_TRUE(secondary_state->previewing);
   EXPECT_EQ(presets_pref().FindBool(ntp::kWidgetPlatformPreviewingKey), true);
+}
+
+TEST_F(WidgetPlatformPageHandlerTest,
+       UpdateEndsPreviewAfterSelectingPresetInOnboarding) {
+  ASSERT_TRUE(CaptureUpdateState());
+
+  // Selecting a preset from onboarding keeps the preview open on the current
+  // page so the user can keep or undo it.
+  WidgetPlatformStatePtr state = CapturePush([&] {
+    handler_->SetActiveWidgetPreset(ntp::kProductivityWidgetPresetId, true);
+  });
+  ASSERT_TRUE(state);
+  EXPECT_EQ(state->active_preset_id, ntp::kProductivityWidgetPresetId);
+  EXPECT_TRUE(state->previewing);
+  EXPECT_EQ(
+      presets_pref().FindBool(ntp::kWidgetPlatformOnboardingPresetSelectedKey),
+      true);
+
+  // The next NTP update ends the preview while keeping the selected preset.
+  state = CaptureUpdateState();
+  ASSERT_TRUE(state);
+  EXPECT_EQ(state->active_preset_id, ntp::kProductivityWidgetPresetId);
+  EXPECT_FALSE(state->previewing);
+  EXPECT_EQ(presets_pref().FindBool(ntp::kWidgetPlatformPreviewingKey), false);
+}
+
+TEST_F(WidgetPlatformPageHandlerTest,
+       UpdateEndsPreviewAfterSwitchingBackToClassicInOnboarding) {
+  ASSERT_TRUE(CaptureUpdateState());
+
+  ASSERT_TRUE(CapturePush([&] {
+    handler_->SetActiveWidgetPreset(ntp::kProductivityWidgetPresetId, true);
+  }));
+  WidgetPlatformStatePtr state = CapturePush([&] {
+    handler_->SetActiveWidgetPreset(ntp::kClassicWidgetPresetId, true);
+  });
+  ASSERT_TRUE(state);
+  EXPECT_EQ(state->active_preset_id, ntp::kClassicWidgetPresetId);
+  EXPECT_TRUE(state->previewing);
+
+  // Switching back to Classic still completes onboarding on the next NTP load.
+  state = CaptureUpdateState();
+  ASSERT_TRUE(state);
+  EXPECT_EQ(state->active_preset_id, ntp::kClassicWidgetPresetId);
+  EXPECT_FALSE(state->previewing);
+  EXPECT_EQ(presets_pref().FindBool(ntp::kWidgetPlatformPreviewingKey), false);
+}
+
+TEST_F(WidgetPlatformPageHandlerTest,
+       UpdateEndsPreviewForStoredNonClassicPresetInPreview) {
+  base::DictValue stored =
+      MakePresetsPref(ntp::kProductivityWidgetPresetId,
+                      ntp::kProductivityWidgetPresetId, base::ListValue());
+  stored.Set(ntp::kWidgetPlatformPreviewingKey, true);
+  ASSERT_TRUE(CapturePush([&] {
+    prefs_.SetDict(ntp_prefs::kNtpWidgetPlatformPresets, std::move(stored));
+  }));
+
+  WidgetPlatformStatePtr state = CaptureUpdateState();
+  ASSERT_TRUE(state);
+  EXPECT_EQ(state->active_preset_id, ntp::kProductivityWidgetPresetId);
+  EXPECT_FALSE(state->previewing);
+  EXPECT_EQ(presets_pref().FindBool(ntp::kWidgetPlatformPreviewingKey), false);
+}
+
+TEST_F(WidgetPlatformPageHandlerTest,
+       UndoDismissOnClassicKeepsPreviewingAcrossUpdates) {
+  ASSERT_TRUE(CaptureUpdateState());
+
+  // Dismissing onboarding on Classic and undoing does not count as selecting a
+  // preset.
+  ASSERT_TRUE(CapturePush([&] {
+    handler_->SetActiveWidgetPreset(ntp::kClassicWidgetPresetId, false);
+  }));
+  ASSERT_TRUE(CapturePush([&] {
+    handler_->SetActiveWidgetPreset(ntp::kClassicWidgetPresetId, true);
+  }));
+  EXPECT_EQ(
+      presets_pref().FindBool(ntp::kWidgetPlatformOnboardingPresetSelectedKey),
+      std::nullopt);
+
+  WidgetPlatformStatePtr state = CaptureUpdateState();
+  ASSERT_TRUE(state);
+  EXPECT_EQ(state->active_preset_id, ntp::kClassicWidgetPresetId);
+  EXPECT_TRUE(state->previewing);
 }
 
 TEST_F(WidgetPlatformPageHandlerTest, SetActiveWidgetPresetTogglesPreviewing) {

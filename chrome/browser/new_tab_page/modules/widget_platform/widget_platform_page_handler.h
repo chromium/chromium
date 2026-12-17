@@ -41,6 +41,8 @@ inline constexpr uint8_t kDefaultWidgetRowSpan = 1;
 // Dictionary keys inside `ntp_prefs::kNtpWidgetPlatformPresets`.
 inline constexpr char kWidgetPlatformActivePresetIdKey[] = "active_preset_id";
 inline constexpr char kWidgetPlatformPreviewingKey[] = "previewing";
+inline constexpr char kWidgetPlatformOnboardingPresetSelectedKey[] =
+    "onboarding_preset_selected";
 inline constexpr char kWidgetPlatformPresetsKey[] = "presets";
 inline constexpr char kWidgetPresetLayoutKey[] = "layout";
 inline constexpr char kWidgetIdKey[] = "widget_id";
@@ -86,7 +88,8 @@ class WidgetPlatformPageHandler
   // eligible on the widget platform; `legacy_module_ids_getter` returns enabled
   // legacy NTP module IDs and is invoked lazily only when initializing the
   // `classic` preset for the first time. Pass false for
-  // `end_preview_at_impression_cap` to keep an active preview at the cap.
+  // `end_preview_on_update` to keep an active preview open on
+  // `UpdateWidgetPlatformState()`.
   WidgetPlatformPageHandler(
       mojo::PendingReceiver<ntp::widget_platform::mojom::PageHandler>
           pending_page_handler,
@@ -94,7 +97,7 @@ class WidgetPlatformPageHandler
       PrefService* pref_service,
       const std::vector<ntp::ModuleIdDetail>& module_id_details,
       LegacyModuleIdsGetter legacy_module_ids_getter,
-      bool end_preview_at_impression_cap = true);
+      bool end_preview_on_update = true);
 
   WidgetPlatformPageHandler(const WidgetPlatformPageHandler&) = delete;
   WidgetPlatformPageHandler& operator=(const WidgetPlatformPageHandler&) =
@@ -133,7 +136,7 @@ class WidgetPlatformPageHandler
   raw_ptr<PrefService> const pref_service_;
   base::flat_map<std::string, int> eligible_module_name_ids_;
   LegacyModuleIdsGetter legacy_module_ids_getter_;
-  const bool end_preview_at_impression_cap_;
+  const bool end_preview_on_update_;
   // Last details pushed to `page_`; `std::nullopt` until
   // `UpdatePresetDetails()` is called, gating and deduplicating re-pushes.
   std::optional<std::vector<ntp::widget_platform::mojom::PresetDetailsPtr>>
