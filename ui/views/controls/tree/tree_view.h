@@ -20,6 +20,7 @@
 #include "ui/views/controls/textfield/textfield_controller.h"
 #include "ui/views/controls/tree/tree_view_drawing_provider.h"
 #include "ui/views/focus/focus_manager.h"
+#include "ui/views/metadata/view_factory.h"
 #include "ui/views/view.h"
 
 namespace ui {
@@ -467,6 +468,16 @@ class VIEWS_EXPORT TreeView : public View,
       focus_manager_observation_{this};
 };
 
+BEGIN_VIEW_BUILDER(VIEWS_EXPORT, TreeView, View)
+VIEW_BUILDER_PROPERTY(ui::TreeModel*, Model)
+VIEW_BUILDER_PROPERTY(bool, Editable)
+VIEW_BUILDER_PROPERTY(bool, RootShown)
+VIEW_BUILDER_PROPERTY(TreeViewController*, Controller)
+VIEW_BUILDER_PROPERTY(std::unique_ptr<TreeViewDrawingProvider>, DrawingProvider)
+END_VIEW_BUILDER
+
 }  // namespace views
+
+DEFINE_VIEW_BUILDER(VIEWS_EXPORT, TreeView)
 
 #endif  // UI_VIEWS_CONTROLS_TREE_TREE_VIEW_H_

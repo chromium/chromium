@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/containers/flat_set.h"
 #include "base/i18n/language_tag.h"
 #include "base/i18n/rtl.h"
 #include "base/i18n/tag_converters.h"
@@ -25,6 +26,7 @@
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/events/test/event_generator.h"
 #include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/metadata/view_factory.h"
 #include "ui/views/test/ax_event_counter.h"
 #include "ui/views/test/slider_test_api.h"
 #include "ui/views/test/views_test_base.h"
@@ -570,4 +572,23 @@ INSTANTIATE_TEST_SUITE_P(All,
                          ::testing::Values(TestSliderType::kContinuousTest,
                                            TestSliderType::kDiscreteEnd2EndTest,
                                            TestSliderType::kDiscreteInnerTest));
+
+using SliderBuilderTest = ViewsTestBase;
+
+// Verifies that the properties set through Builder<Slider> are applied.
+TEST_F(SliderBuilderTest, SetsProperties) {
+  std::unique_ptr<Slider> slider =
+      Builder<Slider>()
+          .SetValue(0.5f)
+          .SetValueIndicatorRadius(6.f)
+          .SetEnableAccessibilityEvents(false)
+          .SetRenderingStyle(Slider::RenderingStyle::kMinimalStyle)
+          .Build();
+
+  EXPECT_FLOAT_EQ(0.5f, slider->GetValue());
+  EXPECT_FLOAT_EQ(6.f, slider->GetValueIndicatorRadius());
+  EXPECT_FALSE(slider->GetEnableAccessibilityEvents());
+  EXPECT_EQ(Slider::RenderingStyle::kMinimalStyle, slider->style());
+}
+
 }  // namespace views
