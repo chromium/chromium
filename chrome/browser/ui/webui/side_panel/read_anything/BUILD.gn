@@ -72,7 +72,6 @@ source_set("read_anything") {
     "//components/user_education/webui:mojo_bindings",
     "//components/web_distiller/content/browser",
     "//extensions/browser/mime_handler",
-    "//pdf:features",
     "//services/metrics/public/cpp:metrics_cpp",
     "//ui/strings",
     "//ui/webui",

@@ -1403,9 +1403,7 @@ void ReadAnythingUntrustedPageHandler::OnActiveAXTreeIDChanged() {
   // Observe the contents to get the page language once it's determined, and
   // observe its translation state so the page knows whether the content it
   // displays is translated.
-  // TODO(crbug.com/467160838): Collapse Observe() to take one WebContents.
-  translate_observer_.Observe(/*tab_contents=*/*contents,
-                              /*web_contents=*/*contents);
+  translate_observer_.Observe(*contents);
 
   // Google Docs enforces a strict TrustedHTML Content Security Policy that
   // causes Readability script injection to fail. Avoid requesting Readability

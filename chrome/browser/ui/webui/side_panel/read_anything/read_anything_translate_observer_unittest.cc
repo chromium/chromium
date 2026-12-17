@@ -129,13 +129,13 @@ TEST_F(ReadAnythingTranslateObserverTest, Observe_ReportsKnownLanguage) {
   SetSourceLanguage(*web_contents(), "fr");
 
   EXPECT_CALL(language_callback_, Run("fr"));
-  observer_.Observe(*web_contents(), *web_contents());
+  observer_.Observe(*web_contents());
 }
 
 TEST_F(ReadAnythingTranslateObserverTest,
        Observe_LanguageNotYetDetermined_DoesNotReport) {
   EXPECT_CALL(language_callback_, Run(_)).Times(0);
-  observer_.Observe(*web_contents(), *web_contents());
+  observer_.Observe(*web_contents());
 }
 
 TEST_F(ReadAnythingTranslateObserverTest,
@@ -143,20 +143,20 @@ TEST_F(ReadAnythingTranslateObserverTest,
   SetSourceLanguage(*web_contents(), "fr");
   EXPECT_CALL(language_callback_, Run("fr")).Times(2);
 
-  observer_.Observe(*web_contents(), *web_contents());
-  observer_.Observe(*web_contents(), *web_contents());
+  observer_.Observe(*web_contents());
+  observer_.Observe(*web_contents());
 }
 
 TEST_F(ReadAnythingTranslateObserverTest,
        LanguageDetermined_ReportsAdoptedLanguage) {
-  observer_.Observe(*web_contents(), *web_contents());
+  observer_.Observe(*web_contents());
 
   EXPECT_CALL(language_callback_, Run("es"));
   DetermineLanguage(*web_contents(), "es");
 }
 
 TEST_F(ReadAnythingTranslateObserverTest, Reset_StopsReportingLanguage) {
-  observer_.Observe(*web_contents(), *web_contents());
+  observer_.Observe(*web_contents());
   observer_.Reset();
 
   EXPECT_CALL(language_callback_, Run(_)).Times(0);
@@ -167,8 +167,8 @@ TEST_F(ReadAnythingTranslateObserverTest,
        Observe_NewContents_StopsObservingPreviousContents) {
   std::unique_ptr<content::WebContents> other_contents =
       CreateContentsWithTranslateClient();
-  observer_.Observe(*web_contents(), *web_contents());
-  observer_.Observe(*other_contents, *other_contents);
+  observer_.Observe(*web_contents());
+  observer_.Observe(*other_contents);
 
   EXPECT_CALL(language_callback_, Run(_)).Times(0);
   DetermineLanguage(*web_contents(), "es");
@@ -178,7 +178,7 @@ TEST_F(ReadAnythingTranslateObserverTest,
        ObservedContentsDestroyed_CanObserveOtherContents) {
   std::unique_ptr<content::WebContents> other_contents =
       CreateContentsWithTranslateClient();
-  observer_.Observe(*other_contents, *other_contents);
+  observer_.Observe(*other_contents);
   // Destroying the contents destroys its translate driver, which stops the
   // language observation. The translation state isn't observed, since
   // translate::kEnableTranslatePdf is disabled.
@@ -186,7 +186,7 @@ TEST_F(ReadAnythingTranslateObserverTest,
 
   SetSourceLanguage(*web_contents(), "pt-br");
   EXPECT_CALL(language_callback_, Run("pt-br"));
-  observer_.Observe(*web_contents(), *web_contents());
+  observer_.Observe(*web_contents());
 }
 
 TEST_F(ReadAnythingTranslateObserverTest,
@@ -194,20 +194,10 @@ TEST_F(ReadAnythingTranslateObserverTest,
   EXPECT_CALL(translation_state_callback_, Run(_)).Times(0);
   EXPECT_CALL(translation_failed_callback_, Run()).Times(0);
 
-  observer_.Observe(*web_contents(), *web_contents());
+  observer_.Observe(*web_contents());
   Translate(*web_contents());
   FinishTranslation(*web_contents(),
                     translate::TranslateErrors::TRANSLATION_ERROR);
-}
-
-TEST_F(ReadAnythingTranslateObserverTest,
-       Observe_DisplayedContentsDiffersFromTab_ObservesTabLanguage) {
-  std::unique_ptr<content::WebContents> contents_without_client =
-      CreateTestWebContents();
-  SetSourceLanguage(*web_contents(), "fr");
-
-  EXPECT_CALL(language_callback_, Run("fr"));
-  observer_.Observe(*web_contents(), *contents_without_client);
 }
 
 class ReadAnythingTranslateObserverTranslationStateTest
@@ -219,7 +209,7 @@ class ReadAnythingTranslateObserverTranslationStateTest
 TEST_F(ReadAnythingTranslateObserverTranslationStateTest,
        Observe_ReportsNotTranslated) {
   EXPECT_CALL(translation_state_callback_, Run(false));
-  observer_.Observe(*web_contents(), *web_contents());
+  observer_.Observe(*web_contents());
 }
 
 TEST_F(ReadAnythingTranslateObserverTranslationStateTest,
@@ -227,20 +217,20 @@ TEST_F(ReadAnythingTranslateObserverTranslationStateTest,
   Translate(*web_contents());
 
   EXPECT_CALL(translation_state_callback_, Run(true));
-  observer_.Observe(*web_contents(), *web_contents());
+  observer_.Observe(*web_contents());
 }
 
 TEST_F(ReadAnythingTranslateObserverTranslationStateTest,
        Observe_AlreadyObserving_DoesNotReportAgain) {
   EXPECT_CALL(translation_state_callback_, Run(false)).Times(1);
 
-  observer_.Observe(*web_contents(), *web_contents());
-  observer_.Observe(*web_contents(), *web_contents());
+  observer_.Observe(*web_contents());
+  observer_.Observe(*web_contents());
 }
 
 TEST_F(ReadAnythingTranslateObserverTranslationStateTest,
        TranslationStateChanged_ReportsTranslationState) {
-  observer_.Observe(*web_contents(), *web_contents());
+  observer_.Observe(*web_contents());
 
   EXPECT_CALL(translation_state_callback_, Run(true));
   Translate(*web_contents());
@@ -252,22 +242,8 @@ TEST_F(ReadAnythingTranslateObserverTranslationStateTest,
 }
 
 TEST_F(ReadAnythingTranslateObserverTranslationStateTest,
-       Observe_DisplayedContentsDiffersFromTab_ObservesTabTranslationState) {
-  // Like the inner contents of a PDF in the GuestView PDF viewer. The
-  // translation state is observed on the tab with either PDF viewer.
-  std::unique_ptr<content::WebContents> contents_without_client =
-      CreateTestWebContents();
-  EXPECT_CALL(translation_state_callback_, Run(false));
-  observer_.Observe(*web_contents(), *contents_without_client);
-  testing::Mock::VerifyAndClearExpectations(&translation_state_callback_);
-
-  EXPECT_CALL(translation_state_callback_, Run(true));
-  Translate(*web_contents());
-}
-
-TEST_F(ReadAnythingTranslateObserverTranslationStateTest,
        Reset_StopsReportingTranslationState) {
-  observer_.Observe(*web_contents(), *web_contents());
+  observer_.Observe(*web_contents());
   observer_.Reset();
 
   EXPECT_CALL(translation_state_callback_, Run(_)).Times(0);
@@ -276,7 +252,7 @@ TEST_F(ReadAnythingTranslateObserverTranslationStateTest,
 
 TEST_F(ReadAnythingTranslateObserverTranslationStateTest,
        TranslationFailed_ReportsTranslationFailed) {
-  observer_.Observe(*web_contents(), *web_contents());
+  observer_.Observe(*web_contents());
 
   EXPECT_CALL(translation_failed_callback_, Run());
   // The page stays untranslated, so the translation state doesn't change.
@@ -287,7 +263,7 @@ TEST_F(ReadAnythingTranslateObserverTranslationStateTest,
 
 TEST_F(ReadAnythingTranslateObserverTranslationStateTest,
        TranslationSucceeded_ReportsTranslatedOnly) {
-  observer_.Observe(*web_contents(), *web_contents());
+  observer_.Observe(*web_contents());
 
   EXPECT_CALL(translation_failed_callback_, Run()).Times(0);
   // Reported both when the page becomes translated and when the translation
@@ -301,7 +277,7 @@ TEST_F(ReadAnythingTranslateObserverTranslationStateTest,
 TEST_F(ReadAnythingTranslateObserverTranslationStateTest,
        TranslationOfTranslatedPageSucceeded_ReportsTranslated) {
   Translate(*web_contents());
-  observer_.Observe(*web_contents(), *web_contents());
+  observer_.Observe(*web_contents());
 
   // E.g. a PDF translated again in reading mode. Whether the page is
   // translated doesn't change, but the translation is still reported.
@@ -312,7 +288,7 @@ TEST_F(ReadAnythingTranslateObserverTranslationStateTest,
 
 TEST_F(ReadAnythingTranslateObserverTranslationStateTest,
        Reset_StopsReportingTranslationFailed) {
-  observer_.Observe(*web_contents(), *web_contents());
+  observer_.Observe(*web_contents());
   observer_.Reset();
 
   EXPECT_CALL(translation_failed_callback_, Run()).Times(0);

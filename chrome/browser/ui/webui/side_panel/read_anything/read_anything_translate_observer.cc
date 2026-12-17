@@ -15,11 +15,6 @@
 #include "components/translate/core/common/language_detection_details.h"
 #include "components/translate/core/common/translate_errors.h"
 #include "components/translate/core/common/translate_features.h"
-#include "pdf/buildflags.h"
-
-#if BUILDFLAG(ENABLE_PDF)
-#include "pdf/pdf_features.h"
-#endif  // BUILDFLAG(ENABLE_PDF)
 
 namespace {
 
@@ -43,23 +38,10 @@ ReadAnythingTranslateObserver::ReadAnythingTranslateObserver(
 ReadAnythingTranslateObserver::~ReadAnythingTranslateObserver() = default;
 
 void ReadAnythingTranslateObserver::Observe(
-    content::WebContents& tab_contents,
-    content::WebContents& web_contents) {
+    content::WebContents& tab_contents) {
   ChromeTranslateClient& tab_translate_client =
       GetTabTranslateClient(tab_contents);
-  ChromeTranslateClient* translate_client = &tab_translate_client;
-#if BUILDFLAG(ENABLE_PDF)
-  // TODO(crbug.com/340272378): When removing this feature flag, remove this
-  // special case and observe the language on the tab's contents too.
-  if (!chrome_pdf::features::IsOopifPdfEnabled()) {
-    // In the non-OOPIF PDF viewer, `web_contents` may be the PDF's inner
-    // contents, which, unlike the tab's contents, may not have a translate
-    // client.
-    translate_client = ChromeTranslateClient::FromWebContents(&web_contents);
-  }
-#endif  // BUILDFLAG(ENABLE_PDF)
-
-  ObserveLanguage(translate_client);
+  ObserveLanguage(tab_translate_client);
   ObserveTranslationState(tab_translate_client);
 }
 
@@ -116,18 +98,11 @@ void ReadAnythingTranslateObserver::OnPageTranslated(
 }
 
 void ReadAnythingTranslateObserver::ObserveLanguage(
-    ChromeTranslateClient* translate_client) {
-  // Without a translate client there's no language to observe. Stop observing
-  // the previous contents so its language isn't reported for these contents.
-  if (!translate_client) {
-    language_observation_.Reset();
-    return;
-  }
-
+    ChromeTranslateClient& tab_translate_client) {
   // The translate client owns its driver for its whole lifetime.
-  translate::TranslateDriver* driver = translate_client->translate_driver();
+  translate::TranslateDriver* driver = tab_translate_client.translate_driver();
   const std::string& source_language =
-      translate_client->GetLanguageState().source_language();
+      tab_translate_client.GetLanguageState().source_language();
   // If these web contents are not being observed, then observe them to
   // get a callback when the language is determined. Otherwise,
   // report the language directly.

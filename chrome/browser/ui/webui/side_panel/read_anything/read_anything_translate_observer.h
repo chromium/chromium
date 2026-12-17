@@ -55,19 +55,10 @@ class ReadAnythingTranslateObserver
       const ReadAnythingTranslateObserver&) = delete;
   ~ReadAnythingTranslateObserver() override;
 
-  // Starts observing the given contents, if not already observing them, and
-  // reports their current state:
-  // - The language is observed on `web_contents`, the contents with the
-  //   content that reading mode displays. This is only different from
-  //   `tab_contents` for PDFs in the non-OOPIF PDF viewer, where it's the PDF's
-  //   inner contents; with the OOPIF PDF viewer, the language is always
-  //   observed on `tab_contents`.
-  // - The translation state is observed on `tab_contents`, since translation
-  //   of the content displayed in reading mode, including PDFs, is driven by
-  //   the tab's ContentTranslateDriver. Only observed if
-  //   translate::kEnableTranslatePdf is enabled.
-  void Observe(content::WebContents& tab_contents,
-               content::WebContents& web_contents);
+  // Starts observing `tab_contents`, if not already observing it, and reports
+  // its current language and (if translate::kEnableTranslatePdf is enabled)
+  // translation state.
+  void Observe(content::WebContents& tab_contents);
 
   // Stops observing. Must be called before the tab's contents is destroyed or
   // replaced (e.g. when the tab will be deleted or its contents discarded):
@@ -87,9 +78,7 @@ class ReadAnythingTranslateObserver
                         translate::TranslateErrors error_type) override;
 
  private:
-  // Observes the source language through `translate_client`, or stops
-  // observing the source language if it's null.
-  void ObserveLanguage(ChromeTranslateClient* translate_client);
+  void ObserveLanguage(ChromeTranslateClient& tab_translate_client);
   void ObserveTranslationState(ChromeTranslateClient& tab_translate_client);
   void ReportTranslationState(ChromeTranslateClient& tab_translate_client);
 
