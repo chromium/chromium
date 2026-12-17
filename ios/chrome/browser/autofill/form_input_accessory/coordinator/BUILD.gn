@@ -9,6 +9,8 @@ source_set("coordinator") {
     "form_input_accessory_mediator.h",
     "form_input_accessory_mediator.mm",
     "form_input_accessory_mediator_handler.h",
+    "form_suggestion_early_tap_guard.h",
+    "form_suggestion_early_tap_guard.mm",
   ]
   deps = [
     "//base",
@@ -28,6 +30,7 @@ source_set("coordinator") {
     "//components/strings",
     "//components/webauthn/ios",
     "//components/webauthn/ios:utils",
+    "//ios/chrome/app:tests_hook",
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/autofill/autofill_ai/ui",
     "//ios/chrome/browser/autofill/branding/coordinator",
@@ -82,6 +85,7 @@ source_set("unit_tests") {
   sources = [
     "form_input_accessory_coordinator_unittest.mm",
     "form_input_accessory_mediator_unittest.mm",
+    "form_suggestion_early_tap_guard_unittest.mm",
   ]
   deps = [
     ":coordinator",
@@ -89,6 +93,7 @@ source_set("unit_tests") {
     "//base/test:test_support",
     "//components/autofill/core/browser",
     "//components/autofill/core/browser:test_support",
+    "//components/autofill/core/common",
     "//components/autofill/core/common:features",
     "//components/autofill/ios/browser",
     "//components/autofill/ios/browser:test_support",

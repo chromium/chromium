@@ -6,6 +6,8 @@
 #import "ios/chrome/app/tests_hook.h"
 // clang-format on
 
+#import <optional>
+
 #import "base/memory/scoped_refptr.h"
 #import "base/time/time.h"
 #import "build/branding_buildflags.h"
@@ -164,6 +166,11 @@ base::TimeDelta GetSnackbarMessageDuration() {
 }
 
 std::optional<base::TimeDelta> GetOverrideInfobarDuration() {
+  return std::nullopt;
+}
+
+std::optional<base::TimeDelta>
+GetOverrideIgnoreEarlyTapsOnSuggestionsDuration() {
   return std::nullopt;
 }
 

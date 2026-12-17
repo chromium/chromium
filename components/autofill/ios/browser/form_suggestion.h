@@ -202,6 +202,13 @@ enum class SuggestionIconType {
 + (FormSuggestion*)copy:(FormSuggestion*)formSuggestionToCopy
            withMetadata:(FormSuggestionMetadata)metadata;
 
+// Returns YES if `other` has the same suggestion content, ignoring transient
+// `params`, `provider`, `metadata.ui_session_id` (which rotates on each
+// `AutofillSuggestionControllerIOS::Show()` refresh), and `UIImage` content
+// (`icon` is compared by presence only, so a different image alone does not
+// count as a change).
+- (BOOL)isEquivalentToSuggestion:(FormSuggestion*)other;
+
 @end
 
 #endif  // COMPONENTS_AUTOFILL_IOS_BROWSER_FORM_SUGGESTION_H_

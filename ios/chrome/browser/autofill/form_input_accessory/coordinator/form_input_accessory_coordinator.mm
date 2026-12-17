@@ -318,6 +318,7 @@ void UndoInSessionSuppressedEntity(
                                  self.profile)];
   _formInputAccessoryViewController.formSuggestionClient =
       _formInputAccessoryMediator;
+  _formInputAccessoryViewController.mutator = _formInputAccessoryMediator;
   _formInputAccessoryViewController.contextMenuHandler = self;
   _injectionHandler.formSuggestionClient = _formInputAccessoryMediator;
 }

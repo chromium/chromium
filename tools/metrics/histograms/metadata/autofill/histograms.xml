@@ -6439,6 +6439,35 @@ Called by update_autofill_enums.py. This is a manual comment.-->
   </summary>
 </histogram>
 
+<histogram name="Autofill.iOS.KeyboardAccessory.EarlyTapIgnored" enum="Boolean"
+    expires_after="2027-06-01">
+  <owner>vincb@google.com</owner>
+  <owner>bling-transactions@google.com</owner>
+  <summary>
+    Records whether a completed tap on a keyboard accessory suggestion was
+    ignored by the early-tap tapjacking guard (true) or accepted (false) while
+    the guard kill switch is enabled. Also recorded as true when the accessory
+    is hidden, not in a window, or shows no suggestions. Recorded when a touch
+    ends inside a suggestion chip's bounds (excluding cancelled scrolls and
+    touches ending outside the chip). iOS only.
+  </summary>
+</histogram>
+
+<histogram name="Autofill.iOS.KeyboardAccessory.TimeSinceSuggestionsShownOnTap"
+    units="ms" expires_after="2027-06-01">
+  <owner>vincb@google.com</owner>
+  <owner>bling-transactions@google.com</owner>
+  <summary>
+    Records the elapsed time between keyboard accessory suggestions being shown
+    (or refreshed) and a completed suggestion tap beginning, for both ignored
+    and accepted taps while the guard kill switch is enabled. Recorded when a
+    touch ends inside a suggestion chip's bounds (excluding cancelled scrolls,
+    touches ending outside the chip, taps while hidden, detached from a window,
+    or showing no suggestions, and taps whose touch began before the latest
+    refresh). iOS only.
+  </summary>
+</histogram>
+
 <histogram name="Autofill.iOS.TriggeredFormExtractionFromDriver.{Range}"
     units="count" expires_after="2027-04-18">
   <owner>vincb@google.com</owner>

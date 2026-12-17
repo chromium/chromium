@@ -53,6 +53,11 @@ extern const char kLoadMinimalAppUI[];
 // Switch to use the default infobar duration instead a longer one for EGTests.
 extern const char kUseDefaultInfobarDuration[];
 
+// Switch used to override the delay before taps on autofill suggestions are
+// accepted in EGTests, in milliseconds. Omit the value to use the production
+// default delay.
+extern const char kOverrideIgnoreEarlyTapsOnSuggestionsDurationMs[];
+
 // Switch used to pause the application startup sequence at the background
 // initialization stage (AppInitStage::kBrowserObjectsForBackgroundHandlers),
 // keeping connected scenes in the background, to simulate background launch

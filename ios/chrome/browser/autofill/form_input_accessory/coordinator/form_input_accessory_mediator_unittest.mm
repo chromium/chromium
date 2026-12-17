@@ -39,6 +39,7 @@
 #import "components/password_manager/core/browser/ui/credential_ui_entry.h"
 #import "components/test/ios/test_utils.h"
 #import "ios/chrome/browser/autofill/form_input_accessory/coordinator/form_input_accessory_mediator_handler.h"
+#import "ios/chrome/browser/autofill/form_input_accessory/coordinator/form_suggestion_early_tap_guard.h"
 #import "ios/chrome/browser/autofill/form_input_accessory/ui/form_input_accessory_consumer.h"
 #import "ios/chrome/browser/autofill/model/autofill_tab_helper.h"
 #import "ios/chrome/browser/autofill/model/bottom_sheet/autofill_bottom_sheet_observer_bridge.h"
@@ -2703,4 +2704,221 @@ TEST_F(FormInputAccessoryMediatorTest,
 
   [responder resignFirstResponder];
   [responder removeFromSuperview];
+}
+
+// Tests that early taps on newly shown suggestions are ignored until the
+// protection delay elapses, and metrics record both ignored and accepted taps.
+TEST_F(FormInputAccessoryMediatorTest, IgnoresEarlyTapAndAcceptsTapAfterDelay) {
+  base::HistogramTester histogram_tester;
+  FormActivityParams params =
+      CreateFormActivityParams(FormActivityParams::FieldType::kText);
+  params.frame_id = main_frame_->GetFrameId();
+  params.form_renderer_id = autofill::FormRendererId(1);
+  params.field_renderer_id = autofill::FieldRendererId(10);
+  SetUpProviderWithSuggestions(params, @[ CreateFormSuggestion(@"Alice") ]);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         params);
+  [mediator_ suggestionsVisibilityDidChange:YES];
+
+  EXPECT_TRUE([mediator_ shouldIgnoreTapOnSuggestionAtIndex:0]);
+  EXPECT_TRUE([mediator_ shouldIgnoreCompletedTapOnSuggestionAtIndex:0
+                                               wasIgnoredAtTouchDown:YES]);
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.iOS.KeyboardAccessory.EarlyTapIgnored", true, 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      "Autofill.iOS.KeyboardAccessory.TimeSinceSuggestionsShownOnTap",
+      base::Milliseconds(0), 1);
+
+  task_environment_.FastForwardBy(kIgnoreEarlyTapsOnSuggestionsDuration);
+  EXPECT_FALSE([mediator_ shouldIgnoreTapOnSuggestionAtIndex:0]);
+  EXPECT_FALSE([mediator_ shouldIgnoreCompletedTapOnSuggestionAtIndex:0
+                                                wasIgnoredAtTouchDown:NO]);
+  histogram_tester.ExpectBucketCount(
+      "Autofill.iOS.KeyboardAccessory.EarlyTapIgnored", false, 1);
+  histogram_tester.ExpectTimeBucketCount(
+      "Autofill.iOS.KeyboardAccessory.TimeSinceSuggestionsShownOnTap",
+      kIgnoreEarlyTapsOnSuggestionsDuration, 1);
+}
+
+// Tests that a keystroke refresh returning equivalent suggestions for the same
+// field keeps taps accepted, while focusing a different field with identical
+// suggestions restarts early-tap protection.
+TEST_F(FormInputAccessoryMediatorTest,
+       PreservesEarlyTapWindowOnSameFieldRefreshAndRestartsOnFieldChange) {
+  FormActivityParams focus_params =
+      CreateFormActivityParams(FormActivityParams::FieldType::kText);
+  focus_params.frame_id = main_frame_->GetFrameId();
+  focus_params.form_renderer_id = autofill::FormRendererId(1);
+  focus_params.field_renderer_id = autofill::FieldRendererId(10);
+  NSMutableArray<FormSuggestionsReadyCompletion>* focus_completions =
+      SetUpProviderWithPendingSuggestionQueries(focus_params);
+
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         focus_params);
+  ASSERT_EQ(focus_completions.count, 1ul);
+  focus_completions[0](@[ CreateFormSuggestion(@"Alice") ], provider_);
+  [mediator_ suggestionsVisibilityDidChange:YES];
+  task_environment_.FastForwardBy(kIgnoreEarlyTapsOnSuggestionsDuration);
+  EXPECT_FALSE([mediator_ shouldIgnoreTapOnSuggestionAtIndex:0]);
+
+  // Same field, keystroke refresh with identical suggestions.
+  FormActivityParams input_params = focus_params;
+  input_params.type = FormActivityParams::ActivityType::kInput;
+  input_params.value = "A";
+  NSMutableArray<FormSuggestionsReadyCompletion>* input_completions =
+      SetUpProviderWithPendingSuggestionQueries(input_params);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         input_params);
+  ASSERT_EQ(input_completions.count, 1ul);
+  input_completions[0](@[ CreateFormSuggestion(@"Alice") ], provider_);
+  EXPECT_FALSE([mediator_ shouldIgnoreTapOnSuggestionAtIndex:0]);
+
+  // Different field with identical suggestions restarts the lockout.
+  FormActivityParams other_field_params = focus_params;
+  other_field_params.field_renderer_id = autofill::FieldRendererId(11);
+  NSMutableArray<FormSuggestionsReadyCompletion>* other_field_completions =
+      SetUpProviderWithPendingSuggestionQueries(other_field_params);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         other_field_params);
+  ASSERT_EQ(other_field_completions.count, 1ul);
+  other_field_completions[0](@[ CreateFormSuggestion(@"Alice") ], provider_);
+  EXPECT_TRUE([mediator_ shouldIgnoreTapOnSuggestionAtIndex:0]);
+}
+
+// Tests that hiding and re-showing the suggestions surface restarts early-tap
+// protection.
+TEST_F(FormInputAccessoryMediatorTest,
+       RestartsEarlyTapGuardWhenSurfaceHidesAndReappears) {
+  FormActivityParams params =
+      CreateFormActivityParams(FormActivityParams::FieldType::kText);
+  SetUpProviderWithSuggestions(params, @[ CreateFormSuggestion(@"Alice") ]);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         params);
+  [mediator_ suggestionsVisibilityDidChange:YES];
+  task_environment_.FastForwardBy(kIgnoreEarlyTapsOnSuggestionsDuration);
+
+  [mediator_ suggestionsVisibilityDidChange:NO];
+  task_environment_.FastForwardBy(kIgnoreEarlyTapsOnSuggestionsDuration);
+  EXPECT_TRUE([mediator_ shouldIgnoreTapOnSuggestionAtIndex:0]);
+
+  [mediator_ suggestionsVisibilityDidChange:YES];
+  EXPECT_TRUE([mediator_ shouldIgnoreTapOnSuggestionAtIndex:0]);
+
+  task_environment_.FastForwardBy(kIgnoreEarlyTapsOnSuggestionsDuration);
+  EXPECT_FALSE([mediator_ shouldIgnoreTapOnSuggestionAtIndex:0]);
+}
+
+// Tests that disabling the kill switch bypasses the early-tap guard and emits
+// no early-tap histograms.
+TEST_F(FormInputAccessoryMediatorTest,
+       AllowsImmediateTapWhenKillSwitchIsDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kFormInputAccessoryIgnoreEarlyTaps);
+  base::HistogramTester histogram_tester;
+
+  FormInputAccessoryMediator* disabled_mediator =
+      [[FormInputAccessoryMediator alloc] initWithConsumer:consumer_
+                                                   handler:handler_
+                                              webStateList:nullptr
+                                       personalDataManager:nullptr
+                                      profilePasswordStore:nullptr
+                                      accountPasswordStore:nullptr
+                                      securityAlertHandler:nil
+                                    reauthenticationModule:nil
+                                         engagementTracker:nullptr];
+  [disabled_mediator suggestionsVisibilityDidChange:YES];
+  EXPECT_FALSE([disabled_mediator shouldIgnoreTapOnSuggestionAtIndex:0]);
+  EXPECT_FALSE([disabled_mediator
+      shouldIgnoreCompletedTapOnSuggestionAtIndex:0
+                            wasIgnoredAtTouchDown:NO]);
+  histogram_tester.ExpectTotalCount(
+      "Autofill.iOS.KeyboardAccessory.EarlyTapIgnored", 0);
+  histogram_tester.ExpectTotalCount(
+      "Autofill.iOS.KeyboardAccessory.TimeSinceSuggestionsShownOnTap", 0);
+  [disabled_mediator disconnect];
+}
+
+// Tests that completing a tap without a recorded touch-down timestamp (e.g.,
+// after hiding cleared pending touch timestamps) fails closed without emitting
+// an elapsed-time sample.
+TEST_F(FormInputAccessoryMediatorTest,
+       FailsClosedWhenTouchBeganTimestampWasCleared) {
+  base::HistogramTester histogram_tester;
+  FormActivityParams params =
+      CreateFormActivityParams(FormActivityParams::FieldType::kText);
+  SetUpProviderWithSuggestions(params, @[ CreateFormSuggestion(@"Alice") ]);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         params);
+  [mediator_ suggestionsVisibilityDidChange:YES];
+  task_environment_.FastForwardBy(kIgnoreEarlyTapsOnSuggestionsDuration);
+
+  // Start a touch after the delay, then hide and re-show (clearing pending
+  // touch timestamps) and advance past the new delay before lifting.
+  EXPECT_FALSE([mediator_ shouldIgnoreTapOnSuggestionAtIndex:0]);
+  [mediator_ suggestionsVisibilityDidChange:NO];
+  [mediator_ suggestionsVisibilityDidChange:YES];
+  task_environment_.FastForwardBy(kIgnoreEarlyTapsOnSuggestionsDuration);
+
+  EXPECT_TRUE([mediator_ shouldIgnoreCompletedTapOnSuggestionAtIndex:0
+                                               wasIgnoredAtTouchDown:NO]);
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.iOS.KeyboardAccessory.EarlyTapIgnored", true, 1);
+  histogram_tester.ExpectTotalCount(
+      "Autofill.iOS.KeyboardAccessory.TimeSinceSuggestionsShownOnTap", 0);
+}
+
+// Tests that after `-disconnect`, mutator callbacks ignore taps without
+// re-arming visibility or recording early-tap histograms.
+TEST_F(FormInputAccessoryMediatorTest,
+       MutatorIgnoresTapsAndSkipsHistogramsAfterDisconnect) {
+  base::HistogramTester histogram_tester;
+  FormActivityParams params =
+      CreateFormActivityParams(FormActivityParams::FieldType::kText);
+  SetUpProviderWithSuggestions(params, @[ CreateFormSuggestion(@"Alice") ]);
+  test_form_activity_tab_helper_->FormActivityRegistered(main_frame_.get(),
+                                                         params);
+  [mediator_ suggestionsVisibilityDidChange:YES];
+  task_environment_.FastForwardBy(kIgnoreEarlyTapsOnSuggestionsDuration);
+
+  [mediator_ disconnect];
+
+  [mediator_ suggestionsVisibilityDidChange:YES];
+  task_environment_.FastForwardBy(kIgnoreEarlyTapsOnSuggestionsDuration);
+  EXPECT_TRUE([mediator_ shouldIgnoreTapOnSuggestionAtIndex:0]);
+  EXPECT_TRUE([mediator_ shouldIgnoreCompletedTapOnSuggestionAtIndex:0
+                                               wasIgnoredAtTouchDown:NO]);
+  histogram_tester.ExpectTotalCount(
+      "Autofill.iOS.KeyboardAccessory.EarlyTapIgnored", 0);
+  histogram_tester.ExpectTotalCount(
+      "Autofill.iOS.KeyboardAccessory.TimeSinceSuggestionsShownOnTap", 0);
+}
+
+// Tests that pushed BAM suggestions update the early-tap guard so early taps
+// are ignored, taps after the protection delay are accepted (including after a
+// same-field refresh with a new UI session ID), and hiding clears the guard.
+TEST_F(FormInputAccessoryMediatorTest,
+       BAMSuggestionFlow_UpdatesEarlyTapGuardForPushedSuggestions) {
+  EnableBAMSuggestionFlow();
+  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
+  FocusField(kFocusedFieldId);
+
+  PushSuggestions(client, kFocusedFieldId,
+                  {autofill::Suggestion(
+                      u"John Doe", autofill::SuggestionType::kAddressEntry)});
+  [mediator_ suggestionsVisibilityDidChange:YES];
+
+  EXPECT_TRUE([mediator_ shouldIgnoreTapOnSuggestionAtIndex:0]);
+  task_environment_.FastForwardBy(kIgnoreEarlyTapsOnSuggestionsDuration);
+  EXPECT_FALSE([mediator_ shouldIgnoreTapOnSuggestionAtIndex:0]);
+
+  // Re-pushing identical suggestions for the same field allocates a fresh
+  // `SuggestionUiSessionId`; the active window must stay open.
+  PushSuggestions(client, kFocusedFieldId,
+                  {autofill::Suggestion(
+                      u"John Doe", autofill::SuggestionType::kAddressEntry)});
+  EXPECT_FALSE([mediator_ shouldIgnoreTapOnSuggestionAtIndex:0]);
+
+  client->HideSuggestions(autofill::SuggestionHidingReason::kUserAborted,
+                          /*product=*/std::nullopt);
+  EXPECT_TRUE([mediator_ shouldIgnoreTapOnSuggestionAtIndex:0]);
 }

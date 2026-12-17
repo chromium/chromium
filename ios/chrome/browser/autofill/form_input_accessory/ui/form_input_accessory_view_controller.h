@@ -10,6 +10,7 @@
 #import "ios/chrome/browser/autofill/form_input_accessory/ui/form_input_accessory_consumer.h"
 
 @class BrandingViewController;
+@protocol FormInputAccessoryMutator;
 @protocol FormSuggestionClient;
 @class LayoutGuideCenter;
 @protocol FormInputAccessoryViewControllerDelegate;
@@ -34,6 +35,9 @@ inline constexpr char kFetchingAmbientDataShownToRemovedHistogram[] =
 
 // Client in charge of handling actions in suggestions.
 @property(nonatomic, weak) id<FormSuggestionClient> formSuggestionClient;
+
+// Mutator for reporting suggestion visibility and tap lifecycle events.
+@property(nonatomic, weak) id<FormInputAccessoryMutator> mutator;
 
 // Handler for suggestions context menu actions.
 @property(nonatomic, weak) id<AutofillSuggestionContextMenuHandler>

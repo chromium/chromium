@@ -8,6 +8,7 @@
 #import <stddef.h>
 
 #import <cmath>
+#import <utility>
 
 #import "base/feature_list.h"
 #import "base/strings/string_number_conversions.h"
@@ -32,6 +33,13 @@
 using autofill::SuggestionType;
 
 namespace {
+
+// Tracks the state of the active touch sequence on a suggestion label.
+enum class TouchState {
+  kNone = 0,
+  kActive,
+  kIgnored,
+};
 
 // Font size of button titles.
 constexpr CGFloat kNonCompactFontSize = 15;
@@ -450,6 +458,9 @@ void ConfigureFetchingAmbientDataSuggestion(UIStackView* stackView,
 
   // Whether the UI is in compact mode.
   BOOL _isCompact;
+
+  // Tracks whether the current touch is active, ignored, or absent.
+  TouchState _touchState;
 }
 
 #pragma mark - Public
@@ -538,6 +549,11 @@ void ConfigureFetchingAmbientDataSuggestion(UIStackView* stackView,
 #pragma mark - UIResponder
 
 - (void)touchesBegan:(NSSet<UITouch*>*)touches withEvent:(UIEvent*)event {
+  if ([_delegate shouldIgnoreTapOnFormSuggestionLabel:self]) {
+    _touchState = TouchState::kIgnored;
+    return;
+  }
+  _touchState = TouchState::kActive;
   UIColor* highlightColor = [UIColor colorNamed:kGrey300Color];
   if (IsLiquidGlassEffectEnabled()) {
     highlightColor =
@@ -551,17 +567,26 @@ void ConfigureFetchingAmbientDataSuggestion(UIStackView* stackView,
 }
 
 - (void)touchesCancelled:(NSSet<UITouch*>*)touches withEvent:(UIEvent*)event {
+  _touchState = TouchState::kNone;
   [self setBackgroundColor:[self customBackgroundColor]];
 }
 
 - (void)touchesEnded:(NSSet<UITouch*>*)touches withEvent:(UIEvent*)event {
+  TouchState touchState = std::exchange(_touchState, TouchState::kNone);
   [self setBackgroundColor:[self customBackgroundColor]];
 
-  // Don't count touches ending outside the view as as taps.
-  CGPoint locationInView = [touches.anyObject locationInView:self];
-  if (CGRectContainsPoint(self.bounds, locationInView)) {
-    [_delegate didTapFormSuggestionLabel:self];
+  // Guard defensively against an unmatched end event before querying touch
+  // location.
+  if (touchState == TouchState::kNone ||
+      !CGRectContainsPoint(self.bounds,
+                           [touches.anyObject locationInView:self])) {
+    return;
   }
+  if (touchState == TouchState::kIgnored) {
+    [_delegate didIgnoreTapOnFormSuggestionLabel:self];
+    return;
+  }
+  [_delegate didTapFormSuggestionLabel:self];
 }
 
 #pragma mark - UIContextMenuInteractionDelegate

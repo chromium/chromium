@@ -166,6 +166,7 @@ source_set("unit_tests") {
     "form_fetch_batcher_unittest.mm",
     "form_suggestion_conversion_unittest.mm",
     "form_suggestion_provider_query_unittest.mm",
+    "form_suggestion_unittest.mm",
     "password_autofill_agent_unittest.mm",
   ]
   deps = [
@@ -186,6 +187,7 @@ source_set("unit_tests") {
     "//components/autofill/ios/form_util:form_handler_feature",
     "//components/autofill/ios/form_util:test_support",
     "//components/feature_engagement/public",
+    "//components/password_manager/core/browser",
     "//components/prefs:test_support",
     "//components/safe_browsing/core/browser/db:sb_protocol_manager_util",
     "//components/safe_browsing/ios/browser:allow_list",

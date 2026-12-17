@@ -17,6 +17,13 @@ BASE_FEATURE(kFormInputAccessorySkipInputViewReloadInBackground,
 BASE_FEATURE(kFormInputAccessoryPassThroughTouches,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+BASE_FEATURE(kFormInputAccessoryIgnoreEarlyTaps,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
+bool IsFormInputAccessoryIgnoreEarlyTapsEnabled() {
+  return base::FeatureList::IsEnabled(kFormInputAccessoryIgnoreEarlyTaps);
+}
+
 BASE_FEATURE(kAutofillAiAsyncReauthAvailability,
              base::FEATURE_ENABLED_BY_DEFAULT);
 

@@ -30,6 +30,19 @@ using autofill::SuggestionType;
 
 namespace {
 
+// Label frame used when testing touch hit-testing.
+constexpr CGRect kTestLabelFrame = {{0, 0}, {100, 40}};
+
+// Offset outside the label bounds used when testing out-of-bounds touch end.
+constexpr CGFloat kOutsideTouchOffset = 50;
+
+// Creates a mock `UITouch` positioned at `point` inside `label`.
+UITouch* CreateTouchAtPoint(FormSuggestionLabel* label, CGPoint point) {
+  UITouch* touch = OCMClassMock([UITouch class]);
+  OCMStub([touch locationInView:label]).andReturn(point);
+  return touch;
+}
+
 // Creates a `FormSuggestion` with the given `type`.
 FormSuggestion* CreateFormSuggestion(SuggestionType type) {
   return [FormSuggestion suggestionWithValue:@"Test"
@@ -367,4 +380,185 @@ TEST_F(FormSuggestionLabelTest, PersonalContextSuggestionContextMenu) {
   [remove_action performWithSender:nil target:nil];
 
   EXPECT_OCMOCK_VERIFY(delegate);
+}
+
+// Fake delegate recording tap callbacks and controlling early-tap suppression.
+@interface FakeFormSuggestionLabelDelegate
+    : NSObject <FormSuggestionLabelDelegate>
+@property(nonatomic, assign) BOOL shouldIgnoreTap;
+@property(nonatomic, assign) int tapCount;
+@property(nonatomic, assign) int ignoredTapCount;
+@end
+
+@implementation FakeFormSuggestionLabelDelegate
+
+#pragma mark - FormSuggestionLabelDelegate
+
+- (void)didTapFormSuggestionLabel:(FormSuggestionLabel*)formSuggestionLabel {
+  ++_tapCount;
+}
+
+- (BOOL)shouldIgnoreTapOnFormSuggestionLabel:
+    (FormSuggestionLabel*)formSuggestionLabel {
+  return _shouldIgnoreTap;
+}
+
+- (void)didIgnoreTapOnFormSuggestionLabel:
+    (FormSuggestionLabel*)formSuggestionLabel {
+  ++_ignoredTapCount;
+}
+
+- (NSString*)displayDescriptionForSuggestion:(FormSuggestion*)suggestion {
+  return suggestion.displayDescription;
+}
+
+#pragma mark - AutofillSuggestionContextMenuHandler
+
+- (void)openSettingsForSuggestion:(FormSuggestion*)suggestion {
+  // No-op.
+}
+
+- (void)openEditForSuggestion:(FormSuggestion*)suggestion {
+  // No-op.
+}
+
+- (void)openSourcesForSuggestion:(FormSuggestion*)suggestion {
+  // No-op.
+}
+
+- (void)suppressPersonalContextSuggestion:(FormSuggestion*)suggestion {
+  // No-op.
+}
+
+- (BOOL)hasSourcesForSuggestion:(FormSuggestion*)suggestion {
+  return NO;
+}
+
+- (BOOL)canSuppressPersonalContextSuggestion:(FormSuggestion*)suggestion {
+  return NO;
+}
+
+- (BOOL)isPersonalContextSuggestion:(FormSuggestion*)suggestion {
+  return NO;
+}
+
+@end
+
+// Tests that a touch rejected at touch-down suppresses highlighting and reports
+// an ignored tap on touch-up even if the delegate later stops ignoring, while
+// an allowed touch highlights and reports a normal tap.
+TEST_F(FormSuggestionLabelTest,
+       SuppressesHighlightWhileIgnoredAndHighlightsWhenAllowed) {
+  FakeFormSuggestionLabelDelegate* delegate =
+      [[FakeFormSuggestionLabelDelegate alloc] init];
+  delegate.shouldIgnoreTap = YES;
+
+  FormSuggestion* suggestion =
+      CreateFormSuggestion(SuggestionType::kAddressEntry);
+  FormSuggestionLabel* label =
+      [[FormSuggestionLabel alloc] initWithSuggestion:suggestion
+                                                index:0
+                                  numberOfSuggestions:1
+                                accessoryTrailingView:nil
+                                 isContextMenuEnabled:NO
+                                            isCompact:YES
+                                             delegate:delegate];
+  label.frame = kTestLabelFrame;
+  UIColor* initial_background = label.backgroundColor;
+  NSSet<UITouch*>* touches = [NSSet
+      setWithObject:CreateTouchAtPoint(
+                        label, CGPointMake(CGRectGetMidX(label.bounds),
+                                           CGRectGetMidY(label.bounds)))];
+
+  [label touchesBegan:touches withEvent:nil];
+  EXPECT_NSEQ(initial_background, label.backgroundColor);
+
+  // Changing `shouldIgnoreTap` before touch-up does not promote a touch that
+  // was already ignored at touch-down.
+  delegate.shouldIgnoreTap = NO;
+  [label touchesEnded:touches withEvent:nil];
+  EXPECT_EQ(0, delegate.tapCount);
+  EXPECT_EQ(1, delegate.ignoredTapCount);
+
+  [label touchesBegan:touches withEvent:nil];
+  EXPECT_NSNE(initial_background, label.backgroundColor);
+  [label touchesEnded:touches withEvent:nil];
+  EXPECT_EQ(1, delegate.tapCount);
+  EXPECT_EQ(1, delegate.ignoredTapCount);
+}
+
+// Tests that cancelling a touch restores the background without reporting a
+// tap, and a subsequent tap succeeds.
+TEST_F(FormSuggestionLabelTest,
+       CancelledTouchRestoresBackgroundWithoutTriggeringTap) {
+  FakeFormSuggestionLabelDelegate* delegate =
+      [[FakeFormSuggestionLabelDelegate alloc] init];
+
+  FormSuggestion* suggestion =
+      CreateFormSuggestion(SuggestionType::kAddressEntry);
+  FormSuggestionLabel* label =
+      [[FormSuggestionLabel alloc] initWithSuggestion:suggestion
+                                                index:0
+                                  numberOfSuggestions:1
+                                accessoryTrailingView:nil
+                                 isContextMenuEnabled:NO
+                                            isCompact:YES
+                                             delegate:delegate];
+  label.frame = kTestLabelFrame;
+  UIColor* initial_background = label.backgroundColor;
+  NSSet<UITouch*>* touches = [NSSet
+      setWithObject:CreateTouchAtPoint(
+                        label, CGPointMake(CGRectGetMidX(label.bounds),
+                                           CGRectGetMidY(label.bounds)))];
+
+  [label touchesBegan:touches withEvent:nil];
+  [label touchesCancelled:touches withEvent:nil];
+  EXPECT_EQ(0, delegate.tapCount);
+  EXPECT_EQ(0, delegate.ignoredTapCount);
+  EXPECT_NSEQ(initial_background, label.backgroundColor);
+
+  [label touchesBegan:touches withEvent:nil];
+  [label touchesEnded:touches withEvent:nil];
+  EXPECT_EQ(1, delegate.tapCount);
+  EXPECT_EQ(0, delegate.ignoredTapCount);
+}
+
+// Tests that a touch ending outside the label bounds does not trigger either
+// tap callback.
+TEST_F(FormSuggestionLabelTest, TouchEndingOutsideBoundsDoesNotTriggerTap) {
+  FakeFormSuggestionLabelDelegate* delegate =
+      [[FakeFormSuggestionLabelDelegate alloc] init];
+
+  FormSuggestion* suggestion =
+      CreateFormSuggestion(SuggestionType::kAddressEntry);
+  FormSuggestionLabel* label =
+      [[FormSuggestionLabel alloc] initWithSuggestion:suggestion
+                                                index:0
+                                  numberOfSuggestions:1
+                                accessoryTrailingView:nil
+                                 isContextMenuEnabled:NO
+                                            isCompact:YES
+                                             delegate:delegate];
+  label.frame = kTestLabelFrame;
+  NSSet<UITouch*>* inside_touches = [NSSet
+      setWithObject:CreateTouchAtPoint(
+                        label, CGPointMake(CGRectGetMidX(label.bounds),
+                                           CGRectGetMidY(label.bounds)))];
+  NSSet<UITouch*>* outside_touches =
+      [NSSet setWithObject:CreateTouchAtPoint(
+                               label, CGPointMake(CGRectGetMaxX(label.bounds) +
+                                                      kOutsideTouchOffset,
+                                                  CGRectGetMaxY(label.bounds) +
+                                                      kOutsideTouchOffset))];
+
+  [label touchesBegan:inside_touches withEvent:nil];
+  [label touchesEnded:outside_touches withEvent:nil];
+  EXPECT_EQ(0, delegate.tapCount);
+  EXPECT_EQ(0, delegate.ignoredTapCount);
+
+  delegate.shouldIgnoreTap = YES;
+  [label touchesBegan:inside_touches withEvent:nil];
+  [label touchesEnded:outside_touches withEvent:nil];
+  EXPECT_EQ(0, delegate.tapCount);
+  EXPECT_EQ(0, delegate.ignoredTapCount);
 }

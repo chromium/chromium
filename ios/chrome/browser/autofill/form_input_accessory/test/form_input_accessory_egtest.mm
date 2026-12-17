@@ -9,6 +9,7 @@
 
 #import "base/i18n/language_tag.h"
 #import "base/i18n/tag_converters.h"
+#import "base/strings/strcat.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
 #import "base/test/ios/wait_util.h"
@@ -44,6 +45,7 @@
 #import "ios/chrome/test/earl_grey/chrome_earl_grey.h"
 #import "ios/chrome/test/earl_grey/chrome_matchers.h"
 #import "ios/chrome/test/earl_grey/chrome_test_case.h"
+#import "ios/chrome/test/earl_grey/test_switches.h"
 #import "ios/chrome/test/scoped_eg_synchronization_disabler.h"
 #import "ios/testing/earl_grey/earl_grey_test.h"
 #import "ios/testing/earl_grey/matchers.h"
@@ -380,6 +382,12 @@ void SlowlyTypeText(NSString* text) {
             (testPasswordSuggestionsSubtext_ConditionalPasskeyLoginEnabled)]) {
     config.features_enabled.push_back(kIOSPasskeyShim);
     config.features_enabled.push_back(kIOSPasskeyConditionalLoginWithShim);
+  }
+
+  if ([self isRunningTest:@selector(testIgnoresEarlyTapOnAddressSuggestion)]) {
+    config.additional_args.push_back(base::StrCat(
+        {"--", test_switches::kOverrideIgnoreEarlyTapsOnSuggestionsDurationMs,
+         "=60000"}));
   }
 
   return config;
@@ -1014,6 +1022,69 @@ TAG_SMOKE_TEST(FormInputAccessoryEGTest, testFillAddressFieldsOnForm);
   // correctly recorded.
   CheckAddressAutofillSuggestionAcceptedIndexMetricsCount(
       /*suggestion_index=*/0);
+  GREYAssertNil(
+      [MetricsAppInterface
+          expectUniqueSampleWithCount:1
+                            forBucket:0
+                         forHistogram:@"Autofill.iOS.KeyboardAccessory."
+                                      @"EarlyTapIgnored"],
+      @"Expected EarlyTapIgnored=false for accepted address suggestion.");
+  GREYAssertNil(
+      [MetricsAppInterface expectTotalCount:1
+                               forHistogram:@"Autofill.iOS.KeyboardAccessory."
+                                            @"TimeSinceSuggestionsShownOnTap"],
+      @"Expected elapsed-time sample for accepted address suggestion.");
+}
+
+// Tests that tapping an address suggestion before the early-tap acceptance
+// delay elapses does not fill the form or record acceptance metrics.
+- (void)testIgnoresEarlyTapOnAddressSuggestion {
+  [self loadAddressPage];
+
+  [ChromeEarlGrey scrollWebStateElementIntoViewWithID:kFormZip];
+
+  [[EarlGrey selectElementWithMatcher:chrome_test_util::WebViewMatcher()]
+      performAction:chrome_test_util::TapWebElementWithId(kFormZip)];
+
+  id<GREYMatcher> addressChip =
+      KeyboardAccessoryAddressSuggestion(autofill::ADDRESS_HOME_ZIP);
+
+  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:addressChip];
+
+  [[EarlGrey selectElementWithMatcher:addressChip] performAction:grey_tap()];
+
+  // Acceptance and early-tap metrics are recorded synchronously on tap, so
+  // checking them immediately reliably catches any unintended acceptance.
+  GREYAssertNil(
+      [MetricsAppInterface
+          expectUniqueSampleWithCount:1
+                            forBucket:1
+                         forHistogram:@"Autofill.iOS.KeyboardAccessory."
+                                      @"EarlyTapIgnored"],
+      @"Expected EarlyTapIgnored=true for early address suggestion tap.");
+  GREYAssertNil(
+      [MetricsAppInterface expectTotalCount:1
+                               forHistogram:@"Autofill.iOS.KeyboardAccessory."
+                                            @"TimeSinceSuggestionsShownOnTap"],
+      @"Expected elapsed-time sample for early address suggestion tap.");
+  GREYAssertNil(
+      [MetricsAppInterface
+          expectTotalCount:0
+              forHistogram:@"Autofill.SuggestionAcceptedIndex.Address"],
+      @"Expected no accepted address suggestion metric.");
+  GREYAssertNil(
+      [MetricsAppInterface
+          expectTotalCount:0
+              forHistogram:@"Autofill.UserAcceptedSuggestionAtIndex."
+                           @"Address.KeyboardAccessory"],
+      @"Expected no keyboard accessory accepted address suggestion metric.");
+
+  [[EarlGrey selectElementWithMatcher:addressChip]
+      assertWithMatcher:grey_sufficientlyVisible()];
+  [self verifyFieldWithIdHasBeenFilled:kFormName value:@""];
+  [self verifyFieldWithIdHasBeenFilled:kFormAddress value:@""];
+  [self verifyFieldWithIdHasBeenFilled:kFormCity value:@""];
+  [self verifyFieldWithIdHasBeenFilled:kFormZip value:@""];
 }
 
 // Tests that tapping on a name field of a dinamically expanding address form

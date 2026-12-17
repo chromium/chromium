@@ -11,9 +11,11 @@
 
 #import <algorithm>
 #import <optional>
+#import <string>
 #import <string_view>
 
 #import "base/apple/foundation_util.h"
+#import "base/check.h"
 #import "base/command_line.h"
 #import "base/files/file_path.h"
 #import "base/files/file_util.h"
@@ -532,6 +534,27 @@ std::optional<base::TimeDelta> GetOverrideInfobarDuration() {
   // Makes the infobar duration longer for EGTests to make sure there is time
   // detect it, and avoid flakiness.
   return base::Seconds(30);
+}
+
+std::optional<base::TimeDelta>
+GetOverrideIgnoreEarlyTapsOnSuggestionsDuration() {
+  base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+  if (command_line->HasSwitch(
+          test_switches::kOverrideIgnoreEarlyTapsOnSuggestionsDurationMs)) {
+    const std::string value = command_line->GetSwitchValueASCII(
+        test_switches::kOverrideIgnoreEarlyTapsOnSuggestionsDurationMs);
+    if (value.empty()) {
+      return std::nullopt;
+    }
+    int duration_ms = 0;
+    CHECK(base::StringToInt(value, &duration_ms) && duration_ms >= 0)
+        << "Invalid duration for "
+        << test_switches::kOverrideIgnoreEarlyTapsOnSuggestionsDurationMs
+        << ": " << value;
+    return base::Milliseconds(duration_ms);
+  }
+  // No delays for EG tests by default.
+  return base::TimeDelta();
 }
 
 UIImage* GetPHPickerViewControllerImage() {

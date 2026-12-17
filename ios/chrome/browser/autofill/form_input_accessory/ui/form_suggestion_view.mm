@@ -14,7 +14,9 @@
 #import "components/autofill/core/browser/suggestions/suggestion_type.h"
 #import "components/autofill/ios/browser/form_suggestion.h"
 #import "components/strings/grit/components_strings.h"
+#import "ios/chrome/browser/autofill/form_input_accessory/ui/form_input_accessory_mutator.h"
 #import "ios/chrome/browser/autofill/form_input_accessory/ui/form_suggestion_label.h"
+#import "ios/chrome/browser/autofill/model/features.h"
 #import "ios/chrome/browser/autofill/model/form_suggestion_client.h"
 #import "ios/chrome/browser/autofill/model/form_suggestion_constants.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
@@ -256,6 +258,10 @@ NSString* DisplayDescriptionForSuggestion(FormSuggestion* suggestion,
 
 - (void)didTapFormSuggestionLabel:(FormSuggestionLabel*)formSuggestionLabel {
   NSUInteger index = formSuggestionLabel.suggestionIndex;
+  if ([self.mutator shouldIgnoreCompletedTapOnSuggestionAtIndex:index
+                                          wasIgnoredAtTouchDown:NO]) {
+    return;
+  }
   FormSuggestion* suggestion = formSuggestionLabel.suggestion;
   LogSelectedSuggestionIndexMetric(suggestion.type, index);
   base::RecordAction(base::UserMetricsAction(
@@ -265,6 +271,19 @@ NSString* DisplayDescriptionForSuggestion(FormSuggestion* suggestion,
   [self.formSuggestionViewDelegate formSuggestionView:self
                                   didAcceptSuggestion:suggestion
                                               atIndex:index];
+}
+
+- (BOOL)shouldIgnoreTapOnFormSuggestionLabel:
+    (FormSuggestionLabel*)formSuggestionLabel {
+  return [self.mutator
+      shouldIgnoreTapOnSuggestionAtIndex:formSuggestionLabel.suggestionIndex];
+}
+
+- (void)didIgnoreTapOnFormSuggestionLabel:
+    (FormSuggestionLabel*)formSuggestionLabel {
+  [self.mutator shouldIgnoreCompletedTapOnSuggestionAtIndex:formSuggestionLabel
+                                                                .suggestionIndex
+                                      wasIgnoredAtTouchDown:YES];
 }
 
 - (NSString*)displayDescriptionForSuggestion:(FormSuggestion*)suggestion {
@@ -309,6 +328,11 @@ NSString* DisplayDescriptionForSuggestion(FormSuggestion* suggestion,
   self.showsVerticalScrollIndicator = NO;
   self.showsHorizontalScrollIndicator = NO;
   self.canCancelContentTouches = YES;
+  if (IsFormInputAccessoryIgnoreEarlyTapsEnabled()) {
+    // Deliver `touchesBegan:` immediately so the early-tap guard measures
+    // physical touch-down instead of UIScrollView's ~150ms touch delay.
+    self.delaysContentTouches = NO;
+  }
   self.alwaysBounceHorizontal = YES;
 
   UIStackView* stackView = [[UIStackView alloc] initWithArrangedSubviews:@[]];

@@ -40,6 +40,9 @@ const char kLoadMinimalAppUI[] = "load-minimal-app-ui";
 
 const char kUseDefaultInfobarDuration[] = "use-default-infobar-duration";
 
+const char kOverrideIgnoreEarlyTapsOnSuggestionsDurationMs[] =
+    "override-ignore-early-taps-on-suggestions-duration-ms";
+
 const char kPauseStartupAtBackgroundStage[] =
     "pause-startup-at-background-stage";
 

@@ -268,6 +268,12 @@ base::TimeDelta GetSnackbarMessageDuration();
 // Returns override duration for infobar if exists.
 std::optional<base::TimeDelta> GetOverrideInfobarDuration();
 
+// Returns the override duration during which the keyboard accessory ignores
+// taps on suggestions after they appear or change, if any. Test targets
+// override this to zero since they interact with suggestions immediately.
+std::optional<base::TimeDelta>
+GetOverrideIgnoreEarlyTapsOnSuggestionsDuration();
+
 // Returns a UIImage for users of PHPickerViewController to use to skip
 // presenting that picker view controller in tests.
 UIImage* GetPHPickerViewControllerImage();

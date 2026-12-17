@@ -11,6 +11,7 @@
 #import "base/strings/string_number_conversions.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/metrics/histogram_tester.h"
+#import "base/test/metrics/user_action_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/scoped_mock_clock_override.h"
 #import "base/time/time.h"
@@ -20,17 +21,20 @@
 #import "components/strings/grit/components_strings.h"
 #import "ios/chrome/browser/autofill/branding/ui/branding_view_controller.h"
 #import "ios/chrome/browser/autofill/form_input_accessory/public/autofill_suggestion_context_menu_handler.h"
+#import "ios/chrome/browser/autofill/form_input_accessory/ui/form_input_accessory_mutator.h"
 #import "ios/chrome/browser/autofill/form_input_accessory/ui/form_input_accessory_view_controller+testing.h"
 #import "ios/chrome/browser/autofill/form_input_accessory/ui/form_input_accessory_view_controller_delegate.h"
 #import "ios/chrome/browser/autofill/form_input_accessory/ui/form_suggestion_label.h"
 #import "ios/chrome/browser/autofill/form_input_accessory/ui/form_suggestion_view.h"
 #import "ios/chrome/browser/autofill/model/features.h"
+#import "ios/chrome/browser/autofill/model/form_suggestion_client.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_utils.h"
 #import "ios/chrome/browser/toolbar/ui/toolbar_constants.h"
 #import "ios/chrome/common/ui/elements/form_input_accessory_view.h"
 #import "ios/chrome/common/ui/elements/form_input_accessory_view_text_data.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/app/uikit_test_util.h"
+#import "ios/chrome/test/scoped_key_window.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
@@ -830,4 +834,233 @@ TEST_F(FormInputAccessoryViewControllerTest, OmniboxTypingShieldHeight) {
                                   UIUserInterfaceSizeClassRegular,
                                   /*is_bottom_omnibox=*/NO),
       0.0);
+}
+
+// Fake `FormSuggestionClient` recording accepted suggestions emitted by
+// `FormInputAccessoryViewController`.
+@interface FakeFormSuggestionClient : NSObject <FormSuggestionClient>
+@property(nonatomic, readonly)
+    NSMutableArray<FormSuggestion*>* acceptedSuggestions;
+@end
+
+@implementation FakeFormSuggestionClient
+
+#pragma mark - NSObject
+
+- (instancetype)init {
+  self = [super init];
+  if (self) {
+    _acceptedSuggestions = [NSMutableArray array];
+  }
+  return self;
+}
+
+#pragma mark - FormSuggestionClient
+
+- (void)didSelectSuggestion:(FormSuggestion*)suggestion
+                    atIndex:(NSInteger)index
+                 completion:(ProceduralBlock)completion {
+  [_acceptedSuggestions addObject:suggestion];
+  if (completion) {
+    completion();
+  }
+}
+
+- (void)didSelectSuggestion:(FormSuggestion*)suggestion
+                    atIndex:(NSInteger)index
+                     params:(const autofill::FormActivityParams&)params
+                 completion:(ProceduralBlock)completion {
+  [self didSelectSuggestion:suggestion atIndex:index completion:completion];
+}
+
+@end
+
+// Fake `FormInputAccessoryMutator` recording visibility transitions and
+// controlling whether suggestion taps are ignored.
+@interface FakeFormInputAccessoryMutator : NSObject <FormInputAccessoryMutator>
+@property(nonatomic, assign) BOOL shouldIgnoreTap;
+@property(nonatomic, assign) BOOL shouldIgnoreCompletedTap;
+@property(nonatomic, readonly) NSMutableArray<NSNumber*>* visibilityChanges;
+@property(nonatomic, assign) int ignoredCompletedTapCount;
+@property(nonatomic, assign) int acceptedCompletedTapCount;
+@end
+
+@implementation FakeFormInputAccessoryMutator
+
+#pragma mark - NSObject
+
+- (instancetype)init {
+  self = [super init];
+  if (self) {
+    _visibilityChanges = [NSMutableArray array];
+  }
+  return self;
+}
+
+#pragma mark - FormInputAccessoryMutator
+
+- (void)suggestionsVisibilityDidChange:(BOOL)visible {
+  [_visibilityChanges addObject:@(visible)];
+}
+
+- (BOOL)shouldIgnoreTapOnSuggestionAtIndex:(NSInteger)index {
+  return _shouldIgnoreTap;
+}
+
+- (BOOL)shouldIgnoreCompletedTapOnSuggestionAtIndex:(NSInteger)index
+                              wasIgnoredAtTouchDown:
+                                  (BOOL)wasIgnoredAtTouchDown {
+  BOOL ignored =
+      wasIgnoredAtTouchDown || _shouldIgnoreTap || _shouldIgnoreCompletedTap;
+  if (ignored) {
+    ++_ignoredCompletedTapCount;
+  } else {
+    ++_acceptedCompletedTapCount;
+  }
+  return ignored;
+}
+
+@end
+
+// Test fixture verifying visibility reporting and tap routing through
+// `FormInputAccessoryViewController`, `FormSuggestionView`, and
+// `FormSuggestionLabel`.
+class FormInputAccessoryViewControllerSuggestionAcceptanceTest
+    : public FormInputAccessoryViewControllerTest {
+ public:
+  FormInputAccessoryViewControllerSuggestionAcceptanceTest() {
+    fake_client_ = [[FakeFormSuggestionClient alloc] init];
+    fake_mutator_ = [[FakeFormInputAccessoryMutator alloc] init];
+    view_controller_.formSuggestionClient = fake_client_;
+    view_controller_.mutator = fake_mutator_;
+  }
+
+ protected:
+  // Synthesizes a touch-down and touch-up inside the first
+  // `FormSuggestionLabel` subview.
+  void TapFirstSuggestionLabel() {
+    FormSuggestionLabel* label =
+        chrome_test_util::FindViewByClass<FormSuggestionLabel>(
+            GetFormSuggestionView());
+    ASSERT_NE(label, nil);
+    label.frame = CGRectMake(0, 0, 100, 40);
+    UITouch* touch = OCMClassMock([UITouch class]);
+    OCMStub([touch locationInView:label])
+        .andReturn(CGPointMake(CGRectGetMidX(label.bounds),
+                               CGRectGetMidY(label.bounds)));
+    NSSet<UITouch*>* touches = [NSSet setWithObject:touch];
+    [label touchesBegan:touches withEvent:nil];
+    [label touchesEnded:touches withEvent:nil];
+  }
+
+  ScopedKeyWindow scoped_key_window_;
+  FakeFormSuggestionClient* fake_client_;
+  FakeFormInputAccessoryMutator* fake_mutator_;
+};
+
+// Tests that `FormInputAccessoryViewController` reports suggestion visibility
+// transitions across window attachment, hiding/unhiding, and empty updates.
+TEST_F(FormInputAccessoryViewControllerSuggestionAcceptanceTest,
+       ReportsVisibilityTransitionsToMutator) {
+  FormSuggestion* suggestion =
+      SimpleFormSuggestion(u"Alice", autofill::SuggestionType::kAddressEntry);
+
+  // Off-window suggestions are not visible.
+  [view_controller_ showAccessorySuggestions:@[ suggestion ]];
+  EXPECT_EQ(0u, fake_mutator_.visibilityChanges.count);
+
+  // Attaching to a window makes suggestions visible.
+  [scoped_key_window_.Get() addSubview:view_controller_.view];
+  EXPECT_NSEQ((@[ @YES ]), fake_mutator_.visibilityChanges);
+
+  // Hiding the accessory view reports hidden; `-reset` unhides and reports
+  // visible again.
+  view_controller_.view.hidden = YES;
+  EXPECT_NSEQ((@[ @YES, @NO ]), fake_mutator_.visibilityChanges);
+  [view_controller_ reset];
+  EXPECT_NSEQ((@[ @YES, @NO, @YES ]), fake_mutator_.visibilityChanges);
+
+  // Clearing suggestions reports hidden; showing again reports visible.
+  [view_controller_ showAccessorySuggestions:@[]];
+  EXPECT_NSEQ((@[ @YES, @NO, @YES, @NO ]), fake_mutator_.visibilityChanges);
+  [view_controller_ showAccessorySuggestions:@[ suggestion ]];
+  EXPECT_NSEQ((@[ @YES, @NO, @YES, @NO, @YES ]),
+              fake_mutator_.visibilityChanges);
+
+  // Detaching from the window reports hidden.
+  [view_controller_.view removeFromSuperview];
+  EXPECT_NSEQ((@[ @YES, @NO, @YES, @NO, @YES, @NO ]),
+              fake_mutator_.visibilityChanges);
+}
+
+// Tests that a chip tap rejected by the mutator does not record acceptance
+// metrics or forward to `formSuggestionClient`, while an allowed tap does.
+TEST_F(FormInputAccessoryViewControllerSuggestionAcceptanceTest,
+       RoutesIgnoredAndAcceptedChipTapsThroughMutator) {
+  base::HistogramTester histogram_tester;
+  base::UserActionTester user_action_tester;
+
+  [scoped_key_window_.Get() addSubview:view_controller_.view];
+  FormSuggestion* suggestion =
+      SimpleFormSuggestion(u"Alice", autofill::SuggestionType::kAddressEntry);
+  [view_controller_ showAccessorySuggestions:@[ suggestion ]];
+
+  fake_mutator_.shouldIgnoreTap = YES;
+  TapFirstSuggestionLabel();
+  EXPECT_EQ(0u, fake_client_.acceptedSuggestions.count);
+  EXPECT_EQ(1, fake_mutator_.ignoredCompletedTapCount);
+  EXPECT_EQ(0, fake_mutator_.acceptedCompletedTapCount);
+  histogram_tester.ExpectTotalCount(
+      "Autofill.UserAcceptedSuggestionAtIndex.Address.KeyboardAccessory", 0);
+  EXPECT_EQ(0, user_action_tester.GetActionCount(
+                   "KeyboardAccessory_SuggestionAccepted"));
+
+  fake_mutator_.shouldIgnoreTap = NO;
+  TapFirstSuggestionLabel();
+  ASSERT_EQ(1u, fake_client_.acceptedSuggestions.count);
+  EXPECT_NSEQ(suggestion, fake_client_.acceptedSuggestions[0]);
+  EXPECT_EQ(1, fake_mutator_.ignoredCompletedTapCount);
+  EXPECT_EQ(1, fake_mutator_.acceptedCompletedTapCount);
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.UserAcceptedSuggestionAtIndex.Address.KeyboardAccessory", 0, 1);
+  EXPECT_EQ(1, user_action_tester.GetActionCount(
+                   "KeyboardAccessory_SuggestionAccepted"));
+
+  // A touch allowed at touch-down but rejected at touch-up is not accepted and
+  // does not emit additional acceptance metrics.
+  fake_mutator_.shouldIgnoreCompletedTap = YES;
+  TapFirstSuggestionLabel();
+  EXPECT_EQ(1u, fake_client_.acceptedSuggestions.count);
+  EXPECT_EQ(2, fake_mutator_.ignoredCompletedTapCount);
+  EXPECT_EQ(1, fake_mutator_.acceptedCompletedTapCount);
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.UserAcceptedSuggestionAtIndex.Address.KeyboardAccessory", 0, 1);
+  EXPECT_EQ(1, user_action_tester.GetActionCount(
+                   "KeyboardAccessory_SuggestionAccepted"));
+}
+
+// Tests that swapping, re-assigning, or clearing `mutator` while suggestions
+// are visible notifies the outgoing mutator `NO`, notifies the incoming mutator
+// `YES`, and avoids duplicate notifications on same-mutator assignment.
+TEST_F(FormInputAccessoryViewControllerSuggestionAcceptanceTest,
+       SettingMutatorWhileVisibleNotifiesVisibilityImmediately) {
+  [scoped_key_window_.Get() addSubview:view_controller_.view];
+  FormSuggestion* suggestion =
+      SimpleFormSuggestion(u"Alice", autofill::SuggestionType::kAddressEntry);
+  [view_controller_ showAccessorySuggestions:@[ suggestion ]];
+  EXPECT_NSEQ((@[ @YES ]), fake_mutator_.visibilityChanges);
+
+  FakeFormInputAccessoryMutator* late_mutator =
+      [[FakeFormInputAccessoryMutator alloc] init];
+  view_controller_.mutator = late_mutator;
+  EXPECT_NSEQ((@[ @YES, @NO ]), fake_mutator_.visibilityChanges);
+  EXPECT_NSEQ((@[ @YES ]), late_mutator.visibilityChanges);
+
+  // Re-assigning the same mutator does not emit a duplicate notification.
+  view_controller_.mutator = late_mutator;
+  EXPECT_NSEQ((@[ @YES ]), late_mutator.visibilityChanges);
+
+  // Clearing the mutator notifies it that visibility ended.
+  view_controller_.mutator = nil;
+  EXPECT_NSEQ((@[ @YES, @NO ]), late_mutator.visibilityChanges);
 }

@@ -10,6 +10,7 @@
 #import "ios/chrome/browser/autofill/form_input_accessory/public/autofill_suggestion_context_menu_handler.h"
 
 @class FormSuggestion;
+@protocol FormInputAccessoryMutator;
 @protocol FormSuggestionClient;
 @class FormSuggestionView;
 @class LayoutGuideCenter;
@@ -43,6 +44,9 @@
 // The delegate for FormSuggestionView events.
 @property(nonatomic, weak) id<FormSuggestionViewDelegate>
     formSuggestionViewDelegate;
+
+// Mutator for querying and recording early-tap guard decisions.
+@property(nonatomic, weak) id<FormInputAccessoryMutator> mutator;
 
 // The current suggestions this view is showing.
 @property(nonatomic, readonly) NSArray<FormSuggestion*>* suggestions;

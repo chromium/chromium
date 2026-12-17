@@ -17,8 +17,18 @@
 // Delegate for actions happening in FormSuggestionLabel.
 @protocol FormSuggestionLabelDelegate <AutofillSuggestionContextMenuHandler>
 
-// User tapped on the suggestion.
+// Called when the user completes a tap on `formSuggestionLabel`.
 - (void)didTapFormSuggestionLabel:(FormSuggestionLabel*)formSuggestionLabel;
+
+// Called when a touch begins on `formSuggestionLabel`. Returns YES if the tap
+// should be ignored.
+- (BOOL)shouldIgnoreTapOnFormSuggestionLabel:
+    (FormSuggestionLabel*)formSuggestionLabel;
+
+// Called when the user completes a tap on `formSuggestionLabel` that was
+// ignored at touch-down.
+- (void)didIgnoreTapOnFormSuggestionLabel:
+    (FormSuggestionLabel*)formSuggestionLabel;
 
 // Returns the display description for a suggestion.
 - (NSString*)displayDescriptionForSuggestion:(FormSuggestion*)suggestion;

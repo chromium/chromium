@@ -10,6 +10,7 @@
 #import "base/check.h"
 #import "base/check_op.h"
 #import "base/containers/fixed_flat_set.h"
+#import "base/containers/flat_map.h"
 #import "base/feature_list.h"
 #import "base/ios/block_types.h"
 #import "base/ios/ios_util.h"
@@ -18,6 +19,7 @@
 #import "base/not_fatal_until.h"
 #import "base/strings/string_util.h"
 #import "base/strings/sys_string_conversions.h"
+#import "base/time/time.h"
 #import "base/unguessable_token.h"
 #import "components/autofill/core/browser/data_manager/addresses/address_data_manager.h"
 #import "components/autofill/core/browser/data_manager/payments/payments_data_manager.h"
@@ -47,7 +49,9 @@
 #import "components/webauthn/ios/ios_webauthn_credentials_delegate.h"
 #import "components/webauthn/ios/ios_webauthn_credentials_delegate_factory.h"
 #import "components/webauthn/ios/passkey_suggestion_utils.h"
+#import "ios/chrome/app/tests_hook.h"
 #import "ios/chrome/browser/autofill/form_input_accessory/coordinator/form_input_accessory_mediator_handler.h"
+#import "ios/chrome/browser/autofill/form_input_accessory/coordinator/form_suggestion_early_tap_guard.h"
 #import "ios/chrome/browser/autofill/form_input_accessory/public/form_input_accessory_chromium_text_data.h"
 #import "ios/chrome/browser/autofill/form_input_accessory/ui/form_input_accessory_consumer.h"
 #import "ios/chrome/browser/autofill/form_input_accessory/ui/form_suggestion_view.h"
@@ -179,6 +183,13 @@ bool IsShowingSuggestionsForField(
                                      params.field_renderer_id);
 }
 
+// Returns the active protection window duration, using the test hook override
+// when configured.
+base::TimeDelta EffectiveIgnoreEarlyTapsDuration() {
+  return tests_hook::GetOverrideIgnoreEarlyTapsOnSuggestionsDuration().value_or(
+      kIgnoreEarlyTapsOnSuggestionsDuration);
+}
+
 }  // namespace
 
 @interface FormInputAccessoryMediator () <AutofillBottomSheetObserving,
@@ -298,6 +309,16 @@ bool IsShowingSuggestionsForField(
   // suggestion IPH) already ran, avoiding duplicates on re-render.
   std::optional<autofill::AutofillClient::SuggestionUiSessionId>
       _lastNotifiedSuggestionUiSessionId;
+
+  // Guard ignoring early taps right after suggestions appear or change.
+  // TODO(crbug.com/580920448): Delegate to `AutofillSuggestionControllerIOS`
+  // once it owns keyboard accessory suggestions, and remove this guard once
+  // legacy providers are retired.
+  std::optional<FormSuggestionEarlyTapGuard> _earlyTapGuard;
+
+  // Touch-down timestamps keyed by suggestion index so completion metrics and
+  // guard checks measure physical touch-down without exposing time to views.
+  base::flat_map<NSInteger, base::TimeTicks> _touchBeganTimesByIndex;
 }
 
 - (instancetype)
@@ -316,6 +337,9 @@ bool IsShowingSuggestionsForField(
          engagementTracker:(feature_engagement::Tracker*)engagementTracker {
   self = [super init];
   if (self) {
+    if (IsFormInputAccessoryIgnoreEarlyTapsEnabled()) {
+      _earlyTapGuard.emplace(EffectiveIgnoreEarlyTapsDuration());
+    }
     _consumer = consumer;
     _consumer.navigationDelegate = self;
     _handler = handler;
@@ -426,6 +450,10 @@ bool IsShowingSuggestionsForField(
 - (void)disconnect {
   _isDisconnected = YES;
   _suggestionControllerObserverBridge.reset();
+  [self clearEarlyTapState];
+  if (_earlyTapGuard.has_value()) {
+    _earlyTapGuard->SetSurfaceVisible(false);
+  }
   _formActivityObserverBridge.reset();
   _autofillBottomSheetObserverBridge.reset();
   _personalDataManagerObserver = nullptr;
@@ -496,6 +524,7 @@ bool IsShowingSuggestionsForField(
 
 - (void)resetSuggestions {
   _suggestionsHaveBeenShown = NO;
+  [self clearEarlyTapState];
   [self.consumer showAccessorySuggestions:@[]];
   [self updateSuggestionsIfNeeded];
 }
@@ -665,6 +694,7 @@ bool IsShowingSuggestionsForField(
       [self clearSuggestionState];
     } else {
       _suggestionsHaveBeenShown = NO;
+      [self clearEarlyTapState];
     }
     [self.consumer showNavigationButtons];
     return;
@@ -1061,6 +1091,7 @@ bool IsShowingSuggestionsForField(
   self.consumer.currentFieldId = suggestions.count > 0
                                      ? _lastSeenParams.field_renderer_id
                                      : autofill::FieldRendererId();
+  [self updateEarlyTapGuardWithSuggestions:suggestions];
   [self.consumer showAccessorySuggestions:suggestions];
   if (suggestions.count > 0) {
     std::optional<autofill::AutofillClient::SuggestionUiSessionId> sessionId =
@@ -1158,6 +1189,7 @@ bool IsShowingSuggestionsForField(
   self.consumer.mainFillingProduct = mainFillingProduct;
   self.consumer.currentFieldId = _lastSeenParams.field_renderer_id;
   _suggestionsHaveBeenShown = suggestions.count > 0;
+  [self updateEarlyTapGuardWithSuggestions:suggestions];
   [self.consumer showAccessorySuggestions:suggestions];
   if (firstSuggestion &&
       firstSuggestion.provider.type == SuggestionProviderTypeAutofill) {
@@ -1262,6 +1294,7 @@ bool IsShowingSuggestionsForField(
   _lastSeenParams = autofill::FormActivityParams();
   _hasLastSeenParams = NO;
   _suggestionsHaveBeenShown = NO;
+  [self clearEarlyTapState];
   self.currentProvider = nil;
   _currentSuggestionProvider = nil;
 }
@@ -1307,6 +1340,50 @@ bool IsShowingSuggestionsForField(
   if (observableBoolean == _bottomOmniboxEnabled) {
     [self.consumer newOmniboxPositionIsBottom:_bottomOmniboxEnabled.value];
   }
+}
+
+#pragma mark - FormInputAccessoryMutator
+
+- (void)suggestionsVisibilityDidChange:(BOOL)visible {
+  if (_isDisconnected || !_earlyTapGuard.has_value()) {
+    return;
+  }
+  _earlyTapGuard->SetSurfaceVisible(visible);
+  if (!visible) {
+    _touchBeganTimesByIndex.clear();
+  }
+}
+
+- (BOOL)shouldIgnoreTapOnSuggestionAtIndex:(NSInteger)index {
+  if (_isDisconnected) {
+    return YES;
+  }
+  if (!_earlyTapGuard.has_value()) {
+    return NO;
+  }
+  const base::TimeTicks now = base::TimeTicks::Now();
+  _touchBeganTimesByIndex[index] = now;
+  return _earlyTapGuard->ShouldIgnoreTap(now);
+}
+
+- (BOOL)shouldIgnoreCompletedTapOnSuggestionAtIndex:(NSInteger)index
+                              wasIgnoredAtTouchDown:
+                                  (BOOL)wasIgnoredAtTouchDown {
+  if (_isDisconnected) {
+    return YES;
+  }
+  if (!_earlyTapGuard.has_value()) {
+    return NO;
+  }
+  const std::optional<base::TimeTicks> touchBeganTime =
+      [self consumeTouchBeganTimeForIndex:index];
+  // Re-evaluate as defense in depth so a touch that began before a mid-touch
+  // visibility toggle (which clears `_touchBeganTimesByIndex` and restarts the
+  // window) fails closed instead of accepting on release.
+  const bool ignored =
+      wasIgnoredAtTouchDown || _earlyTapGuard->ShouldIgnoreTap(touchBeganTime);
+  _earlyTapGuard->RecordCompletedTap(ignored, touchBeganTime);
+  return ignored;
 }
 
 #pragma mark - FormSuggestionClient
@@ -1462,6 +1539,49 @@ bool IsShowingSuggestionsForField(
 }
 
 #pragma mark - Private
+
+// Updates `_earlyTapGuard` with `suggestions` about to be sent to the consumer.
+- (void)updateEarlyTapGuardWithSuggestions:
+    (NSArray<FormSuggestion*>*)suggestions {
+  if (!_earlyTapGuard.has_value()) {
+    return;
+  }
+  if (suggestions.count == 0) {
+    [self clearEarlyTapState];
+    return;
+  }
+  std::optional<FormSuggestionEarlyTapGuard::TargetField> targetField;
+  if (_hasLastSeenParams) {
+    targetField = FormSuggestionEarlyTapGuard::TargetField{
+        .frame_id = _lastSeenParams.frame_id,
+        .form_renderer_id = _lastSeenParams.form_renderer_id,
+        .field_renderer_id = _lastSeenParams.field_renderer_id,
+    };
+  }
+  _earlyTapGuard->OnSuggestionsUpdated(std::move(targetField), suggestions);
+}
+
+// Clears the displayed suggestions from the early-tap guard and drops any
+// pending touch-down timestamps.
+- (void)clearEarlyTapState {
+  if (_earlyTapGuard.has_value()) {
+    _earlyTapGuard->OnSuggestionsUpdated(std::nullopt, @[]);
+  }
+  _touchBeganTimesByIndex.clear();
+}
+
+// Returns and removes the recorded touch-down timestamp for `index`, or
+// `std::nullopt` when no touch-down was recorded.
+- (std::optional<base::TimeTicks>)consumeTouchBeganTimeForIndex:
+    (NSInteger)index {
+  auto it = _touchBeganTimesByIndex.find(index);
+  if (it == _touchBeganTimesByIndex.end()) {
+    return std::nullopt;
+  }
+  base::TimeTicks touchBeganTime = it->second;
+  _touchBeganTimesByIndex.erase(it);
+  return touchBeganTime;
+}
 
 // Handles the reauthentication result of a selected suggestion.
 - (void)handleReauthenticationResult:(ReauthenticationResult)result

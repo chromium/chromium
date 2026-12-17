@@ -6,6 +6,8 @@
 #import "ios/chrome/app/tests_hook.h"
 // clang-format on
 
+#import <optional>
+
 #import "base/memory/scoped_refptr.h"
 #import "base/test/allow_check_is_test_for_testing.h"
 #import "base/time/time.h"
@@ -192,6 +194,12 @@ base::TimeDelta GetSnackbarMessageDuration() {
 
 std::optional<base::TimeDelta> GetOverrideInfobarDuration() {
   return std::nullopt;
+}
+
+std::optional<base::TimeDelta>
+GetOverrideIgnoreEarlyTapsOnSuggestionsDuration() {
+  // No artificial delays for tests.
+  return base::TimeDelta();
 }
 
 UIImage* GetPHPickerViewControllerImage() {
