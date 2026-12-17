@@ -14,8 +14,16 @@
 // static
 InitialWebUIProfileService* InitialWebUIProfileServiceFactory::GetForProfile(
     Profile* profile) {
-  return static_cast<InitialWebUIProfileService*>(
-      GetInstance()->GetServiceForBrowserContext(profile, true));
+  InitialWebUIProfileServiceFactory* factory = GetInstance();
+  auto* service = static_cast<InitialWebUIProfileService*>(
+      factory->GetServiceForBrowserContext(profile, true));
+  // With single-profile prerendering, the first profile that gets a service
+  // claims the slot, so later profiles get null.
+  if (service &&
+      InitialWebUIProfileService::IsSingleProfilePrerenderingEnabled()) {
+    factory->has_single_profile_service_ = true;
+  }
+  return service;
 }
 
 // static
@@ -72,12 +80,32 @@ InitialWebUIProfileServiceFactory::BuildServiceInstanceForBrowserContext(
     return nullptr;
   }
   Profile* profile = Profile::FromBrowserContext(context);
+  if (InitialWebUIProfileService::IsSingleProfilePrerenderingEnabled()) {
+    if (!profile->AllowsBrowserWindows() || has_single_profile_service_) {
+      return nullptr;
+    }
+  }
   return std::make_unique<InitialWebUIProfileService>(profile);
 }
 
 bool InitialWebUIProfileServiceFactory::ServiceIsCreatedWithBrowserContext()
     const {
-  // Eagerly instantiate this service so prewarming starts as soon as the
-  // profile is ready.
-  return true;
+  // With single-profile prerendering, defer instantiation until a profile
+  // actually opens a normal window (or builds a startup spare), so a regular
+  // profile initialized in the background does not claim the single slot first.
+  // Otherwise eagerly instantiate so legacy profile prewarming starts as soon
+  // as the profile is ready.
+  return !InitialWebUIProfileService::IsSingleProfilePrerenderingEnabled();
+}
+
+void InitialWebUIProfileServiceFactory::BrowserContextShutdown(
+    content::BrowserContext* context) {
+  const bool had_service = IsServiceCreated(context);
+  ProfileKeyedServiceFactory::BrowserContextShutdown(context);
+  // Clear unconditionally (not gated on the feature param) so a test that
+  // tears down ScopedFeatureList before destroying its TestingProfile does not
+  // leak state into later tests.
+  if (had_service) {
+    has_single_profile_service_ = false;
+  }
 }

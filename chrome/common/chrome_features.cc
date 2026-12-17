@@ -2089,6 +2089,16 @@ BASE_FEATURE_PARAM(bool,
                    kTopChromeWebUIPrerenderingAtStartup,
                    &kTopChromeWebUIPrerendering,
                    false);
+// Whether per-profile prerendering only creates spares for the first regular
+// profile that uses it, instead of keeping one spare per regular profile.
+// Intended for platforms such as ChromeOS where `TopChromeWebUIProfile` is not
+// enabled and memory constraints limit extra per-profile spares. Has no effect
+// when `TopChromeWebUIPrerenderingUnbound` is active, because unbound mode
+// already holds a single process-wide spare across all profiles.
+BASE_FEATURE_PARAM(bool,
+                   kTopChromeWebUIPrerenderingSingleProfile,
+                   &kTopChromeWebUIPrerendering,
+                   false);
 // Switches location bar over to a WebUI implementation.
 // See crbug.com/470042732
 BASE_FEATURE(kWebUILocationBar, base::FEATURE_DISABLED_BY_DEFAULT);

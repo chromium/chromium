@@ -367,10 +367,9 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
   EXPECT_TRUE(initial_prefs.fantasy_font_family_map.empty());
   EXPECT_TRUE(initial_prefs.math_font_family_map.empty());
 
-  EXPECT_EQ("flex",
-            content::EvalJs(initial_webui_web_contents.get(),
-                            "getComputedStyle(document.querySelector("
-                            "'toolbar-app')).display"));
+  EXPECT_EQ("flex", content::EvalJs(initial_webui_web_contents.get(),
+                                    "getComputedStyle(document.querySelector("
+                                    "'toolbar-app')).display"));
 }
 
 // Initial WebUI shares its process with other TopChrome WebUIs, and all of them
@@ -2266,7 +2265,8 @@ using TakeResult = WebUIContentsPrerenderer::TakeResult;
 std::vector<base::test::FeatureRefAndParams> GetRefillFeatures(
     std::vector<base::test::FeatureRefAndParams> additional_features,
     bool unbound = false,
-    bool at_startup = false) {
+    bool at_startup = false,
+    bool single_profile = false) {
   additional_features.emplace_back(
       features::kWebUIReloadButton,
       base::FieldTrialParams{
@@ -2279,6 +2279,9 @@ std::vector<base::test::FeatureRefAndParams> GetRefillFeatures(
       {"TopChromeWebUIPrerenderingAtStartup", at_startup ? "true" : "false"}};
   if (unbound) {
     prerendering_params["TopChromeWebUIPrerenderingUnbound"] = "true";
+  }
+  if (single_profile) {
+    prerendering_params["TopChromeWebUIPrerenderingSingleProfile"] = "true";
   }
   additional_features.emplace_back(features::kTopChromeWebUIPrerendering,
                                    std::move(prerendering_params));
@@ -2301,11 +2304,13 @@ class InitialWebUIProfilePrewarmRefillBrowserTest
       std::vector<base::test::FeatureRefAndParams> additional_features,
       std::vector<base::test::FeatureRef> disabled_features,
       bool unbound = false,
-      bool at_startup = false)
+      bool at_startup = false,
+      bool single_profile = false)
       : InitialWebUIBrowserTestBase(
             GetRefillFeatures(std::move(additional_features),
                               unbound,
-                              at_startup),
+                              at_startup,
+                              single_profile),
             std::move(disabled_features)) {}
 
   InitialWebUIProfileService* GetService() {
@@ -2834,6 +2839,106 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(spare, service->toolbar_web_contents_for_testing());
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
+
+// Parameterized on `TopChromeWebUIPrerenderingAtStartup`.
+class InitialWebUISingleProfilePrerenderBrowserTest
+    : public InitialWebUIProfilePrewarmRefillBrowserTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  InitialWebUISingleProfilePrerenderBrowserTest()
+      : InitialWebUIProfilePrewarmRefillBrowserTest(
+            /*additional_features=*/{},
+            /*disabled_features=*/{features::kTopChromeWebUISharedRenderer},
+            /*unbound=*/false,
+            /*at_startup=*/GetParam(),
+            /*single_profile=*/true) {}
+};
+
+// Verifies that `TopChromeWebUIPrerenderingSingleProfile` prerenders for the
+// first regular profile (with `TopChromeWebUIPrerenderingAtStartup`, its
+// startup window adopts the startup spare), while a second regular profile
+// gets no service or spare, even when it requests a startup spare, and builds
+// its toolbar inline.
+IN_PROC_BROWSER_TEST_P(InitialWebUISingleProfilePrerenderBrowserTest,
+                       PrerendersForFirstProfileOnly) {
+  const bool at_startup = GetParam();
+  if (at_startup) {
+    base::HistogramBase* histogram =
+        base::StatisticsRecorder::FindHistogram(kTakeResultHistogram);
+    ASSERT_TRUE(histogram);
+    std::unique_ptr<base::HistogramSamples> samples =
+        histogram->SnapshotSamples();
+    EXPECT_EQ(1, samples->GetCount(static_cast<base::HistogramBase::Sample32>(
+                     TakeResult::kAdopted)));
+    EXPECT_EQ(0, samples->GetCount(static_cast<base::HistogramBase::Sample32>(
+                     TakeResult::kNoSpare)));
+  }
+
+  InitialWebUIProfileService* service = GetService();
+  ASSERT_TRUE(service);
+  content::WebContents* spare = WaitForPrewarmedToolbar(service);
+  ASSERT_TRUE(spare);
+
+  {
+    base::HistogramTester histogram_tester;
+    BrowserWindowInterface* second_browser =
+        CreateBrowser(browser()->GetProfile());
+    ASSERT_TRUE(second_browser);
+    EXPECT_EQ(spare, GetToolbarContents(second_browser));
+    histogram_tester.ExpectUniqueSample(kTakeResultHistogram,
+                                        TakeResult::kAdopted, 1);
+  }
+  content::WebContents* refilled_spare = WaitForPrewarmedToolbar(service);
+  ASSERT_TRUE(refilled_spare);
+
+// Creating profiles needs a full user session on ChromeOS.
+#if !BUILDFLAG(IS_CHROMEOS)
+  ProfileManager* profile_manager = g_browser_process->profile_manager();
+  Profile& secondary_profile = profiles::testing::CreateProfileSync(
+      profile_manager, profile_manager->user_data_dir().Append(
+                           FILE_PATH_LITERAL("SecondarySingleProfile")));
+  base::HistogramTester secondary_histograms;
+  if (at_startup) {
+    InitialWebUIProfileService::MaybeBuildStartupSpare(secondary_profile);
+  }
+  EXPECT_FALSE(
+      InitialWebUIProfileServiceFactory::GetForProfile(&secondary_profile));
+
+  BrowserWindowInterface* secondary_browser = CreateBrowser(&secondary_profile);
+  ASSERT_TRUE(secondary_browser);
+  content::WebContents* secondary_toolbar =
+      GetToolbarContents(secondary_browser);
+  ASSERT_TRUE(secondary_toolbar);
+  EXPECT_NE(refilled_spare, secondary_toolbar);
+  EXPECT_EQ(&secondary_profile, secondary_toolbar->GetBrowserContext());
+  // A second window on the secondary profile still builds inline with no spare.
+  BrowserWindowInterface* secondary_browser2 =
+      CreateBrowser(&secondary_profile);
+  ASSERT_TRUE(secondary_browser2);
+  EXPECT_FALSE(
+      InitialWebUIProfileServiceFactory::GetForProfile(&secondary_profile));
+  EXPECT_NE(refilled_spare, GetToolbarContents(secondary_browser2));
+  secondary_histograms.ExpectTotalCount(kTakeResultHistogram, 0);
+  EXPECT_EQ(refilled_spare, service->toolbar_web_contents_for_testing());
+
+  // Opening another window on the first profile still adopts its refilled
+  // spare.
+  base::HistogramTester primary_histograms;
+  BrowserWindowInterface* third_primary =
+      CreateBrowser(browser()->GetProfile());
+  ASSERT_TRUE(third_primary);
+  EXPECT_EQ(refilled_spare, GetToolbarContents(third_primary));
+  primary_histograms.ExpectUniqueSample(kTakeResultHistogram,
+                                        TakeResult::kAdopted, 1);
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         InitialWebUISingleProfilePrerenderBrowserTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "AtStartup" : "AfterFirstWindow";
+                         });
 
 class InitialWebUIUnboundPrerenderBrowserTest
     : public InitialWebUIProfilePrewarmRefillBrowserTest {

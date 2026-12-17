@@ -132,6 +132,12 @@ bool InitialWebUIProfileService::IsUnboundPrerenderingEnabled() {
 }
 
 // static
+bool InitialWebUIProfileService::IsSingleProfilePrerenderingEnabled() {
+  return IsPrerenderingEnabled() && !IsUnboundPrerenderingEnabled() &&
+         features::kTopChromeWebUIPrerenderingSingleProfile.Get();
+}
+
+// static
 InitialWebUIProfileService*
 InitialWebUIProfileService::GetForTopChromeWebUIProfile() {
   CHECK(IsUnboundPrerenderingEnabled());

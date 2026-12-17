@@ -36,12 +36,13 @@ class WebContents;
 // before the first window instead, and the first window adopts it. After each
 // take, a `WebUIContentsPrerenderer` keeps a prewarmed toolbar ready for the
 // next window, and the service builds it and checks that its staleness inputs
-// are still current. In per-profile mode, each regular
-// profile owns a service and drops its spare when that profile's last window
-// closes. With `TopChromeWebUIPrerenderingUnbound`, `TopChromeWebUIProfile`
-// owns one process-wide unbound service whose spare binds the adopting window's
-// profile on take and drops when the last normal window across all profiles
-// closes.
+// are still current. In per-profile mode, each regular profile owns a service
+// (or only the first regular profile that uses prerendering when
+// `TopChromeWebUIPrerenderingSingleProfile` is enabled) and drops its spare
+// when that profile's last window closes. With
+// `TopChromeWebUIPrerenderingUnbound`, `TopChromeWebUIProfile` owns one
+// process-wide unbound service whose spare binds the adopting window's profile
+// on take and drops when the last normal window across all profiles closes.
 class InitialWebUIProfileService : public KeyedService,
                                    public BrowserCollectionObserver,
                                    public WebUIContentsPrerenderer::Delegate {
@@ -81,6 +82,11 @@ class InitialWebUIProfileService : public KeyedService,
   // Returns whether new windows of any profile share one unbound toolbar spare
   // in `TopChromeWebUIProfile` instead of per-profile spares.
   static bool IsUnboundPrerenderingEnabled();
+
+  // Returns whether per-profile prerendering is restricted to a single regular
+  // profile (the first regular profile that uses it). Always false in unbound
+  // mode, which already keeps one process-wide spare across all profiles.
+  static bool IsSingleProfilePrerenderingEnabled();
 
   // Returns the unbound-mode service for `TopChromeWebUIProfile`, creating it
   // on first use, or null when `TopChromeWebUIProfile` does not exist or is

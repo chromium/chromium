@@ -31,6 +31,13 @@ class InitialWebUIProfileServiceFactory : public ProfileKeyedServiceFactory {
   std::unique_ptr<KeyedService> BuildServiceInstanceForBrowserContext(
       content::BrowserContext* context) const override;
   bool ServiceIsCreatedWithBrowserContext() const override;
+  void BrowserContextShutdown(content::BrowserContext* context) override;
+
+  // When `IsSingleProfilePrerenderingEnabled()` is true, tracks whether a
+  // regular profile already owns a prerendering service. Set in
+  // `GetForProfile()` and cleared in `BrowserContextShutdown()` when that
+  // profile shuts down.
+  bool has_single_profile_service_ = false;
 };
 
 #endif  // CHROME_BROWSER_UI_WAAP_INITIAL_WEBUI_PROFILE_SERVICE_FACTORY_H_
