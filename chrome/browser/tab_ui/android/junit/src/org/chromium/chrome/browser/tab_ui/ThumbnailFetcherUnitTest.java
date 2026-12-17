@@ -19,6 +19,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -29,7 +30,8 @@ import org.chromium.chrome.browser.tab_ui.ThumbnailProvider.MultiThumbnailMetada
 public class ThumbnailFetcherUnitTest {
     private static final Size SIZE = new Size(378, 987);
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private ThumbnailProvider mThumbnailProvider;
     @Mock private Callback<Drawable> mCallback;

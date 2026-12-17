@@ -11,6 +11,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyFloat;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -29,6 +30,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.annotation.Config;
 
 import org.chromium.base.ContextUtils;
@@ -50,7 +52,8 @@ import java.util.List;
 public class TabContentManagerUnitTest {
     private static final long NATIVE_PTR = 12345L;
 
-    @Rule public MockitoRule mockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private BrowserControlsStateProvider mBrowserControlsStateProvider;
     @Mock private TabFinder mTabFinder;
@@ -66,11 +69,11 @@ public class TabContentManagerUnitTest {
     @Before
     public void setUp() {
         TabContentManagerJni.setInstanceForTesting(mTabContentManagerJni);
-        when(mTabContentManagerJni.init(any(), anyInt(), anyInt(), anyInt(), anyBoolean()))
+        lenient()
+                .when(mTabContentManagerJni.init(any(), anyInt(), anyInt(), anyInt(), anyBoolean()))
                 .thenAnswer(inv -> JniUniquePtr.createForTesting(NATIVE_PTR));
 
         mContext = ContextUtils.getApplicationContext();
-        when(mBrowserControlsStateProvider.getTopVisibleContentOffset()).thenReturn(0f);
 
         mViewToDraw = new View(mContext);
         MarginLayoutParams params = new MarginLayoutParams(200, 200);
