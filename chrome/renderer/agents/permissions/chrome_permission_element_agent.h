@@ -65,6 +65,7 @@ class ChromePermissionElementAgent : public content::RenderFrameObserver {
       const std::optional<base::UnguessableToken>& content_id);
   void HandleDestroyPrompt(const std::string& content_id);
   void HandleUpdateRequest(const std::string& content_id,
+                           std::string conversation_id,
                            std::vector<int32_t> read_tab_ids,
                            std::vector<int32_t> actuate_tab_ids,
                            std::vector<std::string> origins);

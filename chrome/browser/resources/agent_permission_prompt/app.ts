@@ -291,7 +291,26 @@ export class AgentPermissionPromptAppElement extends CrLitElement {
     if (!this.state_ || this.isDecided_() || !this.hasAnySelection_()) {
       return;
     }
-    this.handler_.approve(this.state_.requestId);
+    const readTabIds: number[] = [];
+    const actuateTabIds: number[] = [];
+    for (const tab of this.getSharedTabs_()) {
+      if (!tab.selected) {
+        continue;
+      }
+      if (tab.mode === 'actuate') {
+        actuateTabIds.push(tab.tabId);
+      } else {
+        readTabIds.push(tab.tabId);
+      }
+    }
+    const origins: string[] = [];
+    for (const origin of this.getOrigins_()) {
+      if (origin.selected) {
+        origins.push(origin.pattern);
+      }
+    }
+    this.handler_.approve(
+        this.state_.requestId, {readTabIds, actuateTabIds, origins});
   }
 
   protected onDenyClick_() {

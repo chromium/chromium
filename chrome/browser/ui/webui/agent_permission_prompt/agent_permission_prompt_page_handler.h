@@ -43,7 +43,9 @@ class AgentPermissionPromptPageHandler
 
   // agent_permission_prompt::mojom::PageHandler:
   void GetState(GetStateCallback callback) override;
-  void Approve(uint64_t request_id) override;
+  void Approve(
+      uint64_t request_id,
+      agent_permission_prompt::mojom::ApprovedPermissionsPtr approved) override;
   void Deny(uint64_t request_id) override;
   void SetPreferredSize(const gfx::Size& size) override;
 

@@ -128,7 +128,7 @@ IN_PROC_BROWSER_TEST_F(AgentPermissionPromptUIEnabledBrowserTest,
   auto request = agents::mojom::ChromePermissionRequest::New();
   request->read_tab_ids = {tab_id};
   request->origins.push_back(url::Origin::Create(GURL("https://example.com")));
-  state->UpdateRequest("Test Agent", std::move(request));
+  state->UpdateRequest("ext-id", "Test Agent", std::move(request));
 
   ASSERT_TRUE(content::NavigateToURL(
       web_contents, GURL(chrome::kChromeUIAgentPermissionPromptURL)));
@@ -163,13 +163,15 @@ IN_PROC_BROWSER_TEST_F(AgentPermissionPromptUIEnabledBrowserTest,
   EXPECT_EQ(prompt_state->origins[0]->display_label, "example.com");
 
   // Stale request_id is ignored.
-  handler->Approve(/*request_id=*/999);
+  handler->Approve(/*request_id=*/999,
+                   agent_permission_prompt::mojom::ApprovedPermissions::New());
   handler.FlushForTesting();
   EXPECT_EQ(state->last_decision(),
             agents::ChromePermissionPromptState::Decision::kNone);
 
   handler->SetPreferredSize(gfx::Size(320, 240));
-  handler->Approve(prompt_state->request_id);
+  handler->Approve(prompt_state->request_id,
+                   agent_permission_prompt::mojom::ApprovedPermissions::New());
   handler.FlushForTesting();
   EXPECT_EQ(state->preferred_overlay_size(), gfx::Size(320, 240));
   EXPECT_EQ(state->last_decision(),
@@ -190,7 +192,7 @@ IN_PROC_BROWSER_TEST_F(AgentPermissionPromptUIEnabledBrowserTest,
   auto second_request = agents::mojom::ChromePermissionRequest::New();
   second_request->origins.push_back(
       url::Origin::Create(GURL("http://insecure.test")));
-  state->UpdateRequest("Test Agent", std::move(second_request));
+  state->UpdateRequest("ext-id", "Test Agent", std::move(second_request));
   ASSERT_EQ(state->request_id(), 2u);
   handler->Deny(/*request_id=*/1);
   handler.FlushForTesting();
@@ -228,7 +230,7 @@ IN_PROC_BROWSER_TEST_F(AgentPermissionPromptUIEnabledBrowserTest,
   auto request = agents::mojom::ChromePermissionRequest::New();
   request->actuate_tab_ids = {tab_id};
   request->origins.push_back(url::Origin::Create(GURL("https://example.com")));
-  state->UpdateRequest("Test Agent", std::move(request));
+  state->UpdateRequest("ext-id", "Test Agent", std::move(request));
 
   ASSERT_TRUE(content::NavigateToURL(
       web_contents, GURL(chrome::kChromeUIAgentPermissionPromptURL)));
@@ -269,7 +271,7 @@ IN_PROC_BROWSER_TEST_F(AgentPermissionPromptUIEnabledBrowserTest,
   auto request2 = agents::mojom::ChromePermissionRequest::New();
   request2->origins.push_back(
       url::Origin::Create(GURL("http://insecure.test")));
-  state->UpdateRequest("Test Agent", std::move(request2));
+  state->UpdateRequest("ext-id", "Test Agent", std::move(request2));
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return content::EvalJs(
                web_contents,

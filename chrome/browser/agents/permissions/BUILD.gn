@@ -20,6 +20,7 @@ source_set("permissions") {
     "//base",
     "//chrome/common/agents/permissions/mojom",
     "//content/public/browser",
+    "//extensions/common:extension_id",
     "//ui/gfx/geometry",
   ]
 }
@@ -67,11 +68,14 @@ source_set("browser_tests") {
     ":permissions",
     "//base",
     "//base/test:test_support",
+    "//chrome/browser/agents",
+    "//chrome/browser/extensions",
     "//chrome/browser/extensions:test_support",
     "//chrome/browser/ui/webui/agent_permission_prompt",
     "//chrome/common",
     "//components/surface_embed/browser",
     "//components/surface_embed/common:mojom",
+    "//components/tabs:public",
     "//content/public/browser",
     "//content/test:test_support",
     "//extensions:test_support",

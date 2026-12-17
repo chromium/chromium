@@ -35,9 +35,11 @@ ChromePermissionPromptState::ChromePermissionPromptState(
 ChromePermissionPromptState::~ChromePermissionPromptState() = default;
 
 void ChromePermissionPromptState::UpdateRequest(
+    extensions::ExtensionId requester_extension_id,
     std::string requester_label,
     mojom::ChromePermissionRequestPtr request) {
   ++request_id_;
+  requester_extension_id_ = std::move(requester_extension_id);
   requester_label_ = std::move(requester_label);
   current_request_ = std::move(request);
   last_decision_ = Decision::kNone;

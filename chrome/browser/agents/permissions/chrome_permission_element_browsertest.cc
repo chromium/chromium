@@ -17,9 +17,13 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/unguessable_token.h"
+#include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_service.h"
+#include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/agents/permissions/chrome_permission_host_impl.h"
 #include "chrome/browser/agents/permissions/chrome_permission_prompt_state.h"
 #include "chrome/browser/extensions/extension_browsertest.h"
+#include "chrome/browser/extensions/extension_tab_util.h"
 #include "chrome/browser/ui/webui/agent_permission_prompt/agent_permission_prompt_ui.h"
 #include "chrome/common/agents/permissions/mojom/chrome_permission.mojom.h"
 #include "chrome/common/chrome_features.h"
@@ -27,6 +31,7 @@
 #include "components/surface_embed/browser/surface_embed_handle.h"
 #include "components/surface_embed/browser/surface_embed_host.h"
 #include "components/surface_embed/common/surface_embed.mojom.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/surface_embed_connector.h"
@@ -582,6 +587,110 @@ IN_PROC_BROWSER_TEST_F(ChromePermissionElementBrowserTest,
                            "window.__events.includes('el2:deny')")
         .ExtractBool();
   }));
+}
+
+IN_PROC_BROWSER_TEST_F(ChromePermissionElementBrowserTest,
+                       AllowGrantsSelectedPermissionsInAgentService) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  content::WebContents* web_tab_contents = GetActiveWebContents();
+  ASSERT_TRUE(NavigateToURL(web_tab_contents,
+                            embedded_test_server()->GetURL("/empty.html")));
+  const int web_tab_id =
+      extensions::ExtensionTabUtil::GetTabId(web_tab_contents);
+  tabs::TabInterface* web_tab =
+      tabs::TabInterface::MaybeGetFromContents(web_tab_contents);
+  ASSERT_TRUE(web_tab);
+  const tabs::TabHandle web_tab_handle = web_tab->GetHandle();
+
+  extensions::TestExtensionDir dir;
+  const extensions::Extension* extension = LoadPermissionTestExtension(dir);
+  ASSERT_TRUE(extension);
+
+  auto* agent_service = AgentServiceFactory::GetForProfile(profile());
+  ASSERT_TRUE(agent_service);
+  Agent::Conversation conversation;
+  conversation.id = "conv-1";
+  conversation.title = u"Test Conversation";
+  conversation.status = Agent::Conversation::Status::kOngoing;
+  std::vector<Agent::Conversation> conversations;
+  conversations.push_back(std::move(conversation));
+  ASSERT_TRUE(agent_service->SetConversations(extension->id(),
+                                              std::move(conversations)));
+
+  Agent::Conversation::Task task;
+  task.title = u"Test Task";
+  ASSERT_TRUE(
+      agent_service->StartTask(extension->id(), "conv-1", std::move(task)));
+
+  // Open the extension page in a second tab so `web_tab_contents` stays open.
+  ASSERT_TRUE(AddTabAtIndex(1, extension->GetResourceURL("page.html"),
+                            ui::PAGE_TRANSITION_TYPED));
+  content::WebContents* outer_contents = GetActiveWebContents();
+  content::WebContents* prompt_contents =
+      WaitForSingleAttachedPrompt(outer_contents);
+  ASSERT_TRUE(prompt_contents);
+
+  ASSERT_TRUE(content::ExecJs(outer_contents, content::JsReplace(
+                                                  R"JS(
+            window.__allowed = false;
+            const el = document.getElementById('perm');
+            el.addEventListener('allow', () => { window.__allowed = true; });
+            el.setConfig({
+              conversationId: 'conv-1',
+              readTabs: [],
+              actuateTabs: [$1],
+              origins: ['https://example.com/*', 'https://denied.example/*'],
+            });
+          )JS",
+                                                  web_tab_id)));
+
+  // Wait for the prompt UI to render both origins, unselect denied.example,
+  // and click Allow.
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return content::EvalJs(prompt_contents,
+                           "(() => {"
+                           "  const sr = "
+                           "document.querySelector('agent-permission-prompt-"
+                           "app')?.shadowRoot;"
+                           "  return Boolean(sr && "
+                           "sr.querySelectorAll('.origin-chip').length === 2 "
+                           "&& sr.querySelector('#allow-btn'));"
+                           "})()")
+        .ExtractBool();
+  }));
+
+  ASSERT_TRUE(content::ExecJs(prompt_contents, R"JS(
+    const sr = document.querySelector('agent-permission-prompt-app').shadowRoot;
+    for (const chip of sr.querySelectorAll('.origin-chip')) {
+      if (chip.dataset.origin === 'https://denied.example') {
+        chip.click();
+      }
+    }
+    sr.querySelector('#allow-btn').click();
+  )JS"));
+
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return content::EvalJs(outer_contents, "window.__allowed").ExtractBool();
+  }));
+
+  const Agent* agent = agent_service->GetAgent(extension->id());
+  ASSERT_TRUE(agent);
+  const Agent::Conversation* updated = nullptr;
+  for (const auto& candidate : agent->conversations) {
+    if (candidate.id == "conv-1") {
+      updated = &candidate;
+      break;
+    }
+  }
+  ASSERT_TRUE(updated);
+  ASSERT_TRUE(updated->active_task.has_value());
+  const auto& perms = updated->active_task->permissions;
+  EXPECT_TRUE(perms.allowed_write_tabs.contains(web_tab_handle));
+  EXPECT_TRUE(perms.allowed_read_tabs.empty());
+  EXPECT_TRUE(perms.allowed_origins.contains(
+      url::Origin::Create(GURL("https://example.com"))));
+  EXPECT_FALSE(perms.allowed_origins.contains(
+      url::Origin::Create(GURL("https://denied.example"))));
 }
 
 IN_PROC_BROWSER_TEST_F(ChromePermissionElementDisabledBrowserTest,

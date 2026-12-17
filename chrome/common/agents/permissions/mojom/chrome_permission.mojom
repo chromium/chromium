@@ -11,6 +11,8 @@ import "url/mojom/origin.mojom";
 // Permission request parameters declared by the page on a
 // <chrome-agent-permission> element.
 struct ChromePermissionRequest {
+  // Agent conversation ID whose active task receives granted permissions.
+  string conversation_id;
   // Extension tab IDs requested in read-only mode.
   array<int32> read_tab_ids;
   // Extension tab IDs requested in actuation mode.

@@ -14,6 +14,7 @@
 #include "base/unguessable_token.h"
 #include "chrome/common/agents/permissions/mojom/chrome_permission.mojom-forward.h"
 #include "content/public/browser/web_contents_user_data.h"
+#include "extensions/common/extension_id.h"
 #include "ui/gfx/geometry/size.h"
 
 namespace content {
@@ -22,9 +23,8 @@ class WebContents;
 
 namespace agents {
 
-// Per-prompt display and sizing state attached to each embedded
-// chrome://agent-permission-prompt/ WebContents. Decisions are intentionally
-// no-op (no real permissions/ACLs are granted).
+// Per-prompt display, sizing, and request state attached to each embedded
+// chrome://agent-permission-prompt/ WebContents.
 class ChromePermissionPromptState
     : public content::WebContentsUserData<ChromePermissionPromptState> {
  public:
@@ -52,7 +52,8 @@ class ChromePermissionPromptState
   const base::UnguessableToken& content_id() const { return content_id_; }
   uint64_t request_id() const { return request_id_; }
 
-  void UpdateRequest(std::string requester_label,
+  void UpdateRequest(extensions::ExtensionId requester_extension_id,
+                     std::string requester_label,
                      mojom::ChromePermissionRequestPtr request);
 
   // Records a single-shot decision for the active request and notifies
@@ -62,6 +63,9 @@ class ChromePermissionPromptState
 
   const mojom::ChromePermissionRequest* current_request() const {
     return current_request_.get();
+  }
+  const extensions::ExtensionId& requester_extension_id() const {
+    return requester_extension_id_;
   }
   const std::string& requester_label() const { return requester_label_; }
   Decision last_decision() const { return last_decision_; }
@@ -86,6 +90,7 @@ class ChromePermissionPromptState
   base::UnguessableToken content_id_;
   uint64_t request_id_ = 0;
   mojom::ChromePermissionRequestPtr current_request_;
+  extensions::ExtensionId requester_extension_id_;
   std::string requester_label_;
   Decision last_decision_ = Decision::kNone;
   gfx::Size preferred_overlay_size_;

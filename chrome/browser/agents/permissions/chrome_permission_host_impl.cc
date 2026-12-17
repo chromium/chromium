@@ -10,6 +10,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -18,6 +19,7 @@
 #include "base/functional/bind.h"
 #include "base/memory/raw_ref.h"
 #include "base/scoped_observation.h"
+#include "base/strings/string_util.h"
 #include "base/unguessable_token.h"
 #include "chrome/browser/agents/permissions/chrome_permission_prompt_state.h"
 #include "chrome/browser/profiles/profile.h"
@@ -51,6 +53,15 @@ namespace {
 
 constexpr size_t kMaxRequestedTabs = 64;
 constexpr size_t kMaxRequestedOrigins = 64;
+constexpr size_t kMaxConversationIdLength = 256;
+
+std::optional<std::string> SanitizeConversationId(std::string_view raw_id) {
+  std::string_view trimmed = base::TrimWhitespaceASCII(raw_id, base::TRIM_ALL);
+  if (trimmed.size() > kMaxConversationIdLength) {
+    return std::nullopt;
+  }
+  return std::string(trimmed);
+}
 
 std::vector<int32_t> SanitizeTabIds(const std::vector<int32_t>& raw_ids,
                                     const base::flat_set<int32_t>& exclude) {
@@ -159,12 +170,19 @@ class ChromePermissionHostImpl::PromptInstance
     if (!extension) {
       return;
     }
+    std::optional<std::string> conversation_id =
+        SanitizeConversationId(request->conversation_id);
+    if (!conversation_id.has_value()) {
+      return;
+    }
+    request->conversation_id = std::move(*conversation_id);
     request->actuate_tab_ids = SanitizeTabIds(request->actuate_tab_ids, {});
     const base::flat_set<int32_t> actuate_set(request->actuate_tab_ids.begin(),
                                               request->actuate_tab_ids.end());
     request->read_tab_ids = SanitizeTabIds(request->read_tab_ids, actuate_set);
     request->origins = SanitizeOrigins(request->origins);
-    state->UpdateRequest(extension->name(), std::move(request));
+    state->UpdateRequest(extension->id(), extension->name(),
+                         std::move(request));
   }
 
   // ChromePermissionPromptState::Observer:

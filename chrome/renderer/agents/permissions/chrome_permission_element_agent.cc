@@ -152,12 +152,13 @@ constexpr char kInstallChromePermissionElementScript[] = R"JS(
     #contentId = null;
     #requesting = false;
     #hasJsConfig = false;
+    #configConversationId = '';
     #configReadTabs = [];
     #configActuateTabs = [];
     #configOrigins = [];
 
     static get observedAttributes() {
-      return ['read-tabs', 'actuate-tabs', 'origins'];
+      return ['conversation-id', 'read-tabs', 'actuate-tabs', 'origins'];
     }
 
     constructor() {
@@ -165,6 +166,13 @@ constexpr char kInstallChromePermissionElementScript[] = R"JS(
 
       this.#shadow = attachShadow(this, {mode: 'closed'});
       setAdoptedStyleSheets(this.#shadow, [sheet]);
+    }
+
+    get conversationId() {
+      return getAttribute(this, 'conversation-id') ?? '';
+    }
+    set conversationId(value) {
+      setAttribute(this, 'conversation-id', String(value ?? ''));
     }
 
     get readTabs() {
@@ -189,6 +197,10 @@ constexpr char kInstallChromePermissionElementScript[] = R"JS(
     }
 
     setConfig(config) {
+      const nextConversationId =
+          config && typeof config === 'object' &&
+                  typeof config.conversationId === 'string' ?
+              config.conversationId.trim() : '';
       const nextReadTabs =
           config && typeof config === 'object' ?
               extractTabIdArray(config.readTabs) : [];
@@ -205,6 +217,7 @@ constexpr char kInstallChromePermissionElementScript[] = R"JS(
         }
       }
       this.#hasJsConfig = true;
+      this.#configConversationId = nextConversationId;
       this.#configReadTabs = nextReadTabs;
       this.#configActuateTabs = nextActuateTabs;
       this.#configOrigins = nextOrigins;
@@ -262,8 +275,8 @@ constexpr char kInstallChromePermissionElementScript[] = R"JS(
     }
 
     attributeChangedCallback(name, oldValue, newValue) {
-      if (name === 'read-tabs' || name === 'actuate-tabs' ||
-          name === 'origins') {
+      if (name === 'conversation-id' || name === 'read-tabs' ||
+          name === 'actuate-tabs' || name === 'origins') {
         if (oldValue === newValue && !this.#hasJsConfig) {
           return;
         }
@@ -287,11 +300,12 @@ constexpr char kInstallChromePermissionElementScript[] = R"JS(
       }
       if (this.#hasJsConfig) {
         updateRequest(
-            this.#contentId, this.#configReadTabs, this.#configActuateTabs,
-            this.#configOrigins);
+            this.#contentId, this.#configConversationId, this.#configReadTabs,
+            this.#configActuateTabs, this.#configOrigins);
       } else {
         updateRequest(
             this.#contentId,
+            (getAttribute(this, 'conversation-id') || '').trim(),
             parseTabIds(getAttribute(this, 'read-tabs')),
             parseTabIds(getAttribute(this, 'actuate-tabs')),
             splitSpaceTokens(getAttribute(this, 'origins')));
@@ -566,6 +580,7 @@ void ChromePermissionElementAgent::HandleDestroyPrompt(
 
 void ChromePermissionElementAgent::HandleUpdateRequest(
     const std::string& content_id,
+    std::string conversation_id,
     std::vector<int32_t> read_tab_ids,
     std::vector<int32_t> actuate_tab_ids,
     std::vector<std::string> origins) {
@@ -579,6 +594,7 @@ void ChromePermissionElementAgent::HandleUpdateRequest(
     return;
   }
   auto request = mojom::ChromePermissionRequest::New();
+  request->conversation_id = std::move(conversation_id);
   request->read_tab_ids = std::move(read_tab_ids);
   request->actuate_tab_ids = std::move(actuate_tab_ids);
   for (const std::string& raw_origin : origins) {

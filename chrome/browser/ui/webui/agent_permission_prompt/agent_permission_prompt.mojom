@@ -41,6 +41,13 @@ struct PromptState {
   array<OriginEntry> origins;
 };
 
+// User-selected subset of permissions granted when clicking Allow.
+struct ApprovedPermissions {
+  array<int32> read_tab_ids;
+  array<int32> actuate_tab_ids;
+  array<string> origins;
+};
+
 // Browser-side bootstrap interface implemented in the browser process and
 // called by the chrome://agent-permission-prompt/ WebUI renderer. Bound 1:1
 // per AgentPermissionPromptUI document via BrowserInterfaceBroker.
@@ -58,9 +65,10 @@ interface PageHandler {
   // Requests the current prompt state snapshot.
   GetState() => (PromptState state);
 
-  // Records that the user approved the permission request identified by
-  // `request_id`. Ignored if `request_id` is stale or already decided.
-  Approve(uint64 request_id);
+  // Grants the user-selected permissions for the request identified by
+  // `request_id` and records approval. Ignored if `request_id` is stale or
+  // already decided.
+  Approve(uint64 request_id, ApprovedPermissions approved);
 
   // Records that the user denied the permission request identified by
   // `request_id`. Ignored if `request_id` is stale or already decided.
