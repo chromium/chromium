@@ -487,4 +487,45 @@ suite('NewTabPageModulesRecentlyClosedWidgetTest', () => {
             'Tab C',
             finalRows[0]!.querySelector('.entry-title')!.textContent.trim());
       });
+
+  test(
+      'clicking remove from page fires disable-module in widget platform mode',
+      async () => {
+        const originalWidgetPlatformEnabled =
+            loadTimeData.getBoolean('widgetPlatformEnabled');
+        try {
+          loadTimeData.overrideValues({widgetPlatformEnabled: true});
+          const widget = await recentlyClosedDescriptor.initialize(0) as
+              RecentlyClosedWidgetElement;
+          assertTrue(!!widget);
+          document.body.append(widget);
+          await microtasksFinished();
+
+          widget.$.moduleHeader.$.menuButton.click();
+          await microtasksFinished();
+
+          const customizeButton =
+              widget.$.moduleHeader.shadowRoot.querySelector<HTMLElement>(
+                  '#customize-module');
+          const removeButton =
+              widget.$.moduleHeader.shadowRoot.querySelector<HTMLElement>(
+                  '#disable');
+          assertTrue(!!customizeButton && !!removeButton);
+          assertEquals('Customize widgets', customizeButton.textContent.trim());
+          assertEquals('Remove from page', removeButton.textContent.trim());
+
+          const whenFired = eventToPromise('disable-module', widget);
+          removeButton.click();
+
+          const event: DisableModuleEvent = await whenFired;
+          assertEquals(
+              loadTimeData.getStringF(
+                  'disableModuleToastMessage',
+                  loadTimeData.getString('widgetsRecentlyClosedTitle')),
+              event.detail.message);
+        } finally {
+          loadTimeData.overrideValues(
+              {widgetPlatformEnabled: originalWidgetPlatformEnabled});
+        }
+      });
 });

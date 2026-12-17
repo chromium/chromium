@@ -6,6 +6,7 @@ import './icons.html.js';
 import 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
 import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
+import 'chrome://resources/cr_elements/icons.html.js';
 
 import {AnchorAlignment} from 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import type {CrActionMenuElement} from 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
@@ -216,6 +217,12 @@ export class ModuleHeaderElement extends ModuleHeaderElementBase {
 
   protected showDivider_(): boolean {
     return this.menuItems?.length > 0;
+  }
+
+  protected getEditIcon_(): string {
+    return loadTimeData.getBoolean('webuiRoundedIconsEnabled') ?
+        'modules:edit' :
+        'modules:edit-old';
   }
 
   protected getTuneIcon_(): string {

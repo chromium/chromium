@@ -97,14 +97,20 @@
 
 :host([widget-platform-enabled]) #actionMenu > .dropdown-item {
   border-radius: 8px;
+  color: var(--color-menu-item-foreground, var(--cr-primary-text-color));
   font-size: 12px;
   gap: 8px;
+  line-height: 20px;
   min-height: 30px;
   padding: 7px 10px;
 }
 
 :host([widget-platform-enabled]) #actionMenu > .dropdown-item:hover {
   background-color: var(--color-sys-state-hover-on-subtle);
+}
+
+:host([widget-platform-enabled]) #actionMenu > #disable {
+  color: var(--color-sys-error, var(--cr-fallback-color-error));
 }
 
 #sizeSection {
@@ -185,6 +191,7 @@
 }
 
 :host([widget-platform-enabled]) .action-menu-icon {
+  --iron-icon-fill-color: currentColor;
   margin-inline: 0;
 }
 
@@ -195,11 +202,11 @@
   margin: 8px 0;
 }
 
-:host([widget-platform-enabled]) #actionMenuDivider {
-  margin: 4px 6px;
-}
-
 @media (forced-colors: active) {
+  :host([widget-platform-enabled]) #actionMenu > #disable {
+    color: ButtonText;
+  }
+
   .size-option {
     background-color: ButtonFace;
     border: 1px solid ButtonBorder;

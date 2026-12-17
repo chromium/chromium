@@ -256,6 +256,174 @@ suite('ModuleHeaderV2', () => {
         assertNotEquals('210px', getComputedStyle(dialog).minWidth);
       });
 
+  suite('WidgetPlatform', () => {
+    setup(() => {
+      loadTimeData.overrideValues({widgetPlatformEnabled: true});
+      createModuleHeader();
+    });
+
+    test(
+        'replaces legacy menu items with customize and remove actions',
+        async () => {
+          moduleHeader.menuItems = [
+            {
+              action: 'disable',
+              icon: 'modules:visibility_off',
+              text: 'Don\'t show Foo',
+            },
+            {
+              action: 'info',
+              icon: 'modules:info',
+              text: 'About this card',
+            },
+            {
+              action: 'signout',
+              icon: 'modules:logout',
+              text: 'Sign out',
+            },
+          ];
+          moduleHeader.$.menuButton.click();
+          await microtasksFinished();
+
+          assertTrue(moduleHeader.$.actionMenu.open);
+          const items = Array.from(
+              moduleHeader.shadowRoot.querySelectorAll<HTMLButtonElement>(
+                  '#actionMenu > .dropdown-item'));
+          assertDeepEquals(
+              ['customize-module', 'disable'], items.map(item => item.id));
+          assertDeepEquals(
+              ['Customize widgets', 'Remove from page'],
+              items.map(item => item.textContent.trim()));
+          items.forEach(item => {
+            assertTrue(isVisible(item));
+            assertEquals('button', item.getAttribute('type'));
+            assertEquals('menuitem', item.getAttribute('role'));
+          });
+
+          assertEquals(null, moduleHeader.shadowRoot.querySelector('#info'));
+          assertEquals(null, moduleHeader.shadowRoot.querySelector('#signout'));
+          assertEquals(
+              null,
+              moduleHeader.shadowRoot.querySelector('#actionMenuDivider'));
+
+          const customizeIcon = items[0]!.querySelector('cr-icon');
+          const removeIcon = items[1]!.querySelector('cr-icon');
+          assertTrue(!!customizeIcon && !!removeIcon);
+          assertEquals('true', customizeIcon.getAttribute('aria-hidden'));
+          assertEquals('true', removeIcon.getAttribute('aria-hidden'));
+          assertEquals(
+              loadTimeData.getBoolean('webuiRoundedIconsEnabled') ?
+                  'modules:edit' :
+                  'modules:edit-old',
+              customizeIcon.getAttribute('icon'));
+          assertEquals('cr:close', removeIcon.getAttribute('icon'));
+          assertTrue(!!customizeIcon.shadowRoot?.querySelector('svg'));
+          assertTrue(!!removeIcon.shadowRoot?.querySelector('svg'));
+        });
+
+    test('selects edit icon from webuiRoundedIconsEnabled', async () => {
+      const originalRoundedIcons =
+          loadTimeData.getBoolean('webuiRoundedIconsEnabled');
+      try {
+        for (const rounded of [true, false]) {
+          loadTimeData.overrideValues({webuiRoundedIconsEnabled: rounded});
+          createModuleHeader();
+          await microtasksFinished();
+
+          const customizeIcon = moduleHeader.shadowRoot.querySelector(
+              '#customize-module cr-icon');
+          assertTrue(!!customizeIcon);
+          assertEquals(
+              rounded ? 'modules:edit' : 'modules:edit-old',
+              customizeIcon.getAttribute('icon'));
+          assertTrue(!!customizeIcon.shadowRoot?.querySelector('svg'));
+        }
+      } finally {
+        loadTimeData.overrideValues(
+            {webuiRoundedIconsEnabled: originalRoundedIcons});
+      }
+    });
+
+    test('hides customize button when hideCustomize is set', async () => {
+      moduleHeader.hideCustomize = true;
+      moduleHeader.$.menuButton.click();
+      await microtasksFinished();
+
+      const items = Array.from(
+          moduleHeader.shadowRoot.querySelectorAll<HTMLButtonElement>(
+              '#actionMenu > .dropdown-item'));
+      assertDeepEquals(['disable'], items.map(item => item.id));
+      assertEquals(
+          null, moduleHeader.shadowRoot.querySelector('#customize-module'));
+      assertEquals(
+          null, moduleHeader.shadowRoot.querySelector('#actionMenuDivider'));
+    });
+
+    test(
+        'clicking customize and remove actions closes menu and fires events',
+        async () => {
+          let hostClicks = 0;
+          moduleHeader.addEventListener('click', () => {
+            hostClicks++;
+          });
+
+          moduleHeader.$.menuButton.click();
+          await microtasksFinished();
+          hostClicks = 0;
+
+          const customizePromise =
+              eventToPromise('customize-module', moduleHeader);
+          const customizeButton =
+              moduleHeader.shadowRoot.querySelector<HTMLButtonElement>(
+                  '#customize-module');
+          assertTrue(!!customizeButton);
+          customizeButton.click();
+          const customizeEvent = await customizePromise;
+          assertTrue(customizeEvent.bubbles);
+          assertTrue(customizeEvent.composed);
+          assertFalse(moduleHeader.$.actionMenu.open);
+          assertEquals(0, hostClicks);
+
+          moduleHeader.$.menuButton.click();
+          await microtasksFinished();
+          hostClicks = 0;
+
+          const disablePromise =
+              eventToPromise('disable-button-click', moduleHeader);
+          const removeButton =
+              moduleHeader.shadowRoot.querySelector<HTMLButtonElement>(
+                  '#disable');
+          assertTrue(!!removeButton);
+          removeButton.click();
+          const disableEvent = await disablePromise;
+          assertTrue(disableEvent.bubbles);
+          assertTrue(disableEvent.composed);
+          assertFalse(moduleHeader.$.actionMenu.open);
+          assertEquals(0, hostClicks);
+        });
+
+    test('styles remove action with error color token', async () => {
+      moduleHeader.style.setProperty(
+          '--color-menu-item-foreground', 'rgb(31, 31, 31)');
+      moduleHeader.style.setProperty('--color-sys-error', 'rgb(179, 38, 30)');
+      moduleHeader.style.setProperty('--iron-icon-fill-color', 'rgb(0, 0, 0)');
+      moduleHeader.$.menuButton.click();
+      await microtasksFinished();
+
+      const customizeButton =
+          moduleHeader.shadowRoot.querySelector<HTMLButtonElement>(
+              '#customize-module')!;
+      const removeButton =
+          moduleHeader.shadowRoot.querySelector<HTMLButtonElement>('#disable')!;
+      const removeIcon = removeButton.querySelector('cr-icon')!;
+
+      assertEquals('rgb(31, 31, 31)', getComputedStyle(customizeButton).color);
+      assertEquals('rgb(179, 38, 30)', getComputedStyle(removeButton).color);
+      assertEquals('rgb(179, 38, 30)', getComputedStyle(removeIcon).color);
+      assertEquals('rgb(179, 38, 30)', getComputedStyle(removeIcon).fill);
+    });
+  });
+
   suite('ResizeOptions', () => {
     let resizeState: WidgetResizeMenuState|null = null;
     let stateRequests = 0;
@@ -739,14 +907,20 @@ suite('ModuleHeaderV2', () => {
           await openMenuWithResizeState({});
           await nextFrame();
 
+          assertEquals(null, moduleHeader.shadowRoot.querySelector('#foo'));
+          assertEquals(
+              null,
+              moduleHeader.shadowRoot.querySelector('#actionMenuDivider'));
+
           const sizeButtons = Array.from(
               moduleHeader.shadowRoot.querySelectorAll<HTMLButtonElement>(
                   'button.size-option'));
-          const fooButton =
-              moduleHeader.shadowRoot.querySelector<HTMLButtonElement>('#foo')!;
           const customizeButton =
               moduleHeader.shadowRoot.querySelector<HTMLButtonElement>(
                   '#customize-module')!;
+          const removeButton =
+              moduleHeader.shadowRoot.querySelector<HTMLButtonElement>(
+                  '#disable')!;
 
           let headerKeydowns = 0;
           moduleHeader.addEventListener('keydown', () => {
@@ -755,28 +929,28 @@ suite('ModuleHeaderV2', () => {
 
           sizeButtons[1]!.focus();
           assertTrue(pressKey(sizeButtons[1]!, 'End').defaultPrevented);
-          assertFocus(customizeButton);
+          assertFocus(removeButton);
           assertEquals(0, headerKeydowns);
 
-          assertTrue(pressKey(customizeButton, 'Home').defaultPrevented);
+          assertTrue(pressKey(removeButton, 'Home').defaultPrevented);
           assertFocus(sizeButtons[0]!);
           assertEquals(0, headerKeydowns);
 
           sizeButtons[3]!.focus();
           pressKey(sizeButtons[3]!, 'ArrowDown');
-          assertFocus(fooButton);
-
-          pressKey(fooButton, 'ArrowDown');
           assertFocus(customizeButton);
+
+          pressKey(customizeButton, 'ArrowDown');
+          assertFocus(removeButton);
 
           sizeButtons[0]!.focus();
           pressKey(sizeButtons[0]!, 'ArrowUp');
-          assertFocus(customizeButton);
+          assertFocus(removeButton);
 
-          customizeButton.disabled = true;
+          removeButton.disabled = true;
           sizeButtons[0]!.focus();
           assertTrue(pressKey(sizeButtons[0]!, 'End').defaultPrevented);
-          assertFocus(fooButton);
+          assertFocus(customizeButton);
         });
 
     test('ignores Home and End when menu has no selectable items', async () => {
@@ -784,6 +958,10 @@ suite('ModuleHeaderV2', () => {
       moduleHeader.menuItems = [];
       await openMenuWithResizeState();
       await nextFrame();
+
+      const removeButton =
+          moduleHeader.shadowRoot.querySelector<HTMLButtonElement>('#disable')!;
+      removeButton.disabled = true;
 
       assertFalse(pressKey(moduleHeader.$.actionMenu, 'Home').defaultPrevented);
       assertFalse(pressKey(moduleHeader.$.actionMenu, 'End').defaultPrevented);
@@ -962,11 +1140,15 @@ suite('ModuleHeaderV2', () => {
           const customizeButton =
               moduleHeader.shadowRoot.querySelector<HTMLButtonElement>(
                   '#customize-module')!;
+          const removeButton =
+              moduleHeader.shadowRoot.querySelector<HTMLButtonElement>(
+                  '#disable')!;
 
           assertEquals('default', getComputedStyle(dialog).cursor);
           assertEquals('default', getComputedStyle(sizeLabel).cursor);
           assertEquals('pointer', getComputedStyle(sizeButtons[0]!).cursor);
           assertEquals('pointer', getComputedStyle(customizeButton).cursor);
+          assertEquals('pointer', getComputedStyle(removeButton).cursor);
 
           const dialogStyle = getComputedStyle(dialog);
           assertEquals('none', dialogStyle.borderTopStyle);

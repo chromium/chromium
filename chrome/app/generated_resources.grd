@@ -8308,6 +8308,12 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_MODULE_RESIZED_ANNOUNCEMENT" is_accessibility_with_no_ui="true" desc="Screen reader announcement spoken after a New Tab Page widget is resized. Do not abbreviate. COLUMNS is the new width in grid columns (e.g. 2) and ROWS is the new height in grid rows (e.g. 1).">
         Widget resized to <ph name="COLUMNS">$1<ex>2</ex></ph> by <ph name="ROWS">$2<ex>1</ex></ph>
       </message>
+      <message name="IDS_NTP_MODULE_HEADER_CUSTOMIZE_WIDGETS_BUTTON_TEXT" desc="Label on the menu item in a New Tab Page widget's more actions menu that opens the Customize Chrome side panel to manage which widgets appear on the page.">
+        Customize widgets
+      </message>
+      <message name="IDS_NTP_MODULE_HEADER_REMOVE_FROM_PAGE_BUTTON_TEXT" desc="Label on the menu item in a New Tab Page widget's more actions menu that removes the widget from the current New Tab Page layout.">
+        Remove from page
+      </message>
       <message name="IDS_NTP_MODULES_CUSTOMIZE_BUTTON_TEXT" desc="Text shown on the customize button of an NTP module.">
         Customize cards
       </message>
