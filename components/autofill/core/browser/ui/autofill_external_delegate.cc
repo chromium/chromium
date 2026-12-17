@@ -659,6 +659,28 @@ void AutofillExternalDelegate::OnAutofillAvailabilityEvent(
     mojom::AutofillSuggestionAvailability suggestion_availability) {
   // Availability of suggestions should be communicated to Blink because
   // accessibility objects live in both the renderer and browser processes.
+  //
+  // Fields default to `kNoSuggestions` in the renderer. To avoid unnecessary
+  // IPCs, only send `kNoSuggestions` to clear a field that was previously
+  // announced as having available suggestions.
+  if (suggestion_availability ==
+      mojom::AutofillSuggestionAvailability::kNoSuggestions) {
+    if (std::optional<FieldGlobalId> old_field_id =
+            std::exchange(shown_availability_field_id_, std::nullopt)) {
+      manager_->driver().RendererShouldSetSuggestionAvailability(
+          *old_field_id, mojom::AutofillSuggestionAvailability::kNoSuggestions);
+    }
+    return;
+  }
+  // If a recycled popup transitioned directly from another field without
+  // hiding in between, clear the previous field's availability first.
+  if (shown_availability_field_id_ &&
+      *shown_availability_field_id_ != last_query_.field_id) {
+    manager_->driver().RendererShouldSetSuggestionAvailability(
+        *shown_availability_field_id_,
+        mojom::AutofillSuggestionAvailability::kNoSuggestions);
+  }
+  shown_availability_field_id_ = last_query_.field_id;
   manager_->driver().RendererShouldSetSuggestionAvailability(
       last_query_.field_id, suggestion_availability);
 }
@@ -688,6 +710,9 @@ void AutofillExternalDelegate::OnSuggestionsShown(
                    SuggestionType::kAutocompleteEntry)) {
       OnAutofillAvailabilityEvent(
           mojom::AutofillSuggestionAvailability::kAutocompleteAvailable);
+    } else {
+      OnAutofillAvailabilityEvent(
+          mojom::AutofillSuggestionAvailability::kNoSuggestions);
     }
 
     if (shown_suggestion_types.contains(SuggestionType::kAutocompleteEntry) &&
@@ -715,6 +740,8 @@ void AutofillExternalDelegate::OnSuggestionsShown(
 
 void AutofillExternalDelegate::OnSuggestionsHidden(
     SuggestionHidingReason reason) {
+  OnAutofillAvailabilityEvent(
+      mojom::AutofillSuggestionAvailability::kNoSuggestions);
   MaybeTriggerOneTimePasswordDismissalHatsSurvey(manager_->client(), reason,
                                                  shown_suggestion_types_);
 

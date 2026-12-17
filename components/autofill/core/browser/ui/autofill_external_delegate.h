@@ -316,6 +316,14 @@ class AutofillExternalDelegate : public AutofillSuggestionDelegate {
   // The caret position of the focused field.
   gfx::Rect caret_bounds_;
 
+  // The field for which non-empty suggestion availability was last sent to the
+  // renderer and not yet cleared with `kNoSuggestions`. Tracking this avoids
+  // unnecessary `kNoSuggestions` IPCs (crbug.com/593930408).
+  // It is distinct from `last_query_` because `last_query_` may be overwritten
+  // prior to clearing the previous field's availability (e.g., if `OnQuery()`
+  // runs for another field while the popup is still open).
+  std::optional<FieldGlobalId> shown_availability_field_id_;
+
   base::WeakPtrFactory<AutofillExternalDelegate> weak_ptr_factory_{this};
 };
 
