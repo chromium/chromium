@@ -4,6 +4,8 @@
 
 package org.chromium.components.download;
 
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import org.junit.Assert;
@@ -95,6 +97,7 @@ public class NetworkStatusListenerAndroidTest {
         // The background thread should set the connection type correctly and update the main
         // thread.
         Assert.assertEquals(ConnectionType.CONNECTION_3G, mListener.getCurrentConnectionType());
+        verify(mAutoDetect, never()).updateCurrentNetworkState();
     }
 
     @Test

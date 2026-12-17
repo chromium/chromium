@@ -68,22 +68,13 @@ class BackgroundNetworkStatusListener implements NetworkChangeNotifierAutoDetect
         // background.
         mNotifier = sAutoDetectFactory.create(this, new RegistrationPolicyAlwaysRegister());
 
-        // Update the connection type immediately on main thread.
-        @ConnectionType int connectionType = getCurrentConnectionType();
+        // NetworkChangeNotifierAutoDetect's constructor already queried the initial network state,
+        // so read it directly without triggering a duplicate ConnectivityManager IPC pass.
+        @ConnectionType int connectionType = mNotifier.getCurrentNetworkState().getConnectionType();
         runOnMainThread(
                 () -> {
                     mObserver.onNetworkStatusReady(connectionType);
                 });
-    }
-
-    @ConnectionType
-    int getCurrentConnectionType() {
-        ThreadUtils.assertOnBackgroundThread();
-        assert mNotifier != null;
-
-        // TODO(crbug.com/40936429): remove this call if it is not necessary.
-        mNotifier.updateCurrentNetworkState();
-        return mNotifier.getCurrentNetworkState().getConnectionType();
     }
 
     void unRegister() {
