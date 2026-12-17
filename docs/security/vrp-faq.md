@@ -10,9 +10,8 @@ Please report all Chromium security bugs in the tracker using
 
 Please check here for any news and updates about the Chrome VRP.
 
+* December 2026: Updates for new rules and categories.
 * October 2026: Updates for external fuzzer contribution.
-* April 2026 : Updates for new reward structure.
-* March 2026 : Updated formatting criteria & added self-service hotlists.
 
 ## About the Program
 
@@ -73,6 +72,9 @@ reports:
   can be run without arguments (`python3 server.py`) and serves `poc.html` at
   `http://localhost:8000/poc.html` (with `/gen/` resolving to the build's
   `gen` directory if MojoJS bindings are used).
+* Attach a `repro.json` (see the
+  [vuln-report-check skill](/agents/skills/vuln-report-check/SKILL.md)) to help
+  us reproduce the issue on our infrastructure.
 
 ### Patches to simulate a compromised renderer
 
@@ -83,6 +85,7 @@ reports:
   code can run in multiple processes.
 * Use Sleep() in privileged processes to simulate a race.
 * Do not add extraneous logging like `LOG(INFO) << "EXPLOIT SUCCEEDED"`.
+* Do not add runloops or change task lifetimes.
 
 ### Steps to Reproduce
 
@@ -171,7 +174,7 @@ To prove a controlled read or write you must attach a small json file
 }
 ```
 
-* attach a minimized `poc-asan.html` that triggers the bug under ASAN
+* attach a minimized `poc-asan.html` that triggers the bug under ASAN or MTE
 * attach an additional `poc.html` to demonstrate controlled read or write
 * provide additional command line arguments needed to run the poc
 * provide the full version of the released version of Chrome the poc targets
@@ -209,7 +212,11 @@ enabled):
 Non-standard, debugging or unsafe command line flags and features are not
 accepted.
 
-### Reporting full-chains
+### Reporting chains for combined impact
+
+We are interested in chains of S2 or S3 bugs that cause S1 or S0 impact.
+Every component issue must be previously unknown to Chrome for the chain
+to be eligible for a reward.
 
 Please report each individual bug in the chain as distinct bugs including the
 information we need to reproduce each bug in isolation. Once you have done so,
@@ -258,6 +265,9 @@ This list is not exhaustive but should help reporters focus on issues in Chrome:
     debugging only.
 * *--single-process* mode is purely for test and debugging and can lead to
     races and ownership issues that do not manifest in multi-process mode.
+* *Field Trial Parameters*: forcing field trial parameters to values Chrome does
+    not intend to ship is not in scope. This includes overriding urls for
+    Google-hosted trusted web contents.
 
 #### My report was closed by a robot?
 
@@ -279,6 +289,8 @@ The following can lead our robots to reject reports:
   * Prove the issue using the `--vrp-flags` mode and resubmit.
 * Reports that use unittests or browser_tests to demonstrate an issue:
   * Prove that the issue affects Chrome by using a poc.html or poc.js.
+* Use the vulnerability report skill in the Chromium repository to provide
+  local feedback that could improve your report.
 
 We generally do not respond to closed security issues but you are encouraged
 to resubmit your report after making it more concise, clearly describing the
@@ -349,7 +361,7 @@ security problem, and adding necessary pocs and traces as attachments.
 * Reports for bugs in newly landed code on Trunk / Head landed within seven days
   of the report are not eligible for VRP rewards.
 
-#### Are bugs in third-party components in scope and eligible for VRP rewards?
+#### Are bugs in third-party code in scope and eligible for VRP rewards?
 
 * Yes, we are interested in reports for bugs in our third-party components, such
   as libxml, sqlite, and image and compression libraries. The security impact
@@ -358,36 +370,29 @@ security problem, and adding necessary pocs and traces as attachments.
 * Reports should demonstrate that the vulnerable code is reachable in Chrome.
 * We are interested in rewarding any information that enables us to better
   protect our users. In the event of bugs in an external component (such as an
-  upstream dependency), we may also ask that you file a bug directly with the
+  upstream dependency), we require that you file a bug directly with the
   vendor or maintainer for that component, so that the product or project owners
   can set about fixing the bug immediately.
 * This also ensures that you have direct access to the status of the report, can
   directly communicate with that vendor or project owner, and receive credit or
   acknowledgement (if they have such a mechanism to do so).
 
+#### Which operating system or third party driver code is in scope for VRP rewards?
+
+* Chrome makes some OS and driver code reachable through web APIs so security
+  issues that are reachable in these components are eligible for a reward.
+* Issues in operating system code must reproduce on the latest version of the OS
+  running on the latest hardware, with the default set of mitigations (such as CET)
+  enabled. 32 bit operating systems are not in scope for the VRP.
+* Issues in third party driver code are accepted if: they reproduce on the latest
+  version of the driver; the driver receives timely security updates; affected
+  devices must run the latest operating system version; devices must be released within
+  the last three years and hold significant market share.
+
 #### Can I submit my report(s) and provide a working exploit or proof of r/w later?
 
-* Most definitely! We realize that developing an exploit is a lengthy process
-  and we very much encourage this approach, as it allows us to work on fixing
-  the bugs as soon as possible. It also reduces the chance that someone else
-  reports the same issue while you are working on the exploit.
-* The exploit must work against a released Chrome build on the latest operating
-  system versions and architectures, and prove code execution by executing a
-  command shell with the credentials of the user running Chrome.
-* r/w and arbitrary read must work using Chrome using `--vrp-flags` (see above).
-* If you have a proof to add to a bug after it has been rewarded, add the hotlist
-  [Security-Request-Exploit-Assessment](https://issues.chromium.org/hotlists/8186895)
-  (hotlist id:8186895) along with a poc and comment that demonstrates the proof.
-  We will review this queue roughly weekly.
-
-#### Is there a time limit for submitting an exploit?
-
-* Although we don't have a set time limit, we would expect that the exploit
-  would follow within four weeks of the initial report.
-* The number of exploit bonuses is capped and priority for exploit bonuses
-  will be taken from the time an exploit is added to an issue, and the hotlist
-  [Security-Request-Exploit-Assessment](https://issues.chromium.org/hotlists/8186895)
-  is added.
+* The panel assesses the report you provide initially and does not take late
+  additions into consideration.
 
 #### Will you reward for types of bugs that are not specifically listed?
 
@@ -408,9 +413,10 @@ security problem, and adding necessary pocs and traces as attachments.
   [Security-Severity-Reassessment-Request](https://issues.chromium.org/hotlists/8059196)
   hotlist (id:8059196) which will enter the issue into a queue that is reviewed
   on a weekly basis by the security team. Access to the hotlist is restricted to
-  people on our [VRP Updates List](#updates-on-the-vrp). If you do not have
-  permission to add the hotlist please ask on the bug and a Chromium team member
-  can add it for you.
+  people on our [VRP Updates List](#updates-on-the-vrp). Join the group to gain
+  permission to add the hotlist.
+* You must refer to our severity guidelines when making a request to reassess
+  severity. Pointing to previous issues will result in your request being denied.
 
 #### My bug was Fixed and the team hasn't marked it Fixed?
 
@@ -421,7 +427,9 @@ security problem, and adding necessary pocs and traces as attachments.
 * If, after a week, the issue is still open, add it to the
   [Security-Fixed-Issue-Request](https://issues.chromium.org/hotlists/8059017)
   hotlist (id:8059017) where it will be addressed by the security team on a
-  weekly basis.
+  weekly basis. Access to the hotlist is restricted to people on our
+  [VRP Updates List](#updates-on-the-vrp). Join the group to gain permission
+  to add the hotlist.
 
 #### Will I receive a CVE for my bug?
 
@@ -527,25 +535,15 @@ security problem, and adding necessary pocs and traces as attachments.
   can be reliably reproduced and triggered remotely, that should be
   demonstrated as part of the initial report or within the period of
   investigation and fix.
-* We do, however, welcome reports of a functional exploit after the report is
-  submitted and even resolved for a potential higher VRP reward.
 
 #### When will I receive my reward?
 
 * Once the bug has been assessed by the VRP Panel, the bug report is updated
   with a reward decision and information.
 * There are two options for payment of a VRP Reward -- direct through Google
-  or through Bugcrowd.
-  * Through Google:
-    * If this is your first VRP reward for a Google program, a member of the
-      finance p2p-vrp team will reach out to enroll you in the Google payment
-      system.
-    * VRP payments are handled by the p2p-vrp finance team. Once you have been
-       enrolled, you will receive you payment within 1-2 weeks of a reward
-      decision.
-    * Please reach out to p2p-vrp@google.com with questions about the payment
-      enrollment process or assistance with any payments issues.
-  * Through Bugcrowd (preferred):
+  or through Bugcrowd. Bugcrowd rewards are issued faster and involve less
+  busywork for you so it is our recommended approach.
+  * Through Bugcrowd (*preferred*):
     * You must already have or create a new Google
       [Bughunters](https://bughunters.google.com/profile) profile.
       (Please note, you can set your Bughunters profile to be private if you
@@ -559,6 +557,15 @@ security problem, and adding necessary pocs and traces as attachments.
       email address for your Bugcrowd account (and hit `Save`)!
     * Future reward payments will be sent to Bugcrowd for processing and you
       will receive an email directly from Bugcrowd to accept those rewards.
+  * Through Google:
+    * If this is your first VRP reward for a Google program, a member of the
+      finance p2p-vrp team will reach out to enroll you in the Google payment
+      system.
+    * VRP payments are handled by the p2p-vrp finance team. Once you have been
+       enrolled, you will receive you payment within 1-2 weeks of a reward
+      decision.
+    * Please reach out to p2p-vrp@google.com with questions about the payment
+      enrollment process or assistance with any payments issues.
 *  If at any point you want to change the method by which you receive VRP reward
    payments, this can be done through your Google Bughunters profile > `Payments
    Options`:
