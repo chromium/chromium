@@ -96,6 +96,21 @@ struct ProgramInput {
 // in GetProgramInfoCHROMIUM and cached client-side in ProgramInfoManager.
 inline constexpr uint32_t kMaxCachedProgramInfoLogLength = 64 * 1024;
 
+// Maximum total bytes of attached shader info logs (excluding NUL terminators)
+// bundled in a single GetProgramInfoCHROMIUM response. Kept below
+// ImplementationBase::GetBucketContents's 32 KiB initial buffer so bundling
+// unused shader warnings does not trigger an extra sync bucket round-trip.
+inline constexpr uint32_t kMaxCachedShaderInfoLogsTotalLength = 16 * 1024;
+
+// The attached shader info log entry from GetProgramInfoCHROMIUM.
+struct ShaderInfoLogEntry {
+  uint32_t shader_client_id;
+  // Offset from ProgramInfoHeader to the shader info log bytes (excluding NUL
+  // terminator). Must be >= sizeof(ProgramInfoHeader).
+  uint32_t info_log_offset;
+  uint32_t info_log_length;
+};
+
 // The format of the bucket filled out by GetProgramInfoCHROMIUM
 struct ProgramInfoHeader {
   uint32_t link_status;
@@ -108,6 +123,10 @@ struct ProgramInfoHeader {
   // when info_log_length == 0).
   uint32_t info_log_offset;
   uint32_t info_log_length;
+  // Offset from ProgramInfoHeader to ShaderInfoLogEntry[num_shader_info_logs]
+  // for shaders attached to this program. 0 indicates none were included.
+  uint32_t shader_info_logs_offset;
+  uint32_t num_shader_info_logs;
   // ProgramInput inputs[num_attribs + num_uniforms];
 };
 
@@ -202,8 +221,17 @@ static_assert(offsetof(ProgramInput, name_offset) == 12,
 static_assert(offsetof(ProgramInput, name_length) == 16,
               "offset of ProgramInput.name_length should be 16");
 
-static_assert(sizeof(ProgramInfoHeader) == 20,
-              "size of ProgramInfoHeader should be 20");
+static_assert(sizeof(ShaderInfoLogEntry) == 12,
+              "size of ShaderInfoLogEntry should be 12");
+static_assert(offsetof(ShaderInfoLogEntry, shader_client_id) == 0,
+              "offset of ShaderInfoLogEntry.shader_client_id should be 0");
+static_assert(offsetof(ShaderInfoLogEntry, info_log_offset) == 4,
+              "offset of ShaderInfoLogEntry.info_log_offset should be 4");
+static_assert(offsetof(ShaderInfoLogEntry, info_log_length) == 8,
+              "offset of ShaderInfoLogEntry.info_log_length should be 8");
+
+static_assert(sizeof(ProgramInfoHeader) == 28,
+              "size of ProgramInfoHeader should be 28");
 static_assert(offsetof(ProgramInfoHeader, link_status) == 0,
               "offset of ProgramInfoHeader.link_status should be 0");
 static_assert(offsetof(ProgramInfoHeader, num_attribs) == 4,
@@ -214,6 +242,11 @@ static_assert(offsetof(ProgramInfoHeader, info_log_offset) == 12,
               "offset of ProgramInfoHeader.info_log_offset should be 12");
 static_assert(offsetof(ProgramInfoHeader, info_log_length) == 16,
               "offset of ProgramInfoHeader.info_log_length should be 16");
+static_assert(offsetof(ProgramInfoHeader, shader_info_logs_offset) == 20,
+              "offset of ProgramInfoHeader.shader_info_logs_offset should be "
+              "20");
+static_assert(offsetof(ProgramInfoHeader, num_shader_info_logs) == 24,
+              "offset of ProgramInfoHeader.num_shader_info_logs should be 24");
 
 static_assert(sizeof(UniformBlockInfo) == 32,
               "size of UniformBlockInfo should be 32");

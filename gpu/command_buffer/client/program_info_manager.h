@@ -13,6 +13,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "base/feature_list.h"
 #include "base/gtest_prod_util.h"
 #include "base/synchronization/lock.h"
 #include "gles2_impl_export.h"
@@ -20,6 +21,10 @@
 
 namespace gpu {
 namespace gles2 {
+
+// Kill switch for caching attached shader info logs and shader
+// GL_INFO_LOG_LENGTH in ProgramInfoManager.
+GLES2_IMPL_EXPORT BASE_DECLARE_FEATURE(kCacheShaderInfoLog);
 
 // Manages info about OpenGL ES Programs.
 class GLES2_IMPL_EXPORT ProgramInfoManager {
@@ -34,14 +39,31 @@ class GLES2_IMPL_EXPORT ProgramInfoManager {
   // Clears cached info log on glValidateProgram (glLinkProgram uses CreateInfo).
   void InvalidateCachedInfoLog(GLuint program);
 
+  // Clears cached shader info log on glCompileShader or glDeleteShader.
+  void InvalidateCachedShaderInfoLog(GLuint shader);
+
   bool GetProgramiv(
       GLES2Implementation* gl, GLuint program, GLenum pname, GLint* params);
 
+  // Returns the cached program info log, fetching via GetProgramInfoCHROMIUM
+  // (or GetProgramInfoLogHelper after glValidateProgram) on a cache miss for
+  // linked programs.
   bool GetCachedProgramInfoLog(GLES2Implementation* gl,
                                GLuint program,
                                GLsizei bufsize,
                                GLsizei* length,
                                char* infolog);
+
+  // Pure opportunistic cache lookups for attached shader info logs populated
+  // via GetProgramInfoCHROMIUM. On a miss, returns false so GLES2Implementation
+  // falls back directly to GPU IPC (preserving exact GL error semantics for
+  // unlinked, unattached, or invalid shader IDs).
+  bool GetCachedShaderiv(GLuint shader, GLenum pname, GLint* params);
+
+  bool GetCachedShaderInfoLog(GLuint shader,
+                              GLsizei bufsize,
+                              GLsizei* length,
+                              char* infolog);
 
   GLint GetAttribLocation(
       GLES2Implementation* gl, GLuint program, const char* name);
@@ -185,7 +207,7 @@ class GLES2_IMPL_EXPORT ProgramInfoManager {
       std::string name;
     };
 
-    explicit Program(uint32_t link_count = 0);
+    explicit Program(uint32_t link_count = 0, uint64_t link_shader_epoch = 0);
     Program(const Program& other);
     ~Program();
 
@@ -240,6 +262,7 @@ class GLES2_IMPL_EXPORT ProgramInfoManager {
 
     uint32_t link_count() const { return link_count_; }
     uint32_t validate_count() const { return validate_count_; }
+    uint64_t link_shader_epoch() const { return link_shader_epoch_; }
 
    private:
     bool cached_es2_;
@@ -285,7 +308,16 @@ class GLES2_IMPL_EXPORT ProgramInfoManager {
 
     uint32_t link_count_ = 0;
     uint32_t validate_count_ = 0;
+    uint64_t link_shader_epoch_ = 0;
   };
+
+  static constexpr size_t kMaxTrackedShaderInvalidationEpochs = 1024;
+  static constexpr size_t kMaxCachedShaderInfoLogEntries = 4096;
+  static constexpr size_t kMaxTotalCachedShaderInfoLogBytes = 1024 * 1024;
+
+  void UpdateCachedShaderInfoLogs(base::span<const int8_t> result,
+                                  uint64_t link_shader_epoch)
+      EXCLUSIVE_LOCKS_REQUIRED(lock_);
 
   Program* GetProgramInfo(GLES2Implementation* gl,
                           GLuint program,
@@ -294,6 +326,12 @@ class GLES2_IMPL_EXPORT ProgramInfoManager {
   typedef std::unordered_map<GLuint, Program> ProgramInfoMap;
 
   ProgramInfoMap program_infos_ GUARDED_BY(lock_);
+  std::unordered_map<GLuint, std::string> shader_info_logs_ GUARDED_BY(lock_);
+  size_t cached_shader_info_log_bytes_ GUARDED_BY(lock_) = 0;
+  std::unordered_map<GLuint, uint64_t> shader_invalidation_epochs_
+      GUARDED_BY(lock_);
+  uint64_t shader_epoch_ GUARDED_BY(lock_) = 0;
+  uint64_t shader_epoch_floor_ GUARDED_BY(lock_) = 0;
 
   mutable base::Lock lock_;
 };

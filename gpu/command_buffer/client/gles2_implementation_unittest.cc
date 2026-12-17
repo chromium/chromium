@@ -16,7 +16,9 @@
 
 #include <array>
 #include <memory>
+#include <string_view>
 #include <type_traits>
+#include <vector>
 
 #include "base/bits.h"
 #include "base/compiler_specific.h"
@@ -25,6 +27,7 @@
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_span.h"
+#include "base/test/scoped_feature_list.h"
 #include "gpu/command_buffer/client/client_test_helper.h"
 #include "gpu/command_buffer/client/gles2_cmd_helper.h"
 #include "gpu/command_buffer/client/mock_transfer_buffer.h"
@@ -4210,6 +4213,107 @@ TEST_F(GLES2ImplementationTest,
   written = 0;
   gl_->GetProgramInfoLog(kProgramId, sizeof(out_buf), &written, out_buf);
   EXPECT_FALSE(NoCommandsWritten());
+}
+
+TEST_F(GLES2ImplementationTest, ReturnProgramInfoCachesShaderInfoLogs) {
+  const GLuint kProgramId = gl_->CreateProgram();
+  const GLuint kVertShaderId = gl_->CreateShader(GL_VERTEX_SHADER);
+  const GLuint kFragShaderId = gl_->CreateShader(GL_FRAGMENT_SHADER);
+  constexpr std::string_view kVertWarn = "vs warning: highp";
+
+  struct Payload {
+    ProgramInfoHeader header;
+    char vert_log[24];
+    ShaderInfoLogEntry entries[2];
+  };
+  Payload payload = {};
+  payload.header.link_status = 1;
+  payload.header.info_log_offset = sizeof(ProgramInfoHeader);
+  payload.header.shader_info_logs_offset = offsetof(Payload, entries);
+  payload.header.num_shader_info_logs = 2;
+  base::as_writable_byte_span(payload.vert_log)
+      .first(kVertWarn.size())
+      .copy_from(base::as_byte_span(kVertWarn));
+  payload.entries[0] = {kVertShaderId, offsetof(Payload, vert_log),
+                        static_cast<uint32_t>(kVertWarn.size())};
+  payload.entries[1] = {kFragShaderId, sizeof(ProgramInfoHeader), 0u};
+
+  cmds::GLES2ReturnProgramInfo return_info;
+  return_info.return_data_header.return_data_type =
+      GLES2ReturnDataType::kES2ProgramInfo;
+  return_info.program_client_id = kProgramId;
+  return_info.link_count = 1u;
+
+  std::vector<uint8_t> buffer(sizeof(return_info) + sizeof(payload));
+  auto buffer_span = base::span(buffer);
+  buffer_span.first<sizeof(return_info)>().copy_from(
+      base::byte_span_from_ref(return_info));
+  buffer_span.subspan<sizeof(return_info)>().copy_from(
+      base::byte_span_from_ref(payload));
+
+  gl_->CompileShader(kVertShaderId);
+  gl_->CompileShader(kFragShaderId);
+  gl_->LinkProgram(kProgramId);
+  ClearCommands();
+  static_cast<GpuControlClient*>(gl_.get())->OnGpuControlReturnData(buffer);
+
+  // Cached GetShaderiv(GL_INFO_LOG_LENGTH) and GetShaderInfoLog write no cmds.
+  GLint log_len = -1;
+  gl_->GetShaderiv(kVertShaderId, GL_INFO_LOG_LENGTH, &log_len);
+  EXPECT_EQ(static_cast<GLint>(kVertWarn.size() + 1), log_len);
+  char out_buf[64] = {};
+  GLsizei written = 0;
+  gl_->GetShaderInfoLog(kVertShaderId, sizeof(out_buf), &written, out_buf);
+  EXPECT_EQ(kVertWarn, std::string_view(out_buf, written));
+  written = 0;
+  gl_->GetShaderInfoLog(kVertShaderId, -1, &written, out_buf);
+  EXPECT_TRUE(NoCommandsWritten());
+  EXPECT_EQ(GL_INVALID_VALUE, CheckError());
+  ClearCommands();
+
+  // Non-GL_INFO_LOG_LENGTH pnames and disabled kill-switch both bypass cache.
+  EXPECT_CALL(*command_buffer(), OnFlush()).Times(1);
+  GLint compile_status = -1;
+  gl_->GetShaderiv(kVertShaderId, GL_COMPILE_STATUS, &compile_status);
+  EXPECT_FALSE(NoCommandsWritten());
+  ClearCommands();
+
+  {
+    base::test::ScopedFeatureList scoped_features;
+    scoped_features.InitAndDisableFeature(kCacheShaderInfoLog);
+    EXPECT_CALL(*command_buffer(), OnFlush()).Times(2);
+    log_len = -1;
+    gl_->GetShaderiv(kVertShaderId, GL_INFO_LOG_LENGTH, &log_len);
+    written = 0;
+    gl_->GetShaderInfoLog(kVertShaderId, sizeof(out_buf), &written, out_buf);
+    EXPECT_FALSE(NoCommandsWritten());
+    ClearCommands();
+  }
+
+  // Recompiling or deleting invalidates only the affected shader's cache.
+  gl_->CompileShader(kVertShaderId);
+  gl_->DeleteShader(kFragShaderId);
+  EXPECT_FALSE(NoCommandsWritten());
+  ClearCommands();
+
+  EXPECT_CALL(*command_buffer(), OnFlush()).Times(2);
+  written = 0;
+  gl_->GetShaderInfoLog(kVertShaderId, sizeof(out_buf), &written, out_buf);
+  log_len = -1;
+  gl_->GetShaderiv(kFragShaderId, GL_INFO_LOG_LENGTH, &log_len);
+  EXPECT_FALSE(NoCommandsWritten());
+
+  // CompileShader on invalid/0/program IDs must not suppress GetShaderiv IPC.
+  ClearCommands();
+  gl_->CompileShader(9999u);
+  gl_->CompileShader(kProgramId);
+  gl_->CompileShader(0u);
+  ClearCommands();
+  EXPECT_CALL(*command_buffer(), OnFlush()).Times(1);
+  GLint untouched = -1;
+  gl_->GetShaderiv(9999u, GL_INFO_LOG_LENGTH, &untouched);
+  EXPECT_FALSE(NoCommandsWritten());
+  EXPECT_EQ(-1, untouched);
 }
 
 #include "gpu/command_buffer/client/gles2_implementation_unittest_autogen.h"

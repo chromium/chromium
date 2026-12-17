@@ -86,6 +86,8 @@ void FillNameAndLength(GLsizei bufsize,
 namespace gpu {
 namespace gles2 {
 
+BASE_FEATURE(kCacheShaderInfoLog, base::FEATURE_ENABLED_BY_DEFAULT);
+
 ProgramInfoManager::Program::VertexAttrib::VertexAttrib(
     GLsizei _size, GLenum _type, const std::string& _name, GLint _location)
     : size(_size),
@@ -141,7 +143,8 @@ TransformFeedbackVarying()
 ProgramInfoManager::Program::TransformFeedbackVarying::
     ~TransformFeedbackVarying() = default;
 
-ProgramInfoManager::Program::Program(uint32_t link_count)
+ProgramInfoManager::Program::Program(uint32_t link_count,
+                                     uint64_t link_shader_epoch)
     : cached_es2_(false),
       max_attrib_name_length_(0),
       max_uniform_name_length_(0),
@@ -152,7 +155,8 @@ ProgramInfoManager::Program::Program(uint32_t link_count)
       transform_feedback_varying_max_length_(0),
       transform_feedback_buffer_mode_(0),
       cached_es3_uniformsiv_(false),
-      link_count_(link_count) {}
+      link_count_(link_count),
+      link_shader_epoch_(link_shader_epoch) {}
 
 ProgramInfoManager::Program::Program(const Program& other) = default;
 
@@ -673,6 +677,7 @@ ProgramInfoManager::Program* ProgramInfoManager::GetProgramInfo(
       }
       info = &it->second;
       info->UpdateES2(result);
+      UpdateCachedShaderInfoLogs(result, info->link_shader_epoch());
       return info->IsCached(kInfoLog) ? info : nullptr;
     }
 
@@ -742,7 +747,60 @@ ProgramInfoManager::Program* ProgramInfoManager::GetProgramInfo(
   }
   info = &it->second;
   (info->*update)(result);
+  if (type == kES2) {
+    UpdateCachedShaderInfoLogs(result, info->link_shader_epoch());
+  }
   return info;
+}
+
+void ProgramInfoManager::UpdateCachedShaderInfoLogs(
+    base::span<const int8_t> result,
+    uint64_t link_shader_epoch) {
+  if (!base::FeatureList::IsEnabled(kCacheShaderInfoLog) ||
+      shader_epoch_floor_ > link_shader_epoch ||
+      result.size() < sizeof(ProgramInfoHeader)) {
+    return;
+  }
+  auto header = Load<ProgramInfoHeader>(result, 0);
+  if (header.num_shader_info_logs == 0 ||
+      header.shader_info_logs_offset < sizeof(ProgramInfoHeader) ||
+      header.shader_info_logs_offset > result.size()) {
+    return;
+  }
+  const size_t max_entries =
+      (result.size() - header.shader_info_logs_offset) /
+      sizeof(ShaderInfoLogEntry);
+  if (header.num_shader_info_logs > max_entries) {
+    return;
+  }
+  for (uint32_t i = 0; i < header.num_shader_info_logs; ++i) {
+    auto entry = Load<ShaderInfoLogEntry>(
+        result, header.shader_info_logs_offset + i * sizeof(ShaderInfoLogEntry));
+    if (entry.shader_client_id == 0 ||
+        entry.info_log_offset < sizeof(ProgramInfoHeader) ||
+        entry.info_log_offset > result.size() ||
+        entry.info_log_length > result.size() - entry.info_log_offset ||
+        entry.info_log_length > kMaxCachedShaderInfoLogsTotalLength) {
+      continue;
+    }
+    auto epoch_it = shader_invalidation_epochs_.find(entry.shader_client_id);
+    if (epoch_it != shader_invalidation_epochs_.end() &&
+        epoch_it->second > link_shader_epoch) {
+      continue;
+    }
+    if (shader_info_logs_.size() >= kMaxCachedShaderInfoLogEntries ||
+        entry.info_log_length >
+            kMaxTotalCachedShaderInfoLogBytes - cached_shader_info_log_bytes_) {
+      continue;
+    }
+    auto [it, inserted] = shader_info_logs_.try_emplace(
+        entry.shader_client_id,
+        ToStringView(
+            result.subspan(entry.info_log_offset, entry.info_log_length)));
+    if (inserted) {
+      cached_shader_info_log_bytes_ += it->second.size();
+    }
+  }
 }
 
 void ProgramInfoManager::CreateInfo(GLuint program) {
@@ -753,8 +811,8 @@ void ProgramInfoManager::CreateInfo(GLuint program) {
     link_count = it->second.link_count() + 1;
     program_infos_.erase(it);
   }
-  std::pair<ProgramInfoMap::iterator, bool> result =
-      program_infos_.insert(std::make_pair(program, Program(link_count)));
+  std::pair<ProgramInfoMap::iterator, bool> result = program_infos_.insert(
+      std::make_pair(program, Program(link_count, shader_epoch_)));
 
   DCHECK(result.second);
 }
@@ -770,6 +828,25 @@ void ProgramInfoManager::InvalidateCachedInfoLog(GLuint program) {
   if (it != program_infos_.end()) {
     it->second.InvalidateCachedInfoLog();
   }
+}
+
+void ProgramInfoManager::InvalidateCachedShaderInfoLog(GLuint shader) {
+  base::AutoLock auto_lock(lock_);
+  auto it = shader_info_logs_.find(shader);
+  if (it != shader_info_logs_.end()) {
+    cached_shader_info_log_bytes_ -= it->second.size();
+    shader_info_logs_.erase(it);
+  }
+  // Cap tracking map so repeated CompileShader/DeleteShader calls cannot grow
+  // it without bound; clearing bumps shader_epoch_floor_ so in-flight responses
+  // cannot repopulate stale logs.
+  if (shader_invalidation_epochs_.size() >=
+          kMaxTrackedShaderInvalidationEpochs &&
+      !shader_invalidation_epochs_.contains(shader)) {
+    shader_invalidation_epochs_.clear();
+    shader_epoch_floor_ = ++shader_epoch_;
+  }
+  shader_invalidation_epochs_[shader] = ++shader_epoch_;
 }
 
 bool ProgramInfoManager::GetProgramiv(
@@ -860,6 +937,38 @@ bool ProgramInfoManager::GetCachedProgramInfoLog(GLES2Implementation* gl,
   } else if (length) {
     *length = 0;
   }
+  return true;
+}
+
+bool ProgramInfoManager::GetCachedShaderiv(GLuint shader,
+                                           GLenum pname,
+                                           GLint* params) {
+  if (pname != GL_INFO_LOG_LENGTH ||
+      !base::FeatureList::IsEnabled(kCacheShaderInfoLog)) {
+    return false;
+  }
+  base::AutoLock auto_lock(lock_);
+  auto it = shader_info_logs_.find(shader);
+  if (it == shader_info_logs_.end()) {
+    return false;
+  }
+  *params = it->second.empty() ? 0 : static_cast<GLint>(it->second.size() + 1);
+  return true;
+}
+
+bool ProgramInfoManager::GetCachedShaderInfoLog(GLuint shader,
+                                                GLsizei bufsize,
+                                                GLsizei* length,
+                                                char* infolog) {
+  if (!base::FeatureList::IsEnabled(kCacheShaderInfoLog)) {
+    return false;
+  }
+  base::AutoLock auto_lock(lock_);
+  auto it = shader_info_logs_.find(shader);
+  if (it == shader_info_logs_.end()) {
+    return false;
+  }
+  FillNameAndLength(bufsize, length, infolog, it->second);
   return true;
 }
 
@@ -1188,6 +1297,7 @@ void ProgramInfoManager::UpdateProgramInfo(GLuint program,
   switch (type) {
     case kES2:
       info->UpdateES2(data);
+      UpdateCachedShaderInfoLogs(data, info->link_shader_epoch());
       break;
     case kES3UniformBlocks:
       info->UpdateES3UniformBlocks(data);

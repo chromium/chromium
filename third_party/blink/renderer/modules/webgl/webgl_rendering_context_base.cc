@@ -4671,6 +4671,7 @@ ScriptValue WebGLRenderingContextBase::getShaderParameter(
 }
 
 String WebGLRenderingContextBase::getShaderInfoLog(WebGLShader* shader) {
+  TRACE_EVENT0("gpu", "WebGLRenderingContextBase::getShaderInfoLog");
   if (!ValidateWebGLProgramOrShader("getShaderInfoLog", shader))
     return String();
   GLStringQuery query(ContextGL());

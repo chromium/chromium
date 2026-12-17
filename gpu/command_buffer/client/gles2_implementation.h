@@ -892,11 +892,6 @@ inline bool GLES2Implementation::GetRenderbufferParameterivHelper(
   return false;
 }
 
-inline bool GLES2Implementation::GetShaderivHelper(
-    GLuint /* shader */, GLenum /* pname */, GLint* /* params */) {
-  return false;
-}
-
 inline bool GLES2Implementation::GetTexParameterfvHelper(
     GLenum /* target */, GLenum /* pname */, GLfloat* /* params */) {
   return false;

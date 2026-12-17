@@ -6,6 +6,9 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
+#include <unordered_map>
+#include <vector>
 
 #include "base/no_destructor.h"
 #include "base/test/scoped_command_line.h"
@@ -336,19 +339,46 @@ class GLES2WebGLDecoderPassthroughProgramCompletionTest
     : public GLES2WebGLDecoderPassthroughTest {
  public:
   void SetUp() override {
+    skip_next_shader_completion_ = false;
+    oversize_next_shader_log_ = false;
     GLES2WebGLDecoderPassthroughTest::SetUp();
     prev_get_programiv_fn_ = gl::g_current_gl_driver->fn.glGetProgramivFn;
     gl::g_current_gl_driver->fn.glGetProgramivFn =
         &GLES2WebGLDecoderPassthroughProgramCompletionTest::OnGetProgramiv;
+    prev_get_shaderiv_fn_ = gl::g_current_gl_driver->fn.glGetShaderivFn;
+    gl::g_current_gl_driver->fn.glGetShaderivFn =
+        &GLES2WebGLDecoderPassthroughProgramCompletionTest::OnGetShaderiv;
+    prev_get_string_fn_ = gl::g_current_gl_driver->fn.glGetStringFn;
+    gl::g_current_gl_driver->fn.glGetStringFn =
+        &GLES2WebGLDecoderPassthroughProgramCompletionTest::OnGetString;
+    GetDecoder()->ForceReinitializeFeatureInfoForTesting();
   }
 
   void TearDown() override {
     gl::g_current_gl_driver->fn.glGetProgramivFn = prev_get_programiv_fn_;
     prev_get_programiv_fn_ = nullptr;
+    gl::g_current_gl_driver->fn.glGetShaderivFn = prev_get_shaderiv_fn_;
+    prev_get_shaderiv_fn_ = nullptr;
+    gl::g_current_gl_driver->fn.glGetStringFn = prev_get_string_fn_;
+    prev_get_string_fn_ = nullptr;
+    skip_next_shader_completion_ = false;
+    oversize_next_shader_log_ = false;
     GLES2WebGLDecoderPassthroughTest::TearDown();
   }
 
  protected:
+  static const GLubyte* GL_BINDING_CALL OnGetString(GLenum name) {
+    const GLubyte* base_str = prev_get_string_fn_(name);
+    if (name == GL_EXTENSIONS && base_str) {
+      static base::NoDestructor<std::string> patched_extensions;
+      *patched_extensions =
+          std::string(reinterpret_cast<const char*>(base_str)) +
+          " GL_KHR_parallel_shader_compile";
+      return reinterpret_cast<const GLubyte*>(patched_extensions->c_str());
+    }
+    return base_str;
+  }
+
   static void GL_BINDING_CALL OnGetProgramiv(GLuint program,
                                              GLenum pname,
                                              GLint* params) {
@@ -359,16 +389,97 @@ class GLES2WebGLDecoderPassthroughProgramCompletionTest
     prev_get_programiv_fn_(program, pname, params);
   }
 
+  static void GL_BINDING_CALL OnGetShaderiv(GLuint shader,
+                                            GLenum pname,
+                                            GLint* params) {
+    if (pname == GL_COMPLETION_STATUS_KHR) {
+      *params = skip_next_shader_completion_ ? GL_FALSE : GL_TRUE;
+      skip_next_shader_completion_ = false;
+      return;
+    }
+    if (pname == GL_INFO_LOG_LENGTH && oversize_next_shader_log_) {
+      oversize_next_shader_log_ = false;
+      *params = kMaxCachedShaderInfoLogsTotalLength + 2;
+      return;
+    }
+    prev_get_shaderiv_fn_(shader, pname, params);
+  }
+
+  void CompileAndAttachShader(GLuint program_client_id,
+                              GLenum type,
+                              GLuint shader_client_id,
+                              std::string_view src) {
+    constexpr uint32_t kBucketId = 1;
+    cmds::CreateShader create_cmd;
+    create_cmd.Init(type, shader_client_id);
+    ASSERT_EQ(error::kNoError, ExecuteCmd(create_cmd));
+
+    // Bucket::GetAsStrings() layout: [GLint count, GLint len0, bytes..., '\0'].
+    const GLint header_ints[2] = {1, static_cast<GLint>(src.size())};
+    std::vector<uint8_t> bucket_data(sizeof(header_ints) + src.size() + 1, 0);
+    auto bucket_span = base::span(bucket_data);
+    bucket_span.first<sizeof(header_ints)>().copy_from(
+        base::as_byte_span(header_ints));
+    bucket_span.subspan(sizeof(header_ints), src.size())
+        .copy_from(base::as_byte_span(src));
+    SetBucketData(kBucketId, bucket_data.data(), bucket_data.size());
+    cmds::ShaderSourceBucket src_cmd;
+    src_cmd.Init(shader_client_id, kBucketId);
+    ASSERT_EQ(error::kNoError, ExecuteCmd(src_cmd));
+
+    cmds::CompileShader compile_cmd;
+    compile_cmd.Init(shader_client_id);
+    ASSERT_EQ(error::kNoError, ExecuteCmd(compile_cmd));
+
+    cmds::AttachShader attach_cmd;
+    attach_cmd.Init(program_client_id, shader_client_id);
+    ASSERT_EQ(error::kNoError, ExecuteCmd(attach_cmd));
+  }
+
+  void LinkWithCompletionQuery(GLuint program_id,
+                               GLuint query_id,
+                               uint32_t sync_offset = 0) {
+    cmds::BeginQueryEXT begin_cmd;
+    begin_cmd.Init(GL_PROGRAM_COMPLETION_QUERY_CHROMIUM, query_id,
+                   shared_memory_id_, kSharedMemoryOffset + sync_offset);
+    ASSERT_EQ(error::kNoError, ExecuteCmd(begin_cmd));
+    cmds::LinkProgram link_cmd;
+    link_cmd.Init(program_id);
+    ASSERT_EQ(error::kNoError, ExecuteCmd(link_cmd));
+    cmds::EndQueryEXT end_cmd;
+    end_cmd.Init(GL_PROGRAM_COMPLETION_QUERY_CHROMIUM, 1);
+    ASSERT_EQ(error::kNoError, ExecuteCmd(end_cmd));
+  }
+
+  ProgramInfoHeader ProcessAndReadHeader() {
+    returned_payloads_.clear();
+    GetDecoder()->ProcessPendingQueries(false);
+    ProgramInfoHeader header = {};
+    if (!returned_payloads_.empty() &&
+        returned_payloads_[0].size() >= sizeof(ProgramInfoHeader)) {
+      base::byte_span_from_ref(header).copy_from(
+          base::span(returned_payloads_[0]).first<sizeof(ProgramInfoHeader)>());
+    }
+    return header;
+  }
+
   void HandleReturnData(base::span<const uint8_t> data) override {
     ASSERT_GE(data.size(), sizeof(cmds::GLES2ReturnProgramInfo));
     cmds::GLES2ReturnProgramInfo return_info;
     base::byte_span_from_ref(return_info)
         .copy_from(data.first<sizeof(return_info)>());
     returned_program_infos_.push_back(return_info);
+    auto payload = data.subspan(sizeof(return_info));
+    returned_payloads_.emplace_back(payload.begin(), payload.end());
   }
 
   inline static gl::glGetProgramivProc prev_get_programiv_fn_ = nullptr;
+  inline static gl::glGetShaderivProc prev_get_shaderiv_fn_ = nullptr;
+  inline static gl::glGetStringProc prev_get_string_fn_ = nullptr;
+  inline static bool skip_next_shader_completion_ = false;
+  inline static bool oversize_next_shader_log_ = false;
   std::vector<cmds::GLES2ReturnProgramInfo> returned_program_infos_;
+  std::vector<std::vector<uint8_t>> returned_payloads_;
 };
 
 TEST_F(GLES2WebGLDecoderPassthroughProgramCompletionTest,
@@ -377,11 +488,9 @@ TEST_F(GLES2WebGLDecoderPassthroughProgramCompletionTest,
   constexpr GLuint kQuery1ClientId = 201;
   constexpr GLuint kQuery2ClientId = 202;
 
-  {
-    cmds::CreateProgram cmd;
-    cmd.Init(kProgramClientId);
-    EXPECT_EQ(error::kNoError, ExecuteCmd(cmd));
-  }
+  cmds::CreateProgram create_cmd;
+  create_cmd.Init(kProgramClientId);
+  ASSERT_EQ(error::kNoError, ExecuteCmd(create_cmd));
   GenHelper<cmds::GenQueriesEXTImmediate>(kQuery1ClientId);
   GenHelper<cmds::GenQueriesEXTImmediate>(kQuery2ClientId);
 
@@ -390,51 +499,16 @@ TEST_F(GLES2WebGLDecoderPassthroughProgramCompletionTest,
     QuerySync sync2;
   };
   TwoQuerySyncs* syncs = GetSharedMemoryAs<TwoQuerySyncs*>();
-  QuerySync* sync1 = &syncs->sync1;
-  QuerySync* sync2 = &syncs->sync2;
-  sync1->Reset();
-  sync2->Reset();
-
-  // Link 1 wrapped in Query 1.
-  {
-    cmds::BeginQueryEXT cmd;
-    cmd.Init(GL_PROGRAM_COMPLETION_QUERY_CHROMIUM, kQuery1ClientId,
-             shared_memory_id_, kSharedMemoryOffset);
-    EXPECT_EQ(error::kNoError, ExecuteCmd(cmd));
-  }
-  {
-    cmds::LinkProgram cmd;
-    cmd.Init(kProgramClientId);
-    EXPECT_EQ(error::kNoError, ExecuteCmd(cmd));
-  }
-  {
-    cmds::EndQueryEXT cmd;
-    cmd.Init(GL_PROGRAM_COMPLETION_QUERY_CHROMIUM, 1);
-    EXPECT_EQ(error::kNoError, ExecuteCmd(cmd));
-  }
+  syncs->sync1.Reset();
+  syncs->sync2.Reset();
 
   // Relink (Link 2) wrapped in Query 2 before Query 1 is processed.
-  {
-    cmds::BeginQueryEXT cmd;
-    cmd.Init(GL_PROGRAM_COMPLETION_QUERY_CHROMIUM, kQuery2ClientId,
-             shared_memory_id_, kSharedMemoryOffset + sizeof(QuerySync));
-    EXPECT_EQ(error::kNoError, ExecuteCmd(cmd));
-  }
-  {
-    cmds::LinkProgram cmd;
-    cmd.Init(kProgramClientId);
-    EXPECT_EQ(error::kNoError, ExecuteCmd(cmd));
-  }
-  {
-    cmds::EndQueryEXT cmd;
-    cmd.Init(GL_PROGRAM_COMPLETION_QUERY_CHROMIUM, 1);
-    EXPECT_EQ(error::kNoError, ExecuteCmd(cmd));
-  }
-
+  LinkWithCompletionQuery(kProgramClientId, kQuery1ClientId, 0);
+  LinkWithCompletionQuery(kProgramClientId, kQuery2ClientId, sizeof(QuerySync));
   GetDecoder()->ProcessPendingQueries(false);
 
-  EXPECT_EQ(1, base::subtle::Acquire_Load(&sync1->process_count));
-  EXPECT_EQ(1, base::subtle::Acquire_Load(&sync2->process_count));
+  EXPECT_EQ(1, base::subtle::Acquire_Load(&syncs->sync1.process_count));
+  EXPECT_EQ(1, base::subtle::Acquire_Load(&syncs->sync2.process_count));
 
   // Only Link 2 (link_count == 2) should emit program info return data.
   ASSERT_EQ(1u, returned_program_infos_.size());
@@ -442,6 +516,87 @@ TEST_F(GLES2WebGLDecoderPassthroughProgramCompletionTest,
             returned_program_infos_[0].return_data_header.return_data_type);
   EXPECT_EQ(kProgramClientId, returned_program_infos_[0].program_client_id);
   EXPECT_EQ(2u, returned_program_infos_[0].link_count);
+}
+
+TEST_F(GLES2WebGLDecoderPassthroughProgramCompletionTest,
+       ProgramCompletionQueryBundlesAttachedShaderInfoLogs) {
+  constexpr GLuint kProgramClientId = 101;
+  constexpr GLuint kVertShaderClientId = 102;
+  constexpr GLuint kFragShaderClientId = 103;
+  constexpr GLuint kQueryClientId = 201;
+
+  cmds::CreateProgram create_cmd;
+  create_cmd.Init(kProgramClientId);
+  ASSERT_EQ(error::kNoError, ExecuteCmd(create_cmd));
+  CompileAndAttachShader(kProgramClientId, GL_VERTEX_SHADER,
+                         kVertShaderClientId,
+                         "void main() { gl_Position = vec4(0.0); }");
+  // Deliberately invalid GLSL so ANGLE produces a non-empty shader info log.
+  CompileAndAttachShader(kProgramClientId, GL_FRAGMENT_SHADER,
+                         kFragShaderClientId,
+                         "void main() { undefined_symbol = 1.0; }");
+
+  GenHelper<cmds::GenQueriesEXTImmediate>(kQueryClientId);
+  GetSharedMemoryAs<QuerySync*>()->Reset();
+  LinkWithCompletionQuery(kProgramClientId, kQueryClientId);
+
+  const ProgramInfoHeader header = ProcessAndReadHeader();
+  ASSERT_EQ(1u, returned_payloads_.size());
+  ASSERT_EQ(2u, header.num_shader_info_logs);
+
+  base::span<const uint8_t> payload = returned_payloads_[0];
+  ASSERT_GE(header.shader_info_logs_offset, sizeof(ProgramInfoHeader));
+  ASSERT_LE(header.shader_info_logs_offset +
+                header.num_shader_info_logs * sizeof(ShaderInfoLogEntry),
+            payload.size());
+
+  std::unordered_map<GLuint, std::string> bundled_logs;
+  for (uint32_t i = 0; i < header.num_shader_info_logs; ++i) {
+    ShaderInfoLogEntry entry;
+    base::byte_span_from_ref(entry).copy_from(payload.subspan(
+        header.shader_info_logs_offset + i * sizeof(ShaderInfoLogEntry),
+        sizeof(ShaderInfoLogEntry)));
+    ASSERT_GE(entry.info_log_offset, sizeof(ProgramInfoHeader));
+    ASSERT_LE(entry.info_log_offset + entry.info_log_length, payload.size());
+    bundled_logs.emplace(
+        entry.shader_client_id,
+        std::string(base::as_string_view(
+            payload.subspan(entry.info_log_offset, entry.info_log_length))));
+  }
+  ASSERT_TRUE(bundled_logs.contains(kVertShaderClientId));
+  ASSERT_TRUE(bundled_logs.contains(kFragShaderClientId));
+  EXPECT_TRUE(bundled_logs[kVertShaderClientId].empty());
+  EXPECT_FALSE(bundled_logs[kFragShaderClientId].empty());
+}
+
+TEST_F(GLES2WebGLDecoderPassthroughProgramCompletionTest,
+       ProgramCompletionQuerySkipsIncompleteAndOversizedShaders) {
+  constexpr GLuint kProgramClientId = 101;
+  constexpr GLuint kQueryClientId = 201;
+
+  cmds::CreateProgram create_cmd;
+  create_cmd.Init(kProgramClientId);
+  ASSERT_EQ(error::kNoError, ExecuteCmd(create_cmd));
+  CompileAndAttachShader(kProgramClientId, GL_VERTEX_SHADER, 102u,
+                         "void main() { gl_Position = vec4(0.0); }");
+  CompileAndAttachShader(kProgramClientId, GL_FRAGMENT_SHADER, 103u,
+                         "void main() { gl_FragColor = vec4(1.0); }");
+  GenHelper<cmds::GenQueriesEXTImmediate>(kQueryClientId);
+  ASSERT_TRUE(GetDecoder()->features().khr_parallel_shader_compile);
+
+  // Skip an attached shader whose async compile is not yet complete.
+  GetSharedMemoryAs<QuerySync*>()->Reset();
+  skip_next_shader_completion_ = true;
+  LinkWithCompletionQuery(kProgramClientId, kQueryClientId);
+  EXPECT_EQ(1u, ProcessAndReadHeader().num_shader_info_logs);
+  EXPECT_FALSE(skip_next_shader_completion_);
+
+  // Skip an attached shader whose info log exceeds the 16 KiB total budget.
+  GetSharedMemoryAs<QuerySync*>()->Reset();
+  oversize_next_shader_log_ = true;
+  LinkWithCompletionQuery(kProgramClientId, kQueryClientId);
+  EXPECT_EQ(1u, ProcessAndReadHeader().num_shader_info_logs);
+  EXPECT_FALSE(oversize_next_shader_log_);
 }
 
 class GLES2WebGLDecoderPassthroughCallbackTest

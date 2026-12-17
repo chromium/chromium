@@ -21,6 +21,7 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <string_view>
 
 #include "base/atomic_sequence_num.h"
 #include "base/atomicops.h"
@@ -1751,7 +1752,8 @@ bool GLES2Implementation::DeleteShaderHelper(GLuint shader) {
 
 void GLES2Implementation::DeleteShaderStub(GLsizei n, const GLuint* shaders) {
   DCHECK_EQ(1, n);
-  share_group_->program_info_manager()->DeleteInfo(shaders[0]);
+  share_group_->program_info_manager()->InvalidateCachedShaderInfoLog(
+      shaders[0]);
   helper_->DeleteShader(shaders[0]);
 }
 
@@ -1897,6 +1899,28 @@ bool GLES2Implementation::GetProgramivHelper(GLuint program,
   return got_value;
 }
 
+namespace {
+
+void CopyInfoLogToBuffer(std::string_view str,
+                         GLsizei bufsize,
+                         GLsizei* length,
+                         char* infolog) {
+  GLsizei max_size = 0;
+  if (bufsize > 0 && infolog) {
+    max_size = static_cast<GLsizei>(
+        std::min(static_cast<size_t>(bufsize) - 1, str.size()));
+    if (max_size > 0) {
+      UNSAFE_TODO(memcpy(infolog, str.data(), max_size));
+    }
+    UNSAFE_TODO(infolog[max_size] = '\0');
+  }
+  if (length != nullptr) {
+    *length = max_size;
+  }
+}
+
+}  // namespace
+
 bool GLES2Implementation::GetProgramInfoLogHelper(GLuint program,
                                                   std::string* infolog) {
   helper_->SetBucketSize(kResultBucketId, 0);
@@ -1927,17 +1951,13 @@ void GLES2Implementation::GetProgramInfoLog(GLuint program,
     return;
   }
   std::string str;
-  GLsizei max_size = 0;
   if (GetProgramInfoLogHelper(program, &str)) {
+    CopyInfoLogToBuffer(str, bufsize, length, infolog);
     if (bufsize > 0 && infolog) {
-      max_size = std::min(static_cast<size_t>(bufsize) - 1, str.size());
-      UNSAFE_TODO(memcpy(infolog, str.c_str(), max_size));
-      UNSAFE_TODO(infolog[max_size] = '\0');
       GPU_CLIENT_LOG("------\n" << infolog << "\n------");
     }
-  }
-  if (length != nullptr) {
-    *length = max_size;
+  } else if (length != nullptr) {
+    *length = 0;
   }
   CheckGLError();
 }
@@ -1949,6 +1969,62 @@ void GLES2Implementation::ValidateProgram(GLuint program) {
   // glValidateProgram overwrites the program info log on the service side.
   share_group_->program_info_manager()->InvalidateCachedInfoLog(program);
   helper_->ValidateProgram(program);
+  CheckGLError();
+}
+
+void GLES2Implementation::CompileShader(GLuint shader) {
+  GPU_CLIENT_SINGLE_THREAD_CHECK();
+  GPU_CLIENT_LOG("[" << GetLogPrefix() << "] glCompileShader(" << shader
+                     << ")");
+  // glCompileShader overwrites the shader info log on the service side.
+  share_group_->program_info_manager()->InvalidateCachedShaderInfoLog(shader);
+  helper_->CompileShader(shader);
+  CheckGLError();
+}
+
+bool GLES2Implementation::GetShaderivHelper(GLuint shader,
+                                            GLenum pname,
+                                            GLint* params) {
+  if (!share_group_->program_info_manager()->GetCachedShaderiv(shader, pname,
+                                                               params)) {
+    return false;
+  }
+  GPU_CLIENT_LOG_CODE_BLOCK({
+    GPU_CLIENT_LOG("  0: " << *params);
+  });
+  return true;
+}
+
+void GLES2Implementation::GetShaderInfoLog(GLuint shader,
+                                           GLsizei bufsize,
+                                           GLsizei* length,
+                                           char* infolog) {
+  GPU_CLIENT_SINGLE_THREAD_CHECK();
+  GPU_CLIENT_VALIDATE_DESTINATION_OPTIONAL_INITALIZATION(GLsizei, length);
+  GPU_CLIENT_LOG("[" << GetLogPrefix() << "] glGetShaderInfoLog(" << shader
+                     << ", " << bufsize << ", " << static_cast<void*>(length)
+                     << ", " << static_cast<void*>(infolog) << ")");
+  TRACE_EVENT0("gpu", "GLES2Implementation::GetShaderInfoLog");
+  if (bufsize < 0) {
+    SetGLError(GL_INVALID_VALUE, "glGetShaderInfoLog", "bufsize < 0");
+    return;
+  }
+  bool ok = share_group_->program_info_manager()->GetCachedShaderInfoLog(
+      shader, bufsize, length, infolog);
+  if (!ok) {
+    helper_->SetBucketSize(kResultBucketId, 0);
+    helper_->GetShaderInfoLog(shader, kResultBucketId);
+    std::string str;
+    ok = GetBucketAsString(kResultBucketId, &str);
+    if (ok) {
+      CopyInfoLogToBuffer(str, bufsize, length, infolog);
+    } else if (length != nullptr) {
+      *length = 0;
+    }
+  }
+  if (ok && bufsize > 0 && infolog) {
+    GPU_CLIENT_LOG("------\n" << infolog << "\n------");
+  }
   CheckGLError();
 }
 
@@ -2048,8 +2124,8 @@ GLuint GLES2Implementation::GetUniformBlockIndex(GLuint program,
 void GLES2Implementation::LinkProgram(GLuint program) {
   GPU_CLIENT_SINGLE_THREAD_CHECK();
   GPU_CLIENT_LOG("[" << GetLogPrefix() << "] glLinkProgram(" << program << ")");
-  helper_->LinkProgram(program);
   share_group_->program_info_manager()->CreateInfo(program);
+  helper_->LinkProgram(program);
   CheckGLError();
 }
 

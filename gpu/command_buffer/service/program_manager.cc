@@ -2064,8 +2064,8 @@ bool Program::CheckVaryingsPacking() const {
       static_cast<int>(manager_->max_varying_vectors()), variables);
 }
 
-void Program::GetProgramInfo(
-    ProgramManager* manager, CommonDecoder::Bucket* bucket) const {
+void Program::GetProgramInfo(ProgramManager* manager,
+                             CommonDecoder::Bucket* bucket) const {
   // NOTE: It seems to me the math in here does not need check for overflow
   // because the data being calucated from has various small limits. The max
   // number of attribs + uniforms is somewhere well under 1024. The maximum size
@@ -2115,6 +2115,8 @@ void Program::GetProgramInfo(
   header.num_uniforms = uniform_infos_.size();
   header.info_log_offset = include_info_log ? info_log_offset : 0u;
   header.info_log_length = info_log_length;
+  header.shader_info_logs_offset = 0u;
+  header.num_shader_info_logs = 0u;
 
   size_t input_index = 0;
   size_t location_index = 0;
@@ -2160,7 +2162,6 @@ void Program::GetProgramInfo(
         bucket->GetDataAsByteSpan(info_log_offset, info_log_length);
     info_log_dest.copy_from(base::as_byte_span(*log));
   }
-
   DCHECK_EQ(info_log_offset + info_log_length, size);
 }
 

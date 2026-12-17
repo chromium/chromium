@@ -8,12 +8,18 @@
 #include <stdint.h>
 
 #include <array>
+#include <initializer_list>
 #include <memory>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/gtest_util.h"
+#include "base/test/scoped_feature_list.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace {
@@ -69,6 +75,11 @@ class ProgramInfoManagerTest : public testing::Test {
     char name1[8];
   };
 
+  static constexpr size_t kMaxTrackedShaderInvalidationEpochs =
+      ProgramInfoManager::kMaxTrackedShaderInvalidationEpochs;
+  static constexpr size_t kMaxTotalCachedShaderInfoLogBytes =
+      ProgramInfoManager::kMaxTotalCachedShaderInfoLogBytes;
+
   void SetUp() override {
     program_info_manager_ = std::make_unique<ProgramInfoManager>();
     program_info_manager_->CreateInfo(kClientProgramId);
@@ -91,6 +102,8 @@ class ProgramInfoManagerTest : public testing::Test {
     data->header.num_uniforms = 2;
     data->header.info_log_offset = 0;
     data->header.info_log_length = 0;
+    data->header.shader_info_logs_offset = 0;
+    data->header.num_shader_info_logs = 0;
     data->uniforms[0].type = GL_FLOAT;
     data->uniforms[0].size = 1;
     data->uniforms[0].location_offset =
@@ -759,6 +772,259 @@ TEST_F(ProgramInfoManagerTest, InvalidateInfoLogIgnoresStaleAsyncPush) {
   // must NOT overwrite the invalidated post-validate state.
   EXPECT_TRUE(program_->IsCached(ProgramInfoManager::kES2));
   EXPECT_FALSE(program_->IsCached(ProgramInfoManager::kInfoLog));
+}
+
+namespace {
+
+std::vector<int8_t> BuildShaderLogsPayload(
+    std::initializer_list<std::pair<GLuint, std::string_view>> logs) {
+  ProgramInfoHeader header = {};
+  header.link_status = 1;
+  std::vector<int8_t> buf(sizeof(header));
+  auto append = [&](base::span<const uint8_t> bytes) {
+    const size_t old_size = buf.size();
+    buf.resize(old_size + bytes.size());
+    base::as_writable_byte_span(buf).subspan(old_size).copy_from(bytes);
+  };
+  std::vector<ShaderInfoLogEntry> entries;
+  for (auto [id, log] : logs) {
+    const uint32_t offset = static_cast<uint32_t>(buf.size());
+    append(base::as_byte_span(log));
+    entries.push_back({id, offset, static_cast<uint32_t>(log.size())});
+  }
+  if (!entries.empty()) {
+    header.shader_info_logs_offset = static_cast<uint32_t>(buf.size());
+    header.num_shader_info_logs = static_cast<uint32_t>(entries.size());
+    append(base::as_bytes(base::span(entries)));
+  }
+  base::as_writable_byte_span(buf)
+      .first<sizeof(header)>()
+      .copy_from(base::byte_span_from_ref(header));
+  return buf;
+}
+
+}  // namespace
+
+TEST_F(ProgramInfoManagerTest, UpdateES2CachesAttachedShaderInfoLogs) {
+  constexpr GLuint kVertId = 101;
+  constexpr GLuint kFragId = 102;
+  constexpr std::string_view kVertWarn = "vs warn: precision";
+
+  program_ = nullptr;
+  program_info_manager_->InvalidateCachedShaderInfoLog(kVertId);
+  program_info_manager_->InvalidateCachedShaderInfoLog(kFragId);
+  program_info_manager_->CreateInfo(kClientProgramId);
+  // Batch compilation of an unrelated shader and deletion of an unrelated
+  // program must not prevent caching this program's shader logs.
+  program_info_manager_->InvalidateCachedShaderInfoLog(103u);
+  program_info_manager_->DeleteInfo(999u);
+
+  program_info_manager_->UpdateProgramInfo(
+      kClientProgramId, 2u,
+      BuildShaderLogsPayload({{kVertId, kVertWarn}, {kFragId, ""}}),
+      ProgramInfoManager::kES2);
+
+  GLint log_len = -1;
+  EXPECT_TRUE(program_info_manager_->GetCachedShaderiv(
+      kVertId, GL_INFO_LOG_LENGTH, &log_len));
+  EXPECT_EQ(static_cast<GLint>(kVertWarn.size() + 1), log_len);
+  char out_buf[64] = {};
+  GLsizei written = 0;
+  EXPECT_TRUE(program_info_manager_->GetCachedShaderInfoLog(
+      kVertId, sizeof(out_buf), &written, out_buf));
+  EXPECT_EQ(kVertWarn, std::string_view(out_buf, written));
+
+  log_len = -1;
+  EXPECT_TRUE(program_info_manager_->GetCachedShaderiv(
+      kFragId, GL_INFO_LOG_LENGTH, &log_len));
+  EXPECT_EQ(0, log_len);
+  written = -1;
+  EXPECT_TRUE(program_info_manager_->GetCachedShaderInfoLog(
+      kFragId, sizeof(out_buf), &written, out_buf));
+  EXPECT_EQ(0, written);
+}
+
+TEST_F(ProgramInfoManagerTest,
+       InvalidateCachedShaderInfoLogIgnoresStaleAsyncPush) {
+  constexpr GLuint kInvalidatedId = 201;
+  constexpr GLuint kUnchangedId = 202;
+
+  // Per-shader invalidation epoch filters kInvalidatedId while still caching
+  // untouched kUnchangedId; invalid IDs (9999, 0) never populate cache.
+  program_ = nullptr;
+  program_info_manager_->CreateInfo(kClientProgramId);
+  program_info_manager_->InvalidateCachedShaderInfoLog(kInvalidatedId);
+  program_info_manager_->InvalidateCachedShaderInfoLog(9999u);
+  program_info_manager_->InvalidateCachedShaderInfoLog(0u);
+  program_info_manager_->UpdateProgramInfo(
+      kClientProgramId, 2u,
+      BuildShaderLogsPayload(
+          {{kInvalidatedId, "stale"}, {kUnchangedId, "stale"}}),
+      ProgramInfoManager::kES2);
+
+  GLint log_len = -1;
+  for (GLuint id : {kInvalidatedId, 9999u, 0u}) {
+    EXPECT_FALSE(program_info_manager_->GetCachedShaderiv(
+        id, GL_INFO_LOG_LENGTH, &log_len));
+  }
+  EXPECT_TRUE(program_info_manager_->GetCachedShaderiv(
+      kUnchangedId, GL_INFO_LOG_LENGTH, &log_len));
+  EXPECT_EQ(6, log_len);
+
+  // Exceeding the invalidation epoch map cap clears the map and bumps
+  // shader_epoch_floor_, rejecting any in-flight stale push.
+  program_info_manager_->CreateInfo(kClientProgramId);
+  for (size_t i = 0; i <= kMaxTrackedShaderInvalidationEpochs; ++i) {
+    program_info_manager_->InvalidateCachedShaderInfoLog(10000u + i);
+  }
+  program_info_manager_->UpdateProgramInfo(
+      kClientProgramId, 3u, BuildShaderLogsPayload({{203u, "stale"}}),
+      ProgramInfoManager::kES2);
+  EXPECT_FALSE(program_info_manager_->GetCachedShaderiv(
+      203u, GL_INFO_LOG_LENGTH, &log_len));
+}
+
+TEST_F(ProgramInfoManagerTest,
+       UpdateCachedShaderInfoLogsRejectsMalformedEntries) {
+  constexpr GLuint kValidId = 401;
+  constexpr GLuint kOobOffsetId = 402;
+  constexpr GLuint kOobLenId = 403;
+  constexpr GLuint kOversizeId = 404;
+  constexpr std::string_view kGoodLog = "ok warn";
+
+  struct Payload {
+    ProgramInfoHeader header;
+    char log[16];
+    ShaderInfoLogEntry entries[5];
+  };
+  Payload data = {};
+  data.header.link_status = 1;
+  data.header.shader_info_logs_offset = offsetof(Payload, entries);
+  data.header.num_shader_info_logs = 5;
+  base::as_writable_byte_span(data.log)
+      .first(kGoodLog.size())
+      .copy_from(base::as_byte_span(kGoodLog));
+  data.entries[0] = {0u, offsetof(Payload, log),
+                     static_cast<uint32_t>(kGoodLog.size())};
+  data.entries[1] = {kOobOffsetId, 4u, 4u};
+  data.entries[2] = {kOobLenId, offsetof(Payload, log), 1024u};
+  data.entries[3] = {kOversizeId, offsetof(Payload, log),
+                     kMaxCachedShaderInfoLogsTotalLength + 1};
+  data.entries[4] = {kValidId, offsetof(Payload, log),
+                     static_cast<uint32_t>(kGoodLog.size())};
+
+  std::vector<int8_t> result(sizeof(data));
+  base::as_writable_byte_span(result).copy_from(base::byte_span_from_ref(data));
+  program_info_manager_->UpdateProgramInfo(kClientProgramId, 1u, result,
+                                           ProgramInfoManager::kES2);
+
+  GLint log_len = -1;
+  for (GLuint bad_id : {0u, kOobOffsetId, kOobLenId, kOversizeId}) {
+    EXPECT_FALSE(program_info_manager_->GetCachedShaderiv(
+        bad_id, GL_INFO_LOG_LENGTH, &log_len));
+  }
+  EXPECT_TRUE(program_info_manager_->GetCachedShaderiv(
+      kValidId, GL_INFO_LOG_LENGTH, &log_len));
+  EXPECT_EQ(static_cast<GLint>(kGoodLog.size() + 1), log_len);
+
+  // Overflowing num_shader_info_logs must reject the entire batch cleanly.
+  constexpr GLuint kFreshId = 405;
+  program_ = nullptr;
+  program_info_manager_->CreateInfo(kClientProgramId);
+  data.header.num_shader_info_logs = 0xFFFFFFFFu;
+  data.entries[4].shader_client_id = kFreshId;
+  base::as_writable_byte_span(result).copy_from(base::byte_span_from_ref(data));
+  program_info_manager_->UpdateProgramInfo(kClientProgramId, 2u, result,
+                                           ProgramInfoManager::kES2);
+  EXPECT_FALSE(program_info_manager_->GetCachedShaderiv(
+      kFreshId, GL_INFO_LOG_LENGTH, &log_len));
+}
+
+TEST_F(ProgramInfoManagerTest,
+       GetCachedShaderInfoLogEdgeCasesAndKillSwitch) {
+  constexpr GLuint kShaderId = 601;
+  program_info_manager_->UpdateProgramInfo(
+      kClientProgramId, 1u, BuildShaderLogsPayload({{kShaderId, "abcdef"}}),
+      ProgramInfoManager::kES2);
+
+  // Non-GL_INFO_LOG_LENGTH pnames miss and leave *params untouched.
+  for (GLenum pname : {GL_COMPILE_STATUS, GL_SHADER_TYPE}) {
+    GLint param = 77;
+    EXPECT_FALSE(
+        program_info_manager_->GetCachedShaderiv(kShaderId, pname, &param));
+    EXPECT_EQ(77, param);
+  }
+
+  // bufsize == 0, bufsize == 1, infolog == nullptr, and length == nullptr.
+  char sentinel[4] = {'X', 'X', 'X', '\0'};
+  GLsizei written = -1;
+  EXPECT_TRUE(program_info_manager_->GetCachedShaderInfoLog(
+      kShaderId, 0, &written, sentinel));
+  EXPECT_EQ(0, written);
+  EXPECT_STREQ("XXX", sentinel);
+
+  written = -1;
+  EXPECT_TRUE(program_info_manager_->GetCachedShaderInfoLog(
+      kShaderId, 1, &written, sentinel));
+  EXPECT_EQ(0, written);
+  EXPECT_EQ('\0', sentinel[0]);
+
+  written = -1;
+  EXPECT_TRUE(program_info_manager_->GetCachedShaderInfoLog(
+      kShaderId, 16, &written, nullptr));
+  EXPECT_EQ(0, written);
+
+  char buf[4] = {};
+  EXPECT_TRUE(program_info_manager_->GetCachedShaderInfoLog(
+      kShaderId, sizeof(buf), nullptr, buf));
+  EXPECT_STREQ("abc", buf);
+
+  // Disabling kCacheShaderInfoLog bypasses lookups and prevents new inserts.
+  base::test::ScopedFeatureList scoped_features;
+  scoped_features.InitAndDisableFeature(kCacheShaderInfoLog);
+  GLint log_len = -1;
+  EXPECT_FALSE(program_info_manager_->GetCachedShaderiv(
+      kShaderId, GL_INFO_LOG_LENGTH, &log_len));
+  EXPECT_FALSE(program_info_manager_->GetCachedShaderInfoLog(
+      kShaderId, sizeof(buf), &written, buf));
+  program_ = nullptr;
+  program_info_manager_->CreateInfo(kClientProgramId);
+  program_info_manager_->UpdateProgramInfo(
+      kClientProgramId, 2u, BuildShaderLogsPayload({{602u, "warn"}}),
+      ProgramInfoManager::kES2);
+  scoped_features.Reset();
+  EXPECT_FALSE(program_info_manager_->GetCachedShaderiv(
+      602u, GL_INFO_LOG_LENGTH, &log_len));
+}
+
+TEST_F(ProgramInfoManagerTest, CachedShaderInfoLogRespectsByteBudget) {
+  constexpr size_t kChunkSize = kMaxCachedShaderInfoLogsTotalLength;
+  constexpr size_t kChunksToFill =
+      kMaxTotalCachedShaderInfoLogBytes / kChunkSize;
+  const std::string chunk(kChunkSize, 'w');
+
+  auto push_shader = [&](GLuint program_id, GLuint shader_id) {
+    program_ = nullptr;
+    program_info_manager_->CreateInfo(program_id);
+    program_info_manager_->UpdateProgramInfo(
+        program_id, 1u, BuildShaderLogsPayload({{shader_id, chunk}}),
+        ProgramInfoManager::kES2);
+  };
+
+  for (size_t i = 0; i < kChunksToFill; ++i) {
+    push_shader(1000u + i, 2000u + i);
+  }
+  push_shader(1999u, 2999u);
+  GLint log_len = -1;
+  EXPECT_FALSE(program_info_manager_->GetCachedShaderiv(
+      2999u, GL_INFO_LOG_LENGTH, &log_len));
+
+  // Evicting one shader reclaims its bytes so a subsequent entry fits.
+  program_info_manager_->InvalidateCachedShaderInfoLog(2000u);
+  push_shader(1998u, 2998u);
+  EXPECT_TRUE(program_info_manager_->GetCachedShaderiv(
+      2998u, GL_INFO_LOG_LENGTH, &log_len));
+  EXPECT_EQ(static_cast<GLint>(kChunkSize + 1), log_len);
 }
 
 }  // namespace gles2

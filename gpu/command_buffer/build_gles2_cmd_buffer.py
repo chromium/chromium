@@ -1824,7 +1824,11 @@ _FUNCTION_INFO = {
     'type': 'StateSet',
     'state': 'ClearStencil',
   },
-  'CompileShader': {'decoder_func': 'DoCompileShader', 'unit_test': False},
+  'CompileShader': {
+    'decoder_func': 'DoCompileShader',
+    'impl_func': False,
+    'unit_test': False,
+  },
   'CompressedTexImage2D': {
     'type': 'Custom',
     'data_transfer_methods': ['bucket', 'shm'],
@@ -2400,6 +2404,7 @@ _FUNCTION_INFO = {
   },
   'GetShaderInfoLog': {
     'type': 'STRn',
+    'impl_func': False,
     'get_len_func': 'glGetShaderiv',
     'get_len_enum': 'GL_INFO_LOG_LENGTH',
     'unit_test': False,

@@ -337,14 +337,6 @@ void GLES2Implementation::ColorMask(GLboolean red,
   CheckGLError();
 }
 
-void GLES2Implementation::CompileShader(GLuint shader) {
-  GPU_CLIENT_SINGLE_THREAD_CHECK();
-  GPU_CLIENT_LOG("[" << GetLogPrefix() << "] glCompileShader(" << shader
-                     << ")");
-  helper_->CompileShader(shader);
-  CheckGLError();
-}
-
 void GLES2Implementation::CopyTexImage2D(GLenum target,
                                          GLint level,
                                          GLenum internalformat,
@@ -1370,33 +1362,6 @@ void GLES2Implementation::GetShaderiv(GLuint shader,
       GPU_CLIENT_LOG("  " << i << ": " << UNSAFE_TODO(result->GetData()[i]));
     }
   });
-  CheckGLError();
-}
-void GLES2Implementation::GetShaderInfoLog(GLuint shader,
-                                           GLsizei bufsize,
-                                           GLsizei* length,
-                                           char* infolog) {
-  GPU_CLIENT_SINGLE_THREAD_CHECK();
-  GPU_CLIENT_VALIDATE_DESTINATION_OPTIONAL_INITALIZATION(GLsizei, length);
-  GPU_CLIENT_LOG("[" << GetLogPrefix() << "] glGetShaderInfoLog" << "("
-                     << shader << ", " << bufsize << ", "
-                     << static_cast<void*>(length) << ", "
-                     << static_cast<void*>(infolog) << ")");
-  helper_->SetBucketSize(kResultBucketId, 0);
-  helper_->GetShaderInfoLog(shader, kResultBucketId);
-  std::string str;
-  GLsizei max_size = 0;
-  if (GetBucketAsString(kResultBucketId, &str)) {
-    if (bufsize > 0) {
-      max_size = std::min(static_cast<size_t>(bufsize) - 1, str.size());
-      UNSAFE_TODO(memcpy(infolog, str.c_str(), max_size));
-      UNSAFE_TODO(infolog[max_size] = '\0');
-      GPU_CLIENT_LOG("------\n" << infolog << "\n------");
-    }
-  }
-  if (length != nullptr) {
-    *length = max_size;
-  }
   CheckGLError();
 }
 void GLES2Implementation::GetShaderSource(GLuint shader,

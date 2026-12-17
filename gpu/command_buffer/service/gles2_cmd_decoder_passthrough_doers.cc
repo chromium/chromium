@@ -4536,28 +4536,107 @@ error::Error GLES2DecoderPassthroughImpl::DoGetProgramInfoCHROMIUM(
                               .ValueOrDie());
   }
 
-  // Include the program info log (up to kMaxCachedProgramInfoLogLength bytes)
-  // so clients can serve glGetProgramiv(GL_INFO_LOG_LENGTH) and
-  // glGetProgramInfoLog() without extra synchronous GPU round-trips.
-  GLint info_log_len = 0;
-  api()->glGetProgramivFn(service_program, GL_INFO_LOG_LENGTH, &info_log_len);
-  if (info_log_len == 0) {
-    header.info_log_offset = base::checked_cast<uint32_t>(data->size());
-    header.info_log_length = 0;
-  } else if (info_log_len > 0 && static_cast<uint32_t>(info_log_len) <=
-                                     kMaxCachedProgramInfoLogLength + 1) {
-    std::vector<char> info_log_buf(info_log_len, 0);
+  // Appends a program or shader info log (up to |max_log_length| bytes) to
+  // |data| and writes its offset/length; returns false if oversized.
+  auto append_info_log = [&](GLuint object_id, bool is_shader,
+                             uint32_t max_log_length, uint32_t* out_offset,
+                             uint32_t* out_length) -> bool {
+    GLint log_len = 0;
+    if (is_shader) {
+      api()->glGetShaderivFn(object_id, GL_INFO_LOG_LENGTH, &log_len);
+    } else {
+      api()->glGetProgramivFn(object_id, GL_INFO_LOG_LENGTH, &log_len);
+    }
+    if (log_len == 0) {
+      *out_offset = base::checked_cast<uint32_t>(data->size());
+      *out_length = 0u;
+      return true;
+    }
+    if (log_len < 0 || static_cast<uint32_t>(log_len - 1) > max_log_length) {
+      return false;
+    }
+    std::vector<char> buf(log_len, 0);
     GLsizei written_len = 0;
-    api()->glGetProgramInfoLogFn(service_program, info_log_len, &written_len,
-                                 info_log_buf.data());
-    DCHECK_LE(written_len, info_log_len);
+    if (is_shader) {
+      api()->glGetShaderInfoLogFn(object_id, log_len, &written_len, buf.data());
+    } else {
+      api()->glGetProgramInfoLogFn(object_id, log_len, &written_len,
+                                   buf.data());
+    }
+    DCHECK_LE(written_len, log_len - 1);
+    written_len = std::min(written_len, log_len - 1);
     const uint32_t log_bytes =
         written_len > 0 ? static_cast<uint32_t>(written_len) : 0u;
-    if (log_bytes <= kMaxCachedProgramInfoLogLength) {
-      header.info_log_offset = base::checked_cast<uint32_t>(data->size());
-      header.info_log_length = log_bytes;
-      if (log_bytes > 0) {
-        AppendStringToBuffer(data, info_log_buf.data(), log_bytes);
+    if (log_bytes > max_log_length) {
+      return false;
+    }
+    *out_offset = base::checked_cast<uint32_t>(data->size());
+    *out_length = log_bytes;
+    if (log_bytes > 0) {
+      AppendStringToBuffer(data, buf.data(), log_bytes);
+    }
+    return true;
+  };
+
+  // Include the program info log and attached shader info logs so clients can
+  // serve glGet{Program,Shader}iv(GL_INFO_LOG_LENGTH) and
+  // glGet{Program,Shader}InfoLog() without synchronous GPU round-trips.
+  append_info_log(service_program, /*is_shader=*/false,
+                  kMaxCachedProgramInfoLogLength, &header.info_log_offset,
+                  &header.info_log_length);
+
+  GLint num_attached_shaders = 0;
+  api()->glGetProgramivFn(service_program, GL_ATTACHED_SHADERS,
+                          &num_attached_shaders);
+  if (num_attached_shaders > 0) {
+    constexpr GLsizei kMaxBundledAttachedShaders = 16;
+    std::array<GLuint, kMaxBundledAttachedShaders> attached_shaders{};
+    const GLsizei max_shaders =
+        std::min<GLsizei>(num_attached_shaders, kMaxBundledAttachedShaders);
+    GLsizei actual_shaders = 0;
+    api()->glGetAttachedShadersFn(service_program, max_shaders, &actual_shaders,
+                                  attached_shaders.data());
+    const GLsizei shader_count =
+        actual_shaders > 0 ? std::min(actual_shaders, max_shaders) : 0;
+    std::array<ShaderInfoLogEntry, kMaxBundledAttachedShaders> shader_entries{};
+    size_t num_shader_entries = 0;
+    uint32_t remaining_shader_log_bytes = kMaxCachedShaderInfoLogsTotalLength;
+    for (GLsizei i = 0; i < shader_count; ++i) {
+      const GLuint service_shader = attached_shaders[i];
+      GLuint shader_client_id = 0;
+      if (service_shader == 0 ||
+          service_shader == resources_->shader_id_map.invalid_service_id() ||
+          !resources_->shader_id_map.GetClientID(service_shader,
+                                                 &shader_client_id) ||
+          shader_client_id == 0) {
+        continue;
+      }
+      // Avoid stalling on an unrelated in-flight async compile (e.g. a shader
+      // newly attached or recompiled after LinkProgram).
+      if (features().khr_parallel_shader_compile) {
+        GLint completed = GL_TRUE;
+        api()->glGetShaderivFn(service_shader, GL_COMPLETION_STATUS_KHR,
+                               &completed);
+        if (completed != GL_TRUE) {
+          continue;
+        }
+      }
+      uint32_t offset = 0;
+      uint32_t length = 0;
+      if (append_info_log(service_shader, /*is_shader=*/true,
+                          remaining_shader_log_bytes, &offset, &length)) {
+        remaining_shader_log_bytes -= length;
+        shader_entries[num_shader_entries++] = {shader_client_id, offset,
+                                                length};
+      }
+    }
+    if (num_shader_entries > 0) {
+      header.shader_info_logs_offset =
+          base::checked_cast<uint32_t>(data->size());
+      header.num_shader_info_logs =
+          base::checked_cast<uint32_t>(num_shader_entries);
+      for (size_t i = 0; i < num_shader_entries; ++i) {
+        AppendValueToBuffer(data, shader_entries[i]);
       }
     }
   }
