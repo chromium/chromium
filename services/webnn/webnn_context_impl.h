@@ -210,7 +210,9 @@ class COMPONENT_EXPORT(WEBNN_SERVICE) WebNNContextImpl
   void DestroyTensorFromInRenderer(const blink::WebNNTensorToken& tensor_token);
 
   // Reads data from either a BigBuffer or the data pipe into the provided span.
-  void ReadDataFromBigBufferOrDataPipe(mojo_base::BigBuffer src_buffer,
+  // Returns false, with `dst_span` not filled, if reading from the data pipe
+  // failed (the context is then lost).
+  bool ReadDataFromBigBufferOrDataPipe(mojo_base::BigBuffer src_buffer,
                                        base::span<uint8_t> dst_span);
 
   // Writes data from the given span into the data pipe producer if it is valid

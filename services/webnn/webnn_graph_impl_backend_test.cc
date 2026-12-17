@@ -7,6 +7,7 @@
 #include <cmath>
 #include <concepts>
 #include <optional>
+#include <string>
 #include <type_traits>
 
 #include "base/compiler_specific.h"
@@ -380,6 +381,7 @@ void WebNNGraphImplBackendTest::SetUp() {
       // "BuildAndComputeAddAndMulWithOnlyConstantInputs",
       // "BuildAndComputeAddWithOnlyConstantInputs",
       "BuildAndComputeConcatWithConstants",
+      "BuildAndComputeGraphWithNullCharacterNames",
       "BuildAndComputeGraphWithReshapeAsLastNode",
 #if !BUILDFLAG(IS_WIN)
       "BuildAndComputeGraphWithReshapeAsIntermediateNode",
@@ -1510,6 +1512,43 @@ TEST_P(WebNNGraphImplBackendTest, BuildAndComputeGraphWithTwoOutputs) {
   VerifyFloatDataIsEqual(named_outputs["output2"],
                          {0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,
                           13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24});
+}
+
+// Test building and computing a graph whose input names only differ after an
+// embedded null character.
+//    [input\0a] [input\0b]
+//           \    /
+//            add
+//             |
+//          [output]
+TEST_P(WebNNGraphImplBackendTest, BuildAndComputeGraphWithNullCharacterNames) {
+  // The lengths include the characters after the null character.
+  const std::string input_a("input\0a", 7);
+  const std::string input_b("input\0b", 7);
+
+  // Build the mojom graph info.
+  mojo::Remote<mojom::WebNNGraphBuilder> remote = BindNewGraphBuilderRemote();
+  GraphInfoBuilder builder(remote);
+  OperandId input_a_operand_id =
+      builder.BuildInput(input_a, {2, 2}, OperandDataType::kFloat32);
+  OperandId input_b_operand_id =
+      builder.BuildInput(input_b, {2, 2}, OperandDataType::kFloat32);
+  OperandId output_operand_id =
+      builder.BuildOutput("output", {2, 2}, OperandDataType::kFloat32);
+  builder.BuildElementWiseBinary(mojom::ElementWiseBinary::Kind::kAdd,
+                                 input_a_operand_id, input_b_operand_id,
+                                 output_operand_id);
+
+  base::flat_map<std::string, base::span<const float>> named_inputs;
+  std::vector<float> input_a_data = {1, 2, 3, 4};
+  std::vector<float> input_b_data = {-10, 20, -30, 40};
+  named_inputs.insert({input_a, input_a_data});
+  named_inputs.insert({input_b, input_b_data});
+  base::flat_map<std::string, std::vector<float>> named_outputs =
+      BuildAndCompute(context(), std::move(remote), builder.TakeGraphInfo(),
+                      std::move(named_inputs));
+
+  VerifyFloatDataIsEqual(named_outputs["output"], {-9, 22, -27, 44});
 }
 
 template <typename T>

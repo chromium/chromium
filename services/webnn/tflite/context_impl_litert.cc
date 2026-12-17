@@ -4,7 +4,9 @@
 
 #include "services/webnn/tflite/context_impl_litert.h"
 
+#include "base/feature_list.h"
 #include "services/webnn/gpu_task_scheduler.h"
+#include "services/webnn/public/cpp/webgpu_context_properties.h"
 #include "services/webnn/public/cpp/webnn_types.h"
 #include "services/webnn/public/mojom/webnn_context_provider.mojom.h"
 #include "services/webnn/public/mojom/webnn_graph.mojom-shared.h"
@@ -17,6 +19,16 @@
 #include "services/webnn/webnn_graph_impl.h"
 
 namespace webnn::litert {
+
+namespace {
+
+// On the in-renderer LiteRT path over the Dawn wire, back each MLTensor with a
+// WebGPU buffer on the context's device and pass it to LiteRT as a packed
+// WebGPU tensor buffer, so graph inputs and outputs stay on the GPU across
+// dispatches. When disabled, tensors are host memory.
+BASE_FEATURE(kWebNNInRendererGpuTensors, base::FEATURE_ENABLED_BY_DEFAULT);
+
+}  // namespace
 
 // static
 std::unique_ptr<WebNNContextImpl, OnTaskRunnerDeleter>
@@ -189,8 +201,16 @@ base::expected<scoped_refptr<WebNNTensorImpl>, mojom::ErrorPtr>
 ContextImplLiteRt::CreateTensorImpl(
     mojo::PendingAssociatedReceiver<mojom::WebNNTensor> receiver,
     mojom::TensorInfoPtr tensor_info) {
-  return tflite::TensorImplTflite::Create(std::move(receiver), *this,
-                                          std::move(tensor_info));
+  // On the in-renderer path over the Dawn wire, tensors live on the context's
+  // WebGPU device (see BufferContent); kWebNNInRendererGpuTensors is the kill
+  // switch.
+  const WebGpuContextProperties* webgpu_properties = nullptr;
+  if (webgpu_resources_ &&
+      base::FeatureList::IsEnabled(kWebNNInRendererGpuTensors)) {
+    webgpu_properties = &webgpu_resources_->properties();
+  }
+  return tflite::TensorImplTflite::Create(
+      std::move(receiver), *this, std::move(tensor_info), webgpu_properties);
 }
 
 base::expected<scoped_refptr<WebNNTensorImpl>, mojom::ErrorPtr>

@@ -9,6 +9,7 @@
 #include <string>
 
 #include "base/containers/flat_map.h"
+#include "base/containers/flat_set.h"
 #include "base/files/file.h"
 #include "base/memory/raw_ptr_exclusion.h"
 #include "base/memory/ref_counted_delete_on_sequence.h"
@@ -103,7 +104,8 @@ class GraphImplLiteRt final : public WebNNGraphImpl {
   GraphImplLiteRt(ComputeResourceInfo compute_resource_info,
                   std::unique_ptr<ComputeResources> compute_resources,
                   WebNNContextImpl& context,
-                  std::vector<mojom::Device> devices);
+                  std::vector<mojom::Device> devices,
+                  base::flat_set<int> cpu_shared_tensor_indices);
 
   GraphImplLiteRt(const GraphImplLiteRt&) = delete;
   GraphImplLiteRt& operator=(const GraphImplLiteRt&) = delete;
@@ -173,6 +175,11 @@ class GraphImplLiteRt final : public WebNNGraphImpl {
       override;
 
   SEQUENCE_CHECKER(sequence_checker_);
+
+  // TFLite tensor indices of the graph inputs and outputs that a node running
+  // on the CPU also uses. A GPU-resident tensor bound to one of them is moved
+  // to host memory before the dispatch (see ComputeResources::Create).
+  base::flat_set<int> cpu_shared_tensor_indices_;
 
   std::unique_ptr<ComputeResources> compute_resources_
       GUARDED_BY_CONTEXT(sequence_checker_);

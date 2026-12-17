@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/test/scoped_feature_list.h"
@@ -632,6 +633,70 @@ TEST_F(WebNNTensorImplBackendInRendererTest,
   // `read2_complete` is run.
   EXPECT_EQ(read2_span, base::span(initial_data));
   std::move(read2_complete).Run();
+
+  webnn_context_remote.FlushForTesting();
+  EXPECT_FALSE(bad_message_helper.GetLastBadMessage().has_value());
+}
+
+// Verifies that on a GPU context, where an in-renderer tensor is a WebGPU
+// buffer, each read observes the tensor as of its `BeginReadTensor` call:
+// write(A), read1, read2, write(B), read3 returns A, A, B even though write(B)
+// is issued while the readbacks of read1 and read2 are still in flight.
+TEST_F(WebNNTensorImplBackendInRendererTest,
+       InRendererGpuReadsObserveContentAtReadTimeTest) {
+  BadMessageTestHelper bad_message_helper;
+
+  base::expected<CreateContextSuccess, webnn::mojom::Error::Code>
+      context_result = CreateWebNNContext(mojom::Device::kGpu);
+  if (!context_result.has_value() &&
+      context_result.error() == mojom::Error::Code::kNotSupportedError) {
+    GTEST_SKIP() << "WebNN not supported on this platform.";
+  }
+  ASSERT_TRUE(context_result.has_value());
+  mojo::Remote<mojom::WebNNContext> webnn_context_remote =
+      std::move(context_result.value().webnn_context_remote);
+  ASSERT_TRUE(webnn_context_remote.is_bound());
+
+  base::expected<CreateTensorSuccess, webnn::mojom::Error::Code> tensor_result =
+      CreateWebNNTensor(
+          webnn_context_remote,
+          mojom::TensorInfo::New(
+              OperandDescriptor::UnsafeCreateForTesting(
+                  OperandDataType::kInt32, std::array<uint32_t, 2>{2, 2}),
+              MLTensorUsage{MLTensorUsageFlags::kWrite,
+                            MLTensorUsageFlags::kRead}));
+  ASSERT_TRUE(tensor_result.has_value());
+
+  scoped_refptr<InRendererTensorHandle> handle =
+      InRendererTensorRegistry::Get(tensor_result->webnn_tensor_handle);
+  ASSERT_TRUE(handle);
+
+  const std::array<const int32_t, 4> data_a{1, 2, 3, 4};
+  const std::array<const int32_t, 4> data_b{5, 6, 7, 8};
+
+  base::test::TestFuture<base::span<const uint8_t>, base::OnceClosure>
+      read1_future;
+  base::test::TestFuture<base::span<const uint8_t>, base::OnceClosure>
+      read2_future;
+  base::test::TestFuture<base::span<const uint8_t>, base::OnceClosure>
+      read3_future;
+  handle->WriteTensor(base::as_byte_span(data_a));
+  handle->BeginReadTensor(read1_future.GetCallback());
+  handle->BeginReadTensor(read2_future.GetCallback());
+  handle->WriteTensor(base::as_byte_span(data_b));
+  handle->BeginReadTensor(read3_future.GetCallback());
+
+  auto [read1_span, read1_complete] = read1_future.Take();
+  EXPECT_EQ(read1_span, base::as_byte_span(data_a));
+  std::move(read1_complete).Run();
+
+  auto [read2_span, read2_complete] = read2_future.Take();
+  EXPECT_EQ(read2_span, base::as_byte_span(data_a));
+  std::move(read2_complete).Run();
+
+  auto [read3_span, read3_complete] = read3_future.Take();
+  EXPECT_EQ(read3_span, base::as_byte_span(data_b));
+  std::move(read3_complete).Run();
 
   webnn_context_remote.FlushForTesting();
   EXPECT_FALSE(bad_message_helper.GetLastBadMessage().has_value());

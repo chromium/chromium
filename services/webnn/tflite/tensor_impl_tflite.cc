@@ -21,6 +21,7 @@
 #include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
 #include "services/webnn/public/cpp/in_renderer_tensor_handle.h"
+#include "services/webnn/public/cpp/webgpu_context_properties.h"
 #include "services/webnn/public/cpp/webnn_trace.h"
 #include "services/webnn/public/mojom/webnn_tensor.mojom.h"
 #include "services/webnn/tflite/buffer_content_tflite.h"
@@ -36,6 +37,15 @@ namespace {
 // `WriteTensor`/`BeginReadTensor` directly from the renderer main thread, and
 // each posts a task to `owning_task_runner_` so all tensor I/O and graph
 // dispatches execute synchronously in FIFO order on the context's sequence.
+// `WriteTensor` snapshots the payload once on the caller's sequence into a host
+// `BufferContent`. On the owning sequence a host tensor swaps that snapshot in
+// (no second copy), whereas a GPU-resident tensor uploads it with a queue write
+// (see BufferContent) because its WebGPU buffer must stay the same object.
+// Which one applies is decided at that point since a tensor's kind can change
+// (a GPU tensor bound to a CPU-shared graph I/O is moved to host memory).
+// `BeginReadTensor` copies the content's bytes (the host allocation, or the
+// mapped readback buffer) on the owning sequence and hands the copy to the
+// caller's sequence, so later operations cannot change the bytes being read.
 class TfliteInRendererTensorHandle final : public InRendererTensorHandle {
  public:
   TfliteInRendererTensorHandle(
@@ -53,18 +63,16 @@ class TfliteInRendererTensorHandle final : public InRendererTensorHandle {
       delete;
 
   void WriteTensor(base::span<const uint8_t> src) override {
-    // Copy on the caller's sequence into a new `BufferContent`. We cannot
-    // access V8 ArrayBuffer storage from the compute sequence, so this copy
-    // is unavoidable until a future zero-copy write path is implemented.
-    // Allocating the replacement buffer here (rather than a plain heap
-    // buffer) lets `WriteOnOwningSequence` swap it directly into the tensor,
-    // avoiding a second copy.
-    auto new_buffer = std::make_unique<BufferContent>(src.size());
-    new_buffer->AsSpan().copy_from(src);
+    // Snapshot on the caller's sequence (V8 ArrayBuffer storage cannot be
+    // accessed from the owning sequence). A host allocation needs no Dawn
+    // client, so it is safe to create here; `WriteOnOwningSequence` swaps it
+    // into a host tensor instead of copying it again.
+    auto snapshot = std::make_unique<BufferContent>(src.size());
+    snapshot->AsSpan().copy_from(src);
     owning_task_runner()->PostTask(
         FROM_HERE,
         base::BindOnce(&TfliteInRendererTensorHandle::WriteOnOwningSequence,
-                       this, std::move(new_buffer)));
+                       this, std::move(snapshot)));
   }
 
   void BeginReadTensor(ReadCallback ready_to_copy) override {
@@ -87,13 +95,17 @@ class TfliteInRendererTensorHandle final : public InRendererTensorHandle {
  private:
   ~TfliteInRendererTensorHandle() override = default;
 
-  void WriteOnOwningSequence(std::unique_ptr<BufferContent> new_buffer) {
+  void WriteOnOwningSequence(std::unique_ptr<BufferContent> snapshot) {
     ScopedTrace scoped_trace("TfliteInRendererTensorHandle::Write");
     if (!tensor_) {
       return;
     }
     scoped_trace.AddStep("Begin write");
-    tensor_->SetBufferContent(std::move(new_buffer));
+    if (tensor_->GetBufferContent().IsGpu()) {
+      tensor_->GetBufferContent().Write(snapshot->AsSpan());
+    } else {
+      tensor_->SetBufferContent(std::move(snapshot));
+    }
     scoped_trace.AddStep("End write");
   }
 
@@ -105,15 +117,31 @@ class TfliteInRendererTensorHandle final : public InRendererTensorHandle {
       return;
     }
     scoped_trace.AddStep("Begin read");
-    auto copy = base::HeapArray<uint8_t>::CopiedFrom(
-        tensor_->GetBufferContent().AsSpan());
-    base::span<const uint8_t> src = copy.as_span();
-    base::OnceClosure read_complete = base::BindOnce(
-        [](base::HeapArray<uint8_t> /*keep_alive*/, ScopedTrace scoped_trace) {
-          scoped_trace.AddStep("End read");
+    // Host tensor: the callback below runs now with the allocation. GPU
+    // tensor: from the map callback with the mapped readback buffer. Copy the
+    // bytes on this (owning) sequence before handing them to the caller. The
+    // caller copies from another sequence, and a write, a dispatch or the
+    // destruction of the tensor queued behind this read would otherwise
+    // modify or free the memory it is reading.
+    tensor_->GetBufferContent().BeginRead(base::BindOnce(
+        [](ReadCallback ready_to_copy, ScopedTrace scoped_trace,
+           base::span<const uint8_t> src, base::OnceClosure done) {
+          // An empty `src` means the read failed.
+          // TODO(crbug.com/594839312): Let `ReadCallback` report a failed read,
+          // so that Blink rejects with UnknownError as on the mojo path
+          // instead of reporting the tensor as destroyed.
+          auto copy = base::HeapArray<uint8_t>::CopiedFrom(src);
+          std::move(done).Run();
+          base::span<const uint8_t> copied = copy.as_span();
+          base::OnceClosure read_complete = base::BindOnce(
+              [](base::HeapArray<uint8_t> /*keep_alive*/,
+                 ScopedTrace scoped_trace) {
+                scoped_trace.AddStep("End read");
+              },
+              std::move(copy), std::move(scoped_trace));
+          std::move(ready_to_copy).Run(copied, std::move(read_complete));
         },
-        std::move(copy), std::move(scoped_trace));
-    std::move(ready_to_copy).Run(src, std::move(read_complete));
+        std::move(ready_to_copy), std::move(scoped_trace)));
   }
 
   void DestroyOnOwningSequence() {
@@ -134,12 +162,28 @@ base::expected<scoped_refptr<WebNNTensorImpl>, mojom::ErrorPtr>
 TensorImplTflite::Create(
     mojo::PendingAssociatedReceiver<mojom::WebNNTensor> receiver,
     WebNNContextImpl& context,
-    mojom::TensorInfoPtr tensor_info) {
+    mojom::TensorInfoPtr tensor_info,
+    const WebGpuContextProperties* webgpu_properties) {
   size_t size = tensor_info->descriptor.PackedByteLength();
   // Invalid values are rejected in GraphBuilder.
   CHECK(base::IsValueInRangeForNumericType<int>(size));
 
-  auto buffer_content = std::make_unique<BufferContent>(size);
+  std::unique_ptr<BufferContent> buffer_content;
+  if (webgpu_properties) {
+    buffer_content =
+        BufferContent::CreateOnWebGpuDevice(size, *webgpu_properties);
+    // A tensor too large for a WebGPU buffer on the device stays in host
+    // memory, as it was before tensors could be GPU-resident;
+    // `GraphImplLiteRt` binds host and GPU tensors alike.
+    if (!buffer_content) {
+      VLOG(1) << "[WebNN] A tensor of " << size
+              << " bytes exceeds the WebGPU buffer limits and is kept in host "
+                 "memory.";
+    }
+  }
+  if (!buffer_content) {
+    buffer_content = std::make_unique<BufferContent>(size);
+  }
   auto tensor = base::MakeRefCounted<TensorImplTflite>(
       std::move(receiver), context, std::move(tensor_info),
       std::move(buffer_content), base::PassKey<TensorImplTflite>());
@@ -180,6 +224,11 @@ const BufferContent& TensorImplTflite::GetBufferContent() const {
   return *buffer_content_;
 }
 
+BufferContent& TensorImplTflite::GetBufferContent() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return *buffer_content_;
+}
+
 void TensorImplTflite::SetBufferContent(
     std::unique_ptr<BufferContent> buffer_content) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -187,14 +236,69 @@ void TensorImplTflite::SetBufferContent(
   buffer_content_ = std::move(buffer_content);
 }
 
+bool TensorImplTflite::MoveToHostMemory() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!buffer_content_->IsGpu()) {
+    return true;
+  }
+  // Block until the GPU copy of the bytes is done. Reads of the GPU content
+  // that are still in flight complete on their own after it is replaced.
+  auto host = std::make_unique<BufferContent>(buffer_content_->size());
+  if (!buffer_content_->ReadSync(host->AsSpan())) {
+    // Don't replace the tensor with made-up data.
+    LOG(ERROR) << "[WebNN] Failed to read back a GPU-resident tensor.";
+    return false;
+  }
+  SetBufferContent(std::move(host));
+  return true;
+}
+
+void TensorImplTflite::ReplaceWithHostMemory() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!buffer_content_->IsGpu()) {
+    return;
+  }
+  // No readback: the bytes are about to be overwritten. Reads of the GPU
+  // content that are still in flight complete on their own after it is
+  // replaced.
+  SetBufferContent(std::make_unique<BufferContent>(buffer_content_->size()));
+}
+
 void TensorImplTflite::ReadTensorImpl(ReadTensorCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   ScopedTrace scoped_trace("TensorImplTflite::ReadTensorImpl");
   scoped_trace.AddStep("Begin read");
-  std::move(callback).Run(mojom::ReadTensorResult::NewBuffer(
-      context_->WriteDataToDataPipeOrBigBuffer(buffer_content_->AsSpan())));
-  scoped_trace.AddStep("End read");
+  if (!buffer_content_->IsGpu()) {
+    // Host tensor: the bytes are available now.
+    std::move(callback).Run(mojom::ReadTensorResult::NewBuffer(
+        context_->WriteDataToDataPipeOrBigBuffer(buffer_content_->AsSpan())));
+    scoped_trace.AddStep("End read");
+    return;
+  }
+  // GPU tensor: the bytes arrive from the map callback, which writes straight
+  // from the mapped range.
+  buffer_content_->BeginRead(base::BindOnce(
+      [](base::WeakPtr<WebNNContextImpl> context, ReadTensorCallback callback,
+         ScopedTrace scoped_trace, size_t expected_size,
+         base::span<const uint8_t> src, base::OnceClosure done) {
+        if (context) {
+          // An empty or short range means the readback failed.
+          if (src.size() != expected_size) {
+            std::move(callback).Run(mojom::ReadTensorResult::NewError(
+                mojom::Error::New(mojom::Error::Code::kUnknownError,
+                                  "Failed to read the WebGPU buffer backing "
+                                  "the tensor.")));
+          } else {
+            std::move(callback).Run(mojom::ReadTensorResult::NewBuffer(
+                context->WriteDataToDataPipeOrBigBuffer(src)));
+          }
+        }
+        std::move(done).Run();
+        scoped_trace.AddStep("End read");
+      },
+      context_->AsWeakPtr(), std::move(callback), std::move(scoped_trace),
+      buffer_content_->size()));
 }
 
 void TensorImplTflite::WriteTensorImpl(mojo_base::BigBuffer src_buffer) {
@@ -202,8 +306,25 @@ void TensorImplTflite::WriteTensorImpl(mojo_base::BigBuffer src_buffer) {
 
   ScopedTrace scoped_trace("TensorImplTflite::WriteTensorImpl");
   scoped_trace.AddStep("Begin write");
-  context_->ReadDataFromBigBufferOrDataPipe(std::move(src_buffer),
-                                            buffer_content_->AsSpan());
+  if (buffer_content_->IsGpu()) {
+    if (src_buffer.size() != 0) {
+      // The BigBuffer is addressable host memory: one queue write straight from
+      // it (the write copies before returning).
+      buffer_content_->Write(base::span(src_buffer));
+    } else {
+      // Data pipe: drain into a host buffer, then one queue write. If the pipe
+      // read fails the context is lost and `staged` is left uninitialized, so
+      // don't upload it.
+      auto staged = base::HeapArray<uint8_t>::Uninit(buffer_content_->size());
+      if (context_->ReadDataFromBigBufferOrDataPipe(std::move(src_buffer),
+                                                    staged)) {
+        buffer_content_->Write(staged);
+      }
+    }
+  } else {
+    context_->ReadDataFromBigBufferOrDataPipe(std::move(src_buffer),
+                                              buffer_content_->AsSpan());
+  }
   scoped_trace.AddStep("End write");
 }
 

@@ -4,8 +4,11 @@
 
 #include "services/webnn/tflite/graph_impl_litert.h"
 
+#include <algorithm>
+
 #include "base/command_line.h"
 #include "base/containers/flat_map.h"
+#include "base/containers/flat_set.h"
 #include "base/containers/to_vector.h"
 #include "base/feature_list.h"
 #include "base/files/file_util.h"
@@ -360,6 +363,55 @@ class GraphImplLiteRt::ComputeResources {
       self->output_tensor_types.push_back(std::move(tensor_type));
     }
 
+    // LiteRT reports host-only buffer requirements for a graph input or
+    // output that a node running on the CPU also uses (a partially delegated
+    // graph). A GPU-resident tensor bound there would be locked around every
+    // run (blocking readback / upload), so remember those positions and let
+    // `DispatchImpl` move such tensors to host memory once.
+    if (self->webgpu_resources_) {
+      auto is_cpu_shared =
+          [](::litert::Expected<::litert::TensorBufferRequirements>
+                 requirements) {
+            if (!requirements) {
+              return true;
+            }
+            auto types = requirements->SupportedTypes();
+            return !types ||
+                   !std::ranges::contains(
+                       *types, ::litert::TensorBufferType::kWebGpuBufferPacked);
+          };
+      // The model has no signature, so LiteRT looks an input up by its tensor
+      // name as a C string, which ends at an embedded null character. Two
+      // input names that only differ after one resolve to the same entry, and
+      // LiteRT crashes querying the other, so keep all inputs in host memory
+      // instead. (Output names like that already fail in
+      // GetOutputTensorLayouts() above.)
+      const bool skip_inputs = std::ranges::any_of(
+          self->input_name_to_descriptor, [](const auto& entry) {
+            return entry.first.find('\0') != std::string::npos;
+          });
+      constexpr size_t kSignatureIndex = 0;
+      for (size_t i = 0; i < self->input_name_to_descriptor.size(); ++i) {
+        const auto& [name, input] = self->input_name_to_descriptor[i];
+        if (skip_inputs ||
+            is_cpu_shared(
+                self->model_->GetInputBufferRequirements(kSignatureIndex, i))) {
+          VLOG(1) << "[WebNN] An MLTensor bound to graph input '" << name
+                  << "' is kept in host memory.";
+          self->cpu_shared_tensor_indices.insert(input.tensor_index);
+        }
+      }
+      for (size_t i = 0; i < self->output_name_to_descriptor.size(); ++i) {
+        const auto& [name, output] = self->output_name_to_descriptor[i];
+        if (is_cpu_shared(self->model_->GetOutputBufferRequirements(
+                kSignatureIndex, i))) {
+          VLOG(1) << "[WebNN] An MLTensor bound to graph output '" << name
+                  << "' is kept in host memory.";
+          self->cpu_shared_tensor_indices.insert(output.tensor_index);
+        }
+      }
+    }
+
     return self;
   }
 
@@ -408,6 +460,25 @@ class GraphImplLiteRt::ComputeResources {
     scoped_trace.AddStep("Set up input and output buffers");
 
     // The caller guarantees that all expected tensors have been provided.
+    //
+    // A GPU-resident tensor (see BufferContent) is handed to LiteRT as a
+    // packed WebGPU tensor buffer on the context's device. The ML Drift
+    // delegate registers exactly that type as the requirement of every graph
+    // input and output, so it binds the buffer on the GPU (a converter kernel
+    // handles the layout) and skips the per-output download after dispatch.
+    auto create_litert_buffer = [this](const BufferContent& buffer,
+                                       const ::litert::RankedTensorType& type)
+        -> ::litert::Expected<::litert::TensorBuffer> {
+      if (buffer.IsGpu()) {
+        return ::litert::TensorBuffer::CreateFromWebGpuBuffer(
+            *env_, type, ::litert::TensorBufferType::kWebGpuBufferPacked,
+            reinterpret_cast<LiteRtWGPUBuffer>(buffer.wgpu_buffer()),
+            buffer.AllocatedSize());
+      }
+      return ::litert::TensorBuffer::CreateFromHostMemory(
+          *env_, type, buffer.AsSpan().data(), buffer.AllocatedSize());
+    };
+
     std::vector<::litert::TensorBuffer> input_buffers;
     input_buffers.reserve(input_name_to_descriptor.size());
     for (size_t i = 0; i < input_name_to_descriptor.size(); ++i) {
@@ -417,9 +488,7 @@ class GraphImplLiteRt::ComputeResources {
               ->GetBufferContent();
       ASSIGN_OR_RETURN(
           auto litert_buffer,
-          AsBaseExpected(::litert::TensorBuffer::CreateFromHostMemory(
-                             *env_, input_tensor_types[i],
-                             buffer.AsSpan().data(), buffer.AllocatedSize()),
+          AsBaseExpected(create_litert_buffer(buffer, input_tensor_types[i]),
                          "Failed to create input LiteRT buffer"));
       input_buffers.push_back(std::move(litert_buffer));
     }
@@ -433,9 +502,7 @@ class GraphImplLiteRt::ComputeResources {
               ->GetBufferContent();
       ASSIGN_OR_RETURN(
           auto litert_buffer,
-          AsBaseExpected(::litert::TensorBuffer::CreateFromHostMemory(
-                             *env_, output_tensor_types[i],
-                             buffer.AsSpan().data(), buffer.AllocatedSize()),
+          AsBaseExpected(create_litert_buffer(buffer, output_tensor_types[i]),
                          "Failed to create output LiteRT buffer"));
       output_buffers.push_back(std::move(litert_buffer));
     }
@@ -448,6 +515,12 @@ class GraphImplLiteRt::ComputeResources {
 #if BUILDFLAG(WEBNN_ENABLE_TFLITE_PROFILER)
     profiler_.StopProfiling();
 #endif
+    // With GPU-resident outputs nothing in Run() waits on the GPU, so nothing
+    // has flushed the wire yet; send the submitted work now rather than with
+    // the next readTensor.
+    if (webgpu_resources_) {
+      webgpu_resources_->properties().webgpu_flush.Run();
+    }
 
     if (!status) {
       return base::unexpected(mojom::Error::New(
@@ -469,6 +542,10 @@ class GraphImplLiteRt::ComputeResources {
   }
 
   std::vector<mojom::Device> devices;
+
+  // Graph inputs and outputs (TFLite tensor indices) that a node running on
+  // the CPU also uses; see `Create()`.
+  base::flat_set<int> cpu_shared_tensor_indices;
 
   std::vector<std::pair<std::string, TensorDescriptor>>
       input_name_to_descriptor;
@@ -791,9 +868,11 @@ void GraphImplLiteRt::DidCreateAndBuild(
   }
 
   auto devices = std::move((*compute_resources)->devices);
+  auto cpu_shared_tensor_indices =
+      std::move((*compute_resources)->cpu_shared_tensor_indices);
   std::move(callback).Run(base::MakeRefCounted<GraphImplLiteRt>(
       std::move(compute_resource_info), std::move(*compute_resources), *context,
-      std::move(devices)));
+      std::move(devices), std::move(cpu_shared_tensor_indices)));
 }
 
 GraphImplLiteRt::~GraphImplLiteRt() {
@@ -804,10 +883,12 @@ GraphImplLiteRt::GraphImplLiteRt(
     ComputeResourceInfo compute_resource_info,
     std::unique_ptr<ComputeResources> compute_resources,
     WebNNContextImpl& context,
-    std::vector<mojom::Device> devices)
+    std::vector<mojom::Device> devices,
+    base::flat_set<int> cpu_shared_tensor_indices)
     : WebNNGraphImpl(context,
                      std::move(compute_resource_info),
                      std::move(devices)),
+      cpu_shared_tensor_indices_(std::move(cpu_shared_tensor_indices)),
       compute_resources_(std::move(compute_resources)) {}
 
 void GraphImplLiteRt::DispatchImpl(
@@ -815,6 +896,36 @@ void GraphImplLiteRt::DispatchImpl(
     base::flat_map<std::string, scoped_refptr<WebNNTensorImpl>> named_outputs) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   ScopedTrace scoped_trace("GraphImplLiteRt::DispatchImpl");
+
+  // A tensor bound to an input or output that a CPU-run node also uses is
+  // moved to host memory (see ComputeResources::Create) before the dispatch, so
+  // that LiteRT never locks its WebGPU buffer, once per tensor. An input keeps
+  // its bytes, so the move blocks until the tensor has been read back; if a
+  // readback fails the dispatch is skipped rather than binding the WebGPU
+  // buffer there. An output gets a new host buffer without a readback, since
+  // the dispatch overwrites it.
+  if (!cpu_shared_tensor_indices_.empty()) {
+    for (const auto& [name, descriptor] :
+         compute_resources_->input_name_to_descriptor) {
+      if (cpu_shared_tensor_indices_.contains(descriptor.tensor_index) &&
+          !static_cast<tflite::TensorImplTflite*>(named_inputs.at(name).get())
+               ->MoveToHostMemory()) {
+        // TODO(crbug.com/594839312): Report a failed dispatch to the page,
+        // here and when Run() fails in DoDispatch().
+        LOG(ERROR) << "[WebNN] Failed to move an input tensor to host memory; "
+                      "skipping the dispatch.";
+        return;
+      }
+    }
+    for (const auto& [name, descriptor] :
+         compute_resources_->output_name_to_descriptor) {
+      if (cpu_shared_tensor_indices_.contains(descriptor.tensor_index)) {
+        static_cast<tflite::TensorImplTflite*>(named_outputs.at(name).get())
+            ->ReplaceWithHostMemory();
+      }
+    }
+  }
+
   compute_resources_->DoDispatch(std::move(named_inputs),
                                  std::move(named_outputs),
                                  std::move(scoped_trace));

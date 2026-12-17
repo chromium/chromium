@@ -510,7 +510,7 @@ bool WebNNContextImpl::HasValidReadTensorProducer() const {
   return read_tensor_producer_.is_valid();
 }
 
-void WebNNContextImpl::ReadDataFromBigBufferOrDataPipe(
+bool WebNNContextImpl::ReadDataFromBigBufferOrDataPipe(
     mojo_base::BigBuffer src_buffer,
     base::span<uint8_t> dst_span) {
   if (src_buffer.size() == 0) {
@@ -520,10 +520,12 @@ void WebNNContextImpl::ReadDataFromBigBufferOrDataPipe(
                                          dst_span,
                                          bytes_read) != MOJO_RESULT_OK) {
       OnLost("WriteTensor(): Failed to read tensor data from data pipe.");
+      return false;
     }
   } else {
     dst_span.copy_from(src_buffer);
   }
+  return true;
 }
 
 mojo_base::BigBuffer WebNNContextImpl::WriteDataToDataPipeOrBigBuffer(

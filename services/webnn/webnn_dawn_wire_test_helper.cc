@@ -15,6 +15,7 @@
 #include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/sequence_checker.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
 #include "build/build_config.h"
 #include "gpu/webgpu/dawn_testing_command_serializer.h"
@@ -204,6 +205,13 @@ class TestDawnWireContext
     }
   }
 
+  // Runs the client callbacks made ready by `Flush()` (for example a buffer
+  // map), like `DawnWireServices::ProcessEvents()` does in the renderer.
+  void ProcessClientEvents() {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    client_instance_.ProcessEvents();
+  }
+
   WGPUDevice device() {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     return client_device_.Get();
@@ -278,6 +286,13 @@ void CreateTestDawnWireWebGpuContext(
       .webgpu_flush = base::BindRepeating(
           [](scoped_refptr<TestDawnWireContext> wire_context) {
             wire_context->Flush();
+            // As in the renderer, where `WebGPUImplementation` posts
+            // `ProcessEvents()` when the wire's replies arrive, run the
+            // `AllowProcessEvents` callbacks in a fresh call stack.
+            base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+                FROM_HERE,
+                base::BindOnce(&TestDawnWireContext::ProcessClientEvents,
+                               wire_context));
           },
           wire_context),
       .wgpu_device = wire_context->device(),
