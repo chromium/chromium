@@ -7,6 +7,7 @@
 
 #include <memory>
 
+#include "base/functional/callback_forward.h"
 #include "content/common/content_export.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "third_party/blink/public/mojom/media/renderer_audio_input_stream_factory.mojom.h"
@@ -36,6 +37,11 @@ class CONTENT_EXPORT RenderFrameAudioInputStreamFactory final {
       const RenderFrameAudioInputStreamFactory&) = delete;
 
   ~RenderFrameAudioInputStreamFactory();
+
+  // Sets a callback to run once on the UI thread right after a loopback source
+  // lookup succeeds, before returning the result to the IO thread.
+  static void SetLoopbackSourceLookedUpCallbackForTesting(
+      base::OnceClosure callback);
 
  private:
   class Core;
