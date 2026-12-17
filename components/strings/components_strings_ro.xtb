@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Încarcă pagina mai târziu</translation>
 <translation id="1010225406377140704">Contactează expeditorul pentru a solicita un link nou</translation>
 <translation id="1011206368273183593">Se pregătesc fișierele</translation>
+<translation id="1014131330798096362">Acest model nu pare să corespundă unui domeniu de adresă de e-mail valid. Este posibil ca utilizatorii să nu se poată conecta sau să fie deconectați.</translation>
 <translation id="1014509239502131234">Anulează</translation>
 <translation id="1015730422737071372">Specifică detalii suplimentare</translation>
 <translation id="1016671033299705843">Adaugă în siguranță permisul de conducere</translation>
@@ -2212,6 +2213,7 @@ Pentru a ascunde opțiunile de plată mai târziu, accesează <ph name="BEGIN_LI
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Realitate virtuală</translation>
 <translation id="4671339777629075741">Plic DL</translation>
+<translation id="4673368870541813206">Datele sunt trimise de o pagină web</translation>
 <translation id="4675391562155186035">Cheie de acces • profilul Chrome</translation>
 <translation id="467662567472608290">Acest server nu a putut dovedi că este <ph name="DOMAIN" />; certificatul său de securitate conține erori. Cauza poate fi o configurare greșită sau interceptarea conexiunii de către un atacator.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> dorește să răspundă evenimentelor de accesibilitate</translation>
@@ -4480,6 +4482,7 @@ Detalii suplimentare:
 <translation id="8406071103346257942">nu mai folosi blocarea ecranului pentru completarea parolelor</translation>
 <translation id="8407618705357144341">Conectare Microsoft Entra:</translation>
 <translation id="8409413588194360210">Handlere pentru plăți</translation>
+<translation id="8410622133567216434">Conținutul trimis de paginile pe care le accesezi pe anumite site-uri, cum ar fi solicitări în fundal, informații din formulare sau solicitări, este trimis la Google Cloud sau la terți spre analiză. Conform politicilor organizației, datele pot fi scanate pentru conținut sensibil sau stocate pentru examinare de un administrator.</translation>
 <translation id="8410956920192583322">Lunar sau în 4 rate</translation>
 <translation id="8412145213513410671">Blocări (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Trebuie să introduci aceeași expresie de acces de două ori.</translation>

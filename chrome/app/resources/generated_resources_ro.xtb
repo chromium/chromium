@@ -633,6 +633,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="1677306805708094828">Nu s-a putut adăuga <ph name="EXTENSION_TYPE_PARAMETER" /></translation>
 <translation id="1678849866171627536">Scanarea nu a reușit. Fișierul poate fi un virus sau un program malware.</translation>
 <translation id="1679068421605151609">Instrumente pentru dezvoltatori</translation>
+<translation id="1680276953419215057">Creează un profil pentru contul de pe celălalt computer</translation>
 <translation id="1682195225331129001">Încearcă acum</translation>
 <translation id="1682548588986054654">Fereastră &amp;incognito nouă</translation>
 <translation id="1682867089915960590">Activezi navigarea cu tastatura?</translation>
@@ -890,6 +891,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="1949332606889020901">Codurile blocărilor</translation>
 <translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> live)</translation>
 <translation id="1949980990364952348">Numele aplicației</translation>
+<translation id="1950875465199125152">Poți să muți filele înapoi în partea laterală dacă dai clic dreapta pe bara de file și selectezi Afișează filele pe verticală</translation>
 <translation id="1951823516285577843">Găsește o alternativă</translation>
 <translation id="1953626242273481999">Permiți remedierea erorilor de la distanță?</translation>
 <translation id="1953796913175502363">Configurează profilul de serviciu</translation>
@@ -2759,6 +2761,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="3920938867981797493">Politici privind instrumentul de actualizări</translation>
 <translation id="3921132130819999051">Permite browserului Chromium să navigheze pentru tine</translation>
 <translation id="3922823422695198027">Alte aplicații sunt setate să deschidă aceleași linkuri ca <ph name="APP_NAME" />. Astfel, <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> și <ph name="APP_NAME_4" /> vor fi setate să nu mai deschidă linkurile acceptate.</translation>
+<translation id="3922981856298530337">Revino</translation>
 <translation id="3923676227229836009">Această pagină are permisiunea de a vedea fișiere</translation>
 <translation id="3923958273791212723">Alerte privind problemele de performanță</translation>
 <translation id="3924487862883651986">Trimite adresele URL la funcția Navigare sigură, pentru a le verifica. În plus, trimite un mic eșantion cu pagini, descărcări, activități ale extensiilor și informații despre sistem pentru a descoperi noi amenințări. Conectează temporar aceste date la Contul tău Google dacă te-ai conectat, pentru a te proteja în aplicațiile Google.</translation>
@@ -2994,6 +2997,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="4206585797409671301">Are permisiunea de a afișa solicitări</translation>
 <translation id="4207638506590582629"><ph name="DEVICE_NAME" /> (<ph name="LAST_ACTIVE_TIME" />)</translation>
 <translation id="4207932031282227921">Permisiune necesară, apasă F6 pentru a răspunde</translation>
+<translation id="4208735142505895994">Profilul a fost creat pentru <ph name="USER_EMAIL" />. Poți schimba profilurile din acest meniu.</translation>
 <translation id="4209092469652827314">Mare</translation>
 <translation id="4209247656298167054">Nicio actualizare</translation>
 <translation id="4209251085232852247">Dezactivat</translation>
@@ -3052,6 +3056,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="4265517943561857930">Activează sunetul pentru site-ul de sus</translation>
 <translation id="426564820080660648">Pentru a verifica dacă există actualizări, utilizați Ethernet, Wi-Fi sau datele mobile.</translation>
 <translation id="426652736638196239">Acest IBAN va fi salvat numai pe acest dispozitiv</translation>
+<translation id="4266880267902413153">Când opțiunea este activată, datele se salvează în Contul Google, <ph name="EMAIL" />, și se pot folosi pe toate dispozitivele. Când este dezactivată, datele se salvează numai pe acest dispozitiv.</translation>
 <translation id="4267792239557443927">{COUNT,plural, =0{Nu s-au găsit parole}=1{Un rezultat găsit}few{{COUNT} rezultate găsite}other{{COUNT} de rezultate găsite}}</translation>
 <translation id="4268168858499812335">Comenzi rapide disponibile pentru site-uri</translation>
 <translation id="4268516942564021145">Această setare nu este disponibilă pentru contul tău.</translation>
@@ -3526,6 +3531,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="4777866634702576038">Ștergi grupul de file?</translation>
 <translation id="4778630024246633221">Manager de certificate</translation>
 <translation id="4778653490315793244">Nimic nou încă</translation>
+<translation id="4778654838507641640">Treci la contul de pe celălalt computer</translation>
 <translation id="4779083564647765204">Zoom</translation>
 <translation id="4779136857077979611">Onigiri</translation>
 <translation id="4780321648949301421">Salvează pagina ca...</translation>
@@ -3698,6 +3704,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="4954652437333037880">Fișier</translation>
 <translation id="4954831709600868883">Întreabă despre <ph name="TEXT" /></translation>
 <translation id="4956593309300508411">Nu mai permiți accesul?</translation>
+<translation id="4957834029862932650">Celălalt computer folosește un alt cont cu mai multe informații salvate. Pentru a aduce contul respectiv pe acest computer, creează un profil într-o fereastră nouă. Filele actuale rămân deschise.</translation>
 <translation id="4958009531430054995">Salvezi într-un dosar numai pe acest dispozitiv?</translation>
 <translation id="4958931830785526368">Dezactivează sunetul pentru site-ul de jos</translation>
 <translation id="4959262764292427323">Parolele sunt salvate în Contul tău Google, astfel încât să le poți folosi pe orice dispozitiv</translation>
@@ -3733,6 +3740,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="4994754230098574403">Se configurează</translation>
 <translation id="4995676741161760215">Activată, extensia este activată</translation>
 <translation id="4996127101220660414">Telefonul tău folosește un alt cont, cu mai multe informații salvate. Poți folosi contul respectiv și pe acest computer. Filele actuale rămân deschise.</translation>
+<translation id="4996607983523315798">Revino</translation>
 <translation id="4997086284911172121">Nu există conexiune la internet.</translation>
 <translation id="4999850761179946438">Întreabă Gemini despre această imagine</translation>
 <translation id="5001526427543320409">Cookie-uri terță parte</translation>
@@ -4035,6 +4043,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="5340787663756381836">&amp;Găsește și modifică</translation>
 <translation id="534449933710420173">Dosar fără nume</translation>
 <translation id="5345916423802287046">Pornește aplicația când te conectezi</translation>
+<translation id="5346502268358693029">Când opțiunea este activată, datele se salvează în Contul Google, <ph name="EMAIL" />, și se pot folosi pe toate dispozitivele. Când este dezactivată, datele se salvează numai pe acest dispozitiv. Pentru opțiunile de sincronizare a sistemului de operare Chrome, accesează <ph name="LINK_BEGIN" />Setările sistemului de operare Chrome<ph name="LINK_END" />.</translation>
 <translation id="5350116201946341974">Fantastic</translation>
 <translation id="535123479159372765">Text copiat de pe alt dispozitiv</translation>
 <translation id="5352257124367865087">Gestionează permisiunile site-urilor</translation>
@@ -4624,6 +4633,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="6022659036123304283">Personalizează Chrome</translation>
 <translation id="6024317249717725918">&amp;Caută cadrul video cu <ph name="VISUAL_SEARCH_PROVIDER" /></translation>
 <translation id="6025215716629925253">Urmărire stivă</translation>
+<translation id="6025847581686394662">Poți să muți filele în lateral dacă deschizi un meniu contextual pentru file și selectezi Afișează filele pe verticală</translation>
 <translation id="6026819612896463875"><ph name="WINDOW_TITLE" /> – dispozitivul USB a fost conectat</translation>
 <translation id="6027945736510816438">Ai vrut să scrii <ph name="WEBSITE" />?</translation>
 <translation id="6028117231645531007">Adaugă amprenta</translation>
@@ -4786,6 +4796,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="6200780647297916498">Poziția filei</translation>
 <translation id="6201345951596836663">Linkul a fost copiat</translation>
 <translation id="6203247599828309566">Ai salvat o notă pentru o parolă pe acest site. Ca să o vezi, dă clic pe pictograma cheie.</translation>
+<translation id="6205807433466016885">Poți să muți filele înapoi în partea laterală dacă dai clic dreapta pe bara de file și selectezi Afișează filele pe verticală</translation>
 <translation id="6205993460077903908"><ph name="WINDOW_TITLE" /> – înregistrare cu microfonul</translation>
 <translation id="6206199626856438589">Te vei deconecta de la site-urile afișate, inclusiv din filele deschise</translation>
 <translation id="6206311232642889873">Cop&amp;iază imaginea</translation>
@@ -5852,6 +5863,7 @@ Mai ai # de parole compromise. Managerul de parole Google recomandă să verific
 <translation id="7328162502911382168">(<ph name="COUNT" />)</translation>
 <translation id="732845903678043302">{BOOKMARK_COUNT,plural, =1{Un marcaj se salvează numai pe acest dispozitiv. Pentru a-l folosi pe celelalte dispozitive, salvează-l în Contul Google.}few{{BOOKMARK_COUNT} marcaje se salvează numai pe acest dispozitiv. Pentru a le folosi pe celelalte dispozitive, salvează-le în Contul Google.}other{{BOOKMARK_COUNT} de marcaje se salvează numai pe acest dispozitiv. Pentru a le folosi pe celelalte dispozitive, salvează-le în Contul Google.}}</translation>
 <translation id="7328867076235380839">Combinație nevalidă</translation>
+<translation id="7329498115253166766">Celălalt computer folosește un alt cont cu mai multe informații salvate. Poți folosi contul respectiv și pe acest computer. Filele actuale rămân deschise.</translation>
 <translation id="733058866272972585">Site-ul nu are permisiunea de a folosi identificatori pentru a reda conținut protejat.</translation>
 <translation id="7332618715997319332">A început</translation>
 <translation id="7335974957018254119">Folosește verificarea ortografiei pentru</translation>
@@ -6128,6 +6140,7 @@ Mai ai # de parole compromise. Managerul de parole Google recomandă să verific
 <translation id="7627749368210392160">Site-urile pot folosi această funcție pentru a accesa alte dispozitive din rețeaua ta locală.</translation>
 <translation id="7629206210984165492">Liniștit</translation>
 <translation id="7631887513477658702">&amp;Deschide întotdeauna fișierele de acest tip</translation>
+<translation id="7634098349019154859">Deschide Drive</translation>
 <translation id="7635048370253485243">Fixată de administrator</translation>
 <translation id="7635733478696751470">Dă clic dreapta pentru a grupa filele asociate</translation>
 <translation id="7636175154537919400">Dă clic dreapta pentru a ascunde temporar alte file</translation>
@@ -6446,6 +6459,7 @@ Aici pot fi incluse informații despre software-ul instalat, fișiere, browser, 
 <translation id="798779949890829624">Această setare este gestionată de administrator</translation>
 <translation id="7988355189918024273">Activați funcțiile de accesibilitate</translation>
 <translation id="7992462686695281167">&amp;Incognito</translation>
+<translation id="7995510082635820598">Poți să muți filele în lateral dacă deschizi un meniu contextual pentru file și selectezi Afișează filele pe verticală</translation>
 <translation id="7997826902155442747">Prioritatea procesului</translation>
 <translation id="7998701048266085837">Adrese URL</translation>
 <translation id="7999229196265990314">Au fost create următoarele fișiere:
@@ -7306,6 +7320,7 @@ Aici pot fi incluse informații despre software-ul instalat, fișiere, browser, 
 <translation id="8904787158537906492">Linkul a fost copiat în clipboard</translation>
 <translation id="890518297681039136">Operațiunea nu a reușit dintr-un motiv necunoscut.</translation>
 <translation id="8905253417215700291"><ph name="GOOGLE_PASSWORD_MANAGER" /> a creat o parolă puternică pentru acest site</translation>
+<translation id="8905373190779815968">Trimite feedback pentru AI pe dispozitiv</translation>
 <translation id="890616557918890486">Schimbă sursa</translation>
 <translation id="8909833622202089127">Site-ul îți urmărește locația</translation>
 <translation id="8911478306361447917">Comenzi rapide pentru funcții și extensii</translation>

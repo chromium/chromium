@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Sayfayı daha sonra yükle</translation>
 <translation id="1010225406377140704">Yeni bir bağlantı istemek için bağlantıyı gönderen kişiyle iletişime geçin</translation>
 <translation id="1011206368273183593">Dosyalar hazırlanıyor</translation>
+<translation id="1014131330798096362">Bu kalıp, geçerli bir e-posta adresi alan adıyla eşleşmiyor. Kullanıcılar oturum açamayabilir veya oturumları kapatılabilir.</translation>
 <translation id="1014509239502131234">Sonuç geri alınıyor</translation>
 <translation id="1015730422737071372">Diğer ayrıntıları sağlayın</translation>
 <translation id="1016671033299705843">Sürücü belgesini güvenli şekilde ekleyin</translation>
@@ -2212,6 +2213,7 @@ Sonra ödeme seçeneklerini gizlemek için <ph name="BEGIN_LINK" />ödeme ayarla
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Sanal gerçeklik</translation>
 <translation id="4671339777629075741">Zarf DL</translation>
+<translation id="4673368870541813206">Veriler bir web sayfası tarafından gönderildi</translation>
 <translation id="4675391562155186035">Geçiş anahtarı • Chrome profiliniz</translation>
 <translation id="467662567472608290">Bu sunucu <ph name="DOMAIN" /> olduğunu kanıtlayamadı. Güvenlik sertifikasında hatalar var. Bu durum, bir yanlış yapılandırmadan veya bağlantıya müdahale eden bir saldırgandan kaynaklanıyor olabilir.</translation>
 <translation id="4677585247300749148"><ph name="URL" />, erişilebilirlikle ilgili etkinliklere yanıt vermek istiyor</translation>
@@ -4480,6 +4482,7 @@ Ek ayrıntılar:
 <translation id="8406071103346257942">şifreleri doldurmak için ekran kilidinizi kullanmayı bırakmak</translation>
 <translation id="8407618705357144341">Microsoft Entra katılım durumu:</translation>
 <translation id="8409413588194360210">ödeme işleyiciler</translation>
+<translation id="8410622133567216434">Belirli web sitelerinde ziyaret ettiğiniz sayfalar tarafından gönderilen içerikler (ör. arka plan istekleri, form girişleri veya istemler) analiz edilmek üzere Google Cloud'a ya da üçüncü taraflara gönderilir. Kuruluşunuzun politikalarına bağlı olarak veriler, hassas içerik açısından taranabilir veya bir yönetici tarafından incelenmek üzere depolanabilir.</translation>
 <translation id="8410956920192583322">Aylık veya 4 taksit</translation>
 <translation id="8412145213513410671">Kilitlenme Sayısı (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Aynı parolayı iki kez girmelisiniz.</translation>

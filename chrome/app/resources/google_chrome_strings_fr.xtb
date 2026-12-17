@@ -105,6 +105,7 @@ Certaines fonctionnalités ne seront peut-être pas disponibles, et les modifica
 <translation id="1896602904211344018">Télécharger l'appli Chrome</translation>
 <translation id="1919130412786645364">Autoriser la connexion à Chrome</translation>
 <translation id="1925069572871307609">Pour recevoir les futures mises à jour de Google Chrome, vous devez disposer de Windows 10 version 1809 ou d'une version ultérieure. Cet ordinateur utilise une ancienne version de Windows 10.</translation>
+<translation id="196082935038228643">Repasser au compte <ph name="USER_EMAIL" /> dans Chrome ?</translation>
 <translation id="1975069140856174874">La prochaine fois que vous ouvrirez Chrome sur votre <ph name="DEVICE_TYPE" />, une invite vous proposera d'activer les meilleures fonctionnalités de sécurité de Google.</translation>
 <translation id="1975400514743766362">Profitez de la sécurité de Google où que vous soyez avec l'appli Chrome sur votre <ph name="DEVICE_TYPE" /></translation>
 <translation id="1979600810166324878">Pour vous protéger où que vous soyez, utilisez la navigation sécurisée avec protection renforcée de Chrome pour iOS</translation>
@@ -187,6 +188,7 @@ Si cette page ne fonctionne pas comme prévu, essayez d'autoriser l'optimisation
 <translation id="2747021967398957654">{count,plural, =1{Certaines de vos données Chrome n'ont pas encore été enregistrées dans votre compte Google. Patientez quelques minutes avant de vous déconnecter. Si vous vous déconnectez maintenant, ces données (1 élément) seront supprimées.}one{Certaines de vos données Chrome n'ont pas encore été enregistrées dans votre compte Google. Patientez quelques minutes avant de vous déconnecter. Si vous vous déconnectez maintenant, ces données ({count} élément) seront supprimées.}other{Certaines de vos données Chrome n'ont pas encore été enregistrées dans votre compte Google. Patientez quelques minutes avant de vous déconnecter. Si vous vous déconnectez maintenant, ces données ({count} éléments) seront supprimées.}}</translation>
 <translation id="2753623023919742414">Cliquer pour rechercher</translation>
 <translation id="2757826245013442432">{COUNT,plural, =0{La Protection Avancée nécessite que vous relanciez Chrome pour appliquer une mise à jour}=1{La Protection Avancée nécessite que vous relanciez Chrome pour appliquer une mise à jour. La fenêtre de navigation privée ne se rouvrira pas.}one{La Protection Avancée nécessite que vous relanciez Chrome pour appliquer une mise à jour. # fenêtre de navigation privée ne se rouvrira pas.}other{La Protection Avancée nécessite que vous relanciez Chrome pour appliquer une mise à jour. Les # fenêtres de navigation privée ne se rouvriront pas.}}</translation>
+<translation id="2774258043933839337">Si vous n'utilisez plus votre compte <ph name="USER_EMAIL" /> dans Chrome, vous ne pourrez pas reprendre là où vous en étiez sur votre tablette.</translation>
 <translation id="2797864378188255696">Lorsque vous vous connectez à des services Google comme Gmail ou YouTube avec <ph name="USER_EMAIL" />, vous pouvez vous connecter automatiquement à Chrome avec ce même compte</translation>
 <translation id="2799162042226656283">Votre Chrome</translation>
 <translation id="2799223571221894425">Relancer</translation>
@@ -221,6 +223,7 @@ Si cette page ne fonctionne pas comme prévu, essayez d'autoriser l'optimisation
 <translation id="304285957253771186">Avertissement : Google Chrome ne peut pas empêcher les extensions d'enregistrer votre historique de navigation. Pour désactiver cette extension en mode isolé, désélectionnez cette option.</translation>
 <translation id="3045032126857188731">Langue de traduction : <ph name="LANGUAGE" /></translation>
 <translation id="3047590466164881923">Fermer la boîte de dialogue des commentaires</translation>
+<translation id="3053451595142418545">Pour utiliser les deux comptes dans Chrome, créez un nouveau profil.</translation>
 <translation id="306179102415443347">Utilisez le raccourci pour accéder rapidement au Gestionnaire de mots de passe de Google. Vous pouvez déplacer ce raccourci vers le Lanceur d'applications ou l'écran d'accueil de votre ordinateur.</translation>
 <translation id="3065168410429928842">Onglet Chrome</translation>
 <translation id="3080151273017101988">Poursuivre l'exécution d'applications en arrière-plan après la fermeture de Google Chrome</translation>
@@ -324,6 +327,7 @@ Si cette page ne fonctionne pas comme prévu, essayez d'autoriser l'optimisation
 <translation id="4103543596018881622">Recherche Google dans Chrome épinglée à la barre d'outils !</translation>
 <translation id="4110895483821904099">Configurez votre nouveau profil Chrome</translation>
 <translation id="4111566860456076004">Chrome ne peut pas déterminer l'origine de cette extension, et elle est peut-être dangereuse. Supprimez-la de Chrome pour qu'elle ne puisse plus voir ni modifier vos données (y compris vos informations personnelles) sur les sites que vous consultez.</translation>
+<translation id="4148337376737923185">Contrôlez la façon dont l'historique de navigation est utilisé avec vos autres données dans l'ensemble des services Google. Pour bénéficier d'expériences plus personnalisées, activez l'Activité sur le Web et les applications, et incluez l'historique et l'activité Chrome.</translation>
 <translation id="4148957013307229264">Installation...</translation>
 <translation id="4149882025268051530">Échec de la décompression de l'archive par le programme d'installation. Veuillez télécharger de nouveau Google Chrome.</translation>
 <translation id="415112847282352845">Pour accéder à vos adresses et plus encore sur tous vos appareils, connectez-vous à Chrome Cette adresse sera enregistrée dans votre compte Google une fois que vous vous serez connecté.</translation>
@@ -359,6 +363,7 @@ Si cette page ne fonctionne pas comme prévu, essayez d'autoriser l'optimisation
 <translation id="4440999670272408191">Vous pouvez les supprimer à tout moment. Chrome peut les télécharger à nouveau automatiquement lorsqu'un site ou une fonctionnalité en a besoin.</translation>
 <translation id="4450664632294415862">Chrome - Connexion au réseau - <ph name="PAGE_TITLE" /></translation>
 <translation id="4458462641685292929">Une autre opération est en cours dans Google Chrome. Veuillez réessayer ultérieurement.</translation>
+<translation id="4486932506039159635">Si vous n'utilisez plus votre compte <ph name="USER_EMAIL" /> dans Chrome, vous ne pourrez pas reprendre là où vous en étiez sur vos autres appareils.</translation>
 <translation id="4493028449971051158">Erreur au démarrage : Veuillez exécuter le programme d'installation en tant qu'administrateur.</translation>
 <translation id="4501471624619070934">L'installation a échoué, car l'accès est limité dans ce pays.</translation>
 <translation id="4501839397124711198">Vous pouvez épingler la Recherche Google dans le panneau latéral pour poser des questions pendant que vous naviguez</translation>
@@ -371,6 +376,7 @@ Si cette page ne fonctionne pas comme prévu, essayez d'autoriser l'optimisation
 <translation id="4608435347866444037">Rechercher dans cette image avec Google Lens</translation>
 <translation id="4624065194742029982">Navigation privée dans Chrome</translation>
 <translation id="4680828127924988555">Annuler l'installation</translation>
+<translation id="4708752532105362423">Si vous n'utilisez plus votre compte <ph name="USER_EMAIL" /> dans Chrome, vous ne pourrez pas reprendre là où vous en étiez sur votre téléphone.</translation>
 <translation id="4720851490453439956">Service interne de mise à jour Google</translation>
 <translation id="4724676981607797757">Échec de l'installation en raison d'une erreur de protocole non compatible.</translation>
 <translation id="4728575227883772061">Échec de l'installation suite à une erreur non spécifiée. Si Google Chrome est en cours d'exécution, fermez-le puis réessayez.</translation>
@@ -404,6 +410,7 @@ Si cette page ne fonctionne pas comme prévu, essayez d'autoriser l'optimisation
 <translation id="5003967926796347400">Cliquez sur "Gestionnaire de mots de passe de Google"</translation>
 <translation id="5043786843026425788">En savoir plus sur la recherche avec Google Lens dans Chrome</translation>
 <translation id="504867494566807945">Ouvrez les liens dans Chrome depuis n'importe quelle appli. Chrome est épinglé à la barre des tâches pour un accès plus simple.</translation>
+<translation id="5063105938851626283">Si vous n'utilisez plus votre compte <ph name="USER_EMAIL" /> dans Chrome, vous ne pourrez pas reprendre là où vous en étiez sur votre autre ordinateur.</translation>
 <translation id="507983337152787026">Créer un fil de discussion avec la Recherche Google</translation>
 <translation id="5098698934038952252">{COUNT,plural, =1{La Protection Avancée nécessite que vous relanciez Chrome pour appliquer une mise à jour. Une fenêtre de navigation privée ou isolée est ouverte. Elle ne sera pas rouverte après le redémarrage.}one{La Protection Avancée nécessite que vous relanciez Chrome pour appliquer une mise à jour. # fenêtre de navigation privée ou isolée est ouverte sur l'ensemble des profils. Elle ne sera pas rouverte après le redémarrage.}other{La Protection Avancée nécessite que vous relanciez Chrome pour appliquer une mise à jour. # fenêtres de navigation privée et isolées sont ouvertes sur l'ensemble des profils. Elles ne seront pas rouvertes après le redémarrage.}}</translation>
 <translation id="5105120510934353742">Vous devez disposer de macOS 13 ou version ultérieure pour recevoir les futures mises à jour de Google Chrome. macOS 12 est installé sur cet ordinateur.</translation>
@@ -574,6 +581,7 @@ Google Chrome ne peut pas récupérer vos paramètres.</translation>
 <translation id="6532945796722480006">Ouvrir Gemini dans Chrome Canary</translation>
 <translation id="6539493053177300926">Accédez facilement à Gemini dans Chrome partout sur votre appareil, même si Chrome est réduit.</translation>
 <translation id="6556755379298048869">Recherchez avec un raccourci clavier.</translation>
+<translation id="6568596721337235845">Si vous n'utilisez plus votre compte <ph name="USER_EMAIL" /> dans Chrome, vous ne pourrez pas reprendre là où vous en étiez sur votre autre appareil.</translation>
 <translation id="6585124893636629274">Fermer Gemini dans Chrome</translation>
 <translation id="659498884637196217">Dans le Gestionnaire de mots de passe Google sur cet appareil</translation>
 <translation id="6612152958212564387">Vous n'envoyez pas de statistiques d'utilisation ni de rapports d'erreur à Google. <ph name="BEGIN_LINK" />Gérer<ph name="END_LINK" /></translation>

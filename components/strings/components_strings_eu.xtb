@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Kargatu orria geroago</translation>
 <translation id="1010225406377140704">Beste esteka bat eskatzeko, jarri igorlearekin harremanetan</translation>
 <translation id="1011206368273183593">Fitxategiak prestatzen</translation>
+<translation id="1014131330798096362">Eredu hau ez dator bat balio duen helbide elektroniko baten domeinuarekin. Baliteke erabiltzaileek saioa hasi ezin izatea edo haien saioa amaitzea.</translation>
 <translation id="1014509239502131234">Emaitza desegiten</translation>
 <translation id="1015730422737071372">Eman xehetasun gehiago</translation>
 <translation id="1016671033299705843">Gehitu gidabaimena modu seguruan</translation>
@@ -2205,6 +2206,7 @@ Geroago ordaintzeko aukerak ezkutatzeko, joan <ph name="BEGIN_LINK" />Ordainketa
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Errealitate birtuala</translation>
 <translation id="4671339777629075741">DL gutun-azala</translation>
+<translation id="4673368870541813206">Web-orri batek datuak bidaltzen dituenean</translation>
 <translation id="4675391562155186035">Sarbide-gakoa • zure Chrome-ko profila</translation>
 <translation id="467662567472608290">Zerbitzari honek ezin izan du egiaztatu <ph name="DOMAIN" /> domeinua denik. Bere segurtasun-ziurtagiriak erroreak ditu. Baliteke gaizki konfiguratuta dagoelako izatea edo erasotzaile batek zure konexioa atzeman duelako izatea.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> webguneak erabilerraztasun-gertaerei erantzun nahi die</translation>
@@ -4471,6 +4473,7 @@ Xehetasun gehiago:
 <translation id="8406071103346257942">pantailaren blokeoa pasahitzen eremuak betetzeko erabiltzeari utzi behar dio</translation>
 <translation id="8407618705357144341">Microsoft Entra-rekin bat egitea:</translation>
 <translation id="8409413588194360210">ordainketa-kudeatzaileak</translation>
+<translation id="8410622133567216434">Webgune jakin batzuetan bisitatzen dituzun orriek bidalitako edukia (adibidez, atzeko planoko eskaerak, inprimakietan idatzitakoa edo eskaera-mezuak) Google Cloud-era edo hirugarrenetara bidaltzen da analizatzeko. Zure erakundearen gidalerroen arabera, baliteke datuak kontuzko edukia bilatzeko aztertzea edo administratzaile batek berrikusteko gordetzea.</translation>
 <translation id="8410956920192583322">Hilero edo 4 epetan</translation>
 <translation id="8412145213513410671">Hutsegiteak (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Pasaesaldi berbera bi aldiz idatzi behar duzu.</translation>

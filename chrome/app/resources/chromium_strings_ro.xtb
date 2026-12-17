@@ -39,6 +39,7 @@
 <translation id="1330562121671411446">Identifică limba</translation>
 <translation id="1344429655882689538">{COUNT,plural, =1{Protecția avansată necesită relansarea Chromium pentru a aplica o actualizare. Există o fereastră incognito sau izolată deschisă. Nu se va redeschide după relansare.}few{Protecția avansată necesită relansarea Chromium pentru a aplica o actualizare. Există # ferestre incognito și izolate deschise în toate profilurile. Nu se vor redeschide după relansare.}other{Protecția avansată necesită relansarea Chromium pentru a aplica o actualizare. Există # de ferestre incognito și izolate deschise în toate profilurile. Nu se vor redeschide după relansare.}}</translation>
 <translation id="1345251407431278948">S-a fixat! Poți să accesezi din nou Căutarea de imagini folosind noul buton din bara de instrumente</translation>
+<translation id="1371721670344140302">Dacă nu mai folosești <ph name="USER_EMAIL" /> drept cont în Chromium, nu vei putea să reiei activitatea de unde ai rămas pe telefon.</translation>
 <translation id="1383876407941801731">Caută</translation>
 <translation id="141901961143729572">Spune-ți părerea</translation>
 <translation id="1465192221147974788">Pentru a permite accesul la fereastră, permite înregistrarea ecranului pentru Chromium din Setări de sistem.</translation>
@@ -163,6 +164,7 @@
 <translation id="2635452620547538388">Confirmă-ți identitatea pentru a folosi și a salva datele Chromium în contul <ph name="ACCOUNT_EMAIL" /></translation>
 <translation id="2637732208198500597">{COUNT,plural, =0{Protecția avansată necesită relansarea Chromium pentru a aplica o actualizare}=1{Protecția avansată necesită relansarea Chromium pentru a aplica o actualizare. Fereastra incognito nu se va mai deschide.}few{Protecția avansată necesită relansarea Chromium pentru a aplica o actualizare. Cele # ferestre incognito nu se vor mai deschide.}other{Protecția avansată necesită relansarea Chromium pentru a aplica o actualizare. Cele # de ferestre incognito nu se vor mai deschide.}}</translation>
 <translation id="263863604136125912">Porniți Chromium</translation>
+<translation id="2640178793698001348">Dacă nu mai folosești <ph name="USER_EMAIL" /> drept cont în Chromium, nu vei putea să reiei activitatea de unde ai rămas pe celălalt dispozitiv.</translation>
 <translation id="2648074677641340862">S-a produs o eroare de sistem de operare în timpul instalării. Descărcați din nou Chromium.</translation>
 <translation id="2676569452213089702">Acces ușor pentru a folosi Gemini în Chromium pe dispozitiv, chiar dacă Chromium este minimizat.</translation>
 <translation id="2711502716910134313">Fila Chromium</translation>
@@ -256,6 +258,7 @@
 <translation id="3728124580182886854">Conectează Chromium și alte servicii Google pentru personalizare și alte scopuri</translation>
 <translation id="3729187154190517324">Aprofundează căutarea adăugând mai multe file, fișiere și instrumente folosind butonul Adaugă o filă și altele.</translation>
 <translation id="3751920144677881410">Folosind butonul Panoul lateral de căutare din bara de instrumente, poți să redeschizi panoul lateral de căutare pentru a pune întrebări în timp ce navighezi</translation>
+<translation id="3752825155028161026">Alege modul în care se folosește istoricul de navigare împreună cu celelalte date ale tale din serviciile Google. Pentru a beneficia de experiențe mai bine personalizate, activează Activitatea de pe web și din aplicații și include istoricul și activitatea din Chromium.</translation>
 <translation id="3788675262216168505">Gestionează profilurile Chromium</translation>
 <translation id="3790262771324122253">Află de ce Chromium blochează unele descărcări</translation>
 <translation id="3793196697433239004">Folosește spațiul de stocare al dispozitivului. Chromium elimină modelele AI nefolosite după 45 de zile sau când spațiul de stocare este redus</translation>
@@ -334,6 +337,7 @@
 <translation id="4549180975214802957">Îmbunătățește siguranța online pentru toată lumea raportând un site pe care îl consideri dăunător.</translation>
 <translation id="4570813286784708942">Chromium a blocat descărcarea, deoarece ai dezactivat Navigarea sigură, iar fișierul nu poate fi confirmat</translation>
 <translation id="4583692638088316420">Încearcă Google Lens cu Chromium pe telefon</translation>
+<translation id="4585792140112663256">Pentru a folosi ambele conturi în Chromium, creează un profil nou.</translation>
 <translation id="4594305310729380060">Către Managerul de parole, pe acest dispozitiv</translation>
 <translation id="459535195905078186">Aplicații Chromium</translation>
 <translation id="4598116752460667024">Caută orice proces din listă.</translation>
@@ -347,6 +351,7 @@
 <translation id="4673151026126227699">Dacă trimiți rapoarte privind folosirea Chromium, acestea includ adresele URL pe care le accesezi</translation>
 <translation id="4673710618874938871">Te-ai conectat ca <ph name="USER_NAME" />, utilizatoare / utilizator cu abonament. Deschide meniul contului.</translation>
 <translation id="4677944499843243528">Profilul pare să fie utilizat de alt proces Chromium (<ph name="PROCESS_ID" />), pe alt computer (<ph name="HOST_NAME" />). Chromium a blocat profilul pentru a nu se deteriora. Dacă știi sigur că profilul nu este utilizat de alte procese, poți să îl deblochezi și să relansezi Chromium.</translation>
+<translation id="4678301364380025386">Dacă nu mai folosești <ph name="USER_EMAIL" /> drept cont în Chromium, nu vei putea să reiei activitatea de unde ai rămas pe tabletă.</translation>
 <translation id="4680828127924988555">Anulează instalarea</translation>
 <translation id="4708193446201257833">După ce te conectezi, poți folosi parolele și alte date din Contul Google în Chromium. <ph name="SHORTCUT" /> îți poate modifica setările pentru serviciile Google.</translation>
 <translation id="4708774505295300557">Un alt utilizator s-a conectat anterior la Chromium pe acest computer ca <ph name="ACCOUNT_EMAIL_LAST" />. Creează un nou utilizator Chromium pentru a-ți păstra separat datele.</translation>
@@ -385,6 +390,7 @@
 <translation id="5289287148052354622">Descarcă browserul Chromium.</translation>
 <translation id="5294316920224716406">Atunci când navighezi în modul incognito, Chromium te va avertiza înainte de a încărca un site folosind o conexiune nesecurizată</translation>
 <translation id="5296581118566748922">Caută cu Chromium</translation>
+<translation id="5296599232588824197">Dacă nu mai folosești <ph name="USER_EMAIL" /> drept cont în Chromium, nu vei putea să reiei activitatea de unde ai rămas pe celălalt computer.</translation>
 <translation id="5313228254328109263">Chromium Updater Internal Service</translation>
 <translation id="5324450571874973775">Folosește-le împreună cu alte funcții Gemini în Chromium</translation>
 <translation id="5346389065299425353">Aprofundează căutarea adăugând mai multe file, fișiere și instrumente</translation>
@@ -536,6 +542,7 @@ Dacă această pagină nu funcționează conform așteptărilor, încearcă să 
 <translation id="6637855549677695722">Când vei deschide din nou Chromium pe <ph name="DEVICE_TYPE" />, vei vedea o solicitare de a obține cele mai bune funcții de siguranță din Chromium.</translation>
 <translation id="6637908313088374648">Chromium se lansează acum când pornește Windows, astfel că poți începe să navighezi instantaneu. Poți dezactiva această opțiune din setări.</translation>
 <translation id="6644846457769259194">Se actualizează dispozitivul (<ph name="PROGRESS_PERCENT" />)</translation>
+<translation id="6651251230970242022">Schimbi contul din Chromium înapoi la <ph name="USER_EMAIL" />?</translation>
 <translation id="665732753414869868">Chromium are nevoie de acces la cameră pentru a crea o hartă 3D a lucrurilor din jurul tău</translation>
 <translation id="6669284030132180248">Dacă salvezi marcajele și în Contul Google, poți să urmărești prețurile produselor în Chromium și să primești notificări când scad</translation>
 <translation id="6676384891291319759">Accesează internetul</translation>
@@ -606,6 +613,7 @@ Nu poți salva marcaje noi în cont până când nu ștergi câteva. Dacă te de
 <translation id="7252276985725323153">Începe să navighezi instantaneu: Chromium se poate lansa acum când pornește Windows.</translation>
 <translation id="7274695763216404502">S-a fixat! Folosește din nou Căutarea de imagini din bara de instrumente</translation>
 <translation id="7288567540154601580">File și extensii</translation>
+<translation id="7292471077214270524">Dacă nu mai folosești <ph name="USER_EMAIL" /> drept cont în Chromium, nu vei putea să reiei activitatea de unde ai rămas pe celelalte dispozitive.</translation>
 <translation id="7295544978856094497">{NUM_EXTENSIONS,plural, =1{Chromium recomandă să o elimini}few{Chromium recomandă să le elimini.}other{Chromium recomandă să le elimini.}}</translation>
 <translation id="7296334833518879294">Pentru a permite accesul la conținutul audio de pe sistem, deschide Setările de sistem și permite Înregistrarea audio numai de pe sistem pentru Chromium. Apoi va trebui să repornești Chromium.</translation>
 <translation id="7299899569525778554">Caută de pe computer</translation>

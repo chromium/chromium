@@ -102,6 +102,7 @@
 <translation id="1896602904211344018">下載 Chrome 應用程式</translation>
 <translation id="1919130412786645364">允許登入 Chrome</translation>
 <translation id="1925069572871307609">如果之後要更新 Google Chrome，需使用 Windows 10 1809 以上版本。這部電腦目前搭載的 Windows 10 版本較舊。</translation>
+<translation id="196082935038228643">要在 Chrome 改回使用 <ph name="USER_EMAIL" /> 帳戶嗎？</translation>
 <translation id="1975069140856174874">下次在 <ph name="DEVICE_TYPE" /> 上開啟 Chrome 時，系統會提示你啟用 Google 最頂尖的安全防護功能。</translation>
 <translation id="1975400514743766362">在 <ph name="DEVICE_TYPE" /> 上使用 Chrome 應用程式，隨時隨地享有 Google 的安全防護</translation>
 <translation id="1979600810166324878">在 iOS 版 Chrome 上啟用安全瀏覽強化防護功能，隨時隨地享有更安全的體驗</translation>
@@ -182,6 +183,7 @@
 <translation id="2747021967398957654">{count,plural, =1{部分 Chrome 資料尚未儲存到 Google 帳戶，請稍候幾分鐘再登出。如果現在登出，系統將刪除這類資料 (1 個項目)。}other{部分 Chrome 資料尚未儲存到 Google 帳戶，請稍候幾分鐘再登出。如果現在登出，系統將刪除這類資料 ({count} 個項目)。}}</translation>
 <translation id="2753623023919742414">按一下即可搜尋</translation>
 <translation id="2757826245013442432">{COUNT,plural, =0{「進階保護」要求你重新啟動 Chrome，以套用更新}=1{「進階保護」要求你重新啟動 Chrome，以套用更新。無痕視窗不會重新開啟。}other{「進階保護」要求你重新啟動 Chrome，以套用更新。# 個無痕視窗不會重新開啟。}}</translation>
+<translation id="2774258043933839337">如果停止在 Chrome 使用 <ph name="USER_EMAIL" /> 帳戶，就無法在平板電腦接續進行未完成的活動。</translation>
 <translation id="2797864378188255696">使用 <ph name="USER_EMAIL" /> 登入 Gmail 或 YouTube 等 Google 服務時，可以用同一個帳戶自動登入 Chrome</translation>
 <translation id="2799162042226656283">你的 Chrome</translation>
 <translation id="2799223571221894425">重新啟動</translation>
@@ -216,6 +218,7 @@
 <translation id="304285957253771186">警告：Google Chrome 無法禁止擴充功能記錄你的瀏覽記錄。如要在隔離模式中停用這個擴充功能，請取消選取這個選項。</translation>
 <translation id="3045032126857188731">譯文語言：<ph name="LANGUAGE" /></translation>
 <translation id="3047590466164881923">關閉意見回饋對話方塊</translation>
+<translation id="3053451595142418545">如要在 Chrome 使用這兩個帳戶，請建立新的設定檔。</translation>
 <translation id="306179102415443347">使用捷徑快速前往 Google 密碼管理工具。你可以將捷徑移至電腦的主畫面或應用程式啟動器。</translation>
 <translation id="3065168410429928842">Chrome 分頁</translation>
 <translation id="3080151273017101988">Google Chrome 關閉時繼續執行背景應用程式</translation>
@@ -318,6 +321,7 @@
 <translation id="4103543596018881622">「Chrome 的 Google 搜尋」已固定到工具列！</translation>
 <translation id="4110895483821904099">設定新的 Chrome 設定檔</translation>
 <translation id="4111566860456076004">Chrome 無法驗證擴充功能的來源，因此可能不安全。請從 Chrome 中移除這項擴充功能，使其無法再查看及變更你瀏覽網站時留下的資料，包括個人資訊。</translation>
+<translation id="4148337376737923185">控管在各項 Google 服務將瀏覽記錄和其他資料搭配使用的方式。如要享有更符合個人需求的體驗，請開啟「網路和應用程式活動」，並納入 Chrome 歷史記錄及活動。</translation>
 <translation id="4148957013307229264">正在安裝...</translation>
 <translation id="4149882025268051530">安裝程式無法解壓縮封存檔案，請再次下載 Google Chrome。</translation>
 <translation id="415112847282352845">如要在所有裝置上使用你的地址和其他資料，請登入 Chrome。登入後，這個地址就會儲存到 Google 帳戶。</translation>
@@ -353,6 +357,7 @@
 <translation id="4440999670272408191">你隨時可以移除這些模型。當網站或功能有需要時，Chrome 可能會自動重新下載。</translation>
 <translation id="4450664632294415862">Chrome - 網路登入 - <ph name="PAGE_TITLE" /></translation>
 <translation id="4458462641685292929">Google Chrome 正在執行另一項作業，請稍後再試。</translation>
+<translation id="4486932506039159635">如果停止在 Chrome 使用 <ph name="USER_EMAIL" /> 帳戶，就無法在其他裝置接續進行未完成的活動。</translation>
 <translation id="4493028449971051158">啟動錯誤：請以系統管理員身分執行安裝程式。</translation>
 <translation id="4501471624619070934">安裝失敗，因為這個國家/地區設有存取限制。</translation>
 <translation id="4501839397124711198">你可以將 Google 搜尋固定在側邊面板，方便在瀏覽時提問</translation>
@@ -365,6 +370,7 @@
 <translation id="4608435347866444037">使用 Google 智慧鏡頭搜尋這張圖片</translation>
 <translation id="4624065194742029982">Chrome 無痕模式</translation>
 <translation id="4680828127924988555">取消安裝</translation>
+<translation id="4708752532105362423">如果停止在 Chrome 使用 <ph name="USER_EMAIL" /> 帳戶，就無法在手機接續進行未完成的活動。</translation>
 <translation id="4720851490453439956">Google 更新工具內部服務</translation>
 <translation id="4724676981607797757">發生不支援的通訊協定錯誤，因此安裝失敗。</translation>
 <translation id="4728575227883772061">安裝因不明錯誤而失敗。如果 Google Chrome 目前正在執行中，請將其關閉然後再試一次。</translation>
@@ -398,6 +404,7 @@
 <translation id="5003967926796347400">按一下「Google 密碼管理工具」</translation>
 <translation id="5043786843026425788">進一步瞭解如何透過 Chrome 使用 Google 智慧鏡頭搜尋</translation>
 <translation id="504867494566807945">Chrome 將開啟任何應用程式的連結。此外，Chrome 會固定在工作列，方便你隨時使用。</translation>
+<translation id="5063105938851626283">如果停止在 Chrome 使用 <ph name="USER_EMAIL" /> 帳戶，就無法在其他電腦接續進行未完成的活動。</translation>
 <translation id="507983337152787026">透過 Google 搜尋發起新對話串</translation>
 <translation id="5098698934038952252">{COUNT,plural, =1{「進階保護」要求你重新啟動 Chrome，以套用更新。目前有開啟無痕或隔離視窗。重新啟動後，這個視窗不會重新開啟。}other{「進階保護」要求你重新啟動 Chrome，以套用更新。各設定檔中目前共開啟 # 個無痕和隔離視窗。重新啟動後，這些視窗不會重新開啟。}}</translation>
 <translation id="5105120510934353742">如果之後要更新 Google Chrome，需使用 macOS 13 以上版本。這部電腦目前搭載的版本為 macOS 12。</translation>
@@ -566,6 +573,7 @@ Google Chrome 無法復原你的設定。</translation>
 <translation id="6532945796722480006">開啟 Chrome 內建 Gemini (Canary 版)</translation>
 <translation id="6539493053177300926">即使 Chrome 最小化，也能輕鬆在裝置上使用 Chrome 內建 Gemini。</translation>
 <translation id="6556755379298048869">使用鍵盤快速鍵搜尋。</translation>
+<translation id="6568596721337235845">如果停止在 Chrome 使用 <ph name="USER_EMAIL" /> 帳戶，就無法在其他裝置接續進行未完成的活動。</translation>
 <translation id="6585124893636629274">關閉 Chrome 內建 Gemini</translation>
 <translation id="659498884637196217">前往這部裝置的 Google 密碼管理員進行更新</translation>
 <translation id="6612152958212564387">使用統計資料和當機報告不會傳送給 Google。<ph name="BEGIN_LINK" />管理<ph name="END_LINK" /></translation>

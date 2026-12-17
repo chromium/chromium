@@ -295,6 +295,7 @@
 <translation id="1285484354230578868">‏ذخیره کردن داده‌‌ها در حساب Google Drive شما</translation>
 <translation id="1286901453440314450">گواهینامه‌های غیرقابل‌اعتماد</translation>
 <translation id="1288235441231062220">به محدودیت <ph name="MAX_CHARS" /> نویسه رسیده‌اید</translation>
+<translation id="1291216973208695748">بازخورد بیشتری ارائه دهید</translation>
 <translation id="1293556467332435079">Files</translation>
 <translation id="12951065153783848">سازمان شما حسابتان را مدیریت می‌کند</translation>
 <translation id="129553762522093515">اخیراً بسته‌شده</translation>
@@ -633,6 +634,7 @@
 <translation id="1677306805708094828">نمی‌توان <ph name="EXTENSION_TYPE_PARAMETER" /> را اضافه کرد</translation>
 <translation id="1678849866171627536">اسکن انجام نشد. این فایل ممکن است ویروس یا بدافزار باشد.</translation>
 <translation id="1679068421605151609">ابزار برنامه‌نویس</translation>
+<translation id="1680276953419215057">ایجاد کردن نمایه برای حساب در سایر رایانه‌ها</translation>
 <translation id="1682195225331129001">امتحان کنید</translation>
 <translation id="1682548588986054654">پنجره جدید ناشناس</translation>
 <translation id="1682867089915960590">«مرور با هشتک» روشن شود؟</translation>
@@ -898,6 +900,7 @@
 <translation id="1949332606889020901">شناسه‌های خرابی</translation>
 <translation id="1949393936404125385">‫<ph name="MEMORY" />‏ (<ph name="MEMORY_LIVE" /> زنده)</translation>
 <translation id="1949980990364952348">نام برنامه</translation>
+<translation id="1950875465199125152">می‌توانید با کلیک‌راست روی نوار زبانه و انتخاب «نشان دادن عمودی زبانه‌ها»، زبانه‌ها را به کنار برگردانید</translation>
 <translation id="1951823516285577843">پیدا کردن جایگزین</translation>
 <translation id="1953626242273481999">اشکال‌زدایی از راه دور مجاز شود؟</translation>
 <translation id="1953796913175502363">راه‌اندازی نمایه کاری</translation>
@@ -2771,6 +2774,7 @@
 <translation id="3920938867981797493">خط‌مشی‌های به‌روزرسان</translation>
 <translation id="3921132130819999051">‏اجازه دهید Chrome برایتان مرور کند</translation>
 <translation id="3922823422695198027">برنامه‌های دیگری تنظیم شده‌اند تا همان پیوندها را مثل <ph name="APP_NAME" /> باز کنند. با این کار <ph name="APP_NAME_2" />، <ph name="APP_NAME_3" />، و <ph name="APP_NAME_4" /> غیرفعال خواهند شد تا پیوندهای پشتیبانی‌شده را باز نکنند.</translation>
+<translation id="3922981856298530337">تغییر به حالت قبل</translation>
 <translation id="3923676227229836009">این صفحه مجاز به مشاهده فایل‌ها است</translation>
 <translation id="3923958273791212723">هشدارهای مشکل عملکرد</translation>
 <translation id="3924487862883651986">‏نشانی‌های وب را به «مرور ایمن» ارسال می‌کند تا بررسی شوند. نمونه کوچکی از صفحات، بارگیری‌ها، فعالیت افزونه، و اطلاعات سیستم را هم ارسال می‌کند تا به کشف تهدیدهای جدید کمک کند. وقتی به سیستم وارد می‌شوید، این داده‌ها را به‌طور موقت به «حساب Google» شما پیوند می‌دهد تا در همه برنامه‌های Google از شما محافظت شود.</translation>
@@ -3006,6 +3010,7 @@
 <translation id="4206585797409671301">مجاز به نمایش درخواست‌ها</translation>
 <translation id="4207638506590582629"><ph name="DEVICE_NAME" /> (<ph name="LAST_ACTIVE_TIME" />)</translation>
 <translation id="4207932031282227921">‏درخواست اجازه ارائه شده است؛ برای پاسخ دادن، کلید F6 را فشار دهید</translation>
+<translation id="4208735142505895994">نمایه برای <ph name="USER_EMAIL" /> ایجاد شد. در این منو می‌توانید بین نمایه‌ها جابه‌جا شوید.</translation>
 <translation id="4209092469652827314">بزرگ</translation>
 <translation id="4209247656298167054">به‌روزرسانی ندارید</translation>
 <translation id="4209251085232852247">خاموش</translation>
@@ -3064,6 +3069,7 @@
 <translation id="4265517943561857930">باصدا کردن سایت بالایی</translation>
 <translation id="426564820080660648">‏برای بررسی موارد به‌روز لطفاً از کابل شبکه، Wi-Fi یا داده‌های تلفن همراه استفاده کنید.</translation>
 <translation id="426652736638196239">‏این IBAN فقط در این دستگاه ذخیره خواهد شد</translation>
+<translation id="4266880267902413153">‏وقتی روشن باشد، داده‌ها در «حساب Google» شما، <ph name="EMAIL" />، ذخیره می‌شود و می‌توان از آن روی همه دستگاه‌هایتان استفاده کنید. و اگر خاموش باشد، داده‌ها فقط در این دستگاه ذخیره می‌شود.</translation>
 <translation id="4267792239557443927">{COUNT,plural, =0{گذرواژه‌ای پیدا نشد}=1{یک نتیجه پیدا شد}one{{COUNT} نتیجه پیدا شد}other{{COUNT} نتیجه پیدا شد}}</translation>
 <translation id="4268168858499812335">میان‌برهای سایت دردسترس</translation>
 <translation id="4268516942564021145">این تنظیم برای حساب شما دردسترس نیست.</translation>
@@ -3538,6 +3544,7 @@
 <translation id="4777866634702576038">گروه زبانه حذف شود؟</translation>
 <translation id="4778630024246633221">مدیر گواهی</translation>
 <translation id="4778653490315793244">هنوز موردی برای نشان‌دادن وجود ندارد</translation>
+<translation id="4778654838507641640">تغییر دادن به حساب سایر رایانه‌هایتان</translation>
 <translation id="4779083564647765204">بزرگ‌نمایی</translation>
 <translation id="4779136857077979611">اونیگیری</translation>
 <translation id="4780321648949301421">ذخیره صفحه به‌عنوان...</translation>
@@ -3711,6 +3718,7 @@
 <translation id="4954652437333037880">فایل</translation>
 <translation id="4954831709600868883">پرسش درباره <ph name="TEXT" /></translation>
 <translation id="4956593309300508411">هم‌رسانی متوقف شود؟</translation>
+<translation id="4957834029862932650">رایانه دیگرتان از حساب دیگری با اطلاعات ذخیره‌شده بیشتر استفاده می‌کند. برای آوردن آن حساب به این رایانه، نمایه‌ای در پنجره جدید ایجاد کنید. زبانه‌های فعلی‌تان باز می‌ماند.</translation>
 <translation id="4958009531430054995">در پوشه‌ای که فقط در این دستگاه است ذخیره شود؟</translation>
 <translation id="4958931830785526368">بی‌صدا کردن سایت پایین</translation>
 <translation id="4959262764292427323">‏گذرواژه‌ها در حساب Google شما ذخیره می‌شود تا بتوانید در همه دستگاه‌هایتان از آن‌ها استفاده کنید</translation>
@@ -3746,6 +3754,7 @@
 <translation id="4994754230098574403">درحال راه‌اندازی</translation>
 <translation id="4995676741161760215">روشن، افزونه فعال است</translation>
 <translation id="4996127101220660414">تلفنتان از حساب دیگری با اطلاعات ذخیره‌شده بیشتر استفاده می‌کند. می‌توانید از آن حساب در این رایانه نیز استفاده کنید. زبانه‌های فعلی‌تان باز می‌ماند.</translation>
+<translation id="4996607983523315798">تغییر به حالت قبل</translation>
 <translation id="4997086284911172121">اتصال اینترنت ندارید.</translation>
 <translation id="4999850761179946438">‏درباره این تصویر از Gemini بپرسید</translation>
 <translation id="5001526427543320409">کوکی‌های طرف سوم</translation>
@@ -4049,6 +4058,7 @@
 <translation id="5340787663756381836">جستجو و ویرایش</translation>
 <translation id="534449933710420173">پوشه بدون نام</translation>
 <translation id="5345916423802287046">راه‌اندازی برنامه هنگام ورود به سیستم</translation>
+<translation id="5346502268358693029">‏وقتی روشن باشد، داده‌ها در «حساب Google» شما، <ph name="EMAIL" />، ذخیره می‌شود و می‌توان از آن روی همه دستگاه‌هایتان استفاده کنید. و اگر خاموش باشد، داده‌ها فقط در این دستگاه ذخیره می‌شود. برای گزینه‌های همگام‌سازی ChromeOS، به <ph name="LINK_BEGIN" />تنظیمات ChromeOS<ph name="LINK_END" /> بروید.</translation>
 <translation id="5350116201946341974">عجیب‌غریب</translation>
 <translation id="535123479159372765">نوشتار از دستگاه دیگری کپی شده است</translation>
 <translation id="5352257124367865087">مدیریت اجازه‌های سایت</translation>
@@ -4638,6 +4648,7 @@
 <translation id="6022659036123304283">‏Chrome را برای خود اختصاصی کنید</translation>
 <translation id="6024317249717725918">جستجوی فریم ویدیو با <ph name="VISUAL_SEARCH_PROVIDER" /></translation>
 <translation id="6025215716629925253">ردیابی پشته‌ای</translation>
+<translation id="6025847581686394662">می‌توانید با باز کردن منوِ بافت زبانه و انتخاب «نشان دادن عمودی زبانه‌ها»، زبانه‌ها را به کنار منتقل کنید</translation>
 <translation id="6026819612896463875">‏<ph name="WINDOW_TITLE" /> - دستگاه USB متصل است</translation>
 <translation id="6027945736510816438">منظورتان <ph name="WEBSITE" /> بود؟</translation>
 <translation id="6028117231645531007">افزودن اثر انگشت</translation>
@@ -4800,6 +4811,7 @@
 <translation id="6200780647297916498">موقعیت زبانه</translation>
 <translation id="6201345951596836663">پیوند کپی شد</translation>
 <translation id="6203247599828309566">یادداشتی برای گذرواژه در این سایت ذخیره کردید. برای نمایش آن، روی نماد کلید کلیک کنید.</translation>
+<translation id="6205807433466016885">می‌توانید با کلیک‌راست روی نوار زبانه و انتخاب «نشان دادن عمودی زبانه‌ها»، زبانه‌ها را به کنار برگردانید</translation>
 <translation id="6205993460077903908"><ph name="WINDOW_TITLE" /> - میکروفون درحال ضبط است</translation>
 <translation id="6206199626856438589">از سیستم سایت‌های نشان‌داده‌شده (ازجمله در برگه‌های باز) خارج خواهید شد</translation>
 <translation id="6206311232642889873">&amp;کپی تصویر</translation>
@@ -5866,6 +5878,7 @@
 <translation id="7328162502911382168">(<ph name="COUNT" />)</translation>
 <translation id="732845903678043302">{BOOKMARK_COUNT,plural, =1{‏‫۱ نشانک فقط در این دستگاه ذخیره شده است. برای استفاده از آن در سایر دستگاه‌هایتان، آن را در «حساب Google» خود ذخیره کنید.}one{‏‫{BOOKMARK_COUNT} نشانک فقط در این دستگاه ذخیره شده است. برای استفاده از آن‌ها در سایر دستگاه‌هایتان، آن‌ها را در «حساب Google» خود ذخیره کنید.}other{‏‫{BOOKMARK_COUNT} نشانک فقط در این دستگاه ذخیره شده است. برای استفاده از آن‌ها در سایر دستگاه‌هایتان، آن‌ها را در «حساب Google» خود ذخیره کنید.}}</translation>
 <translation id="7328867076235380839">ترکیب نامعتبر</translation>
+<translation id="7329498115253166766">رایانه دیگرتان از حساب دیگری با اطلاعات ذخیره‌شده بیشتر استفاده می‌کند. می‌توانید از آن حساب در این رایانه نیز استفاده کنید. زبانه‌های فعلی‌تان باز می‌ماند.</translation>
 <translation id="733058866272972585">این سایت اجازه ندارد از شناسه‌ها برای پخش محتوای محافظت‌شده استفاده کند.</translation>
 <translation id="7332618715997319332">شروع شد</translation>
 <translation id="7335974957018254119">استفاده از غلط‌یاب املایی برای</translation>
@@ -6093,6 +6106,7 @@
 <translation id="7568014768212280234">گروه زبانه شما پر است، اعضای جدید نمی‌توانند با پیوند بپیوندند</translation>
 <translation id="756876171895853918">سفارشی کردن چهرک</translation>
 <translation id="7568790562536448087">در حال به‌روزرسانی</translation>
+<translation id="7569074589409043705">بازخورد بنویسید</translation>
 <translation id="7569983096843329377">سیاه</translation>
 <translation id="7573594921350120855">سایت‌ها معمولاً از دوربین ویدیو برای ارائه ویژگی‌های ارتباطی، مانند گپ تصویری، استفاده می‌کنند.</translation>
 <translation id="7576690715254076113">تلفیق کردن</translation>
@@ -6141,6 +6155,7 @@
 <translation id="7627749368210392160">سایت‌ها می‌توانند از این ویژگی برای دسترسی به دستگاه‌های دیگر در شبکه محلی‌تان استفاده کنند</translation>
 <translation id="7629206210984165492">تسکین‌یافته</translation>
 <translation id="7631887513477658702">&amp;همیشه این نوع فایل‌ها باز شوند</translation>
+<translation id="7634098349019154859">‏باز کردن Drive</translation>
 <translation id="7635048370253485243">سرپرستتان آن را پین کرده است</translation>
 <translation id="7635733478696751470">برای گروه‌بندی کردن زبانه‌های مرتبط، کلیک راست کنید</translation>
 <translation id="7636175154537919400">برای پنهان کردن موقت سایر زبانه‌ها کلیک‌راست کنید</translation>
@@ -6459,6 +6474,7 @@
 <translation id="798779949890829624">این تنظیم را سرپرست شما مدیریت می‌کند</translation>
 <translation id="7988355189918024273">فعالسازی ویژگی‌های دسترسی</translation>
 <translation id="7992462686695281167">&amp;ناشناس</translation>
+<translation id="7995510082635820598">می‌توانید با باز کردن منوِ بافت زبانه و انتخاب «نشان دادن عمودی زبانه‌ها»، زبانه‌ها را به کنار منتقل کنید</translation>
 <translation id="7997826902155442747">پردازش اولویت‌دار</translation>
 <translation id="7998701048266085837">نشانی‌های وب</translation>
 <translation id="7999229196265990314">فایل‌های زیر ایجاد شده است:
@@ -7319,6 +7335,7 @@
 <translation id="8904787158537906492">پیوند در بریده‌دان کپی شد</translation>
 <translation id="890518297681039136">عملیات به‌دلیل نامشخصی انجام نشد.</translation>
 <translation id="8905253417215700291">«<ph name="GOOGLE_PASSWORD_MANAGER" />» گذرواژه‌ای قوی برای این وب‌سایت ایجاد کرد</translation>
+<translation id="8905373190779815968">ارسال بازخورد درباره «هوشواره درون‌دستگاهی»</translation>
 <translation id="890616557918890486">تغییر منبع</translation>
 <translation id="8909833622202089127">سایت درحال ردیابی مکان شما است</translation>
 <translation id="8911478306361447917">میان‌برهای ویژگی و افزونه</translation>

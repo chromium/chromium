@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Načíst stránku později</translation>
 <translation id="1010225406377140704">Kontaktujte odesílatele a požádejte ho o nový odkaz</translation>
 <translation id="1011206368273183593">Příprava souborů</translation>
+<translation id="1014131330798096362">Tento vzor zřejmě neodpovídá platné doméně e‑mailové adresy. Uživatelé se možná nebudou moci přihlásit nebo mohou být odhlášeni.</translation>
 <translation id="1014509239502131234">Vracení výsledku zpět</translation>
 <translation id="1015730422737071372">Zadejte další podrobnosti</translation>
 <translation id="1016671033299705843">Bezpečné přidání řidičského průkazu</translation>
@@ -2208,6 +2209,7 @@ Pokud chcete možnosti uhrazení na splátky skrýt, přejděte na <ph name="BEG
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Virtuální realita</translation>
 <translation id="4671339777629075741">Obálka DL</translation>
+<translation id="4673368870541813206">Webová stránka odesílá data</translation>
 <translation id="4675391562155186035">Přístupový klíč • váš profil Chrome</translation>
 <translation id="467662567472608290">Server nedokázal prokázat, že patří doméně <ph name="DOMAIN" />, protože jeho bezpečnostní certifikát obsahuje chyby. Může to být způsobeno nesprávnou konfigurací nebo tím, že vaše připojení zachytává útočník.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> chce reagovat na události přístupnosti</translation>
@@ -4474,6 +4476,7 @@ Kontaktujte administrátora systému.</translation>
 <translation id="8406071103346257942">přestat používat k vyplňování hesel zámek obrazovky</translation>
 <translation id="8407618705357144341">Připojení k Microsoft Entra:</translation>
 <translation id="8409413588194360210">obslužné nástroje pro platby</translation>
+<translation id="8410622133567216434">Obsah odesílaný stránkami, které navštívíte na určitých webech, jako jsou požadavky na pozadí, položky formulářů nebo výzvy, se odesílá k analýze do služby Google Cloud nebo třetím stranám. Na základě zásad vaší organizace mohou být data kontrolována s ohledem na citlivý obsah nebo uložena ke kontrole administrátorem.</translation>
 <translation id="8410956920192583322">Měsíčně nebo ve 4 splátkách</translation>
 <translation id="8412145213513410671">Selhání (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Stejnou heslovou frázi musíte zadat dvakrát.</translation>
