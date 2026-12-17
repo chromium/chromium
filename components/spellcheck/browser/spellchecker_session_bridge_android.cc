@@ -168,10 +168,14 @@ SpellCheckerSessionBridge::SpellingRequest::~SpellingRequest() {
     std::move(callback_).Run(std::vector<SpellCheckResult>());
 }
 
-base::android::ScopedJavaLocalRef<jobject> ToJavaSpellingMarker(
+namespace jni_zero {
+
+// static
+ScopedJavaLocalRef<JSpellingMarker>
+ToJniTrait<JSpellingMarker, spellcheck::SpellingMarker>::Convert(
     JNIEnv* env,
     const spellcheck::SpellingMarker& spelling_marker) {
-  base::android::ScopedJavaLocalRef<jobject> j_spelling_marker =
+  ScopedJavaLocalRef<JSpellingMarker> j_spelling_marker =
       Java_SpellCheckerSessionBridge_createSpellingMarker(
           env, spelling_marker.start, spelling_marker.end,
           spelling_marker.marker_type);
@@ -181,5 +185,7 @@ base::android::ScopedJavaLocalRef<jobject> ToJavaSpellingMarker(
   }
   return j_spelling_marker;
 }
+
+}  // namespace jni_zero
 
 DEFINE_JNI(SpellCheckerSessionBridge)

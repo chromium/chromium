@@ -54,7 +54,7 @@ source_set("origin_matcher") {
   if (is_android) {
     sources += [ "android/origin_matcher_bindings.cc" ]
 
-    deps += [ "//components/origin_matcher/android:jni" ]
+    public_deps = [ "//components/origin_matcher/android:jni" ]
   }
 
   # origin_matcher_internal is needed by mojom traits and tests.

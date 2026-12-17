@@ -586,7 +586,7 @@ static_library("location_bar") {
       "omnibox_word_boundary.cc",
       "omnibox_word_boundary.h",
     ]
-    deps += [ ":scheme_classifier_jni" ]
+    public_deps += [ ":scheme_classifier_jni" ]
   }
 }
 

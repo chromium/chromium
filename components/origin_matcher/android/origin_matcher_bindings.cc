@@ -14,17 +14,24 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/origin_matcher/android/jni/OriginMatcher_jni.h"
 
-namespace origin_matcher {
+namespace jni_zero {
 
-OriginMatcher ToNativeOriginMatcher(JNIEnv* env,
-                                    const jni_zero::JavaRef<jobject>& jobject) {
+origin_matcher::OriginMatcher
+FromJniTrait<origin_matcher::OriginMatcher, JOriginMatcher>::Convert(
+    JNIEnv* env,
+    JavaRef<JOriginMatcher> jobject) {
   // Copy the native origin matcher the java object holds onto.
   // The Java object is expected to clean up its own origin matcher's
   // reference.
-  OriginMatcher* native = Java_OriginMatcher_getNative(env, jobject);
+  origin_matcher::OriginMatcher* native =
+      origin_matcher::Java_OriginMatcher_getNative(env, jobject);
   CHECK(native);
   return *native;
 }
+
+}  // namespace jni_zero
+
+namespace origin_matcher {
 
 static bool JNI_OriginMatcher_Matches(JNIEnv* env,
                                       OriginMatcher* matcher,

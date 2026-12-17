@@ -65,7 +65,7 @@ source_set("browser") {
       "spellchecker_session_bridge_android.cc",
       "spellchecker_session_bridge_android.h",
     ]
-    deps += [ "android:jni_headers" ]
+    public_deps += [ "android:jni_headers" ]
   }
 }
 

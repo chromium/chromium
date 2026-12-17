@@ -10,10 +10,9 @@
 #include "components/omnibox/browser/scheme_classifier_jni/AutocompleteSchemeClassifier_jni.h"
 
 namespace jni_zero {
-template <>
-AutocompleteSchemeClassifier* FromJniType<AutocompleteSchemeClassifier*>(
-    JNIEnv* env,
-    const JavaRef<jobject>& obj) {
+AutocompleteSchemeClassifier*
+FromJniTrait<AutocompleteSchemeClassifier*, JAutocompleteSchemeClassifier>::
+    Convert(JNIEnv* env, JavaRef<JAutocompleteSchemeClassifier> obj) {
   if (!obj) {
     return nullptr;
   }

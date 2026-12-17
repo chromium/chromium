@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "base/android/scoped_java_ref.h"
+#include "components/spellcheck/browser/android/jni_headers/SpellCheckerSessionBridge_shared_jni.h"
 #include "components/spellcheck/common/spellcheck.mojom.h"
 #include "components/spellcheck/common/spelling_marker.h"
 
@@ -79,18 +80,14 @@ class SpellCheckerSessionBridge {
   bool java_object_initialization_failed_;
 };
 
-base::android::ScopedJavaLocalRef<jobject> ToJavaSpellingMarker(
-    JNIEnv* env,
-    const spellcheck::SpellingMarker& spelling_marker);
-
 namespace jni_zero {
 
 template <>
-inline ScopedJavaLocalRef<jobject> ToJniType<spellcheck::SpellingMarker>(
-    JNIEnv* env,
-    const spellcheck::SpellingMarker& input) {
-  return ToJavaSpellingMarker(env, input);
-}
+struct ToJniTrait<JSpellingMarker, spellcheck::SpellingMarker> {
+  static ScopedJavaLocalRef<JSpellingMarker> Convert(
+      JNIEnv* env,
+      const spellcheck::SpellingMarker& spelling_marker);
+};
 
 }  // namespace jni_zero
 
