@@ -144,6 +144,7 @@ source_set("unit_tests") {
       "standalone_trusted_vault_client_unittest.cc",
       "standalone_trusted_vault_frontend_unittest.cc",
       "standalone_trusted_vault_server_constants_unittest.cc",
+      "test/fake_security_domains_server_unittest.cc",
       "trusted_vault_access_token_fetcher_frontend_unittest.cc",
       "trusted_vault_connection_impl_unittest.cc",
       "trusted_vault_connection_unittest.cc",
@@ -231,6 +232,7 @@ static_library("test_support") {
       "//components/trusted_vault/proto",
       "//net:test_support",
       "//services/network/public/cpp",
+      "//testing/gtest",
       "//url",
     ]
   }

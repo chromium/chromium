@@ -55,6 +55,7 @@ using syncer::KeyParamsForTesting;
 using syncer::KeystoreKeyParamsForTesting;
 using syncer::TrustedVaultKeyParamsForTesting;
 using testing::Eq;
+using testing::Optional;
 using testing::SizeIs;
 
 // Waits until `IsTrustedVaultPassphraseAllowed()` becomes true for `service`,
@@ -278,12 +279,14 @@ IN_PROC_BROWSER_TEST_P(
 
   switch (server_type()) {
     case IN_PROCESS_FAKE_SERVER:
-      // `FakeSecurityDomainsServer` has no pre-configured Gaia password key
-      // pair, whereas live Gaia/SDS accounts already have one. Seed a synthetic
-      // key pair so `DownloadGaiaPasswordPublicKey` succeeds and enables silent
-      // enrollment.
-      security_domains_server()->SetGaiaPasswordKeyPair(
-          trusted_vault::SecureBoxKeyPair::GenerateRandom());
+      // `FakeSecurityDomainsServer` has no pre-configured Gaia password public
+      // key, whereas live Gaia/SDS accounts already have one. Seed a synthetic
+      // public key so `DownloadGaiaPasswordPublicKey()` succeeds and enables
+      // silent enrollment.
+      security_domains_server()->SetGaiaPasswordPublicKey(
+          trusted_vault::SecureBoxKeyPair::GenerateRandom()
+              ->public_key()
+              .ExportToBytes());
       break;
     case EXTERNAL_LIVE_SERVER:
       break;
@@ -353,11 +356,13 @@ IN_PROC_BROWSER_TEST_P(
     ShouldRequireTrustedVaultKeysOnLateJoiningClientAfterEnrollment) {
   ASSERT_EQ(server_type(), IN_PROCESS_FAKE_SERVER);
 
-  // `FakeSecurityDomainsServer` has no pre-configured Gaia password key pair;
-  // seed a synthetic key pair so `DownloadGaiaPasswordPublicKey` succeeds and
-  // enables silent enrollment.
-  security_domains_server()->SetGaiaPasswordKeyPair(
-      trusted_vault::SecureBoxKeyPair::GenerateRandom());
+  // `FakeSecurityDomainsServer` has no pre-configured Gaia password public key;
+  // seed a synthetic key pair so `DownloadGaiaPasswordPublicKey()` succeeds and
+  // the test can unwrap the rotated key for Client 1.
+  std::unique_ptr<trusted_vault::SecureBoxKeyPair> gaia_password_key_pair =
+      trusted_vault::SecureBoxKeyPair::GenerateRandom();
+  security_domains_server()->SetGaiaPasswordPublicKey(
+      gaia_password_key_pair->public_key().ExportToBytes());
 
   ASSERT_TRUE(SetupClients());
 
@@ -393,11 +398,12 @@ IN_PROC_BROWSER_TEST_P(
           GetFakeServer(), syncer::PassphraseType::kTrustedVaultPassphrase)
           .Wait());
 
-  const std::vector<std::vector<uint8_t>> all_trusted_vault_keys =
-      security_domains_server()->GetAllTrustedVaultKeys(
-          trusted_vault::SecurityDomainId::kChromeSync);
-  ASSERT_THAT(all_trusted_vault_keys, SizeIs(2));
-  const std::vector<uint8_t>& rotated_key = all_trusted_vault_keys.back();
+  const std::optional<std::vector<std::vector<uint8_t>>>
+      all_trusted_vault_keys = security_domains_server()->UnwrapKeysForMember(
+          trusted_vault::SecurityDomainId::kChromeSync,
+          *gaia_password_key_pair);
+  ASSERT_THAT(all_trusted_vault_keys, Optional(SizeIs(2)));
+  const std::vector<uint8_t>& rotated_key = all_trusted_vault_keys->back();
   const int last_key_version = security_domains_server()->GetCurrentEpoch(
       trusted_vault::SecurityDomainId::kChromeSync);
   const KeyParamsForTesting rotated_key_params =
@@ -427,7 +433,7 @@ IN_PROC_BROWSER_TEST_P(
   // state, registers Client 1's physical device, activates `PASSWORDS`, and
   // resumes bidirectional password sync.
   GetSyncTrustedVaultClient(1)->StoreKeys(
-      GetSyncService(1)->GetAccountInfo().gaia, all_trusted_vault_keys,
+      GetSyncService(1)->GetAccountInfo().gaia, *all_trusted_vault_keys,
       last_key_version,
       /*trigger=*/std::nullopt);
   EXPECT_TRUE(TrustedVaultKeyRequiredStateChecker(GetSyncService(1),

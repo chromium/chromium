@@ -133,6 +133,7 @@ using testing::Eq;
 using testing::Field;
 using testing::Ne;
 using testing::NotNull;
+using testing::Optional;
 using testing::SizeIs;
 
 constexpr int kKeyPairVersion = 0;
@@ -1366,6 +1367,10 @@ class SingleClientNigoriWithWebApiTest : public SingleClientNigoriSyncTest {
   // Javascript API if the retrieval page is visited.
   const std::vector<uint8_t> kTestEncryptionKey = {1, 2, 3, 4};
   const int kTestEncryptionKeyVersion = 23;
+  // Mimics the typical enrolled key chain starting from the pre-enrollment
+  // constant key followed by `kTestEncryptionKey`.
+  const std::vector<std::vector<uint8_t>> kTestEncryptionKeys = {
+      trusted_vault::GetConstantTrustedVaultKey(), kTestEncryptionKey};
 
   // Arbitrary (but valid) public key of a recovery method that gets
   // automatically added if the Gaia recoverability page is visited.
@@ -1450,7 +1455,7 @@ IN_PROC_BROWSER_TEST_P(
     SingleClientNigoriWithWebApiTest,
     ShouldAddRecoveryMethodAfterAcceptingEncryptionKeysFromWeb) {
   // Setup SecurityDomainsServer to mimic that it has a single non-constant key.
-  GetSecurityDomainsServer()->ResetDataToState(
+  GetSecurityDomainsServer()->ResetDomainToState(
       trusted_vault::SecurityDomainId::kChromeSync, {kTestEncryptionKey},
       kTestEncryptionKeyVersion);
   // Mimic the account being already using a trusted vault passphrase.
@@ -1591,24 +1596,17 @@ IN_PROC_BROWSER_TEST_P(
     SingleClientNigoriWithWebApiAndDialogUIParamTest,
     ShouldImproveTrustedVaultRecoverabilityUponAshSystemNotification) {
   // Mimic the key being available upon startup but recoverability degraded.
-  const std::vector<uint8_t> trusted_vault_key =
-      GetSecurityDomainsServer()->RotateTrustedVaultKey(
-          trusted_vault::SecurityDomainId::kChromeSync,
-          /*last_trusted_vault_key=*/trusted_vault::
-              GetConstantTrustedVaultKey());
+  GetSecurityDomainsServer()->ResetDomainToState(
+      trusted_vault::SecurityDomainId::kChromeSync, kTestEncryptionKeys,
+      kTestEncryptionKeyVersion);
   RequirePublicKeyToAvoidRecoverabilityDegraded(kTestRecoveryMethodPublicKey);
   SetNigoriInFakeServer(BuildTrustedVaultNigoriSpecifics(
-                            /*trusted_vault_keys=*/{trusted_vault_key}),
+                            /*trusted_vault_keys=*/{kTestEncryptionKey}),
                         GetFakeServer());
   ASSERT_TRUE(SetupClients());
-  GetSyncTrustedVaultClient()->StoreKeys(
-      kDefaultGaiaId,
-      GetSecurityDomainsServer()->GetAllTrustedVaultKeys(
-          trusted_vault::SecurityDomainId::kChromeSync),
-      /*last_key_version=*/
-      GetSecurityDomainsServer()->GetCurrentEpoch(
-          trusted_vault::SecurityDomainId::kChromeSync),
-      /*trigger=*/std::nullopt);
+  GetSyncTrustedVaultClient()->StoreKeys(kDefaultGaiaId, kTestEncryptionKeys,
+                                         kTestEncryptionKeyVersion,
+                                         /*trigger=*/std::nullopt);
 
   // SyncErrorNotifier needs explicit instantiation in tests, because the test
   // profile at hands doesn't exercise ChromeBrowserMainExtraPartsAsh.
@@ -1987,25 +1985,18 @@ IN_PROC_BROWSER_TEST_P(SingleClientNigoriWithWebApiTest,
   const base::Time migration_time = base::Time::Now() - base::Days(4);
 
   // Mimic the key being available upon startup but recoverability degraded.
-  const std::vector<uint8_t> trusted_vault_key =
-      GetSecurityDomainsServer()->RotateTrustedVaultKey(
-          trusted_vault::SecurityDomainId::kChromeSync,
-          /*last_trusted_vault_key=*/trusted_vault::
-              GetConstantTrustedVaultKey());
+  GetSecurityDomainsServer()->ResetDomainToState(
+      trusted_vault::SecurityDomainId::kChromeSync, kTestEncryptionKeys,
+      kTestEncryptionKeyVersion);
   RequirePublicKeyToAvoidRecoverabilityDegraded(kTestRecoveryMethodPublicKey);
   SetNigoriInFakeServer(
       BuildTrustedVaultNigoriSpecifics(
-          /*trusted_vault_keys=*/{trusted_vault_key}, migration_time),
+          /*trusted_vault_keys=*/{kTestEncryptionKey}, migration_time),
       GetFakeServer());
   ASSERT_TRUE(SetupClients());
-  GetSyncTrustedVaultClient()->StoreKeys(
-      kDefaultGaiaId,
-      GetSecurityDomainsServer()->GetAllTrustedVaultKeys(
-          trusted_vault::SecurityDomainId::kChromeSync),
-      /*last_key_version=*/
-      GetSecurityDomainsServer()->GetCurrentEpoch(
-          trusted_vault::SecurityDomainId::kChromeSync),
-      /*trigger=*/std::nullopt);
+  GetSyncTrustedVaultClient()->StoreKeys(kDefaultGaiaId, kTestEncryptionKeys,
+                                         kTestEncryptionKeyVersion,
+                                         /*trigger=*/std::nullopt);
   ASSERT_TRUE(SetupSync());
 
   ASSERT_TRUE(GetSecurityDomainsServer()->IsRecoverabilityDegraded(
@@ -2085,26 +2076,19 @@ IN_PROC_BROWSER_TEST_P(
   const int kTestMethodTypeHint = 8;
 
   // Mimic the account being already using a trusted vault passphrase.
-  const std::vector<uint8_t> trusted_vault_key =
-      GetSecurityDomainsServer()->RotateTrustedVaultKey(
-          trusted_vault::SecurityDomainId::kChromeSync,
-          /*last_trusted_vault_key=*/trusted_vault::
-              GetConstantTrustedVaultKey());
+  GetSecurityDomainsServer()->ResetDomainToState(
+      trusted_vault::SecurityDomainId::kChromeSync, kTestEncryptionKeys,
+      kTestEncryptionKeyVersion);
   SetNigoriInFakeServer(BuildTrustedVaultNigoriSpecifics(
-                            /*trusted_vault_keys=*/{trusted_vault_key}),
+                            /*trusted_vault_keys=*/{kTestEncryptionKey}),
                         GetFakeServer());
   ASSERT_TRUE(SetupClients());
 
   // Mimic the key being available upon startup but recoverability degraded.
   RequirePublicKeyToAvoidRecoverabilityDegraded(kTestRecoveryMethodPublicKey);
-  GetSyncTrustedVaultClient()->StoreKeys(
-      kDefaultGaiaId,
-      GetSecurityDomainsServer()->GetAllTrustedVaultKeys(
-          trusted_vault::SecurityDomainId::kChromeSync),
-      /*last_key_version=*/
-      GetSecurityDomainsServer()->GetCurrentEpoch(
-          trusted_vault::SecurityDomainId::kChromeSync),
-      /*trigger=*/std::nullopt);
+  GetSyncTrustedVaultClient()->StoreKeys(kDefaultGaiaId, kTestEncryptionKeys,
+                                         kTestEncryptionKeyVersion,
+                                         /*trigger=*/std::nullopt);
 
   // Mimic a recovery method being added before or during sign-in, which should
   // be deferred until sign-in completes.
@@ -2135,26 +2119,19 @@ IN_PROC_BROWSER_TEST_P(
   const int kTestMethodTypeHint = 8;
 
   // Mimic the account being already using a trusted vault passphrase.
-  const std::vector<uint8_t> trusted_vault_key =
-      GetSecurityDomainsServer()->RotateTrustedVaultKey(
-          trusted_vault::SecurityDomainId::kChromeSync,
-          /*last_trusted_vault_key=*/trusted_vault::
-              GetConstantTrustedVaultKey());
+  GetSecurityDomainsServer()->ResetDomainToState(
+      trusted_vault::SecurityDomainId::kChromeSync, kTestEncryptionKeys,
+      kTestEncryptionKeyVersion);
   SetNigoriInFakeServer(BuildTrustedVaultNigoriSpecifics(
-                            /*trusted_vault_keys=*/{trusted_vault_key}),
+                            /*trusted_vault_keys=*/{kTestEncryptionKey}),
                         GetFakeServer());
   ASSERT_TRUE(SetupClients());
 
   // Mimic the key being available upon startup but recoverability degraded.
   RequirePublicKeyToAvoidRecoverabilityDegraded(kTestRecoveryMethodPublicKey);
-  GetSyncTrustedVaultClient()->StoreKeys(
-      kDefaultGaiaId,
-      GetSecurityDomainsServer()->GetAllTrustedVaultKeys(
-          trusted_vault::SecurityDomainId::kChromeSync),
-      /*last_key_version=*/
-      GetSecurityDomainsServer()->GetCurrentEpoch(
-          trusted_vault::SecurityDomainId::kChromeSync),
-      /*trigger=*/std::nullopt);
+  GetSyncTrustedVaultClient()->StoreKeys(kDefaultGaiaId, kTestEncryptionKeys,
+                                         kTestEncryptionKeyVersion,
+                                         /*trigger=*/std::nullopt);
   ASSERT_TRUE(GetSecurityDomainsServer()->IsRecoverabilityDegraded(
       trusted_vault::SecurityDomainId::kChromeSync));
 
@@ -2201,23 +2178,16 @@ IN_PROC_BROWSER_TEST_P(
     ShouldReportDegradedTrustedVaultRecoverabilityUponResolvedAuthError) {
   // Mimic the key being available upon startup and recoverability good (not
   // degraded).
-  const std::vector<uint8_t> trusted_vault_key =
-      GetSecurityDomainsServer()->RotateTrustedVaultKey(
-          trusted_vault::SecurityDomainId::kChromeSync,
-          /*last_trusted_vault_key=*/trusted_vault::
-              GetConstantTrustedVaultKey());
+  GetSecurityDomainsServer()->ResetDomainToState(
+      trusted_vault::SecurityDomainId::kChromeSync, kTestEncryptionKeys,
+      kTestEncryptionKeyVersion);
   SetNigoriInFakeServer(BuildTrustedVaultNigoriSpecifics(
-                            /*trusted_vault_keys=*/{trusted_vault_key}),
+                            /*trusted_vault_keys=*/{kTestEncryptionKey}),
                         GetFakeServer());
   ASSERT_TRUE(SetupClients());
-  GetSyncTrustedVaultClient()->StoreKeys(
-      kDefaultGaiaId,
-      GetSecurityDomainsServer()->GetAllTrustedVaultKeys(
-          trusted_vault::SecurityDomainId::kChromeSync),
-      /*last_key_version=*/
-      GetSecurityDomainsServer()->GetCurrentEpoch(
-          trusted_vault::SecurityDomainId::kChromeSync),
-      /*trigger=*/std::nullopt);
+  GetSyncTrustedVaultClient()->StoreKeys(kDefaultGaiaId, kTestEncryptionKeys,
+                                         kTestEncryptionKeyVersion,
+                                         /*trigger=*/std::nullopt);
   ASSERT_TRUE(SetupSync());
   ASSERT_FALSE(GetSecurityDomainsServer()->IsRecoverabilityDegraded(
       trusted_vault::SecurityDomainId::kChromeSync));
@@ -2273,8 +2243,8 @@ IN_PROC_BROWSER_TEST_P(
       trusted_vault::SecureBoxKeyPair::GenerateRandom();
   const std::vector<uint8_t> gaia_password_public_key =
       gaia_password_key_pair->public_key().ExportToBytes();
-  GetSecurityDomainsServer()->SetGaiaPasswordKeyPair(
-      std::move(gaia_password_key_pair));
+  GetSecurityDomainsServer()->SetGaiaPasswordPublicKey(
+      gaia_password_public_key);
 
   ASSERT_TRUE(SetupSync());
   ASSERT_TRUE(
@@ -2346,13 +2316,15 @@ IN_PROC_BROWSER_TEST_P(
                 trusted_vault::SecurityDomainId::kChromeSync));
   EXPECT_GT(specifics.trusted_vault_debug_info().migration_time(), 0);
 
-  const std::vector<std::vector<uint8_t>> all_trusted_vault_keys =
-      GetSecurityDomainsServer()->GetAllTrustedVaultKeys(
-          trusted_vault::SecurityDomainId::kChromeSync);
-  ASSERT_THAT(all_trusted_vault_keys,
-              ElementsAre(trusted_vault::GetConstantTrustedVaultKey(),
-                          Ne(trusted_vault::GetConstantTrustedVaultKey())));
-  const std::vector<uint8_t>& rotated_key = all_trusted_vault_keys.back();
+  const std::optional<std::vector<std::vector<uint8_t>>>
+      all_trusted_vault_keys = GetSecurityDomainsServer()->UnwrapKeysForMember(
+          trusted_vault::SecurityDomainId::kChromeSync,
+          *gaia_password_key_pair);
+  ASSERT_THAT(
+      all_trusted_vault_keys,
+      Optional(ElementsAre(trusted_vault::GetConstantTrustedVaultKey(),
+                           Ne(trusted_vault::GetConstantTrustedVaultKey()))));
+  const std::vector<uint8_t>& rotated_key = all_trusted_vault_keys->back();
 
   const std::vector<trusted_vault::FakeSecurityDomainsServer::Member> members =
       GetSecurityDomainsServer()->GetMembers(
@@ -2368,8 +2340,8 @@ IN_PROC_BROWSER_TEST_P(
           Field(&trusted_vault::FakeSecurityDomainsServer::Member::member_type,
                 trusted_vault_pb::SecurityDomainMember::
                     MEMBER_TYPE_PHYSICAL_DEVICE)));
-  EXPECT_TRUE(GetSecurityDomainsServer()->AllMembersHaveKey(
-      trusted_vault::SecurityDomainId::kChromeSync, rotated_key));
+  EXPECT_TRUE(GetSecurityDomainsServer()->VerifyCryptographicProofs(
+      trusted_vault::SecurityDomainId::kChromeSync, *all_trusted_vault_keys));
   EXPECT_FALSE(GetSecurityDomainsServer()->ReceivedInvalidRequest());
 
   // The pre-existing password on `FakeServer` must be re-encrypted with the
@@ -2701,24 +2673,17 @@ IN_PROC_BROWSER_TEST_P(
   base::HistogramTester histogram_tester;
 
   // Mimic the key being available upon startup but recoverability degraded.
-  const std::vector<uint8_t> trusted_vault_key =
-      GetSecurityDomainsServer()->RotateTrustedVaultKey(
-          trusted_vault::SecurityDomainId::kChromeSync,
-          /*last_trusted_vault_key=*/trusted_vault::
-              GetConstantTrustedVaultKey());
+  GetSecurityDomainsServer()->ResetDomainToState(
+      trusted_vault::SecurityDomainId::kChromeSync, kTestEncryptionKeys,
+      kTestEncryptionKeyVersion);
   RequirePublicKeyToAvoidRecoverabilityDegraded(kTestRecoveryMethodPublicKey);
   SetNigoriInFakeServer(BuildTrustedVaultNigoriSpecifics(
-                            /*trusted_vault_keys=*/{trusted_vault_key}),
+                            /*trusted_vault_keys=*/{kTestEncryptionKey}),
                         GetFakeServer());
   ASSERT_TRUE(SetupClients());
-  GetSyncTrustedVaultClient()->StoreKeys(
-      kDefaultGaiaId,
-      GetSecurityDomainsServer()->GetAllTrustedVaultKeys(
-          trusted_vault::SecurityDomainId::kChromeSync),
-      /*last_key_version=*/
-      GetSecurityDomainsServer()->GetCurrentEpoch(
-          trusted_vault::SecurityDomainId::kChromeSync),
-      /*trigger=*/std::nullopt);
+  GetSyncTrustedVaultClient()->StoreKeys(kDefaultGaiaId, kTestEncryptionKeys,
+                                         kTestEncryptionKeyVersion,
+                                         /*trigger=*/std::nullopt);
 
   ASSERT_TRUE(SignIn());
   ASSERT_FALSE(GetSyncService(0)->IsSyncFeatureEnabled());

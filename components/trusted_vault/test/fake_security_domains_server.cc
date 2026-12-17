@@ -18,6 +18,7 @@
 
 #include "base/base64url.h"
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/containers/map_util.h"
 #include "base/containers/span.h"
 #include "base/location.h"
@@ -39,6 +40,7 @@
 #include "net/http/http_status_code.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 
 namespace trusted_vault {
@@ -99,9 +101,10 @@ CreateHttpResponseForSuccessfulJoinSecurityDomainsRequest(
   return response;
 }
 
-// Returns whether `request` satisfies protocol expectations for
-// `security_domain`.
-bool ValidateJoinSecurityDomainsRequest(
+// Validates that `request` satisfies protocol expectations for
+// `security_domain`. Returns the member public key on success, or `nullptr` if
+// validation fails.
+std::unique_ptr<SecureBoxPublicKey> ValidateJoinSecurityDomainsRequest(
     SecurityDomainId security_domain,
     const trusted_vault_pb::JoinSecurityDomainsRequest& request) {
   const std::string expected_name = GetSecurityDomainPath(security_domain);
@@ -109,46 +112,48 @@ bool ValidateJoinSecurityDomainsRequest(
     DVLOG(1)
         << "JoinSecurityDomains request has unexpected security domain name: "
         << request.security_domain().name();
-    return false;
+    return nullptr;
   }
 
   const trusted_vault_pb::SecurityDomainMember& member =
       request.security_domain_member();
   if (member.public_key().empty()) {
     DVLOG(1) << "JoinSecurityDomains request has empty member public key";
-    return false;
+    return nullptr;
   }
 
   if (member.name() != MakeMemberName(member.public_key())) {
     DVLOG(1) << "JoinSecurityDomains request has inconsistent member name ("
              << member.name() << ") and public key (" << member.public_key()
              << ")";
-    return false;
+    return nullptr;
   }
 
-  if (!SecureBoxPublicKey::CreateByImport(
-          ProtoStringToBytes(member.public_key()))) {
+  std::unique_ptr<SecureBoxPublicKey> member_public_key =
+      SecureBoxPublicKey::CreateByImport(
+          ProtoStringToBytes(member.public_key()));
+  if (!member_public_key) {
     DVLOG(1) << "JoinSecurityDomains request has invalid public key: "
              << member.public_key();
-    return false;
+    return nullptr;
   }
 
   if (request.shared_member_key().empty()) {
     DVLOG(1) << "JoinSecurityDomains request has no shared keys";
-    return false;
+    return nullptr;
   }
   for (const trusted_vault_pb::SharedMemberKey& shared_key :
        request.shared_member_key()) {
     if (shared_key.wrapped_key().empty()) {
       DVLOG(1) << "JoinSecurityDomains request has shared key with empty "
                   "wrapped key";
-      return false;
+      return nullptr;
     }
 
     if (shared_key.member_proof().empty()) {
       DVLOG(1) << "JoinSecurityDomains request has shared key with empty "
                   "member proof";
-      return false;
+      return nullptr;
     }
   }
 
@@ -157,35 +162,115 @@ bool ValidateJoinSecurityDomainsRequest(
       request.member_type_hint() != 0 &&
       static_cast<int>(member.member_type()) != request.member_type_hint()) {
     DVLOG(1) << "JoinSecurityDomains request has inconsistent member type hint";
-    return false;
+    return nullptr;
   }
 
-  return true;
+  return member_public_key;
 }
 
-// Verifies that shared keys passed as part of `request` match
-// `trusted_vault_keys`.
-bool VerifySharedKeys(
+// Validates that `request` contains `key_count` shared member keys with
+// consecutive epochs starting at `first_epoch`.
+bool HasConsecutiveEpochs(
     const trusted_vault_pb::JoinSecurityDomainsRequest& request,
-    const std::vector<std::vector<uint8_t>>& trusted_vault_keys) {
-  if (request.shared_member_key_size() !=
-      static_cast<int>(trusted_vault_keys.size())) {
+    int first_epoch,
+    size_t key_count) {
+  if (static_cast<size_t>(request.shared_member_key_size()) != key_count) {
     return false;
   }
-
-  std::unique_ptr<SecureBoxPublicKey> member_public_key =
-      SecureBoxPublicKey::CreateByImport(
-          ProtoStringToBytes(request.security_domain_member().public_key()));
-  CHECK(member_public_key);
-  for (size_t i = 0; i < trusted_vault_keys.size(); ++i) {
-    if (!VerifyMemberProof(
-            *member_public_key, trusted_vault_keys[i],
-            ProtoStringToBytes(request.shared_member_key(i).member_proof()))) {
+  int expected_epoch = first_epoch;
+  for (const trusted_vault_pb::SharedMemberKey& shared_key :
+       request.shared_member_key()) {
+    if (shared_key.epoch() != expected_epoch++) {
       return false;
     }
   }
-
   return true;
+}
+
+std::string_view DomainStatusToString(
+    FakeSecurityDomainsServer::DomainStatus status) {
+  switch (status) {
+    case FakeSecurityDomainsServer::DomainStatus::kEmpty:
+      return "kEmpty";
+    case FakeSecurityDomainsServer::DomainStatus::kPreEnrolled:
+      return "kPreEnrolled";
+    case FakeSecurityDomainsServer::DomainStatus::kEnrolled:
+      return "kEnrolled";
+  }
+}
+
+testing::AssertionResult VerifyRotationProofs(
+    base::span<const trusted_vault_pb::RotationProof> rotation_proofs,
+    base::span<const std::vector<uint8_t>> trusted_vault_keys,
+    int first_epoch) {
+  const size_t expected_rotation_proof_count = trusted_vault_keys.size() - 1;
+  if (rotation_proofs.size() != expected_rotation_proof_count) {
+    return testing::AssertionFailure()
+           << "Domain rotation proof count (" << rotation_proofs.size()
+           << ") does not match expected (" << expected_rotation_proof_count
+           << ").";
+  }
+  int expected_epoch = first_epoch + 1;
+  for (size_t i = 1; i < trusted_vault_keys.size(); ++i, ++expected_epoch) {
+    const trusted_vault_pb::RotationProof& rotation_proof =
+        rotation_proofs[i - 1];
+    if (rotation_proof.new_epoch() != expected_epoch) {
+      return testing::AssertionFailure()
+             << "Rotation proof at index " << (i - 1) << " has new_epoch "
+             << rotation_proof.new_epoch() << ", expected " << expected_epoch
+             << ".";
+    }
+    if (!VerifyRotationProof(
+            /*trusted_vault_key=*/trusted_vault_keys[i],
+            /*prev_trusted_vault_key=*/trusted_vault_keys[i - 1],
+            ProtoStringToBytes(rotation_proof.rotation_proof()))) {
+      return testing::AssertionFailure()
+             << "Invalid rotation proof for epoch " << expected_epoch << ".";
+    }
+  }
+  return testing::AssertionSuccess();
+}
+
+testing::AssertionResult VerifyMemberProofs(
+    const std::map<std::string, std::vector<trusted_vault_pb::SharedMemberKey>>&
+        public_key_to_shared_keys,
+    base::span<const std::vector<uint8_t>> trusted_vault_keys,
+    int first_epoch) {
+  for (const auto& [public_key, shared_keys] : public_key_to_shared_keys) {
+    std::unique_ptr<SecureBoxPublicKey> member_public_key =
+        SecureBoxPublicKey::CreateByImport(ProtoStringToBytes(public_key));
+    CHECK(member_public_key);
+    if (shared_keys.size() != trusted_vault_keys.size()) {
+      return testing::AssertionFailure()
+             << "Member " << MakeMemberName(public_key) << " shared key count ("
+             << shared_keys.size() << ") does not match expected ("
+             << trusted_vault_keys.size() << ").";
+    }
+    int expected_epoch = first_epoch;
+    for (size_t i = 0; i < trusted_vault_keys.size(); ++i, ++expected_epoch) {
+      if (shared_keys[i].epoch() != expected_epoch) {
+        return testing::AssertionFailure()
+               << "Member " << MakeMemberName(public_key)
+               << " shared key at index " << i << " has epoch "
+               << shared_keys[i].epoch() << ", expected " << expected_epoch
+               << ".";
+      }
+      if (shared_keys[i].wrapped_key().empty()) {
+        return testing::AssertionFailure()
+               << "Member " << MakeMemberName(public_key)
+               << " shared key at epoch " << expected_epoch
+               << " has empty wrapped_key.";
+      }
+      if (!VerifyMemberProof(
+              *member_public_key, trusted_vault_keys[i],
+              ProtoStringToBytes(shared_keys[i].member_proof()))) {
+        return testing::AssertionFailure()
+               << "Invalid member proof for " << MakeMemberName(public_key)
+               << " at epoch " << expected_epoch << ".";
+      }
+    }
+  }
+  return testing::AssertionSuccess();
 }
 
 std::string GetPublicKeyFromMemberName(std::string_view member_name) {
@@ -213,48 +298,6 @@ std::string GetPublicKeyFromGetSecurityDomainMemberRequestURL(
   const std::string_view member_name =
       std::string_view(request_url.spec()).substr(start_pos, length);
   return GetPublicKeyFromMemberName(member_name);
-}
-
-// Unwraps the newly rotated shared key using `key_pair` and verifies both the
-// rotation proof against `previous_trusted_vault_key` and all member proofs.
-// Although the production server cannot unwrap keys, doing so when a key pair
-// is configured allows `FakeSecurityDomainsServer` to keep
-// `DomainState::trusted_vault_keys` populated for test inspection (e.g.
-// `AllMembersHaveKey()`) and subsequent member joins.
-std::optional<std::vector<uint8_t>> UnwrapAndVerifyRotatedKey(
-    const SecureBoxKeyPair& key_pair,
-    const std::vector<uint8_t>& previous_trusted_vault_key,
-    const std::string& rotation_proof,
-    const std::map<std::string,
-                   const trusted_vault_pb::RotatedSharedMemberKey*>&
-        rotated_keys_by_public_key) {
-  std::string unwrap_public_key;
-  AssignBytesToProtoString(key_pair.public_key().ExportToBytes(),
-                           &unwrap_public_key);
-  const trusted_vault_pb::RotatedSharedMemberKey* unwrap_member_key =
-      base::FindPtrOrNull(rotated_keys_by_public_key, unwrap_public_key);
-  if (!unwrap_member_key) {
-    return std::nullopt;
-  }
-  std::optional<std::vector<uint8_t>> new_trusted_vault_key =
-      DecryptTrustedVaultWrappedKey(
-          key_pair.private_key(),
-          ProtoStringToBytes(unwrap_member_key->wrapped_key()));
-  if (!new_trusted_vault_key.has_value() ||
-      !VerifyRotationProof(*new_trusted_vault_key, previous_trusted_vault_key,
-                           ProtoStringToBytes(rotation_proof))) {
-    return std::nullopt;
-  }
-  for (const auto& [public_key, rotated_key] : rotated_keys_by_public_key) {
-    std::unique_ptr<SecureBoxPublicKey> member_public_key =
-        SecureBoxPublicKey::CreateByImport(ProtoStringToBytes(public_key));
-    if (!member_public_key ||
-        !VerifyMemberProof(*member_public_key, *new_trusted_vault_key,
-                           ProtoStringToBytes(rotated_key->member_proof()))) {
-      return std::nullopt;
-    }
-  }
-  return new_trusted_vault_key;
 }
 
 struct ListMembersFilters {
@@ -298,6 +341,15 @@ FakeSecurityDomainsServer::DomainState::operator=(DomainState&& other) =
 
 FakeSecurityDomainsServer::DomainState::~DomainState() = default;
 
+size_t FakeSecurityDomainsServer::DomainState::KeyCount() const {
+  return status == DomainStatus::kEmpty ? 0u : rotation_proofs.size() + 1;
+}
+
+int FakeSecurityDomainsServer::DomainState::FirstEpoch() const {
+  CHECK_NE(status, DomainStatus::kEmpty);
+  return current_epoch - static_cast<int>(rotation_proofs.size());
+}
+
 FakeSecurityDomainsServer::State::State() = default;
 
 FakeSecurityDomainsServer::State::State(State&& other) noexcept = default;
@@ -314,10 +366,7 @@ GURL FakeSecurityDomainsServer::GetServerURL(GURL base_url) {
 FakeSecurityDomainsServer::FakeSecurityDomainsServer(GURL base_url)
     : server_url_(GetServerURL(base_url)),
       observers_(
-          base::MakeRefCounted<base::ObserverListThreadSafe<Observer>>()) {
-  state_.domain_states[SecurityDomainId::kChromeSync]
-      .trusted_vault_keys.push_back(GetConstantTrustedVaultKey());
-}
+          base::MakeRefCounted<base::ObserverListThreadSafe<Observer>>()) {}
 
 FakeSecurityDomainsServer::~FakeSecurityDomainsServer() = default;
 
@@ -352,20 +401,34 @@ std::vector<uint8_t> FakeSecurityDomainsServer::RotateTrustedVaultKey(
     SecurityDomainId security_domain,
     const std::vector<uint8_t>& last_trusted_vault_key) {
   base::AutoLock autolock(lock_);
-  DomainState& domain_state = state_.domain_states[security_domain];
+  DomainState* domain_state =
+      base::FindOrNull(state_.domain_states, security_domain);
+  if (!domain_state || domain_state->status == DomainStatus::kEmpty) {
+    return {};
+  }
+
   std::vector<uint8_t> new_trusted_vault_key(kSharedKeyLength);
   base::RandBytes(new_trusted_vault_key);
 
-  domain_state.current_epoch++;
-  domain_state.trusted_vault_keys.push_back(new_trusted_vault_key);
-  domain_state.status = DomainStatus::kEnrolled;
-  for (auto& [member, shared_key] : domain_state.public_key_to_shared_keys) {
+  domain_state->current_epoch++;
+  domain_state->status = DomainStatus::kEnrolled;
+
+  trusted_vault_pb::RotationProof rotation_proof;
+  rotation_proof.set_new_epoch(domain_state->current_epoch);
+  AssignBytesToProtoString(
+      ComputeRotationProof(
+          /*trusted_vault_key=*/new_trusted_vault_key,
+          /*prev_trusted_vault_key=*/last_trusted_vault_key),
+      rotation_proof.mutable_rotation_proof());
+  domain_state->rotation_proofs.push_back(std::move(rotation_proof));
+
+  for (auto& [member, shared_key] : domain_state->public_key_to_shared_keys) {
     std::unique_ptr<SecureBoxPublicKey> member_public_key =
         SecureBoxPublicKey::CreateByImport(ProtoStringToBytes(member));
     CHECK(member_public_key);
 
     trusted_vault_pb::SharedMemberKey new_shared_key;
-    new_shared_key.set_epoch(domain_state.current_epoch);
+    new_shared_key.set_epoch(domain_state->current_epoch);
     AssignBytesToProtoString(ComputeTrustedVaultWrappedKey(
                                  *member_public_key, new_trusted_vault_key),
                              new_shared_key.mutable_wrapped_key());
@@ -373,16 +436,6 @@ std::vector<uint8_t> FakeSecurityDomainsServer::RotateTrustedVaultKey(
         ComputeMemberProof(*member_public_key, new_trusted_vault_key),
         new_shared_key.mutable_member_proof());
     shared_key.push_back(std::move(new_shared_key));
-
-    trusted_vault_pb::RotationProof rotation_proof;
-    rotation_proof.set_new_epoch(domain_state.current_epoch);
-    AssignBytesToProtoString(
-        ComputeRotationProof(
-            /*trusted_vault_key=*/new_trusted_vault_key,
-            /*prev_trusted_vault_key=*/last_trusted_vault_key),
-        rotation_proof.mutable_rotation_proof());
-    domain_state.public_key_to_rotation_proofs[member].push_back(
-        std::move(rotation_proof));
   }
 
   return new_trusted_vault_key;
@@ -391,22 +444,33 @@ std::vector<uint8_t> FakeSecurityDomainsServer::RotateTrustedVaultKey(
 void FakeSecurityDomainsServer::ResetData() {
   base::AutoLock autolock(lock_);
   state_ = State();
-  state_.domain_states[SecurityDomainId::kChromeSync]
-      .trusted_vault_keys.push_back(GetConstantTrustedVaultKey());
 }
 
-void FakeSecurityDomainsServer::ResetDataToState(
+void FakeSecurityDomainsServer::ResetDomainToState(
     SecurityDomainId security_domain,
     const std::vector<std::vector<uint8_t>>& keys,
     int last_key_version) {
   CHECK(!keys.empty());
-  CHECK(keys.size() > 1 || keys.front() != GetConstantTrustedVaultKey());
+  CHECK_GE(last_key_version, static_cast<int>(keys.size()));
   base::AutoLock autolock(lock_);
   DomainState& domain_state = state_.domain_states[security_domain];
   domain_state = DomainState();
-  domain_state.trusted_vault_keys = keys;
-  domain_state.status = DomainStatus::kEnrolled;
+  domain_state.status =
+      (keys.size() == 1 && keys.front() == GetConstantTrustedVaultKey())
+          ? DomainStatus::kPreEnrolled
+          : DomainStatus::kEnrolled;
   domain_state.current_epoch = last_key_version;
+
+  int epoch = last_key_version - static_cast<int>(keys.size()) + 2;
+  for (size_t i = 1; i < keys.size(); ++i, ++epoch) {
+    trusted_vault_pb::RotationProof rotation_proof;
+    rotation_proof.set_new_epoch(epoch);
+    AssignBytesToProtoString(
+        ComputeRotationProof(/*trusted_vault_key=*/keys[i],
+                             /*prev_trusted_vault_key=*/keys[i - 1]),
+        rotation_proof.mutable_rotation_proof());
+    domain_state.rotation_proofs.push_back(std::move(rotation_proof));
+  }
 
   // Prune any members that no longer belong to any security domain.
   std::set<std::string_view> active_public_keys;
@@ -430,10 +494,10 @@ void FakeSecurityDomainsServer::SetIsRecoverabilityDegradedCallback(
       std::move(callback);
 }
 
-void FakeSecurityDomainsServer::SetGaiaPasswordKeyPair(
-    std::unique_ptr<SecureBoxKeyPair> gaia_password_key_pair) {
+void FakeSecurityDomainsServer::SetGaiaPasswordPublicKey(
+    std::vector<uint8_t> gaia_password_public_key) {
   base::AutoLock autolock(lock_);
-  state_.gaia_password_key_pair = std::move(gaia_password_key_pair);
+  state_.gaia_password_public_key = std::move(gaia_password_public_key);
 }
 
 size_t FakeSecurityDomainsServer::GetMemberCount(
@@ -448,16 +512,6 @@ std::vector<FakeSecurityDomainsServer::Member>
 FakeSecurityDomainsServer::GetMembers(SecurityDomainId security_domain) const {
   base::AutoLock autolock(lock_);
   return GetMembersLocked(security_domain);
-}
-
-std::vector<std::vector<uint8_t>>
-FakeSecurityDomainsServer::GetAllTrustedVaultKeys(
-    SecurityDomainId security_domain) const {
-  base::AutoLock autolock(lock_);
-  const DomainState* domain_state =
-      base::FindOrNull(state_.domain_states, security_domain);
-  return domain_state ? domain_state->trusted_vault_keys
-                      : std::vector<std::vector<uint8_t>>();
 }
 
 bool FakeSecurityDomainsServer::AllMembersHaveKey(
@@ -491,6 +545,93 @@ bool FakeSecurityDomainsServer::AllMembersHaveKey(
     }
   }
   return true;
+}
+
+testing::AssertionResult FakeSecurityDomainsServer::VerifyCryptographicProofs(
+    SecurityDomainId security_domain,
+    const std::vector<std::vector<uint8_t>>& trusted_vault_keys) const {
+  if (trusted_vault_keys.empty()) {
+    return testing::AssertionFailure()
+           << "Expected at least one trusted vault key.";
+  }
+
+  base::AutoLock autolock(lock_);
+  const DomainState* domain_state =
+      base::FindOrNull(state_.domain_states, security_domain);
+  if (!domain_state || domain_state->status == DomainStatus::kEmpty) {
+    return testing::AssertionFailure() << "Security domain is empty.";
+  }
+
+  if (domain_state->KeyCount() != trusted_vault_keys.size()) {
+    return testing::AssertionFailure()
+           << "Domain key count (" << domain_state->KeyCount()
+           << ") does not match expected key count ("
+           << trusted_vault_keys.size() << ").";
+  }
+
+  const DomainStatus expected_status =
+      (trusted_vault_keys.size() == 1 &&
+       trusted_vault_keys.front() == GetConstantTrustedVaultKey())
+          ? DomainStatus::kPreEnrolled
+          : DomainStatus::kEnrolled;
+  if (domain_state->status != expected_status) {
+    return testing::AssertionFailure()
+           << "Domain status (" << DomainStatusToString(domain_state->status)
+           << ") does not match expected status ("
+           << DomainStatusToString(expected_status) << ") for provided keys.";
+  }
+
+  const int first_epoch = domain_state->FirstEpoch();
+  if (const testing::AssertionResult rotation_result = VerifyRotationProofs(
+          domain_state->rotation_proofs, trusted_vault_keys, first_epoch);
+      !rotation_result) {
+    return rotation_result;
+  }
+
+  return VerifyMemberProofs(domain_state->public_key_to_shared_keys,
+                            trusted_vault_keys, first_epoch);
+}
+
+std::optional<std::vector<std::vector<uint8_t>>>
+FakeSecurityDomainsServer::UnwrapKeysForMember(
+    SecurityDomainId security_domain,
+    const SecureBoxKeyPair& member_key_pair) const {
+  base::AutoLock autolock(lock_);
+  const DomainState* domain_state =
+      base::FindOrNull(state_.domain_states, security_domain);
+  if (!domain_state) {
+    return std::nullopt;
+  }
+
+  std::string member_public_key;
+  AssignBytesToProtoString(member_key_pair.public_key().ExportToBytes(),
+                           &member_public_key);
+  const std::vector<trusted_vault_pb::SharedMemberKey>* shared_keys =
+      base::FindOrNull(domain_state->public_key_to_shared_keys,
+                       member_public_key);
+  if (!shared_keys || shared_keys->empty()) {
+    return std::nullopt;
+  }
+
+  std::map<int, std::vector<uint8_t>> epoch_to_key;
+  for (const trusted_vault_pb::SharedMemberKey& shared_key : *shared_keys) {
+    std::optional<std::vector<uint8_t>> decrypted_key =
+        DecryptTrustedVaultWrappedKey(
+            member_key_pair.private_key(),
+            ProtoStringToBytes(shared_key.wrapped_key()));
+    if (!decrypted_key.has_value() ||
+        !epoch_to_key.emplace(shared_key.epoch(), std::move(*decrypted_key))
+             .second) {
+      return std::nullopt;
+    }
+  }
+
+  std::vector<std::vector<uint8_t>> unwrapped_keys;
+  unwrapped_keys.reserve(epoch_to_key.size());
+  for (std::vector<uint8_t>& key : std::views::values(epoch_to_key)) {
+    unwrapped_keys.push_back(std::move(key));
+  }
+  return unwrapped_keys;
 }
 
 int FakeSecurityDomainsServer::GetCurrentEpoch(
@@ -599,8 +740,9 @@ FakeSecurityDomainsServer::HandleJoinSecurityDomainsRequest(
     return CreateErrorResponse(net::HTTP_INTERNAL_SERVER_ERROR);
   }
 
-  if (!ValidateJoinSecurityDomainsRequest(security_domain,
-                                          deserialized_content)) {
+  std::unique_ptr<SecureBoxPublicKey> member_public_key =
+      ValidateJoinSecurityDomainsRequest(security_domain, deserialized_content);
+  if (!member_public_key) {
     state_.received_invalid_request = true;
     return CreateErrorResponse(net::HTTP_INTERNAL_SERVER_ERROR);
   }
@@ -623,41 +765,60 @@ FakeSecurityDomainsServer::HandleJoinSecurityDomainsRequest(
     state_.received_invalid_request = true;
     return CreateErrorResponse(net::HTTP_INTERNAL_SERVER_ERROR);
   }
-  if (!domain_state) {
-    return CreateErrorResponse(net::HTTP_BAD_REQUEST);
-  }
 
+  const DomainStatus current_status =
+      domain_state ? domain_state->status : DomainStatus::kEmpty;
   const int last_shared_key_epoch =
       deserialized_content.shared_member_key().rbegin()->epoch();
-  if (last_shared_key_epoch == 0 &&
-      domain_state->status == DomainStatus::kEnrolled) {
-    // Request without epoch/epoch set to zero is allowed iff constant key is
-    // the only key.
-    return CreateErrorResponse(net::HTTP_BAD_REQUEST);
-  }
-  if (last_shared_key_epoch != 0 &&
-      domain_state->current_epoch != last_shared_key_epoch) {
-    // Wrong epoch.
-    return CreateErrorResponse(net::HTTP_BAD_REQUEST);
-  }
 
-  if (!VerifySharedKeys(deserialized_content,
-                        domain_state->trusted_vault_keys)) {
-    return CreateErrorResponse(net::HTTP_BAD_REQUEST);
+  switch (current_status) {
+    case DomainStatus::kEmpty:
+      // Creating a new security domain requires a single key with unknown epoch
+      // (0); the server assigns the initial epoch.
+      if (last_shared_key_epoch != kUnknownConstantKeyVersion ||
+          deserialized_content.shared_member_key_size() != 1) {
+        return CreateErrorResponse(net::HTTP_BAD_REQUEST);
+      }
+      if (!domain_state) {
+        domain_state = &state_.domain_states[security_domain];
+      }
+      CHECK(domain_state->public_key_to_shared_keys.empty());
+      // Simulate generation of a random epoch when the security domain is
+      // created.
+      domain_state->current_epoch = kInitialEpoch;
+      domain_state->status =
+          VerifyMemberProof(
+              *member_public_key, GetConstantTrustedVaultKey(),
+              ProtoStringToBytes(
+                  deserialized_content.shared_member_key(0).member_proof()))
+              ? DomainStatus::kPreEnrolled
+              : DomainStatus::kEnrolled;
+      break;
+    case DomainStatus::kPreEnrolled:
+      if ((last_shared_key_epoch != kUnknownConstantKeyVersion &&
+           last_shared_key_epoch != domain_state->current_epoch) ||
+          deserialized_content.shared_member_key_size() != 1 ||
+          !VerifyMemberProof(
+              *member_public_key, GetConstantTrustedVaultKey(),
+              ProtoStringToBytes(
+                  deserialized_content.shared_member_key(0).member_proof()))) {
+        return CreateErrorResponse(net::HTTP_BAD_REQUEST);
+      }
+      break;
+    case DomainStatus::kEnrolled:
+      if (!HasConsecutiveEpochs(deserialized_content,
+                                domain_state->FirstEpoch(),
+                                domain_state->KeyCount())) {
+        return CreateErrorResponse(net::HTTP_BAD_REQUEST);
+      }
+      break;
   }
 
   std::vector<trusted_vault_pb::SharedMemberKey> shared_keys(
       std::from_range, deserialized_content.shared_member_key());
 
-  if (domain_state->current_epoch == kUnknownConstantKeyVersion) {
-    // Simulate generation of random epoch when security domain just created.
-    CHECK(domain_state->public_key_to_shared_keys.empty());
-    domain_state->current_epoch = kInitialEpoch;
-    domain_state->status = DomainStatus::kPreEnrolled;
-  }
-
-  // Make sure that the shared key epoch is correct, even if a client sent an
-  // unknown constant key version when pre-enrolling with the constant key.
+  // Make sure that the shared key epoch is populated with the server-assigned
+  // epoch when a client joined with `kUnknownConstantKeyVersion`.
   for (trusted_vault_pb::SharedMemberKey& shared_key : shared_keys) {
     if (shared_key.epoch() == kUnknownConstantKeyVersion) {
       shared_key.set_epoch(domain_state->current_epoch);
@@ -745,13 +906,9 @@ FakeSecurityDomainsServer::HandleGetSecurityDomainMemberRequest(
         membership = member.add_memberships();
     AddMembershipKeys(GetSecurityDomainPath(security_domain), *shared_keys,
                       membership);
-    if (const std::vector<trusted_vault_pb::RotationProof>* rotation_proofs =
-            base::FindOrNull(domain_state.public_key_to_rotation_proofs,
-                             member_public_key)) {
-      for (const trusted_vault_pb::RotationProof& rotation_proof :
-           *rotation_proofs) {
-        *membership->add_rotation_proofs() = rotation_proof;
-      }
+    for (const trusted_vault_pb::RotationProof& rotation_proof :
+         domain_state.rotation_proofs) {
+      *membership->add_rotation_proofs() = rotation_proof;
     }
   }
   if (member.memberships().empty()) {
@@ -794,9 +951,9 @@ FakeSecurityDomainsServer::HandleDownloadGaiaPasswordPublicKeyRequest(
   }
 
   trusted_vault_pb::GetCurrentGaiaPasswordEncryptionKeyDataResponse response_pb;
-  if (state_.gaia_password_key_pair) {
+  if (!state_.gaia_password_public_key.empty()) {
     AssignBytesToProtoString(
-        state_.gaia_password_key_pair->public_key().ExportToBytes(),
+        state_.gaia_password_public_key,
         response_pb.mutable_current_gaia_password_encryption_key_data()
             ->mutable_public_key());
   }
@@ -867,40 +1024,14 @@ FakeSecurityDomainsServer::HandleRotateSharedKeyRequest(
     }
   }
 
-  // When a Gaia password key pair is configured and included in the rotation,
-  // unwrap the newly rotated key so `domain_state->trusted_vault_keys` stays
-  // populated for test inspection (e.g. `AllMembersHaveKey()`) and subsequent
-  // `JoinSecurityDomains` requests. A rotation may also happen before the Gaia
-  // password member has joined, in which case unwrapping is skipped.
-  if (state_.gaia_password_key_pair) {
-    std::string gaia_public_key;
-    AssignBytesToProtoString(
-        state_.gaia_password_key_pair->public_key().ExportToBytes(),
-        &gaia_public_key);
-    if (rotated_keys_by_public_key.contains(gaia_public_key)) {
-      // Verifying the rotation proof requires knowing the previous key.
-      if (domain_state->trusted_vault_keys.empty()) {
-        state_.received_invalid_request = true;
-        return CreateErrorResponse(net::HTTP_INTERNAL_SERVER_ERROR);
-      }
-      std::optional<std::vector<uint8_t>> new_trusted_vault_key =
-          UnwrapAndVerifyRotatedKey(*state_.gaia_password_key_pair,
-                                    domain_state->trusted_vault_keys.back(),
-                                    request_pb.rotation_proof(),
-                                    rotated_keys_by_public_key);
-      // Unwrapping or cryptographic proof verification (rotation proof or
-      // member proofs) failed, indicating a malformed client rotation request.
-      if (!new_trusted_vault_key.has_value()) {
-        state_.received_invalid_request = true;
-        return CreateErrorResponse(net::HTTP_INTERNAL_SERVER_ERROR);
-      }
-      domain_state->trusted_vault_keys.push_back(
-          std::move(*new_trusted_vault_key));
-    }
-  }
-
   ++domain_state->current_epoch;
   domain_state->status = DomainStatus::kEnrolled;
+
+  trusted_vault_pb::RotationProof rotation_proof;
+  rotation_proof.set_new_epoch(domain_state->current_epoch);
+  rotation_proof.set_rotation_proof(request_pb.rotation_proof());
+  domain_state->rotation_proofs.push_back(std::move(rotation_proof));
+
   for (const auto& [public_key, rotated_key] : rotated_keys_by_public_key) {
     trusted_vault_pb::SharedMemberKey new_shared_key;
     new_shared_key.set_epoch(domain_state->current_epoch);
@@ -908,12 +1039,6 @@ FakeSecurityDomainsServer::HandleRotateSharedKeyRequest(
     new_shared_key.set_member_proof(rotated_key->member_proof());
     domain_state->public_key_to_shared_keys[public_key].push_back(
         std::move(new_shared_key));
-
-    trusted_vault_pb::RotationProof rotation_proof;
-    rotation_proof.set_new_epoch(domain_state->current_epoch);
-    rotation_proof.set_rotation_proof(request_pb.rotation_proof());
-    domain_state->public_key_to_rotation_proofs[public_key].push_back(
-        std::move(rotation_proof));
   }
 
   trusted_vault_pb::RotateSharedKeyResponse response_pb;

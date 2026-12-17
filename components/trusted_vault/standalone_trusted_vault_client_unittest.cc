@@ -64,6 +64,7 @@ using testing::Eq;
 using testing::Field;
 using testing::IsEmpty;
 using testing::Not;
+using testing::Optional;
 using testing::UnorderedElementsAreArray;
 
 constexpr char kTestEmail[] = "test@gmail.com";
@@ -275,22 +276,19 @@ TEST_F(StandaloneTrustedVaultClientTest, ShouldPreEnrollOnStartup) {
       fake_security_domains_server_->GetMembers(SecurityDomainId::kChromeSync),
       ElementsAre(MemberType(trusted_vault_pb::SecurityDomainMember::
                                  MEMBER_TYPE_PHYSICAL_DEVICE)));
-  EXPECT_TRUE(fake_security_domains_server_->AllMembersHaveKey(
-      SecurityDomainId::kChromeSync, GetConstantTrustedVaultKey()));
 
   EXPECT_THAT(FetchKeys(client.get(), account_info), IsEmpty());
   EXPECT_GT(fake_security_domains_server_->GetCurrentEpoch(
                 SecurityDomainId::kChromeSync),
             0);
-  EXPECT_THAT(fake_security_domains_server_->GetAllTrustedVaultKeys(
-                  SecurityDomainId::kChromeSync),
-              ElementsAre(GetConstantTrustedVaultKey()));
+  EXPECT_TRUE(fake_security_domains_server_->VerifyCryptographicProofs(
+      SecurityDomainId::kChromeSync, {GetConstantTrustedVaultKey()}));
 }
 
 TEST_F(StandaloneTrustedVaultClientTest,
        ShouldFallbackToKeyRetrievalWhenPreEnrollmentRejected) {
   const TrustedVaultKeyAndVersion kServerKey({1, 2, 3, 4}, /*version=*/10);
-  fake_security_domains_server_->ResetDataToState(
+  fake_security_domains_server_->ResetDomainToState(
       SecurityDomainId::kChromeSync, {kServerKey.key}, kServerKey.version);
 
   std::unique_ptr<StandaloneTrustedVaultClient> client = CreateClient();
@@ -315,8 +313,8 @@ TEST_F(StandaloneTrustedVaultClientTest,
   EXPECT_THAT(
       fake_security_domains_server_->GetMembers(SecurityDomainId::kChromeSync),
       UnorderedElementsAreArray(DefaultLocalRecoveryFactorMatchers()));
-  EXPECT_TRUE(fake_security_domains_server_->AllMembersHaveKey(
-      SecurityDomainId::kChromeSync, kServerKey.key));
+  EXPECT_TRUE(fake_security_domains_server_->VerifyCryptographicProofs(
+      SecurityDomainId::kChromeSync, {kServerKey.key}));
 
   EXPECT_THAT(FetchKeys(client.get(), account_info), ElementsAre(kServerKey));
 }
@@ -330,8 +328,8 @@ TEST_F(StandaloneTrustedVaultClientTest,
       fake_security_domains_server_->GetMembers(SecurityDomainId::kChromeSync),
       ElementsAre(MemberType(trusted_vault_pb::SecurityDomainMember::
                                  MEMBER_TYPE_PHYSICAL_DEVICE)));
-  EXPECT_TRUE(fake_security_domains_server_->AllMembersHaveKey(
-      SecurityDomainId::kChromeSync, GetConstantTrustedVaultKey()));
+  EXPECT_TRUE(fake_security_domains_server_->VerifyCryptographicProofs(
+      SecurityDomainId::kChromeSync, {GetConstantTrustedVaultKey()}));
 
   // FetchKeys() returns empty when no non-constant keys exist on the server.
   // Because the server responds with kNoNewKeys, the connection records a
@@ -369,8 +367,9 @@ TEST_F(StandaloneTrustedVaultClientTest,
   EXPECT_THAT(
       fake_security_domains_server_->GetMembers(SecurityDomainId::kChromeSync),
       UnorderedElementsAreArray(DefaultLocalRecoveryFactorMatchers()));
-  EXPECT_TRUE(fake_security_domains_server_->AllMembersHaveKey(
-      SecurityDomainId::kChromeSync, new_epoch_key));
+  EXPECT_TRUE(fake_security_domains_server_->VerifyCryptographicProofs(
+      SecurityDomainId::kChromeSync,
+      {GetConstantTrustedVaultKey(), new_epoch_key}));
 }
 
 TEST_F(StandaloneTrustedVaultClientTest,
@@ -378,7 +377,7 @@ TEST_F(StandaloneTrustedVaultClientTest,
   const TrustedVaultKeyAndVersion kLocalKeyV1({1, 1, 1, 1}, /*version=*/1);
   const TrustedVaultKeyAndVersion kRemoteKeyV2({2, 2, 2, 2}, /*version=*/2);
 
-  fake_security_domains_server_->ResetDataToState(
+  fake_security_domains_server_->ResetDomainToState(
       SecurityDomainId::kChromeSync, {kLocalKeyV1.key, kRemoteKeyV2.key},
       kRemoteKeyV2.version);
 
@@ -415,8 +414,8 @@ TEST_F(StandaloneTrustedVaultClientTest,
   EXPECT_THAT(
       fake_security_domains_server_->GetMembers(SecurityDomainId::kChromeSync),
       UnorderedElementsAreArray(DefaultLocalRecoveryFactorMatchers()));
-  EXPECT_TRUE(fake_security_domains_server_->AllMembersHaveKey(
-      SecurityDomainId::kChromeSync, kRemoteKeyV2.key));
+  EXPECT_TRUE(fake_security_domains_server_->VerifyCryptographicProofs(
+      SecurityDomainId::kChromeSync, {kLocalKeyV1.key, kRemoteKeyV2.key}));
 
   EXPECT_THAT(FetchKeys(client.get(), account_info),
               ElementsAre(kLocalKeyV1, kRemoteKeyV2));
@@ -442,7 +441,7 @@ TEST_F(StandaloneTrustedVaultClientTest,
 TEST_F(StandaloneTrustedVaultClientTest,
        ShouldShareFrontendAndRouteDomainNotifications) {
   const TrustedVaultKeyAndVersion kSyncKey({1, 2, 3, 4}, /*version=*/10);
-  fake_security_domains_server_->ResetDataToState(
+  fake_security_domains_server_->ResetDomainToState(
       SecurityDomainId::kChromeSync, {kSyncKey.key}, kSyncKey.version);
   CoreAccountInfo account_info = MakeAccountAvailable(kTestEmail);
 
@@ -525,9 +524,9 @@ TEST_F(StandaloneTrustedVaultClientTest,
 TEST_F(StandaloneTrustedVaultClientTest, ShouldStoreAndFetchKeysAcrossDomains) {
   const TrustedVaultKeyAndVersion kSyncKey({1, 2, 3, 4}, /*version=*/1);
   const TrustedVaultKeyAndVersion kPasskeysKey({5, 6, 7, 8}, /*version=*/2);
-  fake_security_domains_server_->ResetDataToState(
+  fake_security_domains_server_->ResetDomainToState(
       SecurityDomainId::kChromeSync, {kSyncKey.key}, kSyncKey.version);
-  fake_security_domains_server_->ResetDataToState(
+  fake_security_domains_server_->ResetDomainToState(
       SecurityDomainId::kPasskeys, {kPasskeysKey.key}, kPasskeysKey.version);
   CoreAccountInfo account_info = MakeAccountAvailable(kTestEmail);
 
@@ -547,13 +546,13 @@ TEST_F(StandaloneTrustedVaultClientTest, ShouldStoreAndFetchKeysAcrossDomains) {
         fake_security_domains_server_->GetMembers(
             SecurityDomainId::kChromeSync),
         UnorderedElementsAreArray(DefaultLocalRecoveryFactorMatchers()));
-    EXPECT_TRUE(fake_security_domains_server_->AllMembersHaveKey(
-        SecurityDomainId::kChromeSync, kSyncKey.key));
+    EXPECT_TRUE(fake_security_domains_server_->VerifyCryptographicProofs(
+        SecurityDomainId::kChromeSync, {kSyncKey.key}));
     EXPECT_THAT(
         fake_security_domains_server_->GetMembers(SecurityDomainId::kPasskeys),
         UnorderedElementsAreArray(DefaultLocalRecoveryFactorMatchers()));
-    EXPECT_TRUE(fake_security_domains_server_->AllMembersHaveKey(
-        SecurityDomainId::kPasskeys, kPasskeysKey.key));
+    EXPECT_TRUE(fake_security_domains_server_->VerifyCryptographicProofs(
+        SecurityDomainId::kPasskeys, {kPasskeysKey.key}));
     EXPECT_FALSE(fake_security_domains_server_->ReceivedInvalidRequest());
 
     EXPECT_THAT(FetchKeys(sync_client.get(), account_info),
@@ -580,8 +579,8 @@ TEST_F(StandaloneTrustedVaultClientTest, ShouldStoreAndFetchKeysAcrossDomains) {
 TEST_F(StandaloneTrustedVaultClientTest,
        ShouldMigrateFromLegacyStorageOnRestart) {
   const TrustedVaultKeyAndVersion kKey1({1, 2, 3, 4}, /*version=*/10);
-  fake_security_domains_server_->ResetDataToState(SecurityDomainId::kChromeSync,
-                                                  {kKey1.key}, kKey1.version);
+  fake_security_domains_server_->ResetDomainToState(
+      SecurityDomainId::kChromeSync, {kKey1.key}, kKey1.version);
 
   const base::FilePath legacy_file_path =
       temp_dir_.GetPath().Append(FILE_PATH_LITERAL("trusted_vault.pb"));
@@ -652,8 +651,8 @@ TEST_F(StandaloneTrustedVaultClientTest, ShouldCheckCanEnrollEligibility) {
 
   // Eligible for `kChromeSync` once a Gaia password key is available, while
   // `kPasskeys` does not support enrollment yet.
-  fake_security_domains_server_->SetGaiaPasswordKeyPair(
-      SecureBoxKeyPair::GenerateRandom());
+  fake_security_domains_server_->SetGaiaPasswordPublicKey(
+      SecureBoxKeyPair::GenerateRandom()->public_key().ExportToBytes());
   EXPECT_TRUE(CanEnroll(sync_client.get(), account_info));
   EXPECT_FALSE(CanEnroll(passkeys_client.get(), account_info));
 }
@@ -663,8 +662,8 @@ TEST_F(StandaloneTrustedVaultClientTest, ShouldEnroll) {
       SecureBoxKeyPair::GenerateRandom();
   const std::vector<uint8_t> gaia_password_public_key =
       gaia_password_key_pair->public_key().ExportToBytes();
-  fake_security_domains_server_->SetGaiaPasswordKeyPair(
-      std::move(gaia_password_key_pair));
+  fake_security_domains_server_->SetGaiaPasswordPublicKey(
+      gaia_password_public_key);
   CoreAccountInfo account_info = MakeAccountAvailable(kTestEmail);
 
   std::unique_ptr<StandaloneTrustedVaultClient> client = CreateClient();
@@ -686,7 +685,8 @@ TEST_F(StandaloneTrustedVaultClientTest, ShouldEnroll) {
   WaitForIdle(client.get());
 
   // Default local recovery factors plus the newly registered Gaia password
-  // member should all hold `rotated_key`.
+  // member should all hold `rotated_key`, and cryptographic proofs should
+  // verify against the unwrapped keys.
   std::vector<testing::Matcher<FakeSecurityDomainsServer::Member>>
       expected_members = DefaultLocalRecoveryFactorMatchers();
   expected_members.push_back(Eq(FakeSecurityDomainsServer::Member{
@@ -695,8 +695,13 @@ TEST_F(StandaloneTrustedVaultClientTest, ShouldEnroll) {
   EXPECT_THAT(
       fake_security_domains_server_->GetMembers(SecurityDomainId::kChromeSync),
       UnorderedElementsAreArray(expected_members));
-  EXPECT_TRUE(fake_security_domains_server_->AllMembersHaveKey(
-      SecurityDomainId::kChromeSync, rotated_key));
+  const std::optional<std::vector<std::vector<uint8_t>>> unwrapped_keys =
+      fake_security_domains_server_->UnwrapKeysForMember(
+          SecurityDomainId::kChromeSync, *gaia_password_key_pair);
+  ASSERT_THAT(unwrapped_keys,
+              Optional(ElementsAre(GetConstantTrustedVaultKey(), rotated_key)));
+  EXPECT_TRUE(fake_security_domains_server_->VerifyCryptographicProofs(
+      SecurityDomainId::kChromeSync, *unwrapped_keys));
   EXPECT_FALSE(fake_security_domains_server_->ReceivedInvalidRequest());
 
   EXPECT_FALSE(CanEnroll(client.get(), account_info));
@@ -710,8 +715,8 @@ TEST_F(StandaloneTrustedVaultClientTest,
   const base::FilePath second_client_dir =
       temp_dir_.GetPath().AppendASCII("second_client");
   ASSERT_TRUE(base::CreateDirectory(second_client_dir));
-  fake_security_domains_server_->SetGaiaPasswordKeyPair(
-      SecureBoxKeyPair::GenerateRandom());
+  fake_security_domains_server_->SetGaiaPasswordPublicKey(
+      SecureBoxKeyPair::GenerateRandom()->public_key().ExportToBytes());
   CoreAccountInfo account_info = MakeAccountAvailable(kTestEmail);
 
   std::unique_ptr<StandaloneTrustedVaultClient> first_client = CreateClient();
@@ -747,7 +752,7 @@ TEST_F(StandaloneTrustedVaultClientTest,
 TEST_F(StandaloneTrustedVaultClientTest,
        ShouldReRegisterLocalRecoveryFactorsOnDisjointStoreKeysAfterReset) {
   const TrustedVaultKeyAndVersion kPasskeysKey({5, 6, 7, 8}, /*version=*/2);
-  fake_security_domains_server_->ResetDataToState(
+  fake_security_domains_server_->ResetDomainToState(
       SecurityDomainId::kPasskeys, {kPasskeysKey.key}, kPasskeysKey.version);
 
   scoped_refptr<StandaloneTrustedVaultFrontend> frontend = CreateFrontend();
@@ -791,9 +796,9 @@ TEST_F(StandaloneTrustedVaultClientTest,
   // `reset_sync_key`.
   const TrustedVaultKeyAndVersion reset_sync_key({9, 8, 7, 6},
                                                  initial_sync_epoch + 1);
-  fake_security_domains_server_->ResetDataToState(SecurityDomainId::kChromeSync,
-                                                  {reset_sync_key.key},
-                                                  reset_sync_key.version);
+  fake_security_domains_server_->ResetDomainToState(
+      SecurityDomainId::kChromeSync, {reset_sync_key.key},
+      reset_sync_key.version);
   ASSERT_THAT(
       fake_security_domains_server_->GetMembers(SecurityDomainId::kChromeSync),
       IsEmpty());
@@ -817,13 +822,13 @@ TEST_F(StandaloneTrustedVaultClientTest,
   EXPECT_THAT(
       fake_security_domains_server_->GetMembers(SecurityDomainId::kChromeSync),
       UnorderedElementsAreArray(expected_post_reset_members));
-  EXPECT_TRUE(fake_security_domains_server_->AllMembersHaveKey(
-      SecurityDomainId::kChromeSync, reset_sync_key.key));
+  EXPECT_TRUE(fake_security_domains_server_->VerifyCryptographicProofs(
+      SecurityDomainId::kChromeSync, {reset_sync_key.key}));
   EXPECT_THAT(
       fake_security_domains_server_->GetMembers(SecurityDomainId::kPasskeys),
       UnorderedElementsAreArray(DefaultLocalRecoveryFactorMatchers()));
-  EXPECT_TRUE(fake_security_domains_server_->AllMembersHaveKey(
-      SecurityDomainId::kPasskeys, kPasskeysKey.key));
+  EXPECT_TRUE(fake_security_domains_server_->VerifyCryptographicProofs(
+      SecurityDomainId::kPasskeys, {kPasskeysKey.key}));
   EXPECT_FALSE(fake_security_domains_server_->ReceivedInvalidRequest());
   EXPECT_THAT(FetchKeys(sync_client.get(), account_info),
               ElementsAre(reset_sync_key));

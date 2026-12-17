@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -22,6 +23,7 @@
 #include "components/trusted_vault/proto/vault.pb.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 
 namespace trusted_vault {
@@ -82,23 +84,29 @@ class FakeSecurityDomainsServer {
   std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
       const net::test_server::HttpRequest& http_request);
 
-  // Rotates trusted vault key by adding new shared key for all members in
-  // `security_domain`. Returns new trusted vault key.
+  // Rotates trusted vault key by adding a new shared key for all members in
+  // `security_domain`. Returns the new trusted vault key, or an empty vector if
+  // `security_domain` has status `DomainStatus::kEmpty`.
   std::vector<uint8_t> RotateTrustedVaultKey(
       SecurityDomainId security_domain,
       const std::vector<uint8_t>& last_trusted_vault_key);
 
   // Resets all server state across all security domains (including the Gaia
-  // password key pair and `ReceivedInvalidRequest()`) to the initial state.
+  // password public key and `ReceivedInvalidRequest()`) to the initial empty
+  // state.
   void ResetData();
 
-  // Resets only `security_domain`'s state to an enrolled state derived from
-  // `keys` and `last_key_version`, preserving other domains and server-wide
-  // state while pruning members that no longer belong to any domain. `keys`
-  // must be non-empty and must not consist solely of the constant key.
-  void ResetDataToState(SecurityDomainId security_domain,
-                        const std::vector<std::vector<uint8_t>>& keys,
-                        int last_key_version);
+  // Resets only `security_domain`'s state to `DomainStatus::kPreEnrolled` (if
+  // `keys` consists solely of `GetConstantTrustedVaultKey()`) or
+  // `DomainStatus::kEnrolled` otherwise, with `keys.size()` keys (ordered by
+  // increasing epoch) ending at `last_key_version` and rotation proofs computed
+  // across consecutive keys. Plaintext `keys` are not retained by the server;
+  // other domains and server-wide state are preserved, while members that no
+  // longer belong to any domain are pruned. `keys` must be non-empty and
+  // `last_key_version` must be at least `keys.size()`.
+  void ResetDomainToState(SecurityDomainId security_domain,
+                          const std::vector<std::vector<uint8_t>>& keys,
+                          int last_key_version);
 
   // Sets a callback evaluated by `IsRecoverabilityDegraded()` against
   // `security_domain`'s current status and members. If unset (or null),
@@ -108,11 +116,9 @@ class FakeSecurityDomainsServer {
       SecurityDomainId security_domain,
       IsRecoverabilityDegradedCallback callback);
 
-  // Sets (or clears if null) the Gaia password encryption key pair returned by
-  // `GetCurrentGaiaPasswordEncryptionKeyData` and used to unwrap keys during
-  // key rotation.
-  void SetGaiaPasswordKeyPair(
-      std::unique_ptr<SecureBoxKeyPair> gaia_password_key_pair);
+  // Sets (or clears if empty) the Gaia password encryption public key returned
+  // by `GetCurrentGaiaPasswordEncryptionKeyData`.
+  void SetGaiaPasswordPublicKey(std::vector<uint8_t> gaia_password_public_key);
 
   // Returns the number of members registered in `security_domain`.
   size_t GetMemberCount(SecurityDomainId security_domain) const;
@@ -120,15 +126,31 @@ class FakeSecurityDomainsServer {
   // Returns all members registered in `security_domain`.
   std::vector<Member> GetMembers(SecurityDomainId security_domain) const;
 
-  // Returns all trusted vault keys in `security_domain`, ordered by increasing
-  // epoch.
-  std::vector<std::vector<uint8_t>> GetAllTrustedVaultKeys(
-      SecurityDomainId security_domain) const;
-
   // Returns whether every member in `security_domain` holds a shared key with a
   // valid proof for `trusted_vault_key`.
   bool AllMembersHaveKey(SecurityDomainId security_domain,
                          const std::vector<uint8_t>& trusted_vault_key) const;
+
+  // Verifies that `security_domain` is not `DomainStatus::kEmpty`, its status
+  // and key count match `trusted_vault_keys` (ordered by increasing epoch, with
+  // consecutive epochs ending at `GetCurrentEpoch(security_domain)`), its
+  // stored rotation proofs form a valid chain across `trusted_vault_keys`, and
+  // every registered member holds non-empty wrapped keys and valid HMAC member
+  // proofs for every key in `trusted_vault_keys`.
+  // Note: If no members are registered, member-proof checks pass vacuously;
+  // pair with `GetMembers()`/`GetMemberCount()` when expecting registered
+  // members, and use `UnwrapKeysForMember()` to verify ciphertext decryption.
+  testing::AssertionResult VerifyCryptographicProofs(
+      SecurityDomainId security_domain,
+      const std::vector<std::vector<uint8_t>>& trusted_vault_keys) const;
+
+  // Unwraps and returns all shared keys stored in `security_domain` for the
+  // member matching `member_key_pair`, ordered by increasing epoch. Returns
+  // `std::nullopt` if the member is not registered in `security_domain` or if
+  // decryption fails.
+  std::optional<std::vector<std::vector<uint8_t>>> UnwrapKeysForMember(
+      SecurityDomainId security_domain,
+      const SecureBoxKeyPair& member_key_pair) const;
 
   // Returns the current epoch of `security_domain` (0 when no members have
   // joined and no keys have been set).
@@ -150,22 +172,25 @@ class FakeSecurityDomainsServer {
     DomainState& operator=(DomainState&& other);
     ~DomainState();
 
+    // Returns the number of key epochs in this domain (0 when `kEmpty`).
+    size_t KeyCount() const;
+    // Returns the epoch of the oldest key in this domain (requires non-empty
+    // status).
+    int FirstEpoch() const;
+
     // Maps each member's public key to shared keys that belong to this member.
     std::map<std::string, std::vector<trusted_vault_pb::SharedMemberKey>>
         public_key_to_shared_keys;
-    // Maps each member's public key to rotation proofs of its shared keys.
-    std::map<std::string, std::vector<trusted_vault_pb::RotationProof>>
-        public_key_to_rotation_proofs;
+    // Rotation proofs ordered by increasing `new_epoch`.
+    std::vector<trusted_vault_pb::RotationProof> rotation_proofs;
 
-    // Zero epoch is used when there are no members in the security domain, once
-    // first member is joined it is initialized to non-zero value. Members still
-    // can join with constant key without populating epoch while `status` is not
-    // `DomainStatus::kEnrolled`.
+    // Zero epoch is used when there are no members or keys in the security
+    // domain (`DomainStatus::kEmpty`). Once the first member joins or
+    // `ResetDomainToState()` is called, it is initialized to a non-zero value.
+    // Members can join with the constant key without populating epoch while
+    // `status` is not `DomainStatus::kEnrolled`.
     int current_epoch = 0;
     DomainStatus status = DomainStatus::kEmpty;
-
-    // All trusted vault keys ordered by increasing epoch.
-    std::vector<std::vector<uint8_t>> trusted_vault_keys;
 
     IsRecoverabilityDegradedCallback is_recoverability_degraded_callback;
   };
@@ -185,7 +210,7 @@ class FakeSecurityDomainsServer {
     std::map<std::string, trusted_vault_pb::SecurityDomainMember::MemberType>
         public_key_to_member_type;
 
-    std::unique_ptr<SecureBoxKeyPair> gaia_password_key_pair;
+    std::vector<uint8_t> gaia_password_public_key;
   };
 
   std::vector<Member> GetMembersLocked(SecurityDomainId security_domain) const
