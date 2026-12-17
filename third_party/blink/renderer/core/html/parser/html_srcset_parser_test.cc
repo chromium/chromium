@@ -226,7 +226,7 @@ TEST(HTMLSrcsetParserTwoDimensionalSizesTest, SourceConcreteWidth) {
   test::TaskEnvironment task_environment;
   struct {
     TargetBoxSize box_size;
-    std::optional<float> default_aspect_ratio;
+    std::optional<double> default_aspect_ratio;
     const char* srcset;
     float expected_density;
   } test_cases[] = {

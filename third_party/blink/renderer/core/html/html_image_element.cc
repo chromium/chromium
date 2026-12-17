@@ -66,6 +66,7 @@
 #include "third_party/blink/renderer/core/inspector/devtools_session.h"
 #include "third_party/blink/renderer/core/inspector/inspector_audits_issue.h"
 #include "third_party/blink/renderer/core/layout/adjust_for_absolute_zoom.h"
+#include "third_party/blink/renderer/core/layout/geometry/physical_rect.h"
 #include "third_party/blink/renderer/core/layout/layout_block_flow.h"
 #include "third_party/blink/renderer/core/layout/layout_image.h"
 #include "third_party/blink/renderer/core/layout/layout_image_replacement.h"
@@ -527,9 +528,10 @@ bool HTMLImageElement::IsUrlInCandidateSet(const AtomicString& url) const {
   return false;
 }
 
+namespace {
+
 // https://html.spec.whatwg.org/#dimension-attribute-aspect-ratio
-static std::optional<float> DimensionAttributeAspectRatio(
-    const Element& element) {
+std::optional<double> DimensionAttributeAspectRatio(const Element& element) {
   const AtomicString& width_attr =
       element.FastGetAttribute(html_names::kWidthAttr);
   const AtomicString& height_attr =
@@ -544,8 +546,10 @@ static std::optional<float> DimensionAttributeAspectRatio(
       width.Value() == 0 || height.Value() == 0) {
     return std::nullopt;
   }
-  return static_cast<float>(width.Value() / height.Value());
+  return width.Value() / height.Value();
 }
+
+}  // namespace
 
 // http://picture.responsiveimages.org/#update-source-set
 ImageCandidate HTMLImageElement::FindBestFitImageFromPictureParent() {
@@ -579,7 +583,7 @@ ImageCandidate HTMLImageElement::FindBestFitImageFromPictureParent() {
     if (!source->MediaQueryMatches())
       continue;
 
-    std::optional<float> default_aspect_ratio;
+    std::optional<double> default_aspect_ratio;
     if (RuntimeEnabledFeatures::SrcsetTwoDimensionalSizesEnabled()) {
       // Use the source's dimension attribute aspect ratio if it has a width or
       // height attribute, and the img's otherwise.
@@ -1178,12 +1182,30 @@ TargetBoxSize HTMLImageElement::AutoSizesSize() const {
     return {static_cast<float>(LayoutBoxWidth())};
   }
   // https://html.spec.whatwg.org/#parsing-a-sizes-attribute
-  // Source selection maps the computed 'object-fit' to how the image is fit
-  // into the box; see SourceConcreteWidth().
+  // Use the unrounded content box width and height, and map the computed
+  // 'object-fit' to the source size's fit ("contain", "cover", or "fill").
   const LayoutBox* box = GetLayoutBox();
-  return {static_cast<float>(LayoutBoxWidth()),
-          static_cast<float>(LayoutBoxHeight()),
-          box ? box->Style().GetObjectFit() : EObjectFit::kFill};
+  if (!box) {
+    return {0, 0, EObjectFit::kFill};
+  }
+  const PhysicalRect content_box = box->PhysicalContentBoxRect();
+  EObjectFit fit = EObjectFit::kFill;
+  switch (box->Style().GetObjectFit()) {
+    case EObjectFit::kContain:
+    case EObjectFit::kScaleDown:
+      fit = EObjectFit::kContain;
+      break;
+    case EObjectFit::kCover:
+      fit = EObjectFit::kCover;
+      break;
+    case EObjectFit::kFill:
+    case EObjectFit::kNone:
+      fit = EObjectFit::kFill;
+      break;
+  }
+  return {absolute_zoom::AdjustLayoutUnit(content_box.Width(), *box).ToFloat(),
+          absolute_zoom::AdjustLayoutUnit(content_box.Height(), *box).ToFloat(),
+          fit};
 }
 
 void HTMLImageElement::ObjectFitChanged() {
@@ -1219,7 +1241,7 @@ void HTMLImageElement::SelectSourceURL(
   HTMLSourceElement* old_source = source_;
   ImageCandidate candidate = FindBestFitImageFromPictureParent();
   if (candidate.IsEmpty()) {
-    std::optional<float> default_aspect_ratio;
+    std::optional<double> default_aspect_ratio;
     if (RuntimeEnabledFeatures::SrcsetTwoDimensionalSizesEnabled()) {
       default_aspect_ratio = DimensionAttributeAspectRatio(*this);
     }

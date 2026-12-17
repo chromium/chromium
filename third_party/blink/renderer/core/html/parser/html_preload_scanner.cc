@@ -768,11 +768,12 @@ class TokenPreloadScanner::StartTagScanner {
     // https://html.spec.whatwg.org/#dimension-attribute-aspect-ratio
     // resource_width_ and resource_height_ are only set for absolute values
     // of an img's width and height attributes.
-    std::optional<float> default_aspect_ratio;
+    std::optional<double> default_aspect_ratio;
     if (RuntimeEnabledFeatures::SrcsetTwoDimensionalSizesEnabled() &&
         resource_width_ && resource_height_ && *resource_width_ != 0 &&
         *resource_height_ != 0) {
-      default_aspect_ratio = *resource_width_ / *resource_height_;
+      default_aspect_ratio =
+          static_cast<double>(*resource_width_) / *resource_height_;
     }
     srcset_image_candidate_ = BestFitSourceForSrcsetAttribute(
         media_values_->DevicePixelRatio(), source_size_, default_aspect_ratio,

@@ -502,7 +502,8 @@ TEST_F(SizesAttributeParserTest, AutoSizesTwoDimensional) {
 
   auto* img = To<HTMLImageElement>(GetElementById("target"));
   SizesAttributeParser parser(GetTestMediaValues(), "auto", nullptr, img);
-  EXPECT_EQ((TargetBoxSize{531, 246, EObjectFit::kScaleDown}), parser.Size());
+  // HTMLImageElement::AutoSizesSize() maps object-fit: scale-down to contain.
+  EXPECT_EQ((TargetBoxSize{531, 246, EObjectFit::kContain}), parser.Size());
 
   img->setAttribute(html_names::kStyleAttr,
                     AtomicString("object-fit: cover; display: none"));
@@ -511,7 +512,7 @@ TEST_F(SizesAttributeParserTest, AutoSizesTwoDimensional) {
 
   // The last auto-sizes size and object-fit are used when not rendered.
   SizesAttributeParser parser2(GetTestMediaValues(), "auto", nullptr, img);
-  EXPECT_EQ((TargetBoxSize{531, 246, EObjectFit::kScaleDown}), parser2.Size());
+  EXPECT_EQ((TargetBoxSize{531, 246, EObjectFit::kContain}), parser2.Size());
 
   img->setAttribute(html_names::kStyleAttr, AtomicString("object-fit: cover"));
   // Layout is needed so the new layout box has a content box size.

@@ -170,14 +170,14 @@ struct TargetBoxSize {
 CORE_EXPORT ImageCandidate
 BestFitSourceForSrcsetAttribute(float device_scale_factor,
                                 const TargetBoxSize& box_size,
-                                std::optional<float> default_aspect_ratio,
+                                std::optional<double> default_aspect_ratio,
                                 const String& srcset_attribute,
                                 Document* = nullptr);
 
 CORE_EXPORT ImageCandidate
 BestFitSourceForImageAttributes(float device_scale_factor,
                                 const TargetBoxSize& box_size,
-                                std::optional<float> default_aspect_ratio,
+                                std::optional<double> default_aspect_ratio,
                                 const String& src_attribute,
                                 const String& srcset_attribute,
                                 Document* = nullptr);
@@ -185,7 +185,7 @@ BestFitSourceForImageAttributes(float device_scale_factor,
 String BestFitSourceForImageAttributes(
     float device_scale_factor,
     const TargetBoxSize& box_size,
-    std::optional<float> default_aspect_ratio,
+    std::optional<double> default_aspect_ratio,
     const String& src_attribute,
     ImageCandidate& srcset_image_candidate);
 

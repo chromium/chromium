@@ -436,43 +436,48 @@ static unsigned AvoidDownloadIfHigherDensityResourceIsInCache(
   return winner;
 }
 
+namespace {
+
 // https://html.spec.whatwg.org/#source-concrete-width
-static float SourceConcreteWidth(const ImageCandidate& image,
-                                 const TargetBoxSize& box_size,
-                                 std::optional<float> default_aspect_ratio) {
+double SourceConcreteWidth(const ImageCandidate& image,
+                           const TargetBoxSize& box_size,
+                           std::optional<double> default_aspect_ratio) {
   DCHECK_GT(image.GetResourceWidth(), 0);
   // Only 'contain' and 'cover' (and 'scale-down', which behaves like
   // 'contain' for the purpose of source selection) depend on the candidate's
   // aspect ratio. Otherwise, the source size is the box width.
-  const float width = box_size.width;
+  const double width = std::max(0.0, static_cast<double>(box_size.width));
   if (!box_size.height || (box_size.object_fit != EObjectFit::kContain &&
                            box_size.object_fit != EObjectFit::kScaleDown &&
                            box_size.object_fit != EObjectFit::kCover)) {
     return width;
   }
+  const double height = std::max(0.0, static_cast<double>(*box_size.height));
   // Let aspectRatio be the source aspect ratio of source given
   // defaultAspectRatio. If aspectRatio is null, then return width.
-  std::optional<float> aspect_ratio = default_aspect_ratio;
+  double scaled_width;
   if (image.GetResourceHeight() > 0) {
-    aspect_ratio = static_cast<float>(image.GetResourceWidth()) /
-                   image.GetResourceHeight();
-  }
-  if (!aspect_ratio) {
+    scaled_width =
+        (height * image.GetResourceWidth()) / image.GetResourceHeight();
+  } else if (default_aspect_ratio) {
+    scaled_width = height * *default_aspect_ratio;
+  } else {
     return width;
   }
   // The width of the image when fit into the box: the minimum of the box
   // width and the box height multiplied by aspectRatio for 'contain', the
   // maximum for 'cover'.
-  const float scaled_width = *box_size.height * *aspect_ratio;
   return box_size.object_fit == EObjectFit::kCover
              ? std::max(width, scaled_width)
              : std::min(width, scaled_width);
 }
 
+}  // namespace
+
 static ImageCandidate PickBestImageCandidate(
     float device_scale_factor,
     const TargetBoxSize& box_size,
-    std::optional<float> default_aspect_ratio,
+    std::optional<double> default_aspect_ratio,
     Vector<ImageCandidate>& image_candidates,
     Document* document = nullptr) {
   const float kDefaultDensityValue = 1.0;
@@ -483,9 +488,9 @@ static ImageCandidate PickBestImageCandidate(
   // http://picture.responsiveimages.org/#normalize-source-densities
   for (ImageCandidate& image : image_candidates) {
     if (image.GetResourceWidth() > 0) {
-      image.SetDensity(
-          (float)image.GetResourceWidth() /
-          SourceConcreteWidth(image, box_size, default_aspect_ratio));
+      image.SetDensity(static_cast<float>(
+          static_cast<double>(image.GetResourceWidth()) /
+          SourceConcreteWidth(image, box_size, default_aspect_ratio)));
       ignore_src = true;
     } else if (image.Density() < 0) {
       image.SetDensity(kDefaultDensityValue);
@@ -523,7 +528,7 @@ static ImageCandidate PickBestImageCandidate(
 ImageCandidate BestFitSourceForSrcsetAttribute(
     float device_scale_factor,
     const TargetBoxSize& box_size,
-    std::optional<float> default_aspect_ratio,
+    std::optional<double> default_aspect_ratio,
     const String& srcset_attribute,
     Document* document) {
   Vector<ImageCandidate> image_candidates;
@@ -539,7 +544,7 @@ ImageCandidate BestFitSourceForSrcsetAttribute(
 ImageCandidate BestFitSourceForImageAttributes(
     float device_scale_factor,
     const TargetBoxSize& box_size,
-    std::optional<float> default_aspect_ratio,
+    std::optional<double> default_aspect_ratio,
     const String& src_attribute,
     const String& srcset_attribute,
     Document* document) {
@@ -569,7 +574,7 @@ ImageCandidate BestFitSourceForImageAttributes(
 String BestFitSourceForImageAttributes(
     float device_scale_factor,
     const TargetBoxSize& box_size,
-    std::optional<float> default_aspect_ratio,
+    std::optional<double> default_aspect_ratio,
     const String& src_attribute,
     ImageCandidate& srcset_image_candidate) {
   if (srcset_image_candidate.IsEmpty())
