@@ -11,10 +11,8 @@
 
 namespace ash {
 
-bool DeviceEnterpriseInfo::operator==(const DeviceEnterpriseInfo& other) const {
-  return other.enterprise_domain_manager == enterprise_domain_manager &&
-         other.management_device_mode == management_device_mode;
-}
+bool DeviceEnterpriseInfo::operator==(const DeviceEnterpriseInfo& other) const =
+    default;
 
 InputMethodItem::InputMethodItem() = default;
 InputMethodItem::InputMethodItem(const InputMethodItem& other) = default;
@@ -33,10 +31,7 @@ LocaleItem::~LocaleItem() = default;
 LocaleItem& LocaleItem::operator=(const LocaleItem& other) = default;
 LocaleItem& LocaleItem::operator=(LocaleItem&& other) = default;
 
-bool LocaleItem::operator==(const LocaleItem& other) const {
-  return language_code == other.language_code && title == other.title &&
-         group_name == other.group_name;
-}
+bool LocaleItem::operator==(const LocaleItem& other) const = default;
 
 PublicAccountInfo::PublicAccountInfo() = default;
 PublicAccountInfo::PublicAccountInfo(const PublicAccountInfo& other) = default;

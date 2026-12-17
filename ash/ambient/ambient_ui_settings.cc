@@ -92,13 +92,8 @@ AmbientUiSettings& AmbientUiSettings::operator=(const AmbientUiSettings&) =
 
 AmbientUiSettings::~AmbientUiSettings() = default;
 
-bool AmbientUiSettings::operator==(const AmbientUiSettings& other) const {
-  return theme_ == other.theme_ && video_ == other.video_;
-}
-
-bool AmbientUiSettings::operator!=(const AmbientUiSettings& other) const {
-  return !(*this == other);
-}
+bool AmbientUiSettings::operator==(const AmbientUiSettings& other) const =
+    default;
 
 void AmbientUiSettings::WriteToPrefService(PrefService& pref_service) const {
   base::DictValue dict;

@@ -29,15 +29,7 @@ OnlineWallpaperVariant& OnlineWallpaperVariant::operator=(
     const OnlineWallpaperVariant& other) = default;
 
 bool OnlineWallpaperVariant::operator==(
-    const OnlineWallpaperVariant& other) const {
-  return (asset_id == other.asset_id) && (raw_url == other.raw_url) &&
-         (type == other.type);
-}
-
-bool OnlineWallpaperVariant::operator!=(
-    const OnlineWallpaperVariant& other) const {
-  return !(*this == other);
-}
+    const OnlineWallpaperVariant& other) const = default;
 
 OnlineWallpaperVariant::~OnlineWallpaperVariant() = default;
 

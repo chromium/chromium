@@ -54,7 +54,6 @@ struct ASH_PUBLIC_EXPORT HoldingSpaceFile {
   ~HoldingSpaceFile();
 
   bool operator==(const HoldingSpaceFile&) const;
-  bool operator!=(const HoldingSpaceFile&) const;
 
   base::FilePath file_path;
   FileSystemType file_system_type;

@@ -24,8 +24,6 @@ NewScreencastPrecondition& NewScreencastPrecondition::operator=(
 NewScreencastPrecondition::~NewScreencastPrecondition() = default;
 
 bool NewScreencastPrecondition::operator==(
-    const NewScreencastPrecondition& rhs) const {
-  return rhs.state == state && rhs.reasons == reasons;
-}
+    const NewScreencastPrecondition& rhs) const = default;
 
 }  // namespace ash

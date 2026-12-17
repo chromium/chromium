@@ -133,9 +133,7 @@ bool RestrictionBlocksRemapping(
 
 }  // namespace
 
-bool VendorProductId::operator==(const VendorProductId& other) const {
-  return vendor_id == other.vendor_id && product_id == other.product_id;
-}
+bool VendorProductId::operator==(const VendorProductId& other) const = default;
 
 // `kIsoLevel5ShiftMod3` is not a valid modifier value.
 bool IsValidModifier(int val) {

@@ -18,7 +18,6 @@ struct ASH_EXPORT GridIndex {
   GridIndex(int page, int slot);
 
   bool operator==(const GridIndex& other) const;
-  bool operator!=(const GridIndex& other) const;
   bool operator<(const GridIndex& other) const;
 
   // Whether the grid index is a valid index, i.e. whether page and slot are

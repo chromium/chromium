@@ -10,13 +10,7 @@ namespace ash {
 
 GridIndex::GridIndex(int page, int slot) : page(page), slot(slot) {}
 
-bool GridIndex::operator==(const GridIndex& other) const {
-  return page == other.page && slot == other.slot;
-}
-
-bool GridIndex::operator!=(const GridIndex& other) const {
-  return page != other.page || slot != other.slot;
-}
+bool GridIndex::operator==(const GridIndex& other) const = default;
 
 bool GridIndex::operator<(const GridIndex& other) const {
   return std::tie(page, slot) < std::tie(other.page, other.slot);

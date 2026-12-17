@@ -27,15 +27,7 @@ WallpaperCalculatedColors& WallpaperCalculatedColors::operator=(
     WallpaperCalculatedColors&& other) = default;
 
 bool WallpaperCalculatedColors::operator==(
-    const WallpaperCalculatedColors& other) const {
-  return k_mean_color == other.k_mean_color &&
-         celebi_color == other.celebi_color;
-}
-
-bool WallpaperCalculatedColors::operator!=(
-    const WallpaperCalculatedColors& other) const {
-  return !(*this == other);
-}
+    const WallpaperCalculatedColors& other) const = default;
 
 WallpaperCalculatedColors::~WallpaperCalculatedColors() = default;
 

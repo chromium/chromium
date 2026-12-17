@@ -1618,9 +1618,7 @@ bool GraphicsTabletMetadata::operator==(
 }
 
 bool KeyboardMouseComboMetadata::operator==(
-    const KeyboardMouseComboMetadata& other) const {
-  return customization_restriction == other.customization_restriction;
-}
+    const KeyboardMouseComboMetadata& other) const = default;
 
 const MouseMetadata* GetMouseMetadata(const ui::InputDevice& device) {
   VendorProductId vid_pid = {device.vendor_id, device.product_id};

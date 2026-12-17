@@ -36,8 +36,6 @@ std::string AnnotatorTool::GetToolString() const {
   }
 }
 
-bool AnnotatorTool::operator==(const AnnotatorTool& rhs) const {
-  return rhs.color == color && rhs.size == size && rhs.type == type;
-}
+bool AnnotatorTool::operator==(const AnnotatorTool& rhs) const = default;
 
 }  // namespace ash

@@ -6,7 +6,6 @@
 #define ASH_STYLE_COLOR_PALETTE_CONTROLLER_H_
 
 #include <optional>
-#include <tuple>
 
 #include "ash/ash_export.h"
 #include "ash/login/ui/login_data_dispatcher.h"
@@ -40,10 +39,7 @@ struct ASH_EXPORT ColorPaletteSeed {
   ui::ColorProviderKey::ColorMode color_mode =
       ui::ColorProviderKey::ColorMode::kLight;
 
-  bool operator==(const ColorPaletteSeed& other) const {
-    return std::tie(seed_color, scheme, color_mode) ==
-           std::tie(other.seed_color, other.scheme, other.color_mode);
-  }
+  bool operator==(const ColorPaletteSeed& other) const = default;
 };
 
 // Samples of color schemes for the tri-color scheme previews.
@@ -53,11 +49,7 @@ struct ASH_EXPORT SampleColorScheme {
   SkColor secondary;
   SkColor tertiary;
 
-  bool operator==(const SampleColorScheme& other) const {
-    return std::tie(primary, secondary, tertiary, scheme) ==
-           std::tie(other.primary, other.secondary, other.tertiary,
-                    other.scheme);
-  }
+  bool operator==(const SampleColorScheme& other) const = default;
 };
 
 // Manages data for the current color scheme which is used to generate a color

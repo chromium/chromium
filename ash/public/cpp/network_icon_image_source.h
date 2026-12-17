@@ -29,10 +29,7 @@ enum ImageType { ARCS, BARS, NONE };
 
 // Describes a single badge which is defined by a vector icon.
 struct Badge {
-  bool operator==(const Badge& other) const {
-    return other.icon == icon && other.color == color;
-  }
-  bool operator!=(const Badge& other) const { return !(other == *this); }
+  bool operator==(const Badge& other) const = default;
 
   raw_ptr<const gfx::VectorIcon> icon = nullptr;
   SkColor color = gfx::kPlaceholderColor;

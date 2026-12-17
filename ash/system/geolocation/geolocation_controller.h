@@ -43,9 +43,7 @@ class LocalTimeConverter;
 // the positions, the more accurate sunset and sunrise times calculations.
 // However, an IP-based geoposition is considered good enough.
 struct SimpleGeoposition {
-  bool operator==(const SimpleGeoposition& other) const {
-    return latitude == other.latitude && longitude == other.longitude;
-  }
+  bool operator==(const SimpleGeoposition& other) const = default;
   double latitude;
   double longitude;
 };

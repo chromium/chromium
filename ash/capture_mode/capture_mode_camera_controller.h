@@ -53,11 +53,7 @@ class ASH_EXPORT CameraId {
   }
   int number() const { return number_; }
 
-  bool operator==(const CameraId& rhs) const {
-    return model_id_or_display_name_ == rhs.model_id_or_display_name_ &&
-           number_ == rhs.number_;
-  }
-  bool operator!=(const CameraId& rhs) const { return !(*this == rhs); }
+  bool operator==(const CameraId& rhs) const = default;
 
   bool operator<(const CameraId& rhs) const;
 

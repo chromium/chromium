@@ -229,7 +229,6 @@ struct ASH_PUBLIC_EXPORT ShelfID {
   ShelfID(ShelfID&& other);
   ShelfID& operator=(const ShelfID& other);
   bool operator==(const ShelfID& other) const;
-  bool operator!=(const ShelfID& other) const;
   bool operator<(const ShelfID& other) const;
 
   // Returns true if both the application id and launch id are empty.

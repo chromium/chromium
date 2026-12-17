@@ -7,7 +7,6 @@
 #include <cstdint>
 #include <limits>
 #include <optional>
-#include <tuple>
 
 #include "base/check_op.h"
 
@@ -80,11 +79,8 @@ HoldingSpaceProgress& HoldingSpaceProgress::operator=(
 
 HoldingSpaceProgress::~HoldingSpaceProgress() = default;
 
-bool HoldingSpaceProgress::operator==(const HoldingSpaceProgress& rhs) const {
-  return std::tie(current_bytes_, total_bytes_, complete_, hidden_) ==
-         std::tie(rhs.current_bytes_, rhs.total_bytes_, rhs.complete_,
-                  rhs.hidden_);
-}
+bool HoldingSpaceProgress::operator==(const HoldingSpaceProgress& rhs) const =
+    default;
 
 HoldingSpaceProgress& HoldingSpaceProgress::operator+=(
     const HoldingSpaceProgress& rhs) {

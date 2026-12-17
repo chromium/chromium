@@ -26,8 +26,6 @@ struct ASH_EXPORT WallpaperCalculatedColors {
 
   bool operator==(const WallpaperCalculatedColors& other) const;
 
-  bool operator!=(const WallpaperCalculatedColors& other) const;
-
   ~WallpaperCalculatedColors();
 
   SkColor k_mean_color = SK_ColorTRANSPARENT;

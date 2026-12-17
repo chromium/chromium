@@ -38,7 +38,6 @@ struct ASH_EXPORT ResultLocationDetails {
                         bool container_is_horizontal);
 
   bool operator==(const ResultLocationDetails& other) const;
-  bool operator!=(const ResultLocationDetails& other) const;
 
   // True if the result is the first(0th) in its container
   bool is_first_result() const { return result_index == 0; }

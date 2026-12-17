@@ -39,7 +39,6 @@ class ASH_EXPORT AmbientUiSettings {
   const std::optional<AmbientVideo>& video() const { return video_; }
 
   bool operator==(const AmbientUiSettings& other) const;
-  bool operator!=(const AmbientUiSettings& other) const;
 
   void WriteToPrefService(PrefService& pref_service) const;
 

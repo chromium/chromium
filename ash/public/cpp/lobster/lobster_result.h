@@ -21,9 +21,7 @@ struct LobsterError {
   LobsterErrorCode error_code;
   std::string message;
 
-  bool operator==(const LobsterError& other) const {
-    return error_code == other.error_code && message == other.message;
-  }
+  bool operator==(const LobsterError& other) const = default;
 };
 
 using LobsterResult =

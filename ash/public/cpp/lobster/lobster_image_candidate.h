@@ -35,11 +35,7 @@ struct ASH_PUBLIC_EXPORT LobsterImageCandidate {
   LobsterImageCandidate(const LobsterImageCandidate&);
   LobsterImageCandidate& operator=(const LobsterImageCandidate&);
 
-  bool operator==(const LobsterImageCandidate& other) const {
-    return id == other.id && image_bytes == other.image_bytes &&
-           seed == other.seed && user_query == other.user_query &&
-           rewritten_query == other.rewritten_query;
-  }
+  bool operator==(const LobsterImageCandidate& other) const = default;
 };
 
 }  // namespace ash

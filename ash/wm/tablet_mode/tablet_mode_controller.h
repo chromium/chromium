@@ -236,15 +236,7 @@ class ASH_EXPORT TabletModeController
     ForcePhysicalTabletState force_physical_tablet_state =
         ForcePhysicalTabletState::kDefault;
 
-    bool operator==(const TabletModeBehavior& other) const {
-      return use_sensor == other.use_sensor &&
-             observe_display_events == other.observe_display_events &&
-             observe_pointer_device_events ==
-                 other.observe_pointer_device_events &&
-             block_internal_input_device == other.block_internal_input_device &&
-             always_show_overview_button == other.always_show_overview_button &&
-             force_physical_tablet_state == other.force_physical_tablet_state;
-    }
+    bool operator==(const TabletModeBehavior& other) const = default;
   };
 
  private:

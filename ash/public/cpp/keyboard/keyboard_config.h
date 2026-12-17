@@ -5,8 +5,6 @@
 #ifndef ASH_PUBLIC_CPP_KEYBOARD_KEYBOARD_CONFIG_H_
 #define ASH_PUBLIC_CPP_KEYBOARD_KEYBOARD_CONFIG_H_
 
-#include <tuple>
-
 #include "ash/public/cpp/ash_public_export.h"
 
 namespace keyboard {
@@ -46,17 +44,7 @@ struct KeyboardConfig {
   KeyboardOverscrollBehavior overscroll_behavior =
       KeyboardOverscrollBehavior::kDefault;
 
-  bool operator==(const KeyboardConfig& other) const {
-    return std::tie(auto_complete, auto_correct, auto_capitalize, handwriting,
-                    spell_check, voice_input, overscroll_behavior) ==
-           std::tie(other.auto_complete, other.auto_correct,
-                    other.auto_capitalize, other.handwriting, other.spell_check,
-                    other.voice_input, other.overscroll_behavior);
-  }
-
-  bool operator!=(const KeyboardConfig& other) const {
-    return !(*this == other);
-  }
+  bool operator==(const KeyboardConfig& other) const = default;
 };
 
 }  // namespace keyboard

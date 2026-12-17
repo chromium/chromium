@@ -26,18 +26,7 @@ ResultLocationDetails::ResultLocationDetails(int container_index,
       container_is_horizontal(container_is_horizontal) {}
 
 bool ResultLocationDetails::operator==(
-    const ResultLocationDetails& other) const {
-  return container_index == other.container_index &&
-         container_count == other.container_count &&
-         result_index == other.result_index &&
-         result_count == other.result_count &&
-         container_is_horizontal == other.container_is_horizontal;
-}
-
-bool ResultLocationDetails::operator!=(
-    const ResultLocationDetails& other) const {
-  return !(*this == other);
-}
+    const ResultLocationDetails& other) const = default;
 
 ResultSelectionController::ResultSelectionController(
     const ResultSelectionModel* result_container_views,

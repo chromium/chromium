@@ -4,8 +4,6 @@
 
 #include "ash/public/cpp/holding_space/holding_space_file.h"
 
-#include <tuple>
-
 #include "base/files/file_path.h"
 #include "url/gurl.h"
 
@@ -29,13 +27,6 @@ HoldingSpaceFile& HoldingSpaceFile::operator=(HoldingSpaceFile&&) = default;
 
 HoldingSpaceFile::~HoldingSpaceFile() = default;
 
-bool HoldingSpaceFile::operator==(const HoldingSpaceFile& rhs) const {
-  return std::tie(file_path, file_system_type, file_system_url) ==
-         std::tie(rhs.file_path, rhs.file_system_type, rhs.file_system_url);
-}
-
-bool HoldingSpaceFile::operator!=(const HoldingSpaceFile& rhs) const {
-  return !(*this == rhs);
-}
+bool HoldingSpaceFile::operator==(const HoldingSpaceFile& rhs) const = default;
 
 }  // namespace ash

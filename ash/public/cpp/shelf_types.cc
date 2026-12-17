@@ -115,13 +115,7 @@ ShelfID::ShelfID(ShelfID&& other) = default;
 
 ShelfID& ShelfID::operator=(const ShelfID& other) = default;
 
-bool ShelfID::operator==(const ShelfID& other) const {
-  return app_id == other.app_id && launch_id == other.launch_id;
-}
-
-bool ShelfID::operator!=(const ShelfID& other) const {
-  return !(*this == other);
-}
+bool ShelfID::operator==(const ShelfID& other) const = default;
 
 bool ShelfID::operator<(const ShelfID& other) const {
   return app_id < other.app_id ||
