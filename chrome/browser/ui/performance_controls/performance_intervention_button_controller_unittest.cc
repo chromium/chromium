@@ -9,6 +9,7 @@
 #include "base/check_op.h"
 #include "base/run_loop.h"
 #include "base/test/task_environment.h"
+#include "base/time/clock.h"
 #include "base/time/time.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/test/base/testing_browser_process.h"
@@ -31,6 +32,13 @@ class PerformanceInterventionButtonControllerUnitTest : public testing::Test {
          {feature_engagement::kIPHPerformanceInterventionDialogFeature, {}}});
 
     tracker_ = feature_engagement::CreateTestTracker();
+    // Anchor the tracker's day counter to the start of the test using
+    // TaskEnvironment's mock clock. Otherwise SystemTimeProvider derives days
+    // from base::Time::Now() (initialized from TimeTicks::Now() under
+    // MOCK_TIME), so advancing by kMinimumTimeBetweenReshow (1 hour) crosses a
+    // day boundary whenever TimeTicks::Now() mod 24h is in [23:00, 24:00).
+    const base::Clock* clock = task_environment_.GetMockClock();
+    tracker_->SetClockForTesting(*clock, clock->Now());
     base::RunLoop run_loop;
     tracker()->AddOnInitializedCallback(base::BindOnce(
         [](base::OnceClosure callback, bool success) {
