@@ -4,11 +4,13 @@
 
 package org.chromium.chrome.browser.compositor.layouts;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyFloat;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.lenient;
@@ -62,10 +64,13 @@ import org.chromium.chrome.browser.tab_ui.TabContentManager;
 import org.chromium.chrome.browser.tab_ui.TabSwitcher;
 import org.chromium.chrome.browser.tab_ui.TabSwitcherUtils;
 import org.chromium.chrome.browser.tab_ui.TabSwitcherUtils.HubShowReason;
+import org.chromium.chrome.browser.tabmodel.TabClosingSource;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
+import org.chromium.chrome.browser.toolbar.ToolbarManager;
 import org.chromium.chrome.browser.toolbar.ToolbarPositionController;
 import org.chromium.chrome.browser.toolbar.ToolbarPositionController.ToolbarPositionAndSource;
+import org.chromium.chrome.browser.ui.edge_to_edge.NoOpTopInsetProvider;
 import org.chromium.components.browser_ui.widget.gesture.SwipeGestureListener.ScrollDirection;
 import org.chromium.components.browser_ui.widget.gesture.SwipeGestureListener.SwipeHandler;
 import org.chromium.content_public.browser.WebContents;
@@ -74,6 +79,8 @@ import org.chromium.ui.base.TestActivity;
 /** Unit tests for {@link LayoutManagerChrome}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class LayoutManagerChromeUnitTest {
+    private static final String HUB_SHOW_REASON_HISTOGRAM = "Android.Hub.ShowReason";
+
     public @Rule MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Rule
@@ -91,6 +98,8 @@ public class LayoutManagerChromeUnitTest {
     private @Mock StaticLayout mStaticLayout;
     private @Mock HubLayout mHubLayout;
     private @Mock TabModelSelector mTabModelSelector;
+    private @Mock TabModel mCurrentTabModel;
+    private @Mock ToolbarManager mToolbarManager;
 
     private final ViewGroup mContentContainer =
             new FrameLayout(ContextUtils.getApplicationContext());
@@ -1081,6 +1090,135 @@ public class LayoutManagerChromeUnitTest {
                 .swipeStarted(anyLong(), anyInt(), anyFloat(), anyFloat());
         verify(layoutManagerChrome).showLayout(eq(LayoutType.HUB), eq(true));
         verify(mConstraintsHelper, never()).update(eq(BrowserControlsState.HIDDEN), anyBoolean());
+    }
+
+    @Test
+    public void testTabClosed_currentModelNonEmpty_doesNotShowHub() {
+        testTabClosedWithCurrentModelCountImpl(
+                /* currentModelTabCount= */ 1, /* expectedShowHub= */ false);
+    }
+
+    @Test
+    public void testTabClosed_currentModelEmpty_showsHub() {
+        testTabClosedWithCurrentModelCountImpl(
+                /* currentModelTabCount= */ 0, /* expectedShowHub= */ true);
+    }
+
+    @Test
+    public void testTabClosed_phoneSimpleAnimation_currentModelNonEmpty_doesNotShowHub() {
+        testTabClosedPhoneSimpleAnimationImpl(
+                /* currentModelTabCount= */ 1, /* expectedShowHub= */ false);
+    }
+
+    @Test
+    public void testTabClosed_phoneSimpleAnimation_currentModelEmpty_showsHub() {
+        testTabClosedPhoneSimpleAnimationImpl(
+                /* currentModelTabCount= */ 0, /* expectedShowHub= */ true);
+    }
+
+    @Test
+    public void testTabModelSwitched_commitPendingClosureWhileCurrentTabNull_doesNotShowHub() {
+        DeviceInfo.setIsDesktopForTesting(/* isDesktop= */ false);
+        when(mTabModelSelector.isTabStateInitialized()).thenReturn(true);
+        when(mTabModelSelector.isIncognitoBrandedModelSelected()).thenReturn(true);
+        when(mTabModelSelector.getCurrentTab()).thenReturn(null);
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mCurrentTabModel);
+        when(mCurrentTabModel.getCount()).thenReturn(1);
+        when(mTab.getId()).thenReturn(1);
+        when(mTab.isIncognito()).thenReturn(false);
+
+        LayoutManagerChrome layoutManagerChrome = createLayoutManagerChromeSpy();
+        doReturn(mTabModelSelector).when(layoutManagerChrome).getTabModelSelector();
+        LayoutManagerImpl.LayoutManagerTabModelObserver observer =
+                layoutManagerChrome.createTabModelObserver();
+        doAnswer(
+                        invocation -> {
+                            observer.onFinishingTabClosure(mTab, TabClosingSource.UNKNOWN);
+                            return null;
+                        })
+                .when(mTabModelSelector)
+                .commitAllTabClosures();
+
+        HistogramWatcher watcher = createHubShowReasonWatcher(/* expectedShowHub= */ false);
+
+        layoutManagerChrome.tabModelSwitched(/* incognito= */ true);
+
+        verify(layoutManagerChrome, never()).showLayout(eq(LayoutType.HUB), anyBoolean());
+        watcher.assertExpected();
+    }
+
+    private void testTabClosedWithCurrentModelCountImpl(
+            int currentModelTabCount, boolean expectedShowHub) {
+        DeviceInfo.setIsDesktopForTesting(/* isDesktop= */ false);
+        when(mCurrentTabModel.getCount()).thenReturn(currentModelTabCount);
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mCurrentTabModel);
+
+        LayoutManagerChrome layoutManagerChrome = createLayoutManagerChromeSpy();
+        doReturn(mTabModelSelector).when(layoutManagerChrome).getTabModelSelector();
+
+        HistogramWatcher watcher = createHubShowReasonWatcher(expectedShowHub);
+
+        layoutManagerChrome.tabClosed(
+                /* id= */ 1,
+                /* nextId= */ Tab.INVALID_TAB_ID,
+                /* incognito= */ false,
+                /* tabRemoved= */ false);
+
+        if (expectedShowHub) {
+            verify(layoutManagerChrome).showLayout(eq(LayoutType.HUB), anyBoolean());
+        } else {
+            verify(layoutManagerChrome, never()).showLayout(eq(LayoutType.HUB), anyBoolean());
+        }
+        watcher.assertExpected();
+    }
+
+    private void testTabClosedPhoneSimpleAnimationImpl(
+            int currentModelTabCount, boolean expectedShowHub) {
+        when(mCurrentTabModel.getCount()).thenReturn(currentModelTabCount);
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mCurrentTabModel);
+
+        LayoutManagerChromePhone layoutManagerPhone =
+                spy(
+                        new LayoutManagerChromePhone(
+                                mHost,
+                                mContentContainer,
+                                mTabSwitcherSupplier,
+                                mTabModelSelectorSupplier,
+                                mTabContentManagerSupplier,
+                                mHubLayoutDependencyHolder,
+                                /* compositorViewHolderSupplier= */ () -> null,
+                                mContentContainer,
+                                mToolbarManager,
+                                ObservableSuppliers.alwaysFalse(),
+                                new NoOpTopInsetProvider(),
+                                ObservableSuppliers.createMonotonic()));
+        layoutManagerPhone.mHubLayout = mHubLayout;
+        doReturn(mTabModelSelector).when(layoutManagerPhone).getTabModelSelector();
+        doReturn(LayoutType.SIMPLE_ANIMATION).when(layoutManagerPhone).getActiveLayoutType();
+
+        HistogramWatcher watcher = createHubShowReasonWatcher(expectedShowHub);
+
+        layoutManagerPhone.tabClosed(
+                /* id= */ 1,
+                /* nextId= */ Tab.INVALID_TAB_ID,
+                /* incognito= */ false,
+                /* tabRemoved= */ false);
+
+        if (expectedShowHub) {
+            Assert.assertEquals(mHubLayout, layoutManagerPhone.getNextLayout());
+            verify(layoutManagerPhone).setNextLayout(mHubLayout, /* animate= */ true);
+        } else {
+            Assert.assertFalse(layoutManagerPhone.hasExplicitNextLayout());
+            verify(layoutManagerPhone, never()).setNextLayout(any(), anyBoolean());
+        }
+        watcher.assertExpected();
+    }
+
+    private HistogramWatcher createHubShowReasonWatcher(boolean expectedShowHub) {
+        return expectedShowHub
+                ? HistogramWatcher.newSingleRecordWatcher(
+                        HUB_SHOW_REASON_HISTOGRAM, HubShowReason.TAB_CLOSED)
+                : HistogramWatcher.newBuilder().expectNoRecords(HUB_SHOW_REASON_HISTOGRAM).build();
     }
 
     private void setToolbarPosition(boolean onTop) {

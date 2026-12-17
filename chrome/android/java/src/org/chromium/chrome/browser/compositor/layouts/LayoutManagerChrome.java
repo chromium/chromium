@@ -340,13 +340,24 @@ public class LayoutManagerChrome extends LayoutManagerImpl implements Accessibil
     @Override
     protected void tabClosed(int id, int nextId, boolean incognito, boolean tabRemoved) {
         if (!isActivityFinishingOrDestroyed()) {
-            boolean showOverview = nextId == Tab.INVALID_TAB_ID;
+            boolean showOverview = nextId == Tab.INVALID_TAB_ID && isCurrentModelEmpty();
             if (shouldShowHubOnTabClosed(showOverview)) {
                 boolean animate = !tabRemoved && animationsEnabled();
                 TabSwitcherUtils.showHubLayout(this, animate, HubShowReason.TAB_CLOSED);
             }
         }
         super.tabClosed(id, nextId, incognito, tabRemoved);
+    }
+
+    /**
+     * Returns whether the currently selected tab model has no tabs. During a cross-model switch
+     * (e.g., opening the first incognito tab while a regular tab closure is pending), {@link
+     * #tabModelSwitched} commits pending closures before the new model's active tab is assigned, so
+     * {@code nextId} can be {@link Tab#INVALID_TAB_ID} even when the active model is non-empty.
+     */
+    protected boolean isCurrentModelEmpty() {
+        TabModelSelector selector = getTabModelSelector();
+        return selector == null || selector.getCurrentModel().getCount() == 0;
     }
 
     private boolean isHubEnabled() {

@@ -152,7 +152,7 @@ public class LayoutManagerChromePhone extends LayoutManagerChrome {
 
     @Override
     protected void tabClosed(int id, int nextId, boolean incognito, boolean tabRemoved) {
-        boolean showOverview = nextId == Tab.INVALID_TAB_ID;
+        boolean showOverview = nextId == Tab.INVALID_TAB_ID && isCurrentModelEmpty();
         if (getActiveLayoutType() != LayoutType.HUB && showOverview) {
             // Since there will be no 'next' tab to display, switch to
             // overview mode when the animation is finished.
