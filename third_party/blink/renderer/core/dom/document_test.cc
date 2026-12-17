@@ -1429,7 +1429,9 @@ class MockReportingContext final : public ReportingContext {
  public:
   explicit MockReportingContext(ExecutionContext& ec) : ReportingContext(ec) {}
 
-  void QueueReport(Report* report, const Vector<String>& endpoints) override {
+  void QueueReport(Report* report,
+                   const Vector<String>& endpoints,
+                   bool notify_observers) override {
     report_count++;
     last_report = report;
     last_endpoints = endpoints;

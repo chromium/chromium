@@ -60,7 +60,9 @@ class MockReportingContext : public ReportingContext {
  public:
   explicit MockReportingContext(ExecutionContext& ec) : ReportingContext(ec) {}
 
-  void QueueReport(Report* report, const Vector<String>& endpoints) override {
+  void QueueReport(Report* report,
+                   const Vector<String>& endpoints,
+                   bool notify_observers) override {
     reports_.push_back(report);
   }
 

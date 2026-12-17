@@ -200,17 +200,21 @@ void ExecutionContextCSPDelegate::PostViolationReport(
   scoped_refptr<EncodedFormData> report =
       EncodedFormData::Create(stringified_report.Utf8());
 
-  // Construct and route the report to the ReportingContext, to be observed
-  // by any ReportingObservers.
+  // Construct and route the report to the ReportingContext, to be sent to
+  // report-to endpoints and observed by any ReportingObservers.
   auto* body = MakeGarbageCollected<CSPViolationReportBody>(violation_data);
   String url_sending_report = is_frame_ancestors_violation
                                   ? violation_data.documentURI()
                                   : Url().GetString();
   Report* observed_report = MakeGarbageCollected<Report>(
       ReportType::kCSPViolation, url_sending_report, body);
+  // Pass `notify_observers = false` for frame-ancestors violations: this is a
+  // workaround while they are still routed through the embedding frame's
+  // delegate, whose ReportingObservers must not see the blocked frame's report.
   ReportingContext::From(execution_context_.Get())
       ->QueueReport(observed_report,
-                    use_reporting_api ? report_endpoints : Vector<String>());
+                    use_reporting_api ? report_endpoints : Vector<String>(),
+                    /*notify_observers=*/!is_frame_ancestors_violation);
 
   if (use_reporting_api)
     return;

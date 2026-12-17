@@ -81,14 +81,17 @@ void ReportingContext::Bind(
 }
 
 void ReportingContext::QueueReport(Report* report,
-                                   const Vector<String>& endpoints) {
+                                   const Vector<String>& endpoints,
+                                   bool notify_observers) {
   if (!report->ShouldSendReport()) {
     return;
   }
 
   CountReport(report);
 
-  NotifyInternal(report);
+  if (notify_observers) {
+    NotifyInternal(report);
+  }
 
   // Send the report via the Reporting API.
   for (auto& endpoint : endpoints)

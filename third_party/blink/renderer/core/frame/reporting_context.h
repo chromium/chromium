@@ -41,9 +41,15 @@ class CORE_EXPORT ReportingContext : public GarbageCollected<ReportingContext>,
   }
   void Bind(mojo::PendingReceiver<mojom::blink::ReportingObserver> receiver);
 
-  // Queues a report for the Reporting API and in all registered observers.
-  virtual void QueueReport(Report*,
-                           const Vector<String>& endpoints = {"default"});
+  // Queues a report for the Reporting API and, if |notify_observers| is true,
+  // in all registered observers.
+  void QueueReport(Report* report) { QueueReport(report, {"default"}); }
+  void QueueReport(Report* report, const Vector<String>& endpoints) {
+    QueueReport(report, endpoints, /*notify_observers=*/true);
+  }
+  virtual void QueueReport(Report* report,
+                           const Vector<String>& endpoints,
+                           bool notify_observers);
 
   void RegisterObserver(blink::ReportingObserver*);
   void UnregisterObserver(blink::ReportingObserver*);

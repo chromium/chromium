@@ -474,6 +474,9 @@ bool IsExcludedFromResourceTiming(const ResourceRequestHead& request,
   if (request.IsFromOriginDirtyStyleSheet()) {
     return true;
   }
+  if (options.exclude_from_resource_timing) {
+    return true;
+  }
   // Resource timing entries that correspond to resources fetched by extensions
   // are precluded.
   return IsInitiatedByIsolatedWorld(options.WorldForCsp());

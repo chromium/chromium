@@ -17,8 +17,11 @@
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/loader/empty_clients.h"
 #include "third_party/blink/renderer/core/loader/frame_loader.h"
+#include "third_party/blink/renderer/core/performance_entry_names.h"
 #include "third_party/blink/renderer/core/testing/mock_policy_container_host.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
+#include "third_party/blink/renderer/core/timing/dom_window_performance.h"
+#include "third_party/blink/renderer/core/timing/window_performance.h"
 #include "third_party/blink/renderer/platform/loader/fetch/url_loader/url_loader_factory.h"
 #include "third_party/blink/renderer/platform/network/encoded_form_data.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
@@ -35,7 +38,9 @@ class PartialResourceRequest {
  public:
   PartialResourceRequest() : PartialResourceRequest(ResourceRequest()) {}
   PartialResourceRequest(const ResourceRequest& request)
-      : url_(request.Url()), priority_(request.Priority()) {
+      : url_(request.Url()),
+        priority_(request.Priority()),
+        skip_service_worker_(request.GetSkipServiceWorker()) {
     http_header_fields_.Adopt(request.HttpHeaderFields().CopyData());
   }
 
@@ -45,11 +50,13 @@ class PartialResourceRequest {
     return http_header_fields_.Get(name);
   }
   ResourceLoadPriority Priority() const { return priority_; }
+  bool SkipServiceWorker() const { return skip_service_worker_; }
 
  private:
   KURL url_;
   HTTPHeaderMap http_header_fields_;
   ResourceLoadPriority priority_;
+  bool skip_service_worker_;
 };
 
 class PingLocalFrameClient : public EmptyLocalFrameClient {
@@ -189,6 +196,33 @@ TEST_F(PingLoaderTest, FrameAncestorsViolationHasOpaqueOrigin) {
   ASSERT_FALSE(request.IsNull());
   ASSERT_EQ(request.Url(), ping_url);
   EXPECT_EQ(request.HttpHeaderField(AtomicString("Origin")), String());
+}
+
+// The embedding frame must not be able to observe the report of a
+// frame-ancestors violation from its service worker or Resource Timing.
+TEST_F(PingLoaderTest, FrameAncestorsViolationHiddenFromEmbeddingFrame) {
+  SetDocumentURL(KURL("http://localhost/foo.html"));
+  WindowPerformance* performance =
+      DOMWindowPerformance::performance(*GetFrame().DomWindow());
+
+  KURL ping_url("https://localhost/bar.html");
+  url_test_helpers::RegisterMockedURLLoad(
+      ping_url, test::CoreTestDataPath("bar.html"), "text/html");
+  PingLoader::SendViolationReport(GetFrame().DomWindow(), ping_url,
+                                  EncodedFormData::Create(), true);
+  url_test_helpers::ServeAsynchronousRequests();
+  EXPECT_TRUE(client_->PingRequest().SkipServiceWorker());
+  EXPECT_TRUE(performance->getEntriesByType(performance_entry_names::kResource)
+                  .empty());
+
+  // Other violations are reported by the frame itself, which can observe them.
+  PingLoader::SendViolationReport(GetFrame().DomWindow(), ping_url,
+                                  EncodedFormData::Create(), false);
+  url_test_helpers::ServeAsynchronousRequests();
+  EXPECT_FALSE(client_->PingRequest().SkipServiceWorker());
+  EXPECT_EQ(
+      1u,
+      performance->getEntriesByType(performance_entry_names::kResource).size());
 }
 
 TEST_F(PingLoaderTest, BeaconPriority) {

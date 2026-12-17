@@ -172,14 +172,15 @@ void PingLoader::SendViolationReport(ExecutionContext* execution_context,
   request.SetRequestContext(mojom::blink::RequestContextType::CSP_REPORT);
   request.SetRequestDestination(network::mojom::RequestDestination::kReport);
 
-  // For frame-ancestors violations, execution_context->GetSecurityOrigin() is
-  // the origin of the embedding frame, while violations should be sent by the
-  // (blocked) embedded frame. Avoid leaking the embedding frame's origin or
-  // URL via Origin / Referer headers.
+  // For frame-ancestors violations, execution_context is the embedding frame,
+  // while violations should be sent by the (blocked) embedded frame. Avoid
+  // leaking the embedding frame's origin or URL via Origin / Referer headers,
+  // and hide the report from its service worker and Resource Timing.
   if (is_frame_ancestors_violation) {
     request.SetRequestorOrigin(SecurityOrigin::CreateUniqueOpaque());
     request.SetReferrerString(Referrer::NoReferrer());
     request.SetReferrerPolicy(network::mojom::ReferrerPolicy::kNever);
+    request.SetSkipServiceWorker(true);
   } else {
     request.SetRequestorOrigin(execution_context->GetSecurityOrigin());
   }
@@ -190,6 +191,8 @@ void PingLoader::SendViolationReport(ExecutionContext* execution_context,
       ResourceLoaderOptions(execution_context->GetCurrentWorld()));
   params.MutableOptions().initiator_info.name =
       fetch_initiator_type_names::kViolationreport;
+  params.MutableOptions().exclude_from_resource_timing =
+      is_frame_ancestors_violation;
 
   auto* window = DynamicTo<LocalDOMWindow>(execution_context);
   if (window && window->GetFrame())

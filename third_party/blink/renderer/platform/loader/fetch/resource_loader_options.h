@@ -181,6 +181,10 @@ struct PLATFORM_EXPORT ResourceLoaderOptions final {
   ParserDisposition parser_disposition;
   CacheAwareLoadingEnabled cache_aware_loading_enabled;
 
+  // If true, this fetch is excluded from Resource Timing (e.g., requests whose
+  // spec client is null, such as CSP frame-ancestors violation reports).
+  bool exclude_from_resource_timing = false;
+
   // If not null, this URLLoaderFactory should be used to load this resource
   // rather than whatever factory the system might otherwise use.
   // Used for example for loading blob: URLs.
