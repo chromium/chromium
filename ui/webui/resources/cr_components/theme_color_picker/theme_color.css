@@ -72,3 +72,32 @@ svg {
     border-color: ButtonBorder;
   }
 }
+
+/* Hosts that hide the tile can set --cr-theme-color-swatch-focus-outline to
+ * an outline value to draw the focus ring around the round swatch instead.
+ * Set it on an ancestor, e.g. cr-theme-color-picker: the :host rules below
+ * query the parent. This has to stay after the forced colors block above,
+ * which has the same specificity. */
+@container style(--cr-theme-color-swatch-focus-outline) and
+    (not style(--cr-theme-color-swatch-focus-outline: none)) {
+  :host(:focus):host-context(.focus-outline-visible) {
+    box-shadow: none;
+  }
+
+  :host(:focus):host-context(.focus-outline-visible) svg {
+    outline: var(--cr-theme-color-swatch-focus-outline);
+    outline-offset: 2px;
+  }
+
+  @media (forced-colors: active) {
+    /* The ring is on the swatch instead. */
+    :host(:focus):host-context(.focus-outline-visible) {
+      outline: none !important;
+    }
+
+    /* The UA keeps SVG colors, so use the system focus ring color. */
+    :host(:focus):host-context(.focus-outline-visible) svg {
+      outline-color: Highlight;
+    }
+  }
+}
