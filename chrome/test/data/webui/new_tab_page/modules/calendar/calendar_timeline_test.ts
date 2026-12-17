@@ -182,7 +182,8 @@ suite('NewTabPageModulesCalendarTimelineTest', () => {
 
     assertDeepEquals(['10', '12', '2', '4', '6'], getLabelTexts());
     assertEquals(1, getEventBlocks().length);
-    assertEquals('Today Sync', getEventBlocks()[0]!.title);
+    assertTrue((getEventBlocks()[0]!.getAttribute('aria-label') ??
+                '').startsWith('Today Sync'));
 
     container.style.setProperty('--widget-col-span', '3');
     container.style.width = '920px';
@@ -196,8 +197,10 @@ suite('NewTabPageModulesCalendarTimelineTest', () => {
     assertEquals(1, getDayDividers().length);
     const blocks = getEventBlocks();
     assertEquals(2, blocks.length);
-    assertEquals('Today Sync', blocks[0]!.title);
-    assertEquals('Tomorrow Crit', blocks[1]!.title);
+    assertTrue(
+        (blocks[0]!.getAttribute('aria-label') ?? '').startsWith('Today Sync'));
+    assertTrue((blocks[1]!.getAttribute('aria-label') ??
+                '').startsWith('Tomorrow Crit'));
   });
 
   test('renders past, expanded, and upcoming event blocks', async () => {
@@ -230,7 +233,8 @@ suite('NewTabPageModulesCalendarTimelineTest', () => {
     assertEquals(3, blocks.length);
 
     // Past event: 9:00-9:30 in 9:00-18:00 -> 0%, 0.5/9.
-    assertEquals('Past Sync', blocks[0]!.title);
+    assertTrue(
+        (blocks[0]!.getAttribute('aria-label') ?? '').startsWith('Past Sync'));
     assertNearPercent(0, blocks[0]!.style.getPropertyValue('--event-left'));
     assertNearPercent(
         (0.5 / 9) * 100, blocks[0]!.style.getPropertyValue('--event-width'));
@@ -238,7 +242,8 @@ suite('NewTabPageModulesCalendarTimelineTest', () => {
     assertFalse(blocks[0]!.hasAttribute('expanded'));
 
     // Expanded event: 10:30-11:30 -> 1.5/9, 1/9.
-    assertEquals('Project Leads', blocks[1]!.title);
+    assertTrue((blocks[1]!.getAttribute('aria-label') ??
+                '').startsWith('Project Leads'));
     assertNearPercent(
         (1.5 / 9) * 100, blocks[1]!.style.getPropertyValue('--event-left'));
     assertNearPercent(
@@ -247,7 +252,8 @@ suite('NewTabPageModulesCalendarTimelineTest', () => {
     assertFalse(blocks[1]!.hasAttribute('past'));
 
     // Upcoming event: 13:00-14:00 -> 4/9, 1/9.
-    assertEquals('Design Review', blocks[2]!.title);
+    assertTrue((blocks[2]!.getAttribute('aria-label') ??
+                '').startsWith('Design Review'));
     assertNearPercent(
         (4 / 9) * 100, blocks[2]!.style.getPropertyValue('--event-left'));
     assertNearPercent(
@@ -293,12 +299,14 @@ suite('NewTabPageModulesCalendarTimelineTest', () => {
     const blocks = getEventBlocks();
     assertEquals(2, blocks.length);
 
-    assertEquals('Left Overlap', blocks[0]!.title);
+    assertTrue((blocks[0]!.getAttribute('aria-label') ??
+                '').startsWith('Left Overlap'));
     assertNearPercent(0, blocks[0]!.style.getPropertyValue('--event-left'));
     assertNearPercent(
         (1 / 9) * 100, blocks[0]!.style.getPropertyValue('--event-width'));
 
-    assertEquals('Right Overlap', blocks[1]!.title);
+    assertTrue((blocks[1]!.getAttribute('aria-label') ??
+                '').startsWith('Right Overlap'));
     assertNearPercent(
         (8 / 9) * 100, blocks[1]!.style.getPropertyValue('--event-left'));
     assertNearPercent(
@@ -541,5 +549,83 @@ suite('NewTabPageModulesCalendarTimelineTest', () => {
             '0', reusedBlocks[2]!.style.getPropertyValue('--lane-index'));
         assertEquals(
             '2', reusedBlocks[2]!.style.getPropertyValue('--lane-count'));
+      });
+
+  test('shows event label popover on hover and hides on leave', async () => {
+    windowProxy.setResultFor(
+        'currentTimeMs', (new Date('2024-07-01T10:15:00')).valueOf());
+
+    const start = new Date('2024-07-01T10:30:00');
+    const end = new Date('2024-07-01T11:30:00');
+    const expectedRange = Intl.DateTimeFormat(undefined, {timeStyle: 'short'})
+                              .formatRange(start, end);
+
+    element = document.createElement('ntp-calendar-timeline');
+    element.events = [
+      createEvent(0, {
+        title: 'Project Leads Sync',
+        startTime: toTime(start),
+        endTime: toTime(end),
+      }),
+    ];
+    document.body.append(element);
+    await microtasksFinished();
+
+    const block = getEventBlocks()[0]!;
+    assertEquals('img', block.getAttribute('role'));
+    assertFalse(block.hasAttribute('title'));
+    assertFalse(element.$.hoverLabel.matches(':popover-open'));
+
+    block.dispatchEvent(new PointerEvent('pointerenter', {bubbles: false}));
+    await microtasksFinished();
+
+    assertTrue(element.$.hoverLabel.matches(':popover-open'));
+    assertEquals(
+        'Project Leads Sync',
+        element.$.hoverLabel.querySelector(
+                                '#hoverLabelTitle')!.textContent.trim());
+    assertEquals(
+        expectedRange,
+        element.$.hoverLabel.querySelector(
+                                '#hoverLabelTime')!.textContent.trim());
+
+    block.dispatchEvent(new PointerEvent('pointerleave', {bubbles: false}));
+    await microtasksFinished();
+    assertFalse(element.$.hoverLabel.matches(':popover-open'));
+  });
+
+  test(
+      'stops pointerdown propagation so timeline does not start drag',
+      async () => {
+        windowProxy.setResultFor(
+            'currentTimeMs', (new Date('2024-07-01T10:15:00')).valueOf());
+
+        const card = document.createElement('div');
+        card.style.cursor = 'grab';
+        let parentPointerdownCount = 0;
+        card.addEventListener('pointerdown', () => {
+          parentPointerdownCount++;
+        });
+
+        element = document.createElement('ntp-calendar-timeline');
+        element.events = [
+          createEvent(0, {
+            title: 'Sync',
+            startTime: toTime(new Date('2024-07-01T10:30:00')),
+            endTime: toTime(new Date('2024-07-01T11:00:00')),
+          }),
+        ];
+        card.append(element);
+        document.body.append(card);
+        await microtasksFinished();
+
+        assertEquals('default', getComputedStyle(element).cursor);
+
+        const block = getEventBlocks()[0]!;
+        for (const target of [element.$.track, block, element.$.labels]) {
+          target.dispatchEvent(
+              new PointerEvent('pointerdown', {bubbles: true, composed: true}));
+        }
+        assertEquals(0, parentPointerdownCount);
       });
 });

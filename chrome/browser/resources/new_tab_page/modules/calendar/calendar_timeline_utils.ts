@@ -29,6 +29,7 @@ export interface TimelineBlock {
   laneIndex: number;
   laneCount: number;
   title: string;
+  timeRange: string;
   isExpanded: boolean;
   isPast: boolean;
 }
@@ -156,10 +157,20 @@ interface ClippedTimelineEvent {
   startMs: number;
   endMs: number;
   title: string;
+  timeRange: string;
   isExpanded: boolean;
   isPast: boolean;
   laneIndex: number;
   laneCount: number;
+}
+
+/**
+ * Formats an event's unclipped start and end timestamps as a locale-aware
+ * short time range (e.g. "10:30 – 11:00 AM").
+ */
+function formatEventTimeRange(startMs: number, endMs: number): string {
+  return Intl.DateTimeFormat(undefined, {timeStyle: 'short'})
+      .formatRange(new Date(startMs), new Date(endMs));
 }
 
 /**
@@ -170,9 +181,9 @@ function clipTimelineEvent(
     event: CalendarEvent, index: number, expandedEventIndex: number,
     doubleBookedIndices: number[], nowMs: number,
     window: TimelineWindow): ClippedTimelineEvent|null {
+  const rawStartMs = toJsTimestamp(event.startTime);
   const rawEndMs = toJsTimestamp(event.endTime);
-  const startMs =
-      Math.max(window.windowStartMs, toJsTimestamp(event.startTime));
+  const startMs = Math.max(window.windowStartMs, rawStartMs);
   const endMs = Math.min(window.windowEndMs, rawEndMs);
   if (endMs <= startMs) {
     return null;
@@ -185,6 +196,7 @@ function clipTimelineEvent(
     startMs,
     endMs,
     title: event.title,
+    timeRange: formatEventTimeRange(rawStartMs, rawEndMs),
     isExpanded,
     isPast: !isExpanded && rawEndMs <= nowMs,
     laneIndex: 0,
@@ -275,17 +287,19 @@ export function computeTimelineLayout(
   assignLanes(clippedEvents, expandedEventIndex);
 
   const windowDurationMs = window.windowEndMs - window.windowStartMs;
-  const blocks: TimelineBlock[] = clippedEvents.map(entry => ({
-    leftPercent:
-        toWindowPercent(entry.startMs - window.windowStartMs, windowDurationMs),
-    widthPercent:
-        toWindowPercent(entry.endMs - entry.startMs, windowDurationMs),
-    laneIndex: entry.laneIndex,
-    laneCount: entry.laneCount,
-    title: entry.title,
-    isExpanded: entry.isExpanded,
-    isPast: entry.isPast,
-  }));
+  const blocks: TimelineBlock[] = clippedEvents.map(
+      entry => ({
+        leftPercent: toWindowPercent(
+            entry.startMs - window.windowStartMs, windowDurationMs),
+        widthPercent:
+            toWindowPercent(entry.endMs - entry.startMs, windowDurationMs),
+        laneIndex: entry.laneIndex,
+        laneCount: entry.laneCount,
+        title: entry.title,
+        timeRange: entry.timeRange,
+        isExpanded: entry.isExpanded,
+        isPast: entry.isPast,
+      }));
 
   return {
     ticks: window.ticks,
