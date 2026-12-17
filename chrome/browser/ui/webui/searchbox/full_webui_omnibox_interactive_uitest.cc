@@ -3078,6 +3078,41 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
       WaitForGoogleSearch(kTab1, {{"q", base::UTF16ToUTF8(kKanji)}}));
 }
 
+// Verifies that an IME composition in the WebUI input is underlined. Blink
+// paints the default composition underline (which `SetWebUICompositionText()`
+// gets, since it passes no spans) in the input's text fill color, so while
+// composing, the input must paint its text in an opaque color, rather than
+// leave it transparent for the #mirror under it to paint.
+IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
+                       ImeCompositionIsUnderlined) {
+  // Waits until the input (`expected_input` is true) or the #mirror under it,
+  // and not both, paints the input's text.
+  auto wait_for_text_painter = [this](bool expected_input) {
+    return InAnyContext(WaitForJsConditionAt(
+        kPopupWebView, kWebUIInput,
+        base::StringPrintf(R"((el) => {
+          const fill =
+              getComputedStyle(el).getPropertyValue('-webkit-text-fill-color');
+          const mirror = el.getRootNode().getElementById('mirror');
+          const inputPaints = fill !== 'rgba(0, 0, 0, 0)';
+          const mirrorPaints =
+              getComputedStyle(mirror).visibility === 'visible';
+          return inputPaints === %s && mirrorPaints !== inputPaints;
+        })",
+                           expected_input ? "true" : "false")));
+  };
+  RunTestSequence(OpenNtpAndWaitForPopupReady(kTab1), InputWebUIText("abc"),
+                  wait_for_text_painter(false),
+                  SetWebUICompositionText(u"にほん"),
+                  InAnyContext(WaitForWebUIInputValue("abcにほん")),
+                  wait_for_text_painter(true), SetWebUICompositionText(u"日本"),
+                  InAnyContext(WaitForWebUIInputValue("abc日本")),
+                  wait_for_text_painter(true), CommitWebUIComposition(u"日本"),
+                  wait_for_text_painter(false),
+                  InAnyContext(CheckJsResultAt(kPopupWebView, kWebUIInput,
+                                               "el => el.value", "abc日本")));
+}
+
 // Verifies that accented Latin and Devanagari (Hindi) text, which keyboard
 // layouts enter without composing, is shown in the WebUI input and its
 // suggestions, and is searched for unchanged.

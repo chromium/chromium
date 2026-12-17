@@ -1487,6 +1487,50 @@ suite('SearchboxInputTest', () => {
         window.getComputedStyle(input.inputElement, '::selection').color);
   });
 
+  // Blink paints the default composition underline in the input's text color,
+  // so the input must paint its own text while composing.
+  test('Input paints its own text while composing', async () => {
+    for (const multiLineEnabled of [false, true]) {
+      const message = `multiLineEnabled: ${multiLineEnabled}`;
+      input = await createInput({urlEmphasisEnabled: true, multiLineEnabled});
+      const textColor = 'rgb(1, 2, 3)';
+      input.style.setProperty('--color-omnibox-text', textColor);
+      input.setInput({text: 'https://example.com/', inline: ''});
+      await input.updateComplete;
+      const mirror = input.shadowRoot.querySelector<HTMLElement>('#mirror');
+      assertTrue(!!mirror);
+      function assertInputPaintsText(paintsText: boolean) {
+        assertEquals(
+            paintsText ? textColor : 'rgba(0, 0, 0, 0)',
+            window.getComputedStyle(input.inputElement).color, message);
+        assertEquals(
+            paintsText ? 'hidden' : 'visible',
+            window.getComputedStyle(mirror!).visibility, message);
+      }
+      assertInputPaintsText(false);
+
+      input.inputElement.dispatchEvent(
+          new CompositionEvent('compositionstart', {data: ''}));
+      await input.updateComplete;
+      assertInputPaintsText(true);
+
+      input.inputElement.dispatchEvent(
+          new CompositionEvent('compositionend', {data: 'に'}));
+      await input.updateComplete;
+      assertInputPaintsText(false);
+
+      // Setting the input's value drops the composition, without a
+      // 'compositionend' event.
+      input.inputElement.dispatchEvent(
+          new CompositionEvent('compositionstart', {data: ''}));
+      await input.updateComplete;
+      assertInputPaintsText(true);
+      input.setInput({text: 'https://example.org/', inline: ''});
+      await input.updateComplete;
+      assertInputPaintsText(false);
+    }
+  });
+
   test('Input background never covers the mirror element', async () => {
     for (const multiLineEnabled of [false, true]) {
       input = await createInput({urlEmphasisEnabled: true, multiLineEnabled});

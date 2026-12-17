@@ -189,6 +189,7 @@ export class SearchboxInputElement extends SearchboxInputElementBase {
       showEllipsis_: {type: Boolean, reflect: true, attribute: 'show-ellipsis'},
       hasInlineSelection_:
           {type: Boolean, reflect: true, attribute: 'has-inline-selection'},
+      isComposing_: {type: Boolean, reflect: true, attribute: 'composing'},
       placeholderText: {type: String},
       searchboxAriaDescription: {type: String},
       searchboxAriaLabel: {type: String},
@@ -224,6 +225,8 @@ export class SearchboxInputElement extends SearchboxInputElementBase {
   accessor forceSingleLine_: boolean = false;
   accessor showEllipsis_: boolean = false;
   accessor hasInlineSelection_: boolean = false;
+  // Whether an IME composition is active in `#input`.
+  accessor isComposing_: boolean = false;
   accessor placeholderText: string|undefined = undefined;
   accessor searchboxAriaDescription: string = '';
   accessor searchboxAriaLabel: string = '';
@@ -531,7 +534,12 @@ export class SearchboxInputElement extends SearchboxInputElementBase {
     this.updateEllipsisState_();
   }
 
+  protected onInputCompositionstart_() {
+    this.isComposing_ = true;
+  }
+
   protected onInputCompositionend_(e: CompositionEvent) {
+    this.isComposing_ = false;
     // A composition that ends because the input loses focus isn't committed by
     // the user.
     if (this.inputBlurred_) {
@@ -766,6 +774,8 @@ export class SearchboxInputElement extends SearchboxInputElementBase {
     if (input && newInputValue !== input.value) {
       input.value = newInputValue;
       needsSelectionUpdate = true;  // Setting .value blows away selection.
+      // It also drops any composition, without a 'compositionend' event.
+      this.isComposing_ = false;
     }
 
     let shouldScrollToEnd = false;
