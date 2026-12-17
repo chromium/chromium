@@ -25,9 +25,9 @@ import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.components.payments.test_support.DefaultPaymentFeatureConfig;
 import org.chromium.components.payments.test_support.PaymentRequestServiceBuilder;
+import org.chromium.content.browser.framehost.NavigationControllerImpl;
 import org.chromium.content.browser.webcontents.WebContentsImpl;
 import org.chromium.content.browser.webcontents.WebContentsImplJni;
-import org.chromium.content_public.browser.NavigationController;
 import org.chromium.content_public.browser.RenderFrameHost;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.mojo.system.MojoException;
@@ -66,7 +66,7 @@ public class PaymentRequestServiceTest implements PaymentRequestClient {
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.WARN);
 
-    @Mock private NavigationController mNavigationController;
+    @Mock private NavigationControllerImpl mNavigationController;
     @Mock private WebContentsImpl.Natives mWebContentsJniMock;
     @Mock private PaymentRequestWebContentsData.Natives mWebContentsDataJniMock;
 

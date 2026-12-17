@@ -16,3 +16,9 @@ include_rules = [
   "-content/public/android",
   "+content/public/android/java/src/org/chromium/content_public"
 ]
+
+specific_include_rules = {
+  ".*PaymentRequestServiceTest\\.java": [
+    "+content/public/android/java/src/org/chromium/content/browser/framehost/NavigationControllerImpl.java",
+  ],
+}

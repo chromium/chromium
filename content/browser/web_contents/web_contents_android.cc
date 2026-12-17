@@ -210,7 +210,7 @@ WebContentsAndroid::WebContentsAndroid(WebContentsImpl* web_contents)
   JNIEnv* env = AttachCurrentThread();
   java_peer_id_ = Java_WebContentsImpl_createAndGetPeerId(
       env, reinterpret_cast<intptr_t>(this),
-      navigation_controller_.GetJavaObject());
+      navigation_controller_.CreateJavaObject(env));
 }
 
 WebContentsAndroid::~WebContentsAndroid() {

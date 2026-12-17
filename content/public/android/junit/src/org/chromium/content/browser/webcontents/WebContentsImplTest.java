@@ -5,12 +5,16 @@
 package org.chromium.content.browser.webcontents;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import android.os.Parcel;
@@ -23,10 +27,12 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Feature;
-import org.chromium.content_public.browser.NavigationController;
+import org.chromium.content.browser.framehost.NavigationControllerImpl;
+import org.chromium.content.browser.framehost.NavigationControllerImplJni;
 import org.chromium.content_public.browser.StylusWritingHandler;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.EventForwarder;
@@ -34,8 +40,9 @@ import org.chromium.ui.base.EventForwarder;
 /** Unit tests for {@link WebContentsImpl}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class WebContentsImplTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
-    @Mock private NavigationController mNavigationController;
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+    @Mock private NavigationControllerImpl mNavigationController;
+    @Mock private NavigationControllerImpl.Natives mMockNavigationControllerJni;
     @Mock private WebContentsImpl.Natives mWebContentsJniMock;
     @Mock private EventForwarder mEventForwarder;
     @Mock private StylusWritingHandler mStylusWritingHandler;
@@ -123,5 +130,20 @@ public class WebContentsImplTest {
         assertNull(WebContentsImpl.CREATOR.createFromParcel(parcel));
         parcel.recycle();
         recreated.destroy();
+    }
+
+    @Test
+    public void testClearNativePtrDestroysNavigationController() {
+        NavigationControllerImplJni.setInstanceForTesting(mMockNavigationControllerJni);
+        doReturn(true).when(mMockNavigationControllerJni).canGoBack(1234L);
+        NavigationControllerImpl navController = new NavigationControllerImpl(1234L);
+        WebContentsImpl webContents =
+                WebContentsImpl.create(mNativeWebContentsAndroid, navController);
+
+        assertTrue(navController.canGoBack());
+        webContents.clearNativePtr();
+
+        assertFalse(navController.canGoBack());
+        verify(mMockNavigationControllerJni, times(1)).canGoBack(anyLong());
     }
 }

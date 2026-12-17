@@ -6,7 +6,6 @@ package org.chromium.content.browser.framehost;
 
 import android.graphics.Bitmap;
 import android.os.SystemClock;
-import android.util.LongSparseArray;
 
 import androidx.annotation.VisibleForTesting;
 
@@ -33,22 +32,16 @@ import org.chromium.url.Origin;
  * NavigationControllerImpl object.
  */
 @JNINamespace("content")
-// TODO(tedchoc): Remove the package restriction once this class moves to a non-public content
-//                package whose visibility will be enforced via DEPS.
 @NullMarked
-/* package */ class NavigationControllerImpl implements NavigationController {
-    // Using ScopedJavaGlobalRef in the owning C++ object to keep the Java object alive consumes an
-    // entry per instance in the finite global ref table. This scales poorly with a large number of
-    // WebContents. As a workaround, the C++ owner uses a JavaObjectWeakGlobalRef and an entry is
-    // kept in the a static map of the native pointer to Java objects to prevent garbage collection.
-    private static final LongSparseArray<NavigationControllerImpl> sNavigationControllerImpls =
-            new LongSparseArray<>();
-
+public class NavigationControllerImpl implements NavigationController {
+    // Owned by WebContentsImpl (which clears this pointer in clearNativePtr()), so native
+    // NavigationControllerAndroid holds no JNI reference.
     private long mNativeNavigationControllerAndroid;
 
-    private NavigationControllerImpl(long nativeNavigationControllerAndroid) {
+    @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
+    public NavigationControllerImpl(long nativeNavigationControllerAndroid) {
+        assert nativeNavigationControllerAndroid != 0;
         mNativeNavigationControllerAndroid = nativeNavigationControllerAndroid;
-        sNavigationControllerImpls.put(nativeNavigationControllerAndroid, this);
     }
 
     @CalledByNative
@@ -56,12 +49,8 @@ import org.chromium.url.Origin;
         return new NavigationControllerImpl(nativeNavigationControllerAndroid);
     }
 
-    @CalledByNative
-    private void destroy() {
+    public void destroy() {
         assert mNativeNavigationControllerAndroid != 0;
-        var removedValue = sNavigationControllerImpls.get(mNativeNavigationControllerAndroid);
-        sNavigationControllerImpls.remove(mNativeNavigationControllerAndroid);
-        assert removedValue != null;
         mNativeNavigationControllerAndroid = 0;
     }
 
@@ -430,8 +419,9 @@ import org.chromium.url.Origin;
                 isInitialEntry);
     }
 
+    @VisibleForTesting(otherwise = VisibleForTesting.PACKAGE_PRIVATE)
     @NativeMethods
-    interface Natives {
+    public interface Natives {
         boolean canGoBack(long nativeNavigationControllerAndroid);
 
         boolean canGoForward(long nativeNavigationControllerAndroid);

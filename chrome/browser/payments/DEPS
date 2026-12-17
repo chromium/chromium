@@ -15,6 +15,7 @@ specific_include_rules = {
     "+device/fido/virtual_fido_device_factory.h",
   ],
   ".*PaymentRequestIntegrationTest.java": [
+    "+content/public/android/java/src/org/chromium/content/browser/framehost/NavigationControllerImpl.java",
     "+content/public/android/java/src/org/chromium/content/browser/webcontents/WebContentsImpl.java",
   ],
 }

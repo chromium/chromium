@@ -34,9 +34,9 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.blink_public.common.BlinkFeatures;
+import org.chromium.content.browser.framehost.NavigationControllerImpl;
 import org.chromium.content.browser.webcontents.WebContentsImpl;
 import org.chromium.content.browser.webcontents.WebContentsImplJni;
-import org.chromium.content_public.browser.NavigationController;
 import org.chromium.ui.base.EventForwarder;
 import org.chromium.ui.base.MotionEventTestUtils;
 import org.chromium.ui.util.MotionEventUtils;
@@ -48,7 +48,7 @@ public class ContentUiEventHandlerTest {
 
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
 
-    @Mock private NavigationController mNavigationController;
+    @Mock private NavigationControllerImpl mNavigationController;
     @Mock private WebContentsImpl.Natives mWebContentsJniMock;
     @Mock private ContentUiEventHandler.Natives mContentUiEventHandlerJniMock;
     @Mock private Gamepad mGamepad;

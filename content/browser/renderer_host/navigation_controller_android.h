@@ -7,7 +7,6 @@
 
 #include <jni.h>
 
-#include "base/android/jni_weak_ref.h"
 #include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -36,7 +35,9 @@ class CONTENT_EXPORT NavigationControllerAndroid {
     return navigation_controller_;
   }
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  // Creates a new Java NavigationControllerImpl bound to this object. Called
+  // once by WebContentsAndroid, whose Java WebContentsImpl owns the result.
+  base::android::ScopedJavaLocalRef<jobject> CreateJavaObject(JNIEnv* env);
 
   bool CanGoBack(JNIEnv* env);
   bool CanGoForward(JNIEnv* env);
@@ -117,11 +118,6 @@ class CONTENT_EXPORT NavigationControllerAndroid {
                                       bool skip_on_initial_navigation);
 
   raw_ptr<NavigationControllerImpl> navigation_controller_;
-  // A weak reference to the Java object. The Java object is kept alive by a
-  // static map in the Java code. ScopedJavaGlobalRef would scale poorly with a
-  // large number of WebContents as it consumes an entry in the finite global
-  // ref table.
-  JavaObjectWeakGlobalRef obj_;
   base::WeakPtrFactory<NavigationControllerAndroid> weak_factory_{this};
 };
 

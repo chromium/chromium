@@ -40,7 +40,6 @@
 #include "content/public/android/content_jni_headers/NavigationControllerImpl_jni.h"
 #include "content/public/android/content_jni_headers/NavigationResult_jni.h"
 
-using base::android::AttachCurrentThread;
 using base::android::ConvertJavaStringToUTF16;
 using base::android::ConvertJavaStringToUTF8;
 using base::android::ConvertUTF16ToJavaString;
@@ -130,26 +129,14 @@ namespace content {
 
 NavigationControllerAndroid::NavigationControllerAndroid(
     NavigationControllerImpl* navigation_controller)
-    : navigation_controller_(navigation_controller) {
-  JNIEnv* env = AttachCurrentThread();
-  obj_ =
-      JavaObjectWeakGlobalRef(env, Java_NavigationControllerImpl_create(
-                                       env, reinterpret_cast<intptr_t>(this)));
-}
+    : navigation_controller_(navigation_controller) {}
 
-NavigationControllerAndroid::~NavigationControllerAndroid() {
-  JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = obj_.get(env);
-  CHECK(!obj.is_null());
-  Java_NavigationControllerImpl_destroy(env, obj);
-}
+NavigationControllerAndroid::~NavigationControllerAndroid() = default;
 
-base::android::ScopedJavaLocalRef<jobject>
-NavigationControllerAndroid::GetJavaObject() {
-  JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = obj_.get(env);
-  CHECK(!obj.is_null());
-  return obj;
+ScopedJavaLocalRef<jobject> NavigationControllerAndroid::CreateJavaObject(
+    JNIEnv* env) {
+  return Java_NavigationControllerImpl_create(env,
+                                              reinterpret_cast<intptr_t>(this));
 }
 
 bool NavigationControllerAndroid::CanGoBack(JNIEnv* env) {

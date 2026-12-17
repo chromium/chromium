@@ -48,6 +48,7 @@ import org.chromium.content.browser.ViewEventSinkImpl;
 import org.chromium.content.browser.WindowEventObserver;
 import org.chromium.content.browser.WindowEventObserverManager;
 import org.chromium.content.browser.accessibility.ViewStructureBuilder;
+import org.chromium.content.browser.framehost.NavigationControllerImpl;
 import org.chromium.content.browser.framehost.RenderFrameHostDelegate;
 import org.chromium.content.browser.framehost.RenderFrameHostImpl;
 import org.chromium.content.browser.input.ImeAdapterImpl;
@@ -161,7 +162,7 @@ public class WebContentsImpl
 
     private long mNativeWebContentsAndroid;
     private final long mPeerId;
-    private final NavigationController mNavigationController;
+    private final NavigationControllerImpl mNavigationController;
 
     // Lazily created proxy observer for handling all Java-based WebContentsObservers.
     private @Nullable WebContentsObserverProxy mObserverProxy;
@@ -215,7 +216,7 @@ public class WebContentsImpl
     }
 
     private WebContentsImpl(
-            long nativeWebContentsAndroid, NavigationController navigationController) {
+            long nativeWebContentsAndroid, NavigationControllerImpl navigationController) {
         assert nativeWebContentsAndroid != 0;
         mNativeWebContentsAndroid = nativeWebContentsAndroid;
         mNavigationController = navigationController;
@@ -225,14 +226,14 @@ public class WebContentsImpl
 
     @VisibleForTesting(otherwise = VisibleForTesting.PACKAGE_PRIVATE)
     public static WebContentsImpl create(
-            long nativeWebContentsAndroid, NavigationController navigationController) {
+            long nativeWebContentsAndroid, NavigationControllerImpl navigationController) {
         return new WebContentsImpl(nativeWebContentsAndroid, navigationController);
     }
 
     /** Native keeps only the returned peer ID and looks the instance up via getJavaObject(). */
     @CalledByNative
     private static long createAndGetPeerId(
-            long nativeWebContentsAndroid, NavigationController navigationController) {
+            long nativeWebContentsAndroid, NavigationControllerImpl navigationController) {
         return create(nativeWebContentsAndroid, navigationController).mPeerId;
     }
 
@@ -321,6 +322,7 @@ public class WebContentsImpl
         var removedValue = sWebContentsMap.get(mPeerId);
         sWebContentsMap.remove(mPeerId);
         assert removedValue != null;
+        mNavigationController.destroy();
     }
 
     // =================== RenderFrameHostDelegate overrides ===================
