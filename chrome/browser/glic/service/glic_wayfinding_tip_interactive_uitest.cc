@@ -177,13 +177,13 @@ class GlicWayfindingTipInteractiveTest : public GlicBrowserFeaturePromoTest {
                      "ActiveTabPanelClosed"));
   }
 
-  auto CheckCueResult(WayfindingCueResult result) {
+  auto CheckCueResult(WayfindingCueResult result, int count = 1) {
     return CheckResult(
         [this, result]() {
           return histograms_.GetBucketCount("Glic.Wayfinding.CueResult",
                                             result);
         },
-        1, "CheckCueResult");
+        count, "CheckCueResult");
   }
 
   auto CheckCueCount(int count) {
@@ -218,6 +218,40 @@ IN_PROC_BROWSER_TEST_F(GlicWayfindingTipInteractiveTest, UserCloseShowsTip) {
       SetPromptSent(), OpenFromRightClick(), CloseFromPanel(),
       WaitForPromo(feature_engagement::kIPHGlicAskGeminiWayfindingFeature),
       CheckCueResult(WayfindingCueResult::kWouldCue), CheckCueCount(1));
+}
+
+// When Feature Engagement's config blocks the tip, e.g. once the feature was
+// used, the cue still plays without it.
+IN_PROC_BROWSER_TEST_F(GlicWayfindingTipInteractiveTest,
+                       TipBlockedByConfigStillPlaysCue) {
+  RunTestSequence(
+      SetPromptSent(), Do([this]() {
+        // Marking the feature as used makes User Education refuse the tip.
+        BrowserUserEducationInterface::From(GetBrowser())
+            ->NotifyFeaturePromoFeatureUsed(
+                feature_engagement::kIPHGlicAskGeminiWayfindingFeature,
+                FeaturePromoFeatureUsedAction::kIgnorePromoIfPresent);
+      }),
+      OpenFromRightClick(), CloseFromPanel(), CheckNoTip(),
+      CheckCueResult(WayfindingCueResult::kWouldCue), CheckCueCount(1));
+}
+
+// Once the user has seen and dismissed the one-time tip, later closes (after
+// the 24h cooldown) still play the button cue without showing the tip again.
+IN_PROC_BROWSER_TEST_F(GlicWayfindingTipInteractiveTest,
+                       CueStillPlaysAfterTipWasDismissed) {
+  RunTestSequence(
+      SetPromptSent(), OpenFromRightClick(), CloseFromPanel(),
+      WaitForPromo(feature_engagement::kIPHGlicAskGeminiWayfindingFeature),
+      CheckCueCount(1),
+      PressButton(user_education::HelpBubbleView::kCloseButtonIdForTesting),
+      WaitForHide(
+          user_education::HelpBubbleView::kHelpBubbleElementIdForTesting),
+      Do([this]() {
+        GetProfile()->GetPrefs()->ClearPref(prefs::kGlicWayfindingLastCueTime);
+      }),
+      OpenFromRightClick(), CloseFromPanel(), CheckNoTip(),
+      CheckCueResult(WayfindingCueResult::kWouldCue, 2), CheckCueCount(2));
 }
 
 IN_PROC_BROWSER_TEST_F(GlicWayfindingTipInteractiveTest, TabCloseShowsTip) {

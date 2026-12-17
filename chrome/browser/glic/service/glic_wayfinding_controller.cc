@@ -16,11 +16,16 @@
 #if !BUILDFLAG(IS_ANDROID)
 #include <string>
 
+#include "base/check.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "base/memory/weak_ptr.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/glic/browser_ui/glic_button_controller.h"
 #include "chrome/browser/glic/common/instance_independent_hotkey_manager.h"
 #include "chrome/browser/glic/glic_hotkey.h"
 #include "chrome/browser/glic/glic_pref_names_internal.h"
+#include "chrome/browser/glic/public/glic_side_panel_coordinator.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
@@ -33,6 +38,7 @@
 #include "components/feature_engagement/public/feature_constants.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/user_education/common/feature_promo/feature_promo_controller.h"
+#include "components/user_education/common/feature_promo/feature_promo_result.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/accelerators/accelerator.h"
@@ -128,17 +134,30 @@ void SetWayfindingTipText(BrowserWindowInterface& window,
   }
 }
 
-// Asks User Education to show the Ask Gemini Wayfinding tip in `window`. User
-// Education decides whether the tip shows.
-void MaybeShowWayfindingTip(BrowserWindowInterface& window) {
-  auto* user_education = BrowserUserEducationInterface::From(&window);
-  if (!user_education) {
-    return;
-  }
+// Asks User Education to show the Ask Gemini Wayfinding tip in `window`. It
+// decides whether the tip shows, and calls `on_result` once the tip shows or
+// won't.
+void MaybeShowWayfindingTip(
+    BrowserUserEducationInterface& user_education,
+    BrowserWindowInterface& window,
+    user_education::FeaturePromoController::ShowPromoResultCallback on_result) {
   user_education::FeaturePromoParams params(
       feature_engagement::kIPHGlicAskGeminiWayfindingFeature);
   SetWayfindingTipText(window, params);
-  user_education->MaybeShowFeaturePromo(std::move(params));
+  params.show_promo_result_callback = std::move(on_result);
+  user_education.MaybeShowFeaturePromo(std::move(params));
+}
+
+// Whether to still play the cue given User Education's decision for the tip.
+// Plays the cue if the tip showed or won't show for this user (e.g. it was
+// dismissed, its IPH flag is off, Feature Engagement's config blocks it, or the
+// profile is in User Education's new-profile grace period). Only holds back the
+// cue on blockers that pass, e.g. another promo.
+bool ShouldPlayCueForTipResult(user_education::FeaturePromoResult result) {
+  return result || result.is_permanently_blocked() ||
+         result == user_education::FeaturePromoResult::kFeatureDisabled ||
+         result == user_education::FeaturePromoResult::kBlockedByConfig ||
+         result == user_education::FeaturePromoResult::kBlockedByNewProfile;
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
@@ -168,6 +187,9 @@ GlicWayfindingController::GlicWayfindingController(PrefService* pref_service,
 GlicWayfindingController::~GlicWayfindingController() = default;
 
 void GlicWayfindingController::OnInvoke(mojom::InvocationSource source) {
+#if !BUILDFLAG(IS_ANDROID)
+  CancelPendingTip();
+#endif  // !BUILDFLAG(IS_ANDROID)
   if (!was_opened_before_ &&
       pref_service_->GetInteger(prefs::kGlicWayfindingFirstInvocationSource) ==
           std::to_underlying(mojom::InvocationSource::kUnsupported)) {
@@ -183,6 +205,10 @@ void GlicWayfindingController::OnToggleWhileShowing(
     mojom::InvocationSource source) {
   if (IsSelfStartedOpen(source)) {
     pref_service_->SetBoolean(prefs::kGlicWayfindingUsedSelfStartedOpen, true);
+#if !BUILDFLAG(IS_ANDROID)
+    CancelPendingTip();
+    AbortTip();
+#endif  // !BUILDFLAG(IS_ANDROID)
   }
 }
 
@@ -194,36 +220,50 @@ void GlicWayfindingController::OnUserLeftPanel(
 #if !BUILDFLAG(IS_ANDROID)
   const SkipState skip = GetSkipState(window);
   GlicButtonController* button_controller = GlicButtonController::From(&window);
+  const bool show_ui = features::kGlicAskGeminiWayfindingShowUi.Get();
+  const bool would_cue =
+      CheckCue(skip.promotions_disabled, skip.button_shown, skip.button_can_cue,
+               skip.promo_showing) == WayfindingCueResult::kWouldCue;
+  if (would_cue) {
+    CancelPendingTip();
+  }
+  // The tip is only for closing the panel or its tab, or opening a new tab
+  // page, once the user has sent a prompt. Wait for User Education to decide,
+  // so the cue and tip appear together and the cue isn't counted if a
+  // transient blocker holds the tip back.
+  auto* user_education = BrowserUserEducationInterface::From(&window);
+  if (show_ui && user_education &&
+      (closed_by_user || IsOnNewlyOpenedNewTabPage(window)) &&
+      pref_service_->HasPrefPath(prefs::kGlicLastPromptTime) && would_cue) {
+    // `kWouldCue` means the button can cue, so `button_controller` is set.
+    HoldOpenLook(*button_controller);
+    pending_tip_ = true;
+    tip_window_ = window.GetWeakPtr();
+    MaybeShowWayfindingTip(
+        *user_education, window,
+        base::BindOnce(&GlicWayfindingController::OnTipResult,
+                       tip_result_weak_ptr_factory_.GetWeakPtr(), reporter,
+                       window.GetWeakPtr()));
+    return;
+  }
   if (!RecordCueResult(reporter, skip.promotions_disabled, skip.button_shown,
                        skip.button_can_cue, skip.promo_showing)) {
     return;
   }
-  if (!features::kGlicAskGeminiWayfindingShowUi.Get()) {
+  if (!show_ui) {
     pref_service_->SetBoolean(prefs::kGlicWayfindingCuesCountedWithoutUi, true);
     return;
   }
   button_controller->PlayWayfindingCue();
-  // The tip is for closing the panel or its tab, or opening a new tab page,
-  // once the user has sent a prompt.
-  if ((closed_by_user || IsOnNewlyOpenedNewTabPage(window)) &&
-      pref_service_->HasPrefPath(prefs::kGlicLastPromptTime)) {
-    tip_window_ = window.GetWeakPtr();
-    MaybeShowWayfindingTip(window);
-  }
 #endif  // !BUILDFLAG(IS_ANDROID)
 }
 
 void GlicWayfindingController::OnPanelShown() {
 #if !BUILDFLAG(IS_ANDROID)
+  CancelPendingTip();
   // Don't report the feature as used: that would stop the tip from ever
   // showing, since every Wayfinding user opens Glic before the tip.
-  if (auto window = std::exchange(tip_window_, nullptr)) {
-    if (auto* user_education =
-            BrowserUserEducationInterface::From(window.get())) {
-      user_education->AbortFeaturePromo(
-          feature_engagement::kIPHGlicAskGeminiWayfindingFeature);
-    }
-  }
+  AbortTip();
 #endif  // !BUILDFLAG(IS_ANDROID)
 }
 
@@ -244,18 +284,20 @@ bool GlicWayfindingController::IsEligible() const {
       pref_service_->GetInteger(prefs::kGlicWayfindingFirstInvocationSource)));
 }
 
-WayfindingCueResult GlicWayfindingController::MaybeCountCue(
-    bool promotions_disabled, bool button_shown, bool button_can_cue,
-    bool promo_showing) {
+WayfindingCueResult GlicWayfindingController::CheckCue(
+    bool promotions_disabled,
+    bool button_shown,
+    bool button_can_cue,
+    bool promo_showing) const {
   if (!IsEligible()) {
     return WayfindingCueResult::kNotEligible;
   }
-  int cue_count = pref_service_->GetInteger(prefs::kGlicWayfindingCueCount);
-  if (cue_count >= kMaxCuesPerProfile) {
+  if (pref_service_->GetInteger(prefs::kGlicWayfindingCueCount) >=
+      kMaxCuesPerProfile) {
     return WayfindingCueResult::kProfileCapReached;
   }
-  const base::Time now = base::Time::Now();
-  if (now - pref_service_->GetTime(prefs::kGlicWayfindingLastCueTime) <
+  if (base::Time::Now() -
+          pref_service_->GetTime(prefs::kGlicWayfindingLastCueTime) <
       kMinTimeBetweenCues) {
     return WayfindingCueResult::kNotEnoughTimeBetweenCues;
   }
@@ -272,9 +314,24 @@ WayfindingCueResult GlicWayfindingController::MaybeCountCue(
   if (promo_showing) {
     return WayfindingCueResult::kPromoShowing;
   }
-  pref_service_->SetInteger(prefs::kGlicWayfindingCueCount, cue_count + 1);
-  pref_service_->SetTime(prefs::kGlicWayfindingLastCueTime, now);
   return WayfindingCueResult::kWouldCue;
+}
+
+WayfindingCueResult GlicWayfindingController::MaybeCountCue(
+    bool promotions_disabled,
+    bool button_shown,
+    bool button_can_cue,
+    bool promo_showing) {
+  WayfindingCueResult result = CheckCue(promotions_disabled, button_shown,
+                                        button_can_cue, promo_showing);
+  if (result == WayfindingCueResult::kWouldCue) {
+    pref_service_->SetInteger(
+        prefs::kGlicWayfindingCueCount,
+        pref_service_->GetInteger(prefs::kGlicWayfindingCueCount) + 1);
+    pref_service_->SetTime(prefs::kGlicWayfindingLastCueTime,
+                           base::Time::Now());
+  }
+  return result;
 }
 
 GlicWayfindingController::SkipState GlicWayfindingController::GetSkipState(
@@ -300,5 +357,97 @@ GlicWayfindingController::SkipState GlicWayfindingController::GetSkipState(
 #endif  // !BUILDFLAG(IS_ANDROID)
   return skip;
 }
+
+#if !BUILDFLAG(IS_ANDROID)
+void GlicWayfindingController::OnTipResult(
+    GlicMetricReporter reporter,
+    base::WeakPtr<BrowserWindowInterface> window,
+    user_education::FeaturePromoResult result) {
+  CHECK(std::exchange(pending_tip_, false));
+  base::ScopedClosureRunner release_hold = std::move(open_look_hold_);
+  const bool tip_shown = static_cast<bool>(result);
+  // Only keep `tip_window_` while a tip is actually showing so later events
+  // (like reopening Glic) can abort it; when User Education didn't show a tip,
+  // clear the pointer once up front so it doesn't linger.
+  if (!tip_shown) {
+    tip_window_.reset();
+  }
+
+  // Decide whether to play the cue. If the window closed, has no active tab, or
+  // Glic is already showing on the active tab, skip recording a cue result; if
+  // the tip just showed, it is aborted below.
+  TabListInterface* tab_list =
+      window ? TabListInterface::From(window.get()) : nullptr;
+  tabs::TabInterface* tab = tab_list ? tab_list->GetActiveTab() : nullptr;
+  const bool can_record = tab && !GlicSidePanelCoordinator::IsShowing(tab);
+  bool cue_allowed = false;
+  if (can_record && !ShouldPlayCueForTipResult(result)) {
+    reporter.RecordEnumeration("Wayfinding.CueResult",
+                               WayfindingCueResult::kTipNotShown);
+  } else if (can_record) {
+    SkipState skip = GetSkipState(*window);
+    // If the tip showed and is still active, the promo showing is the tip
+    // itself.
+    auto* user_education =
+        tip_shown ? BrowserUserEducationInterface::From(window.get()) : nullptr;
+    if (user_education &&
+        user_education->IsFeaturePromoActive(
+            feature_engagement::kIPHGlicAskGeminiWayfindingFeature)) {
+      skip.promo_showing = false;
+    }
+    cue_allowed =
+        RecordCueResult(reporter, skip.promotions_disabled, skip.button_shown,
+                        skip.button_can_cue, skip.promo_showing);
+  }
+
+  if (cue_allowed) {
+    if (auto* button_controller = GlicButtonController::From(window.get())) {
+      button_controller->PlayWayfindingCue();
+    }
+  } else if (tip_shown) {
+    // Abort the tip when no cue plays (the window closed or has no active tab,
+    // Glic is showing, or a cap/skip blocked it) so a tip is never left showing
+    // on its own. `AbortTip()` also resets `tip_window_` (and skips aborting if
+    // the window already closed).
+    AbortTip();
+  }
+}
+
+void GlicWayfindingController::HoldOpenLook(
+    GlicButtonController& button_controller) {
+  open_look_hold_.RunAndReset();
+  button_controller.SetHoldingWayfindingOpenLook(true);
+  open_look_hold_.ReplaceClosure(base::BindOnce(
+      [](base::WeakPtr<GlicButtonController> controller) {
+        if (controller) {
+          controller->SetHoldingWayfindingOpenLook(false);
+        }
+      },
+      button_controller.GetWeakPtr()));
+}
+
+void GlicWayfindingController::CancelPendingTip() {
+  const bool was_pending = std::exchange(pending_tip_, false);
+  // User Education posts a dropped tip's result, which must not resolve a
+  // newer tip.
+  tip_result_weak_ptr_factory_.InvalidateWeakPtrs();
+  // Drop the tip if it's still queued or just showed before its callback ran,
+  // so it can't stay up after the close it was for no longer applies.
+  if (was_pending) {
+    AbortTip();
+  }
+  open_look_hold_.RunAndReset();
+}
+
+void GlicWayfindingController::AbortTip() {
+  if (auto window = std::exchange(tip_window_, nullptr)) {
+    if (auto* user_education =
+            BrowserUserEducationInterface::From(window.get())) {
+      user_education->AbortFeaturePromo(
+          feature_engagement::kIPHGlicAskGeminiWayfindingFeature);
+    }
+  }
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace glic

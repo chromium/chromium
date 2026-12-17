@@ -10,14 +10,20 @@
 #include "chrome/browser/glic/host/glic.mojom-shared.h"
 
 #if !BUILDFLAG(IS_ANDROID)
+#include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 class BrowserWindowInterface;
 class PrefService;
 
+namespace user_education {
+class FeaturePromoResult;
+}  // namespace user_education
+
 namespace glic {
 
+class GlicButtonController;
 class GlicMetricReporter;
 
 // Outcome of a user leaving a Glic panel, for Glic.Wayfinding.CueResult.
@@ -32,7 +38,8 @@ enum class WayfindingCueResult {
   kPromoShowing = 5,
   kPromotionsDisabled = 6,
   kButtonCantCue = 7,
-  kMaxValue = kButtonCantCue,
+  kTipNotShown = 8,
+  kMaxValue = kTipNotShown,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicWayfindingCueResult)
 
@@ -54,7 +61,8 @@ class GlicWayfindingController {
 
   // Called when the user toggles Glic from `source` while it's showing, which
   // closes it, or keeps it open if closing isn't allowed. A toggle from the
-  // button or hotkey still shows the user knows where Glic lives.
+  // button or hotkey still shows the user knows where Glic lives, ending
+  // eligibility and dropping any pending or showing tip.
   void OnToggleWhileShowing(mojom::InvocationSource source);
 
   // Called when the user closes a Glic panel in `window` or switches away from
@@ -70,7 +78,7 @@ class GlicWayfindingController {
                        bool closed_by_user);
 
   // Called when a Glic panel shows, including on a tab where it was already
-  // open. Closes the Wayfinding tip.
+  // open. Closes the Wayfinding tip, or drops it if it's still pending.
   void OnPanelShown();
 
  private:
@@ -87,6 +95,12 @@ class GlicWayfindingController {
   // opened Glic from the button or hotkey since.
   bool IsEligible() const;
 
+  // Returns whether the profile may be cued now, or why not.
+  WayfindingCueResult CheckCue(bool promotions_disabled,
+                               bool button_shown,
+                               bool button_can_cue,
+                               bool promo_showing) const;
+
   // Counts a cue against the caps if the profile may be cued now.
   WayfindingCueResult MaybeCountCue(bool promotions_disabled, bool button_shown,
                                     bool button_can_cue, bool promo_showing);
@@ -95,12 +109,40 @@ class GlicWayfindingController {
   struct SkipState;
   SkipState GetSkipState(BrowserWindowInterface& window) const;
 
+#if !BUILDFLAG(IS_ANDROID)
+  // Counts and plays the cue once its tip resolves, or records `kTipNotShown`
+  // when a transient blocker holds the tip back. The skip conditions are
+  // checked again, since they may have changed while the tip was pending.
+  void OnTipResult(GlicMetricReporter reporter,
+                   base::WeakPtr<BrowserWindowInterface> window,
+                   user_education::FeaturePromoResult result);
+
+  // Keeps the button in its Gemini-open look until the pending tip resolves or
+  // is cancelled.
+  void HoldOpenLook(GlicButtonController& button_controller);
+
+  // Drops any pending tip (queued or already shown before its callback ran),
+  // ignoring any result User Education already sent for it, and releases the
+  // button's Gemini-open look.
+  void CancelPendingTip();
+
+  // Aborts the Wayfinding tip in `tip_window_` if present and clears
+  // `tip_window_`.
+  void AbortTip();
+#endif  // !BUILDFLAG(IS_ANDROID)
+
   raw_ptr<PrefService> pref_service_;
   const bool was_opened_before_;
 
 #if !BUILDFLAG(IS_ANDROID)
   // The window the tip was last requested in.
   base::WeakPtr<BrowserWindowInterface> tip_window_;
+  // Holds the button's Gemini-open look until the tip decision resolves.
+  base::ScopedClosureRunner open_look_hold_;
+  bool pending_tip_ = false;
+  // Only for tip results, so `CancelPendingTip()` can drop them all.
+  base::WeakPtrFactory<GlicWayfindingController> tip_result_weak_ptr_factory_{
+      this};
 #endif  // !BUILDFLAG(IS_ANDROID)
 };
 

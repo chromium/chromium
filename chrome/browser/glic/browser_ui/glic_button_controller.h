@@ -46,6 +46,9 @@ class GlicButtonController {
   // Whether the Ask Gemini button shown in the window can play the Ask Gemini
   // Wayfinding cue.
   bool CanPlayWayfindingCue() const;
+  // Keeps the Ask Gemini button's Gemini-open look while Wayfinding waits for
+  // its tip to decide.
+  void SetHoldingWayfindingOpenLook(bool hold);
   // Draws attention to the Ask Gemini button, for Ask Gemini Wayfinding.
   void PlayWayfindingCue();
 

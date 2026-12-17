@@ -84,6 +84,21 @@ bool GlicButtonController::CanPlayWayfindingCue() const {
   return delegate && delegate->CanPlayGlicWayfindingCue();
 }
 
+void GlicButtonController::SetHoldingWayfindingOpenLook(bool hold) {
+  if (hold) {
+    if (GlicSplitButtonDelegate* delegate =
+            split_button_controller_->GetActiveDelegate()) {
+      delegate->SetHoldingGlicWayfindingOpenLook(true);
+    }
+    return;
+  }
+  // Release on both delegates in case horizontal/vertical tabs changed while
+  // waiting.
+  CallOnBoth(base::BindRepeating([](GlicSplitButtonDelegate& delegate) {
+    delegate.SetHoldingGlicWayfindingOpenLook(false);
+  }));
+}
+
 void GlicButtonController::PlayWayfindingCue() {
   if (GlicSplitButtonDelegate* delegate =
           split_button_controller_->GetActiveDelegate()) {
