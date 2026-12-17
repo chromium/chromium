@@ -48,6 +48,15 @@ enum class TabIndicatorStyle {
   kMaxValue = kAroundTab,
 };
 
+// Persisted as an integer in `kAgentsFlyoutContent`. Do not renumber.
+enum class FlyoutContent {
+  // The Chrome-provided agents flyout.
+  kChrome = 0,
+  // The agent extension's action popup.
+  kAgent = 1,
+  kMaxValue = kAgent,
+};
+
 // Boolean preference controlling whether agent permission requests are
 // auto-approved without prompting the user.
 inline constexpr char kAgentsAutoApprovePermissions[] =
@@ -67,6 +76,9 @@ inline constexpr char kAgentsHoverBehavior[] = "agents.hover_behavior";
 // [0, kMaxHoverDelayMs].
 inline constexpr char kAgentsHoverDelayMs[] = "agents.hover_delay_ms";
 
+// Integer preference storing `FlyoutContent`.
+inline constexpr char kAgentsFlyoutContent[] = "agents.flyout_content";
+
 // Boolean preference controlling whether agent extension side panels align to
 // the physical right edge (true) or physical left edge (false). When unset,
 // defaults to the leading edge (left in LTR, right in RTL).
@@ -85,6 +97,7 @@ inline constexpr int kDefaultHoverDelayMs = 300;
 inline constexpr int kMaxHoverDelayMs = 1000;
 inline constexpr TabIndicatorStyle kDefaultTabIndicatorStyle =
     TabIndicatorStyle::kRightOfTab;
+inline constexpr FlyoutContent kDefaultFlyoutContent = FlyoutContent::kChrome;
 
 // Registers profile preferences for agents.
 void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
@@ -95,6 +108,7 @@ EntryPointPosition GetEntryPointPosition(const PrefService* prefs);
 LeftClickAction GetLeftClickAction(const PrefService* prefs);
 HoverBehavior GetHoverBehavior(const PrefService* prefs);
 TabIndicatorStyle GetTabIndicatorStyle(const PrefService* prefs);
+FlyoutContent GetFlyoutContent(const PrefService* prefs);
 
 // Returns the default right-alignment for agent extension side panels (leading
 // edge: false in LTR, true in RTL).

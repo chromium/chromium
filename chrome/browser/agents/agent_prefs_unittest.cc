@@ -25,6 +25,7 @@ TEST_F(AgentPrefsTest, RegistersExpectedDefaults) {
   EXPECT_EQ(kDefaultLeftClickAction, GetLeftClickAction(&prefs_));
   EXPECT_EQ(kDefaultHoverBehavior, GetHoverBehavior(&prefs_));
   EXPECT_EQ(base::Milliseconds(kDefaultHoverDelayMs), GetHoverDelay(&prefs_));
+  EXPECT_EQ(kDefaultFlyoutContent, GetFlyoutContent(&prefs_));
   EXPECT_EQ(GetDefaultSidePanelRightAligned(),
             IsSidePanelRightAligned(&prefs_));
   EXPECT_EQ(kDefaultTabIndicatorStyle, GetTabIndicatorStyle(&prefs_));
@@ -35,6 +36,7 @@ TEST_F(AgentPrefsTest, NullPrefsReturnsDefaults) {
   EXPECT_EQ(kDefaultLeftClickAction, GetLeftClickAction(nullptr));
   EXPECT_EQ(kDefaultHoverBehavior, GetHoverBehavior(nullptr));
   EXPECT_EQ(base::Milliseconds(kDefaultHoverDelayMs), GetHoverDelay(nullptr));
+  EXPECT_EQ(kDefaultFlyoutContent, GetFlyoutContent(nullptr));
   EXPECT_EQ(GetDefaultSidePanelRightAligned(),
             IsSidePanelRightAligned(nullptr));
   EXPECT_EQ(kDefaultTabIndicatorStyle, GetTabIndicatorStyle(nullptr));
@@ -82,6 +84,23 @@ TEST_F(AgentPrefsTest, EnumGettersValidateRangeAndFallbackToDefaults) {
   prefs_.SetInteger(kAgentsTabIndicatorStyle,
                     static_cast<int>(TabIndicatorStyle::kMaxValue) + 1);
   EXPECT_EQ(kDefaultTabIndicatorStyle, GetTabIndicatorStyle(&prefs_));
+}
+
+TEST_F(AgentPrefsTest, FlyoutContentHonorsPref) {
+  prefs_.SetInteger(kAgentsFlyoutContent,
+                    static_cast<int>(FlyoutContent::kAgent));
+  EXPECT_EQ(FlyoutContent::kAgent, GetFlyoutContent(&prefs_));
+}
+
+TEST_F(AgentPrefsTest, FlyoutContentFallsBackToDefaultWhenNegative) {
+  prefs_.SetInteger(kAgentsFlyoutContent, -1);
+  EXPECT_EQ(kDefaultFlyoutContent, GetFlyoutContent(&prefs_));
+}
+
+TEST_F(AgentPrefsTest, FlyoutContentFallsBackToDefaultWhenAboveMax) {
+  prefs_.SetInteger(kAgentsFlyoutContent,
+                    static_cast<int>(FlyoutContent::kMaxValue) + 1);
+  EXPECT_EQ(kDefaultFlyoutContent, GetFlyoutContent(&prefs_));
 }
 
 TEST_F(AgentPrefsTest, HoverDelayClampsToValidRange) {
