@@ -2632,7 +2632,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         host.setAttribute('widget-platform-enabled', '');
         host.style.boxSizing = 'border-box';
         host.style.display = 'flex';
-        host.style.padding = '16px 16px 10px 16px';
+        host.style.padding = '16px';
         host.style.setProperty('--cr-animations-disabled', '1');
         document.body.append(host);
 
@@ -2672,7 +2672,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         };
 
         // 2x1 (632x276), 3x1 (952x276), and 4x1 (1272x276) with wrapper
-        // padding (inner height 250px): all 3 horizontal tasks + "See more"
+        // padding (inner height 244px): all 3 horizontal tasks + "See more"
         // fit within a single row with no vertical scrollbar.
         for (const width of [632, 952, 1272]) {
           await setHostSize(width, 276);
@@ -2727,7 +2727,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         host.setAttribute('widget-platform-enabled', '');
         host.style.boxSizing = 'border-box';
         host.style.display = 'flex';
-        host.style.padding = '16px 16px 10px 16px';
+        host.style.padding = '16px';
         host.style.width = '632px';
         host.style.height = '276px';
         host.style.setProperty('--cr-animations-disabled', '1');
@@ -2908,7 +2908,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         host.setAttribute('widget-platform-enabled', '');
         host.style.boxSizing = 'border-box';
         host.style.display = 'flex';
-        host.style.padding = '16px 16px 10px 16px';
+        host.style.padding = '16px';
         host.style.width = '632px';
         host.style.height = '276px';
         host.style.setProperty('--cr-animations-disabled', '1');

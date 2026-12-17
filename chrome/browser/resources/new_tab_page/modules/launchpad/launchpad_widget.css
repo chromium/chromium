@@ -381,7 +381,7 @@ ntp-module-header {
 }
 
 /* Single-row multi-column widget-platform spans (2+ cols x 1 row: >= 460px
- * width, 276px cell / 250px inner height): tighten vertical rhythm so all 3
+ * width, 276px cell / 244px inner height): tighten vertical rhythm so all 3
  * horizontal tasks + "See more", as well as generating and empty states, fit
  * without clipping or scrolling. Only matches under widget-platform-enabled
  * where :host enables block-size containment. */
@@ -399,8 +399,7 @@ ntp-module-header {
   }
 
   #taskList {
-    --launchpad-see-more-padding-block: 6px;
-    --launchpad-task-card-padding-block: 7px;
+    --launchpad-task-card-padding-block: 6px;
   }
 }
 
