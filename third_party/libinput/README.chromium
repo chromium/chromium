@@ -1,7 +1,7 @@
 Name: libinput
 URL: https://gitlab.freedesktop.org/libinput/libinput
-Version: 1.33.0
-Revision: 751f0c43cdaffa6576601dfedc1e4fb389139745
+Version: 1.33.1
+Revision: 74f1325624e7437df548821a3754b58c5e9d243d
 Update Mechanism: Autoroll
 License: MIT
 License File: src/COPYING
