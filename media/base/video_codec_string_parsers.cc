@@ -205,10 +205,6 @@ std::optional<ParsedAomCodecFields> ParseAomCodecFields(
 
 }  // namespace
 
-// TODO(crbug.com/40232176): Remove after rollout.
-// Allow parsing HEVC range extension codec string.
-BASE_FEATURE(kHEVCRextCodecStringParsing, base::FEATURE_ENABLED_BY_DEFAULT);
-
 std::optional<VideoType> ParseNewStyleVp9CodecID(std::string_view codec_id) {
   // Initialize optional fields to their defaults.
   VideoType result = {
@@ -912,8 +908,7 @@ std::optional<VideoType> ParseHEVCCodecId(std::string_view codec_id) {
   // constraint flag; constraint_flags[1] contains yuv420 chroma sampling, and
   // monochrome constraint flags, which we use to determine the bit depth and
   // chroma subsampling formats.
-  if (base::FeatureList::IsEnabled(kHEVCRextCodecStringParsing) &&
-      out_profile == HEVCPROFILE_REXT) {
+  if (out_profile == HEVCPROFILE_REXT) {
     uint8_t max_bits_flag = (constraint_flags[0] >> 1) & 0b111;
     bool max_422_flag = constraint_flags[0] & 0b1;
     bool max_420_flag = constraint_flags[1] >> 7;
