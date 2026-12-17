@@ -25,10 +25,12 @@
 #include "chrome/browser/actor/execution_engine.h"
 #include "chrome/browser/actor/tools/history_tool.h"
 #include "chrome/browser/actor/ui/test_support/mock_event_dispatcher.h"
+#include "chrome/common/actor.mojom.h"
 #include "chrome/common/actor_webui.mojom.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/actor/core/actor_features.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/task_id.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/commit_deferring_condition.h"
@@ -70,7 +72,7 @@ class ActorCommitDeferringConditionTest
     ChromeRenderViewHostTestHarness::SetUp();
   }
 
-  ActorTask* CreateTask() {
+  ActorTask* CreateTask(bool is_exclusive = true) {
     ActorKeyedService* service = ActorKeyedService::Get(profile());
     auto mock_ui_event_dispatcher =
         std::make_unique<testing::NiceMock<ui::MockUiEventDispatcher>>();
@@ -81,6 +83,7 @@ class ActorCommitDeferringConditionTest
         });
     ActorTaskOptions options;
     options.delegate = mock_delegate_.GetWeakPtr();
+    options.is_exclusive = is_exclusive;
     TaskId task_id = service->CreateTaskForTesting(
         std::move(mock_ui_event_dispatcher), TestTaskSourceInfo(),
         NoEnterprisePolicyChecker(), std::move(options));
@@ -381,7 +384,7 @@ class ActorCommitDeferringConditionUserBackForwardTest
 #endif
     NavigateAndCommit(GURL("https://example.com/page1"));
 
-    ActorTask* task = CreateTask();
+    ActorTask* task = CreateTask(IsExclusive());
     ASSERT_TRUE(task);
     task_id_ = task->id();
     task->SetNavigationDelegate(delegate_.GetWeakPtr());
@@ -409,6 +412,8 @@ class ActorCommitDeferringConditionUserBackForwardTest
   }
 
  protected:
+  virtual bool IsExclusive() const { return true; }
+
   std::unique_ptr<content::CommitDeferringCondition> CreateCondition() {
     return ActorCommitDeferringCondition::MaybeCreate(
         *handle_, content::CommitDeferringCondition::NavigationType::kOther);
@@ -528,6 +533,252 @@ TEST_F(ActorCommitDeferringConditionUserBackForwardTest,
   EXPECT_EQ(condition->WillCommitNavigation(resume_future.GetCallback()),
             content::CommitDeferringCondition::Result::kDefer);
   EXPECT_TRUE(resume_future.Wait());
+}
+
+// If the task stops after MaybeCreate(), WillCommitNavigation proceeds without
+// running origin gating.
+TEST_F(ActorCommitDeferringConditionUserBackForwardTest,
+       TaskStoppedBeforeCommit_ProceedsWithoutGating) {
+  auto condition = CreateCondition();
+  ASSERT_NE(condition, nullptr);
+  ActorKeyedService::Get(profile())->StopTask(
+      task_id_, ActorTask::StoppedReason::kTaskComplete);
+
+  EXPECT_CALL(mock_delegate_, RequestToConfirmNavigation).Times(0);
+  EXPECT_EQ(condition->WillCommitNavigation(
+                base::MakeExpectedNotRunClosure(FROM_HERE)),
+            content::CommitDeferringCondition::Result::kProceed);
+}
+
+class ActorCommitDeferringConditionNonExclusiveTest
+    : public ActorCommitDeferringConditionUserBackForwardTest {
+ protected:
+  bool IsExclusive() const override { return false; }
+};
+
+// When a task is non-exclusive (e.g. TTC), a user
+// Back/Forward BFCache restore proceeds without origin gating, cancels any
+// in-flight action with kUserNavigatedAway, detaches the surface, and keeps
+// the task alive.
+TEST_F(ActorCommitDeferringConditionNonExclusiveTest,
+       UserBackForwardCancelsActionAndDetachesSurface) {
+  ActorTask* task = GetTask();
+  ASSERT_NE(task, nullptr);
+  const ActorSurfaceHandle surface_handle =
+      ActorSurfaceHandle::From(web_contents());
+  ASSERT_TRUE(task->HasActorSurface(surface_handle));
+
+  ActResultFuture act_future;
+  task->Act(ToRequestList(MakeWaitRequest(&tab_state_->tab)),
+            act_future.GetCallback());
+
+  EXPECT_CALL(mock_delegate_, RequestToConfirmNavigation).Times(0);
+  auto condition = CreateCondition();
+  ASSERT_NE(condition, nullptr);
+  EXPECT_EQ(condition->WillCommitNavigation(
+                base::MakeExpectedNotRunClosure(FROM_HERE)),
+            content::CommitDeferringCondition::Result::kProceed);
+
+  ExpectErrorResult(act_future, mojom::ActionResultCode::kUserNavigatedAway);
+  EXPECT_FALSE(task->HasActorSurface(surface_handle));
+  EXPECT_NE(GetTask(), nullptr);
+}
+
+// When a task is non-exclusive, a HistoryTool-tagged BFCache
+// restore is still subject to origin gating.
+TEST_F(ActorCommitDeferringConditionNonExclusiveTest,
+       HistoryToolRestoreStillGated) {
+  HistoryToolNavigation::CreateForNavigationHandle(*handle_);
+  ExpectOriginGating(/*allowed=*/true);
+  auto condition = CreateCondition();
+  ASSERT_NE(condition, nullptr);
+
+  base::test::TestFuture<void> resume_future;
+  EXPECT_EQ(condition->WillCommitNavigation(resume_future.GetCallback()),
+            content::CommitDeferringCondition::Result::kDefer);
+  EXPECT_TRUE(resume_future.Wait());
+}
+
+// When a task is non-exclusive, a browser-initiated user-UI
+// prerender activation (e.g. Omnibox or bookmark) proceeds without origin
+// gating, cancels any in-flight action with kUserNavigatedAway, detaches the
+// surface, and keeps the task alive.
+TEST_F(ActorCommitDeferringConditionNonExclusiveTest,
+       UserUiPrerenderActivationCancelsActionAndDetachesSurface) {
+  handle_->set_is_served_from_bfcache(false);
+  handle_->set_is_renderer_initiated(false);
+  handle_->set_page_transition(::ui::PageTransitionFromInt(
+      ::ui::PAGE_TRANSITION_TYPED | ::ui::PAGE_TRANSITION_FROM_ADDRESS_BAR));
+
+  ActorTask* task = GetTask();
+  ASSERT_NE(task, nullptr);
+  const ActorSurfaceHandle surface_handle =
+      ActorSurfaceHandle::From(web_contents());
+  ASSERT_TRUE(task->HasActorSurface(surface_handle));
+
+  ActResultFuture act_future;
+  task->Act(ToRequestList(MakeWaitRequest(&tab_state_->tab)),
+            act_future.GetCallback());
+
+  EXPECT_CALL(mock_delegate_, RequestToConfirmNavigation).Times(0);
+  auto condition = ActorCommitDeferringCondition::MaybeCreate(
+      *handle_, content::CommitDeferringCondition::NavigationType::
+                    kPrerenderedPageActivation);
+  ASSERT_NE(condition, nullptr);
+  EXPECT_EQ(condition->WillCommitNavigation(
+                base::MakeExpectedNotRunClosure(FROM_HERE)),
+            content::CommitDeferringCondition::Result::kProceed);
+
+  ExpectErrorResult(act_future, mojom::ActionResultCode::kUserNavigatedAway);
+  EXPECT_FALSE(task->HasActorSurface(surface_handle));
+  EXPECT_NE(GetTask(), nullptr);
+}
+
+// Renderer-initiated prerender activations remain subject to origin gating.
+TEST_F(ActorCommitDeferringConditionNonExclusiveTest,
+       RendererInitiatedPrerenderActivationStillGated) {
+  handle_->set_is_served_from_bfcache(false);
+  handle_->set_is_renderer_initiated(true);
+  handle_->set_page_transition(::ui::PAGE_TRANSITION_LINK);
+  ExpectOriginGating(/*allowed=*/true);
+
+  auto condition = ActorCommitDeferringCondition::MaybeCreate(
+      *handle_, content::CommitDeferringCondition::NavigationType::
+                    kPrerenderedPageActivation);
+  ASSERT_NE(condition, nullptr);
+
+  base::test::TestFuture<void> resume_future;
+  EXPECT_EQ(condition->WillCommitNavigation(resume_future.GetCallback()),
+            content::CommitDeferringCondition::Result::kDefer);
+  EXPECT_TRUE(resume_future.Wait());
+}
+
+// Actor-initiated AUTO_TOPLEVEL prerender activations remain gated.
+TEST_F(ActorCommitDeferringConditionNonExclusiveTest,
+       AutoToplevelPrerenderActivationStillGated) {
+  handle_->set_is_served_from_bfcache(false);
+  handle_->set_is_renderer_initiated(false);
+  handle_->set_page_transition(::ui::PAGE_TRANSITION_AUTO_TOPLEVEL);
+  ExpectOriginGating(/*allowed=*/true);
+
+  auto condition = ActorCommitDeferringCondition::MaybeCreate(
+      *handle_, content::CommitDeferringCondition::NavigationType::
+                    kPrerenderedPageActivation);
+  ASSERT_NE(condition, nullptr);
+
+  base::test::TestFuture<void> resume_future;
+  EXPECT_EQ(condition->WillCommitNavigation(resume_future.GetCallback()),
+            content::CommitDeferringCondition::Result::kDefer);
+  EXPECT_TRUE(resume_future.Wait());
+}
+
+// HistoryTool-tagged prerender activations remain gated.
+TEST_F(ActorCommitDeferringConditionNonExclusiveTest,
+       HistoryToolPrerenderActivationStillGated) {
+  handle_->set_is_served_from_bfcache(false);
+  handle_->set_is_renderer_initiated(false);
+  handle_->set_page_transition(::ui::PageTransitionFromInt(
+      ::ui::PAGE_TRANSITION_LINK | ::ui::PAGE_TRANSITION_FORWARD_BACK));
+  HistoryToolNavigation::CreateForNavigationHandle(*handle_);
+  ExpectOriginGating(/*allowed=*/true);
+
+  auto condition = ActorCommitDeferringCondition::MaybeCreate(
+      *handle_, content::CommitDeferringCondition::NavigationType::
+                    kPrerenderedPageActivation);
+  ASSERT_NE(condition, nullptr);
+
+  base::test::TestFuture<void> resume_future;
+  EXPECT_EQ(condition->WillCommitNavigation(resume_future.GetCallback()),
+            content::CommitDeferringCondition::Result::kDefer);
+  EXPECT_TRUE(resume_future.Wait());
+}
+
+// Renderer-initiated BFCache restores remain gated even when
+// `is_exclusive` is false.
+TEST_F(ActorCommitDeferringConditionNonExclusiveTest,
+       RendererInitiatedBfCacheRestoreStillGated) {
+  handle_->set_is_renderer_initiated(true);
+  ExpectOriginGating(/*allowed=*/true);
+
+  auto condition = CreateCondition();
+  ASSERT_NE(condition, nullptr);
+
+  base::test::TestFuture<void> resume_future;
+  EXPECT_EQ(condition->WillCommitNavigation(resume_future.GetCallback()),
+            content::CommitDeferringCondition::Result::kDefer);
+  EXPECT_TRUE(resume_future.Wait());
+}
+
+// Same setup with `kGlicPageActivationGating` disabled and no navigation
+// delegate. Non-exclusive tasks must still create a condition so
+// `WillCommitNavigation()` cancels in-flight actions and detaches the surface.
+class ActorCommitDeferringConditionNonExclusiveGatingDisabledTest
+    : public ActorCommitDeferringConditionNonExclusiveTest {
+ public:
+  void SetUp() override {
+    ActorCommitDeferringConditionNonExclusiveTest::SetUp();
+    ActorTask* task = GetTask();
+    ASSERT_NE(task, nullptr);
+    task->SetNavigationDelegate(nullptr);
+  }
+
+ protected:
+  std::vector<base::test::FeatureRef> GetDisabledFeatures() const override {
+    return {kGlicPageActivationGating};
+  }
+};
+
+TEST_F(ActorCommitDeferringConditionNonExclusiveGatingDisabledTest,
+       UserBackForwardCancelsActionAndDetachesSurface) {
+  ActorTask* task = GetTask();
+  ASSERT_NE(task, nullptr);
+  const ActorSurfaceHandle surface_handle =
+      ActorSurfaceHandle::From(web_contents());
+  ASSERT_TRUE(task->HasActorSurface(surface_handle));
+
+  ActResultFuture act_future;
+  task->Act(ToRequestList(MakeWaitRequest(/*observe_tab=*/nullptr)),
+            act_future.GetCallback());
+
+  auto condition = CreateCondition();
+  ASSERT_NE(condition, nullptr);
+  EXPECT_EQ(condition->WillCommitNavigation(
+                base::MakeExpectedNotRunClosure(FROM_HERE)),
+            content::CommitDeferringCondition::Result::kProceed);
+
+  ExpectErrorResult(act_future, mojom::ActionResultCode::kUserNavigatedAway);
+  EXPECT_FALSE(task->HasActorSurface(surface_handle));
+  EXPECT_NE(GetTask(), nullptr);
+}
+
+TEST_F(ActorCommitDeferringConditionNonExclusiveGatingDisabledTest,
+       UserUiPrerenderActivationCancelsActionAndDetachesSurface) {
+  handle_->set_is_served_from_bfcache(false);
+  handle_->set_is_renderer_initiated(false);
+  handle_->set_page_transition(::ui::PageTransitionFromInt(
+      ::ui::PAGE_TRANSITION_TYPED | ::ui::PAGE_TRANSITION_FROM_ADDRESS_BAR));
+
+  ActorTask* task = GetTask();
+  ASSERT_NE(task, nullptr);
+  const ActorSurfaceHandle surface_handle =
+      ActorSurfaceHandle::From(web_contents());
+  ASSERT_TRUE(task->HasActorSurface(surface_handle));
+
+  ActResultFuture act_future;
+  task->Act(ToRequestList(MakeWaitRequest(/*observe_tab=*/nullptr)),
+            act_future.GetCallback());
+
+  auto condition = ActorCommitDeferringCondition::MaybeCreate(
+      *handle_, content::CommitDeferringCondition::NavigationType::
+                    kPrerenderedPageActivation);
+  ASSERT_NE(condition, nullptr);
+  EXPECT_EQ(condition->WillCommitNavigation(
+                base::MakeExpectedNotRunClosure(FROM_HERE)),
+            content::CommitDeferringCondition::Result::kProceed);
+
+  ExpectErrorResult(act_future, mojom::ActionResultCode::kUserNavigatedAway);
+  EXPECT_FALSE(task->HasActorSurface(surface_handle));
+  EXPECT_NE(GetTask(), nullptr);
 }
 
 #if BUILDFLAG(IS_ANDROID)

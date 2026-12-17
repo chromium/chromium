@@ -5,6 +5,7 @@
 #include "chrome/browser/actor/actor_commit_deferring_condition.h"
 
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "base/feature_list.h"
@@ -46,40 +47,21 @@ bool IsPageActivation(
          navigation_handle.IsServedFromBackForwardCache();
 }
 
-// Returns the delegate that confirms a user Back/Forward restored from the
-// back/forward cache, or null if `navigation_handle` is not one or the
-// confirmation is disabled on this platform.
-base::WeakPtr<ActorNavigationThrottle::Delegate> GetUserBackForwardDelegate(
-    content::NavigationHandle& navigation_handle,
-    TaskId task_id) {
+bool IsUserBackForwardRestore(content::NavigationHandle& navigation_handle) {
+  return navigation_handle.IsServedFromBackForwardCache() &&
+         !navigation_handle.IsRendererInitiated() &&
+         (navigation_handle.GetPageTransition() &
+          ::ui::PAGE_TRANSITION_FORWARD_BACK) != 0 &&
+         !HistoryToolNavigation::GetForNavigationHandle(navigation_handle);
+}
+
+bool IsUserBackForwardConfirmationEnabled() {
 #if BUILDFLAG(IS_ANDROID)
   // On Android, only desktop form factors confirm user UI navigations.
-  if (!base::android::device_info::is_desktop()) {
-    return nullptr;
-  }
+  return base::android::device_info::is_desktop();
 #else
-  if (!base::FeatureList::IsEnabled(features::kGlicConfirmTabClose)) {
-    return nullptr;
-  }
+  return base::FeatureList::IsEnabled(features::kGlicConfirmTabClose);
 #endif
-  if (!navigation_handle.IsServedFromBackForwardCache() ||
-      navigation_handle.IsRendererInitiated() ||
-      (navigation_handle.GetPageTransition() &
-       ::ui::PAGE_TRANSITION_FORWARD_BACK) == 0 ||
-      HistoryToolNavigation::GetForNavigationHandle(navigation_handle)) {
-    return nullptr;
-  }
-  content::WebContents* web_contents = navigation_handle.GetWebContents();
-  if (!web_contents) {
-    return nullptr;
-  }
-  ActorKeyedService* service =
-      ActorKeyedService::Get(web_contents->GetBrowserContext());
-  ActorTask* task = service ? service->GetTask(task_id) : nullptr;
-  if (!task) {
-    return nullptr;
-  }
-  return task->navigation_delegate();
 }
 
 }  // namespace
@@ -120,53 +102,59 @@ ActorCommitDeferringCondition::MaybeCreate(
     return nullptr;
   }
 
-  // The user Back/Forward confirmation does not depend on origin gating.
+  const bool is_prerender_activation =
+      navigation_type == content::CommitDeferringCondition::NavigationType::
+                             kPrerenderedPageActivation;
+  const bool is_user_back_forward = IsUserBackForwardRestore(navigation_handle);
+  const bool is_user_ui_activation =
+      is_user_back_forward ||
+      (is_prerender_activation &&
+       ActorNavigationThrottle::IsBrowserInitiatedUserUiNavigation(
+           navigation_handle));
+
+  bool needs_condition = false;
+
+  // User activations for non-exclusive tasks still need the condition so
+  // `WillCommitNavigation()` can invoke `OnUserNavigatedAwayFromSurface()`
+  // right before commit (keeping `MaybeCreate()` side-effect-free).
+  if (is_user_ui_activation && !task->is_exclusive()) {
+    needs_condition = true;
+  }
+
+  // User history traversal uses the condition to provide a confirmation gate.
+  if (is_user_back_forward && IsUserBackForwardConfirmationEnabled() &&
+      task->navigation_delegate()) {
+    needs_condition = true;
+  }
+
+  // If we don't need the condition for user activations and general activation
+  // gating is disabled, the CommitDeferringCondition isn't needed.
   if (!base::FeatureList::IsEnabled(kGlicPageActivationGating) &&
-      !GetUserBackForwardDelegate(navigation_handle, task->id())) {
+      !needs_condition) {
     return nullptr;
   }
 
   return std::make_unique<ActorCommitDeferringCondition>(
-      base::PassKey<ActorCommitDeferringCondition>(), navigation_handle, *task);
+      base::PassKey<ActorCommitDeferringCondition>(), navigation_handle, *task,
+      is_prerender_activation);
 }
 
 ActorCommitDeferringCondition::ActorCommitDeferringCondition(
     base::PassKey<ActorCommitDeferringCondition>,
     content::NavigationHandle& navigation_handle,
-    const ActorTask& task)
+    const ActorTask& task,
+    bool is_prerender_activation)
     : content::CommitDeferringCondition(navigation_handle),
       task_id_(task.id()),
+      is_prerender_activation_(is_prerender_activation),
       execution_engine_(task.GetExecutionEngine().GetWeakPtr()) {}
 
 ActorCommitDeferringCondition::~ActorCommitDeferringCondition() = default;
 
 content::CommitDeferringCondition::Result
 ActorCommitDeferringCondition::WillCommitNavigation(base::OnceClosure resume) {
-  if (base::WeakPtr<ActorNavigationThrottle::Delegate> delegate =
-          GetUserBackForwardDelegate(GetNavigationHandle(), task_id_)) {
-    auto [resume_on_leave, resume_otherwise] =
-        base::SplitOnceCallback(std::move(resume));
-    // OnUserLeaveDialogDecision() ends this entry with the user's choice. If
-    // the delegate shows no confirmation, it drops the callback and the entry
-    // ends without details.
-    std::unique_ptr<AggregatedJournal::PendingAsyncEntry> journal_entry =
-        GetJournal().CreatePendingAsyncEntry(
-            GetNavigationHandle().GetURL(), task_id_,
-            MakeBrowserTrackUUID(task_id_), "ActorCommitDeferringCondition",
-            JournalDetailsBuilder()
-                .Add("defer", "Confirm user Back/Forward")
-                .Build());
-    if (delegate->MaybeDeferNavigation(
-            tabs::TabInterface::MaybeGetFromContents(
-                GetNavigationHandle().GetWebContents()),
-            GetNavigationHandle().GetURL(),
-            base::BindOnce(
-                &ActorCommitDeferringCondition::OnUserLeaveDialogDecision,
-                weak_factory_.GetWeakPtr(), std::move(resume_on_leave),
-                std::move(journal_entry)))) {
-      return Result::kDefer;
-    }
-    resume = std::move(resume_otherwise);
+  if (std::optional<Result> result = MaybeHandleUserUiActivation(resume)) {
+    return *result;
   }
 
   if (!base::FeatureList::IsEnabled(kGlicPageActivationGating)) {
@@ -190,6 +178,63 @@ ActorCommitDeferringCondition::WillCommitNavigation(base::OnceClosure resume) {
           std::move(journal_entry)));
 
   return Result::kDefer;
+}
+
+std::optional<content::CommitDeferringCondition::Result>
+ActorCommitDeferringCondition::MaybeHandleUserUiActivation(
+    base::OnceClosure& resume) {
+  const bool is_user_back_forward =
+      IsUserBackForwardRestore(GetNavigationHandle());
+  const bool is_user_ui_activation =
+      is_user_back_forward ||
+      (is_prerender_activation_ &&
+       ActorNavigationThrottle::IsBrowserInitiatedUserUiNavigation(
+           GetNavigationHandle()));
+  if (!is_user_ui_activation) {
+    return std::nullopt;
+  }
+
+  content::WebContents* web_contents = GetNavigationHandle().GetWebContents();
+  ActorKeyedService* service =
+      web_contents ? ActorKeyedService::Get(web_contents->GetBrowserContext())
+                   : nullptr;
+  ActorTask* task = service ? service->GetTask(task_id_) : nullptr;
+  if (!task) {
+    return Result::kProceed;
+  }
+  if (!task->is_exclusive()) {
+    task->OnUserNavigatedAwayFromSurface(
+        ActorSurfaceHandle::From(web_contents));
+    return Result::kProceed;
+  }
+  if (is_user_back_forward && IsUserBackForwardConfirmationEnabled()) {
+    if (base::WeakPtr<ActorNavigationThrottle::Delegate> delegate =
+            task->navigation_delegate()) {
+      auto [resume_on_leave, resume_otherwise] =
+          base::SplitOnceCallback(std::move(resume));
+      // OnUserLeaveDialogDecision() ends this entry with the user's choice.
+      // If the delegate shows no confirmation, it drops the callback and the
+      // entry ends without details.
+      std::unique_ptr<AggregatedJournal::PendingAsyncEntry> journal_entry =
+          GetJournal().CreatePendingAsyncEntry(
+              GetNavigationHandle().GetURL(), task_id_,
+              MakeBrowserTrackUUID(task_id_), "ActorCommitDeferringCondition",
+              JournalDetailsBuilder()
+                  .Add("defer", "Confirm user Back/Forward")
+                  .Build());
+      if (delegate->MaybeDeferNavigation(
+              tabs::TabInterface::MaybeGetFromContents(web_contents),
+              GetNavigationHandle().GetURL(),
+              base::BindOnce(
+                  &ActorCommitDeferringCondition::OnUserLeaveDialogDecision,
+                  weak_factory_.GetWeakPtr(), std::move(resume_on_leave),
+                  std::move(journal_entry)))) {
+        return Result::kDefer;
+      }
+      resume = std::move(resume_otherwise);
+    }
+  }
+  return std::nullopt;
 }
 
 AggregatedJournal& ActorCommitDeferringCondition::GetJournal() {

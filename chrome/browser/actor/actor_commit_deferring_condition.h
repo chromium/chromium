@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_ACTOR_ACTOR_COMMIT_DEFERRING_CONDITION_H_
 
 #include <memory>
+#include <optional>
 
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
@@ -38,7 +39,8 @@ class ActorCommitDeferringCondition : public content::CommitDeferringCondition {
 
   ActorCommitDeferringCondition(base::PassKey<ActorCommitDeferringCondition>,
                                 content::NavigationHandle& navigation_handle,
-                                const ActorTask& task);
+                                const ActorTask& task,
+                                bool is_prerender_activation);
 
   ActorCommitDeferringCondition(const ActorCommitDeferringCondition&) = delete;
   ActorCommitDeferringCondition& operator=(
@@ -53,6 +55,12 @@ class ActorCommitDeferringCondition : public content::CommitDeferringCondition {
  private:
   AggregatedJournal& GetJournal();
 
+  // Handles browser-initiated user UI page activations (BFCache Back/Forward
+  // restores and user-UI prerender activations). Returns a result if the
+  // activation was allowed/deferred, or std::nullopt to fall through to origin
+  // gating.
+  std::optional<Result> MaybeHandleUserUiActivation(base::OnceClosure& resume);
+
   void OnNavigationConfirmationDecision(
       base::OnceClosure resume,
       std::unique_ptr<AggregatedJournal::PendingAsyncEntry> journal_entry,
@@ -66,6 +74,7 @@ class ActorCommitDeferringCondition : public content::CommitDeferringCondition {
       bool may_continue);
 
   TaskId task_id_;
+  const bool is_prerender_activation_;
   base::WeakPtr<ExecutionEngine> execution_engine_;
 
   base::WeakPtrFactory<ActorCommitDeferringCondition> weak_factory_{this};

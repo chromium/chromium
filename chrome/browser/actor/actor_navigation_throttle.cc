@@ -76,6 +76,49 @@ void ActorNavigationThrottle::MaybeCreateAndAdd(
       base::PassKey<ActorNavigationThrottle>(), registry, *task));
 }
 
+// static
+bool ActorNavigationThrottle::IsBrowserInitiatedUserUiNavigation(
+    content::NavigationHandle& navigation_handle) {
+  if (navigation_handle.IsRendererInitiated()) {
+    return false;
+  }
+
+  // We explicitly list the transition types to intercept. We cannot use
+  // !::ui::PageTransitionIsWebTriggerable(transition) here because that
+  // would also include PAGE_TRANSITION_AUTO_TOPLEVEL (which is
+  // browser-initiated). Since Actor's own programmatic navigations use
+  // AUTO_TOPLEVEL, using !IsWebTriggerable would cause Actor's own
+  // navigations to be intercepted and deferred!
+  // TODO(crbug.com/500826418): Consider ignoring same-origin/same-site
+  // navigations here since they are less disruptive to active tasks.
+  const ::ui::PageTransition transition = navigation_handle.GetPageTransition();
+  bool is_user_ui_navigation =
+      ::ui::PageTransitionCoreTypeIs(transition, ::ui::PAGE_TRANSITION_TYPED) ||
+      ::ui::PageTransitionCoreTypeIs(transition,
+                                     ::ui::PAGE_TRANSITION_GENERATED) ||
+      ::ui::PageTransitionCoreTypeIs(transition,
+                                     ::ui::PAGE_TRANSITION_AUTO_BOOKMARK) ||
+      (transition & ::ui::PAGE_TRANSITION_HOME_PAGE) != 0;
+
+  // Omnibox navigations carry FROM_ADDRESS_BAR, but an accepted paste
+  // commits as LINK and a keyword search as KEYWORD.
+  if (transition & ::ui::PAGE_TRANSITION_FROM_ADDRESS_BAR) {
+    is_user_ui_navigation = true;
+  }
+
+  // History entries retain their original core transition, so use the
+  // FORWARD_BACK qualifier here. Skip the leave confirmation for navigations
+  // tagged by HistoryTool. Other browser-initiated history navigations
+  // follow the user UI confirmation checks.
+  if ((transition & ::ui::PAGE_TRANSITION_FORWARD_BACK) != 0) {
+    is_user_ui_navigation =
+        !HistoryToolNavigation::GetForNavigationHandle(navigation_handle);
+  }
+
+  return is_user_ui_navigation;
+}
+
+// static
 ActorNavigationThrottle ActorNavigationThrottle::CreateForTesting(
     content::NavigationThrottleRegistry& registry,
     const ActorTask& task) {
@@ -232,42 +275,7 @@ ActorNavigationThrottle::WillStartOrRedirectRequest(bool is_redirection) {
     // take the user away from the active task, while allowing Glic's own
     // background navigations (which do not carry these user UI transition
     // qualifiers) to proceed without prompting.
-    ::ui::PageTransition transition = navigation_handle()->GetPageTransition();
-    // We explicitly list the transition types to intercept. We cannot use
-    // !::ui::PageTransitionIsWebTriggerable(transition) here because that
-    // would also include PAGE_TRANSITION_AUTO_TOPLEVEL (which is
-    // browser-initiated). Since Actor's own programmatic navigations use
-    // AUTO_TOPLEVEL, using !IsWebTriggerable would cause Actor's own
-    // navigations to be intercepted and deferred!
-    // TODO(crbug.com/500826418): Consider ignoring same-origin/same-site
-    // navigations here since they are less disruptive to active tasks.
-    bool is_user_ui_navigation =
-        ::ui::PageTransitionCoreTypeIs(transition,
-                                       ::ui::PAGE_TRANSITION_TYPED) ||
-        ::ui::PageTransitionCoreTypeIs(transition,
-                                       ::ui::PAGE_TRANSITION_GENERATED) ||
-        ::ui::PageTransitionCoreTypeIs(transition,
-                                       ::ui::PAGE_TRANSITION_AUTO_BOOKMARK) ||
-        (transition & ::ui::PAGE_TRANSITION_HOME_PAGE);
-
-    // Omnibox navigations carry FROM_ADDRESS_BAR, but an accepted paste
-    // commits as LINK and a keyword search as KEYWORD.
-    if (transition & ::ui::PAGE_TRANSITION_FROM_ADDRESS_BAR) {
-      is_user_ui_navigation = true;
-    }
-
-    // History entries retain their original core transition, so use the
-    // FORWARD_BACK qualifier here. Skip the leave confirmation for navigations
-    // tagged by HistoryTool. Other browser-initiated history navigations
-    // follow the user UI confirmation checks below.
-    const bool is_history_navigation =
-        (transition & ::ui::PAGE_TRANSITION_FORWARD_BACK) != 0;
-    if (is_history_navigation) {
-      is_user_ui_navigation =
-          !HistoryToolNavigation::GetForNavigationHandle(*navigation_handle());
-    }
-
-    if (!is_user_ui_navigation) {
+    if (!IsBrowserInitiatedUserUiNavigation(*navigation_handle())) {
       return content::NavigationThrottle::PROCEED;
     }
 
@@ -328,6 +336,9 @@ ActorNavigationThrottle::WillStartOrRedirectRequest(bool is_redirection) {
     // Cross-document history traversals can target the same URL and should
     // still be confirmed. Same-document navigations are handled separately
     // in WillCommitWithoutUrlLoader().
+    const bool is_history_navigation =
+        (navigation_handle()->GetPageTransition() &
+         ::ui::PAGE_TRANSITION_FORWARD_BACK) != 0;
     content::WebContents* web_contents = navigation_handle()->GetWebContents();
     if (web_contents && !is_history_navigation &&
         navigation_url.EqualsIgnoringRef(web_contents->GetLastCommittedURL())) {

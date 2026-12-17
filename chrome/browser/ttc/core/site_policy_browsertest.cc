@@ -13,8 +13,10 @@
 #include "base/check_deref.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/time/time.h"
 #include "base/values.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
@@ -23,6 +25,7 @@
 #include "chrome/browser/actor/tools/click_tool_request.h"
 #include "chrome/browser/actor/tools/get_screenshot_tool_request.h"
 #include "chrome/browser/actor/tools/open_url_tool_request.h"
+#include "chrome/browser/actor/tools/wait_tool_request.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ttc/core/features.h"
 #include "chrome/browser/ttc/core/session_controller.h"
@@ -31,12 +34,15 @@
 #include "chrome/browser/ttc/core/ttc_actor_task_delegate.h"
 #include "chrome/browser/ttc/core/ttc_core_browser_test_base.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service.h"
+#include "chrome/common/actor/action_result.h"
 #include "components/actor/core/actor_features.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/actor_switches.h"
 #include "components/actor/core/safety_list_manager.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
 #include "components/ttc/app/public/tool_types.h"
+#include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
@@ -49,6 +55,7 @@
 #include "net/test/embedded_test_server/http_response.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -432,6 +439,144 @@ IN_PROC_BROWSER_TEST_F(TtcSitePolicySensitiveSiteBrowserTest,
 
   EXPECT_TRUE(future.Take().Ok());
   EXPECT_EQ(true, content::EvalJs(web_contents(), "button_clicked"));
+}
+
+// Verifies that after a TTC tool completes, human Omnibox navigation to a
+// safety-blocklisted URL succeeds without aborting the navigation or ending
+// the TTC session.
+IN_PROC_BROWSER_TEST_F(TtcSitePolicyNavigationGatingBrowserTest,
+                       HumanOmniboxNavigationSucceedsAfterTtcAction) {
+  actor::SetSafetyListsForTesting(actor::SafetyListManager::GetInstance(), R"({
+    "navigation_blocked": [
+      { "from": "*", "to": "[*.]blocked.example.com" }
+    ]
+  })");
+
+  const GURL start_url =
+      embedded_https_test_server().GetURL("example.com", "/title1.html");
+  const GURL next_url =
+      embedded_https_test_server().GetURL("example.com", "/title2.html");
+  const GURL blocked_url = embedded_https_test_server().GetURL(
+      "blocked.example.com", "/title1.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  base::test::TestFuture<ToolResponse> future;
+  ProcessToolCall(session_controller, MakeOpenUrlRequest(next_url),
+                  future.GetCallback());
+  ASSERT_TRUE(future.Take().Ok());
+
+  EXPECT_TRUE(content::NavigateToURL(web_contents(), blocked_url));
+  EXPECT_EQ(web_contents()->GetLastCommittedURL(), blocked_url);
+  EXPECT_TRUE(ttc_service().is_session_active());
+}
+
+// Verifies that while a TTC tool call is still in flight on the tab, a human
+// Omnibox navigation to a safety-blocklisted URL is not aborted by actor
+// origin gating and leaves the TTC session active.
+IN_PROC_BROWSER_TEST_F(TtcSitePolicyNavigationGatingBrowserTest,
+                       HumanOmniboxNavigationSucceedsDuringInFlightTtcAction) {
+  actor::SetSafetyListsForTesting(actor::SafetyListManager::GetInstance(), R"({
+    "navigation_blocked": [
+      { "from": "*", "to": "[*.]blocked.example.com" }
+    ]
+  })");
+
+  const GURL start_url =
+      embedded_https_test_server().GetURL("example.com", "/title1.html");
+  const GURL in_flight_url =
+      embedded_https_test_server().GetURL("example.com", "/title2.html");
+  const GURL blocked_url = embedded_https_test_server().GetURL(
+      "blocked.example.com", "/title1.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  content::TestNavigationManager in_flight_nav(web_contents(), in_flight_url);
+  base::test::TestFuture<ToolResponse> tool_future;
+  ProcessToolCall(session_controller, MakeOpenUrlRequest(in_flight_url),
+                  tool_future.GetCallback());
+  ASSERT_TRUE(in_flight_nav.WaitForRequestStart());
+
+  content::TestNavigationManager human_nav(web_contents(), blocked_url);
+  content::NavigationController::LoadURLParams params(blocked_url);
+  params.transition_type = ui::PageTransitionFromInt(
+      ui::PAGE_TRANSITION_TYPED | ui::PAGE_TRANSITION_FROM_ADDRESS_BAR);
+  params.is_renderer_initiated = false;
+  web_contents()->GetController().LoadURLWithParams(params);
+  ASSERT_TRUE(human_nav.WaitForNavigationFinished());
+
+  EXPECT_TRUE(human_nav.was_committed());
+  EXPECT_TRUE(human_nav.was_successful());
+  EXPECT_EQ(web_contents()->GetLastCommittedURL(), blocked_url);
+  ToolResponse response = tool_future.Take();
+  EXPECT_TOOL_ERROR(response,
+                    actor::mojom::ActionResultCode::kUserNavigatedAway);
+  EXPECT_TRUE(ttc_service().is_session_active());
+}
+
+// Verifies that while a TTC tool call is in flight, a human Back navigation
+// (including a BackForwardCache restore) to a safety-blocklisted page succeeds,
+// cancels the in-flight tool with kUserNavigatedAway, and keeps the TTC session
+// active.
+IN_PROC_BROWSER_TEST_F(TtcSitePolicyNavigationGatingBrowserTest,
+                       HumanBackBfCacheRestoreSucceedsDuringInFlightTtcAction) {
+  actor::SetSafetyListsForTesting(actor::SafetyListManager::GetInstance(), R"({
+    "navigation_blocked": [
+      { "from": "*", "to": "[*.]blocked.example.com" }
+    ]
+  })");
+
+  const GURL blocked_url = embedded_https_test_server().GetURL(
+      "blocked.example.com", "/title1.html");
+  const GURL start_url =
+      embedded_https_test_server().GetURL("example.com", "/title1.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), blocked_url));
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+
+  ttc_service().StartSession();
+  auto* session_controller =
+      static_cast<SessionControllerImpl*>(ttc_service().session_controller());
+  ASSERT_TRUE(session_controller);
+
+  actor::ActorTask* task = actor::ActorKeyedService::Get(profile())->GetTask(
+      session_controller->GetActorTaskId());
+  ASSERT_TRUE(task);
+
+  const actor::ActorSurfaceHandle surface_handle =
+      actor::ActorSurfaceHandle::From(web_contents());
+  base::test::TestFuture<actor::mojom::ActionResultPtr> add_tab_future;
+  task->AddActorSurface(surface_handle, /*stop_task_on_detach=*/true,
+                        add_tab_future.GetCallback());
+  ASSERT_TRUE(actor::IsOk(*add_tab_future.Get()));
+
+  // Start an in-flight non-navigating action on the TTC task so `GoBack()`
+  // reaches `ActorCommitDeferringCondition` instead of aborting a pending
+  // `open_url` navigation first.
+  std::unique_ptr<actor::ToolRequest> wait_request =
+      std::make_unique<actor::WaitToolRequest>(
+          base::Seconds(30), actor::ActorSurfaceHandle::Null());
+  actor::ActResultFuture act_future;
+  task->Act(actor::ToRequestList(std::move(wait_request)),
+            act_future.GetCallback());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return task->GetState() == actor::ActorTask::State::kActing; }));
+
+  content::TestNavigationObserver back_nav(web_contents());
+  web_contents()->GetController().GoBack();
+  back_nav.Wait();
+
+  EXPECT_TRUE(back_nav.last_navigation_succeeded());
+  EXPECT_EQ(web_contents()->GetLastCommittedURL(), blocked_url);
+  actor::ExpectErrorResult(act_future,
+                           actor::mojom::ActionResultCode::kUserNavigatedAway);
+  EXPECT_FALSE(task->HasActorSurface(surface_handle));
+  EXPECT_TRUE(ttc_service().is_session_active());
 }
 
 }  // namespace

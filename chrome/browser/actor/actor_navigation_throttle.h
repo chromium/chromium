@@ -15,8 +15,9 @@
 #include "url/gurl.h"
 
 namespace content {
+class NavigationHandle;
 class NavigationThrottleRegistry;
-}
+}  // namespace content
 
 namespace tabs {
 class TabInterface;
@@ -65,6 +66,13 @@ class ActorNavigationThrottle : public content::NavigationThrottle {
                           content::NavigationThrottleRegistry& registry,
                           const ActorTask& task);
   static void MaybeCreateAndAdd(content::NavigationThrottleRegistry& registry);
+
+  // Returns true if `navigation_handle` represents a browser-initiated user UI
+  // navigation (Omnibox, bookmarks, Home, or untagged Back/Forward), excluding
+  // renderer-initiated navigations, actor AUTO_TOPLEVEL navigations, and
+  // HistoryTool-tagged navigations.
+  static bool IsBrowserInitiatedUserUiNavigation(
+      content::NavigationHandle& navigation_handle);
 
   ActorNavigationThrottle(const ActorNavigationThrottle&) = delete;
   ActorNavigationThrottle& operator=(const ActorNavigationThrottle&) = delete;
