@@ -270,4 +270,18 @@ enum SettingId {
   kOnStartupAddNewPage = 915,
   kOnStartupUseCurrentPages = 916,
   kLaunchChromeOnWindowsStartup = 917,
+
+  // General page: Downloads, System, and Reset sections (1000-1099).
+  kGeneral = 1000,
+  kDownloadLocation = 1001,
+  kPromptForDownload = 1002,
+  kAutoOpenFileTypes = 1003,
+  kShowDownloadsWhenFinished = 1004,
+  kBackgroundApps = 1005,
+  kHardwareAcceleration = 1006,
+  kProcessIsolation = 1007,
+  kFeatureNotifications = 1008,
+  kWarnBeforeQuitting = 1009,
+  kProxySettings = 1010,
+  kResetSettings = 1011,
 };
