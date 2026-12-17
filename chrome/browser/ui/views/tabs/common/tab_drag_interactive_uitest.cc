@@ -564,6 +564,34 @@ class TabDragTestBase
     }
   }
 
+  void AddHiddenTabsUntilScrolling(int extra_tabs = 0) {
+    constexpr int kMaxTabs = 100;
+    views::ScrollView* scroll_view =
+        GetTabStripView()->unpinned_tabs_scroll_view();
+    TabStripModel* model = browser()->GetTabStripModel();
+    auto is_overflowing = [&]() {
+      return is_horizontal() ? scroll_view->IsHorizontalContentOverflowing()
+                             : scroll_view->IsVerticalContentOverflowing();
+    };
+    auto append_hidden_tab = [&]() {
+      content::WebContents::CreateParams params(
+          browser()->GetProfile(),
+          model->GetWebContentsAt(0)->GetSiteInstance());
+      params.initially_hidden = true;
+      model->InsertWebContentsAt(model->count(),
+                                 content::WebContents::Create(params),
+                                 ADD_INHERIT_OPENER);
+    };
+    views::test::RunScheduledLayout(&GetBrowserView());
+    while (!is_overflowing() && model->count() < kMaxTabs) {
+      append_hidden_tab();
+      views::test::RunScheduledLayout(&GetBrowserView());
+    }
+    for (int i = 0; i < extra_tabs && model->count() < kMaxTabs; ++i) {
+      append_hidden_tab();
+    }
+  }
+
   void RemoveTabsUntilNotScrolling() {
     auto* scroll_view = GetTabStripView()->unpinned_tabs_scroll_view();
     TabStripModel* model = browser()->GetTabStripModel();
@@ -841,7 +869,6 @@ IN_PROC_BROWSER_TEST_P(TabDragTest, CancelDragWithinUnpinnedContainer) {
 
 IN_PROC_BROWSER_TEST_P(TabDragTest,
                        CancelDragFromUnselectedTabInScrollableTabStrip) {
-  constexpr int kTabCount = 100;
   TabStripModel* tab_strip_model = browser()->GetTabStripModel();
   ASSERT_NE(nullptr, tab_strip_model);
   tabs::TabInterface* original_tab_0 = nullptr;
@@ -852,14 +879,7 @@ IN_PROC_BROWSER_TEST_P(TabDragTest,
       AddInstrumentedTab(kSecondTab, GURL(chrome::kChromeUIBookmarksURL), 1),
       AddInstrumentedTab(kThirdTab, GURL(chrome::kChromeUISettingsURL), 2),
       Do([&]() {
-        for (int i = tab_strip_model->count(); i < kTabCount; ++i) {
-          std::unique_ptr<content::WebContents> contents =
-              content::WebContents::Create(
-                  content::WebContents::CreateParams(browser()->GetProfile()));
-          tab_strip_model->InsertWebContentsAt(tab_strip_model->count(),
-                                               std::move(contents),
-                                               ADD_INHERIT_OPENER);
-        }
+        AddHiddenTabsUntilScrolling();
         tab_strip_model->ActivateTabAt(
             0, TabStripUserGestureDetails(
                    TabStripUserGestureDetails::GestureType::kOther));
@@ -1633,20 +1653,12 @@ IN_PROC_BROWSER_TEST_P(TabDragTest, DragCollapsedGroupOverExpandedGroup) {
 IN_PROC_BROWSER_TEST_P(TabDragTest, DragToScroll) {
   const char kScrollViewName[] = "Scroll View";
   const char kTabToDragName[] = "Tab to drag";
-  const int kTabCount = 100;
 
   RunTestSequence(
-      // Add many tabs and ensure the first one is active so we start at the
-      // top.
+      // Add enough tabs to overflow and ensure the first one is active so we
+      // start at the top/leading edge.
       Do([this]() {
-        for (int i = 1; i < kTabCount; ++i) {
-          std::unique_ptr<content::WebContents> contents =
-              content::WebContents::Create(
-                  content::WebContents::CreateParams(browser()->GetProfile()));
-          tab_strip_model()->InsertWebContentsAt(tab_strip_model()->count(),
-                                                 std::move(contents),
-                                                 ADD_INHERIT_OPENER);
-        }
+        AddHiddenTabsUntilScrolling(/*extra_tabs=*/2);
         tab_strip_model()->ActivateTabAt(
             0, TabStripUserGestureDetails(
                    TabStripUserGestureDetails::GestureType::kOther));
