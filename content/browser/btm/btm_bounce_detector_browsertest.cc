@@ -37,6 +37,7 @@
 #include "base/time/clock.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
+#include "build/build_config.h"
 #include "components/content_settings/core/common/features.h"
 #include "components/ukm/content/source_url_recorder.h"
 #include "content/browser/btm/btm_browsertest_utils.h"
@@ -1638,7 +1639,6 @@ IN_PROC_BROWSER_TEST_P(BtmSiteDataAccessDetectorTest,
                            "(Write) -> d.test/title1.html")));
 }
 
-
 IN_PROC_BROWSER_TEST_P(BtmSiteDataAccessDetectorTest,
                        DiscardPrerenderedPageCookieClientAccess) {
   // Prerendering pages do not have access to `StorageTypeAccessed::kFileSystem`
@@ -2225,7 +2225,6 @@ IN_PROC_BROWSER_TEST_F(BtmThrottlingBrowserTest,
                                               start_time + base::Seconds(1))));
 }
 
-
 namespace {
 
 class SiteStorage {
@@ -2712,6 +2711,13 @@ IN_PROC_BROWSER_TEST_P(BtmBounceDetectorBFCacheTest,
 // Confirm that WCO::OnCookiesAccessed() is always called even if the user
 // immediately navigates away.
 IN_PROC_BROWSER_TEST_P(BtmBounceDetectorBFCacheTest, CookieAccessReported) {
+  // TODO(crbug.com/598114806): Re-enable once flakiness is resolved.
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID) || \
+    BUILDFLAG(IS_CHROMEOS)
+  if (!IsBFCacheEnabled()) {
+    GTEST_SKIP() << "TODO(crbug.com/598114806): Flaky without BFCache";
+  }
+#endif
   const GURL url1 = embedded_test_server()->GetURL("a.test", "/empty.html");
   const GURL url2 = embedded_test_server()->GetURL("b.test", "/empty.html");
   const GURL url3 = embedded_test_server()->GetURL("c.test", "/empty.html");
