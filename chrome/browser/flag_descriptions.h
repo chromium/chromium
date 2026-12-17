@@ -1286,13 +1286,6 @@ inline constexpr char kAutofillRegionalizedPrivatePassesUxRefineDescription[] =
     "private pass save and update prompts, including updated Google Wallet "
     "storage notices and equally-weighted action buttons where required.";
 
-inline constexpr char kAutofillUpstreamEnforceStrikeDelayName[] =
-    "Require a week between offers to save credit cards";
-inline constexpr char kAutofillUpstreamEnforceStrikeDelayDescription[] =
-    "When enabled, users should not see offers to save the same credit card "
-    "twice in a week, as the strike database enforces a 7-day delay between "
-    "strikes.";
-
 inline constexpr char kAutofillEnableWalletBrandingV2Name[] =
     "Further update Google Pay and Google Wallet branding where applicable";
 inline constexpr char kAutofillEnableWalletBrandingV2Description[] =

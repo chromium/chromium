@@ -32,9 +32,6 @@ class CreditCardSaveStrikeDatabase
  public:
   using SimpleStrikeDatabase<
       CreditCardSaveStrikeDatabaseTraits>::SimpleStrikeDatabase;
-
-  std::optional<base::TimeDelta> GetRequiredDelaySinceLastStrike()
-      const override;
 };
 
 }  // namespace autofill

@@ -280,12 +280,6 @@ void FillAndSubmitXframeCreditCardForm() {
         autofill::features::kAutofillSaveCardBottomSheetStrikeLimitIos);
   }
 
-  // The field trial testing config also enables the strike delay, which would
-  // suppress save offers for a day after a strike. Disable it so multi-strike
-  // flows can be tested without waiting for the strike delay to pass.
-  config.features_disabled.push_back(
-      autofill::features::kAutofillUpstreamEnforceStrikeDelay);
-
   return config;
 }
 

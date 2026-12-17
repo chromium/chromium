@@ -371,15 +371,6 @@ BASE_FEATURE(kAutofillTouchToFillPaymentsBindTargetFieldIds,
 // as well as enable non-fully-launched countries on a trial basis.
 BASE_FEATURE(kAutofillUpstream, base::FEATURE_DISABLED_BY_DEFAULT);
 
-// When enabled, users should not see offers to save the same credit card twice
-// in a short period of time, as the strike database enforces a 1/3/7-day delay
-// between strikes.
-BASE_FEATURE(kAutofillUpstreamEnforceStrikeDelay,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-const base::FeatureParam<int> kAutofillUpstreamEnforceStrikeDelayDays{
-    &kAutofillUpstreamEnforceStrikeDelay,
-    "autofill_upstream_enforce_strike_delay_days", 1};
-
 // Kill switch. When enabled, card unmask requests identify the merchant by the
 // committed origin of the primary main frame rather than by the origin derived
 // from its URL, and the unmask flow is aborted if that origin is opaque (e.g.,

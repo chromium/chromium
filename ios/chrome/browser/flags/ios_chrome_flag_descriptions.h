@@ -391,13 +391,6 @@ inline constexpr char kAutofillThrottleFilteredDocumentFormScanDescription[] =
     "Enables the throttling of the on the spot filtered form scans done by "
     "Autofill (e.g. get the latest state of a form that had an activity).";
 
-inline constexpr char kAutofillUpstreamEnforceStrikeDelayName[] =
-    "Require a week between offers to save credit cards";
-inline constexpr char kAutofillUpstreamEnforceStrikeDelayDescription[] =
-    "When enabled, users should not see offers to save the same credit card "
-    "twice in a week, as the strike database enforces a 7-day delay between "
-    "strikes.";
-
 inline constexpr char kAutofillUseRendererIDsName[] =
     "Autofill logic uses unqiue renderer IDs";
 inline constexpr char kAutofillUseRendererIDsDescription[] =

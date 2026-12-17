@@ -111,8 +111,6 @@ id<GREYMatcher> VirtualCardEnrollmentAcceptButton() {
           isRunningTest:
               @selector(testSaveCardInfobarFollowedByVirtualCardEnrollment)]) {
     config.features_disabled.push_back(
-        autofill::features::kAutofillUpstreamEnforceStrikeDelay);
-    config.features_disabled.push_back(
         autofill::features::kAutofillSaveCardBottomSheetStrikeLimitIos);
   }
   return config;

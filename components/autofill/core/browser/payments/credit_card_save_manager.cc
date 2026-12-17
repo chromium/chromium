@@ -266,34 +266,24 @@ bool CreditCardSaveManager::AttemptToOfferCardLocalSave(
   }
   // Query the Autofill StrikeDatabase on if we should pop up the
   // offer-to-save prompt for this card.
-  if (base::FeatureList::IsEnabled(
-          features::kAutofillUpstreamEnforceStrikeDelay)) {
-    // TODO: crbug.com/40912817 - Once this flag is removed,
-    //     `save_card_prompt_offer_decision_` should always be set. At that
-    //     time, remove the `save_card_prompt_offer_decision_.has_value()` check
-    //     from OfferCardUploadSave(~).
-    CreditCardSaveStrikeDatabase::StrikeDatabaseDecision decision =
-        GetCreditCardSaveStrikeDatabase()->GetStrikeDatabaseDecision(
-            base::UTF16ToUTF8(card_save_candidate_.LastFourDigits()));
-    switch (decision) {
-      case CreditCardSaveStrikeDatabase::kDoNotBlock:
-        show_save_prompt_ = true;
-        save_card_prompt_offer_decision_ = SaveCardPromptOffer::kShown;
-        break;
-      case CreditCardSaveStrikeDatabase::kMaxStrikeLimitReached:
-        show_save_prompt_ = false;
-        save_card_prompt_offer_decision_ =
-            SaveCardPromptOffer::kNotShownMaxStrikesReached;
-        break;
-      case CreditCardSaveStrikeDatabase::kRequiredDelayNotPassed:
-        show_save_prompt_ = false;
-        save_card_prompt_offer_decision_ =
-            SaveCardPromptOffer::kNotShownRequiredDelay;
-        break;
-    }
-  } else {
-    show_save_prompt_ = !GetCreditCardSaveStrikeDatabase()->ShouldBlockFeature(
-        base::UTF16ToUTF8(card_save_candidate_.LastFourDigits()));
+  CreditCardSaveStrikeDatabase::StrikeDatabaseDecision decision =
+      GetCreditCardSaveStrikeDatabase()->GetStrikeDatabaseDecision(
+          base::UTF16ToUTF8(card_save_candidate_.LastFourDigits()));
+  switch (decision) {
+    case CreditCardSaveStrikeDatabase::kDoNotBlock:
+      show_save_prompt_ = true;
+      save_card_prompt_offer_decision_ = SaveCardPromptOffer::kShown;
+      break;
+    case CreditCardSaveStrikeDatabase::kMaxStrikeLimitReached:
+      show_save_prompt_ = false;
+      save_card_prompt_offer_decision_ =
+          SaveCardPromptOffer::kNotShownMaxStrikesReached;
+      break;
+    case CreditCardSaveStrikeDatabase::kRequiredDelayNotPassed:
+      show_save_prompt_ = false;
+      save_card_prompt_offer_decision_ =
+          SaveCardPromptOffer::kNotShownRequiredDelay;
+      break;
   }
   OfferCardLocalSave(submission_source);
   return show_save_prompt_.value_or(false);
@@ -633,30 +623,24 @@ void CreditCardSaveManager::AttemptToOfferCardUploadSave(
 
   // Query the Autofill StrikeDatabase on if we should pop up the
   // offer-to-save prompt for this card.
-  if (base::FeatureList::IsEnabled(
-          features::kAutofillUpstreamEnforceStrikeDelay)) {
-    CreditCardSaveStrikeDatabase::StrikeDatabaseDecision decision =
-        GetCreditCardSaveStrikeDatabase()->GetStrikeDatabaseDecision(
-            base::UTF16ToUTF8(upload_request_.card.LastFourDigits()));
-    switch (decision) {
-      case CreditCardSaveStrikeDatabase::kDoNotBlock:
-        show_save_prompt_ = true;
-        save_card_prompt_offer_decision_ = SaveCardPromptOffer::kShown;
-        break;
-      case CreditCardSaveStrikeDatabase::kMaxStrikeLimitReached:
-        show_save_prompt_ = false;
-        save_card_prompt_offer_decision_ =
-            SaveCardPromptOffer::kNotShownMaxStrikesReached;
-        break;
-      case CreditCardSaveStrikeDatabase::kRequiredDelayNotPassed:
-        show_save_prompt_ = false;
-        save_card_prompt_offer_decision_ =
-            SaveCardPromptOffer::kNotShownRequiredDelay;
-        break;
-    }
-  } else {
-    show_save_prompt_ = !GetCreditCardSaveStrikeDatabase()->ShouldBlockFeature(
-        base::UTF16ToUTF8(upload_request_.card.LastFourDigits()));
+  CreditCardSaveStrikeDatabase::StrikeDatabaseDecision decision =
+      GetCreditCardSaveStrikeDatabase()->GetStrikeDatabaseDecision(
+          base::UTF16ToUTF8(upload_request_.card.LastFourDigits()));
+  switch (decision) {
+    case CreditCardSaveStrikeDatabase::kDoNotBlock:
+      show_save_prompt_ = true;
+      save_card_prompt_offer_decision_ = SaveCardPromptOffer::kShown;
+      break;
+    case CreditCardSaveStrikeDatabase::kMaxStrikeLimitReached:
+      show_save_prompt_ = false;
+      save_card_prompt_offer_decision_ =
+          SaveCardPromptOffer::kNotShownMaxStrikesReached;
+      break;
+    case CreditCardSaveStrikeDatabase::kRequiredDelayNotPassed:
+      show_save_prompt_ = false;
+      save_card_prompt_offer_decision_ =
+          SaveCardPromptOffer::kNotShownRequiredDelay;
+      break;
   }
 
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
@@ -935,30 +919,21 @@ bool CreditCardSaveManager::
 
   switch (decision) {
     case CvcStorageStrikeDatabase::kDoNotBlock:
-      if (base::FeatureList::IsEnabled(
-              features::kAutofillUpstreamEnforceStrikeDelay)) {
-        save_card_prompt_offer_decision_ = SaveCardPromptOffer::kShown;
-      }
+      save_card_prompt_offer_decision_ = SaveCardPromptOffer::kShown;
       return false;
     case CvcStorageStrikeDatabase::kMaxStrikeLimitReached:
       autofill_metrics::LogSaveCvcPromptOfferMetric(
           SaveCardPromptOffer::kNotShownMaxStrikesReached, is_upload_save,
           /*is_reshow=*/false);
-      if (base::FeatureList::IsEnabled(
-              features::kAutofillUpstreamEnforceStrikeDelay)) {
-        save_card_prompt_offer_decision_ =
-            SaveCardPromptOffer::kNotShownMaxStrikesReached;
-      }
+      save_card_prompt_offer_decision_ =
+          SaveCardPromptOffer::kNotShownMaxStrikesReached;
       return true;
     case CvcStorageStrikeDatabase::kRequiredDelayNotPassed:
       autofill_metrics::LogSaveCvcPromptOfferMetric(
           SaveCardPromptOffer::kNotShownRequiredDelay, is_upload_save,
           /*is_reshow=*/false);
-      if (base::FeatureList::IsEnabled(
-              features::kAutofillUpstreamEnforceStrikeDelay)) {
-        save_card_prompt_offer_decision_ =
-            SaveCardPromptOffer::kNotShownRequiredDelay;
-      }
+      save_card_prompt_offer_decision_ =
+          SaveCardPromptOffer::kNotShownRequiredDelay;
       return true;
   }
 }

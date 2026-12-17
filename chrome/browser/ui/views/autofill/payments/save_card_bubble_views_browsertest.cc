@@ -155,8 +155,6 @@ class SaveCardBubbleViewsFullFormBrowserTest
     std::vector<base::test::FeatureRefAndParams> enabled_features = {};
     std::vector<base::test::FeatureRef> disabled_features = {};
 
-    enabled_features.push_back(
-        {features::kAutofillUpstreamEnforceStrikeDelay, {}});
     if (IsWalletBrandingV2Enabled()) {
       enabled_features.push_back(
           {features::kAutofillEnableWalletBrandingV2, {}});
@@ -1951,22 +1949,30 @@ IN_PROC_BROWSER_TEST_P(
 // offer-to-save bubble does not appear on the fourth try. Then, ensures that no
 // strikes are added if the card already has max strikes.
 IN_PROC_BROWSER_TEST_P(SaveCardBubbleViewsFullFormBrowserTest,
-                       StrikeDatabase_Local_BlockingBehavior) {
-  // Show and ignore the bubble in order to trigger the required delay.
-  FillForm();
-  SubmitFormAndWaitForCardLocalSaveBubble();
+                       StrikeDatabase_Local_FullFlowTest) {
+  // Show and ignore the bubble enough times in order to accrue maximum strikes.
+  for (int i = 0; i < credit_card_save_manager()
+                          ->GetCreditCardSaveStrikeDatabase()
+                          ->GetMaxStrikesLimit();
+       ++i) {
+    FillForm();
+    SubmitFormAndWaitForCardLocalSaveBubble();
+
+    base::HistogramTester histogram_tester;
+    ResetEventWaiterForSequence({DialogEvent::STRIKE_CHANGE_COMPLETE});
+    ClickOnCancelButton();
+    ASSERT_TRUE(WaitForObservedEvent());
+
+    // Ensure that a strike was added due to the bubble being declined.
+    // The sample logged is the Nth strike added, or (i+1).
+    histogram_tester.ExpectUniqueSample(
+        "Autofill.StrikeDatabase.NthStrikeAdded.CreditCardSave",
+        /*sample=*/(i + 1), /*expected_bucket_count=*/1);
+  }
 
   base::HistogramTester histogram_tester;
-  ResetEventWaiterForSequence({DialogEvent::STRIKE_CHANGE_COMPLETE});
-  ClickOnCancelButton();
-  ASSERT_TRUE(WaitForObservedEvent());
 
-  // Ensure that a strike was added due to the bubble being declined.
-  histogram_tester.ExpectUniqueSample(
-      "Autofill.StrikeDatabase.NthStrikeAdded.CreditCardSave",
-      /*sample=*/1, /*expected_bucket_count=*/1);
-
-  // Submit the form again. Since the card has not passed the required delay,
+  // Submit the form a fourth time. Since the card now has maximum strikes (3),
   // the icon should be shown but the bubble should not.
   std::list<DialogEvent> events = {DialogEvent::OFFERED_LOCAL_SAVE};
   ResetEventWaiterForSequence(events);
@@ -1977,6 +1983,10 @@ IN_PROC_BROWSER_TEST_P(SaveCardBubbleViewsFullFormBrowserTest,
   EXPECT_FALSE(GetSaveCardPageActionAccessor().GetVisible());
   EXPECT_FALSE(GetSaveCardBubbleViews());
 
+  // Ensure that no strike was added because the card already had max strikes.
+  histogram_tester.ExpectTotalCount(
+      "Autofill.StrikeDatabase.NthStrikeAdded.CreditCardSave", 0);
+
   // Verify that the correct histogram entry was logged.
   histogram_tester.ExpectBucketCount(
       "Autofill.StrikeDatabase.CreditCardSaveNotOfferedDueToMaxStrikes",
@@ -1986,14 +1996,14 @@ IN_PROC_BROWSER_TEST_P(SaveCardBubbleViewsFullFormBrowserTest,
   // rejection metric.
   histogram_tester.ExpectUniqueSample(
       "Autofill.SaveCreditCardPromptOffer.Local",
-      autofill_metrics::SaveCardPromptOffer::kNotShownRequiredDelay, 1);
+      autofill_metrics::SaveCardPromptOffer::kNotShownMaxStrikesReached, 1);
   histogram_tester.ExpectUniqueSample(
       "Autofill.SaveCreditCardPromptOffer.Desktop.Local",
-      autofill_metrics::SaveCardPromptOffer::kNotShownRequiredDelay, 1);
+      autofill_metrics::SaveCardPromptOffer::kNotShownMaxStrikesReached, 1);
 
   histogram_tester.ExpectUniqueSample(
       "Autofill.SaveCreditCardPromptOffer.Local.FirstShow",
-      autofill_metrics::SaveCardPromptOffer::kNotShownRequiredDelay, 1);
+      autofill_metrics::SaveCardPromptOffer::kNotShownMaxStrikesReached, 1);
 }
 
 // Tests overall StrikeDatabase interaction with the upload save bubble. Runs an
@@ -2002,25 +2012,34 @@ IN_PROC_BROWSER_TEST_P(SaveCardBubbleViewsFullFormBrowserTest,
 // strikes are added if the card already has max strikes.
 IN_PROC_BROWSER_TEST_P(
     SaveCardBubbleViewsFullFormBrowserTestWithAutofillUpstream,
-    StrikeDatabase_Upload_BlockingBehavior) {
+    StrikeDatabase_Upload_FullFlowTest) {
   // Start sync.
   ASSERT_TRUE(SetupSyncAndHideAccountNameEmailProfile());
 
-  // Show and ignore the bubble in order to trigger the required delay.
-  FillForm();
-  SubmitFormAndWaitForCardUploadSaveBubble();
+  // Show and ignore the bubble enough times in order to accrue maximum strikes.
+  for (int i = 0; i < credit_card_save_manager()
+                          ->GetCreditCardSaveStrikeDatabase()
+                          ->GetMaxStrikesLimit();
+       ++i) {
+    FillForm();
+    SubmitFormAndWaitForCardUploadSaveBubble();
+
+    base::HistogramTester histogram_tester;
+
+    ResetEventWaiterForSequence({DialogEvent::STRIKE_CHANGE_COMPLETE});
+    ClickOnCancelButton();
+    ASSERT_TRUE(WaitForObservedEvent());
+
+    // Ensure that a strike was added due to the bubble being declined.
+    // The sample logged is the Nth strike added, or (i+1).
+    histogram_tester.ExpectUniqueSample(
+        "Autofill.StrikeDatabase.NthStrikeAdded.CreditCardSave",
+        /*sample=*/(i + 1), /*expected_bucket_count=*/1);
+  }
 
   base::HistogramTester histogram_tester;
-  ResetEventWaiterForSequence({DialogEvent::STRIKE_CHANGE_COMPLETE});
-  ClickOnCancelButton();
-  ASSERT_TRUE(WaitForObservedEvent());
 
-  // Ensure that a strike was added due to the bubble being declined.
-  histogram_tester.ExpectUniqueSample(
-      "Autofill.StrikeDatabase.NthStrikeAdded.CreditCardSave",
-      /*sample=*/1, /*expected_bucket_count=*/1);
-
-  // Submit the form again. Since the card has not passed the required delay,
+  // Submit the form a fourth time. Since the card now has maximum strikes (3),
   // the icon should be shown but the bubble should not.
   std::list<DialogEvent> events = {
       DialogEvent::REQUESTED_UPLOAD_SAVE,
@@ -2037,6 +2056,10 @@ IN_PROC_BROWSER_TEST_P(
   EXPECT_FALSE(GetSaveCardPageActionAccessor().GetVisible());
   EXPECT_FALSE(GetSaveCardBubbleViews());
 
+  // Ensure that no strike was added because the card already had max strikes.
+  histogram_tester.ExpectTotalCount(
+      "Autofill.StrikeDatabase.NthStrikeAdded.CreditCardSave", 0);
+
   // Verify that the correct histogram entry was logged.
   histogram_tester.ExpectBucketCount(
       "Autofill.StrikeDatabase.CreditCardSaveNotOfferedDueToMaxStrikes",
@@ -2046,14 +2069,14 @@ IN_PROC_BROWSER_TEST_P(
   // rejection metric.
   histogram_tester.ExpectUniqueSample(
       "Autofill.SaveCreditCardPromptOffer.Server",
-      autofill_metrics::SaveCardPromptOffer::kNotShownRequiredDelay, 1);
+      autofill_metrics::SaveCardPromptOffer::kNotShownMaxStrikesReached, 1);
   histogram_tester.ExpectUniqueSample(
       "Autofill.SaveCreditCardPromptOffer.Desktop.Server",
-      autofill_metrics::SaveCardPromptOffer::kNotShownRequiredDelay, 1);
+      autofill_metrics::SaveCardPromptOffer::kNotShownMaxStrikesReached, 1);
 
   histogram_tester.ExpectUniqueSample(
       "Autofill.SaveCreditCardPromptOffer.Upload.FirstShow",
-      autofill_metrics::SaveCardPromptOffer::kNotShownRequiredDelay, 1);
+      autofill_metrics::SaveCardPromptOffer::kNotShownMaxStrikesReached, 1);
 }
 
 // Tests to ensure the card nickname is shown correctly in the Upstream bubble.

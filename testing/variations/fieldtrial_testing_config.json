@@ -3566,30 +3566,6 @@
             ]
         }
     ],
-    "AutofillUpstreamEnforceStrikeDelay": [
-        {
-            "platforms": [
-                "android",
-                "android_desktop",
-                "chromeos",
-                "ios",
-                "linux",
-                "mac",
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "params": {
-                        "autofill_upstream_enforce_strike_delay_days": "1"
-                    },
-                    "enable_features": [
-                        "AutofillUpstreamEnforceStrikeDelay"
-                    ]
-                }
-            ]
-        }
-    ],
     "AutofillUseInputEventManager": [
         {
             "platforms": [

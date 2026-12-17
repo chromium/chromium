@@ -1212,7 +1212,6 @@ static_library("browser") {
     "strike_databases/evp/email_verification_strike_database.h",
     "strike_databases/payments/cardholder_name_fix_flow_strike_database.cc",
     "strike_databases/payments/cardholder_name_fix_flow_strike_database.h",
-    "strike_databases/payments/credit_card_save_strike_database.cc",
     "strike_databases/payments/credit_card_save_strike_database.h",
     "strike_databases/payments/cvc_storage_strike_database.cc",
     "strike_databases/payments/cvc_storage_strike_database.h",

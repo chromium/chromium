@@ -1466,11 +1466,6 @@
     "expiry_milestone": 165
   },
   {
-    "name": "autofill-upstream-enforce-strike-delay",
-    "owners": ["osaul@google.com", "payments-autofill-team@google.com"],
-    "expiry_milestone": 170
-  },
-  {
     "name": "automatic-usb-detach",
     "owners": ["ovn@google.com", "lt-web-apps-team@google.com"],
     "expiry_milestone": 160
