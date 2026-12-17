@@ -123,6 +123,18 @@ suite('TrackedElementTest', function() {
         TRACKED_ELEMENT_VISIBILITY_CHANGED_EVENT, eventListener);
   }
 
+  async function startTrackingAndFlush(
+      fixed: boolean = false,
+      onVisibilityChanged?: (update: TrackedElement) => void) {
+    manager.startTracking(
+        element, ELEMENT_ID.nativeIdentifier,
+        {secondaryId: ELEMENT_ID.secondaryIdentifier, fixed},
+        onVisibilityChanged);
+    await waitForVisibilityEvents();
+    // Exit the rAF callback so the caller runs in a normal task between frames.
+    await microtasksFinished();
+  }
+
   suiteSetup(() => {
     const proxy = new TestTrackedElementProxy();
     TrackedElementProxyImpl.setInstance(proxy);
@@ -1538,5 +1550,179 @@ suite('TrackedElementTest', function() {
     const sentinel = await anchorDialogTo(anchor);
     assertEquals(slot, anchor.assignedSlot);
     assertEquals(slot, sentinel.assignedSlot);
+  });
+
+  const notifyCases = [
+    {
+      name: 'notifyElementActivated',
+      notify: () => manager.notifyElementActivated(element),
+      handlerMethod: 'trackedElementActivated' as const,
+      expectedArgs: ELEMENT_ID,
+    },
+    {
+      name: 'notifyCustomEvent',
+      notify: () => manager.notifyCustomEvent(element, 'test-event'),
+      handlerMethod: 'trackedElementCustomEvent' as const,
+      expectedArgs: [ELEMENT_ID, 'test-event'],
+    },
+  ];
+
+  for (const {name, notify, handlerMethod, expectedArgs} of notifyCases) {
+    test(`${name} ignores hidden element`, async () => {
+      element.hidden = true;
+      await startTrackingAndFlush();
+      handler.reset();
+
+      notify();
+
+      assertEquals(0, handler.getCallCount(handlerMethod));
+    });
+
+    test(`${name} syncs newly visible element`, async () => {
+      element.hidden = true;
+      await startTrackingAndFlush();
+      handler.reset();
+
+      element.hidden = false;
+      notify();
+
+      assertEquals(1, handler.getCallCount('trackedElementVisibilityChanged'));
+      const visArgs = handler.getArgs('trackedElementVisibilityChanged')[0];
+      assertDeepEquals(ELEMENT_ID, visArgs[0]);
+      assertTrue(visArgs[1]);
+      const expectedRect = element.getBoundingClientRect();
+      assertEquals(expectedRect.x, visArgs[2].x);
+      assertEquals(expectedRect.width, visArgs[2].width);
+      assertEquals(1, handler.getCallCount(handlerMethod));
+      assertDeepEquals(expectedArgs, handler.getArgs(handlerMethod)[0]);
+    });
+
+    test(`${name} syncs moved element bounds`, async () => {
+      await startTrackingAndFlush();
+      handler.reset();
+
+      element.style.marginLeft = '50px';
+      notify();
+
+      assertEquals(1, handler.getCallCount('trackedElementVisibilityChanged'));
+      const visArgs = handler.getArgs('trackedElementVisibilityChanged')[0];
+      assertDeepEquals(ELEMENT_ID, visArgs[0]);
+      assertTrue(visArgs[1]);
+      assertEquals(element.getBoundingClientRect().x, visArgs[2].x);
+      assertEquals(1, handler.getCallCount(handlerMethod));
+      assertDeepEquals(expectedArgs, handler.getArgs(handlerMethod)[0]);
+    });
+
+    test(`${name} ignores CSS-hidden element`, async () => {
+      await startTrackingAndFlush();
+      handler.reset();
+
+      element.style.display = 'none';
+      notify();
+
+      assertEquals(1, handler.getCallCount('trackedElementVisibilityChanged'));
+      const args = handler.getArgs('trackedElementVisibilityChanged')[0];
+      assertDeepEquals(ELEMENT_ID, args[0]);
+      assertFalse(args[1]);
+      assertEquals(0, handler.getCallCount(handlerMethod));
+    });
+
+    test(`${name} ignores offscreen fixed element`, async () => {
+      element.style.position = 'fixed';
+      element.style.left = '-1000px';
+      await startTrackingAndFlush(/*fixed=*/ true);
+      handler.reset();
+
+      notify();
+
+      assertEquals(0, handler.getCallCount('trackedElementVisibilityChanged'));
+      assertEquals(0, handler.getCallCount(handlerMethod));
+    });
+  }
+
+  test('fixed zero-size element stays hidden', async () => {
+    element.style.position = 'fixed';
+    element.style.left = '10px';
+    element.style.width = '0px';
+    await startTrackingAndFlush(/*fixed=*/ true);
+
+    assertFalse(handler.getArgs('trackedElementVisibilityChanged')
+                    .some(args => args[1] === true));
+    assertFalse(manager.getElementFor(element)!.visible);
+  });
+
+  test('fixed offscreen element stays hidden on mutation', async () => {
+    element.style.position = 'fixed';
+    element.style.left = '-1000px';
+    await startTrackingAndFlush(/*fixed=*/ true);
+    assertGT(handler.getCallCount('trackedElementVisibilityChanged'), 0);
+    assertFalse(handler.getArgs('trackedElementVisibilityChanged')[0][1]);
+    handler.reset();
+
+    element.style.top = '20px';
+    await waitForVisibilityEvents();
+
+    assertEquals(0, handler.getCallCount('trackedElementVisibilityChanged'));
+    assertFalse(manager.getElementFor(element)!.visible);
+  });
+
+  test('fixed element reports moved bounds on style change', async () => {
+    element.style.position = 'fixed';
+    element.style.left = '10px';
+    await startTrackingAndFlush(/*fixed=*/ true);
+    handler.reset();
+
+    element.style.left = '50px';
+    await waitForVisibilityEvents();
+
+    assertGT(handler.getCallCount('trackedElementVisibilityChanged'), 0);
+    const args = handler.getArgs('trackedElementVisibilityChanged')[0];
+    assertDeepEquals(ELEMENT_ID, args[0]);
+    assertTrue(args[1]);
+    assertEquals(element.getBoundingClientRect().x, args[2].x);
+  });
+
+  test('visibility callback can re-enter notifyElementActivated', async () => {
+    await startTrackingAndFlush(/*fixed=*/ false, update => {
+      if (update.visible) {
+        manager.notifyElementActivated(element);
+      }
+    });
+
+    assertEquals(1, handler.getCallCount('trackedElementVisibilityChanged'));
+    assertEquals(1, handler.getCallCount('trackedElementActivated'));
+    assertDeepEquals(ELEMENT_ID, handler.getArgs('trackedElementActivated')[0]);
+  });
+
+  test('stopTracking notifies local listeners when hidden', async () => {
+    const callbackUpdates: boolean[] = [];
+    const eventUpdates: boolean[] = [];
+    addVisibilityListener(
+        ELEMENT_ID.nativeIdentifier, u => eventUpdates.push(u.visible));
+    element.hidden = true;
+    await startTrackingAndFlush(
+        /*fixed=*/ false, u => callbackUpdates.push(u.visible));
+    handler.reset();
+    callbackUpdates.length = 0;
+    eventUpdates.length = 0;
+
+    manager.stopTracking(element);
+
+    assertEquals(0, handler.getCallCount('trackedElementVisibilityChanged'));
+    assertDeepEquals([false], callbackUpdates);
+    assertDeepEquals([false], eventUpdates);
+  });
+
+  test('re-entrant stopTracking skips stale eventTarget', async () => {
+    const eventUpdates: boolean[] = [];
+    addVisibilityListener(
+        ELEMENT_ID.nativeIdentifier, u => eventUpdates.push(u.visible));
+    await startTrackingAndFlush(/*fixed=*/ false, update => {
+      if (update.visible) {
+        manager.stopTracking(element);
+      }
+    });
+
+    assertDeepEquals([false], eventUpdates);
   });
 });

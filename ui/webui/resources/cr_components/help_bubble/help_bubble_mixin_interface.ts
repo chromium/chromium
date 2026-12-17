@@ -53,10 +53,10 @@ export interface HelpBubbleMixinInterface {
    *
    * - Fixed positioning detection: e.g. `{fixed: true}`
    *   By default, this mixin detects anchor elements when rendered within the
-   *   document. This breaks with fix-positioned elements since they are not in
-   *   the regular flow of the document but they are always visible.
-   *   Passing {"fixed": true} will detect the anchor element when it is
-   *   visible.
+   *   document. This breaks with fixed-positioned elements since they are not
+   *   in the regular flow of the document. Passing {"fixed": true} counts the
+   *   anchor element as visible only while it has a nonzero size and intersects
+   *   the viewport.
    *
    * - Add padding around anchor element: e.g. `{paddingTop: 5}`
    *   To add to the default margin around the anchor element in all 4

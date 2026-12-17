@@ -186,9 +186,9 @@ export interface Options {
 
   /**
    * Set this to true if the element is fixed positioned.
-   * By default, this class detects tracked elements when they are rendered
-   * within the document. This breaks with fix-positioned elements since they
-   * are not in the regular flow of the document but they are always visible.
+   * Fixed elements are not in the regular flow of the document, so default
+   * render detection does not work for them. A fixed element counts as visible
+   * only while it has a nonzero size and intersects the viewport.
    */
   fixed?: boolean;
 
@@ -275,9 +275,18 @@ function clampPadding(n: number = 0) {
   return Math.max(0, Math.min(20, n));
 }
 
-function computeIsVisible(element: Element): boolean {
+function computeIsVisible(element: Element, fixed: boolean): boolean {
+  if (!element.isConnected ||
+      (element instanceof HTMLElement && element.hidden)) {
+    return false;
+  }
   const rect = element.getBoundingClientRect();
-  return rect.height > 0 && rect.width > 0;
+  if (rect.height <= 0 || rect.width <= 0) {
+    return false;
+  }
+  return !fixed ||
+      (rect.bottom > 0 && rect.right > 0 && rect.top < window.innerHeight &&
+       rect.left < window.innerWidth);
 }
 
 declare global {
@@ -339,15 +348,20 @@ export class TrackedElementManager {
         // other elements. Send an update to the resized element immediately
         // and use debounced updates for all other elements.
         if (target !== document.body) {
+          // `resizeObserver_` only observes non-fixed tracked elements; fixed
+          // elements are observed by `fixedElementObserver_`.
           this.onElementVisibilityChanged_(
-              target as HTMLElement, computeIsVisible(target));
+              target as HTMLElement,
+              computeIsVisible(target, /*fixed=*/ false));
         }
         this.debouncedUpdateAllBoundsCallback_();
       });
     });
     this.fixedElementObserver_ = new IntersectionObserver(entries => {
       entries.forEach(({target, isIntersecting}) => {
-        this.onElementVisibilityChanged_(target as HTMLElement, isIntersecting);
+        this.onElementVisibilityChanged_(
+            target as HTMLElement,
+            isIntersecting && computeIsVisible(target, /*fixed=*/ true));
       });
     }, {root: null});
 
@@ -356,8 +370,10 @@ export class TrackedElementManager {
       for (const mutation of mutations) {
         // Style or class attribute changed on a tracked element.
         const target = mutation.target as HTMLElement;
-        if (this.getDataForElement_(target)) {
-          this.onElementVisibilityChanged_(target, computeIsVisible(target));
+        const data = this.getDataForElement_(target);
+        if (data) {
+          this.onElementVisibilityChanged_(
+              target, computeIsVisible(target, data.fixed));
         }
       }
     });
@@ -367,15 +383,20 @@ export class TrackedElementManager {
       nodes.forEach(node => {
         if (node instanceof HTMLElement) {
           // Check if the node is a tracked element.
-          if (this.getDataForElement_(node)) {
-            this.onElementVisibilityChanged_(node, computeIsVisible(node));
+          const nodeData = this.getDataForElement_(node);
+          if (nodeData) {
+            this.onElementVisibilityChanged_(
+                node, computeIsVisible(node, nodeData.fixed));
           }
           // Check if any descendants are tracked elements.
           node.querySelectorAll('*').forEach(descendant => {
-            if (descendant instanceof HTMLElement &&
-                this.getDataForElement_(descendant)) {
-              this.onElementVisibilityChanged_(
-                  descendant, computeIsVisible(descendant));
+            if (descendant instanceof HTMLElement) {
+              const descendantData = this.getDataForElement_(descendant);
+              if (descendantData) {
+                this.onElementVisibilityChanged_(
+                    descendant,
+                    computeIsVisible(descendant, descendantData.fixed));
+              }
             }
           });
         }
@@ -556,7 +577,7 @@ export class TrackedElementManager {
     element.dataset[SECONDARY_ELEMENT_IDENTIFIER_KEY] = secondaryId;
 
     const parsedOptions = parseOptions(options);
-    const initialVisible = computeIsVisible(element);
+    const initialVisible = computeIsVisible(element, parsedOptions.fixed);
     const trackedElement: TrackedElementData = {
       element,
       nativeId,
@@ -631,7 +652,8 @@ export class TrackedElementManager {
       this.trackedElementHandler_.trackedElementCanHighlightChanged(
           TrackedElementManager.elementToIdentifier_(trackedElement), false);
     }
-    this.onElementVisibilityChanged_(element, false);
+    this.onElementVisibilityChanged_(
+        element, /*visible=*/ false, /*forceNotifyCallbacks=*/ true);
     if (trackedElement.fixed) {
       this.fixedElementObserver_.unobserve(element);
     } else {
@@ -651,7 +673,7 @@ export class TrackedElementManager {
 
   notifyElementActivated(element: HTMLElement) {
     const el = this.getDataForElement_(element);
-    if (!el) {
+    if (!el || !this.reportAndCheckElementVisible_(el)) {
       return;
     }
     this.trackedElementHandler_.trackedElementActivated(
@@ -661,11 +683,41 @@ export class TrackedElementManager {
   notifyCustomEvent(element: HTMLElement, customEventName: string) {
     const el = this.getDataForElement_(element);
     assert(el);
+    if (!this.reportAndCheckElementVisible_(el)) {
+      return;
+    }
     this.trackedElementHandler_.trackedElementCustomEvent(
         TrackedElementManager.elementToIdentifier_(el), customEventName);
   }
 
-  private onElementVisibilityChanged_(element: HTMLElement, visible: boolean) {
+  // Reports `trackedElement`'s current visibility and bounds to C++ if they
+  // have changed, returning whether it is visible before sending an activation
+  // or custom event IPC (since TrackedElementHandler silently ignores events
+  // for non-visible elements).
+  private reportAndCheckElementVisible_(trackedElement: TrackedElementData):
+      boolean {
+    const element = trackedElement.element;
+    const visible = computeIsVisible(element, trackedElement.fixed);
+    if (visible !== Boolean(trackedElement.lastReportedVisible) ||
+        (visible &&
+         !areBoundsEqual(
+             trackedElement.lastReportedBounds,
+             this.getElementBounds_(trackedElement)))) {
+      this.onElementVisibilityChanged_(element, visible);
+    }
+    return this.getDataForElement_(element) === trackedElement &&
+        Boolean(trackedElement.lastReportedVisible);
+  }
+
+  // Updates visibility/bounds state and sends the C++ IPC before invoking
+  // local listeners so callbacks cannot preempt IPC ordering or recurse on
+  // stale state. Set `forceNotifyCallbacks` (used by `stopTracking()`) to
+  // still invoke `onVisibilityChanged` when visibility and bounds are
+  // unchanged (`eventTarget` still fires on unchanged passes until
+  // `startTracking()` is deferred).
+  private onElementVisibilityChanged_(
+      element: HTMLElement, visible: boolean,
+      forceNotifyCallbacks: boolean = false) {
     const trackedElement = this.getDataForElement_(element);
     if (!trackedElement) {
       // When we stop tracking an element we continue to get events for it. Just
@@ -676,53 +728,69 @@ export class TrackedElementManager {
     const bounds: RectF = visible ? this.getElementBounds_(trackedElement) :
                                     {x: 0, y: 0, width: 0, height: 0};
 
-    const update = {visible, bounds, element};
+    // Deduplicate TS -> C++ updates if visibility and bounds haven't changed.
+    // `eventTarget` still notifies on `unchanged` passes until
+    // `startTracking()` is deferred because callers/tests attach
+    // `getVisibilityEventTarget()` immediately after `startTracking()`.
+    const unchanged = trackedElement.lastReportedVisible === visible &&
+        areBoundsEqual(trackedElement.lastReportedBounds, bounds);
+    if (!unchanged) {
+      trackedElement.lastReportedVisible = visible;
+      trackedElement.lastReportedBounds = bounds;
 
+      const wasVisible = trackedElement.visible;
+      trackedElement.visible = visible;
+      trackedElement.bounds = bounds;
+      if (!visible) {
+        // The browser drops its element (and with it, any anchored dialog) when
+        // told that the element is no longer visible.
+        this.removeDialogSentinel_(trackedElement);
+      }
+      if (visible && !wasVisible && trackedElement.onHighlightChanged) {
+        // The C++ tracker drops its state when it is destroyed and recreated
+        // during a visibility bounce (e.g., from a 0x0 size during a CSS
+        // animation or variable evaluation). We must explicitly restore the
+        // highlight capability on the newly recreated C++ tracking object.
+        this.trackedElementHandler_.trackedElementCanHighlightChanged(
+            TrackedElementManager.elementToIdentifier_(trackedElement), true);
+      }
+      this.trackedElementHandler_.trackedElementVisibilityChanged(
+          TrackedElementManager.elementToIdentifier_(trackedElement), visible,
+          bounds);
+    }
+
+    this.notifyLocalVisibilityListeners_(
+        trackedElement, {visible, bounds, element},
+        !unchanged || forceNotifyCallbacks);
+  }
+
+  // Delivers local `onVisibilityChanged` (when `notifyCallback` is true) and
+  // `eventTarget` updates, suppressing `eventTarget` dispatch if the callback
+  // stopped tracking or superseded state.
+  private notifyLocalVisibilityListeners_(
+      trackedElement: TrackedElementData, update: TrackedElement,
+      notifyCallback: boolean) {
     // Invoke specific visibility changed event.
-    if (trackedElement.onVisibilityChanged) {
+    if (notifyCallback && trackedElement.onVisibilityChanged) {
       trackedElement.onVisibilityChanged(update);
     }
 
     // Invoke general visibility changed events.
-    this.trackedElements_.get(trackedElement.nativeId)!.eventTarget
-        .dispatchEvent(new CustomEvent(
-            TRACKED_ELEMENT_VISIBILITY_CHANGED_EVENT, {detail: update}));
-
-    // Deduplicate TS -> C++ updates if visibility and bounds haven't changed.
-    if (trackedElement.lastReportedVisible === visible &&
-        areBoundsEqual(trackedElement.lastReportedBounds, bounds)) {
-      return;
+    if (this.getDataForElement_(update.element) === trackedElement &&
+        trackedElement.lastReportedVisible === update.visible &&
+        areBoundsEqual(trackedElement.lastReportedBounds, update.bounds)) {
+      this.trackedElements_.get(trackedElement.nativeId)
+          ?.eventTarget.dispatchEvent(new CustomEvent(
+              TRACKED_ELEMENT_VISIBILITY_CHANGED_EVENT, {detail: update}));
     }
-
-    trackedElement.lastReportedVisible = visible;
-    trackedElement.lastReportedBounds = bounds;
-
-    const wasVisible = trackedElement.visible;
-    trackedElement.visible = visible;
-    trackedElement.bounds = bounds;
-    if (!visible) {
-      // The browser drops its element (and with it, any anchored dialog) when
-      // told that the element is no longer visible.
-      this.removeDialogSentinel_(trackedElement);
-    }
-    if (visible && !wasVisible && trackedElement.onHighlightChanged) {
-      // The C++ tracker drops its state when it is destroyed and recreated
-      // during a visibility bounce (e.g., from a 0x0 size during a CSS
-      // animation or variable evaluation). We must explicitly restore the
-      // highlight capability on the newly recreated C++ tracking object.
-      this.trackedElementHandler_.trackedElementCanHighlightChanged(
-          TrackedElementManager.elementToIdentifier_(trackedElement), true);
-    }
-    this.trackedElementHandler_.trackedElementVisibilityChanged(
-        TrackedElementManager.elementToIdentifier_(trackedElement), visible,
-        bounds);
   }
 
   private updateAllBounds_() {
     this.trackedElements_.forEach((elementData, _) => {
       elementData.elements.forEach((trackedElement, _) => {
         const element = trackedElement.element;
-        this.onElementVisibilityChanged_(element, computeIsVisible(element));
+        this.onElementVisibilityChanged_(
+            element, computeIsVisible(element, trackedElement.fixed));
       });
     });
   }
