@@ -27,7 +27,7 @@ source_set("impl") {
   sources = [ "bookmark_bridge.cc" ]
   deps = [
     ":android",
-    "//chrome/android:chrome_jni_headers",
+    ":jni_headers",
     "//chrome/browser/bookmarks",
     "//chrome/browser/commerce",
     "//chrome/browser/profiles",
