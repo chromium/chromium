@@ -4984,15 +4984,9 @@ def GenerateEnumUtils(out_file, input_filenames):
 
 #include <array>
 
-namespace {
+#include "base/strings/string_table.h"
 
-constexpr char kEnumStringPool[] =
-"""
-  )
-  for _, name in sorted_items:
-    out_file.write('    "%s"\n' % name)
-  out_file.write(
-    """;
+namespace {
 
 constexpr std::array<uint32_t, %d> kEnumValues = {
 """
@@ -5000,25 +4994,24 @@ constexpr std::array<uint32_t, %d> kEnumValues = {
   )
   for value, _ in sorted_items:
     out_file.write('    %s,\n' % value)
+  total_chars = sum(len(name) for _, name in sorted_items)
   out_file.write(
     """};
 
-constexpr std::array<uint16_t, %d> kEnumNameOffsets = {
+constexpr base::StringTable<char, %d, %d> kEnumNames(
 """
-    % (len(sorted_items) + 1)
+    % (total_chars, len(sorted_items))
   )
+  for _, name in sorted_items:
+    out_file.write('    "%s"\n' % name)
+  out_file.write('    ,\n    {\n')
   offset = 0
   for _, name in sorted_items:
-    out_file.write('    %d,\n' % offset)
+    out_file.write('        %d,\n' % offset)
     offset += len(name)
-  if offset > 0xFFFF:
-    raise RuntimeError(
-      'kEnumStringPool exceeds uint16_t offset limit: %d' % offset
-    )
-  out_file.write('    %d,\n' % offset)
-  out_file.write("""};
-static_assert(kEnumNameOffsets.size() == kEnumValues.size() + 1);
-static_assert(kEnumNameOffsets.back() == sizeof(kEnumStringPool) - 1);
+  out_file.write('        %d,\n' % offset)
+  out_file.write("""    });
+static_assert(kEnumNames.size() == kEnumValues.size());
 
 }  // namespace
 

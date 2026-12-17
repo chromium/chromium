@@ -50,6 +50,8 @@ component("gl_enums") {
 
   defines = [ "GL_IMPLEMENTATION" ]
 
+  deps = [ "//base" ]
+
   public_deps = [ "//third_party/angle:includes" ]
 }
 

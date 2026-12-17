@@ -5,23 +5,22 @@
 #include "components/domain_reliability/google_configs.h"
 
 #include <stddef.h>
-#include <stdint.h>
 
 #include <algorithm>
 #include <array>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "base/check.h"
-#include "base/numerics/safe_conversions.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_table.h"
 #include "base/strings/string_util.h"
 #include "net/base/url_util.h"
 
 namespace domain_reliability {
-
 namespace {
 
 struct GoogleConfigParams {
@@ -38,11 +37,10 @@ struct GoogleConfigParams {
   bool duplicate_for_www;
 };
 
-// Compile-time-only input representation for `kGoogleConfigs`. Returning this
-// table from a `consteval` function (rather than storing a `constexpr` global
-// of `std::string_view`s) ensures only the packed, pointer-free
-// `kGoogleConfigs` table below is emitted into the binary, while keeping the
-// source list grouped by category rather than pre-sorted.
+// Compile-time-only input representation for `kGoogleConfigHostnames` and
+// `kGoogleConfigParams`. Keeping the source list grouped by category avoids
+// requiring it to be pre-sorted, while reading it only during `consteval`
+// ensures only the packed, pointer-free tables below are emitted.
 struct RawGoogleConfig {
   std::string_view hostname;
   GoogleConfigParams params;
@@ -536,71 +534,44 @@ consteval auto GetRawGoogleConfigs() {
 // `const char*` per entry, requiring dynamic ELF relocations and placing the
 // table in per-process `.data.rel.ro` instead of shareable `.rodata` (while
 // fixed-size `char[N]` keys would pad every entry out to the longest 37-byte
-// hostname). Instead, `GoogleConfigTable` concatenates all hostnames into a
-// single `char` buffer and indexes it via `(offset, length)` slices.
-struct CompactGoogleConfig {
-  uint16_t offset;
-  uint8_t length;
-  GoogleConfigParams params;
-};
-
-constexpr size_t kNumGoogleConfigs = GetRawGoogleConfigs().size();
-constexpr size_t kGoogleConfigHostnameChars = []() consteval {
-  size_t total = 0;
-  for (const RawGoogleConfig& entry : GetRawGoogleConfigs()) {
-    total += entry.hostname.size();
-  }
-  return total;
-}();
-
-struct GoogleConfigTable {
-  // Sorted lexicographically by hostname for binary search in
-  // `FindGoogleConfig()`.
-  std::array<CompactGoogleConfig, kNumGoogleConfigs> entries;
-  // Concatenated hostname characters (not NUL-terminated), sliced by
-  // `(entry.offset, entry.length)`.
-  std::array<char, kGoogleConfigHostnameChars> hostnames;
-
-  constexpr std::string_view GetHostname(
-      const CompactGoogleConfig& entry) const {
-    return std::string_view(hostnames).substr(entry.offset, entry.length);
-  }
-};
-
-// Sorts `GetRawGoogleConfigs()` by hostname at compile time, verifies that
-// hostnames are strictly unique, and packs them into `GoogleConfigTable`.
-constexpr GoogleConfigTable kGoogleConfigs = []() consteval {
+// hostname). Instead, pack sorted hostnames into a pointer-free `StringTable`
+// with a parallel `kGoogleConfigParams` array in `.rodata`.
+// Only read during `consteval` (`kGoogleConfigHostnames` and
+// `kGoogleConfigParams`), so neither the strings nor the array are emitted into
+// `.data.rel.ro` or `.rodata`.
+constexpr auto kSortedRawGoogleConfigs = []() consteval {
   auto raw = GetRawGoogleConfigs();
   std::ranges::sort(raw, {}, &RawGoogleConfig::hostname);
-  GoogleConfigTable table{};
-  size_t offset = 0;
-  for (size_t i = 0; i < raw.size(); ++i) {
-    if (i > 0) {
-      // Reject duplicate hostnames at compile time.
-      CHECK(raw[i - 1].hostname < raw[i].hostname);
-    }
-    table.entries[i] = {
-        .offset = base::checked_cast<uint16_t>(offset),
-        .length = base::checked_cast<uint8_t>(raw[i].hostname.size()),
-        .params = raw[i].params,
-    };
-    for (char c : raw[i].hostname) {
-      table.hostnames[offset++] = c;
-    }
+  for (size_t i = 1; i < raw.size(); ++i) {
+    // Reject duplicate hostnames at compile time: `std::ranges::sort` is not
+    // stable, so duplicate entries would make `FindGoogleConfig()` return an
+    // arbitrary config.
+    CHECK(raw[i - 1].hostname < raw[i].hostname);
   }
-  return table;
+  return raw;
 }();
 
-// Looks up `hostname` in the sorted `kGoogleConfigs` table via binary search,
-// returning nullptr if not present.
+// base::StringTable<char>
+constexpr auto kGoogleConfigHostnames =
+    base::MakeStringTable<kSortedRawGoogleConfigs,
+                          &RawGoogleConfig::hostname>();
+
+// std::array<GoogleConfigParams>
+constexpr auto kGoogleConfigParams = []() consteval {
+  std::array<GoogleConfigParams, kSortedRawGoogleConfigs.size()> params{};
+  for (size_t i = 0; i < kSortedRawGoogleConfigs.size(); ++i) {
+    params[i] = kSortedRawGoogleConfigs[i].params;
+  }
+  return params;
+}();
+
+static_assert(kGoogleConfigHostnames.size() == kGoogleConfigParams.size());
+
+// Looks up `hostname` in the sorted `kGoogleConfigHostnames` table via binary
+// search, returning nullptr if not present.
 const GoogleConfigParams* FindGoogleConfig(std::string_view hostname) {
-  auto it = std::ranges::lower_bound(kGoogleConfigs.entries, hostname, {},
-                                     [](const CompactGoogleConfig& entry) {
-                                       return kGoogleConfigs.GetHostname(entry);
-                                     });
-  if (it != kGoogleConfigs.entries.end() &&
-      kGoogleConfigs.GetHostname(*it) == hostname) {
-    return &it->params;
+  if (std::optional<size_t> index = kGoogleConfigHostnames.IndexOf(hostname)) {
+    return &kGoogleConfigParams[*index];
   }
   return nullptr;
 }
@@ -674,13 +645,14 @@ std::vector<std::unique_ptr<const DomainReliabilityConfig>>
 GetAllGoogleConfigsForTesting() {
   std::vector<std::unique_ptr<const DomainReliabilityConfig>> configs_out;
 
-  for (const CompactGoogleConfig& entry : kGoogleConfigs.entries) {
-    std::string_view hostname = kGoogleConfigs.GetHostname(entry);
+  for (size_t i = 0; i < kGoogleConfigHostnames.size(); ++i) {
+    std::string_view hostname = kGoogleConfigHostnames[i];
+    const GoogleConfigParams& params = kGoogleConfigParams[i];
     configs_out.push_back(
-        CreateGoogleConfig(hostname, entry.params, /*is_www=*/false));
-    if (entry.params.duplicate_for_www) {
+        CreateGoogleConfig(hostname, params, /*is_www=*/false));
+    if (params.duplicate_for_www) {
       configs_out.push_back(
-          CreateGoogleConfig(hostname, entry.params, /*is_www=*/true));
+          CreateGoogleConfig(hostname, params, /*is_www=*/true));
     }
   }
   return configs_out;

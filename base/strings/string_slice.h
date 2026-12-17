@@ -6,37 +6,11 @@
 #define BASE_STRINGS_STRING_SLICE_H_
 
 #include <stddef.h>
-#include <stdint.h>
 
-#include <bit>
 #include <string_view>
 
+#include "base/memory/index_pointer.h"
 #include "base/strings/string_view_util.h"
-
-namespace base::internal {
-
-// Determines the minimum unsigned integer type needed to hold `kSize`.
-template <size_t kSize>
-struct IndexTypeForSize {
- private:
-  static constexpr auto Helper() {
-    constexpr int kMinBits = std::bit_width(kSize);
-    if constexpr (kMinBits <= 8) {
-      return uint8_t();
-    } else if constexpr (kMinBits <= 16) {
-      return uint16_t();
-    } else if constexpr (kMinBits <= 32) {
-      return uint32_t();
-    } else {
-      return size_t();
-    }
-  }
-
- public:
-  using Type = decltype(Helper());
-};
-
-}  // namespace base::internal
 
 namespace base::subtle {
 
@@ -76,11 +50,12 @@ namespace base::subtle {
 // While this has a small runtime cost (typically a PC-relative load), modern
 // CPUs are quite good at this sort of math.
 //
-// See also IndexPointer, which can be used as IndexPointer<char, ...> for
-// C-style strings without an explicitly stored length.
+// See also StringTable, which packs contiguous strings without storing a length
+// per entry (deriving lengths from adjacent offsets), and IndexPointer, which
+// stores a compact index into a static array.
 template <size_t N, const char (&kData)[N]>
 struct StringSlice {
-  using IndexType = typename internal::IndexTypeForSize<N>::Type;
+  using IndexType = typename memory_internal::IndexTypeForSize<N>::Type;
 
   IndexType offset;
   IndexType length;

@@ -8,7 +8,6 @@
 #include <stddef.h>
 
 #include <sstream>
-#include <string_view>
 
 #include "ui/gl/gl_enums_implementation_autogen.h"
 
@@ -17,11 +16,7 @@ namespace gl {
 std::string GLEnums::GetStringEnum(uint32_t value) {
   for (size_t i = 0; i < kEnumValues.size(); ++i) {
     if (value == kEnumValues[i]) {
-      size_t offset = kEnumNameOffsets[i];
-      size_t next_offset = kEnumNameOffsets[i + 1];
-      return std::string(
-          std::string_view(kEnumStringPool, sizeof(kEnumStringPool) - 1)
-              .substr(offset, next_offset - offset));
+      return std::string(kEnumNames[i]);
     }
   }
   std::stringstream ss;

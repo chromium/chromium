@@ -168,26 +168,38 @@ pool fits in 64 KiB, `uint32_t` otherwise).
 
 #### Existing `//base` Helpers
 
-Chromium provides two zero-relocation types in `//base` (intended primarily for
-generated tables):
+Chromium provides three zero-relocation types in `//base`:
 
+*   `base::StringTable`
+    ([//base/strings/string_table.h](/base/strings/string_table.h)): packs a
+    sequence of `char` or `char16_t` strings into a contiguous pool plus an
+    `N + 1` sentinel-offset array (using the smallest unsigned integer that
+    holds the pool size), with `base::MakeStringTable<kStrings, Proj>()`
+    for `consteval` packing, bounds-checked `operator[]`, and binary-search
+    `IndexOf()` (available when sorted). Best for non-deduplicated
+    string tables where callers want `std::string_view` or `std::u16string_view`
+    in O(1) time.
 *   `base::subtle::StringSlice<N, kData>`
     ([//base/strings/string_slice.h](/base/strings/string_slice.h)): stores
     `{offset, length}` using the smallest unsigned integer that holds `N`
     (`uint8_t`, `uint16_t`, or `uint32_t`) and converts implicitly to
-    `std::string_view`. Best when strings do not need NUL terminators and
-    callers want `std::string_view` in O(1) time.
-*   `base::subtle::IndexPointer<T, base>`
+    `std::string_view`. Best for deduplicated pools where strings do not need
+    NUL terminators and callers want `std::string_view` in O(1) time.
+*   `base::subtle::IndexPointer<kBase>`
     ([//base/memory/index_pointer.h](/base/memory/index_pointer.h)): stores an
-    `unsigned int` offset from a static array and converts to `const T*`. Best
-    when callers expect NUL-terminated `const char*` pointers (or pointers into
-    an element pool).
+    offset into a static array `kBase` using the smallest unsigned integer that
+    fits `std::size(kBase) - 1`, with bounds-checked `operator*()` and implicit
+    conversion to `const ValueType*`. Best when callers expect NUL-terminated
+    `const char*` / `const char16_t*` pointers (or pointers into an element
+    pool).
 
 #### Hand-Written `consteval` Two-Pass Packing
 
-For checked-in C++ tables or X-macro `.inc` files, you can pack the pool at
-compile time in two `consteval` passes: pass 1 computes the exact pool size, and
-pass 2 fills `std::array<char, kStringPoolSize>` plus an offset array.
+Prefer `base::MakeStringTable` for standard string tables. When you need
+a custom layout (such as NUL-terminated or deduplicated pools) for checked-in
+C++ tables or X-macro `.inc` files, you can pack the pool at compile time in two
+`consteval` passes: pass 1 computes the exact pool size, and pass 2 fills
+`std::array<char, kStringPoolSize>` plus an offset array.
 
 Keep the raw pointer table in an anonymous namespace (never with external
 linkage) and reference it only from `consteval` lambdas or functions so the
