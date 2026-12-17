@@ -222,7 +222,7 @@ export class OmniboxEverywhereComposeboxElement extends
     });
   }
 
-  protected onContextMenuEntrypointClick_(e?: CustomEvent<{
+  override onContextMenuEntrypointClick(e?: CustomEvent<{
     anchorRect?: {x: number, y: number, width: number, height: number},
   }>) {
     // Update host state (`isContextMenuOpen` and `showDropdown`) synchronously
@@ -328,31 +328,31 @@ export class OmniboxEverywhereComposeboxElement extends
   // `OmniboxEverywhereFileSelector` defers presenting the native picker until
   // Blink finishes tearing down the unbounded popup window
   // (`DidPresentFrameAfterDismissal()`).
-  protected onOpenImageUpload_(e: Event) {
-    this.onOpenImageUpload();
+  override onOpenImageUpload(e?: Event) {
+    super.onOpenImageUpload(e);
     if (this.omniboxEverywhereUnboundedEnabled) {
-      e.stopPropagation();
+      e?.stopPropagation();
       this.prepareForContextUpload_();
       browserProxyFactory.getInstance().handler.openFileUploadDialog(
           /*isImage=*/ true);
     }
   }
 
-  protected onOpenFileUpload_(e: Event) {
-    this.onOpenFileUpload();
+  override onOpenFileUpload(e?: Event) {
+    super.onOpenFileUpload(e);
     if (this.omniboxEverywhereUnboundedEnabled) {
-      e.stopPropagation();
+      e?.stopPropagation();
       this.prepareForContextUpload_();
       browserProxyFactory.getInstance().handler.openFileUploadDialog(
           /*isImage=*/ false);
     }
   }
 
-  protected onOpenDriveUpload_() {
+  override async onOpenDriveUpload() {
     if (this.omniboxEverywhereUnboundedEnabled) {
       this.closeContextMenu_();
     }
-    this.onOpenDriveUpload();
+    await super.onOpenDriveUpload();
   }
 
   private onVisibilityChange_ = () => {
@@ -408,6 +408,11 @@ export class OmniboxEverywhereComposeboxElement extends
 
   override willUpdate(changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties);
+
+    if (changedProperties.has('omniboxEverywhereUnboundedEnabled')) {
+      this.unboundedMenuEnabled = this.omniboxEverywhereUnboundedEnabled;
+      this.showMenuOnClick = this.omniboxEverywhereUnboundedEnabled;
+    }
 
     // `playGlowAnimation()` flushes its own state transitions synchronously
     // before scheduling `glowAnimationRafId_` / `glowAnimationTimeoutId_`, so
@@ -494,6 +499,12 @@ export class OmniboxEverywhereComposeboxElement extends
                                           ContextualEntrypointButtonElement>(
                '#contextEntrypoint') ||
         null;
+  }
+
+  // File inputs remain active even when `showMenuOnClick` is false (native
+  // Views menu fallback), so only gate on `contextMenuEnabled`.
+  override shouldDisableFileInputs(): boolean {
+    return !this.contextMenuEnabled;
   }
 
   override getFileInputsElement(): ComposeboxFileInputsElement|null {

@@ -99,6 +99,7 @@ export const ComposeboxEmbedderMixin =
               type: Boolean,
             },
             showMenuOnClick: {type: Boolean},
+            unboundedMenuEnabled: {type: Boolean},
             submitButtonIconType: {type: String},
             isCanvasQuerySubmitted: {type: Boolean},
             canSubmitFilesAndInput: {
@@ -236,6 +237,7 @@ export const ComposeboxEmbedderMixin =
         accessor showContextMenuDescription: boolean =
             this.contextMenuDescriptionEnabled;
         accessor showMenuOnClick: boolean = true;
+        accessor unboundedMenuEnabled: boolean = false;
         accessor isCanvasQuerySubmitted: boolean = false;
         accessor recentTabId: number|null = null;
         // If voice search error scrim is showing:
@@ -1462,12 +1464,16 @@ export const ComposeboxEmbedderMixin =
           this.updateInputPlaceholder();
         }
 
-        onOpenImageUpload() {
+        onContextMenuEntrypointClick(_e?: CustomEvent<{
+          anchorRect?: {x: number, y: number, width: number, height: number},
+        }>) {}
+
+        onOpenImageUpload(_e?: Event) {
           recordContextualElementClickedMetric(
               this.composeboxSource, 'AimPopup', ContextType.IMAGE);
         }
 
-        onOpenFileUpload() {
+        onOpenFileUpload(_e?: Event) {
           recordContextualElementClickedMetric(
               this.composeboxSource, 'AimPopup', ContextType.FILE);
         }
@@ -3558,6 +3564,7 @@ export interface ComposeboxEmbedderMixinInterface extends I18nMixinLitInterface,
   contextMenuDescriptionEnabled: boolean;
   showContextMenuDescription: boolean;
   showMenuOnClick: boolean;
+  unboundedMenuEnabled: boolean;
   isCanvasQuerySubmitted: boolean;
   browserTabContextAdded: boolean;
   readonly pendingUploads: Set<UnguessableToken>;
@@ -3732,8 +3739,11 @@ export interface ComposeboxEmbedderMixinInterface extends I18nMixinLitInterface,
   onModelClick(e: CustomEvent<{model: number}>): void;
   selectToolMode(tool: number): void;
   selectModelMode(model: number): void;
-  onOpenImageUpload(): void;
-  onOpenFileUpload(): void;
+  onContextMenuEntrypointClick(e?: CustomEvent<{
+    anchorRect?: {x: number, y: number, width: number, height: number},
+  }>): void;
+  onOpenImageUpload(e?: Event): void;
+  onOpenFileUpload(e?: Event): void;
   onOpenDriveUpload(): void;
   onSmartTabSharingActiveChanged(e: CustomEvent<{active: boolean}>): void;
   onFileChange(e: CustomEvent<{files: FileList}>): void;

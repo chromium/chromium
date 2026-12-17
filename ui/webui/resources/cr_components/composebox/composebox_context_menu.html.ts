@@ -25,6 +25,7 @@ export function getHtml(this: ComposeboxElement) {
         @tool-click="${this.onToolClick}" @model-click="${this.onModelClick}"
         @get-tab-preview="${this.onGetTabPreview}"
         @wait-for-tab-load="${this.onWaitForTabLoad}"
+        @context-menu-entrypoint-click="${this.onContextMenuEntrypointClick}"
         @context-menu-closed="${this.onContextMenuClosed}"
         @context-menu-opened="${this.onContextMenuOpened}"
         @open-image-upload="${this.onOpenImageUpload}"
@@ -53,6 +54,7 @@ export function getHtml(this: ComposeboxElement) {
         .nonTabFileNum="${this.getNonTabFileNum()}"
         .sharedTabs="${this.getSharedTabs()}"
         ?show-context-menu-description="${this.showContextMenuDescription}"
+        .unboundedMenuEnabled="${this.unboundedMenuEnabled}"
         .energyEffectAnimationEnabled="${this.energyEffectAnimationEnabled}">
     </cr-composebox-contextual-entrypoint-and-menu>
   ` : html`
@@ -61,12 +63,14 @@ export function getHtml(this: ComposeboxElement) {
           part="composebox-entrypoint"
           exportparts="context-menu-entrypoint-icon, entrypoint-button"
           class="upload-button no-overlap"
+          @context-menu-entrypoint-click="${this.onContextMenuEntrypointClick}"
           @wait-for-tab-load="${this.onWaitForTabLoad}"
           .inputState="${this.inputState}"
           .isOblongShape="${this.isOblongShape}"
           .applyContextButtonBackground="${this.applyContextButtonBackground}"
           .sharedTabs="${this.getSharedTabs()}"
           .restoredTabs="${this.aimThreadRestoredTabs}"
+          .smartTabSharingActive="${this.smartTabSharingActive}"
           ?show-context-menu-description="${this.showContextMenuDescription}"
           .energyEffectAnimationEnabled="${this.energyEffectAnimationEnabled}">
       </cr-composebox-contextual-entrypoint-button>
