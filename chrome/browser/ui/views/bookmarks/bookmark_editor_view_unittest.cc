@@ -176,13 +176,13 @@ class BookmarkEditorViewTest : public testing::Test,
   }
 
   void SetURLText(const std::u16string& text) {
-    if (editor_->details_.type != BookmarkEditor::EditDetails::NEW_FOLDER) {
+    if (editor_->details_->type != BookmarkEditor::EditDetails::NEW_FOLDER) {
       editor_->url_tf_->SetText(text);
     }
   }
 
   std::u16string_view GetURLText() const {
-    return (editor_->details_.type == BookmarkEditor::EditDetails::NEW_FOLDER)
+    return (editor_->details_->type == BookmarkEditor::EditDetails::NEW_FOLDER)
                ? std::u16string_view()
                : editor_->url_tf_->GetText();
   }
@@ -203,7 +203,7 @@ class BookmarkEditorViewTest : public testing::Test,
   }
 
   bool URLTFHasParent() {
-    if (editor_->details_.type == BookmarkEditor::EditDetails::NEW_FOLDER) {
+    if (editor_->details_->type == BookmarkEditor::EditDetails::NEW_FOLDER) {
       return false;
     }
     return editor_->url_tf_->parent();

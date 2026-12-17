@@ -14,6 +14,7 @@
 #include "components/bookmarks/test/bookmark_test_helpers.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "content/public/test/browser_test.h"
+#include "ui/base/mojom/dialog_button.mojom.h"
 
 // Test harness for integration tests using BookmarkEditorView.
 class BookmarkEditorViewBrowserTest : public DialogBrowserTest {
@@ -115,13 +116,20 @@ class BookmarkEditorViewBrowserTestMoveDialog
   void ShowUi(const std::string& name) override {
     BookmarkEditor::Show(
         browser()->GetWindow()->GetNativeWindow(), browser()->GetProfile(),
-        BookmarkEditor::EditDetails::MoveNodes(bookmark_model(), nodes_),
+        BookmarkEditor::EditDetails::MoveNodes(
+            bookmark_model(), std::vector<const bookmarks::BookmarkNode*>(
+                                  nodes_.begin(), nodes_.end())),
         BookmarkEditor::SHOW_TREE);
   }
 
-  void set_nodes(const std::vector<raw_ptr<const bookmarks::BookmarkNode,
-                                           DanglingUntriaged>>& nodes) {
-    nodes_ = nodes;
+  // InProcessBrowserTest:
+  void TearDownOnMainThread() override {
+    nodes_.clear();
+    BookmarkEditorViewBrowserTest::TearDownOnMainThread();
+  }
+
+  void set_nodes(const std::vector<const bookmarks::BookmarkNode*>& nodes) {
+    nodes_.assign(nodes.begin(), nodes.end());
   }
 
   bookmarks::BookmarkModel* bookmark_model() {
@@ -129,18 +137,16 @@ class BookmarkEditorViewBrowserTestMoveDialog
   }
 
  private:
-  std::vector<raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>> nodes_;
+  std::vector<raw_ptr<const bookmarks::BookmarkNode>> nodes_;
 };
 
 IN_PROC_BROWSER_TEST_F(BookmarkEditorViewBrowserTestMoveDialog,
                        InvokeUi_MoveNodes) {
-  const std::vector<raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>>
-      nodes({bookmark_model()->AddURL(bookmark_model()->other_node(), 0,
-                                      u"bookmark 2",
-                                      GURL("http://www.google.com")),
-             bookmark_model()->AddURL(bookmark_model()->other_node(), 0,
-                                      u"bookmark",
-                                      GURL("http://www.google.com"))});
+  const std::vector<const bookmarks::BookmarkNode*> nodes(
+      {bookmark_model()->AddURL(bookmark_model()->other_node(), 0,
+                                u"bookmark 2", GURL("http://www.google.com")),
+       bookmark_model()->AddURL(bookmark_model()->other_node(), 0, u"bookmark",
+                                GURL("http://www.google.com"))});
 
   set_nodes(nodes);
   ShowAndVerifyUi();
@@ -148,9 +154,10 @@ IN_PROC_BROWSER_TEST_F(BookmarkEditorViewBrowserTestMoveDialog,
 
 IN_PROC_BROWSER_TEST_F(BookmarkEditorViewBrowserTestMoveDialog,
                        DeleteNodeDuringMoveDialog) {
+  bookmarks::test::WaitForBookmarkModelToLoad(bookmark_model());
   raw_ptr<BookmarkEditorView> editor_raw = nullptr;
 
-  std::vector<raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>> nodes(
+  std::vector<const bookmarks::BookmarkNode*> nodes(
       {bookmark_model()->AddURL(bookmark_model()->other_node(), 0,
                                 u"bookmark 2", GURL("http://www.google.com")),
        bookmark_model()->AddURL(bookmark_model()->other_node(), 0, u"bookmark",
@@ -199,4 +206,51 @@ IN_PROC_BROWSER_TEST_F(BookmarkEditorViewBrowserTest,
       bookmark, bookmarks::metrics::BookmarkEditSource::kOther, FROM_HERE);
   EXPECT_FALSE(bookmark_model->mobile_node()->IsVisible());
   EXPECT_TRUE(editor_raw->GetWidget()->IsClosed());
+}
+
+IN_PROC_BROWSER_TEST_F(BookmarkEditorViewBrowserTestMoveDialog,
+                       RemoveAllUserBookmarksClosesMoveDialog) {
+  bookmarks::test::WaitForBookmarkModelToLoad(bookmark_model());
+  std::vector<const bookmarks::BookmarkNode*> nodes(
+      {bookmark_model()->AddURL(bookmark_model()->other_node(), 0,
+                                u"bookmark 2", GURL("http://www.google.com")),
+       bookmark_model()->AddURL(bookmark_model()->other_node(), 0, u"bookmark",
+                                GURL("http://www.google.com"))});
+
+  auto editor = std::make_unique<BookmarkEditorView>(
+      browser()->GetProfile(),
+      BookmarkEditor::EditDetails::MoveNodes(bookmark_model(), nodes),
+      BookmarkEditor::SHOW_TREE, base::DoNothing());
+  raw_ptr<BookmarkEditorView> editor_raw = editor.get();
+  editor->Show(browser()->GetWindow()->GetNativeWindow());
+  editor.release();
+
+  ASSERT_FALSE(editor_raw->GetWidget()->IsClosed());
+  bookmark_model()->RemoveAllUserBookmarks(FROM_HERE);
+  EXPECT_TRUE(editor_raw->GetWidget()->IsClosed());
+  EXPECT_FALSE(editor_raw->IsDialogButtonEnabled(ui::mojom::DialogButton::kOk));
+}
+
+IN_PROC_BROWSER_TEST_F(BookmarkEditorViewBrowserTest,
+                       RemoveAllUserBookmarksKeepsPermanentParentDialogOpen) {
+  bookmarks::BookmarkModel* const bookmark_model =
+      BookmarkModelFactory::GetForBrowserContext(browser()->GetProfile());
+  bookmarks::test::WaitForBookmarkModelToLoad(bookmark_model);
+  bookmark_model->AddURL(bookmark_model->bookmark_bar_node(), 0, u"bookmark",
+                         GURL("http://www.google.com"));
+
+  auto editor = std::make_unique<BookmarkEditorView>(
+      browser()->GetProfile(),
+      BookmarkEditor::EditDetails::AddNodeInFolder(
+          bookmark_model->bookmark_bar_node(), 0, GURL("http://www.google.com"),
+          u"new bookmark"),
+      BookmarkEditor::SHOW_TREE, base::DoNothing());
+  BookmarkEditorView* editor_raw = editor.get();
+  editor->Show(browser()->GetWindow()->GetNativeWindow());
+  editor.release();
+
+  ASSERT_FALSE(editor_raw->GetWidget()->IsClosed());
+  bookmark_model->RemoveAllUserBookmarks(FROM_HERE);
+  EXPECT_FALSE(editor_raw->GetWidget()->IsClosed());
+  editor_raw->GetWidget()->CloseNow();
 }

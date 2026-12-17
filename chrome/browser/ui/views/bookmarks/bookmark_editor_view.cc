@@ -91,14 +91,14 @@ BookmarkEditorView::BookmarkEditorView(
       on_save_callback_(std::move(on_save_callback)) {
   CHECK(profile, base::NotFatalUntil::M162);
   CHECK(bb_model_, base::NotFatalUntil::M162);
-  CHECK(!bb_model_->client()->IsNodeManaged(details_.parent_node),
+  CHECK(!bb_model_->client()->IsNodeManaged(details_->parent_node),
         base::NotFatalUntil::M162);
   SetCanResize(true);
   SetModalType(ui::mojom::ModalType::kWindow);
   SetShowCloseButton(false);
   SetAcceptCallback(base::BindOnce(&BookmarkEditorView::ApplyEdits,
                                    base::Unretained(this), nullptr));
-  SetTitle(details_.GetWindowTitleId());
+  SetTitle(details_->GetWindowTitleId());
   SetButtonLabel(ui::mojom::DialogButton::kOk,
                  l10n_util::GetStringUTF16(IDS_SAVE));
   if (show_tree_) {
@@ -144,7 +144,8 @@ bool BookmarkEditorView::IsBookmarkFolderSelected() const {
 bool BookmarkEditorView::IsDialogButtonEnabled(
     ui::mojom::DialogButton button) const {
   if (button == ui::mojom::DialogButton::kOk) {
-    if (!bb_model_->loaded()) {
+    if (!bb_model_->loaded() || !details_.has_value() ||
+        (GetWidget() && GetWidget()->IsClosed())) {
       return false;
     }
 
@@ -155,20 +156,23 @@ bool BookmarkEditorView::IsDialogButtonEnabled(
 
     // Disable if the selected node is a descendant of any of the existing
     // nodes to move.
-    if (details_.type == BookmarkEditor::EditDetails::MOVE) {
+    if (details_->type == BookmarkEditor::EditDetails::MOVE) {
       const BookmarkNode* selected_node = bb_model_->GetNodeById(
           tree_model_->AsNode(tree_view_->GetSelectedNode())
               ->value.bookmark_node_id);
+      if (!selected_node) {
+        return false;
+      }
 
       while (!bb_model_->is_permanent_node(selected_node)) {
-        if (details_.existing_nodes_to_move.contains(selected_node)) {
+        if (details_->existing_nodes_to_move.contains(selected_node)) {
           return false;
         }
         selected_node = selected_node->parent();
       }
     }
 
-    if (details_.CanChangeUrl()) {
+    if (details_->CanChangeUrl()) {
       return GetInputURL().is_valid();
     }
   }
@@ -360,20 +364,21 @@ void BookmarkEditorView::BookmarkNodeRemoved(const BookmarkNode* parent,
   // moves fewer nodes than can be found in the tree structure of a deleted
   // folder node. But we should still consider using DFS instead.
   bool selected_node_removed =
-      (details_.type == EditDetails::MOVE &&
-       std::ranges::any_of(details_.existing_nodes_to_move,
+      (details_->type == EditDetails::MOVE &&
+       std::ranges::any_of(details_->existing_nodes_to_move,
                            [&node](const BookmarkNode* existing_node) {
                              return existing_node->HasAncestor(node);
                            })) ||
-      (details_.type == EditDetails::EXISTING_NODE &&
-       details_.existing_node->HasAncestor(node));
+      (details_->type == EditDetails::EXISTING_NODE &&
+       details_->existing_node->HasAncestor(node));
   if (selected_node_removed ||
-      (details_.parent_node && details_.parent_node->HasAncestor(node))) {
-    // A node, or its parent was removed. Stop observing before closing so
-    // follow-up notifications (e.g. permanent folder visibility changes) do not
-    // reset a closing dialog with detached node pointers.
-    bb_model_->RemoveObserver(this);
-    GetWidget()->Close();
+      (details_->parent_node && details_->parent_node->HasAncestor(node))) {
+    // A node, or its parent was removed. Stop observing and clear stored node
+    // pointers before closing asynchronously so pointers do not dangle while
+    // the dialog closes and follow-up notifications (e.g. permanent folder
+    // visibility changes) do not reset a closing dialog with detached node
+    // pointers.
+    StopObservingAndClose();
   } else {
     Reset();
   }
@@ -384,6 +389,15 @@ void BookmarkEditorView::BookmarkNodeChanged(
   // Only reset for folders, since bookmarks (urls) are not shown in the dialog.
   if (node->is_folder()) {
     Reset();
+  }
+}
+
+void BookmarkEditorView::OnWillRemoveAllUserBookmarks(
+    const base::Location& location) {
+  if (details_->type == EditDetails::MOVE ||
+      details_->type == EditDetails::EXISTING_NODE ||
+      (details_->parent_node && !details_->parent_node->is_permanent_node())) {
+    StopObservingAndClose();
   }
 }
 
@@ -413,7 +427,7 @@ void BookmarkEditorView::Init() {
               views::DISTANCE_RELATED_CONTROL_VERTICAL)));
 
   // The `MOVE` version does not have a title or URL text field.
-  if (details_.type != BookmarkEditor::EditDetails::MOVE) {
+  if (details_->type != BookmarkEditor::EditDetails::MOVE) {
     AddLabels();
   }
 
@@ -460,6 +474,12 @@ void BookmarkEditorView::Reset() {
   }
 }
 
+void BookmarkEditorView::StopObservingAndClose() {
+  bb_model_->RemoveObserver(this);
+  details_.reset();
+  GetWidget()->Close();
+}
+
 GURL BookmarkEditorView::GetInputURL() const {
   if (!url_tf_) {
     return GURL();
@@ -500,22 +520,22 @@ BookmarkEditorView::EditorNode* BookmarkEditorView::AddNewFolder(
 void BookmarkEditorView::AddLabels() {
   std::u16string title;
   GURL url;
-  if (details_.type == EditDetails::EXISTING_NODE) {
-    title = details_.existing_node->GetTitle();
-    url = details_.existing_node->url();
-  } else if (details_.type == EditDetails::NEW_FOLDER) {
+  if (details_->type == EditDetails::EXISTING_NODE) {
+    title = details_->existing_node->GetTitle();
+    url = details_->existing_node->url();
+  } else if (details_->type == EditDetails::NEW_FOLDER) {
     title = l10n_util::GetStringUTF16(IDS_BOOKMARK_EDITOR_NEW_FOLDER_NAME);
-  } else if (details_.type == EditDetails::CONVERT_TAB_GROUP_TO_FOLDER) {
-    title = details_.bookmark_data.title.empty()
+  } else if (details_->type == EditDetails::CONVERT_TAB_GROUP_TO_FOLDER) {
+    title = details_->bookmark_data.title.empty()
                 ? l10n_util::GetStringUTF16(IDS_BOOKMARK_EDITOR_NEW_FOLDER_NAME)
-                : details_.bookmark_data.title;
-  } else if (details_.type == EditDetails::NEW_URL) {
-    url = details_.bookmark_data.url.value();
-    title = details_.bookmark_data.title;
+                : details_->bookmark_data.title;
+  } else if (details_->type == EditDetails::NEW_URL) {
+    url = details_->bookmark_data.url.value();
+    title = details_->bookmark_data.title;
   }
 
   // Add a subtitle to tab group to folder dialog.
-  if (details_.type == EditDetails::CONVERT_TAB_GROUP_TO_FOLDER) {
+  if (details_->type == EditDetails::CONVERT_TAB_GROUP_TO_FOLDER) {
     views::Label* subtitle = AddChildView(std::make_unique<views::Label>(
         l10n_util::GetStringUTF16(IDS_TAB_GROUP_TO_BOOKMARK_FOLDER_SUBTITLE)));
     subtitle->SetHorizontalAlignment(gfx::ALIGN_LEFT);
@@ -548,7 +568,7 @@ void BookmarkEditorView::AddLabels() {
   title_tf_->set_controller(this);
 
   // The URL field does not exist for folders.
-  if (details_.CanChangeUrl()) {
+  if (details_->CanChangeUrl()) {
     label_layout
         ->AddPaddingRow(views::TableLayout::kFixedSize,
                         ChromeLayoutProvider::Get()->GetDistanceMetric(
@@ -567,9 +587,9 @@ void BookmarkEditorView::AddLabels() {
 }
 
 void BookmarkEditorView::ExpandAndSelect() {
-  const BookmarkNode* to_select = details_.parent_node;
-  if (details_.type == EditDetails::EXISTING_NODE) {
-    to_select = details_.existing_node->parent();
+  const BookmarkNode* to_select = details_->parent_node;
+  if (details_->type == EditDetails::EXISTING_NODE) {
+    to_select = details_->existing_node->parent();
   }
   int64_t folder_id_to_select = to_select->id();
   EditorNode* b_node =
@@ -692,8 +712,9 @@ void BookmarkEditorView::ApplyEdits(EditorNode* parent) {
   std::u16string new_title(title_tf_ ? title_tf_->GetText() : u"");
 
   if (!show_tree_) {
-    BookmarkEditor::ApplyEdits(bb_model_, details_.parent_node, details_,
+    BookmarkEditor::ApplyEdits(bb_model_, details_->parent_node, *details_,
                                new_title, new_url);
+    details_.reset();
   } else {
     // Create the new folders and update the titles.
     const BookmarkNode* new_parent = nullptr;
@@ -705,8 +726,12 @@ void BookmarkEditorView::ApplyEdits(EditorNode* parent) {
     ApplyNameChangesAndCreateNewFolders(
         bb_model_->root_node(), tree_model_->GetRoot(), parent, &new_parent);
 
-    BookmarkEditor::ApplyEdits(bb_model_, new_parent, details_, new_title,
+    BookmarkEditor::ApplyEdits(bb_model_, new_parent, *details_, new_title,
                                new_url);
+
+    // Clear `details_` before deleting folders or running the save callback so
+    // its node pointers do not dangle while the dialog closes.
+    details_.reset();
 
     // Remove the folders that were removed. This has to be done after all the
     // other changes have been committed.

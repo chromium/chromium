@@ -72,10 +72,9 @@ const BookmarkNode* CreateNewNode(BookmarkModel* model,
 
 const BookmarkNode* GetParentNodeForMove(
     bookmarks::BookmarkModel* model,
-    const std::vector<
-        raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>>& nodes) {
+    const std::vector<const bookmarks::BookmarkNode*>& nodes) {
   CHECK(!nodes.empty());
-  const BookmarkNode* first_parent = nodes[0].get()->parent();
+  const BookmarkNode* first_parent = nodes[0]->parent();
 
   bool same_parent = std::ranges::all_of(nodes, [&first_parent](auto node) {
     return node->parent() == first_parent;
@@ -198,13 +197,12 @@ BookmarkEditor::EditDetails BookmarkEditor::EditDetails::TabGroupToFolder(
 
 BookmarkEditor::EditDetails BookmarkEditor::EditDetails::MoveNodes(
     bookmarks::BookmarkModel* model,
-    const std::vector<
-        raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>>& nodes) {
+    const std::vector<const bookmarks::BookmarkNode*>& nodes) {
   EditDetails details(MOVE);
 
   details.existing_nodes_to_move =
-      base::flat_set<raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>>(
-          nodes);
+      base::flat_set<raw_ptr<const bookmarks::BookmarkNode>>(nodes.begin(),
+                                                             nodes.end());
 
   details.parent_node = GetParentNodeForMove(model, nodes);
 
@@ -229,9 +227,9 @@ void BookmarkEditor::ApplyEdits(BookmarkModel* model,
   }
 
   if (details.type == EditDetails::MOVE) {
-    std::vector<raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>>
-        nodes(details.existing_nodes_to_move.begin(),
-              details.existing_nodes_to_move.end());
+    std::vector<const bookmarks::BookmarkNode*> nodes(
+        details.existing_nodes_to_move.begin(),
+        details.existing_nodes_to_move.end());
 
     // Persist the nodes' order within the same parent folder in the new
     // location. Between different parent folders, choose the order depending on

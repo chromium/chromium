@@ -443,7 +443,8 @@ void BookmarkContextMenuController::ExecuteCommand(int id, int event_flags) {
 
       BookmarkEditor::Show(parent_window_, profile_,
                            BookmarkEditor::EditDetails::MoveNodes(
-                               bookmark_service_->bookmark_model(), selection_),
+                               bookmark_service_->bookmark_model(),
+                               ToRawNodePointers(selection_)),
                            BookmarkEditor::SHOW_TREE);
       break;
 

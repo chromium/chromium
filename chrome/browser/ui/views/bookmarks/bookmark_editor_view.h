@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -170,6 +171,7 @@ class BookmarkEditorView : public BookmarkEditor,
                            const bookmarks::BookmarkNode* node,
                            const std::set<GURL>& removed_urls,
                            const base::Location& location) override;
+  void OnWillRemoveAllUserBookmarks(const base::Location& location) override;
   void BookmarkAllUserNodesRemoved(const std::set<GURL>& removed_urls,
                                    const base::Location& location) override;
   void BookmarkNodeChanged(const bookmarks::BookmarkNode* node) override;
@@ -186,6 +188,10 @@ class BookmarkEditorView : public BookmarkEditor,
 
   // Resets the model of the tree and updates the various buttons appropriately.
   void Reset();
+
+  // Stops observing the bookmark model, clears `details_` so its node pointers
+  // cannot dangle, and closes the dialog widget.
+  void StopObservingAndClose();
 
   // Expands all the nodes in the tree and selects the parent node of the
   // url we're editing or the most recent parent if the url being editted isn't
@@ -290,7 +296,7 @@ class BookmarkEditorView : public BookmarkEditor,
   // The text field used for editing the title. Null if this is a `MOVE` dialog.
   raw_ptr<views::Textfield> title_tf_ = nullptr;
 
-  const EditDetails details_;
+  std::optional<EditDetails> details_;
 
   // The context menu.
   std::unique_ptr<ui::SimpleMenuModel> context_menu_model_;
