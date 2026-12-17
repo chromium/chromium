@@ -20,7 +20,6 @@ group("provider_api") {
     "//ios/public/provider/chrome/browser/discover_feed:discover_feed_api",
     "//ios/public/provider/chrome/browser/drive:drive_api",
     "//ios/public/provider/chrome/browser/font:font_api",
-    "//ios/public/provider/chrome/browser/fullscreen:fullscreen_api",
     "//ios/public/provider/chrome/browser/intelligence:intelligence_api",
     "//ios/public/provider/chrome/browser/intelligence/proto_wrappers:proto_wrappers_api",
     "//ios/public/provider/chrome/browser/intelligence/signin",
