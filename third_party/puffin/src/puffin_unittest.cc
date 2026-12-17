@@ -3,7 +3,11 @@
 // found in the LICENSE file.
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "gtest/gtest.h"
@@ -13,13 +17,16 @@
 #include "puffin/src/bit_writer.h"
 #include "puffin/src/include/puffin/common.h"
 #include "puffin/src/include/puffin/huffer.h"
+#include "puffin/src/include/puffin/puffdiff.h"
 #include "puffin/src/include/puffin/puffer.h"
+#include "puffin/src/include/puffin/stream.h"
 #include "puffin/src/include/puffin/utils.h"
 #include "puffin/src/logging.h"
 #include "puffin/src/puff_reader.h"
 #include "puffin/src/puff_writer.h"
 #include "puffin/src/puffin_stream.h"
 #include "puffin/src/unittest_common.h"
+#include "zucchini/image_utils.h"
 
 using std::string;
 using std::vector;
@@ -601,6 +608,183 @@ TEST_F(PuffinTest, NoExcludeBadDistanceCaches) {
                   // be false.
   EXPECT_TRUE(puffer.PuffDeflate(&br, &pw, &deflates));
   EXPECT_EQ(deflates, kProblematicCacheDeflateExtents);
+}
+
+namespace {
+
+// Fake `StreamInterface` that reports `size` without backing storage: `Read()`
+// and `Write()` always fail. Each `Read()` call increments `*read_calls`.
+// `read_calls` may be null; if non-null, it is non-owning and must outlive
+// `FailingSizedStream`.
+class FailingSizedStream : public StreamInterface {
+ public:
+  FailingSizedStream(uint64_t size, size_t* read_calls)
+      : size_(size), read_calls_(read_calls) {}
+
+  FailingSizedStream(const FailingSizedStream&) = delete;
+  FailingSizedStream& operator=(const FailingSizedStream&) = delete;
+  ~FailingSizedStream() override = default;
+
+  // StreamInterface:
+  bool GetSize(uint64_t* size) override {
+    *size = size_;
+    return true;
+  }
+  bool GetOffset(uint64_t* offset) override {
+    *offset = offset_;
+    return true;
+  }
+  bool Seek(uint64_t offset) override {
+    if (offset > size_) {
+      return false;
+    }
+    offset_ = offset;
+    return true;
+  }
+  bool Read(void* /*buffer*/, size_t /*length*/) override {
+    if (read_calls_ != nullptr) {
+      ++(*read_calls_);
+    }
+    return false;
+  }
+  bool Write(const void* /*buffer*/, size_t /*length*/) override {
+    return false;
+  }
+  bool Close() override { return true; }
+
+ private:
+  uint64_t size_;
+  uint64_t offset_ = 0;
+  size_t* read_calls_;
+};
+
+}  // namespace
+
+TEST_F(PuffinTest, PuffDiffRejectsOversizedStreamsZeroReadsTest) {
+  static constexpr uint64_t kOversizedMin =
+      uint64_t{zucchini::kOffsetBound} + 1;
+  static constexpr uint64_t kTwoTimesMax =
+      uint64_t{zucchini::kOffsetBound} * 2 + 2;
+  static constexpr uint64_t kFourGiBPlus4KiB = (uint64_t{1} << 32) + 4096;
+  const Buffer small_data = {0x01, 0x02, 0x03};
+
+  for (uint64_t oversized : {kOversizedMin, kFourGiBPlus4KiB}) {
+    {
+      size_t src_read_calls = 0;
+      Buffer patch;
+      EXPECT_FALSE(PuffDiff(
+          std::make_unique<FailingSizedStream>(oversized, &src_read_calls),
+          MemoryStream::CreateForRead(small_data), {}, {},
+          {CompressorType::kBrotli}, PatchAlgorithm::kZucchini,
+          /*tmp_filepath=*/"", &patch));
+      EXPECT_EQ(src_read_calls, 0u);
+    }
+
+    {
+      size_t dst_read_calls = 0;
+      Buffer patch;
+      EXPECT_FALSE(PuffDiff(
+          MemoryStream::CreateForRead(small_data),
+          std::make_unique<FailingSizedStream>(oversized, &dst_read_calls), {},
+          {}, {CompressorType::kBrotli}, PatchAlgorithm::kZucchini,
+          /*tmp_filepath=*/"", &patch));
+      EXPECT_EQ(dst_read_calls, 0u);
+    }
+  }
+
+  // Single-extent oversized streams in `(kOffsetBound, 2 * kOffsetBound + 2]`
+  // must also be rejected upfront by `PuffDiff()` before `FindPuffLocations()`
+  // allocates or reads `plan.read_size`.
+  for (uint64_t oversized : {kOversizedMin, kTwoTimesMax}) {
+    const vector<BitExtent> covering_extent = {{0, oversized * 8}};
+    {
+      size_t src_read_calls = 0;
+      Buffer patch;
+      EXPECT_FALSE(PuffDiff(
+          std::make_unique<FailingSizedStream>(oversized, &src_read_calls),
+          MemoryStream::CreateForRead(small_data), covering_extent, {},
+          {CompressorType::kBrotli}, PatchAlgorithm::kZucchini,
+          /*tmp_filepath=*/"", &patch));
+      EXPECT_EQ(src_read_calls, 0u);
+    }
+
+    {
+      size_t dst_read_calls = 0;
+      Buffer patch;
+      EXPECT_FALSE(PuffDiff(
+          MemoryStream::CreateForRead(small_data),
+          std::make_unique<FailingSizedStream>(oversized, &dst_read_calls), {},
+          covering_extent, {CompressorType::kBrotli}, PatchAlgorithm::kZucchini,
+          /*tmp_filepath=*/"", &patch));
+      EXPECT_EQ(dst_read_calls, 0u);
+    }
+  }
+
+  // The 7-argument overload (Zucchini by default) also rejects an oversized
+  // `src` that has deflate extents.
+  {
+    size_t src_read_calls = 0;
+    Buffer patch;
+    EXPECT_FALSE(PuffDiff(
+        std::make_unique<FailingSizedStream>(kFourGiBPlus4KiB, &src_read_calls),
+        MemoryStream::CreateForRead(small_data), {{0, 16}}, {},
+        {CompressorType::kBrotli}, /*tmp_filepath=*/"", &patch));
+    EXPECT_EQ(src_read_calls, 0u);
+  }
+}
+
+TEST_F(PuffinTest, PuffDiffRejectsNullArgsAndUnsupportedAlgorithmTest) {
+  const Buffer small_data = {0x01, 0x02, 0x03};
+  Buffer patch;
+
+  {
+    size_t dst_read_calls = 0;
+    EXPECT_FALSE(PuffDiff(
+        /*src=*/nullptr,
+        std::make_unique<FailingSizedStream>(small_data.size(),
+                                             &dst_read_calls),
+        {}, {}, {CompressorType::kBrotli}, PatchAlgorithm::kZucchini,
+        /*tmp_filepath=*/"", &patch));
+    EXPECT_EQ(dst_read_calls, 0u);
+  }
+
+  {
+    size_t src_read_calls = 0;
+    EXPECT_FALSE(PuffDiff(std::make_unique<FailingSizedStream>(
+                              small_data.size(), &src_read_calls),
+                          /*dst=*/nullptr, {}, {}, {CompressorType::kBrotli},
+                          PatchAlgorithm::kZucchini, /*tmp_filepath=*/"",
+                          &patch));
+    EXPECT_EQ(src_read_calls, 0u);
+  }
+
+  {
+    size_t src_read_calls = 0;
+    size_t dst_read_calls = 0;
+    EXPECT_FALSE(PuffDiff(std::make_unique<FailingSizedStream>(
+                              small_data.size(), &src_read_calls),
+                          std::make_unique<FailingSizedStream>(
+                              small_data.size(), &dst_read_calls),
+                          {}, {}, {CompressorType::kBrotli},
+                          PatchAlgorithm::kZucchini,
+                          /*tmp_filepath=*/"", /*patch=*/nullptr));
+    EXPECT_EQ(src_read_calls, 0u);
+    EXPECT_EQ(dst_read_calls, 0u);
+  }
+
+  {
+    size_t src_read_calls = 0;
+    size_t dst_read_calls = 0;
+    EXPECT_FALSE(PuffDiff(std::make_unique<FailingSizedStream>(
+                              small_data.size(), &src_read_calls),
+                          std::make_unique<FailingSizedStream>(
+                              small_data.size(), &dst_read_calls),
+                          {{0, 16}}, {}, {CompressorType::kBrotli},
+                          PatchAlgorithm::kBsdiff,
+                          /*tmp_filepath=*/"", &patch));
+    EXPECT_EQ(src_read_calls, 0u);
+    EXPECT_EQ(dst_read_calls, 0u);
+  }
 }
 
 }  // namespace puffin

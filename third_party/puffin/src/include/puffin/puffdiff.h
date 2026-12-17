@@ -19,20 +19,13 @@ enum class PatchAlgorithm {
   kZucchini = 1,
 };
 
-// Performs a diff operation between input deflate streams and creates a patch
-// that is used in the client to recreate the |dst| from |src|.
-// |src|          IN   Source deflate stream.
-// |dst|          IN   Destination deflate stream.
-// |src_deflates| IN   Deflate locations in |src|.
-// |dst_deflates| IN   Deflate locations in |dst|.
-// |compressors|  IN   Compressors to use in the underlying bsdiff, e.g. bz2,
-//                     brotli.
-// |patchAlgorithm|    IN   The patchAlgorithm used to create patches between
-//                     uncompressed bytes, e.g. bsdiff, zucchini.
-// |tmp_filepath| IN   A path to a temporary file. The caller has the
-//                     responsibility of unlinking the file after the call to
-//                     |PuffDiff| finishes.
-// |puffin_patch| OUT  The patch that later can be used in |PuffPatch|.
+// Performs a diff operation between input deflate streams `src` and `dst`
+// and writes the resulting patch to `patch` for use with `PuffPatch()`.
+// `compressors` selects the compression algorithm (only `kBrotli` is used
+// with Zucchini). `patchAlgorithm` must be `PatchAlgorithm::kZucchini`;
+// `tmp_filepath` is unused. Returns false if `src`, `dst`, or `patch` is null,
+// if `patchAlgorithm` is not `PatchAlgorithm::kZucchini`, or if either input or
+// puffed stream exceeds `zucchini::kOffsetBound`.
 bool PuffDiff(UniqueStreamPtr src,
               UniqueStreamPtr dst,
               const std::vector<BitExtent>& src_deflates,
@@ -42,7 +35,7 @@ bool PuffDiff(UniqueStreamPtr src,
               const std::string& tmp_filepath,
               Buffer* patch);
 
-// This function uses bsdiff as the patch algorithm.
+// Same as above, defaulting `patchAlgorithm` to `PatchAlgorithm::kZucchini`.
 bool PuffDiff(UniqueStreamPtr src,
               UniqueStreamPtr dst,
               const std::vector<BitExtent>& src_deflates,
@@ -51,8 +44,7 @@ bool PuffDiff(UniqueStreamPtr src,
               const std::string& tmp_filepath,
               Buffer* patch);
 
-// Similar to the function above, except that it accepts raw buffer rather than
-// stream.
+// Same as above, accepting raw `Buffer` inputs instead of streams.
 bool PuffDiff(const Buffer& src,
               const Buffer& dst,
               const std::vector<BitExtent>& src_deflates,
@@ -61,8 +53,7 @@ bool PuffDiff(const Buffer& src,
               const std::string& tmp_filepath,
               Buffer* patch);
 
-// The default puffdiff function that uses both bz2 and brotli to compress the
-// patch data.
+// Same as above, defaulting `compressors` to `{CompressorType::kBrotli}`.
 bool PuffDiff(const Buffer& src,
               const Buffer& dst,
               const std::vector<BitExtent>& src_deflates,
@@ -70,6 +61,10 @@ bool PuffDiff(const Buffer& src,
               const std::string& tmp_filepath,
               Buffer* patch);
 
+// Diffs `src_file_path` to `dest_file_path` and writes the patch to
+// `output_patch_path`. Returns `Status::P_UNABLE_TO_GENERATE_PUFFPATCH` if
+// either input or puffed stream exceeds `zucchini::kOffsetBound` or if
+// patch generation fails, or a stream/file `Status` error on I/O failure.
 Status PuffDiff(const std::string& src_file_path,
                 const std::string& dest_file_path,
                 const std::string& output_patch_path);

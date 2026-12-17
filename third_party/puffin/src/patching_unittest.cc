@@ -2,14 +2,17 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "base/base_paths.h"
+#include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/path_service.h"
+#include "build/build_config.h"
 #include "gtest/gtest.h"
 
 #include "puffin/memory_stream.h"
@@ -20,6 +23,11 @@
 #include "puffin/src/logging.h"
 #include "puffin/src/puffin_stream.h"
 #include "puffin/src/unittest_common.h"
+
+#if defined(ARCH_CPU_64_BITS) && BUILDFLAG(IS_POSIX)
+#include "base/files/file.h"
+#include "zucchini/image_utils.h"
+#endif
 
 #define PRINT_SAMPLE 0  // Set to 1 if you want to print the generated samples.
 
@@ -215,6 +223,59 @@ TEST_F(PatchingTest, PuffDiffTest) {
   EXPECT_TRUE(base::ContentsEqual(expected_patch_v2_to_v1_puff,
                                   actual_patch_v2_to_v1_puff));
 }
+
+// Restricted to 64-bit POSIX builds: 32-bit `size_t` / address space truncates
+// 4+ GiB buffer allocations, Windows NTFS allocates physical disk blocks on
+// `base::File::SetLength()` unless marked sparse, and Fuchsia is excluded by
+// `IS_POSIX`.
+#if defined(ARCH_CPU_64_BITS) && BUILDFLAG(IS_POSIX)
+TEST_F(PatchingTest, PuffDiffFileRejectsOversizedFilesTest) {
+  static constexpr int64_t kOversizedMin = int64_t{zucchini::kOffsetBound} + 1;
+  static constexpr int64_t kFourGiBPlus4KiB = (int64_t{1} << 32) + 4096;
+
+  const base::FilePath small_path = GetTempPath("small");
+  ASSERT_TRUE(base::WriteFile(small_path, "a"));
+  const base::FilePath patch_path = GetTempPath("patch");
+
+  // Probe the larger size first before any `EXPECT_*` assertions so
+  // `GTEST_SKIP()` never fires mid-test.
+  const base::FilePath oversized_4gib_path = GetTempPath("oversized_4gib");
+  base::File oversized_4gib_file(
+      oversized_4gib_path, base::File::FLAG_CREATE_ALWAYS |
+                               base::File::FLAG_READ | base::File::FLAG_WRITE);
+  ASSERT_TRUE(oversized_4gib_file.IsValid());
+  if (!oversized_4gib_file.SetLength(kFourGiBPlus4KiB)) {
+    GTEST_SKIP() << "Could not extend the file to " << kFourGiBPlus4KiB
+                 << " bytes";
+  }
+  oversized_4gib_file.Close();
+
+  EXPECT_EQ(PuffDiff(oversized_4gib_path.MaybeAsASCII(),
+                     small_path.MaybeAsASCII(), patch_path.MaybeAsASCII()),
+            Status::P_UNABLE_TO_GENERATE_PUFFPATCH);
+  EXPECT_EQ(
+      PuffDiff(small_path.MaybeAsASCII(), oversized_4gib_path.MaybeAsASCII(),
+               patch_path.MaybeAsASCII()),
+      Status::P_UNABLE_TO_GENERATE_PUFFPATCH);
+
+  // `kOversizedMin` checks the result at the `kOffsetBound + 1` boundary.
+  const base::FilePath oversized_min_path = GetTempPath("oversized_min");
+  base::File oversized_min_file(
+      oversized_min_path, base::File::FLAG_CREATE_ALWAYS |
+                              base::File::FLAG_READ | base::File::FLAG_WRITE);
+  ASSERT_TRUE(oversized_min_file.IsValid());
+  ASSERT_TRUE(oversized_min_file.SetLength(kOversizedMin));
+  oversized_min_file.Close();
+
+  EXPECT_EQ(PuffDiff(oversized_min_path.MaybeAsASCII(),
+                     small_path.MaybeAsASCII(), patch_path.MaybeAsASCII()),
+            Status::P_UNABLE_TO_GENERATE_PUFFPATCH);
+  EXPECT_EQ(
+      PuffDiff(small_path.MaybeAsASCII(), oversized_min_path.MaybeAsASCII(),
+               patch_path.MaybeAsASCII()),
+      Status::P_UNABLE_TO_GENERATE_PUFFPATCH);
+}
+#endif  // defined(ARCH_CPU_64_BITS) && BUILDFLAG(IS_POSIX)
 
 // TODO(ahassani): add tests for:
 //   TestPatchingNoDeflateTo2

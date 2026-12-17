@@ -142,7 +142,7 @@ PuffinStream::PuffinStream(UniqueStreamPtr stream,
 
   uint64_t max_deflate_length = 0;
   for (const auto& deflate : deflates) {
-    max_deflate_length = std::max(max_deflate_length, deflate.length * 8);
+    max_deflate_length = std::max(max_deflate_length, deflate.length / 8);
   }
   deflate_buffer_ = std::make_unique<Buffer>(max_deflate_length + 2);
 }

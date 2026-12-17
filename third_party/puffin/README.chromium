@@ -71,3 +71,6 @@ issue in nonembedded android component_updater.
 - Added optional max_size cap and literal-length bounds to BufferPuffWriter.
 - Added optional max_puff_size bound and overflow-checked sizing to
   FindPuffLocations.
+- Bounded PuffDiff input and puffed stream sizes to zucchini::kOffsetBound.
+- Fixed PuffinStream deflate_buffer_ sizing to use deflate.length / 8 instead
+  of * 8.

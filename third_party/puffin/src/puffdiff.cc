@@ -4,7 +4,8 @@
 
 #include "puffin/src/include/puffin/puffdiff.h"
 
-#include <inttypes.h>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <utility>
@@ -16,6 +17,7 @@
 #include "base/logging.h"
 #include "base/numerics/byte_conversions.h"
 #include "zucchini/buffer_view.h"
+#include "zucchini/image_utils.h"
 #include "zucchini/patch_writer.h"
 #include "zucchini/zucchini.h"
 
@@ -141,15 +143,28 @@ bool CompressZucchiniPatch(Buffer zucchini_patch, Buffer* compressed_patch) {
 }
 
 // Reads `stream` and appends any ZIP deflate extents to `deflates`.
-// Returns false on stream I/O failure. Non-ZIP streams succeed with no
-// extents added.
-bool LocateDeflatesInZipStream(const UniqueStreamPtr& stream,
-                               vector<BitExtent>* deflates) {
+// Returns `Status::P_UNABLE_TO_GENERATE_PUFFPATCH` if `stream` exceeds
+// `zucchini::kOffsetBound`, `Status::P_STREAM_ERROR` on stream I/O failure,
+// or `Status::P_OK` on success. Non-ZIP streams succeed with no extents added.
+Status LocateDeflatesInZipStream(const UniqueStreamPtr& stream,
+                                 const char* label,
+                                 vector<BitExtent>* deflates) {
   uint64_t stream_size = 0;
-  TEST_AND_RETURN_FALSE(stream->GetSize(&stream_size));
+  if (!stream->GetSize(&stream_size)) {
+    return Status::P_STREAM_ERROR;
+  }
+  if (stream_size > zucchini::kOffsetBound) {
+    VLOG(1) << label << " size " << stream_size
+            << " exceeds zucchini::kOffsetBound (" << zucchini::kOffsetBound
+            << ").";
+    return Status::P_UNABLE_TO_GENERATE_PUFFPATCH;
+  }
   Buffer data(stream_size);
-  TEST_AND_RETURN_FALSE(stream->Read(data.data(), data.size()));
-  return LocateDeflatesInZipArchive(data, deflates);
+  if (!stream->Read(data.data(), data.size())) {
+    return Status::P_STREAM_ERROR;
+  }
+  return LocateDeflatesInZipArchive(data, deflates) ? Status::P_OK
+                                                    : Status::P_STREAM_ERROR;
 }
 
 }  // namespace
@@ -162,29 +177,56 @@ bool PuffDiff(UniqueStreamPtr src,
               PatchAlgorithm patchAlgorithm,
               const string& tmp_filepath,
               Buffer* patch) {
+  auto close_streams = [&src, &dst]() {
+    if (src) {
+      src->Close();
+    }
+    if (dst) {
+      dst->Close();
+    }
+  };
+  if (!src || !dst || !patch || patchAlgorithm != PatchAlgorithm::kZucchini) {
+    VLOG(1) << "Invalid arguments or unsupported patch algorithm in PuffDiff.";
+    close_streams();
+    return false;
+  }
+  uint64_t src_size = 0;
+  uint64_t dst_size = 0;
+  if (!src->GetSize(&src_size) || src_size > zucchini::kOffsetBound) {
+    VLOG(1) << "Invalid or oversized src stream in PuffDiff: " << src_size;
+    close_streams();
+    return false;
+  }
+  if (!dst->GetSize(&dst_size) || dst_size > zucchini::kOffsetBound) {
+    VLOG(1) << "Invalid or oversized dst stream in PuffDiff: " << dst_size;
+    close_streams();
+    return false;
+  }
   auto puffer = std::make_shared<Puffer>();
-  auto puff_deflate_stream =
-      [&puffer](UniqueStreamPtr stream, const vector<BitExtent>& deflates,
-                Buffer* puff_buffer, vector<ByteExtent>* puffs) {
-        if (![&stream, &deflates, puff_buffer, puffs]() {
-              uint64_t puff_size = 0;
-              TEST_AND_RETURN_FALSE(stream->Seek(0));
-              TEST_AND_RETURN_FALSE(
-                  FindPuffLocations(stream, deflates, puffs, &puff_size));
-              TEST_AND_RETURN_FALSE(stream->Seek(0));
-              puff_buffer->resize(puff_size);
-              return true;
-            }()) {
-          stream->Close();
-          return false;
-        }
-        auto src_puffin_stream = PuffinStream::CreateForPuff(
-            std::move(stream), puffer, puff_buffer->size(), deflates, *puffs);
-        bool result =
-            src_puffin_stream->Read(puff_buffer->data(), puff_buffer->size());
-        src_puffin_stream->Close();
-        return result;
-      };
+  auto puff_deflate_stream = [&puffer](UniqueStreamPtr stream,
+                                       const vector<BitExtent>& deflates,
+                                       Buffer* puff_buffer,
+                                       vector<ByteExtent>* puffs) {
+    if (![&stream, &deflates, puff_buffer, puffs]() {
+          uint64_t puff_size = 0;
+          TEST_AND_RETURN_FALSE(stream->Seek(0));
+          TEST_AND_RETURN_FALSE(FindPuffLocations(
+              stream, deflates, puffs, &puff_size, zucchini::kOffsetBound));
+          TEST_AND_RETURN_FALSE(stream->Seek(0));
+          puff_buffer->resize(static_cast<size_t>(puff_size));
+          return true;
+        }()) {
+      stream->Close();
+      return false;
+    }
+    auto src_puffin_stream = PuffinStream::CreateForPuff(
+        std::move(stream), puffer, puff_buffer->size(), deflates, *puffs);
+    TEST_AND_RETURN_FALSE(src_puffin_stream);
+    bool result =
+        src_puffin_stream->Read(puff_buffer->data(), puff_buffer->size());
+    src_puffin_stream->Close();
+    return result;
+  };
 
   uint64_t src_puff_size = 0;
   uint64_t dst_puff_size = 0;
@@ -193,13 +235,13 @@ bool PuffDiff(UniqueStreamPtr src,
   {
     Buffer src_puff_buffer;
     Buffer dst_puff_buffer;
-    TEST_AND_RETURN_FALSE(puff_deflate_stream(std::move(src), src_deflates,
-                                              &src_puff_buffer, &src_puffs));
-    TEST_AND_RETURN_FALSE(puff_deflate_stream(std::move(dst), dst_deflates,
-                                              &dst_puff_buffer, &dst_puffs));
-    if (patchAlgorithm != PatchAlgorithm::kZucchini) {
+    if (!puff_deflate_stream(std::move(src), src_deflates, &src_puff_buffer,
+                             &src_puffs)) {
+      close_streams();
       return false;
     }
+    TEST_AND_RETURN_FALSE(puff_deflate_stream(std::move(dst), dst_deflates,
+                                              &dst_puff_buffer, &dst_puffs));
     src_puff_size = src_puff_buffer.size();
     dst_puff_size = dst_puff_buffer.size();
 
@@ -273,11 +315,21 @@ Status PuffDiff(const string& src_file_path,
     return Status::P_READ_OPEN_ERROR;
   }
 
-  if (!LocateDeflatesInZipStream(src_stream, &src_deflates_bit) ||
-      !LocateDeflatesInZipStream(dest_stream, &dst_deflates_bit)) {
+  // Reject oversized inputs before `LocateDeflatesInZipStream()` reads each
+  // whole file into memory. `PuffDiff()` below also caps the puffed size.
+  Status status =
+      LocateDeflatesInZipStream(src_stream, "src_stream", &src_deflates_bit);
+  if (status != Status::P_OK) {
     src_stream->Close();
     dest_stream->Close();
-    return Status::P_STREAM_ERROR;
+    return status;
+  }
+  status =
+      LocateDeflatesInZipStream(dest_stream, "dest_stream", &dst_deflates_bit);
+  if (status != Status::P_OK) {
+    src_stream->Close();
+    dest_stream->Close();
+    return status;
   }
 
   if (src_deflates_bit.empty()) {
