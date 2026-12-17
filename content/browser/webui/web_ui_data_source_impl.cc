@@ -575,13 +575,15 @@ void WebUIDataSourceImpl::StartDataRequest(
   const std::string path = URLDataSource::URLToRequestPath(url);
   TRACE_EVENT1("ui", "WebUIDataSourceImpl::StartDataRequest", "path", path);
 
+  // Populate defaults before running `filter_callback_`, since `callback` may
+  // hold a raw pointer to `replacements_` and read it on a ThreadPool worker.
+  EnsureLoadTimeDataDefaultsAdded();
+
   if (!should_handle_request_callback_.is_null() &&
       should_handle_request_callback_.Run(path)) {
     filter_callback_.Run(path, std::move(callback));
     return;
   }
-
-  EnsureLoadTimeDataDefaultsAdded();
 
   if (use_strings_js_) {
     bool from_js_module = path == "strings.m.js";

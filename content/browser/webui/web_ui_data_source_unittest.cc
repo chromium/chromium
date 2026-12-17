@@ -12,9 +12,12 @@
 #include "content/browser/webui/web_ui_data_source_impl.h"
 #include "content/public/common/buildflags.h"
 #include "content/public/test/browser_task_environment.h"
+#include "content/public/test/test_content_browser_client.h"
 #include "content/public/test/test_content_client.h"
+#include "content/public/test/test_utils.h"
 #include "services/network/public/mojom/content_security_policy.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/template_expressions.h"
 #include "ui/base/webui/resource_path.h"
 #include "url/gurl.h"
 
@@ -108,6 +111,10 @@ class WebUIDataSourceTest : public testing::Test {
 
   void CreateDataSource(std::string source_name) {
     SetDataSource(new WebUIDataSourceImpl(source_name));
+  }
+
+  void CreateDataSourceWithDefaults(std::string source_name) {
+    source_ = base::WrapRefCounted(new WebUIDataSourceImpl(source_name));
   }
 
   void SetDataSource(WebUIDataSourceImpl* source) {
@@ -601,6 +608,32 @@ TEST_F(WebUIDataSourceTest, SharedResourcesRewritesUntrustedCssJsUrls) {
         "url(//resources/images/icon_arrow_back.svg); }",
         base::as_string_view(*data));
   }
+}
+
+TEST_F(WebUIDataSourceTest, LoadTimeDataDefaultsAddedBeforeRequestFilter) {
+  TestContentBrowserClient browser_client;
+  ScopedContentBrowserClientSetting browser_client_setting(&browser_client);
+
+  CreateDataSourceWithDefaults("filtered-host");
+  bool filter_called = false;
+  source()->SetRequestFilter(
+      base::BindRepeating([](const std::string& path) { return true; }),
+      base::BindRepeating(
+          [](bool* filter_called, WebUIDataSourceImpl* source,
+             const std::string& path, URLDataSource::GotDataCallback callback) {
+            *filter_called = true;
+            const ui::TemplateReplacements* replacements =
+                source->GetReplacements();
+            std::move(callback).Run(nullptr);
+            ASSERT_TRUE(replacements);
+            EXPECT_TRUE(replacements->contains("textdirection"));
+          },
+          &filter_called, base::Unretained(source())));
+
+  base::test::TestFuture<scoped_refptr<base::RefCountedMemory>> future;
+  StartDataRequest("index.html", future.GetSequenceBoundCallback());
+  EXPECT_EQ(nullptr, future.Get());
+  EXPECT_TRUE(filter_called);
 }
 
 #if BUILDFLAG(LOAD_WEBUI_FROM_DISK)

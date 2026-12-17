@@ -6,6 +6,7 @@
 
 #include <optional>
 
+#include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted_memory.h"
 #include "base/notreached.h"
@@ -529,5 +530,47 @@ INSTANTIATE_TEST_SUITE_P(
           '_');
       return name;
     });
+
+using WebUIURLLoaderFactoryReplacementsTest = RenderViewHostTestHarness;
+
+TEST_F(WebUIURLLoaderFactoryReplacementsTest,
+       FilteredHtmlRequestReceivesDefaultReplacements) {
+  constexpr char kFilteredHost[] = "filtered-defaults";
+  WebUIDataSource* filtered_source = WebUIDataSource::CreateAndAdd(
+      browser_context(),
+      base::StrCat({kChromeUIUntrustedScheme, "://", kFilteredHost, "/"}));
+  filtered_source->SetRequestFilter(
+      base::BindRepeating([](const std::string& path) { return true; }),
+      base::BindRepeating([](const std::string& path,
+                             URLDataSource::GotDataCallback callback) {
+        std::move(callback).Run(base::MakeRefCounted<base::RefCountedString>(
+            "<html dir=\"$i18n{textdirection}\"></html>"));
+      }));
+
+  network::ResourceRequest request;
+  request.url = GURL(
+      base::StrCat({kChromeUIUntrustedScheme, url::kStandardSchemeSeparator,
+                    kFilteredHost, "/index.html"}));
+
+  mojo::Remote<network::mojom::URLLoaderFactory> loader_factory(
+      CreateWebUIURLLoaderFactory(main_rfh(), kChromeUIUntrustedScheme,
+                                  /*allowed_hosts=*/{},
+                                  url::Origin::Create(request.url)));
+
+  mojo::PendingRemote<network::mojom::URLLoader> loader;
+  network::TestURLLoaderClient loader_client;
+  loader_factory->CreateLoaderAndStart(
+      loader.InitWithNewPipeAndPassReceiver(), /*request_id=*/0,
+      /*options=*/0, request, loader_client.CreateRemote(),
+      net::MutableNetworkTrafficAnnotationTag(TRAFFIC_ANNOTATION_FOR_TESTS));
+  loader_client.RunUntilComplete();
+
+  ASSERT_EQ(loader_client.completion_status().error_code, net::OK);
+  ASSERT_TRUE(loader_client.response_body().is_valid());
+  std::string response;
+  ASSERT_TRUE(mojo::BlockingCopyToString(loader_client.response_body_release(),
+                                         &response));
+  EXPECT_EQ("<html dir=\"ltr\"></html>", response);
+}
 
 }  // namespace content
