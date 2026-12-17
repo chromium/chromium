@@ -49,9 +49,8 @@ base::DictValue GetAdditionalData(content::WebContents* web_contents);
 // `PdfViewerContext::kPrintPreview`.
 std::vector<webui::ResourcePath> GetResources(PdfViewerContext context);
 
-// For OOPIF PDF viewer only. Returns true if successfully sends a save event to
-// the PDF viewer, or false otherwise. Only successful if the PDF plugin should
-// handle the save event.
+// Returns true if successfully sends a save event to the PDF viewer, or false
+// otherwise. Only successful if the PDF plugin should handle the save event.
 bool MaybeDispatchSaveEvent(content::RenderFrameHost* embedder_host);
 
 // Dispatches an extension event to the PDF viewer containing an updated PDF URL

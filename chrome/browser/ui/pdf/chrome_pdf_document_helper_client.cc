@@ -26,33 +26,10 @@
 #include "components/user_education/common/feature_promo/feature_promo_controller.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
-#include "extensions/browser/guest_view/mime_handler_view/mime_handler_view_guest.h"
 #include "extensions/browser/mime_handler/mime_handler_stream_manager.h"
-#include "pdf/pdf_features.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
 
 namespace {
-
-content::WebContents* GetWebContentsToUse(
-    content::RenderFrameHost& render_frame_host) {
-  // If we're viewing the PDF in a MimeHandlerViewGuest, use its embedder
-  // WebContents.
-  auto* guest_view =
-      extensions::MimeHandlerViewGuest::FromRenderFrameHost(&render_frame_host);
-  return guest_view
-             ? guest_view->embedder_web_contents()
-             : content::WebContents::FromRenderFrameHost(&render_frame_host);
-}
-
-content::RenderFrameHost* GetEmbedderHost(
-    content::RenderFrameHost& render_frame_host) {
-  if (chrome_pdf::features::IsOopifPdfEnabled()) {
-    return pdf_frame_util::GetEmbedderHost(&render_frame_host);
-  }
-  auto* guest_view =
-      extensions::MimeHandlerViewGuest::FromRenderFrameHost(&render_frame_host);
-  return guest_view ? guest_view->embedder_rfh() : nullptr;
-}
 
 // Returns the primary main frame if `render_frame_host` belongs to an active,
 // full-page PDF, or nullptr otherwise.
@@ -62,14 +39,16 @@ content::RenderFrameHost* GetFullPagePdfMainFrame(
     return nullptr;
   }
 
-  content::WebContents* web_contents = GetWebContentsToUse(render_frame_host);
+  content::WebContents* web_contents =
+      content::WebContents::FromRenderFrameHost(&render_frame_host);
   if (!web_contents ||
       web_contents->GetContentsMimeType() != pdf::kPDFMimeType) {
     return nullptr;
   }
 
   content::RenderFrameHost* main_frame = web_contents->GetPrimaryMainFrame();
-  if (!main_frame || GetEmbedderHost(render_frame_host) != main_frame) {
+  if (!main_frame ||
+      pdf_frame_util::GetEmbedderHost(&render_frame_host) != main_frame) {
     return nullptr;
   }
 
@@ -97,18 +76,16 @@ void MaybeHideSearchifyFeaturePromo(tabs::TabInterface* tab_interface) {
   }
 }
 
-void LogGlicSummarizeMetrics(content::RenderFrameHost& render_frame_host) {
-  content::WebContents* web_contents_to_use =
-      GetWebContentsToUse(render_frame_host);
-  if (!web_contents_to_use) {
+void LogGlicSummarizeMetrics(content::WebContents* web_contents) {
+  if (!web_contents) {
     return;
   }
 
   bool glic_enabled = glic::GlicEnabling::IsEnabledForProfile(
-      Profile::FromBrowserContext(web_contents_to_use->GetBrowserContext()));
+      Profile::FromBrowserContext(web_contents->GetBrowserContext()));
   base::UmaHistogramBoolean("PDF.GlicEnabled", glic_enabled);
   bool glic_summarize_button_enabled =
-      pdf_extension_util::ShouldShowGlicSummarizeButton(web_contents_to_use);
+      pdf_extension_util::ShouldShowGlicSummarizeButton(web_contents);
   base::UmaHistogramBoolean("PDF.GlicSummarizeButtonEnabled",
                             glic_summarize_button_enabled);
 }
@@ -121,7 +98,8 @@ ChromePDFDocumentHelperClient::~ChromePDFDocumentHelperClient() = default;
 
 void ChromePDFDocumentHelperClient::OnDocumentLoadComplete(
     content::RenderFrameHost& render_frame_host) {
-  content::WebContents* web_contents = GetWebContentsToUse(render_frame_host);
+  content::WebContents* web_contents =
+      content::WebContents::FromRenderFrameHost(&render_frame_host);
   MaybeShowFeaturePromo(feature_engagement::kIPHPdfInkSignaturesFeature,
                         web_contents);
   MaybeShowFeaturePromo(feature_engagement::kIPHPdfTextAnnotationsFeature,
@@ -134,7 +112,7 @@ void ChromePDFDocumentHelperClient::OnDocumentLoadComplete(
                         .MaybeAsASCII();
 
   if (is_pdf_viewer) {
-    LogGlicSummarizeMetrics(render_frame_host);
+    LogGlicSummarizeMetrics(web_contents);
     if (web_contents &&
         pdf_extension_util::ShouldShowGlicSummarizeButton(web_contents)) {
       MaybeShowFeaturePromo(feature_engagement::kIPHPdfGlicSummarizeFeature,
@@ -185,14 +163,13 @@ void ChromePDFDocumentHelperClient::UpdateContentRestrictions(
     int content_restrictions) {
   // Speculative short-term-fix while we get at the root of
   // https://crbug.com/41337937 .
-  content::WebContents* web_contents_to_use =
-      GetWebContentsToUse(render_frame_host);
-  if (!web_contents_to_use) {
+  content::WebContents* web_contents =
+      content::WebContents::FromRenderFrameHost(&render_frame_host);
+  if (!web_contents) {
     return;
   }
 
-  CoreTabHelper* core_tab_helper =
-      CoreTabHelper::FromWebContents(web_contents_to_use);
+  CoreTabHelper* core_tab_helper = CoreTabHelper::FromWebContents(web_contents);
   // |core_tab_helper| is null for WebViewGuest.
   if (core_tab_helper) {
     core_tab_helper->UpdateContentRestrictions(content_restrictions);
@@ -206,27 +183,18 @@ void ChromePDFDocumentHelperClient::OnSaveURL() {
 void ChromePDFDocumentHelperClient::SetPluginCanSave(
     content::RenderFrameHost& render_frame_host,
     bool can_save) {
-  if (chrome_pdf::features::IsOopifPdfEnabled()) {
-    auto* mime_handler_stream_manager =
-        extensions::mime_handler::MimeHandlerStreamManager::FromWebContents(
-            content::WebContents::FromRenderFrameHost(&render_frame_host));
-    if (!mime_handler_stream_manager) {
-      return;
-    }
-
-    content::RenderFrameHost* embedder_host =
-        pdf_frame_util::GetEmbedderHost(&render_frame_host);
-    CHECK(embedder_host);
-
-    mime_handler_stream_manager->SetPluginCanSave(embedder_host, can_save);
+  auto* mime_handler_stream_manager =
+      extensions::mime_handler::MimeHandlerStreamManager::FromWebContents(
+          content::WebContents::FromRenderFrameHost(&render_frame_host));
+  if (!mime_handler_stream_manager) {
     return;
   }
 
-  auto* guest_view =
-      extensions::MimeHandlerViewGuest::FromRenderFrameHost(&render_frame_host);
-  if (guest_view) {
-    guest_view->SetPluginCanSave(can_save);
-  }
+  content::RenderFrameHost* embedder_host =
+      pdf_frame_util::GetEmbedderHost(&render_frame_host);
+  CHECK(embedder_host);
+
+  mime_handler_stream_manager->SetPluginCanSave(embedder_host, can_save);
 }
 
 void ChromePDFDocumentHelperClient::OnSearchifyStarted(
@@ -236,7 +204,8 @@ void ChromePDFDocumentHelperClient::OnSearchifyStarted(
   if (!screen_ai::ScreenAIInstallState::GetInstance()->IsComponentAvailable()) {
     return;
   }
-  content::WebContents* web_contents = GetWebContentsToUse(render_frame_host);
+  content::WebContents* web_contents =
+      content::WebContents::FromRenderFrameHost(&render_frame_host);
   if (!MaybeShowFeaturePromo(feature_engagement::kIPHPdfSearchifyFeature,
                              web_contents)) {
     return;

@@ -33,10 +33,8 @@
 #include "content/public/browser/web_contents.h"
 #include "extensions/browser/event_router.h"
 #include "extensions/browser/extension_event_histogram_value.h"
-#include "extensions/browser/guest_view/mime_handler_view/mime_handler_view_guest.h"
 #include "extensions/browser/mime_handler/mime_handler_stream_manager.h"
 #include "extensions/browser/mime_handler/stream_container.h"
-#include "extensions/common/api/mime_handler_private.h"
 #include "pdf/buildflags.h"
 #include "pdf/pdf_features.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -310,34 +308,6 @@ bool IsPdfSaveToDriveEnabled(content::BrowserContext* context) {
 }
 #endif  // BUILDFLAG(ENABLE_PDF_SAVE_TO_DRIVE)
 
-// Returns the `StreamContainer` for the PDF viewer embedded in
-// `embedder_host`, or null if there is none.
-base::WeakPtr<extensions::StreamContainer> GetStreamContainerForEmbedder(
-    content::RenderFrameHost* embedder_host) {
-  if (chrome_pdf::features::IsOopifPdfEnabled()) {
-    auto* mime_handler_stream_manager =
-        extensions::mime_handler::MimeHandlerStreamManager::
-            FromRenderFrameHost(embedder_host);
-    return mime_handler_stream_manager
-               ? mime_handler_stream_manager->GetStreamContainer(embedder_host)
-               : nullptr;
-  }
-
-  // For GuestView, the stream is owned by the `MimeHandlerViewGuest` that
-  // `embedder_host` embeds.
-  content::WebContents* embedder_contents =
-      content::WebContents::FromRenderFrameHost(embedder_host);
-  for (content::WebContents* inner_contents :
-       embedder_contents->GetInnerWebContents()) {
-    auto* guest = extensions::MimeHandlerViewGuest::FromWebContents(
-        inner_contents);
-    if (guest && guest->GetEmbedderFrame() == embedder_host) {
-      return guest->GetStreamWeakPtr();
-    }
-  }
-  return nullptr;
-}
-
 }  // namespace
 
 std::string GetManifest() {
@@ -457,8 +427,6 @@ std::vector<webui::ResourcePath> GetResources(PdfViewerContext context) {
 }
 
 bool MaybeDispatchSaveEvent(content::RenderFrameHost* embedder_host) {
-  CHECK(chrome_pdf::features::IsOopifPdfEnabled());
-
   auto* mime_handler_stream_manager =
       extensions::mime_handler::MimeHandlerStreamManager::FromRenderFrameHost(
           embedder_host);
@@ -490,10 +458,17 @@ bool MaybeDispatchSaveEvent(content::RenderFrameHost* embedder_host) {
 
 void DispatchShouldUpdateViewportEvent(content::RenderFrameHost* embedder_host,
                                        const GURL& new_pdf_url) {
+  auto* mime_handler_stream_manager =
+      extensions::mime_handler::MimeHandlerStreamManager::FromRenderFrameHost(
+          embedder_host);
+  if (!mime_handler_stream_manager) {
+    return;
+  }
+
   // The event is delivered to every PDF viewer in the profile, so include the
   // stream URL, which uniquely identifies the target viewer instance.
   base::WeakPtr<extensions::StreamContainer> stream =
-      GetStreamContainerForEmbedder(embedder_host);
+      mime_handler_stream_manager->GetStreamContainer(embedder_host);
   if (!stream) {
     return;
   }
@@ -515,21 +490,6 @@ void DispatchShouldUpdateViewportEvent(content::RenderFrameHost* embedder_host,
 bool ShouldShowGlicSummarizeButton(content::WebContents* web_contents) {
   if (!web_contents) {
     return false;
-  }
-
-  // When the PDF viewer is hosted in a MimeHandlerViewGuest (legacy GuestView,
-  // e.g. on ChromeOS where kPdfOopif is disabled), `web_contents` is the inner
-  // guest contents which has no TabInterface attached. Walk up to the embedder
-  // so the tab lookup below matches the click handler in
-  // PdfViewerPrivateGlicSummarizeFunction::Run().
-  if (!chrome_pdf::features::IsOopifPdfEnabled()) {
-    if (auto* guest =
-            extensions::MimeHandlerViewGuest::FromWebContents(web_contents)) {
-      web_contents = guest->embedder_web_contents();
-      if (!web_contents) {
-        return false;
-      }
-    }
   }
 
   Profile* profile =
