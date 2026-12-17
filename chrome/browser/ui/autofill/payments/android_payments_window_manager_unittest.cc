@@ -79,8 +79,8 @@ class AndroidPaymentsWindowManagerTest
   }
 
   void InitBnplFlowForTest() {
-    PaymentsWindowManager::BnplContext context;
-    context.issuer_id = BnplIssuer::IssuerId::kBnplAffirm;
+    PaymentsWindowManager::BnplContext context(
+        BnplIssuer::IssuerId::kBnplAffirm);
     context.success_url_prefix = GURL(kBnplSuccessUrlPrefix);
     context.failure_url_prefix = GURL(kBnplFailureUrlPrefix);
     context.initial_url = GURL(kBnplInitialUrl);
@@ -156,8 +156,8 @@ TEST_F(AndroidPaymentsWindowManagerTest, InitBnplFlow_WhenFlowAlreadyOngoing) {
             GURL(kBnplInitialUrl));
 
   // Initialize a second flow while the first flow's state is still present.
-  PaymentsWindowManager::BnplContext second_context;
-  second_context.issuer_id = BnplIssuer::IssuerId::kBnplZip;
+  PaymentsWindowManager::BnplContext second_context(
+      BnplIssuer::IssuerId::kBnplZip);
   second_context.initial_url = GURL("https://www.zipinitialurl.com/");
   window_manager().InitBnplFlow(std::move(second_context));
 

@@ -31,7 +31,8 @@ PaymentsWindowManager::Vcn3dsContext::operator=(
     PaymentsWindowManager::Vcn3dsContext&&) = default;
 PaymentsWindowManager::Vcn3dsContext::~Vcn3dsContext() = default;
 
-PaymentsWindowManager::BnplContext::BnplContext() = default;
+PaymentsWindowManager::BnplContext::BnplContext(BnplIssuer::IssuerId issuer_id)
+    : issuer_id(issuer_id) {}
 PaymentsWindowManager::BnplContext::BnplContext(
     PaymentsWindowManager::BnplContext&&) = default;
 PaymentsWindowManager::BnplContext&

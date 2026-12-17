@@ -129,7 +129,10 @@ class PaymentsWindowManager {
 
   // The contextual data required for the BNPL flow.
   struct BnplContext {
-    BnplContext();
+    // `issuer_id` has no meaningful default, so callers must always provide
+    // it.
+    BnplContext() = delete;
+    explicit BnplContext(BnplIssuer::IssuerId issuer_id);
     BnplContext(BnplContext&&);
     BnplContext& operator=(BnplContext&&);
     ~BnplContext();

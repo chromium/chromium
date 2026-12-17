@@ -1067,9 +1067,8 @@ void BnplManager::OnRedirectUrlFetched(
     ongoing_flow_state_->redirect_url = std::move(response.redirect_url);
     ongoing_flow_state_->context_token = std::move(response.context_token);
 
-    PaymentsWindowManager::BnplContext payments_window_bnpl_context;
-    payments_window_bnpl_context.issuer_id =
-        ongoing_flow_state_->issuer->issuer_id();
+    PaymentsWindowManager::BnplContext payments_window_bnpl_context(
+        ongoing_flow_state_->issuer->issuer_id());
     payments_window_bnpl_context.initial_url =
         ongoing_flow_state_->redirect_url;
     payments_window_bnpl_context.success_url_prefix =
