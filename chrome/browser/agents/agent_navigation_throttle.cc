@@ -9,6 +9,7 @@
 #include "base/check.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "build/build_config.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
@@ -22,7 +23,90 @@
 #include "url/gurl.h"
 #include "url/origin.h"
 
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/agents/agent_pane_manager.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "content/public/browser/page_navigator.h"
+#include "ui/base/mojom/window_open_disposition.mojom.h"
+#endif  // !BUILDFLAG(IS_ANDROID)
+
 namespace agents {
+
+namespace {
+
+#if !BUILDFLAG(IS_ANDROID)
+// Intercepts user-initiated renderer cross-origin link clicks inside a docked
+// `kCobrowse` agent pane and opens them in a new foreground tab in the pane's
+// browser window instead of navigating the docked pane away.
+class AgentPaneLinkThrottle : public content::NavigationThrottle {
+ public:
+  explicit AgentPaneLinkThrottle(content::NavigationThrottleRegistry& registry)
+      : content::NavigationThrottle(registry) {}
+  AgentPaneLinkThrottle(const AgentPaneLinkThrottle&) = delete;
+  AgentPaneLinkThrottle& operator=(const AgentPaneLinkThrottle&) = delete;
+  ~AgentPaneLinkThrottle() override = default;
+
+  ThrottleCheckResult WillStartRequest() override {
+    content::NavigationHandle* handle = navigation_handle();
+    if (!handle->IsInPrimaryMainFrame() || !handle->IsRendererInitiated() ||
+        !handle->HasUserGesture() || handle->WasServerRedirect() ||
+        !ui::PageTransitionCoreTypeIs(handle->GetPageTransition(),
+                                      ui::PAGE_TRANSITION_LINK)) {
+      return PROCEED;
+    }
+
+    const GURL& url = handle->GetURL();
+    if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS()) {
+      return PROCEED;
+    }
+
+    content::WebContents* web_contents = handle->GetWebContents();
+    if (!web_contents) {
+      return PROCEED;
+    }
+    Profile* profile =
+        Profile::FromBrowserContext(web_contents->GetBrowserContext());
+    AgentService* service =
+        profile ? AgentServiceFactory::GetForProfile(profile) : nullptr;
+    AgentPaneManager* pane_manager =
+        service ? service->GetPaneManager() : nullptr;
+    if (!pane_manager) {
+      return PROCEED;
+    }
+
+    std::optional<AgentPaneInfo> pane =
+        pane_manager->GetPaneForWebContents(web_contents);
+    if (!pane || pane->mode != AgentPaneMode::kCobrowse) {
+      return PROCEED;
+    }
+
+    const Agent* agent = service->GetAgent(pane->agent_id);
+    if (!agent || AgentPaneManager::IsUrlAllowedForAgent(*agent, url)) {
+      return PROCEED;
+    }
+
+    BrowserWindowInterface* window =
+        pane->window_id
+            ? BrowserWindowInterface::FromSessionID(*pane->window_id)
+            : nullptr;
+    if (!window || window->GetType() != BrowserWindowInterface::TYPE_NORMAL ||
+        window->IsDeleteScheduled()) {
+      return PROCEED;
+    }
+
+    content::OpenURLParams params =
+        content::OpenURLParams::FromNavigationHandle(handle);
+    params.disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+    params.frame_tree_node_id = content::FrameTreeNodeId();
+    window->OpenURL(params, /*navigation_handle_callback=*/{});
+    return CANCEL_AND_IGNORE;
+  }
+
+  const char* GetNameForLogging() override { return "AgentPaneLinkThrottle"; }
+};
+#endif  // !BUILDFLAG(IS_ANDROID)
+
+}  // namespace
 
 // static
 void AgentNavigationThrottle::MaybeCreateAndAdd(
@@ -32,8 +116,7 @@ void AgentNavigationThrottle::MaybeCreateAndAdd(
   }
 
   content::NavigationHandle& handle = registry.GetNavigationHandle();
-  if (!handle.IsInPrimaryMainFrame() || handle.IsRendererInitiated() ||
-      !(handle.GetPageTransition() & ui::PAGE_TRANSITION_FROM_API)) {
+  if (!handle.IsInPrimaryMainFrame()) {
     return;
   }
 
@@ -42,17 +125,35 @@ void AgentNavigationThrottle::MaybeCreateAndAdd(
     return;
   }
 
-  tabs::TabInterface* tab =
-      tabs::TabInterface::MaybeGetFromContents(web_contents);
-  if (!tab) {
-    return;
-  }
-
   Profile* profile =
       Profile::FromBrowserContext(web_contents->GetBrowserContext());
   AgentService* service =
       profile ? AgentServiceFactory::GetForProfile(profile) : nullptr;
-  if (!service || !service->IsTabInAnyActiveTaskWriteSet(tab->GetHandle())) {
+  if (!service) {
+    return;
+  }
+
+#if !BUILDFLAG(IS_ANDROID)
+  if (handle.IsRendererInitiated()) {
+    if (AgentPaneManager* pane_manager = service->GetPaneManager()) {
+      std::optional<AgentPaneInfo> pane =
+          pane_manager->GetPaneForWebContents(web_contents);
+      if (pane && pane->mode == AgentPaneMode::kCobrowse) {
+        registry.AddThrottle(std::make_unique<AgentPaneLinkThrottle>(registry));
+      }
+    }
+    return;
+  }
+#endif  // !BUILDFLAG(IS_ANDROID)
+
+  if (handle.IsRendererInitiated() ||
+      !(handle.GetPageTransition() & ui::PAGE_TRANSITION_FROM_API)) {
+    return;
+  }
+
+  tabs::TabInterface* tab =
+      tabs::TabInterface::MaybeGetFromContents(web_contents);
+  if (!tab || !service->IsTabInAnyActiveTaskWriteSet(tab->GetHandle())) {
     return;
   }
 

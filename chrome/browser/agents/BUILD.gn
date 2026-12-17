@@ -84,6 +84,7 @@ source_set("impl") {
     deps += [
       ":pane_manager",
       ":tab_group_coordinator",
+      "//ui/base/mojom",
     ]
   }
 }

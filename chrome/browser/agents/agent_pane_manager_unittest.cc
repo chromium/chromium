@@ -33,6 +33,7 @@
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/navigation_simulator.h"
@@ -2330,6 +2331,80 @@ TEST_F(AgentPaneManagerMockTimeTest,
   auto pane3 = manager()->CreatePane(kAgentA, std::move(detached_opts));
   ASSERT_TRUE(pane3.has_value()) << pane3.error();
   EXPECT_FALSE(manager()->IsTabImplicitlyAuthorized(kAgentA, moved_handle));
+}
+
+TEST_F(AgentPaneManagerTest, ShowAsTabFromUserActionEmitsUserActionReason) {
+  TestWindow window(profile(), next_seq());
+  tabs::TabInterface* target_tab = window.AppendTab(profile());
+
+  CreatePaneOptions opts;
+  opts.url = GURL("https://agent-a.example/chat");
+  opts.mode = AgentPaneMode::kCobrowse;
+  opts.target_tabs = {target_tab->GetHandle()};
+  auto pane = manager()->CreatePane(kAgentA, std::move(opts));
+  ASSERT_TRUE(pane.has_value());
+  FlushAndClearObserver();
+
+  ShowAsTabOptions show_opts;
+  show_opts.window = &window.browser;
+  auto promoted =
+      manager()->ShowAsTabFromUserAction(kAgentA, pane->pane_id, show_opts);
+  ASSERT_TRUE(promoted.has_value());
+  EXPECT_EQ(AgentPaneMode::kTab, promoted->mode);
+  FlushObserverNotifications();
+  ASSERT_EQ(1u, observer().changes.size());
+  EXPECT_EQ(AgentPaneChangeReason::kUserAction, observer().changes[0].reason);
+}
+
+TEST_F(AgentPaneManagerTest, HiddenPanesStartAndTransitionHidden) {
+  TestWindow window(profile(), next_seq());
+  tabs::TabInterface* target_tab = window.AppendTab(profile());
+
+  CreatePaneOptions hidden_opts;
+  hidden_opts.url = GURL("https://agent-a.example/chat");
+  hidden_opts.mode = AgentPaneMode::kHidden;
+  auto hidden_pane = manager()->CreatePane(kAgentA, std::move(hidden_opts));
+  ASSERT_TRUE(hidden_pane.has_value());
+  content::WebContents* hidden_wc =
+      manager()->GetWebContents(hidden_pane->pane_id);
+  ASSERT_NE(nullptr, hidden_wc);
+  EXPECT_EQ(content::Visibility::HIDDEN, hidden_wc->GetVisibility());
+
+  // Transitioning from `kCobrowse` to `kHidden` hides the pane's WebContents.
+  CreatePaneOptions cobrowse_opts;
+  cobrowse_opts.url = GURL("https://agent-a.example/chat");
+  cobrowse_opts.mode = AgentPaneMode::kCobrowse;
+  cobrowse_opts.target_tabs = {target_tab->GetHandle()};
+  auto cobrowse_pane = manager()->CreatePane(kAgentA, std::move(cobrowse_opts));
+  ASSERT_TRUE(cobrowse_pane.has_value());
+  content::WebContents* cobrowse_wc =
+      manager()->GetWebContents(cobrowse_pane->pane_id);
+  ASSERT_NE(nullptr, cobrowse_wc);
+  cobrowse_wc->WasShown();
+  EXPECT_EQ(content::Visibility::VISIBLE, cobrowse_wc->GetVisibility());
+
+  auto unbound = manager()->BindToTabs(kAgentA, cobrowse_pane->pane_id, {});
+  ASSERT_TRUE(unbound.has_value());
+  EXPECT_EQ(AgentPaneMode::kHidden, unbound->mode);
+  EXPECT_EQ(content::Visibility::HIDDEN, cobrowse_wc->GetVisibility());
+
+  // Docking a live tab via `CreatePaneFromTab()` hides the detached
+  // `WebContents` upfront until a host displays it on an active tab.
+  tabs::TabInterface* source_tab = window.AppendTab(profile());
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      source_tab->GetContents(), GURL("https://agent-a.example/tab"));
+  source_tab->GetContents()->WasShown();
+  EXPECT_EQ(content::Visibility::VISIBLE,
+            source_tab->GetContents()->GetVisibility());
+  CreatePaneFromTabOptions from_tab_opts;
+  from_tab_opts.target_tabs = {target_tab->GetHandle()};
+  auto from_tab_pane = manager()->CreatePaneFromTab(
+      kAgentA, source_tab->GetHandle(), std::move(from_tab_opts));
+  ASSERT_TRUE(from_tab_pane.has_value());
+  content::WebContents* from_tab_wc =
+      manager()->GetWebContents(from_tab_pane->pane_id);
+  ASSERT_NE(nullptr, from_tab_wc);
+  EXPECT_EQ(content::Visibility::HIDDEN, from_tab_wc->GetVisibility());
 }
 
 }  // namespace

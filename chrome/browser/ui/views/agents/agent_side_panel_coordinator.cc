@@ -12,12 +12,18 @@
 
 #include "base/auto_reset.h"
 #include "base/check.h"
+#include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/raw_ref.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_pane_host.h"
+#include "chrome/browser/file_select_helper.h"
+#include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
@@ -32,12 +38,23 @@
 #include "chrome/browser/ui/views/agents/agent_toolbar_buttons_container.h"
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/input/native_web_keyboard_event.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/file_select_listener.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/page_navigator.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_delegate.h"
+#include "third_party/blink/public/mojom/choosers/file_chooser.mojom.h"
+#include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
+#include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/models/image_model.h"
+#include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/text_constants.h"
@@ -47,6 +64,7 @@
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/webview/webview.h"
+#include "ui/views/focus/focus_manager.h"
 #include "ui/views/layout/flex_layout.h"
 #include "ui/views/layout/flex_layout_types.h"
 #include "ui/views/layout/layout_types.h"
@@ -54,6 +72,8 @@
 #include "ui/views/vector_icons.h"
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 namespace agents {
 
@@ -85,14 +105,253 @@ std::unique_ptr<views::ImageButton> CreateHeaderButton(
 
 }  // namespace
 
+// `views::WebView` subclass that serves as `content::WebContentsDelegate` for a
+// docked `AgentPaneManager` pane. Routes external links and `window.open()`
+// popups to the hosting browser window while keeping the pane docked, supports
+// file pickers, media access, and keyboard shortcuts, and explicitly clears its
+// delegate and hides the `WebContents` on detach or swap.
+class AgentPaneWebView : public views::WebView {
+  METADATA_HEADER(AgentPaneWebView, views::WebView)
+
+ public:
+  AgentPaneWebView(BrowserWindowInterface& browser, AgentService& agent_service)
+      : views::WebView(browser.GetProfile()),
+        browser_(browser),
+        agent_service_(agent_service) {}
+  AgentPaneWebView(const AgentPaneWebView&) = delete;
+  AgentPaneWebView& operator=(const AgentPaneWebView&) = delete;
+
+  ~AgentPaneWebView() override { ClearPaneWebContents(); }
+
+  void SetPaneWebContents(content::WebContents* wc,
+                          const extensions::ExtensionId& agent_id) {
+    if (web_contents() != wc) {
+      if (content::WebContents* old_wc = web_contents()) {
+        if (old_wc->GetDelegate() == this) {
+          old_wc->SetDelegate(nullptr);
+        }
+        old_wc->WasHidden();
+      }
+      agent_id_ = agent_id;
+      SetWebContents(wc);
+      if (wc) {
+        wc->SetDelegate(this);
+        if (GetWidget()) {
+          wc->WasShown();
+        }
+      }
+    } else {
+      agent_id_ = agent_id;
+    }
+  }
+
+  void ClearPaneWebContents() {
+    if (content::WebContents* old_wc = web_contents()) {
+      if (old_wc->GetDelegate() == this) {
+        old_wc->SetDelegate(nullptr);
+      }
+      old_wc->WasHidden();
+      SetWebContents(nullptr);
+    }
+    agent_id_.clear();
+  }
+
+  // views::View:
+  void AddedToWidget() override {
+    views::WebView::AddedToWidget();
+    if (web_contents() && !web_contents()->IsBeingDestroyed()) {
+      web_contents()->WasShown();
+    }
+  }
+
+  void RemovedFromWidget() override {
+    if (web_contents() && !web_contents()->IsBeingDestroyed()) {
+      web_contents()->WasHidden();
+    }
+    views::WebView::RemovedFromWidget();
+  }
+
+  // content::WebContentsDelegate:
+  content::WebContents* OpenURLFromTab(
+      content::WebContents* source,
+      const content::OpenURLParams& params,
+      base::OnceCallback<void(content::NavigationHandle&)>
+          navigation_handle_callback) override {
+    if (!source || source != web_contents()) {
+      return nullptr;
+    }
+
+    const Agent* agent = agent_service_->GetAgent(agent_id_);
+    const bool is_allowed_agent_url =
+        agent && AgentPaneManager::IsUrlAllowedForAgent(*agent, params.url);
+    if (params.disposition == ui::mojom::WindowOpenDisposition::kCurrentTab &&
+        is_allowed_agent_url) {
+      content::NavigationController::LoadURLParams load_params(params);
+      base::WeakPtr<content::NavigationHandle> handle =
+          source->GetController().LoadURLWithParams(load_params);
+      if (navigation_handle_callback && handle) {
+        std::move(navigation_handle_callback).Run(*handle);
+      }
+      return source;
+    }
+
+    if (!params.url.is_valid() ||
+        (!params.url.SchemeIsHTTPOrHTTPS() && !is_allowed_agent_url)) {
+      return nullptr;
+    }
+
+    content::OpenURLParams modified_params = params;
+    modified_params.frame_tree_node_id = content::FrameTreeNodeId();
+    switch (modified_params.disposition) {
+      case ui::mojom::WindowOpenDisposition::kNewForegroundTab:
+      case ui::mojom::WindowOpenDisposition::kNewBackgroundTab:
+      case ui::mojom::WindowOpenDisposition::kNewPopup:
+      case ui::mojom::WindowOpenDisposition::kNewWindow:
+        break;
+      default:
+        modified_params.disposition =
+            ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+        break;
+    }
+
+    if (content::WebContents* active_contents = GetActiveTabWebContents()) {
+      if (content::WebContentsDelegate* tab_delegate =
+              active_contents->GetDelegate()) {
+        return tab_delegate->OpenURLFromTab(
+            active_contents, modified_params,
+            std::move(navigation_handle_callback));
+      }
+    }
+    return browser_->OpenURL(modified_params,
+                             std::move(navigation_handle_callback));
+  }
+
+  content::WebContents* AddNewContents(
+      content::WebContents* source,
+      std::unique_ptr<content::WebContents> new_contents,
+      const GURL& target_url,
+      ui::mojom::WindowOpenDisposition disposition,
+      const blink::mojom::WindowFeatures& window_features,
+      bool user_gesture,
+      bool* was_blocked) override {
+    auto reject = [&]() -> content::WebContents* {
+      if (was_blocked) {
+        *was_blocked = true;
+      }
+      return nullptr;
+    };
+
+    if (!user_gesture || !source || source != web_contents() || !new_contents ||
+        source->GetVisibility() == content::Visibility::HIDDEN ||
+        disposition == ui::mojom::WindowOpenDisposition::kNewPictureInPicture) {
+      return reject();
+    }
+
+    const Agent* agent = agent_service_->GetAgent(agent_id_);
+    const bool url_allowed =
+        target_url.is_empty() || target_url.IsAboutBlank() ||
+        target_url.SchemeIsHTTPOrHTTPS() ||
+        (agent && AgentPaneManager::IsUrlAllowedForAgent(*agent, target_url));
+    if (!url_allowed) {
+      return reject();
+    }
+
+    content::WebContents* active_contents = GetActiveTabWebContents();
+    if (!active_contents || !active_contents->GetDelegate()) {
+      return reject();
+    }
+    return active_contents->GetDelegate()->AddNewContents(
+        active_contents, std::move(new_contents), target_url, disposition,
+        window_features, user_gesture, was_blocked);
+  }
+
+  void RunFileChooser(content::RenderFrameHost* render_frame_host,
+                      scoped_refptr<content::FileSelectListener> listener,
+                      const blink::mojom::FileChooserParams& params) override {
+    FileSelectHelper::RunFileChooser(render_frame_host, std::move(listener),
+                                     params);
+  }
+
+  void EnumerateDirectory(content::WebContents* web_contents,
+                          scoped_refptr<content::FileSelectListener> listener,
+                          const base::FilePath& path) override {
+    FileSelectHelper::EnumerateDirectory(web_contents, std::move(listener),
+                                         path);
+  }
+
+  void RequestMediaAccessPermission(
+      content::WebContents* web_contents,
+      const content::MediaStreamRequest& request,
+      content::MediaResponseCallback callback) override {
+    MediaCaptureDevicesDispatcher::GetInstance()->ProcessMediaAccessRequest(
+        web_contents, request, std::move(callback), /*extension=*/nullptr);
+  }
+
+  bool CheckMediaAccessPermission(content::RenderFrameHost* render_frame_host,
+                                  const url::Origin& security_origin,
+                                  blink::mojom::MediaStreamType type) override {
+    return MediaCaptureDevicesDispatcher::GetInstance()
+        ->CheckMediaAccessPermission(render_frame_host, security_origin, type);
+  }
+
+  content::KeyboardEventProcessingResult PreHandleKeyboardEvent(
+      content::WebContents* source,
+      const input::NativeWebKeyboardEvent& event) override {
+    if (content::WebContents* active_contents = GetActiveTabWebContents()) {
+      if (content::WebContentsDelegate* tab_delegate =
+              active_contents->GetDelegate()) {
+        return tab_delegate->PreHandleKeyboardEvent(source, event);
+      }
+    }
+    return views::WebView::PreHandleKeyboardEvent(source, event);
+  }
+
+  bool HandleKeyboardEvent(
+      content::WebContents* source,
+      const input::NativeWebKeyboardEvent& event) override {
+    if (content::WebContents* active_contents = GetActiveTabWebContents()) {
+      if (content::WebContentsDelegate* tab_delegate =
+              active_contents->GetDelegate()) {
+        return tab_delegate->HandleKeyboardEvent(source, event);
+      }
+    }
+    return views::WebView::HandleKeyboardEvent(source, event);
+  }
+
+  bool TakeFocus(content::WebContents* source, bool reverse) override {
+    if (views::FocusManager* focus_manager = GetFocusManager()) {
+      focus_manager->AdvanceFocus(reverse);
+      return true;
+    }
+    return false;
+  }
+
+ private:
+  content::WebContents* GetActiveTabWebContents() const {
+    if (browser_->IsDeleteScheduled()) {
+      return nullptr;
+    }
+    tabs::TabInterface* active_tab = browser_->GetActiveTabInterface();
+    return active_tab ? active_tab->GetContents() : nullptr;
+  }
+
+  const raw_ref<BrowserWindowInterface> browser_;
+  const raw_ref<AgentService> agent_service_;
+  extensions::ExtensionId agent_id_;
+};
+
+BEGIN_METADATA(AgentPaneWebView)
+END_METADATA
+
 // View hosted inside `SidePanelEntryId::kAgentPane`. Renders a lightweight
-// header (agent icon, agent title, open-in-tab button, close button) above a
-// `views::WebView` displaying the active tab's bound pane `WebContents`.
+// header (agent icon, agent title, open-in-tab button, close button) above an
+// `AgentPaneWebView` displaying the active tab's bound pane `WebContents`.
 class AgentSidePanelView : public views::View {
   METADATA_HEADER(AgentSidePanelView, views::View)
 
  public:
-  AgentSidePanelView(Profile* profile,
+  AgentSidePanelView(BrowserWindowInterface& browser,
+                     AgentService& agent_service,
                      base::RepeatingClosure on_open_in_tab,
                      base::RepeatingClosure on_close,
                      base::OnceClosure on_destroyed)
@@ -135,7 +394,8 @@ class AgentSidePanelView : public views::View {
                            views::kCloseIcon, IDS_AGENTS_SIDE_PANEL_CLOSE));
     close_button_->SetProperty(views::kMarginsKey, gfx::Insets());
 
-    web_view_ = AddChildView(std::make_unique<views::WebView>(profile));
+    web_view_ = AddChildView(
+        std::make_unique<AgentPaneWebView>(browser, agent_service));
     web_view_->SetProperty(
         views::kFlexBehaviorKey,
         views::FlexSpecification(views::MinimumFlexSizeRule::kScaleToZero,
@@ -153,15 +413,14 @@ class AgentSidePanelView : public views::View {
     }
   }
 
-  void SetWebContents(content::WebContents* web_contents) {
-    if (web_view_->web_contents() != web_contents) {
-      web_view_->SetWebContents(web_contents);
-    }
+  void SetWebContents(content::WebContents* web_contents,
+                      const extensions::ExtensionId& agent_id) {
+    web_view_->SetPaneWebContents(web_contents, agent_id);
   }
 
   void ClearWebContents() {
-    if (web_view_ && web_view_->web_contents()) {
-      web_view_->SetWebContents(nullptr);
+    if (web_view_) {
+      web_view_->ClearPaneWebContents();
     }
   }
 
@@ -203,7 +462,7 @@ class AgentSidePanelView : public views::View {
   raw_ptr<views::Label> title_label_ = nullptr;
   raw_ptr<views::ImageButton> open_in_tab_button_ = nullptr;
   raw_ptr<views::ImageButton> close_button_ = nullptr;
-  raw_ptr<views::WebView> web_view_ = nullptr;
+  raw_ptr<AgentPaneWebView> web_view_ = nullptr;
 };
 
 BEGIN_METADATA(AgentSidePanelView)
@@ -375,7 +634,7 @@ void AgentSidePanelCoordinator::SyncSidePanelToActiveTab() {
     displayed_web_contents_ = desired_wc;
     if (view_) {
       UpdateHeaderForAgent(displayed_pane_->agent_id);
-      view_->SetWebContents(desired_wc);
+      view_->SetWebContents(desired_wc, displayed_pane_->agent_id);
     }
     if (!side_panel_ui->IsSidePanelEntryShowing(key) || is_hiding_) {
       side_panel_ui->Show(SidePanelEntryId::kAgentPane,
@@ -464,7 +723,7 @@ void AgentSidePanelCoordinator::OnEntryHidden(SidePanelEntry* entry,
 std::unique_ptr<views::View> AgentSidePanelCoordinator::CreateSidePanelView(
     SidePanelEntryScope& scope) {
   auto panel_view = std::make_unique<AgentSidePanelView>(
-      browser_->GetProfile(),
+      *browser_, *agent_service_,
       base::BindRepeating(&AgentSidePanelCoordinator::OnOpenInTabClicked,
                           base::Unretained(this)),
       base::BindRepeating(&AgentSidePanelCoordinator::OnCloseClicked,
@@ -478,7 +737,7 @@ std::unique_ptr<views::View> AgentSidePanelCoordinator::CreateSidePanelView(
     if (content::WebContents* wc =
             pane_manager_->GetWebContents(displayed_pane_->pane_id)) {
       displayed_web_contents_ = wc;
-      view_->SetWebContents(wc);
+      view_->SetWebContents(wc, displayed_pane_->agent_id);
     }
   }
   return panel_view;
@@ -545,7 +804,8 @@ void AgentSidePanelCoordinator::OnOpenInTabClicked() {
   ShowAsTabOptions options;
   options.window = &browser_.get();
   options.active = true;
-  std::ignore = pane_manager_->ShowAsTab(agent_id, pane_id, options);
+  std::ignore =
+      pane_manager_->ShowAsTabFromUserAction(agent_id, pane_id, options);
 }
 
 void AgentSidePanelCoordinator::OnCloseClicked() {

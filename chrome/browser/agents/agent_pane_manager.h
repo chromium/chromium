@@ -317,6 +317,14 @@ class AgentPaneManager : public ProfileObserver {
       std::string_view pane_id,
       ShowAsTabOptions options);
 
+  // Promotes `pane_id` to a normal browser tab in response to a user action
+  // (for example clicking the side-panel open-in-tab button), notifying
+  // observers with `AgentPaneChangeReason::kUserAction`.
+  base::expected<AgentPaneInfo, std::string> ShowAsTabFromUserAction(
+      const extensions::ExtensionId& agent_id,
+      std::string_view pane_id,
+      ShowAsTabOptions options);
+
   // Pops `pane_id` out into a `BrowserWindowInterface::TYPE_FLOATING` window
   // without reloading its `WebContents`. If already in `kPip` mode, focuses
   // the existing window and updates its bounds if `options.bounds` is
@@ -480,12 +488,19 @@ class AgentPaneManager : public ProfileObserver {
   // tabs and cobrowse window state and detaching from its `AgentPaneHost`.
   void LeaveCobrowse(PaneEntry& entry);
 
+  base::expected<AgentPaneInfo, std::string> ShowAsTabInternal(
+      const extensions::ExtensionId& agent_id,
+      std::string_view pane_id,
+      ShowAsTabOptions options,
+      AgentPaneChangeReason reason);
+
   // Handles `ShowAsTab()` when `entry` is already in `kTab` mode, activating,
   // reordering, or moving the tab to `target_window`.
   base::expected<AgentPaneInfo, std::string> UpdateOrMoveHostedTab(
       PaneEntry& entry,
       BrowserWindowInterface* target_window,
-      const ShowAsTabOptions& options);
+      const ShowAsTabOptions& options,
+      AgentPaneChangeReason reason);
 
   // Handles `ShowAsPip()` when `entry` is already in `kPip` mode, focusing its
   // floating window and updating bounds when `options.bounds` is non-empty.

@@ -11,6 +11,7 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/scoped_observation.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/agents/agent.h"
@@ -33,9 +34,14 @@
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
+#include "content/public/test/test_navigation_observer.h"
 #include "extensions/common/extension_id.h"
+#include "net/dns/mock_host_resolver.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/actions/actions.h"
 #include "ui/views/view.h"
@@ -56,6 +62,7 @@ bool IsAgentSidePanelShowing(BrowserWindowInterface* browser) {
 class AgentSidePanelCoordinatorBrowserTest : public InProcessBrowserTest {
  protected:
   void SetUpOnMainThread() override {
+    host_resolver()->AddRule("*", "127.0.0.1");
     InProcessBrowserTest::SetUpOnMainThread();
     SidePanelUI* side_panel_ui = SidePanelUI::From(browser());
     ASSERT_NE(nullptr, side_panel_ui);
@@ -134,6 +141,7 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorBrowserTest,
 
   EXPECT_TRUE(IsAgentSidePanelShowing(browser()));
   EXPECT_EQ(wc_a, coordinator()->GetDisplayedWebContentsForTesting());
+  EXPECT_EQ(content::Visibility::VISIBLE, wc_a->GetVisibility());
   ASSERT_TRUE(coordinator()->displayed_pane().has_value());
   EXPECT_EQ(pane_a->pane_id, coordinator()->displayed_pane()->pane_id);
   if (auto* provider = ToolbarButtonProvider::From(browser());
@@ -146,6 +154,7 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorBrowserTest,
   tab_strip->ActivateTabAt(1);
   EXPECT_FALSE(IsAgentSidePanelShowing(browser()));
   EXPECT_EQ(nullptr, coordinator()->GetDisplayedWebContentsForTesting());
+  EXPECT_EQ(content::Visibility::HIDDEN, wc_a->GetVisibility());
   EXPECT_EQ(std::nullopt, coordinator()->displayed_pane());
   if (auto* provider = ToolbarButtonProvider::From(browser());
       provider && provider->GetAgentToolbarButtonsContainer()) {
@@ -160,6 +169,7 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorBrowserTest,
   tab_strip->ActivateTabAt(0);
   EXPECT_TRUE(IsAgentSidePanelShowing(browser()));
   EXPECT_EQ(wc_a, coordinator()->GetDisplayedWebContentsForTesting());
+  EXPECT_EQ(content::Visibility::VISIBLE, wc_a->GetVisibility());
 
   // Creating a second pane bound to `tab3` and switching to `tab3` swaps the
   // `WebContents` in-place while keeping the side panel open.
@@ -175,6 +185,8 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorBrowserTest,
   tab_strip->ActivateTabAt(2);
   EXPECT_TRUE(IsAgentSidePanelShowing(browser()));
   EXPECT_EQ(wc_b, coordinator()->GetDisplayedWebContentsForTesting());
+  EXPECT_EQ(content::Visibility::HIDDEN, wc_a->GetVisibility());
+  EXPECT_EQ(content::Visibility::VISIBLE, wc_b->GetVisibility());
   ASSERT_TRUE(coordinator()->displayed_pane().has_value());
   EXPECT_EQ(pane_b->pane_id, coordinator()->displayed_pane()->pane_id);
 }
@@ -194,8 +206,21 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorBrowserTest,
   ASSERT_TRUE(IsAgentSidePanelShowing(browser()));
   EXPECT_EQ(wc, coordinator()->GetDisplayedWebContentsForTesting());
 
-  // Clicking "Open in tab" promotes the exact `WebContents` to a tab and
-  // closes the side panel.
+  // Clicking "Open in tab" promotes the exact `WebContents` to a tab with
+  // `kUserAction` reason and closes the side panel.
+  class RecordingPaneObserver : public AgentPaneManager::Observer {
+   public:
+    void OnPanePresentationChanged(
+        const AgentPanePresentationChange& change) override {
+      changes.push_back(change);
+    }
+    std::vector<AgentPanePresentationChange> changes;
+  };
+  RecordingPaneObserver observer;
+  base::ScopedObservation<AgentPaneManager, AgentPaneManager::Observer>
+      observation(&observer);
+  observation.Observe(pane_manager());
+
   coordinator()->TriggerOpenInTabForTesting();
   EXPECT_FALSE(IsAgentSidePanelShowing(browser()));
   EXPECT_EQ(nullptr, coordinator()->GetDisplayedWebContentsForTesting());
@@ -203,6 +228,10 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorBrowserTest,
   EXPECT_EQ(2, tab_strip->count());
   EXPECT_EQ(wc, tab_strip->GetActiveWebContents());
   EXPECT_EQ(AgentPaneMode::kTab, pane_manager()->GetPane(pane->pane_id)->mode);
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return !observer.changes.empty(); }));
+  ASSERT_EQ(1u, observer.changes.size());
+  EXPECT_EQ(AgentPaneChangeReason::kUserAction, observer.changes[0].reason);
 
   // Docking back to `target_tab` removes the tab and re-shows the exact same
   // `WebContents` in the side panel.
@@ -384,6 +413,136 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorAnimatedBrowserTest,
 
   EXPECT_EQ(std::nullopt, pane_manager()->GetPane(pane_b->pane_id));
   EXPECT_FALSE(IsAgentSidePanelShowing(browser()));
+}
+
+IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorBrowserTest,
+                       ExternalLinksInDockedPaneOpenNewTabAndKeepPaneDocked) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  const GURL agent_url =
+      embedded_test_server()->GetURL("agent.test", "/title1.html");
+  const GURL external_url =
+      embedded_test_server()->GetURL("external.test", "/title2.html");
+
+  AgentService* service = agent_service();
+  ASSERT_NE(nullptr, service);
+  Agent agent_a(kAgentIdA);
+  agent_a.title = u"Agent A";
+  agent_a.website_url = agent_url;
+  service->SetAgentsForTesting({agent_a});
+
+  TabStripModel* tab_strip = browser()->GetTabStripModel();
+  tabs::TabInterface* target_tab = tab_strip->GetActiveTab();
+
+  CreatePaneOptions opts;
+  opts.url = agent_url;
+  opts.mode = AgentPaneMode::kCobrowse;
+  opts.target_tabs = {target_tab->GetHandle()};
+  auto pane = pane_manager()->CreatePane(kAgentIdA, std::move(opts));
+  ASSERT_TRUE(pane.has_value()) << pane.error();
+  content::WebContents* pane_wc = pane_manager()->GetWebContents(pane->pane_id);
+  ASSERT_NE(nullptr, pane_wc);
+  ASSERT_TRUE(content::WaitForLoadStop(pane_wc));
+  ASSERT_EQ(agent_url, pane_wc->GetLastCommittedURL());
+
+  // 1) Same-frame cross-origin link click opens a new foreground tab and keeps
+  // the docked pane on `agent_url`.
+  {
+    content::TestNavigationObserver nav_observer(external_url);
+    nav_observer.StartWatchingNewWebContents();
+    ASSERT_TRUE(
+        content::ExecJs(pane_wc, content::JsReplace(R"(
+          const a = document.createElement('a');
+          a.href = $1;
+          a.textContent = 'External';
+          document.body.appendChild(a);
+          a.click();
+        )",
+                                                    external_url.spec())));
+    nav_observer.Wait();
+    EXPECT_EQ(2, tab_strip->count());
+    EXPECT_EQ(external_url,
+              tab_strip->GetActiveWebContents()->GetLastCommittedURL());
+    EXPECT_EQ(agent_url, pane_wc->GetLastCommittedURL());
+    ASSERT_TRUE(pane_manager()->GetPane(pane->pane_id).has_value());
+    EXPECT_EQ(AgentPaneMode::kCobrowse,
+              pane_manager()->GetPane(pane->pane_id)->mode);
+  }
+
+  // Switch back to `target_tab` and verify the docked pane re-appears intact.
+  tab_strip->ActivateTabAt(0);
+  EXPECT_TRUE(IsAgentSidePanelShowing(browser()));
+  EXPECT_EQ(pane_wc, coordinator()->GetDisplayedWebContentsForTesting());
+
+  // 2) `target="_blank"` link click opens a new tab via `WebContentsDelegate`
+  // while keeping the docked pane intact.
+  {
+    content::TestNavigationObserver nav_observer(external_url);
+    nav_observer.StartWatchingNewWebContents();
+    ASSERT_TRUE(
+        content::ExecJs(pane_wc, content::JsReplace(R"(
+          const a = document.createElement('a');
+          a.href = $1;
+          a.target = '_blank';
+          a.rel = 'noopener';
+          a.textContent = 'External Blank';
+          document.body.appendChild(a);
+          a.click();
+        )",
+                                                    external_url.spec())));
+    nav_observer.Wait();
+    EXPECT_EQ(3, tab_strip->count());
+    EXPECT_EQ(external_url,
+              tab_strip->GetActiveWebContents()->GetLastCommittedURL());
+    EXPECT_EQ(agent_url, pane_wc->GetLastCommittedURL());
+    ASSERT_TRUE(pane_manager()->GetPane(pane->pane_id).has_value());
+    EXPECT_EQ(AgentPaneMode::kCobrowse,
+              pane_manager()->GetPane(pane->pane_id)->mode);
+  }
+
+  // 3) User-gestured `window.open()` exercises `AddNewContents()` and opens a
+  // new foreground tab while keeping the docked pane intact.
+  tab_strip->ActivateTabAt(0);
+  EXPECT_TRUE(IsAgentSidePanelShowing(browser()));
+  EXPECT_EQ(pane_wc, coordinator()->GetDisplayedWebContentsForTesting());
+  {
+    content::TestNavigationObserver nav_observer(external_url);
+    nav_observer.StartWatchingNewWebContents();
+    ASSERT_TRUE(content::ExecJs(
+        pane_wc,
+        content::JsReplace("window.open($1, '_blank');", external_url.spec())));
+    nav_observer.Wait();
+    EXPECT_EQ(4, tab_strip->count());
+    EXPECT_EQ(external_url,
+              tab_strip->GetActiveWebContents()->GetLastCommittedURL());
+    EXPECT_EQ(agent_url, pane_wc->GetLastCommittedURL());
+    ASSERT_TRUE(pane_manager()->GetPane(pane->pane_id).has_value());
+    EXPECT_EQ(AgentPaneMode::kCobrowse,
+              pane_manager()->GetPane(pane->pane_id)->mode);
+  }
+
+  // 4) Non-gestured `window.open()` is rejected by `AddNewContents()` and does
+  // not open a new tab.
+  tab_strip->ActivateTabAt(0);
+  EXPECT_TRUE(IsAgentSidePanelShowing(browser()));
+  EXPECT_EQ(pane_wc, coordinator()->GetDisplayedWebContentsForTesting());
+  {
+    ASSERT_TRUE(content::ExecJs(
+        pane_wc,
+        content::JsReplace("window.__blockedPopup = window.open($1, '_blank');",
+                           external_url.spec()),
+        content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+    EXPECT_TRUE(base::test::RunUntil([&]() {
+      return content::EvalJs(
+                 pane_wc,
+                 "!window.__blockedPopup || window.__blockedPopup.closed",
+                 content::EXECUTE_SCRIPT_NO_USER_GESTURE)
+          .ExtractBool();
+    }));
+    EXPECT_EQ(4, tab_strip->count());
+    EXPECT_EQ(target_tab->GetContents(), tab_strip->GetActiveWebContents());
+    EXPECT_EQ(agent_url, pane_wc->GetLastCommittedURL());
+  }
 }
 
 }  // namespace

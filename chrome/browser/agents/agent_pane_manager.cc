@@ -482,8 +482,12 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::CreatePane(
   }
 
   content::WebContents::CreateParams create_params(profile_);
+  create_params.initially_hidden = !IsHostedTabMode(options.mode);
   std::unique_ptr<content::WebContents> web_contents =
       content::WebContents::Create(create_params);
+  if (create_params.initially_hidden) {
+    web_contents->WasHidden();
+  }
   extensions::SetViewType(web_contents.get(),
                           extensions::mojom::ViewType::kTabContents);
 
@@ -770,6 +774,24 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::ShowAsTab(
     const extensions::ExtensionId& agent_id,
     std::string_view pane_id,
     ShowAsTabOptions options) {
+  return ShowAsTabInternal(agent_id, pane_id, std::move(options),
+                           AgentPaneChangeReason::kApi);
+}
+
+base::expected<AgentPaneInfo, std::string>
+AgentPaneManager::ShowAsTabFromUserAction(
+    const extensions::ExtensionId& agent_id,
+    std::string_view pane_id,
+    ShowAsTabOptions options) {
+  return ShowAsTabInternal(agent_id, pane_id, std::move(options),
+                           AgentPaneChangeReason::kUserAction);
+}
+
+base::expected<AgentPaneInfo, std::string> AgentPaneManager::ShowAsTabInternal(
+    const extensions::ExtensionId& agent_id,
+    std::string_view pane_id,
+    ShowAsTabOptions options,
+    AgentPaneChangeReason reason) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   const std::string owned_pane_id(pane_id);
   auto it = panes_.find(owned_pane_id);
@@ -799,7 +821,7 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::ShowAsTab(
   }
 
   if (entry->mode == AgentPaneMode::kTab) {
-    return UpdateOrMoveHostedTab(*entry, target_window, options);
+    return UpdateOrMoveHostedTab(*entry, target_window, options, reason);
   }
 
   // Promote from `kPip`, `kCobrowse`, or `kHidden` to `kTab`. Moving across
@@ -829,7 +851,7 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::ShowAsTab(
 
   AgentPaneInfo info = BuildPaneInfo(*entry);
   PostPanePresentationChanged(
-      MakePresentationChange(info, previous_mode, AgentPaneChangeReason::kApi));
+      MakePresentationChange(info, previous_mode, reason));
   return info;
 }
 
@@ -1431,6 +1453,9 @@ std::unique_ptr<content::WebContents> AgentPaneManager::DetachTabForDocking(
   PruneNavigationHistoryOnDock(detached_contents.get());
   extensions::SetViewType(detached_contents.get(),
                           extensions::mojom::ViewType::kTabContents);
+  // Mirror `CreatePane()`: start hidden after detaching and let `SyncHost()`
+  // call `WasShown()` if docked to an active target tab.
+  detached_contents->WasHidden();
   return detached_contents;
 }
 
@@ -1441,12 +1466,16 @@ void AgentPaneManager::LeaveCobrowse(PaneEntry& entry) {
   entry.mode = AgentPaneMode::kHidden;
   entry.window_id.reset();
   DetachFromHost(old_window, entry.web_contents);
+  if (entry.web_contents) {
+    entry.web_contents->WasHidden();
+  }
 }
 
 base::expected<AgentPaneInfo, std::string>
 AgentPaneManager::UpdateOrMoveHostedTab(PaneEntry& entry,
                                         BrowserWindowInterface* target_window,
-                                        const ShowAsTabOptions& options) {
+                                        const ShowAsTabOptions& options,
+                                        AgentPaneChangeReason reason) {
   tabs::TabInterface* hosted = entry.hosted_tab.Get();
   if (!hosted) {
     return base::unexpected("Hosted tab is no longer available.");
@@ -1495,8 +1524,8 @@ AgentPaneManager::UpdateOrMoveHostedTab(PaneEntry& entry,
 
   AgentPaneInfo info = BuildPaneInfo(entry);
   if (entry.window_id != previous_window_id) {
-    PostPanePresentationChanged(MakePresentationChange(
-        info, AgentPaneMode::kTab, AgentPaneChangeReason::kApi));
+    PostPanePresentationChanged(
+        MakePresentationChange(info, AgentPaneMode::kTab, reason));
   }
   return info;
 }
