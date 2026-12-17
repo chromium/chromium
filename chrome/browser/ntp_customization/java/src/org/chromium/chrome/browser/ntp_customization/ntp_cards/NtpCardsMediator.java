@@ -31,7 +31,6 @@ import org.chromium.chrome.browser.magic_stack.ModuleRegistry;
 import org.chromium.chrome.browser.ntp_customization.BottomSheetDelegate;
 import org.chromium.chrome.browser.ntp_customization.ListContainerViewDelegate;
 import org.chromium.chrome.browser.ntp_customization.NtpCustomizationMetricsUtils;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.components.prefs.PrefService;
@@ -182,10 +181,6 @@ public class NtpCardsMediator {
             return; // Return if profile not ready yet
         }
 
-        updateBooleanUserPrefs(
-                ChromePreferenceKeys.HOME_MODULE_CARDS_ENABLED,
-                Pref.MAGIC_STACK_HOME_MODULE_ENABLED,
-                profile);
         for (@ModuleType int moduleType : MODULE_TYPE_TO_USER_PREFS_KEY.keySet()) {
             updateBooleanUserPrefs(
                     getSettingsPreferenceKey(moduleType),

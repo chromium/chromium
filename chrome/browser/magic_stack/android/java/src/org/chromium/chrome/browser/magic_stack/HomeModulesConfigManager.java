@@ -4,6 +4,7 @@
 
 package org.chromium.chrome.browser.magic_stack;
 
+import static org.chromium.build.NullUtil.assumeNonNull;
 import static org.chromium.chrome.browser.magic_stack.HomeModulesUtils.getSettingsPreferenceKey;
 
 import androidx.annotation.VisibleForTesting;
@@ -14,11 +15,12 @@ import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.PreNativeProfileKeyedMap;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileKeyedMap;
+import org.chromium.components.user_prefs.UserPrefs;
 
 /**
  * Provides information regarding chrome home modules enabled states.
@@ -146,20 +148,24 @@ public class HomeModulesConfigManager {
         notifyModuleTypeUpdated(moduleType, enabled);
     }
 
-    /** Returns the user preference for whether all cards in the magic stack are enabled. */
+    /**
+     * Returns the user preference for whether all cards in the magic stack are enabled.
+     * Off-the-record profiles share the value of the original profile.
+     */
     public boolean getPrefAllCardsEnabled() {
-        return mSharedPreferencesManager.readBoolean(
-                ChromePreferenceKeys.HOME_MODULE_CARDS_ENABLED, true);
+        return UserPrefs.get(assumeNonNull(mProfile))
+                .getBoolean(Pref.MAGIC_STACK_HOME_MODULE_ENABLED);
     }
 
     /**
-     * Sets the user preference for whether all cards in the magic stack are enabled.
+     * Sets the user preference for whether all cards in the magic stack are enabled. Off-the-record
+     * profiles share the value of the original profile.
      *
      * @param enabled True is all cards are enabled.
      */
     public void setPrefAllCardsEnabled(boolean enabled) {
-        mSharedPreferencesManager.writeBoolean(
-                ChromePreferenceKeys.HOME_MODULE_CARDS_ENABLED, enabled);
+        UserPrefs.get(assumeNonNull(mProfile))
+                .setBoolean(Pref.MAGIC_STACK_HOME_MODULE_ENABLED, enabled);
         for (HomeModulesStateListener listener : mHomepageStateListeners) {
             listener.allCardsConfigChanged(enabled);
         }

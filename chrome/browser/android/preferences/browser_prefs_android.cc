@@ -21,6 +21,7 @@
 #include "components/commerce/core/pref_names.h"
 #include "components/content_settings/core/common/pref_names.h"
 #include "components/feed/core/common/pref_names.h"
+#include "components/ntp_tiles/pref_names.h"
 #include "components/payments/core/payment_prefs.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_registry_simple.h"
@@ -203,6 +204,10 @@ base::span<const MigratedPref> GetMigratedPrefs() {
       // Added 12/2026.
       {"Chrome.History.AppSpecificInfoSeen", prefs::kHistoryAppSpecificInfoSeen,
        kBoolean},
+      // Added 12/2026.
+      {"Chrome.HomeModules.Enabled",
+       ntp_tiles::prefs::kMagicStackHomeModuleEnabled, kBoolean,
+       /*copy_default_value=*/false, /*overwrite_existing=*/true},
       // Added 12/2026.
       {"Chrome.ImageDescriptions.DontAskAgain",
        prefs::kImageDescriptionsDontAskAgain, kBoolean},

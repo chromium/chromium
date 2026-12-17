@@ -36,8 +36,11 @@ import org.chromium.chrome.browser.magic_stack.HomeModulesConfigManager.HomeModu
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 
 /** Unit tests for {@link HomeModulesConfigManager}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -147,18 +150,23 @@ public class HomeModulesConfigManagerUnitTest {
 
     @Test
     public void testSetPrefAllCardsEnabled() {
+        PrefService prefService = PrefService.createForTesting();
+        PrefService otherPrefService = PrefService.createForTesting();
+        UserPrefs.setPrefServiceForTesting(mProfile, prefService);
+        UserPrefs.setPrefServiceForTesting(mOtherProfile, otherPrefService);
+        prefService.setBoolean(Pref.MAGIC_STACK_HOME_MODULE_ENABLED, true);
+        otherPrefService.setBoolean(Pref.MAGIC_STACK_HOME_MODULE_ENABLED, true);
+
         mHomeModulesConfigManager.setPrefAllCardsEnabled(false);
-        assertFalse(
-                "Expected HOME_MODULE_CARDS_ENABLED preference to be false",
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(ChromePreferenceKeys.HOME_MODULE_CARDS_ENABLED, true));
+        assertFalse(prefService.getBoolean(Pref.MAGIC_STACK_HOME_MODULE_ENABLED));
+        assertFalse(mHomeModulesConfigManager.getPrefAllCardsEnabled());
+        // Other profiles have their own value.
+        assertTrue(new HomeModulesConfigManager(mOtherProfile).getPrefAllCardsEnabled());
         verify(mListener).allCardsConfigChanged(eq(false));
 
         mHomeModulesConfigManager.setPrefAllCardsEnabled(true);
-        assertTrue(
-                "Expected HOME_MODULE_CARDS_ENABLED preference to be true",
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(ChromePreferenceKeys.HOME_MODULE_CARDS_ENABLED, false));
+        assertTrue(prefService.getBoolean(Pref.MAGIC_STACK_HOME_MODULE_ENABLED));
+        assertTrue(mHomeModulesConfigManager.getPrefAllCardsEnabled());
         verify(mListener).allCardsConfigChanged(eq(true));
     }
 

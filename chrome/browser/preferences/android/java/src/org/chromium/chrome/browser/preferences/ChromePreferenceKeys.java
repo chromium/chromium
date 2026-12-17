@@ -527,9 +527,6 @@ public final class ChromePreferenceKeys {
     public static final String PERSISTENT_OFFLINE_CONTENT_AVAILABILITY_STATUS =
             "Chrome.OfflineIndicatorV2.HasPersistentOfflineContent";
 
-    /** Whether NTP magic stack cards are enabled (if false, no cards can show). */
-    public static final String HOME_MODULE_CARDS_ENABLED = "Chrome.HomeModules.Enabled";
-
     /**
      * The number at the end should be consistent with {@link
      * org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType}
@@ -960,7 +957,8 @@ public final class ChromePreferenceKeys {
                 "Chrome.Glic.PromoAccepted",
                 // Migrated 12/2026 to prefs::kHistoryAppSpecificInfoSeen.
                 "Chrome.History.AppSpecificInfoSeen",
-                HOME_MODULE_CARDS_ENABLED,
+                // Migrated 12/2026 to ntp_tiles::prefs::kMagicStackHomeModuleEnabled.
+                "Chrome.HomeModules.Enabled",
                 HOME_MODULES_MODULE_TYPE.pattern(),
                 NTP_CUSTOMIZATION_SYNC_HISTORY_DATA.pattern(),
                 HOMEPAGE_CUSTOM_GURL,

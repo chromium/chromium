@@ -62,7 +62,6 @@ import org.chromium.chrome.browser.magic_stack.ModuleRegistry;
 import org.chromium.chrome.browser.ntp_customization.BottomSheetDelegate;
 import org.chromium.chrome.browser.ntp_customization.ListContainerViewDelegate;
 import org.chromium.chrome.browser.ntp_customization.NtpCustomizationViewProperties;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -245,18 +244,6 @@ public class NtpCardsMediatorUnitTest {
 
         // Verify that UserPrefs.setBoolean is called.
         verify(mPrefService).setBoolean(Pref.TAB_RESUMPTION_HOME_MODULE_ENABLED, true);
-    }
-
-    @Test
-    public void updateUserPrefsTest_allCards() {
-        // Set a preference value for "all cards" switch.
-        SharedPreferencesManager sharedPreferencesManager = ChromeSharedPreferences.getInstance();
-        sharedPreferencesManager.writeBoolean(ChromePreferenceKeys.HOME_MODULE_CARDS_ENABLED, true);
-
-        mNtpCardsMediator.updateUserPrefs();
-
-        // Verify that UserPrefs.setBoolean is called for the "all cards" switch.
-        verify(mPrefService).setBoolean(Pref.MAGIC_STACK_HOME_MODULE_ENABLED, true);
     }
 
     @Test
