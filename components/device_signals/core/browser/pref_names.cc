@@ -9,9 +9,7 @@
 
 namespace device_signals {
 
-void RegisterProfilePrefs(PrefRegistrySimple* registry) {
-  registry->RegisterBooleanPref(
-      prefs::kUnmanagedDeviceSignalsConsentFlowEnabled, false);
+void RegisterProfilePrefs([[maybe_unused]] PrefRegistrySimple* registry) {
 #if !BUILDFLAG(IS_ANDROID)
   // On Android, consent is stored per account in `SigninPrefs` instead.
   registry->RegisterBooleanPref(prefs::kDeviceSignalsConsentReceived, false);

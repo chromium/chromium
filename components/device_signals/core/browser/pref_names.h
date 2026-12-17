@@ -12,11 +12,6 @@ class PrefRegistrySimple;
 namespace device_signals {
 namespace prefs {
 
-// Whether or not admin requires managed users to share device signals when they
-// sign in on an unmanaged device
-inline constexpr char kUnmanagedDeviceSignalsConsentFlowEnabled[] =
-    "device_signals.consent_collection_enabled";
-
 #if !BUILDFLAG(IS_ANDROID)
 // Whether the current user has given explicit consent to share device signals
 // or not. User consent may not be required in certain management contexts.
