@@ -1319,7 +1319,13 @@ public class CompositorViewHolder extends FrameLayout
                                                         .webContentsHeightInset
                                                 != 0));
         for (ForegroundTabHolder holder : mForegroundTabHolders) {
-            holder.getVirtualKeyboardState().onViewportSizeChanged(isKeyboardTransition);
+            VirtualKeyboardState virtualKeyboardState = holder.getVirtualKeyboardState();
+            virtualKeyboardState.onViewportSizeChanged(isKeyboardTransition);
+            // Sizing a tab refreshes its stable WebContents heights. A ForegroundTabHolder without
+            // a tab is not sized, so its heights would stay at the values for the old size.
+            if (holder.getTab() == null && !isKeyboardTransition) {
+                virtualKeyboardState.clearStableWebContentsHeights();
+            }
         }
 
         if (mTabModelSelector == null) return;
