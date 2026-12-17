@@ -581,57 +581,81 @@ struct SplitPermissions {
   agents::Agent::Conversation::Permissions prompted;
 };
 
-// Splits `requested` into tab permissions to skip (because the tab is
-// implicitly authorized for `extension_id` via tab-scoped side panel or agent
-// creation) and permissions to prompt for. Leaves `prompted` empty when
-// `auto_approve` is true so the caller commits `requested` as is. Does not
-// skip `allowed_origins`: same-origin navigation on an approved write tab is
-// already allowed by `AgentService`, so agents only need to pass additional
-// origins.
+// Returns true if `existing` already grants `handle` the requested access level
+// (write implies read) and the tab is still alive.
+bool IsTabAlreadyGranted(
+    const agents::Agent::Conversation::Permissions& existing,
+    tabs::TabHandle handle,
+    bool require_write) {
+  const bool granted =
+      existing.allowed_write_tabs.contains(handle) ||
+      (!require_write && existing.allowed_read_tabs.contains(handle));
+  return granted && handle.Get() != nullptr;
+}
+
+// Splits `requested` into permissions to skip (already granted in `existing`,
+// or tabs implicitly authorized for `extension_id` via tab-scoped side panel or
+// agent creation) and permissions to prompt for. Leaves `prompted` empty when
+// `auto_approve` is true so the caller commits `requested` as is. New
+// `allowed_origins` are still prompted: same-origin navigation on an approved
+// write tab is already allowed by `AgentService`, so agents only need to pass
+// additional origins.
 SplitPermissions SplitTaskPermissions(
     const Profile* profile,
     const agents::AgentService& service,
     const ExtensionId& extension_id,
     bool auto_approve,
+    const agents::Agent::Conversation::Permissions& existing,
     const agents::Agent::Conversation::Permissions& requested) {
   SplitPermissions split;
   if (auto_approve) {
     return split;
   }
   for (tabs::TabHandle handle : requested.allowed_write_tabs) {
-    auto& target =
-        IsTabImplicitlyAuthorized(profile, service, extension_id, handle)
-            ? split.implicit.allowed_write_tabs
-            : split.prompted.allowed_write_tabs;
+    const bool skip_prompt =
+        IsTabAlreadyGranted(existing, handle, /*require_write=*/true) ||
+        IsTabImplicitlyAuthorized(profile, service, extension_id, handle);
+    auto& target = skip_prompt ? split.implicit.allowed_write_tabs
+                               : split.prompted.allowed_write_tabs;
     target.insert(handle);
   }
   for (tabs::TabHandle handle : requested.allowed_read_tabs) {
     if (requested.allowed_write_tabs.contains(handle)) {
       continue;
     }
-    auto& target =
-        IsTabImplicitlyAuthorized(profile, service, extension_id, handle)
-            ? split.implicit.allowed_read_tabs
-            : split.prompted.allowed_read_tabs;
+    const bool skip_prompt =
+        IsTabAlreadyGranted(existing, handle, /*require_write=*/false) ||
+        IsTabImplicitlyAuthorized(profile, service, extension_id, handle);
+    auto& target = skip_prompt ? split.implicit.allowed_read_tabs
+                               : split.prompted.allowed_read_tabs;
     target.insert(handle);
   }
-  split.prompted.allowed_origins = requested.allowed_origins;
+  for (const url::Origin& origin : requested.allowed_origins) {
+    auto& target = existing.allowed_origins.contains(origin)
+                       ? split.implicit.allowed_origins
+                       : split.prompted.allowed_origins;
+    target.insert(origin);
+  }
   return split;
 }
 
-// Applies `result` to `permissions` and merges back any tabs from
-// `implicit_permissions` that still qualify, leaving `allowed_origins`
-// untouched. Prompted tabs the user unchecked or downgraded stay that way.
+// Applies `result` to `permissions` and merges back any tabs or origins from
+// `implicit_permissions` that are still granted in `existing` or still
+// implicitly authorized. `permissions.allowed_origins` must hold only the
+// prompted origins. Prompted tabs the user unchecked or downgraded stay that
+// way.
 void ApplyApprovedPermissions(
     const Profile* profile,
     const agents::AgentService& service,
     const ExtensionId& extension_id,
+    const agents::Agent::Conversation::Permissions& existing,
     const agents::Agent::Conversation::Permissions& implicit_permissions,
     agents::AgentTaskPermissionResult result,
     agents::Agent::Conversation::Permissions& permissions) {
   permissions.allowed_write_tabs = std::move(result.allowed_write_tabs);
   for (tabs::TabHandle tab : implicit_permissions.allowed_write_tabs) {
-    if (IsTabImplicitlyAuthorized(profile, service, extension_id, tab)) {
+    if (IsTabAlreadyGranted(existing, tab, /*require_write=*/true) ||
+        IsTabImplicitlyAuthorized(profile, service, extension_id, tab)) {
       permissions.allowed_write_tabs.insert(tab);
     }
   }
@@ -643,8 +667,14 @@ void ApplyApprovedPermissions(
   }
   for (tabs::TabHandle tab : implicit_permissions.allowed_read_tabs) {
     if (!permissions.allowed_write_tabs.contains(tab) &&
-        IsTabImplicitlyAuthorized(profile, service, extension_id, tab)) {
+        (IsTabAlreadyGranted(existing, tab, /*require_write=*/false) ||
+         IsTabImplicitlyAuthorized(profile, service, extension_id, tab))) {
       permissions.allowed_read_tabs.insert(tab);
+    }
+  }
+  for (const url::Origin& origin : implicit_permissions.allowed_origins) {
+    if (existing.allowed_origins.contains(origin)) {
+      permissions.allowed_origins.insert(origin);
     }
   }
 }
@@ -967,9 +997,10 @@ ExtensionFunction::ResponseAction AgentStartTaskFunction::Run() {
   }
 
   Profile* profile = Profile::FromBrowserContext(browser_context());
-  SplitPermissions split = SplitTaskPermissions(
-      profile, *context->service, extension_id(),
-      context->service->GetAutoApprovePermissions(), task->permissions);
+  SplitPermissions split =
+      SplitTaskPermissions(profile, *context->service, extension_id(),
+                           context->service->GetAutoApprovePermissions(),
+                           /*existing=*/{}, task->permissions);
   if (split.prompted.IsEmpty()) {
     if (!context->service->StartTask(extension_id(), context->conversation_id,
                                      std::move(*task))) {
@@ -981,6 +1012,7 @@ ExtensionFunction::ResponseAction AgentStartTaskFunction::Run() {
 
   agents::AgentTaskPermissionRequest request = BuildPermissionRequest(
       *context->agent, task->title, task->description, split.prompted);
+  task->permissions.allowed_origins = std::move(split.prompted.allowed_origins);
   if (!RequestTaskPermission(
           profile, std::move(request),
           base::BindOnce(&AgentStartTaskFunction::OnPermissionDecision, this,
@@ -1004,7 +1036,7 @@ void AgentStartTaskFunction::OnPermissionDecision(
     return;
   }
   ApplyApprovedPermissions(Profile::FromBrowserContext(browser_context()),
-                           *context->service, extension_id(),
+                           *context->service, extension_id(), /*existing=*/{},
                            implicit_permissions, std::move(result),
                            task.permissions);
   if (!context->service->StartTask(extension_id(), context->conversation_id,
@@ -1057,7 +1089,8 @@ ExtensionFunction::ResponseAction AgentSetTaskPermissionsFunction::Run() {
   Profile* profile = Profile::FromBrowserContext(browser_context());
   SplitPermissions split = SplitTaskPermissions(
       profile, *context->service, extension_id(),
-      context->service->GetAutoApprovePermissions(), *permissions);
+      context->service->GetAutoApprovePermissions(),
+      conversation->active_task->permissions, *permissions);
   if (split.prompted.IsEmpty()) {
     if (!context->service->UpdateTaskPermissions(extension_id(),
                                                  context->conversation_id,
@@ -1070,6 +1103,7 @@ ExtensionFunction::ResponseAction AgentSetTaskPermissionsFunction::Run() {
   agents::AgentTaskPermissionRequest request = BuildPermissionRequest(
       *context->agent, conversation->active_task->title,
       conversation->active_task->description, split.prompted);
+  permissions->allowed_origins = std::move(split.prompted.allowed_origins);
   if (!RequestTaskPermission(
           profile, std::move(request),
           base::BindOnce(&AgentSetTaskPermissionsFunction::OnPermissionDecision,
@@ -1092,9 +1126,17 @@ void AgentSetTaskPermissionsFunction::OnPermissionDecision(
     Respond(Error(std::move(context.error())));
     return;
   }
+  const agents::Agent::Conversation* conversation =
+      FindConversation(*context->agent, context->conversation_id);
+  CHECK(conversation);
+  if (!conversation->active_task.has_value()) {
+    Respond(Error(kNoActiveTaskError, context->conversation_id));
+    return;
+  }
   ApplyApprovedPermissions(
       Profile::FromBrowserContext(browser_context()), *context->service,
-      extension_id(), implicit_permissions, std::move(result), permissions);
+      extension_id(), conversation->active_task->permissions,
+      implicit_permissions, std::move(result), permissions);
   if (!context->service->UpdateTaskPermissions(
           extension_id(), context->conversation_id, std::move(permissions))) {
     Respond(Error(kNoActiveTaskError, context->conversation_id));

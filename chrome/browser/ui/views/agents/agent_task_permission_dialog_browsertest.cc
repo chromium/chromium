@@ -77,6 +77,7 @@ using ::testing::ElementsAre;
 using ::testing::HasSubstr;
 using ::testing::IsEmpty;
 using ::testing::Not;
+using ::testing::UnorderedElementsAre;
 
 void CollectComboboxes(views::View* view, std::vector<views::Combobox*>& out) {
   if (auto* combobox = views::AsViewClass<views::Combobox>(view)) {
@@ -934,17 +935,24 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelPermissionBrowserTest,
               ElementsAre(origin_b));
 
   // Navigating to a non-HTTP(S) page while the prompt is open drops the tab.
+  const url::Origin origin_c =
+      url::Origin::Create(embedded_test_server()->GetURL("c.test", "/"));
   ASSERT_NO_FATAL_FAILURE(OpenContextualPanel(*agent, TabId(tab1)));
-  ASSERT_NO_FATAL_FAILURE(
-      run_and_allow("setTaskPermissions", "'c1', " + tab1_and_origin,
-                    [&](const AgentTaskPermissionRequest&) {
-                      ASSERT_TRUE(content::NavigateToURL(
-                          tab1->GetContents(), GURL("chrome://version/")));
-                    }));
+  ASSERT_NO_FATAL_FAILURE(run_and_allow(
+      "setTaskPermissions",
+      base::StringPrintf("'c1', {allowedWriteTabs: [%d], "
+                         "allowedOrigins: ['%s']}",
+                         TabId(tab1), origin_c.Serialize().c_str()),
+      [&](const AgentTaskPermissionRequest& request) {
+        EXPECT_THAT(request.write_tabs, IsEmpty());
+        EXPECT_THAT(request.allowed_origins, ElementsAre(origin_c));
+        ASSERT_TRUE(content::NavigateToURL(tab1->GetContents(),
+                                           GURL("chrome://version/")));
+      }));
   EXPECT_THAT(ActiveTask(agent->id())->permissions.allowed_write_tabs,
               IsEmpty());
   EXPECT_THAT(ActiveTask(agent->id())->permissions.allowed_origins,
-              ElementsAre(origin_b));
+              ElementsAre(origin_c));
 
   // A prompted tab the user leaves unchecked stays excluded even if its side
   // panel opens before the prompt resolves.
@@ -961,6 +969,109 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelPermissionBrowserTest,
                     }));
   ASSERT_TRUE(ActiveTask(agent->id()).has_value());
   EXPECT_TRUE(ActiveTask(agent->id())->permissions.IsEmpty());
+}
+
+// Verifies that `setTaskPermissions()` re-checks live task permissions and tab
+// liveness when an async prompt resolves, so revoked or closed grants are not
+// restored and a stopped task fails.
+IN_PROC_BROWSER_TEST_F(AgentSidePanelPermissionBrowserTest,
+                       SetTaskPermissionsRechecksExistingGrantsOnResolve) {
+  const extensions::Extension* agent = LoadAgent();
+  ASSERT_TRUE(agent);
+  AgentService* service = AgentServiceFactory::GetForProfile(profile());
+  ASSERT_NE(nullptr, service);
+
+  const GURL url_a = embedded_test_server()->GetURL("a.test", "/title1.html");
+  const GURL url_b = embedded_test_server()->GetURL("b.test", "/title1.html");
+  const GURL url_c = embedded_test_server()->GetURL("c.test", "/title1.html");
+  const url::Origin origin_a = url::Origin::Create(url_a);
+  const url::Origin origin_b = url::Origin::Create(url_b);
+  const url::Origin origin_c = url::Origin::Create(url_c);
+
+  tabs::TabInterface* tab1 =
+      tabs::TabInterface::GetFromContents(GetActiveWebContents());
+  ASSERT_TRUE(content::NavigateToURL(tab1->GetContents(), url_a));
+  tabs::TabInterface* tab2 = OpenTab(url_b);
+  tabs::TabInterface* tab3 = OpenTab(url_c);
+  ASSERT_TRUE(tab2);
+  ASSERT_TRUE(tab3);
+  const tabs::TabHandle tab2_handle = tab2->GetHandle();
+  const tabs::TabHandle tab3_handle = tab3->GetHandle();
+
+  service->SetAutoApprovePermissions(true);
+  EXPECT_EQ("ok", StartTask(agent->id(),
+                            base::StringPrintf(
+                                "{allowedWriteTabs: [%d, %d], allowedReadTabs: "
+                                "[%d], allowedOrigins: ['%s', '%s']}",
+                                TabId(tab1), TabId(tab3), TabId(tab2),
+                                origin_a.Serialize().c_str(),
+                                origin_b.Serialize().c_str())));
+  service->SetAutoApprovePermissions(false);
+
+  base::test::TestFuture<AgentTaskPermissionRequest,
+                         AgentTaskPermissionCallback>
+      prompt_future;
+  auto override_prompt = SetPermissionPromptCallbackForTesting(
+      prompt_future.GetRepeatingCallback());
+
+  auto run_and_allow = [&](const std::string& perms_js, auto&& while_open,
+                           const std::string& expected) {
+    ExtensionTestMessageListener listener;
+    ASSERT_TRUE(ExecuteScriptInBackgroundPageNoWait(
+        agent->id(),
+        base::StringPrintf("chrome.agent.setTaskPermissions('c1', %s).then("
+                           "() => chrome.test.sendMessage('ok'), "
+                           "e => chrome.test.sendMessage(e.message));",
+                           perms_js.c_str())));
+    auto [request, callback] = prompt_future.Take();
+    while_open(request);
+    AgentTaskPermissionResult result;
+    result.decision = AgentTaskPermissionDecision::kAllowed;
+    std::move(callback).Run(std::move(result));
+    ASSERT_TRUE(listener.WaitUntilSatisfied());
+    EXPECT_EQ(expected, listener.message());
+  };
+
+  // Revoke `tab1` and `origin_a` and close `tab3` while the prompt for
+  // `origin_c` is open.
+  ASSERT_NO_FATAL_FAILURE(run_and_allow(
+      base::StringPrintf(
+          "{allowedWriteTabs: [%d, %d], allowedReadTabs: [%d], "
+          "allowedOrigins: ['%s', '%s', '%s']}",
+          TabId(tab1), TabId(tab3), TabId(tab2), origin_a.Serialize().c_str(),
+          origin_b.Serialize().c_str(), origin_c.Serialize().c_str()),
+      [&](const AgentTaskPermissionRequest& request) {
+        EXPECT_THAT(request.write_tabs, IsEmpty());
+        EXPECT_THAT(request.read_tabs, IsEmpty());
+        EXPECT_THAT(request.allowed_origins, ElementsAre(origin_c));
+
+        Agent::Conversation::Permissions narrowed;
+        narrowed.allowed_write_tabs = {tab3_handle};
+        narrowed.allowed_read_tabs = {tab2_handle};
+        narrowed.allowed_origins = {origin_b};
+        ASSERT_TRUE(service->UpdateTaskPermissions(agent->id(), "c1",
+                                                   std::move(narrowed)));
+
+        std::exchange(tab3, nullptr)->Close();
+        ASSERT_EQ(nullptr, tab3_handle.Get());
+      },
+      "ok"));
+  EXPECT_THAT(ActiveTask(agent->id())->permissions.allowed_write_tabs,
+              IsEmpty());
+  EXPECT_THAT(ActiveTask(agent->id())->permissions.allowed_read_tabs,
+              ElementsAre(tab2_handle));
+  EXPECT_THAT(ActiveTask(agent->id())->permissions.allowed_origins,
+              UnorderedElementsAre(origin_b, origin_c));
+
+  // Stopping the task while the prompt is open rejects the update.
+  ASSERT_NO_FATAL_FAILURE(run_and_allow(
+      base::StringPrintf("{allowedOrigins: ['%s']}",
+                         origin_a.Serialize().c_str()),
+      [&](const AgentTaskPermissionRequest&) {
+        ASSERT_TRUE(service->StopTask(agent->id(), "c1"));
+      },
+      "Conversation has no active task: c1."));
+  EXPECT_EQ(std::nullopt, ActiveTask(agent->id()));
 }
 
 class AgentCreatedTabPermissionBrowserTest
@@ -1054,6 +1165,9 @@ IN_PROC_BROWSER_TEST_F(AgentCreatedTabPermissionBrowserTest,
   ASSERT_TRUE(content::WaitForLoadStop(contents));
   EXPECT_TRUE(
       contents->GetPrimaryMainFrame()->GetLastCommittedURL().IsAboutBlank());
+  // Clear first so `setTaskPermissions` exercises implicit authorization rather
+  // than the already-granted fast path.
+  EXPECT_EQ("ok", SetPermissions(agent->id(), "{}"));
   EXPECT_EQ("ok", SetPermissions(
                       agent->id(),
                       base::StringPrintf("{allowedWriteTabs: [%d]}", tab_id)));
@@ -1160,6 +1274,159 @@ IN_PROC_BROWSER_TEST_F(AgentCreatedTabPermissionBrowserTest,
   ASSERT_TRUE(nav_manager.WaitForNavigationFinished());
   EXPECT_EQ("ok", StartTask(agent->id(), write_tab));
   EXPECT_EQ(1, prompts);
+}
+
+// Verifies that `setTaskPermissions()` prompts only for newly added permissions
+// and read-to-write upgrades, while preserving removals, write-to-read
+// downgrades, and unchecked upgrade prompts.
+IN_PROC_BROWSER_TEST_F(AgentCreatedTabPermissionBrowserTest,
+                       SetTaskPermissionsPromptsOnlyForDelta) {
+  const extensions::Extension* agent = LoadAgent();
+  ASSERT_TRUE(agent);
+  AgentService* service = AgentServiceFactory::GetForProfile(profile());
+  ASSERT_NE(nullptr, service);
+
+  const GURL url_a = embedded_test_server()->GetURL("a.test", "/title1.html");
+  const GURL url_b = embedded_test_server()->GetURL("b.test", "/title1.html");
+  const GURL url_c = embedded_test_server()->GetURL("c.test", "/title1.html");
+  const url::Origin origin_a = url::Origin::Create(url_a);
+  const url::Origin origin_b = url::Origin::Create(url_b);
+
+  tabs::TabInterface* tab1 =
+      tabs::TabInterface::GetFromContents(GetActiveWebContents());
+  ASSERT_TRUE(content::NavigateToURL(tab1->GetContents(), url_a));
+  tabs::TabInterface* tab2 = OpenTab(url_b);
+  tabs::TabInterface* tab3 = OpenTab(url_c);
+  ASSERT_TRUE(tab2);
+  ASSERT_TRUE(tab3);
+
+  service->SetAutoApprovePermissions(true);
+  EXPECT_EQ("ok", StartTask(agent->id(),
+                            base::StringPrintf(
+                                "{allowedWriteTabs: [%d], allowedReadTabs: "
+                                "[%d], allowedOrigins: ['%s']}",
+                                TabId(tab1), TabId(tab2),
+                                origin_a.Serialize().c_str())));
+  service->SetAutoApprovePermissions(false);
+
+  {
+    int prompts = 0;
+    auto deny = DenyPrompts(&prompts);
+
+    // Re-requesting the exact same permissions skips the prompt.
+    EXPECT_EQ("ok",
+              SetPermissions(
+                  agent->id(),
+                  base::StringPrintf(
+                      "{allowedWriteTabs: [%d], allowedReadTabs: [%d], "
+                      "allowedOrigins: ['%s']}",
+                      TabId(tab1), TabId(tab2), origin_a.Serialize().c_str())));
+
+    // Adding an agent-created `about:blank` tab does not re-prompt for the
+    // inactive granted tabs or the already-granted origin.
+    tabs::TabInterface* blank =
+        CreateTabViaApi(*agent, R"({"url": "about:blank", "active": false})");
+    ASSERT_TRUE(blank);
+    EXPECT_EQ("ok", SetPermissions(
+                        agent->id(),
+                        base::StringPrintf(
+                            "{allowedWriteTabs: [%d, %d], allowedReadTabs: "
+                            "[%d], allowedOrigins: ['%s']}",
+                            TabId(tab1), TabId(blank), TabId(tab2),
+                            origin_a.Serialize().c_str())));
+    EXPECT_THAT(ActiveTask(agent->id())->permissions.allowed_write_tabs,
+                UnorderedElementsAre(tab1->GetHandle(), blank->GetHandle()));
+
+    // Downgrading write to read and dropping `blank` also skip the prompt.
+    EXPECT_EQ("ok",
+              SetPermissions(agent->id(),
+                             base::StringPrintf("{allowedReadTabs: [%d, %d], "
+                                                "allowedOrigins: ['%s']}",
+                                                TabId(tab1), TabId(tab2),
+                                                origin_a.Serialize().c_str())));
+    EXPECT_THAT(ActiveTask(agent->id())->permissions.allowed_write_tabs,
+                IsEmpty());
+    EXPECT_THAT(ActiveTask(agent->id())->permissions.allowed_read_tabs,
+                UnorderedElementsAre(tab1->GetHandle(), tab2->GetHandle()));
+    EXPECT_EQ(0, prompts);
+  }
+
+  // Upgrading `tab1` from read to write and adding `tab3` and `origin_b`
+  // prompts only for the delta, then merges kept grants back on approval.
+  {
+    int prompts = 0;
+    std::optional<AgentTaskPermissionRequest> captured;
+    auto allow = SetPermissionPromptCallbackForTesting(
+        base::BindLambdaForTesting([&](AgentTaskPermissionRequest request,
+                                       AgentTaskPermissionCallback callback) {
+          ++prompts;
+          captured = std::move(request);
+          AgentTaskPermissionResult result;
+          result.decision = AgentTaskPermissionDecision::kAllowed;
+          result.allowed_write_tabs.insert(tab1->GetHandle());
+          result.allowed_read_tabs.insert(tab3->GetHandle());
+          std::move(callback).Run(std::move(result));
+        }));
+    EXPECT_EQ(
+        "ok",
+        SetPermissions(
+            agent->id(),
+            base::StringPrintf(
+                "{allowedWriteTabs: [%d], allowedReadTabs: [%d, %d], "
+                "allowedOrigins: ['%s', '%s']}",
+                TabId(tab1), TabId(tab2), TabId(tab3),
+                origin_a.Serialize().c_str(), origin_b.Serialize().c_str())));
+    EXPECT_EQ(1, prompts);
+    ASSERT_TRUE(captured.has_value());
+    ASSERT_EQ(1u, captured->write_tabs.size());
+    EXPECT_EQ(tab1->GetHandle(), captured->write_tabs[0].handle);
+    ASSERT_EQ(1u, captured->read_tabs.size());
+    EXPECT_EQ(tab3->GetHandle(), captured->read_tabs[0].handle);
+    EXPECT_THAT(captured->allowed_origins, ElementsAre(origin_b));
+  }
+  EXPECT_THAT(ActiveTask(agent->id())->permissions.allowed_write_tabs,
+              ElementsAre(tab1->GetHandle()));
+  EXPECT_THAT(ActiveTask(agent->id())->permissions.allowed_read_tabs,
+              UnorderedElementsAre(tab2->GetHandle(), tab3->GetHandle()));
+  EXPECT_THAT(ActiveTask(agent->id())->permissions.allowed_origins,
+              UnorderedElementsAre(origin_a, origin_b));
+
+  // Unchecking a prompted read-to-write upgrade excludes `tab2` even if it was
+  // also listed in `allowedReadTabs`, and omitted items (`tab3`, `origin_a`)
+  // are removed.
+  {
+    int prompts = 0;
+    std::optional<AgentTaskPermissionRequest> captured;
+    auto allow_unchecked = SetPermissionPromptCallbackForTesting(
+        base::BindLambdaForTesting([&](AgentTaskPermissionRequest request,
+                                       AgentTaskPermissionCallback callback) {
+          ++prompts;
+          captured = std::move(request);
+          AgentTaskPermissionResult result;
+          result.decision = AgentTaskPermissionDecision::kAllowed;
+          std::move(callback).Run(std::move(result));
+        }));
+    EXPECT_EQ("ok",
+              SetPermissions(
+                  agent->id(),
+                  base::StringPrintf(
+                      "{allowedWriteTabs: [%d, %d], allowedReadTabs: [%d], "
+                      "allowedOrigins: ['%s']}",
+                      TabId(tab1), TabId(tab2), TabId(tab2),
+                      origin_b.Serialize().c_str())));
+    EXPECT_EQ(1, prompts);
+    ASSERT_TRUE(captured.has_value());
+    ASSERT_EQ(1u, captured->write_tabs.size());
+    EXPECT_EQ(tab2->GetHandle(), captured->write_tabs[0].handle);
+    EXPECT_THAT(captured->read_tabs, IsEmpty());
+    EXPECT_THAT(captured->allowed_origins, IsEmpty());
+  }
+  EXPECT_THAT(ActiveTask(agent->id())->permissions.allowed_write_tabs,
+              ElementsAre(tab1->GetHandle()));
+  EXPECT_THAT(ActiveTask(agent->id())->permissions.allowed_read_tabs,
+              IsEmpty());
+  EXPECT_THAT(ActiveTask(agent->id())->permissions.allowed_origins,
+              ElementsAre(origin_b));
 }
 
 }  // namespace
