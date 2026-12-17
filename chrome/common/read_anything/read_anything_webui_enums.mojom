@@ -105,3 +105,14 @@ enum LineFocus {
   [MinVersion=3] kLargeCursorWindow = 11,
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/accessibility/enums.xml:ReadAnythingLineFocus)
+
+// Represents the installation status or failure reason of a voice.
+enum VoiceInstallationState {
+  kNotInstalled = 0,
+  kInstalling = 1,
+  kInstalled = 2,
+  kOther = 3,
+  kWrongId = 4,
+  kNeedReboot = 5,
+  kAllocation = 6,
+};

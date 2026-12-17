@@ -1882,15 +1882,10 @@ void ReadAnythingAppController::SendGetVoicePackInfoRequest(
 
 void ReadAnythingAppController::OnGetVoicePackInfo(
     read_anything::mojom::VoicePackInfoPtr voice_pack_info) {
-  std::string status =
-      voice_pack_info->pack_state->is_installation_state()
-          ? base::ToString(
-                voice_pack_info->pack_state->get_installation_state())
-          : base::ToString(voice_pack_info->pack_state->get_error_code());
-
-  ExecuteJavaScript("chrome.readingMode.updateVoicePackStatus(" +
-                    base::GetQuotedJSONString(voice_pack_info->language) +
-                    ", " + base::GetQuotedJSONString(status) + ");");
+  ExecuteJavaScript(
+      "chrome.readingMode.updateVoiceStatus(" +
+      base::GetQuotedJSONString(voice_pack_info->language) + ", " +
+      base::ToString(std::to_underlying(voice_pack_info->pack_state)) + ");");
 }
 
 void ReadAnythingAppController::SendInstallVoicePackRequest(

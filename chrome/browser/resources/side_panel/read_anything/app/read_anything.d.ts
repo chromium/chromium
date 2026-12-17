@@ -459,8 +459,9 @@ declare namespace chrome {
     function onNodeWillBeDeleted(nodeId: number): void;
 
     // Called with the response of sendGetVoicePackInfoRequest() or
-    // sendInstallVoicePackRequest()
-    function updateVoicePackStatus(lang: string, status: string): void;
+    // sendInstallVoicePackRequest(). status is a VoiceInstallationState enum
+    // value.
+    function updateVoiceStatus(lang: string, status: number): void;
 
     // Ping that the theme choices of the user have been retrieved from
     // preferences and can be used to set up the page.

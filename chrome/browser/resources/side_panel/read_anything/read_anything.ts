@@ -88,7 +88,7 @@ export type {TtsClient, TtsUtterance} from './read_aloud/tts_client.js';
 export {getFilteredVoiceList} from './read_aloud/tts_voice_filtering.js';
 export type {VoiceLanguageListener} from './read_aloud/voice_language_controller.js';
 export {VoiceLanguageController} from './read_aloud/voice_language_controller.js';
-export {AVAILABLE_GOOGLE_TTS_LOCALES, convertLangOrLocaleForVoicePackManager, convertLangOrLocaleToExactVoicePackLocale, convertLangToAnAvailableLangIfPresent, createInitialListOfEnabledLanguages, EXTENSION_RESPONSE_TIMEOUT_MS, getNotification, getNotificationFor, getVoicePackConvertedLangIfExists, isLanguageLocallyAvailable, mojoVoicePackStatusToVoicePackStatusEnum, NotificationType, PACK_MANAGER_SUPPORTED_LANGS_AND_LOCALES, VoiceClientSideStatusCode, VoicePackServerStatusErrorCode, VoicePackServerStatusSuccessCode} from './read_aloud/voice_language_conversions.js';
+export {AVAILABLE_GOOGLE_TTS_LOCALES, convertLangOrLocaleForVoicePackManager, convertLangOrLocaleToExactVoicePackLocale, convertLangToAnAvailableLangIfPresent, createInitialListOfEnabledLanguages, EXTENSION_RESPONSE_TIMEOUT_MS, getNotification, getNotificationFor, getVoicePackConvertedLangIfExists, isLanguageLocallyAvailable, isVoicePackStatusError, NotificationType, PACK_MANAGER_SUPPORTED_LANGS_AND_LOCALES, VoiceClientSideStatusCode} from './read_aloud/voice_language_conversions.js';
 export {VoiceLanguageModel} from './read_aloud/voice_language_model.js';
 export type {BuildVoiceDropdownGroupsParams, BuildVoiceDropdownGroupsResult, VoiceDropdownGroup, VoiceDropdownItem} from './read_aloud/voice_menu_display.js';
 export {computeDownloadingMessages, computeErrorMessages, computeVoiceDropdown, getVoiceDisplayName, getVoiceTitle, getVoiceTitleAndNatureNaming, isVoicePreviewSpinning, stringToHtmlTestId, voiceQualityRankComparator} from './read_aloud/voice_menu_display.js';
@@ -101,7 +101,7 @@ export type {VoiceSelectionMenuElement} from './read_aloud/voice_selection_menu.
 export {WebSpeechTtsClient} from './read_aloud/webspeech_tts_client.js';
 export type {WordBoundaryState} from './read_aloud/word_boundaries.js';
 export {WordBoundaries} from './read_aloud/word_boundaries.js';
-export {Colors, HighlightGranularity, LetterSpacing, LineFocus, LineSpacing, ReadAnythingWebUiOwner} from './read_anything_webui_enums.mojom-webui.js';
+export {Colors, HighlightGranularity, LetterSpacing, LineFocus, LineSpacing, ReadAnythingWebUiOwner, VoiceInstallationState} from './read_anything_webui_enums.mojom-webui.js';
 export {isBlockTrackingEnabled, LOG_EMPTY_DELAY_MS, playFromSelectionTimeout, spinnerDebounceTimeout} from './shared/common.js';
 export {getFirstTextNodeAtOrAfter, getLastTextNodeBefore, getNearestTextBoundaryPoint, getRectsForSegments, getTextNodeOffsets} from './shared/dom_queries.js';
 export {getNewIndex, hasNoModifiers, isActivationKey, isArrow, isBackwardArrow, isForwardArrow, isHorizontalArrow, isLineFocusShortcut, isPlayPauseShortcut, isVerticalArrow} from './shared/keyboard_util.js';

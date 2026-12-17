@@ -17,25 +17,6 @@ import "ui/accessibility/mojom/ax_event.mojom";
 import "ui/accessibility/mojom/ax_tree_id.mojom";
 import "ui/accessibility/mojom/ax_tree_update.mojom";
 
-[Extensible]
-enum InstallationState {
-  [Default] kUnknown = 0,
-  kNotInstalled = 1,
-  kInstalling = 2,
-  kInstalled = 3
-};
-
-[Extensible]
-enum ErrorCode {
-  [Default] kNone = 0,
-  kOther = 1,
-  kWrongId = 2,
-  kNeedReboot = 3,
-  kAllocation = 4,
-  kUnsupportedPlatform = 5,
-  [MinVersion=2] kNotReached = 6,
-};
-
 // Represents the content returned by the distiller. Doesn't include a state for
 // pending distillation. During distillation, the ReadAnythingController will
 // keep the distillation_state_ in the previous state, and
@@ -71,13 +52,8 @@ enum ReadabilityDistillationReason {
   kRedistill = 1,  // Triggered by a page event, e.g. load complete.
 };
 
-union VoicePackInstallationState {
-  InstallationState installation_state;
-  ErrorCode error_code;
-};
-
 struct VoicePackInfo {
-  VoicePackInstallationState pack_state;
+  VoiceInstallationState pack_state;
   string language;
 };
 

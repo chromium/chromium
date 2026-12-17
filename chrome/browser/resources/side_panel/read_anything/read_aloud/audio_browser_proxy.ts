@@ -5,7 +5,7 @@
 import type {ChromeEvent} from '/tools/typescript/definitions/chrome_event.js';
 
 import {EventForwarder} from '../content/read_anything_types.js';
-import type {HighlightGranularity} from '../read_anything_webui_enums.mojom-webui.js';
+import type {HighlightGranularity, VoiceInstallationState} from '../read_anything_webui_enums.mojom-webui.js';
 
 // Browser proxy for C++ ReadAnythingAppController (chrome.readingMode) state,
 // preferences, and actions related to audio and speech synthesis (such as
@@ -25,7 +25,8 @@ export interface AudioBrowserProxy {
   onTtsEngineInstalled: ChromeEvent<() => void>;
   readingModeWillClose: ChromeEvent<() => void>;
   setPlayOnOpen: ChromeEvent<(playOnOpen: boolean) => void>;
-  updateVoicePackStatus: ChromeEvent<(lang: string, status: string) => void>;
+  updateVoiceStatus:
+      ChromeEvent<(lang: string, status: VoiceInstallationState) => void>;
 
   //////////////////////////////////////////////////////////////////////////////
   // Outgoing calls (TypeScript -> C++):
@@ -71,8 +72,8 @@ export class AudioBrowserProxyImpl implements AudioBrowserProxy {
   onTtsEngineInstalled = new EventForwarder<() => void>();
   readingModeWillClose = new EventForwarder<() => void>();
   setPlayOnOpen = new EventForwarder<(playOnOpen: boolean) => void>();
-  updateVoicePackStatus =
-      new EventForwarder<(lang: string, status: string) => void>();
+  updateVoiceStatus = new EventForwarder<
+      (lang: string, status: VoiceInstallationState) => void>();
 
   constructor() {
     chrome.readingMode.languageChanged = () => {
@@ -104,10 +105,9 @@ export class AudioBrowserProxyImpl implements AudioBrowserProxy {
       this.setPlayOnOpen.forward(playOnOpen);
     };
 
-    chrome.readingMode.updateVoicePackStatus =
-        (lang: string, status: string) => {
-          this.updateVoicePackStatus.forward(lang, status);
-        };
+    chrome.readingMode.updateVoiceStatus = (lang: string, status: number) => {
+      this.updateVoiceStatus.forward(lang, status);
+    };
   }
 
   getSpeechRate(): number {

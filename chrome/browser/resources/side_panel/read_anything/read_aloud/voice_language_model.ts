@@ -2,7 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {VoiceClientSideStatusCode, VoicePackStatus} from './voice_language_conversions.js';
+import type {VoiceInstallationState} from '../read_anything_webui_enums.mojom-webui.js';
+
+import type {VoiceClientSideStatusCode} from './voice_language_conversions.js';
 
 // Holds state around languages and associated voices used by read aloud.
 export class VoiceLanguageModel {
@@ -11,7 +13,8 @@ export class VoiceLanguageModel {
       new Map();
 
   // Cache of responses from the tts engine.
-  private cachedServerInstallState_: Map<string, VoicePackStatus> = new Map();
+  private cachedServerInstallState_: Map<string, VoiceInstallationState> =
+      new Map();
 
   // All possible available voices for the current speech engine.
   private availableVoices_: SpeechSynthesisVoice[] = [];
@@ -117,12 +120,12 @@ export class VoiceLanguageModel {
   }
   // </if>
 
-  getServerStatus(lang: string): VoicePackStatus|null {
+  getServerStatus(lang: string): VoiceInstallationState|null {
     const status = this.cachedServerInstallState_.get(lang);
     return (status === undefined) ? null : status;
   }
 
-  setServerStatus(lang: string, status: VoicePackStatus) {
+  setServerStatus(lang: string, status: VoiceInstallationState) {
     this.cachedServerInstallState_.set(lang, status);
   }
 

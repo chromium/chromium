@@ -4,7 +4,7 @@
 
 import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 
-import {AVAILABLE_GOOGLE_TTS_LOCALES, EXTENSION_RESPONSE_TIMEOUT_MS, mojoVoicePackStatusToVoicePackStatusEnum, NotificationType, PACK_MANAGER_SUPPORTED_LANGS_AND_LOCALES, VoiceClientSideStatusCode, VoicePackServerStatusErrorCode, VoicePackServerStatusSuccessCode} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {AVAILABLE_GOOGLE_TTS_LOCALES, EXTENSION_RESPONSE_TIMEOUT_MS, NotificationType, PACK_MANAGER_SUPPORTED_LANGS_AND_LOCALES, VoiceClientSideStatusCode, VoiceInstallationState} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import type {VoiceLanguageController, VoiceLanguageListener, VoiceNotificationManager} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertArrayEquals, assertEquals, assertFalse, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {MockTimer} from 'chrome-untrusted://webui-test/mock_timer.js';
@@ -139,8 +139,8 @@ suite('VoiceLanguageController', () => {
   });
 
   test('setServerStatus uses voice pack lang', () => {
-    const status1 = mojoVoicePackStatusToVoicePackStatusEnum('kInstalled');
-    const status2 = mojoVoicePackStatusToVoicePackStatusEnum('kOther');
+    const status1 = VoiceInstallationState.kInstalled;
+    const status2 = VoiceInstallationState.kOther;
 
     voiceLanguageController.setServerStatus('de-de', status1);
     voiceLanguageController.setServerStatus('yue-hk', status2);
@@ -321,9 +321,12 @@ suite('VoiceLanguageController', () => {
     voiceLanguageController.restoreFromPrefs();
     assertArrayEquals([lang1], audioBrowserProxy.requestInfoLangs);
 
-    voiceLanguageController.updateLanguageStatus(lang1, 'kNotInstalled');
-    voiceLanguageController.updateLanguageStatus(lang2, 'kNotInstalled');
-    voiceLanguageController.updateLanguageStatus(lang3, 'kNotInstalled');
+    voiceLanguageController.updateLanguageStatus(
+        lang1, VoiceInstallationState.kNotInstalled);
+    voiceLanguageController.updateLanguageStatus(
+        lang2, VoiceInstallationState.kNotInstalled);
+    voiceLanguageController.updateLanguageStatus(
+        lang3, VoiceInstallationState.kNotInstalled);
     assertEquals(
         VoiceClientSideStatusCode.SENT_INSTALL_REQUEST,
         voiceLanguageController.getLocalStatus(lang1));
@@ -388,7 +391,8 @@ suite('VoiceLanguageController', () => {
           'installs lang without sending status request first',
       () => {
         const lang = 'en-us';
-        voiceLanguageController.updateLanguageStatus(lang, 'kOther');
+        voiceLanguageController.updateLanguageStatus(
+            lang, VoiceInstallationState.kOther);
 
         voiceLanguageController.onLanguageToggle(lang);
 
@@ -410,7 +414,8 @@ suite('VoiceLanguageController', () => {
       'onLanguageToggle when language status is uninstalled, does not install',
       () => {
         const lang = 'en-us';
-        voiceLanguageController.updateLanguageStatus(lang, 'kNotInstalled');
+        voiceLanguageController.updateLanguageStatus(
+            lang, VoiceInstallationState.kNotInstalled);
 
         voiceLanguageController.onLanguageToggle(lang);
 
@@ -520,7 +525,8 @@ suite('VoiceLanguageController', () => {
 
         // onVoicesChanged should request an install for the page language.
         assertArrayEquals([lang], audioBrowserProxy.requestInfoLangs);
-        voiceLanguageController.updateLanguageStatus(lang, 'kNotInstalled');
+        voiceLanguageController.updateLanguageStatus(
+            lang, VoiceInstallationState.kNotInstalled);
         assertEquals(
             VoiceClientSideStatusCode.SENT_INSTALL_REQUEST,
             voiceLanguageController.getLocalStatus(lang));
@@ -561,7 +567,8 @@ suite('VoiceLanguageController', () => {
 
         // Once the status comes back as not installed, then actually request
         // the install.
-        voiceLanguageController.updateLanguageStatus(lang, 'kNotInstalled');
+        voiceLanguageController.updateLanguageStatus(
+            lang, VoiceInstallationState.kNotInstalled);
         assertEquals(
             VoiceClientSideStatusCode.SENT_INSTALL_REQUEST,
             voiceLanguageController.getLocalStatus(lang));
@@ -571,7 +578,8 @@ suite('VoiceLanguageController', () => {
         // should be available, and the installed status should come back. At
         // that point, the page language should be enabled.
         speech.setVoices([voice]);
-        voiceLanguageController.updateLanguageStatus(lang, 'kInstalled');
+        voiceLanguageController.updateLanguageStatus(
+            lang, VoiceInstallationState.kInstalled);
         assertTrue(voiceLanguageController.getEnabledLangs().includes('de-de'));
       });
 
@@ -594,11 +602,11 @@ suite('VoiceLanguageController', () => {
     const lang2 = 'id';
     const lang3 = 'da';
     voiceLanguageController.setServerStatus(
-        lang1, mojoVoicePackStatusToVoicePackStatusEnum('kInstalled'));
+        lang1, VoiceInstallationState.kInstalled);
     voiceLanguageController.setServerStatus(
-        lang2, mojoVoicePackStatusToVoicePackStatusEnum('kAllocation'));
+        lang2, VoiceInstallationState.kAllocation);
     voiceLanguageController.setServerStatus(
-        lang3, mojoVoicePackStatusToVoicePackStatusEnum('kNotInstalled'));
+        lang3, VoiceInstallationState.kNotInstalled);
 
     voiceLanguageController.onVoicesChanged();
 
@@ -610,7 +618,7 @@ suite('VoiceLanguageController', () => {
   test('onVoicesChanged waits for engine timeout', () => {
     const lang = 'fi';
     voiceLanguageController.setServerStatus(
-        lang, mojoVoicePackStatusToVoicePackStatusEnum('kInstalled'));
+        lang, VoiceInstallationState.kInstalled);
     const mockTimer = new MockTimer();
     mockTimer.install();
 
@@ -722,7 +730,8 @@ suite('VoiceLanguageController', () => {
 
     // The engine reports the language as installed, so the stored voice is
     // restored.
-    voiceLanguageController.updateLanguageStatus(lang, 'kInstalled');
+    voiceLanguageController.updateLanguageStatus(
+        lang, VoiceInstallationState.kInstalled);
 
     assertEquals(storedVoice, voiceLanguageController.getCurrentVoice());
   });
@@ -743,7 +752,8 @@ suite('VoiceLanguageController', () => {
     voiceLanguageController.onLanguageSelected('es-es');
     assertEquals(spanishVoice, voiceLanguageController.getCurrentVoice());
 
-    voiceLanguageController.updateLanguageStatus('en-us', 'kInstalled');
+    voiceLanguageController.updateLanguageStatus(
+        'en-us', VoiceInstallationState.kInstalled);
 
     assertEquals(spanishVoice, voiceLanguageController.getCurrentVoice());
   });
@@ -751,7 +761,7 @@ suite('VoiceLanguageController', () => {
   test('stopWaitingForSpeechExtension stops waiting for engine timeout', () => {
     const lang = 'fi';
     voiceLanguageController.setServerStatus(
-        lang, mojoVoicePackStatusToVoicePackStatusEnum('kInstalled'));
+        lang, VoiceInstallationState.kInstalled);
     const mockTimer = new MockTimer();
     mockTimer.install();
 
@@ -771,9 +781,9 @@ suite('VoiceLanguageController', () => {
         const lang1 = 'fi';
         const lang2 = 'de';
         voiceLanguageController.setServerStatus(
-            lang1, mojoVoicePackStatusToVoicePackStatusEnum('kInstalled'));
+            lang1, VoiceInstallationState.kInstalled);
         voiceLanguageController.setServerStatus(
-            lang2, mojoVoicePackStatusToVoicePackStatusEnum('kInstalled'));
+            lang2, VoiceInstallationState.kInstalled);
         const mockTimer = new MockTimer();
         mockTimer.install();
 
@@ -786,7 +796,8 @@ suite('VoiceLanguageController', () => {
 
         // Resolving only the first language request should not cancel the
         // timeout for the remaining pending language request.
-        voiceLanguageController.updateLanguageStatus(lang1, 'kInstalled');
+        voiceLanguageController.updateLanguageStatus(
+            lang1, VoiceInstallationState.kInstalled);
         assertFalse(
             voiceLanguageController.getPendingLanguageRequests().has(lang1));
         assertTrue(
@@ -805,9 +816,9 @@ suite('VoiceLanguageController', () => {
     const lang1 = 'fi';
     const lang2 = 'de';
     voiceLanguageController.setServerStatus(
-        lang1, mojoVoicePackStatusToVoicePackStatusEnum('kInstalled'));
+        lang1, VoiceInstallationState.kInstalled);
     voiceLanguageController.setServerStatus(
-        lang2, mojoVoicePackStatusToVoicePackStatusEnum('kInstalled'));
+        lang2, VoiceInstallationState.kInstalled);
     const mockTimer = new MockTimer();
     mockTimer.install();
 
@@ -815,8 +826,10 @@ suite('VoiceLanguageController', () => {
     assertArrayEquals([lang1, lang2], audioBrowserProxy.requestInfoLangs);
 
     // Resolving all pending language requests should cancel the timeout.
-    voiceLanguageController.updateLanguageStatus(lang1, 'kInstalled');
-    voiceLanguageController.updateLanguageStatus(lang2, 'kInstalled');
+    voiceLanguageController.updateLanguageStatus(
+        lang1, VoiceInstallationState.kInstalled);
+    voiceLanguageController.updateLanguageStatus(
+        lang2, VoiceInstallationState.kInstalled);
     assertEquals(0, voiceLanguageController.getPendingLanguageRequests().size);
     notificationType = null;
     mockTimer.tick(EXTENSION_RESPONSE_TIMEOUT_MS);
@@ -829,9 +842,9 @@ suite('VoiceLanguageController', () => {
     const lang1 = 'es-es';
     const lang2 = 'en-gb';
     voiceLanguageController.setServerStatus(
-        lang1, mojoVoicePackStatusToVoicePackStatusEnum('kNotInstalled'));
+        lang1, VoiceInstallationState.kNotInstalled);
     voiceLanguageController.setServerStatus(
-        lang2, mojoVoicePackStatusToVoicePackStatusEnum('kNotInstalled'));
+        lang2, VoiceInstallationState.kNotInstalled);
 
     const mockTimer = new MockTimer();
     mockTimer.install();
@@ -911,7 +924,8 @@ suite('VoiceLanguageController', () => {
     voiceLanguageController.onPageLanguageChanged();
     assertArrayEquals([lang], audioBrowserProxy.requestInfoLangs);
 
-    voiceLanguageController.updateLanguageStatus(lang, 'kNotInstalled');
+    voiceLanguageController.updateLanguageStatus(
+        lang, VoiceInstallationState.kNotInstalled);
     assertEquals(
         VoiceClientSideStatusCode.SENT_INSTALL_REQUEST,
         voiceLanguageController.getLocalStatus(lang));
@@ -922,13 +936,14 @@ suite('VoiceLanguageController', () => {
     const lang = 'es-ES';
     audioBrowserProxy.baseLanguageForSpeech = lang;
     voiceLanguageController.setServerStatus(
-        lang, mojoVoicePackStatusToVoicePackStatusEnum('kNotInstalled'));
+        lang, VoiceInstallationState.kNotInstalled);
 
 
     voiceLanguageController.onPageLanguageChanged();
     assertArrayEquals([lang.toLowerCase()], audioBrowserProxy.requestInfoLangs);
 
-    voiceLanguageController.updateLanguageStatus(lang, 'kNotInstalled');
+    voiceLanguageController.updateLanguageStatus(
+        lang, VoiceInstallationState.kNotInstalled);
     assertEquals(
         VoiceClientSideStatusCode.SENT_INSTALL_REQUEST,
         voiceLanguageController.getLocalStatus(lang));
@@ -939,7 +954,7 @@ suite('VoiceLanguageController', () => {
     const lang = 'es-ES';
     audioBrowserProxy.baseLanguageForSpeech = lang;
     voiceLanguageController.setServerStatus(
-        lang, mojoVoicePackStatusToVoicePackStatusEnum('kOther'));
+        lang, VoiceInstallationState.kOther);
 
     voiceLanguageController.onPageLanguageChanged();
 
@@ -952,7 +967,7 @@ suite('VoiceLanguageController', () => {
     const lang = 'es-ES';
     audioBrowserProxy.baseLanguageForSpeech = lang;
     voiceLanguageController.setServerStatus(
-        lang, mojoVoicePackStatusToVoicePackStatusEnum('kInstalling'));
+        lang, VoiceInstallationState.kInstalling);
 
     voiceLanguageController.onPageLanguageChanged();
 
@@ -965,7 +980,7 @@ suite('VoiceLanguageController', () => {
     const lang = 'es-ES';
     audioBrowserProxy.baseLanguageForSpeech = lang;
     voiceLanguageController.setServerStatus(
-        lang, mojoVoicePackStatusToVoicePackStatusEnum('kInstalled'));
+        lang, VoiceInstallationState.kInstalled);
 
     voiceLanguageController.onPageLanguageChanged();
 
@@ -1040,11 +1055,11 @@ suite('VoiceLanguageController', () => {
       audioBrowserProxy.storedVoice = '';
       speech.setVoices(voices);
       voiceLanguageController.setServerStatus(
-          lang1, mojoVoicePackStatusToVoicePackStatusEnum('kOther'));
+          lang1, VoiceInstallationState.kOther);
       voiceLanguageController.setServerStatus(
-          lang2, mojoVoicePackStatusToVoicePackStatusEnum('kOther'));
+          lang2, VoiceInstallationState.kOther);
       voiceLanguageController.setServerStatus(
-          lang3, mojoVoicePackStatusToVoicePackStatusEnum('kOther'));
+          lang3, VoiceInstallationState.kOther);
     });
 
     suite('and no voices at all for this language', () => {
@@ -1140,9 +1155,9 @@ suite('VoiceLanguageController', () => {
           {lang: 'en-GB', name: 'British', default: true});
       setVoices(speech, [voice]);
       voiceLanguageController.setServerStatus(
-          'en-gb', mojoVoicePackStatusToVoicePackStatusEnum('kInstalled'));
+          'en-gb', VoiceInstallationState.kInstalled);
       voiceLanguageController.setServerStatus(
-          'en-us', mojoVoicePackStatusToVoicePackStatusEnum('kInstalled'));
+          'en-us', VoiceInstallationState.kInstalled);
 
       voiceLanguageController.onPageLanguageChanged();
 
@@ -1190,20 +1205,15 @@ suite('VoiceLanguageController', () => {
     });
 
     test('with no lang does nothing', () => {
-      voiceLanguageController.updateLanguageStatus('', 'kInstalled');
+      voiceLanguageController.updateLanguageStatus(
+          '', VoiceInstallationState.kInstalled);
       assertEquals(null, notificationType);
       assertArrayEquals([], audioBrowserProxy.installedLangs);
     });
 
-    test('with no lang and not reached status notifies of no engine', () => {
-      voiceLanguageController.updateLanguageStatus('', 'kNotReached');
-      assertEquals(
-          NotificationType.GOOGLE_VOICES_UNAVAILABLE, notificationType);
-      assertArrayEquals([], audioBrowserProxy.installedLangs);
-    });
-
     test('with lang not marked for download does not install', () => {
-      voiceLanguageController.updateLanguageStatus(lang, 'kNotInstalled');
+      voiceLanguageController.updateLanguageStatus(
+          lang, VoiceInstallationState.kNotInstalled);
 
       assertEquals(
           VoiceClientSideStatusCode.NOT_INSTALLED,
@@ -1215,23 +1225,23 @@ suite('VoiceLanguageController', () => {
       audioBrowserProxy.baseLanguageForSpeech = lang;
       voiceLanguageController.onPageLanguageChanged();
 
-      voiceLanguageController.updateLanguageStatus(lang, 'kNotInstalled');
+      voiceLanguageController.updateLanguageStatus(
+          lang, VoiceInstallationState.kNotInstalled);
 
       assertEquals(
           VoiceClientSideStatusCode.SENT_INSTALL_REQUEST,
           voiceLanguageController.getLocalStatus(lang));
-      const serverStatus = voiceLanguageController.getServerStatus(lang);
-      assertTrue(!!serverStatus);
       assertEquals(
-          VoicePackServerStatusSuccessCode.NOT_INSTALLED, serverStatus.code);
-      assertEquals('Successful response', serverStatus.id);
+          VoiceInstallationState.kNotInstalled,
+          voiceLanguageController.getServerStatus(lang));
       assertArrayEquals([lang], audioBrowserProxy.installedLangs);
     });
 
     test('with no other voices for language, disables language', () => {
       setVoices(speech, []);
 
-      voiceLanguageController.updateLanguageStatus(lang, 'kOther');
+      voiceLanguageController.updateLanguageStatus(
+          lang, VoiceInstallationState.kOther);
 
       assertFalse(voiceLanguageController.isLangEnabled(lang));
       assertFalse(audioBrowserProxy.getLanguagesEnabledInPref().includes(lang));
@@ -1254,9 +1264,12 @@ suite('VoiceLanguageController', () => {
         {lang: lang2, name: 'Google Thomas'},
       ]);
 
-      voiceLanguageController.updateLanguageStatus(lang1, 'kOther');
-      voiceLanguageController.updateLanguageStatus(lang2, 'kOther');
-      voiceLanguageController.updateLanguageStatus(lang3, 'kOther');
+      voiceLanguageController.updateLanguageStatus(
+          lang1, VoiceInstallationState.kOther);
+      voiceLanguageController.updateLanguageStatus(
+          lang2, VoiceInstallationState.kOther);
+      voiceLanguageController.updateLanguageStatus(
+          lang3, VoiceInstallationState.kOther);
 
       const langsInPrefs = audioBrowserProxy.getLanguagesEnabledInPref();
       assertFalse(langsInPrefs.includes(lang1.toLowerCase()));
@@ -1285,9 +1298,12 @@ suite('VoiceLanguageController', () => {
             {lang: lang2, name: 'Google Thomas'},
           ]);
 
-          voiceLanguageController.updateLanguageStatus(lang1, 'kOther');
-          voiceLanguageController.updateLanguageStatus(lang2, 'kOther');
-          voiceLanguageController.updateLanguageStatus(lang3, 'kOther');
+          voiceLanguageController.updateLanguageStatus(
+              lang1, VoiceInstallationState.kOther);
+          voiceLanguageController.updateLanguageStatus(
+              lang2, VoiceInstallationState.kOther);
+          voiceLanguageController.updateLanguageStatus(
+              lang3, VoiceInstallationState.kOther);
 
           const langsInPrefs = audioBrowserProxy.getLanguagesEnabledInPref();
           assertTrue(langsInPrefs.includes(lang1.toLowerCase()));
@@ -1316,9 +1332,12 @@ suite('VoiceLanguageController', () => {
       ]);
       onEnabledLangsChange = false;
 
-      voiceLanguageController.updateLanguageStatus(lang1, 'kOther');
-      voiceLanguageController.updateLanguageStatus(lang2, 'kOther');
-      voiceLanguageController.updateLanguageStatus(lang3, 'kOther');
+      voiceLanguageController.updateLanguageStatus(
+          lang1, VoiceInstallationState.kOther);
+      voiceLanguageController.updateLanguageStatus(
+          lang2, VoiceInstallationState.kOther);
+      voiceLanguageController.updateLanguageStatus(
+          lang3, VoiceInstallationState.kOther);
 
       const langsInPrefs = audioBrowserProxy.getLanguagesEnabledInPref();
       assertTrue(langsInPrefs.includes(lang1.toLowerCase()));
@@ -1336,7 +1355,8 @@ suite('VoiceLanguageController', () => {
           voiceLanguageController.enableLang('it-it');
           setVoices(speech, []);
 
-          voiceLanguageController.updateLanguageStatus('it', 'kOther');
+          voiceLanguageController.updateLanguageStatus(
+              'it', VoiceInstallationState.kOther);
 
           assertFalse(
               voiceLanguageController.isLangEnabled('it-it'), 'controller');
@@ -1354,7 +1374,8 @@ suite('VoiceLanguageController', () => {
             {lang: 'it', name: 'eSpeak Italian '},
           ]);
 
-          voiceLanguageController.updateLanguageStatus('it', 'kOther');
+          voiceLanguageController.updateLanguageStatus(
+              'it', VoiceInstallationState.kOther);
 
           assertFalse(voiceLanguageController.isLangEnabled('it-it'));
           assertFalse(
@@ -1368,7 +1389,8 @@ suite('VoiceLanguageController', () => {
             {lang: lang, name: 'Google Portuguese 1'},
             {lang: lang, name: 'Google Portuguese 2'},
           ]);
-          voiceLanguageController.updateLanguageStatus(lang, 'kOther');
+          voiceLanguageController.updateLanguageStatus(
+              lang, VoiceInstallationState.kOther);
 
           assertTrue(voiceLanguageController.isLangEnabled(lang), 'controller');
           assertTrue(
@@ -1384,13 +1406,12 @@ suite('VoiceLanguageController', () => {
             {lang: 'it', name: 'Google Chicken (Natural)'},
           ]);
 
-          voiceLanguageController.updateLanguageStatus(lang, 'kInstalled');
+          voiceLanguageController.updateLanguageStatus(
+              lang, VoiceInstallationState.kInstalled);
 
-          const serverStatus = voiceLanguageController.getServerStatus(lang);
-          assertTrue(!!serverStatus, 'status is: ' + serverStatus?.id);
           assertEquals(
-              VoicePackServerStatusSuccessCode.INSTALLED, serverStatus.code);
-          assertEquals('Successful response', serverStatus.id);
+              VoiceInstallationState.kInstalled,
+              voiceLanguageController.getServerStatus(lang));
           assertEquals(
               VoiceClientSideStatusCode.INSTALLED_AND_UNAVAILABLE,
               voiceLanguageController.getLocalStatus(lang));
@@ -1403,13 +1424,12 @@ suite('VoiceLanguageController', () => {
 
           // Installed 'de' language pack, but the fake available voice list
           // only has english voices.
-          voiceLanguageController.updateLanguageStatus(lang, 'kInstalled');
+          voiceLanguageController.updateLanguageStatus(
+              lang, VoiceInstallationState.kInstalled);
 
-          const serverStatus = voiceLanguageController.getServerStatus(lang);
-          assertTrue(!!serverStatus);
           assertEquals(
-              VoicePackServerStatusSuccessCode.INSTALLED, serverStatus.code);
-          assertEquals('Successful response', serverStatus.id);
+              VoiceInstallationState.kInstalled,
+              voiceLanguageController.getServerStatus(lang));
           assertEquals(
               VoiceClientSideStatusCode.INSTALLED_AND_UNAVAILABLE,
               voiceLanguageController.getLocalStatus(lang));
@@ -1420,13 +1440,12 @@ suite('VoiceLanguageController', () => {
         () => {
           const lang = 'en';
 
-          voiceLanguageController.updateLanguageStatus(lang, 'kInstalled');
+          voiceLanguageController.updateLanguageStatus(
+              lang, VoiceInstallationState.kInstalled);
 
-          const serverStatus = voiceLanguageController.getServerStatus(lang);
-          assertTrue(!!serverStatus);
           assertEquals(
-              VoicePackServerStatusSuccessCode.INSTALLED, serverStatus.code);
-          assertEquals('Successful response', serverStatus.id);
+              VoiceInstallationState.kInstalled,
+              voiceLanguageController.getServerStatus(lang));
           assertEquals(
               VoiceClientSideStatusCode.INSTALLED_AND_UNAVAILABLE,
               voiceLanguageController.getLocalStatus(lang));
@@ -1441,13 +1460,12 @@ suite('VoiceLanguageController', () => {
             {lang: 'yue-hk', name: 'Cantonese'},
           ]);
 
-          voiceLanguageController.updateLanguageStatus(lang, 'kInstalled');
+          voiceLanguageController.updateLanguageStatus(
+              lang, VoiceInstallationState.kInstalled);
 
-          const serverStatus = voiceLanguageController.getServerStatus(lang);
-          assertTrue(!!serverStatus);
           assertEquals(
-              VoicePackServerStatusSuccessCode.INSTALLED, serverStatus.code);
-          assertEquals('Successful response', serverStatus.id);
+              VoiceInstallationState.kInstalled,
+              voiceLanguageController.getServerStatus(lang));
           assertEquals(
               VoiceClientSideStatusCode.AVAILABLE,
               voiceLanguageController.getLocalStatus(lang));
@@ -1459,13 +1477,12 @@ suite('VoiceLanguageController', () => {
         () => {
           const lang = 'yue';
 
-          voiceLanguageController.updateLanguageStatus(lang, 'kInstalled');
+          voiceLanguageController.updateLanguageStatus(
+              lang, VoiceInstallationState.kInstalled);
 
-          const serverStatus = voiceLanguageController.getServerStatus(lang);
-          assertTrue(!!serverStatus);
           assertEquals(
-              VoicePackServerStatusSuccessCode.INSTALLED, serverStatus.code);
-          assertEquals('Successful response', serverStatus.id);
+              VoiceInstallationState.kInstalled,
+              voiceLanguageController.getServerStatus(lang));
           assertEquals(
               VoiceClientSideStatusCode.INSTALLED_AND_UNAVAILABLE,
               voiceLanguageController.getLocalStatus(lang));
@@ -1474,20 +1491,20 @@ suite('VoiceLanguageController', () => {
     test('available if natural voices are installed for this lang', () => {
       const lang = 'en-us';
       // set installing status so that the old status is not empty.
-      voiceLanguageController.updateLanguageStatus(lang, 'kInstalling');
+      voiceLanguageController.updateLanguageStatus(
+          lang, VoiceInstallationState.kInstalling);
       // set the voices on speech synthesis without triggering on voices
       // changed, so we can verify that updateLanguageStatus calls it.
       createAndSetVoices(speech, [
         {lang: lang, name: 'Wall-e (Natural)'},
         {lang: lang, name: 'Andy (Natural)'},
       ]);
-      voiceLanguageController.updateLanguageStatus(lang, 'kInstalled');
+      voiceLanguageController.updateLanguageStatus(
+          lang, VoiceInstallationState.kInstalled);
 
-      const serverStatus = voiceLanguageController.getServerStatus(lang);
-      assertTrue(!!serverStatus);
       assertEquals(
-          VoicePackServerStatusSuccessCode.INSTALLED, serverStatus.code);
-      assertEquals('Successful response', serverStatus.id);
+          VoiceInstallationState.kInstalled,
+          voiceLanguageController.getServerStatus(lang));
       // This would be INSTALLED_AND_UNAVIALABLE if the voice list wasn't
       // refreshed.
       assertEquals(
@@ -1503,7 +1520,8 @@ suite('VoiceLanguageController', () => {
           audioBrowserProxy.storedVoice = '';
           createAndSetVoices(
               speech, [{lang: lang, name: 'Google Cow (Natural)'}]);
-          voiceLanguageController.updateLanguageStatus(lang, 'kInstalled');
+          voiceLanguageController.updateLanguageStatus(
+              lang, VoiceInstallationState.kInstalled);
 
           const selectedVoice = voiceLanguageController.getCurrentVoice();
           assertTrue(!!selectedVoice);
@@ -1528,7 +1546,7 @@ suite('VoiceLanguageController', () => {
           setVoices(speech, [currentVoice]);
 
           voiceLanguageController.updateLanguageStatus(
-              installedLang, 'kInstalled');
+              installedLang, VoiceInstallationState.kInstalled);
 
           // The selected voice should stay the same as it was.
           assertEquals(currentVoice, voiceLanguageController.getCurrentVoice());
@@ -1537,12 +1555,12 @@ suite('VoiceLanguageController', () => {
     test('with error code marks the status', () => {
       const lang = 'en-us';
 
-      voiceLanguageController.updateLanguageStatus(lang, 'kOther');
+      voiceLanguageController.updateLanguageStatus(
+          lang, VoiceInstallationState.kOther);
 
-      const serverStatus = voiceLanguageController.getServerStatus(lang);
-      assertTrue(!!serverStatus);
-      assertEquals(serverStatus.code, VoicePackServerStatusErrorCode.OTHER);
-      assertEquals('Unsuccessful response', serverStatus.id);
+      assertEquals(
+          VoiceInstallationState.kOther,
+          voiceLanguageController.getServerStatus(lang));
       assertEquals(
           voiceLanguageController.getLocalStatus(lang),
           VoiceClientSideStatusCode.ERROR_INSTALLING);
@@ -1622,12 +1640,13 @@ suite('VoiceLanguageController', () => {
     assertEquals(0, metrics.getCallCount('recordVoiceLanguageChange'));
   });
 
-  test('updateVoicePackStatus triggers updateLanguageStatus', () => {
+  test('updateVoiceStatus triggers updateLanguageStatus', () => {
     audioBrowserProxy.installedLangs = [lang3];
     audioBrowserProxy.languagesEnabledInPref = new Set([lang3]);
     speech.setVoices([naturalVoiceWithLang3]);
 
-    audioBrowserProxy.updateVoicePackStatus.callListeners(lang3, 'kInstalled');
+    audioBrowserProxy.updateVoiceStatus.callListeners(
+        lang3, VoiceInstallationState.kInstalled);
 
     assertTrue(voiceLanguageController.getEnabledLangs().includes(lang3));
   });
@@ -1764,7 +1783,8 @@ suite('VoiceLanguageController', () => {
           ]);
           // Set serverStatus to INSTALLED so requestInstall_ returns false
           // while isLanguageLocallyAvailable is false (only system voice).
-          voiceLanguageController.updateLanguageStatus('es-es', 'kInstalled');
+          voiceLanguageController.updateLanguageStatus(
+              'es-es', VoiceInstallationState.kInstalled);
 
           voiceLanguageController.onLanguageSelected('es-es');
 
@@ -1792,7 +1812,8 @@ suite('VoiceLanguageController', () => {
           assertEquals(
               'es-es', voiceLanguageController.getPendingTargetLanguage());
 
-          voiceLanguageController.updateLanguageStatus('es-es', 'kOther');
+          voiceLanguageController.updateLanguageStatus(
+              'es-es', VoiceInstallationState.kOther);
 
           assertEquals(
               null, voiceLanguageController.getPendingTargetLanguage());
@@ -1834,7 +1855,8 @@ suite('VoiceLanguageController', () => {
                 {lang: 'es-es', name: 'Voice ES (Natural)'}),
           ]);
 
-          voiceLanguageController.updateLanguageStatus('es-es', 'kInstalled');
+          voiceLanguageController.updateLanguageStatus(
+              'es-es', VoiceInstallationState.kInstalled);
           assertTrue(voiceLanguageController.isLangEnabled('es-es'));
           assertFalse(voiceLanguageController.isLangEnabled('en-us'));
           assertEquals(
@@ -1855,7 +1877,8 @@ suite('VoiceLanguageController', () => {
               'es-es', voiceLanguageController.getPendingTargetLanguage());
 
           // Server reports kInstalled.
-          voiceLanguageController.updateLanguageStatus('es-es', 'kInstalled');
+          voiceLanguageController.updateLanguageStatus(
+              'es-es', VoiceInstallationState.kInstalled);
           assertEquals(
               'es-es', voiceLanguageController.getPendingTargetLanguage());
           assertLowerCaseEquals(
@@ -1965,7 +1988,8 @@ suite('VoiceLanguageController', () => {
               'pt-br', voiceLanguageController.getPendingTargetLanguage());
 
           // Stale kInstalled comes in for superseded es-es
-          voiceLanguageController.updateLanguageStatus('es-es', 'kInstalled');
+          voiceLanguageController.updateLanguageStatus(
+              'es-es', VoiceInstallationState.kInstalled);
           assertEquals(
               'pt-br', voiceLanguageController.getPendingTargetLanguage());
           assertFalse(voiceLanguageController.isLangEnabled('es-es'));
@@ -1981,7 +2005,8 @@ suite('VoiceLanguageController', () => {
           assertEquals(
               'es-es', voiceLanguageController.getPendingTargetLanguage());
 
-          voiceLanguageController.updateLanguageStatus('es-es', 'kOther');
+          voiceLanguageController.updateLanguageStatus(
+              'es-es', VoiceInstallationState.kOther);
           assertEquals(
               null, voiceLanguageController.getPendingTargetLanguage());
           assertTrue(voiceLanguageController.isLangEnabled('en-us'));
@@ -1992,12 +2017,13 @@ suite('VoiceLanguageController', () => {
               ['en-us'], audioBrowserProxy.getLanguagesEnabledInPref());
         });
 
-    test('empty lang disconnect clears pending target', () => {
+    test('empty lang clears pending target', () => {
       voiceLanguageController.onLanguageSelected('es-es');
 
       assertEquals('es-es', voiceLanguageController.getPendingTargetLanguage());
 
-      voiceLanguageController.updateLanguageStatus('', 'kNotReached');
+      voiceLanguageController.updateLanguageStatus(
+          '', VoiceInstallationState.kOther);
       assertEquals(null, voiceLanguageController.getPendingTargetLanguage());
     });
 

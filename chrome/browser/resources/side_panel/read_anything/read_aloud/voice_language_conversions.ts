@@ -5,15 +5,9 @@
 import {assertNotReachedCase} from '//resources/js/assert.js';
 
 import type {Notification} from '../menus/menu_util.js';
+import {VoiceInstallationState} from '../read_anything_webui_enums.mojom-webui.js';
 
 import {AudioBrowserProxyImpl} from './audio_browser_proxy.js';
-
-export type VoicePackStatus = VoicePackServerResponseSuccess|
-    VoicePackServerResponseError|VoicePackServerResponseParsingError;
-
-const STATUS_SUCCESS = 'Successful response';
-const STATUS_FAILURE = 'Unsuccessful response';
-const PARSING_ERROR = 'Cannot parse LanguagePackManager response';
 
 // Expect to hear responses from the extension within 12 seconds. Otherwise,
 // infer it probably wasn't installed. 12 seconds was determined by
@@ -24,56 +18,21 @@ const PARSING_ERROR = 'Cannot parse LanguagePackManager response';
 // sleep, or if ChromeOS stops being supported.
 export const EXTENSION_RESPONSE_TIMEOUT_MS = 12000;
 
-// Representation of server-side LanguagePackManager state
-interface VoicePackServerResponseSuccess {
-  id: 'Successful response';
-  code: VoicePackServerStatusSuccessCode;
-}
-interface VoicePackServerResponseError {
-  id: 'Unsuccessful response';
-  code: VoicePackServerStatusErrorCode;
-}
-
-interface VoicePackServerResponseParsingError {
-  id: 'Cannot parse LanguagePackManager response';
-  code: 'ParseError';
-}
-
-export function isVoicePackStatusSuccess(status?: VoicePackStatus):
-    status is VoicePackServerResponseSuccess {
-  if (status === undefined) {
-    return false;
+export function isVoicePackStatusError(status: VoiceInstallationState):
+    boolean {
+  switch (status) {
+    case VoiceInstallationState.kNotInstalled:
+    case VoiceInstallationState.kInstalling:
+    case VoiceInstallationState.kInstalled:
+      return false;
+    case VoiceInstallationState.kOther:
+    case VoiceInstallationState.kWrongId:
+    case VoiceInstallationState.kNeedReboot:
+    case VoiceInstallationState.kAllocation:
+      return true;
+    default:
+      assertNotReachedCase(status);
   }
-  return status.id === STATUS_SUCCESS;
-}
-
-export function isVoicePackStatusError(status?: VoicePackStatus):
-    status is VoicePackServerResponseError {
-  if (status === undefined) {
-    return false;
-  }
-
-  return status.id === STATUS_FAILURE;
-}
-
-// Representation of server-side LanguagePackManager state. Roughly corresponds
-// to InstallationState in read_anything.mojom
-export enum VoicePackServerStatusSuccessCode {
-  NOT_INSTALLED,  // Available to be downloaded but not installed
-  INSTALLING,     // Currently installing
-  INSTALLED,      // Is downloaded onto the device
-}
-
-// Representation of server-side LanguagePackManager state. Roughly corresponds
-// to ErrorCode in read_anything.mojom. We treat many of these errors in the
-// same way, but these are the states that the server sends us.
-export enum VoicePackServerStatusErrorCode {
-  OTHER,                 // A catch all error
-  WRONG_ID,              // If no language pack for this language
-  NEED_REBOOT,           // Error installing and a reboot should help
-  ALLOCATION,            // Error due to not enough memory
-  UNSUPPORTED_PLATFORM,  // Downloads not supported on this platform
-  NOT_REACHED,           // Can't reach the TTS engine
 }
 
 // Our client-side representation tracking voice-pack states.
@@ -284,54 +243,6 @@ export function convertLangToAnAvailableLangIfPresent(
   }
 
   return undefined;
-}
-
-// The following possible values of "status" is a union of enum values of
-// enum InstallationState and enum ErrorCode in read_anything.mojom
-export function mojoVoicePackStatusToVoicePackStatusEnum(
-    mojoPackStatus: string): VoicePackStatus {
-  if (mojoPackStatus === 'kNotInstalled') {
-    return {
-      id: STATUS_SUCCESS,
-      code: VoicePackServerStatusSuccessCode.NOT_INSTALLED,
-    };
-  } else if (mojoPackStatus === 'kInstalling') {
-    return {
-      id: STATUS_SUCCESS,
-      code: VoicePackServerStatusSuccessCode.INSTALLING,
-    };
-  } else if (mojoPackStatus === 'kInstalled') {
-    return {
-      id: STATUS_SUCCESS,
-      code: VoicePackServerStatusSuccessCode.INSTALLED,
-    };
-  } else if (mojoPackStatus === 'kOther' || mojoPackStatus === 'kUnknown') {
-    return {id: STATUS_FAILURE, code: VoicePackServerStatusErrorCode.OTHER};
-  } else if (mojoPackStatus === 'kWrongId') {
-    return {id: STATUS_FAILURE, code: VoicePackServerStatusErrorCode.WRONG_ID};
-  } else if (mojoPackStatus === 'kNeedReboot') {
-    return {
-      id: STATUS_FAILURE,
-      code: VoicePackServerStatusErrorCode.NEED_REBOOT,
-    };
-  } else if (mojoPackStatus === 'kAllocation') {
-    return {
-      id: STATUS_FAILURE,
-      code: VoicePackServerStatusErrorCode.ALLOCATION,
-    };
-  } else if (mojoPackStatus === 'kUnsupportedPlatform') {
-    return {
-      id: STATUS_FAILURE,
-      code: VoicePackServerStatusErrorCode.UNSUPPORTED_PLATFORM,
-    };
-  } else if (mojoPackStatus === 'kNotReached') {
-    return {
-      id: STATUS_FAILURE,
-      code: VoicePackServerStatusErrorCode.NOT_REACHED,
-    };
-  } else {
-    return {id: PARSING_ERROR, code: 'ParseError'};
-  }
 }
 
 // TODO: crbug.com/40927698 - Make this private and use

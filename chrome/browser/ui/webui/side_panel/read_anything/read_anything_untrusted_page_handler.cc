@@ -47,6 +47,7 @@
 #include "chrome/common/chrome_isolated_world_ids.h"
 #include "chrome/common/read_anything/read_anything.mojom.h"
 #include "chrome/common/read_anything/read_anything_util.h"
+#include "chrome/common/read_anything/read_anything_webui_enums.mojom-shared.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/accessibility/main_content_extraction/main_content_extraction_service_handler.h"
 #include "components/accessibility/main_content_extraction/main_content_extraction_service_handler_factory.h"
@@ -104,12 +105,10 @@
 using content::TtsController;
 #endif
 
-using read_anything::mojom::ErrorCode;
-using read_anything::mojom::InstallationState;
 using read_anything::mojom::ReadAnythingDistillationState;
 using read_anything::mojom::UntrustedPage;
 using read_anything::mojom::UntrustedPageHandler;
-using read_anything::mojom::VoicePackInstallationState;
+using read_anything::mojom::VoiceInstallationState;
 
 // A helper class that orchestrates Readability page distillation using the
 // WebDistillerService.
@@ -184,32 +183,28 @@ constexpr char kFeedbackCategoryTag[] = "reading_mode";
 
 #if BUILDFLAG(IS_CHROMEOS)
 
-InstallationState GetInstallationStateFromStatusCode(
-    const PackResult::StatusCode status_code) {
-  switch (status_code) {
-    case PackResult::StatusCode::kNotInstalled:
-      return InstallationState::kNotInstalled;
-    case PackResult::StatusCode::kInProgress:
-      return InstallationState::kInstalling;
-    case PackResult::StatusCode::kInstalled:
-      return InstallationState::kInstalled;
-    case PackResult::StatusCode::kUnknown:
-      return InstallationState::kUnknown;
-  }
-}
-
-ErrorCode GetMojoErrorFromPackError(const PackResult::ErrorCode pack_error) {
-  switch (pack_error) {
+VoiceInstallationState GetVoiceInstallationState(
+    const PackResult& pack_result) {
+  switch (pack_result.operation_error) {
     case PackResult::ErrorCode::kNone:
-      return ErrorCode::kNone;
+      switch (pack_result.pack_state) {
+        case PackResult::StatusCode::kNotInstalled:
+          return VoiceInstallationState::kNotInstalled;
+        case PackResult::StatusCode::kInProgress:
+          return VoiceInstallationState::kInstalling;
+        case PackResult::StatusCode::kInstalled:
+          return VoiceInstallationState::kInstalled;
+        case PackResult::StatusCode::kUnknown:
+          return VoiceInstallationState::kOther;
+      }
     case PackResult::ErrorCode::kOther:
-      return ErrorCode::kOther;
+      return VoiceInstallationState::kOther;
     case PackResult::ErrorCode::kWrongId:
-      return ErrorCode::kWrongId;
+      return VoiceInstallationState::kWrongId;
     case PackResult::ErrorCode::kNeedReboot:
-      return ErrorCode::kNeedReboot;
+      return VoiceInstallationState::kNeedReboot;
     case PackResult::ErrorCode::kAllocation:
-      return ErrorCode::kAllocation;
+      return VoiceInstallationState::kAllocation;
   }
 }
 
@@ -221,14 +216,7 @@ void OnGetPackStateResponse(
   read_anything::mojom::VoicePackInfoPtr voicePackInfo =
       read_anything::mojom::VoicePackInfo::New();
 
-  if (pack_result.operation_error == PackResult::ErrorCode::kNone) {
-    voicePackInfo->pack_state =
-        VoicePackInstallationState::NewInstallationState(
-            GetInstallationStateFromStatusCode(pack_result.pack_state));
-  } else {
-    voicePackInfo->pack_state = VoicePackInstallationState::NewErrorCode(
-        GetMojoErrorFromPackError(pack_result.operation_error));
-  }
+  voicePackInfo->pack_state = GetVoiceInstallationState(pack_result);
   voicePackInfo->language = pack_result.language_code;
 
   std::move(callback).Run(std::move(voicePackInfo));
@@ -237,18 +225,18 @@ void OnGetPackStateResponse(
 #else
 constexpr char kReadingModeName[] = "Reading mode";
 
-InstallationState GetInstallationStateFromStatusCode(
+VoiceInstallationState GetVoiceInstallationState(
     const content::LanguageInstallStatus status_code) {
   switch (status_code) {
     case content::LanguageInstallStatus::NOT_INSTALLED:
-      return InstallationState::kNotInstalled;
+      return VoiceInstallationState::kNotInstalled;
     case content::LanguageInstallStatus::INSTALLING:
-      return InstallationState::kInstalling;
+      return VoiceInstallationState::kInstalling;
     case content::LanguageInstallStatus::INSTALLED:
-      return InstallationState::kInstalled;
+      return VoiceInstallationState::kInstalled;
     case content::LanguageInstallStatus::FAILED:
     case content::LanguageInstallStatus::UNKNOWN:
-      return InstallationState::kUnknown;
+      return VoiceInstallationState::kOther;
   }
 }
 
@@ -555,8 +543,7 @@ void ReadAnythingUntrustedPageHandler::OnUpdateLanguageStatus(
   }
   auto voicePackInfo = read_anything::mojom::VoicePackInfo::New();
   voicePackInfo->language = language;
-  voicePackInfo->pack_state = VoicePackInstallationState::NewInstallationState(
-      GetInstallationStateFromStatusCode(install_status));
+  voicePackInfo->pack_state = GetVoiceInstallationState(install_status);
   OnGetVoicePackInfo(std::move(voicePackInfo));
 }
 
@@ -597,8 +584,7 @@ void ReadAnythingUntrustedPageHandler::OnInstallPackResponse(
     return;
   }
 
-  voicePackInfo->pack_state = VoicePackInstallationState::NewErrorCode(
-      GetMojoErrorFromPackError(pack_result.operation_error));
+  voicePackInfo->pack_state = GetVoiceInstallationState(pack_result);
   voicePackInfo->language = pack_result.language_code;
   OnGetVoicePackInfo(std::move(voicePackInfo));
 }

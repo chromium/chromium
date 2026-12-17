@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {mojoVoicePackStatusToVoicePackStatusEnum, VoiceClientSideStatusCode, VoiceLanguageModel} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {VoiceClientSideStatusCode, VoiceInstallationState, VoiceLanguageModel} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertArrayEquals, assertEquals, assertFalse, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 
 import {createSpeechSynthesisVoice, setupTestEnvironment} from './common.js';
@@ -106,9 +106,9 @@ suite('VoiceLanguageModel', () => {
     const lang1 = 'abc';
     const lang2 = 'it-it';
     const lang3 = 'en-us';
-    const status1 = mojoVoicePackStatusToVoicePackStatusEnum('kInstalled');
-    const status2 = mojoVoicePackStatusToVoicePackStatusEnum('kInstalling');
-    const status3 = mojoVoicePackStatusToVoicePackStatusEnum('kNeedReboot');
+    const status1 = VoiceInstallationState.kInstalled;
+    const status2 = VoiceInstallationState.kInstalling;
+    const status3 = VoiceInstallationState.kNeedReboot;
 
     voiceLanguageModel.setServerStatus(lang1, status1);
     voiceLanguageModel.setServerStatus(lang2, status2);
@@ -121,8 +121,8 @@ suite('VoiceLanguageModel', () => {
 
   test('setServerStatus on same language overrides', () => {
     const lang = 'abc';
-    const status1 = mojoVoicePackStatusToVoicePackStatusEnum('kInstalling');
-    const status2 = mojoVoicePackStatusToVoicePackStatusEnum('kOther');
+    const status1 = VoiceInstallationState.kInstalling;
+    const status2 = VoiceInstallationState.kOther;
 
     voiceLanguageModel.setServerStatus(lang, status1);
     voiceLanguageModel.setServerStatus(lang, status2);
@@ -134,9 +134,9 @@ suite('VoiceLanguageModel', () => {
     const lang1 = 'abc';
     const lang2 = 'it-it';
     const lang3 = 'en-us';
-    const status1 = mojoVoicePackStatusToVoicePackStatusEnum('kInstalled');
-    const status2 = mojoVoicePackStatusToVoicePackStatusEnum('kInstalling');
-    const status3 = mojoVoicePackStatusToVoicePackStatusEnum('kNeedReboot');
+    const status1 = VoiceInstallationState.kInstalled;
+    const status2 = VoiceInstallationState.kInstalling;
+    const status3 = VoiceInstallationState.kNeedReboot;
 
     voiceLanguageModel.setServerStatus(lang1, status1);
     voiceLanguageModel.setServerStatus(lang2, status2);

@@ -16,7 +16,7 @@ export class TestAudioBrowserProxy extends TestBrowserProxy implements
   onTtsEngineInstalled = new FakeChromeEvent();
   readingModeWillClose = new FakeChromeEvent();
   setPlayOnOpen = new FakeChromeEvent();
-  updateVoicePackStatus = new FakeChromeEvent();
+  updateVoiceStatus = new FakeChromeEvent();
 
   speechRate: number = 1.0;
   highlightGranularity: HighlightGranularity = HighlightGranularity.kOn;

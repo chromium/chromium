@@ -64,6 +64,7 @@
 #include "chrome/common/read_anything/read_anything.mojom-shared.h"
 #include "chrome/common/read_anything/read_anything.mojom.h"
 #include "chrome/common/read_anything/read_anything_util.h"
+#include "chrome/common/read_anything/read_anything_webui_enums.mojom-shared.h"
 #include "chrome/test/base/chrome_test_path_utils.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -130,11 +131,11 @@
 using ash::language_packs::GetPackStateCallback;
 using ash::language_packs::OnInstallCompleteCallback;
 using ash::language_packs::PackResult;
-using read_anything::mojom::InstallationState;
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 using read_anything::mojom::ReadabilityDistillationReason;
 using read_anything::mojom::ReadAnythingOpenTrigger;
+using read_anything::mojom::VoiceInstallationState;
 
 namespace {
 
@@ -1583,8 +1584,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
   EXPECT_CALL(page_, OnGetVoicePackInfo(_))
       .WillOnce(
           testing::WithArg<0>([&](read_anything::mojom::VoicePackInfoPtr info) {
-            EXPECT_EQ(read_anything::mojom::InstallationState::kNotInstalled,
-                      info->pack_state->get_installation_state());
+            EXPECT_EQ(VoiceInstallationState::kNotInstalled, info->pack_state);
             EXPECT_EQ(kLang, info->language);
           }));
 }
@@ -1602,8 +1602,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
   EXPECT_CALL(page_, OnGetVoicePackInfo(_))
       .WillOnce(
           testing::WithArg<0>([&](read_anything::mojom::VoicePackInfoPtr info) {
-            EXPECT_EQ(read_anything::mojom::InstallationState::kInstalling,
-                      info->pack_state->get_installation_state());
+            EXPECT_EQ(VoiceInstallationState::kInstalling, info->pack_state);
             EXPECT_EQ(kLang, info->language);
           }));
 }
@@ -1621,8 +1620,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
   EXPECT_CALL(page_, OnGetVoicePackInfo(_))
       .WillOnce(
           testing::WithArg<0>([&](read_anything::mojom::VoicePackInfoPtr info) {
-            EXPECT_EQ(read_anything::mojom::InstallationState::kInstalled,
-                      info->pack_state->get_installation_state());
+            EXPECT_EQ(VoiceInstallationState::kInstalled, info->pack_state);
             EXPECT_EQ(kLang, info->language);
           }));
 }
@@ -1640,8 +1638,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
   EXPECT_CALL(page_, OnGetVoicePackInfo(_))
       .WillOnce(
           testing::WithArg<0>([&](read_anything::mojom::VoicePackInfoPtr info) {
-            EXPECT_EQ(read_anything::mojom::InstallationState::kUnknown,
-                      info->pack_state->get_installation_state());
+            EXPECT_EQ(VoiceInstallationState::kOther, info->pack_state);
             EXPECT_EQ(kLang, info->language);
           }));
 }
@@ -1659,8 +1656,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
   EXPECT_CALL(page_, OnGetVoicePackInfo(_))
       .WillOnce(
           testing::WithArg<0>([&](read_anything::mojom::VoicePackInfoPtr info) {
-            EXPECT_EQ(read_anything::mojom::InstallationState::kUnknown,
-                      info->pack_state->get_installation_state());
+            EXPECT_EQ(VoiceInstallationState::kOther, info->pack_state);
             EXPECT_EQ(kLang, info->language);
           }));
 }
@@ -1687,8 +1683,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
   EXPECT_CALL(page_, OnGetVoicePackInfo(_))
       .WillOnce(
           testing::WithArg<0>([&](read_anything::mojom::VoicePackInfoPtr info) {
-            EXPECT_EQ(read_anything::mojom::InstallationState::kNotInstalled,
-                      info->pack_state->get_installation_state());
+            EXPECT_EQ(VoiceInstallationState::kNotInstalled, info->pack_state);
             EXPECT_EQ(kLang, info->language);
           }));
 }
@@ -1721,14 +1716,12 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
       .Times(2)
       .WillOnce(
           testing::WithArg<0>([&](read_anything::mojom::VoicePackInfoPtr info) {
-            EXPECT_EQ(read_anything::mojom::InstallationState::kNotInstalled,
-                      info->pack_state->get_installation_state());
+            EXPECT_EQ(VoiceInstallationState::kNotInstalled, info->pack_state);
             EXPECT_EQ(kLang, info->language);
           }))
       .WillOnce(
           testing::WithArg<0>([&](read_anything::mojom::VoicePackInfoPtr info) {
-            EXPECT_EQ(read_anything::mojom::InstallationState::kInstalled,
-                      info->pack_state->get_installation_state());
+            EXPECT_EQ(VoiceInstallationState::kInstalled, info->pack_state);
             EXPECT_EQ(kLang, info->language);
           }));
 }
@@ -1759,8 +1752,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
   EXPECT_CALL(page_, OnGetVoicePackInfo(_))
       .WillOnce(
           testing::WithArg<0>([&](read_anything::mojom::VoicePackInfoPtr info) {
-            EXPECT_EQ(read_anything::mojom::InstallationState::kInstalled,
-                      info->pack_state->get_installation_state());
+            EXPECT_EQ(VoiceInstallationState::kInstalled, info->pack_state);
             EXPECT_EQ(kLang, info->language);
           }));
 }
@@ -1808,8 +1800,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest, GetVoicePackInfo) {
   EXPECT_CALL(page_, OnGetVoicePackInfo(_))
       .WillOnce([&](read_anything::mojom::VoicePackInfoPtr info) {
         EXPECT_EQ(kLang, info->language);
-        EXPECT_EQ(InstallationState::kInstalling,
-                  info->pack_state->get_installation_state());
+        EXPECT_EQ(VoiceInstallationState::kInstalling, info->pack_state);
         run_loop.Quit();
       });
 
@@ -1836,8 +1827,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
   EXPECT_CALL(page_, OnGetVoicePackInfo(_))
       .WillOnce([&](read_anything::mojom::VoicePackInfoPtr info) {
         EXPECT_EQ(kLang, info->language);
-        EXPECT_EQ(read_anything::mojom::ErrorCode::kWrongId,
-                  info->pack_state->get_error_code());
+        EXPECT_EQ(VoiceInstallationState::kWrongId, info->pack_state);
         run_loop.Quit();
       });
 
@@ -1870,8 +1860,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest, InstallVoicePack) {
   EXPECT_CALL(page_, OnGetVoicePackInfo(_))
       .WillOnce([&](read_anything::mojom::VoicePackInfoPtr info) {
         EXPECT_EQ(kLang, info->language);
-        EXPECT_EQ(InstallationState::kInstalled,
-                  info->pack_state->get_installation_state());
+        EXPECT_EQ(VoiceInstallationState::kInstalled, info->pack_state);
         run_loop.Quit();
       });
 
@@ -1898,8 +1887,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
   EXPECT_CALL(page_, OnGetVoicePackInfo)
       .WillOnce([&](read_anything::mojom::VoicePackInfoPtr info) {
         EXPECT_EQ(kLang, info->language);
-        EXPECT_EQ(read_anything::mojom::ErrorCode::kWrongId,
-                  info->pack_state->get_error_code());
+        EXPECT_EQ(VoiceInstallationState::kWrongId, info->pack_state);
         run_loop.Quit();
       });
 
@@ -1946,13 +1934,11 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
   EXPECT_CALL(page_, OnGetVoicePackInfo)
       .WillOnce([&](read_anything::mojom::VoicePackInfoPtr info) {
         EXPECT_EQ(kLang1, info->language);
-        EXPECT_EQ(InstallationState::kInstalled,
-                  info->pack_state->get_installation_state());
+        EXPECT_EQ(VoiceInstallationState::kInstalled, info->pack_state);
       })
       .WillOnce([&](read_anything::mojom::VoicePackInfoPtr info) {
         EXPECT_EQ(kLang2, info->language);
-        EXPECT_EQ(InstallationState::kNotInstalled,
-                  info->pack_state->get_installation_state());
+        EXPECT_EQ(VoiceInstallationState::kNotInstalled, info->pack_state);
         run_loop.Quit();
       });
   std::move(callback2).Run(result2);
@@ -2019,13 +2005,11 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
   EXPECT_CALL(page_, OnGetVoicePackInfo)
       .WillOnce([&](read_anything::mojom::VoicePackInfoPtr info) {
         EXPECT_EQ(kLang1, info->language);
-        EXPECT_EQ(InstallationState::kInstalled,
-                  info->pack_state->get_installation_state());
+        EXPECT_EQ(VoiceInstallationState::kInstalled, info->pack_state);
       })
       .WillOnce([&](read_anything::mojom::VoicePackInfoPtr info) {
         EXPECT_EQ(kLang2, info->language);
-        EXPECT_EQ(InstallationState::kNotInstalled,
-                  info->pack_state->get_installation_state());
+        EXPECT_EQ(VoiceInstallationState::kNotInstalled, info->pack_state);
         run_loop.Quit();
       });
   std::move(infoCallback).Run(result2);

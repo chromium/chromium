@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 
-import {convertLangOrLocaleForVoicePackManager, convertLangOrLocaleToExactVoicePackLocale, convertLangToAnAvailableLangIfPresent, createInitialListOfEnabledLanguages, getNotification, getNotificationFor, isLanguageLocallyAvailable, mojoVoicePackStatusToVoicePackStatusEnum, NotificationType, VoiceClientSideStatusCode, VoicePackServerStatusErrorCode, VoicePackServerStatusSuccessCode} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {convertLangOrLocaleForVoicePackManager, convertLangOrLocaleToExactVoicePackLocale, convertLangToAnAvailableLangIfPresent, createInitialListOfEnabledLanguages, getNotification, getNotificationFor, isLanguageLocallyAvailable, isVoicePackStatusError, NotificationType, VoiceClientSideStatusCode, VoiceInstallationState} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 
 import {createSpeechSynthesisVoice, setupTestEnvironment} from './common.js';
@@ -18,40 +18,17 @@ suite('voice and language conversions', () => {
     audioBrowserProxy = result.audioBrowserProxy;
   });
 
-  test('mojoVoicePackStatusToVoicePackStatusEnum', () => {
+  test('isVoicePackStatusError', () => {
     // Success codes
-    assertEquals(
-        VoicePackServerStatusSuccessCode.NOT_INSTALLED,
-        mojoVoicePackStatusToVoicePackStatusEnum('kNotInstalled').code);
-    assertEquals(
-        VoicePackServerStatusSuccessCode.INSTALLED,
-        mojoVoicePackStatusToVoicePackStatusEnum('kInstalled').code);
-    assertEquals(
-        VoicePackServerStatusSuccessCode.INSTALLING,
-        mojoVoicePackStatusToVoicePackStatusEnum('kInstalling').code);
+    assertFalse(isVoicePackStatusError(VoiceInstallationState.kNotInstalled));
+    assertFalse(isVoicePackStatusError(VoiceInstallationState.kInstalled));
+    assertFalse(isVoicePackStatusError(VoiceInstallationState.kInstalling));
 
     // Error codes
-    assertEquals(
-        VoicePackServerStatusErrorCode.OTHER,
-        mojoVoicePackStatusToVoicePackStatusEnum('kUnknown').code);
-    assertEquals(
-        VoicePackServerStatusErrorCode.OTHER,
-        mojoVoicePackStatusToVoicePackStatusEnum('kOther').code);
-    assertEquals(
-        VoicePackServerStatusErrorCode.WRONG_ID,
-        mojoVoicePackStatusToVoicePackStatusEnum('kWrongId').code);
-    assertEquals(
-        VoicePackServerStatusErrorCode.NEED_REBOOT,
-        mojoVoicePackStatusToVoicePackStatusEnum('kNeedReboot').code);
-    assertEquals(
-        VoicePackServerStatusErrorCode.ALLOCATION,
-        mojoVoicePackStatusToVoicePackStatusEnum('kAllocation').code);
-    assertEquals(
-        VoicePackServerStatusErrorCode.UNSUPPORTED_PLATFORM,
-        mojoVoicePackStatusToVoicePackStatusEnum('kUnsupportedPlatform').code);
-    assertEquals(
-        VoicePackServerStatusErrorCode.NOT_REACHED,
-        mojoVoicePackStatusToVoicePackStatusEnum('kNotReached').code);
+    assertTrue(isVoicePackStatusError(VoiceInstallationState.kOther));
+    assertTrue(isVoicePackStatusError(VoiceInstallationState.kWrongId));
+    assertTrue(isVoicePackStatusError(VoiceInstallationState.kNeedReboot));
+    assertTrue(isVoicePackStatusError(VoiceInstallationState.kAllocation));
   });
 
   test('convertLangOrLocaleForVoicePackManager', () => {

@@ -6,6 +6,7 @@ import {assertNotReachedCase} from '//resources/js/assert.js';
 
 import type {VisualBrowserProxy} from '../app/visual_browser_proxy.js';
 import {VisualBrowserProxyImpl} from '../app/visual_browser_proxy.js';
+import {VoiceInstallationState} from '../read_anything_webui_enums.mojom-webui.js';
 
 import type {AudioBrowserProxy} from './audio_browser_proxy.js';
 import {AudioBrowserProxyImpl} from './audio_browser_proxy.js';
@@ -17,8 +18,7 @@ import {getFilteredVoiceList} from './tts_voice_filtering.js';
 import {hasGoogleIdentifier} from './voice_language_conversions.js';
 // </if>
 // clang-format on
-import {areVoicesEqual, AVAILABLE_GOOGLE_TTS_LOCALES, convertLangOrLocaleForVoicePackManager, convertLangOrLocaleToExactVoicePackLocale, convertLangToAnAvailableLangIfPresent, createInitialListOfEnabledLanguages, EXTENSION_RESPONSE_TIMEOUT_MS, getNaturalVoiceOrDefault, getVoicePackConvertedLangIfExists, hasNaturalIdentifier, isLanguageLocallyAvailable, isVoicePackStatusError, isVoicePackStatusSuccess, mojoVoicePackStatusToVoicePackStatusEnum, VoiceClientSideStatusCode, VoicePackServerStatusErrorCode, VoicePackServerStatusSuccessCode} from './voice_language_conversions.js';
-import type {VoicePackStatus} from './voice_language_conversions.js';
+import {areVoicesEqual, AVAILABLE_GOOGLE_TTS_LOCALES, convertLangOrLocaleForVoicePackManager, convertLangOrLocaleToExactVoicePackLocale, convertLangToAnAvailableLangIfPresent, createInitialListOfEnabledLanguages, EXTENSION_RESPONSE_TIMEOUT_MS, getNaturalVoiceOrDefault, getVoicePackConvertedLangIfExists, hasNaturalIdentifier, isLanguageLocallyAvailable, isVoicePackStatusError, VoiceClientSideStatusCode} from './voice_language_conversions.js';
 import {VoiceLanguageModel} from './voice_language_model.js';
 import {VoiceNotificationManager} from './voice_notification_manager.js';
 
@@ -51,7 +51,7 @@ export class VoiceLanguageController {
     this.model_.setCurrentLanguage(
         this.audioBrowserProxy_.getBaseLanguageForSpeech());
     this.speech_.setOnVoicesChanged(this.onVoicesChanged.bind(this));
-    this.audioBrowserProxy_.updateVoicePackStatus.addListener(
+    this.audioBrowserProxy_.updateVoiceStatus.addListener(
         this.updateLanguageStatus.bind(this));
     this.audioBrowserProxy_.onTtsEngineInstalled.addListener(
         this.onTtsEngineInstalled.bind(this));
@@ -306,9 +306,7 @@ export class VoiceLanguageController {
         langCodeForPackManager, /* retryIfPreviousInstallFailed= */ true);
     if (!requested) {
       const serverStatus = this.getServerStatus(langCodeForPackManager);
-      const isInstalling = !!serverStatus &&
-          isVoicePackStatusSuccess(serverStatus) &&
-          serverStatus.code === VoicePackServerStatusSuccessCode.INSTALLING;
+      const isInstalling = serverStatus === VoiceInstallationState.kInstalling;
       if (!isInstalling) {
         this.onLanguageInstallFailed_(lowerTarget);
       }
@@ -700,11 +698,11 @@ export class VoiceLanguageController {
     return localeToDisplayName;
   }
 
-  getServerStatus(lang: string): VoicePackStatus|null {
+  getServerStatus(lang: string): VoiceInstallationState|null {
     return this.model_.getServerStatus(getVoicePackConvertedLangIfExists(lang));
   }
 
-  setServerStatus(lang: string, status: VoicePackStatus) {
+  setServerStatus(lang: string, status: VoiceInstallationState) {
     // Convert the language string to ensure consistency across
     // languages and locales when setting the status.
     const voicePackLanguage = getVoicePackConvertedLangIfExists(lang);
@@ -729,13 +727,9 @@ export class VoiceLanguageController {
     }
   }
 
-  updateLanguageStatus(lang: string, status: string) {
+  updateLanguageStatus(lang: string, status: VoiceInstallationState) {
     if (!lang.length) {
       this.stopWaitingForSpeechExtension();
-      const newStatus = mojoVoicePackStatusToVoicePackStatusEnum(status);
-      if (newStatus.code === VoicePackServerStatusErrorCode.NOT_REACHED) {
-        this.notificationManager_.onNoEngineConnection();
-      }
       this.model_.setPendingTargetLanguage(null);
       return;
     }
@@ -748,71 +742,18 @@ export class VoiceLanguageController {
       this.stopWaitingForSpeechExtension();
     }
 
-    const newStatus = mojoVoicePackStatusToVoicePackStatusEnum(status);
-    this.setServerStatus(lowerLang, newStatus);
-    this.updateApplicationState_(lowerLang, newStatus);
+    this.setServerStatus(lowerLang, status);
+    this.updateApplicationState_(lowerLang, status);
 
-    if (isVoicePackStatusError(newStatus)) {
+    if (isVoicePackStatusError(status)) {
       this.disableLangIfNoVoices_(lowerLang);
     }
   }
 
   // Store client side language state and trigger side effects.
-  private updateApplicationState_(lang: string, newStatus: VoicePackStatus) {
-    if (isVoicePackStatusSuccess(newStatus)) {
-      const newStatusCode = newStatus.code;
-
-      switch (newStatusCode) {
-        case VoicePackServerStatusSuccessCode.NOT_INSTALLED:
-          this.triggerInstall_(lang);
-          break;
-        case VoicePackServerStatusSuccessCode.INSTALLING:
-          // Do nothing. Locally, we may time out a slow request and mark it as
-          // errored, and we don't want to overwrite that state here.
-          break;
-        case VoicePackServerStatusSuccessCode.INSTALLED:
-          // Force a refresh of the voices list since we might not get an update
-          // the voices have changed.
-          this.refreshAvailableVoices_(/*forceRefresh=*/ true);
-
-          if (this.visualBrowserProxy_.isReadAnythingImprovedUiEnabled()) {
-            const pendingLang = this.getPendingTargetLanguage();
-            if (pendingLang &&
-                (pendingLang === lang ||
-                 getVoicePackConvertedLangIfExists(pendingLang) === lang)) {
-              this.activatePendingLanguageIfAvailable_(pendingLang);
-            } else if (
-                this.getCurrentLanguage() ===
-                    this.audioBrowserProxy_.getBaseLanguageForSpeech() &&
-                !this.currentVoiceIsUserChosen_()) {
-              // Ensure a previously selected user preferred voice is used
-              // over the default, if available.
-              this.setUserPreferredVoiceFromPrefs_();
-            }
-          } else {
-            this.autoSwitchVoice_(lang);
-          }
-
-          // Even though the voice may be installed on disk, it still may not be
-          // available to the speechSynthesis API. Check whether to mark the
-          // voice as AVAILABLE or INSTALLED_AND_UNAVAILABLE
-          const voicesForLanguageAreAvailable = isLanguageLocallyAvailable(
-              lang, this.getAvailableVoicesForLang_(lang));
-
-          // If natural voices are currently available for the language or the
-          // language does not support natural voices, set the status to
-          // available. Otherwise, set the status to install and unavailabled.
-          this.setLocalStatus(
-              lang,
-              voicesForLanguageAreAvailable ?
-                  VoiceClientSideStatusCode.AVAILABLE :
-                  VoiceClientSideStatusCode.INSTALLED_AND_UNAVAILABLE);
-          break;
-        default:
-          // This ensures the switch statement is exhaustive
-          assertNotReachedCase(newStatusCode);
-      }
-    } else if (isVoicePackStatusError(newStatus)) {
+  private updateApplicationState_(
+      lang: string, newStatus: VoiceInstallationState) {
+    if (isVoicePackStatusError(newStatus)) {
       if (this.visualBrowserProxy_.isReadAnythingImprovedUiEnabled()) {
         const pendingLang = this.getPendingTargetLanguage();
         if (pendingLang &&
@@ -823,27 +764,66 @@ export class VoiceLanguageController {
       } else {
         this.autoSwitchVoice_(lang);
       }
-      const newStatusCode = newStatus.code;
+    }
 
-      switch (newStatusCode) {
-        case VoicePackServerStatusErrorCode.OTHER:
-        case VoicePackServerStatusErrorCode.WRONG_ID:
-        case VoicePackServerStatusErrorCode.NEED_REBOOT:
-        case VoicePackServerStatusErrorCode.UNSUPPORTED_PLATFORM:
-        case VoicePackServerStatusErrorCode.NOT_REACHED:
-          this.setLocalStatus(lang, VoiceClientSideStatusCode.ERROR_INSTALLING);
-          break;
-        case VoicePackServerStatusErrorCode.ALLOCATION:
-          this.setLocalStatus(
-              lang, VoiceClientSideStatusCode.INSTALL_ERROR_ALLOCATION);
-          break;
-        default:
-          // This ensures the switch statement is exhaustive
-          assertNotReachedCase(newStatusCode);
-      }
-    } else {
-      // Couldn't parse the response
-      this.setLocalStatus(lang, VoiceClientSideStatusCode.ERROR_INSTALLING);
+    switch (newStatus) {
+      case VoiceInstallationState.kNotInstalled:
+        this.triggerInstall_(lang);
+        break;
+      case VoiceInstallationState.kInstalling:
+        // Do nothing. Locally, we may time out a slow request and mark it as
+        // errored, and we don't want to overwrite that state here.
+        break;
+      case VoiceInstallationState.kInstalled:
+        // Force a refresh of the voices list since we might not get an update
+        // the voices have changed.
+        this.refreshAvailableVoices_(/*forceRefresh=*/ true);
+
+        if (this.visualBrowserProxy_.isReadAnythingImprovedUiEnabled()) {
+          const pendingLang = this.getPendingTargetLanguage();
+          if (pendingLang &&
+              (pendingLang === lang ||
+               getVoicePackConvertedLangIfExists(pendingLang) === lang)) {
+            this.activatePendingLanguageIfAvailable_(pendingLang);
+          } else if (
+              this.getCurrentLanguage() ===
+                  this.audioBrowserProxy_.getBaseLanguageForSpeech() &&
+              !this.currentVoiceIsUserChosen_()) {
+            // Ensure a previously selected user preferred voice is used
+            // over the default, if available.
+            this.setUserPreferredVoiceFromPrefs_();
+          }
+        } else {
+          this.autoSwitchVoice_(lang);
+        }
+
+        // Even though the voice may be installed on disk, it still may not be
+        // available to the speechSynthesis API. Check whether to mark the
+        // voice as AVAILABLE or INSTALLED_AND_UNAVAILABLE
+        const voicesForLanguageAreAvailable = isLanguageLocallyAvailable(
+            lang, this.getAvailableVoicesForLang_(lang));
+
+        // If natural voices are currently available for the language or the
+        // language does not support natural voices, set the status to
+        // available. Otherwise, set the status to install and unavailabled.
+        this.setLocalStatus(
+            lang,
+            voicesForLanguageAreAvailable ?
+                VoiceClientSideStatusCode.AVAILABLE :
+                VoiceClientSideStatusCode.INSTALLED_AND_UNAVAILABLE);
+        break;
+      case VoiceInstallationState.kOther:
+      case VoiceInstallationState.kWrongId:
+      case VoiceInstallationState.kNeedReboot:
+        this.setLocalStatus(lang, VoiceClientSideStatusCode.ERROR_INSTALLING);
+        break;
+      case VoiceInstallationState.kAllocation:
+        this.setLocalStatus(
+            lang, VoiceClientSideStatusCode.INSTALL_ERROR_ALLOCATION);
+        break;
+      default:
+        // This ensures the switch statement is exhaustive
+        assertNotReachedCase(newStatus);
     }
   }
 
@@ -865,7 +845,7 @@ export class VoiceLanguageController {
   private requestInstall_(
       language: string, retryIfPreviousInstallFailed: boolean): boolean {
     const serverStatus = this.getServerStatus(language);
-    if (!serverStatus) {
+    if (serverStatus === null) {
       if (retryIfPreviousInstallFailed) {
         this.forceInstallRequest_(language, /* isRetry = */ false);
       } else {
@@ -875,8 +855,7 @@ export class VoiceLanguageController {
       return true;
     }
 
-    if (isVoicePackStatusSuccess(serverStatus) &&
-        serverStatus.code === VoicePackServerStatusSuccessCode.NOT_INSTALLED) {
+    if (serverStatus === VoiceInstallationState.kNotInstalled) {
       this.model_.addLanguageForDownload(language);
       this.requestInfo_(language);
       return true;
