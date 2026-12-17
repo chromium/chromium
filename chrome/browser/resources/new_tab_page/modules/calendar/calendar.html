@@ -41,6 +41,8 @@ ${this.zeroState_ ? html`
           'modulesCalendarOpenCalendar' : 'modulesCalendarSeeMoreAcc')}">
     ${this.i18n(this.widgetPlatformEnabled_ ?
         'modulesCalendarOpenCalendar' : 'modulesCalendarSeeMore')}
-    <div id="hoverContainer"></div>
+    ${!this.widgetPlatformEnabled_ ? html`
+      <div id="hoverContainer"></div>
+    ` : ''}
   </a>
 </div>

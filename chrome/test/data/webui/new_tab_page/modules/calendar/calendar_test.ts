@@ -409,14 +409,20 @@ suite('NewTabPageModulesCalendarTest', () => {
 
           const hostRect = host.getBoundingClientRect();
           const seeMoreRect = element.$.seeMore.getBoundingClientRect();
-          assertTrue(Math.abs(seeMoreRect.height - 46) <= 1);
+          assertTrue(Math.abs(seeMoreRect.height - 32) <= 1);
           assertTrue(Math.abs(seeMoreRect.bottom - hostRect.bottom) <= 1);
 
           const footerLink =
               element.$.seeMore.querySelector<HTMLAnchorElement>('a');
           assertTrue(!!footerLink);
-          assertTrue(Math.abs(footerLink.getBoundingClientRect().height - 36) <=
-                     1);
+          const footerLinkStyle = getComputedStyle(footerLink);
+          assertEquals('12px', footerLinkStyle.fontSize);
+          assertEquals('18px', footerLinkStyle.lineHeight);
+          assertEquals('0px', footerLinkStyle.paddingLeft);
+          const footerLinkRect = footerLink.getBoundingClientRect();
+          assertTrue(Math.abs(footerLinkRect.height - 18) <= 1);
+          assertTrue(Math.abs(footerLinkRect.left - hostRect.left) <= 1);
+          assertEquals(null, footerLink.querySelector('#hoverContainer'));
 
           const rows = Array.from(
               element.shadowRoot.querySelectorAll<HTMLElement>(

@@ -193,33 +193,30 @@ a:focus-visible {
 :host-context([widget-platform-enabled])
     #eventsList:has(> .row:is([expanded], [double-booked]):last-child) +
     #seeMore {
-  align-items: flex-end;
+  align-items: center;
   background-color: transparent;
   border-radius: 0;
   box-sizing: border-box;
   display: flex;
   flex-shrink: 0;
-  height: 46px;
-  margin: 0;
-  margin-top: auto;
-  padding: 10px 0 0;
+  height: 32px;
+  margin: auto 0 0;
+  padding: 8px 0 0;
 }
 
 :host-context([widget-platform-enabled]) #seeMore a {
   align-items: center;
-  border-radius: 100px;
+  border-radius: 4px;
   display: inline-flex;
-  height: 36px;
-  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  padding: 0;
   width: auto;
 }
 
-:host-context([widget-platform-enabled]) #seeMore:hover #hoverContainer {
-  display: none;
-}
-
-:host-context([widget-platform-enabled]) #seeMore a:hover #hoverContainer {
-  display: block;
+:host-context([widget-platform-enabled]) #seeMore a:hover {
+  text-decoration: underline;
 }
 
 #zeroState {
