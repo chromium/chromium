@@ -30,6 +30,7 @@
 @class BrowserLayoutState;
 @protocol FindInPageCommands;
 class FullscreenBrowserAgent;
+@protocol FullscreenCommands;
 @protocol GeminiCommands;
 @protocol HelpCommands;
 @protocol IncognitoReauthCommands;
@@ -67,6 +68,7 @@ struct BrowserViewControllerDependencies {
   id<SceneCommands> sceneHandler;
   id<ToolbarCommands> toolbarHandler;
   id<FindInPageCommands> findInPageCommandsHandler;
+  id<FullscreenCommands> fullscreenHandler;
   id<GeminiCommands> geminiHandler;
   LayoutGuideCenter* layoutGuideCenter;
   BOOL isOffTheRecord;

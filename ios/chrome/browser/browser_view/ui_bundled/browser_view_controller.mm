@@ -62,6 +62,7 @@
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/browser_coordinator_commands.h"
 #import "ios/chrome/browser/shared/public/commands/find_in_page_commands.h"
+#import "ios/chrome/browser/shared/public/commands/fullscreen_commands.h"
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
 #import "ios/chrome/browser/shared/public/commands/help_commands.h"
 #import "ios/chrome/browser/shared/public/commands/popup_menu_commands.h"
@@ -336,6 +337,9 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
 // Command handler for find in page commands.
 @property(nonatomic, weak) id<FindInPageCommands> findInPageCommandsHandler;
 
+// Command handler for fullscreen commands.
+@property(nonatomic, weak) id<FullscreenCommands> fullscreenHandler;
+
 // Coordinator of primary and secondary toolbars.
 @property(nonatomic, strong) MainToolbarCoordinator* toolbarCoordinator;
 
@@ -416,6 +420,7 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
     self.popupMenuCommandsHandler = dependencies.popupMenuCommandsHandler;
     self.sceneHandler = dependencies.sceneHandler;
     self.findInPageCommandsHandler = dependencies.findInPageCommandsHandler;
+    self.fullscreenHandler = dependencies.fullscreenHandler;
     self.geminiHandler = dependencies.geminiHandler;
     _isOffTheRecord = dependencies.isOffTheRecord;
     _activityReporter = [[ActivityReporterWithIncognito alloc]
@@ -804,6 +809,12 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
     completion();
   } else {
     self.inNewTabAnimation = YES;
+    // Exit fullscreen so the toolbar and tab grid button target are visible
+    // for the background tab animation.
+    [self.fullscreenHandler
+        exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::
+                                      kNewTabAnimation
+                         animated:YES];
     const CGFloat kAnimatedViewSize = 50;
     BackgroundTabAnimationView* animatedView =
         [[BackgroundTabAnimationView alloc]

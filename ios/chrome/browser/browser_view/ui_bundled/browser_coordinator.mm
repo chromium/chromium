@@ -1019,6 +1019,8 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
       HandlerForProtocol(_dispatcher, ToolbarCommands);
   _viewControllerDependencies.findInPageCommandsHandler =
       HandlerForProtocol(_dispatcher, FindInPageCommands);
+  _viewControllerDependencies.fullscreenHandler =
+      HandlerForProtocol(_dispatcher, FullscreenCommands);
   if (IsPageActionMenuEnabled()) {
     _viewControllerDependencies.geminiHandler =
         HandlerForProtocol(_dispatcher, GeminiCommands);

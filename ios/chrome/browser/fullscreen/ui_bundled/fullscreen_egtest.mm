@@ -33,6 +33,7 @@
 #import "ios/testing/earl_grey/disabled_test_macros.h"
 #import "ios/testing/earl_grey/earl_grey_test.h"
 #import "ios/web/common/features.h"
+#import "ios/web/public/test/element_selector.h"
 #import "net/test/embedded_test_server/embedded_test_server.h"
 #import "net/test/embedded_test_server/http_response.h"
 #import "ui/base/l10n/l10n_util.h"
@@ -889,6 +890,51 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
   [[AppLaunchManager sharedManager] backgroundAndForegroundApp];
 
   [ChromeEarlGreyUI waitForToolbarVisible:YES];
+}
+
+// Tests that opening a link in a new background tab while in fullscreen exits
+// fullscreen for the background tab animation and records `kNewTabAnimation`.
+- (void)testOpenLinkInNewTabExitsFullscreen {
+  if ([ChromeEarlGrey isIPadIdiom]) {
+    EARL_GREY_TEST_SKIPPED(
+        @"Background tab animation only runs when tab strip is not shown.");
+  }
+
+  _responses["/tallpage"] = base::StringPrintf(
+      "<a href='/destination' id='link' "
+      "style='position:fixed;top:50%%;left:40%%'>Open link</a>"
+      "<p style='height:%dem'>Tall page</p>",
+      kPageHeightEM);
+  _responses["/destination"] = "<p>Destination</p>";
+
+  const GURL URL = self.testServer->GetURL("/tallpage");
+  [ChromeEarlGrey loadURL:URL withTimeout:kWaitForPageLoadTimeout];
+  [ChromeEarlGreyUI waitForToolbarVisible:YES];
+  [ChromeEarlGrey waitForPageToFinishLoading];
+
+  HideToolbarUsingUI();
+  [ChromeEarlGreyUI waitForToolbarVisible:NO];
+
+  GREYAssertNil([MetricsAppInterface setupHistogramTester],
+                @"Failed to set up histogram tester.");
+
+  [ChromeEarlGreyUI
+      longPressElementOnWebView:[ElementSelector selectorWithElementID:"link"]];
+  [[EarlGrey
+      selectElementWithMatcher:chrome_test_util::OpenLinkInNewTabButton()]
+      performAction:grey_tap()];
+  [ChromeEarlGrey waitForMainTabCount:2];
+  [ChromeEarlGreyUI waitForToolbarVisible:YES];
+
+  NSError* exitError = [MetricsAppInterface
+       expectCount:1
+         forBucket:static_cast<int>(
+                       FullscreenModeTransitionTrigger::kNewTabAnimation)
+      forHistogram:@(kExitFullscreenModeTransitionTriggerHistogram)];
+  GREYAssertNil(exitError, @"Histogram error: %@", exitError);
+
+  GREYAssertNil([MetricsAppInterface releaseHistogramTester],
+                @"Failed to release histogram tester.");
 }
 
 // Tests that tapping on the collapsed primary toolbar exits force fullscreen
