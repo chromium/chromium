@@ -43,7 +43,6 @@
 #include "chrome/browser/ui/views/permissions/chip/permission_chip_view.h"
 #include "chrome/browser/ui/views/permissions/chip/webui_permission_chip.h"
 #include "chrome/browser/ui/views/permissions/chip/webui_permission_dashboard.h"
-#include "chrome/browser/ui/views/permissions/embedded_permission_prompt_base_view.h"
 #include "chrome/browser/ui/views/permissions/permission_prompt_bubble_base_view.h"
 #include "chrome/test/permissions/permission_request_manager_test_api.h"
 #include "components/content_settings/browser/page_specific_content_settings.h"
@@ -51,12 +50,9 @@
 #include "components/permissions/permission_request_manager.h"
 #include "components/permissions/permission_uma_constants.h"
 #include "components/permissions/request_type.h"
-#include "components/permissions/test/mock_permission_request.h"
 #include "components/permissions/test/permission_request_observer.h"
-#include "third_party/blink/public/common/features_generated.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/interaction/element_test_util.h"
-#include "ui/views/widget/widget.h"
 #include "ui/webui/tracked_element/tracked_element_handler.h"
 #include "ui/webui/tracked_element/tracked_element_handler_document_singleton.h"
 #endif
@@ -1431,133 +1427,6 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksPermissionChipBrowserTest,
   EXPECT_FALSE(test_observer.is_showing_history[1]);
 
   prompt_observer->RemoveObserver(&test_observer);
-}
-
-class ContextualTasksEmbeddedPermissionPromptBrowserTest
-    : public ContextualTasksPermissionChipBrowserTest {
- public:
-  ContextualTasksEmbeddedPermissionPromptBrowserTest() {
-    pepc_feature_list_.InitAndEnableFeature(
-        blink::features::kGeolocationElement);
-  }
-
- private:
-  base::test::ScopedFeatureList pepc_feature_list_;
-};
-
-// Regression test for b/594600897: Verify that a `<geolocation>` embedded
-// permission request in the Contextual Tasks side panel (which hosts web
-// origins without a `TabInterface`, using `LocationBarOverrideData` and
-// `BrowserWindowInterface`) displays the embedded permission prompt instead of
-// silently dropping it.
-IN_PROC_BROWSER_TEST_F(ContextualTasksEmbeddedPermissionPromptBrowserTest,
-                       EmbeddedGeolocationElementShowsPromptInSidePanel) {
-  auto* service =
-      contextual_tasks::ContextualTasksUiServiceFactory::GetForBrowserContext(
-          browser()->GetProfile());
-  auto* tab = TabListInterface::From(browser())->GetActiveTab();
-  service->InitSidePanelWithGhostLoader(browser(), tab, nullptr);
-
-  auto* panel_controller =
-      contextual_tasks::ContextualTasksPanelController::From(browser());
-  ASSERT_TRUE(panel_controller);
-  EXPECT_TRUE(base::test::RunUntil(
-      [&]() { return panel_controller->IsPanelOpenForContextualTask(); }));
-
-  content::WebContents* panel_contents =
-      panel_controller->GetActiveWebContents();
-  ASSERT_TRUE(panel_contents);
-  EXPECT_TRUE(content::WaitForLoadStop(panel_contents));
-  // Commit a navigation so `panel_contents` has a `RenderWidgetHostView` and
-  // `GetContentNativeView()` is attached to the browser window widget.
-  ASSERT_TRUE(content::NavigateToURL(panel_contents, GURL("about:blank")));
-  ASSERT_TRUE(panel_contents->GetContentNativeView());
-
-  ASSERT_EQ(tabs::TabInterface::MaybeGetFromContents(panel_contents), nullptr);
-  ASSERT_NE(
-      location_bar::LocationBarOverrideData::FromWebContents(panel_contents),
-      nullptr);
-
-  auto* prm =
-      permissions::PermissionRequestManager::FromWebContents(panel_contents);
-  ASSERT_TRUE(prm);
-
-  permissions::PermissionRequestObserver observer(panel_contents);
-  auto request = std::make_unique<permissions::MockPermissionRequest>(
-      GURL("https://www.google.com"), permissions::RequestType::kGeolocation,
-      /*embedded_permission_element_initiated=*/true);
-  prm->AddRequest(panel_contents->GetPrimaryMainFrame(), std::move(request));
-  observer.Wait();
-
-  EXPECT_TRUE(observer.request_shown());
-  EXPECT_FALSE(observer.is_view_recreate_failed());
-  EXPECT_EQ(prm->current_request_prompt_disposition_for_testing(),
-            permissions::PermissionPromptDisposition::ELEMENT_ANCHORED_BUBBLE);
-  ASSERT_NE(prm->GetEmbeddedPromptFlowModel(), nullptr);
-  EXPECT_NE(prm->GetEmbeddedPromptFlowModel()->prompt_content_scrim(), nullptr);
-  EXPECT_NE(ui::ElementTracker::GetElementTracker()->GetElementInAnyContext(
-                EmbeddedPermissionPromptBaseView::kMainViewId),
-            nullptr);
-
-  // `Dismiss()` finishes the request synchronously, but the prompt widget
-  // closes asynchronously, so wait for both.
-  prm->Dismiss(/*prompt_options=*/std::monostate());
-  EXPECT_TRUE(base::test::RunUntil([prm] {
-    return !prm->IsRequestInProgress() &&
-           ui::ElementTracker::GetElementTracker()->GetElementInAnyContext(
-               EmbeddedPermissionPromptBaseView::kMainViewId) == nullptr;
-  }));
-}
-
-// Verify that an embedded permission request on a side panel `WebContents`
-// whose `GetContentNativeView()` has no top-level `views::Widget` (e.g. before
-// a navigation commits) is cleanly ignored rather than creating a widget-less
-// prompt that leaves the request stuck in progress.
-IN_PROC_BROWSER_TEST_F(ContextualTasksEmbeddedPermissionPromptBrowserTest,
-                       EmbeddedGeolocationElementIgnoredWhenNoTopLevelWidget) {
-  auto* service =
-      contextual_tasks::ContextualTasksUiServiceFactory::GetForBrowserContext(
-          browser()->GetProfile());
-  auto* tab = TabListInterface::From(browser())->GetActiveTab();
-  service->InitSidePanelWithGhostLoader(browser(), tab, nullptr);
-
-  auto* panel_controller =
-      contextual_tasks::ContextualTasksPanelController::From(browser());
-  ASSERT_TRUE(panel_controller);
-  EXPECT_TRUE(base::test::RunUntil(
-      [&]() { return panel_controller->IsPanelOpenForContextualTask(); }));
-
-  content::WebContents* panel_contents =
-      panel_controller->GetActiveWebContents();
-  ASSERT_TRUE(panel_contents);
-  EXPECT_TRUE(content::WaitForLoadStop(panel_contents));
-
-  ASSERT_EQ(tabs::TabInterface::MaybeGetFromContents(panel_contents), nullptr);
-  ASSERT_NE(
-      location_bar::LocationBarOverrideData::FromWebContents(panel_contents),
-      nullptr);
-  ASSERT_EQ(views::Widget::GetTopLevelWidgetForNativeView(
-                panel_contents->GetContentNativeView()),
-            nullptr);
-
-  auto* prm =
-      permissions::PermissionRequestManager::FromWebContents(panel_contents);
-  ASSERT_TRUE(prm);
-
-  permissions::PermissionRequestObserver observer(panel_contents);
-  auto request = std::make_unique<permissions::MockPermissionRequest>(
-      GURL("https://www.google.com"), permissions::RequestType::kGeolocation,
-      /*embedded_permission_element_initiated=*/true);
-  prm->AddRequest(panel_contents->GetPrimaryMainFrame(), std::move(request));
-  observer.Wait();
-
-  EXPECT_FALSE(observer.request_shown());
-  EXPECT_TRUE(observer.is_view_recreate_failed());
-  EXPECT_FALSE(prm->IsRequestInProgress());
-  EXPECT_EQ(prm->GetEmbeddedPromptFlowModel(), nullptr);
-  EXPECT_EQ(ui::ElementTracker::GetElementTracker()->GetElementInAnyContext(
-                EmbeddedPermissionPromptBaseView::kMainViewId),
-            nullptr);
 }
 
 // When `kContextualTasksSidePanelRearchitecture` is disabled,

@@ -10,7 +10,6 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/logging.h"
-#include "build/build_config.h"
 #include "components/content_settings/core/common/features.h"
 #include "components/permissions/permission_decision.h"
 #include "components/permissions/permission_prompt_decision.h"
@@ -20,10 +19,6 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/child_process_id.h"
 #include "extensions/buildflags/buildflags.h"
-
-#if BUILDFLAG(ENABLE_EXTENSIONS_CORE) && !BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/ui/location_bar/location_bar_override_data.h"
-#endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "chrome/browser/profiles/profile.h"
@@ -123,18 +118,8 @@ GeolocationPermissionContextExtensions::DecidePermission(
   }
 
   extensions::mojom::ViewType view_type = extensions::GetViewType(web_contents);
-  // Secondary UI surfaces with their own location bar (such as the Contextual
-  // Tasks side panel) are component views that can prompt the user.
-  bool is_component_with_location_bar = false;
-#if !BUILDFLAG(IS_ANDROID)
-  is_component_with_location_bar =
-      view_type == extensions::mojom::ViewType::kComponent &&
-      location_bar::LocationBarOverrideData::FromWebContents(web_contents) !=
-          nullptr;
-#endif
   if (view_type != extensions::mojom::ViewType::kTabContents &&
-      view_type != extensions::mojom::ViewType::kInvalid &&
-      !is_component_with_location_bar) {
+      view_type != extensions::mojom::ViewType::kInvalid) {
     // The tab may have gone away, or the request may not be from a tab at all.
     // TODO(mpcomplete): the request could be from a background page or
     // extension popup (web_contents will have a different ViewType). But why do

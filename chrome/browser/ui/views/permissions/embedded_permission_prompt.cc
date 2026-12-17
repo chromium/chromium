@@ -39,18 +39,6 @@ EmbeddedPermissionPrompt::EmbeddedPermissionPrompt(
   prompt_model_ = delegate_->GetEmbeddedPromptFlowModel();
   CHECK(prompt_model_);
 
-  // If the tab/native view is closed, the scrim widget may be nullptr. In this
-  // scenario, skip showing the prompt.
-  permissions::EmbeddedPermissionPromptFlowModel::PromptContentScrim* scrim =
-      prompt_model_->EnsureContentScrim();
-  views::Widget* scrim_widget =
-      scrim ? static_cast<EmbeddedPermissionPromptContentScrim*>(scrim)
-                  ->GetWidget()
-            : nullptr;
-  if (!scrim_widget) {
-    return;
-  }
-
   EmbeddedPermissionPromptBaseView* prompt_view = nullptr;
 
   switch (prompt_variant()) {
@@ -95,6 +83,18 @@ EmbeddedPermissionPrompt::EmbeddedPermissionPrompt(
 
   if (prompt_view) {
     prompt_view_tracker_.SetView(prompt_view);
+    permissions::EmbeddedPermissionPromptFlowModel::PromptContentScrim* scrim =
+        prompt_model_->EnsureContentScrim();
+    views::Widget* scrim_widget = nullptr;
+    if (scrim) {
+      scrim_widget = static_cast<EmbeddedPermissionPromptContentScrim*>(scrim)
+                         ->GetWidget();
+    }
+    // If the tab/native view is closed, the `scrim_widget` may be
+    // nullptr. In this scenario, skip showing the prompt.
+    if (!scrim_widget) {
+      return;
+    }
     prompt_view->UpdateAnchor(scrim_widget);
     prompt_view->Show();
   }
@@ -339,9 +339,7 @@ void EmbeddedPermissionPrompt::CloseView() {
   if (auto* prompt_view = static_cast<EmbeddedPermissionPromptBaseView*>(
           prompt_view_tracker_.view())) {
     prompt_view->PrepareToClose();
-    if (views::Widget* widget = prompt_view->GetWidget()) {
-      widget->Close();
-    }
+    prompt_view->GetWidget()->Close();
     prompt_view_tracker_.SetView(nullptr);
   }
 }
