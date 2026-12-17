@@ -1,8 +1,8 @@
 Name: googleapis
 URL: https://github.com/googleapis/googleapis
 Version: N/A
-Revision: 9fccd59571a6e436c9d36d3803b4006b02554561
-Update Mechanism: Manual
+Revision: 8f60d7781bea4ed71eac768811dc11e19f9bc6dd
+Update Mechanism: Autoroll
 License: Apache-2.0
 License File: src/LICENSE
 Shipped: yes
