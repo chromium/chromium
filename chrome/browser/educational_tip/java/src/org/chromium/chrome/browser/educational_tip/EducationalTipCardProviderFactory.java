@@ -19,6 +19,7 @@ import org.chromium.chrome.browser.educational_tip.cards.TabGroupPromoCoordinato
 import org.chromium.chrome.browser.educational_tip.cards.TabGroupSyncPromoCoordinator;
 import org.chromium.chrome.browser.educational_tip.cards.TipsNotificationsPromoCoordinator;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType;
+import org.chromium.chrome.browser.profiles.Profile;
 
 /** A factory interface for building a EducationalTipCardProvider instance. */
 @NullMarked
@@ -29,6 +30,7 @@ public class EducationalTipCardProviderFactory {
             Runnable onModuleClickedCallback,
             CallbackController callbackController,
             EducationTipModuleActionDelegate actionDelegate,
+            Profile profile,
             Runnable removeModuleCallback) {
         switch (moduleType) {
             case ModuleType.DEFAULT_BROWSER_PROMO:
@@ -47,6 +49,7 @@ public class EducationalTipCardProviderFactory {
                         onModuleClickedCallback,
                         callbackController,
                         actionDelegate,
+                        profile,
                         removeModuleCallback);
             case ModuleType.ENHANCED_SAFE_BROWSING_PROMO:
                 return new EnhancedSafeBrowsingPromoCoordinator(
@@ -59,7 +62,7 @@ public class EducationalTipCardProviderFactory {
                         onModuleClickedCallback, actionDelegate);
             case ModuleType.NTP_THEME_PROMO:
                 return new NtpThemePromoCoordinator(
-                        onModuleClickedCallback, callbackController, actionDelegate);
+                        onModuleClickedCallback, callbackController, actionDelegate, profile);
             case ModuleType.TIPS_NOTIFICATIONS_PROMO:
                 return new TipsNotificationsPromoCoordinator(
                         onModuleClickedCallback,

@@ -53,6 +53,7 @@ public class HistorySyncPromoCoordinator
             Runnable onModuleClickedCallback,
             CallbackController callbackController,
             EducationTipModuleActionDelegate actionDelegate,
+            Profile profile,
             Runnable removeModuleCallback) {
         mActionDelegate = actionDelegate;
 
@@ -92,10 +93,6 @@ public class HistorySyncPromoCoordinator
                             }
                             onModuleClickedCallback.run();
                         });
-
-        Profile profile =
-                assumeNonNull(mActionDelegate.getProfileSupplier().get()).getOriginalProfile();
-        assert profile != null;
 
         mIdentityManager = IdentityServicesProvider.get().getIdentityManager(profile);
         assert mIdentityManager != null;

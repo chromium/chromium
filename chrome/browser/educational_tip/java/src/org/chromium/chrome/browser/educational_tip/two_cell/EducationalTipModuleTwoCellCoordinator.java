@@ -216,6 +216,7 @@ public class EducationalTipModuleTwoCellCoordinator implements ModuleProvider {
                             },
                             mCallbackController,
                             mActionDelegate,
+                            mModuleDelegate.getProfile(),
                             this::updateModule));
         }
     }

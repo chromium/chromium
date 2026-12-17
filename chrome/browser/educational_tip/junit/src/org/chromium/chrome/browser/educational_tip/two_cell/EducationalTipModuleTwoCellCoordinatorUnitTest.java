@@ -29,6 +29,7 @@ import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.FakeTimeTestRule;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.educational_tip.EducationTipModuleActionDelegate;
 import org.chromium.chrome.browser.educational_tip.R;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate;
@@ -36,7 +37,12 @@ import org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.setup_list.SetupListManager;
 import org.chromium.chrome.browser.setup_list.SetupListModuleUtils;
+import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
+import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.signin.SigninFeatures;
+import org.chromium.components.signin.identitymanager.IdentityManager;
+import org.chromium.components.sync.SyncService;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.shadows.ShadowAppCompatResources;
 
@@ -59,6 +65,9 @@ public class EducationalTipModuleTwoCellCoordinatorUnitTest {
     @Mock private Profile mProfile;
     @Mock private BottomSheetController mBottomSheetController;
     @Mock private SetupListManager mSetupListManager;
+    @Mock private IdentityServicesProvider mIdentityServicesProvider;
+    @Mock private IdentityManager mIdentityManager;
+    @Mock private SyncService mSyncService;
 
     @Captor private ArgumentCaptor<PropertyModel> mPropertyModelCaptor;
 
@@ -127,6 +136,25 @@ public class EducationalTipModuleTwoCellCoordinatorUnitTest {
                 R.drawable.address_bar_placement_promo_logo,
                 model.get(EducationalTipModuleTwoCellProperties.ITEM_2_ICON).intValue());
         assertNotNull(model.get(EducationalTipModuleTwoCellProperties.ITEM_2_CLICK_HANDLER));
+    }
+
+    @Test
+    @EnableFeatures(SigninFeatures.ENABLE_ACTIVITYLESS_SIGNIN_ALL_ENTRY_POINT)
+    public void testShowModule_CardsUseMagicStackProfile() {
+        IdentityServicesProvider.setInstanceForTests(mIdentityServicesProvider);
+        when(mIdentityServicesProvider.getIdentityManager(mProfile)).thenReturn(mIdentityManager);
+        SyncServiceFactory.setInstanceForTesting(mSyncService);
+        SetupListModuleUtils.setRankedModuleTypesForTesting(
+                Arrays.asList(
+                        ModuleType.HISTORY_SYNC_PROMO, ModuleType.ENHANCED_SAFE_BROWSING_PROMO));
+        mCoordinator =
+                new EducationalTipModuleTwoCellCoordinator(
+                        MODULE_TYPE, mModuleDelegate, mActionDelegate);
+
+        mCoordinator.showModule();
+
+        // The history sync card observes the sign-in state of the magic stack's profile.
+        verify(mIdentityManager).addObserver(any());
     }
 
     @Test

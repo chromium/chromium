@@ -4,8 +4,6 @@
 
 package org.chromium.chrome.browser.educational_tip.cards;
 
-import static org.chromium.build.NullUtil.assumeNonNull;
-
 import androidx.annotation.DrawableRes;
 
 import org.chromium.base.CallbackController;
@@ -15,23 +13,28 @@ import org.chromium.chrome.browser.educational_tip.EducationalTipCardProvider;
 import org.chromium.chrome.browser.educational_tip.R;
 import org.chromium.chrome.browser.ntp_customization.theme.NtpCustomizationPromoManager;
 import org.chromium.chrome.browser.ntp_customization.theme.NtpCustomizationPromoManager.SnackBarState;
+import org.chromium.chrome.browser.profiles.Profile;
 
 /** Coordinator for the NTP theme promo card. */
 @NullMarked
 public class NtpThemePromoCoordinator implements EducationalTipCardProvider {
     private final EducationTipModuleActionDelegate mActionDelegate;
+    private final Profile mProfile;
     private final Runnable mOnClickedRunnable;
 
     /**
      * @param onModuleClickedCallback The callback to be called when the module is clicked.
      * @param callbackController The instance of {@link CallbackController}.
      * @param actionDelegate The instance of {@link EducationTipModuleActionDelegate}.
+     * @param profile The profile of the magic stack.
      */
     public NtpThemePromoCoordinator(
             Runnable onModuleClickedCallback,
             CallbackController callbackController,
-            EducationTipModuleActionDelegate actionDelegate) {
+            EducationTipModuleActionDelegate actionDelegate,
+            Profile profile) {
         mActionDelegate = actionDelegate;
+        mProfile = profile;
 
         mOnClickedRunnable =
                 callbackController.makeCancelable(
@@ -69,8 +72,7 @@ public class NtpThemePromoCoordinator implements EducationalTipCardProvider {
 
     @Override
     public void onCardClicked() {
-        NtpCustomizationPromoManager.getForProfile(
-                        assumeNonNull(mActionDelegate.getProfileSupplier().get()))
+        NtpCustomizationPromoManager.getForProfile(mProfile)
                 .maybeUpdateShowThemeTipSnackbarState(SnackBarState.PROMO_OPEN, /* taskId= */ 0);
         mOnClickedRunnable.run();
     }

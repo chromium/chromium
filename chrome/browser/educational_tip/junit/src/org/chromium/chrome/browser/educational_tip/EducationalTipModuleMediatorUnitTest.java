@@ -32,8 +32,6 @@ import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.Callback;
 import org.chromium.base.FakeTimeTestRule;
-import org.chromium.base.supplier.ObservableSuppliers;
-import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.educational_tip.cards.HistorySyncPromoCoordinator;
@@ -91,7 +89,6 @@ public class EducationalTipModuleMediatorUnitTest {
     @Captor private ArgumentCaptor<BottomSheetObserver> mBottomSheetObserverCaptor;
     @Captor private ArgumentCaptor<Callback<Boolean>> mTrackerInitializedCallbackCaptor;
 
-    SettableMonotonicObservableSupplier<Profile> mProfileSupplier;
     private Context mContext;
     private @ModuleType int mDefaultModuleTypeForTesting;
     private EducationalTipModuleMediator mEducationalTipModuleMediator;
@@ -112,10 +109,6 @@ public class EducationalTipModuleMediatorUnitTest {
         when(mActionDelegate.getBottomSheetController()).thenReturn(mBottomSheetController);
 
         // Setup for History sync promo
-        mProfileSupplier = ObservableSuppliers.createMonotonic();
-        mProfileSupplier.set(mProfile);
-        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
-        when(mActionDelegate.getProfileSupplier()).thenReturn(mProfileSupplier);
         when(mModuleDelegate.getProfile()).thenReturn(mProfile);
         IdentityServicesProvider.setInstanceForTests(mIdentityServicesProvider);
         when(mIdentityServicesProvider.getIdentityManager(mProfile)).thenReturn(mIdentityManager);
@@ -264,7 +257,6 @@ public class EducationalTipModuleMediatorUnitTest {
     public void testHistorySyncPromo_SetupList_AnimationFlow() {
         mEducationalTipModuleMediator.setModuleTypeForTesting(ModuleType.HISTORY_SYNC_PROMO);
         when(mSetupListManager.isSetupListModule(ModuleType.HISTORY_SYNC_PROMO)).thenReturn(true);
-        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
 
         mEducationalTipModuleMediator.showModule();
 
@@ -616,9 +608,6 @@ public class EducationalTipModuleMediatorUnitTest {
         mEducationalTipModuleMediator.setModuleTypeForTesting(
                 ModuleType.ENHANCED_SAFE_BROWSING_PROMO);
         verify(mBottomSheetController).addObserver(mBottomSheetObserverCaptor.capture());
-        // updateModule() uses the magic stack's profile, not the profile of the action delegate.
-        when(mActionDelegate.getProfileSupplier())
-                .thenReturn(ObservableSuppliers.createMonotonic());
 
         // Simulate sheet dismissal.
         mBottomSheetObserverCaptor

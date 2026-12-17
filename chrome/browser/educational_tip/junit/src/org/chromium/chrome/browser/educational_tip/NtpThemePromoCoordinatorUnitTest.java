@@ -19,7 +19,6 @@ import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
 
 import org.chromium.base.CallbackController;
-import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.educational_tip.cards.NtpThemePromoCoordinator;
 import org.chromium.chrome.browser.ntp_customization.theme.NtpCustomizationPromoManager;
@@ -44,11 +43,12 @@ public class NtpThemePromoCoordinatorUnitTest {
     public void setUp() {
         UserPrefs.setPrefServiceForTesting(mProfile, PrefService.createForTesting());
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
-        when(mActionDelegate.getProfileSupplier())
-                .thenReturn(ObservableSuppliers.createNonNull(mProfile));
         mNtpThemePromoCoordinator =
                 new NtpThemePromoCoordinator(
-                        mOnModuleClickedCallback, new CallbackController(), mActionDelegate);
+                        mOnModuleClickedCallback,
+                        new CallbackController(),
+                        mActionDelegate,
+                        mProfile);
     }
 
     @After

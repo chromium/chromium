@@ -6,10 +6,8 @@ package org.chromium.chrome.browser.educational_tip;
 
 import android.content.Context;
 
-import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.hub.PaneId;
-import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncConfig;
 import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncCoordinator;
@@ -17,14 +15,14 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.signin.metrics.SigninAccessPoint;
 
 /** The delegate to provide actions for the educational tips module. */
+// TODO(crbug.com/579838538): Pass the magic stack profile to the methods that need a profile, e.g.
+// openNtpThemeCustomizationBottomSheet() and showHistorySyncOptInLegacy(), instead of using the
+// profile of the activity.
 @NullMarked
 public interface EducationTipModuleActionDelegate {
 
     /** Gets the application context. */
     Context getContext();
-
-    /** Gets the profile supplier. */
-    MonotonicObservableSupplier<Profile> getProfileSupplier();
 
     /** Gets the tab model selector. */
     TabModelSelector getTabModelSelector();

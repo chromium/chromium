@@ -122,6 +122,7 @@ public class EducationalTipModuleMediator {
                         this::onCardClicked,
                         mCallbackController,
                         mActionDelegate,
+                        mModuleDelegate.getProfile(),
                         removeModuleCallback);
         assumeNonNull(mEducationalTipCardProvider);
 

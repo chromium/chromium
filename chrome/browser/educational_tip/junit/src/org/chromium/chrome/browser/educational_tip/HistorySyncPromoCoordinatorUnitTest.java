@@ -24,7 +24,6 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.CallbackController;
-import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -70,9 +69,6 @@ public class HistorySyncPromoCoordinatorUnitTest {
 
     @Before
     public void setUp() {
-        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
-        when(mActionDelegate.getProfileSupplier())
-                .thenReturn(ObservableSuppliers.createNonNull(mProfile));
         IdentityServicesProvider.setInstanceForTests(mIdentityServicesProvider);
         when(mIdentityServicesProvider.getIdentityManager(mProfile)).thenReturn(mIdentityManager);
         SyncServiceFactory.setInstanceForTesting(mSyncService);
@@ -87,6 +83,7 @@ public class HistorySyncPromoCoordinatorUnitTest {
                         mOnModuleClickedCallback,
                         mCallbackController,
                         mActionDelegate,
+                        mProfile,
                         mRemoveModuleCallback);
     }
 

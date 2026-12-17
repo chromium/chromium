@@ -74,7 +74,6 @@ import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.supplier.LazyOneshotSupplier;
-import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.OneShotCallback;
@@ -3896,11 +3895,6 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
             @Override
             public Context getContext() {
                 return ChromeTabbedActivity.this;
-            }
-
-            @Override
-            public MonotonicObservableSupplier<Profile> getProfileSupplier() {
-                return mTabModelProfileSupplier;
             }
 
             @Override

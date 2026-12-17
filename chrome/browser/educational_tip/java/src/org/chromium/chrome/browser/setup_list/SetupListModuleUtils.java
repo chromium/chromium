@@ -10,6 +10,7 @@ import android.widget.ImageView;
 
 import androidx.annotation.VisibleForTesting;
 
+import org.chromium.base.ResettersForTesting;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.annotations.NullMarked;
@@ -166,6 +167,7 @@ public class SetupListModuleUtils {
 
     public static void setRankedModuleTypesForTesting(List<Integer> rankedModuleTypes) {
         sRankedModuleTypesForTesting = rankedModuleTypes;
+        ResettersForTesting.register(() -> sRankedModuleTypesForTesting = null);
     }
 
     /**

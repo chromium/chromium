@@ -36,6 +36,7 @@ import org.chromium.chrome.browser.educational_tip.EducationalTipCardProvider;
 import org.chromium.chrome.browser.educational_tip.EducationalTipCardProviderFactory;
 import org.chromium.chrome.browser.educational_tip.R;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.setup_list.SetupListModuleUtils;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
@@ -54,6 +55,7 @@ public class EducationalTipSetupListBottomSheetCoordinatorUnitTest {
 
     @Mock private BottomSheetController mBottomSheetController;
     @Mock private EducationTipModuleActionDelegate mActionDelegate;
+    @Mock private Profile mProfile;
 
     @Mock
     private Supplier<List<EducationalTipSetupListBottomSheetItem>>
@@ -141,6 +143,7 @@ public class EducationalTipSetupListBottomSheetCoordinatorUnitTest {
                             () -> {},
                             null,
                             mActionDelegate,
+                            mProfile,
                             () -> {});
             output.add(new EducationalTipSetupListBottomSheetItem(provider, null));
         }
