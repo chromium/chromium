@@ -3056,6 +3056,11 @@
       status: "stable",
     },
     {
+      // https://crbug.com/593195037
+      name: "EditingDisallowInsertLinkInPlainText",
+      status: "stable",
+    },
+    {
       // https://crbug.com/593238628
       name: "EditingParagraphInFlatTreeAvoidShadowBoundaries",
       status: "stable",

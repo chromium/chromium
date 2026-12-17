@@ -159,7 +159,6 @@ bool CompositeEditCommand::Apply() {
       case InputEvent::InputType::kInsertTranspose:
       case InputEvent::InputType::kInsertReplacementText:
       case InputEvent::InputType::kInsertCompositionText:
-      case InputEvent::InputType::kInsertLink:
       case InputEvent::InputType::kDeleteWordBackward:
       case InputEvent::InputType::kDeleteWordForward:
       case InputEvent::InputType::kDeleteSoftLineBackward:
@@ -171,6 +170,12 @@ bool CompositeEditCommand::Apply() {
       case InputEvent::InputType::kDeleteByCut:
       case InputEvent::InputType::kDeleteByDrag:
       case InputEvent::InputType::kNone:
+        break;
+      case InputEvent::InputType::kInsertLink:
+        if (RuntimeEnabledFeatures::
+                EditingDisallowInsertLinkInPlainTextEnabled()) {
+          return false;
+        }
         break;
       default:
         return false;
