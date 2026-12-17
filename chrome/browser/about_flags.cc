@@ -8283,13 +8283,6 @@ const FeatureEntry kFeatureEntries[] = {
      FEATURE_VALUE_TYPE(features::kElasticOverscroll)},
 #endif
 
-#if !BUILDFLAG(IS_ANDROID)
-    {"element-capture-cross-tab",
-     flag_descriptions::kCrossTabElementCaptureName,
-     flag_descriptions::kCrossTabElementCaptureDescription, kOsDesktop,
-     FEATURE_VALUE_TYPE(features::kElementCaptureOfOtherTabs)},
-#endif
-
     {"declarative-performance-observer",
      flag_descriptions::kDeclarativePerformanceObserverName,
      flag_descriptions::kDeclarativePerformanceObserverDescription, kOsAll,
@@ -8980,12 +8973,6 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kExtensionTabContextMenuDescription, kOsDesktop,
      FEATURE_VALUE_TYPE(extensions_features::kExtensionTabContextMenu)},
 #endif  // ENABLE_EXTENSIONS
-
-#if !BUILDFLAG(IS_ANDROID)
-    {"region-capture-cross-tab", flag_descriptions::kCrossTabRegionCaptureName,
-     flag_descriptions::kCrossTabRegionCaptureDescription, kOsDesktop,
-     FEATURE_VALUE_TYPE(features::kRegionCaptureOfOtherTabs)},
-#endif  // !BUILDFLAG(IS_ANDROID)
 
     {"skia-graphite", flag_descriptions::kSkiaGraphiteName,
      flag_descriptions::kSkiaGraphiteDescription, kOsAll,

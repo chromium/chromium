@@ -3329,15 +3329,6 @@
     "expiry_milestone": 200
   },
   {
-    "name": "element-capture-cross-tab",
-    "owners": [
-      "eladalon@chromium.org",
-      "jophba@chromium.org",
-      "mfoltz@chromium.org"
-    ],
-    "expiry_milestone": 160
-  },
-  {
     "name": "email-verification-protocol",
     "owners": [ "mamir@chromium.org", "web-identity-eng@google.com"],
     "expiry_milestone": 165
@@ -8466,15 +8457,6 @@
     "name": "refresh-feed-on-start",
     "owners": ["//chrome/android/feed/OWNERS", "jianli@chromium.org"],
     "expiry_milestone": 140
-  },
-  {
-    "name": "region-capture-cross-tab",
-    "owners": [
-      "eladalon@chromium.org",
-      "jophba@chromium.org",
-      "mfoltz@chromium.org"
-    ],
-    "expiry_milestone": 160
   },
   {
     "name": "reject-non-leaf-ecdsa-p256-for-known-roots",

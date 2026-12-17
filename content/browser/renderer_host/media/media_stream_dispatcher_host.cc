@@ -130,20 +130,13 @@ bool MayApplySubCaptureTarget(GlobalRenderFrameHostId capturing_id,
     return true;
   }
 
+  // Cross-tab capture is allowed for region capture, but not element capture.
   if (capturing_wc != captured_wc) {
     switch (type) {
       case media::mojom::SubCaptureTargetType::kCropTarget:
-        if (!base::FeatureList::IsEnabled(
-                features::kRegionCaptureOfOtherTabs)) {
-          return false;
-        }
         break;
       case media::mojom::SubCaptureTargetType::kRestrictionTarget:
-        if (!base::FeatureList::IsEnabled(
-                features::kElementCaptureOfOtherTabs)) {
-          return false;
-        }
-        break;
+        return false;
     }
   }
 

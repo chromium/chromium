@@ -980,18 +980,6 @@ BASE_FEATURE(kPushSubscriptionChangeEventOnResubscribe,
 BASE_FEATURE(kReduceSubresourceResponseStartedIPC,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-#if BUILDFLAG(ENABLE_SCREEN_CAPTURE)
-// When a Web application is video-capturing a tab, it can use the Region
-// Capture API to crop the resulting video.
-// - If `kRegionCaptureOfOtherTabs` is disabled, the Web application can only
-// crop self-capture tracks. (That is, cropping is only possible when the
-// application is capturing its own tab.)
-// - If `kRegionCaptureOfOtherTabs` is enabled, the Web application  can crop
-// video-captures of any tab (so long as that other tab collaborates by sending
-// a CropTarget).
-BASE_FEATURE(kRegionCaptureOfOtherTabs, base::FEATURE_ENABLED_BY_DEFAULT);
-#endif  // BUILDFLAG(ENABLE_SCREEN_CAPTURE)
-
 // RenderDocument:
 //
 // Currently, a RenderFrameHost represents neither a frame nor a document, but a
@@ -1376,18 +1364,6 @@ BASE_FEATURE(kV8AndroidDesktopHighEndConfig, base::FEATURE_DISABLED_BY_DEFAULT);
 
 // Enable WebAssembly baseline compilation (Liftoff).
 BASE_FEATURE(kWebAssemblyBaseline, base::FEATURE_ENABLED_BY_DEFAULT);
-
-#if BUILDFLAG(ENABLE_SCREEN_CAPTURE)
-// When a Web application is video-capturing a tab, it can use the Element
-// Capture API to restrict the resulting video.
-// - If `kElementCaptureOfOtherTabs` is disabled, the Web application can only
-// restrict self-capture tracks. (That is, restrictping is only possible when
-// the application is capturing its own tab.)
-// - If `kElementCaptureOfOtherTabs` is enabled, the Web application  can
-// restrict video-captures of any tab (so long as that other tab collaborates by
-// sending a RestrictionTarget).
-BASE_FEATURE(kElementCaptureOfOtherTabs, base::FEATURE_DISABLED_BY_DEFAULT);
-#endif  // BUILDFLAG(ENABLE_SCREEN_CAPTURE)
 
 // Enables WebAssembly Shared-Everything Threads.
 BASE_FEATURE(kEnableExperimentalWebAssemblySharedEverything,

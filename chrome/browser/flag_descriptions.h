@@ -167,17 +167,6 @@ inline constexpr char kCrossDeviceSigninName[] = "Cross-Device Sign-in";
 inline constexpr char kCrossDeviceSigninDescription[] =
     "Guards the logic to start sign-in from a given QR Code.";
 
-inline constexpr char kCrossTabElementCaptureName[] =
-    "Element Capture cross-tab";
-inline constexpr char kCrossTabElementCaptureDescription[] =
-    "Allows the Element Capture API to be used cross-tab. (Only has an effect "
-    "if Element Capture is generally enabled.)";
-
-inline constexpr char kCrossTabRegionCaptureName[] = "Region Capture cross-tab";
-inline constexpr char kCrossTabRegionCaptureDescription[] =
-    "Allows the Region Capture API to be used cross-tab. (Only has an effect "
-    "if Region Capture is generally enabled.)";
-
 inline constexpr char kAcceleratedVideoDecodeName[] =
     "Hardware-accelerated video decode";
 inline constexpr char kAcceleratedVideoDecodeDescription[] =

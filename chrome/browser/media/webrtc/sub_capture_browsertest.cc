@@ -26,7 +26,6 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/permissions/permission_request_manager.h"
 #include "content/public/browser/web_contents.h"
-#include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_base.h"
@@ -1115,34 +1114,20 @@ IN_PROC_BROWSER_TEST_P(
 class SubCaptureSelfAndCrossCaptureBrowserTest
     : public SubCaptureBrowserTestBase,
       public WithParamInterface<
-          std::tuple<SubCaptureTargetType, Frame, bool, bool, Tab, Frame>> {
+          std::tuple<SubCaptureTargetType, Frame, bool, Tab, Frame>> {
  public:
   SubCaptureSelfAndCrossCaptureBrowserTest()
       : type_(std::get<0>(GetParam())),
         capturing_entity_(std::get<1>(GetParam())),
         self_capture_(std::get<2>(GetParam())),
-        cross_tab_region_capture_allowed_(std::get<3>(GetParam())),
-        target_element_tab_(std::get<4>(GetParam())),
-        target_frame_(std::get<5>(GetParam())) {
-    scoped_feature_list_.InitWithFeatureStates(
-        {{features::kRegionCaptureOfOtherTabs,
-          cross_tab_region_capture_allowed_}});
-  }
+        target_element_tab_(std::get<3>(GetParam())),
+        target_frame_(std::get<4>(GetParam())) {}
 
   ~SubCaptureSelfAndCrossCaptureBrowserTest() override = default;
 
   bool CaptureTypeAllowed() const {
-    const base::Feature* feature = nullptr;
-    switch (type_) {
-      case SubCaptureTargetType::kCropTarget:
-        feature = &features::kRegionCaptureOfOtherTabs;
-        break;
-      case SubCaptureTargetType::kRestrictionTarget:
-        feature = &features::kElementCaptureOfOtherTabs;
-        break;
-    }
-    CHECK(feature);
-    return self_capture_ || base::FeatureList::IsEnabled(*feature);
+    // Cross-tab capture supports region capture, but not element capture.
+    return self_capture_ || type_ == SubCaptureTargetType::kCropTarget;
   }
 
   bool TargetBelongsToCapturedTab() const {
@@ -1162,18 +1147,12 @@ class SubCaptureSelfAndCrossCaptureBrowserTest
   // Whether capturing self, or capturing the other tab.
   const bool self_capture_;
 
-  // Associated with `kRegionCaptureOfOtherTabs`, which controls whether
-  // sub-capture is only permitted to self-capture, or generally.
-  const bool cross_tab_region_capture_allowed_;
-
   // Determines the the element on whose sub-capture-target we'll call cropTo()
   // or restrictTo():
   // * |target_element_tab_| - whether it's in kMainTab or in kOtherTab.
   // * |target_frame_| - whether it's in the top-level or an embedded frame.
   const Tab target_element_tab_;
   const Frame target_frame_;  // Top-level or embedded frame.
-
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
 std::string SubCaptureSelfAndCrossCaptureBrowserTestParamsToString(
@@ -1186,11 +1165,9 @@ std::string SubCaptureSelfAndCrossCaptureBrowserTestParamsToString(
        std::get<1>(info.param) == Frame::kTopLevelDocument ? "TopLevel"
                                                            : "EmbeddedFrame",
        std::get<2>(info.param) ? "SelfCapturing" : "CapturingOtherTab",
-       std::get<3>(info.param) ? "CrossTabRegionCaptureAllowed"
-                               : "CrossTabRegionCaptureDisallowed"
-                                 "AndApplyingToElementIn",
-       std::get<4>(info.param) == kMainTab ? "OwnTabs" : "OtherTabs",
-       std::get<5>(info.param) == Frame::kTopLevelDocument ? "TopLevel"
+       "AndApplyingToElementIn",
+       std::get<3>(info.param) == kMainTab ? "OwnTabs" : "OtherTabs",
+       std::get<4>(info.param) == Frame::kTopLevelDocument ? "TopLevel"
                                                            : "EmbeddedFrame"});
 }
 
@@ -1200,7 +1177,6 @@ INSTANTIATE_TEST_SUITE_P(
     Combine(Values(SubCaptureTargetType::kCropTarget,
                    SubCaptureTargetType::kRestrictionTarget),
             Values(Frame::kTopLevelDocument, Frame::kEmbeddedFrame),
-            Bool(),
             Bool(),
             Values(kMainTab, kOtherTab),
             Values(Frame::kTopLevelDocument, Frame::kEmbeddedFrame)),
@@ -1242,33 +1218,24 @@ IN_PROC_BROWSER_TEST_P(SubCaptureSelfAndCrossCaptureBrowserTest,
 
 class SubCaptureUnapplyBrowserTest
     : public SubCaptureBrowserTestBase,
-      public WithParamInterface<std::tuple<bool, bool, SubCaptureTargetType>> {
+      public WithParamInterface<std::tuple<bool, SubCaptureTargetType>> {
  public:
   SubCaptureUnapplyBrowserTest()
       : self_capture_(std::get<0>(GetParam())),
-        cross_tab_sub_capture_allowed_(std::get<1>(GetParam())),
-        type_(std::get<2>(GetParam())) {
-    scoped_feature_list_.InitWithFeatureStates(
-        {{features::kRegionCaptureOfOtherTabs, cross_tab_sub_capture_allowed_},
-         {features::kElementCaptureOfOtherTabs,
-          cross_tab_sub_capture_allowed_}});
-  }
+        type_(std::get<1>(GetParam())) {}
   ~SubCaptureUnapplyBrowserTest() override = default;
 
  protected:
   const bool self_capture_;
-  const bool cross_tab_sub_capture_allowed_;
   const SubCaptureTargetType type_;
 };
 
 std::string SubCaptureUnapplyBrowserTestParamsToString(
     const TestParamInfo<SubCaptureUnapplyBrowserTest::ParamType>& info) {
   const bool self_capture = std::get<0>(info.param);
-  const bool cross_tab_sub_capture_allowed = std::get<1>(info.param);
-  const SubCaptureTargetType type = std::get<2>(info.param);
+  const SubCaptureTargetType type = std::get<1>(info.param);
   return base::StrCat(
-      {"Capturing", self_capture ? "Self" : "Other", "CrossTabSubCapture",
-       cross_tab_sub_capture_allowed ? "Allowed" : "Disallowed",
+      {"Capturing", self_capture ? "Self" : "Other",
        type == SubCaptureTargetType::kCropTarget ? "Region" : "Element",
        "Capture"});
 }
@@ -1277,7 +1244,6 @@ INSTANTIATE_TEST_SUITE_P(
     ,
     SubCaptureUnapplyBrowserTest,
     Combine(Bool(),
-            Bool(),
             Values(SubCaptureTargetType::kCropTarget,
                    SubCaptureTargetType::kRestrictionTarget)),
     SubCaptureUnapplyBrowserTestParamsToString);
