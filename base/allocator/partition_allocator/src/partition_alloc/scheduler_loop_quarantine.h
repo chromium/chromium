@@ -65,11 +65,6 @@
 
 namespace partition_alloc {
 
-enum class QuarantineTaskType {
-  kNormal,
-  kMojoIPC,
-};
-
 // The entries a branch holds: their number and their total slot size.
 struct SchedulerLoopQuarantineBranchUsage {
   size_t count = 0;
@@ -98,7 +93,6 @@ struct SchedulerLoopQuarantineConfig {
   bool enable_quarantine = false;
   bool enable_task_controlled_purge = false;
   bool pause_in_between_tasks = false;
-  bool exclude_non_ipc_tasks = false;
   // When true (supported on thread-bound branches; silently ignored otherwise),
   // the branch starts disabled on creation until `Activate()` is called on the
   // owning thread.
@@ -252,8 +246,7 @@ class SchedulerLoopQuarantineBranch {
   void Quarantine(Traits::QuarantineUnit unit) PA_LOCKS_EXCLUDED(lock_);
 
   PA_EXCLUDE_FROM_EXPLICIT_INSTANTIATION
-  PA_ALWAYS_INLINE void OnTaskStart(
-      QuarantineTaskType task_type = QuarantineTaskType::kNormal)
+  PA_ALWAYS_INLINE void OnTaskStart()
     requires kThreadBound
   {
     // TODO(crbug.com/586707590): Correct this PA_DCHECK for tests that fork and
@@ -264,28 +257,18 @@ class SchedulerLoopQuarantineBranch {
     task_nesting_depth_++;
     // We only un-pause quarantine on entering the outermost task to avoid
     // decrementing `pause_quarantine_` multiple times in nested tasks.
-    if (task_nesting_depth_ == 1) {
-      const bool is_mojo_ipc = task_type == QuarantineTaskType::kMojoIPC;
-      is_outermost_task_mojo_ipc_ = is_mojo_ipc;
-      if (pause_in_between_tasks_ &&
-          !(exclude_non_ipc_tasks_ && !is_mojo_ipc)) {
-        PA_DCHECK(pause_quarantine_ > 0);
-        --pause_quarantine_;  // Un-pause
-      } else if (!pause_in_between_tasks_ &&
-                 (exclude_non_ipc_tasks_ && !is_mojo_ipc)) {
-        ++pause_quarantine_;  // Pause
-      }
+    if (task_nesting_depth_ == 1 && pause_in_between_tasks_) {
+      PA_DCHECK(pause_quarantine_ > 0);
+      --pause_quarantine_;  // Un-pause
     }
     // Both features require disallowing scanless purge during task execution.
-    if (enable_task_controlled_purge_ || pause_in_between_tasks_ ||
-        exclude_non_ipc_tasks_) {
+    if (enable_task_controlled_purge_ || pause_in_between_tasks_) {
       DisallowScanlessPurge();
     }
   }
 
   PA_EXCLUDE_FROM_EXPLICIT_INSTANTIATION
-  PA_ALWAYS_INLINE void OnTaskFinish(
-      QuarantineTaskType task_type = QuarantineTaskType::kNormal)
+  PA_ALWAYS_INLINE void OnTaskFinish()
     requires kThreadBound
   {
     // TODO(crbug.com/586707590): Correct this PA_DCHECK for tests that fork and
@@ -295,23 +278,14 @@ class SchedulerLoopQuarantineBranch {
 #endif  // !PA_BUILDFLAG(IS_POSIX)
     // Both features require allowing scanless purge (and potentially purging)
     // after task execution.
-    if (enable_task_controlled_purge_ || pause_in_between_tasks_ ||
-        exclude_non_ipc_tasks_) {
+    if (enable_task_controlled_purge_ || pause_in_between_tasks_) {
       AllowScanlessPurge();
     }
     PA_DCHECK(task_nesting_depth_ > 0);
     task_nesting_depth_--;
     // We only restore the paused state on exiting the outermost task.
-    if (task_nesting_depth_ == 0) {
-      const bool is_mojo_ipc = task_type == QuarantineTaskType::kMojoIPC;
-      if (pause_in_between_tasks_ &&
-          !(exclude_non_ipc_tasks_ && !is_mojo_ipc)) {
-        ++pause_quarantine_;  // Pause
-      } else if (!pause_in_between_tasks_ &&
-                 (exclude_non_ipc_tasks_ && !is_mojo_ipc)) {
-        PA_DCHECK(pause_quarantine_ > 0);
-        --pause_quarantine_;  // Un-pause
-      }
+    if (task_nesting_depth_ == 0 && pause_in_between_tasks_) {
+      ++pause_quarantine_;  // Pause
     }
   }
 
@@ -346,8 +320,7 @@ class SchedulerLoopQuarantineBranch {
     // Always thread-bound; no need to lock.
     FakeScopedGuard guard(lock_);
     return enable_quarantine_ &&
-           (enable_task_controlled_purge_ || pause_in_between_tasks_ ||
-            exclude_non_ipc_tasks_) &&
+           (enable_task_controlled_purge_ || pause_in_between_tasks_) &&
            disallow_scanless_purge_ == 1;
   }
 
@@ -470,12 +443,10 @@ class SchedulerLoopQuarantineBranch {
   bool leak_on_destruction_ = false;
   bool enable_task_controlled_purge_ = false;
   bool pause_in_between_tasks_ = false;
-  bool exclude_non_ipc_tasks_ = false;
 #if PA_BUILDFLAG(DCHECKS_ARE_ON)
   std::atomic_bool being_destructed_ = false;
 #endif  // PA_BUILDFLAG(DCHECKS_ARE_ON)
   int task_nesting_depth_ = 0;
-  bool is_outermost_task_mojo_ipc_ = false;
 
   uint16_t largest_bucket_index_ = BucketIndexLookup::kNumBuckets - 1;
   size_t zap_max_ = BucketIndexLookup::kMaxBucketSize;

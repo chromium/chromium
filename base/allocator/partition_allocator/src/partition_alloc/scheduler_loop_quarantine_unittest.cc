@@ -686,7 +686,6 @@ TYPED_TEST(ThreadBoundSchedulerLoopQuarantineTest, WillPurgeOnTaskFinish) {
   config.enable_quarantine = true;
   config.enable_task_controlled_purge = false;
   config.pause_in_between_tasks = false;
-  config.exclude_non_ipc_tasks = false;
   branch->Configure(*root, config);
 
   EXPECT_FALSE(branch->WillPurgeOnTaskFinish());
@@ -863,23 +862,6 @@ TYPED_TEST(ThreadBoundSchedulerLoopQuarantineTest,
   EXPECT_TRUE(branch->IsActive());
   branch->OnTaskFinish();
   EXPECT_FALSE(branch->IsActive());
-
-  // `exclude_non_ipc_tasks` keeps `IsActive()` false during non-IPC tasks and
-  // true during Mojo IPC tasks.
-  config.pause_in_between_tasks = false;
-  config.exclude_non_ipc_tasks = true;
-  branch->Configure(*root, config);
-  EXPECT_TRUE(branch->IsActive());
-
-  branch->OnTaskStart(QuarantineTaskType::kNormal);
-  EXPECT_FALSE(branch->IsActive());
-  branch->OnTaskFinish(QuarantineTaskType::kNormal);
-  EXPECT_TRUE(branch->IsActive());
-
-  branch->OnTaskStart(QuarantineTaskType::kMojoIPC);
-  EXPECT_TRUE(branch->IsActive());
-  branch->OnTaskFinish(QuarantineTaskType::kMojoIPC);
-  EXPECT_TRUE(branch->IsActive());
 }
 
 TYPED_TEST(ThreadBoundSchedulerLoopQuarantineTest,

@@ -60,8 +60,7 @@ class ScopedSchedulerLoopQuarantineTaskScope {
   PA_ALWAYS_INLINE static bool IsInitialized() { return false; }
 
  public:
-  explicit ScopedSchedulerLoopQuarantineTaskScope(
-      QuarantineTaskType task_type = QuarantineTaskType::kNormal);
+  ScopedSchedulerLoopQuarantineTaskScope();
   ~ScopedSchedulerLoopQuarantineTaskScope();
 
   // Returns the entries that this scope's destructor will purge, or empty if
@@ -82,7 +81,6 @@ class ScopedSchedulerLoopQuarantineTaskScope {
   }
 
   bool active_ = false;
-  const QuarantineTaskType task_type_;
 };
 
 // static
@@ -102,9 +100,8 @@ PA_ALWAYS_INLINE bool ScopedSchedulerLoopQuarantineTaskScope<
 #endif  // PA_BUILDFLAG(IS_POSIX)
 
 template <typename Branch>
-PA_ALWAYS_INLINE ScopedSchedulerLoopQuarantineTaskScope<Branch>::
-    ScopedSchedulerLoopQuarantineTaskScope(QuarantineTaskType task_type)
-    : task_type_(task_type) {
+PA_ALWAYS_INLINE ScopedSchedulerLoopQuarantineTaskScope<
+    Branch>::ScopedSchedulerLoopQuarantineTaskScope() {
   active_ = IsInitialized();
   if (!active_) {
     return;
@@ -116,7 +113,7 @@ PA_ALWAYS_INLINE ScopedSchedulerLoopQuarantineTaskScope<Branch>::
   // if it is not possible to fix the failure, we will replace it with
   // `if (!branch) { return; }`.
   PA_CHECK(branch);
-  branch->OnTaskStart(task_type_);
+  branch->OnTaskStart();
 }
 
 template <typename Branch>
@@ -127,7 +124,7 @@ PA_ALWAYS_INLINE ScopedSchedulerLoopQuarantineTaskScope<
   }
   auto* branch = GetQuarantineBranch();
   PA_CHECK(branch);
-  branch->OnTaskFinish(task_type_);
+  branch->OnTaskFinish();
 }
 
 class PA_COMPONENT_EXPORT(PARTITION_ALLOC)

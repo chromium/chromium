@@ -68,7 +68,6 @@ constexpr char kKeyEnableQuarantine[] = "enable-quarantine";
 constexpr char kKeyLeakOnDestruction[] = "leak-on-destruction";
 constexpr char kKeyEnableTaskControlledPurge[] = "enable-task-controlled-purge";
 constexpr char kKeyPauseInBetweenTasks[] = "pause-in-between-tasks";
-constexpr char kKeyExcludeNonIpcTasks[] = "exclude-non-ipc-tasks";
 constexpr char kKeyActivateLazily[] = "activate-lazily";
 constexpr char kKeyBranchCapacityInBytes[] = "branch-capacity-in-bytes";
 constexpr char kKeyMaxQuarantineSize[] = "max-quarantine-size";
@@ -236,8 +235,6 @@ GetSchedulerLoopQuarantineConfiguration(
   config.pause_in_between_tasks =
       config_entry->FindBool(kKeyPauseInBetweenTasks)
           .value_or(config.pause_in_between_tasks);
-  config.exclude_non_ipc_tasks = config_entry->FindBool(kKeyExcludeNonIpcTasks)
-                                     .value_or(config.exclude_non_ipc_tasks);
   config.activate_lazily = config_entry->FindBool(kKeyActivateLazily)
                                .value_or(GetDefaultActivateLazily(
                                    process_type_identifier, branch_type));
@@ -331,8 +328,7 @@ bool HasSchedulerLoopQuarantineTaskControl(
       }
       const DictValue& branch_dict = branch_val.GetDict();
       if (branch_dict.FindBool(kKeyEnableTaskControlledPurge).value_or(false) ||
-          branch_dict.FindBool(kKeyPauseInBetweenTasks).value_or(false) ||
-          branch_dict.FindBool(kKeyExcludeNonIpcTasks).value_or(false)) {
+          branch_dict.FindBool(kKeyPauseInBetweenTasks).value_or(false)) {
         return true;
       }
     }

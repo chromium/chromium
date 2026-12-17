@@ -11,7 +11,6 @@
 #include "base/compiler_specific.h"
 #include "base/memory/sanitized_object.h"
 #include "base/memory/stack_allocated.h"
-#include "base/pending_task.h"
 #include "base/trace_event/trace_event.h"
 #include "partition_alloc/buildflags.h"
 #include "partition_alloc/safety_checks.h"  // nogncheck
@@ -30,17 +29,11 @@ void SetDoubleFreeOrCorruptionDetectedFn(void (*fn)(uintptr_t));
 using partition_alloc::ScopedSafetyChecksExclusion;
 
 #if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
-using base::allocator::QuarantineTaskType;
 struct ScopedSchedulerLoopQuarantineTaskScope {
   STACK_ALLOCATED();
 
  public:
-  ALWAYS_INLINE explicit ScopedSchedulerLoopQuarantineTaskScope(
-      const PendingTask& pending_task)
-      : task_scope_(pending_task.ipc_interface_name != nullptr ||
-                            pending_task.ipc_hash != 0
-                        ? QuarantineTaskType::kMojoIPC
-                        : QuarantineTaskType::kNormal) {}
+  ALWAYS_INLINE ScopedSchedulerLoopQuarantineTaskScope() = default;
 
   ALWAYS_INLINE ~ScopedSchedulerLoopQuarantineTaskScope() {
     if (TRACE_EVENT_CATEGORY_ENABLED(
@@ -75,16 +68,11 @@ struct ScopedSchedulerLoopQuarantineTaskScope {
   base::allocator::ScopedSchedulerLoopQuarantineTaskScope task_scope_;
 };
 #else
-enum class QuarantineTaskType {
-  kNormal,
-  kMojoIPC,
-};
 struct ScopedSchedulerLoopQuarantineTaskScope {
   STACK_ALLOCATED();
 
  public:
-  constexpr explicit ScopedSchedulerLoopQuarantineTaskScope(
-      const PendingTask& pending_task) {}
+  constexpr ScopedSchedulerLoopQuarantineTaskScope() = default;
 };
 #endif  // PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
 
