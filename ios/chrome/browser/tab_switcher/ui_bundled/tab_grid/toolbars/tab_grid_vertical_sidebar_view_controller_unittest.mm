@@ -4,10 +4,10 @@
 
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_vertical_sidebar_view_controller.h"
 
+#import "base/apple/foundation_util.h"
 #import "ios/chrome/browser/shared/ui/elements/vertical_sidebar_button_style.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_constants.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_paging.h"
-#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_new_tab_button.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_toolbars_grid_delegate.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_vertical_sidebar_configuration.h"
 #import "ios/chrome/grit/ios_strings.h"
@@ -127,6 +127,60 @@ TEST_F(TabGridVerticalSidebarViewControllerTest, ButtonsFollowPageAndMode) {
   EXPECT_TRUE(HasSearch());
 }
 
+// Tests that Search and the overflow menu are pills at the top, above a New Tab
+// and Done pill at the bottom, and that New Tab is labeled for the page.
+TEST_F(TabGridVerticalSidebarViewControllerTest,
+       PutsSearchAndOverflowAtTopAndNewTabWithDoneAtBottom) {
+  TabGridVerticalSidebarConfiguration configuration;
+  configuration.page = TabGridPageRegularTabs;
+  [view_controller_ applyConfiguration:configuration];
+  UIView* view = LoadView();
+  UIView* search_button =
+      chrome_test_util::FindViewById(view, kTabGridSearchButtonIdentifier);
+  UIView* overflow_menu_button = chrome_test_util::FindViewById(
+      view, kTabGridOverflowMenuButtonIdentifier);
+  UIView* new_tab_button =
+      chrome_test_util::FindViewById(view, kTabGridNewTabButtonIdentifier);
+  UIView* done_button =
+      chrome_test_util::FindViewById(view, kTabGridExitTabGridButtonIdentifier);
+  ASSERT_NE(nil, search_button);
+  ASSERT_NE(nil, overflow_menu_button);
+  ASSERT_NE(nil, new_tab_button);
+  ASSERT_NE(nil, done_button);
+
+  // Returns `button`'s vertical center in the sidebar.
+  CGFloat (^center_y)(UIView*) = ^CGFloat(UIView* button) {
+    return CGRectGetMidY([button convertRect:button.bounds toView:view]);
+  };
+  // Without a window, the sidebar has no system bar region to stack its pills
+  // in, so only their order is checked.
+  EXPECT_LT(center_y(search_button), center_y(overflow_menu_button));
+  EXPECT_LT(center_y(overflow_menu_button), center_y(new_tab_button));
+  EXPECT_LT(center_y(new_tab_button), center_y(done_button));
+  // Each top button has its own pill, while New Tab and Done share one.
+  UIVisualEffectView* (^pill)(UIView*) = ^UIVisualEffectView*(UIView* button) {
+    for (UIView* ancestor = button.superview; ancestor;
+         ancestor = ancestor.superview) {
+      if (UIVisualEffectView* pill_view =
+              base::apple::ObjCCast<UIVisualEffectView>(ancestor)) {
+        return pill_view;
+      }
+    }
+    return nil;
+  };
+  UIVisualEffectView* overflow_pill = pill(overflow_menu_button);
+  UIVisualEffectView* new_tab_pill = pill(new_tab_button);
+  ASSERT_NE(nil, new_tab_pill);
+  EXPECT_NE(pill(search_button), overflow_pill);
+  EXPECT_NE(overflow_pill, new_tab_pill);
+  EXPECT_EQ(new_tab_pill, pill(done_button));
+
+  configuration.page = TabGridPageTabGroups;
+  [view_controller_ applyConfiguration:configuration];
+  EXPECT_NSEQ(l10n_util::GetNSString(IDS_IOS_TAB_GRID_CREATE_NEW_TAB_GROUP),
+              new_tab_button.accessibilityLabel);
+}
+
 // Tests that the sidebar keeps its pills while the available buttons don't
 // change, as rebuilding them would restart their glass effects.
 TEST_F(TabGridVerticalSidebarViewControllerTest, KeepsPillsWhenUnchanged) {
@@ -161,16 +215,14 @@ TEST_F(TabGridVerticalSidebarViewControllerTest, AppliesState) {
   UIView* view = LoadView();
   UIButton* search_button = chrome_test_util::FindViewById<UIButton>(
       view, kTabGridSearchButtonIdentifier);
-  TabGridNewTabButton* new_tab_button =
-      chrome_test_util::FindViewById<TabGridNewTabButton>(
-          view, kTabGridNewTabButtonIdentifier);
+  UIButton* new_tab_button = chrome_test_util::FindViewById<UIButton>(
+      view, kTabGridNewTabButtonIdentifier);
   UIButton* done_button = chrome_test_util::FindViewById<UIButton>(
       view, kTabGridExitTabGridButtonIdentifier);
   UIButton* overflow_menu_button = chrome_test_util::FindViewById<UIButton>(
       view, kTabGridOverflowMenuButtonIdentifier);
   EXPECT_TRUE(search_button.enabled);
   EXPECT_TRUE(new_tab_button.enabled);
-  EXPECT_EQ(TabGridPageIncognitoTabs, new_tab_button.page);
   EXPECT_NSEQ(l10n_util::GetNSString(IDS_IOS_TAB_GRID_CREATE_NEW_INCOGNITO_TAB),
               new_tab_button.accessibilityLabel);
   EXPECT_FALSE(done_button.enabled);
@@ -188,7 +240,6 @@ TEST_F(TabGridVerticalSidebarViewControllerTest, AppliesState) {
   [view_controller_ applyConfiguration:configuration];
   EXPECT_FALSE(search_button.enabled);
   EXPECT_FALSE(new_tab_button.enabled);
-  EXPECT_EQ(TabGridPageRegularTabs, new_tab_button.page);
   EXPECT_NSEQ(l10n_util::GetNSString(IDS_IOS_TAB_GRID_CREATE_NEW_TAB),
               new_tab_button.accessibilityLabel);
   EXPECT_TRUE(done_button.enabled);

@@ -9,11 +9,10 @@
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_constants.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_toolbars_utils.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/common/ui/util/constraints_ui_util.h"
 #import "ios/chrome/common/ui/util/pointer_interaction_util.h"
-#import "ios/chrome/grit/ios_strings.h"
-#import "ui/base/l10n/l10n_util.h"
 
 namespace {
 
@@ -203,20 +202,7 @@ UIButtonConfigurationUpdateHandler ConfigurationUpdateHandler() {
 
 // Sets page using a symbol image.
 - (void)setSymbolPage:(TabGridPage)page {
-  switch (page) {
-    case TabGridPageIncognitoTabs:
-      self.accessibilityLabel =
-          l10n_util::GetNSString(IDS_IOS_TAB_GRID_CREATE_NEW_INCOGNITO_TAB);
-      break;
-    case TabGridPageRegularTabs:
-      self.accessibilityLabel =
-          l10n_util::GetNSString(IDS_IOS_TAB_GRID_CREATE_NEW_TAB);
-      break;
-    case TabGridPageTabGroups:
-      self.accessibilityLabel =
-          l10n_util::GetNSString(IDS_IOS_TAB_GRID_CREATE_NEW_TAB_GROUP);
-      break;
-  }
+  self.accessibilityLabel = TabGridNewTabButtonAccessibilityLabel(page);
   _page = page;
   [self updateFocusRingCornerRadius];
   [self setNeedsUpdateConfiguration];

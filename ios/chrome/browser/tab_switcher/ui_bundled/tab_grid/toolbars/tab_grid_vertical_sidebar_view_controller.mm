@@ -10,7 +10,6 @@
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_constants.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_constants.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_paging.h"
-#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_new_tab_button.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_toolbars_grid_delegate.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_toolbars_utils.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_vertical_sidebar_configuration.h"
@@ -156,7 +155,7 @@ bool PageHasOverflowMenu(TabGridPage page) {
   TabGridVerticalSidebarConfiguration _configuration;
 
   UIButton* _searchButton;
-  TabGridNewTabButton* _newTabButton;
+  UIButton* _newTabButton;
   TabGridVerticalSidebarDoneButton* _doneButton;
   UIButton* _overflowMenuButton;
 
@@ -197,8 +196,8 @@ bool PageHasOverflowMenu(TabGridPage page) {
           forControlEvents:UIControlEventTouchUpInside];
   _searchButton.accessibilityIdentifier = kTabGridSearchButtonIdentifier;
 
-  _newTabButton = [[TabGridNewTabButton alloc] initWithLargeSize:NO];
-  _newTabButton.translatesAutoresizingMaskIntoConstraints = NO;
+  _newTabButton = CreateVerticalSidebarButton(SymbolPlus);
+  _newTabButton.accessibilityIdentifier = kTabGridNewTabButtonIdentifier;
   [_newTabButton addTarget:self
                     action:@selector(newTabButtonTapped:)
           forControlEvents:UIControlEventTouchUpInside];
@@ -276,7 +275,8 @@ bool PageHasOverflowMenu(TabGridPage page) {
 // Applies the current `_configuration` to the loaded buttons.
 - (void)applyButtonState {
   _searchButton.enabled = _configuration.search_button_enabled;
-  _newTabButton.page = _configuration.page;
+  _newTabButton.accessibilityLabel =
+      TabGridNewTabButtonAccessibilityLabel(_configuration.page);
   _newTabButton.enabled = _configuration.new_tab_button_enabled;
   _doneButton.enabled = _configuration.done_button_enabled;
   _doneButton.tabCount = _configuration.tab_count;
@@ -299,7 +299,8 @@ bool PageHasOverflowMenu(TabGridPage page) {
 // Gives the view the buttons available on the current page and mode, like in
 // the toolbars: New Tab, Search and the overflow menu only in normal mode (the
 // toolbars offer none of them in search mode), and no overflow menu on the Tab
-// Groups page. Waits for the view to load.
+// Groups page. Search and the overflow menu are at the top, New Tab and Done at
+// the bottom. Waits for the view to load.
 - (void)updateGroups {
   if (!self.viewLoaded) {
     return;
@@ -310,10 +311,10 @@ bool PageHasOverflowMenu(TabGridPage page) {
     if (!_configuration.search_button_hidden) {
       [topGroups addObject:@[ _searchButton ]];
     }
-    [bottomGroups addObject:@[ _newTabButton, _doneButton ]];
     if (PageHasOverflowMenu(_configuration.page)) {
-      [bottomGroups addObject:@[ _overflowMenuButton ]];
+      [topGroups addObject:@[ _overflowMenuButton ]];
     }
+    [bottomGroups addObject:@[ _newTabButton, _doneButton ]];
   } else {
     [bottomGroups addObject:@[ _doneButton ]];
   }

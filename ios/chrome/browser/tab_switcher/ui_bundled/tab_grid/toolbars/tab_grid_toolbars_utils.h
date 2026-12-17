@@ -20,6 +20,9 @@ UIView* CreateTabGridScrolledToEdgeBackground();
 // toolbar).
 UIView* CreateTabGridOverContentBackground();
 
+// Returns the accessibility label of the tab grid's New Tab button on `page`.
+NSString* TabGridNewTabButtonAccessibilityLabel(TabGridPage page);
+
 // Returns the overflow menu of the tab grid's overflow menu `button` on
 // `page`, with its actions going to `delegate`. The Select Tabs, Close All and
 // Close Other Tabs actions are only added while enabled. Close All passes

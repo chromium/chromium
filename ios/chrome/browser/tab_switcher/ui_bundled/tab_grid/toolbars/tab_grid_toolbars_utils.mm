@@ -9,6 +9,8 @@
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_constants.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_toolbars_grid_delegate.h"
 #import "ios/chrome/common/ui/util/constraints_ui_util.h"
+#import "ios/chrome/grit/ios_strings.h"
+#import "ui/base/l10n/l10n_util.h"
 
 UIView* CreateTabGridScrolledToEdgeBackground() {
   UIView* scrolledToEdgeBackground = [[UIView alloc] init];
@@ -32,6 +34,17 @@ UIView* CreateTabGridOverContentBackground() {
   AddSameConstraints(visualEffectView, background);
 
   return visualEffectView;
+}
+
+NSString* TabGridNewTabButtonAccessibilityLabel(TabGridPage page) {
+  switch (page) {
+    case TabGridPageIncognitoTabs:
+      return l10n_util::GetNSString(IDS_IOS_TAB_GRID_CREATE_NEW_INCOGNITO_TAB);
+    case TabGridPageRegularTabs:
+      return l10n_util::GetNSString(IDS_IOS_TAB_GRID_CREATE_NEW_TAB);
+    case TabGridPageTabGroups:
+      return l10n_util::GetNSString(IDS_IOS_TAB_GRID_CREATE_NEW_TAB_GROUP);
+  }
 }
 
 UIMenu* CreateTabGridOverflowMenu(UIButton* button,

@@ -11,12 +11,12 @@
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_vertical_sidebar_consumer.h"
 
 // Shows the tab grid buttons in the system vertical bar column (iPhone Duo
-// folded): Search on top, then New Tab and Done, and the overflow menu at the
-// bottom. Done shows the tab count. Like in the toolbars, search and selection
-// modes take Search, New Tab and the overflow menu out, and the Tab Groups page
-// has no overflow menu. Its owner places and shows the view. The buttons are
-// only made once the view loads, so the sidebar costs nothing until it's first
-// shown.
+// folded): Search and the overflow menu at the top, and New Tab and Done at
+// the bottom. Done shows the tab count. Like in the toolbars, search and
+// selection modes take Search, New Tab and the overflow menu out, and the Tab
+// Groups page has no overflow menu. Its owner places and shows the view. The
+// buttons are only made once the view loads, so the sidebar costs nothing until
+// it's first shown.
 @interface TabGridVerticalSidebarViewController
     : UIViewController <TabGridVerticalSidebarConsumer>
 
