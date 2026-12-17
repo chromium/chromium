@@ -5,9 +5,9 @@
 package org.chromium.chrome.browser.ui.bottombar;
 
 import static org.junit.Assert.assertNull;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import android.view.View;
 import android.view.ViewGroup;
@@ -20,6 +20,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
@@ -29,7 +30,8 @@ import org.chromium.chrome.browser.ui.bottombar.BottomBarHostManager.Host;
 /** Unit tests for {@link BottomBarHostManager}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class BottomBarHostManagerUnitTest {
-    @Rule public final MockitoRule mockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private BottomBar mBottomBar;
     @Mock private Callback<View> mCallback;
@@ -42,7 +44,7 @@ public class BottomBarHostManagerUnitTest {
     @Before
     public void setUp() {
         mHostManager = new BottomBarHostManager();
-        when(mBottomBar.getView()).thenReturn(mView);
+        lenient().when(mBottomBar.getView()).thenReturn(mView);
     }
 
     @Test

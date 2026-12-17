@@ -22,6 +22,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -36,7 +37,8 @@ import org.chromium.ui.widget.RectProvider;
 /** Unit tests for {@link HomeActionButtonBinder}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class HomeActionButtonBinderUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private ListMenuDelegate mDelegate;
     @Mock private ListMenu mListMenu;

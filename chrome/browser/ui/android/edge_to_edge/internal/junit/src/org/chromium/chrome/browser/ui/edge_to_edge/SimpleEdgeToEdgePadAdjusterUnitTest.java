@@ -26,6 +26,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
@@ -42,7 +43,9 @@ public class SimpleEdgeToEdgePadAdjusterUnitTest {
     public ActivityScenarioRule<TestActivity> mActivityScenarioRule =
             new ActivityScenarioRule<>(TestActivity.class);
 
-    @Rule public MockitoRule mMockitoJUnit = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoJUnit =
+            MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private EdgeToEdgeController mEdgeToEdgeController;
     private TestActivity mActivity;
