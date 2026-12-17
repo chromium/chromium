@@ -20,6 +20,9 @@ class GESTURE_DETECTION_EXPORT GestureListener {
   virtual bool OnSingleTapUp(const MotionEvent& e, int tap_count) = 0;
   virtual void OnShortPress(const MotionEvent& e) = 0;
   virtual void OnLongPress(const MotionEvent& e) = 0;
+  // Returns true if the scroll was accepted. Returning false before a scroll
+  // has started leaves the detector out of scrolling state (preventing flings)
+  // until a subsequent OnScroll() returns true.
   virtual bool OnScroll(const MotionEvent& e1,
                         const MotionEvent& e2,
                         const MotionEvent& secondary_pointer_down,

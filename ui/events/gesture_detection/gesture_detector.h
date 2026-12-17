@@ -196,7 +196,18 @@ class GESTURE_DETECTION_EXPORT GestureDetector {
 
   bool still_down_ = false;
   bool defer_confirm_single_tap_ = false;
+  // True from DOWN until IsWithinSlopForTap() returns false or Cancel() is
+  // called; gates single-tap detection on UP.
   bool all_pointers_within_slop_regions_ = false;
+  // True once listener_->OnScroll() has accepted a scroll for the current touch
+  // sequence (reset on DOWN, UP, and Cancel()). Implies
+  // !all_pointers_within_slop_regions_, but not vice versa:
+  // - OnScroll() may return false after slop exit (e.g. zero slop-adjusted
+  //   delta from opposing two-finger motion), delaying scroll start.
+  // - Cancel() sets both flags to false while single-pointer cancel may keep
+  //   the touch sequence alive.
+  // Tracks only scrolls accepted through this detector's OnScroll() callback.
+  bool scroll_started_ = false;
   bool always_in_bigger_tap_region_ = false;
   bool two_finger_tap_allowed_for_gesture_ = false;
 

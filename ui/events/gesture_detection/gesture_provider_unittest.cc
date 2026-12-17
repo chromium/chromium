@@ -9,6 +9,8 @@
 #include <memory>
 
 #include "base/check.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/notreached.h"
 #include "base/run_loop.h"
@@ -20,6 +22,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/events/event_constants.h"
+#include "ui/events/gesture_detection/gesture_configuration.h"
 #include "ui/events/gesture_detection/gesture_event_data.h"
 #include "ui/events/test/motion_event_test_utils.h"
 #include "ui/events/types/event_type.h"
@@ -1584,6 +1587,100 @@ TEST_F(GestureProviderTest, NoFlingBeforeExeedingSlopRegion) {
   // minium.
   EXPECT_EQ(1U, GetReceivedGestureCount());
   EXPECT_EQ(EventType::kGestureTapDown, GetReceivedGesture(0).type());
+}
+
+TEST_F(GestureProviderTest, NoFlingWhenScrollRejected) {
+  const float slop = GetTapSlop();
+  const base::TimeTicks time = base::TimeTicks::Now();
+  const base::TimeDelta dt = kDeltaTimeForFlingSequences;
+
+  EXPECT_TRUE(gesture_provider_->OnTouchEvent(
+      ObtainMotionEvent(time, MotionEvent::Action::DOWN, 0, 0)));
+  EXPECT_TRUE(gesture_provider_->OnTouchEvent(ObtainMotionEvent(
+      time + dt, MotionEvent::Action::POINTER_DOWN, 0, 0, 0, 0)));
+
+  // Equal and opposite movement beyond touch slop averages to zero scroll
+  // delta, so no scroll starts.
+  EXPECT_TRUE(gesture_provider_->OnTouchEvent(ObtainMotionEvent(
+      time + 2 * dt, MotionEvent::Action::MOVE, 0, -2 * slop, 0, 2 * slop)));
+  EXPECT_FALSE(gesture_provider_->IsScrollInProgress());
+
+  EXPECT_TRUE(gesture_provider_->OnTouchEvent(
+      ObtainMotionEvent(time + 3 * dt, MotionEvent::Action::POINTER_UP, 0,
+                        -2 * slop, 0, 2 * slop)));
+
+  // Fast movement of the remaining pointer within its slop region must not
+  // start a scroll or fling on release.
+  EXPECT_TRUE(gesture_provider_->OnTouchEvent(ObtainMotionEvent(
+      time + 4 * dt, MotionEvent::Action::MOVE, 0, -slop / 2)));
+  EXPECT_TRUE(gesture_provider_->OnTouchEvent(
+      ObtainMotionEvent(time + 5 * dt, MotionEvent::Action::MOVE, 0, 0)));
+  EXPECT_TRUE(gesture_provider_->OnTouchEvent(
+      ObtainMotionEvent(time + 6 * dt, MotionEvent::Action::UP, 0, 0)));
+
+  EXPECT_EQ(1U, GetReceivedGestureCount());
+  EXPECT_EQ(EventType::kGestureTapDown, GetReceivedGesture(0).type());
+}
+
+TEST_F(GestureProviderTest, ScrollBeginsAfterRejectedScroll) {
+  const float slop = GetTapSlop();
+  const base::TimeTicks time = base::TimeTicks::Now();
+
+  EXPECT_TRUE(gesture_provider_->OnTouchEvent(
+      ObtainMotionEvent(time, MotionEvent::Action::DOWN, 0, 0)));
+  EXPECT_TRUE(gesture_provider_->OnTouchEvent(
+      ObtainMotionEvent(time, MotionEvent::Action::POINTER_DOWN, 0, 0, 0, 0)));
+
+  // Equal and opposite movement beyond touch slop is rejected.
+  EXPECT_TRUE(gesture_provider_->OnTouchEvent(ObtainMotionEvent(
+      time, MotionEvent::Action::MOVE, 0, -2 * slop, 0, 2 * slop)));
+  EXPECT_FALSE(gesture_provider_->IsScrollInProgress());
+
+  // After the opposing pointer lifts, the remaining pointer is already beyond
+  // slop and starts a scroll on the next move even without focal movement.
+  EXPECT_TRUE(gesture_provider_->OnTouchEvent(ObtainMotionEvent(
+      time, MotionEvent::Action::POINTER_UP, 0, -2 * slop, 0, 2 * slop)));
+  EXPECT_TRUE(gesture_provider_->OnTouchEvent(
+      ObtainMotionEvent(time, MotionEvent::Action::MOVE, 0, -2 * slop)));
+  EXPECT_TRUE(gesture_provider_->IsScrollInProgress());
+}
+
+TEST_F(GestureProviderTest, NoFlingAfterSinglePointerCancel) {
+  auto* gesture_config = GestureConfiguration::GetInstance();
+  base::ScopedClosureRunner restore_single_pointer_cancel(
+      base::BindOnce(&GestureConfiguration::set_single_pointer_cancel_enabled,
+                     base::Unretained(gesture_config),
+                     gesture_config->single_pointer_cancel_enabled()));
+  gesture_config->set_single_pointer_cancel_enabled(true);
+  const float slop = GetTapSlop();
+  const base::TimeTicks time = base::TimeTicks::Now();
+  const base::TimeDelta dt = kDeltaTimeForFlingSequences;
+
+  EXPECT_TRUE(gesture_provider_->OnTouchEvent(
+      ObtainMotionEvent(time, MotionEvent::Action::DOWN, 0, 0)));
+  EXPECT_TRUE(gesture_provider_->OnTouchEvent(ObtainMotionEvent(
+      time + dt, MotionEvent::Action::POINTER_DOWN, 0, 0, 0, 0)));
+  EXPECT_TRUE(gesture_provider_->OnTouchEvent(ObtainMotionEvent(
+      time + 2 * dt, MotionEvent::Action::MOVE, 0, 0, 0, 2 * slop)));
+  EXPECT_TRUE(gesture_provider_->IsScrollInProgress());
+
+  // Cancelling one pointer ends the active scroll while keeping the sequence
+  // alive for the remaining pointer.
+  EXPECT_TRUE(gesture_provider_->OnTouchEvent(ObtainMotionEvent(
+      time + 3 * dt, MotionEvent::Action::CANCEL, 0, 0, 0, 2 * slop)));
+  EXPECT_FALSE(gesture_provider_->IsScrollInProgress());
+  EXPECT_EQ(EventType::kGestureScrollEnd, GetMostRecentGestureEventType());
+  const size_t gesture_count_after_cancel = GetReceivedGestureCount();
+
+  // Fast movement of the remaining pointer within its slop region must not
+  // fling on release.
+  EXPECT_TRUE(gesture_provider_->OnTouchEvent(ObtainMotionEvent(
+      time + 4 * dt, MotionEvent::Action::MOVE, 0, slop / 4)));
+  EXPECT_TRUE(gesture_provider_->OnTouchEvent(ObtainMotionEvent(
+      time + 5 * dt, MotionEvent::Action::MOVE, 0, slop / 2)));
+  EXPECT_TRUE(gesture_provider_->OnTouchEvent(
+      ObtainMotionEvent(time + 6 * dt, MotionEvent::Action::UP, 0, slop / 2)));
+  EXPECT_EQ(gesture_count_after_cancel, GetReceivedGestureCount());
 }
 
 TEST_F(GestureProviderTest, LongPressAndTapCancelledWhenScrollBegins) {

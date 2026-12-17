@@ -302,6 +302,7 @@ bool GestureDetector::OnTouchEvent(const MotionEvent& ev,
 
       secondary_pointer_down_event_.reset();
       all_pointers_within_slop_regions_ = true;
+      scroll_started_ = false;
       always_in_bigger_tap_region_ = true;
       still_down_ = true;
       defer_confirm_single_tap_ = false;
@@ -333,7 +334,7 @@ bool GestureDetector::OnTouchEvent(const MotionEvent& ev,
         // Give the move events of the double-tap.
         CHECK(double_tap_listener_, base::NotFatalUntil::M163);
         handled |= double_tap_listener_->OnDoubleTapEvent(ev);
-      } else if (all_pointers_within_slop_regions_) {
+      } else if (!scroll_started_) {
         if (!IsWithinSlopForTap(ev)) {
           handled = listener_->OnScroll(
               *current_down_event_, ev,
@@ -341,8 +342,11 @@ bool GestureDetector::OnTouchEvent(const MotionEvent& ev,
                   ? *secondary_pointer_down_event_
                   : ev,
               scroll_x, scroll_y);
-          last_focus_x_ = focus_x;
-          last_focus_y_ = focus_y;
+          if (handled) {
+            scroll_started_ = true;
+            last_focus_x_ = focus_x;
+            last_focus_y_ = focus_y;
+          }
           all_pointers_within_slop_regions_ = false;
           timeout_handler_->Stop();
         }
@@ -420,27 +424,30 @@ bool GestureDetector::OnTouchEvent(const MotionEvent& ev,
               double_tap_listener_) {
             double_tap_listener_->OnSingleTapConfirmed(ev);
           }
-        } else if (!all_pointers_within_slop_regions_) {
-          // A fling must travel the minimum tap distance.
+        } else {
           current_single_tap_repeat_count_ = 0;
-          const int pointer_id = ev.GetPointerId(0);
-          velocity_tracker_.ComputeCurrentVelocity(1000, max_fling_velocity_);
-          const float velocity_y = velocity_tracker_.GetYVelocity(pointer_id);
-          const float velocity_x = velocity_tracker_.GetXVelocity(pointer_id);
+          if (scroll_started_) {
+            // A fling must travel the minimum tap distance.
+            const int pointer_id = ev.GetPointerId(0);
+            velocity_tracker_.ComputeCurrentVelocity(1000, max_fling_velocity_);
+            const float velocity_y = velocity_tracker_.GetYVelocity(pointer_id);
+            const float velocity_x = velocity_tracker_.GetXVelocity(pointer_id);
 
-          if ((std::abs(velocity_y) > min_fling_velocity_) ||
-              (std::abs(velocity_x) > min_fling_velocity_)) {
-            handled = listener_->OnFling(*current_down_event_, ev, velocity_x,
-                                         velocity_y);
+            if ((std::abs(velocity_y) > min_fling_velocity_) ||
+                (std::abs(velocity_x) > min_fling_velocity_)) {
+              handled = listener_->OnFling(*current_down_event_, ev, velocity_x,
+                                           velocity_y);
+            }
+
+            handled |= HandleSwipeIfNeeded(ev, velocity_x, velocity_y);
           }
-
-          handled |= HandleSwipeIfNeeded(ev, velocity_x, velocity_y);
         }
 
         previous_up_event_ = ev.Clone();
 
         velocity_tracker_.Clear();
         is_double_tapping_ = false;
+        scroll_started_ = false;
         defer_confirm_single_tap_ = false;
         timeout_handler_->StopTimeout(SHOW_PRESS);
         timeout_handler_->StopTimeout(SHORT_PRESS);
@@ -567,6 +574,7 @@ void GestureDetector::Cancel() {
   CancelTaps();
   velocity_tracker_.Clear();
   all_pointers_within_slop_regions_ = false;
+  scroll_started_ = false;
   still_down_ = false;
 }
 
