@@ -11,9 +11,10 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
+#include "base/types/expected.h"
+#include "chrome/browser/actor/tool_result_data.h"
 #include "chrome/browser/actor/tools/page_capture_utils.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
-#include "components/optimization_guide/content/browser/page_content_proto_provider.h"
 #include "components/page_content_annotations/content/page_context_fetcher_options.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
@@ -23,39 +24,10 @@ namespace actor {
 namespace {
 
 using mojom::ActionResultCode;
-using page_content_annotations::ScreenshotOptions;
-
-// For a screenshot's maximum width and height: do not scale it down.
-constexpr int kNoScaling = 0;
 
 PointerContextCapturer::Result Failure(ActionResultCode code,
                                        std::string message) {
   return base::unexpected(ToolError(code, std::move(message)));
-}
-
-PointerContextCapturer::Result ToResult(
-    float scale_factor,
-    page_content_annotations::FetchPageContextResultCallbackArg fetch_result) {
-  if (!fetch_result.has_value()) {
-    return base::unexpected(ToToolError(fetch_result.error()));
-  }
-  // `PageContextFetcher` only reports success with a non-null result.
-  page_content_annotations::FetchPageContextResult& fetched =
-      *fetch_result.value();
-  if (!fetched.screenshot_result.has_value()) {
-    return Failure(ActionResultCode::kScreenshotCaptureFailed,
-                   fetched.screenshot_result.error().message);
-  }
-  if (fetched.screenshot_result->screenshot_data.empty() ||
-      !fetched.annotated_page_content_result.has_value()) {
-    return Failure(ActionResultCode::kScreenshotCaptureFailed,
-                   "Could not capture the page");
-  }
-  return PointerContext{
-      .screenshot = std::move(fetched.screenshot_result->screenshot_data),
-      .scale_factor = scale_factor,
-      .page_content = std::move(fetched.annotated_page_content_result->proto),
-      .screenshot_info = std::move(fetched.screenshot_info)};
 }
 
 }  // namespace
@@ -78,25 +50,8 @@ void PointerContextCapturer::Capture(content::WebContents* web_contents,
   }
   callback_ = std::move(callback);
 
-  // One fetch for both, so that the screenshot and the page content are of
-  // the same moment. The screenshot is neither scaled down, so that one scale
-  // factor holds for it and the page content's geometry, nor compressed much,
-  // since the image made from it is compressed again.
-  ScreenshotOptions::ScreenshotCollectionOptions collection_options;
-  collection_options.max_width = kNoScaling;
-  collection_options.max_height = kNoScaling;
-  collection_options.screenshot_image_format =
-      ScreenshotOptions::ScreenshotImageFormat::kJpeg;
-  collection_options.screenshot_compression_quality =
-      ScreenshotOptions::ScreenshotCompressionQuality::kNone;
   page_content_annotations::FetchPageContextOptions options;
-  options.screenshot_options = ScreenshotOptions::ViewportOnly(
-      /*paint_preview_options=*/std::nullopt, collection_options);
-  // Actionable mode has the geometry, as the actor's observations do.
-  options.annotated_page_content_options =
-      optimization_guide::ActionableAIPageContentOptions(
-          /*on_critical_path=*/true);
-
+  ConfigureViewportCaptureOptions(options);
   fetcher_ = std::make_unique<page_content_annotations::PageContextFetcher>(
       /*get_screenshot_service_callback=*/base::NullCallback(),
       /*progress_listener=*/nullptr,
@@ -113,7 +68,15 @@ void PointerContextCapturer::OnFetched(
     page_content_annotations::FetchPageContextResultCallbackArg fetch_result) {
   timer_.Stop();
   fetcher_.reset();
-  std::move(callback_).Run(ToResult(scale_factor, std::move(fetch_result)));
+  std::move(callback_).Run(
+      ExtractCapturedViewport(std::move(fetch_result))
+          .transform([scale_factor](CapturedViewport viewport) {
+            return PointerContext{
+                .screenshot = std::move(viewport.screenshot),
+                .scale_factor = scale_factor,
+                .page_content = std::move(viewport.page_content),
+                .screenshot_info = std::move(viewport.screenshot_info)};
+          }));
 }
 
 void PointerContextCapturer::OnTimeout() {
