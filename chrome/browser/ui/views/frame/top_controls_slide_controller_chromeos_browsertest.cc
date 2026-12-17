@@ -7,6 +7,7 @@
 #include <memory>
 #include <numeric>
 #include <tuple>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -16,18 +17,26 @@
 #include "ash/shell.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/path_service.h"
+#include "base/scoped_observation.h"
 #include "base/strings/safe_sprintf.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
+#include "base/test/bind.h"
+#include "base/test/run_until.h"
 #include "base/test/test_future.h"
 #include "build/build_config.h"
 #include "cc/base/math_util.h"
 #include "chrome/browser/ash/accessibility/accessibility_manager.h"
 #include "chrome/browser/ui/browser_commands.h"
+#include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
+#include "chrome/browser/ui/tabs/split_tab_metrics.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/bookmarks/bookmark_bar_view.h"
@@ -45,6 +54,7 @@
 #include "components/permissions/permission_request_manager.h"
 #include "components/permissions/request_type.h"
 #include "components/permissions/resolvers/content_setting_permission_resolver.h"
+#include "components/split_tabs/split_tab_visual_data.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
@@ -52,12 +62,19 @@
 #include "content/public/test/browser_test_utils.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "net/dns/mock_host_resolver.h"
+#include "ui/aura/env.h"
+#include "ui/aura/test/window_occlusion_tracker_test_api.h"
 #include "ui/aura/window.h"
+#include "ui/aura/window_observer.h"
 #include "ui/aura/window_tree_host.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/mojom/window_show_state.mojom.h"
+#include "ui/compositor/layer.h"
+#include "ui/compositor/layer_animator.h"
 #include "ui/compositor/layer_solid_color.h"
+#include "ui/compositor/layer_tree_owner.h"
+#include "ui/compositor/property_change_reason.h"
 #include "ui/display/display.h"
 #include "ui/display/display_switches.h"
 #include "ui/display/screen.h"
@@ -65,9 +82,13 @@
 #include "ui/events/test/event_generator.h"
 #include "ui/events/types/event_type.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/transform.h"
 #include "ui/views/controls/native/native_view_host.h"
 #include "ui/views/view.h"
 #include "ui/views/view_observer.h"
+#include "ui/wm/core/window_util.h"
+#include "url/gurl.h"
+#include "url/url_constants.h"
 
 namespace {
 
@@ -322,6 +343,39 @@ class GestureScrollInProgressChangeWaiter : public TestControllerObserver {
   std::unique_ptr<base::RunLoop> run_loop_;
 
   bool waited_for_in_progress_state_ = false;
+};
+
+// Runs `callback` once when `observed_window` receives a transform update,
+// exercising re-entrant mutations during
+// `TopControlsSlideControllerChromeOS::Refresh()` and `OnEndSliding()`.
+class WindowTransformCallbackObserver : public aura::WindowObserver {
+ public:
+  WindowTransformCallbackObserver(aura::Window* observed_window,
+                                  base::OnceClosure callback)
+      : callback_(std::move(callback)) {
+    observation_.Observe(observed_window);
+  }
+  WindowTransformCallbackObserver(const WindowTransformCallbackObserver&) =
+      delete;
+  WindowTransformCallbackObserver& operator=(
+      const WindowTransformCallbackObserver&) = delete;
+  ~WindowTransformCallbackObserver() override = default;
+
+  bool triggered() const { return triggered_; }
+
+  // aura::WindowObserver:
+  void OnWindowTransformed(aura::Window* window,
+                           ui::PropertyChangeReason reason) override {
+    observation_.Reset();
+    triggered_ = true;
+    std::move(callback_).Run();
+  }
+
+ private:
+  base::OnceClosure callback_;
+  base::ScopedObservation<aura::Window, aura::WindowObserver> observation_{
+      this};
+  bool triggered_ = false;
 };
 
 }  // namespace
@@ -1567,6 +1621,161 @@ IN_PROC_BROWSER_TEST_F(TopControlsSlideControllerTest,
   TopControlsShownRatioWaiter waiter(top_controls_slide_controller());
   waiter.WaitForRatio(0.f);
   EXPECT_FLOAT_EQ(top_controls_slide_controller()->GetShownRatio(), 0.f);
+}
+
+IN_PROC_BROWSER_TEST_F(TopControlsSlideControllerTest,
+                       NoCrashWhenLayersRecreatedDuringRefresh) {
+  chrome::AddTabAt(browser(), GURL(url::kAboutBlankURL), -1,
+                   /*foreground=*/true);
+  browser()->GetTabStripModel()->ActivateTabAt(0);
+  browser()->GetTabStripModel()->AddToNewSplit(
+      {1}, split_tabs::SplitTabVisualData(),
+      split_tabs::SplitTabCreatedSource::kToolbarButton);
+
+  ToggleTabletMode();
+  ASSERT_TRUE(GetTabletModeEnabled());
+  ASSERT_TRUE(top_controls_slide_controller()->IsEnabled());
+
+  std::vector<views::NativeViewHost*> hosts =
+      browser_view()->GetNativeViewHostsForTopControlsSlide();
+  ASSERT_EQ(hosts.size(), 2u);
+  ASSERT_TRUE(hosts[0]->GetNativeViewContainer());
+  ASSERT_TRUE(hosts[1]->GetNativeViewContainer());
+
+  content::WebContents* active_contents =
+      browser_view()->GetActiveWebContents();
+  top_controls_slide_controller()->SetShownRatio(active_contents, 0.5f);
+  ASSERT_TRUE(
+      top_controls_slide_controller()->IsTopControlsSlidingInProgress());
+
+  base::WeakPtr<ui::Layer> second_layer =
+      hosts[1]->GetNativeViewContainer()->layer()->AsWeakPtr();
+  ASSERT_TRUE(second_layer);
+
+  aura::Window* browser_window = browser()->GetWindow()->GetNativeWindow();
+  WindowTransformCallbackObserver observer(
+      hosts[0]->GetNativeViewContainer(),
+      base::BindLambdaForTesting(
+          [browser_window]() { wm::RecreateLayers(browser_window); }));
+  top_controls_slide_controller()->SetShownRatio(active_contents, 0.25f);
+
+  EXPECT_TRUE(observer.triggered());
+  EXPECT_FALSE(second_layer);
+
+  gfx::Transform expected_transform;
+  expected_transform.Translate(
+      0, browser_view()->GetTopControlsHeight() * (0.25f - 1.0f));
+  ASSERT_TRUE(browser_view()->browser_widget()->GetRootView()->layer());
+  CompareTranslations(
+      expected_transform,
+      browser_view()->browser_widget()->GetRootView()->layer()->transform());
+  for (auto* host : browser_view()->GetNativeViewHostsForTopControlsSlide()) {
+    ASSERT_TRUE(host->GetNativeViewContainer());
+    ASSERT_TRUE(host->GetNativeViewContainer()->layer());
+    CompareTranslations(expected_transform,
+                        host->GetNativeViewContainer()->layer()->transform());
+  }
+}
+
+IN_PROC_BROWSER_TEST_F(TopControlsSlideControllerTest,
+                       NoCrashWhenTabClosedDuringEndSliding) {
+  chrome::AddTabAt(browser(), GURL(url::kAboutBlankURL), -1,
+                   /*foreground=*/true);
+  browser()->GetTabStripModel()->ActivateTabAt(0);
+  browser()->GetTabStripModel()->AddToNewSplit(
+      {1}, split_tabs::SplitTabVisualData(),
+      split_tabs::SplitTabCreatedSource::kToolbarButton);
+
+  ToggleTabletMode();
+  ASSERT_TRUE(GetTabletModeEnabled());
+  ASSERT_TRUE(top_controls_slide_controller()->IsEnabled());
+
+  std::vector<views::NativeViewHost*> hosts =
+      browser_view()->GetNativeViewHostsForTopControlsSlide();
+  ASSERT_EQ(hosts.size(), 2u);
+  ASSERT_TRUE(hosts[0]->GetNativeViewContainer());
+  ASSERT_TRUE(hosts[1]->GetNativeViewContainer());
+
+  content::WebContents* active_contents =
+      browser_view()->GetActiveWebContents();
+  top_controls_slide_controller()->SetShownRatio(active_contents, 0.5f);
+  ASSERT_TRUE(
+      top_controls_slide_controller()->IsTopControlsSlidingInProgress());
+
+  WindowTransformCallbackObserver observer(
+      hosts[0]->GetNativeViewContainer(), base::BindLambdaForTesting([this]() {
+        browser()->GetTabStripModel()->CloseWebContentsAt(
+            1, TabCloseTypes::CLOSE_NONE);
+      }));
+  top_controls_slide_controller()->SetShownRatio(active_contents, 1.0f);
+
+  EXPECT_TRUE(observer.triggered());
+  EXPECT_FALSE(
+      top_controls_slide_controller()->IsTopControlsSlidingInProgress());
+  const gfx::Transform identity_transform;
+  for (auto* host : browser_view()->GetNativeViewHostsForTopControlsSlide()) {
+    ASSERT_TRUE(host->GetNativeViewContainer());
+    ASSERT_TRUE(host->GetNativeViewContainer()->layer());
+    CompareTranslations(identity_transform,
+                        host->GetNativeViewContainer()->layer()->transform());
+  }
+}
+
+IN_PROC_BROWSER_TEST_F(TopControlsSlideControllerTest,
+                       PausesOcclusionTrackingDuringRefresh) {
+  chrome::AddTabAt(browser(), GURL(url::kAboutBlankURL), -1,
+                   /*foreground=*/true);
+  browser()->GetTabStripModel()->ActivateTabAt(0);
+  browser()->GetTabStripModel()->AddToNewSplit(
+      {1}, split_tabs::SplitTabVisualData(),
+      split_tabs::SplitTabCreatedSource::kToolbarButton);
+
+  ToggleTabletMode();
+  ASSERT_TRUE(GetTabletModeEnabled());
+  ASSERT_TRUE(top_controls_slide_controller()->IsEnabled());
+
+  std::vector<views::NativeViewHost*> hosts =
+      browser_view()->GetNativeViewHostsForTopControlsSlide();
+  ASSERT_EQ(hosts.size(), 2u);
+  ASSERT_TRUE(hosts[0]->GetNativeViewContainer());
+  ASSERT_TRUE(hosts[1]->GetNativeViewContainer());
+
+  browser()
+      ->GetWindow()
+      ->GetNativeWindow()
+      ->layer()
+      ->GetAnimator()
+      ->StopAnimating();
+  hosts[0]->GetNativeViewContainer()->TrackOcclusionState();
+  hosts[1]->GetNativeViewContainer()->TrackOcclusionState();
+
+  aura::test::WindowOcclusionTrackerTestApi occlusion_api(
+      aura::Env::GetInstance()->GetWindowOcclusionTracker());
+  // `TabletModeController` pauses occlusion tracking for 1 s on tablet-mode
+  // entry; wait for it to unpause before starting the slide.
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return !occlusion_api.IsPaused(); }));
+
+  content::WebContents* active_contents =
+      browser_view()->GetActiveWebContents();
+  top_controls_slide_controller()->SetShownRatio(active_contents, 0.5f);
+  ASSERT_TRUE(
+      top_controls_slide_controller()->IsTopControlsSlidingInProgress());
+
+  const int recomputes_before = occlusion_api.GetNumTimesOcclusionRecomputed();
+  int recomputes_during_second_transform = -1;
+  WindowTransformCallbackObserver observer(
+      hosts[1]->GetNativeViewContainer(), base::BindLambdaForTesting([&]() {
+        recomputes_during_second_transform =
+            occlusion_api.GetNumTimesOcclusionRecomputed();
+      }));
+  top_controls_slide_controller()->SetShownRatio(active_contents, 0.25f);
+
+  // `hosts[0]`'s transform must not trigger occlusion recomputation before
+  // `hosts[1]` is transformed; recomputation runs once `ScopedPause` exits.
+  EXPECT_TRUE(observer.triggered());
+  EXPECT_EQ(recomputes_during_second_transform, recomputes_before);
+  EXPECT_GT(occlusion_api.GetNumTimesOcclusionRecomputed(), recomputes_before);
 }
 
 }  // namespace
