@@ -74,10 +74,6 @@ extern const base::FeatureParam<bool> kDiscountOnShoppyPage;
 
 BASE_DECLARE_FEATURE(kDiscountsUiRefactor);
 
-BASE_DECLARE_FEATURE(kRetailCoupons);
-// Parameter for enabling feature variation of coupons with code.
-extern const char kRetailCouponsWithCodeParam[];
-
 // Shopping list update interval.
 constexpr base::FeatureParam<base::TimeDelta>
     kShoppingListBookmarkpdateIntervalParam(
@@ -94,10 +90,6 @@ constexpr base::FeatureParam<base::TimeDelta> kDiscountFetchDelayParam(
     &ntp_features::kNtpChromeCartModule,
     "discount-fetch-delay",
     base::Hours(6));
-
-// Interval that controls the frequency of showing coupons in infobar bubbles.
-constexpr base::FeatureParam<base::TimeDelta> kCouponDisplayInterval{
-    &commerce::kRetailCoupons, "coupon_display_interval", base::Hours(18)};
 
 // The heuristics of cart pages are from top 100 US shopping domains.
 // https://colab.corp.google.com/drive/1fTGE_SQw_8OG4ubzQvWcBuyHEhlQ-pwQ?usp=sharing
@@ -158,8 +150,6 @@ bool IsRuleDiscountPartnerMerchant(const GURL& url);
 bool IsCouponDiscountPartnerMerchant(const GURL& url);
 // Check if cart discount feature is enabled.
 bool IsCartDiscountFeatureEnabled();
-// Check if the feature variation of coupons with code is enabled.
-bool IsCouponWithCodeEnabled();
 // Check if the variation with fake data is enabled.
 bool IsFakeDataEnabled();
 // Check if the contextual consent for discount is enabled.

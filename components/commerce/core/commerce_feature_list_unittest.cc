@@ -18,8 +18,6 @@ namespace {
 std::map<std::string, std::string> kRulePartnerMerchantParams = {
     {"partner-merchant-pattern", "foo"},
     {"discount-fetch-delay", "6h"}};
-std::map<std::string, std::string> kCouponPartnerMerchantParams = {
-    {"coupon-partner-merchant-pattern", "bar"}};
 const char kGlobalHeuristicsJSONData[] = R"###(
       {
         "rule_discount_partner_merchant_regex": "baz",
@@ -29,7 +27,7 @@ const char kGlobalHeuristicsJSONData[] = R"###(
       }
   )###";
 const char kRuleFeatureParamPartnerMerchantURL[] = "https://www.foo.com";
-const char kCouponFeatureParamPartnerMerchantURL[] = "https://www.bar.com";
+const char kNonPartnerMerchantURL[] = "https://www.bar.com";
 const char kRuleComponentPartnerMerchantURL[] = "https://www.baz.com";
 const char kCouponComponentPartnerMerchantURL[] = "https://www.qux.com";
 const char kNoDiscountMerchantURL[] = "https://www.corge.com";
@@ -47,18 +45,12 @@ class CommerceFeatureListTest : public testing::Test {
 #if !BUILDFLAG(IS_ANDROID)
 TEST_F(CommerceFeatureListTest, TestRulePartnerMerchant_FromFeatureParam) {
   features_.InitWithFeaturesAndParameters(
-      {{ntp_features::kNtpChromeCartModule, kRulePartnerMerchantParams},
-       {commerce::kRetailCoupons, kCouponPartnerMerchantParams}},
-      {});
+      {{ntp_features::kNtpChromeCartModule, kRulePartnerMerchantParams}}, {});
 
   ASSERT_TRUE(commerce::IsRuleDiscountPartnerMerchant(
       GURL(kRuleFeatureParamPartnerMerchantURL)));
-  ASSERT_FALSE(commerce::IsRuleDiscountPartnerMerchant(
-      GURL(kCouponFeatureParamPartnerMerchantURL)));
-  ASSERT_TRUE(commerce::IsCouponDiscountPartnerMerchant(
-      GURL(kCouponFeatureParamPartnerMerchantURL)));
-  ASSERT_FALSE(commerce::IsCouponDiscountPartnerMerchant(
-      GURL(kRuleFeatureParamPartnerMerchantURL)));
+  ASSERT_FALSE(
+      commerce::IsRuleDiscountPartnerMerchant(GURL(kNonPartnerMerchantURL)));
 }
 
 TEST_F(CommerceFeatureListTest, TestRulePartnerMerchant_FromComponent) {
@@ -76,11 +68,9 @@ TEST_F(CommerceFeatureListTest, TestRulePartnerMerchant_FromComponent) {
       GURL(kRuleComponentPartnerMerchantURL)));
 }
 
-TEST_F(CommerceFeatureListTest, TestCouponPartnerMerchant_Priority) {
+TEST_F(CommerceFeatureListTest, TestRulePartnerMerchant_Priority) {
   features_.InitWithFeaturesAndParameters(
-      {{ntp_features::kNtpChromeCartModule, kRulePartnerMerchantParams},
-       {commerce::kRetailCoupons, kCouponPartnerMerchantParams}},
-      {});
+      {{ntp_features::kNtpChromeCartModule, kRulePartnerMerchantParams}}, {});
 
   auto& data = commerce_heuristics::CommerceHeuristicsData::GetInstance();
   ASSERT_TRUE(
@@ -90,28 +80,20 @@ TEST_F(CommerceFeatureListTest, TestCouponPartnerMerchant_Priority) {
       GURL(kRuleFeatureParamPartnerMerchantURL)));
   ASSERT_FALSE(commerce::IsRuleDiscountPartnerMerchant(
       GURL(kRuleComponentPartnerMerchantURL)));
-  ASSERT_TRUE(commerce::IsCouponDiscountPartnerMerchant(
-      GURL(kCouponFeatureParamPartnerMerchantURL)));
-  ASSERT_FALSE(commerce::IsCouponDiscountPartnerMerchant(
-      GURL(kCouponComponentPartnerMerchantURL)));
 }
 
 TEST_F(CommerceFeatureListTest, TestGetDiscountFetchDelay_FromFeatureParam) {
   commerce_heuristics::CommerceHeuristicsData::GetInstance()
       .PopulateDataFromComponent("{}", "{}", "", "");
   features_.InitWithFeaturesAndParameters(
-      {{ntp_features::kNtpChromeCartModule, kRulePartnerMerchantParams},
-       {commerce::kRetailCoupons, kCouponPartnerMerchantParams}},
-      {});
+      {{ntp_features::kNtpChromeCartModule, kRulePartnerMerchantParams}}, {});
 
   ASSERT_EQ(commerce::GetDiscountFetchDelay(), base::Hours(6));
 }
 
 TEST_F(CommerceFeatureListTest, TestGetDiscountFetchDelay_FromComponent) {
   features_.InitWithFeaturesAndParameters(
-      {{ntp_features::kNtpChromeCartModule, kRulePartnerMerchantParams},
-       {commerce::kRetailCoupons, kCouponPartnerMerchantParams}},
-      {});
+      {{ntp_features::kNtpChromeCartModule, kRulePartnerMerchantParams}}, {});
 
   auto& data = commerce_heuristics::CommerceHeuristicsData::GetInstance();
   ASSERT_TRUE(
