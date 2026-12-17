@@ -24,8 +24,7 @@ void DrawTaskbarDecorationString(gfx::NativeWindow window,
                                  const std::string& alt_text);
 
 // Draws a scaled version of the avatar in |image| on the taskbar button
-// associated with top level, visible |window|. Currently only implemented
-// for Windows 7 and above.
+// associated with top level, visible |window|.
 void DrawTaskbarDecoration(gfx::NativeWindow window, const gfx::Image* image);
 
 // Draws a taskbar icon for non-guest sessions, erases it otherwise. Note: This

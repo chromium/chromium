@@ -63,18 +63,12 @@ bool MonitorHasAutohideTaskbarForEdge(UINT edge, HMONITOR monitor) {
   // 3. In the process the window gets a WM_NCCACLSIZE message which calls us to
   //    get the autohide state.
   // 4. The worker thread is invoked. It calls the API to get the autohide
-  //    state. On Windows versions  earlier than Windows 7, taskbars could
-  //    easily be always on top or not.
-  //    This meant that we only want to look for taskbars which have the topmost
-  //    bit set.  However this causes problems in cases where the window on the
-  //    main thread is still in the process of switching away from fullscreen.
-  //    In this case the taskbar might not yet have the topmost bit set.
-  // 5. The main thread resumes and does not leave space for the taskbar and
-  //    hence it does not pop when hovered.
+  //    state while the window on the main thread is still switching away from
+  //    fullscreen, so the taskbar might not yet have the WS_EX_TOPMOST bit set.
+  // 5. Checking WS_EX_TOPMOST would miss the taskbar, causing the main thread
+  //    not to leave space for it so it would not pop up when hovered.
   //
-  // To address point 4 above, it is best to not check for the WS_EX_TOPMOST
-  // window style on the taskbar, as starting from Windows 7, the topmost
-  // style is always set. We don't support XP and Vista anymore.
+  // Therefore, do not check WS_EX_TOPMOST on the taskbar.
   if (::IsWindow(taskbar)) {
     if (MonitorFromWindow(taskbar, MONITOR_DEFAULTTONEAREST) == monitor) {
       return true;

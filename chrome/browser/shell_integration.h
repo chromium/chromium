@@ -44,12 +44,12 @@ enum DefaultWebClientSetPermission {
   // The browser distribution is not permitted to be made default.
   SET_DEFAULT_NOT_ALLOWED,
   // No special permission or interaction is required to set the default
-  // browser. This is used in Linux and Windows 7 and under. This is returned
-  // for compatibility on the Mac, even though the Mac requires interaction.
+  // browser. This is used on Linux. This is returned for compatibility on the
+  // Mac, even though the Mac requires interaction.
   // TODO(crbug.com/40248220): Fix this.
   SET_DEFAULT_UNATTENDED,
-  // On the Mac and on Windows 8+, a browser can be made default only in an
-  // interactive flow. This value is returned for Windows 8+.
+  // On the Mac and on Windows, a browser can be made default only in an
+  // interactive flow. This value is returned for Windows.
   // TODO(crbug.com/40248220): Fix it so that this value is also returned
   // on the Mac.
   SET_DEFAULT_INTERACTIVE,

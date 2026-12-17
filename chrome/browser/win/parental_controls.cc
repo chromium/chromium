@@ -62,9 +62,8 @@ class WinParentalControlsValue {
   WinParentalControlsValue(const WinParentalControlsValue&) = delete;
   WinParentalControlsValue& operator=(const WinParentalControlsValue&) = delete;
 
-  // Returns the Windows Parental control enablements. This feature is available
-  // on Windows 7 and beyond. This function should be called on a COM
-  // Initialized thread and is potentially blocking.
+  // Returns the Windows Parental control enablements. This function should be
+  // called on a COM Initialized thread and is potentially blocking.
   // Returns std::nullopt on error.
   static std::optional<WinParentalControls> GetParentalControlsFromApi() {
     // This call may block and be called from the UI thread, which is

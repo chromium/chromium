@@ -556,8 +556,8 @@ void SessionEnding() {
   base::win::SetShouldCrashOnProcessDetach(false);
 #endif  // BUILDFLAG(IS_WIN)
 
-  // On Windows 7 and later, the system will consider the process ripe for
-  // termination as soon as it hides or destroys its windows. Since any
+  // On Windows, the system will consider the process ripe for termination as
+  // soon as it hides or destroys its windows. Since any
   // execution past that point will be non-deterministically cut short, we
   // might as well put ourselves out of that misery deterministically.
   base::Process::TerminateCurrentProcessImmediately(0);

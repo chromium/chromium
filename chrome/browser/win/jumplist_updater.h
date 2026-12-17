@@ -81,7 +81,6 @@ typedef std::vector<scoped_refptr<ShellLinkItem> > ShellLinkItemList;
 
 
 // A utility class that hides the boilerplate for updating Windows JumpLists.
-// Note that JumpLists are available in Windows 7 and later only.
 //
 // Example of usage:
 //

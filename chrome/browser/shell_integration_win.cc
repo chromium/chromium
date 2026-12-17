@@ -184,9 +184,9 @@ bool IsValidCustomScheme(const std::wstring& scheme) {
   return cmd_key.Valid() && cmd_key.HasValue(L"URL Protocol");
 }
 
-// Windows 8 introduced a new scheme->executable binding system which cannot
-// be retrieved in the HKCR registry subkey method implemented below. We call
-// AssocQueryString with the new Win8-only flag ASSOCF_IS_PROTOCOL instead.
+// Queries the Windows scheme->executable binding using AssocQueryString with
+// ASSOCF_IS_PROTOCOL, covering bindings that cannot be retrieved via the HKCR
+// registry subkey method implemented below.
 std::u16string GetForSchemeUsingAssocQuery(const GURL& url,
                                            ASSOCSTR assoc_str) {
   const std::wstring url_scheme = base::ASCIIToWide(url.GetScheme());

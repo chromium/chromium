@@ -188,7 +188,6 @@ void MigrateTaskbarPinsCallback(
 // Migrates all shortcuts in |path| which point to |chrome_exe| such that they
 // have the appropriate AppUserModelId and `--source-shortcut-location=taskbar`.
 // Returns the number of shortcuts migrated.
-// This method should not be called prior to Windows 7.
 // This method is only public for the sake of tests and shouldn't be called
 // externally otherwise.
 int MigrateShortcutsInPathInternal(const base::FilePath& chrome_exe,

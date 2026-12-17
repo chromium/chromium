@@ -205,7 +205,7 @@ base::FilePath& GetInitialPrefsPathForTesting() {
 // |make_chrome_default_for_user| if no policy is set.
 void ProcessDefaultBrowserPolicy(bool make_chrome_default_for_user) {
   // Only proceed if chrome can be made default unattended. In other cases, this
-  // is handled by the first run default browser prompt (on Windows 8+).
+  // is handled by the first run default browser prompt (on Windows).
   if (shell_integration::GetDefaultBrowserSetPermission() ==
       shell_integration::SET_DEFAULT_UNATTENDED) {
     // The policy has precedence over the user's choice.

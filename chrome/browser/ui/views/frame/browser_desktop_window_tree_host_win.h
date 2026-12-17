@@ -112,7 +112,6 @@ class BrowserDesktopWindowTreeHostWin
   // the window shows the shared app icon, which must never be destroyed.
   base::win::ScopedGDIObject<HICON> badged_icon_;
 
-  // This will be null pre Win10.
   scoped_refptr<VirtualDesktopHelper> virtual_desktop_helper_;
 
   base::WeakPtrFactory<BrowserDesktopWindowTreeHostWin> weak_factory_{this};

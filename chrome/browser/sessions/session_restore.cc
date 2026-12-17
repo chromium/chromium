@@ -1126,8 +1126,8 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
           now_ticks - (now - last_active_time);
 
       // If the browser already has tabs, we want to restore the new ones after
-      // the existing ones. E.g. this happens in Win8 Metro where we merge
-      // windows or when launching a hosted app from the app launcher.
+      // the existing ones, e.g. when launching a hosted app from the app
+      // launcher.
       int tab_index = i + initial_tab_count;
       RestoreTab(tab, browser, is_active_browser, restored_tabs, new_group_ids,
                  &tabs_by_split_id, tab_index, is_selected_tab,
