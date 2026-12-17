@@ -142,6 +142,8 @@ using testing::_;
 
 constexpr std::string_view kLinkClickHistogram =
     "Accessibility.ReadAnything.RendererRequestForLinkClick.Result";
+constexpr char kImageRequestHistogram[] =
+    "Accessibility.ReadAnything.RendererRequestForImageDataDownload.Result";
 
 std::string GetHtmlId(const ui::AXNodeData& node) {
   return node.GetStringAttribute(ax::mojom::StringAttribute::kHtmlId);
@@ -484,6 +486,12 @@ class ReadAnythingUntrustedPageHandlerTest : public InProcessBrowserTest {
 
   void ClickLinkAndFlush(const ui::AXTreeID& tree_id, ui::AXNodeID node_id) {
     handler_remote_->OnLinkClicked(tree_id, node_id);
+    handler_remote_.FlushForTesting();
+  }
+
+  void RequestImageDataAndFlush(const ui::AXTreeID& tree_id,
+                                ui::AXNodeID node_id) {
+    handler_remote_->OnImageDataRequested(tree_id, node_id);
     handler_remote_.FlushForTesting();
   }
 
@@ -1319,18 +1327,22 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
   base::HistogramTester histogram_tester;
   ASSERT_TRUE(embedded_test_server()->Start());
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(),
-      embedded_test_server()->GetURL("/downloads/large_image.html")));
-  handler_ = CreateHandler();
+      browser(), embedded_test_server()->GetURL("/simple.html")));
   content::WebContents* web_contents =
       browser()->tab_strip_model()->GetActiveWebContents();
-  auto tree_id = web_contents->GetPrimaryMainFrame()->GetAXTreeID();
+  SetBodyHtml(web_contents,
+              R"(<img id="img" src="/downloads/large_image.png" alt="test">)");
+  const ui::AXTreeID tree_id =
+      web_contents->GetPrimaryMainFrame()->GetAXTreeID();
+  constexpr std::array<std::string_view, 1> kHtmlIds = {"img"};
+  const base::flat_map<std::string, ui::AXNodeID> node_ids =
+      SetUpHandlerAndWaitForNodesByHtmlId(tree_id, kHtmlIds);
+  ASSERT_EQ(node_ids.size(), kHtmlIds.size());
 
-  OnImageDataRequested(tree_id, 1);
+  OnImageDataRequested(tree_id, node_ids.at("img"));
 
   histogram_tester.ExpectUniqueSample(
-      "Accessibility.ReadAnything.RendererRequestForImageDataDownload.Result",
-      ReadAnythingRendererRequestResult::kAllowed, 1);
+      kImageRequestHistogram, ReadAnythingRendererRequestResult::kAllowed, 1);
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
@@ -4532,6 +4544,53 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
+                       OnImageDataRequested_RejectsNonImgHtmlNodes) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("/simple.html")));
+  content::WebContents* main_contents =
+      browser()->GetActiveTabInterface()->GetContents();
+  SetBodyHtml(main_contents, R"(
+      <img id="img" src="/downloads/large_image.png" alt="valid">
+      <video id="video" poster="/downloads/large_image.png"
+             aria-label="video"></video>
+      <video id="video-role-img" role="img"
+             poster="/downloads/large_image.png"
+             aria-label="gif video"></video>
+      <canvas id="canvas-role-img" role="img" aria-label="canvas"></canvas>
+      <div id="div-role-img" role="img" aria-label="div image"></div>
+  )");
+
+  const ui::AXTreeID tree_id =
+      main_contents->GetPrimaryMainFrame()->GetAXTreeID();
+  constexpr std::array<std::string_view, 5> kHtmlIds = {
+      "img", "video", "video-role-img", "canvas-role-img", "div-role-img"};
+  const base::flat_map<std::string, ui::AXNodeID> node_ids =
+      SetUpHandlerAndWaitForNodesByHtmlId(tree_id, kHtmlIds);
+  ASSERT_EQ(node_ids.size(), kHtmlIds.size());
+
+  constexpr std::array<std::string_view, 4> kDisallowedHtmlIds = {
+      "video", "video-role-img", "canvas-role-img", "div-role-img"};
+  constexpr ui::AXNodeID kMissingNodeId = 999999;
+  EXPECT_CALL(page_, OnImageDataDownloaded).Times(0);
+  base::HistogramTester histogram_tester;
+  for (std::string_view html_id : kDisallowedHtmlIds) {
+    RequestImageDataAndFlush(tree_id, node_ids.at(std::string(html_id)));
+  }
+  RequestImageDataAndFlush(tree_id, kMissingNodeId);
+  histogram_tester.ExpectUniqueSample(
+      kImageRequestHistogram,
+      ReadAnythingRendererRequestResult::kDisallowedActionOnNode,
+      kDisallowedHtmlIds.size() + 1);
+  testing::Mock::VerifyAndClearExpectations(&page_);
+
+  // A real <img> is allowed.
+  RequestImageDataAndFlush(tree_id, node_ids.at("img"));
+  histogram_tester.ExpectBucketCount(
+      kImageRequestHistogram, ReadAnythingRendererRequestResult::kAllowed, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
                        OnLinkClicked_AllowsLinksAfterAccessibilityReset) {
   ASSERT_TRUE(embedded_test_server()->Start());
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
@@ -4969,13 +5028,13 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
       ReadAnythingRendererRequestResult::kDisallowedActionOnNode,
       /*expected_bucket_count=*/1);
 
-  // Image data requests succeed for PDF tree.
+  // Image data requests pass the tree checks, but node 1 isn't an image.
   handler_remote_->OnImageDataRequested(pdf_rfh->GetAXTreeID(),
                                         /*target_node_id=*/1);
   handler_remote_.FlushForTesting();
   histogram_tester.ExpectUniqueSample(
       "Accessibility.ReadAnything.RendererRequestForImageDataDownload.Result",
-      ReadAnythingRendererRequestResult::kAllowed,
+      ReadAnythingRendererRequestResult::kDisallowedActionOnNode,
       /*expected_bucket_count=*/1);
 
   // Selection change requests succeed for PDF tree.
@@ -5022,13 +5081,13 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
       ReadAnythingRendererRequestResult::kDisallowedActionOnNode,
       /*expected_bucket_count=*/1);
 
-  // Image data requests succeed for local PDF tree.
+  // Image data requests pass the tree checks, but node 1 isn't an image.
   handler_remote_->OnImageDataRequested(pdf_rfh->GetAXTreeID(),
                                         /*target_node_id=*/1);
   handler_remote_.FlushForTesting();
   histogram_tester.ExpectUniqueSample(
       "Accessibility.ReadAnything.RendererRequestForImageDataDownload.Result",
-      ReadAnythingRendererRequestResult::kAllowed,
+      ReadAnythingRendererRequestResult::kDisallowedActionOnNode,
       /*expected_bucket_count=*/1);
 
   // Selection change requests succeed for local PDF tree.
@@ -5076,13 +5135,13 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
       ReadAnythingRendererRequestResult::kDisallowedActionOnNode,
       /*expected_bucket_count=*/1);
 
-  // Image data requests succeed for PDF content frame tree.
+  // Image data requests pass the tree checks, but node 1 isn't an image.
   handler_remote_->OnImageDataRequested(pdf_content_rfh->GetAXTreeID(),
                                         /*target_node_id=*/1);
   handler_remote_.FlushForTesting();
   histogram_tester.ExpectUniqueSample(
       "Accessibility.ReadAnything.RendererRequestForImageDataDownload.Result",
-      ReadAnythingRendererRequestResult::kAllowed,
+      ReadAnythingRendererRequestResult::kDisallowedActionOnNode,
       /*expected_bucket_count=*/1);
 
   // Selection change requests succeed for PDF content frame tree.
@@ -5120,13 +5179,13 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
       ReadAnythingRendererRequestResult::kDisallowedActionOnNode,
       /*expected_bucket_count=*/1);
 
-  // Image data requests succeed for local PDF content frame tree.
+  // Image data requests pass the tree checks, but node 1 isn't an image.
   handler_remote_->OnImageDataRequested(pdf_content_rfh->GetAXTreeID(),
                                         /*target_node_id=*/1);
   handler_remote_.FlushForTesting();
   histogram_tester.ExpectUniqueSample(
       "Accessibility.ReadAnything.RendererRequestForImageDataDownload.Result",
-      ReadAnythingRendererRequestResult::kAllowed,
+      ReadAnythingRendererRequestResult::kDisallowedActionOnNode,
       /*expected_bucket_count=*/1);
 
   // Selection change requests succeed for local PDF content frame tree.

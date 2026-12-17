@@ -66,10 +66,6 @@ const SCREEN2X_TAG_TO_RM_TAG: Map<string, string> = new Map([
   // beneath the details tag so nothing is rendered on reading mode.
   ['details', 'div'],
   ['img', 'canvas'],
-  // Sometimes videos are marked with the role of image, especially if they're
-  // gifs. Draw a still image on the canvas instead of a moving image.
-  // TODO(crbug.com/439634112): Consider a setting to allow moving images.
-  ['video', 'canvas'],
   // Buttons are sometimes distilled but button click logic isn't handled
   // by reading mode, so these shouldn't be distilled as clickable elements.
   ['button', 'div'],

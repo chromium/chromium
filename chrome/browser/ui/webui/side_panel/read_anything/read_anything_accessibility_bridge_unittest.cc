@@ -327,6 +327,18 @@ ui::AXNodeData MakeNode(ui::AXNodeID id,
   return node;
 }
 
+// Returns an image node with `html_tag`, or no tag if empty (as in PDFs).
+ui::AXNodeData MakeImageNode(ui::AXNodeID id,
+                             std::string_view html_tag,
+                             ax::mojom::Role role = ax::mojom::Role::kImage) {
+  ui::AXNodeData node = MakeNode(id, role);
+  if (!html_tag.empty()) {
+    node.AddStringAttribute(ax::mojom::StringAttribute::kHtmlTag,
+                            std::string(html_tag));
+  }
+  return node;
+}
+
 ui::AXTreeUpdate MakeTreeUpdate(const ui::AXTreeID& tree_id,
                                 ui::AXNodeID root_id,
                                 std::vector<ui::AXNodeData> nodes) {
@@ -459,6 +471,29 @@ class ReadAnythingAccessibilityBridgeTest
   void ExpectAccessibilityEventDropped(const ui::AXTreeID& tree_id) {
     // `page_` is a StrictMock, so any unexpected forward fails the test.
     bridge_->AccessibilityEventReceived(MakeUpdatesAndEvents(tree_id));
+  }
+
+  // Forwards a full tree for `tree_id` with `children` under a root node with
+  // ID 1, so node checks (e.g. for image data requests) can find them.
+  void ForwardTreeWithChildren(const ui::AXTreeID& tree_id,
+                               std::vector<ui::AXNodeData> children) {
+    ui::AXNodeData root = MakeNode(1, ax::mojom::Role::kRootWebArea);
+    for (const ui::AXNodeData& child : children) {
+      root.child_ids.push_back(child.id);
+    }
+    children.insert(children.begin(), std::move(root));
+    ExpectAccessibilityEventForwarded(
+        tree_id, {MakeTreeUpdate(tree_id, /*root_id=*/1, std::move(children))});
+  }
+
+  void ExpectImageRequestResult(
+      const ui::AXTreeID& tree_id,
+      ui::AXNodeID node_id,
+      ReadAnythingRendererRequestResult expected_result) {
+    base::HistogramTester histogram_tester;
+    bridge_->OnImageDataRequested(tree_id, node_id);
+    histogram_tester.ExpectUniqueSample(kImageRequestHistogram, expected_result,
+                                        1);
   }
 
   // Sends a follow-up request on the same ImageDownloader pipe and waits for
@@ -1417,17 +1452,20 @@ TEST_F(ReadAnythingAccessibilityBridgeTest,
   }
 
   bridge_->ObserveWebContents(web_contents());
-  bridge_->OnImageDataRequested(main_rfh()->GetAXTreeID(),
-                                ui::kFirstGeneratedBrowserNodeID);
-  bridge_->OnImageDataRequested(main_rfh()->GetAXTreeID(),
-                                ui::kInitialEmptyDocumentRootNodeID);
+  const ui::AXTreeID tree_id = main_rfh()->GetAXTreeID();
+  ForwardTreeWithChildren(
+      tree_id, {MakeImageNode(7, "img"),
+                MakeImageNode(ui::kFirstGeneratedBrowserNodeID, "img")});
+  bridge_->OnImageDataRequested(tree_id, ui::kFirstGeneratedBrowserNodeID);
+  bridge_->OnImageDataRequested(tree_id, ui::kInitialEmptyDocumentRootNodeID);
   // A valid request on the same Mojo pipe confirms neither invalid ID was sent.
-  bridge_->OnImageDataRequested(main_rfh()->GetAXTreeID(),
-                                /*target_node_id=*/7);
+  bridge_->OnImageDataRequested(tree_id, /*target_node_id=*/7);
   downloader.WaitForRequest();
   EXPECT_THAT(downloader.requested_node_ids(), ElementsAre(7));
   downloader.Reply(/*http_status_code=*/200, {}, {});
 
+  // Navigating away may destroy the forwarded tree.
+  EXPECT_CALL(page_, OnAXTreeDestroyed(tree_id)).Times(testing::AtMost(1));
   NavigateAndCommit(GURL("data:text/html,hello"));
   {
     base::HistogramTester histogram_tester;
@@ -1440,11 +1478,81 @@ TEST_F(ReadAnythingAccessibilityBridgeTest,
 }
 
 TEST_F(ReadAnythingAccessibilityBridgeTest,
+       OnImageDataRequested_ImageNodeValidation) {
+  FakeImageDownloader downloader;
+  downloader.OverrideOnFrame(main_rfh());
+  bridge_->ObserveWebContents(web_contents());
+  const ui::AXTreeID tree_id = main_rfh()->GetAXTreeID();
+
+  // Rejected before any tree updates have been applied.
+  ExpectImageRequestResult(
+      tree_id, /*node_id=*/2,
+      ReadAnythingRendererRequestResult::kDisallowedActionOnNode);
+
+  ui::AXNodeData ignored_img = MakeImageNode(7, "img");
+  ignored_img.AddState(ax::mojom::State::kIgnored);
+  ui::AXNodeData invisible_img = MakeImageNode(8, "img");
+  invisible_img.AddState(ax::mojom::State::kInvisible);
+  ForwardTreeWithChildren(
+      tree_id, {
+                   MakeImageNode(2, "img"),
+                   // <video>, <canvas> and other elements with role="img" are
+                   // not downloadable images.
+                   MakeImageNode(3, "video"),
+                   MakeImageNode(4, "canvas"),
+                   MakeImageNode(5, "div"),
+                   // Untagged image nodes are only allowed in PDFs.
+                   MakeImageNode(6, /*html_tag=*/""),
+                   ignored_img,
+                   invisible_img,
+                   MakeImageNode(9, "video", ax::mojom::Role::kVideo),
+               });
+
+  for (ui::AXNodeID node_id : {3, 4, 5, 6, 7, 8, 9, 99}) {
+    SCOPED_TRACE(node_id);
+    ExpectImageRequestResult(
+        tree_id, node_id,
+        ReadAnythingRendererRequestResult::kDisallowedActionOnNode);
+  }
+
+  // Only the <img> request reaches the renderer.
+  ExpectImageRequestResult(tree_id, /*node_id=*/2,
+                           ReadAnythingRendererRequestResult::kAllowed);
+  downloader.WaitForRequest();
+  EXPECT_THAT(downloader.requested_node_ids(), ElementsAre(2));
+  downloader.Reply(/*http_status_code=*/200, {}, {});
+  FlushImageDownloaderReplies(tree_id, downloader);
+}
+
+#if BUILDFLAG(ENABLE_PDF)
+TEST_F(ReadAnythingAccessibilityBridgeTest,
+       OnImageDataRequested_PdfDocument_ImageNodeValidation) {
+  PdfFrames pdf = SetUpFullPagePdf();
+  bridge_->ObserveWebContents(web_contents());
+  const ui::AXTreeID pdf_tree_id = pdf.content_frame->GetAXTreeID();
+  ForwardTreeWithChildren(
+      pdf_tree_id,
+      {MakeImageNode(2, "img"), MakeNode(3, ax::mojom::Role::kParagraph)});
+
+  // PDF images have no HTML tag, so tagged nodes and non-images are rejected.
+  for (ui::AXNodeID node_id : {2, 3}) {
+    SCOPED_TRACE(node_id);
+    ExpectImageRequestResult(
+        pdf_tree_id, node_id,
+        ReadAnythingRendererRequestResult::kDisallowedActionOnNode);
+  }
+}
+#endif  // BUILDFLAG(ENABLE_PDF)
+
+TEST_F(ReadAnythingAccessibilityBridgeTest,
        OnImageDataRequested_DownloadSuccessAndFailures) {
   FakeImageDownloader downloader;
   downloader.OverrideOnFrame(main_rfh());
   bridge_->ObserveWebContents(web_contents());
   const ui::AXTreeID tree_id = main_rfh()->GetAXTreeID();
+  ForwardTreeWithChildren(tree_id,
+                          {MakeImageNode(7, "img"), MakeImageNode(8, "img"),
+                           MakeImageNode(9, "img"), MakeImageNode(10, "img")});
 
   // HTTP 200 with a valid bitmap forwards to `page_`.
   {
@@ -1498,8 +1606,9 @@ TEST_F(
   downloader.OverrideOnFrame(same_origin);
   bridge_->ObserveWebContents(web_contents());
   const ui::AXTreeID subframe_tree_id = same_origin->GetAXTreeID();
+  ForwardTreeWithChildren(subframe_tree_id, {MakeImageNode(2, "img")});
 
-  bridge_->OnImageDataRequested(subframe_tree_id, /*target_node_id=*/1);
+  bridge_->OnImageDataRequested(subframe_tree_id, /*target_node_id=*/2);
   downloader.WaitForRequest();
 
   bridge_->ObserveWebContents(nullptr);
@@ -1516,8 +1625,9 @@ TEST_F(ReadAnythingAccessibilityBridgeTest,
   downloader.OverrideOnFrame(main_rfh());
   bridge_->ObserveWebContents(web_contents());
   const ui::AXTreeID tree_id = main_rfh()->GetAXTreeID();
+  ForwardTreeWithChildren(tree_id, {MakeImageNode(2, "img")});
 
-  bridge_->OnImageDataRequested(tree_id, /*target_node_id=*/1);
+  bridge_->OnImageDataRequested(tree_id, /*target_node_id=*/2);
   downloader.WaitForRequest();
 
   bridge_.reset();
@@ -1536,6 +1646,8 @@ TEST_F(ReadAnythingAccessibilityBridgeTest,
   pdf_accessibility.AttachToFrame(pdf.content_frame);
   bridge_->ObserveWebContents(web_contents());
   const ui::AXTreeID pdf_tree_id = pdf.content_frame->GetAXTreeID();
+  ForwardTreeWithChildren(pdf_tree_id, {MakeImageNode(42, /*html_tag=*/""),
+                                        MakeImageNode(43, /*html_tag=*/"")});
 
   bridge_->OnImageDataRequested(pdf_tree_id, /*target_node_id=*/42);
   pdf_accessibility.WaitForRequest();
@@ -1565,9 +1677,10 @@ TEST_F(
   FakePdfAccessibility pdf_accessibility;
   pdf_accessibility.AttachToFrame(pdf.content_frame);
   bridge_->ObserveWebContents(web_contents());
+  const ui::AXTreeID pdf_tree_id = pdf.content_frame->GetAXTreeID();
+  ForwardTreeWithChildren(pdf_tree_id, {MakeImageNode(2, /*html_tag=*/"")});
 
-  bridge_->OnImageDataRequested(pdf.content_frame->GetAXTreeID(),
-                                /*target_node_id=*/1);
+  bridge_->OnImageDataRequested(pdf_tree_id, /*target_node_id=*/2);
   pdf_accessibility.WaitForRequest();
 
   bridge_->ObserveWebContents(nullptr);

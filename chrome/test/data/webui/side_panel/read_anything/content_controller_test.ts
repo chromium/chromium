@@ -1130,19 +1130,24 @@ suite('ContentController', () => {
       assertArrayEquals([rootId], visualBrowserProxy.fetchedImages);
     });
 
-    test('builds a video as a <canvas> tag', () => {
+    test('builds a video as a <span> without fetching an image', () => {
       const rootId = contentBrowserProxy.rootId;
-      const altText = 'Huntrx';
+      const childId = 11;
+      const fallbackText = 'Your browser does not support video.';
       visualBrowserProxy.imagesEnabled = true;
-      contentBrowserProxy.htmlTagMap = {[rootId]: 'video'};
-      contentBrowserProxy.altText = altText;
+      contentBrowserProxy.htmlTagMap = {[rootId]: 'video', [childId]: ''};
+      contentBrowserProxy.textContentMap = {[childId]: fallbackText};
+      contentBrowserProxy.childrenMap = {[rootId]: [childId]};
+      contentBrowserProxy.altText = 'Huntrx';
 
       const root = contentController.updateContent();
 
-      assertTrue(root instanceof HTMLCanvasElement);
-      assertEquals(altText, root.getAttribute('alt'));
-      assertEquals('', root.style.display);
-      assertArrayEquals([rootId], visualBrowserProxy.fetchedImages);
+      // A video with no text would be dropped as empty content, so give it a
+      // text child to check what element it's built as.
+      assertTrue(root instanceof HTMLSpanElement);
+      assertEquals(fallbackText, root.textContent);
+      assertFalse(root.hasAttribute('alt'));
+      assertArrayEquals([], visualBrowserProxy.fetchedImages);
     });
 
     test(

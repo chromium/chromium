@@ -5,7 +5,7 @@
 #include "chrome/browser/ui/webui/side_panel/read_anything/read_anything_accessibility_bridge.h"
 
 #include <memory>
-#include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -16,6 +16,7 @@
 #include "base/location.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/strings/string_util.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "components/pdf/common/constants.h"
@@ -34,6 +35,7 @@
 #include "ui/accessibility/ax_enums.mojom-shared.h"
 #include "ui/accessibility/ax_mode.h"
 #include "ui/accessibility/ax_node.h"
+#include "ui/accessibility/ax_node_data.h"
 #include "ui/accessibility/ax_node_id_forward.h"
 #include "ui/accessibility/ax_role_properties.h"
 #include "ui/accessibility/ax_tree_id.h"
@@ -163,6 +165,25 @@ bool IsClickableLinkNode(const ui::AXNode& node) {
   return ui::IsLink(node.GetRole()) &&
          GURL(node.GetStringAttribute(ax::mojom::StringAttribute::kUrl))
              .SchemeIsHTTPOrHTTPS();
+}
+
+// Returns whether `node` is an image that Reading Mode may request pixel data
+// for. Requiring an <img> HTML tag (or an untagged PDF image node) excludes
+// <video> and <canvas> elements regardless of ARIA role. Ignored nodes are
+// rejected because Reading Mode doesn't display them, and the tag check alone
+// doesn't catch them: AXObject::Serialize() still sends kHtmlTag for focusable
+// ignored nodes. Invisible nodes are rejected because the page doesn't show
+// them, so their pixels aren't content Reading Mode should read.
+bool IsDownloadableImageNode(const ui::AXNode& node, bool is_pdf) {
+  if (node.IsIgnored() || node.data().IsInvisible()) {
+    return false;
+  }
+  const std::string& html_tag =
+      node.GetStringAttribute(ax::mojom::StringAttribute::kHtmlTag);
+  if (is_pdf) {
+    return node.GetRole() == ax::mojom::Role::kImage && html_tag.empty();
+  }
+  return base::EqualsCaseInsensitiveASCII(html_tag, "img");
 }
 
 }  // namespace
@@ -319,9 +340,9 @@ void ReadAnythingAccessibilityBridge::OnCopy() {
 void ReadAnythingAccessibilityBridge::OnLinkClicked(
     const ui::AXTreeID& target_tree_id,
     ui::AXNodeID target_node_id) {
-  if (!CheckAndRecordRendererRequestAllowed(target_tree_id,
-                                            kRendererLinkRequestHistogram,
-                                            "link click", target_node_id)) {
+  if (!CheckAndRecordRendererRequestAllowed(
+          target_tree_id, kRendererLinkRequestHistogram, "link click",
+          IsAllowedLinkNode(target_tree_id, target_node_id))) {
     return;
   }
 
@@ -342,7 +363,8 @@ void ReadAnythingAccessibilityBridge::OnImageDataRequested(
     const ui::AXTreeID& target_tree_id,
     ui::AXNodeID target_node_id) {
   if (!CheckAndRecordRendererRequestAllowed(
-          target_tree_id, kRendererImageRequestHistogram, "image data")) {
+          target_tree_id, kRendererImageRequestHistogram, "image data",
+          IsAllowedImageNode(target_tree_id, target_node_id))) {
     return;
   }
 
@@ -580,7 +602,7 @@ void ReadAnythingAccessibilityBridge::UpdateObservedTree(
     }
     ui::AXTree& tree = *tree_entry->second;
     if (!tree.Unserialize(update)) {
-      // Link clicks in this tree are rejected until it is sent again in full.
+      // Node actions in this tree are rejected until it is sent again in full.
       VLOG(1) << "Failed to apply accessibility update: " << tree.error();
       observed_trees_.erase(tree_entry);
       // Reset the entry and continue the loop in case a later rooted update in
@@ -594,7 +616,7 @@ bool ReadAnythingAccessibilityBridge::CheckAndRecordRendererRequestAllowed(
     const ui::AXTreeID& tree_id,
     std::string_view histogram_name,
     std::string_view request_name,
-    std::optional<ui::AXNodeID> link_node_id) const {
+    bool is_allowed_node) const {
   if (!IsObservingTree(tree_id)) {
     base::UmaHistogramEnumeration(
         histogram_name, ReadAnythingRendererRequestResult::kNotObservedTree);
@@ -612,8 +634,7 @@ bool ReadAnythingAccessibilityBridge::CheckAndRecordRendererRequestAllowed(
     return false;
   }
 
-  if (link_node_id.has_value() &&
-      !IsAllowedLinkNode(tree_id, link_node_id.value())) {
+  if (!is_allowed_node) {
     base::UmaHistogramEnumeration(
         histogram_name,
         ReadAnythingRendererRequestResult::kDisallowedActionOnNode);
@@ -626,14 +647,24 @@ bool ReadAnythingAccessibilityBridge::CheckAndRecordRendererRequestAllowed(
   return true;
 }
 
-bool ReadAnythingAccessibilityBridge::IsAllowedLinkNode(
+const ui::AXNode* ReadAnythingAccessibilityBridge::GetObservedNode(
     const ui::AXTreeID& tree_id,
     ui::AXNodeID node_id) const {
   const std::unique_ptr<ui::AXTree>* tree =
       base::FindOrNull(observed_trees_, tree_id);
-  if (!tree) {
-    return false;
-  }
-  const ui::AXNode* node = (*tree)->GetFromId(node_id);
+  return tree ? (*tree)->GetFromId(node_id) : nullptr;
+}
+
+bool ReadAnythingAccessibilityBridge::IsAllowedLinkNode(
+    const ui::AXTreeID& tree_id,
+    ui::AXNodeID node_id) const {
+  const ui::AXNode* node = GetObservedNode(tree_id, node_id);
   return node && IsClickableLinkNode(*node);
+}
+
+bool ReadAnythingAccessibilityBridge::IsAllowedImageNode(
+    const ui::AXTreeID& tree_id,
+    ui::AXNodeID node_id) const {
+  const ui::AXNode* node = GetObservedNode(tree_id, node_id);
+  return node && IsDownloadableImageNode(*node, IsPdf());
 }
