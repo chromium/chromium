@@ -165,7 +165,7 @@ class ReentrantObserver : public WidgetObserver {
 class TrackingBubbleDelegate : public BubbleDialogDelegate {
  public:
   TrackingBubbleDelegate(View* anchor_view, base::OnceClosure on_destroyed)
-      : BubbleDialogDelegate(anchor_view, BubbleBorder::TOP_LEFT),
+      : BubbleDialogDelegate(anchor_view),
         on_destroyed_(std::move(on_destroyed)) {}
 
   ~TrackingBubbleDelegate() override { std::move(on_destroyed_).Run(); }
