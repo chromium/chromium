@@ -1423,7 +1423,10 @@ if (enable_me2me_host) {
     }
 
     if (is_mac) {
-      deps += [ "//remoting/host/mac:agent_process_broker_client" ]
+      deps += [
+        "//remoting/host/mac:agent_process_broker_client",
+        "//remoting/host/mac:constants",
+      ]
     }
   }
 

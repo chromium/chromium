@@ -587,6 +587,9 @@ void DaemonProcess::DeleteAllDesktopSessions() {
 
 // static
 base::FilePath DaemonProcess::GetConfigPath() {
+  // TODO(crbug.com/499082867): When implementing DaemonProcessMac, enforce
+  // ResolveRestrictedHostConfigPath() with kHostConfigFilePath on macOS
+  // OFFICIAL_BUILD here as well.
   base::FilePath config_path;
   const base::CommandLine* command_line =
       base::CommandLine::ForCurrentProcess();

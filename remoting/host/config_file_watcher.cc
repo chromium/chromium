@@ -5,8 +5,11 @@
 #include "remoting/host/config_file_watcher.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 
+#include "base/check.h"
+#include "base/command_line.h"
 #include "base/files/file_path_watcher.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
@@ -37,6 +40,28 @@ const base::FilePath::CharType kDefaultUnprivilegedConfigFileName[] =
 // reporting an error.
 const int kMaxRetries = 3;
 #endif  // BUILDFLAG(IS_WIN)
+
+std::optional<base::FilePath> ResolveRestrictedHostConfigPath(
+    const base::CommandLine& cmd_line,
+    const base::FilePath& required_config_path) {
+  CHECK(!required_config_path.empty());
+  CHECK(!required_config_path.ReferencesParent());
+
+  if (!cmd_line.HasSwitch(kHostConfigSwitchName)) {
+    return required_config_path;
+  }
+
+  base::FilePath config_path =
+      cmd_line.GetSwitchValuePath(kHostConfigSwitchName);
+  if (config_path.ReferencesParent() || config_path != required_config_path) {
+    LOG(ERROR) << "Unsupported --" << kHostConfigSwitchName << " value '"
+               << config_path.value() << "'; only '"
+               << required_config_path.value() << "' is allowed.";
+    return std::nullopt;
+  }
+
+  return required_config_path;
+}
 
 class ConfigFileWatcherImpl
     : public base::RefCountedThreadSafe<ConfigFileWatcherImpl> {

@@ -5,7 +5,10 @@
 #include "remoting/host/config_file_watcher.h"
 
 #include <memory>
+#include <optional>
+#include <string>
 
+#include "base/command_line.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/message_loop/message_pump_type.h"
@@ -138,6 +141,99 @@ TEST_F(ConfigFileWatcherTest, Update) {
 
   watcher_->Watch(&delegate_);
   run_loop_.Run();
+}
+
+TEST(ResolveRestrictedHostConfigPathTest, OmittedSwitchReturnsRequiredPath) {
+  const base::FilePath required_path(FILE_PATH_LITERAL(
+      "/Library/PrivilegedHelperTools/org.chromium.chromoting.json"));
+  base::CommandLine cmd_line(base::CommandLine::NO_PROGRAM);
+
+  EXPECT_EQ(ResolveRestrictedHostConfigPath(cmd_line, required_path),
+            required_path);
+}
+
+TEST(ResolveRestrictedHostConfigPathTest, ExactMatchReturnsRequiredPath) {
+  const base::FilePath required_path(FILE_PATH_LITERAL(
+      "/Library/PrivilegedHelperTools/org.chromium.chromoting.json"));
+  base::CommandLine cmd_line(base::CommandLine::NO_PROGRAM);
+  cmd_line.AppendSwitchPath(kHostConfigSwitchName, required_path);
+
+  EXPECT_EQ(ResolveRestrictedHostConfigPath(cmd_line, required_path),
+            required_path);
+}
+
+TEST(ResolveRestrictedHostConfigPathTest, RejectsAlternatePath) {
+  const base::FilePath required_path(FILE_PATH_LITERAL(
+      "/Library/PrivilegedHelperTools/org.chromium.chromoting.json"));
+  base::CommandLine cmd_line(base::CommandLine::NO_PROGRAM);
+  cmd_line.AppendSwitchPath(
+      kHostConfigSwitchName,
+      base::FilePath(FILE_PATH_LITERAL("/tmp/host.json")));
+
+  EXPECT_EQ(ResolveRestrictedHostConfigPath(cmd_line, required_path),
+            std::nullopt);
+}
+
+TEST(ResolveRestrictedHostConfigPathTest, RejectsParentTraversal) {
+  const base::FilePath required_path(FILE_PATH_LITERAL(
+      "/Library/PrivilegedHelperTools/org.chromium.chromoting.json"));
+  base::CommandLine cmd_line(base::CommandLine::NO_PROGRAM);
+  cmd_line.AppendSwitchPath(
+      kHostConfigSwitchName,
+      base::FilePath(FILE_PATH_LITERAL(
+          "/Library/PrivilegedHelperTools/../tmp/host.json")));
+
+  EXPECT_EQ(ResolveRestrictedHostConfigPath(cmd_line, required_path),
+            std::nullopt);
+}
+
+TEST(ResolveRestrictedHostConfigPathTest,
+     RejectsSelfNormalizingParentTraversal) {
+  const base::FilePath required_path(FILE_PATH_LITERAL(
+      "/Library/PrivilegedHelperTools/org.chromium.chromoting.json"));
+  base::CommandLine cmd_line(base::CommandLine::NO_PROGRAM);
+  cmd_line.AppendSwitchPath(
+      kHostConfigSwitchName,
+      base::FilePath(FILE_PATH_LITERAL(
+          "/Library/PrivilegedHelperTools/../PrivilegedHelperTools/"
+          "org.chromium.chromoting.json")));
+
+  EXPECT_EQ(ResolveRestrictedHostConfigPath(cmd_line, required_path),
+            std::nullopt);
+}
+
+TEST(ResolveRestrictedHostConfigPathTest, RejectsStdinConfigPath) {
+  const base::FilePath required_path(FILE_PATH_LITERAL(
+      "/Library/PrivilegedHelperTools/org.chromium.chromoting.json"));
+  base::CommandLine cmd_line(base::CommandLine::NO_PROGRAM);
+  cmd_line.AppendSwitchPath(kHostConfigSwitchName,
+                            base::FilePath(FILE_PATH_LITERAL("-")));
+
+  EXPECT_EQ(ResolveRestrictedHostConfigPath(cmd_line, required_path),
+            std::nullopt);
+}
+
+TEST(ResolveRestrictedHostConfigPathTest, RejectsEmptySwitchValue) {
+  const base::FilePath required_path(FILE_PATH_LITERAL(
+      "/Library/PrivilegedHelperTools/org.chromium.chromoting.json"));
+  base::CommandLine cmd_line(base::CommandLine::NO_PROGRAM);
+  cmd_line.AppendSwitch(kHostConfigSwitchName);
+
+  EXPECT_EQ(ResolveRestrictedHostConfigPath(cmd_line, required_path),
+            std::nullopt);
+}
+
+TEST(ResolveRestrictedHostConfigPathTest, RejectsNonCanonicalSlashes) {
+  const base::FilePath required_path(FILE_PATH_LITERAL(
+      "/Library/PrivilegedHelperTools/org.chromium.chromoting.json"));
+  base::CommandLine cmd_line(base::CommandLine::NO_PROGRAM);
+  cmd_line.AppendSwitchPath(
+      kHostConfigSwitchName,
+      base::FilePath(FILE_PATH_LITERAL(
+          "//Library/PrivilegedHelperTools/org.chromium.chromoting.json")));
+
+  EXPECT_EQ(ResolveRestrictedHostConfigPath(cmd_line, required_path),
+            std::nullopt);
 }
 
 }  // namespace remoting

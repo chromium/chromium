@@ -158,6 +158,9 @@
 
 #if BUILDFLAG(IS_APPLE)
 #include "remoting/host/mac/agent_process_broker_client.h"
+#if BUILDFLAG(IS_MAC) && defined(OFFICIAL_BUILD)
+#include "remoting/host/mac/constants_mac.h"
+#endif  // BUILDFLAG(IS_MAC) && defined(OFFICIAL_BUILD)
 #endif  // BUILDFLAG(IS_APPLE)
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
@@ -714,6 +717,16 @@ bool HostProcess::InitWithCommandLine(const base::CommandLine* cmd_line) {
         &HostProcess::CreateRemoteClientCertStore, base::Unretained(this)));
 #endif
   } else {  // Single-process
+#if BUILDFLAG(IS_MAC) && defined(OFFICIAL_BUILD)
+    std::optional<base::FilePath> resolved_config_path =
+        ResolveRestrictedHostConfigPath(*cmd_line,
+                                        base::FilePath(kHostConfigFilePath));
+    if (!resolved_config_path.has_value()) {
+      *exit_code_out_ = kInvalidHostConfigurationExitCode;
+      return false;
+    }
+    host_config_path_ = std::move(*resolved_config_path);
+#else
     if (cmd_line->HasSwitch(kHostConfigSwitchName)) {
       host_config_path_ = cmd_line->GetSwitchValuePath(kHostConfigSwitchName);
 
@@ -725,10 +738,14 @@ bool HostProcess::InitWithCommandLine(const base::CommandLine* cmd_line) {
       base::FilePath default_config_dir = remoting::GetConfigDir();
       host_config_path_ = default_config_dir.Append(kDefaultHostConfigFile);
     }
+#endif
 
     if (host_config_path_ != base::FilePath(kStdinConfigPath) &&
         !base::PathExists(host_config_path_)) {
       LOG(ERROR) << "Can't find host config at " << host_config_path_.value();
+#if BUILDFLAG(IS_MAC) && defined(OFFICIAL_BUILD)
+      *exit_code_out_ = kInvalidHostConfigurationExitCode;
+#endif
       return false;
     }
   }
