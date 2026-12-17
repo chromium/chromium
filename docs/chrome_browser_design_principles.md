@@ -349,12 +349,9 @@ FooFeature::DoStuff() { DoStuffWith(prefs_); }
         * For desktop chrome, `TabHelpers::AttachTabHelpers` will become a
           remove-only method. Clank/WebView may continue to use section 2 of
           `TabHelpers::AttachTabHelpers` (Clank/WebView only).
-        * More complex features that also target mobile platforms or other
-          supported embedders (e.g. android webview) will continue to use the
-          layered components architecture.
-            * We defer to //components/OWNERS for expertise and feedback on the
-              architecture of these features, and encourage feature-owners to
-              proactively reach out to them.
+        * Features that also target other embedders (e.g., Chrome on iOS or
+          Android WebView) should follow
+          [//components/README.md](../components/README.md).
         * Lazy instantiation of `content::WebContentsUserData` is an
           anti-pattern.
     * `BrowserWindowFeatures` (member of `Browser`)
@@ -496,10 +493,16 @@ FooService : public KeyedService {
 
 ## General
 * Code unrelated to building a web-browser should not live in //chrome.
-    * See [chromeos/code.md](chromeos/code.md) for details on ChromeOS (non-browser) code.
-    * We may move some modularized x-platform code into //components. The main
-      distinction is that ChromeOS can depend on //components, but not on
-      //chrome. This will be evaluated on a case-by-case basis.
+    * See [chromeos/code.md](chromeos/code.md) for details on ChromeOS
+      (non-browser) code, which can depend on `//components` but not
+      `//chrome`.
+* Cross-embedder code (e.g., shared with Chrome on iOS or Android WebView)
+  should follow [//components/README.md](../components/README.md).
+    * When an existing `//chrome/browser/<feature>` service later gains another
+      embedder, move its shared logic into `//components/`, keep factories and
+      embedder-specific wiring in `//chrome/browser/<feature>`, and pass the
+      `//components/` service to callers via constructor dependency injection
+      rather than coupling new callers to legacy `//chrome` targets.
 * Avoid nested message loops.
 * Threaded code should have DCHECKs asserting correct sequence.
     * Provides documentation and correctness checks.
