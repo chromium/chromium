@@ -1,0 +1,6 @@
+{
+  "name": "Mocha Default CSP Test Extension",
+  "version": "1.0",
+  "manifest_version": 3,
+  "description": "Extension with the default CSP for testing ExtensionMochaBrowserTest"
+}

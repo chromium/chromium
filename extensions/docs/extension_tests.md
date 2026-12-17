@@ -305,6 +305,13 @@ primarily focusing on loading extensions.
 A subclass of ExtensionBrowserTest, ExtensionApiTest provides infrastructure to
 load an extension, let it run JS-based tests, and await the pass / fail result.
 
+#### ExtensionMochaBrowserTest
+A subclass of ExtensionApiTest that runs Mocha tests in an extension page or
+frame, the way WebUIMochaBrowserTest does for WebUI pages. Its handler serves
+`_test_resources/` from the test's own directory instead of
+//chrome/test/data/extensions/ (see [Test resources](#test-resources)). See
+//chrome/browser/extensions/extension_mocha_browser_test.h.
+
 ## Writing Extension API Tests
 For the following examples, assume we have an API defined by this schema:
 ```

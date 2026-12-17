@@ -1656,6 +1656,7 @@ static_library("test_support") {
   ]
 
   deps = [
+    ":extension_test_resources",
     "//base",
     "//chrome/browser:test_support",
     "//chrome/browser/bookmarks:test_support",
@@ -1803,6 +1804,51 @@ static_library("test_support") {
       "//extensions/browser",
     ]
   }  # enable_extensions
+}
+
+source_set("extension_test_resources") {
+  testonly = true
+  sources = [
+    "extension_test_resources.cc",
+    "extension_test_resources.h",
+  ]
+  public_deps = [ "//base" ]
+}
+
+if (!is_android) {
+  source_set("extension_mocha_browser_test") {
+    testonly = true
+    defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+    sources = [
+      "extension_mocha_browser_test.cc",
+      "extension_mocha_browser_test.h",
+    ]
+    public_deps = [
+      ":test_support",
+      "//extensions/browser",
+      "//extensions/common",
+    ]
+    deps = [
+      ":extension_test_resources",
+      "//base",
+      "//chrome/browser/profiles:profile",
+      "//chrome/test/base:web_ui_mocha_browser_test",
+      "//chrome/test/base:web_ui_test_support",
+      "//content/public/browser",
+      "//content/test:test_support",
+      "//testing/gtest",
+      "//ui/base",
+      "//url",
+    ]
+
+    # Read at runtime by ExtensionMochaBrowserTest. Keep in sync with
+    # kTestResourceMappings in extension_test_resources.cc.
+    data = [
+      "//third_party/node/node_modules/mocha/mocha.js",
+      "$root_gen_dir/chrome/test/data/webui/tsc/mocha_adapter_simple.js",
+    ]
+    data_deps = [ "//chrome/test/data/webui:build_ts" ]
+  }
 }
 
 if (enable_extensions) {
@@ -2033,6 +2079,7 @@ source_set("unit_tests") {
     "extension_special_storage_policy_unittest.cc",
     "extension_tab_util_unittest.cc",
     "extension_telemetry_service_verdict_handler_unittest.cc",
+    "extension_test_resources_unittest.cc",
     "extension_ui_util_unittest.cc",
     "extension_url_overrides_unittest.cc",
     "extension_user_script_loader_unittest.cc",
@@ -2081,6 +2128,7 @@ source_set("unit_tests") {
 
   deps = [
     ":chrome_extensions_browser_client",
+    ":extension_test_resources",
     ":extensions",
     ":test_support",
     "//base",
@@ -2825,7 +2873,10 @@ source_set("browser_tests") {
       ]
     }
   } else {
+    sources += [ "extension_mocha_browser_test_browsertest.cc" ]
+
     deps += [
+      ":extension_mocha_browser_test",
       "//chrome/browser:shell_integration",
       "//chrome/browser/extensions/api/contextual_tasks_private:browser_tests",
       "//chrome/browser/external_protocol",
@@ -3441,6 +3492,7 @@ source_set("interactive_ui_tests") {
     ]
 
     deps += [
+      ":extension_test_resources",
       ":extensions",
       ":test_support",
       "//apps:test_support",
