@@ -346,6 +346,7 @@ iwa_access_control {
     }
   }
   # crbug.com/526500935
+  # crbug.com/597739843
   user_install_allowlist: {
     key: "ov6jyjge37xqptadeo5e2n6ayoxdjqw62pgm4afavkqbnqfpesraaaic"
     value: {
@@ -353,7 +354,7 @@ iwa_access_control {
       entitlements {
         version_range {
           begin: "26.0.0"
-          end: "27.0.0"
+          end: "31.0.0"
         }
         entitlement: CONTROLLED_FRAME
         entitlement: DIRECT_SOCKETS
