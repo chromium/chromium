@@ -148,6 +148,18 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//components/optimization_guide/core/model_execution/on_device_model_names.h:OnDeviceBaseModelEnum) -->
 
+<!-- LINT.IfChange(OnDeviceAiUserSettingState) -->
+
+<enum name="OnDeviceAiUserSettingState">
+  <int value="0" label="Disabled by enterprise policy"/>
+  <int value="1" label="Enabled by default"/>
+  <int value="2" label="Enabled by user"/>
+  <int value="3" label="Disabled by default"/>
+  <int value="4" label="Disabled by user"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/optimization_guide/model_execution/on_device_model_metrics_provider.h:OnDeviceAiUserSettingState) -->
+
 <!-- LINT.IfChange(OnDeviceModelManifestLoadOutcome) -->
 
 <enum name="OnDeviceModelManifestLoadOutcome">

@@ -295,6 +295,7 @@ source_set("impl") {
     "//chrome/browser/media/webrtc",
     "//chrome/browser/metrics/structured",
     "//chrome/browser/net",
+    "//chrome/browser/optimization_guide",
     "//chrome/browser/page_load_metrics",
     "//chrome/browser/performance_manager",
     "//chrome/browser/policy",

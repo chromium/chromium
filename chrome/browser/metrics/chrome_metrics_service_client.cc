@@ -48,6 +48,7 @@
 #include "chrome/browser/metrics/metrics_reporting_state.h"
 #include "chrome/browser/metrics/network_quality_estimator_provider_impl.h"
 #include "chrome/browser/metrics/usertype_by_devicetype_metrics_provider.h"
+#include "chrome/browser/optimization_guide/model_execution/on_device_model_metrics_provider.h"
 #include "chrome/browser/performance_manager/metrics/metrics_provider_common.h"
 #include "chrome/browser/policy/profile_policy_connector.h"
 #include "chrome/browser/profiles/profile_manager.h"
@@ -1098,6 +1099,10 @@ void ChromeMetricsServiceClient::RegisterMetricsServiceProviders() {
         std::make_unique<site_token_provider::SiteTokenProviderMetricsProvider>(
             base::BindRepeating(&GetSiteTokenProviderProfilePrefs)));
   }
+
+  metrics_service_->RegisterMetricsProvider(
+      std::make_unique<optimization_guide::OnDeviceModelMetricsProvider>(
+          local_state));
 }
 
 void ChromeMetricsServiceClient::RegisterUKMProviders() {

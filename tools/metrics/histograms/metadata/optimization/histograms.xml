@@ -2248,6 +2248,28 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram
+    name="OptimizationGuide.OnDeviceModel.UserSettingState{InstallExposure}"
+    enum="OnDeviceAiUserSettingState" expires_after="2027-06-11">
+  <owner>wittman@chromium.org</owner>
+  <owner>msw@chromium.org</owner>
+  <owner>holte@chromium.org</owner>
+  <summary>
+    Records the steady-state provenance of the On-device AI user setting
+    (`kOnDeviceAiUserSettingsEnabled`) and enterprise policy
+    (`GenAILocalFoundationalModelEnterprisePolicySettings`) for
+    {InstallExposure}. Recorded on every current-session UMA log upload via
+    `OnDeviceModelMetricsProvider::ProvideCurrentSessionData()` on desktop
+    builds with `USE_ON_DEVICE_MODEL_SERVICE`.
+  </summary>
+  <token key="InstallExposure">
+    <variant name="" summary="all desktop clients"/>
+    <variant name=".EverInstalled"
+        summary="clients that currently or previously installed an on-device
+                 model"/>
+  </token>
+</histogram>
+
 <histogram name="OptimizationGuide.OptimizationFilterStatus.{OptimizationType}"
     enum="OptimizationGuideOptimizationFilterStatus" expires_after="2027-06-13">
   <owner>holte@chromium.org</owner>

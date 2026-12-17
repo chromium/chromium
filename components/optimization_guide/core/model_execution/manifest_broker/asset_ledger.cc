@@ -428,4 +428,22 @@ AssetLedger::ModelInstallState AssetLedger::GetModelInstallState(
   return result;
 }
 
+// static
+bool AssetLedger::HasEverInstalledModel(const PrefService& local_state) {
+  for (const auto [_, value] : local_state.GetDict(
+           model_execution::prefs::localstate::kManifestAssetLedger)) {
+    const base::DictValue* dict = value.GetIfDict();
+    if (!dict) {
+      continue;
+    }
+    ComponentContext context = ComponentContext::FromValue(*dict);
+    if (context.install_state() != ModelInstallState::kNeverInstalled) {
+      return true;
+    }
+  }
+  return local_state.GetTime(model_execution::prefs::localstate::
+                                 kLastTimeEligibleForOnDeviceModelDownload) !=
+         base::Time::Min();
+}
+
 }  // namespace optimization_guide

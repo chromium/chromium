@@ -399,6 +399,9 @@ TEST_F(ChromeMetricsServiceClientTest, TestRegisterMetricsServiceProviders) {
   // SiteTokenProviderMetricsProvider
   expected_providers += 1;
 
+  // OnDeviceModelMetricsProvider
+  expected_providers += 1;
+
   std::unique_ptr<TestChromeMetricsServiceClient>
       chrome_metrics_service_client = TestChromeMetricsServiceClient::Create(
           metrics_state_manager_.get(), synthetic_trial_registry_.get());

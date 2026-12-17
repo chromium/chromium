@@ -201,6 +201,13 @@ class AssetLedger {
   static ModelInstallState GetModelInstallState(const PrefService& local_state,
                                                 OnDeviceBaseModel model);
 
+  // Returns whether the client currently has or previously had an on-device
+  // model installed (via either `kManifestAssetLedger` or the legacy
+  // `kLastTimeEligibleForOnDeviceModelDownload` pref). Retaining previously
+  // uninstalled entries keeps opted-out clients in install-exposed metric
+  // slices after disabling the setting triggers uninstall.
+  static bool HasEverInstalledModel(const PrefService& local_state);
+
  private:
   ComponentContext* GetContextImpl(const std::string& public_key,
                                    bool create_if_missing);

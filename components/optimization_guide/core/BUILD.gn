@@ -848,6 +848,7 @@ if (build_with_model_execution && !is_chrome_for_testing) {
       "model_execution/configs/summarize_solution_config_unittest.cc",
       "model_execution/fieldwise_response_parser_unittest.cc",
       "model_execution/json_response_parser_unittest.cc",
+      "model_execution/manifest_broker/asset_ledger_unittest.cc",
       "model_execution/manifest_broker/asset_priorities_unittest.cc",
       "model_execution/manifest_broker/disk_space_status_unittest.cc",
       "model_execution/manifest_broker/manifest_asset_manager_unittest.cc",
