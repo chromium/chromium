@@ -917,7 +917,7 @@ chromium-metrics-reviews@google.com.
   <int value="6" label="Overflow Menu"/>
 </enum>
 
-<!-- LINT.ThenChange(//ios/chrome/browser/authentication/account_menu/public/account_menu_constants.h:AccountMenuAccessPoint) -->
+<!-- LINT.ThenChange(//ios/chrome/browser/authentication/account_menu/public/account_menu_constants.h:IOSAccountMenuAccessPoint) -->
 
 <!-- LINT.IfChange(IOSAccountProfileMappingCleanupAction) -->
 
@@ -1589,7 +1589,7 @@ chromium-metrics-reviews@google.com.
   <int value="3" label="Interrupted"/>
 </enum>
 
-<!-- LINT.ThenChange(//ios/chrome/browser/authentication/add_account_signin/add_account_signin_manager.h:SigninAddAccountToDeviceResult) -->
+<!-- LINT.ThenChange(//ios/chrome/browser/authentication/add_account_signin/coordinator/add_account_signin_manager.h:SigninAddAccountToDeviceResult) -->
 
 <!-- LINT.IfChange(SigninAllowedOnStartupState) -->
 
