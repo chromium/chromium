@@ -51,6 +51,7 @@ import org.chromium.chrome.browser.glic.GlicKeyedService.GlicInvocationSource;
 import org.chromium.chrome.browser.glic.GlicKeyedServiceFactory;
 import org.chromium.chrome.browser.glic.GlicMetrics;
 import org.chromium.chrome.browser.glic.GlicMetricsJni;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.reader_mode.ReaderModeManager;
@@ -58,8 +59,10 @@ import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.tab.MockTab;
 import org.chromium.components.autofill.AutofillSelectionActionMenuDelegate;
 import org.chromium.components.embedder_support.util.UrlConstants;
+import org.chromium.components.prefs.PrefService;
 import org.chromium.components.search_engines.TemplateUrl;
 import org.chromium.components.search_engines.TemplateUrlService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.components.web_distiller.core.WebDistillerUrlUtilsJni;
 import org.chromium.content.browser.selection.SelectActionMenuHelper;
 import org.chromium.content_public.browser.RenderFrameHost;
@@ -87,6 +90,7 @@ public class TextSelectionActionMenuDelegateTest {
     @Mock private TemplateUrl mTemplateUrl;
     @Mock private GlicKeyedService mGlicKeyedService;
     @Mock private GlicMetrics.Natives mGlicMetricsJni;
+    @Mock private PrefService mPrefService;
 
     private MockTab mTab;
     private TextSelectionActionMenuDelegate mDelegate;
@@ -117,6 +121,8 @@ public class TextSelectionActionMenuDelegateTest {
 
         GlicMetricsJni.setInstanceForTesting(mGlicMetricsJni);
         when(mGlicMetricsJni.getMetricsInfix(any())).thenReturn("Consumer");
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
+        setWebSearchAllowedByPolicy(true);
 
         mTab = MockTab.createAndInitialize(1, mProfile);
         mTab.setIsTabInBrowser(true);
@@ -1163,6 +1169,69 @@ public class TextSelectionActionMenuDelegateTest {
         assertEquals(org.chromium.content.R.id.select_action_menu_web_search, items.get(1).id);
         assertEquals(R.id.contextmenu_open_in_reading_mode, items.get(2).id);
         assertEquals(org.chromium.content.R.id.select_action_menu_share, items.get(3).id);
+    }
+
+    @Test
+    public void webSearchRemovedFromFloatingMenuWhenDisallowedByPolicy() {
+        setWebSearchAllowedByPolicy(false);
+        PendingSelectionMenu menu =
+                setupTest(
+                        MenuType.FLOATING,
+                        createCapabilitiesDelegate(
+                                Set.of(
+                                        DefaultItem.COPY,
+                                        DefaultItem.SHARE,
+                                        DefaultItem.WEB_SEARCH)));
+        List<SelectionMenuItem> items = menu.getMenuItemsForTesting();
+        assertTrue(containsId(items, org.chromium.content.R.id.select_action_menu_copy));
+        assertTrue(containsId(items, org.chromium.content.R.id.select_action_menu_share));
+        assertFalse(containsId(items, org.chromium.content.R.id.select_action_menu_web_search));
+    }
+
+    @Test
+    public void webSearchRemovedFromDropdownMenuWhenDisallowedByPolicy() {
+        setWebSearchAllowedByPolicy(false);
+        PendingSelectionMenu menu =
+                setupTest(
+                        MenuType.DROPDOWN,
+                        createCapabilitiesDelegate(
+                                Set.of(
+                                        DefaultItem.COPY,
+                                        DefaultItem.SHARE,
+                                        DefaultItem.WEB_SEARCH)));
+        List<SelectionMenuItem> items = menu.getMenuItemsForTesting();
+        assertTrue(containsId(items, org.chromium.content.R.id.select_action_menu_copy));
+        assertTrue(containsId(items, org.chromium.content.R.id.select_action_menu_share));
+        assertFalse(containsId(items, org.chromium.content.R.id.select_action_menu_web_search));
+    }
+
+    @Test
+    public void otherItemsKeepTheirOrderWhenWebSearchIsDisallowedByPolicy() {
+        setWebSearchAllowedByPolicy(false);
+        PendingSelectionMenu menu =
+                setupTest(MenuType.DROPDOWN, createCapabilitiesDelegate(Set.of()));
+        List<SelectionMenuItem> items = menu.getMenuItemsForTesting();
+        assertEquals(3, items.size());
+        assertEquals(org.chromium.content.R.id.select_action_menu_copy, items.get(0).id);
+        assertEquals(R.id.contextmenu_open_in_reading_mode, items.get(1).id);
+        assertEquals(org.chromium.content.R.id.select_action_menu_share, items.get(2).id);
+    }
+
+    @Test
+    public void cachedMenuIsRebuiltWhenWebSearchPolicyChanges() {
+        setupTest(MenuType.DROPDOWN, createCapabilitiesDelegate(Set.of(DefaultItem.WEB_SEARCH)));
+        assertTrue(mDelegate.canReuseCachedSelectionMenu(MenuType.DROPDOWN));
+
+        setWebSearchAllowedByPolicy(false);
+        assertFalse(mDelegate.canReuseCachedSelectionMenu(MenuType.DROPDOWN));
+
+        setupTest(MenuType.DROPDOWN, createCapabilitiesDelegate(Set.of(DefaultItem.WEB_SEARCH)));
+        assertTrue(mDelegate.canReuseCachedSelectionMenu(MenuType.DROPDOWN));
+    }
+
+    private void setWebSearchAllowedByPolicy(boolean allowed) {
+        when(mPrefService.getBoolean(Pref.DEFAULT_SEARCH_PROVIDER_CONTEXT_MENU_ACCESS_ALLOWED))
+                .thenReturn(allowed);
     }
 
     private PendingSelectionMenu setupTest(

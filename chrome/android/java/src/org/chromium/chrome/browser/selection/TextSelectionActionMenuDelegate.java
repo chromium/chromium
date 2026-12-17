@@ -27,6 +27,7 @@ import org.chromium.chrome.browser.glic.GlicContextMenuUtils;
 import org.chromium.chrome.browser.glic.GlicKeyedService.GlicInvocationSource;
 import org.chromium.chrome.browser.glic.GlicKeyedServiceHandler;
 import org.chromium.chrome.browser.glic.GlicMetrics;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.reader_mode.ReaderModeManager;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
@@ -37,6 +38,7 @@ import org.chromium.components.browser_ui.widget.BrowserUiListMenuUtils;
 import org.chromium.components.embedder_support.util.UrlUtilities;
 import org.chromium.components.search_engines.TemplateUrl;
 import org.chromium.components.search_engines.TemplateUrlService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.components.web_distiller.core.WebDistillerUrlUtils;
 import org.chromium.content_public.browser.RenderFrameHost;
 import org.chromium.content_public.browser.WebContents;
@@ -60,6 +62,10 @@ public class TextSelectionActionMenuDelegate implements SelectionActionMenuDeleg
     private @Nullable AutofillSelectionActionMenuDelegate mAutofillDelegate;
 
     private @Nullable String mSelectedText;
+
+    // Whether web search was allowed when the menu was last built. The cached menu is rebuilt when
+    // this changes, because the policy that controls it applies without a restart.
+    private boolean mWebSearchAllowedForLastMenu = true;
 
     // These are relative orders within the DEFAULT_ITEMS section. With these and the secondary
     // assist below, an order value identical to an existing item in the menu means the new item
@@ -173,6 +179,10 @@ public class TextSelectionActionMenuDelegate implements SelectionActionMenuDeleg
                 builder.setOrderAndCategory(SHARE_EDITABLE, ItemGroupOffset.SECONDARY_ASSIST_ITEMS);
             }
         } else if (builder.getId() == R.id.select_action_menu_web_search) {
+            // Drop the item here rather than from getDefaultMenuItemOrder(), so that the items
+            // after it keep their order values.
+            mWebSearchAllowedForLastMenu = isWebSearchAllowed();
+            if (!mWebSearchAllowedForLastMenu) return null;
             // Limited the title, "Search <default search engine> for <selected text>", to context
             // menu triggered by cursor right click (or touchpad double tap) only. Otherwise, using
             // default title "Web Search".
@@ -195,6 +205,16 @@ public class TextSelectionActionMenuDelegate implements SelectionActionMenuDeleg
             }
         }
         return builder.build();
+    }
+
+    /**
+     * Returns whether the menu may offer to search the web for the selected text with the default
+     * search engine. The DefaultSearchProviderContextMenuAccessAllowed policy can turn this off.
+     */
+    private boolean isWebSearchAllowed() {
+        if (mTab.isDestroyed()) return false;
+        return UserPrefs.get(mTab.getProfile())
+                .getBoolean(Pref.DEFAULT_SEARCH_PROVIDER_CONTEXT_MENU_ACCESS_ALLOWED);
     }
 
     private static boolean isReadAloud(@Nullable CharSequence title) {
@@ -256,7 +276,7 @@ public class TextSelectionActionMenuDelegate implements SelectionActionMenuDeleg
 
     @Override
     public boolean canReuseCachedSelectionMenu(@MenuType int menuType) {
-        return true;
+        return mWebSearchAllowedForLastMenu == isWebSearchAllowed();
     }
 
     @Override
