@@ -12,7 +12,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/glic/host/glic_features.mojom-features.h"
-#include "chrome/browser/glic/test_support/interactive_glic_test.h"
+#include "chrome/browser/glic/test_support/glic_browser_interactive_test.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/interaction/browser_elements.h"
@@ -23,6 +23,7 @@
 #include "chrome/browser/ui/views/tabs/common/tab_view.h"
 #include "chrome/browser/ui/views/tabs/tab.h"
 #include "chrome/browser/ui/views/tabs/tab/tab_close_button.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "chrome/test/interaction/interactive_browser_test.h"
 #include "components/tabs/public/tab_alert.h"
@@ -85,10 +86,11 @@ DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSecondTabId);
 }  // namespace
 
 class GlicTabIndicatorHelperMultiInstanceUiTest
-    : public test::InteractiveGlicTest,
+    : public GlicBrowserInteractiveTest,
       public testing::WithParamInterface<bool> {
  public:
   GlicTabIndicatorHelperMultiInstanceUiTest() {
+    SetGlicPagePath("/glic/test_client/index.html");
     base::CommandLine::ForCurrentProcess()->AppendSwitch(
         ::switches::kGlicHostLogging);
     feature_list_.InitWithFeatures(
@@ -119,9 +121,10 @@ class GlicTabIndicatorHelperMultiInstanceUiTest
     return AddInstrumentedTab(id, GetTestUrl());
   }
 
-  auto OpenGlicInInteractionMode(GlicWindowMode mode) {
-    return Steps(DeprecatedOpenGlicWindow(mode), Do([this]() {
-                   if (auto* instance = GetGlicInstanceImpl()) {
+  auto OpenGlicInInteractionMode() {
+    return Steps(OpenGlicSidePanel(), Do([this]() {
+                   if (auto* instance = GetInstanceForTab(
+                           GetTabListInterface()->GetActiveTab())) {
                      instance->OnInteractionModeChange(
                          GetParam() ? mojom::WebClientMode::kAudio
                                     : mojom::WebClientMode::kText);
@@ -151,25 +154,23 @@ IN_PROC_BROWSER_TEST_P(GlicTabIndicatorHelperMultiInstanceUiTest,
                        TabNotAlerted) {
   RunTestSequence(
       LoadStartingPage(), ObserveState(kTab1AlertState, browser(), 0),
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached),
+      OpenGlicSidePanel(),
       WaitForState(kTab1AlertState,
                    std::make_optional(tabs::TabAlert::kGlicSharing)));
 }
 
 IN_PROC_BROWSER_TEST_P(GlicTabIndicatorHelperMultiInstanceUiTest, TabAlerted) {
-  RunTestSequence(LoadStartingPage(),
-                  ObserveState(kTab1AlertState, browser(), 0),
-                  OpenGlicInInteractionMode(GlicWindowMode::kAttached),
-                  ClickMockGlicContextAccessButtonIfLiveMode(),
-                  WaitForState(kTab1AlertState, ExpectedAlertState()));
+  RunTestSequence(
+      LoadStartingPage(), ObserveState(kTab1AlertState, browser(), 0),
+      OpenGlicInInteractionMode(), ClickMockGlicContextAccessButtonIfLiveMode(),
+      WaitForState(kTab1AlertState, ExpectedAlertState()));
 }
 
 IN_PROC_BROWSER_TEST_P(GlicTabIndicatorHelperMultiInstanceUiTest,
                        TabAlertTurnsOff) {
   RunTestSequence(
       LoadStartingPage(), ObserveState(kTab1AlertState, browser(), 0),
-      OpenGlicInInteractionMode(GlicWindowMode::kAttached),
-      ClickMockGlicContextAccessButtonIfLiveMode(),
+      OpenGlicInInteractionMode(), ClickMockGlicContextAccessButtonIfLiveMode(),
       WaitForState(kTab1AlertState, ExpectedAlertState()),
       ClickMockGlicContextAccessButtonIfLiveMode(),
       WaitForState(kTab1AlertState,
@@ -185,13 +186,11 @@ IN_PROC_BROWSER_TEST_P(GlicTabIndicatorHelperMultiInstanceUiTest,
   }
 #endif  // BUILDFLAG(IS_MAC)
 
-  TrackOnlyGlicInstance();
   RunTestSequence(LoadStartingPage(),
                   ObserveState(kTab1AlertState, browser(), 0),
                   AddNewCandidateTab(kSecondTabId),
                   ObserveState(kTab2AlertState, browser(), 1),
-                  SelectTab(kTabStripElementId, 1),
-                  OpenGlicInInteractionMode(GlicWindowMode::kAttached),
+                  SelectTab(kTabStripElementId, 1), OpenGlicInInteractionMode(),
                   ClickMockGlicContextAccessButtonIfLiveMode(),
                   WaitForState(kTab2AlertState, ExpectedAlertState()),
                   WaitForState(kTab1AlertState, std::nullopt));
@@ -201,8 +200,7 @@ IN_PROC_BROWSER_TEST_P(GlicTabIndicatorHelperMultiInstanceUiTest,
                        NavigatingToInvalidSchemeShouldNotAlert) {
   RunTestSequence(
       LoadStartingPage(), ObserveState(kTab1AlertState, browser(), 0),
-      OpenGlicInInteractionMode(GlicWindowMode::kAttached),
-      ClickMockGlicContextAccessButtonIfLiveMode(),
+      OpenGlicInInteractionMode(), ClickMockGlicContextAccessButtonIfLiveMode(),
       WaitForState(kTab1AlertState, ExpectedAlertState()),
       NavigateWebContents(kFirstTabId, GURL("chrome://settings")),
       WaitForState(kTab1AlertState,
@@ -211,60 +209,51 @@ IN_PROC_BROWSER_TEST_P(GlicTabIndicatorHelperMultiInstanceUiTest,
 
 IN_PROC_BROWSER_TEST_P(GlicTabIndicatorHelperMultiInstanceUiTest,
                        NavigatingToAllowlistedUrlShouldAlert) {
-  RunTestSequence(LoadStartingPage(),
-                  ObserveState(kTab1AlertState, browser(), 0),
-                  OpenGlicInInteractionMode(GlicWindowMode::kAttached),
-                  ClickMockGlicContextAccessButtonIfLiveMode(),
-                  WaitForState(kTab1AlertState, ExpectedAlertState()),
-                  NavigateWebContents(kFirstTabId, GURL("chrome://newtab/")),
-                  WaitForState(kTab1AlertState, ExpectedAlertState()));
+  RunTestSequence(
+      LoadStartingPage(), ObserveState(kTab1AlertState, browser(), 0),
+      OpenGlicInInteractionMode(), ClickMockGlicContextAccessButtonIfLiveMode(),
+      WaitForState(kTab1AlertState, ExpectedAlertState()),
+      NavigateWebContents(kFirstTabId, GURL("chrome://newtab/")),
+      WaitForState(kTab1AlertState, ExpectedAlertState()));
 }
 
 IN_PROC_BROWSER_TEST_P(GlicTabIndicatorHelperMultiInstanceUiTest,
                        AcessingTabAfterOpeningTabSearchDialog) {
-  RunTestSequence(LoadStartingPage(),
-                  ObserveState(kTab1AlertState, browser(), 0),
-                  OpenGlicInInteractionMode(GlicWindowMode::kAttached),
-                  ClickMockGlicContextAccessButtonIfLiveMode(),
-                  WaitForState(kTab1AlertState, ExpectedAlertState()),
-                  PressButton(kTabSearchButtonElementId),
-                  WaitForShow(kTabSearchBubbleElementId), Check([this]() {
-                    return GetTabAlertControllerForTab(browser(), 0)
-                               ->GetAlertToShow()
-                               .value() == ExpectedAlertState();
-                  }));
+  RunTestSequence(
+      LoadStartingPage(), ObserveState(kTab1AlertState, browser(), 0),
+      OpenGlicInInteractionMode(), ClickMockGlicContextAccessButtonIfLiveMode(),
+      WaitForState(kTab1AlertState, ExpectedAlertState()),
+      PressButton(kTabSearchButtonElementId),
+      WaitForShow(kTabSearchBubbleElementId), Check([this]() {
+        return GetTabAlertControllerForTab(browser(), 0)
+                   ->GetAlertToShow()
+                   .value() == ExpectedAlertState();
+      }));
 }
 
 IN_PROC_BROWSER_TEST_P(GlicTabIndicatorHelperMultiInstanceUiTest,
                        SwitchAlertedTabs) {
-  RunTestSequence(LoadStartingPage(),
-                  Do([this]() { TrackGlicInstanceWithTabIndex(0); }),
-                  ObserveState(kTab1AlertState, browser(), 0),
-                  AddNewCandidateTab(kSecondTabId),
-                  ObserveState(kTab2AlertState, browser(), 1),
-                  SelectTab(kTabStripElementId, 0),
-                  OpenGlicInInteractionMode(GlicWindowMode::kAttached),
-                  ClickMockGlicContextAccessButtonIfLiveMode(),
-                  WaitForState(kTab1AlertState, ExpectedAlertState()),
-                  SelectTab(kTabStripElementId, 1),
-                  WaitForState(kTab1AlertState, std::nullopt),
-                  Do([this]() { TrackGlicInstanceWithTabIndex(1); }),
-                  OpenGlicInInteractionMode(GlicWindowMode::kAttached),
-                  ClickMockGlicContextAccessButtonIfLiveMode(),
-                  WaitForState(kTab2AlertState, ExpectedAlertState()));
+  RunTestSequence(
+      LoadStartingPage(), ObserveState(kTab1AlertState, browser(), 0),
+      AddNewCandidateTab(kSecondTabId),
+      ObserveState(kTab2AlertState, browser(), 1),
+      SelectTab(kTabStripElementId, 0), OpenGlicInInteractionMode(),
+      ClickMockGlicContextAccessButtonIfLiveMode(),
+      WaitForState(kTab1AlertState, ExpectedAlertState()),
+      SelectTab(kTabStripElementId, 1),
+      WaitForState(kTab1AlertState, std::nullopt), OpenGlicInInteractionMode(),
+      ClickMockGlicContextAccessButtonIfLiveMode(),
+      WaitForState(kTab2AlertState, ExpectedAlertState()));
 }
 
 IN_PROC_BROWSER_TEST_P(GlicTabIndicatorHelperMultiInstanceUiTest,
                        AlertChangesOnTabRemoval) {
   static constexpr char kTabCloseButton[] = "tab_close_button";
-  TrackGlicInstanceWithTabIndex(0);
   RunTestSequence(
       LoadStartingPage(), ObserveState(kTab1AlertState, browser(), 0),
       AddNewCandidateTab(kSecondTabId),
       ObserveState(kTab2AlertState, browser(), 1),
-      SelectTab(kTabStripElementId, 1),
-      Do([this]() { TrackGlicInstanceWithTabIndex(1); }),
-      OpenGlicInInteractionMode(GlicWindowMode::kAttached),
+      SelectTab(kTabStripElementId, 1), OpenGlicInInteractionMode(),
       ClickMockGlicContextAccessButtonIfLiveMode(),
       WaitForState(kTab2AlertState, ExpectedAlertState()),
       NameViewRelative(
@@ -290,11 +279,9 @@ IN_PROC_BROWSER_TEST_P(GlicTabIndicatorHelperMultiInstanceUiTest,
 
 IN_PROC_BROWSER_TEST_P(GlicTabIndicatorHelperMultiInstanceUiTest,
                        NavigatingToInvalidSchemeAndBackShouldAlert) {
-  TrackGlicInstanceWithTabIndex(0);
   RunTestSequence(
       LoadStartingPage(), ObserveState(kTab1AlertState, browser(), 0),
-      OpenGlicInInteractionMode(GlicWindowMode::kAttached),
-      ClickMockGlicContextAccessButtonIfLiveMode(),
+      OpenGlicInInteractionMode(), ClickMockGlicContextAccessButtonIfLiveMode(),
       WaitForState(kTab1AlertState, ExpectedAlertState()),
       NavigateWebContents(kFirstTabId, GURL("chrome://settings")),
       WaitForState(kTab1AlertState,
@@ -316,7 +303,6 @@ IN_PROC_BROWSER_TEST_P(GlicTabIndicatorHelperMultiInstanceUiTest,
 #endif
 
   BrowserWindowInterface* const browser1 = browser();
-  TrackOnlyGlicInstance();
   RunTestSequence(
       LoadStartingPage(), AddInstrumentedTab(kSecondTabId, GetTestUrl()),
       SelectTab(kTabStripElementId, 0), OpenGlicFloatingWindow(),
@@ -324,7 +310,7 @@ IN_PROC_BROWSER_TEST_P(GlicTabIndicatorHelperMultiInstanceUiTest,
       WaitForState(kTab1AlertState, ExpectedAlertState()),
       Do([this, browser1]() {
         BrowserWindowInterface* const browser2 =
-            CreateBrowser(browser1->GetProfile());
+            PlatformBrowserTest::CreateBrowser(browser1->GetProfile());
         RunTestSequence(
             ObserveState(kTab1AlertState, browser1, 0),
             ObserveState(kTab2AlertState, browser1, 1),

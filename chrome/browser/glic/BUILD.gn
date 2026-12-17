@@ -1724,6 +1724,7 @@ if (!is_android) {
       "//chrome/browser/lifetime",
       "//chrome/browser/optimization_guide",
       "//chrome/browser/permissions:test_support",
+      "//chrome/browser/picture_in_picture",
       "//chrome/browser/prefs",
       "//chrome/browser/ui:browser_commands",
       "//chrome/browser/ui:browser_tabstrip",
@@ -1742,6 +1743,7 @@ if (!is_android) {
       "//components/optimization_guide/core",
       "//content/test:test_support",
       "//ui/display:test_support",
+      "//ui/events:test_support",
     ]
     if (enable_pdf) {
       deps += [ "//chrome/browser/pdf:pdf_extension_test_utils" ]

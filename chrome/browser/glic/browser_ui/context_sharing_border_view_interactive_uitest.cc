@@ -17,8 +17,8 @@
 #include "chrome/browser/actor/ui/actor_ui_tab_controller.h"
 #include "chrome/browser/glic/actor/glic_actor_test_util.h"
 #include "chrome/browser/glic/browser_ui/context_sharing_border_view_controller_impl.h"
+#include "chrome/browser/glic/test_support/glic_browser_interactive_test.h"
 #include "chrome/browser/glic/test_support/glic_test_util.h"
-#include "chrome/browser/glic/test_support/interactive_glic_test.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -223,9 +223,10 @@ class TestFactory : public ContextSharingBorderView::Factory {
   }
 };
 
-class ContextSharingBorderViewUiTestBase : public test::InteractiveGlicTest {
+class ContextSharingBorderViewUiTestBase : public GlicBrowserInteractiveTest {
  public:
   explicit ContextSharingBorderViewUiTestBase(bool enable_gpu_rasterization) {
+    SetGlicPagePath("/glic/test_client/index.html");
     std::string enabled_features;
     // These features disable animation, so disable them here.
     std::string disabled_features =
@@ -237,9 +238,6 @@ class ContextSharingBorderViewUiTestBase : public test::InteractiveGlicTest {
     } else {
       disabled_features += ",UiGpuRasterization";
     }
-    if (!enabled_features.empty()) {
-      enabled_features += ",";
-    }
 
     features_.InitFromCommandLine(enabled_features, disabled_features);
   }
@@ -249,7 +247,7 @@ class ContextSharingBorderViewUiTestBase : public test::InteractiveGlicTest {
   void SetUpOnMainThread() override {
     embedded_test_server()->ServeFilesFromSourceDirectory(
         GetChromeTestDataDir());
-    test::InteractiveGlicTest::SetUpOnMainThread();
+    GlicBrowserInteractiveTest::SetUpOnMainThread();
     ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), Title1()));
   }
 
@@ -261,20 +259,17 @@ class ContextSharingBorderViewUiTestBase : public test::InteractiveGlicTest {
     // ContextSharingBorderView` to animate - See
     // `AnimatedEffectView::ForceSimplifiedShader()`)
     command_line->AppendSwitch(switches::kIgnoreGpuBlocklist);
-    test::InteractiveGlicTest::SetUpCommandLine(command_line);
+    GlicBrowserInteractiveTest::SetUpCommandLine(command_line);
   }
 
   void StartBorderAnimation() {
     const DeepQuery kContextAccessIndicatorCheckBox{
         {"#contextAccessIndicator"}};
     RunTestSequence(
-        // See https://crrev.com/c/6373789: the glic window is in detach mode by
-        // default.
-        OpenGlic(), Do([this]() {
-          if (base::FeatureList::IsEnabled(features::kGlicMultiInstance)) {
-            if (auto* instance = GetGlicInstanceImpl()) {
-              instance->OnInteractionModeChange(mojom::WebClientMode::kAudio);
-            }
+        OpenGlicSidePanel(), Do([this]() {
+          if (auto* instance =
+                  GetInstanceForTab(GetTabListInterface()->GetActiveTab())) {
+            instance->OnInteractionModeChange(mojom::WebClientMode::kAudio);
           }
         }),
         ExecuteJsAt(kGlicContentsElementId, kContextAccessIndicatorCheckBox,
@@ -670,7 +665,8 @@ IN_PROC_BROWSER_TEST_F(ContextSharingBorderViewUiTest,
   ASSERT_TRUE(border);
   TesterImpl* tester = static_cast<TesterImpl*>(border->tester());
 
-  BrowserWindowInterface* browser2 = CreateBrowser(browser()->GetProfile());
+  BrowserWindowInterface* browser2 =
+      PlatformBrowserTest::CreateBrowser(browser()->GetProfile());
   ContextSharingBorderView* border2 =
       BrowserView::GetBrowserViewForBrowser(browser2)
           ->GetActiveContentsContainerView()

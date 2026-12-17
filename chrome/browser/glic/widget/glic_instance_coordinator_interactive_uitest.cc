@@ -4,6 +4,7 @@
 
 #include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
 
+#include <algorithm>
 #include <memory>
 
 #include "base/path_service.h"
@@ -17,18 +18,21 @@
 #include "chrome/browser/glic/glic_warming_checks.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/host/glic_web_contents_warming_pool.h"
+#include "chrome/browser/glic/host/glic_webui.mojom.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_invoke_options.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
 #include "chrome/browser/glic/service/glic_instance_coordinator_impl.h"
+#include "chrome/browser/glic/test_support/glic_browser_interactive_test.h"
 #include "chrome/browser/glic/test_support/glic_histogram_tester.h"
 #include "chrome/browser/glic/test_support/glic_test_util.h"
-#include "chrome/browser/glic/test_support/interactive_glic_test.h"
-#include "chrome/browser/glic/test_support/interactive_test_util.h"
 #include "chrome/browser/glic/widget/glic_view.h"
+#include "chrome/browser/glic/widget/glic_widget.h"
 #include "chrome/browser/lifetime/application_lifetime_desktop.h"
+#include "chrome/browser/picture_in_picture/picture_in_picture_occlusion_tracker.h"
+#include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profile_test_util.h"
@@ -49,7 +53,6 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "extensions/browser/background_script_executor.h"
-#include "ui/base/interaction/polling_state_observer.h"
 #include "ui/base/interaction/state_observer.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/test/ui_controls.h"
@@ -58,6 +61,7 @@
 #include "ui/display/test/virtual_display_util.h"
 #include "ui/events/base_event_utils.h"
 #include "ui/events/event.h"
+#include "ui/events/test/event_generator.h"
 #include "ui/gfx/native_ui_types.h"
 #include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/interaction/interaction_test_util_views.h"
@@ -78,12 +82,12 @@ DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kFirstTab);
 
 }  // anonymous namespace
 
-class GlicInstanceCoordinatorUiTest : public test::InteractiveGlicTest {
+class GlicInstanceCoordinatorUiTest : public GlicBrowserInteractiveTest {
  public:
   GlicInstanceCoordinatorUiTest() {
+    SetGlicPagePath("/glic/test_client/index.html");
     base::CommandLine::ForCurrentProcess()->AppendSwitch(
         ::switches::kGlicHostLogging);
-    TrackFloatingGlicInstance();
   }
   ~GlicInstanceCoordinatorUiTest() override = default;
 
@@ -94,34 +98,63 @@ class GlicInstanceCoordinatorUiTest : public test::InteractiveGlicTest {
                                          position.y());
   }
 
-  auto SimulateGlicHotkey() {
+  void SimulateGlicHotkey() {
     // TODO: Actually implement the hotkey when we know what it is.
-    return Do([this]() {
-      glic_service()->ToggleUI(nullptr, /*prevent_close=*/false,
-                               mojom::InvocationSource::kOsHotkey);
-    });
+    service()->ToggleUI(nullptr, /*prevent_close=*/false,
+                        mojom::InvocationSource::kOsHotkey);
   }
 
-  auto SimulateOpenMenuItem() {
-    return Do([]() {
-      GlicBackgroundModeManager::GetInstance()->ToggleUI(
-          /*prevent_close=*/true, mojom::InvocationSource::kOsButtonMenu);
-    });
+  Host* GetGlicHost() {
+    auto* instance = GetOnlyGlicInstance();
+    return instance ? &instance->host() : nullptr;
   }
 
-  auto SimulateOsButton() {
-    return Do([]() {
-      GlicBackgroundModeManager::GetInstance()->ToggleUI(
-          /*prevent_close=*/false, mojom::InvocationSource::kOsButton);
-    });
+  TestResult<void> WaitForWebClientState(mojom::WebClientState expected_state) {
+    return RunUntilEqual(
+        [this]() {
+          auto* host = GetGlicHost();
+          return host ? host->web_client_state()
+                      : mojom::WebClientState::kUninitialized;
+        },
+        expected_state, "WaitForWebClientState");
   }
 
-  auto ForceInvalidateAccount() {
-    return Do([this]() { InvalidateAccount(GetProfile()); });
+  views::Widget* GetGlicWidget() {
+    auto* instance = GetOnlyGlicInstance();
+    if (!instance) {
+      return nullptr;
+    }
+    views::View* view = instance->GetActiveEmbedderGlicViewForTesting();
+    return view ? view->GetWidget() : nullptr;
   }
 
-  auto ForceReauthAccount() {
-    return Do([this]() { ReauthAccount(GetProfile()); });
+  mojom::PanelStateKind GetPanelKind() {
+    auto* instance = GetOnlyGlicInstance();
+    return instance ? instance->GetPanelState()->kind
+                    : mojom::PanelStateKind::kHidden;
+  }
+
+  TestResult<GlicInstanceImpl*> OpenFloatingGlic() {
+    coordinator().Toggle(/*browser=*/nullptr, /*prevent_close=*/true,
+                         mojom::InvocationSource::kOsButton);
+    ASSIGN_OR_RETURN(GlicInstanceImpl * instance, WaitForGlicOpen());
+    RETURN_IF_ERROR(WaitForGlicClient(instance));
+    RegisterConversation(instance, "conversation_id_default");
+    return instance;
+  }
+
+  void SimulateAcceleratorPress(const ui::Accelerator& accelerator) {
+    CHECK(GetGlicWidget());
+    gfx::NativeWindow target_window = GetGlicWidget()->GetNativeWindow();
+#if defined(USE_AURA)
+    ui::test::EventGenerator event_generator(target_window->GetRootWindow(),
+                                             target_window);
+#else
+    ui::test::EventGenerator event_generator(target_window);
+#endif
+    event_generator.set_target(ui::test::EventGenerator::Target::WINDOW);
+    event_generator.PressAndReleaseKeyAndModifierKeys(accelerator.key_code(),
+                                                      accelerator.modifiers());
   }
 
  private:
@@ -130,20 +163,24 @@ class GlicInstanceCoordinatorUiTest : public test::InteractiveGlicTest {
 
 IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorUiTest,
                        ShowAndCloseDetachedWidget) {
-  RunTestSequence(OpenGlicFloatingWindow(), CloseGlicWindow());
+  ASSERT_OK_AND_ASSIGN(auto* instance, OpenFloatingGlic());
+  instance->CloseAllEmbedders({});
+  ASSERT_OK(WaitForGlicClose(instance));
 }
 
 IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorUiTest,
                        DoNotCrashOnBrowserClose) {
-  RunTestSequence(OpenGlicFloatingWindow());
+  ASSERT_OK(OpenFloatingGlic());
   ui_test_utils::BrowserDestroyedObserver observer(browser());
   chrome::CloseAllBrowsers();
   observer.Wait();
 }
 
 IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorUiTest, DoNotCrashWhenReopening) {
-  RunTestSequence(OpenGlicFloatingWindow(), CloseGlicWindow(),
-                  OpenGlicFloatingWindow());
+  ASSERT_OK_AND_ASSIGN(auto* instance, OpenFloatingGlic());
+  instance->CloseAllEmbedders({});
+  ASSERT_OK(WaitForGlicClose(instance));
+  ASSERT_OK(OpenFloatingGlic());
 }
 
 constexpr char kActivateSurfaceIncompatibilityNotice[] =
@@ -157,32 +194,32 @@ constexpr char kActivateSurfaceIncompatibilityNotice[] =
 // polling, make a test like this one with glic initially attached.
 IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorUiTest,
                        HotkeyDetachedWithNotNormalBrowser) {
-  RunTestSequence(
-      Do([&]() {
-        BrowserWindowInterface* const pwa =
-            CreateBrowserForApp("app name", GetProfile());
-        pwa->GetWindow()->Activate();
-      }),
-      SimulateGlicHotkey(),
-      InAnyContext(WaitForShow(kGlicViewElementId).SetMustRemainVisible(false)),
-      CheckControllerWidgetMode(GlicWindowMode::kDetached));
+  BrowserWindowInterface* const pwa =
+      PlatformBrowserTest::CreateBrowserForApp("app name", GetProfile());
+  pwa->GetWindow()->Activate();
+  SimulateGlicHotkey();
+  ASSERT_OK(WaitForGlicOpen());
+  EXPECT_EQ(GetPanelKind(), mojom::PanelStateKind::kDetached);
 }
 
 IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorUiTest,
                        HotkeyOpensDetachedWithMinimizedBrowser) {
-  DEFINE_LOCAL_STATE_IDENTIFIER_VALUE(ui::test::PollingStateObserver<bool>,
-                                      kIsMinimizedState);
   RunTestSequence(
       // Ensure the browser starts active before minimizing so the hotkey would
       // otherwise open Glic attached to it.
       SetOnIncompatibleAction(OnIncompatibleAction::kSkipTest,
                               kActivateSurfaceIncompatibilityNotice),
-      ActivateSurface(kBrowserViewElementId),
-      Do([this]() { browser()->GetWindow()->Minimize(); }),
-      PollState(kIsMinimizedState,
-                [this]() { return browser()->GetWindow()->IsMinimized(); }),
-      WaitForState(kIsMinimizedState, true), SimulateGlicHotkey(),
-      WaitForGlicOpen(), CheckControllerWidgetMode(GlicWindowMode::kDetached));
+      ActivateSurface(kBrowserViewElementId));
+  if (IsSkipped()) {
+    return;
+  }
+  browser()->GetWindow()->Minimize();
+  ASSERT_TRUE(
+      RunUntil([this]() { return browser()->GetWindow()->IsMinimized(); },
+               "Browser did not minimize"));
+  SimulateGlicHotkey();
+  ASSERT_OK(WaitForGlicOpen());
+  EXPECT_EQ(GetPanelKind(), mojom::PanelStateKind::kDetached);
 }
 
 #if BUILDFLAG(IS_WIN)
@@ -194,14 +231,16 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorUiTest,
       SetOnIncompatibleAction(OnIncompatibleAction::kSkipTest,
                               kActivateSurfaceIncompatibilityNotice),
       ActivateSurface(kBrowserViewElementId));
+  if (IsSkipped()) {
+    return;
+  }
 
   // This will make some other window the foreground window.
   browser()->GetWindow()->Deactivate();
 
-  RunTestSequence(
-      SimulateGlicHotkey(),
-      InAnyContext(WaitForShow(kGlicViewElementId).SetMustRemainVisible(false)),
-      CheckControllerWidgetMode(GlicWindowMode::kDetached));
+  SimulateGlicHotkey();
+  ASSERT_OK(WaitForGlicOpen());
+  EXPECT_EQ(GetPanelKind(), mojom::PanelStateKind::kDetached);
 }
 #endif  // BUILDFLAG(IS_WIN)
 
@@ -211,9 +250,9 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorUiTest,
       OpenGlicFloatingWindow(),
       SetOnIncompatibleAction(OnIncompatibleAction::kIgnoreAndContinue,
                               kActivateSurfaceIncompatibilityNotice),
-      InAnyContext(ActivateSurface(kGlicHostElementId)),
-      SimulateAcceleratorPress(ui::Accelerator(ui::VKEY_ESCAPE, ui::EF_NONE)),
-      WaitForGlicClose());
+      InAnyContext(ActivateSurface(kGlicHostElementId)));
+  SimulateAcceleratorPress(ui::Accelerator(ui::VKEY_ESCAPE, ui::EF_NONE));
+  ASSERT_OK(WaitForGlicClose());
 }
 
 IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorUiTest,
@@ -222,23 +261,26 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorUiTest,
       OpenGlicFloatingWindow(),
       SetOnIncompatibleAction(OnIncompatibleAction::kIgnoreAndContinue,
                               kActivateSurfaceIncompatibilityNotice),
-      InAnyContext(ActivateSurface(kGlicHostElementId)),
-      SimulateAcceleratorPress(ui::Accelerator(ui::VKEY_ESCAPE, ui::EF_NONE)),
-      WaitForGlicClose());
+      InAnyContext(ActivateSurface(kGlicHostElementId)));
+  SimulateAcceleratorPress(ui::Accelerator(ui::VKEY_ESCAPE, ui::EF_NONE));
+  ASSERT_OK(WaitForGlicClose());
 }
 
 IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorUiTest, OpenMenuItemShows) {
-  TrackGlicInstanceWithTabIndex(0);
   RunTestSequence(
       SetOnIncompatibleAction(OnIncompatibleAction::kIgnoreAndContinue,
                               kActivateSurfaceIncompatibilityNotice),
       // The menu item resolves its target browser via
       // GetActiveGlicEligibleBrowser(), which on Mac requires the browser
       // to be active.
-      ActivateSurface(kBrowserViewElementId), SimulateOpenMenuItem(),
-      WaitForAndInstrumentGlic(kHostAndContents),
-      CheckControllerWidgetMode(GlicWindowMode::kAttached),
-      CloseGlicWindow());
+      ActivateSurface(kBrowserViewElementId));
+  GlicBackgroundModeManager::GetInstance()->ToggleUI(
+      /*prevent_close=*/true, mojom::InvocationSource::kOsButtonMenu);
+  ASSERT_OK_AND_ASSIGN(auto* instance, WaitForGlicOpen());
+  ASSERT_OK(WaitForGlicClient(instance));
+  EXPECT_EQ(GetPanelKind(), mojom::PanelStateKind::kAttached);
+  instance->CloseAllEmbedders({});
+  ASSERT_OK(WaitForGlicClose(instance));
 }
 
 #if BUILDFLAG(IS_WIN)
@@ -247,10 +289,14 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorUiTest, OpenMenuItemShows) {
 // TODO(b/453696965): Broken in multi-instance.
 IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorUiTest,
                        DISABLED_OsButtonToggles) {
-  RunTestSequence(SimulateOsButton(),
-                  WaitForAndInstrumentGlic(kHostAndContents),
-                  CheckControllerWidgetMode(GlicWindowMode::kDetached),
-                  SimulateOsButton(), WaitForHide(kGlicHostElementId));
+  GlicBackgroundModeManager::GetInstance()->ToggleUI(
+      /*prevent_close=*/false, mojom::InvocationSource::kOsButton);
+  ASSERT_OK_AND_ASSIGN(auto* instance, WaitForGlicOpen());
+  ASSERT_OK(WaitForGlicClient(instance));
+  EXPECT_EQ(GetPanelKind(), mojom::PanelStateKind::kDetached);
+  GlicBackgroundModeManager::GetInstance()->ToggleUI(
+      /*prevent_close=*/false, mojom::InvocationSource::kOsButton);
+  ASSERT_OK(WaitForGlicClose(instance));
 }
 #endif  // BUILDFLAG(IS_WIN)
 
@@ -259,14 +305,11 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorUiTest,
                        DISABLED_ClientUnresponsiveThenError) {
   const DeepQuery kMockGlicClientHangButton = {"#hang"};
   GlicHistogramTester histogram_tester;
-  RunTestSequence(
-      OpenGlicFloatingWindow(),
-      ClickMockGlicElement(kMockGlicClientHangButton, true),
-      ObserveState(test::internal::kGlicAppState, GetHost()),
-      WaitForState(test::internal::kGlicAppState,
-                   mojom::WebUiState::kUnresponsive),
-      // Client should show error after showing the unresponsive UI for 5s.
-      WaitForState(test::internal::kGlicAppState, mojom::WebUiState::kError));
+  RunTestSequence(OpenGlicFloatingWindow(),
+                  ClickMockGlicElement(kMockGlicClientHangButton, true));
+  ASSERT_OK(WaitForWebClientState(mojom::WebClientState::kUnresponsive));
+  // Client should show error after showing the unresponsive UI for 5s.
+  ASSERT_OK(WaitForWebClientState(mojom::WebClientState::kError));
   histogram_tester.ExpectTotalCount(
       "Glic.Host.WebClientUnresponsiveState.Duration", 1);
   histogram_tester.ExpectTotalCount("Glic.Host.WebClientUnresponsiveState", 2);
@@ -308,10 +351,7 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorUiTest,
   const DeepQuery kMockGlicClientHangButton = {"#hang"};
   GlicHistogramTester histogram_tester;
   RunTestSequence(
-      ObserveState(test::internal::kGlicAppState, GetHost()),
-      OpenGlicFloatingWindow(),
-      WaitForState(test::internal::kGlicAppState, mojom::WebUiState::kReady),
-      ObserveState(views::test::kCurrentWidgetFocus),
+      OpenGlicFloatingWindow(), ObserveState(views::test::kCurrentWidgetFocus),
       WithView(kBrowserViewElementId,
                [&](BrowserView* browser_view) {
                  views::Widget::InitParams params{
@@ -326,20 +366,16 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorUiTest,
                }),
       WaitForState(views::test::kCurrentWidgetFocus, other_widget.get()),
       // This click dispatches via JavaScript and doesn't change focus.
-      ClickMockGlicElement(kMockGlicClientHangButton, true), Wait(kTimeToWait),
-      CheckState(test::internal::kGlicAppState, mojom::WebUiState::kReady),
-      Do([&] {
-        histogram_tester.ExpectTotalCount(
-            "Glic.Host.WebClientUnresponsiveState", 0);
-      }),
-      Do([&] { browser()->GetWindow()->Activate(); }),
-      WaitForState(test::internal::kGlicAppState,
-                   mojom::WebUiState::kUnresponsive),
-      Do([&] {
-        // ENTERED_FROM_CUSTOM_HEARTBEAT (1)
-        histogram_tester.ExpectBucketCount(
-            "Glic.Host.WebClientUnresponsiveState", 1, 1);
-      }));
+      ClickMockGlicElement(kMockGlicClientHangButton, true));
+  WaitForDuration(kTimeToWait);
+  EXPECT_EQ(GetGlicHost()->web_client_state(),
+            mojom::WebClientState::kResponsive);
+  histogram_tester.ExpectTotalCount("Glic.Host.WebClientUnresponsiveState", 0);
+  browser()->GetWindow()->Activate();
+  ASSERT_OK(WaitForWebClientState(mojom::WebClientState::kUnresponsive));
+  // ENTERED_FROM_CUSTOM_HEARTBEAT (1)
+  histogram_tester.ExpectBucketCount("Glic.Host.WebClientUnresponsiveState", 1,
+                                     1);
 }
 
 // Note: ChromeOS maintains account auth as a part of OS User session.
@@ -350,34 +386,39 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorUiTest,
 // TODO(b/453696965): Broken in multi-instance.
 IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorUiTest,
                        DISABLED_InvalidatedAccountWhileLoadingGlic) {
+  SimulateGlicHotkey();
+  InvalidateAccount(GetProfile());
+  RunTestSequence(WaitForAndInstrumentGlic(/*wait_for_client=*/false));
+  ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kSignIn));
   RunTestSequence(
-      SimulateGlicHotkey(), ForceInvalidateAccount(),
-      WaitForAndInstrumentGlic(kHostOnly),
-      WaitForWebUIState(mojom::WebUiState::kSignIn),
       InAnyContext(ClickElement(kGlicHostElementId, {"#signInButton"},
                                 ui_controls::LEFT, ui_controls::kNoAccelerator,
                                 ExecuteJsMode::kFireAndForget)),
-      WaitForHide(kGlicHostElementId),
-      // Without a pause here, we will 'sign-in' before the callback is
-      // registered to listen for it. This isn't a bug because it takes real
-      // users finite time to actually sign-in.
-      Wait(base::Milliseconds(500)), ForceReauthAccount(),
-      WaitForWebUIState(mojom::WebUiState::kReady));
+      WaitForHide(kGlicHostElementId));
+  // Without a pause here, we will 'sign-in' before the callback is
+  // registered to listen for it. This isn't a bug because it takes real
+  // users finite time to actually sign-in.
+  WaitForDuration(base::Milliseconds(500));
+  ReauthAccount(GetProfile());
+  ASSERT_OK(WaitForGlicOpen());
+  ASSERT_OK(WaitForGlicClient());
 }
 
 // TODO(b/453696965): Broken in multi-instance, requirements have changed.
 // Update this test.
 IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorUiTest,
                        DISABLED_InvalidatedAccountSignInOnGlicOpenFlow) {
-  RunTestSequence(ForceInvalidateAccount(), SimulateGlicHotkey(),
-                  CheckControllerHasWidget(false), InstrumentTab(kFirstTab),
-                  WaitForWebContentsReady(kFirstTab),
-                  // Without a pause here, we will 'sign-in' before the callback
-                  // is registered to listen for it. This isn't a bug because it
-                  // takes real users finite time to actually sign-in.
-                  Wait(base::Milliseconds(500)), ForceReauthAccount(),
-                  WaitForAndInstrumentGlic(kHostOnly),
-                  WaitForWebUIState(mojom::WebUiState::kReady));
+  InvalidateAccount(GetProfile());
+  SimulateGlicHotkey();
+  EXPECT_EQ(GetGlicWidget(), nullptr);
+  RunTestSequence(InstrumentTab(kFirstTab), WaitForWebContentsReady(kFirstTab));
+  // Without a pause here, we will 'sign-in' before the callback
+  // is registered to listen for it. This isn't a bug because it
+  // takes real users finite time to actually sign-in.
+  WaitForDuration(base::Milliseconds(500));
+  ReauthAccount(GetProfile());
+  ASSERT_OK(WaitForGlicOpen());
+  ASSERT_OK(WaitForGlicClient());
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 
@@ -390,17 +431,23 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorUiTest,
 #endif
 IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorUiTest,
                        MAYBE_AccountInvalidatedWhileGlicOpen) {
-  TrackGlicInstanceWithTabIndex(0);
-  RunTestSequence(ToggleGlicWindow(GlicWindowMode::kAttached),
-                  WaitForWebClientConnected(), ForceInvalidateAccount(),
-                  WaitForErrorPanelType(mojom::ErrorPanelType::kSignIn),
-                  ForceReauthAccount(), WaitForErrorPanelType(std::nullopt),
-                  WaitForWebClientConnected());
+  ASSERT_OK(OpenGlicForActiveTab());
+  ASSERT_OK(WaitForGlicClient());
+  InvalidateAccount(GetProfile());
+  ASSERT_OK(WaitForErrorPanelType(mojom::ErrorPanelType::kSignIn));
+  ReauthAccount(GetProfile());
+  ASSERT_OK(WaitForErrorPanelType(std::nullopt));
+  ASSERT_OK(WaitForGlicClient());
 }
 
 IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorUiTest,
                        DetachedWidgetIsTrackedByOcclusionTracker) {
-  RunTestSequence(OpenGlicFloatingWindow(), CheckOcclusionTracked(true));
+  ASSERT_OK(OpenFloatingGlic());
+  EXPECT_TRUE(
+      std::ranges::contains(PictureInPictureWindowManager::GetInstance()
+                                ->GetOcclusionTracker()
+                                ->GetPictureInPictureWidgetsForTesting(),
+                            GetGlicWidget()));
 }
 
 // TODO(b/453696965): Broken in multi-instance.
@@ -486,7 +533,8 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorUiTest,
   ProfileManager* const profile_manager = g_browser_process->profile_manager();
   Profile& profile1 = profiles::testing::CreateProfileSync(
       profile_manager, profile_manager->GenerateNextProfileDirectoryPath());
-  BrowserWindowInterface* const browser1 = CreateBrowser(&profile1);
+  BrowserWindowInterface* const browser1 =
+      PlatformBrowserTest::CreateBrowser(&profile1);
   GlicKeyedService* const service1 =
       GlicKeyedServiceFactory::GetGlicKeyedService(browser1->GetProfile());
   ::glic::SetFRECompletion(browser1->GetProfile(),
@@ -520,7 +568,7 @@ class GlicInstanceCoordinatorWithPreviousPostionUiTest
         prefs::kGlicPreviousPositionX, 20);
     Profile::FromBrowserContext(context)->GetPrefs()->SetInteger(
         prefs::kGlicPreviousPositionY, 10);
-    test::InteractiveGlicTest::SetUpBrowserContextKeyedServices(context);
+    GlicBrowserInteractiveTest::SetUpBrowserContextKeyedServices(context);
   }
 };
 
@@ -557,36 +605,22 @@ class GlicInstanceCoordinatorWithDelayedPreloadingUiTest
     SetPrewarmingEnabledForTesting(true);
   }
 
- protected:
-  auto ResetPreloading() {
-    return Do([]() { SetPrewarmingEnabledForTesting(true); });
-  }
-
-  auto TryPreload() {
-    return Do(
-        [this]() { glic_service()->TryPreload(GlicWarmingTrigger::kStartup); });
-  }
-
-  auto WaitUntilWarmed() {
-    return WaitUntil(
-        [this]() -> std::string {
-          return GetInstanceCoordinator()
-                         .GetWebContentsWarmingPoolForTesting()
-                         .HasWarmedContainerForTesting()
-                     ? "warmed"
-                     : "not warmed";
-        },
-        "warmed", "Wait for warmed container");
-  }
-
  private:
   base::test::ScopedFeatureList features_;
 };
 
 IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorWithDelayedPreloadingUiTest,
                        Preload) {
+  SetPrewarmingEnabledForTesting(true);
+  service()->TryPreload(GlicWarmingTrigger::kStartup);
+  ASSERT_TRUE(RunUntil(
+      [this]() {
+        return coordinator()
+            .GetWebContentsWarmingPoolForTesting()
+            .HasWarmedContainerForTesting();
+      },
+      "Wait for warmed container"));
   RunTestSequence(
-      ResetPreloading(), TryPreload(), WaitUntilWarmed(),
       PressButton(kGlicButtonElementId),
       InAnyContext(
           WaitForShow(kGlicViewElementId).SetMustRemainVisible(false)));
@@ -613,18 +647,15 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorUiTest,
   tabs::TabInterface* tab_a = tab_list_a->GetActiveTab();
   ASSERT_TRUE(tab_a);
 
-  glic::GlicKeyedService* service = glic_service();
-  GlicInstanceCoordinator* coordinator = &service->instance_coordinator();
-
   {
     GlicInvokeOptions options(mojom::InvocationSource::kTabContextMenu);
     options.target = Target(*tab_a, NewConversation());
     options.tab_sharing =
         TabSharingOptions({tab_a->GetHandle()}, GlicPinTrigger::kContextMenu);
-    coordinator->Invoke(std::move(options));
+    coordinator().Invoke(std::move(options));
   }
 
-  glic::GlicInstance* instance = coordinator->GetInstanceForTab(tab_a);
+  glic::GlicInstance* instance = coordinator().GetInstanceForTab(tab_a);
   ASSERT_TRUE(instance);
 
   {
@@ -644,7 +675,7 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorUiTest,
   ui_test_utils::BrowserActivationWaiter waiter_a(window_a);
 
   glic::GlicInstanceCoordinator::ActivateTabResult cxx_result =
-      coordinator->ActivateTabWithConversation("test_conversation_id");
+      coordinator().ActivateTabWithConversation("test_conversation_id");
   EXPECT_EQ(cxx_result,
             glic::GlicInstanceCoordinator::ActivateTabResult::kSuccess);
 
@@ -676,18 +707,15 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorUiTest,
   ASSERT_TRUE(tab_3);
   ASSERT_NE(tab_2, tab_3);
 
-  glic::GlicKeyedService* service = glic_service();
-  GlicInstanceCoordinator* coordinator = &service->instance_coordinator();
-
   // Create an instance with tab 1
   {
     GlicInvokeOptions options(mojom::InvocationSource::kTabContextMenu);
     options.target = Target(*tab_1, NewConversation());
     options.tab_sharing =
         TabSharingOptions({tab_1->GetHandle()}, GlicPinTrigger::kContextMenu);
-    coordinator->Invoke(std::move(options));
+    coordinator().Invoke(std::move(options));
   }
-  glic::GlicInstance* instance = coordinator->GetInstanceForTab(tab_1);
+  glic::GlicInstance* instance = coordinator().GetInstanceForTab(tab_1);
   ASSERT_TRUE(instance);
 
   // Pin tab 2 to the instance
@@ -697,11 +725,11 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorUiTest,
     options.tab_sharing =
         TabSharingOptions({tab_2->GetHandle()}, GlicPinTrigger::kContextMenu);
     options.supersede_if_in_progress = true;
-    coordinator->Invoke(std::move(options));
+    coordinator().Invoke(std::move(options));
   }
 
-  ASSERT_EQ(coordinator->GetInstanceForTab(tab_1),
-            coordinator->GetInstanceForTab(tab_2));
+  ASSERT_EQ(coordinator().GetInstanceForTab(tab_1),
+            coordinator().GetInstanceForTab(tab_2));
 
   {
     auto conversation_info = glic::mojom::ConversationInfo::New();
@@ -717,7 +745,7 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorUiTest,
   EXPECT_EQ(tab_list_a->GetActiveTab(), tab_3);
 
   glic::GlicInstanceCoordinator::ActivateTabResult cxx_result =
-      coordinator->ActivateTabWithConversation("test_conversation_id");
+      coordinator().ActivateTabWithConversation("test_conversation_id");
   EXPECT_EQ(cxx_result,
             glic::GlicInstanceCoordinator::ActivateTabResult::kSuccess);
 
