@@ -4,20 +4,26 @@
 
 #include "components/variations/variations_crash_keys.h"
 
+#include <memory>
 #include <string>
+#include <string_view>
+#include <vector>
 
 #include "base/command_line.h"
+#include "base/functional/callback_helpers.h"
 #include "base/metrics/field_trial.h"
 #include "base/metrics/runtime_field_trial_overrides.h"
 #include "base/run_loop.h"
+#include "base/scoped_observation.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
 #include "build/build_config.h"
 #include "components/crash/core/common/crash_key.h"
 #include "components/variations/active_field_trials.h"
 #include "components/variations/hashing.h"
-#include "components/variations/service/variations_service.h"
 #include "components/variations/synthetic_trial_registry.h"
 #include "components/variations/synthetic_trials_active_group_id_provider.h"
 #include "components/variations/variations_switches.h"
@@ -184,19 +190,15 @@ TEST_F(VariationsCrashKeysTest, RuntimeFieldTrialOverride) {
   InitCrashKeys();
 
   std::string expected_crash_key;
-  auto pass_key = variations::VariationsService::CreatePassKeyForTesting();
-
   auto* overrides = base::RuntimeFieldTrialOverrides::GetInstance();
 
   // Add two runtime overrides, the second replacing the first.
-  overrides->ApplyRuntimeOverride(
-      pass_key,
+  overrides->ApplyRuntimeOverrideForTesting(
       std::make_unique<base::RuntimeFieldTrialInfo>(
           "Killswitch", "Disabled50", base::FieldTrialParams(), nullptr),
       "");
   overrides->GetRuntimeOverride("Killswitch")->Activate();
-  overrides->ApplyRuntimeOverride(
-      pass_key,
+  overrides->ApplyRuntimeOverrideForTesting(
       std::make_unique<base::RuntimeFieldTrialInfo>(
           "Killswitch", "Disabled100", base::FieldTrialParams(), nullptr),
       "Killswitch");
@@ -210,15 +212,13 @@ TEST_F(VariationsCrashKeysTest, RuntimeFieldTrialOverride) {
   base::FieldTrial* overridden_trial =
       base::FieldTrialList::CreateFieldTrial("OverriddenTrial", "Group");
   overridden_trial->Activate();
-  overrides->ApplyRuntimeOverride(
-      pass_key,
+  overrides->ApplyRuntimeOverrideForTesting(
       std::make_unique<base::RuntimeFieldTrialInfo>(
           "TrialKillswitch", "Disabled50", base::FieldTrialParams(),
           overridden_trial),
       "");
   overrides->GetRuntimeOverride("TrialKillswitch")->Activate();
-  overrides->ApplyRuntimeOverride(
-      pass_key,
+  overrides->ApplyRuntimeOverrideForTesting(
       std::make_unique<base::RuntimeFieldTrialInfo>(
           "TrialKillswitch", "Disabled100", base::FieldTrialParams(),
           overridden_trial),
@@ -273,7 +273,6 @@ TEST_F(VariationsCrashKeysTest, RuntimeFieldTrialOverride_Truncate) {
   InitCrashKeys();
 
   std::string expected_crash_key;
-  auto pass_key = variations::VariationsService::CreatePassKeyForTesting();
 
   // Assuming a full override entry is 36 characters, this will truncate after
   // 1024 / 36 ~= 28 overrides. Register twice as much overrides, and confirm
@@ -281,17 +280,18 @@ TEST_F(VariationsCrashKeysTest, RuntimeFieldTrialOverride_Truncate) {
   constexpr size_t kNumOverrides = 1024 / 36;
   base::FieldTrial* trial =
       base::FieldTrialList::CreateFieldTrial("Trial", "Group");
-  base::RuntimeFieldTrialOverrides::GetInstance()->ApplyRuntimeOverride(
-      pass_key,
-      std::make_unique<base::RuntimeFieldTrialInfo>(
-          "TrialKillswitch", "Disabled50", base::FieldTrialParams(), trial),
-      "");
+  base::RuntimeFieldTrialOverrides::GetInstance()
+      ->ApplyRuntimeOverrideForTesting(
+          std::make_unique<base::RuntimeFieldTrialInfo>(
+              "TrialKillswitch", "Disabled50", base::FieldTrialParams(), trial),
+          "");
   for (size_t i = 0; i < 2 * kNumOverrides - 1; ++i) {
-    base::RuntimeFieldTrialOverrides::GetInstance()->ApplyRuntimeOverride(
-        pass_key,
-        std::make_unique<base::RuntimeFieldTrialInfo>(
-            "TrialKillswitch", "Disabled100", base::FieldTrialParams(), trial),
-        "TrialKillswitch");
+    base::RuntimeFieldTrialOverrides::GetInstance()
+        ->ApplyRuntimeOverrideForTesting(
+            std::make_unique<base::RuntimeFieldTrialInfo>(
+                "TrialKillswitch", "Disabled100", base::FieldTrialParams(),
+                trial),
+            "TrialKillswitch");
   }
 
   expected_crash_key +=
@@ -308,6 +308,175 @@ TEST_F(VariationsCrashKeysTest, RuntimeFieldTrialOverride_Truncate) {
   EXPECT_EQ(base::NumberToString(2 * kNumOverrides),
             GetNumVariationsRuntimeFieldTrialOverridesCrashKey());
   base::RuntimeFieldTrialOverrides::GetInstance()->ResetForTesting();
+}
+
+TEST_F(VariationsCrashKeysTest,
+       RuntimeFieldTrialOverride_EvictsActiveAndSuppressesLateActivation) {
+  base::FieldTrial* active_trial =
+      base::FieldTrialList::CreateFieldTrial("OverriddenByName", "OldGroup");
+  active_trial->Activate();
+  base::FieldTrial* late_trial =
+      base::FieldTrialList::CreateFieldTrial("LateOverridden", "LateOldGroup");
+  InitCrashKeys();
+
+  EXPECT_EQ("1", GetNumExperimentsCrashKey());
+
+  auto* overrides = base::RuntimeFieldTrialOverrides::GetInstance();
+  {
+    auto batch_scope = overrides->CreateOverrideBatchForTesting();
+    ASSERT_TRUE(overrides->ApplyRuntimeOverrideForTesting(
+        std::make_unique<base::RuntimeFieldTrialInfo>(
+            "OverrideA", "NewGroupA", base::FieldTrialParams(), active_trial)));
+    ASSERT_TRUE(overrides->ApplyRuntimeOverrideForTesting(
+        std::make_unique<base::RuntimeFieldTrialInfo>(
+            "OverrideB", "NewGroupB", base::FieldTrialParams(), late_trial)));
+  }
+
+  // Both `OverriddenByName` (already active) and `LateOverridden` (activated
+  // after the override) must stay absent from active variations crash keys.
+  EXPECT_EQ("0", GetNumExperimentsCrashKey());
+  EXPECT_EQ("", GetVariationsCrashKey());
+  EXPECT_EQ(
+      base::StringPrintf("%x-%x-%x-0,%x-%x-%x-0,", HashName("OverrideA"),
+                         HashName("NewGroupA"), HashName("OverriddenByName"),
+                         HashName("OverrideB"), HashName("NewGroupB"),
+                         HashName("LateOverridden")),
+      GetVariationsRuntimeFieldTrialOverridesCrashKey());
+
+  late_trial->Activate();
+  base::RunLoop().RunUntilIdle();
+  EXPECT_EQ("0", GetNumExperimentsCrashKey());
+  EXPECT_EQ("", GetVariationsCrashKey());
+
+  overrides->ResetForTesting();
+}
+
+TEST_F(VariationsCrashKeysTest,
+       RuntimeFieldTrialOverride_PureEvictionChildBatchRemovesActiveOverride) {
+  InitCrashKeys();
+
+  auto* overrides = base::RuntimeFieldTrialOverrides::GetInstance();
+  auto info = std::make_unique<base::RuntimeFieldTrialInfo>(
+      "EvictedOverride", "Enabled", base::FieldTrialParams(), nullptr);
+  info->Activate();
+  std::vector<std::unique_ptr<base::RuntimeFieldTrialInfo>> initial;
+  initial.push_back(std::move(info));
+  overrides->ApplyRuntimeOverridesForChildProcessForTesting(
+      initial, {"EvictedOverride"}, {});
+
+  EXPECT_EQ("1", GetNumExperimentsCrashKey());
+  EXPECT_EQ(base::StringPrintf("%x-%x,", HashName("EvictedOverride"),
+                               HashName("Enabled")),
+            GetVariationsCrashKey());
+
+  // Apply an empty cumulative child snapshot: no `OnRuntimeFieldTrialOverride`
+  // fires, only `OnRuntimeFieldTrialOverridesApplied`.
+  overrides->ApplyRuntimeOverridesForChildProcessForTesting({}, {}, {});
+  EXPECT_EQ("0", GetNumExperimentsCrashKey());
+  EXPECT_EQ("", GetVariationsCrashKey());
+
+  overrides->ResetForTesting();
+}
+
+TEST_F(VariationsCrashKeysTest,
+       RuntimeFieldTrialOverride_BatchDefersCrashKeyAndMidBatchUpdates) {
+  InitCrashKeys();
+
+  base::FieldTrial* mid_batch_trial =
+      base::FieldTrialList::CreateFieldTrial("MidBatchTrial", "Group");
+
+  base::HistogramTester histogram_tester;
+  auto* overrides = base::RuntimeFieldTrialOverrides::GetInstance();
+  {
+    auto batch_scope = overrides->CreateOverrideBatchForTesting();
+    ASSERT_TRUE(overrides->ApplyRuntimeOverrideForTesting(
+        std::make_unique<base::RuntimeFieldTrialInfo>(
+            "BatchOverride1", "Group1", base::FieldTrialParams(), nullptr)));
+    ASSERT_TRUE(overrides->ApplyRuntimeOverrideForTesting(
+        std::make_unique<base::RuntimeFieldTrialInfo>(
+            "BatchOverride2", "Group2", base::FieldTrialParams(), nullptr)));
+    overrides->GetRuntimeOverride("BatchOverride1")->Activate();
+    mid_batch_trial->Activate();
+    UpdateCrashKeysWithSyntheticTrials({SyntheticTrialGroup(
+        "MidBatchSynth", "SynthGroup",
+        variations::SyntheticTrialAnnotationMode::kNextLog)});
+
+    // No crash-key update or histogram sample should fire before batch exit.
+    histogram_tester.ExpectTotalCount(
+        "Variations.Limits.VariationKeySize.Default", 0);
+    EXPECT_EQ("0", GetNumExperimentsCrashKey());
+  }
+
+  // Exiting the batch publishes once with all active overrides, regular
+  // trials, and synthetic trials.
+  histogram_tester.ExpectTotalCount(
+      "Variations.Limits.VariationKeySize.Default", 1);
+  EXPECT_EQ("3", GetNumExperimentsCrashKey());
+  const std::string variations_key = GetVariationsCrashKey();
+  EXPECT_NE(variations_key.find(base::StringPrintf(
+                "%x-%x,", HashName("BatchOverride1"), HashName("Group1"))),
+            std::string::npos);
+  EXPECT_NE(variations_key.find(base::StringPrintf(
+                "%x-%x,", HashName("MidBatchTrial"), HashName("Group"))),
+            std::string::npos);
+  EXPECT_NE(variations_key.find(base::StringPrintf(
+                "%x-%x,", HashName("MidBatchSynth"), HashName("SynthGroup"))),
+            std::string::npos);
+
+  overrides->ResetForTesting();
+}
+
+TEST_F(VariationsCrashKeysTest,
+       RuntimeFieldTrialOverride_EarlierObserverActivationDeferred) {
+  auto* overrides = base::RuntimeFieldTrialOverrides::GetInstance();
+
+  class EarlierActivatingObserver
+      : public base::RuntimeFieldTrialOverrides::Observer {
+   public:
+    void OnRuntimeFieldTrialOverride(
+        const base::RuntimeFieldTrialInfo& override_info,
+        std::string_view previous_override_trial_name) override {}
+
+    void OnRuntimeFieldTrialOverridesApplied() override {
+      auto* info =
+          base::RuntimeFieldTrialOverrides::GetInstance()->GetRuntimeOverride(
+              "DeferredOverride");
+      if (info && !info->is_active()) {
+        info->Activate();
+      }
+    }
+  };
+
+  // Register before `InitCrashKeys()` so this observer runs before
+  // `VariationsCrashKeys::OnRuntimeFieldTrialOverridesApplied()`, after
+  // `IsApplyingOverrides()` has already transitioned back to false.
+  EarlierActivatingObserver earlier_observer;
+  base::ScopedObservation<base::RuntimeFieldTrialOverrides,
+                          base::RuntimeFieldTrialOverrides::Observer>
+      observation(&earlier_observer);
+  observation.Observe(overrides);
+  InitCrashKeys();
+
+  base::HistogramTester histogram_tester;
+  {
+    auto batch_scope = overrides->CreateOverrideBatchForTesting();
+    ASSERT_TRUE(overrides->ApplyRuntimeOverrideForTesting(
+        std::make_unique<base::RuntimeFieldTrialInfo>(
+            "DeferredOverride", "Group1", base::FieldTrialParams(), nullptr)));
+  }
+
+  // The activation fired by the earlier observer must defer to
+  // `VariationsCrashKeys::OnRuntimeFieldTrialOverridesApplied()` so crash keys
+  // are published only once.
+  histogram_tester.ExpectTotalCount(
+      "Variations.Limits.VariationKeySize.Default", 1);
+  EXPECT_EQ("1", GetNumExperimentsCrashKey());
+  EXPECT_EQ(base::StringPrintf("%x-%x,", HashName("DeferredOverride"),
+                               HashName("Group1")),
+            GetVariationsCrashKey());
+
+  observation.Reset();
+  overrides->ResetForTesting();
 }
 
 }  // namespace variations

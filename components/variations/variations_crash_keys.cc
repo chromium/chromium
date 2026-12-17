@@ -8,6 +8,7 @@
 #include <string>
 #include <utility>
 
+#include "base/check.h"
 #include "base/command_line.h"
 #include "base/debug/leak_annotations.h"
 #include "base/functional/bind.h"
@@ -120,6 +121,7 @@ class VariationsCrashKeys final
       std::string_view previous_override_trial_name) override;
   void OnRuntimeFieldTrialOverrideActivated(
       const base::RuntimeFieldTrialInfo& override_info) override;
+  void OnRuntimeFieldTrialOverridesApplied() override;
 
   // Notifies the object that the list of synthetic field trial groups has
   // changed. Note: This matches the SyntheticTrialObserver interface, but this
@@ -147,6 +149,10 @@ class VariationsCrashKeys final
 
   // Updates crash keys based on internal state.
   void UpdateCrashKeys();
+
+  void OnFieldTrialGroupFinalizedOnUIThread(const std::string& trial_name,
+                                            const std::string& group_name,
+                                            bool is_overridden);
 
   void AppendFieldTrialAndUpdateCrashKeys(const std::string& trial_name,
                                           const std::string& group_name,
@@ -192,6 +198,11 @@ class VariationsCrashKeys final
 
   // Whether the crash keys have been initialized.
   bool initialized_ = false;
+
+  // Set when a runtime override mutation or activation runs inside an override
+  // batch so interleaved regular and synthetic trial updates defer publishing
+  // until `OnRuntimeFieldTrialOverridesApplied()` rebuilds once.
+  bool batch_update_pending_ = false;
 
   SEQUENCE_CHECKER(sequence_checker_);
 };
@@ -262,7 +273,7 @@ void VariationsCrashKeys::OnFieldTrialGroupFinalized(
   if (!ui_thread_task_runner_->RunsTasksInCurrentSequence()) {
     ui_thread_task_runner_->PostTask(
         FROM_HERE,
-        BindOnce(&VariationsCrashKeys::AppendFieldTrialAndUpdateCrashKeys,
+        BindOnce(&VariationsCrashKeys::OnFieldTrialGroupFinalizedOnUIThread,
                  // base::Unretained() is safe here because this object is
                  // never deleted in production.
                  base::Unretained(this), trial.trial_name(), group_name,
@@ -270,17 +281,37 @@ void VariationsCrashKeys::OnFieldTrialGroupFinalized(
     return;
   }
 
+  OnFieldTrialGroupFinalizedOnUIThread(trial.trial_name(), group_name,
+                                       is_overridden);
+}
+
+void VariationsCrashKeys::OnFieldTrialGroupFinalizedOnUIThread(
+    const std::string& trial_name,
+    const std::string& group_name,
+    bool is_overridden) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  AppendFieldTrialAndUpdateCrashKeys(trial.trial_name(), group_name,
-                                     is_overridden);
+  // Defer publishing while a runtime override batch is pending; the batch
+  // completion rebuild will include any non-overridden active trials in a
+  // single update.
+  if (batch_update_pending_) {
+    return;
+  }
+
+  // A base FieldTrial may activate after a runtime override has already
+  // superseded it (for example, late activation in a child process or a queued
+  // cross-thread task). Do not re-add it to the active trials crash key.
+  auto* overrides = base::RuntimeFieldTrialOverrides::GetInstance();
+  if (overrides->IsTrialNameOverridden(trial_name)) {
+    return;
+  }
+
+  AppendFieldTrialAndUpdateCrashKeys(trial_name, group_name, is_overridden);
 }
 
 void VariationsCrashKeys::OnRuntimeFieldTrialOverride(
     const base::RuntimeFieldTrialInfo& override_info,
     std::string_view previous_override_trial_name) {
-  // TODO(crbug.com/482449878): Propagate runtime overrides to child processes
-  // so that they also appear in crash reports from child processes.
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   uint32_t overridden_trial_name_hash =
@@ -299,28 +330,50 @@ void VariationsCrashKeys::OnRuntimeFieldTrialOverride(
 
   ++num_total_runtime_field_trial_overrides_;
 
-  // If this override is replacing a previous override or an existing trial, we
-  // need to recompute the list of active trials from scratch to remove the
-  // replaced trial from the active trials crash key.
+  // Defer rebuilding and publishing crash keys until
+  // `OnRuntimeFieldTrialOverridesApplied()` fires at the end of the apply call
+  // or batch.
   if (initialized_) {
-    if (override_info.overridden_trial() ||
-        !previous_override_trial_name.empty()) {
-      active_trials_.clear();
-      variations_string_.clear();
-      InitializeWithActiveTrials();
-    }
-    UpdateCrashKeys();
+    CHECK(
+        base::RuntimeFieldTrialOverrides::GetInstance()->IsApplyingOverrides());
+    batch_update_pending_ = true;
   }
 }
 
 void VariationsCrashKeys::OnRuntimeFieldTrialOverrideActivated(
     const base::RuntimeFieldTrialInfo& override_info) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (initialized_) {
-    AppendFieldTrialAndUpdateCrashKeys(override_info.trial_name(),
-                                       override_info.group_name(),
-                                       /*is_overridden=*/false);
+  if (!initialized_) {
+    return;
   }
+  // Defer publishing while a runtime override batch or apply call is active
+  // (or its completion callback has not yet reached this observer): an
+  // activation during an active batch guarantees
+  // `OnRuntimeFieldTrialOverridesApplied()` will fire on batch exit, rebuild
+  // `active_trials_` from scratch, and publish once. Standalone activations
+  // outside a batch fall through and update immediately.
+  if (batch_update_pending_ ||
+      base::RuntimeFieldTrialOverrides::GetInstance()->IsApplyingOverrides()) {
+    batch_update_pending_ = true;
+    return;
+  }
+  AppendFieldTrialAndUpdateCrashKeys(override_info.trial_name(),
+                                     override_info.group_name(),
+                                     /*is_overridden=*/false);
+}
+
+void VariationsCrashKeys::OnRuntimeFieldTrialOverridesApplied() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!initialized_) {
+    return;
+  }
+  batch_update_pending_ = false;
+  // Recompute `active_trials_` from scratch so replacements, removals, and
+  // deferred mid-batch activations are reflected in a single crash-key update.
+  active_trials_.clear();
+  variations_string_.clear();
+  InitializeWithActiveTrials();
+  UpdateCrashKeys();
 }
 
 void VariationsCrashKeys::InitializeWithActiveTrials() {
@@ -432,6 +485,10 @@ void VariationsCrashKeys::OnSyntheticTrialsChanged(
     synthetic_trials_string_ += ActiveGroupToString(synthetic_trial.id());
   }
   num_synthetic_trials_ = synthetic_trials.size();
+
+  if (batch_update_pending_) {
+    return;
+  }
 
   UpdateCrashKeys();
 }
