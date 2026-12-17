@@ -9411,11 +9411,6 @@ const FeatureEntry kFeatureEntries[] = {
      kOsDesktop,
      FEATURE_VALUE_TYPE(omnibox::kWebUIOmniboxPopupSelectionControl)},
 
-    {"webui-omnibox-simplification",
-     flag_descriptions::kWebUIOmniboxSimplificationName,
-     flag_descriptions::kWebUIOmniboxSimplificationDescription, kOsDesktop,
-     FEATURE_VALUE_TYPE(omnibox::internal::kWebUIOmniboxSimplification)},
-
     {"webui-omnibox-ask-g-about-this-page",
      flag_descriptions::kWebUiOmniboxAskGAboutThisPageName,
      flag_descriptions::kWebUiOmniboxAskGAboutThisPageDescription, kOsDesktop,

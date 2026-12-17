@@ -4022,12 +4022,6 @@ inline constexpr char kWebUIOmniboxPopupWebUIContextMenuDescription[] =
     "rendered in WebUI, dropping down below the omnibox, instead of as a "
     "native menu. Requires the WebUI omnibox popups.";
 
-inline constexpr char kWebUIOmniboxSimplificationName[] =
-    "WebUI Omnibox Simplification";
-inline constexpr char kWebUIOmniboxSimplificationDescription[] =
-    "If enabled, the WebUI omnibox popup will have a different UX for the "
-    "entrypoint to composebox.";
-
 inline constexpr char kWebUiOmniboxAskGAboutThisPageName[] =
     "WebUI Omnibox Ask G About This Page";
 inline constexpr char kWebUiOmniboxAskGAboutThisPageDescription[] =

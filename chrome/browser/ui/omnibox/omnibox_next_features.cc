@@ -52,9 +52,13 @@ BASE_FEATURE(kWebUIOmniboxPopup, ENABLED);
 // panel taking up the whole of the popup, covering the location bar completely.
 BASE_FEATURE(kWebUIOmniboxAimPopup, ENABLED);
 
-// If enabled, the Omnibox Popup will enable a different UI state when on a
-// webpage.
-BASE_FEATURE(kWebUIOmniboxSimplification, ENABLED);
+// WARNING: This feature has launched and the old code paths are in the process
+// of being removed. Disabling it is unsupported.
+// TODO(crbug.com/521521553): Remove this feature once all references have been
+// cleaned up.
+BASE_FEATURE(kWebUIOmniboxSimplification,
+             "WebUIOmniboxSimplification_LAUNCHED",
+             ENABLED);
 
 // If enabled, then both the input row and suggestions dropdown (in the Omnibox)
 // will be rendered using the WebUI stack (i.e. the cutout for the location bar
