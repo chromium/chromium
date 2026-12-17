@@ -14,6 +14,8 @@
 #if DCHECK_IS_ON()
 #include "base/debug/stack_trace.h"
 #endif
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/no_destructor.h"
 #include "base/sequence_checker_impl.h"
 
@@ -34,6 +36,9 @@ void CheckSequence(const SequenceCheckerImpl& sequence_checker) {
 
 }  // namespace
 
+void RuntimeFieldTrialOverrides::Observer::
+    OnRuntimeFieldTrialOverridesApplied() {}
+
 RuntimeFieldTrialOverrides::~RuntimeFieldTrialOverrides() = default;
 
 // static
@@ -42,8 +47,64 @@ RuntimeFieldTrialOverrides* RuntimeFieldTrialOverrides::GetInstance() {
   return instance.get();
 }
 
+ScopedClosureRunner RuntimeFieldTrialOverrides::CreateOverrideBatch(
+    base::PassKey<variations::VariationsService>) {
+  return CreateOverrideBatchImpl();
+}
+
+ScopedClosureRunner
+RuntimeFieldTrialOverrides::CreateOverrideBatchForTesting() {
+  return CreateOverrideBatchImpl();
+}
+
+bool RuntimeFieldTrialOverrides::IsApplyingOverrides() const {
+  CheckCalledOnValidSequence();
+  return batch_scope_active_;
+}
+
 bool RuntimeFieldTrialOverrides::ApplyRuntimeOverride(
     base::PassKey<variations::VariationsService>,
+    std::unique_ptr<RuntimeFieldTrialInfo> override_info,
+    std::string_view previous_override_trial_name) {
+  return ApplyRuntimeOverrideImpl(std::move(override_info),
+                                  previous_override_trial_name);
+}
+
+bool RuntimeFieldTrialOverrides::ApplyRuntimeOverrideForTesting(
+    std::unique_ptr<RuntimeFieldTrialInfo> override_info,
+    std::string_view previous_override_trial_name) {
+  return ApplyRuntimeOverrideImpl(std::move(override_info),
+                                  previous_override_trial_name);
+}
+
+ScopedClosureRunner RuntimeFieldTrialOverrides::CreateOverrideBatchImpl() {
+  CheckCalledOnValidSequence();
+  CHECK(!is_notifying_observers_);
+  CHECK(!batch_scope_active_);
+  batch_scope_active_ = true;
+  batch_has_applied_overrides_ = false;
+  // `RuntimeFieldTrialOverrides` is a `base::NoDestructor` singleton, so
+  // `base::Unretained(this)` is safe for the lifetime of the process.
+  return ScopedClosureRunner(BindOnce(
+      &RuntimeFieldTrialOverrides::EndOverrideBatch, Unretained(this)));
+}
+
+void RuntimeFieldTrialOverrides::EndOverrideBatch() {
+  CheckCalledOnValidSequence();
+  CHECK(batch_scope_active_);
+  CHECK(!is_notifying_observers_);
+  const bool should_notify = batch_has_applied_overrides_;
+  batch_scope_active_ = false;
+  batch_has_applied_overrides_ = false;
+  if (should_notify) {
+    AutoReset<bool> notifying_observers(&is_notifying_observers_, true);
+    for (auto& observer : observers_) {
+      observer.OnRuntimeFieldTrialOverridesApplied();
+    }
+  }
+}
+
+bool RuntimeFieldTrialOverrides::ApplyRuntimeOverrideImpl(
     std::unique_ptr<RuntimeFieldTrialInfo> override_info,
     std::string_view previous_override_trial_name) {
   CheckCalledOnValidSequence();
@@ -52,6 +113,8 @@ bool RuntimeFieldTrialOverrides::ApplyRuntimeOverride(
   // call could remove the override that the notification is about while it is
   // still in use.
   CHECK(!is_notifying_observers_);
+
+  CHECK(override_info);
 
   // Validate everything before modifying `overrides_`, so that a failed call
   // leaves the existing overrides untouched. This matters because other code
@@ -90,6 +153,16 @@ bool RuntimeFieldTrialOverrides::ApplyRuntimeOverride(
     return false;
   }
 
+  // Open an implicit batch scope if the caller did not already open one so
+  // `IsApplyingOverrides()` stays true during notifications and
+  // `EndOverrideBatch()` fires `OnRuntimeFieldTrialOverridesApplied()` on
+  // return (after `notifying_observers` resets `is_notifying_observers_`).
+  ScopedClosureRunner implicit_batch;
+  if (!batch_scope_active_) {
+    implicit_batch = CreateOverrideBatchImpl();
+  }
+  batch_has_applied_overrides_ = true;
+
   // Copy the name before removing the previous override: the caller's view may
   // point into that override (e.g. its `trial_name()`), which is destroyed
   // below, and the name is still needed to notify observers.
@@ -106,20 +179,23 @@ bool RuntimeFieldTrialOverrides::ApplyRuntimeOverride(
 
   RuntimeFieldTrialInfo& new_override = *it->second;
 
-  AutoReset<bool> notifying_observers(&is_notifying_observers_, true);
-  for (auto& observer : observers_) {
-    observer.OnRuntimeFieldTrialOverride(new_override, previous_override_name);
-  }
-  // Set `trial_registered_` only after all observers have been notified via
-  // `OnRuntimeFieldTrialOverride()`. If an observer activates `new_override`
-  // inside `OnRuntimeFieldTrialOverride()` (or if `override_info` was already
-  // activated before `ApplyRuntimeOverride()`), deferring
-  // `NotifyRuntimeOverrideActivated()` until after the loop guarantees that
-  // every observer receives `OnRuntimeFieldTrialOverride()` for this trial
-  // before `OnRuntimeFieldTrialOverrideActivated()`.
-  new_override.MarkRegistered();
-  if (new_override.is_active()) {
-    NotifyRuntimeOverrideActivated(new_override);
+  {
+    AutoReset<bool> notifying_observers(&is_notifying_observers_, true);
+    for (auto& observer : observers_) {
+      observer.OnRuntimeFieldTrialOverride(new_override,
+                                           previous_override_name);
+    }
+    // Set `trial_registered_` only after all observers have been notified via
+    // `OnRuntimeFieldTrialOverride()`. If an observer activates `new_override`
+    // inside `OnRuntimeFieldTrialOverride()` (or if `override_info` was already
+    // activated before `ApplyRuntimeOverride()`), deferring
+    // `NotifyRuntimeOverrideActivated()` until after the loop guarantees that
+    // every observer receives `OnRuntimeFieldTrialOverride()` for this trial
+    // before `OnRuntimeFieldTrialOverrideActivated()`.
+    new_override.MarkRegistered();
+    if (new_override.is_active()) {
+      NotifyRuntimeOverrideActivated(new_override);
+    }
   }
   return true;
 }
@@ -176,8 +252,11 @@ void RuntimeFieldTrialOverrides::RemoveObserver(Observer* observer) {
 
 void RuntimeFieldTrialOverrides::ResetForTesting() {
   CheckCalledOnValidSequence();
+  CHECK(!is_notifying_observers_);
+  CHECK(!batch_scope_active_);
   overrides_.clear();
   observers_.Clear();
+  batch_has_applied_overrides_ = false;
 }
 
 RuntimeFieldTrialOverrides::RuntimeFieldTrialOverrides() = default;
@@ -185,6 +264,9 @@ RuntimeFieldTrialOverrides::RuntimeFieldTrialOverrides() = default;
 void RuntimeFieldTrialOverrides::NotifyRuntimeOverrideActivated(
     const RuntimeFieldTrialInfo& override_info) {
   CheckCalledOnValidSequence();
+  if (batch_scope_active_) {
+    batch_has_applied_overrides_ = true;
+  }
   // This can be nested (an observer may activate another override), in which
   // case `AutoReset` keeps the flag set until the outermost call returns.
   AutoReset<bool> notifying_observers(&is_notifying_observers_, true);

@@ -29,6 +29,8 @@ class VariationsService;
 
 namespace base {
 
+class ScopedClosureRunner;
+
 // Information about a FieldTrial runtime override. This class is not
 // thread-safe and must only be accessed and destroyed on the main sequence.
 class BASE_EXPORT RuntimeFieldTrialInfo {
@@ -102,7 +104,7 @@ class BASE_EXPORT RuntimeFieldTrialInfo {
 class BASE_EXPORT RuntimeFieldTrialOverrides {
  public:
   // Observer interface for being notified when a runtime override is applied.
-  class Observer : public CheckedObserver {
+  class BASE_EXPORT Observer : public CheckedObserver {
    public:
     // Called when a runtime override is applied. `override_info` contains
     // the information about the override. `previous_override_trial_name`, if
@@ -129,6 +131,14 @@ class BASE_EXPORT RuntimeFieldTrialOverrides {
     // is a CHECK failure).
     virtual void OnRuntimeFieldTrialOverrideActivated(
         const RuntimeFieldTrialInfo& override_info) {}
+
+    // Called once after `ApplyRuntimeOverride()` finishes, or once when a
+    // `CreateOverrideBatch()` scope exits if any override was applied or
+    // activated during the scope.
+    //
+    // NOTE: Do not call `ApplyRuntimeOverride()` or `CreateOverrideBatch()`
+    // from this callback (doing so is a CHECK failure).
+    virtual void OnRuntimeFieldTrialOverridesApplied();
   };
 
   RuntimeFieldTrialOverrides(const RuntimeFieldTrialOverrides&) = delete;
@@ -139,11 +149,26 @@ class BASE_EXPORT RuntimeFieldTrialOverrides {
   // Returns the singleton instance.
   static RuntimeFieldTrialOverrides* GetInstance();
 
+  // Opens a batch scope that defers `OnRuntimeFieldTrialOverridesApplied()`
+  // until the returned `ScopedClosureRunner` is destroyed. Nested batches are
+  // disallowed (`CHECK`).
+  [[nodiscard]] ScopedClosureRunner CreateOverrideBatch(
+      PassKey<variations::VariationsService> pass_key);
+  [[nodiscard]] ScopedClosureRunner CreateOverrideBatchForTesting();
+
+  // Returns true while applying runtime overrides or while a
+  // `CreateOverrideBatch()` scope is open; false during standalone activations
+  // and inside `OnRuntimeFieldTrialOverridesApplied()`.
+  bool IsApplyingOverrides() const;
+
   // Applies a FieldTrial runtime override. Returns false if the application
   // fails, in which case the existing overrides are left unchanged and
-  // observers are not notified. Must not be called from an `Observer` callback.
+  // observers are not notified. Fires `OnRuntimeFieldTrialOverridesApplied()`
+  // once after the override (and any immediate activation) is notified, unless
+  // deferred by an open `CreateOverrideBatch()` scope. Must not be called from
+  // an `Observer` callback.
   //
-  // `override_info`: Information about the runtime override to apply.
+  // `override_info`: Non-null information about the runtime override to apply.
   // `previous_override_trial_name`: The name of the previous override that this
   //     override is replacing, if any. If this is non-empty, the previous
   //     override will be removed before the new override is applied.
@@ -166,6 +191,10 @@ class BASE_EXPORT RuntimeFieldTrialOverrides {
       PassKey<variations::VariationsService> pass_key,
       std::unique_ptr<RuntimeFieldTrialInfo> override_info,
       std::string_view previous_override_trial_name);
+
+  bool ApplyRuntimeOverrideForTesting(
+      std::unique_ptr<RuntimeFieldTrialInfo> override_info,
+      std::string_view previous_override_trial_name = "");
 
   // Returns true if the registered runtime trial override with name
   // `trial_name` exists and is currently active.
@@ -203,6 +232,19 @@ class BASE_EXPORT RuntimeFieldTrialOverrides {
   // Private constructor to enforce singleton pattern.
   RuntimeFieldTrialOverrides();
 
+  // Opens a batch scope and returns the runner that ends it on destruction.
+  ScopedClosureRunner CreateOverrideBatchImpl();
+
+  // Closes the active batch scope and notifies observers if any overrides were
+  // applied or activated during the scope.
+  void EndOverrideBatch();
+
+  // Validates and installs `override_info`, replacing any entry named by
+  // `previous_override_trial_name`, and notifies observers.
+  bool ApplyRuntimeOverrideImpl(
+      std::unique_ptr<RuntimeFieldTrialInfo> override_info,
+      std::string_view previous_override_trial_name);
+
   // Notifies observers that `override_info` has been activated. Called by
   // `RuntimeFieldTrialInfo::Activate()`.
   void NotifyRuntimeOverrideActivated(
@@ -234,6 +276,14 @@ class BASE_EXPORT RuntimeFieldTrialOverrides {
   // True while observers are being notified. Used to detect calls to
   // `ApplyRuntimeOverride()` made by observers, which are not supported.
   bool is_notifying_observers_ GUARDED_BY(sequence_checker_) = false;
+
+  // True while a batch scope (explicit via `CreateOverrideBatch()` or implicit
+  // during `ApplyRuntimeOverride()`) is open.
+  bool batch_scope_active_ GUARDED_BY(sequence_checker_) = false;
+
+  // True if overrides were applied or activated in the open batch scope, so
+  // `EndOverrideBatch()` fires `OnRuntimeFieldTrialOverridesApplied()`.
+  bool batch_has_applied_overrides_ GUARDED_BY(sequence_checker_) = false;
 
   // Uses `SequenceCheckerImpl` directly so that sequence violations crash via
   // CHECK even in release builds.

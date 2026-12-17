@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/field_trial.h"
 #include "base/test/bind.h"
@@ -41,6 +42,16 @@ const RuntimeFieldTrialInfo* FindOverride(
     std::string_view trial_name) {
   auto it = overrides.find(trial_name);
   return it == overrides.end() ? nullptr : it->second.get();
+}
+
+std::unique_ptr<RuntimeFieldTrialInfo> MakeRuntimeOverride(
+    std::string trial_name,
+    std::string group_name,
+    FieldTrialParams params = {},
+    const FieldTrial* overridden_trial = nullptr) {
+  return std::make_unique<RuntimeFieldTrialInfo>(
+      std::move(trial_name), std::move(group_name), std::move(params),
+      overridden_trial);
 }
 
 }  // namespace
@@ -72,8 +83,13 @@ class RuntimeFieldTrialOverridesTest : public ::testing::Test {
       activated_call_count++;
     }
 
+    void OnRuntimeFieldTrialOverridesApplied() override {
+      applied_batch_count++;
+    }
+
     std::string last_activated_trial_name;
     int activated_call_count = 0;
+    int applied_batch_count = 0;
   };
 
   void TearDown() override {
@@ -899,4 +915,151 @@ TEST_F(RuntimeFieldTrialOverridesDeathTest, InfoOffSequenceAccessCheckFails) {
       },
       "CalledOnValidSequence");
 }
+
+TEST_F(RuntimeFieldTrialOverridesTest,
+       ScopedBatchCoalescesOverridesAndActivations) {
+  auto* overrides = RuntimeFieldTrialOverrides::GetInstance();
+  MockObserver observer;
+  overrides->AddObserver(&observer);
+
+  EXPECT_FALSE(overrides->IsApplyingOverrides());
+  {
+    auto batch = overrides->CreateOverrideBatchForTesting();
+    EXPECT_TRUE(overrides->IsApplyingOverrides());
+
+    EXPECT_TRUE(overrides->ApplyRuntimeOverrideForTesting(
+        MakeRuntimeOverride("BatchTrial1", "Group1")));
+    EXPECT_TRUE(overrides->ApplyRuntimeOverrideForTesting(
+        MakeRuntimeOverride("BatchTrial2", "Group2")));
+    EXPECT_EQ(observer.call_count, 2);
+    // Deferred until `batch` exits.
+    EXPECT_EQ(observer.applied_batch_count, 0);
+
+    // Activating an override inside the open batch stays coalesced.
+    overrides->GetRuntimeOverride("BatchTrial1")->Activate();
+    EXPECT_EQ(observer.activated_call_count, 1);
+    EXPECT_EQ(observer.applied_batch_count, 0);
+  }
+  EXPECT_FALSE(overrides->IsApplyingOverrides());
+  EXPECT_EQ(observer.applied_batch_count, 1);
+
+  // An empty batch scope does not fire `OnRuntimeFieldTrialOverridesApplied()`.
+  {
+    auto empty_batch = overrides->CreateOverrideBatchForTesting();
+    EXPECT_TRUE(overrides->IsApplyingOverrides());
+  }
+  EXPECT_FALSE(overrides->IsApplyingOverrides());
+  EXPECT_EQ(observer.applied_batch_count, 1);
+
+  // An activation-only batch scope fires
+  // `OnRuntimeFieldTrialOverridesApplied()` once on exit even without an
+  // `ApplyRuntimeOverride()` call.
+  {
+    auto activation_batch = overrides->CreateOverrideBatchForTesting();
+    overrides->GetRuntimeOverride("BatchTrial2")->Activate();
+    EXPECT_EQ(observer.activated_call_count, 2);
+    EXPECT_EQ(observer.applied_batch_count, 1);
+  }
+  EXPECT_EQ(observer.applied_batch_count, 2);
+
+  overrides->RemoveObserver(&observer);
+}
+
+TEST_F(RuntimeFieldTrialOverridesTest, UnbatchedApplyNotifiesOverridesApplied) {
+  class StateCheckingObserver : public RuntimeFieldTrialOverrides::Observer {
+   public:
+    void OnRuntimeFieldTrialOverride(
+        const RuntimeFieldTrialInfo& override_info,
+        std::string_view previous_override_trial_name) override {
+      override_states_.push_back(
+          RuntimeFieldTrialOverrides::GetInstance()->IsApplyingOverrides());
+    }
+
+    void OnRuntimeFieldTrialOverrideActivated(
+        const RuntimeFieldTrialInfo& override_info) override {
+      activated_states_.push_back(
+          RuntimeFieldTrialOverrides::GetInstance()->IsApplyingOverrides());
+    }
+
+    void OnRuntimeFieldTrialOverridesApplied() override {
+      applied_states_.push_back(
+          RuntimeFieldTrialOverrides::GetInstance()->IsApplyingOverrides());
+    }
+
+    std::vector<bool> override_states_;
+    std::vector<bool> activated_states_;
+    std::vector<bool> applied_states_;
+  };
+
+  auto* overrides = RuntimeFieldTrialOverrides::GetInstance();
+  StateCheckingObserver observer;
+  overrides->AddObserver(&observer);
+
+  auto active_override = MakeRuntimeOverride("UnbatchedTrial", "Group1");
+  active_override->Activate();
+  EXPECT_TRUE(
+      overrides->ApplyRuntimeOverrideForTesting(std::move(active_override)));
+  EXPECT_THAT(observer.override_states_, testing::ElementsAre(true));
+  EXPECT_THAT(observer.activated_states_, testing::ElementsAre(true));
+  EXPECT_THAT(observer.applied_states_, testing::ElementsAre(false));
+  EXPECT_FALSE(overrides->IsApplyingOverrides());
+
+  // Standalone activation outside a batch does not set
+  // `IsApplyingOverrides()` or trigger
+  // `OnRuntimeFieldTrialOverridesApplied()`.
+  ASSERT_TRUE(overrides->ApplyRuntimeOverrideForTesting(
+      MakeRuntimeOverride("StandaloneTrial", "Group2")));
+  EXPECT_EQ(observer.applied_states_.size(), 2u);
+  overrides->GetRuntimeOverride("StandaloneTrial")->Activate();
+  EXPECT_THAT(observer.activated_states_, testing::ElementsAre(true, false));
+  EXPECT_EQ(observer.applied_states_.size(), 2u);
+
+  // Rejected calls (missing previous override or name collision) do not fire
+  // `OnRuntimeFieldTrialOverridesApplied()` either unbatched or in a batch.
+  EXPECT_FALSE(overrides->ApplyRuntimeOverrideForTesting(
+      MakeRuntimeOverride("Rejected1", "Group"), "MissingPrevious"));
+  EXPECT_FALSE(overrides->ApplyRuntimeOverrideForTesting(
+      MakeRuntimeOverride("UnbatchedTrial", "Collision")));
+  {
+    auto batch = overrides->CreateOverrideBatchForTesting();
+    EXPECT_FALSE(overrides->ApplyRuntimeOverrideForTesting(
+        MakeRuntimeOverride("Rejected2", "Group"), "MissingPrevious"));
+    EXPECT_FALSE(overrides->ApplyRuntimeOverrideForTesting(
+        MakeRuntimeOverride("UnbatchedTrial", "Collision")));
+  }
+  EXPECT_EQ(observer.applied_states_.size(), 2u);
+
+  overrides->RemoveObserver(&observer);
+}
+
+TEST_F(RuntimeFieldTrialOverridesDeathTest, NestedOverrideBatchIsNotAllowed) {
+  auto* overrides = RuntimeFieldTrialOverrides::GetInstance();
+  auto outer_batch = overrides->CreateOverrideBatchForTesting();
+  EXPECT_CHECK_DEATH(
+      { auto inner_batch = overrides->CreateOverrideBatchForTesting(); });
+}
+
+TEST_F(RuntimeFieldTrialOverridesDeathTest,
+       CreateOverrideBatchFromObserverIsNotAllowed) {
+  class BatchOpeningObserver : public RuntimeFieldTrialOverrides::Observer {
+   public:
+    void OnRuntimeFieldTrialOverride(
+        const RuntimeFieldTrialInfo& override_info,
+        std::string_view previous_override_trial_name) override {
+      auto batch = RuntimeFieldTrialOverrides::GetInstance()
+                       ->CreateOverrideBatchForTesting();
+    }
+  };
+
+  auto* overrides = RuntimeFieldTrialOverrides::GetInstance();
+  BatchOpeningObserver observer;
+  overrides->AddObserver(&observer);
+
+  EXPECT_CHECK_DEATH_WITH(overrides->ApplyRuntimeOverrideForTesting(
+                              MakeRuntimeOverride("Trial", "Group")),
+                          "!is_notifying_observers_");
+
+  overrides->RemoveObserver(&observer);
+}
+
 }  // namespace base
