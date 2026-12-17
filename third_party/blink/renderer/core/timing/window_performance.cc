@@ -85,7 +85,7 @@
 #include "third_party/blink/renderer/core/timing/performance_entry.h"
 #include "third_party/blink/renderer/core/timing/performance_event_timing.h"
 #include "third_party/blink/renderer/core/timing/performance_long_animation_frame_timing.h"
-#include "third_party/blink/renderer/core/timing/performance_mark_conditional.h"
+#include "third_party/blink/renderer/core/timing/performance_mark_annotation.h"
 #include "third_party/blink/renderer/core/timing/performance_navigation_timing.h"
 #include "third_party/blink/renderer/core/timing/performance_observer.h"
 #include "third_party/blink/renderer/core/timing/performance_paint_timing.h"
@@ -486,8 +486,8 @@ std::pair<AtomicString, DOMWindow*> WindowPerformance::SanitizedAttribution(
   return std::make_pair(*kCrossOriginAttribution, nullptr);
 }
 
-void WindowPerformance::markConditional(ScriptState* script_state,
-                                        const AtomicString& mark_name) {
+void WindowPerformance::markAnnotation(ScriptState* script_state,
+                                       const AtomicString& mark_name) {
   LocalDOMWindow* window = LocalDOMWindow::From(script_state);
   if (!window || !window->GetFrame() ||
       !window->GetFrame()->GetWidgetForLocalRoot()) {
@@ -495,14 +495,14 @@ void WindowPerformance::markConditional(ScriptState* script_state,
   }
 
   base::TimeTicks start_time = base::TimeTicks::Now();
-  window->GetFrame()->GetWidgetForLocalRoot()->MarkConditional(
+  window->GetFrame()->GetWidgetForLocalRoot()->MarkAnnotation(
       mark_name, start_time, window);
 }
 
-void WindowPerformance::measureConditional(ScriptState* script_state,
-                                           const AtomicString& measure_name,
-                                           const AtomicString& start_mark,
-                                           const AtomicString& end_mark) {
+void WindowPerformance::measureAnnotation(ScriptState* script_state,
+                                          const AtomicString& measure_name,
+                                          const AtomicString& start_mark,
+                                          const AtomicString& end_mark) {
   LocalDOMWindow* window = LocalDOMWindow::From(script_state);
   if (!window || !window->GetFrame() ||
       !window->GetFrame()->GetWidgetForLocalRoot()) {
@@ -510,7 +510,7 @@ void WindowPerformance::measureConditional(ScriptState* script_state,
   }
 
   base::TimeTicks end_time = base::TimeTicks::Now();
-  window->GetFrame()->GetWidgetForLocalRoot()->MeasureConditional(
+  window->GetFrame()->GetWidgetForLocalRoot()->MeasureAnnotation(
       measure_name, start_mark, end_mark, end_time, window);
 }
 

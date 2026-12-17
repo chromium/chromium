@@ -1,7 +1,7 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>Long Animation Frame Timing: conditional user timing entries are not exposed cross-origin</title>
-<!-- Conditional user timing entries are reported inside long animation frame
+<title>Long Animation Frame Timing: annotation user timing entries are not exposed cross-origin</title>
+<!-- Annotation user timing entries are reported inside long animation frame
      entries. This test covers direct exposure: when a cross-origin iframe
      marks during the same rendering update as this document, the iframe's
      entries must not appear among the entries this document can read. -->
@@ -34,7 +34,7 @@
 setup(() => {
   assert_implements(
       "userTimingEntries" in PerformanceLongAnimationFrameTiming.prototype,
-      "conditional user timing for LoAF not implemented");
+      "annotation user timing for LoAF not implemented");
 });
 
 const {HTTP_ORIGIN_WITH_DIFFERENT_PORT} = get_host_info();
@@ -66,7 +66,7 @@ promise_test(async t => {
   // in.
   const generateLoAF = () => {
     if (iframeRunning) {
-      performance.markConditional(ownMark);
+      performance.markAnnotation(ownMark);
     }
     busy_wait();
     if (keepGeneratingLoAFs) {
@@ -80,7 +80,7 @@ promise_test(async t => {
   };
 
   iframe.src = new URL(
-      "/long-animation-frame/resources/conditional-user-timing-iframe.html",
+      "/long-animation-frame/resources/annotation-user-timing-iframe.html",
       HTTP_ORIGIN_WITH_DIFFERENT_PORT);
   document.body.appendChild(iframe);
 
@@ -107,7 +107,7 @@ promise_test(async t => {
   const names = entries.map(entry => entry.name);
   assert_false(
       names.includes("iframe-mark") || names.includes("iframe-measure"),
-      "Cross-origin conditional user timing entries must not be exposed");
+      "Cross-origin annotation user timing entries must not be exposed");
 
   // The iframe's entries are filtered out by origin, so all the entries
   // reported are from the main window.
@@ -115,5 +115,5 @@ promise_test(async t => {
     assert_equals(entry.window, window,
                   `${entry.name} must report this window`);
   }
-}, "Conditional user timing entries are filtered by origin");
+}, "Annotation user timing entries are filtered by origin");
 </script>

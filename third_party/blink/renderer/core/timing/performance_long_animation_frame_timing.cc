@@ -15,8 +15,8 @@
 #include "third_party/blink/renderer/core/timing/coarsened_interval_helpers.h"
 #include "third_party/blink/renderer/core/timing/dom_window_performance.h"
 #include "third_party/blink/renderer/core/timing/performance.h"
-#include "third_party/blink/renderer/core/timing/performance_mark_conditional.h"
-#include "third_party/blink/renderer/core/timing/performance_measure_conditional.h"
+#include "third_party/blink/renderer/core/timing/performance_mark_annotation.h"
+#include "third_party/blink/renderer/core/timing/performance_measure_annotation.h"
 #include "third_party/blink/renderer/core/timing/performance_script_timing.h"
 #include "third_party/blink/renderer/core/timing/task_attribution_timing.h"
 #include "third_party/blink/renderer/core/timing/window_performance.h"
@@ -111,23 +111,23 @@ PerformanceLongAnimationFrameTiming::PerformanceLongAnimationFrameTiming(
         navigation_id));
   }
 
-  if (RuntimeEnabledFeatures::ConditionalTracingLoAFEnabled()) {
+  if (RuntimeEnabledFeatures::AnnotationTracingLoAFEnabled()) {
     // Build mark entries (already sorted by start_time).
     PerformanceEntryVector mark_entries;
-    for (const ConditionalMarkInfo* conditional_mark :
-         info->ConditionalMarks(observer_security_origin)) {
-      mark_entries.push_back(MakeGarbageCollected<PerformanceMarkConditional>(
-          conditional_mark->Name(), conditional_mark->StartTime(),
-          conditional_mark->Window(), source, navigation_id));
+    for (const AnnotationMarkInfo* annotation_mark :
+         info->AnnotationMarks(observer_security_origin)) {
+      mark_entries.push_back(MakeGarbageCollected<PerformanceMarkAnnotation>(
+          annotation_mark->Name(), annotation_mark->StartTime(),
+          annotation_mark->Window(), source, navigation_id));
     }
 
     // Build measure entries and sort them by start_time.
     PerformanceEntryVector measure_entries;
-    for (const ConditionalMeasureInfo* conditional_measure :
-         info->ConditionalMeasures(observer_security_origin)) {
-      measure_entries.push_back(PerformanceMeasureConditional::Create(
-          conditional_measure->Name(), conditional_measure->StartTime(),
-          conditional_measure->EndTime(), conditional_measure->Window(), source,
+    for (const AnnotationMeasureInfo* annotation_measure :
+         info->AnnotationMeasures(observer_security_origin)) {
+      measure_entries.push_back(PerformanceMeasureAnnotation::Create(
+          annotation_measure->Name(), annotation_measure->StartTime(),
+          annotation_measure->EndTime(), annotation_measure->Window(), source,
           navigation_id));
     }
     std::sort(measure_entries.begin(), measure_entries.end(),
@@ -137,7 +137,7 @@ PerformanceLongAnimationFrameTiming::PerformanceLongAnimationFrameTiming(
     user_timing_entries_ = MergePerformanceEntryVectors(
         mark_entries, measure_entries, AtomicString());
   } else {
-    info->CheckNoConditionalUserTiming();
+    info->CheckNoAnnotationUserTiming();
   }
 }
 

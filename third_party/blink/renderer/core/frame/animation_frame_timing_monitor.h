@@ -126,27 +126,27 @@ class CORE_EXPORT AnimationFrameTimingMonitor final
   void DidFinishSyncXHR(base::TimeTicks start_time, base::TimeTicks end_time);
   void WillHandleInput(LocalFrame*);
 
-  void MarkConditional(const AtomicString& name,
-                       base::TimeTicks start_time,
-                       LocalDOMWindow* window);
-  void MeasureConditional(const AtomicString& name,
-                          const AtomicString& start_mark,
-                          const AtomicString& end_mark,
-                          base::TimeTicks end_time,
-                          LocalDOMWindow* window);
+  void MarkAnnotation(const AtomicString& name,
+                      base::TimeTicks start_time,
+                      LocalDOMWindow* window);
+  void MeasureAnnotation(const AtomicString& name,
+                         const AtomicString& start_mark,
+                         const AtomicString& end_mark,
+                         base::TimeTicks end_time,
+                         LocalDOMWindow* window);
 
  private:
   Member<AnimationFrameTimingInfo> current_frame_timing_info_;
   HeapVector<Member<ScriptTimingInfo>> current_scripts_;
-  HeapVector<Member<ConditionalMarkInfo>> conditional_marks_;
-  HeapVector<Member<ConditionalMeasureInfo>> conditional_measures_;
-  using ConditionalMarkNameToTimestampMap =
+  HeapVector<Member<AnnotationMarkInfo>> annotation_marks_;
+  HeapVector<Member<AnnotationMeasureInfo>> annotation_measures_;
+  using AnnotationMarkNameToTimestampMap =
       HashMap<AtomicString, base::TimeTicks>;
   // Mark timestamps, partitioned by the window that created them, so that a
-  // conditional measure can only resolve its own window's marks. The weak key
+  // annotation measure can only resolve its own window's marks. The weak key
   // drops entries automatically once a window goes away.
-  HeapHashMap<WeakMember<LocalDOMWindow>, ConditionalMarkNameToTimestampMap>
-      window_to_conditional_mark_timestamps_;
+  HeapHashMap<WeakMember<LocalDOMWindow>, AnnotationMarkNameToTimestampMap>
+      window_to_annotation_mark_timestamps_;
   viz::BeginFrameId current_begin_frame_id_;
   struct PendingScriptInfo {
     ScriptTimingInfo::InvokerType invoker_type;

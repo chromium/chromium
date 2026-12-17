@@ -397,14 +397,14 @@ class PLATFORM_EXPORT FrameWidget {
   // `window` is the window creating the entry. Its origin restricts access to
   // the mark or measure, and its identity scopes which marks a measure can
   // resolve.
-  virtual void MarkConditional(const AtomicString& name,
-                               base::TimeTicks start_time,
-                               LocalDOMWindow* window) = 0;
-  virtual void MeasureConditional(const AtomicString& name,
-                                  const AtomicString& start_mark,
-                                  const AtomicString& end_mark,
-                                  base::TimeTicks end_time,
-                                  LocalDOMWindow* window) = 0;
+  virtual void MarkAnnotation(const AtomicString& name,
+                              base::TimeTicks start_time,
+                              LocalDOMWindow* window) = 0;
+  virtual void MeasureAnnotation(const AtomicString& name,
+                                 const AtomicString& start_mark,
+                                 const AtomicString& end_mark,
+                                 base::TimeTicks end_time,
+                                 LocalDOMWindow* window) = 0;
 
   virtual void OnFirstContentfulPaint() = 0;
 

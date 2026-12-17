@@ -1,7 +1,7 @@
 // Copyright 2026 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
-#include "third_party/blink/renderer/core/timing/performance_mark_conditional.h"
+#include "third_party/blink/renderer/core/timing/performance_mark_annotation.h"
 
 #include <optional>
 
@@ -13,12 +13,11 @@
 
 namespace blink {
 
-PerformanceMarkConditional::PerformanceMarkConditional(
-    const AtomicString& name,
-    base::TimeTicks start_time,
-    LocalDOMWindow* window,
-    DOMWindow* source,
-    uint64_t navigation_id)
+PerformanceMarkAnnotation::PerformanceMarkAnnotation(const AtomicString& name,
+                                                     base::TimeTicks start_time,
+                                                     LocalDOMWindow* window,
+                                                     DOMWindow* source,
+                                                     uint64_t navigation_id)
     : PerformanceEntry(
           /*duration=*/0.0,
           name,
@@ -28,21 +27,21 @@ PerformanceMarkConditional::PerformanceMarkConditional(
           navigation_id),
       window_(window) {}
 
-DOMWindow* PerformanceMarkConditional::window() const {
+DOMWindow* PerformanceMarkAnnotation::window() const {
   return window_ && window_->GetFrame() ? window_ : nullptr;
 }
 
-void PerformanceMarkConditional::Trace(Visitor* visitor) const {
+void PerformanceMarkAnnotation::Trace(Visitor* visitor) const {
   visitor->Trace(window_);
   PerformanceEntry::Trace(visitor);
 }
 
-const AtomicString& PerformanceMarkConditional::entryType() const {
-  return performance_entry_names::kMarkConditional;
+const AtomicString& PerformanceMarkAnnotation::entryType() const {
+  return performance_entry_names::kMarkAnnotation;
 }
 
-PerformanceEntryType PerformanceMarkConditional::EntryTypeEnum() const {
-  return PerformanceEntry::EntryType::kMarkConditional;
+PerformanceEntryType PerformanceMarkAnnotation::EntryTypeEnum() const {
+  return PerformanceEntry::EntryType::kMarkAnnotation;
 }
 
 }  // namespace blink

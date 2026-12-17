@@ -148,11 +148,11 @@ class CORE_EXPORT WindowPerformance final : public Performance,
                       ExecutionContext* task_context,
                       bool has_multiple_contexts) override;
 
-  void markConditional(ScriptState*, const AtomicString& mark_name) override;
-  void measureConditional(ScriptState*,
-                          const AtomicString& measure_name,
-                          const AtomicString& start_mark,
-                          const AtomicString& end_mark) override;
+  void markAnnotation(ScriptState*, const AtomicString& mark_name) override;
+  void measureAnnotation(ScriptState*,
+                         const AtomicString& measure_name,
+                         const AtomicString& start_mark,
+                         const AtomicString& end_mark) override;
 
   void AddLayoutShiftEntry(LayoutShift*);
   void AddVisibilityStateEntry(bool is_visible, base::TimeTicks start_time);

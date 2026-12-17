@@ -2010,25 +2010,25 @@ uint64_t WebFrameWidgetImpl::LastBeginMainFrameSourceId() const {
   return last_begin_main_frame_source_id_;
 }
 
-void WebFrameWidgetImpl::MarkConditional(const AtomicString& name,
-                                         base::TimeTicks start_time,
-                                         LocalDOMWindow* window) {
+void WebFrameWidgetImpl::MarkAnnotation(const AtomicString& name,
+                                        base::TimeTicks start_time,
+                                        LocalDOMWindow* window) {
   if (!animation_frame_timing_monitor_) {
     return;
   }
-  animation_frame_timing_monitor_->MarkConditional(name, start_time, window);
+  animation_frame_timing_monitor_->MarkAnnotation(name, start_time, window);
 }
 
-void WebFrameWidgetImpl::MeasureConditional(const AtomicString& name,
-                                            const AtomicString& start_mark,
-                                            const AtomicString& end_mark,
-                                            base::TimeTicks end_time,
-                                            LocalDOMWindow* window) {
+void WebFrameWidgetImpl::MeasureAnnotation(const AtomicString& name,
+                                           const AtomicString& start_mark,
+                                           const AtomicString& end_mark,
+                                           base::TimeTicks end_time,
+                                           LocalDOMWindow* window) {
   if (!animation_frame_timing_monitor_) {
     return;
   }
-  animation_frame_timing_monitor_->MeasureConditional(
-      name, start_mark, end_mark, end_time, window);
+  animation_frame_timing_monitor_->MeasureAnnotation(name, start_mark, end_mark,
+                                                     end_time, window);
 }
 
 void WebFrameWidgetImpl::DidBeginMainFrame() {

@@ -707,11 +707,11 @@ PerformanceEntryVector Performance::getEntriesByTypeInternal(
       entries = &long_animation_frame_buffer_;
       break;
 
-    // Conditional user timing entries are included in other relevant
+    // Annotation user timing entries are included in other relevant
     // Performance entries. They are not retrievable through Performance
     // interface.
-    case PerformanceEntry::kMarkConditional:
-    case PerformanceEntry::kMeasureConditional:
+    case PerformanceEntry::kMarkAnnotation:
+    case PerformanceEntry::kMeasureAnnotation:
       break;
 
     case PerformanceEntry::kInvalid:
@@ -1391,13 +1391,13 @@ void Performance::clearMeasures(const AtomicString& measure_name) {
   GetUserTiming().ClearMeasures(measure_name);
 }
 
-void Performance::markConditional(ScriptState* script_state,
-                                  const AtomicString& mark_name) {}
+void Performance::markAnnotation(ScriptState* script_state,
+                                 const AtomicString& mark_name) {}
 
-void Performance::measureConditional(ScriptState* script_state,
-                                     const AtomicString& measure_name,
-                                     const AtomicString& start_mark,
-                                     const AtomicString& end_mark) {}
+void Performance::measureAnnotation(ScriptState* script_state,
+                                    const AtomicString& measure_name,
+                                    const AtomicString& start_mark,
+                                    const AtomicString& end_mark) {}
 
 void Performance::RegisterPerformanceObserver(PerformanceObserver& observer) {
   observer_filter_options_ |= observer.FilterOptions();

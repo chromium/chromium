@@ -1,19 +1,19 @@
 <!DOCTYPE HTML>
 <meta charset=utf-8>
-<title>Long Animation Frame Timing: conditional measure time resolve</title>
+<title>Long Animation Frame Timing: annotation measure time resolve</title>
 <meta name="timeout" content="long">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
 <script src="resources/utils.js"></script>
 
 <body>
-<h1>Long Animation Frame: Conditional Measure Time Resolve</h1>
+<h1>Long Animation Frame: Annotation Measure Time Resolve</h1>
 <div id="log"></div>
 <script>
 setup(() =>
   assert_implements(
     "userTimingEntries" in PerformanceLongAnimationFrameTiming.prototype,
-    'conditional user timing for LoAF not implemented'));
+    'annotation user timing for LoAF not implemented'));
 
 const segment_duration = very_long_frame_duration / 2;
 const busy_wait_multipliers = [1, 2, 3];
@@ -25,25 +25,25 @@ promise_test(async t => {
     const element = document.createElement("div");
     document.body.appendChild(element);
     t.add_cleanup(() => element.remove());
-    performance.markConditional("mark0");
+    performance.markAnnotation("mark0");
     busy_wait(segment_duration * busy_wait_multipliers[0]);
-    performance.markConditional("mark1");
-    performance.measureConditional("measure0", "mark0");
-    performance.measureConditional("measure_no_marks_0");
+    performance.markAnnotation("mark1");
+    performance.measureAnnotation("measure0", "mark0");
+    performance.measureAnnotation("measure_no_marks_0");
     requestAnimationFrame(() => {
-      performance.markConditional("mark2");
+      performance.markAnnotation("mark2");
       busy_wait(segment_duration * busy_wait_multipliers[1]);
-      performance.markConditional("mark3");
-      performance.measureConditional("measure1", "mark2");
-      performance.measureConditional("measure_no_marks_1");
+      performance.markAnnotation("mark3");
+      performance.measureAnnotation("measure1", "mark2");
+      performance.measureAnnotation("measure_no_marks_1");
     });
     const observer = new ResizeObserver(() => {
       observer.disconnect();
-      performance.markConditional("mark4");
+      performance.markAnnotation("mark4");
       busy_wait(segment_duration * busy_wait_multipliers[2]);
-      performance.markConditional("mark5");
-      performance.measureConditional("measure2", "mark4");
-      performance.measureConditional("measure_no_marks_2");
+      performance.markAnnotation("mark5");
+      performance.measureAnnotation("measure2", "mark4");
+      performance.measureAnnotation("measure_no_marks_2");
     });
     observer.observe(element);
 
@@ -51,22 +51,22 @@ promise_test(async t => {
 
   assert_not_equals(loaf_entry, "timeout");
 
-  const conditional_mark_entries = Array.from(loaf_entry.userTimingEntries)
-    .filter(entry => entry.entryType === "mark-conditional");
+  const annotation_mark_entries = Array.from(loaf_entry.userTimingEntries)
+    .filter(entry => entry.entryType === "mark-annotation");
 
-  const conditional_measure_entries = Array.from(loaf_entry.userTimingEntries)
-    .filter(entry => entry.entryType === "measure-conditional");
-  assert_equals(conditional_measure_entries.length, 6);
+  const annotation_measure_entries = Array.from(loaf_entry.userTimingEntries)
+    .filter(entry => entry.entryType === "measure-annotation");
+  assert_equals(annotation_measure_entries.length, 6);
 
   // Measures with start_mark provided (omitted end_mark defaults to "now").
-  const with_start_mark = conditional_measure_entries
+  const with_start_mark = annotation_measure_entries
     .filter(entry => entry.name.startsWith("measure") && !entry.name.startsWith("measure_no_marks"));
   assert_equals(with_start_mark.length, 3);
   for(let i = 0; i < 3; i++) {
     assert_equals(with_start_mark[i].name, "measure" + i);
     // The measure startTime should match the start mark's startTime.
     assert_approx_equals(with_start_mark[i].startTime,
-      conditional_mark_entries[i * 2].startTime, epsilon);
+      annotation_mark_entries[i * 2].startTime, epsilon);
     // The measure duration reflects the delay since the omitted end_mark
     // defaults to "now" (right after the busy_wait).
     assert_true(close_enough(with_start_mark[i].duration,
@@ -86,8 +86,8 @@ promise_test(async t => {
   assert_true(first_non_zero_idx >= no_marks_measures.length);
 
   // The duration is the time from page load (time origin) to when
-  // measureConditional is called. It must be at least the cumulative
-  // busy_wait time, and since measureConditional is called right after
+  // measureAnnotation is called. It must be at least the cumulative
+  // busy_wait time, and since measureAnnotation is called right after
   // the second mark in each segment, it should be close to that mark's
   // startTime.
   let cumulative = 0;
@@ -95,16 +95,16 @@ promise_test(async t => {
     cumulative += busy_wait_multipliers[i];
     assert_true(no_marks_measures[i].duration >= segment_duration * cumulative - epsilon);
     assert_true(close_enough(no_marks_measures[i].duration,
-      conditional_mark_entries[i * 2 + 1].startTime));
+      annotation_mark_entries[i * 2 + 1].startTime));
   }
 
-}, 'conditional measure with omitted marks');
+}, 'annotation measure with omitted marks');
 
 promise_test(async t => {
   const loaf_entry = await expect_long_frame(async (t, busy_wait) => {
     busy_wait(segment_duration);
-    performance.markConditional("mark0");
-    performance.measureConditional("measure_unresolved", "mark1", "mark0");
+    performance.markAnnotation("mark0");
+    performance.measureAnnotation("measure_unresolved", "mark1", "mark0");
     busy_wait(segment_duration);
   }, t);
 
@@ -126,7 +126,7 @@ promise_test(async t => {
   assert_true(measure_entries[0].duration >= segment_duration * min_cumulative - epsilon);
   assert_true(close_enough(measure_entries[0].duration, mark_entries[0].startTime));
 
-}, 'conditional measure does not resolve marks beyond current frame');
+}, 'annotation measure does not resolve marks beyond current frame');
 
 promise_test(async t => {
   const loaf_entry = await expect_long_frame(async (t, busy_wait) => {
@@ -134,25 +134,25 @@ promise_test(async t => {
     const element = document.createElement("div");
     document.body.appendChild(element);
     t.add_cleanup(() => element.remove());
-    performance.markConditional("");
+    performance.markAnnotation("");
     busy_wait(segment_duration * busy_wait_multipliers[0]);
-    performance.markConditional("mark0");
-    performance.measureConditional("measure0", "");
-    performance.measureConditional("measure_end0", "", "mark0");
+    performance.markAnnotation("mark0");
+    performance.measureAnnotation("measure0", "");
+    performance.measureAnnotation("measure_end0", "", "mark0");
     requestAnimationFrame(() => {
-      performance.markConditional("");
+      performance.markAnnotation("");
       busy_wait(segment_duration * busy_wait_multipliers[1]);
-      performance.markConditional("mark1");
-      performance.measureConditional("measure1", "");
-      performance.measureConditional("measure_end1", "", "mark1");
+      performance.markAnnotation("mark1");
+      performance.measureAnnotation("measure1", "");
+      performance.measureAnnotation("measure_end1", "", "mark1");
     });
     const observer = new ResizeObserver(() => {
       observer.disconnect();
-      performance.markConditional("");
+      performance.markAnnotation("");
       busy_wait(segment_duration * busy_wait_multipliers[2]);
-      performance.markConditional("mark2");
-      performance.measureConditional("measure2", "");
-      performance.measureConditional("measure_end2", "", "mark2");
+      performance.markAnnotation("mark2");
+      performance.measureAnnotation("measure2", "");
+      performance.measureAnnotation("measure_end2", "", "mark2");
     });
     observer.observe(element);
 
@@ -183,7 +183,7 @@ promise_test(async t => {
       segment_duration * busy_wait_multipliers[i]));
   }
 
-}, 'conditional measure with empty string mark name');
+}, 'annotation measure with empty string mark name');
 
 promise_test(async t => {
   const loaf_entry = await expect_long_frame(async (t, busy_wait) => {
@@ -191,19 +191,19 @@ promise_test(async t => {
     const element = document.createElement("div");
     document.body.appendChild(element);
     t.add_cleanup(() => element.remove());
-    performance.markConditional("checkpoint");
+    performance.markAnnotation("checkpoint");
     busy_wait(segment_duration);
-    performance.measureConditional("measure0", "checkpoint");
+    performance.measureAnnotation("measure0", "checkpoint");
     requestAnimationFrame(() => {
-      performance.markConditional("checkpoint");
+      performance.markAnnotation("checkpoint");
       busy_wait(segment_duration);
-      performance.measureConditional("measure1", "checkpoint");
+      performance.measureAnnotation("measure1", "checkpoint");
     });
     const observer = new ResizeObserver(() => {
       observer.disconnect();
-      performance.markConditional("checkpoint");
+      performance.markAnnotation("checkpoint");
       busy_wait(segment_duration);
-      performance.measureConditional("measure2", "checkpoint");
+      performance.measureAnnotation("measure2", "checkpoint");
     });
     observer.observe(element);
 
@@ -211,21 +211,21 @@ promise_test(async t => {
 
   assert_not_equals(loaf_entry, "timeout");
 
-  const conditional_mark_entries = Array.from(loaf_entry.userTimingEntries)
-    .filter(entry => entry.entryType === "mark-conditional");
-  const conditional_measure_entries = Array.from(loaf_entry.userTimingEntries)
-    .filter(entry => entry.entryType === "measure-conditional");
-  assert_equals(conditional_measure_entries.length, 3);
+  const annotation_mark_entries = Array.from(loaf_entry.userTimingEntries)
+    .filter(entry => entry.entryType === "mark-annotation");
+  const annotation_measure_entries = Array.from(loaf_entry.userTimingEntries)
+    .filter(entry => entry.entryType === "measure-annotation");
+  assert_equals(annotation_measure_entries.length, 3);
   for(let i = 0; i < 3; i++) {
-    assert_equals(conditional_measure_entries[i].name, "measure" + i);
+    assert_equals(annotation_measure_entries[i].name, "measure" + i);
     // The measure startTime should match the most recent "checkpoint" mark.
-    assert_approx_equals(conditional_measure_entries[i].startTime,
-      conditional_mark_entries[i].startTime, epsilon);
+    assert_approx_equals(annotation_measure_entries[i].startTime,
+      annotation_mark_entries[i].startTime, epsilon);
     // The most recent "checkpoint" mark is used, so duration should be
     // close to |segment_duration|.
-    assert_true(close_enough(conditional_measure_entries[i].duration, segment_duration));
+    assert_true(close_enough(annotation_measure_entries[i].duration, segment_duration));
   }
 
-}, 'conditional measure resolves to most recent mark with same name');
+}, 'annotation measure resolves to most recent mark with same name');
 </script>
 </body>

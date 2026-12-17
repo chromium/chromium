@@ -29,7 +29,7 @@
     "unknown",
     "visibility-state",
     "window",
-    "mark-conditional",
-    "measure-conditional",
+    "mark-annotation",
+    "measure-annotation",
   ],
 }

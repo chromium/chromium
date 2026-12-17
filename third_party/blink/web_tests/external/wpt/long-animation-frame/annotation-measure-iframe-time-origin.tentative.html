@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>Long Animation Frame Timing: conditional measure iframe time origin</title>
+<title>Long Animation Frame Timing: annotation measure iframe time origin</title>
 <meta name="timeout" content="long">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
@@ -22,7 +22,7 @@ iframe {
 setup(() => {
   assert_implements(
       "userTimingEntries" in PerformanceLongAnimationFrameTiming.prototype,
-      "conditional user timing for LoAF not implemented");
+      "annotation user timing for LoAF not implemented");
 });
 
 // Creates a same-origin iframe whose time origin is clearly later than this
@@ -37,11 +37,11 @@ async function create_iframe(t) {
   iframe.srcdoc = `<!doctype html>
     <script>
     function measureWithoutStartMark() {
-      performance.measureConditional("iframe-measure");
+      performance.measureAnnotation("iframe-measure");
     }
     function measureWithUnresolvedStartMark() {
-      performance.markConditional("end-mark");
-      performance.measureConditional(
+      performance.markAnnotation("end-mark");
+      performance.measureAnnotation(
           "iframe-measure", "missing-mark", "end-mark");
     }
     <\/script>`;
@@ -101,12 +101,12 @@ function test_iframe_measure(measure_function_name, description) {
     assert_between_inclusive(measure.duration,
         before_measure - epsilon, after_measure + epsilon,
         "The duration must span from the iframe's time origin to the measure");
-  }, `Iframe conditional measure with ${description} uses its own time ` +
+  }, `Iframe annotation measure with ${description} uses its own time ` +
       "origin when observed by the parent");
 }
 
 test_iframe_measure("measureWithoutStartMark",
-    "no start mark passed to measureConditional()");
+    "no start mark passed to measureAnnotation()");
 test_iframe_measure("measureWithUnresolvedStartMark",
     "an unresolved start mark");
 </script>

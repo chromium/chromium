@@ -773,6 +773,10 @@
       status: "stable",
     },
     {
+      name: "AnnotationTracingLoAF",
+      status: "experimental",
+    },
+    {
       name: "AnonymousIframe",
       status: "stable",
     },
@@ -1624,10 +1628,6 @@
       // If enabled, allow concurrent animations via native paint worklets to
       // run on the compositor thread.
       name: "ConcurrentNativePaintWorklets",
-      status: "experimental",
-    },
-    {
-      name: "ConditionalTracingLoAF",
       status: "experimental",
     },
     {
@@ -8421,7 +8421,7 @@
       name: "WebAuthAuthenticatorAttachment",
       status: "test",
     },
-    // Enables non-autofill ambient sign-in UI for conditional credential
+    // Enables non-autofill ambient sign-in UI for annotation credential
     // requests (uiMode: "passive"). See
     // https://github.com/w3c/webauthn/issues/2144.
     // When removing the Origin Trial or enabling by default, update the entry

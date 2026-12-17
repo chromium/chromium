@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 //
-[Exposed=Window, RuntimeEnabled=ConditionalTracingLoAF]
-interface PerformanceMeasureConditional : PerformanceEntry {
+[Exposed=Window, RuntimeEnabled=AnnotationTracingLoAF]
+interface PerformanceMarkAnnotation : PerformanceEntry {
     readonly attribute Window? window;
 };

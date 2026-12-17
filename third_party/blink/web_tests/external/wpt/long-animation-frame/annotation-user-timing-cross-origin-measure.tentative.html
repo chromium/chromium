@@ -1,7 +1,7 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>Long Animation Frame Timing: conditional measure cannot resolve a cross-origin mark</title>
-<!-- This test covers indirect exposure. A conditional measure can name a
+<title>Long Animation Frame Timing: annotation measure cannot resolve a cross-origin mark</title>
+<!-- This test covers indirect exposure. A annotation measure can name a
      cross-origin mark as its start mark, which would report the time at which
      the iframe marked. Naming a cross-origin mark must therefore be
      indistinguishable from naming a mark that does not exist. -->
@@ -34,7 +34,7 @@
 setup(() => {
   assert_implements(
       "userTimingEntries" in PerformanceLongAnimationFrameTiming.prototype,
-      "conditional user timing for LoAF not implemented");
+      "annotation user timing for LoAF not implemented");
 });
 
 const {HTTP_ORIGIN_WITH_DIFFERENT_PORT} = get_host_info();
@@ -59,7 +59,7 @@ promise_test(async t => {
   };
 
   iframe.src = new URL(
-      "/long-animation-frame/resources/conditional-user-timing-iframe.html",
+      "/long-animation-frame/resources/annotation-user-timing-iframe.html",
       HTTP_ORIGIN_WITH_DIFFERENT_PORT);
   document.body.appendChild(iframe);
 
@@ -106,8 +106,8 @@ promise_test(async t => {
   // The two measures differ only in their start mark: one belongs to the
   // cross-origin iframe, the other does not exist anywhere.
   const observer = new ResizeObserver(() => {
-    performance.measureConditional(crossOriginMeasure, "iframe-mark");
-    performance.measureConditional(absentMeasure, "no-such-mark");
+    performance.measureAnnotation(crossOriginMeasure, "iframe-mark");
+    performance.measureAnnotation(absentMeasure, "no-such-mark");
   });
   t.add_cleanup(() => observer.disconnect());
 
@@ -138,5 +138,5 @@ promise_test(async t => {
       crossOriginEntry.startTime, absentEntry.startTime, 1e-6,
       "Measuring from a cross-origin mark must be indistinguishable from " +
           "measuring from a mark that does not exist");
-}, "Conditional measures cannot resolve a cross-origin start mark");
+}, "Annotation measures cannot resolve a cross-origin start mark");
 </script>

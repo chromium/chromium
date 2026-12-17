@@ -7335,9 +7335,9 @@ interface Performance : EventTarget
     method getEntriesByType
     method getSpeculations
     method mark
-    method markConditional
+    method markAnnotation
     method measure
-    method measureConditional
+    method measureAnnotation
     method now
     method setResourceTimingBufferSize
     method toJSON
@@ -7412,7 +7412,7 @@ interface PerformanceMark : PerformanceEntry
     attribute @@toStringTag
     getter detail
     method constructor
-interface PerformanceMarkConditional : PerformanceEntry
+interface PerformanceMarkAnnotation : PerformanceEntry
     attribute @@toStringTag
     getter window
     method constructor
@@ -7420,7 +7420,7 @@ interface PerformanceMeasure : PerformanceEntry
     attribute @@toStringTag
     getter detail
     method constructor
-interface PerformanceMeasureConditional : PerformanceEntry
+interface PerformanceMeasureAnnotation : PerformanceEntry
     attribute @@toStringTag
     getter window
     method constructor

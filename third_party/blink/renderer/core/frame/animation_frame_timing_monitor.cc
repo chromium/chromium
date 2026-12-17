@@ -48,7 +48,7 @@ constexpr base::TimeDelta kLongTaskDuration = base::Milliseconds(50);
 constexpr base::TimeDelta kLongScriptDuration = base::Milliseconds(5);
 // TODO(crbug.com/383157188): Define this at
 // https://w3c.github.io/timing-entrytypes-registry/.
-constexpr size_t kConditionalUserTimingBufferSize = 200;
+constexpr size_t kAnnotationUserTimingBufferSize = 200;
 
 // A congested moment is a span during which the thread stays backlogged
 // (tasks pending but not yet handled). kCongestionThreshold is the minimum
@@ -116,37 +116,37 @@ void AnimationFrameTimingMonitor::WillHandleInput(LocalFrame* frame) {
   frame_handling_input_ = frame;
 }
 
-void AnimationFrameTimingMonitor::MarkConditional(const AtomicString& name,
-                                                  base::TimeTicks start_time,
-                                                  LocalDOMWindow* window) {
+void AnimationFrameTimingMonitor::MarkAnnotation(const AtomicString& name,
+                                                 base::TimeTicks start_time,
+                                                 LocalDOMWindow* window) {
   CHECK(window);
-  if (conditional_marks_.size() + conditional_measures_.size() >=
-      kConditionalUserTimingBufferSize) {
+  if (annotation_marks_.size() + annotation_measures_.size() >=
+      kAnnotationUserTimingBufferSize) {
     return;
   }
-  conditional_marks_.push_back(
-      MakeGarbageCollected<ConditionalMarkInfo>(window, name, start_time));
-  window_to_conditional_mark_timestamps_
-      .insert(window, ConditionalMarkNameToTimestampMap())
+  annotation_marks_.push_back(
+      MakeGarbageCollected<AnnotationMarkInfo>(window, name, start_time));
+  window_to_annotation_mark_timestamps_
+      .insert(window, AnnotationMarkNameToTimestampMap())
       .stored_value->value.Set(name, start_time);
 }
 
-void AnimationFrameTimingMonitor::MeasureConditional(
+void AnimationFrameTimingMonitor::MeasureAnnotation(
     const AtomicString& name,
     const AtomicString& start_mark,
     const AtomicString& end_mark,
     base::TimeTicks end_time,
     LocalDOMWindow* window) {
   CHECK(window);
-  if (conditional_marks_.size() + conditional_measures_.size() >=
-      kConditionalUserTimingBufferSize) {
+  if (annotation_marks_.size() + annotation_measures_.size() >=
+      kAnnotationUserTimingBufferSize) {
     return;
   }
 
-  // Only resolve conditional marks within the caller's own window.
-  auto own_marks_it = window_to_conditional_mark_timestamps_.find(window);
-  const ConditionalMarkNameToTimestampMap* own_marks =
-      own_marks_it == window_to_conditional_mark_timestamps_.end()
+  // Only resolve annotation marks within the caller's own window.
+  auto own_marks_it = window_to_annotation_mark_timestamps_.find(window);
+  const AnnotationMarkNameToTimestampMap* own_marks =
+      own_marks_it == window_to_annotation_mark_timestamps_.end()
           ? nullptr
           : &own_marks_it->value;
 
@@ -170,7 +170,7 @@ void AnimationFrameTimingMonitor::MeasureConditional(
     }
   }
 
-  conditional_measures_.push_back(MakeGarbageCollected<ConditionalMeasureInfo>(
+  annotation_measures_.push_back(MakeGarbageCollected<AnnotationMeasureInfo>(
       window, name, resolved_start_time, resolved_end_time));
 }
 
@@ -241,19 +241,19 @@ AnimationFrameTimingMonitor::RecordRenderingUpdateEndTime(
     script_counts_.clear();
   }
 
-  if (!conditional_marks_.empty()) {
-    CHECK(RuntimeEnabledFeatures::ConditionalTracingLoAFEnabled());
-    current_frame_timing_info_->SetConditionalMarks(
-        std::move(conditional_marks_));
-    conditional_marks_.clear();
-    window_to_conditional_mark_timestamps_.clear();
+  if (!annotation_marks_.empty()) {
+    CHECK(RuntimeEnabledFeatures::AnnotationTracingLoAFEnabled());
+    current_frame_timing_info_->SetAnnotationMarks(
+        std::move(annotation_marks_));
+    annotation_marks_.clear();
+    window_to_annotation_mark_timestamps_.clear();
   }
 
-  if (!conditional_measures_.empty()) {
-    CHECK(RuntimeEnabledFeatures::ConditionalTracingLoAFEnabled());
-    current_frame_timing_info_->SetConditionalMeasures(
-        std::move(conditional_measures_));
-    conditional_measures_.clear();
+  if (!annotation_measures_.empty()) {
+    CHECK(RuntimeEnabledFeatures::AnnotationTracingLoAFEnabled());
+    current_frame_timing_info_->SetAnnotationMeasures(
+        std::move(annotation_measures_));
+    annotation_measures_.clear();
   }
 
   current_frame_timing_info_->SetTaskIntervals(std::move(task_intervals_));
@@ -540,17 +540,17 @@ void AnimationFrameTimingMonitor::OnMainThreadTaskCompleted(
     std::swap(script_counts, script_counts_);
   }
 
-  HeapVector<Member<ConditionalMarkInfo>> conditional_marks;
-  if (!conditional_marks_.empty()) {
-    CHECK(RuntimeEnabledFeatures::ConditionalTracingLoAFEnabled());
-    std::swap(conditional_marks, conditional_marks_);
-    window_to_conditional_mark_timestamps_.clear();
+  HeapVector<Member<AnnotationMarkInfo>> annotation_marks;
+  if (!annotation_marks_.empty()) {
+    CHECK(RuntimeEnabledFeatures::AnnotationTracingLoAFEnabled());
+    std::swap(annotation_marks, annotation_marks_);
+    window_to_annotation_mark_timestamps_.clear();
   }
 
-  HeapVector<Member<ConditionalMeasureInfo>> conditional_measures;
-  if (!conditional_measures_.empty()) {
-    CHECK(RuntimeEnabledFeatures::ConditionalTracingLoAFEnabled());
-    std::swap(conditional_measures, conditional_measures_);
+  HeapVector<Member<AnnotationMeasureInfo>> annotation_measures;
+  if (!annotation_measures_.empty()) {
+    CHECK(RuntimeEnabledFeatures::AnnotationTracingLoAFEnabled());
+    std::swap(annotation_measures, annotation_measures_);
   }
 
   task_intervals_.clear();
@@ -583,14 +583,14 @@ void AnimationFrameTimingMonitor::OnMainThreadTaskCompleted(
     timing_info->SetDidPause();
   }
 
-  if (!conditional_marks.empty()) {
-    CHECK(RuntimeEnabledFeatures::ConditionalTracingLoAFEnabled());
-    timing_info->SetConditionalMarks(std::move(conditional_marks));
+  if (!annotation_marks.empty()) {
+    CHECK(RuntimeEnabledFeatures::AnnotationTracingLoAFEnabled());
+    timing_info->SetAnnotationMarks(std::move(annotation_marks));
   }
 
-  if (!conditional_measures.empty()) {
-    CHECK(RuntimeEnabledFeatures::ConditionalTracingLoAFEnabled());
-    timing_info->SetConditionalMeasures(std::move(conditional_measures));
+  if (!annotation_measures.empty()) {
+    CHECK(RuntimeEnabledFeatures::AnnotationTracingLoAFEnabled());
+    timing_info->SetAnnotationMeasures(std::move(annotation_measures));
   }
 
   DOMWindowPerformance::performance(*frame->DomWindow())
@@ -830,9 +830,9 @@ void AnimationFrameTimingMonitor::RecordLongAnimationFrameUKMAndTrace(
 void AnimationFrameTimingMonitor::Trace(Visitor* visitor) const {
   visitor->Trace(current_frame_timing_info_);
   visitor->Trace(current_scripts_);
-  visitor->Trace(conditional_marks_);
-  visitor->Trace(conditional_measures_);
-  visitor->Trace(window_to_conditional_mark_timestamps_);
+  visitor->Trace(annotation_marks_);
+  visitor->Trace(annotation_measures_);
+  visitor->Trace(window_to_annotation_mark_timestamps_);
   visitor->Trace(pending_script_context_);
   visitor->Trace(frame_handling_input_);
   visitor->Trace(task_attributed_window_);

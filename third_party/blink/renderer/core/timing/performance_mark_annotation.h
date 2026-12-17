@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_TIMING_PERFORMANCE_MARK_CONDITIONAL_H_
-#define THIRD_PARTY_BLINK_RENDERER_CORE_TIMING_PERFORMANCE_MARK_CONDITIONAL_H_
+#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_TIMING_PERFORMANCE_MARK_ANNOTATION_H_
+#define THIRD_PARTY_BLINK_RENDERER_CORE_TIMING_PERFORMANCE_MARK_ANNOTATION_H_
 
 #include "base/time/time.h"
 #include "third_party/blink/renderer/core/core_export.h"
@@ -17,19 +17,19 @@ class DOMWindow;
 class LocalDOMWindow;
 
 // https://github.com/MicrosoftEdge/MSEdgeExplainers/blob/main/ConditionalTracing/explainer-for-loaf.md
-class CORE_EXPORT PerformanceMarkConditional final : public PerformanceEntry {
+class CORE_EXPORT PerformanceMarkAnnotation final : public PerformanceEntry {
   DEFINE_WRAPPERTYPEINFO();
 
  public:
   // `window` is the window where the mark is taken, and `source` is the
   // window where the mark is exposed.
-  PerformanceMarkConditional(const AtomicString& name,
-                             base::TimeTicks start_time,
-                             LocalDOMWindow* window,
-                             DOMWindow* source,
-                             uint64_t navigation_id);
+  PerformanceMarkAnnotation(const AtomicString& name,
+                            base::TimeTicks start_time,
+                            LocalDOMWindow* window,
+                            DOMWindow* source,
+                            uint64_t navigation_id);
 
-  ~PerformanceMarkConditional() override = default;
+  ~PerformanceMarkAnnotation() override = default;
 
   const AtomicString& entryType() const override;
   PerformanceEntryType EntryTypeEnum() const override;
@@ -46,4 +46,4 @@ class CORE_EXPORT PerformanceMarkConditional final : public PerformanceEntry {
 
 }  // namespace blink
 
-#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_TIMING_PERFORMANCE_MARK_CONDITIONAL_H_
+#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_TIMING_PERFORMANCE_MARK_ANNOTATION_H_

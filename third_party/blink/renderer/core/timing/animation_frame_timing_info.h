@@ -121,15 +121,15 @@ class ScriptTimingInfo : public GarbageCollected<ScriptTimingInfo> {
   scoped_refptr<const SecurityOrigin> security_origin_;
 };
 
-// Base class for the conditional user timing entries recorded during an
+// Base class for the annotation user timing entries recorded during an
 // animation frame.
-class ConditionalUserTimingInfo
-    : public GarbageCollected<ConditionalUserTimingInfo> {
+class AnnotationUserTimingInfo
+    : public GarbageCollected<AnnotationUserTimingInfo> {
  public:
-  ConditionalUserTimingInfo(LocalDOMWindow* window,
-                            const AtomicString& name,
-                            base::TimeTicks start_time);
-  virtual ~ConditionalUserTimingInfo() = default;
+  AnnotationUserTimingInfo(LocalDOMWindow* window,
+                           const AtomicString& name,
+                           base::TimeTicks start_time);
+  virtual ~AnnotationUserTimingInfo() = default;
 
   virtual void Trace(Visitor*) const;
 
@@ -151,18 +151,18 @@ class ConditionalUserTimingInfo
   scoped_refptr<const SecurityOrigin> security_origin_;
 };
 
-class ConditionalMarkInfo final : public ConditionalUserTimingInfo {
+class AnnotationMarkInfo final : public AnnotationUserTimingInfo {
  public:
-  using ConditionalUserTimingInfo::ConditionalUserTimingInfo;
+  using AnnotationUserTimingInfo::AnnotationUserTimingInfo;
 };
 
-class ConditionalMeasureInfo final : public ConditionalUserTimingInfo {
+class AnnotationMeasureInfo final : public AnnotationUserTimingInfo {
  public:
-  ConditionalMeasureInfo(LocalDOMWindow* window,
-                         const AtomicString& name,
-                         base::TimeTicks start_time,
-                         base::TimeTicks end_time)
-      : ConditionalUserTimingInfo(window, name, start_time),
+  AnnotationMeasureInfo(LocalDOMWindow* window,
+                        const AtomicString& name,
+                        base::TimeTicks start_time,
+                        base::TimeTicks end_time)
+      : AnnotationUserTimingInfo(window, name, start_time),
         end_time_(end_time) {}
 
   base::TimeTicks EndTime() const { return end_time_; }
@@ -233,32 +233,32 @@ class AnimationFrameTimingInfo final
       const SecurityOrigin* observer) const {
     return FilterByOrigin(scripts_, observer);
   }
-  HeapVector<Member<ConditionalMarkInfo>> ConditionalMarks(
+  HeapVector<Member<AnnotationMarkInfo>> AnnotationMarks(
       const SecurityOrigin* observer) const {
-    return FilterByOrigin(conditional_marks_, observer);
+    return FilterByOrigin(annotation_marks_, observer);
   }
-  HeapVector<Member<ConditionalMeasureInfo>> ConditionalMeasures(
+  HeapVector<Member<AnnotationMeasureInfo>> AnnotationMeasures(
       const SecurityOrigin* observer) const {
-    return FilterByOrigin(conditional_measures_, observer);
+    return FilterByOrigin(annotation_measures_, observer);
   }
 
-  void CheckNoConditionalUserTiming() const {
-    CHECK(conditional_marks_.empty());
-    CHECK(conditional_measures_.empty());
+  void CheckNoAnnotationUserTiming() const {
+    CHECK(annotation_marks_.empty());
+    CHECK(annotation_measures_.empty());
   }
 
   void SetScripts(HeapVector<Member<ScriptTimingInfo>> scripts) {
     scripts_ = std::move(scripts);
   }
 
-  void SetConditionalMarks(
-      HeapVector<Member<ConditionalMarkInfo>> conditional_marks) {
-    conditional_marks_ = std::move(conditional_marks);
+  void SetAnnotationMarks(
+      HeapVector<Member<AnnotationMarkInfo>> annotation_marks) {
+    annotation_marks_ = std::move(annotation_marks);
   }
 
-  void SetConditionalMeasures(
-      HeapVector<Member<ConditionalMeasureInfo>> conditional_measures) {
-    conditional_measures_ = std::move(conditional_measures);
+  void SetAnnotationMeasures(
+      HeapVector<Member<AnnotationMeasureInfo>> annotation_measures) {
+    annotation_measures_ = std::move(annotation_measures);
   }
 
   base::TimeDelta BlockingDurationThreshold() const {
@@ -370,8 +370,8 @@ class AnimationFrameTimingInfo final
   base::TimeDelta render_layout_duration_;
 
   HeapVector<Member<ScriptTimingInfo>> scripts_;
-  HeapVector<Member<ConditionalMarkInfo>> conditional_marks_;
-  HeapVector<Member<ConditionalMeasureInfo>> conditional_measures_;
+  HeapVector<Member<AnnotationMarkInfo>> annotation_marks_;
+  HeapVector<Member<AnnotationMeasureInfo>> annotation_measures_;
 
   // Id for the BeginFrame, which triggered this animation frame.
   viz::BeginFrameId begin_frame_id_;

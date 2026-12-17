@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>Long Animation Frame Timing: conditional user timing entries report a null window once their window is detached</title>
+<title>Long Animation Frame Timing: annotation user timing entries report a null window once their window is detached</title>
 <meta name="timeout" content="long">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
@@ -11,7 +11,7 @@
 setup(() => {
   assert_implements(
       "userTimingEntries" in PerformanceLongAnimationFrameTiming.prototype,
-      "conditional user timing for LoAF not implemented");
+      "annotation user timing for LoAF not implemented");
 });
 
 promise_test(async t => {
@@ -20,8 +20,8 @@ promise_test(async t => {
   iframe.srcdoc = `<!doctype html>
     <script>
     function markAndMeasureInIframe() {
-      performance.markConditional("iframe-mark");
-      performance.measureConditional("iframe-measure", "iframe-mark");
+      performance.markAnnotation("iframe-mark");
+      performance.measureAnnotation("iframe-measure", "iframe-mark");
     }
     <\/script>`;
   await new Promise(resolve => {
@@ -55,5 +55,5 @@ promise_test(async t => {
   assert_equals(iframeMeasure.window, null,
       "The iframe's measure must report a null window once detached");
   assert_not_equals(iframeWindow, null);
-}, "Conditional user timing entries report a null window once their window is detached");
+}, "Annotation user timing entries report a null window once their window is detached");
 </script>

@@ -211,8 +211,8 @@ const AtomicString& PerformanceEntry::ToEntryTypeString(EntryType entry_type) {
     case kScroll:
       return performance_entry_names::kScroll;
     case kScript:
-    case kMarkConditional:
-    case kMeasureConditional:
+    case kMarkAnnotation:
+    case kMeasureAnnotation:
     case kInvalid:
       return g_empty_atom;
   }
@@ -305,8 +305,8 @@ PerformanceEntry::GetUseCountersForType(EntryType entry_type) {
   switch (entry_type) {
     case kTaskAttribution:
     case kScript:
-    case kMarkConditional:
-    case kMeasureConditional:
+    case kMarkAnnotation:
+    case kMeasureAnnotation:
     case kInvalid:
       return nullptr;
     case kBackForwardCacheRestoration:

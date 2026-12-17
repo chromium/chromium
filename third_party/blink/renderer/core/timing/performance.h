@@ -270,19 +270,19 @@ class CORE_EXPORT Performance : public EventTarget {
   void clearMarks(const AtomicString& mark_name);
   void clearMarks() { return clearMarks(AtomicString()); }
 
-  virtual void markConditional(ScriptState*, const AtomicString& mark_name);
-  virtual void measureConditional(ScriptState*,
-                                  const AtomicString& measure_name,
-                                  const AtomicString& start_mark,
-                                  const AtomicString& end_mark);
-  void measureConditional(ScriptState* script_state,
-                          const AtomicString& measure_name,
-                          const AtomicString& start_mark) {
-    measureConditional(script_state, measure_name, start_mark, g_null_atom);
+  virtual void markAnnotation(ScriptState*, const AtomicString& mark_name);
+  virtual void measureAnnotation(ScriptState*,
+                                 const AtomicString& measure_name,
+                                 const AtomicString& start_mark,
+                                 const AtomicString& end_mark);
+  void measureAnnotation(ScriptState* script_state,
+                         const AtomicString& measure_name,
+                         const AtomicString& start_mark) {
+    measureAnnotation(script_state, measure_name, start_mark, g_null_atom);
   }
-  void measureConditional(ScriptState* script_state,
-                          const AtomicString& measure_name) {
-    measureConditional(script_state, measure_name, g_null_atom, g_null_atom);
+  void measureAnnotation(ScriptState* script_state,
+                         const AtomicString& measure_name) {
+    measureAnnotation(script_state, measure_name, g_null_atom, g_null_atom);
   }
 
   void AddBackForwardCacheRestoration(base::TimeTicks start_time,

@@ -71,9 +71,9 @@ void ScriptTimingInfo::Trace(Visitor* visitor) const {
   visitor->Trace(window_);
 }
 
-ConditionalUserTimingInfo::ConditionalUserTimingInfo(LocalDOMWindow* window,
-                                                     const AtomicString& name,
-                                                     base::TimeTicks start_time)
+AnnotationUserTimingInfo::AnnotationUserTimingInfo(LocalDOMWindow* window,
+                                                   const AtomicString& name,
+                                                   base::TimeTicks start_time)
     : name_(name),
       start_time_(start_time),
       window_(window),
@@ -81,14 +81,14 @@ ConditionalUserTimingInfo::ConditionalUserTimingInfo(LocalDOMWindow* window,
   CHECK(security_origin_);
 }
 
-void ConditionalUserTimingInfo::Trace(Visitor* visitor) const {
+void AnnotationUserTimingInfo::Trace(Visitor* visitor) const {
   visitor->Trace(window_);
 }
 
 void AnimationFrameTimingInfo::Trace(Visitor* visitor) const {
   visitor->Trace(scripts_);
-  visitor->Trace(conditional_marks_);
-  visitor->Trace(conditional_measures_);
+  visitor->Trace(annotation_marks_);
+  visitor->Trace(annotation_measures_);
 }
 
 base::TimeDelta AnimationFrameTimingInfo::UnsafeTotalBlockingDuration() const {
