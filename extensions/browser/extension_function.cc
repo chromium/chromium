@@ -19,14 +19,14 @@
 #include "base/json/json_reader.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
-#include "base/memory/singleton.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/metrics/user_metrics.h"
 #include "base/no_destructor.h"
+#include "base/sequence_checker.h"
 #include "base/strings/string_view_util.h"
-#include "base/synchronization/lock.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/thread_annotations.h"
 #include "base/threading/thread_checker.h"
 #include "base/trace_event/memory_allocator_dump.h"
 #include "base/trace_event/memory_dump_manager.h"
@@ -227,46 +227,49 @@ void ReceivedBadMessage(T* bad_message_sender,
 // Used in implementation of ScopedUserGestureForTests.
 class UserGestureForTests {
  public:
-  static UserGestureForTests* GetInstance();
+  static UserGestureForTests& GetInstance() {
+#if DCHECK_IS_ON()
+    // Must use base::NoDestructor because `sequence_checker_` is a real
+    // base::SequenceChecker.
+    static base::NoDestructor<UserGestureForTests> instance;
+    return *instance;
+#else
+    // Cannot use base::NoDestructor because `sequence_checker_` fizzles away
+    // and this class becomes trivially destructible.
+    static constinit UserGestureForTests instance;
+    return instance;
+#endif
+  }
+
+  UserGestureForTests(const UserGestureForTests&) = delete;
+  UserGestureForTests& operator=(const UserGestureForTests&) = delete;
 
   // Returns true if there is at least one ScopedUserGestureForTests object
   // alive.
-  bool HaveGesture();
+  bool HaveGesture() const {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    return count_ > 0;
+  }
 
   // These should be called when a ScopedUserGestureForTests object is
   // created/destroyed respectively.
-  void IncrementCount();
-  void DecrementCount();
+  void IncrementCount() {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    ++count_;
+  }
+  void DecrementCount() {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    CHECK_GT(count_, 0);
+    --count_;
+  }
 
  private:
-  UserGestureForTests();
-  friend struct base::DefaultSingletonTraits<UserGestureForTests>;
+  friend class base::NoDestructor<UserGestureForTests>;
+  UserGestureForTests() = default;
 
-  base::Lock lock_;  // for protecting access to |count_|
-  int count_;
+  SEQUENCE_CHECKER(sequence_checker_);
+  int count_ GUARDED_BY_CONTEXT(sequence_checker_) = 0;
 };
-
-// static
-UserGestureForTests* UserGestureForTests::GetInstance() {
-  return base::Singleton<UserGestureForTests>::get();
-}
-
-UserGestureForTests::UserGestureForTests() : count_(0) {}
-
-bool UserGestureForTests::HaveGesture() {
-  base::AutoLock autolock(lock_);
-  return count_ > 0;
-}
-
-void UserGestureForTests::IncrementCount() {
-  base::AutoLock autolock(lock_);
-  ++count_;
-}
-
-void UserGestureForTests::DecrementCount() {
-  base::AutoLock autolock(lock_);
-  --count_;
-}
 
 class BrowserContextShutdownNotifierFactory
     : public BrowserContextKeyedServiceShutdownNotifierFactory {
@@ -539,7 +542,7 @@ void ExtensionFunction::SetBadMessage() {
 }
 
 bool ExtensionFunction::user_gesture() const {
-  return user_gesture_ || UserGestureForTests::GetInstance()->HaveGesture();
+  return user_gesture_ || UserGestureForTests::GetInstance().HaveGesture();
 }
 
 void ExtensionFunction::ResetServiceWorkerKeepalive() {
@@ -812,11 +815,11 @@ void ExtensionFunction::SendResponseImpl(bool success) {
 }
 
 ExtensionFunction::ScopedUserGestureForTests::ScopedUserGestureForTests() {
-  UserGestureForTests::GetInstance()->IncrementCount();
+  UserGestureForTests::GetInstance().IncrementCount();
 }
 
 ExtensionFunction::ScopedUserGestureForTests::~ScopedUserGestureForTests() {
-  UserGestureForTests::GetInstance()->DecrementCount();
+  UserGestureForTests::GetInstance().DecrementCount();
 }
 
 ExtensionFunction::ResponseValue ExtensionFunction::CreateArgumentListResponse(
