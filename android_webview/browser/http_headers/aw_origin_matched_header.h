@@ -5,6 +5,7 @@
 #ifndef ANDROID_WEBVIEW_BROWSER_HTTP_HEADERS_AW_ORIGIN_MATCHED_HEADER_H_
 #define ANDROID_WEBVIEW_BROWSER_HTTP_HEADERS_AW_ORIGIN_MATCHED_HEADER_H_
 
+#include "android_webview/browser_jni_headers/AwOriginMatchedHeader_shared_jni.h"
 #include "base/android/scoped_java_ref.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/span.h"
@@ -90,12 +91,17 @@ class AwOriginMatchedHeader
 }  // namespace android_webview
 
 namespace jni_zero {
+
 template <>
-inline ScopedJavaLocalRef<jobject> ToJniType(
-    JNIEnv* env,
-    const scoped_refptr<android_webview::AwOriginMatchedHeader>& header) {
-  return header->ToJavaObject(env);
-}
+struct ToJniTrait<JAwOriginMatchedHeader,
+                  scoped_refptr<android_webview::AwOriginMatchedHeader>> {
+  static ScopedJavaLocalRef<JAwOriginMatchedHeader> Convert(
+      JNIEnv* env,
+      const scoped_refptr<android_webview::AwOriginMatchedHeader>& header) {
+    return header->ToJavaObject(env);
+  }
+};
+
 }  // namespace jni_zero
 
 #endif  // ANDROID_WEBVIEW_BROWSER_HTTP_HEADERS_AW_ORIGIN_MATCHED_HEADER_H_

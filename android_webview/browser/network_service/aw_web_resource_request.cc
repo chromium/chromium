@@ -70,17 +70,19 @@ void AwWebResourceRequest::SetHeadersFromHttpRequestHeaders(
 }
 
 }  // namespace android_webview
-//
+
 namespace jni_zero {
-template <>
-ScopedJavaLocalRef<jobject> ToJniType(
-    JNIEnv* env,
-    const android_webview::AwWebResourceRequest& request) {
+
+// static
+ScopedJavaLocalRef<JAwWebResourceRequest>
+ToJniTrait<JAwWebResourceRequest, android_webview::AwWebResourceRequest>::
+    Convert(JNIEnv* env, const android_webview::AwWebResourceRequest& request) {
   return android_webview::Java_AwWebResourceRequest_create(
       env, request.url, request.is_outermost_main_frame,
       request.has_user_gesture, request.method, request.header_names,
       request.header_values);
 }
+
 }  // namespace jni_zero
 
 DEFINE_JNI(AwWebResourceRequest)

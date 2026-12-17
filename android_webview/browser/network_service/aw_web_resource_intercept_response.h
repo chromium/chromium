@@ -10,6 +10,7 @@
 #include <memory>
 #include <vector>
 
+#include "android_webview/browser_jni_headers/AwWebResourceInterceptResponse_shared_jni.h"
 #include "base/android/java_runtime.h"
 #include "base/android/jni_android.h"
 #include "base/android/scoped_java_ref.h"
@@ -57,12 +58,15 @@ class AwWebResourceInterceptResponse {
 }  // namespace android_webview
 
 namespace jni_zero {
+
 template <>
-inline android_webview::AwWebResourceInterceptResponse FromJniType(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& obj) {
-  return android_webview::AwWebResourceInterceptResponse(obj);
-}
+struct FromJniTrait<android_webview::AwWebResourceInterceptResponse,
+                    JAwWebResourceInterceptResponse> {
+  static android_webview::AwWebResourceInterceptResponse Convert(
+      JavaRef<JAwWebResourceInterceptResponse> obj) {
+    return android_webview::AwWebResourceInterceptResponse(obj);
+  }
+};
 
 }  // namespace jni_zero
 
