@@ -216,6 +216,49 @@ omnibox::ToolMode ToolModeForComposeboxMode(ComposeboxMode mode) {
   return self;
 }
 
+#pragma mark - Public
+
+- (void)showOmniboxDebugUI {
+  [_omniboxCoordinator toggleOmniboxDebuggerView];
+}
+
+- (void)endEditing {
+  [_omniboxCoordinator endEditing];
+}
+
+- (void)hideComposeboxMenu {
+  if (IsComposeboxPlusButtonBottomSheet()) {
+    [_menuCoordinator dismissMenu];
+  } else {
+    [_viewController dismissContextMenu];
+  }
+}
+
+- (void)focusComposebox {
+  if (_entrypoint == ComposeboxEntrypoint::kCobrowse &&
+      _viewController.view.hidden) {
+    return;
+  }
+  [_omniboxCoordinator focusOmnibox];
+}
+
+- (void)updateTheme:(ComposeboxTheme*)theme {
+  _theme = theme;
+  [_viewController updateTheme:theme];
+}
+
+- (void)setToolMode:(omnibox::ToolMode)toolMode {
+  [_mediator setToolMode:toolMode];
+}
+
+#pragma mark - Properties
+
+- (UIViewController*)inputViewController {
+  return _viewController;
+}
+
+#pragma mark - ChromeCoordinator
+
 - (void)start {
   _viewController =
       [[ComposeboxInputPlateViewController alloc] initWithTheme:_theme
@@ -388,44 +431,6 @@ omnibox::ToolMode ToolModeForComposeboxMode(ComposeboxMode mode) {
   _locationBarModel = nullptr;
   _locationBarModelDelegate = nullptr;
   _focusParams = nullptr;
-}
-
-- (UIViewController*)inputViewController {
-  return _viewController;
-}
-
-/// Shows the debug UI.
-- (void)showOmniboxDebugUI {
-  [_omniboxCoordinator toggleOmniboxDebuggerView];
-}
-
-- (void)endEditing {
-  [_omniboxCoordinator endEditing];
-}
-
-- (void)hideComposeboxMenu {
-  if (IsComposeboxPlusButtonBottomSheet()) {
-    [_menuCoordinator dismissMenu];
-  } else {
-    [_viewController dismissContextMenu];
-  }
-}
-
-- (void)focusComposebox {
-  if (_entrypoint == ComposeboxEntrypoint::kCobrowse &&
-      _viewController.view.hidden) {
-    return;
-  }
-  [_omniboxCoordinator focusOmnibox];
-}
-
-- (void)updateTheme:(ComposeboxTheme*)theme {
-  _theme = theme;
-  [_viewController updateTheme:theme];
-}
-
-- (void)setToolMode:(omnibox::ToolMode)toolMode {
-  [_mediator setToolMode:toolMode];
 }
 
 #pragma mark - ComposeboxInputPlateViewControllerDelegate
@@ -751,87 +756,6 @@ omnibox::ToolMode ToolModeForComposeboxMode(ComposeboxMode mode) {
                                                       kRetrySnackbar];
 }
 
-#pragma mark - Private helpers
-
-// Starts a new Voice Search coordinator over the composebox, attributed to
-// `entryPoint`.
-- (void)startVoiceSearchCoordinatorFromEntryPoint:
-    (VoiceSearchEntryPoint)entryPoint {
-  [self stopVoiceSearchCoordinator];
-  _voiceSearchCoordinator = ios::provider::CreateVoiceSearchCoordinator(
-      _viewController, self.browser, self, entryPoint);
-  [_voiceSearchCoordinator start];
-}
-
-// Stops the Voice Search coordinator, if any.
-- (void)stopVoiceSearchCoordinator {
-  [_voiceSearchCoordinator stop];
-  _voiceSearchCoordinator = nil;
-}
-
-/// Updates the active tool mode in the composebox, toggling it off if it's
-/// already active, and records associated metrics.
-- (void)selectTool:(ComposeboxMode)toolMode
-    activationSource:(AiModeActivationSource)activationSource {
-  [_mediator toggleToolMode:ToolModeForComposeboxMode(toolMode)
-           activationSource:activationSource];
-}
-
-/// Dismisses the composebox via a command to the browser coordinator.
-- (void)dismissComposebox {
-  id<BrowserCoordinatorCommands> browserCoordinatorHandler = HandlerForProtocol(
-      self.browser->GetCommandDispatcher(), BrowserCoordinatorCommands);
-  [browserCoordinatorHandler hideComposebox];
-}
-
-/// Displays a snackbar error indicating the maximum number of attachments has
-/// been reached.
-- (void)showMaxAttachmentSnackbarError {
-  [self createSnackbarPresenterIfNeeded];
-  CGFloat offset = _viewController.keyboardHeight;
-  if (_theme.isBottomInputPlate) {
-    offset += _viewController.inputHeight + kSnackbarBottomMargin;
-  }
-  [_snackbarPresenter
-      showSnackbarForAttachmentLimit:[_mediator remainingAttachmentCapacity]
-                        bottomOffset:offset];
-}
-
-/// Displays a snackbar error indicating that attachment failed to be added.
-- (void)showUnableToAddAttachmentSnackbarError {
-  [self createSnackbarPresenterIfNeeded];
-  CGFloat offset = _viewController.keyboardHeight;
-  if (_theme.isBottomInputPlate) {
-    offset += _viewController.inputHeight + kSnackbarBottomMargin;
-  }
-  [_snackbarPresenter showUnableToAddAttachmentSnackbarWithBottomOffset:offset];
-}
-
-- (void)createSnackbarPresenterIfNeeded {
-  if (_snackbarPresenter) {
-    return;
-  }
-  _snackbarPresenter =
-      [[ComposeboxSnackbarPresenter alloc] initWithBrowser:self.browser];
-}
-
-// Creates a new menu coordinator for the given input state.
-- (void)createMenuCoordinatorForInputState:(ComposeboxUIInputState*)state {
-  if (_menuCoordinator) {
-    [_menuCoordinator stop];
-  }
-  _menuCoordinator = [[ComposeboxMenuCoordinator alloc]
-      initWithBaseViewController:_viewController
-                         browser:self.browser
-          preselectedAttachments:_mediator.currentAttachmentSelection
-                      inputState:state
-                 metricsRecorder:_metricsRecorder
-                      entrypoint:_entrypoint];
-  _menuCoordinator.inputPlateDelegate = self;
-  _menuCoordinator.delegate = self;
-  [_menuCoordinator start];
-}
-
 #pragma mark - ComposeboxPickerPresenterDelegate
 
 - (void)composeboxPickerPresenter:(ComposeboxPickerPresenter*)presenter
@@ -1037,6 +961,86 @@ omnibox::ToolMode ToolModeForComposeboxMode(ComposeboxMode mode) {
   if (_entrypoint == ComposeboxEntrypoint::kCobrowse) {
     _viewController.view.hidden = NO;
   }
+}
+
+#pragma mark - Private
+
+// Starts a new Voice Search coordinator over the composebox, attributed to
+// `entryPoint`.
+- (void)startVoiceSearchCoordinatorFromEntryPoint:
+    (VoiceSearchEntryPoint)entryPoint {
+  [self stopVoiceSearchCoordinator];
+  _voiceSearchCoordinator = ios::provider::CreateVoiceSearchCoordinator(
+      _viewController, self.browser, self, entryPoint);
+  [_voiceSearchCoordinator start];
+}
+
+// Stops the Voice Search coordinator, if any.
+- (void)stopVoiceSearchCoordinator {
+  [_voiceSearchCoordinator stop];
+  _voiceSearchCoordinator = nil;
+}
+
+// Updates the active tool mode in the composebox, toggling it off if it is
+// already active, and records associated metrics.
+- (void)selectTool:(ComposeboxMode)toolMode
+    activationSource:(AiModeActivationSource)activationSource {
+  [_mediator toggleToolMode:ToolModeForComposeboxMode(toolMode)
+           activationSource:activationSource];
+}
+
+// Dismisses the composebox via a command to the browser coordinator.
+- (void)dismissComposebox {
+  id<BrowserCoordinatorCommands> browserCoordinatorHandler = HandlerForProtocol(
+      self.browser->GetCommandDispatcher(), BrowserCoordinatorCommands);
+  [browserCoordinatorHandler hideComposebox];
+}
+
+// Displays a snackbar error indicating the maximum number of attachments has
+// been reached.
+- (void)showMaxAttachmentSnackbarError {
+  [self createSnackbarPresenterIfNeeded];
+  CGFloat offset = _viewController.keyboardHeight;
+  if (_theme.isBottomInputPlate) {
+    offset += _viewController.inputHeight + kSnackbarBottomMargin;
+  }
+  [_snackbarPresenter
+      showSnackbarForAttachmentLimit:[_mediator remainingAttachmentCapacity]
+                        bottomOffset:offset];
+}
+
+// Displays a snackbar error indicating that attachment failed to be added.
+- (void)showUnableToAddAttachmentSnackbarError {
+  [self createSnackbarPresenterIfNeeded];
+  CGFloat offset = _viewController.keyboardHeight;
+  if (_theme.isBottomInputPlate) {
+    offset += _viewController.inputHeight + kSnackbarBottomMargin;
+  }
+  [_snackbarPresenter showUnableToAddAttachmentSnackbarWithBottomOffset:offset];
+}
+
+// Lazily creates the snackbar presenter if it has not been initialized yet.
+- (void)createSnackbarPresenterIfNeeded {
+  if (_snackbarPresenter) {
+    return;
+  }
+  _snackbarPresenter =
+      [[ComposeboxSnackbarPresenter alloc] initWithBrowser:self.browser];
+}
+
+// Creates a new menu coordinator for the given input state.
+- (void)createMenuCoordinatorForInputState:(ComposeboxUIInputState*)state {
+  [_menuCoordinator stop];
+  _menuCoordinator = [[ComposeboxMenuCoordinator alloc]
+      initWithBaseViewController:_viewController
+                         browser:self.browser
+          preselectedAttachments:_mediator.currentAttachmentSelection
+                      inputState:state
+                 metricsRecorder:_metricsRecorder
+                      entrypoint:_entrypoint];
+  _menuCoordinator.inputPlateDelegate = self;
+  _menuCoordinator.delegate = self;
+  [_menuCoordinator start];
 }
 
 @end

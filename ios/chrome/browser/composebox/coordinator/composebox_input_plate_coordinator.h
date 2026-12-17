@@ -10,13 +10,12 @@
 #import "ios/chrome/browser/tab_picker/public/tab_picker_logger.h"
 #import "third_party/omnibox_proto/tool_mode.pb.h"
 
+class Browser;
 @protocol ComposeboxDebuggerLogger;
-@class ComposeboxInputPlateViewController;
 @class ComposeboxFocusParams;
-enum class ComposeboxEntrypoint;
+@class ComposeboxInputPlateViewController;
 @class ComposeboxTheme;
 @protocol ComposeboxURLLoader;
-class Browser;
 @protocol OmniboxPopupPresenterDelegate;
 
 // The coordinator for the compose box input plate.

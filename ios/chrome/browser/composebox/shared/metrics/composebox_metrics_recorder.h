@@ -17,21 +17,19 @@
 
 namespace contextual_search {
 class ContextualSearchMetricsRecorder;
-}
-
-enum class ComposeboxEntrypoint;
+}  // namespace contextual_search
 
 // A metrics recorder object for the composebox.
 @interface ComposeboxMetricsRecorder : NSObject
+
+// The C++ metrics recorder to delegate to.
+@property(nonatomic, assign) contextual_search::ContextualSearchMetricsRecorder*
+    contextualSearchMetricsRecorder;
 
 // Initializes the recorder with the associated entrypoint.
 - (instancetype)initWithEntrypoint:(ComposeboxEntrypoint)entrypoint
     NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
-
-// The C++ metrics recorder to delegate to.
-@property(nonatomic, assign) contextual_search::ContextualSearchMetricsRecorder*
-    contextualSearchMetricsRecorder;
 // Records the AI mode activation source.
 - (void)recordAiModeActivationSource:(AiModeActivationSource)source;
 

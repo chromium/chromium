@@ -15,6 +15,8 @@
 #import "ios/chrome/browser/composebox/public/composebox_entrypoint.h"
 #import "ios/chrome/browser/ntp/public/new_tab_page_feature.h"
 
+using contextual_search::ContextualSearchMetricsRecorder;
+
 namespace {
 
 /// Returns a string mapping to the attachmentType.
@@ -191,6 +193,8 @@ std::string GetStringForPickerAttachmentType(
   return self;
 }
 
+#pragma mark - Public
+
 - (void)recordAiModeActivationSource:(AiModeActivationSource)source {
   base::UmaHistogramEnumeration("Omnibox.MobileFusebox.AiModeActivationSource",
                                 source);
@@ -222,10 +226,30 @@ std::string GetStringForPickerAttachmentType(
 - (void)recordAttachmentButtonShown:(FuseboxAttachmentButtonType)buttonType {
   base::UmaHistogramEnumeration("Omnibox.MobileFusebox.AttachmentButtonShown",
                                 buttonType);
-  if (_contextualSearchMetricsRecorder) {
-    _contextualSearchMetricsRecorder->RecordAttachmentButtonShown(
+  ContextualSearchMetricsRecorder* recorder =
+      self.contextualSearchMetricsRecorder;
+  if (recorder) {
+    recorder->RecordAttachmentButtonShown(
         ContextualSearchAttachmentButtonTypeFromFuseboxButtonType(buttonType));
   }
+}
+
+- (void)recordAttachmentButtonUsed:(FuseboxAttachmentButtonType)buttonType {
+  base::UmaHistogramEnumeration("Omnibox.MobileFusebox.AttachmentButtonUsed",
+                                buttonType);
+  _usedAttachmentButtonTypes.insert(static_cast<int>(buttonType));
+  ContextualSearchMetricsRecorder* recorder =
+      self.contextualSearchMetricsRecorder;
+  if (recorder) {
+    recorder->RecordAttachmentButtonUsed(
+        ContextualSearchAttachmentButtonTypeFromFuseboxButtonType(buttonType));
+  }
+}
+
+- (void)recordDragAndDropAttempt:(ComposeboxDragAndDropType)type {
+  std::string histogramName = "Omnibox.MobileFusebox.DragAndDrop";
+  histogramName += GetStringForDragAndDropType(type);
+  base::UmaHistogramEnumeration(histogramName, type);
 }
 
 - (void)recordAttachmentButtonsUsageInSession {
@@ -239,27 +263,25 @@ std::string GetStringForPickerAttachmentType(
   }
 }
 
-- (void)recordAttachmentButtonUsed:(FuseboxAttachmentButtonType)buttonType {
-  base::UmaHistogramEnumeration("Omnibox.MobileFusebox.AttachmentButtonUsed",
-                                buttonType);
-  _usedAttachmentButtonTypes.insert(static_cast<int>(buttonType));
-  if (_contextualSearchMetricsRecorder) {
-    _contextualSearchMetricsRecorder->RecordAttachmentButtonUsed(
-        ContextualSearchAttachmentButtonTypeFromFuseboxButtonType(buttonType));
-  }
-}
-
-- (void)recordDragAndDropAttempt:(ComposeboxDragAndDropType)type {
-  std::string histogram_name = "Omnibox.MobileFusebox.DragAndDrop";
-  histogram_name += GetStringForDragAndDropType(type);
-  base::UmaHistogramEnumeration(histogram_name, type);
-}
-
 - (void)recordAttachmentsMenuShown:(BOOL)shown {
   base::UmaHistogramBoolean("Omnibox.MobileFusebox.AttachmentsPopupToggled",
                             shown);
-  if (_contextualSearchMetricsRecorder) {
-    _contextualSearchMetricsRecorder->RecordAttachmentsMenuToggled(shown);
+  ContextualSearchMetricsRecorder* recorder =
+      self.contextualSearchMetricsRecorder;
+  if (recorder) {
+    recorder->RecordAttachmentsMenuToggled(shown);
+  }
+}
+
+- (void)recordTabPickerTabsAttached:(NSUInteger)count {
+  base::UmaHistogramCounts100("Omnibox.MobileFusebox.TabPickerTabsAttached",
+                              count);
+  ContextualSearchMetricsRecorder* recorder =
+      self.contextualSearchMetricsRecorder;
+  if (recorder) {
+    recorder->RecordFilePickedCount(
+        contextual_search::ContextualSearchAttachmentButtonType::kTabPicker,
+        count);
   }
 }
 
@@ -273,54 +295,6 @@ std::string GetStringForPickerAttachmentType(
     (AutocompleteRequestType)requestType {
   base::UmaHistogramEnumeration(
       "Omnibox.MobileFusebox.AutocompleteRequestTypeAtNavigation", requestType);
-}
-
-- (void)recordTabPickerTabsAttached:(NSUInteger)count {
-  base::UmaHistogramCounts100("Omnibox.MobileFusebox.TabPickerTabsAttached",
-                              count);
-  if (_contextualSearchMetricsRecorder) {
-    _contextualSearchMetricsRecorder->RecordFilePickedCount(
-        contextual_search::ContextualSearchAttachmentButtonType::kTabPicker,
-        count);
-  }
-}
-
-- (void)recordAttachCountAtSubmission:(NSUInteger)count
-                              forType:(ComposeboxMetricsAttachmentType)type {
-  std::string histogram_name =
-      "Omnibox.MobileFusebox.AttachmentCountAtSubmission.";
-  histogram_name += GetStringForInputItemType(type);
-  base::UmaHistogramCounts100(histogram_name, count);
-  if (_contextualSearchMetricsRecorder) {
-    _contextualSearchMetricsRecorder->RecordAttachmentCountAtSubmission(
-        MimeTypeFromMetricsAttachmentType(type), count);
-  }
-}
-
-- (void)recordImagesAttached:(NSUInteger)count {
-  base::UmaHistogramCounts100("Omnibox.MobileFusebox.ImagesAttached", count);
-  if (_contextualSearchMetricsRecorder) {
-    _contextualSearchMetricsRecorder->RecordFilePickedCount(
-        contextual_search::ContextualSearchAttachmentButtonType::kGallery,
-        count);
-  }
-}
-
-- (void)recordFilesAttached:(NSUInteger)count {
-  base::UmaHistogramCounts100("Omnibox.MobileFusebox.FilesAttached", count);
-  if (_contextualSearchMetricsRecorder) {
-    _contextualSearchMetricsRecorder->RecordFilePickedCount(
-        contextual_search::ContextualSearchAttachmentButtonType::kFiles, count);
-  }
-}
-
-- (void)recordDriveFilesAttached:(NSUInteger)count {
-  base::UmaHistogramCounts100("Omnibox.MobileFusebox.NumDriveFilesAttached",
-                              count);
-  if (_contextualSearchMetricsRecorder) {
-    _contextualSearchMetricsRecorder->RecordFilePickedCount(
-        contextual_search::ContextualSearchAttachmentButtonType::kDrive, count);
-  }
 }
 
 - (void)recordComposeboxFocusResultedInNavigation:(BOOL)navigation
@@ -367,15 +341,61 @@ std::string GetStringForPickerAttachmentType(
                                   type);
   }
 
-  std::string entrypoint_suffix = GetStringForEntrypoint(_entrypoint);
-  if (!entrypoint_suffix.empty()) {
+  std::string entrypointSuffix = GetStringForEntrypoint(_entrypoint);
+  if (!entrypointSuffix.empty()) {
     base::UmaHistogramEnumeration(
-        "Omnibox.FocusResultedInNavigation" + entrypoint_suffix, type);
+        "Omnibox.FocusResultedInNavigation" + entrypointSuffix, type);
     if (!suffix.empty()) {
       base::UmaHistogramEnumeration(
-          "Omnibox.FocusResultedInNavigation" + entrypoint_suffix + suffix,
+          "Omnibox.FocusResultedInNavigation" + entrypointSuffix + suffix,
           type);
     }
+  }
+}
+
+- (void)recordAttachCountAtSubmission:(NSUInteger)count
+                              forType:(ComposeboxMetricsAttachmentType)type {
+  std::string histogramName =
+      "Omnibox.MobileFusebox.AttachmentCountAtSubmission.";
+  histogramName += GetStringForInputItemType(type);
+  base::UmaHistogramCounts100(histogramName, count);
+  ContextualSearchMetricsRecorder* recorder =
+      self.contextualSearchMetricsRecorder;
+  if (recorder) {
+    recorder->RecordAttachmentCountAtSubmission(
+        MimeTypeFromMetricsAttachmentType(type), count);
+  }
+}
+
+- (void)recordImagesAttached:(NSUInteger)count {
+  base::UmaHistogramCounts100("Omnibox.MobileFusebox.ImagesAttached", count);
+  ContextualSearchMetricsRecorder* recorder =
+      self.contextualSearchMetricsRecorder;
+  if (recorder) {
+    recorder->RecordFilePickedCount(
+        contextual_search::ContextualSearchAttachmentButtonType::kGallery,
+        count);
+  }
+}
+
+- (void)recordFilesAttached:(NSUInteger)count {
+  base::UmaHistogramCounts100("Omnibox.MobileFusebox.FilesAttached", count);
+  ContextualSearchMetricsRecorder* recorder =
+      self.contextualSearchMetricsRecorder;
+  if (recorder) {
+    recorder->RecordFilePickedCount(
+        contextual_search::ContextualSearchAttachmentButtonType::kFiles, count);
+  }
+}
+
+- (void)recordDriveFilesAttached:(NSUInteger)count {
+  base::UmaHistogramCounts100("Omnibox.MobileFusebox.NumDriveFilesAttached",
+                              count);
+  ContextualSearchMetricsRecorder* recorder =
+      self.contextualSearchMetricsRecorder;
+  if (recorder) {
+    recorder->RecordFilePickedCount(
+        contextual_search::ContextualSearchAttachmentButtonType::kDrive, count);
   }
 }
 
@@ -407,27 +427,34 @@ std::string GetStringForPickerAttachmentType(
 }
 
 - (void)recordToolModeShown:(ComposeboxMode)tool {
-  if (_contextualSearchMetricsRecorder) {
-    _contextualSearchMetricsRecorder->RecordToolModeShown(
-        ToolModeFromComposeboxMode(tool));
+  ContextualSearchMetricsRecorder* recorder =
+      self.contextualSearchMetricsRecorder;
+  if (recorder) {
+    recorder->RecordToolModeShown(ToolModeFromComposeboxMode(tool));
   }
 }
 
 - (void)recordModelModeShown:(omnibox::ModelMode)model {
-  if (_contextualSearchMetricsRecorder) {
-    _contextualSearchMetricsRecorder->RecordModelModeShown(model);
+  ContextualSearchMetricsRecorder* recorder =
+      self.contextualSearchMetricsRecorder;
+  if (recorder) {
+    recorder->RecordModelModeShown(model);
   }
 }
 
 - (void)recordToolSelected:(omnibox::ToolMode)tool {
-  if (_contextualSearchMetricsRecorder) {
-    _contextualSearchMetricsRecorder->RecordToolSelected(tool);
+  ContextualSearchMetricsRecorder* recorder =
+      self.contextualSearchMetricsRecorder;
+  if (recorder) {
+    recorder->RecordToolSelected(tool);
   }
 }
 
 - (void)recordModelSelected:(omnibox::ModelMode)model {
-  if (_contextualSearchMetricsRecorder) {
-    _contextualSearchMetricsRecorder->RecordModelSelected(model);
+  ContextualSearchMetricsRecorder* recorder =
+      self.contextualSearchMetricsRecorder;
+  if (recorder) {
+    recorder->RecordModelSelected(model);
   }
 }
 
@@ -437,31 +464,31 @@ std::string GetStringForPickerAttachmentType(
   base::UmaHistogramEnumeration("Omnibox.MobileFusebox.PickerOutcome", outcome);
 
   // Record sliced by attachment type.
-  std::string attachment_str = GetStringForPickerAttachmentType(attachmentType);
-  if (!attachment_str.empty()) {
+  std::string attachmentStr = GetStringForPickerAttachmentType(attachmentType);
+  if (!attachmentStr.empty()) {
     base::UmaHistogramEnumeration(
-        "Omnibox.MobileFusebox.PickerOutcome." + attachment_str, outcome);
+        "Omnibox.MobileFusebox.PickerOutcome." + attachmentStr, outcome);
   }
 }
 
-#pragma mark - private
+#pragma mark - Private
 
 - (void)recordAttachmentButtonUsedInSession:
             (FuseboxAttachmentButtonType)buttonType
                                        used:(BOOL)used {
-  std::string attachment_str = GetStringForAttachmentType(buttonType);
-  if (attachment_str.empty()) {
+  std::string attachmentStr = GetStringForAttachmentType(buttonType);
+  if (attachmentStr.empty()) {
     return;
   }
 
-  std::string base_histogram =
-      "Omnibox.MobileFusebox.AttachmentButtonUsedInSession." + attachment_str;
-  base::UmaHistogramBoolean(base_histogram, used);
+  std::string baseHistogram =
+      "Omnibox.MobileFusebox.AttachmentButtonUsedInSession." + attachmentStr;
+  base::UmaHistogramBoolean(baseHistogram, used);
 
-  std::string entrypoint_str = GetStringForEntrypoint(_entrypoint);
-  if (!entrypoint_str.empty()) {
-    std::string sliced_histogram = base_histogram + entrypoint_str;
-    base::UmaHistogramBoolean(sliced_histogram, used);
+  std::string entrypointStr = GetStringForEntrypoint(_entrypoint);
+  if (!entrypointStr.empty()) {
+    std::string slicedHistogram = baseHistogram + entrypointStr;
+    base::UmaHistogramBoolean(slicedHistogram, used);
   }
 }
 
