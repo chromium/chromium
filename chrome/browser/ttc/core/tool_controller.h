@@ -219,6 +219,9 @@ class ToolController {
   uint64_t delegate_task_seq_ = 0;
   ToolResponseCallback delegate_task_callback_;
   base::OneShotTimer delegate_task_timeout_;
+  // Maps 1-based model-facing `agent_id` handles (`index + 1`) to extension
+  // IDs for this session. Handles never shift if extensions load or unload.
+  std::vector<std::string> delegate_task_agent_ids_;
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
   base::WeakPtrFactory<ToolController> weak_factory_{this};
