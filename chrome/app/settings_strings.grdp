@@ -4278,6 +4278,12 @@
   <message name="IDS_SETTINGS_AGENTS_AUTO_APPROVE_PERMISSIONS_SUBLABEL" translateable="false" desc="Sublabel for the toggle that auto-approves agent permission requests.">
     Allow agents to perform tasks without asking for permission each time
   </message>
+  <message name="IDS_SETTINGS_AGENTS_INSTALLED_AGENTS_HEADER" translateable="false" desc="Header for the list of installed agents on the Agents settings page.">
+    Installed agents
+  </message>
+  <message name="IDS_SETTINGS_AGENTS_NO_AGENTS_INSTALLED" translateable="false" desc="Empty state message shown when no agents are installed.">
+    No agents installed
+  </message>
 
   <!-- AI Suggestions Settings Page -->
   <if expr="not is_android">

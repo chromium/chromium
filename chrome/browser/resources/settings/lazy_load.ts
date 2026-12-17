@@ -161,6 +161,8 @@ export {SettingsLiveTranslateElement} from './a11y_page/live_translate.js';
 export {PageContentPageElement} from './a11y_page/page_content_page.js';
 // </if>
 
+export {browserProxyFactory as agentsBrowserProxyFactory} from './agents.mojom-webui.js';
+export type {AgentInfo, AgentsHandlerInterface, AgentsPageRemote} from './agents.mojom-webui.js';
 export {SettingsAgentsPageElement} from './ai_page/agents_page.js';
 export {SettingsAiModeSearchPageElement} from './ai_page/ai_mode_search_page.js';
 export {isFeatureDisabledByPolicy, SettingsAiPolicyIndicatorElement} from './ai_page/ai_policy_indicator.js';

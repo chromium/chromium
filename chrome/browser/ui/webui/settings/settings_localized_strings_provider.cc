@@ -452,6 +452,9 @@ void AddAiStrings(content::WebUIDataSource* html_source) {
        IDS_SETTINGS_AGENTS_AUTO_APPROVE_PERMISSIONS_LABEL},
       {"agentsAutoApprovePermissionsSublabel",
        IDS_SETTINGS_AGENTS_AUTO_APPROVE_PERMISSIONS_SUBLABEL},
+      {"agentsInstalledAgentsHeader",
+       IDS_SETTINGS_AGENTS_INSTALLED_AGENTS_HEADER},
+      {"agentsNoAgentsInstalled", IDS_SETTINGS_AGENTS_NO_AGENTS_INSTALLED},
 
       // Skills settings.
       {"skillsGalleryHeader", IDS_SETTINGS_SKILLS_GALLERY_HEADER},
