@@ -76,15 +76,6 @@ void InitialWebUIWindowMetricsManager::RecordUnpaintedTermination(
   }
   unpainted_termination_recorded_ = true;
 
-  if (browser_window_first_paint_time_.has_value()) {
-    RecordPaintedAtBrowserFirstPaint(/*painted=*/false);
-    RecordPaintedWithin10Seconds(/*painted=*/false);
-    if (reason == UnpaintedTerminationReason::kWindowClosed) {
-      waap_service_->OnReloadButtonBrowserWindowClosedBeforePaint(
-          base::TimeTicks::Now() - *browser_window_first_paint_time_);
-    }
-  }
-
   using waap::InitialWebUISurfaceSyncResult;
   const bool closed = (reason == UnpaintedTerminationReason::kWindowClosed);
   RecordSurfaceSyncResult(
@@ -97,24 +88,6 @@ void InitialWebUIWindowMetricsManager::RecordUnpaintedTermination(
                           kClosedBeforeBrowserPresentation
                     : InitialWebUISurfaceSyncResult::
                           kRenderProcessGoneBeforeBrowserPresentation));
-}
-
-void InitialWebUIWindowMetricsManager::RecordPaintedAtBrowserFirstPaint(
-    bool painted) {
-  if (!painted_at_browser_first_paint_recorded_) {
-    painted_at_browser_first_paint_recorded_ = true;
-    waap_service_->OnReloadButtonPaintedAtBrowserFirstPaint(painted);
-  }
-}
-
-void InitialWebUIWindowMetricsManager::RecordPaintedWithin10Seconds(
-    bool painted) {
-  if (!painted_within_10s_recorded_) {
-    painted_within_10s_recorded_ = true;
-    unpainted_10s_timer_.Stop();
-    waap_service_->OnReloadButtonPaintedWithin10SecondsAfterBrowserPaint(
-        painted);
-  }
 }
 
 void InitialWebUIWindowMetricsManager::RecordSurfaceSyncResult(
@@ -138,15 +111,6 @@ void InitialWebUIWindowMetricsManager::
 void InitialWebUIWindowMetricsManager::OnReloadButtonRenderProcessGone() {
   CHECK(waap_service_);
   RecordUnpaintedTermination(UnpaintedTerminationReason::kRenderProcessGone);
-}
-
-void InitialWebUIWindowMetricsManager::OnUnpainted10sTimeout() {
-  if (should_skip_latency_metrics_) {
-    return;
-  }
-  CHECK(waap_service_);
-  RecordPaintedAtBrowserFirstPaint(/*painted=*/false);
-  RecordPaintedWithin10Seconds(/*painted=*/false);
 }
 
 InitialWebUIWindowMetricsManager* InitialWebUIWindowMetricsManager::From(
@@ -210,23 +174,10 @@ void InitialWebUIWindowMetricsManager::OnBrowserWindowFirstPresentation(
 
   if (!browser_window_first_paint_time_.has_value()) {
     browser_window_first_paint_time_ = timestamp;
-    const bool reload_button_painted =
-        reload_button_first_paint_time_.has_value();
-    if (reload_button_painted) {
-      if (!unpainted_termination_recorded_) {
-        RecordPaintedAtBrowserFirstPaint(/*painted=*/true);
-        RecordPaintedWithin10Seconds(/*painted=*/true);
-        RecordSurfaceSyncResult(
-            waap::InitialWebUISurfaceSyncResult::kPaintedByBrowserPresentation);
-      }
-    } else if (!unpainted_termination_recorded_) {
-      unpainted_10s_timer_.Start(
-          FROM_HERE, base::Seconds(10),
-          base::BindOnce(
-              &InitialWebUIWindowMetricsManager::OnUnpainted10sTimeout,
-              weak_ptr_factory_.GetWeakPtr()));
-    } else {
-      RecordPaintedAtBrowserFirstPaint(/*painted=*/false);
+    if (reload_button_first_paint_time_.has_value() &&
+        !unpainted_termination_recorded_) {
+      RecordSurfaceSyncResult(
+          waap::InitialWebUISurfaceSyncResult::kPaintedByBrowserPresentation);
     }
     RecordPaintDeltaIfAvailable();
   }
@@ -261,25 +212,16 @@ void InitialWebUIWindowMetricsManager::OnReloadButtonFirstPaint(
     reload_button_first_paint_time_ = timestamp;
     is_startup_reload_button_first_paint_ = is_startup;
     if (browser_window_first_paint_time_.has_value() &&
-        !unpainted_termination_recorded_) {
-      const bool painted_at_first_paint =
-          timestamp <= *browser_window_first_paint_time_;
-      RecordPaintedAtBrowserFirstPaint(painted_at_first_paint);
-
-      const bool painted_within_10s =
-          (timestamp - *browser_window_first_paint_time_) <= base::Seconds(10);
-      RecordPaintedWithin10Seconds(painted_within_10s);
-      if (!surface_sync_result_recorded_) {
-        const base::TimeDelta delta =
-            timestamp - *browser_window_first_paint_time_;
-        if (delta <= base::TimeDelta()) {
-          RecordSurfaceSyncResult(waap::InitialWebUISurfaceSyncResult::
-                                      kPaintedByBrowserPresentation);
-        } else {
-          RecordSurfaceSyncTimeToPaintAfterBrowserPresentation(delta);
-          RecordSurfaceSyncResult(waap::InitialWebUISurfaceSyncResult::
-                                      kPaintedAfterBrowserPresentation);
-        }
+        !unpainted_termination_recorded_ && !surface_sync_result_recorded_) {
+      const base::TimeDelta delta =
+          timestamp - *browser_window_first_paint_time_;
+      if (delta <= base::TimeDelta()) {
+        RecordSurfaceSyncResult(
+            waap::InitialWebUISurfaceSyncResult::kPaintedByBrowserPresentation);
+      } else {
+        RecordSurfaceSyncTimeToPaintAfterBrowserPresentation(delta);
+        RecordSurfaceSyncResult(waap::InitialWebUISurfaceSyncResult::
+                                    kPaintedAfterBrowserPresentation);
       }
     }
     RecordPaintDeltaIfAvailable();
@@ -328,10 +270,6 @@ void InitialWebUIWindowMetricsManager::RecordPaintDeltaIfAvailable() {
 
   base::TimeDelta delta =
       *reload_button_first_paint_time_ - *browser_window_first_paint_time_;
-
-  if (!unpainted_termination_recorded_) {
-    waap_service_->OnBrowserPaintToReloadButtonPaint(delta);
-  }
 
   // We only care about positive deltas.
   if (delta.is_negative()) {

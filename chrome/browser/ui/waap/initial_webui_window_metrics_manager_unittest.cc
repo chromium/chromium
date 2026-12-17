@@ -7,7 +7,6 @@
 #include <optional>
 #include <utility>
 
-#include "base/strings/strcat.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
@@ -32,14 +31,6 @@ constexpr char kSurfaceSyncResultHistogram[] =
     "InitialWebUI.ReloadButton.SurfaceSync.Result";
 constexpr char kSurfaceSyncTimeToPaintAfterBrowserPresentationHistogram[] =
     "InitialWebUI.ReloadButton.SurfaceSync.TimeToPaintAfterBrowserPresentation";
-constexpr char kPaintedAtBrowserFirstPaintHistogram[] =
-    "InitialWebUI.ReloadButton.PaintedAtBrowserFirstPaint";
-constexpr char kPaintedWithin10SecondsHistogram[] =
-    "InitialWebUI.ReloadButton.PaintedWithin10SecondsAfterBrowserPaint";
-constexpr char kBrowserPaintToReloadButtonPaintHistogram[] =
-    "InitialWebUI.ReloadButton.BrowserPaintToReloadButtonPaint";
-constexpr char kBrowserWindowClosedBeforePaintHistogram[] =
-    "InitialWebUI.ReloadButton.BrowserWindowClosedBeforePaint";
 
 }  // namespace
 
@@ -414,34 +405,22 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
       base::Milliseconds(20), 1);
 }
 
-// Test suite parameterized on `blink::features::kInitialWebUISurfaceSync` to
-// verify surface synchronization metrics across enabled and disabled
-// configurations.
+// Test suite with `blink::features::kInitialWebUISurfaceSync` enabled to verify
+// surface synchronization metrics.
 class InitialWebUIWindowMetricsManagerSurfaceSyncTest
-    : public InitialWebUIWindowMetricsManagerTest,
-      public testing::WithParamInterface<bool> {
+    : public InitialWebUIWindowMetricsManagerTest {
  public:
   void SetUp() override {
     InitialWebUIWindowMetricsManagerTest::SetUp();
-    scoped_feature_list_.InitWithFeatureState(
-        blink::features::kInitialWebUISurfaceSync, IsSurfaceSyncEnabled());
-  }
-
-  bool IsSurfaceSyncEnabled() const { return GetParam(); }
-  std::string Suffix() const {
-    return IsSurfaceSyncEnabled() ? ".SurfaceSyncEnabled"
-                                  : ".SurfaceSyncDisabled";
+    scoped_feature_list_.InitAndEnableFeature(
+        blink::features::kInitialWebUISurfaceSync);
   }
 
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-INSTANTIATE_TEST_SUITE_P(All,
-                         InitialWebUIWindowMetricsManagerSurfaceSyncTest,
-                         testing::Bool());
-
-TEST_P(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
+TEST_F(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
        RecordsReloadButtonSyncStatusWhenReloadButtonPaintsFirst) {
   InitialWebUIWindowMetricsManager::ResetForTesting();
   const base::TimeTicks start_time = base::TimeTicks::Now();
@@ -453,24 +432,12 @@ TEST_P(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
                                    /*is_startup=*/true);
   manager.OnBrowserWindowFirstPresentation(start_time + base::Milliseconds(20));
 
-  tester.ExpectUniqueSample(
-      base::StrCat({kPaintedAtBrowserFirstPaintHistogram, Suffix()}), true, 1);
-  tester.ExpectUniqueSample(
-      base::StrCat({kPaintedWithin10SecondsHistogram, Suffix()}), true, 1);
-  tester.ExpectUniqueTimeSample(
-      base::StrCat({kBrowserPaintToReloadButtonPaintHistogram, Suffix()}),
-      base::TimeDelta(), 1);
-
-  if (IsSurfaceSyncEnabled()) {
-    VerifySurfaceSyncMetrics(
-        tester,
-        waap::InitialWebUISurfaceSyncResult::kPaintedByBrowserPresentation);
-  } else {
-    ExpectNoSurfaceSyncMetrics(tester);
-  }
+  VerifySurfaceSyncMetrics(
+      tester,
+      waap::InitialWebUISurfaceSyncResult::kPaintedByBrowserPresentation);
 }
 
-TEST_P(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
+TEST_F(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
        RecordsReloadButtonSyncStatusWhenBrowserPaintsFirst) {
   InitialWebUIWindowMetricsManager::ResetForTesting();
   const base::TimeTicks start_time = base::TimeTicks::Now();
@@ -480,53 +447,17 @@ TEST_P(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
   // Browser window presents before reload button paints.
   manager.OnBrowserWindowFirstPresentation(start_time + base::Milliseconds(20));
 
-  // Metric is deferred until paint resolves or timeout fires.
-  tester.ExpectTotalCount(
-      base::StrCat({kPaintedAtBrowserFirstPaintHistogram, Suffix()}), 0);
-
   // Reload button paints 50ms later.
   manager.OnReloadButtonFirstPaint(start_time + base::Milliseconds(70),
                                    /*is_startup=*/true);
 
-  tester.ExpectUniqueSample(
-      base::StrCat({kPaintedAtBrowserFirstPaintHistogram, Suffix()}), false, 1);
-  tester.ExpectUniqueSample(
-      base::StrCat({kPaintedWithin10SecondsHistogram, Suffix()}), true, 1);
-  tester.ExpectUniqueTimeSample(
-      base::StrCat({kBrowserPaintToReloadButtonPaintHistogram, Suffix()}),
-      base::Milliseconds(50), 1);
-
-  if (IsSurfaceSyncEnabled()) {
-    VerifySurfaceSyncMetrics(
-        tester,
-        waap::InitialWebUISurfaceSyncResult::kPaintedAfterBrowserPresentation,
-        base::Milliseconds(50));
-  } else {
-    ExpectNoSurfaceSyncMetrics(tester);
-  }
+  VerifySurfaceSyncMetrics(
+      tester,
+      waap::InitialWebUISurfaceSyncResult::kPaintedAfterBrowserPresentation,
+      base::Milliseconds(50));
 }
 
-TEST_P(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
-       RecordsPaintedWithin10SecondsFalseWhenTimeoutFires) {
-  InitialWebUIWindowMetricsManager::ResetForTesting();
-  const base::TimeTicks start_time = base::TimeTicks::Now();
-  InitialWebUIWindowMetricsManager manager(&browser_window_);
-  base::HistogramTester tester;
-
-  manager.OnBrowserWindowFirstPresentation(start_time + base::Milliseconds(20));
-
-  // Advance time past 10 seconds.
-  task_environment_.FastForwardBy(base::Seconds(10));
-
-  tester.ExpectUniqueSample(
-      base::StrCat({kPaintedAtBrowserFirstPaintHistogram, Suffix()}), false, 1);
-  tester.ExpectUniqueSample(
-      base::StrCat({kPaintedWithin10SecondsHistogram, Suffix()}), false, 1);
-
-  ExpectNoSurfaceSyncMetrics(tester);
-}
-
-TEST_P(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
+TEST_F(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
        RecordsClosedBeforePaintWhenWindowCloses) {
   InitialWebUIWindowMetricsManager::ResetForTesting();
   const base::TimeTicks start_time = base::TimeTicks::Now();
@@ -536,33 +467,17 @@ TEST_P(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
     InitialWebUIWindowMetricsManager manager(&browser_window_);
     manager.OnBrowserWindowFirstPresentation(start_time +
                                              base::Milliseconds(20));
-    task_environment_.FastForwardBy(base::Milliseconds(50));
     // Window closes before reload button paints.
   }
 
-  tester.ExpectUniqueSample(
-      base::StrCat({kPaintedAtBrowserFirstPaintHistogram, Suffix()}), false, 1);
-  tester.ExpectUniqueSample(
-      base::StrCat({kPaintedWithin10SecondsHistogram, Suffix()}), false, 1);
-  tester.ExpectUniqueTimeSample(
-      base::StrCat({kBrowserWindowClosedBeforePaintHistogram, Suffix()}),
-      base::Milliseconds(30), 1);
-  tester.ExpectTotalCount(
-      base::StrCat({kBrowserPaintToReloadButtonPaintHistogram, Suffix()}), 0);
-
-  if (IsSurfaceSyncEnabled()) {
-    VerifySurfaceSyncMetrics(
-        tester,
-        waap::InitialWebUISurfaceSyncResult::kClosedAfterBrowserPresentation);
-  } else {
-    ExpectNoSurfaceSyncMetrics(tester);
-  }
+  VerifySurfaceSyncMetrics(
+      tester,
+      waap::InitialWebUISurfaceSyncResult::kClosedAfterBrowserPresentation);
 }
 
 // Verifies that when the reload button renderer process terminates after
 // browser window presentation but before reload button paint, surface sync
-// records `kRenderProcessGoneAfterBrowserPresentation` and the 10-second
-// readiness metric records false.
+// records `kRenderProcessGoneAfterBrowserPresentation`.
 TEST_F(InitialWebUIWindowMetricsManagerTest,
        RecordsRenderProcessGoneWhenRendererCrashes) {
   base::test::ScopedFeatureList feature_list(
@@ -575,9 +490,6 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
   manager.OnBrowserWindowFirstPresentation(start_time + base::Milliseconds(20));
   manager.OnReloadButtonRenderProcessGone();
 
-  tester.ExpectUniqueSample(
-      base::StrCat({kPaintedWithin10SecondsHistogram, ".SurfaceSyncEnabled"}),
-      false, 1);
   tester.ExpectUniqueSample(kSurfaceSyncResultHistogram,
                             waap::InitialWebUISurfaceSyncResult::
                                 kRenderProcessGoneAfterBrowserPresentation,
@@ -585,8 +497,7 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
 }
 
 // Verifies that closing a browser window before its first presentation
-// records `kClosedBeforeBrowserPresentation` and suppresses the 10-second
-// readiness metric.
+// records `kClosedBeforeBrowserPresentation`.
 TEST_F(InitialWebUIWindowMetricsManagerTest,
        RecordsClosedBeforeBrowserPresentation) {
   base::test::ScopedFeatureList feature_list(
@@ -602,17 +513,11 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
   tester.ExpectUniqueSample(
       kSurfaceSyncResultHistogram,
       waap::InitialWebUISurfaceSyncResult::kClosedBeforeBrowserPresentation, 1);
-  tester.ExpectTotalCount(
-      base::StrCat({kPaintedWithin10SecondsHistogram, ".SurfaceSyncEnabled"}),
-      0);
-  tester.ExpectTotalCount(base::StrCat({kPaintedAtBrowserFirstPaintHistogram,
-                                        ".SurfaceSyncEnabled"}),
-                          0);
 }
 
 // Verifies that a renderer crash before browser window presentation records
-// `kRenderProcessGoneBeforeBrowserPresentation` and suppresses the 10-second
-// readiness metric even if the window subsequently presents.
+// `kRenderProcessGoneBeforeBrowserPresentation` even if the window subsequently
+// presents.
 TEST_F(InitialWebUIWindowMetricsManagerTest,
        RecordsRenderProcessGoneBeforeBrowserPresentation) {
   base::test::ScopedFeatureList feature_list(
@@ -622,16 +527,8 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
 
   InitialWebUIWindowMetricsManager manager(&browser_window_);
   manager.OnReloadButtonRenderProcessGone();
-
-  // Subsequent presentation of the window must not start the 10s timer or emit
-  // false readiness metrics.
   manager.OnBrowserWindowFirstPresentation(base::TimeTicks::Now());
-  EXPECT_FALSE(manager.GetUnpainted10sTimerForTesting()->IsRunning());
-  task_environment_.FastForwardBy(base::Seconds(10));
 
-  tester.ExpectUniqueSample(base::StrCat({kPaintedAtBrowserFirstPaintHistogram,
-                                          ".SurfaceSyncEnabled"}),
-                            false, 1);
   tester.ExpectUniqueSample(kSurfaceSyncResultHistogram,
                             waap::InitialWebUISurfaceSyncResult::
                                 kRenderProcessGoneBeforeBrowserPresentation,
@@ -648,26 +545,20 @@ TEST_F(InitialWebUIWindowMetricsManagerTest, IgnoresNullPresentationTimestamp) {
                                 start_time);
   manager.SkipStartupForTesting();
 
-  // Null timestamp presentation is ignored and does not start the 10s timer.
+  // Null timestamp presentation is ignored.
   manager.OnBrowserWindowFirstPresentation(base::TimeTicks());
-  EXPECT_FALSE(manager.GetUnpainted10sTimerForTesting()->IsRunning());
-  tester.ExpectTotalCount(base::StrCat({kPaintedAtBrowserFirstPaintHistogram,
-                                        ".SurfaceSyncDisabled"}),
-                          0);
+  tester.ExpectTotalCount(
+      "InitialWebUI.NewWindow.AllSources.WithoutExistingWindow.BrowserWindow."
+      "FirstPaint.FromConstructor3",
+      0);
 
-  // Subsequent valid presentation starts the timer; metric is deferred while
-  // timer runs.
+  // Subsequent valid presentation is recorded.
   const base::TimeTicks presentation_time = start_time + base::Milliseconds(30);
   manager.OnBrowserWindowFirstPresentation(presentation_time);
-  EXPECT_TRUE(manager.GetUnpainted10sTimerForTesting()->IsRunning());
-  tester.ExpectTotalCount(base::StrCat({kPaintedAtBrowserFirstPaintHistogram,
-                                        ".SurfaceSyncDisabled"}),
-                          0);
-
-  task_environment_.FastForwardBy(base::Seconds(10));
-  tester.ExpectUniqueSample(base::StrCat({kPaintedAtBrowserFirstPaintHistogram,
-                                          ".SurfaceSyncDisabled"}),
-                            false, 1);
+  tester.ExpectUniqueTimeSample(
+      "InitialWebUI.NewWindow.AllSources.WithoutExistingWindow.BrowserWindow."
+      "FirstPaint.FromConstructor3",
+      base::Milliseconds(30), 1);
 }
 
 TEST_F(InitialWebUIWindowMetricsManagerTest,
@@ -681,17 +572,14 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
 
   // Null timestamp paint is ignored.
   manager.OnReloadButtonFirstPaint(base::TimeTicks(), /*is_startup=*/false);
+  tester.ExpectTotalCount(
+      "InitialWebUI.Startup.BrowserWindowToReloadButton.FirstPaintGap", 0);
 
   // Subsequent valid paint records the expected unique metric values.
   manager.OnReloadButtonFirstPaint(start_time + base::Milliseconds(50),
                                    /*is_startup=*/true);
-
-  tester.ExpectUniqueSample(
-      base::StrCat({kPaintedWithin10SecondsHistogram, ".SurfaceSyncDisabled"}),
-      true, 1);
   tester.ExpectUniqueTimeSample(
-      base::StrCat(
-          {kBrowserPaintToReloadButtonPaintHistogram, ".SurfaceSyncDisabled"}),
+      "InitialWebUI.Startup.BrowserWindowToReloadButton.FirstPaintGap",
       base::Milliseconds(30), 1);
 }
 
@@ -720,17 +608,7 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
                                      /*is_startup=*/false);
   }
 
-  tester.ExpectTotalCount(base::StrCat({kPaintedAtBrowserFirstPaintHistogram,
-                                        ".SurfaceSyncEnabled"}),
-                          0);
-  tester.ExpectTotalCount(
-      base::StrCat({kPaintedWithin10SecondsHistogram, ".SurfaceSyncEnabled"}),
-      0);
   ExpectNoSurfaceSyncMetrics(tester);
-  tester.ExpectTotalCount(
-      base::StrCat(
-          {kBrowserPaintToReloadButtonPaintHistogram, ".SurfaceSyncEnabled"}),
-      0);
 }
 
 // Verifies that latency metrics are skipped from construction for a window
@@ -852,10 +730,9 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
                            0);
 }
 
-// Verifies that newly created non-startup browser windows record visual
-// readiness, paint gap, and surface sync metrics identically to startup
-// windows when startup metrics are skipped.
-TEST_P(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
+// Verifies that newly created non-startup browser windows record surface sync
+// metrics identically to startup windows when startup metrics are skipped.
+TEST_F(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
        RecordsReloadButtonSyncMetricsForNewWindow) {
   InitialWebUIWindowMetricsManager::ResetForTesting();
   const base::TimeTicks start_time = base::TimeTicks::Now();
@@ -871,52 +748,13 @@ TEST_P(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
   manager.OnReloadButtonFirstPaint(start_time + base::Milliseconds(70),
                                    /*is_startup=*/false);
 
-  tester.ExpectUniqueSample(
-      base::StrCat({kPaintedAtBrowserFirstPaintHistogram, Suffix()}), false, 1);
-  tester.ExpectUniqueSample(
-      base::StrCat({kPaintedWithin10SecondsHistogram, Suffix()}), true, 1);
-  tester.ExpectUniqueTimeSample(
-      base::StrCat({kBrowserPaintToReloadButtonPaintHistogram, Suffix()}),
-      base::Milliseconds(50), 1);
-
-  if (IsSurfaceSyncEnabled()) {
-    VerifySurfaceSyncMetrics(
-        tester,
-        waap::InitialWebUISurfaceSyncResult::kPaintedAfterBrowserPresentation,
-        base::Milliseconds(50));
-  } else {
-    ExpectNoSurfaceSyncMetrics(tester);
-  }
+  VerifySurfaceSyncMetrics(
+      tester,
+      waap::InitialWebUISurfaceSyncResult::kPaintedAfterBrowserPresentation,
+      base::Milliseconds(50));
 }
 
-TEST_P(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
-       RecordsPaintedWithin10SecondsFalseWhenPaintExceeds10sBeforeTimerFires) {
-  InitialWebUIWindowMetricsManager::ResetForTesting();
-  const base::TimeTicks start_time = base::TimeTicks::Now();
-  InitialWebUIWindowMetricsManager manager(&browser_window_);
-  base::HistogramTester tester;
-
-  const base::TimeTicks browser_window_time =
-      start_time + base::Milliseconds(20);
-  manager.OnBrowserWindowFirstPresentation(browser_window_time);
-
-  // Simulate timer callback delay: paint occurs at 11s, but timer has not yet
-  // executed because time has not been advanced in mock time.
-  const base::TimeTicks late_paint_time =
-      browser_window_time + base::Seconds(11);
-  manager.OnReloadButtonFirstPaint(late_paint_time, /*is_startup=*/true);
-
-  tester.ExpectUniqueSample(
-      base::StrCat({kPaintedWithin10SecondsHistogram, Suffix()}), false, 1);
-
-  // Advance time past 10s to verify the timer was stopped and does not emit a
-  // second sample.
-  task_environment_.FastForwardBy(base::Seconds(10));
-  tester.ExpectUniqueSample(
-      base::StrCat({kPaintedWithin10SecondsHistogram, Suffix()}), false, 1);
-}
-
-TEST_P(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
+TEST_F(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
        SkipsSurfaceSyncTimeToPaintWhenRenderProcessGoneFirst) {
   InitialWebUIWindowMetricsManager::ResetForTesting();
   const base::TimeTicks start_time = base::TimeTicks::Now();
@@ -934,16 +772,12 @@ TEST_P(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
   manager.OnReloadButtonFirstPaint(
       browser_window_time + base::Milliseconds(200), /*is_startup=*/true);
 
-  if (IsSurfaceSyncEnabled()) {
-    VerifySurfaceSyncMetrics(tester,
-                             waap::InitialWebUISurfaceSyncResult::
-                                 kRenderProcessGoneAfterBrowserPresentation);
-  } else {
-    ExpectNoSurfaceSyncMetrics(tester);
-  }
+  VerifySurfaceSyncMetrics(tester,
+                           waap::InitialWebUISurfaceSyncResult::
+                               kRenderProcessGoneAfterBrowserPresentation);
 }
 
-TEST_P(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
+TEST_F(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
        RecordsPaintedByBrowserPresentationWhenPaintIsNotLater) {
   InitialWebUIWindowMetricsManager::ResetForTesting();
   const base::TimeTicks start_time = base::TimeTicks::Now();
@@ -953,37 +787,20 @@ TEST_P(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
   // Browser window presents at t=50ms.
   manager.OnBrowserWindowFirstPresentation(start_time + base::Milliseconds(50));
 
-  // Visual readiness metric is deferred until reload button paint resolves.
-  tester.ExpectTotalCount(
-      base::StrCat({kPaintedAtBrowserFirstPaintHistogram, Suffix()}), 0);
-
   // Reload button paint IPC arrives at t=60ms, but with monotonic timestamp of
   // t=40ms (Blink painted prior to presentation feedback delivery).
   manager.OnReloadButtonFirstPaint(start_time + base::Milliseconds(40),
                                    /*is_startup=*/true);
 
-  tester.ExpectUniqueSample(
-      base::StrCat({kPaintedAtBrowserFirstPaintHistogram, Suffix()}), true, 1);
-  tester.ExpectUniqueSample(
-      base::StrCat({kPaintedWithin10SecondsHistogram, Suffix()}), true, 1);
-  tester.ExpectUniqueTimeSample(
-      base::StrCat({kBrowserPaintToReloadButtonPaintHistogram, Suffix()}),
-      base::TimeDelta(), 1);
-
-  if (IsSurfaceSyncEnabled()) {
-    VerifySurfaceSyncMetrics(
-        tester,
-        waap::InitialWebUISurfaceSyncResult::kPaintedByBrowserPresentation);
-  } else {
-    ExpectNoSurfaceSyncMetrics(tester);
-  }
+  VerifySurfaceSyncMetrics(
+      tester,
+      waap::InitialWebUISurfaceSyncResult::kPaintedByBrowserPresentation);
 }
 
 // Verifies that when `blink::features::kInitialWebUISurfaceSync` is disabled,
 // neither `InitialWebUI.ReloadButton.SurfaceSync.Result` nor
 // `InitialWebUI.ReloadButton.SurfaceSync.TimeToPaintAfterBrowserPresentation`
-// is emitted, while baseline
-// `BrowserPaintToReloadButtonPaint.SurfaceSyncDisabled` is recorded.
+// is emitted.
 TEST_F(InitialWebUIWindowMetricsManagerTest,
        DoesNotRecordSurfaceSyncMetricsWhenFeatureDisabled) {
   base::test::ScopedFeatureList feature_list;
@@ -999,115 +816,6 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
                                    /*is_startup=*/true);
 
   ExpectNoSurfaceSyncMetrics(tester);
-  tester.ExpectUniqueTimeSample(
-      base::StrCat(
-          {kBrowserPaintToReloadButtonPaintHistogram, ".SurfaceSyncDisabled"}),
-      base::Milliseconds(50), 1);
-}
-
-// Verifies that when the reload button paints before the browser window is
-// closed, `BrowserWindowClosedBeforePaint` is not emitted.
-TEST_P(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
-       DoesNotRecordBrowserWindowClosedBeforePaintWhenReloadButtonPaints) {
-  InitialWebUIWindowMetricsManager::ResetForTesting();
-  const base::TimeTicks start_time = base::TimeTicks::Now();
-  base::HistogramTester tester;
-
-  {
-    InitialWebUIWindowMetricsManager manager(&browser_window_);
-    manager.OnBrowserWindowFirstPresentation(start_time +
-                                             base::Milliseconds(20));
-    manager.OnReloadButtonFirstPaint(start_time + base::Milliseconds(50),
-                                     /*is_startup=*/true);
-    // Window closes after reload button painted.
-  }
-
-  tester.ExpectUniqueSample(
-      base::StrCat({kPaintedAtBrowserFirstPaintHistogram, Suffix()}), false, 1);
-  tester.ExpectUniqueSample(
-      base::StrCat({kPaintedWithin10SecondsHistogram, Suffix()}), true, 1);
-  tester.ExpectUniqueTimeSample(
-      base::StrCat({kBrowserPaintToReloadButtonPaintHistogram, Suffix()}),
-      base::Milliseconds(30), 1);
-  tester.ExpectTotalCount(
-      base::StrCat({kBrowserWindowClosedBeforePaintHistogram, Suffix()}), 0);
-
-  if (IsSurfaceSyncEnabled()) {
-    VerifySurfaceSyncMetrics(
-        tester,
-        waap::InitialWebUISurfaceSyncResult::kPaintedAfterBrowserPresentation,
-        base::Milliseconds(30));
-  } else {
-    ExpectNoSurfaceSyncMetrics(tester);
-  }
-}
-
-// Verifies that when the reload button renderer process terminates before
-// paint and the window subsequently closes, `BrowserWindowClosedBeforePaint` is
-// suppressed to prevent misclassifying a process crash as a user window
-// closure.
-TEST_P(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
-       DoesNotRecordBrowserWindowClosedBeforePaintWhenRenderProcessGone) {
-  InitialWebUIWindowMetricsManager::ResetForTesting();
-  const base::TimeTicks start_time = base::TimeTicks::Now();
-  base::HistogramTester tester;
-
-  {
-    InitialWebUIWindowMetricsManager manager(&browser_window_);
-    manager.OnBrowserWindowFirstPresentation(start_time +
-                                             base::Milliseconds(20));
-    manager.OnReloadButtonRenderProcessGone();
-    // Window closes after renderer process crashed.
-  }
-
-  tester.ExpectUniqueSample(
-      base::StrCat({kPaintedAtBrowserFirstPaintHistogram, Suffix()}), false, 1);
-  tester.ExpectUniqueSample(
-      base::StrCat({kPaintedWithin10SecondsHistogram, Suffix()}), false, 1);
-  tester.ExpectTotalCount(
-      base::StrCat({kBrowserPaintToReloadButtonPaintHistogram, Suffix()}), 0);
-  tester.ExpectTotalCount(
-      base::StrCat({kBrowserWindowClosedBeforePaintHistogram, Suffix()}), 0);
-
-  if (IsSurfaceSyncEnabled()) {
-    VerifySurfaceSyncMetrics(tester,
-                             waap::InitialWebUISurfaceSyncResult::
-                                 kRenderProcessGoneAfterBrowserPresentation);
-  } else {
-    ExpectNoSurfaceSyncMetrics(tester);
-  }
-}
-
-// Verifies that a late reload button paint arriving after the 10-second timeout
-// does not record a duplicate sample for visual readiness metrics.
-TEST_P(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
-       DoesNotDoubleRecordPaintedAtBrowserFirstPaintOnLatePaint) {
-  InitialWebUIWindowMetricsManager::ResetForTesting();
-  const base::TimeTicks start_time = base::TimeTicks::Now();
-  InitialWebUIWindowMetricsManager manager(&browser_window_);
-  base::HistogramTester tester;
-
-  const base::TimeTicks browser_window_time =
-      start_time + base::Milliseconds(20);
-  manager.OnBrowserWindowFirstPresentation(browser_window_time);
-
-  // Advance time past 10 seconds to trigger the timeout.
-  task_environment_.FastForwardBy(base::Seconds(10));
-
-  tester.ExpectUniqueSample(
-      base::StrCat({kPaintedAtBrowserFirstPaintHistogram, Suffix()}), false, 1);
-  tester.ExpectUniqueSample(
-      base::StrCat({kPaintedWithin10SecondsHistogram, Suffix()}), false, 1);
-
-  // Late paint arrives after timeout has already recorded failure.
-  manager.OnReloadButtonFirstPaint(browser_window_time + base::Seconds(12),
-                                   /*is_startup=*/true);
-
-  // Must not emit duplicate samples.
-  tester.ExpectUniqueSample(
-      base::StrCat({kPaintedAtBrowserFirstPaintHistogram, Suffix()}), false, 1);
-  tester.ExpectUniqueSample(
-      base::StrCat({kPaintedWithin10SecondsHistogram, Suffix()}), false, 1);
 }
 
 TEST_F(InitialWebUIWindowMetricsManagerTest,
