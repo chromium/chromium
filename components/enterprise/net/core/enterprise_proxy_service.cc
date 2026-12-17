@@ -224,6 +224,14 @@ void RecordOutcomeAndRun(
   std::move(callback).Run(outcome, credentials, challenge_net_log);
 }
 
+EnterpriseProxyService::CredentialFetchOutcome TokenFetchErrorToOutcome(
+    TokenFetchError error) {
+  return (error == TokenFetchError::kNoPrimaryAccount ||
+          error == TokenFetchError::kInvalidCredentials)
+             ? EnterpriseProxyService::CredentialFetchOutcome::kSignInRequired
+             : EnterpriseProxyService::CredentialFetchOutcome::kFailure;
+}
+
 }  // namespace
 
 EnterpriseProxyService::ProxyAuthChallengeMatch::ProxyAuthChallengeMatch() =
@@ -259,8 +267,14 @@ struct EnterpriseProxyService::PendingAuthRequest {
       ProxyAuthChallengeCallback callback,
       net::NetLogWithSource net_log,
       base::TimeTicks start_time,
-      const ProvisioningDomainProxyConfig::ProxyEndpoint& proxy_endpoint)
-      : proxy_endpoint(proxy_endpoint) {
+      const ProvisioningDomainProxyConfig::ProxyEndpoint& proxy_endpoint,
+      bool is_invalidation_retry,
+      std::string invalidated_token,
+      uint64_t invalidation_generation)
+      : proxy_endpoint(proxy_endpoint),
+        is_invalidation_retry(is_invalidation_retry),
+        invalidated_token(std::move(invalidated_token)),
+        invalidation_generation(invalidation_generation) {
     callbacks.push_back({std::move(callback), std::move(net_log), start_time});
   }
 
@@ -269,18 +283,33 @@ struct EnterpriseProxyService::PendingAuthRequest {
   // this only fires for requests destroyed with a fetch still in flight (i.e.
   // Shutdown(), or destruction of the service without Shutdown()).
   ~PendingAuthRequest() {
+    ResolveAll(CredentialFetchOutcome::kFailure, std::nullopt,
+               destruction_failure_reason);
+  }
+
+  bool MatchesInvalidatedToken(std::string_view access_token) const {
+    return is_invalidation_retry && !invalidated_token.empty() &&
+           access_token == invalidated_token;
+  }
+
+  void ResolveAll(
+      CredentialFetchOutcome outcome,
+      const std::optional<net::AuthCredentials>& credentials,
+      std::optional<std::string_view> failure_reason = std::nullopt) {
     for (auto& [callback, net_log, start_time] : callbacks) {
       if (!callback) {
         continue;
       }
-      RecordOutcomeAndRun(std::move(callback), CredentialFetchOutcome::kFailure,
-                          std::nullopt, net_log, start_time,
-                          destruction_failure_reason);
+      RecordOutcomeAndRun(std::move(callback), outcome, credentials, net_log,
+                          start_time, failure_reason);
     }
   }
 
   std::vector<CallbackWithNetLog> callbacks;
   ProvisioningDomainProxyConfig::ProxyEndpoint proxy_endpoint;
+  bool is_invalidation_retry = false;
+  std::string invalidated_token;
+  uint64_t invalidation_generation = 0;
 
   // NetLog `failure_reason` reported if this request is destroyed before it
   // resolves. Overridden by Shutdown() to distinguish orderly teardown.
@@ -404,7 +433,8 @@ EnterpriseProxyService::ProxyAuthChallengeMatch
 EnterpriseProxyService::ClassifyProxyAuthChallenge(
     const net::AuthChallengeInfo& auth_info,
     const GURL& destination_url,
-    const scoped_refptr<net::HttpResponseHeaders>& response_headers) {
+    const scoped_refptr<net::HttpResponseHeaders>& response_headers,
+    bool first_auth_attempt) {
   using Decision = ProxyAuthChallengeMatch::Decision;
 
   ProxyAuthChallengeMatch match;
@@ -417,7 +447,8 @@ EnterpriseProxyService::ClassifyProxyAuthChallenge(
             .Set("destination_url", destination_url.possibly_invalid_spec())
             .Set("auth_scheme", auth_info.scheme)
             .Set("realm", auth_info.realm)
-            .Set("is_proxy", auth_info.is_proxy);
+            .Set("is_proxy", auth_info.is_proxy)
+            .Set("first_auth_attempt", first_auth_attempt);
       });
 
   // Records a terminal decision on `match`. `kNeedsCredentials` records its
@@ -487,6 +518,7 @@ EnterpriseProxyService::ClassifyProxyAuthChallenge(
   match.decision = Decision::kNeedsCredentials;
   RecordDecision(Decision::kNeedsCredentials);
   match.endpoint = std::move(matched_proxy);
+  match.first_auth_attempt = first_auth_attempt;
   return match;
 }
 
@@ -521,31 +553,55 @@ void EnterpriseProxyService::FetchProxyAuthCredentials(
   // `ClassifyProxyAuthChallenge()` only emits `kNeedsCredentials` for HTTPS
   // proxies; enforce that invariant here so `proxy_url` below never fabricates
   // an `https://` scheme for a non-HTTPS proxy endpoint.
-  const net::ProxyServer& proxy_server = match.endpoint->proxy_chain.First();
-  CHECK(proxy_server.is_https());
-  const auto& challenger = proxy_server.host_port_pair();
+  CHECK(match.endpoint->proxy_chain.First().is_https());
+  const ProxyAuthEndpointKey key = MakeAuthEndpointKey(*match.endpoint);
+  bool is_invalidation_retry = false;
 
-  // Deduplicate concurrent auth requests for the same challenger host/port.
-  for (const auto& req : pending_auth_requests_) {
-    const auto& host_port =
-        req->proxy_endpoint.proxy_chain.First().host_port_pair();
-    if (host_port.host() == challenger.host() &&
-        host_port.port() == challenger.port()) {
-      req->callbacks.push_back(
+  if (!match.first_auth_attempt) {
+    if (PendingAuthRequest* coalesced_request =
+            FindCoalesceableAuthRequest(key, /*is_retry=*/true)) {
+      coalesced_request->callbacks.push_back(
+          {std::move(callback), match.net_log, start_time});
+      return;
+    }
+    if (IsInvalidationCooldownActive(key, start_time)) {
+      RecordOutcomeAndRun(std::move(callback), CredentialFetchOutcome::kFailure,
+                          std::nullopt, match.net_log, start_time,
+                          "rejected_token_retry_exhausted");
+      return;
+    }
+    // If retry state was cleared (e.g. policy reload or account change), there
+    // is no recorded token to evict; treat as a normal fetch so we record the
+    // delivered token without prematurely arming cooldown.
+    is_invalidation_retry = HasRecordedProxyAuthToken(key);
+  }
+
+  if (!is_invalidation_retry) {
+    if (PendingAuthRequest* coalesced_request =
+            FindCoalesceableAuthRequest(key, /*is_retry=*/false)) {
+      coalesced_request->callbacks.push_back(
           {std::move(callback), match.net_log, start_time});
       return;
     }
   }
 
+  std::string invalidated_token;
+  if (is_invalidation_retry) {
+    invalidated_token = InvalidateLastDeliveredToken(key, start_time);
+  }
+  const uint64_t invalidation_generation = GetInvalidationGeneration(key);
+
   auto request = std::make_unique<PendingAuthRequest>(
-      std::move(callback), match.net_log, start_time, *match.endpoint);
+      std::move(callback), match.net_log, start_time, *match.endpoint,
+      is_invalidation_retry, std::move(invalidated_token),
+      invalidation_generation);
   PendingAuthRequest* request_ptr = request.get();
   pending_auth_requests_.push_back(std::move(request));
 
-  GURL proxy_url(base::StrCat({"https://", challenger.ToString()}));
+  GURL proxy_url(base::StrCat({"https://", key.proxy_host_port.ToString()}));
 
   auth_service_->FetchAccessToken(
-      match.endpoint->auth->scope, proxy_url,
+      key.scope, proxy_url,
       base::BindOnce(&EnterpriseProxyService::OnProxyAuthTokenFetched,
                      weak_ptr_factory_.GetWeakPtr(), request_ptr));
 }
@@ -558,6 +614,7 @@ void EnterpriseProxyService::Shutdown() {
     request->destruction_failure_reason = "service_shutdown";
   }
   pending_auth_requests_.clear();
+  proxy_auth_retry_states_.clear();
 
   // No pending request can be resolved after this point, so drop any
   // outstanding token-fetch or flush callbacks rather than letting them run
@@ -700,6 +757,7 @@ void EnterpriseProxyService::OnNetworkChanged(
 }
 
 void EnterpriseProxyService::OnAccountStateChanged() {
+  proxy_auth_retry_states_.clear();
   if (!provisioning_domain_managers_.empty()) {
     VLOG_POLICY(1, ENTERPRISE_PROXY)
         << "Account state changed; refreshing all provisioning domains.";
@@ -843,6 +901,7 @@ void EnterpriseProxyService::RecreateProvisioningDomainManagers(
     EndNetworkPause();
   }
   refreshing_managers_.clear();
+  proxy_auth_retry_states_.clear();
   provisioning_domain_observations_.RemoveAllObservations();
   provisioning_domain_managers_.clear();
 
@@ -1029,6 +1088,102 @@ std::string EnterpriseProxyService::BuildBasicAuthUsername(
   return base::JoinString(query_params, "&");
 }
 
+// static
+EnterpriseProxyService::ProxyAuthEndpointKey
+EnterpriseProxyService::MakeAuthEndpointKey(
+    const ProvisioningDomainProxyConfig::ProxyEndpoint& endpoint) {
+  return ProxyAuthEndpointKey{endpoint.auth->scope,
+                              endpoint.proxy_chain.First().host_port_pair()};
+}
+
+EnterpriseProxyService::PendingAuthRequest*
+EnterpriseProxyService::FindCoalesceableAuthRequest(
+    const ProxyAuthEndpointKey& key,
+    bool is_retry) {
+  PendingAuthRequest* coalesced_request = nullptr;
+  for (const auto& req : pending_auth_requests_) {
+    if (MakeAuthEndpointKey(req->proxy_endpoint) != key) {
+      continue;
+    }
+    if (is_retry && !req->is_invalidation_retry) {
+      continue;
+    }
+    coalesced_request = req.get();
+    if (req->is_invalidation_retry) {
+      break;
+    }
+  }
+  return coalesced_request;
+}
+
+bool EnterpriseProxyService::IsInvalidationCooldownActive(
+    const ProxyAuthEndpointKey& key,
+    base::TimeTicks now) const {
+  auto state_it = proxy_auth_retry_states_.find(key);
+  if (state_it == proxy_auth_retry_states_.end() ||
+      !state_it->second.last_invalidation_time.has_value()) {
+    return false;
+  }
+  return (now - *state_it->second.last_invalidation_time) <
+         kProxyAuthTokenInvalidationCooldown;
+}
+
+bool EnterpriseProxyService::HasRecordedProxyAuthToken(
+    const ProxyAuthEndpointKey& key) const {
+  auto state_it = proxy_auth_retry_states_.find(key);
+  return state_it != proxy_auth_retry_states_.end() &&
+         !state_it->second.last_delivered_token.empty();
+}
+
+uint64_t EnterpriseProxyService::GetInvalidationGeneration(
+    const ProxyAuthEndpointKey& key) const {
+  auto state_it = proxy_auth_retry_states_.find(key);
+  return state_it != proxy_auth_retry_states_.end()
+             ? state_it->second.invalidation_generation
+             : 0;
+}
+
+std::string EnterpriseProxyService::InvalidateLastDeliveredToken(
+    const ProxyAuthEndpointKey& key,
+    base::TimeTicks now) {
+  auto state_it = proxy_auth_retry_states_.find(key);
+  if (state_it == proxy_auth_retry_states_.end() ||
+      state_it->second.last_delivered_token.empty()) {
+    return std::string();
+  }
+  state_it->second.last_invalidation_time = now;
+  ++state_it->second.invalidation_generation;
+  auth_service_->InvalidateAccessToken(key.scope,
+                                       state_it->second.last_delivered_token);
+  return state_it->second.last_delivered_token;
+}
+
+void EnterpriseProxyService::ClearInvalidationStateIfUnchanged(
+    const ProxyAuthEndpointKey& key,
+    uint64_t expected_invalidation_generation) {
+  auto state_it = proxy_auth_retry_states_.find(key);
+  if (state_it != proxy_auth_retry_states_.end() &&
+      state_it->second.invalidation_generation ==
+          expected_invalidation_generation) {
+    state_it->second.last_delivered_token.clear();
+    state_it->second.last_invalidation_time.reset();
+  }
+}
+
+void EnterpriseProxyService::RecordDeliveredProxyAuthToken(
+    const ProxyAuthEndpointKey& key,
+    const PendingAuthRequest& request,
+    const std::string& access_token) {
+  ProxyAuthRetryState& state = proxy_auth_retry_states_[key];
+  if (request.invalidation_generation < state.invalidation_generation) {
+    return;
+  }
+  state.last_delivered_token = access_token;
+  if (request.is_invalidation_retry) {
+    state.last_invalidation_time = base::TimeTicks::Now();
+  }
+}
+
 void EnterpriseProxyService::OnProxyAuthTokenFetched(
     PendingAuthRequest* request,
     AccessTokenResult token_result) {
@@ -1044,32 +1199,43 @@ void EnterpriseProxyService::OnProxyAuthTokenFetched(
   std::unique_ptr<PendingAuthRequest> owned_request = std::move(*it);
   pending_auth_requests_.erase(it);
 
+  const ProxyAuthEndpointKey key =
+      MakeAuthEndpointKey(owned_request->proxy_endpoint);
+
   if (!token_result.has_value()) {
-    CredentialFetchOutcome outcome =
-        (token_result.error() == TokenFetchError::kNoPrimaryAccount ||
-         token_result.error() == TokenFetchError::kInvalidCredentials)
-            ? CredentialFetchOutcome::kSignInRequired
-            : CredentialFetchOutcome::kFailure;
-    std::string_view failure_reason =
-        TokenFetchErrorToString(token_result.error());
-    for (auto& [cb, req_net_log, start_time] : owned_request->callbacks) {
-      RecordOutcomeAndRun(std::move(cb), outcome, std::nullopt, req_net_log,
-                          start_time, failure_reason);
+    const CredentialFetchOutcome outcome =
+        TokenFetchErrorToOutcome(token_result.error());
+    if (owned_request->is_invalidation_retry &&
+        outcome == CredentialFetchOutcome::kSignInRequired) {
+      // Clear cooldown and stale token so immediate retries (e.g. WebKit
+      // retry-after-cancel, crbug.com/559132741) keep surfacing
+      // `kSignInRequired` without re-invalidating.
+      ClearInvalidationStateIfUnchanged(key,
+                                        owned_request->invalidation_generation);
     }
+    owned_request->ResolveAll(outcome, std::nullopt,
+                              TokenFetchErrorToString(token_result.error()));
     return;
   }
 
   std::string access_token = std::move(*token_result);
+  if (owned_request->MatchesInvalidatedToken(access_token)) {
+    // Platform token caches (Android GMSCore, crbug.com/40637583, or iOS SSO)
+    // may still return the evicted token on an immediate retry.
+    //
+    // Fail closed to break retry loops without modifying shared Signin code.
+    owned_request->ResolveAll(CredentialFetchOutcome::kFailure, std::nullopt,
+                              "same_token_after_invalidation");
+    return;
+  }
+
+  RecordDeliveredProxyAuthToken(key, *owned_request, access_token);
+
   std::string username =
       BuildBasicAuthUsername(owned_request->proxy_endpoint.extra_headers);
-  std::string password = access_token;
-
   net::AuthCredentials credentials(base::UTF8ToUTF16(username),
-                                   base::UTF8ToUTF16(password));
-  for (auto& [cb, req_net_log, start_time] : owned_request->callbacks) {
-    RecordOutcomeAndRun(std::move(cb), CredentialFetchOutcome::kSuccess,
-                        credentials, req_net_log, start_time);
-  }
+                                   base::UTF8ToUTF16(access_token));
+  owned_request->ResolveAll(CredentialFetchOutcome::kSuccess, credentials);
 }
 
 }  // namespace enterprise_net

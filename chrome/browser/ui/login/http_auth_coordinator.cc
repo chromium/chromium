@@ -41,13 +41,14 @@ HttpAuthCoordinator::CreateLoginDelegate(
     bool is_request_for_navigation,
     const GURL& url,
     scoped_refptr<net::HttpResponseHeaders> response_headers,
+    bool first_auth_attempt,
     bool do_not_prompt_for_login,
     content::GuestPageHolder* guest,
     content::LoginDelegate::LoginAuthRequiredCallback auth_required_callback) {
   auto flow_owned = std::make_unique<Flow>(
       this, web_contents, auth_info, request_id,
       is_request_for_primary_main_frame_navigation, is_request_for_navigation,
-      url, response_headers, do_not_prompt_for_login,
+      url, response_headers, first_auth_attempt, do_not_prompt_for_login,
       std::move(auth_required_callback));
   Flow* flow = flow_owned.get();
   flows_[flow] = std::move(flow_owned);
@@ -95,6 +96,7 @@ HttpAuthCoordinator::Flow::Flow(
     bool is_request_for_navigation,
     const GURL& url,
     scoped_refptr<net::HttpResponseHeaders> response_headers,
+    bool first_auth_attempt,
     bool do_not_prompt_for_login,
     content::LoginDelegate::LoginAuthRequiredCallback auth_required_callback)
     : coordinator_(coordinator),
@@ -105,6 +107,7 @@ HttpAuthCoordinator::Flow::Flow(
       is_request_for_navigation_(is_request_for_navigation),
       url_(url),
       response_headers_(response_headers),
+      first_auth_attempt_(first_auth_attempt),
       do_not_prompt_for_login_(do_not_prompt_for_login),
       callback_(std::move(auth_required_callback)) {
   if (web_contents) {
@@ -151,7 +154,7 @@ bool HttpAuthCoordinator::Flow::ForwardToEnterpriseProxy(
   }
 
   auto interception = error_service->EvaluateProxyAuthChallenge(
-      auth_info_, url_, response_headers_, navigation_id);
+      auth_info_, url_, response_headers_, navigation_id, first_auth_attempt_);
   if (!interception) {
     return false;
   }

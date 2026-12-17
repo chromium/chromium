@@ -9,6 +9,7 @@
 #include <string>
 
 #include "base/functional/callback_helpers.h"
+#include "base/scoped_observation.h"
 #include "base/strings/string_util.h"
 #include "base/test/bind.h"
 #include "base/test/gtest_util.h"
@@ -24,8 +25,10 @@
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/signin/public/identity_manager/account_info.h"
+#include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/version_info/channel.h"
+#include "google_apis/gaia/gaia_constants.h"
 #include "google_apis/gaia/google_service_auth_error.h"
 #include "net/base/scheme_host_port_matcher.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
@@ -1267,6 +1270,69 @@ TEST_F(EnterpriseNetworkAuthServiceTest,
     histogram_tester.ExpectUniqueSample(kTestHistogramName,
                                         TokenFetchError::kTransientError, 1);
   }
+}
+
+class MockIdentityDiagnosticsObserver
+    : public signin::IdentityManager::DiagnosticsObserver {
+ public:
+  explicit MockIdentityDiagnosticsObserver(
+      signin::IdentityManager* identity_manager) {
+    observation_.Observe(identity_manager);
+  }
+  ~MockIdentityDiagnosticsObserver() override = default;
+
+  MOCK_METHOD(void,
+              OnAccessTokenRemovedFromCache,
+              (const CoreAccountId& account_id, const signin::ScopeSet& scopes),
+              (override));
+
+ private:
+  base::ScopedObservation<signin::IdentityManager,
+                          signin::IdentityManager::DiagnosticsObserver>
+      observation_{this};
+};
+
+TEST_F(EnterpriseNetworkAuthServiceTest,
+       InvalidateAccessTokenRemovesFromCacheAndIgnoresInvalidInputs) {
+  MockIdentityDiagnosticsObserver diagnostics_observer(
+      identity_test_env_.identity_manager());
+  std::unique_ptr<EnterpriseNetworkAuthService> auth_service =
+      CreateAuthService();
+
+  // No primary account -> no-op.
+  EXPECT_CALL(diagnostics_observer,
+              OnAccessTokenRemovedFromCache(testing::_, testing::_))
+      .Times(0);
+  auth_service->InvalidateAccessToken(AuthScope::kCloudSecureGateway,
+                                      kTestOAuthToken);
+
+  SetUpManagedPrimaryAccount();
+  const CoreAccountId primary_account_id =
+      identity_test_env_.identity_manager()->GetPrimaryAccountId(
+          signin::ConsentLevel::kSignin);
+
+  // Empty token or unsupported scope -> no-op.
+  auth_service->InvalidateAccessToken(AuthScope::kCloudSecureGateway, "");
+  auth_service->InvalidateAccessToken(AuthScope::kNone, kTestOAuthToken);
+  testing::Mock::VerifyAndClearExpectations(&diagnostics_observer);
+
+  // Valid scope + non-empty token -> removes from IdentityManager cache.
+  const signin::ScopeSet expected_scopes = {
+      GaiaConstants::kSecureGatewayOAuth2Scope};
+  EXPECT_CALL(diagnostics_observer, OnAccessTokenRemovedFromCache(
+                                        primary_account_id, expected_scopes))
+      .Times(1);
+  auth_service->InvalidateAccessToken(AuthScope::kCloudSecureGateway,
+                                      kTestOAuthToken);
+  testing::Mock::VerifyAndClearExpectations(&diagnostics_observer);
+
+  // After Shutdown(), invalidation is a safe no-op.
+  auth_service->Shutdown();
+  EXPECT_CALL(diagnostics_observer,
+              OnAccessTokenRemovedFromCache(testing::_, testing::_))
+      .Times(0);
+  auth_service->InvalidateAccessToken(AuthScope::kCloudSecureGateway,
+                                      kTestOAuthToken);
 }
 
 }  // namespace

@@ -25,6 +25,10 @@ class MockEnterpriseNetworkAuthService : public EnterpriseNetworkAuthService {
                const GURL& destination_url,
                AccessTokenCallback callback),
               (override));
+  MOCK_METHOD(void,
+              InvalidateAccessToken,
+              (AuthScope scope, const std::string& access_token),
+              (override));
   MOCK_METHOD(net::HttpRequestHeaders,
               ResolveExtraHeaders,
               (const std::vector<ProxyExtraHeader>& extra_headers),

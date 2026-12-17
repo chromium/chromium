@@ -133,6 +133,11 @@ class EnterpriseNetworkAuthService : public KeyedService,
                                 const GURL& destination_url,
                                 AccessTokenCallback callback);
 
+  // Removes a previously fetched, rejected `access_token` for `scope` from the
+  // IdentityManager token cache so the next fetch mints a fresh token.
+  virtual void InvalidateAccessToken(AuthScope scope,
+                                     const std::string& access_token);
+
   // Resolves extra headers specified by `extra_headers` using identity and user
   // preferences. Supported variable placeholders: `${profile_id}`,
   // `${accept_language}`, and `${is_isolated_mode}`. Unsupported `kVariable`

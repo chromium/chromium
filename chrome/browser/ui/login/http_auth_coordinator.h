@@ -71,6 +71,7 @@ class HttpAuthCoordinator {
       bool is_request_for_navigation,
       const GURL& url,
       scoped_refptr<net::HttpResponseHeaders> response_headers,
+      bool first_auth_attempt,
       bool do_not_prompt_for_login,
       content::GuestPageHolder* guest,
       content::LoginDelegate::LoginAuthRequiredCallback auth_required_callback);
@@ -100,6 +101,7 @@ class HttpAuthCoordinator {
          bool is_request_for_navigation,
          const GURL& url,
          scoped_refptr<net::HttpResponseHeaders> response_headers,
+         bool first_auth_attempt,
          bool do_not_prompt_for_login,
          content::LoginDelegate::LoginAuthRequiredCallback
              auth_required_callback);
@@ -150,6 +152,7 @@ class HttpAuthCoordinator {
     const bool is_request_for_navigation_;
     const GURL url_;
     const scoped_refptr<net::HttpResponseHeaders> response_headers_;
+    const bool first_auth_attempt_;
     const bool do_not_prompt_for_login_;
 
     // Set to true if the extension cancels the request.

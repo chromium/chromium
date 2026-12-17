@@ -347,6 +347,30 @@ void EnterpriseNetworkAuthService::FetchAccessToken(
   }
 }
 
+void EnterpriseNetworkAuthService::InvalidateAccessToken(
+    AuthScope scope,
+    const std::string& access_token) {
+  if (access_token.empty() || !identity_manager_ ||
+      !identity_manager_observation_.IsObserving()) {
+    return;
+  }
+
+  std::optional<signin::OAuthConsumerId> consumer_id =
+      GetOAuthConsumerIdForScope(scope);
+  if (!consumer_id.has_value()) {
+    return;
+  }
+
+  const CoreAccountId primary_account_id =
+      identity_manager_->GetPrimaryAccountId(signin::ConsentLevel::kSignin);
+  if (primary_account_id.empty()) {
+    return;
+  }
+
+  identity_manager_->RemoveAccessTokenFromCache(primary_account_id,
+                                                *consumer_id, access_token);
+}
+
 net::HttpRequestHeaders EnterpriseNetworkAuthService::ResolveExtraHeaders(
     const std::vector<ProxyExtraHeader>& extra_headers) const {
   std::string profile_id;

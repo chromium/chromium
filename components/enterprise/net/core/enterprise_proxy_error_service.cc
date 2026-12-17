@@ -267,12 +267,13 @@ EnterpriseProxyErrorService::EvaluateProxyAuthChallenge(
     const net::AuthChallengeInfo& auth_info,
     const GURL& destination_url,
     const scoped_refptr<net::HttpResponseHeaders>& response_headers,
-    int64_t navigation_id) {
+    int64_t navigation_id,
+    bool first_auth_attempt) {
   using Decision = EnterpriseProxyService::ProxyAuthChallengeMatch::Decision;
 
   EnterpriseProxyService::ProxyAuthChallengeMatch match =
       enterprise_proxy_service_->ClassifyProxyAuthChallenge(
-          auth_info, destination_url, response_headers);
+          auth_info, destination_url, response_headers, first_auth_attempt);
 
   if (match.decision == Decision::kNotApplicable) {
     return std::nullopt;

@@ -183,7 +183,8 @@ class EnterpriseProxyErrorServiceTest : public testing::Test {
       scoped_refptr<net::HttpResponseHeaders> response_headers = nullptr) {
     return error_service_->EvaluateProxyAuthChallenge(
         CreateProxyAuthChallengeInfo(host, realm, challenge, scheme),
-        destination_url, response_headers, navigation_id);
+        destination_url, response_headers, navigation_id,
+        /*first_auth_attempt=*/true);
   }
 
   // Intercepts a proxy auth challenge and returns the resulting credentials.
@@ -320,7 +321,8 @@ TEST_F(EnterpriseProxyErrorServiceTest, CredentialFetchFailure_ReturnsNullopt) {
 
   auto interception = error_service_->EvaluateProxyAuthChallenge(
       CreateProxyAuthChallengeInfo("proxy.example.com", "Enterprise Realm"),
-      GURL("https://target.example.com/test"), nullptr, kTestNavigationId);
+      GURL("https://target.example.com/test"), nullptr, kTestNavigationId,
+      /*first_auth_attempt=*/true);
   ASSERT_TRUE(interception.has_value());
 
   base::test::TestFuture<const std::optional<net::AuthCredentials>&> future;
@@ -393,7 +395,8 @@ TEST_F(EnterpriseProxyErrorServiceTest,
 
   auto interception = error_service_->EvaluateProxyAuthChallenge(
       CreateProxyAuthChallengeInfo("proxy.example.com", "Enterprise Realm"),
-      GURL("https://target.example.com/test"), nullptr, kTestNavigationId);
+      GURL("https://target.example.com/test"), nullptr, kTestNavigationId,
+      /*first_auth_attempt=*/true);
   ASSERT_TRUE(interception.has_value());
 
   base::test::TestFuture<const std::optional<net::AuthCredentials>&> future;
@@ -421,7 +424,8 @@ TEST_F(EnterpriseProxyErrorServiceTest,
 
   auto interception = error_service_->EvaluateProxyAuthChallenge(
       CreateProxyAuthChallengeInfo("proxy.example.com", "Enterprise Realm"),
-      GURL("https://target.example.com/test"), nullptr, kTestNavigationId);
+      GURL("https://target.example.com/test"), nullptr, kTestNavigationId,
+      /*first_auth_attempt=*/true);
   ASSERT_TRUE(interception.has_value());
 
   base::test::TestFuture<const std::optional<net::AuthCredentials>&> future;
@@ -769,7 +773,7 @@ TEST_F(EnterpriseProxyErrorServiceTest,
     std::optional<EnterpriseProxyErrorService::PendingInterception>
         interception = error_service_->EvaluateProxyAuthChallenge(
             http_auth_info, GURL("https://target.example.com/test"), nullptr,
-            kTestNavigationId);
+            kTestNavigationId, /*first_auth_attempt=*/true);
     EXPECT_FALSE(interception.has_value());
     EXPECT_FALSE(
         error_service_->TakeDisguisedError(kTestNavigationId).has_value());
@@ -799,6 +803,74 @@ TEST_F(EnterpriseProxyErrorServiceTest,
     EXPECT_FALSE(error_data->redirect_url().has_value());
     histogram_tester.ExpectTotalCount(
         "Enterprise.SecureGateway.StaticErrorPageRedirectOutcome", 0);
+  }
+}
+
+TEST_F(EnterpriseProxyErrorServiceTest,
+       RejectedTokenRetry_InvalidatesAndFailsClosedOnPersistentRejection) {
+  SetupManagedDomainWithProxy("proxy.example.com");
+  identity_test_env_.SetAutomaticIssueOfAccessTokens(false);
+
+  const GURL kDestination("https://target.example.com/test");
+
+  // 1. Initial attempt (`first_auth_attempt = true`) delivers token_1.
+  {
+    std::optional<EnterpriseProxyErrorService::PendingInterception>
+        interception = error_service_->EvaluateProxyAuthChallenge(
+            CreateProxyAuthChallengeInfo("proxy.example.com",
+                                         "Enterprise Realm"),
+            kDestination, nullptr, kTestNavigationId,
+            /*first_auth_attempt=*/true);
+    ASSERT_TRUE(interception.has_value());
+    base::test::TestFuture<const std::optional<net::AuthCredentials>&> future;
+    error_service_->ResolveProxyAuthChallenge(*std::move(interception),
+                                              future.GetCallback());
+    identity_test_env_.WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
+        "token_1", base::Time::Max());
+    ASSERT_TRUE(future.Get().has_value());
+    EXPECT_EQ(u"token_1", future.Get()->password());
+  }
+
+  // 2. First retry (`first_auth_attempt = false`) invalidates token_1 and
+  // delivers fresh token_2.
+  {
+    std::optional<EnterpriseProxyErrorService::PendingInterception>
+        interception = error_service_->EvaluateProxyAuthChallenge(
+            CreateProxyAuthChallengeInfo("proxy.example.com",
+                                         "Enterprise Realm"),
+            kDestination, nullptr, kTestNavigationId,
+            /*first_auth_attempt=*/false);
+    ASSERT_TRUE(interception.has_value());
+    base::test::TestFuture<const std::optional<net::AuthCredentials>&> future;
+    error_service_->ResolveProxyAuthChallenge(*std::move(interception),
+                                              future.GetCallback());
+    identity_test_env_.WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
+        "token_2", base::Time::Max());
+    ASSERT_TRUE(future.Get().has_value());
+    EXPECT_EQ(u"token_2", future.Get()->password());
+  }
+
+  // 3. Second retry (`first_auth_attempt = false`) within cooldown fails closed
+  // and records a generic (Gateway Unavailable) error for the navigation.
+  {
+    std::optional<EnterpriseProxyErrorService::PendingInterception>
+        interception = error_service_->EvaluateProxyAuthChallenge(
+            CreateProxyAuthChallengeInfo("proxy.example.com",
+                                         "Enterprise Realm"),
+            kDestination, nullptr, kTestNavigationId,
+            /*first_auth_attempt=*/false);
+    ASSERT_TRUE(interception.has_value());
+    base::test::TestFuture<const std::optional<net::AuthCredentials>&> future;
+    error_service_->ResolveProxyAuthChallenge(*std::move(interception),
+                                              future.GetCallback());
+    ASSERT_TRUE(future.IsReady());
+    EXPECT_FALSE(future.Get().has_value());
+
+    std::optional<EnterpriseProxyErrorData> error_data =
+        error_service_->TakeDisguisedError(kTestNavigationId);
+    ASSERT_TRUE(error_data.has_value());
+    EXPECT_EQ(EnterpriseProxyErrorData::ErrorCategory::kOther,
+              error_data->error_category());
   }
 }
 

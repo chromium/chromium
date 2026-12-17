@@ -230,14 +230,15 @@ class FakeEnterpriseProxyService
   ProxyAuthChallengeMatch ClassifyProxyAuthChallenge(
       const net::AuthChallengeInfo& auth_info,
       const GURL& destination_url,
-      const scoped_refptr<net::HttpResponseHeaders>& response_headers)
-      override {
+      const scoped_refptr<net::HttpResponseHeaders>& response_headers,
+      bool first_auth_attempt) override {
     last_auth_info_ = auth_info;
     last_destination_url_ = destination_url;
     last_response_headers_ = response_headers;
 
     ProxyAuthChallengeMatch match;
     match.decision = decision_;
+    match.first_auth_attempt = first_auth_attempt;
     return match;
   }
 

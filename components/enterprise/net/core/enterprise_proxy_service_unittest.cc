@@ -23,12 +23,14 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/types/expected.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "components/enterprise/browser/identifiers/profile_id_service.h"
 #include "components/enterprise/net/core/auth_scope_metadata.h"
 #include "components/enterprise/net/core/enterprise_network_auth_service.h"
 #include "components/enterprise/net/core/features.h"
+#include "components/enterprise/net/core/mock_enterprise_network_auth_service.h"
 #include "components/enterprise/net/core/prefs.h"
 #include "components/enterprise/net/core/scoped_extra_allowed_domains_for_testing.h"
 #include "components/enterprise/net/core/utils.h"
@@ -38,8 +40,10 @@
 #include "components/prefs/scoped_user_pref_update.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/proxy_config/dynamic_routing_overlay_provider.h"
+#include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/version_info/channel.h"
+#include "google_apis/gaia/gaia_constants.h"
 #include "net/base/mock_network_change_notifier.h"
 #include "net/base/proxy_chain.h"
 #include "net/base/proxy_server.h"
@@ -307,9 +311,10 @@ class EnterpriseProxyServiceTest : public testing::Test {
 
   EnterpriseProxyService::ProxyAuthChallengeMatch Classify(
       const net::AuthChallengeInfo& auth_info,
-      const GURL& destination_url) {
+      const GURL& destination_url,
+      bool first_auth_attempt = true) {
     return service_->ClassifyProxyAuthChallenge(auth_info, destination_url,
-                                                nullptr);
+                                                nullptr, first_auth_attempt);
   }
 
   void SimulatePvdResponse(std::string_view domain, std::string_view pvd_json) {
@@ -1678,6 +1683,108 @@ class EnterpriseProxyServiceAuthChallengeTest
     EXPECT_EQ("not_applicable", params.FindStr("decision"));
     EXPECT_EQ(expected_failure_reason, params.FindStr("failure_reason"));
   }
+
+  static constexpr char kDefaultProxyHost[] = "proxy1.example.com";
+  static constexpr char kDefaultProxyUrl[] = "https://proxy1.example.com:443";
+  static constexpr char kDefaultDestinationUrl[] =
+      "https://foo.example.com/test";
+  static constexpr char kDefaultPvdUrl[] =
+      "https://domain1.example.com/.well-known/pvd";
+  static constexpr char kStaleToken[] = "stale_token";
+  static constexpr char kFreshToken[] = "fresh_token";
+
+  void StartAuthChallenge(AuthChallengeFuture& future,
+                          bool first_auth_attempt = true,
+                          EnterpriseProxyService* service = nullptr) {
+    EnterpriseProxyService* target = service ? service : service_.get();
+    EnterpriseProxyService::ProxyAuthChallengeMatch match =
+        target->ClassifyProxyAuthChallenge(
+            CreateProxyAuthChallengeInfo(kDefaultProxyHost),
+            GURL(kDefaultDestinationUrl), nullptr, first_auth_attempt);
+    ASSERT_EQ(Decision::kNeedsCredentials, match.decision);
+    EXPECT_EQ(first_auth_attempt, match.first_auth_attempt);
+    target->FetchProxyAuthCredentials(std::move(match), future.GetCallback());
+  }
+
+  void ExpectResolvedOutcome(
+      AuthChallengeFuture& future,
+      Outcome expected_outcome,
+      std::optional<std::string_view> expected_token = std::nullopt) {
+    ASSERT_TRUE(future.IsReady());
+    EXPECT_EQ(expected_outcome, future.Get<0>());
+    if (expected_token.has_value()) {
+      ASSERT_TRUE(future.Get<1>().has_value());
+      EXPECT_EQ(base::UTF8ToUTF16(*expected_token),
+                future.Get<1>()->password());
+    } else {
+      EXPECT_FALSE(future.Get<1>().has_value());
+    }
+  }
+
+  void ExpectChallengeSucceedsWithToken(std::string_view token,
+                                        bool first_auth_attempt = true) {
+    AuthChallengeFuture future;
+    StartAuthChallenge(future, first_auth_attempt);
+    identity_test_env_.WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
+        std::string(token), base::Time::Max());
+    ExpectResolvedOutcome(future, Outcome::kSuccess, token);
+  }
+
+  void ExpectLastResolvedNetLog(
+      std::string_view expected_decision,
+      std::optional<std::string_view> expected_failure_reason = std::nullopt) {
+    std::vector<net::NetLogEntry> resolved_entries =
+        net_log_observer_.GetEntriesWithType(
+            net::NetLogEventType::ENTERPRISE_PROXY_AUTH_CHALLENGE_RESOLVED);
+    ASSERT_FALSE(resolved_entries.empty());
+    EXPECT_EQ(expected_decision,
+              resolved_entries.back().params.FindStr("decision"));
+    EXPECT_EQ(expected_failure_reason,
+              resolved_entries.back().params.FindStr("failure_reason"));
+  }
+
+  std::unique_ptr<EnterpriseProxyService> CreateServiceWithMockAuth(
+      MockEnterpriseNetworkAuthService& mock_auth_service) {
+    EXPECT_CALL(mock_auth_service, ResolveExtraHeaders(testing::_))
+        .WillRepeatedly(testing::Return(net::HttpRequestHeaders()));
+    auto url_loader_callback = base::BindRepeating(
+        [](network::TestURLLoaderFactory* factory)
+            -> scoped_refptr<network::SharedURLLoaderFactory> {
+          return factory->GetSafeWeakWrapper();
+        },
+        base::Unretained(&test_url_loader_factory_));
+    auto mock_service = std::make_unique<EnterpriseProxyService>(
+        &pref_service_, &mock_auth_service, std::move(url_loader_callback),
+        net::NetLog::Get());
+    EXPECT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+        kDefaultPvdUrl, kValidPvdJson1));
+    return mock_service;
+  }
+
+  void ExpectMockTokenFetch(MockEnterpriseNetworkAuthService& mock_auth_service,
+                            AccessTokenResult result) {
+    EXPECT_CALL(mock_auth_service,
+                FetchAccessToken(AuthScope::kCloudSecureGateway,
+                                 GURL(kDefaultProxyUrl), testing::_))
+        .WillOnce([result = std::move(result)](
+                      AuthScope, const GURL&,
+                      EnterpriseNetworkAuthService::AccessTokenCallback cb) {
+          std::move(cb).Run(result);
+        });
+  }
+
+  void ExpectAsyncMockTokenFetch(
+      MockEnterpriseNetworkAuthService& mock_auth_service,
+      EnterpriseNetworkAuthService::AccessTokenCallback& out_callback) {
+    EXPECT_CALL(mock_auth_service,
+                FetchAccessToken(AuthScope::kCloudSecureGateway,
+                                 GURL(kDefaultProxyUrl), testing::_))
+        .WillOnce([&out_callback](
+                      AuthScope, const GURL&,
+                      EnterpriseNetworkAuthService::AccessTokenCallback cb) {
+          out_callback = std::move(cb);
+        });
+  }
 };
 
 TEST_F(EnterpriseProxyServiceAuthChallengeTest, NotProxyChallenge) {
@@ -2209,6 +2316,326 @@ TEST_F(EnterpriseProxyServiceAuthChallengeTest,
                       GURL("http://127.0.0.1:8080/test"));
   ExpectNotApplicable(CreateProxyAuthChallengeInfo("proxy2.example.com"),
                       GURL("http://169.254.169.254/latest/meta-data/"));
+}
+
+class RecordingAccessTokenRemovalObserver
+    : public signin::IdentityManager::DiagnosticsObserver {
+ public:
+  explicit RecordingAccessTokenRemovalObserver(
+      signin::IdentityManager* identity_manager) {
+    observation_.Observe(identity_manager);
+  }
+  ~RecordingAccessTokenRemovalObserver() override = default;
+
+  int removal_count() const { return removal_count_; }
+
+  void OnAccessTokenRemovedFromCache(const CoreAccountId& account_id,
+                                     const signin::ScopeSet& scopes) override {
+    if (scopes.contains(GaiaConstants::kSecureGatewayOAuth2Scope)) {
+      ++removal_count_;
+    }
+  }
+
+ private:
+  int removal_count_ = 0;
+  base::ScopedObservation<signin::IdentityManager,
+                          signin::IdentityManager::DiagnosticsObserver>
+      observation_{this};
+};
+
+TEST_F(EnterpriseProxyServiceAuthChallengeTest,
+       RetryAfterRejectedTokenInvalidatesCacheAndFetchesFreshToken) {
+  RecordingAccessTokenRemovalObserver removal_observer(
+      identity_test_env_.identity_manager());
+
+  ExpectChallengeSucceedsWithToken(kStaleToken, /*first_auth_attempt=*/true);
+  EXPECT_EQ(0, removal_observer.removal_count());
+
+  // Proxy rejects the previously delivered token -> retry challenge must
+  // invalidate the cached token and mint a fresh one.
+  ExpectChallengeSucceedsWithToken(kFreshToken, /*first_auth_attempt=*/false);
+  EXPECT_EQ(1, removal_observer.removal_count());
+
+  std::vector<net::NetLogEntry> received_entries =
+      net_log_observer_.GetEntriesWithType(
+          net::NetLogEventType::ENTERPRISE_PROXY_AUTH_CHALLENGE_RECEIVED);
+  ASSERT_EQ(2u, received_entries.size());
+  EXPECT_EQ(true, received_entries[0].params.FindBool("first_auth_attempt"));
+  EXPECT_EQ(false, received_entries[1].params.FindBool("first_auth_attempt"));
+}
+
+TEST_F(
+    EnterpriseProxyServiceAuthChallengeTest,
+    RepeatedRejectedTokenWithinCooldownFailsClosedAndResetsAfterCooldownOrAccountChange) {
+  RecordingAccessTokenRemovalObserver removal_observer(
+      identity_test_env_.identity_manager());
+
+  // Initial delivery, then first retry invalidates it and delivers a new token.
+  ExpectChallengeSucceedsWithToken("token_1", /*first_auth_attempt=*/true);
+  ExpectChallengeSucceedsWithToken("token_2", /*first_auth_attempt=*/false);
+  EXPECT_EQ(1, removal_observer.removal_count());
+
+  // Second retry within cooldown fails closed without invalidating or fetching.
+  task_environment_.FastForwardBy(base::Seconds(10));
+  {
+    base::HistogramTester histogram_tester;
+    AuthChallengeFuture future;
+    StartAuthChallenge(future, /*first_auth_attempt=*/false);
+    ExpectResolvedOutcome(future, Outcome::kFailure);
+    EXPECT_EQ(1, removal_observer.removal_count());
+    EXPECT_FALSE(identity_test_env_.IsAccessTokenRequestPending());
+    ExpectFetchOutcomeHistogram(histogram_tester, Outcome::kFailure);
+    ExpectLastResolvedNetLog("failed", "rejected_token_retry_exhausted");
+  }
+
+  // Advancing past cooldown allows a fresh invalidation retry.
+  task_environment_.FastForwardBy(
+      EnterpriseProxyService::kProxyAuthTokenInvalidationCooldown);
+  ExpectChallengeSucceedsWithToken("token_3", /*first_auth_attempt=*/false);
+  EXPECT_EQ(2, removal_observer.removal_count());
+
+  // Account state change clears cooldown immediately so retries work without
+  // waiting 30s.
+  identity_test_env_.SetRefreshTokenForPrimaryAccount();
+  ASSERT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      kDefaultPvdUrl, kValidPvdJson1));
+  ExpectChallengeSucceedsWithToken("token_4", /*first_auth_attempt=*/false);
+}
+
+TEST_F(EnterpriseProxyServiceAuthChallengeTest,
+       RetryReturningIdenticalTokenAfterInvalidationFailsClosed) {
+  ExpectChallengeSucceedsWithToken(kStaleToken, /*first_auth_attempt=*/true);
+
+  // Retry after invalidation receives the exact same token -> fails closed.
+  base::HistogramTester histogram_tester;
+  AuthChallengeFuture retry_future;
+  StartAuthChallenge(retry_future, /*first_auth_attempt=*/false);
+  identity_test_env_.WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
+      kStaleToken, base::Time::Max());
+
+  ExpectResolvedOutcome(retry_future, Outcome::kFailure);
+  ExpectFetchOutcomeHistogram(histogram_tester, Outcome::kFailure);
+  ExpectLastResolvedNetLog("failed", "same_token_after_invalidation");
+}
+
+TEST_F(EnterpriseProxyServiceAuthChallengeTest,
+       ConcurrentRetryDoesNotCoalesceWithPreInvalidationFetch) {
+  testing::StrictMock<MockEnterpriseNetworkAuthService> mock_auth_service;
+  std::unique_ptr<EnterpriseProxyService> mock_service =
+      CreateServiceWithMockAuth(mock_auth_service);
+
+  // Step 1: Seed `last_delivered_token` with `kStaleToken`.
+  ExpectMockTokenFetch(mock_auth_service, kStaleToken);
+  {
+    AuthChallengeFuture future;
+    StartAuthChallenge(future, /*first_auth_attempt=*/true, mock_service.get());
+    ExpectResolvedOutcome(future, Outcome::kSuccess, kStaleToken);
+  }
+
+  // Step 2: Start normal fetch #1 (in-flight), then arrive with retry #1
+  // (invalidates `kStaleToken` and starts separate fetch #2), then arrive with
+  // retry #2 and normal #2 (both coalesce onto retry fetch #2 without
+  // triggering another invalidation or hitting cooldown).
+  EnterpriseNetworkAuthService::AccessTokenCallback pre_invalidation_cb;
+  EnterpriseNetworkAuthService::AccessTokenCallback retry_cb;
+  {
+    testing::InSequence seq;
+    ExpectAsyncMockTokenFetch(mock_auth_service, pre_invalidation_cb);
+    EXPECT_CALL(
+        mock_auth_service,
+        InvalidateAccessToken(AuthScope::kCloudSecureGateway, kStaleToken));
+    ExpectAsyncMockTokenFetch(mock_auth_service, retry_cb);
+  }
+
+  AuthChallengeFuture pre_invalidation_future;
+  StartAuthChallenge(pre_invalidation_future, /*first_auth_attempt=*/true,
+                     mock_service.get());
+  ASSERT_TRUE(pre_invalidation_cb);
+
+  AuthChallengeFuture retry_future_1;
+  StartAuthChallenge(retry_future_1, /*first_auth_attempt=*/false,
+                     mock_service.get());
+  ASSERT_TRUE(retry_cb);
+
+  AuthChallengeFuture retry_future_2;
+  StartAuthChallenge(retry_future_2, /*first_auth_attempt=*/false,
+                     mock_service.get());
+
+  AuthChallengeFuture post_invalidation_normal_future;
+  StartAuthChallenge(post_invalidation_normal_future,
+                     /*first_auth_attempt=*/true, mock_service.get());
+
+  // Completing pre-invalidation fetch #1 resolves only the original normal
+  // request.
+  std::move(pre_invalidation_cb).Run(kStaleToken);
+  ExpectResolvedOutcome(pre_invalidation_future, Outcome::kSuccess,
+                        kStaleToken);
+  EXPECT_FALSE(retry_future_1.IsReady());
+  EXPECT_FALSE(retry_future_2.IsReady());
+  EXPECT_FALSE(post_invalidation_normal_future.IsReady());
+
+  // Completing invalidation-retry fetch #2 delivers `kFreshToken` to both
+  // concurrent retries and the post-invalidation normal request.
+  std::move(retry_cb).Run(kFreshToken);
+  ExpectResolvedOutcome(retry_future_1, Outcome::kSuccess, kFreshToken);
+  ExpectResolvedOutcome(retry_future_2, Outcome::kSuccess, kFreshToken);
+  ExpectResolvedOutcome(post_invalidation_normal_future, Outcome::kSuccess,
+                        kFreshToken);
+
+  mock_service->Shutdown();
+}
+
+TEST_F(
+    EnterpriseProxyServiceAuthChallengeTest,
+    ConcurrentRetryCompletingBeforePreInvalidationFetchDoesNotOverwriteToken) {
+  testing::StrictMock<MockEnterpriseNetworkAuthService> mock_auth_service;
+  std::unique_ptr<EnterpriseProxyService> mock_service =
+      CreateServiceWithMockAuth(mock_auth_service);
+
+  // Step 1: Seed `last_delivered_token` with `kStaleToken`.
+  ExpectMockTokenFetch(mock_auth_service, kStaleToken);
+  {
+    AuthChallengeFuture future;
+    StartAuthChallenge(future, /*first_auth_attempt=*/true, mock_service.get());
+    ExpectResolvedOutcome(future, Outcome::kSuccess, kStaleToken);
+  }
+
+  // Step 2: Start normal fetch #1 and retry fetch #2 within the same MOCK_TIME
+  // tick, then complete retry fetch #2 BEFORE pre-invalidation fetch #1.
+  EnterpriseNetworkAuthService::AccessTokenCallback pre_invalidation_cb;
+  EnterpriseNetworkAuthService::AccessTokenCallback retry_cb;
+  {
+    testing::InSequence seq;
+    ExpectAsyncMockTokenFetch(mock_auth_service, pre_invalidation_cb);
+    EXPECT_CALL(
+        mock_auth_service,
+        InvalidateAccessToken(AuthScope::kCloudSecureGateway, kStaleToken));
+    ExpectAsyncMockTokenFetch(mock_auth_service, retry_cb);
+  }
+
+  AuthChallengeFuture pre_invalidation_future;
+  StartAuthChallenge(pre_invalidation_future, /*first_auth_attempt=*/true,
+                     mock_service.get());
+  ASSERT_TRUE(pre_invalidation_cb);
+
+  AuthChallengeFuture retry_future;
+  StartAuthChallenge(retry_future, /*first_auth_attempt=*/false,
+                     mock_service.get());
+  ASSERT_TRUE(retry_cb);
+
+  // Retry completes first with `kFreshToken`, then the superseded
+  // pre-invalidation fetch completes with `kStaleToken` within the same tick.
+  std::move(retry_cb).Run(kFreshToken);
+  ExpectResolvedOutcome(retry_future, Outcome::kSuccess, kFreshToken);
+
+  std::move(pre_invalidation_cb).Run(kStaleToken);
+  ExpectResolvedOutcome(pre_invalidation_future, Outcome::kSuccess,
+                        kStaleToken);
+
+  // Step 3: After cooldown expires, a subsequent retry must evict `kFreshToken`
+  // (proving the stale pre-invalidation fetch did not overwrite
+  // `last_delivered_token`).
+  task_environment_.FastForwardBy(
+      EnterpriseProxyService::kProxyAuthTokenInvalidationCooldown);
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(
+        mock_auth_service,
+        InvalidateAccessToken(AuthScope::kCloudSecureGateway, kFreshToken));
+    ExpectMockTokenFetch(mock_auth_service, "token_3");
+  }
+  {
+    AuthChallengeFuture next_retry_future;
+    StartAuthChallenge(next_retry_future, /*first_auth_attempt=*/false,
+                       mock_service.get());
+    ExpectResolvedOutcome(next_retry_future, Outcome::kSuccess, "token_3");
+  }
+
+  mock_service->Shutdown();
+}
+
+TEST_F(EnterpriseProxyServiceAuthChallengeTest,
+       RetrySignInRequiredDoesNotTriggerCooldownOrRedundantInvalidation) {
+  testing::StrictMock<MockEnterpriseNetworkAuthService> mock_auth_service;
+  std::unique_ptr<EnterpriseProxyService> mock_service =
+      CreateServiceWithMockAuth(mock_auth_service);
+
+  // Step 1: Seed `last_delivered_token` with `kStaleToken`.
+  ExpectMockTokenFetch(mock_auth_service, kStaleToken);
+  {
+    AuthChallengeFuture future;
+    StartAuthChallenge(future, /*first_auth_attempt=*/true, mock_service.get());
+    ExpectResolvedOutcome(future, Outcome::kSuccess, kStaleToken);
+  }
+
+  // Step 2: First retry invalidates `kStaleToken` once and fails with
+  // `kInvalidCredentials` -> `kSignInRequired`.
+  EXPECT_CALL(
+      mock_auth_service,
+      InvalidateAccessToken(AuthScope::kCloudSecureGateway, kStaleToken));
+  ExpectMockTokenFetch(mock_auth_service,
+                       base::unexpected(TokenFetchError::kInvalidCredentials));
+  {
+    AuthChallengeFuture future;
+    StartAuthChallenge(future, /*first_auth_attempt=*/false,
+                       mock_service.get());
+    ExpectResolvedOutcome(future, Outcome::kSignInRequired);
+  }
+
+  // Step 3: Immediate follow-up retry within cooldown still surfaces
+  // `kSignInRequired` and does not re-invalidate (enforced by StrictMock).
+  ExpectMockTokenFetch(mock_auth_service,
+                       base::unexpected(TokenFetchError::kInvalidCredentials));
+  {
+    base::HistogramTester histogram_tester;
+    AuthChallengeFuture future;
+    StartAuthChallenge(future, /*first_auth_attempt=*/false,
+                       mock_service.get());
+    ExpectResolvedOutcome(future, Outcome::kSignInRequired);
+    ExpectFetchOutcomeHistogram(histogram_tester, Outcome::kSignInRequired);
+    ExpectLastResolvedNetLog("sign_in_required", "invalid_credentials");
+  }
+
+  // A subsequent retry still within cooldown also remains `kSignInRequired`
+  // without re-arming cooldown or re-invalidating.
+  task_environment_.FastForwardBy(base::Seconds(5));
+  ExpectMockTokenFetch(mock_auth_service,
+                       base::unexpected(TokenFetchError::kInvalidCredentials));
+  {
+    AuthChallengeFuture future;
+    StartAuthChallenge(future, /*first_auth_attempt=*/false,
+                       mock_service.get());
+    ExpectResolvedOutcome(future, Outcome::kSignInRequired);
+  }
+
+  mock_service->Shutdown();
+}
+
+TEST_F(EnterpriseProxyServiceAuthChallengeTest,
+       RetryWithoutRecordedTokenActsAsNormalFetchAndDoesNotArmCooldown) {
+  RecordingAccessTokenRemovalObserver removal_observer(
+      identity_test_env_.identity_manager());
+
+  // Initial delivery seeds `last_delivered_token`.
+  ExpectChallengeSucceedsWithToken(kStaleToken, /*first_auth_attempt=*/true);
+  EXPECT_EQ(0, removal_observer.removal_count());
+
+  // Policy reload triggers `RecreateProvisioningDomainManagers()`, clearing
+  // `proxy_auth_retry_states_` before the proxy's 407 retry arrives.
+  SetPolicyDomains({});
+  SetPolicyDomains({kTestDomain1});
+  ASSERT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      kDefaultPvdUrl, kValidPvdJson1));
+
+  // Retry with no recorded token acts as a normal fetch: nothing to invalidate,
+  // records the delivered token, and does not arm cooldown.
+  ExpectChallengeSucceedsWithToken(kStaleToken, /*first_auth_attempt=*/false);
+  EXPECT_EQ(0, removal_observer.removal_count());
+
+  // An immediate follow-up 407 retry must still invalidate `kStaleToken` and
+  // mint `kFreshToken` rather than failing closed on cooldown.
+  ExpectChallengeSucceedsWithToken(kFreshToken, /*first_auth_attempt=*/false);
+  EXPECT_EQ(1, removal_observer.removal_count());
 }
 
 // Fixture for a service that embeds the browser user agent in proxy

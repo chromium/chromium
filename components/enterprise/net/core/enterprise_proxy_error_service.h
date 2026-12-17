@@ -114,7 +114,8 @@ class EnterpriseProxyErrorService : public KeyedService {
       const net::AuthChallengeInfo& auth_info,
       const GURL& destination_url,
       const scoped_refptr<net::HttpResponseHeaders>& response_headers,
-      int64_t navigation_id);
+      int64_t navigation_id,
+      bool first_auth_attempt);
 
   // Resolves an interception, running `callback` exactly once -- immediately
   // for the fail-closed decisions, or later once an access token has been

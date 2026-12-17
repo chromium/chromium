@@ -39,6 +39,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 @JNINamespace("enterprise::test")
 final class EnterpriseProxyAndroidSigninBridge {
     private static final String PROXY_OAUTH_SCOPE_SUBSTRING = "cloud-secure-gateway-users.access";
+    // Matches Desktop FakeGaia's 1-hour lifetime so OAuth2AccessTokenManager retains the token in
+    // its in-memory cache rather than evicting it immediately on expiration_time == base::Time().
+    private static final long DEFAULT_TOKEN_EXPIRATION_SECONDS = 3600L;
 
     private static class TestAccountManagerFacade extends FakeAccountManagerFacade {
         private volatile @Nullable String mOverrideAccessToken;
@@ -103,7 +106,11 @@ final class EnterpriseProxyAndroidSigninBridge {
                         public void onGetTokenSuccess(AccessTokenData token) {
                             String overrideToken = mOverrideAccessToken;
                             if (overrideToken != null && !overrideToken.isEmpty()) {
-                                callback.onGetTokenSuccess(new AccessTokenData(overrideToken));
+                                long expirationTimeSecs =
+                                        System.currentTimeMillis() / 1000L
+                                                + DEFAULT_TOKEN_EXPIRATION_SECONDS;
+                                callback.onGetTokenSuccess(
+                                        new AccessTokenData(overrideToken, expirationTimeSecs));
                             } else {
                                 callback.onGetTokenSuccess(token);
                             }

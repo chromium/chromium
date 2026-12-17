@@ -5,9 +5,11 @@
 #ifndef COMPONENTS_ENTERPRISE_NET_CORE_ENTERPRISE_PROXY_SERVICE_H_
 #define COMPONENTS_ENTERPRISE_NET_CORE_ENTERPRISE_PROXY_SERVICE_H_
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "base/containers/flat_map.h"
@@ -30,6 +32,7 @@
 #include "components/prefs/pref_change_registrar.h"
 #include "components/proxy_config/dynamic_routing_overlay_provider.h"
 #include "net/base/auth.h"
+#include "net/base/host_port_pair.h"
 #include "net/base/network_change_notifier.h"
 #include "net/base/proxy_chain.h"
 #include "net/http/http_response_headers.h"
@@ -85,6 +88,13 @@ class EnterpriseProxyService
   using FlushProxyStateCallback =
       base::RepeatingCallback<void(const std::vector<url::Origin>&,
                                    base::OnceClosure)>;
+
+  // Minimum interval between consecutive OAuth access-token cache invalidations
+  // for the same proxy endpoint and scope after a 407 rejection. Prevents
+  // looping retries when the proxy continues rejecting freshly minted tokens,
+  // while still allowing later revocations to trigger a fresh retry.
+  static constexpr base::TimeDelta kProxyAuthTokenInvalidationCooldown =
+      base::Seconds(30);
 
   // Outcome of the asynchronous credential fetch. Exists only for a
   // `kNeedsCredentials` match; every other decision is terminal on its own and
@@ -149,6 +159,12 @@ class EnterpriseProxyService
     // `FetchProxyAuthCredentials()` so that the RECEIVED and RESOLVED events
     // share a source ID.
     net::NetLogWithSource net_log;
+
+    // False if this request already surfaced an auth challenge (typically
+    // because the proxy rejected the credentials we supplied; note that
+    // `URLLoader::first_auth_attempt_` also flips to false after an earlier
+    // server 401 or a 407 from another proxy on a redirect hop).
+    bool first_auth_attempt = true;
   };
 
   // Pass `user_agent` only if the network stack sends no User-Agent header on
@@ -211,7 +227,8 @@ class EnterpriseProxyService
   [[nodiscard]] virtual ProxyAuthChallengeMatch ClassifyProxyAuthChallenge(
       const net::AuthChallengeInfo& auth_info,
       const GURL& destination_url,
-      const scoped_refptr<net::HttpResponseHeaders>& response_headers);
+      const scoped_refptr<net::HttpResponseHeaders>& response_headers,
+      bool first_auth_attempt);
 
   // Fetches credentials for a `kNeedsCredentials` `match`. Takes ownership of
   // `callback` and guarantees it runs exactly once, including if this service
@@ -266,6 +283,40 @@ class EnterpriseProxyService
   using ActiveProxyEndpointsMap =
       base::flat_map<net::ProxyChain, std::vector<EndpointAuthSnapshot>>;
 
+  // Represents an in-flight OAuth token fetch for a proxy authentication
+  // challenge, grouping callbacks for duplicate requests to the same proxy.
+  struct PendingAuthRequest;
+
+  // Identifies a `(scope, proxy)` endpoint in `proxy_auth_retry_states_` and
+  // when coalescing in-flight requests.
+  struct ProxyAuthEndpointKey {
+    AuthScope scope = AuthScope::kNone;
+    net::HostPortPair proxy_host_port;
+
+    friend bool operator==(const ProxyAuthEndpointKey&,
+                           const ProxyAuthEndpointKey&) = default;
+  };
+
+  // Strict weak ordering for storing `ProxyAuthEndpointKey` in
+  // `base::flat_map`.
+  struct ProxyAuthEndpointKeyLess {
+    bool operator()(const ProxyAuthEndpointKey& lhs,
+                    const ProxyAuthEndpointKey& rhs) const {
+      return std::tie(lhs.scope, lhs.proxy_host_port) <
+             std::tie(rhs.scope, rhs.proxy_host_port);
+    }
+  };
+
+  // Tracks the last bearer token delivered to a proxy endpoint, when it was
+  // last invalidated, and a monotonic invalidation generation so rejected-token
+  // 407 retries can evict stale tokens once without looping or racing with
+  // earlier in-flight fetches.
+  struct ProxyAuthRetryState {
+    std::string last_delivered_token;
+    std::optional<base::TimeTicks> last_invalidation_time;
+    uint64_t invalidation_generation = 0;
+  };
+
   void OnPolicyPrefChanged();
 
   // Collects snapshots of all currently active proxy endpoints keyed by
@@ -318,9 +369,49 @@ class EnterpriseProxyService
   // Logs refresh completion, closes the network pause, and notifies observers.
   void FinishNetworkPauseAndNotify();
 
-  // Represents an in-flight OAuth token fetch for a proxy authentication
-  // challenge, grouping callbacks for duplicate requests to the same proxy.
-  struct PendingAuthRequest;
+  static ProxyAuthEndpointKey MakeAuthEndpointKey(
+      const ProvisioningDomainProxyConfig::ProxyEndpoint& endpoint);
+
+  // Returns an in-flight request for `key` that a new challenge can attach to.
+  // Retries (`is_retry`) only coalesce onto an in-flight invalidation-retry
+  // fetch; normal challenges also prefer an invalidation-retry fetch if one
+  // exists.
+  PendingAuthRequest* FindCoalesceableAuthRequest(
+      const ProxyAuthEndpointKey& key,
+      bool is_retry);
+
+  // Returns true if an invalidation retry for `key` already occurred within
+  // `kProxyAuthTokenInvalidationCooldown`.
+  bool IsInvalidationCooldownActive(const ProxyAuthEndpointKey& key,
+                                    base::TimeTicks now) const;
+
+  // Returns true if a non-empty delivered token is currently recorded for
+  // `key`.
+  bool HasRecordedProxyAuthToken(const ProxyAuthEndpointKey& key) const;
+
+  // Returns the current monotonic invalidation generation for `key` (0 if no
+  // invalidation has occurred yet).
+  uint64_t GetInvalidationGeneration(const ProxyAuthEndpointKey& key) const;
+
+  // Evicts any previously delivered token for `key` from `auth_service_`, bumps
+  // `invalidation_generation`, arms the invalidation cooldown, and returns the
+  // evicted token. Returns an empty string without modifying state if no token
+  // is recorded.
+  std::string InvalidateLastDeliveredToken(const ProxyAuthEndpointKey& key,
+                                           base::TimeTicks now);
+
+  // Clears the recorded token and cooldown for `key` if no newer invalidation
+  // superseded `expected_invalidation_generation`, preserving
+  // `invalidation_generation` so earlier in-flight fetches remain superseded.
+  void ClearInvalidationStateIfUnchanged(
+      const ProxyAuthEndpointKey& key,
+      uint64_t expected_invalidation_generation);
+
+  // Updates `proxy_auth_retry_states_` after delivering `access_token`,
+  // ignoring fetches superseded by a newer invalidation generation.
+  void RecordDeliveredProxyAuthToken(const ProxyAuthEndpointKey& key,
+                                     const PendingAuthRequest& request,
+                                     const std::string& access_token);
 
   // Resolves variable placeholders (e.g. `${profile_id}`, `${accept_language}`,
   // `${is_isolated_mode}`) in the proxy endpoint extra headers and formats them
@@ -397,6 +488,13 @@ class EnterpriseProxyService
 
   // List of pending proxy auth requests.
   std::vector<std::unique_ptr<PendingAuthRequest>> pending_auth_requests_;
+
+  // Per-(scope, proxy) state tracking the last delivered bearer token and
+  // invalidation retry cooldown to break 407 rejection loops.
+  base::flat_map<ProxyAuthEndpointKey,
+                 ProxyAuthRetryState,
+                 ProxyAuthEndpointKeyLess>
+      proxy_auth_retry_states_;
 
   net::NetLogWithSource net_log_;
 

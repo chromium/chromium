@@ -284,11 +284,16 @@ bool ProxyServiceController::MaybeHandleProxyAuthChallenge(
   const GURL destination_url = net::GURLWithNSURL(failure_response.URL);
   const int64_t navigation_id =
       GetNavigationIdForChallenge(source, destination_url);
+  // TODO(crbug.com/589781422): Plumb `challenge.previousFailureCount > 0`
+  // through `web::WebStateDelegate::OnProxyAuthChallenge()` so iOS passes the
+  // true retry signal (`proposed_credential` is nil on retries once proxy
+  // credentials use `NSURLCredentialPersistenceNone`).
   std::optional<
       enterprise_net::EnterpriseProxyErrorService::PendingInterception>
       interception =
           enterprise_proxy_error_service_->EvaluateProxyAuthChallenge(
-              *auth_info, destination_url, response_headers, navigation_id);
+              *auth_info, destination_url, response_headers, navigation_id,
+              /*first_auth_attempt=*/true);
   if (!interception.has_value()) {
     RecordProxyAuthChallengeResult(
         SecureGatewayProxyAuthChallengeResult::kNotSecureGateway);

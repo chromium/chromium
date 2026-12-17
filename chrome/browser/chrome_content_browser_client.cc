@@ -7823,7 +7823,7 @@ ChromeContentBrowserClient::CreateLoginDelegate(
   return http_auth_coordinator_->CreateLoginDelegate(
       web_contents, browser_context, auth_info, request_id,
       is_request_for_primary_main_frame_navigation, is_request_for_navigation,
-      url, response_headers, do_not_prompt_for_login, guest,
+      url, response_headers, first_auth_attempt, do_not_prompt_for_login, guest,
       std::move(auth_required_callback));
 }
 

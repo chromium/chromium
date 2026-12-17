@@ -168,7 +168,8 @@ TEST_F(EnterpriseProxyServiceIOSTest, CredentialsEmbedMobileUserAgent) {
       url::SchemeHostPort(url::kHttpsScheme, kProxyHost, kProxyPort);
   EnterpriseProxyService::ProxyAuthChallengeMatch match =
       service->ClassifyProxyAuthChallenge(auth_info, GURL(kDestinationUrl),
-                                          /*response_headers=*/nullptr);
+                                          /*response_headers=*/nullptr,
+                                          /*first_auth_attempt=*/true);
   ASSERT_EQ(EnterpriseProxyService::ProxyAuthChallengeMatch::Decision::
                 kNeedsCredentials,
             match.decision);
@@ -220,7 +221,8 @@ TEST_F(EnterpriseProxyServiceIOSTest, AuthenticatesTrailingDotDestinationUrl) {
        {"https://example.com./", "https://app.example.com./path"}) {
     EnterpriseProxyService::ProxyAuthChallengeMatch match =
         service->ClassifyProxyAuthChallenge(auth_info, GURL(url_spec),
-                                            /*response_headers=*/nullptr);
+                                            /*response_headers=*/nullptr,
+                                            /*first_auth_attempt=*/true);
     ASSERT_EQ(EnterpriseProxyService::ProxyAuthChallengeMatch::Decision::
                   kNeedsCredentials,
               match.decision)
@@ -243,7 +245,8 @@ TEST_F(EnterpriseProxyServiceIOSTest, AuthenticatesTrailingDotDestinationUrl) {
   EnterpriseProxyService::ProxyAuthChallengeMatch disguised_error_match =
       service->ClassifyProxyAuthChallenge(disguised_error_auth_info,
                                           GURL("https://example.com./"),
-                                          /*response_headers=*/nullptr);
+                                          /*response_headers=*/nullptr,
+                                          /*first_auth_attempt=*/true);
   EXPECT_EQ(EnterpriseProxyService::ProxyAuthChallengeMatch::Decision::
                 kDisguisedError,
             disguised_error_match.decision);

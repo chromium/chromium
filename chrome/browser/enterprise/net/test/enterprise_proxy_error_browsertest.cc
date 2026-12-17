@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "base/functional/callback.h"
+#include "base/scoped_observation.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
@@ -44,6 +45,7 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_navigation_observer.h"
+#include "google_apis/gaia/gaia_constants.h"
 #include "net/http/http_status_code.h"
 #include "net/log/net_log_entry.h"
 #include "net/log/net_log_event_type.h"
@@ -967,6 +969,88 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_THAT(default_proxy_server().tunneled_targets(),
               testing::Contains(testing::HasSubstr(kDestinationHost)));
   EXPECT_EQ(1u, origin_request_count());
+}
+
+// Verifies end-to-end that when the proxy rejects the supplied OAuth2 bearer
+// token with a standard (non-disguised) HTTP 407 challenge, Chrome invalidates
+// the rejected token in IdentityManager, retries once, and fails closed with
+// the Gateway Unavailable error page instead of looping 32 CONNECT attempts
+// into ERR_TOO_MANY_RETRIES.
+IN_PROC_BROWSER_TEST_F(EnterpriseProxyErrorBrowserTest,
+                       PersistentProxyAuthRejectionInvalidatesAndFailsClosed) {
+  class TokenRemovalObserver
+      : public signin::IdentityManager::DiagnosticsObserver {
+   public:
+    explicit TokenRemovalObserver(signin::IdentityManager* identity_manager) {
+      observation_.Observe(identity_manager);
+    }
+    ~TokenRemovalObserver() override = default;
+
+    size_t removal_count() const { return removal_count_; }
+
+    void OnAccessTokenRemovedFromCache(
+        const CoreAccountId& account_id,
+        const signin::ScopeSet& scopes) override {
+      if (scopes.contains(GaiaConstants::kSecureGatewayOAuth2Scope)) {
+        ++removal_count_;
+      }
+    }
+
+   private:
+    size_t removal_count_ = 0;
+    base::ScopedObservation<signin::IdentityManager,
+                            signin::IdentityManager::DiagnosticsObserver>
+        observation_{this};
+  };
+
+  default_proxy_server().SetPostAuthChallengeHeader(
+      "Basic realm=\"cloud_secure_gateway\"");
+
+  base::ListValue domains;
+  domains.Append(CreateDomainPolicyEntry(kTestPvdDomain, /*use_oauth=*/false));
+  SetUserProxyProvisioningDomains(std::move(domains));
+  WaitForDynamicRoutesReady();
+
+  TokenRemovalObserver removal_observer(GetIdentityManager());
+  const size_t token_fetches_before = GetTokenFetchRequestCount();
+
+  base::HistogramTester histogram_tester;
+  content::WebContents* web_contents =
+      chrome_test_utils::GetActiveWebContents(this);
+  GURL destination_url = GetOriginURL(kDestinationHost, "/simple.html");
+  EXPECT_FALSE(chrome_test_utils::NavigateToURL(web_contents, destination_url));
+
+  EXPECT_EQ(0u, origin_request_count());
+  EXPECT_TRUE(was_proxy_accessed());
+  EXPECT_TRUE(was_auth_header_received());
+  // Bounded well below //net's 32-retry cap (1 unauthenticated challenge + 1
+  // authenticated attempt, plus at most a speculative preconnect/backup
+  // socket) instead of looping into ERR_TOO_MANY_RETRIES.
+  EXPECT_GE(default_proxy_server().tunneled_targets().size(), 2u);
+  EXPECT_LE(default_proxy_server().tunneled_targets().size(), 4u);
+  EXPECT_EQ(2u, GetTokenFetchRequestCount() - token_fetches_before);
+  EXPECT_EQ(1u, removal_observer.removal_count());
+
+  VerifyOtherErrorPage(web_contents);
+  VerifyErrorPageShownHistograms(
+      histogram_tester,
+      enterprise_net::EnterpriseProxyErrorData::ErrorCategory::kOther);
+
+  std::vector<net::NetLogEntry> received_entries =
+      net_log_observer().GetEntriesWithType(
+          net::NetLogEventType::ENTERPRISE_PROXY_AUTH_CHALLENGE_RECEIVED);
+  ASSERT_EQ(2u, received_entries.size());
+  EXPECT_EQ(true, received_entries[0].params.FindBool("first_auth_attempt"));
+  EXPECT_EQ(false, received_entries[1].params.FindBool("first_auth_attempt"));
+
+  std::vector<net::NetLogEntry> resolved_entries =
+      net_log_observer().GetEntriesWithType(
+          net::NetLogEventType::ENTERPRISE_PROXY_AUTH_CHALLENGE_RESOLVED);
+  ASSERT_EQ(2u, resolved_entries.size());
+  EXPECT_EQ("token_acquired", resolved_entries[0].params.FindStr("decision"));
+  EXPECT_EQ("failed", resolved_entries[1].params.FindStr("decision"));
+  EXPECT_EQ("same_token_after_invalidation",
+            resolved_entries[1].params.FindStr("failure_reason"));
 }
 
 }  // namespace enterprise::test
