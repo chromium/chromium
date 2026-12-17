@@ -6,6 +6,8 @@ package org.chromium.chrome.browser.download;
 
 import android.app.Activity;
 
+import androidx.annotation.VisibleForTesting;
+
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JniPtr;
 import org.jni_zero.JniRawPtr;
@@ -76,7 +78,8 @@ public class InsecureDownloadDialogBridge {
      * @param callbackId Native callback Id to invoke.
      */
     @CalledByNative
-    private void showDialog(
+    @VisibleForTesting
+    void showDialog(
             @Nullable WindowAndroid windowAndroid,
             @JniType("std::u16string") String fileName,
             long totalBytes,
@@ -168,7 +171,8 @@ public class InsecureDownloadDialogBridge {
     }
 
     @CalledByNative
-    private void destroy() {
+    @VisibleForTesting
+    void destroy() {
         if (mActivityStateListener != null) {
             ApplicationStatus.unregisterActivityStateListener(mActivityStateListener);
             mActivityStateListener = null;

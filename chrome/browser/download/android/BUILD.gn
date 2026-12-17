@@ -222,6 +222,7 @@ robolectric_library("junit_tests") {
     "java/src/org/chromium/chrome/browser/download/DownloadOpenRequestTest.java",
     "java/src/org/chromium/chrome/browser/download/DownloadStateModelTest.java",
     "java/src/org/chromium/chrome/browser/download/DownloadToolbarButtonControllerTest.java",
+    "java/src/org/chromium/chrome/browser/download/InsecureDownloadDialogBridgeTest.java",
     "java/src/org/chromium/chrome/browser/download/MimeUtilsUnitTest.java",
     "java/src/org/chromium/chrome/browser/download/OfflineContentAvailabilityStatusProviderTest.java",
     "java/src/org/chromium/chrome/browser/download/StringUtilsUnitTest.java",
