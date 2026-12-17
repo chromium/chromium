@@ -943,9 +943,11 @@ function assembleDescription() {
     return stack
   }
 
-  const RE_IN_ASSERT_SELECTION = new RegExp('assert_selection\\.js');
+  // Skip frames in this file and in testharness.js (e.g., from `test()` in
+  // `selection_test()`) to find the caller in the test file.
+  const RE_SKIPPED_FRAME = new RegExp('assert_selection\\.js|testharness\\.js');
   for (const line of getStack()) {
-    const match = RE_IN_ASSERT_SELECTION.exec(line);
+    const match = RE_SKIPPED_FRAME.exec(line);
     if (!match) {
       const RE_LAYOUTTESTS = new RegExp('(?<=LayoutTests/|web_tests/).*');
       return RE_LAYOUTTESTS.exec(line);
