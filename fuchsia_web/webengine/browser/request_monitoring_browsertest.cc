@@ -8,6 +8,7 @@
 
 #include "base/functional/callback.h"
 #include "base/run_loop.h"
+#include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/values.h"
@@ -250,6 +251,95 @@ IN_PROC_BROWSER_TEST_F(RequestMonitoringTest, UrlRequestRewriteSelectiveAllow) {
                                          fuchsia::web::LoadUrlParams(),
                                          page_url_localhost.spec()));
     frame.navigation_listener().RunUntilNavigationStateMatches(error_state);
+  }
+}
+
+// Tests that UrlRequestActions are re-evaluated on HTTP redirects for both
+// top-level navigations and subresource requests.
+IN_PROC_BROWSER_TEST_F(RequestMonitoringTest,
+                       UrlRequestRewriteSelectiveAllowRedirect) {
+  auto frame = FrameForTest::Create(context(), {});
+
+  // Allow 127.0.0.1.
+  fuchsia::web::UrlRequestRewriteRule rule;
+  rule.set_hosts_filter({"127.0.0.1"});
+  rule.set_action(fuchsia::web::UrlRequestAction::ALLOW);
+  std::vector<fuchsia::web::UrlRequestRewriteRule> rules;
+  rules.push_back(std::move(rule));
+
+  // Deny everything else.
+  rule = {};
+  rule.set_action(fuchsia::web::UrlRequestAction::DENY);
+  rules.push_back(std::move(rule));
+
+  base::RunLoop rules_run_loop;
+  frame->SetUrlRequestRewriteRules(
+      std::move(rules), [&rules_run_loop]() { rules_run_loop.Quit(); });
+  rules_run_loop.Run();
+
+  const GURL allowed_page_url(embedded_test_server()->GetURL(kPage1Path));
+  const GURL denied_page_server_url(embedded_test_server()->GetURL(kPage2Path));
+  const GURL denied_img_server_url(
+      embedded_test_server()->GetURL(kPage3ImgPath));
+
+  GURL::Replacements localhost_replacements;
+  localhost_replacements.SetHostStr("localhost");
+  const GURL denied_page_url =
+      denied_page_server_url.ReplaceComponents(localhost_replacements);
+  const GURL denied_img_url =
+      denied_img_server_url.ReplaceComponents(localhost_replacements);
+
+  // Redirect from 127.0.0.1 to 127.0.0.1 should be allowed.
+  {
+    const GURL redirect_url(embedded_test_server()->GetURL(
+        base::StrCat({"/server-redirect?", allowed_page_url.spec()})));
+    EXPECT_TRUE(LoadUrlAndExpectResponse(frame.GetNavigationController(),
+                                         fuchsia::web::LoadUrlParams(),
+                                         redirect_url.spec()));
+    frame.navigation_listener().RunUntilUrlAndTitleEquals(allowed_page_url,
+                                                          kPage1Title);
+    EXPECT_THAT(accumulated_requests_,
+                testing::Contains(testing::Key(allowed_page_url)));
+  }
+
+  // Main-frame redirect from 127.0.0.1 to "localhost" should be blocked.
+  {
+    const GURL redirect_url(embedded_test_server()->GetURL(
+        base::StrCat({"/server-redirect?", denied_page_url.spec()})));
+    fuchsia::web::NavigationState error_state;
+    error_state.set_page_type(fuchsia::web::PageType::ERROR);
+    error_state.set_error_detail(fuchsia::web::ErrorDetail::LOAD_FAILED);
+    EXPECT_TRUE(LoadUrlAndExpectResponse(frame.GetNavigationController(),
+                                         fuchsia::web::LoadUrlParams(),
+                                         redirect_url.spec()));
+    frame.navigation_listener().RunUntilNavigationStateMatches(error_state);
+    WaitForRequest(redirect_url);
+    EXPECT_THAT(
+        accumulated_requests_,
+        testing::Not(testing::Contains(testing::Key(denied_page_server_url))));
+  }
+
+  // Subresource redirect from 127.0.0.1 to "localhost" should be blocked.
+  {
+    EXPECT_TRUE(LoadUrlAndExpectResponse(frame.GetNavigationController(),
+                                         fuchsia::web::LoadUrlParams(),
+                                         allowed_page_url.spec()));
+    frame.navigation_listener().RunUntilUrlAndTitleEquals(allowed_page_url,
+                                                          kPage1Title);
+
+    const GURL subresource_redirect_url(embedded_test_server()->GetURL(
+        base::StrCat({"/server-redirect?", denied_img_url.spec()})));
+    EXPECT_TRUE(ExecuteJavaScript(
+        frame.get(),
+        base::StrCat({"fetch('", subresource_redirect_url.spec(),
+                      "', {mode: 'no-cors'}).then(() => { document.title = "
+                      "'loaded'; }, () => { document.title = 'blocked'; }); "
+                      "true;"})));
+    frame.navigation_listener().RunUntilTitleEquals("blocked");
+    WaitForRequest(subresource_redirect_url);
+    EXPECT_THAT(
+        accumulated_requests_,
+        testing::Not(testing::Contains(testing::Key(denied_img_server_url))));
   }
 }
 

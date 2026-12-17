@@ -11,6 +11,7 @@
 #include "base/strings/string_util.h"
 #include "base/test/bind.h"
 #include "base/test/task_environment.h"
+#include "net/base/net_errors.h"
 #include "net/http/http_request_headers.h"
 #include "net/url_request/redirect_info.h"
 #include "services/network/public/cpp/http_request_headers_update_params.h"
@@ -316,10 +317,12 @@ class TestThrottleDelegate : public blink::URLLoaderThrottle::Delegate {
   ~TestThrottleDelegate() override = default;
 
   bool canceled() const { return canceled_; }
+  int error_code() const { return error_code_; }
   std::string_view cancel_reason() const { return cancel_reason_; }
 
   void Reset() {
     canceled_ = false;
+    error_code_ = net::OK;
     cancel_reason_.clear();
   }
 
@@ -327,12 +330,14 @@ class TestThrottleDelegate : public blink::URLLoaderThrottle::Delegate {
   void CancelWithError(int error_code,
                        std::string_view custom_reason) override {
     canceled_ = true;
+    error_code_ = error_code;
     cancel_reason_ = std::string(custom_reason);
   }
   void Resume() override {}
 
  private:
   bool canceled_ = false;
+  int error_code_ = net::OK;
   std::string cancel_reason_;
 };
 
@@ -470,8 +475,300 @@ TEST_F(URLLoaderThrottleTest, ReplaceUrlReevaluatesPolicy) {
   throttle.WillStartRequest(&request, &unused_defer);
 
   EXPECT_TRUE(delegate.canceled());
+  EXPECT_EQ(delegate.error_code(), net::ERR_ABORTED);
   EXPECT_EQ(delegate.cancel_reason(),
             "Resource load blocked by embedder policy.");
+}
+
+TEST_F(URLLoaderThrottleTest, RedirectReevaluatesPolicy) {
+  mojom::UrlRequestRewriteRulesPtr rules = mojom::UrlRequestRewriteRules::New();
+
+  {
+    mojom::UrlRequestRulePtr rule = mojom::UrlRequestRule::New();
+    rule->hosts_filter =
+        std::optional<std::vector<std::string>>({"allowed.example"});
+    rule->actions.push_back(mojom::UrlRequestAction::NewPolicy(
+        mojom::UrlRequestAccessPolicy::kAllow));
+    rules->rules.push_back(std::move(rule));
+  }
+  {
+    mojom::UrlRequestRulePtr rule = mojom::UrlRequestRule::New();
+    rule->actions.push_back(mojom::UrlRequestAction::NewPolicy(
+        mojom::UrlRequestAccessPolicy::kDeny));
+    rules->rules.push_back(std::move(rule));
+  }
+
+  TestThrottleDelegate delegate;
+  URLLoaderThrottle throttle(
+      base::MakeRefCounted<UrlRequestRewriteRules>(std::move(rules)),
+      CreateCorsExemptHeadersCallback({}));
+  throttle.set_delegate(&delegate);
+
+  bool unused_defer = false;
+
+  // Direct request to denied host is blocked.
+  {
+    network::ResourceRequest request;
+    request.url = GURL("http://denied.example/test");
+    throttle.WillStartRequest(&request, &unused_defer);
+    EXPECT_TRUE(delegate.canceled());
+    EXPECT_EQ(delegate.error_code(), net::ERR_ABORTED);
+    EXPECT_EQ(delegate.cancel_reason(),
+              "Resource load blocked by embedder policy.");
+  }
+
+  delegate.Reset();
+
+  // Initial request to allowed host is permitted.
+  network::ResourceRequest request;
+  request.url = GURL("http://allowed.example/redirect");
+  throttle.WillStartRequest(&request, &unused_defer);
+  EXPECT_FALSE(delegate.canceled());
+
+  // Redirect to an allowed host is permitted.
+  net::RedirectInfo redirect_info_allowed;
+  redirect_info_allowed.new_url = GURL("http://allowed.example/another_page");
+  network::mojom::URLResponseHead response_head;
+  network::HttpRequestHeadersUpdateParams headers_update_params;
+  throttle.WillRedirectRequest(&redirect_info_allowed, response_head,
+                               &unused_defer, &headers_update_params);
+  EXPECT_FALSE(delegate.canceled());
+
+  // Redirect to denied host must be blocked.
+  net::RedirectInfo redirect_info_denied;
+  redirect_info_denied.new_url = GURL("http://denied.example/test");
+  throttle.WillRedirectRequest(&redirect_info_denied, response_head,
+                               &unused_defer, &headers_update_params);
+  EXPECT_TRUE(delegate.canceled());
+  EXPECT_EQ(delegate.error_code(), net::ERR_ABORTED);
+  EXPECT_EQ(delegate.cancel_reason(),
+            "Resource load blocked by embedder policy.");
+}
+
+TEST_F(URLLoaderThrottleTest, RedirectWithBlocklistReevaluatesPolicy) {
+  mojom::UrlRequestRewriteRulesPtr rules = mojom::UrlRequestRewriteRules::New();
+
+  {
+    mojom::UrlRequestRulePtr rule = mojom::UrlRequestRule::New();
+    rule->hosts_filter =
+        std::optional<std::vector<std::string>>({"blocked.example"});
+    rule->actions.push_back(mojom::UrlRequestAction::NewPolicy(
+        mojom::UrlRequestAccessPolicy::kDeny));
+    rules->rules.push_back(std::move(rule));
+  }
+
+  TestThrottleDelegate delegate;
+  URLLoaderThrottle throttle(
+      base::MakeRefCounted<UrlRequestRewriteRules>(std::move(rules)),
+      CreateCorsExemptHeadersCallback({}));
+  throttle.set_delegate(&delegate);
+
+  bool unused_defer = false;
+
+  // Direct request to blocked host is denied.
+  {
+    network::ResourceRequest request;
+    request.url = GURL("http://blocked.example/test");
+    throttle.WillStartRequest(&request, &unused_defer);
+    EXPECT_TRUE(delegate.canceled());
+    EXPECT_EQ(delegate.error_code(), net::ERR_ABORTED);
+    EXPECT_EQ(delegate.cancel_reason(),
+              "Resource load blocked by embedder policy.");
+  }
+
+  delegate.Reset();
+
+  // Initial request to unblocked host is permitted.
+  network::ResourceRequest request;
+  request.url = GURL("http://allowed.example/redirect");
+  throttle.WillStartRequest(&request, &unused_defer);
+  EXPECT_FALSE(delegate.canceled());
+
+  // First hop to another permitted host is allowed.
+  net::RedirectInfo redirect_info1;
+  redirect_info1.new_url = GURL("http://other.example/test");
+  network::mojom::URLResponseHead response_head;
+  network::HttpRequestHeadersUpdateParams headers_update_params1;
+  throttle.WillRedirectRequest(&redirect_info1, response_head, &unused_defer,
+                               &headers_update_params1);
+  EXPECT_FALSE(delegate.canceled());
+
+  // Subsequent hop to blocked host must be blocked.
+  net::RedirectInfo redirect_info2;
+  redirect_info2.new_url = GURL("http://blocked.example/test");
+  network::HttpRequestHeadersUpdateParams headers_update_params2;
+  throttle.WillRedirectRequest(&redirect_info2, response_head, &unused_defer,
+                               &headers_update_params2);
+  EXPECT_TRUE(delegate.canceled());
+  EXPECT_EQ(delegate.error_code(), net::ERR_ABORTED);
+  EXPECT_EQ(delegate.cancel_reason(),
+            "Resource load blocked by embedder policy.");
+}
+
+TEST_F(URLLoaderThrottleTest, RedirectWithWildcardHostRule) {
+  mojom::UrlRequestRewriteRulesPtr rules = mojom::UrlRequestRewriteRules::New();
+
+  {
+    mojom::UrlRequestRulePtr rule = mojom::UrlRequestRule::New();
+    rule->hosts_filter =
+        std::optional<std::vector<std::string>>({"*.blocked.example"});
+    rule->actions.push_back(mojom::UrlRequestAction::NewPolicy(
+        mojom::UrlRequestAccessPolicy::kDeny));
+    rules->rules.push_back(std::move(rule));
+  }
+
+  TestThrottleDelegate delegate;
+  URLLoaderThrottle throttle(
+      base::MakeRefCounted<UrlRequestRewriteRules>(std::move(rules)),
+      CreateCorsExemptHeadersCallback({}));
+  throttle.set_delegate(&delegate);
+
+  bool unused_defer = false;
+
+  network::ResourceRequest request;
+  request.url = GURL("http://allowed.example/start");
+  throttle.WillStartRequest(&request, &unused_defer);
+  EXPECT_FALSE(delegate.canceled());
+
+  network::mojom::URLResponseHead response_head;
+
+  // Redirect to wildcard subdomain of blocked host must be blocked.
+  {
+    net::RedirectInfo redirect_info;
+    redirect_info.new_url = GURL("http://sub.blocked.example/test");
+    network::HttpRequestHeadersUpdateParams headers_update_params;
+    throttle.WillRedirectRequest(&redirect_info, response_head, &unused_defer,
+                                 &headers_update_params);
+    EXPECT_TRUE(delegate.canceled());
+    EXPECT_EQ(delegate.error_code(), net::ERR_ABORTED);
+    EXPECT_EQ(delegate.cancel_reason(),
+              "Resource load blocked by embedder policy.");
+  }
+
+  delegate.Reset();
+
+  // Redirect to exact domain without prefix when wildcard is used is also
+  // blocked.
+  {
+    net::RedirectInfo redirect_info;
+    redirect_info.new_url = GURL("http://blocked.example/test");
+    network::HttpRequestHeadersUpdateParams headers_update_params;
+    throttle.WillRedirectRequest(&redirect_info, response_head, &unused_defer,
+                                 &headers_update_params);
+    EXPECT_TRUE(delegate.canceled());
+    EXPECT_EQ(delegate.error_code(), net::ERR_ABORTED);
+    EXPECT_EQ(delegate.cancel_reason(),
+              "Resource load blocked by embedder policy.");
+  }
+}
+
+TEST_F(URLLoaderThrottleTest, RedirectWithSchemePolicy) {
+  mojom::UrlRequestRewriteRulesPtr rules = mojom::UrlRequestRewriteRules::New();
+
+  {
+    mojom::UrlRequestRulePtr rule = mojom::UrlRequestRule::New();
+    rule->schemes_filter = std::optional<std::vector<std::string>>({"https"});
+    rule->actions.push_back(mojom::UrlRequestAction::NewPolicy(
+        mojom::UrlRequestAccessPolicy::kAllow));
+    rules->rules.push_back(std::move(rule));
+  }
+  {
+    mojom::UrlRequestRulePtr rule = mojom::UrlRequestRule::New();
+    rule->actions.push_back(mojom::UrlRequestAction::NewPolicy(
+        mojom::UrlRequestAccessPolicy::kDeny));
+    rules->rules.push_back(std::move(rule));
+  }
+
+  TestThrottleDelegate delegate;
+  URLLoaderThrottle throttle(
+      base::MakeRefCounted<UrlRequestRewriteRules>(std::move(rules)),
+      CreateCorsExemptHeadersCallback({}));
+  throttle.set_delegate(&delegate);
+
+  bool unused_defer = false;
+  network::ResourceRequest request;
+  request.url = GURL("https://example.com/start");
+  throttle.WillStartRequest(&request, &unused_defer);
+  EXPECT_FALSE(delegate.canceled());
+
+  net::RedirectInfo redirect_info;
+  network::mojom::URLResponseHead response_head;
+  network::HttpRequestHeadersUpdateParams headers_update_params;
+
+  // Redirect to https should be allowed.
+  redirect_info.new_url = GURL("https://another-example.com/path");
+  throttle.WillRedirectRequest(&redirect_info, response_head, &unused_defer,
+                               &headers_update_params);
+  EXPECT_FALSE(delegate.canceled());
+
+  // Redirect to http should be denied.
+  redirect_info.new_url = GURL("http://another-example.com/path");
+  throttle.WillRedirectRequest(&redirect_info, response_head, &unused_defer,
+                               &headers_update_params);
+  EXPECT_TRUE(delegate.canceled());
+  EXPECT_EQ(delegate.error_code(), net::ERR_ABORTED);
+  EXPECT_EQ(delegate.cancel_reason(),
+            "Resource load blocked by embedder policy.");
+}
+
+TEST_F(URLLoaderThrottleTest, RedirectDeniedWithAddedHeaders) {
+  mojom::UrlRequestRewriteAddHeadersPtr add_headers =
+      mojom::UrlRequestRewriteAddHeaders::New();
+  add_headers->headers.push_back(
+      mojom::UrlHeader::New("Accept-Language", "en-US"));
+  add_headers->headers.push_back(
+      mojom::UrlHeader::New("CorsExemptHeader", "Value"));
+  mojom::UrlRequestActionPtr rewrite =
+      mojom::UrlRequestAction::NewAddHeaders(std::move(add_headers));
+  std::vector<mojom::UrlRequestActionPtr> actions;
+  actions.push_back(std::move(rewrite));
+  mojom::UrlRequestRulePtr header_rule = mojom::UrlRequestRule::New();
+  header_rule->hosts_filter =
+      std::optional<std::vector<std::string>>({"allowed.example"});
+  header_rule->actions = std::move(actions);
+
+  mojom::UrlRequestRulePtr allow_rule = mojom::UrlRequestRule::New();
+  allow_rule->hosts_filter =
+      std::optional<std::vector<std::string>>({"allowed.example"});
+  allow_rule->actions.push_back(mojom::UrlRequestAction::NewPolicy(
+      mojom::UrlRequestAccessPolicy::kAllow));
+
+  mojom::UrlRequestRulePtr deny_rule = mojom::UrlRequestRule::New();
+  deny_rule->actions.push_back(
+      mojom::UrlRequestAction::NewPolicy(mojom::UrlRequestAccessPolicy::kDeny));
+
+  mojom::UrlRequestRewriteRulesPtr rules = mojom::UrlRequestRewriteRules::New();
+  rules->rules.push_back(std::move(header_rule));
+  rules->rules.push_back(std::move(allow_rule));
+  rules->rules.push_back(std::move(deny_rule));
+
+  TestThrottleDelegate delegate;
+  URLLoaderThrottle throttle(
+      base::MakeRefCounted<UrlRequestRewriteRules>(std::move(rules)),
+      CreateCorsExemptHeadersCallback({"CorsExemptHeader"}));
+  throttle.set_delegate(&delegate);
+
+  bool unused_defer = false;
+  network::ResourceRequest request;
+  request.url = GURL("http://allowed.example/page");
+  throttle.WillStartRequest(&request, &unused_defer);
+  EXPECT_FALSE(delegate.canceled());
+  EXPECT_TRUE(request.headers.HasHeader("Accept-Language"));
+  EXPECT_TRUE(request.cors_exempt_headers.HasHeader("CorsExemptHeader"));
+
+  // Redirect to denied host should be canceled.
+  net::RedirectInfo redirect_info;
+  redirect_info.new_url = GURL("http://denied.example/page");
+  network::mojom::URLResponseHead response_head;
+  network::HttpRequestHeadersUpdateParams headers_update_params;
+
+  throttle.WillRedirectRequest(&redirect_info, response_head, &unused_defer,
+                               &headers_update_params);
+  EXPECT_TRUE(delegate.canceled());
+  EXPECT_EQ(delegate.error_code(), net::ERR_ABORTED);
+  EXPECT_EQ(delegate.cancel_reason(),
+            "Resource load blocked by embedder policy.");
+  EXPECT_TRUE(headers_update_params.removed_headers.empty());
 }
 
 }  // namespace url_rewrite

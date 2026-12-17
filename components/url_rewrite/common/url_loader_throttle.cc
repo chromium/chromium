@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 
+#include "base/check.h"
 #include "base/logging.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
@@ -20,6 +21,9 @@
 
 namespace url_rewrite {
 namespace {
+
+constexpr char kBlockedByEmbedderPolicyReason[] =
+    "Resource load blocked by embedder policy.";
 
 // Returns a string representing the URL stripped of query and ref.
 std::string ClearUrlQueryRef(const GURL& url) {
@@ -147,18 +151,21 @@ bool RuleFiltersMatchUrl(const GURL& url,
   return true;
 }
 
-// Returns true if |request| is either allowed or left unblocked by any rules.
-bool IsRequestAllowed(network::ResourceRequest* request,
-                      const mojom::UrlRequestRewriteRulesPtr& rules) {
-  for (const auto& rule : rules->rules) {
-    if (rule->actions.size() != 1)
+// Returns true if |url| is either allowed or left unblocked by any rules.
+bool IsRequestAllowed(const GURL& url,
+                      const mojom::UrlRequestRewriteRules& rules) {
+  for (const auto& rule : rules.rules) {
+    if (rule->actions.size() != 1) {
       continue;
+    }
 
-    if (rule->actions[0]->which() != mojom::UrlRequestAction::Tag::kPolicy)
+    if (rule->actions[0]->which() != mojom::UrlRequestAction::Tag::kPolicy) {
       continue;
+    }
 
-    if (!RuleFiltersMatchUrl(request->url, rule))
+    if (!RuleFiltersMatchUrl(url, rule)) {
       continue;
+    }
 
     switch (rule->actions[0]->get_policy()) {
       case mojom::UrlRequestAccessPolicy::kAllow:
@@ -179,7 +186,8 @@ URLLoaderThrottle::URLLoaderThrottle(
     : rules_(std::move(rules)),
       is_header_cors_exempt_callback_(
           std::move(is_header_cors_exempt_callback)) {
-  DCHECK(rules_);
+  CHECK(rules_);
+  CHECK(rules_->data);
   DCHECK(is_header_cors_exempt_callback_);
 }
 
@@ -189,9 +197,9 @@ void URLLoaderThrottle::DetachFromCurrentSequence() {}
 
 void URLLoaderThrottle::WillStartRequest(network::ResourceRequest* request,
                                          bool* defer) {
-  if (!IsRequestAllowed(request, rules_->data)) {
+  if (!IsRequestAllowed(request->url, *rules_->data)) {
     delegate_->CancelWithError(net::ERR_ABORTED,
-                               "Resource load blocked by embedder policy.");
+                               kBlockedByEmbedderPolicyReason);
     return;
   }
 
@@ -199,9 +207,9 @@ void URLLoaderThrottle::WillStartRequest(network::ResourceRequest* request,
   for (const auto& rule : rules_->data->rules) {
     ApplyRule(request, rule);
     if (request->url != current_url) {
-      if (!IsRequestAllowed(request, rules_->data)) {
+      if (!IsRequestAllowed(request->url, *rules_->data)) {
         delegate_->CancelWithError(net::ERR_ABORTED,
-                                   "Resource load blocked by embedder policy.");
+                                   kBlockedByEmbedderPolicyReason);
         return;
       }
       current_url = request->url;
@@ -220,6 +228,12 @@ void URLLoaderThrottle::WillRedirectRequest(
     const network::mojom::URLResponseHead& response_head,
     bool* defer,
     network::HttpRequestHeadersUpdateParams* headers_update_params) {
+  if (!IsRequestAllowed(redirect_info->new_url, *rules_->data)) {
+    delegate_->CancelWithError(net::ERR_ABORTED,
+                               kBlockedByEmbedderPolicyReason);
+    return;
+  }
+
   if (added_headers_.empty()) {
     return;
   }
