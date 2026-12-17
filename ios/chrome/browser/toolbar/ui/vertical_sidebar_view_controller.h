@@ -16,11 +16,10 @@
 @class ToolbarButtonFactory;
 
 // Shows the toolbar's control buttons in the system vertical bar column (iPhone
-// Duo folded), the same way in both IAs: back and forward on top, then new tab
-// and tab grid, and the tools menu at the bottom. It also shows the assistant
-// button, above new tab, while it's visible. It only expects
-// `ToolbarButtonsConsumer` updates while active, as activating it loads its
-// view.
+// Duo folded): back and forward on top, then new tab and tab grid, and the
+// tools menu at the bottom. It also shows the assistant button, above new tab,
+// while it's visible. It only expects `ToolbarButtonsConsumer` updates while
+// active, as activating it loads its view.
 @interface VerticalSidebarViewController
     : UIViewController <PopupMenuUIUpdating, ToolbarButtonsConsumer>
 

@@ -2161,7 +2161,7 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
   // `collapsedSecondaryToolbarHeight` returns only the toolbar height above
   // the safe area. Include the bottom safe area inset for the view-height
   // constraint calculation in
-  // `nextIASecondaryToolbarHeightForFullscreenProgress:` when
+  // `secondaryToolbarHeightForFullscreenProgress:` when
   // `AppBarPosition::kBottom`, or when the bottom toolbar is at the bottom of
   // the screen, with no App Bar below it.
   if (self.layoutState.appBarPosition == AppBarPosition::kBottom ||
@@ -2246,10 +2246,10 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
   [self setFramesForHeaders:[self headerViews] atOffset:offset];
 }
 
-// Returns the Next IA secondary toolbar height for fullscreen `progress`, where
+// Returns the secondary toolbar height for fullscreen `progress`, where
 // 1.0 is fully expanded and 0.0 is fully collapsed, or `std::nullopt` if the
 // secondary toolbar is hidden.
-- (std::optional<CGFloat>)nextIASecondaryToolbarHeightForFullscreenProgress:
+- (std::optional<CGFloat>)secondaryToolbarHeightForFullscreenProgress:
     (CGFloat)progress {
   const CGFloat expandedHeight = [self secondaryToolbarHeightWithInset];
   if (expandedHeight <= 0.0) {
@@ -2280,7 +2280,7 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
   }
 
   std::optional<CGFloat> height =
-      [self nextIASecondaryToolbarHeightForFullscreenProgress:progress];
+      [self secondaryToolbarHeightForFullscreenProgress:progress];
   if (height && self.secondaryToolbarHeightConstraint.constant != *height) {
     self.secondaryToolbarHeightConstraint.constant = *height;
   }
@@ -2922,7 +2922,7 @@ const CGFloat kMaxPollingAttemptsForDismissal = 3;
                                           curve:(UIViewAnimationCurve)curve {
   CHECK(ui::GetDeviceFormFactor() != ui::DEVICE_FORM_FACTOR_TABLET);
   _isSecondaryToolbarAboveKeyboard = (keyboardHeight > 0);
-  CGFloat baseHeight = [self nextIASecondaryToolbarHeightForFullscreenProgress:
+  CGFloat baseHeight = [self secondaryToolbarHeightForFullscreenProgress:
                                  self.footerFullscreenProgress]
                            .value_or(0.0);
   CGFloat offsetRequired =

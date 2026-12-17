@@ -51,7 +51,6 @@
 #import "ios/chrome/browser/shared/public/commands/lens_overlay_commands.h"
 #import "ios/chrome/browser/shared/public/commands/open_lens_input_selection_command.h"
 #import "ios/chrome/browser/shared/public/commands/page_action_menu_commands.h"
-#import "ios/chrome/browser/shared/public/commands/page_action_menu_entry_point_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/commands/voice_search_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
@@ -256,10 +255,6 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
   if (self.isViewLoaded) {
     [self updatePlaceholderView];
   }
-}
-
-- (id<PageActionMenuEntryPointCommands>)pageActionMenuEntryPointHandler {
-  return _pageActionMenuEntrypointView;
 }
 
 - (void)setIncognito:(BOOL)incognito {
@@ -819,9 +814,6 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
                    active:_active];
   [self updateLayoutGuide:kReaderModeOptionsEntrypointGuide
                   forView:self.readerModeChipView
-                   active:_active];
-  [self updateLayoutGuide:kPageActionMenuEntrypointGuide
-                  forView:_pageActionMenuEntrypointView
                    active:_active];
   if (IsLensOverlayAllowedByPolicy(_profilePrefs)) {
     [self updateLayoutGuide:kLensOverlayEntrypointGuide

@@ -125,28 +125,7 @@ NSTimeInterval kAnimationDuration = 0.3;
   }
 }
 
-#pragma mark - PageActionMenuEntryPointCommands
-
-- (void)toggleEntryPointHighlight:(BOOL)highlight {
-  __weak __typeof(self) weakSelf = self;
-  [UIView animateWithDuration:kAnimationDuration
-                   animations:^{
-                     [weakSelf updateHighlightState:highlight];
-                   }];
-}
-
 #pragma mark - Private
-
-// Updates properties related to highlighting the button.
-- (void)updateHighlightState:(BOOL)shouldHighlight {
-  if (shouldHighlight) {
-    [self setEntrypointIconWithScale:kHighlightScaling];
-    self.tintColor = [UIColor colorNamed:kSolidWhiteColor];
-    _backgroundView.hidden = NO;
-  } else {
-    [self applyDefaultButtonState];
-  }
-}
 
 // Creates button's background view.
 - (void)createBackgroundView {
@@ -198,7 +177,6 @@ NSTimeInterval kAnimationDuration = 0.3;
   self.tintColor = [UIColor colorNamed:kToolbarButtonColor];
   self.layer.shadowOpacity = 0;
   _backgroundView.hidden = YES;
-  _backgroundView.backgroundColor = [UIColor colorNamed:kBlueColor];
 }
 
 // Sets the entry point icon with a scale factor.

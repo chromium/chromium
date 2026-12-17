@@ -25,7 +25,6 @@
 @protocol LocationBarMutator;
 @class LocationBarViewController;
 @protocol PageActionMenuCommands;
-@protocol PageActionMenuEntryPointCommands;
 class PrefService;
 @protocol ReaderModeChipVisibilityDelegate;
 @protocol SceneCommands;
@@ -140,12 +139,6 @@ enum class CustomLeadingViewType;
 
 // The Gemini command handler.
 @property(nonatomic, weak) id<GeminiCommands> geminiHandler;
-
-// The page action menu entry point handler. Returns the page action menu entry
-// point view for direct communication between a command dispatched and the page
-// action button.
-@property(nonatomic, weak, readonly) id<PageActionMenuEntryPointCommands>
-    pageActionMenuEntryPointHandler;
 
 // Whether Lens overlay is currently visible.
 @property(nonatomic, assign) BOOL lensOverlayVisible;

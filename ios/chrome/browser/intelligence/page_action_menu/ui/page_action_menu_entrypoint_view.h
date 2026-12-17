@@ -7,21 +7,16 @@
 
 #import <UIKit/UIKit.h>
 
-#import "ios/chrome/browser/shared/public/commands/page_action_menu_entry_point_commands.h"
 #import "ios/chrome/browser/shared/ui/elements/extended_touch_target_button.h"
 
 // View representing the entry point button of the page action menu.
-@interface PageActionMenuEntrypointView
-    : ExtendedTouchTargetButton <PageActionMenuEntryPointCommands>
+@interface PageActionMenuEntrypointView : ExtendedTouchTargetButton
 
 - (instancetype)init NS_DESIGNATED_INITIALIZER;
 - (instancetype)initWithFrame:(CGRect)frame NS_UNAVAILABLE;
 - (instancetype)initWithCoder:(NSCoder*)coder NS_UNAVAILABLE;
 
 @property(nonatomic, assign) BOOL newBadgeVisible;
-
-// If YES, highlights PageActionMenu entry point. Otherwise, unhighlights.
-- (void)toggleEntryPointHighlight:(BOOL)highlight;
 
 @end
 

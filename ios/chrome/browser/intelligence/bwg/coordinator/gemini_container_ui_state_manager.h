@@ -147,7 +147,7 @@ struct GeminiContainerUIState {
 - (void)updateDetent:(AssistantContainerDetent)detent;
 
 // Returns whether the container should be dismissed in its current state (i.e.
-// when floaty is minimized in zero state with Chrome Next IA enabled).
+// when floaty is minimized in zero state).
 - (BOOL)shouldBeDismissed;
 
 // Returns whether the Gemini UI is currently in Live mode.

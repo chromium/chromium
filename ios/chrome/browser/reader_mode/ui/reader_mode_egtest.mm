@@ -398,7 +398,7 @@ TAG_SMOKE_TEST(ReaderModeTestCase, testToggleReaderModeForDistillablePage);
   [self assertReaderModePageIsHidden];
 }
 
-// TODO(crbug.com/517120013): Fix and re-enable with Chrome Next IA.
+// TODO(crbug.com/517120013): Fix and re-enable.
 // Tests that Reader Mode is shown / hidden for a distillable page in
 // incognito mode.
 - (void)DISABLED_testToggleReaderModeForDistillablePageInIncognitoMode {
@@ -473,7 +473,7 @@ TAG_SMOKE_TEST(ReaderModeTestCase, testToggleReaderModeForDistillablePage);
                   @"Did not navigate to non-Reader Mode url.");
 }
 
-// TODO(crbug.com/517120013): Fix and re-enable with Chrome Next IA.
+// TODO(crbug.com/517120013): Fix and re-enable.
 // Tests that the user can show Reader Mode from the contextual panel entrypoint
 // on an eligible web page.
 - (void)
@@ -896,7 +896,7 @@ TAG_SMOKE_TEST(ReaderModeTestCase, testToggleReaderModeForDistillablePage);
   [ChromeEarlGrey verifyAccessibilityForCurrentScreen];
 }
 
-// TODO(crbug.com/517120013): Fix and re-enable with Chrome Next IA.
+// TODO(crbug.com/517120013): Fix and re-enable.
 // Tests that the contextual panel entrypoint disappears and a failure snackbar
 // is presented when distillation fails.
 - (void)DISABLED_testReaderModeDistillationFailure {
@@ -928,7 +928,7 @@ TAG_SMOKE_TEST(ReaderModeTestCase, testToggleReaderModeForDistillablePage);
   [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:snackbarMatcher];
 }
 
-// TODO(crbug.com/517120013): Fix and re-enable with Chrome Next IA.
+// TODO(crbug.com/517120013): Fix and re-enable.
 // Tests that the contextual panel entrypoint disappears and a failure snackbar
 // is presented when distillation times out.
 - (void)DISABLED_testReaderModeDistillationTimeout {
@@ -1009,7 +1009,7 @@ TAG_SMOKE_TEST(ReaderModeTestCase, testToggleReaderModeForDistillablePage);
       assertWithMatcher:grey_sufficientlyVisible()];
 }
 
-// TODO(crbug.com/517120013): Fix and re-enable with Chrome Next IA.
+// TODO(crbug.com/517120013): Fix and re-enable.
 // Tests that the user can turn on Reader Mode from the page action menu.
 - (void)DISABLED_testTurnOnReaderModeViaPageActionMenu {
   GREYAssertTrue([ChromeEarlGrey isPageActionMenuEnabled],
@@ -1185,7 +1185,7 @@ TAG_SMOKE_TEST(ReaderModeTestCase, testToggleReaderModeForDistillablePage);
   ExpectFontSize(1.0 * kReaderModeBaseFontSize);
 }
 
-// TODO(crbug.com/517120013): Fix and re-enable with Chrome Next IA.
+// TODO(crbug.com/517120013): Fix and re-enable.
 // Tests that the Reader mode badge is visible in Incognito.
 - (void)DISABLED_testReaderModeBadgeVisibleInIncognito {
   // Open a web page in Incognito.
@@ -1279,7 +1279,7 @@ TAG_SMOKE_TEST(ReaderModeTestCase, testToggleReaderModeForDistillablePage);
   }
 }
 
-// TODO(crbug.com/517120013): Fix and re-enable with Chrome Next IA.
+// TODO(crbug.com/517120013): Fix and re-enable.
 // Tests that the Reader mode chip is visible when leaving Reader mode if
 // the Page Action Menu is disabled.
 - (void)

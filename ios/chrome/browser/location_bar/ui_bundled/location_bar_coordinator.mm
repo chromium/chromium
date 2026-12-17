@@ -85,7 +85,6 @@
 #import "ios/chrome/browser/shared/public/commands/lens_commands.h"
 #import "ios/chrome/browser/shared/public/commands/lens_overlay_commands.h"
 #import "ios/chrome/browser/shared/public/commands/page_action_menu_commands.h"
-#import "ios/chrome/browser/shared/public/commands/page_action_menu_entry_point_commands.h"
 #import "ios/chrome/browser/shared/public/commands/page_info_commands.h"
 #import "ios/chrome/browser/shared/public/commands/search_image_with_lens_command.h"
 #import "ios/chrome/browser/shared/public/commands/send_tab_to_self_commands.h"
@@ -594,11 +593,6 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
 
 - (void)hideBadgeForType:(LocationBarBadgeType)type {
   [self.locationBarBadgeCoordinator hideBadgeForType:type];
-}
-
-- (void)togglePageActionMenuEntryPointHighlight:(BOOL)highlight {
-  [self.viewController.pageActionMenuEntryPointHandler
-      toggleEntryPointHighlight:highlight];
 }
 
 #pragma mark - ContextualPanelEntrypointCommands

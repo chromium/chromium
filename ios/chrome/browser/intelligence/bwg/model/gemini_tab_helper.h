@@ -145,14 +145,14 @@ class GeminiTabHelper : public web::WebStateObserver,
   // Requests the latest page context. Resolves immediately if the page is
   // restricted to surface-level metadata, or asynchronously if deep extraction
   // is required. `is_background_tab` indicates whether to bypass eligibility
-  // checks related to this tab's visibility, NextIA or Gemini Live.
+  // checks related to this tab's visibility or Gemini Live.
   void GeneratePageContext(
       base::RepeatingCallback<void(GeminiPageContext*)> callback,
       bool is_background_tab = false);
 
   // Returns the partial PageContext for the current WebState, including URL,
   // Title, and Favicon. `is_background_tab` indicates whether to bypass
-  // eligibility checks related to this tab's visibility, NextIA or Gemini Live.
+  // eligibility checks related to this tab's visibility or Gemini Live.
   GeminiPageContext* GetPartialPageContext(bool is_background_tab = false);
 
   // Returns true if a show floaty trigger should be blocked resulting in an

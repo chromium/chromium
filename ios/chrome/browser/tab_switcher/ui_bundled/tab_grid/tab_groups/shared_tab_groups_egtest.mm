@@ -1455,8 +1455,8 @@ std::unique_ptr<net::test_server::HttpResponse> HandleAttackerPage(
                       TabGroupActivityLabelOnGroupCellAtIndex(0)];
 }
 
-// TODO(crbug.com/593054245): Re-enable once Chrome Next IA wires up the Show
-// Tabs activity indicator.
+// TODO(crbug.com/593054245): Re-enable once the Show Tabs activity indicator is
+// wired up.
 // Tests that the badge on the tab switcher appears when a shared group is
 // updated and disappears when a user visits the updated page.
 - (void)DISABLED_testTabSwitcherBadge {
@@ -1527,8 +1527,8 @@ std::unique_ptr<net::test_server::HttpResponse> HandleAttackerPage(
       waitForUIElementToDisappearWithMatcher:BlueDotOnShowTabsButton()];
 }
 
-// TODO(crbug.com/593054245): Re-enable once Chrome Next IA wires up the Show
-// Tabs activity indicator.
+// TODO(crbug.com/593054245): Re-enable once the Show Tabs activity indicator is
+// wired up.
 // Tests that the activity indicators (blue dot and notification dot) on the
 // toolbar are updated when a shared group is updated.
 - (void)DISABLED_testActivityIndicatorsOnToolbar {
@@ -1581,8 +1581,8 @@ std::unique_ptr<net::test_server::HttpResponse> HandleAttackerPage(
       waitForUIElementToDisappearWithMatcher:BlueDotOnShowTabsButton()];
 }
 
-// TODO(crbug.com/593054245): Re-enable once Chrome Next IA wires up the Show
-// Tabs activity indicator.
+// TODO(crbug.com/593054245): Re-enable once the Show Tabs activity indicator is
+// wired up.
 // Tests that the activity indicators (blue dot and notification dot) on the tab
 // strip are updated when a shared group is updated.
 - (void)DISABLED_testActivityIndicatorsOnTabStrip {

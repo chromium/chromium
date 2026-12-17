@@ -61,9 +61,6 @@
 // Sets whether the location bar is at the top or bottom position.
 - (void)setTopPosition:(BOOL)topPosition;
 
-// Highlights or un-highlights the entry point for page action menu.
-- (void)togglePageActionMenuEntryPointHighlight:(BOOL)highlight;
-
 // Creates a visual copy of the location bar steady view.
 - (UIView*)locationBarSteadyViewVisualCopy;
 

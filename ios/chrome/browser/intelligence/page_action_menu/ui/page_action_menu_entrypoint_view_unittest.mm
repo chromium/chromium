@@ -111,15 +111,4 @@ TEST_F(PageActionMenuEntrypointViewTest, NewBadgeVisible) {
   EXPECT_FALSE(HasBadge());
 }
 
-// Tests that toggleEntryPointHighlight: updates the view's appearance.
-TEST_F(PageActionMenuEntrypointViewTest, ToggleHighlight) {
-  EXPECT_NSEQ(view_.tintColor, [UIColor colorNamed:kToolbarButtonColor]);
-
-  [view_ toggleEntryPointHighlight:YES];
-  EXPECT_NSEQ(view_.tintColor, [UIColor colorNamed:kSolidWhiteColor]);
-
-  [view_ toggleEntryPointHighlight:NO];
-  EXPECT_NSEQ(view_.tintColor, [UIColor colorNamed:kToolbarButtonColor]);
-}
-
 }  // namespace

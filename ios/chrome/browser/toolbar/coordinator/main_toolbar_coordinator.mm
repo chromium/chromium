@@ -39,7 +39,6 @@
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
 #import "ios/chrome/browser/shared/public/commands/location_bar_badge_commands.h"
 #import "ios/chrome/browser/shared/public/commands/new_tab_page_commands.h"
-#import "ios/chrome/browser/shared/public/commands/page_action_menu_entry_point_commands.h"
 #import "ios/chrome/browser/shared/public/commands/popup_menu_commands.h"
 #import "ios/chrome/browser/shared/public/commands/reader_mode_chip_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
@@ -154,7 +153,6 @@ UIImage* PadImageWithEdgeStretching(UIImage* snapshot,
                                       FullscreenBrowserAgentObserving,
                                       LocationBarBadgeCommands,
                                       MainToolbarMediatorDelegate,
-                                      PageActionMenuEntryPointCommands,
                                       ReaderModeChipCommands,
                                       ToolbarButtonsMediatorDelegate,
                                       ToolbarCommands,
@@ -306,11 +304,6 @@ UIImage* PadImageWithEdgeStretching(UIImage* snapshot,
   [self.browser->GetCommandDispatcher()
       startDispatchingToTarget:self
                    forProtocol:@protocol(LocationBarBadgeCommands)];
-  if (IsPageActionMenuEnabled()) {
-    [browser->GetCommandDispatcher()
-        startDispatchingToTarget:self
-                     forProtocol:@protocol(PageActionMenuEntryPointCommands)];
-  }
   [self updateLayoutForToolbarPosition:_browserLayoutState.toolbarPosition];
   self.started = YES;
 }
@@ -668,16 +661,6 @@ UIImage* PadImageWithEdgeStretching(UIImage* snapshot,
 - (void)cancelContextualPanelEntrypointLoudMoment {
   [_topLocationBarCoordinator cancelContextualPanelEntrypointLoudMoment];
   [_bottomLocationBarCoordinator cancelContextualPanelEntrypointLoudMoment];
-}
-
-#pragma mark - PageActionMenuEntryPointCommands
-
-- (void)toggleEntryPointHighlight:(BOOL)highlight {
-  CHECK(IsPageActionMenuEnabled());
-  [_topLocationBarCoordinator
-      togglePageActionMenuEntryPointHighlight:highlight];
-  [_bottomLocationBarCoordinator
-      togglePageActionMenuEntryPointHighlight:highlight];
 }
 
 #pragma mark - ToolbarCommands
