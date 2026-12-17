@@ -71,12 +71,27 @@ void SidePanelUIBase::Show(SidePanelEntry::Id entry_id,
   Show(SidePanelEntry::Key(entry_id), open_trigger, suppress_animations);
 }
 
+void SidePanelUIBase::Show(SidePanelEntry::Id entry_id,
+                           const ShowOptions& options) {
+  Show(SidePanelEntry::Key(entry_id), options);
+}
+
 void SidePanelUIBase::Show(SidePanelEntry::Key entry_key,
                            std::optional<SidePanelOpenTrigger> open_trigger,
                            bool suppress_animations) {
   std::optional<UniqueKey> unique_key = GetUniqueKeyForKey(entry_key);
   CHECK(unique_key.has_value());
-  Show(unique_key.value(), open_trigger, suppress_animations);
+  Show(unique_key.value(), open_trigger,
+       DisplayOptions{.suppress_animations = suppress_animations});
+}
+
+void SidePanelUIBase::Show(SidePanelEntry::Key entry_key,
+                           const ShowOptions& options) {
+  std::optional<UniqueKey> unique_key = GetUniqueKeyForKey(entry_key);
+  CHECK(unique_key.has_value());
+  Show(unique_key.value(), options.open_trigger,
+       DisplayOptions{.suppress_animations = options.suppress_animations,
+                      .focus_on_show = options.focus_on_show});
 }
 
 void SidePanelUIBase::ResetLoadingEntry(const SidePanelEntry::Key& key) {

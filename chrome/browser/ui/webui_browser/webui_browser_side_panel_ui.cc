@@ -90,7 +90,7 @@ content::WebContents* WebUIBrowserSidePanelUI::GetWebContentsForId(
 void WebUIBrowserSidePanelUI::Show(
     UniqueKey input,
     std::optional<SidePanelOpenTrigger> open_trigger,
-    bool suppress_animations) {
+    const DisplayOptions& options) {
   // Side panel is not supported for non-normal browsers.
   if (browser()->GetType() != BrowserWindowInterface::Type::TYPE_NORMAL) {
     return;
@@ -112,16 +112,18 @@ void WebUIBrowserSidePanelUI::Show(
 
   waiter()->WaitForEntry(
       entry, base::BindOnce(&WebUIBrowserSidePanelUI::PopulateSidePanel,
-                            base::Unretained(this), suppress_animations, input,
+                            base::Unretained(this), options, input,
                             /*open_trigger=*/std::nullopt));
 }
 
 void WebUIBrowserSidePanelUI::PopulateSidePanel(
-    bool suppress_animations,
+    const DisplayOptions& options,
     const UniqueKey& unique_key,
     std::optional<SidePanelOpenTrigger> open_trigger,
     SidePanelEntry* entry,
     std::optional<std::unique_ptr<views::View>> content_view) {
+  // TODO(crbug.com/594733383): Honor `options.focus_on_show` once a caller
+  // requiring non-focusing side panel opens is enabled on WebUI browser.
   pending_hide_reason_.reset();
   if (IsSidePanelShowing()) {
     SidePanelEntry* previous_entry = GetEntryForUniqueKey(*current_key());
@@ -179,7 +181,7 @@ void WebUIBrowserSidePanelUI::MaybeShowEntryOnTabStripModelChanged(
 
   if (unique_key.has_value()) {
     Show(*unique_key, SidePanelOpenTrigger::kTabChanged,
-         /*suppress_animations=*/true);
+         DisplayOptions{.suppress_animations = true});
     return;
   }
 

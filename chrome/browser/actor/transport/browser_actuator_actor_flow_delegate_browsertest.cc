@@ -57,9 +57,13 @@
 #include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/tabs/public/tab_features.h"
+#include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/side_panel/actor_task/actor_task_side_panel_coordinator.h"
+#include "chrome/browser/ui/views/side_panel/side_panel.h"
 #include "ui/base/base_window.h"
 #include "ui/base/unowned_user_data/user_data_factory.h"
+#include "ui/views/controls/webview/webview.h"
+#include "ui/views/focus/focus_manager.h"
 #include "url/gurl.h"
 #endif
 
@@ -554,11 +558,26 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_TRUE(browser);
   SidePanelUI* side_panel_ui = SidePanelUI::From(browser);
   ASSERT_TRUE(side_panel_ui);
+  // Restore normal load gating so `PopulateSidePanel()` runs after `ShowUI()`
+  // makes the side panel WebView visible and focusable, matching production.
+  side_panel_ui->SetNoDelaysForTesting(false);
+
+  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser);
+  ASSERT_TRUE(browser_view);
+  browser_view->GetActiveContentsWebView()->RequestFocus();
+  views::FocusManager* focus_manager = browser_view->GetFocusManager();
+  ASSERT_TRUE(focus_manager);
+  ASSERT_EQ(focus_manager->GetStoredFocusView(),
+            browser_view->GetActiveContentsWebView());
 
   TaskId gemini_task = CreateTaskWithGeminiConversation("gemini-conv-task-ui");
   flow_delegate().OnTabAddedToTask(gemini_task, tab->GetHandle());
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return IsActorTaskSidePanelShowing(browser); }));
+  EXPECT_EQ(focus_manager->GetStoredFocusView(),
+            browser_view->GetActiveContentsWebView());
+  EXPECT_FALSE(browser_view->side_panel()->Contains(
+      focus_manager->GetStoredFocusView()));
   EXPECT_FALSE(glic::GlicSidePanelCoordinator::IsGlicSidePanelActive(tab));
   EXPECT_EQ(GetInstanceForTab(tab), nullptr);
 

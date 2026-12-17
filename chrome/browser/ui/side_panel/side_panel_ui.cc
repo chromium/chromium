@@ -5,8 +5,12 @@
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/side_panel/side_panel_enums.h"
 
 DEFINE_USER_DATA(SidePanelUI);
+
+SidePanelUI::ShowOptions::ShowOptions(SidePanelOpenTrigger open_trigger)
+    : open_trigger(open_trigger) {}
 
 // static
 SidePanelUI* SidePanelUI::From(BrowserWindowInterface* browser) {

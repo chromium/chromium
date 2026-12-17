@@ -16,6 +16,7 @@
 #include "base/i18n/test/scoped_rtl_for_testing.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/scoped_observation.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/to_string.h"
 #include "base/strings/utf_string_conversions.h"
@@ -92,13 +93,16 @@
 #include "extensions/common/extension_builder.h"
 #include "extensions/test/test_extension_dir.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/actions/actions.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/compositor/layer.h"
 #include "ui/menus/simple_menu_model.h"
+#include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/separator.h"
 #include "ui/views/controls/webview/webview.h"
+#include "ui/views/focus/focus_manager.h"
 #include "ui/views/test/button_test_api.h"
 #include "ui/views/test/views_test_utils.h"
 #include "ui/views/view.h"
@@ -3629,4 +3633,107 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_FALSE(GetSidePanel()->GetVisible());
   EXPECT_TRUE(GetSidePanel()->GetContentParentView()->children().empty());
   bookmarks_entry->RemoveObserver(&observer);
+}
+
+IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
+                       ShowWithOptionsWithoutFocusPreservesFocus) {
+  Init();
+  coordinator()->DisableAnimationsForTesting();
+
+  // Register a focusable entry so `RequestFocus()` on the entry's content view
+  // moves `FocusManager`'s stored focus when `focus_on_show` is true.
+  const SidePanelEntry::Key key(SidePanelEntry::Id::kAboutThisSite);
+  ASSERT_TRUE(global_registry()->Register(std::make_unique<SidePanelEntry>(
+      key, base::BindRepeating([](SidePanelEntryScope&) {
+        auto view = std::make_unique<views::View>();
+        view->SetFocusBehavior(views::View::FocusBehavior::ALWAYS);
+        view->GetViewAccessibility().SetRole(ax::mojom::Role::kRegion);
+        view->GetViewAccessibility().SetName(u"Test side panel");
+        return SidePanelNativeView(std::move(view));
+      }),
+      /*default_content_width_callback=*/base::NullCallback())));
+  SidePanelEntry* const entry = global_registry()->GetEntryForKey(key);
+  ASSERT_TRUE(entry);
+
+  BrowserView* const browser_view =
+      BrowserView::GetBrowserViewForBrowser(browser());
+  views::FocusManager* const focus_manager = browser_view->GetFocusManager();
+  ASSERT_TRUE(focus_manager);
+
+  views::View* const contents_web_view =
+      browser_view->GetActiveContentsWebView();
+  ASSERT_TRUE(contents_web_view);
+  contents_web_view->RequestFocus();
+  ASSERT_EQ(focus_manager->GetStoredFocusView(), contents_web_view);
+
+  SidePanelUI::ShowOptions no_focus_options(SidePanelOpenTrigger::kActorTask);
+  no_focus_options.focus_on_show = false;
+  coordinator()->Show(key, no_focus_options);
+
+  ASSERT_TRUE(coordinator()->IsSidePanelEntryShowing(key));
+  EXPECT_EQ(entry->last_open_trigger(), SidePanelOpenTrigger::kActorTask);
+  EXPECT_EQ(focus_manager->GetStoredFocusView(), contents_web_view);
+  EXPECT_FALSE(GetSidePanel()->Contains(focus_manager->GetStoredFocusView()));
+
+  coordinator()->Close();
+  ASSERT_FALSE(coordinator()->IsSidePanelShowing());
+  EXPECT_EQ(focus_manager->GetStoredFocusView(), contents_web_view);
+
+  // Opening with default `ShowOptions` (`focus_on_show = true`) moves focus
+  // into the side panel.
+  coordinator()->Show(key,
+                      SidePanelUI::ShowOptions(
+                          SidePanelOpenTrigger::kPinnedEntryToolbarButton));
+  ASSERT_TRUE(coordinator()->IsSidePanelEntryShowing(key));
+  EXPECT_EQ(entry->last_open_trigger(),
+            SidePanelOpenTrigger::kPinnedEntryToolbarButton);
+  EXPECT_TRUE(GetSidePanel()->Contains(focus_manager->GetStoredFocusView()));
+}
+
+IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
+                       ShowWithOptionsSuppressesAnimationsAndCancelsClose) {
+  Init();
+
+  const SidePanelEntry::Key bookmarks_key(SidePanelEntry::Id::kBookmarks);
+  SidePanelEntry* const bookmarks_entry =
+      global_registry()->GetEntryForKey(bookmarks_key);
+  ASSERT_TRUE(bookmarks_entry);
+
+  // `suppress_animations = true` opens immediately without entering `kOpening`,
+  // even when animations are enabled on the coordinator.
+  SidePanelUI::ShowOptions options(
+      SidePanelOpenTrigger::kPinnedEntryToolbarButton);
+  options.suppress_animations = true;
+  coordinator()->Show(SidePanelEntry::Id::kBookmarks, options);
+
+  EXPECT_EQ(GetSidePanel()->state(), SidePanel::State::kOpen);
+  EXPECT_TRUE(coordinator()->IsSidePanelEntryShowing(bookmarks_key));
+  EXPECT_EQ(bookmarks_entry->last_open_trigger(),
+            SidePanelOpenTrigger::kPinnedEntryToolbarButton);
+
+  // Start an animated close, then re-show the closing entry with `ShowOptions`
+  // to verify the close is cancelled cleanly without animation.
+  class HideCancelledObserver : public SidePanelEntryObserver {
+   public:
+    void OnEntryHideCancelled(SidePanelEntry* entry) override {
+      hide_cancelled_ = true;
+    }
+
+    bool hide_cancelled() const { return hide_cancelled_; }
+
+   private:
+    bool hide_cancelled_ = false;
+  };
+  HideCancelledObserver observer;
+  base::ScopedObservation<SidePanelEntry, SidePanelEntryObserver> observation(
+      &observer);
+  observation.Observe(bookmarks_entry);
+
+  coordinator()->Close();
+  ASSERT_EQ(GetSidePanel()->state(), SidePanel::State::kClosing);
+
+  coordinator()->Show(SidePanelEntry::Id::kBookmarks, options);
+  EXPECT_TRUE(observer.hide_cancelled());
+  EXPECT_EQ(GetSidePanel()->state(), SidePanel::State::kOpen);
+  EXPECT_TRUE(coordinator()->IsSidePanelEntryShowing(bookmarks_key));
 }

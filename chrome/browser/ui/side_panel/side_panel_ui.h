@@ -33,10 +33,26 @@ class SidePanelUI {
 
   virtual void TearDownPreBrowserWindowDestruction() {}
 
+  // Options controlling how `Show()` opens a side panel entry.
+  struct ShowOptions {
+    explicit ShowOptions(SidePanelOpenTrigger open_trigger);
+
+    SidePanelOpenTrigger open_trigger;
+    bool suppress_animations = false;
+    // Whether to move keyboard focus into the side panel view when opening from
+    // a closed state. Set to false for automated opens that must not steal
+    // focus from the active tab or omnibox. Currently honored only by the Views
+    // `SidePanelCoordinator` (ignored on Android and WebUI browser).
+    bool focus_on_show = true;
+  };
+
   // Open side panel with entry_id.
+  // TODO(crbug.com/503719405): Migrate legacy callers to ShowOptions and remove
+  // the 3-arg Show() overloads once open_trigger is non-optional everywhere.
   virtual void Show(SidePanelEntryId entry_id,
                     std::optional<SidePanelOpenTrigger> open_trigger,
                     bool suppress_animations) = 0;
+  virtual void Show(SidePanelEntryId entry_id, const ShowOptions& options) = 0;
   void Show(SidePanelEntryId entry_id,
             std::optional<SidePanelOpenTrigger> open_trigger) {
     Show(entry_id, open_trigger, /*suppress_animations=*/false);
@@ -49,6 +65,8 @@ class SidePanelUI {
   virtual void Show(SidePanelEntryKey entry_key,
                     std::optional<SidePanelOpenTrigger> open_trigger,
                     bool suppress_animations) = 0;
+  virtual void Show(SidePanelEntryKey entry_key,
+                    const ShowOptions& options) = 0;
   void Show(SidePanelEntryKey entry_key,
             std::optional<SidePanelOpenTrigger> open_trigger) {
     Show(entry_key, open_trigger, /*suppress_animations=*/false);

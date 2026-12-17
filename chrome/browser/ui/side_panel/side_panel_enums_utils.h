@@ -76,6 +76,8 @@ inline std::string ToString(SidePanelOpenTrigger trigger) {
       return "ReadAnythingUnknown";
     case SidePanelOpenTrigger::kPdfTranslation:
       return "PdfTranslation";
+    case SidePanelOpenTrigger::kActorTask:
+      return "ActorTask";
     case SidePanelOpenTrigger::kUnknown:
       return "Unknown";
   }

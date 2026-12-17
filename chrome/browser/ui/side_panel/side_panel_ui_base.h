@@ -63,9 +63,11 @@ class SidePanelUIBase : public SidePanelUI {
   void Show(SidePanelEntry::Id entry_id,
             std::optional<SidePanelOpenTrigger> open_trigger,
             bool suppress_animations) override;
+  void Show(SidePanelEntry::Id entry_id, const ShowOptions& options) override;
   void Show(SidePanelEntry::Key entry_key,
             std::optional<SidePanelOpenTrigger> open_trigger,
             bool suppress_animations) override;
+  void Show(SidePanelEntry::Key entry_key, const ShowOptions& options) override;
   void ResetLoadingEntry(const SidePanelEntry::Key& key) override;
   std::optional<SidePanelEntry::Id> GetCurrentEntryId() const override;
   std::optional<SidePanelEntry::Key> GetCurrentEntryKey() const override;
@@ -129,19 +131,28 @@ class SidePanelUIBase : public SidePanelUI {
     base::RepeatingCallbackList<void()> shown_callback_list;
   };
 
+  // Presentation options shared by both the legacy `Show()` overloads (whose
+  // `open_trigger` is optional) and `Show(..., const ShowOptions&)`.
+  // TODO(crbug.com/503719405): Collapse into SidePanelUI::ShowOptions once
+  // open_trigger is non-optional for all Show() callers.
+  struct DisplayOptions {
+    bool suppress_animations = false;
+    bool focus_on_show = true;
+  };
+
   // This method does not show the side panel. Instead, it queues the side panel
   // to be shown once the contents have been loaded. This process may be either
   // synchronous or asynchronous.
   virtual void Show(UniqueKey entry,
                     std::optional<SidePanelOpenTrigger> open_trigger,
-                    bool suppress_animations) = 0;
+                    const DisplayOptions& options) = 0;
 
   // Removes existing SidePanelEntry contents from the side panel if any exist
   // and populates the side panel with the provided SidePanelEntry and
   // `content_view` if provided, otherwise get the content_view from the
   // provided SidePanelEntry.
   virtual void PopulateSidePanel(
-      bool suppress_animations,
+      const DisplayOptions& options,
       const UniqueKey& unique_key,
       std::optional<SidePanelOpenTrigger> open_trigger,
       SidePanelEntry* entry,

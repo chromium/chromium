@@ -50,7 +50,8 @@ enum class SidePanelOpenTrigger {
   kReadAnythingUnknown = 31,
   kUnknown = 32,
   kPdfTranslation = 33,
-  kMaxValue = kPdfTranslation,
+  kActorTask = 34,
+  kMaxValue = kActorTask,
 };
 // LINT.ThenChange(//tools/metrics/histograms/enums.xml:SidePanelOpenTrigger)
 

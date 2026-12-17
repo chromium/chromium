@@ -33,6 +33,7 @@
 #include "base/feature_list.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
+#include "chrome/browser/ui/side_panel/side_panel_enums.h"
 #include "chrome/browser/ui/side_panel/side_panel_registry.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/common/chrome_features.h"
@@ -103,9 +104,11 @@ glic::GlicKeyedService* GetConsentedGlicService(
 
 #if !BUILDFLAG(IS_ANDROID)
 enum class SidePanelOpenMode {
-  // Automated open: skip background tabs and avoid replacing an open panel.
+  // Automated open: skip background tabs, avoid replacing an open panel, and
+  // preserve keyboard focus.
   kPassive,
-  // User-initiated open: show even if another side panel is currently open.
+  // User-initiated open: show even if another side panel is currently open and
+  // focus the panel.
   kUserInitiated,
 };
 
@@ -127,11 +130,9 @@ void ShowActorTaskSidePanel(const ActiveTaskTab& active_task_tab,
        side_panel_ui->IsSidePanelShowing())) {
     return;
   }
-  // TODO(crbug.com/594733383): `SidePanelCoordinator::PopulateSidePanel()`
-  // focuses the side panel on open. Plumb a non-focusing auto-open option
-  // through `SidePanelUI::Show()` for passive opens before enabling
-  // `features::kActorTaskUi`.
-  side_panel_ui->Show(SidePanelEntryId::kActorTask);
+  SidePanelUI::ShowOptions options(SidePanelOpenTrigger::kActorTask);
+  options.focus_on_show = (open_mode == SidePanelOpenMode::kUserInitiated);
+  side_panel_ui->Show(SidePanelEntryId::kActorTask, options);
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 

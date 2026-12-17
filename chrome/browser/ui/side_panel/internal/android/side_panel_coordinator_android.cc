@@ -250,7 +250,7 @@ void SidePanelCoordinatorAndroid::OnActiveChanged(bool active) {
             active_tab->GetHandle());
     if (deferred_entry) {
       Show(deferred_entry->key, SidePanelOpenTrigger::kTabChanged,
-           /*suppress_animations=*/true);
+           DisplayOptions{.suppress_animations = true});
     }
   }
 }
@@ -450,7 +450,7 @@ void SidePanelCoordinatorAndroid::OnTabSelected(TabAndroid* new_tab) {
   // Check if we have an entry to show for the new tab.
   if (std::optional<ShowableKey> showable_key = GetKeyToShow(new_tab)) {
     Show(showable_key->key, SidePanelOpenTrigger::kTabChanged,
-         /*suppress_animations=*/true);
+         DisplayOptions{.suppress_animations = true});
     return;
   }
 
@@ -514,7 +514,7 @@ void SidePanelCoordinatorAndroid::OnWillAutoRestore() {
 
   if (!showable_key->deferred_reason) {
     Show(showable_key->key, SidePanelOpenTrigger::kTabChanged,
-         /*suppress_animations=*/true);
+         DisplayOptions{.suppress_animations = true});
     return;
   }
 
@@ -526,12 +526,12 @@ void SidePanelCoordinatorAndroid::OnWillAutoRestore() {
       // TODO(crbug.com/527985639): Rename `kWindowResized` as
       // `kInsufficientSpace`.
       Show(showable_key->key, SidePanelOpenTrigger::kWindowResized,
-           /*suppress_animations=*/true);
+           DisplayOptions{.suppress_animations = true});
       break;
     case DeferredReason::kInactiveTabModel:
     case DeferredReason::kPreparingForUndoTabClosure:
       Show(showable_key->key, SidePanelOpenTrigger::kTabChanged,
-           /*suppress_animations=*/true);
+           DisplayOptions{.suppress_animations = true});
       break;
   }
 }
@@ -575,7 +575,7 @@ void SidePanelCoordinatorAndroid::Toggle(SidePanelEntryKey key,
 
   std::optional<UniqueKey> unique_key = GetUniqueKeyForKey(key);
   if (unique_key.has_value()) {
-    Show(unique_key.value(), open_trigger, /*suppress_animations=*/false);
+    Show(unique_key.value(), open_trigger, DisplayOptions{});
   }
 }
 
@@ -668,7 +668,8 @@ bool SidePanelCoordinatorAndroid::
 void SidePanelCoordinatorAndroid::Show(
     UniqueKey key,
     std::optional<SidePanelOpenTrigger> open_trigger,
-    bool suppress_animations) {
+    const DisplayOptions& options) {
+  const bool suppress_animations = options.suppress_animations;
   // TODO(crbug.com/503719405): Remove CHECK once param is non-optional.
   CHECK(open_trigger.has_value());
   SPLOG("Show - key: " << key << ", open_trigger: "
@@ -727,17 +728,20 @@ void SidePanelCoordinatorAndroid::Show(
                                                     open_trigger);
 
   waiter()->WaitForEntry(
-      entry, base::BindOnce(&SidePanelCoordinatorAndroid::PopulateSidePanel,
-                            base::Unretained(this), suppress_animations, key,
-                            open_trigger));
+      entry,
+      base::BindOnce(&SidePanelCoordinatorAndroid::PopulateSidePanel,
+                     base::Unretained(this), options, key, open_trigger));
 }
 
 void SidePanelCoordinatorAndroid::PopulateSidePanel(
-    bool suppress_animations,
+    const DisplayOptions& options,
     const UniqueKey& unique_key,
     std::optional<SidePanelOpenTrigger> open_trigger,
     SidePanelEntry* entry,
     std::optional<SidePanelNativeView> content_view) {
+  // TODO(crbug.com/594733383): Honor `options.focus_on_show` once a caller
+  // requiring non-focusing side panel opens is enabled on Android.
+  const bool suppress_animations = options.suppress_animations;
   // TODO(crbug.com/503719405): Remove CHECK once param is non-optional.
   CHECK(open_trigger.has_value());
 

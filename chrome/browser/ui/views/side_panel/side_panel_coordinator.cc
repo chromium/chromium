@@ -98,7 +98,7 @@ void SidePanelCoordinator::Toggle(SidePanelEntryKey key,
 
   std::optional<UniqueKey> unique_key = GetUniqueKeyForKey(key);
   if (unique_key.has_value()) {
-    Show(unique_key.value(), open_trigger, /*suppress_animations=*/false);
+    Show(unique_key.value(), open_trigger, DisplayOptions{});
   }
 }
 
@@ -144,7 +144,7 @@ void SidePanelCoordinator::DisableAnimationsForTesting() {
 void SidePanelCoordinator::Show(
     UniqueKey input,
     std::optional<SidePanelOpenTrigger> open_trigger,
-    bool suppress_animations) {
+    const DisplayOptions& options) {
   AssertReentrancyAllowed();
   // Side panel is not supported for non-normal browsers.
   if (browser_->GetType() != BrowserWindowInterface::Type::TYPE_NORMAL) {
@@ -184,7 +184,7 @@ void SidePanelCoordinator::Show(
     // If the side panel is in the process of closing, show it instead.
     if (side_panel->state() == SidePanel::State::kClosing) {
       pending_hide_reason_.reset();
-      side_panel->Open(/*animated=*/!suppress_animations);
+      side_panel->Open(/*animated=*/!options.suppress_animations);
       // The zoom commands can target the side panel again.
       zoom_helper_.UpdateZoomCommands();
       side_panel_toolbar_pinning_controller_->UpdateActiveState(
@@ -200,9 +200,9 @@ void SidePanelCoordinator::Show(
                                                     open_trigger);
 
   waiter()->WaitForEntry(
-      entry, base::BindOnce(&SidePanelCoordinator::PopulateSidePanel,
-                            base::Unretained(this), suppress_animations, input,
-                            open_trigger));
+      entry,
+      base::BindOnce(&SidePanelCoordinator::PopulateSidePanel,
+                     base::Unretained(this), options, input, open_trigger));
 }
 
 // There are 3 different contexts in which the side panel can be closed. All go
@@ -299,7 +299,7 @@ base::WeakPtr<SidePanelEntry> SidePanelCoordinator::GetCurrentEntry() const {
 }
 
 void SidePanelCoordinator::PopulateSidePanel(
-    bool suppress_animations,
+    const DisplayOptions& options,
     const UniqueKey& unique_key,
     std::optional<SidePanelOpenTrigger> open_trigger,
     SidePanelEntry* entry,
@@ -378,7 +378,7 @@ void SidePanelCoordinator::PopulateSidePanel(
     contextual_registry->ResetActiveEntry();
   }
   const std::optional<UniqueKey> previous_key = current_key();
-  side_panel->Open(/*animated=*/!suppress_animations);
+  side_panel->Open(/*animated=*/!options.suppress_animations);
   SetCurrentKey(unique_key);
   zoom_helper_.SetShowingContent(content_tracker.view());
 
@@ -409,7 +409,7 @@ void SidePanelCoordinator::PopulateSidePanel(
       side_panel->IsClosing()) {
     return;
   }
-  if (!had_previous_entry && content_tracker.view()) {
+  if (options.focus_on_show && !had_previous_entry && content_tracker.view()) {
     content_tracker.view()->RequestFocus();
   }
 
@@ -442,7 +442,7 @@ void SidePanelCoordinator::MaybeShowEntryOnTabStripModelChanged(
     // if one is found, show it.
     if (std::optional<UniqueKey> unique_key = GetNewActiveKeyOnTabChanged()) {
       Show(unique_key.value(), SidePanelOpenTrigger::kTabChanged,
-           /*suppress_animations=*/true);
+           DisplayOptions{.suppress_animations = true});
     } else {
       // If there is no suitable entry to be shown after the tab switch, cache
       // the view of the old contextual registry (if it was active), and close
@@ -475,7 +475,7 @@ void SidePanelCoordinator::MaybeShowEntryOnTabStripModelChanged(
     Show({browser_->GetActiveTabInterface()->GetHandle(),
           (*active_entry)->key()},
          SidePanelOpenTrigger::kTabChanged,
-         /*suppress_animations=*/true);
+         DisplayOptions{.suppress_animations = true});
   }
 }
 

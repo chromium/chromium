@@ -44,9 +44,9 @@ class WebUIBrowserSidePanelUI : public SidePanelUIBase {
   // SidePanelUIBase:
   void Show(UniqueKey entry,
             std::optional<SidePanelOpenTrigger> open_trigger,
-            bool suppress_animations) override;
+            const DisplayOptions& options) override;
   void PopulateSidePanel(
-      bool suppress_animations,
+      const DisplayOptions& options,
       const UniqueKey& unique_key,
       std::optional<SidePanelOpenTrigger> open_trigger,
       SidePanelEntry* entry,

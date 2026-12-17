@@ -64,7 +64,7 @@ class SidePanelCoordinator final : public SidePanelUIBase,
   using SidePanelUIBase::Show;
   void Show(UniqueKey entry,
             std::optional<SidePanelOpenTrigger> open_trigger,
-            bool suppress_animations) override;
+            const DisplayOptions& options) override;
 
   void SetNoDelaysForTesting(bool no_delays_for_testing) override;
 
@@ -85,7 +85,7 @@ class SidePanelCoordinator final : public SidePanelUIBase,
 
   // SidePanelUIBase:
   void PopulateSidePanel(
-      bool suppress_animations,
+      const DisplayOptions& options,
       const UniqueKey& unique_key,
       std::optional<SidePanelOpenTrigger> open_trigger,
       SidePanelEntry* entry,

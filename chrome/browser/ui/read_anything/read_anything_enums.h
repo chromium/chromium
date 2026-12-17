@@ -119,6 +119,7 @@ inline ReadAnythingOpenTrigger SidePanelToReadAnythingOpenTrigger(
 #endif
     case SidePanelOpenTrigger::kGlicOpened:
     case SidePanelOpenTrigger::kContextualTasks:
+    case SidePanelOpenTrigger::kActorTask:
     case SidePanelOpenTrigger::kUnknown:
       return ReadAnythingOpenTrigger::kUnknown;
   }
