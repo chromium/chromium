@@ -48,6 +48,7 @@ import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.View.OnDragListener;
+import android.view.ViewGroup;
 import android.view.ViewGroup.MarginLayoutParams;
 import android.widget.FrameLayout;
 
@@ -3883,6 +3884,221 @@ public class CompositorViewHolderUnitTest {
         secondTab.getContentView().setEventOffsetHandlerForDragDrop(mock(EventOffsetHandler.class));
     }
 
+    @Test
+    public void testUpdateWebContentsSize_tabWithoutForegroundTabHolder_usesFirstStableHeights() {
+        // Arrange: the keyboard resizes content. Size the WebContents of the current tab while the
+        // keyboard is hidden, so that this height is the stable height for the closed keyboard of
+        // the first ForegroundTabHolder. Add a tab that no ForegroundTabHolder shows.
+        mCompositorViewHolder.updateVirtualKeyboardMode(VirtualKeyboardMode.RESIZES_CONTENT);
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(false);
+        mCompositorViewHolder.setWidthForTesting(VIEWPORT_WIDTH);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+        Tab otherTab = addTabWithContent();
+
+        // Act: the keyboard shows, and the view is taller for a moment. Size the other tab.
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(true);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT + 100);
+        mCompositorViewHolder.updateWebContentsSize(otherTab);
+
+        // Assert: the stable height of the first ForegroundTabHolder clamps the height of the
+        // other tab.
+        verify(otherTab.getWebContents()).setSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT - TOOLBAR_HEIGHT);
+    }
+
+    @Test
+    public void testUpdateWebContentsSize_secondForegroundTab_usesItsOwnStableHeights() {
+        // Arrange: the keyboard resizes content. Size the WebContents of the current tab while the
+        // keyboard is hidden, so that this height is the stable height for the closed keyboard of
+        // the first ForegroundTabHolder. Give the second ForegroundTabHolder a tab.
+        mCompositorViewHolder.updateVirtualKeyboardMode(VirtualKeyboardMode.RESIZES_CONTENT);
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(false);
+        mCompositorViewHolder.setWidthForTesting(VIEWPORT_WIDTH);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+        Tab secondTab = addSecondForegroundTab();
+
+        // Act: the keyboard shows, and the view is taller for a moment. Size the second tab.
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(true);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT + 100);
+        mCompositorViewHolder.updateWebContentsSize(secondTab);
+
+        // Assert: the second tab gets the new height. The stable height of the first
+        // ForegroundTabHolder does not clamp it.
+        verify(secondTab.getWebContents())
+                .setSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT + 100 - TOOLBAR_HEIGHT);
+    }
+
+    @Test
+    public void testOverlayGeometry_keyboardHides_secondForegroundTabThatWasNotTold_isNotTold() {
+        // Arrange: the keyboard overlays content. Give the second ForegroundTabHolder a tab whose
+        // ContentView is attached to the window. The keyboard is shown, and only the WebContents
+        // of the current tab is sized, so only it is told the keyboard geometry.
+        mCompositorViewHolder.updateVirtualKeyboardMode(VirtualKeyboardMode.OVERLAYS_CONTENT);
+        Tab secondTab = addSecondForegroundTab();
+        WebContents secondWebContents = secondTab.getWebContents();
+        mActivity.addContentView(
+                secondTab.getContentView(),
+                new ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(true);
+        when(mMockKeyboard.calculateTotalKeyboardHeight(any())).thenReturn(KEYBOARD_HEIGHT);
+        mCompositorViewHolder.setWidthForTesting(VIEWPORT_WIDTH);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+        clearInvocations(mCompositorViewJni);
+
+        // Act: the keyboard hides. Size the second tab, then the current tab.
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(false);
+        when(mMockKeyboard.calculateTotalKeyboardHeight(any())).thenReturn(0);
+        mCompositorViewHolder.updateWebContentsSize(secondTab);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+
+        // Assert: the WebContents of the second tab was never told that the keyboard shows, so it
+        // is not told that the keyboard hid. The WebContents of the current tab is told.
+        verify(mCompositorViewJni, never())
+                .notifyVirtualKeyboardOverlayRect(
+                        any(), eq(secondWebContents), anyInt(), anyInt(), anyInt(), anyInt());
+        verify(mCompositorViewJni)
+                .notifyVirtualKeyboardOverlayRect(mNativeCompositorView, mWebContents, 0, 0, 0, 0);
+    }
+
+    @Test
+    public void testOverlayGeometry_keyboardHides_onlySecondForegroundTabWasTold_onlyItIsTold() {
+        // Arrange: the keyboard overlays content. Give the second ForegroundTabHolder a tab whose
+        // ContentView is attached to the window. The keyboard is shown, and only the WebContents
+        // of the second tab is sized, so only it is told the keyboard geometry.
+        mCompositorViewHolder.updateVirtualKeyboardMode(VirtualKeyboardMode.OVERLAYS_CONTENT);
+        Tab secondTab = addSecondForegroundTab();
+        WebContents secondWebContents = secondTab.getWebContents();
+        mActivity.addContentView(
+                secondTab.getContentView(),
+                new ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(true);
+        when(mMockKeyboard.calculateTotalKeyboardHeight(any())).thenReturn(KEYBOARD_HEIGHT);
+        mCompositorViewHolder.setWidthForTesting(VIEWPORT_WIDTH);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT);
+        mCompositorViewHolder.updateWebContentsSize(secondTab);
+        clearInvocations(mCompositorViewJni);
+
+        // Act: the keyboard hides. Size the current tab, then the second tab.
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(false);
+        when(mMockKeyboard.calculateTotalKeyboardHeight(any())).thenReturn(0);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+        mCompositorViewHolder.updateWebContentsSize(secondTab);
+
+        // Assert: the WebContents of the current tab was never told that the keyboard shows, so it
+        // is not told that the keyboard hid. The WebContents of the second tab is told.
+        verify(mCompositorViewJni, never())
+                .notifyVirtualKeyboardOverlayRect(
+                        any(), eq(mWebContents), anyInt(), anyInt(), anyInt(), anyInt());
+        verify(mCompositorViewJni)
+                .notifyVirtualKeyboardOverlayRect(
+                        mNativeCompositorView, secondWebContents, 0, 0, 0, 0);
+    }
+
+    @Test
+    public void testUpdateVirtualKeyboardMode_clearsStableHeightsOfSecondForegroundTab() {
+        // Arrange: the keyboard resizes content. Give the second ForegroundTabHolder a tab, and
+        // size its WebContents while the keyboard is hidden, so that this height is its stable
+        // height for the closed keyboard.
+        mCompositorViewHolder.updateVirtualKeyboardMode(VirtualKeyboardMode.RESIZES_CONTENT);
+        Tab secondTab = addSecondForegroundTab();
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(false);
+        mCompositorViewHolder.setWidthForTesting(VIEWPORT_WIDTH);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT);
+        mCompositorViewHolder.updateWebContentsSize(secondTab);
+
+        // Act: the keyboard shows, and the view is taller for a moment. The mode changes and
+        // changes back. Size the second tab.
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(true);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT + 100);
+        mCompositorViewHolder.updateVirtualKeyboardMode(VirtualKeyboardMode.RESIZES_VISUAL);
+        mCompositorViewHolder.updateVirtualKeyboardMode(VirtualKeyboardMode.RESIZES_CONTENT);
+        clearInvocations(secondTab.getWebContents());
+        mCompositorViewHolder.updateWebContentsSize(secondTab);
+
+        // Assert: the second tab gets the new height. Its stable height from before the mode
+        // changes does not clamp it.
+        verify(secondTab.getWebContents())
+                .setSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT + 100 - TOOLBAR_HEIGHT);
+    }
+
+    @Test
+    public void testVirtualKeyboardModeChanged_fromSecondForegroundTab_isIgnored() {
+        // Arrange: show the current tab and give the second ForegroundTabHolder a tab.
+        showCurrentTab();
+        Tab secondTab = addSecondForegroundTab();
+        TabObserver secondTabObserver = getLastAddedTabObserver(secondTab);
+
+        // Act: the page of the second tab asks for another virtual keyboard mode.
+        secondTabObserver.onVirtualKeyboardModeChanged(
+                secondTab, VirtualKeyboardMode.OVERLAYS_CONTENT);
+
+        // Assert: the mode in use stays. Only the tab of the first ForegroundTabHolder sets it.
+        assertEquals(
+                VirtualKeyboardMode.RESIZES_VISUAL,
+                mCompositorViewHolder.getVirtualKeyboardModeForTesting());
+    }
+
+    @Test
+    public void
+            testOnSizeChanged_heightChangedWithoutKeyboard_clearsHeightsOfSecondForegroundTab() {
+        // Arrange: the keyboard resizes content. Give the second ForegroundTabHolder a tab. Size
+        // its WebContents while the keyboard is hidden, and again while a keyboard of 300 is
+        // shown, so that both heights are its stable heights.
+        mCompositorViewHolder.updateVirtualKeyboardMode(VirtualKeyboardMode.RESIZES_CONTENT);
+        Tab secondTab = addSecondForegroundTab();
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(false);
+        mCompositorViewHolder.setWidthForTesting(VIEWPORT_WIDTH);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT);
+        mCompositorViewHolder.updateWebContentsSize(secondTab);
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(true);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT - 300);
+        mCompositorViewHolder.updateWebContentsSize(secondTab);
+        clearInvocations(secondTab.getWebContents());
+
+        // Act: the keyboard hides. The view keeps its width, and gets a height that is less
+        // than its height while the keyboard was shown. Size the second tab.
+        int newHeight = 500;
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(false);
+        mCompositorViewHolder.setHeightForTesting(newHeight);
+        mCompositorViewHolder.onSizeChanged(
+                VIEWPORT_WIDTH, newHeight, VIEWPORT_WIDTH, VIEWPORT_HEIGHT - 300);
+        mCompositorViewHolder.updateWebContentsSize(secondTab);
+
+        // Assert: the second tab gets the new height. Its stable height for the open keyboard
+        // does not clamp it.
+        verify(secondTab.getWebContents(), atLeast(1))
+                .setSize(VIEWPORT_WIDTH, newHeight - TOOLBAR_HEIGHT);
+        verify(secondTab.getWebContents(), never())
+                .setSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT - 300 - TOOLBAR_HEIGHT);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.SKIP_DETACHED_TAB_RESIZE_ON_SIZE_CHANGED)
+    public void testOnSizeChanged_secondForegroundTabNotAttached_isResized() {
+        // Arrange: show the current tab and give the second ForegroundTabHolder a tab. The
+        // ContentView of the second tab is not attached to the window.
+        showCurrentTab();
+        mCompositorViewHolder.setWidthForTesting(VIEWPORT_WIDTH);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT);
+        Tab secondTab = addSecondForegroundTab();
+        assertNull(secondTab.getContentView().getWindowToken());
+        clearInvocations(secondTab.getWebContents());
+
+        // Act: the view gets a new size.
+        int newWidth = 1200;
+        int newHeight = 800;
+        mCompositorViewHolder.setWidthForTesting(newWidth);
+        mCompositorViewHolder.setHeightForTesting(newHeight);
+        mCompositorViewHolder.onSizeChanged(newWidth, newHeight, VIEWPORT_WIDTH, VIEWPORT_HEIGHT);
+
+        // Assert: the WebContents of the second tab gets the new size.
+        verify(secondTab.getWebContents()).setSize(newWidth, newHeight - TOOLBAR_HEIGHT);
+    }
+
     /** Shows {@link #mTab}, the current tab. */
     private void showCurrentTab() {
         when(mWindowAndroid.getActivity()).thenReturn(new WeakReference<>(mActivity));
@@ -3908,12 +4124,22 @@ public class CompositorViewHolderUnitTest {
      * @return The tab.
      */
     private TestTab addSecondForegroundTab() {
+        TestTab tab = addTabWithContent();
+        mCompositorViewHolder.mForegroundTabHolders[1].setTab(tab);
+        return tab;
+    }
+
+    /**
+     * Adds a new tab that has its own ContentView and WebContents. No ForegroundTabHolder shows it.
+     *
+     * @return The tab.
+     */
+    private TestTab addTabWithContent() {
         TestTab tab = (TestTab) mTabModelSelector.addMockTab();
         ContentView contentView = ContentView.createContentView(mActivity, /* webContents= */ null);
         WebContents webContents = mock(WebContents.class);
         tab.setWebContentsOverrideForTesting(webContents);
         tab.setContentViewForTesting(contentView);
-        mCompositorViewHolder.mForegroundTabHolders[1].setTab(tab);
         return tab;
     }
 

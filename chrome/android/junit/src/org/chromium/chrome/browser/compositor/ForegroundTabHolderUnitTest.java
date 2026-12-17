@@ -397,8 +397,8 @@ public class ForegroundTabHolderUnitTest {
         // Act: the page of the tab changes its virtual keyboard mode.
         tabObserver.onVirtualKeyboardModeChanged(mTab, VirtualKeyboardMode.OVERLAYS_CONTENT);
 
-        // Assert: the holder told the listener the new mode.
-        verify(mListener).onVirtualKeyboardModeChanged(VirtualKeyboardMode.OVERLAYS_CONTENT);
+        // Assert: the holder told the listener the tab and the new mode.
+        verify(mListener).onVirtualKeyboardModeChanged(mTab, VirtualKeyboardMode.OVERLAYS_CONTENT);
     }
 
     @Test
@@ -413,8 +413,8 @@ public class ForegroundTabHolderUnitTest {
         tabObserver.onDidFinishNavigationInPrimaryMainFrame(
                 mTab, createNavigation(/* isSameDocument= */ false, /* hasCommitted= */ true));
 
-        // Assert: the holder told the listener the mode of the WebContents.
-        verify(mListener).onVirtualKeyboardModeChanged(VirtualKeyboardMode.OVERLAYS_CONTENT);
+        // Assert: the holder told the listener the tab and the mode of the WebContents.
+        verify(mListener).onVirtualKeyboardModeChanged(mTab, VirtualKeyboardMode.OVERLAYS_CONTENT);
     }
 
     @Test
@@ -428,7 +428,7 @@ public class ForegroundTabHolderUnitTest {
                 mTab, createNavigation(/* isSameDocument= */ true, /* hasCommitted= */ true));
 
         // Assert: the holder did not tell the listener a virtual keyboard mode.
-        verify(mListener, never()).onVirtualKeyboardModeChanged(anyInt());
+        verify(mListener, never()).onVirtualKeyboardModeChanged(any(), anyInt());
     }
 
     @Test
@@ -442,7 +442,7 @@ public class ForegroundTabHolderUnitTest {
                 mTab, createNavigation(/* isSameDocument= */ false, /* hasCommitted= */ false));
 
         // Assert: the holder did not tell the listener a virtual keyboard mode.
-        verify(mListener, never()).onVirtualKeyboardModeChanged(anyInt());
+        verify(mListener, never()).onVirtualKeyboardModeChanged(any(), anyInt());
     }
 
     @Test

@@ -50,9 +50,11 @@ final class ForegroundTabHolder {
          * Called when the page of the foreground tab changes its virtual keyboard mode, and when a
          * navigation to a new document commits in the foreground tab.
          *
-         * @param mode The virtual keyboard mode of the foreground tab.
+         * @param tab The foreground tab that this call is for. A listener of more than one
+         *     ForegroundTabHolder needs it to tell the tabs apart.
+         * @param mode The virtual keyboard mode of {@code tab}.
          */
-        void onVirtualKeyboardModeChanged(@VirtualKeyboardMode.EnumType int mode);
+        void onVirtualKeyboardModeChanged(Tab tab, @VirtualKeyboardMode.EnumType int mode);
 
         /**
          * Called when the foreground tab is hidden. The holder has cleared its scrolling and touch
@@ -118,7 +120,7 @@ final class ForegroundTabHolder {
                 @Override
                 public void onVirtualKeyboardModeChanged(
                         Tab tab, @VirtualKeyboardMode.EnumType int mode) {
-                    mListener.onVirtualKeyboardModeChanged(mode);
+                    mListener.onVirtualKeyboardModeChanged(tab, mode);
                 }
 
                 @Override
@@ -128,7 +130,7 @@ final class ForegroundTabHolder {
                         WebContents webContents = tab.getWebContents();
                         assert webContents != null;
                         mListener.onVirtualKeyboardModeChanged(
-                                webContents.getVirtualKeyboardMode());
+                                tab, webContents.getVirtualKeyboardMode());
                     }
                 }
 

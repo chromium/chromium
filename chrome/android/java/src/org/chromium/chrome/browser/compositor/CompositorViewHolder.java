@@ -348,7 +348,12 @@ public class CompositorViewHolder extends FrameLayout
                 }
 
                 @Override
-                public void onVirtualKeyboardModeChanged(@VirtualKeyboardMode.EnumType int mode) {
+                public void onVirtualKeyboardModeChanged(
+                        Tab tab, @VirtualKeyboardMode.EnumType int mode) {
+                    // The window has one virtual keyboard mode in use, so only one tab can set it.
+                    // TODO(crbug.com/590252660): When Split View shows two tabs, this is the
+                    // current tab.
+                    if (tab != getFirstForegroundTabHolder().getTab()) return;
                     updateVirtualKeyboardMode(mode);
                 }
 
@@ -742,7 +747,9 @@ public class CompositorViewHolder extends FrameLayout
         mAppliedWebContentsHeightInset = initialWebContentsInset;
         mDeferredWebContentsHeightInsetUpdate = null;
         mLastViewportHeightForWebContentsSizing = null;
-        getVirtualKeyboardState().clearStableWebContentsHeights();
+        for (ForegroundTabHolder holder : mForegroundTabHolders) {
+            holder.getVirtualKeyboardState().clearStableWebContentsHeights();
+        }
 
         mOnViewportInsetsChanged = _ -> handleWindowInsetChanged();
         mApplicationBottomInsetSupplier
@@ -762,12 +769,18 @@ public class CompositorViewHolder extends FrameLayout
     }
 
     /**
-     * Returns the virtual keyboard state that the first of {@link #mForegroundTabHolders} keeps for
-     * its tab. The virtual keyboard mode is not part of it, see {@link #mVirtualKeyboardMode}.
+     * Returns the virtual keyboard state to size {@code tab} with. It is the state of the {@link
+     * ForegroundTabHolder} that shows {@code tab}. A tab that no ForegroundTabHolder shows is sized
+     * with the state of the first of {@link #mForegroundTabHolders}. Sizing such a tab also updates
+     * that state: it can record stable heights in it, and it changes its record of the last
+     * keyboard rectangle.
      */
-    // TODO(crbug.com/590252154): Each ForegroundTabHolder has its own state. Use the state of the
-    // ForegroundTabHolder that shows the tab in question.
-    private VirtualKeyboardState getVirtualKeyboardState() {
+    // TODO(crbug.com/595677809): Decide whether a tab that no ForegroundTabHolder shows should use
+    // and update the virtual keyboard state of a tab that is shown.
+    private VirtualKeyboardState getVirtualKeyboardState(Tab tab) {
+        for (ForegroundTabHolder holder : mForegroundTabHolders) {
+            if (holder.getTab() == tab) return holder.getVirtualKeyboardState();
+        }
         return getFirstForegroundTabHolder().getVirtualKeyboardState();
     }
 
@@ -858,10 +871,11 @@ public class CompositorViewHolder extends FrameLayout
             } else if (BaseFeatureList.sVirtualKeyboardGeometryAndInsetFixes.isEnabled()
                     && mVirtualKeyboardMode == VirtualKeyboardMode.OVERLAYS_CONTENT) {
                 // TODO(crbug.com/590252660): Tell every foreground tab.
-                WebContents webContents = getFirstForegroundTabHolder().getWebContents();
+                ForegroundTabHolder holder = getFirstForegroundTabHolder();
+                WebContents webContents = holder.getWebContents();
                 if (webContents != null) {
                     notifyVirtualKeyboardOverlayGeometryChangeEvent(
-                            getWidth(), getHeight(), webContents);
+                            holder.getVirtualKeyboardState(), getWidth(), getHeight(), webContents);
                 }
             }
         }
@@ -1249,6 +1263,14 @@ public class CompositorViewHolder extends FrameLayout
         return mForegroundTabHolders[0];
     }
 
+    /** Returns whether one of {@link #mForegroundTabHolders} holds {@code tab}. */
+    private boolean isForegroundTab(Tab tab) {
+        for (ForegroundTabHolder holder : mForegroundTabHolders) {
+            if (holder.getTab() == tab) return true;
+        }
+        return false;
+    }
+
     /** Returns whether the content of any foreground tab is scrolling. */
     private boolean isAnyContentViewScrolling() {
         for (ForegroundTabHolder holder : mForegroundTabHolders) {
@@ -1273,7 +1295,9 @@ public class CompositorViewHolder extends FrameLayout
                                         && mApplicationBottomInsetSupplier.getInsets()
                                                         .webContentsHeightInset
                                                 != 0));
-        getVirtualKeyboardState().onViewportSizeChanged(isKeyboardTransition);
+        for (ForegroundTabHolder holder : mForegroundTabHolders) {
+            holder.getVirtualKeyboardState().onViewportSizeChanged(isKeyboardTransition);
+        }
 
         if (mTabModelSelector == null) return;
 
@@ -1293,10 +1317,9 @@ public class CompositorViewHolder extends FrameLayout
                     continue;
                 }
                 WebContents webContents = tab.getWebContents();
-                // TODO(crbug.com/590252660): Check the tab of every ForegroundTabHolder.
                 boolean shouldUpdateSize =
                         tab == currentTab
-                                || tab == getFirstForegroundTabHolder().getTab()
+                                || isForegroundTab(tab)
                                 || isAttachedToWindow(tab.getView())
                                 || isAttachedToWindow(tab.getContentView())
                                 || (webContents != null && webContents.isBeingCaptured());
@@ -1413,16 +1436,11 @@ public class CompositorViewHolder extends FrameLayout
 
         // mKeyboardStateProvider needs mApplicationBottomInsetSupplier, so the height is only
         // clamped while that is set.
-        // TODO(crbug.com/590252154): |tab| is not always the foreground tab, for example in
-        // onSizeChanged(). Decide which heights such a tab uses when there are two foreground
-        // tabs.
+        VirtualKeyboardState virtualKeyboardState = getVirtualKeyboardState(tab);
         if (mApplicationBottomInsetSupplier != null) {
             webContentsHeight =
-                    getVirtualKeyboardState()
-                            .clampWebContentsHeight(
-                                    mVirtualKeyboardMode,
-                                    webContentsHeight,
-                                    mKeyboardStateProvider);
+                    virtualKeyboardState.clampWebContentsHeight(
+                            mVirtualKeyboardMode, webContentsHeight, mKeyboardStateProvider);
         }
 
         if (isAttachedToWindow(view)) {
@@ -1437,7 +1455,7 @@ public class CompositorViewHolder extends FrameLayout
                                 ? webContentsWidth
                                 : width;
                 notifyVirtualKeyboardOverlayGeometryChangeEvent(
-                        geometryChangeWidth, webContentsHeight, webContents);
+                        virtualKeyboardState, geometryChangeWidth, webContentsHeight, webContents);
             }
         } else {
             // Need to call layout() for the following View if it is not attached to the view
@@ -1469,12 +1487,16 @@ public class CompositorViewHolder extends FrameLayout
     /**
      * Notifies geometrychange event to JS.
      *
+     * @param virtualKeyboardState The virtual keyboard state of the tab of {@code webContents}.
      * @param viewportWidth Width of the viewport in px.
      * @param viewportHeight Height of the viewport in px.
      * @param webContents Active WebContent for which this event needs to be fired.
      */
     private void notifyVirtualKeyboardOverlayGeometryChangeEvent(
-            int viewportWidth, int viewportHeight, WebContents webContents) {
+            VirtualKeyboardState virtualKeyboardState,
+            int viewportWidth,
+            int viewportHeight,
+            WebContents webContents) {
         assert mVirtualKeyboardMode == VirtualKeyboardMode.OVERLAYS_CONTENT;
 
         int keyboardHeight =
@@ -1497,11 +1519,11 @@ public class CompositorViewHolder extends FrameLayout
         }
 
         boolean keyboardVisible = keyboardHeight > 0;
-        if (!keyboardVisible && getVirtualKeyboardState().isLastOverlayRectEmpty()) {
+        if (!keyboardVisible && virtualKeyboardState.isLastOverlayRectEmpty()) {
             return;
         }
 
-        getVirtualKeyboardState().setIsLastOverlayRectEmpty(!keyboardVisible);
+        virtualKeyboardState.setIsLastOverlayRectEmpty(!keyboardVisible);
         if (keyboardVisible) {
             // Fire geometrychange event to JS.
             if (BaseFeatureList.sVirtualKeyboardGeometryAndInsetFixes.isEnabled()) {
