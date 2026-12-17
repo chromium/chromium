@@ -99,6 +99,7 @@
 #include "third_party/blink/renderer/platform/fonts/font_data_lookup.h"
 #include "third_party/blink/renderer/platform/fonts/font_selector.h"
 #include "third_party/blink/renderer/platform/geometry/contoured_rect.h"
+#include "third_party/blink/renderer/platform/geometry/float_rounded_rect.h"
 #include "third_party/blink/renderer/platform/geometry/length_functions.h"
 #include "third_party/blink/renderer/platform/geometry/path.h"
 #include "third_party/blink/renderer/platform/geometry/path_builder.h"
@@ -122,6 +123,7 @@
 #include "third_party/blink/renderer/platform/wtf/text/text_offset_map.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_uchar.h"
 #include "third_party/blink/renderer/platform/wtf/thread_specific.h"
+#include "third_party/skia/include/pathops/SkPathOps.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/gfx/geometry/point_f.h"
 
@@ -1535,7 +1537,18 @@ Path MakeContouredMotionPath(const ContouredRect& rect) {
   builder.AddCorner(rect.BottomLeftCorner());
   builder.AddCorner(rect.TopLeftCorner());
   builder.Close();
-  return builder.Finalize();
+  Path path = builder.Finalize();
+  // Concave corner-shapes (e.g. notch, scoop) with radii large enough to
+  // collapse a side to zero self-intersect into spikes outside the painted
+  // fill; sample the simplified fill contour so the motion path tracks the
+  // painted border instead.
+  if (rect.HasCollapsedSides() && !rect.GetCornerCurvature().IsConvex()) {
+    SkPath simplified;
+    if (Simplify(path.GetSkPath(), &simplified)) {
+      return Path(simplified);
+    }
+  }
+  return path;
 }
 
 }  // namespace

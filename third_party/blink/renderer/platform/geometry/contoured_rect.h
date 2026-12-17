@@ -233,6 +233,10 @@ class PLATFORM_EXPORT ContouredRect {
   // rather than having their radii scaled down.
   bool CanRenderAsRoundedRect() const;
 
+  // Whether opposite radii on any side sum to at least that side's length,
+  // i.e. the straight edge between two corners has collapsed to a point.
+  bool HasCollapsedSides() const;
+
   const FloatRoundedRect& AsRoundedRect() const { return rect_; }
 
   const gfx::RectF& Rect() const { return rect_.Rect(); }

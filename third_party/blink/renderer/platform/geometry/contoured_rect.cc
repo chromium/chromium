@@ -85,6 +85,16 @@ bool ContouredRect::CanRenderAsRoundedRect() const {
   return HasRoundCurvature() && (IsRenderable() || !IsInnerRect());
 }
 
+bool ContouredRect::HasCollapsedSides() const {
+  const FloatRoundedRect::Radii& radii = rect_.GetRadii();
+  const gfx::RectF& r = rect_.Rect();
+  return radii.TopLeft().width() + radii.TopRight().width() >= r.width() ||
+         radii.BottomLeft().width() + radii.BottomRight().width() >=
+             r.width() ||
+         radii.TopLeft().height() + radii.BottomLeft().height() >= r.height() ||
+         radii.TopRight().height() + radii.BottomRight().height() >= r.height();
+}
+
 void ContouredRect::OutsetWithCornerCorrection(const gfx::OutsetsF& outsets) {
   rect_.OutsetWithCornerCorrection(outsets);
 }
