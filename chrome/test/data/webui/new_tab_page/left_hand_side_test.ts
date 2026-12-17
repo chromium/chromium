@@ -166,9 +166,24 @@ suite('NewTabPageLeftHandSideTest', () => {
     document.dispatchEvent(new Event('visibilitychange'));
   }
 
+  // Ignore OS-level pointer events (e.g. from the real cursor resting over the
+  // rail in browser_tests) so hover preload and duration tracking do not fire
+  // unexpectedly. Attach in capture phase on `shadowRoot` because
+  // pointerenter/pointerleave do not bubble or cross shadow boundaries.
+  // Synthetic events (`!e.isTrusted`) dispatched by tests still propagate.
+  function stopTrustedPointerEvent(e: Event) {
+    if (e.isTrusted) {
+      e.stopImmediatePropagation();
+    }
+  }
+
   async function createLeftHandSide() {
     leftHandSide = document.createElement('cr-left-hand-side');
     document.body.appendChild(leftHandSide);
+    for (const eventName of ['pointerenter', 'pointerleave']) {
+      leftHandSide.shadowRoot.addEventListener(
+          eventName, stopTrustedPointerEvent, true);
+    }
     await microtasksFinished();
   }
 
