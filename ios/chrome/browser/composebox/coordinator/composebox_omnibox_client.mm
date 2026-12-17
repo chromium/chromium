@@ -10,7 +10,6 @@
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
 #import "base/task/thread_pool.h"
-#import "components/favicon/ios/web_favicon_driver.h"
 #import "components/feature_engagement/public/event_constants.h"
 #import "components/feature_engagement/public/tracker.h"
 #import "components/omnibox/browser/autocomplete_match.h"
@@ -21,7 +20,6 @@
 #import "components/search_engines/template_url_service.h"
 #import "ios/chrome/browser/autocomplete/model/autocomplete_browser_agent.h"
 #import "ios/chrome/browser/autocomplete/model/autocomplete_classifier_factory.h"
-#import "ios/chrome/browser/autocomplete/model/autocomplete_provider_client_impl.h"
 #import "ios/chrome/browser/autocomplete/model/omnibox_shortcuts_helper.h"
 #import "ios/chrome/browser/bookmarks/model/bookmark_model_factory.h"
 #import "ios/chrome/browser/bookmarks/model/bookmarks_utils.h"
@@ -41,7 +39,6 @@
 #import "ios/chrome/browser/url_loading/model/url_loading_util.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/web/public/navigation/navigation_context.h"
-#import "ios/web/public/navigation/navigation_manager.h"
 #import "ios/web/public/web_state.h"
 #import "ui/base/l10n/l10n_util.h"
 #import "ui/base/mojom/window_open_disposition.mojom-shared.h"
@@ -75,11 +72,6 @@ ComposeboxOmniboxClient::ComposeboxOmniboxClient(
 
 ComposeboxOmniboxClient::~ComposeboxOmniboxClient() {}
 
-std::unique_ptr<AutocompleteProviderClient>
-ComposeboxOmniboxClient::CreateAutocompleteProviderClient() {
-  return std::make_unique<AutocompleteProviderClientImpl>(profile_);
-}
-
 bool ComposeboxOmniboxClient::CurrentPageExists() const {
   return (location_bar_->GetWebState() != nullptr);
 }
@@ -87,19 +79,6 @@ bool ComposeboxOmniboxClient::CurrentPageExists() const {
 const GURL& ComposeboxOmniboxClient::GetURL() const {
   return CurrentPageExists() ? location_bar_->GetWebState()->GetVisibleURL()
                              : GURL::EmptyGURL();
-}
-
-bool ComposeboxOmniboxClient::IsLoading() const {
-  return location_bar_->GetWebState()->IsLoading();
-}
-
-bool ComposeboxOmniboxClient::IsPasteAndGoEnabled() const {
-  return false;
-}
-
-bool ComposeboxOmniboxClient::IsDefaultSearchProviderEnabled() const {
-  // iOS does not have Enterprise policies
-  return true;
 }
 
 SessionID ComposeboxOmniboxClient::GetSessionID() const {
@@ -116,11 +95,6 @@ const PrefService* ComposeboxOmniboxClient::GetPrefs() const {
 
 bookmarks::BookmarkModel* ComposeboxOmniboxClient::GetBookmarkModel() {
   return ios::BookmarkModelFactory::GetForProfile(profile_);
-}
-
-AutocompleteControllerEmitter*
-ComposeboxOmniboxClient::GetAutocompleteControllerEmitter() {
-  return nullptr;
 }
 
 TemplateURLService* ComposeboxOmniboxClient::GetTemplateURLService() {
@@ -150,18 +124,8 @@ bool ComposeboxOmniboxClient::IsUsingFakeHttpsForHttpsUpgradeTesting() const {
       ->IsUsingFakeHttpsForTesting();
 }
 
-gfx::Image ComposeboxOmniboxClient::GetExtensionIcon(
-    const TemplateURL* template_url) const {
-  // Extensions are not supported on iOS.
-  return gfx::Image();
-}
-
 std::u16string ComposeboxOmniboxClient::GetFormattedFullURL() const {
   return location_bar_->GetLocationBarModel()->GetFormattedFullURL();
-}
-
-std::u16string ComposeboxOmniboxClient::GetURLForDisplay() const {
-  return location_bar_->GetLocationBarModel()->GetURLForDisplay();
 }
 
 GURL ComposeboxOmniboxClient::GetNavigationEntryURL() const {
@@ -185,27 +149,6 @@ ComposeboxOmniboxClient::GetLensOverlaySuggestInputs() const {
     return std::nullopt;
   }
   return [delegate_ suggestInputs];
-}
-
-security_state::SecurityLevel ComposeboxOmniboxClient::GetSecurityLevel()
-    const {
-  return location_bar_->GetLocationBarModel()->GetSecurityLevel();
-}
-
-net::CertStatus ComposeboxOmniboxClient::GetCertStatus() const {
-  return location_bar_->GetLocationBarModel()->GetCertStatus();
-}
-
-const gfx::VectorIcon& ComposeboxOmniboxClient::GetVectorIcon() const {
-  return location_bar_->GetLocationBarModel()->GetVectorIcon();
-}
-
-void ComposeboxOmniboxClient::ProcessExtensionMatch(
-    const std::u16string& text,
-    const TemplateURL* template_url,
-    const AutocompleteMatch& match,
-    ui::mojom::WindowOpenDisposition disposition) {
-  // Extensions are not supported on iOS.
 }
 
 void ComposeboxOmniboxClient::OnFocusChanged(OmniboxFocusState state,
@@ -341,20 +284,9 @@ void ComposeboxOmniboxClient::OnURLOpenedFromOmnibox(OmniboxLog* log) {
       feature_engagement::events::kOpenUrlFromOmnibox);
 }
 
-void ComposeboxOmniboxClient::DiscardNonCommittedNavigations() {
-  location_bar_->GetWebState()
-      ->GetNavigationManager()
-      ->DiscardNonCommittedItems();
-}
-
 const std::u16string& ComposeboxOmniboxClient::GetTitle() const {
   return CurrentPageExists() ? location_bar_->GetWebState()->GetTitle()
                              : base::EmptyString16();
-}
-
-gfx::Image ComposeboxOmniboxClient::GetFavicon() const {
-  return favicon::WebFaviconDriver::FromWebState(location_bar_->GetWebState())
-      ->GetFavicon();
 }
 
 void ComposeboxOmniboxClient::OnAutocompleteAccept(

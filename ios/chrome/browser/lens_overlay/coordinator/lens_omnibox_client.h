@@ -5,8 +5,6 @@
 #ifndef IOS_CHROME_BROWSER_LENS_OVERLAY_COORDINATOR_LENS_OMNIBOX_CLIENT_H_
 #define IOS_CHROME_BROWSER_LENS_OVERLAY_COORDINATOR_LENS_OMNIBOX_CLIENT_H_
 
-#import <memory>
-
 #import "base/memory/raw_ptr.h"
 #import "base/memory/weak_ptr.h"
 #import "components/omnibox/browser/autocomplete_match.h"
@@ -53,45 +51,27 @@ class LensOmniboxClient final : public OmniboxClientIOS {
     return omnibox_steady_state_text_;
   }
 
-  // OmniboxClient.
-  std::unique_ptr<AutocompleteProviderClient> CreateAutocompleteProviderClient()
-      override;
+  // OmniboxClientIOS.
   bool CurrentPageExists() const override;
   const GURL& GetURL() const override;
-  bool IsLoading() const override;
-  bool IsPasteAndGoEnabled() const override;
-  bool IsDefaultSearchProviderEnabled() const override;
   SessionID GetSessionID() const override;
   PrefService* GetPrefs() override;
   const PrefService* GetPrefs() const override;
   bookmarks::BookmarkModel* GetBookmarkModel() override;
-  AutocompleteControllerEmitter* GetAutocompleteControllerEmitter() override;
   TemplateURLService* GetTemplateURLService() override;
   const AutocompleteSchemeClassifier& GetSchemeClassifier() const override;
   AutocompleteClassifier* GetAutocompleteClassifier() override;
   bool ShouldDefaultTypedNavigationsToHttps() const override;
   int GetHttpsPortForTesting() const override;
   bool IsUsingFakeHttpsForHttpsUpgradeTesting() const override;
-  gfx::Image GetExtensionIcon(const TemplateURL* template_url) const override;
   std::u16string GetFormattedFullURL() const override;
-  std::u16string GetURLForDisplay() const override;
   GURL GetNavigationEntryURL() const override;
   metrics::OmniboxEventProto::PageClassification GetPageClassification(
       bool is_prefetch) const override;
-  security_state::SecurityLevel GetSecurityLevel() const override;
-  net::CertStatus GetCertStatus() const override;
-  const gfx::VectorIcon& GetVectorIcon() const override;
   std::optional<lens::proto::LensOverlaySuggestInputs>
   GetLensOverlaySuggestInputs() const override;
 
-  void ProcessExtensionMatch(
-      const std::u16string& text,
-      const TemplateURL* template_url,
-      const AutocompleteMatch& match,
-      ui::mojom::WindowOpenDisposition disposition) override;
-  void DiscardNonCommittedNavigations() override;
   const std::u16string& GetTitle() const override;
-  gfx::Image GetFavicon() const override;
   void OnTextChanged(const AutocompleteMatch& current_match,
                      bool user_input_in_progress,
                      const std::u16string& user_text,

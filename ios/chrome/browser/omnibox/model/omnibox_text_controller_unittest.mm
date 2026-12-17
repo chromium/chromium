@@ -19,6 +19,7 @@
 #import "components/omnibox/browser/test_location_bar_model.h"
 #import "components/omnibox/browser/test_scheme_classifier.h"
 #import "components/variations/scoped_variations_ids_provider.h"
+#import "ios/chrome/browser/autocomplete/model/autocomplete_provider_client_impl.h"
 #import "ios/chrome/browser/omnibox/model/fake_omnibox_client.h"
 #import "ios/chrome/browser/omnibox/model/omnibox_autocomplete_controller.h"
 #import "ios/chrome/browser/omnibox/model/omnibox_text_model.h"
@@ -108,7 +109,7 @@ class OmniboxTextControllerTest : public PlatformTest {
         std::make_unique<OmniboxTextModel>(omnibox_client_.get());
 
     autocomplete_controller_ = std::make_unique<AutocompleteController>(
-        omnibox_client_->CreateAutocompleteProviderClient(),
+        std::make_unique<AutocompleteProviderClientImpl>(profile_.get()),
         AutocompleteControllerConfig{
             .provider_types =
                 AutocompleteClassifier::DefaultOmniboxProviders()});
@@ -116,7 +117,8 @@ class OmniboxTextControllerTest : public PlatformTest {
     autocomplete_classifier_override_ =
         std::make_unique<AutocompleteClassifier>(
             std::make_unique<AutocompleteController>(
-                omnibox_client_->CreateAutocompleteProviderClient(),
+                std::make_unique<AutocompleteProviderClientImpl>(
+                    profile_.get()),
                 AutocompleteControllerConfig{
                     .provider_types =
                         AutocompleteClassifier::DefaultOmniboxProviders()}),
@@ -189,7 +191,6 @@ class OmniboxTextControllerTest : public PlatformTest {
     const std::u16string spec16 = base::UTF8ToUTF16(url.spec());
     omnibox_client_->set_url(url);
     omnibox_client_->set_navigation_entry_url(url);
-    omnibox_client_->set_url_for_display(spec16);
     omnibox_client_->set_formatted_full_url(spec16);
     [omnibox_text_controller_ resetDisplayTexts];
     [omnibox_text_controller_ revertState];
@@ -262,7 +263,6 @@ TEST_F(OmniboxTextControllerTest, CurrentMatch) {
   // Test the HTTP case.
   {
     omnibox_client_->set_url(GURL("http://www.example.com/"));
-    omnibox_client_->set_url_for_display(u"example.com");
     omnibox_client_->set_formatted_full_url(u"http://www.example.com/");
     [omnibox_text_controller_ resetDisplayTexts];
     [omnibox_text_controller_ revertState];
@@ -280,7 +280,6 @@ TEST_F(OmniboxTextControllerTest, CurrentMatch) {
   // secure scheme.
   {
     omnibox_client_->set_url(GURL("https://www.google.com/"));
-    omnibox_client_->set_url_for_display(u"google.com");
     omnibox_client_->set_formatted_full_url(u"https://www.google.com/");
     [omnibox_text_controller_ resetDisplayTexts];
     [omnibox_text_controller_ revertState];
@@ -299,7 +298,6 @@ TEST_F(OmniboxTextControllerTest, CurrentMatch) {
 
 TEST_F(OmniboxTextControllerTest, DisplayText) {
   omnibox_client_->set_url(GURL("https://www.example.com/"));
-  omnibox_client_->set_url_for_display(u"example.com");
   omnibox_client_->set_formatted_full_url(u"https://www.example.com/");
 
   EXPECT_TRUE([omnibox_text_controller_ resetDisplayTexts]);

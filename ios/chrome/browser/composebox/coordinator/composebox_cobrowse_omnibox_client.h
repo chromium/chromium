@@ -5,7 +5,6 @@
 #ifndef IOS_CHROME_BROWSER_COMPOSEBOX_COORDINATOR_COMPOSEBOX_COBROWSE_OMNIBOX_CLIENT_H_
 #define IOS_CHROME_BROWSER_COMPOSEBOX_COORDINATOR_COMPOSEBOX_COBROWSE_OMNIBOX_CLIENT_H_
 
-#import <memory>
 #import <unordered_map>
 
 #import "base/memory/raw_ptr.h"
@@ -38,38 +37,22 @@ class ComposeboxCobrowseOmniboxClient final : public OmniboxClientIOS {
   ~ComposeboxCobrowseOmniboxClient() override;
 
   // OmniboxClientIOS.
-  std::unique_ptr<AutocompleteProviderClient> CreateAutocompleteProviderClient()
-      override;
   bool CurrentPageExists() const override;
   const GURL& GetURL() const override;
-  bool IsLoading() const override;
-  bool IsPasteAndGoEnabled() const override;
-  bool IsDefaultSearchProviderEnabled() const override;
   SessionID GetSessionID() const override;
   PrefService* GetPrefs() override;
   const PrefService* GetPrefs() const override;
   bookmarks::BookmarkModel* GetBookmarkModel() override;
-  AutocompleteControllerEmitter* GetAutocompleteControllerEmitter() override;
   TemplateURLService* GetTemplateURLService() override;
   const AutocompleteSchemeClassifier& GetSchemeClassifier() const override;
   AutocompleteClassifier* GetAutocompleteClassifier() override;
   bool ShouldDefaultTypedNavigationsToHttps() const override;
   int GetHttpsPortForTesting() const override;
   bool IsUsingFakeHttpsForHttpsUpgradeTesting() const override;
-  gfx::Image GetExtensionIcon(const TemplateURL* template_url) const override;
   std::u16string GetFormattedFullURL() const override;
-  std::u16string GetURLForDisplay() const override;
   GURL GetNavigationEntryURL() const override;
   metrics::OmniboxEventProto::PageClassification GetPageClassification(
       bool is_prefetch) const override;
-  security_state::SecurityLevel GetSecurityLevel() const override;
-  net::CertStatus GetCertStatus() const override;
-  const gfx::VectorIcon& GetVectorIcon() const override;
-  void ProcessExtensionMatch(
-      const std::u16string& text,
-      const TemplateURL* template_url,
-      const AutocompleteMatch& match,
-      ui::mojom::WindowOpenDisposition disposition) override;
   void OnFocusChanged(OmniboxFocusState state,
                       OmniboxFocusChangeReason reason) override;
   void OnTextChanged(const AutocompleteMatch& current_match,
@@ -79,9 +62,7 @@ class ComposeboxCobrowseOmniboxClient final : public OmniboxClientIOS {
                      bool has_focus) override;
   void OnThumbnailOnlyAccept() override;
   void OnURLOpenedFromOmnibox(OmniboxLog* log) override;
-  void DiscardNonCommittedNavigations() override;
   const std::u16string& GetTitle() const override;
-  gfx::Image GetFavicon() const override;
   void OnAutocompleteAccept(
       const GURL& destination_url,
       TemplateURLRef::PostContent* post_content,

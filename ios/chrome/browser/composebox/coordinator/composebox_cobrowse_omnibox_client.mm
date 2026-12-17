@@ -10,7 +10,6 @@
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
 #import "base/task/thread_pool.h"
-#import "components/favicon/ios/web_favicon_driver.h"
 #import "components/feature_engagement/public/event_constants.h"
 #import "components/feature_engagement/public/tracker.h"
 #import "components/omnibox/browser/autocomplete_match.h"
@@ -19,9 +18,7 @@
 #import "components/omnibox/browser/omnibox_log.h"
 #import "components/omnibox/common/omnibox_features.h"
 #import "components/search_engines/template_url_service.h"
-#import "components/security_state/ios/security_state_utils.h"
 #import "ios/chrome/browser/autocomplete/model/autocomplete_classifier_factory.h"
-#import "ios/chrome/browser/autocomplete/model/autocomplete_provider_client_impl.h"
 #import "ios/chrome/browser/autocomplete/model/omnibox_shortcuts_helper.h"
 #import "ios/chrome/browser/bookmarks/model/bookmark_model_factory.h"
 #import "ios/chrome/browser/bookmarks/model/bookmarks_utils.h"
@@ -39,11 +36,9 @@
 #import "ios/chrome/browser/url_loading/model/url_loading_util.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/web/public/navigation/navigation_context.h"
-#import "ios/web/public/navigation/navigation_manager.h"
 #import "ios/web/public/web_state.h"
 #import "ui/base/l10n/l10n_util.h"
 #import "ui/base/mojom/window_open_disposition.mojom-shared.h"
-#import "ui/gfx/vector_icon_types.h"
 #import "url/gurl.h"
 
 ComposeboxCobrowseOmniboxClient::ComposeboxCobrowseOmniboxClient(
@@ -59,29 +54,12 @@ ComposeboxCobrowseOmniboxClient::ComposeboxCobrowseOmniboxClient(
 
 ComposeboxCobrowseOmniboxClient::~ComposeboxCobrowseOmniboxClient() {}
 
-std::unique_ptr<AutocompleteProviderClient>
-ComposeboxCobrowseOmniboxClient::CreateAutocompleteProviderClient() {
-  return std::make_unique<AutocompleteProviderClientImpl>(profile_);
-}
-
 bool ComposeboxCobrowseOmniboxClient::CurrentPageExists() const {
   return YES;
 }
 
 const GURL& ComposeboxCobrowseOmniboxClient::GetURL() const {
   return GURL::EmptyGURL();
-}
-
-bool ComposeboxCobrowseOmniboxClient::IsLoading() const {
-  return NO;
-}
-
-bool ComposeboxCobrowseOmniboxClient::IsPasteAndGoEnabled() const {
-  return false;
-}
-
-bool ComposeboxCobrowseOmniboxClient::IsDefaultSearchProviderEnabled() const {
-  return true;
 }
 
 SessionID ComposeboxCobrowseOmniboxClient::GetSessionID() const {
@@ -98,11 +76,6 @@ const PrefService* ComposeboxCobrowseOmniboxClient::GetPrefs() const {
 
 bookmarks::BookmarkModel* ComposeboxCobrowseOmniboxClient::GetBookmarkModel() {
   return ios::BookmarkModelFactory::GetForProfile(profile_);
-}
-
-AutocompleteControllerEmitter*
-ComposeboxCobrowseOmniboxClient::GetAutocompleteControllerEmitter() {
-  return nullptr;
 }
 
 TemplateURLService* ComposeboxCobrowseOmniboxClient::GetTemplateURLService() {
@@ -135,17 +108,7 @@ bool ComposeboxCobrowseOmniboxClient::IsUsingFakeHttpsForHttpsUpgradeTesting()
       ->IsUsingFakeHttpsForTesting();
 }
 
-gfx::Image ComposeboxCobrowseOmniboxClient::GetExtensionIcon(
-    const TemplateURL* template_url) const {
-  // Extensions are not supported on iOS.
-  return gfx::Image();
-}
-
 std::u16string ComposeboxCobrowseOmniboxClient::GetFormattedFullURL() const {
-  return u"";
-}
-
-std::u16string ComposeboxCobrowseOmniboxClient::GetURLForDisplay() const {
   return u"";
 }
 
@@ -159,36 +122,12 @@ ComposeboxCobrowseOmniboxClient::GetPageClassification(bool is_prefetch) const {
       OmniboxEventProto_PageClassification_ANDROID_HUB;
 }
 
-security_state::SecurityLevel
-ComposeboxCobrowseOmniboxClient::GetSecurityLevel() const {
-  if (web::WebState* web_state = delegate_.webState) {
-    return security_state::GetSecurityLevelForWebState(web_state);
-  }
-  return security_state::SecurityLevel::NONE;
-}
-
-net::CertStatus ComposeboxCobrowseOmniboxClient::GetCertStatus() const {
-  return 0;
-}
-
-const gfx::VectorIcon& ComposeboxCobrowseOmniboxClient::GetVectorIcon() const {
-  return gfx::VectorIcon::EmptyIcon();
-}
-
 std::optional<lens::proto::LensOverlaySuggestInputs>
 ComposeboxCobrowseOmniboxClient::GetLensOverlaySuggestInputs() const {
   if (!delegate_) {
     return std::nullopt;
   }
   return [delegate_ suggestInputs];
-}
-
-void ComposeboxCobrowseOmniboxClient::ProcessExtensionMatch(
-    const std::u16string& text,
-    const TemplateURL* template_url,
-    const AutocompleteMatch& match,
-    ui::mojom::WindowOpenDisposition disposition) {
-  // Extensions are not supported on iOS.
 }
 
 void ComposeboxCobrowseOmniboxClient::OnFocusChanged(
@@ -224,17 +163,11 @@ void ComposeboxCobrowseOmniboxClient::OnThumbnailOnlyAccept() {
 
 void ComposeboxCobrowseOmniboxClient::OnURLOpenedFromOmnibox(OmniboxLog* log) {}
 
-void ComposeboxCobrowseOmniboxClient::DiscardNonCommittedNavigations() {}
-
 const std::u16string& ComposeboxCobrowseOmniboxClient::GetTitle() const {
   if (web::WebState* web_state = delegate_.webState) {
     return web_state->GetTitle();
   }
   return base::EmptyString16();
-}
-
-gfx::Image ComposeboxCobrowseOmniboxClient::GetFavicon() const {
-  return gfx::Image();
 }
 
 void ComposeboxCobrowseOmniboxClient::OnAutocompleteAccept(

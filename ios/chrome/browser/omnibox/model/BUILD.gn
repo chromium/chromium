@@ -83,17 +83,15 @@ source_set("client") {
     "omnibox_client_ios.cc",
     "omnibox_client_ios.h",
   ]
+  public_deps = [ "//components/search_engines" ]
   deps = [
     "//base",
     "//components/lens",
     "//components/omnibox/browser",
     "//components/omnibox/common",
-    "//components/security_state/core",
     "//services/metrics/public/cpp:metrics_cpp",
-    "//skia:skia_core_public_headers",
     "//ui/base",
     "//ui/base:types",
-    "//ui/gfx",
   ]
 }
 

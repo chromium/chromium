@@ -8,7 +8,6 @@
 #import "base/metrics/user_metrics.h"
 #import "base/strings/string_util.h"
 #import "base/task/thread_pool.h"
-#import "components/favicon/ios/web_favicon_driver.h"
 #import "components/feature_engagement/public/event_constants.h"
 #import "components/feature_engagement/public/tracker.h"
 #import "components/omnibox/browser/autocomplete_match.h"
@@ -18,9 +17,7 @@
 #import "components/omnibox/browser/shortcuts_backend.h"
 #import "components/omnibox/common/omnibox_features.h"
 #import "components/search_engines/template_url_service.h"
-#import "components/security_state/ios/security_state_utils.h"
 #import "ios/chrome/browser/autocomplete/model/autocomplete_classifier_factory.h"
-#import "ios/chrome/browser/autocomplete/model/autocomplete_provider_client_impl.h"
 #import "ios/chrome/browser/bookmarks/model/bookmark_model_factory.h"
 #import "ios/chrome/browser/bookmarks/model/bookmarks_utils.h"
 #import "ios/chrome/browser/default_browser/model/default_browser_interest_signals.h"
@@ -33,11 +30,9 @@
 #import "ios/chrome/common/NSString+Chromium.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/web/public/navigation/navigation_context.h"
-#import "ios/web/public/navigation/navigation_manager.h"
 #import "ios/web/public/web_state.h"
 #import "ui/base/l10n/l10n_util.h"
 #import "ui/base/mojom/window_open_disposition.mojom-shared.h"
-#import "ui/gfx/vector_icon_types.h"
 #import "url/gurl.h"
 
 LensOmniboxClient::LensOmniboxClient(
@@ -55,11 +50,6 @@ LensOmniboxClient::LensOmniboxClient(
 
 LensOmniboxClient::~LensOmniboxClient() = default;
 
-std::unique_ptr<AutocompleteProviderClient>
-LensOmniboxClient::CreateAutocompleteProviderClient() {
-  return std::make_unique<AutocompleteProviderClientImpl>(profile_);
-}
-
 bool LensOmniboxClient::CurrentPageExists() const {
   return web_provider_.webState != nullptr;
 }
@@ -69,21 +59,6 @@ const GURL& LensOmniboxClient::GetURL() const {
     return web_state->GetVisibleURL();
   }
   return GURL::EmptyGURL();
-}
-
-bool LensOmniboxClient::IsLoading() const {
-  if (web::WebState* web_state = web_provider_.webState) {
-    return web_state->IsLoading();
-  }
-  return false;
-}
-
-bool LensOmniboxClient::IsPasteAndGoEnabled() const {
-  return false;
-}
-
-bool LensOmniboxClient::IsDefaultSearchProviderEnabled() const {
-  return true;
 }
 
 SessionID LensOmniboxClient::GetSessionID() const {
@@ -103,11 +78,6 @@ const PrefService* LensOmniboxClient::GetPrefs() const {
 
 bookmarks::BookmarkModel* LensOmniboxClient::GetBookmarkModel() {
   return ios::BookmarkModelFactory::GetForProfile(profile_);
-}
-
-AutocompleteControllerEmitter*
-LensOmniboxClient::GetAutocompleteControllerEmitter() {
-  return nullptr;
 }
 
 TemplateURLService* LensOmniboxClient::GetTemplateURLService() {
@@ -137,20 +107,10 @@ bool LensOmniboxClient::IsUsingFakeHttpsForHttpsUpgradeTesting() const {
       ->IsUsingFakeHttpsForTesting();
 }
 
-gfx::Image LensOmniboxClient::GetExtensionIcon(
-    const TemplateURL* template_url) const {
-  // Extensions are not supported on iOS.
-  return gfx::Image();
-}
-
 std::u16string LensOmniboxClient::GetFormattedFullURL() const {
   if (omnibox_steady_state_text_) {
     return omnibox_steady_state_text_.cr_UTF16String;
   }
-  return u"";
-}
-
-std::u16string LensOmniboxClient::GetURLForDisplay() const {
   return u"";
 }
 
@@ -166,36 +126,9 @@ LensOmniboxClient::GetPageClassification(bool is_prefetch) const {
   return metrics::OmniboxEventProto::SEARCH_SIDE_PANEL_SEARCHBOX;
 }
 
-security_state::SecurityLevel LensOmniboxClient::GetSecurityLevel() const {
-  if (web::WebState* web_state = web_provider_.webState) {
-    return security_state::GetSecurityLevelForWebState(web_state);
-  }
-  return security_state::SecurityLevel::NONE;
-}
-
-net::CertStatus LensOmniboxClient::GetCertStatus() const {
-  return 0;
-}
-
-const gfx::VectorIcon& LensOmniboxClient::GetVectorIcon() const {
-  return gfx::VectorIcon::EmptyIcon();
-}
-
 std::optional<lens::proto::LensOverlaySuggestInputs>
 LensOmniboxClient::GetLensOverlaySuggestInputs() const {
   return lens_overlay_suggest_inputs_;
-}
-
-void LensOmniboxClient::ProcessExtensionMatch(
-    const std::u16string& text,
-    const TemplateURL* template_url,
-    const AutocompleteMatch& match,
-    ui::mojom::WindowOpenDisposition disposition) {
-  // Extensions are not supported on iOS.
-}
-
-void LensOmniboxClient::DiscardNonCommittedNavigations() {
-  web_provider_.webState->GetNavigationManager()->DiscardNonCommittedItems();
 }
 
 const std::u16string& LensOmniboxClient::GetTitle() const {
@@ -203,13 +136,6 @@ const std::u16string& LensOmniboxClient::GetTitle() const {
     return web_state->GetTitle();
   }
   return base::EmptyString16();
-}
-
-gfx::Image LensOmniboxClient::GetFavicon() const {
-  if (web::WebState* web_state = web_provider_.webState) {
-    favicon::WebFaviconDriver::FromWebState(web_state)->GetFavicon();
-  }
-  return gfx::Image();
 }
 
 void LensOmniboxClient::OnTextChanged(const AutocompleteMatch& current_match,
