@@ -18,6 +18,7 @@
 #include "base/containers/span.h"
 #include "base/memory/stack_allocated.h"
 #include "base/strings/string_util.h"
+#include "chrome/browser/actor/tools/screenshot_frame_redaction.h"
 #include "components/optimization_guide/content/browser/page_content_proto_util.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "ui/gfx/geometry/point.h"
@@ -451,10 +452,7 @@ std::optional<base::DictValue> DescribeNodeAtPoint(
   // that the page's main document opened is the page's own content; one
   // opened from a frame might be of another origin, so is left alone.
   if (!found && page_content.has_popup_window() &&
-      page_content.popup_window().opener_document_id().serialized_token() ==
-          page_content.main_frame_data()
-              .document_identifier()
-              .serialized_token()) {
+      IsPopupOfMainDocument(page_content)) {
     found = FindControlOrSelf(page_content.popup_window().root_node(),
                               *target->node, device_point, page_content);
   }
@@ -506,13 +504,8 @@ std::optional<base::DictValue> DescribeNodeForArea(
                                 .visible_bounding_box();
     const gfx::RectF popup_rect(popup_box.x(), popup_box.y(), popup_box.width(),
                                 popup_box.height());
-    const bool opened_by_main =
-        !main_doc_id.empty() &&
-        page_content.popup_window().has_opener_document_id() &&
-        page_content.popup_window().opener_document_id().serialized_token() ==
-            main_doc_id;
     if (popup_rect.IsEmpty() || popup_rect.Intersects(area_px)) {
-      if (opened_by_main) {
+      if (IsPopupOfMainDocument(page_content)) {
         best = FindCoveringNodeInDocument(
             page_content.popup_window().root_node(), main_doc_id, page_content,
             area_px, target_area);
@@ -565,30 +558,6 @@ base::DictValue DescribeNode(const ContentNode& node,
                                 .Set("width", bounds.width())
                                 .Set("height", bounds.height()));
   return description;
-}
-
-bool IsCrossOriginFrame(const ContentNode& node,
-                        const AnnotatedPageContent& page_content) {
-  const ContentAttributes& attributes = node.content_attributes();
-  if (attributes.attribute_type() !=
-      optimization_guide::proto::CONTENT_ATTRIBUTE_IFRAME) {
-    return false;
-  }
-  if (!attributes.iframe_data().has_frame_data()) {
-    return true;
-  }
-  return !IsSameSecurityOrigin(
-      attributes.iframe_data().frame_data().security_origin(),
-      page_content.main_frame_data().security_origin());
-}
-
-bool IsSameSecurityOrigin(const optimization_guide::proto::SecurityOrigin& a,
-                          const optimization_guide::proto::SecurityOrigin& b) {
-  // The value is a scheme, host and port for an origin that has them and a
-  // nonce for an opaque one, so it only means something together with which
-  // of the two the origin is.
-  return !a.value().empty() && a.opaque() == b.opaque() &&
-         a.value() == b.value();
 }
 
 }  // namespace actor

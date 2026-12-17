@@ -7,6 +7,7 @@
 
 #include <stdint.h>
 
+#include <optional>
 #include <vector>
 
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
@@ -23,6 +24,8 @@ struct PointerContext {
   float scale_factor = 1.0f;
   // What is on the page, with the geometry of everything in the viewport.
   optimization_guide::proto::AnnotatedPageContent page_content;
+  // Viz screenshot-time iframe geometry, when recorded by `PageContextFetcher`.
+  std::optional<optimization_guide::proto::ScreenshotInfo> screenshot_info;
 };
 
 }  // namespace actor

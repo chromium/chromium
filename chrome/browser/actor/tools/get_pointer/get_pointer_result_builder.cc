@@ -25,10 +25,10 @@
 #include "chrome/browser/actor/tools/get_pointer/get_pointer_tool_result.h"
 #include "chrome/browser/actor/tools/get_pointer/pointer_context.h"
 #include "chrome/browser/actor/tools/get_pointer/pointer_crop_geometry.h"
-#include "chrome/browser/actor/tools/get_pointer/pointer_frame_redaction.h"
 #include "chrome/browser/actor/tools/get_pointer/pointer_hit_test.h"
 #include "chrome/browser/actor/tools/get_pointer/pointer_image_annotator.h"
 #include "chrome/browser/actor/tools/get_pointer/pointer_snapshot.h"
+#include "chrome/browser/actor/tools/screenshot_frame_redaction.h"
 #include "chrome/browser/actor/tools/tool_result.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
@@ -263,7 +263,8 @@ std::optional<RedactedScreenshot> DecodeAndRedact(
   // The model is not given the content of frames of other origins than the
   // page's, so they are not for it to see either, whether the image is of
   // points or a selection.
-  PaintOverCrossOriginFrames(context.page_content, bitmap);
+  PaintOverCrossOriginFrames(context.page_content, context.screenshot_info,
+                             bitmap);
   return RedactedScreenshot{.bitmap = std::move(bitmap), .viewport = viewport};
 }
 

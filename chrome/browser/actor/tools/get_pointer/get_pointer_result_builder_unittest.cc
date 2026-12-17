@@ -164,6 +164,15 @@ TEST(GetPointerResultBuilderTest, FramesOfOtherOriginsArePaintedOver) {
   PointerContext context = MakeContext();
   // At (450,250) of 50x50 DIP.
   AddCrossOriginFrame(context, gfx::Rect(900, 500, 100, 100));
+  // Also populate a cross-origin iframe via `screenshot_info` at (500,300) in
+  // device pixels, which lands at (50,50) of 100x100 in the crop below.
+  auto* screenshot_iframe = context.screenshot_info.emplace().add_iframe_info();
+  auto* screenshot_box = screenshot_iframe->mutable_bounding_box();
+  screenshot_box->set_x(500);
+  screenshot_box->set_y(300);
+  screenshot_box->set_width(100);
+  screenshot_box->set_height(100);
+  screenshot_iframe->mutable_security_origin()->set_value("https://other.test");
 
   // The user points into the frame.
   const std::vector<Location> locations = {{.point = gfx::PointF(475, 275)}};
@@ -184,6 +193,7 @@ TEST(GetPointerResultBuilderTest, FramesOfOtherOriginsArePaintedOver) {
   ASSERT_EQ(image.width(), 1000);
   ASSERT_EQ(image.height(), 600);
   EXPECT_LT(SkColorGetG(image.getColor(460, 260)), 0x20u);
+  EXPECT_LT(SkColorGetG(image.getColor(100, 100)), 0x20u);
   EXPECT_GT(SkColorGetR(image.getColor(540, 300)), 0x60u);
   EXPECT_GT(SkColorGetG(image.getColor(440, 260)), 0xE0u);
 }

@@ -7,7 +7,6 @@
 #include <limits>
 #include <optional>
 #include <string>
-#include <vector>
 
 #include "base/values.h"
 #include "components/optimization_guide/core/page_content_proto_serializer.h"
@@ -403,40 +402,11 @@ TEST(PointerHitTestTest, PopupIsDescribedIfTheMainDocumentOpenedIt) {
 
   popup->mutable_opener_document_id()->set_serialized_token("iframe-document");
   EXPECT_FALSE(DescribeNodeAtPoint(page, gfx::PointF(60, 60), kScaleFactor));
-}
 
-// Origins as the page content records them compare as the origins that they
-// were serialized from do.
-TEST(PointerHitTestTest, SameSecurityOriginAgreesWithUrlOrigin) {
-  const url::Origin site = url::Origin::Create(GURL("https://a.test"));
-  const url::Origin opaque;
-  const std::vector<url::Origin> origins = {
-      site,
-      url::Origin::Create(GURL("https://a.test/path?query")),
-      url::Origin::Create(GURL("https://a.test:444")),
-      url::Origin::Create(GURL("http://a.test")),
-      url::Origin::Create(GURL("https://sub.a.test")),
-      url::Origin::Create(GURL("https://b.test")),
-      url::Origin::Create(GURL("file:///tmp/page.html")),
-      opaque,
-      // A copy of an opaque origin is the same origin: it has its nonce.
-      url::Origin(opaque),
-      url::Origin(),
-      site.DeriveNewOpaqueOrigin(),
-      url::Origin::Create(GURL("data:text/html,page")),
-  };
-  for (const url::Origin& a : origins) {
-    for (const url::Origin& b : origins) {
-      EXPECT_EQ(IsSameSecurityOrigin(Serialize(a), Serialize(b)),
-                a.IsSameOriginWith(b))
-          << a << " and " << b;
-    }
-  }
-
-  // An origin that was not recorded is the same as none, itself included.
-  EXPECT_FALSE(IsSameSecurityOrigin(SecurityOrigin(), SecurityOrigin()));
-  EXPECT_FALSE(IsSameSecurityOrigin(SecurityOrigin(), Serialize(site)));
-  EXPECT_FALSE(IsSameSecurityOrigin(Serialize(site), SecurityOrigin()));
+  // Missing tokens fail closed rather than matching on empty strings.
+  page.mutable_main_frame_data()->clear_document_identifier();
+  popup->clear_opener_document_id();
+  EXPECT_FALSE(DescribeNodeAtPoint(page, gfx::PointF(60, 60), kScaleFactor));
 }
 
 TEST(PointerHitTestTest,

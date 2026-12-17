@@ -2,18 +2,22 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/actor/tools/get_pointer/pointer_frame_redaction.h"
+#include "chrome/browser/actor/tools/screenshot_frame_redaction.h"
 
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
+#include "components/optimization_guide/core/page_content_proto_serializer.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/gfx/geometry/rect.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 namespace actor {
 namespace {
@@ -21,10 +25,18 @@ namespace {
 using optimization_guide::proto::AnnotatedPageContent;
 using optimization_guide::proto::BoundingRect;
 using optimization_guide::proto::ContentNode;
+using optimization_guide::proto::ScreenshotInfo;
+using optimization_guide::proto::SecurityOrigin;
 
 constexpr char kPageOrigin[] = "https://page.test";
 constexpr char kOtherOrigin[] = "https://other.test";
 constexpr char kMainDocument[] = "main-document";
+
+SecurityOrigin Serialize(const url::Origin& origin) {
+  SecurityOrigin serialized;
+  optimization_guide::SecurityOriginSerializer::Serialize(origin, &serialized);
+  return serialized;
+}
 
 void SetBox(BoundingRect* proto, const gfx::Rect& box) {
   proto->set_x(box.x());
@@ -73,7 +85,7 @@ ContentNode* AddFrame(ContentNode* parent,
   return frame;
 }
 
-TEST(PointerFrameRedactionTest, PaintsOverFramesOfOtherOrigins) {
+TEST(ScreenshotFrameRedactionTest, PaintsOverFramesOfOtherOrigins) {
   AnnotatedPageContent page = MakePage();
   ContentNode* root = page.mutable_root_node();
   // A frame of the page's origin, with one of another origin inside it.
@@ -104,7 +116,7 @@ TEST(PointerFrameRedactionTest, PaintsOverFramesOfOtherOrigins) {
   AddFrame(root, kOtherOrigin, gfx::Rect(300, 20, 0, 0));
 
   SkBitmap screenshot = MakeScreenshot();
-  PaintOverCrossOriginFrames(page, screenshot);
+  PaintOverCrossOriginFrames(page, std::nullopt, screenshot);
 
   for (const auto& [x, y] : {std::pair{35, 35},
                              // The corners of the 80x40 frame.
@@ -136,25 +148,28 @@ TEST(PointerFrameRedactionTest, PaintsOverFramesOfOtherOrigins) {
 
 // PageContextFetcher records where each iframe is in the screenshot, which
 // may not be where the page content has it.
-TEST(PointerFrameRedactionTest, PaintsOverFramesWhereTheScreenshotHasThem) {
+TEST(ScreenshotFrameRedactionTest, PaintsOverFramesWhereTheScreenshotHasThem) {
   AnnotatedPageContent page = MakePage();
-  auto* screenshot_info =
-      page.mutable_gemini_in_chrome_page_metadata()->mutable_screenshot_info();
+  // Also include a cross-origin iframe in `page` so both `page_content` and
+  // `screenshot_info` rects are verified in one call.
+  AddFrame(page.mutable_root_node(), kOtherOrigin, gfx::Rect(10, 100, 60, 30));
+  ScreenshotInfo screenshot_info;
   // A frame of another origin, one of the page's origin, and one that was
   // gone when its origin was looked up.
-  auto* other = screenshot_info->add_iframe_info();
+  auto* other = screenshot_info.add_iframe_info();
   SetBox(other->mutable_bounding_box(), gfx::Rect(10, 10, 60, 30));
   other->mutable_security_origin()->set_value(kOtherOrigin);
-  auto* same = screenshot_info->add_iframe_info();
+  auto* same = screenshot_info.add_iframe_info();
   SetBox(same->mutable_bounding_box(), gfx::Rect(100, 10, 60, 30));
   same->mutable_security_origin()->set_value(kPageOrigin);
-  SetBox(screenshot_info->add_iframe_info()->mutable_bounding_box(),
+  SetBox(screenshot_info.add_iframe_info()->mutable_bounding_box(),
          gfx::Rect(200, 10, 60, 30));
 
   SkBitmap screenshot = MakeScreenshot();
-  PaintOverCrossOriginFrames(page, screenshot);
+  PaintOverCrossOriginFrames(page, screenshot_info, screenshot);
 
-  for (const auto& [x, y] : {std::pair{10, 10}, {69, 39}, {220, 20}}) {
+  for (const auto& [x, y] :
+       {std::pair{10, 10}, {69, 39}, {220, 20}, {30, 120}}) {
     EXPECT_EQ(screenshot.getColor(x, y), SK_ColorBLACK) << x << "," << y;
   }
   for (const auto& [x, y] : {std::pair{70, 10}, {10, 40}, {120, 20}}) {
@@ -163,15 +178,32 @@ TEST(PointerFrameRedactionTest, PaintsOverFramesWhereTheScreenshotHasThem) {
 }
 
 // A popup is painted over unless the page's main document opened it.
-TEST(PointerFrameRedactionTest, PaintsOverPopupsOfFrames) {
-  const struct {
+TEST(ScreenshotFrameRedactionTest, PaintsOverPopupsOfFrames) {
+  EXPECT_FALSE(IsPopupOfMainDocument(MakePage()));
+
+  static constexpr struct {
+    std::optional<std::string_view> main_document;
     std::optional<std::string_view> opener;
     bool painted_over;
   } kCases[] = {
-      {"frame-document", true}, {std::nullopt, true}, {kMainDocument, false}};
+      {kMainDocument, "frame-document", true},
+      {kMainDocument, std::nullopt, true},
+      {std::nullopt, kMainDocument, true},
+      {std::nullopt, std::nullopt, true},
+      {kMainDocument, kMainDocument, false},
+  };
   for (const auto& test_case : kCases) {
-    SCOPED_TRACE(test_case.opener.value_or("no opener"));
+    SCOPED_TRACE(testing::Message()
+                 << "main=" << test_case.main_document.value_or("<none>")
+                 << ", opener=" << test_case.opener.value_or("<none>"));
     AnnotatedPageContent page = MakePage();
+    if (test_case.main_document) {
+      page.mutable_main_frame_data()
+          ->mutable_document_identifier()
+          ->set_serialized_token(std::string(*test_case.main_document));
+    } else {
+      page.mutable_main_frame_data()->clear_document_identifier();
+    }
     auto* popup = page.mutable_popup_window();
     SetBox(popup->mutable_visible_bounding_box(), gfx::Rect(50, 60, 100, 80));
     if (test_case.opener) {
@@ -179,8 +211,10 @@ TEST(PointerFrameRedactionTest, PaintsOverPopupsOfFrames) {
           std::string(*test_case.opener));
     }
 
+    EXPECT_EQ(IsPopupOfMainDocument(page), !test_case.painted_over);
+
     SkBitmap screenshot = MakeScreenshot();
-    PaintOverCrossOriginFrames(page, screenshot);
+    PaintOverCrossOriginFrames(page, std::nullopt, screenshot);
 
     EXPECT_EQ(screenshot.getColor(50, 60),
               test_case.painted_over ? SK_ColorBLACK : SK_ColorWHITE);
@@ -188,6 +222,54 @@ TEST(PointerFrameRedactionTest, PaintsOverPopupsOfFrames) {
               test_case.painted_over ? SK_ColorBLACK : SK_ColorWHITE);
     EXPECT_EQ(screenshot.getColor(150, 140), SK_ColorWHITE);
   }
+}
+
+// Origins as the page content records them compare as the origins that they
+// were serialized from do.
+TEST(ScreenshotFrameRedactionTest, CrossOriginFrameAgreesWithUrlOrigin) {
+  auto is_same_origin = [](const SecurityOrigin& frame_origin,
+                           const SecurityOrigin& main_origin) {
+    AnnotatedPageContent page;
+    *page.mutable_main_frame_data()->mutable_security_origin() = main_origin;
+    ContentNode frame;
+    auto* attributes = frame.mutable_content_attributes();
+    attributes->set_attribute_type(
+        optimization_guide::proto::CONTENT_ATTRIBUTE_IFRAME);
+    *attributes->mutable_iframe_data()
+         ->mutable_frame_data()
+         ->mutable_security_origin() = frame_origin;
+    return !IsCrossOriginFrame(frame, page);
+  };
+
+  const url::Origin site = url::Origin::Create(GURL("https://a.test"));
+  const url::Origin opaque;
+  const std::vector<url::Origin> origins = {
+      site,
+      url::Origin::Create(GURL("https://a.test/path?query")),
+      url::Origin::Create(GURL("https://a.test:444")),
+      url::Origin::Create(GURL("http://a.test")),
+      url::Origin::Create(GURL("https://sub.a.test")),
+      url::Origin::Create(GURL("https://b.test")),
+      url::Origin::Create(GURL("file:///tmp/page.html")),
+      opaque,
+      // A copy of an opaque origin is the same origin: it has its nonce.
+      url::Origin(opaque),
+      url::Origin(),
+      site.DeriveNewOpaqueOrigin(),
+      url::Origin::Create(GURL("data:text/html,page")),
+  };
+  for (const url::Origin& a : origins) {
+    for (const url::Origin& b : origins) {
+      EXPECT_EQ(is_same_origin(Serialize(a), Serialize(b)),
+                a.IsSameOriginWith(b))
+          << a << " and " << b;
+    }
+  }
+
+  // An origin that was not recorded is the same as none, itself included.
+  EXPECT_FALSE(is_same_origin(SecurityOrigin(), SecurityOrigin()));
+  EXPECT_FALSE(is_same_origin(SecurityOrigin(), Serialize(site)));
+  EXPECT_FALSE(is_same_origin(Serialize(site), SecurityOrigin()));
 }
 
 }  // namespace

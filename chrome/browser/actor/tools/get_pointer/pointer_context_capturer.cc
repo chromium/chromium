@@ -54,7 +54,8 @@ PointerContextCapturer::Result ToResult(
   return PointerContext{
       .screenshot = std::move(fetched.screenshot_result->screenshot_data),
       .scale_factor = scale_factor,
-      .page_content = std::move(fetched.annotated_page_content_result->proto)};
+      .page_content = std::move(fetched.annotated_page_content_result->proto),
+      .screenshot_info = std::move(fetched.screenshot_info)};
 }
 
 }  // namespace
