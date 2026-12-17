@@ -75,11 +75,13 @@ class BrowserViewLayout::BrowserModalDialogHostViews
   }
 
   bool ShouldActivateDialog() const override {
-    // The browser Widget may be inactive when showing a bubble, in which case
-    // the bubble should be shown active.
-    return !browser_view_layout_->views()
-                .browser_view->GetWidget()
-                ->ShouldPaintAsActive();
+    // The browser Widget may be inactive if showing a bubble, so check whether
+    // its widget tree is active.
+    const views::View* const browser_view =
+        browser_view_layout_->views().browser_view;
+    const views::Widget* const widget =
+        browser_view ? browser_view->GetWidget() : nullptr;
+    return widget && widget->IsTreeActive();
   }
 
   bool ShouldConstrainDialogBoundsByHost() override {
