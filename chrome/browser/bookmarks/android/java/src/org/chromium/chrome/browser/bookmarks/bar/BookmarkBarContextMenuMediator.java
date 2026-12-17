@@ -4,8 +4,6 @@
 
 package org.chromium.chrome.browser.bookmarks.bar;
 
-import static org.chromium.build.NullUtil.assertNonNull;
-
 import android.content.Context;
 import android.view.View;
 
@@ -125,6 +123,13 @@ class BookmarkBarContextMenuMediator {
         return listItems;
     }
 
+    static @Nullable BookmarkId getBookmarksBarParentId(BookmarkModel bookmarkModel) {
+        final BookmarkId accountDesktopFolderId = bookmarkModel.getAccountDesktopFolderId();
+        return accountDesktopFolderId != null
+                ? accountDesktopFolderId
+                : bookmarkModel.getDesktopFolderId();
+    }
+
     ModelList buildBookmarksBarEmptySpaceContextMenuModelList(
             BookmarkModel bookmarkModel, boolean canPaste) {
         mCurrentEntrypoint = BookmarkBarContextMenuEntrypoint.EMPTY_SPACE;
@@ -136,12 +141,8 @@ class BookmarkBarContextMenuMediator {
                 !isIncognito && IncognitoUtils.isIncognitoModeEnabled(profile);
         ModelList listItems = new ModelList();
 
-        final BookmarkId accountDesktopFolderId = bookmarkModel.getAccountDesktopFolderId();
-        BookmarkId parentId =
-                assertNonNull(
-                        accountDesktopFolderId != null
-                                ? accountDesktopFolderId
-                                : bookmarkModel.getDesktopFolderId());
+        BookmarkId parentId = getBookmarksBarParentId(bookmarkModel);
+        if (parentId == null) return listItems;
 
         BookmarkItem parentItem = bookmarkModel.getBookmarkById(parentId);
         String parentTitle = parentItem != null ? parentItem.getTitle() : null;

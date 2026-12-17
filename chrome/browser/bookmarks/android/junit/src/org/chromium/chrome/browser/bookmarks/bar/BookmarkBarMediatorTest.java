@@ -12,14 +12,17 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -104,10 +107,12 @@ import org.chromium.url.JUnitTestGURLs;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 @RunWith(BaseRobolectricTestRunner.class)
+@EnableFeatures(ChromeFeatureList.BOOKMARKS_BAR_CUT_COPY_PASTE)
 @DisableFeatures({
     ChromeFeatureList.ANDROID_BOOKMARK_BAR_UI_CONTROLLER,
     ChromeFeatureList.BOOKMARKS_BAR_NTP,
@@ -141,6 +146,8 @@ public class BookmarkBarMediatorTest {
     @Captor private ArgumentCaptor<Runnable> mRunnableCaptor;
     @Captor private ArgumentCaptor<Snackbar> mSnackbarCaptor;
     @Captor private ArgumentCaptor<ListItem> mListItemCaptor;
+    @Captor private ArgumentCaptor<ModelList> mMenuModelCaptor;
+    @Captor private ArgumentCaptor<Callback<Boolean>> mCanPasteCallbackCaptor;
 
     private final SettableNonNullObservableSupplier<Boolean> mItemsOverflowSupplier =
             ObservableSuppliers.createNonNull(false);
@@ -169,6 +176,7 @@ public class BookmarkBarMediatorTest {
         RobolectricUtil.runAllBackgroundAndUi();
 
         mBookmarkModel = FakeBookmarkModel.createModel();
+        mBookmarkModel.setEditBookmarksEnabled(/* enabled= */ true);
         BookmarkModel.setInstanceForTesting(mBookmarkModel);
         when(mLayoutManager.getItemsOverflowSupplier()).thenReturn(mItemsOverflowSupplier);
 
@@ -1058,7 +1066,7 @@ public class BookmarkBarMediatorTest {
         ModelList modelList =
                 mMediator.buildMenuModelListForFolder(mBookmarkModel, desktopFolderId);
         ListItem listItem = modelList.get(0);
-        View placeholderView = new View(mActivity);
+        View placeholderView = createAttachedView();
 
         MotionEvent downEvent = mock(MotionEvent.class);
         when(downEvent.getActionMasked()).thenReturn(MotionEvent.ACTION_DOWN);
@@ -1092,7 +1100,7 @@ public class BookmarkBarMediatorTest {
         ModelList modelList =
                 mMediator.buildMenuModelListForFolder(mBookmarkModel, desktopFolderId);
         ListItem listItem = modelList.get(0);
-        View placeholderView = new View(mActivity);
+        View placeholderView = createAttachedView();
 
         MotionEvent downEvent = mock(MotionEvent.class);
         when(downEvent.getActionMasked()).thenReturn(MotionEvent.ACTION_DOWN);
@@ -1124,7 +1132,7 @@ public class BookmarkBarMediatorTest {
         ModelList modelList =
                 mMediator.buildMenuModelListForFolder(mBookmarkModel, desktopFolderId);
         ListItem listItem = modelList.get(0);
-        View placeholderView = new View(mActivity);
+        View placeholderView = createAttachedView();
 
         MotionEvent downEvent = mock(MotionEvent.class);
         when(downEvent.getActionMasked()).thenReturn(MotionEvent.ACTION_DOWN);
@@ -1162,7 +1170,7 @@ public class BookmarkBarMediatorTest {
         ModelList modelList =
                 mMediator.buildMenuModelListForFolder(mBookmarkModel, desktopFolderId);
         ListItem listItem = modelList.get(0);
-        View placeholderView = new View(mActivity);
+        View placeholderView = createAttachedView();
 
         View.OnLongClickListener longClickListener =
                 listItem.model.get(ListMenuItemProperties.LONG_CLICK_LISTENER);
@@ -1362,6 +1370,224 @@ public class BookmarkBarMediatorTest {
         verify(mSnackbarManager).showSnackbar(mSnackbarCaptor.capture());
         Snackbar snackbar = mSnackbarCaptor.getValue();
         assertNotNull(snackbar);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.BOOKMARKS_BAR_CONTEXT_MENU)
+    public void testContextMenu_CopyAndPasteAfterBookmark() {
+        BookmarkId parentId = mBookmarkModel.getDesktopFolderId();
+        BookmarkId firstId =
+                mBookmarkModel.addBookmark(parentId, /* index= */ 0, "First", JUnitTestGURLs.URL_1);
+        BookmarkId secondId =
+                mBookmarkModel.addBookmark(
+                        parentId, /* index= */ 1, "Second", JUnitTestGURLs.URL_2);
+
+        mMediator.copyBookmark(firstId);
+        mMediator.pasteBookmark(parentId, firstId);
+
+        List<BookmarkId> children = mBookmarkModel.getChildIds(parentId);
+        assertEquals(3, children.size());
+        assertEquals(firstId, children.get(0));
+        assertEquals(secondId, children.get(2));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.BOOKMARKS_BAR_CONTEXT_MENU)
+    public void testContextMenu_PasteEnabledStateReflectsClipboard() {
+        BookmarkId barId = mBookmarkModel.getDesktopFolderId();
+        BookmarkId bookmarkId =
+                mBookmarkModel.addBookmark(barId, /* index= */ 0, "Bookmark", JUnitTestGURLs.URL_1);
+        BookmarkBar.EmptySpaceContextMenuCallback callback =
+                mBookmarkBarView.getEmptySpaceContextMenuCallbackForTesting();
+
+        callback.onContextMenuTriggered(100f, 200f, BookmarkBarContextMenuGesture.RIGHT_CLICK);
+        verify(mPopupCoordinator)
+                .showContextMenuPopup(mMenuModelCaptor.capture(), any(), any(), eq(false));
+        assertFalse(findPasteItemEnabled(mMenuModelCaptor.getValue()));
+
+        mMediator.copyBookmark(bookmarkId);
+        callback.onContextMenuTriggered(100f, 200f, BookmarkBarContextMenuGesture.RIGHT_CLICK);
+        verify(mPopupCoordinator, times(2))
+                .showContextMenuPopup(mMenuModelCaptor.capture(), any(), any(), eq(false));
+        assertTrue(findPasteItemEnabled(mMenuModelCaptor.getValue()));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.BOOKMARKS_BAR_CONTEXT_MENU)
+    public void testContextMenu_PasteAppendFallbackAndGuards() {
+        BookmarkModel spyModel = spy(mBookmarkModel);
+        BookmarkModel.setInstanceForTesting(spyModel);
+        BookmarkId barId = spyModel.getDesktopFolderId();
+        BookmarkId firstId =
+                spyModel.addBookmark(barId, /* index= */ 0, "First", JUnitTestGURLs.URL_1);
+        BookmarkId anchorId =
+                spyModel.addBookmark(barId, /* index= */ 1, "Anchor", JUnitTestGURLs.URL_2);
+        BookmarkId folderId = spyModel.addFolder(barId, /* index= */ 2, "Temp");
+        BookmarkId existingChildId =
+                spyModel.addBookmark(folderId, /* index= */ 0, "Existing", JUnitTestGURLs.URL_3);
+
+        // Null insertAfterId and deleted anchor both append after existing children; cut removes.
+        mMediator.cutBookmark(firstId);
+        assertNull(spyModel.getBookmarkById(firstId));
+        mMediator.pasteBookmark(folderId, /* insertAfterId= */ null);
+        List<BookmarkId> folderChildren = spyModel.getChildIds(folderId);
+        assertEquals(2, folderChildren.size());
+        assertEquals(existingChildId, folderChildren.get(0));
+
+        spyModel.deleteBookmark(anchorId);
+        mMediator.pasteBookmark(barId, anchorId);
+        List<BookmarkId> barChildren = spyModel.getChildIds(barId);
+        assertEquals(2, barChildren.size());
+        assertEquals(folderId, barChildren.get(0));
+
+        // Deleted parent folder short-circuits before querying children or pasting.
+        spyModel.deleteBookmark(folderId);
+        clearInvocations(spyModel);
+        mMediator.pasteBookmark(folderId, existingChildId);
+        verify(spyModel, never()).getChildIds(folderId);
+        verify(spyModel, never()).pasteFromClipboard(eq(folderId), anyInt());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.BOOKMARKS_BAR_CONTEXT_MENU)
+    public void testContextMenu_IncognitoCopyAndCutForwardIsOffTheRecord() {
+        BookmarkModel spyModel = spy(mBookmarkModel);
+        BookmarkModel.setInstanceForTesting(spyModel);
+        when(mProfile.isOffTheRecord()).thenReturn(true);
+        BookmarkId bookmarkId =
+                spyModel.addBookmark(
+                        spyModel.getDesktopFolderId(), 0, "Secret", JUnitTestGURLs.URL_1);
+
+        mMediator.copyBookmark(bookmarkId);
+        verify(spyModel).copyToClipboard(bookmarkId, /* isOffTheRecord= */ true);
+        mMediator.cutBookmark(bookmarkId);
+        verify(spyModel).cutToClipboard(bookmarkId, /* isOffTheRecord= */ true);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.BOOKMARKS_BAR_CONTEXT_MENU)
+    public void testContextMenu_AsyncCanPasteCancelledOnDismissDoesNotShowOrRecord() {
+        BookmarkModel spyModel = spy(mBookmarkModel);
+        BookmarkModel.setInstanceForTesting(spyModel);
+        doNothing().when(spyModel).canPasteFromClipboard(any(), mCanPasteCallbackCaptor.capture());
+
+        HistogramWatcher histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(
+                                "Bookmarks.BookmarkBar.ContextMenu.EmptySpace.RightClick.Opened")
+                        .build();
+
+        mBookmarkBarView
+                .getEmptySpaceContextMenuCallbackForTesting()
+                .onContextMenuTriggered(100f, 200f, BookmarkBarContextMenuGesture.RIGHT_CLICK);
+        mMediator.dismissPopupMenu();
+        mCanPasteCallbackCaptor.getValue().onResult(true);
+
+        verify(mPopupCoordinator, never()).showContextMenuPopup(any(), any(), any(), anyBoolean());
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.BOOKMARKS_BAR_CONTEXT_MENU)
+    public void testContextMenu_AsyncCanPasteCancelledOnHideAndDestroy() {
+        BookmarkModel spyModel = spy(mBookmarkModel);
+        BookmarkModel.setInstanceForTesting(spyModel);
+        doNothing().when(spyModel).canPasteFromClipboard(any(), mCanPasteCallbackCaptor.capture());
+
+        BookmarkBar.EmptySpaceContextMenuCallback callback =
+                mBookmarkBarView.getEmptySpaceContextMenuCallbackForTesting();
+        callback.onContextMenuTriggered(100f, 200f, BookmarkBarContextMenuGesture.RIGHT_CLICK);
+        mMediator.setVisibility(false);
+        mCanPasteCallbackCaptor.getValue().onResult(true);
+
+        mMediator.setVisibility(true);
+        callback.onContextMenuTriggered(100f, 200f, BookmarkBarContextMenuGesture.RIGHT_CLICK);
+        mMediator.destroy();
+        mCanPasteCallbackCaptor.getValue().onResult(true);
+
+        verify(mPopupCoordinator, never()).showContextMenuPopup(any(), any(), any(), anyBoolean());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.BOOKMARKS_BAR_CONTEXT_MENU)
+    public void testContextMenu_CanPasteParentIdAndNullDesktopFolder() {
+        BookmarkModel spyModel = spy(mBookmarkModel);
+        BookmarkModel.setInstanceForTesting(spyModel);
+        BookmarkId barId = spyModel.getDesktopFolderId();
+        BookmarkId urlId = spyModel.addBookmark(barId, /* index= */ 0, "URL", JUnitTestGURLs.URL_1);
+        BookmarkId folderId = spyModel.addFolder(barId, /* index= */ 1, "Folder");
+        mMediator.copyBookmark(urlId);
+
+        ModelList items = mMediator.buildMenuModelListForFolder(spyModel, barId);
+        View anchor = createAttachedView();
+        items.get(0).model.get(ListMenuItemProperties.LONG_CLICK_LISTENER).onLongClick(anchor);
+        verify(spyModel).canPasteFromClipboard(eq(barId), any());
+        verify(mPopupCoordinator)
+                .showContextMenuPopup(mMenuModelCaptor.capture(), eq(anchor), any(), eq(false));
+        assertTrue(findPasteItemEnabled(mMenuModelCaptor.getValue()));
+
+        clearInvocations(spyModel, mPopupCoordinator);
+        items.get(1).model.get(ListMenuItemProperties.LONG_CLICK_LISTENER).onLongClick(anchor);
+        verify(spyModel).canPasteFromClipboard(eq(folderId), any());
+
+        clearInvocations(spyModel, mPopupCoordinator);
+        mBookmarkModel.setAreAccountBookmarkFoldersActive(true);
+        BookmarkId accountBarId = spyModel.getAccountDesktopFolderId();
+        mBookmarkBarView
+                .getEmptySpaceContextMenuCallbackForTesting()
+                .onContextMenuTriggered(100f, 200f, BookmarkBarContextMenuGesture.RIGHT_CLICK);
+        verify(spyModel).canPasteFromClipboard(eq(accountBarId), any());
+
+        clearInvocations(spyModel, mPopupCoordinator);
+        doReturn(null).when(spyModel).getAccountDesktopFolderId();
+        doReturn(null).when(spyModel).getDesktopFolderId();
+        mBookmarkBarView
+                .getEmptySpaceContextMenuCallbackForTesting()
+                .onContextMenuTriggered(100f, 200f, BookmarkBarContextMenuGesture.RIGHT_CLICK);
+        verify(spyModel, never()).canPasteFromClipboard(any(), any());
+        verify(mPopupCoordinator, never()).showContextMenuPopup(any(), any(), any(), anyBoolean());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.BOOKMARKS_BAR_CONTEXT_MENU)
+    public void testContextMenu_DetachedAnchorUpfrontDoesNotProbeOrShow() {
+        BookmarkModel spyModel = spy(mBookmarkModel);
+        BookmarkModel.setInstanceForTesting(spyModel);
+        BookmarkId desktopFolderId = spyModel.getDesktopFolderId();
+        spyModel.addBookmark(desktopFolderId, 0, "Popup Bookmark", JUnitTestGURLs.URL_1);
+        ListItem listItem = mMediator.buildMenuModelListForFolder(spyModel, desktopFolderId).get(0);
+
+        assertTrue(
+                listItem.model
+                        .get(ListMenuItemProperties.LONG_CLICK_LISTENER)
+                        .onLongClick(new View(mActivity)));
+        verify(spyModel, never()).canPasteFromClipboard(any(), any());
+        verify(mPopupCoordinator, never()).showContextMenuPopup(any(), any(), any(), anyBoolean());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.BOOKMARKS_BAR_CONTEXT_MENU)
+    @DisableFeatures(ChromeFeatureList.BOOKMARKS_BAR_CUT_COPY_PASTE)
+    public void testContextMenu_CutCopyPasteDisabledSkipsClipboardProbe() {
+        BookmarkModel spyModel = spy(mBookmarkModel);
+        BookmarkModel.setInstanceForTesting(spyModel);
+
+        mBookmarkBarView
+                .getEmptySpaceContextMenuCallbackForTesting()
+                .onContextMenuTriggered(
+                        /* x= */ 100f, /* y= */ 200f, BookmarkBarContextMenuGesture.RIGHT_CLICK);
+
+        verify(spyModel, never()).canPasteFromClipboard(any(), any());
+        verify(mPopupCoordinator)
+                .showContextMenuPopup(
+                        mMenuModelCaptor.capture(), any(), any(), eq(/* isIncognito= */ false));
+        String pasteTitle = mActivity.getString(android.R.string.paste);
+        for (ListItem item : mMenuModelCaptor.getValue()) {
+            assertFalse(
+                    item.model.containsKey(ListMenuItemProperties.TITLE)
+                            && Objects.equals(
+                                    pasteTitle, item.model.get(ListMenuItemProperties.TITLE)));
+        }
     }
 
     @Test
@@ -1800,5 +2026,23 @@ public class BookmarkBarMediatorTest {
             if (invocation.getMethod().getName().endsWith("FaviconImageForURL")) count++;
         }
         return count;
+    }
+
+    private View createAttachedView() {
+        View view = new View(mActivity);
+        mBookmarkBarView.addView(view);
+        assertTrue(view.isAttachedToWindow());
+        return view;
+    }
+
+    private boolean findPasteItemEnabled(ModelList menuModel) {
+        String pasteTitle = mActivity.getString(android.R.string.paste);
+        for (ListItem item : menuModel) {
+            if (item.model.containsKey(ListMenuItemProperties.TITLE)
+                    && Objects.equals(pasteTitle, item.model.get(ListMenuItemProperties.TITLE))) {
+                return item.model.get(ListMenuItemProperties.ENABLED);
+            }
+        }
+        throw new AssertionError("Paste menu item not found");
     }
 }
