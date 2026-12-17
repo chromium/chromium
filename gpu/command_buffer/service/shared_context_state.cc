@@ -1075,6 +1075,13 @@ void SharedContextState::ReleaseCurrent(gl::GLSurface* surface) {
 
 void SharedContextState::MarkContextLost(error::ContextLostReason reason) {
   if (!context_lost()) {
+    if (base::FeatureList::IsEnabled(kSharedContextStateTerminateImmediately)) {
+      // This might terminate the process but otherwise it does nothing and
+      // function continues running.
+      ContextLostExitHandler::GetInstance().MaybeExit(
+          "Context was marked lost");
+    }
+
     scoped_refptr<SharedContextState> prevent_last_ref_drop = this;
     context_lost_reason_ = reason;
 
