@@ -136,11 +136,11 @@ inline constexpr char kChromeUIDevToolsURL[] =
 inline constexpr char kChromeUIDiceWebSigninInterceptChromeSigninSubPage[] =
     "chrome-signin";
 inline constexpr char kChromeUIDiceWebSigninInterceptChromeSigninURL[] =
-    "chrome://signin-dice-web-intercept.top-chrome/chrome-signin";
+    "chrome://signin-dice-web-intercept/chrome-signin";
 inline constexpr char kChromeUIDiceWebSigninInterceptHost[] =
-    "signin-dice-web-intercept.top-chrome";
+    "signin-dice-web-intercept";
 inline constexpr char kChromeUIDiceWebSigninInterceptURL[] =
-    "chrome://signin-dice-web-intercept.top-chrome/";
+    "chrome://signin-dice-web-intercept/";
 inline constexpr char kChromeUIDownloadInternalsHost[] = "download-internals";
 inline constexpr char kChromeUIDownloadsHost[] = "downloads";
 inline constexpr char kChromeUIDownloadsURL[] = "chrome://downloads/";

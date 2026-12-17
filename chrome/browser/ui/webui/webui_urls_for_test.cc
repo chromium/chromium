@@ -283,7 +283,7 @@ base::span<const std::string_view> GetChromeUrlsForTest() {
       "chrome://conflicts",
 #endif
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-      "chrome://signin-dice-web-intercept.top-chrome/?debug",
+      "chrome://signin-dice-web-intercept/?debug",
 #endif
 #if BUILDFLAG(ENABLE_DICE_SUPPORT) && !BUILDFLAG(IS_CHROMEOS)
       "chrome://signout-confirmation",
@@ -350,7 +350,7 @@ base::span<const std::string_view> GetUntestedChromeUrlsForTest() {
       // `features::kRemoveReadLaterTopChromeSuffix` kill switch is removed.
       // Disabled by default while the kill switch is enabled.
       "chrome://read-later.top-chrome",
-      "chrome://signin-dice-web-intercept.top-chrome",
+      "chrome://signin-dice-web-intercept",
       "chrome://signin-error",
       "chrome://skills",
       // TODO(crbug.com/40137562): Navigating to chrome://tab-strip and quickly

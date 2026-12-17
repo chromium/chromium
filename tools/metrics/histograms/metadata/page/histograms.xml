@@ -1044,7 +1044,7 @@ chromium-metrics-reviews@google.com.
   <variant name=".shimless-rma"/>
   <variant name=".shopping-insights-side-panel.top-chrome"/>
   <variant name=".shortcut-customization"/>
-  <variant name=".signin-dice-web-intercept.top-chrome"/>
+  <variant name=".signin-dice-web-intercept"/>
   <variant name=".signin-email-confirmation"/>
   <variant name=".signin-error"/>
   <variant name=".signin-internals"/>

@@ -63,14 +63,8 @@ build_webui_tests("build") {
 
   if (!is_chromeos) {
     ts_path_mappings += [
-      "chrome://profile-picker/profile_picker.js|" + rebase_path(
-              "$root_gen_dir/chrome/browser/resources/signin/profile_picker/tsc/profile_picker.d.ts",
-              target_gen_dir),
-      "chrome://profile-picker/lazy_load.js|" + rebase_path(
-              "$root_gen_dir/chrome/browser/resources/signin/profile_picker/tsc/lazy_load.d.ts",
-              target_gen_dir),
-      "chrome://signin-dice-web-intercept.top-chrome/*|" + rebase_path(
-              "$root_gen_dir/chrome/browser/resources/signin/tsc/dice_web_signin_intercept/*",
+      "chrome://history-sync-optin/*|" + rebase_path(
+              "$root_gen_dir/chrome/browser/resources/signin/history_sync_optin/tsc/*",
               target_gen_dir),
       "chrome://managed-user-profile-notice/*|" + rebase_path(
               "$root_gen_dir/chrome/browser/resources/signin/tsc/managed_user_profile_notice/*",
@@ -78,8 +72,14 @@ build_webui_tests("build") {
       "chrome://profile-customization/*|" + rebase_path(
               "$root_gen_dir/chrome/browser/resources/signin/tsc/profile_customization/*",
               target_gen_dir),
-      "chrome://history-sync-optin/*|" + rebase_path(
-              "$root_gen_dir/chrome/browser/resources/signin/history_sync_optin/tsc/*",
+      "chrome://profile-picker/lazy_load.js|" + rebase_path(
+              "$root_gen_dir/chrome/browser/resources/signin/profile_picker/tsc/lazy_load.d.ts",
+              target_gen_dir),
+      "chrome://profile-picker/profile_picker.js|" + rebase_path(
+              "$root_gen_dir/chrome/browser/resources/signin/profile_picker/tsc/profile_picker.d.ts",
+              target_gen_dir),
+      "chrome://signin-dice-web-intercept/*|" + rebase_path(
+              "$root_gen_dir/chrome/browser/resources/signin/tsc/dice_web_signin_intercept/*",
               target_gen_dir),
     ]
 
