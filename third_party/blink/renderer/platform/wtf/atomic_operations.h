@@ -388,10 +388,13 @@ inline void MemcpyFromUntrustedSharedMemory(base::span<uint8_t> dst,
 
 // Swaps values using atomic writes.
 template <typename T>
-ALWAYS_INLINE void AtomicWriteSwap(T& lhs, T& rhs) {
+ALWAYS_INLINE void AtomicWriteSwap(
+    T& lhs,
+    T& rhs,
+    std::memory_order order = std::memory_order_relaxed) {
   T tmp_val = rhs;
-  AsAtomicPtr(&rhs)->store(lhs, std::memory_order_relaxed);
-  AsAtomicPtr(&lhs)->store(tmp_val, std::memory_order_relaxed);
+  AsAtomicPtr(&rhs)->store(lhs, order);
+  AsAtomicPtr(&lhs)->store(tmp_val, order);
 }
 
 }  // namespace blink

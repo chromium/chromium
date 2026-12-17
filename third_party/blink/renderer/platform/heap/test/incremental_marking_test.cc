@@ -229,9 +229,10 @@ TEST_F(IncrementalMarkingTest, HeapVectorCopyMemberInCtor) {
   driver.StartGC();
   MakeGarbageCollected<GCedHeapVector<Member<LinkedObject>>>(*vec);
   driver.FinishGC();
-  // Copy during object construction does not emit write barriers as
-  // in-construction/on-stack objects would be found during conservative GC.
-  EXPECT_FALSE(obj);
+  // Copy construction into an on-heap vector emits a backing write barrier so
+  // that in-place construction inside an already-marked object cannot lose its
+  // backing if a sibling allocation triggers GC.
+  EXPECT_TRUE(obj);
 }
 
 TEST_F(IncrementalMarkingTest, HeapVectorCopyNonGCedContainer) {
@@ -255,9 +256,8 @@ TEST_F(IncrementalMarkingTest, HeapVectorCopyNonGCedContainerInCtor) {
   driver.StartGC();
   MakeGarbageCollected<GCedHeapVector<NonGarbageCollectedContainer>>(*vec);
   driver.FinishGC();
-  // Copy during object construction does not emit write barriers as
-  // in-construction/on-stack objects would be found during conservative GC.
-  EXPECT_FALSE(obj);
+  // Copy construction into an on-heap vector emits a backing write barrier.
+  EXPECT_TRUE(obj);
 }
 
 TEST_F(IncrementalMarkingTest, HeapVectorCopyNestedHeapVectorContainer) {
@@ -348,8 +348,8 @@ TEST_F(IncrementalMarkingTest, HeapVectorCopyNestedHeapVectorContainerInCtor) {
   driver.StartGC();
   MakeGarbageCollected<GCedHeapVector<NestedHeapVectorContainer, 1>>(*src);
   driver.FinishGC();
-  EXPECT_FALSE(obj1);
-  EXPECT_FALSE(obj2);
+  EXPECT_TRUE(obj1);
+  EXPECT_TRUE(obj2);
 }
 
 TEST_F(IncrementalMarkingTest, HeapVectorCopyStdPair) {
@@ -378,10 +378,9 @@ TEST_F(IncrementalMarkingTest, HeapVectorCopyStdPairInCtor) {
   driver.StartGC();
   MakeGarbageCollected<GCedHeapVector<ValueType>>(*vec);
   driver.FinishGC();
-  // Copy during object construction does not emit write barriers as
-  // in-construction/on-stack objects would be found during conservative GC.
-  EXPECT_FALSE(obj1);
-  EXPECT_FALSE(obj2);
+  // Copy construction into an on-heap vector emits a backing write barrier.
+  EXPECT_TRUE(obj1);
+  EXPECT_TRUE(obj2);
 }
 
 TEST_F(IncrementalMarkingTest, HeapVectorMoveMember) {
@@ -406,9 +405,8 @@ TEST_F(IncrementalMarkingTest, HeapVectorMoveMemberInCtor) {
   driver.StartGC();
   MakeGarbageCollected<GCedHeapVector<Member<LinkedObject>>>(std::move(*vec));
   driver.FinishGC();
-  // Move during object construction does not emit write barriers as
-  // in-construction/on-stack objects would be found during conservative GC.
-  EXPECT_FALSE(obj);
+  // Move construction into an on-heap vector emits a backing write barrier.
+  EXPECT_TRUE(obj);
 }
 
 TEST_F(IncrementalMarkingTest, HeapVectorMoveNonGCedContainer) {
@@ -434,9 +432,8 @@ TEST_F(IncrementalMarkingTest, HeapVectorMoveNonGCedContainerInCtor) {
   MakeGarbageCollected<GCedHeapVector<NonGarbageCollectedContainer>>(
       std::move(*vec));
   driver.FinishGC();
-  // Move during object construction does not emit write barriers as
-  // in-construction/on-stack objects would be found during conservative GC.
-  EXPECT_FALSE(obj);
+  // Move construction into an on-heap vector emits a backing write barrier.
+  EXPECT_TRUE(obj);
 }
 
 TEST_F(IncrementalMarkingTest, HeapVectorMoveStdPair) {
@@ -465,10 +462,9 @@ TEST_F(IncrementalMarkingTest, HeapVectorMoveStdPairInCtor) {
   driver.StartGC();
   MakeGarbageCollected<GCedHeapVector<ValueType>>(std::move(*vec));
   driver.FinishGC();
-  // Move during object construction does not emit write barriers as
-  // in-construction/on-stack objects would be found during conservative GC.
-  EXPECT_FALSE(obj1);
-  EXPECT_FALSE(obj2);
+  // Move construction into an on-heap vector emits a backing write barrier.
+  EXPECT_TRUE(obj1);
+  EXPECT_TRUE(obj2);
 }
 
 TEST_F(IncrementalMarkingTest, HeapVectorSwapMember) {
@@ -623,9 +619,8 @@ TEST_F(IncrementalMarkingTest, HeapDequeCopyMemberInCtor) {
   driver.StartGC();
   MakeGarbageCollected<GCedHeapDeque<Member<LinkedObject>>>(*deq);
   driver.FinishGC();
-  // Copy during object construction does not emit write barriers as
-  // in-construction/on-stack objects would be found during conservative GC.
-  EXPECT_FALSE(obj);
+  // Copy construction into an on-heap deque emits a backing write barrier.
+  EXPECT_TRUE(obj);
 }
 
 TEST_F(IncrementalMarkingTest, HeapDequeMoveMember) {
@@ -650,8 +645,8 @@ TEST_F(IncrementalMarkingTest, HeapDequeMoveMemberInCtor) {
   driver.StartGC();
   MakeGarbageCollected<GCedHeapDeque<Member<LinkedObject>>>(std::move(*deq));
   driver.FinishGC();
-  // Move construction does not emit a write barrier.
-  EXPECT_FALSE(obj);
+  // Move construction into an on-heap deque emits a backing write barrier.
+  EXPECT_TRUE(obj);
 }
 
 TEST_F(IncrementalMarkingTest, HeapDequeSwapMember) {
@@ -1774,6 +1769,194 @@ class InlinePolymorphicHolder final
   mutable std::atomic<bool> traced_concurrently_{false};
 };
 
+struct TrackedBackingItem {
+  DISALLOW_NEW();
+
+ public:
+  TrackedBackingItem() = default;
+  TrackedBackingItem(LinkedObject* obj, int value) : obj_(obj), value_(value) {}
+  TrackedBackingItem(const TrackedBackingItem&) = default;
+  TrackedBackingItem& operator=(const TrackedBackingItem&) = default;
+  ~TrackedBackingItem() {
+    if (value_ != 0) {
+      ++destructed_count_;
+    }
+  }
+
+  void Trace(Visitor* visitor) const { visitor->Trace(obj_); }
+
+  Member<LinkedObject> obj_;
+  int value_ = 0;
+  static size_t destructed_count_;
+};
+
+size_t TrackedBackingItem::destructed_count_ = 0;
+
+struct HookOnCopyOrMove {
+  void (*fn)(IncrementalMarkingTestDriver*) = nullptr;
+  IncrementalMarkingTestDriver* driver = nullptr;
+  bool run_when_not_marking = false;
+
+  HookOnCopyOrMove() = default;
+  HookOnCopyOrMove(const HookOnCopyOrMove& other)
+      : fn(other.fn),
+        driver(other.driver),
+        run_when_not_marking(other.run_when_not_marking) {
+    Run();
+  }
+  HookOnCopyOrMove(HookOnCopyOrMove&& other) noexcept
+      : fn(other.fn),
+        driver(other.driver),
+        run_when_not_marking(other.run_when_not_marking) {
+    other.fn = nullptr;
+    other.driver = nullptr;
+    Run();
+  }
+  HookOnCopyOrMove& operator=(const HookOnCopyOrMove&) = default;
+  HookOnCopyOrMove& operator=(HookOnCopyOrMove&&) noexcept = default;
+
+  void Run() const {
+    if (fn && (run_when_not_marking ||
+               ThreadState::Current()->IsIncrementalMarking())) {
+      fn(driver);
+    }
+  }
+};
+
+struct DualVectorElement {
+  DISALLOW_NEW();
+
+ public:
+  DualVectorElement() = default;
+  DualVectorElement(LinkedObject* first_obj,
+                    size_t first_count,
+                    LinkedObject* second_obj) {
+    for (size_t i = 0; i < first_count; ++i) {
+      first_.emplace_back(first_obj, static_cast<int>(i + 1));
+    }
+    if (second_obj) {
+      second_.push_back(second_obj);
+    }
+  }
+  DualVectorElement(const DualVectorElement&) = default;
+  DualVectorElement(DualVectorElement&&) noexcept = default;
+  DualVectorElement& operator=(const DualVectorElement&) = default;
+  DualVectorElement& operator=(DualVectorElement&&) noexcept = default;
+
+  void Trace(Visitor* visitor) const {
+    visitor->Trace(first_);
+    visitor->Trace(second_);
+  }
+
+  HeapVector<TrackedBackingItem, 1> first_;
+  HookOnCopyOrMove hook_;
+  HeapVector<Member<LinkedObject>> second_;
+};
+
+struct DequeAndMapElement {
+  DISALLOW_NEW();
+
+ public:
+  DequeAndMapElement() = default;
+  DequeAndMapElement(LinkedObject* deque_obj,
+                     LinkedObject* map_val,
+                     LinkedObject* weak_key,
+                     LinkedObject* weak_val) {
+    deque_.push_back(deque_obj);
+    map_.insert(1, TrackedBackingItem(map_val, 2));
+    weak_map_.insert(weak_key, weak_val);
+  }
+  DequeAndMapElement(const DequeAndMapElement&) = default;
+  DequeAndMapElement(DequeAndMapElement&&) noexcept = default;
+  DequeAndMapElement& operator=(const DequeAndMapElement&) = default;
+  DequeAndMapElement& operator=(DequeAndMapElement&&) noexcept = default;
+
+  void Trace(Visitor* visitor) const {
+    visitor->Trace(deque_);
+    visitor->Trace(map_);
+    visitor->Trace(weak_map_);
+  }
+
+  HeapDeque<Member<LinkedObject>> deque_;
+  HeapHashMap<int, TrackedBackingItem> map_;
+  HeapHashMap<WeakMember<LinkedObject>, Member<LinkedObject>> weak_map_;
+  HookOnCopyOrMove hook_;
+};
+
+struct DefaultInitNestedElement {
+  DISALLOW_NEW();
+
+ public:
+  DefaultInitNestedElement()
+      : first_(2, TrackedBackingItem(MakeGarbageCollected<LinkedObject>(), 1)) {
+    if (g_driver && ThreadState::Current()->IsIncrementalMarking()) {
+      TrackedBackingItem::destructed_count_ = 0;
+      g_driver->FinishGC();
+    }
+  }
+
+  void Trace(Visitor* visitor) const { visitor->Trace(first_); }
+
+  HeapVector<TrackedBackingItem, 1> first_;
+  static IncrementalMarkingTestDriver* g_driver;
+};
+
+IncrementalMarkingTestDriver* DefaultInitNestedElement::g_driver = nullptr;
+
+struct StepInnerItem {
+  DISALLOW_NEW();
+
+ public:
+  StepInnerItem() = default;
+  explicit StepInnerItem(LinkedObject* obj,
+                         void (*fn)(IncrementalMarkingTestDriver*) = nullptr,
+                         IncrementalMarkingTestDriver* driver = nullptr)
+      : obj_(obj) {
+    hook_.fn = fn;
+    hook_.driver = driver;
+  }
+  StepInnerItem(const StepInnerItem&) = default;
+  StepInnerItem& operator=(const StepInnerItem&) = default;
+
+  void Trace(Visitor* visitor) const { visitor->Trace(obj_); }
+
+  HookOnCopyOrMove hook_;
+  Member<LinkedObject> obj_;
+};
+
+struct StepOuterElement {
+  DISALLOW_NEW();
+
+ public:
+  StepOuterElement() = default;
+  StepOuterElement(const StepOuterElement&) = default;
+  StepOuterElement& operator=(const StepOuterElement&) = default;
+
+  void Trace(Visitor* visitor) const { visitor->Trace(items_); }
+
+  HeapVector<StepInnerItem> items_;
+};
+
+class NestedCollectionsHolder final
+    : public GarbageCollected<NestedCollectionsHolder> {
+ public:
+  void Trace(Visitor* visitor) const {
+    visitor->Trace(inline_dual_);
+    visitor->Trace(out_of_line_dual_);
+    visitor->Trace(deque_and_map_);
+    visitor->Trace(default_init_);
+    visitor->Trace(step_outer_);
+    visitor->Trace(weak_map_);
+  }
+
+  HeapVector<DualVectorElement, 1> inline_dual_;
+  HeapVector<DualVectorElement> out_of_line_dual_;
+  HeapVector<DequeAndMapElement, 1> deque_and_map_;
+  HeapVector<DefaultInitNestedElement, 1> default_init_;
+  HeapVector<StepOuterElement> step_outer_;
+  HeapHashMap<WeakMember<LinkedObject>, Member<LinkedObject>> weak_map_;
+};
+
 }  // namespace
 
 TEST_F(IncrementalMarkingTest,
@@ -1796,6 +1979,360 @@ TEST_F(IncrementalMarkingTest,
   driver.FinishGC();
   EXPECT_TRUE(obj);
 }
+
+}  // namespace incremental_marking_test
+
+template <>
+struct VectorTraits<incremental_marking_test::TrackedBackingItem>
+    : VectorTraitsBase<incremental_marking_test::TrackedBackingItem> {
+  static constexpr bool kCanClearUnusedSlotsWithMemset = true;
+};
+
+template <>
+struct VectorTraits<incremental_marking_test::DualVectorElement>
+    : VectorTraitsBase<incremental_marking_test::DualVectorElement> {
+  static constexpr bool kCanClearUnusedSlotsWithMemset = true;
+};
+
+template <>
+struct VectorTraits<incremental_marking_test::DequeAndMapElement>
+    : VectorTraitsBase<incremental_marking_test::DequeAndMapElement> {
+  static constexpr bool kCanClearUnusedSlotsWithMemset = true;
+};
+
+template <>
+struct VectorTraits<incremental_marking_test::DefaultInitNestedElement>
+    : VectorTraitsBase<incremental_marking_test::DefaultInitNestedElement> {
+  static constexpr bool kCanClearUnusedSlotsWithMemset = true;
+};
+
+template <>
+struct VectorTraits<incremental_marking_test::StepInnerItem>
+    : VectorTraitsBase<incremental_marking_test::StepInnerItem> {
+  static constexpr bool kCanClearUnusedSlotsWithMemset = true;
+};
+
+template <>
+struct VectorTraits<incremental_marking_test::StepOuterElement>
+    : VectorTraitsBase<incremental_marking_test::StepOuterElement> {
+  static constexpr bool kCanClearUnusedSlotsWithMemset = true;
+};
+
+namespace incremental_marking_test {
+
+TEST_F(IncrementalMarkingTest, HeapVectorCopyNestedVectorsDuringMarking) {
+  // Regression test for crbug.com/586997585.
+  ClearOutOldGarbage();
+
+  Persistent<NestedCollectionsHolder> holder =
+      MakeGarbageCollected<NestedCollectionsHolder>();
+  holder->out_of_line_dual_.reserve(4);
+
+  WeakPersistent<LinkedObject> first_observer =
+      MakeGarbageCollected<LinkedObject>();
+  WeakPersistent<LinkedObject> second_observer =
+      MakeGarbageCollected<LinkedObject>();
+
+  Persistent<GCedHeapVector<DualVectorElement, 1>> src =
+      MakeGarbageCollected<GCedHeapVector<DualVectorElement, 1>>();
+  src->emplace_back(first_observer.Get(), /*first_count=*/2,
+                    second_observer.Get());
+
+  // 1. Copy-assignment into inline-capacity destination with out-of-line nested
+  // backing finalized before the second nested vector allocates.
+  TrackedBackingItem::destructed_count_ = 0;
+  {
+    IncrementalMarkingTestDriver driver(ThreadState::Current());
+    (*src)[0].hook_.driver = &driver;
+    (*src)[0].hook_.fn = [](IncrementalMarkingTestDriver* d) { d->FinishGC(); };
+    driver.StartGC();
+    driver.TriggerMarkingSteps();
+    holder->inline_dual_ = *src;
+  }
+  EXPECT_EQ(0u, TrackedBackingItem::destructed_count_);
+  ASSERT_EQ(1u, holder->inline_dual_.size());
+  ASSERT_EQ(2u, holder->inline_dual_[0].first_.size());
+  EXPECT_EQ(1, holder->inline_dual_[0].first_[0].value_);
+  EXPECT_EQ(2, holder->inline_dual_[0].first_[1].value_);
+
+  // 2. Copy-assignment into reserved out-of-line destination.
+  TrackedBackingItem::destructed_count_ = 0;
+  {
+    IncrementalMarkingTestDriver driver(ThreadState::Current());
+    (*src)[0].hook_.driver = &driver;
+    (*src)[0].hook_.fn = [](IncrementalMarkingTestDriver* d) { d->FinishGC(); };
+    driver.StartGC();
+    driver.TriggerMarkingSteps();
+    holder->out_of_line_dual_ = *src;
+  }
+  EXPECT_EQ(0u, TrackedBackingItem::destructed_count_);
+  ASSERT_EQ(1u, holder->out_of_line_dual_.size());
+  ASSERT_EQ(2u, holder->out_of_line_dual_[0].first_.size());
+
+  // 3. Nested vector fits in its own inline buffer (first_count == 1). Use a
+  // stack-allocated source element directly (not inside a HeapVector whose
+  // backing becomes out-of-line under ASan) so `FinishGC()` (kNoHeapPointers)
+  // does not sweep the source itself while keeping `inline_observer` reachable
+  // only through the destination's inline element.
+  WeakPersistent<LinkedObject> inline_observer =
+      MakeGarbageCollected<LinkedObject>();
+  {
+    IncrementalMarkingTestDriver driver(ThreadState::Current());
+    DualVectorElement stack_elem(inline_observer.Get(), /*first_count=*/1,
+                                 nullptr);
+    stack_elem.hook_.driver = &driver;
+    stack_elem.hook_.fn = [](IncrementalMarkingTestDriver* d) {
+      d->FinishGC();
+    };
+    holder->inline_dual_.clear();
+    driver.StartGC();
+    driver.TriggerMarkingSteps();
+    holder->inline_dual_.push_back(stack_elem);
+  }
+  EXPECT_TRUE(inline_observer);
+  ASSERT_EQ(1u, holder->inline_dual_.size());
+  ASSERT_EQ(1u, holder->inline_dual_[0].first_.size());
+  EXPECT_EQ(inline_observer.Get(),
+            holder->inline_dual_[0].first_[0].obj_.Get());
+
+  // 4. Marking is NOT active during `first_` construction; a full GC runs in
+  // the hook while outer `inline_dual_.size()` is still 0.
+  holder->inline_dual_.clear();
+  PreciselyCollectGarbage();
+  TrackedBackingItem::destructed_count_ = 0;
+  {
+    (*src)[0].hook_.driver = nullptr;
+    (*src)[0].hook_.run_when_not_marking = true;
+    (*src)[0].hook_.fn = [](IncrementalMarkingTestDriver*) {
+      TestSupportingGC::ConservativelyCollectGarbage();
+    };
+    holder->inline_dual_ = *src;
+    (*src)[0].hook_.run_when_not_marking = false;
+  }
+  EXPECT_EQ(0u, TrackedBackingItem::destructed_count_);
+  ASSERT_EQ(1u, holder->inline_dual_.size());
+  ASSERT_EQ(2u, holder->inline_dual_[0].first_.size());
+}
+
+TEST_F(IncrementalMarkingTest, HeapVectorMoveNestedVectorsDuringMarking) {
+  ClearOutOldGarbage();
+
+  Persistent<NestedCollectionsHolder> holder =
+      MakeGarbageCollected<NestedCollectionsHolder>();
+  holder->out_of_line_dual_.reserve(4);
+
+  WeakPersistent<LinkedObject> first_observer =
+      MakeGarbageCollected<LinkedObject>();
+
+  // Move out-of-line nested backing into already-marked vector.
+  {
+    IncrementalMarkingTestDriver driver(ThreadState::Current());
+    DualVectorElement elem(first_observer.Get(), /*first_count=*/2, nullptr);
+    elem.hook_.driver = &driver;
+    elem.hook_.fn = [](IncrementalMarkingTestDriver* d) { d->FinishGC(); };
+    driver.StartGC();
+    driver.TriggerMarkingSteps();
+    TrackedBackingItem::destructed_count_ = 0;
+    holder->out_of_line_dual_.push_back(std::move(elem));
+  }
+  EXPECT_EQ(0u, TrackedBackingItem::destructed_count_);
+  EXPECT_TRUE(first_observer);
+  ASSERT_EQ(1u, holder->out_of_line_dual_.size());
+  EXPECT_EQ(2u, holder->out_of_line_dual_[0].first_.size());
+
+  // Move inline nested backing into already-marked inline vector.
+  WeakPersistent<LinkedObject> inline_observer =
+      MakeGarbageCollected<LinkedObject>();
+  {
+    IncrementalMarkingTestDriver driver(ThreadState::Current());
+    DualVectorElement elem(inline_observer.Get(), /*first_count=*/1, nullptr);
+    elem.hook_.driver = &driver;
+    elem.hook_.fn = [](IncrementalMarkingTestDriver* d) { d->FinishGC(); };
+    driver.StartGC();
+    driver.TriggerMarkingSteps();
+    holder->inline_dual_.push_back(std::move(elem));
+  }
+  EXPECT_TRUE(inline_observer);
+  ASSERT_EQ(1u, holder->inline_dual_.size());
+  ASSERT_EQ(1u, holder->inline_dual_[0].first_.size());
+  EXPECT_EQ(inline_observer.Get(),
+            holder->inline_dual_[0].first_[0].obj_.Get());
+}
+
+TEST_F(IncrementalMarkingTest,
+       HeapVectorCopyNestedDequeAndHashMapDuringMarking) {
+  ClearOutOldGarbage();
+
+  Persistent<NestedCollectionsHolder> holder =
+      MakeGarbageCollected<NestedCollectionsHolder>();
+  WeakPersistent<LinkedObject> deque_observer =
+      MakeGarbageCollected<LinkedObject>();
+  WeakPersistent<LinkedObject> map_observer =
+      MakeGarbageCollected<LinkedObject>();
+  Persistent<LinkedObject> weak_key = MakeGarbageCollected<LinkedObject>();
+  WeakPersistent<LinkedObject> weak_val_observer =
+      MakeGarbageCollected<LinkedObject>();
+
+  {
+    IncrementalMarkingTestDriver driver(ThreadState::Current());
+    DequeAndMapElement stack_elem(deque_observer.Get(), map_observer.Get(),
+                                  weak_key.Get(), weak_val_observer.Get());
+    stack_elem.hook_.driver = &driver;
+    stack_elem.hook_.fn = [](IncrementalMarkingTestDriver* d) {
+      d->FinishGC();
+    };
+    driver.StartGC();
+    driver.TriggerMarkingSteps();
+    holder->deque_and_map_.push_back(stack_elem);
+    // All observers must stay alive through the copy; the stack source itself
+    // is not scanned under `kNoHeapPointers` so only `holder` keeps them alive.
+    EXPECT_TRUE(deque_observer);
+    EXPECT_TRUE(map_observer);
+    EXPECT_TRUE(weak_val_observer);
+    ASSERT_EQ(1u, holder->deque_and_map_.size());
+    ASSERT_EQ(1u, holder->deque_and_map_[0].deque_.size());
+    EXPECT_EQ(deque_observer.Get(), holder->deque_and_map_[0].deque_[0].Get());
+    ASSERT_EQ(1u, holder->deque_and_map_[0].map_.size());
+    EXPECT_EQ(2, holder->deque_and_map_[0].map_.at(1).value_);
+    EXPECT_EQ(map_observer.Get(),
+              holder->deque_and_map_[0].map_.at(1).obj_.Get());
+    EXPECT_EQ(weak_val_observer.Get(),
+              holder->deque_and_map_[0].weak_map_.at(weak_key.Get()));
+  }
+}
+
+TEST_F(IncrementalMarkingTest, HeapVectorDefaultInitNestedVectorDuringMarking) {
+  ClearOutOldGarbage();
+
+  Persistent<NestedCollectionsHolder> holder =
+      MakeGarbageCollected<NestedCollectionsHolder>();
+  TrackedBackingItem::destructed_count_ = 0;
+  {
+    IncrementalMarkingTestDriver driver(ThreadState::Current());
+    DefaultInitNestedElement::g_driver = &driver;
+    driver.StartGC();
+    driver.TriggerMarkingSteps();
+    holder->default_init_.resize(1);
+    DefaultInitNestedElement::g_driver = nullptr;
+  }
+  EXPECT_EQ(0u, TrackedBackingItem::destructed_count_);
+  ASSERT_EQ(1u, holder->default_init_.size());
+  EXPECT_EQ(2u, holder->default_init_[0].first_.size());
+}
+
+TEST_F(IncrementalMarkingTest, HeapVectorMidCopyMarkingStepOnGreyParent) {
+  ClearOutOldGarbage();
+
+  Persistent<NestedCollectionsHolder> holder =
+      MakeGarbageCollected<NestedCollectionsHolder>();
+  holder->step_outer_.reserve(2);
+
+  WeakPersistent<LinkedObject> second_item_observer =
+      MakeGarbageCollected<LinkedObject>();
+  {
+    IncrementalMarkingTestDriver driver(ThreadState::Current());
+    auto* unrooted_src =
+        MakeGarbageCollected<GCedHeapVector<StepOuterElement>>();
+    unrooted_src->emplace_back();
+    (*unrooted_src)[0].items_.emplace_back(
+        MakeGarbageCollected<LinkedObject>(),
+        [](IncrementalMarkingTestDriver* d) { d->TriggerMarkingSteps(); },
+        &driver);
+    (*unrooted_src)[0].items_.emplace_back(second_item_observer.Get());
+
+    driver.StartGC();
+    // Do NOT run marking steps yet so `holder` and `holder->step_outer_` are
+    // still grey/untraced when the copy begins.
+    holder->step_outer_ = *unrooted_src;
+    driver.FinishGC();
+  }
+  EXPECT_TRUE(second_item_observer);
+  ASSERT_EQ(1u, holder->step_outer_.size());
+  ASSERT_EQ(2u, holder->step_outer_[0].items_.size());
+  EXPECT_EQ(second_item_observer.Get(),
+            holder->step_outer_[0].items_[1].obj_.Get());
+}
+
+#if defined(CPPGC_CAGED_HEAP)
+// On caged-heap builds, `BackingWriteBarrier` bails out via `AreWithinCage`
+// when the container lives on the stack; non-caged-heap write barriers ignore
+// the slot address and mark unconditionally.
+TEST_F(IncrementalMarkingTest, StackHeapCollectionsCopyMoveInCtorNoBarrier) {
+  ClearOutOldGarbage();
+  {
+    WeakPersistent<LinkedObject> obj = MakeGarbageCollected<LinkedObject>();
+    auto* vec = MakeGarbageCollected<GCedHeapVector<Member<LinkedObject>>>();
+    vec->push_back(obj);
+    IncrementalMarkingTestDriver driver(ThreadState::Current());
+    driver.StartGC();
+    {
+      HeapVector<Member<LinkedObject>> copy(*vec);
+      HeapVector<Member<LinkedObject>> moved(std::move(copy));
+    }
+    driver.FinishGC();
+    EXPECT_FALSE(obj);
+  }
+  {
+    WeakPersistent<LinkedObject> obj = MakeGarbageCollected<LinkedObject>();
+    auto* vec = MakeGarbageCollected<GCedHeapVector<Member<LinkedObject>, 2>>();
+    vec->push_back(obj);
+    IncrementalMarkingTestDriver driver(ThreadState::Current());
+    driver.StartGC();
+    {
+      HeapVector<Member<LinkedObject>, 2> copy(*vec);
+      HeapVector<Member<LinkedObject>, 2> moved(std::move(copy));
+    }
+    driver.FinishGC();
+    EXPECT_FALSE(obj);
+  }
+  {
+    WeakPersistent<LinkedObject> obj = MakeGarbageCollected<LinkedObject>();
+    HeapDeque<Member<LinkedObject>> deq;
+    deq.push_back(obj);
+    IncrementalMarkingTestDriver driver(ThreadState::Current());
+    driver.StartGC();
+    {
+      HeapDeque<Member<LinkedObject>> copy(deq);
+      HeapDeque<Member<LinkedObject>> moved(std::move(copy));
+    }
+    driver.FinishGC();
+    EXPECT_FALSE(obj);
+  }
+  {
+    WeakPersistent<LinkedObject> obj = MakeGarbageCollected<LinkedObject>();
+    HeapHashMap<int, Member<LinkedObject>> map;
+    map.insert(1, obj);
+    IncrementalMarkingTestDriver driver(ThreadState::Current());
+    driver.StartGC();
+    {
+      HeapHashMap<int, Member<LinkedObject>> copy(map);
+      HeapHashMap<int, Member<LinkedObject>> moved(std::move(copy));
+    }
+    driver.FinishGC();
+    EXPECT_FALSE(obj);
+  }
+  {
+    WeakPersistent<LinkedObject> key = MakeGarbageCollected<LinkedObject>();
+    WeakPersistent<LinkedObject> val = MakeGarbageCollected<LinkedObject>();
+    Persistent<NestedCollectionsHolder> holder =
+        MakeGarbageCollected<NestedCollectionsHolder>();
+    holder->weak_map_.insert(key, val);
+    IncrementalMarkingTestDriver driver(ThreadState::Current());
+    driver.StartGC();
+    driver.TriggerMarkingSteps();
+    {
+      // Copying a weak table into a stack-local must not strongify either the
+      // source backing or the stack-local copy's backing.
+      HeapHashMap<WeakMember<LinkedObject>, Member<LinkedObject>> copy(
+          holder->weak_map_);
+    }
+    driver.FinishGC();
+    EXPECT_FALSE(key);
+    EXPECT_FALSE(val);
+    EXPECT_TRUE(holder->weak_map_.empty());
+  }
+}
+#endif  // defined(CPPGC_CAGED_HEAP)
 
 }  // namespace incremental_marking_test
 }  // namespace blink

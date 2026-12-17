@@ -1747,7 +1747,9 @@ HashTable<Key, Value, Extractor, Traits, KeyTraits, Allocator>::ExpandBuffer(
       old_bucket.~ValueType();
     }
   }
-  table_ = temporary_table;
+  AsAtomicPtr(&table_)->store(temporary_table, Allocator::kIsGarbageCollected
+                                                   ? std::memory_order_release
+                                                   : std::memory_order_relaxed);
   Allocator::BackingWriteBarrier(&table_);
 
   // SAFETY: `original_table` has capacity `new_table_size` after in-place
@@ -1811,9 +1813,12 @@ Value* HashTable<Key, Value, Extractor, Traits, KeyTraits, Allocator>::RehashTo(
 
   // This swaps the newly allocated buffer with the current one. The store to
   // the current table has to be atomic to prevent races with concurrent marker.
-  AsAtomicPtr(&table_)->store(new_hash_table.table_, std::memory_order_relaxed);
-  Allocator::BackingWriteBarrier(&table_);
   table_size_ = new_table_size;
+  AsAtomicPtr(&table_)->store(new_hash_table.table_,
+                              Allocator::kIsGarbageCollected
+                                  ? std::memory_order_release
+                                  : std::memory_order_relaxed);
+  Allocator::BackingWriteBarrier(&table_);
 
   new_hash_table.table_ = old_table;
   new_hash_table.table_size_ = old_table_size;
@@ -1905,28 +1910,37 @@ HashTable<Key, Value, Extractor, Traits, KeyTraits, Allocator>::HashTable(
 #endif
 {
   DCHECK(!other.AccessForbidden());
-  table_size_ = other.table_size_;
-  if (table_size_ == 0) {
+  const wtf_size_t new_table_size = other.table_size_;
+  if (new_table_size == 0) {
     return;
   }
-  table_ = AllocateTable(table_size_);
-  key_count_ = other.key_count_;
-  deleted_count_ = other.deleted_count_;
+  ValueType* new_table = AllocateTable(new_table_size);
+  wtf_size_t copied_key_count = 0;
+  wtf_size_t copied_deleted_count = 0;
 
-  for (wtf_size_t i = 0; i < table_size_; i++) {
-    // SAFETY: `i` is bounded by `table_size_`, the allocated capacity of
-    // both `table_` and `other.table_`.
-    ValueType& bucket = UNSAFE_BUFFERS(table_[i]);
+  for (wtf_size_t i = 0; i < new_table_size; i++) {
+    // SAFETY: `i` is bounded by `new_table_size`, the allocated capacity of
+    // both `new_table` and `other.table_`.
+    ValueType& bucket = UNSAFE_BUFFERS(new_table[i]);
     const ValueType& other_bucket = UNSAFE_BUFFERS(other.table_[i]);
     if (other.IsEmptyBucket(other_bucket)) {
       // Do nothing. All entries are initially empty by AllocateTable().
     } else if (other.IsDeletedBucket(other_bucket)) {
       ConstructHashTraitsDeletedValue<KeyTraits>(Extractor::ExtractKey(bucket));
+      ++copied_deleted_count;
     } else {
       new (&bucket) ValueType(other_bucket);
-      ConstructTraits<ValueType, Traits, Allocator>::NotifyNewElement(&bucket);
+      ++copied_key_count;
     }
   }
+
+  table_size_ = new_table_size;
+  key_count_ = copied_key_count;
+  deleted_count_ = copied_deleted_count;
+  AsAtomicPtr(&table_)->store(new_table, Allocator::kIsGarbageCollected
+                                             ? std::memory_order_release
+                                             : std::memory_order_relaxed);
+  Allocator::BackingWriteBarrier(&table_);
 }
 
 template <typename Key,
@@ -1959,7 +1973,9 @@ void HashTable<Key, Value, Extractor, Traits, KeyTraits, Allocator>::swap(
   // race). Atomic reads are not needed here because this method is only called
   // on the mutator thread, which is also the only one that writes to them, so
   // there is *no* risk of data races when reading.
-  AtomicWriteSwap(table_, other.table_);
+  AtomicWriteSwap(table_, other.table_,
+                  Allocator::kIsGarbageCollected ? std::memory_order_release
+                                                 : std::memory_order_relaxed);
   Allocator::BackingWriteBarrier(&table_);
   Allocator::BackingWriteBarrier(&other.table_);
   if (IsWeakV<ValueType>) {
@@ -2087,7 +2103,7 @@ void HashTable<Key, Value, Extractor, Traits, KeyTraits, Allocator>::Trace(
 {
   static_assert(IsWeakV<ValueType> || IsTraceableV<ValueType>,
                 "Value should not be traced");
-  TraceTable(visitor, AsAtomicPtr(&table_)->load(std::memory_order_relaxed));
+  TraceTable(visitor, AsAtomicPtr(&table_)->load(std::memory_order_acquire));
 }
 
 template <typename Key,

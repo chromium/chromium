@@ -221,11 +221,20 @@ struct VectorTypeOperations {
         }
       }
     } else {
+      if constexpr (IsTraceable<T>::value) {
+        static_assert(Allocator::kIsGarbageCollected);
+        // Default construction of traceable types may initialize Member fields
+        // or nested collections, so notify elements when not constructing into
+        // an unpublished/on-stack buffer.
+        if (origin != VectorOperationOrigin::kConstruction) {
+          UNSAFE_TODO(for (T* cur = begin; cur != end; ++cur) {
+            ConstructTraits::ConstructAndNotifyElement(cur);
+          });
+          return;
+        }
+      }
       UNSAFE_TODO(for (T* cur = begin; cur != end;
                        ++cur) { ConstructTraits::Construct(cur); });
-      // We assume that default construction using T() doesn't set interesting
-      // pointers. Otherwise, we'd need `NotifyNewElements` if `origin` is
-      // `kRegularModification`.
     }
   }
 
@@ -581,18 +590,17 @@ class GC_PLUGIN_IGNORE("crbug.com/428987863") VectorBufferBase {
   }
 
   void AcquireBuffer(VectorBufferBase&& other) {
-    AsAtomicPtr(&buffer_)->store(other.buffer_, std::memory_order_relaxed);
+    capacity_ = other.capacity_;
     // The concurrent marker may load |buffer_| and trace the new backing before
     // the write barrier below runs (the barrier then bails out because the
-    // backing is already marked). The elements were moved into that backing
-    // without barriers, so they must be visible to every thread that can
-    // observe the new pointer.
+    // backing is already marked). The elements were initialized/moved into that
+    // backing without barriers, so they must be visible to every thread that
+    // can observe the new pointer.
     AsAtomicPtr(&buffer_)->store(other.buffer_,
                                  Allocator::kIsGarbageCollected
                                      ? std::memory_order_release
                                      : std::memory_order_relaxed);
     Allocator::BackingWriteBarrier(&buffer_);
-    capacity_ = other.capacity_;
   }
 
   // |end| is exclusive, a la STL.
@@ -627,11 +635,15 @@ class GC_PLUGIN_IGNORE("crbug.com/428987863") VectorBufferBase {
   }
 
   const T* BufferSafe() const {
-    return AsAtomicPtr(&buffer_)->load(std::memory_order_relaxed);
+    return AsAtomicPtr(&buffer_)->load(Allocator::kIsGarbageCollected
+                                           ? std::memory_order_acquire
+                                           : std::memory_order_relaxed);
   }
 
   void SwapBuffers(VectorBufferBase& other, VectorOperationOrigin this_origin) {
-    AtomicWriteSwap(buffer_, other.buffer_);
+    AtomicWriteSwap(buffer_, other.buffer_,
+                    Allocator::kIsGarbageCollected ? std::memory_order_release
+                                                   : std::memory_order_relaxed);
     std::swap(capacity_, other.capacity_);
     std::swap(size_, other.size_);
     if constexpr (kEnableModificationChecks<Allocator, kHasInlineCapacity>) {
@@ -754,7 +766,9 @@ class VectorBuffer<T, 0, Allocator>
     Base::SwapBuffers(other, this_origin);
   }
 
+  using Base::AcquireBuffer;
   using Base::AllocateBuffer;
+  using Base::AllocateTemporaryBuffer;
   using Base::AllocationSize;
 
   using Base::Buffer;
@@ -968,12 +982,15 @@ class VectorBuffer : protected VectorBufferBase<T, Allocator, true> {
     // (for out-of-line buffers) here if we can. From now on, don't assume
     // buffer() or capacity() maintains their original values.
     std::swap(capacity_, other.capacity_);
+    constexpr std::memory_order kStoreOrder = Allocator::kIsGarbageCollected
+                                                  ? std::memory_order_release
+                                                  : std::memory_order_relaxed;
     if (this_source_begin &&
         !other_source_begin) {  // Our buffer is inline, theirs is not.
       DCHECK_EQ(Buffer(), InlineBuffer());
       DCHECK_NE(other.Buffer(), other.InlineBuffer());
       UNSAFE_TODO(ANNOTATE_DELETE_BUFFER(buffer_, kInlineCapacity, size_));
-      AsAtomicPtr(&buffer_)->store(other.Buffer(), std::memory_order_relaxed);
+      AsAtomicPtr(&buffer_)->store(other.Buffer(), kStoreOrder);
       AsAtomicPtr(&other.buffer_)
           ->store(other.InlineBuffer(), std::memory_order_relaxed);
       std::swap(size_, other.size_);
@@ -988,7 +1005,7 @@ class VectorBuffer : protected VectorBufferBase<T, Allocator, true> {
       DCHECK_EQ(other.Buffer(), other.InlineBuffer());
       UNSAFE_TODO(
           ANNOTATE_DELETE_BUFFER(other.buffer_, kInlineCapacity, other.size_));
-      AsAtomicPtr(&other.buffer_)->store(Buffer(), std::memory_order_relaxed);
+      AsAtomicPtr(&other.buffer_)->store(Buffer(), kStoreOrder);
       AsAtomicPtr(&buffer_)->store(InlineBuffer(), std::memory_order_relaxed);
       std::swap(size_, other.size_);
       MARKING_AWARE_ANNOTATE_NEW_BUFFER(Allocator, buffer_, kInlineCapacity,
@@ -1080,6 +1097,8 @@ class VectorBuffer : protected VectorBufferBase<T, Allocator, true> {
     Allocator::LeaveGCForbiddenScope();
   }
 
+  using Base::AcquireBuffer;
+  using Base::AllocateTemporaryBuffer;
   using Base::Buffer;
   using Base::capacity;
 
@@ -1913,7 +1932,66 @@ class Vector : private VectorBuffer<T, INLINE_CAPACITY, Allocator> {
     Base::SwapVectorBuffer(other, OffsetRange(), OffsetRange(), this_origin);
   }
 
+  // Allocates and populates a newly constructed Vector with at least
+  // `initial_capacity` slots. `populate(T* dst, VectorOperationOrigin origin)`
+  // initializes elements into `dst` and returns the final element count.
+  //
+  // Must only be called from Vector constructors on a freshly default-
+  // initialized VectorBuffer (no existing out-of-line backing or live
+  // elements).
+  //
+  // For GCed vectors:
+  // - Out-of-line backings are built in a stack-local temporary buffer with
+  //   `kConstruction` and then published via `AcquireBuffer` (release store +
+  //   `BackingWriteBarrier`). This keeps half-populated backings invisible to
+  //   incremental/concurrent marking and ensures the backing is marked even
+  //   when constructing in-place inside an already-constructed heap object
+  //   (for stack-allocated vectors, `BackingWriteBarrier` bails out via
+  //   `AreWithinCage`).
+  // - Inline buffers inside on-heap objects use `kRegularModification` so
+  //   elements are barriered immediately before any sibling allocation can
+  //   trigger GC.
+  template <typename PopulateFn>
+  ALWAYS_INLINE void ConstructFromCapacity(wtf_size_t initial_capacity,
+                                           PopulateFn&& populate) {
+    DCHECK(!this->HasOutOfLineBuffer());
+    size_ = 0;
+    if constexpr (Allocator::kIsGarbageCollected) {
+      if (initial_capacity > INLINE_CAPACITY) {
+        auto temp_buffer = Base::AllocateTemporaryBuffer(initial_capacity);
+        const wtf_size_t final_size = populate(
+            temp_buffer.Buffer(), VectorOperationOrigin::kConstruction);
+        MARKING_AWARE_ANNOTATE_NEW_BUFFER(Allocator, temp_buffer.Buffer(),
+                                          temp_buffer.capacity(), final_size);
+        Base::AcquireBuffer(std::move(temp_buffer));
+        size_ = final_size;
+        return;
+      }
+      if constexpr (INLINE_CAPACITY > 0) {
+        const VectorOperationOrigin origin =
+            Allocator::IsHeapObjectPayload(this)
+                ? VectorOperationOrigin::kRegularModification
+                : VectorOperationOrigin::kConstruction;
+        const wtf_size_t final_size = populate(data(), origin);
+        MARKING_AWARE_ANNOTATE_NEW_BUFFER(Allocator, data(), capacity(),
+                                          final_size);
+        size_ = final_size;
+      }
+    } else {
+      if (initial_capacity > INLINE_CAPACITY) {
+        Base::AllocateBuffer(initial_capacity,
+                             VectorOperationOrigin::kConstruction);
+      }
+      const wtf_size_t final_size =
+          populate(data(), VectorOperationOrigin::kConstruction);
+      UNSAFE_TODO(ANNOTATE_NEW_BUFFER(data(), capacity(), final_size));
+      size_ = final_size;
+    }
+  }
+
+  using Base::AcquireBuffer;
   using Base::AllocateBuffer;
+  using Base::AllocateTemporaryBuffer;
   using Base::AllocationSize;
   using Base::Buffer;
   using Base::BufferSafe;
@@ -1958,77 +2036,85 @@ inline Vector<T, kInlineCapacity, Allocator>::Vector() {
 }
 
 template <typename T, wtf_size_t kInlineCapacity, typename Allocator>
-inline Vector<T, kInlineCapacity, Allocator>::Vector(wtf_size_t size)
-    : Base(size) {
-  UNSAFE_TODO(ANNOTATE_NEW_BUFFER(data(), capacity(), size));
-  size_ = size;
-  TypeOperations::Initialize(data(), DataEnd(),
-                             VectorOperationOrigin::kConstruction,
-                             SupportsInlineCapacity());
+inline Vector<T, kInlineCapacity, Allocator>::Vector(wtf_size_t size) {
+  ConstructFromCapacity(size, [&](T* dst, VectorOperationOrigin origin) {
+    TypeOperations::Initialize(dst, UNSAFE_TODO(dst + size), origin,
+                               SupportsInlineCapacity());
+    return size;
+  });
 }
 
 template <typename T, wtf_size_t kInlineCapacity, typename Allocator>
 inline Vector<T, kInlineCapacity, Allocator>::Vector(wtf_size_t size,
-                                                     const T& val)
-    : Base(size) {
-  UNSAFE_TODO(ANNOTATE_NEW_BUFFER(data(), capacity(), size));
-  size_ = size;
-  TypeOperations::UninitializedFill(data(), DataEnd(), val,
-                                    VectorOperationOrigin::kConstruction);
+                                                     const T& val) {
+  ConstructFromCapacity(size, [&](T* dst, VectorOperationOrigin origin) {
+    TypeOperations::UninitializedFill(dst, UNSAFE_TODO(dst + size), val,
+                                      origin);
+    return size;
+  });
 }
 
 template <typename T, wtf_size_t kInlineCapacity, typename Allocator>
-Vector<T, kInlineCapacity, Allocator>::Vector(const Vector& other)
-    : Base(other.capacity()) {
+Vector<T, kInlineCapacity, Allocator>::Vector(const Vector& other) {
   if constexpr (kCheckModifications) {
     this->modification_state_.count = other.Modifications();
   }
-  UNSAFE_TODO(ANNOTATE_NEW_BUFFER(data(), capacity(), other.size()));
-  size_ = other.size();
-  TypeOperations::UninitializedCopy(ElementSpan(other), ElementSpan(*this),
-                                    VectorOperationOrigin::kConstruction);
+  const wtf_size_t other_size = other.size();
+  ConstructFromCapacity(other.capacity(), [&](T* dst,
+                                              VectorOperationOrigin origin) {
+    TypeOperations::UninitializedCopy(
+        ElementSpan(other),
+        UNSAFE_BUFFERS(base::span(base::unchecked, dst, other_size)), origin);
+    return other_size;
+  });
 }
 
 template <typename T, wtf_size_t kInlineCapacity, typename Allocator>
 template <wtf_size_t kOtherCapacity>
 Vector<T, kInlineCapacity, Allocator>::Vector(
-    const Vector<T, kOtherCapacity, Allocator>& other)
-    : Base(other.capacity()) {
+    const Vector<T, kOtherCapacity, Allocator>& other) {
   if constexpr (kCheckModifications) {
     this->modification_state_.count = other.Modifications();
   }
-  UNSAFE_TODO(ANNOTATE_NEW_BUFFER(data(), capacity(), other.size()));
-  size_ = other.size();
-  TypeOperations::UninitializedCopy(ElementSpan(other), ElementSpan(*this),
-                                    VectorOperationOrigin::kConstruction);
+  const wtf_size_t other_size = other.size();
+  ConstructFromCapacity(other.capacity(), [&](T* dst,
+                                              VectorOperationOrigin origin) {
+    TypeOperations::UninitializedCopy(
+        ElementSpan(other),
+        UNSAFE_BUFFERS(base::span(base::unchecked, dst, other_size)), origin);
+    return other_size;
+  });
 }
 
 template <typename T, wtf_size_t kInlineCapacity, typename Allocator>
 template <typename U>
-Vector<T, kInlineCapacity, Allocator>::Vector(base::span<const U> other)
-    : Base(base::checked_cast<wtf_size_t>(other.size())) {
-  UNSAFE_TODO(ANNOTATE_NEW_BUFFER(data(), capacity(), other.size()));
-  size_ = base::checked_cast<wtf_size_t>(other.size());
-  TypeOperations::UninitializedCopy(other, ElementSpan(*this),
-                                    VectorOperationOrigin::kConstruction);
+Vector<T, kInlineCapacity, Allocator>::Vector(base::span<const U> other) {
+  const wtf_size_t other_size = base::checked_cast<wtf_size_t>(other.size());
+  ConstructFromCapacity(other_size, [&](T* dst, VectorOperationOrigin origin) {
+    TypeOperations::UninitializedCopy(
+        other, UNSAFE_BUFFERS(base::span(base::unchecked, dst, other_size)),
+        origin);
+    return other_size;
+  });
 }
 
 template <typename T, wtf_size_t kInlineCapacity, typename Allocator>
 template <typename Range, typename Proj>
   requires VectorCanAssignFromRange<T, kInlineCapacity, Allocator, Range, Proj>
-Vector<T, kInlineCapacity, Allocator>::Vector(Range&& other, Proj proj)
-    : Base(base::checked_cast<wtf_size_t>(std::ranges::size(other))) {
+Vector<T, kInlineCapacity, Allocator>::Vector(Range&& other, Proj proj) {
   // Note that `size(other)` may become smaller if `other` is a hash table
-  // with WeakMember keys and `Base(size(other))` above caused GC which
-  // removed some entries from `other`, see crbug.com/40448463. This won't
-  // cause problems as long as we won't use the old `size(other)` in the
-  // following code.
-  UNSAFE_TODO(
-      ANNOTATE_NEW_BUFFER(data(), capacity(), std::ranges::size(other)));
-  TypeOperations::UninitializedTransform(
-      std::ranges::begin(other), std::ranges::end(other), data(),
-      VectorOperationOrigin::kConstruction, std::move(proj));
-  size_ = base::checked_cast<wtf_size_t>(std::ranges::size(other));
+  // with WeakMember keys and buffer allocation caused GC which removed some
+  // entries from `other`, see crbug.com/40448463. Re-read `size(other)` after
+  // transforming so we never use a stale size.
+  const wtf_size_t initial_size =
+      base::checked_cast<wtf_size_t>(std::ranges::size(other));
+  ConstructFromCapacity(
+      initial_size, [&](T* dst, VectorOperationOrigin origin) {
+        TypeOperations::UninitializedTransform(std::ranges::begin(other),
+                                               std::ranges::end(other), dst,
+                                               origin, std::move(proj));
+        return base::checked_cast<wtf_size_t>(std::ranges::size(other));
+      });
 }
 
 template <typename T, wtf_size_t kInlineCapacity, typename Allocator>
@@ -2114,9 +2200,7 @@ void Vector<T, kInlineCapacity, Allocator>::assign(Range&& other, Proj proj) {
       Shrink(other_size);
     }
     TypeOperations::Destruct(data(), DataEnd());
-    if constexpr (!VectorTraits<T>::kCanInitializeWithMemset) {
-      UNSAFE_BUFFERS(ClearUnusedSlots(data(), DataEnd()));
-    }
+    UNSAFE_BUFFERS(ClearUnusedSlots(data(), DataEnd()));
   }
 
   MARKING_AWARE_ANNOTATE_CHANGE_SIZE(Allocator, data(), capacity(), size_,
@@ -2133,7 +2217,12 @@ Vector<T, kInlineCapacity, Allocator>::Vector(
   size_ = 0;
   // It's a little weird to implement a move constructor using swap but this
   // way we don't have to add a move constructor to VectorBuffer.
-  SwapForMove(std::move(other), VectorOperationOrigin::kConstruction);
+  const VectorOperationOrigin origin =
+      (Allocator::kIsGarbageCollected &&
+       (INLINE_CAPACITY == 0 || Allocator::IsHeapObjectPayload(this)))
+          ? VectorOperationOrigin::kRegularModification
+          : VectorOperationOrigin::kConstruction;
+  SwapForMove(std::move(other), origin);
 }
 
 template <typename T, wtf_size_t kInlineCapacity, typename Allocator>
@@ -2153,12 +2242,15 @@ Vector<T, kInlineCapacity, Allocator>::operator=(
 }
 
 template <typename T, wtf_size_t kInlineCapacity, typename Allocator>
-Vector<T, kInlineCapacity, Allocator>::Vector(std::initializer_list<T> elements)
-    : Base(base::checked_cast<wtf_size_t>(elements.size())) {
-  UNSAFE_TODO(ANNOTATE_NEW_BUFFER(data(), capacity(), elements.size()));
-  size_ = static_cast<wtf_size_t>(elements.size());
-  TypeOperations::UninitializedCopy(base::span(elements), ElementSpan(*this),
-                                    VectorOperationOrigin::kConstruction);
+Vector<T, kInlineCapacity, Allocator>::Vector(
+    std::initializer_list<T> elements) {
+  const wtf_size_t count = base::checked_cast<wtf_size_t>(elements.size());
+  ConstructFromCapacity(count, [&](T* dst, VectorOperationOrigin origin) {
+    TypeOperations::UninitializedCopy(
+        base::span(elements),
+        UNSAFE_BUFFERS(base::span(base::unchecked, dst, count)), origin);
+    return count;
+  });
 }
 
 template <typename T, wtf_size_t kInlineCapacity, typename Allocator>
@@ -2818,7 +2910,7 @@ void Vector<T, kInlineCapacity, Allocator>::Trace(auto visitor) const
 
   if (Base::IsOutOfLineBuffer(buffer)) {
     Allocator::TraceVectorBacking(visitor, buffer, Base::BufferSlot());
-  } else {
+  } else if constexpr (INLINE_CAPACITY > 0) {
     // We should not visit inline buffers, but we still need to register the
     // slot for heap compaction. So, we pass nullptr to this method.
     Allocator::TraceVectorBacking(visitor, static_cast<T*>(nullptr),
@@ -2829,22 +2921,21 @@ void Vector<T, kInlineCapacity, Allocator>::Trace(auto visitor) const
       if (Allocator::DeferTraceToMutatorThreadIfConcurrent(
               visitor, buffer,
               internal::DeferredTraceImpl<Allocator, decltype(visitor), T,
-                                          kInlineCapacity>,
-              kInlineCapacity * sizeof(T))) {
+                                          INLINE_CAPACITY>,
+              INLINE_CAPACITY * sizeof(T))) {
         return;
       }
     }
 
     // Inline buffer requires tracing immediately.
-    if (visitor->IsConcurrent()) {
-      // For the concurrent marker we're guaranteed to have an on-heap object
-      // (which means that the unused slots are zeroed), since we don't follow
-      // heap->stack references.
-      internal::TraceInlinedBuffer<Allocator>(visitor, buffer, kInlineCapacity);
+    if (visitor->IsConcurrent() || Allocator::IsHeapObjectPayload(buffer)) {
+      // For on-heap objects unused slots are guaranteed to be zeroed out,
+      // which also covers elements currently being constructed in-place before
+      // `size_` is updated.
+      internal::TraceInlinedBuffer<Allocator>(visitor, buffer, INLINE_CAPACITY);
     } else {
       // Trace until size, because inlined storages for on-stack collections are
-      // not zeroed out. This path covers both main-thread marking and the write
-      // barrier.
+      // not zeroed out.
       internal::TraceInlinedBuffer<Allocator>(visitor, buffer, size());
     }
   }

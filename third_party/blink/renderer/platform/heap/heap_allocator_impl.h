@@ -18,11 +18,16 @@
 #include "third_party/blink/renderer/platform/platform_export.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/partition_allocator.h"
+#include "third_party/blink/renderer/platform/wtf/stack_util.h"
 #include "v8/include/cppgc/explicit-management.h"
 #include "v8/include/cppgc/heap-consistency.h"
 #include "v8/include/cppgc/internal/api-constants.h"
 #include "v8/include/cppgc/trace-trait.h"
 #include "v8/include/cppgc/visitor.h"
+
+#if defined(CPPGC_CAGED_HEAP)
+#include "v8/include/cppgc/internal/caged-heap.h"  // nogncheck
+#endif
 
 namespace blink {
 
@@ -160,6 +165,15 @@ class PLATFORM_EXPORT HeapAllocator {
     if (Traits::kEmptyValueIsZero || !Traits::kCanTraceConcurrently)
       return true;
     return !IsIncrementalMarking();
+  }
+
+  ALWAYS_INLINE static bool IsHeapObjectPayload(const void* address) {
+#if defined(CPPGC_CAGED_HEAP)
+    return cppgc::internal::CagedHeapBase::GetBase() &&
+           cppgc::internal::CagedHeapBase::IsWithinCage(address);
+#else
+    return address && !IsOnStack(const_cast<void*>(address));
+#endif
   }
 
   template <typename T>

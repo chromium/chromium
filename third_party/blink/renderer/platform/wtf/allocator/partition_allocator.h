@@ -101,6 +101,8 @@ class WTF_EXPORT PartitionAllocator {
   template <typename T>
   static void BackingWriteBarrier(T**) {}
 
+  static constexpr bool IsHeapObjectPayload(const void*) { return false; }
+
   static bool IsAllocationAllowed() { return true; }
   static bool IsIncrementalMarking() { return false; }
 

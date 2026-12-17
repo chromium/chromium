@@ -370,23 +370,38 @@ inline Deque<T, kInlineCapacity, Allocator>::Deque() = default;
 
 template <typename T, wtf_size_t kInlineCapacity, typename Allocator>
 inline Deque<T, kInlineCapacity, Allocator>::Deque(const Deque& other)
-    : buffer_(other.buffer_.capacity()),
-      start_(other.start_),
-      end_(other.end_) {
+    : start_(other.start_), end_(other.end_) {
+  const wtf_size_t other_capacity = other.buffer_.capacity();
+  if (!other_capacity) {
+    return;
+  }
   const auto other_buffer = other.buffer_.BufferSpan();
-  auto this_buffer = buffer_.BufferSpan();
-  if (start_ <= end_) {
-    TypeOperations::UninitializedCopy(
-        other_buffer.subspan(start_, end_ - start_),
-        this_buffer.subspan(start_, end_ - start_),
-        VectorOperationOrigin::kConstruction);
+  auto copy_into = [&](base::span<T> dst) {
+    if (start_ <= end_) {
+      TypeOperations::UninitializedCopy(
+          other_buffer.subspan(start_, end_ - start_),
+          dst.subspan(start_, end_ - start_),
+          VectorOperationOrigin::kConstruction);
+    } else {
+      TypeOperations::UninitializedCopy(other_buffer.first(end_),
+                                        dst.first(end_),
+                                        VectorOperationOrigin::kConstruction);
+      TypeOperations::UninitializedCopy(other_buffer.subspan(start_),
+                                        dst.subspan(start_),
+                                        VectorOperationOrigin::kConstruction);
+    }
+  };
+  if constexpr (Allocator::kIsGarbageCollected) {
+    static_assert(INLINE_CAPACITY == 0);
+    auto temp_buffer = BackingBuffer::AllocateTemporaryBuffer(other_capacity);
+    copy_into(temp_buffer.BufferSpan());
+    buffer_.AcquireBuffer(std::move(temp_buffer));
   } else {
-    TypeOperations::UninitializedCopy(other_buffer.first(end_),
-                                      this_buffer.first(end_),
-                                      VectorOperationOrigin::kConstruction);
-    TypeOperations::UninitializedCopy(other_buffer.subspan(start_),
-                                      this_buffer.subspan(start_),
-                                      VectorOperationOrigin::kConstruction);
+    if (other_capacity > INLINE_CAPACITY) {
+      buffer_.AllocateBuffer(other_capacity,
+                             VectorOperationOrigin::kConstruction);
+    }
+    copy_into(buffer_.BufferSpan());
   }
 }
 
@@ -400,7 +415,11 @@ Deque<T, kInlineCapacity, Allocator>::operator=(const Deque& other) {
 
 template <typename T, wtf_size_t kInlineCapacity, typename Allocator>
 inline Deque<T, kInlineCapacity, Allocator>::Deque(Deque&& other) {
-  SwapForMove(std::move(other), VectorOperationOrigin::kConstruction);
+  static_assert(!Allocator::kIsGarbageCollected || INLINE_CAPACITY == 0);
+  SwapForMove(std::move(other),
+              Allocator::kIsGarbageCollected
+                  ? VectorOperationOrigin::kRegularModification
+                  : VectorOperationOrigin::kConstruction);
 }
 
 template <typename T, wtf_size_t kInlineCapacity, typename Allocator>
