@@ -5,7 +5,6 @@
 import("//build/config/sanitizers/sanitizers.gni")
 import("//third_party/flatbuffers/flatbuffer.gni")
 import("//third_party/protobuf/proto_library.gni")
-import("//third_party/tflite/features.gni")
 
 config("tflite_support_config") {
   include_dirs = [
@@ -32,13 +31,8 @@ proto_library("tflite_support_proto") {
   ]
   cc_generator_options = "lite=true:"
 
-  if (use_litert_tflite) {
-    import_dirs = [ "//third_party/litert/src" ]
-    deps = [ "//third_party/litert:tflite_proto" ]
-  } else {
-    import_dirs = [ "//third_party/tflite/src" ]
-    deps = [ "//third_party/tflite:tflite_proto" ]
-  }
+  import_dirs = [ "//third_party/litert/src" ]
+  deps = [ "//third_party/litert:tflite_proto" ]
 }
 
 config("tflite_support_flags") {
@@ -63,9 +57,6 @@ flatbuffer("metadata_schema") {
 }
 
 static_library("tflite_support") {
-  _configs = configs
-  configs = []
-  configs = [ "//third_party/tflite:tflite_shim_config" ] + _configs
   sources = [
     "src/tensorflow_lite_support/cc/common.cc",
     "src/tensorflow_lite_support/cc/common.h",
@@ -146,17 +137,17 @@ static_library("tflite_support") {
     "//third_party/flatbuffers",
     "//third_party/libyuv",
     "//third_party/libzip",
+    "//third_party/litert:tflite",
     "//third_party/minizip",
     "//third_party/tensorflow-text",
-    "//third_party/tflite",
   ]
 
   public_deps = [
     ":tflite_support_proto",
     "//third_party/abseil-cpp:absl",
+    "//third_party/litert:tflite_proto",
+    "//third_party/litert:tflite_public_headers",
     "//third_party/re2",
-    "//third_party/tflite:tflite_proto",
-    "//third_party/tflite:tflite_public_headers",
   ]
 
   configs -= [
