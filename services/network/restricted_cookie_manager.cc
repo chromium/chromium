@@ -25,6 +25,7 @@
 #include "base/run_loop.h"
 #include "base/strings/string_util.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/timer/elapsed_timer.h"
 #include "base/trace_event/trace_event.h"
 #include "base/types/optional_util.h"
@@ -33,6 +34,8 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "net/base/isolation_info.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
+#include "net/base/request_priority.h"
+#include "net/base/scheduler/task_runner.h"
 #include "net/cookies/canonical_cookie.h"
 #include "net/cookies/cookie_access_params.h"
 #include "net/cookies/cookie_access_result.h"
@@ -1125,7 +1128,12 @@ void RestrictedCookieManager::InstallReceiver(
     mojo::PendingReceiver<mojom::RestrictedCookieManager> pending_receiver,
     base::OnceClosure on_disconnect_callback) {
   DCHECK(!receiver_.is_bound());
-  receiver_.Bind(std::move(pending_receiver));
+  scoped_refptr<base::SequencedTaskRunner> task_runner;
+  if (base::FeatureList::IsEnabled(
+          features::kBindRestrictedCookieManagerToHighPriorityTaskRunner)) {
+    task_runner = net::GetTaskRunner(net::RequestPriority::HIGHEST);
+  }
+  receiver_.Bind(std::move(pending_receiver), std::move(task_runner));
   receiver_.set_disconnect_handler(std::move(on_disconnect_callback));
 }
 

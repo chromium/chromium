@@ -11,6 +11,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
@@ -28,6 +29,8 @@
 #include "net/base/features.h"
 #include "net/base/isolation_info.h"
 #include "net/base/network_isolation_key.h"
+#include "net/base/request_priority.h"
+#include "net/base/scheduler/task_runner.h"
 #include "net/base/schemeful_site.h"
 #include "net/cookies/canonical_cookie.h"
 #include "net/cookies/canonical_cookie_test_helpers.h"
@@ -42,6 +45,7 @@
 #include "net/cookies/site_for_cookies.h"
 #include "net/cookies/test_cookie_access_delegate.h"
 #include "net/storage_access_api/status.h"
+#include "net/test/test_with_task_environment.h"
 #include "services/network/cookie_access_delegate_impl.h"
 #include "services/network/cookie_settings.h"
 #include "services/network/public/cpp/features.h"
@@ -3148,5 +3152,192 @@ INSTANTIATE_TEST_SUITE_P(
       ss << std::get<0>(param) << "_" << std::get<1>(param).ToString();
       return ss.str();
     });
+
+namespace {
+
+std::unique_ptr<RestrictedCookieManager>
+CreateStandaloneRestrictedCookieManager(
+    net::CookieMonster* cookie_monster,
+    CookieSettings* cookie_settings,
+    RecordingCookieObserver* observer,
+    const url::Origin& origin,
+    const net::IsolationInfo& isolation_info) {
+  return std::make_unique<RestrictedCookieManager>(
+      mojom::RestrictedCookieManagerRole::SCRIPT, cookie_monster,
+      *cookie_settings, origin, isolation_info, net::CookieSettingOverrides(),
+      net::CookieSettingOverrides(),
+      /*prefer_bound_cookie_context=*/false,
+      /*is_storage_access_potentially_allowed=*/true, observer->GetRemote());
+}
+
+}  // namespace
+
+// Verifies that when `kBindRestrictedCookieManagerToHighPriorityTaskRunner` is
+// enabled on a `NetTaskScheduler` thread, `InstallReceiver()` binds the Mojo
+// receiver to `net::RequestPriority::HIGHEST` while preserving normal cookie
+// IPC behavior.
+TEST(RestrictedCookieManagerInstallReceiverTest,
+     BindsToHighPriorityTaskRunnerWhenFeatureEnabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {net::features::kNetTaskScheduler,
+       features::kBindRestrictedCookieManagerToHighPriorityTaskRunner},
+      {});
+  net::NetTaskEnvironment task_environment(
+      base::test::TaskEnvironment::MainThreadType::IO);
+  ASSERT_TRUE(net::IsOnNetTaskSchedulerThread());
+  ASSERT_NE(net::GetTaskRunner(net::RequestPriority::HIGHEST),
+            base::SingleThreadTaskRunner::GetCurrentDefault());
+
+  const GURL kUrl("https://example.com/");
+  const url::Origin kOrigin = url::Origin::Create(kUrl);
+  const net::SiteForCookies kSiteForCookies =
+      net::SiteForCookies::FromUrl(kUrl);
+  const net::IsolationInfo kIsolationInfo =
+      net::IsolationInfo::CreateForInternalRequest(kOrigin);
+
+  net::CookieMonster cookie_monster(/*store=*/nullptr, /*net_log=*/nullptr);
+  CookieSettings cookie_settings;
+  RecordingCookieObserver observer;
+  auto service = CreateStandaloneRestrictedCookieManager(
+      &cookie_monster, &cookie_settings, &observer, kOrigin, kIsolationInfo);
+
+  std::vector<std::string> execution_order;
+  mojo::Remote<mojom::RestrictedCookieManager> remote;
+  service->InstallReceiver(remote.BindNewPipeAndPassReceiver(),
+                           base::BindLambdaForTesting([&]() {
+                             execution_order.push_back("disconnect");
+                           }));
+
+  remote->SetCookieFromString(
+      kUrl, kSiteForCookies, kOrigin, net::StorageAccessApiStatus::kNone,
+      /*is_ad_tagged=*/false,
+      /*apply_devtools_overrides=*/false, "foo=bar; Path=/");
+  base::test::TestFuture<uint64_t, base::ReadOnlySharedMemoryRegion,
+                         const std::string&>
+      cookies_future;
+  remote->GetCookiesString(kUrl, kSiteForCookies, kOrigin,
+                           net::StorageAccessApiStatus::kNone,
+                           /*get_version_shared_memory=*/false,
+                           /*is_ad_tagged=*/false,
+                           /*apply_devtools_overrides=*/false,
+                           /*force_disable_third_party_cookies=*/false,
+                           cookies_future.GetCallback());
+  EXPECT_EQ("foo=bar", cookies_future.Get<2>());
+
+  // `BindNewPipeAndPassReceiver()` creates an in-process Mojo pipe backed by an
+  // in-memory `ipcz::LocalRouterLink` rather than an OS pipe. Closing `remote`
+  // synchronously triggers the receiver's `MojoTrap` with
+  // `MOJO_TRAP_EVENT_FLAG_WITHIN_API_CALL`, causing `SimpleWatcher` to
+  // synchronously `PostTask()` the peer-closed notification onto the receiver's
+  // bound task runner before `remote.reset()` returns. Because both tasks are
+  // already queued before `RunUntilIdle()` starts, the disconnect handler
+  // deterministically preempts the earlier default-priority task iff the
+  // receiver was bound to the `HIGHEST` NetTaskScheduler queue.
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindLambdaForTesting(
+                     [&]() { execution_order.push_back("default"); }));
+  remote.reset();
+  base::RunLoop().RunUntilIdle();
+
+  EXPECT_THAT(execution_order, testing::ElementsAre("disconnect", "default"));
+}
+
+// Verifies that when `kBindRestrictedCookieManagerToHighPriorityTaskRunner` is
+// disabled (even with `kNetTaskScheduler` enabled), `InstallReceiver()` keeps
+// the Mojo receiver on the default task runner, running its notifications in
+// FIFO order behind earlier default-priority tasks.
+TEST(RestrictedCookieManagerInstallReceiverTest,
+     UsesDefaultTaskRunnerWhenFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {net::features::kNetTaskScheduler},
+      {features::kBindRestrictedCookieManagerToHighPriorityTaskRunner});
+  net::NetTaskEnvironment task_environment(
+      base::test::TaskEnvironment::MainThreadType::IO);
+  ASSERT_TRUE(net::IsOnNetTaskSchedulerThread());
+
+  const GURL kUrl("https://example.com/");
+  const url::Origin kOrigin = url::Origin::Create(kUrl);
+  const net::IsolationInfo kIsolationInfo =
+      net::IsolationInfo::CreateForInternalRequest(kOrigin);
+
+  net::CookieMonster cookie_monster(/*store=*/nullptr, /*net_log=*/nullptr);
+  CookieSettings cookie_settings;
+  RecordingCookieObserver observer;
+  auto service = CreateStandaloneRestrictedCookieManager(
+      &cookie_monster, &cookie_settings, &observer, kOrigin, kIsolationInfo);
+
+  std::vector<std::string> execution_order;
+  mojo::Remote<mojom::RestrictedCookieManager> remote;
+  service->InstallReceiver(remote.BindNewPipeAndPassReceiver(),
+                           base::BindLambdaForTesting([&]() {
+                             execution_order.push_back("disconnect");
+                           }));
+
+  // See the comment in `BindsToHighPriorityTaskRunnerWhenFeatureEnabled` for
+  // why `remote.reset()` synchronously queues the disconnect callback onto the
+  // receiver's bound task runner. With the feature disabled, both tasks share
+  // the default queue and run in FIFO order.
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindLambdaForTesting(
+                     [&]() { execution_order.push_back("default"); }));
+  remote.reset();
+  base::RunLoop().RunUntilIdle();
+
+  EXPECT_THAT(execution_order, testing::ElementsAre("default", "disconnect"));
+}
+
+// Verifies that when `kBindRestrictedCookieManagerToHighPriorityTaskRunner` is
+// enabled without a `NetTaskScheduler` initialized, `InstallReceiver()` falls
+// back to the default task runner via `net::GetTaskRunner()`.
+TEST(RestrictedCookieManagerInstallReceiverTest,
+     FallsBackToDefaultWithoutNetTaskScheduler) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      features::kBindRestrictedCookieManagerToHighPriorityTaskRunner);
+  base::test::SingleThreadTaskEnvironment task_environment(
+      base::test::SingleThreadTaskEnvironment::MainThreadType::IO);
+  ASSERT_FALSE(net::IsOnNetTaskSchedulerThread());
+
+  const GURL kUrl("https://example.com/");
+  const url::Origin kOrigin = url::Origin::Create(kUrl);
+  const net::SiteForCookies kSiteForCookies =
+      net::SiteForCookies::FromUrl(kUrl);
+  const net::IsolationInfo kIsolationInfo =
+      net::IsolationInfo::CreateForInternalRequest(kOrigin);
+
+  net::CookieMonster cookie_monster(/*store=*/nullptr, /*net_log=*/nullptr);
+  CookieSettings cookie_settings;
+  RecordingCookieObserver observer;
+  auto service = CreateStandaloneRestrictedCookieManager(
+      &cookie_monster, &cookie_settings, &observer, kOrigin, kIsolationInfo);
+
+  bool disconnected = false;
+  mojo::Remote<mojom::RestrictedCookieManager> remote;
+  service->InstallReceiver(
+      remote.BindNewPipeAndPassReceiver(),
+      base::BindLambdaForTesting([&]() { disconnected = true; }));
+
+  remote->SetCookieFromString(
+      kUrl, kSiteForCookies, kOrigin, net::StorageAccessApiStatus::kNone,
+      /*is_ad_tagged=*/false,
+      /*apply_devtools_overrides=*/false, "foo=bar; Path=/");
+  base::test::TestFuture<uint64_t, base::ReadOnlySharedMemoryRegion,
+                         const std::string&>
+      cookies_future;
+  remote->GetCookiesString(kUrl, kSiteForCookies, kOrigin,
+                           net::StorageAccessApiStatus::kNone,
+                           /*get_version_shared_memory=*/false,
+                           /*is_ad_tagged=*/false,
+                           /*apply_devtools_overrides=*/false,
+                           /*force_disable_third_party_cookies=*/false,
+                           cookies_future.GetCallback());
+  EXPECT_EQ("foo=bar", cookies_future.Get<2>());
+
+  remote.reset();
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(disconnected);
+}
 
 }  // namespace network
