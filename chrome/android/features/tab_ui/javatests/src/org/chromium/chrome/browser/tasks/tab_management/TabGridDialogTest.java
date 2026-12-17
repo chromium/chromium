@@ -28,8 +28,6 @@ import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withParent;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
-import static com.google.common.truth.Truth.assertThat;
-
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.anyOf;
 import static org.hamcrest.Matchers.instanceOf;
@@ -76,7 +74,6 @@ import android.content.Intent;
 import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.graphics.Color;
-import android.graphics.Rect;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
@@ -113,6 +110,7 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.Callback;
 import org.chromium.base.DeviceInfo;
+import org.chromium.base.MathUtils;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.params.ParameterAnnotations;
 import org.chromium.base.test.params.ParameterizedRunner;
@@ -1165,22 +1163,12 @@ public class TabGridDialogTest {
         CriteriaHelper.pollUiThread(() -> parentView.getHeight() > parentView.getWidth());
         View rootView = cta.findViewById(R.id.coordinator);
         int rootViewHeight = rootView.getHeight();
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    ViewGroup.LayoutParams params = rootView.getLayoutParams();
-                    params.height = rootViewHeight / 2;
-                    rootView.setLayoutParams(params);
-                });
+        resizeRootViewAndWait(rootView, rootViewHeight / 2);
         checkPosition(cta, true, true);
         openSelectionEditorAndVerify(cta, 3);
         checkPosition(cta, false, true);
 
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    ViewGroup.LayoutParams params = rootView.getLayoutParams();
-                    params.height = rootViewHeight;
-                    rootView.setLayoutParams(params);
-                });
+        resizeRootViewAndWait(rootView, rootViewHeight);
         checkPosition(cta, false, true);
         checkPosition(cta, true, true);
     }
@@ -2271,6 +2259,17 @@ public class TabGridDialogTest {
                 });
     }
 
+    private void resizeRootViewAndWait(View rootView, int targetHeight) {
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    ViewGroup.LayoutParams params = rootView.getLayoutParams();
+                    params.height = targetHeight;
+                    rootView.setLayoutParams(params);
+                });
+        CriteriaHelper.pollUiThread(
+                () -> Criteria.checkThat(rootView.getHeight(), Matchers.is(targetHeight)));
+    }
+
     private void checkPosition(ChromeTabbedActivity cta, boolean isDialog, boolean isPortrait) {
         // If isDialog is true, we are checking the position of TabGridDialog; otherwise we are
         // checking the position of TabListEditor.
@@ -2279,32 +2278,48 @@ public class TabGridDialogTest {
                 cta.getResources().getDimensionPixelSize(R.dimen.tab_grid_dialog_min_margin);
         int maxMargin =
                 cta.getResources().getDimensionPixelSize(R.dimen.tab_grid_dialog_max_margin);
-        View parentView = cta.getCompositorViewHolderForTesting();
-        Rect parentRect = new Rect();
-        parentView.getGlobalVisibleRect(parentRect);
-        int[] parentLoc = new int[2];
-        parentView.getLocationOnScreen(parentLoc);
-        onView(withId(contentViewId))
-                .check(
-                        (v, e) -> {
-                            int[] location = new int[2];
-                            v.getLocationOnScreen(location);
-                            int side = location[0] - parentLoc[0];
-                            int top = location[1] - parentLoc[1];
-                            // Check the position.
-                            if (isPortrait) {
-                                assertEquals(side, minMargin);
-                                assertThat(top).isAtLeast(minMargin);
-                                assertThat(top).isAtMost(maxMargin);
-                            } else {
-                                assertThat(side).isAtLeast(minMargin);
-                                assertThat(side).isAtMost(maxMargin);
-                                assertEquals(top, minMargin);
-                            }
-                            // Check the size.
-                            assertEquals(parentView.getHeight() - 2 * top, v.getHeight());
-                            assertEquals(parentView.getWidth() - 2 * side, v.getWidth());
-                        });
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    View parentView = cta.getCompositorViewHolderForTesting();
+                    Criteria.checkThat(parentView, Matchers.notNullValue());
+                    Criteria.checkThat(parentView.isLayoutRequested(), Matchers.is(false));
+                    View v = cta.findViewById(contentViewId);
+                    Criteria.checkThat(v, Matchers.notNullValue());
+                    Criteria.checkThat(v.isLayoutRequested(), Matchers.is(false));
+                    if (!isDialog) {
+                        View dialogContainer = cta.findViewById(R.id.dialog_container_view);
+                        Criteria.checkThat(dialogContainer, Matchers.notNullValue());
+                        Criteria.checkThat(dialogContainer.isLayoutRequested(), Matchers.is(false));
+                    }
+                    int[] parentLoc = new int[2];
+                    int[] location = new int[2];
+                    parentView.getLocationOnScreen(parentLoc);
+                    v.getLocationOnScreen(location);
+                    int side = location[0] - parentLoc[0];
+                    int top = location[1] - parentLoc[1];
+                    // Check the position.
+                    if (isPortrait) {
+                        int expectedTopMargin =
+                                MathUtils.clamp(
+                                        Math.round(parentView.getHeight() * 0.1f),
+                                        minMargin,
+                                        maxMargin);
+                        Criteria.checkThat(side, Matchers.is(minMargin));
+                        Criteria.checkThat(top, Matchers.is(expectedTopMargin));
+                    } else {
+                        int expectedSideMargin =
+                                MathUtils.clamp(
+                                        Math.round(parentView.getWidth() * 0.1f),
+                                        minMargin,
+                                        maxMargin);
+                        Criteria.checkThat(side, Matchers.is(expectedSideMargin));
+                        Criteria.checkThat(top, Matchers.is(minMargin));
+                    }
+                    // Check the size.
+                    Criteria.checkThat(
+                            v.getHeight(), Matchers.is(parentView.getHeight() - 2 * top));
+                    Criteria.checkThat(v.getWidth(), Matchers.is(parentView.getWidth() - 2 * side));
+                });
     }
 
     private void editDialogTitle(ChromeTabbedActivity cta, String title) {
