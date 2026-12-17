@@ -35,6 +35,7 @@
 #include "components/crash/core/common/crash_key.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
+#include "ui/accessibility/accessibility_features.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/accessibility/ax_event.h"
 #include "ui/accessibility/ax_node.h"
@@ -637,6 +638,22 @@ struct AXTreeUpdateState {
     return invalidate_unignored_cached_values_ids.contains(node_id);
   }
 
+  // Ordinary edits invalidate scopes on the changed nodes' ancestor paths.
+  // Reparenting can also affect old paths, and a focus change can expose an
+  // ignored node without any node update. Selection offsets alone cannot.
+  bool RequiresTreeWideWordCacheInvalidation() const {
+    if (root_will_be_created ||
+        pending_tree_update->node_id_to_clear != kInvalidAXNodeID ||
+        !reparenting_node_ids.empty()) {
+      return true;
+    }
+    return new_tree_data &&
+           (old_tree_data->tree_id != new_tree_data->tree_id ||
+            old_tree_data->parent_tree_id != new_tree_data->parent_tree_id ||
+            old_tree_data->focused_tree_id != new_tree_data->focused_tree_id ||
+            old_tree_data->focus_id != new_tree_data->focus_id);
+  }
+
   // Adds the parent of |node_id| to the list of nodes to invalidate unignored
   // cached values.
   void InvalidateParentNodeUnignoredCacheValues(AXNodeID node_id) {
@@ -986,6 +1003,28 @@ const AXTreeID& AXTree::GetAXTreeID() const {
 
 const AXTreeData& AXTree::data() const {
   return data_;
+}
+
+void AXTree::SetBlinkWordBoundarySource(bool enabled) {
+  if (blink_word_boundary_source_ != enabled) {
+    MarkAllWordBoundaryCachesDirty();
+    blink_word_boundary_source_ = enabled;
+  }
+}
+
+void AXTree::MarkAllWordBoundaryCachesDirty() {
+  // Each scope refreshes independently. A single dirty bit can't be cleared
+  // after the first lookup. Advancing the generation marks all older caches
+  // stale without walking the tree or keeping a list of scope roots.
+  ++word_boundary_cache_generation_;
+}
+
+std::optional<uint64_t> AXTree::GetWordBoundaryCacheGeneration() const {
+  if (!blink_word_boundary_source_ ||
+      !features::IsAccessibilityBrowserContextualWordBoundariesEnabled()) {
+    return std::nullopt;
+  }
+  return word_boundary_cache_generation_;
 }
 
 AXNode* AXTree::GetFromId(AXNodeID id) const {
@@ -1424,6 +1463,12 @@ bool AXTree::UnserializeImpl(const AXTreeUpdate& update,
   observers_.Notify(&AXTreeObserver::OnAtomicUpdateStarting, this,
                     update_state.deleting_node_ids,
                     update_state.reparenting_node_ids);
+
+  // Old-state observers can still populate the cache up to this point.
+  if (blink_word_boundary_source_ &&
+      update_state.RequiresTreeWideWordCacheInvalidation()) {
+    MarkAllWordBoundaryCachesDirty();
+  }
 
   // Now that we have finished sending events for changes that will  happen,
   // set update state to true. |tree_update_in_progress_| gets set back to
@@ -2222,6 +2267,39 @@ bool AXTree::ComputePendingChangesToNode(const AXNodeData& new_data,
   return true;
 }
 
+void AXTree::InvalidateInheritedInlineTextIfNeeded(const AXNodeData& old_data,
+                                                   const AXNodeData& new_data) {
+  auto only_child_of_static_text = [](const AXNodeData& parent) {
+    if (parent.role != ax::mojom::Role::kStaticText ||
+        parent.child_ids.size() != 1) {
+      return kInvalidAXNodeID;
+    }
+    return parent.child_ids.front();
+  };
+  const AXNodeID old_child = only_child_of_static_text(old_data);
+  const AXNodeID new_child = only_child_of_static_text(new_data);
+  if (old_child == kInvalidAXNodeID && new_child == kInvalidAXNodeID) {
+    return;
+  }
+
+  constexpr auto kName = ax::mojom::StringAttribute::kName;
+  if (old_child == new_child &&
+      old_data.GetNameFrom() == new_data.GetNameFrom() &&
+      old_data.GetStringAttribute(kName) ==
+          new_data.GetStringAttribute(kName)) {
+    return;
+  }
+
+  // Check the former only child if the parent changed role or added a
+  // sibling. If one only child replaced another, the old one is deleted.
+  AXNode* child =
+      GetFromId(new_child != kInvalidAXNodeID ? new_child : old_child);
+  if (child && child->GetRole() == ax::mojom::Role::kInlineTextBox &&
+      !child->data().HasStringAttribute(kName)) {
+    child->ClearComputedNodeData();
+  }
+}
+
 bool AXTree::UpdateNode(const AXNodeData& src,
                         AXNodeData* mutable_src,
                         bool is_new_root,
@@ -2248,6 +2326,8 @@ bool AXTree::UpdateNode(const AXNodeData& src,
                                 "cannot be the new root"}));
       return false;
     }
+    InvalidateInheritedInlineTextIfNeeded(node->data(), src);
+
     // Node is changing.
     update_state->pending_node_ids.erase(node->id());
     UpdateReverseRelations(node, src);
@@ -2447,6 +2527,7 @@ void AXTree::NotifyNodeHasBeenReparentedOrCreated(
 void AXTree::NotifyChildTreeConnectionChanged(AXNode* node,
                                               AXTree* child_tree) {
   CHECK(node->tree() == this, base::NotFatalUntil::M163);
+  MarkAllWordBoundaryCachesDirty();
   ClearComputedNodeDataCrossingTreeBoundary(node);
   observers_.Notify(&AXTreeObserver::OnChildTreeConnectionChanged, node);
 }

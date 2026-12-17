@@ -7,6 +7,7 @@
 #include "base/feature_list.h"
 #include "base/metrics/field_trial_params.h"
 #include "build/build_config.h"
+#include "build/chromecast_buildflags.h"
 #include "ui/accessibility/ax_features.mojom-features.h"
 
 #if BUILDFLAG(IS_ANDROID)
@@ -49,6 +50,18 @@ bool IsAccessibilityPruneRedundantInlineConnectivityEnabled() {
 BASE_FEATURE(kAccessibilityCheckAXNodeIDs, base::FEATURE_ENABLED_BY_DEFAULT);
 bool IsAccessibilityCheckAXNodeIDsEnabled() {
   return base::FeatureList::IsEnabled(::features::kAccessibilityCheckAXNodeIDs);
+}
+
+BASE_FEATURE(kAccessibilityBrowserContextualWordBoundaries,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+bool IsAccessibilityBrowserContextualWordBoundariesEnabled() {
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || \
+    (BUILDFLAG(IS_LINUX) && !BUILDFLAG(IS_CASTOS))
+  return base::FeatureList::IsEnabled(
+      kAccessibilityBrowserContextualWordBoundaries);
+#else
+  return false;
+#endif
 }
 
 BASE_FEATURE(kAccessibilityTextFormatting, base::FEATURE_ENABLED_BY_DEFAULT);

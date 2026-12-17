@@ -55,6 +55,10 @@ AX_BASE_EXPORT bool IsAccessibilityPruneRedundantInlineConnectivityEnabled();
 AX_BASE_EXPORT BASE_DECLARE_FEATURE(kAccessibilityCheckAXNodeIDs);
 AX_BASE_EXPORT bool IsAccessibilityCheckAXNodeIDsEnabled();
 
+AX_BASE_EXPORT BASE_DECLARE_FEATURE(
+    kAccessibilityBrowserContextualWordBoundaries);
+AX_BASE_EXPORT bool IsAccessibilityBrowserContextualWordBoundariesEnabled();
+
 // Enables the addition of text formatting information to the Android
 // AccessibilityNodeInfo accessibility tree.
 AX_BASE_EXPORT BASE_DECLARE_FEATURE(kAccessibilityTextFormatting);

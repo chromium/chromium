@@ -15,7 +15,6 @@
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
-#include "ui/accessibility/accessibility_features.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/accessibility/ax_hypertext.h"
 #include "ui/accessibility/ax_node.h"
@@ -23,8 +22,10 @@
 #include "ui/accessibility/ax_position.h"
 #include "ui/accessibility/ax_range.h"
 #include "ui/accessibility/ax_text_utils.h"
+#include "ui/accessibility/ax_tree.h"
 #include "ui/accessibility/ax_tree_manager.h"
 #include "ui/accessibility/ax_tree_manager_map.h"
+#include "ui/accessibility/ax_word_boundary_cache.h"
 
 namespace ui {
 
@@ -161,12 +162,10 @@ const std::vector<int32_t>& AXComputedNodeData::ComputeAttribute(
       return *sentence_ends_;
 
     case ax::mojom::IntListAttribute::kWordStarts:
-      ComputeWordOffsetsIfNeeded();
-      return *word_starts_;
+      return GetOrComputeWordOffsets().starts;
 
     case ax::mojom::IntListAttribute::kWordEnds:
-      ComputeWordOffsetsIfNeeded();
-      return *word_ends_;
+      return GetOrComputeWordOffsets().ends;
 
     default:
       NOTREACHED();
@@ -427,19 +426,42 @@ void AXComputedNodeData::ComputeSentenceOffsetsIfNeeded() const {
   }
 }
 
-void AXComputedNodeData::ComputeWordOffsetsIfNeeded() const {
-  CHECK_EQ(word_starts_.has_value(), word_ends_.has_value(),
-           base::NotFatalUntil::M163);
-  if (word_starts_) {
-    CHECK_EQ(word_starts_->size(), word_ends_->size(),
-             base::NotFatalUntil::M163);
-    return;  // Already cached.
+const AXWordOffsets& AXComputedNodeData::GetOrComputeWordOffsets() const {
+  if (const auto* offsets = GetBrowserComputedWordOffsets()) {
+    return *offsets;
   }
 
-  word_starts_ = std::vector<int32_t>();
-  word_ends_ = std::vector<int32_t>();
-  ComputeIcuWordBoundaries(GetOrComputeTextContentUTF16(), *word_starts_,
-                           *word_ends_);
+  if (!icu_word_offsets_) {
+    auto& offsets = icu_word_offsets_.emplace();
+    ComputeIcuWordBoundaries(GetOrComputeTextContentUTF16(), offsets.starts,
+                             offsets.ends);
+    CHECK_EQ(offsets.starts.size(), offsets.ends.size(),
+             base::NotFatalUntil::M163);
+  }
+  return *icu_word_offsets_;
+}
+
+const AXWordOffsets* AXComputedNodeData::GetBrowserComputedWordOffsets() const {
+  if (owner_->GetRole() != ax::mojom::Role::kInlineTextBox) {
+    return nullptr;
+  }
+  const auto generation = owner_->tree()->GetWordBoundaryCacheGeneration();
+  if (!generation) {
+    return nullptr;
+  }
+  DCHECK(!owner_->tree()->GetTreeUpdateInProgressState());
+  const auto scope = AXWordBoundaryCache::FindScope(*owner_);
+  if (!scope.root) {
+    return nullptr;
+  }
+
+  // Changes such as a focus-only update can leave the scope root untouched.
+  // Replace its stale runs on demand rather than walking every scope.
+  auto& cache = scope.root->GetComputedNodeData().word_boundary_cache_;
+  if (!cache || cache->generation() != *generation) {
+    cache = std::make_unique<AXWordBoundaryCache>(*generation);
+  }
+  return &cache->Get(*owner_, scope);
 }
 
 std::string AXComputedNodeData::ComputeTextContentUTF8() const {

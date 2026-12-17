@@ -138,7 +138,7 @@ component("ax_base") {
     ]
   }
 
-  deps = []
+  deps = [ "//build:chromecast_buildflags" ]
 
   if (is_chromeos) {
     deps += [ "//ash/constants" ]
@@ -227,6 +227,8 @@ component("accessibility_internal") {
     "ax_tree_serializer.cc",
     "ax_tree_update_util.cc",
     "ax_tree_update_util.h",
+    "ax_word_boundary_cache.cc",
+    "ax_word_boundary_cache.h",
     "null_ax_action_target.cc",
   ]
 

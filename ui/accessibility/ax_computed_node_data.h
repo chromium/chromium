@@ -7,6 +7,7 @@
 
 #include <stdint.h>
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -21,6 +22,14 @@
 namespace ui {
 
 class AXNode;
+class AXWordBoundaryCache;
+
+// Word starts and exclusive ends in UTF-16 code units. A word can span
+// inline boxes, so one box's lists need not have the same length.
+struct AXWordOffsets {
+  std::vector<int32_t> starts;
+  std::vector<int32_t> ends;
+};
 
 // Computes and stores information about an `AXNode` that is slow or error-prone
 // to compute in the tree's source, e.g. in Blink. This class holds cached
@@ -108,6 +117,8 @@ class AX_EXPORT AXComputedNodeData final {
   const AXHypertext& ComputeHypertext() const;
 
  private:
+  friend class AXBrowserWordTest;
+
   // Computes and caches the `unignored_index_in_parent_`, `unignored_parent_`,
   // `unignored_child_count_` and `unignored_child_ids_` for the associated
   // node.
@@ -132,11 +143,11 @@ class AX_EXPORT AXComputedNodeData final {
   // ends.
   void ComputeSentenceOffsetsIfNeeded() const;
 
-  // Computes and caches (if not already in the cache) the character offsets
-  // where each word in the associated node's on-screen text starts and ends.
-  // Note that the end offsets are always after the last character of each word,
-  // so e.g. the end offset for the word "Hello" is 5, not 4.
-  void ComputeWordOffsetsIfNeeded() const;
+  // Consult the scope's shared runs before using this node's ICU offsets.
+  const AXWordOffsets& GetOrComputeWordOffsets() const;
+
+  // Only nullptr selects the ICU fallback. Either list may be empty.
+  const AXWordOffsets* GetBrowserComputedWordOffsets() const;
 
   // Computes the on-screen text that is found inside the associated node and
   // all its descendants.
@@ -157,8 +168,12 @@ class AX_EXPORT AXComputedNodeData final {
   mutable std::optional<std::vector<int32_t>> line_ends_;
   mutable std::optional<std::vector<int32_t>> sentence_starts_;
   mutable std::optional<std::vector<int32_t>> sentence_ends_;
-  mutable std::optional<std::vector<int32_t>> word_starts_;
-  mutable std::optional<std::vector<int32_t>> word_ends_;
+
+  mutable std::optional<AXWordOffsets> icu_word_offsets_;
+
+  // Only allocated on a queried scope root. A descendant edit clears this
+  // node's computed data, invalidating the whole run, including siblings.
+  mutable std::unique_ptr<AXWordBoundaryCache> word_boundary_cache_;
 
   // There are two types of "text content". The first takes into
   // account any formatting changes, such as paragraph breaks, that have been

@@ -160,6 +160,15 @@ class AX_EXPORT AXTree {
 
   const AXTreeData& data() const;
 
+  // Local source information, not an AXTreeUpdate attribute. Only opt in if
+  // the source is known to omit Blink inline word offsets. Other producers,
+  // including subtrees stitched under an embed, keep their raw/ICU semantics.
+  void SetBlinkWordBoundarySource(bool enabled);
+
+  // Returns the generation shared by all word scopes, or nullopt if this
+  // tree isn't eligible for browser-computed word boundaries.
+  std::optional<uint64_t> GetWordBoundaryCacheGeneration() const;
+
   // Destroys the tree and notifies all observers.
   void Destroy();
 
@@ -380,6 +389,15 @@ class AX_EXPORT AXTree {
                   bool is_new_root,
                   AXTreeUpdateState* update_state);
 
+  // A parent-only update can change the text and length cached by an inline
+  // text box whose name was omitted because it matched its parent's.
+  void InvalidateInheritedInlineTextIfNeeded(const AXNodeData& old_data,
+                                             const AXNodeData& new_data);
+
+  // Ordinary edits clear the scope root's AXComputedNodeData. Use this for
+  // changes that can affect scopes outside the edited nodes' ancestor paths.
+  void MarkAllWordBoundaryCachesDirty();
+
   // Notify the delegate that the subtree rooted at |node| will be
   // destroyed or reparented.
   void NotifySubtreeWillBeReparentedOrDeleted(
@@ -504,6 +522,9 @@ class AX_EXPORT AXTree {
   absl::flat_hash_map<AXNodeID, std::unique_ptr<AXNode>> id_map_;
   std::string error_;
   AXTreeData data_;
+
+  bool blink_word_boundary_source_ = false;
+  uint64_t word_boundary_cache_generation_ = 0;
 
   // Map from an int attribute (if IsNodeIdIntAttribute is true) to
   // a reverse mapping from target nodes to source nodes.
