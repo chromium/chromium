@@ -3,3 +3,9 @@ include_rules = [
   "+components/stream_transport/internal/session_stream_recorder.h",
   "+components/stream_transport/internal/transport_message_observer.h",
 ]
+
+specific_include_rules = {
+  ".*_unittest\\.cc": [
+    "+components/browser_actuator/test_support/fake_browser_actuator_task_client.h",
+  ],
+}

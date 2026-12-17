@@ -4,7 +4,9 @@
 
 module browser_actuator_internals.mojom;
 
+import "mojo/public/mojom/base/empty.mojom";
 import "mojo/public/mojom/base/time.mojom";
+import "url/mojom/url.mojom";
 
 // Direction of a recorded transport message, using the transport layer's
 // terms.
@@ -70,8 +72,59 @@ struct SessionSummary {
   uint32 total_events;
 };
 
+// Visibility mode requested for newly created task surfaces.
+enum TaskIngressExecutionMode {
+  kUnspecified,
+  kHeaded,
+  kHeadless,
+};
+
+// Lifecycle state of the internals page's current or most recent task run.
+// Only the `failed` variant carries a diagnostic error message, so non-failed
+// states cannot represent an error string.
+union TaskIngressRunState {
+  mojo_base.mojom.Empty idle;
+  mojo_base.mojom.Empty starting;
+  mojo_base.mojom.Empty running;
+  mojo_base.mojom.Empty succeeded;
+  // Diagnostic error message on failure (untrusted plain text; may be empty if
+  // no detail was provided). Must only be rendered as plain text, never HTML.
+  string failed;
+  mojo_base.mojom.Empty cancelled;
+};
+
+// Parameters specific to the Auto Password Change use case.
+struct AutoPasswordChangeParams {
+  url.mojom.Url change_password_url;
+  string domain;
+};
+
+// Use-case-specific parameters for starting a task ingress run.
+// The active union member selects the use case.
+union TaskIngressParams {
+  AutoPasswordChangeParams auto_password_change;
+};
+
+// Parameters for starting a task ingress run from the internals page.
+struct StartTaskIngressRequest {
+  TaskIngressParams params;
+  TaskIngressExecutionMode execution_mode =
+      TaskIngressExecutionMode.kUnspecified;
+};
+
+// Snapshot of the current or most recent task ingress run.
+struct TaskIngressStatusSnapshot {
+  TaskIngressRunState state;
+  // Ordered progress descriptions (untrusted plain text), capped by the
+  // browser. Must only be rendered as plain text, never HTML.
+  array<string> worklog_steps;
+};
+
 // Renderer-side interface for receiving diagnostic events from the browser.
-interface BrowserActuatorInternalsPage {};
+interface BrowserActuatorInternalsPage {
+  // Pushes an updated task ingress snapshot whenever state or worklog changes.
+  OnTaskIngressStatusChanged(TaskIngressStatusSnapshot status);
+};
 
 // Browser-side interface for handling requests from
 // chrome://browser-actuator-internals.
@@ -96,6 +149,20 @@ interface BrowserActuatorInternalsUI {
   // Hides the actor task UI in the window that hosts this page.
   // Does nothing if it is not supported.
   HideActorTaskUi();
+
+  // Returns the current task ingress status snapshot, or null if task
+  // ingress is unavailable for this profile.
+  GetTaskIngressState() => (TaskIngressStatusSnapshot? status);
+
+  // Validates `request` and starts a new task ingress run if no task is
+  // currently active. Fails with a diagnostic error message on validation
+  // failure, unavailable service, or if a task is already active.
+  StartTaskIngress(StartTaskIngressRequest request)
+      => result<mojo_base.mojom.Empty, string>;
+
+  // Requests cancellation of the currently active task, if any. No-op if idle
+  // or already completed.
+  CancelTaskIngress() => ();
 };
 
 // Factory interface for binding the BrowserActuatorInternalsUI and

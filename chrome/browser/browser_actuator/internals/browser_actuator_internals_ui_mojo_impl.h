@@ -5,11 +5,13 @@
 #ifndef CHROME_BROWSER_BROWSER_ACTUATOR_INTERNALS_BROWSER_ACTUATOR_INTERNALS_UI_MOJO_IMPL_H_
 #define CHROME_BROWSER_BROWSER_ACTUATOR_INTERNALS_BROWSER_ACTUATOR_INTERNALS_UI_MOJO_IMPL_H_
 
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/browser_actuator/internals/browser_actuator_internals.mojom.h"
+#include "chrome/browser/browser_actuator/internals/task_ingress_internals_controller.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
@@ -39,9 +41,10 @@ class BrowserActuatorInternalsUIMojoImpl
           browser_actuator_internals::mojom::BrowserActuatorInternalsUI>
           receiver,
       mojo::PendingRemote<
-          browser_actuator_internals::mojom::BrowserActuatorInternalsPage> page,
-      Profile* profile,
-      content::WebContents* web_contents);
+          browser_actuator_internals::mojom::BrowserActuatorInternalsPage>
+          page,
+      Profile* profile, content::WebContents* web_contents,
+      TaskIngressInternalsController::ClientFactory client_factory = {});
   BrowserActuatorInternalsUIMojoImpl(
       const BrowserActuatorInternalsUIMojoImpl&) = delete;
   BrowserActuatorInternalsUIMojoImpl& operator=(
@@ -54,10 +57,17 @@ class BrowserActuatorInternalsUIMojoImpl
                             ExportSessionHistoryCallback callback) override;
   void ShowActorTaskUi() override;
   void HideActorTaskUi() override;
+  void GetTaskIngressState(GetTaskIngressStateCallback callback) override;
+  void StartTaskIngress(
+      browser_actuator_internals::mojom::StartTaskIngressRequestPtr request,
+      StartTaskIngressCallback callback) override;
+  void CancelTaskIngress(CancelTaskIngressCallback callback) override;
 
  private:
   const stream_transport::SessionStreamRecorderFactory* GetRecorderFactory()
       const;
+  void OnTaskIngressStatusChanged(
+      browser_actuator_internals::mojom::TaskIngressStatusSnapshotPtr status);
 
   // Outlives this object; the WebContents is destroyed before the Profile.
   raw_ptr<Profile> profile_;
@@ -72,6 +82,7 @@ class BrowserActuatorInternalsUIMojoImpl
       receiver_;
   mojo::Remote<browser_actuator_internals::mojom::BrowserActuatorInternalsPage>
       page_;
+  std::unique_ptr<TaskIngressInternalsController> task_ingress_controller_;
 };
 
 }  // namespace browser_actuator

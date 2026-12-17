@@ -7,8 +7,11 @@
 #include <cstddef>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
+#include "base/functional/bind.h"
+#include "base/types/expected.h"
 #include "chrome/browser/browser_actuator/internals/actor_task_ui_helper.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/stream_transport/transport_service_factory.h"
@@ -28,15 +31,36 @@ constexpr size_t kMaxMessageBytes = 8 * 1024;
 
 BrowserActuatorInternalsUIMojoImpl::BrowserActuatorInternalsUIMojoImpl(
     mojo::PendingReceiver<
-        browser_actuator_internals::mojom::BrowserActuatorInternalsUI> receiver,
+        browser_actuator_internals::mojom::BrowserActuatorInternalsUI>
+        receiver,
     mojo::PendingRemote<
-        browser_actuator_internals::mojom::BrowserActuatorInternalsPage> page,
-    Profile* profile,
-    content::WebContents* web_contents)
+        browser_actuator_internals::mojom::BrowserActuatorInternalsPage>
+        page,
+    Profile* profile, content::WebContents* web_contents,
+    TaskIngressInternalsController::ClientFactory client_factory)
     : profile_(profile),
       web_contents_(web_contents),
       receiver_(this, std::move(receiver)),
-      page_(std::move(page)) {}
+      page_(std::move(page)),
+      // TODO(crbug.com/592417125): Move `TaskIngressInternalsController` to a
+      // profile-scoped owner with observers; currently each internals tab owns
+      // its own controller, so reloading/closing the tab aborts
+      // `active_client_` and a second tab has its own idle single-active-task
+      // guard.
+      // TODO(crbug.com/592871994): Extend `BrowserActuatorInternalsPage` push
+      // observation to recorded session history as well.
+      task_ingress_controller_(
+          client_factory
+              ? std::make_unique<TaskIngressInternalsController>(
+                    std::move(client_factory),
+                    base::BindRepeating(&BrowserActuatorInternalsUIMojoImpl::
+                                            OnTaskIngressStatusChanged,
+                                        base::Unretained(this)))
+              : std::make_unique<TaskIngressInternalsController>(
+                    profile_,
+                    base::BindRepeating(&BrowserActuatorInternalsUIMojoImpl::
+                                            OnTaskIngressStatusChanged,
+                                        base::Unretained(this)))) {}
 
 BrowserActuatorInternalsUIMojoImpl::~BrowserActuatorInternalsUIMojoImpl() =
     default;
@@ -79,6 +103,33 @@ void BrowserActuatorInternalsUIMojoImpl::HideActorTaskUi() {
   browser_actuator::HideActorTaskUi(web_contents_);
 }
 
+void BrowserActuatorInternalsUIMojoImpl::GetTaskIngressState(
+    GetTaskIngressStateCallback callback) {
+  if (!task_ingress_controller_->IsAvailable()) {
+    std::move(callback).Run(nullptr);
+    return;
+  }
+  std::move(callback).Run(task_ingress_controller_->GetSnapshot());
+}
+
+void BrowserActuatorInternalsUIMojoImpl::StartTaskIngress(
+    browser_actuator_internals::mojom::StartTaskIngressRequestPtr request,
+    StartTaskIngressCallback callback) {
+  base::expected<void, std::string> result =
+      task_ingress_controller_->StartTask(std::move(request));
+  if (result.has_value()) {
+    std::move(callback).Run(std::monostate());
+  } else {
+    std::move(callback).Run(base::unexpected(std::move(result).error()));
+  }
+}
+
+void BrowserActuatorInternalsUIMojoImpl::CancelTaskIngress(
+    CancelTaskIngressCallback callback) {
+  task_ingress_controller_->CancelTask();
+  std::move(callback).Run();
+}
+
 const stream_transport::SessionStreamRecorderFactory*
 BrowserActuatorInternalsUIMojoImpl::GetRecorderFactory() const {
   stream_transport::TransportService* transport_service =
@@ -87,6 +138,13 @@ BrowserActuatorInternalsUIMojoImpl::GetRecorderFactory() const {
           : nullptr;
   return transport_service ? transport_service->GetStreamRecorderFactory()
                            : nullptr;
+}
+
+void BrowserActuatorInternalsUIMojoImpl::OnTaskIngressStatusChanged(
+    browser_actuator_internals::mojom::TaskIngressStatusSnapshotPtr status) {
+  if (page_.is_bound()) {
+    page_->OnTaskIngressStatusChanged(std::move(status));
+  }
 }
 
 }  // namespace browser_actuator

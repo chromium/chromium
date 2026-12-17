@@ -7,7 +7,10 @@ import("//mojo/public/tools/bindings/mojom.gni")
 mojom("mojo_bindings") {
   sources = [ "browser_actuator_internals.mojom" ]
   webui_module_path = "/"
-  public_deps = [ "//mojo/public/mojom/base" ]
+  public_deps = [
+    "//mojo/public/mojom/base",
+    "//url/mojom:url_mojom_gurl",
+  ]
 
   cpp_typemaps = [
     {
@@ -42,6 +45,8 @@ source_set("internals") {
     "browser_actuator_internals_ui.cc",
     "browser_actuator_internals_ui_mojo_impl.cc",
     "browser_actuator_internals_ui_mojo_impl.h",
+    "task_ingress_internals_controller.cc",
+    "task_ingress_internals_controller.h",
   ]
   public = [ "browser_actuator_internals_ui.h" ]
   friend = [ ":unit_tests" ]
@@ -52,13 +57,17 @@ source_set("internals") {
   ]
   deps = [
     "//base",
+    "//chrome/browser/browser_actuator",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/resources/browser_actuator_internals:resources",
     "//chrome/browser/stream_transport",
+    "//components/browser_actuator/public",
     "//components/browser_actuator/public:feature_list",
+    "//components/browser_actuator/public/proto:auto_password_change_proto",
     "//components/stream_transport/internal:session_stream_recorder",
     "//components/stream_transport/public:service",
     "//content/public/common",
+    "//url",
   ]
   if (is_android) {
     sources += [ "actor_task_ui_helper_android.cc" ]
@@ -84,7 +93,10 @@ source_set("unit_tests") {
     "//base/test:test_support",
     "//chrome/browser/stream_transport",
     "//chrome/test:test_support",
+    "//components/browser_actuator/public",
     "//components/browser_actuator/public:feature_list",
+    "//components/browser_actuator/public/proto:auto_password_change_proto",
+    "//components/browser_actuator/test_support",
     "//components/stream_transport/internal:session_stream_recorder",
     "//components/stream_transport/internal/proto",
     "//components/stream_transport/public",
@@ -96,6 +108,7 @@ source_set("unit_tests") {
     "//services/network/public/cpp",
     "//testing/gmock",
     "//testing/gtest",
+    "//url",
   ]
 }
 
