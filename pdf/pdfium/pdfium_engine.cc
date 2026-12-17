@@ -36,6 +36,7 @@
 #include "base/notimplemented.h"
 #include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
+#include "base/rand_util.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
@@ -122,7 +123,6 @@
 
 #if BUILDFLAG(ENABLE_PDF_INK2)
 #include "base/debug/crash_logging.h"
-#include "base/rand_util.h"
 #include "pdf/pdf_ink_metrics_handler.h"
 #include "pdf/pdf_ink_transform.h"
 #include "pdf/pdfium/pdfium_ink_reader.h"
@@ -1093,6 +1093,12 @@ std::vector<PDFiumRange> MergePageRanges(
   return merged;
 }
 
+FPDF_BOOL GenerateEntropy(uint8_t* buffer, size_t length) {
+  // SAFETY: PDFium guarantees `buffer` has `length` writable bytes.
+  base::RandBytes(UNSAFE_BUFFERS(base::span(buffer, length)));
+  return true;
+}
+
 void InitLibraryWithConfig(bool use_skia,
                            const char** user_font_paths,
                            void* isolate,
@@ -1132,6 +1138,7 @@ void InitLibraryWithConfig(bool use_skia,
   config.m_BrotliEnabled =
       base::FeatureList::IsEnabled(features::kPdfBrotliDecode);
 
+  FPDF_SetEntropySource(&GenerateEntropy);
   FPDF_InitLibraryWithConfig(&config);
 }
 
@@ -1181,6 +1188,7 @@ void InitializeSDKForTesting(bool use_skia, const char** user_font_paths) {
 
 void ShutdownSDK() {
   FPDF_DestroyLibrary();
+  FPDF_SetEntropySource(nullptr);
 #if defined(PDF_ENABLE_V8)
   if (IsV8Initialized()) {
     TearDownV8();
