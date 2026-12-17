@@ -129,8 +129,7 @@ class VIZ_SERVICE_EXPORT ExternalUseClient {
   // the texture that modify GL texture parameters.
   virtual std::unique_ptr<ImageContext> CreateImageContext(
       const TransferableResource& resource,
-      bool maybe_concurrent_reads,
-      uint32_t client_id) = 0;
+      bool maybe_concurrent_reads) = 0;
 
   virtual gpu::SyncToken ReleaseImageContexts(
       std::vector<std::unique_ptr<ImageContext>> image_contexts) = 0;

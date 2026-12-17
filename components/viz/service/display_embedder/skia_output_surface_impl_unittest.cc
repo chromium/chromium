@@ -487,8 +487,7 @@ class SkiaOutputSurfaceImplPackedYuvTest
         TransferableResource::ResourceSource::kTest, gpu::SyncToken());
     std::unique_ptr<ExternalUseClient::ImageContext> image_context =
         output_surface_->CreateImageContext(resource,
-                                            /*maybe_concurrent_reads=*/false,
-                                            /*client_id=*/0);
+                                            /*maybe_concurrent_reads=*/false);
 
     output_surface_->BeginPaintCurrentFrame();
     output_surface_->MakePromiseSkImage(image_context.get(),

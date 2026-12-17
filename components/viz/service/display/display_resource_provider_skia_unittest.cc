@@ -74,11 +74,10 @@ class MockExternalUseClient : public ExternalUseClient {
   MOCK_METHOD1(ReleaseImageContexts,
                gpu::SyncToken(
                    std::vector<std::unique_ptr<ImageContext>> image_contexts));
-  MOCK_METHOD3(
+  MOCK_METHOD2(
       CreateImageContext,
       std::unique_ptr<ImageContext>(const TransferableResource& resource,
-                                    bool,
-                                    uint32_t));
+                                    bool));
 };
 
 class DisplayResourceProviderSkiaTest : public testing::Test {
@@ -159,9 +158,9 @@ TEST_F(DisplayResourceProviderSkiaTest, LockForExternalUse) {
 
   ResourceId parent_id = resource_map[list.front().id];
 
-  EXPECT_CALL(client_, CreateImageContext(_, _, _))
+  EXPECT_CALL(client_, CreateImageContext(_, _))
       .WillOnce([&](const TransferableResource& resource,
-                    bool maybe_concurrent_reads, uint32_t client_id) {
+                    bool maybe_concurrent_reads) {
         return std::make_unique<ExternalUseClient::ImageContext>(resource);
       });
 
@@ -224,9 +223,9 @@ TEST_F(DisplayResourceProviderSkiaTest, LockForExternalUseWebView) {
 
   ResourceId parent_id = resource_map[list.front().id];
 
-  EXPECT_CALL(client_, CreateImageContext(_, _, _))
+  EXPECT_CALL(client_, CreateImageContext(_, _))
       .WillOnce([&](const TransferableResource& resource,
-                    bool maybe_concurrent_reads, uint32_t client_id) {
+                    bool maybe_concurrent_reads) {
         return std::make_unique<ExternalUseClient::ImageContext>(resource);
       });
 

@@ -119,8 +119,7 @@ class FakeSkiaOutputSurface : public SkiaOutputSurface {
       const std::vector<std::unique_ptr<ImageContext>> image_contexts) override;
   std::unique_ptr<ImageContext> CreateImageContext(
       const TransferableResource& resource,
-      bool concurrent_reads,
-      uint32_t client_id) override;
+      bool concurrent_reads) override;
 
   gpu::SharedImageInterface* GetSharedImageInterface();
 

@@ -131,8 +131,7 @@ SkColor4f GetFallbackColorForPlane(viz::SharedImageFormat format,
 namespace viz {
 
 ImageContextImpl::ImageContextImpl(const TransferableResource& resource,
-                                   bool maybe_concurrent_reads,
-                                   uint32_t client_id)
+                                   bool maybe_concurrent_reads)
     : ImageContext(resource), maybe_concurrent_reads_(maybe_concurrent_reads) {}
 
 ImageContextImpl::ImageContextImpl(const gpu::Mailbox& mailbox,

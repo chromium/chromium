@@ -142,8 +142,7 @@ gpu::SyncToken FakeSkiaOutputSurface::ReleaseImageContexts(
 
 std::unique_ptr<ExternalUseClient::ImageContext>
 FakeSkiaOutputSurface::CreateImageContext(const TransferableResource& resource,
-                                          bool concurrent_reads,
-                                          uint32_t client_id) {
+                                          bool concurrent_reads) {
   return std::make_unique<ExternalUseClient::ImageContext>(resource);
 }
 

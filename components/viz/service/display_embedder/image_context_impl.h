@@ -42,8 +42,7 @@ namespace viz {
 class ImageContextImpl final : public ExternalUseClient::ImageContext {
  public:
   ImageContextImpl(const TransferableResource& resource,
-                   bool maybe_concurrent_reads,
-                   uint32_t client_id);
+                   bool maybe_concurrent_reads);
 
   // Used only for creating promise image from RenderPass.
   ImageContextImpl(const gpu::Mailbox& mailbox,
