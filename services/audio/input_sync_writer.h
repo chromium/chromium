@@ -22,6 +22,7 @@
 #include "media/base/audio_bus.h"
 #include "media/base/audio_glitch_info.h"
 #include "media/base/audio_parameters.h"
+#include "media/base/audio_processing_metadata.h"
 #include "services/audio/input_controller.h"
 
 namespace audio {
@@ -67,7 +68,8 @@ class InputSyncWriter final : public InputController::SyncWriter {
   void Write(const media::AudioBus* data,
              double volume,
              base::TimeTicks capture_time,
-             const media::AudioGlitchInfo& glitch_info) final;
+             const media::AudioGlitchInfo& glitch_info,
+             const media::AudioProcessingMetadata& metadata) final;
 
   void Close() final;
 
@@ -88,15 +90,18 @@ class InputSyncWriter final : public InputController::SyncWriter {
   bool PushDataToFifo(const media::AudioBus& data,
                       double volume,
                       base::TimeTicks capture_time,
-                      const media::AudioGlitchInfo& glitch_info);
+                      const media::AudioGlitchInfo& glitch_info,
+                      const media::AudioProcessingMetadata& metadata);
 
   // Write data and audio parameters to current segment in shared memory.
   // Returns true if the data was successfully written, returns false if it was
   // dropped.
-  bool WriteDataToCurrentSegment(const media::AudioBus& data,
-                                 double volume,
-                                 base::TimeTicks capture_time,
-                                 const media::AudioGlitchInfo& glitch_info);
+  bool WriteDataToCurrentSegment(
+      const media::AudioBus& data,
+      double volume,
+      base::TimeTicks capture_time,
+      const media::AudioGlitchInfo& glitch_info,
+      const media::AudioProcessingMetadata& metadata);
 
   // Signals over the socket that data has been written to the current segment.
   // Updates counters and returns true if successful. Logs error and returns
@@ -177,6 +182,7 @@ class InputSyncWriter final : public InputController::SyncWriter {
     OverflowData(double volume,
                  base::TimeTicks capture_time,
                  const media::AudioGlitchInfo& glitch_info,
+                 const media::AudioProcessingMetadata& metadata,
                  std::unique_ptr<media::AudioBus> audio_bus);
 
     OverflowData(const OverflowData&) = delete;
@@ -190,6 +196,7 @@ class InputSyncWriter final : public InputController::SyncWriter {
     double volume_;
     base::TimeTicks capture_time_;
     media::AudioGlitchInfo glitch_info_;
+    media::AudioProcessingMetadata metadata_;
     std::unique_ptr<media::AudioBus> audio_bus_;
   };
 

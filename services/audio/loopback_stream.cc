@@ -15,6 +15,7 @@
 #include "base/time/default_tick_clock.h"
 #include "base/trace_event/trace_event.h"
 #include "media/base/audio_bus.h"
+#include "media/base/audio_processing_metadata.h"
 #include "media/base/vector_math.h"
 #include "mojo/public/cpp/system/buffer.h"
 #include "mojo/public/cpp/system/platform_handle.h"
@@ -247,7 +248,8 @@ void LoopbackStream::LoopbackSignalForwarder::GenerateMoreAudio() {
   }
 
   // Insert the result into the AudioDataPipe.
-  writer_->Write(mix_bus_.get(), output_volume, delayed_capture_time, {});
+  writer_->Write(mix_bus_.get(), output_volume, delayed_capture_time, {},
+                 media::AudioProcessingMetadata{});
 
   // Determine when to generate more audio again. This is done by advancing
   // the frame count by one interval's worth, then computing the TimeTicks

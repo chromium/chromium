@@ -175,7 +175,8 @@ class InputController final {
     virtual void Write(const media::AudioBus* data,
                        double volume,
                        base::TimeTicks capture_time,
-                       const media::AudioGlitchInfo& glitch_info) = 0;
+                       const media::AudioGlitchInfo& glitch_info,
+                       const media::AudioProcessingMetadata& metadata) = 0;
 
     // Close this synchronous writer.
     virtual void Close() = 0;

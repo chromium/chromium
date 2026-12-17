@@ -48,6 +48,10 @@ struct MEDIA_EXPORT alignas(kParametersAlignment) AudioInputBufferParameters {
   uint32_t size;
   uint32_t id;
   uint32_t has_unread_data;
+  // Voice isolation effort in [0.0, 1.0]. Values outside this range
+  // (including non-finite values) are treated as absent (`std::nullopt`).
+  // Read and write only through `AudioProcessingMetadata`.
+  double voice_isolation_effort;
 };
 struct MEDIA_EXPORT alignas(kParametersAlignment) AudioOutputBufferParameters {
   int64_t delay_us;            // base::TimeDelta in microseconds.

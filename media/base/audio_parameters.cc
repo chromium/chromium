@@ -5,6 +5,7 @@
 #include "media/base/audio_parameters.h"
 
 #include <sstream>
+#include <type_traits>
 
 #include "base/check_op.h"
 #include "media/base/audio_bus.h"
@@ -57,6 +58,8 @@ static_assert(sizeof(AudioInputBufferParameters) %
                       AudioBus::kChannelAlignment ==
                   0,
               "AudioInputBufferParameters not aligned");
+static_assert(std::is_trivially_copyable_v<AudioInputBufferParameters>,
+              "AudioInputBufferParameters must be trivially copyable");
 static_assert(sizeof(AudioOutputBufferParameters) %
                       AudioBus::kChannelAlignment ==
                   0,

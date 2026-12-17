@@ -1023,7 +1023,8 @@ void InputController::OnData(const media::AudioBus* source,
 #endif
   {
     stats_reporter_->ReportDelayAndGlitches(capture_time, glitch_info);
-    sync_writer_->Write(source, volume, capture_time, glitch_info);
+    sync_writer_->Write(source, volume, capture_time, glitch_info,
+                        media::AudioProcessingMetadata{});
   }
 
   float average_power_dbfs;
@@ -1044,17 +1045,15 @@ void InputController::DeliverProcessedAudio(
     const media::AudioBus& audio_bus,
     base::TimeTicks audio_capture_time,
     const media::AudioGlitchInfo& glitch_info,
-    const media::AudioProcessingMetadata& /*metadata*/) {
+    const media::AudioProcessingMetadata& metadata) {
   TRACE_EVENT("audio", "InputController::DeliverProcessedAudio", "this",
               static_cast<void*>(this), "frames", audio_bus.frames(),
               "channels", audio_bus.channels());
   stats_reporter_->ReportDelayAndGlitches(audio_capture_time, glitch_info);
   // When processing is performed in the audio service, the consumer is not
   // expected to use the input volume and keypress information.
-  // TODO(crbug.com/512016773): Forward `metadata` once SyncWriter::Write()
-  // accepts it.
   sync_writer_->Write(&audio_bus, /*volume=*/1.0, audio_capture_time,
-                      glitch_info);
+                      glitch_info, metadata);
 }
 #endif
 

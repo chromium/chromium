@@ -18,6 +18,7 @@
 #include "base/time/time.h"
 #include "base/unguessable_token.h"
 #include "media/base/audio_parameters.h"
+#include "media/base/audio_processing_metadata.h"
 #include "media/base/audio_timestamp_helper.h"
 #include "media/base/channel_layout.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
@@ -110,7 +111,8 @@ class FakeSyncWriter : public FakeConsumer, public InputController::SyncWriter {
   void Write(const media::AudioBus* data,
              double volume,
              base::TimeTicks capture_time,
-             const media::AudioGlitchInfo& audio_glitch_info) final {
+             const media::AudioGlitchInfo& audio_glitch_info,
+             const media::AudioProcessingMetadata& metadata) final {
     FakeConsumer::Consume(*data);
 
     // Capture times should be monotonically increasing.

@@ -4,8 +4,11 @@
 
 #include "media/audio/audio_input_device.h"
 
+#include <stdint.h>
+
 #include <utility>
 
+#include "base/containers/span.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/unsafe_shared_memory_region.h"
@@ -17,6 +20,7 @@
 #include "base/test/gmock_callback_support.h"
 #include "base/test/task_environment.h"
 #include "media/base/audio_glitch_info.h"
+#include "media/base/audio_processing_metadata.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -31,6 +35,7 @@ namespace media {
 namespace {
 
 constexpr size_t kMemorySegmentCount = 10u;
+constexpr double kVoiceIsolationEffort = 0.72;
 
 class MockAudioInputIPC : public AudioInputIPC {
  public:
@@ -66,22 +71,33 @@ class MockCaptureCallback : public AudioCapturerSource::CaptureCallback {
   MOCK_METHOD1(OnCaptureMuted, void(bool is_muted));
 };
 
-// Verifies that the capture time and glitch info passed to Capture() are
-// correct.
+// Verifies that the capture time, glitch info, and processing metadata passed
+// to CaptureWithMetadata() are correct.
 class AssertingCaptureCallback : public AudioCapturerSource::CaptureCallback {
  public:
   AssertingCaptureCallback() = default;
   ~AssertingCaptureCallback() override = default;
 
-  MOCK_METHOD2(VerifyCapture,
-               void(base::TimeTicks audio_capture_time,
-                    const AudioGlitchInfo& glitch_info));
+  MOCK_METHOD(void,
+              VerifyCapture,
+              (base::TimeTicks audio_capture_time,
+               const AudioGlitchInfo& glitch_info,
+               const AudioProcessingMetadata& metadata));
 
   void Capture(const AudioBus* audio_source,
                base::TimeTicks audio_capture_time,
                const AudioGlitchInfo& glitch_info,
                double volume) override {
-    VerifyCapture(audio_capture_time, glitch_info);
+    ADD_FAILURE() << "Expected CaptureWithMetadata() to be called";
+    capture_called_event_.Signal();
+  }
+
+  void CaptureWithMetadata(const AudioBus* audio_source,
+                           base::TimeTicks audio_capture_time,
+                           const AudioGlitchInfo& glitch_info,
+                           const AudioProcessingMetadata& metadata,
+                           double volume) override {
+    VerifyCapture(audio_capture_time, glitch_info, metadata);
     capture_called_event_.Signal();
   }
 
@@ -145,6 +161,7 @@ class AudioInputDeviceTest
         (capture_time_ - base::TimeTicks()).InMicroseconds();
     buffer_->params.glitch_duration_us = glitch_info_.duration.InMicroseconds();
     buffer_->params.glitch_count = glitch_info_.count;
+    processing_metadata_.WriteToAudioInputBufferParameters(buffer_->params);
   }
 
   base::UnsafeSharedMemoryRegion shared_memory_;
@@ -157,6 +174,8 @@ class AudioInputDeviceTest
       base::TimeTicks() + base::Microseconds(123);
   const AudioGlitchInfo glitch_info_{.duration = base::Microseconds(20000),
                                      .count = 2};
+  const AudioProcessingMetadata processing_metadata_{.voice_isolation_effort =
+                                                         kVoiceIsolationEffort};
   raw_ptr<AudioInputBuffer> buffer_;
 };
 
@@ -216,7 +235,8 @@ TEST_P(AudioInputDeviceTest, CaptureCallback) {
   browser_socket_.Send(base::byte_span_from_ref(buffer_index));
 
   EXPECT_CALL(*capture_callback_, OnCaptureError(_, _)).Times(0);
-  EXPECT_CALL(*capture_callback_, VerifyCapture(capture_time_, glitch_info_));
+  EXPECT_CALL(*capture_callback_,
+              VerifyCapture(capture_time_, glitch_info_, processing_metadata_));
 
   device_->Start();
   ste.RunUntilIdle();
@@ -261,6 +281,28 @@ TEST_P(AudioInputDeviceTest, CaptureCallbackSocketError) {
 
   browser_socket_.Close();
   ste.RunUntilQuit();
+
+  device_->Stop();
+}
+
+TEST_P(AudioInputDeviceTest,
+       CaptureCallbackIgnoresOutOfRangeVoiceIsolationEffort) {
+  constexpr double kOutOfRangeEffort = 1.5;
+  constexpr uint32_t kBufferIndex = 0u;
+  base::test::TaskEnvironment ste;
+
+  CreateInputDevice();
+  buffer_->params.voice_isolation_effort = kOutOfRangeEffort;
+  browser_socket_.Send(base::byte_span_from_ref(kBufferIndex));
+
+  EXPECT_CALL(*capture_callback_, OnCaptureError(_, _)).Times(0);
+  EXPECT_CALL(*capture_callback_, VerifyCapture(capture_time_, glitch_info_,
+                                                AudioProcessingMetadata{}));
+
+  device_->Start();
+
+  // The capture occurs on another thread, wait for it.
+  capture_callback_->WaitForCapture();
 
   device_->Stop();
 }

@@ -27,6 +27,7 @@
 #include "media/audio/audio_manager_base.h"
 #include "media/audio/audio_trace_utils.h"
 #include "media/base/audio_bus.h"
+#include "media/base/audio_processing_metadata.h"
 #include "media/base/media_switches.h"
 
 namespace media {
@@ -510,13 +511,15 @@ void AudioInputDevice::AudioThreadCallback::Process(uint32_t pending_data) {
   base::TimeDelta delay = now_time - capture_time;
   stats_reporter_.ReportCallback(delay, glitch_info);
 
-  capture_callback_->Capture(audio_bus, capture_time, glitch_info,
-                             buffer->params.volume);
+  capture_callback_->CaptureWithMetadata(
+      audio_bus, capture_time, glitch_info,
+      AudioProcessingMetadata::FromAudioInputBufferParameters(buffer->params),
+      buffer->params.volume);
 
   // Use memory_order_release to create a memory barrier that ensures that
-  // callback_capture_->Capture() doesn't get moved to after has_unread_data
+  // `capture_callback_` delivery doesn't get moved to after has_unread_data
   // has been changed, which would risk that the other side overwrites the
-  // memory while being used in Capture().
+  // memory while being used by the callback.
   std::atomic_ref<uint32_t> has_unread_data(buffer->params.has_unread_data);
   has_unread_data.store(0, std::memory_order_release);
 

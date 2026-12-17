@@ -4,6 +4,8 @@
 
 #include "services/audio/input_controller.h"
 
+#include <stdint.h>
+
 #include <algorithm>
 #include <memory>
 #include <string>
@@ -31,6 +33,7 @@
 #include "media/base/audio_bus.h"
 #include "media/base/audio_glitch_info.h"
 #include "media/base/audio_processing.h"
+#include "media/base/audio_processing_metadata.h"
 #include "media/base/media_switches.h"
 #if BUILDFLAG(CHROME_WIDE_ECHO_CANCELLATION)
 #include "media/webrtc/voice_isolation/voice_isolation.h"
@@ -127,11 +130,14 @@ class MockSyncWriter : public InputController::SyncWriter {
  public:
   MockSyncWriter() = default;
 
-  MOCK_METHOD4(Write,
-               void(const media::AudioBus* data,
-                    double volume,
-                    base::TimeTicks capture_time,
-                    const media::AudioGlitchInfo& audio_glitch_info));
+  MOCK_METHOD(void,
+              Write,
+              (const media::AudioBus* data,
+               double volume,
+               base::TimeTicks capture_time,
+               const media::AudioGlitchInfo& audio_glitch_info,
+               const media::AudioProcessingMetadata& metadata),
+              (override));
   MOCK_METHOD0(Close, void());
 };
 
@@ -330,9 +336,9 @@ TEST_F(SystemTimeInputControllerTest, CreateRecordAndClose) {
   {
     // Wait for Write() to be called at least `kMinWriteCount` times.
     testing::InSequence s;
-    EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, _))
+    EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, _, _))
         .Times(Exactly(kMinWriteCount - 1));
-    EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, _))
+    EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, _, _))
         .Times(AtLeast(1))
         .WillOnce([&]() { loop.Quit(); })
         .WillRepeatedly(Return());
@@ -375,7 +381,7 @@ TEST_F(InputControllerTestWithMockAudioManager, LoopbackMixinIsEngaged) {
   // Loopbackmixin::OnData() is called.
   EXPECT_CALL(mixin_verifier_, PullLoopbackData(_, _, _));
   // Loopback passed data back to InputController.
-  EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, _));
+  EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, _, _));
   callback->OnData(audio_bus.get(), base::TimeTicks(), 1, {});
 
   EXPECT_CALL(sync_writer_, Close());
@@ -403,10 +409,40 @@ TEST_F(InputControllerTestWithMockAudioManager, PropagatesGlitchInfo) {
   for (int i = 0; i < 5; i++) {
     media::AudioGlitchInfo audio_glitch_info{
         .duration = base::Milliseconds(123 + i), .count = 5};
-    EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, audio_glitch_info));
+    EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, audio_glitch_info, _));
     callback->OnData(audio_bus.get(), base::TimeTicks(), 1, audio_glitch_info);
     testing::Mock::VerifyAndClearExpectations(&sync_writer_);
   }
+
+  EXPECT_CALL(sync_writer_, Close());
+  controller_->Close();
+}
+
+TEST_F(InputControllerTestWithMockAudioManager,
+       UnprocessedAudioForwardsEmptyMetadata) {
+  constexpr double kVolume = 1.0;
+  MockAudioInputStream mock_stream;
+  static_cast<media::MockAudioManager*>(audio_manager_.get())
+      ->SetMakeInputStreamCB(base::BindRepeating(
+          [](media::AudioInputStream* stream,
+             const media::AudioParameters& params,
+             const std::string& device_id) { return stream; },
+          &mock_stream));
+  auto audio_bus = media::AudioBus::Create(params_);
+  audio_bus->Zero();
+
+  CreateAudioController();
+  ASSERT_TRUE(controller_);
+  controller_->Record();
+
+  ASSERT_TRUE(mock_stream.captured_callback_.has_value());
+  media::AudioInputStream::AudioInputCallback* callback =
+      *mock_stream.captured_callback_;
+
+  EXPECT_CALL(sync_writer_, Write(audio_bus.get(), kVolume, _, _,
+                                  media::AudioProcessingMetadata{}));
+  callback->OnData(audio_bus.get(), base::TimeTicks::Now(), kVolume, {});
+  testing::Mock::VerifyAndClearExpectations(&sync_writer_);
 
   EXPECT_CALL(sync_writer_, Close());
   controller_->Close();
@@ -432,7 +468,7 @@ TEST_F(InputControllerTestWithMockAudioManager, LogsStatsInDestructor) {
 
   const media::AudioGlitchInfo audio_glitch_info{
       .duration = base::Milliseconds(123), .count = 5};
-  EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, audio_glitch_info));
+  EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, audio_glitch_info, _));
   callback->OnData(audio_bus.get(), base::TimeTicks::Now(), 1,
                    audio_glitch_info);
   testing::Mock::VerifyAndClearExpectations(&sync_writer_);
@@ -590,6 +626,14 @@ class InputControllerTestHelper {
   // error codes and states (e.g. after Close()) that have no public trigger.
   void DoReportError(InputController::ErrorCode error_code) {
     controller_->DoReportError(error_code);
+  }
+
+  void DeliverProcessedAudio(const media::AudioBus& audio_bus,
+                             base::TimeTicks capture_time,
+                             const media::AudioGlitchInfo& glitch_info,
+                             const media::AudioProcessingMetadata& metadata) {
+    controller_->DeliverProcessedAudio(audio_bus, capture_time, glitch_info,
+                                       metadata);
   }
 
  private:
@@ -956,9 +1000,9 @@ TEST_F(SystemTimeInputControllerTestWithReferenceSignalProvider,
   {
     // Wait for Write() to be called at least `kMinWriteCount` times.
     testing::InSequence s;
-    EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, _))
+    EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, _, _))
         .Times(Exactly(kMinWriteCount - 1));
-    EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, _))
+    EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, _, _))
         .Times(AtLeast(1))
         .WillOnce([&]() { loop.Quit(); })
         .WillRepeatedly(Return());
@@ -1086,9 +1130,9 @@ TEST_P(ParameterizedInputControllerUmaDelayTest, CreateRecordAndClose) {
   {
     // Wait for Write() to be called at least `kMinWriteCount` times.
     testing::InSequence s;
-    EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, _))
+    EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, _, _))
         .Times(Exactly(kMinWriteCount - 1));
-    EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, _))
+    EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, _, _))
         .Times(AtLeast(1))
         .WillOnce([&]() { loop.Quit(); })
         .WillRepeatedly(Return());
@@ -1228,7 +1272,7 @@ TEST_F(SystemTimeInputControllerTestWithReferenceSignalProvider,
   base::RunLoop loop;
   {
     testing::InSequence s;
-    EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, _))
+    EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, _, _))
         .Times(AtLeast(1))
         .WillOnce([&]() { loop.Quit(); })
         .WillRepeatedly(Return());
@@ -1256,7 +1300,7 @@ TEST_F(SystemTimeInputControllerTestWithReferenceSignalProvider,
   base::RunLoop loop;
   {
     testing::InSequence s;
-    EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, _))
+    EXPECT_CALL(sync_writer_, Write(NotNull(), _, _, _, _))
         .Times(AtLeast(1))
         .WillOnce([&]() { loop.Quit(); })
         .WillRepeatedly(Return());
@@ -1266,6 +1310,46 @@ TEST_F(SystemTimeInputControllerTestWithReferenceSignalProvider,
   controller_->Record();
   loop.Run();
 
+  controller_->Close();
+}
+
+TEST_F(InputControllerTestWithReferenceSignalProvider,
+       ProcessedAudioForwardsMetadata) {
+  constexpr double kProcessedVolume = 1.0;
+  constexpr double kVoiceIsolationEffort = 0.65;
+  constexpr base::TimeDelta kGlitchDuration = base::Milliseconds(10);
+  constexpr uint32_t kGlitchCount = 1u;
+
+  SetupProcessingConfig(AudioProcessingType::kWithPlayoutReference);
+  EXPECT_CALL(event_handler_, OnCreated(_));
+  CreateAudioController();
+  ASSERT_TRUE(controller_);
+
+  std::unique_ptr<media::AudioBus> audio_bus = media::AudioBus::Create(params_);
+  audio_bus->Zero();
+  const base::TimeTicks capture_time = base::TimeTicks::Now();
+  const media::AudioGlitchInfo glitch_info{.duration = kGlitchDuration,
+                                           .count = kGlitchCount};
+
+  {
+    testing::InSequence s;
+    EXPECT_CALL(
+        sync_writer_,
+        Write(audio_bus.get(), kProcessedVolume, capture_time, glitch_info,
+              media::AudioProcessingMetadata{.voice_isolation_effort =
+                                                 kVoiceIsolationEffort}));
+    EXPECT_CALL(sync_writer_,
+                Write(audio_bus.get(), kProcessedVolume, capture_time,
+                      glitch_info, media::AudioProcessingMetadata{}));
+    EXPECT_CALL(sync_writer_, Close());
+  }
+
+  helper_->DeliverProcessedAudio(
+      *audio_bus, capture_time, glitch_info,
+      media::AudioProcessingMetadata{.voice_isolation_effort =
+                                         kVoiceIsolationEffort});
+  helper_->DeliverProcessedAudio(*audio_bus, capture_time, glitch_info,
+                                 media::AudioProcessingMetadata{});
   controller_->Close();
 }
 

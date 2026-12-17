@@ -11,8 +11,19 @@
 
 namespace media {
 
+struct AudioInputBufferParameters;
+
 // Per-buffer metadata produced by audio processing.
 struct MEDIA_EXPORT AudioProcessingMetadata {
+  // Reads metadata from `params` in capture shared memory, treating
+  // out-of-range or non-finite values as absent.
+  static AudioProcessingMetadata FromAudioInputBufferParameters(
+      const AudioInputBufferParameters& params);
+
+  // Writes this metadata into `params` in capture shared memory.
+  void WriteToAudioInputBufferParameters(
+      AudioInputBufferParameters& params) const;
+
   // Normalized voice isolation effort in [0.0, 1.0], or std::nullopt when
   // voice isolation is inactive or no estimate is available.
   std::optional<double> voice_isolation_effort;

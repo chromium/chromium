@@ -25,6 +25,8 @@
 #include "media/audio/audio_trace_utils.h"
 #include "media/base/audio_bus.h"
 #include "media/base/audio_glitch_info.h"
+#include "media/base/audio_parameters.h"
+#include "media/base/audio_processing_metadata.h"
 #include "media/base/media_switches.h"
 #include "services/audio/input_glitch_counter.h"
 
@@ -46,10 +48,12 @@ InputSyncWriter::OverflowData::OverflowData(
     double volume,
     base::TimeTicks capture_time,
     const media::AudioGlitchInfo& glitch_info,
+    const media::AudioProcessingMetadata& metadata,
     std::unique_ptr<media::AudioBus> audio_bus)
     : volume_(volume),
       capture_time_(capture_time),
       glitch_info_(glitch_info),
+      metadata_(metadata),
       audio_bus_(std::move(audio_bus)) {}
 InputSyncWriter::OverflowData::~OverflowData() = default;
 InputSyncWriter::OverflowData::OverflowData(InputSyncWriter::OverflowData&&) =
@@ -167,7 +171,8 @@ base::UnsafeSharedMemoryRegion InputSyncWriter::TakeSharedMemoryRegion() {
 void InputSyncWriter::Write(const media::AudioBus* data,
                             double volume,
                             base::TimeTicks capture_time,
-                            const media::AudioGlitchInfo& glitch_info) {
+                            const media::AudioGlitchInfo& glitch_info,
+                            const media::AudioProcessingMetadata& metadata) {
   TRACE_EVENT("audio", "InputSyncWriter::Write", "this",
               static_cast<void*>(this), "capture_time (ms)",
               (capture_time - base::TimeTicks()).InMillisecondsF(),
@@ -196,7 +201,7 @@ void InputSyncWriter::Write(const media::AudioBus* data,
       // Write parameters to shared memory, and report whether it was dropped.
       const bool successful_write = WriteDataToCurrentSegment(
           *data_it->audio_bus_, data_it->volume_, data_it->capture_time_,
-          data_it->glitch_info_);
+          data_it->glitch_info_, data_it->metadata_);
       glitch_counter_->ReportDroppedData(!successful_write);
       if (!successful_write) {
         // The glitch info was not written successfully, we need to keep it to
@@ -220,7 +225,7 @@ void InputSyncWriter::Write(const media::AudioBus* data,
   if (number_of_filled_segments_ < audio_buses_.size()) {
     DCHECK(overflow_data_.empty());
     const bool successful_write = WriteDataToCurrentSegment(
-        *data, volume, capture_time, pending_glitch_info_);
+        *data, volume, capture_time, pending_glitch_info_, metadata);
     glitch_counter_->ReportDroppedData(!successful_write);
     if (successful_write) {
       pending_glitch_info_ = {};
@@ -228,7 +233,8 @@ void InputSyncWriter::Write(const media::AudioBus* data,
       pending_glitch_info_ += dropped_buffer_glitch_;
     }
   } else {
-    if (PushDataToFifo(*data, volume, capture_time, pending_glitch_info_)) {
+    if (PushDataToFifo(*data, volume, capture_time, pending_glitch_info_,
+                       metadata)) {
       pending_glitch_info_ = {};
     } else {
       glitch_counter_->ReportDroppedData(true);
@@ -300,7 +306,8 @@ bool InputSyncWriter::PushDataToFifo(
     const media::AudioBus& data,
     double volume,
     base::TimeTicks capture_time,
-    const media::AudioGlitchInfo& glitch_info) {
+    const media::AudioGlitchInfo& glitch_info,
+    const media::AudioProcessingMetadata& metadata) {
   TRACE_EVENT("audio", "InputSyncWriter::PushDataToFifo", "capture time (ms)",
               (capture_time - base::TimeTicks()).InMillisecondsF(),
               "capture_delay (ms)",
@@ -332,7 +339,7 @@ bool InputSyncWriter::PushDataToFifo(
   std::unique_ptr<media::AudioBus> audio_bus =
       media::AudioBus::Create(data.channels(), data.frames());
   data.CopyTo(audio_bus.get());
-  overflow_data_.emplace_back(volume, capture_time, glitch_info,
+  overflow_data_.emplace_back(volume, capture_time, glitch_info, metadata,
                               std::move(audio_bus));
   DCHECK_LE(overflow_data_.size(), static_cast<size_t>(kMaxOverflowBusesSize));
   return true;
@@ -342,7 +349,8 @@ bool InputSyncWriter::WriteDataToCurrentSegment(
     const media::AudioBus& data,
     double volume,
     base::TimeTicks capture_time,
-    const media::AudioGlitchInfo& glitch_info) {
+    const media::AudioGlitchInfo& glitch_info,
+    const media::AudioProcessingMetadata& metadata) {
   CHECK(number_of_filled_segments_ < audio_buses_.size());
 
   TRACE_EVENT("audio", "WriteDataToCurrentSegment",
@@ -363,6 +371,7 @@ bool InputSyncWriter::WriteDataToCurrentSegment(
   buffer->params.id = next_buffer_id_;
   buffer->params.glitch_duration_us = glitch_info.duration.InMicroseconds();
   buffer->params.glitch_count = glitch_info.count;
+  metadata.WriteToAudioInputBufferParameters(buffer->params);
 
   // We will not write more data to this buffer until the consumer side has set
   // this flag back to 0.
