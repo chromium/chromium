@@ -24,6 +24,7 @@ import android.provider.Browser;
 import androidx.annotation.RequiresApi;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.test.core.app.ApplicationProvider;
+import androidx.test.filters.LargeTest;
 import androidx.test.filters.MediumTest;
 import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -58,6 +59,7 @@ import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.DisabledTest;
+import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.MinAndroidSdkLevel;
@@ -81,6 +83,8 @@ import org.chromium.chrome.browser.night_mode.NightModeStateProvider;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabObserver;
@@ -454,6 +458,51 @@ public class ChromeTabbedActivityTest {
                     TabModel tabModel = mActivity.getCurrentTabModel();
                     Criteria.checkThat(tabModel.getCount(), Matchers.is(2));
                 });
+    }
+
+    @Test
+    @LargeTest
+    @Feature("Multi-Profile")
+    @MinAndroidSdkLevel(
+            value = VERSION_CODES.S,
+            reason = "Multi-instance singleInstancePerTask requires API 31+")
+    @Restriction(DeviceRestriction.RESTRICTION_TYPE_NON_AUTO)
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    @RequiresRestart("Recreates a secondary-profile ChromeTabbedActivity")
+    @DisabledTest(message = "crbug.com/565217500: Recreated window loses secondary profile.")
+    public void testExternalViewIntent_PreservesSecondaryProfileOnRecreate() {
+        Profile firstProfile = mPage.getOriginalProfile();
+        RegularNewTabPageStation secondWindow = mPage.openNewWindowInNewProfileFast("Secondary");
+        ChromeTabbedActivity secondActivity = secondWindow.getActivity();
+        Profile secondProfile = secondWindow.getOriginalProfile();
+        CriteriaHelper.pollUiThread(
+                () ->
+                        secondActivity.getWindow().getDecorView().hasWindowFocus()
+                                && !mActivity.getWindow().getDecorView().hasWindowFocus());
+
+        String url = mActivityTestRule.getTestServer().getURL(FILE_PATH);
+        Intent viewIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+        viewIntent.setClass(mActivity, ChromeLauncherActivity.class);
+        viewIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        secondWindow.startActivityTo(viewIntent).reach(WebPageStation.at(url).inNewTab());
+
+        // Bring Window 1 to front so Window 2 does not re-activate its profile via
+        // onTopResumedActivityChangedWithNative() before recreation.
+        mPage.bringWindowToFront();
+        ThreadUtils.runOnUiThreadBlocking(() -> ProfileManager.onProfileActivated(firstProfile));
+
+        // Wait for Stage.CREATED rather than Stage.RESUMED since Window 2 may be STOPPED behind
+        // Window 1 (e.g. on API 31 or maximized desktop); the ProfileProvider supplier is
+        // initialized during onCreate().
+        ChromeTabbedActivity recreatedSecond =
+                ApplicationTestUtils.waitForActivityWithClass(
+                        ChromeTabbedActivity.class, Stage.CREATED, secondActivity::recreate);
+        CriteriaHelper.pollUiThread(
+                () -> recreatedSecond.getProfileProviderSupplier().get() != null);
+        Assert.assertEquals(
+                "Recreated secondary-profile window should keep its profile.",
+                secondProfile,
+                ThreadUtils.runOnUiThreadBlocking(recreatedSecond::getOriginalProfile));
     }
 
     @Test
