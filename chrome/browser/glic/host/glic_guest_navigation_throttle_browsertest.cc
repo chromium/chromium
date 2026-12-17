@@ -28,7 +28,6 @@
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
 #include "chrome/browser/glic/test_support/glic_test_tab_added_waiter.h"
 #include "chrome/common/chrome_features.h"
-#include "chrome/common/chrome_switches.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
@@ -86,11 +85,6 @@ std::unique_ptr<net::test_server::HttpResponse> MakeHtmlResponse(
 
 class GlicGuestNavigationThrottleBrowserTest : public GlicBrowserTest {
  public:
-  void SetUpCommandLine(base::CommandLine* command_line) override {
-    GlicBrowserTest::SetUpCommandLine(command_line);
-    command_line->AppendSwitch(::switches::kGlicSkipReloadAfterNavigation);
-  }
-
   void SetUpOnMainThread() override {
     GlicBrowserTest::SetUpOnMainThread();
     host_resolver()->AddRule("b.com", "127.0.0.1");
@@ -202,7 +196,6 @@ class GlicGeicRequestHandlerBrowserTestBase : public GlicBrowserTest {
 
   void SetUpCommandLine(base::CommandLine* command_line) override {
     GlicBrowserTest::SetUpCommandLine(command_line);
-    command_line->AppendSwitch(::switches::kGlicSkipReloadAfterNavigation);
     const int port = embedded_https_test_server().port();
     std::vector<std::string> rules;
     rules.reserve(mapped_hostnames_.size());

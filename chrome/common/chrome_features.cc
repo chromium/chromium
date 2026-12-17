@@ -523,11 +523,6 @@ BASE_FEATURE(kGlicLocaleFiltering, base::FEATURE_ENABLED_BY_DEFAULT);
 // See chrome/browser/glic/public/glic_enabling.h for more details.
 BASE_FEATURE(kGlicMinorCountryFiltering, base::FEATURE_ENABLED_BY_DEFAULT);
 
-// Controls the bugfix where the unified FRE synchronizes cookies to the wrong
-// storage partition.
-BASE_FEATURE(kGlicUseMainPartitionForUnifiedFre,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 BASE_FEATURE(kGlicMessageFirstFre, base::FEATURE_DISABLED_BY_DEFAULT);
 
 // Controls whether the Glic feature is enabled.
@@ -903,8 +898,6 @@ BASE_FEATURE(kGlicDefaultTabContextSetting, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kGlicDefaultContextPinOnBind, base::FEATURE_ENABLED_BY_DEFAULT);
 
-BASE_FEATURE(kGlicUnloadOnClose, base::FEATURE_DISABLED_BY_DEFAULT);
-
 // When enabled, don't try to update the views background color based on the
 // glic client background color.
 BASE_FEATURE(kGlicExplicitBackgroundColor, base::FEATURE_ENABLED_BY_DEFAULT);
@@ -938,9 +931,6 @@ bool IsGlicRegionSelectionLineAllowed() {
   return base::FeatureList::IsEnabled(kGlicRegionSelectionLine) ||
          base::FeatureList::IsEnabled(kGlicRegionSelectionLineForTouch);
 }
-
-BASE_FEATURE(kGlicWebClientUnresponsiveMetrics,
-             base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kGlicParameterizedShader, base::FEATURE_ENABLED_BY_DEFAULT);
 extern const base::FeatureParam<std::string> kGlicParameterizedShaderColors{

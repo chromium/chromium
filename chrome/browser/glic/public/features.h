@@ -133,22 +133,9 @@ inline constexpr char
 
 BASE_DECLARE_FEATURE(kGlicGetTabFaviconById);
 
-BASE_DECLARE_FEATURE(kGlicSkipCookieSyncOnOpen);
-BASE_DECLARE_FEATURE(kGlicCookieSyncOnTokenChange);
-extern const base::FeatureParam<base::TimeDelta>
-    kGlicCookieSyncOnTokenChangeDelay;
-extern const base::FeatureParam<bool>
-    kGlicCookieSyncOnTokenChangeOnlyWhenFreCompleted;
-BASE_DECLARE_FEATURE(kGlicCookieSyncOnError);
-extern const base::FeatureParam<base::TimeDelta>
-    kGlicCookieSyncOnErrorMinInterval;
-BASE_DECLARE_FEATURE(kGlicCookieSyncOnOpenEvenIfNoSyncNeeded);
-BASE_DECLARE_FEATURE(kGlicCookieSyncEarlyNoStartup);
 BASE_DECLARE_FEATURE(kGlicReuseCookies);
 
 BASE_DECLARE_FEATURE(kGlicWebClientLoadTimes);
-extern const base::FeatureParam<int> kGlicPreLoadingTimeMs;
-extern const base::FeatureParam<int> kGlicMinLoadingTimeMs;
 extern const base::FeatureParam<int> kGlicMaxLoadingTimeMs;
 
 BASE_DECLARE_FEATURE(kGlicContextualCuesHandleEdu);

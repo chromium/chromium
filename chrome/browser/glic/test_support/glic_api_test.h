@@ -213,9 +213,6 @@ class GlicApiBrowserTestMixin : public T {
             {features::kGlicForceNonSkSLBorder, {}},
             {features::kGlicWebClientLoadTimes,
              {
-                 // Shorten transition times.
-                 {features::kGlicPreLoadingTimeMs.name, "20"},
-                 {features::kGlicMinLoadingTimeMs.name, "40"},
     // Lengthen max loading time.
 #if defined(ADDRESS_SANITIZER) || defined(THREAD_SANITIZER) || \
     defined(MEMORY_SANITIZER)

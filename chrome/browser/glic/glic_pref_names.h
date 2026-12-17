@@ -235,10 +235,6 @@ inline constexpr char kGlicActuationOnWebBlockedForURLs[] =
 // `features::kGeicGuestURL`).
 inline constexpr char kGlicGeminiEnterpriseUrl[] = "glic.gemini_enterprise_url";
 
-// Boolean pref that tracks if the Glic partition needs a cookie sync.
-inline constexpr char kGlicPartitionNeedsCookieSync[] =
-    "glic.partition_needs_cookie_sync";
-
 // Deprecated pref that tracked if the Glic local storage keys were copied from
 // the Glic partition to the main partition. Replaced by
 // `kGlicLocalStorageCopiedToPrefs`.

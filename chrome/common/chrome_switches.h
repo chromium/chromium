@@ -1104,7 +1104,7 @@ inline constexpr char kGlicShortcutsLearnMoreURL[] =
 // Use --glic-open-on-startup=attached or --glic-open-on-startup=detached.
 inline constexpr char kGlicOpenOnStartup[] = "glic-open-on-startup";
 
-// List of allowed origins in the glic webview, as a space-separated list.
+// List of allowed origins for the glic guest, as a space-separated list.
 inline constexpr char kGlicAllowedOrigins[] = "glic-webui-allowed-origins";
 
 // Automation is intended to be passed in addition to glic-dev. It further
@@ -1114,14 +1114,10 @@ inline constexpr char kGlicAutomation[] = "glic-automation";
 // Dev mode for glic only exposed via command line flag.
 inline constexpr char kGlicDev[] = "glic-dev";
 
-// If this flag is set, then the page navigating will not trigger a reload.
-inline constexpr char kGlicSkipReloadAfterNavigation[] =
-    "glic-skip-reload-after-navigation";
-
 // Whether additional logging is enabled in the glic api host.
 inline constexpr char kGlicHostLogging[] = "glic-host-logging";
 
-// List of URL patterns in the glic webview to redirect to an admin blocked
+// List of URL patterns in the glic guest to redirect to an admin blocked
 // panel, as a space-separated list.
 inline constexpr char kGlicAdminRedirectPatterns[] =
     "glic-admin-redirect-patterns";

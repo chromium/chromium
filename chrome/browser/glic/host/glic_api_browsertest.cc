@@ -629,9 +629,6 @@ class GlicApiTestWebAuthnInWarmedGuest
     // 2. ignore-certificate-errors: Accepts the embedded HTTPS test server's
     //    certificate for localhost.
     command_line->AppendSwitch("ignore-certificate-errors");
-    // 3. kGlicSkipReloadAfterNavigation: Prevents the host WebUI from reloading
-    //    the guest back to 127.0.0.1 after it navigates away from glicGuestURL.
-    command_line->AppendSwitch(::switches::kGlicSkipReloadAfterNavigation);
   }
 };
 

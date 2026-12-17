@@ -139,7 +139,6 @@ class GlicCicProxyBrowserTestBase : public GlicBrowserTest {
     command_line->AppendSwitchASCII(
         ::switches::kGlicGuestURL,
         GetGlicHttpsTestServer()->GetURL(kGuestHostname, "/glic").spec());
-    command_line->AppendSwitch(::switches::kGlicSkipReloadAfterNavigation);
   }
 
   void SetUpOnMainThread() override {

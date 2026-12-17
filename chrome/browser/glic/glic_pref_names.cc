@@ -150,7 +150,6 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
 
   registry->RegisterBooleanPref(prefs::kGlicUserEnabledActuationOnWeb, false);
 
-  registry->RegisterBooleanPref(prefs::kGlicPartitionNeedsCookieSync, true);
   // TODO(b/573595701): Deprecate and remove
   // kGlicLocalStorageCopiedToMainPartition.
   registry->RegisterBooleanPref(prefs::kGlicLocalStorageCopiedToMainPartition,

@@ -10,7 +10,6 @@
 #include "build/build_config.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
-#include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_enums.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_features.h"
@@ -39,18 +38,8 @@ class GlicApiTestWithContextualCueing : public GlicApiBrowserTest {
  public:
   GlicApiTestWithContextualCueing()
       : GlicApiBrowserTest(GlicTestJsPath("./glic_api_zss_browsertest.js")) {
-    contextual_cueing_features_.InitWithFeaturesAndParameters(
-        /*enabled_features=*/
-        {{features::kGlicWebClientLoadTimes,
-          {
-              // Shorten load timeouts.
-              {features::kGlicPreLoadingTimeMs.name, "20"},
-              {features::kGlicMinLoadingTimeMs.name, "40"},
-          }},
-         {kGlicZeroStateSuggestions, {}},
-         {kContextualCueing, {}}},
-        /*disabled_features=*/
-        {});
+    contextual_cueing_features_.InitWithFeatures(
+        {kGlicZeroStateSuggestions, kContextualCueing}, {});
   }
 
   void SetUpBrowserContextKeyedServices(
