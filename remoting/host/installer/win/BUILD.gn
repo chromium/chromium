@@ -127,5 +127,14 @@ if (remoting_wix_path != "" && !is_component_build && target_cpu == "x86") {
   group("remoting_host_installation") {
     # We still want to build host archive under other configurations.
     deps = [ "//remoting/host:remoting_me2me_host_archive" ]
+
+    # Build the native self-extracting installer for 64-bit non-component
+    # builds (x64 and arm64) so official builders produce
+    # `remoting_mini_installer.exe`.
+    if (!is_component_build && target_cpu != "x86") {
+      deps += [
+        "//remoting/host/installer/win/mini_installer:remoting_mini_installer",
+      ]
+    }
   }
 }
