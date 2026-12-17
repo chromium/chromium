@@ -609,6 +609,7 @@ mojom("mojo_bindings") {
       "web_contents_ns_view_bridge.mojom",
     ]
     public_deps += [
+      "//components/remote_cocoa/common:file_path_with_access_grant_mojom",
       "//ui/base/cursor/mojom",
       "//ui/display/mojom",
     ]

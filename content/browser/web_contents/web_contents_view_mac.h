@@ -47,8 +47,9 @@ class Vector2d;
 }
 
 namespace remote_cocoa {
+class FilePathWithAccessGrant;
 class WebContentsNSViewBridge;
-}  // remote_cocoa
+}  // namespace remote_cocoa
 
 namespace content {
 
@@ -182,8 +183,11 @@ class CONTENT_EXPORT WebContentsViewMac
   void DraggingExited() override;
   bool DraggingUpdated(remote_cocoa::mojom::DraggingInfoPtr dragging_info,
                        uint32_t* out_result) override;
-  bool PerformDragOperation(remote_cocoa::mojom::DraggingInfoPtr dragging_info,
-                            bool* out_result) override;
+  bool PerformDragOperation(
+      remote_cocoa::mojom::DraggingInfoPtr dragging_info,
+      const std::vector<remote_cocoa::FilePathWithAccessGrant>&
+          file_access_grants,
+      bool* out_result) override;
   bool DragPromisedFileTo(content::ChildProcessId render_process_id,
                           const blink::DocumentToken& document_token,
                           const base::FilePath& file_path,
@@ -205,8 +209,11 @@ class CONTENT_EXPORT WebContentsViewMac
                        DraggingEnteredCallback callback) override;
   void DraggingUpdated(remote_cocoa::mojom::DraggingInfoPtr dragging_info,
                        DraggingUpdatedCallback callback) override;
-  void PerformDragOperation(remote_cocoa::mojom::DraggingInfoPtr dragging_info,
-                            PerformDragOperationCallback callback) override;
+  void PerformDragOperation(
+      remote_cocoa::mojom::DraggingInfoPtr dragging_info,
+      const std::vector<remote_cocoa::FilePathWithAccessGrant>&
+          file_access_grants,
+      PerformDragOperationCallback callback) override;
   void DragPromisedFileTo(content::ChildProcessId render_process_id,
                           const blink::DocumentToken& document_token,
                           const base::FilePath& file_path,

@@ -12,6 +12,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
@@ -28,6 +29,7 @@
 #include "components/remote_cocoa/app_shim/window_move_loop.h"
 #include "components/remote_cocoa/browser/ns_view_ids.h"
 #include "components/remote_cocoa/common/application.mojom.h"
+#include "components/remote_cocoa/common/file_path_with_access_grant.h"
 #include "content/app_shim_remote_cocoa/web_contents_ns_view_bridge.h"
 #import "content/app_shim_remote_cocoa/web_contents_view_cocoa.h"
 #include "content/browser/download/drag_download_file.h"
@@ -665,8 +667,16 @@ bool WebContentsViewMac::DraggingUpdated(DraggingInfoPtr dragging_info,
   return true;
 }
 
-bool WebContentsViewMac::PerformDragOperation(DraggingInfoPtr dragging_info,
-                                              bool* out_result) {
+bool WebContentsViewMac::PerformDragOperation(
+    DraggingInfoPtr dragging_info,
+    const std::vector<remote_cocoa::FilePathWithAccessGrant>&
+        file_access_grants,
+    bool* out_result) {
+  if (web_contents_ && !web_contents_->ShouldIgnoreInputEvents()) {
+    for (const auto& grant : file_access_grants) {
+      grant.AcquireAccess();
+    }
+  }
   *out_result = [drag_dest_ performDragOperation:dragging_info.get()
                      withWebContentsViewDelegate:delegate_.get()];
   return true;
@@ -816,9 +826,11 @@ void WebContentsViewMac::DraggingUpdated(DraggingInfoPtr dragging_info,
 
 void WebContentsViewMac::PerformDragOperation(
     DraggingInfoPtr dragging_info,
+    const std::vector<remote_cocoa::FilePathWithAccessGrant>&
+        file_access_grants,
     PerformDragOperationCallback callback) {
   bool result = false;
-  PerformDragOperation(std::move(dragging_info), &result);
+  PerformDragOperation(std::move(dragging_info), file_access_grants, &result);
   std::move(callback).Run(result);
 }
 

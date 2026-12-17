@@ -2815,6 +2815,7 @@ source_set("browser") {
       "//components/remote_cocoa/app_shim",
       "//components/remote_cocoa/app_shim:features",
       "//components/remote_cocoa/browser",
+      "//components/remote_cocoa/common:file_path_with_access_grant",
       "//components/remote_cocoa/common:mojo",
       "//media",
       "//services/webnn/public/cpp",

@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <memory>
+#include <vector>
 
 #import "base/apple/foundation_util.h"
 #include "base/apple/scoped_objc_class_swizzler.h"
@@ -11,6 +12,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_timeouts.h"
 #import "components/remote_cocoa/app_shim/window_occlusion_checker_mac.h"
+#include "components/remote_cocoa/common/file_path_with_access_grant.h"
 #import "content/app_shim_remote_cocoa/web_contents_view_cocoa.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/common/features.h"
@@ -353,13 +355,19 @@ class WebContentsNSViewHostStub
   void DraggingUpdated(DraggingInfoPtr dragging_info,
                        DraggingUpdatedCallback callback) override {}
 
-  bool PerformDragOperation(DraggingInfoPtr dragging_info,
-                            bool* out_result) override {
+  bool PerformDragOperation(
+      DraggingInfoPtr dragging_info,
+      const std::vector<remote_cocoa::FilePathWithAccessGrant>&
+          file_access_grants,
+      bool* out_result) override {
     return false;
   }
 
-  void PerformDragOperation(DraggingInfoPtr dragging_info,
-                            PerformDragOperationCallback callback) override {}
+  void PerformDragOperation(
+      DraggingInfoPtr dragging_info,
+      const std::vector<remote_cocoa::FilePathWithAccessGrant>&
+          file_access_grants,
+      PerformDragOperationCallback callback) override {}
 
   bool DragPromisedFileTo(content::ChildProcessId render_process_id,
                           const blink::DocumentToken& document_token,

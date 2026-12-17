@@ -5,6 +5,7 @@
 include_rules = [
   "+components/input/native_web_keyboard_event.h",
   "+components/remote_cocoa/app_shim",
+  "+components/remote_cocoa/common",
   "+content/app_shim_remote_cocoa",
   "+content/browser/cocoa/system_hotkey_helper_mac.h",
   "+content/browser/cocoa/system_hotkey_map.h",

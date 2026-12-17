@@ -7,6 +7,7 @@
 #include <AppKit/AppKit.h>
 
 #include <utility>
+#include <vector>
 
 #include "base/check.h"
 #include "base/files/file_util.h"
@@ -15,9 +16,11 @@
 #import "base/mac/mac_util.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/threading/thread_restrictions.h"
+#include "components/remote_cocoa/app_shim/application_bridge.h"
 #include "components/remote_cocoa/app_shim/mouse_capture.h"
 #include "components/remote_cocoa/app_shim/window_move_loop.h"
 #import "components/remote_cocoa/app_shim/window_occlusion_checker_mac.h"
+#include "components/remote_cocoa/common/file_path_with_access_grant.h"
 #import "content/app_shim_remote_cocoa/web_drag_source_mac.h"
 #import "content/browser/web_contents/web_contents_view_mac.h"
 #import "content/browser/web_contents/web_drag_dest_mac.h"
@@ -26,6 +29,7 @@
 #include "ui/base/clipboard/clipboard_constants.h"
 #include "ui/base/clipboard/clipboard_util_mac.h"
 #include "ui/base/clipboard/custom_data_helper.h"
+#include "ui/base/clipboard/file_info.h"
 #include "ui/base/cocoa/drag_coordinator.h"
 #include "ui/base/dragdrop/drag_drop_types.h"
 #include "ui/events/event_utils.h"
@@ -78,8 +82,7 @@ class DroppedScreenShotCopierMac {
     }
   }
 
- private:
-  bool IsPathScreenShot(const base::FilePath& path) const {
+  static bool IsPathScreenShot(const base::FilePath& path) {
     const std::string& value = path.value();
     if (!value.contains("/var")) {
       return false;
@@ -90,6 +93,7 @@ class DroppedScreenShotCopierMac {
     return true;
   }
 
+ private:
   std::unique_ptr<base::ScopedTempDir> temp_dir_;
 };
 
@@ -492,8 +496,32 @@ gfx::PointF GetSanitizedFlippedPoint(NSPoint point, CGFloat height) {
     return NO;
   auto draggingInfo = DraggingInfo::New();
   [self populateDraggingInfo:draggingInfo.get() fromNSDraggingInfo:sender];
+  std::vector<remote_cocoa::FilePathWithAccessGrant> file_access_grants;
+  if (remote_cocoa::ApplicationBridge::IsOutOfProcessAppShim()) {
+    // Access grants are created on drop (rather than `draggingEntered:`) so
+    // macOS has already granted `com.apple.macl` for the drop and files merely
+    // dragged across the window without dropping are not stamped.
+    std::vector<ui::FileInfo> files =
+        ui::clipboard_util::FilesFromPasteboard(sender.draggingPasteboard);
+    file_access_grants.reserve(files.size());
+    for (const auto& file_info : files) {
+      // Skip screencaptureui files already copied to a temp dir by
+      // `_droppedScreenShotCopier` in `draggingEntered:`.
+      if (_droppedScreenShotCopier &&
+          remote_cocoa::DroppedScreenShotCopierMac::IsPathScreenShot(
+              file_info.path)) {
+        continue;
+      }
+      auto grant = remote_cocoa::FilePathWithAccessGrant::CreateWithAccessGrant(
+          file_info.path);
+      if (grant.has_access_grant()) {
+        file_access_grants.push_back(std::move(grant));
+      }
+    }
+  }
   bool result = false;
-  _host->PerformDragOperation(std::move(draggingInfo), &result);
+  _host->PerformDragOperation(std::move(draggingInfo),
+                              std::move(file_access_grants), &result);
   return result;
 }
 

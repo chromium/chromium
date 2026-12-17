@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_REMOTE_COCOA_APP_SHIM_APPLICATION_BRIDGE_H_
 #define COMPONENTS_REMOTE_COCOA_APP_SHIM_APPLICATION_BRIDGE_H_
 
+#include "base/auto_reset.h"
 #include "base/no_destructor.h"
 #include "components/remote_cocoa/app_shim/remote_cocoa_app_shim_export.h"
 #include "components/remote_cocoa/common/alert.mojom.h"
@@ -44,6 +45,10 @@ class REMOTE_COCOA_APP_SHIM_EXPORT ApplicationBridge
   // difference matters, this method can be used to check where we are.
   static bool IsOutOfProcessAppShim();
   static void SetIsOutOfProcessAppShim();
+  // Overrides `IsOutOfProcessAppShim()` for the lifetime of the returned
+  // resetter.
+  [[nodiscard]] static base::AutoReset<bool> SetIsOutOfProcessAppShimForTesting(
+      bool is_out_of_process);
 
   // Set callbacks to create content types (content types cannot be created
   // in remote_cocoa).

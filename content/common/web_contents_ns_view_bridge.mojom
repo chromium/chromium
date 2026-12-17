@@ -4,6 +4,7 @@
 
 module remote_cocoa.mojom;
 
+import "components/remote_cocoa/common/file_path_with_access_grant.mojom";
 import "content/public/common/drop_data.mojom";
 import "mojo/public/mojom/base/file_path.mojom";
 import "third_party/blink/public/mojom/tokens/tokens.mojom";
@@ -147,10 +148,20 @@ interface WebContentsNSViewHost {
   DraggingUpdated(DraggingInfo dragging_info) => (uint32 result);
 
   // Called in response to the -[NSDraggingDestination performDragOperation:]
-  // method being called on the NSView. Returns the result of the operation in
-  // |result|.
+  // method being called on the NSView. `file_access_grants` carries macOS file
+  // access grants for dropped files/directories when sent from an
+  // out-of-process app shim so the browser inherits `com.apple.macl` access
+  // before reading or scanning dropped files. Grants are sent here rather than
+  // in `SetDropData()` so they are only created and transferred on an actual
+  // drop rather than on hover. This reuses `FilePathWithAccessGrant` (and its
+  // existing `StructTraits` size validation); its paths are redundant with
+  // `DropData.filenames` from the preceding `SetDropData()` call (omitting
+  // entries without grants) and are not used to determine which files are
+  // dropped. Returns the result of the operation in |result|.
   [Sync]
-  PerformDragOperation(DraggingInfo dragging_info) => (bool result);
+  PerformDragOperation(
+      DraggingInfo dragging_info,
+      array<FilePathWithAccessGrant> file_access_grants) => (bool result);
 
   // Called in response to the -namesOfPromisedFilesDroppedAtDestination method
   // being called on the NSView. The |file_path| input argument is the

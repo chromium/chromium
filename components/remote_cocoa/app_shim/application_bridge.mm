@@ -6,6 +6,7 @@
 
 #include <tuple>
 
+#include "base/auto_reset.h"
 #include "base/check_is_test.h"
 #include "base/functional/bind.h"
 #include "base/no_destructor.h"
@@ -133,6 +134,13 @@ bool ApplicationBridge::IsOutOfProcessAppShim() {
 // static
 void ApplicationBridge::SetIsOutOfProcessAppShim() {
   g_is_out_of_process_app_shim = true;
+}
+
+// static
+base::AutoReset<bool> ApplicationBridge::SetIsOutOfProcessAppShimForTesting(
+    bool is_out_of_process) {
+  return base::AutoReset<bool>(&g_is_out_of_process_app_shim,
+                               is_out_of_process);
 }
 
 void ApplicationBridge::SetContentNSViewCreateCallbacks(

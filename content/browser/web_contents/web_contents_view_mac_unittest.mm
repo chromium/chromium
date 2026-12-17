@@ -15,23 +15,30 @@
 #include "base/auto_reset.h"
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
+#include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/notreached.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
+#include "components/remote_cocoa/app_shim/application_bridge.h"
 #include "components/remote_cocoa/app_shim/mouse_capture.h"
 #include "components/remote_cocoa/app_shim/mouse_capture_delegate.h"
 #include "components/remote_cocoa/app_shim/window_move_loop.h"
 #include "components/remote_cocoa/common/application.mojom.h"
+#include "components/remote_cocoa/common/file_path_with_access_grant.h"
 #import "content/app_shim_remote_cocoa/web_contents_view_cocoa.h"
 #include "content/browser/renderer_host/render_widget_host_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/browser/web_contents/web_contents_view_drag_security_info.h"
 #import "content/browser/web_contents/web_drag_dest_mac.h"
+#include "content/common/web_contents_ns_view_bridge.mojom-test-utils.h"
 #include "content/common/web_contents_ns_view_bridge.mojom.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/browser/web_contents_view_delegate.h"
@@ -72,6 +79,22 @@
     cr_test_beginDraggingSessionWithItems:(NSArray<NSDraggingItem*>*)items
                                     event:(NSEvent*)event
                                    source:(id<NSDraggingSource>)source;
+@end
+
+@interface FakeDraggingInfoForDropTest : NSObject
+@property(nonatomic, strong) NSPasteboard* draggingPasteboard;
+- (NSPoint)draggingLocation;
+- (NSDragOperation)draggingSourceOperationMask;
+@end
+
+@implementation FakeDraggingInfoForDropTest
+@synthesize draggingPasteboard = _draggingPasteboard;
+- (NSPoint)draggingLocation {
+  return NSZeroPoint;
+}
+- (NSDragOperation)draggingSourceOperationMask {
+  return NSDragOperationCopy;
+}
 @end
 
 namespace content {
@@ -1062,6 +1085,117 @@ TEST_F(WebContentsViewMacRemoteDragTest,
   EXPECT_TRUE(WaitAndExpectAbortedDragEnded());
   EXPECT_FALSE([view()->drag_dest() didInitiateDrag]);
   EXPECT_EQ(drag_delegate().drag_ended_count(), 0);
+}
+
+class RecordingWebContentsNSViewHost
+    : public remote_cocoa::mojom::WebContentsNSViewHostInterceptorForTesting {
+ public:
+  // remote_cocoa::mojom::WebContentsNSViewHostInterceptorForTesting:
+  WebContentsNSViewHost* GetForwardingInterface() override { NOTREACHED(); }
+
+  // remote_cocoa::mojom::WebContentsNSViewHost:
+  bool PerformDragOperation(
+      remote_cocoa::mojom::DraggingInfoPtr dragging_info,
+      const std::vector<remote_cocoa::FilePathWithAccessGrant>&
+          file_access_grants,
+      bool* out_result) override {
+    last_grants_ = file_access_grants;
+    *out_result = true;
+    return true;
+  }
+
+  void PerformDragOperation(
+      remote_cocoa::mojom::DraggingInfoPtr dragging_info,
+      const std::vector<remote_cocoa::FilePathWithAccessGrant>&
+          file_access_grants,
+      PerformDragOperationCallback callback) override {
+    NOTREACHED();
+  }
+
+  const std::vector<remote_cocoa::FilePathWithAccessGrant>& last_grants()
+      const {
+    return last_grants_;
+  }
+
+ private:
+  std::vector<remote_cocoa::FilePathWithAccessGrant> last_grants_;
+};
+
+TEST(WebContentsViewCocoaDropTest,
+     PerformDragOperationSendsAccessGrantsOnlyWhenRemote) {
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath dropped_file = temp_dir.GetPath().Append("dropped.txt");
+  const base::FilePath missing_file = temp_dir.GetPath().Append("missing.txt");
+  ASSERT_TRUE(base::WriteFile(dropped_file, "payload"));
+
+  auto pboard = base::MakeRefCounted<ui::UniquePasteboard>();
+  [pboard->get() writeObjects:@[
+    base::apple::FilePathToNSURL(dropped_file),
+    base::apple::FilePathToNSURL(missing_file),
+  ]];
+
+  FakeDraggingInfoForDropTest* drag_info =
+      [[FakeDraggingInfoForDropTest alloc] init];
+  drag_info.draggingPasteboard = pboard->get();
+
+  RecordingWebContentsNSViewHost host;
+  WebContentsViewCocoa* cocoa_view =
+      [[WebContentsViewCocoa alloc] initWithViewsHostableView:nullptr];
+  [cocoa_view setHost:&host];
+
+  // In-process (default): no access grants created or sent.
+  EXPECT_TRUE([cocoa_view
+      performDragOperation:static_cast<id<NSDraggingInfo>>(drag_info)]);
+  EXPECT_TRUE(host.last_grants().empty());
+
+  // Out-of-process app shim: access grant attached only for existing files
+  // (nonexistent paths with empty grant data are skipped).
+  base::AutoReset<bool> scoped_app_shim =
+      remote_cocoa::ApplicationBridge::SetIsOutOfProcessAppShimForTesting(
+          /*is_out_of_process=*/true);
+  EXPECT_TRUE([cocoa_view
+      performDragOperation:static_cast<id<NSDraggingInfo>>(drag_info)]);
+  ASSERT_EQ(host.last_grants().size(), 1u);
+  EXPECT_EQ(host.last_grants()[0].path_without_acquiring_access(),
+            dropped_file);
+  EXPECT_TRUE(host.last_grants()[0].has_access_grant());
+
+  [cocoa_view setHost:nullptr];
+}
+
+TEST_F(WebContentsViewMacTest, PerformDragOperationAcquiresFileGrants) {
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath dropped_file = temp_dir.GetPath().Append("dropped.txt");
+  ASSERT_TRUE(base::WriteFile(dropped_file, "payload"));
+
+  std::vector<base::FilePath> acquired_paths;
+  remote_cocoa::FilePathWithAccessGrant::SetAcquireAccessCallbackForTesting(
+      base::BindLambdaForTesting(
+          [&](const base::FilePath& path) { acquired_paths.push_back(path); }));
+  base::ScopedClosureRunner clear_callback(base::BindOnce([] {
+    remote_cocoa::FilePathWithAccessGrant::SetAcquireAccessCallbackForTesting(
+        {});
+  }));
+
+  const auto grants =
+      remote_cocoa::CreateFilePathsWithAccessGrants({dropped_file});
+
+  remote_cocoa::mojom::WebContentsNSViewHost* host = view();
+
+  bool result = false;
+  host->PerformDragOperation(remote_cocoa::mojom::DraggingInfo::New(), grants,
+                             &result);
+  EXPECT_EQ(acquired_paths, std::vector<base::FilePath>({dropped_file}));
+
+  // Ignored input events do not acquire file grants.
+  acquired_paths.clear();
+  auto ignore_input = static_cast<WebContentsImpl*>(contents())
+                          ->IgnoreInputEvents(std::nullopt);
+  host->PerformDragOperation(remote_cocoa::mojom::DraggingInfo::New(), grants,
+                             &result);
+  EXPECT_TRUE(acquired_paths.empty());
 }
 
 }  // namespace

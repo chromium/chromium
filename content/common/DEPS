@@ -3,6 +3,7 @@ include_rules = [
 
   "+components/discardable_memory/common",
   "+components/network_session_configurator/common",
+  "+components/remote_cocoa/common",
   "+components/viz/common",
   "+device/base/synchronization",
   "+services/media_session/public/cpp",
