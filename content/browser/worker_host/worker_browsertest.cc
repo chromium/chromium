@@ -2,14 +2,20 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <stddef.h>
+
 #include <atomic>
+#include <string>
+#include <vector>
 
 #include "base/byte_size.h"
 #include "base/check.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/memory/raw_ptr.h"
 #include "base/path_service.h"
+#include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/strings/escape.h"
 #include "base/strings/strcat.h"
@@ -30,9 +36,13 @@
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/renderer_host/render_process_host_impl.h"
 #include "content/browser/security/cpsp/child_process_security_policy_impl.h"
+#include "content/browser/site_info.h"
+#include "content/browser/site_instance_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
+#include "content/browser/worker_host/shared_worker_connector_impl.h"
 #include "content/browser/worker_host/shared_worker_host.h"
 #include "content/browser/worker_host/shared_worker_service_impl.h"
+#include "content/browser/worker_host/worker_util.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
@@ -41,10 +51,12 @@
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/prerender_host_id.h"
 #include "content/public/browser/render_process_host.h"
+#include "content/public/browser/render_process_host_factory.h"
 #include "content/public/browser/shared_worker_service.h"
 #include "content/public/browser/site_instance.h"
 #include "content/public/browser/site_isolation_mode.h"
 #include "content/public/browser/site_isolation_policy.h"
+#include "content/public/browser/spare_render_process_host_manager.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
@@ -93,17 +105,21 @@
 #include "net/url_request/redirect_info.h"
 #include "services/network/public/cpp/constants.h"
 #include "services/network/public/cpp/cors/cors_error_status.h"
+#include "services/network/public/cpp/permissions_policy/permissions_policy_features_bitset.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/url_loader_completion_status.h"
 #include "services/network/public/mojom/connection_change_observer_client.mojom.h"
+#include "services/network/public/mojom/content_security_policy.mojom.h"
 #include "services/network/public/mojom/cookie_manager.mojom.h"
 #include "services/network/public/mojom/cors.mojom-shared.h"
 #include "services/network/public/mojom/network_context.mojom.h"
 #include "services/network/public/mojom/parsed_headers.mojom.h"
+#include "services/network/public/mojom/referrer_policy.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/loader/url_loader_factory_bundle.h"
 #include "third_party/blink/public/common/loader/url_loader_throttle.h"
+#include "third_party/blink/public/common/messaging/message_port_descriptor.h"
 #include "third_party/blink/public/common/permissions/permission_utils.h"
 #include "third_party/blink/public/common/runtime_feature_state/runtime_feature_state_context.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
@@ -114,13 +130,22 @@
 #include "third_party/blink/public/mojom/frame/policy_container.mojom.h"
 #include "third_party/blink/public/mojom/frame/reporting_observer.mojom.h"
 #include "third_party/blink/public/mojom/loader/fetch_client_settings_object.mojom.h"
+#include "third_party/blink/public/mojom/security_context/insecure_request_policy.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/controller_service_worker.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_container.mojom.h"
+#include "third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom.h"
 #include "third_party/blink/public/mojom/worker/dedicated_worker_host.mojom.h"
 #include "third_party/blink/public/mojom/worker/dedicated_worker_host_factory.mojom.h"
+#include "third_party/blink/public/mojom/worker/shared_worker_client.mojom.h"
+#include "third_party/blink/public/mojom/worker/shared_worker_connector.mojom.h"
+#include "third_party/blink/public/mojom/worker/shared_worker_creation_context_type.mojom.h"
+#include "third_party/blink/public/mojom/worker/shared_worker_exception_details.mojom.h"
+#include "third_party/blink/public/mojom/worker/shared_worker_info.mojom.h"
 #include "third_party/blink/public/mojom/worker/subresource_loader_updater.mojom.h"
 #include "third_party/blink/public/mojom/worker/worker_main_script_load_params.mojom.h"
+#include "third_party/blink/public/mojom/worker/worker_options.mojom.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 #include "url/url_constants.h"
 
 namespace content {
@@ -1509,6 +1534,276 @@ IN_PROC_BROWSER_TEST_F(WorkerTest, SharedWorkerInCOEPRequireCorpDocument) {
   // SharedWorker.
   EXPECT_FALSE(
       worker_lock_require_corp.GetWebExposedIsolationInfo().is_isolated());
+}
+
+class SitePerProcessWorkerTest : public WorkerTest {
+ public:
+  SitePerProcessWorkerTest() {
+    feature_list_.InitAndEnableFeature(
+        blink::features::kIsolateSandboxedIframes);
+  }
+
+ protected:
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    WorkerTest::SetUpCommandLine(command_line);
+    command_line->RemoveSwitch(switches::kDisableSiteIsolation);
+#if BUILDFLAG(IS_ANDROID)
+    command_line->RemoveSwitch(switches::kDisableSiteIsolationForPolicy);
+#endif
+    IsolateAllSitesForTesting(command_line);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// Verify that a cross-origin-isolated subframe locked to a `blob:null/`
+// process whose opaque origin carries a cross-site precursor cannot allocate a
+// `data:` SharedWorker in a process for that precursor site, while a
+// legitimate non-opaque cross-origin-isolated creator on that site succeeds.
+IN_PROC_BROWSER_TEST_F(
+    SitePerProcessWorkerTest,
+    CrossOriginIsolatedBlobNullCreatorCannotAllocatePrecursorWorker) {
+  if (!SupportsSharedWorker()) {
+    GTEST_SKIP();
+  }
+  ASSERT_TRUE(SiteIsolationPolicy::UseDedicatedProcessesForAllSites());
+  ASSERT_TRUE(SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled());
+
+  class TestSharedWorkerClient : public blink::mojom::SharedWorkerClient {
+   public:
+    mojo::PendingRemote<blink::mojom::SharedWorkerClient>
+    BindNewPipeAndPassRemote() {
+      auto remote = receiver_.BindNewPipeAndPassRemote();
+      receiver_.set_disconnect_handler(run_loop_.QuitClosure());
+      return remote;
+    }
+
+    void WaitUntilFinished() { run_loop_.Run(); }
+    bool created() const { return created_; }
+    bool connected() const { return connected_; }
+    bool script_load_failed() const { return script_load_failed_; }
+
+    void OnCreated(blink::mojom::SharedWorkerCreationContextType) override {
+      created_ = true;
+    }
+    void OnConnected(const std::vector<blink::mojom::WebFeature>&) override {
+      connected_ = true;
+      run_loop_.Quit();
+    }
+    void OnScriptLoadFailed(const std::string&) override {
+      script_load_failed_ = true;
+      run_loop_.Quit();
+    }
+    void OnReportException(
+        blink::mojom::SharedWorkerExceptionDetailsPtr) override {}
+    void OnFeatureUsed(blink::mojom::WebFeature) override {}
+
+   private:
+    base::RunLoop run_loop_;
+    bool created_ = false;
+    bool connected_ = false;
+    bool script_load_failed_ = false;
+    mojo::Receiver<blink::mojom::SharedWorkerClient> receiver_{this};
+  };
+
+  ASSERT_TRUE(NavigateToURL(
+      shell(), ssl_server()->GetURL("a.test", "/cross-origin-isolated.html")));
+  RenderFrameHostImpl* main_rfh = static_cast<RenderFrameHostImpl*>(
+      shell()->web_contents()->GetPrimaryMainFrame());
+  ASSERT_TRUE(main_rfh->GetSiteInstance()->IsCrossOriginIsolated());
+
+  // 1. Load a sandboxed cross-origin subframe on `b.test` so its opaque origin
+  // carries `b.test` as precursor.
+  const GURL b_subframe_url = ssl_server()->GetURL(
+      "b.test",
+      "/set-header?Cross-Origin-Embedder-Policy: require-corp&"
+      "Cross-Origin-Resource-Policy: cross-origin");
+  const url::Origin b_origin = url::Origin::Create(b_subframe_url);
+  ASSERT_TRUE(ExecJs(main_rfh, JsReplace(R"(
+    new Promise(resolve => {
+      const f = document.createElement('iframe');
+      f.id = 'target_frame';
+      f.sandbox = 'allow-scripts';
+      f.src = $1;
+      f.onload = resolve;
+      document.body.appendChild(f);
+    })
+  )",
+                                         b_subframe_url)));
+  RenderFrameHostImpl* subframe =
+      static_cast<RenderFrameHostImpl*>(ChildFrameAt(main_rfh, 0));
+  ASSERT_TRUE(subframe);
+  ASSERT_TRUE(subframe->GetSiteInstance()->GetSiteInfo().IsSandboxed());
+  ASSERT_TRUE(subframe->GetStorageKey().origin().opaque());
+  ASSERT_EQ(
+      subframe->GetStorageKey().origin().GetTupleOrPrecursorTupleIfOpaque(),
+      b_origin.GetTupleOrPrecursorTupleIfOpaque());
+
+  // 2. Remove the iframe sandbox attribute and navigate the subframe to a
+  // `blob:null/` document created by the opaque-origin subframe.
+  ASSERT_TRUE(ExecJs(main_rfh, R"(
+    document.getElementById('target_frame').removeAttribute('sandbox');
+  )"));
+  TestNavigationObserver blob_nav_observer(shell()->web_contents());
+  ASSERT_TRUE(ExecJs(subframe, R"(
+    const blob = new Blob(['<!doctype html>blob'], {type: 'text/html'});
+    location.href = URL.createObjectURL(blob);
+  )"));
+  blob_nav_observer.Wait();
+
+  RenderFrameHostImpl* blob_rfh =
+      static_cast<RenderFrameHostImpl*>(ChildFrameAt(main_rfh, 0));
+  ASSERT_TRUE(blob_rfh);
+  ASSERT_TRUE(blob_rfh->GetSiteInstance()->IsCrossOriginIsolated());
+  ASSERT_FALSE(blob_rfh->GetSiteInstance()->GetSiteInfo().IsSandboxed());
+  ASSERT_TRUE(blob_rfh->GetProcess()
+                  ->GetProcessLock()
+                  .GetProcessLockURL()
+                  .SchemeIsBlob());
+  ASSERT_TRUE(blob_rfh->GetStorageKey().origin().opaque());
+  ASSERT_EQ(
+      blob_rfh->GetStorageKey().origin().GetTupleOrPrecursorTupleIfOpaque(),
+      b_origin.GetTupleOrPrecursorTupleIfOpaque());
+  auto* policy = ChildProcessSecurityPolicyImpl::GetInstance();
+  ASSERT_TRUE(
+      policy->CanAccessDataForOrigin(blob_rfh->GetProcess()->GetID().value(),
+                                     blob_rfh->GetStorageKey().origin()));
+  ASSERT_FALSE(
+      policy->CanCommitNewOrigin(blob_rfh->GetProcess()->GetID(), b_origin));
+
+  // 3. Send a SharedWorkerConnector.Connect request for a `data:` SharedWorker
+  // from the `blob:null/` subframe and verify the browser rejects it before
+  // allocating or adopting any new RenderProcessHost (including transiently).
+  class ScopedProcessAllocationRecorder
+      : public RenderProcessHostFactory,
+        public SpareRenderProcessHostManager::Observer {
+   public:
+    ScopedProcessAllocationRecorder()
+        : previous_factory_(RenderProcessHostImpl::
+                                get_render_process_host_factory_for_testing()) {
+      RenderProcessHostImpl::set_render_process_host_factory_for_testing(this);
+      spare_observation_.Observe(&SpareRenderProcessHostManager::Get());
+    }
+    ~ScopedProcessAllocationRecorder() override {
+      RenderProcessHostImpl::set_render_process_host_factory_for_testing(
+          previous_factory_);
+    }
+
+    void CleanupSpares() {
+      ignoring_spare_cleanup_ = true;
+      SpareRenderProcessHostManager::Get().CleanupSparesForTesting();
+      ignoring_spare_cleanup_ = false;
+    }
+
+    RenderProcessHost* CreateRenderProcessHost(
+        BrowserContext* browser_context,
+        SiteInstance* site_instance) override {
+      if (site_instance) {
+        ++allocated_or_adopted_count_;
+      }
+      RenderProcessHostImpl::set_render_process_host_factory_for_testing(
+          previous_factory_);
+      RenderProcessHost* host =
+          site_instance
+              ? RenderProcessHostImpl::CreateRenderProcessHostForTesting(
+                    browser_context,
+                    static_cast<SiteInstanceImpl*>(site_instance))
+              : RenderProcessHostImpl::CreateSpareRenderProcessHost(
+                    browser_context, nullptr);
+      RenderProcessHostImpl::set_render_process_host_factory_for_testing(this);
+      return host;
+    }
+
+    void OnSpareRenderProcessHostRemoved(RenderProcessHost* host) override {
+      if (!ignoring_spare_cleanup_) {
+        ++allocated_or_adopted_count_;
+      }
+    }
+
+    size_t allocated_or_adopted_count() const {
+      return allocated_or_adopted_count_;
+    }
+
+   private:
+    raw_ptr<RenderProcessHostFactory> previous_factory_ = nullptr;
+    base::ScopedObservation<SpareRenderProcessHostManager,
+                            SpareRenderProcessHostManager::Observer>
+        spare_observation_{this};
+    bool ignoring_spare_cleanup_ = false;
+    size_t allocated_or_adopted_count_ = 0;
+  };
+  ScopedProcessAllocationRecorder allocation_recorder;
+  allocation_recorder.CleanupSpares();
+  ASSERT_TRUE(SpareRenderProcessHostManager::Get().GetSpareIds().empty());
+
+  const GURL data_worker_url(
+      "data:text/javascript,onconnect=e=>e.ports[0].postMessage('ready');");
+  auto options = blink::mojom::WorkerOptions::New();
+  options->name = "blob-null-precursor-worker";
+  auto policies = blink::mojom::PolicyContainerPolicies::New();
+  policies->referrer_policy = network::mojom::ReferrerPolicy::kDefault;
+  auto info = blink::mojom::SharedWorkerInfo::New(
+      data_worker_url, std::move(options),
+      std::vector<network::mojom::ContentSecurityPolicyPtr>(),
+      blink::mojom::FetchClientSettingsObject::New(
+          std::move(policies), GURL(),
+          blink::mojom::InsecureRequestsPolicy::kDoNotUpgrade),
+      /*outside_settings_reporter=*/mojo::NullRemote(),
+      blink::mojom::SharedWorkerSameSiteCookies::kNone,
+      /*extended_lifetime=*/false, network::PermissionsPolicyFeaturesBitset());
+
+  mojo::Remote<blink::mojom::SharedWorkerConnector> connector;
+  SharedWorkerConnectorImpl::Create(*blob_rfh,
+                                    connector.BindNewPipeAndPassReceiver());
+  TestSharedWorkerClient client;
+  blink::MessagePortDescriptorPair pipe;
+  connector->Connect(std::move(info), client.BindNewPipeAndPassRemote(),
+                     blink::mojom::SharedWorkerCreationContextType::kSecure,
+                     pipe.TakePort1(), mojo::NullRemote());
+  client.WaitUntilFinished();
+
+  EXPECT_TRUE(client.script_load_failed());
+  EXPECT_FALSE(client.created());
+  EXPECT_FALSE(client.connected());
+  EXPECT_TRUE(blob_rfh->IsRenderFrameLive());
+  EXPECT_EQ(allocation_recorder.allocated_or_adopted_count(), 0u);
+  for (RenderProcessHost::iterator it(RenderProcessHost::AllHostsIterator());
+       !it.IsAtEnd(); it.Advance()) {
+    EXPECT_FALSE(CanWorkerProcessHostOrigin(it.GetCurrentValue(), b_origin));
+  }
+
+  // 4. Positive control: a legitimate non-opaque cross-origin-isolated page on
+  // `b.test` creates a `data:` SharedWorker in a non-COI process locked to
+  // `b.test` (and exercises `allocation_recorder` to confirm it is active).
+  Shell* b_shell = CreateBrowser();
+  ASSERT_TRUE(NavigateToURL(
+      b_shell, ssl_server()->GetURL("b.test", "/cross-origin-isolated.html")));
+  RenderFrameHostImpl* b_rfh = static_cast<RenderFrameHostImpl*>(
+      b_shell->web_contents()->GetPrimaryMainFrame());
+  ASSERT_TRUE(b_rfh->GetSiteInstance()->IsCrossOriginIsolated());
+
+  allocation_recorder.CleanupSpares();
+  ASSERT_TRUE(SpareRenderProcessHostManager::Get().GetSpareIds().empty());
+  const size_t count_before_control_worker =
+      allocation_recorder.allocated_or_adopted_count();
+
+  EXPECT_EQ("ready", EvalJs(b_rfh, JsReplace(R"(
+    new Promise((resolve, reject) => {
+      window.controlWorker = new SharedWorker($1, 'b-control-data-worker');
+      window.controlWorker.onerror = () => reject(new Error('worker error'));
+      window.controlWorker.port.onmessage = e => resolve(e.data);
+    })
+  )",
+                                             data_worker_url)));
+  SharedWorkerHost* b_host = GetSharedWorkerHostForOrigin(
+      data_worker_url, "b-control-data-worker", b_origin);
+  ASSERT_TRUE(b_host);
+  EXPECT_FALSE(b_host->site_instance()->IsCrossOriginIsolated());
+  EXPECT_NE(b_host->GetProcessHost(), b_rfh->GetProcess());
+  EXPECT_TRUE(CanWorkerProcessHostOrigin(b_host->GetProcessHost(), b_origin));
+  EXPECT_GT(allocation_recorder.allocated_or_adopted_count(),
+            count_before_control_worker);
 }
 
 // Create a SharedWorker from a COEP:credentialless document.
