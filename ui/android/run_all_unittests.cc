@@ -29,11 +29,6 @@ class UIAndroidTestSuite : public base::TestSuite {
 
     ui::ResourceBundle::InitSharedInstanceWithPakPath(base::FilePath());
   }
-
-  void Shutdown() override {
-    ui::ResourceBundle::CleanupSharedInstance();
-    base::TestSuite::Shutdown();
-  }
 };
 
 }  // namespace
