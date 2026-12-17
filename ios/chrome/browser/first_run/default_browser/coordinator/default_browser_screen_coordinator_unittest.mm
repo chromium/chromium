@@ -29,6 +29,7 @@
 #import "components/signin/public/base/signin_metrics.h"
 #import "components/sync/test/test_sync_service.h"
 #import "components/web_resource/web_resource_pref_names.h"
+#import "ios/chrome/browser/default_browser/model/utils.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/first_run/default_browser/coordinator/default_browser_screen_mediator.h"
 #import "ios/chrome/browser/first_run/default_browser/ui/default_browser_android_switcher_screen_view_controller.h"
@@ -309,9 +310,13 @@ TEST_F(DefaultBrowserScreenCoordinatorTest,
           first_run::kAnimatedDefaultBrowserPromoInFRE,
           first_run::kAndroidSwitcherDefaultBrowserPromoInFRE});
   SignIn();
+  ASSERT_FALSE(
+      WasDefaultBrowserFREPromoShownRecently(kDefaultBrowserFREPromoWindow));
 
   [coordinator_ start];
 
+  EXPECT_TRUE(
+      WasDefaultBrowserFREPromoShownRecently(kDefaultBrowserFREPromoWindow));
   UIViewController* presented_view_controller =
       navigation_controller_.topViewController;
   EXPECT_TRUE([presented_view_controller
@@ -1067,9 +1072,9 @@ TEST_F(DefaultBrowserScreenCoordinatorTest,
 
 // Tests that when `firstRun` is `NO`, the coordinator allows swipe-to-dismiss
 // (`modalInPresentation == NO`), notifies Feature Engagement so post-FRE
-// Default Browser cooldowns still apply, does not show the First Run TOS/UMA
-// footer or mutate `prefs::kEulaAccepted`, and does not emit First Run
-// histograms.
+// Default Browser cooldowns still apply, records the promo display timestamp,
+// does not show the First Run TOS/UMA footer or mutate `prefs::kEulaAccepted`,
+// and does not emit First Run histograms.
 TEST_F(DefaultBrowserScreenCoordinatorTest,
        SkipsFirstRunMetricsAndAllowsDismissalWhenNotFirstRun) {
   scoped_feature_list_.InitWithFeaturesAndParameters(
@@ -1098,9 +1103,13 @@ TEST_F(DefaultBrowserScreenCoordinatorTest,
       *mock_tracker,
       NotifyEvent(feature_engagement::events::kIOSDefaultBrowserFREShown))
       .Times(1);
+  ASSERT_FALSE(
+      WasDefaultBrowserFREPromoShownRecently(kDefaultBrowserFREPromoWindow));
 
   [coordinator_ start];
 
+  EXPECT_TRUE(
+      WasDefaultBrowserFREPromoShownRecently(kDefaultBrowserFREPromoWindow));
   DefaultBrowserScreenViewController* presented_view_controller =
       base::apple::ObjCCastStrict<DefaultBrowserScreenViewController>(
           navigation_controller_.topViewController);

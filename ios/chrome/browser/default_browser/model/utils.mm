@@ -167,6 +167,7 @@ NSString* const kUserInteractedWithNonModalPromoCount =
 
 constexpr base::TimeDelta kBlueDotPromoDuration = base::Days(15);
 constexpr base::TimeDelta kBlueDotPromoReoccurrancePeriod = base::Days(360);
+constexpr base::TimeDelta kDefaultBrowserFREPromoWindow = base::Days(30);
 
 // Migration to FET keys.
 NSString* const kNonModalPromoMigrationDone = @"kNonModalPromoMigrationDone";
@@ -622,6 +623,43 @@ IOSDefaultBrowserPromoSurface DefaultBrowserPromoLastActionSurface() {
   }
   return static_cast<IOSDefaultBrowserPromoSurface>(
       last_surface->GetValue()->GetInt());
+}
+
+void RecordDefaultBrowserFREPromoShown() {
+  ApplicationContext* application_context = GetApplicationContext();
+  if (!application_context) {
+    return;
+  }
+  PrefService* local_state = application_context->GetLocalState();
+  if (!local_state || !local_state->FindPreference(
+                          prefs::kIosDefaultBrowserFREPromoShownTime)) {
+    return;
+  }
+  local_state->SetTime(prefs::kIosDefaultBrowserFREPromoShownTime,
+                       base::Time::Now());
+}
+
+bool WasDefaultBrowserFREPromoShownRecently(base::TimeDelta window) {
+  ApplicationContext* application_context = GetApplicationContext();
+  if (!application_context) {
+    return false;
+  }
+  PrefService* local_state = application_context->GetLocalState();
+  if (!local_state) {
+    return false;
+  }
+  const PrefService::Preference* pref =
+      local_state->FindPreference(prefs::kIosDefaultBrowserFREPromoShownTime);
+  if (!pref || pref->IsDefaultValue()) {
+    return false;
+  }
+  const base::Time shown_time =
+      local_state->GetTime(prefs::kIosDefaultBrowserFREPromoShownTime);
+  if (shown_time.is_null()) {
+    return false;
+  }
+  const base::TimeDelta elapsed = base::Time::Now() - shown_time;
+  return !elapsed.is_negative() && elapsed <= window;
 }
 
 NSDate* LastTimeUserInteractedWithNonModalPromo() {

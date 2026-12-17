@@ -257,6 +257,10 @@ inline constexpr char kIosCredentialProviderPromoStopPromo[] =
 inline constexpr char kIosDefaultBrowserBlueDotPromoFirstDisplay[] =
     "ios.default_browser_blue_dot_promo.first_display";
 
+// The timestamp of when the Default Browser First Run promo was shown.
+inline constexpr char kIosDefaultBrowserFREPromoShownTime[] =
+    "ios.default_browser_promo.fre_shown_time";
+
 // The last action that the user took when a Default Browser promo was
 // presented.
 inline constexpr char kIosDefaultBrowserPromoLastAction[] =

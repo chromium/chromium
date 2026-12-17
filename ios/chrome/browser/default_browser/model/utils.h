@@ -289,6 +289,19 @@ std::optional<IOSDefaultBrowserPromoAction> DefaultBrowserPromoLastAction();
 // if `kActionButton` has not been tapped on any promo.
 IOSDefaultBrowserPromoSurface DefaultBrowserPromoLastActionSurface();
 
+// Duration after showing the Default Browser First Run (or Deferred First Run)
+// promo during which post-FRE signal metrics are recorded. Set to 30 days to
+// provide a small buffer past `IOS.IsDefaultBrowser28`.
+extern const base::TimeDelta kDefaultBrowserFREPromoWindow;
+
+// Records the current time as when the Default Browser First Run (or Deferred
+// First Run) promo was shown.
+void RecordDefaultBrowserFREPromoShown();
+
+// Returns whether the Default Browser First Run (or Deferred First Run) promo
+// was shown at most `window` ago.
+bool WasDefaultBrowserFREPromoShownRecently(base::TimeDelta window);
+
 // Opens the appropriate iOS settings to set Chromium as default browser. If
 // the relevant feature flags are enabled or if
 // `force_default_apps_if_available` is set to true, the new Default Apps page

@@ -9,6 +9,7 @@
 #import "base/ios/ios_util.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
+#import "base/test/task_environment.h"
 #import "base/time/time.h"
 #import "components/feature_engagement/public/feature_constants.h"
 #import "components/feature_engagement/test/mock_tracker.h"
@@ -73,7 +74,8 @@ class DefaultBrowserUtilsTest : public PlatformTest {
   }
 
  protected:
-  web::WebTaskEnvironment task_environment_;
+  web::WebTaskEnvironment task_environment_{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   base::test::ScopedFeatureList feature_list_;
   IOSChromeScopedTestingLocalState testing_local_state_;
 };
@@ -306,6 +308,7 @@ TEST_F(DefaultBrowserUtilsTest, TestDefaultBrowserBlueDotFirstDisplay) {
   // `RecordDefaultBrowserBlueDotFirstDisplay` again.
   base::Time timestamp =
       local_state()->GetTime(prefs::kIosDefaultBrowserBlueDotPromoFirstDisplay);
+  task_environment_.FastForwardBy(base::Seconds(1));
   RecordDefaultBrowserBlueDotFirstDisplay();
 
   // Get pref value again and check that it's same.
@@ -795,5 +798,35 @@ TEST_F(DefaultBrowserUtilsTest,
   histogram_tester.ExpectBucketCount(kOpportunityScoreRegular, 25, 1);
   histogram_tester.ExpectBucketCount(kOpportunityScoreRegular, 75, 1);
   histogram_tester.ExpectBucketCount(kOpportunityScoreRegular, 100, 0);
+}
+
+// Tests that `RecordDefaultBrowserFREPromoShown()` persists the display time
+// and `WasDefaultBrowserFREPromoShownRecently()` enforces the requested window,
+// rejecting timestamps in the future.
+TEST_F(DefaultBrowserUtilsTest,
+       WasDefaultBrowserFREPromoShownRecentlyRespectsWindow) {
+  EXPECT_FALSE(
+      WasDefaultBrowserFREPromoShownRecently(kDefaultBrowserFREPromoWindow));
+
+  RecordDefaultBrowserFREPromoShown();
+  EXPECT_EQ(local_state()->GetTime(prefs::kIosDefaultBrowserFREPromoShownTime),
+            base::Time::Now());
+  EXPECT_TRUE(
+      WasDefaultBrowserFREPromoShownRecently(kDefaultBrowserFREPromoWindow));
+
+  task_environment_.FastForwardBy(kDefaultBrowserFREPromoWindow);
+  EXPECT_TRUE(
+      WasDefaultBrowserFREPromoShownRecently(kDefaultBrowserFREPromoWindow));
+
+  task_environment_.FastForwardBy(base::Minutes(1));
+  EXPECT_FALSE(
+      WasDefaultBrowserFREPromoShownRecently(kDefaultBrowserFREPromoWindow));
+
+  // Timestamps in the future (e.g., after a backward clock adjustment) are
+  // outside the window.
+  local_state()->SetTime(prefs::kIosDefaultBrowserFREPromoShownTime,
+                         base::Time::Now() + base::Minutes(1));
+  EXPECT_FALSE(
+      WasDefaultBrowserFREPromoShownRecently(kDefaultBrowserFREPromoWindow));
 }
 }  // namespace

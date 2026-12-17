@@ -243,6 +243,9 @@ void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
   registry->RegisterTimePref(prefs::kIosDefaultBrowserBlueDotPromoFirstDisplay,
                              base::Time());
 
+  registry->RegisterTimePref(prefs::kIosDefaultBrowserFREPromoShownTime,
+                             base::Time());
+
   registry->RegisterIntegerPref(prefs::kIosDefaultBrowserPromoLastAction, -1);
   registry->RegisterIntegerPref(prefs::kIosDefaultBrowserPromoLastActionSurface,
                                 0);

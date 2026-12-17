@@ -26,6 +26,7 @@
 #import "base/notreached.h"
 #import "base/sequence_checker.h"
 #import "base/strings/strcat.h"
+#import "base/time/time.h"
 #import "components/metrics/metrics_log_uploader.h"
 #import "components/segmentation_platform/embedder/default_model/device_switcher_model.h"
 #import "components/segmentation_platform/embedder/default_model/device_switcher_result_dispatcher.h"
@@ -273,8 +274,8 @@ base::flat_set<GaiaId> CollectGaiaIds(
   return base::flat_set<GaiaId>(std::move(gaia_ids));
 }
 
-// Records base, SegmentationPlatform, and abandonment Default Browser UMA
-// histograms and returns the captured samples for SwitcherInfo recording.
+// Records base and abandonment Default Browser UMA histograms and returns the
+// captured samples for signal-sliced recording.
 DefaultBrowserHistogramSamples ProvideUmaHistograms() {
   const DefaultBrowserHistogramSamples samples = {{
       {"IOS.IsDefaultBrowser", IsChromeLikelyDefaultBrowser7Days()},
@@ -288,9 +289,6 @@ DefaultBrowserHistogramSamples ProvideUmaHistograms() {
   for (const DefaultBrowserHistogramSample& sample : samples) {
     base::UmaHistogramBoolean(sample.histogram_name, sample.is_default_browser);
   }
-
-  RecordSignalHistograms(kSegmentationPlatformSignalName,
-                         GetDeviceSwitcherSignalStatus(), samples);
 
   base::UmaHistogramBoolean("IOS.DefaultBrowserAbandonment21To7",
                             IsChromePotentiallyNoLongerDefaultBrowser(21, 7));
@@ -445,6 +443,11 @@ void IOSChromeDefaultBrowserMetricsProvider::ProvideCurrentSessionData(
 
 void IOSChromeDefaultBrowserMetricsProvider::RecordUmaHistograms() {
   const DefaultBrowserHistogramSamples samples = ProvideUmaHistograms();
+  if (!WasDefaultBrowserFREPromoShownRecently(kDefaultBrowserFREPromoWindow)) {
+    return;
+  }
+  RecordSignalHistograms(kSegmentationPlatformSignalName,
+                         GetDeviceSwitcherSignalStatus(), samples);
   if (base::FeatureList::IsEnabled(
           first_run::kRecordSwitcherInfoDefaultBrowserMetrics)) {
     switcher_info_cache_->RecordHistograms(samples);

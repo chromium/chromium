@@ -28,6 +28,7 @@
 #import "ios/chrome/browser/first_run/public/features.h"
 #import "ios/chrome/browser/segmentation_platform/model/segmentation_platform_service_factory.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
+#import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_manager_ios.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
@@ -78,6 +79,7 @@ class IOSChromeDefaultBrowserMetricsProviderTest : public PlatformTest {
   void SetUp() override {
     PlatformTest::SetUp();
     ClearDefaultBrowserPromoData();
+    RecordDefaultBrowserFREPromoShown();
   }
 
   void TearDown() override {
@@ -135,6 +137,18 @@ class IOSChromeDefaultBrowserMetricsProviderTest : public PlatformTest {
     AuthenticationServiceFactory::GetForProfile(profile)->SignIn(
         identities.front(), signin_metrics::AccessPoint::kStartPage);
     return profile;
+  }
+
+  // Configures both `SwitcherInfo` and `SegmentationPlatform` signals as an
+  // Android switcher for a signed-in profile.
+  void AddAndroidSwitcherProfile() {
+    ios::provider::test::SetSwitcherInfoResult(
+        ios::provider::SwitcherInfoResult{
+            .switcher_status = ios::provider::SwitcherStatus::kSwitcher,
+            .is_chrome_user = true});
+    AddSignedInProfile(
+        {[FakeSystemIdentity fakeIdentity1]},
+        {segmentation_platform::DeviceSwitcherModel::kAndroidPhoneLabel});
   }
 
   web::WebTaskEnvironment task_environment_{
@@ -1121,5 +1135,90 @@ TEST_F(IOSChromeDefaultBrowserMetricsProviderTest,
         base::StrCat({histogram, ".SwitcherInfo.NotAndroidSwitcher"}), 0);
     histogram_tester_.ExpectTotalCount(
         base::StrCat({histogram, ".SwitcherInfo.ServiceError"}), 0);
+  }
+}
+
+// Tests that when the Default Browser FRE promo has not been shown, base
+// Default Browser histograms are recorded without signal-sliced histograms or
+// `GetSwitcherInfo()` calls.
+TEST_F(IOSChromeDefaultBrowserMetricsProviderTest,
+       SkipsSignalHistogramsWhenFREPromoNotShown) {
+  GetApplicationContext()->GetLocalState()->ClearPref(
+      prefs::kIosDefaultBrowserFREPromoShownTime);
+  AddAndroidSwitcherProfile();
+
+  IOSChromeDefaultBrowserMetricsProvider provider(
+      metrics::MetricsLogUploader::MetricServiceType::UMA);
+  provider.OnDidCreateMetricsLog();
+  task_environment_.FastForwardBy(base::Seconds(1));
+
+  EXPECT_EQ(ios::provider::test::GetSwitcherInfoCallCount(), 0);
+  for (const char* histogram : kDefaultBrowserHistograms) {
+    histogram_tester_.ExpectUniqueSample(histogram, false, 1);
+    histogram_tester_.ExpectTotalCount(
+        base::StrCat({histogram, ".SegmentationPlatform.AndroidSwitcher"}), 0);
+    histogram_tester_.ExpectTotalCount(
+        base::StrCat({histogram, ".SegmentationPlatform.Unknown"}), 0);
+    histogram_tester_.ExpectTotalCount(
+        base::StrCat({histogram, ".SwitcherInfo.AndroidSwitcher"}), 0);
+    histogram_tester_.ExpectTotalCount(
+        base::StrCat({histogram, ".SwitcherInfo.Unknown"}), 0);
+  }
+}
+
+// Tests that signal-sliced Default Browser histograms are still recorded at the
+// 30-day boundary after the Default Browser FRE promo was shown.
+TEST_F(IOSChromeDefaultBrowserMetricsProviderTest,
+       RecordsSignalHistogramsAtFREPromoWindowBoundary) {
+  GetApplicationContext()->GetLocalState()->SetTime(
+      prefs::kIosDefaultBrowserFREPromoShownTime,
+      base::Time::Now() - kDefaultBrowserFREPromoWindow);
+  AddAndroidSwitcherProfile();
+
+  IOSChromeDefaultBrowserMetricsProvider provider(
+      metrics::MetricsLogUploader::MetricServiceType::UMA);
+  provider.OnDidCreateMetricsLog();
+  task_environment_.FastForwardBy(base::Seconds(1));
+
+  EXPECT_EQ(ios::provider::test::GetSwitcherInfoCallCount(), 1);
+  for (const char* histogram : kDefaultBrowserHistograms) {
+    histogram_tester_.ExpectUniqueSample(
+        base::StrCat({histogram, ".SegmentationPlatform.AndroidSwitcher"}),
+        false, 1);
+    histogram_tester_.ExpectUniqueSample(
+        base::StrCat({histogram, ".SwitcherInfo.AndroidSwitcher"}), false, 1);
+  }
+}
+
+// Tests that once more than 30 days have elapsed since the Default Browser FRE
+// promo was shown, signal-sliced histograms stop recording and
+// `GetSwitcherInfo()` is no longer called even if on-device identities change.
+TEST_F(IOSChromeDefaultBrowserMetricsProviderTest,
+       StopsRecordingSignalHistogramsAfterFREPromoWindowExpires) {
+  AddAndroidSwitcherProfile();
+
+  IOSChromeDefaultBrowserMetricsProvider provider(
+      metrics::MetricsLogUploader::MetricServiceType::UMA);
+  provider.OnDidCreateMetricsLog();
+  task_environment_.FastForwardBy(base::Seconds(1));
+  ASSERT_EQ(ios::provider::test::GetSwitcherInfoCallCount(), 1);
+
+  GetApplicationContext()->GetLocalState()->SetTime(
+      prefs::kIosDefaultBrowserFREPromoShownTime,
+      base::Time::Now() - kDefaultBrowserFREPromoWindow - base::Seconds(1));
+  LogOpenHTTPURLFromExternalURL();
+  AddIdentity([FakeSystemIdentity fakeIdentity2]);
+  provider.OnDidCreateMetricsLog();
+  task_environment_.FastForwardBy(base::Seconds(1));
+
+  EXPECT_EQ(ios::provider::test::GetSwitcherInfoCallCount(), 1);
+  for (const char* histogram : kDefaultBrowserHistograms) {
+    histogram_tester_.ExpectBucketCount(histogram, false, 1);
+    histogram_tester_.ExpectBucketCount(histogram, true, 1);
+    histogram_tester_.ExpectUniqueSample(
+        base::StrCat({histogram, ".SegmentationPlatform.AndroidSwitcher"}),
+        false, 1);
+    histogram_tester_.ExpectUniqueSample(
+        base::StrCat({histogram, ".SwitcherInfo.AndroidSwitcher"}), false, 1);
   }
 }

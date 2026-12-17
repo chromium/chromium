@@ -73,6 +73,7 @@ source_set("unit_tests") {
     "//components/sync:test_support",
     "//components/web_resource",
     "//ios/chrome/app/strings",
+    "//ios/chrome/browser/default_browser/model:utils",
     "//ios/chrome/browser/feature_engagement/model",
     "//ios/chrome/browser/first_run/default_browser/ui",
     "//ios/chrome/browser/first_run/model",

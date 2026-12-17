@@ -4891,10 +4891,11 @@ chromium-metrics-reviews@google.com.
     Records whether the user was deemed to have set Chrome as the device's
     default browser (opened a link in Chrome in the last {NumberOfDays} days),
     sliced by the {Signal} signal when {SignalStatus}. Logged once per metrics
-    log upload alongside IOS.IsDefaultBrowser{NumberOfDays} to measure the
-    precision and recall of segmentation signals. For SwitcherInfo, the resolved
-    status (including failures) is cached in memory per session for the current
-    set of on-device accounts and invalidated when that set changes.
+    log upload alongside IOS.IsDefaultBrowser{NumberOfDays} for 30 days after
+    the Default Browser First Run (or Deferred First Run) promo is shown, to
+    measure the precision and recall of segmentation signals. For SwitcherInfo,
+    the resolved status (including failures) is cached in memory per session for
+    the current set of on-device accounts and invalidated when that set changes.
   </summary>
   <token key="NumberOfDays">
     <variant name="" summary="7"/>

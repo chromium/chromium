@@ -135,9 +135,10 @@ void NotifyOmniboxTextCopyPasteAndNavigate(
 }
 
 void NotifyDefaultBrowserFREPromoShown(feature_engagement::Tracker* tracker) {
-  if (!tracker) {
-    return;
+  RecordDefaultBrowserFREPromoShown();
+  if (tracker) {
+    tracker->NotifyEvent(
+        feature_engagement::events::kIOSDefaultBrowserFREShown);
   }
-  tracker->NotifyEvent(feature_engagement::events::kIOSDefaultBrowserFREShown);
 }
 }  // namespace default_browser
