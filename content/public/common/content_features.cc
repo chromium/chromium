@@ -731,9 +731,6 @@ BASE_FEATURE(kNetworkServiceInProcess,
 // Feature which disables caching a previous selection menu object.
 BASE_FEATURE(kNoSelectionMenuCaching, base::FEATURE_DISABLED_BY_DEFAULT);
 
-// Feature which holdbacks NoStatePrefetch on all surfaces.
-BASE_FEATURE(kNoStatePrefetchHoldback, base::FEATURE_DISABLED_BY_DEFAULT);
-
 // Kill-switch for observing in-process URLLoaderFactory disconnects in
 // RenderFrameHostImpl and DedicatedWorkerHost when
 // StoragePartition::ResetURLLoaderFactories() runs (e.g., when

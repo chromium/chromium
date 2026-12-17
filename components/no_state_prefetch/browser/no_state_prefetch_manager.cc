@@ -50,7 +50,6 @@
 #include "content/public/browser/site_instance.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
-#include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/common/url_constants.h"
 #include "net/http/http_cache.h"
@@ -61,7 +60,6 @@ using content::BrowserThread;
 using content::PreloadingAttempt;
 using content::PreloadingEligibility;
 using content::PreloadingFailureReason;
-using content::PreloadingHoldbackStatus;
 using content::PreloadingTriggeringOutcome;
 using content::RenderViewHost;
 using content::SessionStorageNamespaceHandle;
@@ -534,14 +532,6 @@ NoStatePrefetchManager::StartPrefetchingWithPreconnectFallback(
   // NoStatePrefetch is now eligible to be triggered.
   SetPreloadingEligibility(attempt.get(), PreloadingEligibility::kEligible);
 
-  // In addition to the globally-controlled preloading config, check for the
-  // feature-specific holdback. We disable the feature if the user is in either
-  // of those holdbacks.
-  if (base::FeatureList::IsEnabled(features::kNoStatePrefetchHoldback)) {
-    if (attempt) {
-      attempt->SetHoldbackStatus(PreloadingHoldbackStatus::kHoldback);
-    }
-  }
   if (attempt && attempt->ShouldHoldback()) {
     SetPrefetchFinalStatusForUrl(url, FINAL_STATUS_PREFETCH_HOLDBACK);
     SkipNoStatePrefetchContentsAndMaybePreconnect(
