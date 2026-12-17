@@ -31,3 +31,13 @@
     --toolbar-menu-icon-color: rgba(199, 199, 199, 1);
   }
 }
+
+:host([debug-ui-borders])::after {
+  border: 2px dashed red;
+  box-sizing: border-box;
+  content: '';
+  inset: 0;
+  pointer-events: none;
+  position: fixed;
+  z-index: 2147483647;
+}
