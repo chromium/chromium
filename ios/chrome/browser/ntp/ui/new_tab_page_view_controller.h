@@ -1,0 +1,141 @@
+// Copyright 2020 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#ifndef IOS_CHROME_BROWSER_NTP_UI_NEW_TAB_PAGE_VIEW_CONTROLLER_H_
+#define IOS_CHROME_BROWSER_NTP_UI_NEW_TAB_PAGE_VIEW_CONTROLLER_H_
+
+#import <UIKit/UIKit.h>
+
+#import "base/ios/block_types.h"
+#import "ios/chrome/browser/ntp/ui/new_tab_page_consumer.h"
+#import "ios/chrome/browser/shared/ui/util/ui_view_controller_with_display_tracing.h"
+
+@class ContentSuggestionsViewController;
+@class FeedHeaderViewController;
+@class FeedMetricsRecorder;
+@class FeedWrapperViewController;
+typedef NS_ENUM(NSInteger, FeedLayoutUpdateType);
+@protocol HelpCommands;
+@class LayoutGuideCenter;
+@class MagicStackCollectionViewController;
+@protocol NewTabPageCommands;
+@protocol NewTabPageContentDelegate;
+@protocol NewTabPageShortcutsHandler;
+@class NewTabPageHeaderView;
+@protocol NewTabPageMutator;
+@class NewTabPageViewController;
+@protocol OverscrollActionsControllerDelegate;
+
+// View controller containing all the content presented on a standard,
+// non-incognito new tab page.
+@interface NewTabPageViewController
+    : UIViewControllerWithDisplayTracing <NewTabPageConsumer,
+                                          NewTabPageScrollConsumer,
+                                          UIScrollViewDelegate>
+
+// View controller wrapping the feed.
+@property(nonatomic, strong)
+    FeedWrapperViewController* feedWrapperViewController;
+
+// Delegate for the overscroll actions.
+@property(nonatomic, weak) id<OverscrollActionsControllerDelegate>
+    overscrollDelegate;
+
+// The NTP header, containing the fake omnibox and the doodle.
+@property(nonatomic, strong) NewTabPageHeaderView* headerView;
+
+// Delegate for actions relating to the NTP content.
+@property(nonatomic, weak) id<NewTabPageContentDelegate> NTPContentDelegate;
+
+// The view controller representing the content suggestions. Will NOT be set if
+// 1) content suggestions would not be shown, or 2) would be a part of the magic
+// stack.
+@property(nonatomic, strong)
+    ContentSuggestionsViewController* contentSuggestionsViewController;
+
+@property(nonatomic, strong)
+    MagicStackCollectionViewController* magicStackCollectionView;
+
+// Feed metrics recorder.
+@property(nonatomic, weak) FeedMetricsRecorder* feedMetricsRecorder;
+
+// Whether or not the feed is visible.
+@property(nonatomic, assign) BOOL feedVisible;
+
+// The view controller representing the NTP feed header.
+@property(nonatomic, weak) FeedHeaderViewController* feedHeaderViewController;
+
+// The view controller representing the Feed top section (between the feed
+// header and the feed collection).
+@property(nonatomic, weak) UIViewController* feedTopSectionViewController;
+
+// Whether the feed top section has content to show and is visible.
+@property(nonatomic, assign) BOOL feedTopSectionVisible;
+
+// In-product help handle for displaying IPH bubbles relating to the NTP.
+@property(nonatomic, weak) id<HelpCommands> helpHandler;
+
+// Whether or not this NTP has fully appeared for the first time yet. This value
+// remains YES if viewDidAppear has been called.
+@property(nonatomic, assign) BOOL viewDidAppear;
+
+// `YES` if the omnibox should be focused on when the view appears for voice
+// over.
+@property(nonatomic, assign) BOOL focusAccessibilityOmniboxWhenViewAppears;
+
+// The mutator to provide updates to the NTP mediator.
+@property(nonatomic, weak) id<NewTabPageMutator> mutator;
+
+// Handles the actions for the NTP shortcuts, like Lens or voice search.
+@property(nonatomic, weak) id<NewTabPageShortcutsHandler> NTPShortcutsHandler;
+
+// The layout guide center for referencing views.
+@property(nonatomic, weak) LayoutGuideCenter* layoutGuideCenter;
+
+// Initializes the new tab page view controller.
+- (instancetype)init NS_DESIGNATED_INITIALIZER;
+
+- (instancetype)initWithNibName:(NSString*)name
+                         bundle:(NSBundle*)bundle NS_UNAVAILABLE;
+- (instancetype)initWithCoder:(NSCoder*)coder NS_UNAVAILABLE;
+
+// Called when a snapshot of the content will be taken.
+- (void)willUpdateSnapshot;
+
+// Lays out content above feed and adjusts content suggestions.
+- (void)updateNTPLayout;
+
+// Signals to the ViewController that the height above the feed needs to be
+// recalculated. Usually called in response to an event that happens after
+// all the content has been loaded (example: a UI element expanding). Keeps
+// the scroll position from the top the same.
+- (void)updateHeightAboveFeed;
+
+// Lays out and re-configures the NTP content after changing the containing
+// collection view, such as when changing feeds.
+- (void)layoutContentInParentCollectionView;
+
+// Resets hierarchy of views and view controllers.
+- (void)resetViewHierarchy;
+
+// Resets any relevant NTP states due for a content reload.
+- (void)resetStateUponReload;
+
+// Sets the feed collection contentOffset to the top of the page. Resets fake
+// omnibox back to initial state.
+- (void)setContentOffsetToTop;
+
+// Signals that the feed has completed its updates (i.e. loading cards).
+- (void)feedLayoutDidEndUpdatesWithType:(FeedLayoutUpdateType)type;
+
+// Clears state and delegates.
+- (void)invalidate;
+
+// Plays a radial wipe animation hiding the Magic Stack and Discover feed views,
+// then executes `completion`.
+- (void)animateHideMagicStackAndFeedWithCompletion:(ProceduralBlock)completion;
+
+@end
+
+#endif  // IOS_CHROME_BROWSER_NTP_UI_NEW_TAB_PAGE_VIEW_CONTROLLER_H_

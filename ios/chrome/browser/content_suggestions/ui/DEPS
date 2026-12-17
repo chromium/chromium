@@ -3,3 +3,11 @@ include_rules = [
   "+ios/chrome/browser/ntp/ui/theme",
   # keep-sorted end
 ]
+
+specific_include_rules = {
+  "content_suggestions_collection_utils\\.mm": [
+    # keep-sorted start
+    "+ios/chrome/browser/ntp/ui/new_tab_page_utils.h",
+    # keep-sorted end
+  ],
+}

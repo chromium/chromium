@@ -1,0 +1,108 @@
+// Copyright 2023 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#ifndef IOS_CHROME_BROWSER_NTP_UI_NEW_TAB_PAGE_HEADER_VIEW_H_
+#define IOS_CHROME_BROWSER_NTP_UI_NEW_TAB_PAGE_HEADER_VIEW_H_
+
+#import <UIKit/UIKit.h>
+
+#import "ios/chrome/browser/content_suggestions/ui/user_account_image_update_delegate.h"
+#import "ios/chrome/browser/ntp/search_engine_logo/ui/search_engine_logo_consumer.h"
+#import "ios/chrome/browser/ntp/ui/new_tab_page_header_consumer.h"
+
+@class FakeLocationBarView;
+@class NTPIdentityDiscButton;
+@class LayoutGuideCenter;
+@class NewTabPageColorPalette;
+@protocol NewTabPageShortcutsHandler;
+@protocol NewTabPageHeaderCommands;
+@protocol NewTabPageMutator;
+@protocol HelpCommands;
+enum class SearchEngineLogoState;
+@class TabGroupIndicatorView;
+
+// Header view for the NTP. The header view contains all views that are
+// displayed above the list of most visited sites, which includes the
+// primary toolbar, doodle, and fake omnibox.
+@interface NewTabPageHeaderView : UIView <NewTabPageHeaderConsumer,
+                                          SearchEngineLogoConsumer,
+                                          UserAccountImageUpdateDelegate>
+// Returns the toolbar view.
+@property(nonatomic, readonly) UIView* toolBarView;
+
+// The layout guide center for the current scene. Owned by this view's owning
+// view controller.
+@property(nonatomic, weak) LayoutGuideCenter* layoutGuideCenter;
+
+// View that contains tab group information.
+@property(nonatomic, weak) TabGroupIndicatorView* tabGroupIndicatorView;
+
+// Sets whether Google is the default search engine.
+@property(nonatomic, assign) BOOL isGoogleDefaultSearchEngine;
+
+// Name of the default search engine. Used for the omnibox placeholder text.
+@property(nonatomic, copy) NSString* placeholderText;
+
+// Handles the actions for the NTP shortcuts, like Lens or voice search.
+@property(nonatomic, weak) id<NewTabPageShortcutsHandler> NTPShortcutsHandler;
+
+// Handler for dispatched commands.
+@property(nonatomic, weak) id<NewTabPageHeaderCommands> commandHandler;
+
+// The scroll progress of the fakebox animation (0.0 to 1.0).
+@property(nonatomic, assign, readonly) CGFloat scrollProgress;
+
+// The mutator for the NTP.
+@property(nonatomic, weak) id<NewTabPageMutator> mutator;
+
+// In-product help handler.
+@property(nonatomic, weak) id<HelpCommands> helpHandler;
+
+// Whether the NTP is currently showing.
+@property(nonatomic, assign, getter=isShowing) BOOL showing;
+
+// The search engine logo view.
+@property(nonatomic, weak) UIView* searchEngineLogoView;
+
+// Initializes the view with the Lens and customization menu badge status.
+- (instancetype)initWithUseNewBadgeForLensButton:(BOOL)useNewBadgeForLensButton
+                 useNewBadgeForCustomizationMenu:
+                     (BOOL)useNewBadgeForCustomizationMenu
+    NS_DESIGNATED_INITIALIZER;
+
+- (instancetype)initWithFrame:(CGRect)frame NS_UNAVAILABLE;
+- (instancetype)initWithCoder:(NSCoder*)coder NS_UNAVAILABLE;
+
+// Sets up the subviews (fake omnibox, tap view) after properties are set.
+- (void)setupSubviews;
+
+// Hides the new feature badge on the Home customization menu's entrypoint.
+- (void)hideBadgeOnCustomizationMenu;
+
+// Updates the fake omnibox layout for the given scroll offset.
+- (void)updateFakeOmniboxForOffset:(CGFloat)offset
+                       screenWidth:(CGFloat)screenWidth
+                    safeAreaInsets:(UIEdgeInsets)safeAreaInsets;
+
+// Returns the height of the header.
+- (CGFloat)headerHeight;
+
+// Notifies the view that it appeared.
+- (void)didAppear;
+
+// Sends notification to focus the accessibility of the omnibox.
+- (void)focusAccessibilityOnOmnibox;
+
+// Returns the view containing the fake omnibox.
+- (UIView*)fakeOmniboxView;
+
+// Sets the overflow menu blue dot visibility.
+- (void)setOverflowMenuBlueDot:(BOOL)hasBlueDot;
+
+// Sets the menu to be shown by the plus button.
+- (void)setPlusButtonMenu:(UIMenu*)menu;
+
+@end
+
+#endif  // IOS_CHROME_BROWSER_NTP_UI_NEW_TAB_PAGE_HEADER_VIEW_H_

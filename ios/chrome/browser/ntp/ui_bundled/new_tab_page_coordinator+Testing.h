@@ -7,9 +7,9 @@
 
 #import "ios/chrome/browser/content_suggestions/coordinator/content_suggestions_delegate.h"
 #import "ios/chrome/browser/ntp/public/new_tab_page_actions_delegate.h"
-#import "ios/chrome/browser/ntp/ui_bundled/feed_wrapper_view_controller.h"
+#import "ios/chrome/browser/ntp/ui/feed_wrapper_view_controller.h"
+#import "ios/chrome/browser/ntp/ui/new_tab_page_header_commands.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_coordinator.h"
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_header_commands.h"
 
 @class ContentSuggestionsCoordinator;
 @class FeedHeaderViewController;

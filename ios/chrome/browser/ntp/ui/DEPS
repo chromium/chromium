@@ -1,0 +1,45 @@
+include_rules = [
+  # keep-sorted start
+  "+ios/chrome/browser/content_suggestions/magic_stack/public",
+  "+ios/chrome/browser/content_suggestions/magic_stack/ui",
+  "+ios/chrome/browser/content_suggestions/most_visited_tiles/ui",
+  "+ios/chrome/browser/content_suggestions/public",
+  "+ios/chrome/browser/content_suggestions/ui",
+  "+ios/chrome/browser/home_customization/ui",
+  "+ios/chrome/browser/lens/ui_bundled",
+  "+ios/chrome/browser/location_bar/ui_bundled",
+  "+ios/chrome/browser/toolbar/ui",
+  # keep-sorted end
+]
+
+specific_include_rules = {
+  "new_tab_page_header_view\\.mm": [
+    # keep-sorted start
+    "+ios/chrome/browser/bubble/public/in_product_help_type.h",
+    "+ios/chrome/browser/toolbar/tab_group/ui",
+    # keep-sorted end
+  ],
+  "new_tab_page_redesign_view_controller\\.mm": [
+    # keep-sorted start
+    # TODO(crbug.com/526677926): Route metrics recording through the mediator or
+    # delegate instead of importing a model class from ui/.
+    "+ios/chrome/browser/content_suggestions/model/content_suggestions_metrics_recorder.h",
+    # keep-sorted end
+  ],
+  "new_tab_page_utils\\.mm": [
+    # keep-sorted start
+    "+ios/chrome/browser/content_suggestions/most_visited_tiles/public",
+    "+ios/chrome/browser/first_run/public/first_run_util.h",
+    # keep-sorted end
+  ],
+  "new_tab_page_view_controller\\.mm": [
+    # keep-sorted start
+    "+ios/chrome/browser/overscroll_actions/ui_bundled/overscroll_actions_controller.h",
+    # keep-sorted end
+  ],
+  "ntp_identity_disc_button\\.mm": [
+    # keep-sorted start
+    "+ios/chrome/browser/signin/ui/avatar",
+    # keep-sorted end
+  ],
+}

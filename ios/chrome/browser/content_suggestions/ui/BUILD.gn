@@ -57,7 +57,7 @@ source_set("ui_util") {
     "//ios/chrome/browser/ntp/public:constants",
     "//ios/chrome/browser/ntp/public:feature_flags",
     "//ios/chrome/browser/ntp/search_engine_logo/ui",
-    "//ios/chrome/browser/ntp/ui_bundled:utils",
+    "//ios/chrome/browser/ntp/ui:utils",
     "//ios/chrome/browser/shared/public/features",
     "//ios/chrome/browser/shared/ui/elements",
     "//ios/chrome/browser/shared/ui/symbols",

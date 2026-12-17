@@ -1,0 +1,146 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+source_set("ui") {
+  sources = [
+    "fake_location_bar_view.h",
+    "fake_location_bar_view.mm",
+    "feed_header_view_controller.h",
+    "feed_header_view_controller.mm",
+    "feed_wrapper_view_controller.h",
+    "feed_wrapper_view_controller.mm",
+    "new_tab_page_bottom_sheet_view_controller.h",
+    "new_tab_page_bottom_sheet_view_controller.mm",
+    "new_tab_page_consumer.h",
+    "new_tab_page_content_delegate.h",
+    "new_tab_page_header_commands.h",
+    "new_tab_page_header_consumer.h",
+    "new_tab_page_header_view.h",
+    "new_tab_page_header_view.mm",
+    "new_tab_page_mutator.h",
+    "new_tab_page_redesign_view_controller.h",
+    "new_tab_page_redesign_view_controller.mm",
+    "new_tab_page_shortcuts_handler.h",
+    "new_tab_page_view_controller.h",
+    "new_tab_page_view_controller.mm",
+    "ntp_identity_disc_button.h",
+    "ntp_identity_disc_button.mm",
+    "ntp_quick_action_button.h",
+    "ntp_quick_action_button.mm",
+    "ntp_quick_actions_view_controller.h",
+    "ntp_quick_actions_view_controller.mm",
+    "ntp_tools_menu_button.h",
+    "ntp_tools_menu_button.mm",
+    "scroll_delegate_proxy.h",
+    "scroll_delegate_proxy.mm",
+  ]
+  public_deps = [
+    "//base",
+    "//ios/chrome/browser/content_suggestions/ui",
+    "//ios/chrome/browser/content_suggestions/ui:public",
+    "//ios/chrome/browser/ntp/search_engine_logo/ui",
+    "//ios/chrome/browser/shared/ui/elements",
+    "//ios/chrome/browser/shared/ui/util",
+  ]
+  deps = [
+    ":utils",
+    "//components/strings",
+    "//ios/chrome/app/strings",
+    "//ios/chrome/browser/bubble/public",
+    "//ios/chrome/browser/content_suggestions/magic_stack/public:constants",
+    "//ios/chrome/browser/content_suggestions/magic_stack/public:utils",
+    "//ios/chrome/browser/content_suggestions/magic_stack/ui",
+    "//ios/chrome/browser/content_suggestions/model:metrics_recorder",
+    "//ios/chrome/browser/content_suggestions/most_visited_tiles/ui",
+    "//ios/chrome/browser/content_suggestions/public:ntp_home_constants",
+    "//ios/chrome/browser/content_suggestions/ui:ui_util",
+    "//ios/chrome/browser/home_customization/ui",
+    "//ios/chrome/browser/lens/ui_bundled:lens_availability",
+    "//ios/chrome/browser/location_bar/ui_bundled:constants",
+    "//ios/chrome/browser/ntp/public",
+    "//ios/chrome/browser/ntp/public:constants",
+    "//ios/chrome/browser/ntp/public:feature_flags",
+    "//ios/chrome/browser/ntp/shared/metrics",
+    "//ios/chrome/browser/ntp/shared/metrics:constants",
+    "//ios/chrome/browser/ntp/ui/resources:animation_files",
+    "//ios/chrome/browser/ntp/ui/theme",
+    "//ios/chrome/browser/overscroll_actions/ui_bundled",
+    "//ios/chrome/browser/shared/model/utils",
+    "//ios/chrome/browser/shared/public/commands",
+    "//ios/chrome/browser/shared/public/features",
+    "//ios/chrome/browser/shared/ui/elements/gradient",
+    "//ios/chrome/browser/shared/ui/symbols",
+    "//ios/chrome/browser/shared/ui/util:util_swift",
+    "//ios/chrome/browser/shared/ui/util:vertical_bar_util",
+    "//ios/chrome/browser/signin/ui/avatar",
+    "//ios/chrome/browser/toolbar/tab_group/ui",
+    "//ios/chrome/browser/toolbar/tab_group/ui:constants",
+    "//ios/chrome/browser/toolbar/ui:constants",
+    "//ios/chrome/browser/toolbar/ui:utils",
+    "//ios/chrome/common:string_conversions",
+    "//ios/chrome/common:timing",
+    "//ios/chrome/common/ui/animations:radial_wipe_animation",
+    "//ios/chrome/common/ui/colors",
+    "//ios/chrome/common/ui/util",
+    "//ios/chrome/common/ui/util:dynamic_type_util",
+    "//ui/base",
+  ]
+  frameworks = [
+    "CoreGraphics.framework",
+    "QuartzCore.framework",
+    "UIKit.framework",
+  ]
+}
+
+source_set("utils") {
+  sources = [
+    "new_tab_page_utils.h",
+    "new_tab_page_utils.mm",
+  ]
+  deps = [
+    "//ios/chrome/browser/content_suggestions/most_visited_tiles/public",
+    "//ios/chrome/browser/content_suggestions/most_visited_tiles/ui",
+    "//ios/chrome/browser/first_run/public:utils",
+    "//ios/chrome/browser/ntp/public:constants",
+    "//ios/chrome/browser/ntp/public:feature_flags",
+    "//ios/chrome/browser/ntp/ui/theme",
+    "//ios/chrome/common/ui/colors",
+    "//ios/chrome/common/ui/util",
+  ]
+  frameworks = [ "UIKit.framework" ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [
+    "new_tab_page_bottom_sheet_view_controller_unittest.mm",
+    "new_tab_page_header_view_unittest.mm",
+    "new_tab_page_redesign_view_controller_unittest.mm",
+    "new_tab_page_utils_unittest.mm",
+    "ntp_quick_actions_view_controller_unittest.mm",
+  ]
+  deps = [
+    ":ui",
+    ":utils",
+    "//base/test:test_support",
+    "//ios/chrome/app/strings",
+    "//ios/chrome/browser/content_suggestions/magic_stack/public:constants",
+    "//ios/chrome/browser/content_suggestions/magic_stack/ui",
+    "//ios/chrome/browser/content_suggestions/most_visited_tiles/ui",
+    "//ios/chrome/browser/content_suggestions/ui:ui_util",
+    "//ios/chrome/browser/ntp/public:constants",
+    "//ios/chrome/browser/ntp/public:feature_flags",
+    "//ios/chrome/browser/ntp/ui/theme",
+    "//ios/chrome/browser/shared/public/features",
+    "//ios/chrome/browser/shared/ui/util:util_swift",
+    "//ios/chrome/browser/shared/ui/util:vertical_bar_util",
+    "//ios/chrome/browser/toolbar/ui:constants",
+    "//ios/chrome/common/ui/colors",
+    "//ios/chrome/test:test_support",
+    "//ios/chrome/test/app:test_support",
+    "//testing/gtest",
+    "//third_party/ocmock",
+    "//ui/base",
+  ]
+}
