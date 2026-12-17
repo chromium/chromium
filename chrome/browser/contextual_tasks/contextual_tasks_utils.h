@@ -133,6 +133,15 @@ bool CanShareTabContext(Profile* profile);
 tabs::TabInterface* GetTabForProfile(int32_t tab_id,
                                      const Profile* expected_profile);
 
+// Resolves a persisted `SessionID` value to a `TabHandle` ID for a restored
+// tab in `expected_profile`. If `SessionMappedTabHandleFactory` maps
+// `session_id` to a live handle, returns that handle only when it belongs to
+// `expected_profile` (otherwise `tabs::TabHandle::NullValue`). If unmapped,
+// preserves a valid `session_id` only when it does not collide with any live
+// `tabs::TabHandle`.
+int32_t ResolveRestoredTabIdForProfile(int32_t session_id,
+                                       const Profile* expected_profile);
+
 // Creates the image encoding options used for uploading images and tab
 // viewports.
 lens::ImageEncodingOptions CreateImageEncodingOptions();

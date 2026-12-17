@@ -59,7 +59,6 @@
 #include "components/omnibox/common/logger.h"
 #include "components/prefs/pref_service.h"
 #include "components/sessions/core/session_id.h"
-#include "components/tabs/public/tab_handle_factory.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/navigation_controller.h"
@@ -729,6 +728,7 @@ void ContextualTasksPageHandler::OnContextFetchedForTabs(
     return;
   }
 
+  const Profile* const profile = web_ui_controller_->GetProfile();
   std::vector<searchbox::mojom::TabInfoPtr> tabs;
   for (const auto& tab : restored_tabs) {
     auto tab_info = searchbox::mojom::TabInfo::New();
@@ -736,15 +736,8 @@ void ContextualTasksPageHandler::OnContextFetchedForTabs(
     tab_info->title = tab.title;
     const int32_t session_id =
         tab.tab_id.value_or(SessionID::InvalidValue().id());
-    const int32_t handle = tabs::SessionMappedTabHandleFactory::GetInstance()
-                               .GetHandleForSessionId(session_id);
-    if (handle != tabs::TabHandle::NullValue) {
-      tab_info->tab_id = handle;
-    } else if (SessionID::IsValidValue(session_id)) {
-      tab_info->tab_id = session_id;
-    } else {
-      tab_info->tab_id = tabs::TabHandle::NullValue;
-    }
+    tab_info->tab_id =
+        contextual_tasks::ResolveRestoredTabIdForProfile(session_id, profile);
     tabs.push_back(std::move(tab_info));
   }
   web_ui_controller_->OnRestoredTabsFetched(std::move(tabs));

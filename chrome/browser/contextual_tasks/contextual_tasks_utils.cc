@@ -43,6 +43,8 @@
 #include "components/optimization_guide/content/browser/page_context_eligibility_observer.h"
 #include "components/search_engines/util.h"  // For IsAimURL(), IsAimZeroStateURL().
 #include "components/sessions/content/session_tab_helper.h"
+#include "components/sessions/core/session_id.h"
+#include "components/tabs/public/tab_handle_factory.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
@@ -66,7 +68,6 @@
 #include "components/lens/lens_overlay_mime_type.h"
 #include "components/omnibox/common/composebox_features.h"
 #include "components/omnibox/common/omnibox_features.h"
-#include "components/sessions/core/session_id.h"
 #include "components/strings/grit/components_strings.h"
 #include "ui/actions/actions.h"
 #include "ui/base/models/image_model.h"
@@ -470,6 +471,27 @@ tabs::TabInterface* GetTabForProfile(int32_t tab_id,
   }
   tabs::TabInterface* const tab = tabs::TabHandle(tab_id).Get();
   return (tab && tab->GetProfile() == expected_profile) ? tab : nullptr;
+}
+
+int32_t ResolveRestoredTabIdForProfile(int32_t session_id,
+                                       const Profile* expected_profile) {
+  const int32_t mapped_handle =
+      tabs::SessionMappedTabHandleFactory::GetInstance().GetHandleForSessionId(
+          session_id);
+  if (mapped_handle != tabs::TabHandle::NullValue) {
+    // Keep `NullValue` when `session_id` maps to a live tab in another profile
+    // rather than falling back to `session_id`.
+    return GetTabForProfile(mapped_handle, expected_profile)
+               ? mapped_handle
+               : tabs::TabHandle::NullValue;
+  }
+  if (SessionID::IsValidValue(session_id) &&
+      !tabs::TabHandle(session_id).Get()) {
+    // Only fall back to the persisted `SessionID` when unmapped and not
+    // colliding with any live `tabs::TabHandle`.
+    return session_id;
+  }
+  return tabs::TabHandle::NullValue;
 }
 
 #if !BUILDFLAG(IS_ANDROID)
