@@ -19,7 +19,6 @@ namespace commerce::metrics {
 const char kPDPNavShoppingListEligibleHistogramName[] =
     "Commerce.PDPNavigation.ShoppingList.Eligible";
 const char kPDPStateHistogramName[] = "Commerce.PDPStateOnNavigation";
-const char kPDPStateWithLocalMetaName[] = "Commerce.PDPStateWithLocalMeta";
 const char kShoppingListIneligibleHistogramName[] =
     "Commerce.PDPNavigation.ShoppingList.IneligibilityReason";
 const char kPDPNavURLSize[] = "Commerce.PDPNavigation.URLSize";
@@ -94,26 +93,6 @@ void RecordPDPMetrics(optimization_guide::OptimizationGuideDecision decision,
   RecordPDPStateToUma(state);
   RecordPDPNavShoppingListEligible(state, is_shopping_list_eligible);
   RecordUrlSizeforPDP(decision, metadata, url);
-}
-
-void RecordPDPStateWithLocalMeta(bool detected_by_server,
-                                 bool detected_by_client,
-                                 ukm::SourceId source_id) {
-  ShoppingPDPDetectionMethod detection_method =
-      ShoppingPDPDetectionMethod::kNotPDP;
-  if (detected_by_server && detected_by_client) {
-    detection_method = ShoppingPDPDetectionMethod::kPDPServerAndLocalMeta;
-  } else if (detected_by_server) {
-    detection_method = ShoppingPDPDetectionMethod::kPDPServerOnly;
-  } else if (detected_by_client) {
-    detection_method = ShoppingPDPDetectionMethod::kPDPLocalMetaOnly;
-  }
-
-  base::UmaHistogramEnumeration(kPDPStateWithLocalMetaName, detection_method);
-
-  ukm::builders::Shopping_PDPStateWithLocalInfo(source_id)
-      .SetPDPState(static_cast<int64_t>(detection_method))
-      .Record(ukm::UkmRecorder::Get());
 }
 
 void RecordShoppingListIneligibilityReasons(

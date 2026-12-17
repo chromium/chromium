@@ -516,14 +516,7 @@ class ShoppingService : public KeyedService,
 
   // Handle the result of running the local extraction fallback for product
   // info.
-  void OnProductInfoLocalExtractionResult(const GURL url,
-                                          ukm::SourceId source_id,
-                                          base::Value result);
-
-  // Tries to determine whether a page is a PDP only from information in meta
-  // tags extracted from the page. If enough information is present to call the
-  // page a PDP, this function returns true.
-  static bool CheckIsPDPFromMetaOnly(const base::DictValue& on_page_meta_map);
+  void OnProductInfoLocalExtractionResult(const GURL url, base::Value result);
 
   // Merge shopping data from existing |info| and the result of on-page
   // heuristics -- a JSON object holding key -> value pairs (a map) stored in

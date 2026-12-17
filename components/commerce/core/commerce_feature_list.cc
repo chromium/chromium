@@ -124,8 +124,6 @@ BASE_FEATURE(kCommerceAllowOnDemandBookmarkUpdates,
 
 BASE_FEATURE(kCommerceMerchantViewer, base::FEATURE_DISABLED_BY_DEFAULT);
 
-BASE_FEATURE(kCommerceLocalPDPDetection, base::FEATURE_DISABLED_BY_DEFAULT);
-
 BASE_FEATURE(kPriceAnnotations, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kPriceInsights, base::FEATURE_DISABLED_BY_DEFAULT);

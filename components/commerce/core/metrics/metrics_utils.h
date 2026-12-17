@@ -20,7 +20,6 @@ namespace commerce::metrics {
 
 extern const char kPDPNavShoppingListEligibleHistogramName[];
 extern const char kPDPStateHistogramName[];
-extern const char kPDPStateWithLocalMetaName[];
 extern const char kShoppingListIneligibleHistogramName[];
 
 // Possible options for the state of a product details page (PDP). These must be
@@ -36,18 +35,6 @@ enum class ShoppingPDPState {
 
   // This enum must be last and is only used for histograms.
   kMaxValue = kIsPDPWithClusterId
-};
-
-// The possible ways a product details page (PDP) can be detected. These must be
-// kept in sync with the values in enums.xml.
-enum class ShoppingPDPDetectionMethod {
-  kNotPDP = 0,
-  kPDPServerOnly = 1,
-  kPDPLocalMetaOnly = 2,
-  kPDPServerAndLocalMeta = 3,
-
-  // This enum must be last and is only used for histograms.
-  kMaxValue = kPDPServerAndLocalMeta
 };
 
 // Reasons why a user may be ineligible for a particular feature. These must be
@@ -92,11 +79,6 @@ void RecordPDPMetrics(optimization_guide::OptimizationGuideDecision decision,
                       bool is_off_the_record,
                       bool is_shopping_list_eligible,
                       const GURL& url);
-
-// Record how a PDP was detected.
-void RecordPDPStateWithLocalMeta(bool detected_by_server,
-                                 bool detected_by_client,
-                                 ukm::SourceId source_id);
 
 // Record reasons why a user was ineligible for the shopping list feature.
 void RecordShoppingListIneligibilityReasons(PrefService* pref_service,
