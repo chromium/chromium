@@ -568,6 +568,7 @@ source_set("unit_tests") {
     "leaky_bucket_unittest.cc",
     "local_session_policies_provider_unittest.cc",
     "oauth_token_getter_proxy_unittest.cc",
+    "oauth_token_manager_unittest.cc",
     "perfetto_trace_config_unittest.cc",
     "perfetto_trace_merger_unittest.cc",
     "perfetto_trace_producer_unittest.cc",

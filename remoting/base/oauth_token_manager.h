@@ -7,15 +7,13 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
+#include <vector>
 
-#include "base/containers/queue.h"
-#include "base/functional/callback.h"
+#include "base/containers/flat_map.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
-#include "base/time/time.h"
-#include "base/timer/timer.h"
-#include "google_apis/gaia/gaia_oauth_client.h"
 #include "remoting/base/oauth_token_getter.h"
 
 namespace network {
@@ -24,14 +22,82 @@ class SharedURLLoaderFactory;
 
 namespace remoting {
 
-// OAuthTokenGetterImpl exchanges refresh tokens for access tokens and caches
-// access tokens, refreshing them as needed.
-class OAuthTokenGetterImpl : public OAuthTokenGetter,
-                             public gaia::GaiaOAuthClient::Delegate {
+// Owns a single set of OAuth refresh credentials and manages per-scope access
+// token caches and refreshes. Callers obtain lightweight scoped views via
+// CreateTokenGetter(), keeping the OAuthTokenGetter consumer interface
+// unchanged while sharing cached tokens across callers requesting the same
+// scope set.
+//
+// OAuthTokenManager and all OAuthTokenGetter views it returns must be used and
+// destroyed on the manager's sequence. Callers on other sequences should wrap
+// a view's GetWeakPtr() in OAuthTokenGetterProxy.
+class OAuthTokenManager {
  public:
-  // |auto_refresh|: If true, automatically refresh the access token when it is
-  //   about to expire; otherwise refresh the access token only when
-  //   CallWithToken() is called while the cached token has expired.
+  struct Credentials {
+    Credentials(std::string_view login,
+                std::string_view refresh_token,
+                bool is_service_account);
+    Credentials(const Credentials&);
+    Credentials& operator=(const Credentials&);
+    Credentials(Credentials&&) noexcept;
+    Credentials& operator=(Credentials&&);
+    ~Credentials();
+
+    std::string login;
+    std::string refresh_token;
+    bool is_service_account;
+  };
+
+  // `url_loader_factory` must be non-null, and `credentials.login` and
+  // `credentials.refresh_token` must be non-empty.
+  OAuthTokenManager(
+      Credentials credentials,
+      scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory);
+  OAuthTokenManager(const OAuthTokenManager&) = delete;
+  OAuthTokenManager& operator=(const OAuthTokenManager&) = delete;
+  ~OAuthTokenManager();
+
+  // Returns a lightweight OAuthTokenGetter bound to `scopes` (canonicalized by
+  // sorting and deduplicating). Empty `scopes` uses the grant's full scope set.
+  // All elements of `scopes` must be non-empty.
+  //
+  // Non-service-account credentials require empty `scopes` so user email
+  // verification has access to userinfo.email.
+  //
+  // Destroying a returned view cancels any of its pending callbacks without
+  // affecting other views sharing the same scope. If this manager is destroyed,
+  // pending and subsequent calls on returned views are silently dropped.
+  std::unique_ptr<OAuthTokenGetter> CreateTokenGetter(
+      std::vector<std::string> scopes = {});
+
+ private:
+  class ScopeState;
+  class ScopedTokenGetter;
+
+  using ScopeKey = std::vector<std::string>;
+
+  static ScopeKey CanonicalizeScopes(std::vector<std::string> scopes);
+
+  ScopeState& GetOrCreateScopeState(const ScopeKey& scopes);
+  void CallWithToken(const ScopeKey& scopes,
+                     OAuthTokenGetter::TokenCallback on_access_token);
+  void InvalidateCache(const ScopeKey& scopes);
+
+  Credentials credentials_;
+  scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory_;
+  base::flat_map<ScopeKey, std::unique_ptr<ScopeState>> scope_states_;
+
+  SEQUENCE_CHECKER(sequence_checker_);
+  base::WeakPtrFactory<OAuthTokenManager> weak_factory_{this};
+};
+
+// Temporary compatibility adapter delegating to an internal OAuthTokenManager
+// while callers are migrated across follow-up CLs.
+// TODO(crbug.com/596033833): Remove once all callers use OAuthTokenManager.
+class OAuthTokenGetterImpl : public OAuthTokenGetter {
+ public:
+  // `auto_refresh` is ignored because OAuthTokenManager refreshes tokens on
+  // demand.
   OAuthTokenGetterImpl(
       std::unique_ptr<OAuthAuthorizationCredentials> authorization_credentials,
       scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
@@ -44,34 +110,8 @@ class OAuthTokenGetterImpl : public OAuthTokenGetter,
   base::WeakPtr<OAuthTokenGetter> GetWeakPtr() override;
 
  private:
-  // gaia::GaiaOAuthClient::Delegate interface.
-  void OnRefreshTokenResponse(const std::string& access_token,
-                              int expires_in_seconds) override;
-  void OnGetUserEmailResponse(const std::string& user_email) override;
-  void OnOAuthError() override;
-  void OnNetworkError(int response_code) override;
-
-  void UpdateAccessToken(const std::string& access_token, int expires_seconds);
-  void NotifyTokenCallbacks(Status status, const OAuthTokenInfo& token_info);
-  void RefreshAccessToken();
-
-  bool IsResponsePending() const;
-  void SetResponsePending(bool is_pending);
-  void OnResponseTimeout();
-
-  scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory_;
-  std::unique_ptr<OAuthAuthorizationCredentials> authorization_credentials_;
-  std::unique_ptr<gaia::GaiaOAuthClient> gaia_oauth_client_;
-
-  bool email_verified_ = false;
-  std::string oauth_access_token_;
-  base::Time access_token_expiry_time_;
-  base::queue<OAuthTokenGetter::TokenCallback> pending_callbacks_;
-  std::unique_ptr<base::OneShotTimer> refresh_timer_;
-  base::OneShotTimer response_timeout_timer_;
-
-  SEQUENCE_CHECKER(sequence_checker_);
-
+  std::unique_ptr<OAuthTokenManager> manager_;
+  std::unique_ptr<OAuthTokenGetter> token_getter_;
   base::WeakPtrFactory<OAuthTokenGetterImpl> weak_factory_{this};
 };
 
