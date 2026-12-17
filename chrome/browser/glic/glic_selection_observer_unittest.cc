@@ -375,7 +375,8 @@ class GlicSelectionObserverTest : public ChromeRenderViewHostTestHarness {
 
   // Processes `text` again, like a widget bounds retry does.
   void ReprocessPendingSelection(const std::u16string& text) {
-    observer_->pending_selection_text_ = text;
+    observer_->pending_selection_ = GlicSelectionObserver::SelectionState{
+        .text = text, .frame_token = observer_->last_selection_.frame_token};
     observer_->ProcessPendingSelection();
   }
 
@@ -1527,8 +1528,9 @@ TEST_F(GlicSelectionObserverTest, DismissUIClearsPendingSelection) {
   ASSERT_TRUE(base::test::RunUntil([&]() { return IsSelecting(); }));
 
   // Selection changes during drag.
-  observer->OnTextSelectionChanged(nullptr, u"Drag Selection");
+  observer->OnTextSelectionChanged(main_rfh(), u"Drag Selection");
   EXPECT_EQ(0, observer->update_count());
+  EXPECT_EQ(nullptr, observer->GetSelectedFrame());
 
   // Dismiss UI (e.g. when a context menu opens).
   observer->DismissUI(GlicSelectionObserver::DismissReason::kExternal);
@@ -1544,6 +1546,7 @@ TEST_F(GlicSelectionObserverTest, DismissUIClearsPendingSelection) {
   ASSERT_TRUE(base::test::RunUntil([&]() { return !IsSelecting(); }));
 
   EXPECT_EQ(0, observer->update_count());
+  EXPECT_EQ(nullptr, observer->GetSelectedFrame());
 }
 
 namespace {

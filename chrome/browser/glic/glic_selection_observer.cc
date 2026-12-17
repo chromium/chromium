@@ -7,6 +7,7 @@
 #include <functional>
 #include <optional>
 #include <string_view>
+#include <utility>
 
 #include "base/containers/flat_set.h"
 #include "base/functional/bind.h"
@@ -168,9 +169,8 @@ void GlicSelectionObserver::WillDiscardContents(
   widget_controller_.reset();
   shake_trigger_.reset();
   DetachInputEventObservers();
-  last_selected_text_.clear();
+  last_selection_ = {};
   ResetPendingSelection();
-  last_selection_frame_token_.reset();
   is_key_selection_ = false;
   bounds_retry_count_ = 0;
   is_selecting_ = false;
@@ -217,15 +217,17 @@ void GlicSelectionObserver::OnTextSelectionChanged(
   std::u16string_view trimmed_text =
       base::TrimWhitespace(selected_text, base::TRIM_ALL);
 
-  if (trimmed_text.length() > kMaxSelectionLength ||
-      !HasMinSelectionLength(trimmed_text)) {
-    pending_selection_text_ = std::u16string();
-  } else {
-    pending_selection_text_ = std::u16string(trimmed_text);
+  std::u16string stored_text;
+  if (trimmed_text.length() <= kMaxSelectionLength &&
+      HasMinSelectionLength(trimmed_text)) {
+    stored_text = std::u16string(trimmed_text);
   }
+  std::optional<content::GlobalRenderFrameHostToken> frame_token;
   if (render_frame_host) {
-    last_selection_frame_token_ = render_frame_host->GetGlobalFrameToken();
+    frame_token = render_frame_host->GetGlobalFrameToken();
   }
+  pending_selection_ = SelectionState{.text = std::move(stored_text),
+                                      .frame_token = frame_token};
 
   // If not in the process of selecting, process the selection immediately.
   if (!is_selecting_) {
@@ -234,10 +236,10 @@ void GlicSelectionObserver::OnTextSelectionChanged(
 }
 
 content::RenderFrameHost* GlicSelectionObserver::GetSelectedFrame() const {
-  if (!web_contents() || !last_selection_frame_token_.has_value()) {
+  if (!web_contents() || !last_selection_.frame_token.has_value()) {
     return nullptr;
   }
-  return content::RenderFrameHost::FromFrameToken(*last_selection_frame_token_);
+  return content::RenderFrameHost::FromFrameToken(*last_selection_.frame_token);
 }
 
 std::optional<gfx::Rect> GlicSelectionObserver::GetCurrentSelectionBounds()
@@ -253,7 +255,7 @@ std::optional<gfx::Rect> GlicSelectionObserver::GetCurrentSelectionBounds()
 }
 
 const std::u16string& GlicSelectionObserver::GetSelectedText() const {
-  return last_selected_text_;
+  return last_selection_.text;
 }
 
 void GlicSelectionObserver::UpdateSelectionStateFromContextMenu(
@@ -263,12 +265,12 @@ void GlicSelectionObserver::UpdateSelectionStateFromContextMenu(
   bounds_retry_count_ = 0;
   ResetPendingSelection();
   if (render_frame_host && !selected_text.empty()) {
-    last_selection_frame_token_ = render_frame_host->GetGlobalFrameToken();
+    last_selection_.frame_token = render_frame_host->GetGlobalFrameToken();
   } else {
-    last_selection_frame_token_.reset();
+    last_selection_.frame_token.reset();
   }
   if (source == SelectionSource::kAutomatic &&
-      last_selected_text_ == selected_text && has_sent_selection_context()) {
+      last_selection_.text == selected_text && has_sent_selection_context()) {
     return;
   }
   UpdateSelectionState(selected_text, /*is_pending_selection=*/false, source);
@@ -427,7 +429,7 @@ void GlicSelectionObserver::UpdateSelectionState(
     const std::u16string& selected_text,
     bool is_pending_selection,
     SelectionSource source) {
-  last_selected_text_ = selected_text;
+  last_selection_.text = selected_text;
 
   auto* sender = GetSelectionContextSender();
   if (source == SelectionSource::kContextMenu) {
@@ -442,7 +444,7 @@ void GlicSelectionObserver::UpdateSelectionState(
     if (sender) {
       sender->SetText(u"");
     }
-    last_selection_frame_token_.reset();
+    last_selection_.frame_token.reset();
     return;
   }
 
@@ -491,7 +493,8 @@ void GlicSelectionObserver::ShowSelectionAffordance(
     // Retry showing the widget, bounds might not be available yet due
     // to IPC timing (especially on double click).
     bounds_retry_count_++;
-    pending_selection_text_ = selected_text;
+    pending_selection_ = SelectionState{
+        .text = selected_text, .frame_token = last_selection_.frame_token};
     base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
         FROM_HERE,
         base::BindOnce(&GlicSelectionObserver::ProcessPendingSelection,
@@ -507,12 +510,11 @@ void GlicSelectionObserver::CloseSelectionAffordance() {
 void GlicSelectionObserver::ProcessPendingSelection() {
   is_selecting_ = false;
   is_key_selection_ = false;
-  if (!pending_selection_text_.has_value()) {
+  if (!pending_selection_.has_value()) {
     return;
   }
 
-  std::u16string selected_text = std::move(*pending_selection_text_);
-  ResetPendingSelection();
+  SelectionState pending = *std::exchange(pending_selection_, std::nullopt);
   // Bounds retries and keyboard re-seeds process the same selection again.
   if (follow_up_selection_hash_ &&
       follow_up_selection_hash_ != counted_follow_up_selection_hash_) {
@@ -520,12 +522,13 @@ void GlicSelectionObserver::ProcessPendingSelection() {
   }
   counted_follow_up_selection_hash_ = follow_up_selection_hash_;
 
-  UpdateSelectionState(selected_text, /*is_pending_selection=*/true,
+  last_selection_.frame_token = pending.frame_token;
+  UpdateSelectionState(pending.text, /*is_pending_selection=*/true,
                        SelectionSource::kAutomatic);
 }
 
 void GlicSelectionObserver::ResetPendingSelection() {
-  pending_selection_text_.reset();
+  pending_selection_.reset();
 }
 
 void GlicSelectionObserver::ResetFollowUpSelection() {
@@ -628,8 +631,8 @@ void GlicSelectionObserver::ProcessInputEvent(
       if ((is_shift && is_navigation_key) || is_select_all) {
         is_key_selection_ = true;
         is_selecting_ = true;
-        if (!last_selected_text_.empty()) {
-          pending_selection_text_ = last_selected_text_;
+        if (!last_selection_.text.empty()) {
+          pending_selection_ = last_selection_;
         } else {
           ResetPendingSelection();
         }

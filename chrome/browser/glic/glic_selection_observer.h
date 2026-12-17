@@ -157,14 +157,16 @@ class GlicSelectionObserver
   raw_ptr<SelectionContextSender> selection_context_sender_ = nullptr;
   GlicSidePanelCoordinator::State last_side_panel_state_ =
       GlicSidePanelCoordinator::State::kClosed;
-  std::u16string last_selected_text_;
+  struct SelectionState {
+    std::u16string text;
+    std::optional<content::GlobalRenderFrameHostToken> frame_token;
+  };
+
+  SelectionState last_selection_;
   gfx::Size last_web_contents_size_;
 
-  // The text of the last selection that was ignored due to rate limiting.
-  std::optional<std::u16string> pending_selection_text_;
-
-  std::optional<content::GlobalRenderFrameHostToken>
-      last_selection_frame_token_;
+  // The last selection that was deferred while selecting or retrying bounds.
+  std::optional<SelectionState> pending_selection_;
 
   base::flat_set<content::GlobalRenderFrameHostToken> observed_frames_;
 

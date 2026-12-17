@@ -152,6 +152,8 @@ class SelectionOverlayController
                          const gfx::Rect& selection_bounds,
                          selection::InteractionOptionsPtr interaction_options,
                          ::selection::EntryPoint entry_point);
+  // Shows the overlay, pre-selecting the tab's current text selection if any.
+  void ShowAndPreselectText(::selection::EntryPoint entry_point);
   void Close(CloseReason reason = CloseReason::kOther);
   // Invokes the prompt endpoint identified by `endpoint_id` from a suggestion
   // with `prompt` and any eligible selected regions, closing the overlay if
@@ -453,6 +455,8 @@ class SelectionOverlayController
   // also requests the text surrounding its selection.
   void SetRegionFromBounds(content::RenderFrameHost* selected_frame,
                            const gfx::Rect& selection_bounds);
+  // Pre-selects the tab's current text selection on the staged session.
+  void PreselectCurrentTextSelection();
   void RequestNewSuggestions(SelectedRegionData& region_data);
   // Whether the session has what a suggestions request needs: the redacted
   // screenshot, and the page content if the server request includes it.

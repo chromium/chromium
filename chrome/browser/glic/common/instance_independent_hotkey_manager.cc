@@ -4,7 +4,6 @@
 
 #include "chrome/browser/glic/common/instance_independent_hotkey_manager.h"
 
-#include <optional>
 #include <utility>
 #include <vector>
 
@@ -31,13 +30,10 @@
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/background/glic/glic_background_mode_manager.h"
-#include "chrome/browser/glic/glic_selection_observer.h"
 #include "chrome/browser/glic/public/glic_side_panel_coordinator.h"
-#include "chrome/browser/glic/selection/selection_overlay.mojom.h"
 #include "chrome/browser/glic/selection/selection_overlay_controller.h"
 #include "components/tabs/public/tab_interface.h"
 #include "ui/base/accelerators/global_accelerator_listener/global_accelerator_listener.h"
-#include "ui/gfx/geometry/rect.h"
 #endif
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -224,26 +220,11 @@ void InstanceIndependentHotkeyManager::RequestCaptureRegion() {
     return;
   }
 
-  auto* controller =
-      SelectionOverlayController::FromTabWebContents(active_tab->GetContents());
-  if (!controller) {
-    return;
+  if (auto* controller = SelectionOverlayController::FromTabWebContents(
+          active_tab->GetContents())) {
+    controller->ShowAndPreselectText(
+        ::selection::EntryPoint::kKeyboardShortcut);
   }
-  if (auto* selection_observer = GlicSelectionObserver::From(active_tab)) {
-    if (std::optional<gfx::Rect> bounds =
-            selection_observer->GetCurrentSelectionBounds()) {
-      selection_observer->DismissUI(
-          GlicSelectionObserver::DismissReason::kActionTaken);
-      controller->ShowWithSelection(
-          selection_observer->GetSelectedFrame(), *bounds,
-          selection::InteractionOptions::New(
-              /*hide_handles=*/true, /*skip_intro_animation=*/true),
-          ::selection::EntryPoint::kKeyboardShortcut);
-      return;
-    }
-  }
-  controller->Show(/*options=*/nullptr,
-                   ::selection::EntryPoint::kKeyboardShortcut);
 }
 #endif
 
