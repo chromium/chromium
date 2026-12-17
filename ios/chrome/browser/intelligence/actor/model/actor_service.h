@@ -36,7 +36,7 @@ class ProfileIOS;
 namespace web {
 class WebState;
 class WebStateID;
-}
+}  // namespace web
 
 namespace actor {
 
@@ -215,8 +215,10 @@ class ActorService : public KeyedService,
   std::optional<ActorTaskState> GetActiveTaskState() const;
 
   // Enqueues adding `web_state` to the controlled WebStates of the task
-  // identified by `task_id`. No-op if `web_state` is null or destroyed before
-  // the command runs, or if `task_id` is unknown or stopping.
+  // identified by `task_id`. No-op if `web_state` is null or if `task_id` is
+  // unknown or stopping. If `web_state` is destroyed before attachment and no
+  // other controlled or pending WebState remains, pending creation fails or the
+  // task is stopped with `kTabDetached`; otherwise it is a no-op.
   void AddControlledWebState(ActorTaskId task_id, web::WebState* web_state);
 
   // Enqueues giving the task a WebState to act on when it must not act on the

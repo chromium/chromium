@@ -215,18 +215,26 @@
 }
 
 // Tests that the close tab tool successfully closes a tab.
+// TODO(crbug.com/598197996): Add EG tests for actor task interactions with
+// external UIs (e.g., closing the sole controlled tab from the tab grid and
+// app bar state updates).
 - (void)testCloseTabTool_success {
-  // Open a new tab and load a web page so origin gating allows acting on it.
+  // Load web pages on two tabs so origin gating allows acting on both and the
+  // task retains a controlled tab (closing a task's only tab stops the task).
+  [ChromeEarlGrey loadURL:[self URLForHTML:"TabToKeep"]];
+  [ChromeEarlGrey waitForWebStateContainingText:"TabToKeep"];
+  int keptTabID = [ChromeEarlGrey currentTabID].intValue;
+
   [ChromeEarlGrey openNewTab];
   [ChromeEarlGrey loadURL:[self URLForHTML:"TabToClose"]];
   [ChromeEarlGrey waitForWebStateContainingText:"TabToClose"];
   int initialTabCount = [ChromeEarlGrey mainTabCount];
   int targetTabID = [ChromeEarlGrey currentTabID].intValue;
 
-  optimization_guide::proto::Action action;
-  action.mutable_close_tab()->set_tab_id(targetTabID);
-
-  GREYAssertNil([self executeAction:action], @"Action execution failed.");
+  optimization_guide::proto::Actions actions;
+  actions.add_actions()->mutable_close_tab()->set_tab_id(targetTabID);
+  actions.add_actions()->mutable_activate_tab()->set_tab_id(keptTabID);
+  [self executeActions:actions];
 
   int finalTabCount = [ChromeEarlGrey mainTabCount];
   GREYAssertEqual(finalTabCount, initialTabCount - 1,

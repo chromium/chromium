@@ -166,11 +166,28 @@ void ActorTaskEntry::RemoveObserver(id<ActorTaskUpdatesObserver> observer) {
   NOTREACHED();
 }
 
-void ActorTaskEntry::AddPendingControlledWebState(
-    web::WebStateID web_state_id) {
+void ActorTaskEntry::AddPendingControlledWebState(web::WebState* web_state) {
   CHECK(!is_stopping());
+  CHECK(web_state);
+  const web::WebStateID web_state_id = web_state->GetUniqueIdentifier();
   CHECK(web_state_id.valid());
   pending_controlled_web_states_.push_back(web_state_id);
+  if (state_ == State::kCreating) {
+    pending_creation_->web_states.push_back(web_state->GetWeakPtr());
+  }
+}
+
+bool ActorTaskEntry::AllInitialWebStatesDestroyed() const {
+  CHECK_EQ(state_, State::kCreating);
+  if (pending_creation_->web_states.empty()) {
+    return false;
+  }
+
+  return std::ranges::none_of(
+      pending_creation_->web_states,
+      [](const base::WeakPtr<web::WebState>& web_state) {
+        return static_cast<bool>(web_state);
+      });
 }
 
 void ActorTaskEntry::RemovePendingControlledWebState(

@@ -1234,11 +1234,11 @@ TEST_F(GeminiActuationHandlerTest,
   EXPECT_EQ(actions_result.index_of_failed_action(), 0);
 }
 
-// Tests that `dispatchActuationRequest` returns `kTabWentAway` with a
-// serialized `ActionsResult` when a `close_tab` action closes the task's only
-// controlled tab, leaving no tab to observe.
+// Tests that `dispatchActuationRequest` stops the task and returns
+// `kTaskWentAway` with a serialized `ActionsResult` when a `close_tab` action
+// closes the task's only controlled tab.
 TEST_F(GeminiActuationHandlerTest,
-       DispatchGeminiActuationRequest_CloseControlledTab_ReturnsTabWentAway) {
+       DispatchGeminiActuationRequest_CloseControlledTab_ReturnsTaskWentAway) {
   fake_web_state_->SetCurrentURL(GURL("https://example.com"));
   GeminiActuationHandler* handler = CreateHandler();
   CreateTask(handler);
@@ -1261,15 +1261,17 @@ TEST_F(GeminiActuationHandlerTest,
   GeminiActuationResponse* response = future.Get();
   ASSERT_NE(nil, response);
   EXPECT_TRUE(browser_->GetWebStateList()->empty());
-  EXPECT_EQ(actor::mojom::ActionResultCode::kTabWentAway, response.resultCode);
+  EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
+  EXPECT_EQ(actor::mojom::ActionResultCode::kTaskWentAway, response.resultCode);
 
   ASSERT_NE(nil, response.serializedActionsResult);
   optimization_guide::proto::ActionsResult actions_result;
   ASSERT_TRUE(
       actions_result.ParseFromArray([response.serializedActionsResult bytes],
                                     [response.serializedActionsResult length]));
-  EXPECT_EQ(actions_result.action_result(),
-            static_cast<int32_t>(actor::mojom::ActionResultCode::kTabWentAway));
+  EXPECT_EQ(
+      actions_result.action_result(),
+      static_cast<int32_t>(actor::mojom::ActionResultCode::kTaskWentAway));
   EXPECT_FALSE(actions_result.has_index_of_failed_action());
 }
 
@@ -3378,8 +3380,8 @@ TEST_F(GeminiActuationHandlerTest,
   [handler disconnect];
 }
 
-// Tests that replacing the prompted tab without a closing detach while creation
-// is queued stops the created task and answers the create request with NO.
+// Tests that replacing the prompted tab while creation is queued cancels
+// creation without starting the task and answers the create request with NO.
 TEST_F(
     GeminiActuationHandlerTest,
     DispatchCreateTaskRequest_TabReplacedBeforeCreationStopsTaskAndAnswersNo) {
@@ -3388,8 +3390,13 @@ TEST_F(
 
   TestActorTaskLifecycleObserver* observer =
       [[TestActorTaskLifecycleObserver alloc] init];
-  base::test::TestFuture<actor::ActorTaskId> stop_future;
-  observer.onStop = base::CallbackToBlock(stop_future.GetCallback());
+  NSMutableArray<NSString*>* lifecycle_events = [NSMutableArray array];
+  observer.onStart = ^(actor::ActorTaskId, const actor::TaskSourceInfo&) {
+    [lifecycle_events addObject:@"start"];
+  };
+  observer.onStop = ^(actor::ActorTaskId) {
+    [lifecycle_events addObject:@"stop"];
+  };
   base::ScopedClosureRunner remove_observer =
       AddTaskLifecycleObserver(observer);
 
@@ -3408,8 +3415,9 @@ TEST_F(
   GeminiCreateTaskResponse* response = create_future.Get();
   ASSERT_NE(nil, response);
   EXPECT_FALSE(response.success);
-  ASSERT_TRUE(stop_future.Wait());
-  EXPECT_EQ(actor::ActorTaskState::kCancelled, observer.finalState);
+  // Drain to verify no stray lifecycle notifications arrive.
+  actor::FlushCurrentSequence();
+  EXPECT_EQ(0u, lifecycle_events.count);
   EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
 
   [handler disconnect];

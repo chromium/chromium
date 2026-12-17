@@ -5696,4 +5696,55 @@ TEST_F(ActorTaskToolTakeoverTest,
   EXPECT_EQ(result.page_contexts.size(), 1u);
 }
 
+// Tests that destroying the only non-loading controlled WebState requests a
+// stop with `kTabDetached`, including while paused, while destroying one of two
+// does not.
+TEST_F(ActorTaskTest, DestroyingOnlyNonLoadingControlledWebStateRequestsStop) {
+  int stop_count = 0;
+  task_->SetStopRequestCallback(
+      base::BindLambdaForTesting([&](ActorTaskStoppedReason reason) {
+        EXPECT_EQ(ActorTaskStoppedReason::kTabDetached, reason);
+        ++stop_count;
+      }));
+
+  auto first_web_state = std::make_unique<web::FakeWebState>();
+  auto second_web_state = std::make_unique<web::FakeWebState>();
+  task_->AddControlledWebState(first_web_state.get());
+  task_->AddControlledWebState(second_web_state.get());
+  task_->Pause();
+
+  first_web_state.reset();
+  EXPECT_EQ(0, stop_count);
+  EXPECT_TRUE(task_->IsControllingWebState(second_web_state.get()));
+
+  second_web_state.reset();
+  EXPECT_EQ(1, stop_count);
+}
+
+// Tests that stopping loading or destroying an untracked non-loading WebState
+// does not prematurely complete a deferred `Act()` waiting on another WebState.
+TEST_F(ActorTaskTest,
+       NonLoadingWebStateEventsDoNotFinishDeferredActPrematurely) {
+  auto loading_web_state = std::make_unique<web::FakeWebState>();
+  auto idle_web_state = std::make_unique<web::FakeWebState>();
+  loading_web_state->SetLoading(true);
+  task_->AddControlledWebState(loading_web_state.get());
+  task_->AddControlledWebState(idle_web_state.get());
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(MakeSuccessfulActorToolRequest());
+  base::test::TestFuture<PerformActionsResult> future;
+  task_->Act(std::move(actions), "Foo", future.GetCallback());
+  FlushCurrentSequence();
+  ASSERT_FALSE(future.IsReady());
+
+  idle_web_state->SetLoading(false);
+  idle_web_state.reset();
+  FlushCurrentSequence();
+  EXPECT_FALSE(future.IsReady());
+
+  loading_web_state->SetLoading(false);
+  EXPECT_TRUE(future.Wait());
+}
+
 }  // namespace actor

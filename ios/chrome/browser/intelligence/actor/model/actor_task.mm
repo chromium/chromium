@@ -252,6 +252,7 @@ ActorTask::ActorTask(ActorTaskId task_id,
 
 ActorTask::~ActorTask() {
   InvalidateOperationAsyncWork();
+  scoped_web_state_observations_.RemoveAllObservations();
   // Drop the operation and the wait without running their callbacks. Dropping
   // `pending_navigation_confirmation_callback_` makes ios/web cancel the
   // navigation.
@@ -365,6 +366,7 @@ void ActorTask::AddControlledWebState(web::WebState* web_state) {
         {{"web_state_id", base::NumberToString(
                               web_state->GetUniqueIdentifier().identifier())}});
     controlled_web_states_.push_back(web_state->GetWeakPtr());
+    scoped_web_state_observations_.AddObservation(web_state);
 
     // Attach a policy decider to intercept and gate implicit navigations
     // (e.g., link clicks, redirects) against origin policies.
@@ -424,6 +426,7 @@ void ActorTask::Stop(ActorTaskStoppedReason stop_reason) {
     operation->ReplyTaskWentAway(task_id_, *journal_);
   }
   policy_deciders_.clear();
+  scoped_web_state_observations_.RemoveAllObservations();
   SetInterventionDelegate(nil);
   navigation_confirmation_callback_.Reset();
   // `SetState` also clears cached observations and transitions the web states
@@ -581,8 +584,7 @@ uint64_t ActorTask::EnterWaitingOnUser(ActorTaskState waiting_state,
                                        base::OnceClosure on_cancel) {
   CHECK(!waiting_on_user_);
   engine_->PauseOngoingActions();
-  scoped_web_state_observations_.RemoveAllObservations();
-  load_timeout_timer_.Stop();
+  ClearPendingPageLoads();
   const uint64_t wait_id = ++next_waiting_on_user_id_;
   waiting_on_user_.emplace(wait_id, waiting_state, resumed_state,
                            std::move(on_cancel));
@@ -931,6 +933,7 @@ void ActorTask::WebStateDestroyed(web::WebState* web_state) {
 #pragma mark - Private
 
 void ActorTask::ReleaseWebState(web::WebState* web_state) {
+  scoped_web_state_observations_.RemoveObservation(web_state);
   policy_deciders_.erase(web_state->GetUniqueIdentifier());
   if (ActorTabHelper* tab_helper = ActorTabHelper::FromWebState(web_state)) {
     tab_helper->SetControlState(ActorControlState::kInactive);
@@ -942,16 +945,11 @@ void ActorTask::ReleaseWebState(web::WebState* web_state) {
   PruneDestroyedWebStates(web_state);
 
   // A task must control at least one WebState.
-  // TODO(crbug.com/579485200): Observe the controlled WebStates at all times,
-  // not only while they load, so that the destruction of any of them is
-  // caught here.
   if (controlled_web_states_.empty() && !IsCompleted() &&
       stop_request_callback_) {
     // The pending operation waiting on `web_state` is not completed: the stop
     // cancels it.
-    if (scoped_web_state_observations_.IsObservingSource(web_state)) {
-      scoped_web_state_observations_.RemoveObservation(web_state);
-    }
+    ClearPendingPageLoads();
     // The owner stops the task asynchronously, so `this` stays valid.
     stop_request_callback_.Run(ActorTaskStoppedReason::kTabDetached);
     return;
@@ -1018,8 +1016,7 @@ void ActorTask::SetState(ActorTaskState new_state) {
 
 void ActorTask::InvalidateOperationAsyncWork() {
   operation_weak_ptr_factory_.InvalidateWeakPtrs();
-  scoped_web_state_observations_.RemoveAllObservations();
-  load_timeout_timer_.Stop();
+  ClearPendingPageLoads();
   if (active_operation_) {
     active_operation_->CancelObservation();
   }
@@ -1115,23 +1112,22 @@ void ActorTask::WaitForLoadsOrObserve() {
   CHECK(!waiting_on_user_);
   CHECK(!active_operation_->IsObserving());
   CHECK(!load_timeout_timer_.IsRunning());
-  if (ObserveLoadingWebStates()) {
+  if (TrackLoadingWebStates()) {
     StartPageLoadTimeout();
     return;
   }
   ObserveForOperation();
 }
 
-bool ActorTask::ObserveLoadingWebStates() {
+bool ActorTask::TrackLoadingWebStates() {
   for (const auto& weak_web_state : controlled_web_states_) {
     web::WebState* web_state = weak_web_state.get();
-    if (web_state && web_state->IsLoading() &&
-        !scoped_web_state_observations_.IsObservingSource(web_state)) {
-      scoped_web_state_observations_.AddObservation(web_state);
+    if (web_state && web_state->IsLoading()) {
+      pending_loading_web_states_.insert(web_state->GetUniqueIdentifier());
     }
   }
 
-  return scoped_web_state_observations_.IsObservingAnySource();
+  return !pending_loading_web_states_.empty();
 }
 
 void ActorTask::StartPageLoadTimeout() {
@@ -1139,6 +1135,11 @@ void ActorTask::StartPageLoadTimeout() {
       FROM_HERE, kPageLoadTimeout,
       base::BindOnce(&ActorTask::OnPageLoadedTimeout,
                      operation_weak_ptr_factory_.GetWeakPtr()));
+}
+
+void ActorTask::ClearPendingPageLoads() {
+  pending_loading_web_states_.clear();
+  load_timeout_timer_.Stop();
 }
 
 void ActorTask::ObserveForOperation() {
@@ -1175,24 +1176,23 @@ void ActorTask::ReplyToOperation() {
 }
 
 void ActorTask::OnWebStateFinishedLoading(web::WebState* web_state) {
-  if (!scoped_web_state_observations_.IsObservingSource(web_state)) {
+  if (!pending_loading_web_states_.erase(web_state->GetUniqueIdentifier())) {
     return;
   }
   CHECK(!waiting_on_user_);
-  scoped_web_state_observations_.RemoveObservation(web_state);
 
-  if (scoped_web_state_observations_.IsObservingAnySource()) {
+  if (!pending_loading_web_states_.empty()) {
     return;
   }
 
-  // Stop the timeout and observe the tab since no more observed WebStates are
+  // Stop the timeout and observe the tab since no more tracked WebStates are
   // still loading.
   load_timeout_timer_.Stop();
   ObserveForOperation();
 }
 
 void ActorTask::OnPageLoadedTimeout() {
-  scoped_web_state_observations_.RemoveAllObservations();
+  pending_loading_web_states_.clear();
   ObserveForOperation();
 }
 

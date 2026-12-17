@@ -15,6 +15,7 @@
 #import <vector>
 
 #import "base/containers/flat_map.h"
+#import "base/containers/flat_set.h"
 #import "base/functional/callback.h"
 #import "base/functional/callback_helpers.h"
 #import "base/location.h"
@@ -168,8 +169,8 @@ class ActorTask : public web::WebStateObserver,
   void AddControlledWebState(web::WebState* web_state);
 
   // Removes a WebState from the set of controlled WebStates: the task stops
-  // gating its navigations and waiting on its page loads, and its
-  // `ActorControlState` returns to `kInactive`. A pending operation waiting
+  // observing it, gating its navigations, and waiting on its page loads, and
+  // its `ActorControlState` returns to `kInactive`. A pending operation waiting
   // only on its page load completes. Returns whether the task was controlling
   // `web_state`.
   bool RemoveControlledWebState(web::WebState* web_state);
@@ -235,6 +236,9 @@ class ActorTask : public web::WebStateObserver,
   // Returns whether this task's underlying engine is actively controlling
   // or observing the given WebState.
   bool IsControllingWebState(web::WebState* web_state) const;
+
+  // Returns whether this task currently controls at least one WebState.
+  bool HasControlledWebState() const { return !controlled_web_states_.empty(); }
 
   // Returns the journal used for logging.
   AggregatedJournal& GetJournal() const;
@@ -351,17 +355,20 @@ class ActorTask : public web::WebStateObserver,
   // Calls `WaitForLoadsOrObserve()` if `CanObserveAct()` holds.
   void WaitForLoadsOrObserveForAct();
 
-  // Starts observing loading controlled WebStates if any are still loading,
-  // otherwise proceeds directly to `ObserveForOperation()`.
+  // Waits on loading controlled WebStates if any are still loading, otherwise
+  // proceeds directly to `ObserveForOperation()`.
   void WaitForLoadsOrObserve();
 
-  // Starts observing controlled WebStates that are loading and not observed
-  // yet. Returns true if any observations are active, and false otherwise.
-  bool ObserveLoadingWebStates();
+  // Records controlled WebStates that are currently loading in
+  // `pending_loading_web_states_`. Returns true if any are being waited on.
+  bool TrackLoadingWebStates();
 
   // Starts the safety timeout timer for a pending operation waiting on page
   // loads.
   void StartPageLoadTimeout();
+
+  // Clears `pending_loading_web_states_` and stops `load_timeout_timer_`.
+  void ClearPendingPageLoads();
 
   // Transitions to `kReflecting` and observes the first live controlled
   // WebState (if any) before replying to the pending operation.
@@ -370,9 +377,9 @@ class ActorTask : public web::WebStateObserver,
   // Detaches the pending operation and posts its reply.
   void ReplyToOperation();
 
-  // Handles observation removal when a WebState finishes loading or is
-  // destroyed. Also observes the pending operation if no more WebStates are
-  // loading.
+  // Removes `web_state` from the pending load set when it finishes loading or
+  // is detached, and observes the pending operation if no tracked WebStates
+  // remain loading.
   void OnWebStateFinishedLoading(web::WebState* web_state);
 
   // Handles the page load timeout.
@@ -411,7 +418,8 @@ class ActorTask : public web::WebStateObserver,
       web::WebState* anchor_web_state);
 
   // Stops controlling `web_state`, which is being destroyed or removed from
-  // the controlled WebStates.
+  // the controlled WebStates, and asks the owner to stop the task if none
+  // remain.
   void ReleaseWebState(web::WebState* web_state);
 
   // Prunes destroyed or null WebStates from `controlled_web_states_`, including
@@ -578,9 +586,14 @@ class ActorTask : public web::WebStateObserver,
   base::flat_map<web::WebStateID, std::unique_ptr<ActorWebStatePolicyDecider>>
       policy_deciders_;
 
-  // Scoped observation to safely observe events of controlled WebStates.
+  // Scoped observation covering all controlled WebStates while the task is
+  // active.
   base::ScopedMultiSourceObservation<web::WebState, web::WebStateObserver>
       scoped_web_state_observations_{this};
+
+  // Controlled WebStates the current deferred `Act()` is waiting to finish
+  // loading before observing.
+  base::flat_set<web::WebStateID> pending_loading_web_states_;
 
   // The pending `Act()` or `Interrupt()` operation, if any.
   std::unique_ptr<ActorTaskOperation> active_operation_;

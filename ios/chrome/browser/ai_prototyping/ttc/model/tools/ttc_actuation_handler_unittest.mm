@@ -777,14 +777,20 @@ TEST_F(TtcActuationHandlerTest, ProcessToolCallCreatesAndClosesBrowserTabs) {
   web::test::LoadHtml(@"<html></html>", GURL("https://example.com"),
                       created_tab);
 
-  // `close_current_tab` closes the currently active tab.
+  // `close_current_tab` closes the currently active tab. Because `created_tab`
+  // is the task's only controlled tab, closing it stops the task and reports
+  // `kTaskWentAway`.
   base::test::TestFuture<ttc::ToolResponse> close_future;
   handler->ProcessToolCall(
       ttc::ToolRequest{ttc::kToolCloseCurrentTab, base::DictValue()},
       GetActiveWebState(), browser_.get(), close_future.GetCallback());
-  EXPECT_TRUE(close_future.Get().Ok());
+  const ttc::ToolResponse& close_response = close_future.Get();
+  ASSERT_FALSE(close_response.Ok());
+  EXPECT_EQ(close_response.error().code,
+            actor::mojom::ActionResultCode::kTaskWentAway);
   EXPECT_EQ(web_state_list->count(), 1);
   EXPECT_EQ(GetActiveWebState(), initial_tab);
+  EXPECT_TRUE(handler->task_id_for_testing().is_null());
 
   handler->Disconnect();
 }

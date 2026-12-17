@@ -371,7 +371,7 @@ void ActorService::AddControlledWebState(ActorTaskId task_id,
     return;
   }
   const web::WebStateID web_state_id = web_state->GetUniqueIdentifier();
-  it->second.AddPendingControlledWebState(web_state_id);
+  it->second.AddPendingControlledWebState(web_state);
   EnqueueActiveCommand(
       task_id,
       base::BindOnce(&ActorService::DoAddControlledWebState, weak_this_,
@@ -512,6 +512,12 @@ void ActorService::DoCreateTask(ActorTaskId task_id) {
   auto it = tasks_.find(task_id);
   if (it == tasks_.end()) {
     // Stopped before creation ran.
+    return;
+  }
+  // TODO(crbug.com/596937852): Remove once task creation takes the initial
+  // WebState directly instead of queueing `AddControlledWebState()`.
+  if (it->second.AllInitialWebStatesDestroyed()) {
+    FailPendingTaskCreation(task_id);
     return;
   }
   ActorTaskOptions options = it->second.TakeCreateOptions();
@@ -708,6 +714,14 @@ void ActorService::DoAddControlledWebState(
   it->second.RemovePendingControlledWebState(web_state_id);
   if (web_state) {
     it->second.task()->AddControlledWebState(web_state.get());
+    return;
+  }
+
+  // TODO(crbug.com/596937852): Remove once task creation takes the initial
+  // WebState directly instead of queueing `AddControlledWebState()`.
+  if (!it->second.task()->HasControlledWebState() &&
+      !it->second.HasPendingControlledWebState()) {
+    StopTask(task_id, ActorTaskStoppedReason::kTabDetached);
   }
 }
 

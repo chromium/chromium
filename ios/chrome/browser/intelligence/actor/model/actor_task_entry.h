@@ -12,6 +12,7 @@
 
 #import "base/containers/circular_deque.h"
 #import "base/functional/callback.h"
+#import "base/memory/weak_ptr.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_options.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
 #import "ios/web/public/web_state_id.h"
@@ -83,10 +84,19 @@ class ActorTaskEntry {
   void RemoveObserver(id<ActorTaskUpdatesObserver> observer);
 
   // Records a queued `AddControlledWebState()` target until it runs or stops.
-  void AddPendingControlledWebState(web::WebStateID web_state_id);
+  void AddPendingControlledWebState(web::WebState* web_state);
 
   // Removes one queued `AddControlledWebState()` target once it runs.
   void RemovePendingControlledWebState(web::WebStateID web_state_id);
+
+  // Returns whether any queued `AddControlledWebState()` command is pending.
+  bool HasPendingControlledWebState() const {
+    return !pending_controlled_web_states_.empty();
+  }
+
+  // Returns whether at least one WebState was queued while creating and all of
+  // them have since been destroyed. Requires `is_creating()`.
+  bool AllInitialWebStatesDestroyed() const;
 
   // Returns whether this non-stopping entry currently controls `web_state` or
   // has a queued `AddControlledWebState()` for it.
@@ -145,6 +155,13 @@ class ActorTaskEntry {
     __weak id<ActorTaskInterventionDelegate> intervention_delegate = nil;
     // Navigation confirmation callback attached once `Activate()` runs.
     NavigationConfirmationCallback navigation_confirmation_callback;
+    // Weak pointers to WebStates queued while `kCreating`, checked before
+    // activation to fail creation if all were already destroyed. Kept separate
+    // from `pending_controlled_web_states_` (which still needs IDs to remove
+    // destroyed entries) until both pending lists are removed.
+    // TODO(crbug.com/596937852): Remove once task creation takes the initial
+    // WebState directly.
+    std::vector<base::WeakPtr<web::WebState>> web_states;
   };
 
   using QueuedCommand = std::variant<base::OnceClosure, ReplyCommand>;
