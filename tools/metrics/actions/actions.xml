@@ -41708,11 +41708,14 @@ should be able to be added at any place in this file.
                  TabSelectionEditorV2."/>
     <variant name=".TabSelected"
         summary="Users selected a tab in TabSelectionEditorV2."/>
-    <variant name=".TabsPinned"
-        summary="Users tapped on the pin tabs button in TabSelectionEditorV2."/>
-    <variant name=".TabsUnpinned"
+    <variant name=".TabsPinned2"
+        summary="Users tapped on the pin tabs button in TabSelectionEditorV2.
+                 Recorded once per pin action (replaces the deprecated
+                 per-tab .TabsPinned variant)."/>
+    <variant name=".TabsUnpinned2"
         summary="Users tapped on the unpin tabs button in
-                 TabSelectionEditorV2."/>
+                 TabSelectionEditorV2. Recorded once per unpin action
+                 (replaces the deprecated per-tab .TabsUnpinned variant)."/>
     <variant name=".TabUnselected"
         summary="Users un-selected a tab in TabSelectionEditorV2."/>
     <variant name=".UngroupTabs"

@@ -359,6 +359,7 @@ public class TabGridDialogMediatorUnitTest {
             snapshot.cancelCleanup();
         }
         mTabModelUserDataHost.destroy();
+        mActionTester.tearDown();
     }
 
     @Test
@@ -463,6 +464,7 @@ public class TabGridDialogMediatorUnitTest {
         listener.onClick(mView);
 
         verify(mTabCreator).launchNtp(anyInt());
+        assertEquals(1, mActionTester.getActionCount("MobileNewTabOpened.TabGridDialogInSwitcher"));
     }
 
     @Test

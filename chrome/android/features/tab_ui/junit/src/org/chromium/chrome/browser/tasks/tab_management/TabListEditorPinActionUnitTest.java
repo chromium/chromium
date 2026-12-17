@@ -18,6 +18,7 @@ import android.content.Context;
 
 import androidx.test.core.app.ApplicationProvider;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -29,6 +30,8 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.Shadows;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.HistogramWatcher;
+import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tasks.tab_management.TabListEditorAction.ActionDelegate;
@@ -56,17 +59,24 @@ public class TabListEditorPinActionUnitTest {
     @Mock private ActionDelegate mDelegate;
     @Mock private Profile mProfile;
 
+    private UserActionTester mActionTester;
     private MockTabModel mTabModel;
     private TabListEditorAction mAction;
 
     @Before
     public void setUp() {
+        mActionTester = new UserActionTester();
         Context context = ApplicationProvider.getApplicationContext();
         mAction =
                 TabListEditorPinAction.createAction(
                         context, ShowMode.MENU_ONLY, ButtonType.TEXT, IconPosition.START);
         mTabModel = spy(new MockTabModel(mProfile, null));
         mAction.configure(() -> mTabModel, mSelectionDelegate, mDelegate, TabListLayoutType.FLAT);
+    }
+
+    @After
+    public void tearDown() {
+        mActionTester.tearDown();
     }
 
     @Test
@@ -88,9 +98,20 @@ public class TabListEditorPinActionUnitTest {
 
     @Test
     public void testActionDisabled_NoTabs() {
+        when(mSelectionDelegate.getSelectedItems()).thenReturn(Collections.emptySet());
         mAction.onSelectionStateChange(Collections.emptyList());
         assertFalse(mAction.getPropertyModel().get(TabListEditorActionProperties.ENABLED));
         assertEquals(0, mAction.getPropertyModel().get(TabListEditorActionProperties.ITEM_COUNT));
+
+        HistogramWatcher histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("Android.TabMultiSelectV2.PinTabsCount")
+                        .expectNoRecords("Android.TabMultiSelectV2.UnpinTabsCount")
+                        .build();
+        assertFalse(mAction.perform());
+        assertEquals(0, mActionTester.getActionCount("TabMultiSelectV2.TabsPinned2"));
+        assertEquals(0, mActionTester.getActionCount("TabMultiSelectV2.TabsUnpinned2"));
+        histogramWatcher.assertExpected();
     }
 
     @Test
@@ -129,7 +150,13 @@ public class TabListEditorPinActionUnitTest {
                     .pinTab(tab.getId(), false);
         }
 
+        HistogramWatcher histogramWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "Android.TabMultiSelectV2.PinTabsCount", tabs.size());
         assertTrue(mAction.perform());
+        assertEquals(1, mActionTester.getActionCount("TabMultiSelectV2.TabsPinned2"));
+        assertEquals(0, mActionTester.getActionCount("TabMultiSelectV2.TabsPinned"));
+        histogramWatcher.assertExpected();
 
         for (Tab tab : tabs) {
             verify(mTabModel).pinTab(tab.getId(), false);
@@ -182,7 +209,13 @@ public class TabListEditorPinActionUnitTest {
                     .unpinTab(tab.getId());
         }
 
+        HistogramWatcher histogramWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "Android.TabMultiSelectV2.UnpinTabsCount", tabs.size());
         assertTrue(mAction.perform());
+        assertEquals(1, mActionTester.getActionCount("TabMultiSelectV2.TabsUnpinned2"));
+        assertEquals(0, mActionTester.getActionCount("TabMultiSelectV2.TabsUnpinned"));
+        histogramWatcher.assertExpected();
 
         for (Tab tab : tabs) {
             verify(mTabModel).unpinTab(tab.getId());

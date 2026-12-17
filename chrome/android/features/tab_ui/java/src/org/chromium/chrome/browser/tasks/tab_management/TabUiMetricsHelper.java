@@ -212,10 +212,10 @@ public class TabUiMetricsHelper {
                 RecordUserAction.record("TabMultiSelectV2.TabSelected");
                 break;
             case TabListEditorActionMetricGroups.PIN_TABS:
-                RecordUserAction.record("TabMultiSelectV2.TabsPinned");
+                RecordUserAction.record("TabMultiSelectV2.TabsPinned2");
                 break;
             case TabListEditorActionMetricGroups.UNPIN_TABS:
-                RecordUserAction.record("TabMultiSelectV2.TabsUnpinned");
+                RecordUserAction.record("TabMultiSelectV2.TabsUnpinned2");
                 break;
             default:
                 assert false

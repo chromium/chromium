@@ -6956,6 +6956,16 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Android.TabMultiSelectV2.PinTabsCount" units="tabs"
+    expires_after="2027-06-09">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-tab-dev@google.com</owner>
+  <summary>
+    Records the number of tabs pinned (at least 1) once per pin action in the
+    Tab Selection Editor.
+  </summary>
+</histogram>
+
 <histogram name="Android.TabMultiSelectV2.SharingState"
     enum="TabListEditorShareActionState" expires_after="2027-11-03">
   <owner>ckitagawa@chromium.org</owner>
@@ -6976,6 +6986,16 @@ chromium-metrics-reviews@google.com.
     given browser activity lifespan. This is recorded when the TabListEditor is
     shown with the exception of the first time it is shown within an activity
     lifespan.
+  </summary>
+</histogram>
+
+<histogram name="Android.TabMultiSelectV2.UnpinTabsCount" units="tabs"
+    expires_after="2027-06-09">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-tab-dev@google.com</owner>
+  <summary>
+    Records the number of tabs unpinned (at least 1) once per unpin action in
+    the Tab Selection Editor.
   </summary>
 </histogram>
 

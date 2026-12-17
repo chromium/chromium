@@ -13,15 +13,32 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabModel;
+import org.chromium.chrome.browser.tabmodel.TabModelActionListener;
+import org.chromium.chrome.browser.tabmodel.TabModelActionListener.DialogType;
 import org.chromium.chrome.browser.tasks.tab_management.TabListMediator.TabListLayoutType;
+import org.chromium.chrome.browser.tasks.tab_management.TabUiMetricsHelper.TabListEditorActionMetricGroups;
 import org.chromium.chrome.tab_ui.R;
 import org.chromium.components.browser_ui.util.motion.MotionEventInfo;
+import org.chromium.components.browser_ui.widget.ActionConfirmationResult;
 
 import java.util.List;
 
 /** Ungroup action for the {@link TabListEditorMenu}. */
 @NullMarked
 public class TabListEditorUngroupAction extends TabListEditorAction {
+    private static final TabModelActionListener sActionListener =
+            new TabModelActionListener() {
+                @Override
+                public void onConfirmationDialogResult(
+                        @DialogType int dialogType, @ActionConfirmationResult int result) {
+                    if (dialogType == DialogType.COLLABORATION
+                            || result != ActionConfirmationResult.CONFIRMATION_NEGATIVE) {
+                        TabUiMetricsHelper.recordSelectionEditorActionMetrics(
+                                TabListEditorActionMetricGroups.UNGROUP);
+                    }
+                }
+            };
+
     /**
      * Create an action for ungrouping tabs.
      *
@@ -71,7 +88,11 @@ public class TabListEditorUngroupAction extends TabListEditorAction {
 
         TabModel tabModel = getTabModel();
         tabModel.getTabUngrouper()
-                .ungroupTabs(tabsToUngroup, /* trailing= */ true, /* allowDialog= */ true);
+                .ungroupTabs(
+                        tabsToUngroup,
+                        /* trailing= */ true,
+                        /* allowDialog= */ true,
+                        sActionListener);
 
         return true;
     }

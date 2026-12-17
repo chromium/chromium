@@ -1083,18 +1083,17 @@ public class TabGridDialogMediator
 
             if (tabsInGroup.isEmpty()) {
                 TabCreatorUtil.launchNtp(tabModel.getTabCreator());
-                return;
+            } else {
+                Profile profile = tabModel.getProfile();
+                UrlConstantResolver urlConstantResolver =
+                        UrlConstantResolverFactory.getForProfile(profile);
+
+                TabGroupUtils.openUrlInGroup(
+                        tabModel,
+                        urlConstantResolver.getNtpUrl(),
+                        tabGroupId,
+                        TabLaunchType.FROM_TAB_GROUP_UI);
             }
-
-            Profile profile = tabModel.getProfile();
-            UrlConstantResolver urlConstantResolver =
-                    UrlConstantResolverFactory.getForProfile(profile);
-
-            TabGroupUtils.openUrlInGroup(
-                    tabModel,
-                    urlConstantResolver.getNtpUrl(),
-                    tabGroupId,
-                    TabLaunchType.FROM_TAB_GROUP_UI);
             RecordUserAction.record(
                     "MobileNewTabOpened."
                             + TabUiMetricsHelper.getComponentNameForMetrics(mComponentId));

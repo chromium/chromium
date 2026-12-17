@@ -10,10 +10,12 @@ import android.graphics.drawable.Drawable;
 import androidx.annotation.IntDef;
 import androidx.appcompat.content.res.AppCompatResources;
 
+import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabModel;
+import org.chromium.chrome.browser.tasks.tab_management.TabUiMetricsHelper.TabListEditorActionMetricGroups;
 import org.chromium.chrome.tab_ui.R;
 import org.chromium.components.browser_ui.util.motion.MotionEventInfo;
 
@@ -103,6 +105,7 @@ public class TabListEditorPinAction extends TabListEditorAction {
             List<Tab> tabs,
             List<String> tabGroupSyncIds,
             @Nullable MotionEventInfo triggeringMotion) {
+        if (tabs.isEmpty()) return false;
         assert mState != State.UNSUPPORTED;
 
         boolean shouldPin = mState == State.PIN;
@@ -113,8 +116,6 @@ public class TabListEditorPinAction extends TabListEditorAction {
         if (shouldPin) {
             for (Tab tab : sortedTabs) {
                 tabModel.pinTab(tab.getId(), /* showUngroupDialog= */ false);
-                TabUiMetricsHelper.recordSelectionEditorActionMetrics(
-                        TabUiMetricsHelper.TabListEditorActionMetricGroups.PIN_TABS);
             }
         } else {
             // Unpinning moves the tab to the beginning of unpinned tabs.
@@ -123,10 +124,18 @@ public class TabListEditorPinAction extends TabListEditorAction {
             for (int i = sortedTabs.size() - 1; i >= 0; i--) {
                 Tab tab = sortedTabs.get(i);
                 tabModel.unpinTab(tab.getId());
-                TabUiMetricsHelper.recordSelectionEditorActionMetrics(
-                        TabUiMetricsHelper.TabListEditorActionMetricGroups.UNPIN_TABS);
             }
         }
+
+        TabUiMetricsHelper.recordSelectionEditorActionMetrics(
+                shouldPin
+                        ? TabListEditorActionMetricGroups.PIN_TABS
+                        : TabListEditorActionMetricGroups.UNPIN_TABS);
+        RecordHistogram.recordCount100Histogram(
+                shouldPin
+                        ? "Android.TabMultiSelectV2.PinTabsCount"
+                        : "Android.TabMultiSelectV2.UnpinTabsCount",
+                sortedTabs.size());
 
         updateState(tabs);
         return true;
