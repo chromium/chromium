@@ -200,6 +200,11 @@ bool ShouldUseWebUIOmniboxFullHandler();
 // `kWebUIOmniboxFullPopupHostUnboundedInWebUILocationBar` is enabled.
 bool ShouldHostUnboundedOmniboxInLocationBar();
 
+// Returns true if Omnibox Everywhere WebUI menus use unbounded dialogs (both
+// `kOmniboxEverywhereUnboundedParam` and Blink's `kUnboundedElement`
+// kill-switch are enabled).
+bool IsOmniboxEverywhereUnboundedEnabled();
+
 // Returns true if `kWebUIOmniboxDynamicAiModeButton` is enabled and its
 // `kWebUIOmniboxDynamicAnimation` param is true. Use these rather than reading
 // the params directly, since a FeatureParam returns its (true) default value
