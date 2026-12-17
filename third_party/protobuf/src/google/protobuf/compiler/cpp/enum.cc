@@ -507,13 +507,13 @@ void EnumGenerator::GenerateMethods(int idx, io::Printer* p) {
     // Build the offset table for the strings table.
     struct Offset {
       int number;
-      size_t index, byte_offset, len;
+      size_t index, byte_offset;
     };
     std::vector<Offset> offsets;
     size_t index = 0;
     size_t offset = 0;
     for (const auto& e : name_to_number) {
-      offsets.push_back(Offset{e.second, index, offset, e.first.size()});
+      offsets.push_back(Offset{e.second, index, offset});
       ++index;
       offset += e.first.size();
     }
@@ -554,21 +554,23 @@ void EnumGenerator::GenerateMethods(int idx, io::Printer* p) {
              }},
             {"entries",
              [&] {
-               for (const auto& offset : offsets) {
-                 p->Emit({{"number", offset.number},
-                          {"offset", offset.byte_offset},
-                          {"len", offset.len}},
+               for (const auto& entry : offsets) {
+                 p->Emit({{"number", entry.number},
+                          {"offset", entry.byte_offset}},
                          R"cc(
-                           {{&$Msg_Enum$_names[$offset$], $len$}, $number$},
+                           {$offset$, $number$},
                          )cc");
                }
+               p->Emit({{"total_len", offset}}, R"cc(
+                 {$total_len$, 0},
+               )cc");
              }},
             {"entries_by_number",
              [&] {
-               for (const auto& offset : offsets_by_number) {
-                 p->Emit({{"number", offset.number},
-                          {"index", offset.index},
-                          {"name", number_to_canonical_name[offset.number]}},
+               for (const auto& entry : offsets_by_number) {
+                 p->Emit({{"number", entry.number},
+                          {"index", entry.index},
+                          {"name", number_to_canonical_name[entry.number]}},
                          R"cc(
                            $index$,  // $number$ -> $name$
                          )cc");
@@ -592,7 +594,8 @@ void EnumGenerator::GenerateMethods(int idx, io::Printer* p) {
                                             $Msg_Enum$* $nonnull$ value) {
             int int_value;
             bool success = $pbi$::LookUpEnumValue(
-                $Msg_Enum$_entries, $num_declared$, name, &int_value);
+                $Msg_Enum$_entries, $Msg_Enum$_names, $num_declared$, name,
+                &int_value);
             if (success) {
               *value = static_cast<$Msg_Enum$>(int_value);
             }
@@ -609,8 +612,9 @@ void EnumGenerator::GenerateMethods(int idx, io::Printer* p) {
                                           $num_unique$, value);
           return idx == -1
                      ? ""
-                     : $Msg_Enum$_entries[$Msg_Enum$_entries_by_number[idx]]
-                           .name;
+                     : $pbi$::GetEnumEntryName(
+                           &$Msg_Enum$_entries[$Msg_Enum$_entries_by_number[idx]],
+                           $Msg_Enum$_names);
         }
       )cc");
     } else {
@@ -620,8 +624,8 @@ void EnumGenerator::GenerateMethods(int idx, io::Printer* p) {
 
         $nodiscard $const ::std::string& $Msg_Enum$_Name($Msg_Enum$ value) {
           static const bool kDummy = $pbi$::InitializeEnumStrings(
-              $Msg_Enum$_entries, $Msg_Enum$_entries_by_number, $num_unique$,
-              $Msg_Enum$_strings);
+              $Msg_Enum$_entries, $Msg_Enum$_names,
+              $Msg_Enum$_entries_by_number, $num_unique$, $Msg_Enum$_strings);
           (void)kDummy;
 
           int idx = $pbi$::LookUpEnumName($Msg_Enum$_entries,

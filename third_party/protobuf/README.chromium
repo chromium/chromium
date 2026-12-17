@@ -408,3 +408,12 @@ Description of the patches:
   Marks KeyMapBase::FindHelper as PROTOBUF_NOINLINE under
   ABSL_HAVE_MEMORY_SANITIZER to work around MSan failures (tracked in
   https://crbug.com/596061122).
+
+- 0074-use-offsets-in-enum-entry.patch
+
+  Replaces the `absl::string_view` pointer in `internal::EnumEntry` with a
+  `uint32_t` byte offset into the companion packed `*_names[]` string table
+  (plus a trailing sentinel offset for length). Eliminates dynamic relocations
+  and moves lite enum lookup tables from `.data.rel.ro` into `.rodata` while
+  shrinking each entry from 24 B to 8 B on 64-bit. Tracked in
+  https://crbug.com/589761642.

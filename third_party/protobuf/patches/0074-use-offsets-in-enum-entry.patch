@@ -1,0 +1,185 @@
+diff --git a/src/google/protobuf/compiler/cpp/enum.cc b/src/google/protobuf/compiler/cpp/enum.cc
+index 6e6af9d34a03a..b5ad4891219b3 100644
+--- a/src/google/protobuf/compiler/cpp/enum.cc
++++ b/src/google/protobuf/compiler/cpp/enum.cc
+@@ -507,13 +507,13 @@ void EnumGenerator::GenerateMethods(int idx, io::Printer* p) {
+     // Build the offset table for the strings table.
+     struct Offset {
+       int number;
+-      size_t index, byte_offset, len;
++      size_t index, byte_offset;
+     };
+     std::vector<Offset> offsets;
+     size_t index = 0;
+     size_t offset = 0;
+     for (const auto& e : name_to_number) {
+-      offsets.push_back(Offset{e.second, index, offset, e.first.size()});
++      offsets.push_back(Offset{e.second, index, offset});
+       ++index;
+       offset += e.first.size();
+     }
+@@ -554,21 +554,23 @@ void EnumGenerator::GenerateMethods(int idx, io::Printer* p) {
+              }},
+             {"entries",
+              [&] {
+-               for (const auto& offset : offsets) {
+-                 p->Emit({{"number", offset.number},
+-                          {"offset", offset.byte_offset},
+-                          {"len", offset.len}},
++               for (const auto& entry : offsets) {
++                 p->Emit({{"number", entry.number},
++                          {"offset", entry.byte_offset}},
+                          R"cc(
+-                           {{&$Msg_Enum$_names[$offset$], $len$}, $number$},
++                           {$offset$, $number$},
+                          )cc");
+                }
++               p->Emit({{"total_len", offset}}, R"cc(
++                 {$total_len$, 0},
++               )cc");
+              }},
+             {"entries_by_number",
+              [&] {
+-               for (const auto& offset : offsets_by_number) {
+-                 p->Emit({{"number", offset.number},
+-                          {"index", offset.index},
+-                          {"name", number_to_canonical_name[offset.number]}},
++               for (const auto& entry : offsets_by_number) {
++                 p->Emit({{"number", entry.number},
++                          {"index", entry.index},
++                          {"name", number_to_canonical_name[entry.number]}},
+                          R"cc(
+                            $index$,  // $number$ -> $name$
+                          )cc");
+@@ -592,7 +594,8 @@ void EnumGenerator::GenerateMethods(int idx, io::Printer* p) {
+                                             $Msg_Enum$* $nonnull$ value) {
+             int int_value;
+             bool success = $pbi$::LookUpEnumValue(
+-                $Msg_Enum$_entries, $num_declared$, name, &int_value);
++                $Msg_Enum$_entries, $Msg_Enum$_names, $num_declared$, name,
++                &int_value);
+             if (success) {
+               *value = static_cast<$Msg_Enum$>(int_value);
+             }
+@@ -609,8 +612,9 @@ void EnumGenerator::GenerateMethods(int idx, io::Printer* p) {
+                                           $num_unique$, value);
+           return idx == -1
+                      ? ""
+-                     : $Msg_Enum$_entries[$Msg_Enum$_entries_by_number[idx]]
+-                           .name;
++                     : $pbi$::GetEnumEntryName(
++                           &$Msg_Enum$_entries[$Msg_Enum$_entries_by_number[idx]],
++                           $Msg_Enum$_names);
+         }
+       )cc");
+     } else {
+@@ -620,8 +624,8 @@ void EnumGenerator::GenerateMethods(int idx, io::Printer* p) {
+ 
+         $nodiscard $const ::std::string& $Msg_Enum$_Name($Msg_Enum$ value) {
+           static const bool kDummy = $pbi$::InitializeEnumStrings(
+-              $Msg_Enum$_entries, $Msg_Enum$_entries_by_number, $num_unique$,
+-              $Msg_Enum$_strings);
++              $Msg_Enum$_entries, $Msg_Enum$_names,
++              $Msg_Enum$_entries_by_number, $num_unique$, $Msg_Enum$_strings);
+           (void)kDummy;
+ 
+           int idx = $pbi$::LookUpEnumName($Msg_Enum$_entries,
+diff --git a/src/google/protobuf/generated_enum_util.cc b/src/google/protobuf/generated_enum_util.cc
+index eb6b08fcb8f5f..784d7223f00b4 100644
+--- a/src/google/protobuf/generated_enum_util.cc
++++ b/src/google/protobuf/generated_enum_util.cc
+@@ -26,10 +26,6 @@ namespace protobuf {
+ namespace internal {
+ namespace {
+ 
+-bool EnumCompareByName(const EnumEntry& a, const EnumEntry& b) {
+-  return absl::string_view(a.name) < absl::string_view(b.name);
+-}
+-
+ // Gets the numeric value of the EnumEntry at the given index, but returns a
+ // special value for the index -1. This gives a way to use std::lower_bound on a
+ // sorted array of indices while searching for value that we associate with -1.
+@@ -43,11 +39,14 @@ int GetValue(const EnumEntry* enums, int i, int target) {
+ 
+ }  // namespace
+ 
+-bool LookUpEnumValue(const EnumEntry* enums, size_t size,
++bool LookUpEnumValue(const EnumEntry* enums, const char* names, size_t size,
+                      absl::string_view name, int* value) {
+-  EnumEntry target{name, 0};
+-  auto it = std::lower_bound(enums, enums + size, target, EnumCompareByName);
+-  if (it != enums + size && it->name == name) {
++  auto it = std::lower_bound(
++      enums, enums + size, name,
++      [names](const EnumEntry& entry, absl::string_view target) {
++        return GetEnumEntryName(&entry, names) < target;
++      });
++  if (it != enums + size && GetEnumEntryName(it, names) == name) {
+     *value = it->value;
+     return true;
+   }
+@@ -68,10 +67,11 @@ int LookUpEnumName(const EnumEntry* enums, const int* sorted_indices,
+ }
+ 
+ bool InitializeEnumStrings(
+-    const EnumEntry* enums, const int* sorted_indices, size_t size,
+-    internal::ExplicitlyConstructed<std::string>* enum_strings) {
++    const EnumEntry* enums, const char* names, const int* sorted_indices,
++    size_t size, internal::ExplicitlyConstructed<std::string>* enum_strings) {
+   for (size_t i = 0; i < size; ++i) {
+-    enum_strings[i].Construct(enums[sorted_indices[i]].name);
++    enum_strings[i].Construct(
++        GetEnumEntryName(&enums[sorted_indices[i]], names));
+     internal::OnShutdownDestroyString(enum_strings[i].get_mutable());
+   }
+   return true;
+diff --git a/src/google/protobuf/generated_enum_util.h b/src/google/protobuf/generated_enum_util.h
+index 5223ce59fa26c..216e91d7f13c2 100644
+--- a/src/google/protobuf/generated_enum_util.h
++++ b/src/google/protobuf/generated_enum_util.h
+@@ -42,17 +42,29 @@ struct is_proto_enum : ::std::false_type {};
+ namespace internal {
+ 
+ // The table entry format for storing enum name-to-value mapping used with lite
+-// protos. This struct and the following related functions should only be used
+-// by protobuf generated code.
++// protos. `name_offset` indexes into the companion packed `names` string table,
++// with a trailing sentinel entry whose `name_offset` equals the total byte
++// length of `names` so that entry `i`'s length is
++// `enums[i + 1].name_offset - enums[i].name_offset`. Storing offsets instead of
++// `absl::string_view` pointers keeps the table in `.rodata` with zero
++// relocations. This struct and the following related functions should only be
++// used by protobuf generated code.
+ struct EnumEntry {
+-  absl::string_view name;
++  uint32_t name_offset;
+   int value;
+ };
+ 
++inline absl::string_view GetEnumEntryName(const EnumEntry* entry,
++                                          const char* names) {
++  return absl::string_view(names + entry->name_offset,
++                           entry[1].name_offset - entry->name_offset);
++}
++
+ // Looks up a numeric enum value given the string name.
+ PROTOBUF_FUTURE_ADD_EARLY_NODISCARD
+-PROTOBUF_EXPORT bool LookUpEnumValue(const EnumEntry* enums, size_t size,
+-                                     absl::string_view name, int* value);
++PROTOBUF_EXPORT bool LookUpEnumValue(const EnumEntry* enums, const char* names,
++                                     size_t size, absl::string_view name,
++                                     int* value);
+ 
+ // Looks up an enum name given the numeric value.
+ PROTOBUF_FUTURE_ADD_EARLY_NODISCARD
+@@ -63,8 +75,8 @@ PROTOBUF_EXPORT int LookUpEnumName(const EnumEntry* enums,
+ // Initializes the list of enum names in std::string form.
+ PROTOBUF_FUTURE_ADD_EARLY_NODISCARD
+ PROTOBUF_EXPORT bool InitializeEnumStrings(
+-    const EnumEntry* enums, const int* sorted_indices, size_t size,
+-    internal::ExplicitlyConstructed<std::string>* enum_strings);
++    const EnumEntry* enums, const char* names, const int* sorted_indices,
++    size_t size, internal::ExplicitlyConstructed<std::string>* enum_strings);
+ 
+ // The enum validation format is split in 3 parts:
+ //  - A dense sequence, with start+length

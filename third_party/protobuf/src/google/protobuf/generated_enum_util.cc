@@ -26,10 +26,6 @@ namespace protobuf {
 namespace internal {
 namespace {
 
-bool EnumCompareByName(const EnumEntry& a, const EnumEntry& b) {
-  return absl::string_view(a.name) < absl::string_view(b.name);
-}
-
 // Gets the numeric value of the EnumEntry at the given index, but returns a
 // special value for the index -1. This gives a way to use std::lower_bound on a
 // sorted array of indices while searching for value that we associate with -1.
@@ -43,11 +39,14 @@ int GetValue(const EnumEntry* enums, int i, int target) {
 
 }  // namespace
 
-bool LookUpEnumValue(const EnumEntry* enums, size_t size,
+bool LookUpEnumValue(const EnumEntry* enums, const char* names, size_t size,
                      absl::string_view name, int* value) {
-  EnumEntry target{name, 0};
-  auto it = std::lower_bound(enums, enums + size, target, EnumCompareByName);
-  if (it != enums + size && it->name == name) {
+  auto it = std::lower_bound(
+      enums, enums + size, name,
+      [names](const EnumEntry& entry, absl::string_view target) {
+        return GetEnumEntryName(&entry, names) < target;
+      });
+  if (it != enums + size && GetEnumEntryName(it, names) == name) {
     *value = it->value;
     return true;
   }
@@ -68,10 +67,11 @@ int LookUpEnumName(const EnumEntry* enums, const int* sorted_indices,
 }
 
 bool InitializeEnumStrings(
-    const EnumEntry* enums, const int* sorted_indices, size_t size,
-    internal::ExplicitlyConstructed<std::string>* enum_strings) {
+    const EnumEntry* enums, const char* names, const int* sorted_indices,
+    size_t size, internal::ExplicitlyConstructed<std::string>* enum_strings) {
   for (size_t i = 0; i < size; ++i) {
-    enum_strings[i].Construct(enums[sorted_indices[i]].name);
+    enum_strings[i].Construct(
+        GetEnumEntryName(&enums[sorted_indices[i]], names));
     internal::OnShutdownDestroyString(enum_strings[i].get_mutable());
   }
   return true;
