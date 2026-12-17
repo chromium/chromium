@@ -9,10 +9,10 @@
 #import <array>
 #import <optional>
 #import <string_view>
-#import <utility>
 
 #import "base/functional/bind.h"
 #import "base/memory/weak_ptr.h"
+#import "ios/chrome/browser/shared/model/pasteboard/fake_pasteboard.h"
 #import "ios/chrome/browser/shared/model/pasteboard/pasteboard_write_options.h"
 #import "net/base/apple/url_conversions.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -21,38 +21,6 @@
 #import "url/gurl.h"
 
 namespace {
-
-// In-memory fake pasteboard receiving `PasteboardService` writes synchronously.
-class FakePasteboard {
- public:
-  // Returns a writer callback bound to this fake pasteboard.
-  PasteboardService::WriteItemsCallback Callback() {
-    return base::BindRepeating(&FakePasteboard::Write,
-                               weak_factory_.GetWeakPtr());
-  }
-
-  // Returns the items stored by the most recent write.
-  NSArray<NSDictionary<NSString*, id>*>* items() const { return items_; }
-
-  // Returns the options passed to the most recent write.
-  const std::optional<PasteboardWriteOptions>& last_options() const {
-    return last_options_;
-  }
-
- private:
-  // Records `items` and `options`, and runs `completion`.
-  void Write(NSArray<NSDictionary<NSString*, id>*>* items,
-             PasteboardWriteOptions options,
-             base::OnceClosure completion) {
-    items_ = [items copy];
-    last_options_ = options;
-    std::move(completion).Run();
-  }
-
-  NSArray<NSDictionary<NSString*, id>*>* items_ = @[];
-  std::optional<PasteboardWriteOptions> last_options_;
-  base::WeakPtrFactory<FakePasteboard> weak_factory_{this};
-};
 
 // Returns a closure that flips `called` to true when executed.
 base::OnceClosure MakeCompletion(bool* called) {

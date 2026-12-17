@@ -7,11 +7,9 @@
 #import <UIKit/UIKit.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
-#import <optional>
 #import <utility>
 
 #import "base/functional/bind.h"
-#import "base/memory/weak_ptr.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
 #import "components/omnibox/browser/autocomplete_classifier.h"
@@ -28,8 +26,8 @@
 #import "ios/chrome/browser/omnibox/ui/omnibox_text_input.h"
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
+#import "ios/chrome/browser/shared/model/pasteboard/fake_pasteboard.h"
 #import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service.h"
-#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_write_options.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/sync/model/mock_sync_service_utils.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
@@ -133,16 +131,11 @@ class OmniboxTextControllerTest : public PlatformTest {
               omniboxTextModel:omnibox_text_model_.get()
            presentationContext:OmniboxPresentationContext::kComposebox];
 
-    pasteboard_service_.emplace(
-        /*is_off_the_record=*/false,
-        base::BindRepeating(&OmniboxTextControllerTest::RecordPasteboardWrite,
-                            weak_factory_.GetWeakPtr()));
-
     omnibox_text_controller_ = [[TestOmniboxTextController alloc]
         initWithOmniboxClient:omnibox_client_.get()
              omniboxTextModel:omnibox_text_model_.get()
           presentationContext:OmniboxPresentationContext::kComposebox
-            pasteboardService:&*pasteboard_service_];
+            pasteboardService:&pasteboard_service_];
 
     omnibox_text_controller_.omniboxAutocompleteController =
         omnibox_autocomplete_controller_;
@@ -226,24 +219,13 @@ class OmniboxTextControllerTest : public PlatformTest {
   std::unique_ptr<TestProfileIOS> profile_;
   std::unique_ptr<AutocompleteController> autocomplete_controller_;
   std::unique_ptr<AutocompleteClassifier> autocomplete_classifier_override_;
-  NSArray<NSDictionary<NSString*, id>*>* recorded_pasteboard_items_;
-  std::optional<PasteboardService> pasteboard_service_;
+  FakePasteboard fake_pasteboard_;
+  PasteboardService pasteboard_service_ = fake_pasteboard_.CreateService();
   OmniboxAutocompleteController* omnibox_autocomplete_controller_;
   TestOmniboxTextController* omnibox_text_controller_;
   std::unique_ptr<OmniboxTextModel> omnibox_text_model_;
   std::unique_ptr<FakeOmniboxClient> omnibox_client_;
   OmniboxTextFieldIOS* text_field_ = nil;
-
- private:
-  // Records written pasteboard `items` and runs `completion`.
-  void RecordPasteboardWrite(NSArray<NSDictionary<NSString*, id>*>* items,
-                             PasteboardWriteOptions options,
-                             base::OnceClosure completion) {
-    recorded_pasteboard_items_ = [items copy];
-    std::move(completion).Run();
-  }
-
-  base::WeakPtrFactory<OmniboxTextControllerTest> weak_factory_{this};
 };
 
 // Tests if the controller updates the inline autocomplete text.
@@ -383,7 +365,7 @@ TEST_F(OmniboxTextControllerTest, OnPopupDataChangedAfterDisconnect) {
 TEST_F(OmniboxTextControllerTest, OnCopyAfterDisconnect) {
   [omnibox_text_controller_ disconnect];
   [omnibox_text_controller_ onCopy];
-  EXPECT_EQ(0u, recorded_pasteboard_items_.count);
+  EXPECT_EQ(0u, fake_pasteboard_.write_count());
 }
 
 // Tests that `onCopy` writes both URL and plain text representations for a
@@ -395,11 +377,13 @@ TEST_F(OmniboxTextControllerTest, OnCopyWritesURLAndPlainText) {
 
   [omnibox_text_controller_ onCopy];
 
-  ASSERT_EQ(1u, recorded_pasteboard_items_.count);
-  EXPECT_NSEQ([NSURL URLWithString:@"https://example.com/"],
-              recorded_pasteboard_items_[0][UTTypeURL.identifier]);
-  EXPECT_NSEQ(@"https://example.com/",
-              recorded_pasteboard_items_[0][UTTypePlainText.identifier]);
+  ASSERT_EQ(1u, fake_pasteboard_.items().count);
+  EXPECT_NSEQ(
+      (@{
+        UTTypeURL.identifier : [NSURL URLWithString:@"https://example.com/"],
+        UTTypePlainText.identifier : @"https://example.com/",
+      }),
+      fake_pasteboard_.items()[0]);
 }
 
 // Tests that `onCopy` skips the URL representation and still writes plain text
@@ -412,9 +396,9 @@ TEST_F(OmniboxTextControllerTest, OnCopyWithUnconvertibleNSURLWritesPlainText) {
 
   [omnibox_text_controller_ onCopy];
 
-  ASSERT_EQ(1u, recorded_pasteboard_items_.count);
+  ASSERT_EQ(1u, fake_pasteboard_.items().count);
   EXPECT_NSEQ(@{UTTypePlainText.identifier : @"http://{domain}/"},
-              recorded_pasteboard_items_[0]);
+              fake_pasteboard_.items()[0]);
 }
 
 // Tests that `onCopy` writes only the selected plain text when copying outside
@@ -426,9 +410,9 @@ TEST_F(OmniboxTextControllerTest, OnCopyWritesSelectedTextOutsidePreEdit) {
 
   [omnibox_text_controller_ onCopy];
 
-  ASSERT_EQ(1u, recorded_pasteboard_items_.count);
+  ASSERT_EQ(1u, fake_pasteboard_.items().count);
   EXPECT_NSEQ(@{UTTypePlainText.identifier : @"test"},
-              recorded_pasteboard_items_[0]);
+              fake_pasteboard_.items()[0]);
 }
 
 // Tests that deleting a single-character non-empty selection at the end of

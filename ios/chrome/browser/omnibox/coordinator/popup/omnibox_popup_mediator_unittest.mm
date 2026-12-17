@@ -5,7 +5,6 @@
 #import "ios/chrome/browser/omnibox/coordinator/popup/omnibox_popup_mediator.h"
 
 #import <UIKit/UIKit.h>
-#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 #import <memory>
 #import <optional>
@@ -13,9 +12,7 @@
 #import <utility>
 #import <vector>
 
-#import "base/functional/bind.h"
 #import "base/memory/scoped_refptr.h"
-#import "base/memory/weak_ptr.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
 #import "base/test/metrics/histogram_tester.h"
@@ -50,8 +47,8 @@
 #import "ios/chrome/browser/omnibox/ui/popup/row/favicon_retriever.h"
 #import "ios/chrome/browser/omnibox/ui/popup/row/image_retriever.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
+#import "ios/chrome/browser/shared/model/pasteboard/fake_pasteboard.h"
 #import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service.h"
-#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_write_options.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_manager_ios.h"
 #import "ios/chrome/browser/shared/public/commands/open_new_tab_command.h"
@@ -158,15 +155,10 @@ class OmniboxPopupMediatorTest : public PlatformTest {
         initWithFaviconLoader:nil
                  imageFetcher:std::move(mock_image_data_fetcher)];
 
-    pasteboard_service_.emplace(
-        /*is_off_the_record=*/false,
-        base::BindRepeating(&OmniboxPopupMediatorTest::RecordPasteboardWrite,
-                            weak_factory_.GetWeakPtr()));
-
     mediator_ =
         [[OmniboxPopupMediator alloc] initWithTracker:&mock_tracker_
                                   omniboxImageFetcher:omnibox_image_fetcher_
-                                    pasteboardService:&*pasteboard_service_];
+                                    pasteboardService:&pasteboard_service_];
     mediator_.consumer = mockResultConsumer_;
   }
 
@@ -194,23 +186,12 @@ class OmniboxPopupMediatorTest : public PlatformTest {
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   search_engines::SearchEnginesTestEnvironment search_engines_test_environment_;
   feature_engagement::test::MockTracker mock_tracker_;
-  NSArray<NSDictionary<NSString*, id>*>* recorded_pasteboard_items_;
-  std::optional<PasteboardService> pasteboard_service_;
+  FakePasteboard fake_pasteboard_;
+  PasteboardService pasteboard_service_ = fake_pasteboard_.CreateService();
   OmniboxPopupMediator* mediator_;
   OmniboxImageFetcher* omnibox_image_fetcher_;
   id mockResultConsumer_;
   id mock_scene_handler_;
-
- private:
-  // Records written pasteboard `items` and runs `completion`.
-  void RecordPasteboardWrite(NSArray<NSDictionary<NSString*, id>*>* items,
-                             PasteboardWriteOptions options,
-                             base::OnceClosure completion) {
-    recorded_pasteboard_items_ = [items copy];
-    std::move(completion).Run();
-  }
-
-  base::WeakPtrFactory<OmniboxPopupMediatorTest> weak_factory_{this};
 };
 
 // Tests the mediator initalisation.
@@ -416,9 +397,7 @@ TEST_F(OmniboxPopupMediatorTest, CarouselCopyAccessibilityActionCopiesURL) {
   ASSERT_TRUE(copy_handler);
 
   EXPECT_TRUE(copy_handler(copy_action));
-  ASSERT_EQ(1u, recorded_pasteboard_items_.count);
-  EXPECT_NSEQ([NSURL URLWithString:@"https://example.com/"],
-              recorded_pasteboard_items_[0][UTTypeURL.identifier]);
+  EXPECT_EQ(GURL("https://example.com/"), fake_pasteboard_.StoredURL());
 }
 
 // Tests that the carousel item copy accessibility action returns NO and does
@@ -433,7 +412,7 @@ TEST_F(OmniboxPopupMediatorTest,
 
   [mediator_ disconnect];
   EXPECT_FALSE(copy_handler(copy_action));
-  EXPECT_EQ(0u, recorded_pasteboard_items_.count);
+  EXPECT_EQ(0u, fake_pasteboard_.write_count());
 }
 
 }  // namespace

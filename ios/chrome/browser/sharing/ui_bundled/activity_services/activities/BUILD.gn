@@ -73,7 +73,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/lens/model",
     "//ios/chrome/browser/shared/model/browser/test:test_support",
     "//ios/chrome/browser/shared/model/pasteboard",
-    "//ios/chrome/browser/shared/model/pasteboard:options",
+    "//ios/chrome/browser/shared/model/pasteboard:test_support",
     "//ios/chrome/browser/shared/model/profile/test",
     "//ios/chrome/browser/shared/model/web_state_list",
     "//ios/chrome/browser/shared/public/commands",
@@ -87,5 +87,4 @@ source_set("unit_tests") {
     "//ui/base",
     "//url",
   ]
-  frameworks = [ "UniformTypeIdentifiers.framework" ]
 }

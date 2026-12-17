@@ -13,6 +13,7 @@
 #import "components/send_tab_to_self/features.h"
 #import "components/send_tab_to_self/stub_send_tab_to_self_sync_service.h"
 #import "components/sync_device_info/remote_device_info.h"
+#import "ios/chrome/browser/shared/model/pasteboard/fake_pasteboard.h"
 #import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/public/commands/bookmarks_commands.h"
@@ -129,7 +130,8 @@ class ActivityServiceMediatorTest : public PlatformTest {
   id mocked_help_handler_;
   id mocked_qr_generation_handler_;
   std::unique_ptr<TestingPrefServiceSimple> pref_service_;
-  PasteboardService pasteboard_service_{/*is_off_the_record=*/false};
+  FakePasteboard fake_pasteboard_;
+  PasteboardService pasteboard_service_ = fake_pasteboard_.CreateService();
   base::HistogramTester histograms_tester_;
 
   ActivityServiceMediator* mediator_;

@@ -8,16 +8,13 @@
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 #import <memory>
-#import <optional>
 #import <string>
 #import <utility>
 
-#import "base/functional/bind.h"
 #import "base/memory/raw_ptr.h"
-#import "base/memory/weak_ptr.h"
 #import "base/strings/sys_string_conversions.h"
+#import "ios/chrome/browser/shared/model/pasteboard/fake_pasteboard.h"
 #import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service.h"
-#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_write_options.h"
 #import "ios/chrome/browser/web/model/image_fetch/image_fetch_tab_helper.h"
 #import "ios/web/public/navigation/referrer.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
@@ -84,12 +81,8 @@ class ImageCopierTest : public PlatformTest {
   void SetUp() override {
     PlatformTest::SetUp();
     tab_helper_ = FakeImageFetchTabHelper::CreateForWebState(&web_state_);
-    pasteboard_service_.emplace(
-        /*is_off_the_record=*/false,
-        base::BindRepeating(&ImageCopierTest::RecordPasteboardWrite,
-                            weak_factory_.GetWeakPtr()));
     image_copier_ =
-        [[ImageCopier alloc] initWithPasteboardService:&*pasteboard_service_];
+        [[ImageCopier alloc] initWithPasteboardService:&pasteboard_service_];
   }
 
   void TearDown() override {
@@ -112,20 +105,9 @@ class ImageCopierTest : public PlatformTest {
   web::WebTaskEnvironment task_environment_;
   web::FakeWebState web_state_;
   raw_ptr<FakeImageFetchTabHelper> tab_helper_ = nullptr;
-  NSArray<NSDictionary<NSString*, id>*>* recorded_items_;
-  std::optional<PasteboardService> pasteboard_service_;
+  FakePasteboard fake_pasteboard_;
+  PasteboardService pasteboard_service_ = fake_pasteboard_.CreateService();
   ImageCopier* image_copier_ = nil;
-
- private:
-  // Records written pasteboard `items` and runs `completion`.
-  void RecordPasteboardWrite(NSArray<NSDictionary<NSString*, id>*>* items,
-                             PasteboardWriteOptions options,
-                             base::OnceClosure completion) {
-    recorded_items_ = [items copy];
-    std::move(completion).Run();
-  }
-
-  base::WeakPtrFactory<ImageCopierTest> weak_factory_{this};
 };
 
 // Tests that valid image data is written using its image UTI without the URL.
@@ -135,8 +117,8 @@ TEST_F(ImageCopierTest, CopiesValidImageDataWithImageUTI) {
   ASSERT_TRUE(png_data);
   tab_helper_->CompleteFetch(png_data);
 
-  ASSERT_EQ(1u, recorded_items_.count);
-  EXPECT_NSEQ(@{UTTypePNG.identifier : png_data}, recorded_items_[0]);
+  ASSERT_EQ(1u, fake_pasteboard_.items().count);
+  EXPECT_NSEQ(@{UTTypePNG.identifier : png_data}, fake_pasteboard_.items()[0]);
 }
 
 // Tests that invalid image data falls back to writing the image URL.
@@ -145,10 +127,11 @@ TEST_F(ImageCopierTest, FallsBackToURLWhenImageDataIsInvalid) {
   tab_helper_->CompleteFetch(
       [@"not_an_image" dataUsingEncoding:NSUTF8StringEncoding]);
 
-  ASSERT_EQ(1u, recorded_items_.count);
+  ASSERT_EQ(1u, fake_pasteboard_.items().count);
   NSURL* expected_url =
       [NSURL URLWithString:base::SysUTF8ToNSString(kTestImageUrl)];
-  EXPECT_NSEQ(@{UTTypeURL.identifier : expected_url}, recorded_items_[0]);
+  EXPECT_NSEQ(@{UTTypeURL.identifier : expected_url},
+              fake_pasteboard_.items()[0]);
 }
 
 // Tests that calling `-stop` cancels in-flight copies.
@@ -156,13 +139,13 @@ TEST_F(ImageCopierTest, StopCancelsInFlightCopy) {
   StartCopy();
   [image_copier_ stop];
   tab_helper_->CompleteFetch(CreateTestPngData());
-  EXPECT_EQ(0u, recorded_items_.count);
+  EXPECT_EQ(0u, fake_pasteboard_.write_count());
 }
 
 // Tests that `PasteboardService::Shutdown()` before completion skips writing.
 TEST_F(ImageCopierTest, ShutdownBeforeCompletionDoesNotWrite) {
   StartCopy();
-  pasteboard_service_->Shutdown();
+  pasteboard_service_.Shutdown();
   tab_helper_->CompleteFetch(CreateTestPngData());
-  EXPECT_EQ(0u, recorded_items_.count);
+  EXPECT_EQ(0u, fake_pasteboard_.write_count());
 }

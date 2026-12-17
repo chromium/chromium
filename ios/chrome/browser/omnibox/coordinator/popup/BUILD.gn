@@ -94,7 +94,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/omnibox/ui/popup/row:icon_retriever",
     "//ios/chrome/browser/shared/coordinator/scene:scene_state_header",
     "//ios/chrome/browser/shared/model/pasteboard",
-    "//ios/chrome/browser/shared/model/pasteboard:options",
+    "//ios/chrome/browser/shared/model/pasteboard:test_support",
     "//ios/chrome/browser/shared/model/profile/test",
     "//ios/chrome/browser/shared/public/commands",
     "//ios/chrome/test:test_support",
@@ -106,5 +106,4 @@ source_set("unit_tests") {
     "//ui/base:types",
     "//url",
   ]
-  frameworks = [ "UniformTypeIdentifiers.framework" ]
 }

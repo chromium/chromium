@@ -4,15 +4,11 @@
 
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_mediator.h"
 
-#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
-
 #import <memory>
 #import <optional>
 #import <utility>
 
-#import "base/functional/bind.h"
 #import "base/memory/raw_ptr.h"
-#import "base/memory/weak_ptr.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/scoped_feature_list.h"
 #import "components/search_engines/template_url.h"
@@ -24,8 +20,8 @@
 #import "ios/chrome/browser/omnibox/model/placeholder_service/placeholder_service.h"
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
+#import "ios/chrome/browser/shared/model/pasteboard/fake_pasteboard.h"
 #import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service.h"
-#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_write_options.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
@@ -67,11 +63,6 @@ class LocationBarMediatorTest : public PlatformTest {
 
     placeholder_service_ = std::make_unique<PlaceholderService>(
         mock_favicon_loader_.get(), template_url_service_);
-
-    pasteboard_service_.emplace(
-        /*is_off_the_record=*/false,
-        base::BindRepeating(&LocationBarMediatorTest::RecordPasteboardWrite,
-                            weak_factory_.GetWeakPtr()));
 
     mediator_ = [[LocationBarMediator alloc]
         initWithURLLoadingBrowsingAgent:nil
@@ -117,20 +108,10 @@ class LocationBarMediatorTest : public PlatformTest {
   raw_ptr<TemplateURLService> template_url_service_;
   std::unique_ptr<testing::NiceMock<MockFaviconLoader>> mock_favicon_loader_;
   std::unique_ptr<PlaceholderService> placeholder_service_;
-  NSArray<NSDictionary<NSString*, id>*>* recorded_pasteboard_items_;
-  std::optional<PasteboardService> pasteboard_service_;
+  FakePasteboard fake_pasteboard_;
+  std::optional<PasteboardService> pasteboard_service_{
+      std::in_place, /*is_off_the_record=*/false, fake_pasteboard_.Callback()};
   LocationBarMediator* mediator_;
-
- private:
-  // Records written pasteboard `items` and runs `completion`.
-  void RecordPasteboardWrite(NSArray<NSDictionary<NSString*, id>*>* items,
-                             PasteboardWriteOptions options,
-                             base::OnceClosure completion) {
-    recorded_pasteboard_items_ = [items copy];
-    std::move(completion).Run();
-  }
-
-  base::WeakPtrFactory<LocationBarMediatorTest> weak_factory_{this};
 };
 
 // Tests that the consumer is updated with the placeholder text immediately
@@ -248,16 +229,14 @@ TEST_F(LocationBarMediatorTest, CopyURLWritesActiveWebStateURL) {
 
   [mediator_ copyURL];
 
-  ASSERT_EQ(1u, recorded_pasteboard_items_.count);
-  EXPECT_NSEQ([NSURL URLWithString:@"https://example.com/"],
-              recorded_pasteboard_items_[0][UTTypeURL.identifier]);
+  EXPECT_EQ(GURL("https://example.com/"), fake_pasteboard_.StoredURL());
 }
 
 // Tests that `copyURL` does not write when there is no active WebState.
 TEST_F(LocationBarMediatorTest, CopyURLWithoutActiveWebStateDoesNotWrite) {
   [mediator_ copyURL];
 
-  EXPECT_EQ(0u, recorded_pasteboard_items_.count);
+  EXPECT_EQ(0u, fake_pasteboard_.write_count());
 }
 
 // Tests that `copyURL` is ignored after `-disconnect`.
@@ -268,5 +247,5 @@ TEST_F(LocationBarMediatorTest, CopyURLIgnoredAfterDisconnect) {
   pasteboard_service_.reset();
   [mediator_ copyURL];
 
-  EXPECT_EQ(0u, recorded_pasteboard_items_.count);
+  EXPECT_EQ(0u, fake_pasteboard_.write_count());
 }

@@ -55,9 +55,34 @@ source_set("factory") {
   ]
 }
 
+source_set("test_support") {
+  testonly = true
+  sources = [
+    "fake_pasteboard.h",
+    "fake_pasteboard.mm",
+  ]
+  public_deps = [
+    ":options",
+    ":pasteboard",
+    "//base",
+    "//ios/chrome/browser/shared/model/profile/test:testing_factories",
+    "//url",
+  ]
+  deps = [
+    "//components/keyed_service/core",
+    "//ios/chrome/browser/shared/model/profile",
+    "//net",
+  ]
+  frameworks = [
+    "Foundation.framework",
+    "UniformTypeIdentifiers.framework",
+  ]
+}
+
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "fake_pasteboard_unittest.mm",
     "pasteboard_service_factory_unittest.mm",
     "pasteboard_service_unittest.mm",
     "pasteboard_writer_unittest.mm",
@@ -66,9 +91,11 @@ source_set("unit_tests") {
     ":factory",
     ":options",
     ":pasteboard",
+    ":test_support",
     ":writer",
     "//base",
     "//base/test:test_support",
+    "//components/keyed_service/core",
     "//ios/chrome/browser/shared/model/profile/test",
     "//ios/web/public/test",
     "//net",

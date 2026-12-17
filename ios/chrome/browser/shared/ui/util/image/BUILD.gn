@@ -30,7 +30,7 @@ source_set("unit_tests") {
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/shared/model/browser/test:test_support",
     "//ios/chrome/browser/shared/model/pasteboard",
-    "//ios/chrome/browser/shared/model/pasteboard:options",
+    "//ios/chrome/browser/shared/model/pasteboard:test_support",
     "//ios/chrome/browser/shared/model/profile/test",
     "//ios/chrome/browser/web/model/image_fetch",
     "//ios/web/public/test",

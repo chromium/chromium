@@ -6,10 +6,8 @@
 
 #import <memory>
 #import <optional>
-#import <utility>
 
-#import "base/functional/bind.h"
-#import "base/memory/weak_ptr.h"
+#import "ios/chrome/browser/shared/model/pasteboard/fake_pasteboard.h"
 #import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service.h"
 #import "ios/chrome/browser/shared/model/pasteboard/pasteboard_write_options.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
@@ -25,31 +23,18 @@ class PasteboardServiceFactoryTest : public PlatformTest {
   // Returns the regular test profile.
   ProfileIOS* profile() { return profile_.get(); }
 
-  // Installs a recording writer on `service` and stores written options in
-  // `recorded_options_`.
-  void InstallRecordingWriter(PasteboardService* service) {
-    service->writer_ = base::BindRepeating(
-        &PasteboardServiceFactoryTest::RecordWrite, weak_factory_.GetWeakPtr());
+  // Installs `fake_pasteboard_` as the writer for `service`.
+  void InstallFakePasteboard(PasteboardService* service) {
+    service->writer_ = fake_pasteboard_.Callback();
   }
 
-  // Returns the options passed to the most recent recorded write.
-  const std::optional<PasteboardWriteOptions>& recorded_options() const {
-    return recorded_options_;
-  }
+  // Returns the fake pasteboard backing installed services.
+  const FakePasteboard& fake_pasteboard() const { return fake_pasteboard_; }
 
  private:
-  // Records `options` from a pasteboard write and runs `completion`.
-  void RecordWrite(NSArray<NSDictionary<NSString*, id>*>* items,
-                   PasteboardWriteOptions options,
-                   base::OnceClosure completion) {
-    recorded_options_ = options;
-    std::move(completion).Run();
-  }
-
   web::WebTaskEnvironment task_environment_;
-  std::optional<PasteboardWriteOptions> recorded_options_;
+  FakePasteboard fake_pasteboard_;
   std::unique_ptr<ProfileIOS> profile_;
-  base::WeakPtrFactory<PasteboardServiceFactoryTest> weak_factory_{this};
 };
 
 // Tests that regular and off-the-record profiles each receive distinct
@@ -71,13 +56,13 @@ TEST_F(PasteboardServiceFactoryTest, RegularProfileServiceWritesUnrestricted) {
   PasteboardService* service =
       PasteboardServiceFactory::GetForProfile(profile());
   ASSERT_TRUE(service);
-  InstallRecordingWriter(service);
+  InstallFakePasteboard(service);
 
   service->StoreText(@"text");
 
-  ASSERT_TRUE(recorded_options().has_value());
-  EXPECT_FALSE(recorded_options()->local_only);
-  EXPECT_EQ(std::nullopt, recorded_options()->expiration);
+  ASSERT_TRUE(fake_pasteboard().last_options().has_value());
+  EXPECT_FALSE(fake_pasteboard().last_options()->local_only);
+  EXPECT_EQ(std::nullopt, fake_pasteboard().last_options()->expiration);
 }
 
 // Tests that the service returned for an off-the-record profile writes
@@ -87,11 +72,12 @@ TEST_F(PasteboardServiceFactoryTest,
   PasteboardService* service = PasteboardServiceFactory::GetForProfile(
       profile()->GetOffTheRecordProfile());
   ASSERT_TRUE(service);
-  InstallRecordingWriter(service);
+  InstallFakePasteboard(service);
 
   service->StoreText(@"text");
 
-  ASSERT_TRUE(recorded_options().has_value());
-  EXPECT_TRUE(recorded_options()->local_only);
-  EXPECT_EQ(kRestrictedPasteboardExpiration, recorded_options()->expiration);
+  ASSERT_TRUE(fake_pasteboard().last_options().has_value());
+  EXPECT_TRUE(fake_pasteboard().last_options()->local_only);
+  EXPECT_EQ(kRestrictedPasteboardExpiration,
+            fake_pasteboard().last_options()->expiration);
 }

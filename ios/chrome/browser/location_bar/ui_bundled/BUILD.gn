@@ -266,7 +266,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/shared/coordinator/scene:scene_state_header",
     "//ios/chrome/browser/shared/model/browser/test:test_support",
     "//ios/chrome/browser/shared/model/pasteboard",
-    "//ios/chrome/browser/shared/model/pasteboard:options",
+    "//ios/chrome/browser/shared/model/pasteboard:test_support",
     "//ios/chrome/browser/shared/model/profile/test",
     "//ios/chrome/browser/shared/model/profile/test:testing_factories",
     "//ios/chrome/browser/shared/model/web_state_list",
@@ -290,5 +290,4 @@ source_set("unit_tests") {
     "//ui/base",
     "//url",
   ]
-  frameworks = [ "UniformTypeIdentifiers.framework" ]
 }
