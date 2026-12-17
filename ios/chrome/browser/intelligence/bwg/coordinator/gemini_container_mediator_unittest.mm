@@ -210,6 +210,11 @@ NSString* const kAutoSubmitPrompt = @"Explain this page";
     : NSObject <AssistantContainerCommands>
 @property(nonatomic, assign) std::optional<NSInteger> mediumDetentHeight;
 @property(nonatomic, assign) NSInteger setMediumDetentHeightCallCount;
+@property(nonatomic, assign) std::optional<AssistantContainerDetent>
+    largestUndimmedDetent;
+@property(nonatomic, assign) NSInteger setLargestUndimmedDetentCallCount;
+@property(nonatomic, assign) std::optional<NSInteger> minimizedDetentHeight;
+@property(nonatomic, assign) NSInteger setMinimizedDetentHeightCallCount;
 @end
 
 @implementation FakeAssistantContainerCommandsHandler
@@ -229,6 +234,8 @@ NSString* const kAutoSubmitPrompt = @"Explain this page";
 
 - (void)setAssistantContainerLargestUndimmedDetent:
     (AssistantContainerDetent)detent {
+  self.largestUndimmedDetent = detent;
+  self.setLargestUndimmedDetentCallCount++;
 }
 
 - (void)animateAssistantContainerToDetent:(AssistantContainerDetent)detent {
@@ -240,12 +247,14 @@ NSString* const kAutoSubmitPrompt = @"Explain this page";
 }
 
 - (void)setAssistantContainerMinimizedDetentHeight:(NSInteger)height {
+  self.minimizedDetentHeight = height;
+  self.setMinimizedDetentHeightCallCount++;
 }
 
 - (void)setAssistantContainerMediumDetentHeight:
     (std::optional<NSInteger>)height {
-  _mediumDetentHeight = height;
-  _setMediumDetentHeightCallCount++;
+  self.mediumDetentHeight = height;
+  self.setMediumDetentHeightCallCount++;
 }
 
 - (void)setAssistantContainerMediumDetentPercentage:(NSInteger)percentage {
@@ -2060,21 +2069,24 @@ TEST_F(GeminiContainerMediatorTest,
 
   AppendActiveWebState();
   [mediator_ didPresentContainer];
-  EXPECT_EQ(1, fake_container_handler.setMediumDetentHeightCallCount);
   EXPECT_EQ(std::optional<NSInteger>(kExpectedMediumDetentHeight),
             fake_container_handler.mediumDetentHeight);
+  NSInteger call_count = fake_container_handler.setMediumDetentHeightCallCount;
 
   // Changing page context or Nano Banana attachment in zero state updates
-  // `mediumDetentHeight` from the consumer's `contentHeight`.
+  // `mediumDetentHeight` from the consumer's `contentHeight` without resetting
+  // container configuration.
   consumer.contentHeight = 420.2;
   [mediator_ inputPlateDidChangePageContextAttachment:YES];
-  EXPECT_EQ(2, fake_container_handler.setMediumDetentHeightCallCount);
+  EXPECT_EQ(call_count + 1,
+            fake_container_handler.setMediumDetentHeightCallCount);
   EXPECT_EQ(std::optional<NSInteger>(421),
             fake_container_handler.mediumDetentHeight);
 
   consumer.contentHeight = 450.6;
   [mediator_ inputPlateDidChangeNanoBananaAttachment:YES];
-  EXPECT_EQ(3, fake_container_handler.setMediumDetentHeightCallCount);
+  EXPECT_EQ(call_count + 2,
+            fake_container_handler.setMediumDetentHeightCallCount);
   EXPECT_EQ(std::optional<NSInteger>(451),
             fake_container_handler.mediumDetentHeight);
 
@@ -2084,7 +2096,8 @@ TEST_F(GeminiContainerMediatorTest,
       didUpdateProcessingStatus:ios::provider::GeminiClientMode::kResponding
                       sessionID:nil
                  conversationID:nil];
-  EXPECT_EQ(4, fake_container_handler.setMediumDetentHeightCallCount);
+  EXPECT_EQ(call_count + 3,
+            fake_container_handler.setMediumDetentHeightCallCount);
   EXPECT_EQ(std::nullopt, fake_container_handler.mediumDetentHeight);
 
   // Attachment changes when not in zero state do not update
@@ -2092,7 +2105,8 @@ TEST_F(GeminiContainerMediatorTest,
   consumer.contentHeight = 480.0;
   [mediator_ inputPlateDidChangePageContextAttachment:NO];
   [mediator_ inputPlateDidChangeNanoBananaAttachment:NO];
-  EXPECT_EQ(4, fake_container_handler.setMediumDetentHeightCallCount);
+  EXPECT_EQ(call_count + 3,
+            fake_container_handler.setMediumDetentHeightCallCount);
   EXPECT_EQ(std::nullopt, fake_container_handler.mediumDetentHeight);
 }
 
@@ -2116,14 +2130,16 @@ TEST_F(GeminiContainerMediatorTest,
 
   AppendActiveWebState();
   [mediator_ didPresentContainer];
-  ASSERT_EQ(1, fake_container_handler.setMediumDetentHeightCallCount);
   ASSERT_EQ(std::optional<NSInteger>(383),
             fake_container_handler.mediumDetentHeight);
+  NSInteger call_count = fake_container_handler.setMediumDetentHeightCallCount;
 
-  // Dismissing the keyboard in zero state recalculates `mediumDetentHeight`.
+  // Dismissing the keyboard in zero state recalculates `mediumDetentHeight`
+  // without resetting container configuration.
   consumer.contentHeight = 410.2;
   [mediator_ keyboardDidHide];
-  EXPECT_EQ(2, fake_container_handler.setMediumDetentHeightCallCount);
+  EXPECT_EQ(call_count + 1,
+            fake_container_handler.setMediumDetentHeightCallCount);
   EXPECT_EQ(std::optional<NSInteger>(411),
             fake_container_handler.mediumDetentHeight);
 
@@ -2133,12 +2149,14 @@ TEST_F(GeminiContainerMediatorTest,
       didUpdateProcessingStatus:ios::provider::GeminiClientMode::kResponding
                       sessionID:nil
                  conversationID:nil];
-  ASSERT_EQ(3, fake_container_handler.setMediumDetentHeightCallCount);
+  ASSERT_EQ(call_count + 2,
+            fake_container_handler.setMediumDetentHeightCallCount);
   ASSERT_EQ(std::nullopt, fake_container_handler.mediumDetentHeight);
 
   consumer.contentHeight = 460.0;
   [mediator_ keyboardDidHide];
-  EXPECT_EQ(3, fake_container_handler.setMediumDetentHeightCallCount);
+  EXPECT_EQ(call_count + 2,
+            fake_container_handler.setMediumDetentHeightCallCount);
   EXPECT_EQ(std::nullopt, fake_container_handler.mediumDetentHeight);
 }
 
@@ -3895,6 +3913,89 @@ TEST_F(GeminiContainerMediatorTest,
     EXPECT_EQ(ios::provider::GeminiLocationPermissionState::kBWGAndOSDisabled,
               config.geminiLocationPermissionState);
   }
+}
+
+// Tests that assistant container configuration is reset on initial setup,
+// when leaving zero state, and when entering or leaving actuation, and is not
+// reset on other UI state transitions.
+TEST_F(GeminiContainerMediatorTest,
+       TestResetsContainerConfigurationOnlyWhenStateCategoryChanges) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kAssistantContainer, kIOSGeminiBottomSheetMigration}, {});
+
+  FakeAssistantContainerCommandsHandler* fake_container_handler =
+      [[FakeAssistantContainerCommandsHandler alloc] init];
+  mediator_.containerHandler = fake_container_handler;
+
+  FakeGeminiContainerConsumer* consumer =
+      [[FakeGeminiContainerConsumer alloc] init];
+  consumer.contentHeight = 382.4;
+  consumer.actuationMinimizedDetentHeight = 80.0;
+  mediator_.consumer = consumer;
+
+  // Initial presentation in zero state resets configuration (including
+  // `mediumDetentHeight` to `std::nullopt`) and then applies the zero-state
+  // height.
+  AppendActiveWebState();
+  [mediator_ didPresentContainer];
+  EXPECT_EQ(1, fake_container_handler.setLargestUndimmedDetentCallCount);
+  EXPECT_EQ(std::optional<AssistantContainerDetent>(
+                AssistantContainerDetent::kMinimized),
+            fake_container_handler.largestUndimmedDetent);
+  EXPECT_EQ(1, fake_container_handler.setMinimizedDetentHeightCallCount);
+  EXPECT_EQ(std::optional<NSInteger>(kAssistantContainerMinimizedDetentHeight),
+            fake_container_handler.minimizedDetentHeight);
+  EXPECT_EQ(2, fake_container_handler.setMediumDetentHeightCallCount);
+  EXPECT_EQ(std::optional<NSInteger>(383),
+            fake_container_handler.mediumDetentHeight);
+
+  // Leaving zero state resets configuration and clears `mediumDetentHeight`.
+  [mediator_
+      didUpdateProcessingStatus:ios::provider::GeminiClientMode::kThinking
+                      sessionID:nil
+                 conversationID:nil];
+  EXPECT_EQ(2, fake_container_handler.setLargestUndimmedDetentCallCount);
+  EXPECT_EQ(2, fake_container_handler.setMinimizedDetentHeightCallCount);
+  EXPECT_EQ(3, fake_container_handler.setMediumDetentHeightCallCount);
+  EXPECT_EQ(std::nullopt, fake_container_handler.mediumDetentHeight);
+
+  // Subsequent non-actuating transitions outside zero state do not reset
+  // configuration.
+  [mediator_
+      didUpdateProcessingStatus:ios::provider::GeminiClientMode::kResponding
+                      sessionID:nil
+                 conversationID:nil];
+  EXPECT_EQ(2, fake_container_handler.setLargestUndimmedDetentCallCount);
+  EXPECT_EQ(2, fake_container_handler.setMinimizedDetentHeightCallCount);
+  EXPECT_EQ(3, fake_container_handler.setMediumDetentHeightCallCount);
+
+  // Entering actuation resets configuration to actuation values without
+  // overwriting `mediumDetentHeight`.
+  [mediator_ setActuationActive:YES];
+  EXPECT_EQ(3, fake_container_handler.setLargestUndimmedDetentCallCount);
+  EXPECT_EQ(std::optional<AssistantContainerDetent>(
+                AssistantContainerDetent::kMedium),
+            fake_container_handler.largestUndimmedDetent);
+  EXPECT_EQ(3, fake_container_handler.setMinimizedDetentHeightCallCount);
+  EXPECT_EQ(std::optional<NSInteger>(80),
+            fake_container_handler.minimizedDetentHeight);
+  EXPECT_EQ(3, fake_container_handler.setMediumDetentHeightCallCount);
+
+  // Leaving actuation resets configuration back to defaults and clears
+  // `mediumDetentHeight`.
+  [mediator_ containerDidChangeActuationHeight:150.0];
+  EXPECT_EQ(4, fake_container_handler.setMediumDetentHeightCallCount);
+  [mediator_ setActuationActive:NO];
+  EXPECT_EQ(4, fake_container_handler.setLargestUndimmedDetentCallCount);
+  EXPECT_EQ(std::optional<AssistantContainerDetent>(
+                AssistantContainerDetent::kMinimized),
+            fake_container_handler.largestUndimmedDetent);
+  EXPECT_EQ(4, fake_container_handler.setMinimizedDetentHeightCallCount);
+  EXPECT_EQ(std::optional<NSInteger>(kAssistantContainerMinimizedDetentHeight),
+            fake_container_handler.minimizedDetentHeight);
+  EXPECT_EQ(5, fake_container_handler.setMediumDetentHeightCallCount);
+  EXPECT_EQ(std::nullopt, fake_container_handler.mediumDetentHeight);
 }
 
 }  // namespace

@@ -303,6 +303,9 @@ class GeminiContainerMediatorTabHelperObserver
   // non-positive value until it is computed. This is used to calculate the
   // medium detent height in zero state.
   NSInteger _lastLargeDetentHeight;
+  // Last UI state applied to the currently presented assistant container, or
+  // `std::nullopt` before initial setup or after dismissal.
+  std::optional<GeminiContainerUIState> _lastAppliedUIState;
 }
 
 - (instancetype)
@@ -501,6 +504,7 @@ class GeminiContainerMediatorTabHelperObserver
   _hasShownWhatCanGeminiDoSuggestion = NO;
 
   [self cancelPageContextGeneration];
+  _lastAppliedUIState = std::nullopt;
   [_stateManager reset];
   [self detachObservers];
   gemini::UpdateGeminiLiveIconVisibility(_profile, /*in_live_mode=*/false);
@@ -912,24 +916,6 @@ class GeminiContainerMediatorTabHelperObserver
 }
 
 - (void)setActuationActive:(BOOL)actuationActive {
-  if (_stateManager.currentUIState.actuating == actuationActive) {
-    return;
-  }
-  if (actuationActive) {
-    [self.containerHandler setAssistantContainerLargestUndimmedDetent:kMedium];
-    [self.containerHandler
-        setAssistantContainerMinimizedDetentHeight:
-            ceil([self.consumer actuationMinimizedDetentHeight])];
-  } else {
-    [self.containerHandler
-        setAssistantContainerLargestUndimmedDetent:kMinimized];
-    [self.containerHandler setAssistantContainerMinimizedDetentHeight:
-                               kAssistantContainerMinimizedDetentHeight];
-    // The medium detent height is owned by actuation, so it must be reset
-    // before the post-actuation state applies its own height (if any).
-    [self.containerHandler
-        setAssistantContainerMediumDetentHeight:std::nullopt];
-  }
   [_stateManager handleActuationStateChanged:actuationActive];
 }
 
@@ -1055,19 +1041,29 @@ class GeminiContainerMediatorTabHelperObserver
 #pragma mark - GeminiContainerUIStateManagerDelegate
 
 - (void)didChangeUIState:(GeminiContainerUIState)containerUIState {
+  BOOL shouldResetContainerConfiguration =
+      !_lastAppliedUIState.has_value() ||
+      _lastAppliedUIState->actuating != containerUIState.actuating ||
+      (_lastAppliedUIState->zeroStateVisible &&
+       !containerUIState.zeroStateVisible);
+  // Reset the assistant container configuration on initial setup, when
+  // actuation changes, or when leaving zero state.
+  if (shouldResetContainerConfiguration) {
+    [self resetAssistantContainerConfiguration];
+  }
+  _lastAppliedUIState = containerUIState;
+
   [self.consumer updateZeroStateVisibility:containerUIState.zeroStateVisible];
   [self.consumer setHasPadding:(containerUIState.detent !=
                                 AssistantContainerDetent::kMinimized)];
   [self updateWorklogDisplayModeForUIState:containerUIState];
   [self.consumer setActuationActive:containerUIState.actuating];
 
+  // Update the zero state medium detent height after UI updates that may change
+  // the content height (including restoring layout constraints when leaving
+  // actuation).
   if (containerUIState.zeroStateVisible) {
     [self updateZeroStateMediumDetentHeight];
-  } else if (!containerUIState.actuating) {
-    // While actuating, the medium detent height is owned by
-    // `containerDidChangeActuationHeight:`.
-    [self.containerHandler
-        setAssistantContainerMediumDetentHeight:std::nullopt];
   }
 
   if (containerUIState.detent != AssistantContainerDetent::kMinimized) {
@@ -1263,6 +1259,27 @@ class GeminiContainerMediatorTabHelperObserver
   _pendingPresentation.Cancel();
 }
 
+// Resets assistant container configuration (dimming and detent heights) for
+// the current UI state. Called on initial presentation or when transitioning
+// between actuation, zero state, and regular chat states.
+- (void)resetAssistantContainerConfiguration {
+  id<AssistantContainerCommands> containerHandler = self.containerHandler;
+  if (_stateManager.currentUIState.actuating) {
+    [containerHandler setAssistantContainerLargestUndimmedDetent:kMedium];
+    [containerHandler setAssistantContainerMinimizedDetentHeight:
+                          ceil([self.consumer actuationMinimizedDetentHeight])];
+    return;
+  }
+
+  [containerHandler setAssistantContainerLargestUndimmedDetent:kMinimized];
+  [containerHandler setAssistantContainerMinimizedDetentHeight:
+                        kAssistantContainerMinimizedDetentHeight];
+  // While actuating, the medium detent height is owned by
+  // `containerDidChangeActuationHeight:`. Reset it when not actuating before
+  // the new state applies its own height (if any).
+  [containerHandler setAssistantContainerMediumDetentHeight:std::nullopt];
+}
+
 // Sets up the initial UI state for the container.
 - (void)setupInitialUIState {
   GeminiStartupState* startupState = self.startupState;
@@ -1282,8 +1299,6 @@ class GeminiContainerMediatorTabHelperObserver
         updateSuggestionChipsSuppressionForEntryPoint:startupState.entryPoint];
   }
 
-  [self.containerHandler setAssistantContainerLargestUndimmedDetent:
-                             AssistantContainerDetent::kMinimized];
   if (IsIOSGeminiBottomSheetMigrationEnabled()) {
     BOOL isAutoSubmit = IsAutoSubmitStartupState(startupState);
     [_sessionMetricsManager
