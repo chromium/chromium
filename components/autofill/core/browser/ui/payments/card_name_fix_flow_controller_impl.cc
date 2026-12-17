@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/functional/callback.h"
 #include "base/strings/string_util.h"
 #include "build/branding_buildflags.h"
@@ -25,7 +26,7 @@ namespace autofill {
 CardNameFixFlowControllerImpl::CardNameFixFlowControllerImpl() = default;
 
 CardNameFixFlowControllerImpl::~CardNameFixFlowControllerImpl() {
-  MaybeDestroyCardNameFixFlowView(true);
+  MaybeDestroyCardNameFixFlowView(/*notify_view=*/true);
 }
 
 void CardNameFixFlowControllerImpl::Show(
@@ -33,9 +34,10 @@ void CardNameFixFlowControllerImpl::Show(
     const std::u16string& inferred_cardholder_name,
     base::OnceCallback<void(const std::u16string&)> name_accepted_callback) {
   DCHECK(!name_accepted_callback.is_null());
-  DCHECK(card_name_fix_flow_view);
+  CHECK(card_name_fix_flow_view);
+  CHECK_NE(card_name_fix_flow_view, card_name_fix_flow_view_.get());
 
-  MaybeDestroyCardNameFixFlowView(false);
+  MaybeDestroyCardNameFixFlowView(/*notify_view=*/true);
   card_name_fix_flow_view_ = card_name_fix_flow_view;
 
   name_accepted_callback_ = std::move(name_accepted_callback);
@@ -50,7 +52,7 @@ void CardNameFixFlowControllerImpl::Show(
 }
 
 void CardNameFixFlowControllerImpl::OnConfirmNameDialogClosed() {
-  MaybeDestroyCardNameFixFlowView(false);
+  MaybeDestroyCardNameFixFlowView(/*notify_view=*/false);
 }
 
 void CardNameFixFlowControllerImpl::OnNameAccepted(const std::u16string& name) {
@@ -125,11 +127,11 @@ std::u16string CardNameFixFlowControllerImpl::GetTitleText() const {
 }
 
 void CardNameFixFlowControllerImpl::MaybeDestroyCardNameFixFlowView(
-    bool controller_gone) {
-  if (card_name_fix_flow_view_ == nullptr)
+    bool notify_view) {
+  CardNameFixFlowView* view = std::exchange(card_name_fix_flow_view_, nullptr);
+  if (!view) {
     return;
-  if (controller_gone)
-    card_name_fix_flow_view_->ControllerGone();
+  }
   if (shown_ && !had_user_interaction_) {
     AutofillMetrics::LogCardholderNameFixFlowPromptEvent(
         AutofillMetrics::
@@ -140,7 +142,9 @@ void CardNameFixFlowControllerImpl::MaybeDestroyCardNameFixFlowView(
         payments::PaymentsAutofillClient::SaveCreditCardOptions()
             .with_should_request_name_from_user(true));
   }
-  card_name_fix_flow_view_ = nullptr;
+  if (notify_view) {
+    view->ControllerGone();
+  }
 }
 
 }  // namespace autofill

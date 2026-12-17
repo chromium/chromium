@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/values.h"
 #include "build/branding_buildflags.h"
@@ -30,7 +31,7 @@ CardExpirationDateFixFlowControllerImpl::
 
 CardExpirationDateFixFlowControllerImpl::
     ~CardExpirationDateFixFlowControllerImpl() {
-  MaybeDestroyExpirationDateFixFlowView(true);
+  MaybeDestroyExpirationDateFixFlowView(/*notify_view=*/true);
 }
 
 void CardExpirationDateFixFlowControllerImpl::Show(
@@ -39,14 +40,15 @@ void CardExpirationDateFixFlowControllerImpl::Show(
     base::OnceCallback<void(const std::u16string&, const std::u16string&)>
         callback) {
   DCHECK(!callback.is_null());
-  DCHECK(card_expiration_date_fix_flow_view);
+  CHECK(card_expiration_date_fix_flow_view);
+  CHECK_NE(card_expiration_date_fix_flow_view,
+           card_expiration_date_fix_flow_view_.get());
 
-  card_label_ = card.CardNameAndLastFourDigits();
-
-  MaybeDestroyExpirationDateFixFlowView(false);
+  MaybeDestroyExpirationDateFixFlowView(/*notify_view=*/true);
   card_expiration_date_fix_flow_view_ = card_expiration_date_fix_flow_view;
 
   upload_save_card_callback_ = std::move(callback);
+  card_label_ = card.CardNameAndLastFourDigits();
 
   card_expiration_date_fix_flow_view_->Show();
   AutofillMetrics::LogExpirationDateFixFlowPromptShown();
@@ -80,7 +82,7 @@ void CardExpirationDateFixFlowControllerImpl::OnDismissed() {
 }
 
 void CardExpirationDateFixFlowControllerImpl::OnDialogClosed() {
-  MaybeDestroyExpirationDateFixFlowView(false);
+  MaybeDestroyExpirationDateFixFlowView(/*notify_view=*/false);
 }
 
 int CardExpirationDateFixFlowControllerImpl::GetIconId() const {
@@ -131,11 +133,12 @@ std::u16string CardExpirationDateFixFlowControllerImpl::GetInvalidDateError()
 }
 
 void CardExpirationDateFixFlowControllerImpl::
-    MaybeDestroyExpirationDateFixFlowView(bool controller_gone) {
-  if (card_expiration_date_fix_flow_view_ == nullptr)
+    MaybeDestroyExpirationDateFixFlowView(bool notify_view) {
+  CardExpirationDateFixFlowView* view =
+      std::exchange(card_expiration_date_fix_flow_view_, nullptr);
+  if (!view) {
     return;
-  if (controller_gone)
-    card_expiration_date_fix_flow_view_->ControllerGone();
+  }
   if (shown_ && !had_user_interaction_) {
     AutofillMetrics::LogExpirationDateFixFlowPromptEvent(
         AutofillMetrics::ExpirationDateFixFlowPromptEvent::
@@ -146,7 +149,9 @@ void CardExpirationDateFixFlowControllerImpl::
         payments::PaymentsAutofillClient::SaveCreditCardOptions()
             .with_should_request_expiration_date_from_user(true));
   }
-  card_expiration_date_fix_flow_view_ = nullptr;
+  if (notify_view) {
+    view->ControllerGone();
+  }
 }
 
 }  // namespace autofill

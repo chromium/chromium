@@ -77,8 +77,10 @@ CardUnmaskPromptControllerImpl::~CardUnmaskPromptControllerImpl() {
 
 void CardUnmaskPromptControllerImpl::ShowPrompt(
     CardUnmaskPromptViewFactory card_unmask_view_factory) {
-  if (card_unmask_view_)
-    card_unmask_view_->ControllerGone();
+  if (CardUnmaskPromptView* old_view =
+          std::exchange(card_unmask_view_, nullptr)) {
+    old_view->ControllerGone();
+  }
 
   new_card_link_clicked_ = false;
   shown_timestamp_ = AutofillClock::Now();

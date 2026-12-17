@@ -25,9 +25,10 @@ class CardNameFixFlowControllerImpl : public CardNameFixFlowController {
 
   ~CardNameFixFlowControllerImpl() override;
 
-  // Show the cardholder name fix flow view. If another view is triggered
-  // when the current view has not been dismissed by user yet, the current
-  // view will be destroyed.
+  // Shows the cardholder name fix flow view. If a view is still active (before
+  // `OnConfirmNameDialogClosed()` runs), it is notified via `ControllerGone()`
+  // before the new view is shown. `card_name_fix_flow_view` must be a non-null
+  // view distinct from any currently active view.
   void Show(
       CardNameFixFlowView* card_name_fix_flow_view,
       const std::u16string& inferred_cardholder_name,
@@ -62,9 +63,10 @@ class CardNameFixFlowControllerImpl : public CardNameFixFlowController {
   // Whether the user explicitly accepted or dismissed this prompt.
   bool had_user_interaction_ = false;
 
-  // Destroy |card_name_fix_flow_view_| if it is valid. |controller_gone|
-  // is true if |this| controller is being destroyed.
-  void MaybeDestroyCardNameFixFlowView(bool controller_gone);
+  // Clears `card_name_fix_flow_view_` and logs close metrics if the prompt was
+  // ignored. If `notify_view` is true, also invokes `ControllerGone()` so the
+  // view detaches from this controller.
+  void MaybeDestroyCardNameFixFlowView(bool notify_view);
 };
 
 }  // namespace autofill

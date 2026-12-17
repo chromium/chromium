@@ -7,9 +7,15 @@
 #include <stddef.h>
 
 #include <memory>
+#include <string>
+#include <utility>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "components/autofill/core/browser/data_model/payments/credit_card.h"
 #include "components/autofill/core/browser/metrics/autofill_metrics.h"
@@ -19,11 +25,24 @@
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace autofill {
+namespace {
 
 class TestCardExpirationDateFixFlowView : public CardExpirationDateFixFlowView {
  public:
+  explicit TestCardExpirationDateFixFlowView(
+      base::OnceClosure on_controller_gone = {})
+      : on_controller_gone_(std::move(on_controller_gone)) {}
+
+  // CardExpirationDateFixFlowView:
   void Show() override {}
-  void ControllerGone() override {}
+  void ControllerGone() override {
+    if (on_controller_gone_) {
+      std::move(on_controller_gone_).Run();
+    }
+  }
+
+ private:
+  base::OnceClosure on_controller_gone_;
 };
 
 class CardExpirationDateFixFlowControllerImplGenericTest {
@@ -36,16 +55,29 @@ class CardExpirationDateFixFlowControllerImplGenericTest {
       const CardExpirationDateFixFlowControllerImplGenericTest&) = delete;
 
   void ShowPrompt(CreditCard credit_card = CreditCard()) {
+    auto new_view = std::make_unique<TestCardExpirationDateFixFlowView>();
     controller_->Show(
-        test_card_expiration_date_fix_flow_view_.get(), credit_card,
+        new_view.get(), credit_card,
         base::BindOnce(
             &CardExpirationDateFixFlowControllerImplGenericTest::OnAccepted,
             weak_ptr_factory_.GetWeakPtr()));
+    test_card_expiration_date_fix_flow_view_ = std::move(new_view);
   }
 
   void OnDialogClosed() { controller_->OnDialogClosed(); }
 
  protected:
+  void ExpectClosedWithoutInteractionCount(
+      const base::HistogramTester& histogram_tester,
+      int expected_count,
+      const base::Location& location = FROM_HERE) const {
+    histogram_tester.ExpectBucketCount(
+        "Autofill.ExpirationDateFixFlowPrompt.Events",
+        AutofillMetrics::ExpirationDateFixFlowPromptEvent::
+            EXPIRATION_DATE_FIX_FLOW_PROMPT_CLOSED_WITHOUT_INTERACTION,
+        expected_count, location);
+  }
+
   std::unique_ptr<TestCardExpirationDateFixFlowView>
       test_card_expiration_date_fix_flow_view_;
   std::unique_ptr<CardExpirationDateFixFlowControllerImpl> controller_;
@@ -75,8 +107,6 @@ class CardExpirationDateFixFlowControllerImplTest
   ~CardExpirationDateFixFlowControllerImplTest() override {}
 
   void SetUp() override {
-    test_card_expiration_date_fix_flow_view_ =
-        std::make_unique<TestCardExpirationDateFixFlowView>();
     controller_ = std::make_unique<CardExpirationDateFixFlowControllerImpl>();
   }
 };
@@ -142,4 +172,98 @@ TEST_F(CardExpirationDateFixFlowControllerImplTest, CardIdentifierString) {
             card.NicknameAndLastFourDigitsForTesting());
 }
 
+TEST_F(CardExpirationDateFixFlowControllerImplTest,
+       DestroyControllerNotifiesActiveView) {
+  base::HistogramTester histogram_tester;
+  std::unique_ptr<TestCardExpirationDateFixFlowView> view;
+  auto controller = std::make_unique<CardExpirationDateFixFlowControllerImpl>();
+  view = std::make_unique<TestCardExpirationDateFixFlowView>(
+      base::BindLambdaForTesting([&] {
+        ExpectClosedWithoutInteractionCount(histogram_tester, 1);
+        view.reset();
+      }));
+  controller->Show(view.get(), CreditCard(), base::DoNothing());
+
+  controller.reset();
+  EXPECT_EQ(view, nullptr);
+  ExpectClosedWithoutInteractionCount(histogram_tester, 1);
+}
+
+TEST_F(CardExpirationDateFixFlowControllerImplTest, ShowReplacesExistingView) {
+  base::HistogramTester histogram_tester;
+  const CreditCard first_card = test::GetCreditCard();
+  const CreditCard second_card = test::GetCreditCard2();
+  std::unique_ptr<TestCardExpirationDateFixFlowView> first_view;
+  std::unique_ptr<TestCardExpirationDateFixFlowView> second_view;
+  auto controller = std::make_unique<CardExpirationDateFixFlowControllerImpl>();
+  first_view = std::make_unique<TestCardExpirationDateFixFlowView>(
+      base::BindLambdaForTesting([&] {
+        ExpectClosedWithoutInteractionCount(histogram_tester, 1);
+        EXPECT_EQ(controller->GetCardLabel(),
+                  first_card.CardNameAndLastFourDigits());
+        first_view.reset();
+      }));
+  controller->Show(first_view.get(), first_card, base::DoNothing());
+
+  second_view = std::make_unique<TestCardExpirationDateFixFlowView>(
+      base::BindLambdaForTesting([&] {
+        ExpectClosedWithoutInteractionCount(histogram_tester, 2);
+        second_view.reset();
+      }));
+  controller->Show(second_view.get(), second_card, base::DoNothing());
+
+  ASSERT_EQ(first_view, nullptr);
+  EXPECT_NE(second_view, nullptr);
+  EXPECT_EQ(controller->GetCardLabel(),
+            second_card.CardNameAndLastFourDigits());
+  ExpectClosedWithoutInteractionCount(histogram_tester, 1);
+
+  controller.reset();
+  EXPECT_EQ(second_view, nullptr);
+  ExpectClosedWithoutInteractionCount(histogram_tester, 2);
+}
+
+TEST_F(CardExpirationDateFixFlowControllerImplTest,
+       OnDialogClosedDoesNotNotifyView) {
+  base::HistogramTester histogram_tester;
+  bool controller_gone_called = false;
+  auto view = std::make_unique<TestCardExpirationDateFixFlowView>(
+      base::BindLambdaForTesting([&] { controller_gone_called = true; }));
+  auto controller = std::make_unique<CardExpirationDateFixFlowControllerImpl>();
+  controller->Show(view.get(), CreditCard(), base::DoNothing());
+
+  controller->OnDialogClosed();
+  EXPECT_FALSE(controller_gone_called);
+  ExpectClosedWithoutInteractionCount(histogram_tester, 1);
+
+  controller.reset();
+  EXPECT_FALSE(controller_gone_called);
+  ExpectClosedWithoutInteractionCount(histogram_tester, 1);
+}
+
+TEST_F(CardExpirationDateFixFlowControllerImplTest,
+       ShowReplacesDismissedViewNotifiesWithoutLoggingIgnored) {
+  base::HistogramTester histogram_tester;
+  std::unique_ptr<TestCardExpirationDateFixFlowView> first_view;
+  std::unique_ptr<TestCardExpirationDateFixFlowView> second_view;
+  auto controller = std::make_unique<CardExpirationDateFixFlowControllerImpl>();
+  first_view = std::make_unique<TestCardExpirationDateFixFlowView>(
+      base::BindLambdaForTesting([&] { first_view.reset(); }));
+  controller->Show(first_view.get(), CreditCard(), base::DoNothing());
+  controller->OnDismissed();
+
+  second_view = std::make_unique<TestCardExpirationDateFixFlowView>(
+      base::BindLambdaForTesting([&] { second_view.reset(); }));
+  controller->Show(second_view.get(), CreditCard(), base::DoNothing());
+
+  EXPECT_EQ(first_view, nullptr);
+  EXPECT_NE(second_view, nullptr);
+  ExpectClosedWithoutInteractionCount(histogram_tester, 0);
+
+  controller.reset();
+  EXPECT_EQ(second_view, nullptr);
+  ExpectClosedWithoutInteractionCount(histogram_tester, 1);
+}
+
+}  // namespace
 }  // namespace autofill

@@ -30,9 +30,10 @@ class CardExpirationDateFixFlowControllerImpl
 
   ~CardExpirationDateFixFlowControllerImpl() override;
 
-  // Show the card expiration date fix flow view. If another view is triggered
-  // when the current view has not been dismissed by user yet, the current
-  // view will be destroyed.
+  // Shows the card expiration date fix flow view. If a view is still active
+  // (before `OnDialogClosed()` runs), it is notified via `ControllerGone()`
+  // before the new view is shown. `card_expiration_date_fix_flow_view` must be
+  // a non-null view distinct from any currently active view.
   void Show(CardExpirationDateFixFlowView* card_expiration_date_fix_flow_view,
             const CreditCard& card,
             base::OnceCallback<void(const std::u16string&,
@@ -71,9 +72,10 @@ class CardExpirationDateFixFlowControllerImpl
   // Label of the card describing the network and the last four digits.
   std::u16string card_label_;
 
-  // Destroy |card_expiration_date_fix_flow_view_| if it is valid.
-  // |controller_gone| is true if |this| controller is being destroyed.
-  void MaybeDestroyExpirationDateFixFlowView(bool controller_gone);
+  // Clears `card_expiration_date_fix_flow_view_` and logs close metrics if the
+  // prompt was ignored. If `notify_view` is true, also invokes
+  // `ControllerGone()` so the view detaches from this controller.
+  void MaybeDestroyExpirationDateFixFlowView(bool notify_view);
 };
 
 }  // namespace autofill

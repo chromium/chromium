@@ -7,11 +7,16 @@
 #include <stddef.h>
 
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
@@ -66,8 +71,10 @@ class TestCardUnmaskDelegate : public CardUnmaskDelegate {
 class TestCardUnmaskPromptView : public CardUnmaskPromptView {
  public:
   explicit TestCardUnmaskPromptView(
-      base::WeakPtr<CardUnmaskPromptController> controller)
-      : controller_(controller) {}
+      base::WeakPtr<CardUnmaskPromptController> controller,
+      base::OnceClosure on_controller_gone = {})
+      : controller_(controller),
+        on_controller_gone_(std::move(on_controller_gone)) {}
   void Show() override {}
   void Dismiss() override {
     // Notify the controller that the view was dismissed.
@@ -75,13 +82,19 @@ class TestCardUnmaskPromptView : public CardUnmaskPromptView {
       controller_->OnUnmaskDialogClosed();
     }
   }
-  void ControllerGone() override { controller_ = nullptr; }
+  void ControllerGone() override {
+    controller_ = nullptr;
+    if (on_controller_gone_) {
+      std::move(on_controller_gone_).Run();
+    }
+  }
   void DisableAndWaitForVerification() override {}
   void GotVerificationResult(const std::u16string& error_message,
                              bool allow_retry) override {}
 
  private:
   base::WeakPtr<CardUnmaskPromptController> controller_;
+  base::OnceClosure on_controller_gone_;
 };
 
 class TestCardUnmaskPromptController : public CardUnmaskPromptControllerImpl {
@@ -111,6 +124,8 @@ class TestCardUnmaskPromptController : public CardUnmaskPromptControllerImpl {
   base::WeakPtr<TestCardUnmaskPromptController> GetWeakPtr() {
     return weak_factory_.GetWeakPtr();
   }
+
+  using CardUnmaskPromptControllerImpl::view;
 
  private:
   bool should_offer_webauthn_;
@@ -223,6 +238,42 @@ TEST_F(CardUnmaskPromptControllerImplGenericTest,
   EXPECT_TRUE(delegate_.details().enable_fido_auth);
 }
 #endif
+
+TEST_F(CardUnmaskPromptControllerImplGenericTest,
+       ShowPromptReplacesExistingView) {
+  CardUnmaskPromptOptions options(
+      /*challenge_option=*/std::nullopt,
+      payments::PaymentsAutofillClient::UnmaskCardReason::kAutofill);
+  std::unique_ptr<TestCardUnmaskPromptView> first_view;
+  std::unique_ptr<TestCardUnmaskPromptView> second_view;
+  auto controller = std::make_unique<TestCardUnmaskPromptController>(
+      &pref_service_, card_, options, delegate_.GetWeakPtr());
+
+  controller->ShowPrompt(
+      base::BindLambdaForTesting([&]() -> CardUnmaskPromptView* {
+        first_view = std::make_unique<TestCardUnmaskPromptView>(
+            controller->GetWeakPtr(), base::BindLambdaForTesting([&] {
+              EXPECT_EQ(controller->view(), nullptr);
+              first_view.reset();
+            }));
+        return first_view.get();
+      }));
+  ASSERT_NE(first_view, nullptr);
+
+  controller->ShowPrompt(
+      base::BindLambdaForTesting([&]() -> CardUnmaskPromptView* {
+        second_view = std::make_unique<TestCardUnmaskPromptView>(
+            controller->GetWeakPtr(),
+            base::BindLambdaForTesting([&] { second_view.reset(); }));
+        return second_view.get();
+      }));
+
+  ASSERT_EQ(first_view, nullptr);
+  EXPECT_NE(second_view, nullptr);
+
+  controller.reset();
+  EXPECT_EQ(second_view, nullptr);
+}
 
 TEST_F(CardUnmaskPromptControllerImplGenericTest, LogRealPanResultSuccess) {
   ShowPromptAndSimulateResponse(/*enable_fido_auth=*/false);
