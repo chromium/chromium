@@ -6,14 +6,21 @@ import type {CalendarEvent} from '../../calendar_data.mojom-webui.js';
 
 import {toJsTimestamp} from './common.js';
 
-const DEFAULT_START_HOUR = 9;
-const TIMELINE_SPAN_HOURS = 8;
-const TICK_INTERVAL_HOURS = 1;
+const HOURS_BEFORE_ANCHOR = 1;
+const HOURS_PER_COLUMN = 8;
+const TICK_INTERVAL_HOURS = 2;
+
+export interface TimelineTick {
+  label: string;
+  positionPercent: number;
+  isDayBoundary: boolean;
+}
 
 export interface TimelineWindow {
   windowStartMs: number;
   windowEndMs: number;
-  labels: string[];
+  ticks: TimelineTick[];
+  dayBoundaryPercents: number[];
 }
 
 export interface TimelineBlock {
@@ -27,7 +34,8 @@ export interface TimelineBlock {
 }
 
 export interface TimelineLayout {
-  labels: string[];
+  ticks: TimelineTick[];
+  dayBoundaryPercents: number[];
   nowPercent: number|null;
   blocks: TimelineBlock[];
 }
@@ -43,80 +51,21 @@ export function formatShortHour(hour: number): string {
 }
 
 /**
- * Returns the fractional local wall-clock hour (0-24) for `date`, avoiding
- * elapsed-ms drift on Daylight Saving Time transition days.
- *
- * Example: 2024-07-01 11:30:00 -> 11.5.
+ * Formats the short localized weekday name for `date` (e.g. "Tue").
  */
-function getLocalHourOfDay(date: Date): number {
-  return date.getHours() + date.getMinutes() / 60 + date.getSeconds() / 3600 +
-      date.getMilliseconds() / 3600000;
+function formatShortWeekday(date: Date): string {
+  return Intl.DateTimeFormat(undefined, {weekday: 'short'}).format(date);
 }
 
 /**
- * Returns the Unix timestamp in ms for local wall-clock `hour` (0-24) on the
- * same calendar day as `date` (24 resolves to next-day midnight).
+ * Returns the Unix timestamp in ms for local wall-clock `hour` relative to the
+ * calendar day of `date` (values < 0 or >= 24 roll cleanly across days).
  *
  * Example: (2024-07-01 11:30, 9) -> 2024-07-01 09:00:00 in Unix ms.
  */
 function getLocalHourTimestampMs(date: Date, hour: number): number {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate(), hour)
       .getTime();
-}
-
-/**
- * Picks the 8-hour [startHour, endHour] range in 24-hour time. Defaults to
- * 9 AM-5 PM and shifts earlier or later if `nowHour` is outside that range.
- *
- * Examples:
- *   11.5 -> {startHour: 9, endHour: 17}
- *   7.5  -> {startHour: 7, endHour: 15}
- *   18.5 -> {startHour: 12, endHour: 20}
- */
-function getWindowHourBounds(nowHour: number):
-    {startHour: number, endHour: number} {
-  let startHour = DEFAULT_START_HOUR;
-  let endHour = DEFAULT_START_HOUR + TIMELINE_SPAN_HOURS;
-  if (nowHour < startHour) {
-    startHour = Math.max(0, Math.floor(nowHour));
-    endHour = startHour + TIMELINE_SPAN_HOURS;
-  } else if (nowHour >= endHour) {
-    endHour = Math.min(24, Math.ceil(nowHour + 1));
-    startHour = endHour - TIMELINE_SPAN_HOURS;
-  }
-  return {startHour, endHour};
-}
-
-/**
- * Generates hourly tick labels from `startHour` to `endHour`.
- *
- * Example: buildHourLabels(9, 17) ->
- *   ['9', '10', '11', '12', '1', '2', '3', '4', '5'].
- */
-function buildHourLabels(startHour: number, endHour: number): string[] {
-  const labels: string[] = [];
-  for (let hour = startHour; hour <= endHour; hour += TICK_INTERVAL_HOURS) {
-    labels.push(formatShortHour(hour));
-  }
-  return labels;
-}
-
-/**
- * Builds the 8-hour timeline window (start/end timestamps and hourly axis
- * labels) for the given current timestamp `nowMs`.
- *
- * Example: 11:00 AM -> 9 AM-5 PM bounds with hourly labels '9' through '5'.
- */
-export function getTimelineWindow(nowMs: number): TimelineWindow {
-  const now = new Date(nowMs);
-  const nowHour = getLocalHourOfDay(now);
-  const {startHour, endHour} = getWindowHourBounds(nowHour);
-
-  return {
-    windowStartMs: getLocalHourTimestampMs(now, startHour),
-    windowEndMs: getLocalHourTimestampMs(now, endHour),
-    labels: buildHourLabels(startHour, endHour),
-  };
 }
 
 /**
@@ -129,10 +78,70 @@ function toWindowPercent(offsetMs: number, windowDurationMs: number): number {
 }
 
 /**
+ * Builds the rolling timeline window starting 1 hour before the current hour
+ * and spanning `1 + 8 * colSpan` hours (9h at 1x1, 17h at 2x1, 25h at 3x1,
+ * 33h at 4x1), with even-hour axis ticks and short weekday labels at midnight.
+ *
+ * Example: Mon 10:15 AM at colSpan=1 -> 9:00 AM-6:00 PM with ticks
+ *   10, 12, 2, 4, 6.
+ */
+export function getTimelineWindow(
+    nowMs: number, colSpan: number = 1): TimelineWindow {
+  const now = new Date(nowMs);
+  const effectiveColSpan =
+      Number.isFinite(colSpan) ? Math.max(1, Math.floor(colSpan)) : 1;
+  const totalHours = HOURS_BEFORE_ANCHOR + HOURS_PER_COLUMN * effectiveColSpan;
+  const startHour = now.getHours() - HOURS_BEFORE_ANCHOR;
+  const endHour = startHour + totalHours;
+
+  const windowStartMs = getLocalHourTimestampMs(now, startHour);
+  const windowEndMs = getLocalHourTimestampMs(now, endHour);
+  const windowDurationMs = windowEndMs - windowStartMs;
+
+  const ticks: TimelineTick[] = [];
+  const dayBoundaryPercents: number[] = [];
+  let prevTickMs: number|null = null;
+  for (let hour = startHour; hour <= endHour; hour++) {
+    const tickDate =
+        new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour);
+    const tickMs = tickDate.getTime();
+    if (tickMs === prevTickMs) {
+      continue;
+    }
+    prevTickMs = tickMs;
+
+    const localHour = tickDate.getHours();
+    if (localHour % TICK_INTERVAL_HOURS !== 0) {
+      continue;
+    }
+
+    const positionPercent =
+        toWindowPercent(tickMs - windowStartMs, windowDurationMs);
+    const isDayBoundary = localHour === 0;
+    ticks.push({
+      label: isDayBoundary ? formatShortWeekday(tickDate) :
+                             formatShortHour(localHour),
+      positionPercent,
+      isDayBoundary,
+    });
+    if (isDayBoundary && positionPercent > 0 && positionPercent < 100) {
+      dayBoundaryPercents.push(positionPercent);
+    }
+  }
+
+  return {
+    windowStartMs,
+    windowEndMs,
+    ticks,
+    dayBoundaryPercents,
+  };
+}
+
+/**
  * Computes the horizontal percentage (0-100) for the current-time indicator,
  * or null if `nowMs` is outside `window`.
  *
- * Example: 11:00 AM in a 9 AM-5 PM window -> 25.
+ * Example: 10:15 AM in a 9:00 AM-6:00 PM window -> ~13.89.
  */
 function computeNowPercent(nowMs: number, window: TimelineWindow): number|null {
   if (nowMs < window.windowStartMs || nowMs > window.windowEndMs) {
@@ -246,28 +255,14 @@ function assignLanes(
 }
 
 /**
- * Computes the full timeline layout (hourly labels, current-time marker
- * position, and visible event blocks) for `<ntp-calendar-timeline>`.
- *
- * Example: at 11:00 AM with a 10:30-11:30 expanded event titled 'Sync' ->
- *   {
- *     labels: ['9', '10', '11', '12', '1', '2', '3', '4', '5'],
- *     nowPercent: 25,
- *     blocks: [{
- *       leftPercent: 18.75,
- *       widthPercent: 12.5,
- *       laneIndex: 0,
- *       laneCount: 1,
- *       title: 'Sync',
- *       isExpanded: true,
- *       isPast: false,
- *     }],
- *   }
+ * Computes the full timeline layout (axis ticks, midnight day dividers,
+ * current-time marker position, and visible event blocks) for
+ * `<ntp-calendar-timeline>`.
  */
 export function computeTimelineLayout(
     events: CalendarEvent[], expandedEventIndex: number, nowMs: number,
-    doubleBookedIndices: number[] = []): TimelineLayout {
-  const window = getTimelineWindow(nowMs);
+    doubleBookedIndices: number[] = [], colSpan: number = 1): TimelineLayout {
+  const window = getTimelineWindow(nowMs, colSpan);
   const clippedEvents: ClippedTimelineEvent[] = [];
   for (let i = 0; i < events.length; i++) {
     const clipped = clipTimelineEvent(
@@ -293,7 +288,8 @@ export function computeTimelineLayout(
   }));
 
   return {
-    labels: window.labels,
+    ticks: window.ticks,
+    dayBoundaryPercents: window.dayBoundaryPercents,
     nowPercent: computeNowPercent(nowMs, window),
     blocks,
   };

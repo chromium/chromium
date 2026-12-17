@@ -12,12 +12,34 @@ import {installMock} from '../../test_support.js';
 
 import {createEvent, toTime} from './test_support.js';
 
+function shortWeekday(date: Date): string {
+  return Intl.DateTimeFormat(undefined, {weekday: 'short'}).format(date);
+}
+
+function assertNearPercent(expected: number, actualCssValue: string) {
+  assertTrue(
+      actualCssValue.endsWith('%'),
+      `Expected percentage CSS value, got "${actualCssValue}"`);
+  const actual = Number.parseFloat(actualCssValue);
+  assertTrue(
+      Math.abs(actual - expected) < 0.01,
+      `Expected ${expected}%, got ${actual}%`);
+}
+
+function flushAnimationFrame(): Promise<void> {
+  return new Promise(resolve => requestAnimationFrame(() => resolve()));
+}
+
 suite('NewTabPageModulesCalendarTimelineTest', () => {
   let element: CalendarTimelineElement;
   let windowProxy: TestMock<WindowProxy>;
 
+  function getLabels(): HTMLElement[] {
+    return Array.from(element.$.labels.querySelectorAll<HTMLElement>('.label'));
+  }
+
   function getLabelTexts(): string[] {
-    return Array.from(element.$.labels.querySelectorAll('.label'))
+    return getLabels()
         .filter(el => isVisible(el))
         .map(el => el.textContent.trim());
   }
@@ -27,14 +49,19 @@ suite('NewTabPageModulesCalendarTimelineTest', () => {
         element.$.track.querySelectorAll<HTMLElement>('.event-block'));
   }
 
+  function getDayDividers(): HTMLElement[] {
+    return Array.from(
+        element.$.track.querySelectorAll<HTMLElement>('.day-divider'));
+  }
+
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     windowProxy = installMock(WindowProxy);
   });
 
-  test('renders default 9am to 5pm labels and now line', async () => {
+  test('renders rolling 9-hour window starting 1 hour before now', async () => {
     windowProxy.setResultFor(
-        'currentTimeMs', (new Date('2024-07-01T11:00:00')).valueOf());
+        'currentTimeMs', (new Date('2024-07-01T10:15:00')).valueOf());
 
     element = document.createElement('ntp-calendar-timeline');
     assertTrue(element instanceof CalendarTimelineElement);
@@ -42,41 +69,135 @@ suite('NewTabPageModulesCalendarTimelineTest', () => {
     await microtasksFinished();
 
     assertTrue(isVisible(element));
-    assertDeepEquals(['9', '11', '1', '3', '5'], getLabelTexts());
+    assertDeepEquals(['10', '12', '2', '4', '6'], getLabelTexts());
+    assertEquals(0, getDayDividers().length);
+
+    const labels = getLabels();
+    assertFalse(labels[0]!.hasAttribute('edge-start'));
+    assertTrue(labels[labels.length - 1]!.hasAttribute('edge-end'));
 
     const nowLine = element.$.track.querySelector<HTMLElement>('#nowLine');
     assertTrue(!!nowLine);
-    assertEquals('25%', nowLine.style.getPropertyValue('--now-position'));
+    assertNearPercent(
+        (1.25 / 9) * 100, nowLine.style.getPropertyValue('--now-position'));
   });
 
-  test('shifts window earlier before 9am', async () => {
+  test(
+      'aligns start tick to edge when window starts on even hour', async () => {
     windowProxy.setResultFor(
-        'currentTimeMs', (new Date('2024-07-01T07:30:00')).valueOf());
+        'currentTimeMs', (new Date('2024-07-01T11:15:00')).valueOf());
 
     element = document.createElement('ntp-calendar-timeline');
     document.body.append(element);
     await microtasksFinished();
 
-    assertDeepEquals(['7', '9', '11', '1', '3'], getLabelTexts());
+    assertDeepEquals(['10', '12', '2', '4', '6'], getLabelTexts());
+    const labels = getLabels();
+    assertTrue(labels[0]!.hasAttribute('edge-start'));
+    assertFalse(labels[labels.length - 1]!.hasAttribute('edge-end'));
+    assertNearPercent(0, labels[0]!.style.getPropertyValue('--label-position'));
+    assertNearPercent(
+        (8 / 9) * 100,
+        labels[labels.length - 1]!.style.getPropertyValue('--label-position'));
 
     const nowLine = element.$.track.querySelector<HTMLElement>('#nowLine');
     assertTrue(!!nowLine);
-    assertEquals('6.25%', nowLine.style.getPropertyValue('--now-position'));
+    assertNearPercent(
+        (1.25 / 9) * 100, nowLine.style.getPropertyValue('--now-position'));
   });
 
-  test('shifts window later after 5pm', async () => {
+  test('expands timeline by 8 hours per column with day markers', async () => {
     windowProxy.setResultFor(
-        'currentTimeMs', (new Date('2024-07-01T18:30:00')).valueOf());
+        'currentTimeMs', (new Date('2024-07-01T10:15:00')).valueOf());
+    const tue = shortWeekday(new Date('2024-07-02T00:00:00'));
 
     element = document.createElement('ntp-calendar-timeline');
     document.body.append(element);
+
+    // 2x1: 17 hours (Mon 9:00 AM - Tue 2:00 AM).
+    element.colSpan = 2;
+    await microtasksFinished();
+    assertDeepEquals(
+        ['10', '12', '2', '4', '6', '8', '10', tue, '2'], getLabelTexts());
+    let dividers = getDayDividers();
+    assertEquals(1, dividers.length);
+    assertNearPercent(
+        (15 / 17) * 100,
+        dividers[0]!.style.getPropertyValue('--divider-position'));
+    assertTrue(getLabels()[7]!.hasAttribute('day-boundary'));
+
+    // 3x1: 25 hours (Mon 9:00 AM - Tue 10:00 AM).
+    element.colSpan = 3;
+    await microtasksFinished();
+    assertDeepEquals(
+        ['10', '12', '2', '4', '6', '8', '10', tue, '2', '4', '6', '8', '10'],
+        getLabelTexts());
+    dividers = getDayDividers();
+    assertEquals(1, dividers.length);
+    assertNearPercent(
+        (15 / 25) * 100,
+        dividers[0]!.style.getPropertyValue('--divider-position'));
+
+    // 4x1: 33 hours (Mon 9:00 AM - Tue 6:00 PM).
+    element.colSpan = 4;
+    await microtasksFinished();
+    assertDeepEquals(
+        [
+          '10', '12', '2', '4', '6', '8', '10', tue, '2', '4', '6', '8', '10',
+          '12', '2', '4', '6',
+        ],
+        getLabelTexts());
+    dividers = getDayDividers();
+    assertEquals(1, dividers.length);
+    assertNearPercent(
+        (15 / 33) * 100,
+        dividers[0]!.style.getPropertyValue('--divider-position'));
+  });
+
+  test('expands live when --widget-col-span and width change', async () => {
+    windowProxy.setResultFor(
+        'currentTimeMs', (new Date('2024-07-01T10:15:00')).valueOf());
+    const tue = shortWeekday(new Date('2024-07-02T00:00:00'));
+
+    const container = document.createElement('div');
+    container.style.width = '280px';
+    container.style.setProperty('--widget-col-span', '1');
+
+    element = document.createElement('ntp-calendar-timeline');
+    element.events = [
+      createEvent(0, {
+        title: 'Today Sync',
+        startTime: toTime(new Date('2024-07-01T10:30:00')),
+        endTime: toTime(new Date('2024-07-01T11:00:00')),
+      }),
+      createEvent(1, {
+        title: 'Tomorrow Crit',
+        startTime: toTime(new Date('2024-07-02T09:00:00')),
+        endTime: toTime(new Date('2024-07-02T09:30:00')),
+      }),
+    ];
+    container.append(element);
+    document.body.append(container);
     await microtasksFinished();
 
-    assertDeepEquals(['12', '2', '4', '6', '8'], getLabelTexts());
+    assertDeepEquals(['10', '12', '2', '4', '6'], getLabelTexts());
+    assertEquals(1, getEventBlocks().length);
+    assertEquals('Today Sync', getEventBlocks()[0]!.title);
 
-    const nowLine = element.$.track.querySelector<HTMLElement>('#nowLine');
-    assertTrue(!!nowLine);
-    assertEquals('81.25%', nowLine.style.getPropertyValue('--now-position'));
+    container.style.setProperty('--widget-col-span', '3');
+    container.style.width = '920px';
+    await flushAnimationFrame();
+    await flushAnimationFrame();
+    await microtasksFinished();
+
+    assertDeepEquals(
+        ['10', '12', '2', '4', '6', '8', '10', tue, '2', '4', '6', '8', '10'],
+        getLabelTexts());
+    assertEquals(1, getDayDividers().length);
+    const blocks = getEventBlocks();
+    assertEquals(2, blocks.length);
+    assertEquals('Today Sync', blocks[0]!.title);
+    assertEquals('Tomorrow Crit', blocks[1]!.title);
   });
 
   test('renders past, expanded, and upcoming event blocks', async () => {
@@ -108,31 +229,36 @@ suite('NewTabPageModulesCalendarTimelineTest', () => {
     const blocks = getEventBlocks();
     assertEquals(3, blocks.length);
 
-    // Past event: 9:00-9:30 -> 0%, 6.25%.
+    // Past event: 9:00-9:30 in 9:00-18:00 -> 0%, 0.5/9.
     assertEquals('Past Sync', blocks[0]!.title);
-    assertEquals('0%', blocks[0]!.style.getPropertyValue('--event-left'));
-    assertEquals('6.25%', blocks[0]!.style.getPropertyValue('--event-width'));
+    assertNearPercent(0, blocks[0]!.style.getPropertyValue('--event-left'));
+    assertNearPercent(
+        (0.5 / 9) * 100, blocks[0]!.style.getPropertyValue('--event-width'));
     assertTrue(blocks[0]!.hasAttribute('past'));
     assertFalse(blocks[0]!.hasAttribute('expanded'));
 
-    // Expanded event: 10:30-11:30 -> 18.75%, 12.5%.
+    // Expanded event: 10:30-11:30 -> 1.5/9, 1/9.
     assertEquals('Project Leads', blocks[1]!.title);
-    assertEquals('18.75%', blocks[1]!.style.getPropertyValue('--event-left'));
-    assertEquals('12.5%', blocks[1]!.style.getPropertyValue('--event-width'));
+    assertNearPercent(
+        (1.5 / 9) * 100, blocks[1]!.style.getPropertyValue('--event-left'));
+    assertNearPercent(
+        (1 / 9) * 100, blocks[1]!.style.getPropertyValue('--event-width'));
     assertTrue(blocks[1]!.hasAttribute('expanded'));
     assertFalse(blocks[1]!.hasAttribute('past'));
 
-    // Upcoming event: 13:00-14:00 -> 50%, 12.5%.
+    // Upcoming event: 13:00-14:00 -> 4/9, 1/9.
     assertEquals('Design Review', blocks[2]!.title);
-    assertEquals('50%', blocks[2]!.style.getPropertyValue('--event-left'));
-    assertEquals('12.5%', blocks[2]!.style.getPropertyValue('--event-width'));
+    assertNearPercent(
+        (4 / 9) * 100, blocks[2]!.style.getPropertyValue('--event-left'));
+    assertNearPercent(
+        (1 / 9) * 100, blocks[2]!.style.getPropertyValue('--event-width'));
     assertFalse(blocks[2]!.hasAttribute('expanded'));
     assertFalse(blocks[2]!.hasAttribute('past'));
   });
 
   test('clips overlapping events and skips out-of-window events', async () => {
     windowProxy.setResultFor(
-        'currentTimeMs', (new Date('2024-07-01T11:00:00')).valueOf());
+        'currentTimeMs', (new Date('2024-07-01T10:00:00')).valueOf());
 
     element = document.createElement('ntp-calendar-timeline');
     element.events = [
@@ -142,19 +268,19 @@ suite('NewTabPageModulesCalendarTimelineTest', () => {
         startTime: toTime(new Date('2024-07-01T07:00:00')),
         endTime: toTime(new Date('2024-07-01T08:30:00')),
       }),
-      // Overlaps left edge: clipped to 9:00-10:00 -> 0%, 12.5%.
+      // Overlaps left edge: clipped to 9:00-10:00 -> 0%, 1/9.
       createEvent(1, {
         title: 'Left Overlap',
         startTime: toTime(new Date('2024-07-01T08:00:00')),
         endTime: toTime(new Date('2024-07-01T10:00:00')),
       }),
-      // Overlaps right edge: clipped to 16:00-17:00 -> 87.5%, 12.5%.
+      // Overlaps right edge: clipped to 17:00-18:00 -> 8/9, 1/9.
       createEvent(2, {
         title: 'Right Overlap',
-        startTime: toTime(new Date('2024-07-01T16:00:00')),
-        endTime: toTime(new Date('2024-07-01T18:00:00')),
+        startTime: toTime(new Date('2024-07-01T17:00:00')),
+        endTime: toTime(new Date('2024-07-01T19:00:00')),
       }),
-      // Completely after 5pm: skipped.
+      // Completely after 6pm: skipped.
       createEvent(3, {
         title: 'Late',
         startTime: toTime(new Date('2024-07-01T18:00:00')),
@@ -168,17 +294,60 @@ suite('NewTabPageModulesCalendarTimelineTest', () => {
     assertEquals(2, blocks.length);
 
     assertEquals('Left Overlap', blocks[0]!.title);
-    assertEquals('0%', blocks[0]!.style.getPropertyValue('--event-left'));
-    assertEquals('12.5%', blocks[0]!.style.getPropertyValue('--event-width'));
+    assertNearPercent(0, blocks[0]!.style.getPropertyValue('--event-left'));
+    assertNearPercent(
+        (1 / 9) * 100, blocks[0]!.style.getPropertyValue('--event-width'));
 
     assertEquals('Right Overlap', blocks[1]!.title);
-    assertEquals('87.5%', blocks[1]!.style.getPropertyValue('--event-left'));
-    assertEquals('12.5%', blocks[1]!.style.getPropertyValue('--event-width'));
+    assertNearPercent(
+        (8 / 9) * 100, blocks[1]!.style.getPropertyValue('--event-left'));
+    assertNearPercent(
+        (1 / 9) * 100, blocks[1]!.style.getPropertyValue('--event-width'));
+  });
+
+  test(
+      'renders midnight crossing on 1x1 and two midnights on 4x1', async () => {
+    // 12:30 AM Monday -> window Sun 11:00 PM - Mon 8:00 AM.
+    windowProxy.setResultFor(
+        'currentTimeMs', (new Date('2024-07-01T00:30:00')).valueOf());
+    const mon = shortWeekday(new Date('2024-07-01T00:00:00'));
+
+    element = document.createElement('ntp-calendar-timeline');
+    document.body.append(element);
+    await microtasksFinished();
+
+    assertDeepEquals([mon, '2', '4', '6', '8'], getLabelTexts());
+    assertTrue(getLabels()[0]!.hasAttribute('day-boundary'));
+    let dividers = getDayDividers();
+    assertEquals(1, dividers.length);
+    assertNearPercent(
+        (1 / 9) * 100,
+        dividers[0]!.style.getPropertyValue('--divider-position'));
+
+    // 10:30 PM Monday at 4x1 -> window Mon 9:00 PM - Wed 6:00 AM (2 midnights).
+    windowProxy.setResultFor(
+        'currentTimeMs', (new Date('2024-07-01T22:30:00')).valueOf());
+    const tue = shortWeekday(new Date('2024-07-02T00:00:00'));
+    const wed = shortWeekday(new Date('2024-07-03T00:00:00'));
+    element.colSpan = 4;
+    await microtasksFinished();
+
+    const texts = getLabelTexts();
+    assertTrue(texts.includes(tue));
+    assertTrue(texts.includes(wed));
+    dividers = getDayDividers();
+    assertEquals(2, dividers.length);
+    assertNearPercent(
+        (3 / 33) * 100,
+        dividers[0]!.style.getPropertyValue('--divider-position'));
+    assertNearPercent(
+        (27 / 33) * 100,
+        dividers[1]!.style.getPropertyValue('--divider-position'));
   });
 
   test('aligns window to local wall-clock hours on DST days', async () => {
-    // US spring-forward day (2:00 AM -> 3:00 AM): 11:00 AM should still be at
-    // 25% of the 9 AM-5 PM window.
+    // US spring-forward day (2:00 AM -> 3:00 AM): 11:00 AM yields 10:00-19:00
+    // with now at 1/9.
     windowProxy.setResultFor(
         'currentTimeMs', (new Date('2024-03-10T11:00:00')).valueOf());
 
@@ -193,91 +362,73 @@ suite('NewTabPageModulesCalendarTimelineTest', () => {
     document.body.append(element);
     await microtasksFinished();
 
-    assertDeepEquals(['9', '11', '1', '3', '5'], getLabelTexts());
+    assertDeepEquals(['10', '12', '2', '4', '6'], getLabelTexts());
     let nowLine = element.$.track.querySelector<HTMLElement>('#nowLine');
     assertTrue(!!nowLine);
-    assertEquals('25%', nowLine.style.getPropertyValue('--now-position'));
+    assertNearPercent(
+        (1 / 9) * 100, nowLine.style.getPropertyValue('--now-position'));
 
     const blocks = getEventBlocks();
     assertEquals(1, blocks.length);
-    assertEquals('25%', blocks[0]!.style.getPropertyValue('--event-left'));
-    assertEquals('12.5%', blocks[0]!.style.getPropertyValue('--event-width'));
+    assertNearPercent(
+        (1 / 9) * 100, blocks[0]!.style.getPropertyValue('--event-left'));
+    assertNearPercent(
+        (1 / 9) * 100, blocks[0]!.style.getPropertyValue('--event-width'));
 
-    // US fall-back day (2:00 AM repeated): 23:30 local should remain inside the
-    // 16:00-24:00 window so #nowLine stays visible at 93.75%.
+    // US fall-back day (2:00 AM repeated): 23:30 local yields Nov 3 22:00 to
+    // Nov 4 07:00 with now at 1.5/9 and midnight divider at 2/9.
     windowProxy.setResultFor(
         'currentTimeMs', (new Date('2024-11-03T23:30:00')).valueOf());
+    const mon = shortWeekday(new Date('2024-11-04T00:00:00'));
     element.events = [];
     await microtasksFinished();
 
-    assertDeepEquals(['4', '6', '8', '10', '12'], getLabelTexts());
+    assertDeepEquals(['10', mon, '2', '4', '6'], getLabelTexts());
     nowLine = element.$.track.querySelector<HTMLElement>('#nowLine');
     assertTrue(!!nowLine);
-    assertEquals('93.75%', nowLine.style.getPropertyValue('--now-position'));
+    assertNearPercent(
+        (1.5 / 9) * 100, nowLine.style.getPropertyValue('--now-position'));
+    const dividers = getDayDividers();
+    assertEquals(1, dividers.length);
+    assertNearPercent(
+        (2 / 9) * 100,
+        dividers[0]!.style.getPropertyValue('--divider-position'));
   });
 
-  test('shows hourly labels when format is wide', async () => {
-    windowProxy.setResultFor(
-        'currentTimeMs', (new Date('2024-07-01T11:00:00')).valueOf());
-
-    const container = document.createElement('div');
-    container.setAttribute('format', 'narrow');
-    element = document.createElement('ntp-calendar-timeline');
-    container.append(element);
-    document.body.append(container);
-    await microtasksFinished();
-
-    assertDeepEquals(['9', '11', '1', '3', '5'], getLabelTexts());
-
-    container.setAttribute('format', 'wide');
-    await microtasksFinished();
-
-    assertDeepEquals(
-        ['9', '10', '11', '12', '1', '2', '3', '4', '5'], getLabelTexts());
-  });
-
-  test('aligns visible labels to exact hour tick positions', async () => {
-    windowProxy.setResultFor(
-        'currentTimeMs', (new Date('2024-07-01T11:00:00')).valueOf());
-
+  test('aligns visible labels to exact tick positions', async () => {
     const container = document.createElement('div');
     container.style.width = '400px';
-    container.setAttribute('format', 'wide');
     element = document.createElement('ntp-calendar-timeline');
     container.append(element);
     document.body.append(container);
-    await microtasksFinished();
 
-    const trackRect = element.$.track.getBoundingClientRect();
     // Reserve top clearance inside :host for the 8px #nowLine dot (top: -4px).
     assertEquals('4px', getComputedStyle(element).paddingTop);
 
-    const labels = Array.from(
-        element.$.labels.querySelectorAll<HTMLElement>('.label'));
-    assertEquals(9, labels.length);
-    for (const format of ['narrow', 'wide']) {
-      container.setAttribute('format', format);
+    // Test both odd start hour (edge-end tick) and even start hour
+    // (edge-start).
+    for (const timeStr of ['2024-07-01T10:15:00', '2024-07-01T11:15:00']) {
+      windowProxy.setResultFor(
+          'currentTimeMs', (new Date(timeStr)).valueOf());
+      element.events = [];
       await microtasksFinished();
-      labels.forEach((label, index) => {
-        const expectedPercent = (index / (labels.length - 1)) * 100;
-        assertEquals(
-            `${expectedPercent}%`,
+
+      const trackRect = element.$.track.getBoundingClientRect();
+      for (const label of getLabels()) {
+        const percent = Number.parseFloat(
             label.style.getPropertyValue('--label-position'));
-        if (!isVisible(label)) {
-          return;
-        }
         const rect = label.getBoundingClientRect();
-        if (index === 0) {
+        if (label.hasAttribute('edge-start')) {
           assertTrue(Math.abs(rect.left - trackRect.left) <= 1);
-        } else if (index === labels.length - 1) {
+        } else if (label.hasAttribute('edge-end')) {
           assertTrue(Math.abs(rect.right - trackRect.right) <= 1);
         } else {
           const expectedCenter =
-              trackRect.left + (trackRect.width * expectedPercent) / 100;
+              trackRect.left + (trackRect.width * percent) / 100;
           const actualCenter = (rect.left + rect.right) / 2;
           assertTrue(Math.abs(actualCenter - expectedCenter) <= 1);
         }
-      });
+      }
     }
   });
 
