@@ -567,12 +567,6 @@ bool IsDefaultBrowserOffCyclePromoEnabled() {
   return false;
 }
 
-BASE_FEATURE(kIOSLogInstallAttribution, base::FEATURE_ENABLED_BY_DEFAULT);
-
-bool IsInstallAttributionLoggingEnabled() {
-  return base::FeatureList::IsEnabled(kIOSLogInstallAttribution);
-}
-
 BASE_FEATURE(kIOSLogAppPreviewInstallAttribution,
              base::FEATURE_ENABLED_BY_DEFAULT);
 

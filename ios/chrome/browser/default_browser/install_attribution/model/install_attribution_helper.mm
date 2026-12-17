@@ -141,16 +141,14 @@ void LogInstallAttributionForSource(NSString* incoming_class_name,
 }  // namespace
 
 void LogInstallAttribution() {
-  if (IsInstallAttributionLoggingEnabled()) {
-    LogInstallAttributionForSource(
-        @"GMOSKOAcceptanceData", app_group::kGMOSKOInstallAttribution,
-        prefs::kIOSGMOSKOPlacementIDNextLogDate,
-        prefs::kIOSGMOSKOLastAttributionPlacementID,
-        prefs::kIOSGMOSKOLastAttributionWindowType,
-        "IOS.GMOSKOAttributionPlacementID.LongAttributionWindow",
-        "IOS.GMOSKOAttributionPlacementID.ShortAttributionWindow",
-        "IOS.GMOSKOInstallAttribution");
-  }
+  LogInstallAttributionForSource(
+      @"GMOSKOAcceptanceData", app_group::kGMOSKOInstallAttribution,
+      prefs::kIOSGMOSKOPlacementIDNextLogDate,
+      prefs::kIOSGMOSKOLastAttributionPlacementID,
+      prefs::kIOSGMOSKOLastAttributionWindowType,
+      "IOS.GMOSKOAttributionPlacementID.LongAttributionWindow",
+      "IOS.GMOSKOAttributionPlacementID.ShortAttributionWindow",
+      "IOS.GMOSKOInstallAttribution");
 
   if (IsAppPreviewInstallAttributionLoggingEnabled()) {
     LogInstallAttributionForSource(

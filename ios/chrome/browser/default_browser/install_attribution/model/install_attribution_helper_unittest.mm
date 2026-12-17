@@ -95,8 +95,8 @@ const int kFakePlacementID = 42;
 class InstallAttributionHelperTest : public PlatformTest {
  public:
   void SetUp() override {
-    scoped_feature_list_.InitWithFeatures(
-        {kIOSLogInstallAttribution, kIOSLogAppPreviewInstallAttribution}, {});
+    scoped_feature_list_.InitAndEnableFeature(
+        kIOSLogAppPreviewInstallAttribution);
     NSUserDefaults* sharedDefaults = app_group::GetCommonGroupUserDefaults();
     [sharedDefaults removeObjectForKey:app_group::kGMOSKOInstallAttribution];
     [sharedDefaults

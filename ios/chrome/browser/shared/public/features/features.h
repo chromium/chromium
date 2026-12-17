@@ -463,11 +463,6 @@ BASE_DECLARE_FEATURE(kIOSDefaultBrowserOffCyclePromo);
 
 bool IsDefaultBrowserOffCyclePromoEnabled();
 
-// Feature flag for logging the app install attribution.
-BASE_DECLARE_FEATURE(kIOSLogInstallAttribution);
-
-bool IsInstallAttributionLoggingEnabled();
-
 // Feature flag for logging the app install attribution from App Preview.
 BASE_DECLARE_FEATURE(kIOSLogAppPreviewInstallAttribution);
 
