@@ -180,7 +180,6 @@ NoStatePrefetchContents::NoStatePrefetchContents(
   switch (origin) {
     case ORIGIN_LINK_REL_PRERENDER_SAMEDOMAIN:
     case ORIGIN_LINK_REL_PRERENDER_CROSSDOMAIN:
-    case ORIGIN_LINK_REL_NEXT:
       DCHECK(initiator_origin_.has_value());
       break;
     case ORIGIN_NONE:
@@ -241,7 +240,6 @@ void NoStatePrefetchContents::SetPreloadingFailureReason(FinalStatus status) {
     case FINAL_STATUS_UNKNOWN:
     case FINAL_STATUS_NAVIGATION_PREDICTOR_HOLDBACK:
     case FINAL_STATUS_SINGLE_PROCESS:
-    case FINAL_STATUS_LINK_REL_NEXT_NOT_ALLOWED:
     case FINAL_STATUS_PREFETCH_HOLDBACK:
     case FINAL_STATUS_MAX:
       attempt_->SetFailureReason(ToPreloadingFailureReason(status));

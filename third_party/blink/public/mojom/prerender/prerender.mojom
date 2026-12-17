@@ -11,9 +11,6 @@ import "url/mojom/url.mojom";
 enum PrerenderTriggerType {
   // https://html.spec.whatwg.org/C/#link-type-prerender
   kLinkRelPrerender,
-
-  // https://html.spec.whatwg.org/C/#link-type-next
-  kLinkRelNext,
 };
 
 struct PrerenderAttributes {

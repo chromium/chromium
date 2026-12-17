@@ -1884,7 +1884,7 @@ chromium-metrics-reviews@google.com.
   <int value="60" label="FINAL_STATUS_UNKNOWN"/>
   <int value="61" label="FINAL_STATUS_NAVIGATION_PREDICTOR_HOLDBACK"/>
   <int value="62" label="SINGLE PROCESS"/>
-  <int value="63" label="LINK REL NEXT NOT ALLOWED"/>
+  <int value="63" label="LINK REL NEXT NOT ALLOWED (Obsolete)"/>
 </enum>
 
 <enum name="PrerenderPredictionStatus">

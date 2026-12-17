@@ -65,18 +65,14 @@ namespace {
 std::optional<mojom::blink::PrerenderTriggerType>
 PrerenderTriggerTypeFromRelAttribute(const LinkRelAttribute& rel_attribute,
                                      Document& document) {
-  std::optional<mojom::blink::PrerenderTriggerType> trigger_type;
-  if (rel_attribute.IsLinkPrerender()) {
-    UseCounter::Count(document, WebFeature::kLinkRelPrerender);
-    trigger_type = mojom::blink::PrerenderTriggerType::kLinkRelPrerender;
-  }
   if (rel_attribute.IsLinkNext()) {
     UseCounter::Count(document, WebFeature::kLinkRelNext);
-    // Prioritize mojom::blink::PrerenderTriggerType::kLinkRelPrerender.
-    if (!trigger_type)
-      trigger_type = mojom::blink::PrerenderTriggerType::kLinkRelNext;
   }
-  return trigger_type;
+  if (rel_attribute.IsLinkPrerender()) {
+    UseCounter::Count(document, WebFeature::kLinkRelPrerender);
+    return mojom::blink::PrerenderTriggerType::kLinkRelPrerender;
+  }
+  return std::nullopt;
 }
 
 }  // namespace

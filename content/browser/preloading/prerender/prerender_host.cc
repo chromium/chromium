@@ -2076,7 +2076,6 @@ bool PrerenderHost::ShouldAbortNavigationBecausePrefetchUnavailable() const {
       case PreloadingEligibility::kDataSaverEnabled:
       case PreloadingEligibility::kHasEffectiveUrl:
       case PreloadingEligibility::kSingleProcess:
-      case PreloadingEligibility::kLinkRelNext:
       case PreloadingEligibility::kThirdPartyCookies:
       case PreloadingEligibility::kPreloadingInvokedWithinTimelimit:
       case PreloadingEligibility::kRendererProcessLimitExceeded:

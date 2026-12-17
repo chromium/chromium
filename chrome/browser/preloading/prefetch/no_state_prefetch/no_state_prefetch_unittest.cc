@@ -286,20 +286,6 @@ TEST_F(NoStatePrefetchTest, RespectsThirdPartyCookiesPref) {
       "Prerender.FinalStatus", FINAL_STATUS_BLOCK_THIRD_PARTY_COOKIES, 1);
 }
 
-// Verify that link-rel:next URLs are not prefetched.
-TEST_F(NoStatePrefetchTest, LinkRelNextWithNSPDisabled) {
-  GURL url("http://www.notgoogle.com/");
-  no_state_prefetch_manager()->CreateNextNoStatePrefetchContents(
-      url, url::Origin::Create(GURL("www.notgoogle.com")), ORIGIN_LINK_REL_NEXT,
-      FINAL_STATUS_PROFILE_DESTROYED);
-  EXPECT_EQ(nullptr, no_state_prefetch_manager()
-                         ->StartPrefetchingWithPreconnectFallbackForTesting(
-                             ORIGIN_LINK_REL_NEXT, url,
-                             url::Origin::Create(GURL("www.notgoogle.com"))));
-  histogram_tester().ExpectUniqueSample(
-      "Prerender.FinalStatus", FINAL_STATUS_LINK_REL_NEXT_NOT_ALLOWED, 1);
-}
-
 TEST_F(NoStatePrefetchTest, PrerenderDisabledOnLowEndDevice) {
   GURL url("http://www.google.com/");
   no_state_prefetch_manager()->SetIsLowEndDevice(true);

@@ -210,9 +210,6 @@ NoStatePrefetchManager::StartPrefetchingFromLinkRelPrerender(
     case blink::mojom::PrerenderTriggerType::kLinkRelPrerender:
       origin = ORIGIN_LINK_REL_PRERENDER_CROSSDOMAIN;
       break;
-    case blink::mojom::PrerenderTriggerType::kLinkRelNext:
-      origin = ORIGIN_LINK_REL_NEXT;
-      break;
   }
 
   SessionStorageNamespaceHandle* session_storage_namespace = nullptr;
@@ -484,14 +481,12 @@ bool NoStatePrefetchManager::IsLowEndDevice() const {
 bool NoStatePrefetchManager::IsPredictionEnabled(Origin origin) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
 
-  // <link rel=prerender> and <link rel=next> origins ignore the network state
-  // and the privacy
+  // <link rel=prerender> origins ignore the network state and the privacy
   // settings. Web developers should be able prefetch with all possible privacy
   // settings. This would avoid web devs coming up with creative ways to
   // prefetch in cases they are not allowed to do so.
   if (origin == ORIGIN_LINK_REL_PRERENDER_SAMEDOMAIN ||
-      origin == ORIGIN_LINK_REL_PRERENDER_CROSSDOMAIN ||
-      origin == ORIGIN_LINK_REL_NEXT) {
+      origin == ORIGIN_LINK_REL_PRERENDER_CROSSDOMAIN) {
     return true;
   }
 
@@ -521,16 +516,6 @@ NoStatePrefetchManager::StartPrefetchingWithPreconnectFallback(
                                                   FINAL_STATUS_SINGLE_PROCESS);
     SetPreloadingEligibility(attempt.get(),
                              PreloadingEligibility::kSingleProcess);
-    return nullptr;
-  }
-
-  // Disallow NSPing link-rel:next URLs.
-  // See https://bugs.chromium.org/p/chromium/issues/detail?id=1158209.
-  if (origin == ORIGIN_LINK_REL_NEXT) {
-    SkipNoStatePrefetchContentsAndMaybePreconnect(
-        url_arg, origin, FINAL_STATUS_LINK_REL_NEXT_NOT_ALLOWED);
-    SetPreloadingEligibility(attempt.get(),
-                             PreloadingEligibility::kLinkRelNext);
     return nullptr;
   }
 
@@ -962,10 +947,6 @@ void NoStatePrefetchManager::SkipNoStatePrefetchContentsAndMaybePreconnect(
                                       base::Time::Now());
   prefetch_history_->AddEntry(entry);
   histograms_->RecordFinalStatus(origin, final_status);
-
-  if (origin == ORIGIN_LINK_REL_NEXT) {
-    return;
-  }
 
   if (final_status == FINAL_STATUS_LOW_END_DEVICE ||
       final_status == FINAL_STATUS_DUPLICATE ||

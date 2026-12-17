@@ -27,7 +27,7 @@ enum Origin {
   // Obsolete: ORIGIN_LOCAL_PREDICTOR = 9,
   // Obsolete: ORIGIN_EXTERNAL_REQUEST = 10,
   // Obsolete: ORIGIN_INSTANT = 11,
-  ORIGIN_LINK_REL_NEXT = 12,
+  // Obsolete: ORIGIN_LINK_REL_NEXT = 12,
   // Obsolete: ORIGIN_EXTERNAL_REQUEST_FORCED_PRERENDER = 13,
   // Obsolete: ORIGIN_OFFLINE = 14,
   // Obsolete: ORIGIN_NAVIGATION_PREDICTOR = 15,

@@ -206,8 +206,8 @@ enum class PreloadingEligibility {
   // allowed.
   kSingleProcess = 9,
 
-  // Preloading was ineligible for link-rel:next URLs.
-  kLinkRelNext = 10,
+  // Obsolete: Preloading was ineligible for link-rel:next URLs.
+  // kLinkRelNext = 10,
 
   // Preloading was ineligible due to the page having third party cookies.
   kThirdPartyCookies = 11,

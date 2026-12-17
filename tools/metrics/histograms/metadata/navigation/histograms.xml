@@ -3976,7 +3976,6 @@ chromium-metrics-reviews@google.com.
     <variant name="web_" summary="Link triggered prerender."/>
     <variant name="webcross_"
         summary="Link triggered prerender, rel=prerender, cross domain."/>
-    <variant name="webnext_" summary="Link triggered prerender, rel=next."/>
     <variant name="websame_"
         summary="Link triggered prerender, rel=prerender, same domain."/>
   </token>
