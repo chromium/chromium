@@ -15,5 +15,6 @@ include_rules = [
 specific_include_rules = {
   r"webrtc_video_encoder_benchmark\.cc": [
     "+remoting/test/benchmark_profiler.h",
+    "+remoting/test/video_benchmark_config.h",
   ],
 }
