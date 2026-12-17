@@ -33,3 +33,21 @@ body:has([webui-shadow-enabled_]) {
   padding: 16px 16px 28px;
 }
 /* LINT.ThenChange(//chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc:ShadowInsets) */
+
+/* When hosted inside the location bar (`Omnibox_HostUnboundedInLocationBar`),
+   the WebView stays at location-bar height while `#inputWrapper` pops out via
+   `:unbounded`. Sizing `html` and `body` to the viewport and clipping `body`
+   eliminates scrollable document overflow so focus or scroll-into-view calls
+   cannot scroll the document and shift the unbounded surface, while
+   `:unbounded` escapes `body`'s clip for painting and hit testing.
+   `position: relative` keeps `body` as the containing block for any
+   absolutely positioned descendants so they cannot bypass `body`'s clip. */
+html:has(> body > omnibox-full-app[unbounded-supported_]) {
+  height: 100%;
+}
+
+body:has(> omnibox-full-app[unbounded-supported_]) {
+  height: 100%;
+  overflow: clip;
+  position: relative;
+}

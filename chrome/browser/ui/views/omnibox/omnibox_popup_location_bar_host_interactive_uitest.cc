@@ -2302,3 +2302,74 @@ IN_PROC_BROWSER_TEST_F(
   PressKey(ui::DomKey::FromCharacter('x'), ui::DomCode::US_X, ui::VKEY_X);
   EXPECT_TRUE(WaitForJs("input.value.includes('x')"));
 }
+
+// Regression guard for b/597761379: in the unbounded location-bar host, the
+// document must have no scrollable range so scroll-into-view, focus(), or
+// programmatic scrolling on controls below the location bar's viewport height
+// can never shift the unbounded surface, while painting, hit testing below the
+// viewport, and inner input scrolling remain intact.
+IN_PROC_BROWSER_TEST_F(OmniboxPopupLocationBarHostEntrypointFocusTest,
+                       DocumentCannotScrollWhenDropdownOverflowsViewport) {
+  gfx::NativeWindow unbounded_window;
+  ASSERT_NO_FATAL_FAILURE(OpenDropdownWithEntrypointAndLens(unbounded_window));
+
+  const gfx::Rect initial_unbounded_bounds =
+      GetUnboundedWindowBoundsInScreen(unbounded_window);
+  const double initial_wrapper_top =
+      Eval("return wrapper.getBoundingClientRect().top;").ExtractDouble();
+  ASSERT_EQ(0, Eval("return window.scrollY;"));
+
+  // The document itself must have no scrollable overflow even while the
+  // unbounded dropdown extends below `window.innerHeight`.
+  EXPECT_EQ(true, Eval(R"(
+    return document.documentElement.scrollHeight === window.innerHeight &&
+           document.documentElement.scrollWidth === window.innerWidth;
+  )"));
+
+  // Independent scroll triggers on `#lensIcon` (below `window.innerHeight`):
+  // `scrollIntoViewIfNeeded()` (as called by `CrActionMenuElement.showAt()`),
+  // `scrollIntoView()` (as called by `HelpBubbleController`), `.focus()`
+  // without `preventScroll`, and `window.scrollTo()`.
+  struct ScrollTrigger {
+    const char* name;
+    std::string script;
+  };
+  const ScrollTrigger triggers[] = {
+      {"scrollIntoViewIfNeeded",
+       "(" + LensButtonJs() + ").scrollIntoViewIfNeeded(); return true;"},
+      {"scrollIntoView",
+       "(" + LensButtonJs() +
+           ").scrollIntoView({block: 'nearest', inline: 'nearest'}); "
+           "return true;"},
+      {"focus", "(" + LensButtonJs() + ").focus(); return true;"},
+      {"window.scrollTo", "window.scrollTo(0, 100); return true;"},
+  };
+  for (const auto& trigger : triggers) {
+    SCOPED_TRACE(trigger.name);
+    ASSERT_EQ(true, Eval(trigger.script));
+    ASSERT_NO_FATAL_FAILURE(WaitForTwoAnimationFrames());
+    EXPECT_EQ(0, Eval("return window.scrollY;"));
+    EXPECT_EQ(0, Eval("return document.documentElement.scrollTop;"));
+    EXPECT_EQ(0, Eval("return document.body.scrollTop;"));
+    EXPECT_DOUBLE_EQ(
+        initial_wrapper_top,
+        Eval("return wrapper.getBoundingClientRect().top;").ExtractDouble());
+    EXPECT_EQ(initial_unbounded_bounds,
+              GetUnboundedWindowBoundsInScreen(unbounded_window));
+  }
+
+  // Restore focus to `#input` and verify hit testing below `window.innerHeight`
+  // still reaches the unbounded dropdown (`+` button) and inner `<input>`
+  // horizontal scrolling still works.
+  ASSERT_EQ(true, Eval("sb.focusInput(); return true;"));
+  ASSERT_NO_FATAL_FAILURE(
+      ClickContextEntrypointAndDismissMenu(unbounded_window));
+  EXPECT_EQ(initial_unbounded_bounds,
+            GetUnboundedWindowBoundsInScreen(unbounded_window));
+
+  EXPECT_EQ(true, Eval(R"(
+    input.value = 'a'.repeat(500);
+    input.scrollLeft = input.scrollWidth;
+    return input.scrollWidth > input.clientWidth && input.scrollLeft > 0;
+  )"));
+}

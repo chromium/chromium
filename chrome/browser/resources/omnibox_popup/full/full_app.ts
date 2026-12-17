@@ -33,6 +33,12 @@ export class OmniboxFullAppElement extends CrLitElement {
         type: Boolean,
         reflect: true,
       },
+      // Reflected so omnibox_popup_document_style.css sizes and clips `body`
+      // to the location-bar viewport only in the unbounded host.
+      unboundedSupported_: {
+        type: Boolean,
+        reflect: true,
+      },
     };
   }
 
@@ -40,6 +46,9 @@ export class OmniboxFullAppElement extends CrLitElement {
   // drop shadow instead of the Views frame.
   protected accessor webuiShadowEnabled_: boolean =
       loadTimeData.getBoolean('omniboxFullWebUIShadowEnabled');
+  protected accessor unboundedSupported_: boolean =
+      loadTimeData.getBoolean('useUnbounded') &&
+      'showUnboundedElement' in HTMLElement.prototype;
 
   private eventTracker_ = new EventTracker();
 
