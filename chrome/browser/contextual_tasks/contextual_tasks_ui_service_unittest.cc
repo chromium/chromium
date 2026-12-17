@@ -4182,8 +4182,10 @@ TEST_F(ContextualTasksUiServiceTest,
         GURL("https://example.com/background#:~:text=foo"), &browser, task_id));
   }
 
-  // When kContextualTasksSidePanelTabState is enabled (default), only text
-  // fragment citations matching the active tab block opening a new tab.
+  // When kContextualTasksSidePanelTabState is enabled, only text fragment
+  // citations matching the active tab block opening a new tab.
+  base::test::ScopedFeatureList enabled_feature_list(
+      contextual_tasks::kContextualTasksSidePanelTabState);
   // Regular URL without text fragments on active tab allows new tab open.
   EXPECT_TRUE(service_for_nav_->ShouldAllowNewTabOpen(
       GURL("https://example.com/active"), &browser, task_id));
