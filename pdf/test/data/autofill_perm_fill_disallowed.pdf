@@ -1,0 +1,73 @@
+%PDF-1.7
+% ò¤ô
+% Encrypted AcroForm (R=4, RC4-128) with /P 0xFFFFF0C0 (all user permissions
+% cleared, form filling disallowed).
+1 0 obj <<
+  /Type /Catalog
+  /Pages 2 0 R
+  /AcroForm <<
+    /Fields [4 0 R]
+  >>
+>>
+endobj
+2 0 obj <<
+  /Type /Pages
+  /Count 1
+  /MediaBox [0 0 612 792]
+  /Kids [3 0 R]
+>>
+endobj
+3 0 obj <<
+  /Type /Page
+  /Parent 2 0 R
+  /Annots [4 0 R]
+>>
+endobj
+4 0 obj <<
+  /Type /Annot
+  /Subtype /Widget
+  /FT /Tx
+  % RC4-encrypted "name" for object 4 0.
+  /T <fd1045ef>
+  /Rect [10 700 200 720]
+  /P 3 0 R
+>>
+endobj
+5 0 obj <<
+  /Filter /Standard
+  /V 4
+  /R 4
+  /Length 128
+  /CF <<
+    /StdCF <<
+      /AuthEvent /DocOpen
+      /CFM /V2
+      /Length 16
+    >>
+  >>
+  /StmF /StdCF
+  /StrF /StdCF
+  /P -3904
+  % Owner password: "ownerpass"
+  /O <35295b66f96d5cc28136704cb7d7f11bb875b8fc825755878c946d93b46904b7>
+  % User password: "" (empty)
+  /U <c2e94bf0fd4633834342505f4fa85743c17efea490e65ed19748c392365078a8>
+>>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000129 00000 n 
+0000000222 00000 n 
+0000000311 00000 n 
+0000000380 00000 n 
+0000000538 00000 n 
+trailer <<
+  /ID [<ee0f83805b8470474a49bd761f302d10><ee0f83805b8470474a49bd761f302d10>]
+  /Encrypt 5 0 R
+  /Root 1 0 R
+  /Size 6
+>>
+startxref
+947
+%%EOF

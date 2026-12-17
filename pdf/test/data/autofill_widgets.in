@@ -1,0 +1,225 @@
+{{header}}
+% Exercises AcroForm widget filtering and empty-page extraction.
+%
+% Page 0 has 16 annotations stacked top-to-bottom (so /Annots order matches
+% visual reading order):
+%   0: text (supported /Tx)
+%   1: checkbox (unsupported /Btn)
+%   2: radio (unsupported /Btn, /Ff 32768)
+%   3: pushbutton (unsupported /Btn, /Ff 65536)
+%   4: signature (unsupported /Sig)
+%   5: password (unsupported /Tx, /Ff 8192)
+%   6: multiselect (unsupported /Ch, /Ff 2097152)
+%   7: hidden (unsupported /Tx, /F 2)
+%   8: invisible (unsupported /Tx, /F 1)
+%   9: noview (unsupported /Tx, /F 32)
+%  10: non-widget /Text annotation (not in /AcroForm /Fields)
+%  11: malformed widget missing /FT (not in /AcroForm /Fields)
+%  12: readonly_text (supported /Tx, /Ff 1)
+%  13: combo (supported /Ch, /Ff 131072)
+%  14: listbox (supported single-select /Ch)
+%  15: orphan_tx (supported /Tx, not in /AcroForm /Fields)
+% Page 1 is a blank page with no annotations.
+{{object 1 0}} <<
+  /Type /Catalog
+  /Pages 2 0 R
+  /AcroForm <<
+    /DA (0 0 0 rg /F1 12 Tf)
+    /DR <<
+      /Font <<
+        /F1 <<
+          /Type /Font
+          /Subtype /Type1
+          /BaseFont /Helvetica
+        >>
+      >>
+    >>
+    /Fields [
+      5 0 R 6 0 R 7 0 R 8 0 R 9 0 R 10 0 R 11 0 R 12 0 R 13 0 R 14 0 R
+      17 0 R 18 0 R 19 0 R
+    ]
+  >>
+>>
+endobj
+{{object 2 0}} <<
+  /Type /Pages
+  /Count 2
+  /MediaBox [0 0 612 792]
+  /Kids [3 0 R 4 0 R]
+>>
+endobj
+{{object 3 0}} <<
+  /Type /Page
+  /Parent 2 0 R
+  /Annots [
+    5 0 R 6 0 R 7 0 R 8 0 R 9 0 R 10 0 R 11 0 R 12 0 R
+    13 0 R 14 0 R 15 0 R 16 0 R 17 0 R 18 0 R 19 0 R 20 0 R
+  ]
+>>
+endobj
+{{object 4 0}} <<
+  /Type /Page
+  /Parent 2 0 R
+>>
+endobj
+{{object 5 0}} <<
+  /Type /Annot
+  /Subtype /Widget
+  /FT /Tx
+  /T (text)
+  /Rect [10 740 200 760]
+  /P 3 0 R
+>>
+endobj
+{{object 6 0}} <<
+  /Type /Annot
+  /Subtype /Widget
+  /FT /Btn
+  /T (checkbox)
+  /Ff 0
+  /Rect [10 710 200 730]
+  /P 3 0 R
+>>
+endobj
+{{object 7 0}} <<
+  /Type /Annot
+  /Subtype /Widget
+  /FT /Btn
+  /T (radio)
+  /Ff 32768
+  /Rect [10 680 200 700]
+  /P 3 0 R
+>>
+endobj
+{{object 8 0}} <<
+  /Type /Annot
+  /Subtype /Widget
+  /FT /Btn
+  /T (pushbutton)
+  /Ff 65536
+  /Rect [10 650 200 670]
+  /P 3 0 R
+>>
+endobj
+{{object 9 0}} <<
+  /Type /Annot
+  /Subtype /Widget
+  /FT /Sig
+  /T (signature)
+  /Rect [10 620 200 640]
+  /P 3 0 R
+>>
+endobj
+{{object 10 0}} <<
+  /Type /Annot
+  /Subtype /Widget
+  /FT /Tx
+  /T (password)
+  /Ff 8192
+  /Rect [10 590 200 610]
+  /P 3 0 R
+>>
+endobj
+{{object 11 0}} <<
+  /Type /Annot
+  /Subtype /Widget
+  /FT /Ch
+  /T (multiselect)
+  /Ff 2097152
+  /Opt [(A) (B)]
+  /Rect [10 560 200 580]
+  /P 3 0 R
+>>
+endobj
+{{object 12 0}} <<
+  /Type /Annot
+  /Subtype /Widget
+  /FT /Tx
+  /T (hidden)
+  /F 2
+  /Rect [10 530 200 550]
+  /P 3 0 R
+>>
+endobj
+{{object 13 0}} <<
+  /Type /Annot
+  /Subtype /Widget
+  /FT /Tx
+  /T (invisible)
+  /F 1
+  /Rect [10 500 200 520]
+  /P 3 0 R
+>>
+endobj
+{{object 14 0}} <<
+  /Type /Annot
+  /Subtype /Widget
+  /FT /Tx
+  /T (noview)
+  /F 32
+  /Rect [10 470 200 490]
+  /P 3 0 R
+>>
+endobj
+{{object 15 0}} <<
+  /Type /Annot
+  /Subtype /Text
+  /Rect [10 440 30 460]
+  /P 3 0 R
+>>
+endobj
+% Intentionally omitted from /AcroForm /Fields: malformed widget missing /FT.
+{{object 16 0}} <<
+  /Type /Annot
+  /Subtype /Widget
+  /T (no_ft)
+  /Rect [10 410 200 430]
+  /P 3 0 R
+>>
+endobj
+{{object 17 0}} <<
+  /Type /Annot
+  /Subtype /Widget
+  /FT /Tx
+  /T (readonly_text)
+  /Ff 1
+  /Rect [10 380 200 400]
+  /P 3 0 R
+>>
+endobj
+{{object 18 0}} <<
+  /Type /Annot
+  /Subtype /Widget
+  /FT /Ch
+  /T (combo)
+  /Ff 131072
+  /Opt [(One) (Two)]
+  /Rect [10 350 200 370]
+  /P 3 0 R
+>>
+endobj
+{{object 19 0}} <<
+  /Type /Annot
+  /Subtype /Widget
+  /FT /Ch
+  /T (listbox)
+  /Ff 0
+  /Opt [(Alpha) (Beta)]
+  /Rect [10 320 200 340]
+  /P 3 0 R
+>>
+endobj
+% Intentionally omitted from /AcroForm /Fields to test an orphan /Tx widget.
+{{object 20 0}} <<
+  /Type /Annot
+  /Subtype /Widget
+  /FT /Tx
+  /T (orphan_tx)
+  /Rect [10 290 200 310]
+  /P 3 0 R
+>>
+endobj
+{{xref}}
+{{trailer}}
+{{startxref}}
+%%EOF

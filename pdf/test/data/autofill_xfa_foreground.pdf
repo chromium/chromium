@@ -1,0 +1,57 @@
+%PDF-1.7
+% ò¤ô
+% Foreground XFA form (FORMTYPE_XFA_FOREGROUND: /XFA stream without
+% /NeedsRendering).
+1 0 obj <<
+  /Type /Catalog
+  /Pages 2 0 R
+  /AcroForm <<
+    /Fields [4 0 R]
+    /XFA 5 0 R
+  >>
+>>
+endobj
+2 0 obj <<
+  /Type /Pages
+  /Count 1
+  /MediaBox [0 0 612 792]
+  /Kids [3 0 R]
+>>
+endobj
+3 0 obj <<
+  /Type /Page
+  /Parent 2 0 R
+  /Annots [4 0 R]
+>>
+endobj
+4 0 obj <<
+  /Type /Annot
+  /Subtype /Widget
+  /FT /Tx
+  /T (name)
+  /Rect [10 700 200 720]
+  /P 3 0 R
+>>
+endobj
+5 0 obj <<
+  /Length 10
+>>
+stream
+<xdp:xdp/>
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000103 00000 n 
+0000000211 00000 n 
+0000000300 00000 n 
+0000000369 00000 n 
+0000000482 00000 n 
+trailer <<
+  /Root 1 0 R
+  /Size 6
+>>
+startxref
+544
+%%EOF

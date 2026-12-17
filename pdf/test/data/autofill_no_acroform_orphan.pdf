@@ -1,0 +1,44 @@
+%PDF-1.7
+% ò¤ô
+% Static PDF without /AcroForm (FORMTYPE_NONE) containing an orphan /Tx widget.
+1 0 obj <<
+  /Type /Catalog
+  /Pages 2 0 R
+>>
+endobj
+2 0 obj <<
+  /Type /Pages
+  /Count 1
+  /MediaBox [0 0 612 792]
+  /Kids [3 0 R]
+>>
+endobj
+3 0 obj <<
+  /Type /Page
+  /Parent 2 0 R
+  /Annots [4 0 R]
+>>
+endobj
+4 0 obj <<
+  /Type /Annot
+  /Subtype /Widget
+  /FT /Tx
+  /T (orphan)
+  /Rect [10 700 200 720]
+  /P 3 0 R
+>>
+endobj
+xref
+0 5
+0000000000 65535 f 
+0000000095 00000 n 
+0000000148 00000 n 
+0000000237 00000 n 
+0000000306 00000 n 
+trailer <<
+  /Root 1 0 R
+  /Size 5
+>>
+startxref
+421
+%%EOF
