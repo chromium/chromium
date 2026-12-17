@@ -28,11 +28,6 @@ public class TrafficControl {
     private static @Nullable String sCurrentTestCase;
 
     private static final List<Station<?>> sActiveStations = new ArrayList<>();
-    private static final List<Runnable> sHopOffListeners = new ArrayList<>();
-
-    public static void addHopOffListener(Runnable listener) {
-        sHopOffListeners.add(listener);
-    }
 
     static void notifyCreatedStation(Station<?> station) {
         sAllStationNames.add(Pair.create(sCurrentTestCase, station.getName()));
@@ -85,18 +80,13 @@ public class TrafficControl {
             station.setStateFinishedForcibly();
         }
         sActiveStations.clear();
-        for (Runnable listener : sHopOffListeners) {
-            listener.run();
-        }
     }
 
     /**
      * Hop off any active Stations bound to |activities|, leaving other active Stations intact.
      *
      * <p>Like {@link #hopOffPublicTransit()}, exit Conditions are not checked and the abandoned
-     * Stations (and their Facilities) are moved to {@link Phase#FINISHED} from any phase. Unlike
-     * {@link #hopOffPublicTransit()}, listeners registered via {@link #addHopOffListener(Runnable)}
-     * are not notified because remaining Stations stay active.
+     * Stations (and their Facilities) are moved to {@link Phase#FINISHED} from any phase.
      */
     public static void hopOffActivities(List<Activity> activities) {
         if (activities.isEmpty()) return;
