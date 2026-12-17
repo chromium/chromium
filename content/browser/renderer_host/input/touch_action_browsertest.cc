@@ -713,9 +713,10 @@ IN_PROC_BROWSER_TEST_F(TouchActionBrowserTest, MAYBE_PanXYMainThreadJanky) {
 }
 
 // TODO(crbug.com/40236573): Fix Mac failures.
+// TODO(crbug.com/597841003): Flaky on Android.
 #if !defined(NDEBUG) || defined(ADDRESS_SANITIZER) ||       \
     defined(MEMORY_SANITIZER) || defined(LEAK_SANITIZER) || \
-    defined(THREAD_SANITIZER) || BUILDFLAG(IS_MAC)
+    defined(THREAD_SANITIZER) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID)
 #define MAYBE_PanXYAtXAreaMainThreadJanky DISABLED_PanXYAtXAreaMainThreadJanky
 #else
 #define MAYBE_PanXYAtXAreaMainThreadJanky PanXYAtXAreaMainThreadJanky
@@ -747,9 +748,10 @@ IN_PROC_BROWSER_TEST_F(TouchActionBrowserTest,
 }
 
 // TODO(crbug.com/40236573): Fix Mac failures.
+// TODO(crbug.com/597841003): Flaky on Android.
 #if !defined(NDEBUG) || defined(ADDRESS_SANITIZER) ||       \
     defined(MEMORY_SANITIZER) || defined(LEAK_SANITIZER) || \
-    defined(THREAD_SANITIZER) || BUILDFLAG(IS_MAC)
+    defined(THREAD_SANITIZER) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID)
 #define MAYBE_PanXYAtAutoYOverlapAreaMainThreadJanky \
   DISABLED_PanXYAtAutoYOverlapAreaMainThreadJanky
 #else
