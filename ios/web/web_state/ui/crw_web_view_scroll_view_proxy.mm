@@ -325,6 +325,10 @@ static int gAnyContext = 0;
   return self.underlyingScrollView.zooming;
 }
 
+- (BOOL)isZoomBouncing {
+  return self.underlyingScrollView.zoomBouncing;
+}
+
 - (CGSize)contentSize {
   return self.underlyingScrollView.contentSize;
 }

@@ -73,6 +73,7 @@
 
 // Writable overrides of UIScrollView state which is otherwise read-only.
 @property(nonatomic, assign, getter=isZooming) BOOL zooming;
+@property(nonatomic, assign, getter=isZoomBouncing) BOOL zoomBouncing;
 @property(nonatomic, assign, getter=isDecelerating) BOOL decelerating;
 @property(nonatomic, assign, getter=isDragging) BOOL dragging;
 @property(nonatomic, assign, getter=isTracking) BOOL tracking;
@@ -92,6 +93,7 @@
 @implementation CRWFakeScrollView
 
 @synthesize zooming = _zooming;
+@synthesize zoomBouncing = _zoomBouncing;
 @synthesize decelerating = _decelerating;
 @synthesize dragging = _dragging;
 @synthesize tracking = _tracking;
@@ -187,6 +189,10 @@ TEST_F(CRWWebViewScrollViewProxyTest, ScrollViewPresent) {
 
   fake_underlying_scroll_view_.zooming = YES;
   EXPECT_TRUE([web_view_scroll_view_proxy_ isZooming]);
+
+  EXPECT_FALSE([web_view_scroll_view_proxy_ isZoomBouncing]);
+  fake_underlying_scroll_view_.zoomBouncing = YES;
+  EXPECT_TRUE([web_view_scroll_view_proxy_ isZoomBouncing]);
 
   // Arbitrary point.
   const CGPoint kPoint = CGPointMake(10, 10);

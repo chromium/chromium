@@ -57,11 +57,15 @@
 @property(nonatomic, assign) BOOL isDraggingOverride;
 @property(nonatomic, assign) BOOL isTrackingOverride;
 @property(nonatomic, assign) BOOL isDeceleratingOverride;
+@property(nonatomic, assign, getter=isZooming) BOOL zooming;
+@property(nonatomic, assign, getter=isZoomBouncing) BOOL zoomBouncing;
 @end
 
 @implementation FullscreenTestScrollView {
   FullscreenTestPanGestureRecognizer* _testPanGestureRecognizer;
 }
+@synthesize zooming = _zooming;
+@synthesize zoomBouncing = _zoomBouncing;
 - (instancetype)initWithFrame:(CGRect)frame {
   if ((self = [super initWithFrame:frame])) {
     _testPanGestureRecognizer =
@@ -663,6 +667,160 @@ TEST_F(FullscreenMediatorTest, AllowsScrollbarIndicatorScrubbing) {
   scroll_view.contentOffset = CGPointMake(0, 170.0);
   EXPECT_EQ(scroll_view.contentOffset.y, 150.0);
   EXPECT_EQ(agent_->top_progress(), progress_after_scrub_up);
+}
+
+// Tests that active zooming and zoom bouncing suppress fullscreen progress
+// updates, short-content exits, snapping, and programmatic `contentOffset`
+// restoration, and resync scroll baselines once zooming finishes.
+TEST_F(FullscreenMediatorTest, LocksFullscreenAndOffsetDuringZoomAndBounce) {
+  auto [scroll_view, scroll_view_proxy] = SetUpActiveWebStateWithScrollView();
+  scroll_view.isTrackingOverride = YES;
+  id<CRWWebViewScrollViewProxyObserver> observer =
+      static_cast<id<CRWWebViewScrollViewProxyObserver>>(mediator_);
+  id<CRWWebStateObserver> web_state_observer =
+      static_cast<id<CRWWebStateObserver>>(mediator_);
+  base::HistogramTester histogram_tester;
+
+  // Partially collapse the toolbar before a second finger begins pinching.
+  [observer webViewScrollViewWillBeginDragging:scroll_view_proxy];
+  [scroll_view.panGestureRecognizer setTranslation:CGPointMake(0, -10.0)
+                                            inView:scroll_view];
+  scroll_view.contentOffset = CGPointMake(0, 110.0);
+  const CGFloat partial_progress = agent_->top_progress();
+  ASSERT_GT(partial_progress, 0.0);
+  ASSERT_LT(partial_progress, 1.0);
+
+  [observer webViewScrollViewWillBeginZooming:scroll_view_proxy];
+
+  // Offset changes without pan movement must not be restored or change
+  // progress.
+  scroll_view.contentOffset = CGPointMake(0, 250.0);
+  EXPECT_EQ(scroll_view.contentOffset.y, 250.0);
+  EXPECT_EQ(agent_->top_progress(), partial_progress);
+
+  // Offset changes with pan movement must also leave progress unchanged.
+  [scroll_view.panGestureRecognizer setTranslation:CGPointMake(0, -40.0)
+                                            inView:scroll_view];
+  scroll_view.contentOffset = CGPointMake(0, 300.0);
+  EXPECT_EQ(agent_->top_progress(), partial_progress);
+
+  // Rubber-banding content shorter than the viewport must not exit fullscreen.
+  scroll_view.contentSize = CGSizeMake(160, 200);
+  [observer webViewScrollViewWillBeginDragging:scroll_view_proxy];
+  scroll_view.contentOffset = CGPointMake(0, 50.0);
+  EXPECT_EQ(agent_->top_progress(), partial_progress);
+
+  // Ending a drag mid-zoom must not snap or record scroll-to-bottom while
+  // content is rubber-banded shorter than the viewport.
+  scroll_view.isDraggingOverride = NO;
+  [observer webViewScrollViewDidEndDragging:scroll_view_proxy
+                             willDecelerate:NO];
+  EXPECT_EQ(agent_->top_progress(), partial_progress);
+  histogram_tester.ExpectTotalCount(kFullscreenScrollToTheBottomTime, 0);
+
+  // While zoom-bouncing back to 1.0x (without an active delegate zoom span),
+  // scroll updates remain ignored and unrestored, and `willEndDragging`
+  // velocity does not poison subsequent deceleration tracking.
+  scroll_view.contentSize = CGSizeMake(320, 2000);
+  scroll_view.isDraggingOverride = YES;
+  [observer webViewScrollViewDidEndZooming:scroll_view_proxy atScale:1.0];
+  scroll_view.zoomBouncing = YES;
+  scroll_view.contentOffset = CGPointMake(0, 180.0);
+  EXPECT_EQ(scroll_view.contentOffset.y, 180.0);
+  EXPECT_EQ(agent_->top_progress(), partial_progress);
+  CGPoint target_offset = CGPointMake(0, 500.0);
+  [observer webViewScrollViewWillEndDragging:scroll_view_proxy
+                                withVelocity:CGPointMake(0, 2.0)
+                         targetContentOffset:&target_offset];
+  scroll_view.zoomBouncing = NO;
+  scroll_view.isDraggingOverride = NO;
+  scroll_view.isTrackingOverride = NO;
+  scroll_view.isDeceleratingOverride = YES;
+  scroll_view.contentOffset = CGPointMake(0, 175.0);
+  EXPECT_EQ(scroll_view.contentOffset.y, 175.0);
+  const CGFloat progress_after_deceleration = agent_->top_progress();
+  EXPECT_GT(progress_after_deceleration, partial_progress);
+
+  // Once bouncing finishes, a continued drag uses the synced baseline rather
+  // than the pre-zoom offset or pan translation.
+  scroll_view.isDeceleratingOverride = NO;
+  scroll_view.isDraggingOverride = YES;
+  scroll_view.isTrackingOverride = YES;
+  [scroll_view.panGestureRecognizer setTranslation:CGPointMake(0, -45.0)
+                                            inView:scroll_view];
+  scroll_view.contentOffset = CGPointMake(0, 180.0);
+  EXPECT_EQ(scroll_view.contentOffset.y, 180.0);
+  EXPECT_LT(agent_->top_progress(), progress_after_deceleration);
+  EXPECT_GT(agent_->top_progress(), 0.0);
+
+  // A zoom detected purely via `isZooming` (before `willBeginZooming`) is also
+  // ignored.
+  const CGFloat progress_before_proxy_zoom = agent_->top_progress();
+  scroll_view.zooming = YES;
+  scroll_view.contentOffset = CGPointMake(0, 260.0);
+  EXPECT_EQ(scroll_view.contentOffset.y, 260.0);
+  EXPECT_EQ(agent_->top_progress(), progress_before_proxy_zoom);
+  scroll_view.zooming = NO;
+
+  // No zoom-driven offset change should have been counted as a restored jump.
+  web::FakeNavigationContext new_page_nav;
+  new_page_nav.SetIsSameDocument(false);
+  [web_state_observer webState:browser_->GetWebStateList()->GetActiveWebState()
+           didFinishNavigation:&new_page_nav];
+  histogram_tester.ExpectTotalCount(
+      kFullscreenUnexpectedScrollOffsetJumpRestoredCountHistogram, 0);
+}
+
+// Tests that partial fullscreen progress snaps once zooming ends when idle.
+TEST_F(FullscreenMediatorTest, SnapsAfterZoomEnds) {
+  auto [scroll_view, scroll_view_proxy] = SetUpActiveWebStateWithScrollView();
+  id<CRWWebViewScrollViewProxyObserver> observer =
+      static_cast<id<CRWWebViewScrollViewProxyObserver>>(mediator_);
+
+  [observer webViewScrollViewWillBeginDragging:scroll_view_proxy];
+  scroll_view.contentOffset = CGPointMake(0, 110.0);
+  ASSERT_GT(agent_->top_progress(), 0.5);
+  ASSERT_LT(agent_->top_progress(), 1.0);
+
+  [observer webViewScrollViewWillBeginZooming:scroll_view_proxy];
+  scroll_view.isDraggingOverride = NO;
+  [observer webViewScrollViewDidEndZooming:scroll_view_proxy atScale:1.0];
+  EXPECT_EQ(agent_->top_progress(), 1.0);
+}
+
+// Tests that replacing the underlying scroll view or navigating clears a zoom
+// lock when `webViewScrollViewDidEndZooming:atScale:` is not delivered.
+TEST_F(FullscreenMediatorTest, ClearsZoomLockOnReset) {
+  auto [scroll_view, scroll_view_proxy] = SetUpActiveWebStateWithScrollView();
+  id<CRWWebViewScrollViewProxyObserver> observer =
+      static_cast<id<CRWWebViewScrollViewProxyObserver>>(mediator_);
+  id<CRWWebStateObserver> web_state_observer =
+      static_cast<id<CRWWebStateObserver>>(mediator_);
+
+  // Replacing the underlying scroll view mid-zoom clears the zoom lock.
+  [observer webViewScrollViewWillBeginZooming:scroll_view_proxy];
+  FullscreenTestScrollView* replacement = [[FullscreenTestScrollView alloc]
+      initWithFrame:CGRectMake(0, 0, 320, 480)];
+  replacement.contentSize = CGSizeMake(320, 2000);
+  replacement.contentOffset = CGPointMake(0, 100);
+  replacement.isDraggingOverride = YES;
+  [scroll_view_proxy setScrollView:replacement];
+  [observer webViewScrollViewWillBeginDragging:scroll_view_proxy];
+  replacement.contentOffset = CGPointMake(0, 120.0);
+  EXPECT_LT(agent_->top_progress(), 1.0);
+
+  // Cross-document navigation mid-zoom also clears the zoom lock.
+  [observer webViewScrollViewWillBeginZooming:scroll_view_proxy];
+  web::FakeNavigationContext new_page_nav;
+  new_page_nav.SetIsSameDocument(false);
+  [web_state_observer webState:browser_->GetWebStateList()->GetActiveWebState()
+           didFinishNavigation:&new_page_nav];
+  [mediator_
+      exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kForcedByCode
+                       animated:NO];
+  [observer webViewScrollViewWillBeginDragging:scroll_view_proxy];
+  replacement.contentOffset = CGPointMake(0, 140.0);
+  EXPECT_LT(agent_->top_progress(), 1.0);
 }
 
 // Tests that forced fullscreen prevents scroll snapping from exiting
