@@ -18,6 +18,7 @@
 #include "chrome/browser/ui/global_media_controls/media_toolbar_button_controller.h"
 #include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/media_router/media_router_ui.h"
+#include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/top_container_view.h"
 #include "chrome/browser/ui/views/global_media_controls/media_dialog_view.h"
@@ -308,20 +309,30 @@ void MediaRouterDialogControllerViews::ShowGlobalMediaControlsDialog() {
   views::Widget* widget = nullptr;
   // If there exists a media button, anchor the dialog to this media button.
   if (media_button) {
-    tabs::TabInterface* const tab =
-        tabs::TabInterface::MaybeGetFromContents(initiator());
-    BrowserWindowInterface* const browser =
-        tab ? tab->GetBrowserWindowInterface() : nullptr;
-    BrowserElements* const elements =
-        browser ? BrowserElements::From(browser) : nullptr;
-    if (elements && !elements->GetElement(kToolbarMediaButtonElementId)) {
-      media_button_shown_subscription_ =
-          ui::ElementTracker::GetElementTracker()->AddElementShownCallback(
-              kToolbarMediaButtonElementId, elements->GetContext(),
-              base::BindRepeating(
-                  &MediaRouterDialogControllerViews::OnMediaButtonShown,
-                  weak_ptr_factory_.GetWeakPtr()));
-      return;
+    // Only wait for ElementTracker when the WebUI media button is enabled,
+    // since WebUIMediaToolbarButton::Show() updates the toolbar asynchronously
+    // over Mojo. In Views mode, ShowToolbarButton() shows the view
+    // synchronously, and waiting on ElementTracker would hang if the button is
+    // hidden by toolbar overflow or a non-visible widget.
+    // TODO(crbug.com/597444942): Support popping out an overflowed
+    // WebUIMediaToolbarButton (e.g. via RunWhenVisible) and falling back if the
+    // toolbar hides while waiting.
+    if (features::IsWebUIMediaButtonEnabled()) {
+      tabs::TabInterface* const tab =
+          tabs::TabInterface::MaybeGetFromContents(initiator());
+      BrowserWindowInterface* const browser =
+          tab ? tab->GetBrowserWindowInterface() : nullptr;
+      BrowserElements* const elements =
+          browser ? BrowserElements::From(browser) : nullptr;
+      if (elements && !elements->GetElement(kToolbarMediaButtonElementId)) {
+        media_button_shown_subscription_ =
+            ui::ElementTracker::GetElementTracker()->AddElementShownCallback(
+                kToolbarMediaButtonElementId, elements->GetContext(),
+                base::BindRepeating(
+                    &MediaRouterDialogControllerViews::OnMediaButtonShown,
+                    weak_ptr_factory_.GetWeakPtr()));
+        return;
+      }
     }
     widget = MediaDialogView::ShowDialog(
         media_button->GetBubbleAnchor(), views::BubbleBorder::TOP_RIGHT,
@@ -375,8 +386,14 @@ MediaToolbarButton* MediaRouterDialogControllerViews::GetMediaButton() {
       GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(initiator());
   BrowserView* const browser_view =
       browser ? BrowserView::GetBrowserViewForBrowser(browser) : nullptr;
-  ToolbarView* const toolbar_view =
-      browser_view ? browser_view->toolbar() : nullptr;
+  // Check both IsToolbarVisible() and IsToolbarShowing(): on macOS immersive
+  // fullscreen, IsToolbarVisible() stays true even when top chrome is
+  // autohidden, while IsToolbarShowing() checks ImmersiveModeController.
+  ToolbarView* const toolbar_view = browser_view &&
+                                            browser_view->IsToolbarVisible() &&
+                                            browser_view->IsToolbarShowing()
+                                        ? browser_view->toolbar()
+                                        : nullptr;
   MediaToolbarButton* media_button =
       toolbar_view ? toolbar_view->media_button() : nullptr;
 
