@@ -28,7 +28,7 @@ following `cxx`-specific details in mind:
   the Rust compiler. This means that it must always be behind an indirection (a
   pointer, reference, box, etc.), and the Rust compiler makes no assumptions
   about what it points to.
-  * In particular, is it not fundamentally unsound for C++ to mutate an opaque
+  * In particular, it is not fundamentally unsound for C++ to mutate an opaque
     value while Rust has a reference to it, although you must still be cautious
     of e.g. race conditions.
 * **[Shared types](https://cxx.rs/shared.html)**: Rust has visibility into these
@@ -49,22 +49,69 @@ following `cxx`-specific details in mind:
 * [Think carefully](#safety-considerations) about if and how data can be
   shared by C++ and Rust at the same time, as this is a major source of
   potential unsafety.
-* List the targets of all C++ headers that a `#[cxx::bridge]` `#include`s in
-  the `deps` of the `rust_static_library`.  `cxx` doesn't parse these headers,
-  so neither `cxx` nor a plain `gn check` reports missing dependencies, and
-  missing dependencies can cause flaky builds (e.g. when a generated header
-  isn't generated yet).  To find them, build the target, and then run
-  `gn check <out_dir> --check-generated //path/to:<target>_cxx_generated`
-  (`gn check` skips generated files that don't exist yet, and it checks the
-  generated C++ code only as part of the `..._cxx_generated` target).
+* Declare C++ dependencies of `#[cxx::bridge]` in `cxx_deps` (or
+  `cxx_public_deps`) rather than `deps` (or `public_deps`); see
+  [GN dependencies](#gn-dependencies) below.
+
+## GN dependencies
+
+`rust_static_library` provides separate attributes for C++ targets that are only
+needed by the C++ side of `cxx_bindings` (see
+[`//build/rust/rust_static_library.gni`](/build/rust/rust_static_library.gni)
+for full reference documentation):
+
+* **`cxx_deps`**: List the C++ targets that only the C++ side of
+  `#[cxx::bridge]` needs: headers that a bridge `include!`s, and
+  the C++ definitions of any `extern "C++"` functions.
+  * These are only used as dependencies for the C++ side of the bridge,
+    meaning that the overall target has fewer deps, enabling more
+    parallelism during builds (e.g. see the impact of
+    https://crrev.com/c/8823780).
+* **`cxx_public_deps`**: Use this instead of `public_deps` when a C++ target is
+  only needed by the C++ side of `cxx_bindings`, **and** it must be in
+  `public_deps` of `<target>_cxx_generated` — for example:
+  * When the target provides headers that a `#[cxx::bridge]` `include!`s and
+    `check_includes_strict` is enabled, or
+  * When C++ consumers `#include`-ing `.rs.h` need that target's
+    `public_configs` or generated headers, or directly `#include` headers
+    from that target through the `rust_static_library`.
+
+C++/Rust FFI may sometimes require extra care to avoid circular dependencies.
+If needed, use one of the following techniques for breaking a cycle:
+
+* Use a one-way shim that only uses `third_party/rust/cxx/v1/cxx.h` and C++
+  headers (never `.rs.h`).  Forward-declare `#[cxx::bridge]` shared or opaque
+  Rust types in the shim header (without `#include`-ing `.rs.h`), and place the
+  `.cc` definitions in either a downstream C++ consumer (for example,
+  [`//third_party/rust/sfv/v0_16/wrapper`](/third_party/rust/sfv/v0_16/wrapper/BUILD.gn))
+  or a shim `source_set` that depends on `:<target>_cxx_generated_gen` (for
+  example,
+  [`//mojo/public/rust/bindings`](/mojo/public/rust/bindings/BUILD.gn)).
+* For cycles between a Rust target and a larger C++ component, see
+  [`crubit/rust_api_from_cpp.md#dependency-cycles-and-missing-dependencies`](crubit/rust_api_from_cpp.md#dependency-cycles-and-missing-dependencies).
+
+### Checking for missing C++ dependencies
+
+Missing dependencies can cause flaky builds, because it might try
+to compile a file which relies on generated headers that haven't
+been created yet. `cxx` does not parse C++ headers, so neither `cxx`
+nor a plain `gn check` reports missing C++ dependencies. To find
+them yourself, build the target and then run:
+
+```bash
+gn check <out_dir> --check-generated //path/to:<target>_cxx_generated
+```
+
+(`gn check` skips generated files that do not exist yet, and it checks the
+generated C++ code only as part of the `<target>_cxx_generated` target.)
 
 ## Suggestions
 
 These are not necessarily best practices, but take them into consideration when
 designing your bridges.
 
-* If you're not using a wrapper type, leverage `cxx`'s [attributes] to generate
-  more idiomatic code:
+* If you're not using a wrapper type, leverage `cxx`'s
+  [attributes](https://cxx.rs/attributes.html) to generate more idiomatic code:
   * The `Self` attribute can attach static functions to existing types.
   * The `rust_name` attribute is useful for translating between naming
     conventions.
