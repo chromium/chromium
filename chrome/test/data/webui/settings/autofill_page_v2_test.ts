@@ -237,6 +237,60 @@ suite('AutofillPageV2', function() {
         !!autofillPage.shadowRoot.querySelector('#shoppingManagerButton'));
   });
 
+  test('PaymentsSublabelReflectsIbanVisibility', async function() {
+    // When showIbansSettings is true, the sublabel mentions IBANs even without
+    // saved IBANs.
+    await paymentsManager.whenCalled('getIbanList');
+    await microtasksFinished();
+    let paymentsRow = autofillPage.shadowRoot.querySelector<CrLinkRowElement>(
+        '#paymentManagerButton');
+    assertTrue(!!paymentsRow);
+    assertEquals(
+        loadTimeData.getString('paymentsSublabel'), paymentsRow.subLabel);
+
+    // When showIbansSettings is false and there are no saved IBANs, the
+    // sublabel omits IBANs.
+    setupProxies();
+    await setupPage({showIbansSettings: false});
+    await paymentsManager.whenCalled('getIbanList');
+    await microtasksFinished();
+    paymentsRow = autofillPage.shadowRoot.querySelector<CrLinkRowElement>(
+        '#paymentManagerButton');
+    assertTrue(!!paymentsRow);
+    assertEquals(
+        loadTimeData.getString('paymentsSublabelWithoutIbans'),
+        paymentsRow.subLabel);
+
+    // Adding a saved IBAN updates the sublabel to mention IBANs even when
+    // showIbansSettings is false.
+    autofillManager.lastCallback.setPersonalDataManagerListener!
+        ([], [], [createIbanEntry()], []);
+    await microtasksFinished();
+    assertEquals(
+        loadTimeData.getString('paymentsSublabel'), paymentsRow.subLabel);
+
+    // Removing the saved IBAN reverts the sublabel to omit IBANs.
+    autofillManager.lastCallback.setPersonalDataManagerListener!
+        ([], [], [], []);
+    await microtasksFinished();
+    assertEquals(
+        loadTimeData.getString('paymentsSublabelWithoutIbans'),
+        paymentsRow.subLabel);
+
+    // When showIbansSettings is false but saved IBANs exist on initial load,
+    // the sublabel mentions IBANs.
+    setupProxies();
+    paymentsManager.data.ibans = [createIbanEntry()];
+    await setupPage({showIbansSettings: false});
+    await paymentsManager.whenCalled('getIbanList');
+    await microtasksFinished();
+    paymentsRow = autofillPage.shadowRoot.querySelector<CrLinkRowElement>(
+        '#paymentManagerButton');
+    assertTrue(!!paymentsRow);
+    assertEquals(
+        loadTimeData.getString('paymentsSublabel'), paymentsRow.subLabel);
+  });
+
   test('SuggestionsFromGeminiHiddenWhenFlagDisabled', async function() {
     await setupPage({
       showSuggestionsFromGeminiSettings: false,

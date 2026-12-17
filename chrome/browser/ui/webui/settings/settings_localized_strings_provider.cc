@@ -2167,12 +2167,19 @@ void AddAutofillStrings(content::WebUIDataSource* html_source) {
   html_source->AddString("manageCreditCardsLabel", GetManageCreditCardsLabel());
   // When enabled, loyalty cards are managed in their own settings leaf, so the
   // payments sublabel should not mention them.
+  const bool offers_and_loyalty_cards_settings_enabled =
+      base::FeatureList::IsEnabled(
+          autofill::features::kAutofillEnableOffersAndLoyaltyCardsSettings);
   html_source->AddLocalizedString(
       "paymentsSublabel",
-      base::FeatureList::IsEnabled(
-          autofill::features::kAutofillEnableOffersAndLoyaltyCardsSettings)
+      offers_and_loyalty_cards_settings_enabled
           ? IDS_SETTINGS_YOUR_SAVED_INFO_PAYMENTS_SUBLABEL_WITHOUT_LOYALTY_CARDS
           : IDS_SETTINGS_YOUR_SAVED_INFO_PAYMENTS_SUBLABEL);
+  html_source->AddLocalizedString(
+      "paymentsSublabelWithoutIbans",
+      offers_and_loyalty_cards_settings_enabled
+          ? IDS_SETTINGS_YOUR_SAVED_INFO_PAYMENTS_SUBLABEL_WITHOUT_IBANS_AND_LOYALTY_CARDS
+          : IDS_SETTINGS_YOUR_SAVED_INFO_PAYMENTS_SUBLABEL_WITHOUT_IBANS);
   html_source->AddString("managePaymentMethodsUrl",
                          autofill::payments::GetManageInstrumentsUrl().spec());
   html_source->AddString("managePrivatePassesUrl",

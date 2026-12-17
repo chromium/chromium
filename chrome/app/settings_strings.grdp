@@ -394,6 +394,12 @@
     <message name="IDS_SETTINGS_YOUR_SAVED_INFO_PAYMENTS_SUBLABEL_WITHOUT_LOYALTY_CARDS" desc="Sublabel for the Payments link row on the 'Your saved info' page, shown when loyalty cards are managed on the separate 'Deals and rewards' page.">
       Credit and debit cards and IBANs
     </message>
+    <message name="IDS_SETTINGS_YOUR_SAVED_INFO_PAYMENTS_SUBLABEL_WITHOUT_IBANS" desc="Sublabel for the Payments link row on the 'Your saved info' page, shown when IBANs are not available.">
+      Credit, debit, and loyalty cards
+    </message>
+    <message name="IDS_SETTINGS_YOUR_SAVED_INFO_PAYMENTS_SUBLABEL_WITHOUT_IBANS_AND_LOYALTY_CARDS" desc="Sublabel for the Payments link row on the 'Your saved info' page, shown when IBANs are not available and loyalty cards are managed on the separate 'Deals and rewards' page.">
+      Credit and debit cards
+    </message>
     <message name="IDS_SETTINGS_YOUR_SAVED_INFO_OFFERS_AND_LOYALTY_CARDS_SUBLABEL" desc="Sublabel for the 'Deals and rewards' link row on the 'Your saved info' page. The page lists the user's offers (such as promo codes) and loyalty cards saved in Google Wallet.">
       Offers and loyalty cards
     </message>

@@ -19,7 +19,8 @@ export function getHtml(this: SettingsAutofillPageV2Element) {
     <span slot="icon-label">${this.passwordManagerCount_}</span>
   </cr-link-row>
   <cr-link-row id="paymentManagerButton" label="$i18n{paymentsTitle}"
-      sub-label="$i18n{paymentsSublabel}" @click="${this.onPaymentsClick_}"
+      sub-label="${this.getPaymentsSublabel_()}"
+      @click="${this.onPaymentsClick_}"
       start-icon="${routes.PAYMENTS.getIcon()}">
     <span slot="icon-label">${this.paymentsCount_}</span>
   </cr-link-row>

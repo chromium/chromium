@@ -77,6 +77,7 @@ export class SettingsAutofillPageV2Element extends
       travelCount_: {type: Number},
       offersAndLoyaltyCardsCount_: {type: Number},
       shoppingCount_: {type: Number},
+      ibanCount_: {type: Number},
     };
   }
 
@@ -87,6 +88,8 @@ export class SettingsAutofillPageV2Element extends
   protected accessor travelCount_: number|undefined;
   protected accessor offersAndLoyaltyCardsCount_: number|undefined;
   protected accessor shoppingCount_: number|undefined;
+  private accessor ibanCount_: number|undefined;
+
   protected readonly isShoppingEnabled_: boolean =
       loadTimeData.getBoolean('shoppingIntegrationEnabled');
   protected readonly isOffersAndLoyaltyCardsEnabled_: boolean =
@@ -95,7 +98,6 @@ export class SettingsAutofillPageV2Element extends
       loadTimeData.getBoolean('showSuggestionsFromGeminiSettings');
 
   private creditCardCount_?: number;
-  private ibanCount_?: number;
   private payOverTimeCount_?: number;
   private loyaltyCardsCount_?: number;
   private offersCount_?: number;
@@ -345,6 +347,16 @@ export class SettingsAutofillPageV2Element extends
         control,
         `Failed to find associated control for child '${childViewId}'`);
     return control;
+  }
+
+  protected getPaymentsSublabel_(): string {
+    // Saved IBANs can still exist even when `showIbansSettings` is false (e.g.
+    // synced server IBANs or an IBAN saved from a web form while Settings is
+    // open), so also check `ibanCount_`.
+    return loadTimeData.getString(
+        loadTimeData.getBoolean('showIbansSettings') || !!this.ibanCount_ ?
+            'paymentsSublabel' :
+            'paymentsSublabelWithoutIbans');
   }
 
   protected onPasswordManagerClick_() {
