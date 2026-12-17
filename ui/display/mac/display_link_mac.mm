@@ -18,11 +18,6 @@
 
 namespace ui {
 
-bool SkipPostTaskForCallbacks() {
-  return base::FeatureList::IsEnabled(
-      display::features::kSkipPostTaskForCallbacks);
-}
-
 ////////////////////////////////////////////////////////////////////////////////
 // DisplayLinkMac
 

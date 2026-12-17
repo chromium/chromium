@@ -64,8 +64,6 @@ BASE_FEATURE_PARAM(int,
                    kCADisplayLinkInGpuMinMacOSMajorVersion,
                    &kCADisplayLinkInGpu,
                    15);
-
-BASE_FEATURE(kSkipPostTaskForCallbacks, base::FEATURE_ENABLED_BY_DEFAULT);
 #endif
 
 // Enable display scale factor meant for OLED display.

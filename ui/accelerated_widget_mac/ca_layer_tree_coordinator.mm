@@ -8,7 +8,7 @@
 
 #include "base/logging.h"
 #include "base/mac/mac_util.h"
-#include "base/task/single_thread_task_runner.h"
+#include "base/threading/platform_thread.h"
 #include "base/trace_event/trace_event.h"
 #include "build/ios_buildflags.h"
 #include "ui/accelerated_widget_mac/ca_renderer_layer_tree.h"
@@ -222,9 +222,7 @@ void CALayerTreeCoordinator::CommitPresentedFrameToCA(
   }
 
   gfx::CALayerParams params;
-  bool no_post_task_for_callback = true;
 #if BUILDFLAG(IS_MAC)
-  no_post_task_for_callback = ui::SkipPostTaskForCallbacks();
   if (has_resized_since_last_swap_) {
     // Create a new CAContext for the new size. This allows new frame update at
     // the new size to be atomic with things like resizing the NSWindow.
@@ -270,17 +268,9 @@ void CALayerTreeCoordinator::CommitPresentedFrameToCA(
 
     // |frame.completion_callback| will reach this function:
     // SkiaOutputDeviceBufferQueue::DoFinishSwapBuffers().
-    if (no_post_task_for_callback) {
-      std::move(frame.completion_callback)
-          .Run(gfx::SwapCompletionResult(gfx::SwapResult::SWAP_ACK,
-                                         std::move(params)));
-    } else {
-      base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-          FROM_HERE,
-          base::BindOnce(std::move(frame.completion_callback),
-                         gfx::SwapCompletionResult(gfx::SwapResult::SWAP_ACK,
-                                                   std::move(params))));
-    }
+    std::move(frame.completion_callback)
+        .Run(gfx::SwapCompletionResult(gfx::SwapResult::SWAP_ACK,
+                                       std::move(params)));
   }
 
   base::TimeTicks now = base::TimeTicks::Now();
@@ -315,15 +305,8 @@ void CALayerTreeCoordinator::CommitPresentedFrameToCA(
   // viz::SkiaRenderer::DidReceiveReleasedOverlays(),
   // viz::Display::DidReceivePresentationFeedback(),
   // viz::SkiaOutputSurfaceImpl::BufferPresented().
-  if (no_post_task_for_callback) {
-    buffer_presented_callback_.Run(std::move(frame.presentation_callback),
-                                   feedback);
-  } else {
-    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE,
-        base::BindOnce(buffer_presented_callback_,
-                       std::move(frame.presentation_callback), feedback));
-  }
+  buffer_presented_callback_.Run(std::move(frame.presentation_callback),
+                                 feedback);
 }
 
 void CALayerTreeCoordinator::SetMaxCALayerTrees(int max_ca_layer_trees) {

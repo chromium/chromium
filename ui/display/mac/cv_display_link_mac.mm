@@ -455,15 +455,12 @@ std::unique_ptr<VSyncCallbackMac> CVDisplayLinkMac::RegisterCallback(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   TRACE_EVENT("gpu", "CVDisplayLinkMac::RegisterCallback");
 
-  // Check if this is in the fallback path for CADisplayLink
-  bool post_callback_to_ctor_thread = !SkipPostTaskForCallbacks();
-
-  // Make add the new callback. Register first before calling
-  // EnsureDisplayLinkRunning() to ensure the callback function is available.
+  // Register first before calling EnsureDisplayLinkRunning() to ensure the
+  // callback function is available.
   std::unique_ptr<VSyncCallbackMac> new_callback =
       base::WrapUnique(new VSyncCallbackMac(
           base::BindOnce(&CVDisplayLinkMac::UnregisterCallback, this),
-          std::move(callback), post_callback_to_ctor_thread));
+          std::move(callback), /*post_callback_to_ctor_thread=*/false));
 
   // Ensure that the DisplayLink is running. If something goes wrong, return
   // nullptr.
