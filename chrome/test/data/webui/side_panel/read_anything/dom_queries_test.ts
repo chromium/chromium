@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {getFirstTextNodeAtOrAfter, getLastTextNodeBefore, getNearestTextBoundaryPoint, getRectsForSegments, getTextNodeOffsets, ReadAloudNode} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {assertDeepEquals, assertEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
+import {getFirstTextNodeAtOrAfter, getLastTextNodeBefore, getNearestTextBoundaryPoint, getRectsForSegments, getTextNodeOffsets, isSuperscript, ReadAloudNode} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 
 suite('DomQueries', () => {
   setup(() => {
@@ -120,6 +120,24 @@ suite('DomQueries', () => {
         assertEquals(textNode, result.node);
         assertEquals(0, result.offset);
       });
+
+  test('isSuperscript', () => {
+    const paragraph = document.createElement('p');
+    const text = document.createTextNode('Dolphins');
+    const sup = document.createElement('sup');
+    const link = document.createElement('a');
+    const citation = document.createTextNode('[18]');
+    link.appendChild(citation);
+    sup.appendChild(link);
+    paragraph.append(text, sup);
+
+    assertTrue(isSuperscript(citation));
+    assertTrue(isSuperscript(link));
+    assertTrue(isSuperscript(sup));
+    assertFalse(isSuperscript(text));
+    assertFalse(isSuperscript(paragraph));
+    assertFalse(isSuperscript(document.createTextNode('[19]')));
+  });
 
   suite('getRectsForSegments', () => {
     function assertRectsSorted(rects: DOMRect[]) {

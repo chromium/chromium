@@ -58,6 +58,12 @@ export function getRectsForSegments(segments: Segment[]): DOMRect[] {
   return Array.from(new Set(rects)).sort((a, b) => a.bottom - b.bottom);
 }
 
+// Returns whether the node is inside a <sup>, e.g. a citation like "[18]".
+export function isSuperscript(node: Node): boolean {
+  const element = node instanceof Element ? node : node.parentElement;
+  return !!element?.closest('sup');
+}
+
 // Returns whether the selection's focus comes before its anchor in document
 // order, i.e. the user dragged backward.
 export function isBackwardSelection(

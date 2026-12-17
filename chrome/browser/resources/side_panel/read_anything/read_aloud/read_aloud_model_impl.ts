@@ -5,13 +5,13 @@
 import {assert} from '//resources/js/assert.js';
 
 import {groupOpeningPunctuationWithNextSentence, TextSegmenter} from '../shared/text_segmenter.js';
-import type {Sentence} from '../shared/text_segmenter.js';
+import type {JoinedText, OffsetByNode, Sentence} from '../shared/text_segmenter.js';
 import {getReadingModeTextNodes} from '../shared/tree_traversal.js';
 
 import type {AudioBrowserProxy} from './audio_browser_proxy.js';
 import {AudioBrowserProxyImpl} from './audio_browser_proxy.js';
 import type {ReadAloudModel} from './read_aloud_model.js';
-import type {OffsetByNode, Segment, SegmentedSentence} from './read_aloud_types.js';
+import type {Segment, SegmentedSentence} from './read_aloud_types.js';
 import {ReadAloudNode} from './read_aloud_types.js';
 
 // The number of sentences, starting with the current sentence, that phrase
@@ -146,16 +146,16 @@ export class ReadAloudModelImpl implements ReadAloudModel {
 
     // Gather the text from all of the text nodes and their offset within
     // the entire block of text.
-    const {fullText, nodeOffsets} = this.buildTextAndOffsets_(textNodes);
+    const {text, nodeOffsets} = this.buildTextAndOffsets_(textNodes);
 
     // Use TextSegmenter to get the list of sentences making up the text.
     const sentences = groupOpeningPunctuationWithNextSentence(
-        this.textSegmenter_.getSentences(fullText));
+        this.textSegmenter_.getSentences(text));
 
     // Now map the list of sentences to an array of an array of text segments.
     // Each list of segments represents a sentence that should be spoken.
     this.sentences_ =
-        this.processSentencesAndMapSegments_(sentences, nodeOffsets, fullText);
+        this.processSentencesAndMapSegments_(sentences, nodeOffsets, text);
 
     this.initialized_ = true;
     if (this.sentences_.length > 0) {
@@ -256,12 +256,10 @@ export class ReadAloudModelImpl implements ReadAloudModel {
   // Takes a list of nodes to process and returns an object containing the
   // concatenated text content and a list of nodes with their starting offset
   // in their node in the concatenated text.
-  private buildTextAndOffsets_(textNodes: ReadAloudNode[]): {
-    fullText: string,
-    nodeOffsets: OffsetByNode[],
-  } {
-    let fullText = '';
-    const nodeOffsets: OffsetByNode[] = [];
+  private buildTextAndOffsets_(textNodes: ReadAloudNode[]):
+      JoinedText<ReadAloudNode> {
+    let text = '';
+    const nodeOffsets: Array<OffsetByNode<ReadAloudNode>> = [];
     for (let i = 0; i < textNodes.length; i++) {
       const textNode = textNodes[i];
       if (!textNode) {
@@ -269,9 +267,9 @@ export class ReadAloudModelImpl implements ReadAloudModel {
       }
       nodeOffsets.push({
         node: textNode,
-        startOffset: fullText.length,
+        startOffset: text.length,
       });
-      fullText += textNode.getText();
+      text += textNode.getText();
 
       // If there's a node after this one, check to see if there should be
       // a line break between this node and the next. If there is, add a
@@ -280,19 +278,19 @@ export class ReadAloudModelImpl implements ReadAloudModel {
       if (i < textNodes.length - 1) {
         const nextNode = textNodes[i + 1];
         if (nextNode && this.isLineBreakingItem(textNode, nextNode)) {
-          fullText += '\n';
+          text += '\n';
         } else if (
             nextNode && nextNode.isSuperscript() && !textNode.isSuperscript() &&
-            !fullText.endsWith(' ')) {
+            !text.endsWith(' ')) {
           // Add whitespace between a non-superscript and a superscript. This
           // is to prevent the text being segmented together as a single word.
           // e.g. without this, "pop<sup>i</sup>" would be read out loud as
           // "popi" instead of two separate words: "pop" and "i".
-          fullText += ' ';
+          text += ' ';
         }
       }
     }
-    return {fullText, nodeOffsets};
+    return {text, nodeOffsets};
   }
 
   private isLineBreakingItem(node1: ReadAloudNode, node2: ReadAloudNode):
@@ -312,7 +310,7 @@ export class ReadAloudModelImpl implements ReadAloudModel {
   // original DOM nodes.
   // Returns a list of sentences, where each sentence is a list of segments.
   private processSentencesAndMapSegments_(
-      sentences: Sentence[], nodeOffsets: OffsetByNode[],
+      sentences: Sentence[], nodeOffsets: Array<OffsetByNode<ReadAloudNode>>,
       fullText: string): SegmentedSentence[] {
     const sentenceSegments: SegmentedSentence[] = [];
     let nodeIndex = 0;
@@ -379,8 +377,9 @@ export class ReadAloudModelImpl implements ReadAloudModel {
   // into previousSentence. If not, returns the remaining part of
   // currentSentence that wasn't merged.
   private moveSuperscriptsToPrecedingSentence_(
-      nodes: OffsetByNode[], fullText: string, currentSentence: Sentence|null,
-      previousSentence: Sentence): Sentence|null {
+      nodes: Array<OffsetByNode<ReadAloudNode>>, fullText: string,
+      currentSentence: Sentence|null, previousSentence: Sentence): Sentence
+      |null {
     assert(nodes.length > 0, 'attempting to merge superscript with no nodes');
 
     // Find the first superscript node that has non-empty text.
@@ -445,11 +444,11 @@ export class ReadAloudModelImpl implements ReadAloudModel {
   // Returns the list of ReadAloudNodes associated with the provided sentence.
   // Nodes before `startNodeIndex` must end before the sentence starts.
   private findNodesForSentence_(
-      sentence: Sentence, nodeOffsets: OffsetByNode[],
-      startNodeIndex: number): OffsetByNode[] {
+      sentence: Sentence, nodeOffsets: Array<OffsetByNode<ReadAloudNode>>,
+      startNodeIndex: number): Array<OffsetByNode<ReadAloudNode>> {
     const sentenceStart = sentence.index;
     const sentenceEnd = sentence.index + sentence.text.length;
-    const nodes: OffsetByNode[] = [];
+    const nodes: Array<OffsetByNode<ReadAloudNode>> = [];
     for (let i = startNodeIndex; i < nodeOffsets.length; i++) {
       const offsetByNode = nodeOffsets[i]!;
       const nodeLength = offsetByNode.node.getText().length;
@@ -472,7 +471,8 @@ export class ReadAloudModelImpl implements ReadAloudModel {
 
   // Helper method to handle superscript merging
   private maybeMergeSuperscripts_(
-      currentSentence: Sentence, nodeOffsets: OffsetByNode[], fullText: string,
+      currentSentence: Sentence,
+      nodeOffsets: Array<OffsetByNode<ReadAloudNode>>, fullText: string,
       previousSentence: Sentence, startNodeIndex: number): Sentence|null {
     let finalSentence: Sentence|null = currentSentence;
 
@@ -505,7 +505,7 @@ export class ReadAloudModelImpl implements ReadAloudModel {
   // Creates a list of segments for a given sentence.
   private createSegmentsForSentence_(
       sentence: Sentence,
-      nodeOffsets: OffsetByNode[],
+      nodeOffsets: Array<OffsetByNode<ReadAloudNode>>,
       startNodeIndex: number,
       ): {segments: Segment[], nextNodeIndex: number} {
     const sentenceStart = sentence.index;

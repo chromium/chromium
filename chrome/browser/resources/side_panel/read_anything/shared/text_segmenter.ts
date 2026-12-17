@@ -11,6 +11,21 @@ export interface Sentence {
   index: number;
 }
 
+// When the text of several nodes is combined into one string to find
+// sentences, startOffset is where this node's text begins in that string. For
+// example, combining "Hello " and "world." gives the second node a startOffset
+// of 6.
+export interface OffsetByNode<T> {
+  node: T;
+  startOffset: number;
+}
+
+// Text combined from several nodes, and where each node's text starts in it.
+export interface JoinedText<T> {
+  text: string;
+  nodeOffsets: Array<OffsetByNode<T>>;
+}
+
 // Opening punctuation that a sentence shouldn't end on if there's a sentence
 // after it, so sentence breaks don't split between it and the text it opens.
 const OPENING_PUNCTUATION_CHARACTERS_REGEX: RegExp = /[({<[]+$/;

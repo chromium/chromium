@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 import {NodeStore} from '../content/node_store.js';
+import {isSuperscript} from '../shared/dom_queries.js';
 import type {Sentence} from '../shared/text_segmenter.js';
 
 import {ReadAloudNodeStore} from './read_aloud_node_store.js';
@@ -89,12 +90,7 @@ export class ReadAloudNode {
       return this.isSuperscript_;
     }
 
-    const domNode = this.node_;
-    const element = domNode.nodeType === Node.ELEMENT_NODE ?
-        domNode as Element :
-        domNode.parentElement;
-
-    this.isSuperscript_ = !!element?.closest('sup');
+    this.isSuperscript_ = isSuperscript(this.node_);
     return this.isSuperscript_;
   }
 
@@ -151,13 +147,6 @@ export interface SegmentedSentence {
   // the phrase boundaries haven't been requested yet, and empty if they've
   // been requested but aren't available.
   phraseBoundaries?: number[];
-}
-
-// A representation of a node linked with its starting offset within a broader
-// block of text
-export interface OffsetByNode {
-  node: ReadAloudNode;
-  startOffset: number;
 }
 
 // For reading aloud the DOM is adjusted to highlight along with speech. When
