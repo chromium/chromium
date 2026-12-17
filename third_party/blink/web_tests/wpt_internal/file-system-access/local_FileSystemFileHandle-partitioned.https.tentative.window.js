@@ -55,9 +55,8 @@ framed_test(async (t, sendTo) => {
 }, 'File handles can be removed from other same-site contexts.');
 
 framed_test(async (t, sendTo) => {
-  // Both cross-site iframes and same-site credentialless iframes (whose
-  // nonce-based StorageKey is third-party) reject upfront with SecurityError.
-  await sendTo(
-      [...crossSiteContexts, FRAME_CONTEXT.anonymousFrameSameSite],
-      assertNoAccess('SecurityError'));
-}, 'Cross-site and credentialless sub-frames cannot access getFileHandle.');
+  // Cross-site iframes, cross-site-ancestor (A->B->A) iframes, and
+  // credentialless iframes all have third-party StorageKeys and reject upfront
+  // with SecurityError.
+  await sendTo(thirdPartyStorageKeyContexts, assertNoAccess('SecurityError'));
+}, 'Third-party sub-frames cannot access getFileHandle.');

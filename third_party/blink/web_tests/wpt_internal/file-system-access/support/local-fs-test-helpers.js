@@ -95,22 +95,31 @@ directory_test(async (t, dir) => {
 const FRAME_CONTEXT = {
   firstParty: 'firstParty',
   thirdPartySameSite: 'thirdPartySameSite',
+  thirdPartySameSite_AncestorBit: 'thirdPartySameSite_AncestorBit',
   thirdPartyCrossSite: 'thirdPartyCrossSite',
   anonymousFrameSameSite: 'anonymousFrameSameSite',
+  anonymousFrameSameSite_AncestorBit: 'anonymousFrameSameSite_AncestorBit',
   anonymousFrameCrossSite: 'anonymousFrameCrossSite',
 };
 
-// Credentialless iframes (`anonymousFrameSameSite`) have a nonce-based
-// StorageKey (`IsThirdPartyContext() == true`) and are therefore denied local
-// File System Access grants.
 const sameSiteContexts = [
   FRAME_CONTEXT.firstParty,
   FRAME_CONTEXT.thirdPartySameSite,
 ];
 
-const crossSiteContexts = [
+// TODO(crbug.com/597320602): Move these upfront third-party SecurityError
+// tests (which do not depend on wpt_internal's mock file dialog) to
+// external/wpt/file-system-access/ alongside the broader local FS WPT export.
+// Cross-site iframes, credentialless iframes (nonce-based StorageKey), and
+// ancestor-bit iframes (`*_AncestorBit`, i.e. A->B->A with a cross-site
+// ancestor chain) all have `IsThirdPartyContext() == true` and are denied
+// local File System Access grants.
+const thirdPartyStorageKeyContexts = [
   FRAME_CONTEXT.thirdPartyCrossSite,
   FRAME_CONTEXT.anonymousFrameCrossSite,
+  FRAME_CONTEXT.thirdPartySameSite_AncestorBit,
+  FRAME_CONTEXT.anonymousFrameSameSite_AncestorBit,
+  FRAME_CONTEXT.anonymousFrameSameSite,
 ];
 
 const assertNumEntries = (numFiles) => `
@@ -119,8 +128,6 @@ const assertNumEntries = (numFiles) => `
 `;
 
 const assertNoAccess = (expectedError) => `
-  assert_true(navigator.userActivation.isActive,
-      'Expected transient user activation before showDirectoryPicker');
   let error = null;
   try {
     await self.showDirectoryPicker();
@@ -141,9 +148,34 @@ function framed_test(func, description) {
   const cross_site_origin = get_host_info().HTTPS_NOTSAMESITE_ORIGIN;
 
   directory_test(async (t) => {
+    const runScript =
+        async (context, id, js, {requireActivation = false} = {}) => {
+      const queue = token();
+      const body = `try {\n${js}\nawait send("${queue}", "done");\n} ` +
+          `catch (e) { await send("${queue}", "ERROR: " + e); }`;
+      const js_string = requireActivation ?
+          `if (!navigator.userActivation.isActive) {\n` +
+              `  await send("${queue}", "inactive");\n` +
+              `} else {\n${body}\n}` :
+          body;
+      send(id, js_string);
+      const res = await receive(queue);
+      if (res === 'done') {
+        return true;
+      }
+      if (requireActivation && res === 'inactive') {
+        return false;
+      }
+      throw new Error(`Script failed in frame ${context}: ${res}`);
+    };
+
     const createExecutorIframe = (origin, credentialless) => {
       const id = token();
       const iframe = document.createElement('iframe');
+      // Give the iframe an explicit hit-testable size so `test_driver.click()`
+      // can target it to grant transient user activation.
+      iframe.width = '100';
+      iframe.height = '100';
       iframe.src = origin + executor_path + `&uuid=${id}`;
       iframe.credentialless = credentialless;
       document.body.appendChild(iframe);
@@ -151,48 +183,121 @@ function framed_test(func, description) {
       return {id, iframe};
     };
 
-    const childFrames = new Map([
-      [FRAME_CONTEXT.thirdPartySameSite,
-       createExecutorIframe(same_site_origin, /*credentialless=*/ false)],
-      [FRAME_CONTEXT.thirdPartyCrossSite,
-       createExecutorIframe(cross_site_origin, /*credentialless=*/ false)],
-      [FRAME_CONTEXT.anonymousFrameSameSite,
-       createExecutorIframe(same_site_origin, /*credentialless=*/ true)],
-      [FRAME_CONTEXT.anonymousFrameCrossSite,
-       createExecutorIframe(cross_site_origin, /*credentialless=*/ true)],
+    const createNestedExecutorIframe =
+        async (context, outerOrigin, innerOrigin, credentialless) => {
+      const outer = createExecutorIframe(outerOrigin, credentialless);
+      const innerId = token();
+      const innerUrl = innerOrigin + executor_path + `&uuid=${innerId}`;
+      // Stretch the inner iframe to completely cover its cross-site parent so
+      // `runScriptWithActivation()`'s `test_driver.click(outer.iframe)` lands
+      // inside and grants transient user activation to the inner frame.
+      await runScript(`${context} (outer)`, outer.id, `
+        const iframe = document.createElement('iframe');
+        iframe.src = "${innerUrl}";
+        iframe.credentialless = ${credentialless};
+        iframe.style.cssText =
+            'position:fixed;inset:0;width:100%;height:100%;border:0;';
+        await new Promise((resolve) => {
+          iframe.onload = resolve;
+          document.body.appendChild(iframe);
+        });
+      `);
+      return {id: innerId, iframe: outer.iframe};
+    };
+
+    const frameSpecs = new Map([
+      [
+        FRAME_CONTEXT.thirdPartySameSite,
+        {origin: same_site_origin, credentialless: false, nested: false},
+      ],
+      [
+        FRAME_CONTEXT.thirdPartySameSite_AncestorBit,
+        {origin: same_site_origin, credentialless: false, nested: true},
+      ],
+      [
+        FRAME_CONTEXT.thirdPartyCrossSite,
+        {origin: cross_site_origin, credentialless: false, nested: false},
+      ],
+      [
+        FRAME_CONTEXT.anonymousFrameSameSite,
+        {origin: same_site_origin, credentialless: true, nested: false},
+      ],
+      [
+        FRAME_CONTEXT.anonymousFrameSameSite_AncestorBit,
+        {origin: same_site_origin, credentialless: true, nested: true},
+      ],
+      [
+        FRAME_CONTEXT.anonymousFrameCrossSite,
+        {origin: cross_site_origin, credentialless: true, nested: false},
+      ],
     ]);
+
+    // Lazily create and initialize each subframe on first use so same-site
+    // tests do not spawn unused cross-site or nested iframes.
+    const childFrames = new Map();
+    const getOrCreateChildFrame = async (context) => {
+      if (childFrames.has(context)) {
+        return childFrames.get(context);
+      }
+      const spec = frameSpecs.get(context);
+      if (!spec) {
+        throw new Error(`Cannot execute in context: ${context}`);
+      }
+      const frame = spec.nested ?
+          await createNestedExecutorIframe(context, cross_site_origin,
+                                           spec.origin, spec.credentialless) :
+          createExecutorIframe(spec.origin, spec.credentialless);
+      const expectedAncestors = spec.nested ?
+          [cross_site_origin, same_site_origin] :
+          [same_site_origin];
+      await runScript(context, frame.id, `
+        const importScript = ${importScript};
+        await importScript("/resources/testharness.js");
+        await importScript("/file-system-access/resources/test-helpers.js");
+        assert_equals(location.origin, "${spec.origin}",
+            'Expected subframe origin to match');
+        assert_equals(window.credentialless, ${spec.credentialless},
+            'Expected subframe credentialless state to match');
+        assert_array_equals(Array.from(location.ancestorOrigins),
+            ${JSON.stringify(expectedAncestors)},
+            'Expected subframe ancestor origins to match');
+      `);
+      childFrames.set(context, frame);
+      return frame;
+    };
+
+    const runScriptWithActivation = async (context, id, iframe, js) => {
+      // Retry until a synthetic click reaches the target frame and grants
+      // transient user activation (handles both top-level A->B and nested
+      // B->A cross-process hit-testing readiness). Check activation and run
+      // `js` in the same dispatcher round-trip so transient activation cannot
+      // expire between a separate check and script execution.
+      for (let attempt = 0; attempt < 10; attempt++) {
+        await window.test_driver.click(iframe);
+        if (await runScript(context, id, js, {requireActivation: true})) {
+          return;
+        }
+        await new Promise((resolve) => requestAnimationFrame(
+                              () => requestAnimationFrame(resolve)));
+      }
+      assert_unreached(`Failed to activate subframe ${context}`);
+    };
 
     const sendTo = async (contexts, js) => {
       // Run sequentially so user activation clicks in different frames do
       // not race with each other.
       for (const context of contexts) {
-        const queue = token();
-        const js_string = `try {\n${js}\nawait send("${queue}", "done");\n} ` +
-            `catch (e) { await send("${queue}", "ERROR: " + e); }`;
         if (context === FRAME_CONTEXT.firstParty) {
           await window.test_driver.bless('activate first-party frame');
           // Code is executed directly in this frame via eval() rather
           // than in a new context to avoid differences in API access.
-          eval(`(async () => {${js_string}})()`);
-        } else if (childFrames.has(context)) {
-          const {id, iframe} = childFrames.get(context);
-          await window.test_driver.click(iframe);
-          send(id, js_string);
+          await eval(`(async () => {\n${js}\n})()`);
         } else {
-          throw new Error(`Cannot execute in context: ${context}`);
-        }
-        const res = await receive(queue);
-        if (res !== 'done') {
-          throw new Error(`Script failed in frame ${context}: ${res}`);
+          const {id, iframe} = await getOrCreateChildFrame(context);
+          await runScriptWithActivation(context, id, iframe, js);
         }
       }
     };
-
-    await sendTo([...childFrames.keys()], `
-      const importScript = ${importScript};
-      await importScript("/resources/testharness.js");
-      await importScript("/file-system-access/resources/test-helpers.js");
-    `);
 
     await func(t, sendTo);
   }, description);
