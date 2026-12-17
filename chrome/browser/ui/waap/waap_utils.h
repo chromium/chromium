@@ -15,7 +15,6 @@
 class Profile;
 
 namespace content {
-class BrowserContext;
 class WebContents;
 }  // namespace content
 
@@ -114,13 +113,6 @@ enum class InitialWebUISurfaceSyncResult {
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/ui/enums.xml:InitialWebUISurfaceSyncResult)
 
-// Returns true if the given URL is for an enabled initial WebUI under
-// `browser_context` (see `content::WebUIConfig::IsInitialWebUI()`). This only
-// checks the URL; callers that already have a `content::WebContents` should
-// use `WebContents::IsForInitialWebUI()` instead.
-bool IsForInitialWebUI(content::BrowserContext* browser_context,
-                       const GURL& url);
-
 class PrewarmHelper {
  public:
   // Configures the WebContents used for a non-tab WebUI (e.g. page type, page
@@ -134,8 +126,9 @@ class PrewarmHelper {
 
   // Creates the WebContents of the Top Chrome WebUI at `url` in
   // `contents_profile`, without configuring or navigating it. If `url` is for
-  // an initial WebUI (see `IsForInitialWebUI()`), the WebContents is created
-  // for an initial WebUI (see
+  // an enabled initial WebUI (see
+  // `content::WebUIConfigMap::GetInitialWebUIConfig()`), the WebContents is
+  // created for an initial WebUI (see
   // `content::WebContents::CreateParams::is_for_initial_webui`), so only a
   // WebContents created here commits `url` as an initial WebUI navigation.
   // When `initially_hidden` is true, the WebContents starts hidden so

@@ -110,12 +110,6 @@ void NavigateWebUiContents(content::WebContents& web_contents,
 
 namespace waap {
 
-bool IsForInitialWebUI(content::BrowserContext* browser_context,
-                       const GURL& url) {
-  return content::WebUIConfigMap::GetInstance().GetInitialWebUIConfig(
-             browser_context, url) != nullptr;
-}
-
 void PrewarmHelper::ConfigureWebUIContents(content::WebContents* web_contents,
                                            Profile* profile,
                                            int task_manager_string_id) {
@@ -188,7 +182,9 @@ std::unique_ptr<content::WebContents> PrewarmHelper::CreateWebUIContents(
   content::WebContents::CreateParams params(
       &contents_profile,
       content::SiteInstance::CreateForURL(&contents_profile, url));
-  params.is_for_initial_webui = IsForInitialWebUI(&contents_profile, url);
+  params.is_for_initial_webui =
+      content::WebUIConfigMap::GetInstance().GetInitialWebUIConfig(
+          &contents_profile, url) != nullptr;
   params.initially_hidden = initially_hidden;
   return content::WebContents::Create(params);
 }

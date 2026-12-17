@@ -93,6 +93,7 @@
 #include "content/public/browser/site_instance_process_assignment.h"
 #include "content/public/browser/spare_render_process_host_manager.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/webui_config_map.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/common/result_codes.h"
@@ -285,7 +286,8 @@ class InitialWebUIBrowserTestBase : public InProcessBrowserTest {
         browser_context,
         content::SiteInstance::CreateForURL(browser_context, url));
     new_contents_params.is_for_initial_webui =
-        waap::IsForInitialWebUI(browser_context, url);
+        content::WebUIConfigMap::GetInstance().GetInitialWebUIConfig(
+            browser_context, url) != nullptr;
     std::unique_ptr<content::WebContents> new_web_contents(
         content::WebContents::Create(new_contents_params));
     if (initializer) {
@@ -329,7 +331,9 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
   // 1) Navigate to non-TopChrome WebUI in a new WebContents.
   GURL url(chrome::kChromeUIVersionURL);
   EXPECT_FALSE(UsesTopChromeWebUIProcess(url));
-  EXPECT_FALSE(IsForInitialWebUI(browser()->GetProfile(), url));
+  EXPECT_EQ(nullptr,
+            content::WebUIConfigMap::GetInstance().GetInitialWebUIConfig(
+                browser()->GetProfile(), url));
   std::unique_ptr<content::WebContents> non_initial_webui_web_contents =
       CreateAndNavigateWebContents(url, nullptr);
   // Ensure that the process doesn't have the TopChrome WebUI flag set.
@@ -340,7 +344,9 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
   // 2) Navigate to initial WebUI in a new WebContents.
   GURL url2(chrome::kChromeUIWebUIToolbarURL);
   EXPECT_TRUE(UsesTopChromeWebUIProcess(url2));
-  EXPECT_TRUE(IsForInitialWebUI(browser()->GetProfile(), url2));
+  EXPECT_NE(nullptr,
+            content::WebUIConfigMap::GetInstance().GetInitialWebUIConfig(
+                browser()->GetProfile(), url2));
   WebUIToolbarInitializer initializer(browser());
 
   std::unique_ptr<content::WebContents> initial_webui_web_contents =
@@ -500,7 +506,8 @@ class InitialWebUINavigationTimelineBrowserTest : public InProcessBrowserTest {
     new_contents_params.desired_renderer_state =
         content::WebContents::CreateParams::kNoRendererProcess;
     new_contents_params.is_for_initial_webui =
-        waap::IsForInitialWebUI(browser_context, url);
+        content::WebUIConfigMap::GetInstance().GetInitialWebUIConfig(
+            browser_context, url) != nullptr;
     std::unique_ptr<content::WebContents> new_web_contents(
         content::WebContents::Create(new_contents_params));
     if (initializer) {

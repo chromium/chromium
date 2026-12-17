@@ -51,6 +51,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_ui_controller.h"
+#include "content/public/browser/webui_config_map.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -228,7 +229,8 @@ class InitialWebUIPageLoadMetricsObserverBrowserTest
         content::SiteInstance::CreateForURL(browser_context, url));
     new_contents_params.initially_hidden = initially_hidden;
     new_contents_params.is_for_initial_webui =
-        waap::IsForInitialWebUI(browser_context, url);
+        content::WebUIConfigMap::GetInstance().GetInitialWebUIConfig(
+            browser_context, url) != nullptr;
     std::unique_ptr<content::WebContents> new_web_contents(
         content::WebContents::Create(new_contents_params));
 
@@ -252,7 +254,8 @@ class InitialWebUIPageLoadMetricsObserverBrowserTest
         browser_context,
         content::SiteInstance::CreateForURL(browser_context, url));
     new_contents_params.is_for_initial_webui =
-        waap::IsForInitialWebUI(browser_context, url);
+        content::WebUIConfigMap::GetInstance().GetInitialWebUIConfig(
+            browser_context, url) != nullptr;
     std::unique_ptr<content::WebContents> new_web_contents(
         content::WebContents::Create(new_contents_params));
 

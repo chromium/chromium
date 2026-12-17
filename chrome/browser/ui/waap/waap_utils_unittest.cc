@@ -7,7 +7,9 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
+#include "base/feature.h"
 #include "base/strings/strcat.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
@@ -25,12 +27,9 @@
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
-#include "content/public/browser/web_ui_controller.h"
-#include "content/public/browser/webui_config.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/url_constants.h"
 #include "content/public/test/navigation_simulator.h"
-#include "content/public/test/scoped_web_ui_controller_factory_registration.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
@@ -68,166 +67,6 @@ const base::Feature& GetInitialWebUIPlatformFeature() {
 #endif
 }
 
-void InitInitialWebUIFeatures(base::test::ScopedFeatureList& feature_list,
-                              bool enabled) {
-  const base::Feature& platform_feature = GetInitialWebUIPlatformFeature();
-  if (enabled) {
-    feature_list.InitWithFeatures({features::kInitialWebUI, platform_feature},
-                                  {});
-  } else {
-    feature_list.InitWithFeatures({},
-                                  {features::kInitialWebUI, platform_feature});
-  }
-}
-
-using IsForInitialWebUITest = ChromeRenderViewHostTestHarness;
-
-TEST_F(IsForInitialWebUITest, FeaturesDisabled) {
-  base::test::ScopedFeatureList feature_list;
-  InitInitialWebUIFeatures(feature_list, /*enabled=*/false);
-
-  const GURL url(std::string(content::kChromeUIScheme) + "://" +
-                 kInitialWebUIHost);
-  EXPECT_FALSE(IsForInitialWebUI(profile(), url));
-}
-
-TEST_F(IsForInitialWebUITest, FeaturesEnabled) {
-  base::test::ScopedFeatureList feature_list;
-  InitInitialWebUIFeatures(feature_list, /*enabled=*/true);
-
-  const GURL url(std::string(content::kChromeUIScheme) + "://" +
-                 kInitialWebUIHost);
-  EXPECT_TRUE(IsForInitialWebUI(profile(), url));
-}
-
-TEST_F(IsForInitialWebUITest, OnlyInitialWebUIEnabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures({features::kInitialWebUI},
-                                {GetInitialWebUIPlatformFeature()});
-
-  const GURL url(std::string(content::kChromeUIScheme) + "://" +
-                 kInitialWebUIHost);
-  EXPECT_FALSE(IsForInitialWebUI(profile(), url));
-}
-
-TEST_F(IsForInitialWebUITest, OnlyPlatformFeatureEnabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures({GetInitialWebUIPlatformFeature()},
-                                {features::kInitialWebUI});
-
-  const GURL url(std::string(content::kChromeUIScheme) + "://" +
-                 kInitialWebUIHost);
-  EXPECT_FALSE(IsForInitialWebUI(profile(), url));
-}
-
-#if !BUILDFLAG(IS_ANDROID)
-TEST_F(IsForInitialWebUITest, AlignsWithIsWebUIToolbarEnabled) {
-  const GURL url(std::string(content::kChromeUIScheme) + "://" +
-                 kInitialWebUIHost);
-
-  {
-    base::test::ScopedFeatureList feature_list;
-    feature_list.InitWithFeatures(
-        {features::kInitialWebUI, features::kWebUIToolbar},
-        {features::kWebUIReloadButton});
-    EXPECT_TRUE(IsForInitialWebUI(profile(), url));
-  }
-  {
-    base::test::ScopedFeatureList feature_list;
-    feature_list.InitWithFeatures(
-        {features::kInitialWebUI, features::kWebUIHomeButton},
-        {features::kWebUIToolbar, features::kWebUIReloadButton});
-    EXPECT_TRUE(IsForInitialWebUI(profile(), url));
-  }
-  {
-    base::test::ScopedFeatureList feature_list;
-    feature_list.InitWithFeatures(
-        {features::kWebUIToolbar},
-        {features::kInitialWebUI, features::kWebUIReloadButton});
-    EXPECT_FALSE(IsForInitialWebUI(profile(), url));
-  }
-}
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-TEST_F(IsForInitialWebUITest, NonChromeScheme) {
-  base::test::ScopedFeatureList feature_list;
-  InitInitialWebUIFeatures(feature_list, /*enabled=*/true);
-
-  const GURL url(std::string("https") + "://" + kInitialWebUIHost);
-  EXPECT_FALSE(IsForInitialWebUI(profile(), url));
-}
-
-TEST_F(IsForInitialWebUITest, NonInitialWebUIHost) {
-  base::test::ScopedFeatureList feature_list;
-  InitInitialWebUIFeatures(feature_list, /*enabled=*/true);
-
-  const GURL url(std::string(content::kChromeUIScheme) + "://" + "wrong-host");
-  EXPECT_FALSE(IsForInitialWebUI(profile(), url));
-}
-
-TEST_F(IsForInitialWebUITest, QueriesRegisteredWebUIConfig) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(features::kInitialWebUI);
-
-  class TestWebUIConfig
-      : public content::DefaultWebUIConfig<content::WebUIController> {
-   public:
-    TestWebUIConfig(std::string_view scheme,
-                    std::string_view host,
-                    bool enabled = true)
-        : DefaultWebUIConfig(scheme, host), enabled_(enabled) {}
-
-    bool IsWebUIEnabled(content::BrowserContext* browser_context) override {
-      return enabled_;
-    }
-
-   private:
-    const bool enabled_;
-  };
-
-  class TestInitialWebUIConfig : public TestWebUIConfig {
-   public:
-    using TestWebUIConfig::TestWebUIConfig;
-
-    bool SupportsInProcessResourceLoadingV2() const override { return true; }
-    bool IsInitialWebUI() const override { return true; }
-  };
-
-  content::ScopedWebUIConfigRegistration chrome_registration(
-      std::make_unique<TestInitialWebUIConfig>(content::kChromeUIScheme,
-                                               "foo"));
-  content::ScopedWebUIConfigRegistration default_registration(
-      std::make_unique<TestWebUIConfig>(content::kChromeUIScheme,
-                                        "default-webui"));
-  content::ScopedWebUIConfigRegistration disabled_registration(
-      std::make_unique<TestInitialWebUIConfig>(content::kChromeUIScheme,
-                                               "disabled-initial",
-                                               /*enabled=*/false));
-  content::ScopedWebUIConfigRegistration untrusted_registration(
-      std::make_unique<TestInitialWebUIConfig>(
-          content::kChromeUIUntrustedScheme, "bar"));
-
-  EXPECT_TRUE(IsForInitialWebUI(profile(), GURL("chrome://foo/")));
-  EXPECT_TRUE(
-      IsForInitialWebUI(profile(), GURL("chrome://foo/path.html?query")));
-
-  // WebUIConfig is not an initial WebUI by default.
-  EXPECT_FALSE(IsForInitialWebUI(profile(), GURL("chrome://default-webui/")));
-
-  // Disabled configs return false even if `IsInitialWebUI()` returns true.
-  EXPECT_FALSE(
-      IsForInitialWebUI(profile(), GURL("chrome://disabled-initial/")));
-
-  // Only trusted `chrome://` WebUIs can be initial WebUIs.
-  EXPECT_FALSE(IsForInitialWebUI(profile(), GURL("chrome-untrusted://bar/")));
-
-  // Disabling `kInitialWebUI` acts as a kill switch even when a config's
-  // `IsInitialWebUI()` returns true.
-  base::test::ScopedFeatureList disabled_feature_list;
-  disabled_feature_list.InitAndDisableFeature(features::kInitialWebUI);
-  EXPECT_FALSE(IsForInitialWebUI(profile(), GURL("chrome://foo/")));
-}
-
 class PrewarmHelperTest : public ChromeRenderViewHostTestHarness {
  public:
   void SetUp() override {
@@ -244,6 +83,81 @@ class PrewarmHelperTest : public ChromeRenderViewHostTestHarness {
  private:
   performance_manager::PerformanceManagerTestHarnessHelper pm_harness_;
 };
+
+struct InitialWebUIFeatureCase {
+  std::string_view name;
+  std::vector<base::test::FeatureRef> enabled_features;
+  std::vector<base::test::FeatureRef> disabled_features;
+  bool expected_is_initial_webui;
+};
+
+class PrewarmHelperInitialWebUIFeatureTest
+    : public PrewarmHelperTest,
+      public testing::WithParamInterface<InitialWebUIFeatureCase> {
+ public:
+  PrewarmHelperInitialWebUIFeatureTest() {
+    feature_list_.InitWithFeatures(GetParam().enabled_features,
+                                   GetParam().disabled_features);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+TEST_P(PrewarmHelperInitialWebUIFeatureTest,
+       CreateWebUIContentsIsForInitialWebUI) {
+  const GURL url(
+      base::StrCat({content::kChromeUIScheme, url::kStandardSchemeSeparator,
+                    kInitialWebUIHost}));
+  EXPECT_EQ(
+      GetParam().expected_is_initial_webui,
+      PrewarmHelper::CreateWebUIContents(*profile(), url)->IsForInitialWebUI());
+}
+
+std::vector<InitialWebUIFeatureCase> GetInitialWebUIFeatureCases() {
+  const base::Feature& platform_feature = GetInitialWebUIPlatformFeature();
+  std::vector<InitialWebUIFeatureCase> cases = {
+      {"FeaturesDisabled",
+       {},
+       {features::kInitialWebUI, platform_feature},
+       false},
+      {"FeaturesEnabled",
+       {features::kInitialWebUI, platform_feature},
+       {},
+       true},
+      {"OnlyInitialWebUIEnabled",
+       {features::kInitialWebUI},
+       {platform_feature},
+       false},
+      {"OnlyPlatformFeatureEnabled",
+       {platform_feature},
+       {features::kInitialWebUI},
+       false},
+  };
+#if !BUILDFLAG(IS_ANDROID)
+  cases.push_back({"WebUIToolbarEnabled",
+                   {features::kInitialWebUI, features::kWebUIToolbar},
+                   {features::kWebUIReloadButton},
+                   true});
+  cases.push_back({"WebUIHomeButtonEnabled",
+                   {features::kInitialWebUI, features::kWebUIHomeButton},
+                   {features::kWebUIToolbar, features::kWebUIReloadButton},
+                   true});
+  cases.push_back({"WebUIToolbarWithoutInitialWebUI",
+                   {features::kWebUIToolbar},
+                   {features::kInitialWebUI, features::kWebUIReloadButton},
+                   false});
+#endif  // !BUILDFLAG(IS_ANDROID)
+  return cases;
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    ,
+    PrewarmHelperInitialWebUIFeatureTest,
+    testing::ValuesIn(GetInitialWebUIFeatureCases()),
+    [](const testing::TestParamInfo<InitialWebUIFeatureCase>& info) {
+      return std::string(info.param.name);
+    });
 
 TEST_F(PrewarmHelperTest, ConfigureWebUIContents) {
   PrewarmHelper::ConfigureWebUIContents(web_contents(), profile(),
@@ -294,7 +208,8 @@ TEST_F(PrewarmHelperTest, CreateWebUIContentsForInitialWebUI) {
   views::test::TestLayoutProvider layout_provider;
 #endif  // !BUILDFLAG(IS_ANDROID)
   base::test::ScopedFeatureList feature_list;
-  InitInitialWebUIFeatures(feature_list, /*enabled=*/true);
+  feature_list.InitWithFeatures(
+      {features::kInitialWebUI, GetInitialWebUIPlatformFeature()}, {});
   const GURL initial_webui_url(std::string(content::kChromeUIScheme) + "://" +
                                kInitialWebUIHost);
   {
