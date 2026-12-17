@@ -18,7 +18,6 @@ import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.graphics.drawable.RoundedBitmapDrawable;
 
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.build.annotations.NullUnmarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.components.browser_ui.widget.RoundedIconGenerator;
 import org.chromium.ui.base.ViewUtils;
@@ -164,17 +163,17 @@ public class FaviconUtils {
      * Creates a {@link Drawable} with the provided icon, or a fallback monogram, with bilinear
      * scaling through {@link Bitmap#createScaledBitmap(Bitmap, int, int, boolean)}, or a fallback
      * default favicon.
+     *
      * @param icon {@link Bitmap} with the icon to display. If null, a fallback monogram will be
-     *         generated.
+     *     generated.
      * @param url Url to generate a monogram. Used only if {@code icon} is null.
-     * @param iconGenerator RoundedIconGenerator to generate a monogram. Used only if {@code
-     *         icon} is null.
+     * @param iconGenerator RoundedIconGenerator to generate a monogram. Used only if {@code icon}
+     *     is null.
      * @param defaultFaviconHelper Helper to generate default favicons.
      * @param context {@link Context} to create a {@link BitmapDrawable} and resolve resources.
      * @param iconSize Width and height of the returned icon.
      * @return A {@link Drawable} to be displayed as the favicon.
      */
-    @NullUnmarked
     public static Drawable getIconDrawableWithFilter(
             @Nullable Bitmap icon,
             @Nullable GURL url,
@@ -182,17 +181,23 @@ public class FaviconUtils {
             FaviconHelper.DefaultFaviconHelper defaultFaviconHelper,
             Context context,
             int iconSize) {
-        if (url == null) {
-            return defaultFaviconHelper.getDefaultFaviconDrawable(context, url, true);
-        }
         Resources resources = context.getResources();
-        if (icon == null) {
-            icon = iconGenerator.generateIconForUrl(url);
-            return new BitmapDrawable(
-                    resources, Bitmap.createScaledBitmap(icon, iconSize, iconSize, true));
+        if (icon != null) {
+            return createRoundedBitmapDrawable(
+                    resources,
+                    Bitmap.createScaledBitmap(icon, iconSize, iconSize, /* filter= */ true));
         }
-        return createRoundedBitmapDrawable(
-                resources, Bitmap.createScaledBitmap(icon, iconSize, iconSize, true));
+        if (GURL.isEmptyOrInvalid(url)) {
+            return defaultFaviconHelper.getDefaultFaviconDrawable(
+                    context, GURL.emptyGURL(), /* useDarkIcon= */ true);
+        }
+        icon = iconGenerator.generateIconForUrl(url);
+        if (icon == null) {
+            return defaultFaviconHelper.getDefaultFaviconDrawable(
+                    context, url, /* useDarkIcon= */ true);
+        }
+        return new BitmapDrawable(
+                resources, Bitmap.createScaledBitmap(icon, iconSize, iconSize, /* filter= */ true));
     }
 
     private static int getIconColor(Context context) {

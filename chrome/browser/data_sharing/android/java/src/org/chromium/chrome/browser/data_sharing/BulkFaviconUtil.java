@@ -114,6 +114,7 @@ class BulkFaviconUtil {
         if (mRoundedIconGenerator == null) {
             mRoundedIconGenerator = FaviconUtils.createCircularIconGenerator(context);
         }
+        RoundedIconGenerator roundedIconGenerator = mRoundedIconGenerator;
         Callback<Map<Integer, Bitmap>> addFallback =
                 (faviconMap) -> {
                     List<Drawable> results = new ArrayList<>();
@@ -122,7 +123,7 @@ class BulkFaviconUtil {
                                 FaviconUtils.getIconDrawableWithFilter(
                                         faviconMap.get(i),
                                         webPageUrlList.get(i),
-                                        mRoundedIconGenerator,
+                                        roundedIconGenerator,
                                         getDefaultFaviconHelper(),
                                         context,
                                         size);

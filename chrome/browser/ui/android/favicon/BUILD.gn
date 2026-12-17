@@ -60,3 +60,20 @@ android_resources("java_resources") {
     "//ui/android:ui_java_resources",
   ]
 }
+
+robolectric_library("junit") {
+  sources = [
+    "junit/src/org/chromium/chrome/browser/ui/favicon/FaviconUtilsTest.java",
+  ]
+
+  deps = [
+    ":java",
+    "//base:base_junit_test_support",
+    "//components/browser_ui/widget/android:java",
+    "//third_party/androidx:androidx_core_core_java",
+    "//third_party/junit",
+    "//third_party/mockito:mockito_java",
+    "//url:gurl_java",
+    "//url:gurl_junit_test_support",
+  ]
+}

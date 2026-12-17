@@ -1277,6 +1277,7 @@ if (_is_default_toolchain) {
       "//chrome/browser/ui/android/dragdrop:junit",
       "//chrome/browser/ui/android/edge_to_edge/internal:junit",
       "//chrome/browser/ui/android/enterprise_signals_disclaimer:junit",
+      "//chrome/browser/ui/android/favicon:junit",
       "//chrome/browser/ui/android/floating_pill:junit",
       "//chrome/browser/ui/android/google_bottom_bar:junit",
       "//chrome/browser/ui/android/hats:junit",
