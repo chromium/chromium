@@ -23,9 +23,7 @@ InterfaceProviderSpec& InterfaceProviderSpec::operator=(
     InterfaceProviderSpec&& other) = default;
 
 bool InterfaceProviderSpec::operator==(
-    const InterfaceProviderSpec& other) const {
-  return other.provides == provides && other.needs == needs;
-}
+    const InterfaceProviderSpec& other) const = default;
 
 bool InterfaceProviderSpec::operator<(
     const InterfaceProviderSpec& other) const {

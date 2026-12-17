@@ -12,8 +12,6 @@ MediaImage::MediaImage(const MediaImage& other) = default;
 
 MediaImage::~MediaImage() = default;
 
-bool MediaImage::operator==(const MediaImage& other) const {
-  return src == other.src && type == other.type && sizes == other.sizes;
-}
+bool MediaImage::operator==(const MediaImage& other) const = default;
 
 }  // namespace media_session

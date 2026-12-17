@@ -71,7 +71,6 @@ class COMPONENT_EXPORT(NETWORK_CPP) DataBufferList {
     Iterator operator++(int);
 
     bool operator==(const Iterator& other) const;
-    bool operator!=(const Iterator& other) const;
 
     base::span<const uint8_t> operator*() const;
 

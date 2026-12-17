@@ -39,13 +39,8 @@ DataBufferList::Iterator DataBufferList::Iterator::operator++(int) {
   return temp;
 }
 
-bool DataBufferList::Iterator::operator==(const Iterator& other) const {
-  return data_buffer_list_ == other.data_buffer_list_ && index_ == other.index_;
-}
-
-bool DataBufferList::Iterator::operator!=(const Iterator& other) const {
-  return !(*this == other);
-}
+bool DataBufferList::Iterator::operator==(const Iterator& other) const =
+    default;
 
 base::span<const uint8_t> DataBufferList::Iterator::operator*() const {
   CHECK(data_buffer_list_);

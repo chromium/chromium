@@ -51,18 +51,14 @@ class SuitableTrustTokenOrigin {
   SuitableTrustTokenOrigin(base::PassKey<SuitableTrustTokenOrigin>,
                            url::Origin&& origin);
 
- private:
   friend bool operator==(const SuitableTrustTokenOrigin& lhs,
-                         const SuitableTrustTokenOrigin& rhs);
+                         const SuitableTrustTokenOrigin& rhs) = default;
+
+ private:
   friend bool operator<(const SuitableTrustTokenOrigin& lhs,
                         const SuitableTrustTokenOrigin& rhs);
   url::Origin origin_;
 };
-
-inline bool operator==(const SuitableTrustTokenOrigin& lhs,
-                       const SuitableTrustTokenOrigin& rhs) {
-  return lhs.origin_ == rhs.origin_;
-}
 
 inline bool operator<(const SuitableTrustTokenOrigin& lhs,
                       const SuitableTrustTokenOrigin& rhs) {

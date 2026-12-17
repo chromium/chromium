@@ -36,11 +36,7 @@ ServiceInstanceRegistry::RegularInstanceKey::RegularInstanceKey(
 ServiceInstanceRegistry::RegularInstanceKey::~RegularInstanceKey() = default;
 
 bool ServiceInstanceRegistry::RegularInstanceKey::operator==(
-    const RegularInstanceKey& other) const {
-  return service_name == other.service_name &&
-         instance_group == other.instance_group &&
-         instance_id == other.instance_id;
-}
+    const RegularInstanceKey& other) const = default;
 
 bool ServiceInstanceRegistry::RegularInstanceKey::operator<(
     const RegularInstanceKey& other) const {
@@ -59,9 +55,7 @@ ServiceInstanceRegistry::SharedInstanceKey::SharedInstanceKey(
 ServiceInstanceRegistry::SharedInstanceKey::~SharedInstanceKey() = default;
 
 bool ServiceInstanceRegistry::SharedInstanceKey::operator==(
-    const SharedInstanceKey& other) const {
-  return service_name == other.service_name && instance_id == other.instance_id;
-}
+    const SharedInstanceKey& other) const = default;
 
 bool ServiceInstanceRegistry::SharedInstanceKey::operator<(
     const SharedInstanceKey& other) const {

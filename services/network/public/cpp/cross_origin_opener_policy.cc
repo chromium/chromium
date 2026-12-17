@@ -19,14 +19,7 @@ CrossOriginOpenerPolicy& CrossOriginOpenerPolicy::operator=(
 CrossOriginOpenerPolicy& CrossOriginOpenerPolicy::operator=(
     CrossOriginOpenerPolicy&& src) = default;
 bool CrossOriginOpenerPolicy::operator==(
-    const CrossOriginOpenerPolicy& other) const {
-  return value == other.value &&
-         reporting_endpoint == other.reporting_endpoint &&
-         report_only_value == other.report_only_value &&
-         report_only_reporting_endpoint ==
-             other.report_only_reporting_endpoint &&
-         soap_by_default_value == other.soap_by_default_value;
-}
+    const CrossOriginOpenerPolicy& other) const = default;
 
 bool IsAccessFromCoopPage(mojom::CoopAccessReportType type) {
   switch (type) {

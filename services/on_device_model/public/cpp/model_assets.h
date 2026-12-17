@@ -118,9 +118,7 @@ struct COMPONENT_EXPORT(ON_DEVICE_MODEL_CPP) AdaptationAssetPaths {
   AdaptationAssetPaths(const AdaptationAssetPaths&);
   ~AdaptationAssetPaths();
 
-  bool operator==(const AdaptationAssetPaths& other) const {
-    return weights == other.weights;
-  }
+  bool operator==(const AdaptationAssetPaths& other) const = default;
 
   base::FilePath weights;
 };

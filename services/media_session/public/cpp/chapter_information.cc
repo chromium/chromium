@@ -19,10 +19,8 @@ ChapterInformation::ChapterInformation(const ChapterInformation& other) =
 
 ChapterInformation::~ChapterInformation() = default;
 
-bool ChapterInformation::operator==(const ChapterInformation& other) const {
-  return title_ == other.title_ && startTime_ == other.startTime_ &&
-         artwork_ == other.artwork_;
-}
+bool ChapterInformation::operator==(const ChapterInformation& other) const =
+    default;
 
 base::TimeDelta ChapterInformation::startTime() const {
   return startTime_;

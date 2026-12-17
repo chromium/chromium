@@ -1242,11 +1242,7 @@ CSPCheckResult& CSPCheckResult::operator&=(const CSPCheckResult& other) {
   return *this;
 }
 
-bool CSPCheckResult::operator==(const CSPCheckResult& other) const {
-  return allowed_ == other.allowed_ &&
-         allowed_if_wildcard_does_not_match_ws_ ==
-             other.allowed_if_wildcard_does_not_match_ws_;
-}
+bool CSPCheckResult::operator==(const CSPCheckResult& other) const = default;
 
 CSPCheckResult::operator bool() const {
   return IsAllowed();
