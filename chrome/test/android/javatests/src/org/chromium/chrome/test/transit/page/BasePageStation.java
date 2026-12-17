@@ -300,7 +300,7 @@ public class BasePageStation<HostActivity extends ChromeActivity>
         /**
          * @deprecated Use a terminal Outcome method such as {@link #inSameTab}, {@link #inNewTab},
          *     {@link #inSelectedTab}, {@link #inTab}, {@link #asEntryPoint}, {@link #inNewWindow},
-         *     {@link #shownIn} or {@link #loadedIn}.
+         *     {@link #inRecreatedActivity}, {@link #shownIn} or {@link #loadedIn}.
          */
         @Deprecated
         public PageT build() {
@@ -428,6 +428,19 @@ public class BasePageStation<HostActivity extends ChromeActivity>
                                                         expected.getBaseName(),
                                                         actual.getBaseName());
                                     }));
+        }
+
+        /**
+         * Outcome: the page shows in a recreated Activity in the same task (e.g. after {@link
+         * Activity#recreate()}, a theme change, or moving to a display of different density).
+         *
+         * <p>Treated as an entry point so it waits for {@link TabStateInitializedCondition} and
+         * accepts either a restored or reparented tab. Other windows' Stations stay active. If the
+         * selected tab is incognito (in an incognito window, or in a regular window with an
+         * incognito tab selected), call {@link #withIncognito(boolean)} with true first.
+         */
+        public Outcome<PageT> inRecreatedActivity() {
+            return asEntryPoint().inRecreatedActivity();
         }
     }
 

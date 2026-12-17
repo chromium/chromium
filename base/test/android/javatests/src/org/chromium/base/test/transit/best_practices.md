@@ -187,7 +187,8 @@ Use `inNewTask().arriveAt(...)` instead of polling
   sets `activityElement.expectActivityDestroyed()`.
 * **Orientation changes**: use `station.rotateTo(Configuration.ORIENTATION_...)`
   instead of manual `setRequestedOrientation()` calls.
-* **Activity recreation**: use `Outcome#inRecreatedActivity()` instead of
+* **Activity recreation**: use `Outcome#inRecreatedActivity()` (or
+  `BasePageStation.Builder#inRecreatedActivity()`) instead of
   `ApplicationTestUtils.recreateActivity()` or `setActivity()` + `hopOnAt()`
   (which abandons active `Station`s in other windows). `BaseActivityTestRule`
   (and Public Transit test rules) automatically keep `getActivity()` synced
