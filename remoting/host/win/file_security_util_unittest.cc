@@ -29,6 +29,7 @@
 #include "base/win/scoped_handle.h"
 #include "base/win/security_descriptor.h"
 #include "base/win/sid.h"
+#include "remoting/host/win/file_security_test_helpers.h"
 #include "remoting/host/win/security_descriptor.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -46,38 +47,18 @@ constexpr SECURITY_INFORMATION kOwnerAndDacl =
 constexpr wchar_t kAdminOnlySddl[] = L"O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)";
 constexpr wchar_t kInheritableAdminOnlySddl[] =
     L"O:BAG:BAD:P(A;OICI;GA;;;SY)(A;OICI;GA;;;BA)";
-constexpr wchar_t kDenyAdminSddl[] = L"D:P(D;;GA;;;BA)";
-
-base::win::SecurityDescriptor SdFromSddl(base::wcstring_view sddl) {
-  std::optional<base::win::SecurityDescriptor> sd =
-      base::win::SecurityDescriptor::FromSddl(sddl);
-  CHECK(sd.has_value());
-  return std::move(*sd);
-}
-
-base::win::Sid GetCurrentUser() {
-  std::optional<base::win::AccessToken> token =
-      base::win::AccessToken::FromCurrentProcess();
-  CHECK(token.has_value());
-  return token->User();
-}
 
 // Returns an SDDL string whose owner and group are the current process user
 // and whose DACL (with `dacl_flags`, e.g. `P`) grants Generic All with
 // `ace_flags` (e.g. `OICI`) to `SY`, `BA`, and the current user. Setting the
 // token user as owner needs no privilege, so tests using this run unelevated.
-std::wstring UserOwnedSddl(std::wstring_view dacl_flags,
-                           std::wstring_view ace_flags) {
-  std::optional<std::wstring> user = GetCurrentUser().ToSddlString();
-  CHECK(user.has_value());
-  const std::wstring flags(ace_flags);
-  return L"O:" + *user + L"G:" + *user + L"D:" + std::wstring(dacl_flags) +
-         L"(A;" + flags + L";GA;;;SY)(A;" + flags + L";GA;;;BA)(A;" + flags +
-         L";GA;;;" + *user + L")";
+std::wstring UserOwnedSddl(std::wstring_view ace_flags,
+                           std::wstring_view dacl_flags = L"P") {
+  return BuildUserOwnedSddl(GetCurrentProcessUserSid(), ace_flags, dacl_flags);
 }
 
 bool IsCurrentUserTrustedPrincipal() {
-  const base::win::Sid user = GetCurrentUser();
+  const base::win::Sid user = GetCurrentProcessUserSid();
   return user == base::win::Sid(base::win::WellKnownSid::kLocalSystem) ||
          user ==
              base::win::Sid(base::win::WellKnownSid::kBuiltinAdministrators);
@@ -100,22 +81,6 @@ bool IsPrivilegeEnabledOnProcess(const wchar_t* privilege_name) {
 
 bool IsCurrentThreadImpersonating() {
   return base::win::AccessToken::FromCurrentThread().has_value();
-}
-
-// Returns the current process user if the test is running elevated as a
-// non-BA/SY TokenUser, so that an untrusted owner can be simulated.
-std::optional<base::win::Sid> GetUntrustedOwnerForTesting() {
-  if (!base::IsCurrentProcessElevated() || IsCurrentUserTrustedPrincipal()) {
-    return std::nullopt;
-  }
-  return GetCurrentUser();
-}
-
-// Sets `owner` as Owner and a protected DACL denying `BA` all access on `path`.
-void ApplyDenyAdminSd(const base::FilePath& path, const base::win::Sid& owner) {
-  base::win::SecurityDescriptor sd = SdFromSddl(kDenyAdminSddl);
-  sd.set_owner(owner);
-  ASSERT_TRUE(sd.WriteToFile(path, kOwnerAndDacl));
 }
 
 void ExpectOwnerAndProtectedDacl(const base::FilePath& path,
@@ -169,11 +134,7 @@ class FileSecurityUtilTest : public testing::Test {
                            const SecurityDescriptorPolicy& policy,
                            SecurityDescriptorInspection* out_result) {
     base::FilePath dir = temp_dir_.GetPath().Append(name);
-    std::optional<base::win::SecurityDescriptor::SelfRelative> sd =
-        SdFromSddl(sddl).ToSelfRelative();
-    ASSERT_TRUE(sd.has_value());
-    SECURITY_ATTRIBUTES sa = {sizeof(sa), sd->get(), FALSE};
-    ASSERT_TRUE(::CreateDirectoryW(dir.value().c_str(), &sa));
+    ASSERT_NO_FATAL_FAILURE(CreateDirectoryWithSddl(dir, sddl));
     base::win::ScopedHandle h(::CreateFileW(
         dir.value().c_str(), READ_CONTROL | FILE_READ_ATTRIBUTES, kShareAll,
         nullptr, OPEN_EXISTING, kNoFollowFlags, nullptr));
@@ -303,7 +264,7 @@ TEST_F(FileSecurityUtilTest,
   if (IsCurrentUserTrustedPrincipal()) {
     GTEST_SKIP() << "Requires a TokenUser other than SY/BA.";
   }
-  std::optional<std::wstring> user = GetCurrentUser().ToSddlString();
+  std::optional<std::wstring> user = GetCurrentProcessUserSid().ToSddlString();
   ASSERT_TRUE(user.has_value());
 
   // The token user is not trusted as owner, even when it is a member of `BA`.
@@ -328,7 +289,7 @@ TEST_F(FileSecurityUtilTest,
 // always requests) and every policy allows it, so the test runs unelevated
 // without changing any expected result.
 TEST_F(FileSecurityUtilTest, InspectFileSecurityDescriptor_DaclEdgeCases) {
-  std::optional<std::wstring> user = GetCurrentUser().ToSddlString();
+  std::optional<std::wstring> user = GetCurrentProcessUserSid().ToSddlString();
   ASSERT_TRUE(user.has_value());
   auto with_user_synchronize = [&](std::wstring_view dacl) {
     return std::wstring(dacl) + L"(A;;0x100000;;;" + *user + L")";
@@ -456,7 +417,7 @@ TEST_F(FileSecurityUtilTest,
   if (IsCurrentUserTrustedPrincipal()) {
     GTEST_SKIP() << "Requires a TokenUser other than SY/BA.";
   }
-  std::optional<std::wstring> user = GetCurrentUser().ToSddlString();
+  std::optional<std::wstring> user = GetCurrentProcessUserSid().ToSddlString();
   ASSERT_TRUE(user.has_value());
 
   // A directory owned by the current user whose DACL denies it `WRITE_OWNER`
@@ -464,12 +425,8 @@ TEST_F(FileSecurityUtilTest,
   // `ERROR_ACCESS_DENIED` elevated or not, while the owner can still delete it.
   const std::wstring sddl =
       L"O:" + *user + L"D:P(D;;WO;;;" + *user + L")(A;;GA;;;" + *user + L")";
-  std::optional<base::win::SecurityDescriptor::SelfRelative> sd =
-      SdFromSddl(sddl).ToSelfRelative();
-  ASSERT_TRUE(sd.has_value());
-  SECURITY_ATTRIBUTES sa = {sizeof(sa), sd->get(), FALSE};
   base::FilePath dir = temp_dir_.GetPath().Append(L"no_write_owner");
-  ASSERT_TRUE(::CreateDirectoryW(dir.value().c_str(), &sa));
+  ASSERT_NO_FATAL_FAILURE(CreateDirectoryWithSddl(dir, sddl));
 
   base::expected<base::win::ScopedHandle, DWORD> handle = OpenEntryNoFollow(
       dir, WRITE_OWNER, FILE_SHARE_READ, PrivilegedRetry::kDisabled);
@@ -604,10 +561,11 @@ TEST_F(FileSecurityUtilTest,
   ASSERT_TRUE(handle.is_valid());
   ASSERT_TRUE(WriteNonPropagatingSecurityDescriptor(
       handle.Get(),
-      SdFromSddl(UserOwnedSddl(L"", L"OICI") + L"(A;OICI;FR;;;LS)")));
+      SdFromSddl(UserOwnedSddl(L"OICI", L"") + L"(A;OICI;FR;;;LS)")));
   handle.Close();
 
-  ASSERT_NO_FATAL_FAILURE(ExpectOwnerAndProtectedDacl(dir, GetCurrentUser()));
+  ASSERT_NO_FATAL_FAILURE(
+      ExpectOwnerAndProtectedDacl(dir, GetCurrentProcessUserSid()));
   EXPECT_EQ(GetOwnerAndDaclSddl(child), child_sddl_before);
 }
 
@@ -626,7 +584,7 @@ TEST_F(FileSecurityUtilTest,
   // No DACL (which would grant Everyone full access). The SDs below use the
   // current user as owner/group, which the token can always assign, so the
   // writes could only fail because of the fail-closed checks, even unelevated.
-  std::optional<std::wstring> user = GetCurrentUser().ToSddlString();
+  std::optional<std::wstring> user = GetCurrentProcessUserSid().ToSddlString();
   ASSERT_TRUE(user.has_value());
   const std::wstring owner = L"O:" + *user;
   const std::wstring group = L"G:" + *user;
@@ -659,15 +617,16 @@ TEST_F(FileSecurityUtilTest, ApplyNonPropagatingSdToVerifiedPath_AppliesSd) {
 
   EXPECT_TRUE(ApplyNonPropagatingSdToVerifiedPath(
       dir, canonical_temp_.Append(L"dir"), kShareAll,
-      SdFromSddl(UserOwnedSddl(L"P", L"OICI"))));
-  ASSERT_NO_FATAL_FAILURE(ExpectOwnerAndProtectedDacl(dir, GetCurrentUser()));
+      SdFromSddl(UserOwnedSddl(L"OICI"))));
+  ASSERT_NO_FATAL_FAILURE(
+      ExpectOwnerAndProtectedDacl(dir, GetCurrentProcessUserSid()));
 }
 
 TEST_F(FileSecurityUtilTest,
        ApplyNonPropagatingSdToVerifiedPath_RejectsRedirectedAndLinkedEntries) {
   // The SD is owned by the current user so that, if a rejection check were
   // missing, the write would succeed (and be detected below) even unelevated.
-  const base::win::SecurityDescriptor sd = SdFromSddl(UserOwnedSddl(L"P", L""));
+  const base::win::SecurityDescriptor sd = SdFromSddl(UserOwnedSddl(L""));
 
   base::FilePath real_dir = temp_dir_.GetPath().Append(L"real_dir");
   ASSERT_TRUE(base::CreateDirectory(real_dir));
@@ -834,22 +793,13 @@ TEST_F(FileSecurityUtilTest, VerifyAndPinConfigDir_ValidatesAndPinsChain) {
     GTEST_SKIP() << "Requires an elevated, non-BA/SY TokenUser.";
   }
 
-  auto create_dir_sddl = [](const base::FilePath& path,
-                            base::wcstring_view sddl) {
-    std::optional<base::win::SecurityDescriptor::SelfRelative> rel =
-        SdFromSddl(sddl).ToSelfRelative();
-    ASSERT_TRUE(rel.has_value());
-    SECURITY_ATTRIBUTES sa = {sizeof(sa), rel->get(), FALSE};
-    ASSERT_TRUE(::CreateDirectoryW(path.value().c_str(), &sa));
-  };
-
   // Valid admin-owned intermediate + leaf chain succeeds and blocks DELETE
   // opens while pinned.
   const base::FilePath parent = temp_dir_.GetPath().Append(L"Google");
   ASSERT_NO_FATAL_FAILURE(
-      create_dir_sddl(parent, kHostConfigIntermediateDirSddl));
+      CreateDirectoryWithSddl(parent, kHostConfigIntermediateDirSddl));
   const base::FilePath leaf = parent.Append(L"Chrome Remote Desktop");
-  ASSERT_NO_FATAL_FAILURE(create_dir_sddl(leaf, kHostConfigDirSddl));
+  ASSERT_NO_FATAL_FAILURE(CreateDirectoryWithSddl(leaf, kHostConfigDirSddl));
 
   base::expected<PinnedDirectoryChain, ReadConfigFileError> pinned =
       VerifyAndPinConfigDir(leaf, temp_dir_.GetPath());
@@ -907,12 +857,13 @@ TEST_F(FileSecurityUtilTest, VerifyAndPinConfigDir_ValidatesAndPinsChain) {
   // delete/delete-child/ACL-write rights satisfies `kAncestorDirPolicy`.
   const base::FilePath shared_parent =
       temp_dir_.GetPath().Append(L"SharedVendor");
-  ASSERT_NO_FATAL_FAILURE(create_dir_sddl(
+  ASSERT_NO_FATAL_FAILURE(CreateDirectoryWithSddl(
       shared_parent,
       L"O:BAG:BAD:P(A;OICI;GA;;;SY)(A;OICI;GA;;;BA)(A;;0x001200AD;;;BU)"));
   const base::FilePath shared_leaf =
       shared_parent.Append(L"Chrome Remote Desktop");
-  ASSERT_NO_FATAL_FAILURE(create_dir_sddl(shared_leaf, kHostConfigDirSddl));
+  ASSERT_NO_FATAL_FAILURE(
+      CreateDirectoryWithSddl(shared_leaf, kHostConfigDirSddl));
   base::expected<PinnedDirectoryChain, ReadConfigFileError> shared_ok =
       VerifyAndPinConfigDir(shared_leaf, temp_dir_.GetPath());
   ASSERT_TRUE(shared_ok.has_value());
@@ -928,10 +879,10 @@ TEST_F(FileSecurityUtilTest, VerifyAndPinConfigDir_ValidatesAndPinsChain) {
             L"O:BAG:BAD:P(A;OICI;GA;;;SY)(A;OICI;GA;;;BA)(A;;WD;;;BU)"},
        }) {
     const base::FilePath bad_dacl_parent = temp_dir_.GetPath().Append(name);
-    ASSERT_NO_FATAL_FAILURE(create_dir_sddl(bad_dacl_parent, sddl));
+    ASSERT_NO_FATAL_FAILURE(CreateDirectoryWithSddl(bad_dacl_parent, sddl));
     const base::FilePath child =
         bad_dacl_parent.Append(L"Chrome Remote Desktop");
-    ASSERT_NO_FATAL_FAILURE(create_dir_sddl(child, kHostConfigDirSddl));
+    ASSERT_NO_FATAL_FAILURE(CreateDirectoryWithSddl(child, kHostConfigDirSddl));
     base::expected<PinnedDirectoryChain, ReadConfigFileError> rejected =
         VerifyAndPinConfigDir(child, temp_dir_.GetPath());
     ASSERT_FALSE(rejected.has_value());
@@ -941,11 +892,11 @@ TEST_F(FileSecurityUtilTest, VerifyAndPinConfigDir_ValidatesAndPinsChain) {
   // User-owned intermediate directory is rejected.
   const base::FilePath user_parent = temp_dir_.GetPath().Append(L"UserParent");
   ASSERT_NO_FATAL_FAILURE(
-      create_dir_sddl(user_parent, UserOwnedSddl(L"P", L"OICI")));
+      CreateDirectoryWithSddl(user_parent, UserOwnedSddl(L"OICI")));
   const base::FilePath child_under_user =
       user_parent.Append(L"Chrome Remote Desktop");
   ASSERT_NO_FATAL_FAILURE(
-      create_dir_sddl(child_under_user, kHostConfigDirSddl));
+      CreateDirectoryWithSddl(child_under_user, kHostConfigDirSddl));
   base::expected<PinnedDirectoryChain, ReadConfigFileError> bad_parent =
       VerifyAndPinConfigDir(child_under_user, temp_dir_.GetPath());
   ASSERT_FALSE(bad_parent.has_value());
@@ -953,7 +904,7 @@ TEST_F(FileSecurityUtilTest, VerifyAndPinConfigDir_ValidatesAndPinsChain) {
 
   // Leaf granting non-admin write access is rejected.
   const base::FilePath writable_leaf = parent.Append(L"WritableLeaf");
-  ASSERT_NO_FATAL_FAILURE(create_dir_sddl(
+  ASSERT_NO_FATAL_FAILURE(CreateDirectoryWithSddl(
       writable_leaf,
       L"O:BAG:BAD:P(A;OICI;GA;;;SY)(A;OICI;GA;;;BA)(A;;GA;;;BU)"));
   base::expected<PinnedDirectoryChain, ReadConfigFileError> bad_leaf =
@@ -1208,33 +1159,6 @@ class ReadVerifiedConfigFileTrustedTest : public FileSecurityUtilTest {
         CreateDirectoryWithSddl(config_dir_, kHostConfigDirSddl));
   }
 
-  static void CreateDirectoryWithSddl(const base::FilePath& path,
-                                      base::wcstring_view sddl) {
-    std::optional<base::win::SecurityDescriptor::SelfRelative> rel =
-        SdFromSddl(sddl).ToSelfRelative();
-    ASSERT_TRUE(rel.has_value());
-    SECURITY_ATTRIBUTES sa = {sizeof(sa), rel->get(), FALSE};
-    ASSERT_TRUE(::CreateDirectoryW(path.value().c_str(), &sa));
-  }
-
-  static void CreateFileWithSddl(const base::FilePath& path,
-                                 base::wcstring_view sddl,
-                                 std::string_view content) {
-    std::optional<base::win::SecurityDescriptor::SelfRelative> rel =
-        SdFromSddl(sddl).ToSelfRelative();
-    ASSERT_TRUE(rel.has_value());
-    SECURITY_ATTRIBUTES sa = {sizeof(sa), rel->get(), FALSE};
-    base::win::ScopedHandle handle(
-        ::CreateFileW(path.value().c_str(), GENERIC_WRITE, 0, &sa, CREATE_NEW,
-                      FILE_ATTRIBUTE_NORMAL, nullptr));
-    ASSERT_TRUE(handle.is_valid());
-    DWORD written = 0;
-    ASSERT_TRUE(::WriteFile(handle.Get(), content.data(),
-                            static_cast<DWORD>(content.size()), &written,
-                            nullptr));
-    ASSERT_EQ(written, content.size());
-  }
-
   base::FilePath config_dir_;
 };
 
@@ -1267,8 +1191,8 @@ TEST_F(ReadVerifiedConfigFileTrustedTest, AcceptsUnprivilegedHostConfigFile) {
 
 TEST_F(ReadVerifiedConfigFileTrustedTest, RejectsUserOwnedFile) {
   const base::FilePath user_file = config_dir_.Append(L"user_host.json");
-  ASSERT_NO_FATAL_FAILURE(CreateFileWithSddl(
-      user_file, UserOwnedSddl(L"P", L""), "{\"id\":\"user\"}"));
+  ASSERT_NO_FATAL_FAILURE(
+      CreateFileWithSddl(user_file, UserOwnedSddl(L""), "{\"id\":\"user\"}"));
 
   base::expected<std::string, ReadConfigFileError> result =
       ReadVerifiedConfigFile(user_file, 1024,
@@ -1313,7 +1237,7 @@ TEST_F(ReadVerifiedConfigFileTrustedTest,
        RejectsAdminOwnedFileUnderUserOwnedParent) {
   const base::FilePath user_parent = temp_dir_.GetPath().Append(L"UserParent");
   ASSERT_NO_FATAL_FAILURE(
-      CreateDirectoryWithSddl(user_parent, UserOwnedSddl(L"P", L"OICI")));
+      CreateDirectoryWithSddl(user_parent, UserOwnedSddl(L"OICI")));
   const base::FilePath nested_dir =
       user_parent.Append(L"Chrome Remote Desktop");
   ASSERT_NO_FATAL_FAILURE(

@@ -8,23 +8,19 @@
 
 #include <optional>
 #include <string>
-#include <utility>
 
-#include "base/check.h"
 #include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/callback_helpers.h"
-#include "base/process/process_info.h"
-#include "base/strings/cstring_view.h"
 #include "base/test/bind.h"
 #include "base/test/file_path_reparse_point_win.h"
 #include "base/types/expected.h"
-#include "base/win/access_token.h"
 #include "base/win/scoped_handle.h"
 #include "base/win/security_descriptor.h"
 #include "base/win/sid.h"
+#include "remoting/host/win/file_security_test_helpers.h"
 #include "remoting/host/win/file_security_util.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -36,53 +32,12 @@ constexpr DWORD kShareAll =
     FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
 
 constexpr wchar_t kAdminOnlySddl[] = L"O:BAG:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)";
-constexpr wchar_t kDenyAdminSddl[] = L"D:P(D;;GA;;;BA)";
-
-base::win::SecurityDescriptor SdFromSddl(base::wcstring_view sddl) {
-  std::optional<base::win::SecurityDescriptor> sd =
-      base::win::SecurityDescriptor::FromSddl(sddl);
-  CHECK(sd.has_value());
-  return std::move(*sd);
-}
 
 // Returns a protected SD owned by the current process user granting Generic All
 // to `SY`, `BA`, and the current user. Setting the token user as owner needs no
 // privilege, so tests using this run unelevated.
 base::win::SecurityDescriptor UserOwnedSd() {
-  std::optional<base::win::AccessToken> token =
-      base::win::AccessToken::FromCurrentProcess();
-  CHECK(token.has_value());
-  std::optional<std::wstring> user = token->User().ToSddlString();
-  CHECK(user.has_value());
-  return SdFromSddl(L"O:" + *user + L"G:" + *user +
-                    L"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GA;;;" + *user + L")");
-}
-
-// Returns the current process user if the test is running elevated as a
-// non-BA/SY TokenUser, so that an untrusted owner can be simulated.
-std::optional<base::win::Sid> GetUntrustedOwnerForTesting() {
-  if (!base::IsCurrentProcessElevated()) {
-    return std::nullopt;
-  }
-  std::optional<base::win::AccessToken> token =
-      base::win::AccessToken::FromCurrentProcess();
-  if (!token.has_value()) {
-    return std::nullopt;
-  }
-  base::win::Sid user = token->User();
-  if (user == base::win::Sid(base::win::WellKnownSid::kLocalSystem) ||
-      user == base::win::Sid(base::win::WellKnownSid::kBuiltinAdministrators)) {
-    return std::nullopt;
-  }
-  return user;
-}
-
-// Sets `owner` as Owner and a protected DACL denying `BA` all access on `path`.
-void ApplyDenyAdminSd(const base::FilePath& path, const base::win::Sid& owner) {
-  base::win::SecurityDescriptor sd = SdFromSddl(kDenyAdminSddl);
-  sd.set_owner(owner);
-  ASSERT_TRUE(sd.WriteToFile(
-      path, OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION));
+  return SdFromSddl(BuildUserOwnedSddl(GetCurrentProcessUserSid(), L""));
 }
 
 }  // namespace

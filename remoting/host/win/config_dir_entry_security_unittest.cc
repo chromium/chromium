@@ -12,14 +12,12 @@
 #include <string>
 #include <utility>
 
-#include "base/check.h"
 #include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/callback_helpers.h"
 #include "base/process/process_info.h"
-#include "base/strings/cstring_view.h"
 #include "base/test/bind.h"
 #include "base/test/file_path_reparse_point_win.h"
 #include "base/types/expected.h"
@@ -27,6 +25,7 @@
 #include "base/win/scoped_handle.h"
 #include "base/win/security_descriptor.h"
 #include "base/win/sid.h"
+#include "remoting/host/win/file_security_test_helpers.h"
 #include "remoting/host/win/file_security_util.h"
 #include "remoting/host/win/secure_delete.h"
 #include "remoting/host/win/security_descriptor.h"
@@ -40,8 +39,6 @@ namespace {
 constexpr wchar_t kAdminOwnedDirSddl[] =
     L"O:BAG:BAD:P(A;OICI;GA;;;SY)(A;OICI;GA;;;BA)";
 
-constexpr wchar_t kDenyAdminSddl[] = L"D:P(D;;GA;;;BA)";
-
 constexpr DWORD kShareAll =
     FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
 constexpr DWORD kShareNoDelete = FILE_SHARE_READ | FILE_SHARE_WRITE;
@@ -49,69 +46,10 @@ constexpr DWORD kShareNoDelete = FILE_SHARE_READ | FILE_SHARE_WRITE;
 constexpr DWORD kPinnedDirAccess = READ_CONTROL | WRITE_DAC | WRITE_OWNER |
                                    FILE_READ_ATTRIBUTES | FILE_LIST_DIRECTORY;
 
-base::win::SecurityDescriptor SdFromSddl(base::wcstring_view sddl) {
-  std::optional<base::win::SecurityDescriptor> sd =
-      base::win::SecurityDescriptor::FromSddl(sddl);
-  CHECK(sd.has_value());
-  return std::move(*sd);
-}
-
-// Returns the current process user if the test is running elevated as a
-// non-BA/SY TokenUser, so that an untrusted owner can be simulated.
-std::optional<base::win::Sid> GetUntrustedOwnerForTesting() {
-  if (!base::IsCurrentProcessElevated()) {
-    return std::nullopt;
-  }
-  std::optional<base::win::AccessToken> token =
-      base::win::AccessToken::FromCurrentProcess();
-  if (!token.has_value()) {
-    return std::nullopt;
-  }
-  base::win::Sid user = token->User();
-  if (user == base::win::Sid(base::win::WellKnownSid::kLocalSystem) ||
-      user == base::win::Sid(base::win::WellKnownSid::kBuiltinAdministrators)) {
-    return std::nullopt;
-  }
-  return user;
-}
-
-void CreateDirectoryWithSddl(const base::FilePath& path,
-                             base::wcstring_view sddl) {
-  std::optional<base::win::SecurityDescriptor> sd =
-      base::win::SecurityDescriptor::FromSddl(sddl);
-  ASSERT_TRUE(sd.has_value());
-  std::optional<base::win::SecurityDescriptor::SelfRelative> self_relative =
-      sd->ToSelfRelative();
-  ASSERT_TRUE(self_relative.has_value());
-  SECURITY_ATTRIBUTES sa = {sizeof(sa), self_relative->get(), FALSE};
-  ASSERT_TRUE(::CreateDirectoryW(path.value().c_str(), &sa));
-}
-
-void CreateFileWithSddl(const base::FilePath& path, base::wcstring_view sddl) {
-  std::optional<base::win::SecurityDescriptor> sd =
-      base::win::SecurityDescriptor::FromSddl(sddl);
-  ASSERT_TRUE(sd.has_value());
-  std::optional<base::win::SecurityDescriptor::SelfRelative> self_relative =
-      sd->ToSelfRelative();
-  ASSERT_TRUE(self_relative.has_value());
-  SECURITY_ATTRIBUTES sa = {sizeof(sa), self_relative->get(), FALSE};
-  base::win::ScopedHandle h(::CreateFileW(path.value().c_str(), GENERIC_WRITE,
-                                          0, &sa, CREATE_NEW,
-                                          FILE_ATTRIBUTE_NORMAL, nullptr));
-  ASSERT_TRUE(h.is_valid());
-}
-
 void SetOwner(const base::FilePath& path, const base::win::Sid& owner) {
   base::win::SecurityDescriptor sd;
   sd.set_owner(owner);
   ASSERT_TRUE(sd.WriteToFile(path, OWNER_SECURITY_INFORMATION));
-}
-
-void ApplyDenyAdminSd(const base::FilePath& path, const base::win::Sid& owner) {
-  base::win::SecurityDescriptor sd = SdFromSddl(kDenyAdminSddl);
-  sd.set_owner(owner);
-  ASSERT_TRUE(sd.WriteToFile(
-      path, OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION));
 }
 
 std::optional<std::wstring> GetOwnerAndDaclSddl(const base::FilePath& path) {

@@ -113,6 +113,18 @@ source_set("file_security_util") {
   public_deps = [ "//base" ]
 }
 
+source_set("file_security_test_support") {
+  testonly = true
+
+  sources = [
+    "file_security_test_helpers.cc",
+    "file_security_test_helpers.h",
+  ]
+
+  public_deps = [ "//base" ]
+  deps = [ "//testing/gtest" ]
+}
+
 source_set("config_dir_security") {
   sources = [
     "config_dir_entry_security.cc",
@@ -291,6 +303,7 @@ source_set("unit_tests") {
   deps = [
     ":chromoting_module",
     ":config_dir_security",
+    ":file_security_test_support",
     ":file_security_util",
     ":win",
     "//base/test:test_support",
