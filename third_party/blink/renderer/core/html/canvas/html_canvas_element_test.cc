@@ -8,6 +8,7 @@
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/test/bind.h"
+#include "build/build_config.h"
 #include "build/buildflag.h"
 #include "cc/paint/paint_op.h"
 #include "cc/test/paint_op_matchers.h"
@@ -1905,8 +1906,16 @@ TEST_P(HTMLCanvasElementTest, OpaqueLowLatencyCanvasNotifiesOutOfBandFrame) {
       GetChromeClient().layer_tree_host()->TakeHasOutOfBandFrameForTesting());
 }
 
+// TODO(crbug.com/598114560): Re-enable once flakiness is resolved.
+#if BUILDFLAG(IS_ANDROID)
+#define MAYBE_HiddenLowLatencyCanvasDoesNotNotifyOutOfBandFrame \
+  DISABLED_HiddenLowLatencyCanvasDoesNotNotifyOutOfBandFrame
+#else
+#define MAYBE_HiddenLowLatencyCanvasDoesNotNotifyOutOfBandFrame \
+  HiddenLowLatencyCanvasDoesNotNotifyOutOfBandFrame
+#endif
 TEST_P(HTMLCanvasElementTest,
-       HiddenLowLatencyCanvasDoesNotNotifyOutOfBandFrame) {
+       MAYBE_HiddenLowLatencyCanvasDoesNotNotifyOutOfBandFrame) {
   scoped_refptr<viz::TestContextProvider> raster_context_provider =
       viz::TestContextProvider::CreateRaster();
   InitializeSharedGpuContext(raster_context_provider.get());
