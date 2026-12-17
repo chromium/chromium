@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include <algorithm>
+#include <iterator>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -17,6 +18,7 @@
 
 #include "base/base64.h"
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/containers/span.h"
 #include "base/json/json_string_value_serializer.h"
 #include "base/logging.h"
@@ -101,6 +103,19 @@ std::optional<Time> FindMicrosecondsSinceWindowsEpoch(
   }
 
   return Time::FromDeltaSinceWindowsEpoch(base::Microseconds(microseconds));
+}
+
+// Inserts `key` at the end of `dict` in amortized O(1) (or O(1) assuming
+// capacity is pre-reserved), DCHECKing that keys are inserted in strictly
+// increasing lexicographical order.
+void SetAtEndOrDie(base::DictValue& dict,
+                   std::string_view key,
+                   base::Value value) {
+  // DCHECK instead of CHECK because this guards a performance assumption rather
+  // than correctness (`Set_HintAtEnd()` falls back to binary search on
+  // out-of-order keys).
+  DCHECK(dict.empty() || std::prev(dict.end())->first < key);
+  dict.Set_HintAtEnd(key, std::move(value));
 }
 
 }  // namespace
@@ -191,46 +206,89 @@ bool BookmarkCodec::required_recovery() const {
 }
 
 base::DictValue BookmarkCodec::EncodeNode(const BookmarkNode* node) {
-  base::DictValue value;
   std::string id = base::NumberToString(node->id());
-  value.Set(kIdKey, id);
   const std::u16string& title = node->GetTitle();
-  value.Set(kNameKey, title);
-  const std::string& uuid = node->uuid().AsLowercaseString();
-  value.Set(kGuidKey, uuid);
-  value.Set(kDateAddedKey, base::NumberToString(ToMicrosecondsSinceWindowsEpoch(
-                               node->date_added())));
-  value.Set(kDateLastUsed, base::NumberToString(ToMicrosecondsSinceWindowsEpoch(
-                               node->date_last_used())));
-  if (node->is_url()) {
-    value.Set(kTypeKey, kTypeURL);
-    std::string url = node->url().possibly_invalid_spec();
-    value.Set(kURLKey, url);
-    UpdateChecksumWithUrlNode(id, title, url);
-  } else {
-    value.Set(kTypeKey, kTypeFolder);
-    value.Set(kDateModifiedKey,
-              base::NumberToString(ToMicrosecondsSinceWindowsEpoch(
-                  node->date_folder_modified())));
+  const BookmarkNode::MetaInfoMap* meta_info_map = node->GetMetaInfoMap();
+  const bool is_url = node->is_url();
+
+  // WARNING: Keys below MUST be inserted in strict alphabetical order of their
+  // string literals ("children", "date_added", "date_last_used",
+  // "date_modified", "guid", "id", "meta_info", "name", "type", "url") so
+  // `Set_HintAtEnd()` appends without shifting `base::flat_map` elements.
+  // `SetAtEndOrDie()` enforces this order via DCHECK.
+  const size_t expected_key_count =
+      (is_url ? 7u : 8u) + (meta_info_map ? 1u : 0u);
+  base::DictValue value;
+  value.reserve(expected_key_count);
+
+  // Condition mirrors `expected_key_count` above and is enforced via DCHECK
+  // below.
+  if (!is_url) {
+    // Update the folder checksum before recursing into children to preserve
+    // pre-order traversal checksum compatibility.
     UpdateChecksumWithFolderNode(id, title);
 
-    base::ListValue child_values;
+    base::ListValue child_values =
+        base::ListValue::with_capacity(node->children().size());
     for (const BookmarkNode* child : node->children()) {
       child_values.Append(EncodeNode(child));
     }
-    value.Set(kChildrenKey, base::Value(std::move(child_values)));
+
+    SetAtEndOrDie(value, kChildrenKey, base::Value(std::move(child_values)));
   }
-  const BookmarkNode::MetaInfoMap* meta_info_map = node->GetMetaInfoMap();
-  if (meta_info_map)
-    value.Set(kMetaInfo, EncodeMetaInfo(*meta_info_map));
+
+  SetAtEndOrDie(value, kDateAddedKey,
+                base::Value(base::NumberToString(
+                    ToMicrosecondsSinceWindowsEpoch(node->date_added()))));
+  SetAtEndOrDie(value, kDateLastUsed,
+                base::Value(base::NumberToString(
+                    ToMicrosecondsSinceWindowsEpoch(node->date_last_used()))));
+
+  // Condition mirrors `expected_key_count` above and is enforced via DCHECK
+  // below.
+  if (!is_url) {
+    SetAtEndOrDie(
+        value, kDateModifiedKey,
+        base::Value(base::NumberToString(
+            ToMicrosecondsSinceWindowsEpoch(node->date_folder_modified()))));
+  }
+
+  SetAtEndOrDie(value, kGuidKey, base::Value(node->uuid().AsLowercaseString()));
+  SetAtEndOrDie(value, kIdKey, base::Value(id));
+
+  // Condition mirrors `expected_key_count` above and is enforced via DCHECK
+  // below.
+  if (meta_info_map) {
+    SetAtEndOrDie(value, kMetaInfo,
+                  base::Value(EncodeMetaInfo(*meta_info_map)));
+  }
+
+  SetAtEndOrDie(value, kNameKey, base::Value(title));
+  SetAtEndOrDie(value, kTypeKey, base::Value(is_url ? kTypeURL : kTypeFolder));
+
+  // Condition mirrors `expected_key_count` above and is enforced via DCHECK
+  // below.
+  if (is_url) {
+    const std::string& url = node->url().possibly_invalid_spec();
+    SetAtEndOrDie(value, kURLKey, base::Value(url));
+    UpdateChecksumWithUrlNode(id, title, url);
+  }
+
+  // DCHECK instead of CHECK because `expected_key_count` only sizes the
+  // pre-reservation for performance, not functional correctness.
+  DCHECK_EQ(value.size(), expected_key_count);
   return value;
 }
 
 base::DictValue BookmarkCodec::EncodeMetaInfo(
     const BookmarkNode::MetaInfoMap& meta_info_map) {
   base::DictValue meta_info;
-  for (const auto& item : meta_info_map)
-    meta_info.Set(item.first, base::Value(item.second));
+  meta_info.reserve(meta_info_map.size());
+  // `BookmarkNode::MetaInfoMap` is a `base::flat_map`, so keys are already in
+  // strict ascending order.
+  for (const auto& [key, value] : meta_info_map) {
+    SetAtEndOrDie(meta_info, key, base::Value(value));
+  }
   return meta_info;
 }
 

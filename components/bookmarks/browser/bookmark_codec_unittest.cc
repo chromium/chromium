@@ -24,6 +24,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/gmock_expected_support.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/uuid.h"
 #include "base/values.h"
 #include "components/bookmarks/browser/bookmark_model.h"
@@ -387,6 +388,45 @@ TEST_F(BookmarkCodecTest, DecodeModel) {
   }
 }
 
+TEST_F(BookmarkCodecTest, EncodeChecksumsMatchGoldenFixture) {
+  base::FilePath test_file =
+      GetTestDataDir().AppendASCII("bookmarks/model_with_sync_metadata_1.json");
+  ASSERT_TRUE(base::PathExists(test_file));
+
+  JSONFileValueDeserializer deserializer(test_file);
+  std::unique_ptr<base::Value> root =
+      deserializer.Deserialize(nullptr, nullptr);
+  ASSERT_TRUE(root && root->is_dict());
+  const base::DictValue& fixture_dict = root->GetDict();
+
+  std::unique_ptr<BookmarkModel> model(TestBookmarkClient::CreateModel());
+  BookmarkCodec decoder;
+  std::string sync_metadata_str;
+  ASSERT_TRUE(Decode(&decoder, fixture_dict, /*already_assigned_ids=*/{},
+                     model.get(), &sync_metadata_str));
+
+  // Restore the fixture's permanent folder titles, which `Decode()` replaces
+  // with localized strings, so re-encoding hashes the exact same inputs.
+  AsMutable(model->bookmark_bar_node())->SetTitle(u"Bookmarks Bar");
+  AsMutable(model->other_node())->SetTitle(u"Other Bookmarks");
+  AsMutable(model->mobile_node())->SetTitle(u"Mobile bookmarks");
+
+  base::test::ScopedFeatureList features(kEnableBookmarkCodecSHA256);
+  BookmarkCodec encoder;
+  base::DictValue encoded =
+      encoder.Encode(model->bookmark_bar_node(), model->other_node(),
+                     model->mobile_node(), sync_metadata_str);
+
+  EXPECT_EQ(encoded.FindStr(BookmarkCodec::kChecksumKey),
+            fixture_dict.FindStr(BookmarkCodec::kChecksumKey));
+  EXPECT_EQ(encoded.FindStr(BookmarkCodec::kChecksumSHA256Key),
+            fixture_dict.FindStr(BookmarkCodec::kChecksumSHA256Key));
+  EXPECT_EQ(encoder.ComputedChecksumForTest(),
+            "6c2a9ad06ac72e4c0858441e5e988553");
+  EXPECT_EQ(encoder.ComputedSha256ChecksumForTest(),
+            "f85737c3a975cdfe1da661f8f4218c7654088316acab379a5b5c2825c70f2e17");
+}
+
 TEST_F(BookmarkCodecTest, CannotDecodeModelWithoutMobileBookmarks) {
   base::FilePath test_file = GetTestDataDir().AppendASCII(
       "bookmarks/model_without_mobile_bookmarks.json");
@@ -588,6 +628,36 @@ TEST_F(BookmarkCodecTest, EncodeAndDecodeMetaInfo) {
   EXPECT_TRUE(child->GetMetaInfo("node_info", &meta_value));
   EXPECT_EQ("value1", meta_value);
   EXPECT_FALSE(child->GetMetaInfo("other_key", &meta_value));
+}
+
+TEST_F(BookmarkCodecTest, EncodeAndDecodeMultiKeyMetaInfo) {
+  std::unique_ptr<BookmarkModel> model(CreateTestModel3());
+  const BookmarkNode* bookmark_bar = model->bookmark_bar_node();
+  const BookmarkNode* url1 = bookmark_bar->children()[0];
+  const BookmarkNode* folder1 = bookmark_bar->children()[1];
+  model->SetNodeMetaInfo(url1, "z_key", "url_z");
+  model->SetNodeMetaInfo(url1, "a_key", "url_a");
+  model->SetNodeMetaInfo(folder1, "b_key", "folder_b");
+  model->SetNodeMetaInfo(folder1, "a_key", "folder_a");
+
+  base::DictValue encoded = EncodeModel(model.get());
+  std::unique_ptr<BookmarkModel> decoded =
+      CreateModelAndDecode(encoded, /*sync_metadata_str=*/nullptr);
+  ASSERT_NO_FATAL_FAILURE(AssertModelsEqual(model.get(), decoded.get()));
+
+  std::string meta_value;
+  EXPECT_TRUE(decoded->bookmark_bar_node()->children()[0]->GetMetaInfo(
+      "a_key", &meta_value));
+  EXPECT_EQ(meta_value, "url_a");
+  EXPECT_TRUE(decoded->bookmark_bar_node()->children()[0]->GetMetaInfo(
+      "z_key", &meta_value));
+  EXPECT_EQ(meta_value, "url_z");
+  EXPECT_TRUE(decoded->bookmark_bar_node()->children()[1]->GetMetaInfo(
+      "a_key", &meta_value));
+  EXPECT_EQ(meta_value, "folder_a");
+  EXPECT_TRUE(decoded->bookmark_bar_node()->children()[1]->GetMetaInfo(
+      "b_key", &meta_value));
+  EXPECT_EQ(meta_value, "folder_b");
 }
 
 // Verifies that we can still decode the old codec format after changing the
