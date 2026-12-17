@@ -43,11 +43,6 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//third_party/blink/renderer/platform/blob/blob_data.cc:BlobUuidAccess) -->
 
-<enum name="BooleanInherited">
-  <int value="0" label="Not inherited"/>
-  <int value="1" label="Inherited"/>
-</enum>
-
 <enum name="ClearSiteDataParameters">
   <int value="0" label="No valid types"/>
   <int value="1" label="Cookies"/>

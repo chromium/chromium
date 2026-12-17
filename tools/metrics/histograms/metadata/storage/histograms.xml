@@ -92,18 +92,6 @@ chromium-metrics-reviews@google.com.
   <variant name="Under100KB" summary="DB size under 100KB."/>
 </variants>
 
-<histogram name="API.StorageAccess.DocumentInheritedStorageAccess"
-    enum="BooleanInherited" expires_after="2027-01-26">
-  <owner>cfredric@chromium.org</owner>
-  <owner>johannhof@chromium.org</owner>
-  <summary>
-    Records whether or not a document inherited the `has_storage_access` bit
-    from the previous document.
-
-    Recorded once at document commit, for every document.
-  </summary>
-</histogram>
-
 <histogram name="API.StorageAccess.GrantIsImplicit" enum="BooleanAvailable"
     expires_after="2023-03-12">
   <owner>mkwst@chromium.org</owner>

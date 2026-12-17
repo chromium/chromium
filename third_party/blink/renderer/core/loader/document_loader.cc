@@ -3310,17 +3310,6 @@ void DocumentLoader::CommitNavigation() {
     storage_access_api_status_ = net::StorageAccessApiStatus::kNone;
   }
   frame_->DomWindow()->SetStorageAccessApiStatus(storage_access_api_status_);
-  bool inherited_has_storage_access = false;
-  switch (storage_access_api_status_) {
-    case net::StorageAccessApiStatus::kNone:
-      inherited_has_storage_access = false;
-      break;
-    case net::StorageAccessApiStatus::kAccessViaAPI:
-      inherited_has_storage_access = true;
-      break;
-  }
-  base::UmaHistogramBoolean("API.StorageAccess.DocumentInheritedStorageAccess",
-                            inherited_has_storage_access);
 
   navigation_scroll_allowed_ = !frame_->DomWindow()->IsFeatureEnabled(
       mojom::blink::DocumentPolicyFeature::kForceLoadAtTop);

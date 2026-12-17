@@ -643,15 +643,11 @@ TEST_F(DocumentLoaderSimTest, StorageAccessApiStatusClearedOnReusedWindow) {
       WebPolicyContainerPolicies(),
       mock_policy_container_host.BindNewEndpointAndPassDedicatedRemote());
   params->load_with_storage_access = net::StorageAccessApiStatus::kNone;
-  base::HistogramTester histogram_tester;
   child->Loader().CommitNavigation(std::move(params), nullptr);
 
   EXPECT_EQ(initial_window, child->DomWindow());
   EXPECT_EQ(child->DomWindow()->GetStorageAccessApiStatus(),
             net::StorageAccessApiStatus::kNone);
-  histogram_tester.ExpectUniqueSample(
-      "API.StorageAccess.DocumentInheritedStorageAccess", /*sample=*/false,
-      /*expected_bucket_count=*/1);
 
   test::RunPendingTasks();
   child_resource.Complete("");
@@ -680,15 +676,11 @@ TEST_F(DocumentLoaderSimTest, StorageAccessApiStatusSetOnReusedWindow) {
       WebPolicyContainerPolicies(),
       mock_policy_container_host.BindNewEndpointAndPassDedicatedRemote());
   params->load_with_storage_access = net::StorageAccessApiStatus::kAccessViaAPI;
-  base::HistogramTester histogram_tester;
   child->Loader().CommitNavigation(std::move(params), nullptr);
 
   EXPECT_EQ(initial_window, child->DomWindow());
   EXPECT_EQ(child->DomWindow()->GetStorageAccessApiStatus(),
             net::StorageAccessApiStatus::kAccessViaAPI);
-  histogram_tester.ExpectUniqueSample(
-      "API.StorageAccess.DocumentInheritedStorageAccess", /*sample=*/true,
-      /*expected_bucket_count=*/1);
 
   test::RunPendingTasks();
   child_resource.Complete("");
@@ -854,7 +846,6 @@ TEST_P(DocumentLoaderTest, SameOriginNavigation_WithStorageAccess) {
   params->load_with_storage_access = net::StorageAccessApiStatus::kAccessViaAPI;
   LocalFrame* local_frame =
       To<LocalFrame>(web_view_impl->GetPage()->MainFrame());
-  base::HistogramTester histogram_tester;
   local_frame->Loader().CommitNavigation(std::move(params), nullptr);
 
   EXPECT_EQ(local_frame->DomWindow()->GetStorageAccessApiStatus(),
@@ -863,10 +854,6 @@ TEST_P(DocumentLoaderTest, SameOriginNavigation_WithStorageAccess) {
   EXPECT_TRUE(local_frame->Loader()
                   .GetDocumentLoader()
                   ->LastNavigationHadTrustedInitiator());
-
-  histogram_tester.ExpectUniqueSample(
-      "API.StorageAccess.DocumentInheritedStorageAccess", /*sample=*/true,
-      /*expected_bucket_count=*/1);
 }
 
 TEST_P(DocumentLoaderTest,
@@ -880,14 +867,10 @@ TEST_P(DocumentLoaderTest,
   params->response.SetHttpHeaderField(WebString::FromUtf8("Permissions-Policy"),
                                       WebString::FromUtf8("storage-access=()"));
   LocalFrame* local_frame = MainFrame()->GetFrame();
-  base::HistogramTester histogram_tester;
   local_frame->Loader().CommitNavigation(std::move(params), nullptr);
 
   EXPECT_EQ(local_frame->DomWindow()->GetStorageAccessApiStatus(),
             net::StorageAccessApiStatus::kNone);
-  histogram_tester.ExpectUniqueSample(
-      "API.StorageAccess.DocumentInheritedStorageAccess", /*sample=*/false,
-      /*expected_bucket_count=*/1);
 
   // Discarding the frame clones the document via
   // `CreateWebNavigationParamsToCloneDocument`, which must also preserve the
@@ -932,7 +915,6 @@ TEST_P(DocumentLoaderTest, CrossOriginNavigation) {
       SecurityOrigin::Create(other_origin_url));
   LocalFrame* local_frame =
       To<LocalFrame>(web_view_impl->GetPage()->MainFrame());
-  base::HistogramTester histogram_tester;
   local_frame->Loader().CommitNavigation(std::move(params), nullptr);
 
   EXPECT_EQ(BlinkStorageKey::CreateFirstParty(
@@ -942,10 +924,6 @@ TEST_P(DocumentLoaderTest, CrossOriginNavigation) {
   EXPECT_FALSE(local_frame->Loader()
                    .GetDocumentLoader()
                    ->LastNavigationHadTrustedInitiator());
-
-  histogram_tester.ExpectUniqueSample(
-      "API.StorageAccess.DocumentInheritedStorageAccess", /*sample=*/false,
-      /*expected_bucket_count=*/1);
 }
 
 TEST_P(DocumentLoaderTest, StorageKeyFromNavigationParams) {
