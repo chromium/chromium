@@ -19379,6 +19379,8 @@
                 {
                     "name": "EnabledWithSkipUnnecessaryBuffering",
                     "params": {
+                        "capture_intercepted_headers": "true",
+                        "refresh_header_on_mismatch": "true",
                         "skip_unnecessary_buffering": "true"
                     },
                     "enable_features": [
