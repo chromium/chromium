@@ -193,6 +193,8 @@ Use `inNewTask().arriveAt(...)` instead of polling
   (which abandons active `Station`s in other windows). `BaseActivityTestRule`
   (and Public Transit test rules) automatically keep `getActivity()` synced
   when their `Activity` is recreated through Public Transit.
+* **Display moves**: add `Outcome#inDisplay(displayId)`. If the move recreates
+  the `Activity`, combine it with `inRecreatedActivity()`.
 
 Keep the number of concurrent windows a test leaves open as low as the scenario
 allows.

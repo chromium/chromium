@@ -636,6 +636,9 @@ This waits for the origin `Activity` instance to be `DESTROYED` and a new
 `RESUMED` instance in the same task, keeps other windows' `Station`s active, and
 replaces the origin `Station` in-place in `TrafficControl`.
 
+Add `inDisplay(displayId)` to the `Outcome` to also require the destination
+`Activity` to be on that display.
+
 [`Outcome`]: https://source.chromium.org/search?q=symbol:org.chromium.base.test.transit.Outcome&ss=chromium
 
 #### Enter, Exit and Transition Conditions {#transition-conditions}

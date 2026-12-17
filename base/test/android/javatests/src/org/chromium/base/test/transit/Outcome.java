@@ -261,6 +261,22 @@ public class Outcome<R extends @Nullable Object> {
     }
 
     /**
+     * Require the destination Station's Activity to be on the display with {@code displayId}.
+     *
+     * <p>Pairs naturally with {@link #inRecreatedActivity()} (e.g. moving a window to a display of
+     * different density) or {@link #inNewTask()} (launching a window on a specific display). If the
+     * move recreates the Activity, also use {@link #inRecreatedActivity()}, or this can match the
+     * instance about to be destroyed.
+     */
+    public Outcome<R> inDisplay(int displayId) {
+        assert mDestination != null : "inDisplay() requires a destination Station";
+        ActivityElement<? extends Activity> activityElement = mDestination.getActivityElement();
+        assert activityElement != null
+                : "inDisplay() requires a destination Station with an ActivityElement";
+        return andWaitFor(activityElement.onDisplay(displayId));
+    }
+
+    /**
      * Return |result| instead, evaluated after the Trip, e.g. a record holding two Facilities
      * entered.
      */

@@ -5,6 +5,7 @@
 package org.chromium.base.test.transit;
 
 import android.app.Activity;
+import android.view.Display;
 
 import org.chromium.base.ActivityState;
 import org.chromium.base.ApiCompatibilityUtils;
@@ -132,6 +133,32 @@ public class ActivityElement<ActivityT extends Activity> extends Element<Activit
     /** Returns the Activity class expected. */
     public Class<ActivityT> getActivityClass() {
         return mActivityClass;
+    }
+
+    /** Creates a Condition fulfilled when the Activity is on the display with |displayId|. */
+    Condition onDisplay(int displayId) {
+        return SimpleConditions.instrumentationThreadCondition(
+                "Activity is on display " + displayId,
+                this,
+                activity -> {
+                    assert activity != null;
+                    Display display = getDisplayOf(activity);
+                    if (display == null) {
+                        return Condition.awaiting("Activity has no Display yet");
+                    }
+                    int actualDisplayId = display.getDisplayId();
+                    return Condition.whether(
+                            actualDisplayId == displayId,
+                            "Expected displayId=%d; Actual=%d",
+                            displayId,
+                            actualDisplayId);
+                });
+    }
+
+    // Activity#getDisplay() would avoid the deprecation, but throws under Robolectric.
+    @SuppressWarnings("deprecation")
+    private static @Nullable Display getDisplayOf(Activity activity) {
+        return activity.getWindowManager().getDefaultDisplay();
     }
 
     private abstract class ActivityExistsCondition extends ConditionWithResult<ActivityT> {

@@ -4,11 +4,14 @@
 
 package org.chromium.base.test.transit;
 
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 
 import android.app.Activity;
+import android.view.Display;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -175,6 +178,61 @@ public class OutcomeUnitTest {
                 AssertionError.class,
                 () -> {
                     var _ = outcome.inNewTask();
+                });
+    }
+
+    @Test
+    public void testInDisplay_matchesDefaultDisplay() throws Throwable {
+        TestStation origin = hopOn();
+        TestStation destination = new TestStation();
+
+        mTransitRule.runTransition(
+                () ->
+                        origin.noopTo()
+                                .reach(
+                                        Outcome.enter(destination)
+                                                .inDisplay(Display.DEFAULT_DISPLAY)));
+
+        assertEquals(Phase.ACTIVE, destination.getPhase());
+    }
+
+    @Test
+    public void testInDisplay_mismatchedDisplay_failsWithDisplayIds() throws Throwable {
+        TestStation origin = hopOn();
+        TestStation destination = new TestStation();
+
+        TravelException error =
+                mTransitRule.runTransitionExpectingThrow(
+                        TravelException.class,
+                        () ->
+                                origin.noopTo()
+                                        .withTimeout(100)
+                                        .reach(Outcome.enter(destination).inDisplay(42)));
+
+        assertThat(error.getMessage(), containsString("Activity is on display 42"));
+        assertThat(error.getMessage(), containsString("Expected displayId=42; Actual=0"));
+    }
+
+    @Test
+    public void testInDisplay_withoutStation_asserts() {
+        Outcome<TestFacility> outcome = Outcome.enter(new TestFacility());
+
+        assertThrows(
+                AssertionError.class,
+                () -> {
+                    var _ = outcome.inDisplay(Display.DEFAULT_DISPLAY);
+                });
+    }
+
+    @Test
+    public void testInDisplay_activitylessStation_asserts() {
+        Station<Activity> activityless = new Station<>(null) {};
+        Outcome<Station<Activity>> outcome = Outcome.enter(activityless);
+
+        assertThrows(
+                AssertionError.class,
+                () -> {
+                    var _ = outcome.inDisplay(Display.DEFAULT_DISPLAY);
                 });
     }
 }
