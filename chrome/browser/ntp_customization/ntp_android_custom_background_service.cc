@@ -372,8 +372,16 @@ void NtpAndroidCustomBackgroundService::GetStoredContinuousThemeAndNotify() {
     return;
   }
 
-  // TODO(crbug.com/488439751): Deliver a stored custom color as well.
-  if (color_dict.contains(kNtpAndroidColorPayloadKey)) {
+  std::optional<std::string_view> color_payload =
+      color_dict.FindStr(kNtpAndroidColorPayloadKey);
+  std::optional<sync_pb::UserColorTheme> stored_custom_color =
+      color_payload ? ntp_customization::DecodeColorPayload(*color_payload)
+                    : std::nullopt;
+  if (stored_custom_color.has_value()) {
+    synced_theme_bridge_->OnCustomColorSynced(GenerateAndroidCustomThemeColors(
+        static_cast<SkColor>(stored_custom_color->color()),
+        themes::ProtoEnumToBrowserColorVariant(
+            stored_custom_color->browser_color_variant())));
     return;
   }
 
@@ -382,9 +390,8 @@ void NtpAndroidCustomBackgroundService::GetStoredContinuousThemeAndNotify() {
     return;
   }
 
-  // No user value in either dictionary means the default theme. A custom
-  // background dictionary that exists but is invalid (e.g. partially written)
-  // is not delivered.
+  // No Chrome color, no custom color and no user value in the custom background
+  // dictionary means the default theme.
   if (!pref_service_->GetUserPrefValue(
           prefs::kNtpAndroidCustomBackgroundDict)) {
     synced_theme_bridge_->OnDefaultThemeSynced();
@@ -682,7 +689,12 @@ void NtpAndroidCustomBackgroundService::ApplyChromeColorFromSync(
 void NtpAndroidCustomBackgroundService::ApplyCustomColorFromSync(
     const sync_pb::UserColorTheme& user_color_theme) {
   SetCustomColorPrefs(ntp_customization::EncodeColorPayload(user_color_theme));
-  // TODO(crbug.com/488439751): Report the color to the synced theme bridge.
+  if (synced_theme_bridge_) {
+    synced_theme_bridge_->OnCustomColorSynced(GenerateAndroidCustomThemeColors(
+        static_cast<SkColor>(user_color_theme.color()),
+        themes::ProtoEnumToBrowserColorVariant(
+            user_color_theme.browser_color_variant())));
+  }
 }
 
 void NtpAndroidCustomBackgroundService::ApplyThemeCollectionFromSync(

@@ -175,7 +175,8 @@ class NtpAndroidCustomBackgroundService
   // synced theme bridge as a sync update.
   void ApplyChromeColorFromSync(int color_id, bool daily_refresh_enabled);
 
-  // Stores a synced custom color in preferences.
+  // Stores the custom color via `SetCustomColorPrefs()` and reports it to the
+  // synced theme bridge as a sync update.
   void ApplyCustomColorFromSync(
       const sync_pb::UserColorTheme& user_color_theme);
 

@@ -89,6 +89,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.ntp.NewTabPageUtils;
 import org.chromium.chrome.browser.ntp_customization.policy.NtpCustomizationPolicyManager;
 import org.chromium.chrome.browser.ntp_customization.theme.chrome_colors.NtpThemeColorFromHexInfo;
+import org.chromium.chrome.browser.ntp_customization.theme.chrome_colors.NtpThemeColorInfo;
 import org.chromium.chrome.browser.ntp_customization.theme.chrome_colors.NtpThemeColorInfo.NtpThemeColorId;
 import org.chromium.chrome.browser.ntp_customization.theme.chrome_colors.NtpThemeColorUtils;
 import org.chromium.chrome.browser.ntp_customization.theme.daily_refresh.NtpThemeDailyRefreshManager;
@@ -98,6 +99,7 @@ import org.chromium.chrome.browser.ntp_customization.theme.upload_image.Backgrou
 import org.chromium.chrome.browser.ntp_customization.theme.upload_image.CropImageUtils;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataBase;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataColor;
+import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataCustomizedColor;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataImageBase;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataManager;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataThemeCollection;
@@ -1816,6 +1818,8 @@ public class NtpCustomizationUtils {
      * colors are the same theme whichever color each device currently shows, e.g. the color this
      * device started from, replayed on startup after it rotated.
      *
+     * <p>A custom color matches if all four of its colors equal the persisted ones.
+     *
      * <p>Theme collections are compared with {@link
      * NtpBackgroundDataBase#isSameThemeAcrossDevices}, so an image synced without a primary color
      * (e.g. from iOS) still matches the locally applied copy whose color was extracted from the
@@ -1831,47 +1835,75 @@ public class NtpCustomizationUtils {
             return persistedType == NtpBackgroundType.DEFAULT;
         }
 
-        // TODO(crbug.com/488439751): Check NtpBackgroundDataCustomizedColor once custom hex color
-        // sync is supported.
-        if (syncedBackgroundData instanceof NtpBackgroundDataColor colorData) {
-            if (persistedType != NtpBackgroundType.CHROME_COLOR) return false;
-
-            boolean isDailyRefreshEnabled = colorData.isChromeColorDailyRefreshEnabled();
-            if (isDailyRefreshEnabled
-                    != getIsChromeColorDailyRefreshEnabledFromSharedPreference()) {
-                return false;
-            }
-
-            return isDailyRefreshEnabled
-                    || colorData.getThemeColorId() == getNtpThemeColorIdFromSharedPreference();
+        if (persistedType != syncedBackgroundData.getBackgroundType()) {
+            return false;
         }
 
         return syncedBackgroundData.isSameThemeAcrossDevices(
-                readPersistedThemeCollection(persistedType));
+                readPersistedBackground(persistedType));
     }
 
     /**
-     * Returns the theme collection persisted on this device, or null if the persisted background
-     * isn't a theme collection. Only the data compared by {@link
+     * Returns the background persisted on this device, or null for default, uploaded image, or
+     * incomplete data. Only the data compared by {@link
      * NtpBackgroundDataBase#isSameThemeAcrossDevices} is read.
      *
      * @param persistedType The persisted background type.
      */
-    private static @Nullable NtpBackgroundDataThemeCollection readPersistedThemeCollection(
+    private static @Nullable NtpBackgroundDataBase readPersistedBackground(
             @NtpBackgroundType int persistedType) {
-        if (persistedType != NtpBackgroundType.THEME_COLLECTION) return null;
+        switch (persistedType) {
+            case NtpBackgroundType.CHROME_COLOR:
+                NtpThemeColorInfo colorInfo =
+                        NtpThemeColorUtils.createNtpThemeColorInfo(
+                                getNtpThemeColorIdFromSharedPreference());
+                if (colorInfo == null) return null;
 
-        CustomBackgroundInfo info = getCustomBackgroundInfoFromSharedPreference();
-        if (info == null) return null;
+                return new NtpBackgroundDataColor(
+                        PlatformType.ANDROID,
+                        getIsChromeColorDailyRefreshEnabledFromSharedPreference(),
+                        colorInfo);
+            case NtpBackgroundType.COLOR_FROM_HEX:
+                @ColorInt
+                Integer primaryLight = readNullableColorInt(NTP_CUSTOMIZATION_PRIMARY_COLOR);
+                @ColorInt
+                Integer primaryDark = readNullableColorInt(NTP_CUSTOMIZATION_PRIMARY_COLOR_DARK);
+                @ColorInt
+                Integer backgroundLight =
+                        readNullableColorInt(
+                                ChromePreferenceKeys.NTP_CUSTOMIZATION_BACKGROUND_COLOR);
+                @ColorInt
+                Integer backgroundDark =
+                        readNullableColorInt(
+                                ChromePreferenceKeys.NTP_CUSTOMIZATION_BACKGROUND_COLOR_DARK);
+                if (primaryLight == null
+                        || primaryDark == null
+                        || backgroundLight == null
+                        || backgroundDark == null) {
+                    return null;
+                }
 
-        return new NtpBackgroundDataThemeCollection(
-                PlatformType.ANDROID,
-                info,
-                /* backgroundImageInfo= */ null,
-                /* bitmap= */ null,
-                getCustomizedPrimaryColorFromSharedPreference(),
-                /* fileIdHash= */ null,
-                getProfileBaseNameForThemeImages());
+                return new NtpBackgroundDataCustomizedColor(
+                        PlatformType.ANDROID,
+                        primaryLight,
+                        primaryDark,
+                        backgroundLight,
+                        backgroundDark);
+            case NtpBackgroundType.THEME_COLLECTION:
+                CustomBackgroundInfo info = getCustomBackgroundInfoFromSharedPreference();
+                if (info == null) return null;
+
+                return new NtpBackgroundDataThemeCollection(
+                        PlatformType.ANDROID,
+                        info,
+                        /* backgroundImageInfo= */ null,
+                        /* bitmap= */ null,
+                        getCustomizedPrimaryColorFromSharedPreference(),
+                        /* fileIdHash= */ null,
+                        getProfileBaseNameForThemeImages());
+            default:
+                return null;
+        }
     }
 
     /**

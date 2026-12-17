@@ -532,6 +532,19 @@ public class NtpSyncedThemeManagerUnitTest {
     }
 
     @Test
+    public void testOnCustomColorSynced() {
+        NtpSyncedThemeBridge bridge = initSyncedThemeManagerAndGetBridge();
+
+        bridge.onCustomColorSynced(Color.RED, Color.GREEN, Color.BLUE, Color.YELLOW);
+
+        // The four colors are handed to the config manager.
+        assertEquals(
+                new NtpBackgroundDataCustomizedColor(
+                        PlatformType.ANDROID, Color.RED, Color.GREEN, Color.BLUE, Color.YELLOW),
+                mConfigManagerSpy.getSyncedNtpBackgroundData());
+    }
+
+    @Test
     public void testOnDefaultThemeSynced() {
         NtpCustomizationUtils.setNtpBackgroundTypeToSharedPreference(CHROME_COLOR);
         NtpSyncedThemeBridge bridge = initSyncedThemeManagerAndGetBridge();
@@ -810,6 +823,16 @@ public class NtpSyncedThemeManagerUnitTest {
                                 /* isDailyRefreshEnabled= */ false));
 
         verify(mConfigManagerSpy).onSyncedChromeColorChanged(any());
+    }
+
+    @Test
+    public void testSyncDownload_supersededBySyncedCustomColor() {
+        verifySyncDownloadSuperseded(
+                bridge ->
+                        bridge.onCustomColorSynced(
+                                Color.RED, Color.GREEN, Color.BLUE, Color.YELLOW));
+
+        verify(mConfigManagerSpy).onSyncedCustomizedColorChanged(any());
     }
 
     @Test

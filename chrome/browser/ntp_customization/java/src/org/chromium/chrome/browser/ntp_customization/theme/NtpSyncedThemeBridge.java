@@ -57,6 +57,20 @@ public class NtpSyncedThemeBridge {
          */
         void onChromeColorSynced(@NtpThemeColorId int colorId, boolean isDailyRefreshEnabled);
 
+        /**
+         * Dispatched when a custom color arrives from sync, or is replayed from native preferences.
+         *
+         * @param primaryColorLight The primary color in light mode.
+         * @param primaryColorDark The primary color in dark mode.
+         * @param backgroundColorLight The background color in light mode.
+         * @param backgroundColorDark The background color in dark mode.
+         */
+        void onCustomColorSynced(
+                @ColorInt int primaryColorLight,
+                @ColorInt int primaryColorDark,
+                @ColorInt int backgroundColorLight,
+                @ColorInt int backgroundColorDark);
+
         /** Dispatched when the theme is reset to default from sync. */
         void onDefaultThemeSynced();
 
@@ -230,6 +244,28 @@ public class NtpSyncedThemeBridge {
         if (mObserver == null) return;
 
         mObserver.onChromeColorSynced(colorId, isDailyRefreshEnabled);
+    }
+
+    /**
+     * Called by native code when a custom color theme has been received from Chrome Sync, or is
+     * replayed from native preferences. Dispatches the event to the registered observer.
+     *
+     * @param primaryColorLight The primary color in light mode.
+     * @param primaryColorDark The primary color in dark mode.
+     * @param backgroundColorLight The background color in light mode.
+     * @param backgroundColorDark The background color in dark mode.
+     */
+    @CalledByNative
+    @VisibleForTesting
+    void onCustomColorSynced(
+            @ColorInt int primaryColorLight,
+            @ColorInt int primaryColorDark,
+            @ColorInt int backgroundColorLight,
+            @ColorInt int backgroundColorDark) {
+        if (mObserver == null) return;
+
+        mObserver.onCustomColorSynced(
+                primaryColorLight, primaryColorDark, backgroundColorLight, backgroundColorDark);
     }
 
     /**

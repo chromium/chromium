@@ -1464,6 +1464,41 @@ public class NtpCustomizationConfigManagerUnitTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC)
+    public void testOnSyncedCustomizedColorChanged() {
+        NtpCustomizationConfigManager manager = createConfigManagerWithListener();
+        NtpBackgroundDataCustomizedColor customizedColorData = createTestHexColorData();
+
+        manager.onSyncedCustomizedColorChanged(customizedColorData);
+
+        assertPersistedBackgroundType(NtpBackgroundType.COLOR_FROM_HEX);
+        assertHexColorDataPersisted();
+        assertEquals(customizedColorData, manager.getSyncedNtpBackgroundData());
+        // The active in-memory state isn't changed until the synced theme is applied.
+        assertEquals(NtpBackgroundType.DEFAULT, manager.getBackgroundType());
+
+        manager.maybeApplyBackgroundUpdateFromDeviceSync(mContext);
+
+        assertEquals(customizedColorData, manager.getNtpBackgroundData());
+        verify(mNtpThemeStateProvider).notifyApplyThemeChanges();
+        // A theme that came from sync isn't written back to native.
+        verify(mNtpSyncedThemeManager, never()).onThemeCommitted(any());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC)
+    public void testOnSyncedCustomizedColorChanged_sameColor_isIgnored() {
+        NtpCustomizationConfigManager manager = createConfigManagerWithListener();
+        manager.onBackgroundDataChanged(mContext, createTestHexColorData());
+
+        manager.onSyncedCustomizedColorChanged(createTestHexColorData());
+
+        assertNull(manager.getSyncedNtpBackgroundData());
+        manager.maybeApplyBackgroundUpdateFromDeviceSync(mContext);
+        verify(mNtpThemeStateProvider, never()).notifyApplyThemeChanges();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC)
     public void testOnSyncedChromeColorChanged_clearsActiveHexColorData() {
         NtpCustomizationConfigManager manager = createConfigManagerWithListener();
         manager.onBackgroundDataChanged(mContext, createTestHexColorData());

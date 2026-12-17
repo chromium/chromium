@@ -97,6 +97,7 @@ import org.chromium.chrome.browser.ntp_customization.theme.theme_collections.Cus
 import org.chromium.chrome.browser.ntp_customization.theme.theme_collections.CustomBackgroundInfo.CustomBackgroundInfoVersion;
 import org.chromium.chrome.browser.ntp_customization.theme.upload_image.BackgroundImageInfo;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataColor;
+import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataCustomizedColor;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataImageBase;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataThemeCollection;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataUploadImage;
@@ -2498,6 +2499,13 @@ public class NtpCustomizationUtilsUnitTest {
                 NtpCustomizationUtils.isSyncedBackgroundPersisted(
                         createThemeCollectionCandidate(
                                 createCustomBackgroundInfo(), /* primaryColor= */ null)));
+        // An invalid persisted color ID does not match.
+        persistChromeColor(NtpThemeColorId.NUM_ENTRIES, /* isDailyRefreshEnabled= */ false);
+        assertFalse(
+                NtpCustomizationUtils.isSyncedBackgroundPersisted(
+                        createColorData(
+                                NtpThemeColorId.NTP_COLORS_BLUE,
+                                /* isDailyRefreshEnabled= */ false)));
     }
 
     @Test
@@ -2563,6 +2571,42 @@ public class NtpCustomizationUtilsUnitTest {
         assertFalse(
                 NtpCustomizationUtils.isSyncedBackgroundPersisted(
                         /* syncedBackgroundData= */ null));
+    }
+
+    @Test
+    public void testIsSyncedBackgroundPersisted_customizedColor() {
+        NtpBackgroundDataCustomizedColor customizedColorData =
+                createCustomizedColorData(Color.RED, Color.GREEN, Color.BLUE, Color.YELLOW);
+        // Nothing is persisted yet.
+        assertFalse(NtpCustomizationUtils.isSyncedBackgroundPersisted(customizedColorData));
+
+        NtpCustomizationUtils.setNtpBackgroundTypeToSharedPreference(
+                NtpBackgroundType.COLOR_FROM_HEX);
+        NtpCustomizationUtils.saveThemeColorFromHexInfoToSharedPreference(
+                customizedColorData.getNtpThemeColorFromHexInfo());
+
+        assertTrue(NtpCustomizationUtils.isSyncedBackgroundPersisted(customizedColorData));
+        // Each of the four colors is compared.
+        assertFalse(
+                NtpCustomizationUtils.isSyncedBackgroundPersisted(
+                        createCustomizedColorData(
+                                Color.BLACK, Color.GREEN, Color.BLUE, Color.YELLOW)));
+        assertFalse(
+                NtpCustomizationUtils.isSyncedBackgroundPersisted(
+                        createCustomizedColorData(
+                                Color.RED, Color.BLACK, Color.BLUE, Color.YELLOW)));
+        assertFalse(
+                NtpCustomizationUtils.isSyncedBackgroundPersisted(
+                        createCustomizedColorData(
+                                Color.RED, Color.GREEN, Color.BLACK, Color.YELLOW)));
+        assertFalse(
+                NtpCustomizationUtils.isSyncedBackgroundPersisted(
+                        createCustomizedColorData(
+                                Color.RED, Color.GREEN, Color.BLUE, Color.BLACK)));
+        // A missing persisted color key does not match.
+        ChromeSharedPreferences.getInstance()
+                .removeKey(ChromePreferenceKeys.NTP_CUSTOMIZATION_BACKGROUND_COLOR_DARK);
+        assertFalse(NtpCustomizationUtils.isSyncedBackgroundPersisted(customizedColorData));
     }
 
     @Test
@@ -2808,6 +2852,20 @@ public class NtpCustomizationUtilsUnitTest {
     private NtpBackgroundDataColor createColorData(
             @NtpThemeColorId int colorId, boolean isDailyRefreshEnabled) {
         return new NtpBackgroundDataColor(PlatformType.ANDROID, colorId, isDailyRefreshEnabled);
+    }
+
+    /** Creates a custom color with the given four colors. */
+    private static NtpBackgroundDataCustomizedColor createCustomizedColorData(
+            @ColorInt int primaryColorLight,
+            @ColorInt int primaryColorDark,
+            @ColorInt int backgroundColorLight,
+            @ColorInt int backgroundColorDark) {
+        return new NtpBackgroundDataCustomizedColor(
+                PlatformType.ANDROID,
+                primaryColorLight,
+                primaryColorDark,
+                backgroundColorLight,
+                backgroundColorDark);
     }
 
     /** Persists a Chrome color with the given color ID and daily refresh setting locally. */

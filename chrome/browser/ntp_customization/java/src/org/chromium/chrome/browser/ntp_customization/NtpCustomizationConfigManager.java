@@ -574,6 +574,25 @@ public class NtpCustomizationConfigManager {
     }
 
     /**
+     * Called when a new custom color theme has been received from Chrome Sync. Ignored if the
+     * custom color is already persisted on this device.
+     *
+     * @param customizedColorData The synced custom color data.
+     */
+    public void onSyncedCustomizedColorChanged(
+            NtpBackgroundDataCustomizedColor customizedColorData) {
+        if (!maybeClearForSyncedBackground(customizedColorData)) return;
+
+        NtpCustomizationUtils.setNtpBackgroundTypeToSharedPreference(
+                NtpBackgroundType.COLOR_FROM_HEX);
+        NtpCustomizationUtils.saveThemeColorFromHexInfoToSharedPreference(
+                customizedColorData.getNtpThemeColorFromHexInfo());
+
+        mSyncedNtpBackgroundData = customizedColorData;
+        mIsPersistedThemeReplacedBySync = true;
+    }
+
+    /**
      * Called when a theme reset to default has been received from Chrome Sync. Ignored if the
      * default theme is already persisted on this device.
      */

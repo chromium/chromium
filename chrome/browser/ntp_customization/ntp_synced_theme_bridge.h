@@ -8,6 +8,7 @@
 #include "base/android/scoped_java_ref.h"
 
 class Profile;
+struct AndroidCustomThemeColors;
 
 // The C++ counterpart to NtpSyncedThemeBridge.java. It reports synced theme
 // changes from NtpAndroidCustomBackgroundService to its Java peer, which it
@@ -37,6 +38,10 @@ class NtpSyncedThemeBridge {
   // Called when a Chrome color is synced from Chrome Sync, or replayed from
   // preferences.
   virtual void OnChromeColorSynced(int color_id, bool daily_refresh_enabled);
+
+  // Called when a custom color is synced from Chrome Sync, or replayed from
+  // preferences. `colors` are the colors generated from it.
+  virtual void OnCustomColorSynced(const AndroidCustomThemeColors& colors);
 
   // Called when the default theme is restored from Chrome Sync.
   virtual void OnDefaultThemeSynced();

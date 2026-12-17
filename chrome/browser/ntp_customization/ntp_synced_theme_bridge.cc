@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ntp_customization/ntp_synced_theme_bridge.h"
 
+#include <cstdint>
 #include <optional>
 #include <string>
 
@@ -13,6 +14,7 @@
 #include "chrome/browser/ntp_customization/ntp_android_custom_background_service.h"
 #include "chrome/browser/ntp_customization/ntp_android_custom_background_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/themes/android/theme_utils_android.h"
 #include "components/themes/ntp_custom_background_service_base.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkColor.h"
@@ -53,6 +55,16 @@ void NtpSyncedThemeBridge::OnChromeColorSynced(int color_id,
   JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_NtpSyncedThemeBridge_onChromeColorSynced(env, j_java_obj_, color_id,
                                                 daily_refresh_enabled);
+}
+
+void NtpSyncedThemeBridge::OnCustomColorSynced(
+    const AndroidCustomThemeColors& colors) {
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  Java_NtpSyncedThemeBridge_onCustomColorSynced(
+      env, j_java_obj_, static_cast<int32_t>(colors.primary_light),
+      static_cast<int32_t>(colors.primary_dark),
+      static_cast<int32_t>(colors.background_light),
+      static_cast<int32_t>(colors.background_dark));
 }
 
 void NtpSyncedThemeBridge::OnDefaultThemeSynced() {

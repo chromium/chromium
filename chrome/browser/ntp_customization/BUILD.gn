@@ -492,6 +492,7 @@ source_set("unit_tests") {
     ":ntp_customization",
     "//base",
     "//base/test:test_support",
+    "//chrome/browser/themes/android:theme_utils",
     "//chrome/common:constants",
     "//chrome/test:test_support",
     "//components/application_locale_storage",
@@ -501,5 +502,6 @@ source_set("unit_tests") {
     "//skia",
     "//testing/gmock",
     "//testing/gtest",
+    "//ui/base/mojom",
   ]
 }

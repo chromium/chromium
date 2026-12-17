@@ -15,6 +15,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import android.graphics.Color;
+
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -101,12 +103,14 @@ public class NtpSyncedThemeBridgeUnitTest {
         mNtpSyncedThemeBridge.onThemeCollectionUpdated(/* isImageFromSync= */ true);
         mNtpSyncedThemeBridge.onChromeColorSynced(
                 THEME_COLOR_ID, /* isDailyRefreshEnabled= */ false);
+        mNtpSyncedThemeBridge.onCustomColorSynced(Color.RED, Color.GREEN, Color.BLUE, Color.YELLOW);
         mNtpSyncedThemeBridge.onDefaultThemeSynced();
         mNtpSyncedThemeBridge.onThemeSyncReady();
 
         verify(mNatives, never()).getCustomBackgroundInfo(any());
         verify(mObserver, never()).onThemeCollectionImageAvailable(any(), any(), anyBoolean());
         verify(mObserver, never()).onChromeColorSynced(anyInt(), anyBoolean());
+        verify(mObserver, never()).onCustomColorSynced(anyInt(), anyInt(), anyInt(), anyInt());
         verify(mObserver, never()).onDefaultThemeSynced();
         verify(mObserver, never()).onThemeSyncReady();
     }
@@ -151,6 +155,9 @@ public class NtpSyncedThemeBridgeUnitTest {
         mNtpSyncedThemeBridge.onChromeColorSynced(
                 THEME_COLOR_ID, /* isDailyRefreshEnabled= */ true);
         verify(mObserver).onChromeColorSynced(THEME_COLOR_ID, /* isDailyRefreshEnabled= */ true);
+
+        mNtpSyncedThemeBridge.onCustomColorSynced(Color.RED, Color.GREEN, Color.BLUE, Color.YELLOW);
+        verify(mObserver).onCustomColorSynced(Color.RED, Color.GREEN, Color.BLUE, Color.YELLOW);
 
         mNtpSyncedThemeBridge.onDefaultThemeSynced();
         verify(mObserver).onDefaultThemeSynced();

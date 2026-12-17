@@ -67,10 +67,10 @@ public class NtpSyncedThemeManager
     private @Nullable ImageFetcher mImageFetcher;
     private @Nullable NtpSyncedThemeBridge mNtpSyncedThemeBridge;
     // Cancels the callback of the in-flight download when a newer download starts or the current
-    // download is invalidated (by a local theme commit, a synced Chrome color, a default theme
-    // reset, or destroy), so that any stale result is dropped when it arrives. Sync wins over a
-    // pre-fetch: a sync update replaces an in-flight pre-fetch, while a pre-fetch is ignored
-    // during a sync download.
+    // download is invalidated (by a local theme commit, a synced Chrome color or custom color, a
+    // default theme reset, or destroy), so that any stale result is dropped when it arrives. Sync
+    // wins over a pre-fetch: a sync update replaces an in-flight pre-fetch, while a pre-fetch is
+    // ignored during a sync download.
     private @Nullable CallbackController mDownloadCallbackController;
     // Whether a synced theme collection image is actively downloading via mImageFetcher, i.e. a
     // synced theme is about to be applied, rather than the next image pre-fetched for the local
@@ -309,6 +309,33 @@ public class NtpSyncedThemeManager
         NtpBackgroundDataColor colorData =
                 new NtpBackgroundDataColor(PlatformType.ANDROID, colorId, isDailyRefreshEnabled);
         mNtpCustomizationConfigManager.onSyncedChromeColorChanged(colorData);
+        maybeNotifyReadinessCallbacks();
+    }
+
+    /**
+     * Called when a custom color has arrived from sync, or was replayed from native preferences.
+     *
+     * @param primaryColorLight The primary color in light mode.
+     * @param primaryColorDark The primary color in dark mode.
+     * @param backgroundColorLight The background color in light mode.
+     * @param backgroundColorDark The background color in dark mode.
+     */
+    @Override
+    public void onCustomColorSynced(
+            @ColorInt int primaryColorLight,
+            @ColorInt int primaryColorDark,
+            @ColorInt int backgroundColorLight,
+            @ColorInt int backgroundColorDark) {
+        invalidateInFlightDownload();
+
+        NtpBackgroundDataCustomizedColor customizedColorData =
+                new NtpBackgroundDataCustomizedColor(
+                        PlatformType.ANDROID,
+                        primaryColorLight,
+                        primaryColorDark,
+                        backgroundColorLight,
+                        backgroundColorDark);
+        mNtpCustomizationConfigManager.onSyncedCustomizedColorChanged(customizedColorData);
         maybeNotifyReadinessCallbacks();
     }
 
