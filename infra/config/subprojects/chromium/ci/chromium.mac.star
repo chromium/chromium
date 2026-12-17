@@ -99,6 +99,7 @@ ci.builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.MAC,
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -154,6 +155,7 @@ ci.builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.MAC,
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -200,6 +202,7 @@ ci.builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.MAC,
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -346,6 +349,7 @@ ci.builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.MAC,
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -1205,6 +1209,7 @@ ios_builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.IOS,
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -1406,6 +1411,7 @@ ios_builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.IOS,
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -1474,6 +1480,7 @@ ios_builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.IOS,
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [

@@ -12,6 +12,7 @@ load("@chromium-luci//ci.star", "ci")
 load("@chromium-luci//consoles.star", "consoles")
 load("@chromium-luci//gn_args.star", "gn_args")
 load("@chromium-luci//html.star", "linkify")
+load("@chromium-luci//structs.star", "structs")
 load("@chromium-luci//targets.star", "targets")
 load("//lib/ci_constants.star", "ci_constants")
 load("//lib/siso.star", "siso")
@@ -2845,7 +2846,12 @@ fyi_mac_builder(
     description_html = "Mac Release build and test with enable_separate_renderer_binary=true.",
     schedule = "triggered",
     triggered_by = [],
-    builder_spec = builder_config.copy_from("ci/Mac Builder"),
+    # TODO(crbug.com/597212475): Keep gn_check_generated from Mac Builder once
+    # gn gen --check passes with separate_renderer.
+    builder_spec = builder_config.copy_from(
+        "ci/Mac Builder",
+        lambda spec: structs.evolve(spec, gn_check_generated = None),
+    ),
     gn_args = gn_args.config(
         configs = [
             "ci/Mac Builder",

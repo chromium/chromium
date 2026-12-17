@@ -88,6 +88,7 @@ ci.builder(
                 "amd64-generic",
             ],
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -139,6 +140,7 @@ ci.builder(
                 "amd64-generic",
             ],
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -199,6 +201,7 @@ ci.builder(
                 "amd64-generic",
             ],
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -256,6 +259,7 @@ ci.builder(
             ],
             cros_boards_with_qemu_images = "amd64-generic-vm",
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -713,6 +717,7 @@ ci.builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.CHROMEOS,
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
