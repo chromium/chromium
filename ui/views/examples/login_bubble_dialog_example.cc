@@ -16,10 +16,13 @@
 #include "ui/views/border.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/label.h"
+#include "ui/views/examples/example_layout.h"
 #include "ui/views/examples/grit/views_examples_resources.h"
-#include "ui/views/layout/box_layout.h"
 #include "ui/views/layout/layout_provider.h"
 #include "ui/views/layout/table_layout.h"
+#include "ui/views/layout/table_layout_view.h"
+#include "ui/views/metadata/view_factory.h"
+#include "ui/views/view.h"
 
 using l10n_util::GetStringUTF16;
 
@@ -122,37 +125,49 @@ void LoginBubbleDialogExample::CreateExampleView(View* container) {
   const int label_padding = LayoutProvider::Get()->GetDistanceMetric(
       views::DISTANCE_RELATED_LABEL_HORIZONTAL);
 
-  container->SetLayoutManager(std::make_unique<TableLayout>())
-      ->AddColumn(LayoutAlignment::kStart, LayoutAlignment::kStretch,
-                  TableLayout::kFixedSize,
-                  TableLayout::ColumnSize::kUsePreferred, 0, 0)
-      .AddPaddingColumn(TableLayout::kFixedSize, label_padding)
-      .AddColumn(LayoutAlignment::kStart, LayoutAlignment::kStretch, 1.0,
-                 TableLayout::ColumnSize::kUsePreferred, 0, 0)
-      .AddPaddingRow(TableLayout::kFixedSize, related_control_padding)
-      .AddRows(1, TableLayout::kFixedSize)
-      .AddPaddingRow(TableLayout::kFixedSize, related_control_padding)
-      .AddRows(1, TableLayout::kFixedSize)
-      .AddPaddingRow(TableLayout::kFixedSize, related_control_padding)
-      .AddRows(1, TableLayout::kFixedSize);
+  auto show_login_bubble = [](LoginBubbleDialogExample* example) {
+    LoginBubbleDialogView::Show(
+        example->button_, BubbleBorder::TOP_LEFT,
+        base::BindOnce(&LoginBubbleDialogExample::OnSubmit,
+                       base::Unretained(example)));
+  };
 
-  button_ = container->AddChildView(std::make_unique<MdTextButton>(
-      Button::PressedCallback(), GetStringUTF16(IDS_LOGIN_SHOW_BUTTON_LABEL)));
-  button_->SetCallback(base::BindRepeating(
-      &LoginBubbleDialogView::Show, button_, BubbleBorder::TOP_LEFT,
-      base::BindRepeating(&LoginBubbleDialogExample::OnSubmit,
-                          base::Unretained(this))));
-  container->AddChildView(std::make_unique<View>());
-
-  username_label_ = container->AddChildView(std::make_unique<Label>(
-      l10n_util::GetStringUTF16(IDS_LOGIN_USERNAME_LABEL)));
-  username_label_->SetVisible(false);
-  username_input_ = container->AddChildView(std::make_unique<Label>());
-
-  password_label_ = container->AddChildView(std::make_unique<Label>(
-      l10n_util::GetStringUTF16(IDS_LOGIN_PASSWORD_LABEL)));
-  password_label_->SetVisible(false);
-  password_input_ = container->AddChildView(std::make_unique<Label>());
+  Builder<View>(container)
+      .SetUseDefaultFillLayout(true)
+      .AddChild(CreateExampleLayout().AddChild(
+          Builder<TableLayoutView>()
+              .AddColumn(LayoutAlignment::kStart, LayoutAlignment::kStretch,
+                         TableLayout::kFixedSize,
+                         TableLayout::ColumnSize::kUsePreferred, 0, 0)
+              .AddPaddingColumn(TableLayout::kFixedSize, label_padding)
+              .AddColumn(LayoutAlignment::kStart, LayoutAlignment::kStretch,
+                         1.0, TableLayout::ColumnSize::kUsePreferred, 0, 0)
+              .AddRows(1, TableLayout::kFixedSize, 0)
+              .AddPaddingRow(TableLayout::kFixedSize, related_control_padding)
+              .AddRows(1, TableLayout::kFixedSize, 0)
+              .AddPaddingRow(TableLayout::kFixedSize, related_control_padding)
+              .AddRows(1, TableLayout::kFixedSize, 0)
+              .AddChildren(
+                  // Row 1: the button that shows the login bubble.
+                  Builder<MdTextButton>()
+                      .CopyAddressTo(&button_)
+                      .SetText(GetStringUTF16(IDS_LOGIN_SHOW_BUTTON_LABEL))
+                      .SetCallback(base::BindRepeating(show_login_bubble,
+                                                       base::Unretained(this))),
+                  Builder<View>(),
+                  // Rows 2 and 3: the submitted credentials, shown by
+                  // OnSubmit().
+                  Builder<Label>()
+                      .CopyAddressTo(&username_label_)
+                      .SetText(GetStringUTF16(IDS_LOGIN_USERNAME_LABEL))
+                      .SetVisible(false),
+                  Builder<Label>().CopyAddressTo(&username_input_),
+                  Builder<Label>()
+                      .CopyAddressTo(&password_label_)
+                      .SetText(GetStringUTF16(IDS_LOGIN_PASSWORD_LABEL))
+                      .SetVisible(false),
+                  Builder<Label>().CopyAddressTo(&password_input_))))
+      .BuildChildren();
 }
 
 void LoginBubbleDialogExample::OnSubmit(std::u16string_view username,
