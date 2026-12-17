@@ -20,6 +20,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.supplier.ObservableSuppliers;
@@ -40,7 +41,10 @@ import org.chromium.url.JUnitTestGURLs;
 public class DseNewTabUrlManagerUnitTest {
     private static final String SEARCH_URL = JUnitTestGURLs.SEARCH_URL.getSpec();
     private static final String NEW_TAB_URL = JUnitTestGURLs.NTP_URL.getSpec();
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     @Mock private Profile mProfile;
     private final SettableMonotonicObservableSupplier<Profile> mProfileSupplier =
             ObservableSuppliers.createMonotonic();
@@ -56,11 +60,6 @@ public class DseNewTabUrlManagerUnitTest {
     public void setUp() {
         mSharedPreferenceManager = ChromeSharedPreferences.getInstance();
 
-        doReturn(SEARCH_URL).when(mTemplateUrl).getURL();
-        doReturn(NEW_TAB_URL).when(mTemplateUrl).getNewTabURL();
-        doReturn(mTemplateUrl).when(mTemplateUrlService).getDefaultSearchEngineTemplateUrl();
-
-        doReturn(false).when(mProfile).isOffTheRecord();
         ProfileManager.setLastUsedProfileForTesting(mProfile);
         TemplateUrlServiceFactory.setInstanceForTesting(mTemplateUrlService);
 
@@ -79,9 +78,12 @@ public class DseNewTabUrlManagerUnitTest {
         assertNull(DseNewTabUrlManager.getDseNewTabUrl(mTemplateUrlService));
 
         doReturn(false).when(mTemplateUrlService).isDefaultSearchEngineGoogle();
+        doReturn(mTemplateUrl).when(mTemplateUrlService).getDefaultSearchEngineTemplateUrl();
+        doReturn(NEW_TAB_URL).when(mTemplateUrl).getNewTabURL();
         assertEquals(NEW_TAB_URL, DseNewTabUrlManager.getDseNewTabUrl(mTemplateUrlService));
 
         doReturn(null).when(mTemplateUrl).getNewTabURL();
+        doReturn(SEARCH_URL).when(mTemplateUrl).getURL();
         assertEquals(SEARCH_URL, DseNewTabUrlManager.getDseNewTabUrl(mTemplateUrlService));
     }
 
@@ -104,6 +106,8 @@ public class DseNewTabUrlManagerUnitTest {
     public void testOnTemplateURLServiceChanged() {
         // Sets the DSE isn't Google.
         doReturn(false).when(mTemplateUrlService).isDefaultSearchEngineGoogle();
+        doReturn(mTemplateUrl).when(mTemplateUrlService).getDefaultSearchEngineTemplateUrl();
+        doReturn(NEW_TAB_URL).when(mTemplateUrl).getNewTabURL();
         mProfileSupplier.set(mProfile);
 
         // Verifies that the SharedPreference is updated once the TemplateUrlService is ready.

@@ -17,6 +17,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.supplier.ObservableSuppliers;
@@ -29,7 +30,8 @@ import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 /** Unit tests for {@link MultiInstanceHeadlessTabModelObserver}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class MultiInstanceHeadlessTabModelObserverUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     private static final int WINDOW_ID = 2;
 
@@ -46,13 +48,18 @@ public class MultiInstanceHeadlessTabModelObserverUnitTest {
         ChromeMultiInstancePersistentStore.ensureInitialized();
         TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
 
-        when(mTabModelSelector.getModel(/* incognito= */ false)).thenReturn(mNormalTabModel);
-        when(mTabModelSelector.getModel(/* incognito= */ true)).thenReturn(mIncognitoTabModel);
-        when(mTabModelSelector.isTabStateInitialized()).thenReturn(true);
         when(mTabModelSelector.getCurrentTabModelSupplier())
                 .thenReturn(ObservableSuppliers.createMonotonic(mNormalTabModel));
 
         mObserver = new MultiInstanceHeadlessTabModelObserver(mTabModelSelector, WINDOW_ID);
+    }
+
+    private void setupTabCounts(int normalCount, int incognitoCount) {
+        when(mTabModelSelector.isTabStateInitialized()).thenReturn(true);
+        when(mTabModelSelector.getModel(/* incognito= */ false)).thenReturn(mNormalTabModel);
+        when(mTabModelSelector.getModel(/* incognito= */ true)).thenReturn(mIncognitoTabModel);
+        when(mNormalTabModel.getCount()).thenReturn(normalCount);
+        when(mIncognitoTabModel.getCount()).thenReturn(incognitoCount);
     }
 
     @After
@@ -62,8 +69,7 @@ public class MultiInstanceHeadlessTabModelObserverUnitTest {
 
     @Test
     public void testTabsRemaining_doesNotShutdown() {
-        when(mNormalTabModel.getCount()).thenReturn(1);
-        when(mIncognitoTabModel.getCount()).thenReturn(0);
+        setupTabCounts(/* normalCount= */ 1, /* incognitoCount= */ 0);
 
         ChromeMultiInstancePersistentStore.writeLastAccessedTime(WINDOW_ID);
 
@@ -76,8 +82,7 @@ public class MultiInstanceHeadlessTabModelObserverUnitTest {
 
     @Test
     public void testNoTabsRemaining_shutdownHeadless() {
-        when(mNormalTabModel.getCount()).thenReturn(0);
-        when(mIncognitoTabModel.getCount()).thenReturn(0);
+        setupTabCounts(/* normalCount= */ 0, /* incognitoCount= */ 0);
 
         ChromeMultiInstancePersistentStore.writeLastAccessedTime(WINDOW_ID);
         Assert.assertTrue(ChromeMultiInstancePersistentStore.hasInstance(WINDOW_ID));
@@ -92,8 +97,7 @@ public class MultiInstanceHeadlessTabModelObserverUnitTest {
 
     @Test
     public void testDidAddTab() {
-        when(mNormalTabModel.getCount()).thenReturn(2);
-        when(mIncognitoTabModel.getCount()).thenReturn(1);
+        setupTabCounts(/* normalCount= */ 2, /* incognitoCount= */ 1);
 
         ChromeMultiInstancePersistentStore.writeLastAccessedTime(WINDOW_ID);
 
@@ -110,8 +114,7 @@ public class MultiInstanceHeadlessTabModelObserverUnitTest {
 
     @Test
     public void testOnFinishingTabClosure() {
-        when(mNormalTabModel.getCount()).thenReturn(1);
-        when(mIncognitoTabModel.getCount()).thenReturn(1);
+        setupTabCounts(/* normalCount= */ 1, /* incognitoCount= */ 1);
 
         ChromeMultiInstancePersistentStore.writeLastAccessedTime(WINDOW_ID);
 
