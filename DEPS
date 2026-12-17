@@ -557,7 +557,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling llvm-libc
   # and whatever else without interference from each other.
-  'compiler_rt_revision': 'e7de9dad2ecc9080d3436fc1529a8e82cfee9be2',
+  'compiler_rt_revision': 'f2f1f518ee7a60317d0c94cda8c6f404419854e9',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling clusterfuzz-data
   # and whatever else without interference from each other.
