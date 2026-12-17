@@ -60,6 +60,8 @@ android_resources("java_resources") {
     "java/res/layout/price_tracking_layout.xml",
     "java/res/values/dimens.xml",
   ]
+
+  deps = [ "//chrome/browser/commerce/android:shared_java_resources" ]
 }
 
 robolectric_library("junit") {

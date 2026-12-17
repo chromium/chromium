@@ -11,10 +11,6 @@ found in the LICENSE file.
         <attr name="url" format="string" />
     </declare-styleable>
 
-    <declare-styleable name="BookmarkTextInputLayout">
-        <attr name="emptyErrorMessage" format="string" />
-    </declare-styleable>
-
     <declare-styleable name="ExploreSitesTileView">
         <attr name="iconCornerRadius" format="dimension"/>
     </declare-styleable>
@@ -29,9 +25,4 @@ found in the LICENSE file.
 
     <!-- Custom states for TintedCompositorButton -->
     <attr name="state_peripheral_pressed" format="boolean" />
-
-    <!-- Corner radii of the improved_bookmark_row_position_* backgrounds,
-         set by the ThemeOverlay.BookmarkRow.ListPosition.* overlays. -->
-    <attr name="bookmarkRowTopRadius" format="dimension" />
-    <attr name="bookmarkRowBottomRadius" format="dimension" />
 </resources>

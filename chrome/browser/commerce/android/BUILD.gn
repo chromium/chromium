@@ -71,6 +71,16 @@ android_library("commerce_bottom_sheet_content_java") {
   ]
 }
 
+# Separate from :java_resources so modular features can use shared commerce
+# resources without depending on chrome_app_java_resources.
+android_resources("shared_java_resources") {
+  sources = [
+    "java/res_shared/drawable/price_tracking_disabled.xml",
+    "java/res_shared/values/styles.xml",
+  ]
+  deps = [ "//components/browser_ui/styles/android:java_resources" ]
+}
+
 android_resources("java_resources") {
   sources = [
     "java/res/drawable/commerce_content_item_container_background.xml",

@@ -8,4 +8,5 @@ found in the LICENSE file.
 
 <resources>
   <item type="id" name="bookmarks_bar_empty_view" />
+  <item type="id" name="search_menu_id" />
 </resources>

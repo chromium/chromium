@@ -284,7 +284,6 @@ found in the LICENSE file.
     <item type="id" name="passwords_and_autofill_parent_menu_id" />
     <item type="id" name="payment_methods_menu_id" />
     <item type="id" name="pin_tab_menu_id" />
-    <item type="id" name="preferences_id" />
     <item type="id" name="qr_code_menu_id" />
     <item type="id" name="quick_delete_divider_line_id" />
     <item type="id" name="quick_delete_menu_id" />

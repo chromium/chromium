@@ -9,4 +9,5 @@ found in the LICENSE file.
     <!-- App menu item custom tags -->
     <item type="id" name="menu_item_enter_anim_id" />
     <item type="id" name="empty_item_menu_id" />
+    <item type="id" name="preferences_id" />
 </resources>

@@ -169,13 +169,6 @@ found in the LICENSE file.
         <item name="android:navigationBarDividerColor">@null</item>
         <item name="android:windowLightNavigationBar">false</item>
     </style>
-    <!-- Clears fixed-height constraints so dialog wraps content to spec. -->
-    <style
-        name="ThemeOverlay.Chromium.DialogWhenLarge.ContentWrapping"
-        parent="">
-        <item name="windowFixedHeightMajor">@null</item>
-        <item name="windowFixedHeightMinor">@null</item>
-    </style>
 
     <!-- Theme variation for low-end devices.
 
@@ -401,13 +394,6 @@ found in the LICENSE file.
         <item name="android:textColorHint">@macro/default_text_color_secondary</item>
     </style>
 
-    <!-- Bookmarks -->
-    <style name="BookmarkSaveFlowContainer">
-        <item name="android:paddingVertical">18dp</item>
-        <item name="android:paddingStart">12dp</item>
-        <item name="android:paddingEnd">8dp</item>
-    </style>
-
     <!-- Incognito New Tab Page -->
     <style name="TextAppearance.IncognitoNewTabLearnMoreLinkModern">
         <item name="android:textColor">@color/default_text_color_link_light</item>
@@ -480,71 +466,6 @@ found in the LICENSE file.
     <!--  Dialog for notification blocked message.  -->
     <style name="NotificationBlockedDialogContent" parent="AlertDialogContent">
         <item name="android:paddingBottom">12dp</item>
-    </style>
-
-     <!-- Bookmark styles -->
-    <style name="TextAppearance.SpecialFolderChildCount" parent="TextAppearance.TextLarge.OnAccent1Container" tools:ignore="SpUsage">
-        <!-- The same as the regular style, but using dp instead of sp. -->
-        <item name="android:textSize">16dp</item>
-    </style>
-    <style name="TextAppearance.RegularFolderChildCount" parent="TextAppearance.TextLarge.Primary" tools:ignore="SpUsage">
-        <!-- The same as the regular style, but using dp instead of sp. -->
-        <item name="android:textSize">16dp</item>
-    </style>
-
-    <!-- Corner radii of a bookmark row based on its position within a run of
-         consecutive rows. Applied when loading the
-         improved_bookmark_row_position_* backgrounds. -->
-    <style name="ThemeOverlay.BookmarkRow.ListPosition.Solo" parent="">
-        <item name="bookmarkRowTopRadius">
-            @dimen/improved_bookmark_row_outer_corner_radius
-        </item>
-        <item name="bookmarkRowBottomRadius">
-            @dimen/improved_bookmark_row_outer_corner_radius
-        </item>
-    </style>
-    <style name="ThemeOverlay.BookmarkRow.ListPosition.Top" parent="">
-        <item name="bookmarkRowTopRadius">
-            @dimen/improved_bookmark_row_outer_corner_radius
-        </item>
-        <item name="bookmarkRowBottomRadius">
-            @dimen/improved_bookmark_row_inner_corner_radius
-        </item>
-    </style>
-    <style name="ThemeOverlay.BookmarkRow.ListPosition.Middle" parent="">
-        <item name="bookmarkRowTopRadius">
-            @dimen/improved_bookmark_row_inner_corner_radius
-        </item>
-        <item name="bookmarkRowBottomRadius">
-            @dimen/improved_bookmark_row_inner_corner_radius
-        </item>
-    </style>
-    <style name="ThemeOverlay.BookmarkRow.ListPosition.Bottom" parent="">
-        <item name="bookmarkRowTopRadius">
-            @dimen/improved_bookmark_row_inner_corner_radius
-        </item>
-        <item name="bookmarkRowBottomRadius">
-            @dimen/improved_bookmark_row_outer_corner_radius
-        </item>
-    </style>
-
-     <!-- Magic Stack styles -->
-    <style name="TextAppearance.ShoppingPriceDropSmallText" parent="TextAppearance.TextSmall.Secondary">
-        <item name="android:textColor">@color/price_indicator_text_color</item>
-    </style>
-
-    <!--
-        TODO(crbug.com/40900841): Tinting the drawable for the popup theme doesn't work in clank.
-        The "colorAccent" attribute works in a standalone Android project, but it doesn't have any
-        effect in clank.
-    -->
-    <style name="ModernToolbarPopupTheme">
-        <item name="android:listChoiceIndicatorSingle">@drawable/checkmark_selection_drawable</item>
-        <item name="android:listChoiceIndicatorMultiple">@drawable/checkmark_selection_drawable</item>
-        <item name="android:itemTextAppearance">@style/TextAppearance.DensityAdaptive.TextLarge.Primary</item>
-        <item name="android:letterSpacing">0</item>
-        <item name="android:lineSpacingExtra">0dp</item>
-        <item name="listPreferredItemHeightSmall">?attr/listItemHeight</item>
     </style>
 
     <style name="Theme.Chromium.Widget" parent="Theme.BrowserUI.DayNight" />

@@ -112,7 +112,6 @@ android_resources("java_resources") {
     "java/res/color/tab_hover_card_bg_color.xml",
     "java/res/color/vertical_tabs_pinned_separator_color.xml",
     "java/res/drawable/archived_tab_icon.xml",
-    "java/res/drawable/chevron_right.xml",
     "java/res/drawable/ic_check_googblue_20dp_animated.xml",
     "java/res/drawable/ic_close_tabs_24dp.xml",
     "java/res/drawable/ic_deselect_all_24dp.xml",
