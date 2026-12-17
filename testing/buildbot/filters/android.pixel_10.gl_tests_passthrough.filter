@@ -2,3 +2,14 @@
 -GLClearFramebufferTestWithParam/GLClearFramebufferTest.ClearColorWithScissor/0
 -GLClearFramebufferTestWithParam/GLClearFramebufferTest.ClearColorWithScissor/1
 -GLEXTSRGBTest.TexImageSRGBALPHAFormat
+
+# crbug.com/597875115
+-CopyType/GLCopyTextureCHROMIUMES3Test.CopyTextureCubeMap/0
+-CopyType/GLCopyTextureCHROMIUMES3Test.CopyTextureCubeMap/1
+-CopyType/GLCopyTextureCHROMIUMTest.CopyTextureCubeMap/0
+-CopyType/GLCopyTextureCHROMIUMTest.CopyTextureCubeMap/1
+-CopyType/GLCopyTextureCHROMIUMTest.CopyTextureLevel/0
+-CopyType/GLCopyTextureCHROMIUMTest.CopyTextureLevel/1
+-EXTMultisampleCompatibilityTest.DrawAndResolve
+-GLClearFramebufferTestWithParam/GLClearFramebufferTest.ClearColorWithMask/0
+-GLClearFramebufferTestWithParam/GLClearFramebufferTest.ClearColorWithMask/1
