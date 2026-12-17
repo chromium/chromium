@@ -69,7 +69,7 @@ namespace {
 // Possible user activity types, including invalid ones.
 // If a new activity type is added, `CompatibleModeForActivityType` in
 // user_activity_compatibility_util.mm needs to be updated too.
-// LINT.IfChange
+// LINT.IfChange(UserActivityType)
 enum class UserActivityType {
   kInvalid,
   kHandoff,
@@ -98,7 +98,9 @@ enum class UserActivityType {
   kClearBrowsingData,
   kCredentialExchange,
 };
-// LINT.ThenChange(ios/chrome/browser/intents/model/user_activity_compatibility_util.mm)
+// LINT.ThenChange(
+//     //ios/chrome/browser/intents/model/user_activity_compatibility_util.mm:CompatibleModeForActivityType
+// )
 
 // Possible Spotlight action types.
 enum class SpotlightActionType {

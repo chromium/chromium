@@ -27,6 +27,7 @@ enum ActivityCompatibilityMode {
   kRegularAndIncognito = kRegularMode | kIncognitoMode,
 };
 
+// LINT.IfChange(CompatibleModeForActivityType)
 // Returns the compatible mode for an user activity.
 ActivityCompatibilityMode CompatibleModeForActivityType(
     NSString* activity_type) {
@@ -77,6 +78,7 @@ ActivityCompatibilityMode CompatibleModeForActivityType(
   base::debug::DumpWithoutCrashing();
   return ActivityCompatibilityMode::kNothing;
 }
+// LINT.ThenChange()
 
 }  // namespace
 
