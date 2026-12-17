@@ -57,10 +57,17 @@ void StaticBitmapImageToVideoFrameCopier::Convert(
     return;
   }
 
-  const auto size = image->Size();
+  const auto size = image->PreferredDisplaySize();
   if (!media::VideoFrame::IsValidSize(size, gfx::Rect(size), size)) {
     DVLOG(1) << __func__ << " received frame with invalid size "
              << size.ToString();
+    return;
+  }
+
+  if (!image->HasDefaultOrientation()) {
+    // Bypass direct SkImage wrapping and async GPU readback paths, which do not
+    // apply lazy EXIF orientation transforms.
+    ReadARGBPixelsSync(image, std::move(callback));
     return;
   }
 
@@ -150,7 +157,7 @@ void StaticBitmapImageToVideoFrameCopier::ReadARGBPixelsSync(
   if (!weak_this) {
     return;
   }
-  const gfx::Size image_size(paint_image.width(), paint_image.height());
+  const gfx::Size image_size = image->PreferredDisplaySize();
   const bool is_opaque = paint_image.IsOpaque();
   const media::VideoPixelFormat temp_argb_pixel_format =
       media::VideoPixelFormatFromSkColorType(kN32_SkColorType, is_opaque);
@@ -168,8 +175,13 @@ void StaticBitmapImageToVideoFrameCopier::ReadARGBPixelsSync(
       image_info,
       temp_argb_frame->GetWritableVisibleData(media::VideoFrame::Plane::kARGB),
       temp_argb_frame->stride(media::VideoFrame::Plane::kARGB));
-  if (!paint_image.readPixels(pixmap, 0 /*srcX*/, 0 /*srcY*/)) {
+  if (!image->ReadPixelsWithOrientation(pixmap)) {
     DLOG(ERROR) << "Couldn't read pixels from PaintImage";
+    return;
+  }
+  // `ReadPixelsWithOrientation()` also calls `PaintImageForCurrentFrame()`,
+  // which may destroy `this` as noted above.
+  if (!weak_this) {
     return;
   }
   temp_argb_frame->set_color_space(gfx::ColorSpace::CreateSRGB());
