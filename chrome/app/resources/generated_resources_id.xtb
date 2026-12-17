@@ -295,6 +295,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="1285484354230578868">Simpan data di akun Google Drive Anda</translation>
 <translation id="1286901453440314450">Sertifikat Tidak Tepercaya</translation>
 <translation id="1288235441231062220">Batas karakter <ph name="MAX_CHARS" /> tercapai</translation>
+<translation id="1291216973208695748">Berikan masukan tambahan</translation>
 <translation id="1293556467332435079">File</translation>
 <translation id="12951065153783848">Organisasi mengelola akun Anda</translation>
 <translation id="129553762522093515">Baru saja ditutup</translation>
@@ -4070,7 +4071,6 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="5376169624176189338">Klik untuk mundur, tahan untuk melihat histori</translation>
 <translation id="5376931455988532197">File terlalu besar</translation>
 <translation id="5379140238605961210">Terus blokir akses mikrofon</translation>
-<translation id="5382844068579584645">Tampilan dan kartu baru untuk halaman ini, sesuai dengan tema Anda. Widget Anda tetap berada di bawah, tidak berubah.</translation>
 <translation id="5386856927586721327">Tanyakan tentang layar Anda dengan <ph name="LENS_ICON" />Google Lens</translation>
 <translation id="5387116558048951800">Edit <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="538822246583124912">Kebijakan perusahaan diubah. Tombol eksperimen ditambahkan ke toolbar. Klik tombol untuk membuka dialog guna mengaktifkan eksperimen.</translation>
@@ -6081,6 +6081,7 @@ Anda memiliki # sandi lainnya yang telah dibobol. Pengelola Sandi Google merekom
 <translation id="7568014768212280234">Grup tab Anda penuh, anggota baru tidak dapat bergabung dengan link</translation>
 <translation id="756876171895853918">Sesuaikan avatar</translation>
 <translation id="7568790562536448087">Memperbarui</translation>
+<translation id="7569074589409043705">Tulis masukan</translation>
 <translation id="7569983096843329377">Hitam</translation>
 <translation id="7573594921350120855">Situs biasanya menggunakan kamera video Anda untuk fitur komunikasi seperti video chat</translation>
 <translation id="7576690715254076113">Padukan</translation>
@@ -6228,6 +6229,7 @@ Anda memiliki # sandi lainnya yang telah dibobol. Pengelola Sandi Google merekom
 <translation id="7744047395460924128">Lihat histori pencetakan Anda</translation>
 <translation id="7744192722284567281">Ditemukan di pelanggaran data</translation>
 <translation id="7745554356330788383">Muat ulang halaman ini untuk menerapkan setelan yang diperbarui untuk "<ph name="EXTENSION_NAME" />" di situs ini</translation>
+<translation id="7746547737780904959">Preset</translation>
 <translation id="7750228210027921155">Picture-in-picture</translation>
 <translation id="7751260505918304024">Tampilkan semua</translation>
 <translation id="7752832973194460442">Info Aplikasi Android</translation>

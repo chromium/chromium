@@ -40,6 +40,7 @@
 <translation id="1330562121671411446">언어 감지</translation>
 <translation id="1344429655882689538">{COUNT,plural, =1{고급 보호를 사용하려면 Chromium을 다시 실행하여 업데이트를 적용해야 합니다. 시크릿 창 또는 보안 시크릿 창이 열려 있습니다. 다시 실행하면 해당 창은 다시 열리지 않습니다.}other{고급 보호를 사용하려면 Chromium을 다시 실행하여 업데이트를 적용해야 합니다. 프로필 전반에 #개의 시크릿 창 및 보안 시크릿 창이 열려 있습니다. 다시 실행하면 해당 창은 다시 열리지 않습니다.}}</translation>
 <translation id="1345251407431278948">고정되었습니다. 툴바의 새 버튼에서 이미지 검색을 다시 이용할 수 있습니다</translation>
+<translation id="1371721670344140302">Chromium에서 <ph name="USER_EMAIL" /> 계정 사용을 중지하면 휴대전화에서 중단한 부분부터 다시 시작할 수 없습니다.</translation>
 <translation id="1383876407941801731">검색</translation>
 <translation id="141901961143729572">의견 공유</translation>
 <translation id="1465192221147974788">창을 공유하려면 시스템 설정에서 Chromium의 화면 녹화를 허용하세요.</translation>
@@ -164,6 +165,7 @@
 <translation id="2635452620547538388"><ph name="ACCOUNT_EMAIL" /> 계정에서 Chromium 데이터를 사용하고 저장하려면 본인 인증을 완료하세요</translation>
 <translation id="2637732208198500597">{COUNT,plural, =0{고급 보호를 사용 설정한 경우 Chromium을 다시 실행하여 업데이트를 적용해야 합니다}=1{고급 보호를 사용 설정한 경우 Chromium을 다시 실행하여 업데이트를 적용해야 합니다. 시크릿 창이 다시 열리지 않습니다.}other{고급 보호를 사용 설정한 경우 Chromium을 다시 실행하여 업데이트를 적용해야 합니다. 시크릿 창 #개가 다시 열리지 않습니다.}}</translation>
 <translation id="263863604136125912">Chromium 시작</translation>
+<translation id="2640178793698001348">Chromium에서 <ph name="USER_EMAIL" /> 계정 사용을 중지하면 다른 기기에서 중단한 부분부터 다시 시작할 수 없습니다.</translation>
 <translation id="2648074677641340862">설치 중 운영체제 오류가 발생했습니다. Chromium을 다시 다운로드하세요.</translation>
 <translation id="2676569452213089702">Chromium이 최소화된 상태에서도 모든 기기에서 Chromium의 Gemini를 쉽게 사용할 수 있습니다.</translation>
 <translation id="2711502716910134313">Chromium 탭</translation>
@@ -257,6 +259,7 @@
 <translation id="3728124580182886854">맞춤설정 등의 목적으로 Chromium과 기타 Google 서비스를 연결합니다</translation>
 <translation id="3729187154190517324">'탭 등 배경 정보 추가' 버튼으로 여러 탭, 파일, 도구를 추가하여 심층적으로 검색하세요.</translation>
 <translation id="3751920144677881410">툴바의 '검색 측면 패널' 버튼에서 검색 측면 패널을 다시 열어 탐색 중에 질문할 수 있습니다.</translation>
+<translation id="3752825155028161026">Google 서비스 전반에서 방문 기록이 다른 데이터와 함께 사용되는 방식을 제어하세요. 더욱 맞춤설정된 환경을 이용하려면 웹 및 앱 활동을 사용 설정하고 Chromium 방문 기록 및 활동을 포함하세요</translation>
 <translation id="3788675262216168505">Chromium 프로필 관리</translation>
 <translation id="3790262771324122253">Chromium에서 일부 다운로드를 차단하는 이유 알아보기</translation>
 <translation id="3793196697433239004">기기 저장용량을 사용합니다. Chromium은 45일이 경과하거나 저장용량이 부족할 때 사용하지 않는 AI 모델을 삭제합니다.</translation>
@@ -335,6 +338,7 @@
 <translation id="4549180975214802957">유해하다고 생각되는 사이트를 신고하면 모든 사용자를 위해 온라인 안전을 개선할 수 있습니다.</translation>
 <translation id="4570813286784708942">사용자가 세이프 브라우징을 사용 중지했으며 파일을 확인할 수 없기 때문에 Chromium에서 이 다운로드를 차단했습니다.</translation>
 <translation id="4583692638088316420">휴대전화에서 Chromium으로 Google 렌즈를 사용해 보세요</translation>
+<translation id="4585792140112663256">Chromium에서 두 계정을 모두 사용하려면 새 프로필을 만드세요.</translation>
 <translation id="4594305310729380060">기기의 비밀번호 관리자에 저장합니다.</translation>
 <translation id="459535195905078186">Chromium 앱</translation>
 <translation id="4598116752460667024">목록에서 프로세스를 검색합니다.</translation>
@@ -348,6 +352,7 @@
 <translation id="4673151026126227699">Chromium 사용 보고서도 공유하면 내가 방문한 URL이 해당 보고서에 포함됩니다.</translation>
 <translation id="4673710618874938871"><ph name="USER_NAME" />, 멤버십으로 로그인되었습니다. 계정 메뉴 열기</translation>
 <translation id="4677944499843243528">다른 컴퓨터(<ph name="HOST_NAME" />)의 다른 Chromium 프로세스(<ph name="PROCESS_ID" />)에서 프로필을 사용 중인 것 같습니다. 프로필이 손상되지 않도록 Chromium에서 잠금 설정했습니다. 다른 프로세스에서 프로필을 사용 중이지 않은 것이 확실한 경우 프로필을 잠금 해제하고 Chromium을 다시 시작하세요.</translation>
+<translation id="4678301364380025386">Chromium에서 <ph name="USER_EMAIL" /> 계정 사용을 중지하면 태블릿에서 중단한 부분부터 다시 시작할 수 없습니다.</translation>
 <translation id="4680828127924988555">설치 취소</translation>
 <translation id="4708193446201257833">로그인한 상태로 Chromium에서 Google 계정의 비밀번호 등을 사용할 수 있습니다. <ph name="SHORTCUT" />에서 Google 서비스 설정을 변경할 수 있습니다.</translation>
 <translation id="4708774505295300557">다른 사용자가 이전에 이 컴퓨터에서 <ph name="ACCOUNT_EMAIL_LAST" />(으)로 Chromium에 로그인했습니다. 새로운 Chromium 사용자를 만들어 정보를 별도로 관리하세요.</translation>
@@ -386,6 +391,7 @@
 <translation id="5289287148052354622">Chromium 앱 다운로드</translation>
 <translation id="5294316920224716406">시크릿 모드로 탐색할 때 Chromium에서 안전하지 않은 연결을 사용해 사이트를 로드하기 전에 경고를 표시합니다.</translation>
 <translation id="5296581118566748922">Chromium으로 검색</translation>
+<translation id="5296599232588824197">Chromium에서 <ph name="USER_EMAIL" /> 계정 사용을 중지하면 다른 컴퓨터에서 중단한 부분부터 다시 시작할 수 없습니다.</translation>
 <translation id="5313228254328109263">Chromium 업데이터 내부 서비스</translation>
 <translation id="5324450571874973775">Chromium에서 다른 Gemini 기능과 함께 사용하세요</translation>
 <translation id="5346389065299425353">여러 탭, 파일, 도구를 추가하여 심층적으로 검색하세요.</translation>
@@ -537,6 +543,7 @@
 <translation id="6637855549677695722">다음번에 <ph name="DEVICE_TYPE" />에서 Chromium을 열면 Chromium의 가장 강력한 안전 기능을 활성화하라는 메시지가 표시됩니다.</translation>
 <translation id="6637908313088374648">이제 Windows 시작 시 Chromium이 실행되므로 즉시 탐색을 시작할 수 있습니다. 설정에서 이 기능을 사용 중지할 수 있습니다</translation>
 <translation id="6644846457769259194">기기 업데이트 중(<ph name="PROGRESS_PERCENT" />)</translation>
+<translation id="6651251230970242022">Chromium의 계정을 다시 <ph name="USER_EMAIL" /> 계정으로 변경하시겠습니까?</translation>
 <translation id="665732753414869868">Chromium에서 주변의 3D 지도를 만들려면 카메라 권한이 필요합니다.</translation>
 <translation id="6669284030132180248">Google 계정에도 북마크를 저장하면 Chromium에서 제품 가격을 추적하고 가격이 인하되면 알림을 받을 수 있습니다.</translation>
 <translation id="6676384891291319759">인터넷 연결</translation>
@@ -607,6 +614,7 @@
 <translation id="7252276985725323153">즉시 탐색 시작: 이제 Windows 시작 시 Chromium을 실행할 수 있습니다.</translation>
 <translation id="7274695763216404502">고정되었습니다. 툴바에서 이미지 검색을 다시 사용해 보세요.</translation>
 <translation id="7288567540154601580">탭 및 확장 프로그램</translation>
+<translation id="7292471077214270524">Chromium에서 <ph name="USER_EMAIL" /> 계정 사용을 중지하면 다른 기기에서 중단한 부분부터 다시 시작할 수 없습니다.</translation>
 <translation id="7295544978856094497">{NUM_EXTENSIONS,plural, =1{Chromium에서 삭제할 것을 권장합니다.}other{Chromium에서 삭제할 것을 권장합니다.}}</translation>
 <translation id="7296334833518879294">시스템 오디오를 공유하려면 시스템 설정을 열고 Chromium에 대해 '시스템 오디오 녹음만'을 허용하세요. 그런 다음 Chromium을 다시 시작해야 합니다.</translation>
 <translation id="7299899569525778554">데스크톱에서 검색</translation>

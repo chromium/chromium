@@ -102,6 +102,7 @@
 <translation id="1896602904211344018">Lataa Chrome-sovellus</translation>
 <translation id="1919130412786645364">Salli Chrome-kirjautuminen</translation>
 <translation id="1925069572871307609">Jotta saat tulevia Google Chromen päivityksiä, sinulla on oltava Windows 10:n versio 1809 tai uudempi. Tällä tietokoneella on vanhempi Windows 10 ‑versio.</translation>
+<translation id="196082935038228643">Haluatko että Chromessa käyttämäsi tili on taas <ph name="USER_EMAIL" />?</translation>
 <translation id="1975069140856174874">Kun seuraavan kerran avaat Chromen laitteella (<ph name="DEVICE_TYPE" />), näet kehotteen ottaa käyttöön Googlen parhaat suojausominaisuudet.</translation>
 <translation id="1975400514743766362">Chrome-sovelluksella saat Googlen turvallisuuden mukaan minne tahansa laitteellasi (<ph name="DEVICE_TYPE" />)</translation>
 <translation id="1979600810166324878">Pysy turvassa liikkeellä ollessasi iOS:n Chromen Parannetun selaussuojan avulla</translation>
@@ -184,6 +185,7 @@ Jos tämä sivu ei toimi odotetulla tavalla, kokeile sallia optimointi.</transla
 <translation id="2747021967398957654">{count,plural, =1{Osaa Chrome-datastasi ei ole vielä tallennettu Google-tilillesi. Odota muutama minuutti ennen uloskirjautumista. Jos kirjaudut ulos nyt, tämä data (1 kohde) poistetaan.}other{Osaa Chrome-datastasi ei ole vielä tallennettu Google-tilillesi. Odota muutama minuutti ennen uloskirjautumista. Jos kirjaudut ulos nyt, tämä data ({count} kohde) poistetaan.}}</translation>
 <translation id="2753623023919742414">Hae klikkaamalla</translation>
 <translation id="2757826245013442432">{COUNT,plural, =0{Lisäsuojaus edellyttää Chromen uudelleenkäynnistystä, jotta päivitys voidaan ottaa käyttöön}=1{Lisäsuojaus edellyttää Chromen uudelleenkäynnistystä, jotta päivitys voidaan ottaa käyttöön. Incognito-ikkunaa ei avata uudelleen.}other{Lisäsuojaus edellyttää Chromen uudelleenkäynnistystä, jotta päivitys voidaan ottaa käyttöön. # incognito-ikkunaa ei avata uudelleen.}}</translation>
+<translation id="2774258043933839337">Jos <ph name="USER_EMAIL" /> ei enää ole Chromessa käyttämäsi tili, et voi jatkaa siitä, mihin jäit tabletilla.</translation>
 <translation id="2797864378188255696">Kun kirjaudut Googlen palveluihin (esim. Gmailiin tai YouTubeen) tilillä <ph name="USER_EMAIL" />, voit kirjautua Chromeen automaattisesti samalla tilillä</translation>
 <translation id="2799162042226656283">Oma Chrome</translation>
 <translation id="2799223571221894425">Käynnistä uudelleen</translation>
@@ -218,6 +220,7 @@ Jos tämä sivu ei toimi odotetulla tavalla, kokeile sallia optimointi.</transla
 <translation id="304285957253771186">Varoitus: Google Chrome ei voi estää laajennuksia tallentamasta selaushistoriaa. Voit estää tämän laajennuksen käytön eristetyssä tilassa poistamalla tämän valinnan.</translation>
 <translation id="3045032126857188731">Käännetty kieli: <ph name="LANGUAGE" /></translation>
 <translation id="3047590466164881923">Sulje palautteen valintaikkuna</translation>
+<translation id="3053451595142418545">Jos haluat käyttää molempia tilejä Chromessa, luo uusi profiili.</translation>
 <translation id="306179102415443347">Käytä Google Salasanoja nopeasti pikakuvakkeen avulla. Voit siirtää pikakuvakkeen tietokoneen aloitusnäytölle tai sovelluksien käynnistysohjelmaan.</translation>
 <translation id="3065168410429928842">Chrome-välilehti</translation>
 <translation id="3080151273017101988">Jätä taustaohjelmat käyntiin, kun Google Chrome suljetaan</translation>
@@ -321,6 +324,7 @@ Jos tämä sivu ei toimi odotetulla tavalla, kokeile sallia optimointi.</transla
 <translation id="4103543596018881622">Google Haku Chromessa kiinnitetty yläpalkkiin!</translation>
 <translation id="4110895483821904099">Luo uusi Chrome-profiili</translation>
 <translation id="4111566860456076004">Chrome ei voi vahvistaa, mistä tämä laajennus on peräisin, ja se saattaa olla vaarallinen. Poista se Chromesta, jotta se ei enää voi nähdä tai muuttaa dataasi (mukaan lukien henkilökohtaisia tietoja) avatuilla sivustoilla.</translation>
+<translation id="4148337376737923185">Valitse, miten selaushistoriaa käytetään muun datan kanssa Googlen palveluissa. Jos haluat personoidumman käyttökokemuksen, laita verkko- ja sovellustoiminta päälle ja sisällytä Chrome-historia ja -toiminta.</translation>
 <translation id="4148957013307229264">Asennetaan...</translation>
 <translation id="4149882025268051530">Asennusohjelma ei pystynyt purkamaan arkistotiedostoa. Lataa Google Chrome uudelleen.</translation>
 <translation id="415112847282352845">Kirjaudu sisään Chromeen, niin voit käyttää osoitteita ja muita tietoja kaikilla laitteillasi Tämä osoite tallennetaan Google-tilillesi kirjautumisen jälkeen.</translation>
@@ -356,6 +360,7 @@ Jos tämä sivu ei toimi odotetulla tavalla, kokeile sallia optimointi.</transla
 <translation id="4440999670272408191">Voit poistaa niitä milloin tahansa. Chrome voi ladata ne automaattisesti uudelleen, kun sivusto tai ominaisuus tarvitsee niitä.</translation>
 <translation id="4450664632294415862">Chrome – Kirjautuminen verkkoon – <ph name="PAGE_TITLE" /></translation>
 <translation id="4458462641685292929">Toinen Google Chrome ‑prosessi on jo käynnissä. Yritä myöhemmin uudelleen.</translation>
+<translation id="4486932506039159635">Jos <ph name="USER_EMAIL" /> ei enää ole Chromessa käyttämäsi tili, et voi jatkaa siitä, mihin jäit muilla laitteilla.</translation>
 <translation id="4493028449971051158">Käynnistysvirhe: Suorita asennusohjelma järjestelmänvalvojana.</translation>
 <translation id="4501471624619070934">Asentaminen epäonnistui, koska pääsyä on rajoitettu tässä maassa.</translation>
 <translation id="4501839397124711198">Voit kiinnittää Google Haun sivupaneeliin, jotta voit esittää kysymyksiä selailun aikana</translation>
@@ -368,6 +373,7 @@ Jos tämä sivu ei toimi odotetulla tavalla, kokeile sallia optimointi.</transla
 <translation id="4608435347866444037">Hae tätä kuvaa Google Lensilla</translation>
 <translation id="4624065194742029982">Chromen incognito-tila</translation>
 <translation id="4680828127924988555">Peru asennus</translation>
+<translation id="4708752532105362423">Jos <ph name="USER_EMAIL" /> ei enää ole Chromessa käyttämäsi tili, et voi jatkaa siitä, mihin jäit puhelimella.</translation>
 <translation id="4720851490453439956">Google sisäinen päivityspalvelu</translation>
 <translation id="4724676981607797757">Asennus epäonnistui, koska protokollaa ei tueta.</translation>
 <translation id="4728575227883772061">Asennus epäonnistui tuntemattoman virheen takia. Jos Google Chrome on tällä hetkellä käynnissä, sulje ohjelma ja yritä uudelleen.</translation>
@@ -401,6 +407,7 @@ Jos tämä sivu ei toimi odotetulla tavalla, kokeile sallia optimointi.</transla
 <translation id="5003967926796347400">Valitse "Google Salasanat"</translation>
 <translation id="5043786843026425788">Lue lisää Google Lensilla hakemisesta Chromessa</translation>
 <translation id="504867494566807945">Avaa minkä tahansa sovelluksen linkit Chromessa. Lisäksi se kiinnitetään tehtäväpalkkiin, jotta pääset siihen helposti.</translation>
+<translation id="5063105938851626283">Jos <ph name="USER_EMAIL" /> ei enää ole Chromessa käyttämäsi tili, et voi jatkaa siitä, mihin jäit tietokoneella.</translation>
 <translation id="507983337152787026">Aloita uusi keskusteluketju Google Haulla</translation>
 <translation id="5098698934038952252">{COUNT,plural, =1{Lisäsuojaus edellyttää Chromen uudelleenkäynnistystä, jotta päivitys voidaan ottaa käyttöön. Incognito- tai eristetty selainikkuna on auki. Sitä ei avata uudelleenkäynnistyksen jälkeen.}other{Lisäsuojaus edellyttää Chromen uudelleenkäynnistystä, jotta päivitys voidaan ottaa käyttöön. Profiileissa on auki # incognito- ja eristettyä selainikkunaa. Niitä ei avata uudelleen uudelleenkäynnistyksen jälkeen.}}</translation>
 <translation id="5105120510934353742">Sinulla on oltava macOS 13 tai uudempi, jotta saat tulevia Google Chromen päivityksiä. Tällä tietokoneella on macOS 12.</translation>
@@ -567,6 +574,7 @@ Jos tämä sivu ei toimi odotetulla tavalla, kokeile sallia optimointi.</transla
 <translation id="6532945796722480006">Avaa Gemini in Chrome Canary</translation>
 <translation id="6539493053177300926">Gemini in Chrome on helposti käytettävissä laitteella, vaikka Chrome olisi pienennettynä.</translation>
 <translation id="6556755379298048869">Hae pikanäppäimellä.</translation>
+<translation id="6568596721337235845">Jos <ph name="USER_EMAIL" /> ei enää ole Chromessa käyttämäsi tili, et voi jatkaa siitä, mihin jäit toisella laitteella.</translation>
 <translation id="6585124893636629274">Sulje Gemini in Chrome</translation>
 <translation id="659498884637196217">Googlen Salasanojen ylläpidossa tällä laitteella</translation>
 <translation id="6612152958212564387">Et lähetä käyttötilastoja ja virheraportteja Googlelle. <ph name="BEGIN_LINK" />Muokkaa<ph name="END_LINK" /></translation>

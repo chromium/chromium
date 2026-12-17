@@ -634,6 +634,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1677306805708094828">Det går inte att lägga till <ph name="EXTENSION_TYPE_PARAMETER" /></translation>
 <translation id="1678849866171627536">Genomsökningen misslyckades. Den här filen kan innehålla ett virus eller skadlig kod.</translation>
 <translation id="1679068421605151609">Verktyg för utvecklare</translation>
+<translation id="1680276953419215057">Skapa en profil för kontot på din andra dator</translation>
 <translation id="1682195225331129001">Testa nu</translation>
 <translation id="1682548588986054654">Nytt inkognitofönster</translation>
 <translation id="1682867089915960590">Vill du aktivera textmarkörläge?</translation>
@@ -899,6 +900,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1949332606889020901">Krasch-id:n</translation>
 <translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> aktivt)</translation>
 <translation id="1949980990364952348">Appens namn</translation>
+<translation id="1950875465199125152">Du kan flytta flikarna tillbaka till sidan genom att högerklicka på flikhuvudet och välja Visa flikar vertikalt</translation>
 <translation id="1951823516285577843">Hitta ett annat alternativ</translation>
 <translation id="1953626242273481999">Vill du tillåta fjärrfelsökning?</translation>
 <translation id="1953796913175502363">Konfigurera en jobbprofil</translation>
@@ -2768,6 +2770,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="3920938867981797493">Updater-policyer</translation>
 <translation id="3921132130819999051">Låt Chrome surfa åt dig</translation>
 <translation id="3922823422695198027">Andra appar är inställda på att öppna samma länkar som <ph name="APP_NAME" />. Detta inaktiverar att <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> och <ph name="APP_NAME_4" /> öppnar länkar som stöds.</translation>
+<translation id="3922981856298530337">Byt tillbaka</translation>
 <translation id="3923676227229836009">Sidan har läsbehörighet till filer</translation>
 <translation id="3923958273791212723">Varningar om prestandaproblem</translation>
 <translation id="3924487862883651986">Webbadresser skickas till Säker webbsökning för kontroll. Ett litet urval av sidor, nedladdning, tilläggsaktivitet och systeminformation skickas även för att upptäcka nya hot. Denna data länkas tillfälligt till Google-kontot när du loggar in för att skydda dig i Googles appar.</translation>
@@ -3003,6 +3006,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4206585797409671301">Får visa begäranden</translation>
 <translation id="4207638506590582629"><ph name="DEVICE_NAME" /> (<ph name="LAST_ACTIVE_TIME" />)</translation>
 <translation id="4207932031282227921">Behörighet har begärts, tryck på F6 för att svara</translation>
+<translation id="4208735142505895994">Profil skapad för <ph name="USER_EMAIL" />. Du kan byta profil i den här menyn.</translation>
 <translation id="4209092469652827314">Stor</translation>
 <translation id="4209247656298167054">Ingen uppdatering</translation>
 <translation id="4209251085232852247">Inaktiverade</translation>
@@ -3061,6 +3065,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4265517943561857930">Slå på ljudet för webbplatsen högst upp</translation>
 <translation id="426564820080660648">Använd Ethernet, wifi eller mobildata om du vill söka efter uppdateringar.</translation>
 <translation id="426652736638196239">Detta IBAN-nummer sparas enbart på den här enheten</translation>
+<translation id="4266880267902413153">När inställningen är aktiverad sparas data i ditt Google-konto, <ph name="EMAIL" />, och kan användas på alla dina enheter. När inställningen är inaktiverad sparas data endast på den här enheten.</translation>
 <translation id="4267792239557443927">{COUNT,plural, =0{Inga lösenord hittades}=1{1 resultat hittades}other{{COUNT} resultat hittades}}</translation>
 <translation id="4268168858499812335">Tillgängliga kortkommandon för webbplatser</translation>
 <translation id="4268516942564021145">Inställningen är inte tillgänglig för ditt konto.</translation>
@@ -3536,6 +3541,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4777866634702576038">Vill du radera flikgruppen?</translation>
 <translation id="4778630024246633221">Certifikathanterare</translation>
 <translation id="4778653490315793244">Det finns inget att visa än</translation>
+<translation id="4778654838507641640">Byt till kontot på din andra dator</translation>
 <translation id="4779083564647765204">Zooma in</translation>
 <translation id="4779136857077979611">Onigiri (risbollar)</translation>
 <translation id="4780321648949301421">Spara sida som...</translation>
@@ -3710,6 +3716,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4954652437333037880">Arkiv</translation>
 <translation id="4954831709600868883">Fråga om <ph name="TEXT" /></translation>
 <translation id="4956593309300508411">Vill du sluta dela?</translation>
+<translation id="4957834029862932650">Din andra dator använder ett annat konto med mer sparad information. Om du vill använda det kontot på den här datorn skapar du en profil i ett nytt fönster. Dina aktuella flikar förblir öppna.</translation>
 <translation id="4958009531430054995">Vill du spara i en mapp bara på den här enheten?</translation>
 <translation id="4958931830785526368">Stäng av ljudet för webbplatsen längst ned</translation>
 <translation id="4959262764292427323">Lösenorden sparas i Google-kontot så att du kan använda dem på vilken enhet som helst</translation>
@@ -3745,6 +3752,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4994754230098574403">Konfigurerar</translation>
 <translation id="4995676741161760215">På, tillägget har aktiverats</translation>
 <translation id="4996127101220660414">Telefonen använder ett annat konto med mer sparad information. Du kan även använda det kontot på den här datorn. Dina aktuella flikar förblir öppna.</translation>
+<translation id="4996607983523315798">Byt tillbaka</translation>
 <translation id="4997086284911172121">Ingen internetanslutning</translation>
 <translation id="4999850761179946438">Fråga Gemini om den här bilden</translation>
 <translation id="5001526427543320409">Tredjepartscookies</translation>
@@ -4048,6 +4056,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="5340787663756381836">Hitta och redigera</translation>
 <translation id="534449933710420173">Namnlös mapp</translation>
 <translation id="5345916423802287046">Starta appen när du loggar in</translation>
+<translation id="5346502268358693029">När inställningen är aktiverad sparas data i ditt Google-konto, <ph name="EMAIL" />, och kan användas på alla dina enheter. När inställningen är inaktiverad sparas data endast på den här enheten. Du hittar synkroniseringsalternativen för Chrome OS i <ph name="LINK_BEGIN" />inställningarna för Chrome OS<ph name="LINK_END" />.</translation>
 <translation id="5350116201946341974">Lekfull</translation>
 <translation id="535123479159372765">Text kopierad från en annan enhet</translation>
 <translation id="5352257124367865087">Hantera webbplatsbehörigheter</translation>
@@ -4072,7 +4081,6 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="5376169624176189338">Klicka för att gå tillbaka, håll ned för att se historik</translation>
 <translation id="5376931455988532197">Filen är för stor</translation>
 <translation id="5379140238605961210">Fortsätt att blockera mikrofonåtkomsten</translation>
-<translation id="5382844068579584645">Nytt utseende och nya kort för den här sidan, i ditt tema. Dina widgetar finns kvar precis nedanför, precis som de är.</translation>
 <translation id="5386856927586721327">Fråga om skärmen med <ph name="LENS_ICON" />Google Lens</translation>
 <translation id="5387116558048951800">Redigera <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="538822246583124912">Företagets policy har ändrats. En knapp för experiment har lagts till i verktygsfältet. Om du klickar på den öppnas en dialogruta där du kan aktivera experiment.</translation>
@@ -4636,6 +4644,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="6022659036123304283">Anpassa Chrome</translation>
 <translation id="6024317249717725918">Sök i videobildrutan med <ph name="VISUAL_SEARCH_PROVIDER" /></translation>
 <translation id="6025215716629925253">Stack trace</translation>
+<translation id="6025847581686394662">Du kan flytta flikarna till sidan genom att öppna en snabbmeny för flikar och välja Visa flikar vertikalt</translation>
 <translation id="6026819612896463875"><ph name="WINDOW_TITLE" /> – ansluten till USB-enhet</translation>
 <translation id="6027945736510816438">Menade du <ph name="WEBSITE" />?</translation>
 <translation id="6028117231645531007">Lägg till fingeravtryck</translation>
@@ -4798,6 +4807,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="6200780647297916498">Flikposition</translation>
 <translation id="6201345951596836663">Länken har kopierats</translation>
 <translation id="6203247599828309566">Du har sparat en anteckning om lösenordet på den här webbplatsen. Du kan visa det genom att klicka på nyckelikonen.</translation>
+<translation id="6205807433466016885">Du kan flytta flikarna tillbaka till sidan genom att högerklicka på flikhuvudet och välja Visa flikar vertikalt</translation>
 <translation id="6205993460077903908"><ph name="WINDOW_TITLE" /> – Mikrofonen spelar in</translation>
 <translation id="6206199626856438589">Du loggas ut från webbplatserna som visas, även på öppna flikar</translation>
 <translation id="6206311232642889873">Kopiera &amp;bild</translation>
@@ -5856,6 +5866,7 @@ Det finns # utsatta lösenord till. Du rekommenderas av Google Lösenordshanteri
 <translation id="7328162502911382168">(<ph name="COUNT" />)</translation>
 <translation id="732845903678043302">{BOOKMARK_COUNT,plural, =1{1 bokmärke sparas endast på den här enheten. Om du vill använda det på dina andra enheter sparar du det i Google-kontot.}other{{BOOKMARK_COUNT} bokmärken sparas endast på den här enheten. Om du vill använda dem på dina andra enheter sparar du dem i Google-kontot.}}</translation>
 <translation id="7328867076235380839">Ogiltig kombination</translation>
+<translation id="7329498115253166766">Din andra dator använder ett annat konto med mer sparad information. Du kan även använda det kontot på den här datorn. Dina aktuella flikar förblir öppna.</translation>
 <translation id="733058866272972585">Den här webbplatsen har blockerats från att använda identifierare för att spela upp skyddat innehåll.</translation>
 <translation id="7332618715997319332">Startad</translation>
 <translation id="7335974957018254119">Använd stavningskontroll för</translation>
@@ -6132,6 +6143,7 @@ Det finns # utsatta lösenord till. Du rekommenderas av Google Lösenordshanteri
 <translation id="7627749368210392160">Webbplatser kan använda den här funktionen för att komma åt andra enheter i det lokala nätverket</translation>
 <translation id="7629206210984165492">Dämpad</translation>
 <translation id="7631887513477658702">Öppna &amp;alltid filer av denna typ</translation>
+<translation id="7634098349019154859">Öppna Drive</translation>
 <translation id="7635048370253485243">Fäst av administratören</translation>
 <translation id="7635733478696751470">Högerklicka för att gruppera relaterade flikar</translation>
 <translation id="7636175154537919400">Högerklicka för att dölja andra flikar tillfälligt</translation>
@@ -6449,6 +6461,7 @@ Det finns # utsatta lösenord till. Du rekommenderas av Google Lösenordshanteri
 <translation id="798779949890829624">Den här inställningen hanteras av administratören</translation>
 <translation id="7988355189918024273">Aktivera tillgänglighetsfunktioner</translation>
 <translation id="7992462686695281167">&amp;Inkognito</translation>
+<translation id="7995510082635820598">Du kan flytta flikarna till sidan genom att öppna en snabbmeny för flikar och välja Visa flikar vertikalt</translation>
 <translation id="7997826902155442747">Prioriteringsprocess</translation>
 <translation id="7998701048266085837">Webbadresser</translation>
 <translation id="7999229196265990314">Följande filer har skapats:
@@ -7306,6 +7319,7 @@ Spara nyckelfilen på ett säkert ställe. Den behövs om du ska skapa nya versi
 <translation id="8904787158537906492">Länken har kopierats till urklipp</translation>
 <translation id="890518297681039136">Åtgärden misslyckades av okänd anledning.</translation>
 <translation id="8905253417215700291"><ph name="GOOGLE_PASSWORD_MANAGER" /> har skapat ett starkt lösenord för den här webbplatsen</translation>
+<translation id="8905373190779815968">Skicka feedback om AI på enheten</translation>
 <translation id="890616557918890486">Ändra källa</translation>
 <translation id="8909833622202089127">Webbplatsen spårar din plats</translation>
 <translation id="8911478306361447917">Dina kortkommandon för funktioner och tillägg</translation>

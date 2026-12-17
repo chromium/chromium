@@ -129,6 +129,7 @@
 <translation id="2139300032719313227">ChromeOS を再起動してください</translation>
 <translation id="2147218225094845757">サイドパネルを非表示</translation>
 <translation id="2151406531797534936">Chrome を今すぐ再起動してください</translation>
+<translation id="2156074900444679177">Chrome（Canary）で検索</translation>
 <translation id="2163089732491971196">Google アカウントで Chrome のデータを使用、保存するには、パスフレーズを入力してください</translation>
 <translation id="2170098639895543546">ページ上のコンテンツを選択</translation>
 <translation id="2174917724755363426">インストールは完了していません。キャンセルしてもよろしいですか？</translation>
@@ -657,6 +658,7 @@
 <translation id="7419819959108735624">Google レンズで検索する範囲を選択</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{1 つ以上の Chrome 拡張機能が 1 台の USB デバイスにアクセスしていました}=1{1 つ以上の Chrome 拡張機能が 1 台の USB デバイスにアクセスしています}other{1 つ以上の Chrome 拡張機能が # 台の USB デバイスにアクセスしています}}</translation>
 <translation id="7426611252293106642">この Linux ディストリビューションはサポートされなくなったため、Google Chrome は正常に機能しない可能性があります</translation>
+<translation id="7428739545490884944">Chrome（Beta）で検索</translation>
 <translation id="7437998757836447326">Chrome からログアウト</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{1 分間使用しなかった場合、組織は Chrome を自動的に終了します。}other{# 分間使用しなかった場合、組織は Chrome を自動的に終了します。}}</translation>
 <translation id="7450541714075000668">テキストをコピーしました</translation>
@@ -783,6 +785,7 @@
 <translation id="8496177819998570653">Google パスワード マネージャー(&amp;A)</translation>
 <translation id="8498858610309223613">Google Chrome の特別なセキュリティ アップデートが適用されました。今すぐ再起動してください。タブは復元されます。</translation>
 <translation id="8502181052659370">Google レンズでこのタブを検索</translation>
+<translation id="8510716236965023037">Chrome（Dev）で検索</translation>
 <translation id="8520489851087523435">Google 検索サイドパネルを再度開く</translation>
 <translation id="8521348052903287641">mDNS トラフィックを許可する Google Chrome Dev のインバウンド ルールです。</translation>
 <translation id="852529348814672339">Chrome をこの言語で表示する</translation>

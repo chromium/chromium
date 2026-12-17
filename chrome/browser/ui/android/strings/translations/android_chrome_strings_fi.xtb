@@ -128,6 +128,7 @@ Siirry <ph name="BEGIN_LINK2" />Googlen palveluihin<ph name="END_LINK2" />, jos 
 <translation id="1437543266176261764">Käynnissä: <ph name="APP_NAME" /></translation>
 <translation id="1452651021404174820">Valitse laite</translation>
 <translation id="1455845192930279203">Ladataanko "<ph name="FILE_NAME" />" (<ph name="FILE_SIZE" />) osoitteesta <ph name="DOWNLOAD_DOMAIN" /> silti?</translation>
+<translation id="1458392174670503936">Tee Chromesta näköisesi ja ota se mukaasi</translation>
 <translation id="1460751212339734034">Säästä aikaa ja kirjoita vähemmän</translation>
 <translation id="146522654774760805">Salasanat ja automaattinen täyttö</translation>
 <translation id="1466383950273130737">Valitse Chromen kieli</translation>
@@ -856,6 +857,7 @@ Salattua dataa voi lukea vain tunnuslauseen avulla. Tunnuslausetta ei lähetetä
 <translation id="4320177379694898372">Ei internetyhteyttä</translation>
 <translation id="4326079409704643112">Chrome-datan käyttö ja tallennus Google-tilillä edellyttää, että vahvistat henkilöllisyytesi</translation>
 <translation id="4335835283689002019">Selaussuoja on pois päältä</translation>
+<translation id="4340891501470176587">Kirjaudu Chromeen, niin voit käyttää esimerkiksi kirjanmerkkejä ja salasanoja kaikilla laitteilla</translation>
 <translation id="4343250402091037179">Etsi tiettyä sivustoa tai Chromen osaa kirjoittamalla sen pikakomento osoitepalkkiin ja painamalla valitsemaasi pikanäppäintä.</translation>
 <translation id="4349691813584114052">Välilehtiä ei saatu avattua uudelleen</translation>
 <translation id="4351244548802238354">Sulje ikkuna</translation>

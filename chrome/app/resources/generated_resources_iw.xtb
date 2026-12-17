@@ -96,6 +96,7 @@
 <translation id="1086486568852410168">‏חיפוש באמצעות Google Lens</translation>
 <translation id="1090126737595388931">אין יישומים פועלים ברקע</translation>
 <translation id="109038914521989341">למה העתקת את הנתונים?</translation>
+<translation id="1092336815781089546">כדי להעביר את הדף למצב מיקוד, צריך להשבית את האפשרות הזו</translation>
 <translation id="1092750063697752984">בטלפון שלך מוגדר חשבון נוסף ששמור בו יותר מידע. כדי להעביר את החשבון למחשב הזה, עליך ליצור פרופיל בחלון חדש. הכרטיסיות הנוכחיות יישארו פתוחות.</translation>
 <translation id="1094158807129647987">יש לי שאלה לגבי "<ph name="SELECTION" />"</translation>
 <translation id="1095879482467973146">‏מנהל הסיסמאות של Google באינטרנט</translation>
@@ -1931,6 +1932,7 @@
 <translation id="3088052000289932193">‏האתר משתמש ב-MIDI</translation>
 <translation id="3088325635286126843">&amp;שינוי שם...</translation>
 <translation id="3089137131053189723">החיפוש נוקה</translation>
+<translation id="3089311951553368322">ההודעה נסגרה</translation>
 <translation id="3093714882666365141">‏לא לאפשר לאתרים להתקין מעבדי handler לתשלומים</translation>
 <translation id="3094521107841754472">המחיר השתנה מ-<ph name="PREVIOUS_PRICE" /> ל-<ph name="CURRENT_PRICE" />.</translation>
 <translation id="3099754485438181407">כדאי לנסות את הסגנון החדש בהגדרות. תמיד אפשר לחזור למראה הקלאסי.</translation>
@@ -2949,6 +2951,7 @@
 <translation id="4135370802895537423">פתיחת הקישור בתצוגה הימנית</translation>
 <translation id="4137923333452716643">הדגשת הטקסט שרוצים לפתוח במצב קריאה</translation>
 <translation id="413915106327509564">‏<ph name="WINDOW_TITLE" /> - התקן HID מחובר</translation>
+<translation id="4142827529465076053">ההגדרה <ph name="PRESET_NAME" /> נשמרה</translation>
 <translation id="4146026355784316281">פתיחה תמיד באמצעות מציג המערכת</translation>
 <translation id="4148957013307229264">מתקין...</translation>
 <translation id="4150201353443180367">תצוגה</translation>
@@ -4068,7 +4071,6 @@
 <translation id="5376169624176189338">יש ללחוץ כדי לחזור, ללחוץ ולהחזיק כדי לראות את ההיסטוריה</translation>
 <translation id="5376931455988532197">הקובץ גדול מדי</translation>
 <translation id="5379140238605961210">להמשיך לחסום גישה למיקרופון</translation>
-<translation id="5382844068579584645">סגנונות וכרטיסים חדשים לדף הזה, בעיצוב שלך. הווידג'טים נשארים למטה, בדיוק כמו עכשיו.</translation>
 <translation id="5386856927586721327">‏אפשר לשאול לגבי המסך באמצעות <ph name="LENS_ICON" />Google Lens</translation>
 <translation id="5387116558048951800">עריכת <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="538822246583124912">מדיניות הארגון השתנתה. כפתור הניסויים התווסף לסרגל הכלים. יש ללחוץ על הכפתור כדי לפתוח תיבת דו-שיח ולהפעיל ניסויים.</translation>
@@ -4532,6 +4534,7 @@
   מעריך ציבורי (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> ביטים):
   <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">מתן הרשאה לשמירת נתונים</translation>
+<translation id="5915683862610989323">לקביעת מועד אחר</translation>
 <translation id="5916664084637901428">פועל</translation>
 <translation id="59174027418879706">מופעל</translation>
 <translation id="5922493635960054020">‏חסימת הגישה לכלי האופטימיזציה של JavaScript באתרים שביקרת בהם לאחרונה. נדרשת גלישה בטוחה</translation>
@@ -6046,6 +6049,7 @@
 <translation id="7517292544534877198">‏שימוש בברירת המחדל של Google להצפנת הסיסמאות בחשבון Google</translation>
 <translation id="7517959947270534934">‏בן המשפחה שלך לא יכול לקבל סיסמאות כרגע. צריך לבקש ממנו לעדכן את Chrome ולסנכרן את הסיסמאות.</translation>
 <translation id="7518079994230200553">האפשרות הזו לא זמינה כרגע.</translation>
+<translation id="7518369641379048523">עברת לכרטיסיות אנכיות</translation>
 <translation id="752021853309481824">כדי לקבל גישה למידע השמור ולנתונים נוספים בכל המכשירים שלך, צריך להיכנס לחשבון עם <ph name="EMAIL" /></translation>
 <translation id="752098910262610337">הצגת קיצורי דרך</translation>
 <translation id="7521805955117875767">סרגל הסימניות הוסתר כי לא השתמשת בו לאחרונה</translation>
@@ -6498,6 +6502,7 @@
 <translation id="803639495237134713">התאמה אישית של מקש הקיצור</translation>
 <translation id="8036504271468642248">המשפט הקודם</translation>
 <translation id="8037117027592400564">קריאת כל הטקסט הנאמר באמצעות דיבור מסונתז</translation>
+<translation id="8037262207035689217">עברת למצב <ph name="PRESET_NAME" /></translation>
 <translation id="8037357227543935929">לשאול (ברירת מחדל)</translation>
 <translation id="803771048473350947">קובץ</translation>
 <translation id="8037801708772278989">התבצעה בדיקה עכשיו</translation>

@@ -787,6 +787,7 @@ https://support.google.com/chrome/a/?p=extended_updates_support 페이지를 참
       이 정책은 지원 중단되었으므로 <ph name="DEVICE_PRINTERS_POLICY_NAME" /> 정책을 대신 사용하세요.</translation>
 <translation id="1509692106376861764">이 정책은 <ph name="PRODUCT_NAME" /> 버전 29를 기준으로 지원 중단되었습니다.</translation>
 <translation id="1509839615768187049">내장 DNS 클라이언트 항상 사용</translation>
+<translation id="1511498704766927420"><ph name="CLASS_TOOLS_NAME" /> 세션 이벤트 보고하지 않음</translation>
 <translation id="1514888685242892912"><ph name="PRODUCT_NAME" /> 사용</translation>
 <translation id="1514959848081381646">이 정책은 주소 표시줄과 새 탭 페이지 검색창에 표시되는 Google AI 모드 통합을 제어합니다.
 
@@ -10416,6 +10417,7 @@ true로 설정하면 <ph name="PRODUCT_NAME" />에서는
 
       정책을 설정하지 않으면 <ph name="ASK_WINDOW_PLACEMENT_POLICY_NAME" /> 정책이 적용되어도 사용자가 이 설정을 변경할 수 있다는 것을 의미합니다.</translation>
 <translation id="7238335422094660594"><ph name="UIA_NAME" /> 제공자를 사용 설정합니다.</translation>
+<translation id="7239488312666138853"><ph name="CLASS_TOOLS_NAME" /> 세션 이벤트 보고</translation>
 <translation id="7241007908714447207">분리형 웹 앱 출처에서 스마트 카드 리더 연결을 요청할 수 있게 허용합니다.</translation>
 <translation id="7241016798422122577">로그인 화면에서 페이스 컨트롤 사용 설정</translation>
 <translation id="7244600351241637530">이 설정을 켜면 휴대전화 허브를 이미 선택한 사용자가 휴대전화에서 최근에 촬영한 사진 및 동영상을 ChromeOS에서 확인하고 다운로드할 수 있습니다.
@@ -11648,6 +11650,13 @@ https://chromeenterprise.google/policies/url-patterns를 참고하세요.
 <translation id="8050080920415773384">기본 인쇄</translation>
 <translation id="8056237304861875584">휴대전화 허브 작업 이어서 하기를 켤 수 있게 합니다.</translation>
 <translation id="8056273037819805106"><ph name="PRODUCT_OS_NAME" /> 로그인 사용자 인증 정보가 관리 프록시 네트워크 인증에 사용됩니다.</translation>
+<translation id="8056285250219133363">연결된 사용자의 <ph name="CLASS_TOOLS_NAME" /> 세션 시작 및 종료 이벤트를 보고합니다.
+
+정책을 True로 설정하면 사용자가 학생으로 참여하는 <ph name="CLASS_TOOLS_NAME" /> 세션이 시작될 때와 종료될 때 이벤트가 보고됩니다. 각 이벤트에는 세션 ID, <ph name="CLASS_TOOLS_NAME" /> 서버에서 기록한 세션 시작 시간, 예약된 세션 시간이 포함됩니다. 종료 이벤트에는 교사가 세션을 종료했거나, 예약된 시간이 만료되었거나, 세션이 종료되기 전에 사용자가 로그아웃하는 등 세션이 종료된 이유도 포함됩니다.
+
+정책을 False로 설정하거나 설정하지 않으면 <ph name="CLASS_TOOLS_NAME" /> 세션 이벤트가 보고되지 않습니다.
+
+이 정책은 <ph name="CLASS_MANAGEMENT_ENABLED_POLICY_NAME" /> 정책을 통해 학생으로 <ph name="CLASS_TOOLS_NAME" />이 사용 설정된 사용자에게만 적용됩니다.</translation>
 <translation id="8056800559672904373">관리 계정은 기본 계정이어야 하고 보조 계정이 없어야 하며 프로필 생성 시 기존 인터넷 사용 기록을 가져오도록 허용됨</translation>
 <translation id="8059164285174960932">원격 액세스 클라이언트가 인증 토큰을 확보해야 하는 URL</translation>
 <translation id="8059262352692096329">URL 패턴 목록입니다. 로컬 기기와 일치하는 출처에 의해 게재된 웹사이트에서 시작한 네트워크 요청은 <ph name="LOCAL_NETWORK_ACCESS" /> 확인 대상이 아닙니다.
@@ -13470,6 +13479,13 @@ HTTPS 우선 모드는 처음에는 엄격 또는 균형 모드로 설정되지�
       정책을 사용 안함으로 설정하면 <ph name="PRODUCT_NAME" />은 그러한 확장 프로그램의 신규 설치 및 업데이트를 허용하지 않습니다. 이 정책은 <ph name="PRODUCT_NAME" /> 78 이후에는 영향을 미치지 않습니다.
 
       정책을 설정하지 않으면 <ph name="PRODUCT_NAME" /> 73부터 75까지는 사용으로 설정되고 <ph name="PRODUCT_NAME" /> 76과 77에서는 사용 안함으로 설정됩니다.</translation>
+<translation id="93970466163985958">정책을 사용 설정하거나 설정하지 않으면 <ph name="PRODUCT_NAME" />에서 WPAD(웹 프록시 자동 검색) 최적화가 사용 설정됩니다.
+
+      사용 중지하면 WPAD 최적화가 사용 중지되어 <ph name="PRODUCT_NAME" /> 제품이 DNS 기반 WPAD 서버를 더 오래 기다리게 됩니다.
+
+      정책의 설정 여부와 관계없이 사용자는 WPAD 최적화 설정을 변경할 수 없습니다.
+
+      <ph name="ANDROID_NAME" />에서 이 정책은 프록시 자동 감지가 사용 설정된 경우에만 적용됩니다(예: <ph name="PROXY_SETTINGS_POLICY_NAME" /> 정책을 통해).</translation>
 <translation id="93985900824506396">TLS에서 3DES 암호화 스위트 사용 중지 예정</translation>
 <translation id="940706688964479124">다운로드 시 자동으로 열려야 하는 파일 유형 목록</translation>
 <translation id="942977875497446094">시작 시 브라우저를 자동으로 실행함</translation>

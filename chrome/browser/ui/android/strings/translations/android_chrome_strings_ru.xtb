@@ -128,6 +128,7 @@
 <translation id="1437543266176261764">Выполняется в <ph name="APP_NAME" /></translation>
 <translation id="1452651021404174820">Выберите устройство</translation>
 <translation id="1455845192930279203">Все равно скачать файл <ph name="FILE_NAME" /> (<ph name="FILE_SIZE" />) на странице <ph name="DOWNLOAD_DOMAIN" />?</translation>
+<translation id="1458392174670503936">Chrome — ваш браузер</translation>
 <translation id="1460751212339734034">Экономьте время</translation>
 <translation id="146522654774760805">Пароли и автозаполнение</translation>
 <translation id="1466383950273130737">Выбор языка для Chrome</translation>
@@ -856,6 +857,7 @@
 <translation id="4320177379694898372">Нет подключения к интернету</translation>
 <translation id="4326079409704643112">Чтобы использовать и сохранять данные Chrome в аккаунте Google, подтвердите свою личность.</translation>
 <translation id="4335835283689002019">Безопасный просмотр отключен</translation>
+<translation id="4340891501470176587">Войдите в Chrome, чтобы закладки, пароли и другие данные были доступны на всех ваших устройствах.</translation>
 <translation id="4343250402091037179">Для поиска по определенному сайту или в отдельной части Chrome введите в адресной строке подходящую быструю команду и нажмите нужное сочетание клавиш.</translation>
 <translation id="4349691813584114052">Не удалось восстановить вкладки.</translation>
 <translation id="4351244548802238354">Закрыть</translation>

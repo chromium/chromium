@@ -3955,6 +3955,7 @@
 <translation id="5240247138804326767">分割表示を変更</translation>
 <translation id="5241361816687301119">アイソレート ウィンドウで開く(&amp;I)</translation>
 <translation id="5244474230056479698"><ph name="EMAIL" /> に同期しています</translation>
+<translation id="5244640756118398205"><ph name="DEVICE_NAME" /> で履歴の同期がオフになっています</translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> がクラッシュしました。このバルーンをクリックして再起動してください。</translation>
 <translation id="5247243947166567755"><ph name="BOOKMARK_TITLE" /> を選択</translation>
 <translation id="524751727772074981">Gemini in Chrome なら、その場で何でも質問できます</translation>
@@ -4062,7 +4063,6 @@
 <translation id="5376169624176189338">クリックして前に戻るか、長押しで履歴を表示</translation>
 <translation id="5376931455988532197">ファイル サイズが大きすぎます</translation>
 <translation id="5379140238605961210">マイクへのアクセスを引き続きブロックする</translation>
-<translation id="5382844068579584645">このページの新しいデザインとカードを、お好みのテーマで。ウィジェットはそのまま下に表示されます。</translation>
 <translation id="5386856927586721327"><ph name="LENS_ICON" /> Google レンズで画面について質問する</translation>
 <translation id="5387116558048951800"><ph name="CREDENTIAL_TYPE" /> を編集</translation>
 <translation id="538822246583124912">エンタープライズ ポリシーが変更され、ツールバーにテストボタンが追加されました。ボタンをクリックすると、ダイアログを開いてテストを有効にできます。</translation>
@@ -5283,6 +5283,7 @@
 <translation id="6738180164164974883">サードパーティ Cookie の設定を許可する</translation>
 <translation id="6739153164244375709">Gemini ホストレンダラ</translation>
 <translation id="6739923123728562974">デスクトップ ショートカットを表示</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 分}other{# 分}}</translation>
 <translation id="6744397361782514824">左のビューと入れ替え</translation>
 <translation id="6745569635660688171">範囲を選択してスクリーンショットを撮影</translation>
 <translation id="6746124502594467657">下に移動</translation>
@@ -5660,6 +5661,7 @@
 <translation id="7130680050151101667">このカードを表示しない</translation>
 <translation id="7131040479572660648"><ph name="WEBSITE_1" />、<ph name="WEBSITE_2" />、<ph name="WEBSITE_3" /> でのユーザーデータの読み取り</translation>
 <translation id="713122686776214250">ページを追加(&amp;G)...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{ウィンドウ · 1 個のタブ}other{ウィンドウ · # 個のタブ}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise がサイトの移動やフォームへの入力など、指示されたタスクをサポートします。</translation>
 <translation id="7134227297966612037">このページについて質問</translation>
 <translation id="7134951043985383439">危険なファイルをダウンロードしました</translation>

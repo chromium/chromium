@@ -295,6 +295,7 @@
 <translation id="1285484354230578868">‏اپنے Google اکاؤنٹ میں ڈیٹا اسٹور کریں</translation>
 <translation id="1286901453440314450">ناقابل اعتماد سرٹیفیکیٹس</translation>
 <translation id="1288235441231062220">‫<ph name="MAX_CHARS" /> حروف کی تعداد کی حد پوری ہو گئی ہے</translation>
+<translation id="1291216973208695748">اضافی تاثرات فراہم کریں</translation>
 <translation id="1293556467332435079">فائلیں</translation>
 <translation id="12951065153783848">آپ کی تنظیم آپ کے اکاؤنٹ کا نظم کرتی ہے</translation>
 <translation id="129553762522093515">حال ہی میں بند کردہ</translation>
@@ -4054,7 +4055,6 @@
 <translation id="5376169624176189338">پیچھے جانے کیلئے کلک کریں، سرگزشت دیکھنے کیلئے پکڑے رہیں</translation>
 <translation id="5376931455988532197">فائل بہت بڑی ہے</translation>
 <translation id="5379140238605961210">مائیکروفون تک رسائی کو مسدود کرنا جاری رکھیں</translation>
-<translation id="5382844068579584645">آپ کی تھیم کے مطابق، اس صفحے کے لیے نئے ڈیزائن اور کارڈز۔ آپ کے ویجیٹس بالکل نیچے اپنی جگہ پر ہی رہیں گے۔</translation>
 <translation id="5386856927586721327">‏‫<ph name="LENS_ICON" />Google لینز کی مدد سے اپنی اسکرین کے بارے میں معلومات حاصل کریں</translation>
 <translation id="5387116558048951800"><ph name="CREDENTIAL_TYPE" /> میں ترمیم کریں</translation>
 <translation id="538822246583124912">انٹرپرائز کی پالیسی تبدیل ہو گئی۔ تجربات بٹن میں ٹول بار شامل کر دیا گیا۔ تجربات کو فعال کرنے کی خاطر ڈائیلاگ کھولنے کیلئے بٹن پر کلک کریں۔</translation>
@@ -6064,6 +6064,7 @@
 <translation id="7568014768212280234">آپ کا ٹیب گروپ بھرا ہوا ہے، نئے اراکین اس لنک سے شامل نہیں ہو سکتے</translation>
 <translation id="756876171895853918">اوتار کو حسب ضرورت بنائیں</translation>
 <translation id="7568790562536448087">اپ ڈیٹنگ</translation>
+<translation id="7569074589409043705">تاثرات لکھیں</translation>
 <translation id="7569983096843329377">سیاہ</translation>
 <translation id="7573594921350120855">سائٹس عام طور پر ویڈیو چیٹ جیسی کمیونیکشن کی خصوصیات کے لیے آپ کا ویڈیو کیمرا استعمال کرتی ہیں</translation>
 <translation id="7576690715254076113">ملائیں</translation>
@@ -6211,6 +6212,7 @@
 <translation id="7744047395460924128">اپنی پرنٹنگ کی سرگزشت دیکھیں</translation>
 <translation id="7744192722284567281">ڈیٹا کی خلاف ورزی میں ملا</translation>
 <translation id="7745554356330788383">اس سائٹ پر "<ph name="EXTENSION_NAME" />" کے لیے اپنی اپ ڈیٹ کردہ ترتیبات کو لاگو کرنے کے لیے اس صفحہ کو دوبارہ لوڈ کریں</translation>
+<translation id="7746547737780904959">پہلے سے ترتیب شدہ</translation>
 <translation id="7750228210027921155">تصویر میں تصویر</translation>
 <translation id="7751260505918304024">سبھی دکھائیں</translation>
 <translation id="7752832973194460442">‏Android ایپ کی معلومات</translation>

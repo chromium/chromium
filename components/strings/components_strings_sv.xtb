@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Läs in sidan senare</translation>
 <translation id="1010225406377140704">Kontakta avsändaren och be om en ny länk</translation>
 <translation id="1011206368273183593">Filerna förbereds</translation>
+<translation id="1014131330798096362">Det här mönstret verkar inte matcha en giltig e-postadressdomän. Användarna kanske inte kan logga in eller så kan de loggas ut.</translation>
 <translation id="1014509239502131234">Ångrar resultatet</translation>
 <translation id="1015730422737071372">Ange ytterligare information</translation>
 <translation id="1016671033299705843">Lägg till ett körkort på ett säkert sätt</translation>
@@ -2198,6 +2199,7 @@ Gå till <ph name="BEGIN_LINK" />betalningsinställningarna<ph name="END_LINK" /
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Virtuell verklighet</translation>
 <translation id="4671339777629075741">DL-kuvert</translation>
+<translation id="4673368870541813206">Data skickas ut av en webbsida</translation>
 <translation id="4675391562155186035">Nyckel • din Chrome-profil</translation>
 <translation id="467662567472608290">Servern kunde inte bevisa att den är <ph name="DOMAIN" /> eftersom dess säkerhetscertifikat innehåller fel. Detta kan orsakas av en felaktig konfigurering eller att någon spärrar anslutningen.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> vill svara på tillgänglighetshändelser</translation>
@@ -4462,6 +4464,7 @@ Mer information.
 <translation id="8406071103346257942">sluta använda skärmlåset för att fylla i lösenord</translation>
 <translation id="8407618705357144341">Microsoft Entra-anslutning:</translation>
 <translation id="8409413588194360210">betalningshanterare</translation>
+<translation id="8410622133567216434">Innehåll som skickas ut av sidor du besöker på vissa webbplatser, till exempel bakgrundsbegäranden, formulärposter eller promptar, skickas till Google Cloud eller tredje part för analys. Beroende på organisationens policyer kan data genomsökas efter känsligt innehåll eller lagras för granskning av en administratör.</translation>
 <translation id="8410956920192583322">Månadsvisa eller fyra avbetalningar</translation>
 <translation id="8412145213513410671">Krascher (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Du måste ange samma lösenfras två gånger.</translation>
