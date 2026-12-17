@@ -33,4 +33,4 @@ public @interface ListItemType {
     int SUBMENU_HEADER = 5;
 }
 
-// LINT.ThenChange(//chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ContextMenuCoordinator.java)
+// LINT.ThenChange(//chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ContextMenuCoordinator.java, //components/browser_ui/widget/android/java/src/org/chromium/components/browser_ui/widget/BrowserUiListMenuUtils.java)

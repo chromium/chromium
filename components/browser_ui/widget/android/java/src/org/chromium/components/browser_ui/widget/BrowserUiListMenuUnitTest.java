@@ -8,6 +8,7 @@ import static android.view.KeyEvent.ACTION_DOWN;
 import static android.view.KeyEvent.KEYCODE_TAB;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import static org.chromium.components.browser_ui.widget.BrowserUiListMenuUtils.getBasicListMenu;
@@ -21,8 +22,13 @@ import android.app.Activity;
 import android.graphics.drawable.ColorDrawable;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.CompoundButton;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.Switch;
+import android.widget.TextView;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -37,6 +43,7 @@ import org.chromium.base.test.BaseActivityTestRule;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.ui.listmenu.BasicListMenu;
+import org.chromium.ui.listmenu.ListMenuItemProperties;
 import org.chromium.ui.listmenu.ListMenuSubmenuItemProperties;
 import org.chromium.ui.listmenu.ListMenuUtils;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
@@ -47,6 +54,7 @@ import org.chromium.ui.test.util.BlankUiTestActivity;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Unit test for {@link BrowserUiListMenuUtils}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -86,6 +94,59 @@ public class BrowserUiListMenuUnitTest {
         for (int i = NUM_SUBMENU_ITEMS; i < (NUM_SUBMENU_ITEMS + NUM_NORMAL_ITEMS_IN_ROOT); i++) {
             mData.add(new ListItemBuilder().withTitle(TEST_LABEL + i).build());
         }
+    }
+
+    @Test
+    public void testSwitchItem() {
+        mActivity.setTheme(R.style.Theme_BrowserUI_DayNight);
+        ModelList data = new ModelList();
+        ListItem[] item = new ListItem[1];
+        item[0] =
+                new ListItemBuilder()
+                        .withTitle(TEST_LABEL)
+                        .withSwitch(false)
+                        .withClickListener(
+                                v ->
+                                        item[0].model.set(
+                                                ListMenuItemProperties.CHECKED,
+                                                !item[0].model.get(ListMenuItemProperties.CHECKED)))
+                        .build();
+        data.add(item[0]);
+        mBasicListMenu = getBasicListMenu(mActivity, data, (model, view) -> {});
+        AtomicBoolean dismissed = new AtomicBoolean();
+        mBasicListMenu.addContentViewClickRunnable(() -> dismissed.set(true));
+        ListView listView = mBasicListMenu.getListView();
+
+        View row = listView.getAdapter().getView(0, null, listView);
+        CompoundButton switchView = row.findViewById(R.id.menu_item_switch);
+        TextView title = row.findViewById(R.id.menu_item_text);
+        assertEquals(TEST_LABEL, title.getText().toString());
+        assertFalse(switchView.isChecked());
+        AccessibilityNodeInfo info = row.createAccessibilityNodeInfo();
+        assertEquals(Switch.class.getName(), info.getClassName().toString());
+        assertTrue(info.isCheckable());
+        assertFalse(info.isChecked());
+
+        // Clicking the row runs its listener, which updates the switch, and leaves the menu open.
+        row.performClick();
+        assertFalse(dismissed.get());
+        assertTrue(switchView.isChecked());
+        assertTrue(row.createAccessibilityNodeInfo().isChecked());
+        // Announced as a switch with its new state.
+        AccessibilityEvent event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_VIEW_CLICKED);
+        row.onInitializeAccessibilityEvent(event);
+        assertEquals(Switch.class.getName(), event.getClassName().toString());
+        assertTrue(event.isChecked());
+
+        // And back off.
+        row.performClick();
+        assertFalse(switchView.isChecked());
+        assertFalse(row.createAccessibilityNodeInfo().isChecked());
+
+        // A disabled item disables its switch too.
+        item[0].model.set(ListMenuItemProperties.ENABLED, false);
+        assertFalse(row.isEnabled());
+        assertFalse(switchView.isEnabled());
     }
 
     @Test

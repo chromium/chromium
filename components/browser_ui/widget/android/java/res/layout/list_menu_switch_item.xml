@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+Copyright 2026 The Chromium Authors
+Use of this source code is governed by a BSD-style license that can be
+found in the LICENSE file.
+-->
+
+<!-- A list menu item with a switch at its end, of type
+     ListItemType.MENU_ITEM_WITH_SWITCH. The row takes clicks and focus, and
+     reads as a switch to accessibility services, see
+     ListMenuSwitchItemViewBinder. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="?android:attr/listChoiceBackgroundIndicator"
+    android:gravity="center_vertical"
+    style="@style/ListMenuItemStyle">
+
+    <ImageView
+        android:id="@+id/menu_item_icon"
+        style="@style/ListMenuItemIconStyle.Start"
+        android:visibility="gone"
+        android:importantForAccessibility="no" />
+
+    <TextView
+        android:id="@+id/menu_item_text"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:textAlignment="viewStart"
+        android:textAppearance="@style/TextAppearance.DensityAdaptive.ListMenuItem" />
+
+    <com.google.android.material.materialswitch.MaterialSwitch
+        android:id="@+id/menu_item_switch"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/list_menu_item_horizontal_padding"
+        android:minHeight="0dp"
+        android:clickable="false"
+        android:focusable="false"
+        android:importantForAccessibility="no" />
+</LinearLayout>

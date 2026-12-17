@@ -7,6 +7,7 @@ package org.chromium.components.browser_ui.widget;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import static org.chromium.components.browser_ui.widget.ListItemBuilder.buildSimpleMenuItem;
@@ -112,6 +113,23 @@ public class ListItemBuilderUnitTest {
         // Custom appearance/tint should override defaults.
         assertEquals(FAKE_STYLE_ID, model.get(ListMenuItemProperties.TEXT_APPEARANCE_ID));
         assertEquals(FAKE_TINT_ID, model.get(ListMenuItemProperties.ICON_TINT_COLOR_STATE_LIST_ID));
+    }
+
+    @Test
+    public void testBuild_withSwitch() {
+        ListItem listItem =
+                new ListItemBuilder()
+                        .withTitle("Captions")
+                        .withSwitch(true)
+                        .withClickListener(v -> {})
+                        .build();
+        assertEquals(BrowserUiListMenuUtils.MENU_ITEM_WITH_SWITCH, listItem.type);
+        assertTrue(listItem.model.get(ListMenuItemProperties.CHECKED));
+        assertEquals("Captions", listItem.model.get(ListMenuItemProperties.TITLE));
+
+        // A switch only changes through its click listener.
+        ListItemBuilder noClickListener = new ListItemBuilder().withSwitch(true);
+        assertThrows(AssertionError.class, noClickListener::build);
     }
 
     @Test

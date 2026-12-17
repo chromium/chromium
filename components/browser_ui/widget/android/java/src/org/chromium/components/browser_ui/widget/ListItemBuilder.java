@@ -56,6 +56,7 @@ public class ListItemBuilder {
     private @Nullable CharSequence mTitle;
     private @Nullable String mSubtitle;
     private @Nullable CharSequence mShortcutText;
+    private @Nullable Boolean mChecked;
 
     /** Constructs a new builder for a {@link ListItem}. By default, the item is enabled. */
     public ListItemBuilder() {
@@ -96,6 +97,20 @@ public class ListItemBuilder {
      */
     public ListItemBuilder withShortcutText(@Nullable CharSequence shortcutText) {
         mShortcutText = shortcutText;
+        return this;
+    }
+
+    /**
+     * Makes the item a row with a switch, initially {@code checked}, of type {@link
+     * BrowserUiListMenuUtils#MENU_ITEM_WITH_SWITCH}, which only menus from {@link
+     * BrowserUiListMenuUtils} show. It needs a click listener, which sets {@link
+     * ListMenuItemProperties#CHECKED} to the new state. A menu shown by {@link
+     * org.chromium.ui.listmenu.ListMenuHost} stays open when it's clicked, but one wired with
+     * {@link org.chromium.ui.listmenu.BasicListMenu#setupCallbacks} still closes, since its click
+     * listeners dismiss the menu. No subtitle.
+     */
+    public ListItemBuilder withSwitch(boolean checked) {
+        mChecked = checked;
         return this;
     }
 
@@ -297,6 +312,8 @@ public class ListItemBuilder {
     /** Builds the {@link ListItem} with the specified properties. */
     public ListItem build() {
         boolean hasSubmenu = mSubmenuProvider != null;
+        assert mChecked == null || (!hasSubmenu && mSubtitle == null && mClickListener != null)
+                : "A switch item needs a click listener, and has no submenu or subtitle.";
         PropertyModel.Builder builder =
                 (hasSubmenu
                                 ? new PropertyModel.Builder(ListMenuSubmenuItemProperties.ALL_KEYS)
@@ -396,6 +413,10 @@ public class ListItemBuilder {
             }
         }
 
+        if (mChecked != null) {
+            builder.with(ListMenuItemProperties.CHECKED, mChecked);
+            return new ListItem(BrowserUiListMenuUtils.MENU_ITEM_WITH_SWITCH, builder.build());
+        }
         return hasSubmenu
                 ? new ListItem(MENU_ITEM_WITH_SUBMENU, builder.build())
                 : new ListItem(MENU_ITEM, builder.build());
