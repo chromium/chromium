@@ -7,7 +7,8 @@ import 'chrome://customize-chrome-side-panel.top-chrome/app.js';
 import type {AppElement} from 'chrome://customize-chrome-side-panel.top-chrome/app.js';
 import type {BackgroundCollection, CustomizeChromePageRemote, ManagementNoticeState} from 'chrome://customize-chrome-side-panel.top-chrome/customize_chrome.mojom-webui.js';
 import {browserProxyFactory as customizeChromeBrowserProxyFactory, CustomizeChromePageHandlerRemote, CustomizeChromeSection, NewTabPageType} from 'chrome://customize-chrome-side-panel.top-chrome/customize_chrome.mojom-webui.js';
-import {AgentEntryPointPosition, AgentHoverBehavior, AgentLeftClickAction, browserProxyFactory as customizeToolbarBrowserProxyFactory, CustomizeToolbarHandlerRemote} from 'chrome://customize-chrome-side-panel.top-chrome/customize_toolbar.mojom-webui.js';
+import type {AgentSettings} from 'chrome://customize-chrome-side-panel.top-chrome/customize_toolbar.mojom-webui.js';
+import {AgentEntryPointPosition, AgentHoverBehavior, AgentLeftClickAction, AgentSidePanelPosition, AgentTabIndicatorStyle, browserProxyFactory as customizeToolbarBrowserProxyFactory, CustomizeToolbarHandlerRemote} from 'chrome://customize-chrome-side-panel.top-chrome/customize_toolbar.mojom-webui.js';
 import {browserProxyFactory as widgetPlatformBrowserProxyFactory, PageHandlerRemote as WidgetPlatformPageHandlerRemote} from 'chrome://customize-chrome-side-panel.top-chrome/widget_platform.mojom-webui.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {getDeepActiveElement} from 'chrome://resources/js/util.js';
@@ -29,14 +30,16 @@ function installToolbarHandlerMock() {
   toolbarHandler.setResultFor('listActions', Promise.resolve({actions: []}));
   toolbarHandler.setResultFor(
       'listCategories', Promise.resolve({categories: []}));
-  toolbarHandler.setResultFor('getAgentSettings', Promise.resolve({
-    settings: {
-      entryPointPosition: AgentEntryPointPosition.kRightOfOmnibox,
-      leftClickAction: AgentLeftClickAction.kOpenFlyout,
-      hoverBehavior: AgentHoverBehavior.kOff,
-      hoverDelay: {microseconds: 300000n},
-    },
-  }));
+  const agentSettings: AgentSettings = {
+    entryPointPosition: AgentEntryPointPosition.kRightOfOmnibox,
+    leftClickAction: AgentLeftClickAction.kOpenFlyout,
+    sidePanelPosition: AgentSidePanelPosition.kRight,
+    hoverBehavior: AgentHoverBehavior.kOff,
+    hoverDelay: {microseconds: 300000n},
+    tabIndicatorStyle: AgentTabIndicatorStyle.kRightOfTab,
+  };
+  toolbarHandler.setResultFor(
+      'getAgentSettings', Promise.resolve({settings: agentSettings}));
   toolbarHandler.setResultFor(
       'getIsCustomized', Promise.resolve({customized: false}));
   toolbarHandler.setResultFor(

@@ -14,6 +14,7 @@
 #include "chrome/browser/ui/tabs/contents_observing_tab_feature.h"
 #include "chrome/browser/ui/tabs/tab_change_type.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
+#include "components/prefs/pref_change_registrar.h"
 #include "components/tabs/public/tab_alert.h"
 #include "components/tabs/public/tab_network_state.h"
 #include "extensions/buildflags/buildflags.h"
@@ -53,6 +54,11 @@ struct TabData {
 
   bool operator==(const TabData& other) const;
 
+  // Returns the alert to render in the right-side AlertIndicatorButton. When
+  // an agent alert is active and rendered outside the right-side slot, falls
+  // back to `non_agent_alert_state` so lower-priority alerts stay visible.
+  std::optional<TabAlert> GetAlertStateForIndicator() const;
+
   // TabUIHelper properties:
   std::u16string title;
   bool should_render_loading_title = false;
@@ -73,9 +79,13 @@ struct TabData {
 
   // Alert properties:
   std::optional<TabAlert> alert_state;
+  std::optional<TabAlert> non_agent_alert_state;
 
   // Agent properties:
   AgentActivityState agent_activity_state = AgentActivityState::kNone;
+  AgentIndicatorState agent_indicator_state = AgentIndicatorState::kNone;
+  AgentTabIndicatorStyle agent_tab_indicator_style =
+      AgentTabIndicatorStyle::kRightOfTab;
   ui::ImageModel agent_icon;
 
   // TabInterface properties:
@@ -103,7 +113,7 @@ class TabDataObserver {
  private:
   void NotifyTabDataChanged(TabChangeType change_type);
   void OnTabUIChange();
-  void OnAlertsChanged(std::optional<TabAlert> alert_to_show);
+  void OnAlertsChanged();
   void OnPinnedStateChanged(tabs::TabInterface* tab_interface,
                             bool new_pinned_state);
   void OnBlockedStateChanged(tabs::TabInterface* tab_interface,
@@ -117,6 +127,7 @@ class TabDataObserver {
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   void OnAgentIndicatorInfoChanged(const agents::TabIndicatorInfo& info);
+  void OnAgentTabIndicatorStyleChanged();
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
   TabData tab_data_;
@@ -132,6 +143,7 @@ class TabDataObserver {
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   base::CallbackListSubscription agent_indicator_info_subscription_;
+  PrefChangeRegistrar agent_pref_change_registrar_;
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
   base::RepeatingCallbackList<void(TabChangeType, const TabData&)>

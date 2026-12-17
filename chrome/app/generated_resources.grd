@@ -8056,6 +8056,18 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_CUSTOMIZE_AGENTS_HOVER_DELAY_LABEL" desc="Label for the slider controlling hover delay before opening the agent flyout." translateable="false">
         Hover delay
       </message>
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_TAB_INDICATOR_LABEL" desc="Group label for selecting how the per-tab agent indicator badge is positioned on a tab." translateable="false">
+        Tab indicator
+      </message>
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_TAB_INDICATOR_RIGHT" desc="Radio option to show the agent indicator badge on the right side of the tab." translateable="false">
+        Right of tab
+      </message>
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_TAB_INDICATOR_LEFT_OF_FAVICON" desc="Radio option to show the agent indicator badge to the left of the tab favicon." translateable="false">
+        Left of favicon
+      </message>
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_TAB_INDICATOR_AROUND_FAVICON" desc="Radio option to show the agent indicator badge styling around the tab favicon." translateable="false">
+        Around favicon
+      </message>
 
       <!-- Composebox -->
       <message name="IDS_NTP_COMPOSE_ENTRYPOINT" desc="The text for the compose entrypoint in the searchbox on the New Tab Page.">

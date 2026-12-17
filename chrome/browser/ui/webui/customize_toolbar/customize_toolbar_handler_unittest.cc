@@ -429,6 +429,8 @@ TEST_F(CustomizeToolbarHandlerAgentsTest,
   using MojoSidePanel =
       side_panel::customize_chrome::mojom::AgentSidePanelPosition;
   using MojoHover = side_panel::customize_chrome::mojom::AgentHoverBehavior;
+  using MojoTabIndicator =
+      side_panel::customize_chrome::mojom::AgentTabIndicatorStyle;
 
   ON_CALL(mock_pinned_toolbar_actions_model(), ResetToDefault())
       .WillByDefault([this]() {
@@ -461,6 +463,7 @@ TEST_F(CustomizeToolbarHandlerAgentsTest,
     EXPECT_EQ(MojoSidePanel::kLeft, settings->side_panel_position);
     EXPECT_EQ(MojoHover::kOff, settings->hover_behavior);
     EXPECT_EQ(base::Milliseconds(300), settings->hover_delay);
+    EXPECT_EQ(MojoTabIndicator::kRightOfTab, settings->tab_indicator_style);
   }
   expect_toolbar_customized(false);
   expect_agents_customized(false);
@@ -508,6 +511,13 @@ TEST_F(CustomizeToolbarHandlerAgentsTest,
   handler().ResetAgentSettingsToDefault();
   expect_agents_customized(false);
 
+  handler().SetAgentTabIndicatorStyle(MojoTabIndicator::kLeftOfFavicon);
+  expect_agents_customized(true);
+  EXPECT_EQ(agents::prefs::TabIndicatorStyle::kLeftOfFavicon,
+            agents::prefs::GetTabIndicatorStyle(profile()->GetPrefs()));
+  handler().ResetAgentSettingsToDefault();
+  expect_agents_customized(false);
+
   // Hover delay clamps negative, infinite, and >1000ms durations cleanly, with
   // interleaved transitions so each call modifies the stored pref.
   handler().SetAgentHoverDelay(base::Milliseconds(-50));  // 300ms -> 0ms
@@ -527,13 +537,14 @@ TEST_F(CustomizeToolbarHandlerAgentsTest,
   EXPECT_EQ(base::Milliseconds(500),
             agents::prefs::GetHoverDelay(profile()->GetPrefs()));
 
-  // Update all five settings together and verify coalesced
+  // Update all six settings together and verify coalesced
   // ResetAgentSettingsToDefault().
   handler().SetAgentEntryPointPosition(MojoPosition::kTabStrip);
   handler().SetAgentLeftClickAction(MojoClick::kChatAboutCurrentTab);
   handler().SetAgentSidePanelPosition(MojoSidePanel::kRight);
   handler().SetAgentHoverBehavior(MojoHover::kOpenFlyoutPermanent);
   handler().SetAgentHoverDelay(base::Milliseconds(1500));  // 500ms -> 1000ms.
+  handler().SetAgentTabIndicatorStyle(MojoTabIndicator::kAroundFavicon);
   mock_page_.FlushForTesting();
 
   EXPECT_EQ(agents::prefs::EntryPointPosition::kTabStrip,
@@ -545,14 +556,18 @@ TEST_F(CustomizeToolbarHandlerAgentsTest,
             agents::prefs::GetHoverBehavior(profile()->GetPrefs()));
   EXPECT_EQ(base::Milliseconds(1000),
             agents::prefs::GetHoverDelay(profile()->GetPrefs()));
+  EXPECT_EQ(agents::prefs::TabIndicatorStyle::kAroundFavicon,
+            agents::prefs::GetTabIndicatorStyle(profile()->GetPrefs()));
   ASSERT_TRUE(last_notified);
   EXPECT_EQ(MojoPosition::kTabStrip, last_notified->entry_point_position);
   EXPECT_EQ(MojoClick::kChatAboutCurrentTab, last_notified->left_click_action);
   EXPECT_EQ(MojoSidePanel::kRight, last_notified->side_panel_position);
   EXPECT_EQ(MojoHover::kOpenFlyoutPermanent, last_notified->hover_behavior);
   EXPECT_EQ(base::Milliseconds(1000), last_notified->hover_delay);
+  EXPECT_EQ(MojoTabIndicator::kAroundFavicon,
+            last_notified->tab_indicator_style);
 
-  // ResetAgentSettingsToDefault() clears all five prefs and coalesces into a
+  // ResetAgentSettingsToDefault() clears all six prefs and coalesces into a
   // single IPC.
   notification_count = 0;
   handler().ResetAgentSettingsToDefault();
@@ -568,6 +583,8 @@ TEST_F(CustomizeToolbarHandlerAgentsTest,
             agents::prefs::GetHoverBehavior(profile()->GetPrefs()));
   EXPECT_EQ(base::Milliseconds(agents::prefs::kDefaultHoverDelayMs),
             agents::prefs::GetHoverDelay(profile()->GetPrefs()));
+  EXPECT_EQ(agents::prefs::kDefaultTabIndicatorStyle,
+            agents::prefs::GetTabIndicatorStyle(profile()->GetPrefs()));
   ASSERT_TRUE(last_notified);
   EXPECT_EQ(MojoPosition::kRightOfOmnibox, last_notified->entry_point_position);
   EXPECT_EQ(MojoClick::kOpenFlyout, last_notified->left_click_action);
@@ -575,6 +592,7 @@ TEST_F(CustomizeToolbarHandlerAgentsTest,
   EXPECT_EQ(MojoHover::kOff, last_notified->hover_behavior);
   EXPECT_EQ(base::Milliseconds(agents::prefs::kDefaultHoverDelayMs),
             last_notified->hover_delay);
+  EXPECT_EQ(MojoTabIndicator::kRightOfTab, last_notified->tab_indicator_style);
   expect_agents_customized(false);
 
   // Calling ResetAgentSettingsToDefault() when already at defaults emits zero
@@ -606,6 +624,8 @@ TEST_F(CustomizeToolbarHandlerAgentsDisabledTest,
   using MojoSidePanel =
       side_panel::customize_chrome::mojom::AgentSidePanelPosition;
   using MojoHover = side_panel::customize_chrome::mojom::AgentHoverBehavior;
+  using MojoTabIndicator =
+      side_panel::customize_chrome::mojom::AgentTabIndicatorStyle;
 
   ON_CALL(mock_pinned_toolbar_actions_model(), ResetToDefault())
       .WillByDefault([this]() {
@@ -666,4 +686,7 @@ TEST_F(CustomizeToolbarHandlerAgentsDisabledTest,
   }));
   expect_bad_message(base::BindOnce(
       [](MojoHandler* h) { h->SetAgentHoverDelay(base::Milliseconds(500)); }));
+  expect_bad_message(base::BindOnce([](MojoHandler* h) {
+    h->SetAgentTabIndicatorStyle(MojoTabIndicator::kAroundFavicon);
+  }));
 }

@@ -1224,7 +1224,8 @@ void TabView::UpdateTabData(const tabs::TabData& data) {
     InvalidateLayout();
   }
   UpdateTitle(tab_data_.title, tab_data_.should_render_loading_title);
-  alert_indicator_->TransitionToAlertState(tab_data_.alert_state);
+  alert_indicator_->TransitionToAlertState(
+      tab_data_.GetAlertStateForIndicator());
   alert_indicator_->SetAgentIcon(tab_data_.agent_icon);
   if (base::FeatureList::IsEnabled(features::kAgents)) {
     if (!active_ && !pinned_ &&
@@ -1318,9 +1319,9 @@ void TabView::CloseButtonPressed(const ui::Event& event) {
   CHECK(alert_indicator_);
   if (!alert_indicator_->GetVisible()) {
     base::RecordAction(base::UserMetricsAction("CloseTab_NoAlertIndicator"));
-  } else if (tab_data_.alert_state.has_value()) {
-    tabs::TabAlertController::RecordCloseTabMetrics(
-        tab_data_.alert_state.value());
+  } else if (auto alert_state = tab_data_.GetAlertStateForIndicator();
+             alert_state.has_value()) {
+    tabs::TabAlertController::RecordCloseTabMetrics(alert_state.value());
   }
 
   if (split_) {

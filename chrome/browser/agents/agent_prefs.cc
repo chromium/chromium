@@ -23,6 +23,8 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterIntegerPref(kAgentsHoverDelayMs, kDefaultHoverDelayMs);
   registry->RegisterBooleanPref(kAgentsSidePanelRightAligned,
                                 GetDefaultSidePanelRightAligned());
+  registry->RegisterIntegerPref(kAgentsTabIndicatorStyle,
+                                static_cast<int>(kDefaultTabIndicatorStyle));
 }
 
 EntryPointPosition GetEntryPointPosition(const PrefService* prefs) {
@@ -56,6 +58,17 @@ HoverBehavior GetHoverBehavior(const PrefService* prefs) {
     return kDefaultHoverBehavior;
   }
   return static_cast<HoverBehavior>(value);
+}
+
+TabIndicatorStyle GetTabIndicatorStyle(const PrefService* prefs) {
+  if (!prefs) {
+    return kDefaultTabIndicatorStyle;
+  }
+  const int value = prefs->GetInteger(kAgentsTabIndicatorStyle);
+  if (value < 0 || value > static_cast<int>(TabIndicatorStyle::kMaxValue)) {
+    return kDefaultTabIndicatorStyle;
+  }
+  return static_cast<TabIndicatorStyle>(value);
 }
 
 base::TimeDelta GetHoverDelay(const PrefService* prefs) {

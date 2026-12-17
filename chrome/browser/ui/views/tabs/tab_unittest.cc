@@ -8,6 +8,7 @@
 
 #include <memory>
 #include <utility>
+#include <variant>
 
 #include "base/i18n/rtl.h"
 #include "base/memory/raw_ptr.h"
@@ -1846,4 +1847,44 @@ TEST_F(TabTest, AgentAlertIndicatorBadgeBehavior) {
     EXPECT_EQ(dot_color, rendered.getColor(3, 16));
     EXPECT_NE(dot_color, rendered.getColor(16, 16));
   }
+}
+
+TEST_F(TabTest, AgentIndicatorStyleFiltersOnlyRightAlertIndicator) {
+  auto controller = std::make_unique<FakeTabSlotController>();
+  std::unique_ptr<views::Widget> widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  Tab* tab = widget->SetContentsView(
+      std::make_unique<Tab>(tabs::TabHandle(1), controller.get()));
+  AlertIndicatorButton* indicator = tab->alert_indicator_button_for_testing();
+  ASSERT_TRUE(indicator);
+
+  tabs::TabData data;
+  data.title = u"Agent Tab";
+  data.last_committed_url = GURL("https://example.com");
+  data.alert_state = tabs::TabAlert::kAgentWorking;
+  data.non_agent_alert_state = tabs::TabAlert::kAudioPlaying;
+  data.agent_tab_indicator_style = tabs::AgentTabIndicatorStyle::kRightOfTab;
+  tab->SetDataForTesting(data);
+  auto hover_card_alert = [&]() {
+    return std::get<TabCardData>(
+               static_cast<const HoverCardAnchorTarget*>(tab)->data())
+        .alert_data.alert_state;
+  };
+  EXPECT_EQ(tabs::TabAlert::kAgentWorking, indicator->showing_alert_state());
+  EXPECT_EQ(tabs::TabAlert::kAgentWorking, hover_card_alert());
+
+  // Switching to kLeftOfFavicon surfaces the lower-priority non-agent alert in
+  // AlertIndicatorButton while keeping the agent alert in hover card data.
+  data.agent_tab_indicator_style = tabs::AgentTabIndicatorStyle::kLeftOfFavicon;
+  tab->SetDataForTesting(data);
+  EXPECT_EQ(tabs::TabAlert::kAudioPlaying, indicator->showing_alert_state());
+  EXPECT_EQ(tabs::TabAlert::kAgentWorking, hover_card_alert());
+
+  // With no non-agent alert active, AlertIndicatorButton clears once fade-out
+  // completes while hover card data still reports the agent state.
+  data.non_agent_alert_state = std::nullopt;
+  tab->SetDataForTesting(data);
+  StopFadeAnimationIfNecessary(*tab);
+  EXPECT_EQ(std::nullopt, indicator->showing_alert_state());
+  EXPECT_EQ(tabs::TabAlert::kAgentWorking, hover_card_alert());
 }

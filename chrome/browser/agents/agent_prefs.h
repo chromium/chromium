@@ -39,6 +39,14 @@ enum class HoverBehavior {
   kMaxValue = kOpenFlyoutPermanent,
 };
 
+// Persisted as an integer in `kAgentsTabIndicatorStyle`. Do not renumber.
+enum class TabIndicatorStyle {
+  kRightOfTab = 0,
+  kLeftOfFavicon = 1,
+  kAroundFavicon = 2,
+  kMaxValue = kAroundFavicon,
+};
+
 // Boolean preference controlling whether agent permission requests are
 // auto-approved without prompting the user.
 inline constexpr char kAgentsAutoApprovePermissions[] =
@@ -64,6 +72,9 @@ inline constexpr char kAgentsHoverDelayMs[] = "agents.hover_delay_ms";
 inline constexpr char kAgentsSidePanelRightAligned[] =
     "agents.side_panel_right_aligned";
 
+// Integer preference storing `TabIndicatorStyle`.
+inline constexpr char kAgentsTabIndicatorStyle[] = "agents.tab_indicator_style";
+
 inline constexpr EntryPointPosition kDefaultEntryPointPosition =
     EntryPointPosition::kRightOfOmnibox;
 inline constexpr LeftClickAction kDefaultLeftClickAction =
@@ -71,6 +82,8 @@ inline constexpr LeftClickAction kDefaultLeftClickAction =
 inline constexpr HoverBehavior kDefaultHoverBehavior = HoverBehavior::kOff;
 inline constexpr int kDefaultHoverDelayMs = 300;
 inline constexpr int kMaxHoverDelayMs = 1000;
+inline constexpr TabIndicatorStyle kDefaultTabIndicatorStyle =
+    TabIndicatorStyle::kRightOfTab;
 
 // Registers profile preferences for agents.
 void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
@@ -80,6 +93,7 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
 EntryPointPosition GetEntryPointPosition(const PrefService* prefs);
 LeftClickAction GetLeftClickAction(const PrefService* prefs);
 HoverBehavior GetHoverBehavior(const PrefService* prefs);
+TabIndicatorStyle GetTabIndicatorStyle(const PrefService* prefs);
 
 // Returns the default right-alignment for agent extension side panels (leading
 // edge: false in LTR, true in RTL).

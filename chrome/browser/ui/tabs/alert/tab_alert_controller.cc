@@ -100,20 +100,27 @@ class TabAlertController::ScopedAlertNotifier {
  public:
   explicit ScopedAlertNotifier(TabAlertController* tab_alert_controller)
       : tab_alert_controller_(tab_alert_controller),
-        previous_alert_(tab_alert_controller->GetAlertToShow()) {}
+        previous_alert_(tab_alert_controller->GetAlertToShow()),
+        previous_active_alerts_(tab_alert_controller->active_alerts_) {}
 
   ~ScopedAlertNotifier() {
     std::optional<TabAlert> updated_alert =
         tab_alert_controller_->GetAlertToShow();
+    const bool active_alerts_changed =
+        previous_active_alerts_ != tab_alert_controller_->active_alerts_;
     if (previous_alert_ != updated_alert) {
       tab_alert_controller_->alert_to_show_changed_callbacks_.Notify(
           updated_alert);
+    }
+    if (active_alerts_changed) {
+      tab_alert_controller_->active_alerts_changed_callbacks_.Notify();
     }
   }
 
  private:
   const raw_ptr<TabAlertController> tab_alert_controller_;
   std::optional<TabAlert> previous_alert_;
+  base::EnumSet<TabAlert> previous_active_alerts_;
 };
 
 TabAlertController::TabAlertController(TabInterface& tab)
@@ -359,6 +366,12 @@ base::CallbackListSubscription
 TabAlertController::AddAlertToShowChangedCallback(
     AlertToShowChangedCallback callback) {
   return alert_to_show_changed_callbacks_.Add(std::move(callback));
+}
+
+base::CallbackListSubscription
+TabAlertController::AddActiveAlertsChangedCallback(
+    base::RepeatingClosure callback) {
+  return active_alerts_changed_callbacks_.Add(std::move(callback));
 }
 
 std::optional<TabAlert> TabAlertController::GetAlertToShow() const {

@@ -16,7 +16,7 @@ import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import type {AgentSettings, BrowserProxy} from '../customize_toolbar.mojom-webui.js';
-import {AgentEntryPointPosition, AgentHoverBehavior, AgentLeftClickAction, AgentSidePanelPosition, browserProxyFactory} from '../customize_toolbar.mojom-webui.js';
+import {AgentEntryPointPosition, AgentHoverBehavior, AgentLeftClickAction, AgentSidePanelPosition, AgentTabIndicatorStyle, browserProxyFactory} from '../customize_toolbar.mojom-webui.js';
 
 import {getCss} from './agents.css.js';
 import {getHtml} from './agents.html.js';
@@ -79,6 +79,18 @@ const HOVER_ENUM_TO_NAME: Record<AgentHoverBehavior, string> = {
   [AgentHoverBehavior.kOpenFlyoutPermanent]: 'open-flyout-permanent',
 };
 
+const TAB_INDICATOR_NAME_TO_ENUM: Record<string, AgentTabIndicatorStyle> = {
+  'right-of-tab': AgentTabIndicatorStyle.kRightOfTab,
+  'left-of-favicon': AgentTabIndicatorStyle.kLeftOfFavicon,
+  'around-favicon': AgentTabIndicatorStyle.kAroundFavicon,
+};
+
+const TAB_INDICATOR_ENUM_TO_NAME: Record<AgentTabIndicatorStyle, string> = {
+  [AgentTabIndicatorStyle.kRightOfTab]: 'right-of-tab',
+  [AgentTabIndicatorStyle.kLeftOfFavicon]: 'left-of-favicon',
+  [AgentTabIndicatorStyle.kAroundFavicon]: 'around-favicon',
+};
+
 export interface AgentsElement {
   $: {
     heading: SpHeadingElement,
@@ -107,6 +119,7 @@ export class AgentsElement extends AgentsElementBase {
       agentSidePanelPosition_: {type: Number},
       agentHoverBehavior_: {type: Number},
       agentHoverDelayMs_: {type: Number},
+      agentTabIndicatorStyle_: {type: Number},
     };
   }
 
@@ -126,6 +139,8 @@ export class AgentsElement extends AgentsElementBase {
   private accessor agentHoverBehavior_: AgentHoverBehavior =
       AgentHoverBehavior.kOff;
   private accessor agentHoverDelayMs_: number = 300;
+  private accessor agentTabIndicatorStyle_: AgentTabIndicatorStyle =
+      AgentTabIndicatorStyle.kRightOfTab;
 
   constructor() {
     super();
@@ -184,6 +199,10 @@ export class AgentsElement extends AgentsElementBase {
     return HOVER_ENUM_TO_NAME[this.agentHoverBehavior_];
   }
 
+  protected getAgentTabIndicatorStyleName_(): string {
+    return TAB_INDICATOR_ENUM_TO_NAME[this.agentTabIndicatorStyle_];
+  }
+
   protected showAgentHoverDelay_(): boolean {
     return this.agentHoverBehavior_ !== AgentHoverBehavior.kOff;
   }
@@ -236,6 +255,16 @@ export class AgentsElement extends AgentsElementBase {
     this.apiProxy_.handler.setAgentHoverBehavior(behavior);
   }
 
+  protected onAgentTabIndicatorStyleSelectedChanged_(
+      e: CustomEvent<{value: string}>) {
+    const style = TAB_INDICATOR_NAME_TO_ENUM[e.detail.value];
+    if (style === undefined || style === this.agentTabIndicatorStyle_) {
+      return;
+    }
+    this.agentTabIndicatorStyle_ = style;
+    this.apiProxy_.handler.setAgentTabIndicatorStyle(style);
+  }
+
   protected onAgentHoverDelayCrSliderValueChanged_(e: Event) {
     const slider = e.target as CrSliderElement;
     const tick = this.hoverDelayTicks_[slider.value];
@@ -269,6 +298,7 @@ export class AgentsElement extends AgentsElementBase {
     this.agentLeftClickAction_ = settings.leftClickAction;
     this.agentSidePanelPosition_ = settings.sidePanelPosition;
     this.agentHoverBehavior_ = settings.hoverBehavior;
+    this.agentTabIndicatorStyle_ = settings.tabIndicatorStyle;
     const incomingDelayMs = Number(settings.hoverDelay.microseconds / 1000n);
     const slider = this.shadowRoot.querySelector<CrSliderElement>(
         '#agentHoverDelaySlider');

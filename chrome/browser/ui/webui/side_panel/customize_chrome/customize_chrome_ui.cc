@@ -315,6 +315,13 @@ CustomizeChromeUI::CustomizeChromeUI(content::WebUI* web_ui)
        IDS_NTP_CUSTOMIZE_AGENTS_HOVER_NOT_PERSISTENT},
       {"agentsHoverPermanent", IDS_NTP_CUSTOMIZE_AGENTS_HOVER_PERMANENT},
       {"agentsHoverDelayLabel", IDS_NTP_CUSTOMIZE_AGENTS_HOVER_DELAY_LABEL},
+      {"agentsTabIndicatorLabel", IDS_NTP_CUSTOMIZE_AGENTS_TAB_INDICATOR_LABEL},
+      {"agentsTabIndicatorRightOfTab",
+       IDS_NTP_CUSTOMIZE_AGENTS_TAB_INDICATOR_RIGHT},
+      {"agentsTabIndicatorLeftOfFavicon",
+       IDS_NTP_CUSTOMIZE_AGENTS_TAB_INDICATOR_LEFT_OF_FAVICON},
+      {"agentsTabIndicatorAroundFavicon",
+       IDS_NTP_CUSTOMIZE_AGENTS_TAB_INDICATOR_AROUND_FAVICON},
   };
   source->AddLocalizedStrings(kLocalizedStrings);
 

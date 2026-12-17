@@ -115,6 +115,26 @@ export function getHtml(this: AgentsElement) {
       </div>
     </div>
   </div>
+  <hr class="sp-hr">
+  <div class="agents-group">
+    <div class="agents-group-label" id="agentsTabIndicatorLabel">
+      $i18n{agentsTabIndicatorLabel}
+    </div>
+    <cr-radio-group id="agentTabIndicatorGroup"
+        aria-labelledby="agentsTabIndicatorLabel"
+        .selected="${this.getAgentTabIndicatorStyleName_()}"
+        @selected-changed="${this.onAgentTabIndicatorStyleSelectedChanged_}">
+      <cr-radio-button name="right-of-tab"
+          label="$i18n{agentsTabIndicatorRightOfTab}">
+      </cr-radio-button>
+      <cr-radio-button name="left-of-favicon"
+          label="$i18n{agentsTabIndicatorLeftOfFavicon}">
+      </cr-radio-button>
+      <cr-radio-button name="around-favicon"
+          label="$i18n{agentsTabIndicatorAroundFavicon}">
+      </cr-radio-button>
+    </cr-radio-group>
+  </div>
 </div>
 <!--_html_template_end_-->`;
 }

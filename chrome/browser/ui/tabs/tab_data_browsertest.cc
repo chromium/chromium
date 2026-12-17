@@ -21,6 +21,7 @@
 #include "chrome/browser/performance_manager/public/user_tuning/user_performance_tuning_manager.h"
 #include "chrome/browser/ui/performance_controls/tab_resource_usage_tab_helper.h"
 #include "chrome/browser/ui/tab_ui_helper.h"
+#include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
 #include "chrome/browser/ui/tabs/public/tab_features.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/collaboration_messaging_tab_data.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -53,10 +54,13 @@
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "base/test/bind.h"
 #include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_service_factory.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/common/chrome_features.h"
+#include "components/prefs/pref_service.h"
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 namespace tabs {
@@ -730,8 +734,66 @@ IN_PROC_BROWSER_TEST_P(TabDataObserverAgentActivityBrowserTest,
                 {AgentActivityState::kNone, std::nullopt},
             }));
 
+  // Switching kAgentsTabIndicatorStyle pref updates TabData style while
+  // keeping TabData::alert_state unfiltered for accessibility, hover cards,
+  // and tooltips; GetAlertStateForIndicator() filters out TabAlert::kAgent*
+  // for non-right styles and falls back to lower-priority active alerts.
+  agents::Agent::Conversation::Task style_task;
+  style_task.title = u"Style Task";
+  style_task.permissions.allowed_write_tabs = {tab_handle};
+  ASSERT_TRUE(service->StartTask(kExtensionId, "c1", std::move(style_task)));
+  EXPECT_EQ(observer.tab_data().agent_indicator_state,
+            AgentIndicatorState::kWorking);
+  EXPECT_EQ(observer.tab_data().agent_tab_indicator_style,
+            AgentTabIndicatorStyle::kRightOfTab);
+  EXPECT_EQ(observer.tab_data().alert_state, TabAlert::kAgentWorking);
+  EXPECT_EQ(observer.tab_data().GetAlertStateForIndicator(),
+            TabAlert::kAgentWorking);
+
+  browser()->GetProfile()->GetPrefs()->SetInteger(
+      agents::prefs::kAgentsTabIndicatorStyle,
+      static_cast<int>(agents::prefs::TabIndicatorStyle::kLeftOfFavicon));
+  EXPECT_EQ(observer.tab_data().agent_tab_indicator_style,
+            AgentTabIndicatorStyle::kLeftOfFavicon);
+  EXPECT_EQ(observer.tab_data().agent_indicator_state,
+            AgentIndicatorState::kWorking);
+  EXPECT_EQ(observer.tab_data().alert_state, TabAlert::kAgentWorking);
+  EXPECT_EQ(observer.tab_data().GetAlertStateForIndicator(), std::nullopt);
+
+  // A lower-priority alert (kPipPlaying) starting underneath kAgentWorking
+  // updates TabDataObserver and surfaces in GetAlertStateForIndicator() while
+  // alert_state remains kAgentWorking.
+  TabAlertController* const alert_controller = TabAlertController::From(tab);
+  ASSERT_NE(nullptr, alert_controller);
+  alert_controller->MediaPictureInPictureChanged(true);
+  EXPECT_EQ(observer.tab_data().alert_state, TabAlert::kAgentWorking);
+  EXPECT_EQ(observer.tab_data().GetAlertStateForIndicator(),
+            TabAlert::kPipPlaying);
+
+  browser()->GetProfile()->GetPrefs()->SetInteger(
+      agents::prefs::kAgentsTabIndicatorStyle,
+      static_cast<int>(agents::prefs::TabIndicatorStyle::kAroundFavicon));
+  EXPECT_EQ(observer.tab_data().agent_tab_indicator_style,
+            AgentTabIndicatorStyle::kAroundFavicon);
+  EXPECT_EQ(observer.tab_data().alert_state, TabAlert::kAgentWorking);
+  EXPECT_EQ(observer.tab_data().GetAlertStateForIndicator(),
+            TabAlert::kPipPlaying);
+
+  browser()->GetProfile()->GetPrefs()->SetInteger(
+      agents::prefs::kAgentsTabIndicatorStyle,
+      static_cast<int>(agents::prefs::TabIndicatorStyle::kRightOfTab));
+  EXPECT_EQ(observer.tab_data().agent_tab_indicator_style,
+            AgentTabIndicatorStyle::kRightOfTab);
+  EXPECT_EQ(observer.tab_data().alert_state, TabAlert::kAgentWorking);
+  EXPECT_EQ(observer.tab_data().GetAlertStateForIndicator(),
+            TabAlert::kAgentWorking);
+
+  alert_controller->MediaPictureInPictureChanged(false);
+  EXPECT_EQ(observer.tab_data().non_agent_alert_state, std::nullopt);
+  ASSERT_TRUE(service->StopTask(kExtensionId, "c1"));
+
   // Closing a tab with an active task cleanly detaches the agent subscription
-  // when TabDataObserver outlives detachment.
+  // and pref observer when TabDataObserver outlives detachment.
   ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
       browser(), GURL(url::kAboutBlankURL),
       ui::mojom::WindowOpenDisposition::kNewForegroundTab,
@@ -749,6 +811,9 @@ IN_PROC_BROWSER_TEST_P(TabDataObserverAgentActivityBrowserTest,
 
   browser()->GetTabStripModel()->CloseWebContentsAt(1,
                                                     TabCloseTypes::CLOSE_NONE);
+  browser()->GetProfile()->GetPrefs()->SetInteger(
+      agents::prefs::kAgentsTabIndicatorStyle,
+      static_cast<int>(agents::prefs::TabIndicatorStyle::kLeftOfFavicon));
   ASSERT_TRUE(service->StopTask(kExtensionId, "c1"));
 }
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)

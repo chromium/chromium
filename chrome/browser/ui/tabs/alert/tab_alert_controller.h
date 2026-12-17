@@ -71,6 +71,11 @@ class TabAlertController
   base::CallbackListSubscription AddAlertToShowChangedCallback(
       AlertToShowChangedCallback callback);
 
+  // Notifies subscribers whenever the set of active alerts changes, even if
+  // the highest-priority alert returned by `GetAlertToShow()` is unchanged.
+  base::CallbackListSubscription AddActiveAlertsChangedCallback(
+      base::RepeatingClosure callback);
+
   std::optional<TabAlert> GetAlertToShow() const;
   // Gets all active tab alerts that is sorted from highest priority
   // to lowest priority to be shown.
@@ -139,6 +144,7 @@ class TabAlertController
   using AlertToShowChangedCallbackList =
       base::RepeatingCallbackList<void(std::optional<TabAlert>)>;
   AlertToShowChangedCallbackList alert_to_show_changed_callbacks_;
+  base::RepeatingClosureList active_alerts_changed_callbacks_;
 
   // Maintains all active tab alerts for this tab.
   base::EnumSet<TabAlert> active_alerts_;

@@ -706,6 +706,26 @@ TEST_F(TabAlertControllerTest, AgentActivityUpdatesAlertController) {
   active_task_context_provider_->NotifyContextTabsChanged({});
   EXPECT_EQ(tab_alert_controller()->GetAlertToShow(), TabAlert::kAgentDone);
 
+  // Lower-priority alerts (such as kPipPlaying) stay tracked alongside
+  // kAgentDone and notify active-alerts subscribers even when GetAlertToShow()
+  // remains kAgentDone.
+  int active_alerts_notifications = 0;
+  base::CallbackListSubscription active_alerts_sub =
+      tab_alert_controller()->AddActiveAlertsChangedCallback(
+          base::BindLambdaForTesting([&]() { ++active_alerts_notifications; }));
+  tab_alert_controller()->MediaPictureInPictureChanged(true);
+  EXPECT_EQ(active_alerts_notifications, 1);
+  EXPECT_EQ(tab_alert_controller()->GetAlertToShow(), TabAlert::kAgentDone);
+  EXPECT_EQ(
+      tab_alert_controller()->GetAllActiveAlerts(),
+      (std::vector<TabAlert>{TabAlert::kAgentDone, TabAlert::kPipPlaying}));
+
+  tab_alert_controller()->MediaPictureInPictureChanged(false);
+  EXPECT_EQ(active_alerts_notifications, 2);
+  EXPECT_EQ(tab_alert_controller()->GetAlertToShow(), TabAlert::kAgentDone);
+  EXPECT_EQ(tab_alert_controller()->GetAllActiveAlerts(),
+            (std::vector<TabAlert>{TabAlert::kAgentDone}));
+
   agent_service.ClearTabDoneIndicator(handle);
   EXPECT_FALSE(tab_alert_controller()->GetAlertToShow().has_value());
 

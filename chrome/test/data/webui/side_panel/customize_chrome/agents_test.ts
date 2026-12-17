@@ -5,7 +5,7 @@
 import 'chrome://customize-chrome-side-panel.top-chrome/customize_agents/agents.js';
 
 import type {AgentsElement} from 'chrome://customize-chrome-side-panel.top-chrome/customize_agents/agents.js';
-import {AgentEntryPointPosition, AgentHoverBehavior, AgentLeftClickAction, AgentSidePanelPosition, browserProxyFactory, CustomizeToolbarHandlerRemote} from 'chrome://customize-chrome-side-panel.top-chrome/customize_toolbar.mojom-webui.js';
+import {AgentEntryPointPosition, AgentHoverBehavior, AgentLeftClickAction, AgentSidePanelPosition, AgentTabIndicatorStyle, browserProxyFactory, CustomizeToolbarHandlerRemote} from 'chrome://customize-chrome-side-panel.top-chrome/customize_toolbar.mojom-webui.js';
 import type {AgentSettings, CustomizeToolbarClientRemote, CustomizeToolbarHandlerInterface} from 'chrome://customize-chrome-side-panel.top-chrome/customize_toolbar.mojom-webui.js';
 import type {CrRadioButtonElement} from 'chrome://resources/cr_elements/cr_radio_button/cr_radio_button.js';
 import type {CrRadioGroupElement} from 'chrome://resources/cr_elements/cr_radio_group/cr_radio_group.js';
@@ -29,6 +29,7 @@ suite('CustomizeAgentsTest', () => {
         sidePanelPosition: AgentSidePanelPosition.kLeft,
         hoverBehavior: AgentHoverBehavior.kOff,
         hoverDelay: {microseconds: 300000n},
+        tabIndicatorStyle: AgentTabIndicatorStyle.kRightOfTab,
       },
       isCustomized: boolean = false) {
     handler.setResultFor(
@@ -74,6 +75,7 @@ suite('CustomizeAgentsTest', () => {
           sidePanelPosition: AgentSidePanelPosition.kRight,
           hoverBehavior: AgentHoverBehavior.kOpenFlyoutNotPersistent,
           hoverDelay: {microseconds: 600000n},
+          tabIndicatorStyle: AgentTabIndicatorStyle.kLeftOfFavicon,
         },
         /*isCustomized=*/ false);
     await microtasksFinished();
@@ -94,6 +96,8 @@ suite('CustomizeAgentsTest', () => {
         agentsCard.querySelector<CrSliderElement>('#agentHoverDelaySlider')!;
     const delayValue =
         agentsCard.querySelector<HTMLElement>('#agentHoverDelayValue')!;
+    const tabIndicatorGroup = agentsCard.querySelector<CrRadioGroupElement>(
+        '#agentTabIndicatorGroup')!;
     const resetButton =
         agentsElement.shadowRoot.querySelector<HTMLButtonElement>(
             '#resetToDefaultButton')!;
@@ -102,6 +106,7 @@ suite('CustomizeAgentsTest', () => {
     assertEquals('new-full-screen-chat', leftClickGroup.selected);
     assertEquals('right', sidePanelPositionGroup.selected);
     assertEquals('open-flyout-not-persistent', hoverGroup.selected);
+    assertEquals('left-of-favicon', tabIndicatorGroup.selected);
     assertFalse(delayRow.hidden);
     assertEquals(6, delaySlider.value);
     assertEquals('0.6s', delayValue.textContent.trim());
@@ -129,6 +134,7 @@ suite('CustomizeAgentsTest', () => {
       sidePanelPosition: AgentSidePanelPosition.kRight,
       hoverBehavior: AgentHoverBehavior.kOpenFlyoutNotPersistent,
       hoverDelay: {microseconds: 600000n},
+      tabIndicatorStyle: AgentTabIndicatorStyle.kLeftOfFavicon,
     });
     await customizeToolbarCallbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
@@ -174,6 +180,16 @@ suite('CustomizeAgentsTest', () => {
         AgentHoverBehavior.kOff, handler.getArgs('setAgentHoverBehavior')[0]);
     assertTrue(delayRow.hidden);
 
+    // Select Around favicon tab indicator style.
+    tabIndicatorGroup
+        .querySelector<CrRadioButtonElement>(
+            'cr-radio-button[name="around-favicon"]')!.click();
+    await microtasksFinished();
+    assertEquals(1, handler.getCallCount('setAgentTabIndicatorStyle'));
+    assertEquals(
+        AgentTabIndicatorStyle.kAroundFavicon,
+        handler.getArgs('setAgentTabIndicatorStyle')[0]);
+
     // Clicking Reset to default calls resetAgentSettingsToDefault() and not
     // Toolbar's resetToDefault().
     resetButton.click();
@@ -190,6 +206,7 @@ suite('CustomizeAgentsTest', () => {
       sidePanelPosition: AgentSidePanelPosition.kLeft,
       hoverBehavior: AgentHoverBehavior.kOpenFlyoutPermanent,
       hoverDelay: {microseconds: 500000n},
+      tabIndicatorStyle: AgentTabIndicatorStyle.kRightOfTab,
     });
     await customizeToolbarCallbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
@@ -198,6 +215,7 @@ suite('CustomizeAgentsTest', () => {
     assertEquals('open-flyout', leftClickGroup.selected);
     assertEquals('left', sidePanelPositionGroup.selected);
     assertEquals('open-flyout-permanent', hoverGroup.selected);
+    assertEquals('right-of-tab', tabIndicatorGroup.selected);
     assertFalse(delayRow.hidden);
     assertEquals(5, delaySlider.value);
     assertEquals('0.5s', delayValue.textContent.trim());
@@ -220,6 +238,7 @@ suite('CustomizeAgentsTest', () => {
       sidePanelPosition: AgentSidePanelPosition.kRight,
       hoverBehavior: AgentHoverBehavior.kOpenFlyoutPermanent,
       hoverDelay: {microseconds: 800000n},
+      tabIndicatorStyle: AgentTabIndicatorStyle.kAroundFavicon,
     });
     await customizeToolbarCallbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
@@ -232,6 +251,7 @@ suite('CustomizeAgentsTest', () => {
         sidePanelPosition: AgentSidePanelPosition.kLeft,
         hoverBehavior: AgentHoverBehavior.kOff,
         hoverDelay: {microseconds: 200000n},
+        tabIndicatorStyle: AgentTabIndicatorStyle.kRightOfTab,
       },
     });
     await microtasksFinished();
@@ -267,6 +287,7 @@ suite('CustomizeAgentsTest', () => {
       sidePanelPosition: AgentSidePanelPosition.kLeft,
       hoverBehavior: AgentHoverBehavior.kOpenFlyoutNotPersistent,
       hoverDelay: {microseconds: 400000n},
+      tabIndicatorStyle: AgentTabIndicatorStyle.kRightOfTab,
     });
     await microtasksFinished();
 
@@ -286,6 +307,7 @@ suite('CustomizeAgentsTest', () => {
       sidePanelPosition: AgentSidePanelPosition.kLeft,
       hoverBehavior: AgentHoverBehavior.kOpenFlyoutNotPersistent,
       hoverDelay: {microseconds: 900000n},
+      tabIndicatorStyle: AgentTabIndicatorStyle.kRightOfTab,
     });
     await customizeToolbarCallbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
@@ -307,6 +329,7 @@ suite('CustomizeAgentsTest', () => {
       sidePanelPosition: AgentSidePanelPosition.kLeft,
       hoverBehavior: AgentHoverBehavior.kOpenFlyoutNotPersistent,
       hoverDelay: {microseconds: 100000n},
+      tabIndicatorStyle: AgentTabIndicatorStyle.kRightOfTab,
     });
     await customizeToolbarCallbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
@@ -327,6 +350,7 @@ suite('CustomizeAgentsTest', () => {
       sidePanelPosition: AgentSidePanelPosition.kLeft,
       hoverBehavior: AgentHoverBehavior.kOff,
       hoverDelay: {microseconds: 300000n},
+      tabIndicatorStyle: AgentTabIndicatorStyle.kRightOfTab,
     });
     await customizeToolbarCallbackRouterRemote.$.flushForTesting();
     await microtasksFinished();

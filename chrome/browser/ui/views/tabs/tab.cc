@@ -1286,7 +1286,7 @@ void Tab::UpdateIconVisibility() {
   const bool has_favicon = data().should_display_favicon;
   bool has_alert_icon =
       (alert_indicator_button_ ? alert_indicator_button_->showing_alert_state()
-                               : data().alert_state)
+                               : data().GetAlertStateForIndicator())
           .has_value();
   std::optional<tabs::TabAlert> current_alert_state =
       alert_indicator_button_->showing_alert_state();
@@ -1507,7 +1507,8 @@ void Tab::CloseButtonPressed(const ui::Event& event) {
   const tabs::TabData& tab_data = tab_data_observer_->tab_data();
   if (!alert_indicator_button_ || !alert_indicator_button_->GetVisible()) {
     base::RecordAction(UserMetricsAction("CloseTab_NoAlertIndicator"));
-  } else if (auto alert_state = tab_data.alert_state; alert_state.has_value()) {
+  } else if (auto alert_state = tab_data.GetAlertStateForIndicator();
+             alert_state.has_value()) {
     tabs::TabAlertController::RecordCloseTabMetrics(alert_state.value());
   }
 
@@ -1567,8 +1568,10 @@ void Tab::OnTabDataChanged(TabChangeType tab_change_type,
   }
 
   const bool did_alert_state_change = previous_alert_state != data_.alert_state;
-  if (did_alert_state_change) {
-    alert_indicator_button_->TransitionToAlertState(data_.alert_state);
+  const std::optional<tabs::TabAlert> indicator_alert_state =
+      data_.GetAlertStateForIndicator();
+  if (old.GetAlertStateForIndicator() != indicator_alert_state) {
+    alert_indicator_button_->TransitionToAlertState(indicator_alert_state);
   }
   alert_indicator_button_->SetAgentIcon(data_.agent_icon);
 

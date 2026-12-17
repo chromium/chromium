@@ -27,6 +27,7 @@ TEST_F(AgentPrefsTest, RegistersExpectedDefaults) {
   EXPECT_EQ(base::Milliseconds(kDefaultHoverDelayMs), GetHoverDelay(&prefs_));
   EXPECT_EQ(GetDefaultSidePanelRightAligned(),
             IsSidePanelRightAligned(&prefs_));
+  EXPECT_EQ(kDefaultTabIndicatorStyle, GetTabIndicatorStyle(&prefs_));
 }
 
 TEST_F(AgentPrefsTest, NullPrefsReturnsDefaults) {
@@ -36,6 +37,7 @@ TEST_F(AgentPrefsTest, NullPrefsReturnsDefaults) {
   EXPECT_EQ(base::Milliseconds(kDefaultHoverDelayMs), GetHoverDelay(nullptr));
   EXPECT_EQ(GetDefaultSidePanelRightAligned(),
             IsSidePanelRightAligned(nullptr));
+  EXPECT_EQ(kDefaultTabIndicatorStyle, GetTabIndicatorStyle(nullptr));
 }
 
 TEST_F(AgentPrefsTest, EnumGettersValidateRangeAndFallbackToDefaults) {
@@ -65,6 +67,18 @@ TEST_F(AgentPrefsTest, EnumGettersValidateRangeAndFallbackToDefaults) {
   prefs_.SetInteger(kAgentsHoverBehavior,
                     static_cast<int>(HoverBehavior::kMaxValue) + 1);
   EXPECT_EQ(kDefaultHoverBehavior, GetHoverBehavior(&prefs_));
+
+  prefs_.SetInteger(kAgentsTabIndicatorStyle,
+                    static_cast<int>(TabIndicatorStyle::kLeftOfFavicon));
+  EXPECT_EQ(TabIndicatorStyle::kLeftOfFavicon, GetTabIndicatorStyle(&prefs_));
+  prefs_.SetInteger(kAgentsTabIndicatorStyle,
+                    static_cast<int>(TabIndicatorStyle::kAroundFavicon));
+  EXPECT_EQ(TabIndicatorStyle::kAroundFavicon, GetTabIndicatorStyle(&prefs_));
+  prefs_.SetInteger(kAgentsTabIndicatorStyle, -1);
+  EXPECT_EQ(kDefaultTabIndicatorStyle, GetTabIndicatorStyle(&prefs_));
+  prefs_.SetInteger(kAgentsTabIndicatorStyle,
+                    static_cast<int>(TabIndicatorStyle::kMaxValue) + 1);
+  EXPECT_EQ(kDefaultTabIndicatorStyle, GetTabIndicatorStyle(&prefs_));
 }
 
 TEST_F(AgentPrefsTest, HoverDelayClampsToValidRange) {

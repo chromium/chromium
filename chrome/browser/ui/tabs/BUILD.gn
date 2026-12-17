@@ -556,6 +556,7 @@ if (!is_android) {
       "//components/collaboration/public",
       "//components/keyed_service/core",
       "//components/optimization_guide/content/browser:page_context_eligibility",
+      "//components/prefs",
       "//components/split_tabs",
       "//components/tabs:public",
       "//content/public/browser",
@@ -937,6 +938,7 @@ if (!is_android) {
     if (enable_extensions_core) {
       deps += [
         "//chrome/browser/agents",
+        "//chrome/browser/agents:prefs",
         "//chrome/browser/agents:tab_controller",
         "//chrome/browser/extensions",
         "//chrome/browser/extensions/api/web_navigation",
@@ -1097,6 +1099,7 @@ if (!is_android) {
       "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/interaction",
       "//chrome/browser/ui/performance_controls",
+      "//chrome/browser/ui/tabs/alert:tab_alert",
       "//chrome/browser/ui/tabs/saved_tab_groups",
       "//chrome/browser/ui/tabs/saved_tab_groups:test_support",
       "//chrome/browser/ui/thumbnails",
@@ -1154,7 +1157,10 @@ if (!is_android) {
     ]
 
     if (enable_extensions_core) {
-      deps += [ "//chrome/browser/agents" ]
+      deps += [
+        "//chrome/browser/agents",
+        "//chrome/browser/agents:prefs",
+      ]
     }
   }
 

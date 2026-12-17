@@ -63,6 +63,9 @@ class CustomizeToolbarHandler
       side_panel::customize_chrome::mojom::AgentHoverBehavior behavior)
       override;
   void SetAgentHoverDelay(base::TimeDelta delay) override;
+  void SetAgentTabIndicatorStyle(
+      side_panel::customize_chrome::mojom::AgentTabIndicatorStyle style)
+      override;
 
   // PinnedToolbarActionsModel::Observer:
   void OnActionsChanged() override;
