@@ -93,36 +93,31 @@ std::unique_ptr<protocol::WebMCP::Tool> InspectorWebMCPAgent::BuildProtocolTool(
     LocalFrame* frame,
     const ToolData& tool_data) {
   DCHECK(frame);
+  CHECK(tool_data.HasNaturalLanguageProperties());
 
-  const mojom::blink::NaturalLanguageProperties* natural_language_properties =
-      tool_data.ScriptTool().natural_language_properties.get();
+  const mojom::blink::NaturalLanguageProperties& natural_language_properties =
+      *tool_data.ScriptTool().natural_language_properties;
   auto tool = protocol::WebMCP::Tool::create()
                   .setToolId(String(tool_data.Id().ToString()))
                   .setName(tool_data.Name())
-                  .setDescription(natural_language_properties
-                                      ? natural_language_properties->description
-                                      : g_empty_string)
+                  .setDescription(natural_language_properties.description)
                   .setFrameId(IdentifiersFactory::FrameId(frame))
                   .build();
-  if (natural_language_properties) {
-    if (auto input_schema = natural_language_properties->input_schema) {
-      if (auto parsed =
-              protocol::DictionaryValue::cast(ParseJSON(input_schema))) {
-        tool->setInputSchema(std::move(parsed));
-      }
+  if (auto input_schema = natural_language_properties.input_schema) {
+    if (auto parsed =
+            protocol::DictionaryValue::cast(ParseJSON(input_schema))) {
+      tool->setInputSchema(std::move(parsed));
     }
-    if (auto output_schema = natural_language_properties->output_schema) {
-      if (auto parsed =
-              protocol::DictionaryValue::cast(ParseJSON(output_schema))) {
-        tool->setOutputSchema(std::move(parsed));
-      }
+  }
+  if (auto output_schema = natural_language_properties.output_schema) {
+    if (auto parsed =
+            protocol::DictionaryValue::cast(ParseJSON(output_schema))) {
+      tool->setOutputSchema(std::move(parsed));
     }
   }
 
   if (auto annotations =
-          BuildAnnotations(natural_language_properties
-                               ? natural_language_properties->annotations.get()
-                               : nullptr,
+          BuildAnnotations(natural_language_properties.annotations.get(),
                            tool_data.BackingFormElement())) {
     tool->setAnnotations(std::move(annotations));
   }
@@ -142,9 +137,9 @@ protocol::Response InspectorWebMCPAgent::enable() {
   auto tools = std::make_unique<protocol::Array<protocol::WebMCP::Tool>>();
   if (auto* frame = inspected_frames_->Root()) {
     if (auto* model_context = GetModelContext(frame)) {
-      for (auto tool : model_context->ListTools()) {
-        tools->push_back(BuildProtocolTool(frame, *tool));
-      }
+      model_context->ForEachNaturalLanguageTool([&](const ToolData& tool) {
+        tools->push_back(BuildProtocolTool(frame, tool));
+      });
     }
   }
   if (!tools->empty()) {

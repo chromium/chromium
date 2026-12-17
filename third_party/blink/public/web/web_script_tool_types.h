@@ -6,9 +6,11 @@
 #define THIRD_PARTY_BLINK_PUBLIC_WEB_WEB_SCRIPT_TOOL_TYPES_H_
 
 #include <optional>
+#include <variant>
 
 #include "base/functional/callback_forward.h"
 #include "base/types/expected.h"
+#include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/platform/web_common.h"
 #include "third_party/blink/public/platform/web_string.h"
 
@@ -47,6 +49,9 @@ struct WebScriptToolDeclaration {
   std::optional<bool> consequential;
   std::optional<bool> debugging;
 };
+
+// Selects a script tool by its internal ID or by its name.
+using WebScriptToolSelector = std::variant<ScriptToolToken, WebString>;
 
 using WebScriptToolResultCallback =
     base::OnceCallback<void(std::unique_ptr<WebScriptToolDeclaration>,

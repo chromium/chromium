@@ -16,7 +16,7 @@ using ScriptToolErrorCode = mojom::blink::ScriptToolErrorCode;
 
 struct ScriptToolError {
   ScriptToolErrorCode code;
-  // Only used for DevTools and `WebDocument::ExecuteScriptTool()`.
+  // Only used for DevTools and `WebDocument::ExecuteNaturalLanguageTool()`.
   String message;
 
   explicit ScriptToolError(ScriptToolErrorCode code, String message = String())
@@ -30,9 +30,15 @@ struct ScriptToolError {
   }
 };
 
-
 using ScriptToolExecutedCallback =
     base::OnceCallback<void(base::expected<String, ScriptToolError>)>;
+
+// Like `ScriptToolExecutedCallback`, but also gets the executed tool's natural
+// language properties, as of when its execution started. They're null if the
+// tool wasn't found.
+using NaturalLanguageToolExecutedCallback =
+    base::OnceCallback<void(mojom::blink::NaturalLanguagePropertiesPtr,
+                            base::expected<String, ScriptToolError>)>;
 
 }  // namespace blink
 

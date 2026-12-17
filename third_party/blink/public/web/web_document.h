@@ -207,26 +207,20 @@ class BLINK_EXPORT WebDocument : public WebNode {
   // Returns the number of times the document's cookies have been modified.
   uint64_t CookieModificationCount() const;
 
-  // Executes exactly the script tool with the internal ID `tool_id`, with the
-  // given `input_arguments`. If that tool is no longer registered, this fails,
-  // even if a different tool has since been registered under the same name.
+  // Executes the script tool with natural language properties that `tool`
+  // selects, with the given `input_arguments`. If `tool` selects an ID and that
+  // tool is no longer registered, this fails, even if a different tool has
+  // since been registered under the same name. Selecting a name executes
+  // whichever tool is registered under it at the time of the call, so it's
+  // only for callers that don't have a tool ID.
   //
   // The associated callback is invoked once the async execution of the tool is
   // finished along with the result of the execution and the tool declaration.
   // Returns true for success.
-  bool ExecuteScriptTool(const ToolInvocationToken& invocation_id,
-                         const ScriptToolToken& tool_id,
-                         const WebString& input_arguments,
-                         WebScriptToolResultCallback tool_result_cb);
-
-  // Like `ExecuteScriptTool()`, but executes whichever tool is registered under
-  // `name` at the time of the call. Only for callers that don't have a tool ID:
-  // if the tool the caller saw has been replaced by another tool with the same
-  // name, this executes the new tool.
-  bool ExecuteScriptToolByName(const ToolInvocationToken& invocation_id,
-                               const WebString& name,
-                               const WebString& input_arguments,
-                               WebScriptToolResultCallback tool_result_cb);
+  bool ExecuteNaturalLanguageTool(const ToolInvocationToken& invocation_id,
+                                  const WebScriptToolSelector& tool,
+                                  const WebString& input_arguments,
+                                  WebScriptToolResultCallback tool_result_cb);
 
   // Provides the result of a script tool execution initiated on an old
   // Document.

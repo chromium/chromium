@@ -30,6 +30,8 @@
 
 #include "third_party/blink/public/web/web_document.h"
 
+#include <variant>
+
 #include "base/containers/to_vector.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/unguessable_token.h"
@@ -417,17 +419,13 @@ uint64_t WebDocument::CookieModificationCount() const {
 
 namespace {
 
-// Describes `tool_data` to the embedder, which reports it alongside the
+// Describes the executed tool to the embedder, which reports it alongside the
 // execution result. If there's no tool, the declaration stays empty, and the
 // execution reports the failure through the result.
 std::unique_ptr<WebScriptToolDeclaration> MakeWebScriptToolDeclaration(
-    const ToolData* tool_data) {
+    const mojom::blink::NaturalLanguageProperties*
+        natural_language_properties) {
   auto web_tool_declaration = std::make_unique<WebScriptToolDeclaration>();
-  if (!tool_data) {
-    return web_tool_declaration;
-  }
-  const mojom::blink::NaturalLanguageProperties* natural_language_properties =
-      tool_data->ScriptTool().natural_language_properties.get();
   if (!natural_language_properties) {
     return web_tool_declaration;
   }
@@ -446,13 +444,14 @@ std::unique_ptr<WebScriptToolDeclaration> MakeWebScriptToolDeclaration(
   return web_tool_declaration;
 }
 
-ScriptToolExecutedCallback ToScriptToolExecutedCallback(
-    WebScriptToolResultCallback tool_result_cb,
-    std::unique_ptr<WebScriptToolDeclaration> web_tool_declaration) {
+NaturalLanguageToolExecutedCallback ToNaturalLanguageToolExecutedCallback(
+    WebScriptToolResultCallback tool_result_cb) {
   return blink::BindOnce(
       [](WebScriptToolResultCallback tool_result_cb,
-         std::unique_ptr<WebScriptToolDeclaration> web_tool_declaration,
+         mojom::blink::NaturalLanguagePropertiesPtr natural_language_properties,
          base::expected<String, ScriptToolError> result) {
+        auto web_tool_declaration =
+            MakeWebScriptToolDeclaration(natural_language_properties.get());
         if (result.has_value()) {
           std::move(tool_result_cb)
               .Run(std::move(web_tool_declaration),
@@ -464,39 +463,27 @@ ScriptToolExecutedCallback ToScriptToolExecutedCallback(
                    base::unexpected(ToWebScriptToolError(result.error())));
         }
       },
-      std::move(tool_result_cb), std::move(web_tool_declaration));
+      std::move(tool_result_cb));
 }
 
 }  // namespace
 
-bool WebDocument::ExecuteScriptTool(
+bool WebDocument::ExecuteNaturalLanguageTool(
     const ToolInvocationToken& invocation_id,
-    const ScriptToolToken& tool_id,
+    const WebScriptToolSelector& tool,
     const WebString& input_arguments,
     WebScriptToolResultCallback tool_result_cb) {
   auto* model_context =
       ModelContextSupplement::modelContext(*Unwrap<Document>());
-  auto web_tool_declaration =
-      MakeWebScriptToolDeclaration(model_context->FindToolDataById(tool_id));
-  return model_context->ExecuteTool(
-      invocation_id, tool_id, input_arguments,
-      ToScriptToolExecutedCallback(std::move(tool_result_cb),
-                                   std::move(web_tool_declaration)));
-}
-
-bool WebDocument::ExecuteScriptToolByName(
-    const ToolInvocationToken& invocation_id,
-    const WebString& name,
-    const WebString& input_arguments,
-    WebScriptToolResultCallback tool_result_cb) {
-  auto* model_context =
-      ModelContextSupplement::modelContext(*Unwrap<Document>());
-  auto web_tool_declaration =
-      MakeWebScriptToolDeclaration(model_context->FindToolDataByName(name));
-  return model_context->ExecuteToolByName(
-      invocation_id, name, input_arguments,
-      ToScriptToolExecutedCallback(std::move(tool_result_cb),
-                                   std::move(web_tool_declaration)));
+  NaturalLanguageToolExecutedCallback callback =
+      ToNaturalLanguageToolExecutedCallback(std::move(tool_result_cb));
+  if (const ScriptToolToken* tool_id = std::get_if<ScriptToolToken>(&tool)) {
+    return model_context->ExecuteNaturalLanguageTool(
+        invocation_id, *tool_id, input_arguments, std::move(callback));
+  }
+  return model_context->ExecuteNaturalLanguageToolByName(
+      invocation_id, std::get<WebString>(tool), input_arguments,
+      std::move(callback));
 }
 
 void WebDocument::CancelScriptTool(const ToolInvocationToken& invocation_id) {

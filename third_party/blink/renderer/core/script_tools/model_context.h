@@ -12,6 +12,7 @@
 #include "base/unguessable_token.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/content_extraction/script_tools.mojom-blink.h"
+#include "third_party/blink/public/mojom/frame/frame.mojom-blink-forward.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_value.h"
@@ -102,6 +103,11 @@ class CORE_EXPORT ToolData : public GarbageCollected<ToolData> {
 
   const mojom::blink::ScriptTool& ScriptTool() const { return *script_tool_; }
 
+  // Whether this tool has natural language properties.
+  bool HasNaturalLanguageProperties() const {
+    return !!script_tool_->natural_language_properties;
+  }
+
   // If this is a JS-provided tool, returns the source location
   // of the call to registerTool(). Otherwise, returns nullptr.
   SourceLocation* GetSourceLocation() const;
@@ -146,8 +152,10 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
   // disables both.
   static bool IsDeclarativeWebMCPEnabled(const ExecutionContext* context);
 
-  void ForEachScriptTool(
-      base::FunctionRef<void(const mojom::blink::ScriptTool&)>) const;
+  // Calls `func` for each registered tool with natural language properties, in
+  // `CodeUnitCompareLessThan()` order of their names.
+  void ForEachNaturalLanguageTool(
+      base::FunctionRef<void(const ToolData&)> func) const;
 
   // Used by the `window.toolManager` web API.
   ScriptPromise<IDLUndefined> RegisterTool(ScriptState* script_state,
@@ -188,26 +196,32 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
                          ScriptPromise<IDLAny> promise,
                          ExceptionState& exception_state);
 
-  bool ExecuteTool(ToolInvocationToken invocation_id,
-                   const ScriptToolToken& tool_id,
-                   const String& input_arguments,
-                   ScriptToolExecutedCallback tool_executed_cb);
-  // Like `ExecuteTool()`, but embedders that identify tools by name. If no tool
-  // is currently registered under `name`, this reports the failure in terms of
-  // `name`.
+  // Returns the id of the tool with natural language properties that `tool`
+  // selects, or null if there is none.
   //
-  // TODO(https://crbug.com/536063275): Remove this, along with
-  // `FindToolDataByName()`, once all embedders always identify tools by ID.
-  // Two embedders still execute tools by name:
+  // TODO(https://crbug.com/536063275): Stop selecting tools by name, once all
+  // embedders always identify tools by ID. Two embedders still execute tools
+  // by name:
   //   - DevTools: `WebMCP.invokeTool` accepts a `toolName`, and must keep doing
   //     so through a deprecation window so that existing CDP clients can
   //     migrate to `toolId`.
   //   - Actor: it executes by ID when a prior observation pinned one, but falls
   //     back to the name when the model acts without one.
-  bool ExecuteToolByName(ToolInvocationToken invocation_id,
-                         const String& name,
-                         const String& input_arguments,
-                         ScriptToolExecutedCallback tool_executed_cb);
+  std::optional<ScriptToolToken> FindNaturalLanguageTool(
+      const mojom::blink::ScriptToolSelector& tool) const;
+
+  bool ExecuteNaturalLanguageTool(ToolInvocationToken invocation_id,
+                                  const ScriptToolToken& tool_id,
+                                  const String& input_arguments,
+                                  NaturalLanguageToolExecutedCallback callback);
+  // Like `ExecuteNaturalLanguageTool()`, but for embedders that identify tools
+  // by name. If no tool with natural language properties is currently
+  // registered under `name`, this reports the failure in terms of `name`.
+  bool ExecuteNaturalLanguageToolByName(
+      ToolInvocationToken invocation_id,
+      const String& name,
+      const String& input_arguments,
+      NaturalLanguageToolExecutedCallback callback);
   using CrossDocumentScriptToolResultCallback =
       base::OnceCallback<void(String)>;
   void GetCrossDocumentScriptToolResult(
@@ -227,20 +241,6 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
   void PauseExecution();
 
   void DidFinishParsing();
-
-  // Returns registered tools, sorted by CodeUnitCompareLessThan().
-  HeapVector<Member<const ToolData>> ListTools() const;
-
-  // Returns the tool registered under `name`, or null if there is none. Tools
-  // are keyed by `tool_id`, and `name` is only unique among the tools that are
-  // registered at any given moment, so this is a linear scan. The number of
-  // tools a document registers is small.
-  //
-  // TODO(https://crbug.com/536063275): Remove this once all embedders always
-  // identify tools by ID. See `ExecuteToolByName()`.
-  ToolData* FindToolDataByName(const String& name) const;
-  // Returns the tool registered with `tool_id`, or null if there is none.
-  ToolData* FindToolDataById(const ScriptToolToken& tool_id) const;
 
   void Trace(Visitor*) const;
 
@@ -285,6 +285,17 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
                         ResumeScriptToolCallback callback) override;
   void CancelScriptTool(const ToolInvocationToken& invocation_id) override;
 
+  // Returns registered tools, sorted by CodeUnitCompareLessThan().
+  HeapVector<Member<const ToolData>> ListTools() const;
+
+  // Returns the tool registered under `name`, or null if there is none. Tools
+  // are keyed by `tool_id`, and `name` is only unique among the tools that are
+  // registered at any given moment, so this is a linear scan. The number of
+  // tools a document registers is small.
+  ToolData* FindToolDataByName(const String& name) const;
+  // Returns the tool registered with `tool_id`, or null if there is none.
+  ToolData* FindToolDataById(const ScriptToolToken& tool_id) const;
+
   void OnGetScriptToolsCompleted(
       ScriptPromiseResolver<IDLSequence<Tool>>* resolver,
       Vector<mojom::blink::ExposedScriptToolPtr> tools);
@@ -295,6 +306,13 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
       const String& result,
       std::optional<mojom::blink::ExecuteRemoteScriptToolError> error);
 
+  // Executes any registered tool, with or without natural language properties.
+  // `is_natural_language_tool` must match the tool if it's still registered.
+  bool ExecuteToolInternal(ToolInvocationToken invocation_id,
+                           const ScriptToolToken& tool_id,
+                           const String& input_arguments,
+                           bool is_natural_language_tool,
+                           ScriptToolExecutedCallback tool_executed_cb);
   void ExecuteDeclarativeTool(DeclarativeWebMCPTool* tool,
                               ToolInvocationToken invocation_id,
                               const ScriptToolToken& tool_id,
@@ -310,11 +328,13 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
                      const String& input_arguments,
                      AbortController* abort_controller,
                      bool is_resumed,
+                     bool is_natural_language_tool,
                      ScriptToolExecutedCallback tool_executed_cb);
 
   void OnToolFailed(ScriptToolExecutedCallback callback,
                     const ToolInvocationToken& invocation_id,
-                    ScriptToolError&& error);
+                    ScriptToolError&& error,
+                    bool is_natural_language_tool);
 
   void OnToolExecuted(
       const ToolInvocationToken& invocation_id,
@@ -367,12 +387,14 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
                      std::optional<ScriptToolToken> tool_id,
                      ScriptToolExecutedCallback callback,
                      AbortController* abort_controller,
-                     bool is_resumed = false)
+                     bool is_resumed,
+                     bool is_natural_language_tool)
         : tool_name(std::move(tool_name)),
           tool_id(tool_id),
           callback(std::move(callback)),
           abort_controller(abort_controller),
-          is_resumed(is_resumed) {}
+          is_resumed(is_resumed),
+          is_natural_language_tool(is_natural_language_tool) {}
 
     void Trace(Visitor* visitor) const;
     String tool_name;
@@ -385,6 +407,10 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
     // Created for every tool execution; never null.
     Member<AbortController> abort_controller;
     bool is_resumed = false;
+    // DevTools only shows tools with natural language properties. The tool may
+    // be unregistered by the time it responds, so this is recorded when the
+    // execution starts.
+    bool is_natural_language_tool = false;
   };
   HeapHashMap<ToolInvocationToken, Member<PendingExecution>>
       pending_executions_;

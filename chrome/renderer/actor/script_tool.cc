@@ -111,10 +111,10 @@ ScriptTool::ScriptTool(content::RenderFrame& frame,
 ScriptTool::~ScriptTool() = default;
 
 void ScriptTool::Execute(ToolFinishedCallback callback) {
-  // ExecuteScriptTool() synchronously invokes page JavaScript, which may detach
-  // the owning frame or spin a nested message loop that cancels/destroys
-  // `this`. Copy `execution_id_` onto the stack so the reference passed into
-  // Blink remains valid across re-entrancy.
+  // ExecuteNaturalLanguageTool() synchronously invokes page JavaScript, which
+  // may detach the owning frame or spin a nested message loop that
+  // cancels/destroys `this`. Copy `execution_id_` onto the stack so the
+  // reference passed into Blink remains valid across re-entrancy.
   const blink::ToolInvocationToken execution_id = execution_id_.value();
   auto tool_result_cb =
       base::BindOnce(&OnToolExecuted, action_->name, action_->input_arguments)
@@ -123,16 +123,14 @@ void ScriptTool::Execute(ToolFinishedCallback callback) {
   // If the browser pinned the action to the tool it observed, execute exactly
   // that tool, so that a tool the page has since registered under the same
   // name can't run in its place.
+  blink::WebScriptToolSelector tool;
   if (action_->tool_id) {
-    document.ExecuteScriptTool(
-        execution_id, *action_->tool_id,
-        blink::WebString::FromUtf8(action_->input_arguments),
-        std::move(tool_result_cb));
-    return;
+    tool = *action_->tool_id;
+  } else {
+    tool = blink::WebString::FromUtf8(action_->name);
   }
-  document.ExecuteScriptToolByName(
-      execution_id, blink::WebString::FromUtf8(action_->name),
-      blink::WebString::FromUtf8(action_->input_arguments),
+  document.ExecuteNaturalLanguageTool(
+      execution_id, tool, blink::WebString::FromUtf8(action_->input_arguments),
       std::move(tool_result_cb));
 }
 

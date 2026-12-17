@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <optional>
 
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
@@ -23,6 +24,7 @@
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/content_extraction/script_tools.mojom-blink.h"
+#include "third_party/blink/public/mojom/frame/frame.mojom-blink.h"
 #include "third_party/blink/public/platform/web_string.h"
 #include "third_party/blink/public/web/web_script_source.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
@@ -52,11 +54,34 @@ namespace blink {
 
 // Tools are keyed by their (non-web-exposed) id rather than by name, but it's
 // much more readable for tests to refer to them by name. Resolves a registered
-// tool's name to the id that `ModelContext::ExecuteTool()` expects.
+// tool's name to its id.
 ScriptToolToken ToolIdFor(ModelContext* model_context, const String& name) {
-  ToolData* tool_data = model_context->FindToolDataByName(name);
-  CHECK(tool_data) << "No registered tool named " << name;
-  return tool_data->Id();
+  std::optional<ScriptToolToken> tool_id =
+      model_context->FindNaturalLanguageTool(
+          *mojom::blink::ScriptToolSelector::NewName(name));
+  CHECK(tool_id) << "No registered tool named " << name;
+  return *tool_id;
+}
+
+// Executes the tool with `tool_id`, ignoring its natural language properties.
+bool ExecuteToolById(ModelContext* model_context,
+                     ToolInvocationToken invocation_id,
+                     const ScriptToolToken& tool_id,
+                     const String& input_arguments,
+                     ScriptToolExecutedCallback callback) {
+  return model_context->ExecuteNaturalLanguageTool(
+      invocation_id, tool_id, input_arguments,
+      base::IgnoreArgs<mojom::blink::NaturalLanguagePropertiesPtr>(
+          std::move(callback)));
+}
+
+// Returns `model_context`'s tools, in `ForEachNaturalLanguageTool()` order.
+HeapVector<Member<const ToolData>> ListTools(
+    const ModelContext& model_context) {
+  HeapVector<Member<const ToolData>> tools;
+  model_context.ForEachNaturalLanguageTool(
+      [&](const ToolData& tool) { tools.push_back(&tool); });
+  return tools;
 }
 
 class MockScriptToolHost : public mojom::blink::ScriptToolHost {
@@ -264,9 +289,9 @@ TEST_F(ModelContextTest, ExecuteDeclarativeFormTool_InvalidInput) {
 
   base::RunLoop run_loop;
   // Test with a field that doesn't exist in the form
-  model_context->ExecuteTool(
-      ToolInvocationToken(), ToolIdFor(model_context, "search_tool"),
-      "{\"nonexistent\": \"value\"}",
+  ExecuteToolById(
+      model_context, ToolInvocationToken(),
+      ToolIdFor(model_context, "search_tool"), "{\"nonexistent\": \"value\"}",
       base::BindLambdaForTesting(
           [&](base::expected<String, ScriptToolError> res) {
             EXPECT_FALSE(res.has_value());
@@ -295,9 +320,9 @@ TEST_F(ModelContextTest, ExecuteDeclarativeFormTool_InvalidSelectValue) {
   auto* model_context = ModelContextSupplement::modelContext(GetDocument());
 
   base::RunLoop run_loop;
-  model_context->ExecuteTool(
-      ToolInvocationToken(), ToolIdFor(model_context, "select_tool"),
-      "{\"choice\": \"c\"}",
+  ExecuteToolById(
+      model_context, ToolInvocationToken(),
+      ToolIdFor(model_context, "select_tool"), "{\"choice\": \"c\"}",
       base::BindLambdaForTesting(
           [&](base::expected<String, ScriptToolError> res) {
             EXPECT_FALSE(res.has_value());
@@ -334,9 +359,9 @@ TEST_F(ModelContextTest, ExecuteDeclarativeFormTool_SPA_Reject) {
 
   base::RunLoop run_loop;
   bool got_result = false;
-  model_context->ExecuteTool(
-      ToolInvocationToken(), ToolIdFor(model_context, "search_tool"),
-      "{\"query\": \"testing\"}",
+  ExecuteToolById(
+      model_context, ToolInvocationToken(),
+      ToolIdFor(model_context, "search_tool"), "{\"query\": \"testing\"}",
       base::BindLambdaForTesting(
           [&](base::expected<String, ScriptToolError> res) {
             got_result = true;
@@ -375,9 +400,9 @@ TEST_F(ModelContextTest, ExecuteDeclarativeFormTool_SPA_NoRespondWith) {
 
   base::RunLoop run_loop;
   bool got_result = false;
-  model_context->ExecuteTool(
-      ToolInvocationToken(), ToolIdFor(model_context, "search_tool"),
-      "{\"query\": \"testing\"}",
+  ExecuteToolById(
+      model_context, ToolInvocationToken(),
+      ToolIdFor(model_context, "search_tool"), "{\"query\": \"testing\"}",
       base::BindLambdaForTesting(
           [&](base::expected<String, ScriptToolError> res) {
             got_result = true;
@@ -471,8 +496,9 @@ TEST_F(ModelContextValidationTest,
 
   base::RunLoop run_loop;
   bool got_result = false;
-  model_context->ExecuteTool(
-      ToolInvocationToken(), ToolIdFor(model_context, "validation_tool"),
+  ExecuteToolById(
+      model_context, ToolInvocationToken(),
+      ToolIdFor(model_context, "validation_tool"),
       "{\"text_required\": \"\", \"number_min\": 5}",
       base::BindLambdaForTesting(
           [&](base::expected<String, ScriptToolError> res) {
@@ -509,9 +535,9 @@ TEST_F(ModelContextTest, ExecuteDeclarativeFormTool_Reset_Cancels) {
 
   base::RunLoop run_loop;
   bool got_error = false;
-  model_context->ExecuteTool(
-      ToolInvocationToken(), ToolIdFor(model_context, "search_tool"),
-      "{\"query\": \"testing\"}",
+  ExecuteToolById(
+      model_context, ToolInvocationToken(),
+      ToolIdFor(model_context, "search_tool"), "{\"query\": \"testing\"}",
       base::BindLambdaForTesting(
           [&](base::expected<String, ScriptToolError> res) {
             got_error = true;
@@ -571,9 +597,9 @@ TEST_F(ModelContextTest, ExecuteDeclarativeFormTool_UnrelatedSubmitAndRemove) {
   auto* model_context = ModelContextSupplement::modelContext(GetDocument());
   base::RunLoop run_loop;
   bool got_callback = false;
-  model_context->ExecuteTool(
-      ToolInvocationToken(), ToolIdFor(model_context, "search_tool"),
-      "{\"query\": \"testing\"}",
+  ExecuteToolById(
+      model_context, ToolInvocationToken(),
+      ToolIdFor(model_context, "search_tool"), "{\"query\": \"testing\"}",
       base::BindLambdaForTesting(
           [&](base::expected<String, ScriptToolError> res) {
             got_callback = true;
@@ -620,13 +646,13 @@ TEST_F(ModelContextTest, ExecuteDeclarativeFormTool_PauseExecution) {
   base::RunLoop run_loop;
   mock_host.set_run_loop(&run_loop);
 
-  model_context->ExecuteTool(
-      ToolInvocationToken(), ToolIdFor(model_context, "search_tool"),
-      "{\"query\": \"testing\"}",
-      base::BindLambdaForTesting(
-          [&](base::expected<String, ScriptToolError> res) {
-            ADD_FAILURE() << "Callback should not be called";
-          }));
+  ExecuteToolById(model_context, ToolInvocationToken(),
+                  ToolIdFor(model_context, "search_tool"),
+                  "{\"query\": \"testing\"}",
+                  base::BindLambdaForTesting(
+                      [&](base::expected<String, ScriptToolError> res) {
+                        ADD_FAILURE() << "Callback should not be called";
+                      }));
 
   // Run until PauseExecution is called.
   run_loop.Run();
@@ -669,9 +695,9 @@ TEST_F(ModelContextTest, ExecuteTool_UnparseableInput) {
   // Runs the tool with `input`, and returns its result.
   auto execute_tool = [&](const String& input) {
     base::test::TestFuture<base::expected<String, ScriptToolError>> result;
-    const bool success = model_context->ExecuteTool(
-        ToolInvocationToken(), ToolIdFor(model_context, "tool"), input,
-        result.GetCallback());
+    const bool success = ExecuteToolById(model_context, ToolInvocationToken(),
+                                         ToolIdFor(model_context, "tool"),
+                                         input, result.GetCallback());
     EXPECT_EQ(success, result.Get().has_value());
     return result.Take();
   };
@@ -730,13 +756,14 @@ TEST_F(ModelContextTest, CancelTool) {
   base::RunLoop run_loop;
 
   ToolInvocationToken invocation_id;
-  bool success = model_context->ExecuteTool(
-      invocation_id, ToolIdFor(model_context, "echo"), "{\"text\": \"hello\"}",
-      base::BindLambdaForTesting(
-          [&](base::expected<String, ScriptToolError> res) {
-            ASSERT_FALSE(res.has_value());
-            run_loop.Quit();
-          }));
+  bool success =
+      ExecuteToolById(model_context, invocation_id,
+                      ToolIdFor(model_context, "echo"), "{\"text\": \"hello\"}",
+                      base::BindLambdaForTesting(
+                          [&](base::expected<String, ScriptToolError> res) {
+                            ASSERT_FALSE(res.has_value());
+                            run_loop.Quit();
+                          }));
 
   ASSERT_TRUE(success);
   model_context->CancelTool(invocation_id);
@@ -750,9 +777,8 @@ class ReentrantListener : public NativeEventListener {
   void Invoke(ExecutionContext*, Event*) override {
     ++invoke_count_;
     // Trigger HashMap modification by adding a new execution.
-    model_context_->ExecuteTool(ToolInvocationToken(),
-                                ToolIdFor(model_context_, "echo"), "{}",
-                                base::DoNothing());
+    ExecuteToolById(model_context_, ToolInvocationToken(),
+                    ToolIdFor(model_context_, "echo"), "{}", base::DoNothing());
   }
   void Trace(Visitor* visitor) const override {
     visitor->Trace(model_context_);
@@ -803,8 +829,8 @@ TEST_F(ModelContextTest, CancelToolReentrancy) {
   base::RunLoop run_loop;
 
   ToolInvocationToken invocation_id;
-  bool success = model_context->ExecuteTool(
-      invocation_id, ToolIdFor(model_context, "hang"), "{}",
+  bool success = ExecuteToolById(
+      model_context, invocation_id, ToolIdFor(model_context, "hang"), "{}",
       base::BindLambdaForTesting(
           [&](base::expected<String, ScriptToolError> res) {
             EXPECT_FALSE(res.has_value());
@@ -852,8 +878,8 @@ TEST_F(ModelContextTest, CancelToolAfterFinished) {
   base::RunLoop run_loop;
 
   ToolInvocationToken invocation_id;
-  bool success = model_context->ExecuteTool(
-      invocation_id, ToolIdFor(model_context, "echo"), "{}",
+  bool success = ExecuteToolById(
+      model_context, invocation_id, ToolIdFor(model_context, "echo"), "{}",
       base::BindLambdaForTesting(
           [&](base::expected<String, ScriptToolError> res) {
             EXPECT_TRUE(res.has_value());
@@ -893,8 +919,8 @@ TEST_F(ModelContextTest, CancelToolUnregistered) {
   base::RunLoop run_loop;
 
   ToolInvocationToken invocation_id;
-  bool success = model_context->ExecuteTool(
-      invocation_id, ToolIdFor(model_context, "hang"), "{}",
+  bool success = ExecuteToolById(
+      model_context, invocation_id, ToolIdFor(model_context, "hang"), "{}",
       base::BindLambdaForTesting(
           [&](base::expected<String, ScriptToolError> res) {
             EXPECT_FALSE(res.has_value());
@@ -906,7 +932,7 @@ TEST_F(ModelContextTest, CancelToolUnregistered) {
 
   // Unregister the tool while execution is pending.
   MainFrame().ExecuteScript(WebScriptSource("controller.abort()"));
-  ASSERT_TRUE(model_context->ListTools().empty());
+  ASSERT_TRUE(ListTools(*model_context).empty());
 
   // Attempting to cancel should still succeed and clean up the pending
   // execution.
@@ -958,9 +984,9 @@ TEST_F(ModelContextTest, CancelToolDetachesDocument) {
 
   ToolInvocationToken invocation_id;
 
-  bool success = child_model_context->ExecuteTool(
-      invocation_id, ToolIdFor(child_model_context, "hang"), "{}",
-      base::DoNothing());
+  bool success = ExecuteToolById(child_model_context, invocation_id,
+                                 ToolIdFor(child_model_context, "hang"), "{}",
+                                 base::DoNothing());
 
   ASSERT_TRUE(success);
 
@@ -995,7 +1021,7 @@ class MockDeclarativeTool : public GarbageCollected<MockDeclarativeTool>,
   const ScriptToolToken tool_id_;
 };
 
-TEST_F(ModelContextTest, ForEachScriptToolGC) {
+TEST_F(ModelContextTest, ForEachNaturalLanguageToolGC) {
   SimRequest main_resource("https://example.com/", "text/html");
   LoadURL("https://example.com/");
   main_resource.Complete("<body></body>");
@@ -1014,8 +1040,8 @@ TEST_F(ModelContextTest, ForEachScriptToolGC) {
 
   // This should not crash and should find the tool.
   bool found = false;
-  model_context->ForEachScriptTool([&](const mojom::blink::ScriptTool& tool) {
-    if (tool.name == "test_tool") {
+  model_context->ForEachNaturalLanguageTool([&](const ToolData& tool) {
+    if (tool.Name() == "test_tool") {
       found = true;
     }
   });
@@ -1028,12 +1054,47 @@ TEST_F(ModelContextTest, ForEachScriptToolGC) {
   ThreadState::Current()->CollectAllGarbageForTesting();
 
   found = false;
-  model_context->ForEachScriptTool([&](const mojom::blink::ScriptTool& tool) {
-    if (tool.name == "test_tool") {
+  model_context->ForEachNaturalLanguageTool([&](const ToolData& tool) {
+    if (tool.Name() == "test_tool") {
       found = true;
     }
   });
   EXPECT_FALSE(found);
+}
+
+TEST_F(ModelContextTest, ForEachNaturalLanguageToolSkipsToolsWithoutThem) {
+  ScopedWebMCPv2ForTest scoped_webmcp_v2(true);
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+
+  main_resource.Complete(R"(<!DOCTYPE html>
+    <script>
+    window.toolManager.registerTool({
+      execute: () => "true",
+      name: "hidden",
+    });
+    window.toolManager.registerTool({
+      execute: () => "true",
+      name: "visible",
+      naturalLanguageProperties: {
+        description: "A visible tool",
+        inputSchema: {type: "object"},
+        outputSchema: {type: "object"},
+      },
+    });
+    </script>
+  )");
+
+  test::RunPendingTasks();
+  EXPECT_THAT(mock_model_context_host_.registered_tools(),
+              testing::UnorderedElementsAre("hidden", "visible"));
+
+  auto* model_context = ModelContextSupplement::modelContext(GetDocument());
+
+  Vector<String> names;
+  model_context->ForEachNaturalLanguageTool(
+      [&](const ToolData& tool) { names.push_back(tool.Name()); });
+  EXPECT_THAT(names, testing::ElementsAre("visible"));
 }
 
 TEST_F(ModelContextTest, ListTools) {
@@ -1062,7 +1123,7 @@ TEST_F(ModelContextTest, ListTools) {
 
   auto* model_context = ModelContextSupplement::modelContext(GetDocument());
 
-  HeapVector<Member<const ToolData>> tools = model_context->ListTools();
+  HeapVector<Member<const ToolData>> tools = ListTools(*model_context);
   ASSERT_EQ(3u, tools.size());
 
   EXPECT_EQ("append", tools[0]->Name());
@@ -1282,7 +1343,7 @@ TEST_F(ModelContextTest, SourceLocation) {
 
   auto* model_context = ModelContextSupplement::modelContext(GetDocument());
 
-  HeapVector<Member<const ToolData>> tools = model_context->ListTools();
+  HeapVector<Member<const ToolData>> tools = ListTools(*model_context);
   ASSERT_EQ(2u, tools.size());
 
   EXPECT_EQ("append", tools[0]->Name());
@@ -1314,7 +1375,7 @@ TEST_F(ModelContextTest, BackingFormElement) {
 
   auto* model_context = ModelContextSupplement::modelContext(GetDocument());
 
-  HeapVector<Member<const ToolData>> tools = model_context->ListTools();
+  HeapVector<Member<const ToolData>> tools = ListTools(*model_context);
   ASSERT_EQ(2u, tools.size());
 
   EXPECT_EQ("book-table", tools[0]->Name());
@@ -1436,7 +1497,7 @@ TEST_F(ModelContextTest, fileURLAllowedForDeclarativeTool) {
   auto* mock_tool = MakeGarbageCollected<MockDeclarativeTool>();
   ASSERT_TRUE(model_context->RegisterDeclarativeTool(mock_tool));
 
-  HeapVector<Member<const ToolData>> tools = model_context->ListTools();
+  HeapVector<Member<const ToolData>> tools = ListTools(*model_context);
   ASSERT_EQ(1u, tools.size());
   EXPECT_EQ("test_tool", tools[0]->Name());
 }
@@ -1467,8 +1528,12 @@ TEST_F(ModelContextTest, LegacyInputSchemaWithoutObjectType) {
   )HTML");
   test::RunPendingTasks();
 
+  // Legacy tools have natural language properties, so they're exposed to
+  // embedders.
   auto* model_context = ModelContextSupplement::modelContext(GetDocument());
-  EXPECT_TRUE(model_context->FindToolDataByName("legacy_tool"));
+  HeapVector<Member<const ToolData>> tools = ListTools(*model_context);
+  ASSERT_EQ(1u, tools.size());
+  EXPECT_EQ("legacy_tool", tools[0]->Name());
 }
 
 }  // namespace blink

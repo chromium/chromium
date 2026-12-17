@@ -409,6 +409,15 @@ void ScriptToolDocumentUserData::ExecuteRemoteScriptTool(
     return;
   }
 
+  // Executing a tool without natural language properties isn't supported yet.
+  // TODO(dom): Add tool execution for these tools.
+  if (!it->tool->natural_language_properties) {
+    std::move(callback).Run(
+        std::nullopt,
+        blink::mojom::ExecuteRemoteScriptToolError::kInvalidStateError);
+    return;
+  }
+
   // Don't kill the renderer here, since legitimate script can target a tool in
   // another document that it might have been told about, but technically cannot
   // access.

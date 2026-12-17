@@ -1,0 +1,84 @@
+Tests that DevTools ignores WebMCP tools without natural language properties.
+Enabling WebMCP Domain
+Adding {
+    tools : [
+        [0] : {
+            description : A tool described to agents
+            frameId : <string>
+            inputSchema : {
+                properties : {
+                }
+                type : object
+            }
+            name : initial_visible_tool
+            outputSchema : {
+                properties : {
+                }
+                type : object
+            }
+            stackTrace : {
+                callFrames : [
+                    [0] : {
+                        columnNumber : 27
+                        functionName :
+                        lineNumber : 19
+                        scriptId : <string>
+                        url :
+                    }
+                ]
+            }
+            toolId : <string 0>
+        }
+    ]
+}
+Registering hidden tools and a visible tool...
+Adding {
+    tools : [
+        [0] : {
+            description : A tool described to agents
+            frameId : <string>
+            inputSchema : {
+                properties : {
+                }
+                type : object
+            }
+            name : new_visible_tool
+            outputSchema : {
+                properties : {
+                }
+                type : object
+            }
+            stackTrace : {
+                callFrames : [
+                    [0] : {
+                        columnNumber : 29
+                        functionName : window.registerNewTools
+                        lineNumber : 29
+                        scriptId : <string>
+                        url :
+                    }
+                ]
+            }
+            toolId : <string 1>
+        }
+    ]
+}
+Invoking a hidden tool from DevTools...
+invokeTool error message: Tool not found
+Executing hidden tools from the page...
+Target frame is not accessible.
+Target frame is not accessible.
+Executing a visible tool from the page...
+Invoked new_visible_tool
+Responded Completed
+Unregistering the initial hidden and visible tools...
+Removing {
+    tools : [
+        [0] : {
+            frameId : <string>
+            name : initial_visible_tool
+            toolId : <string 0>
+        }
+    ]
+}
+
