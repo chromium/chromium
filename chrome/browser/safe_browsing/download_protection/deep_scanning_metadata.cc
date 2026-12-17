@@ -95,4 +95,9 @@ DeepScanningMetadata::extension_initiator() const {
   return std::nullopt;
 }
 
+std::optional<std::string>
+DeepScanningMetadata::captured_content_area_account_email() const {
+  return std::nullopt;
+}
+
 }  // namespace safe_browsing

@@ -8,6 +8,7 @@
 #include "chrome/browser/download/download_core_service.h"
 #include "chrome/browser/download/download_core_service_factory.h"
 #include "chrome/browser/download/offline_item_utils.h"
+#include "chrome/browser/enterprise/connectors/analysis/content_analysis_info.h"
 #include "chrome/browser/enterprise/connectors/reporting/event_initiator_utils.h"
 #include "chrome/browser/safe_browsing/download_protection/download_protection_util.h"
 #include "components/download/public/common/download_item.h"
@@ -256,6 +257,12 @@ content::WebContents* DownloadItemMetadata::web_contents() const {
 std::optional<ExtensionTelemetryReportRequest::ExtensionInfo>
 DownloadItemMetadata::extension_initiator() const {
   return enterprise_connectors::GetExtensionInitiatorInfo(item_);
+}
+
+std::optional<std::string>
+DownloadItemMetadata::captured_content_area_account_email() const {
+  return enterprise_connectors::DownloadContentAreaAccountData::
+      GetCapturedEmail(*item_);
 }
 
 base::WeakPtr<DownloadItemMetadata> DownloadItemMetadata::GetWeakPtr() {

@@ -58,6 +58,8 @@ class DownloadItemMetadata : public DeepScanningMetadata {
   content::WebContents* web_contents() const override;
   std::optional<ExtensionTelemetryReportRequest::ExtensionInfo>
   extension_initiator() const override;
+  std::optional<std::string> captured_content_area_account_email()
+      const override;
   base::WeakPtr<DownloadItemMetadata> GetWeakPtr();
 
  private:

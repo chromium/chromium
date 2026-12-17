@@ -29,6 +29,7 @@
 #include "chrome/browser/download/download_core_service_factory.h"
 #include "chrome/browser/download/download_item_warning_data.h"
 #include "chrome/browser/download/download_prefs.h"
+#include "chrome/browser/enterprise/connectors/analysis/content_analysis_info.h"
 #include "chrome/browser/enterprise/connectors/common.h"
 #include "chrome/browser/enterprise/connectors/connectors_service.h"
 #include "chrome/browser/enterprise/connectors/reporting/realtime_reporting_client.h"
@@ -41,6 +42,9 @@
 #include "chrome/browser/safe_browsing/download_protection/download_protection_service.h"
 #include "chrome/browser/safe_browsing/download_protection/download_protection_util.h"
 #include "chrome/browser/safe_browsing/download_protection/file_system_access_metadata.h"
+#include "chrome/browser/signin/chrome_signin_client_factory.h"
+#include "chrome/browser/signin/chrome_signin_client_test_util.h"
+#include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
@@ -70,7 +74,9 @@
 #include "content/public/test/web_contents_tester.h"
 #include "crypto/sha2.h"
 #include "extensions/buildflags/buildflags.h"
+#include "google_apis/gaia/gaia_id.h"
 #include "net/base/mime_util.h"
+#include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -97,6 +103,11 @@ using ::testing::ReturnRefOfCopy;
 namespace {
 
 constexpr char kUserName[] = "test@chromium.org";
+
+// The content area account attached to a download in tests, and the account
+// that the tab set up by `ShowGmailTabOfSecondAccount()` points at.
+constexpr char kCapturedAccountEmail[] = "captured@example.com";
+constexpr char kSecondAccountEmail[] = "second@example.com";
 
 constexpr char kScanForDlpAndMalware[] = R"(
 {
@@ -618,7 +629,16 @@ class DeepScanningRequestTest : public testing::Test {
     profile_manager_ = std::make_unique<TestingProfileManager>(
         TestingBrowserProcess::GetGlobal());
     EXPECT_TRUE(profile_manager_->SetUp());
-    profile_ = profile_manager_->CreateTestingProfile("test-user");
+    // The sign-in code of the profile uses `test_url_loader_factory_`, which
+    // lets a test put accounts in the Gaia cookie jar.
+    profile_ = profile_manager_->CreateTestingProfile(
+        "test-user",
+        IdentityTestEnvironmentProfileAdaptor::
+            GetIdentityTestEnvironmentFactoriesWithAppendedFactories(
+                {TestingProfile::TestingFactory{
+                    ChromeSigninClientFactory::GetInstance(),
+                    base::BindRepeating(&BuildChromeSigninClientWithURLLoader,
+                                        &test_url_loader_factory_)}}));
 
     ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
 
@@ -683,8 +703,57 @@ class DeepScanningRequestTest : public testing::Test {
   }
 
   void TearDown() override {
+    identity_adaptor_.reset();
     SetDMTokenForTesting(policy::DMToken::CreateEmptyToken());
     web_contents_.reset();
+  }
+
+  // Signs two accounts in on the web and makes the tab of the download a Gmail
+  // tab of the second one, so that a content area account computed from the
+  // tab is `kSecondAccountEmail`.
+  void ShowGmailTabOfSecondAccount() {
+    identity_adaptor_ =
+        std::make_unique<IdentityTestEnvironmentProfileAdaptor>(profile_);
+    identity_adaptor_->identity_test_env()->SetTestURLLoaderFactory(
+        &test_url_loader_factory_);
+    identity_adaptor_->identity_test_env()->SetCookieAccounts(
+        {{"first@example.com", GaiaId("1")},
+         {kSecondAccountEmail, GaiaId("2")}});
+    tab_url_ = GURL("https://mail.google.com/mail/u/1/");
+    content::WebContentsTester::For(web_contents_.get())
+        ->SetLastCommittedURL(tab_url_);
+  }
+
+  // Attaches `email` to the download as the content area account captured
+  // when it was created.
+  void AttachCapturedContentAreaAccount(const std::string& email) {
+    item_.SetUserData(
+        enterprise_connectors::DownloadContentAreaAccountData::kKey,
+        std::make_unique<enterprise_connectors::DownloadContentAreaAccountData>(
+            email));
+  }
+
+  // Runs a scan of the download triggered by policy and returns the request
+  // that was sent.
+  const enterprise_connectors::ContentAnalysisRequest& RunPolicyScan() {
+    base::RunLoop run_loop;
+    DeepScanningRequest request(
+        CreateMetadata(),
+        DownloadItemWarningData::DeepScanTrigger::TRIGGER_POLICY,
+        DownloadCheckResult::SAFE,
+        base::BindRepeating(
+            [](base::RepeatingClosure closure, DownloadCheckResult result) {
+              if (result != DownloadCheckResult::ASYNC_SCANNING) {
+                closure.Run();
+              }
+            },
+            run_loop.QuitClosure()),
+        &download_protection_service_, settings().value(),
+        /*password=*/std::nullopt);
+    request.Start();
+    run_loop.Run();
+    return download_protection_service_.GetFakeBinaryUploadService()
+        ->last_request();
   }
 
   void AddUrlToProfilePrefList(const char* pref_name, const GURL& url) {
@@ -774,8 +843,10 @@ class DeepScanningRequestTest : public testing::Test {
   base::test::ScopedCommandLine scoped_command_line_;
   base::test::ScopedFeatureList scoped_feature_list_;
   content::BrowserTaskEnvironment task_environment_;
+  network::TestURLLoaderFactory test_url_loader_factory_;
   std::unique_ptr<TestingProfileManager> profile_manager_;
   raw_ptr<TestingProfile> profile_;
+  std::unique_ptr<IdentityTestEnvironmentProfileAdaptor> identity_adaptor_;
 
   FakeDownloadProtectionService download_protection_service_;
   download::MockDownloadItem item_;
@@ -864,6 +935,82 @@ TEST_P(DeepScanningRequestFeaturesEnabledTest, ChecksFeatureFlags) {
     run_loop.Run();
     expect_dlp_and_malware_tags();
   }
+}
+
+// The scan request names the account that was captured when the download was
+// created, not the one computed from the tab when the scan starts.
+TEST_F(DeepScanningRequestTest, RequestHasCapturedContentAreaAccount) {
+  enterprise_connectors::test::SetAnalysisConnector(
+      profile_->GetPrefs(), enterprise_connectors::FILE_DOWNLOADED,
+      kScanForDlpAndMalware);
+  ShowGmailTabOfSecondAccount();
+  AttachCapturedContentAreaAccount(kCapturedAccountEmail);
+
+  EXPECT_EQ(kCapturedAccountEmail,
+            RunPolicyScan().request_data().content_area_account_email());
+}
+
+// An empty captured account means the tab had no active account when the
+// download was created. It is kept, and not computed again from the tab.
+TEST_F(DeepScanningRequestTest, RequestKeepsCapturedEmptyContentAreaAccount) {
+  enterprise_connectors::test::SetAnalysisConnector(
+      profile_->GetPrefs(), enterprise_connectors::FILE_DOWNLOADED,
+      kScanForDlpAndMalware);
+  ShowGmailTabOfSecondAccount();
+  AttachCapturedContentAreaAccount("");
+
+  EXPECT_FALSE(RunPolicyScan().request_data().has_content_area_account_email());
+}
+
+// The scan of a page saved with "Save page as" uses the captured account too.
+TEST_F(DeepScanningRequestTest,
+       SavePackageRequestHasCapturedContentAreaAccount) {
+  enterprise_connectors::test::SetAnalysisConnector(
+      profile_->GetPrefs(), enterprise_connectors::FILE_DOWNLOADED,
+      kScanForDlpAndMalware);
+  ShowGmailTabOfSecondAccount();
+  AttachCapturedContentAreaAccount(kCapturedAccountEmail);
+
+  std::unique_ptr<DeepScanningMetadata> metadata = CreateMetadata();
+  base::flat_map<base::FilePath, base::FilePath> save_package_files;
+  save_package_files[metadata->GetFullPath()] = metadata->GetTargetFilePath();
+  download_protection_service_.GetFakeBinaryUploadService()->SetResponse(
+      metadata->GetTargetFilePath(),
+      enterprise_connectors::ScanRequestUploadResult::kSuccess,
+      enterprise_connectors::ContentAnalysisResponse());
+  download_protection_service_.GetFakeBinaryUploadService()
+      ->SetExpectedFinalAction(
+          enterprise_connectors::ContentAnalysisAcknowledgement::ALLOW);
+
+  DeepScanningRequest request(std::move(metadata), DownloadCheckResult::SAFE,
+                              base::DoNothing(), &download_protection_service_,
+                              settings().value(), save_package_files);
+  base::RunLoop run_loop;
+  download_protection_service_.GetFakeBinaryUploadService()
+      ->SetQuitOnLastRequest(run_loop.QuitClosure());
+  request.Start();
+  run_loop.Run();
+
+  EXPECT_EQ(kCapturedAccountEmail,
+            download_protection_service_.GetFakeBinaryUploadService()
+                ->last_request()
+                .request_data()
+                .content_area_account_email());
+}
+
+// A download with nothing captured, such as one restored after a restart or a
+// File System Access write, has its account computed when the scan starts.
+TEST_P(DeepScanningRequestFeaturesEnabledTest,
+       RequestComputesContentAreaAccountIfNoneCaptured) {
+  base::test::ScopedFeatureList feature_list(
+      enterprise_connectors::kEnterpriseActiveAccountMetaTag);
+  enterprise_connectors::test::SetAnalysisConnector(
+      profile_->GetPrefs(), enterprise_connectors::FILE_DOWNLOADED,
+      kScanForDlpAndMalware);
+  ShowGmailTabOfSecondAccount();
+
+  EXPECT_EQ(kSecondAccountEmail,
+            RunPolicyScan().request_data().content_area_account_email());
 }
 
 TEST_P(DeepScanningRequestFeaturesEnabledTest, VerifyBlockingSet) {
@@ -1290,6 +1437,38 @@ TEST_F(DeepScanningAPPRequestTest, DoesNotLogScanFailedOnDownloadDestroyed) {
       DownloadCheckResult::UNKNOWN, 1);
 
   download_protection_service_.set_binary_upload_service(nullptr);
+}
+
+// A consumer scan doesn't use the content area account, including one that
+// was captured for the download.
+TEST_F(DeepScanningAPPRequestTest,
+       ConsumerScanIgnoresCapturedContentAreaAccount) {
+  AttachCapturedContentAreaAccount(kCapturedAccountEmail);
+
+  enterprise_connectors::AnalysisSettings settings;
+  settings.tags = {{"malware", enterprise_connectors::TagSettings()}};
+  base::RunLoop run_loop;
+  DeepScanningRequest request(
+      CreateMetadata(),
+      DownloadItemWarningData::DeepScanTrigger::TRIGGER_CONSUMER_PROMPT,
+      DownloadCheckResult::SAFE,
+      base::BindRepeating(
+          [](base::RepeatingClosure closure, DownloadCheckResult result) {
+            if (result != DownloadCheckResult::ASYNC_SCANNING) {
+              closure.Run();
+            }
+          },
+          run_loop.QuitClosure()),
+      &download_protection_service_, std::move(settings),
+      /*password=*/std::nullopt);
+  EXPECT_EQ("", request.GetContentAreaAccountEmail());
+
+  request.Start();
+  run_loop.Run();
+  EXPECT_FALSE(download_protection_service_.GetFakeBinaryUploadService()
+                   ->last_request()
+                   .request_data()
+                   .has_content_area_account_email());
 }
 
 TEST_F(DeepScanningAPPRequestTest, GeneratesCorrectRequestForConsumer) {
@@ -2024,6 +2203,82 @@ TEST_P(DeepScanningReportingSourceTypeTest,
 
     EXPECT_EQ(DownloadCheckResult::DANGEROUS, last_result_);
   }
+}
+
+// The event reported for a scan names the captured account, not the one
+// computed from the tab.
+TEST_F(DeepScanningReportingTest,
+       SensitiveDataEventHasCapturedContentAreaAccount) {
+  ShowGmailTabOfSecondAccount();
+  AttachCapturedContentAreaAccount(kCapturedAccountEmail);
+
+  base::RunLoop run_loop;
+  DeepScanningRequest request(
+      CreateMetadata(),
+      DownloadItemWarningData::DeepScanTrigger::TRIGGER_POLICY,
+      DownloadCheckResult::SAFE,
+      base::BindRepeating(
+          [](DeepScanningRequestTest* test, base::RepeatingClosure quit_closure,
+             DownloadCheckResult result) {
+            test->SetLastResult(result);
+            if (result != DownloadCheckResult::ASYNC_SCANNING) {
+              quit_closure.Run();
+            }
+          },
+          base::Unretained(this), run_loop.QuitClosure()),
+      &download_protection_service_, settings().value(),
+      /*password=*/std::nullopt);
+
+  enterprise_connectors::ContentAnalysisResponse response;
+  response.set_request_token(kScanId);
+  auto* dlp_result = response.add_results();
+  dlp_result->set_tag("dlp");
+  dlp_result->set_status(
+      enterprise_connectors::ContentAnalysisResponse::Result::SUCCESS);
+  auto* dlp_rule = dlp_result->add_triggered_rules();
+  dlp_rule->set_action(enterprise_connectors::TriggeredRule::BLOCK);
+  dlp_rule->set_rule_name("dlp_rule");
+  dlp_rule->set_rule_id("0");
+
+  download_protection_service_.GetFakeBinaryUploadService()->SetResponse(
+      download_path_, enterprise_connectors::ScanRequestUploadResult::kSuccess,
+      response);
+  download_protection_service_.GetFakeBinaryUploadService()
+      ->SetExpectedFinalAction(
+          enterprise_connectors::ContentAnalysisAcknowledgement::BLOCK);
+
+  enterprise_connectors::test::EventReportValidator validator(client_.get());
+  base::RunLoop validator_run_loop;
+  validator.SetDoneClosure(validator_run_loop.QuitClosure());
+
+  auto expected_event = CreateDlpSensitiveDataEvent(
+      /*url=*/"https://example.com/download.exe",
+      /*tab_url=*/tab_url_.spec(),
+      /*source=*/"",
+      /*destination=*/"",
+      /*file_name=*/download_path_.AsUTF8Unsafe(),
+      /*sha256=*/
+      "76E00EB33811F5778A5EE557512C30D9341D4FEB07646BCE3E4DB13F9428573C",
+      /*trigger=*/
+      chrome::cros::reporting::proto::DataTransferEventTrigger::FILE_DOWNLOAD,
+      /*dlp_result=*/*dlp_result,
+      /*content_size=*/std::string("download contents").size(),
+      /*event_result=*/
+      chrome::cros::reporting::proto::EventResult::EVENT_RESULT_BLOCKED,
+      /*username=*/kUserName,
+      /*profile_identifier=*/profile_->GetPath().AsUTF8Unsafe(),
+      /*scan_id=*/kScanId);
+  // A download event names the content area account as both the account of
+  // the page and the account of the source.
+  expected_event.set_web_app_signed_in_account(kCapturedAccountEmail);
+  expected_event.set_source_web_app_signed_in_account(kCapturedAccountEmail);
+  validator.ExpectSensitiveDataEvent(std::move(expected_event));
+
+  request.Start();
+  run_loop.Run();
+  validator_run_loop.Run();
+
+  EXPECT_EQ(DownloadCheckResult::SENSITIVE_CONTENT_BLOCK, last_result_);
 }
 
 TEST_F(DeepScanningReportingTest, ReportForceSaveToOneDrive) {

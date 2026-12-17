@@ -162,6 +162,13 @@ class DeepScanningRequest : public download::DownloadItem::Observer,
   // FinishRequest if it was the last required one.
   void MaybeFinishRequest(DownloadCheckResult result);
 
+  // Makes an enterprise scan and its events name the content area account
+  // captured when the download was created. A download with none, such as one
+  // restored after a restart or a File System Access write, has it computed
+  // when the scan starts. Does nothing for a consumer scan, which doesn't use
+  // the content area account.
+  void UseCapturedContentAreaAccount();
+
   // Finishes the request, providing the result through |callback_| and
   // notifying |download_service_|.
   void FinishRequest(DownloadCheckResult result);

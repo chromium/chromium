@@ -454,6 +454,7 @@ DeepScanningRequest::DeepScanningRequest(
                                 DeepScanType::NORMAL);
   CHECK(metadata_);
   download_observation_ = metadata_->GetDownloadObservation(this);
+  UseCapturedContentAreaAccount();
 }
 
 DeepScanningRequest::DeepScanningRequest(
@@ -480,6 +481,7 @@ DeepScanningRequest::DeepScanningRequest(
                                 save_package_files_.size());
   CHECK(metadata_);
   download_observation_ = metadata_->GetDownloadObservation(this);
+  UseCapturedContentAreaAccount();
 }
 
 DeepScanningRequest::~DeepScanningRequest() = default;
@@ -1006,6 +1008,17 @@ DeepScanningRequest::extension_initiator() const {
 
 content::WebContents* DeepScanningRequest::web_contents() const {
   return metadata_->web_contents();
+}
+
+void DeepScanningRequest::UseCapturedContentAreaAccount() {
+  // Only enterprise scans send and report a content area account.
+  if (!IsEnterpriseTriggered()) {
+    return;
+  }
+  if (std::optional<std::string> email =
+          metadata_->captured_content_area_account_email()) {
+    set_content_area_account_email(std::move(*email));
+  }
 }
 
 void DeepScanningRequest::MaybeFinishRequest(DownloadCheckResult result) {

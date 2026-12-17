@@ -10,6 +10,7 @@
 #include "base/files/scoped_temp_dir.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/download/download_item_warning_data.h"
+#include "chrome/browser/enterprise/connectors/analysis/content_analysis_info.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/download/public/common/mock_download_item.h"
 #include "components/enterprise/buildflags/buildflags.h"
@@ -232,6 +233,26 @@ TEST_F(DownloadItemMetadataTest, ObservationLifecycle) {
   metadata_.reset();
   mock_item_->NotifyObserversDownloadUpdated();
   EXPECT_EQ(1, observer3.update_count());
+}
+
+TEST_F(DownloadItemMetadataTest, CapturedContentAreaAccountEmail) {
+  EXPECT_EQ(std::nullopt, metadata_->captured_content_area_account_email());
+
+  mock_item_->SetUserData(
+      enterprise_connectors::DownloadContentAreaAccountData::kKey,
+      std::make_unique<enterprise_connectors::DownloadContentAreaAccountData>(
+          "user@example.com"));
+  EXPECT_EQ("user@example.com",
+            metadata_->captured_content_area_account_email());
+
+  // An empty captured account, for a tab with no active account, is not the
+  // same as no captured account.
+  mock_item_->SetUserData(
+      enterprise_connectors::DownloadContentAreaAccountData::kKey,
+      std::make_unique<enterprise_connectors::DownloadContentAreaAccountData>(
+          ""));
+  EXPECT_EQ(std::optional<std::string>(""),
+            metadata_->captured_content_area_account_email());
 }
 
 }  // namespace safe_browsing

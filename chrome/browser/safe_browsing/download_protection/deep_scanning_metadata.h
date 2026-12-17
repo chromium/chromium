@@ -130,6 +130,12 @@ class DeepScanningMetadata {
   virtual std::optional<ExtensionTelemetryReportRequest::ExtensionInfo>
   extension_initiator() const;
 
+  // Returns the content area account captured when the download was created,
+  // which can be empty, or `std::nullopt` if none was captured. Defaults to
+  // `std::nullopt`.
+  virtual std::optional<std::string> captured_content_area_account_email()
+      const;
+
  protected:
   // Potentially overrides the deep scan result based on verdict reason and
   // precedence.
