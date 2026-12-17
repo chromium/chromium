@@ -4,10 +4,12 @@
 
 package org.chromium.components.webapps;
 
+import static org.chromium.build.NullUtil.assertNonNull;
 import static org.chromium.build.NullUtil.assumeNonNull;
 
 import android.content.Context;
 import android.text.TextUtils;
+import android.util.LongSparseArray;
 
 import androidx.annotation.StringRes;
 import androidx.annotation.VisibleForTesting;
@@ -22,6 +24,7 @@ import org.jni_zero.NativeMethods;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.PackageUtils;
+import org.chromium.base.ResettersForTesting;
 import org.chromium.base.ThreadUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -65,6 +68,15 @@ public class AppBannerManager {
 
     /** Retrieves information about a given package. */
     private static @Nullable AppDetailsDelegate sAppDetailsDelegate;
+
+    // Strong map from object ID to AppBannerManager, replacing a per-instance
+    // native ScopedJavaGlobalRef to reduce JNI GlobalRef table pressure.
+    // TODO(b/597831028): Consider removing the Java object instance
+    // entirely in favor of static WebContents-keyed methods once callers and
+    // tests are migrated off AppBannerManager.forWebContents().
+    private static final LongSparseArray<AppBannerManager> sBannerManagers =
+            new LongSparseArray<>();
+    private static long sNextObjectId = 1;
 
     /** Pointer to the native side AppBannerManager. */
     private @Nullable JniRawPtr<NativeAppBannerManagerAndroid> mNativePointer;
@@ -121,38 +133,54 @@ public class AppBannerManager {
     }
 
     @CalledByNative
-    static AppBannerManager create(JniRawPtr<NativeAppBannerManagerAndroid> nativePointer) {
-        return new AppBannerManager(nativePointer);
+    private static long createAndGetObjectId(
+            JniRawPtr<NativeAppBannerManagerAndroid> nativePointer) {
+        ThreadUtils.assertOnUiThread();
+        long objectId = sNextObjectId++;
+        assert sBannerManagers.get(objectId) == null;
+        sBannerManagers.put(objectId, new AppBannerManager(nativePointer));
+        return objectId;
     }
 
     @CalledByNative
-    private void destroy() {
-        if (mNativePointer != null) {
-            mNativePointer.release();
-            mNativePointer = null;
+    private static void destroy(long objectId) {
+        ThreadUtils.assertOnUiThread();
+        AppBannerManager manager = assertNonNull(sBannerManagers.get(objectId));
+        sBannerManagers.remove(objectId);
+        if (manager.mNativePointer != null) {
+            manager.mNativePointer.release();
+            manager.mNativePointer = null;
         }
     }
 
     /**
      * Grabs package information for the banner asynchronously.
      *
+     * @param objectId ID of the AppBannerManager object in {@link #sBannerManagers}.
      * @param url URL for the page that is triggering the banner.
      * @param packageName Name of the package that is being advertised.
      */
     @CalledByNative
-    private void fetchAppDetails(
+    private static void fetchAppDetails(
+            long objectId,
             int requestId,
             @JniType("std::string") String url,
             @JniType("std::string") String packageName,
             @JniType("std::string") String referrer,
             int iconSizeInDp) {
+        ThreadUtils.assertOnUiThread();
         if (sAppDetailsDelegate == null) return;
 
+        AppBannerManager manager = assertNonNull(sBannerManagers.get(objectId));
         Context context = ContextUtils.getApplicationContext();
         int iconSizeInPx =
                 Math.round(context.getResources().getDisplayMetrics().density * iconSizeInDp);
         sAppDetailsDelegate.getAppDetailsAsynchronously(
-                createAppDetailsObserver(requestId), url, packageName, referrer, iconSizeInPx);
+                manager.createAppDetailsObserver(requestId),
+                url,
+                packageName,
+                referrer,
+                iconSizeInPx);
     }
 
     private static @Nullable Boolean sIsRelatedNonWebAppInstalledForTesting;
@@ -259,10 +287,25 @@ public class AppBannerManager {
     }
 
     /** Returns the AppBannerManager object. This is owned by the C++ banner manager. */
-    public static AppBannerManager forWebContents(
+    public static @Nullable AppBannerManager forWebContents(
             @JniType("content::WebContents*") WebContents contents) {
         ThreadUtils.assertOnUiThread();
-        return AppBannerManagerJni.get().getJavaBannerManagerForWebContents(contents);
+        long objectId =
+                AppBannerManagerJni.get().getJavaBannerManagerObjectIdForWebContents(contents);
+        return objectId == 0 ? null : assertNonNull(sBannerManagers.get(objectId));
+    }
+
+    public static long registerObjectForTesting(AppBannerManager manager) {
+        ThreadUtils.assertOnUiThread();
+        long objectId = sNextObjectId++;
+        sBannerManagers.put(objectId, manager);
+        ResettersForTesting.register(() -> sBannerManagers.remove(objectId));
+        return objectId;
+    }
+
+    public static int getObjectCountForTesting() {
+        ThreadUtils.assertOnUiThread();
+        return sBannerManagers.size();
     }
 
     public String getManifestId(@JniType("content::WebContents*") WebContents contents) {
@@ -271,16 +314,18 @@ public class AppBannerManager {
 
     /** Called every time the web contents updates its installability status. */
     @CalledByNative
-    private void onInstallabilityUpdated() {
+    private static void onInstallabilityUpdated(long objectId) {
+        ThreadUtils.assertOnUiThread();
+        AppBannerManager manager = assertNonNull(sBannerManagers.get(objectId));
         for (Observer observer : sObservers) {
-            observer.onInstallabilityUpdated(this);
+            observer.onInstallabilityUpdated(manager);
         }
     }
 
     @NativeMethods
     @VisibleForTesting
     public interface Natives {
-        AppBannerManager getJavaBannerManagerForWebContents(
+        long getJavaBannerManagerObjectIdForWebContents(
                 @JniType("content::WebContents*") WebContents webContents);
 
         @JniType("std::string")

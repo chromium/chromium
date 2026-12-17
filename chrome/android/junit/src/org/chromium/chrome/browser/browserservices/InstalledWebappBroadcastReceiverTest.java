@@ -29,6 +29,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.RuntimeEnvironment;
 
 import org.chromium.base.ApplicationStatus;
@@ -67,7 +68,9 @@ import java.util.Set;
 @RunWith(BaseRobolectricTestRunner.class)
 @EnableFeatures(PermissionsAndroidFeatureList.APPROXIMATE_GEOLOCATION_PERMISSION)
 public class InstalledWebappBroadcastReceiverTest {
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     @Mock public Context mContext;
     @Mock public InstalledWebappBroadcastReceiver.ClearDataStrategy mMockStrategy;
     @Mock public InstalledWebappPermissionStore mStore;
@@ -258,8 +261,9 @@ public class InstalledWebappBroadcastReceiverTest {
         when(mWebContents.getLastCommittedUrl()).thenReturn(url);
 
         // Mock AppBannerManager.forWebContents.
-        when(mMockAppBannerManagerJni.getJavaBannerManagerForWebContents(mWebContents))
-                .thenReturn(mAppBannerManager);
+        long objectId = AppBannerManager.registerObjectForTesting(mAppBannerManager);
+        when(mMockAppBannerManagerJni.getJavaBannerManagerObjectIdForWebContents(mWebContents))
+                .thenReturn(objectId);
 
         // Send broadcast.
         mReceiver.onReceive(mContext, createMockIntent(id, Intent.ACTION_PACKAGE_FULLY_REMOVED));

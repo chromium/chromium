@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_WEBAPPS_BROWSER_ANDROID_APP_BANNER_MANAGER_ANDROID_H_
 #define COMPONENTS_WEBAPPS_BROWSER_ANDROID_APP_BANNER_MANAGER_ANDROID_H_
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -104,8 +105,11 @@ class AppBannerManagerAndroid : public AppBannerManager::Delegate {
   // AppBannerManager later in the refactor.
   InstallBannerConfig GetCurrentInstallBannerConfig();
 
-  // Returns a reference to the Java-side AppBannerManager owned by this object.
-  const base::android::ScopedJavaLocalRef<jobject> GetJavaBannerManager() const;
+  // Returns the ID of the Java AppBannerManager for this object, creating it on
+  // first use. Java keeps the AppBannerManager in a static map keyed by this ID
+  // so native does not hold a JNI global ref per WebContents. IDs are monotonic
+  // and never reused, unlike native pointers.
+  int64_t GetOrCreateJavaObjectId(JNIEnv* env);
 
   // Returns the name of the installable web app, if the name has been
   // determined (and blank if not).
@@ -223,9 +227,6 @@ class AppBannerManagerAndroid : public AppBannerManager::Delegate {
     std::string referrer;
   };
 
-  // Creates the Java-side AppBannerManager.
-  void CreateJavaBannerManager(content::WebContents* web_contents);
-
   // Returns the `QueryNativeAppConfig` if |platform|, |url|, and |id| are
   // consistent and can be used to query the Play Store for a native app.
   // Otherwise returns the error which prevents querying from taking place. The
@@ -251,8 +252,9 @@ class AppBannerManagerAndroid : public AppBannerManager::Delegate {
 
   const std::unique_ptr<ChromeDelegate> delegate_;
 
-  // The Java-side AppBannerManager.
-  base::android::ScopedJavaGlobalRef<jobject> java_banner_manager_;
+  // Key into Java's AppBannerManager.sBannerManagers map. 0 until the Java
+  // AppBannerManager object is lazily created.
+  int64_t java_object_id_ = 0;
 
   // Java-side object containing data about a native app.
   base::android::ScopedJavaGlobalRef<jobject> native_java_app_data_;

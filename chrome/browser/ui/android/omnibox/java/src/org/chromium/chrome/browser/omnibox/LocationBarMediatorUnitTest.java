@@ -487,10 +487,11 @@ public class LocationBarMediatorUnitTest {
         ComposeboxQueryControllerBridge.setInstanceForTesting(mComposeboxBridge);
 
         AppBannerManagerJni.setInstanceForTesting(mAppBannerManagerJni);
+        long objectId = AppBannerManager.registerObjectForTesting(mAppBannerManager);
         lenient()
-                .doReturn(mAppBannerManager)
+                .doReturn(objectId)
                 .when(mAppBannerManagerJni)
-                .getJavaBannerManagerForWebContents(mWebContents);
+                .getJavaBannerManagerObjectIdForWebContents(mWebContents);
         lenient()
                 .doReturn(mScrimVisibilitySupplier)
                 .when(mScrimHandler)

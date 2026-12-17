@@ -58,6 +58,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.omnibox.LocationBarDataProvider.AppInstallState;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tabmodel.TabClosureParams;
 import org.chromium.chrome.test.ChromeActivityTestRule;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
@@ -1112,5 +1113,58 @@ public class AppBannerManagerTest {
         // Ensure userChoice is resolved and dialog is gone.
         new TabTitleObserver(tab, "Got userChoice: dismissed").waitForTitleUpdate(3);
         waitUntilNoDialogsShowing(tab);
+    }
+
+    @Test
+    @MediumTest
+    @Feature({"AppBanners"})
+    public void testForWebContentsIdentityAndTeardown() {
+        int baselineObjectCount =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            AppBannerManager.forWebContents(
+                                    mTabbedActivityTestRule.getActivityTab().getWebContents());
+                            return AppBannerManager.getObjectCountForTesting();
+                        });
+
+        Tab tab =
+                mTabbedActivityTestRule.loadUrlInNewTab(
+                        ContentUrlConstants.ABOUT_BLANK_DISPLAY_URL);
+        WebContents webContents = ThreadUtils.runOnUiThreadBlocking(tab::getWebContents);
+        Assert.assertNotNull(webContents);
+
+        AppBannerManager first =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            Assert.assertEquals(
+                                    baselineObjectCount,
+                                    AppBannerManager.getObjectCountForTesting());
+                            AppBannerManager manager = AppBannerManager.forWebContents(webContents);
+                            Assert.assertNotNull(manager);
+                            Assert.assertSame(
+                                    manager, AppBannerManager.forWebContents(webContents));
+                            Assert.assertEquals(
+                                    baselineObjectCount + 1,
+                                    AppBannerManager.getObjectCountForTesting());
+                            mTabbedActivityTestRule
+                                    .getActivity()
+                                    .getTabModelSelector()
+                                    .getModel(false)
+                                    .getTabRemover()
+                                    .closeTabs(
+                                            TabClosureParams.closeTab(tab).allowUndo(false).build(),
+                                            /* allowDialog= */ false);
+                            return manager;
+                        });
+        CriteriaHelper.pollUiThread(webContents::isDestroyed);
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    Assert.assertNull(AppBannerManager.forWebContents(webContents));
+                    Assert.assertEquals(
+                            baselineObjectCount, AppBannerManager.getObjectCountForTesting());
+                    // Safe no-op after native teardown cleared the object's native pointer.
+                    first.recheckInstallability();
+                });
     }
 }
