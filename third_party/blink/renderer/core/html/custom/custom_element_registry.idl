@@ -6,7 +6,7 @@
 
 [Exposed=Window]
 interface CustomElementRegistry {
-    [CallWith=ScriptState] constructor();
+    [CallWith=ScriptState, MeasureAs=ScopedCustomElementRegistry] constructor();
     [CallWith=ScriptState, CEReactions, RaisesException, MeasureAs=CustomElementRegistryDefine] void define(DOMString name, CustomElementConstructor constructor, optional ElementDefinitionOptions options = {});
     [Affects=Nothing] any get(DOMString name);
     [Affects=Nothing] DOMString? getName(CustomElementConstructor constructor);

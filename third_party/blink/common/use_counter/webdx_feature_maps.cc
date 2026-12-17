@@ -498,6 +498,8 @@ std::optional<WebDXFeature> MapWebFeatureToWebDXFeature(WebFeature feature) {
       {WebFeature::kSharedWorkerStart, WebDXFeature::kSharedWorkers},
       {WebFeature::kV8WasmJavaScriptPromiseIntegration,
        WebDXFeature::kWasmJspi},
+      {WebFeature::kScopedCustomElementRegistry,
+       WebDXFeature::kScopedCustomElementRegistries},
       // Add new features above this line.
   });
 

@@ -6954,6 +6954,7 @@ Called by update_use_counter_feature_enum.py.-->
   <int value="6179" label="HTMLFrameElementSrcdoc"/>
   <int value="6180" label="ToolSourceCreated"/>
   <int value="6181" label="MediaElementAudioSourceWithEncryptedMedia"/>
+  <int value="6182" label="ScopedCustomElementRegistry"/>
 </enum>
 
 <!-- LINT.ThenChange(//third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom:WebFeature) -->
@@ -9501,6 +9502,7 @@ Called by update_use_counter_feature_enum.py.-->
   <int value="487" label="TextIndentEachLine"/>
   <int value="488" label="TextIndentHanging"/>
   <int value="489" label="Autocorrect"/>
+  <int value="490" label="ScopedCustomElementRegistries"/>
 </enum>
 
 <!-- LINT.ThenChange(//third_party/blink/public/mojom/use_counter/metrics/webdx_feature.mojom:WebDXFeature) -->

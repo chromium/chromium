@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/custom-elements.html#custom-elements-api">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<script type="module">
+import {WebFeature} from '/gen/third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom.m.js';
+
+const kFeature = WebFeature.kScopedCustomElementRegistry;
+
+test(() => {
+  assert_false(internals.isUseCounted(document, kFeature),
+      'Initial document load should not trigger use counter');
+
+  // Global registry usage and getters should not trigger the use counter.
+  assert_equals(document.customElementRegistry, window.customElements);
+  window.customElements.define('global-only-el', class extends HTMLElement {});
+  const el = document.createElement('global-only-el');
+  assert_equals(el.customElementRegistry, window.customElements);
+  const host = document.createElement('div');
+  const sr = host.attachShadow({mode: 'open'});
+  assert_equals(sr.customElementRegistry, window.customElements);
+
+  assert_false(internals.isUseCounted(document, kFeature),
+      'Global registry usage and getters should not trigger use counter');
+
+  // Constructing a scoped CustomElementRegistry triggers the use counter.
+  const registry = new CustomElementRegistry();
+  assert_true(internals.isUseCounted(document, kFeature),
+      'new CustomElementRegistry() should trigger use counter');
+}, 'Scoped custom element registry use counter');
+</script>
