@@ -10,6 +10,8 @@
 #include "base/byte_size.h"
 #include "chrome/browser/performance_manager/policies/discard_eligibility_policy.h"
 #include "components/performance_manager/public/graph/frame_node.h"
+#include "components/performance_manager/public/render_process_host_proxy.h"
+#include "content/public/browser/render_process_host.h"
 #include "content/public/common/process_type.h"
 
 namespace performance_manager {
@@ -116,6 +118,16 @@ void TerminationTargetPolicy::UpdateTerminationTarget(
     }
 
     if (!process_node->GetProcess().IsValid()) {
+      continue;
+    }
+
+    // Exclude Top Chrome WebUI renderer processes (e.g., the WebUI toolbar).
+    // Terminating them disrupts core browser chrome and is functionally
+    // equivalent to a browser crash from the user's perspective, defeating the
+    // goal of trading a browser crash for an unimportant renderer crash.
+    if (content::RenderProcessHost* render_process_host =
+            process_node->GetRenderProcessHostProxy().Get();
+        render_process_host && render_process_host->IsForTopChromeWebUI()) {
       continue;
     }
 

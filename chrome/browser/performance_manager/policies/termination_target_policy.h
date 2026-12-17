@@ -21,9 +21,9 @@ namespace performance_manager {
 //
 // Implementation notes: When a page's visibility changes, a page is removed, a
 // process is removed or new per-process memory metrics are available, this
-// policy looks at all renderer processes to select the best "termination
-// target" and provides it to partition_alloc. In order of preference, the
-// termination target has:
+// policy looks at all renderer processes (excluding Top Chrome WebUI
+// processes) to select the best "termination target" and provides it to
+// partition_alloc. In order of preference, the termination target has:
 // 1. A private memory footprint above 100MB (70th percentile), to maximize
 //    chances that the termination will free enough commit space for the commit
 //    retry to succeed.
