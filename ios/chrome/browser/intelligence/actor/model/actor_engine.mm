@@ -296,8 +296,13 @@ void GrantAssociatedOrigins(
 
 // Merges `followup`'s result into `target`. Preserves
 // `requires_page_stabilization` via OR and keeps `target`'s message if
-// `followup` succeeded without a non-empty message.
+// `followup` succeeded without a non-empty message. A follow-up takeover
+// request replaces `target`'s result directly without requiring stabilization.
 void MergeActionResult(ActionResult& target, ActionResult followup) {
+  if (followup.tool_result.requests_takeover()) {
+    target.tool_result = std::move(followup.tool_result);
+    return;
+  }
   const ToolExecutionResult& followup_result = followup.tool_result;
   bool requires_page_stabilization =
       target.tool_result.requires_page_stabilization() ||

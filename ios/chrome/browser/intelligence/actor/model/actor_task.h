@@ -11,6 +11,7 @@
 #import <memory>
 #import <optional>
 #import <string>
+#import <string_view>
 #import <vector>
 
 #import "base/containers/flat_map.h"
@@ -146,7 +147,11 @@ class ActorTask : public web::WebStateObserver,
   //   While the task is paused, the reply waits until the user resumes it. A
   //   pause while the actions run, while waiting on the user, during the page
   //   load wait, or during the observation also replies `kTaskPaused`,
-  //   dropping the results of actions that completed before it.
+  //   dropping the results of actions that completed before it. A tool
+  //   requesting direct takeover similarly holds the reply in `kPausedByActor`
+  //   until the user hands control back and replies `kTaskPaused` + a fresh
+  //   observation (or the tool's fallback error if no supporting intervention
+  //   delegate is available).
   void Act(std::vector<std::unique_ptr<ActorToolRequest>> actions,
            const std::string& task_update,
            PerformActionsCallback callback);
@@ -331,6 +336,15 @@ class ActorTask : public web::WebStateObserver,
   // Called when the engine finishes executing the pending `Act()` actions.
   void OnActCompleted(std::vector<ActionResult> results);
 
+  // Handles a tool-initiated takeover result from `OnActCompleted()`, reporting
+  // the tool's fallback error if no intervention delegate is available.
+  void HandleToolTakeover(std::vector<ActionResult> results);
+
+  // Handles completion of a tool-initiated takeover, replying `kTaskPaused` on
+  // success or `fallback_results` if the delegate returned an error.
+  void OnToolTakeoverResolved(std::vector<ActionResult> fallback_results,
+                              InterventionDelegateResult<void> result);
+
   // Starts observing loading controlled WebStates if any are still loading,
   // otherwise proceeds directly to `ObserveForOperation()`.
   void WaitForLoadsOrObserve();
@@ -419,14 +433,14 @@ class ActorTask : public web::WebStateObserver,
   base::OnceCallback<void(ResultT)> EnterWaitingOnUserWithCallback(
       ActorTaskState waiting_state,
       ActorTaskState resumed_state,
-      void (ActorTask::*on_resolved)(ResultT),
+      base::OnceCallback<void(ResultT)> on_resolved,
       const base::Location& location = base::Location::Current());
 
   // Internal callback target for `EnterWaitingOnUserWithCallback()`. Leaves
   // the wait, resumes the engine, and runs `on_resolved`.
   template <typename ResultT>
   void OnWaitingOnUserResolved(uint64_t wait_id,
-                               void (ActorTask::*on_resolved)(ResultT),
+                               base::OnceCallback<void(ResultT)> on_resolved,
                                ResultT result);
 
   // Enters `waiting_state` and returns the wait's token, for waits whose end
@@ -473,12 +487,17 @@ class ActorTask : public web::WebStateObserver,
       const TakeoverInterrupt& takeover,
       InterventionResultCallback<InterruptTaskResult> on_response);
 
-  // Prompts the user to take over control via the intervention delegate.
-  void ShowInterruptTakeover(const TakeoverInterrupt& takeover);
+  // Hands control to the user via `intervention_delegate_`. If `prompt` is
+  // set, waits in `kWaitingOnUser` until the user accepts, then enters
+  // `kPausedByActor`; otherwise enters `kPausedByActor` immediately.
+  // `on_resolved` runs when control is given back or the delegate fails.
+  void StartUserTakeover(
+      std::optional<std::string_view> prompt,
+      base::OnceCallback<void(InterventionDelegateResult<void>)> on_resolved);
 
-  // Transitions the takeover wait to `kPausedByActor` once the user accepts
-  // takeover, unlocking controlled tabs.
-  void OnInterruptTakeoverStarted(uint64_t wait_id);
+  // Transitions the takeover wait to `kPausedByActor` once the user accepts a
+  // prompted takeover, unlocking controlled tabs.
+  void OnUserTakeoverStarted(uint64_t wait_id);
 
   // Handles the user handing control back, or the delegate failing with an
   // error.

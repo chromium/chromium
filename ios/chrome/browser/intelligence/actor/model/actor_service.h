@@ -126,7 +126,10 @@ class ActorService : public KeyedService,
   //   `added_writable_mainframe_origins` are then not added to the task.
   // If the user paused the task since the last reply, it instead runs once the
   // task resumes, with a single `kTaskPaused` result and a fresh observation;
-  // actions not yet run are skipped.
+  // actions not yet run are skipped. A tool requesting direct user takeover
+  // similarly holds the reply in `kPausedByActor` until the user returns
+  // control and replies `kTaskPaused` with a fresh observation (or the tool's
+  // fallback error if no supporting intervention delegate is available).
   void PerformActions(
       ActorTaskId task_id,
       std::vector<optimization_guide::proto::Action> actions,

@@ -4,6 +4,10 @@
 
 #import "ios/chrome/browser/intelligence/actor/tools/public/actor_tool_types.h"
 
+#import <utility>
+
+#import "base/check.h"
+#import "base/check_op.h"
 #import "base/notreached.h"
 #import "base/strings/stringprintf.h"
 #import "components/actor/public/mojom/actor_types.mojom.h"
@@ -87,9 +91,27 @@ ToolExecutionResult::ToolExecutionResult(ToolExecutionResult&& other) = default;
 ToolExecutionResult& ToolExecutionResult::operator=(
     ToolExecutionResult&& other) = default;
 
+// static
+ToolExecutionResult ToolExecutionResult::Takeover(
+    mojom::ActionResultCode fallback_code) {
+  CHECK_NE(fallback_code, mojom::ActionResultCode::kOk);
+  CHECK_NE(fallback_code, mojom::ActionResultCode::kTaskPaused);
+  ToolExecutionResult result(mojom::ActionResultCode::kTaskPaused);
+  result.takeover_fallback_code_ = fallback_code;
+  return result;
+}
+
+ToolExecutionResult ToolExecutionResult::TakeoverFallbackResult() const {
+  CHECK(takeover_fallback_code_.has_value());
+  return ToolExecutionResult(*takeover_fallback_code_);
+}
+
 std::string GetToolExecutionResultMessage(const ToolExecutionResult& result) {
   if (result.message().has_value()) {
     return result.message().value();
+  }
+  if (result.requests_takeover()) {
+    return "Tool requested user takeover.";
   }
   if (result.internal_code()) {
     switch (result.internal_code().value()) {

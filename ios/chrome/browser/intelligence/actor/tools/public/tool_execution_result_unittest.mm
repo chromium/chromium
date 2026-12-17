@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#import <utility>
+
 #import "components/actor/public/mojom/actor_types.mojom.h"
 #import "ios/chrome/browser/intelligence/actor/tools/public/actor_tool_types.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -151,6 +153,36 @@ TEST_F(ToolExecutionResultTest,
 TEST_F(ToolExecutionResultTest, ToolTypeToToolName) {
   EXPECT_EQ(ToolTypeToToolName(ToolType::kClick), "ClickTool");
   EXPECT_EQ(ToolTypeToToolName(ToolType::kUnknown), std::nullopt);
+}
+
+// Tests that `ToolExecutionResult::Takeover` marks the result as requesting
+// takeover and preserves the fallback error code across copies and moves.
+TEST_F(ToolExecutionResultTest, TakeoverStoresFallbackCode) {
+  EXPECT_FALSE(ToolExecutionResult::Ok().requests_takeover());
+  EXPECT_FALSE(ToolExecutionResult(mojom::ActionResultCode::kTaskPaused)
+                   .requests_takeover());
+
+  ToolExecutionResult takeover = ToolExecutionResult::Takeover(
+      mojom::ActionResultCode::kLoginNoCredentialsAvailable);
+  EXPECT_FALSE(takeover.IsOk());
+  EXPECT_EQ(takeover.code(), mojom::ActionResultCode::kTaskPaused);
+  EXPECT_FALSE(takeover.requires_page_stabilization());
+  EXPECT_EQ(takeover.message(), std::nullopt);
+  EXPECT_EQ(GetToolExecutionResultMessage(takeover),
+            "Tool requested user takeover.");
+  EXPECT_TRUE(takeover.requests_takeover());
+
+  ToolExecutionResult copied = takeover;
+  ToolExecutionResult moved = std::move(copied);
+  ASSERT_TRUE(moved.requests_takeover());
+
+  ToolExecutionResult fallback = moved.TakeoverFallbackResult();
+  EXPECT_EQ(fallback.code(),
+            mojom::ActionResultCode::kLoginNoCredentialsAvailable);
+  EXPECT_EQ(fallback.internal_code(), std::nullopt);
+  EXPECT_EQ(fallback.message(), std::nullopt);
+  EXPECT_FALSE(fallback.requires_page_stabilization());
+  EXPECT_FALSE(fallback.requests_takeover());
 }
 
 }  // namespace actor

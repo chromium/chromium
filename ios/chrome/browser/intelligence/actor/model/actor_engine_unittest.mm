@@ -3597,4 +3597,48 @@ TEST_F(ActorEngineFollowupTest, FollowupPageActionBlockedByOriginGating) {
   EXPECT_TRUE(results[0].tool_result.requires_page_stabilization());
   EXPECT_EQ(GetState(), ActorEngine::State::kFailed);
 }
+
+// Tests that a follow-up takeover result replaces the parent result, clears
+// `requires_page_stabilization`, preserves takeover/fallback data, fails the
+// engine, and aborts remaining top-level actions.
+TEST_F(ActorEngineFollowupTest,
+       FollowupTakeoverOverwritesParentClearsStabilizationAndAbortsSequence) {
+  const web::WebStateID action_0 = web::WebStateID::NewUnique();
+  const web::WebStateID followup_1 = web::WebStateID::NewUnique();
+  const web::WebStateID action_1 = web::WebStateID::NewUnique();
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(MakeSuccessfulActorToolRequest(action_0));
+  actions.push_back(MakeSuccessfulActorToolRequest(action_1));
+
+  base::test::TestFuture<std::vector<ActionResult>> future;
+  engine_->Act(std::move(actions), future.GetCallback());
+
+  ASSERT_NO_FATAL_FAILURE(
+      ExecuteNextTool(ToolExecutionResult(mojom::ActionResultCode::kOk,
+                                          /*requires_page_stabilization=*/true,
+                                          "parent message"),
+                      base::BindLambdaForTesting([&]() {
+                        hooks_.tool_delegate->EnqueueFollowupAction(
+                            MakeSuccessfulActorToolRequest(followup_1));
+                      })));
+  ASSERT_NO_FATAL_FAILURE(ExecuteNextTool(ToolExecutionResult::Takeover(
+      mojom::ActionResultCode::kArgumentsInvalid)));
+
+  std::vector<ActionResult> results = future.Take();
+
+  EXPECT_EQ(hooks_.executed_action_ids,
+            (std::vector<web::WebStateID>{action_0, followup_1}));
+  ASSERT_EQ(results.size(), 1U);
+  EXPECT_EQ(results[0].tool_result.code(),
+            mojom::ActionResultCode::kTaskPaused);
+  EXPECT_EQ(results[0].tool_result.message(), std::nullopt);
+  EXPECT_FALSE(results[0].tool_result.requires_page_stabilization());
+  ASSERT_TRUE(results[0].tool_result.requests_takeover());
+  ToolExecutionResult fallback =
+      results[0].tool_result.TakeoverFallbackResult();
+  EXPECT_EQ(fallback.code(), mojom::ActionResultCode::kArgumentsInvalid);
+  EXPECT_FALSE(fallback.requests_takeover());
+  EXPECT_EQ(GetState(), ActorEngine::State::kFailed);
+}
 }  // namespace actor

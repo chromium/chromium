@@ -166,12 +166,22 @@ struct ToolExecutionResult {
   static ToolExecutionResult Ok() {
     return ToolExecutionResult(mojom::ActionResultCode::kOk);
   }
+  // Constructs a result requesting direct user takeover instead of continuing
+  // the action batch. `fallback_code` is reported if takeover cannot be started
+  // (e.g., no intervention delegate or delegate returns `kUnsupported`) and
+  // must be neither `kOk` nor `kTaskPaused`.
+  static ToolExecutionResult Takeover(mojom::ActionResultCode fallback_code);
   bool requires_page_stabilization() const {
     return requires_page_stabilization_;
   }
   std::optional<InternalToolErrorCode> internal_code() const {
     return internal_code_;
   }
+  // Returns whether this result requests direct user takeover.
+  bool requests_takeover() const { return takeover_fallback_code_.has_value(); }
+  // Returns the fallback error to report if takeover cannot be started. Caller
+  // must ensure `requests_takeover()` is true.
+  ToolExecutionResult TakeoverFallbackResult() const;
 
  private:
   // The `external_code` is what is surfaced to callers and matches the codes
@@ -186,6 +196,9 @@ struct ToolExecutionResult {
   // This is primarily used for kJavascriptFeatureFailedInJavaScriptExecution
   // to provide detailed JS error info.
   std::optional<std::string> message_ = std::nullopt;
+  // Fallback error code reported if takeover cannot be started; present when
+  // the tool requests direct user takeover.
+  std::optional<mojom::ActionResultCode> takeover_fallback_code_;
 };
 
 // The callback passed to a tool execution, used to report the result of the

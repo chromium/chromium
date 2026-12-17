@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/intelligence/actor/model/actor_task.h"
 
+#import <algorithm>
 #import <optional>
 #import <string>
 #import <string_view>
@@ -19,6 +20,7 @@
 #import "base/strings/to_string.h"
 #import "base/task/sequenced_task_runner.h"
 #import "base/test/bind.h"
+#import "base/test/metrics/histogram_tester.h"
 #import "base/test/run_until.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/test_future.h"
@@ -45,6 +47,8 @@
 #import "ios/chrome/browser/intelligence/actor/test/fake_actor_task_intervention_delegate.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_tool_factory.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_tool_request.h"
+#import "ios/chrome/browser/intelligence/actor/tools/public/actor_tool_types.h"
+#import "ios/chrome/browser/intelligence/actor/tools/public/metrics.h"
 #import "ios/chrome/browser/intelligence/actor/tools/utils/profile_context_resolver.h"
 #import "ios/chrome/browser/intelligence/actor/util/actor_test_utils.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
@@ -5132,6 +5136,260 @@ TEST_F(ActorTaskTest, StopClearsObservedPageContentForTtcTask) {
   ttc_task.Stop(ActorTaskStoppedReason::kTaskComplete);
 
   EXPECT_EQ(nullptr, tab_helper->GetLastObservedPageContent());
+}
+
+// Test fixture for tool-initiated takeover, using hand-driven tools via
+// `ControllableActorToolFactory`.
+class ActorTaskToolTakeoverTest : public ActorTaskToolInterruptTest {
+ protected:
+  // Drives the next tool in an active batch through validation and execution,
+  // returning `result` from `Execute()`.
+  void CompleteNextTool(ToolExecutionResult result) {
+    ASSERT_TRUE(base::test::RunUntil(
+        [this]() { return !hooks_.validate_callback.is_null(); }));
+    std::move(hooks_.validate_callback).Run(ToolExecutionResult::Ok());
+    ASSERT_TRUE(base::test::RunUntil(
+        [this]() { return !hooks_.execute_callback.is_null(); }));
+    std::move(hooks_.execute_callback).Run(std::move(result));
+  }
+
+  // Starts a single-action batch whose tool returns `Takeover(fallback_code)`
+  // and waits until the task enters `kPausedByActor` via `delegate`.
+  void StartToolTakeoverAndWaitForPaused(
+      FakeActorTaskInterventionDelegate* delegate,
+      PerformActionsCallback callback,
+      mojom::ActionResultCode fallback_code =
+          mojom::ActionResultCode::kLoginNoCredentialsAvailable) {
+    ASSERT_NO_FATAL_FAILURE(
+        StartActionAndWaitForExecuting(std::move(callback)));
+    std::move(hooks_.execute_callback)
+        .Run(ToolExecutionResult::Takeover(fallback_code));
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return delegate.requestUserTakeoverCalled; }));
+    ASSERT_EQ(delegate.userTakeoverMessage, nil);
+    ASSERT_FALSE(delegate.hasPendingUserTakeoverStart);
+    ASSERT_EQ(task_->GetState(), ActorTaskState::kPausedByActor);
+  }
+};
+
+// Tests that a tool returning `ToolExecutionResult::Takeover` cancels remaining
+// batch actions, enters `kPausedByActor` directly, unlocks controlled tabs,
+// clears cached `AnnotatedPageContent`, logs to journal/UMA, replies
+// `kTaskPaused` with a fresh observation on give-back, and allows subsequent
+// actions to run normally.
+TEST_F(ActorTaskToolTakeoverTest,
+       ToolTakeoverCancelsBatchPausesForUserAndRepliesTaskPaused) {
+  base::HistogramTester histogram_tester;
+  web::FakeWebState web_state;
+  ActorTabHelper* helper = AttachControlledWebStateWithHelper(web_state);
+  helper->DidObserveContent(BuildAnnotatedPageContent(
+      "doc-1", optimization_guide::proto::
+                   ANNOTATED_PAGE_CONTENT_MODE_ACTIONABLE_ELEMENTS));
+  FakeActorTaskInterventionDelegate* delegate = SetFakeInterventionDelegate();
+
+  const web::WebStateID action_0 = web::WebStateID::NewUnique();
+  const web::WebStateID action_1 = web::WebStateID::NewUnique();
+  const web::WebStateID action_2 = web::WebStateID::NewUnique();
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(MakeSuccessfulActorToolRequest(action_0));
+  actions.push_back(MakeSuccessfulActorToolRequest(action_1));
+  actions.push_back(MakeSuccessfulActorToolRequest(action_2));
+
+  base::test::TestFuture<PerformActionsResult> act_future;
+  task_->Act(std::move(actions), "Signing in", act_future.GetCallback());
+
+  ASSERT_NO_FATAL_FAILURE(CompleteNextTool(ToolExecutionResult::Ok()));
+  ASSERT_NO_FATAL_FAILURE(CompleteNextTool(ToolExecutionResult::Takeover(
+      mojom::ActionResultCode::kLoginNoCredentialsAvailable)));
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return delegate.requestUserTakeoverCalled; }));
+  EXPECT_EQ(hooks_.executed_action_ids,
+            (std::vector<web::WebStateID>{action_0, action_1}));
+  EXPECT_EQ(delegate.userTakeoverMessage, nil);
+  EXPECT_FALSE(delegate.hasPendingUserTakeoverStart);
+  EXPECT_EQ(task_->GetState(), ActorTaskState::kPausedByActor);
+  EXPECT_EQ(helper->GetControlState(), ActorControlState::kUserControlled);
+  EXPECT_EQ(nullptr, helper->GetLastObservedPageContent());
+  EXPECT_FALSE(act_future.IsReady());
+  histogram_tester.ExpectBucketCount(
+      kIOSActorExecutionEngineActionResultCodeMetricName,
+      mojom::ActionResultCode::kTaskPaused, 1);
+
+  std::vector<mojom::JournalEntryPtr> logs = GetLogsForTesting(journal_.get());
+  EXPECT_TRUE(std::ranges::any_of(logs, [](const auto& entry) {
+    return entry->event == "ActorTask::ToolTakeover";
+  }));
+
+  [delegate runUserTakeoverCompletion];
+  PerformActionsResult result = act_future.Take();
+  EXPECT_EQ(task_->GetState(), ActorTaskState::kReflecting);
+  EXPECT_EQ(helper->GetControlState(), ActorControlState::kActorControlled);
+  ASSERT_EQ(result.action_results.size(), 1u);
+  EXPECT_EQ(result.action_results[0].tool_result.code(),
+            mojom::ActionResultCode::kTaskPaused);
+  EXPECT_FALSE(result.action_results[0].tool_result.requests_takeover());
+  ASSERT_EQ(result.page_contexts.size(), 1u);
+  ASSERT_NE(result.page_contexts[0], nullptr);
+  EXPECT_EQ(result.page_contexts[0]->tab_id, web_state.GetUniqueIdentifier());
+
+  // Follow-up actions run normally after tool takeover completes.
+  std::vector<std::unique_ptr<ActorToolRequest>> next_actions;
+  next_actions.push_back(MakeSuccessfulActorToolRequest());
+  base::test::TestFuture<PerformActionsResult> next_future;
+  task_->Act(std::move(next_actions), "Continue", next_future.GetCallback());
+  ASSERT_NO_FATAL_FAILURE(CompleteNextTool(ToolExecutionResult::Ok()));
+  PerformActionsResult next_result = next_future.Take();
+  ASSERT_EQ(next_result.action_results.size(), 1u);
+  EXPECT_TRUE(next_result.action_results[0].tool_result.IsOk());
+}
+
+// Tests that tool takeover reports the tool's fallback error and preserves
+// prior `kOk` actions when no intervention delegate is registered.
+TEST_F(ActorTaskToolTakeoverTest,
+       ToolTakeoverWithoutDelegateRepliesWithFallbackResults) {
+  web::FakeWebState web_state;
+  ActorTabHelper* helper = AttachControlledWebStateWithHelper(web_state);
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(MakeSuccessfulActorToolRequest());
+  actions.push_back(MakeSuccessfulActorToolRequest());
+
+  base::test::TestFuture<PerformActionsResult> act_future;
+  task_->Act(std::move(actions), "Signing in", act_future.GetCallback());
+
+  ASSERT_NO_FATAL_FAILURE(CompleteNextTool(ToolExecutionResult::Ok()));
+  ASSERT_NO_FATAL_FAILURE(CompleteNextTool(ToolExecutionResult::Takeover(
+      mojom::ActionResultCode::kLoginNoCredentialsAvailable)));
+
+  PerformActionsResult result = act_future.Take();
+  EXPECT_EQ(task_->GetState(), ActorTaskState::kReflecting);
+  EXPECT_EQ(helper->GetControlState(), ActorControlState::kActorControlled);
+  ASSERT_EQ(result.action_results.size(), 2u);
+  EXPECT_TRUE(result.action_results[0].tool_result.IsOk());
+  EXPECT_EQ(result.action_results[1].tool_result.code(),
+            mojom::ActionResultCode::kLoginNoCredentialsAvailable);
+  EXPECT_FALSE(result.action_results[1].tool_result.requests_takeover());
+}
+
+// Tests that when the delegate fails with `kUnsupported`, the task restores
+// actor control and reports fallback results while preserving prior `kOk`
+// actions.
+TEST_F(ActorTaskToolTakeoverTest,
+       ToolTakeoverDelegateUnsupportedRepliesWithFallbackAndRestoresControl) {
+  web::FakeWebState web_state;
+  ActorTabHelper* helper = AttachControlledWebStateWithHelper(web_state);
+  FakeActorTaskInterventionDelegate* delegate = SetFakeInterventionDelegate();
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(MakeSuccessfulActorToolRequest());
+  actions.push_back(MakeSuccessfulActorToolRequest());
+
+  base::test::TestFuture<PerformActionsResult> act_future;
+  task_->Act(std::move(actions), "Form fill", act_future.GetCallback());
+
+  ASSERT_NO_FATAL_FAILURE(CompleteNextTool(ToolExecutionResult::Ok()));
+  ASSERT_NO_FATAL_FAILURE(CompleteNextTool(ToolExecutionResult::Takeover(
+      mojom::ActionResultCode::kFormFillingDialogError)));
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return delegate.requestUserTakeoverCalled; }));
+  EXPECT_EQ(delegate.userTakeoverMessage, nil);
+  EXPECT_FALSE(delegate.hasPendingUserTakeoverStart);
+  EXPECT_EQ(task_->GetState(), ActorTaskState::kPausedByActor);
+
+  [delegate failUserTakeoverWithError:InterventionDelegateError::kUnsupported];
+
+  PerformActionsResult result = act_future.Take();
+  EXPECT_EQ(task_->GetState(), ActorTaskState::kReflecting);
+  EXPECT_EQ(helper->GetControlState(), ActorControlState::kActorControlled);
+  ASSERT_EQ(result.action_results.size(), 2u);
+  EXPECT_TRUE(result.action_results[0].tool_result.IsOk());
+  EXPECT_EQ(result.action_results[1].tool_result.code(),
+            mojom::ActionResultCode::kFormFillingDialogError);
+  EXPECT_FALSE(result.action_results[1].tool_result.requests_takeover());
+}
+
+// Tests that while in `kPausedByActor` from a tool takeover, `Pause()` and
+// `Resume()` are no-ops and concurrent `Act()` / `Interrupt()` are rejected.
+TEST_F(
+    ActorTaskToolTakeoverTest,
+    ToolTakeoverIgnoresPauseAndRejectsConcurrentActOrInterruptInPausedByActor) {
+  FakeActorTaskInterventionDelegate* delegate = SetFakeInterventionDelegate();
+  base::test::TestFuture<PerformActionsResult> act_future;
+  ASSERT_NO_FATAL_FAILURE(
+      StartToolTakeoverAndWaitForPaused(delegate, act_future.GetCallback()));
+
+  task_->Pause();
+  task_->Resume();
+  // Drain the sequence to verify ignored Pause/Resume produce no transition.
+  FlushCurrentSequence();
+  EXPECT_EQ(task_->GetState(), ActorTaskState::kPausedByActor);
+  EXPECT_FALSE(act_future.IsReady());
+
+  std::vector<std::unique_ptr<ActorToolRequest>> concurrent_actions;
+  concurrent_actions.push_back(MakeSuccessfulActorToolRequest());
+  base::test::TestFuture<PerformActionsResult> concurrent_act;
+  task_->Act(std::move(concurrent_actions), "Concurrent",
+             concurrent_act.GetCallback());
+  ASSERT_EQ(concurrent_act.Get().action_results.size(), 1u);
+  EXPECT_EQ(concurrent_act.Get().action_results[0].tool_result.code(),
+            mojom::ActionResultCode::kExecutionEngineExistingAction);
+
+  InterruptFuture concurrent_interrupt;
+  task_->Interrupt(MakeConfirmation("Ignored"),
+                   concurrent_interrupt.GetCallback());
+  ASSERT_FALSE(concurrent_interrupt.Get().has_value());
+  EXPECT_EQ(concurrent_interrupt.Get().error(),
+            InterventionError::kTaskRejected);
+
+  [delegate runUserTakeoverCompletion];
+  PerformActionsResult result = act_future.Take();
+  ASSERT_EQ(result.action_results.size(), 1u);
+  EXPECT_EQ(result.action_results[0].tool_result.code(),
+            mojom::ActionResultCode::kTaskPaused);
+}
+
+// Tests that `Stop()` during a tool takeover replies `kTaskWentAway` and drops
+// late callbacks.
+TEST_F(ActorTaskToolTakeoverTest, StopDuringToolTakeoverRepliesTaskWentAway) {
+  FakeActorTaskInterventionDelegate* delegate = SetFakeInterventionDelegate();
+  base::test::TestFuture<PerformActionsResult> act_future;
+  ASSERT_NO_FATAL_FAILURE(
+      StartToolTakeoverAndWaitForPaused(delegate, act_future.GetCallback()));
+
+  task_->Stop(ActorTaskStoppedReason::kStoppedByUser);
+  PerformActionsResult result = act_future.Take();
+  ASSERT_EQ(result.action_results.size(), 1u);
+  EXPECT_EQ(result.action_results[0].tool_result.code(),
+            mojom::ActionResultCode::kTaskWentAway);
+
+  [delegate runUserTakeoverCompletion];
+  // Drain to verify dropped late callback does not crash or change state.
+  FlushCurrentSequence();
+  EXPECT_EQ(task_->GetState(), ActorTaskState::kCancelled);
+}
+
+// Tests that `OnNavigationBlocked` firing while a tool takeover is active in
+// `kPausedByActor` is a safe no-op and does not corrupt the give-back reply.
+TEST_F(ActorTaskToolTakeoverTest,
+       NavigationBlockedDuringToolTakeoverIsSafeNoOp) {
+  FakeActorTaskInterventionDelegate* delegate = SetFakeInterventionDelegate();
+  base::test::TestFuture<PerformActionsResult> act_future;
+  ASSERT_NO_FATAL_FAILURE(
+      StartToolTakeoverAndWaitForPaused(delegate, act_future.GetCallback()));
+
+  BlockNavigation();
+  // Drain to confirm the blocked navigation leaves takeover intact.
+  FlushCurrentSequence();
+  EXPECT_EQ(task_->GetState(), ActorTaskState::kPausedByActor);
+  EXPECT_FALSE(act_future.IsReady());
+
+  [delegate runUserTakeoverCompletion];
+  PerformActionsResult result = act_future.Take();
+  ASSERT_EQ(result.action_results.size(), 1u);
+  EXPECT_EQ(result.action_results[0].tool_result.code(),
+            mojom::ActionResultCode::kTaskPaused);
 }
 
 }  // namespace actor

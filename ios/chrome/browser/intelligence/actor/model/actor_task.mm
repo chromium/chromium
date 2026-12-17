@@ -40,6 +40,7 @@
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_task_form_filling_handler.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_tool_factory.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_tool_request.h"
+#import "ios/chrome/browser/intelligence/actor/tools/public/actor_tool_types.h"
 #import "ios/chrome/browser/intelligence/actor/tools/utils/logging_util.h"
 #import "ios/chrome/browser/intelligence/actor/tools/utils/profile_context_resolver.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
@@ -401,7 +402,6 @@ void ActorTask::Stop(ActorTaskStoppedReason stop_reason) {
   task_lifetime_weak_ptr_factory_.InvalidateWeakPtrs();
   // Replied first so that any reply is posted before the state transition.
   AbortOperationWork();
-  ClearObservedPageContentOnWebStates();
   if (std::unique_ptr<ActorTaskOperation> operation =
           std::move(active_operation_)) {
     operation->ReplyTaskWentAway(task_id_, *journal_);
@@ -409,7 +409,8 @@ void ActorTask::Stop(ActorTaskStoppedReason stop_reason) {
   policy_deciders_.clear();
   SetInterventionDelegate(nil);
   navigation_confirmation_callback_.Reset();
-  // `SetState` also transitions the web states to `kInactive` control state.
+  // `SetState` also clears cached observations and transitions the web states
+  // to `kInactive` control state.
   SetState(TerminalStateForStopReason(stop_reason));
   // Detach controlled tabs on stop; deferred destruction only cleans up tasks
   // torn down without `Stop()`.
@@ -428,7 +429,6 @@ void ActorTask::Pause() {
   }
   owes_pause_notice_ = true;
   AbortOperationWork();
-  ClearObservedPageContentOnWebStates();
   SetState(ActorTaskState::kPausedByUser);
 }
 
@@ -545,7 +545,7 @@ template <typename ResultT>
 base::OnceCallback<void(ResultT)> ActorTask::EnterWaitingOnUserWithCallback(
     ActorTaskState waiting_state,
     ActorTaskState resumed_state,
-    void (ActorTask::*on_resolved)(ResultT),
+    base::OnceCallback<void(ResultT)> on_resolved,
     const base::Location& location) {
   const uint64_t wait_id = EnterWaitingOnUser(waiting_state, resumed_state);
   // Post to avoid re-entering the task; bind to the operation weak factory to
@@ -553,17 +553,18 @@ base::OnceCallback<void(ResultT)> ActorTask::EnterWaitingOnUserWithCallback(
   return base::BindPostTaskToCurrentDefault(
       base::BindOnce(&ActorTask::OnWaitingOnUserResolved<ResultT>,
                      operation_weak_ptr_factory_.GetWeakPtr(), wait_id,
-                     on_resolved),
+                     std::move(on_resolved)),
       location);
 }
 
 template <typename ResultT>
-void ActorTask::OnWaitingOnUserResolved(uint64_t wait_id,
-                                        void (ActorTask::*on_resolved)(ResultT),
-                                        ResultT result) {
+void ActorTask::OnWaitingOnUserResolved(
+    uint64_t wait_id,
+    base::OnceCallback<void(ResultT)> on_resolved,
+    ResultT result) {
   const ActorTaskState resumed_state = ExitWaitingOnUser(wait_id);
   ResumeAfterWaitingOnUser(resumed_state);
-  (this->*on_resolved)(std::move(result));
+  std::move(on_resolved).Run(std::move(result));
 }
 
 uint64_t ActorTask::EnterWaitingOnUser(ActorTaskState waiting_state,
@@ -633,7 +634,8 @@ void ActorTask::ShowInterruptConfirmation(
   ActorConfirmationCallback callback =
       base::CallbackToBlock(EnterWaitingOnUserWithCallback(
           ActorTaskState::kWaitingOnUser, ActorTaskState::kReflecting,
-          &ActorTask::OnInterruptAnswered));
+          base::BindOnce(&ActorTask::OnInterruptAnswered,
+                         operation_weak_ptr_factory_.GetWeakPtr())));
 
   NSString* suggested_response =
       confirmation.suggested_response.empty()
@@ -664,7 +666,8 @@ void ActorTask::ShowInterruptClarification(
   ActorClarificationCallback callback =
       base::CallbackToBlock(EnterWaitingOnUserWithCallback(
           ActorTaskState::kWaitingOnUser, ActorTaskState::kReflecting,
-          &ActorTask::OnInterruptAnswered));
+          base::BindOnce(&ActorTask::OnInterruptAnswered,
+                         operation_weak_ptr_factory_.GetWeakPtr())));
   [intervention_delegate_ actorTask:task_id_
       requestClarificationWithMessage:base::SysUTF8ToNSString(
                                           clarification.message)
@@ -691,36 +694,41 @@ void ActorTask::InterruptFor(
     return;
   }
   active_operation_ = ActorTaskOperation::ForInterrupt(std::move(on_response));
-  ShowInterruptTakeover(takeover);
+  StartUserTakeover(takeover.message,
+                    base::BindOnce(&ActorTask::OnInterruptTakeoverResolved,
+                                   operation_weak_ptr_factory_.GetWeakPtr()));
 }
 
-void ActorTask::ShowInterruptTakeover(const TakeoverInterrupt& takeover) {
-  // Waits in `kWaitingOnUser` until the user accepts takeover, then transitions
-  // to `kPausedByActor` to unlock controlled tabs until control is returned.
+void ActorTask::StartUserTakeover(
+    std::optional<std::string_view> prompt,
+    base::OnceCallback<void(InterventionDelegateResult<void>)> on_resolved) {
+  CHECK(intervention_delegate_);
   ActorTakeoverCallback completion_callback =
       base::CallbackToBlock(EnterWaitingOnUserWithCallback(
-          ActorTaskState::kWaitingOnUser, ActorTaskState::kReflecting,
-          &ActorTask::OnInterruptTakeoverResolved));
-  // Post to avoid re-entering the task; bind to the operation weak factory to
-  // drop late calls after cancel or destruction.
-  ProceduralBlock start_callback =
-      base::CallbackToBlock(base::BindPostTaskToCurrentDefault(base::BindOnce(
-          &ActorTask::OnInterruptTakeoverStarted,
-          operation_weak_ptr_factory_.GetWeakPtr(), waiting_on_user_->id)));
+          prompt ? ActorTaskState::kWaitingOnUser
+                 : ActorTaskState::kPausedByActor,
+          ActorTaskState::kReflecting, std::move(on_resolved)));
+  std::optional<TakeoverPrompt> takeover_prompt;
+  if (prompt) {
+    // Post to avoid re-entering the task; bind to the operation weak factory to
+    // drop late calls after cancel or destruction.
+    ProceduralBlock start_callback =
+        base::CallbackToBlock(base::BindPostTaskToCurrentDefault(base::BindOnce(
+            &ActorTask::OnUserTakeoverStarted,
+            operation_weak_ptr_factory_.GetWeakPtr(), waiting_on_user_->id)));
+    takeover_prompt.emplace(base::SysUTF8ToNSString(*prompt), start_callback);
+  }
   [intervention_delegate_ actorTask:task_id_
-      requestUserTakeoverWithPrompt:TakeoverPrompt(base::SysUTF8ToNSString(
-                                                       takeover.message),
-                                                   start_callback)
+      requestUserTakeoverWithPrompt:std::move(takeover_prompt)
                  completionCallback:completion_callback];
 }
 
-void ActorTask::OnInterruptTakeoverStarted(uint64_t wait_id) {
+void ActorTask::OnUserTakeoverStarted(uint64_t wait_id) {
   if (!waiting_on_user_ || waiting_on_user_->id != wait_id) {
     return;
   }
   CHECK_EQ(state_, ActorTaskState::kWaitingOnUser);
   CHECK_EQ(waiting_on_user_->waiting_state, ActorTaskState::kWaitingOnUser);
-  ClearObservedPageContentOnWebStates();
   waiting_on_user_->waiting_state = ActorTaskState::kPausedByActor;
   SetState(ActorTaskState::kPausedByActor);
 }
@@ -983,6 +991,9 @@ void ActorTask::SetState(ActorTaskState new_state) {
   ActorControlState old_control_state = ControlStateForTaskState(old_state);
   ActorControlState new_control_state = ControlStateForTaskState(new_state);
   if (old_control_state != new_control_state) {
+    if (new_control_state != ActorControlState::kActorControlled) {
+      ClearObservedPageContentOnWebStates();
+    }
     SetControlStateOnWebStates(new_control_state);
   }
 
@@ -1018,12 +1029,53 @@ void ActorTask::AbortOperationWork() {
 
 void ActorTask::OnActCompleted(std::vector<ActionResult> results) {
   CHECK(active_operation_);
+  if (!results.empty() && results.back().tool_result.requests_takeover()) {
+    HandleToolTakeover(std::move(results));
+    return;
+  }
   // TODO(crbug.com/503054406): Check for tool errors.
 
   active_operation_->SetActResults(std::move(results));
   // Defers while `kWaitingOnUser`; `ResumeAfterWaitingOnUser()` re-enters
   // `WaitForLoadsOrObserve()` once the wait ends.
   WaitForLoadsOrObserve();
+}
+
+void ActorTask::HandleToolTakeover(std::vector<ActionResult> results) {
+  CHECK_EQ(state_, ActorTaskState::kActing);
+  CHECK(!waiting_on_user_);
+  // Replace with the fallback error upfront so a raw takeover result never
+  // leaks downstream.
+  results.back().tool_result =
+      results.back().tool_result.TakeoverFallbackResult();
+
+  if (!intervention_delegate_) {
+    LogJournalEvent(*journal_, GURL(), task_id_, "ActorTask::ToolTakeover",
+                    {{"status", "no_delegate"}});
+    active_operation_->SetActResults(std::move(results));
+    WaitForLoadsOrObserve();
+    return;
+  }
+
+  LogJournalEvent(*journal_, GURL(), task_id_, "ActorTask::ToolTakeover",
+                  {{"status", "requested"}});
+  StartUserTakeover(std::nullopt,
+                    base::BindOnce(&ActorTask::OnToolTakeoverResolved,
+                                   operation_weak_ptr_factory_.GetWeakPtr(),
+                                   std::move(results)));
+}
+
+void ActorTask::OnToolTakeoverResolved(
+    std::vector<ActionResult> fallback_results,
+    InterventionDelegateResult<void> result) {
+  CHECK(active_operation_);
+  if (!result.has_value()) {
+    active_operation_->SetActResults(std::move(fallback_results));
+    ObserveForOperation();
+    return;
+  }
+  active_operation_->SetPausedPayload();
+  ObserveForOperation();
 }
 
 void ActorTask::WaitForLoadsOrObserve() {
