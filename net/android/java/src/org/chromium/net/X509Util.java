@@ -567,25 +567,14 @@ public class X509Util {
         /** Trust manager backed up by the read-only system certificate store. */
         private final @Nullable TrustManagerWithExtensions mTrustManager;
 
-        /** Lazily cached result of {@link TrustManagersHelper#isSupportedTrustManager}. */
-        private volatile @Nullable Boolean mSupportsTrustAnchorIds;
-
         public CertificateVerifier(@Nullable KeyStore keyStore)
                 throws KeyStoreException, NoSuchAlgorithmException {
             mTrustManager = X509Util.createTrustManager(keyStore);
         }
 
-        private boolean supportsTrustAnchorIds(@NonNull X509TrustManager trustManager) {
-            Boolean supported = mSupportsTrustAnchorIds;
-            if (supported == null) {
-                supported = TrustManagersHelper.isSupportedTrustManager(trustManager);
-                mSupportsTrustAnchorIds = supported;
-            }
-            return supported;
-        }
-
         public byte @Nullable [] getRequestedTrustAnchorIds(String host) {
-            if (mTrustManager == null || !supportsTrustAnchorIds(mTrustManager.mRaw)) {
+            if (mTrustManager == null
+                    || !TrustManagersHelper.isSupportedTrustManager(mTrustManager.mRaw)) {
                 return null;
             }
             try (TraceEvent ignored =

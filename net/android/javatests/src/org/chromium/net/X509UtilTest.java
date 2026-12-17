@@ -153,8 +153,8 @@ public class X509UtilTest {
     @MediumTest
     @DisabledTest(
             message =
-                    "https://crbug.com/546388945: Enable once android.net.ssl.TrustManagers ships"
-                            + " on test devices.")
+                    "https://crbug.com/546388945: Enable once android.net.ssl.TlsX509TrustManager"
+                            + " ships on test devices.")
     public void testTrustManagersHelper_realPlatformApi() throws GeneralSecurityException {
         Assert.assertTrue(TrustManagersHelper.isAvailable());
 
@@ -178,6 +178,7 @@ public class X509UtilTest {
                     }
                 };
         Assert.assertFalse(TrustManagersHelper.isSupportedTrustManager(customTm));
+        Assert.assertNull(TrustManagersHelper.getRequestedTrustAnchorIds(customTm, "example.com"));
 
         Assert.assertThrows(
                 IllegalArgumentException.class,
@@ -194,8 +195,8 @@ public class X509UtilTest {
     @MediumTest
     @DisabledTest(
             message =
-                    "https://crbug.com/546388945: Enable once android.net.ssl.TrustManagers and"
-                            + " merkle_tree_certificates are enabled on test devices.")
+                    "https://crbug.com/546388945: Enable once android.net.ssl.TlsX509TrustManager"
+                            + " and merkle_tree_certificates are enabled on test devices.")
     public void testTrustManagersHelper_realPlatformApi_explicitMtcKeyStore()
             throws GeneralSecurityException, IOException {
         Assert.assertTrue(TrustManagersHelper.isAvailable());
@@ -212,8 +213,7 @@ public class X509UtilTest {
         keyStore.setCertificateEntry("test-mtc-ca", mtcCa);
 
         TrustManagerFactory tmf =
-                TrustManagerFactory.getInstance(
-                        TrustManagerFactory.getDefaultAlgorithm(), "AndroidOpenSSL");
+                TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
         tmf.init(keyStore);
         X509TrustManager trustManager = findX509TrustManager(tmf);
         Assert.assertTrue(TrustManagersHelper.isSupportedTrustManager(trustManager));
