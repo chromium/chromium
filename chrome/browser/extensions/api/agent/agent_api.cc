@@ -64,10 +64,14 @@
 #include "url/origin.h"
 
 #if !BUILDFLAG(IS_ANDROID)
+#include "base/values.h"
+#include "chrome/browser/agents/agent_pane_manager.h"
 #include "chrome/browser/ui/browser_window/public/browser_collection.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
 #include "chrome/browser/ui/tab_ui_helper.h"
 #include "chrome/browser/ui/views/agents/agent_task_permission_dialog.h"
+#include "chrome/common/extensions/api/tabs.h"
+#include "components/sessions/core/session_id.h"
 #endif
 
 namespace extensions {
@@ -114,6 +118,15 @@ constexpr char kControlCharacterError[] =
     "* must not contain control characters.";
 constexpr char kInvalidLastActivityTimeError[] =
     "lastActivityTime must be between 0 and * milliseconds.";
+#if BUILDFLAG(IS_ANDROID)
+constexpr char kPanesNotSupportedError[] =
+    "Agent panes are not supported on this platform.";
+#else
+constexpr size_t kMaxPaneTargetTabs = 100;
+constexpr char kTooManyPaneTargetTabsError[] =
+    "Too many target tabs: maximum is *.";
+constexpr char kWindowNotFoundError[] = "Window not found: *.";
+#endif  // BUILDFLAG(IS_ANDROID)
 
 // Validates an ID chosen by the agent. IDs are opaque and never rendered, so
 // unlike display text they are not sanitized.
@@ -759,17 +772,160 @@ base::expected<AgentCallContext, std::string> ResolveAllowedPermissionContext(
   return context;
 }
 
+#if !BUILDFLAG(IS_ANDROID)
+api::agent::PaneMode ToApiPaneMode(agents::AgentPaneMode mode) {
+  switch (mode) {
+    case agents::AgentPaneMode::kCobrowse:
+      return api::agent::PaneMode::kCobrowse;
+    case agents::AgentPaneMode::kTab:
+      return api::agent::PaneMode::kTab;
+    case agents::AgentPaneMode::kPip:
+      return api::agent::PaneMode::kPip;
+    case agents::AgentPaneMode::kHidden:
+      return api::agent::PaneMode::kHidden;
+    case agents::AgentPaneMode::kClosed:
+      return api::agent::PaneMode::kClosed;
+  }
+  NOTREACHED();
+}
+
+agents::AgentPaneMode FromApiPaneMode(api::agent::PaneMode mode) {
+  switch (mode) {
+    case api::agent::PaneMode::kCobrowse:
+      return agents::AgentPaneMode::kCobrowse;
+    case api::agent::PaneMode::kTab:
+      return agents::AgentPaneMode::kTab;
+    case api::agent::PaneMode::kPip:
+      return agents::AgentPaneMode::kPip;
+    case api::agent::PaneMode::kHidden:
+      return agents::AgentPaneMode::kHidden;
+    case api::agent::PaneMode::kClosed:
+      return agents::AgentPaneMode::kClosed;
+    case api::agent::PaneMode::kNone:
+      return agents::AgentPaneMode::kCobrowse;
+  }
+  NOTREACHED();
+}
+
+api::agent::PaneChangeReason ToApiPaneChangeReason(
+    agents::AgentPaneChangeReason reason) {
+  switch (reason) {
+    case agents::AgentPaneChangeReason::kApi:
+      return api::agent::PaneChangeReason::kApi;
+    case agents::AgentPaneChangeReason::kUserAction:
+      return api::agent::PaneChangeReason::kUserAction;
+    case agents::AgentPaneChangeReason::kBindingReplaced:
+      return api::agent::PaneChangeReason::kBindingReplaced;
+    case agents::AgentPaneChangeReason::kTabClosed:
+      return api::agent::PaneChangeReason::kTabClosed;
+    case agents::AgentPaneChangeReason::kTabDetachedToOtherWindow:
+      return api::agent::PaneChangeReason::kTabDetachedToOtherWindow;
+    case agents::AgentPaneChangeReason::kNavigatedAway:
+      return api::agent::PaneChangeReason::kNavigatedAway;
+  }
+  NOTREACHED();
+}
+
+std::optional<int> ToExtensionTabId(tabs::TabHandle handle) {
+  tabs::TabInterface* tab = handle.Get();
+  if (!tab || !tab->GetContents()) {
+    return std::nullopt;
+  }
+  const int tab_id = ExtensionTabUtil::GetTabId(tab->GetContents());
+  if (tab_id == api::tabs::TAB_ID_NONE) {
+    return std::nullopt;
+  }
+  return tab_id;
+}
+
+api::agent::PaneInfo ToApiPaneInfo(const agents::AgentPaneInfo& info) {
+  api::agent::PaneInfo api_info;
+  api_info.pane_id = info.pane_id;
+  api_info.url = info.url.spec();
+  api_info.mode = ToApiPaneMode(info.mode);
+  if (info.window_id && info.window_id->is_valid()) {
+    api_info.window_id = info.window_id->id();
+  }
+  if (info.tab != tabs::TabHandle::Null()) {
+    api_info.tab_id = ToExtensionTabId(info.tab);
+  }
+  api_info.target_tabs.reserve(info.target_tabs.size());
+  for (tabs::TabHandle handle : info.target_tabs) {
+    if (std::optional<int> tab_id = ToExtensionTabId(handle)) {
+      api_info.target_tabs.push_back(*tab_id);
+    }
+  }
+  api_info.conversation_id = info.conversation_id;
+  return api_info;
+}
+
+base::expected<agents::AgentPaneManager*, std::string> ResolvePaneManager(
+    content::BrowserContext* browser_context,
+    const ExtensionId& extension_id) {
+  agents::AgentService* service = agents::AgentServiceFactory::GetForProfile(
+      Profile::FromBrowserContext(browser_context));
+  if (!service || !service->GetAgent(extension_id)) {
+    return base::unexpected(kAgentsNotAvailableError);
+  }
+  agents::AgentPaneManager* pane_manager = service->GetPaneManager();
+  if (!pane_manager) {
+    return base::unexpected(kAgentsNotAvailableError);
+  }
+  return pane_manager;
+}
+
+base::expected<std::vector<tabs::TabHandle>, std::string>
+ParseOrderedTabHandles(const std::vector<int>& tab_ids,
+                       content::BrowserContext* browser_context,
+                       const Extension* extension) {
+  if (tab_ids.size() > kMaxPaneTargetTabs) {
+    return base::unexpected(ErrorUtils::FormatErrorMessage(
+        kTooManyPaneTargetTabsError, base::NumberToString(kMaxPaneTargetTabs)));
+  }
+  std::vector<tabs::TabHandle> handles;
+  handles.reserve(tab_ids.size());
+  for (int tab_id : tab_ids) {
+    ASSIGN_OR_RETURN(tabs::TabHandle handle,
+                     ResolveTabHandle(tab_id, browser_context, extension));
+    handles.push_back(handle);
+  }
+  return handles;
+}
+
+base::expected<BrowserWindowInterface*, std::string> ResolveNormalWindow(
+    int window_id,
+    Profile* profile) {
+  BrowserWindowInterface* window = BrowserWindowInterface::FromSessionID(
+      SessionID::FromSerializedValue(window_id));
+  if (!window || window->GetProfile() != profile ||
+      window->GetType() != BrowserWindowInterface::TYPE_NORMAL ||
+      window->IsDeleteScheduled()) {
+    return base::unexpected(ErrorUtils::FormatErrorMessage(
+        kWindowNotFoundError, base::NumberToString(window_id)));
+  }
+  return window;
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
+
 }  // namespace
 
 AgentAPI::AgentAPI(content::BrowserContext* context,
                    agents::AgentService& agent_service)
     : browser_context_(context) {
   agent_service_observation_.Observe(&agent_service);
+#if !BUILDFLAG(IS_ANDROID)
+  if (agents::AgentPaneManager* pane_manager = agent_service.GetPaneManager()) {
+    pane_manager_observation_.Observe(pane_manager);
+  }
+#endif  // !BUILDFLAG(IS_ANDROID)
 }
 
 AgentAPI::~AgentAPI() = default;
 
 void AgentAPI::Shutdown() {
+#if !BUILDFLAG(IS_ANDROID)
+  pane_manager_observation_.Reset();
+#endif  // !BUILDFLAG(IS_ANDROID)
   agent_service_observation_.Reset();
 }
 
@@ -798,6 +954,30 @@ void AgentAPI::OnFlyoutAction(
   EventRouter::Get(browser_context_)
       ->DispatchEventToExtension(extension_id, std::move(event));
 }
+
+#if !BUILDFLAG(IS_ANDROID)
+void AgentAPI::OnPanePresentationChanged(
+    const agents::AgentPanePresentationChange& change) {
+  api::agent::PanePresentationChange api_change;
+  api_change.pane_id = change.pane_id;
+  api_change.previous_mode = ToApiPaneMode(change.previous_mode);
+  api_change.new_mode = ToApiPaneMode(change.new_mode);
+  api_change.reason = ToApiPaneChangeReason(change.reason);
+  api_change.pane = ToApiPaneInfo(change.pane);
+  if (change.detached_tab != tabs::TabHandle::Null()) {
+    api_change.detached_tab_id = ToExtensionTabId(change.detached_tab);
+  }
+
+  auto event = std::make_unique<Event>(
+      events::AGENT_ON_PANE_PRESENTATION_CHANGED,
+      api::agent::OnPanePresentationChanged::kEventName,
+      base::MakeRefCounted<EventArgs>(
+          api::agent::OnPanePresentationChanged::Create(api_change)),
+      browser_context_);
+  EventRouter::Get(browser_context_)
+      ->DispatchEventToExtension(change.agent_id, std::move(event));
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 // static
 AgentAPIFactory* AgentAPIFactory::GetInstance() {
@@ -1308,6 +1488,335 @@ ExtensionFunction::ResponseAction AgentAttachSessionFunction::Run() {
     return RespondNow(Error(kSessionAttachFailedError, *session_id));
   }
   return RespondNow(NoArguments());
+}
+
+AgentCreatePaneFunction::AgentCreatePaneFunction() = default;
+AgentCreatePaneFunction::~AgentCreatePaneFunction() = default;
+
+ExtensionFunction::ResponseAction AgentCreatePaneFunction::Run() {
+  EXTENSION_FUNCTION_VALIDATE(extension());
+  std::optional<api::agent::CreatePane::Params> params =
+      api::agent::CreatePane::Params::Create(args());
+  EXTENSION_FUNCTION_VALIDATE(params);
+#if BUILDFLAG(IS_ANDROID)
+  return RespondNow(Error(kPanesNotSupportedError));
+#else
+  ASSIGN_OR_RETURN(
+      agents::AgentPaneManager * pane_manager,
+      ResolvePaneManager(browser_context(), extension_id()),
+      [&](std::string error) { return RespondNow(Error(std::move(error))); });
+
+  agents::CreatePaneOptions options;
+  options.url = ExtensionTabUtil::ResolvePossiblyRelativeURL(
+      params->options.url, extension());
+  options.mode = FromApiPaneMode(params->options.mode);
+  options.active = params->options.active.value_or(true);
+
+  if (params->options.conversation_id) {
+    ASSIGN_OR_RETURN(
+        std::string conversation_id, ParseId(*params->options.conversation_id),
+        [&](std::string error) { return RespondNow(Error(std::move(error))); });
+    options.conversation_id = std::move(conversation_id);
+  }
+
+  if (params->options.target_tabs) {
+    ASSIGN_OR_RETURN(
+        options.target_tabs,
+        ParseOrderedTabHandles(*params->options.target_tabs, browser_context(),
+                               extension()),
+        [&](std::string error) { return RespondNow(Error(std::move(error))); });
+  }
+
+  if (options.mode == agents::AgentPaneMode::kTab) {
+    Profile* profile = Profile::FromBrowserContext(browser_context());
+    if (params->options.window_id) {
+      ASSIGN_OR_RETURN(options.window,
+                       ResolveNormalWindow(*params->options.window_id, profile),
+                       [&](std::string error) {
+                         return RespondNow(Error(std::move(error)));
+                       });
+    } else {
+      options.window = GetActiveBrowserForProfile(profile);
+    }
+  }
+
+  ASSIGN_OR_RETURN(
+      agents::AgentPaneInfo created,
+      pane_manager->CreatePane(extension_id(), std::move(options)),
+      [&](std::string error) { return RespondNow(Error(std::move(error))); });
+
+  return RespondNow(ArgumentList(
+      api::agent::CreatePane::Results::Create(ToApiPaneInfo(created))));
+#endif  // BUILDFLAG(IS_ANDROID)
+}
+
+AgentCreatePaneFromTabFunction::AgentCreatePaneFromTabFunction() = default;
+AgentCreatePaneFromTabFunction::~AgentCreatePaneFromTabFunction() = default;
+
+ExtensionFunction::ResponseAction AgentCreatePaneFromTabFunction::Run() {
+  EXTENSION_FUNCTION_VALIDATE(extension());
+  std::optional<api::agent::CreatePaneFromTab::Params> params =
+      api::agent::CreatePaneFromTab::Params::Create(args());
+  EXTENSION_FUNCTION_VALIDATE(params);
+#if BUILDFLAG(IS_ANDROID)
+  return RespondNow(Error(kPanesNotSupportedError));
+#else
+  ASSIGN_OR_RETURN(
+      agents::AgentPaneManager * pane_manager,
+      ResolvePaneManager(browser_context(), extension_id()),
+      [&](std::string error) { return RespondNow(Error(std::move(error))); });
+
+  ASSIGN_OR_RETURN(
+      tabs::TabHandle tab_handle,
+      ResolveTabHandle(params->tab_id, browser_context(), extension()),
+      [&](std::string error) { return RespondNow(Error(std::move(error))); });
+
+  agents::CreatePaneFromTabOptions options;
+  ASSIGN_OR_RETURN(
+      options.target_tabs,
+      ParseOrderedTabHandles(params->options.target_tabs, browser_context(),
+                             extension()),
+      [&](std::string error) { return RespondNow(Error(std::move(error))); });
+
+  if (params->options.conversation_id) {
+    ASSIGN_OR_RETURN(
+        std::string conversation_id, ParseId(*params->options.conversation_id),
+        [&](std::string error) { return RespondNow(Error(std::move(error))); });
+    options.conversation_id = std::move(conversation_id);
+  }
+
+  ASSIGN_OR_RETURN(
+      agents::AgentPaneInfo claimed,
+      pane_manager->CreatePaneFromTab(extension_id(), tab_handle,
+                                      std::move(options)),
+      [&](std::string error) { return RespondNow(Error(std::move(error))); });
+
+  return RespondNow(ArgumentList(
+      api::agent::CreatePaneFromTab::Results::Create(ToApiPaneInfo(claimed))));
+#endif  // BUILDFLAG(IS_ANDROID)
+}
+
+AgentBindToTabsFunction::AgentBindToTabsFunction() = default;
+AgentBindToTabsFunction::~AgentBindToTabsFunction() = default;
+
+ExtensionFunction::ResponseAction AgentBindToTabsFunction::Run() {
+  EXTENSION_FUNCTION_VALIDATE(extension());
+  std::optional<api::agent::BindToTabs::Params> params =
+      api::agent::BindToTabs::Params::Create(args());
+  EXTENSION_FUNCTION_VALIDATE(params);
+#if BUILDFLAG(IS_ANDROID)
+  return RespondNow(Error(kPanesNotSupportedError));
+#else
+  ASSIGN_OR_RETURN(
+      agents::AgentPaneManager * pane_manager,
+      ResolvePaneManager(browser_context(), extension_id()),
+      [&](std::string error) { return RespondNow(Error(std::move(error))); });
+
+  ASSIGN_OR_RETURN(
+      std::vector<tabs::TabHandle> target_tabs,
+      ParseOrderedTabHandles(params->target_tabs, browser_context(),
+                             extension()),
+      [&](std::string error) { return RespondNow(Error(std::move(error))); });
+
+  ASSIGN_OR_RETURN(
+      agents::AgentPaneInfo updated,
+      pane_manager->BindToTabs(extension_id(), params->pane_id,
+                               std::move(target_tabs)),
+      [&](std::string error) { return RespondNow(Error(std::move(error))); });
+
+  return RespondNow(ArgumentList(
+      api::agent::BindToTabs::Results::Create(ToApiPaneInfo(updated))));
+#endif  // BUILDFLAG(IS_ANDROID)
+}
+
+AgentShowAsTabFunction::AgentShowAsTabFunction() = default;
+AgentShowAsTabFunction::~AgentShowAsTabFunction() = default;
+
+ExtensionFunction::ResponseAction AgentShowAsTabFunction::Run() {
+  EXTENSION_FUNCTION_VALIDATE(extension());
+  std::optional<api::agent::ShowAsTab::Params> params =
+      api::agent::ShowAsTab::Params::Create(args());
+  EXTENSION_FUNCTION_VALIDATE(params);
+#if BUILDFLAG(IS_ANDROID)
+  return RespondNow(Error(kPanesNotSupportedError));
+#else
+  ASSIGN_OR_RETURN(
+      agents::AgentPaneManager * pane_manager,
+      ResolvePaneManager(browser_context(), extension_id()),
+      [&](std::string error) { return RespondNow(Error(std::move(error))); });
+
+  Profile* profile = Profile::FromBrowserContext(browser_context());
+  agents::ShowAsTabOptions options;
+  if (params->options) {
+    options.active = params->options->active.value_or(true);
+    options.index = params->options->index;
+    if (params->options->window_id) {
+      ASSIGN_OR_RETURN(
+          options.window,
+          ResolveNormalWindow(*params->options->window_id, profile),
+          [&](std::string error) {
+            return RespondNow(Error(std::move(error)));
+          });
+    }
+  }
+  if (!options.window) {
+    std::optional<agents::AgentPaneInfo> existing =
+        pane_manager->GetPane(params->pane_id);
+    if (existing && existing->agent_id == extension_id() &&
+        (existing->mode == agents::AgentPaneMode::kHidden ||
+         existing->mode == agents::AgentPaneMode::kPip)) {
+      options.window = GetActiveBrowserForProfile(profile);
+    }
+  }
+
+  ASSIGN_OR_RETURN(
+      agents::AgentPaneInfo updated,
+      pane_manager->ShowAsTab(extension_id(), params->pane_id, options),
+      [&](std::string error) { return RespondNow(Error(std::move(error))); });
+
+  return RespondNow(ArgumentList(
+      api::agent::ShowAsTab::Results::Create(ToApiPaneInfo(updated))));
+#endif  // BUILDFLAG(IS_ANDROID)
+}
+
+AgentSetPaneConversationFunction::AgentSetPaneConversationFunction() = default;
+AgentSetPaneConversationFunction::~AgentSetPaneConversationFunction() = default;
+
+ExtensionFunction::ResponseAction AgentSetPaneConversationFunction::Run() {
+  EXTENSION_FUNCTION_VALIDATE(extension());
+  std::optional<api::agent::SetPaneConversation::Params> params =
+      api::agent::SetPaneConversation::Params::Create(args());
+  EXTENSION_FUNCTION_VALIDATE(params);
+#if BUILDFLAG(IS_ANDROID)
+  return RespondNow(Error(kPanesNotSupportedError));
+#else
+  ASSIGN_OR_RETURN(
+      agents::AgentPaneManager * pane_manager,
+      ResolvePaneManager(browser_context(), extension_id()),
+      [&](std::string error) { return RespondNow(Error(std::move(error))); });
+
+  std::optional<std::string> conversation_id;
+  if (params->conversation_id) {
+    ASSIGN_OR_RETURN(
+        std::string parsed_id, ParseId(*params->conversation_id),
+        [&](std::string error) { return RespondNow(Error(std::move(error))); });
+    conversation_id = std::move(parsed_id);
+  }
+
+  ASSIGN_OR_RETURN(
+      agents::AgentPaneInfo updated,
+      pane_manager->SetPaneConversation(extension_id(), params->pane_id,
+                                        std::move(conversation_id)),
+      [&](std::string error) { return RespondNow(Error(std::move(error))); });
+
+  return RespondNow(
+      ArgumentList(api::agent::SetPaneConversation::Results::Create(
+          ToApiPaneInfo(updated))));
+#endif  // BUILDFLAG(IS_ANDROID)
+}
+
+AgentGetPanesFunction::AgentGetPanesFunction() = default;
+AgentGetPanesFunction::~AgentGetPanesFunction() = default;
+
+ExtensionFunction::ResponseAction AgentGetPanesFunction::Run() {
+  EXTENSION_FUNCTION_VALIDATE(extension());
+  std::optional<api::agent::GetPanes::Params> params =
+      api::agent::GetPanes::Params::Create(args());
+  EXTENSION_FUNCTION_VALIDATE(params);
+#if BUILDFLAG(IS_ANDROID)
+  return RespondNow(Error(kPanesNotSupportedError));
+#else
+  ASSIGN_OR_RETURN(
+      agents::AgentPaneManager * pane_manager,
+      ResolvePaneManager(browser_context(), extension_id()),
+      [&](std::string error) { return RespondNow(Error(std::move(error))); });
+
+  agents::PaneFilter filter;
+  filter.agent_id = extension_id();
+  if (params->filter) {
+    if (params->filter->mode != api::agent::PaneMode::kNone) {
+      filter.mode = FromApiPaneMode(params->filter->mode);
+    }
+    if (params->filter->conversation_id) {
+      filter.conversation_id = *params->filter->conversation_id;
+    }
+    if (params->filter->window_id) {
+      filter.window_id =
+          SessionID::FromSerializedValue(*params->filter->window_id);
+    }
+    if (params->filter->target_tab) {
+      base::expected<tabs::TabHandle, std::string> handle = ResolveTabHandle(
+          *params->filter->target_tab, browser_context(), extension());
+      if (!handle.has_value()) {
+        std::vector<api::agent::PaneInfo> empty;
+        return RespondNow(
+            ArgumentList(api::agent::GetPanes::Results::Create(empty)));
+      }
+      filter.target_tab = *handle;
+    }
+  }
+
+  std::vector<agents::AgentPaneInfo> panes = pane_manager->GetPanes(filter);
+  std::vector<api::agent::PaneInfo> result;
+  result.reserve(panes.size());
+  for (const agents::AgentPaneInfo& pane : panes) {
+    result.push_back(ToApiPaneInfo(pane));
+  }
+  return RespondNow(
+      ArgumentList(api::agent::GetPanes::Results::Create(result)));
+#endif  // BUILDFLAG(IS_ANDROID)
+}
+
+AgentGetCurrentPaneFunction::AgentGetCurrentPaneFunction() = default;
+AgentGetCurrentPaneFunction::~AgentGetCurrentPaneFunction() = default;
+
+ExtensionFunction::ResponseAction AgentGetCurrentPaneFunction::Run() {
+  EXTENSION_FUNCTION_VALIDATE(extension());
+#if BUILDFLAG(IS_ANDROID)
+  return RespondNow(Error(kPanesNotSupportedError));
+#else
+  ASSIGN_OR_RETURN(
+      agents::AgentPaneManager * pane_manager,
+      ResolvePaneManager(browser_context(), extension_id()),
+      [&](std::string error) { return RespondNow(Error(std::move(error))); });
+
+  content::WebContents* sender_wc = GetSenderWebContents();
+  if (!sender_wc) {
+    return RespondNow(WithArguments(base::Value()));
+  }
+  std::optional<agents::AgentPaneInfo> pane =
+      pane_manager->GetPaneForWebContents(sender_wc);
+  if (!pane || pane->agent_id != extension_id()) {
+    return RespondNow(WithArguments(base::Value()));
+  }
+  return RespondNow(ArgumentList(
+      api::agent::GetCurrentPane::Results::Create(ToApiPaneInfo(*pane))));
+#endif  // BUILDFLAG(IS_ANDROID)
+}
+
+AgentClosePaneFunction::AgentClosePaneFunction() = default;
+AgentClosePaneFunction::~AgentClosePaneFunction() = default;
+
+ExtensionFunction::ResponseAction AgentClosePaneFunction::Run() {
+  EXTENSION_FUNCTION_VALIDATE(extension());
+  std::optional<api::agent::ClosePane::Params> params =
+      api::agent::ClosePane::Params::Create(args());
+  EXTENSION_FUNCTION_VALIDATE(params);
+#if BUILDFLAG(IS_ANDROID)
+  return RespondNow(Error(kPanesNotSupportedError));
+#else
+  ASSIGN_OR_RETURN(
+      agents::AgentPaneManager * pane_manager,
+      ResolvePaneManager(browser_context(), extension_id()),
+      [&](std::string error) { return RespondNow(Error(std::move(error))); });
+
+  base::expected<void, std::string> result =
+      pane_manager->ClosePane(extension_id(), params->pane_id);
+  if (!result.has_value()) {
+    return RespondNow(Error(std::move(result.error())));
+  }
+  return RespondNow(NoArguments());
+#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 }  // namespace extensions

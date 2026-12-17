@@ -11,6 +11,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/no_destructor.h"
 #include "base/scoped_observation.h"
+#include "build/build_config.h"
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_task_permission_request.h"
@@ -20,6 +21,10 @@
 #include "extensions/browser/extension_function_histogram_value.h"
 #include "extensions/common/extension_id.h"
 
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/agents/agent_pane_manager.h"
+#endif  // !BUILDFLAG(IS_ANDROID)
+
 namespace content {
 class BrowserContext;
 }  // namespace content
@@ -27,7 +32,13 @@ class BrowserContext;
 namespace extensions {
 
 // Dispatches `chrome.agent` events for the agents in `agent_service`.
-class AgentAPI : public KeyedService, public agents::AgentService::Observer {
+class AgentAPI : public KeyedService,
+                 public agents::AgentService::Observer
+#if !BUILDFLAG(IS_ANDROID)
+    ,
+                 public agents::AgentPaneManager::Observer
+#endif  // !BUILDFLAG(IS_ANDROID)
+{
  public:
   AgentAPI(content::BrowserContext* context,
            agents::AgentService& agent_service);
@@ -44,10 +55,21 @@ class AgentAPI : public KeyedService, public agents::AgentService::Observer {
       const ExtensionId& extension_id,
       const agents::AgentService::FlyoutAction& action) override;
 
+#if !BUILDFLAG(IS_ANDROID)
+  // agents::AgentPaneManager::Observer:
+  void OnPanePresentationChanged(
+      const agents::AgentPanePresentationChange& change) override;
+#endif  // !BUILDFLAG(IS_ANDROID)
+
  private:
   const raw_ptr<content::BrowserContext> browser_context_;
   base::ScopedObservation<agents::AgentService, agents::AgentService::Observer>
       agent_service_observation_{this};
+#if !BUILDFLAG(IS_ANDROID)
+  base::ScopedObservation<agents::AgentPaneManager,
+                          agents::AgentPaneManager::Observer>
+      pane_manager_observation_{this};
+#endif  // !BUILDFLAG(IS_ANDROID)
 };
 
 // Creates an AgentAPI with each profile that has an agents::AgentService, so
@@ -195,6 +217,116 @@ class AgentAttachSessionFunction : public ExtensionFunction {
 
  private:
   ~AgentAttachSessionFunction() override;
+  ResponseAction Run() override;
+};
+
+// Implements `chrome.agent.createPane()`.
+class AgentCreatePaneFunction : public ExtensionFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("agent.createPane", AGENT_CREATEPANE)
+  AgentCreatePaneFunction();
+  AgentCreatePaneFunction(const AgentCreatePaneFunction&) = delete;
+  AgentCreatePaneFunction& operator=(const AgentCreatePaneFunction&) = delete;
+
+ private:
+  ~AgentCreatePaneFunction() override;
+  ResponseAction Run() override;
+};
+
+// Implements `chrome.agent.createPaneFromTab()`.
+class AgentCreatePaneFromTabFunction : public ExtensionFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("agent.createPaneFromTab", AGENT_CREATEPANEFROMTAB)
+  AgentCreatePaneFromTabFunction();
+  AgentCreatePaneFromTabFunction(const AgentCreatePaneFromTabFunction&) =
+      delete;
+  AgentCreatePaneFromTabFunction& operator=(
+      const AgentCreatePaneFromTabFunction&) = delete;
+
+ private:
+  ~AgentCreatePaneFromTabFunction() override;
+  ResponseAction Run() override;
+};
+
+// Implements `chrome.agent.bindToTabs()`.
+class AgentBindToTabsFunction : public ExtensionFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("agent.bindToTabs", AGENT_BINDTOTABS)
+  AgentBindToTabsFunction();
+  AgentBindToTabsFunction(const AgentBindToTabsFunction&) = delete;
+  AgentBindToTabsFunction& operator=(const AgentBindToTabsFunction&) = delete;
+
+ private:
+  ~AgentBindToTabsFunction() override;
+  ResponseAction Run() override;
+};
+
+// Implements `chrome.agent.showAsTab()`.
+class AgentShowAsTabFunction : public ExtensionFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("agent.showAsTab", AGENT_SHOWASTAB)
+  AgentShowAsTabFunction();
+  AgentShowAsTabFunction(const AgentShowAsTabFunction&) = delete;
+  AgentShowAsTabFunction& operator=(const AgentShowAsTabFunction&) = delete;
+
+ private:
+  ~AgentShowAsTabFunction() override;
+  ResponseAction Run() override;
+};
+
+// Implements `chrome.agent.setPaneConversation()`.
+class AgentSetPaneConversationFunction : public ExtensionFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("agent.setPaneConversation",
+                             AGENT_SETPANECONVERSATION)
+  AgentSetPaneConversationFunction();
+  AgentSetPaneConversationFunction(const AgentSetPaneConversationFunction&) =
+      delete;
+  AgentSetPaneConversationFunction& operator=(
+      const AgentSetPaneConversationFunction&) = delete;
+
+ private:
+  ~AgentSetPaneConversationFunction() override;
+  ResponseAction Run() override;
+};
+
+// Implements `chrome.agent.getPanes()`.
+class AgentGetPanesFunction : public ExtensionFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("agent.getPanes", AGENT_GETPANES)
+  AgentGetPanesFunction();
+  AgentGetPanesFunction(const AgentGetPanesFunction&) = delete;
+  AgentGetPanesFunction& operator=(const AgentGetPanesFunction&) = delete;
+
+ private:
+  ~AgentGetPanesFunction() override;
+  ResponseAction Run() override;
+};
+
+// Implements `chrome.agent.getCurrentPane()`.
+class AgentGetCurrentPaneFunction : public ExtensionFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("agent.getCurrentPane", AGENT_GETCURRENTPANE)
+  AgentGetCurrentPaneFunction();
+  AgentGetCurrentPaneFunction(const AgentGetCurrentPaneFunction&) = delete;
+  AgentGetCurrentPaneFunction& operator=(const AgentGetCurrentPaneFunction&) =
+      delete;
+
+ private:
+  ~AgentGetCurrentPaneFunction() override;
+  ResponseAction Run() override;
+};
+
+// Implements `chrome.agent.closePane()`.
+class AgentClosePaneFunction : public ExtensionFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("agent.closePane", AGENT_CLOSEPANE)
+  AgentClosePaneFunction();
+  AgentClosePaneFunction(const AgentClosePaneFunction&) = delete;
+  AgentClosePaneFunction& operator=(const AgentClosePaneFunction&) = delete;
+
+ private:
+  ~AgentClosePaneFunction() override;
   ResponseAction Run() override;
 };
 

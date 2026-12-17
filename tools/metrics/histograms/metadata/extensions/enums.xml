@@ -835,6 +835,7 @@ Called by update_extension_histograms.py.-->
   <int value="590" label="AGENT_PROVIDER_ON_SEND_MESSAGE"/>
   <int value="591" label="ACCESSIBILITY_PRIVATE_ON_HOVER_TEXT_POINT_UPDATED"/>
   <int value="592" label="ACCESSIBILITY_PRIVATE_ON_HOVER_TEXT_KEY_EVENT"/>
+  <int value="593" label="AGENT_ON_PANE_PRESENTATION_CHANGED"/>
 </enum>
 
 <!-- LINT.ThenChange(//extensions/browser/extension_event_histogram_value.h:HistogramValue) -->
@@ -2986,6 +2987,14 @@ Called by update_extension_histograms.py.-->
   <int value="2022" label="AGENT_SETTABSTATES"/>
   <int value="2023" label="AGENTPROVIDER_UPDATETASK"/>
   <int value="2024" label="ACCESSIBILITY_PRIVATE_UPDATEHOVERTEXTBUBBLE"/>
+  <int value="2025" label="AGENT_CREATEPANE"/>
+  <int value="2026" label="AGENT_CREATEPANEFROMTAB"/>
+  <int value="2027" label="AGENT_BINDTOTABS"/>
+  <int value="2028" label="AGENT_SHOWASTAB"/>
+  <int value="2029" label="AGENT_SETPANECONVERSATION"/>
+  <int value="2030" label="AGENT_GETPANES"/>
+  <int value="2031" label="AGENT_GETCURRENTPANE"/>
+  <int value="2032" label="AGENT_CLOSEPANE"/>
 </enum>
 
 <!-- LINT.ThenChange(//extensions/browser/extension_function_histogram_value.h:HistogramValue) -->

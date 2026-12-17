@@ -35,9 +35,11 @@ source_set("agent") {
   ]
 
   if (!is_android) {
+    public_deps += [ "//chrome/browser/agents:pane_manager" ]
     deps += [
       "//chrome/browser/ui:tab_ui_helper",
       "//chrome/browser/ui/views/agents:task_permission_dialog",
+      "//components/sessions:session_id",
     ]
   }
 }
