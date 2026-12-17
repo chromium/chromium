@@ -5,10 +5,26 @@
 import 'chrome://browser-actuator-internals/app.js';
 
 import type {BrowserActuatorInternalsAppElement} from 'chrome://browser-actuator-internals/app.js';
-import {browserProxyFactory, DownstreamDeliveryStatus, MessageDirection} from 'chrome://browser-actuator-internals/browser_actuator_internals.mojom-webui.js';
-import type {RecordedEvent, SessionSummary} from 'chrome://browser-actuator-internals/browser_actuator_internals.mojom-webui.js';
+import type {
+  BrowserActuatorInternalsPageRemote,
+  RecordedEvent,
+  SessionSummary,
+} from 'chrome://browser-actuator-internals/browser_actuator_internals.mojom-webui.js';
+import {
+  browserProxyFactory,
+  DownstreamDeliveryStatus,
+  MessageDirection,
+  TaskIngressExecutionMode,
+} from 'chrome://browser-actuator-internals/browser_actuator_internals.mojom-webui.js';
+import type {CrButtonElement} from 'chrome://resources/cr_elements/cr_button/cr_button.js';
+import type {CrInputElement} from 'chrome://resources/cr_elements/cr_input/cr_input.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {
+  assertDeepEquals,
+  assertEquals,
+  assertFalse,
+  assertTrue,
+} from 'chrome://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {TestBrowserActuatorInternalsUiHandler} from './test_browser_actuator_internals_ui_handler.js';
@@ -42,26 +58,32 @@ function makeSession(overrides: Partial<SessionSummary> = {}): SessionSummary {
 suite('BrowserActuatorInternalsAppTest', () => {
   let app: BrowserActuatorInternalsAppElement;
   let handler: TestBrowserActuatorInternalsUiHandler;
+  let pageRemote: BrowserActuatorInternalsPageRemote;
 
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     loadTimeData.overrideValues({actorTaskUiSupported: true});
     handler = new TestBrowserActuatorInternalsUiHandler();
-    const {instance} = browserProxyFactory.createForTest(handler);
+    const {instance, remote} = browserProxyFactory.createForTest(handler);
+    pageRemote = remote;
     browserProxyFactory.setInstance(instance);
   });
 
-  async function render(sessions: SessionSummary[] = []):
-      Promise<BrowserActuatorInternalsAppElement> {
+  async function render(
+    sessions: SessionSummary[] = [],
+  ): Promise<BrowserActuatorInternalsAppElement> {
     handler.setSessions(sessions);
     app = document.createElement('browser-actuator-internals-app');
     document.body.appendChild(app);
-    await handler.whenCalled('getSessionHistory');
+    await Promise.all([
+      handler.whenCalled('getSessionHistory'),
+      handler.whenCalled('getTaskIngressState'),
+    ]);
     await microtasksFinished();
     return app;
   }
 
-  function getText(parent: Element|ShadowRoot, selector: string): string {
+  function getText(parent: Element | ShadowRoot, selector: string): string {
     const element = parent.querySelector<HTMLElement>(selector);
     assertTrue(!!element, `Missing element: ${selector}`);
     return element.textContent.trim().replace(/\s+/g, ' ');
@@ -110,8 +132,10 @@ suite('BrowserActuatorInternalsAppTest', () => {
 
   test('EventsDetailsAndRows', async () => {
     const events = [
-      makeEvent(
-          {direction: MessageDirection.kDownstream, payloadTypes: ['TypeA']}),
+      makeEvent({
+        direction: MessageDirection.kDownstream,
+        payloadTypes: ['TypeA'],
+      }),
       makeEvent({
         direction: MessageDirection.kUpstream,
         payloadTypes: ['TypeB', 'TypeC'],
@@ -176,7 +200,7 @@ suite('BrowserActuatorInternalsAppTest', () => {
     ]);
 
     const summaries =
-        app.shadowRoot.querySelectorAll<HTMLElement>('.events-summary');
+      app.shadowRoot.querySelectorAll<HTMLElement>('.events-summary');
     assertEquals(2, summaries.length);
     assertEquals('Events (showing 1 of 100)', summaries[0]!.textContent.trim());
     assertEquals('Events (1)', summaries[1]!.textContent.trim());
@@ -206,8 +230,9 @@ suite('BrowserActuatorInternalsAppTest', () => {
     // 1. Long truncated (81 chars): collapsible, "(truncated at 8 KB)", and
     // note
     const row0 = rows[0]!;
-    const details0 =
-        row0.querySelector<HTMLDetailsElement>('details.message-details')!;
+    const details0 = row0.querySelector<HTMLDetailsElement>(
+      'details.message-details',
+    )!;
     assertFalse(details0.open);
     assertEquals(longMsg.slice(0, 80) + '...', getText(row0, '.message-text'));
     assertEquals('(truncated at 8 KB)', getText(row0, '.truncated-marker'));
@@ -216,8 +241,9 @@ suite('BrowserActuatorInternalsAppTest', () => {
 
     // 2. Long non-truncated (81 chars): collapsible preview, no marker or note
     const row1 = rows[1]!;
-    const details1 =
-        row1.querySelector<HTMLDetailsElement>('details.message-details')!;
+    const details1 = row1.querySelector<HTMLDetailsElement>(
+      'details.message-details',
+    )!;
     assertFalse(details1.open);
     assertEquals(longMsg.slice(0, 80) + '...', getText(row1, '.message-text'));
     assertEquals(null, row1.querySelector('.truncated-marker'));
@@ -236,17 +262,19 @@ suite('BrowserActuatorInternalsAppTest', () => {
     await render([]);
 
     assertEquals(
-        'No sessions recorded yet. A session is recorded from the moment it ' +
-            'is created, which is usually its first FCM wake-up message.',
-        getText(app.shadowRoot, '#empty-state'));
+      'No sessions recorded yet. A session is recorded from the moment it ' +
+        'is created, which is usually its first FCM wake-up message.',
+      getText(app.shadowRoot, '#empty-state'),
+    );
     assertEquals(
-        'Total Sessions: 0', getText(app.shadowRoot, '.session-count'));
+      'Total Sessions: 0',
+      getText(app.shadowRoot, '.session-count'),
+    );
     assertEquals(0, app.shadowRoot.querySelectorAll('.session-card').length);
 
     const exportBtn =
-        app.shadowRoot.querySelector<HTMLButtonElement>('#export-btn')!;
-    const copyBtn =
-        app.shadowRoot.querySelector<HTMLButtonElement>('#copy-btn')!;
+      app.shadowRoot.querySelector<CrButtonElement>('#export-btn')!;
+    const copyBtn = app.shadowRoot.querySelector<CrButtonElement>('#copy-btn')!;
     assertTrue(exportBtn.disabled);
     assertTrue(copyBtn.disabled);
 
@@ -262,16 +290,15 @@ suite('BrowserActuatorInternalsAppTest', () => {
     await render([makeSession()]);
 
     const exportBtn =
-        app.shadowRoot.querySelector<HTMLButtonElement>('#export-btn')!;
-    const copyBtn =
-        app.shadowRoot.querySelector<HTMLButtonElement>('#copy-btn')!;
+      app.shadowRoot.querySelector<CrButtonElement>('#export-btn')!;
+    const copyBtn = app.shadowRoot.querySelector<CrButtonElement>('#copy-btn')!;
     assertFalse(exportBtn.disabled);
     assertFalse(copyBtn.disabled);
 
     let downloadedFilename = '';
     let downloadedHref = '';
     const origClick = HTMLAnchorElement.prototype.click;
-    HTMLAnchorElement.prototype.click = function() {
+    HTMLAnchorElement.prototype.click = function () {
       downloadedFilename = this.download;
       downloadedHref = this.href;
     };
@@ -318,9 +345,8 @@ suite('BrowserActuatorInternalsAppTest', () => {
     await render([makeSession()]);
 
     const exportBtn =
-        app.shadowRoot.querySelector<HTMLButtonElement>('#export-btn')!;
-    const copyBtn =
-        app.shadowRoot.querySelector<HTMLButtonElement>('#copy-btn')!;
+      app.shadowRoot.querySelector<CrButtonElement>('#export-btn')!;
+    const copyBtn = app.shadowRoot.querySelector<CrButtonElement>('#copy-btn')!;
     const copyToast = app.$.copyToast;
 
     let downloadClicked = false;
@@ -358,12 +384,14 @@ suite('BrowserActuatorInternalsAppTest', () => {
   test('ActorTaskUiButtons', async () => {
     await render();
 
-    app.shadowRoot.querySelector<HTMLButtonElement>(
-                      '#show-actor-task-ui-btn')!.click();
+    app.shadowRoot
+      .querySelector<HTMLButtonElement>('#show-actor-task-ui-btn')!
+      .click();
     await handler.whenCalled('showActorTaskUi');
 
-    app.shadowRoot.querySelector<HTMLButtonElement>(
-                      '#hide-actor-task-ui-btn')!.click();
+    app.shadowRoot
+      .querySelector<HTMLButtonElement>('#hide-actor-task-ui-btn')!
+      .click();
     await handler.whenCalled('hideActorTaskUi');
   });
 
@@ -373,5 +401,424 @@ suite('BrowserActuatorInternalsAppTest', () => {
 
     assertFalse(!!app.shadowRoot.querySelector('#show-actor-task-ui-btn'));
     assertFalse(!!app.shadowRoot.querySelector('#hide-actor-task-ui-btn'));
+  });
+
+  test('TaskIngressUnavailableHidesForm', async () => {
+    handler.setTaskIngressState(null);
+    await render();
+
+    const badge = app.shadowRoot.querySelector('#task-ingress-status-badge')!;
+    assertEquals('Unavailable', badge.textContent.trim());
+    assertTrue(badge.classList.contains('unavailable'));
+    assertEquals(
+        'Task ingress is unavailable for this profile.',
+        getText(app.shadowRoot, '#task-ingress-unavailable'),
+    );
+    assertEquals(null, app.shadowRoot.querySelector('#task-ingress-form'));
+    assertEquals(null, app.shadowRoot.querySelector('#start-task-btn'));
+    assertEquals(null, app.shadowRoot.querySelector('#cancel-task-btn'));
+    assertEquals(null, app.shadowRoot.querySelector('#task-ingress-worklog'));
+  });
+
+  test('InvalidChangePasswordUrlDoesNotCallStartTaskIngress', async () => {
+    handler.setTaskIngressState({
+      state: {idle: {}},
+      worklogSteps: [],
+    });
+    await render();
+    assertEquals(1, handler.getCallCount('getSessionHistory'));
+
+    const urlInput = app.shadowRoot.querySelector<CrInputElement>(
+        '#change-password-url-input',
+        )!;
+    const domainInput =
+        app.shadowRoot.querySelector<CrInputElement>('#domain-input')!;
+    const startBtn =
+        app.shadowRoot.querySelector<CrButtonElement>('#start-task-btn')!;
+
+    domainInput.inputElement.value = 'example.com';
+    domainInput.inputElement.dispatchEvent(new Event('input'));
+    await microtasksFinished();
+
+    const invalidCases = [
+      {
+        url: '',
+        expectedError: 'Change password URL must be a valid HTTPS URL.',
+      },
+      {
+        url: 'example.com/change',
+        expectedError: 'Change password URL must be a valid HTTPS URL.',
+      },
+      {
+        url: 'http://example.com/change',
+        expectedError: 'Change password URL must be a valid HTTPS URL.',
+      },
+      {
+        url: 'https://user:pass@example.com/change',
+        expectedError:
+            'Change password URL must not contain embedded credentials.',
+      },
+      {
+        url: 'https://user@example.com/change',
+        expectedError:
+            'Change password URL must not contain embedded credentials.',
+      },
+    ];
+    for (const {url, expectedError} of invalidCases) {
+      urlInput.inputElement.value = url;
+      urlInput.inputElement.dispatchEvent(new Event('input'));
+      await microtasksFinished();
+
+      startBtn.click();
+      await microtasksFinished();
+
+      assertEquals(0, handler.getCallCount('startTaskIngress'));
+      assertFalse(startBtn.disabled);
+      assertEquals(
+          expectedError,
+          getText(app.shadowRoot, '#task-ingress-error'),
+      );
+      assertEquals(1, handler.getCallCount('getSessionHistory'));
+    }
+  });
+
+  test('TaskIngressFormSubmitsPayloadAndShowsLaunchErrors', async () => {
+    handler.setTaskIngressState({
+      state: {idle: {}},
+      worklogSteps: [],
+    });
+    await render();
+    assertEquals(1, handler.getCallCount('getSessionHistory'));
+
+    const badge = app.shadowRoot.querySelector('#task-ingress-status-badge')!;
+    assertEquals('Idle', badge.textContent.trim());
+    assertTrue(badge.classList.contains('idle'));
+    const startBtn =
+        app.shadowRoot.querySelector<CrButtonElement>('#start-task-btn')!;
+    const cancelBtn =
+        app.shadowRoot.querySelector<CrButtonElement>('#cancel-task-btn')!;
+    assertFalse(startBtn.disabled);
+    assertTrue(cancelBtn.disabled);
+
+    const useCaseSelect =
+        app.shadowRoot.querySelector<HTMLSelectElement>('#use-case-select')!;
+    const executionModeSelect = app.shadowRoot.querySelector<HTMLSelectElement>(
+        '#execution-mode-select',
+        )!;
+    const urlInput = app.shadowRoot.querySelector<CrInputElement>(
+        '#change-password-url-input',
+        )!;
+    const domainInput =
+        app.shadowRoot.querySelector<CrInputElement>('#domain-input')!;
+
+    assertEquals('autoPasswordChange', useCaseSelect.value);
+    assertEquals(
+        String(TaskIngressExecutionMode.kUnspecified),
+        executionModeSelect.value,
+    );
+
+    // Validation error returned by StartTaskIngress is surfaced in the banner
+    // without firing a redundant GetSessionHistory() call.
+    urlInput.inputElement.value = 'https://example.com/change-password';
+    urlInput.inputElement.dispatchEvent(new Event('input'));
+    await microtasksFinished();
+
+    handler.setStartTaskIngressError('Domain must not be empty.');
+    startBtn.click();
+    await handler.whenCalled('startTaskIngress');
+    await microtasksFinished();
+
+    assertEquals(
+        'Domain must not be empty.',
+        getText(app.shadowRoot, '#task-ingress-error'),
+    );
+    assertFalse(startBtn.disabled);
+    assertEquals(1, handler.getCallCount('getSessionHistory'));
+
+    // Successful submission clears error banner and sends trimmed form values
+    // without firing a redundant GetSessionHistory() call.
+    handler.resetResolver('startTaskIngress');
+    handler.setStartTaskIngressError(null);
+
+    urlInput.inputElement.value = '  https://example.com/change-password  ';
+    urlInput.inputElement.dispatchEvent(new Event('input'));
+    domainInput.inputElement.value = '  example.com  ';
+    domainInput.inputElement.dispatchEvent(new Event('input'));
+    executionModeSelect.value = String(TaskIngressExecutionMode.kHeadless);
+    executionModeSelect.dispatchEvent(new Event('change'));
+    await microtasksFinished();
+
+    startBtn.click();
+    const request = await handler.whenCalled('startTaskIngress');
+    await microtasksFinished();
+
+    assertDeepEquals(
+        {
+          params: {
+            autoPasswordChange: {
+              changePasswordUrl: 'https://example.com/change-password',
+              domain: 'example.com',
+            },
+          },
+          executionMode: TaskIngressExecutionMode.kHeadless,
+        },
+        request,
+    );
+    assertEquals(null, app.shadowRoot.querySelector('#task-ingress-error'));
+    assertEquals(1, handler.getCallCount('getSessionHistory'));
+  });
+
+  test('TaskIngressLiveUpdatesWorklogCancelAndAutoRefresh', async () => {
+    handler.setTaskIngressState({
+      state: {idle: {}},
+      worklogSteps: [],
+    });
+    await render([makeSession({sessionId: 'session-1'})]);
+    assertEquals(1, app.shadowRoot.querySelectorAll('.session-card').length);
+    assertEquals(1, handler.getCallCount('getSessionHistory'));
+
+    const startBtn =
+        app.shadowRoot.querySelector<CrButtonElement>('#start-task-btn')!;
+    const cancelBtn =
+        app.shadowRoot.querySelector<CrButtonElement>('#cancel-task-btn')!;
+
+    // Push starting update and verify sessions auto-refresh + buttons toggle.
+    handler.resetResolver('getSessionHistory');
+    handler.setSessions([
+      makeSession({sessionId: 'session-2'}),
+      makeSession({sessionId: 'session-1'}),
+    ]);
+    pageRemote.onTaskIngressStatusChanged({
+      state: {starting: {}},
+      worklogSteps: ['Connecting to browser session'],
+    });
+    await pageRemote.$.flushForTesting();
+    await handler.whenCalled('getSessionHistory');
+    await microtasksFinished();
+    assertEquals(1, handler.getCallCount('getSessionHistory'));
+
+    assertEquals(
+        'Starting',
+        getText(app.shadowRoot, '#task-ingress-status-badge'),
+    );
+    assertTrue(startBtn.disabled);
+    assertFalse(cancelBtn.disabled);
+    assertEquals(2, app.shadowRoot.querySelectorAll('.session-card').length);
+
+    let worklogItems = app.shadowRoot.querySelectorAll(
+        '#task-ingress-worklog li',
+    );
+    assertEquals(1, worklogItems.length);
+    assertEquals(
+        'Connecting to browser session',
+        worklogItems[0]!.textContent.trim(),
+    );
+
+    // Push running with HTML-like step text and verify plain-text escaping.
+    handler.resetResolver('getSessionHistory');
+    pageRemote.onTaskIngressStatusChanged({
+      state: {running: {}},
+      worklogSteps: ['Connecting to browser session', '<b>Injected</b>'],
+    });
+    await pageRemote.$.flushForTesting();
+    await handler.whenCalled('getSessionHistory');
+    await microtasksFinished();
+    assertEquals(1, handler.getCallCount('getSessionHistory'));
+
+    // Same-state worklog step push (running -> running) must NOT trigger an
+    // extra GetSessionHistory() call.
+    pageRemote.onTaskIngressStatusChanged({
+      state: {running: {}},
+      worklogSteps: [
+        'Connecting to browser session',
+        '<b>Injected</b>',
+        'Submitting form',
+      ],
+    });
+    await pageRemote.$.flushForTesting();
+    await microtasksFinished();
+    assertEquals(1, handler.getCallCount('getSessionHistory'));
+
+    assertEquals(
+        'Running',
+        getText(app.shadowRoot, '#task-ingress-status-badge'),
+    );
+    assertTrue(startBtn.disabled);
+    assertFalse(cancelBtn.disabled);
+    worklogItems = app.shadowRoot.querySelectorAll('#task-ingress-worklog li');
+    assertEquals(3, worklogItems.length);
+    assertEquals('<b>Injected</b>', worklogItems[1]!.textContent.trim());
+    assertEquals(
+        0,
+        app.shadowRoot.querySelectorAll('#task-ingress-worklog b').length,
+    );
+
+    // Click Cancel Task while running; cancel itself does not fire a redundant
+    // GetSessionHistory() call.
+    cancelBtn.click();
+    await handler.whenCalled('cancelTaskIngress');
+    await microtasksFinished();
+    assertEquals(1, handler.getCallCount('getSessionHistory'));
+
+    // Push terminal failed status with diagnostic error banner.
+    handler.resetResolver('getSessionHistory');
+    pageRemote.onTaskIngressStatusChanged({
+      state: {failed: 'Navigation timed out'},
+      worklogSteps: ['Connecting to browser session', 'Task failed'],
+    });
+    await pageRemote.$.flushForTesting();
+    await handler.whenCalled('getSessionHistory');
+    await microtasksFinished();
+    assertEquals(1, handler.getCallCount('getSessionHistory'));
+
+    assertEquals(
+        'Failed',
+        getText(app.shadowRoot, '#task-ingress-status-badge'),
+    );
+    assertFalse(startBtn.disabled);
+    assertTrue(cancelBtn.disabled);
+    assertEquals(
+        'Navigation timed out',
+        getText(app.shadowRoot, '#task-ingress-error'),
+    );
+
+    // Verify Succeeded and Cancelled status labels.
+    pageRemote.onTaskIngressStatusChanged({
+      state: {succeeded: {}},
+      worklogSteps: ['Done'],
+    });
+    await pageRemote.$.flushForTesting();
+    await microtasksFinished();
+    assertEquals(
+        'Succeeded',
+        getText(app.shadowRoot, '#task-ingress-status-badge'),
+    );
+    assertEquals(null, app.shadowRoot.querySelector('#task-ingress-error'));
+    assertEquals(2, handler.getCallCount('getSessionHistory'));
+
+    pageRemote.onTaskIngressStatusChanged({
+      state: {cancelled: {}},
+      worklogSteps: ['Cancelled by user'],
+    });
+    await pageRemote.$.flushForTesting();
+    await microtasksFinished();
+    assertEquals(
+        'Cancelled',
+        getText(app.shadowRoot, '#task-ingress-status-badge'),
+    );
+    assertEquals(3, handler.getCallCount('getSessionHistory'));
+  });
+
+  test('FailedErrorMessageRendersAsPlainText', async () => {
+    handler.setTaskIngressState({
+      state: {idle: {}},
+      worklogSteps: [],
+    });
+    await render();
+
+    const untrustedError = '<img src=x onerror="window.__xss=1"><b>boom</b>';
+    pageRemote.onTaskIngressStatusChanged({
+      state: {failed: untrustedError},
+      worklogSteps: ['Step before failure'],
+    });
+    await pageRemote.$.flushForTesting();
+    await microtasksFinished();
+
+    const errorEl = app.shadowRoot.querySelector<HTMLElement>(
+        '#task-ingress-error',
+        )!;
+    assertTrue(!!errorEl);
+    assertEquals(untrustedError, errorEl.textContent.trim());
+    assertEquals(0, errorEl.children.length);
+    assertEquals(undefined, (window as unknown as {__xss?: number}).__xss);
+  });
+
+  test('StatusPushDuringInitialLoadNotOverwrittenBySnapshot', async () => {
+    const stateResolver = handler.deferTaskIngressState();
+    app = document.createElement('browser-actuator-internals-app');
+    document.body.appendChild(app);
+    await Promise.all([
+      handler.whenCalled('getSessionHistory'),
+      handler.whenCalled('getTaskIngressState'),
+    ]);
+    await microtasksFinished();
+
+    assertEquals(
+        'Loading task ingress availability...',
+        getText(app.shadowRoot, '#task-ingress-loading'),
+    );
+    assertEquals(
+        null,
+        app.shadowRoot.querySelector('#task-ingress-status-badge'),
+    );
+
+    handler.resetResolver('getSessionHistory');
+    pageRemote.onTaskIngressStatusChanged({
+      state: {running: {}},
+      worklogSteps: ['Live running step'],
+    });
+    await pageRemote.$.flushForTesting();
+    await handler.whenCalled('getSessionHistory');
+    await microtasksFinished();
+
+    stateResolver.resolve({
+      status: {
+        state: {idle: {}},
+        worklogSteps: [],
+      },
+    });
+    await microtasksFinished();
+
+    assertEquals(null, app.shadowRoot.querySelector('#task-ingress-loading'));
+    const badge = app.shadowRoot.querySelector('#task-ingress-status-badge')!;
+    assertEquals('Running', badge.textContent.trim());
+    assertTrue(badge.classList.contains('running'));
+    const worklogItems = app.shadowRoot.querySelectorAll(
+        '#task-ingress-worklog li',
+    );
+    assertEquals(1, worklogItems.length);
+    assertEquals('Live running step', worklogItems[0]!.textContent.trim());
+    const startBtn =
+        app.shadowRoot.querySelector<CrButtonElement>('#start-task-btn')!;
+    const cancelBtn =
+        app.shadowRoot.querySelector<CrButtonElement>('#cancel-task-btn')!;
+    assertTrue(startBtn.disabled);
+    assertFalse(cancelBtn.disabled);
+  });
+
+  test('RefreshSessionsButtonReloadsSessions', async () => {
+    await render([]);
+    assertEquals(0, app.shadowRoot.querySelectorAll('.session-card').length);
+
+    handler.resetResolver('getSessionHistory');
+    handler.setSessions([makeSession({sessionId: 'session-refreshed'})]);
+    const refreshBtn =
+        app.shadowRoot.querySelector<CrButtonElement>('#refresh-btn')!;
+    refreshBtn.click();
+    await handler.whenCalled('getSessionHistory');
+    await microtasksFinished();
+
+    const cards = app.shadowRoot.querySelectorAll('.session-card');
+    assertEquals(1, cards.length);
+    assertTrue(getText(cards[0]!, '.session-id').includes('session-refreshed'));
+  });
+
+  test('DisconnectRemovesStatusListener', async () => {
+    handler.setTaskIngressState({
+      state: {idle: {}},
+      worklogSteps: [],
+    });
+    await render([]);
+    assertEquals(1, handler.getCallCount('getSessionHistory'));
+
+    app.remove();
+    pageRemote.onTaskIngressStatusChanged({
+      state: {running: {}},
+      worklogSteps: ['After disconnect'],
+    });
+    await pageRemote.$.flushForTesting();
+    await microtasksFinished();
+
+    assertEquals(1, handler.getCallCount('getSessionHistory'));
   });
 });

@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 import type {BrowserActuatorInternalsUIInterface, SessionSummary, StartTaskIngressRequest, TaskIngressStatusSnapshot} from 'chrome://browser-actuator-internals/browser_actuator_internals.mojom-webui.js';
+import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 
 export class TestBrowserActuatorInternalsUiHandler extends TestBrowserProxy
@@ -10,6 +11,10 @@ export class TestBrowserActuatorInternalsUiHandler extends TestBrowserProxy
   private sessions_: SessionSummary[] = [];
   private exportedJson_: string = '';
   private taskIngressStatus_: TaskIngressStatusSnapshot|null = null;
+  private taskIngressStateResolver_: PromiseResolver<{
+    status: TaskIngressStatusSnapshot|null,
+  }>|null = null;
+  private startTaskIngressError_: string|null = null;
 
   constructor() {
     super([
@@ -35,6 +40,17 @@ export class TestBrowserActuatorInternalsUiHandler extends TestBrowserProxy
     this.taskIngressStatus_ = status;
   }
 
+  deferTaskIngressState(): PromiseResolver<{
+    status: TaskIngressStatusSnapshot|null,
+  }> {
+    this.taskIngressStateResolver_ = new PromiseResolver();
+    return this.taskIngressStateResolver_;
+  }
+
+  setStartTaskIngressError(error: string|null) {
+    this.startTaskIngressError_ = error;
+  }
+
   getSessionHistory(): Promise<{sessions: SessionSummary[]}> {
     this.methodCalled('getSessionHistory');
     return Promise.resolve({sessions: this.sessions_});
@@ -53,8 +69,13 @@ export class TestBrowserActuatorInternalsUiHandler extends TestBrowserProxy
     this.methodCalled('hideActorTaskUi');
   }
 
-  getTaskIngressState(): Promise<{status: TaskIngressStatusSnapshot | null}> {
+  getTaskIngressState(): Promise<{status: TaskIngressStatusSnapshot|null}> {
     this.methodCalled('getTaskIngressState');
+    if (this.taskIngressStateResolver_) {
+      const resolver = this.taskIngressStateResolver_;
+      this.taskIngressStateResolver_ = null;
+      return resolver.promise;
+    }
     return Promise.resolve({
       status: this.taskIngressStatus_,
     });
@@ -62,6 +83,9 @@ export class TestBrowserActuatorInternalsUiHandler extends TestBrowserProxy
 
   startTaskIngress(request: StartTaskIngressRequest) {
     this.methodCalled('startTaskIngress', request);
+    if (this.startTaskIngressError_ !== null) {
+      return Promise.reject(this.startTaskIngressError_);
+    }
     return Promise.resolve({});
   }
 

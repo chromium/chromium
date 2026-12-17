@@ -6,6 +6,8 @@
  * #type=style-lit
  * #scheme=relative
  * #import=//resources/cr_elements/cr_shared_vars.css.js
+ * #import=//resources/cr_elements/md_select_lit.css.js
+ * #include=md-select-lit
  * #css_wrapper_metadata_end */
 
 :host {
@@ -63,6 +65,97 @@
   padding: 16px;
 }
 
+.task-ingress-card {
+  margin-bottom: 16px;
+}
+
+.task-ingress-header {
+  align-items: center;
+  border-bottom: 1px solid var(--cr-separator-color);
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+}
+
+.section-title {
+  font-size: 1.1em;
+  margin: 0;
+}
+
+.unavailable-notice {
+  color: var(--cr-secondary-text-color);
+  font-style: italic;
+}
+
+.task-ingress-form {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  margin-bottom: 12px;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.form-field .md-select {
+  width: 100%;
+}
+
+.field-label {
+  color: var(--cr-form-field-label-color);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.form-input {
+  --cr-input-error-display: none;
+}
+
+.form-input.full-width {
+  grid-column: 1 / -1;
+}
+
+.task-ingress-actions {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.error-banner {
+  background-color: rgba(var(--google-red-500-rgb), 0.12);
+  border: 1px solid var(--google-red-300);
+  border-radius: 4px;
+  color: var(--google-red-700);
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.worklog-section {
+  border-top: 1px solid var(--cr-separator-color);
+  padding-top: 12px;
+}
+
+.worklog-title {
+  font-size: 0.95em;
+  margin: 0 0 8px 0;
+}
+
+.worklog-list {
+  margin: 0;
+  padding-inline-start: 20px;
+}
+
+.worklog-step {
+  margin-bottom: 4px;
+  word-break: break-word;
+}
+
 .session-header {
   align-items: center;
   border-bottom: 1px solid var(--cr-separator-color);
@@ -110,10 +203,37 @@
   color: var(--google-blue-700);
 }
 
-.badge.closed {
+.badge.closed,
+.badge.idle,
+.badge.unavailable {
   background-color: var(--google-grey-100);
   border-color: var(--google-grey-300);
   color: var(--google-grey-700);
+}
+
+.badge.starting,
+.badge.running {
+  background-color: var(--google-blue-50);
+  border-color: var(--google-blue-300);
+  color: var(--google-blue-700);
+}
+
+.badge.succeeded {
+  background-color: var(--google-green-50);
+  border-color: var(--google-green-300);
+  color: var(--google-green-700);
+}
+
+.badge.failed {
+  background-color: rgba(var(--google-red-500-rgb), 0.12);
+  border-color: var(--google-red-300);
+  color: var(--google-red-700);
+}
+
+.badge.cancelled {
+  background-color: var(--google-yellow-50);
+  border-color: var(--google-yellow-300);
+  color: var(--google-yellow-700);
 }
 
 .stat-grid {
@@ -237,10 +357,38 @@ details.message-details summary {
     color: var(--google-blue-300);
   }
 
-  .badge.closed {
+  .badge.closed,
+  .badge.idle,
+  .badge.unavailable {
     background-color: rgba(var(--google-grey-300-rgb), 0.2);
     border-color: rgba(var(--google-grey-300-rgb), 0.4);
     color: var(--google-grey-300);
+  }
+
+  .badge.starting,
+  .badge.running {
+    background-color: rgba(var(--google-blue-300-rgb), 0.2);
+    border-color: rgba(var(--google-blue-300-rgb), 0.4);
+    color: var(--google-blue-300);
+  }
+
+  .badge.succeeded {
+    background-color: rgba(var(--google-green-300-rgb), 0.2);
+    border-color: rgba(var(--google-green-300-rgb), 0.4);
+    color: var(--google-green-300);
+  }
+
+  .badge.failed,
+  .error-banner {
+    background-color: rgba(var(--google-red-300-rgb), 0.2);
+    border-color: rgba(var(--google-red-300-rgb), 0.4);
+    color: var(--google-red-300);
+  }
+
+  .badge.cancelled {
+    background-color: rgba(var(--google-yellow-300-rgb), 0.2);
+    border-color: rgba(var(--google-yellow-300-rgb), 0.4);
+    color: var(--google-yellow-300);
   }
 
   .stat-tile,

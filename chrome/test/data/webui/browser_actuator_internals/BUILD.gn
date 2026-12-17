@@ -18,6 +18,7 @@ build_webui_tests("build") {
 
   ts_deps = [
     "//chrome/browser/resources/browser_actuator_internals:build_ts",
+    "//ui/webui/resources/cr_elements:build_ts",
     "//ui/webui/resources/js:build_ts",
   ]
 }
