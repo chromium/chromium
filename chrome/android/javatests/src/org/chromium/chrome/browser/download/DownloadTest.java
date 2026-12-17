@@ -317,7 +317,7 @@ public class DownloadTest {
 
     @Test
     @LargeTest
-    @Feature({"Downloads"})
+    @Feature({"Downloads", "Multi-Profile"})
     @MinAndroidSdkLevel(
             value = VERSION_CODES.S,
             reason = "Multi-instance singleInstancePerTask requires API 31+")

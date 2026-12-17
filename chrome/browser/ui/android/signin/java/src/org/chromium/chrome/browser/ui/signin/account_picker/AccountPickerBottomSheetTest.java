@@ -96,6 +96,7 @@ import org.chromium.base.test.transit.ViewPresence;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisabledTest;
+import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
@@ -1049,6 +1050,7 @@ public class AccountPickerBottomSheetTest {
 
     @Test
     @MediumTest
+    @Feature("Multi-Profile")
     @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
     public void testAccountOfOtherProfileIsNotSelectedByDefault() {
         assumeTrue(mIsIdentityManagerSourceOfAccounts);
@@ -1061,6 +1063,7 @@ public class AccountPickerBottomSheetTest {
 
     @Test
     @MediumTest
+    @Feature("Multi-Profile")
     @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
     public void testSelectedAccountSignedInToOtherProfileOnCollapsedSheet() {
         assumeTrue(mIsIdentityManagerSourceOfAccounts);
@@ -1074,6 +1077,7 @@ public class AccountPickerBottomSheetTest {
 
     @Test
     @MediumTest
+    @Feature("Multi-Profile")
     @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
     public void testZeroAccountWhenAllAccountsAreSignedInToOtherProfiles() {
         assumeTrue(mIsIdentityManagerSourceOfAccounts);
@@ -1086,6 +1090,7 @@ public class AccountPickerBottomSheetTest {
 
     @Test
     @MediumTest
+    @Feature("Multi-Profile")
     @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
     public void testRequestedAccountSignedInToOtherProfileIsIgnored() {
         assumeTrue(mIsIdentityManagerSourceOfAccounts);

@@ -40,6 +40,7 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.BaseJUnit4ClassRunner;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DoNotBatch;
+import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
@@ -160,6 +161,7 @@ public class SigninManagerImplTest {
 
     @Test
     @MediumTest
+    @Feature("Multi-Profile")
     @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
     public void testSigninAbortedIfAccountIsPrimaryAccountOfOtherProfile() {
         mSigninTestRule.addAccount(TestAccounts.ACCOUNT1);
@@ -253,6 +255,7 @@ public class SigninManagerImplTest {
 
     @Test
     @MediumTest
+    @Feature("Multi-Profile")
     @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
     public void testSigninAbortedAfterPolicyFetchStopsApplyingCloudPolicy() {
         mSigninTestRule.addAccount(TestAccounts.ACCOUNT1);

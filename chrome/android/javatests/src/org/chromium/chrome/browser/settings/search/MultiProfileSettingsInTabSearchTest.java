@@ -25,6 +25,7 @@ import org.chromium.base.test.transit.ConditionalState.Phase;
 import org.chromium.base.test.transit.SimpleConditions;
 import org.chromium.base.test.transit.TransitAsserts;
 import org.chromium.base.test.util.Batch;
+import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.MinAndroidSdkLevel;
 import org.chromium.base.test.util.Restriction;
@@ -95,6 +96,7 @@ public class MultiProfileSettingsInTabSearchTest {
 
     @Test
     @LargeTest
+    @Feature("Multi-Profile")
     public void testRecentSearchesIsolatedAcrossProfiles() {
         WebPageStation firstWindow = mCtaTestRule.startOnBlankPage();
         Profile firstProfile = firstWindow.getOriginalProfile();
@@ -169,6 +171,7 @@ public class MultiProfileSettingsInTabSearchTest {
 
     @Test
     @LargeTest
+    @Feature("Multi-Profile")
     public void testSearchIndexIsolatedAcrossProfiles() {
         WebPageStation firstWindow = mCtaTestRule.startOnBlankPage();
         Profile firstProfile = firstWindow.getOriginalProfile();

@@ -251,7 +251,7 @@ public class NotificationPlatformBridgeTest {
      */
     @Test
     @LargeTest
-    @Feature({"Browser", "Notifications"})
+    @Feature({"Browser", "Notifications", "Multi-Profile"})
     @MinAndroidSdkLevel(
             value = Build.VERSION_CODES.S,
             reason = "Multi-instance singleInstancePerTask requires API 31+")

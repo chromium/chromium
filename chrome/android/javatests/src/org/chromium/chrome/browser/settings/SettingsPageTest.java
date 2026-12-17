@@ -84,6 +84,7 @@ import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisabledTest;
+import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.MinAndroidSdkLevel;
 import org.chromium.base.test.util.RequiresRestart;
@@ -2128,6 +2129,7 @@ public class SettingsPageTest {
 
     @Test
     @LargeTest
+    @Feature("Multi-Profile")
     @MinAndroidSdkLevel(
             value = Build.VERSION_CODES.S_V2,
             reason = "Auto split-screen keeps both windows resumed across recreation")

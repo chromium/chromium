@@ -68,14 +68,14 @@ APK-wide OS APIs.
 - **Before native is initialized:**
   - *Defer via supplier (preferred):* Hold the `Activity`'s
     `OneshotSupplier<ProfileProvider>` and run work once populated post-native.
-  - *Java state:* `PreNativeProfileKeyedMap<T>` (pass factory and
-    `Destroyable::destroy` cleanup to the constructor; acts as a single
-    `factory.apply(null)` instance when `AndroidMultiprofile` is disabled. When
-    enabled, `getForProfile(null)` keys one instance to
-    `getLastUsedProfileBaseName()` and throws `IllegalStateException` once
-    `ProfileManager.isInitialized()` — re-fetch with a non-null `Profile`
-    post-native since it is destroyed if the base name was `null` or
-    mismatched).
+  - *Java state:* `PreNativeProfileKeyedMap<T>` takes
+    `(factory, onProfileInitializedAction, destroyAction)` (optional leading
+    `ProfileSelection`; a non-null `destroyAction` disables `LifetimeAssert`
+    during factory/init). With `AndroidMultiprofile` off, it keeps one
+    `factory.apply(null)` instance; when on, `getForProfile(null)` keys to
+    `getLastUsedProfileBaseName()`, throws `IllegalStateException` once
+    `ProfileManager.isInitialized()`, and its instance is destroyed on a
+    `null`/mismatched base name (re-fetch with a `Profile`).
   - *Preferences:* `ProfileSharedPreferences.getForProfileToken(profileToken)`
     (or `getSideStoreForProfileToken(profileToken, baseFileName)` for side
     stores), passing a non-null `ProfileToken` obtained from the Activity,
@@ -84,10 +84,11 @@ APK-wide OS APIs.
   - *Tokens & notifications:* `ProfileTokenUtils.parseProfileToken()` and
     `getNotificationTagFromIntent()` work pre-native (e.g. to inspect tokens or
     dismiss a notification from a cold `BroadcastReceiver`).
-- **Enumerating profiles:** C++ `ProfileAttributesStorage` covers unloaded
-  profiles (`ProfileManager.getLoadedProfiles()` returns only loaded regular
-  profiles; Java `ProfileAttributesStorage.get()` currently exposes public
-  primary-account lookups and observers, skipping signed-out/omitted profiles).
+- **Enumerating profiles:** `ProfileAttributesStorage` covers unloaded profiles
+  (`ProfileManager.getLoadedProfiles()` returns only loaded regular ones). Java
+  `ProfileAttributesStorage.get()` exposes `getSummariesForAllProfiles()` (skips
+  omitted), `chooseNameForNewProfile()`, primary-account lookups (skip
+  signed-out/omitted), and observers.
 
 ## Non-Obvious Pitfalls
 
@@ -160,9 +161,10 @@ APK-wide OS APIs.
 - **Activity / window / tab lookups:**
   `ApplicationStatus.getLastTrackedFocusedActivity()` /
   `getRunningActivities()`, `MultiWindowUtils.getLastAccessedWindowId()`, and
-  `TabWindowManager` iterators span all profiles (plus CCT/Incognito/PiP); use
-  `TabWindowManagerSingleton.getForProfile(profile)` (`ProfileTabWindowLookup`)
-  for profile-scoped tab/window queries.
+  `TabWindowManager` iterators span all profiles (plus CCT/Incognito/PiP). Use
+  `TabWindowManagerSingleton.getForProfile(profile)` for scoped queries and
+  `MultiInstanceOrchestrator.focusExistingWindowOrCreateNewForProfile()` to
+  switch to a regular profile's window.
 - **`BackgroundTaskScheduler` / `JobScheduler`:** Static `TaskIds` map 1:1 to
   APK-global job IDs — scheduling or canceling for Profile B overwrites/cancels
   Profile A even with `PersistableBundle` extras. Prefer a single dispatcher job
@@ -184,12 +186,10 @@ APK-wide OS APIs.
 
 ## Flags & Testing
 
-We plan to define critical multiprofile behavior in Public Transit tests that
-are landed disabled, with the goal to re-enable these tests when we fix the
-underlying issue. Never forget to remove the
-`@DisabledTest(message = "https://crbug.com/40254448")` when you expect to fix
-the underlying issue. If adding new critical behavior, codify it in a new test,
-but not all bug fixes or tiny changes need this level of coverage.
+Land failing critical multiprofile Public Transit tests with `@DisabledTest`
+referencing the feature's "Add multi-profile regression tests" bug (one is filed
+per feature), and remove `@DisabledTest` when fixing the underlying issue. Only
+critical behavior needs this coverage, not every small fix.
 
 - **Feature flag** (off by default, including in tests):
   `ChromeFeatureList.sAndroidMultiprofile` /
@@ -197,32 +197,37 @@ but not all bug fixes or tiny changes need this level of coverage.
   `chrome::android::kAndroidMultiprofile` (prefer
   `profiles::IsMultipleProfilesEnabled()` in C++) gates multi-profile creation,
   startup, and account filtering.
+- **Test annotation:** Annotate every multiprofile Java instrumentation test
+  method with `@Feature("Multi-Profile")` (or append to an existing
+  `@Feature({...})`) for `-A Feature=Multi-Profile` filtering.
 - **Avoid single `@Mock Profile` false confidence:**
   `ProfileManager.setLastUsedProfileForTesting()`,
   `Profile.setProfileFromWebContentsForTesting()`, and single-slot
-  `UserPrefs.setPrefServiceForTesting()` / `FooFactory.setInstanceForTesting()`
-  hide wrong-profile bugs, while mock `getOriginalProfile()` and `getBaseName()`
-  return `null`.
+  `FooFactory.setInstanceForTesting()` hide wrong-profile bugs, and mock
+  `getOriginalProfile()` / `getBaseName()` return `null`.
 - **Test types**
   - **Manual testing:** Launch with
     `--enable-features=AndroidMultiprofile --profile-directory=<name>` to start
     in (or create) a profile, and check `chrome://version` (`Profile Path`) to
     verify which profile a window is using.
   - **Preferred: Java instrumentation tests (Public Transit):** Follow
-    `MultiProfileWindowTest` under `chrome/android/javatests/.../profiles/` (
-    `@MinAndroidSdkLevel(VERSION_CODES.S)`,
+    `MultiProfileWindowTest` (`@MinAndroidSdkLevel(VERSION_CODES.S)`,
     `@Restriction(DeviceRestriction.RESTRICTION_TYPE_NON_AUTO)`,
     `ANDROID_MULTIPROFILE`, `station.getOriginalProfile()`,
-    `openNewWindowInNewProfileFast(name)`, and
-    `BasePageStation.Builder#inNewWindow(profile)`. In order to
-    `@Batch(Batch.PER_CLASS)`, you need `MultiProfileCleanupRule`). Beware
-    legacy helpers (`SigninTestRule`, `SigninTestUtil`, `SyncTestUtil`,
-    `BookmarkTestUtil`) that call `getLastUsedRegularProfile()`.
-  - **Robolectric (Java unit tests):** Use two real profiles —
-    `TestProfile.createRegular("Default")` and
-    `TestProfile.createRegular("Profile 1")` (plus
-    `TestProfile.createIncognito(testProfile)`), `TestProfileProvider`, and
-    `FakeProfileAttributesStorage`.
+    `openNewWindowInNewProfileFast(name)`,
+    `BasePageStation.Builder#inNewWindow(profile)`). For
+    `@Batch(Batch.PER_CLASS)`, add `MultiProfileCleanupRule` at a higher
+    `@Rule(order = ...)` (or inner in a `RuleChain`) so it tears down before the
+    activity rule. It assumes a `Default` start and leaves `Default` state
+    intact (clean it in `@After`); deleted profiles stay in
+    memory/`getLoadedProfiles()` until process exit. Beware legacy helpers
+    (`SigninTestRule`, `SigninTestUtil`, `SyncTestUtil`, `BookmarkTestUtil`)
+    that call `getLastUsedRegularProfile()`.
+  - **Robolectric (Java unit tests):** Use two `TestProfile.createRegular(...)`
+    profiles (`"Default"`, `"Profile 1"`, plus `createIncognito(testProfile)`),
+    `TestProfileProvider`, `FakeProfileAttributesStorage`, and per-profile
+    `UserPrefs.setPrefServiceForTesting(profile, ...)` (with
+    `PrefService.createForTesting()`).
   - **C++ `unit_tests`:** Call `TestingProfileManager::SetUp()` and
     `CreateTestingProfile(...)` to test with multiple `TestingProfile`
     instances.

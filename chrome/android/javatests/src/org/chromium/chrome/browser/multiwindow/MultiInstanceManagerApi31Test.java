@@ -40,6 +40,7 @@ import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.DoNotBatch;
+import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.MinAndroidSdkLevel;
 import org.chromium.base.test.util.Restriction;
@@ -472,6 +473,7 @@ public class MultiInstanceManagerApi31Test {
 
     @Test
     @LargeTest
+    @Feature("Multi-Profile")
     @Restriction(DeviceRestriction.RESTRICTION_TYPE_NON_AUTO)
     @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
     @DisabledTest(message = "crbug.com/590138463: Opens URL in other-profile window.")
@@ -504,6 +506,7 @@ public class MultiInstanceManagerApi31Test {
 
     @Test
     @LargeTest
+    @Feature("Multi-Profile")
     @Restriction(DeviceRestriction.RESTRICTION_TYPE_NON_AUTO)
     @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
     @DisabledTest(message = "crbug.com/590138463: Offers other-profile window in picker.")
@@ -535,6 +538,7 @@ public class MultiInstanceManagerApi31Test {
 
     @Test
     @LargeTest
+    @Feature("Multi-Profile")
     @Restriction(DeviceRestriction.RESTRICTION_TYPE_NON_AUTO)
     @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
     @DisabledTest(message = "crbug.com/590138463: Reopened window restores under Default profile.")

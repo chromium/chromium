@@ -39,6 +39,7 @@ import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.DisabledTest;
+import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.MinAndroidSdkLevel;
@@ -316,6 +317,7 @@ public class QuickDeleteControllerTest {
 
     @Test
     @LargeTest
+    @Feature("Multi-Profile")
     @MinAndroidSdkLevel(
             value = VERSION_CODES.S,
             reason = "Multi-instance singleInstancePerTask requires API 31+")

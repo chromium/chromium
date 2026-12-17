@@ -22,6 +22,7 @@ import org.chromium.base.test.transit.SimpleConditions;
 import org.chromium.base.test.transit.TransitAsserts;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.DisabledTest;
+import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.MinAndroidSdkLevel;
 import org.chromium.base.test.util.Restriction;
@@ -78,6 +79,7 @@ public class MultiProfileSettingsActivityTest {
 
     @Test
     @LargeTest
+    @Feature("Multi-Profile")
     @DisabledTest(message = "https://crbug.com/40254448")
     public void testSettingsActivityUsesLaunchingWindowProfile() {
         WebPageStation firstWindow = mCtaTestRule.startOnBlankPage();
