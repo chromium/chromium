@@ -1873,7 +1873,7 @@ chromium-metrics-reviews@google.com.
   <int value="49" label="COOKIE_CONFLICT (Obsolete)"/>
   <int value="50" label="NON_EMPTY_BROWSING_INSTANCE (Obsolete)"/>
   <int value="51" label="NAVIGATION_INTERCEPTED"/>
-  <int value="52" label="PRERENDERING_DISABLED"/>
+  <int value="52" label="PRERENDERING_DISABLED (Obsolete)"/>
   <int value="53" label="CELLULAR_NETWORK"/>
   <int value="54" label="BLOCK_THIRD_PARTY_COOKIES"/>
   <int value="55" label="CREDENTIAL_MANAGER_API (Obsolete)"/>

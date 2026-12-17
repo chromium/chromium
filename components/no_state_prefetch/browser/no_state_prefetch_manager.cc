@@ -470,21 +470,6 @@ bool NoStatePrefetchManager::IsLowEndDevice() const {
   return base::SysInfo::IsLowEndDevice();
 }
 
-bool NoStatePrefetchManager::IsPredictionEnabled(Origin origin) {
-  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-
-  // <link rel=prerender> origins ignore the network state and the privacy
-  // settings. Web developers should be able prefetch with all possible privacy
-  // settings. This would avoid web devs coming up with creative ways to
-  // prefetch in cases they are not allowed to do so.
-  if (origin == ORIGIN_LINK_REL_PRERENDER_SAMEDOMAIN ||
-      origin == ORIGIN_LINK_REL_PRERENDER_CROSSDOMAIN) {
-    return true;
-  }
-
-  return delegate_->IsNetworkPredictionPreferenceEnabled();
-}
-
 void NoStatePrefetchManager::MaybePreconnect(const GURL& url_arg) const {
   delegate_->MaybePreconnect(url_arg);
 }
@@ -528,13 +513,10 @@ NoStatePrefetchManager::StartPrefetchingWithPreconnectFallback(
     return nullptr;
   }
 
-  if (!IsPredictionEnabled(origin)) {
-    FinalStatus final_status = FINAL_STATUS_PRERENDERING_DISABLED;
-    SkipNoStatePrefetchContentsAndMaybePreconnect(url, origin, final_status);
-    SetPreloadingEligibility(attempt.get(),
-                             PreloadingEligibility::kPreloadingDisabled);
-    return nullptr;
-  }
+  // <link rel=prerender> origins ignore the network state and the privacy
+  // settings. Web developers should be able to prefetch with all possible
+  // privacy settings. This would avoid web devs coming up with creative ways to
+  // prefetch in cases they are not allowed to do so.
 
   // Check if enough time has passed since the last prefetch.
   if (!DoesRateLimitAllowPrefetch()) {
