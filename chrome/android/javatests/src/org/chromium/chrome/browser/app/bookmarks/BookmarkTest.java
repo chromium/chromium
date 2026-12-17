@@ -10,6 +10,7 @@ import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.RootMatchers.isPlatformPopup;
 import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
@@ -2420,6 +2421,19 @@ public class BookmarkTest {
         assertNotEquals(wasInitiallySelected, improvedBookmarkRow.isSelectedForTesting());
     }
 
+    private void clickRowMoreMenuItem(ImprovedBookmarkRow row, String itemText) {
+        ListMenuButton moreButton = row.findViewById(R.id.more);
+        assertEquals(View.VISIBLE, moreButton.getVisibility());
+        runOnUiThreadBlocking(
+                () -> {
+                    assertTrue(moreButton.isAttachedToWindow());
+                    moreButton.callOnClick();
+                    assertTrue(moreButton.getHost().isMenuShowing());
+                });
+        onView(withId(R.id.menu_list)).inRoot(isPlatformPopup()).check(matches(isDisplayed()));
+        onView(withText(itemText)).inRoot(isPlatformPopup()).perform(click());
+    }
+
     private void startSelectionThroughMoreMenu(ImprovedBookmarkRow improvedBookmarkRow) {
         assertFalse(
                 "Selection can only be started through the more menu, use"
@@ -2428,16 +2442,12 @@ public class BookmarkTest {
         toggleSelectionAndEndAnimation(
                 improvedBookmarkRow,
                 () -> {
-                    View moreButton = improvedBookmarkRow.findViewById(R.id.more);
-                    assertEquals(View.VISIBLE, moreButton.getVisibility());
-                    runOnUiThreadBlocking(moreButton::callOnClick);
-
                     // Doesn't have a stable id to look up with. Use resolved text instead.
                     String selectText =
                             improvedBookmarkRow
                                     .getResources()
                                     .getString(R.string.bookmark_item_select);
-                    onView(withText(selectText)).perform(click());
+                    clickRowMoreMenuItem(improvedBookmarkRow, selectText);
                 });
     }
 
@@ -2445,6 +2455,15 @@ public class BookmarkTest {
             ImprovedBookmarkRow improvedBookmarkRow, Runnable toggleRowImpl) {
         boolean wasInitiallySelected = improvedBookmarkRow.isSelectedForTesting();
         toggleRowImpl.run();
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    if (!wasInitiallySelected) {
+                        Criteria.checkThat(
+                                mDelegate.getSelectionDelegate().isSelectionEnabled(), is(true));
+                    }
+                    Criteria.checkThat(
+                            improvedBookmarkRow.isSelectedForTesting(), not(wasInitiallySelected));
+                });
         runOnUiThreadBlocking(
                 () -> {
                     // TODO: Is this even necessary?
