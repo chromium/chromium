@@ -2100,4 +2100,161 @@ TEST_F(WidgetPlatformPageHandlerTest,
   EXPECT_EQ(legacy_module_ids_getter_call_count_, 1);
 }
 
+TEST_F(WidgetPlatformPageHandlerTest,
+       ResetWidgetPresetRestoresLegacySeededClassicWhilePreviewingAndSyncs) {
+  WidgetPlatformStatePtr initial_state = CaptureUpdateState();
+  ASSERT_TRUE(initial_state);
+  ASSERT_EQ(initial_state->active_preset_id, ntp::kClassicWidgetPresetId);
+  ASSERT_TRUE(initial_state->previewing);
+  ASSERT_EQ(initial_state->layout.size(), 4u);
+  ASSERT_EQ(legacy_module_ids_getter_call_count_, 1);
+  const base::ListValue initial_productivity =
+      GetSavedPresetLayout(ntp::kProductivityWidgetPresetId)->Clone();
+
+  testing::StrictMock<MockPage> second_page;
+  mojo::Remote<ntp::widget_platform::mojom::PageHandler> second_remote;
+  WidgetPlatformPageHandler second_handler(
+      second_remote.BindNewPipeAndPassReceiver(),
+      second_page.BindAndGetRemote(), &prefs_, module_id_details_,
+      MakeLegacyModuleIdsGetter());
+
+  WidgetPlatformStatePtr reset_state;
+  WidgetPlatformStatePtr second_state;
+  EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_))
+      .WillOnce([&](WidgetPlatformStatePtr s) { reset_state = std::move(s); });
+  EXPECT_CALL(second_page, SetWidgetPlatformState(_))
+      .WillOnce([&](WidgetPlatformStatePtr s) { second_state = std::move(s); });
+  handler_->ResetWidgetPreset(ntp::kClassicWidgetPresetId);
+  mock_page_->FlushForTesting();
+  second_page.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(mock_page_.get());
+  testing::Mock::VerifyAndClearExpectations(&second_page);
+
+  ASSERT_TRUE(reset_state);
+  EXPECT_EQ(reset_state->active_preset_id, ntp::kClassicWidgetPresetId);
+  EXPECT_TRUE(reset_state->previewing);
+  EXPECT_THAT(reset_state->layout, IsEmpty());
+  ASSERT_TRUE(second_state);
+  EXPECT_EQ(second_state->active_preset_id, ntp::kClassicWidgetPresetId);
+  EXPECT_TRUE(second_state->previewing);
+  EXPECT_THAT(second_state->layout, IsEmpty());
+  EXPECT_EQ(legacy_module_ids_getter_call_count_, 1);
+
+  const base::ListValue* saved_classic =
+      GetSavedPresetLayout(ntp::kClassicWidgetPresetId);
+  ASSERT_TRUE(saved_classic);
+  EXPECT_TRUE(saved_classic->empty());
+  EXPECT_EQ(*GetSavedPresetLayout(ntp::kProductivityWidgetPresetId),
+            initial_productivity);
+
+  // Repeating the reset when already at the built-in default is a no-op.
+  const base::DictValue after_reset = presets_pref().Clone();
+  handler_->ResetWidgetPreset(ntp::kClassicWidgetPresetId);
+  mock_page_->FlushForTesting();
+  second_page.FlushForTesting();
+  EXPECT_EQ(presets_pref(), after_reset);
+}
+
+TEST_F(WidgetPlatformPageHandlerTest,
+       ResetWidgetPresetRestoresActiveAndInactiveEditedPresets) {
+  ASSERT_TRUE(CaptureUpdateState());
+  ASSERT_TRUE(CapturePush([&] {
+    ntp::SetWidgetModulesDisabled(&prefs_, {ntp_modules::kDriveModuleId},
+                                  /*disabled=*/true);
+  }));
+
+  ASSERT_TRUE(CapturePush([&] {
+    handler_->SetActiveWidgetPreset(ntp::kProductivityWidgetPresetId, false);
+  }));
+  ASSERT_TRUE(CapturePush([&] {
+    handler_->SetWidgetSize(ntp_modules::kDriveModuleId, WidgetSize::New(2, 1));
+  }));
+  ASSERT_TRUE(CapturePush([&] {
+    handler_->SetWidgetPosition(ntp_modules::kDriveModuleId,
+                                ntp_modules::kGoogleCalendarModuleId);
+  }));
+  ASSERT_TRUE(CapturePush([&] {
+    ntp::SetWidgetModulesDisabled(&prefs_, {ntp_modules::kLaunchpadModuleId},
+                                  /*disabled=*/true);
+  }));
+  const base::ListValue edited_classic =
+      GetSavedPresetLayout(ntp::kClassicWidgetPresetId)->Clone();
+
+  // Resetting active `productivity` restores its default widgets, order, and
+  // sizes without altering `classic`, `active_preset_id`, or `previewing`.
+  WidgetPlatformStatePtr productivity_reset_state;
+  EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_))
+      .WillOnce([&](WidgetPlatformStatePtr s) {
+        productivity_reset_state = std::move(s);
+      });
+  handler_->ResetWidgetPreset(ntp::kProductivityWidgetPresetId);
+  mock_page_->FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(mock_page_.get());
+
+  ASSERT_TRUE(productivity_reset_state);
+  EXPECT_EQ(productivity_reset_state->active_preset_id,
+            ntp::kProductivityWidgetPresetId);
+  EXPECT_FALSE(productivity_reset_state->previewing);
+  EXPECT_THAT(
+      productivity_reset_state->layout,
+      ElementsAre(
+          MatchesLayoutItem(ntp_modules::kGoogleCalendarModuleId, 1, 1, true),
+          MatchesLayoutItem(ntp_modules::kDriveModuleId, 1, 1, true),
+          MatchesLayoutItem(ntp_modules::kLaunchpadModuleId, 2, 1, true)));
+  EXPECT_EQ(*GetSavedPresetLayout(ntp::kClassicWidgetPresetId), edited_classic);
+
+  // Resetting inactive `classic` clears its layout without switching
+  // `active_preset_id` or altering `productivity`.
+  WidgetPlatformStatePtr classic_reset_state;
+  EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_))
+      .WillOnce([&](WidgetPlatformStatePtr s) {
+        classic_reset_state = std::move(s);
+      });
+  handler_->ResetWidgetPreset(ntp::kClassicWidgetPresetId);
+  mock_page_->FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(mock_page_.get());
+
+  ASSERT_TRUE(classic_reset_state);
+  EXPECT_EQ(classic_reset_state->active_preset_id,
+            ntp::kProductivityWidgetPresetId);
+  EXPECT_FALSE(classic_reset_state->previewing);
+  EXPECT_THAT(
+      classic_reset_state->layout,
+      ElementsAre(
+          MatchesLayoutItem(ntp_modules::kGoogleCalendarModuleId, 1, 1, true),
+          MatchesLayoutItem(ntp_modules::kDriveModuleId, 1, 1, true),
+          MatchesLayoutItem(ntp_modules::kLaunchpadModuleId, 2, 1, true)));
+  const base::ListValue* saved_classic =
+      GetSavedPresetLayout(ntp::kClassicWidgetPresetId);
+  ASSERT_TRUE(saved_classic);
+  EXPECT_TRUE(saved_classic->empty());
+}
+
+TEST_F(WidgetPlatformPageHandlerTest,
+       ResetWidgetPresetIgnoresUnknownIdAndWritesOnlyTargetWhenEmpty) {
+  handler_->ResetWidgetPreset("unknown");
+  handler_->ResetWidgetPreset("");
+  mock_page_->FlushForTesting();
+  EXPECT_TRUE(presets_pref().empty());
+
+  WidgetPlatformStatePtr state;
+  EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_))
+      .WillOnce([&](WidgetPlatformStatePtr s) { state = std::move(s); });
+  handler_->ResetWidgetPreset(ntp::kClassicWidgetPresetId);
+  mock_page_->FlushForTesting();
+
+  ASSERT_TRUE(state);
+  EXPECT_EQ(state->active_preset_id, std::nullopt);
+  EXPECT_TRUE(state->previewing);
+  EXPECT_THAT(state->layout, IsEmpty());
+  EXPECT_EQ(legacy_module_ids_getter_call_count_, 0);
+  EXPECT_FALSE(presets_pref().contains(ntp::kWidgetPlatformActivePresetIdKey));
+  EXPECT_FALSE(presets_pref().contains(ntp::kWidgetPlatformPreviewingKey));
+  const base::ListValue* saved_classic =
+      GetSavedPresetLayout(ntp::kClassicWidgetPresetId);
+  ASSERT_TRUE(saved_classic);
+  EXPECT_TRUE(saved_classic->empty());
+  EXPECT_EQ(GetSavedPresetLayout(ntp::kProductivityWidgetPresetId), nullptr);
+}
+
 }  // namespace

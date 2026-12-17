@@ -117,6 +117,7 @@ class WidgetPlatformPageHandler
   void SetFocusModeEnabled(bool enabled) override;
   void UpdateFocusModeEnabled() override;
   void SetBrowseWidgetsDismissed(bool dismissed) override;
+  void ResetWidgetPreset(const std::string& preset_id) override;
 
  private:
   void OnWidgetPlatformPresetsPrefChanged();
