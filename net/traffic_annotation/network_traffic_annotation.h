@@ -58,9 +58,7 @@ struct PartialNetworkTrafficAnnotationTag;
 struct NetworkTrafficAnnotationTag {
   const int32_t unique_id_hash_code;
 
-  bool operator==(const NetworkTrafficAnnotationTag& other) const {
-    return unique_id_hash_code == other.unique_id_hash_code;
-  }
+  bool operator==(const NetworkTrafficAnnotationTag& other) const = default;
 
   static NetworkTrafficAnnotationTag NotReached() { NOTREACHED(); }
 
@@ -284,9 +282,8 @@ struct MutableNetworkTrafficAnnotationTag {
 
   int32_t unique_id_hash_code;
 
-  bool operator==(const MutableNetworkTrafficAnnotationTag& other) const {
-    return unique_id_hash_code == other.unique_id_hash_code;
-  }
+  bool operator==(const MutableNetworkTrafficAnnotationTag& other) const =
+      default;
 
   explicit operator NetworkTrafficAnnotationTag() const {
     DCHECK(is_valid());

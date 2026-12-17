@@ -319,7 +319,6 @@ class NET_EXPORT IPAddress {
   static bool CreateIPv6Mask(IPAddress* ip_address, size_t mask_prefix_length);
 
   bool operator==(const IPAddress& that) const;
-  bool operator!=(const IPAddress& that) const;
   bool operator<(const IPAddress& that) const;
 
   // Must be a valid address (per IsValid()).

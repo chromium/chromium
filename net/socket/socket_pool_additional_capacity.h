@@ -70,10 +70,7 @@ class NET_EXPORT_PRIVATE SocketPoolAdditionalCapacity {
   }
 
   friend bool operator==(const SocketPoolAdditionalCapacity& lhs,
-                         const SocketPoolAdditionalCapacity& rhs) {
-    return lhs.base_ == rhs.base_ && lhs.capacity_ == rhs.capacity_ &&
-           lhs.minimum_ == rhs.minimum_ && lhs.noise_ == rhs.noise_;
-  }
+                         const SocketPoolAdditionalCapacity& rhs) = default;
 
  private:
   enum class SocketPoolAction { kAllocation, kRelease };

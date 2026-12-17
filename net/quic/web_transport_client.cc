@@ -90,9 +90,7 @@ WebTransportCloseInfo::WebTransportCloseInfo(uint32_t code,
     : code(code), reason(reason) {}
 WebTransportCloseInfo::~WebTransportCloseInfo() = default;
 bool WebTransportCloseInfo::operator==(
-    const WebTransportCloseInfo& other) const {
-  return code == other.code && reason == other.reason;
-}
+    const WebTransportCloseInfo& other) const = default;
 
 WebTransportClientVisitor::~WebTransportClientVisitor() = default;
 

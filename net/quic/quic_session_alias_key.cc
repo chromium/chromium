@@ -21,9 +21,7 @@ bool QuicSessionAliasKey::operator<(const QuicSessionAliasKey& other) const {
          std::tie(other.destination_, other.session_key_);
 }
 
-bool QuicSessionAliasKey::operator==(const QuicSessionAliasKey& other) const {
-  return destination_ == other.destination_ &&
-         session_key_ == other.session_key_;
-}
+bool QuicSessionAliasKey::operator==(const QuicSessionAliasKey& other) const =
+    default;
 
 }  // namespace net

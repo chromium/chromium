@@ -708,9 +708,7 @@ void QuicSessionPool::QuicCryptoClientConfigOwner::OnReleaseMemory() {
 }
 
 bool QuicSessionPool::QuicCryptoClientConfigKey::operator==(
-    const QuicSessionPool::QuicCryptoClientConfigKey& other) const {
-  return Tie() == other.Tie();
-}
+    const QuicSessionPool::QuicCryptoClientConfigKey& other) const = default;
 
 bool QuicSessionPool::QuicCryptoClientConfigKey::operator<(
     const QuicSessionPool::QuicCryptoClientConfigKey& other) const {

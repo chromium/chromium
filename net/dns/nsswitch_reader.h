@@ -53,10 +53,7 @@ class NET_EXPORT_PRIVATE NsswitchReader {
   };
 
   struct ServiceAction {
-    bool operator==(const ServiceAction& other) const {
-      return std::tie(negated, status, action) ==
-             std::tie(other.negated, other.status, other.action);
-    }
+    bool operator==(const ServiceAction& other) const = default;
 
     bool negated;
     Status status;

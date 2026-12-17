@@ -353,13 +353,7 @@ bool IPAddress::CreateIPv6Mask(IPAddress* ip_address,
                       kIPv6AddressSize);
 }
 
-bool IPAddress::operator==(const IPAddress& that) const {
-  return ip_address_ == that.ip_address_;
-}
-
-bool IPAddress::operator!=(const IPAddress& that) const {
-  return ip_address_ != that.ip_address_;
-}
+bool IPAddress::operator==(const IPAddress& that) const = default;
 
 bool IPAddress::operator<(const IPAddress& that) const {
   // Sort IPv4 before IPv6.

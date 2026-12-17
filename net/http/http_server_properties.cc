@@ -72,11 +72,7 @@ bool HttpServerProperties::ServerInfo::empty() const {
 }
 
 bool HttpServerProperties::ServerInfo::operator==(
-    const ServerInfo& other) const {
-  return supports_spdy == other.supports_spdy &&
-         alternative_services == other.alternative_services &&
-         server_network_stats == other.server_network_stats;
-}
+    const ServerInfo& other) const = default;
 
 HttpServerProperties::ServerInfoMapKey::ServerInfoMapKey(
     url::SchemeHostPort server,
@@ -121,11 +117,7 @@ bool HttpServerProperties::QuicServerInfoMapKey::operator<(
 
 // Used in tests.
 bool HttpServerProperties::QuicServerInfoMapKey::operator==(
-    const QuicServerInfoMapKey& other) const {
-  return std::tie(server_id, privacy_mode, network_anonymization_key) ==
-         std::tie(other.server_id, other.privacy_mode,
-                  other.network_anonymization_key);
-}
+    const QuicServerInfoMapKey& other) const = default;
 
 HttpServerProperties::ServerInfoMap::ServerInfoMap()
     : base::LRUCache<ServerInfoMapKey, ServerInfo>(kMaxServerInfoEntries) {}

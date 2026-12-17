@@ -48,10 +48,7 @@ bool MDnsCache::Key::operator<(const MDnsCache::Key& other) const {
          std::tie(other.name_lowercase_, other.type_, other.optional_);
 }
 
-bool MDnsCache::Key::operator==(const MDnsCache::Key& key) const {
-  return type_ == key.type_ && name_lowercase_ == key.name_lowercase_ &&
-         optional_ == key.optional_;
-}
+bool MDnsCache::Key::operator==(const MDnsCache::Key& key) const = default;
 
 // static
 MDnsCache::Key MDnsCache::Key::CreateFor(const RecordParsed* record) {

@@ -130,9 +130,8 @@ DnsOverHttpsConfig DnsOverHttpsConfig::FromStringLax(
   return DnsOverHttpsConfig(std::move(servers));
 }
 
-bool DnsOverHttpsConfig::operator==(const DnsOverHttpsConfig& other) const {
-  return servers() == other.servers();
-}
+bool DnsOverHttpsConfig::operator==(const DnsOverHttpsConfig& other) const =
+    default;
 
 std::string DnsOverHttpsConfig::ToString() const {
   if (std::ranges::all_of(servers(), &DnsOverHttpsServerConfig::IsSimple)) {
