@@ -75,7 +75,12 @@ suite('TodoItem', () => {
 
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
-    loadTimeData.overrideValues({kLaunchpad: true, can_act_on_web: false});
+    loadTimeData.overrideValues({
+      kLaunchpad: true,
+      can_act_on_web: false,
+      kTaskLevelFeedbackFormUrl:
+          'https://docs.google.com/forms/d/e/test/viewform',
+    });
     launchpadHandler = TestMock.fromClass(LaunchpadPageHandlerRemote);
     const {instance: launchpadInstance} =
         launchpadBrowserProxyFactory.createForTest(launchpadHandler);
@@ -364,7 +369,12 @@ suite('TodoItem', () => {
             'https://example.com/rsvp', 'Complete the RSVP form.',
             'Fill RSVP')];
 
-        loadTimeData.overrideValues({kLaunchpad: true, can_act_on_web: false});
+        loadTimeData.overrideValues({
+          kLaunchpad: true,
+          can_act_on_web: false,
+          kTaskLevelFeedbackFormUrl:
+              'https://docs.google.com/forms/d/e/test/viewform',
+        });
         await createItem({title: 'RSVP', actions});
         assertNull(query('#runTaskButton'));
         let openTabButton = query<CrButtonElement>('#openTabButton')!;
@@ -687,6 +697,10 @@ suite('TodoItem', () => {
   });
 
   test('thumbs up and down record feedback and open form', async () => {
+    loadTimeData.overrideValues({
+      kTaskLevelFeedbackFormUrl:
+          '  https://docs.google.com/forms/d/e/test/viewform  ',
+    });
     const openedUrls: Array<{url: string, target?: string}> = [];
     const origOpen = window.open;
     window.open = ((url?: string|URL, target?: string) => {
@@ -725,6 +739,10 @@ suite('TodoItem', () => {
       assertEquals(1, openedUrls.length);
       assertEquals('_blank', openedUrls[0]!.target);
       const likedUrl = new URL(openedUrls[0]!.url);
+      assertEquals(
+          'https://docs.google.com/forms/d/e/test/viewform',
+          `${likedUrl.origin}${likedUrl.pathname}`);
+      assertEquals('pp_url', likedUrl.searchParams.get('usp'));
       assertEquals('Liked', likedUrl.searchParams.get('entry.1262687224'));
       assertEquals(
           'Review doc / Read Q4 summary / https://docs.google.com/doc/1 / 0.85',
@@ -764,6 +782,42 @@ suite('TodoItem', () => {
       window.open = origOpen;
     }
   });
+
+  test(
+      'thumbs up records feedback without opening form when kTaskLevelFeedbackFormUrl is empty or invalid',
+      async () => {
+        const openedUrls: Array<{url: string, target?: string}> = [];
+        const origOpen = window.open;
+        window.open = ((url?: string|URL, target?: string) => {
+                        openedUrls.push({url: String(url), target});
+                        return null;
+                      }) as typeof window.open;
+
+        try {
+          for (const url of ['', '   ', 'javascript:alert(1)']) {
+            loadTimeData.overrideValues({kTaskLevelFeedbackFormUrl: url});
+            document.body.innerHTML = window.trustedTypes!.emptyHTML;
+            launchpadHandler.resetResolver('setTaskFeedback');
+            launchpadHandler.setResultFor(
+                'setTaskFeedback', Promise.resolve({success: true}));
+
+            item = document.createElement('todo-item');
+            updateModel({id: 'task-no-form', title: 'No form URL'});
+            item.feedbackMode = true;
+            document.body.appendChild(item);
+            await microtasksFinished();
+
+            query<CrIconButtonElement>('#thumbsUp')!.click();
+            await launchpadHandler.whenCalled('setTaskFeedback');
+            await microtasksFinished();
+
+            assertEquals(true, item.liked);
+            assertEquals(0, openedUrls.length);
+          }
+        } finally {
+          window.open = origOpen;
+        }
+      });
 
   test(
       'menu feedback item opens trimmed kBugReportUrl when configured',

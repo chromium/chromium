@@ -17,7 +17,7 @@ ${!this.isSidePanel_ ? html`
     </div>
     ${this.currentView_ === 'launchpad' && this.launchpadEnabled_ ? html`
       <div class="header-actions">
-        ${this.feedbackModeEnabled_ ? html`
+        ${this.feedbackModeEnabled_ && this.hasGeneralFeedbackFormUrl_() ? html`
           <cr-button id="giveFeedbackButton"
               class="give-feedback-button"
               @click="${this.onGiveFeedbackClick_}">

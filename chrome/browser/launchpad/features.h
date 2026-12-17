@@ -21,6 +21,8 @@ BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kFetchTasksCooldown);
 BASE_DECLARE_FEATURE_PARAM(size_t, kMaxTaskFeedbackCacheSize);
 BASE_DECLARE_FEATURE_PARAM(std::string, kDebuggingDocUrl);
 BASE_DECLARE_FEATURE_PARAM(std::string, kBugReportUrl);
+BASE_DECLARE_FEATURE_PARAM(std::string, kGeneralFeedbackFormUrl);
+BASE_DECLARE_FEATURE_PARAM(std::string, kTaskLevelFeedbackFormUrl);
 BASE_DECLARE_FEATURE_PARAM(bool, kBackgroundTaskGeneration);
 BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kBackgroundTaskGenerationInterval);
 BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kTaskGenerationTimeout);

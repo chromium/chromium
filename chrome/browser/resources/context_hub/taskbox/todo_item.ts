@@ -23,9 +23,6 @@ import type {LaunchpadTask, SourceReference} from '../launchpad_types.mojom-webu
 import {getCss} from './todo_item.css.js';
 import {getHtml} from './todo_item.html.js';
 
-// TODO(crbug.com/597105882): Move this URL into config.
-const FIRST_PARTY_FORM_URL =
-    'https://docs.google.com/forms/d/e/1FAIpQLSdKC1R7AWz6L0rRlCsCkF9cT7Q4KqGCU8mfT2qNFyWscUVo8g/viewform';
 const ENTRY_LIKED = 'entry.1262687224';
 const ENTRY_DETAILS = 'entry.809272442';
 
@@ -147,6 +144,10 @@ export class TodoItemElement extends CrLitElement {
   private readonly bugReportUrl_: string =
       loadTimeData.valueExists('kBugReportUrl') ?
       loadTimeData.getString('kBugReportUrl').trim() :
+      '';
+  private readonly taskLevelFeedbackFormUrl_: string =
+      loadTimeData.valueExists('kTaskLevelFeedbackFormUrl') ?
+      loadTimeData.getString('kTaskLevelFeedbackFormUrl').trim() :
       '';
   // Guards against stale feedback IPC settlement clearing locks or mutating
   // state after the item's task `id` changes or the element disconnects.
@@ -280,7 +281,7 @@ export class TodoItemElement extends CrLitElement {
       return;
     }
 
-    if (nextLiked === null) {
+    if (nextLiked === null || !isWebUrl(this.taskLevelFeedbackFormUrl_)) {
       return;
     }
 
@@ -297,12 +298,11 @@ export class TodoItemElement extends CrLitElement {
       scoreStr,
     ].join(' / ');
 
-    const params = new URLSearchParams({
-      'usp': 'pp_url',
-      [ENTRY_LIKED]: nextLiked ? 'Liked' : 'Disliked',
-      [ENTRY_DETAILS]: details,
-    });
-    window.open(`${FIRST_PARTY_FORM_URL}?${params.toString()}`, '_blank');
+    const formUrl = new URL(this.taskLevelFeedbackFormUrl_);
+    formUrl.searchParams.set('usp', 'pp_url');
+    formUrl.searchParams.set(ENTRY_LIKED, nextLiked ? 'Liked' : 'Disliked');
+    formUrl.searchParams.set(ENTRY_DETAILS, details);
+    window.open(formUrl.toString(), '_blank');
   }
 
   protected hasBugReportUrl_(): boolean {

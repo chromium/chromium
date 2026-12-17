@@ -29,7 +29,11 @@ suite('ContextHubApp', () => {
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     resetUrlAndStorage();
-    loadTimeData.overrideValues({kLaunchpad: false, kProjectResume: false});
+    loadTimeData.overrideValues({
+      kLaunchpad: false,
+      kProjectResume: false,
+      kGeneralFeedbackFormUrl: '',
+    });
     handler = TestMock.fromClass(PageHandlerRemote);
     handler.setResultFor(
         'getAllMemoryBankEntries', Promise.resolve({entries: []}));
@@ -216,7 +220,10 @@ suite('ContextHubApp', () => {
   test(
       'shows header feedback controls only on launchpad and syncs toggle',
       async () => {
-        loadTimeData.overrideValues({kLaunchpad: true});
+        loadTimeData.overrideValues({
+          kLaunchpad: true,
+          kGeneralFeedbackFormUrl: '  https://forms.example.com/feedback  ',
+        });
         await createApp();
 
         assertTrue(!!app.shadowRoot.querySelector('.webui-header'));
@@ -243,8 +250,7 @@ suite('ContextHubApp', () => {
           window.open = origOpen;
         }
         assertEquals(1, openedUrls.length);
-        assertEquals(
-            'https://forms.gle/sfEC2J7QBuz6zmbD7', openedUrls[0]![0]);
+        assertEquals('https://forms.example.com/feedback', openedUrls[0]![0]);
         assertEquals('_blank', openedUrls[0]![1]);
 
         toggle.click();
@@ -269,5 +275,20 @@ suite('ContextHubApp', () => {
         assertNull(app.shadowRoot.querySelector('#giveFeedbackButton'));
         assertFalse(
             app.shadowRoot.querySelector('ai-taskbox')!.feedbackModeEnabled);
+      });
+
+  test(
+      'hides giveFeedbackButton when kGeneralFeedbackFormUrl is empty or invalid',
+      async () => {
+        for (const url of ['', '   ', 'javascript:alert(1)']) {
+          loadTimeData.overrideValues({
+            kLaunchpad: true,
+            kGeneralFeedbackFormUrl: url,
+          });
+          await createApp();
+
+          assertNull(app.shadowRoot.querySelector('#giveFeedbackButton'));
+          assertTrue(!!app.shadowRoot.querySelector('#feedbackModeToggle'));
+        }
       });
 });

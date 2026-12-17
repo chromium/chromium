@@ -27,8 +27,17 @@ import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import {getCss} from './app.css.js';
 import {getHtml} from './app.html.js';
 
-// TODO(crbug.com/597105882): Pass in via config.
-const GENERAL_FEEDBACK_FORM_URL = 'https://forms.gle/sfEC2J7QBuz6zmbD7';
+function isWebUrl(url: string): boolean {
+  if (!url) {
+    return false;
+  }
+  try {
+    const {protocol} = new URL(url);
+    return protocol === 'https:' || protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
 
 export type ViewType = 'launchpad'|'memory-banks'|'tab-groups'|'topics'|
     'jumpstart'|'record-replay'|'project-resume';
@@ -125,6 +134,10 @@ export class ContextHubAppElement extends CrLitElement {
   protected readonly isSidePanel_: boolean = isSidePanelMode();
   protected readonly launchpadEnabled_: boolean = isLaunchpadEnabled();
   protected readonly projectResumeEnabled_: boolean = isProjectResumeEnabled();
+  private readonly generalFeedbackFormUrl_: string =
+      loadTimeData.valueExists('kGeneralFeedbackFormUrl') ?
+      loadTimeData.getString('kGeneralFeedbackFormUrl').trim() :
+      '';
 
   override connectedCallback() {
     super.connectedCallback();
@@ -164,8 +177,15 @@ export class ContextHubAppElement extends CrLitElement {
     this.feedbackModeEnabled_ = e.detail;
   }
 
+  protected hasGeneralFeedbackFormUrl_(): boolean {
+    return isWebUrl(this.generalFeedbackFormUrl_);
+  }
+
   protected onGiveFeedbackClick_() {
-    window.open(GENERAL_FEEDBACK_FORM_URL, '_blank');
+    if (!this.hasGeneralFeedbackFormUrl_()) {
+      return;
+    }
+    window.open(this.generalFeedbackFormUrl_, '_blank');
   }
 
   protected getCurrentViewElement_() {

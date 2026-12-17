@@ -62,10 +62,16 @@ ContextHubUI::ContextHubUI(content::WebUI* web_ui)
                      launchpad::LaunchpadService::CanActOnWeb(profile));
   source->AddString("kBugReportUrl",
                     launchpad::features::kBugReportUrl.Get());
+  source->AddString("kGeneralFeedbackFormUrl",
+                    launchpad::features::kGeneralFeedbackFormUrl.Get());
+  source->AddString("kTaskLevelFeedbackFormUrl",
+                    launchpad::features::kTaskLevelFeedbackFormUrl.Get());
 #else
   source->AddBoolean("kLaunchpad", false);
   source->AddBoolean("can_act_on_web", false);
   source->AddString("kBugReportUrl", "");
+  source->AddString("kGeneralFeedbackFormUrl", "");
+  source->AddString("kTaskLevelFeedbackFormUrl", "");
 #endif
   source->AddBoolean(
       "kSmartSearch",

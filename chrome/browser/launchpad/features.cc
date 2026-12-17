@@ -35,6 +35,24 @@ BASE_FEATURE_PARAM(std::string, kDebuggingDocUrl, &kLaunchpad, "");
 // Empty by default; configured via Finch.
 BASE_FEATURE_PARAM(std::string, kBugReportUrl, &kLaunchpad, "");
 
+// URL opened when the user clicks "Give feedback" in the Launchpad header.
+// TODO(crbug.com/597105882): Change default to "" once the Finch config rolls
+// out.
+BASE_FEATURE_PARAM(std::string,
+                   kGeneralFeedbackFormUrl,
+                   &kLaunchpad,
+                   "https://forms.gle/sfEC2J7QBuz6zmbD7");
+
+// URL opened when the user thumbs-up or thumbs-down a Launchpad task.
+// TODO(crbug.com/597105882): Change default to "" once the Finch config rolls
+// out.
+BASE_FEATURE_PARAM(
+    std::string,
+    kTaskLevelFeedbackFormUrl,
+    &kLaunchpad,
+    "https://docs.google.com/forms/d/e/"
+    "1FAIpQLSdKC1R7AWz6L0rRlCsCkF9cT7Q4KqGCU8mfT2qNFyWscUVo8g/viewform");
+
 // Enables client-side background task generation in `LaunchpadService`
 // (on startup, sign-in/account changes, power resume, and periodically).
 BASE_FEATURE_PARAM(bool, kBackgroundTaskGeneration, &kLaunchpad, true);
