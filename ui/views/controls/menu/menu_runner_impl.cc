@@ -69,8 +69,7 @@ MenuRunnerImplInterface* MenuRunnerImplInterface::Create(
     ui::MenuModel* menu_model,
     int32_t run_types,
     base::RepeatingClosure on_menu_closed_callback) {
-  return MenuRunnerImpl::CreateForMenuModel(menu_model,
-                                            std::move(on_menu_closed_callback));
+  return MenuRunnerImpl::Create(menu_model, std::move(on_menu_closed_callback));
 }
 #endif
 
@@ -97,23 +96,20 @@ class MenuRunnerImpl::ScopedDeletionGuard {
 };
 
 // static
-MenuRunnerImpl* MenuRunnerImpl::CreateForMenuModel(
+MenuRunnerImpl* MenuRunnerImpl::Create(
+    std::unique_ptr<MenuItemView> menu,
+    std::unique_ptr<MenuDelegate> owned_delegate) {
+  return new MenuRunnerImpl(std::move(menu), std::move(owned_delegate));
+}
+
+// static
+MenuRunnerImpl* MenuRunnerImpl::Create(
     ui::MenuModel* menu_model,
     base::RepeatingClosure on_menu_closed_callback) {
   auto adapter = std::make_unique<MenuModelAdapter>(
       menu_model, std::move(on_menu_closed_callback));
   std::unique_ptr<MenuItemView> menu = adapter->CreateMenu();
   return new MenuRunnerImpl(std::move(menu), std::move(adapter));
-}
-
-MenuRunnerImpl::MenuRunnerImpl(std::unique_ptr<MenuItemView> menu)
-    : MenuRunnerImpl(std::move(menu), /*owned_delegate=*/nullptr) {}
-
-MenuRunnerImpl::MenuRunnerImpl(std::unique_ptr<MenuItemView> menu,
-                               std::unique_ptr<MenuDelegate> owned_delegate)
-    : owned_delegate_(std::move(owned_delegate)), menu_(std::move(menu)) {
-  CHECK(menu_);
-  CHECK(!owned_delegate_ || menu_->GetDelegate() == owned_delegate_.get());
 }
 
 bool MenuRunnerImpl::IsRunning() const {
@@ -328,6 +324,13 @@ void MenuRunnerImpl::SiblingMenuCreated(MenuItemView* menu) {
   if (menu != menu_.get() && sibling_menus_.count(menu) == 0) {
     sibling_menus_.insert(menu);
   }
+}
+
+MenuRunnerImpl::MenuRunnerImpl(std::unique_ptr<MenuItemView> menu,
+                               std::unique_ptr<MenuDelegate> owned_delegate)
+    : owned_delegate_(std::move(owned_delegate)), menu_(std::move(menu)) {
+  CHECK(menu_);
+  CHECK(!owned_delegate_ || menu_->GetDelegate() == owned_delegate_.get());
 }
 
 MenuRunnerImpl::~MenuRunnerImpl() {

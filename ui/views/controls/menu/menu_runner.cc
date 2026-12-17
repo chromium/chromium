@@ -35,8 +35,8 @@ MenuRunner::MenuRunner(std::unique_ptr<MenuItemView> menu,
                        int32_t run_types,
                        std::unique_ptr<MenuDelegate> owned_delegate)
     : run_types_(run_types),
-      impl_(new internal::MenuRunnerImpl(std::move(menu),
-                                         std::move(owned_delegate))) {}
+      impl_(internal::MenuRunnerImpl::Create(std::move(menu),
+                                             std::move(owned_delegate))) {}
 
 MenuRunner::~MenuRunner() {
   // Release causes the deletion of the object.

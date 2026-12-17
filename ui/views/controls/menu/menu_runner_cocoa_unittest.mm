@@ -124,8 +124,7 @@ class MenuRunnerCocoaTest : public ViewsTestBase,
     if (GetParam() == MenuType::NATIVE) {
       runner_ = new internal::MenuRunnerImplCocoa(menu_.get(), on_close);
     } else {
-      runner_ =
-          internal::MenuRunnerImpl::CreateForMenuModel(menu_.get(), on_close);
+      runner_ = internal::MenuRunnerImpl::Create(menu_.get(), on_close);
     }
     EXPECT_FALSE(runner_->IsRunning());
   }

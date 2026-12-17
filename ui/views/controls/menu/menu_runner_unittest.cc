@@ -733,7 +733,7 @@ class MenuRunnerImplTest : public MenuRunnerTest {
 // crash on ASAN bots.
 TEST_F(MenuRunnerImplTest, NestedMenuRunnersDestroyedOutOfOrder) {
   internal::MenuRunnerImpl* menu_runner =
-      new internal::MenuRunnerImpl(CreateMenuItemView());
+      internal::MenuRunnerImpl::Create(CreateMenuItemView());
   menu_runner->RunMenuAt(owner(), nullptr, gfx::Rect(),
                          MenuAnchorPosition::kTopLeft);
 
@@ -742,7 +742,7 @@ TEST_F(MenuRunnerImplTest, NestedMenuRunnersDestroyedOutOfOrder) {
   menu_item_view2->AppendMenuItem(1, u"One");
 
   internal::MenuRunnerImpl* menu_runner2 =
-      new internal::MenuRunnerImpl(std::move(menu_item_view2));
+      internal::MenuRunnerImpl::Create(std::move(menu_item_view2));
   menu_runner2->RunMenuAt(
       owner(), nullptr, gfx::Rect(), MenuAnchorPosition::kTopLeft,
       ui::mojom::MenuSourceType::kNone, MenuRunner::IS_NESTED);
@@ -776,7 +776,7 @@ TEST_F(MenuRunnerImplTest, SubmenuReentrantDestructionDuringReshow) {
   ASSERT_TRUE(nested_submenu);
 
   internal::MenuRunnerImpl* menu_runner =
-      new internal::MenuRunnerImpl(std::move(root));
+      internal::MenuRunnerImpl::Create(std::move(root));
   menu_runner->RunMenuAt(owner(), nullptr, gfx::Rect(gfx::Size(200, 200)),
                          MenuAnchorPosition::kTopLeft);
 
@@ -835,7 +835,7 @@ TEST_F(MenuRunnerImplTest, NestedRunnerReleasedDuringShowAtSafe) {
   sub_item->AppendMenuItem(101, u"Leaf");
 
   internal::MenuRunnerImpl* menu_runner =
-      new internal::MenuRunnerImpl(std::move(root));
+      internal::MenuRunnerImpl::Create(std::move(root));
   menu_runner->RunMenuAt(owner(), nullptr, gfx::Rect(gfx::Size(200, 200)),
                          MenuAnchorPosition::kTopLeft);
 
@@ -848,7 +848,7 @@ TEST_F(MenuRunnerImplTest, NestedRunnerReleasedDuringShowAtSafe) {
   nested_sub_item->AppendMenuItem(201, u"NestedLeaf");
 
   internal::MenuRunnerImpl* nested_runner =
-      new internal::MenuRunnerImpl(std::move(nested_root));
+      internal::MenuRunnerImpl::Create(std::move(nested_root));
   nested_runner->RunMenuAt(owner(), nullptr, gfx::Rect(gfx::Size(200, 200)),
                            MenuAnchorPosition::kTopLeft,
                            ui::mojom::MenuSourceType::kNone,
@@ -905,7 +905,7 @@ TEST_F(MenuRunnerImplDeathTest, MenuControllerDeletedDuringShowAtCHECK) {
   sub_item->AppendMenuItem(101, u"Leaf");
 
   internal::MenuRunnerImpl* menu_runner =
-      new internal::MenuRunnerImpl(std::move(root));
+      internal::MenuRunnerImpl::Create(std::move(root));
   menu_runner->RunMenuAt(owner(), nullptr, gfx::Rect(gfx::Size(200, 200)),
                          MenuAnchorPosition::kTopLeft);
 
@@ -921,7 +921,7 @@ TEST_F(MenuRunnerImplDeathTest, MenuControllerDeletedDuringShowAtCHECK) {
   nested_sub_item->AppendMenuItem(201, u"NestedLeaf");
 
   internal::MenuRunnerImpl* nested_runner =
-      new internal::MenuRunnerImpl(std::move(nested_root));
+      internal::MenuRunnerImpl::Create(std::move(nested_root));
   nested_runner->RunMenuAt(owner(), nullptr, gfx::Rect(gfx::Size(200, 200)),
                            MenuAnchorPosition::kTopLeft,
                            ui::mojom::MenuSourceType::kNone,
@@ -974,7 +974,7 @@ TEST_F(MenuRunnerImplTest, MenuHostDeferredDuringShowAt) {
   sub_item->AppendMenuItem(101, u"Leaf");
 
   internal::MenuRunnerImpl* menu_runner =
-      new internal::MenuRunnerImpl(std::move(root));
+      internal::MenuRunnerImpl::Create(std::move(root));
   menu_runner->RunMenuAt(owner(), nullptr, gfx::Rect(gfx::Size(200, 200)),
                          MenuAnchorPosition::kTopLeft);
 
@@ -987,7 +987,7 @@ TEST_F(MenuRunnerImplTest, MenuHostDeferredDuringShowAt) {
   nested_sub_item->AppendMenuItem(201, u"NestedLeaf");
 
   internal::MenuRunnerImpl* nested_runner =
-      new internal::MenuRunnerImpl(std::move(nested_root));
+      internal::MenuRunnerImpl::Create(std::move(nested_root));
   nested_runner->RunMenuAt(owner(), nullptr, gfx::Rect(gfx::Size(200, 200)),
                            MenuAnchorPosition::kTopLeft,
                            ui::mojom::MenuSourceType::kNone,
@@ -1040,7 +1040,7 @@ TEST_F(MenuRunnerImplTest, MenuControllerDeferredDestructionDuringShowAt) {
   sub_item->AppendMenuItem(101, u"Leaf");
 
   internal::MenuRunnerImpl* menu_runner =
-      new internal::MenuRunnerImpl(std::move(root));
+      internal::MenuRunnerImpl::Create(std::move(root));
   menu_runner->RunMenuAt(owner(), nullptr, gfx::Rect(gfx::Size(200, 200)),
                          MenuAnchorPosition::kTopLeft);
 
@@ -1054,7 +1054,7 @@ TEST_F(MenuRunnerImplTest, MenuControllerDeferredDestructionDuringShowAt) {
   nested_sub_item->AppendMenuItem(201, u"NestedLeaf");
 
   internal::MenuRunnerImpl* nested_runner =
-      new internal::MenuRunnerImpl(std::move(nested_root));
+      internal::MenuRunnerImpl::Create(std::move(nested_root));
   nested_runner->RunMenuAt(owner(), nullptr, gfx::Rect(gfx::Size(200, 200)),
                            MenuAnchorPosition::kTopLeft,
                            ui::mojom::MenuSourceType::kNone,
@@ -1101,7 +1101,7 @@ TEST_F(MenuRunnerImplTest, MenuControllerRecreatedWhileOnCallStack) {
   sub_item->AppendMenuItem(101, u"Leaf");
 
   internal::MenuRunnerImpl* menu_runner =
-      new internal::MenuRunnerImpl(std::move(root));
+      internal::MenuRunnerImpl::Create(std::move(root));
   menu_runner->RunMenuAt(owner(), nullptr, gfx::Rect(gfx::Size(200, 200)),
                          MenuAnchorPosition::kTopLeft);
 
@@ -1116,7 +1116,7 @@ TEST_F(MenuRunnerImplTest, MenuControllerRecreatedWhileOnCallStack) {
   nested_sub_item->AppendMenuItem(201, u"NestedLeaf");
 
   internal::MenuRunnerImpl* nested_runner =
-      new internal::MenuRunnerImpl(std::move(nested_root));
+      internal::MenuRunnerImpl::Create(std::move(nested_root));
   nested_runner->RunMenuAt(owner(), nullptr, gfx::Rect(gfx::Size(200, 200)),
                            MenuAnchorPosition::kTopLeft,
                            ui::mojom::MenuSourceType::kNone,
@@ -1135,7 +1135,7 @@ TEST_F(MenuRunnerImplTest, MenuControllerRecreatedWhileOnCallStack) {
         // OpenMenuImpl, start a new drop menu runner on the SAME owner widget.
         auto root2 = std::make_unique<TestMenuItemView>(menu_delegate());
         internal::MenuRunnerImpl* menu_runner2 =
-            new internal::MenuRunnerImpl(std::move(root2));
+            internal::MenuRunnerImpl::Create(std::move(root2));
         menu_runner2->RunMenuAt(
             owner(), nullptr, gfx::Rect(gfx::Size(100, 100)),
             MenuAnchorPosition::kTopLeft, ui::mojom::MenuSourceType::kNone,
@@ -1179,7 +1179,7 @@ TEST_F(MenuRunnerImplTest, MenuControllerRecreatedWhileOnCallStack) {
 // (crbug.com/683087).
 TEST_F(MenuRunnerImplTest, MenuRunnerDestroyedWithNoActiveController) {
   internal::MenuRunnerImpl* menu_runner =
-      new internal::MenuRunnerImpl(CreateMenuItemView());
+      internal::MenuRunnerImpl::Create(CreateMenuItemView());
   menu_runner->RunMenuAt(owner(), nullptr, gfx::Rect(),
                          MenuAnchorPosition::kTopLeft,
                          ui::mojom::MenuSourceType::kNone, 0);
@@ -1195,7 +1195,7 @@ TEST_F(MenuRunnerImplTest, MenuRunnerDestroyedWithNoActiveController) {
   menu_item_view2->AppendMenuItem(1, u"One");
 
   internal::MenuRunnerImpl* menu_runner2 =
-      new internal::MenuRunnerImpl(std::move(menu_item_view2));
+      internal::MenuRunnerImpl::Create(std::move(menu_item_view2));
   menu_runner2->RunMenuAt(
       owner(), nullptr, gfx::Rect(), MenuAnchorPosition::kTopLeft,
       ui::mojom::MenuSourceType::kNone, MenuRunner::FOR_DROP);
@@ -1246,7 +1246,7 @@ MenuRunnerDestructionTest::CreateTestViewsDelegate() {
 // MenuRunner does not occur.
 TEST_F(MenuRunnerDestructionTest, MenuRunnerDestroyedDuringReleaseRef) {
   internal::MenuRunnerImpl* menu_runner =
-      new internal::MenuRunnerImpl(CreateMenuItemView());
+      internal::MenuRunnerImpl::Create(CreateMenuItemView());
   ViewTracker menu_tracker(menu_item_view());
   menu_runner->RunMenuAt(owner(), nullptr, {}, MenuAnchorPosition::kTopLeft,
                          ui::mojom::MenuSourceType::kNone, 0);
@@ -1273,7 +1273,7 @@ TEST_F(MenuRunnerDestructionTest, MenuRunnerDestroyedDuringReleaseRef) {
 // accessibility event on the previously focused view (crbug.com/1022592).
 TEST_F(MenuRunnerImplTest, FocusOnMenuClose) {
   internal::MenuRunnerImpl* menu_runner =
-      new internal::MenuRunnerImpl(CreateMenuItemView());
+      internal::MenuRunnerImpl::Create(CreateMenuItemView());
 
   // Create test button that has focus.
   auto button_managed = std::make_unique<LabelButton>();
@@ -1336,7 +1336,7 @@ TEST_F(MenuRunnerImplTest, FocusOnMenuCloseDeleteAfterRun) {
   button->RequestFocus();
 
   internal::MenuRunnerImpl* menu_runner =
-      new internal::MenuRunnerImpl(CreateMenuItemView());
+      internal::MenuRunnerImpl::Create(CreateMenuItemView());
   menu_runner->RunMenuAt(owner(), nullptr, gfx::Rect(),
                          MenuAnchorPosition::kTopLeft);
   EXPECT_TRUE(menu_runner->IsRunning());
@@ -1530,7 +1530,7 @@ class ReleaseOnMenuClosedDelegate : public TestMenuDelegate {
 // SubmenuView::Hide() on both the use and free stacks.
 TEST_F(MenuRunnerImplTest, SubmenuHideUseAfterFreeViaWidgetHide) {
   internal::MenuRunnerImpl* menu_runner =
-      new internal::MenuRunnerImpl(CreateMenuItemView());
+      internal::MenuRunnerImpl::Create(CreateMenuItemView());
   menu_runner->RunMenuAt(owner(), nullptr, gfx::Rect(),
                          MenuAnchorPosition::kTopLeft,
                          ui::mojom::MenuSourceType::kNone, 0);

@@ -22,8 +22,7 @@ MenuRunnerImplInterface* MenuRunnerImplInterface::Create(
     return new MenuRunnerImplMac(menu_model,
                                  std::move(on_menu_closed_callback));
   }
-  return MenuRunnerImpl::CreateForMenuModel(menu_model,
-                                            std::move(on_menu_closed_callback));
+  return MenuRunnerImpl::Create(menu_model, std::move(on_menu_closed_callback));
 }
 
 MenuRunnerImplMac::MenuRunnerImplMac(
