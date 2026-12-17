@@ -3790,10 +3790,7 @@ ci.builder(
         ],
     ),
     ssd = None,
-    # TODO(crbug.com/568037510): Enable gardener_rotations once stable.
-    gardener_rotations = args.ignore_default(None),
-    # TODO(crbug.com/568037510): Enable tree_closing once stable.
-    tree_closing = False,
+    tree_closing = True,
     console_view_entry = consoles.console_view_entry(
         # TODO(crbug.com/568037510): Change to "on_cq|x64" once mirrored on CQ.
         category = "builder_tester|x64",

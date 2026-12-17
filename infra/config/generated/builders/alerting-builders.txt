@@ -270,6 +270,7 @@ ci/android-12l-x64-rel-cq
 ci/android-13-x64-rel
 ci/android-14-arm64-rel
 ci/android-14-automotive-landscape-x64-rel
+ci/android-14-automotive-landscape-x64-rel-cq
 ci/android-14-tablet-landscape-arm64-rel
 ci/android-14-x64-rel
 ci/android-15-tablet-landscape-x64-rel
@@ -446,6 +447,7 @@ try/android-12l-x64-rel-cq
 try/android-13-x64-rel
 try/android-14-arm64-rel
 try/android-14-automotive-landscape-x64-rel
+try/android-14-automotive-landscape-x64-rel-cq
 try/android-14-tablet-landscape-arm64-rel
 try/android-14-x64-rel
 try/android-15-tablet-landscape-x64-rel
