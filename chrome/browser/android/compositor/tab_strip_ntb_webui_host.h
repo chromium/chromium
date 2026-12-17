@@ -70,7 +70,6 @@ class TabStripNtbWebUiHost
   scoped_refptr<cc::slim::Layer> GetLayer();
 
   // content::WebContentsObserver:
-  void RenderFrameCreated(content::RenderFrameHost* render_frame_host) override;
   void RenderFrameHostChanged(content::RenderFrameHost* old_host,
                               content::RenderFrameHost* new_host) override;
   void PrimaryMainFrameRenderProcessGone(

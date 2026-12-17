@@ -28,13 +28,11 @@
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
-#include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/input/web_keyboard_event.h"
 #include "third_party/blink/public/common/input/web_mouse_event.h"
 #include "third_party/jni_zero/jni_zero.h"
-#include "third_party/skia/include/core/SkColor.h"
 #include "ui/android/view_android.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/events/keycodes/keyboard_codes.h"
@@ -203,13 +201,6 @@ scoped_refptr<cc::slim::Layer> TabStripNtbWebUiHost::GetLayer() {
     return nullptr;
   }
   return web_contents_->GetNativeView()->GetLayer();
-}
-
-void TabStripNtbWebUiHost::RenderFrameCreated(
-    content::RenderFrameHost* render_frame_host) {
-  if (content::RenderWidgetHostView* view = render_frame_host->GetView()) {
-    view->SetBackgroundColor(SK_ColorTRANSPARENT);
-  }
 }
 
 void TabStripNtbWebUiHost::RenderFrameHostChanged(
