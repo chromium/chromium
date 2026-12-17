@@ -7,7 +7,11 @@
 #include <inttypes.h>
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <iterator>
+#include <limits>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -17,6 +21,7 @@
 #include "puffin/src/bit_reader.h"
 #include "puffin/src/include/puffin/common.h"
 #include "puffin/src/include/puffin/puffer.h"
+#include "puffin/src/include/puffin/stream.h"
 #include "puffin/src/logging.h"
 #include "puffin/src/puff_writer.h"
 
@@ -66,6 +71,30 @@ struct ExtentData {
   bool operator<(const ExtentData& other) const { return Compare(other) < 0; }
   bool operator==(const ExtentData& other) const { return Compare(other) == 0; }
 };
+
+uint64_t CeilDiv8(uint64_t bits) {
+  return bits / 8 + (bits % 8 != 0 ? 1 : 0);
+}
+
+bool CheckedAdd(uint64_t a, uint64_t b, uint64_t* out) {
+  if (a > std::numeric_limits<uint64_t>::max() - b) {
+    return false;
+  }
+  *out = a + b;
+  return true;
+}
+
+// Maximum compressed byte span a valid deflate extent can occupy for a given
+// puff-size budget. Every token in `Puffer::PuffDeflate` consumes at most 47
+// bits per 3 puff bytes (under 2x), plus at most 2 partial boundary bytes.
+uint64_t MaxReadSizeForPuffBudget(uint64_t puff_budget) {
+  constexpr uint64_t kMaxUnoverflowed =
+      (std::numeric_limits<uint64_t>::max() - 2) / 2;
+  if (puff_budget > kMaxUnoverflowed) {
+    return std::numeric_limits<uint64_t>::max();
+  }
+  return puff_budget * 2 + 2;
+}
 
 }  // namespace
 
@@ -311,68 +340,130 @@ bool LocateDeflatesInZipArchive(const Buffer& data,
 bool FindPuffLocations(const UniqueStreamPtr& src,
                        const vector<BitExtent>& deflates,
                        vector<ByteExtent>* puffs,
-                       uint64_t* out_puff_size) {
+                       uint64_t* out_puff_size,
+                       std::optional<uint64_t> max_puff_size) {
+  TEST_AND_RETURN_FALSE(src && puffs && out_puff_size);
+
+  uint64_t src_size = 0;
+  TEST_AND_RETURN_FALSE(src->GetSize(&src_size));
+
+  // Skip `Puffer` construction when there are no deflates and return the raw
+  // size after checking `max_puff_size`.
+  if (deflates.empty()) {
+    TEST_AND_RETURN_FALSE(!max_puff_size.has_value() ||
+                          src_size <= *max_puff_size);
+    *out_puff_size = src_size;
+    return true;
+  }
+
+  // Validate extent bounds/order and pre-compute raw bytes and read ranges
+  // before puffing.
+  struct DeflatePlan {
+    uint64_t read_start_byte = 0;
+    size_t read_size = 0;
+    uint64_t raw_bytes_before = 0;
+  };
+  vector<DeflatePlan> plans;
+  plans.reserve(deflates.size());
+  uint64_t total_raw_bytes = 0;
+  uint64_t max_plan_read_size = 0;
+  uint64_t prev_end_bit = 0;
+  uint64_t prev_end_byte_floor = 0;
+  for (const BitExtent& deflate : deflates) {
+    uint64_t end_bit = 0;
+    TEST_AND_RETURN_FALSE(CheckedAdd(deflate.offset, deflate.length, &end_bit));
+    const uint64_t read_start_byte = deflate.offset / 8;
+    const uint64_t read_end_byte = CeilDiv8(end_bit);
+    TEST_AND_RETURN_FALSE(read_end_byte <= src_size);
+    const uint64_t read_size = read_end_byte - read_start_byte;
+    TEST_AND_RETURN_FALSE(read_size <= std::numeric_limits<size_t>::max());
+    TEST_AND_RETURN_FALSE(prev_end_bit <= deflate.offset);
+    max_plan_read_size = std::max(max_plan_read_size, read_size);
+
+    const uint64_t start_byte_ceil = CeilDiv8(deflate.offset);
+    // When the next deflate starts at the exact bit where the previous one
+    // ended (mid-byte), the shared byte has no leftover bits, so subtract 1
+    // to avoid counting it as a raw byte.
+    const uint64_t gap =
+        (prev_end_bit == deflate.offset && deflate.offset % 8 != 0) ? 1 : 0;
+    const uint64_t raw_before = start_byte_ceil - gap - prev_end_byte_floor;
+    plans.push_back(
+        {read_start_byte, static_cast<size_t>(read_size), raw_before});
+    TEST_AND_RETURN_FALSE(
+        CheckedAdd(total_raw_bytes, raw_before, &total_raw_bytes));
+
+    prev_end_bit = end_bit;
+    prev_end_byte_floor = end_bit / 8;
+  }
+
+  const uint64_t trailing_raw_bytes = src_size - prev_end_byte_floor;
+  TEST_AND_RETURN_FALSE(
+      CheckedAdd(total_raw_bytes, trailing_raw_bytes, &total_raw_bytes));
+  if (max_puff_size.has_value()) {
+    TEST_AND_RETURN_FALSE(total_raw_bytes <= *max_puff_size);
+    const uint64_t total_puff_budget = *max_puff_size - total_raw_bytes;
+    TEST_AND_RETURN_FALSE(max_plan_read_size <=
+                          MaxReadSizeForPuffBudget(total_puff_budget));
+  }
+
   Puffer puffer;
   Buffer deflate_buffer;
+  vector<ByteExtent> local_puffs;
+  local_puffs.reserve(deflates.size());
+  uint64_t total_puff_bytes = 0;
+  uint64_t cur_puff_offset = 0;
 
-  // Here accumulate the size difference between each corresponding deflate and
-  // puff. At the end we add this cummulative size difference to the size of the
-  // deflate stream to get the size of the puff stream. We use signed size
-  // because puff size could be smaller than deflate size.
-  int64_t total_size_difference = 0;
-  for (auto deflate = deflates.begin(); deflate != deflates.end(); ++deflate) {
-    // Read from src into deflate_buffer.
-    auto start_byte = deflate->offset / 8;
-    auto end_byte = (deflate->offset + deflate->length + 7) / 8;
-    deflate_buffer.resize(end_byte - start_byte);
-    TEST_AND_RETURN_FALSE(src->Seek(start_byte));
+  for (size_t i = 0; i < deflates.size(); ++i) {
+    const BitExtent& deflate = deflates[i];
+    const DeflatePlan& plan = plans[i];
+    std::optional<size_t> deflate_max_puff;
+    if (max_puff_size.has_value()) {
+      // `total_raw_bytes <= *max_puff_size` holds from the first pass, and each
+      // writer is capped to the remaining budget.
+      const uint64_t used = total_raw_bytes + total_puff_bytes;
+      TEST_AND_RETURN_FALSE(used <= *max_puff_size);
+      const uint64_t remaining = *max_puff_size - used;
+      TEST_AND_RETURN_FALSE(plan.read_size <=
+                            MaxReadSizeForPuffBudget(remaining));
+      deflate_max_puff = static_cast<size_t>(
+          std::min<uint64_t>(remaining, std::numeric_limits<size_t>::max()));
+    }
+
+    deflate_buffer.resize(plan.read_size);
+    TEST_AND_RETURN_FALSE(src->Seek(plan.read_start_byte));
     TEST_AND_RETURN_FALSE(
         src->Read(deflate_buffer.data(), deflate_buffer.size()));
-    // Find the size of the puff.
+
     BufferBitReader bit_reader(deflate_buffer.data(), deflate_buffer.size());
-    uint64_t bits_to_skip = deflate->offset % 8;
+    uint64_t bits_to_skip = deflate.offset % 8;
     TEST_AND_RETURN_FALSE(bit_reader.CacheBits(bits_to_skip));
     bit_reader.DropBits(bits_to_skip);
 
-    BufferPuffWriter puff_writer(nullptr, 0);
+    BufferPuffWriter puff_writer(nullptr, 0, deflate_max_puff);
     TEST_AND_RETURN_FALSE(
         puffer.PuffDeflate(&bit_reader, &puff_writer, nullptr));
     TEST_AND_RETURN_FALSE(deflate_buffer.size() == bit_reader.Offset());
 
-    // 1 if a deflate ends at the same byte that the next deflate starts and
-    // there is a few bits gap between them. In practice this may never happen,
-    // but it is a good idea to support it anyways. If there is a gap, the value
-    // of the gap will be saved as an integer byte to the puff stream. The parts
-    // of the byte that belogs to the deflates are shifted out.
-    int gap = 0;
-    if (deflate != deflates.begin()) {
-      auto prev_deflate = std::prev(deflate);
-      if ((prev_deflate->offset + prev_deflate->length == deflate->offset)
-          // If deflates are on byte boundary the gap will not be counted later,
-          // so we won't worry about it.
-          && (deflate->offset % 8 != 0)) {
-        gap = 1;
-      }
-    }
+    TEST_AND_RETURN_FALSE(
+        CheckedAdd(cur_puff_offset, plan.raw_bytes_before, &cur_puff_offset));
 
-    start_byte = ((deflate->offset + 7) / 8);
-    end_byte = (deflate->offset + deflate->length) / 8;
-    int64_t deflate_length_in_bytes = end_byte - start_byte;
+    const uint64_t puff_size = puff_writer.Size();
+    TEST_AND_RETURN_FALSE(
+        CheckedAdd(total_puff_bytes, puff_size, &total_puff_bytes));
 
-    // If there was no gap bits between the current and previous deflates, there
-    // will be no extra gap byte, so the offset will be shifted one byte back.
-    auto puff_offset = start_byte - gap + total_size_difference;
-    auto puff_size = puff_writer.Size();
-    // Add the location into puff.
-    puffs->emplace_back(puff_offset, puff_size);
-    total_size_difference +=
-        static_cast<int64_t>(puff_size) - deflate_length_in_bytes - gap;
+    local_puffs.emplace_back(cur_puff_offset, puff_size);
+
+    TEST_AND_RETURN_FALSE(
+        CheckedAdd(cur_puff_offset, puff_size, &cur_puff_offset));
   }
 
-  uint64_t src_size;
-  TEST_AND_RETURN_FALSE(src->GetSize(&src_size));
-  auto final_size = static_cast<int64_t>(src_size) + total_size_difference;
-  TEST_AND_RETURN_FALSE(final_size >= 0);
+  uint64_t final_size = 0;
+  TEST_AND_RETURN_FALSE(
+      CheckedAdd(total_raw_bytes, total_puff_bytes, &final_size));
+  // Defensive: per-deflate caps already enforce `final_size <= *max_puff_size`.
+  TEST_AND_RETURN_FALSE(!max_puff_size.has_value() ||
+                        final_size <= *max_puff_size);
+  puffs->insert(puffs->end(), local_puffs.begin(), local_puffs.end());
   *out_puff_size = final_size;
   return true;
 }

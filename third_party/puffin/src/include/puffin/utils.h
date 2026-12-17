@@ -5,6 +5,8 @@
 #ifndef SRC_INCLUDE_PUFFIN_UTILS_H_
 #define SRC_INCLUDE_PUFFIN_UTILS_H_
 
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -65,13 +67,21 @@ bool FindDeflateSubBlocks(const UniqueStreamPtr& src,
                           const std::vector<ByteExtent>& deflates,
                           std::vector<BitExtent>* subblock_deflates);
 
-// Finds the location of puffs in the deflate stream |src| based on the location
-// of |deflates| and populates the |puffs|. We assume |deflates| are sorted by
-// their offset value. |out_puff_size| will be the size of the puff stream.
+// Appends puff extents to `puffs` and sets `out_puff_size` to the total size of
+// the puffed stream for `deflates` in `src`. Requires `src`, `puffs`, and
+// `out_puff_size` to be non-null and `deflates` to be sorted, non-overlapping,
+// and within `src`. Leaving `max_puff_size` unset imposes no limit; `0` allows
+// only a zero-byte puffed stream. Returns false (leaving `puffs` and
+// `out_puff_size` unchanged) if inputs are invalid, puffing fails, or the
+// puffed stream size exceeds `*max_puff_size`. Buffers each compressed deflate
+// extent in memory before puffing (up to `2 * *max_puff_size + 2` bytes when
+// `max_puff_size` is set, or unbounded when unset); callers with a large cap
+// should also bound input or extent sizes to fit their memory budget.
 bool FindPuffLocations(const UniqueStreamPtr& src,
                        const std::vector<BitExtent>& deflates,
                        std::vector<ByteExtent>* puffs,
-                       uint64_t* out_puff_size);
+                       uint64_t* out_puff_size,
+                       std::optional<uint64_t> max_puff_size = std::nullopt);
 
 // Removes any BitExtents from both |extents1| and |extents2| if the data it
 // points to is found in both |extents1| and |extents2|. The order of the
