@@ -238,6 +238,7 @@ struct MockConfig {
   std::optional<SkColor> brand_text_color;
   std::string requested_label;
   std::vector<std::string> federations;
+  std::vector<std::string> formats;
 };
 
 struct MockIdpInfo {
@@ -435,6 +436,7 @@ class TestIdpNetworkRequestManager : public MockIdpNetworkRequestManager {
     for (const std::string& federation : config.federations) {
       idp_metadata.federations.emplace_back(federation);
     }
+    idp_metadata.formats = config.formats;
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
         base::BindOnce(std::move(callback),
@@ -2536,6 +2538,54 @@ TEST_F(RequestHandlerTest, ValidVcIssuanceEndpoint) {
   RunTest(kDefaultRequestParameters, kExpectationSuccess, configuration);
   EXPECT_TRUE(DidFetchWellKnownAndConfig());
   EXPECT_TRUE(DidFetch(FetchedEndpoint::ACCOUNTS));
+}
+
+// Test that a delegated request fails, without opening a pop-up window, if the
+// issuer responds with continue_on, which isn't supported yet.
+TEST_F(RequestHandlerTest, DelegatedRequestFailsOnContinueOn) {
+  base::test::ScopedFeatureList list;
+  list.InitAndEnableFeature(features::kFedCmDelegation);
+
+  MockConfiguration configuration = kConfigurationValid;
+  configuration.idp_info[kProviderUrlFull].config.vc_issuance_endpoint =
+      "https://idp.example/issuance";
+  configuration.idp_info[kProviderUrlFull].config.formats = {"hvt+jwt"};
+  configuration.continue_on =
+      GURL(kProviderUrlFull).Resolve("/more-permissions.php");
+
+  auto dialog_controller =
+      std::make_unique<TestDialogController>(configuration);
+  EXPECT_CALL(*dialog_controller, ShowModalDialog).Times(0);
+  SetDialogController(std::move(dialog_controller));
+
+  RequestExpectations expectations = {
+      RequestTokenStatus::kError,
+      FederatedRequestResult::kIdTokenInvalidResponse,
+      /*standalone_console_message=*/
+      "The VC issuance endpoint can't respond with continue_on yet.",
+      /*selected_idp_config_url=*/std::nullopt};
+  RunTest(kDefaultRequestParameters, expectations, configuration);
+}
+
+// Test that a delegated request fails, before the user is signed in, if the
+// issuer's token can't be presented to the RP.
+TEST_F(RequestHandlerTest, DelegatedRequestFailsOnUnpresentableToken) {
+  base::test::ScopedFeatureList list;
+  list.InitAndEnableFeature(features::kFedCmDelegation);
+  EXPECT_CALL(*test_permission_delegate_, GrantSharingPermission).Times(0);
+
+  MockConfiguration configuration = kConfigurationValid;
+  configuration.idp_info[kProviderUrlFull].config.vc_issuance_endpoint =
+      "https://idp.example/issuance";
+  configuration.idp_info[kProviderUrlFull].config.formats = {"hvt+jwt"};
+  // `kToken` isn't an SD-JWT.
+
+  RequestExpectations expectations = {
+      RequestTokenStatus::kError, FederatedRequestResult::kError,
+      /*standalone_console_message=*/std::nullopt,
+      /*selected_idp_config_url=*/std::nullopt};
+  RunTest(kDefaultRequestParameters, expectations, configuration);
+  EXPECT_TRUE(DidFetch(FetchedEndpoint::TOKEN));
 }
 
 // Test that request succeeds if config has a cross-origin vc_issuance_endpoint,

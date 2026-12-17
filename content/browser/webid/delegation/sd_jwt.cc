@@ -747,6 +747,39 @@ std::optional<std::vector<JSONString>> SdJwt::Disclose(
   return result;
 }
 
+std::optional<SdJwtKb> SdJwt::Present(const std::vector<std::string>& fields,
+                                      const std::string& aud,
+                                      const std::string& nonce,
+                                      const base::Time& iat,
+                                      Hasher hasher,
+                                      Signer signer) const {
+  std::vector<std::pair<std::string, JSONString>> named_disclosures;
+  for (const JSONString& json : disclosures) {
+    std::optional<base::ListValue> list =
+        base::JSONReader::ReadList(json.value(), base::JSON_PARSE_RFC);
+    if (!list) {
+      continue;
+    }
+    std::optional<Disclosure> disclosure = Disclosure::From(*list);
+    if (!disclosure) {
+      continue;
+    }
+    named_disclosures.emplace_back(disclosure->name, json);
+  }
+
+  std::optional<std::vector<JSONString>> selected =
+      Disclose(named_disclosures, fields);
+  if (!selected) {
+    return std::nullopt;
+  }
+
+  SdJwt presentation;
+  presentation.jwt = jwt;
+  presentation.disclosures = *std::move(selected);
+  return SdJwtKb::Create(presentation, aud, nonce, iat, std::move(hasher),
+                         std::move(signer));
+}
+
 // static
 std::optional<SdJwtKb> SdJwtKb::Create(const SdJwt& presentation,
                                        const std::string& aud,

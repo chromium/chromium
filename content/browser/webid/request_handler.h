@@ -6,6 +6,7 @@
 #define CONTENT_BROWSER_WEBID_REQUEST_HANDLER_H_
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -20,7 +21,6 @@
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
 #include "content/browser/webid/accounts_fetcher.h"
-#include "content/browser/webid/delegation/federated_sd_jwt_handler.h"
 #include "content/browser/webid/identity_provider_info.h"
 #include "content/browser/webid/identity_registry.h"
 #include "content/browser/webid/identity_registry_delegate.h"
@@ -36,6 +36,7 @@
 #include "content/public/browser/webid/dialog_controller.h"
 #include "content/public/browser/webid/federated_identity_api_permission_context_delegate.h"
 #include "content/public/browser/webid/federated_identity_permission_context_delegate.h"
+#include "crypto/keypair.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
 #include "third_party/blink/public/mojom/credentialmanagement/credential_manager.mojom.h"
 #include "third_party/blink/public/mojom/webid/federated_request.mojom-shared.h"
@@ -348,10 +349,12 @@ class CONTENT_EXPORT RequestHandler
       bool should_delay_callback);
   void OnTokenResponseReceived(
       blink::mojom::IdentityProviderRequestOptionsPtr idp,
+      std::optional<crypto::keypair::PrivateKey> holder_key,
       FetchStatus status,
       IdpNetworkRequestManager::TokenResult&& result);
   void OnContinueOnResponseReceived(
       blink::mojom::IdentityProviderRequestOptionsPtr idp,
+      bool is_delegated,
       FetchStatus status,
       const GURL& url);
 
@@ -524,7 +527,6 @@ class CONTENT_EXPORT RequestHandler
 
   std::unique_ptr<AccountsFetcher> fedcm_accounts_fetcher_;
 
-  std::unique_ptr<FederatedSdJwtHandler> federated_sdjwt_handler_;
 
   // TODO(crbug.com/40238075): Refactor these member variables introduced
   // through the multi IDP prototype implementation to make them less confusing.

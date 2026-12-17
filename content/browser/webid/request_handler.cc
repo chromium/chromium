@@ -4,8 +4,11 @@
 #include "content/browser/webid/request_handler.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <random>
+#include <string_view>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "base/barrier_closure.h"
@@ -26,6 +29,7 @@
 #include "base/strings/to_string.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
+#include "base/types/expected.h"
 #include "base/types/optional_util.h"
 #include "base/values.h"
 #include "content/browser/bad_message.h"
@@ -33,6 +37,9 @@
 #include "content/browser/devtools/devtools_instrumentation.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
+#include "content/browser/webid/delegation/http_message_signature.h"
+#include "content/browser/webid/delegation/jwt_signer.h"
+#include "content/browser/webid/delegation/sd_jwt.h"
 #include "content/browser/webid/fake_dialog_controller.h"
 #include "content/browser/webid/flags.h"
 #include "content/browser/webid/identity_registry.h"
@@ -57,6 +64,8 @@
 #include "content/public/common/content_client.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/common/page_visibility_state.h"
+#include "crypto/hash.h"
+#include "crypto/keypair.h"
 #include "mojo/public/cpp/base/values_mojom_traits.h"
 #include "net/http/http_request_headers.h"
 #include "services/network/public/cpp/is_potentially_trustworthy.h"
@@ -182,6 +191,63 @@ bool CompareAccountsForDisplay(const IdentityRequestAccountPtr& account1,
   }
   // If both have last used timestamp, prefer the latest.
   return *account1->last_used_timestamp > *account2->last_used_timestamp;
+}
+
+// Returns the Delegation API's issuance request to `issuance_url` for a token
+// of `format` about `account_id`: its JSON body, and the headers that sign it
+// with HTTP Message Signatures using `holder_key`, which they carry in
+// `Signature-Key`.
+// https://w3c-fedid.github.io/delegation/#fetching
+std::pair<std::string, net::HttpRequestHeaders> CreateIssuanceRequest(
+    const GURL& issuance_url,
+    std::string_view format,
+    std::string_view account_id,
+    const crypto::keypair::PrivateKey& holder_key) {
+  std::string body = *base::WriteJson(
+      base::DictValue().Set("format", format).Set("account_id", account_id));
+  net::HttpRequestHeaders headers =
+      CreateMessageSignatureHeaders(issuance_url, body, holder_key);
+  return {std::move(body), std::move(headers)};
+}
+
+std::vector<uint8_t> Sha256(std::string_view data) {
+  auto hash = crypto::hash::Sha256(base::as_byte_span(data));
+  return std::vector<uint8_t>(hash.begin(), hash.end());
+}
+
+// Binds the delegated credential `token`, which the issuer bound to
+// `holder_key`, to the RP at `audience` and to `idp`'s nonce, disclosing only
+// `idp`'s fields. Returns the presentation, or the status to fail the request
+// with.
+// https://w3c-fedid.github.io/delegation/#presenting
+base::expected<base::Value, std::optional<TokenStatus>>
+PresentDelegatedCredential(
+    const blink::mojom::IdentityProviderRequestOptions& idp,
+    const base::Value& token,
+    const std::string& audience,
+    crypto::keypair::PrivateKey holder_key) {
+  if (!token.is_string()) {
+    return base::unexpected(TokenStatus::kIdTokenInvalidResponse);
+  }
+  std::optional<base::ListValue> parsed =
+      sdjwt::SdJwt::Parse(token.GetString());
+  std::optional<sdjwt::SdJwt> sd_jwt =
+      parsed ? sdjwt::SdJwt::From(*parsed) : std::nullopt;
+  if (!sd_jwt) {
+    // TODO(crbug.com/380367784): introduce and use a more specific
+    // TokenStatus type for SD-JWTs.
+    return base::unexpected(std::nullopt);
+  }
+  std::optional<sdjwt::SdJwtKb> presentation = sd_jwt->Present(
+      idp.fields.value_or(std::vector<std::string>{
+          kDefaultFieldName, kDefaultFieldEmail, kDefaultFieldPicture}),
+      audience, idp.nonce, /*iat=*/base::Time::Now(),
+      base::BindRepeating(Sha256),
+      sdjwt::CreateJwtSigner(std::move(holder_key)));
+  if (!presentation) {
+    return base::unexpected(std::nullopt);
+  }
+  return base::Value(presentation->Serialize());
 }
 
 }  // namespace
@@ -1357,10 +1423,6 @@ void RequestHandler::OnAccountSelected(const GURL& idp_config_url,
   fedcm_metrics_->RecordContinueOnPopupTime(
       idp_config_url, select_account_time_ - accounts_dialog_display_time_);
 
-  IdpNetworkRequestManager::ContinueOnCallback continue_on = base::BindOnce(
-      &RequestHandler::OnContinueOnResponseReceived,
-      weak_ptr_factory_.GetWeakPtr(), idp_info.provider->Clone());
-
   IdpNetworkRequestManager::RedirectToCallback redirect_to;
   if (req_->can_accept_redirect_to()) {
     redirect_to = base::BindOnce(&RequestHandler::OnRedirectToResponseReceived,
@@ -1396,17 +1458,18 @@ void RequestHandler::OnAccountSelected(const GURL& idp_config_url,
   GURL endpoint;
   std::string query;
   net::HttpRequestHeaders extra_headers;
+  // A new key pair for this issuance request, which the issuer binds the token
+  // to. It is passed along to where the token is received, which binds the
+  // token to the RP with it, and discards it.
+  std::optional<crypto::keypair::PrivateKey> holder_key;
   if (idp_blindness) {
     // Checked previously.
     CHECK(IsDelegationEnabled(), base::NotFatalUntil::M163);
 
-    // The issuance request has a JSON body, which is signed with HTTP Message
-    // Signatures using the holder key.
     endpoint = idp_info.endpoints.issuance;
-    federated_sdjwt_handler_ = std::make_unique<FederatedSdJwtHandler>(
-        idp_info.provider, *delegated_format, render_frame_host(), this);
-    std::tie(query, extra_headers) =
-        federated_sdjwt_handler_->CreateIssuanceRequest(endpoint, account_id);
+    holder_key = crypto::keypair::PrivateKey::GenerateEcP256();
+    std::tie(query, extra_headers) = CreateIssuanceRequest(
+        endpoint, *delegated_format, account_id, *holder_key);
   } else {
     endpoint = idp_info.endpoints.token;
     query = ComputeUrlEncodedTokenPostData(
@@ -1418,11 +1481,16 @@ void RequestHandler::OnAccountSelected(const GURL& idp_config_url,
         idp_info.provider->config->federation);
   }
 
+  IdpNetworkRequestManager::ContinueOnCallback continue_on =
+      base::BindOnce(&RequestHandler::OnContinueOnResponseReceived,
+                     weak_ptr_factory_.GetWeakPtr(), idp_info.provider->Clone(),
+                     /*is_delegated=*/holder_key.has_value());
+
   network_manager_->SendTokenRequest(
       endpoint, account_id_, query, extra_headers, idp_blindness,
       base::BindOnce(&RequestHandler::OnTokenResponseReceived,
-                     weak_ptr_factory_.GetWeakPtr(),
-                     idp_info.provider->Clone()),
+                     weak_ptr_factory_.GetWeakPtr(), idp_info.provider->Clone(),
+                     std::move(holder_key)),
       std::move(continue_on), std::move(redirect_to),
       base::BindOnce(&RequestHandler::RecordErrorMetrics,
                      weak_ptr_factory_.GetWeakPtr(),
@@ -1649,12 +1717,26 @@ void RequestHandler::ShowModalDialog(DialogType dialog_type,
 
 void RequestHandler::OnContinueOnResponseReceived(
     IdentityProviderRequestOptionsPtr idp,
+    bool is_delegated,
     FetchStatus status,
     const GURL& continue_on) {
   id_assertion_response_time_ = base::TimeTicks::Now();
 
   GetContentClient()->browser()->LogWebFeatureForCurrentPage(
       &render_frame_host(), blink::mojom::WebFeature::kFedCmContinueOnResponse);
+
+  // TODO(crbug.com/597512787): support `continue_on` for delegated
+  // credentials, which needs the holder key when `IdentityProvider.resolve()`
+  // returns the token.
+  if (is_delegated) {
+    render_frame_host().AddMessageToConsole(
+        blink::mojom::ConsoleMessageLevel::kError,
+        "The VC issuance endpoint can't respond with continue_on yet.");
+    CompleteRequestWithError(FederatedRequestResult::kIdTokenInvalidResponse,
+                             TokenStatus::kIdTokenInvalidResponse,
+                             /*should_delay_callback=*/false);
+    return;
+  }
 
   // We only allow loading `continue_on` URLs that are valid HTTP(S) URLs
   // same-origin with the IdP.
@@ -1816,6 +1898,7 @@ void RequestHandler::ShowErrorDialog(const GURL& idp_config_url,
 
 void RequestHandler::OnTokenResponseReceived(
     IdentityProviderRequestOptionsPtr idp,
+    std::optional<crypto::keypair::PrivateKey> holder_key,
     FetchStatus status,
     IdpNetworkRequestManager::TokenResult&& result) {
   CHECK(result.token.has_value() || result.error.has_value());
@@ -1826,6 +1909,20 @@ void RequestHandler::OnTokenResponseReceived(
 
   bool should_show_error_ui =
       result.error || status.parse_status != ParseStatus::kSuccess;
+
+  // The token was requested from the VC issuance endpoint.
+  if (holder_key && !should_show_error_ui) {
+    base::expected<base::Value, std::optional<TokenStatus>> presentation =
+        PresentDelegatedCredential(*idp, *result.token, origin().Serialize(),
+                                   *std::move(holder_key));
+    if (!presentation.has_value()) {
+      CompleteRequestWithError(FederatedRequestResult::kError,
+                               presentation.error(),
+                               /*should_delay_callback=*/false);
+      return;
+    }
+    result.token = *std::move(presentation);
+  }
   auto complete_request_callback =
       should_show_error_ui
           ? base::BindOnce(&RequestHandler::ShowErrorDialog,
@@ -1931,19 +2028,6 @@ void RequestHandler::CompleteTokenRequest(const GURL& idp_config_url,
       id_assertion_response_time_ - start_time_ -
           (accounts_dialog_display_time_ -
            ready_to_display_accounts_dialog_time_));
-
-  // The token was requested from the VC issuance endpoint.
-  if (federated_sdjwt_handler_) {
-    if (token->is_string()) {
-      federated_sdjwt_handler_->ProcessSdJwt(token->GetString());
-      return;
-    } else {
-      CompleteRequestWithError(FederatedRequestResult::kError,
-                               TokenStatus::kIdTokenInvalidResponse,
-                               /*should_delay_callback=*/false);
-      return;
-    }
-  }
 
   CompleteRequest(FederatedRequestResult::kSuccess,
                   TokenStatus::kSuccessUsingTokenInHttpResponse,
@@ -2149,7 +2233,6 @@ void RequestHandler::CleanUp() {
   permission_delegate()->RemoveIdpSigninStatusObserver(this);
 
   fedcm_accounts_fetcher_.reset();
-  federated_sdjwt_handler_.reset();
   network_manager_.reset();
   fedcm_metrics_.reset();
 }
@@ -2292,19 +2375,6 @@ bool RequestHandler::OnResolve(GURL idp_config_url,
   }
 
   const base::Value& token = params->get_token();
-  // The token was requested from the VC issuance endpoint.
-  if (federated_sdjwt_handler_) {
-    if (token.is_string()) {
-      federated_sdjwt_handler_->ProcessSdJwt(token.GetString());
-      return true;
-    } else {
-      CompleteRequestWithError(FederatedRequestResult::kError,
-                               TokenStatus::kIdTokenInvalidResponse,
-                               /*should_delay_callback=*/false);
-      return false;
-    }
-  }
-
   CompleteRequest(FederatedRequestResult::kSuccess,
                   TokenStatus::kSuccessUsingIdentityProviderResolve,
                   /*token_error=*/std::nullopt, idp_config_url, token.Clone(),

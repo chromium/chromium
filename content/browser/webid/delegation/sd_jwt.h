@@ -324,6 +324,8 @@ struct CONTENT_EXPORT Disclosure {
 };
 
 // https://www.ietf.org/archive/id/draft-ietf-oauth-selective-disclosure-jwt-13.html
+struct SdJwtKb;
+
 struct CONTENT_EXPORT SdJwt {
   Jwt jwt;
   std::vector<JSONString> disclosures;
@@ -340,6 +342,17 @@ struct CONTENT_EXPORT SdJwt {
       const std::vector<std::string>& selector);
 
   std::string Serialize() const;
+
+  // Presents this SD-JWT, which the issuer bound to the holder's key: keeps
+  // only the disclosures named in `fields`, and adds a Key Binding JWT for
+  // `aud`, `nonce` and `iat`, signed with `signer`. Returns std::nullopt if
+  // this SD-JWT doesn't have one of `fields`.
+  std::optional<SdJwtKb> Present(const std::vector<std::string>& fields,
+                                 const std::string& aud,
+                                 const std::string& nonce,
+                                 const base::Time& iat,
+                                 Hasher hasher,
+                                 Signer signer) const;
 };
 
 // https://www.ietf.org/archive/id/draft-ietf-oauth-selective-disclosure-jwt-13.html#name-sd-jwt-and-sd-jwtkb-data-fo

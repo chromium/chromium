@@ -2300,8 +2300,6 @@ source_set("browser") {
     "webid/delegation/email_verifier_network_request_manager.h",
     "webid/delegation/evt_verifier.cc",
     "webid/delegation/evt_verifier.h",
-    "webid/delegation/federated_sd_jwt_handler.cc",
-    "webid/delegation/federated_sd_jwt_handler.h",
     "webid/delegation/http_message_signature.cc",
     "webid/delegation/http_message_signature.h",
     "webid/delegation/jwt_signer.cc",
