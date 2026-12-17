@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/action_chips_handler.h"
 
+#include <memory>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -14,6 +15,8 @@
 #include "base/time/time.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/contextual_search/contextual_search_web_contents_helper.h"
+#include "chrome/browser/page_load_metrics/chrome_navigation_initiator.h"
+#include "chrome/browser/renderer_host/chrome_navigation_ui_data.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/action_chips.mojom.h"
@@ -274,6 +277,8 @@ void ActionChipsHandler::NavigateToAim(
   content::OpenURLParams params =
       content::OpenURLParams::CreateBrowserInitiated(
           aim_url, disposition, ui::PAGE_TRANSITION_GENERATED);
+  params.navigation_ui_data = std::make_unique<ChromeNavigationUIData>(
+      chrome_navigation_initiator::kNewTabPageAiMode);
   web_contents_.get()->OpenURL(params,
                                /*navigation_handle_callback=*/{});
 }

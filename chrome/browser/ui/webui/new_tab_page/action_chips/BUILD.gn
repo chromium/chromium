@@ -51,7 +51,9 @@ source_set("action_chips") {
     "//chrome/browser/autocomplete",
     "//chrome/browser/autocomplete:aim_eligibility_service",
     "//chrome/browser/contextual_search",
+    "//chrome/browser/page_load_metrics",
     "//chrome/browser/profiles",
+    "//chrome/browser/renderer_host",
     "//chrome/browser/search_engines",
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/webui/new_tab_page/composebox/variations",
@@ -121,6 +123,10 @@ source_set("unit_tests") {
   # TabStripModel integration, which doesn't exist on Android.
   if (!is_android) {
     sources += [ "action_chips_handler_unittest.cc" ]
-    deps += [ "//chrome/browser/ui/tabs:test_support" ]
+    deps += [
+      "//chrome/browser/page_load_metrics",
+      "//chrome/browser/renderer_host",
+      "//chrome/browser/ui/tabs:test_support",
+    ]
   }
 }

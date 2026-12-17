@@ -23,6 +23,8 @@
 #include "base/time/time.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/page_load_metrics/chrome_navigation_initiator.h"
+#include "chrome/browser/renderer_host/chrome_navigation_ui_data.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_model.h"
@@ -901,6 +903,12 @@ TEST_F(ActionChipsHandlerTest, NavigateToAimOpensCorrectUrl) {
   EXPECT_THAT(opened_url.query(), testing::HasSubstr("test+query"));
   EXPECT_THAT(opened_url.query(), testing::HasSubstr("aep=198"));
 
+  ASSERT_TRUE(delegate.last_open_url_params()->navigation_ui_data);
+  const auto* ui_data = static_cast<const ChromeNavigationUIData*>(
+      delegate.last_open_url_params()->navigation_ui_data.get());
+  EXPECT_EQ(chrome_navigation_initiator::kNewTabPageAiMode,
+            ui_data->navigation_initiator());
+
   web_contents()->SetDelegate(nullptr);
 }
 
@@ -925,6 +933,12 @@ TEST_F(ActionChipsHandlerTest, NavigateToAimWithDisposition) {
   // A middle click without modifiers maps to NEW_BACKGROUND_TAB.
   EXPECT_EQ(ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
             delegate.last_open_url_params()->disposition);
+
+  ASSERT_TRUE(delegate.last_open_url_params()->navigation_ui_data);
+  const auto* ui_data = static_cast<const ChromeNavigationUIData*>(
+      delegate.last_open_url_params()->navigation_ui_data.get());
+  EXPECT_EQ(chrome_navigation_initiator::kNewTabPageAiMode,
+            ui_data->navigation_initiator());
 
   web_contents()->SetDelegate(nullptr);
 }
