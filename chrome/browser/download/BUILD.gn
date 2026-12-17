@@ -186,6 +186,7 @@ source_set("impl") {
   deps = [
     ":status_text_builder_utils",
     "//chrome/browser:browser_process",
+    "//chrome/browser:global_features",
     "//chrome/browser:primitives",
     "//chrome/browser/actor",
     "//chrome/browser/content_settings",
@@ -214,6 +215,7 @@ source_set("impl") {
     "//chrome/browser/ui/color:color_headers",
     "//chrome/browser/ui/select_file_policy",
     "//chrome/common:non_code_constants",
+    "//components/application_locale_storage",
     "//components/background_fetch",
     "//components/download/content/factory",
     "//components/enterprise/common/proto:connectors_proto_gen",

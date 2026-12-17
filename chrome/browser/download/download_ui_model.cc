@@ -4,6 +4,7 @@
 
 #include "chrome/browser/download/download_ui_model.h"
 
+#include <string>
 #include <utility>
 
 #include "base/byte_size.h"
@@ -21,6 +22,7 @@
 #include "chrome/browser/download/offline_item_utils.h"
 #include "chrome/browser/download/status_text_builder_utils.h"
 #include "chrome/browser/enterprise/connectors/common.h"
+#include "chrome/browser/global_features.h"
 #include "chrome/browser/safe_browsing/advanced_protection/advanced_protection_status_manager.h"
 #include "chrome/browser/safe_browsing/advanced_protection/advanced_protection_status_manager_factory.h"
 #include "chrome/browser/ui/chrome_pages.h"
@@ -28,6 +30,7 @@
 #include "chrome/common/url_constants.h"
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/application_locale_storage/application_locale_storage.h"
 #include "components/download/public/common/download_danger_type.h"
 #include "components/enterprise/common/proto/connectors.pb.h"
 #include "components/google/core/common/google_util.h"
@@ -760,7 +763,10 @@ void DownloadUIModel::ExecuteCommand(DownloadCommands* download_commands,
           content::OpenURLParams::CreateBrowserInitiated(
               google_util::AppendGoogleLocaleParam(
                   GURL(chrome::kDownloadBlockedLearnMoreURL),
-                  g_browser_process->GetApplicationLocale()),
+                  std::string(g_browser_process->GetFeatures()
+                                  ->application_locale_storage()
+                                  ->GetTag()
+                                  .tag_string())),
               ui::mojom::WindowOpenDisposition::kNewForegroundTab,
               ui::PAGE_TRANSITION_LINK),
           /*navigation_handle_callback=*/{});

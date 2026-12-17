@@ -6,6 +6,8 @@
 
 #include <stdint.h>
 
+#include <string>
+
 #include "base/base64.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
@@ -18,8 +20,10 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/download/download_crx_util.h"
 #include "chrome/browser/download/download_ui_model.h"
+#include "chrome/browser/global_features.h"
 #include "chrome/browser/image_decoder/image_decoder.h"
 #include "chrome/common/url_constants.h"
+#include "components/application_locale_storage/application_locale_storage.h"
 #include "components/download/public/common/download_features.h"
 #include "components/google/core/common/google_util.h"
 #include "content/public/browser/browser_thread.h"
@@ -140,7 +144,10 @@ GURL DownloadCommands::GetLearnMoreURLForInterruptedDownload() const {
 
   GURL learn_more_url(chrome::kDownloadInterruptedLearnMoreURL);
   learn_more_url = google_util::AppendGoogleLocaleParam(
-      learn_more_url, g_browser_process->GetApplicationLocale());
+      learn_more_url, std::string(g_browser_process->GetFeatures()
+                                      ->application_locale_storage()
+                                      ->GetTag()
+                                      .tag_string()));
   return net::AppendQueryParameter(
       learn_more_url, "ctx",
       base::NumberToString(model_->GetDownloadItem()->GetLastReason()));
