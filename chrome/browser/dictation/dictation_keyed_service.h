@@ -18,6 +18,7 @@
 #include "chrome/browser/dictation/hotkey_manager.h"
 #include "chrome/browser/dictation/logging.h"
 #include "chrome/browser/dictation/metrics.h"
+#include "chrome/browser/dictation/on_device_model_manager.h"
 #include "chrome/browser/dictation/onboarding_manager.h"
 #include "chrome/browser/dictation/reviewing_page_status_ui_controller.h"
 #include "chrome/browser/dictation/session_controller.h"
@@ -216,7 +217,6 @@ class DictationKeyedService : public KeyedService,
                                                 base::TimeTicks trigger_time);
 
   void OnPrefChanged();
-  void OnOnDevicePrefChanged();
   void NotifyAvailabilityChangedIfNeeded();
   void NotifyDictationTabChanged(tabs::TabInterface* tab);
   void UpdateHotkeyManager();
@@ -228,7 +228,6 @@ class DictationKeyedService : public KeyedService,
   bool HasCompletedOnboarding() const;
   bool HasTabIndicator() const;
   bool IsDisabledByPolicy() const;
-  bool IsOnDevicePrefEnabled() const;
   void MaybeRegisterOptimizationTypes();
 
   // Forwards session state changes to `hotkey_manager_`, and notifies
@@ -255,6 +254,8 @@ class DictationKeyedService : public KeyedService,
   PrefChangeRegistrar pref_change_registrar_;
 
   ConnectorComponentExtension connector_extension_;
+
+  OnDeviceModelManager on_device_model_manager_;
 
   DictationMultiplexer multiplexer_;
 

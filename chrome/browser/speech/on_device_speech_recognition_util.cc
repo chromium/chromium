@@ -4,15 +4,20 @@
 
 #include "chrome/browser/speech/on_device_speech_recognition_util.h"
 
+#include <optional>
 #include <string>
+#include <string_view>
 
+#include "base/strings/string_util.h"
+#include "components/language/core/browser/language_prefs.h"
+#include "components/language/core/browser/pref_names.h"
+#include "components/prefs/pref_service.h"
 #include "media/mojo/mojom/speech_recognizer.mojom.h"
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "base/feature_list.h"
 #include "base/i18n/legacy_language_tag_helpers.h"
 #include "base/strings/string_split.h"
-#include "base/strings/string_util.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
@@ -26,19 +31,57 @@ const char kEnglishLanguageCode[] = "en";
 
 std::optional<optimization_guide::mojom::OnDeviceFeature> PickOnDeviceFeature(
     media::mojom::SpeechRecognitionQuality quality) {
-  if ((quality == media::mojom::SpeechRecognitionQuality::kConversation &&
-       !base::FeatureList::IsEnabled(media::kOnDeviceWebSpeechGeminiNano)) ||
-      (quality == media::mojom::SpeechRecognitionQuality::kDictation &&
-       !base::FeatureList::IsEnabled(
-           media::kOnDeviceWebSpeechSmallExpertModel))) {
-    return std::nullopt;
+  switch (quality) {
+    case media::mojom::SpeechRecognitionQuality::kConversation:
+      if (base::FeatureList::IsEnabled(media::kOnDeviceWebSpeechGeminiNano)) {
+        return optimization_guide::mojom::OnDeviceFeature::
+            kOnDeviceSpeechRecognition;
+      }
+      return std::nullopt;
+    case media::mojom::SpeechRecognitionQuality::kDictation:
+      if (base::FeatureList::IsEnabled(
+              media::kOnDeviceWebSpeechSmallExpertModel)) {
+        return optimization_guide::mojom::OnDeviceFeature::
+            kSpeechRecognitionSmallExpertModel;
+      }
+      return std::nullopt;
+    case media::mojom::SpeechRecognitionQuality::kCommand:
+      return std::nullopt;
+  }
+}
+
+bool IsLanguageSupportedForQuality(
+    std::string_view language,
+    media::mojom::SpeechRecognitionQuality quality) {
+  if (base::FeatureList::IsEnabled(
+          media::kOnDeviceWebSpeechSmallExpertModelMultiLanguage) &&
+      quality == media::mojom::SpeechRecognitionQuality::kDictation) {
+    std::string languages_str =
+        media::kOnDeviceWebSpeechSmallExpertModelLanguages.Get();
+    std::vector<std::string> enabled_languages = base::SplitString(
+        languages_str, ",", base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
+    for (const std::string& enabled_language : enabled_languages) {
+      if (base::i18n::GetLanguageSubtagUsingLanguageTag(language) ==
+          base::i18n::GetLanguageSubtagUsingLanguageTag(enabled_language)) {
+        return true;
+      }
+    }
+    return false;
   }
 
-  return quality == media::mojom::SpeechRecognitionQuality::kDictation
-             ? optimization_guide::mojom::OnDeviceFeature::
-                   kSpeechRecognitionSmallExpertModel
-             : optimization_guide::mojom::OnDeviceFeature::
-                   kOnDeviceSpeechRecognition;
+  return base::i18n::GetLanguageSubtagUsingLanguageTag(language) ==
+         kEnglishLanguageCode;
+}
+
+std::optional<optimization_guide::mojom::OnDeviceFeature>
+GetOnDeviceFeatureForLanguage(std::string_view language,
+                              media::mojom::SpeechRecognitionQuality quality) {
+  std::optional<optimization_guide::mojom::OnDeviceFeature> feature =
+      PickOnDeviceFeature(quality);
+  if (!feature || !IsLanguageSupportedForQuality(language, quality)) {
+    return std::nullopt;
+  }
+  return feature;
 }
 
 struct FeatureAndService {
@@ -51,7 +94,7 @@ std::optional<FeatureAndService> GetOnDeviceFeatureAndService(
     std::string_view language,
     media::mojom::SpeechRecognitionQuality quality) {
   std::optional<optimization_guide::mojom::OnDeviceFeature> feature =
-      PickOnDeviceFeature(quality);
+      GetOnDeviceFeatureForLanguage(language, quality);
   if (!feature) {
     return std::nullopt;
   }
@@ -60,31 +103,6 @@ std::optional<FeatureAndService> GetOnDeviceFeatureAndService(
       OptimizationGuideKeyedServiceFactory::GetForProfile(
           Profile::FromBrowserContext(context));
   if (!service) {
-    return std::nullopt;
-  }
-
-  if (base::FeatureList::IsEnabled(
-          media::kOnDeviceWebSpeechSmallExpertModelMultiLanguage) &&
-      quality == media::mojom::SpeechRecognitionQuality::kDictation) {
-    std::string languages_str =
-        media::kOnDeviceWebSpeechSmallExpertModelLanguages.Get();
-    std::vector<std::string> enabled_languages = base::SplitString(
-        languages_str, ",", base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
-
-    bool is_language_supported = false;
-    for (const std::string& enabled_language : enabled_languages) {
-      if (base::i18n::GetLanguageSubtagUsingLanguageTag(language) ==
-          base::i18n::GetLanguageSubtagUsingLanguageTag(enabled_language)) {
-        is_language_supported = true;
-        break;
-      }
-    }
-
-    if (!is_language_supported) {
-      return std::nullopt;
-    }
-  } else if (base::i18n::GetLanguageSubtagUsingLanguageTag(language) !=
-             kEnglishLanguageCode) {
     return std::nullopt;
   }
 
@@ -113,6 +131,33 @@ media::mojom::AvailabilityStatus ModelUnavailableReasonToAvailabilityStatus(
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 namespace speech {
+
+std::string GetOnDeviceSpeechRecognitionLanguage(const PrefService& prefs) {
+  std::string primary_language = language::GetFirstLanguage(
+      prefs.GetString(language::prefs::kAcceptLanguages));
+  base::TrimWhitespaceASCII(primary_language, base::TRIM_ALL,
+                            &primary_language);
+  if (primary_language.empty()) {
+    return "en-US";
+  }
+  return primary_language;
+}
+
+bool IsOnDeviceSpeechRecognitionSupportedForLanguage(
+    std::string_view language,
+    media::mojom::SpeechRecognitionQuality quality) {
+#if BUILDFLAG(IS_ANDROID)
+  return false;
+#else
+  if (quality == media::mojom::SpeechRecognitionQuality::kConversation ||
+      quality == media::mojom::SpeechRecognitionQuality::kDictation) {
+    return GetOnDeviceFeatureForLanguage(language, quality).has_value();
+  }
+
+  return GetSodaAvailabilityStatus(language) !=
+         media::mojom::AvailabilityStatus::kUnavailable;
+#endif  // BUILDFLAG(IS_ANDROID)
+}
 
 media::mojom::AvailabilityStatus GetOnDeviceSpeechRecognitionAvailabilityStatus(
     content::BrowserContext* context,

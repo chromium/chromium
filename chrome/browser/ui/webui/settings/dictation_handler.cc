@@ -10,7 +10,6 @@
 #include "base/functional/bind.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/values.h"
-#include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/speech/on_device_speech_recognition_util.h"
 #include "chrome/common/pref_names.h"
@@ -78,8 +77,10 @@ void DictationHandler::HandleGetOnDeviceModelSupported(
   const std::string& callback_id = args[0].GetString();
   AllowJavascript();
 
+  Profile* profile = Profile::FromWebUI(web_ui());
   speech::GetOnDeviceSpeechRecognitionAvailabilityStatusAsync(
-      Profile::FromWebUI(web_ui()), g_browser_process->GetApplicationLocale(),
+      profile,
+      speech::GetOnDeviceSpeechRecognitionLanguage(*profile->GetPrefs()),
       media::mojom::SpeechRecognitionQuality::kDictation,
       base::BindOnce(&DictationHandler::OnGetOnDeviceModelSupported,
                      weak_ptr_factory_.GetWeakPtr(), callback_id));

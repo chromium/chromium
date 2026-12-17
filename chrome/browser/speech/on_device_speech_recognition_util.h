@@ -6,15 +6,30 @@
 #define CHROME_BROWSER_SPEECH_ON_DEVICE_SPEECH_RECOGNITION_UTIL_H_
 
 #include <string>
+#include <string_view>
 
 #include "base/functional/callback_forward.h"
 #include "media/mojo/mojom/speech_recognizer.mojom.h"
+
+class PrefService;
 
 namespace content {
 class BrowserContext;
 }  // namespace content
 
 namespace speech {
+
+// Returns the primary language tag from `language::prefs::kAcceptLanguages`,
+// falling back to "en-US" if empty.
+std::string GetOnDeviceSpeechRecognitionLanguage(const PrefService& prefs);
+
+// Returns whether on-device speech recognition is supported for `language` and
+// `quality` based on feature flags and supported language configuration (or
+// SODA support for `kCommand`). Does not check whether Optimization Guide model
+// assets are downloaded or eligible on this device.
+bool IsOnDeviceSpeechRecognitionSupportedForLanguage(
+    std::string_view language,
+    media::mojom::SpeechRecognitionQuality quality);
 
 // Returns the on-device speech recognition availability status for a given
 // language code (i.e. "en-US"). Speech recognition considered available if the

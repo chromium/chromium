@@ -21,8 +21,8 @@
 #include "chrome/browser/optimization_guide/mock_optimization_guide_keyed_service.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
 #include "chrome/common/pref_names.h"
-#include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/language/core/browser/pref_names.h"
 #include "components/optimization_guide/core/model_execution/on_device_capability.h"
 #include "components/optimization_guide/public/mojom/model_broker.mojom-shared.h"
 #include "components/prefs/pref_service.h"
@@ -54,10 +54,6 @@ class DictationHandlerTest : public testing::Test {
   ~DictationHandlerTest() override = default;
 
   void SetUp() override {
-    original_locale_ =
-        TestingBrowserProcess::GetGlobal()->GetApplicationLocale();
-    TestingBrowserProcess::GetGlobal()->SetApplicationLocale("en-US");
-
     TestingProfile::Builder builder;
     builder.AddTestingFactory(
         OptimizationGuideKeyedServiceFactory::GetInstance(),
@@ -67,6 +63,8 @@ class DictationHandlerTest : public testing::Test {
                   testing::NiceMock<MockOptimizationGuideKeyedService>>();
             }));
     profile_ = builder.Build();
+    profile_->GetPrefs()->SetString(language::prefs::kAcceptLanguages,
+                                    "en-US,en");
     mock_opt_guide_ = static_cast<MockOptimizationGuideKeyedService*>(
         OptimizationGuideKeyedServiceFactory::GetForProfile(profile_.get()));
 
@@ -84,7 +82,6 @@ class DictationHandlerTest : public testing::Test {
   void TearDown() override {
     handler_.reset();
     mock_opt_guide_ = nullptr;
-    TestingBrowserProcess::GetGlobal()->SetApplicationLocale(original_locale_);
   }
 
   content::TestWebUI* test_web_ui() const { return test_web_ui_.get(); }
@@ -95,11 +92,12 @@ class DictationHandlerTest : public testing::Test {
   }
 
   bool QueryOnDeviceModelSupported(std::string_view callback_id) {
+    const size_t call_count_before = test_web_ui()->call_data().size();
     base::ListValue args;
     args.Append(callback_id);
     test_web_ui()->ProcessWebUIMessage(
         GURL(), kGetOnDeviceModelSupportedMessage, std::move(args));
-    CHECK_EQ(1U, test_web_ui()->call_data().size());
+    CHECK_EQ(call_count_before + 1, test_web_ui()->call_data().size());
     const content::TestWebUI::CallData& data =
         *test_web_ui()->call_data().back();
     EXPECT_EQ("cr.webUIResponse", data.function_name());
@@ -113,7 +111,6 @@ class DictationHandlerTest : public testing::Test {
 
  protected:
   content::BrowserTaskEnvironment browser_task_environment_;
-  std::string original_locale_;
 
   std::unique_ptr<TestDictationHandler> handler_;
   std::unique_ptr<TestingProfile> profile_;
@@ -265,6 +262,29 @@ TEST_F(DictationHandlerTest, OnDeviceModelUnsupportedWhenGpuBlocked) {
           optimization_guide::OnDeviceModelEligibilityReason::kGpuBlocked));
 
   EXPECT_FALSE(QueryOnDeviceModelSupported("callback-id-gpu-blocked"));
+}
+
+TEST_F(DictationHandlerTest, OnDeviceModelUsesPrimaryAcceptLanguage) {
+  base::test::ScopedFeatureList feature_list(
+      media::kOnDeviceWebSpeechSmallExpertModel);
+
+  profile()->GetPrefs()->SetString(language::prefs::kAcceptLanguages,
+                                   "sv-SE,en-US");
+  EXPECT_CALL(*mock_opt_guide(), GetOnDeviceModelEligibilityAsync(
+                                     testing::_, testing::_, testing::_))
+      .Times(0);
+  EXPECT_FALSE(QueryOnDeviceModelSupported("callback-id-unsupported-lang"));
+
+  profile()->GetPrefs()->SetString(language::prefs::kAcceptLanguages,
+                                   "  en-GB , sv-SE");
+  EXPECT_CALL(*mock_opt_guide(),
+              GetOnDeviceModelEligibilityAsync(
+                  optimization_guide::mojom::OnDeviceFeature::
+                      kSpeechRecognitionSmallExpertModel,
+                  testing::_, testing::_))
+      .WillOnce(base::test::RunOnceCallback<2>(
+          optimization_guide::OnDeviceModelEligibilityReason::kSuccess));
+  EXPECT_TRUE(QueryOnDeviceModelSupported("callback-id-supported-lang"));
 }
 
 TEST_F(DictationHandlerTest,

@@ -701,6 +701,7 @@ if (!is_android) {
       "//components/history/core/browser",
       "//components/infobars/content",
       "//components/infobars/core",
+      "//components/language/core/browser",
       "//components/media_effects",
       "//components/media_effects/test:test_support",
       "//components/metrics",

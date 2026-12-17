@@ -20,6 +20,7 @@
 #include "chrome/browser/dictation/listener_stream_provider.h"
 #include "chrome/browser/dictation/logging.h"
 #include "chrome/browser/dictation/metrics.h"
+#include "chrome/browser/dictation/on_device_model_manager.h"
 #include "chrome/browser/dictation/onboarding_manager.h"
 #include "chrome/browser/dictation/session_controller.h"
 #include "chrome/browser/dictation/session_state.h"
@@ -43,10 +44,8 @@
 #include "components/optimization_guide/core/hints/optimization_guide_decider.h"
 #include "components/optimization_guide/core/hints/optimization_guide_decision.h"
 #include "components/optimization_guide/core/hints/optimization_metadata.h"
-#include "components/optimization_guide/core/model_execution/model_broker_client.h"
 #include "components/optimization_guide/proto/dictation_metadata.pb.h"
 #include "components/optimization_guide/proto/hints.pb.h"
-#include "components/optimization_guide/public/mojom/model_broker.mojom-shared.h"
 #include "components/prefs/pref_service.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/device_service.h"
@@ -63,6 +62,11 @@ namespace dictation {
 
 namespace {
 constexpr int kVoiceTypingSettingsDisabled = 2;
+
+bool IsVoiceTypingDisabledByPolicy(const PrefService& prefs) {
+  return prefs.GetInteger(prefs::kVoiceTypingSettings) ==
+         kVoiceTypingSettingsDisabled;
+}
 
 content::WebContents* GetWebContentsForHotkey(
     BrowserWindowInterface* active_browser,
@@ -141,6 +145,9 @@ DictationKeyedService::DictationKeyedService(Profile* profile)
       optimization_guide_decider_(
           OptimizationGuideKeyedServiceFactory::GetForProfile(profile)),
       connector_extension_(profile),
+      on_device_model_manager_(
+          profile,
+          !IsVoiceTypingDisabledByPolicy(*profile->GetPrefs())),
       onboarding_manager_(*this, *profile->GetPrefs()),
       log_buffer_(profile) {
   CHECK(base::FeatureList::IsEnabled(kDictation));
@@ -148,10 +155,6 @@ DictationKeyedService::DictationKeyedService(Profile* profile)
   pref_change_registrar_.Add(
       prefs::kVoiceTypingSettings,
       base::BindRepeating(&DictationKeyedService::OnPrefChanged,
-                          base::Unretained(this)));
-  pref_change_registrar_.Add(
-      prefs::kVoiceTypingOnDeviceEnabled,
-      base::BindRepeating(&DictationKeyedService::OnOnDevicePrefChanged,
                           base::Unretained(this)));
   // `kDictation` is implicitly enabled by virtue of DictationKeyedService being
   // created (`CHECK`ed above).
@@ -165,6 +168,7 @@ DictationKeyedService::DictationKeyedService(Profile* profile)
 DictationKeyedService::~DictationKeyedService() = default;
 
 void DictationKeyedService::Shutdown() {
+  on_device_model_manager_.Shutdown();
   EndActiveSession(DictationStreamEndTrigger::kDestructor);
   // Ensure accelerators are unregistered safely before UI objects are
   // destroyed.
@@ -520,15 +524,11 @@ DictationKeyedService::AddAvailabilityChangedCallback(
 }
 
 bool DictationKeyedService::ShouldUseOnDeviceBackend() const {
-  if (kDictationEvalMode.Get()) {
-    return false;
-  }
-  return kWebSpeechApiBackend.Get() || IsOnDevicePrefEnabled();
+  return on_device_model_manager_.ShouldUseOnDeviceBackend();
 }
 
 bool DictationKeyedService::ShouldShowPartials() const {
-  return kShowPartials.Get() ||
-         (!kDictationEvalMode.Get() && IsOnDevicePrefEnabled());
+  return on_device_model_manager_.ShouldShowPartials();
 }
 
 optimization_guide::PageContextEligibilityStatus
@@ -566,32 +566,13 @@ DictationKeyedService::CheckOptimizationGuideHint(const GURL& url) const {
 }
 
 void DictationKeyedService::OnPrefChanged() {
+  on_device_model_manager_.SetEnabledByPolicy(!IsDisabledByPolicy());
   if (!IsEnabledAndReady()) {
     EndActiveSession(DictationStreamEndTrigger::kDestructor);
   }
   MaybeRegisterOptimizationTypes();
   UpdateHotkeyManager();
   NotifyAvailabilityChangedIfNeeded();
-}
-
-void DictationKeyedService::OnOnDevicePrefChanged() {
-  if (IsDisabledByPolicy() || !IsOnDevicePrefEnabled()) {
-    return;
-  }
-  OptimizationGuideKeyedService* opt_guide =
-      OptimizationGuideKeyedServiceFactory::GetForProfile(profile_);
-  if (!opt_guide) {
-    return;
-  }
-  std::unique_ptr<optimization_guide::ModelBrokerClient> model_broker_client =
-      opt_guide->CreateModelBrokerClient();
-  if (!model_broker_client) {
-    return;
-  }
-  model_broker_client->RequestAssetsFor(
-      optimization_guide::mojom::OnDeviceFeature::
-          kSpeechRecognitionSmallExpertModel,
-      optimization_guide::mojom::AssetRequestPriority::kBestEffort);
 }
 
 void DictationKeyedService::DidInstallConnector() {
@@ -641,13 +622,7 @@ bool DictationKeyedService::HasTabIndicator() const {
 }
 
 bool DictationKeyedService::IsDisabledByPolicy() const {
-  return profile_->GetPrefs()->GetInteger(prefs::kVoiceTypingSettings) ==
-         kVoiceTypingSettingsDisabled;
-}
-
-bool DictationKeyedService::IsOnDevicePrefEnabled() const {
-  return base::FeatureList::IsEnabled(kDictationOnDeviceSetting) &&
-         profile_->GetPrefs()->GetBoolean(prefs::kVoiceTypingOnDeviceEnabled);
+  return IsVoiceTypingDisabledByPolicy(*profile_->GetPrefs());
 }
 
 void DictationKeyedService::MaybeRegisterOptimizationTypes() {
