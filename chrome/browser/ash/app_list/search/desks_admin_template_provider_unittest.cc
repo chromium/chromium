@@ -3,9 +3,11 @@
 // found in the LICENSE file.
 
 #include "chrome/browser/ash/app_list/search/desks_admin_template_provider.h"
+
 #include <vector>
 
 #include "ash/wm/desks/templates/saved_desk_controller.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/ash/app_list/search/test/test_search_controller.h"
 #include "chrome/browser/ash/app_list/test/test_app_list_controller_delegate.h"

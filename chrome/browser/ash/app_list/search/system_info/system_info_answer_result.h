@@ -10,6 +10,8 @@
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/ash/app_list/search/chrome_search_result.h"
 
+class Profile;
+
 namespace app_list {
 
 class SystemInfoAnswerResult : public ChromeSearchResult {
