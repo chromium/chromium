@@ -4185,6 +4185,10 @@
       status: "experimental",
     },
     {
+      name: "HTMLParserSearchIsSpecialElement",
+      status: "stable",
+    },
+    {
       // Kill switch for marking parser-open elements as parsing children before
       // DOM insertion and updating that state across open-element stack pushes
       // and replacements. https://crbug.com/403162503
