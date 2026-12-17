@@ -17,6 +17,7 @@
 #import "base/ios/block_types.h"
 #import "base/notreached.h"
 #import "ios/chrome/app/task_request+testing.h"
+#import "ios/chrome/app/task_request_for_window_activity.h"
 #import "ios/chrome/app/task_request_private.h"
 #import "ios/chrome/app/task_request_shortcut_item.h"
 #import "ios/chrome/app/task_request_url_context.h"
@@ -87,6 +88,12 @@
 + (instancetype)taskForUserActivity:(NSUserActivity*)userActivity
                          sceneState:(SceneState*)sceneState
                         isColdStart:(BOOL)isColdStart {
+  if ([TaskRequestForWindowActivity isWindowActivity:userActivity]) {
+    return
+        [[TaskRequestForWindowActivity alloc] initWithUserActivity:userActivity
+                                                        sceneState:sceneState
+                                                       isColdStart:isColdStart];
+  }
   return [TaskRequestForUserActivity taskRequestWithUserActivity:userActivity
                                                       sceneState:sceneState
                                                      isColdStart:isColdStart];
