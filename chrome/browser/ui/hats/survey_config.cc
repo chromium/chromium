@@ -100,9 +100,6 @@ std::vector<hats::SurveyConfig> GetAllSurveyConfigs() {
   survey_configs.emplace_back(&features::kHaTSDesktopDevToolsIssuesCOEP,
                               "devtools-issues-coep",
                               "1DbEs89FS0ugnJ3q1cK0Nx6T99yT");
-  survey_configs.emplace_back(&features::kHaTSDesktopDevToolsIssuesMixedContent,
-                              "devtools-issues-mixed-content",
-                              "BhCYpUmyf0ugnJ3q1cK0VtxCftzo");
   survey_configs.emplace_back(
       &features::
           kHappinessTrackingSurveysForDesktopDevToolsIssuesCookiesSameSite,

@@ -1097,11 +1097,6 @@ BASE_FEATURE(kHappinessTrackingSurveysDefaultProductSpecificData,
 // DevTools on Desktop.
 BASE_FEATURE(kHaTSDesktopDevToolsIssuesCOEP, base::FEATURE_DISABLED_BY_DEFAULT);
 
-// Enables or disables the Happiness Tracking System for Mixed Content issues in
-// Chrome DevTools on Desktop.
-BASE_FEATURE(kHaTSDesktopDevToolsIssuesMixedContent,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
 // Enables or disables the Happiness Tracking System for same-site cookies
 // issues in Chrome DevTools on Desktop.
 BASE_FEATURE(kHappinessTrackingSurveysForDesktopDevToolsIssuesCookiesSameSite,
