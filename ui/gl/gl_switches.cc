@@ -470,7 +470,24 @@ uint32_t ReconstructVulkanDriverVersionForTesting(uint32_t vendor_id,
 #endif  // BUILDFLAG(ENABLE_VULKAN)
 
 bool IsInANGLEVulkanDeviceAllowList() {
-  // To be populated as ANGLE/Vulkan launches on devices.
+#if BUILDFLAG(IS_ANDROID)
+  const std::string& current_model = base::android::android_info::model();
+
+  // ANGLE/Vulkan on Pixel 10 and 11 has launched after finch trials.
+  const std::array<std::string_view, 10> enabled_models = {
+      "Pixel 10",        "Pixel 10 Pro",      "Pixel 10 Pro Fold",
+      "Pixel 10 Pro XL", "Pixel 10a",         "Pixel 11",
+      "Pixel 11 Pro",    "Pixel 11 Pro Fold", "Pixel 11 Pro XL",
+      "Pixel 11a",
+  };
+
+  for (const std::string_view model : enabled_models) {
+    if (model == current_model) {
+      return true;
+    }
+  }
+#endif  // BUILDFLAG(IS_ANDROID)
+
   return false;
 }
 
