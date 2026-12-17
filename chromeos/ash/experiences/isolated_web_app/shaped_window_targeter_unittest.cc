@@ -199,4 +199,57 @@ TEST_F(ShapedWindowTargeterTest, HitTestOnlyForShapedWindow) {
   }
 }
 
+// Verifies that GetExtraHitTestShapeRects() only applies to the installed host
+// window and returns nullptr for descendant windows.
+TEST_F(ShapedWindowTargeterTest,
+       ExtraHitTestShapeRectsScopedToInstalledWindow) {
+  // Create a visible child window at host-local (40, 40, 50, 50), i.e.
+  // root-window (70, 70, 50, 50) since `window()` is at (30, 30, 100, 100).
+  aura::test::TestWindowDelegate child_delegate;
+  auto child = std::make_unique<aura::Window>(&child_delegate);
+  child->Init(ui::LAYER_NOT_DRAWN);
+  child->SetBounds(gfx::Rect(40, 40, 50, 50));
+  window()->AddChild(child.get());
+  child->Show();
+
+  // Shape `window()` to cover its whole 100x100 area minus a hole at
+  // (10, 10, 20, 20), which matches child-local (10, 10, 20, 20) = host
+  // (50, 50, 20, 20) = root (80, 80, 20, 20).
+  const std::vector<gfx::Rect> shape_rects = {
+      gfx::Rect(0, 0, 100, 10),
+      gfx::Rect(0, 30, 100, 70),
+      gfx::Rect(0, 10, 10, 20),
+      gfx::Rect(30, 10, 70, 20),
+  };
+  window()->SetEventTargeter(
+      std::make_unique<ShapedWindowTargeter>(shape_rects));
+
+  // GetExtraHitTestShapeRects() must return nullptr for non-installed targets.
+  EXPECT_NE(nullptr, window()->targeter()->GetExtraHitTestShapeRects(window()));
+  EXPECT_EQ(nullptr,
+            window()->targeter()->GetExtraHitTestShapeRects(child.get()));
+
+  // Event in the hole in host space (root 45, 45 = host 15, 15) falls through.
+  {
+    ui::MouseEvent move(ui::EventType::kMouseMoved, gfx::Point(45, 45),
+                        gfx::Point(45, 45), ui::EventTimeForNow(), ui::EF_NONE,
+                        ui::EF_NONE);
+    ui::EventDispatchDetails details = GetEventSink()->OnEventFromSource(&move);
+    ASSERT_FALSE(details.dispatcher_destroyed);
+    EXPECT_EQ(root_window(), move.target());
+  }
+
+  // Event at root (85, 85) = host (55, 55) = child-local (15, 15) is inside
+  // `window()`'s shape and must hit `child` rather than failing `window()`'s
+  // shape test in child-local coordinates.
+  {
+    ui::MouseEvent move(ui::EventType::kMouseMoved, gfx::Point(85, 85),
+                        gfx::Point(85, 85), ui::EventTimeForNow(), ui::EF_NONE,
+                        ui::EF_NONE);
+    ui::EventDispatchDetails details = GetEventSink()->OnEventFromSource(&move);
+    ASSERT_FALSE(details.dispatcher_destroyed);
+    EXPECT_EQ(child.get(), move.target());
+  }
+}
+
 }  // namespace ash

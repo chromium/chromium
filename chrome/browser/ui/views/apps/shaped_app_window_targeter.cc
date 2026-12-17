@@ -16,7 +16,9 @@ ShapedAppWindowTargeter::~ShapedAppWindowTargeter() = default;
 
 std::unique_ptr<aura::WindowTargeter::HitTestRects>
 ShapedAppWindowTargeter::GetExtraHitTestShapeRects(aura::Window* target) const {
-  if (!app_window_->shape_rects()) {
+  // Shape rects are in the installed window's coordinates and only apply to
+  // that window.
+  if (target != window() || !app_window_->shape_rects()) {
     return nullptr;
   }
 

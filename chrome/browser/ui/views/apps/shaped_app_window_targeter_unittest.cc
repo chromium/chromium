@@ -277,3 +277,60 @@ TEST_F(ShapedAppWindowTargeterTest, ResizeInsetsWithinBounds) {
   }
 #endif  // defined (OS_CHROMEOS)
 }
+
+// Verifies that GetExtraHitTestShapeRects() only applies to the installed host
+// window and returns nullptr for descendant windows.
+TEST_F(ShapedAppWindowTargeterTest,
+       ExtraHitTestShapeRectsScopedToInstalledWindow) {
+  aura::Window* host_window = widget()->GetNativeWindow();
+
+  // Create a visible child widget at host-local (40, 40, 50, 50), i.e.
+  // root-window (70, 70, 50, 50) since host is at (30, 30, 100, 100).
+  auto child_widget = std::make_unique<views::Widget>();
+  views::Widget::InitParams child_params(
+      views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+      views::Widget::InitParams::TYPE_WINDOW);
+  child_params.parent = widget()->GetNativeView();
+  child_params.child = true;
+  child_params.bounds = gfx::Rect(40, 40, 50, 50);
+  child_widget->Init(std::move(child_params));
+  child_widget->Show();
+
+  // Shape the host to cover its whole 100x100 area minus a hole at
+  // (10, 10, 20, 20), which matches child-local (10, 10, 20, 20) = host
+  // (50, 50, 20, 20) = root (80, 80, 20, 20).
+  auto shape_rects = std::make_unique<AppWindow::ShapeRects>();
+  shape_rects->emplace_back(0, 0, 100, 10);
+  shape_rects->emplace_back(0, 30, 100, 70);
+  shape_rects->emplace_back(0, 10, 10, 20);
+  shape_rects->emplace_back(30, 10, 70, 20);
+  app_window()->UpdateShape(std::move(shape_rects));
+
+  // GetExtraHitTestShapeRects() must return nullptr for non-installed targets.
+  EXPECT_NE(nullptr,
+            host_window->targeter()->GetExtraHitTestShapeRects(host_window));
+  EXPECT_EQ(nullptr, host_window->targeter()->GetExtraHitTestShapeRects(
+                         child_widget->GetNativeWindow()));
+
+  // Event in the hole in host space (root 45, 45 = host 15, 15) falls through.
+  {
+    ui::MouseEvent move(ui::EventType::kMouseMoved, gfx::Point(45, 45),
+                        gfx::Point(45, 45), ui::EventTimeForNow(), ui::EF_NONE,
+                        ui::EF_NONE);
+    ui::EventDispatchDetails details = GetEventSink()->OnEventFromSource(&move);
+    ASSERT_FALSE(details.dispatcher_destroyed);
+    EXPECT_EQ(root_window(), move.target());
+  }
+
+  // Event at root (85, 85) = host (55, 55) = child-local (15, 15) is inside
+  // the host's shape and must hit the child widget rather than failing the
+  // host's shape test in child-local coordinates.
+  {
+    ui::MouseEvent move(ui::EventType::kMouseMoved, gfx::Point(85, 85),
+                        gfx::Point(85, 85), ui::EventTimeForNow(), ui::EF_NONE,
+                        ui::EF_NONE);
+    ui::EventDispatchDetails details = GetEventSink()->OnEventFromSource(&move);
+    ASSERT_FALSE(details.dispatcher_destroyed);
+    EXPECT_EQ(child_widget->GetNativeWindow(), move.target());
+  }
+}
