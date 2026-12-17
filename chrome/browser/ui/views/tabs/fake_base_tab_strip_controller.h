@@ -9,6 +9,7 @@
 #include <optional>
 #include <vector>
 
+#include "base/containers/flat_map.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/ui/tabs/tab_types.h"
 #include "chrome/browser/ui/views/tabs/shared/tab_strip_types.h"
@@ -100,6 +101,10 @@ class FakeBaseTabStripController : public TabStripController {
 
  private:
   void SetActiveIndex(int new_index);
+  // Returns the stored visual data for `group_id`, or default visual data if
+  // none has been set.
+  const tab_groups::TabGroupVisualData& GetGroupVisualData(
+      const tab_groups::TabGroupId& group_id) const;
 
   // If not nullptr, is kept in sync as `this` is changed.
   raw_ptr<TabStrip> tab_strip_ = nullptr;
@@ -108,7 +113,9 @@ class FakeBaseTabStripController : public TabStripController {
   int num_pinned_tabs_ = 0;
   std::optional<int> active_index_;
 
-  tab_groups::TabGroupVisualData fake_group_data_;
+  // Visual data for each tab group that has been customized or collapsed.
+  base::flat_map<tab_groups::TabGroupId, tab_groups::TabGroupVisualData>
+      group_data_;
   std::vector<std::optional<tab_groups::TabGroupId>> tab_groups_;
 
   std::optional<tab_groups::TabGroupId> focused_group_;
