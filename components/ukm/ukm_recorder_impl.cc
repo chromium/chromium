@@ -53,8 +53,7 @@ namespace {
 
 // Allowlisted source ids are sent. Non-allowlisted source ids are sent if the
 // url matches that of an allow-listed source.
-bool IsAllowlistedSourceId(SourceId source_id) {
-  SourceIdType type = GetSourceIdType(source_id);
+bool IsAllowlistedSourceId(SourceIdType type) {
   switch (type) {
     case ukm::SourceIdObj::Type::NAVIGATION_ID:
     case ukm::SourceIdObj::Type::APP_ID:
@@ -74,6 +73,32 @@ bool IsAllowlistedSourceId(SourceId source_id) {
     case ukm::SourceIdObj::Type::DEFAULT:
     case ukm::SourceIdObj::Type::DEPRECATED_DESKTOP_WEB_APP_ID:
     case ukm::SourceIdObj::Type::WORKER_ID:
+      return false;
+  }
+}
+
+// Returns true for source ID types whose associated events are expected to be
+// recorded within the same report interval and that should not be kept in
+// memory between different reports (see ukm_source_id.h).
+bool IsSingleReportSourceId(SourceIdType type) {
+  switch (type) {
+    case ukm::SourceIdObj::Type::HISTORY_ID:
+    case ukm::SourceIdObj::Type::WEBAPK_ID:
+    case ukm::SourceIdObj::Type::PAYMENT_APP_ID:
+    case ukm::SourceIdObj::Type::NO_URL_ID:
+    case ukm::SourceIdObj::Type::REDIRECT_ID:
+    case ukm::SourceIdObj::Type::WEB_IDENTITY_ID:
+    case ukm::SourceIdObj::Type::CHROMEOS_WEBSITE_ID:
+    case ukm::SourceIdObj::Type::EXTENSION_ID:
+    case ukm::SourceIdObj::Type::NOTIFICATION_ID:
+    case ukm::SourceIdObj::Type::CDM_ID:
+      return true;
+    case ukm::SourceIdObj::Type::DEFAULT:
+    case ukm::SourceIdObj::Type::APP_ID:
+    case ukm::SourceIdObj::Type::DEPRECATED_DESKTOP_WEB_APP_ID:
+    case ukm::SourceIdObj::Type::NAVIGATION_ID:
+    case ukm::SourceIdObj::Type::WORKER_ID:
+    case ukm::SourceIdObj::Type::IWA_BUNDLE_ID:
       return false;
   }
 }
@@ -154,9 +179,13 @@ GURL SanitizeURL(const GURL& url) {
 
 void AppendAllowlistedUrls(
     const std::map<SourceId, std::unique_ptr<UkmSource>>& sources,
+    const std::set<SourceId>& source_ids_seen,
     std::unordered_set<std::string>* urls) {
   for (const auto& kv : sources) {
-    if (IsAllowlistedSourceId(kv.first)) {
+    const SourceIdType source_type = GetSourceIdType(kv.first);
+    if (IsAllowlistedSourceId(source_type) &&
+        (!IsSingleReportSourceId(source_type) ||
+         source_ids_seen.contains(kv.first))) {
       urls->insert(kv.second->url().spec());
       // Some non-navigation sources only record origin as a URL.
       // Add the origin from the navigation source to match those too.
@@ -521,7 +550,7 @@ void UkmRecorderImpl::StoreRecordingsInReport(Report* report) {
   // previous report cycle and those from sources recorded in this cycle.
   std::unordered_set<std::string> url_allowlist;
   recordings_.carryover_urls_allowlist.swap(url_allowlist);
-  AppendAllowlistedUrls(recordings_.sources, &url_allowlist);
+  AppendAllowlistedUrls(recordings_.sources, source_ids_seen, &url_allowlist);
 
   // Number of sources discarded due to not matching a navigation URL.
   int num_sources_unmatched = 0;
@@ -556,10 +585,16 @@ void UkmRecorderImpl::StoreRecordingsInReport(Report* report) {
       document_source_id_to_resolved_urls.erase(it);
     }
 
-    MaybeMarkForDeletion(kv.first);
+    const SourceIdType source_type = GetSourceIdType(kv.first);
+    const bool is_single_report = IsSingleReportSourceId(source_type);
+    if (is_single_report) {
+      // Don't keep sources of these types after the current report because
+      // their entries are logged within the same reporting interval.
+      MarkSourceForDeletion(kv.first);
+    }
     // If the source id is not allowlisted, don't send it unless it has
     // associated entries and the URL matches that of an allowlisted source.
-    if (!IsAllowlistedSourceId(kv.first)) {
+    if (!IsAllowlistedSourceId(source_type)) {
       // UkmSource should not keep initial_url for non-navigation source IDs.
       DCHECK_EQ(1u, kv.second->urls().size());
       if (!url_allowlist.count(kv.second->url().spec())) {
@@ -579,6 +614,11 @@ void UkmRecorderImpl::StoreRecordingsInReport(Report* report) {
       // longer didn't decrease the percentage of sources with null url. See
       // crbug/1358334.
       MarkSourceForDeletion(kv.first);
+    } else if (is_single_report && !source_ids_seen.contains(kv.first)) {
+      // Omit entryless single-report allowlisted sources from the report; they
+      // are already marked for deletion above and carry no standalone
+      // navigation/app metadata.
+      continue;
     }
     // Minimal validations before serializing into a proto message.
     // See crbug/1274876.
@@ -905,34 +945,6 @@ void UkmRecorderImpl::EventAggregate::FillProto(
     Aggregate::Metric* proto_metric = proto_aggregate->add_metrics();
     proto_metric->set_metric_hash(metric_and_aggregate.first);
     proto_metric->set_value_sum(aggregate.value_sum);
-  }
-}
-
-void UkmRecorderImpl::MaybeMarkForDeletion(SourceId source_id) {
-  SourceIdType type = GetSourceIdType(source_id);
-  switch (type) {
-    case ukm::SourceIdObj::Type::HISTORY_ID:
-    case ukm::SourceIdObj::Type::WEBAPK_ID:
-    case ukm::SourceIdObj::Type::PAYMENT_APP_ID:
-    case ukm::SourceIdObj::Type::NO_URL_ID:
-    case ukm::SourceIdObj::Type::WEB_IDENTITY_ID:
-    case ukm::SourceIdObj::Type::CHROMEOS_WEBSITE_ID:
-    case ukm::SourceIdObj::Type::EXTENSION_ID:
-    case ukm::SourceIdObj::Type::NOTIFICATION_ID:
-    case ukm::SourceIdObj::Type::CDM_ID: {
-      // Don't keep sources of these types after current report because their
-      // entries are logged only at source creation time.
-      MarkSourceForDeletion(source_id);
-      break;
-    }
-    case ukm::SourceIdObj::Type::DEFAULT:
-    case ukm::SourceIdObj::Type::APP_ID:
-    case ukm::SourceIdObj::Type::DEPRECATED_DESKTOP_WEB_APP_ID:
-    case ukm::SourceIdObj::Type::NAVIGATION_ID:
-    case ukm::SourceIdObj::Type::WORKER_ID:
-    case ukm::SourceIdObj::Type::REDIRECT_ID:
-    case ukm::SourceIdObj::Type::IWA_BUNDLE_ID:
-      break;
   }
 }
 

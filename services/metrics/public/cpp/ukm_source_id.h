@@ -69,6 +69,8 @@ class METRICS_EXPORT SourceIdObj {
     // Source ID type for metrics that doesn't need to be associated with a
     // specific URL. Metrics with this type will be whitelisted and always
     // recorded. A source ID of this type can be obtained with NoURLSourceId().
+    // Sources of this type have no URL entry kept in memory between different
+    // reports; NoURLSourceId() returns a reusable process-wide ID.
     NO_URL_ID = 8,
     // Source ID for server (HTTP) redirects. A new source of this type and
     // associated events are expected to be recorded within the same report
@@ -105,6 +107,9 @@ class METRICS_EXPORT SourceIdObj {
     // process where the CDM is hosted, and because the adapter exists for ~ 5
     // more seconds after the renderer/tab is tore down, the events are logged
     // with a CDM_ID SourceId type to specify exactly where it is coming from.
+    // A new source of this type and associated events are expected to be
+    // recorded within the same report interval; it will not be kept in memory
+    // between different reports.
     CDM_ID = 14,
     // Source ID for Isolated Web Apps. They will be kept in memory as long as
     // the associated app is still running and the number of sources are within

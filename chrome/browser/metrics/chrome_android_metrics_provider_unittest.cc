@@ -108,7 +108,7 @@ TEST_F(ChromeAndroidMetricsProviderTest,
 
   const GURL kURL("https://example.com/");
   ukm::SourceId id =
-      ukm::ConvertToSourceId(0, ukm::SourceIdType::NOTIFICATION_ID);
+      ukm::ConvertToSourceId(0, ukm::SourceIdType::NAVIGATION_ID);
   recorder.UpdateSourceURL(id, kURL);
 
   service.Flush(metrics::MetricsLogsEventManager::CreateReason::kUnknown);
