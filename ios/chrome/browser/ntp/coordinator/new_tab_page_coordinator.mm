@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_coordinator.h"
+#import "ios/chrome/browser/ntp/coordinator/new_tab_page_coordinator.h"
 
 #import "base/callback_list.h"
 #import "base/check_op.h"
@@ -98,6 +98,9 @@
 #import "ios/chrome/browser/menu/public/menu_histograms.h"
 #import "ios/chrome/browser/menu/ui_bundled/browser_action_factory.h"
 #import "ios/chrome/browser/metrics/model/activity_reporter.h"
+#import "ios/chrome/browser/ntp/coordinator/new_tab_page_component_factory_protocol.h"
+#import "ios/chrome/browser/ntp/coordinator/new_tab_page_coordinator+Testing.h"
+#import "ios/chrome/browser/ntp/coordinator/new_tab_page_mediator.h"
 #import "ios/chrome/browser/ntp/feed_top_section/coordinator/feed_top_section_coordinator.h"
 #import "ios/chrome/browser/ntp/model/new_tab_page_tab_helper.h"
 #import "ios/chrome/browser/ntp/model/new_tab_page_util.h"
@@ -128,9 +131,6 @@
 #import "ios/chrome/browser/ntp/ui/new_tab_page_redesign_view_controller.h"
 #import "ios/chrome/browser/ntp/ui/new_tab_page_shortcuts_handler.h"
 #import "ios/chrome/browser/ntp/ui/new_tab_page_view_controller.h"
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_component_factory_protocol.h"
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_coordinator+Testing.h"
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_mediator.h"
 #import "ios/chrome/browser/ntp_tiles/model/ios_most_visited_sites_factory.h"
 #import "ios/chrome/browser/omnibox/model/omnibox_focus/omnibox_focus_browser_agent.h"
 #import "ios/chrome/browser/omnibox/model/placeholder_service/placeholder_service.h"

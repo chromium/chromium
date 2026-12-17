@@ -2,11 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef IOS_CHROME_BROWSER_NTP_UI_BUNDLED_NEW_TAB_PAGE_COMPONENT_FACTORY_PROTOCOL_H_
-#define IOS_CHROME_BROWSER_NTP_UI_BUNDLED_NEW_TAB_PAGE_COMPONENT_FACTORY_PROTOCOL_H_
+#ifndef IOS_CHROME_BROWSER_NTP_COORDINATOR_NEW_TAB_PAGE_COMPONENT_FACTORY_PROTOCOL_H_
+#define IOS_CHROME_BROWSER_NTP_COORDINATOR_NEW_TAB_PAGE_COMPONENT_FACTORY_PROTOCOL_H_
 
 class Browser;
-class ProfileIOS;
 @class ContentSuggestionsCoordinator;
 @class DiscoverFeedViewControllerConfiguration;
 @class FeedHeaderViewController;
@@ -16,6 +15,7 @@ class ProfileIOS;
 @class NewTabPageHeaderView;
 @class NewTabPageMediator;
 @class NewTabPageViewController;
+class ProfileIOS;
 @class UIViewController;
 @protocol UserAccountImageUpdateDelegate;
 
@@ -57,4 +57,4 @@ class ProfileIOS;
 
 @end
 
-#endif  // IOS_CHROME_BROWSER_NTP_UI_BUNDLED_NEW_TAB_PAGE_COMPONENT_FACTORY_PROTOCOL_H_
+#endif  // IOS_CHROME_BROWSER_NTP_COORDINATOR_NEW_TAB_PAGE_COMPONENT_FACTORY_PROTOCOL_H_

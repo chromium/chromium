@@ -2,31 +2,20 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef IOS_CHROME_BROWSER_NTP_UI_BUNDLED_NEW_TAB_PAGE_COORDINATOR_H_
-#define IOS_CHROME_BROWSER_NTP_UI_BUNDLED_NEW_TAB_PAGE_COORDINATOR_H_
+#ifndef IOS_CHROME_BROWSER_NTP_COORDINATOR_NEW_TAB_PAGE_COORDINATOR_H_
+#define IOS_CHROME_BROWSER_NTP_COORDINATOR_NEW_TAB_PAGE_COORDINATOR_H_
 
 #import "ios/chrome/browser/discover_feed/model/feed_constants.h"
 #import "ios/chrome/browser/shared/coordinator/chrome_coordinator/chrome_coordinator.h"
 
-namespace web {
-class WebState;
-}
-
-@class BubblePresenter;
 @protocol NewTabPageComponentFactoryProtocol;
 @protocol NewTabPageControllerDelegate;
 
+namespace web {
+class WebState;
+}  // namespace web
+
 @interface NewTabPageCoordinator : ChromeCoordinator
-
-// Initializes this coordinator with its `browser`, a nil base view
-// controller, and the given `componentFactory`.
-- (instancetype)initWithBrowser:(Browser*)browser
-               componentFactory:
-                   (id<NewTabPageComponentFactoryProtocol>)componentFactory
-    NS_DESIGNATED_INITIALIZER;
-
-- (instancetype)initWithBaseViewController:(UIViewController*)viewController
-                                   browser:(Browser*)browser NS_UNAVAILABLE;
 
 // The base view controller for this coordinator
 @property(weak, nonatomic, readwrite) UIViewController* baseViewController;
@@ -50,6 +39,16 @@ class WebState;
 // `YES` when a new NTP tab is being opened with the omnibox scheduled to be
 // focused after the new tab animation completes.
 @property(nonatomic, assign) BOOL willFocusOmniboxAfterNewTabAnimation;
+
+// Initializes this coordinator with its `browser`, a nil base view
+// controller, and the given `componentFactory`.
+- (instancetype)initWithBrowser:(Browser*)browser
+               componentFactory:
+                   (id<NewTabPageComponentFactoryProtocol>)componentFactory
+    NS_DESIGNATED_INITIALIZER;
+
+- (instancetype)initWithBaseViewController:(UIViewController*)viewController
+                                   browser:(Browser*)browser NS_UNAVAILABLE;
 
 // Called when a snapshot of the content will be taken.
 - (void)willUpdateSnapshot;
@@ -98,4 +97,4 @@ class WebState;
 
 @end
 
-#endif  // IOS_CHROME_BROWSER_NTP_UI_BUNDLED_NEW_TAB_PAGE_COORDINATOR_H_
+#endif  // IOS_CHROME_BROWSER_NTP_COORDINATOR_NEW_TAB_PAGE_COORDINATOR_H_

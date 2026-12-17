@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_mediator.h"
+#import "ios/chrome/browser/ntp/coordinator/new_tab_page_mediator.h"
 
 #import <Foundation/Foundation.h>
 
@@ -1047,8 +1047,8 @@ const net::NetworkTrafficAnnotationTag kTrafficAnnotation =
 
   _pendingBackgroundURL = imageURL;
 
-  uint64_t flow_id =
-      reinterpret_cast<uint64_t>(self) ^ (++_fetchSequenceNumber);
+  uint64_t flow_id = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(self)) ^
+                     (++_fetchSequenceNumber);
   TRACE_EVENT("ui", "NewTabPageMediator::fetchCustomBackground",
               perfetto::Flow::ProcessScoped(flow_id));
 
