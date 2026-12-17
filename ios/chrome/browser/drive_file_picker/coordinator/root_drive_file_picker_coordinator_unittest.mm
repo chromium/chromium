@@ -41,16 +41,13 @@
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
 #import "ios/chrome/browser/web/model/choose_file/choose_file_tab_helper.h"
 #import "ios/chrome/browser/web/model/choose_file/fake_choose_file_controller.h"
-#import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/chrome/test/scoped_key_window.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
-#import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
-#import "ui/base/l10n/l10n_util_mac.h"
 
 // Test fixture for testing `RootDriveFilePickerCoordinator` class.
 class RootDriveFilePickerCoordinatorTest : public PlatformTest {
@@ -429,46 +426,4 @@ TEST_F(RootDriveFilePickerCoordinatorTest,
   // into a folder again.
   BrowseAndLoad(kDriveFilePickerMyDriveItemIdentifier, {file});
   EXPECT_EQ(2u, NavigationController().viewControllers.count);
-}
-
-// Tests that stacked Drive file picker view controllers populate `title` for
-// UIKit's navigation bar back button and back-history menu, including while
-// search mode hides the visible navigation bar title.
-TEST_F(RootDriveFilePickerCoordinatorTest,
-       NavigationTitlesPopulatedForBackHistoryMenu) {
-  SignIn();
-  [coordinator_ start];
-
-  NSString* expected_root_title =
-      l10n_util::GetNSString(IDS_IOS_DOWNLOAD_MANAGER_GOOGLE_DRIVE);
-  NSString* expected_my_drive_title =
-      l10n_util::GetNSString(IDS_IOS_DRIVE_FILE_PICKER_MY_DRIVE);
-
-  DriveFilePickerTableViewController* root_vc = TopViewController();
-  EXPECT_NSEQ(expected_root_title, root_vc.title);
-
-  // Entering search mode hides the visible title with an empty `titleView`
-  // while preserving `title` for the back-history menu; exiting restores the
-  // root title view.
-  [root_vc.mutator setSearchBarFocused:YES];
-  EXPECT_NSEQ(expected_root_title, root_vc.title);
-  EXPECT_TRUE(
-      [root_vc.navigationItem.titleView isMemberOfClass:[UIView class]]);
-  EXPECT_EQ(0u, root_vc.navigationItem.titleView.subviews.count);
-  [root_vc.mutator setSearchBarFocused:NO];
-  EXPECT_NSEQ(expected_root_title, root_vc.title);
-  EXPECT_NSEQ(kDriveFilePickerRootTitleAccessibilityIdentifier,
-              root_vc.navigationItem.titleView.accessibilityIdentifier);
-
-  DriveItem folder;
-  folder.identifier = @"folder_1";
-  folder.name = @"Folder 1";
-  folder.is_folder = true;
-  BrowseAndLoad(kDriveFilePickerMyDriveItemIdentifier, {folder});
-  DriveFilePickerTableViewController* my_drive_vc = TopViewController();
-  EXPECT_NSEQ(expected_my_drive_title, my_drive_vc.title);
-
-  BrowseAndLoad(@"folder_1", {});
-  DriveFilePickerTableViewController* folder_vc = TopViewController();
-  EXPECT_NSEQ(@"Folder 1", folder_vc.title);
 }

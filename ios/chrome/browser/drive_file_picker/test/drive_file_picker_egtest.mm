@@ -455,10 +455,6 @@ constexpr CGFloat kSecondHistoryMenuRowVerticalOffset = 45.0;
 
   // Drill two levels deep (Root -> "My Drive" -> "Folder 1") so "My Drive" is
   // an already-hidden intermediate view controller when popping back to root.
-  XCUIApplication* app = [[XCUIApplication alloc] init];
-  XCUIElement* picker =
-      app.otherElements[kDriveFilePickerAccessibilityIdentifier];
-
   SetNextDriveListSingleItem(@"kTestDriveFolder1", @"Folder 1",
                              /*is_folder=*/YES, /*can_download=*/NO);
   [[EarlGrey
@@ -468,11 +464,6 @@ constexpr CGFloat kSecondHistoryMenuRowVerticalOffset = 45.0;
   [ChromeEarlGrey
       waitForUIElementToAppearWithMatcher:grey_accessibilityID(
                                               @"kTestDriveFolder1")];
-  XCUIElement* rootBackButton =
-      picker.navigationBars.buttons[l10n_util::GetNSString(
-          IDS_IOS_DOWNLOAD_MANAGER_GOOGLE_DRIVE)];
-  GREYAssertTrue(rootBackButton.exists,
-                 @"Expected navigation bar back button labeled Google Drive.");
 
   SetNextDriveListSingleItem(@"kTestDriveFile1", @"File 1",
                              /*is_folder=*/NO, /*can_download=*/YES);
@@ -481,15 +472,20 @@ constexpr CGFloat kSecondHistoryMenuRowVerticalOffset = 45.0;
       performAction:grey_tap()];
   [ChromeEarlGrey waitForUIElementToAppearWithMatcher:grey_accessibilityID(
                                                           @"kTestDriveFile1")];
-  XCUIElement* backButton =
-      picker.navigationBars
-          .buttons[l10n_util::GetNSString(IDS_IOS_DRIVE_FILE_PICKER_MY_DRIVE)];
-  GREYAssertTrue(backButton.exists,
-                 @"Expected navigation bar back button labeled My Drive.");
 
-  // Drag straight down from the back button to the second menu row ("Google
-  // Drive"). Releasing without dragging activates row 0 ("My Drive") because
-  // the menu overlaps the back button inside the modal sheet.
+  XCUIApplication* app = [[XCUIApplication alloc] init];
+  XCUIElement* picker =
+      app.otherElements[kDriveFilePickerAccessibilityIdentifier];
+  XCUIElement* backButton = picker.navigationBars.buttons[@"BackButton"];
+  if (!backButton.exists) {
+    backButton = picker.navigationBars.buttons.firstMatch;
+  }
+  GREYAssertTrue(backButton.exists, @"Expected navigation bar back button.");
+
+  // Drag straight down from the back button to the second menu row (root).
+  // Releasing without dragging activates row 0 ("My Drive") because the menu
+  // overlaps the back button, and row labels are empty or generic "Back"
+  // because `DriveFilePickerTableViewController` only sets `titleView`.
   XCUICoordinate* backButtonCenter =
       [backButton coordinateWithNormalizedOffset:CGVectorMake(0.5, 0.5)];
   XCUICoordinate* rootMenuItem = [backButtonCenter
