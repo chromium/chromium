@@ -122,6 +122,15 @@ class OmahaWnd : public DialogImpl,
   HRESULT EnableClose(bool enable);
   HRESULT EnableSystemCloseButton(bool enable);
 
+  // Greys the system menu items the dialog does not support.
+  void InitializeSystemMenu();
+
+  // Removes the close item from the system menu and disables closing, so the
+  // owner-drawn title bar hides the X and Alt+Space offers no Close.
+  // `RestoreClose()` undoes both.
+  void RemoveClose();
+  void RestoreClose();
+
   void SetControlAttributes(int control_id,
                             const ControlAttributes& attributes);
 

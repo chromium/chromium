@@ -120,12 +120,7 @@ void OmahaWnd::InitializeDialog() {
   CenterWindow(hwnd(), nullptr);
   UpdateWindowIcon(nullptr, nullptr);
 
-  // Disable the maximize system menu item.
-  HMENU menu = ::GetSystemMenu(hwnd(), FALSE);
-  VLOG_IF(2, !menu) << "Failed to find system menu";
-  if (menu) {
-    ::EnableMenuItem(menu, SC_MAXIMIZE, MF_BYCOMMAND | MF_GRAYED);
-  }
+  InitializeSystemMenu();
 
   progress_bar_.SubclassWindow(::GetDlgItem(hwnd(), IDC_PROGRESS));
 
@@ -206,10 +201,9 @@ void OmahaWnd::UpdateWindowIcon(HBITMAP big_bitmap,
       const int badge_width = badge_rect.right - badge_rect.left;
       const int badge_height = badge_rect.bottom - badge_rect.top;
       badge_icon_big =
-          base::win::ScopedGDIObject<HICON>(reinterpret_cast<HICON>(
-              ::LoadImage(CURRENT_MODULE(),
-                          MAKEINTRESOURCE(*badge_resource_id), IMAGE_ICON,
-                          badge_width, badge_height, LR_DEFAULTCOLOR)));
+          base::win::ScopedGDIObject<HICON>(reinterpret_cast<HICON>(::LoadImage(
+              CURRENT_MODULE(), MAKEINTRESOURCE(*badge_resource_id), IMAGE_ICON,
+              badge_width, badge_height, LR_DEFAULTCOLOR)));
       if (!badge_icon_big.is_valid()) {
         VLOG(1) << __func__ << ": Failed to load badge icon resource "
                 << *badge_resource_id << "; proceeding unbadged";
@@ -430,7 +424,7 @@ bool OmahaWnd::OnComplete() {
 
   is_complete_ = true;
 
-  EnableClose(true);
+  RestoreClose();
 
   return true;
 }
@@ -468,6 +462,42 @@ HRESULT OmahaWnd::EnableSystemCloseButton(bool enable) {
                    MF_BYCOMMAND | (enable ? MF_ENABLED : MF_GRAYED));
   RecalcLayout(hwnd(), ::GetDlgItem(hwnd(), IDC_TITLE_BAR_SPACER));
   return S_OK;
+}
+
+void OmahaWnd::InitializeSystemMenu() {
+  // Disable the maximize system menu item.
+  HMENU menu = ::GetSystemMenu(hwnd(), FALSE);
+  VLOG_IF(2, !menu) << "Failed to find system menu";
+  if (menu) {
+    ::EnableMenuItem(menu, SC_MAXIMIZE, MF_BYCOMMAND | MF_GRAYED);
+  }
+}
+
+void OmahaWnd::RemoveClose() {
+  HMENU menu = ::GetSystemMenu(hwnd(), FALSE);
+  VLOG_IF(2, !menu) << "Failed to find system menu";
+  if (menu) {
+    ::DeleteMenu(menu, SC_CLOSE, MF_BYCOMMAND);
+    // The close item is the last one, under a separator that would otherwise
+    // be left dangling at the bottom of the menu.
+    const int count = ::GetMenuItemCount(menu);
+    if (count > 0 &&
+        ::GetMenuState(menu, count - 1, MF_BYPOSITION) & MF_SEPARATOR) {
+      ::DeleteMenu(menu, count - 1, MF_BYPOSITION);
+    }
+  }
+  EnableClose(false);
+}
+
+void OmahaWnd::RestoreClose() {
+  if (is_close_enabled_) {
+    return;
+  }
+  // Resetting the menu is the only way to bring back a deleted item. It also
+  // drops the greying done at initialization, so that is applied again.
+  ::GetSystemMenu(hwnd(), TRUE);
+  InitializeSystemMenu();
+  EnableClose(true);
 }
 
 HRESULT InitializeCommonControls(DWORD control_classes) {

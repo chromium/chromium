@@ -23,6 +23,7 @@
 #include "base/win/scoped_gdi_object.h"
 #include "base/win/scoped_hdc.h"
 #include "base/win/scoped_select_object.h"
+#include "chrome/updater/app/app_install_progress.h"
 #include "chrome/updater/win/ui/message_loop.h"
 #include "chrome/updater/win/ui/owner_draw_controls_test_api.h"
 #include "chrome/updater/win/ui/progress_wnd.h"
@@ -845,6 +846,32 @@ TEST_F(CaptionButtonTest, HidingClearsHoverAndCancelsTracking) {
     ASSERT_NO_FATAL_FAILURE(
         ExpectHidingClearsHoverAndCancelsTracking(minimize_button()));
   }
+}
+
+// The close item is deleted from the system menu while the installer runs, and
+// the title bar hides the button of a missing item.
+TEST_F(CaptionButtonTest, CloseButtonHiddenWhileInstalling) {
+  ASSERT_NO_FATAL_FAILURE(CreateTestDialog());
+  const auto is_shown = [](const TrackedButton& button) {
+    return (::GetWindowLong(button.hwnd(), GWL_STYLE) & WS_VISIBLE) != 0;
+  };
+  ASSERT_TRUE(is_shown(close_button()));
+  ASSERT_TRUE(is_shown(minimize_button()));
+
+  AppInstallProgress& observer = *progress_wnd_;
+  observer.OnWaitingToInstall("app-id", u"app-name");
+  EXPECT_TRUE(is_shown(close_button()));
+
+  observer.OnInstalling("app-id", u"app-name", std::nullopt, 50);
+  EXPECT_FALSE(is_shown(close_button()));
+  EXPECT_TRUE(is_shown(minimize_button()));
+
+  observer.OnComplete(
+      {.completion_text = u"text",
+       .apps_info = {
+           {.completion_code = CompletionCodes::COMPLETION_CODE_SUCCESS}}});
+  EXPECT_TRUE(is_shown(close_button()));
+  EXPECT_TRUE(is_shown(minimize_button()));
 }
 
 // `FlatButton` subclasses a bare `BUTTON` rather than living in a dialog, so

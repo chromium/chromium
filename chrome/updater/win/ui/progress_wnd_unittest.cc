@@ -85,6 +85,20 @@ void SetDarkMode(bool dark) {
       ERROR_SUCCESS);
 }
 
+// Returns true if the window's system menu still offers Close.
+bool HasSystemClose(HWND hwnd) {
+  return ::GetMenuState(::GetSystemMenu(hwnd, FALSE), SC_CLOSE, MF_BYCOMMAND) !=
+         static_cast<UINT>(-1);
+}
+
+// Returns true if the last item of the window's system menu is a separator.
+bool SystemMenuEndsWithSeparator(HWND hwnd) {
+  HMENU menu = ::GetSystemMenu(hwnd, FALSE);
+  const int count = ::GetMenuItemCount(menu);
+  return count > 0 &&
+         (::GetMenuState(menu, count - 1, MF_BYPOSITION) & MF_SEPARATOR) != 0;
+}
+
 }  // namespace
 
 class ProgressWndTest : public ui::ProgressWndEvents, public ::testing::Test {
@@ -492,6 +506,78 @@ TEST_F(ProgressWndTest, OnCompleteCanceledElsewhere) {
   if (progress_wnd->IsWindow()) {
     progress_wnd->DestroyWindow();
   }
+}
+
+TEST_F(ProgressWndTest, CloseIgnoredWhileInstalling) {
+  EXPECT_CALL(*mock_progress_wnd_events_, DoCancel()).Times(0);
+  EXPECT_CALL(*mock_progress_wnd_events_, DoExit());
+  EXPECT_CALL(*mock_progress_wnd_events_, DoClose());
+  MessageLoop ui_message_loop;
+  std::unique_ptr<ProgressWnd> progress_wnd =
+      MakeProgressWindow(&ui_message_loop);
+  const HWND hwnd = progress_wnd->hwnd();
+  AppInstallProgress& observer = *progress_wnd;
+  ASSERT_TRUE(HasSystemClose(hwnd));
+
+  // A cancel can still take effect until the installer runs.
+  observer.OnWaitingToInstall("app-id", u"app-name");
+  EXPECT_TRUE(HasSystemClose(hwnd));
+
+  observer.OnInstalling("app-id", u"app-name", std::nullopt, 50);
+  EXPECT_FALSE(HasSystemClose(hwnd));
+  EXPECT_FALSE(SystemMenuEndsWithSeparator(hwnd));
+  ::SendMessage(hwnd, WM_CLOSE, 0, 0);
+  EXPECT_TRUE(::IsWindow(hwnd));
+
+  observer.OnComplete(
+      {.completion_text = u"text",
+       .apps_info = {
+           {.completion_code = CompletionCodes::COMPLETION_CODE_SUCCESS}}});
+  EXPECT_TRUE(HasSystemClose(hwnd));
+  ::SendMessage(hwnd, WM_CLOSE, 0, 0);
+  EXPECT_FALSE(::IsWindow(hwnd));
+}
+
+// A differential update that fails falls back to a full download, which the
+// user can cancel again.
+TEST_F(ProgressWndTest, CloseRestoredWhenDownloadRestarts) {
+  EXPECT_CALL(*mock_progress_wnd_events_, DoCancel());
+  MessageLoop ui_message_loop;
+  std::unique_ptr<ProgressWnd> progress_wnd =
+      MakeProgressWindow(&ui_message_loop);
+  const HWND hwnd = progress_wnd->hwnd();
+  AppInstallProgress& observer = *progress_wnd;
+
+  observer.OnInstalling("app-id", u"app-name", std::nullopt, 50);
+  ASSERT_FALSE(HasSystemClose(hwnd));
+
+  observer.OnDownloading("app-id", u"app-name", std::nullopt, 10);
+  EXPECT_TRUE(HasSystemClose(hwnd));
+  ::SendMessage(hwnd, WM_CLOSE, 0, 0);
+  progress_wnd->DestroyWindow();
+}
+
+TEST_F(ProgressWndTest, MaximizeStaysGreyedAfterCompletion) {
+  EXPECT_CALL(*mock_progress_wnd_events_, DoExit());
+  MessageLoop ui_message_loop;
+  std::unique_ptr<ProgressWnd> progress_wnd =
+      MakeProgressWindow(&ui_message_loop);
+  const HWND hwnd = progress_wnd->hwnd();
+  AppInstallProgress& observer = *progress_wnd;
+  const auto is_maximize_greyed = [hwnd] {
+    const UINT state =
+        ::GetMenuState(::GetSystemMenu(hwnd, FALSE), SC_MAXIMIZE, MF_BYCOMMAND);
+    return state != static_cast<UINT>(-1) && (state & MF_GRAYED) != 0;
+  };
+  ASSERT_TRUE(is_maximize_greyed());
+
+  observer.OnInstalling("app-id", u"app-name", std::nullopt, 50);
+  observer.OnComplete(
+      {.completion_text = u"text",
+       .apps_info = {
+           {.completion_code = CompletionCodes::COMPLETION_CODE_SUCCESS}}});
+  EXPECT_TRUE(is_maximize_greyed());
+  progress_wnd->DestroyWindow();
 }
 
 TEST_F(ProgressWndTest, LaunchCmdLine) {

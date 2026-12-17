@@ -818,6 +818,9 @@ void ProgressWnd::OnDownloading(
 
   if (States::STATE_DOWNLOADING != cur_state_) {
     cur_state_ = States::STATE_DOWNLOADING;
+    // A failed differential update falls back to a full download, which can
+    // be cancelled again.
+    RestoreClose();
     ChangeControlState();
   }
 
@@ -883,6 +886,9 @@ void ProgressWnd::OnInstalling(
 
   if (States::STATE_INSTALLING != cur_state_) {
     cur_state_ = States::STATE_INSTALLING;
+    // update_client stops honouring a cancel once the installer runs, so the
+    // dialog stops offering one. `OnDownloading` and `OnComplete` restore it.
+    RemoveClose();
     SetControlText(IDC_INSTALLER_STATE_TEXT,
                    GetLocalizedString(IDS_INSTALLING_BASE, lang()).c_str());
     ChangeControlState();

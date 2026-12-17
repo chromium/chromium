@@ -537,13 +537,17 @@ The splash screen logo can be customized by editing
 .
 
 During installation, the user is presented with a UI that displays the progress
-of the download and installation. The user may close the dialog, which cancels
-the installation. The UI then shows that the installation is being cancelled,
-and closes without an error once the installation stops. If the installation
-finishes before the cancellation takes effect, the UI shows its result instead.
-Closing the dialog doesn't stop an offline installation. If another client
-cancels the installation, the UI shows an error that says the installation was
-cancelled. A cancelled installation exits with `ServiceError::CANCELLED` (see
+of the download and installation. The user may close the dialog until the
+installer starts running, which cancels the installation. The UI then shows
+that the installation is being cancelled, and closes without an error once the
+installation stops. If the installation finishes before the cancellation takes
+effect, the UI shows its result instead. Once the installer is running, the
+installation can no longer be cancelled: the dialog's close button is removed
+until the installation finishes. An offline installation cannot be cancelled
+from the dialog at all. The experimental WebView2 UI does not reflect this yet
+(https://crbug.com/587416338). If another client cancels the installation, the
+UI shows an error that says the installation was cancelled. A cancelled
+installation exits with `ServiceError::CANCELLED` (see
 [Exit Code](#exit-code)). If the installation is cancelled after the update
 check found an update, the updater also sends an event ping that reports an
 installation failure.

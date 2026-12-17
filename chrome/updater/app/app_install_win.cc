@@ -730,6 +730,11 @@ void AppInstallControllerImpl::InstallAppOffline(
     return;
   }
 
+  // An offline install runs the installer as soon as the manifest is read and
+  // cannot be cancelled, so the UI enters the installing state right away.
+  install_progress_observer_ipc_->OnInstalling(app_id_, app_name_, std::nullopt,
+                                               0);
+
   base::ThreadPool::PostTaskAndReplyWithResult(
       FROM_HERE, {base::MayBlock()},
       base::BindOnce(
