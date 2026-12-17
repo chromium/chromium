@@ -4256,7 +4256,8 @@ void StyleEngine::RecalcStyle(StyleRecalcChange change,
     ancestor->ClearChildNeedsStyleRecalc();
   }
   style_recalc_root_.Clear();
-  if (!parent || IsA<HTMLBodyElement>(root_element)) {
+  if (!parent || (IsA<HTMLBodyElement>(root_element) &&
+                  root_element == GetDocument().FirstBodyElement())) {
     PropagateWritingModeAndDirectionToHTMLRoot();
   }
 }
@@ -4330,7 +4331,8 @@ void StyleEngine::RebuildLayoutTree(Element* size_container) {
                                                container_parent);
     layout_tree_rebuild_root_.Clear();
     propagate_to_root = IsA<HTMLHtmlElement>(root_element) ||
-                        IsA<HTMLBodyElement>(root_element);
+                        (IsA<HTMLBodyElement>(root_element) &&
+                         root_element == GetDocument().FirstBodyElement());
   }
   if (propagate_to_root) {
     PropagateWritingModeAndDirectionToHTMLRoot();
@@ -4544,18 +4546,12 @@ void StyleEngine::FirstBodyElementChanged(HTMLBodyElement* body) {
   // directly because SetStyle() relies on style information to be up-to-date,
   // otherwise scrollbar style update might crash.
   //
-  // If the body parameter is null, it means the last body is removed. Removing
-  // an element does not cause a style recalc on its own, which means we need
-  // to force an update of the documentElement to remove used writing-mode and
-  // direction which was previously propagated from the removed body element.
-  Element* dirty_element = body ? body : GetDocument().documentElement();
+  // If the body parameter is null or has no layout object, mark
+  // documentElement for recalc to update used writing-mode and direction
+  // propagated from the removed body element.
+  Element* dirty_element =
+      body && body->GetLayoutObject() ? body : GetDocument().documentElement();
   DCHECK(dirty_element);
-  if (body) {
-    LayoutObject* layout_object = body->GetLayoutObject();
-    if (!layout_object || !layout_object->IsLayoutBlock()) {
-      return;
-    }
-  }
   dirty_element->SetNeedsStyleRecalc(
       kLocalStyleChange, StyleChangeReasonForTracing::Create(
                              style_change_reason::kViewportDefiningElement));
