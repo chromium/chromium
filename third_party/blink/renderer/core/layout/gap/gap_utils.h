@@ -152,7 +152,7 @@ class CORE_EXPORT GapSegmentStateAggregator {
                              const GridSpan& secondary_span,
                              wtf_size_t end_line);
 
-  wtf_size_t cell_count_;
+  wtf_size_t cell_count_ = 0;
   HashMap<wtf_size_t, CellEndLines, blink::IntWithZeroKeyHashTraits<int>>
       track_to_cell_end_lines_;
 };

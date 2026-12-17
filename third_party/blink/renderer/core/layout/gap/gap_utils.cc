@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/core/layout/gap/gap_utils.h"
 
+#include "base/check_op.h"
 #include "third_party/blink/renderer/core/layout/gap/cross_gap.h"
 #include "third_party/blink/renderer/core/layout/gap/main_gap.h"
 
@@ -25,6 +26,7 @@ std::enable_if_t<std::is_same_v<T, MainGap> || std::is_same_v<T, CrossGap>,
 GapSegmentStateAggregator::FinalizeGapSegmentStateRangesFor(
     T& gap,
     wtf_size_t track_index) const {
+  CHECK_GT(cell_count_, 0u);
   // If no item covers a track, all of its cells have an end line of zero.
   auto current_it = track_to_cell_end_lines_.find(track_index);
   auto next_it = track_to_cell_end_lines_.find(track_index + 1);
