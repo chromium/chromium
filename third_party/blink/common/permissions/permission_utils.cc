@@ -110,6 +110,8 @@ std::string GetPermissionString(PermissionType permission) {
       return "LoopbackNetwork";
     case PermissionType::PUBLIC_KEY_CREDENTIALS_REMOTE_CLIENT_DATA_JSON:
       return "PublicKeyCredentialsRemoteClientDataJson";
+    case PermissionType::GPU:
+      return "GPU";
     case PermissionType::NUM:
       NOTREACHED();
   }
@@ -192,6 +194,7 @@ PermissionTypeToPermissionsPolicyFeature(PermissionType permission) {
     case PermissionType::NOTIFICATIONS:
     case PermissionType::KEYBOARD_LOCK:
     case PermissionType::POINTER_LOCK:
+    case PermissionType::GPU:
       return std::nullopt;
 
     case PermissionType::NUM:
@@ -369,6 +372,8 @@ std::optional<PermissionType> PermissionDescriptorInfoToPermissionType(
       return PermissionType::SMART_CARD;
     case PermissionName::PUBLIC_KEY_CREDENTIALS_REMOTE_CLIENT_DATA_JSON:
       return PermissionType::PUBLIC_KEY_CREDENTIALS_REMOTE_CLIENT_DATA_JSON;
+    case PermissionName::GPU:
+      return PermissionType::GPU;
   }
 }
 

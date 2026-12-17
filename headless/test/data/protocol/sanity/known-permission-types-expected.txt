@@ -39,3 +39,4 @@ Granted 'localNetwork'
 Granted 'loopbackNetwork'
 Failed to grant 'geolocationApproximate', error: Unknown permission type: geolocationApproximate
 Failed to grant 'publicKeyCredentialsRemoteClientDataJson', error: Unknown permission type: publicKeyCredentialsRemoteClientDataJson
+Failed to grant 'gpu', error: Unknown permission type: gpu

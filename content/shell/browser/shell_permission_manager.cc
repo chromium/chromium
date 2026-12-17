@@ -42,6 +42,10 @@ bool IsAllowlistedPermissionType(PermissionType permission) {
 
     // WebNFC browser tests require permission to be granted by default.
     case PermissionType::NFC:
+
+    // Content shell doesn't support activating the GPU API permission, so it
+    // is always granted and web APIs that run code on the GPU work as-is.
+    case PermissionType::GPU:
       return true;
 
     case PermissionType::MIDI:

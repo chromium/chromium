@@ -436,6 +436,13 @@ void AwPermissionManager::RequestPermissionsFromCurrentDocument(
             permissions[i],
             content::PermissionResult(PermissionStatus::DENIED));
         break;
+      case PermissionType::GPU:
+        // WebView doesn't support activating the GPU API permission, so it is
+        // always granted and web APIs that run code on the GPU work as-is.
+        pending_request_raw->SetPermissionResult(
+            permissions[i],
+            content::PermissionResult(PermissionStatus::GRANTED));
+        break;
       case PermissionType::LOCAL_NETWORK_ACCESS:
       case PermissionType::LOCAL_NETWORK:
       case PermissionType::LOOPBACK_NETWORK:
@@ -567,6 +574,7 @@ PermissionStatus AwPermissionManager::GetPermissionStatusInternal(
     case blink::PermissionType::LOCAL_NETWORK_ACCESS:
     case blink::PermissionType::LOCAL_NETWORK:
     case blink::PermissionType::LOOPBACK_NETWORK:
+    case blink::PermissionType::GPU:
       // These permissions are auto-granted by WebView.
       return PermissionStatus::GRANTED;
 
@@ -764,6 +772,7 @@ void AwPermissionManager::CancelPermissionRequest(int request_id) {
       case PermissionType::LOCAL_NETWORK_ACCESS:
       case PermissionType::LOCAL_NETWORK:
       case PermissionType::LOOPBACK_NETWORK:
+      case PermissionType::GPU:
         // There is nothing to cancel so this is simply ignored.
         break;
       case PermissionType::NUM:

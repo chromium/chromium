@@ -164,6 +164,8 @@ String PermissionNameToString(PermissionName name) {
       return "smart-card";
     case PermissionName::PUBLIC_KEY_CREDENTIALS_REMOTE_CLIENT_DATA_JSON:
       return "publickey-credentials-remote-client-data-json";
+    case PermissionName::GPU:
+      return "gpu";
   }
 }
 

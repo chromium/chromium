@@ -52,6 +52,12 @@ namespace {
 
 bool ValidatePermissionDescriptor(
     const blink::mojom::PermissionDescriptorPtr& descriptor) {
+  // TODO(crbug.com/596069239): Allow the GPU API permission once the renderer
+  // needs to query or request it. Until then, renderers have no reason to send
+  // it.
+  if (descriptor->name == PermissionName::GPU) {
+    return false;
+  }
   if (!descriptor->extension) {
     return true;
   }

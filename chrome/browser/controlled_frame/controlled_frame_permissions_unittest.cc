@@ -262,6 +262,7 @@ TEST_F(ControlledFramePermissionsTest, Verify) {
       case blink::PermissionType::LOOPBACK_NETWORK:
       case blink::PermissionType::
           PUBLIC_KEY_CREDENTIALS_REMOTE_CLIENT_DATA_JSON:
+      case blink::PermissionType::GPU:
         break;
 
       default:

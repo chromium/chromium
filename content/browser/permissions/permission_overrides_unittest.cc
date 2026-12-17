@@ -401,6 +401,21 @@ TEST_P(PermissionOverridesTest, GrantPermissions_OverwritesPreviousState) {
                     SizeIs(kPermissionsCount)));
 }
 
+TEST_P(PermissionOverridesTest, GrantPermissions_DoesNotOverrideGpu) {
+  PermissionOverrides overrides;
+  Origin origin = Origin::Create(GURL("https://google.com/"));
+
+  overrides.GrantPermissions(origin, origin,
+                             {blink::PermissionType::GEOLOCATION});
+  EXPECT_EQ(overrides.Get(origin, origin, blink::PermissionType::GPU),
+            std::nullopt);
+
+  overrides.GrantPermissions(std::nullopt, std::nullopt,
+                             {blink::PermissionType::GEOLOCATION});
+  EXPECT_EQ(overrides.Get(origin, origin, blink::PermissionType::GPU),
+            std::nullopt);
+}
+
 TEST_P(PermissionOverridesTest, GrantPermissions_AllOriginsShadowing) {
   using enum blink::PermissionType;
   using enum PermissionStatus;

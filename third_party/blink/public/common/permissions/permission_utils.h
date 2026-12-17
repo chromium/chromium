@@ -70,6 +70,7 @@ enum class PermissionType {
   LOOPBACK_NETWORK = 45,
   GEOLOCATION_APPROXIMATE = 46,
   PUBLIC_KEY_CREDENTIALS_REMOTE_CLIENT_DATA_JSON = 47,
+  GPU = 48,
 
   // Always keep this at the end.
   NUM,

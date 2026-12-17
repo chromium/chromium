@@ -476,4 +476,22 @@ TEST_F(PermissionServiceImplTest, RequestPermissions) {
   EXPECT_EQ(results, expected_results);
 }
 
+// The renderer doesn't use the GPU API permission yet, so receiving it is
+// treated as a bad message. AddPermissionObserver() is used since it has no
+// response callback that would be dropped.
+TEST_F(PermissionServiceImplTest, GpuPermissionIsRejected) {
+  auto descriptor = blink::mojom::PermissionDescriptor::New();
+  descriptor->name = blink::mojom::PermissionName::GPU;
+
+  mojo::PendingRemote<blink::mojom::PermissionObserver> observer;
+  std::ignore = observer.InitWithNewPipeAndPassReceiver();
+  remote()->AddPermissionObserver(
+      std::move(descriptor),
+      blink::mojom::PermissionStatusWithDetails::New(
+          blink::mojom::PermissionStatus::GRANTED, nullptr),
+      std::move(observer));
+  remote().FlushForTesting();
+  EXPECT_EQ(1, process()->bad_msg_count());
+}
+
 }  // namespace content

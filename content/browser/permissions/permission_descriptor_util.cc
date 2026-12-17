@@ -181,6 +181,8 @@ content::PermissionDescriptorUtil::CreatePermissionDescriptorForPermissionType(
       return CreatePermissionDescriptor(
           blink::mojom::PermissionName::
               PUBLIC_KEY_CREDENTIALS_REMOTE_CLIENT_DATA_JSON);
+    case blink::PermissionType::GPU:
+      return CreatePermissionDescriptor(blink::mojom::PermissionName::GPU);
     case blink::PermissionType::NUM:
       NOTREACHED();
   }

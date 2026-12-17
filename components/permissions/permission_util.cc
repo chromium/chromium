@@ -405,6 +405,9 @@ bool PermissionUtil::GetPermissionType(ContentSettingsType type,
     case ContentSettingsType::PUBLIC_KEY_CREDENTIALS_REMOTE_CLIENT_DATA_JSON:
       *out = PermissionType::PUBLIC_KEY_CREDENTIALS_REMOTE_CLIENT_DATA_JSON;
       break;
+    case ContentSettingsType::GPU:
+      *out = PermissionType::GPU;
+      break;
     default:
       return false;
   }
@@ -614,6 +617,8 @@ ContentSettingsType PermissionUtil::PermissionTypeToContentSettingsTypeSafe(
     case PermissionType::PUBLIC_KEY_CREDENTIALS_REMOTE_CLIENT_DATA_JSON:
       return ContentSettingsType::
           PUBLIC_KEY_CREDENTIALS_REMOTE_CLIENT_DATA_JSON;
+    case PermissionType::GPU:
+      return ContentSettingsType::GPU;
     case PermissionType::NUM:
       break;
   }

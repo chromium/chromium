@@ -206,7 +206,11 @@ void PermissionOverrides::GrantPermissions(
   for (auto type : blink::GetAllPermissionTypes()) {
     // TODO(crbug.com/466992247): Add support for overriding
     // GEOLOCATION_APPROXIMATE.
-    if (type != blink::PermissionType::GEOLOCATION_APPROXIMATE) {
+    // TODO(crbug.com/596069239): Add support for overriding GPU. Until then,
+    // don't deny it implicitly, since web APIs that run code on the GPU work
+    // without it today.
+    if (type != blink::PermissionType::GEOLOCATION_APPROXIMATE &&
+        type != blink::PermissionType::GPU) {
       Set(requesting_origin, embedding_origin, type,
           std::ranges::contains(permissions, type) ? PermissionStatus::GRANTED
                                                    : PermissionStatus::DENIED);

@@ -24696,6 +24696,7 @@ Called by update_net_error_codes.py.-->
   <int value="46" label="PERMISSION_GEOLOCATION_APPROXIMATE"/>
   <int value="47"
       label="PERMISSION_PUBLIC_KEY_CREDENTIALS_REMOTE_CLIENT_DATA_JSON"/>
+  <int value="48" label="PERMISSION_GPU"/>
 </enum>
 
 <!-- LINT.ThenChange(//third_party/blink/public/common/permissions/permission_utils.h:PermissionType) -->

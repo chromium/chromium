@@ -154,6 +154,15 @@ TEST_F(PermissionUtilTest, RemoteClientDataJsonDescriptorRoundTrip) {
       blink::PermissionType::PUBLIC_KEY_CREDENTIALS_REMOTE_CLIENT_DATA_JSON);
 }
 
+TEST_F(PermissionUtilTest, GpuDescriptorRoundTrip) {
+  blink::mojom::PermissionDescriptorPtr descriptor =
+      PermissionDescriptorUtil::CreatePermissionDescriptorForPermissionType(
+          blink::PermissionType::GPU);
+  EXPECT_EQ(descriptor->name, blink::mojom::PermissionName::GPU);
+  EXPECT_EQ(blink::PermissionDescriptorToPermissionType(descriptor),
+            blink::PermissionType::GPU);
+}
+
 class PermissionUtilGetLastCommittedOriginAsURLTest
     : public RenderViewHostTestHarness {
  protected:
