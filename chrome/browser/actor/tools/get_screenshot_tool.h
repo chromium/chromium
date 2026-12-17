@@ -31,8 +31,10 @@ struct FetchPageContextResult;
 namespace actor {
 
 class ActorSurface;
+class ToolResult;
 
-// Captures a screenshot of the active viewport of a tab.
+// Captures a viewport screenshot of a tab with cross-origin iframes and popups
+// redacted.
 class GetScreenshotTool : public Tool {
  public:
   GetScreenshotTool(TaskId task_id,
@@ -62,6 +64,7 @@ class GetScreenshotTool : public Tool {
       base::expected<
           std::unique_ptr<page_content_annotations::FetchPageContextResult>,
           page_content_annotations::FetchPageContextErrorDetails> result);
+  void OnScreenshotRedacted(ToolResultCallback callback, ToolResult result);
 
   ActorSurfaceHandle actor_surface_handle_;
   base::WeakPtr<content::Page> target_page_;

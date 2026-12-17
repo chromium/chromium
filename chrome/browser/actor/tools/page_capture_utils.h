@@ -56,11 +56,6 @@ std::optional<mojom::ActionResultCode> CheckCaptureTargetPage(
     const ActorSurfaceHandle& actor_surface_handle,
     const base::WeakPtr<content::Page>& target_page);
 
-// Returns the error that a capture whose page context fetch failed with
-// `error` is reported with.
-ToolError ToToolError(
-    const page_content_annotations::FetchPageContextErrorDetails& error);
-
 // Configures `options` to capture an unscaled viewport screenshot together with
 // actionable `AnnotatedPageContent`, so both share the same device-pixel
 // coordinate space for `PaintOverCrossOriginFrames()`.

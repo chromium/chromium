@@ -65,11 +65,6 @@ std::optional<mojom::ActionResultCode> CheckCaptureTargetPage(
   return std::nullopt;
 }
 
-ToolError ToToolError(
-    const page_content_annotations::FetchPageContextErrorDetails& error) {
-  return ToolError(ToActionResultCode(error.error_code), error.message);
-}
-
 void ConfigureViewportCaptureOptions(
     page_content_annotations::FetchPageContextOptions& options) {
   using page_content_annotations::ScreenshotOptions;
@@ -96,7 +91,9 @@ void ConfigureViewportCaptureOptions(
 base::expected<CapturedViewport, ToolError> ExtractCapturedViewport(
     page_content_annotations::FetchPageContextResultCallbackArg fetch_result) {
   if (!fetch_result.has_value()) {
-    return base::unexpected(ToToolError(fetch_result.error()));
+    return base::unexpected(
+        ToolError(ToActionResultCode(fetch_result.error().error_code),
+                  fetch_result.error().message));
   }
   CHECK(fetch_result.value());
   page_content_annotations::FetchPageContextResult& fetched =
