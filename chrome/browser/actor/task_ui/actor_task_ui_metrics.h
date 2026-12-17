@@ -5,15 +5,11 @@
 #ifndef CHROME_BROWSER_ACTOR_TASK_UI_ACTOR_TASK_UI_METRICS_H_
 #define CHROME_BROWSER_ACTOR_TASK_UI_ACTOR_TASK_UI_METRICS_H_
 
-#include <string_view>
-
 #include "base/time/time.h"
 #include "chrome/browser/actor/task_ui/actor_task_client_ui_config.h"
 #include "chrome/browser/actor/task_ui/actor_task_ui_model.h"
 
 namespace actor {
-
-struct TaskSourceInfo;
 
 // Controls invoked on `ActorTaskUiModel`.
 // These values are persisted to logs. Entries should not be renumbered and
@@ -53,12 +49,6 @@ enum class ActorTaskUiUserRequestKind {
   kMaxValue = kOther,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/actor/enums.xml:ActorTaskUiUserRequestKind)
-
-// Resolves `client_id` via `ActorTaskClientUiConfig::ForClient()`, falling back
-// to `source_info` when `client_id` is empty.
-ActorTaskClientUiConfig::MetricId GetActorTaskUiClientMetricId(
-    std::string_view client_id,
-    const TaskSourceInfo& source_info);
 
 // Records that a new task started in `ActorTaskUiModel` for `client`.
 void RecordActorTaskUiTaskStarted(ActorTaskClientUiConfig::MetricId client);

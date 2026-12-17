@@ -1024,35 +1024,6 @@ TEST_F(ActorTaskUiModelImplTest, ResumeInterruptedActingTaskReturnsToActing) {
   ASSERT_TRUE(act_future.Wait());
 }
 
-TEST_F(ActorTaskUiModelImplTest, MapsClientIdToMetricEnum) {
-  const TaskSourceInfo unknown_source(TaskSourceInfo::Client::kBrowserActuator);
-  EXPECT_EQ(GetActorTaskUiClientMetricId(kGeminiClientId, unknown_source),
-            ActorTaskClientUiConfig::MetricId::kGemini);
-  EXPECT_EQ(
-      GetActorTaskUiClientMetricId(kPasswordChangeClientId, unknown_source),
-      ActorTaskClientUiConfig::MetricId::kPasswordChange);
-  EXPECT_EQ(GetActorTaskUiClientMetricId("", unknown_source),
-            ActorTaskClientUiConfig::MetricId::kUnknown);
-  EXPECT_EQ(GetActorTaskUiClientMetricId("Gemini", unknown_source),
-            ActorTaskClientUiConfig::MetricId::kUnknown);
-  EXPECT_EQ(GetActorTaskUiClientMetricId("other_client", unknown_source),
-            ActorTaskClientUiConfig::MetricId::kUnknown);
-
-  // Explicit client_id takes precedence over source_info fallback.
-  const TaskSourceInfo gemini_source(
-      TaskSourceInfo::Client::kBrowserActuator,
-      TaskSourceInfo::Conversation{
-          .provider = TaskSourceInfo::Conversation::Provider::kGemini,
-          .id = "conv-1"});
-  EXPECT_EQ(
-      GetActorTaskUiClientMetricId(kPasswordChangeClientId, gemini_source),
-      ActorTaskClientUiConfig::MetricId::kPasswordChange);
-  EXPECT_EQ(GetActorTaskUiClientMetricId("other_client", gemini_source),
-            ActorTaskClientUiConfig::MetricId::kUnknown);
-  EXPECT_EQ(GetActorTaskUiClientMetricId("", gemini_source),
-            ActorTaskClientUiConfig::MetricId::kGemini);
-}
-
 TEST_F(ActorTaskUiModelImplTest, RecordsTaskStartedByClient) {
   base::HistogramTester histograms;
 

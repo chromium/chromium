@@ -373,7 +373,7 @@ ActorTaskUiModelImpl::CreateOrUpdateTaskView(const ActorTask& task) {
     task_metrics_state_.emplace(
         id, TaskMetricsState{.created_time = base::TimeTicks::Now()});
     RecordActorTaskUiTaskStarted(
-        GetActorTaskUiClientMetricId(task_view->caller_id, task.source_info()));
+        ActorTaskClientUiConfig::ForClient(task_view->caller_id).metric_id);
   }
   const std::optional<UserRequest::Kind> previous_request_kind =
       (!is_new_task && task_view->user_request)

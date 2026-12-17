@@ -4,13 +4,10 @@
 
 #include "chrome/browser/actor/task_ui/actor_task_ui_metrics.h"
 
-#include <string_view>
-
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/time/time.h"
 #include "chrome/browser/actor/task_ui/actor_task_client_ui_config.h"
-#include "components/actor/core/task_source_info.h"
 
 namespace actor {
 
@@ -48,21 +45,6 @@ ActorTaskUiUserRequestKind ToMetricUserRequestKind(
 }
 
 }  // namespace
-
-ActorTaskClientUiConfig::MetricId GetActorTaskUiClientMetricId(
-    std::string_view client_id,
-    const TaskSourceInfo& source_info) {
-  if (!client_id.empty()) {
-    return ActorTaskClientUiConfig::ForClient(client_id).metric_id;
-  }
-  if (source_info.conversation) {
-    switch (source_info.conversation->provider) {
-      case TaskSourceInfo::Conversation::Provider::kGemini:
-        return ActorTaskClientUiConfig::MetricId::kGemini;
-    }
-  }
-  return ActorTaskClientUiConfig::MetricId::kUnknown;
-}
 
 void RecordActorTaskUiTaskStarted(ActorTaskClientUiConfig::MetricId client) {
   base::UmaHistogramEnumeration("Actor.TaskUi.TaskStarted", client);
