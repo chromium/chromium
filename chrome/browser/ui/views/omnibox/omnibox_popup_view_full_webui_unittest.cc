@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
@@ -52,7 +53,7 @@ class RecordingPopupHost : public OmniboxPopupHost {
   }
   void RequestFocus() override { calls_->push_back("RequestFocus"); }
   bool IsShown() const override { return shown_; }
-  bool IsBrowserOrPopupActive() override { return true; }
+  bool IsBrowserOrPopupActive() override { return active_; }
   OmniboxPopupWebUIBaseContent* GetWebUIContent() override { return nullptr; }
   void OnOmniboxFocused() override {}
   void SetPermissionPromptShowing(bool showing) override {}
@@ -75,11 +76,13 @@ class RecordingPopupHost : public OmniboxPopupHost {
 
   void set_shown(bool shown) { shown_ = shown; }
   void set_defer_reshow(bool defer_reshow) { defer_reshow_ = defer_reshow; }
+  void set_active(bool active) { active_ = active; }
 
  private:
   raw_ptr<std::vector<std::string>> calls_;
   bool shown_ = false;
   bool defer_reshow_ = false;
+  bool active_ = true;
 };
 
 // Reports a connected WebUI page handler, which `ReshowPopup()` requires.
@@ -437,9 +440,8 @@ class OmniboxPopupViewFullWebUITabTest
   std::unique_ptr<OmniboxPopupViewFullWebUI> popup_view_;
 };
 
-// The reset hook runs only on a tab switch that shows the popup, which needs a
-// connected WebUI page handler; see `OmniboxPopupPresenterBaseTest` for the
-// presenter's implementation.
+// The reset hook runs only on a tab switch that shows the popup; see
+// `OmniboxPopupPresenterBaseTest` for the presenter's implementation.
 TEST_F(OmniboxPopupViewFullWebUITabTest,
        OnTabChangedDoesNotResetContentHeightWhenNotShowing) {
   popup_view_ = std::make_unique<OmniboxPopupViewFullWebUI>(
@@ -448,7 +450,78 @@ TEST_F(OmniboxPopupViewFullWebUITabTest,
 
   popup_view_->OnTabChanged(web_contents());
 
-  // The tab has no saved state and the WebUI isn't ready, so the popup hides.
+  // The tab has no saved state and does not focus the location bar by default,
+  // so the popup hides.
+  EXPECT_THAT(calls_, ElementsAre("Hide"));
+}
+
+// Without an `on_ready_callback` (e.g. `WebUILocationBar`, which has no
+// editable native omnibox fallback), switching back to a tab with a focused
+// omnibox must open the popup even before the WebUI page handler connects.
+TEST_F(OmniboxPopupViewFullWebUITabTest,
+       OnTabChangedOpensPopupBeforeHandlerReadyWithoutReadyCallback) {
+  popup_view_ = std::make_unique<OmniboxPopupViewFullWebUI>(
+      /*omnibox_view=*/nullptr, controller_.get(), /*location_bar=*/nullptr,
+      std::make_unique<RecordingPopupHost>(&calls_));
+  ASSERT_FALSE(popup_view_->IsPopupHandlerReady());
+
+  controller_->edit_model()->OnSetFocus(/*control_down=*/false);
+  popup_view_->SaveStateToTab(web_contents());
+  controller_->edit_model()->OnKillFocus();
+  calls_.clear();
+
+  popup_view_->OnTabChanged(web_contents());
+
+  EXPECT_EQ(controller_->popup_state_manager()->popup_state(),
+            OmniboxPopupState::kFull);
+  EXPECT_TRUE(controller_->edit_model()->has_focus());
+  EXPECT_THAT(calls_, ElementsAre("ResetContentHeightForTabSwitch", "Show",
+                                  "RequestFocus"));
+}
+
+// With an `on_ready_callback` (e.g. `LocationBarView`), switching to a tab
+// before the WebUI page handler connects keeps the popup closed until the
+// callback hands off from the native omnibox.
+TEST_F(OmniboxPopupViewFullWebUITabTest,
+       OnTabChangedDefersPopupBeforeHandlerReadyWithReadyCallback) {
+  popup_view_ = std::make_unique<OmniboxPopupViewFullWebUI>(
+      /*omnibox_view=*/nullptr, controller_.get(), /*location_bar=*/nullptr,
+      std::make_unique<RecordingPopupHost>(&calls_), base::DoNothing());
+  ASSERT_FALSE(popup_view_->IsPopupHandlerReady());
+
+  controller_->edit_model()->OnSetFocus(/*control_down=*/false);
+  popup_view_->SaveStateToTab(web_contents());
+  controller_->edit_model()->OnKillFocus();
+  calls_.clear();
+
+  popup_view_->OnTabChanged(web_contents());
+
+  EXPECT_EQ(controller_->popup_state_manager()->popup_state(),
+            OmniboxPopupState::kNone);
+  EXPECT_TRUE(controller_->edit_model()->has_focus());
+  EXPECT_THAT(calls_, ElementsAre("Hide"));
+}
+
+// Without an `on_ready_callback`, a tab change in an inactive window (e.g. one
+// not shown yet at startup, or minimized) keeps the popup closed until the
+// handler connects.
+TEST_F(OmniboxPopupViewFullWebUITabTest,
+       OnTabChangedDefersPopupBeforeHandlerReadyInInactiveWindow) {
+  auto popup_host = std::make_unique<RecordingPopupHost>(&calls_);
+  popup_host->set_active(false);
+  popup_view_ = std::make_unique<OmniboxPopupViewFullWebUI>(
+      /*omnibox_view=*/nullptr, controller_.get(), /*location_bar=*/nullptr,
+      std::move(popup_host));
+
+  controller_->edit_model()->OnSetFocus(/*control_down=*/false);
+  popup_view_->SaveStateToTab(web_contents());
+  controller_->edit_model()->OnKillFocus();
+  calls_.clear();
+
+  popup_view_->OnTabChanged(web_contents());
+
+  EXPECT_EQ(controller_->popup_state_manager()->popup_state(),
+            OmniboxPopupState::kNone);
   EXPECT_THAT(calls_, ElementsAre("Hide"));
 }
 
