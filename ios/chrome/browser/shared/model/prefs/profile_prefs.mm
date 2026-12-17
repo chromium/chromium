@@ -41,6 +41,7 @@
 #import "components/policy/core/browser/url_list/url_list_policy_pref_names.h"
 #import "components/policy/core/common/policy_pref_names.h"
 #import "components/pref_registry/pref_registry_syncable.h"
+#import "components/prefs/pref_service.h"
 #import "components/proxy_config/pref_proxy_config_tracker_impl.h"
 #import "components/regional_capabilities/regional_capabilities_prefs.h"
 #import "components/safe_browsing/core/common/safe_browsing_prefs.h"
@@ -644,4 +645,16 @@ void MigrateObsoleteProfilePrefs(PrefService* prefs) {
   // Added 06/2026.
   syncer::ClearAccountKeyedPrefValue(
       prefs, autofill::prefs::kAutofillAiOptInStatus, {});
+
+  // Added 12/2026.
+  // Re-show the Ambient Autofill notice once for iOS users whose notice was
+  // marked acknowledged before dismissal stopped acknowledging it.
+  // TODO(crbug.com/595765896): Remove once the re-show migration is no longer
+  // needed.
+  if (!prefs->GetBoolean(prefs::kAmbientAutofillNoticeExplicitlyAcknowledged)) {
+    prefs->ClearPref(personal_context::prefs::
+                         kPersonalContextAmbientAutofillNoticeShouldBeShown);
+    prefs->ClearPref(
+        personal_context::prefs::kAmbientAutofillNoticeAcknowledgedTimestamp);
+  }
 }

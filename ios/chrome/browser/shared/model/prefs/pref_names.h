@@ -752,9 +752,10 @@ inline constexpr char kAutofillBrandingIconDisplayCount[] =
 
 // Profile pref (non-synced, cleared on sign-out) recording whether the Ambient
 // Autofill notice was explicitly acknowledged ("OK" or "Settings") on iOS. Used
-// to distinguish post-fix explicit acknowledgments from pre-fix dismissals.
-// TODO(crbug.com/595765896): Use for any re-show migration or remove once
-// resolved.
+// by `MigrateObsoleteProfilePrefs()` to avoid re-showing the notice after
+// post-fix explicit acknowledgments.
+// TODO(crbug.com/595765896): Remove once the re-show migration is no longer
+// needed.
 inline constexpr char kAmbientAutofillNoticeExplicitlyAcknowledged[] =
     "ios.autofill.ambient_autofill_notice_explicitly_acknowledged";
 
