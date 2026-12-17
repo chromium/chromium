@@ -109,17 +109,22 @@ blink::mojom::PermissionStatus GetPermissionStatusInternal(
   content::WebContents* web_contents =
       content::WebContents::FromRenderFrameHost(render_frame_host);
   DCHECK(web_contents);
+  CastPermissionUserData* cast_permission_user_data =
+      CastPermissionUserData::FromWebContents(web_contents);
   const cast_receiver::PermissionsManager* permissions_manager =
       cast_receiver::PermissionsManager::GetInstance(*web_contents);
   const auto permission_type =
       blink::PermissionDescriptorToPermissionType(permission_descriptor);
   if (permissions_manager) {
-    return permissions_manager->GetPermissionStatus(permission_type,
-                                                    requesting_origin);
+    const blink::mojom::PermissionStatus permission_status =
+        permissions_manager->GetPermissionStatus(permission_type,
+                                                 requesting_origin);
+    if (permission_status == blink::mojom::PermissionStatus::GRANTED ||
+        !cast_permission_user_data ||
+        cast_permission_user_data->GetEnforceFeaturePermissions()) {
+      return permission_status;
+    }
   }
-
-  CastPermissionUserData* cast_permission_user_data =
-      CastPermissionUserData::FromWebContents(web_contents);
 
   if (!cast_permission_user_data) {
     LOG(ERROR) << __func__ << ": No permission data in frame!";

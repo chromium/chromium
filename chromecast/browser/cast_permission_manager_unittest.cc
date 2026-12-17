@@ -155,5 +155,83 @@ TEST_F(CastPermissionManagerTest, RespectsPermissionsManager) {
   EXPECT_EQ(audio_result.status, blink::mojom::PermissionStatus::GRANTED);
 }
 
+TEST_F(CastPermissionManagerTest,
+       PermissionsManagerFallsBackToUserDataWhenNotEnforced) {
+  auto web_contents = CreateTestWebContents();
+  const GURL app_url("https://legitimate.example");
+  const GURL attacker_url("https://attacker.example");
+
+  // Runtime attaches PermissionsManagerImpl with no explicit permissions when
+  // enforce_feature_permissions is false.
+  auto* permissions_manager =
+      cast_receiver::PermissionsManagerImpl::CreateInstance(*web_contents,
+                                                            "POCAPPID");
+  permissions_manager->AddOrigin(url::Origin::Create(app_url));
+  new CastPermissionUserData(web_contents.get(), "POCAPPID", app_url,
+                             /*enforce_feature_permissions=*/false,
+                             /*feature_permissions=*/{},
+                             /*additional_feature_permission_origins=*/{});
+
+  auto drm_descriptor = blink::mojom::PermissionDescriptor::New();
+  drm_descriptor->name =
+      blink::mojom::PermissionName::PROTECTED_MEDIA_IDENTIFIER;
+
+  content::WebContentsTester::For(web_contents.get())
+      ->NavigateAndCommit(app_url);
+  EXPECT_EQ(permission_manager_
+                .GetPermissionResultForCurrentDocument(
+                    drm_descriptor, web_contents->GetPrimaryMainFrame(),
+                    /*should_include_device_status=*/false)
+                .status,
+            blink::mojom::PermissionStatus::GRANTED);
+
+  content::WebContentsTester::For(web_contents.get())
+      ->NavigateAndCommit(attacker_url);
+  EXPECT_EQ(permission_manager_
+                .GetPermissionResultForCurrentDocument(
+                    drm_descriptor, web_contents->GetPrimaryMainFrame(),
+                    /*should_include_device_status=*/false)
+                .status,
+            blink::mojom::PermissionStatus::DENIED);
+}
+
+TEST_F(CastPermissionManagerTest, PermissionsManagerDeniesWhenEnforced) {
+  auto web_contents = CreateTestWebContents();
+  const GURL app_url("https://legitimate.example");
+
+  auto* permissions_manager =
+      cast_receiver::PermissionsManagerImpl::CreateInstance(*web_contents,
+                                                            "POCAPPID");
+  permissions_manager->AddPermission(blink::PermissionType::AUDIO_CAPTURE);
+  permissions_manager->AddOrigin(url::Origin::Create(app_url));
+  new CastPermissionUserData(web_contents.get(), "POCAPPID", app_url,
+                             /*enforce_feature_permissions=*/true,
+                             /*feature_permissions=*/{},
+                             /*additional_feature_permission_origins=*/{});
+
+  content::WebContentsTester::For(web_contents.get())
+      ->NavigateAndCommit(app_url);
+  content::RenderFrameHost* main_rfh = web_contents->GetPrimaryMainFrame();
+
+  auto audio_descriptor = blink::mojom::PermissionDescriptor::New();
+  audio_descriptor->name = blink::mojom::PermissionName::AUDIO_CAPTURE;
+  EXPECT_EQ(permission_manager_
+                .GetPermissionResultForCurrentDocument(
+                    audio_descriptor, main_rfh,
+                    /*should_include_device_status=*/false)
+                .status,
+            blink::mojom::PermissionStatus::GRANTED);
+
+  auto drm_descriptor = blink::mojom::PermissionDescriptor::New();
+  drm_descriptor->name =
+      blink::mojom::PermissionName::PROTECTED_MEDIA_IDENTIFIER;
+  EXPECT_EQ(permission_manager_
+                .GetPermissionResultForCurrentDocument(
+                    drm_descriptor, main_rfh,
+                    /*should_include_device_status=*/false)
+                .status,
+            blink::mojom::PermissionStatus::DENIED);
+}
+
 }  // namespace shell
 }  // namespace chromecast
