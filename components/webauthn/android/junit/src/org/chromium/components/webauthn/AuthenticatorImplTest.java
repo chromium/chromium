@@ -38,6 +38,7 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.blink.mojom.Authenticator;
 import org.chromium.blink.mojom.AuthenticatorStatus;
+import org.chromium.blink.mojom.GetAssertionAuthenticatorResponse;
 import org.chromium.blink.mojom.GetCredentialOptions;
 import org.chromium.blink.mojom.GetCredentialResponse;
 import org.chromium.blink.mojom.MakeCredentialAuthenticatorResponse;
@@ -699,6 +700,68 @@ public class AuthenticatorImplTest {
             mAuthenticator.makeCredential(
                     new PublicKeyCredentialCreationOptions(),
                     mock(Authenticator.MakeCredential_Response.class));
+            watcher.assertExpected();
+        }
+    }
+
+    @Test
+    public void testGetCredential_recordsAssertionAlgorithmMetrics() {
+        GmsCoreUtils.setGmsCoreVersionForTesting(GmsCoreUtils.GMSCORE_MIN_VERSION);
+        final String aggregateHistogram = "WebAuthentication.GetAssertion.AssertionAlgorithm";
+        final String fido2Histogram =
+                "WebAuthentication.GetAssertion.AndroidFido2.AssertionAlgorithm";
+        final String credManHistogram =
+                "WebAuthentication.GetAssertion.AndroidCredman.AssertionAlgorithm";
+        final String phoneHistogram = "WebAuthentication.GetAssertion.Phone.AssertionAlgorithm";
+        final String[] perAuthenticatorHistograms = {
+            fido2Histogram, credManHistogram, phoneHistogram
+        };
+
+        int[][] cases = {
+            {CredentialRequestResult.ANDROID_FIDO2_SUCCESS, -48, 0},
+            {CredentialRequestResult.ANDROID_CRED_MAN_SUCCESS, -7, 1},
+            {CredentialRequestResult.ANDROID_FIDO2_HYBRID_SUCCESS, -7, 2},
+            {CredentialRequestResult.ANDROID_FIDO2_LEGACY_SUCCESS, 0, -1},
+        };
+
+        for (int[] testCase : cases) {
+            int resultType = testCase[0];
+            int algo = testCase[1];
+            int expectedHistogramIndex = testCase[2];
+            HistogramWatcher.Builder watcherBuilder =
+                    HistogramWatcher.newBuilder().expectIntRecord(aggregateHistogram, algo);
+            for (int i = 0; i < perAuthenticatorHistograms.length; i++) {
+                if (i == expectedHistogramIndex) {
+                    watcherBuilder.expectIntRecord(perAuthenticatorHistograms[i], algo);
+                } else {
+                    watcherBuilder.expectNoRecords(perAuthenticatorHistograms[i]);
+                }
+            }
+
+            HistogramWatcher watcher = watcherBuilder.build();
+            doAnswer(
+                            invocation -> {
+                                GetAssertionAuthenticatorResponse response =
+                                        new GetAssertionAuthenticatorResponse();
+                                RequestMetrics metrics =
+                                        new RequestMetrics.Builder()
+                                                .setGetAssertionOutcome(GetAssertionOutcome.SUCCESS)
+                                                .setGetAssertionResult(resultType)
+                                                .setGetAssertionAlgorithm(algo)
+                                                .build();
+                                mAuthenticator
+                                        .getRequestCallback()
+                                        .onComplete(
+                                                WebauthnRequestResponse.forSuccessfulGetAssertion(
+                                                        response, metrics));
+                                return null;
+                            })
+                    .when(mFido2CredentialRequestMock)
+                    .handleGetCredentialRequest(any(), any(), any(), any());
+
+            GetCredentialOptions options = new GetCredentialOptions();
+            options.publicKey = new PublicKeyCredentialRequestOptions();
+            mAuthenticator.getCredential(options, mock(Authenticator.GetCredential_Response.class));
             watcher.assertExpected();
         }
     }

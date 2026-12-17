@@ -729,6 +729,10 @@ public class CredManHelper {
                                         .setGetAssertionOutcome(GetAssertionOutcome.SUCCESS)
                                         .setGetAssertionResult(
                                                 CredentialRequestResult.ANDROID_CRED_MAN_SUCCESS)
+                                        .setGetAssertionAlgorithm(
+                                                Fido2CredentialRequestJni.get()
+                                                        .inferCoseAlgorithmFromSignature(
+                                                                response.signature))
                                         .setBrowserAssistedLoginType(browserAssistedLoginType)
                                         .build();
                         assumeNonNull(callback);

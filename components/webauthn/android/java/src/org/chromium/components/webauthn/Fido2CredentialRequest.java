@@ -32,6 +32,7 @@ import androidx.annotation.VisibleForTesting;
 import com.google.android.gms.tasks.Task;
 
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.Callback;
@@ -1874,7 +1875,10 @@ public class Fido2CredentialRequest implements WebauthnBrowserBridge.Provider {
                                 requestType, /* success= */ true, /* ukmOutcome= */ null);
                 RequestMetrics.Builder builder =
                         new RequestMetrics.Builder()
-                                .setGetAssertionOutcome(GetAssertionOutcome.SUCCESS);
+                                .setGetAssertionOutcome(GetAssertionOutcome.SUCCESS)
+                                .setGetAssertionAlgorithm(
+                                        Fido2CredentialRequestJni.get()
+                                                .inferCoseAlgorithmFromSignature(r.signature));
                 if (getAssertionResult != null) {
                     builder.setGetAssertionResult(getAssertionResult);
                 }
@@ -2139,5 +2143,7 @@ public class Fido2CredentialRequest implements WebauthnBrowserBridge.Provider {
         byte @Nullable [] getCredentialResponseFromJson(String json);
 
         String reportOptionsToJson(ByteBuffer serializedOptions);
+
+        int inferCoseAlgorithmFromSignature(@JniType("std::vector<uint8_t>") byte[] signature);
     }
 }

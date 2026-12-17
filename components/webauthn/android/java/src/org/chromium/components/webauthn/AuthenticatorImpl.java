@@ -544,6 +544,36 @@ public final class AuthenticatorImpl implements Authenticator, AuthenticationCon
         mPendingFido2CredentialRequest.cancelGetAssertion();
     }
 
+    private static @Nullable String authenticatorNameForAlgorithmMetric(
+            @Nullable @CredentialRequestResult Integer result) {
+        if (result == null) {
+            return null;
+        }
+        return switch (result) {
+            case CredentialRequestResult.ANDROID_FIDO2_SUCCESS -> "AndroidFido2";
+            case CredentialRequestResult.ANDROID_CRED_MAN_SUCCESS -> "AndroidCredman";
+            case CredentialRequestResult.ANDROID_IDENTITY_CREDENTIALS_SUCCESS ->
+                    "AndroidIdentityCredentials";
+            case CredentialRequestResult.ANDROID_FIDO2_HYBRID_SUCCESS -> "Phone";
+            default -> null;
+        };
+    }
+
+    private static void recordAlgorithmMetric(
+            String requestType,
+            String metricName,
+            @Nullable @CredentialRequestResult Integer result,
+            int algorithm) {
+        RecordHistogram.recordSparseHistogram(
+                "WebAuthentication." + requestType + "." + metricName, algorithm);
+        String authenticator = authenticatorNameForAlgorithmMetric(result);
+        if (authenticator != null) {
+            RecordHistogram.recordSparseHistogram(
+                    "WebAuthentication." + requestType + "." + authenticator + "." + metricName,
+                    algorithm);
+        }
+    }
+
     /** Records metrics at the request's completion time. */
     private void recordRequestMetrics(RequestMetrics result) {
         log(TAG, "recordRequestMetrics");
@@ -558,6 +588,13 @@ public final class AuthenticatorImpl implements Authenticator, AuthenticationCon
                     result.getGetAssertionResult(),
                     CredentialRequestResult.MAX_VALUE + 1);
         }
+        if (result.getGetAssertionAlgorithm() != null) {
+            recordAlgorithmMetric(
+                    "GetAssertion",
+                    "AssertionAlgorithm",
+                    result.getGetAssertionResult(),
+                    result.getGetAssertionAlgorithm());
+        }
         if (result.getMakeCredentialResult() != null) {
             RecordHistogram.recordEnumeratedHistogram(
                     "WebAuthentication.MakeCredential.Result",
@@ -565,28 +602,11 @@ public final class AuthenticatorImpl implements Authenticator, AuthenticationCon
                     CredentialRequestResult.MAX_VALUE + 1);
         }
         if (result.getMakeCredentialAlgorithm() != null) {
-            int algorithm = result.getMakeCredentialAlgorithm();
-            RecordHistogram.recordSparseHistogram(
-                    "WebAuthentication.MakeCredential.CredentialAlgorithm", algorithm);
-            Integer makeCredentialResult = result.getMakeCredentialResult();
-            if (makeCredentialResult != null) {
-                String authenticator =
-                        switch (makeCredentialResult) {
-                            case CredentialRequestResult.ANDROID_FIDO2_SUCCESS -> "AndroidFido2";
-                            case CredentialRequestResult.ANDROID_CRED_MAN_SUCCESS ->
-                                    "AndroidCredman";
-                            case CredentialRequestResult.ANDROID_IDENTITY_CREDENTIALS_SUCCESS ->
-                                    "AndroidIdentityCredentials";
-                            default -> null;
-                        };
-                if (authenticator != null) {
-                    RecordHistogram.recordSparseHistogram(
-                            "WebAuthentication.MakeCredential."
-                                    + authenticator
-                                    + ".CredentialAlgorithm",
-                            algorithm);
-                }
-            }
+            recordAlgorithmMetric(
+                    "MakeCredential",
+                    "CredentialAlgorithm",
+                    result.getMakeCredentialResult(),
+                    result.getMakeCredentialAlgorithm());
         }
         if (result.getBrowserAssistedLoginType() != null) {
             RecordHistogram.recordEnumeratedHistogram(

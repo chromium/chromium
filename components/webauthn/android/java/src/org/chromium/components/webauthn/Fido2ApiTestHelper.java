@@ -903,6 +903,11 @@ public class Fido2ApiTestHelper {
                     public String reportOptionsToJson(ByteBuffer serializedOptions) {
                         return TEST_SERIALIZED_REPORT_REQUEST_JSON;
                     }
+
+                    @Override
+                    public int inferCoseAlgorithmFromSignature(byte[] signature) {
+                        return 0;
+                    }
                 };
         Fido2CredentialRequestJni.setInstanceForTesting(fido2CredentialRequestJni);
     }

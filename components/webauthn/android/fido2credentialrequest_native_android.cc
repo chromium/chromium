@@ -4,8 +4,10 @@
 
 #include <jni.h>
 
+#include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "base/android/jni_array.h"
 #include "base/android/jni_bytebuffer.h"
@@ -17,7 +19,10 @@
 #include "base/logging.h"
 #include "base/values.h"
 #include "components/webauthn/json/value_conversions.h"
+#include "device/fido/cose_algorithm_inference.h"
+#include "device/fido/public/fido_constants.h"
 #include "third_party/blink/public/mojom/webauthn/authenticator.mojom.h"
+#include "third_party/jni_zero/default_conversions.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/webauthn/android/jni_headers/Fido2CredentialRequest_jni.h"
@@ -102,6 +107,13 @@ JNI_Fido2CredentialRequest_ReportOptionsToJson(
     const base::android::JavaRef<jobject>& byte_buffer) {
   return MojoClassToJSON<blink::mojom::PublicKeyCredentialReportOptions>(
       env, byte_buffer);
+}
+
+static int32_t JNI_Fido2CredentialRequest_InferCoseAlgorithmFromSignature(
+    const std::vector<uint8_t>& signature) {
+  std::optional<device::CoseAlgorithmIdentifier> algo =
+      device::InferCoseAlgorithmFromSignature(signature);
+  return algo ? static_cast<int32_t>(*algo) : 0;
 }
 
 }  // namespace webauthn

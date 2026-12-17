@@ -16,6 +16,7 @@ public class RequestMetrics {
     private final @Nullable @CredentialRequestResult Integer mGetAssertionResult;
     private final @Nullable @CredentialRequestResult Integer mMakeCredentialResult;
     private final @Nullable Integer mMakeCredentialAlgorithm;
+    private final @Nullable Integer mGetAssertionAlgorithm;
     private final @Nullable @BrowserAssistedLoginType Integer mBrowserAssistedLoginType;
 
     private RequestMetrics(
@@ -24,12 +25,14 @@ public class RequestMetrics {
             @Nullable @CredentialRequestResult Integer getAssertionResult,
             @Nullable @CredentialRequestResult Integer makeCredentialResult,
             @Nullable Integer makeCredentialAlgorithm,
+            @Nullable Integer getAssertionAlgorithm,
             @Nullable @BrowserAssistedLoginType Integer browserAssistedLoginType) {
         mMakeCredentialOutcome = makeCredentialOutcome;
         mGetAssertionOutcome = getAssertionOutcome;
         mGetAssertionResult = getAssertionResult;
         mMakeCredentialResult = makeCredentialResult;
         mMakeCredentialAlgorithm = makeCredentialAlgorithm;
+        mGetAssertionAlgorithm = getAssertionAlgorithm;
         mBrowserAssistedLoginType = browserAssistedLoginType;
     }
 
@@ -53,6 +56,10 @@ public class RequestMetrics {
         return mMakeCredentialAlgorithm;
     }
 
+    public @Nullable Integer getGetAssertionAlgorithm() {
+        return mGetAssertionAlgorithm;
+    }
+
     public @Nullable @BrowserAssistedLoginType Integer getBrowserAssistedLoginType() {
         return mBrowserAssistedLoginType;
     }
@@ -63,6 +70,7 @@ public class RequestMetrics {
         private @Nullable @CredentialRequestResult Integer mGetAssertionResult;
         private @Nullable @CredentialRequestResult Integer mMakeCredentialResult;
         private @Nullable Integer mMakeCredentialAlgorithm;
+        private @Nullable Integer mGetAssertionAlgorithm;
         private @Nullable @BrowserAssistedLoginType Integer mBrowserAssistedLoginType;
 
         public Builder setMakeCredentialOutcome(@MakeCredentialOutcome int makeCredentialOutcome) {
@@ -90,6 +98,11 @@ public class RequestMetrics {
             return this;
         }
 
+        public Builder setGetAssertionAlgorithm(int getAssertionAlgorithm) {
+            mGetAssertionAlgorithm = getAssertionAlgorithm;
+            return this;
+        }
+
         public Builder setBrowserAssistedLoginType(
                 @BrowserAssistedLoginType Integer browserAssistedLoginType) {
             mBrowserAssistedLoginType = browserAssistedLoginType;
@@ -103,6 +116,7 @@ public class RequestMetrics {
                     mGetAssertionResult,
                     mMakeCredentialResult,
                     mMakeCredentialAlgorithm,
+                    mGetAssertionAlgorithm,
                     mBrowserAssistedLoginType);
         }
     }
