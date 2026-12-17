@@ -263,6 +263,11 @@ void RecordChoiceScreenPositionsCountryMismatch(bool has_mismatch);
 // that does not exist in the prepopulated search providers data.
 void RecordUnexpectedSearchProvider(const TemplateURLData& data);
 
+// Clears transient search engine choice prefs (pending display state and, on
+// iOS, the external-intent skip count) without clearing persisted completion
+// metadata.
+void ClearSearchEngineChoiceTransientPrefs(PrefService& profile_prefs);
+
 // Clears the search engine choice prefs, such as the timestamp and the Chrome
 // version, to ensure the choice screen is shown again.
 void WipeSearchEngineChoicePrefs(PrefService& profile_prefs,

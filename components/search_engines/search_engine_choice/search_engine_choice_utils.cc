@@ -182,11 +182,7 @@ void RecordChoiceScreenPositions(
   }
 }
 
-void WipeSearchEngineChoicePrefs(PrefService& profile_prefs,
-                                 SearchEngineChoiceWipeReason reason) {
-  base::UmaHistogramEnumeration(kSearchEngineChoiceWipeReasonHistogram, reason);
-
-  ChoiceCompletionMetadataStore(profile_prefs).ClearAllMetadata();
+void ClearSearchEngineChoiceTransientPrefs(PrefService& profile_prefs) {
   profile_prefs.ClearPref(
       prefs::kDefaultSearchProviderPendingChoiceScreenDisplayState);
 
@@ -194,6 +190,14 @@ void WipeSearchEngineChoicePrefs(PrefService& profile_prefs,
   profile_prefs.ClearPref(
       prefs::kDefaultSearchProviderChoiceScreenSkippedCount);
 #endif
+}
+
+void WipeSearchEngineChoicePrefs(PrefService& profile_prefs,
+                                 SearchEngineChoiceWipeReason reason) {
+  base::UmaHistogramEnumeration(kSearchEngineChoiceWipeReasonHistogram, reason);
+
+  ChoiceCompletionMetadataStore(profile_prefs).ClearAllMetadata();
+  ClearSearchEngineChoiceTransientPrefs(profile_prefs);
 }
 
 }  // namespace search_engines

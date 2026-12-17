@@ -811,10 +811,30 @@ void SearchEngineChoiceService::RecordChoiceMade(
 
   // TODO(https://crbug.com/435638443): Add regression test to check that
   // choices made after restore detection are properly recorded.
+  const bool remember_other_regions = base::FeatureList::IsEnabled(
+      switches::kRememberChoiceCompletionsInOtherRegions);
   bool should_keep_existing_choice_record = false;
-  if (ChoiceCompletionMetadataOrError completion_metadata =
-          completion_metadata_store_.GetLatestMetadata();
-      completion_metadata.has_value()) {
+  bool is_renewing_imported_choice = false;
+  if (remember_other_regions) {
+    if (!is_in_choice_screen_region) {
+      return;
+    }
+
+    if (ChoiceCompletionMetadataOrError active_completion =
+            completion_metadata_store_.GetMetadataForActiveProgram(
+                *regional_capabilities_service_);
+        active_completion.has_value()) {
+      ChoiceRenewalReasons renewal_reasons =
+          GetChoiceRenewalReasons(*eligibility_config, *active_completion);
+      if (renewal_reasons.empty()) {
+        should_keep_existing_choice_record = true;
+      } else if (renewal_reasons.Has(ChoiceRenewalReason::kOutdated)) {
+        is_renewing_imported_choice = true;
+      }
+    }
+  } else if (ChoiceCompletionMetadataOrError completion_metadata =
+                 completion_metadata_store_.GetLatestMetadata();
+             completion_metadata.has_value()) {
     std::optional<SearchEngineChoiceWipeReason> record_wipe_reason =
         std::nullopt;
     // Match `GetChoiceRenewalReasons()`: don't renew imported choices when the
@@ -865,6 +885,15 @@ void SearchEngineChoiceService::RecordChoiceMade(
         regional_capabilities::ProgramSpecificExclusion::
             kNotRecordingChoiceFromSettings);
     return;
+  }
+
+  if (remember_other_regions) {
+    if (is_renewing_imported_choice) {
+      base::UmaHistogramEnumeration(
+          kSearchEngineChoiceWipeReasonHistogram,
+          SearchEngineChoiceWipeReason::kChoiceRemadeAfterImport);
+    }
+    ClearSearchEngineChoiceTransientPrefs(*profile_prefs_);
   }
 
   RecordChoiceScreenDefaultSearchProviderType(

@@ -11,6 +11,7 @@
 
 #include "base/check_deref.h"
 #include "base/command_line.h"
+#include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/feature_list.h"
 #include "base/functional/callback_helpers.h"
@@ -19,6 +20,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/bind.h"
+#include "base/test/gmock_expected_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
@@ -44,6 +46,7 @@
 #include "components/search_engines/search_engine_choice/choice_completion_metadata_store.h"
 #include "components/search_engines/search_engine_choice/search_engine_choice_metrics_service_accessor.h"
 #include "components/search_engines/search_engine_choice/search_engine_choice_service_test_base.h"
+#include "components/search_engines/search_engine_choice/search_engine_choice_switches.h"
 #include "components/search_engines/search_engine_choice/search_engine_choice_utils.h"
 #include "components/search_engines/search_engine_type.h"
 #include "components/search_engines/search_engines_pref_names.h"
@@ -59,6 +62,7 @@
 #include "components/signin/public/base/signin_switches.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "components/version_info/version_info.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/search_engines_data/resources/definitions/prepopulated_engines.h"
 
@@ -89,6 +93,10 @@ constexpr regional_capabilities::ProgramSettings kTaiyakiSettings{
             .should_preserve_imported_choice = true,
         },
 };
+
+#if BUILDFLAG(CHOICE_SCREEN_IN_CHROME)
+constexpr CountryId kUnitedKingdomCountryId("GB");
+#endif
 
 // Checks for the given histogram name and the Profile1 variant.
 template <typename T>
@@ -310,6 +318,10 @@ TEST_F(SearchEngineChoiceServiceImportedChoiceTest,
 
 TEST_F(SearchEngineChoiceServiceImportedChoiceTest,
        RecordChoiceMade_WipesImportedChoiceFromOtherProgram) {
+  base::test::ScopedFeatureList disable_remember_completions;
+  disable_remember_completions.InitAndDisableFeature(
+      switches::kRememberChoiceCompletionsInOtherRegions);
+
   InitWithImportedChoice(kJapanCountryId, kTaiyakiSettings,
                          regional_capabilities::Program::kWaffle);
   ASSERT_EQ(
@@ -549,6 +561,10 @@ TEST_F(SearchEngineChoiceServiceTest,
 // Regression test for https://crbug.com/515743795.
 TEST_F(SearchEngineChoiceServiceTest,
        RecordChoiceMade_OverwrittenForProgramChange) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      switches::kRememberChoiceCompletionsInOtherRegions);
+
   // Ensure we are in a Waffle country.
   base::CommandLine::ForCurrentProcess()->RemoveSwitch(
       switches::kSearchEngineChoiceCountry);
@@ -1077,9 +1093,21 @@ TEST_F(SearchEngineChoiceServiceDisplayStateRecordTest,
             display_state.selected_engine_index);
 }
 
+class SearchEngineChoiceServiceDisplayStateProgramMismatchTest
+    : public SearchEngineChoiceServiceDisplayStateRecordTest,
+      public testing::WithParamInterface<bool> {
+ protected:
+  bool IsRememberChoiceCompletionsEnabled() const { return GetParam(); }
+};
+
 // Regression test for https://crbug.com/513536289
-TEST_F(SearchEngineChoiceServiceDisplayStateRecordTest,
+TEST_P(SearchEngineChoiceServiceDisplayStateProgramMismatchTest,
        RecordPostponed_ProgramMismatch) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatureState(
+      switches::kRememberChoiceCompletionsInOtherRegions,
+      IsRememberChoiceCompletionsEnabled());
+
   // 1. Simulate a choice made in Waffle region, with country mismatch.
   {
     base::HistogramTester scope_1_histogram_tester;
@@ -1174,11 +1202,25 @@ TEST_F(SearchEngineChoiceServiceDisplayStateRecordTest,
                            display_state.search_engines, [](const int& type) {
                              return ExpectHistogramBucket(type);
                            })});
-    scope_2_histogram_tester.ExpectUniqueSample(
-        kSearchEngineChoiceWipeReasonHistogram,
-        SearchEngineChoiceWipeReason::kProgramChanged, 1);
+    if (IsRememberChoiceCompletionsEnabled()) {
+      scope_2_histogram_tester.ExpectTotalCount(
+          kSearchEngineChoiceWipeReasonHistogram, 0);
+    } else {
+      scope_2_histogram_tester.ExpectUniqueSample(
+          kSearchEngineChoiceWipeReasonHistogram,
+          SearchEngineChoiceWipeReason::kProgramChanged, 1);
+    }
   }
 }
+
+INSTANTIATE_TEST_SUITE_P(
+    ,
+    SearchEngineChoiceServiceDisplayStateProgramMismatchTest,
+    testing::Bool(),
+    [](const testing::TestParamInfo<bool>& info) {
+      return info.param ? "RememberCompletionsEnabled"
+                        : "RememberCompletionsDisabled";
+    });
 
 TEST_F(SearchEngineChoiceServiceDisplayStateRecordTest, RecordFromCache) {
   ChoiceScreenDisplayState display_state(
@@ -2105,6 +2147,297 @@ TEST_F(SearchEngineChoiceServiceTest,
   EXPECT_EQ(search_engine_choice_service().GetStaticChoiceScreenConditions(
                 policy_service(), template_url_service()),
             SearchEngineChoiceScreenConditions::kEligibleForRestore);
+}
+
+namespace {
+
+regional_capabilities::ProgramSettings CreateSconeChoiceScreenSettings() {
+  regional_capabilities::ProgramSettings settings =
+      regional_capabilities::GetSettingsForProgram(
+          regional_capabilities::Program::kWaffle);
+  settings.program = regional_capabilities::Program::kScone;
+  settings.associated_countries = base::span_from_ref(kUnitedKingdomCountryId);
+  return settings;
+}
+
+base::Time TruncateToWholeSeconds(base::Time time) {
+  return base::Time::FromDeltaSinceWindowsEpoch(
+      base::Seconds(time.ToDeltaSinceWindowsEpoch().InSeconds()));
+}
+
+testing::Matcher<const ChoiceCompletionMetadata&> MatchesMetadata(
+    const ChoiceCompletionMetadata& expected) {
+  return testing::AllOf(
+      testing::Field(&ChoiceCompletionMetadata::serialized_program,
+                     expected.serialized_program),
+      testing::Field(&ChoiceCompletionMetadata::version, expected.version),
+      testing::Field(&ChoiceCompletionMetadata::timestamp, expected.timestamp));
+}
+
+}  // namespace
+
+class SearchEngineChoiceServiceRememberCompletionsTest
+    : public SearchEngineChoiceServiceTest {
+ protected:
+  void SetUp() override {
+    scoped_feature_list_.InitWithFeatures(
+        {
+            switches::kRememberChoiceCompletionsInOtherRegions,
+#if !BUILDFLAG(IS_IOS)
+            switches::kInvalidateSearchEngineChoiceOnDeviceRestoreDetection,
+#endif
+        },
+        {});
+    SearchEngineChoiceServiceTest::SetUp();
+    base::CommandLine::ForCurrentProcess()->RemoveSwitch(
+        switches::kSearchEngineChoiceCountry);
+  }
+
+  void TearDown() override {
+    // Destroy services before `scone_settings_` so
+    // `RegionalCapabilitiesService` does not hold dangling references.
+    ResetServices();
+    SearchEngineChoiceServiceTest::TearDown();
+  }
+
+  void InitServiceForUnitedKingdom() {
+    GetOrInitEnvironment({.variation_country_id = kUnitedKingdomCountryId,
+                          .client_country_id = kUnitedKingdomCountryId,
+                          .force_reset = true});
+    regional_capabilities_service().SetCacheForTesting(scone_settings_);
+    search_engine_choice_service();
+  }
+
+  void InitServiceForTaiyaki() {
+    GetOrInitEnvironment({.variation_country_id = kJapanCountryId,
+                          .client_country_id = kJapanCountryId,
+                          .force_reset = true});
+    regional_capabilities_service().SetCacheForTesting(kJapanCountryId,
+                                                       kTaiyakiSettings);
+    search_engine_choice_service();
+  }
+
+  void SetRestoreDetectionTime(base::Time restore_detection_time) {
+    static_cast<FakeSearchEngineChoiceServiceClient&>(
+        search_engine_choice_service().GetClientForTesting())
+        .set_restore_detection_time(restore_detection_time);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+  const regional_capabilities::ProgramSettings scone_settings_ =
+      CreateSconeChoiceScreenSettings();
+};
+
+TEST_F(SearchEngineChoiceServiceRememberCompletionsTest,
+       RememberChoiceCompletionsAcrossRegions) {
+  const int waffle_program = regional_capabilities::SerializeProgram(
+      regional_capabilities::Program::kWaffle);
+
+  // 1. Complete choice in EEA (`Program::kWaffle`) picking Google, then
+  // backdate its timestamp so we can verify settings changes do not rewrite it.
+  InitService({.variation_country_id = kBelgiumCountryId,
+               .client_country_id = kBelgiumCountryId,
+               .force_reset = true});
+  template_url_service().SetUserSelectedDefaultSearchProviderByPrepopulateId(
+      TemplateURLPrepopulateData::google.id, ChoiceMadeLocation::kChoiceScreen);
+  ASSERT_EQ(template_url_service().GetDefaultSearchProvider()->prepopulate_id(),
+            TemplateURLPrepopulateData::google.id);
+  ASSERT_EQ(search_engine_choice_service().GetStaticChoiceScreenConditions(
+                policy_service(), template_url_service()),
+            SearchEngineChoiceScreenConditions::kAlreadyCompleted);
+
+  ChoiceCompletionMetadataStore store(*pref_service());
+  ASSERT_OK_AND_ASSIGN(ChoiceCompletionMetadata backdated_waffle,
+                       store.GetMetadataForProgram(waffle_program));
+  backdated_waffle.timestamp =
+      TruncateToWholeSeconds(base::Time::Now() - base::Days(1));
+  store.SetMetadata(backdated_waffle);
+
+  // 2. Move to UK (`Program::kScone`): no Scone completion exists yet, so
+  // prompt again and record Bing without wiping Waffle.
+  InitServiceForUnitedKingdom();
+  EXPECT_EQ(search_engine_choice_service().GetStaticChoiceScreenConditions(
+                policy_service(), template_url_service()),
+            SearchEngineChoiceScreenConditions::kEligible);
+  template_url_service().SetUserSelectedDefaultSearchProviderByPrepopulateId(
+      TemplateURLPrepopulateData::bing.id, ChoiceMadeLocation::kChoiceScreen);
+  EXPECT_EQ(search_engine_choice_service().GetStaticChoiceScreenConditions(
+                policy_service(), template_url_service()),
+            SearchEngineChoiceScreenConditions::kAlreadyCompleted);
+
+  // 3. Return to EEA (`Program::kWaffle`): remembered completion prevents
+  // re-prompting and leaves Bing (from UK) as the DSE.
+  InitService({.variation_country_id = kBelgiumCountryId,
+               .client_country_id = kBelgiumCountryId,
+               .force_reset = true});
+  EXPECT_EQ(search_engine_choice_service().GetStaticChoiceScreenConditions(
+                policy_service(), template_url_service()),
+            SearchEngineChoiceScreenConditions::kAlreadyCompleted);
+  EXPECT_EQ(template_url_service().GetDefaultSearchProvider()->prepopulate_id(),
+            TemplateURLPrepopulateData::bing.id);
+
+  // 4. A subsequent settings change in EEA keeps the existing Waffle record
+  // untouched rather than re-recording completion metadata or telemetry.
+  base::HistogramTester settings_histogram_tester;
+  template_url_service().SetUserSelectedDefaultSearchProviderByPrepopulateId(
+      TemplateURLPrepopulateData::google.id,
+      ChoiceMadeLocation::kSearchSettings);
+  settings_histogram_tester.ExpectTotalCount(
+      kSearchEngineChoiceScreenDefaultSearchEngineTypeHistogram, 0);
+  EXPECT_THAT(store.GetMetadataForProgram(waffle_program),
+              base::test::ValueIs(MatchesMetadata(backdated_waffle)));
+  histogram_tester_.ExpectTotalCount(kSearchEngineChoiceWipeReasonHistogram, 0);
+}
+
+TEST_F(SearchEngineChoiceServiceRememberCompletionsTest,
+       RenewImportedActiveProgramPreservesPostRestoreSibling) {
+  const base::Time restore_time =
+      TruncateToWholeSeconds(base::Time::Now() - base::Hours(2));
+  const ChoiceCompletionMetadata old_waffle{
+      .timestamp = restore_time - base::Hours(1),
+      .version = base::Version("1.0.0.0"),
+      .serialized_program = regional_capabilities::SerializeProgram(
+          regional_capabilities::Program::kWaffle),
+  };
+  const ChoiceCompletionMetadata post_restore_scone{
+      .timestamp = restore_time + base::Hours(1),
+      .version = base::Version("2.0.0.0"),
+      .serialized_program = regional_capabilities::SerializeProgram(
+          regional_capabilities::Program::kScone),
+  };
+  ChoiceCompletionMetadataStore store(*pref_service());
+  store.SetMetadata(old_waffle);
+  store.SetMetadata(post_restore_scone);
+
+  ChoiceScreenDisplayState be_display_state(
+      {SEARCH_ENGINE_GOOGLE, SEARCH_ENGINE_BING}, kBelgiumCountryId,
+      /*is_current_default_search_presented=*/false,
+      /*includes_non_regional_set_engine=*/false,
+      /*selected_engine_index=*/0);
+  pref_service()->SetDict(
+      prefs::kDefaultSearchProviderPendingChoiceScreenDisplayState,
+      be_display_state.ToDict());
+#if BUILDFLAG(IS_IOS)
+  pref_service()->SetInteger(
+      prefs::kDefaultSearchProviderChoiceScreenSkippedCount, 3);
+#endif
+
+  // Mismatched variations country keeps the display state pending through
+  // `Init()`.
+  InitService({.variation_country_id = CountryId("FR"),
+               .client_country_id = kBelgiumCountryId,
+               .force_reset = true});
+  SetRestoreDetectionTime(restore_time);
+  ASSERT_EQ(search_engine_choice_service().GetStaticChoiceScreenConditions(
+                policy_service(), template_url_service()),
+            SearchEngineChoiceScreenConditions::kEligibleForRestore);
+  ASSERT_TRUE(pref_service()->HasPrefPath(
+      prefs::kDefaultSearchProviderPendingChoiceScreenDisplayState));
+
+  template_url_service().SetUserSelectedDefaultSearchProviderByPrepopulateId(
+      TemplateURLPrepopulateData::google.id, ChoiceMadeLocation::kChoiceScreen);
+
+  EXPECT_FALSE(pref_service()->HasPrefPath(
+      prefs::kDefaultSearchProviderPendingChoiceScreenDisplayState));
+#if BUILDFLAG(IS_IOS)
+  EXPECT_FALSE(pref_service()->HasPrefPath(
+      prefs::kDefaultSearchProviderChoiceScreenSkippedCount));
+#endif
+  // Recording the new display state does not trip the same-region re-entry
+  // check.
+  search_engine_choice_service().MaybeRecordChoiceScreenDisplayState(
+      be_display_state);
+  histogram_tester_.ExpectUniqueSample(
+      kSearchEngineChoiceWipeReasonHistogram,
+      SearchEngineChoiceWipeReason::kChoiceRemadeAfterImport, 1);
+  EXPECT_THAT(store.GetMetadataForProgram(old_waffle.serialized_program),
+              base::test::ValueIs(testing::AllOf(
+                  testing::Field(&ChoiceCompletionMetadata::version,
+                                 version_info::GetVersion()),
+                  testing::Field(&ChoiceCompletionMetadata::timestamp,
+                                 testing::Gt(old_waffle.timestamp)))));
+  EXPECT_THAT(
+      store.GetMetadataForProgram(post_restore_scone.serialized_program),
+      base::test::ValueIs(MatchesMetadata(post_restore_scone)));
+}
+
+TEST_F(SearchEngineChoiceServiceRememberCompletionsTest,
+       SettingsChangeInPreservedImportedProgramLeavesRecordsIntact) {
+  const base::Time restore_time =
+      TruncateToWholeSeconds(base::Time::Now() - base::Hours(2));
+  const ChoiceCompletionMetadata old_waffle{
+      .timestamp = restore_time - base::Hours(1),
+      .version = base::Version("1.0.0.0"),
+      .serialized_program = regional_capabilities::SerializeProgram(
+          regional_capabilities::Program::kWaffle),
+  };
+  const ChoiceCompletionMetadata old_taiyaki{
+      .timestamp = restore_time - base::Hours(1),
+      .version = base::Version("1.0.0.0"),
+      .serialized_program = regional_capabilities::SerializeProgram(
+          regional_capabilities::Program::kTaiyaki),
+  };
+  ChoiceCompletionMetadataStore store(*pref_service());
+  store.SetMetadata(old_waffle);
+  store.SetMetadata(old_taiyaki);
+
+  InitServiceForTaiyaki();
+  SetRestoreDetectionTime(restore_time);
+  ASSERT_EQ(search_engine_choice_service().GetStaticChoiceScreenConditions(
+                policy_service(), template_url_service()),
+            SearchEngineChoiceScreenConditions::kAlreadyCompletedImported);
+
+  template_url_service().SetUserSelectedDefaultSearchProviderByPrepopulateId(
+      TemplateURLPrepopulateData::bing.id, ChoiceMadeLocation::kSearchSettings);
+
+  histogram_tester_.ExpectTotalCount(kSearchEngineChoiceWipeReasonHistogram, 0);
+  // Proves the record was kept via `should_preserve_imported_choice` rather
+  // than skipped by the settings exclusion.
+  histogram_tester_.ExpectBucketCount(
+      "RegionalCapabilities.Debug.ProgramSpecificExclusion",
+      regional_capabilities::ProgramSpecificExclusion::
+          kNotRecordingChoiceFromSettings,
+      0);
+  EXPECT_THAT(store.GetMetadataForProgram(old_taiyaki.serialized_program),
+              base::test::ValueIs(MatchesMetadata(old_taiyaki)));
+  EXPECT_THAT(store.GetMetadataForProgram(old_waffle.serialized_program),
+              base::test::ValueIs(MatchesMetadata(old_waffle)));
+}
+
+TEST_F(SearchEngineChoiceServiceRememberCompletionsTest,
+       CompletingOtherProgramPreservesImportedRecord) {
+  const base::Time restore_time =
+      TruncateToWholeSeconds(base::Time::Now() - base::Hours(2));
+  const ChoiceCompletionMetadata old_waffle{
+      .timestamp = restore_time - base::Hours(1),
+      .version = base::Version("1.0.0.0"),
+      .serialized_program = regional_capabilities::SerializeProgram(
+          regional_capabilities::Program::kWaffle),
+  };
+  ChoiceCompletionMetadataStore store(*pref_service());
+  store.SetMetadata(old_waffle);
+
+  InitServiceForUnitedKingdom();
+  SetRestoreDetectionTime(restore_time);
+  ASSERT_EQ(search_engine_choice_service().GetStaticChoiceScreenConditions(
+                policy_service(), template_url_service()),
+            SearchEngineChoiceScreenConditions::kEligibleForRestore);
+
+  template_url_service().SetUserSelectedDefaultSearchProviderByPrepopulateId(
+      TemplateURLPrepopulateData::google.id, ChoiceMadeLocation::kChoiceScreen);
+
+  histogram_tester_.ExpectTotalCount(kSearchEngineChoiceWipeReasonHistogram, 0);
+  EXPECT_THAT(store.GetMetadataForProgram(old_waffle.serialized_program),
+              base::test::ValueIs(MatchesMetadata(old_waffle)));
+  EXPECT_THAT(
+      store.GetMetadataForProgram(regional_capabilities::SerializeProgram(
+          regional_capabilities::Program::kScone)),
+      base::test::ValueIs(
+          testing::AllOf(testing::Field(&ChoiceCompletionMetadata::version,
+                                        version_info::GetVersion()),
+                         testing::Field(&ChoiceCompletionMetadata::timestamp,
+                                        testing::Gt(old_waffle.timestamp)))));
 }
 #endif  // BUILDFLAG(CHOICE_SCREEN_IN_CHROME)
 
