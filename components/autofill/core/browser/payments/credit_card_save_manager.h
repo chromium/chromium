@@ -149,6 +149,7 @@ class CreditCardSaveManager {
   // Check and attempt to offer if CVC or card local or upload save should be
   // offered to the user. `card` is the credit card extracted from the form.
   // `credit_card_import_type` is the credit card type extracted from the form.
+  // Returns true if a save prompt is shown or initiated.
   virtual bool ProceedWithSavingIfApplicable(
       const FormStructure& submitted_form,
       const CreditCard& card,
@@ -159,15 +160,17 @@ class CreditCardSaveManager {
 
   // Begins the process to offer upload credit card save to the user if the
   // imported card passes all requirements and Google Payments approves.
-  // If |uploading_local_card| is true, the card being
-  // offered for upload is already a local card on the device.
-  void AttemptToOfferCardUploadSave(const FormStructure& submitted_form,
+  // If `uploading_local_card` is true, the card being offered for upload is
+  // already a local card on the device. Returns true if the upload flow is
+  // initiated and not blocked by the strike database.
+  bool AttemptToOfferCardUploadSave(const FormStructure& submitted_form,
                                     const CreditCard& card,
                                     const bool uploading_local_card,
                                     ukm::SourceId ukm_source_id);
 
-  // Begins the process to offer server CVC save to the user.
-  virtual void AttemptToOfferCvcUploadSave(const CreditCard& card);
+  // Begins the process to offer server CVC save to the user. Returns true if
+  // the prompt is shown. `card` is the credit card extracted from the form.
+  virtual bool AttemptToOfferCvcUploadSave(const CreditCard& card);
 
   // Begins the process to offer updating the cardholder name of an existing
   // server card. `card` is the masked server card matched from the submitted

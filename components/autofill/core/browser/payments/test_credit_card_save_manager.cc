@@ -42,10 +42,10 @@ bool TestCreditCardSaveManager::CvcUploadSaveStarted() {
   return cvc_upload_save_started_;
 }
 
-void TestCreditCardSaveManager::AttemptToOfferCvcUploadSave(
+bool TestCreditCardSaveManager::AttemptToOfferCvcUploadSave(
     const CreditCard& card) {
   cvc_upload_save_started_ = true;
-  CreditCardSaveManager::AttemptToOfferCvcUploadSave(card);
+  return CreditCardSaveManager::AttemptToOfferCvcUploadSave(card);
 }
 
 bool TestCreditCardSaveManager::CardLocalSaveStarted() {

@@ -150,7 +150,7 @@ class MockCreditCardSaveManager : public TestCreditCardSaveManager {
               AttemptToOfferCvcLocalSave,
               (const CreditCard& card),
               (override));
-  MOCK_METHOD(void,
+  MOCK_METHOD(bool,
               AttemptToOfferCvcUploadSave,
               (const CreditCard& card),
               (override));

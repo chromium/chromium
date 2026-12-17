@@ -69,6 +69,8 @@
 #include "components/autofill/core/browser/payments/virtual_card_enrollment_manager_test_api.h"
 #include "components/autofill/core/browser/payments/wallet_reminder_notice_manager.h"
 #include "components/autofill/core/browser/strike_databases/payments/cardholder_name_fix_flow_strike_database.h"
+#include "components/autofill/core/browser/strike_databases/payments/credit_card_save_strike_database.h"
+#include "components/autofill/core/browser/strike_databases/payments/cvc_storage_strike_database.h"
 #include "components/autofill/core/browser/strike_databases/payments/test_credit_card_save_strike_database.h"
 #include "components/autofill/core/browser/strike_databases/payments/test_strike_database.h"
 #include "components/autofill/core/browser/strike_databases/payments/virtual_card_enrollment_strike_database.h"
@@ -1030,7 +1032,8 @@ TEST_F(CreditCardSaveManagerTest,
                                   kCvcSaveOnly)),
                   _));
 
-  credit_card_save_manager().AttemptToOfferCvcUploadSave(credit_card);
+  EXPECT_TRUE(
+      credit_card_save_manager().AttemptToOfferCvcUploadSave(credit_card));
 }
 
 // Tests that when triggering AttemptToOfferCvcLocalSave function and user
@@ -1226,12 +1229,13 @@ TEST_F(CreditCardSaveManagerTest,
                 base::NumberToString(server_card.instrument_id())));
 
   // Verify that CVC prompt is not offered.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-  EXPECT_CALL(payments_autofill_client(), ShowSaveCreditCardToCloud).Times(0);
-#else
-  payments_autofill_client().ExpectCloudSaveWithPromptShown(false);
-#endif
-  credit_card_save_manager().AttemptToOfferCvcUploadSave(server_card);
+  if (is_mobile_build) {
+    EXPECT_CALL(payments_autofill_client(), ShowSaveCreditCardToCloud).Times(0);
+  } else {
+    payments_autofill_client().ExpectCloudSaveWithPromptShown(false);
+  }
+  EXPECT_FALSE(
+      credit_card_save_manager().AttemptToOfferCvcUploadSave(server_card));
 }
 
 // Tests that if the required delay has not passed, CVC save will not be offered
@@ -1247,12 +1251,13 @@ TEST_F(CreditCardSaveManagerTest,
       1, base::NumberToString(server_card.instrument_id()));
 
   // Verify that CVC prompt is not offered.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-  EXPECT_CALL(payments_autofill_client(), ShowSaveCreditCardToCloud).Times(0);
-#else
-  payments_autofill_client().ExpectCloudSaveWithPromptShown(false);
-#endif
-  credit_card_save_manager().AttemptToOfferCvcUploadSave(server_card);
+  if (is_mobile_build) {
+    EXPECT_CALL(payments_autofill_client(), ShowSaveCreditCardToCloud).Times(0);
+  } else {
+    payments_autofill_client().ExpectCloudSaveWithPromptShown(false);
+  }
+  EXPECT_FALSE(
+      credit_card_save_manager().AttemptToOfferCvcUploadSave(server_card));
 }
 
 // Tests that max strikes will be added if the user declines the save CVC
@@ -6992,14 +6997,7 @@ TEST_P(ProceedWithSavingIfApplicableTest,
       !IsCreditCardUpstreamEnabled() &&
       CreditCardImportType() ==
           payments::PaymentsFormDataImporter::CreditCardImportType::kNewCard;
-  const bool expected_save_initiated =
-      (IsCreditCardUpstreamEnabled() &&
-       (CreditCardImportType() == payments::PaymentsFormDataImporter::
-                                      CreditCardImportType::kNewCard ||
-        CreditCardImportType() == payments::PaymentsFormDataImporter::
-                                      CreditCardImportType::kLocalCard)) ||
-      expected_local_save;
-  EXPECT_EQ(save_initiated, expected_save_initiated);
+  EXPECT_EQ(save_initiated, expected_local_save);
   EXPECT_EQ(credit_card_save_manager().CardLocalSaveStarted(),
             expected_local_save);
 }
@@ -7344,6 +7342,94 @@ TEST_P(CreditCardSaveManagerVcnStrikeDatabaseFallbackTest,
       "Autofill.StrikeDatabase."
       "VirtualCardEnrollmentNotOfferedDueToRequiredDelay",
       VirtualCardEnrollmentSource::kUpstream, IsFixEnabled() ? 1 : 0);
+}
+
+// Tests that `ProceedWithSavingIfApplicable()` returns whether the local CVC
+// save prompt is shown based on `CvcStorageStrikeDatabase`.
+TEST_F(CreditCardSaveManagerTest,
+       ProceedWithSavingIfApplicable_CvcLocalSave_RespectsStrikeDatabase) {
+  prefs::SetPaymentCvcStorage(autofill_client().GetPrefs(), true);
+  autofill_client().set_is_cvc_saving_supported(true);
+  payments_autofill_client().SetLocalSaveCallbackOfferDecision(
+      SaveCardOfferUserDecision::kIgnored);
+  FormData form;
+  FormStructure form_structure(form);
+  CreditCard card = test::WithCvc(test::GetCreditCard(), u"123");
+  personal_data().payments_data_manager().AddCreditCard(card);
+  card.set_cvc(u"234");
+
+  EXPECT_TRUE(credit_card_save_manager().ProceedWithSavingIfApplicable(
+      form_structure, card,
+      payments::PaymentsFormDataImporter::CreditCardImportType::kLocalCard,
+      /*is_credit_card_upstream_enabled=*/false,
+      autofill_driver().GetPageUkmSourceId()));
+
+  CvcStorageStrikeDatabase strike_db(&strike_database());
+  strike_db.AddStrikes(strike_db.GetMaxStrikesLimit(), card.guid());
+
+  EXPECT_FALSE(credit_card_save_manager().ProceedWithSavingIfApplicable(
+      form_structure, card,
+      payments::PaymentsFormDataImporter::CreditCardImportType::kLocalCard,
+      /*is_credit_card_upstream_enabled=*/false,
+      autofill_driver().GetPageUkmSourceId()));
+}
+
+// Tests that `ProceedWithSavingIfApplicable()` returns whether the server CVC
+// save prompt is shown based on `CvcStorageStrikeDatabase`.
+TEST_F(CreditCardSaveManagerTest,
+       ProceedWithSavingIfApplicable_CvcUploadSave_RespectsStrikeDatabase) {
+  prefs::SetPaymentCvcStorage(autofill_client().GetPrefs(), true);
+  autofill_client().set_is_cvc_saving_supported(true);
+  payments_autofill_client().SetCloudSaveCallbackOfferDecision(
+      SaveCardOfferUserDecision::kIgnored);
+  FormData form;
+  FormStructure form_structure(form);
+  CreditCard card = test::WithCvc(test::GetMaskedServerCard(), u"123");
+  personal_data().test_payments_data_manager().AddServerCreditCard(card);
+  card.set_cvc(u"234");
+
+  EXPECT_TRUE(credit_card_save_manager().ProceedWithSavingIfApplicable(
+      form_structure, card,
+      payments::PaymentsFormDataImporter::CreditCardImportType::kServerCard,
+      /*is_credit_card_upstream_enabled=*/true,
+      autofill_driver().GetPageUkmSourceId()));
+
+  CvcStorageStrikeDatabase strike_db(&strike_database());
+  strike_db.AddStrikes(strike_db.GetMaxStrikesLimit(),
+                       base::NumberToString(card.instrument_id()));
+
+  EXPECT_FALSE(credit_card_save_manager().ProceedWithSavingIfApplicable(
+      form_structure, card,
+      payments::PaymentsFormDataImporter::CreditCardImportType::kServerCard,
+      /*is_credit_card_upstream_enabled=*/true,
+      autofill_driver().GetPageUkmSourceId()));
+}
+
+// Tests that `ProceedWithSavingIfApplicable()` returns whether the card upload
+// prompt is shown based on `CreditCardSaveStrikeDatabase`.
+TEST_F(CreditCardSaveManagerTest,
+       ProceedWithSavingIfApplicable_CardUpload_RespectsStrikeDatabase) {
+  payments_autofill_client().SetCloudSaveCallbackOfferDecision(
+      SaveCardOfferUserDecision::kIgnored);
+  FormData form;
+  FormStructure form_structure(form);
+  CreditCard card = test::GetCreditCard();
+
+  EXPECT_TRUE(credit_card_save_manager().ProceedWithSavingIfApplicable(
+      form_structure, card,
+      payments::PaymentsFormDataImporter::CreditCardImportType::kNewCard,
+      /*is_credit_card_upstream_enabled=*/true,
+      autofill_driver().GetPageUkmSourceId()));
+
+  CreditCardSaveStrikeDatabase strike_db(&strike_database());
+  strike_db.AddStrikes(strike_db.GetMaxStrikesLimit(),
+                       base::UTF16ToUTF8(card.LastFourDigits()));
+
+  EXPECT_FALSE(credit_card_save_manager().ProceedWithSavingIfApplicable(
+      form_structure, card,
+      payments::PaymentsFormDataImporter::CreditCardImportType::kNewCard,
+      /*is_credit_card_upstream_enabled=*/true,
+      autofill_driver().GetPageUkmSourceId()));
 }
 
 // Tests that if server card upload fails, we fallback to a local card save.

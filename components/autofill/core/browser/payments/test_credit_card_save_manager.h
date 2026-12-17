@@ -38,7 +38,7 @@ class TestCreditCardSaveManager : public CreditCardSaveManager {
 
   // Returns whether AttemptToOfferCvcUploadSave() was called.
   bool CvcUploadSaveStarted();
-  void AttemptToOfferCvcUploadSave(const CreditCard& card) override;
+  bool AttemptToOfferCvcUploadSave(const CreditCard& card) override;
 
   // Returns whether AttemptToOfferCardLocalSave() was called.
   bool CardLocalSaveStarted();
