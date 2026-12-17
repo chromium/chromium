@@ -9,14 +9,12 @@
 #include <utility>
 
 #include "base/auto_reset.h"
-#include "base/feature_list.h"
 #include "base/time/time.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/views/tabs/glic/glic_actor_constants.h"
-#include "chrome/common/chrome_features.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/color/color_id.h"
 #include "ui/compositor/layer.h"
@@ -30,9 +28,6 @@
 #include "ui/views/view_class_properties.h"
 
 namespace glic {
-
-BASE_FEATURE(kGlicActorTaskIconUseGlicButtonAltIconBackgroundColor,
-             base::FEATURE_ENABLED_BY_DEFAULT);
 
 TabStripGlicActorTaskIcon::TabStripGlicActorTaskIcon(
     BrowserWindowInterface* browser_window_interface,
@@ -272,14 +267,9 @@ void TabStripGlicActorTaskIcon::SetIsShowingNudge(bool is_showing) {
 }
 
 void TabStripGlicActorTaskIcon::SetDefaultColors() {
-  if (ShouldUseGlicButtonAltIconBackgroundColor()) {
-    SetForegroundFrameActiveColorId(ui::kColorSysOnSurface);
-    SetBackgroundFrameActiveColorId(ui::kColorSysBase);
-    SetTextColor(STATE_DISABLED, ui::kColorLabelForegroundDisabled);
-  } else {
-    SetForegroundFrameActiveColorId(kColorNewTabButtonForegroundFrameActive);
-    SetBackgroundFrameActiveColorId(kColorNewTabButtonCRBackgroundFrameActive);
-  }
+  SetForegroundFrameActiveColorId(ui::kColorSysOnSurface);
+  SetBackgroundFrameActiveColorId(ui::kColorSysBase);
+  SetTextColor(STATE_DISABLED, ui::kColorLabelForegroundDisabled);
   SetForegroundFrameInactiveColorId(kColorNewTabButtonForegroundFrameInactive);
   SetBackgroundFrameInactiveColorId(
       kColorNewTabButtonCRBackgroundFrameInactive);
@@ -297,11 +287,6 @@ gfx::Rect TabStripGlicActorTaskIcon::GetAnchorBoundsInScreen() const {
   gfx::Rect bounds = GetBoundsInScreen();
   bounds.Inset(GetInsets());
   return bounds;
-}
-
-bool TabStripGlicActorTaskIcon::ShouldUseGlicButtonAltIconBackgroundColor() {
-  return base::FeatureList::IsEnabled(
-      kGlicActorTaskIconUseGlicButtonAltIconBackgroundColor);
 }
 
 TabStripGlicActorTaskIcon::~TabStripGlicActorTaskIcon() {

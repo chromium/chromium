@@ -94,11 +94,6 @@ class TabStripGlicActorTaskIcon
   void UpdateLabelOpacity();
   void HandleAnimationEnded();
 
-  // Whether or not to use the same background as the alt icon, which may be
-  // enabled as part of GlicEntrypointVariations. Should be kept in sync with
-  // TapStripGlicButton::ShouldUseAltIcon.
-  bool ShouldUseGlicButtonAltIconBackgroundColor();
-
   const raw_ptr<BrowserWindowInterface> browser_window_interface_;
   base::RepeatingClosure animation_done_callback_;
   WidthState target_width_state_ = WidthState::kHidden;

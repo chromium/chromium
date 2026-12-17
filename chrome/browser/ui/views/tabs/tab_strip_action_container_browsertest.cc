@@ -360,8 +360,8 @@ IN_PROC_BROWSER_TEST_F(TabStripActionContainerBrowserTest,
                                       ActorTaskNudgeState::Text::kDefault),
       0);
   // Check that Task Icon remains in the GlicActorButtonContainer.
-  ASSERT_THAT(GlicActorButtonContainer()->children(), SizeIs(3));
-  EXPECT_EQ(GlicSecondaryButton(), GlicActorButtonContainer()->children()[2]);
+  ASSERT_THAT(GlicActorButtonContainer()->children(), SizeIs(2));
+  EXPECT_EQ(GlicSecondaryButton(), GlicActorButtonContainer()->children()[1]);
   EXPECT_EQ(GlicSecondaryButton()->GetText(), std::u16string());
   EXPECT_FALSE(GlicSecondaryButton()->GetIsShowingNudge());
 }
@@ -432,7 +432,7 @@ IN_PROC_BROWSER_TEST_F(TabStripActionContainerBrowserTest,
                        LogsWhenGlicActorTaskIconClicked) {
   base::HistogramTester histogram_tester;
   EXPECT_FALSE(GlicActorButtonContainer()->GetVisible());
-  ASSERT_THAT(GlicActorButtonContainer()->children(), SizeIs(2));
+  ASSERT_THAT(GlicActorButtonContainer()->children(), SizeIs(1));
 
   actor::TaskId task_id = CreateTask();
 

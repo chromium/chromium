@@ -356,10 +356,10 @@ TEST_F(TabStripActionContainerTest,
 
   ASSERT_THAT(
       tab_strip_action_container_->glic_actor_button_container()->children(),
-      SizeIs(2));
+      SizeIs(1));
   ASSERT_EQ(tab_strip_action_container_->glic_secondary_button(),
             tab_strip_action_container_->glic_actor_button_container()
-                ->children()[1]);
+                ->children()[0]);
 
   ASSERT_EQ(tab_strip_action_container_->GetGlicButtonForTesting(),
             tab_strip_action_container_->children()[1]);
@@ -386,14 +386,14 @@ TEST_F(TabStripActionContainerTest, MAYBE(OrdersButtonsCorrectlyWhenShown)) {
 
   ASSERT_THAT(
       tab_strip_action_container_->glic_actor_button_container()->children(),
-      SizeIs(3));
+      SizeIs(2));
 
   ASSERT_EQ(tab_strip_action_container_->GetGlicButtonForTesting(),
             tab_strip_action_container_->glic_actor_button_container()
-                ->children()[1]);
+                ->children()[0]);
   ASSERT_EQ(tab_strip_action_container_->glic_secondary_button(),
             tab_strip_action_container_->glic_actor_button_container()
-                ->children()[2]);
+                ->children()[1]);
 
 #endif  // !BUILDFLAG(IS_MAC)
 }
@@ -425,13 +425,13 @@ TEST_F(TabStripActionContainerActivityHubTest,
 
   ASSERT_THAT(
       tab_strip_action_container_->glic_actor_button_container()->children(),
-      SizeIs(3));
+      SizeIs(2));
   ASSERT_EQ(tab_strip_action_container_->GetGlicButtonForTesting(),
             tab_strip_action_container_->glic_actor_button_container()
-                ->children()[1]);
+                ->children()[0]);
   ASSERT_EQ(tab_strip_action_container_->glic_secondary_button(),
             tab_strip_action_container_->glic_actor_button_container()
-                ->children()[2]);
+                ->children()[1]);
 }
 
 TEST_F(TabStripActionContainerActivityHubTest,
