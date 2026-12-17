@@ -14,11 +14,11 @@ namespace update_client {
 // How cancellation treats partial download state.
 enum class CancelMode {
   // Deletes partial download state. Use when the update won't be retried
-  // soon, for example on stop or uninstall.
+  // soon, for example on explicit cancel or uninstall.
   kDeletePartialDownload,
   // Asks the downloader to keep partial download state so a later update can
-  // reuse it, for example on a metered network. Downloaders that can't keep
-  // state treat this as `kDeletePartialDownload`.
+  // reuse it, for example on a metered network or browser shutdown. Downloaders
+  // that can't keep state treat this as `kDeletePartialDownload`.
   kKeepPartialDownload,
 };
 

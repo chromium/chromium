@@ -70,7 +70,7 @@ scoped_refptr<CrxDownloader> CrxDownloaderFactoryChromium::MakeCrxDownloader(
     const std::string& app_id,
     const std::string& prod_id,
     bool background_download_enabled,
-    bool /*allow_updates_on_metered_connection*/) const {
+    [[maybe_unused]] bool allow_updates_on_metered_connection) const {
   scoped_refptr<CrxDownloader> url_fetcher_downloader =
       base::MakeRefCounted<UrlFetcherDownloader>(
           nullptr, network_fetcher_factory_, app_id, prod_id,
@@ -82,8 +82,9 @@ scoped_refptr<CrxDownloader> CrxDownloaderFactoryChromium::MakeCrxDownloader(
         background_sequence_);
 #elif BUILDFLAG(IS_WIN)
     scoped_refptr<CrxDownloader> bits_downloader =
-        base::MakeRefCounted<BackgroundDownloader>(url_fetcher_downloader,
-                                                   prod_id);
+        base::MakeRefCounted<BackgroundDownloader>(
+            url_fetcher_downloader, prod_id,
+            allow_updates_on_metered_connection);
     if (base::FeatureList::IsEnabled(kDeliveryOptimizationDownloader)) {
       // Delivery Optimization -> BITS -> URL fetcher. If DO is unavailable
       // on the host, the DO downloader fails fast and the download falls

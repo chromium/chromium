@@ -477,7 +477,8 @@ class UpdateClient : public base::RefCountedThreadSafe<UpdateClient> {
   // Cancels the queued updates and makes a best effort to stop updates in
   // progress as soon as possible. Some updates may not be stopped, in which
   // case, the updates will run to completion. Calling this function has no
-  // effect if updates are not currently executed or queued up.
+  // effect if updates are not currently executed or queued up. Cancels active
+  // downloads with `CancelMode::kKeepPartialDownload`.
   virtual void Stop() = 0;
 
   // Cancels the update of the CRX associated with `id`, whether that update is

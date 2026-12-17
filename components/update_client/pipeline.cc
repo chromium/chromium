@@ -142,7 +142,11 @@ void Pipeline::OpComplete(
     base::expected<base::FilePath, CategorizedError> result) {
   cancel_->Clear();
   if (!result.has_value()) {
-    if (fallback_ && !cancel_->IsCancelled()) {
+    const bool is_download_cancelled =
+        result.error().category == ErrorCategory::kDownload &&
+        result.error().code ==
+            std::to_underlying(CrxDownloaderError::CANCELLED);
+    if (fallback_ && !cancel_->IsCancelled() && !is_download_cancelled) {
       // Pipeline failed, fall back to next pipeline.
       cancel_->OnCancel(fallback_->Start(std::move(callback_)));
       return;

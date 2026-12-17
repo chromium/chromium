@@ -11,17 +11,20 @@
 #include <stddef.h>
 #include <wrl/client.h>
 
+#include <atomic>
 #include <memory>
 #include <string>
 
 #include "base/files/file_path.h"
-#include "base/functional/callback_forward.h"
+#include "base/functional/callback.h"
 #include "base/functional/function_ref.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/sequence_checker.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
+#include "base/types/pass_key.h"
+#include "components/update_client/cancellation.h"
 #include "components/update_client/crx_downloader.h"
 
 namespace base {
@@ -29,6 +32,8 @@ class SequencedTaskRunner;
 }  // namespace base
 
 namespace update_client {
+
+class BackgroundDownloaderWinMockTest;
 
 // Implements a downloader in terms of the BITS service. The public interface
 // of this class and the CrxDownloader overrides are expected to be called
@@ -42,13 +47,34 @@ namespace update_client {
 // interaction with the BITS service.
 class BackgroundDownloader : public CrxDownloader {
  public:
-  explicit BackgroundDownloader(scoped_refptr<CrxDownloader> successor,
-                                const std::string& prod_id);
+  // Creates an `IBackgroundCopyManager` instance on the COM sequence.
+  using BitsManagerFactory = base::RepeatingCallback<HRESULT(
+      Microsoft::WRL::ComPtr<IBackgroundCopyManager>*)>;
+
+  // Constructs a BITS downloader. When `allow_updates_on_metered_connection`
+  // is false, jobs use unmetered-only BITS cost flags.
+  BackgroundDownloader(scoped_refptr<CrxDownloader> successor,
+                       const std::string& prod_id,
+                       bool allow_updates_on_metered_connection);
+
+  // Constructs a BITS downloader with a custom `BitsManagerFactory` for tests.
+  // See the public constructor above for `allow_updates_on_metered_connection`.
+  BackgroundDownloader(base::PassKey<BackgroundDownloaderWinMockTest>,
+                       scoped_refptr<CrxDownloader> successor,
+                       const std::string& prod_id,
+                       bool allow_updates_on_metered_connection,
+                       BitsManagerFactory bits_manager_factory);
 
  private:
   friend class BackgroundDownloaderWinTest;
+  friend class BackgroundDownloaderWinMockTest;
   FRIEND_TEST_ALL_PREFIXES(BackgroundDownloaderWinTest, CleansStaleDownloads);
   FRIEND_TEST_ALL_PREFIXES(BackgroundDownloaderWinTest, RetainsRecentDownloads);
+
+  BackgroundDownloader(scoped_refptr<CrxDownloader> successor,
+                       const std::string& prod_id,
+                       bool allow_updates_on_metered_connection,
+                       BitsManagerFactory bits_manager_factory);
 
   // Overrides for CrxDownloader.
   ~BackgroundDownloader() override;
@@ -89,12 +115,24 @@ class BackgroundDownloader : public CrxDownloader {
 
   void StartTimer();
   void OnTimer();
+  // Cancels the active attempt on the main sequence with `mode`, stopping the
+  // polling timer and posting `CancelOnComSequence()`.
+  void Cancel(CancelMode mode);
+  // Stops polling and suspends or purges the active BITS job on
+  // `com_task_runner_` according to `mode`, then completes with `CANCELLED`.
+  // When `FAILED(cost_error)`, records `cost_error` in `DownloadMetrics::error`
+  // and `Result::extra_code1`.
+  void CancelOnComSequence(CancelMode mode, HRESULT cost_error = S_OK);
+  // Configures BITS cost flags on `job`. If `is_reopened` is true and metered
+  // updates are allowed, resets restricted flags previously set by Chrome to
+  // standard flags.
+  void ConfigureJobCostPolicy(IBackgroundCopyJob* job, bool is_reopened);
 
-  // Creates or opens a job for the given url and queues it up. Returns S_OK if
-  // a new job was created or S_FALSE if an existing job for the |url| was found
-  // in the BITS queue.
+  // Queues a BITS job for `url` and configures its cost policy.
   HRESULT QueueBitsJob(const GURL& url,
                        Microsoft::WRL::ComPtr<IBackgroundCopyJob>* job);
+  // Creates or opens a job for `url`. Returns `S_OK` if a new job was created
+  // or `S_FALSE` if an existing job for `url` was found in the BITS queue.
   HRESULT CreateOrOpenJob(const GURL& url,
                           Microsoft::WRL::ComPtr<IBackgroundCopyJob>* job);
   HRESULT InitializeNewJob(
@@ -145,6 +183,21 @@ class BackgroundDownloader : public CrxDownloader {
 
   // Used as a prefix for temporary directories.
   const base::FilePath::StringType prod_id_;
+
+  const bool allow_updates_on_metered_connection_;
+  const BitsManagerFactory bits_manager_factory_;
+
+  // Main-sequence flag deduplicating `Cancel()` and guarding `StartTimer()`.
+  bool is_attempt_cancelled_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
+  // Written on the main sequence and read on `com_task_runner_` to stop COM
+  // work.
+  std::atomic<bool> cancel_requested_{false};
+  // `com_task_runner_`-only flag ensuring at-most-once completion per attempt.
+  bool is_attempt_active_ GUARDED_BY_CONTEXT(com_sequence_checker_) = false;
+  // `com_task_runner_`-only flag set when the current attempt observes
+  // `BG_E_BLOCKED_BY_COST_TRANSFER_POLICY` in `TRANSIENT_ERROR`.
+  bool blocked_by_cost_policy_ GUARDED_BY_CONTEXT(com_sequence_checker_) =
+      false;
 };
 
 }  // namespace update_client

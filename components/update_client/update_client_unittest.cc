@@ -7336,7 +7336,7 @@ TEST_F(UpdateClientTest, Install_StopCancelsActiveDownload) {
                                     base::Unretained(this), true, result,
                                     download_metrics));
 
-      EXPECT_CALL(cancel_callback_, Run(CancelMode::kDeletePartialDownload))
+      EXPECT_CALL(cancel_callback_, Run(CancelMode::kKeepPartialDownload))
           .Times(testing::AtLeast(1));
       return cancel_callback_.Get();
     }

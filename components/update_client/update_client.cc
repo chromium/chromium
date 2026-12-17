@@ -267,11 +267,13 @@ void UpdateClientImpl::Stop() {
     task->Cancel();
   }
 
-  // Also cancel active tasks to trigger downloader cleanup. Otherwise, upon the
-  // browser shutdown, the resources employed by the active tasks will leak, as
-  // the operating system kills the thread associated with the update engine
-  // task runner.
+  // Cancel active tasks with `kKeepPartialDownload` so partial downloads
+  // survive browser shutdown for resumption on restart, while still
+  // triggering downloader teardown before TaskScheduler/ThreadPool shutdown.
   for (auto& task : tasks_) {
+    for (const std::string& id : task->ids()) {
+      update_engine_->Cancel(id, CancelMode::kKeepPartialDownload);
+    }
     task->Cancel();
   }
 

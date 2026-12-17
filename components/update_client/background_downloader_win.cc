@@ -8,12 +8,17 @@
 
 #include <windows.h>
 
+#include <bits.h>
+#include <bits5_0.h>
+#include <bitsmsg.h>
 #include <shlobj_core.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <winerror.h>
+#include <wrl/client.h>
 
 #include <algorithm>
+#include <atomic>
 #include <limits>
 #include <memory>
 #include <string>
@@ -26,11 +31,12 @@
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
-#include "base/functional/callback_helpers.h"
 #include "base/functional/function_ref.h"
 #include "base/location.h"
 #include "base/logging.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/path_service.h"
+#include "base/sequence_checker.h"
 #include "base/strings/strcat.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/strings/utf_string_conversions.h"
@@ -38,12 +44,17 @@
 #include "base/task/thread_pool.h"
 #include "base/threading/scoped_thread_priority.h"
 #include "base/time/time.h"
+#include "base/timer/timer.h"
+#include "base/types/pass_key.h"
 #include "base/win/com_init_util.h"
 #include "base/win/scoped_co_mem.h"
+#include "components/update_client/cancellation.h"
+#include "components/update_client/crx_downloader.h"
 #include "components/update_client/task_traits.h"
 #include "components/update_client/update_client_errors.h"
 #include "components/update_client/update_client_metrics.h"
 #include "components/update_client/utils.h"
+#include "third_party/abseil-cpp/absl/strings/str_format.h"
 #include "url/gurl.h"
 
 // The class BackgroundDownloader in this module is an adapter between
@@ -55,18 +66,20 @@
 // connects to it. Once a job is associated with the url, the code looks for
 // changes in the BITS job state. The checks are triggered by a timer.
 // The BITS job contains just one file to download. There could only be one
-// download in progress at a time. If Chrome closes down before the download is
-// complete, the BITS job remains active and finishes in the background, without
-// any intervention. The job can be completed next time the code runs, if the
-// file is still needed, otherwise it will be cleaned up on a periodic basis.
+// download in progress at a time. On metered-network cancellation or clean
+// Chrome shutdown (best-effort), `BackgroundDownloader` suspends the BITS job
+// and keeps its partial files for a later launch to reopen and resume, purging
+// stale jobs after a few days; if `Suspend()` does not run before exit, the job
+// may finish in the background.
 //
 // To list the BITS jobs for a user, use the |bitsadmin| tool. The command line
 // to do that is: "bitsadmin /list /verbose". Another useful command is
 // "bitsadmin /info" and provide the job id returned by the previous /list
 // command.
 //
-// Ignoring the suspend/resume issues since this code is not using them, the
-// job state machine implemented by BITS is something like this:
+// Cancelling with `CancelMode::kKeepPartialDownload` calls `Suspend()`, so a
+// later download of the same URL can reopen and resume the job. The job state
+// machine implemented by BITS is something like this:
 //
 //  Suspended--->Queued--->Connecting---->Transferring--->Transferred
 //       |          ^         |                 |               |
@@ -145,6 +158,11 @@ constexpr int kPurgeStaleJobsIntervalBetweenChecksDays = 1;
 
 // Number of maximum BITS jobs this downloader can create and queue up.
 constexpr int kMaxQueuedJobs = 10;
+
+// Allows unmetered transfers without `BITS_COST_STATE_OVERCAP_THROTTLED`
+// (which Chrome treats as metered) and excludes roaming.
+constexpr DWORD kUnmeteredOnlyCostFlags =
+    BITS_COST_STATE_UNRESTRICTED | BITS_COST_OPTION_IGNORE_CONGESTION;
 
 // Prefix used for naming the temporary directories for downloads.
 constexpr base::FilePath::CharType kDownloadDirectoryPrefix[] =
@@ -428,24 +446,66 @@ void CheckIsMta() {
            base::win::ComApartmentType::MTA);
 }
 
+// Holds the COM proxies of a destroyed `BackgroundDownloader` until they are
+// released on its `com_task_runner_`.
+struct BitsComObjects {
+  Microsoft::WRL::ComPtr<IBackgroundCopyManager> bits_manager;
+  // Declared after `bits_manager` so that it is released first.
+  Microsoft::WRL::ComPtr<IBackgroundCopyJob> job;
+};
+
 }  // namespace
 
 BackgroundDownloader::BackgroundDownloader(
     scoped_refptr<CrxDownloader> successor,
-    const std::string& prod_id)
+    const std::string& prod_id,
+    bool allow_updates_on_metered_connection)
+    : BackgroundDownloader(std::move(successor),
+                           prod_id,
+                           allow_updates_on_metered_connection,
+                           base::BindRepeating(&CreateBitsManager)) {}
+
+BackgroundDownloader::BackgroundDownloader(
+    base::PassKey<BackgroundDownloaderWinMockTest>,
+    scoped_refptr<CrxDownloader> successor,
+    const std::string& prod_id,
+    bool allow_updates_on_metered_connection,
+    BitsManagerFactory bits_manager_factory)
+    : BackgroundDownloader(std::move(successor),
+                           prod_id,
+                           allow_updates_on_metered_connection,
+                           std::move(bits_manager_factory)) {}
+
+BackgroundDownloader::BackgroundDownloader(
+    scoped_refptr<CrxDownloader> successor,
+    const std::string& prod_id,
+    bool allow_updates_on_metered_connection,
+    BitsManagerFactory bits_manager_factory)
     : CrxDownloader(std::move(successor)),
       com_task_runner_(base::ThreadPool::CreateSequencedTaskRunner(
           kTaskTraitsBackgroundDownloader)),
-      prod_id_(base::UTF8ToWide(prod_id)) {
+      prod_id_(base::UTF8ToWide(prod_id)),
+      allow_updates_on_metered_connection_(allow_updates_on_metered_connection),
+      bits_manager_factory_(std::move(bits_manager_factory)) {
   DETACH_FROM_SEQUENCE(com_sequence_checker_);
 }
 
 BackgroundDownloader::~BackgroundDownloader() {
   DETACH_FROM_SEQUENCE(com_sequence_checker_);
+  if (job_ || bits_manager_) {
+    // Release COM proxies on `com_task_runner_` (or leak at shutdown).
+    auto com_objects = std::make_unique<BitsComObjects>();
+    com_objects->bits_manager = std::move(bits_manager_);
+    com_objects->job = std::move(job_);
+    com_task_runner_->DeleteSoon(FROM_HERE, std::move(com_objects));
+  }
 }
 
 void BackgroundDownloader::StartTimer() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (is_attempt_cancelled_) {
+    return;
+  }
   timer_ = std::make_unique<base::OneShotTimer>();
   timer_->Start(FROM_HERE, base::Seconds(kJobPollingIntervalSec), this,
                 &BackgroundDownloader::OnTimer);
@@ -460,10 +520,26 @@ void BackgroundDownloader::OnTimer() {
 
 CancelCallback BackgroundDownloader::DoStartDownload(const GURL& url) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  is_attempt_cancelled_ = false;
+  cancel_requested_.store(false, std::memory_order_release);
+  timer_.reset();
   com_task_runner_->PostTask(
       FROM_HERE,
       base::BindOnce(&BackgroundDownloader::BeginDownload, this, url));
-  return base::DoNothing();
+  return base::BindOnce(&BackgroundDownloader::Cancel, this);
+}
+
+void BackgroundDownloader::Cancel(CancelMode mode) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (is_attempt_cancelled_) {
+    return;
+  }
+  is_attempt_cancelled_ = true;
+  cancel_requested_.store(true, std::memory_order_release);
+  timer_.reset();
+  com_task_runner_->PostTask(
+      FROM_HERE, base::BindOnce(&BackgroundDownloader::CancelOnComSequence,
+                                this, mode, S_OK));
 }
 
 // Called one time when this class is asked to do a download.
@@ -471,8 +547,16 @@ void BackgroundDownloader::BeginDownload(const GURL& url) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(com_sequence_checker_);
   CheckIsMta();
 
+  is_attempt_active_ = true;
+  blocked_by_cost_policy_ = false;
   download_start_time_ = base::TimeTicks::Now();
   job_stuck_begin_time_ = download_start_time_;
+  response_.clear();
+
+  if (cancel_requested_.load(std::memory_order_acquire)) {
+    // CancelOnComSequence() is already queued and will complete the attempt.
+    return;
+  }
 
   HRESULT hr = BeginDownloadHelper(url);
   if (FAILED(hr)) {
@@ -492,7 +576,7 @@ HRESULT BackgroundDownloader::BeginDownloadHelper(const GURL& url) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(com_sequence_checker_);
   CheckIsMta();
 
-  HRESULT hr = CreateBitsManager(&bits_manager_);
+  HRESULT hr = bits_manager_factory_.Run(&bits_manager_);
   if (FAILED(hr)) {
     return hr;
   }
@@ -509,6 +593,11 @@ HRESULT BackgroundDownloader::BeginDownloadHelper(const GURL& url) {
 void BackgroundDownloader::OnDownloading() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(com_sequence_checker_);
   CheckIsMta();
+
+  if (!is_attempt_active_ ||
+      cancel_requested_.load(std::memory_order_acquire)) {
+    return;
+  }
 
   BG_JOB_STATE job_state = BG_JOB_STATE_ERROR;
   HRESULT hr = job_->GetState(&job_state);
@@ -569,6 +658,12 @@ void BackgroundDownloader::EndDownload(HRESULT error) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(com_sequence_checker_);
   CheckIsMta();
 
+  if (!is_attempt_active_) {
+    return;
+  }
+  is_attempt_active_ = false;
+  blocked_by_cost_policy_ = false;
+
   const uint64_t download_time_ms =
       ElapsedMillisecondsSince(download_start_time_);
 
@@ -607,6 +702,63 @@ void BackgroundDownloader::EndDownload(HRESULT error) {
                                 is_handled, result, download_metrics));
 }
 
+void BackgroundDownloader::CancelOnComSequence(CancelMode mode,
+                                               HRESULT cost_error) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(com_sequence_checker_);
+  CheckIsMta();
+
+  if (!is_attempt_active_) {
+    return;
+  }
+  is_attempt_active_ = false;
+  blocked_by_cost_policy_ = false;
+
+  const uint64_t download_time_ms =
+      ElapsedMillisecondsSince(download_start_time_);
+
+  int64_t downloaded_bytes = -1;
+  int64_t total_bytes = -1;
+  GetJobByteCount(job_, &downloaded_bytes, &total_bytes);
+
+  switch (mode) {
+    case CancelMode::kKeepPartialDownload:
+      if (job_) {
+        // Suspend the job and keep its files, so that a later download of the
+        // same URL can reopen and resume it.
+        const HRESULT hr = job_->Suspend();
+        VLOG_IF(1, FAILED(hr))
+            << "Failed to suspend BITS job: " << absl::StreamFormat("%#x", hr);
+      }
+      break;
+    case CancelMode::kDeletePartialDownload:
+      CleanupJob(job_);
+      break;
+  }
+
+  job_ = nullptr;
+  bits_manager_ = nullptr;
+
+  const int cancelled_error = std::to_underlying(CrxDownloaderError::CANCELLED);
+  const bool has_cost_error = FAILED(cost_error);
+  const DownloadMetrics download_metrics = {
+      .url = url(),
+      .downloader = DownloadMetrics::kBits,
+      .error = has_cost_error ? static_cast<int>(cost_error) : cancelled_error,
+      .downloaded_bytes = downloaded_bytes,
+      .total_bytes = total_bytes,
+      .download_time_ms = download_time_ms};
+
+  main_task_runner()->PostTask(
+      FROM_HERE,
+      base::BindOnce(
+          &BackgroundDownloader::OnDownloadComplete, this,
+          /*is_handled=*/true,
+          Result{
+              .error = cancelled_error,
+              .extra_code1 = has_cost_error ? static_cast<int>(cost_error) : 0},
+          download_metrics));
+}
+
 // Called when the BITS job has been transferred successfully. Completes the
 // BITS job by removing it from the BITS queue and making the download
 // available to the caller.
@@ -628,6 +780,11 @@ bool BackgroundDownloader::OnStateError() {
     error_code = hr;
   }
   CHECK(FAILED(error_code));
+  if (error_code ==
+      static_cast<HRESULT>(BG_E_BLOCKED_BY_COST_TRANSFER_POLICY)) {
+    CancelOnComSequence(CancelMode::kKeepPartialDownload, error_code);
+    return true;
+  }
   EndDownload(error_code);
   return true;
 }
@@ -658,10 +815,21 @@ bool BackgroundDownloader::OnStateTransientError() {
 
   // Don't retry at all if the transient error was a 5xx.
   HRESULT error_code = S_OK;
-  HRESULT hr = GetJobError(job_, &error_code);
-  if (SUCCEEDED(hr) &&
-      IsHttpServerError(GetHttpStatusFromBitsError(error_code))) {
-    return OnStateError();
+  const HRESULT hr = GetJobError(job_, &error_code);
+  if (SUCCEEDED(hr)) {
+    if (IsHttpServerError(GetHttpStatusFromBitsError(error_code))) {
+      return OnStateError();
+    }
+    if (error_code ==
+        static_cast<HRESULT>(BG_E_BLOCKED_BY_COST_TRANSFER_POLICY)) {
+      blocked_by_cost_policy_ = true;
+      if (!IsStuck()) {
+        return false;
+      }
+      CancelOnComSequence(CancelMode::kKeepPartialDownload, error_code);
+      return true;
+    }
+    blocked_by_cost_policy_ = false;
   }
 
   return false;
@@ -673,6 +841,13 @@ bool BackgroundDownloader::OnStateQueued() {
 
   if (!IsStuck()) {
     return false;
+  }
+
+  if (blocked_by_cost_policy_) {
+    CancelOnComSequence(
+        CancelMode::kKeepPartialDownload,
+        static_cast<HRESULT>(BG_E_BLOCKED_BY_COST_TRANSFER_POLICY));
+    return true;
   }
 
   // Terminate the download if the job has not made progress in a while.
@@ -687,6 +862,7 @@ bool BackgroundDownloader::OnStateTransferring() {
   // Resets the baseline for detecting a stuck job since the job is transferring
   // data and it is making progress.
   job_stuck_begin_time_ = base::TimeTicks::Now();
+  blocked_by_cost_policy_ = false;
 
   int64_t downloaded_bytes = -1;
   int64_t total_bytes = -1;
@@ -721,6 +897,7 @@ HRESULT BackgroundDownloader::QueueBitsJob(
     CleanupJob(local_job);
     return hr;
   }
+  ConfigureJobCostPolicy(local_job.Get(), /*is_reopened=*/hr == S_FALSE);
 
   hr = local_job->Resume();
   if (FAILED(hr)) {
@@ -810,6 +987,39 @@ HRESULT BackgroundDownloader::InitializeNewJob(
   }
 
   return S_OK;
+}
+
+void BackgroundDownloader::ConfigureJobCostPolicy(IBackgroundCopyJob* job,
+                                                  bool is_reopened) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(com_sequence_checker_);
+  CheckIsMta();
+  if (!job || (allow_updates_on_metered_connection_ && !is_reopened)) {
+    return;
+  }
+
+  Microsoft::WRL::ComPtr<IBackgroundCopyJob5> job5;
+  HRESULT hr = job->QueryInterface(IID_PPV_ARGS(&job5));
+  if (FAILED(hr)) {
+    VLOG(1) << "Failed to query IBackgroundCopyJob5: "
+            << absl::StreamFormat("%#x", hr);
+    return;
+  }
+
+  if (allow_updates_on_metered_connection_) {
+    BITS_JOB_PROPERTY_VALUE current_flags = {};
+    hr = job5->GetProperty(BITS_JOB_PROPERTY_ID_COST_FLAGS, &current_flags);
+    if (FAILED(hr) || current_flags.Dword != kUnmeteredOnlyCostFlags) {
+      return;
+    }
+  }
+
+  BITS_JOB_PROPERTY_VALUE cost_flags = {};
+  cost_flags.Dword = allow_updates_on_metered_connection_
+                         ? BITS_COST_STATE_TRANSFER_STANDARD
+                         : kUnmeteredOnlyCostFlags;
+  hr = job5->SetProperty(BITS_JOB_PROPERTY_ID_COST_FLAGS, cost_flags);
+  VLOG_IF(1, FAILED(hr)) << "Failed to set BITS cost flags: "
+                         << absl::StreamFormat("%#x", hr);
 }
 
 bool BackgroundDownloader::IsStuck() {

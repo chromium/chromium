@@ -442,6 +442,54 @@ class FakeXzUnzipperFactory : public UnzipperFactory {
   const base::FilePath decoded_xz_source_;
 };
 
+class SelfCancellingDownloader final : public CrxDownloader {
+ public:
+  SelfCancellingDownloader(int extra_code1,
+                           base::RepeatingCallback<void(const GURL&)> on_start)
+      : extra_code1_(extra_code1), on_start_(std::move(on_start)) {}
+
+ private:
+  ~SelfCancellingDownloader() override = default;
+
+  CancelCallback DoStartDownload(const GURL& url) override {
+    on_start_.Run(url);
+    const int cancelled = std::to_underlying(CrxDownloaderError::CANCELLED);
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(&SelfCancellingDownloader::OnDownloadComplete, this,
+                       /*is_handled=*/true,
+                       Result{.error = cancelled, .extra_code1 = extra_code1_},
+                       DownloadMetrics{.url = url, .error = extra_code1_}));
+    return base::DoNothing();
+  }
+
+  const int extra_code1_;
+  const base::RepeatingCallback<void(const GURL&)> on_start_;
+};
+
+class SelfCancellingDownloaderFactory final : public CrxDownloaderFactory {
+ public:
+  SelfCancellingDownloaderFactory(
+      int extra_code1,
+      base::RepeatingCallback<void(const GURL&)> on_start)
+      : extra_code1_(extra_code1), on_start_(std::move(on_start)) {}
+
+  scoped_refptr<CrxDownloader> MakeCrxDownloader(
+      const std::string& /*app_id*/,
+      const std::string& /*prod_id*/,
+      bool /*background_download_enabled*/,
+      bool /*allow_updates_on_metered_connection*/) const override {
+    return base::MakeRefCounted<SelfCancellingDownloader>(extra_code1_,
+                                                          on_start_);
+  }
+
+ private:
+  ~SelfCancellingDownloaderFactory() override = default;
+
+  const int extra_code1_;
+  const base::RepeatingCallback<void(const GURL&)> on_start_;
+};
+
 }  // namespace
 
 class PipelineTest : public testing::Test {
@@ -1166,6 +1214,53 @@ TEST_F(PipelineTest, ForwardsAllowUpdatesOnMeteredConnection) {
     std::move(cancel).Run(CancelMode::kKeepPartialDownload);
     ASSERT_TRUE(done.Wait());
   }
+}
+
+TEST_F(PipelineTest, DownloaderInitiatedCancelSkipsFallback) {
+  static constexpr int kCostBlockedError = static_cast<int>(0x80200059);
+  const GURL first_url("http://localhost/download/delta.crx");
+  const GURL fallback_url("http://localhost/download/full.crx");
+  config_->SetCrxDownloaderFactory(
+      base::MakeRefCounted<SelfCancellingDownloaderFactory>(
+          kCostBlockedError, base::BindLambdaForTesting([&](const GURL& url) {
+            downloaded_urls_.push_back(url);
+          })));
+
+  ProtocolParser::Pipeline first_pipeline;
+  first_pipeline.pipeline_id = "delta";
+  first_pipeline.operations = {
+      {.type = "download",
+       .sha256_out = kDummyPayloadSha256,
+       .size = 10,
+       .urls = {first_url}},
+      {.type = "crx3", .sha256_in = kDummyPayloadSha256},
+  };
+  ProtocolParser::Pipeline fallback_pipeline;
+  fallback_pipeline.pipeline_id = "full";
+  fallback_pipeline.operations = {
+      {.type = "download",
+       .sha256_out = kDummyPayloadSha256,
+       .size = 10,
+       .urls = {fallback_url}},
+      {.type = "crx3", .sha256_in = kDummyPayloadSha256},
+  };
+  ProtocolParser::App app;
+  app.status = "ok";
+  app.pipelines = {std::move(first_pipeline), std::move(fallback_pipeline)};
+
+  auto start_callback = BuildPipeline(
+      config_, base::MakeRefCounted<CrxCache>(std::nullopt), app,
+      /*is_foreground=*/false, /*allow_updates_on_metered_connection=*/false);
+  ASSERT_TRUE(start_callback.has_value());
+
+  base::test::TestFuture<CategorizedError> done;
+  CancelCallback cancel = std::move(*start_callback)
+                              .Run(done.GetCallback<const CategorizedError&>());
+  const CategorizedError error = done.Get();
+  EXPECT_EQ(error.category, ErrorCategory::kDownload);
+  EXPECT_EQ(error.code, std::to_underlying(CrxDownloaderError::CANCELLED));
+  EXPECT_EQ(error.extra, kCostBlockedError);
+  EXPECT_EQ(downloaded_urls_, std::vector<GURL>{first_url});
 }
 
 }  // namespace update_client
