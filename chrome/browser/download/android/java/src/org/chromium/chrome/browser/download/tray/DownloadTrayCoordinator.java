@@ -116,6 +116,25 @@ public class DownloadTrayCoordinator implements DownloadTrayMediator.PopupContro
         }
         // Leave the popup up for screen reader users, who need time to find it, as desktop does.
         if (!AccessibilityState.isTouchExplorationEnabled()) {
+            // Cover the popup decor root (e.g. background padding and non-row space) in addition
+            // to the row listener in buildRow().
+            View popupContent = assumeNonNull(mPopup).getContentView();
+            if (popupContent != null) {
+                View.OnHoverListener hoverListener = this::onPopupHover;
+                popupContent.getRootView().setOnHoverListener(hoverListener);
+                // AnchoredPopupWindow recreates PopupDecorView on an above/below flip while
+                // reusing popupContent; re-apply the listener when it re-attaches.
+                popupContent.addOnAttachStateChangeListener(
+                        new View.OnAttachStateChangeListener() {
+                            @Override
+                            public void onViewAttachedToWindow(View v) {
+                                v.getRootView().setOnHoverListener(hoverListener);
+                            }
+
+                            @Override
+                            public void onViewDetachedFromWindow(View v) {}
+                        });
+            }
             mHandler.postDelayed(mAutoDismissRunnable, AUTO_DISMISS_MS);
         }
         return true;
@@ -188,6 +207,11 @@ public class DownloadTrayCoordinator implements DownloadTrayMediator.PopupContro
                                         mHandler.post(mShowActionsForTouchRunnable);
                                     }
                                     if (event.getAction() != MotionEvent.ACTION_OUTSIDE) {
+                                        // Any touch interaction inside the popup cancels the
+                                        // auto-dismiss timer, as desktop's
+                                        // DownloadBubblePartialView::OnInteracted() does for mouse
+                                        // entry and focus.
+                                        mHandler.removeCallbacks(mAutoDismissRunnable);
                                         return false;
                                     }
                                     if (isOnView(anchor, event.getRawX(), event.getRawY())) {
@@ -227,6 +251,13 @@ public class DownloadTrayCoordinator implements DownloadTrayMediator.PopupContro
     private void onAutoDismiss() {
         mMediator.recordCompletionPopupClosed(CompletionPopupCloseReason.AUTO_DISMISSED);
         dismiss();
+    }
+
+    private boolean onPopupHover(View v, MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_HOVER_ENTER) {
+            mHandler.removeCallbacks(mAutoDismissRunnable);
+        }
+        return false;
     }
 
     /** Inflates {@code layout}, which contains the tray's list, and binds {@code rows} to it. */
@@ -270,14 +301,8 @@ public class DownloadTrayCoordinator implements DownloadTrayMediator.PopupContro
                 () -> mShowActionsForTouch, this::setShowActionsForTouch);
         // As on desktop (DownloadBubblePartialView::OnMouseEntered), once the mouse enters the
         // popup it stays until dismissed, so it doesn't close under a pointer about to click it.
-        // Rows consume hover events, so the listener goes on each row rather than the list.
-        row.setOnHoverListener(
-                (v, event) -> {
-                    if (event.getActionMasked() == MotionEvent.ACTION_HOVER_ENTER) {
-                        mHandler.removeCallbacks(mAutoDismissRunnable);
-                    }
-                    return false;
-                });
+        // Rows consume hover events, so the listener goes on each row and on the popup container.
+        row.setOnHoverListener(this::onPopupHover);
         return row;
     }
 
