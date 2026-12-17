@@ -195,6 +195,17 @@ class AccountReconcilor : public KeyedService,
   FRIEND_TEST_ALL_PREFIXES(AccountReconcilorTest,
                            CookieUpgradeTriggersMultiloginEvenIfCookiesMatch);
   FRIEND_TEST_ALL_PREFIXES(AccountReconcilorTest,
+                           CookieUpgradeSkippedIfNoAccountsToSend);
+  FRIEND_TEST_ALL_PREFIXES(AccountReconcilorTest,
+                           CookieUpgradeSkippedIfOnlyInvalidCookieAccounts);
+  FRIEND_TEST_ALL_PREFIXES(
+      AccountReconcilorTest,
+      CookieUpgradeWithNoAccountsToSendLogsOutValidCookies);
+  FRIEND_TEST_ALL_PREFIXES(AccountReconcilorTest,
+                           CookieUpgradeSkippedIfOnlyUnboundAccountsToSend);
+  FRIEND_TEST_ALL_PREFIXES(AccountReconcilorTest,
+                           CookieUpgradeSendsBoundAccountIfPrimaryHasError);
+  FRIEND_TEST_ALL_PREFIXES(AccountReconcilorTest,
                            NeedsCookieBindingUpgradeTriggersUpgrade);
   FRIEND_TEST_ALL_PREFIXES(
       AccountReconcilorTest,
@@ -202,6 +213,9 @@ class AccountReconcilor : public KeyedService,
   FRIEND_TEST_ALL_PREFIXES(
       AccountReconcilorTest,
       NeedsCookieBindingUpgradeNoUpgradeIfPrototypeSessionExists);
+  FRIEND_TEST_ALL_PREFIXES(
+      AccountReconcilorTest,
+      NeedsCookieBindingUpgradeNoUpgradeIfNoAccountsToSend);
   FRIEND_TEST_ALL_PREFIXES(AccountReconcilorTest,
                            CookieBindingUpgradeStatusMetricsFeatureDisabled);
   FRIEND_TEST_ALL_PREFIXES(AccountReconcilorTest,
@@ -370,7 +384,13 @@ class AccountReconcilor : public KeyedService,
     kHasPrototypeSession = 4,
     kNotFirstRun = 5,
     kNeedsUpgrade = 6,
-    kMaxValue = kNeedsUpgrade,
+    // The other preconditions are met, but there is no account to send to
+    // OAuthMultilogin.
+    kNoAccountsToUpgrade = 7,
+    // The other preconditions are met, but none of the accounts to send to
+    // OAuthMultilogin has a bound refresh token.
+    kNoBoundAccountsToUpgrade = 8,
+    kMaxValue = kNoBoundAccountsToUpgrade,
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/signin/enums.xml:CookieBindingUpgradeStatus)
 
@@ -462,8 +482,10 @@ class AccountReconcilor : public KeyedService,
       const std::vector<gaia::ListedAccount>& existing_accounts,
       CookieBindingUpgradeStatus upgrade_status);
 
-  // Returns the status of the cookie binding upgrade check.
-  CookieBindingUpgradeStatus NeedsCookieBindingUpgrade() const;
+  // Returns the status of the cookie binding upgrade check, where
+  // `accounts_to_send` are the accounts that would be sent to OAuthMultilogin.
+  CookieBindingUpgradeStatus NeedsCookieBindingUpgrade(
+      const std::vector<CoreAccountId>& accounts_to_send) const;
 
   // If some of the cookie binding preconditions aren't met, returns a
   // `CookieBindingUpgradeStatus` indicating why upgrade is not possible.

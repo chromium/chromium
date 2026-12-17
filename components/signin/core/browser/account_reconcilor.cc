@@ -19,6 +19,7 @@
 #include "base/memory/ptr_util.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
+#include "base/not_fatal_until.h"
 #include "base/observer_list.h"
 #include "base/strings/string_util.h"
 #include "base/task/single_thread_task_runner.h"
@@ -483,7 +484,8 @@ void AccountReconcilor::FinishReconcileWithMultiloginEndpoint(
         chrome_accounts, primary_account, gaia_accounts, first_execution_,
         primary_has_error);
   }
-  CookieBindingUpgradeStatus upgrade_status = NeedsCookieBindingUpgrade();
+  CookieBindingUpgradeStatus upgrade_status =
+      NeedsCookieBindingUpgrade(parameters_for_multilogin.accounts_to_send);
   if (CookieNeedsUpdate(parameters_for_multilogin, gaia_accounts,
                         upgrade_status)) {
     // Verify the account reconcilor is not trapped into a loop of repeating the
@@ -504,6 +506,10 @@ void AccountReconcilor::FinishReconcileWithMultiloginEndpoint(
         set_accounts_in_progress_ = true;
         bool is_cookie_upgrade =
             (upgrade_status == CookieBindingUpgradeStatus::kNeedsUpgrade);
+        // SetAccountsInCookie() requires at least one account. With an empty
+        // list, the request never completes.
+        CHECK(!parameters_for_multilogin.accounts_to_send.empty(),
+              base::NotFatalUntil::M165);
         PerformSetCookiesAction(parameters_for_multilogin, is_cookie_upgrade);
       }
     } else {
@@ -1061,7 +1067,8 @@ AccountReconcilor::CheckCookieBindingUpgradePreconditions() const {
 }
 
 AccountReconcilor::CookieBindingUpgradeStatus
-AccountReconcilor::NeedsCookieBindingUpgrade() const {
+AccountReconcilor::NeedsCookieBindingUpgrade(
+    const std::vector<CoreAccountId>& accounts_to_send) const {
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
   RETURN_IF_ERROR(CheckCookieBindingUpgradePreconditions());
 
@@ -1088,6 +1095,24 @@ AccountReconcilor::NeedsCookieBindingUpgrade() const {
     if (has_prototype_sidts) {
       return CookieBindingUpgradeStatus::kHasPrototypeSession;
     }
+  }
+
+  // SetAccountsInCookie() requires at least one account: with an empty list,
+  // OAuthMultilogin never completes and blocks the cookie manager queue.
+  if (accounts_to_send.empty()) {
+    return CookieBindingUpgradeStatus::kNoAccountsToUpgrade;
+  }
+
+  // OAuthMultilogin only binds cookies with the key of an account that it
+  // sends, so the upgrade needs at least one account with a bound refresh
+  // token. The binding key checked above can come from an account that is not
+  // sent, such as a primary account in a persistent auth error state.
+  if (std::ranges::none_of(
+          accounts_to_send, [this](const CoreAccountId& account_id) {
+            return identity_manager_->HasAccountWithBoundRefreshToken(
+                account_id);
+          })) {
+    return CookieBindingUpgradeStatus::kNoBoundAccountsToUpgrade;
   }
 
   return CookieBindingUpgradeStatus::kNeedsUpgrade;

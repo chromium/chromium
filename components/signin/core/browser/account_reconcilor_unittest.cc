@@ -256,6 +256,28 @@ gaia::ListedAccount ListedAccountFromCookieParams(
   return listed_account;
 }
 
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+// Makes `email` available as the primary account, with a refresh token that is
+// bound to a key and in a persistent auth error state.
+AccountInfo MakeBoundPrimaryAccountWithPersistentError(
+    signin::IdentityTestEnvironment* identity_test_env,
+    std::string_view email) {
+  auto builder = identity_test_env->CreateAccountAvailabilityOptionsBuilder();
+  builder.AsPrimary(signin::ConsentLevel::kSignin)
+      .WithRefreshTokenBindingInfo(signin::TokenBindingInfo(
+          /*wrapped_binding_key=*/{1, 2, 3, 4},
+          /*mtls_token_binding=*/false));
+  AccountInfo account_info =
+      identity_test_env->MakeAccountAvailable(builder.Build(email));
+  identity_test_env->UpdatePersistentErrorOfRefreshTokenForAccount(
+      account_info.GetAccountId(),
+      GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
+          GoogleServiceAuthError::InvalidGaiaCredentialsReason::
+              CREDENTIALS_REJECTED_BY_SERVER));
+  return account_info;
+}
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+
 }  // namespace
 
 class AccountReconcilorTest : public ::testing::Test {
@@ -3584,6 +3606,196 @@ TEST_F(AccountReconcilorTest,
   run_loop.Run();
 }
 
+// The cookie upgrade must not trigger OAuthMultilogin when there is no Chrome
+// account to send, e.g. when the primary account is in a persistent auth error
+// state. OAuthMultilogin requires at least one account.
+TEST_F(AccountReconcilorTest, CookieUpgradeSkippedIfNoAccountsToSend) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({net::features::kDeviceBoundSessions,
+                                 switches::kEnableCookieBindingCookieUpgrade},
+                                {});
+  base::HistogramTester tester;
+
+  SetAccountConsistency(signin::AccountConsistencyMethod::kDice);
+  signin::SetListAccountsResponseNoAccounts(&test_url_loader_factory_);
+
+  MakeBoundPrimaryAccountWithPersistentError(identity_test_env(), kFakeEmail);
+
+  AccountReconcilor* reconcilor = GetMockReconcilor();
+  reconcilor->OnDeviceBoundSessionsFetched(std::nullopt, {});
+
+  // Nothing to upgrade, and the cookie jar already matches.
+  EXPECT_CALL(*GetMockReconcilor(), PerformSetCookiesAction).Times(0);
+  EXPECT_CALL(*GetMockReconcilor(), PerformLogoutAllAccountsAction()).Times(0);
+
+  TestAccountReconcilorObserver observer(
+      reconcilor, /*wait_state=*/AccountReconcilorState::kOk);
+  reconcilor->StartReconcile(AccountReconcilor::Trigger::kCookieChange);
+  observer.WaitForStateChange();
+
+  EXPECT_FALSE(reconcilor->is_reconcile_started_);
+  tester.ExpectUniqueSample(
+      "Signin.CookieBinding.NeedsUpgradeStatus",
+      AccountReconcilor::CookieBindingUpgradeStatus::kNoAccountsToUpgrade, 1);
+}
+
+TEST_F(AccountReconcilorTest, CookieUpgradeSkippedIfOnlyInvalidCookieAccounts) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({net::features::kDeviceBoundSessions,
+                                 switches::kEnableCookieBindingCookieUpgrade},
+                                {});
+  base::HistogramTester tester;
+
+  SetAccountConsistency(signin::AccountConsistencyMethod::kDice);
+
+  AccountInfo account_info = MakeBoundPrimaryAccountWithPersistentError(
+      identity_test_env(), kFakeEmail);
+
+  // The cookie jar only contains the primary account, with an expired session.
+  signin::SetListAccountsResponseOneAccountWithParams(
+      {.email = std::string(account_info.GetEmail()),
+       .gaia_id = account_info.GetGaiaId(),
+       .valid = false,
+       .signed_out = false,
+       .verified = true},
+      &test_url_loader_factory_);
+
+  AccountReconcilor* reconcilor = GetMockReconcilor();
+  reconcilor->OnDeviceBoundSessionsFetched(std::nullopt, {});
+
+  // Nothing to upgrade, and there is no valid cookie to remove.
+  EXPECT_CALL(*GetMockReconcilor(), PerformSetCookiesAction).Times(0);
+  EXPECT_CALL(*GetMockReconcilor(), PerformLogoutAllAccountsAction()).Times(0);
+
+  TestAccountReconcilorObserver observer(
+      reconcilor, /*wait_state=*/AccountReconcilorState::kOk);
+  reconcilor->StartReconcile(AccountReconcilor::Trigger::kCookieChange);
+  observer.WaitForStateChange();
+
+  EXPECT_FALSE(reconcilor->is_reconcile_started_);
+  tester.ExpectUniqueSample(
+      "Signin.CookieBinding.NeedsUpgradeStatus",
+      AccountReconcilor::CookieBindingUpgradeStatus::kNoAccountsToUpgrade, 1);
+}
+
+// Skipping the cookie upgrade must not prevent the reconcilor from removing
+// valid cookie accounts that have no Chrome account. The logout parameters are
+// the same with or without the upgrade, so this test guards the fallback to the
+// regular consistency check rather than the skip itself.
+TEST_F(AccountReconcilorTest,
+       CookieUpgradeWithNoAccountsToSendLogsOutValidCookies) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({net::features::kDeviceBoundSessions,
+                                 switches::kEnableCookieBindingCookieUpgrade},
+                                {});
+  base::HistogramTester tester;
+
+  SetAccountConsistency(signin::AccountConsistencyMethod::kDice);
+
+  MakeBoundPrimaryAccountWithPersistentError(identity_test_env(), kFakeEmail);
+
+  // The cookie jar contains a valid account that has no Chrome account.
+  signin::SetListAccountsResponseOneAccount(
+      kFakeEmail2, signin::GetTestGaiaIdForEmail(kFakeEmail2),
+      &test_url_loader_factory_);
+
+  AccountReconcilor* reconcilor = GetMockReconcilor();
+  reconcilor->OnDeviceBoundSessionsFetched(std::nullopt, {});
+
+  base::RunLoop run_loop;
+  EXPECT_CALL(*GetMockReconcilor(), PerformSetCookiesAction).Times(0);
+  EXPECT_CALL(*GetMockReconcilor(), PerformLogoutAllAccountsAction())
+      .WillOnce(RunOnceClosure(run_loop.QuitClosure()));
+
+  reconcilor->StartReconcile(AccountReconcilor::Trigger::kCookieChange);
+  run_loop.Run();
+
+  tester.ExpectUniqueSample(
+      "Signin.CookieBinding.NeedsUpgradeStatus",
+      AccountReconcilor::CookieBindingUpgradeStatus::kNoAccountsToUpgrade, 1);
+}
+
+// The cookie upgrade must not trigger OAuthMultilogin when none of the accounts
+// to send has a bound refresh token: OAuthMultilogin could not bind their
+// cookies.
+TEST_F(AccountReconcilorTest, CookieUpgradeSkippedIfOnlyUnboundAccountsToSend) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({net::features::kDeviceBoundSessions,
+                                 switches::kEnableCookieBindingCookieUpgrade},
+                                {});
+  base::HistogramTester tester;
+
+  SetAccountConsistency(signin::AccountConsistencyMethod::kDice);
+  MakeBoundPrimaryAccountWithPersistentError(identity_test_env(), kFakeEmail);
+  AccountInfo unbound_account =
+      identity_test_env()->MakeAccountAvailable(kFakeEmail2);
+
+  // The cookie jar already contains the unbound account.
+  signin::SetListAccountsResponseOneAccount(unbound_account.GetEmail(),
+                                            unbound_account.GetGaiaId(),
+                                            &test_url_loader_factory_);
+
+  AccountReconcilor* reconcilor = GetMockReconcilor();
+  reconcilor->OnDeviceBoundSessionsFetched(std::nullopt, {});
+
+  // Nothing to upgrade, and the cookie jar already matches.
+  EXPECT_CALL(*GetMockReconcilor(), PerformSetCookiesAction).Times(0);
+  EXPECT_CALL(*GetMockReconcilor(), PerformLogoutAllAccountsAction()).Times(0);
+
+  TestAccountReconcilorObserver observer(
+      reconcilor, /*wait_state=*/AccountReconcilorState::kOk);
+  reconcilor->StartReconcile(AccountReconcilor::Trigger::kCookieChange);
+  observer.WaitForStateChange();
+
+  tester.ExpectUniqueSample(
+      "Signin.CookieBinding.NeedsUpgradeStatus",
+      AccountReconcilor::CookieBindingUpgradeStatus::kNoBoundAccountsToUpgrade,
+      1);
+}
+
+// The cookie upgrade still runs when the primary account is in a persistent
+// auth error state, as long as another account to send has a bound refresh
+// token.
+TEST_F(AccountReconcilorTest, CookieUpgradeSendsBoundAccountIfPrimaryHasError) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({net::features::kDeviceBoundSessions,
+                                 switches::kEnableCookieBindingCookieUpgrade},
+                                {});
+  base::HistogramTester tester;
+
+  SetAccountConsistency(signin::AccountConsistencyMethod::kDice);
+  MakeBoundPrimaryAccountWithPersistentError(identity_test_env(), kFakeEmail);
+  auto builder = identity_test_env()->CreateAccountAvailabilityOptionsBuilder();
+  builder.WithRefreshTokenBindingInfo(signin::TokenBindingInfo(
+      /*wrapped_binding_key=*/{1, 2, 3, 4}, /*mtls_token_binding=*/false));
+  AccountInfo bound_account =
+      identity_test_env()->MakeAccountAvailable(builder.Build(kFakeEmail2));
+
+  // The cookie jar already contains the bound account, so only the upgrade can
+  // trigger OAuthMultilogin.
+  signin::SetListAccountsResponseOneAccount(bound_account.GetEmail(),
+                                            bound_account.GetGaiaId(),
+                                            &test_url_loader_factory_);
+
+  AccountReconcilor* reconcilor = GetMockReconcilor();
+  reconcilor->OnDeviceBoundSessionsFetched(std::nullopt, {});
+
+  const signin::MultiloginParameters params(
+      gaia::MultiloginMode::MULTILOGIN_PRESERVE_COOKIE_ACCOUNTS_ORDER,
+      /*accounts_to_send=*/{bound_account.GetAccountId()});
+  base::RunLoop run_loop;
+  EXPECT_CALL(*GetMockReconcilor(),
+              PerformSetCookiesAction(params, /*is_cookie_upgrade=*/true))
+      .WillOnce(RunOnceClosure(run_loop.QuitClosure()));
+
+  reconcilor->StartReconcile(AccountReconcilor::Trigger::kCookieChange);
+  run_loop.Run();
+
+  tester.ExpectUniqueSample(
+      "Signin.CookieBinding.NeedsUpgradeStatus",
+      AccountReconcilor::CookieBindingUpgradeStatus::kNeedsUpgrade, 1);
+}
+
 class MockBoundSessionOAuthMultiLoginDelegate
     : public signin::BoundSessionOAuthMultiLoginDelegate {
  public:
@@ -3615,7 +3827,8 @@ TEST_F(AccountReconcilorTest, NeedsCookieBindingUpgradeTriggersUpgrade) {
       .WithRefreshTokenBindingInfo(signin::TokenBindingInfo(
           /*wrapped_binding_key=*/{1, 2, 3, 4},
           /*mtls_token_binding=*/false));
-  identity_test_env()->MakeAccountAvailable(builder.Build(kFakeEmail));
+  AccountInfo account_info =
+      identity_test_env()->MakeAccountAvailable(builder.Build(kFakeEmail));
   identity_test_env()->WaitForRefreshTokensLoaded();
 
   // Create reconcilor.
@@ -3626,8 +3839,9 @@ TEST_F(AccountReconcilorTest, NeedsCookieBindingUpgradeTriggersUpgrade) {
 
   // Verify that NeedsCookieBindingUpgrade returns kNeedsUpgrade because no
   // sidts_session exists.
-  EXPECT_EQ(reconcilor->NeedsCookieBindingUpgrade(),
-            AccountReconcilor::CookieBindingUpgradeStatus::kNeedsUpgrade);
+  EXPECT_EQ(
+      reconcilor->NeedsCookieBindingUpgrade({account_info.GetAccountId()}),
+      AccountReconcilor::CookieBindingUpgradeStatus::kNeedsUpgrade);
 }
 
 TEST_F(AccountReconcilorTest,
@@ -3645,7 +3859,8 @@ TEST_F(AccountReconcilorTest,
       .WithRefreshTokenBindingInfo(signin::TokenBindingInfo(
           /*wrapped_binding_key=*/{1, 2, 3, 4},
           /*mtls_token_binding=*/false));
-  identity_test_env()->MakeAccountAvailable(builder.Build(kFakeEmail));
+  AccountInfo account_info =
+      identity_test_env()->MakeAccountAvailable(builder.Build(kFakeEmail));
   identity_test_env()->WaitForRefreshTokensLoaded();
 
   // Create reconcilor.
@@ -3660,8 +3875,9 @@ TEST_F(AccountReconcilorTest,
 
   // Verify that NeedsCookieBindingUpgrade returns kHasStandardSession since
   // standard session exists.
-  EXPECT_EQ(reconcilor->NeedsCookieBindingUpgrade(),
-            AccountReconcilor::CookieBindingUpgradeStatus::kHasStandardSession);
+  EXPECT_EQ(
+      reconcilor->NeedsCookieBindingUpgrade({account_info.GetAccountId()}),
+      AccountReconcilor::CookieBindingUpgradeStatus::kHasStandardSession);
 }
 
 TEST_F(AccountReconcilorTest,
@@ -3679,7 +3895,8 @@ TEST_F(AccountReconcilorTest,
       .WithRefreshTokenBindingInfo(signin::TokenBindingInfo(
           /*wrapped_binding_key=*/{1, 2, 3, 4},
           /*mtls_token_binding=*/false));
-  identity_test_env()->MakeAccountAvailable(builder.Build(kFakeEmail));
+  AccountInfo account_info =
+      identity_test_env()->MakeAccountAvailable(builder.Build(kFakeEmail));
   identity_test_env()->WaitForRefreshTokensLoaded();
 
   // Setup prototype delegate to return a prototype session.
@@ -3705,8 +3922,34 @@ TEST_F(AccountReconcilorTest,
   // Verify that NeedsCookieBindingUpgrade returns kHasPrototypeSession since
   // prototype session exists.
   EXPECT_EQ(
-      reconcilor->NeedsCookieBindingUpgrade(),
+      reconcilor->NeedsCookieBindingUpgrade({account_info.GetAccountId()}),
       AccountReconcilor::CookieBindingUpgradeStatus::kHasPrototypeSession);
+}
+
+TEST_F(AccountReconcilorTest,
+       NeedsCookieBindingUpgradeNoUpgradeIfNoAccountsToSend) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({net::features::kDeviceBoundSessions,
+                                 switches::kEnableCookieBindingCookieUpgrade},
+                                {});
+
+  SetAccountConsistency(signin::AccountConsistencyMethod::kDice);
+
+  // Make primary account available with a bound key first.
+  auto builder = identity_test_env()->CreateAccountAvailabilityOptionsBuilder();
+  builder.AsPrimary(signin::ConsentLevel::kSignin)
+      .WithRefreshTokenBindingInfo(signin::TokenBindingInfo(
+          /*wrapped_binding_key=*/{1, 2, 3, 4},
+          /*mtls_token_binding=*/false));
+  identity_test_env()->MakeAccountAvailable(builder.Build(kFakeEmail));
+
+  AccountReconcilor* reconcilor = GetMockReconcilor();
+  reconcilor->OnDeviceBoundSessionsFetched(std::nullopt, {});
+
+  // There is a wrapped key, but no account to send to OAuthMultilogin.
+  EXPECT_EQ(
+      reconcilor->NeedsCookieBindingUpgrade({}),
+      AccountReconcilor::CookieBindingUpgradeStatus::kNoAccountsToUpgrade);
 }
 
 TEST_F(AccountReconcilorTest,

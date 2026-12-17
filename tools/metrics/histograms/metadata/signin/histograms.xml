@@ -2250,7 +2250,12 @@ prefs when the profile is loaded.  -->
   <summary>
     Records the outcome of evaluating cookie binding upgrade preconditions on
     the first account reconcilor run on startup. Recorded exactly once per
-    profile load.
+    profile load. NeedsUpgrade forces an OAuthMultilogin call to upgrade the
+    cookies.
+
+    Note: Starting in M161, cases with no accounts to send or no bound accounts
+    to send to OAuthMultilogin skip the upgrade and are recorded as
+    NoAccountsToUpgrade or NoBoundAccountsToUpgrade instead of NeedsUpgrade.
   </summary>
 </histogram>
 
