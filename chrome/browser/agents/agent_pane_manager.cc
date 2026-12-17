@@ -24,6 +24,7 @@
 #include "base/numerics/clamped_math.h"
 #include "base/sequence_checker.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/time/time.h"
 #include "base/types/expected.h"
 #include "base/unguessable_token.h"
 #include "chrome/browser/agents/agent_pane_host.h"
@@ -39,6 +40,7 @@
 #include "chrome/browser/ui/tabs/tab_strip_model_delegate.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "extensions/browser/view_type_utils.h"
@@ -144,6 +146,35 @@ bool IsExtensionUrlForAgent(const extensions::ExtensionId& agent_id,
                             const GURL& url) {
   return url.is_valid() && url.SchemeIs(extensions::kExtensionScheme) &&
          url.host() == agent_id;
+}
+
+// Maximum lifetime of an unconsumed user-CTA (`chat_about_tab`) authorization
+// grant before it expires.
+constexpr base::TimeDelta kPendingTabAuthorizationTtl = base::Seconds(30);
+
+std::optional<url::Origin> GetEligibleHttpOrigin(tabs::TabHandle handle) {
+  tabs::TabInterface* tab = handle.Get();
+  if (!tab || !tab->GetContents()) {
+    return std::nullopt;
+  }
+  content::RenderFrameHost* main_frame =
+      tab->GetContents()->GetPrimaryMainFrame();
+  if (!main_frame || !main_frame->GetLastCommittedURL().SchemeIsHTTPOrHTTPS() ||
+      main_frame->GetLastCommittedOrigin().opaque()) {
+    return std::nullopt;
+  }
+  return main_frame->GetLastCommittedOrigin();
+}
+
+base::flat_set<tabs::TabHandle> SnapshotActiveTargetTabs(
+    const std::vector<tabs::TabHandle>& target_tabs) {
+  base::flat_set<tabs::TabHandle> active_tabs;
+  for (tabs::TabHandle handle : target_tabs) {
+    if (tabs::TabInterface* tab = handle.Get(); tab && tab->IsActivated()) {
+      active_tabs.insert(handle);
+    }
+  }
+  return active_tabs;
 }
 
 bool IsConversationValidForAgent(
@@ -285,6 +316,12 @@ class AgentPaneManager::PaneWebContentsObserver
   const std::string pane_id_;
 };
 
+struct AgentPaneManager::PendingTabAuthorization {
+  url::Origin origin;
+  base::TimeTicks granted_at;
+  base::CallbackListSubscription will_detach_subscription;
+};
+
 struct AgentPaneManager::PaneEntry {
   PaneEntry() = default;
   PaneEntry(const PaneEntry&) = delete;
@@ -316,6 +353,7 @@ struct AgentPaneManager::PaneEntry {
 
   base::flat_map<tabs::TabHandle, base::CallbackListSubscription>
       bound_tab_subscriptions;
+  base::flat_map<tabs::TabHandle, url::Origin> authorized_target_tabs;
   base::CallbackListSubscription hosted_tab_will_detach_subscription;
   base::CallbackListSubscription hosted_tab_did_insert_subscription;
   base::CallbackListSubscription hosted_tab_will_discard_subscription;
@@ -350,6 +388,7 @@ void AgentPaneManager::OnProfileWillBeDestroyed(Profile* profile) {
 
 void AgentPaneManager::ClearAllPanes() {
   weak_ptr_factory_.InvalidateWeakPtrs();
+  pending_tab_authorizations_.clear();
   tab_to_pane_id_.clear();
   web_contents_to_pane_id_.clear();
 
@@ -468,12 +507,18 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::CreatePane(
 
   switch (options.mode) {
     case AgentPaneMode::kCobrowse: {
+      const base::flat_set<tabs::TabHandle> gesture_active_tabs =
+          options.initiated_by_user_gesture
+              ? SnapshotActiveTargetTabs(validated_target_tabs)
+              : base::flat_set<tabs::TabHandle>();
       entry->owned_web_contents = std::move(web_contents);
       DisplaceExistingBindings(validated_target_tabs, pane_id,
                                displaced_changes, affected_windows);
       entry->window_id = GetValidSessionId(target_window);
       SetCobrowseWindow(*entry, target_window);
       InstallBoundTabs(*entry, validated_target_tabs);
+      MaybeAuthorizeTargetTabs(*entry, validated_target_tabs,
+                               gesture_active_tabs);
       affected_windows.insert(target_window);
       break;
     }
@@ -558,6 +603,14 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::CreatePaneFromTab(
   std::vector<tabs::TabHandle> validated_target_tabs =
       std::move(validated->second);
 
+  // Snapshot active target tabs before `DetachTabForDocking()` so detaching an
+  // active `source_tab` (which synchronously activates an adjacent tab in
+  // `TabStripModel`) cannot implicitly authorize a tab the user wasn't viewing.
+  const base::flat_set<tabs::TabHandle> gesture_active_tabs =
+      options.initiated_by_user_gesture
+          ? SnapshotActiveTargetTabs(validated_target_tabs)
+          : base::flat_set<tabs::TabHandle>();
+
   const GURL initial_url = ResolveLiveUrl(tab_contents, GURL());
   std::unique_ptr<content::WebContents> detached_contents =
       DetachTabForDocking(*source_strip, source_tab);
@@ -582,6 +635,7 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::CreatePaneFromTab(
                            affected_windows);
   SetCobrowseWindow(*entry, target_window);
   InstallBoundTabs(*entry, validated_target_tabs);
+  MaybeAuthorizeTargetTabs(*entry, validated_target_tabs, gesture_active_tabs);
   affected_windows.insert(target_window);
 
   AgentPaneInfo info = BuildPaneInfo(*entry);
@@ -637,10 +691,14 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::BindToTabs(
   const std::optional<SessionID> new_window_id =
       GetValidSessionId(target_window);
 
-  // No-op if mode, window, and bound tabs are already identical.
+  // No-op if mode, window, and bound tabs are already identical, while still
+  // consuming any pending CTA authorization grants for already-bound tabs.
   if (previous_mode == new_mode &&
       entry->target_tabs == validated_target_tabs &&
       entry->window_id == new_window_id) {
+    if (!validated_target_tabs.empty()) {
+      MaybeAuthorizeTargetTabs(*entry, validated_target_tabs, {});
+    }
     return BuildPaneInfo(*entry);
   }
 
@@ -650,6 +708,7 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::BindToTabs(
     affected_windows.insert(old_window);
   }
 
+  base::flat_map<tabs::TabHandle, url::Origin> previous_authorized;
   if (IsHostedTabMode(previous_mode)) {
     base::expected<BrowserWindowInterface*, std::string> hosted_window =
         ValidateHostedTabWindow(*entry);
@@ -666,6 +725,7 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::BindToTabs(
     entry->mode = AgentPaneMode::kHidden;
     entry->window_id.reset();
   } else if (previous_mode == AgentPaneMode::kCobrowse) {
+    previous_authorized = std::move(entry->authorized_target_tabs);
     if (new_mode != AgentPaneMode::kCobrowse || old_window != target_window) {
       LeaveCobrowse(*entry);
     } else {
@@ -681,6 +741,13 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::BindToTabs(
     entry->window_id = new_window_id;
     SetCobrowseWindow(*entry, target_window);
     InstallBoundTabs(*entry, validated_target_tabs);
+    for (tabs::TabHandle handle : validated_target_tabs) {
+      if (auto auth_it = previous_authorized.find(handle);
+          auth_it != previous_authorized.end()) {
+        entry->authorized_target_tabs.emplace(handle, auth_it->second);
+      }
+    }
+    MaybeAuthorizeTargetTabs(*entry, validated_target_tabs, {});
     affected_windows.insert(target_window);
   }
 
@@ -1033,6 +1100,62 @@ std::optional<AgentPaneInfo> AgentPaneManager::GetBoundPaneForTab(
   return GetPane(*pane_id);
 }
 
+void AgentPaneManager::GrantPendingTabAuthorization(
+    const extensions::ExtensionId& agent_id,
+    tabs::TabHandle tab) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  const base::TimeTicks now = base::TimeTicks::Now();
+  PruneExpiredPendingTabAuthorizations(now);
+  if (tab == tabs::TabHandle::Null()) {
+    return;
+  }
+  tabs::TabInterface* tab_interface = tab.Get();
+  if (!tab_interface) {
+    return;
+  }
+  std::optional<url::Origin> origin = GetEligibleHttpOrigin(tab);
+  if (!origin) {
+    return;
+  }
+  PendingTabAuthorizationKey key(agent_id, tab);
+  auto pending = std::make_unique<PendingTabAuthorization>();
+  pending->origin = std::move(*origin);
+  pending->granted_at = now;
+  pending->will_detach_subscription = tab_interface->RegisterWillDetach(
+      base::BindRepeating(&AgentPaneManager::OnPendingAuthorizedTabWillDetach,
+                          base::Unretained(this), key));
+  pending_tab_authorizations_.insert_or_assign(std::move(key),
+                                               std::move(pending));
+}
+
+bool AgentPaneManager::IsTabImplicitlyAuthorized(
+    const extensions::ExtensionId& agent_id,
+    tabs::TabHandle tab) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (tab == tabs::TabHandle::Null()) {
+    return false;
+  }
+  const std::string* pane_id = base::FindOrNull(tab_to_pane_id_, tab);
+  if (!pane_id) {
+    return false;
+  }
+  auto pane_it = panes_.find(*pane_id);
+  if (pane_it == panes_.end()) {
+    return false;
+  }
+  const PaneEntry& entry = *pane_it->second;
+  if (entry.agent_id != agent_id || entry.mode != AgentPaneMode::kCobrowse) {
+    return false;
+  }
+  const url::Origin* authorized_origin =
+      base::FindOrNull(entry.authorized_target_tabs, tab);
+  if (!authorized_origin) {
+    return false;
+  }
+  std::optional<url::Origin> current_origin = GetEligibleHttpOrigin(tab);
+  return current_origin.has_value() && *current_origin == *authorized_origin;
+}
+
 content::WebContents* AgentPaneManager::GetWebContents(
     std::string_view pane_id) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -1046,6 +1169,8 @@ content::WebContents* AgentPaneManager::GetWebContents(
 void AgentPaneManager::RemovePanesForAgent(
     const extensions::ExtensionId& agent_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  base::EraseIf(pending_tab_authorizations_,
+                [&](const auto& item) { return item.first.first == agent_id; });
   std::vector<std::pair<std::string, bool>> panes_to_remove;
   for (const auto& [id, entry] : panes_) {
     if (entry->agent_id == agent_id) {
@@ -1441,6 +1566,7 @@ void AgentPaneManager::DisplaceExistingBindings(
 void AgentPaneManager::RemoveBoundTab(PaneEntry& entry, tabs::TabHandle tab) {
   std::erase(entry.target_tabs, tab);
   entry.bound_tab_subscriptions.erase(tab);
+  entry.authorized_target_tabs.erase(tab);
   auto reverse_it = tab_to_pane_id_.find(tab);
   if (reverse_it != tab_to_pane_id_.end() &&
       reverse_it->second == entry.pane_id) {
@@ -1457,6 +1583,7 @@ void AgentPaneManager::ClearBoundTabs(PaneEntry& entry) {
   }
   entry.target_tabs.clear();
   entry.bound_tab_subscriptions.clear();
+  entry.authorized_target_tabs.clear();
 }
 
 void AgentPaneManager::InstallBoundTabs(
@@ -1472,6 +1599,53 @@ void AgentPaneManager::InstallBoundTabs(
                     &AgentPaneManager::OnBoundTabWillDetach,
                     base::Unretained(this), entry.pane_id)));
   }
+}
+
+void AgentPaneManager::MaybeAuthorizeTargetTabs(
+    PaneEntry& entry,
+    const std::vector<tabs::TabHandle>& target_tabs,
+    const base::flat_set<tabs::TabHandle>& gesture_active_tabs) {
+  const base::TimeTicks now = base::TimeTicks::Now();
+  PruneExpiredPendingTabAuthorizations(now);
+
+  for (tabs::TabHandle handle : target_tabs) {
+    auto pending_it = pending_tab_authorizations_.find(
+        std::make_pair(entry.agent_id, handle));
+    if (pending_it != pending_tab_authorizations_.end()) {
+      const url::Origin granted_origin = std::move(pending_it->second->origin);
+      pending_tab_authorizations_.erase(pending_it);
+      std::optional<url::Origin> current_origin = GetEligibleHttpOrigin(handle);
+      if (current_origin.has_value() && *current_origin == granted_origin) {
+        entry.authorized_target_tabs.insert_or_assign(handle, granted_origin);
+        continue;
+      }
+    }
+
+    if (!gesture_active_tabs.contains(handle)) {
+      continue;
+    }
+    if (std::optional<url::Origin> current_origin =
+            GetEligibleHttpOrigin(handle)) {
+      entry.authorized_target_tabs.insert_or_assign(handle,
+                                                    std::move(*current_origin));
+    }
+  }
+}
+
+void AgentPaneManager::PruneExpiredPendingTabAuthorizations(
+    base::TimeTicks now) {
+  base::EraseIf(pending_tab_authorizations_, [&](const auto& item) {
+    return !item.first.second.Get() ||
+           now - item.second->granted_at > kPendingTabAuthorizationTtl;
+  });
+}
+
+void AgentPaneManager::OnPendingAuthorizedTabWillDetach(
+    PendingTabAuthorizationKey key,
+    tabs::TabInterface* tab,
+    tabs::TabInterface::DetachReason reason) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  pending_tab_authorizations_.erase(key);
 }
 
 void AgentPaneManager::ObserveHostedTab(PaneEntry& entry,

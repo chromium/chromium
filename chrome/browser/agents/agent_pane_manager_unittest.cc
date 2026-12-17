@@ -17,7 +17,9 @@
 #include "base/location.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/run_until.h"
+#include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/time/time.h"
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_pane_host.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -275,7 +277,14 @@ class RecordingObserver : public AgentPaneManager::Observer {
 class AgentPaneManagerTest : public testing::Test {
  protected:
   AgentPaneManagerTest()
-      : profile_(std::make_unique<TestingProfile>()), observer_(&next_seq_) {
+      : AgentPaneManagerTest(base::test::TaskEnvironment::TimeSource::DEFAULT) {
+  }
+
+  explicit AgentPaneManagerTest(
+      base::test::TaskEnvironment::TimeSource time_source)
+      : task_environment_(time_source),
+        profile_(std::make_unique<TestingProfile>()),
+        observer_(&next_seq_) {
     AddAgent(kAgentA, GURL("https://agent-a.example/home"));
     AddAgent(kAgentB, GURL("https://agent-b.example/"));
     manager_ = std::make_unique<AgentPaneManager>(
@@ -359,6 +368,10 @@ class AgentPaneManagerTest : public testing::Test {
   }
   const gfx::Rect& last_pip_bounds_requested() const {
     return last_pip_bounds_requested_;
+  }
+
+  void FastForwardBy(base::TimeDelta delta) {
+    task_environment_.FastForwardBy(delta);
   }
 
   TestingProfile* profile() { return profile_.get(); }
@@ -2127,6 +2140,196 @@ TEST_F(AgentPaneManagerTest, ConversationValidationSetAndPrune) {
   ASSERT_EQ(1u, observer().conversation_changes.size());
   EXPECT_EQ(pane_a1->pane_id, observer().conversation_changes[0].pane_id);
   EXPECT_EQ(std::nullopt, observer().conversation_changes[0].conversation_id);
+}
+
+TEST_F(AgentPaneManagerTest, ImplicitTabAuthorizationLifecycle) {
+  TestWindow window(profile(), next_seq());
+  tabs::TabInterface* tab1 = window.AppendTab(profile());
+  tabs::TabInterface* tab2 = window.AppendTab(profile());
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      tab1->GetContents(), GURL("https://site-a.example/page"));
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      tab2->GetContents(), GURL("https://site-b.example/page"));
+  window.tab_strip_model.ActivateTabAt(0);
+  ASSERT_TRUE(tab1->IsActivated());
+  ASSERT_FALSE(tab2->IsActivated());
+
+  // 1) Programmatic CreatePane without user gesture or pending CTA grant does
+  // not authorize any tab.
+  CreatePaneOptions opts_no_gesture;
+  opts_no_gesture.url = GURL("https://agent-a.example/chat");
+  opts_no_gesture.mode = AgentPaneMode::kCobrowse;
+  opts_no_gesture.target_tabs = {tab1->GetHandle()};
+  auto pane1 = manager()->CreatePane(kAgentA, std::move(opts_no_gesture));
+  ASSERT_TRUE(pane1.has_value());
+  EXPECT_FALSE(
+      manager()->IsTabImplicitlyAuthorized(kAgentA, tab1->GetHandle()));
+  ASSERT_TRUE(manager()->ClosePane(kAgentA, pane1->pane_id).has_value());
+
+  // 2) User-gestured CreatePane authorizes ONLY the active HTTP(S) tab, not
+  // inactive tabs in the same target_tabs list.
+  CreatePaneOptions opts_gesture;
+  opts_gesture.url = GURL("https://agent-a.example/chat");
+  opts_gesture.mode = AgentPaneMode::kCobrowse;
+  opts_gesture.target_tabs = {tab1->GetHandle(), tab2->GetHandle()};
+  opts_gesture.initiated_by_user_gesture = true;
+  auto pane2 = manager()->CreatePane(kAgentA, std::move(opts_gesture));
+  ASSERT_TRUE(pane2.has_value());
+  EXPECT_TRUE(manager()->IsTabImplicitlyAuthorized(kAgentA, tab1->GetHandle()));
+  EXPECT_FALSE(
+      manager()->IsTabImplicitlyAuthorized(kAgentA, tab2->GetHandle()));
+  EXPECT_FALSE(
+      manager()->IsTabImplicitlyAuthorized(kAgentB, tab1->GetHandle()));
+
+  // 3) Cross-origin navigation on the target tab invalidates authorization.
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      tab1->GetContents(), GURL("https://bank.example/account"));
+  EXPECT_FALSE(
+      manager()->IsTabImplicitlyAuthorized(kAgentA, tab1->GetHandle()));
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      tab1->GetContents(), GURL("https://site-a.example/other"));
+  EXPECT_TRUE(manager()->IsTabImplicitlyAuthorized(kAgentA, tab1->GetHandle()));
+
+  // 4) BindToTabs retains existing authorization on tab1 and does not
+  // auto-authorize newly added tab2.
+  ASSERT_TRUE(manager()
+                  ->BindToTabs(kAgentA, pane2->pane_id, {tab1->GetHandle()})
+                  .has_value());
+  EXPECT_TRUE(manager()->IsTabImplicitlyAuthorized(kAgentA, tab1->GetHandle()));
+  ASSERT_TRUE(manager()
+                  ->BindToTabs(kAgentA, pane2->pane_id,
+                               {tab1->GetHandle(), tab2->GetHandle()})
+                  .has_value());
+  EXPECT_TRUE(manager()->IsTabImplicitlyAuthorized(kAgentA, tab1->GetHandle()));
+  EXPECT_FALSE(
+      manager()->IsTabImplicitlyAuthorized(kAgentA, tab2->GetHandle()));
+
+  // 5) Pending CTA grant authorizes tab2 even without a user gesture, and
+  // closing the pane revokes all authorizations.
+  manager()->GrantPendingTabAuthorization(kAgentA, tab2->GetHandle());
+  ASSERT_TRUE(manager()
+                  ->BindToTabs(kAgentA, pane2->pane_id,
+                               {tab1->GetHandle(), tab2->GetHandle()})
+                  .has_value());
+  EXPECT_TRUE(manager()->IsTabImplicitlyAuthorized(kAgentA, tab2->GetHandle()));
+
+  ASSERT_TRUE(manager()->ClosePane(kAgentA, pane2->pane_id).has_value());
+  EXPECT_FALSE(
+      manager()->IsTabImplicitlyAuthorized(kAgentA, tab1->GetHandle()));
+  EXPECT_FALSE(
+      manager()->IsTabImplicitlyAuthorized(kAgentA, tab2->GetHandle()));
+}
+
+TEST_F(AgentPaneManagerTest, CreatePaneFromTabSnapshotsActiveTabBeforeDetach) {
+  TestWindow window(profile(), next_seq());
+  tabs::TabInterface* target_tab = window.AppendTab(profile());
+  tabs::TabInterface* active_source_tab = window.AppendTab(profile());
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      target_tab->GetContents(), GURL("https://bank.example/account"));
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      active_source_tab->GetContents(), GURL("https://agent-a.example/chat"));
+  window.tab_strip_model.ActivateTabAt(1);
+  ASSERT_FALSE(target_tab->IsActivated());
+  ASSERT_TRUE(active_source_tab->IsActivated());
+
+  // Detaching the active source tab synchronously activates `target_tab` in
+  // `TabStripModel`, but `target_tab` was not active when the user clicked and
+  // must not be implicitly authorized.
+  CreatePaneFromTabOptions opts_from_active_source;
+  opts_from_active_source.target_tabs = {target_tab->GetHandle()};
+  opts_from_active_source.initiated_by_user_gesture = true;
+  auto pane1 =
+      manager()->CreatePaneFromTab(kAgentA, active_source_tab->GetHandle(),
+                                   std::move(opts_from_active_source));
+  ASSERT_TRUE(pane1.has_value()) << pane1.error();
+  EXPECT_TRUE(target_tab->IsActivated());
+  EXPECT_FALSE(
+      manager()->IsTabImplicitlyAuthorized(kAgentA, target_tab->GetHandle()));
+  ASSERT_TRUE(manager()->ClosePane(kAgentA, pane1->pane_id).has_value());
+
+  // Conversely, when `target_tab` was already active before detaching an
+  // inactive source tab on a user gesture, `target_tab` is authorized.
+  tabs::TabInterface* inactive_source_tab = window.AppendTab(profile());
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      inactive_source_tab->GetContents(),
+      GURL("https://agent-a.example/chat2"));
+  window.tab_strip_model.ActivateTabAt(0);
+  ASSERT_TRUE(target_tab->IsActivated());
+  ASSERT_FALSE(inactive_source_tab->IsActivated());
+
+  CreatePaneFromTabOptions opts_from_inactive_source;
+  opts_from_inactive_source.target_tabs = {target_tab->GetHandle()};
+  opts_from_inactive_source.initiated_by_user_gesture = true;
+  auto pane2 =
+      manager()->CreatePaneFromTab(kAgentA, inactive_source_tab->GetHandle(),
+                                   std::move(opts_from_inactive_source));
+  ASSERT_TRUE(pane2.has_value()) << pane2.error();
+  EXPECT_TRUE(
+      manager()->IsTabImplicitlyAuthorized(kAgentA, target_tab->GetHandle()));
+}
+
+class AgentPaneManagerMockTimeTest : public AgentPaneManagerTest {
+ protected:
+  AgentPaneManagerMockTimeTest()
+      : AgentPaneManagerTest(
+            base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
+};
+
+TEST_F(AgentPaneManagerMockTimeTest,
+       PendingTabAuthorizationExpiresPrunesOnDetachAndFallsThrough) {
+  TestWindow window1(profile(), next_seq());
+  TestWindow window2(profile(), next_seq());
+  tabs::TabInterface* tab1 = window1.AppendTab(profile());
+  window1.AppendTab(profile());
+  window2.AppendTab(profile());
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      tab1->GetContents(), GURL("https://site-a.example/page"));
+  window1.tab_strip_model.ActivateTabAt(0);
+  ASSERT_TRUE(tab1->IsActivated());
+
+  // 1) A stale origin-mismatched pending grant is discarded and does not block
+  // a fresh user-gestured `CreatePane()` on the new origin.
+  manager()->GrantPendingTabAuthorization(kAgentA, tab1->GetHandle());
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      tab1->GetContents(), GURL("https://site-b.example/page"));
+  CreatePaneOptions gesture_opts;
+  gesture_opts.url = GURL("https://agent-a.example/chat");
+  gesture_opts.mode = AgentPaneMode::kCobrowse;
+  gesture_opts.target_tabs = {tab1->GetHandle()};
+  gesture_opts.initiated_by_user_gesture = true;
+  auto pane1 = manager()->CreatePane(kAgentA, std::move(gesture_opts));
+  ASSERT_TRUE(pane1.has_value()) << pane1.error();
+  EXPECT_TRUE(manager()->IsTabImplicitlyAuthorized(kAgentA, tab1->GetHandle()));
+  ASSERT_TRUE(manager()->ClosePane(kAgentA, pane1->pane_id).has_value());
+
+  // 2) An unconsumed pending grant expires after its TTL.
+  manager()->GrantPendingTabAuthorization(kAgentA, tab1->GetHandle());
+  FastForwardBy(base::Seconds(31));
+  CreatePaneOptions expired_opts;
+  expired_opts.url = GURL("https://agent-a.example/chat");
+  expired_opts.mode = AgentPaneMode::kCobrowse;
+  expired_opts.target_tabs = {tab1->GetHandle()};
+  auto pane2 = manager()->CreatePane(kAgentA, std::move(expired_opts));
+  ASSERT_TRUE(pane2.has_value()) << pane2.error();
+  EXPECT_FALSE(
+      manager()->IsTabImplicitlyAuthorized(kAgentA, tab1->GetHandle()));
+  ASSERT_TRUE(manager()->ClosePane(kAgentA, pane2->pane_id).has_value());
+
+  // 3) Detaching a tab immediately prunes its pending grant even if the tab is
+  // re-inserted into another window on the same origin.
+  const tabs::TabHandle moved_handle = tab1->GetHandle();
+  manager()->GrantPendingTabAuthorization(kAgentA, moved_handle);
+  std::unique_ptr<tabs::TabModel> detached =
+      window1.tab_strip_model.DetachTabForInsertion(moved_handle);
+  window2.tab_strip_model.InsertDetachedTabAt(1, std::move(detached),
+                                              ADD_ACTIVE);
+  CreatePaneOptions detached_opts;
+  detached_opts.url = GURL("https://agent-a.example/chat");
+  detached_opts.mode = AgentPaneMode::kCobrowse;
+  detached_opts.target_tabs = {moved_handle};
+  auto pane3 = manager()->CreatePane(kAgentA, std::move(detached_opts));
+  ASSERT_TRUE(pane3.has_value()) << pane3.error();
+  EXPECT_FALSE(manager()->IsTabImplicitlyAuthorized(kAgentA, moved_handle));
 }
 
 }  // namespace

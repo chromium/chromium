@@ -1429,5 +1429,117 @@ IN_PROC_BROWSER_TEST_F(AgentCreatedTabPermissionBrowserTest,
               ElementsAre(origin_b));
 }
 
+// Verifies that `chrome.agent` co-browse panes auto-approve `startTask()` only
+// for user-authorized tabs (e.g. via `chat_about_tab`), do not auto-approve
+// extra tabs added via `bindToTabs()`, and revoke implicit authorization on
+// cross-origin navigation or pane close.
+IN_PROC_BROWSER_TEST_F(AgentSidePanelPermissionBrowserTest,
+                       CobrowsePaneAutoApprovesAuthorizedTabOnly) {
+  SidePanelUI::From(browser())->SetNoDelaysForTesting(true);
+
+  const extensions::Extension* agent = LoadAgent();
+  ASSERT_TRUE(agent);
+  const GURL url_a = embedded_test_server()->GetURL("a.test", "/title1.html");
+  const GURL url_b = embedded_test_server()->GetURL("b.test", "/title1.html");
+
+  tabs::TabInterface* tab1 =
+      tabs::TabInterface::GetFromContents(GetActiveWebContents());
+  ASSERT_TRUE(content::NavigateToURL(tab1->GetContents(), url_a));
+  tabs::TabInterface* tab2 = OpenTab(url_b);
+  ASSERT_TRUE(tab2);
+  ActivateTab(tab1);
+
+  int prompts = 0;
+  auto deny = DenyPrompts(&prompts);
+
+  // 1) Programmatic createPane without user gesture or `chat_about_tab` does
+  // not auto-approve tab1.
+  const base::Value programmatic_pane_val = ExecuteScriptInBackgroundPage(
+      agent->id(),
+      base::StringPrintf(
+          "chrome.agent.createPane({url: 'panel.html', mode: 'cobrowse', "
+          "targetTabs: [%d]}).then(p => "
+          "chrome.test.sendScriptResult(p.paneId));",
+          TabId(tab1)));
+  ASSERT_TRUE(programmatic_pane_val.is_string());
+  const std::string programmatic_pane_id = programmatic_pane_val.GetString();
+  ASSERT_FALSE(programmatic_pane_id.empty());
+  EXPECT_EQ(
+      "Permission denied.",
+      StartTask(agent->id(),
+                base::StringPrintf("{allowedWriteTabs: [%d]}", TabId(tab1))));
+  EXPECT_EQ(1, prompts);
+  EXPECT_EQ("ok", CallAgentFunction(agent->id(), "closePane",
+                                    "'" + programmatic_pane_id + "'"));
+
+  // 2) After `chat_about_tab` on tab1, creating a co-browse pane on tab1
+  // auto-approves `startTask()` for tab1 with zero prompts.
+  AgentService* service = AgentServiceFactory::GetForProfile(profile());
+  ASSERT_NE(nullptr, service);
+  ASSERT_TRUE(service->NotifyFlyoutAction(
+      agent->id(), {.type = AgentService::FlyoutAction::Type::kChatAboutTab,
+                    .tab_id = TabId(tab1)}));
+  const base::Value authorized_pane_val = ExecuteScriptInBackgroundPage(
+      agent->id(),
+      base::StringPrintf(
+          "chrome.agent.createPane({url: 'panel.html', mode: 'cobrowse', "
+          "targetTabs: [%d]}).then(p => "
+          "chrome.test.sendScriptResult(p.paneId));",
+          TabId(tab1)));
+  ASSERT_TRUE(authorized_pane_val.is_string());
+  const std::string authorized_pane_id = authorized_pane_val.GetString();
+  ASSERT_FALSE(authorized_pane_id.empty());
+  ASSERT_TRUE(SidePanelUI::From(browser())->IsSidePanelEntryShowing(
+      SidePanelEntryKey(SidePanelEntryId::kAgentPane)));
+
+  EXPECT_EQ("ok", StartTask(agent->id(),
+                            base::StringPrintf("{allowedWriteTabs: [%d]}",
+                                               TabId(tab1))));
+  EXPECT_EQ(1, prompts);
+  EXPECT_EQ("ok", CallAgentFunction(agent->id(), "stopTask", "'c1'"));
+
+  // 3) Adding tab2 via `bindToTabs()` does NOT auto-authorize tab2, even when
+  // tab2 is active and showing the co-browse pane.
+  EXPECT_EQ("ok",
+            CallAgentFunction(
+                agent->id(), "bindToTabs",
+                base::StringPrintf("'%s', [%d, %d]", authorized_pane_id.c_str(),
+                                   TabId(tab1), TabId(tab2))));
+  ActivateTab(tab2);
+  ASSERT_TRUE(SidePanelUI::From(browser())->IsSidePanelEntryShowing(
+      SidePanelEntryKey(SidePanelEntryId::kAgentPane)));
+  EXPECT_EQ(
+      "Permission denied.",
+      StartTask(agent->id(),
+                base::StringPrintf("{allowedWriteTabs: [%d]}", TabId(tab2))));
+  EXPECT_EQ(2, prompts);
+
+  // Switching back to tab1 still auto-approves tab1.
+  ActivateTab(tab1);
+  EXPECT_EQ("ok", StartTask(agent->id(),
+                            base::StringPrintf("{allowedWriteTabs: [%d]}",
+                                               TabId(tab1))));
+  EXPECT_EQ(2, prompts);
+  EXPECT_EQ("ok", CallAgentFunction(agent->id(), "stopTask", "'c1'"));
+
+  // 4) Navigating tab1 cross-origin invalidates implicit authorization.
+  ASSERT_TRUE(content::NavigateToURL(tab1->GetContents(), url_b));
+  EXPECT_EQ(
+      "Permission denied.",
+      StartTask(agent->id(),
+                base::StringPrintf("{allowedWriteTabs: [%d]}", TabId(tab1))));
+  EXPECT_EQ(3, prompts);
+
+  // 5) Closing the pane revokes implicit authorization even back on url_a.
+  ASSERT_TRUE(content::NavigateToURL(tab1->GetContents(), url_a));
+  EXPECT_EQ("ok", CallAgentFunction(agent->id(), "closePane",
+                                    "'" + authorized_pane_id + "'"));
+  EXPECT_EQ(
+      "Permission denied.",
+      StartTask(agent->id(),
+                base::StringPrintf("{allowedWriteTabs: [%d]}", TabId(tab1))));
+  EXPECT_EQ(4, prompts);
+}
+
 }  // namespace
 }  // namespace agents

@@ -69,6 +69,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_collection.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
 #include "chrome/browser/ui/tab_ui_helper.h"
+#include "chrome/browser/ui/views/agents/agent_side_panel_coordinator.h"
 #include "chrome/browser/ui/views/agents/agent_task_permission_dialog.h"
 #include "chrome/common/extensions/api/tabs.h"
 #include "components/sessions/core/session_id.h"
@@ -523,13 +524,14 @@ std::optional<agents::AgentTaskPermissionTab> ResolvePermissionTab(
 
 #endif  // !BUILDFLAG(IS_ANDROID)
 
-// Returns true if `handle` is a live tab in a normal window that is either
-// created by `extension_id` (on `about:blank`, including an uncommitted
-// initial blank navigation, or a committed, non-opaque HTTP(S) page) or an
-// active tab showing `extension_id`'s tab-scoped side panel on a committed,
-// non-opaque HTTP(S) page.
-// TODO(crbug.com/593046030): Replace with co-browse tab authorization once and
-// if that API lands.
+// Returns true if `handle` is a live tab in a normal window that is either:
+// 1) created by `extension_id` (on `about:blank`, including an uncommitted
+//    initial blank navigation, or a committed, non-opaque HTTP(S) page),
+// 2) an active tab showing `extension_id`'s user-authorized `chrome.agent`
+//    co-browse pane on its authorized HTTP(S) origin, or
+// 3) an active tab showing `extension_id`'s legacy tab-scoped
+//    `chrome.sidePanel` entry on a committed, non-opaque HTTP(S) page (kept
+//    while agents migrate to panes).
 // TODO(crbug.com/595634851): Handle the close animation
 // (`IsSidePanelEntryShowing()` stays true until it ends), cross-origin
 // navigations, restricted HTTP(S) URLs, and agents clearing a user's actuation
@@ -572,9 +574,31 @@ bool IsTabImplicitlyAuthorized(const Profile* profile,
   if (!tab->IsActivated()) {
     return false;
   }
-  const SidePanelEntryKey entry_key(SidePanelEntryId::kExtension, extension_id);
   const SidePanelUI* side_panel_ui = SidePanelUI::From(browser);
   CHECK(side_panel_ui);
+
+#if !BUILDFLAG(IS_ANDROID)
+  // Require the authorized co-browse pane to actually be displayed in this
+  // window's side panel so a bound pane shadowed by another entry does not
+  // silently auto-approve access.
+  if (const agents::AgentPaneManager* pane_manager = service.GetPaneManager();
+      pane_manager &&
+      pane_manager->IsTabImplicitlyAuthorized(extension_id, handle)) {
+    std::optional<agents::AgentPaneInfo> bound_pane =
+        pane_manager->GetBoundPaneForTab(handle);
+    const agents::AgentSidePanelCoordinator* coordinator =
+        agents::AgentSidePanelCoordinator::From(browser);
+    if (bound_pane && coordinator &&
+        coordinator->displayed_pane().has_value() &&
+        coordinator->displayed_pane()->pane_id == bound_pane->pane_id &&
+        side_panel_ui->IsSidePanelEntryShowing(
+            SidePanelEntryKey(SidePanelEntryId::kAgentPane))) {
+      return true;
+    }
+  }
+#endif  // !BUILDFLAG(IS_ANDROID)
+
+  const SidePanelEntryKey entry_key(SidePanelEntryId::kExtension, extension_id);
   if (!side_panel_ui->IsSidePanelEntryShowing(entry_key, /*for_tab=*/true)) {
     return false;
   }
@@ -934,6 +958,23 @@ void AgentAPI::OnAgentsChanged() {}
 void AgentAPI::OnFlyoutAction(
     const ExtensionId& extension_id,
     const agents::AgentService::FlyoutAction& action) {
+#if !BUILDFLAG(IS_ANDROID)
+  if (action.type == agents::AgentService::FlyoutAction::Type::kChatAboutTab &&
+      action.tab_id && pane_manager_observation_.IsObserving()) {
+    content::WebContents* contents = nullptr;
+    if (ExtensionTabUtil::GetTabById(*action.tab_id, browser_context_,
+                                     /*include_incognito=*/false,
+                                     /*window_out=*/nullptr, &contents,
+                                     /*tab_index=*/nullptr) &&
+        contents) {
+      if (tabs::TabInterface* tab =
+              tabs::TabInterface::MaybeGetFromContents(contents)) {
+        pane_manager_observation_.GetSource()->GrantPendingTabAuthorization(
+            extension_id, tab->GetHandle());
+      }
+    }
+  }
+#endif  // !BUILDFLAG(IS_ANDROID)
   api::agent::FlyoutAction api_action;
   api_action.type = ToApiFlyoutActionType(action.type);
   if (!action.id.empty()) {
@@ -1511,6 +1552,7 @@ ExtensionFunction::ResponseAction AgentCreatePaneFunction::Run() {
       params->options.url, extension());
   options.mode = FromApiPaneMode(params->options.mode);
   options.active = params->options.active.value_or(true);
+  options.initiated_by_user_gesture = user_gesture();
 
   if (params->options.conversation_id) {
     ASSIGN_OR_RETURN(
@@ -1572,6 +1614,7 @@ ExtensionFunction::ResponseAction AgentCreatePaneFromTabFunction::Run() {
       [&](std::string error) { return RespondNow(Error(std::move(error))); });
 
   agents::CreatePaneFromTabOptions options;
+  options.initiated_by_user_gesture = user_gesture();
   ASSIGN_OR_RETURN(
       options.target_tabs,
       ParseOrderedTabHandles(params->options.target_tabs, browser_context(),

@@ -24,6 +24,7 @@
 #include "base/observer_list_types.h"
 #include "base/scoped_observation.h"
 #include "base/sequence_checker.h"
+#include "base/time/time.h"
 #include "base/types/expected.h"
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/profiles/profile_observer.h"
@@ -161,6 +162,10 @@ struct CreatePaneOptions {
   // floating-window placement.
   gfx::Rect pip_bounds;
   std::optional<std::string> conversation_id;
+  // True when created in direct response to a user gesture. Only an active
+  // target tab with a committed non-opaque HTTP(S) page receives implicit
+  // co-browse tab authorization.
+  bool initiated_by_user_gesture = false;
 };
 
 // Options for `AgentPaneManager::CreatePaneFromTab()`.
@@ -177,6 +182,8 @@ struct CreatePaneFromTabOptions {
   // URL.
   std::vector<tabs::TabHandle> target_tabs;
   std::optional<std::string> conversation_id;
+  // True when created in direct response to a user gesture.
+  bool initiated_by_user_gesture = false;
 };
 
 // Options for `AgentPaneManager::ShowAsTab()`.
@@ -357,6 +364,20 @@ class AgentPaneManager : public ProfileObserver {
   // Returns the `kCobrowse` pane currently bound to `tab`, or `std::nullopt`.
   std::optional<AgentPaneInfo> GetBoundPaneForTab(tabs::TabHandle tab) const;
 
+  // Records a pending user-initiated co-browse tab authorization (e.g. from the
+  // `chat_about_tab` flyout CTA) for `agent_id` on `tab` at its current
+  // committed non-opaque HTTP(S) origin. Consumed when `agent_id` creates or
+  // binds a `kCobrowse` pane to `tab`.
+  void GrantPendingTabAuthorization(const extensions::ExtensionId& agent_id,
+                                    tabs::TabHandle tab);
+
+  // Returns true if `tab` is currently bound to a `kCobrowse` pane owned by
+  // `agent_id`, was implicitly authorized by a user action (CTA or user gesture
+  // on the active tab), and is still on the same committed non-opaque HTTP(S)
+  // origin it had when authorized.
+  bool IsTabImplicitlyAuthorized(const extensions::ExtensionId& agent_id,
+                                 tabs::TabHandle tab) const;
+
   // Returns the live `WebContents` for `pane_id`, or nullptr if not found.
   content::WebContents* GetWebContents(std::string_view pane_id) const;
 
@@ -375,8 +396,12 @@ class AgentPaneManager : public ProfileObserver {
   static bool IsUrlAllowedForAgent(const Agent& agent, const GURL& url);
 
  private:
+  using PendingTabAuthorizationKey =
+      std::pair<extensions::ExtensionId, tabs::TabHandle>;
+
   class PaneWebContentsObserver;
   struct PaneEntry;
+  struct PendingTabAuthorization;
 
   // Clears all panes and destroys owned `WebContents` during profile teardown
   // (before `KeyedService`s such as `HistoryService` shut down) or destruction.
@@ -497,6 +522,19 @@ class AgentPaneManager : public ProfileObserver {
   void InstallBoundTabs(PaneEntry& entry,
                         const std::vector<tabs::TabHandle>& target_tabs);
 
+  // Grants implicit co-browse tab authorization on `entry` for any tab in
+  // `target_tabs` with a matching, non-expired pending CTA grant or present in
+  // `gesture_active_tabs` (tabs snapshotted as active before any tab-strip
+  // mutation on a user-gestured create call).
+  void MaybeAuthorizeTargetTabs(
+      PaneEntry& entry,
+      const std::vector<tabs::TabHandle>& target_tabs,
+      const base::flat_set<tabs::TabHandle>& gesture_active_tabs);
+
+  // Removes pending CTA grants whose target tab handle is dead or whose TTL
+  // has elapsed as of `now`.
+  void PruneExpiredPendingTabAuthorizations(base::TimeTicks now);
+
   // Subscribes to lifecycle callbacks on `hosted_tab` for a `kTab` pane.
   void ObserveHostedTab(PaneEntry& entry, tabs::TabInterface* hosted_tab);
 
@@ -510,6 +548,10 @@ class AgentPaneManager : public ProfileObserver {
                          bool close_hosted_tab);
 
   // Callbacks from tab and `WebContents` observations:
+  void OnPendingAuthorizedTabWillDetach(
+      PendingTabAuthorizationKey key,
+      tabs::TabInterface* tab,
+      tabs::TabInterface::DetachReason reason);
   void OnBoundTabWillDetach(const std::string& pane_id,
                             tabs::TabInterface* tab,
                             tabs::TabInterface::DetachReason reason);
@@ -540,6 +582,11 @@ class AgentPaneManager : public ProfileObserver {
   // Reverse index from bound target `TabHandle` to `pane_id` (at most one
   // `kCobrowse` pane per tab across all agents).
   base::flat_map<tabs::TabHandle, std::string> tab_to_pane_id_;
+  // Pending user-CTA grants (`chat_about_tab`) keyed by `(agent_id, tab)` with
+  // the tab's committed HTTP(S) origin and expiry metadata.
+  base::flat_map<PendingTabAuthorizationKey,
+                 std::unique_ptr<PendingTabAuthorization>>
+      pending_tab_authorizations_;
 
   base::ObserverList<Observer> observers_;
   base::ScopedObservation<Profile, ProfileObserver> profile_observation_{this};
