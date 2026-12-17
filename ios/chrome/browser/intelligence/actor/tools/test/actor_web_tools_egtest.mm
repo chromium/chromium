@@ -2,7 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#import <cmath>
+#import <optional>
 #import <string>
+#import <utility>
 
 #import "base/strings/stringprintf.h"
 #import "base/strings/sys_string_conversions.h"
@@ -20,6 +23,7 @@
 #import "ios/testing/earl_grey/earl_grey_test.h"
 #import "ios/web/public/test/element_selector.h"
 #import "url/gurl.h"
+#import "url/origin.h"
 
 namespace {
 
@@ -986,11 +990,12 @@ void AssertKeyboardStaysHidden() {
       @"Expected a JPEG tab observation screenshot.");
 }
 
-// Tests that `fetchLatestAPC` (using the tab observation config) redacts a
-// cross-site iframe, records it in `ScreenshotInfo.iframe_info` for screenshot
-// redaction, and populates `coarse_autofill_field_type` on recognized address
-// form fields.
-- (void)testFetchLatestAPC_redactsCrossSiteIframeAndExtractsAutofill {
+// Tests that `fetchLatestAPC` (using the tab observation config) grafts a
+// cross-site iframe with its content under the iframe node, lists the iframe in
+// `ScreenshotInfo.iframe_info` with its committed origin and node box for
+// server-side screenshot blackout, and populates `coarse_autofill_field_type`
+// on recognized address form fields.
+- (void)testFetchLatestAPC_graftsCrossSiteIframeAndExtractsAutofill {
   const std::string iframeText = "Cross-site iframe text";
   GURL crossSiteIframeURL =
       [self URLForHTML:base::StringPrintf("<p>%s</p>", iframeText.c_str())
@@ -1040,7 +1045,8 @@ void AssertKeyboardStaysHidden() {
   const std::string mainFrameToken =
       apc.main_frame_data().document_identifier().serialized_token();
 
-  // The cross-site iframe is redacted, and none of its content is extracted.
+  // The cross-site iframe is grafted: its node carries the child frame data,
+  // with the committed origin and the child `document.URL`.
   FindNodeResult iframeResult = FindNodeWithPredicate(
       rootNode,
       [](const optimization_guide::proto::ContentNode& node) {
@@ -1050,22 +1056,86 @@ void AssertKeyboardStaysHidden() {
       mainFrameToken);
   GREYAssertTrue(iframeResult.node != nullptr,
                  @"Expected an iframe node in the APC tree.");
-  GREYAssertEqual(iframeResult.node->content_attributes()
-                      .iframe_data()
-                      .redacted_frame_metadata()
-                      .reason(),
-                  optimization_guide::proto::
-                      IframeData_RedactedFrameMetadata_Reason_REASON_CROSS_SITE,
-                  @"Expected the cross-site iframe to be redacted.");
-  GREYAssertTrue(
-      FindNodeWithText(rootNode, iframeText, mainFrameToken).node == nullptr,
-      @"Cross-site iframe content must not be extracted.");
+  const optimization_guide::proto::IframeData& iframeData =
+      iframeResult.node->content_attributes().iframe_data();
+  GREYAssertTrue(iframeData.has_frame_data(),
+                 @"Expected `frame_data` on the cross-site iframe.");
+  GREYAssertFalse(iframeData.has_redacted_frame_metadata(),
+                  @"The cross-site iframe must not be redacted.");
+  const optimization_guide::proto::FrameData& iframeFrameData =
+      iframeData.frame_data();
+  const std::string crossSiteOrigin =
+      url::Origin::Create(crossSiteIframeURL).Serialize();
+  GREYAssertEqual(iframeFrameData.security_origin().value(), crossSiteOrigin,
+                  @"Expected the committed cross-site origin in the iframe "
+                  @"`frame_data`.");
+  GREYAssertEqual(iframeFrameData.url(), crossSiteIframeURL.spec(),
+                  @"Expected the child document URL in the iframe "
+                  @"`frame_data`.");
+  const std::string iframeToken =
+      iframeFrameData.document_identifier().serialized_token();
+  GREYAssertFalse(iframeToken.empty(),
+                  @"Expected a document token on the cross-site iframe.");
 
-  // The redacted iframe is recorded for server-side screenshot redaction.
-  GREYAssertTrue(apc.gemini_in_chrome_page_metadata()
-                         .screenshot_info()
-                         .iframe_info_size() > 0,
-                 @"Expected `iframe_info` for the cross-site iframe.");
+  // The iframe content is grafted under the iframe node, in the iframe
+  // document. Searching from the root resets the frame token at each IFRAME
+  // node, so the token proves which frame holds the text.
+  FindNodeResult textResult =
+      FindNodeWithText(rootNode, iframeText, mainFrameToken);
+  GREYAssertTrue(textResult.node != nullptr,
+                 @"Expected the cross-site iframe text in the APC tree.");
+  GREYAssertEqual(textResult.frame_token, iframeToken,
+                  @"Expected the iframe text in the iframe document.");
+
+  // The iframe is listed for server-side screenshot blackout with its node box.
+  // `PageContextWrapper` scales the box by the zoom scale to match the
+  // screenshot, and this page has no viewport tag, so it may render below 1x.
+  // `window.visualViewport.scale` gives that zoom scale: production reads
+  // `scrollViewProxy.zoomScale`, and WKWebView reports that same scroll view
+  // zoom scale as the main frame's page scale. They can differ only during a
+  // zoom gesture or animation, and this test does not zoom. The tolerance
+  // covers the truncation to whole points and the float precision of the scale.
+  const optimization_guide::proto::BoundingRect& iframeBox =
+      iframeResult.node->content_attributes().geometry().visible_bounding_box();
+  GREYAssertTrue(iframeBox.width() > 0 && iframeBox.height() > 0,
+                 @"Expected a non-empty visible box on the iframe node.");
+  const optimization_guide::proto::ScreenshotInfo& screenshotInfo =
+      apc.gemini_in_chrome_page_metadata().screenshot_info();
+  GREYAssertEqual(screenshotInfo.iframe_info_size(), 1,
+                  @"Expected exactly one `iframe_info` entry.");
+  const optimization_guide::proto::IframeInfo& crossSiteIframeInfo =
+      screenshotInfo.iframe_info(0);
+  GREYAssertEqual(crossSiteIframeInfo.security_origin().value(),
+                  crossSiteOrigin,
+                  @"Expected the committed cross-site origin in "
+                  @"`iframe_info`.");
+  GREYAssertEqual(crossSiteIframeInfo.url(), crossSiteIframeURL.spec(),
+                  @"Expected the child document URL in `iframe_info`.");
+  const optimization_guide::proto::BoundingRect& infoBox =
+      crossSiteIframeInfo.bounding_box();
+  GREYAssertTrue(infoBox.width() > 0 && infoBox.height() > 0,
+                 @"Expected a non-empty `iframe_info` box.");
+  std::optional<double> zoomScale =
+      [ChromeEarlGrey evaluateJavaScript:@"window.visualViewport.scale"]
+          .GetIfDouble();
+  GREYAssertTrue(zoomScale.has_value() && *zoomScale > 0,
+                 @"Expected a positive `window.visualViewport.scale`.");
+  constexpr double kBoxTolerance = 1;
+  const std::pair<int, int> infoAndNodeValues[] = {
+      {infoBox.x(), iframeBox.x()},
+      {infoBox.y(), iframeBox.y()},
+      {infoBox.width(), iframeBox.width()},
+      {infoBox.height(), iframeBox.height()},
+  };
+  for (const std::pair<int, int>& values : infoAndNodeValues) {
+    const int infoValue = values.first;
+    const int nodeValue = values.second;
+    GREYAssertTrue(
+        std::abs(infoValue - nodeValue * *zoomScale) <= kBoxTolerance,
+        @"Expected the `iframe_info` box to be the node box scaled by %f: "
+        @"got %d for %d.",
+        *zoomScale, infoValue, nodeValue);
+  }
 
   // The address field carries its Autofill coarse type.
   FindNodeResult addressFieldResult = FindNodeWithPredicate(

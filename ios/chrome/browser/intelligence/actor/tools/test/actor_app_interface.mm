@@ -34,6 +34,7 @@
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_tool_request.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/page_stability_java_script_feature.h"
 #import "ios/chrome/browser/intelligence/actor/tools/public/actor_tool_types.h"
+#import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/intelligence/proto_wrappers/page_context_wrapper.h"
 #import "ios/chrome/browser/intelligence/proto_wrappers/page_context_wrapper_config.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
@@ -302,11 +303,13 @@ autofill::AutofillDriverIOS* GetMainFrameAutofillDriver() {
     return;
   }
 
+  // Mirrors the tab observation config in `tab_observation_controller.mm`.
   PageContextWrapperConfig config =
       PageContextWrapperConfigBuilder()
           .SetDefaultRichExtraction(true)
           .SetUseRichExtractionWithActionable(true)
-          .SetIncludeSameSiteOnly(true)
+          .SetIncludeSameSiteOnly(
+              !IsActorTabObservationIncludeCrossSiteFramesEnabled())
           .SetExtractAutofill(true)
           .SetSnapshotCachePolicy(
               PageContextWrapperConfig::SnapshotCachePolicy::kBypassCache)

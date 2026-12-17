@@ -407,6 +407,17 @@ base::TimeDelta GetGeminiActorBackgroundProgressHeartbeatInterval();
 // the "ActorTabObservationPageContextTimeout" parameter of `kGeminiActor`.
 base::TimeDelta GetActorTabObservationPageContextTimeout();
 
+// Kill switch. When enabled together with
+// `kPageContextScreenshotIframeInfoForAllFrames`, Actor tab observations graft
+// cross-site frames, like desktop, instead of redacting them. Disabling either
+// switch restores the same-site-only observation config.
+BASE_DECLARE_FEATURE(kActorTabObservationIncludeCrossSiteFrames);
+
+// Returns true if `kActorTabObservationIncludeCrossSiteFrames` is enabled.
+// Also requires `kPageContextScreenshotIframeInfoForAllFrames`, so that
+// `ScreenshotInfo.iframe_info` lists the grafted cross-site frames.
+bool IsActorTabObservationIncludeCrossSiteFramesEnabled();
+
 // Enables the GeminiUnaryMigration feature.
 BASE_DECLARE_FEATURE(kGeminiUnaryMigration);
 

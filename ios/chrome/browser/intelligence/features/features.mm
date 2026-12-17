@@ -1025,6 +1025,15 @@ base::TimeDelta GetActorTabObservationPageContextTimeout() {
   return kActorTabObservationPageContextTimeout.Get();
 }
 
+BASE_FEATURE(kActorTabObservationIncludeCrossSiteFrames,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
+bool IsActorTabObservationIncludeCrossSiteFramesEnabled() {
+  return base::FeatureList::IsEnabled(
+             kActorTabObservationIncludeCrossSiteFrames) &&
+         IsPageContextScreenshotIframeInfoForAllFramesEnabled();
+}
+
 BASE_FEATURE(kGeminiUnaryMigration, base::FEATURE_ENABLED_BY_DEFAULT);
 
 bool IsGeminiUnaryMigrationEnabled() {

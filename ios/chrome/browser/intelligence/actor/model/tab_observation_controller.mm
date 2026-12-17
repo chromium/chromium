@@ -155,16 +155,16 @@ void TabObservationController::StartTabObservation(
           last_committed_url, task_id_, MakeBrowserTrackUUID(task_id_),
           "RequestTabObservation", /*details=*/{});
 
-  // Includes Autofill annotations and paid content markers, like desktop.
-  // Cross-site frames stay excluded: they are redacted in the APC and
-  // recorded in `ScreenshotInfo.iframe_info` for server-side blackout.
-  // TODO(crbug.com/590593880): Include cross-site frames, like desktop, once
-  // `ScreenshotInfo.iframe_info` covers all grafted iframes, so the server can
-  // still black out cross-site frames in the screenshot.
+  // Includes Autofill annotations and paid content markers. Cross-site frames
+  // are grafted only when
+  // `IsActorTabObservationIncludeCrossSiteFramesEnabled()`; the server then
+  // blacks them out in the screenshot via `ScreenshotInfo.iframe_info`.
+  // Otherwise they stay redacted in the APC.
   PageContextWrapperConfigBuilder builder;
   builder.SetDefaultRichExtraction(true);
   builder.SetUseRichExtractionWithActionable(true);
-  builder.SetIncludeSameSiteOnly(true);
+  builder.SetIncludeSameSiteOnly(
+      !IsActorTabObservationIncludeCrossSiteFramesEnabled());
   builder.SetExtractAutofill(true);
   builder.SetSnapshotCachePolicy(
       PageContextWrapperConfig::SnapshotCachePolicy::kBypassCache);
