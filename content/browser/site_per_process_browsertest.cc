@@ -2685,7 +2685,8 @@ IN_PROC_BROWSER_TEST_P(SitePerProcessBrowserTest, SandboxFlagsReplication) {
 // Check that dynamic updates to iframe sandbox flags are propagated correctly.
 IN_PROC_BROWSER_TEST_P(SitePerProcessBrowserTest, DynamicSandboxFlags) {
   bool sandboxed_iframes_are_isolated =
-      SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled();
+      SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled(
+          *shell()->web_contents()->GetBrowserContext());
   GURL main_url(
       embedded_test_server()->GetURL("/frame_tree/page_with_two_frames.html"));
   EXPECT_TRUE(NavigateToURL(shell(), main_url));
@@ -10154,7 +10155,8 @@ IN_PROC_BROWSER_TEST_P(SitePerProcessBrowserTest,
 IN_PROC_BROWSER_TEST_P(SitePerProcessBrowserTest,
                        ActiveSandboxFlagsMaintainedAcrossNavigation) {
   bool sandboxed_iframes_are_isolated =
-      SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled();
+      SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled(
+          *shell()->web_contents()->GetBrowserContext());
   GURL main_url(
       embedded_test_server()->GetURL("a.com", "/sandbox_main_frame_csp.html"));
   RenderFrameDeletedObserver deleted_observer(
@@ -10360,7 +10362,8 @@ IN_PROC_BROWSER_TEST_P(SitePerProcessBrowserTest,
 IN_PROC_BROWSER_TEST_P(SitePerProcessBrowserTest,
                        ActiveSandboxFlagsCorrectInProxies) {
   bool sandboxed_iframes_are_isolated =
-      SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled();
+      SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled(
+          *shell()->web_contents()->GetBrowserContext());
   GURL main_url(embedded_test_server()->GetURL(
       "foo.com", "/cross_site_iframe_factory.html?foo(bar)"));
   EXPECT_TRUE(NavigateToURL(shell(), main_url));

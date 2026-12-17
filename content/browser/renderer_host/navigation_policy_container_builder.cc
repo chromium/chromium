@@ -96,7 +96,7 @@ void NavigationPolicyContainerBuilder::SetCrossOriginIsolationKeyOverride(
   // SiteIsolation is available, nor SiteInstanceGroups.
   DCHECK(HasComputedPolicies());
   CHECK(!SiteIsolationPolicy::UseDedicatedProcessesForAllSites() &&
-        !SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled() &&
+        !SiteIsolationPolicy::IsPartialSiteIsolationEnabledGlobally() &&
         !ShouldUseDefaultSiteInstanceGroup());
   host_->set_cross_origin_isolation_key_override(
       coi_key, base::PassKey<NavigationPolicyContainerBuilder>());

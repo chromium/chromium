@@ -4,6 +4,8 @@
 
 #include "components/site_isolation/site_isolation_policy.h"
 
+#include <optional>
+
 #include "base/base_switches.h"
 #include "base/byte_size.h"
 #include "base/command_line.h"
@@ -235,9 +237,10 @@ TEST_F(OriginIsolationForJitlessExceptionsTest, ReturnsTrueWhenEnabled) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(
       site_isolation::features::kOriginIsolationForJitlessExceptions);
-  EXPECT_EQ(content::SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled(),
-            SiteIsolationPolicy::IsOriginIsolationForJitlessExceptionsEnabled(
-                nullptr));
+  EXPECT_EQ(
+      content::SiteIsolationPolicy::IsPartialSiteIsolationEnabledGlobally(),
+      SiteIsolationPolicy::IsOriginIsolationForJitlessExceptionsEnabled(
+          nullptr));
 }
 
 TEST_F(OriginIsolationForJitlessExceptionsTest,
@@ -573,7 +576,8 @@ class PasswordSiteIsolationPolicyTest : public SiteIsolationPolicyTest {
 // stored isolated origins correctly when using site isolation for password
 // sites.
 TEST_F(PasswordSiteIsolationPolicyTest, ApplyPersistedIsolatedOrigins) {
-  EXPECT_TRUE(SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled());
+  EXPECT_TRUE(SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled(
+      *browser_context()));
 
   // Add foo.com and bar.com to stored isolated origins.
   {
@@ -641,7 +645,8 @@ class OAuthSiteIsolationPolicyTest : public SiteIsolationPolicyTest {
 };
 
 TEST_F(OAuthSiteIsolationPolicyTest, ApplyPersistedIsolatedOrigins) {
-  ASSERT_TRUE(SiteIsolationPolicy::IsIsolationForOAuthSitesEnabled());
+  ASSERT_TRUE(
+      SiteIsolationPolicy::IsIsolationForOAuthSitesEnabled(*browser_context()));
   login_detection::prefs::SaveSiteToOAuthSignedInList(
       prefs(), GURL("https://oauth-site.com/login"));
 
@@ -720,7 +725,8 @@ TEST_F(NoPasswordSiteIsolationPolicyTest,
     return;
   }
 
-  EXPECT_FALSE(SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled());
+  EXPECT_FALSE(SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled(
+      *browser_context()));
 
   // Add foo.com to stored isolated origins.
   {
@@ -1170,15 +1176,27 @@ class PasswordSiteIsolationFieldTrialTest : public BaseSiteIsolationTest {
         switches::kEnableLowEndDeviceMode);
     EXPECT_EQ(512u, base::SysInfo::AmountOfTotalPhysicalMemory().InMiB());
     BaseSiteIsolationTest::SetUp();
+    task_environment_.emplace();
+    browser_context_.emplace();
+  }
+
+  void TearDown() override {
+    browser_context_.reset();
+    task_environment_.reset();
+    BaseSiteIsolationTest::TearDown();
   }
 
  protected:
+  const content::BrowserContext& browser_context() { return *browser_context_; }
+
   // |empty_feature_scope_| is used to prepare an environment with empty
   // features and field trial lists.
   base::test::ScopedFeatureList empty_feature_scope_;
   // |feature_list_| is used to enable and disable features for
   // PasswordSiteIsolationFieldTrialTest.
   base::test::ScopedFeatureList feature_list_;
+  std::optional<content::BrowserTaskEnvironment> task_environment_;
+  std::optional<content::TestBrowserContext> browser_context_;
 };
 
 class EnabledPasswordSiteIsolationFieldTrialTest
@@ -1214,7 +1232,8 @@ TEST_F(EnabledPasswordSiteIsolationFieldTrialTest, BelowThreshold_Android) {
   // If no memory threshold is defined, password site isolation should be
   // disabled on Android, because Android defaults to a 1900MB memory threshold,
   // which is above the 512MB physical memory that this test simulates.
-  EXPECT_FALSE(SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled());
+  EXPECT_FALSE(SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled(
+      browser_context()));
 
   // Define a memory threshold at 768MB.  Since this is above the 512MB of
   // physical memory that this test simulates, password site isolation should
@@ -1224,7 +1243,8 @@ TEST_F(EnabledPasswordSiteIsolationFieldTrialTest, BelowThreshold_Android) {
       features::kSiteIsolationMemoryThresholdsAndroid,
       {{features::kPartialSiteIsolationMemoryThresholdParamName, "768"}});
 
-  EXPECT_FALSE(SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled());
+  EXPECT_FALSE(SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled(
+      browser_context()));
 
   // Simulate enabling password site isolation from command line.  (Note that
   // InitAndEnableFeature uses ScopedFeatureList::InitFromCommandLine
@@ -1236,7 +1256,8 @@ TEST_F(EnabledPasswordSiteIsolationFieldTrialTest, BelowThreshold_Android) {
 
   // This should override the memory threshold and enable password site
   // isolation.
-  EXPECT_TRUE(SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled());
+  EXPECT_TRUE(SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled(
+      browser_context()));
 }
 
 TEST_F(EnabledPasswordSiteIsolationFieldTrialTest, AboveThreshold_Android) {
@@ -1247,7 +1268,8 @@ TEST_F(EnabledPasswordSiteIsolationFieldTrialTest, AboveThreshold_Android) {
   // If no memory threshold is defined, password site isolation should be
   // disabled on Android, because Android defaults to a 1900MB memory threshold,
   // which is above the 512MB physical memory that this test simulates.
-  EXPECT_FALSE(SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled());
+  EXPECT_FALSE(SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled(
+      browser_context()));
 
   // Define a memory threshold at 128MB.  Since this is below the 512MB of
   // physical memory that this test simulates, password site isolation should
@@ -1257,7 +1279,8 @@ TEST_F(EnabledPasswordSiteIsolationFieldTrialTest, AboveThreshold_Android) {
       features::kSiteIsolationMemoryThresholdsAndroid,
       {{features::kPartialSiteIsolationMemoryThresholdParamName, "128"}});
 
-  EXPECT_TRUE(SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled());
+  EXPECT_TRUE(SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled(
+      browser_context()));
 
   // Simulate disabling password site isolation from command line.  (Note that
   // InitAndEnableFeature uses ScopedFeatureList::InitFromCommandLine
@@ -1267,7 +1290,8 @@ TEST_F(EnabledPasswordSiteIsolationFieldTrialTest, AboveThreshold_Android) {
   base::test::ScopedFeatureList password_site_isolation_feature;
   password_site_isolation_feature.InitAndDisableFeature(
       features::kSiteIsolationForPasswordSites);
-  EXPECT_FALSE(SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled());
+  EXPECT_FALSE(SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled(
+      browser_context()));
 }
 #else  // BUILDFLAG(IS_ANDROID)
 TEST_F(EnabledPasswordSiteIsolationFieldTrialTest, NonAndroid) {
@@ -1275,7 +1299,8 @@ TEST_F(EnabledPasswordSiteIsolationFieldTrialTest, NonAndroid) {
     return;
   }
 
-  EXPECT_TRUE(SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled());
+  EXPECT_TRUE(SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled(
+      browser_context()));
 
   // Simulate disabling password site isolation from command line.  (Note that
   // InitAndEnableFeature uses ScopedFeatureList::InitFromCommandLine
@@ -1285,7 +1310,8 @@ TEST_F(EnabledPasswordSiteIsolationFieldTrialTest, NonAndroid) {
   base::test::ScopedFeatureList password_site_isolation_feature;
   password_site_isolation_feature.InitAndDisableFeature(
       features::kSiteIsolationForPasswordSites);
-  EXPECT_FALSE(SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled());
+  EXPECT_FALSE(SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled(
+      browser_context()));
 }
 #endif
 
@@ -1299,7 +1325,8 @@ TEST_F(DisabledPasswordSiteIsolationFieldTrialTest,
   }
 
   // Password site isolation should be disabled at this point.
-  EXPECT_FALSE(SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled());
+  EXPECT_FALSE(SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled(
+      browser_context()));
 
   // Simulate enabling password site isolation from command line.  (Note that
   // InitAndEnableFeature uses ScopedFeatureList::InitFromCommandLine
@@ -1311,7 +1338,8 @@ TEST_F(DisabledPasswordSiteIsolationFieldTrialTest,
 
   // If no memory threshold is defined, password site isolation should be
   // enabled.
-  EXPECT_TRUE(SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled());
+  EXPECT_TRUE(SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled(
+      browser_context()));
 
 #if BUILDFLAG(IS_ANDROID)
   // Define a memory threshold at 768MB.  This is above the 512MB of physical
@@ -1323,7 +1351,8 @@ TEST_F(DisabledPasswordSiteIsolationFieldTrialTest,
       features::kSiteIsolationMemoryThresholdsAndroid,
       {{features::kPartialSiteIsolationMemoryThresholdParamName, "768"}});
 
-  EXPECT_TRUE(SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled());
+  EXPECT_TRUE(SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled(
+      browser_context()));
 #endif  // BUILDFLAG(IS_ANDROID)
 }
 
@@ -1335,7 +1364,8 @@ TEST_F(DisabledPasswordSiteIsolationFieldTrialTest,
     return;
   }
 
-  EXPECT_FALSE(SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled());
+  EXPECT_FALSE(SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled(
+      browser_context()));
 
   base::test::ScopedFeatureList password_site_isolation_feature;
   password_site_isolation_feature.InitAndEnableFeature(
@@ -1343,7 +1373,8 @@ TEST_F(DisabledPasswordSiteIsolationFieldTrialTest,
 
   // If no memory threshold is defined, password site isolation should be
   // enabled.
-  EXPECT_TRUE(SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled());
+  EXPECT_TRUE(SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled(
+      browser_context()));
 
 #if BUILDFLAG(IS_ANDROID)
   base::test::ScopedFeatureList memory_feature;
@@ -1351,7 +1382,8 @@ TEST_F(DisabledPasswordSiteIsolationFieldTrialTest,
       features::kSiteIsolationMemoryThresholdsAndroid,
       {{features::kPartialSiteIsolationMemoryThresholdParamName, "128"}});
 
-  EXPECT_TRUE(SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled());
+  EXPECT_TRUE(SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled(
+      browser_context()));
 #endif  // BUILDFLAG(IS_ANDROID)
 }
 

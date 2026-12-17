@@ -42,6 +42,7 @@
 #include "content/browser/webui/url_data_manager_backend.h"
 #include "content/common/content_navigation_policy.h"
 #include "content/public/browser/security_principal.h"
+#include "content/public/browser/site_isolation_mode.h"
 #include "content/public/browser/site_isolation_policy.h"
 #include "content/public/browser/web_exposed_isolation_level.h"
 #include "content/public/browser/web_ui_controller.h"
@@ -121,8 +122,23 @@ class SiteInstanceTestBrowserClient : public TestContentBrowserClient {
     privileged_process_id_ = process_id;
   }
 
+  bool ShouldEnableStrictSiteIsolation() override {
+    return !disable_site_isolation_ &&
+           TestContentBrowserClient::ShouldEnableStrictSiteIsolation();
+  }
+
+  bool ShouldDisableSiteIsolation(
+      SiteIsolationMode site_isolation_mode) override {
+    return disable_site_isolation_;
+  }
+
+  void set_disable_site_isolation(bool disable) {
+    disable_site_isolation_ = disable;
+  }
+
  private:
   int privileged_process_id_ = -1;
+  bool disable_site_isolation_ = false;
 };
 
 class SiteInstanceTest : public testing::Test {
@@ -2019,8 +2035,9 @@ TEST_F(SiteInstanceTest, IsProcessLockASite) {
 
 TEST_F(SiteInstanceTest, StartIsolatingSite) {
   // Skip this test case if dynamic isolated origins are not enabled.
-  if (!SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled())
+  if (!SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled(*context())) {
     return;
+  }
 
   IsolationContext isolation_context(context());
   auto* policy = ChildProcessSecurityPolicyImpl::GetInstance();
@@ -3623,6 +3640,124 @@ TEST_F(SiteInstanceShardTest, DataUrlUsesInitiatorShard) {
 
   data_instance.reset();
   isolated_instance.reset();
+  DrainMessageLoop();
+}
+
+// Tests that EnablePartialSiteIsolation() may only be called once per
+// BrowserContext.
+TEST_F(SiteInstanceTest, EnablePartialSiteIsolationSetOnce) {
+  TestBrowserContext other_context;
+  EXPECT_TRUE(other_context.CanEnablePartialSiteIsolation());
+  other_context.EnablePartialSiteIsolation();
+  EXPECT_FALSE(other_context.CanEnablePartialSiteIsolation());
+  EXPECT_CHECK_DEATH_WITH(
+      other_context.EnablePartialSiteIsolation(),
+      "Not in a valid state to call EnablePartialSiteIsolation\\(\\)\\.");
+}
+
+// Tests that EnablePartialSiteIsolation() must be called before any
+// BrowsingInstance is created in the BrowserContext, while BrowsingInstances
+// in other BrowserContexts do not interfere.
+TEST_F(SiteInstanceTest,
+       EnablePartialSiteIsolationBlockedAfterBrowsingInstanceCreated) {
+  // Creating a SiteInstance (and thus BrowsingInstance) in a different
+  // BrowserContext doesn't affect `other_context`.
+  scoped_refptr<SiteInstance> unrelated_instance =
+      SiteInstance::Create(context());
+  TestBrowserContext other_context;
+  EXPECT_TRUE(other_context.CanEnablePartialSiteIsolation());
+
+  scoped_refptr<SiteInstance> instance = SiteInstance::Create(&other_context);
+  EXPECT_FALSE(other_context.CanEnablePartialSiteIsolation());
+  EXPECT_CHECK_DEATH_WITH(
+      other_context.EnablePartialSiteIsolation(),
+      "Not in a valid state to call EnablePartialSiteIsolation\\(\\)\\.");
+
+  instance.reset();
+  unrelated_instance.reset();
+  DrainMessageLoop();
+}
+
+// Tests that EnablePartialSiteIsolation() must be called before any
+// RenderProcessHost in the BrowserContext is used, while unused processes
+// (e.g. spare renderers) and used processes in other BrowserContexts are
+// allowed.
+TEST_F(SiteInstanceTest,
+       EnablePartialSiteIsolationBlockedAfterRenderProcessHostUsed) {
+  {
+    TestBrowserContext other_context;
+    MockRenderProcessHost unused_host(&other_context);
+    ASSERT_TRUE(unused_host.IsUnused());
+    MockRenderProcessHost used_host_in_other_context(context());
+    used_host_in_other_context.SetIsUsed();
+    EXPECT_TRUE(other_context.CanEnablePartialSiteIsolation());
+    other_context.EnablePartialSiteIsolation();
+    EXPECT_FALSE(other_context.CanEnablePartialSiteIsolation());
+  }
+
+  TestBrowserContext other_context;
+  MockRenderProcessHost used_host(&other_context);
+  EXPECT_TRUE(other_context.CanEnablePartialSiteIsolation());
+  used_host.SetIsUsed();
+  EXPECT_FALSE(other_context.CanEnablePartialSiteIsolation());
+  EXPECT_CHECK_DEATH_WITH(
+      other_context.EnablePartialSiteIsolation(),
+      "Not in a valid state to call EnablePartialSiteIsolation\\(\\)\\.");
+}
+
+// Tests that EnablePartialSiteIsolation() is not supported in single-process
+// mode.
+TEST_F(SiteInstanceTest,
+       EnablePartialSiteIsolationNotSupportedInSingleProcessMode) {
+  TestBrowserContext other_context;
+  RenderProcessHost::SetRunRendererInProcess(true);
+  EXPECT_FALSE(other_context.CanEnablePartialSiteIsolation());
+  EXPECT_CHECK_DEATH_WITH(
+      other_context.EnablePartialSiteIsolation(),
+      "Not in a valid state to call EnablePartialSiteIsolation\\(\\)\\.");
+  RenderProcessHost::SetRunRendererInProcess(false);
+}
+
+// Tests that SiteInstance::StartIsolatingSite() respects per-BrowserContext
+// partial site isolation opt-in when site isolation is disabled globally.
+TEST_F(SiteInstanceTest, StartIsolatingSitePerBrowserContext) {
+  base::test::ScopedCommandLine scoped_command_line;
+  base::CommandLine* command_line = scoped_command_line.GetProcessCommandLine();
+  command_line->RemoveSwitch(switches::kSitePerProcess);
+  command_line->RemoveSwitch(switches::kDisableSiteIsolation);
+#if BUILDFLAG(IS_ANDROID)
+  command_line->RemoveSwitch(switches::kDisableSiteIsolationForPolicy);
+#endif
+  browser_client()->set_disable_site_isolation(true);
+
+  TestBrowserContext opted_in_context;
+  TestBrowserContext default_context;
+  opted_in_context.EnablePartialSiteIsolation();
+
+  ASSERT_FALSE(SiteIsolationPolicy::IsPartialSiteIsolationEnabledGlobally());
+  ASSERT_TRUE(
+      SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled(opted_in_context));
+  ASSERT_FALSE(
+      SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled(default_context));
+
+  const GURL kIsolatedUrl("https://isolated.com/");
+  const GURL kSubdomainUrl("https://sub.isolated.com/");
+  SiteInstance::StartIsolatingSite(&opted_in_context, kIsolatedUrl,
+                                   IsolatedOriginSource::USER_TRIGGERED,
+                                   /*should_persist=*/false);
+  SiteInstance::StartIsolatingSite(&default_context, kIsolatedUrl,
+                                   IsolatedOriginSource::USER_TRIGGERED,
+                                   /*should_persist=*/false);
+
+  scoped_refptr<SiteInstance> opted_in_instance =
+      SiteInstance::CreateForURL(&opted_in_context, kSubdomainUrl);
+  scoped_refptr<SiteInstance> default_instance =
+      SiteInstance::CreateForURL(&default_context, kSubdomainUrl);
+  EXPECT_TRUE(opted_in_instance->RequiresDedicatedProcess());
+  EXPECT_FALSE(default_instance->RequiresDedicatedProcess());
+
+  opted_in_instance.reset();
+  default_instance.reset();
   DrainMessageLoop();
 }
 

@@ -57,13 +57,9 @@ void IsolateOrigin(const content::RenderFrameHost& rfh,
 void AwPasswordSiteIsolationObserver::MaybeCreateForWebContents(
     content::WebContents* web_contents) {
   CHECK(web_contents);
-  // TODO(crbug.com/580955938): Pass
-  // `web_contents->GetBrowserContext()->UniqueToken()` to
-  // `IsIsolationForPasswordSitesEnabled()` once per-BrowserContext partial site
-  // isolation lands.
   if (!autofill::ContentAutofillClient::FromWebContents(web_contents) ||
-      !site_isolation::SiteIsolationPolicy::
-          IsIsolationForPasswordSitesEnabled()) {
+      !site_isolation::SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled(
+          *web_contents->GetBrowserContext())) {
     return;
   }
 

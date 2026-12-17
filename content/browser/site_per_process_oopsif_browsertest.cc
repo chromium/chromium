@@ -9,6 +9,7 @@
 #include "content/browser/site_per_process_browsertest.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/common/content_navigation_policy.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/site_isolation_policy.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_test.h"
@@ -463,7 +464,8 @@ IN_PROC_BROWSER_TEST_P(OriginKeyedProcessIsolatedSandboxedIframeTest,
   // frame got from its initiator.
   GURL expected_child_site_url =
       (origin_keyed_processes_by_default_enabled ||
-       SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled())
+       SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled(
+           *shell()->web_contents()->GetBrowserContext()))
           ? url::Origin::Create(main_url).GetURL()
           : GURL("https://a.com/");
   if (origin_keyed_processes_by_default_enabled) {
@@ -2342,7 +2344,8 @@ IN_PROC_BROWSER_TEST_P(SrcdocIsolatedSandboxedIframeTest, SrcdocIframe) {
   FrameTreeNode* child = root->child_at(0);
   EXPECT_EQ(GURL(url::kAboutSrcdocURL), child->current_url());
   EXPECT_EQ("srcdoc test content", child->srcdoc_value());
-  if (SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled()) {
+  if (SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled(
+          *shell()->web_contents()->GetBrowserContext())) {
     EXPECT_EQ(main_url, GetFrameBaseUrl(child->parent()));
   }
   EXPECT_EQ(main_url, child->current_frame_host()->GetInheritedBaseUrl());
@@ -2534,7 +2537,8 @@ IN_PROC_BROWSER_TEST_P(SrcdocIsolatedSandboxedIframeTest,
   // The srcdoc removes its base element.
   {
     EXPECT_TRUE(ExecJs(child, "document.querySelector('base').remove();"));
-    if (SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled()) {
+    if (SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled(
+            *shell()->web_contents()->GetBrowserContext())) {
       EXPECT_EQ(main_url, GetFrameBaseUrl(child->current_frame_host()));
     }
     EXPECT_EQ(main_url, GetFrameBaseUrl(child->current_frame_host()));

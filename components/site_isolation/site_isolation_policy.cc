@@ -142,7 +142,8 @@ bool CachedDisableOriginIsolation() {
 }  // namespace
 
 // static
-bool SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled() {
+bool SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled(
+    const content::BrowserContext& browser_context) {
   // If the user has explicitly enabled site isolation for password sites from
   // chrome://flags or from the command line, honor this regardless of policies
   // that may disable site isolation.  In particular, this means that the
@@ -160,7 +161,8 @@ bool SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled() {
   // chrome://flags, enterprise policy controlled via
   // switches::kDisableSiteIsolationForPolicy, and memory threshold checks in
   // ShouldDisableSiteIsolationDueToMemoryThreshold().
-  if (!content::SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled()) {
+  if (!content::SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled(
+          browser_context)) {
     return false;
   }
 
@@ -171,7 +173,8 @@ bool SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled() {
 }
 
 // static
-bool SiteIsolationPolicy::IsIsolationForOAuthSitesEnabled() {
+bool SiteIsolationPolicy::IsIsolationForOAuthSitesEnabled(
+    const content::BrowserContext& browser_context) {
   // If the user has explicitly enabled site isolation for OAuth sites from the
   // command line, honor this regardless of policies that may disable site
   // isolation.
@@ -187,7 +190,8 @@ bool SiteIsolationPolicy::IsIsolationForOAuthSitesEnabled() {
   // chrome://flags, enterprise policy controlled via
   // switches::kDisableSiteIsolationForPolicy, and memory threshold checks in
   // ShouldDisableSiteIsolationDueToMemoryThreshold().
-  if (!content::SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled()) {
+  if (!content::SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled(
+          browser_context)) {
     return false;
   }
 
@@ -209,7 +213,8 @@ bool SiteIsolationPolicy::IsOriginIsolationForJitlessExceptionsEnabled(
     return false;
   }
   // Dynamic origin isolation is required for this to work.
-  return content::SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled() &&
+  return content::SiteIsolationPolicy::
+             IsPartialSiteIsolationEnabledGlobally() &&
          base::FeatureList::IsEnabled(
              site_isolation::features::kOriginIsolationForJitlessExceptions);
 }
@@ -235,7 +240,7 @@ bool SiteIsolationPolicy::IsOriginIsolationForJsOptExceptionsEnabled(
 bool SiteIsolationPolicy::IsOriginIsolationForJsOptExceptionsSupported() {
   // Dynamic origin isolation is required for the
   // features::kOriginIsolationForJsOptExceptions feature to work.
-  return content::SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled();
+  return content::SiteIsolationPolicy::IsPartialSiteIsolationEnabledGlobally();
 }
 
 // static
@@ -352,7 +357,7 @@ void SiteIsolationPolicy::ApplyPersistedIsolatedOrigins(
   // If the user turned off password-triggered isolation, don't apply any
   // stored isolated origins, but also don't clear them from prefs, so that
   // they can be used if password-triggered isolation is re-enabled later.
-  if (IsIsolationForPasswordSitesEnabled()) {
+  if (IsIsolationForPasswordSitesEnabled(*browser_context)) {
     std::vector<url::Origin> origins;
     for (const auto& value :
          user_prefs::UserPrefs::Get(browser_context)
@@ -418,7 +423,7 @@ void SiteIsolationPolicy::ApplyPersistedIsolatedOrigins(
   // sites are kept in prefs when disabled so they can be used if isolation is
   // re-enabled later.
   if (login_detection::IsLoginDetectionFeatureEnabled() &&
-      IsIsolationForOAuthSitesEnabled()) {
+      IsIsolationForOAuthSitesEnabled(*browser_context)) {
     PrefService* pref_service = user_prefs::UserPrefs::Get(browser_context);
     CHECK(pref_service);
     std::vector<url::Origin> logged_in_sites =
@@ -437,7 +442,8 @@ void SiteIsolationPolicy::ApplyPersistedIsolatedOrigins(
 void SiteIsolationPolicy::IsolateNewOAuthURL(
     content::BrowserContext* browser_context,
     const GURL& signed_in_url) {
-  if (!IsIsolationForOAuthSitesEnabled()) {
+  CHECK(browser_context);
+  if (!IsIsolationForOAuthSitesEnabled(*browser_context)) {
     return;
   }
 
@@ -452,7 +458,8 @@ void SiteIsolationPolicy::IsolateNewOAuthURL(
 }
 
 // static
-bool SiteIsolationPolicy::ShouldPdfCompositorBeEnabledForOopifs() {
+bool SiteIsolationPolicy::ShouldPdfCompositorBeEnabledForOopifs(
+    const content::BrowserContext& browser_context) {
 #if BUILDFLAG(IS_ANDROID)
   // TODO(crbug.com/40657857): Always enable on Android, at which point, this
   // method should go away.
@@ -464,7 +471,7 @@ bool SiteIsolationPolicy::ShouldPdfCompositorBeEnabledForOopifs() {
   // - Isolated origins specified via command line, enterprise policy, or field
   //   trials.
   return content::SiteIsolationPolicy::UseDedicatedProcessesForAllSites() ||
-         IsIsolationForPasswordSitesEnabled() ||
+         IsIsolationForPasswordSitesEnabled(browser_context) ||
          content::SiteIsolationPolicy::AreIsolatedOriginsEnabled();
 #else
   // Always use the PDF compositor on non-mobile platforms.

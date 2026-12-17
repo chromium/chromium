@@ -271,10 +271,11 @@ class CONTENT_EXPORT SiteInstance : public base::RefCounted<SiteInstance> {
   // that a certain site should become process-isolated, because its security
   // is important to the user (e.g., if the user has typed a password or logged
   // in via OAuth on that site).  The site will be determined from |url|'s
-  // scheme and eTLD+1. If |context| is non-null, the site will be isolated
-  // only within that BrowserContext; if |context| is null, the site will be
-  // isolated globally for all BrowserContexts. |source| specifies why the new
-  // site is being isolated.
+  // scheme and eTLD+1. `context` must be non-null; the site will be isolated
+  // only within that BrowserContext (callers that need global isolation across
+  // all BrowserContexts should use
+  // ChildProcessSecurityPolicy::AddFutureIsolatedOrigins() with a null
+  // context). `source` specifies why the new site is being isolated.
   //
   // Note that this has no effect if site isolation is turned off, such as via
   // the kDisableSiteIsolation cmdline flag or enterprise policy -- see also

@@ -414,8 +414,8 @@ bool ContentBrowserClient::ShouldDisableOriginIsolation() {
   return false;
 }
 
-std::vector<std::string>
-ContentBrowserClient::GetAdditionalSiteIsolationModes() {
+std::vector<std::string> ContentBrowserClient::GetAdditionalSiteIsolationModes(
+    BrowserContext* browser_context) {
   return std::vector<std::string>();
 }
 

@@ -3704,14 +3704,16 @@ WebExposedIsolationLevel RenderFrameHostImpl::GetWebExposedIsolationLevel() {
     }
   }
 
-  // On Android WebView where SiteInstance switching is not possible, DIP
-  // information is stored in the PolicyContainer. Check this instead.
+  // When global SiteInstance switching is not enabled (such as on Android
+  // WebView), DIP information is stored in the PolicyContainer. Check this
+  // instead. Note this only checks global site isolation for now, see the TODO
+  // in SiteInfo::RequiresDedicatedProcessInternal().
   const auto& override_key =
       policy_container_host()->policies().cross_origin_isolation_key_override;
   if (override_key && override_key->cross_origin_isolation_mode ==
                           blink::mojom::CrossOriginIsolationMode::kConcrete) {
     CHECK(!SiteIsolationPolicy::UseDedicatedProcessesForAllSites() &&
-          !SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled() &&
+          !SiteIsolationPolicy::IsPartialSiteIsolationEnabledGlobally() &&
           !ShouldUseDefaultSiteInstanceGroup());
     if (level == WebExposedIsolationLevel::kNotIsolated) {
       level = WebExposedIsolationLevel::kIsolated;
@@ -17169,12 +17171,13 @@ void RenderFrameHost::LogSandboxedIframesIsolationMetrics() {
         static_cast<SiteInstanceImpl*>(rfhi->GetSiteInstance());
     CHECK(site_instance->HasProcess());
     if (site_instance->GetSecurityPrincipal().IsSandboxed()) {
+      // There should be no sandboxed RPHs if the feature isn't enabled for
+      // this BrowserContext.
+      CHECK(SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled(
+          *site_instance->GetBrowserContext()));
       sandboxed_rphs.insert(site_instance->GetProcess());
     }
   }
-  // There should be no sandboxed RPHs if the feature isn't enabled.
-  CHECK(SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled() ||
-        sandboxed_rphs.size() == 0);
   base::UmaHistogramCounts1000(
       "Memory.RenderProcessHost.Count2.SandboxedIframeOverhead",
       sandboxed_rphs.size());

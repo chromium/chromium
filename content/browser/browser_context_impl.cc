@@ -33,6 +33,7 @@
 #include "content/browser/renderer_host/navigation_transitions/navigation_entry_screenshot_cache.h"
 #include "content/browser/renderer_host/navigation_transitions/navigation_entry_screenshot_manager.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
+#include "content/browser/security/cpsp/child_process_security_policy_impl.h"
 #include "content/browser/speech/tts_controller_impl.h"
 #include "content/browser/storage_partition_impl.h"
 #include "content/browser/storage_partition_impl_map.h"
@@ -93,6 +94,11 @@ BrowserContext* BrowserContextImpl::FromUniqueToken(
   auto& contexts = GetLiveBrowserContexts();
   auto it = contexts.find(unique_token);
   return it != contexts.end() ? it->second.get() : nullptr;
+}
+
+// static
+const BrowserContextImpl* BrowserContextImpl::From(const BrowserContext* self) {
+  return self->impl();
 }
 
 void BrowserContextImpl::MaybeCleanupBtm() {
@@ -626,6 +632,38 @@ size_t BrowserContextImpl::GetShardCount() const {
 
 bool BrowserContextImpl::HasShards() const {
   return GetShardCount() > 1u;
+}
+
+void BrowserContextImpl::EnablePartialSiteIsolation() {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
+  CHECK(CanEnablePartialSiteIsolation())
+      << "Not in a valid state to call EnablePartialSiteIsolation().";
+  partial_site_isolation_enabled_ = true;
+}
+
+bool BrowserContextImpl::CanEnablePartialSiteIsolation() const {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
+  if (RenderProcessHost::run_renderer_in_process()) {
+    return false;
+  }
+  if (partial_site_isolation_enabled_ || has_created_browsing_instance_ ||
+      will_be_destroyed_soon_) {
+    return false;
+  }
+  for (RenderProcessHost::iterator it = RenderProcessHost::AllHostsIterator();
+       !it.IsAtEnd(); it.Advance()) {
+    RenderProcessHost* host = it.GetCurrentValue();
+    if (host->GetBrowserContext() == self_ && !host->IsUnused()) {
+      return false;
+    }
+  }
+  return true;
+}
+
+void BrowserContextImpl::NotifyBrowsingInstanceCreated(
+    base::PassKey<BrowsingInstance>) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
+  has_created_browsing_instance_ = true;
 }
 
 }  // namespace content

@@ -846,8 +846,10 @@ class CONTENT_EXPORT ContentBrowserClient {
   // if GetOverrideValueForOriginKeyedProcesses() returns true.
   virtual bool ShouldDisableOriginIsolation();
 
-  // Retrieves names of any additional site isolation modes from the embedder.
-  virtual std::vector<std::string> GetAdditionalSiteIsolationModes();
+  // Retrieves names of any additional site isolation modes from the embedder
+  // for `browser_context`.
+  virtual std::vector<std::string> GetAdditionalSiteIsolationModes(
+      BrowserContext* browser_context);
 
   // Called when a new dynamic isolated origin was added in |context|, and the
   // origin desires to be persisted across restarts, to give the embedder an

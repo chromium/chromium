@@ -441,6 +441,26 @@ class CONTENT_EXPORT BrowserContext : public base::SupportsUserData {
   // features aren't enabled).
   bool CanSetSitesForEmbedderShard() const;
 
+  // Enables partial site isolation modes (dynamic isolated origins and
+  // isolated sandboxed iframes) for this BrowserContext, even if partial site
+  // isolation is disabled globally by the embedder (e.g. on Android WebView).
+  // Global command-line and enterprise kill switches still take precedence.
+  //
+  // Partial site isolation configuration must not change once content or
+  // browsing state exists in this BrowserContext, so this may only be called
+  // once, before any BrowsingInstance (and thus any WebContents or
+  // SiteInstance) is created in this BrowserContext and before any
+  // RenderProcessHost in this BrowserContext is used (unused spare renderer
+  // processes are allowed). Not supported in single-process mode.
+  void EnablePartialSiteIsolation();
+
+  // Returns true if EnablePartialSiteIsolation() can currently be called on
+  // this BrowserContext (i.e., partial site isolation has not already been
+  // enabled on this BrowserContext, no BrowsingInstance has been created for
+  // this BrowserContext yet, no RenderProcessHost in this BrowserContext has
+  // been used yet, and we're not in single-process mode).
+  bool CanEnablePartialSiteIsolation() const;
+
   //////////////////////////////////////////////////////////////////////////////
   // The //content embedder can override the methods below to change or extend
   // how the //content layer interacts with a BrowserContext.

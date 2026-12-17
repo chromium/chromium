@@ -5015,15 +5015,20 @@ UrlInfo NavigationRequest::GetUrlInfo() {
   std::optional<AgentClusterKey::CrossOriginIsolationKey>
       cross_origin_isolation_key = ComputeCrossOriginIsolationKey();
 
-  // If the process model supports SiteInstance switching, pass the
-  // CrossOriginIsolationKey to the URLinfo.
+  // If the process model globally supports SiteInstance switching, pass the
+  // CrossOriginIsolationKey to the URLinfo. Note this only checks global site
+  // isolation for now, see the TODO in
+  // SiteInfo::RequiresDedicatedProcessInternal().
   if (SiteIsolationPolicy::UseDedicatedProcessesForAllSites() ||
-      SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled() ||
+      SiteIsolationPolicy::IsPartialSiteIsolationEnabledGlobally() ||
       ShouldUseDefaultSiteInstanceGroup()) {
     url_info_init.WithCrossOriginIsolationKey(cross_origin_isolation_key);
   } else if (cross_origin_isolation_key.has_value()) {
-    // On Android WebView, we cannot switch SiteInstances. Instead of passing
-    // the CrossOriginIsolationKey to URLInfo to have it be used to select a
+    // When global SiteInstance switching is not enabled (such as on Android
+    // WebView), we cannot switch SiteInstances for DIP (even if a context
+    // opted into per-BrowserContext partial site isolation, see the TODO in
+    // SiteInfo::RequiresDedicatedProcessInternal()). Instead of passing the
+    // CrossOriginIsolationKey to URLInfo to have it be used to select a
     // SiteInstance, we store it in the PolicyContainer. It will be picked up in
     // DetermineCrossOriginIsolationKey for commit, and sent to the renderer
     // process.
@@ -5149,7 +5154,8 @@ UrlInfo NavigationRequest::GetUrlInfo() {
       !GetURL().IsAboutBlank() ||
       (source_site_instance_ &&
        source_site_instance_->GetSecurityPrincipal().IsSandboxed());
-  if (SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled() &&
+  if (SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled(
+          *frame_tree_node_->navigator().controller().GetBrowserContext()) &&
       is_eligible_for_sandboxing) {
     // Determine if the frame has the sandbox flag or not.
     bool has_origin_restricted_sandbox_flag = false;

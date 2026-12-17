@@ -2630,7 +2630,8 @@ class SiteIsolationForPasswordSitesBrowserTest
 IN_PROC_BROWSER_TEST_F(SiteIsolationForPasswordSitesBrowserTest,
                        SiteIsIsolatedAfterEnteringPassword) {
   // This test requires dynamic isolated origins to be enabled.
-  if (!content::SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled()) {
+  if (!content::SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled(
+          *browser()->GetProfile())) {
     return;
   }
 

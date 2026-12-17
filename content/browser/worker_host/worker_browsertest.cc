@@ -1568,7 +1568,8 @@ IN_PROC_BROWSER_TEST_F(
     GTEST_SKIP();
   }
   ASSERT_TRUE(SiteIsolationPolicy::UseDedicatedProcessesForAllSites());
-  ASSERT_TRUE(SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled());
+  ASSERT_TRUE(SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled(
+      *shell()->web_contents()->GetBrowserContext()));
 
   class TestSharedWorkerClient : public blink::mojom::SharedWorkerClient {
    public:
@@ -3738,7 +3739,8 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_EQ(same_origin_rfh->GetStorageKey(),
             sandboxed_rfh->GetStorageKey().WithOrigin(target_origin));
   if (SiteIsolationPolicy::UseDedicatedProcessesForAllSites() &&
-      SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled()) {
+      SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled(
+          *sandboxed_rfh->GetBrowserContext())) {
     EXPECT_TRUE(sandboxed_rfh->GetProcess()->GetProcessLock().is_sandboxed());
     EXPECT_FALSE(
         ChildProcessSecurityPolicyImpl::GetInstance()->CanAccessDataForOrigin(
@@ -4253,7 +4255,8 @@ IN_PROC_BROWSER_TEST_F(
   }
 
   ASSERT_FALSE(SiteIsolationPolicy::UseDedicatedProcessesForAllSites());
-  ASSERT_TRUE(SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled());
+  ASSERT_TRUE(SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled(
+      *shell()->web_contents()->GetBrowserContext()));
   ASSERT_TRUE(SiteIsolationPolicy::IsSiteIsolationForCOOPEnabled());
 
   RenderProcessHost::SetMaxRendererProcessCount(1);

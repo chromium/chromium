@@ -337,7 +337,8 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
   bool ShouldDisableSiteIsolation(
       content::SiteIsolationMode site_isolation_mode) override;
   bool ShouldDisableOriginIsolation() override;
-  std::vector<std::string> GetAdditionalSiteIsolationModes() override;
+  std::vector<std::string> GetAdditionalSiteIsolationModes(
+      content::BrowserContext* browser_context) override;
   void PersistIsolatedOrigin(
       content::BrowserContext* context,
       const url::Origin& origin,

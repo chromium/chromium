@@ -114,7 +114,8 @@ class AwPasswordSiteIsolationObserverTest : public testing::Test {
     browser_context_->set_is_off_the_record(true);
     web_contents_ = content::WebContentsTester::CreateTestWebContents(
         browser_context_.get(), nullptr);
-    if (!content::SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled()) {
+    if (!content::SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled(
+            *browser_context())) {
       GTEST_SKIP() << "Dynamic isolated origins are disabled in this test "
                       "configuration.";
     }

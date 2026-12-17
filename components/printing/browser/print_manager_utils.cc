@@ -7,6 +7,7 @@
 #include "components/printing/browser/print_composite_client.h"
 #include "components/printing/common/print.mojom.h"
 #include "components/site_isolation/site_isolation_policy.h"
+#include "content/public/browser/web_contents.h"
 #include "printing/mojom/print.mojom.h"
 #include "printing/print_settings.h"
 
@@ -33,7 +34,8 @@ void CreateCompositeClientIfNeeded(content::WebContents* web_contents,
   // TODO(crbug.com/40657857): Once ShouldPdfCompositorBeEnabledForOopifs()
   // always returns true, just remove the check altogether.
   if (site_isolation::SiteIsolationPolicy::
-          ShouldPdfCompositorBeEnabledForOopifs()) {
+          ShouldPdfCompositorBeEnabledForOopifs(
+              *web_contents->GetBrowserContext())) {
     PrintCompositeClient::CreateForWebContents(web_contents);
     PrintCompositeClient::FromWebContents(web_contents)
         ->SetUserAgent(user_agent);

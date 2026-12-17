@@ -2951,13 +2951,16 @@ bool ChromeContentBrowserClient::ShouldDisableOriginIsolation() {
 }
 
 std::vector<std::string>
-ChromeContentBrowserClient::GetAdditionalSiteIsolationModes() {
+ChromeContentBrowserClient::GetAdditionalSiteIsolationModes(
+    content::BrowserContext* browser_context) {
+  CHECK(browser_context);
   std::vector<std::string> modes;
-  if (site_isolation::SiteIsolationPolicy::
-          IsIsolationForPasswordSitesEnabled()) {
+  if (site_isolation::SiteIsolationPolicy::IsIsolationForPasswordSitesEnabled(
+          *browser_context)) {
     modes.push_back("Password Sites");
   }
-  if (site_isolation::SiteIsolationPolicy::IsIsolationForOAuthSitesEnabled()) {
+  if (site_isolation::SiteIsolationPolicy::IsIsolationForOAuthSitesEnabled(
+          *browser_context)) {
     modes.push_back("Logged-in Sites");
   }
   return modes;

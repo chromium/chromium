@@ -31,8 +31,9 @@ class BrowserContext;
 // A centralized place for making policy decisions about out-of-process iframes,
 // site isolation, --site-per-process, and related features.
 //
-// This is currently static because all these modes are controlled by command-
-// line flags or field trials.
+// Most modes are process-global, while some methods also consult
+// per-BrowserContext configuration (see BrowserContext::
+// EnablePartialSiteIsolation()).
 //
 // Unless otherwise stated, these methods can be called from any thread.
 class CONTENT_EXPORT SiteIsolationPolicy {
@@ -50,8 +51,10 @@ class CONTENT_EXPORT SiteIsolationPolicy {
   // site isolation loses it.
   static bool UseDedicatedProcessesForAllSitesExceptAds();
 
-  // Returns true if sandboxed iframes should be isolated.
-  static bool AreIsolatedSandboxedIframesEnabled();
+  // Returns true if sandboxed iframes should be isolated in `browser_context`.
+  // Must be called on the UI thread.
+  static bool AreIsolatedSandboxedIframesEnabled(
+      const BrowserContext& browser_context);
 
   // Returns true if isolated origins feature is enabled.
   static bool AreIsolatedOriginsEnabled();
@@ -67,10 +70,19 @@ class CONTENT_EXPORT SiteIsolationPolicy {
   // the command line.
   static bool IsErrorPageIsolationEnabled(bool in_main_frame);
 
-  // Returns true if isolated origins may be added at runtime in response
-  // to hints such as users typing in a password or sites serving headers like
-  // Cross-Origin-Opener-Policy.
-  static bool AreDynamicIsolatedOriginsEnabled();
+  // Returns true if isolated origins may be added at runtime in
+  // `browser_context` in response to hints such as users typing in a password.
+  // Note that COOP-triggered isolation (see IsSiteIsolationForCOOPEnabled())
+  // remains process-global. Must be called on the UI thread.
+  static bool AreDynamicIsolatedOriginsEnabled(
+      const BrowserContext& browser_context);
+
+  // Returns true if partial site isolation is enabled process-globally,
+  // ignoring per-BrowserContext opt-ins from
+  // BrowserContext::EnablePartialSiteIsolation(). Used by process-global
+  // features (such as DocumentIsolationPolicy and Android service grouping)
+  // that must agree across threads and BrowserContexts.
+  static bool IsPartialSiteIsolationEnabledGlobally();
 
   // Returns true if isolated origins preloaded with the browser should be
   // applied.  For example, this is used to apply memory limits to preloaded

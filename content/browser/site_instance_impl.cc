@@ -1643,8 +1643,10 @@ void SiteInstance::StartIsolatingSite(
     const GURL& url,
     ChildProcessSecurityPolicy::IsolatedOriginSource source,
     bool should_persist) {
-  if (!SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled())
+  CHECK(context);
+  if (!SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled(*context)) {
     return;
+  }
 
   // Ignore attempts to isolate origins that are not supported.  Do this here
   // instead of relying on AddFutureIsolatedOrigins()'s internal validation, to

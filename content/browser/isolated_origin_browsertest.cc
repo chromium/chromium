@@ -37,6 +37,8 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/security_principal.h"
+#include "content/public/browser/site_instance.h"
+#include "content/public/browser/site_isolation_mode.h"
 #include "content/public/browser/site_isolation_policy.h"
 #include "content/public/browser/storage_partition_config.h"
 #include "content/public/browser/web_exposed_isolation_level.h"
@@ -48,6 +50,7 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/content_browser_test.h"
+#include "content/public/test/content_browser_test_content_browser_client.h"
 #include "content/public/test/content_browser_test_utils.h"
 #include "content/public/test/content_mock_cert_verifier.h"
 #include "content/public/test/navigation_handle_observer.h"
@@ -57,6 +60,8 @@
 #include "content/public/test/test_utils.h"
 #include "content/public/test/url_loader_interceptor.h"
 #include "content/shell/browser/shell.h"
+#include "content/shell/browser/shell_browser_context.h"
+#include "content/shell/browser/shell_content_browser_client.h"
 #include "content/test/content_browser_test_utils_internal.h"
 #include "content/test/did_commit_navigation_interceptor.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
@@ -8092,4 +8097,156 @@ INSTANTIATE_TEST_SUITE_P(
     IsolatedOriginTestWithDefaultSiteInstanceGroups,
     ::testing::Bool(),
     &IsolatedOriginTestWithDefaultSiteInstanceGroups::DescribeParams);
+
+// Tests per-BrowserContext partial site isolation opt-in (see
+// BrowserContext::EnablePartialSiteIsolation()) when the embedder disables site
+// isolation globally.
+class PerBrowserContextPartialSiteIsolationBrowserTest
+    : public IsolatedOriginTestBase {
+ public:
+  PerBrowserContextPartialSiteIsolationBrowserTest() {
+    scoped_feature_list_.InitAndEnableFeature(
+        blink::features::kIsolateSandboxedIframes);
+  }
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    IsolatedOriginTestBase::SetUpCommandLine(command_line);
+    command_line->RemoveSwitch(switches::kSitePerProcess);
+    command_line->RemoveSwitch(switches::kDisableSiteIsolation);
+#if BUILDFLAG(IS_ANDROID)
+    command_line->RemoveSwitch(switches::kDisableSiteIsolationForPolicy);
+#endif
+  }
+
+  void SetUpOnMainThread() override {
+    IsolatedOriginTestBase::SetUpOnMainThread();
+    host_resolver()->AddRule("*", "127.0.0.1");
+    ASSERT_TRUE(embedded_test_server()->Start());
+    browser_client_ =
+        std::make_unique<NoGlobalSiteIsolationContentBrowserClient>();
+  }
+
+  void TearDownOnMainThread() override {
+    IsolatedOriginTestBase::TearDownOnMainThread();
+    browser_client_.reset();
+  }
+
+ private:
+  class NoGlobalSiteIsolationContentBrowserClient
+      : public ContentBrowserTestContentBrowserClient {
+   public:
+    bool ShouldEnableStrictSiteIsolation() override { return false; }
+
+    bool ShouldDisableSiteIsolation(
+        SiteIsolationMode site_isolation_mode) override {
+      return true;
+    }
+  };
+
+  base::test::ScopedFeatureList scoped_feature_list_;
+  std::unique_ptr<NoGlobalSiteIsolationContentBrowserClient> browser_client_;
+};
+
+IN_PROC_BROWSER_TEST_F(PerBrowserContextPartialSiteIsolationBrowserTest,
+                       DynamicIsolatedOriginAndSandboxedIframe) {
+  if (AreAllSitesIsolatedForTesting()) {
+    GTEST_SKIP();
+  }
+
+  BrowserContext* default_context =
+      shell()->web_contents()->GetBrowserContext();
+  BrowserContext* opted_in_context =
+      ShellContentBrowserClient::Get()->off_the_record_browser_context();
+
+  ASSERT_FALSE(SiteIsolationPolicy::IsPartialSiteIsolationEnabledGlobally());
+  ASSERT_FALSE(
+      SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled(*default_context));
+  ASSERT_FALSE(SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled(
+      *default_context));
+  ASSERT_TRUE(opted_in_context->CanEnablePartialSiteIsolation());
+
+  opted_in_context->EnablePartialSiteIsolation();
+  EXPECT_FALSE(opted_in_context->CanEnablePartialSiteIsolation());
+  EXPECT_TRUE(
+      SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled(*opted_in_context));
+  EXPECT_TRUE(SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled(
+      *opted_in_context));
+  EXPECT_FALSE(
+      SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled(*default_context));
+  EXPECT_FALSE(SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled(
+      *default_context));
+
+  // Dynamically isolate isolated.com in both contexts; only the opted-in
+  // BrowserContext should honor it.
+  GURL isolated_url = embedded_test_server()->GetURL("isolated.com", "/");
+  SiteInstance::StartIsolatingSite(opted_in_context, isolated_url,
+                                   IsolatedOriginSource::USER_TRIGGERED,
+                                   /*should_persist=*/false);
+  SiteInstance::StartIsolatingSite(default_context, isolated_url,
+                                   IsolatedOriginSource::USER_TRIGGERED,
+                                   /*should_persist=*/false);
+
+  Shell* opted_in_shell = CreateOffTheRecordBrowser();
+  Shell* default_shell = CreateBrowser();
+
+  GURL embed_url = embedded_test_server()->GetURL(
+      "a.com", "/cross_site_iframe_factory.html?a(isolated)");
+  ASSERT_TRUE(NavigateToURL(opted_in_shell, embed_url));
+  ASSERT_TRUE(NavigateToURL(default_shell, embed_url));
+
+  auto* opted_in_main = static_cast<RenderFrameHostImpl*>(
+      opted_in_shell->web_contents()->GetPrimaryMainFrame());
+  RenderFrameHostImpl* opted_in_child =
+      opted_in_main->child_at(0)->current_frame_host();
+  EXPECT_TRUE(opted_in_child->GetSiteInstance()->RequiresDedicatedProcess());
+  EXPECT_NE(opted_in_main->GetProcess(), opted_in_child->GetProcess());
+
+  auto* default_main = static_cast<RenderFrameHostImpl*>(
+      default_shell->web_contents()->GetPrimaryMainFrame());
+  RenderFrameHostImpl* default_child =
+      default_main->child_at(0)->current_frame_host();
+  EXPECT_FALSE(default_child->GetSiteInstance()->RequiresDedicatedProcess());
+  EXPECT_EQ(default_main->GetProcess(), default_child->GetProcess());
+
+  // Verify sandboxed iframe isolation applies only to the opted-in
+  // BrowserContext. Under partial site isolation sandboxed iframes are only
+  // isolated when their origin already requires a dedicated process.
+  GURL main_url =
+      embedded_test_server()->GetURL("isolated.com", "/title1.html");
+  GURL sandboxed_url =
+      embedded_test_server()->GetURL("isolated.com", "/title2.html");
+  ASSERT_TRUE(NavigateToURL(opted_in_shell, main_url));
+  ASSERT_TRUE(NavigateToURL(default_shell, main_url));
+
+  auto create_sandboxed_iframe = [&](Shell* target_shell) {
+    TestNavigationObserver observer(target_shell->web_contents());
+    EXPECT_TRUE(ExecJs(target_shell->web_contents()->GetPrimaryMainFrame(),
+                       JsReplace("const f = document.createElement('iframe');"
+                                 "f.sandbox = '';"
+                                 "f.src = $1;"
+                                 "document.body.appendChild(f);",
+                                 sandboxed_url)));
+    observer.Wait();
+  };
+
+  create_sandboxed_iframe(opted_in_shell);
+  create_sandboxed_iframe(default_shell);
+
+  opted_in_main = static_cast<RenderFrameHostImpl*>(
+      opted_in_shell->web_contents()->GetPrimaryMainFrame());
+  opted_in_child = opted_in_main->child_at(0)->current_frame_host();
+  EXPECT_TRUE(
+      opted_in_child->GetSiteInstance()->GetSecurityPrincipal().IsSandboxed());
+  EXPECT_NE(opted_in_main->GetProcess(), opted_in_child->GetProcess());
+
+  default_main = static_cast<RenderFrameHostImpl*>(
+      default_shell->web_contents()->GetPrimaryMainFrame());
+  default_child = default_main->child_at(0)->current_frame_host();
+  EXPECT_FALSE(
+      default_child->GetSiteInstance()->GetSecurityPrincipal().IsSandboxed());
+  EXPECT_EQ(default_main->GetProcess(), default_child->GetProcess());
+
+  RenderFrameHost::LogSandboxedIframesIsolationMetrics();
+}
+
 }  // namespace content

@@ -16,9 +16,10 @@
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/metrics/field_trial_params.h"
-#include "base/no_destructor.h"
 #include "base/strings/string_split.h"
 #include "build/build_config.h"
+#include "content/browser/browser_context_impl.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/child_process_security_policy.h"
 #include "content/public/browser/content_browser_client.h"
@@ -91,6 +92,29 @@ std::optional<bool> GetOriginKeyedProcessesOverride() {
       ->GetOverrideValueForOriginKeyedProcesses();
 }
 
+bool IsPartialSiteIsolationEnabledForBrowserContext(
+    const BrowserContext& browser_context) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
+  if (IsDisableSiteIsolationFlagPresent()) {
+    return false;
+  }
+
+#if BUILDFLAG(IS_ANDROID)
+  if (IsDisableSiteIsolationForPolicyFlagPresent()) {
+    return false;
+  }
+#endif
+
+  if (BrowserContextImpl::From(&browser_context)
+          ->partial_site_isolation_enabled()) {
+    return true;
+  }
+
+  return !(GetContentClient() &&
+           GetContentClient()->browser()->ShouldDisableSiteIsolation(
+               SiteIsolationMode::kPartialSiteIsolation));
+}
+
 }  // namespace
 
 // static
@@ -150,12 +174,13 @@ bool SiteIsolationPolicy::UseDedicatedProcessesForAllSitesExceptAds() {
 }
 
 // static
-bool SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled() {
+bool SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled(
+    const BrowserContext& browser_context) {
   // This feature is controlled by kIsolateSandboxedIframes, and depends on
   // partial Site Isolation being enabled.
   return base::FeatureList::IsEnabled(
              blink::features::kIsolateSandboxedIframes) &&
-         !IsSiteIsolationDisabled(SiteIsolationMode::kPartialSiteIsolation);
+         AreDynamicIsolatedOriginsEnabled(browser_context);
 }
 
 // static
@@ -275,7 +300,13 @@ bool SiteIsolationPolicy::IsErrorPageIsolationEnabled(bool in_main_frame) {
 }
 
 // static
-bool SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled() {
+bool SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled(
+    const BrowserContext& browser_context) {
+  return IsPartialSiteIsolationEnabledForBrowserContext(browser_context);
+}
+
+// static
+bool SiteIsolationPolicy::IsPartialSiteIsolationEnabledGlobally() {
   return !IsSiteIsolationDisabled(SiteIsolationMode::kPartialSiteIsolation);
 }
 
@@ -393,8 +424,12 @@ bool SiteIsolationPolicy::IsSiteIsolationForCOOPEnabled() {
 
   // Don't apply COOP isolation if site isolation has been disabled (e.g., due
   // to memory thresholds).
-  if (!SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled())
+  // TODO(crbug.com/580955938): Stays process-global because WebView doesn't
+  // support COOP yet (`kCrossOriginOpenerPolicy` is disabled there) and would
+  // need to become per-BrowserContext if that changes.
+  if (!IsPartialSiteIsolationEnabledGlobally()) {
     return false;
+  }
 
   // COOP isolation is only needed on platforms where strict site isolation is
   // not used.

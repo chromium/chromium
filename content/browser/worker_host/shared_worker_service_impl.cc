@@ -84,7 +84,7 @@ bool IsCreatorCrossOriginIsolatedThroughDip(const SiteInfo& creator_site_info) {
          creator_site_info.agent_cluster_key()
              .GetCrossOriginIsolationKey()
              ->cross_origin_isolated_through_dip &&
-         SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled();
+         SiteIsolationPolicy::IsPartialSiteIsolationEnabledGlobally();
 }
 
 // Returns an OriginAgentClusterIsolationState request if `target_origin` had

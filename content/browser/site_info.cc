@@ -1427,9 +1427,15 @@ bool SiteInfo::RequiresDedicatedProcessInternal(
     return true;
   }
 
-  // If we have access to some form of SiteIsolation, require a dedicated
-  // process for content cross-origin isolated through DocumentIsolationPolicy.
-  if (SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled() &&
+  // If partial site isolation is enabled globally, require a dedicated process
+  // for content cross-origin isolated through DocumentIsolationPolicy.
+  // TODO(crbug.com/580955938): Consider also doing this for BrowserContexts
+  // that opted into partial site isolation via
+  // BrowserContext::EnablePartialSiteIsolation(). That would need to be done
+  // together with the other DIP checks, e.g. in
+  // NavigationRequest::GetUrlInfo() and
+  // ProcessLock::IsCompatibleWithWebExposedIsolation().
+  if (SiteIsolationPolicy::IsPartialSiteIsolationEnabledGlobally() &&
       cross_origin_isolated_through_dip) {
     return true;
   }

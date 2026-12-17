@@ -148,7 +148,8 @@ IN_PROC_BROWSER_TEST_F(LoginDetectionBrowserTest, PopUpBasedOAuthLoginFlow) {
   EXPECT_TRUE(prefs::IsSiteInOAuthSignedInList(&pref_service_,
                                                GURL("https://www.foo.com")));
   ASSERT_TRUE(
-      site_isolation::SiteIsolationPolicy::IsIsolationForOAuthSitesEnabled());
+      site_isolation::SiteIsolationPolicy::IsIsolationForOAuthSitesEnabled(
+          *GetWebContents()->GetBrowserContext()));
   EXPECT_TRUE(content::ChildProcessSecurityPolicy::GetInstance()
                   ->IsIsolatedSiteFromSource(
                       url::Origin::Create(GURL("https://foo.com")),
@@ -193,7 +194,8 @@ IN_PROC_BROWSER_TEST_F(LoginDetectionBrowserTest, OAuthLoginFlowRecordsMetric) {
   EXPECT_TRUE(prefs::IsSiteInOAuthSignedInList(&pref_service_,
                                                GURL("https://www.foo.com")));
   ASSERT_TRUE(
-      site_isolation::SiteIsolationPolicy::IsIsolationForOAuthSitesEnabled());
+      site_isolation::SiteIsolationPolicy::IsIsolationForOAuthSitesEnabled(
+          *GetWebContents()->GetBrowserContext()));
   EXPECT_TRUE(content::ChildProcessSecurityPolicy::GetInstance()
                   ->IsIsolatedSiteFromSource(
                       url::Origin::Create(GURL("https://foo.com")),
@@ -211,7 +213,8 @@ IN_PROC_BROWSER_TEST_F(LoginDetectionBrowserTest,
       GetWebContents()->GetBrowserContext());
 
   ASSERT_TRUE(
-      site_isolation::SiteIsolationPolicy::IsIsolationForOAuthSitesEnabled());
+      site_isolation::SiteIsolationPolicy::IsIsolationForOAuthSitesEnabled(
+          *GetWebContents()->GetBrowserContext()));
   EXPECT_TRUE(content::ChildProcessSecurityPolicy::GetInstance()
                   ->IsIsolatedSiteFromSource(
                       url::Origin::Create(GURL("https://stored-oauth.com")),

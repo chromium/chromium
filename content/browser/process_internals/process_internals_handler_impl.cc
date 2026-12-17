@@ -230,7 +230,8 @@ void ProcessInternalsHandlerImpl::GetIsolationMode(
 
   // Retrieve any additional site isolation modes controlled by the embedder.
   std::vector<std::string> additional_modes =
-      GetContentClient()->browser()->GetAdditionalSiteIsolationModes();
+      GetContentClient()->browser()->GetAdditionalSiteIsolationModes(
+          browser_context_);
   std::move(additional_modes.begin(), additional_modes.end(),
             std::back_inserter(modes));
 

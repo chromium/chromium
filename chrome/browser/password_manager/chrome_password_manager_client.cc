@@ -1524,7 +1524,7 @@ bool ChromePasswordManagerClient::IsIsolationForPasswordSitesEnabled() const {
   // the password component. Then remove IsIsolationForPasswordsSitesEnabled()
   // from the PasswordManagerClient interface.
   return site_isolation::SiteIsolationPolicy::
-      IsIsolationForPasswordSitesEnabled();
+      IsIsolationForPasswordSitesEnabled(*web_contents()->GetBrowserContext());
 }
 
 bool ChromePasswordManagerClient::IsNewTabPage() const {

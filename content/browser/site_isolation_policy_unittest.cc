@@ -20,9 +20,11 @@
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_task_environment.h"
+#include "content/public/test/test_browser_context.h"
 #include "content/public/test/test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/features.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -79,7 +81,7 @@ TEST_F(SiteIsolationPolicyTest, DisableSiteIsolationSwitch) {
   command_line->AppendSwitch(switches::kDisableSiteIsolation);
   EXPECT_FALSE(SiteIsolationPolicy::UseDedicatedProcessesForAllSites());
   EXPECT_FALSE(SiteIsolationPolicy::AreIsolatedOriginsEnabled());
-  EXPECT_FALSE(SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled());
+  EXPECT_FALSE(SiteIsolationPolicy::IsPartialSiteIsolationEnabledGlobally());
 
   // Main frame error page isolation should not be affected by
   // --disable-site-isolation-... switches, but subframe error page isolation
@@ -107,7 +109,7 @@ TEST_F(SiteIsolationPolicyTest, DisableSiteIsolationForPolicySwitch) {
   command_line->AppendSwitch(switches::kDisableSiteIsolationForPolicy);
   EXPECT_FALSE(SiteIsolationPolicy::UseDedicatedProcessesForAllSites());
   EXPECT_FALSE(SiteIsolationPolicy::AreIsolatedOriginsEnabled());
-  EXPECT_FALSE(SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled());
+  EXPECT_FALSE(SiteIsolationPolicy::IsPartialSiteIsolationEnabledGlobally());
 
   // Main frame error page isolation should not be affected by
   // --disable-site-isolation-... switches, but subframe error page isolation
@@ -481,6 +483,111 @@ TEST_F(SiteIsolationPolicyOriginAdsExclusionTest, RequiresFeature) {
       /*browser_context=*/nullptr));
   EXPECT_FALSE(SiteIsolationPolicy::AreAdsExcludedFromOriginKeyedProcesses(
       /*browser_context=*/nullptr));
+}
+
+namespace {
+
+class DisabledSiteIsolationBrowserClient : public ContentBrowserClient {
+ public:
+  bool ShouldEnableStrictSiteIsolation() override { return false; }
+
+  bool ShouldDisableSiteIsolation(
+      SiteIsolationMode site_isolation_mode) override {
+    return true;
+  }
+};
+
+}  // namespace
+
+class PerBrowserContextPartialSiteIsolationTest : public testing::Test {
+ protected:
+  void SetUp() override {
+    SiteIsolationPolicy::DisableFlagCachingForTesting();
+    base::CommandLine* command_line =
+        scoped_command_line_.GetProcessCommandLine();
+    command_line->RemoveSwitch(switches::kSitePerProcess);
+    command_line->RemoveSwitch(switches::kDisableSiteIsolation);
+#if BUILDFLAG(IS_ANDROID)
+    command_line->RemoveSwitch(switches::kDisableSiteIsolationForPolicy);
+#endif
+  }
+
+ private:
+  BrowserTaskEnvironment task_environment_;
+  base::test::ScopedCommandLine scoped_command_line_;
+  DisabledSiteIsolationBrowserClient browser_client_;
+  ScopedContentBrowserClientSetting browser_client_setting_{&browser_client_};
+};
+
+TEST_F(PerBrowserContextPartialSiteIsolationTest,
+       EnablePartialSiteIsolationPerBrowserContext) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(blink::features::kIsolateSandboxedIframes);
+
+  TestBrowserContext context_a;
+  TestBrowserContext context_b;
+
+  EXPECT_FALSE(SiteIsolationPolicy::IsPartialSiteIsolationEnabledGlobally());
+  EXPECT_FALSE(
+      SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled(context_a));
+  EXPECT_FALSE(
+      SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled(context_b));
+  EXPECT_FALSE(
+      SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled(context_a));
+  EXPECT_FALSE(
+      SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled(context_b));
+
+  context_a.EnablePartialSiteIsolation();
+
+  EXPECT_FALSE(SiteIsolationPolicy::IsPartialSiteIsolationEnabledGlobally());
+  EXPECT_TRUE(SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled(context_a));
+  EXPECT_FALSE(
+      SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled(context_b));
+  EXPECT_TRUE(
+      SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled(context_a));
+  EXPECT_FALSE(
+      SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled(context_b));
+
+  // Sandboxed iframe isolation should still respect kIsolateSandboxedIframes.
+  base::test::ScopedFeatureList disable_sandboxed_iframes;
+  disable_sandboxed_iframes.InitAndDisableFeature(
+      blink::features::kIsolateSandboxedIframes);
+  EXPECT_TRUE(SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled(context_a));
+  EXPECT_FALSE(
+      SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled(context_a));
+}
+
+TEST_F(PerBrowserContextPartialSiteIsolationTest,
+       GlobalKillSwitchesOverridePerBrowserContextOptIn) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(blink::features::kIsolateSandboxedIframes);
+
+  TestBrowserContext context;
+  context.EnablePartialSiteIsolation();
+  ASSERT_TRUE(SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled(context));
+  ASSERT_TRUE(SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled(context));
+
+  {
+    base::test::ScopedCommandLine disable_switch;
+    disable_switch.GetProcessCommandLine()->AppendSwitch(
+        switches::kDisableSiteIsolation);
+    EXPECT_FALSE(
+        SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled(context));
+    EXPECT_FALSE(
+        SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled(context));
+  }
+
+#if BUILDFLAG(IS_ANDROID)
+  {
+    base::test::ScopedCommandLine policy_switch;
+    policy_switch.GetProcessCommandLine()->AppendSwitch(
+        switches::kDisableSiteIsolationForPolicy);
+    EXPECT_FALSE(
+        SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled(context));
+    EXPECT_FALSE(
+        SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled(context));
+  }
+#endif
 }
 
 }  // namespace content

@@ -46,6 +46,7 @@ namespace content {
 class BackgroundSyncScheduler;
 class BrowserContextImpl;
 class BrowsingDataRemoverImpl;
+class BrowsingInstance;
 class DownloadManager;
 class NavigationStateKeepAlive;
 class PermissionController;
@@ -71,6 +72,7 @@ class CONTENT_EXPORT BrowserContextImpl {
   // See comments above `BrowserContext::FromUniqueToken()`.
   static BrowserContext* FromUniqueToken(
       const base::UnguessableToken& unique_token);
+  static const BrowserContextImpl* From(const BrowserContext* self);
   ~BrowserContextImpl();
 
   BrowserContextImpl(const BrowserContextImpl&) = delete;
@@ -206,6 +208,22 @@ class CONTENT_EXPORT BrowserContextImpl {
   // common case.
   bool HasShards() const;
 
+  // Implements BrowserContext::EnablePartialSiteIsolation(). See the comments
+  // there.
+  void EnablePartialSiteIsolation();
+
+  // Implements BrowserContext::CanEnablePartialSiteIsolation(). See the
+  // comments there.
+  bool CanEnablePartialSiteIsolation() const;
+
+  bool partial_site_isolation_enabled() const {
+    return partial_site_isolation_enabled_;
+  }
+
+  // Called from the `BrowsingInstance` constructor to record that at least one
+  // BrowsingInstance has been created for this BrowserContext.
+  void NotifyBrowsingInstanceCreated(base::PassKey<BrowsingInstance>);
+
  private:
   // Creates the media service for storing/retrieving WebRTC encoding and
   // decoding performance stats.  Exposed here rather than StoragePartition
@@ -311,6 +329,14 @@ class CONTENT_EXPORT BrowserContextImpl {
   // BrowserContext is used for navigations, so the mapping doesn't change while
   // content is loaded.
   base::flat_set<net::SchemefulSite> embedder_shard_sites_;
+
+  // Set to true if EnablePartialSiteIsolation() has been called for this
+  // BrowserContext.
+  bool partial_site_isolation_enabled_ = false;
+
+  // Set to true once any BrowsingInstance has been created for this
+  // BrowserContext.
+  bool has_created_browsing_instance_ = false;
 
   // TODO: crbug.com/40169693 - BrowserContext and BrowserContextImpl both have
   // WeakPtrFactories. Remove one once the inheritance is sorted out.

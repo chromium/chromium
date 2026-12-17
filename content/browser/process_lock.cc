@@ -184,14 +184,16 @@ bool ProcessLock::IsCompatibleWithWebExposedIsolation(
     return false;
   }
 
-  // Without SiteIsolation or partial SiteIsolation, DocumentIsolationPolicy is
-  // not backed by process isolation. If it is not backed by process isolation,
-  // a process that allows any site can host any context regardless of the
-  // cross-origin isolation status of the context set by
-  // DocumentIsolationPolicy.
+  // Without global SiteIsolation or partial SiteIsolation,
+  // DocumentIsolationPolicy is not backed by process isolation. If it is not
+  // backed by process isolation, a process that allows any site can host any
+  // context regardless of the cross-origin isolation status of the context set
+  // by DocumentIsolationPolicy. See the TODO in
+  // SiteInfo::RequiresDedicatedProcessInternal() for per-BrowserContext partial
+  // site isolation.
   if (AllowsAnySite() &&
       !SiteIsolationPolicy::UseDedicatedProcessesForAllSites() &&
-      !SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled() &&
+      !SiteIsolationPolicy::IsPartialSiteIsolationEnabledGlobally() &&
       base::FeatureList::IsEnabled(
           features::kDocumentIsolationPolicyWithoutSiteIsolation)) {
     return true;

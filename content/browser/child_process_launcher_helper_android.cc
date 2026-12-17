@@ -248,7 +248,7 @@ static bool JNI_ChildProcessLauncherHelperImpl_ServiceGroupImportanceEnabled(
   // such.
   return (SiteIsolationPolicy::AreIsolatedOriginsEnabled() ||
           SiteIsolationPolicy::UseDedicatedProcessesForAllSites() ||
-          SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled() ||
+          SiteIsolationPolicy::IsPartialSiteIsolationEnabledGlobally() ||
           SiteIsolationPolicy::ArePreloadedIsolatedOriginsEnabled()) &&
          (base::android::android_info::sdk_int() <
               base::android::android_info::SDK_VERSION_U ||

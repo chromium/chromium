@@ -257,7 +257,7 @@ class DocumentIsolationPolicyBrowserTest
     // With no SiteIsolation and no SiteInstanceGroup, the SiteInstances cannot
     // change.
     if (!SiteIsolationPolicy::UseDedicatedProcessesForAllSites() &&
-        !SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled() &&
+        !SiteIsolationPolicy::IsPartialSiteIsolationEnabledGlobally() &&
         !ShouldUseDefaultSiteInstanceGroup()) {
       EXPECT_EQ(site_instance_1, site_instance_2);
       return;
@@ -279,7 +279,7 @@ class DocumentIsolationPolicyBrowserTest
     // BrowsingInstance swap happens, or a top level error page is involved, the
     // two SiteInstances should be in different processes.
     if (AreAllSitesIsolatedForTesting() ||
-        SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled() ||
+        SiteIsolationPolicy::IsPartialSiteIsolationEnabledGlobally() ||
         has_bi_swap || si_swap == ExpectSISwap::kTopLevelError) {
       EXPECT_NE(site_instance_1->GetOrCreateProcessForTesting(),
                 site_instance_2->GetOrCreateProcessForTesting());
@@ -1023,7 +1023,7 @@ IN_PROC_BROWSER_TEST_P(DocumentIsolationPolicyBrowserTest,
     ASSERT_TRUE(non_dip_navigation.WaitForNavigationFinished());
 
     if (!SiteIsolationPolicy::UseDedicatedProcessesForAllSites() &&
-        !SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled() &&
+        !SiteIsolationPolicy::IsPartialSiteIsolationEnabledGlobally() &&
         !ShouldUseDefaultSiteInstanceGroup()) {
       // When no SiteInstance switching is available, the navigation does not
       // commit successfully.
@@ -1155,7 +1155,7 @@ IN_PROC_BROWSER_TEST_P(DocumentIsolationPolicyBrowserTest,
                        NoProcessReuseForDIPProcesses) {
   // This test only makes sense if it's possible to switch SiteInstances.
   if (!AreAllSitesIsolatedForTesting() &&
-      !SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled() &&
+      !SiteIsolationPolicy::IsPartialSiteIsolationEnabledGlobally() &&
       !ShouldUseDefaultSiteInstanceGroup()) {
     GTEST_SKIP();
   }
@@ -1183,7 +1183,7 @@ IN_PROC_BROWSER_TEST_P(DocumentIsolationPolicyBrowserTest,
           new_shell->web_contents()->GetPrimaryMainFrame()->GetSiteInstance()));
   EXPECT_NE(initial_site_instance, new_shell_instance);
   if (AreAllSitesIsolatedForTesting() ||
-      SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled()) {
+      SiteIsolationPolicy::IsPartialSiteIsolationEnabledGlobally()) {
     // The page and its popup should be in different processes even though the
     // process limit was reached.
     EXPECT_NE(initial_site_instance->GetProcess(),
@@ -1344,7 +1344,7 @@ IN_PROC_BROWSER_TEST_P(DocumentIsolationPolicyBrowserTest,
 IN_PROC_BROWSER_TEST_P(DocumentIsolationPolicyBrowserTest, DipOriginKeyed) {
   // This test only makes sense if it's possible to switch SiteInstances.
   if (!AreAllSitesIsolatedForTesting() &&
-      !SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled() &&
+      !SiteIsolationPolicy::IsPartialSiteIsolationEnabledGlobally() &&
       !ShouldUseDefaultSiteInstanceGroup()) {
     GTEST_SKIP();
   }
@@ -1374,7 +1374,7 @@ IN_PROC_BROWSER_TEST_P(DocumentIsolationPolicyBrowserTest,
                        DipAgentClusterKeyUsesOrigin) {
   // This test only makes sense if it's possible to switch SiteInstances.
   if (!AreAllSitesIsolatedForTesting() &&
-      !SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled() &&
+      !SiteIsolationPolicy::IsPartialSiteIsolationEnabledGlobally() &&
       !ShouldUseDefaultSiteInstanceGroup()) {
     GTEST_SKIP();
   }
@@ -2112,7 +2112,7 @@ IN_PROC_BROWSER_TEST_P(DocumentIsolationPolicyBrowserTest,
   SiteInstanceImpl* main_si = main_document->GetSiteInstance();
   SiteInstanceImpl* iframe_si = sub_document->GetSiteInstance();
   if (AreAllSitesIsolatedForTesting() ||
-      SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled()) {
+      SiteIsolationPolicy::IsPartialSiteIsolationEnabledGlobally()) {
     // The parent and its child frame are in different processes, so it's not
     // possible to transfer a SharedArrayBuffer between the two of them.
     EXPECT_NE(iframe_si->GetProcess(), main_si->GetProcess());

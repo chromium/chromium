@@ -3162,7 +3162,8 @@ IN_PROC_BROWSER_TEST_F(OrbAndCorsExtensionBrowserTest,
 
   // Under Site Isolation, verify the frame lacks extension factory privileges.
   // Without isolation, the frame shares the process and inherits privileges.
-  if (content::SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled()) {
+  if (content::SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled(
+          *main_frame->GetBrowserContext())) {
     EXPECT_NE(main_frame->GetProcess(), sandboxed_frame->GetProcess());
     EXPECT_FALSE(sandboxed_params->unsafe_non_webby_initiator);
   } else {

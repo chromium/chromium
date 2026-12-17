@@ -6,6 +6,8 @@
 
 #include "base/check_op.h"
 #include "base/command_line.h"
+#include "base/types/pass_key.h"
+#include "content/browser/browser_context_impl.h"
 #include "content/browser/origin_agent_cluster_isolation_state.h"
 #include "content/browser/security/cpsp/child_process_security_policy_impl.h"
 #include "content/browser/site_info.h"
@@ -42,7 +44,9 @@ BrowsingInstance::BrowsingInstance(
       default_site_instance_group_(nullptr),
       web_exposed_isolation_info_(web_exposed_isolation_info),
       is_fixed_storage_partition_(is_fixed_storage_partition) {
-  CHECK(browser_context, base::NotFatalUntil::M160);
+  CHECK(browser_context);
+  BrowserContextImpl::From(browser_context)
+      ->NotifyBrowsingInstanceCreated(base::PassKey<BrowsingInstance>());
   if (is_guest) {
     CHECK(is_fixed_storage_partition);
   }

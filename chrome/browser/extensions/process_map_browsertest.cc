@@ -1018,7 +1018,8 @@ IN_PROC_BROWSER_TEST_F(ProcessMapBrowserTest,
   GURL frame_url =
       embedded_test_server()->GetURL("example.com", "/simple.html");
   bool expect_subframes_isolated_from_each_other =
-      content::SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled();
+      content::SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled(
+          *profile());
   // The subframes should be cross-process to each other, and the sandboxed
   // frame should be in a sandboxed SiteInstance. Web-based content inside an
   // extension is always cross-process to the extension frame that contains it.
@@ -1036,9 +1037,11 @@ IN_PROC_BROWSER_TEST_F(ProcessMapBrowserTest,
   // same-process to the extension frame that contains it, unless
   // IsolateSandboxedIframes is enabled, in which case it is cross-process.
   bool expect_subframes_isolated_from_each_other =
-      content::SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled();
+      content::SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled(
+          *profile());
   bool expect_sandboxed_subframe_isolated_from_extension_page =
-      content::SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled();
+      content::SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled(
+          *profile());
   VerifyWhetherSubframesAreIsolated(
       frame_url, /*content=*/std::string(),
       expect_subframes_isolated_from_each_other,
@@ -1053,9 +1056,11 @@ IN_PROC_BROWSER_TEST_F(ProcessMapBrowserTest,
   // same-process to the extension frame that contains it, unless
   // IsolateSandboxedIframes is enabled, in which case it is cross-process.
   bool expect_subframes_isolated_from_each_other =
-      content::SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled();
+      content::SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled(
+          *profile());
   bool expect_sandboxed_subframe_isolated_from_extension_page =
-      content::SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled();
+      content::SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled(
+          *profile());
   VerifyWhetherSubframesAreIsolated(
       frame_url, /*content=*/std::string("foo"),
       expect_subframes_isolated_from_each_other,
@@ -1249,7 +1254,8 @@ IN_PROC_BROWSER_TEST_F(ProcessMapBrowserTest,
   // The two manifest-sandboxed frames will be in the same process, regardless
   // of whether IsolateSandboxedIframes is enabled or not.
   EXPECT_EQ(other_sandboxed_frame_process_id, sandboxed_frame_process_id);
-  if (content::SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled()) {
+  if (content::SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled(
+          *profile())) {
     EXPECT_NE(main_frame_process_id, sandboxed_frame_process_id);
     EXPECT_FALSE(process_map()->IsPrivilegedExtensionProcess(
         *extension, sandboxed_frame_process_id));
@@ -1377,7 +1383,8 @@ IN_PROC_BROWSER_TEST_F(ProcessMapBrowserTest,
   content::RenderProcessHost& sandboxed_frame_process =
       *sandboxed_frame->GetProcess();
 
-  if (content::SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled()) {
+  if (content::SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled(
+          *profile())) {
     EXPECT_NE(main_frame_process.GetID(), sandboxed_frame_process.GetID());
   } else {
     EXPECT_EQ(main_frame_process.GetID(), sandboxed_frame_process.GetID());
@@ -1392,7 +1399,8 @@ IN_PROC_BROWSER_TEST_F(ProcessMapBrowserTest,
       nullptr, main_frame_process, {},
       "main frame process without extension passed");
 
-  if (content::SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled()) {
+  if (content::SiteIsolationPolicy::AreIsolatedSandboxedIframesEnabled(
+          *profile())) {
     RunCanProcessHostContextTypeChecks(
         extension, sandboxed_frame_process, {},
         "sandboxed frame process with extension passed");

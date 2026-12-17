@@ -24,7 +24,7 @@ namespace site_isolation {
 // which can be shared between content embedders. This supplements
 // content::SiteIsolationPolicy with features that may be useful to embedders.
 //
-// These methods can be called from any thread.
+// Unless otherwise stated, these methods can be called from any thread.
 class SiteIsolationPolicy {
  public:
   SiteIsolationPolicy() = delete;
@@ -32,12 +32,16 @@ class SiteIsolationPolicy {
   SiteIsolationPolicy& operator=(const SiteIsolationPolicy&) = delete;
 
   // Returns true if the site isolation mode for isolating sites where users
-  // enter passwords is enabled.
-  static bool IsIsolationForPasswordSitesEnabled();
+  // enter passwords is enabled for `browser_context`. Must be called on the UI
+  // thread.
+  static bool IsIsolationForPasswordSitesEnabled(
+      const content::BrowserContext& browser_context);
 
   // Returns true if the site isolation mode for isolating sites where users
-  // log in via OAuth, as determined by runtime heuristics.
-  static bool IsIsolationForOAuthSitesEnabled();
+  // log in via OAuth, as determined by runtime heuristics, is enabled for
+  // `browser_context`. Must be called on the UI thread.
+  static bool IsIsolationForOAuthSitesEnabled(
+      const content::BrowserContext& browser_context);
 
   // Returns true if the isolation mode for isolating origins that match
   // Jitless policy exceptions is enabled.
@@ -99,8 +103,10 @@ class SiteIsolationPolicy {
   static bool ShouldDisableOriginIsolationDueToMemoryThreshold();
 
   // Returns true if the PDF compositor should be enabled to allow out-of-
-  // process iframes (OOPIF's) to print properly.
-  static bool ShouldPdfCompositorBeEnabledForOopifs();
+  // process iframes (OOPIF's) to print properly in `browser_context`. Must be
+  // called on the UI thread.
+  static bool ShouldPdfCompositorBeEnabledForOopifs(
+      const content::BrowserContext& browser_context);
 
   // When set to true bypasses the caching of the results of
   // ShouldDisableSiteIsolationDueToMemoryThreshold(). Setting to false allows
