@@ -10,6 +10,7 @@
 #include "base/path_service.h"
 #include "base/scoped_observation.h"
 #include "base/strings/strcat.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/simple_test_tick_clock.h"
@@ -46,12 +47,15 @@
 #include "chrome/browser/ui/views/picture_in_picture/document_pip_frame_view.h"
 #include "chrome/browser/ui/views/picture_in_picture/document_pip_host.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
+#include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
+#include "chrome/browser/web_applications/web_app_install_info.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/chrome_test_path_utils.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/enterprise/isolated_mode/scoped_isolated_mode_override_for_testing.h"
+#include "components/javascript_dialogs/tab_modal_dialog_manager.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/metrics/content/subprocess_metrics_provider.h"
 #include "components/permissions/permission_decision_auto_blocker.h"
@@ -2527,8 +2531,12 @@ IN_PROC_BROWSER_TEST_F(AutoPictureInPictureTabHelperBrowserTest,
   // The pip window should still be open.
   EXPECT_TRUE(original_web_contents->HasPictureInPictureDocument());
 
-  // Switch back to the original tab.
+  // Switch back to the original tab and let any posted exit task run.
   SwitchToExistingTab(original_web_contents);
+  base::RunLoop run_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
 
   // The pip window should still be open.
   EXPECT_TRUE(original_web_contents->HasPictureInPictureDocument());
@@ -3311,6 +3319,75 @@ IN_PROC_BROWSER_TEST_P(
   CheckPromptResultUkmRecorded(web_contents->GetLastCommittedURL(),
                                UkmEntry::kMediaPlaybackName,
                                PromptResult::kAllowOnce);
+}
+
+IN_PROC_BROWSER_TEST_P(
+    AutoPictureInPictureWithVideoPlaybackDocumentPipBackendBrowserTest,
+    OpenURLFromTabWithDialogAndNavigateExistingApp) {
+  LoadAutoDocumentPipPage(browser(), "a.com");
+  auto* web_contents = browser()->GetTabStripModel()->GetActiveWebContents();
+  const GURL app_url = web_contents->GetLastCommittedURL();
+
+  auto web_app_info = web_app::WebAppInstallInfo::CreateForTesting(
+      app_url, blink::mojom::DisplayMode::kStandalone,
+      web_app::mojom::UserDisplayMode::kBrowser,
+      blink::mojom::ManifestLaunchHandler_ClientMode::kNavigateExisting);
+  web_app::test::InstallWebApp(browser()->GetProfile(),
+                               std::move(web_app_info));
+
+  PlayVideo(web_contents);
+  WaitForAudioFocusGained();
+  WaitForMediaSessionPlaying(web_contents);
+  SetExpectedHasHighEngagement(true);
+  WaitForWasRecentlyAudible(web_contents);
+
+  SwitchToNewTabAndWaitForAutoPip();
+  ASSERT_TRUE(web_contents->HasPictureInPictureDocument());
+  auto* pip_contents =
+      PictureInPictureWindowManager::GetInstance()->GetChildWebContents();
+  ASSERT_TRUE(pip_contents);
+  ASSERT_TRUE(content::WaitForLoadStop(pip_contents));
+  ExpectPipBackend(pip_contents);
+
+  if (auto* const overlay_view = GetOverlayViewFromDocumentPipWindow()) {
+    ASSERT_TRUE(WaitForAutoPipSettingView(overlay_view));
+    overlay_view->get_view_for_testing()->simulate_button_press_for_testing(
+        AutoPipSettingView::UiResult::kAllowOnce);
+  }
+
+  pip_contents->Focus();
+  auto* dialog_manager =
+      javascript_dialogs::TabModalDialogManager::FromWebContents(pip_contents);
+  ASSERT_TRUE(dialog_manager);
+  base::RunLoop dialog_shown;
+  dialog_manager->SetDialogShownCallbackForTesting(dialog_shown.QuitClosure());
+  content::ExecuteScriptAsync(pip_contents, "alert('test dialog');");
+  dialog_shown.Run();
+  ASSERT_TRUE(dialog_manager->IsShowingDialogForTesting());
+
+  content::OpenURLParams params(
+      app_url, content::Referrer(),
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui::PAGE_TRANSITION_LINK,
+      /*is_renderer_initiated=*/true);
+  params.user_gesture = true;
+  params.initiator_origin = url::Origin::Create(app_url);
+
+  content::MediaStartStopObserver exit_pip_observer(
+      web_contents,
+      content::MediaStartStopObserver::Type::kExitPictureInPicture);
+
+  content::WebContents* result = pip_contents->GetDelegate()->OpenURLFromTab(
+      pip_contents, params, base::NullCallback());
+  EXPECT_NE(nullptr, result);
+  if (!standalone_enabled()) {
+    EXPECT_EQ(web_contents, result);
+    exit_pip_observer.Wait();
+    EXPECT_FALSE(web_contents->HasPictureInPictureDocument());
+  }
+  // When `standalone_enabled()` is true, `DocumentPipHost::OpenURLFromTab()`
+  // forwards via `opener` (`web_contents`) rather than `pip_contents`, so
+  // `Navigate()` opens a new `WebContents` instead of reusing `web_contents`.
 }
 
 IN_PROC_BROWSER_TEST_F(

@@ -251,11 +251,20 @@ class AutoPictureInPictureTabHelper
   //   * Invalidates async tasks weak ptr factory.
   void StopAndResetAsyncTasks();
 
+  void MaybeEnterAndScheduleAsyncTasks();
+
   void MaybeExitAutoPictureInPicture();
 
   void MaybeExitAutoPictureInPictureIfTabIsActiveAndVisible();
 
+  void MaybeExitAutoPictureInPictureIfTabIsActiveAndUnoccluded();
+
   bool IsTabActiveAndVisible() const;
+
+  // Returns true if the current tab activation and window occlusion state
+  // should trigger auto picture-in-picture (either backgrounded in a
+  // non-occluded window, or active in an occluded window).
+  bool ShouldTriggerAutoPictureInPicture() const;
 
   void MaybeStartOrStopObservers();
 

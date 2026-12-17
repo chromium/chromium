@@ -485,8 +485,13 @@ void AutoPictureInPictureTabHelper::OnTabActivatedChanged(
       active_tab_helper->OnTabBecameActive();
     }
 
-    MaybeEnterAutoPictureInPicture();
-    MaybeScheduleAsyncTasks();
+    // Post entry so any auto-PiP exit posted by the newly active tab runs
+    // first and tab-switch state has settled before we check eligibility.
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(
+            &AutoPictureInPictureTabHelper::MaybeEnterAndScheduleAsyncTasks,
+            weak_factory_.GetWeakPtr()));
   }
 }
 
@@ -501,24 +506,19 @@ void AutoPictureInPictureTabHelper::OnOcclusionStateChanged(
   switch (occlusion_state) {
     case OcclusionState::kOccluded:
       if (!is_in_picture_in_picture_) {
-        MaybeEnterAutoPictureInPicture();
-        MaybeScheduleAsyncTasks();
+        MaybeEnterAndScheduleAsyncTasks();
       }
       break;
     case OcclusionState::kVisible:
-      if (is_in_auto_picture_in_picture_) {
-        // Exit asynchronously so we don't close the picture-in-picture window
-        // while inside a visibility/occlusion observer notification (e.g. while
-        // a child dialog widget is in the middle of showing).
-        base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-            FROM_HERE,
-            base::BindOnce(
-                &AutoPictureInPictureTabHelper::
-                    MaybeExitAutoPictureInPictureIfTabIsActiveAndVisible,
-                weak_factory_.GetWeakPtr()));
-      } else {
-        MaybeExitAutoPictureInPicture();
-      }
+      // Exit asynchronously so we don't close the picture-in-picture window
+      // while inside a visibility/occlusion observer notification (e.g. while
+      // a child dialog widget is in the middle of showing).
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE,
+          base::BindOnce(
+              &AutoPictureInPictureTabHelper::
+                  MaybeExitAutoPictureInPictureIfTabIsActiveAndVisible,
+              weak_factory_.GetWeakPtr()));
       break;
     case OcclusionState::kHidden:
       // Don't make any changes for a hidden state. If we're already in autopip
@@ -620,6 +620,9 @@ void AutoPictureInPictureTabHelper::MediaSessionActionsChanged(
 }
 
 void AutoPictureInPictureTabHelper::MaybeEnterAutoPictureInPicture() {
+  if (!ShouldTriggerAutoPictureInPicture()) {
+    return;
+  }
   if (!IsEligibleForAutoPictureInPicture(
           /*should_record_blocking_metrics=*/true)) {
     if (!IsUsingCameraOrMicrophone() && !has_safe_url_) {
@@ -649,7 +652,7 @@ void AutoPictureInPictureTabHelper::MaybeScheduleAsyncTasks() {
   //
   // The `blocked_due_to_content_setting_` check is performed to prevent
   // recording duplicate entries for blocking metrics.
-  if (is_in_picture_in_picture_ ||
+  if (!ShouldTriggerAutoPictureInPicture() || is_in_picture_in_picture_ ||
       !(content::MediaSession::GetIfExists(web_contents())) ||
       blocked_due_to_content_setting_ || IsUsingCameraOrMicrophone() ||
       IsEligibleForAutoPictureInPicture(
@@ -678,6 +681,11 @@ void AutoPictureInPictureTabHelper::StopAndResetAsyncTasks() {
   has_safe_url_ = false;
 }
 
+void AutoPictureInPictureTabHelper::MaybeEnterAndScheduleAsyncTasks() {
+  MaybeEnterAutoPictureInPicture();
+  MaybeScheduleAsyncTasks();
+}
+
 void AutoPictureInPictureTabHelper::MaybeExitAutoPictureInPicture() {
   blocked_due_to_content_setting_ = false;
   MaybeRecordPictureInPictureChanged(false);
@@ -695,7 +703,18 @@ void AutoPictureInPictureTabHelper::MaybeExitAutoPictureInPicture() {
 
 void AutoPictureInPictureTabHelper::
     MaybeExitAutoPictureInPictureIfTabIsActiveAndVisible() {
-  if (!is_in_auto_picture_in_picture_ || !IsTabActiveAndVisible()) {
+  if (!IsTabActiveAndVisible()) {
+    return;
+  }
+  MaybeExitAutoPictureInPicture();
+}
+
+void AutoPictureInPictureTabHelper::
+    MaybeExitAutoPictureInPictureIfTabIsActiveAndUnoccluded() {
+  if (!tab_observer_helper_->IsTabActivated() ||
+      (window_occlusion_helper_ &&
+       window_occlusion_helper_->GetOcclusionState() ==
+           OcclusionState::kOccluded)) {
     return;
   }
   MaybeExitAutoPictureInPicture();
@@ -706,6 +725,13 @@ bool AutoPictureInPictureTabHelper::IsTabActiveAndVisible() const {
          (!window_occlusion_helper_ ||
           window_occlusion_helper_->GetOcclusionState() ==
               OcclusionState::kVisible);
+}
+
+bool AutoPictureInPictureTabHelper::ShouldTriggerAutoPictureInPicture() const {
+  const bool is_occluded = window_occlusion_helper_ &&
+                           window_occlusion_helper_->GetOcclusionState() ==
+                               OcclusionState::kOccluded;
+  return tab_observer_helper_->IsTabActivated() ? is_occluded : !is_occluded;
 }
 
 void AutoPictureInPictureTabHelper::MaybeStartOrStopObservers() {
@@ -1155,7 +1181,17 @@ void AutoPictureInPictureTabHelper::OnTabBecameActive() {
   // we don't know whether the outgoing or incoming tab will be notified first.
   // As a result, the outgoing tab notifies the incoming tab unconditionally, so
   // that the incoming tab has the opportunity to close pip.
-  MaybeExitAutoPictureInPicture();
+
+  // Exit asynchronously so we don't close the picture-in-picture window
+  // synchronously inside a tab activation notification (e.g. while
+  // Navigate() / OpenURLFromTab() still holds a pointer to the PiP
+  // WebContents on the call stack).
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(
+          &AutoPictureInPictureTabHelper::
+              MaybeExitAutoPictureInPictureIfTabIsActiveAndUnoccluded,
+          weak_factory_.GetWeakPtr()));
 
 #if !BUILDFLAG(IS_ANDROID)
   // This call will be a no-op for non-autopip windows, since the autopip HaTS

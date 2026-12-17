@@ -1343,11 +1343,14 @@ base::WeakPtr<content::NavigationHandle> NavigateImpl(
           }
         }
       }
+      base::WeakPtr<WebContents> weak_source_contents =
+          params->source_contents ? params->source_contents->GetWeakPtr()
+                                  : nullptr;
       params->browser->GetTabStripModel()->ActivateTabAt(
           singleton_index, TabStripUserGestureDetails(gesture_type));
       // Close tab after switch so index remains correct.
-      if (should_close_this_tab) {
-        params->source_contents->Close();
+      if (should_close_this_tab && weak_source_contents) {
+        weak_source_contents->Close();
       }
     }
   }
