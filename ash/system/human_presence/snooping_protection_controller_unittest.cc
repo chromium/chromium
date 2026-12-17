@@ -287,9 +287,9 @@ TEST_F(SnoopingProtectionControllerTestPresent, Oobe) {
   TestSessionControllerClient* session = GetSessionControllerClient();
 
   // Simulate end of OOBE when user is logged in.
-  SimulateUserLogin(
-      {.account_id = AccountId::FromUserEmail("testuser@gmail.com"),
-       .is_new_profile = true},
+  // TODO(crbug.com/473653626): Migrate to AddNewUserThenLogIn().
+  SimulateNewUserFirstLogin(
+      {.account_id = AccountId::FromUserEmail("testuser@gmail.com")},
       /*activate_session=*/false);
   session->SetSessionState(session_manager::SessionState::OOBE);
 

@@ -114,8 +114,6 @@ class AshTestHelper {
     // be logged in by `LogIn()` later.
     // `LoginInfo::account_id` must be specified. For regular and child users,
     // the AccountId must have a GaiaId.
-    // `LoginInfo::is_new_profile` must be false, because the users are
-    // existing users.
     // Empty by default, i.e. no user session is started during `SetUp()`.
     // Use `DefaultUsers()` to log in a single default user. When adding
     // multiple users, explicitly specifying a distinct `LoginInfo::account_id`
@@ -223,7 +221,21 @@ class AshTestHelper {
   // `UserSessionTestEnvironment` must be created by `AshTestHelper`.
   void LogIn(const AccountId& account_id);
 
-  // Returns true if a user has been logged in via `LogIn()`.
+  // Adds a new user from `login_info`, then logs in the user as a new user,
+  // i.e., the first login of the user. `login_info.account_id` must be
+  // specified, and must not be registered to UserManager yet. For regular and
+  // child users, it must have a GaiaId. `login_info.initial_login` is not
+  // used. As users can be added to UserManager only before the first login,
+  // this works only when there is no user session, both in SessionManager and
+  // in ash's SessionController (e.g. logged in via `SimulateUserLogin()`).
+  // CHECKed.
+  // As in production, logging out is not supported, so
+  // `AshTestBase::ClearLogin()` cannot be used after this.
+  // `UserSessionTestEnvironment` must be created by `AshTestHelper`.
+  void AddNewUserThenLogIn(const LoginInfo& login_info);
+
+  // Returns true if a user has been logged in via `LogIn()` or
+  // `AddNewUserThenLogIn()`.
   bool IsLoggedInViaLogIn() const { return logged_in_via_log_in_; }
 
   // Simulates a user sign-in. It creates and adds a new session based on the
@@ -233,6 +245,11 @@ class AshTestHelper {
   // `TestSessionControllerClient::AddUserSession` for more details.
   AccountId SimulateUserLogin(const LoginInfo& login_info,
                               bool activate_session = true);
+
+  // Similar to `SimulateUserLogin()`, but the user is logged in as a new user.
+  // Deprecated: use `AddNewUserThenLogIn()` instead.
+  AccountId SimulateNewUserFirstLogin(const LoginInfo& login_info,
+                                      bool activate_session = true);
 
   // Stabilizes the variable UI components (such as the battery view).
   void StabilizeUIForPixelTest();
@@ -303,6 +320,21 @@ class AshTestHelper {
   // Registers the user specified by `login_info` to UserManager via
   // `user_session_test_environment_`. `login_info.account_id` must be set.
   void RegisterUser(const LoginInfo& login_info);
+
+  // Implementation of `LogIn()` and `AddNewUserThenLogIn()`. `new_user`
+  // indicates whether the user is logged in as a new user.
+  // `given_login_info` is the information of the user given via
+  // `InitParams::users` or `AddNewUserThenLogIn()`, or nullptr if not
+  // available.
+  void LogInInternal(const AccountId& account_id,
+                     bool new_user,
+                     const LoginInfo* given_login_info);
+
+  // Logs in to ash's SessionController. Implementation of
+  // `SimulateUserLogin()` and `SimulateNewUserFirstLogin()`.
+  AccountId LogInAsh(const LoginInfo& login_info,
+                     bool activate_session,
+                     bool is_new_profile);
 
   // Returns `LoginInfo` given via `InitParams::users` for `account_id`, or
   // nullptr if not found.

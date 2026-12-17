@@ -37,9 +37,6 @@ struct LoginInfo {
   // ephemeral.
   bool is_ephemeral = false;
 
-  // True indicates whether the logged-in account is new.
-  bool is_new_profile = false;
-
   // The user's given name.
   std::optional<std::string> given_name;
 

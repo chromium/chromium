@@ -87,7 +87,9 @@ class TestSessionControllerClient final : public SessionControllerClient {
   // `login_info.init_pref_service_value` if provided). However, if
   // `pref_service_must_exist_` is set to true, the PrefService for the account
   // must already exist, or it will result in CHECK failure.
-  AccountId AddUserSession(const LoginInfo& login_info);
+  // `is_new_profile` indicates whether the logged-in account is new.
+  AccountId AddUserSession(const LoginInfo& login_info,
+                           bool is_new_profile = false);
 
   // Synchronously lock screen by requesting screen lock and waiting for the
   // request to complete.

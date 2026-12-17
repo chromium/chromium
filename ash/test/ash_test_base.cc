@@ -454,6 +454,13 @@ void AshTestBase::LogIn(const AccountId& account_id) {
   }
 }
 
+void AshTestBase::AddNewUserThenLogIn(const LoginInfo& login_info) {
+  ash_test_helper_->AddNewUserThenLogIn(login_info);
+  if (pixel_test_helper_) {
+    pixel_test_helper_->StabilizeUi();
+  }
+}
+
 AccountId AshTestBase::SimulateUserLogin(const LoginInfo& info,
                                          bool activate_session) {
   auto account_id = ash_test_helper_->SimulateUserLogin(info, activate_session);
@@ -472,10 +479,14 @@ void AshTestBase::SimulateUserLogin(const AccountId& account_id) {
 
 AccountId AshTestBase::SimulateNewUserFirstLogin(
     const std::string& user_email) {
-  auto account_id = ash_test_helper_->SimulateUserLogin(
-      {.account_id = AccountId::FromUserEmail(user_email),
-       .is_new_profile = true});
+  return SimulateNewUserFirstLogin(
+      {.account_id = AccountId::FromUserEmail(user_email)});
+}
 
+AccountId AshTestBase::SimulateNewUserFirstLogin(const LoginInfo& login_info,
+                                                 bool activate_session) {
+  auto account_id =
+      ash_test_helper_->SimulateNewUserFirstLogin(login_info, activate_session);
   if (pixel_test_helper_) {
     pixel_test_helper_->StabilizeUi();
   }
@@ -515,8 +526,9 @@ void AshTestBase::SetAccessibilityPanelHeight(int panel_height) {
 
 void AshTestBase::ClearLogin() {
   CHECK(!ash_test_helper_->IsLoggedInViaLogIn())
-      << "ClearLogin() is not supported after LogIn(), as logging out is not "
-         "supported in production";
+      << "ClearLogin() is not supported after LogIn() or "
+         "AddNewUserThenLogIn(), as logging out is not supported in "
+         "production";
   GetSessionControllerClient()->Reset();
   Shell::Get()->RecreateMultiUserWindowManagerForTesting();
 }

@@ -327,4 +327,67 @@ TEST(AshTestHelperLogInTest, Guest) {
   ash_test_helper.TearDown();
 }
 
+TEST(AshTestHelperLogInTest, AddNewUserThenLogIn) {
+  base::test::TaskEnvironment task_environment{
+      base::test::TaskEnvironment::MainThreadType::UI};
+  auto local_state = CreateLocalState();
+  AshTestHelper ash_test_helper;
+  ash_test_helper.SetUp({.local_state = local_state.get()});
+
+  const AccountId kUser =
+      AccountId::FromUserEmailGaiaId("new@example.com", GaiaId("fake-gaia-id"));
+  auto* user_manager = user_manager::UserManager::Get();
+  ASSERT_FALSE(user_manager->FindUser(kUser));
+
+  ash_test_helper.AddNewUserThenLogIn({.account_id = kUser});
+  ExpectActiveUser(kUser);
+  EXPECT_TRUE(user_manager->FindUser(kUser));
+  EXPECT_TRUE(user_manager->IsCurrentUserNew());
+
+  const UserSession* session =
+      Shell::Get()->session_controller()->GetPrimaryUserSession();
+  ASSERT_TRUE(session);
+  EXPECT_EQ(user_manager::UserType::kRegular, session->user_info.type);
+  EXPECT_TRUE(session->user_info.is_new_profile);
+
+  ash_test_helper.TearDown();
+}
+
+TEST(AshTestHelperLogInTest, AddNewUserThenLogInWithLoginInfo) {
+  base::test::TaskEnvironment task_environment{
+      base::test::TaskEnvironment::MainThreadType::UI};
+  auto local_state = CreateLocalState();
+  AshTestHelper ash_test_helper;
+  ash_test_helper.SetUp({.local_state = local_state.get()});
+
+  const AccountId kUser = AccountId::FromUserEmailGaiaId(
+      "child@example.com", GaiaId("fake-gaia-id"));
+  ash_test_helper.AddNewUserThenLogIn({
+      .account_id = kUser,
+      .display_email = "Child@example.com",
+      .user_type = user_manager::UserType::kChild,
+      .init_pref_service_value =
+          base::DictValue().Set(prefs::kAccessibilityLargeCursorEnabled, true),
+      .given_name = "Given",
+      .is_account_managed = true,
+  });
+  ExpectActiveUser(kUser);
+  EXPECT_TRUE(user_manager::UserManager::Get()->IsCurrentUserNew());
+
+  auto* session_controller = Shell::Get()->session_controller();
+  const UserSession* session = session_controller->GetPrimaryUserSession();
+  ASSERT_TRUE(session);
+  EXPECT_EQ(user_manager::UserType::kChild, session->user_info.type);
+  EXPECT_EQ("Child@example.com", session->user_info.display_email);
+  EXPECT_EQ("Given", session->user_info.given_name);
+  EXPECT_TRUE(session->user_info.is_managed);
+  EXPECT_TRUE(session->user_info.is_new_profile);
+
+  PrefService* prefs = session_controller->GetUserPrefServiceForUser(kUser);
+  ASSERT_TRUE(prefs);
+  EXPECT_TRUE(prefs->GetBoolean(prefs::kAccessibilityLargeCursorEnabled));
+
+  ash_test_helper.TearDown();
+}
+
 }  // namespace ash

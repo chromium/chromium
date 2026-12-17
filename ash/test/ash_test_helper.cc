@@ -23,6 +23,7 @@
 #include "ash/public/cpp/test/test_system_tray_client.h"
 #include "ash/quick_pair/common/fake_quick_pair_browser_delegate.h"
 #include "ash/quick_pair/keyed_service/fake_quick_pair_mediator_factory.h"
+#include "ash/session/session_controller_impl.h"
 #include "ash/session/test_pref_service_provider.h"
 #include "ash/session/test_session_controller_client.h"
 #include "ash/shelf/shelf_test_util.h"
@@ -425,9 +426,6 @@ void AshTestHelper::SetUp(InitParams init_params) {
     users_ = std::move(init_params.users);
     for (const auto& user : users_) {
       CHECK(user.account_id) << "LoginInfo::account_id must be specified";
-      CHECK(!user.is_new_profile)
-          << "InitParams::users are existing users, so is_new_profile must "
-             "be false";
       if (user.user_type == user_manager::UserType::kGuest) {
         // As in production, a guest user is not registered in advance, but
         // created on login.
@@ -701,83 +699,34 @@ void AshTestHelper::LogIn(const AccountId& account_id) {
         << "Guest user must not be registered in advance";
     CHECK(user_session_test_environment_->AddGuestUser());
   }
-  const user_manager::User* user = user_manager->FindUser(account_id);
-  CHECK(user) << account_id << " is not registered";
-  const AccountId registered_account_id = user->GetAccountId();
+  LogInInternal(account_id, /*new_user=*/false, FindLoginInfo(account_id));
+}
 
-  // Build LoginInfo for ash's SessionController.
-  // TODO(crbug.com/473653626): All the information should be taken from
-  // UserManager etc. Currently, the information given via
-  // InitParams::users is used if available, and for users registered in
-  // other ways (e.g. `user_session_test_environment().Add*User()`), only the
-  // user type is taken from UserManager. Having multiple paths should be
-  // transitional.
-  LoginInfo login_info;
-  if (const LoginInfo* registered = FindLoginInfo(registered_account_id)) {
-    login_info.display_email = registered->display_email;
-    if (registered->init_pref_service_value) {
-      login_info.init_pref_service_value =
-          registered->init_pref_service_value->Clone();
-    }
-    login_info.is_ephemeral = registered->is_ephemeral;
-    login_info.given_name = registered->given_name;
-    login_info.is_account_managed = registered->is_account_managed;
-  }
-  login_info.account_id = registered_account_id;
-  login_info.user_type = user->GetType();
-
-  user_session_test_environment_->LogIn(registered_account_id);
-  logged_in_via_log_in_ = true;
-
-  // In production, whether the screen can be locked is given to ash's
-  // SessionController based on the users (see User::CanLock()). Allow it
-  // here on the first login, and SimulateUserLogin() below disallows it for
-  // kiosk and guest users.
-  // TODO(crbug.com/473653626): Take it from UserManager.
-  auto* session_manager = session_manager::SessionManager::Get();
-  if (session_manager->sessions().size() == 1) {
-    session_controller_client_->SetCanLockScreen(true);
-  }
-  SimulateUserLogin(login_info);
-
-  // For a secondary user, SessionManager switches the active session on the
-  // Profile creation, which happens only if UserSessionTestEnvironment has
-  // the Delegate. Switch here otherwise.
-  if (CHECK_DEREF(session_manager->GetActiveSession()).account_id() !=
-      registered_account_id) {
-    session_manager->SwitchActiveSession(registered_account_id);
-  }
+void AshTestHelper::AddNewUserThenLogIn(const LoginInfo& login_info) {
+  CHECK(user_session_test_environment_)
+      << "AddNewUserThenLogIn() requires UserSessionTestEnvironment "
+         "created by AshTestHelper";
+  // As in production, a new user can be added only before the first login.
+  CHECK(session_manager::SessionManager::Get()->sessions().empty())
+      << "AddNewUserThenLogIn() must be called before any login";
+  CHECK_EQ(Shell::Get()->session_controller()->NumberOfLoggedInUsers(), 0)
+      << "AddNewUserThenLogIn() must be called before any login";
+  CHECK(login_info.account_id) << "LoginInfo::account_id must be specified";
+  const AccountId& account_id = *login_info.account_id;
+  CHECK(!user_manager::UserManager::Get()->FindUser(account_id))
+      << account_id << " is already registered";
+  RegisterUser(login_info);
+  LogInInternal(account_id, /*new_user=*/true, &login_info);
 }
 
 AccountId AshTestHelper::SimulateUserLogin(const LoginInfo& login_info,
                                            bool activate_session) {
-  AccountId account_id = session_controller_client_->AddUserSession(login_info);
+  return LogInAsh(login_info, activate_session, /*is_new_profile=*/false);
+}
 
-  // Taken some concept from User::CanLock(). Kiosk/Guest accounts are
-  // disallowed to lock screen here. Other accounts are allowed by default.
-  // We may need to consider the pref following the production behavior.
-  switch (login_info.user_type) {
-    case user_manager::UserType::kRegular:
-    case user_manager::UserType::kChild:
-    case user_manager::UserType::kPublicAccount:
-      break;
-    case user_manager::UserType::kKioskChromeApp:
-    case user_manager::UserType::kKioskWebApp:
-    case user_manager::UserType::kKioskIWA:
-    case user_manager::UserType::kGuest:
-    case user_manager::UserType::kKioskArcvmApp:
-      session_controller_client_->SetCanLockScreen(false);
-      break;
-  }
-
-  session_controller_client_->SwitchActiveUser(account_id);
-
-  if (activate_session) {
-    session_controller_client_->SetSessionState(
-        session_manager::SessionState::ACTIVE);
-  }
-
-  return account_id;
+AccountId AshTestHelper::SimulateNewUserFirstLogin(const LoginInfo& login_info,
+                                                   bool activate_session) {
+  return LogInAsh(login_info, activate_session, /*is_new_profile=*/true);
 }
 
 void AshTestHelper::RegisterUser(const LoginInfo& login_info) {
@@ -821,6 +770,91 @@ void AshTestHelper::RegisterUser(const LoginInfo& login_info) {
   }
   CHECK(user) << "Failed to register " << login_info.user_type << " user "
               << account_id;
+}
+
+void AshTestHelper::LogInInternal(const AccountId& account_id,
+                                  bool new_user,
+                                  const LoginInfo* given_login_info) {
+  const user_manager::User* user =
+      user_manager::UserManager::Get()->FindUser(account_id);
+  CHECK(user) << account_id << " is not registered";
+  const AccountId registered_account_id = user->GetAccountId();
+
+  // Build LoginInfo for ash's SessionController.
+  // TODO(crbug.com/473653626): All the information should be taken from
+  // UserManager etc. Currently, the information given via
+  // InitParams::users or AddNewUserThenLogIn() is used if available, and
+  // for users registered in other ways (e.g.
+  // `user_session_test_environment().Add*User()`), only the user type is
+  // taken from UserManager. Having multiple paths should be transitional.
+  LoginInfo login_info;
+  if (given_login_info) {
+    login_info.display_email = given_login_info->display_email;
+    if (given_login_info->init_pref_service_value) {
+      login_info.init_pref_service_value =
+          given_login_info->init_pref_service_value->Clone();
+    }
+    login_info.is_ephemeral = given_login_info->is_ephemeral;
+    login_info.given_name = given_login_info->given_name;
+    login_info.is_account_managed = given_login_info->is_account_managed;
+  }
+  login_info.account_id = registered_account_id;
+  login_info.user_type = user->GetType();
+
+  user_session_test_environment_->LogIn(registered_account_id, new_user);
+  logged_in_via_log_in_ = true;
+
+  // In production, whether the screen can be locked is given to ash's
+  // SessionController based on the users (see User::CanLock()). Allow it
+  // here on the first login, and LogInAsh() below disallows it for kiosk and
+  // guest users.
+  // TODO(crbug.com/473653626): Take it from UserManager.
+  auto* session_manager = session_manager::SessionManager::Get();
+  if (session_manager->sessions().size() == 1) {
+    session_controller_client_->SetCanLockScreen(true);
+  }
+  LogInAsh(login_info, /*activate_session=*/true, /*is_new_profile=*/new_user);
+
+  // For a secondary user, SessionManager switches the active session on the
+  // Profile creation, which happens only if UserSessionTestEnvironment has
+  // the Delegate. Switch here otherwise.
+  if (CHECK_DEREF(session_manager->GetActiveSession()).account_id() !=
+      registered_account_id) {
+    session_manager->SwitchActiveSession(registered_account_id);
+  }
+}
+
+AccountId AshTestHelper::LogInAsh(const LoginInfo& login_info,
+                                  bool activate_session,
+                                  bool is_new_profile) {
+  AccountId account_id =
+      session_controller_client_->AddUserSession(login_info, is_new_profile);
+
+  // Taken some concept from User::CanLock(). Kiosk/Guest accounts are
+  // disallowed to lock screen here. Other accounts are allowed by default.
+  // We may need to consider the pref following the production behavior.
+  switch (login_info.user_type) {
+    case user_manager::UserType::kRegular:
+    case user_manager::UserType::kChild:
+    case user_manager::UserType::kPublicAccount:
+      break;
+    case user_manager::UserType::kKioskChromeApp:
+    case user_manager::UserType::kKioskWebApp:
+    case user_manager::UserType::kKioskIWA:
+    case user_manager::UserType::kGuest:
+    case user_manager::UserType::kKioskArcvmApp:
+      session_controller_client_->SetCanLockScreen(false);
+      break;
+  }
+
+  session_controller_client_->SwitchActiveUser(account_id);
+
+  if (activate_session) {
+    session_controller_client_->SetSessionState(
+        session_manager::SessionState::ACTIVE);
+  }
+
+  return account_id;
 }
 
 const LoginInfo* AshTestHelper::FindLoginInfo(

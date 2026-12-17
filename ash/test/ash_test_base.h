@@ -304,6 +304,10 @@ class AshTestBase : public testing::Test {
   // Please see `AshTestHelper::LogIn` for more details.
   void LogIn(const AccountId& account_id);
 
+  // Adds a new user, then logs in the user as a new user.
+  // Please see `AshTestHelper::AddNewUserThenLogIn` for more details.
+  void AddNewUserThenLogIn(const LoginInfo& login_info);
+
   // Simulates a user sign-in, and returns an AccountId used to sign in.
   // Please see `AshTestHelper::SimulateUserLogin` for more details.
   AccountId SimulateUserLogin(const LoginInfo& login_info,
@@ -312,8 +316,13 @@ class AshTestBase : public testing::Test {
   // Similar to above, but it uses AccountId with default values.
   void SimulateUserLogin(const AccountId& account_id);
 
-  // Simular to SimulateUserLogin but for a newly created user first ever login.
+  // Similar to `SimulateUserLogin()`, but the user is logged in as a new user,
+  // i.e., the first login of the user on the device. The first overload uses
+  // the AccountId of `user_email` with default values.
+  // Please see `AshTestHelper::SimulateNewUserFirstLogin` for more details.
   AccountId SimulateNewUserFirstLogin(const std::string& user_email);
+  AccountId SimulateNewUserFirstLogin(const LoginInfo& login_info,
+                                      bool activate_session = true);
 
   // Similar to SimulateUserLogin but for a guest user.
   AccountId SimulateGuestLogin();
@@ -334,7 +343,8 @@ class AshTestBase : public testing::Test {
   // Clears all user sessions and resets to the primary login screen state.
   // This is supported only for the legacy login (i.e. users logged in via
   // `SimulateUserLogin()`), and CHECK-fails if a user has been logged in via
-  // `LogIn()`, as logging out is not supported in production.
+  // `LogIn()` or `AddNewUserThenLogIn()`, as logging out is not supported
+  // in production.
   void ClearLogin();
 
   // Emulates whether the active user can lock screen.

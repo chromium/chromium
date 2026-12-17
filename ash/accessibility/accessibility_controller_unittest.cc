@@ -66,6 +66,7 @@
 #include "components/session_manager/session_manager_types.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "components/user_manager/user_names.h"
+#include "google_apis/gaia/gaia_id.h"
 #include "ui/accessibility/accessibility_features.h"
 #include "ui/accessibility/aura/aura_window_properties.h"
 #include "ui/aura/window.h"
@@ -3169,9 +3170,9 @@ class AccessibilityControllerSyncablePrefsOnSigninTest
 
     switch (GetParam()) {
       case TestUserLoginType::kNewUser:
-        ash_test_helper_->SimulateUserLogin(
-            {.account_id = AccountId::FromUserEmail(kUserEmail),
-             .is_new_profile = true});
+        ash_test_helper_->AddNewUserThenLogIn(
+            {.account_id = AccountId::FromUserEmailGaiaId(
+                 kUserEmail, GaiaId("fake-gaia-id"))});
         break;
 
       case TestUserLoginType::kGuest:

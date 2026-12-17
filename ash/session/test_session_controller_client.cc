@@ -111,7 +111,8 @@ void TestSessionControllerClient::SetIsDemoSession() {
 }
 
 AccountId TestSessionControllerClient::AddUserSession(
-    const LoginInfo& login_info) {
+    const LoginInfo& login_info,
+    bool is_new_profile) {
   AccountId account_id = login_info.account_id.value_or(
       AccountId::FromUserEmail(kDefaultUserEmail));
   std::string display_email =
@@ -154,7 +155,7 @@ AccountId TestSessionControllerClient::AddUserSession(
   session.user_info.display_name = "über tray über tray über tray über tray";
   session.user_info.display_email = display_email;
   session.user_info.is_ephemeral = is_ephemeral;
-  session.user_info.is_new_profile = login_info.is_new_profile;
+  session.user_info.is_new_profile = is_new_profile;
   session.user_info.given_name = login_info.given_name.value_or(std::string());
   session.user_info.has_gaia_account =
       account_id.GetAccountType() == AccountType::GOOGLE &&

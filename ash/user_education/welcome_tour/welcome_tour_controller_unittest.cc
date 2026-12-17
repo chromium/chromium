@@ -26,6 +26,7 @@
 #include "ash/shell.h"
 #include "ash/strings/grit/ash_strings.h"
 #include "ash/system/power/battery_notification.h"
+#include "ash/test/login_info.h"
 #include "ash/user_education/mock_user_education_delegate.h"
 #include "ash/user_education/user_education_ash_test_base.h"
 #include "ash/user_education/user_education_types.h"
@@ -380,8 +381,9 @@ TEST_F(WelcomeTourControllerTest, StartsTourAndPropagatesEvents) {
   // Add a primary and secondary user session for the first time. This should
   // *not* trigger the Welcome Tour to start.
   auto* const session_controller_client = GetSessionControllerClient();
-  SimulateUserLogin({.account_id = primary_account_id, .is_new_profile = true},
-                    /*activate_session=*/false);
+  // TODO(crbug.com/473653626): Migrate to AddNewUserThenLogIn().
+  SimulateNewUserFirstLogin({.account_id = primary_account_id},
+                            /*activate_session=*/false);
 
   // Activate the primary user session. This *should* trigger the Welcome Tour
   // to be registered and started as well as notify observers. Note that
@@ -414,8 +416,7 @@ TEST_F(WelcomeTourControllerTest, StartsTourAndPropagatesEvents) {
 
   // Switch to the secondary user session and back again. This should *not*
   // trigger the Welcome Tour to start.
-  SimulateUserLogin(
-      {.account_id = secondary_account_id, .is_new_profile = true});
+  SimulateNewUserFirstLogin({.account_id = secondary_account_id});
   SwitchActiveUser(primary_account_id);
 
   // Deactivate and then reactivate the primary user session. This should *not*
@@ -758,10 +759,9 @@ TEST_P(WelcomeTourControllerChromeVoxTest,
 TEST_P(WelcomeTourControllerChromeVoxTest,
        MaybePreventTourFromStartingIfChromeVoxEnabled) {
   base::HistogramTester histogram_tester;
-  auto primary_account_id =
-      SimulateUserLogin({.account_id = AccountId::FromUserEmail("primary@test"),
-                         .is_new_profile = true},
-                        /*activate_session=*/false);
+  auto primary_account_id = SimulateNewUserFirstLogin(
+      {.account_id = AccountId::FromUserEmail("primary@test")},
+      /*activate_session=*/false);
 
   // Enable the spoken feedback after the pref service is ready and before the
   // session becomes active.
@@ -992,10 +992,15 @@ TEST_P(WelcomeTourControllerUserEligibilityTest, EnforcesUserEligibility) {
       .WillByDefault(ReturnRefOfCopy(IsNewUserCrossDevice()));
 
   // Login into the user session and verify expectations.
-  SimulateUserLogin({.account_id = AccountId::FromUserEmail("primary@test"),
-                     .user_type = GetUserType(),
-                     .is_new_profile = IsNewUserLocally(),
-                     .is_account_managed = IsManagedUser()});
+  const LoginInfo login_info = {
+      .account_id = AccountId::FromUserEmail("primary@test"),
+      .user_type = GetUserType(),
+      .is_account_managed = IsManagedUser()};
+  if (IsNewUserLocally()) {
+    SimulateNewUserFirstLogin(login_info);
+  } else {
+    SimulateUserLogin(login_info);
+  }
 
   Mock::VerifyAndClearExpectations(user_education_delegate());
 
