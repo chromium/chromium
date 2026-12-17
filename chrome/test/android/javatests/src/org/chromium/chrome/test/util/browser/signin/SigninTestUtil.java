@@ -21,13 +21,14 @@ import org.junit.Assert;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.CallbackHelper;
+import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.signin.SigninFirstRunFragment;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.signin.services.SigninManager;
-import org.chromium.chrome.test.util.browser.sync.SyncTestUtil;
+import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.components.browser_ui.device_lock.DeviceLockActivityLauncher;
 import org.chromium.components.signin.base.AccountInfo;
 import org.chromium.components.signin.metrics.SigninAccessPoint;
@@ -37,6 +38,7 @@ import org.chromium.components.sync.UserSelectableType;
 import org.chromium.google_apis.gaia.CoreAccountId;
 import org.chromium.ui.base.WindowAndroid;
 
+import java.util.Set;
 import java.util.concurrent.TimeoutException;
 
 /** Utility class for test signin functionality. */
@@ -71,33 +73,33 @@ public final class SigninTestUtil {
     /**
      * @return The primary account.
      */
-    static AccountInfo getPrimaryAccount() {
+    static AccountInfo getPrimaryAccount(Profile profile) {
         return ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     return IdentityServicesProvider.get()
-                            .getIdentityManager(ProfileManager.getLastUsedRegularProfile())
+                            .getIdentityManager(profile)
                             .getPrimaryAccountInfo();
                 });
     }
 
     /** Signs the user into the given account. */
-    public static void signin(AccountInfo accountInfo) {
-        signin(accountInfo, /* waitForPrefsCommit= */ false);
+    public static void signin(Profile profile, AccountInfo accountInfo) {
+        signin(profile, accountInfo, /* waitForPrefsCommit= */ false);
     }
 
     /** Signs the user into the given account and wait for the sign-in prefs to be committed */
-    public static void signinAndWaitForPrefsCommit(AccountInfo accountInfo) {
-        signin(accountInfo, /* waitForPrefsCommit= */ true);
+    public static void signinAndWaitForPrefsCommit(Profile profile, AccountInfo accountInfo) {
+        signin(profile, accountInfo, /* waitForPrefsCommit= */ true);
     }
 
-    private static void signin(AccountInfo accountInfo, boolean waitForPrefsCommit) {
+    private static void signin(
+            Profile profile, AccountInfo accountInfo, boolean waitForPrefsCommit) {
         CallbackHelper completionCallbackHelper = new CallbackHelper();
         CallbackHelper prefsCommitCallbackHelper = new CallbackHelper();
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     SigninManager signinManager =
-                            IdentityServicesProvider.get()
-                                    .getSigninManager(ProfileManager.getLastUsedRegularProfile());
+                            IdentityServicesProvider.get().getSigninManager(profile);
                     signinManager.signin(
                             accountInfo,
                             SigninAccessPoint.WEB_SIGNIN,
@@ -129,24 +131,23 @@ public final class SigninTestUtil {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     Assert.assertEquals(
-                            accountInfo.getId(), AccountInfo.getIdFrom(getPrimaryAccount()));
+                            accountInfo.getId(), AccountInfo.getIdFrom(getPrimaryAccount(profile)));
                 });
     }
 
     /** Signs into an account with the legacy Sync consent level. */
     // TODO(crbug.com/40066949): Remove once Sync-the-feature is fully removed.
     @WorkerThread
-    static void signinWithConsentLevelSync(AccountInfo accountInfo) {
-        signinAndWaitForPrefsCommit(accountInfo);
+    static void signinWithConsentLevelSync(Profile profile, AccountInfo accountInfo) {
+        signinAndWaitForPrefsCommit(profile, accountInfo);
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     SigninManager signinManager =
-                            IdentityServicesProvider.get()
-                                    .getSigninManager(ProfileManager.getLastUsedRegularProfile());
+                            IdentityServicesProvider.get().getSigninManager(profile);
                     signinManager.turnOnSyncForTesting(accountInfo, SigninAccessPoint.WEB_SIGNIN);
                     Assert.assertEquals(
-                            accountInfo.getId(), AccountInfo.getIdFrom(getPrimaryAccount()));
+                            accountInfo.getId(), AccountInfo.getIdFrom(getPrimaryAccount(profile)));
                 });
     }
 
@@ -156,13 +157,12 @@ public final class SigninTestUtil {
      * @param syncService Enable history sync with it.
      */
     @WorkerThread
-    public static void signinAndEnableHistorySync(AccountInfo accountInfo) {
+    public static void signinAndEnableHistorySync(Profile profile, AccountInfo accountInfo) {
         CallbackHelper callbackHelper = new CallbackHelper();
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     SigninManager signinManager =
-                            IdentityServicesProvider.get()
-                                    .getSigninManager(ProfileManager.getLastUsedRegularProfile());
+                            IdentityServicesProvider.get().getSigninManager(profile);
                     signinManager.signin(
                             accountInfo,
                             SigninAccessPoint.WEB_SIGNIN,
@@ -170,7 +170,7 @@ public final class SigninTestUtil {
                                 @Override
                                 public void onSignInComplete() {
                                     SyncService syncService =
-                                            SyncTestUtil.getSyncServiceForLastUsedProfile();
+                                            SyncServiceFactory.getForProfile(profile);
                                     syncService.setSelectedType(
                                             UserSelectableType.HISTORY, /* isTypeOn= */ true);
                                     syncService.setSelectedType(
@@ -192,28 +192,34 @@ public final class SigninTestUtil {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     Assert.assertEquals(
-                            accountInfo.getId(), AccountInfo.getIdFrom(getPrimaryAccount()));
+                            accountInfo.getId(), AccountInfo.getIdFrom(getPrimaryAccount(profile)));
                 });
-        SyncTestUtil.waitForHistorySyncEnabled();
+        CriteriaHelper.pollUiThread(
+                () ->
+                        SyncServiceFactory.getForProfile(profile)
+                                .getSelectedTypes()
+                                .containsAll(
+                                        Set.of(
+                                                UserSelectableType.HISTORY,
+                                                UserSelectableType.TABS)));
     }
 
     /** Signs out from the current account. */
-    public static void signOut() {
-        signOut(SignoutReason.TEST);
+    public static void signOut(Profile profile) {
+        signOut(profile, SignoutReason.TEST);
     }
 
-    static void forceSignOut() {
-        signOut(SignoutReason.FORCE_SIGNOUT_ALWAYS_ALLOWED_FOR_TEST);
+    static void forceSignOut(Profile profile) {
+        signOut(profile, SignoutReason.FORCE_SIGNOUT_ALWAYS_ALLOWED_FOR_TEST);
     }
 
-    private static void signOut(@SignoutReason int signoutReason) {
+    private static void signOut(Profile profile, @SignoutReason int signoutReason) {
         ThreadUtils.assertOnBackgroundThread();
         CallbackHelper callbackHelper = new CallbackHelper();
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     final SigninManager signinManager =
-                            IdentityServicesProvider.get()
-                                    .getSigninManager(ProfileManager.getLastUsedRegularProfile());
+                            IdentityServicesProvider.get().getSigninManager(profile);
                     signinManager.runAfterOperationInProgress(
                             () ->
                                     signinManager.signOut(

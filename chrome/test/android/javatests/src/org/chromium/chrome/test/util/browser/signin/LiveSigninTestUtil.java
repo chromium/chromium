@@ -11,7 +11,7 @@ import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
-import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.components.signin.base.AccountInfo;
 
@@ -35,21 +35,23 @@ public class LiveSigninTestUtil {
     }
 
     /** Add a live account to the device and signs in for testing, but does not enable Sync. */
-    public void addAccountWithPasswordThenSignin(String accountName, String password) {
-        AccountInfo accountInfo = addAccountWithPassword(accountName, password);
-        SigninTestUtil.signin(accountInfo);
+    public void addAccountWithPasswordThenSignin(
+            Profile profile, String accountName, String password) {
+        AccountInfo accountInfo = addAccountWithPassword(profile, accountName, password);
+        SigninTestUtil.signin(profile, accountInfo);
         Log.i(TAG, "Finished signin for account %s", accountInfo.toString());
     }
 
     /** Add a live account to the device and signs in for testing with consent level Sync. */
     public void addAccountWithPasswordThenSigninWithConsentLevelSync(
-            String accountName, String password) {
-        AccountInfo accountInfo = addAccountWithPassword(accountName, password);
-        SigninTestUtil.signinWithConsentLevelSync(accountInfo);
+            Profile profile, String accountName, String password) {
+        AccountInfo accountInfo = addAccountWithPassword(profile, accountName, password);
+        SigninTestUtil.signinWithConsentLevelSync(profile, accountInfo);
         Log.i(TAG, "Finished signin and enabling sync for account %s", accountInfo.toString());
     }
 
-    private AccountInfo addAccountWithPassword(String accountName, String password) {
+    private AccountInfo addAccountWithPassword(
+            Profile profile, String accountName, String password) {
         if (addAccountWithPasswordImpl(accountName, password)) {
             Log.i(TAG, "Added account %s to device successfully.", accountName);
         } else {
@@ -58,12 +60,14 @@ public class LiveSigninTestUtil {
         CriteriaHelper.pollUiThread(
                 () -> {
                     Criteria.checkThat(
-                            findAccountByEmailAddress(accountName), Matchers.notNullValue());
+                            findAccountByEmailAddress(profile, accountName),
+                            Matchers.notNullValue());
                 },
                 MAX_TIME_TO_POLL_MS,
                 CriteriaHelper.DEFAULT_POLLING_INTERVAL);
         AccountInfo accountInfo =
-                ThreadUtils.runOnUiThreadBlocking(() -> findAccountByEmailAddress(accountName));
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> findAccountByEmailAddress(profile, accountName));
         return accountInfo;
     }
 
@@ -71,9 +75,9 @@ public class LiveSigninTestUtil {
         throw new UnsupportedOperationException();
     }
 
-    private AccountInfo findAccountByEmailAddress(String email) {
+    private AccountInfo findAccountByEmailAddress(Profile profile, String email) {
         return IdentityServicesProvider.get()
-                .getIdentityManager(ProfileManager.getLastUsedRegularProfile())
+                .getIdentityManager(profile)
                 .findExtendedAccountInfoByEmailAddress(email);
     }
 }

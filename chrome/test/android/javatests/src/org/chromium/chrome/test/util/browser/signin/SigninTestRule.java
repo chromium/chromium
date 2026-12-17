@@ -21,6 +21,7 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.chrome.browser.device_lock.DeviceLockActivityLauncherImpl;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.components.signin.AccountManagerFacadeProvider;
@@ -266,7 +267,7 @@ public class SigninTestRule implements TestRule {
     /** Signs in with the provided account. */
     public void signin(AccountInfo accountInfo) {
         assert !mIsSignedIn : "An account is already signed in!";
-        SigninTestUtil.signin(accountInfo);
+        SigninTestUtil.signin(getLastUsedRegularProfile(), accountInfo);
         mIsSignedIn = true;
     }
 
@@ -275,7 +276,7 @@ public class SigninTestRule implements TestRule {
     public void addAccountThenSigninWithConsentLevelSync(AccountInfo accountInfo) {
         assert !mIsSignedIn : "An account is already signed in!";
         addAccount(accountInfo);
-        SigninTestUtil.signinWithConsentLevelSync(accountInfo);
+        SigninTestUtil.signinWithConsentLevelSync(getLastUsedRegularProfile(), accountInfo);
         mIsSignedIn = true;
     }
 
@@ -283,7 +284,7 @@ public class SigninTestRule implements TestRule {
     public void addAccountThenSigninAndEnableHistorySync(AccountInfo accountInfo) {
         assert !mIsSignedIn : "An account is already signed in!";
         addAccount(accountInfo);
-        SigninTestUtil.signinAndEnableHistorySync(accountInfo);
+        SigninTestUtil.signinAndEnableHistorySync(getLastUsedRegularProfile(), accountInfo);
         mIsSignedIn = true;
     }
 
@@ -330,12 +331,12 @@ public class SigninTestRule implements TestRule {
      * @return The primary account.
      */
     public AccountInfo getPrimaryAccount() {
-        return SigninTestUtil.getPrimaryAccount();
+        return SigninTestUtil.getPrimaryAccount(getLastUsedRegularProfile());
     }
 
     /** Sign out from the current account. */
     public void signOut() {
-        SigninTestUtil.signOut();
+        SigninTestUtil.signOut(getLastUsedRegularProfile());
         mIsSignedIn = false;
     }
 
@@ -344,13 +345,17 @@ public class SigninTestRule implements TestRule {
      * not feature testing).
      */
     public void forceSignOut() {
-        SigninTestUtil.forceSignOut();
+        SigninTestUtil.forceSignOut(getLastUsedRegularProfile());
         mIsSignedIn = false;
     }
 
     /** Completes the device lock flow when on automotive devices. */
     public void completeDeviceLockIfOnAutomotive() {
         SigninTestUtil.completeDeviceLockIfOnAutomotive(mDeviceLockActivityLauncher);
+    }
+
+    private static Profile getLastUsedRegularProfile() {
+        return ThreadUtils.runOnUiThreadBlocking(ProfileManager::getLastUsedRegularProfile);
     }
 
     /** Waits for the account manager to set corresponding child properties. */

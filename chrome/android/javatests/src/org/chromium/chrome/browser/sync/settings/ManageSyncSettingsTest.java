@@ -594,7 +594,8 @@ public class ManageSyncSettingsTest {
 
         // Sign-in again with the same account, and open the sync settings to check that history
         // opt-in did carry over through sign-out & sign-in.
-        SigninTestUtil.signin(TestAccounts.ACCOUNT1);
+        SigninTestUtil.signin(
+                mCtaTestRule.getProfile(/* incognito= */ false), TestAccounts.ACCOUNT1);
 
         fragment = startManageSyncPreferences();
 

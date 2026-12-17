@@ -919,7 +919,8 @@ public class RecentTabsPageTest {
     @Feature({"RecentTabsPage"})
     public void testEmptyStateView() {
         mSigninTestRule.addAccount(TestAccounts.ACCOUNT1);
-        SigninTestUtil.signinAndEnableHistorySync(TestAccounts.ACCOUNT1);
+        SigninTestUtil.signinAndEnableHistorySync(
+                mActivityTestRule.getProfile(/* incognito= */ false), TestAccounts.ACCOUNT1);
 
         // Open an empty recent tabs page and confirm empty view shows.
         mPage = loadRecentTabsPage();

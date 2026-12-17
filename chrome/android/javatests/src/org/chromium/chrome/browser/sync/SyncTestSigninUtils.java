@@ -10,6 +10,9 @@ import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.Promise;
+import org.chromium.base.ThreadUtils;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.test.util.browser.signin.LiveSigninTestUtil;
 import org.chromium.chrome.test.util.browser.signin.SigninTestRule;
 import org.chromium.chrome.test.util.browser.signin.SigninTestUtil;
@@ -79,7 +82,8 @@ final class SyncTestSigninUtils {
         // `sSigninTestRule` is only initialized by `setUpFakeAuthForTesting()`. Live sync tests
         // sign in via `setUpLiveAccountAndSignInForTesting()` without initializing
         // `sSigninTestRule`.
-        SigninTestUtil.signOut();
+        SigninTestUtil.signOut(
+                ThreadUtils.runOnUiThreadBlocking(ProfileManager::getLastUsedRegularProfile));
     }
 
     /** Sets up the fake authentication environment. */
@@ -107,12 +111,15 @@ final class SyncTestSigninUtils {
             @JniType("std::string") String accountName,
             @JniType("std::string") String password,
             boolean withSyncConsent) {
+        Profile profile =
+                ThreadUtils.runOnUiThreadBlocking(ProfileManager::getLastUsedRegularProfile);
         if (!withSyncConsent) {
             LiveSigninTestUtil.getInstance()
-                    .addAccountWithPasswordThenSignin(accountName, password);
+                    .addAccountWithPasswordThenSignin(profile, accountName, password);
         } else {
             LiveSigninTestUtil.getInstance()
-                    .addAccountWithPasswordThenSigninWithConsentLevelSync(accountName, password);
+                    .addAccountWithPasswordThenSigninWithConsentLevelSync(
+                            profile, accountName, password);
         }
     }
 

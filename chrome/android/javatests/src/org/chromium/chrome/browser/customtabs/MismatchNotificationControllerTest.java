@@ -261,7 +261,8 @@ public class MismatchNotificationControllerTest {
                 .check(matches(isDisplayed()));
 
         // Sign in.
-        SigninTestUtil.signin(TestAccounts.ACCOUNT1);
+        SigninTestUtil.signin(
+                mActivityTestRule.getProfile(/* incognito= */ false), TestAccounts.ACCOUNT1);
 
         // Verify that the message was dismissed.
         waitForNoView(withText(R.string.custom_tabs_signed_out_message_subtitle));

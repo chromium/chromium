@@ -72,6 +72,7 @@ public class SigninManagerIntegrationTest {
     @Rule
     public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
+    private Profile mProfile;
     private IdentityManager mIdentityManager;
     private AccountManagerFacade mAccountManagerFacade;
     private SigninManager mSigninManager;
@@ -84,10 +85,10 @@ public class SigninManagerIntegrationTest {
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    Profile profile = ProfileManager.getLastUsedRegularProfile();
-                    mIdentityManager = IdentityServicesProvider.get().getIdentityManager(profile);
+                    mProfile = ProfileManager.getLastUsedRegularProfile();
+                    mIdentityManager = IdentityServicesProvider.get().getIdentityManager(mProfile);
                     mAccountManagerFacade = AccountManagerFacadeProvider.getInstance();
-                    mSigninManager = IdentityServicesProvider.get().getSigninManager(profile);
+                    mSigninManager = IdentityServicesProvider.get().getSigninManager(mProfile);
                     mSigninManager.addSignInStateObserver(mSignInStateObserverMock);
                 });
     }
@@ -326,7 +327,7 @@ public class SigninManagerIntegrationTest {
     @MediumTest
     public void testPrimaryAccountRemoval_signsOut() {
         mSigninTestRule.addAccount(TestAccounts.ACCOUNT1);
-        SigninTestUtil.signin(TestAccounts.ACCOUNT1);
+        SigninTestUtil.signin(mProfile, TestAccounts.ACCOUNT1);
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
@@ -423,7 +424,7 @@ public class SigninManagerIntegrationTest {
     @MediumTest
     public void testSignIn_waitForPrefCommit() {
         mSigninTestRule.addAccount(TestAccounts.ACCOUNT1);
-        SigninTestUtil.signinAndWaitForPrefsCommit(TestAccounts.ACCOUNT1);
+        SigninTestUtil.signinAndWaitForPrefsCommit(mProfile, TestAccounts.ACCOUNT1);
 
         assertNotNull(mSigninTestRule.getPrimaryAccount());
         // Also drains the UI_DEFAULT tasks posted by notifySignInAllowedChanged().
