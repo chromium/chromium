@@ -78,6 +78,8 @@ constexpr std::u16string_view kTestPreviewText = u"Voice preview sample text.";
 constexpr char kOverviewOutcomeHistogram[] = "ReadAloud.Overview.Outcome";
 constexpr char kOverviewTotalDurationHistogram[] =
     "ReadAloud.Overview.TotalDuration";
+constexpr char kOverviewTimeToCancelHistogram[] =
+    "ReadAloud.Overview.TimeToCancel";
 constexpr char kStandardPlaybackOutcomeHistogram[] =
     "ReadAloud.StandardPlayback.Outcome";
 constexpr char kStandardPlaybackTimeToFirstAudioHistogram[] =
@@ -761,6 +763,45 @@ class ReadAloudServiceTest : public ChromeRenderViewHostTestHarness {
     web_distiller::ViewRequestDelegate* delegate =
         StartOverviewSession(OneTurnOverviewResponse(), url);
     DeliverDistilledArticle(delegate);
+  }
+
+  // Starts an overview session and delivers a distilled article while capturing
+  // the pending MES callback so the overview generation stays in flight.
+  void StartPendingOverviewGeneration(
+      optimization_guide::OptimizationGuideModelExecutionResultCallback*
+          pending_callback,
+      const GURL& url = GURL("https://www.example.com/article")) {
+    MockOptimizationGuideKeyedService* mock_opt_guide =
+        SetUpMockOptimizationGuide();
+    EXPECT_CALL(
+        *mock_opt_guide,
+        ExecuteModel(
+            optimization_guide::ModelBasedCapabilityKey::kReadAloudGenerateText,
+            testing::_, testing::_, testing::_))
+        .WillOnce(
+            [pending_callback](
+                optimization_guide::ModelBasedCapabilityKey feature,
+                const google::protobuf::MessageLite& request_metadata,
+                const optimization_guide::ModelExecutionOptions& options,
+                optimization_guide::
+                    OptimizationGuideModelExecutionResultCallback callback) {
+              *pending_callback = std::move(callback);
+            });
+
+    NavigateAndCommit(url);
+    SetFakeController(std::make_unique<FakePlaybackController>());
+
+    web_distiller::ViewRequestDelegate* view_delegate = nullptr;
+    ExpectDistillation(url, &view_delegate);
+    service()->SetPlaybackMode(ReadAloudService::PlaybackMode::kOverview);
+    service()->Initialize(web_contents());
+    ASSERT_NE(view_delegate, nullptr);
+
+    web_distiller::DistilledArticleProto proto;
+    proto.add_pages()->set_text_content("Distilled article content");
+    view_delegate->OnArticleReady(&proto);
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return static_cast<bool>(*pending_callback); }));
   }
 
   // Delivers a single-page distilled article, which in kOverview mode
@@ -2832,6 +2873,56 @@ TEST_F(ReadAloudServiceTest, OverviewModeGenerationFailureTriggersError) {
       kOverviewOutcomeHistogram,
       ReadAloudService::OverviewOutcome::kGenerationFailed, 1);
   histograms.ExpectTotalCount(kOverviewTotalDurationHistogram, 0);
+  histograms.ExpectTotalCount(kOverviewTimeToCancelHistogram, 0);
+}
+
+TEST_F(ReadAloudServiceTest, OverviewModeCancelledDuringGenerationLogsMetrics) {
+  base::HistogramTester histograms;
+  optimization_guide::OptimizationGuideModelExecutionResultCallback
+      pending_callback;
+  ASSERT_NO_FATAL_FAILURE(StartPendingOverviewGeneration(&pending_callback));
+
+  // Stop while overview generation is still in flight.
+  service()->Stop();
+
+  histograms.ExpectUniqueSample(kOverviewOutcomeHistogram,
+                                ReadAloudService::OverviewOutcome::kCancelled,
+                                1);
+  histograms.ExpectTotalCount(kOverviewTimeToCancelHistogram, 1);
+  histograms.ExpectTotalCount(kOverviewTotalDurationHistogram, 0);
+}
+
+TEST_F(ReadAloudServiceTest,
+       OverviewModeSwitchToClassicDuringGenerationLogsCancelled) {
+  base::HistogramTester histograms;
+  optimization_guide::OptimizationGuideModelExecutionResultCallback
+      pending_callback;
+  ASSERT_NO_FATAL_FAILURE(StartPendingOverviewGeneration(&pending_callback));
+
+  service()->SetPlaybackMode(ReadAloudService::PlaybackMode::kClassic);
+
+  histograms.ExpectUniqueSample(kOverviewOutcomeHistogram,
+                                ReadAloudService::OverviewOutcome::kCancelled,
+                                1);
+  histograms.ExpectTotalCount(kOverviewTimeToCancelHistogram, 1);
+}
+
+TEST_F(ReadAloudServiceTest,
+       OverviewModeUtilityDisconnectDuringGenerationDoesNotLogCancelled) {
+  base::HistogramTester histograms;
+  MockDelegate* delegate_ptr = SetUpMockDelegate();
+  optimization_guide::OptimizationGuideModelExecutionResultCallback
+      pending_callback;
+  ASSERT_NO_FATAL_FAILURE(StartPendingOverviewGeneration(&pending_callback));
+
+  base::RunLoop run_loop;
+  EXPECT_CALL(*delegate_ptr, OnPlaybackError("Utility process disconnected"))
+      .WillOnce([&](std::string_view) { run_loop.Quit(); });
+  fake_controller()->Reset();
+  run_loop.Run();
+
+  histograms.ExpectTotalCount(kOverviewOutcomeHistogram, 0);
+  histograms.ExpectTotalCount(kOverviewTimeToCancelHistogram, 0);
 }
 
 TEST_F(ReadAloudServiceTest, StandardPlaybackSuccessLogsMetrics) {

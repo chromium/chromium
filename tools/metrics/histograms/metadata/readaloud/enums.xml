@@ -126,6 +126,7 @@ chromium-metrics-reviews@google.com.
   <int value="0" label="Success"/>
   <int value="1" label="Overview generation failed"/>
   <int value="2" label="Overview content parsing failed"/>
+  <int value="3" label="Cancelled"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/readaloud/read_aloud_service.h:OverviewOutcome) -->

@@ -310,8 +310,20 @@ chromium-metrics-reviews@google.com.
   <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Records the final outcome of preparing an AI Overview playback session in
-    ReadAloudService (success, generation failure, or sandboxed script parsing
-    failure).
+    ReadAloudService (success, generation failure, sandboxed script parsing
+    failure, or mid-generation cancellation).
+  </summary>
+</histogram>
+
+<histogram name="ReadAloud.Overview.TimeToCancel" units="ms"
+    expires_after="2027-10-26">
+  <owner>ericchao@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
+  <summary>
+    Measures the duration (in milliseconds) from when ReadAloudService requests
+    AI Overview generation until the in-flight request is cancelled (e.g., via
+    Stop, navigation, tab close, mode switch, or shutdown) before completing.
+    Recorded alongside ReadAloud.Overview.Outcome reporting Cancelled.
   </summary>
 </histogram>
 

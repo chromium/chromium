@@ -136,7 +136,8 @@ class ReadAloudService
     kSuccess = 0,
     kGenerationFailed = 1,
     kContentParsingFailed = 2,
-    kMaxValue = kContentParsingFailed,
+    kCancelled = 3,
+    kMaxValue = kCancelled,
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/readaloud/enums.xml:ReadAloudOverviewOutcome)
 
@@ -363,6 +364,13 @@ class ReadAloudService
   void OnOverviewContentSet(bool success, const std::string& title);
   // Returns true if in overview mode and overview content hasn't been set yet.
   bool IsWaitingForOverviewContent() const;
+  // Returns true while overview generation or script parsing is in flight.
+  bool IsOverviewGenerationInFlight() const;
+  // Records `outcome` (and associated duration/time-to-cancel timing if in
+  // flight) to UMA and clears overview generation timing state.
+  void RecordOverviewOutcome(OverviewOutcome outcome);
+  // Cancels any in-flight overview generation and records cancellation metrics.
+  void MaybeRecordOverviewCancellation();
   void HandlePlaybackError(std::string_view error_message);
   void NotifyPlaybackStateChanged(read_aloud::mojom::PlaybackState state);
   void OnVoicePreviewStateChanged(std::string_view voice_id,
