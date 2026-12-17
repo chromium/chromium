@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "base/base64.h"
+#include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -80,13 +81,53 @@ int AVSeekFrame(AVFormatContext* s, int stream_index, int64_t timestamp) {
 }
 
 bool IsStreamEnabled(container_names::MediaContainerName container,
-                     AVStream* stream) {
+                     const AVStream* stream) {
   // Track enabled state is only handled for MP4 files.
   if (container != container_names::MediaContainerName::kContainerMOV) {
     return true;
   }
   // The mov demuxer translates MOV_TKHD_FLAG_ENABLED to AV_DISPOSITION_DEFAULT.
   return stream->disposition & AV_DISPOSITION_DEFAULT;
+}
+
+// Selects the index of the stream that should be initially enabled for
+// `target_type` (audio or video). Prefers the first supported stream marked
+// enabled in the container. Falls back to the first disabled supported stream
+// if either:
+//  - `any_stream_enabled` is false (no A/V tracks in the container are
+//    enabled), or
+//  - at least one container-enabled stream of `target_type` exists, but none
+//    are supported (e.g. an unsupported spatial audio track with a disabled
+//    AAC fallback track).
+std::optional<size_t> SelectInitialStreamIndex(
+    container_names::MediaContainerName container,
+    base::span<AVStream* const> av_streams,
+    base::span<const std::unique_ptr<FFmpegDemuxerStream>> demuxer_streams,
+    AVMediaType target_type,
+    bool any_stream_enabled) {
+  CHECK_EQ(av_streams.size(), demuxer_streams.size());
+
+  // `demuxer_streams[i]` is non-null iff `av_streams[i]` is supported.
+  bool has_enabled_of_type = false;
+  std::optional<size_t> first_disabled_supported;
+  for (size_t i = 0; i < av_streams.size(); ++i) {
+    if (av_streams[i]->codecpar->codec_type != target_type) {
+      continue;
+    }
+    if (IsStreamEnabled(container, av_streams[i])) {
+      has_enabled_of_type = true;
+      if (demuxer_streams[i]) {
+        return i;
+      }
+    } else if (demuxer_streams[i] && !first_disabled_supported.has_value()) {
+      first_disabled_supported = i;
+    }
+  }
+
+  if (!any_stream_enabled || has_enabled_of_type) {
+    return first_disabled_supported;
+  }
+  return std::nullopt;
 }
 
 }  // namespace
@@ -1420,11 +1461,7 @@ void FFmpegDemuxer::OnFindStreamInfoDone(int result) {
   // Create MetadataTrackEntrys for each metadata track that we support.
   metadata_tracks_ = BuildMetadataTracks(format_context);
 
-  // Create an FFmpegDemuxerStreams for each enabled audio/video stream.
-  base::TimeDelta max_duration;
-  int supported_audio_track_count = 0;
-  int supported_video_track_count = 0;
-  bool has_opus_or_vorbis_audio = false;
+  // Create an FFmpegDemuxerStream for each supported audio/video stream.
   const base::span<AVStream*> stream_span =
       AVFormatContextToSpan(format_context);
   for (size_t i = 0; i < stream_span.size(); ++i) {
@@ -1489,22 +1526,37 @@ void FFmpegDemuxer::OnFindStreamInfoDone(int result) {
     // things like: codec, channel layout, sample/pixel format, etc...
     std::unique_ptr<FFmpegDemuxerStream> demuxer_stream =
         FFmpegDemuxerStream::Create(this, stream, media_log_.get());
-    if (demuxer_stream.get()) {
+    if (demuxer_stream) {
       streams_[i] = std::move(demuxer_stream);
-    } else {
-      if (codec_type == AVMEDIA_TYPE_AUDIO) {
-        MEDIA_LOG(INFO, media_log_)
-            << GetDisplayName()
-            << ": skipping invalid or unsupported audio track";
-      } else if (codec_type == AVMEDIA_TYPE_VIDEO) {
-        MEDIA_LOG(INFO, media_log_)
-            << GetDisplayName()
-            << ": skipping invalid or unsupported video track";
-      }
+    } else if (codec_type == AVMEDIA_TYPE_AUDIO) {
+      MEDIA_LOG(INFO, media_log_)
+          << GetDisplayName()
+          << ": skipping invalid or unsupported audio track";
+    } else if (codec_type == AVMEDIA_TYPE_VIDEO) {
+      MEDIA_LOG(INFO, media_log_)
+          << GetDisplayName()
+          << ": skipping invalid or unsupported video track";
+    }
+  }
 
-      // This AVStream does not successfully convert.
+  const std::optional<size_t> selected_audio_index =
+      SelectInitialStreamIndex(container(), stream_span, streams_,
+                               AVMEDIA_TYPE_AUDIO, has_enabled_stream);
+  const std::optional<size_t> selected_video_index =
+      SelectInitialStreamIndex(container(), stream_span, streams_,
+                               AVMEDIA_TYPE_VIDEO, has_enabled_stream);
+
+  base::TimeDelta max_duration;
+  bool has_opus_or_vorbis_audio = false;
+  for (size_t i = 0; i < stream_span.size(); ++i) {
+    if (!streams_[i]) {
       continue;
     }
+
+    AVStream* stream = stream_span[i];
+    const AVCodecParameters* codec_parameters = stream->codecpar;
+    const AVMediaType codec_type = codec_parameters->codec_type;
+    const AVCodecID codec_id = codec_parameters->codec_id;
 
     StreamParser::TrackId track_id =
         static_cast<StreamParser::TrackId>(media_tracks->tracks().size() + 1);
@@ -1519,27 +1571,18 @@ void FFmpegDemuxer::OnFindStreamInfoDone(int result) {
       track_label = MediaTrack::Label(streams_[i]->GetMetadata("title"));
     }
 
-    // Enable the first non-disabled stream for each of audio and video.
-    // If all streams are disabled, they are treated as enabled instead.
-    bool stream_enabled = true;
-    if (codec_type == AVMEDIA_TYPE_AUDIO) {
-      if (has_enabled_stream && !IsStreamEnabled(container(), stream)) {
-        MEDIA_LOG(INFO, media_log_)
-            << GetDisplayName() << ": skipping disabled audio track";
-        stream_enabled = false;
-      } else {
-        ++supported_audio_track_count;
-        stream_enabled = supported_audio_track_count == 1;
-      }
-    } else if (codec_type == AVMEDIA_TYPE_VIDEO) {
-      if (has_enabled_stream && !IsStreamEnabled(container(), stream)) {
-        MEDIA_LOG(INFO, media_log_)
-            << GetDisplayName() << ": skipping disabled video track";
-        stream_enabled = false;
-      } else {
-        ++supported_video_track_count;
-        stream_enabled = supported_video_track_count == 1;
-      }
+    const bool is_audio = codec_type == AVMEDIA_TYPE_AUDIO;
+    const std::optional<size_t> selected_index =
+        is_audio ? selected_audio_index : selected_video_index;
+    const bool stream_enabled = selected_index == i;
+    const bool is_container_enabled = IsStreamEnabled(container(), stream);
+    const char* track_type = is_audio ? "audio" : "video";
+    if (stream_enabled && has_enabled_stream && !is_container_enabled) {
+      MEDIA_LOG(INFO, media_log_) << GetDisplayName() << ": enabling disabled "
+                                  << track_type << " track as fallback";
+    } else if (!stream_enabled && has_enabled_stream && !is_container_enabled) {
+      MEDIA_LOG(INFO, media_log_) << GetDisplayName() << ": skipping disabled "
+                                  << track_type << " track";
     }
     streams_[i]->SetEnabled(stream_enabled, base::TimeDelta());
 
@@ -1625,8 +1668,8 @@ void FFmpegDemuxer::OnFindStreamInfoDone(int result) {
   const bool needs_chained_ogg_fixup =
       glue_->container() ==
           container_names::MediaContainerName::kContainerOgg &&
-      supported_audio_track_count == 1 && !supported_video_track_count &&
-      has_opus_or_vorbis_audio;
+      media_tracks->GetAudioConfigs().size() == 1 &&
+      media_tracks->GetVideoConfigs().empty() && has_opus_or_vorbis_audio;
 
   if (needs_chained_ogg_fixup) {
     for (auto& stream : streams_) {

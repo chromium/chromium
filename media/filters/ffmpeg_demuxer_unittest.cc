@@ -564,6 +564,38 @@ TEST_F(FFmpegDemuxerTest, Initialize_Track_Disabled) {
   ASSERT_EQ(1u, media_tracks_->tracks().size());
   EXPECT_TRUE(media_tracks_->tracks()[0]->enabled());
 }
+
+TEST_F(FFmpegDemuxerTest, Initialize_Multitrack_UnsupportedAudioFallback) {
+  // Open a file containing the following streams:
+  //   Stream #0: Video (AVC), enabled
+  //   Stream #1: Video (AVC), disabled
+  //   Stream #2: Audio (ADPCM IMA QT, unsupported), enabled
+  //   Stream #3: Audio (AAC), disabled
+  //   Stream #4: Audio (AAC), disabled
+  CreateDemuxer("multitrack-unsupported-audio-fallback.mov");
+  InitializeDemuxer();
+
+  // The disabled video track should stay disabled because an enabled video
+  // track is supported. The first disabled AAC track should be enabled as a
+  // fallback because the enabled audio track is unsupported, while the second
+  // disabled AAC track remains disabled.
+  ASSERT_EQ(4u, media_tracks_->tracks().size());
+  EXPECT_EQ(MediaTrack::Type::kVideo, media_tracks_->tracks()[0]->type());
+  EXPECT_TRUE(media_tracks_->tracks()[0]->enabled());
+  EXPECT_EQ(MediaTrack::Type::kVideo, media_tracks_->tracks()[1]->type());
+  EXPECT_FALSE(media_tracks_->tracks()[1]->enabled());
+  EXPECT_EQ(MediaTrack::Type::kAudio, media_tracks_->tracks()[2]->type());
+  EXPECT_TRUE(media_tracks_->tracks()[2]->enabled());
+  EXPECT_EQ(MediaTrack::Type::kAudio, media_tracks_->tracks()[3]->type());
+  EXPECT_FALSE(media_tracks_->tracks()[3]->enabled());
+
+  DemuxerStream* audio = GetStream(DemuxerStream::AUDIO);
+  ASSERT_TRUE(audio);
+  EXPECT_EQ(AudioCodec::kAAC, audio->audio_decoder_config().codec());
+  scoped_refptr<DecoderBuffer> buffer = ReadBuffer(audio);
+  ASSERT_TRUE(buffer);
+  EXPECT_FALSE(buffer->end_of_stream());
+}
 #endif
 
 TEST_F(FFmpegDemuxerTest, Initialize_Encrypted) {

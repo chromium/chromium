@@ -1930,6 +1930,12 @@ H.264 video stream with the only track disabled, generated with
 ffmpeg -f lavfi -i "color=c=white:d=1" -map 0 -disposition:v:0 0 -c:v libx264 track-disabled.mp4
 ````
 
+#### multitrack-unsupported-audio-fallback.mov
+H.264 video (enabled + disabled) with an enabled unsupported ADPCM IMA QT audio track and two disabled AAC fallback tracks, generated with
+````
+ffmpeg -f lavfi -i "color=c=white:s=64x64:d=0.1" -f lavfi -i "color=c=black:s=64x64:d=0.1" -f lavfi -i "sine=f=440:d=0.1" -f lavfi -i "sine=f=880:d=0.1" -f lavfi -i "sine=f=660:d=0.1" -map 0 -map 1 -map 2 -map 3 -map 4 -c:v libx264 -c:a:0 adpcm_ima_qt -c:a:1 aac -c:a:2 aac -disposition:v:0 default -disposition:v:1 0 -disposition:a:0 default -disposition:a:1 0 -disposition:a:2 0 multitrack-unsupported-audio-fallback.mov
+````
+
 ### Multi-track WebM file
 
 #### multitrack-3video-2audio.webm

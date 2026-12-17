@@ -426,6 +426,7 @@ data/multiple_cdm_types.html
 data/multitrack-2audio.webm
 data/multitrack-3video-2audio.webm
 data/multitrack-disabled.mp4
+data/multitrack-unsupported-audio-fallback.mov
 data/negative_ts.flac
 data/no_audio_video.webm
 data/no_streams.webm
