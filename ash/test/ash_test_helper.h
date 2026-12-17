@@ -243,6 +243,9 @@ class AshTestHelper {
   // enter to the active session state if `activate_session` is true. It returns
   // AccountId for the new session. Please see
   // `TestSessionControllerClient::AddUserSession` for more details.
+  // Note that this logs in the user only to ash's SessionController, but not
+  // to UserManager / SessionManager.
+  // Deprecated: use `LogIn()` or `AddNewUserThenLogIn()` instead.
   AccountId SimulateUserLogin(const LoginInfo& login_info,
                               bool activate_session = true);
 

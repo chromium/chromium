@@ -310,24 +310,30 @@ class AshTestBase : public testing::Test {
 
   // Simulates a user sign-in, and returns an AccountId used to sign in.
   // Please see `AshTestHelper::SimulateUserLogin` for more details.
+  // Deprecated: use `LogIn()` or `AddNewUserThenLogIn()` instead.
   AccountId SimulateUserLogin(const LoginInfo& login_info,
                               bool activate_session = true);
 
   // Similar to above, but it uses AccountId with default values.
+  // Deprecated: use `LogIn()` instead.
   void SimulateUserLogin(const AccountId& account_id);
 
   // Similar to `SimulateUserLogin()`, but the user is logged in as a new user,
   // i.e., the first login of the user on the device. The first overload uses
   // the AccountId of `user_email` with default values.
   // Please see `AshTestHelper::SimulateNewUserFirstLogin` for more details.
+  // Deprecated: use `AddNewUserThenLogIn()` instead.
   AccountId SimulateNewUserFirstLogin(const std::string& user_email);
   AccountId SimulateNewUserFirstLogin(const LoginInfo& login_info,
                                       bool activate_session = true);
 
   // Similar to SimulateUserLogin but for a guest user.
+  // Deprecated: use `LogIn(user_manager::GuestAccountId())` instead.
   AccountId SimulateGuestLogin();
 
   // Simulates kiosk mode. |user_type| must correlate to a kiosk type user.
+  // Deprecated: register a kiosk user via `AshTestHelper::InitParams::users`
+  // and use `LogIn()` instead.
   AccountId SimulateKioskMode(user_manager::UserType user_type);
 
   // Switches the active user to `account_id`;
