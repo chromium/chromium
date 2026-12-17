@@ -34,6 +34,7 @@
 #import "ios/chrome/browser/composebox/public/composebox_focus_params.h"
 #import "ios/chrome/browser/composebox/public/composebox_theme.h"
 #import "ios/chrome/browser/composebox/public/features.h"
+#import "ios/chrome/browser/content_settings/model/host_content_settings_map_factory.h"
 #import "ios/chrome/browser/metrics/model/activity_reporter.h"
 #import "ios/chrome/browser/ntp/model/new_tab_page_tab_helper.h"
 #import "ios/chrome/browser/shared/coordinator/alert/alert_coordinator.h"
@@ -52,6 +53,7 @@
 #import "ios/chrome/browser/shared/public/snackbar/snackbar_message_action.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
+#import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/chrome/browser/ssl/model/captive_portal_tab_helper.h"
 #import "ios/chrome/browser/tab_insertion/model/tab_insertion_browser_agent.h"
 #import "ios/chrome/browser/tabs/model/tab_helper_filter.h"
@@ -142,12 +144,14 @@ class AssistantAIMUIStateProvider
 }
 
 - (void)startInMinimizedState:(BOOL)shouldStartInMinimized {
-  if (self.browser->GetProfile()->IsOffTheRecord()) {
+  Browser* browser = self.browser;
+  ProfileIOS* profile = self.profile;
+  if (profile->IsOffTheRecord()) {
     return;
   }
   [_activityReporter reportActive];
 
-  CobrowseBrowserAgent* agent = CobrowseBrowserAgent::FromBrowser(self.browser);
+  CobrowseBrowserAgent* agent = CobrowseBrowserAgent::FromBrowser(browser);
   if (agent) {
     _uiStateProvider = std::make_unique<AssistantAIMUIStateProvider>(self);
     agent->SetUIStateProvider(_uiStateProvider.get());
@@ -157,25 +161,27 @@ class AssistantAIMUIStateProvider
   _viewController.delegate = self;
   _viewController.metricsRecorder = _metricsRecorder;
 
-  _containerHandler = HandlerForProtocol(self.browser->GetCommandDispatcher(),
+  _containerHandler = HandlerForProtocol(browser->GetCommandDispatcher(),
                                          AssistantContainerCommands);
 
   contextual_tasks::ContextualTasksService* contextualTasksService =
-      IOSContextualTasksServiceFactory::GetForProfile(
-          self.browser->GetProfile());
+      IOSContextualTasksServiceFactory::GetForProfile(profile);
 
   std::unique_ptr<web::WebState> webState = [self createWebState];
 
   _mediator = [[AssistantAIMMediator alloc]
              initWithWebState:std::move(webState)
-      browserWebStateDelegate:WebStateDelegateBrowserAgent::FromBrowser(
-                                  self.browser)
+      browserWebStateDelegate:WebStateDelegateBrowserAgent::FromBrowser(browser)
          cobrowseBrowserAgent:agent
              containerHandler:_containerHandler
        contextualTasksService:contextualTasksService
-                    URLLoader:UrlLoadingBrowserAgent::FromBrowser(self.browser)
+                    URLLoader:UrlLoadingBrowserAgent::FromBrowser(browser)
         authenticationService:AuthenticationServiceFactory::GetForProfile(
-                                  self.browser->GetProfile())];
+                                  profile)
+       hostContentSettingsMap:ios::HostContentSettingsMapFactory::GetForProfile(
+                                  profile)
+                                  .get()
+              identityManager:IdentityManagerFactory::GetForProfile(profile)];
 
   _mediator.delegate = self;
   _mediator.metricsRecorder = _metricsRecorder;
@@ -185,7 +191,7 @@ class AssistantAIMUIStateProvider
   if (experimental_flags::IsOmniboxDebuggingEnabled()) {
     _debuggerCoordinator = [[ComposeboxDebuggerCoordinator alloc]
         initWithBaseViewController:_viewController
-                           browser:self.browser];
+                           browser:browser];
     _debuggerCoordinator.hideOptionsButton = YES;
     [_debuggerCoordinator start];
     [_debuggerCoordinator
@@ -211,7 +217,7 @@ class AssistantAIMUIStateProvider
   }
   _inputPlateCoordinator = [[ComposeboxInputPlateCoordinator alloc]
       initWithBaseViewController:_viewController
-                         browser:self.browser
+                         browser:browser
                      focusParams:focusParams
                        URLLoader:_mediator
                            theme:theme];

@@ -15,11 +15,13 @@
 #import "base/strings/sys_string_conversions.h"
 #import "base/timer/timer.h"
 #import "base/uuid.h"
+#import "components/content_settings/core/browser/host_content_settings_map.h"
 #import "components/contextual_tasks/public/contextual_task.h"
 #import "components/contextual_tasks/public/contextual_tasks_service.h"
 #import "components/contextual_tasks/public/features.h"
 #import "components/google/core/common/google_util.h"
 #import "components/search_engines/util.h"
+#import "components/signin/public/identity_manager/identity_manager.h"
 #import "components/strings/grit/components_strings.h"
 #import "ios/chrome/browser/assistant/coordinator/assistant_container_commands.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_detent.h"
@@ -35,6 +37,7 @@
 #import "ios/chrome/browser/cobrowse/ui/assistant_aim_ui_constants.h"
 #import "ios/chrome/browser/lens_overlay/model/lens_overlay_url_utils.h"
 #import "ios/chrome/browser/net/model/network_change_observer_bridge.h"
+#import "ios/chrome/browser/permissions/model/permissions_util.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/public/features/system_flags.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
@@ -48,6 +51,7 @@
 #import "ios/web/public/navigation/navigation_manager.h"
 #import "ios/web/public/navigation/referrer.h"
 #import "ios/web/public/navigation/web_state_policy_decider_bridge.h"
+#import "ios/web/public/permissions/permissions.h"
 #import "ios/web/public/web_client.h"
 #import "ios/web/public/web_state.h"
 #import "ios/web/public/web_state_delegate.h"
@@ -59,6 +63,7 @@
 #import "ui/base/l10n/l10n_util.h"
 #import "ui/base/page_transition_types.h"
 #import "url/gurl.h"
+#import "url/origin.h"
 
 @interface AssistantAIMMediator () <CRWWebFramesManagerObserver,
                                     CRWWebStateDelegate,
@@ -94,6 +99,10 @@
   AimSRPMessageLogger* _logger;
   // The authentication service.
   raw_ptr<AuthenticationService> _authenticationService;
+  // The content settings map used for media permission decisions.
+  raw_ptr<HostContentSettingsMap> _hostContentSettingsMap;
+  // The identity manager used to check parental control status.
+  raw_ptr<signin::IdentityManager> _identityManager;
   // Whether dark mode is currently active.
   BOOL _isDarkMode;
   // Whether the last page load failed.
@@ -110,7 +119,9 @@
           contextualTasksService:
               (contextual_tasks::ContextualTasksService*)contextualTasksService
                        URLLoader:(UrlLoadingBrowserAgent*)URLLoader
-           authenticationService:(AuthenticationService*)authenticationService {
+           authenticationService:(AuthenticationService*)authenticationService
+          hostContentSettingsMap:(HostContentSettingsMap*)hostContentSettingsMap
+                 identityManager:(signin::IdentityManager*)identityManager {
   self = [super init];
   if (self) {
     DCHECK(webState);
@@ -141,6 +152,10 @@
     _contextualTasksService = contextualTasksService;
     _urlLoader = URLLoader;
     _authenticationService = authenticationService;
+    CHECK(hostContentSettingsMap);
+    CHECK(identityManager);
+    _hostContentSettingsMap = hostContentSettingsMap;
+    _identityManager = identityManager;
 
     _webFramesManagerObserverBridge =
         std::make_unique<web::WebFramesManagerObserverBridge>(self);
@@ -221,6 +236,8 @@
   _capabilities = std::nullopt;
   _logger = nil;
   _authenticationService = nullptr;
+  _hostContentSettingsMap = nullptr;
+  _identityManager = nullptr;
 }
 
 - (void)endSession {
@@ -294,6 +311,49 @@
   if (_webState && _webState->GetNavigationManager()) {
     _webState->GetNavigationManager()->LoadIfNecessary();
   }
+}
+
+- (void)webState:(web::WebState*)webState
+    handlePermissions:(NSArray<NSNumber*>*)permissions
+            forOrigin:(const url::Origin&)origin
+      decisionHandler:(web::WebStatePermissionDecisionHandler)decisionHandler {
+  CHECK(decisionHandler);
+  if (!_webState || webState != _webState.get()) {
+    decisionHandler(web::PermissionDecisionDeny);
+    return;
+  }
+
+  // Supervised users can be denied access to the camera or the microphone by
+  // their parent, in which case no prompt is shown, as for tabs.
+  if (IsMicOrCameraAccessSubjectToParentalControls(
+          _identityManager, _hostContentSettingsMap, permissions)) {
+    decisionHandler(web::PermissionDecisionDeny);
+    return;
+  }
+
+  // Deny requests that don't come from the committed document, e.g. while an
+  // initial navigation hasn't committed yet.
+  const GURL committedURL = webState->GetLastCommittedURL();
+  if (!url::Origin::Create(committedURL).IsSameOriginWith(origin)) {
+    decisionHandler(web::PermissionDecisionDeny);
+    return;
+  }
+
+  if (IsDomainLevelSitePermissionsEnabled()) {
+    std::optional<web::PermissionDecision> decision =
+        DetermineDomainLevelDecision(_hostContentSettingsMap, committedURL,
+                                     permissions);
+    if (decision) {
+      decisionHandler(*decision);
+      return;
+    }
+  }
+
+  // Other requests keep using the default prompt instead of being forwarded to
+  // `_browserWebStateDelegate`: its permissions dialog is presented by the
+  // browser's overlay presenter, which only presents the dialogs of the active
+  // `WebState` of the `WebStateList`, and this `WebState` is not in it.
+  decisionHandler(web::PermissionDecisionShowDefaultPrompt);
 }
 
 - (void)webState:(web::WebState*)webState

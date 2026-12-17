@@ -15,28 +15,29 @@
 #import "ios/chrome/browser/cobrowse/ui/assistant_aim_mutator.h"
 #import "ios/chrome/browser/composebox/coordinator/composebox_url_loader.h"
 
-@protocol AssistantContainerCommands;
-class GURL;
-@class CobrowseContext;
 @class AimSRPDebuggerEvent;
-
-namespace lens {
-enum FeatureCapability : int;
-}  // namespace lens
+@class AssistantAIMMediator;
+@class AssistantAIMMetricsRecorder;
+@protocol AssistantContainerCommands;
+class AuthenticationService;
+class CobrowseBrowserAgent;
+class GURL;
+class HostContentSettingsMap;
+class UrlLoadingBrowserAgent;
 
 namespace contextual_tasks {
 class ContextualTasksService;
-}
-class UrlLoadingBrowserAgent;
-class CobrowseBrowserAgent;
-class AuthenticationService;
+}  // namespace contextual_tasks
+namespace lens {
+enum FeatureCapability : int;
+}  // namespace lens
+namespace signin {
+class IdentityManager;
+}  // namespace signin
 namespace web {
 class WebState;
 class WebStateDelegate;
-}
-
-@class AssistantAIMMediator;
-@class AssistantAIMMetricsRecorder;
+}  // namespace web
 
 // Delegate for the Assistant AIM Mediator.
 @protocol AssistantAIMMediatorDelegate <NSObject>
@@ -68,8 +69,9 @@ class WebStateDelegate;
 
 // Initializes the mediator with a `webState`, a `browserWebStateDelegate`, a
 // `cobrowseBrowserAgent` that defines the AI mode assistant state, a
-// `containerHandler`, the `contextualTasksService`, the `URLLoader`, and the
-// `authenticationService`.
+// `containerHandler`, the `contextualTasksService`, the `URLLoader`, the
+// `authenticationService`, the `hostContentSettingsMap`, and the
+// `identityManager`.
 - (instancetype)initWithWebState:(std::unique_ptr<web::WebState>)webState
          browserWebStateDelegate:(web::WebStateDelegate*)browserWebStateDelegate
             cobrowseBrowserAgent:(CobrowseBrowserAgent*)cobrowseBrowserAgent
@@ -79,6 +81,8 @@ class WebStateDelegate;
               (contextual_tasks::ContextualTasksService*)contextualTasksService
                        URLLoader:(UrlLoadingBrowserAgent*)URLLoader
            authenticationService:(AuthenticationService*)authenticationService
+          hostContentSettingsMap:(HostContentSettingsMap*)hostContentSettingsMap
+                 identityManager:(signin::IdentityManager*)identityManager
     NS_DESIGNATED_INITIALIZER;
 
 - (instancetype)init NS_UNAVAILABLE;
