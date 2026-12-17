@@ -3275,6 +3275,25 @@ targets.tests.gpu_telemetry_test(
 )
 
 targets.tests.gpu_telemetry_test(
+    name = "webgl_conformance_swangle_passthrough_representative_tests",
+    telemetry_test_name = "webgl1_conformance",
+    mixins = [
+        "has_native_resultdb_integration",
+        "gpu_force_command_decoder_passthrough",
+        "gpu_force_angle_swiftshader",
+        "gpu_force_high_performance_gpu",
+        # Note gpu_integration_test_webgl1_args isn't used here.
+        "gpu_integration_test_common_args",
+    ],
+    args = [
+        # We are only interested in running a 'smoketest' to test swangle
+        # integration, not the full conformance suite.
+        "--test-filter=conformance/rendering/gl-drawelements.html",
+    ],
+    module_scheme = "flat",
+)
+
+targets.tests.gpu_telemetry_test(
     name = "webgl_conformance_swangle_passthrough_tests",
     telemetry_test_name = "webgl1_conformance",
     mixins = [

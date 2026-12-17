@@ -3344,13 +3344,9 @@ targets.bundle(
 targets.bundle(
     name = "gpu_angle_mac_telemetry_tests",
     targets = [
-        "gpu_webgl_conformance_swangle_passthrough_representative_telemetry_tests",
-
-        # Migrated individual tests below.
-        # TODO(crbug.com/541312843): Remove this comment once all tests are
-        # directly included.
         "info_collection_tests",
         "webgl_conformance_metal_passthrough_graphite_tests",
+        "webgl_conformance_swangle_passthrough_representative_tests",
         "webgl2_conformance_metal_passthrough_graphite_tests",
     ],
 )
@@ -4483,11 +4479,11 @@ targets.bundle(
     targets = [
         "gpu_webrtc_metal_passthrough_graphite_telemetry_test",
         "gpu_webcodecs_metal_passthrough_graphite_telemetry_test",
-        "gpu_webgl_conformance_swangle_passthrough_representative_telemetry_tests",
 
         # Migrated individual tests below.
         # TODO(crbug.com/541312843): Remove this comment once all tests are
         # directly included.
+        "webgl_conformance_swangle_passthrough_representative_tests",
         "webgl2_conformance_metal_passthrough_graphite_tests",
     ],
 )
