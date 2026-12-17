@@ -624,6 +624,20 @@ export class SiteDetailsPermissionElement extends
   }
 
   /**
+   * @return The ID of the currently visible secondary description element for
+   *     the permission select control, or an empty string if none is visible.
+   */
+  protected getPermissionAriaDescribedBy_(): string {
+    if (this.hasPermissionInfoString_()) {
+      return 'permissionInfo';
+    }
+    if (this.shouldShowSystemPermissionWarning_()) {
+      return 'permissionSecondary';
+    }
+    return '';
+  }
+
+  /**
    * Updates the information string for the current permission.
    */
   protected getPermissionInfoString_(): TrustedHTML {

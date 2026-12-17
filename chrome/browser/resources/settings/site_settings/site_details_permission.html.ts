@@ -23,13 +23,13 @@ export function getHtml(this: SiteDetailsPermissionElement) {
           .innerHTML="${this.getSystemPermissionWarning_()}"
           @click="${this.onSystemPermissionWarningClick_}">
       </div>
-      <div class="secondary" id="permissionSecondary"
+      <div class="secondary" id="permissionInfo"
           ?hidden="${!this.hasPermissionInfoString_()}"
           .innerHTML="${this.getPermissionInfoString_()}">
       </div>
     </div>
     <select id="permission" class="md-select" aria-label="${this.label}"
-        aria-describedby="permissionSecondary"
+        aria-describedby="${this.getPermissionAriaDescribedBy_()}"
         @change="${this.onPermissionSelectionChange_}"
         ?disabled="${!this.isPermissionUserControlled_()}">
       <option id="default" value="${ContentSetting.DEFAULT}">

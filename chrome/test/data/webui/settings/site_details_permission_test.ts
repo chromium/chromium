@@ -908,4 +908,103 @@ suite('SiteDetailsPermission', function() {
             deviceEntries[0]!.shadowRoot.querySelector('.url-directionality')!
                 .textContent.trim());
       });
+
+  test(
+      'aria-describedby references visible secondary description',
+      async function() {
+        const origin = 'https://www.example.com';
+        testElement.category = ContentSettingsTypes.CAMERA;
+        testElement.label = 'Camera';
+        testElement.site = createRawSiteException(origin, {
+          origin: origin,
+          embeddingOrigin: origin,
+          setting: ContentSetting.ALLOW,
+          source: SiteSettingSource.PREFERENCE,
+        });
+        await microtasksFinished();
+
+        assertEquals(
+            1,
+            testElement.shadowRoot.querySelectorAll('#permissionSecondary')
+                .length);
+        assertEquals(
+            1,
+            testElement.shadowRoot.querySelectorAll('#permissionInfo').length);
+
+        let warningElement = testElement.shadowRoot.querySelector<HTMLElement>(
+            '#permissionSecondary');
+        let infoElement = testElement.shadowRoot.querySelector<HTMLElement>(
+            '#permissionInfo');
+        assertTrue(warningElement !== null);
+        assertTrue(infoElement !== null);
+        assertFalse(isVisible(warningElement));
+        assertFalse(isVisible(infoElement));
+        assertEquals(
+            '', testElement.$.permission.getAttribute('aria-describedby'));
+
+        // Policy info string should be referenced by aria-describedby.
+        testElement.site = createRawSiteException(origin, {
+          origin: origin,
+          embeddingOrigin: origin,
+          setting: ContentSetting.BLOCK,
+          source: SiteSettingSource.POLICY,
+        });
+        await microtasksFinished();
+        warningElement = testElement.shadowRoot.querySelector<HTMLElement>(
+            '#permissionSecondary');
+        infoElement = testElement.shadowRoot.querySelector<HTMLElement>(
+            '#permissionInfo');
+        assertTrue(warningElement !== null);
+        assertTrue(infoElement !== null);
+        assertFalse(isVisible(warningElement));
+        assertTrue(isVisible(infoElement));
+        assertEquals(
+            'permissionInfo',
+            testElement.$.permission.getAttribute('aria-describedby'));
+
+        // When both OS block and policy apply, policy info takes precedence
+        // and remains the aria-describedby target.
+        webUIListenerCallback(
+            'osGlobalPermissionChanged', [ContentSettingsTypes.CAMERA]);
+        await microtasksFinished();
+        assertFalse(isVisible(warningElement));
+        assertTrue(isVisible(infoElement));
+        assertEquals(
+            'permissionInfo',
+            testElement.$.permission.getAttribute('aria-describedby'));
+
+        // When only OS block applies, the system permission warning is shown
+        // and referenced by aria-describedby. Update site first so its async
+        // getSystemDeniedPermissions() lookup resolves before dispatching the
+        // OS permission block update.
+        testElement.site = createRawSiteException(origin, {
+          origin: origin,
+          embeddingOrigin: origin,
+          setting: ContentSetting.ALLOW,
+          source: SiteSettingSource.PREFERENCE,
+        });
+        await microtasksFinished();
+        webUIListenerCallback(
+            'osGlobalPermissionChanged', [ContentSettingsTypes.CAMERA]);
+        await microtasksFinished();
+        warningElement = testElement.shadowRoot.querySelector<HTMLElement>(
+            '#permissionSecondary');
+        infoElement = testElement.shadowRoot.querySelector<HTMLElement>(
+            '#permissionInfo');
+        assertTrue(warningElement !== null);
+        assertTrue(infoElement !== null);
+        assertTrue(isVisible(warningElement));
+        assertFalse(isVisible(infoElement));
+        assertEquals(
+            'permissionSecondary',
+            testElement.$.permission.getAttribute('aria-describedby'));
+
+        // Clearing the OS block removes the aria-describedby reference.
+        webUIListenerCallback('osGlobalPermissionChanged', []);
+        await microtasksFinished();
+        assertFalse(isVisible(warningElement));
+        assertFalse(isVisible(infoElement));
+        assertEquals(
+            '', testElement.$.permission.getAttribute('aria-describedby'));
+      });
 });
