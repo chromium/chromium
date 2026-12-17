@@ -325,6 +325,14 @@ bool ImageAnimationController::AnimationState::AdvanceFrame(
     current_state_.next_desired_tick_time = SnappedTickTimeFromFrameTime(
         args, current_state_.next_desired_frame_time);
     animation_started_ = true;
+
+    // Now that the animation has started displaying frame 0, ShouldAnimate()
+    // checks frame 1 instead of frame 0. Keep animation_started_ = true so
+    // AnimateForSyncTree() pauses scheduling until frame 1 is complete
+    // (matching a longer first frame) and skip catching up for this tick.
+    if (!ShouldAnimate()) {
+      return needs_invalidation();
+    }
   }
 
   // Don't advance the animation if its not time yet to move to the next frame.

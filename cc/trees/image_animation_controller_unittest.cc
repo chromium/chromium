@@ -433,6 +433,48 @@ TEST_F(ImageAnimationControllerTest, DisplayCompleteFrameOnly) {
   EXPECT_EQ(invalidation_count_, 0);
 }
 
+TEST_F(ImageAnimationControllerTest, ShortFirstFrameWithIncompleteNextFrame) {
+  interval_ = base::Milliseconds(16);
+  const auto id = PaintImage::GetNextId();
+  const auto drivers = MakeDriverMap(id);
+  DiscardableImageMap::AnimatedImageMetadata data(
+      id, PaintImage::CompletionState::kPartiallyDone,
+      {{true, base::Milliseconds(12)}, {false, base::Milliseconds(20)}},
+      kAnimationLoopOnce, 0, 0, 0);
+  controller_->UpdateAnimatedImage(data);
+
+  // The first frame ends within this tick, but we can't advance yet.
+  EXPECT_TRUE(
+      controller_->AnimateForSyncTree(BeginFrameArgs(), drivers).empty());
+  EXPECT_EQ(controller_->GetFrameIndexForImage(id, WhichTree::PENDING_TREE),
+            0u);
+  EXPECT_EQ(controller_->GetLastNumOfFramesSkippedForTesting(id), 0u);
+  controller_->DidActivate();
+
+  // Another BeginFrame can't advance this animation while the second frame
+  // is incomplete, so the controller shouldn't request one.
+  AdvanceNow(interval_);
+  controller_->UpdateStateFromDrivers(drivers);
+  EXPECT_FALSE(task_runner_->has_delay());
+
+  // The second frame is already due. Once its data is complete, the driver
+  // update should schedule a BeginFrame request with no delay.
+  data.frames[1].complete = true;
+  data.completion_state = PaintImage::CompletionState::kDone;
+  controller_->UpdateAnimatedImage(data);
+  controller_->UpdateStateFromDrivers(drivers);
+  ASSERT_TRUE(task_runner_->has_delay());
+  task_runner_->VerifyDelay(base::TimeDelta());
+  RunFrameRequestAndInvalidation();
+
+  EXPECT_TRUE(
+      controller_->AnimateForSyncTree(BeginFrameArgs(), drivers).contains(id));
+  EXPECT_EQ(controller_->GetFrameIndexForImage(id, WhichTree::PENDING_TREE),
+            1u);
+  controller_->DidActivate();
+  EXPECT_EQ(controller_->GetFrameIndexForImage(id, WhichTree::ACTIVE_TREE), 1u);
+}
+
 TEST_F(ImageAnimationControllerTest, DontLoopPartiallyLoadedImages) {
   std::vector<FrameMetadata> frames = {
       FrameMetadata(true, base::Milliseconds(2)),
