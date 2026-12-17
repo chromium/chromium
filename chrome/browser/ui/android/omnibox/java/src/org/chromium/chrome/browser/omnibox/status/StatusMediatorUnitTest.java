@@ -576,6 +576,29 @@ public final class StatusMediatorUnitTest {
     }
 
     @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_PAGE_INFO_AS_APP_MENU_ITEM)
+    public void testHubSearch_showsStatusViewAndClearsBackgroundAndTooltip() {
+        mMediator.setStatusClickListener(ViewUtils.emptyClickListener());
+        mMediator.setShowStatusView(false);
+
+        assertFalse(mModel.get(StatusProperties.SHOW_STATUS_VIEW));
+        assertNotNull(mModel.get(StatusProperties.STATUS_VIEW_BACKGROUND));
+        assertNotEquals(Resources.ID_NULL, mModel.get(StatusProperties.STATUS_VIEW_TOOLTIP_TEXT));
+
+        doReturn(PageClassification.ANDROID_HUB)
+                .when(mLocationBarDataProvider)
+                .getPageClassification(/* prefetch= */ false);
+        mMediator.setOnStatusIconNavigateBackButtonPress(mOnClickListener);
+
+        mMediator.updateLocationBarIcon(IconTransitionType.CROSSFADE);
+
+        assertTrue(mModel.get(StatusProperties.SHOW_STATUS_VIEW));
+        assertEquals(mOnClickListener, mModel.get(StatusProperties.STATUS_CLICK_LISTENER));
+        assertNull(mModel.get(StatusProperties.STATUS_VIEW_BACKGROUND));
+        assertEquals(Resources.ID_NULL, mModel.get(StatusProperties.STATUS_VIEW_TOOLTIP_TEXT));
+    }
+
+    @Test
     public void testStatusIcon_hubSearchWithPreviewMatchUrl() {
         doReturn(PageClassification.ANDROID_HUB)
                 .when(mLocationBarDataProvider)

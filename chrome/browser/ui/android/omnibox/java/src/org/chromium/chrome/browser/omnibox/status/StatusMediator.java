@@ -599,7 +599,6 @@ public class StatusMediator
         switch (iconType) {
             case StatusIconType.HUB_OR_TAB_SEARCH -> {
                 mPermissionStatusHandler.reset(/* shouldDismissNativePrompt= */ false);
-                updateStatusViewVisibility(isHubOrTabSearch);
                 boolean hasIconOverride = mStatusIconOverrideResId != Resources.ID_NULL;
                 statusIcon =
                         new StatusIconResource(
@@ -611,7 +610,6 @@ public class StatusMediator
                         hasIconOverride
                                 ? Resources.ID_NULL
                                 : R.string.accessibility_toolbar_exit_hub_search;
-                applyBackgroundAndTooltipProperties(isHubOrTabSearch);
                 clickListener = hasIconOverride ? null : mOnStatusIconNavigateBackButtonPress;
             }
             case StatusIconType.PREVIEW_GLOBE -> {
