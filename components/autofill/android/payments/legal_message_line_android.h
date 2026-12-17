@@ -7,31 +7,26 @@
 
 #include <jni.h>
 
-#include "base/android/jni_string.h"
 #include "base/android/scoped_java_ref.h"
+#include "components/autofill/android/payments_jni_headers/LegalMessageLine_shared_jni.h"
 #include "components/autofill/core/browser/payments/legal_message_line.h"
 #include "third_party/jni_zero/jni_zero.h"
-
-// Must come after headers that specialize FromJniType() / ToJniType().
-#include "components/autofill/android/payments_jni_headers/LegalMessageLine_jni.h"
 
 namespace jni_zero {
 
 template <>
-inline ScopedJavaLocalRef<jobject> ToJniType<autofill::LegalMessageLine::Link>(
-    JNIEnv* env,
-    const autofill::LegalMessageLine::Link& link) {
-  return autofill::Java_Link_Constructor(env, link.range.start(),
-                                         link.range.end(), link.url.spec());
-}
+struct ToJniTrait<JLegalMessageLine_Link, autofill::LegalMessageLine::Link> {
+  static ScopedJavaLocalRef<JLegalMessageLine_Link> Convert(
+      JNIEnv* env,
+      const autofill::LegalMessageLine::Link& link);
+};
 
 template <>
-inline ScopedJavaLocalRef<jobject> ToJniType<autofill::LegalMessageLine>(
-    JNIEnv* env,
-    const autofill::LegalMessageLine& legal_message_line) {
-  return autofill::Java_LegalMessageLine_Constructor(
-      env, legal_message_line.text(), legal_message_line.links());
-}
+struct ToJniTrait<JLegalMessageLine, autofill::LegalMessageLine> {
+  static ScopedJavaLocalRef<JLegalMessageLine> Convert(
+      JNIEnv* env,
+      const autofill::LegalMessageLine& legal_message_line);
+};
 
 }  // namespace jni_zero
 

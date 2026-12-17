@@ -18,12 +18,14 @@
 namespace jni_zero {
 
 template <>
-inline ScopedJavaLocalRef<jobject> ToJniType<autofill::SelectOption>(
-    JNIEnv* env,
-    const autofill::SelectOption& option) {
-  return autofill::Java_SelectOption_Constructor(env, option.value,
-                                                 option.text);
-}
+struct ToJniTrait<JSelectOption, autofill::SelectOption> {
+  static ScopedJavaLocalRef<JSelectOption> Convert(
+      JNIEnv* env,
+      const autofill::SelectOption& option) {
+    return autofill::Java_SelectOption_Constructor(env, option.value,
+                                                   option.text);
+  }
+};
 
 }  // namespace jni_zero
 

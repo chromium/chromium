@@ -1608,11 +1608,11 @@ static_library("browser") {
   }
 
   if (is_android) {
-    deps += [
+    public_deps += [
       "//components/autofill/android:main_autofill_jni_headers",
       "//components/autofill/android:payments_jni_headers",
-      "//components/resources:android_resources",
     ]
+    deps += [ "//components/resources:android_resources" ]
   }
 
   if (is_ios || is_android) {

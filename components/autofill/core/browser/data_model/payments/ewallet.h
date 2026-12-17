@@ -18,6 +18,7 @@
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/jni_string.h"
 #include "base/android/scoped_java_ref.h"
+#include "components/autofill/android/payments_jni_headers/Ewallet_shared_jni.h"
 #endif
 
 class GURL;
@@ -114,18 +115,19 @@ Ewallet CreateNativeEwalletFromJava(
 namespace jni_zero {
 
 template <>
-inline ScopedJavaLocalRef<jobject> ToJniType<autofill::Ewallet>(
-    JNIEnv* env,
-    const autofill::Ewallet& input) {
-  return autofill::CreateJavaEwalletFromNative(env, input);
-}
+struct ToJniTrait<JEwallet, autofill::Ewallet> {
+  static ScopedJavaLocalRef<JEwallet> Convert(JNIEnv* env,
+                                              const autofill::Ewallet& input) {
+    return autofill::CreateJavaEwalletFromNative(env, input);
+  }
+};
 
 template <>
-inline autofill::Ewallet FromJniType<autofill::Ewallet>(
-    JNIEnv* env,
-    const JavaRef<jobject>& input) {
-  return autofill::CreateNativeEwalletFromJava(env, input);
-}
+struct FromJniTrait<autofill::Ewallet, JEwallet> {
+  static autofill::Ewallet Convert(JNIEnv* env, JavaRef<JEwallet> input) {
+    return autofill::CreateNativeEwalletFromJava(env, input);
+  }
+};
 
 }  // namespace jni_zero
 #endif

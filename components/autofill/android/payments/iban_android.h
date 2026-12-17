@@ -9,6 +9,7 @@
 
 #include "base/android/jni_string.h"
 #include "base/android/scoped_java_ref.h"
+#include "base/notreached.h"
 #include "components/autofill/core/browser/data_model/payments/iban.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -18,25 +19,27 @@
 namespace jni_zero {
 
 template <>
-inline ScopedJavaLocalRef<jobject> ToJniType<autofill::Iban>(
-    JNIEnv* env,
-    const autofill::Iban& iban) {
-  switch (iban.record_type()) {
-    case autofill::Iban::kLocalIban:
-      return autofill::Java_Iban_createLocal(
-          env, iban.guid(), iban.GetIdentifierStringForAutofillDisplay(),
-          iban.nickname(), iban.value());
-    case autofill::Iban::kServerIban:
-      return autofill::Java_Iban_createServer(
-          env, iban.instrument_id(),
-          iban.GetIdentifierStringForAutofillDisplay(), iban.nickname(),
-          iban.value());
-    case autofill::Iban::kUnknown:
-      return autofill::Java_Iban_createEphemeral(
-          env, iban.GetIdentifierStringForAutofillDisplay(), iban.nickname(),
-          iban.value());
+struct ToJniTrait<JIban, autofill::Iban> {
+  static ScopedJavaLocalRef<JIban> Convert(JNIEnv* env,
+                                           const autofill::Iban& iban) {
+    switch (iban.record_type()) {
+      case autofill::Iban::kLocalIban:
+        return autofill::Java_Iban_createLocal(
+            env, iban.guid(), iban.GetIdentifierStringForAutofillDisplay(),
+            iban.nickname(), iban.value());
+      case autofill::Iban::kServerIban:
+        return autofill::Java_Iban_createServer(
+            env, iban.instrument_id(),
+            iban.GetIdentifierStringForAutofillDisplay(), iban.nickname(),
+            iban.value());
+      case autofill::Iban::kUnknown:
+        return autofill::Java_Iban_createEphemeral(
+            env, iban.GetIdentifierStringForAutofillDisplay(), iban.nickname(),
+            iban.value());
+    }
+    NOTREACHED();
   }
-}
+};
 
 }  // namespace jni_zero
 
