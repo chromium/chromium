@@ -5,7 +5,7 @@
 [
   {
     "namespace": "instanceID",
-    "description": "Use <code>chrome.instanceID</code> to access the Instance ID service.",
+    "description": "Use <code>browser.instanceID</code> to access the Instance ID service.",
     "functions": [
       {
         "name": "getID",

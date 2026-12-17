@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// Use the <code>chrome.mdns</code> API to discover services over mDNS.
+// Use the <code>browser.mdns</code> API to discover services over mDNS.
 // This comprises a subset of the features of the NSD spec:
 // http://www.w3.org/TR/discovery-api/
 namespace mdns {

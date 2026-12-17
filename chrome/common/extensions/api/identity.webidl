@@ -121,7 +121,7 @@ interface OnSignInChangedEvent : ExtensionEvent {
   static boolean hasListener(OnSignInChangedListener listener);
 };
 
-// Use the <code>chrome.identity</code> API to get OAuth2 access tokens.
+// Use the <code>browser.identity</code> API to get OAuth2 access tokens.
 interface Identity {
   // Retrieves a list of AccountInfo objects describing the accounts present on
   // the profile.

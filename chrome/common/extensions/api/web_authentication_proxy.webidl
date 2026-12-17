@@ -121,7 +121,7 @@ interface OnRequestCanceledEvent : ExtensionEvent {
   static boolean hasListener(OnRequestCanceledListener listener);
 };
 
-// The <code>chrome.webAuthenticationProxy</code> API lets remote desktop
+// The <code>browser.webAuthenticationProxy</code> API lets remote desktop
 // software running on a remote host intercept Web Authentication API
 // (WebAuthn) requests in order to handle them on a local client.
 interface WebAuthenticationProxy {
