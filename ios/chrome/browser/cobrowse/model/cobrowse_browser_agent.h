@@ -6,9 +6,11 @@
 #define IOS_CHROME_BROWSER_COBROWSE_MODEL_COBROWSE_BROWSER_AGENT_H_
 
 #import "base/callback_list.h"
+#import "base/containers/enum_set.h"
 #import "base/scoped_observation.h"
 #import "components/prefs/pref_change_registrar.h"
 #import "ios/chrome/browser/cobrowse/model/cobrowse_tab_helper.h"
+#import "ios/chrome/browser/cobrowse/shared/metrics/assistant_aim_metrics_constants.h"
 #import "ios/chrome/browser/shared/model/browser/browser_user_data.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list_observer.h"
 #import "ios/chrome/browser/tabs/model/tabs_dependency_installer.h"
@@ -49,6 +51,8 @@ class CobrowseBrowserAgent : public BrowserUserData<CobrowseBrowserAgent>,
   void SetCobrowseContext(CobrowseContext* context) override;
   bool IsWebStateActive(web::WebState* web_state) override;
   void TerminateSession(AssistantAimDismissalReason reason) override;
+  void RecordEphemeralPreservedEvent(
+      AssistantAimEphemeralPreservedEvent event) override;
 
   // TabsDependencyInstaller:
   void OnWebStateInserted(web::WebState* web_state) override;
@@ -87,6 +91,13 @@ class CobrowseBrowserAgent : public BrowserUserData<CobrowseBrowserAgent>,
 
   // Whether a cobrowse session is currently active for this browser.
   bool is_session_active_ = false;
+
+  // Preserved event types already recorded during the active session so each
+  // type is logged at most once per session.
+  base::EnumSet<AssistantAimEphemeralPreservedEvent,
+                AssistantAimEphemeralPreservedEvent::kSameDocumentNavigation,
+                AssistantAimEphemeralPreservedEvent::kMaxValue>
+      recorded_preserved_events_;
 
   // Observation of the browser's `WebStateList` to distinguish tab switches,
   // new tabs, and closed tabs for dismissal metrics.

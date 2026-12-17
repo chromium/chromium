@@ -8,6 +8,7 @@
 
 #import "base/functional/bind.h"
 #import "base/memory/raw_ptr.h"
+#import "base/metrics/histogram_functions.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/values.h"
 #import "components/contextual_search/pref_names.h"
@@ -86,6 +87,11 @@ base::DictValue BuildSessionPrefDict(CobrowseContext* context) {
 
 - (void)sceneState:(SceneState*)sceneState
     transitionedToActivationLevel:(SceneActivationLevel)level {
+  if (level == SceneActivationLevelBackground) {
+    _browserAgent->RecordEphemeralPreservedEvent(
+        AssistantAimEphemeralPreservedEvent::kAppBackgrounded);
+    return;
+  }
   if (level >= SceneActivationLevelForegroundActive) {
     // If the scene returns to foreground after the Start Surface timeout has
     // elapsed, terminate the active cobrowse session so it is not restored with
@@ -254,6 +260,13 @@ void CobrowseBrowserAgent::SetCobrowseContext(CobrowseContext* context) {
     return;
   }
 
+  if (!context) {
+    // Clearing context signals session teardown (e.g., confirmed close button
+    // or container dismissal); reset preserved-event deduplication for the
+    // next session without disturbing close-snackbar Undo pause/resume.
+    recorded_preserved_events_.Clear();
+  }
+
   if (context_ == context || [context_ isEqual:context]) {
     return;
   }
@@ -277,6 +290,12 @@ void CobrowseBrowserAgent::SetCobrowseContext(CobrowseContext* context) {
 
 void CobrowseBrowserAgent::SetUIStateProvider(UIStateProvider* provider) {
   ui_state_provider_ = provider;
+  if (!provider) {
+    // The coordinator detaches its UI state provider when stopping, marking
+    // the end of the session even if `SetSessionActive(false)` was not paired
+    // with `TerminateSession()` (e.g., replacing an active session).
+    recorded_preserved_events_.Clear();
+  }
 }
 
 #pragma mark - CobrowseTabHelper::Delegate
@@ -393,6 +412,7 @@ void CobrowseBrowserAgent::TerminateSession(
 
   SetSessionActive(false);
   context_ = nil;
+  recorded_preserved_events_.Clear();
 
   SceneState* scene_state = browser_->GetSceneState();
   if (scene_state && !scene_state.sceneSessionID.empty()) {
@@ -401,6 +421,17 @@ void CobrowseBrowserAgent::TerminateSession(
     update->Remove(scene_state.sceneSessionID);
     browser_->GetProfile()->GetPrefs()->CommitPendingWrite();
   }
+}
+
+void CobrowseBrowserAgent::RecordEphemeralPreservedEvent(
+    AssistantAimEphemeralPreservedEvent event) {
+  if (!IsEphemeralBottomSheetEnabled() || !is_session_active_ ||
+      recorded_preserved_events_.Has(event)) {
+    return;
+  }
+  recorded_preserved_events_.Put(event);
+  base::UmaHistogramEnumeration(kAssistantAimEphemeralPreservedEventHistogram,
+                                event);
 }
 
 void CobrowseBrowserAgent::OnEligibilityChanged() {

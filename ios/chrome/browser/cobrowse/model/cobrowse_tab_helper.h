@@ -12,6 +12,7 @@
 #import "ios/web/public/web_state_user_data.h"
 
 enum class AssistantAimDismissalReason;
+enum class AssistantAimEphemeralPreservedEvent;
 @class CobrowseContext;
 @protocol SceneCommands;
 class TemplateURLService;
@@ -44,6 +45,11 @@ class CobrowseTabHelper : public web::WebStateObserver,
 
     // Terminates the cobrowse session and hides the assistant for `reason`.
     virtual void TerminateSession(AssistantAimDismissalReason reason) = 0;
+
+    // Records an event that preserved the active ephemeral bottom sheet session
+    // (logged at most once per event type per session).
+    virtual void RecordEphemeralPreservedEvent(
+        AssistantAimEphemeralPreservedEvent event) = 0;
   };
 
   CobrowseTabHelper(const CobrowseTabHelper&) = delete;
