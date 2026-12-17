@@ -521,7 +521,10 @@ void WebSharedWorkerImpl::Resume() {
   if (asked_to_terminate_ || !worker_thread_) {
     return;
   }
-  worker_thread_->Resume();
+  // WebSharedWorker::Resume() mirrors blink.mojom.SharedWorker::Resume() and
+  // pairs with Freeze(), so it unfreezes the worker thread rather than clearing
+  // a Pause().
+  worker_thread_->Unfreeze();
 }
 
 }  // namespace blink

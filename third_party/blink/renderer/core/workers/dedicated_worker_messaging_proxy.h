@@ -97,10 +97,10 @@ class CORE_EXPORT DedicatedWorkerMessagingProxy
                           uint64_t exception_id,
                           SanitizeScriptErrors);
 
-  // Freezes the WorkerThread. `is_in_back_forward_cache` is true only when the
-  // page goes to back/forward cache.
+  // Freezes and unfreezes the WorkerThread. `is_in_back_forward_cache` is true
+  // only when the page goes to back/forward cache.
   void Freeze(bool is_in_back_forward_cache);
-  void Resume();
+  void Unfreeze();
 
   DedicatedWorkerObjectProxy& WorkerObjectProxy() {
     return *worker_object_proxy_.get();

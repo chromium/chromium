@@ -27,6 +27,7 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_WORKERS_WORKER_THREAD_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_WORKERS_WORKER_THREAD_H_
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 
@@ -236,23 +237,29 @@ class CORE_EXPORT WorkerThread : public Thread::TaskObserver {
   void ChildThreadTerminatedOnWorkerThread(WorkerThread*);
 
   // Changes the lifecycle state of the associated execution context for
-  // this worker to Paused and may enter a nested run loop. Only one nested
-  // message loop will be entered but |pause_or_freeze_count_| will be
-  // incremented on each call. Inspector can call pause when this thread is
-  // first created. May be called multiple times and from any thread.
+  // this worker to Paused and may enter a nested run loop. Idempotent while
+  // already paused; pair with Resume(). Inspector can call pause when this
+  // thread is first created. May be called from any thread.
   void Pause();
 
   // Changes the lifecycle state of the associated execution context for
-  // this worker to FrozenPaused and may enter a nested run loop. Only one
-  // nested message loop will be entered but |pause_or_freeze_count_| will be
-  // incremented on each call. May be called multiple times and from any thread.
+  // this worker to Frozen and may enter a nested run loop, propagating to
+  // nested child WorkerThreads (including children started while frozen).
+  // Idempotent while already frozen, except that upgrading
+  // `is_in_back_forward_cache` from false to true updates the frozen worker
+  // and its children. Pair with Unfreeze(). May be called from any thread.
   //
   // `is_in_back_forward_cache` represents whether the page goes to back/forward
   // cache.
   void Freeze(bool is_in_back_forward_cache);
 
-  // Decrements |pause_or_freeze_count_| and if count is zero then
-  // it will exit the entered nested run loop. Might be called from any thread.
+  // Undoes a prior Freeze() (and propagates to nested child WorkerThreads).
+  // Idempotent when not frozen, and does not clear an active Pause(). Might be
+  // called from any thread.
+  void Unfreeze();
+
+  // Undoes a prior Pause(). Idempotent when not paused, and does not clear an
+  // active Freeze(). Might be called from any thread.
   void Resume();
 
   // True if the thread was asked to terminate.
@@ -288,6 +295,14 @@ class CORE_EXPORT WorkerThread : public Thread::TaskObserver {
       EXCLUSIVE_LOCKS_REQUIRED(ThreadSetLock());
   // Contains threads which have started.
   static HashSet<WorkerThread*>& WorkerThreads()
+      EXCLUSIVE_LOCKS_REQUIRED(ThreadSetLock());
+
+  // Maps `worker_thread_id_` to live threads between InitializeOnWorkerThread()
+  // and PrepareForShutdownOnWorkerThread() so V8 interrupt callbacks and posted
+  // pause/freeze sync tasks can look up the target safely without retaining a
+  // raw `WorkerThread*` across shutdown (including on shared backing threads
+  // whose isolate/task runner outlives an individual WorkerThread).
+  static HashMap<int, WorkerThread*>& InterruptibleWorkerThreads()
       EXCLUSIVE_LOCKS_REQUIRED(ThreadSetLock());
 
   // Represents the state of this worker thread.
@@ -404,18 +419,50 @@ class CORE_EXPORT WorkerThread : public Thread::TaskObserver {
   void SetThreadState(ThreadState) EXCLUSIVE_LOCKS_REQUIRED(lock_);
   void SetExitCode(ExitCode) EXCLUSIVE_LOCKS_REQUIRED(lock_);
 
-  class InterruptData;
-  void PauseOrFreeze(mojom::blink::FrameLifecycleState state,
-                     bool is_in_back_forward_cache);
-  void PauseOrFreezeOnWorkerThread(mojom::blink::FrameLifecycleState state,
-                                   bool is_in_back_forward_cache,
-                                   bool is_in_v8_interrupt);
-  void ResumeOnWorkerThread();
-  void PauseOrFreezeWithInterruptDataOnWorkerThread(InterruptData*);
-  static void PauseOrFreezeInsideV8InterruptOnWorkerThread(v8::Isolate*,
-                                                           void* data);
-  static void PauseOrFreezeInsidePostTaskOnWorkerThread(
-      InterruptData* interrupt_data);
+  void AddChildThreadLocked(WorkerThread* child)
+      EXCLUSIVE_LOCKS_REQUIRED(lock_);
+
+  // Represents the freeze state of this worker thread.
+  // - `Freeze(true)` transitions `kNotFrozen` or `kFrozen` to
+  //   `kFrozenInBackForwardCache`.
+  // - `Freeze(false)` transitions `kNotFrozen` to `kFrozen` and does not
+  //   downgrade `kFrozenInBackForwardCache`.
+  // - `Unfreeze()` transitions either frozen state back to `kNotFrozen`.
+  enum class FreezeState : uint8_t {
+    kNotFrozen,
+    kFrozen,
+    kFrozenInBackForwardCache,
+  };
+
+  struct DesiredPauseState {
+    mojom::blink::FrameLifecycleState lifecycle_state;
+    bool is_in_back_forward_cache = false;
+  };
+
+  // Schedules reconciliation of the worker thread with the desired pause/freeze
+  // state. Returns true if the caller is already on the running worker thread
+  // and must invoke
+  // `SyncPauseOrFreezeStateOnWorkerThread(/*is_in_v8_interrupt=*/false)`
+  // synchronously after releasing `lock_`. Returns false when the thread is not
+  // running (pre-`kRunning` state is reconciled at the end of
+  // `InitializeOnWorkerThread()`, and `kReadyToShutdown` is ignored) or after
+  // scheduling asynchronous reconciliation (optionally requesting a V8
+  // interrupt).
+  [[nodiscard]] bool ScheduleSyncPauseOrFreezeLocked(
+      bool should_request_v8_interrupt) EXCLUSIVE_LOCKS_REQUIRED(lock_);
+
+  // Returns the desired pause/freeze state on the worker thread, or
+  // std::nullopt if the thread is not running. Set `should_clear_v8_interrupt`
+  // when invoked from a V8 interrupt callback.
+  std::optional<DesiredPauseState> ReadDesiredPauseState(
+      bool should_clear_v8_interrupt) LOCKS_EXCLUDED(lock_);
+  void ApplyGlobalScopePauseState(DesiredPauseState state);
+  void SyncPauseOrFreezeStateOnWorkerThread(bool is_in_v8_interrupt);
+  static void SyncPauseOrFreezeByThreadIdOnWorkerThread(
+      int worker_thread_id,
+      bool is_in_v8_interrupt);
+  static void SyncPauseOrFreezeInsideV8InterruptOnWorkerThread(v8::Isolate*,
+                                                               void* data);
 
   // A unique identifier among all WorkerThreads.
   const int worker_thread_id_;
@@ -423,7 +470,6 @@ class CORE_EXPORT WorkerThread : public Thread::TaskObserver {
   // Represents progress after the Terminate() call.
   TerminationProgress termination_progress_ GUARDED_BY(lock_) =
       TerminationProgress::kNotRequested;
-  size_t num_child_threads_ GUARDED_BY(lock_) = 0;
 
   ThreadState thread_state_ GUARDED_BY(lock_) = ThreadState::kNotStarted;
   ExitCode exit_code_ GUARDED_BY(lock_) = ExitCode::kNotTerminated;
@@ -458,12 +504,10 @@ class CORE_EXPORT WorkerThread : public Thread::TaskObserver {
 
   // This lock protects shared states between the parent thread and the worker
   // thread. See thread-safety annotations (e.g., GUARDED_BY) in this header
-  // file.
+  // file. When holding locks for multiple WorkerThreads simultaneously (e.g.,
+  // propagating Freeze()/Unfreeze() to `child_threads_`), locks must strictly
+  // be acquired in parent-to-child order.
   base::Lock lock_;
-
-  // Whether the thread is paused in a nested message loop or not. Used
-  // only on the worker thread.
-  int pause_or_freeze_count_ = 0;
 
   // Whether the nested message loop for pausing runs inside a V8 interrupt,
   // i.e. on top of running script. Used only on the worker thread.
@@ -479,11 +523,11 @@ class CORE_EXPORT WorkerThread : public Thread::TaskObserver {
 
   // Quits the nested message loop used for pausing or freezing. Non-null only
   // while the stack-local `Platform::NestedMessageLoopRunner` in
-  // `PauseOrFreezeOnWorkerThread()` is running with
-  // `pause_or_freeze_count_ > 0`. It binds an unretained pointer to that
-  // runner, so it must be consumed (by `ResumeOnWorkerThread()` or
-  // `PrepareForShutdownOnWorkerThread()`) before the runner is destroyed.
-  // Used only on the worker thread.
+  // `SyncPauseOrFreezeStateOnWorkerThread()` is running. It binds an unretained
+  // pointer to that runner, so it must be consumed (by
+  // `SyncPauseOrFreezeStateOnWorkerThread()` or
+  // `PrepareForShutdownOnWorkerThread()`) before the runner is destroyed. Used
+  // only on the worker thread.
   base::OnceClosure quit_nested_runner_;
 
   CrossThreadPersistent<ConsoleMessageStorage> console_message_storage_;
@@ -500,12 +544,27 @@ class CORE_EXPORT WorkerThread : public Thread::TaskObserver {
   // mayForciblyTerminateExecution() for details.
   TaskHandle forcible_termination_task_handle_;
 
-  HashSet<WorkerThread*> child_threads_;
+  // Nested child WorkerThreads created by this worker's global scope. Mutated
+  // only on the worker thread via ChildThreadStartedOnWorkerThread*() and
+  // ChildThreadTerminatedOnWorkerThread() (always before the child WorkerThread
+  // is destroyed, keeping the raw pointers valid while present), and read from
+  // any thread under `lock_` during Freeze()/Unfreeze() and Terminate().
+  HashSet<WorkerThread*> child_threads_ GUARDED_BY(lock_);
 
-  // List of data to passed into the interrupt callbacks. The V8 API takes
-  // a void* and we need to pass more data that just a ptr, so we pass
-  // a pointer to a member in this list.
-  HashSet<std::unique_ptr<InterruptData>> pending_interrupts_ GUARDED_BY(lock_);
+  // Whether Pause() is currently active. Mutated from any thread under `lock_`
+  // by Pause()/Resume() and read on the worker thread in
+  // ReadDesiredPauseState().
+  bool is_paused_ GUARDED_BY(lock_) = false;
+
+  // Authoritative freeze / BFCache state. Mutated from any thread under `lock_`
+  // by Freeze()/Unfreeze() and read on the worker thread in
+  // AddChildThreadLocked() and ReadDesiredPauseState().
+  FreezeState freeze_state_ GUARDED_BY(lock_) = FreezeState::kNotFrozen;
+
+  // Coalesces redundant V8 interrupt requests. Set under `lock_` from any
+  // thread in ScheduleSyncPauseOrFreezeLocked() and cleared on the worker
+  // thread in ReadDesiredPauseState().
+  bool is_v8_interrupt_pending_ GUARDED_BY(lock_) = false;
 
   // Since the WorkerThread is allocated and deallocated on the parent thread,
   // we need a WeakPtrFactory that is allocated and cleared on the backing

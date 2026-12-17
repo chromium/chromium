@@ -759,7 +759,15 @@ const AtomicString& DedicatedWorker::InterfaceName() const {
 
 void DedicatedWorker::ContextLifecycleStateChanged(
     mojom::blink::FrameLifecycleState state) {
-  DCHECK(GetExecutionContext()->IsContextThread());
+  ExecutionContext* execution_context = GetExecutionContext();
+  DCHECK(execution_context->IsContextThread());
+  // Nested workers receive Freeze()/Unfreeze() directly from their parent
+  // WorkerThread so propagation does not wait for the parent worker thread to
+  // run or race with asynchronous lifecycle notifications from the parent's
+  // WorkerGlobalScope.
+  if (execution_context->IsWorkerGlobalScope()) {
+    return;
+  }
   switch (state) {
     case mojom::blink::FrameLifecycleState::kPaused:
       // Do not do anything in this case. kPaused is only used
@@ -769,13 +777,12 @@ void DedicatedWorker::ContextLifecycleStateChanged(
     case mojom::blink::FrameLifecycleState::kFrozen:
       if (!requested_frozen_) {
         requested_frozen_ = true;
-        context_proxy_->Freeze(
-            GetExecutionContext()->is_in_back_forward_cache());
+        context_proxy_->Freeze(execution_context->is_in_back_forward_cache());
       }
       break;
     case mojom::blink::FrameLifecycleState::kRunning:
       if (requested_frozen_) {
-        context_proxy_->Resume();
+        context_proxy_->Unfreeze();
         requested_frozen_ = false;
       }
       break;

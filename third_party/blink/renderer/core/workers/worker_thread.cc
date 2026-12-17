@@ -27,11 +27,15 @@
 #include "third_party/blink/renderer/core/workers/worker_thread.h"
 
 #include <atomic>
+#include <cstdint>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <thread>
 #include <utility>
 
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
@@ -78,6 +82,7 @@
 namespace blink {
 
 using ExitCode = WorkerThread::ExitCode;
+using mojom::blink::FrameLifecycleState;
 
 namespace {
 
@@ -122,48 +127,12 @@ class WorkerThread::RefCountedWaitableEvent
   base::WaitableEvent event_;
 };
 
-// A class that is passed into V8 Interrupt and via a PostTask. Once both have
-// run this object will be destroyed in
-// PauseOrFreezeWithInterruptDataOnWorkerThread. The V8 API only takes a raw ptr
-// otherwise this could have been done with blink::Bind and ref counted objects.
-class WorkerThread::InterruptData {
- public:
-  InterruptData(WorkerThread* worker_thread,
-                mojom::blink::FrameLifecycleState state,
-                bool is_in_back_forward_cache)
-      : worker_thread_(worker_thread),
-        state_(state),
-        is_in_back_forward_cache_(is_in_back_forward_cache) {
-    DCHECK(!is_in_back_forward_cache ||
-           state == mojom::blink::FrameLifecycleState::kFrozen);
-  }
-
-  InterruptData(const InterruptData&) = delete;
-  InterruptData& operator=(const InterruptData&) = delete;
-
-  bool ShouldRemoveFromList() { return seen_interrupt_ && seen_post_task_; }
-  void MarkPostTaskCalled() { seen_post_task_ = true; }
-  void MarkInterruptCalled() { seen_interrupt_ = true; }
-
-  mojom::blink::FrameLifecycleState state() { return state_; }
-  WorkerThread* worker_thread() { return worker_thread_; }
-  bool is_in_back_forward_cache() const { return is_in_back_forward_cache_; }
-  bool seen_interrupt() const { return seen_interrupt_; }
-
- private:
-  raw_ptr<WorkerThread, UnprotectedInRelease | DanglingUntriaged>
-      worker_thread_;
-  mojom::blink::FrameLifecycleState state_;
-  bool is_in_back_forward_cache_;
-  bool seen_interrupt_ = false;
-  bool seen_post_task_ = false;
-};
-
 WorkerThread::~WorkerThread() {
   DCHECK_CALLED_ON_VALID_THREAD(parent_thread_checker_);
   base::AutoLock locker(ThreadSetLock());
   DCHECK(InitializingWorkerThreads().Contains(this) ||
          WorkerThreads().Contains(this));
+  CHECK(!InterruptibleWorkerThreads().Contains(worker_thread_id_));
   InitializingWorkerThreads().erase(this);
   WorkerThreads().erase(this);
 
@@ -230,23 +199,93 @@ void WorkerThread::FetchAndRunModuleScript(
 }
 
 void WorkerThread::Pause() {
-  PauseOrFreeze(mojom::blink::FrameLifecycleState::kPaused, false);
+  bool should_sync_synchronously = false;
+  {
+    base::AutoLock locker(lock_);
+    if (thread_state_ == ThreadState::kReadyToShutdown || is_paused_) {
+      return;
+    }
+    is_paused_ = true;
+    should_sync_synchronously =
+        ScheduleSyncPauseOrFreezeLocked(/*should_request_v8_interrupt=*/true);
+  }
+  if (should_sync_synchronously) {
+    SyncPauseOrFreezeStateOnWorkerThread(/*is_in_v8_interrupt=*/false);
+  }
 }
 
 void WorkerThread::Freeze(bool is_in_back_forward_cache) {
-  PauseOrFreeze(mojom::blink::FrameLifecycleState::kFrozen,
-                is_in_back_forward_cache);
+  bool should_sync_synchronously = false;
+  {
+    base::AutoLock locker(lock_);
+    if (thread_state_ == ThreadState::kReadyToShutdown) {
+      return;
+    }
+    bool should_request_v8_interrupt = false;
+    switch (freeze_state_) {
+      case FreezeState::kNotFrozen:
+        freeze_state_ = is_in_back_forward_cache
+                            ? FreezeState::kFrozenInBackForwardCache
+                            : FreezeState::kFrozen;
+        should_request_v8_interrupt = true;
+        break;
+      case FreezeState::kFrozen:
+        if (!is_in_back_forward_cache) {
+          return;
+        }
+        freeze_state_ = FreezeState::kFrozenInBackForwardCache;
+        break;
+      case FreezeState::kFrozenInBackForwardCache:
+        return;
+    }
+    const bool is_frozen_in_back_forward_cache =
+        freeze_state_ == FreezeState::kFrozenInBackForwardCache;
+    for (WorkerThread* child : child_threads_) {
+      child->Freeze(is_frozen_in_back_forward_cache);
+    }
+    should_sync_synchronously =
+        ScheduleSyncPauseOrFreezeLocked(should_request_v8_interrupt);
+  }
+  if (should_sync_synchronously) {
+    SyncPauseOrFreezeStateOnWorkerThread(/*is_in_v8_interrupt=*/false);
+  }
+}
+
+void WorkerThread::Unfreeze() {
+  // Might be called from any thread.
+  bool should_sync_synchronously = false;
+  {
+    base::AutoLock locker(lock_);
+    if (thread_state_ == ThreadState::kReadyToShutdown ||
+        freeze_state_ == FreezeState::kNotFrozen) {
+      return;
+    }
+    freeze_state_ = FreezeState::kNotFrozen;
+    for (WorkerThread* child : child_threads_) {
+      child->Unfreeze();
+    }
+    should_sync_synchronously =
+        ScheduleSyncPauseOrFreezeLocked(/*should_request_v8_interrupt=*/false);
+  }
+  if (should_sync_synchronously) {
+    SyncPauseOrFreezeStateOnWorkerThread(/*is_in_v8_interrupt=*/false);
+  }
 }
 
 void WorkerThread::Resume() {
   // Might be called from any thread.
-  if (IsCurrentThread()) {
-    ResumeOnWorkerThread();
-  } else {
-    PostCrossThreadTask(
-        *GetWorkerBackingThread().BackingThread().GetTaskRunner(), FROM_HERE,
-        CrossThreadBindOnce(&WorkerThread::ResumeOnWorkerThread,
-                            CrossThreadUnretained(this)));
+  bool should_sync_synchronously = false;
+  {
+    base::AutoLock locker(lock_);
+    if (thread_state_ == ThreadState::kReadyToShutdown || !is_paused_) {
+      return;
+    }
+    is_paused_ = false;
+    should_sync_synchronously =
+        ScheduleSyncPauseOrFreezeLocked(/*should_request_v8_interrupt=*/false);
+  }
+  if (should_sync_synchronously) {
+    SyncPauseOrFreezeStateOnWorkerThread(/*is_in_v8_interrupt=*/false);
   }
 }
 
@@ -279,7 +318,7 @@ void WorkerThread::Terminate() {
     base::AutoLock locker(lock_);
     CHECK_EQ(TerminationProgress::kRequested, termination_progress_);
     termination_progress_ = TerminationProgress::kPrepared;
-    if (num_child_threads_ == 0) {
+    if (child_threads_.empty()) {
       termination_progress_ = TerminationProgress::kPerforming;
       perform_shutdown = true;
     }
@@ -401,6 +440,12 @@ HashSet<WorkerThread*>& WorkerThread::WorkerThreads() {
   return *threads;
 }
 
+// static
+HashMap<int, WorkerThread*>& WorkerThread::InterruptibleWorkerThreads() {
+  static base::NoDestructor<HashMap<int, WorkerThread*>> threads;
+  return *threads;
+}
+
 bool WorkerThread::IsForciblyTerminated() {
   base::AutoLock locker(lock_);
   switch (exit_code_) {
@@ -437,15 +482,21 @@ scoped_refptr<base::SingleThreadTaskRunner> WorkerThread::GetTaskRunner(
   return worker_task_runners_.at(type);
 }
 
+void WorkerThread::AddChildThreadLocked(WorkerThread* child) {
+  CHECK(IsCurrentThread());
+  CHECK(child_threads_.insert(child).is_new_entry);
+  if (freeze_state_ != FreezeState::kNotFrozen) {
+    child->Freeze(freeze_state_ == FreezeState::kFrozenInBackForwardCache);
+  }
+}
+
 void WorkerThread::ChildThreadStartedOnWorkerThreadLegacy(WorkerThread* child) {
   DCHECK(IsCurrentThread());
-  child_threads_.insert(child);
   {
     base::AutoLock locker(lock_);
     DCHECK_EQ(ThreadState::kRunning, thread_state_);
     CHECK_EQ(TerminationProgress::kNotRequested, termination_progress_);
-    ++num_child_threads_;
-    CHECK_EQ(child_threads_.size(), num_child_threads_);
+    AddChildThreadLocked(child);
   }
 }
 
@@ -461,23 +512,21 @@ bool WorkerThread::ChildThreadStartedOnWorkerThread(WorkerThread* child) {
       return false;
     }
     CHECK_EQ(ThreadState::kRunning, thread_state_);
-    child_threads_.insert(child);
-    ++num_child_threads_;
-    CHECK_EQ(child_threads_.size(), num_child_threads_);
+    AddChildThreadLocked(child);
   }
   return true;
 }
 
 void WorkerThread::ChildThreadTerminatedOnWorkerThread(WorkerThread* child) {
   DCHECK(IsCurrentThread());
-  child_threads_.erase(child);
 
   bool perform_shutdown = false;
   {
     base::AutoLock locker(lock_);
-    --num_child_threads_;
-    CHECK_EQ(child_threads_.size(), num_child_threads_);
-    if (num_child_threads_ == 0 &&
+    auto it = child_threads_.find(child);
+    CHECK(it != child_threads_.end());
+    child_threads_.erase(it);
+    if (child_threads_.empty() &&
         termination_progress_ == TerminationProgress::kPrepared) {
       termination_progress_ = TerminationProgress::kPerforming;
       perform_shutdown = true;
@@ -648,6 +697,12 @@ void WorkerThread::InitializeOnWorkerThread(
   base::ElapsedTimer timer;
   DCHECK(IsCurrentThread());
   backing_thread_weak_factory_.emplace(this);
+  {
+    base::AutoLock locker(ThreadSetLock());
+    CHECK(InterruptibleWorkerThreads()
+              .insert(worker_thread_id_, this)
+              .is_new_entry);
+  }
   worker_reporting_proxy_->WillInitializeWorkerContext();
   {
     TRACE_EVENT0("blink.worker", "WorkerThread::InitializeWorkerContext");
@@ -734,10 +789,14 @@ void WorkerThread::InitializeOnWorkerThread(
   // Otherwise, InspectorTaskRunner might interrupt isolate execution
   // from another thread and try to resume "pause on start" before
   // we even paused.
+  auto weak_this = backing_thread_weak_factory_->GetWeakPtr();
   worker_inspector_controller_->WaitForDebuggerIfNeeded();
   // Note the above call runs nested message loop which may result in
   // worker thread being torn down by request from the parent thread,
   // while waiting for debugger.
+  if (weak_this) {
+    SyncPauseOrFreezeStateOnWorkerThread(/*is_in_v8_interrupt=*/false);
+  }
 }
 
 void WorkerThread::FetchAndRunClassicScriptOnWorkerThread(
@@ -792,9 +851,7 @@ void WorkerThread::FetchAndRunModuleScriptOnWorkerThread(
 
 void WorkerThread::PrepareForShutdownOnWorkerThread() {
   DCHECK(IsCurrentThread());
-  if (pause_or_freeze_count_ > 0) {
-    CHECK(quit_nested_runner_);
-    pause_or_freeze_count_ = 0;
+  if (quit_nested_runner_) {
     std::move(quit_nested_runner_).Run();
   }
   if (is_paused_in_v8_interrupt_) {
@@ -820,6 +877,10 @@ void WorkerThread::PrepareForShutdownOnWorkerThread() {
     if (thread_state_ == ThreadState::kReadyToShutdown)
       return;
     SetThreadState(ThreadState::kReadyToShutdown);
+  }
+  {
+    base::AutoLock locker(ThreadSetLock());
+    InterruptibleWorkerThreads().erase(worker_thread_id_);
   }
 
   backing_thread_weak_factory_ = std::nullopt;
@@ -857,12 +918,11 @@ void WorkerThread::PerformShutdownOnWorkerThread() {
     CHECK_EQ(ThreadState::kReadyToShutdown, thread_state_);
     if (exit_code_ == ExitCode::kNotTerminated)
       SetExitCode(ExitCode::kGracefullyTerminated);
+    // Child workers must not exist when `PerformShutdownOnWorkerThread()`
+    // is called because it has already been checked before calling the
+    // function.
+    CHECK(child_threads_.empty());
   }
-
-  // Child workers must not exist when `PerformShutdownOnWorkerThread()`
-  // is called because it has already been checked before calling the
-  // function.
-  CHECK(child_threads_.empty());
 
   inspector_task_runner_->Dispose();
   if (worker_inspector_controller_) {
@@ -921,69 +981,106 @@ bool WorkerThread::IsRequestedToTerminate() {
   return termination_progress_ != TerminationProgress::kNotRequested;
 }
 
-void WorkerThread::PauseOrFreeze(mojom::blink::FrameLifecycleState state,
-                                 bool is_in_back_forward_cache) {
-  DCHECK(!is_in_back_forward_cache ||
-         state == mojom::blink::FrameLifecycleState::kFrozen);
-
-  if (IsCurrentThread()) {
-    PauseOrFreezeOnWorkerThread(state, is_in_back_forward_cache,
-                                /*is_in_v8_interrupt=*/false);
-  } else {
-    // We send a V8 interrupt to break active JS script execution because
-    // workers might not yield. Likewise we might not be in JS and the
-    // interrupt might not fire right away, so we post a task as well.
-    // Use a token to mitigate both the interrupt and post task firing.
-    base::AutoLock locker(lock_);
-
-    InterruptData* interrupt_data =
-        new InterruptData(this, state, is_in_back_forward_cache);
-    pending_interrupts_.insert(std::unique_ptr<InterruptData>(interrupt_data));
-
-    if (auto* isolate = GetIsolate()) {
-      isolate->RequestInterrupt(&PauseOrFreezeInsideV8InterruptOnWorkerThread,
-                                interrupt_data);
-    }
-    PostCrossThreadTask(
-        *GetWorkerBackingThread().BackingThread().GetTaskRunner(), FROM_HERE,
-        CrossThreadBindOnce(
-            &WorkerThread::PauseOrFreezeInsidePostTaskOnWorkerThread,
-            CrossThreadUnretained(interrupt_data)));
+bool WorkerThread::ScheduleSyncPauseOrFreezeLocked(
+    bool should_request_v8_interrupt) {
+  if (thread_state_ != ThreadState::kRunning) {
+    return false;
   }
+  if (IsCurrentThread()) {
+    return true;
+  }
+
+  // We send a V8 interrupt to break active JS script execution because
+  // workers might not yield. Likewise we might not be in JS and the
+  // interrupt might not fire right away, so we post a task as well.
+  // Pass the unique integer thread ID to both the interrupt and the posted task
+  // rather than raw `this` so neither can dangle if this WorkerThread shuts
+  // down before they execute.
+  if (should_request_v8_interrupt && !is_v8_interrupt_pending_) {
+    is_v8_interrupt_pending_ = true;
+    GetIsolate()->RequestInterrupt(
+        &SyncPauseOrFreezeInsideV8InterruptOnWorkerThread,
+        reinterpret_cast<void*>(static_cast<uintptr_t>(worker_thread_id_)));
+  }
+  PostCrossThreadTask(
+      *GetWorkerBackingThread().BackingThread().GetTaskRunner(), FROM_HERE,
+      CrossThreadBindOnce(
+          &WorkerThread::SyncPauseOrFreezeByThreadIdOnWorkerThread,
+          worker_thread_id_, /*is_in_v8_interrupt=*/false));
+  return false;
 }
 
-void WorkerThread::PauseOrFreezeOnWorkerThread(
-    mojom::blink::FrameLifecycleState state,
-    bool is_in_back_forward_cache,
-    bool is_in_v8_interrupt) {
-  DCHECK(IsCurrentThread());
-  DCHECK(state == mojom::blink::FrameLifecycleState::kFrozen ||
-         state == mojom::blink::FrameLifecycleState::kPaused);
-  DCHECK(!is_in_back_forward_cache ||
-         state == mojom::blink::FrameLifecycleState::kFrozen);
+std::optional<WorkerThread::DesiredPauseState>
+WorkerThread::ReadDesiredPauseState(bool should_clear_v8_interrupt) {
+  CHECK(IsCurrentThread());
+  base::AutoLock locker(lock_);
+  if (should_clear_v8_interrupt) {
+    is_v8_interrupt_pending_ = false;
+  }
+  if (thread_state_ != ThreadState::kRunning) {
+    return std::nullopt;
+  }
+  if (freeze_state_ != FreezeState::kNotFrozen) {
+    return DesiredPauseState{
+        .lifecycle_state = FrameLifecycleState::kFrozen,
+        .is_in_back_forward_cache =
+            freeze_state_ == FreezeState::kFrozenInBackForwardCache,
+    };
+  }
+  if (is_paused_) {
+    return DesiredPauseState{
+        .lifecycle_state = FrameLifecycleState::kPaused,
+    };
+  }
+  return DesiredPauseState{
+      .lifecycle_state = FrameLifecycleState::kRunning,
+  };
+}
 
-  // Ensure we aren't trying to pause a worker that should be terminating.
+void WorkerThread::ApplyGlobalScopePauseState(DesiredPauseState state) {
+  CHECK(IsCurrentThread());
+  WorkerOrWorkletGlobalScope* global_scope = GlobalScope();
+  if (global_scope->ContextPauseState() == state.lifecycle_state &&
+      global_scope->is_in_back_forward_cache() ==
+          state.is_in_back_forward_cache) {
+    return;
+  }
+  global_scope->SetIsInBackForwardCache(state.is_in_back_forward_cache);
+  global_scope->SetLifecycleState(state.lifecycle_state);
+  global_scope->SetDefersLoadingForResourceFetchers(
+      global_scope->GetLoaderFreezeMode());
+}
+
+void WorkerThread::SyncPauseOrFreezeStateOnWorkerThread(
+    bool is_in_v8_interrupt) {
+  CHECK(IsCurrentThread());
   if (is_shutdown_deferred_) {
     return;
   }
-  {
-    base::AutoLock locker(lock_);
-    if (thread_state_ != ThreadState::kRunning)
-      return;
+
+  std::optional<DesiredPauseState> desired =
+      ReadDesiredPauseState(is_in_v8_interrupt);
+  if (!desired.has_value()) {
+    return;
   }
 
-  pause_or_freeze_count_++;
-  GlobalScope()->SetIsInBackForwardCache(is_in_back_forward_cache);
-  GlobalScope()->SetLifecycleState(state);
-  GlobalScope()->SetDefersLoadingForResourceFetchers(
-      GlobalScope()->GetLoaderFreezeMode());
-
-  // If already paused return early.
-  if (pause_or_freeze_count_ > 1)
+  if (desired->lifecycle_state == FrameLifecycleState::kRunning) {
+    if (quit_nested_runner_) {
+      std::move(quit_nested_runner_).Run();
+    }
     return;
+  }
+
+  ApplyGlobalScopePauseState(*desired);
+
+  // Already inside the nested message loop; the updated state has been applied
+  // in place.
+  if (quit_nested_runner_) {
+    return;
+  }
 
   pause_handle_ = GetScheduler()->Pause();
-  {
+  while (true) {
     // Since the nested message loop runner needs to be created and destroyed on
     // the same thread we allocate and destroy a new message loop runner each
     // time we pause or freeze. Store a quit closure on the worker thread so
@@ -1001,8 +1098,9 @@ void WorkerThread::PauseOrFreezeOnWorkerThread(
     if (!weak_this) {
       return;
     }
-    // `ResumeOnWorkerThread()` or `PrepareForShutdownOnWorkerThread()` has
-    // consumed `quit_nested_runner_` to quit `nested_runner`.
+    // `SyncPauseOrFreezeStateOnWorkerThread()` or
+    // `PrepareForShutdownOnWorkerThread()` has consumed `quit_nested_runner_`
+    // to quit `nested_runner`.
     CHECK(!quit_nested_runner_);
     is_paused_in_v8_interrupt_ = false;
     // The worker is terminating rather than resuming. The pause handle is
@@ -1010,71 +1108,51 @@ void WorkerThread::PauseOrFreezeOnWorkerThread(
     if (is_shutdown_deferred_) {
       return;
     }
+
+    // Re-check desired state before unpausing in case another Pause() or
+    // Freeze() arrived while `nested_runner` was exiting.
+    desired = ReadDesiredPauseState(/*should_clear_v8_interrupt=*/false);
+    if (!desired.has_value()) {
+      return;
+    }
+    if (desired->lifecycle_state == FrameLifecycleState::kRunning) {
+      break;
+    }
+    ApplyGlobalScopePauseState(*desired);
   }
-  GlobalScope()->SetDefersLoadingForResourceFetchers(LoaderFreezeMode::kNone);
-  GlobalScope()->SetIsInBackForwardCache(false);
-  GlobalScope()->SetLifecycleState(mojom::blink::FrameLifecycleState::kRunning);
+
+  WorkerOrWorkletGlobalScope* global_scope = GlobalScope();
+  global_scope->SetDefersLoadingForResourceFetchers(LoaderFreezeMode::kNone);
+  global_scope->SetIsInBackForwardCache(false);
+  global_scope->SetLifecycleState(FrameLifecycleState::kRunning);
   pause_handle_.reset();
 }
 
-void WorkerThread::ResumeOnWorkerThread() {
-  DCHECK(IsCurrentThread());
-  if (pause_or_freeze_count_ > 0) {
-    DCHECK(quit_nested_runner_);
-    pause_or_freeze_count_--;
-    if (pause_or_freeze_count_ == 0) {
-      std::move(quit_nested_runner_).Run();
-    }
-  }
-}
-
-void WorkerThread::PauseOrFreezeWithInterruptDataOnWorkerThread(
-    InterruptData* interrupt_data) {
-  DCHECK(IsCurrentThread());
-  bool should_execute = false;
-  mojom::blink::FrameLifecycleState state;
+// static
+void WorkerThread::SyncPauseOrFreezeByThreadIdOnWorkerThread(
+    int worker_thread_id,
+    bool is_in_v8_interrupt) {
+  WorkerThread* worker_thread = nullptr;
   {
-    base::AutoLock locker(lock_);
-    state = interrupt_data->state();
-    // If both the V8 interrupt and PostTask have executed we can remove
-    // the matching InterruptData from the |pending_interrupts_| as it is
-    // no longer used.
-    if (interrupt_data->ShouldRemoveFromList()) {
-      auto iter = pending_interrupts_.begin();
-      while (iter != pending_interrupts_.end()) {
-        if (iter->get() == interrupt_data) {
-          pending_interrupts_.erase(iter);
-          break;
-        }
-        ++iter;
-      }
-    } else {
-      should_execute = true;
+    base::AutoLock locker(ThreadSetLock());
+    auto it = InterruptibleWorkerThreads().find(worker_thread_id);
+    if (it != InterruptibleWorkerThreads().end()) {
+      worker_thread = it->value;
     }
   }
-
-  if (should_execute) {
-    // Only the first of the interrupt and the PostTask gets here, and
-    // `interrupt_data` may be destroyed in the nested loop.
-    PauseOrFreezeOnWorkerThread(state,
-                                interrupt_data->is_in_back_forward_cache(),
-                                interrupt_data->seen_interrupt());
+  if (worker_thread) {
+    worker_thread->SyncPauseOrFreezeStateOnWorkerThread(is_in_v8_interrupt);
   }
 }
 
-void WorkerThread::PauseOrFreezeInsideV8InterruptOnWorkerThread(v8::Isolate*,
-                                                                void* data) {
-  InterruptData* interrupt_data = static_cast<InterruptData*>(data);
-  interrupt_data->MarkInterruptCalled();
-  interrupt_data->worker_thread()->PauseOrFreezeWithInterruptDataOnWorkerThread(
-      interrupt_data);
-}
-
-void WorkerThread::PauseOrFreezeInsidePostTaskOnWorkerThread(
-    InterruptData* interrupt_data) {
-  interrupt_data->MarkPostTaskCalled();
-  interrupt_data->worker_thread()->PauseOrFreezeWithInterruptDataOnWorkerThread(
-      interrupt_data);
+// static
+void WorkerThread::SyncPauseOrFreezeInsideV8InterruptOnWorkerThread(
+    v8::Isolate*,
+    void* data) {
+  const auto worker_thread_id =
+      static_cast<int>(reinterpret_cast<uintptr_t>(data));
+  SyncPauseOrFreezeByThreadIdOnWorkerThread(worker_thread_id,
+                                            /*is_in_v8_interrupt=*/true);
 }
 
 }  // namespace blink

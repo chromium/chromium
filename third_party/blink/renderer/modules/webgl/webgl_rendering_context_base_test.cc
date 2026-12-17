@@ -1222,7 +1222,7 @@ TEST_F(WebGLRenderingContextBaseTest,
             // after every preceding ClientRenderingAPI / DrawnTo AddEntry
             // message has been delivered to ScopedFakeUkmRecorder.
             ukm::TestUkmRecorder* recorder =
-                global_scope->scoped_fake_ukm_recorder_.recorder();
+                global_scope->scoped_fake_ukm_recorder_->recorder();
             recorder->SetOnAddEntryCallback(
                 ukm::builders::DocumentCreated::kEntryName,
                 blink::BindRepeating(

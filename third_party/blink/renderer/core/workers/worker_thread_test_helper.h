@@ -6,6 +6,7 @@
 #define THIRD_PARTY_BLINK_RENDERER_CORE_WORKERS_WORKER_THREAD_TEST_HELPER_H_
 
 #include <memory>
+#include <optional>
 
 #include "base/synchronization/waitable_event.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
@@ -45,14 +46,22 @@ namespace blink {
 
 class FakeWorkerGlobalScope : public WorkerGlobalScope {
  public:
+  // Pass `should_install_fake_ukm_recorder = false` when running additional
+  // concurrent test workers (e.g., nested child workers) so they do not
+  // install conflicting ScopedFakeUkmRecorder instances.
   FakeWorkerGlobalScope(
       std::unique_ptr<GlobalScopeCreationParams> creation_params,
-      WorkerThread* thread)
+      WorkerThread* thread,
+      bool should_install_fake_ukm_recorder = true)
       : WorkerGlobalScope(std::move(creation_params),
                           thread,
                           base::TimeTicks::Now(),
                           false) {
     ReadyToRunWorkerScript();
+    if (!should_install_fake_ukm_recorder) {
+      return;
+    }
+    scoped_fake_ukm_recorder_.emplace();
     GetBrowserInterfaceBroker().SetBinderForTesting(
         ukm::mojom::UkmRecorderFactory::Name_,
         BindRepeating(
@@ -60,12 +69,14 @@ class FakeWorkerGlobalScope : public WorkerGlobalScope {
                mojo::ScopedMessagePipeHandle handle) {
               interface->SetHandle(std::move(handle));
             },
-            Unretained(&scoped_fake_ukm_recorder_)));
+            Unretained(&*scoped_fake_ukm_recorder_)));
   }
 
   ~FakeWorkerGlobalScope() override {
-    GetBrowserInterfaceBroker().SetBinderForTesting(
-        ukm::mojom::UkmRecorderInterface::Name_, {});
+    if (scoped_fake_ukm_recorder_.has_value()) {
+      GetBrowserInterfaceBroker().SetBinderForTesting(
+          ukm::mojom::UkmRecorderInterface::Name_, {});
+    }
   }
 
   // EventTarget
@@ -137,7 +148,7 @@ class FakeWorkerGlobalScope : public WorkerGlobalScope {
     return token_;
   }
 
-  ScopedFakeUkmRecorder scoped_fake_ukm_recorder_;
+  std::optional<ScopedFakeUkmRecorder> scoped_fake_ukm_recorder_;
 
  private:
   SharedWorkerToken token_;
@@ -152,11 +163,16 @@ void RunWorkerToplevelScriptForTesting(
 
 class WorkerThreadForTest : public WorkerThread {
  public:
+  // Pass `should_install_fake_ukm_recorder = false` for additional concurrent
+  // test workers (e.g., nested child workers) to avoid conflicting
+  // ScopedFakeUkmRecorder registrations.
   explicit WorkerThreadForTest(
-      WorkerReportingProxy& mock_worker_reporting_proxy)
+      WorkerReportingProxy& mock_worker_reporting_proxy,
+      bool should_install_fake_ukm_recorder = true)
       : WorkerThread(mock_worker_reporting_proxy),
         worker_backing_thread_(std::make_unique<WorkerBackingThread>(
-            ThreadCreationParams(ThreadType::kTestThread))) {}
+            ThreadCreationParams(ThreadType::kTestThread))),
+        should_install_fake_ukm_recorder_(should_install_fake_ukm_recorder) {}
 
   ~WorkerThreadForTest() override = default;
 
@@ -179,7 +195,7 @@ class WorkerThreadForTest : public WorkerThread {
   WorkerOrWorkletGlobalScope* CreateWorkerGlobalScope(
       std::unique_ptr<GlobalScopeCreationParams> creation_params) override {
     return MakeGarbageCollected<FakeWorkerGlobalScope>(
-        std::move(creation_params), this);
+        std::move(creation_params), this, should_install_fake_ukm_recorder_);
   }
 
  private:
@@ -188,6 +204,7 @@ class WorkerThreadForTest : public WorkerThread {
   }
 
   std::unique_ptr<WorkerBackingThread> worker_backing_thread_;
+  bool should_install_fake_ukm_recorder_;
 };
 
 class MockWorkerReportingProxy final : public WorkerReportingProxy {
@@ -203,6 +220,16 @@ class MockWorkerReportingProxy final : public WorkerReportingProxy {
   MOCK_METHOD0(DidCloseWorkerGlobalScope, void());
   MOCK_METHOD0(WillDestroyWorkerGlobalScope, void());
   MOCK_METHOD0(DidTerminateWorkerThread, void());
+
+  void WillInitializeWorkerContext() override {
+    if (will_initialize_worker_context_callback_) {
+      std::move(will_initialize_worker_context_callback_).Run();
+    }
+  }
+
+  void SetWillInitializeWorkerContextCallback(CrossThreadOnceClosure callback) {
+    will_initialize_worker_context_callback_ = std::move(callback);
+  }
 
   void WillEvaluateScript() override {
     will_evaluate_script_event_.Signal();
@@ -227,6 +254,7 @@ class MockWorkerReportingProxy final : public WorkerReportingProxy {
   void WaitUntilWillEvaluateScript() { will_evaluate_script_event_.Wait(); }
 
  private:
+  CrossThreadOnceClosure will_initialize_worker_context_callback_;
   base::WaitableEvent will_evaluate_script_event_;
   base::WaitableEvent did_evaluate_top_level_script_event_;
 };

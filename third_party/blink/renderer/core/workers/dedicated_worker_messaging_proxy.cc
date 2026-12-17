@@ -232,7 +232,7 @@ void DedicatedWorkerMessagingProxy::Freeze(bool is_in_back_forward_cache) {
   worker_thread->Freeze(is_in_back_forward_cache);
 }
 
-void DedicatedWorkerMessagingProxy::Resume() {
+void DedicatedWorkerMessagingProxy::Unfreeze() {
   DCHECK(IsParentContextThread());
   auto* worker_thread = GetWorkerThread();
   if (AskedToTerminate()) {
@@ -242,7 +242,7 @@ void DedicatedWorkerMessagingProxy::Resume() {
     pending_freeze_is_in_back_forward_cache_.reset();
     return;
   }
-  worker_thread->Resume();
+  worker_thread->Unfreeze();
 }
 
 void DedicatedWorkerMessagingProxy::DidEvaluateScript(

@@ -8,30 +8,39 @@
 #include <memory>
 #include <utility>
 
+#include "base/check.h"
 #include "base/functional/bind.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/synchronization/lock.h"
 #include "base/synchronization/waitable_event.h"
+#include "base/task/single_thread_task_runner.h"
+#include "base/time/time.h"
 #include "gin/public/gin_embedders.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/mojom/frame/lifecycle.mojom-blink.h"
 #include "third_party/blink/public/mojom/v8_cache_options.mojom-blink.h"
 #include "third_party/blink/renderer/core/execution_context/agent.h"
+#include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
 #include "third_party/blink/renderer/core/inspector/inspector_task_runner.h"
 #include "third_party/blink/renderer/core/inspector/worker_devtools_params.h"
 #include "third_party/blink/renderer/core/inspector/worker_thread_debugger.h"
 #include "third_party/blink/renderer/core/script/script.h"
 #include "third_party/blink/renderer/core/workers/global_scope_creation_params.h"
+#include "third_party/blink/renderer/core/workers/worker_global_scope.h"
 #include "third_party/blink/renderer/core/workers/worker_reporting_proxy.h"
 #include "third_party/blink/renderer/core/workers/worker_thread_test_helper.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/v8_binding.h"
+#include "third_party/blink/renderer/platform/loader/fetch/loader_freeze_mode.h"
 #include "third_party/blink/renderer/platform/scheduler/public/event_loop.h"
 #include "third_party/blink/renderer/platform/scheduler/public/post_cross_thread_task.h"
 #include "third_party/blink/renderer/platform/scheduler/test/fake_task_runner.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
+#include "third_party/blink/renderer/platform/wtf/wtf.h"
 
 using testing::_;
 using testing::AtMost;
@@ -39,6 +48,7 @@ using testing::AtMost;
 namespace blink {
 
 using ExitCode = WorkerThread::ExitCode;
+using mojom::blink::FrameLifecycleState;
 
 namespace {
 
@@ -146,6 +156,37 @@ void VerifyParentAndChildAreTerminated(WorkerThread* parent_thread,
   waitable_event->Signal();
 }
 
+// Tracks main-thread calls to `GetWorkerBackingThread()` while enabled so tests
+// can verify post-shutdown lifecycle calls do not touch the backing thread. All
+// tracking state is accessed only on the main thread.
+class TrackingWorkerThread final : public WorkerThreadForTest {
+ public:
+  using WorkerThreadForTest::WorkerThreadForTest;
+
+  void StartTrackingMainThreadBackingThreadAccess() {
+    CHECK(IsMainThread());
+    is_tracking_main_thread_access_ = true;
+    did_access_backing_thread_on_main_thread_ = false;
+  }
+
+  bool StopTrackingMainThreadBackingThreadAccess() {
+    CHECK(IsMainThread());
+    is_tracking_main_thread_access_ = false;
+    return did_access_backing_thread_on_main_thread_;
+  }
+
+  WorkerBackingThread& GetWorkerBackingThread() override {
+    if (IsMainThread() && is_tracking_main_thread_access_) {
+      did_access_backing_thread_on_main_thread_ = true;
+    }
+    return WorkerThreadForTest::GetWorkerBackingThread();
+  }
+
+ private:
+  bool is_tracking_main_thread_access_ = false;
+  bool did_access_backing_thread_on_main_thread_ = false;
+};
+
 }  // namespace
 
 class WorkerThreadTest : public testing::Test {
@@ -155,7 +196,7 @@ class WorkerThreadTest : public testing::Test {
   void SetUp() override {
     reporting_proxy_ = std::make_unique<MockWorkerReportingProxy>();
     security_origin_ = SecurityOrigin::Create(KURL("http://fake.url/"));
-    worker_thread_ = std::make_unique<WorkerThreadForTest>(*reporting_proxy_);
+    worker_thread_ = std::make_unique<TrackingWorkerThread>(*reporting_proxy_);
   }
 
   void TearDown() override {}
@@ -224,6 +265,145 @@ class WorkerThreadTest : public testing::Test {
     child_waitable.Wait();
   }
 
+  static bool IsInNestedLoopOnWorkerThread(WorkerThread* thread) {
+    CHECK(thread->IsCurrentThread());
+    return !thread->quit_nested_runner_.is_null();
+  }
+
+  struct WorkerPauseState {
+    FrameLifecycleState lifecycle_state = FrameLifecycleState::kFrozen;
+    bool is_in_back_forward_cache = false;
+    LoaderFreezeMode loader_freeze_mode = LoaderFreezeMode::kNone;
+    bool is_in_nested_loop = false;
+  };
+
+  // Blocks a worker's backing task queue until Unblock() or destruction.
+  class ScopedBackingThreadBlocker {
+   public:
+    explicit ScopedBackingThreadBlocker(WorkerThread* thread) {
+      PostCrossThreadTask(
+          *thread->GetWorkerBackingThread().BackingThread().GetTaskRunner(),
+          FROM_HERE,
+          CrossThreadBindOnce(
+              [](base::WaitableEvent* blocked, base::WaitableEvent* unblock,
+                 base::WaitableEvent* unblocked) {
+                blocked->Signal();
+                unblock->Wait();
+                unblocked->Signal();
+              },
+              CrossThreadUnretained(&blocked_),
+              CrossThreadUnretained(&unblock_),
+              CrossThreadUnretained(&unblocked_)));
+      blocked_.Wait();
+    }
+
+    ScopedBackingThreadBlocker(const ScopedBackingThreadBlocker&) = delete;
+    ScopedBackingThreadBlocker& operator=(const ScopedBackingThreadBlocker&) =
+        delete;
+
+    ~ScopedBackingThreadBlocker() { Unblock(); }
+
+    void Unblock() {
+      if (is_unblocked_) {
+        return;
+      }
+      is_unblocked_ = true;
+      unblock_.Signal();
+      unblocked_.Wait();
+    }
+
+   private:
+    base::WaitableEvent blocked_;
+    base::WaitableEvent unblock_;
+    base::WaitableEvent unblocked_;
+    bool is_unblocked_ = false;
+  };
+
+  static WorkerPauseState ProbePauseState(WorkerThread* thread) {
+    WorkerPauseState result;
+    base::WaitableEvent done;
+    PostCrossThreadTask(
+        *thread->GetWorkerBackingThread().BackingThread().GetTaskRunner(),
+        FROM_HERE,
+        CrossThreadBindOnce(
+            [](WorkerThread* worker, WorkerPauseState* out_state,
+               base::WaitableEvent* event) {
+              WorkerOrWorkletGlobalScope* global_scope = worker->GlobalScope();
+              out_state->lifecycle_state = global_scope->ContextPauseState();
+              out_state->is_in_back_forward_cache =
+                  global_scope->is_in_back_forward_cache();
+              out_state->loader_freeze_mode =
+                  global_scope->GetLoaderFreezeMode();
+              out_state->is_in_nested_loop =
+                  IsInNestedLoopOnWorkerThread(worker);
+              event->Signal();
+            },
+            CrossThreadUnretained(thread), CrossThreadUnretained(&result),
+            CrossThreadUnretained(&done)));
+    done.Wait();
+    return result;
+  }
+
+  static void StartNestedChildWorker(WorkerThread* parent,
+                                     NestedWorkerHelper* out_helper) {
+    base::WaitableEvent child_started;
+    PostCrossThreadTask(
+        *parent->GetWorkerBackingThread().BackingThread().GetTaskRunner(),
+        FROM_HERE,
+        CrossThreadBindOnce(
+            [](WorkerThread* parent_thread, NestedWorkerHelper* out_nested,
+               base::WaitableEvent* started) {
+              out_nested->reporting_proxy =
+                  std::make_unique<MockWorkerReportingProxy>();
+              EXPECT_CALL(*out_nested->reporting_proxy,
+                          DidCreateWorkerGlobalScope(_))
+                  .Times(1);
+              EXPECT_CALL(*out_nested->reporting_proxy,
+                          WillDestroyWorkerGlobalScope())
+                  .Times(1);
+              EXPECT_CALL(*out_nested->reporting_proxy,
+                          DidTerminateWorkerThread())
+                  .Times(1);
+              out_nested->worker_thread = std::make_unique<WorkerThreadForTest>(
+                  *out_nested->reporting_proxy,
+                  /*should_install_fake_ukm_recorder=*/false);
+              EXPECT_TRUE(parent_thread->ChildThreadStartedOnWorkerThread(
+                  out_nested->worker_thread.get()));
+              out_nested->worker_thread->Start(
+                  GlobalScopeCreationParams::CreateForWorkerForTesting(
+                      SecurityOrigin::Create(KURL("http://fake.url/")).get(),
+                      KURL("http://fake.url/")),
+                  WorkerBackingThreadStartupData::CreateDefault(),
+                  std::make_unique<WorkerDevToolsParams>());
+              started->Signal();
+            },
+            CrossThreadUnretained(parent), CrossThreadUnretained(out_helper),
+            CrossThreadUnretained(&child_started)));
+    child_started.Wait();
+  }
+
+  static void TerminateNestedChildWorker(WorkerThread* parent,
+                                         NestedWorkerHelper* helper) {
+    base::WaitableEvent child_terminated;
+    PostCrossThreadTask(
+        *parent->GetWorkerBackingThread().BackingThread().GetTaskRunner(),
+        FROM_HERE,
+        CrossThreadBindOnce(
+            [](WorkerThread* parent_thread, NestedWorkerHelper* nested_helper,
+               base::WaitableEvent* done) {
+              nested_helper->worker_thread->Terminate();
+              nested_helper->worker_thread->WaitForShutdownForTesting();
+              parent_thread->ChildThreadTerminatedOnWorkerThread(
+                  nested_helper->worker_thread.get());
+              nested_helper->worker_thread.reset();
+              nested_helper->reporting_proxy.reset();
+              done->Signal();
+            },
+            CrossThreadUnretained(parent), CrossThreadUnretained(helper),
+            CrossThreadUnretained(&child_terminated)));
+    child_terminated.Wait();
+  }
+
   // Installs shouldStop() on the global object of the worker, which returns
   // the value of `should_stop_`. Must be called on the worker thread.
   void InstallShouldStop() {
@@ -250,7 +430,7 @@ class WorkerThreadTest : public testing::Test {
   test::TaskEnvironment task_environment_;
   scoped_refptr<const SecurityOrigin> security_origin_;
   std::unique_ptr<MockWorkerReportingProxy> reporting_proxy_;
-  std::unique_ptr<WorkerThreadForTest> worker_thread_;
+  std::unique_ptr<TrackingWorkerThread> worker_thread_;
   // Set on the main thread and read by shouldStop() on the worker thread.
   std::atomic<bool> should_stop_{false};
 
@@ -638,7 +818,7 @@ TEST_F(WorkerThreadTest, MAYBE_NestedPauseFreeze) {
   child_waitable.Wait();
 
   // Resume Freeze.
-  worker_thread_->Resume();
+  worker_thread_->Unfreeze();
 
   // Resume Pause.
   worker_thread_->Resume();
@@ -691,7 +871,7 @@ TEST_F(WorkerThreadTest, MAYBE_NestedPauseFreezeNoInterrupts) {
   child_waitable2.Wait();
 
   // Resume for Freeze.
-  worker_thread_->Resume();
+  worker_thread_->Unfreeze();
 
   // Resume for Pause.
   worker_thread_->Resume();
@@ -814,11 +994,499 @@ TEST_F(WorkerThreadTest, MAYBE_ResumeFrozenClosingScript) {
   FreezeAndWaitForNestedLoop(true /* is_in_back_forward_cache */);
 
   // Resume Freeze, and let the script finish. close() is handled after that.
-  worker_thread_->Resume();
+  worker_thread_->Unfreeze();
   should_stop_ = true;
   reporting_proxy_->WaitUntilDidEvaluateTopLevelScript();
 
   worker_thread_->Terminate();
+  worker_thread_->WaitForShutdownForTesting();
+  EXPECT_EQ(ExitCode::kGracefullyTerminated, GetExitCode());
+}
+
+TEST_F(WorkerThreadTest, FreezeAndUnfreezeWhileBackingThreadBlocked) {
+  ExpectReportingCalls();
+  Start();
+  reporting_proxy_->WaitUntilDidEvaluateTopLevelScript();
+
+  {
+    ScopedBackingThreadBlocker blocker(worker_thread_.get());
+    worker_thread_->Freeze(/*is_in_back_forward_cache=*/true);
+    worker_thread_->Unfreeze();
+  }
+
+  WorkerPauseState state = ProbePauseState(worker_thread_.get());
+  EXPECT_EQ(FrameLifecycleState::kRunning, state.lifecycle_state);
+  EXPECT_FALSE(state.is_in_back_forward_cache);
+  EXPECT_EQ(LoaderFreezeMode::kNone, state.loader_freeze_mode);
+  EXPECT_FALSE(state.is_in_nested_loop);
+
+  worker_thread_->Terminate();
+  worker_thread_->WaitForShutdownForTesting();
+  EXPECT_EQ(ExitCode::kGracefullyTerminated, GetExitCode());
+}
+
+TEST_F(WorkerThreadTest, PauseAndResumeWhileBackingThreadBlocked) {
+  ExpectReportingCalls();
+  Start();
+  reporting_proxy_->WaitUntilDidEvaluateTopLevelScript();
+
+  {
+    ScopedBackingThreadBlocker blocker(worker_thread_.get());
+    worker_thread_->Pause();
+    worker_thread_->Resume();
+  }
+
+  WorkerPauseState state = ProbePauseState(worker_thread_.get());
+  EXPECT_EQ(FrameLifecycleState::kRunning, state.lifecycle_state);
+  EXPECT_EQ(LoaderFreezeMode::kNone, state.loader_freeze_mode);
+  EXPECT_FALSE(state.is_in_nested_loop);
+
+  worker_thread_->Terminate();
+  worker_thread_->WaitForShutdownForTesting();
+  EXPECT_EQ(ExitCode::kGracefullyTerminated, GetExitCode());
+}
+
+TEST_F(WorkerThreadTest, StartWithPendingFreezeAndUnfreeze) {
+  EXPECT_CALL(*reporting_proxy_, DidCreateWorkerGlobalScope(_)).Times(1);
+  EXPECT_CALL(*reporting_proxy_, WillDestroyWorkerGlobalScope()).Times(1);
+  EXPECT_CALL(*reporting_proxy_, DidTerminateWorkerThread()).Times(1);
+
+  worker_thread_->Freeze(/*is_in_back_forward_cache=*/true);
+  {
+    ScopedBackingThreadBlocker blocker(worker_thread_.get());
+    worker_thread_->Start(GlobalScopeCreationParams::CreateForWorkerForTesting(
+                              security_origin_.get(), KURL("http://fake.url/")),
+                          WorkerBackingThreadStartupData::CreateDefault(),
+                          std::make_unique<WorkerDevToolsParams>());
+    worker_thread_->Unfreeze();
+  }
+
+  WorkerPauseState state = ProbePauseState(worker_thread_.get());
+  EXPECT_EQ(FrameLifecycleState::kRunning, state.lifecycle_state);
+  EXPECT_FALSE(state.is_in_back_forward_cache);
+  EXPECT_FALSE(state.is_in_nested_loop);
+
+  worker_thread_->Terminate();
+  worker_thread_->WaitForShutdownForTesting();
+  EXPECT_EQ(ExitCode::kGracefullyTerminated, GetExitCode());
+}
+
+TEST_F(WorkerThreadTest, UnfreezeOnWorkerThreadBeforeQueuedFreezeRuns) {
+  ExpectReportingCalls();
+  Start();
+  reporting_proxy_->WaitUntilDidEvaluateTopLevelScript();
+
+  scoped_refptr<base::SingleThreadTaskRunner> backing_task_runner =
+      worker_thread_->GetWorkerBackingThread().BackingThread().GetTaskRunner();
+  base::WaitableEvent worker_blocked;
+  base::WaitableEvent unblock_worker;
+  base::WaitableEvent unfreeze_done;
+
+  PostCrossThreadTask(
+      *backing_task_runner, FROM_HERE,
+      CrossThreadBindOnce(
+          [](WorkerThread* worker, base::WaitableEvent* blocked,
+             base::WaitableEvent* unblock, base::WaitableEvent* done) {
+            blocked->Signal();
+            unblock->Wait();
+            // Freeze() has already updated `freeze_state_` and queued a sync
+            // task that has not executed yet. Unfreeze() clears `freeze_state_`
+            // so the queued sync sees the worker should remain running.
+            worker->Unfreeze();
+            done->Signal();
+          },
+          CrossThreadUnretained(worker_thread_.get()),
+          CrossThreadUnretained(&worker_blocked),
+          CrossThreadUnretained(&unblock_worker),
+          CrossThreadUnretained(&unfreeze_done)));
+
+  worker_blocked.Wait();
+  worker_thread_->Freeze(/*is_in_back_forward_cache=*/true);
+  unblock_worker.Signal();
+  unfreeze_done.Wait();
+
+  WorkerPauseState state = ProbePauseState(worker_thread_.get());
+  EXPECT_EQ(FrameLifecycleState::kRunning, state.lifecycle_state);
+  EXPECT_FALSE(state.is_in_nested_loop);
+
+  worker_thread_->Terminate();
+  worker_thread_->WaitForShutdownForTesting();
+  EXPECT_EQ(ExitCode::kGracefullyTerminated, GetExitCode());
+}
+
+TEST_F(WorkerThreadTest, UnfreezeOnWorkerThreadWhilePausedWithQueuedFreeze) {
+  ExpectReportingCalls();
+  Start();
+  reporting_proxy_->WaitUntilDidEvaluateTopLevelScript();
+
+  worker_thread_->Pause();
+  WorkerPauseState paused_state = ProbePauseState(worker_thread_.get());
+  EXPECT_EQ(FrameLifecycleState::kPaused, paused_state.lifecycle_state);
+  EXPECT_TRUE(paused_state.is_in_nested_loop);
+
+  scoped_refptr<base::SingleThreadTaskRunner> backing_task_runner =
+      worker_thread_->GetWorkerBackingThread().BackingThread().GetTaskRunner();
+  base::WaitableEvent worker_blocked;
+  base::WaitableEvent unblock_worker;
+  base::WaitableEvent unfreeze_done;
+  bool is_in_nested_loop_after_unfreeze = false;
+
+  PostCrossThreadTask(
+      *backing_task_runner, FROM_HERE,
+      CrossThreadBindOnce(
+          [](WorkerThread* worker, base::WaitableEvent* blocked,
+             base::WaitableEvent* unblock, bool* out_in_nested_loop,
+             base::WaitableEvent* done) {
+            blocked->Signal();
+            unblock->Wait();
+            // Unfreeze() clears the queued Freeze() without exiting Pause()'s
+            // nested loop.
+            worker->Unfreeze();
+            *out_in_nested_loop = IsInNestedLoopOnWorkerThread(worker);
+            done->Signal();
+          },
+          CrossThreadUnretained(worker_thread_.get()),
+          CrossThreadUnretained(&worker_blocked),
+          CrossThreadUnretained(&unblock_worker),
+          CrossThreadUnretained(&is_in_nested_loop_after_unfreeze),
+          CrossThreadUnretained(&unfreeze_done)));
+
+  worker_blocked.Wait();
+  worker_thread_->Freeze(/*is_in_back_forward_cache=*/true);
+  unblock_worker.Signal();
+  unfreeze_done.Wait();
+
+  EXPECT_TRUE(is_in_nested_loop_after_unfreeze);
+  WorkerPauseState after_drain = ProbePauseState(worker_thread_.get());
+  EXPECT_EQ(FrameLifecycleState::kPaused, after_drain.lifecycle_state);
+  EXPECT_FALSE(after_drain.is_in_back_forward_cache);
+  EXPECT_EQ(LoaderFreezeMode::kStrict, after_drain.loader_freeze_mode);
+  EXPECT_TRUE(after_drain.is_in_nested_loop);
+
+  worker_thread_->Resume();
+  WorkerPauseState resumed = ProbePauseState(worker_thread_.get());
+  EXPECT_EQ(FrameLifecycleState::kRunning, resumed.lifecycle_state);
+  EXPECT_FALSE(resumed.is_in_nested_loop);
+
+  worker_thread_->Terminate();
+  worker_thread_->WaitForShutdownForTesting();
+  EXPECT_EQ(ExitCode::kGracefullyTerminated, GetExitCode());
+}
+
+TEST_F(WorkerThreadTest, FreezeUpgradesBackForwardCacheStateWhileFrozen) {
+  ExpectReportingCalls();
+  Start();
+  reporting_proxy_->WaitUntilDidEvaluateTopLevelScript();
+
+  // Upgrade while already frozen on the worker thread.
+  worker_thread_->Freeze(/*is_in_back_forward_cache=*/false);
+  WorkerPauseState state = ProbePauseState(worker_thread_.get());
+  EXPECT_EQ(FrameLifecycleState::kFrozen, state.lifecycle_state);
+  EXPECT_FALSE(state.is_in_back_forward_cache);
+  EXPECT_EQ(LoaderFreezeMode::kStrict, state.loader_freeze_mode);
+  EXPECT_TRUE(state.is_in_nested_loop);
+
+  worker_thread_->Freeze(/*is_in_back_forward_cache=*/true);
+  state = ProbePauseState(worker_thread_.get());
+  EXPECT_EQ(FrameLifecycleState::kFrozen, state.lifecycle_state);
+  EXPECT_TRUE(state.is_in_back_forward_cache);
+  EXPECT_EQ(LoaderFreezeMode::kBufferIncoming, state.loader_freeze_mode);
+  EXPECT_TRUE(state.is_in_nested_loop);
+
+  // A subsequent non-BFCache Freeze() does not downgrade an active BFCache
+  // freeze.
+  worker_thread_->Freeze(/*is_in_back_forward_cache=*/false);
+  state = ProbePauseState(worker_thread_.get());
+  EXPECT_EQ(FrameLifecycleState::kFrozen, state.lifecycle_state);
+  EXPECT_TRUE(state.is_in_back_forward_cache);
+  EXPECT_EQ(LoaderFreezeMode::kBufferIncoming, state.loader_freeze_mode);
+  EXPECT_TRUE(state.is_in_nested_loop);
+
+  worker_thread_->Unfreeze();
+  state = ProbePauseState(worker_thread_.get());
+  EXPECT_EQ(FrameLifecycleState::kRunning, state.lifecycle_state);
+  EXPECT_FALSE(state.is_in_back_forward_cache);
+  EXPECT_FALSE(state.is_in_nested_loop);
+
+  // Upgrade while the initial Freeze(false) is still queued.
+  {
+    ScopedBackingThreadBlocker blocker(worker_thread_.get());
+    worker_thread_->Freeze(/*is_in_back_forward_cache=*/false);
+    worker_thread_->Freeze(/*is_in_back_forward_cache=*/true);
+  }
+
+  state = ProbePauseState(worker_thread_.get());
+  EXPECT_EQ(FrameLifecycleState::kFrozen, state.lifecycle_state);
+  EXPECT_TRUE(state.is_in_back_forward_cache);
+  EXPECT_EQ(LoaderFreezeMode::kBufferIncoming, state.loader_freeze_mode);
+  EXPECT_TRUE(state.is_in_nested_loop);
+
+  worker_thread_->Unfreeze();
+  state = ProbePauseState(worker_thread_.get());
+  EXPECT_EQ(FrameLifecycleState::kRunning, state.lifecycle_state);
+  EXPECT_FALSE(state.is_in_nested_loop);
+
+  worker_thread_->Terminate();
+  worker_thread_->WaitForShutdownForTesting();
+  EXPECT_EQ(ExitCode::kGracefullyTerminated, GetExitCode());
+}
+
+TEST_F(WorkerThreadTest, PauseAndFreezeAreIndependent) {
+  ExpectReportingCalls();
+  Start();
+  reporting_proxy_->WaitUntilDidEvaluateTopLevelScript();
+
+  // Pause() -> Freeze(true) -> Unfreeze() must restore Paused / kStrict while
+  // staying in the nested loop, and duplicate Unfreeze() must not clear
+  // Pause().
+  worker_thread_->Pause();
+  worker_thread_->Freeze(/*is_in_back_forward_cache=*/true);
+  WorkerPauseState state = ProbePauseState(worker_thread_.get());
+  EXPECT_EQ(FrameLifecycleState::kFrozen, state.lifecycle_state);
+  EXPECT_TRUE(state.is_in_back_forward_cache);
+  EXPECT_EQ(LoaderFreezeMode::kBufferIncoming, state.loader_freeze_mode);
+  EXPECT_TRUE(state.is_in_nested_loop);
+
+  worker_thread_->Unfreeze();
+  worker_thread_->Unfreeze();
+  state = ProbePauseState(worker_thread_.get());
+  EXPECT_EQ(FrameLifecycleState::kPaused, state.lifecycle_state);
+  EXPECT_FALSE(state.is_in_back_forward_cache);
+  EXPECT_EQ(LoaderFreezeMode::kStrict, state.loader_freeze_mode);
+  EXPECT_TRUE(state.is_in_nested_loop);
+
+  worker_thread_->Resume();
+  state = ProbePauseState(worker_thread_.get());
+  EXPECT_EQ(FrameLifecycleState::kRunning, state.lifecycle_state);
+  EXPECT_EQ(LoaderFreezeMode::kNone, state.loader_freeze_mode);
+  EXPECT_FALSE(state.is_in_nested_loop);
+
+  // Freeze(true) -> Pause() -> Resume() must preserve Frozen / BFCache state
+  // throughout, and duplicate Resume() must not clear an active Freeze().
+  worker_thread_->Freeze(/*is_in_back_forward_cache=*/true);
+  worker_thread_->Pause();
+  state = ProbePauseState(worker_thread_.get());
+  EXPECT_EQ(FrameLifecycleState::kFrozen, state.lifecycle_state);
+  EXPECT_TRUE(state.is_in_back_forward_cache);
+  EXPECT_EQ(LoaderFreezeMode::kBufferIncoming, state.loader_freeze_mode);
+  EXPECT_TRUE(state.is_in_nested_loop);
+
+  worker_thread_->Resume();
+  worker_thread_->Resume();
+  state = ProbePauseState(worker_thread_.get());
+  EXPECT_EQ(FrameLifecycleState::kFrozen, state.lifecycle_state);
+  EXPECT_TRUE(state.is_in_back_forward_cache);
+  EXPECT_EQ(LoaderFreezeMode::kBufferIncoming, state.loader_freeze_mode);
+  EXPECT_TRUE(state.is_in_nested_loop);
+
+  worker_thread_->Unfreeze();
+  state = ProbePauseState(worker_thread_.get());
+  EXPECT_EQ(FrameLifecycleState::kRunning, state.lifecycle_state);
+  EXPECT_EQ(LoaderFreezeMode::kNone, state.loader_freeze_mode);
+  EXPECT_FALSE(state.is_in_nested_loop);
+
+  worker_thread_->Terminate();
+  worker_thread_->WaitForShutdownForTesting();
+  EXPECT_EQ(ExitCode::kGracefullyTerminated, GetExitCode());
+}
+
+// Regression test for https://crbug.com/40868102: Freeze() must propagate to
+// nested child workers without waiting for the parent worker thread to run.
+TEST_F(WorkerThreadTest, FreezeAndUnfreezePropagateToNestedChildWorker) {
+  ExpectReportingCalls();
+  Start();
+  reporting_proxy_->WaitUntilDidEvaluateTopLevelScript();
+
+  NestedWorkerHelper nested_helper;
+  StartNestedChildWorker(worker_thread_.get(), &nested_helper);
+  EXPECT_EQ(FrameLifecycleState::kRunning,
+            ProbePauseState(nested_helper.worker_thread.get()).lifecycle_state);
+
+  // Block the parent backing thread and confirm Freeze(true) propagates to the
+  // nested child before the parent thread runs
+  // SyncPauseOrFreezeStateOnWorkerThread().
+  {
+    ScopedBackingThreadBlocker blocker(worker_thread_.get());
+    worker_thread_->Freeze(/*is_in_back_forward_cache=*/true);
+    WorkerPauseState child_state =
+        ProbePauseState(nested_helper.worker_thread.get());
+    EXPECT_EQ(FrameLifecycleState::kFrozen, child_state.lifecycle_state);
+    EXPECT_TRUE(child_state.is_in_back_forward_cache);
+    EXPECT_EQ(LoaderFreezeMode::kBufferIncoming,
+              child_state.loader_freeze_mode);
+    EXPECT_TRUE(child_state.is_in_nested_loop);
+
+    // Duplicate Freeze(true) on parent remains idempotent.
+    worker_thread_->Freeze(/*is_in_back_forward_cache=*/true);
+  }
+
+  WorkerPauseState parent_state = ProbePauseState(worker_thread_.get());
+  EXPECT_EQ(FrameLifecycleState::kFrozen, parent_state.lifecycle_state);
+  EXPECT_TRUE(parent_state.is_in_back_forward_cache);
+  EXPECT_TRUE(parent_state.is_in_nested_loop);
+  WorkerPauseState child_state =
+      ProbePauseState(nested_helper.worker_thread.get());
+  EXPECT_TRUE(child_state.is_in_nested_loop);
+
+  // Pausing then resuming the parent does not unfreeze the child.
+  worker_thread_->Pause();
+  worker_thread_->Resume();
+  child_state = ProbePauseState(nested_helper.worker_thread.get());
+  EXPECT_EQ(FrameLifecycleState::kFrozen, child_state.lifecycle_state);
+  EXPECT_TRUE(child_state.is_in_back_forward_cache);
+  EXPECT_TRUE(child_state.is_in_nested_loop);
+
+  // Unfreeze() propagates and is idempotent.
+  worker_thread_->Unfreeze();
+  worker_thread_->Unfreeze();
+  parent_state = ProbePauseState(worker_thread_.get());
+  EXPECT_EQ(FrameLifecycleState::kRunning, parent_state.lifecycle_state);
+  EXPECT_FALSE(parent_state.is_in_nested_loop);
+  child_state = ProbePauseState(nested_helper.worker_thread.get());
+  EXPECT_EQ(FrameLifecycleState::kRunning, child_state.lifecycle_state);
+  EXPECT_FALSE(child_state.is_in_nested_loop);
+
+  TerminateNestedChildWorker(worker_thread_.get(), &nested_helper);
+
+  worker_thread_->Terminate();
+  worker_thread_->WaitForShutdownForTesting();
+  EXPECT_EQ(ExitCode::kGracefullyTerminated, GetExitCode());
+}
+
+TEST_F(WorkerThreadTest, ChildRegisteredWhileParentFrozenIsFrozen) {
+  ExpectReportingCalls();
+  Start();
+  reporting_proxy_->WaitUntilDidEvaluateTopLevelScript();
+
+  worker_thread_->Freeze(/*is_in_back_forward_cache=*/true);
+  WorkerPauseState parent_state = ProbePauseState(worker_thread_.get());
+  EXPECT_EQ(FrameLifecycleState::kFrozen, parent_state.lifecycle_state);
+  EXPECT_TRUE(parent_state.is_in_nested_loop);
+
+  NestedWorkerHelper nested_helper;
+  StartNestedChildWorker(worker_thread_.get(), &nested_helper);
+
+  WorkerPauseState child_state =
+      ProbePauseState(nested_helper.worker_thread.get());
+  EXPECT_EQ(FrameLifecycleState::kFrozen, child_state.lifecycle_state);
+  EXPECT_TRUE(child_state.is_in_back_forward_cache);
+  EXPECT_EQ(LoaderFreezeMode::kBufferIncoming, child_state.loader_freeze_mode);
+  EXPECT_TRUE(child_state.is_in_nested_loop);
+
+  worker_thread_->Unfreeze();
+  child_state = ProbePauseState(nested_helper.worker_thread.get());
+  EXPECT_EQ(FrameLifecycleState::kRunning, child_state.lifecycle_state);
+  EXPECT_FALSE(child_state.is_in_back_forward_cache);
+  EXPECT_FALSE(child_state.is_in_nested_loop);
+
+  TerminateNestedChildWorker(worker_thread_.get(), &nested_helper);
+
+  worker_thread_->Terminate();
+  worker_thread_->WaitForShutdownForTesting();
+  EXPECT_EQ(ExitCode::kGracefullyTerminated, GetExitCode());
+}
+
+TEST_F(WorkerThreadTest, PauseFreezeAndResumeIgnoredAfterShutdown) {
+  ExpectReportingCalls();
+  Start();
+  reporting_proxy_->WaitUntilDidEvaluateTopLevelScript();
+
+  worker_thread_->Freeze(/*is_in_back_forward_cache=*/false);
+  EXPECT_TRUE(ProbePauseState(worker_thread_.get()).is_in_nested_loop);
+
+  worker_thread_->Terminate();
+  worker_thread_->WaitForShutdownForTesting();
+  EXPECT_EQ(ExitCode::kGracefullyTerminated, GetExitCode());
+
+  worker_thread_->StartTrackingMainThreadBackingThreadAccess();
+  worker_thread_->Freeze(/*is_in_back_forward_cache=*/true);
+  worker_thread_->Pause();
+  worker_thread_->Unfreeze();
+  worker_thread_->Resume();
+  EXPECT_FALSE(worker_thread_->StopTrackingMainThreadBackingThreadAccess());
+}
+
+TEST_F(WorkerThreadTest, FreezeDuringInitializationBlocksTopLevelScript) {
+  EXPECT_CALL(*reporting_proxy_, DidCreateWorkerGlobalScope(_)).Times(1);
+  EXPECT_CALL(*reporting_proxy_, WillEvaluateScriptMock()).Times(0);
+  EXPECT_CALL(*reporting_proxy_, DidEvaluateTopLevelScriptMock(_, _)).Times(0);
+  EXPECT_CALL(*reporting_proxy_, WillDestroyWorkerGlobalScope()).Times(1);
+  EXPECT_CALL(*reporting_proxy_, DidTerminateWorkerThread()).Times(1);
+
+  base::WaitableEvent will_initialize_entered;
+  base::WaitableEvent allow_initialize_to_continue;
+  reporting_proxy_->SetWillInitializeWorkerContextCallback(CrossThreadBindOnce(
+      [](base::WaitableEvent* entered, base::WaitableEvent* allow_continue) {
+        entered->Signal();
+        allow_continue->Wait();
+      },
+      CrossThreadUnretained(&will_initialize_entered),
+      CrossThreadUnretained(&allow_initialize_to_continue)));
+
+  // StartWithSourceCodeNotToFinish() posts InitializeOnWorkerThread(), waits
+  // for `worker_task_runners_initialized_` (set just before
+  // WillInitializeWorkerContext()), and posts the tight-loop script task to
+  // TaskType::kDOMManipulation while the worker is still blocked in
+  // WillInitializeWorkerContext() with `thread_state_ == kNotStarted`.
+  StartWithSourceCodeNotToFinish();
+  will_initialize_entered.Wait();
+
+  // Freeze() arrives after the script task is queued but before `kRunning`.
+  worker_thread_->Freeze(/*is_in_back_forward_cache=*/true);
+  allow_initialize_to_continue.Signal();
+
+  // InitializeOnWorkerThread() must reconcile the pending freeze before the
+  // queued tight-loop script task can execute.
+  WorkerPauseState state = ProbePauseState(worker_thread_.get());
+  EXPECT_EQ(FrameLifecycleState::kFrozen, state.lifecycle_state);
+  EXPECT_TRUE(state.is_in_back_forward_cache);
+  EXPECT_EQ(LoaderFreezeMode::kBufferIncoming, state.loader_freeze_mode);
+  EXPECT_TRUE(state.is_in_nested_loop);
+
+  worker_thread_->Terminate();
+  worker_thread_->WaitForShutdownForTesting();
+  EXPECT_EQ(ExitCode::kGracefullyTerminated, GetExitCode());
+}
+
+TEST_F(WorkerThreadTest,
+       FreezeOnWorkerThreadAfterTerminateRequestedRunsShutdown) {
+  ExpectReportingCalls();
+  Start();
+  reporting_proxy_->WaitUntilDidEvaluateTopLevelScript();
+
+  base::WaitableEvent worker_blocked;
+  base::WaitableEvent terminate_called;
+  base::WaitableEvent freeze_returned;
+  bool is_context_destroyed_after_freeze = false;
+
+  PostCrossThreadTask(
+      *worker_thread_->GetTaskRunner(TaskType::kInternalTest), FROM_HERE,
+      CrossThreadBindOnce(
+          [](WorkerThread* worker, base::WaitableEvent* blocked,
+             base::WaitableEvent* terminated, bool* out_context_destroyed,
+             base::WaitableEvent* done) {
+            blocked->Signal();
+            terminated->Wait();
+            // Even though Terminate() has already marked termination requested
+            // on the main thread, Freeze() must still enter the nested loop so
+            // PrepareForShutdownOnWorkerThread() runs before Freeze() returns.
+            worker->Freeze(/*is_in_back_forward_cache=*/false);
+            *out_context_destroyed =
+                worker->GlobalScope()->ExecutionContext::IsContextDestroyed();
+            done->Signal();
+          },
+          CrossThreadUnretained(worker_thread_.get()),
+          CrossThreadUnretained(&worker_blocked),
+          CrossThreadUnretained(&terminate_called),
+          CrossThreadUnretained(&is_context_destroyed_after_freeze),
+          CrossThreadUnretained(&freeze_returned)));
+
+  worker_blocked.Wait();
+  worker_thread_->Terminate();
+  terminate_called.Signal();
+  freeze_returned.Wait();
+
+  EXPECT_TRUE(is_context_destroyed_after_freeze);
   worker_thread_->WaitForShutdownForTesting();
   EXPECT_EQ(ExitCode::kGracefullyTerminated, GetExitCode());
 }
