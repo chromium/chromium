@@ -160,6 +160,7 @@ const NSTimeInterval kHighlightAnimationDuration = 0.15;
   _rowStack.userInteractionEnabled = NO;
   _rowStack.accessibilityElementsHidden = YES;
   _rowStack.layoutMarginsRelativeArrangement = YES;
+  _rowStack.insetsLayoutMarginsFromSafeArea = NO;
   _rowStack.layoutMargins = UIEdgeInsetsMake(kSpacingSmall, kSpacingMedium,
                                              kSpacingSmall, kSpacingMedium);
   [self addSubview:_rowStack];

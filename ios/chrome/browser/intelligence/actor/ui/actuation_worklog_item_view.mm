@@ -301,6 +301,10 @@ ItemStyleConfig ConfigForStyle(ActuationWorklogItemStyle style) {
   _mainRowStack = [[UIStackView alloc] init];
   _mainRowStack.axis = UILayoutConstraintAxisVertical;
   _mainRowStack.layoutMarginsRelativeArrangement = YES;
+  // Margins provide fixed internal padding; allowing safe-area insetting causes
+  // a layout feedback loop when the sheet is translated through the bottom safe
+  // area during fullscreen transitions.
+  _mainRowStack.insetsLayoutMarginsFromSafeArea = NO;
   _mainRowStack.clipsToBounds = YES;
   _mainRowStack.translatesAutoresizingMaskIntoConstraints = NO;
   [self addSubview:_mainRowStack];
@@ -325,6 +329,7 @@ ItemStyleConfig ConfigForStyle(ActuationWorklogItemStyle style) {
   _titleStackView.alignment = UIStackViewAlignmentCenter;
   _titleStackView.spacing = kSpacingTiny;
   _titleStackView.layoutMarginsRelativeArrangement = YES;
+  _titleStackView.insetsLayoutMarginsFromSafeArea = NO;
   _titleStackView.translatesAutoresizingMaskIntoConstraints = NO;
   [_mainRowStack addArrangedSubview:_titleStackView];
 

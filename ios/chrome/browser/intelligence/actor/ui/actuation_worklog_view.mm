@@ -95,6 +95,7 @@ bool StyleLinksToNext(ActuationWorklogItemStyle style) {
         initWithArrangedSubviews:@[ _toolChipView, spacer ]];
     _chipContainer.alignment = UIStackViewAlignmentCenter;
     _chipContainer.layoutMarginsRelativeArrangement = YES;
+    _chipContainer.insetsLayoutMarginsFromSafeArea = NO;
     _chipContainer.layoutMargins = UIEdgeInsetsMake(
         kSpacingTiny, kTimelineGutterWidth, kSpacingSmall, 0.0);
     _chipContainer.translatesAutoresizingMaskIntoConstraints = NO;
