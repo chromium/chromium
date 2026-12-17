@@ -278,7 +278,17 @@ TEST_F(DrivePickerHostViewTest, OnTransitionToConsentRestoresConsentSize) {
   EXPECT_EQ(picker_widget_size, widget->GetClientAreaBoundsInScreen().size());
 }
 
-TEST_F(DrivePickerHostViewTest, ConsentDialogClampsHeightToWorkAreaAndParent) {
+// TODO(crbug.com/598241215): Fails on Mac, where unit_tests use the real
+// display instead of an 800x600 test screen, so the height is never clamped.
+#if BUILDFLAG(IS_MAC)
+#define MAYBE_ConsentDialogClampsHeightToWorkAreaAndParent \
+  DISABLED_ConsentDialogClampsHeightToWorkAreaAndParent
+#else
+#define MAYBE_ConsentDialogClampsHeightToWorkAreaAndParent \
+  ConsentDialogClampsHeightToWorkAreaAndParent
+#endif
+TEST_F(DrivePickerHostViewTest,
+       MAYBE_ConsentDialogClampsHeightToWorkAreaAndParent) {
   auto view = std::make_unique<DrivePickerHostView>(
       profile(), browser_window_interface(),
       drive_picker_host::DrivePickerHostRequest::RequestType::kConsentDialog);
