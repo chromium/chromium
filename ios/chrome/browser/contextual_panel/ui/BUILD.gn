@@ -49,6 +49,7 @@ source_set("unit_tests") {
     ":ui",
     "//ios/chrome/browser/shared/ui/util",
     "//testing/gtest",
+    "//third_party/ocmock",
   ]
   frameworks = [ "UIKit.framework" ]
 }

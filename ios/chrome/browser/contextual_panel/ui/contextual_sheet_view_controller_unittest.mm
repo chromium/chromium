@@ -9,6 +9,7 @@
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/named_guide.h"
 #import "testing/platform_test.h"
+#import "third_party/ocmock/OCMock/OCMock.h"
 
 namespace {
 
@@ -102,4 +103,48 @@ TEST_F(ContextualSheetViewControllerTest,
   EXPECT_NEAR(kCompactHeightWidthMultiplier * guide_width,
               CGRectGetWidth(sheet_.view.frame), 0.5);
   EXPECT_NEAR(guide_width / 2, CGRectGetMidX(sheet_.view.frame), 0.5);
+}
+
+// Tests that rotating a short sheet from regular height to compact height
+// keeps the sheet open at the compact-height detent instead of collapsing to 0.
+TEST_F(ContextualSheetViewControllerTest,
+       KeepsShortSheetOpenOnCompactHeightTransition) {
+  id<UITraitOverrides> trait_overrides = sheet_.traitOverrides;
+  trait_overrides.verticalSizeClass = UIUserInterfaceSizeClassRegular;
+  AddSheetToParent();
+
+  UIView* parent_view = parent_.view;
+  UIView* sheet_view = sheet_.view;
+
+  // Make the sheet shorter than half the landscape large detent.
+  static constexpr CGFloat kShortContentHeight = 160;
+  [sheet_ setContentHeight:kShortContentHeight];
+  [parent_view layoutIfNeeded];
+  ASSERT_EQ(kShortContentHeight, CGRectGetHeight(sheet_view.frame));
+
+  // Rotate to landscape (compact height).
+  parent_view.frame = CGRectMake(0, 0, kParentHeight, kParentWidth);
+  trait_overrides.verticalSizeClass = UIUserInterfaceSizeClassCompact;
+  [sheet_ updateTraitsIfNeeded];
+  using TransitionBlock =
+      void (^)(id<UIViewControllerTransitionCoordinatorContext>);
+  __block TransitionBlock transition_animation = nil;
+  id<UIViewControllerTransitionCoordinator> coordinator =
+      OCMProtocolMock(@protocol(UIViewControllerTransitionCoordinator));
+  OCMStub([coordinator
+      animateAlongsideTransition:[OCMArg checkWithBlock:^BOOL(
+                                             TransitionBlock animation) {
+        if (animation) {
+          transition_animation = [animation copy];
+        }
+        return YES;
+      }]
+                      completion:[OCMArg any]]);
+  [sheet_ viewWillTransitionToSize:parent_view.frame.size
+         withTransitionCoordinator:coordinator];
+  ASSERT_TRUE(transition_animation);
+  transition_animation(nil);
+  [parent_view layoutIfNeeded];
+
+  EXPECT_GT(CGRectGetHeight(sheet_view.frame), kShortContentHeight);
 }
