@@ -204,7 +204,7 @@
 }
 
 :host([is-lens-overlay-contextual-searchbox-visible]) #moreOptions,
-:host([is-routing-to-contextual-tasks][side-panel-opened]) #moreOptions {
+:host([side-panel-opened]) #moreOptions {
   display: none;
 }
 

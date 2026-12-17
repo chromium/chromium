@@ -117,10 +117,6 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
         type: Boolean,
         reflect: true,
       },
-      isRoutingToContextualTasks: {
-        type: Boolean,
-        reflect: true,
-      },
       isSearchboxFocused: {
         type: Boolean,
         reflect: true,
@@ -167,9 +163,6 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
   protected accessor isImageRendered: boolean = false;
   // Whether more options menu should be shown.
   protected accessor moreOptionsMenuVisible: boolean = false;
-  // Whether the Lens panel is routing to contextual tasks.
-  protected accessor isRoutingToContextualTasks: boolean =
-      loadTimeData.getBoolean('isRoutingToContextualTasks');
   protected accessor toastMessage: string = '';
   protected accessor enableCloseButtonTweaks: boolean =
       loadTimeData.getBoolean('enableCloseButtonTweaks');

@@ -33,23 +33,13 @@ LensResultsPanelRouter::LensResultsPanelRouter(
 LensResultsPanelRouter::~LensResultsPanelRouter() = default;
 
 bool LensResultsPanelRouter::IsEntryShowing() {
-  // If Lens in contextual tasks is enabled, the side panel to check is the
-  // contextual tasks panel.
-  if (lens_search_controller_->should_route_to_contextual_tasks()) {
-    return SidePanelUI::From(tab_interface()->GetBrowserWindowInterface())
-        ->IsSidePanelEntryShowing(
-            SidePanelEntry::Key(SidePanelEntry::Id::kContextualTasks));
-  }
-
-  return lens_side_panel_coordinator()->IsEntryShowing();
+  return SidePanelUI::From(tab_interface()->GetBrowserWindowInterface())
+      ->IsSidePanelEntryShowing(
+          SidePanelEntry::Key(SidePanelEntry::Id::kContextualTasks));
 }
 
 SidePanelType LensResultsPanelRouter::GetPanelType() const {
-  if (lens_search_controller_->should_route_to_contextual_tasks()) {
-    return SidePanelType::kToolbar;
-  }
-
-  return lens_side_panel_coordinator()->GetPanelType();
+  return SidePanelType::kToolbar;
 }
 
 void LensResultsPanelRouter::FocusSearchbox() {
@@ -57,29 +47,19 @@ void LensResultsPanelRouter::FocusSearchbox() {
 }
 
 void LensResultsPanelRouter::OnOverlayShown() {
-  if (lens_search_controller_->should_route_to_contextual_tasks()) {
-    if (auto* service = GetContextualTasksUiService(profile_)) {
-      service->OnLensOverlayStateChanged(
-          lens_search_controller_->GetTabInterface()
-              ->GetBrowserWindowInterface(),
-          /*is_showing=*/true, lens_search_controller_->invocation_source());
-    }
-    return;
+  if (auto* service = GetContextualTasksUiService(profile_)) {
+    service->OnLensOverlayStateChanged(
+        lens_search_controller_->GetTabInterface()->GetBrowserWindowInterface(),
+        /*is_showing=*/true, lens_search_controller_->invocation_source());
   }
-  lens_side_panel_coordinator()->SetIsOverlayShowing(true);
 }
 
 void LensResultsPanelRouter::OnOverlayHidden() {
-  if (lens_search_controller_->should_route_to_contextual_tasks()) {
-    if (auto* service = GetContextualTasksUiService(profile_)) {
-      service->OnLensOverlayStateChanged(
-          lens_search_controller_->GetTabInterface()
-              ->GetBrowserWindowInterface(),
-          /*is_showing=*/false, lens_search_controller_->invocation_source());
-    }
-    return;
+  if (auto* service = GetContextualTasksUiService(profile_)) {
+    service->OnLensOverlayStateChanged(
+        lens_search_controller_->GetTabInterface()->GetBrowserWindowInterface(),
+        /*is_showing=*/false, lens_search_controller_->invocation_source());
   }
-  lens_side_panel_coordinator()->SetIsOverlayShowing(false);
 }
 
 }  // namespace lens

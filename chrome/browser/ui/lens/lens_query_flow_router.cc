@@ -200,16 +200,11 @@ LensQueryFlowRouter::LensQueryFlowRouter(
 }
 
 LensQueryFlowRouter::~LensQueryFlowRouter() {
-  if (ShouldRouteToContextualTasks()) {
-    gen204_controller()->OnQueryFlowEnd();
-  }
+  gen204_controller()->OnQueryFlowEnd();
 }
 
 bool LensQueryFlowRouter::IsOff() const {
-  if (ShouldRouteToContextualTasks()) {
-    return !GetContextualSearchSessionHandle();
-  }
-  return lens_overlay_query_controller()->IsOff();
+  return !GetContextualSearchSessionHandle();
 }
 
 void LensQueryFlowRouter::StartQueryFlow(
@@ -223,149 +218,124 @@ void LensQueryFlowRouter::StartQueryFlow(
     std::optional<uint32_t> pdf_current_page,
     float ui_scale_factor,
     base::TimeTicks invocation_time) {
-  if (ShouldRouteToContextualTasks()) {
-    CHECK(lens_search_controller_->invocation_source().has_value());
-    gen204_id_ = base::RandUint64();
-    gen204_controller()->OnQueryFlowStart(
-        lens_search_controller_->invocation_source().value(), profile(),
-        gen204_id_);
+  CHECK(lens_search_controller_->invocation_source().has_value());
+  gen204_id_ = base::RandUint64();
+  gen204_controller()->OnQueryFlowStart(
+      lens_search_controller_->invocation_source().value(), profile(),
+      gen204_id_);
 
-    // Create a contextual session for this WebContents if one does not exist.
-    CHECK(!pending_session_handle_);
+  // Create a contextual session for this WebContents if one does not exist.
+  CHECK(!pending_session_handle_);
 
-    // If a session handle is already being observed (e.g. from the side panel),
-    // remove the observer before creating a new session handle.
-    context_upload_status_observation_.Reset();
+  // If a session handle is already being observed (e.g. from the side panel),
+  // remove the observer before creating a new session handle.
+  context_upload_status_observation_.Reset();
 
-    // The page content should only be uploaded if the overlay was not opened by
-    // the contextual tasks composebox.
-    bool should_upload_page_content =
-        lens_search_controller_->invocation_source() !=
-        lens::LensOverlayInvocationSource::kContextualTasksComposebox;
+  // The page content should only be uploaded if the overlay was not opened by
+  // the contextual tasks composebox.
+  bool should_upload_page_content =
+      lens_search_controller_->invocation_source() !=
+      lens::LensOverlayInvocationSource::kContextualTasksComposebox;
 
-    if (!GetContextualSearchSessionHandle()) {
-      pending_session_handle_ = CreateContextualSearchSessionHandle();
-      pending_session_handle_->NotifySessionStarted();
-    }
-    if (auto* session_handle = GetContextualSearchSessionHandle();
-        session_handle && session_handle->GetController()) {
-      // Add observer to listen for context upload status changes.
-      context_upload_status_observation_.Observe(
-          session_handle->GetController());
-    }
+  if (!GetContextualSearchSessionHandle()) {
+    pending_session_handle_ = CreateContextualSearchSessionHandle();
+    pending_session_handle_->NotifySessionStarted();
+  }
+  if (auto* session_handle = GetContextualSearchSessionHandle();
+      session_handle && session_handle->GetController()) {
+    // Add observer to listen for context upload status changes.
+    context_upload_status_observation_.Observe(session_handle->GetController());
+  }
 
-    initial_context_params_ = InitialContextParams{
-        .screenshot = screenshot,
-        .page_url = page_url,
-        .page_title = page_title,
-        .significant_region_boxes = mojo::Clone(significant_region_boxes),
-        .underlying_page_contents = std::vector<lens::PageContent>(
-            underlying_page_contents.begin(), underlying_page_contents.end()),
-        .primary_content_type = primary_content_type,
-        .pdf_current_page = pdf_current_page,
-        .ui_scale_factor = ui_scale_factor,
-        .invocation_time = invocation_time,
-    };
+  initial_context_params_ = InitialContextParams{
+      .screenshot = screenshot,
+      .page_url = page_url,
+      .page_title = page_title,
+      .significant_region_boxes = mojo::Clone(significant_region_boxes),
+      .underlying_page_contents = std::vector<lens::PageContent>(
+          underlying_page_contents.begin(), underlying_page_contents.end()),
+      .primary_content_type = primary_content_type,
+      .pdf_current_page = pdf_current_page,
+      .ui_scale_factor = ui_scale_factor,
+      .invocation_time = invocation_time,
+  };
 
-    if (IsSelectedRegionOnlyInvocationSource(
-            profile(), lens_search_controller_->invocation_source())) {
-      context_upload_mode_ = ContextUploadMode::kSelectedRegionOnly;
-      // For region-only uploads, page context is not uploaded. Page context
-      // eligibility has already been evaluated during page contextualization
-      // (with full frame metadata for web pages, or by URL for PDFs) and is
-      // checked before sending any region search.
-      return;
-    }
-
-    ContextUploadMode initial_mode =
-        should_upload_page_content && ShouldPopulateFullPageContext()
-            ? ContextUploadMode::kFullPage
-            : ContextUploadMode::kViewportOnly;
-
-    auto upload_task = base::BindOnce(
-        &LensQueryFlowRouter::UploadContextualInputData,
-        weak_factory_.GetWeakPtr(), initial_mode,
-        CreateContextualInputData(
-            initial_mode, screenshot,
-            should_upload_page_content ? page_url : GURL(),
-            should_upload_page_content ? page_title : std::nullopt,
-            should_upload_page_content ? underlying_page_contents
-                                       : base::span<const PageContent>(),
-            should_upload_page_content ? primary_content_type
-                                       : lens::MimeType::kImage,
-            pdf_current_page));
-
-    if (lens::features::IsLensOverlayNonBlockingPrivacyNoticeEnabled() &&
-        !lens::DidUserGrantLensOverlayNeededPermissions(profile())) {
-      pending_upload_request_ = std::move(upload_task);
-    } else {
-      std::move(upload_task).Run();
-    }
+  if (IsSelectedRegionOnlyInvocationSource(
+          profile(), lens_search_controller_->invocation_source())) {
+    context_upload_mode_ = ContextUploadMode::kSelectedRegionOnly;
+    // For region-only uploads, page context is not uploaded. Page context
+    // eligibility has already been evaluated during page contextualization
+    // (with full frame metadata for web pages, or by URL for PDFs) and is
+    // checked before sending any region search.
     return;
   }
 
-  lens_overlay_query_controller()->StartQueryFlow(
-      screenshot, initial_image, page_url, page_title,
-      std::move(significant_region_boxes), underlying_page_contents,
-      primary_content_type, pdf_current_page, ui_scale_factor, invocation_time);
+  ContextUploadMode initial_mode =
+      should_upload_page_content && ShouldPopulateFullPageContext()
+          ? ContextUploadMode::kFullPage
+          : ContextUploadMode::kViewportOnly;
+
+  auto upload_task = base::BindOnce(
+      &LensQueryFlowRouter::UploadContextualInputData,
+      weak_factory_.GetWeakPtr(), initial_mode,
+      CreateContextualInputData(
+          initial_mode, screenshot,
+          should_upload_page_content ? page_url : GURL(),
+          should_upload_page_content ? page_title : std::nullopt,
+          should_upload_page_content ? underlying_page_contents
+                                     : base::span<const PageContent>(),
+          should_upload_page_content ? primary_content_type
+                                     : lens::MimeType::kImage,
+          pdf_current_page));
+
+  if (lens::features::IsLensOverlayNonBlockingPrivacyNoticeEnabled() &&
+      !lens::DidUserGrantLensOverlayNeededPermissions(profile())) {
+    pending_upload_request_ = std::move(upload_task);
+  } else {
+    std::move(upload_task).Run();
+  }
 }
 
 void LensQueryFlowRouter::MaybeResumeQueryFlow() {
-  if (ShouldRouteToContextualTasks() && pending_upload_request_) {
+  if (pending_upload_request_) {
     std::move(pending_upload_request_).Run();
   }
 }
 
-void LensQueryFlowRouter::MaybeRestartQueryFlow() {
-  if (ShouldRouteToContextualTasks()) {
-    return;
-  }
-  lens_overlay_query_controller()->MaybeRestartQueryFlow();
-}
-
 void LensQueryFlowRouter::SendTaskCompletionGen204IfEnabled(
     lens::mojom::UserAction user_action) {
-  if (ShouldRouteToContextualTasks()) {
-    auto* session_handle = GetContextualSearchSessionHandle();
-    if (!session_handle || !session_handle->GetController() ||
-        !overlay_tab_context_file_token_.has_value()) {
-      return;
-    }
-    auto* file_info = session_handle->GetController()->GetFileInfo(
-        overlay_tab_context_file_token_.value());
-    if (!file_info || !file_info->request_id.has_value()) {
-      return;
-    }
-
-    gen204_controller()->SendTaskCompletionGen204IfEnabled(
-        /*encoded_analytics_id=*/file_info->request_id->analytics_id(),
-        user_action,
-        /*request_id=*/file_info->request_id.value());
+  auto* session_handle = GetContextualSearchSessionHandle();
+  if (!session_handle || !session_handle->GetController() ||
+      !overlay_tab_context_file_token_.has_value()) {
     return;
   }
-  lens_overlay_query_controller()->SendTaskCompletionGen204IfEnabled(
-      user_action);
+  auto* file_info = session_handle->GetController()->GetFileInfo(
+      overlay_tab_context_file_token_.value());
+  if (!file_info || !file_info->request_id.has_value()) {
+    return;
+  }
+
+  gen204_controller()->SendTaskCompletionGen204IfEnabled(
+      /*encoded_analytics_id=*/file_info->request_id->analytics_id(),
+      user_action,
+      /*request_id=*/file_info->request_id.value());
 }
 
 void LensQueryFlowRouter::SendSemanticEventGen204IfEnabled(
     lens::mojom::SemanticEvent event) {
-  if (ShouldRouteToContextualTasks()) {
-    auto* session_handle = GetContextualSearchSessionHandle();
-    if (!session_handle || !session_handle->GetController() ||
-        !overlay_tab_context_file_token_.has_value()) {
-      return;
-    }
-    auto* file_info = session_handle->GetController()->GetFileInfo(
-        overlay_tab_context_file_token_.value());
-    if (!file_info || !file_info->request_id.has_value()) {
-      return;
-    }
-
-    gen204_controller()->SendSemanticEventGen204IfEnabled(
-        event, /*request_id=*/file_info->request_id);
+  auto* session_handle = GetContextualSearchSessionHandle();
+  if (!session_handle || !session_handle->GetController() ||
+      !overlay_tab_context_file_token_.has_value()) {
     return;
   }
-  lens_overlay_query_controller()->SendSemanticEventGen204IfEnabled(event);
+  auto* file_info = session_handle->GetController()->GetFileInfo(
+      overlay_tab_context_file_token_.value());
+  if (!file_info || !file_info->request_id.has_value()) {
+    return;
+  }
+
+  gen204_controller()->SendSemanticEventGen204IfEnabled(
+      event, /*request_id=*/file_info->request_id);
 }
 
 std::optional<lens::proto::LensOverlaySuggestInputs>
@@ -374,16 +344,11 @@ LensQueryFlowRouter::GetSuggestInputs() {
     return std::nullopt;
   }
 
-  if (ShouldRouteToContextualTasks()) {
-    auto* session_handle = GetContextualSearchSessionHandle();
-    if (session_handle) {
-      return session_handle->GetSuggestInputs();
-    }
-    return std::nullopt;
+  auto* session_handle = GetContextualSearchSessionHandle();
+  if (session_handle) {
+    return session_handle->GetSuggestInputs();
   }
-
-  return std::make_optional(
-      lens_overlay_query_controller()->GetLensSuggestInputs());
+  return std::nullopt;
 }
 
 std::optional<base::UnguessableToken>
@@ -399,20 +364,15 @@ void LensQueryFlowRouter::SetSuggestInputsReadyCallback(
     return;
   }
 
-  if (ShouldRouteToContextualTasks()) {
-    suggest_inputs_ready_callback_ = std::move(callback);
+  suggest_inputs_ready_callback_ = std::move(callback);
 
-    // If the session handle doesn't exist yet, the observer will be added
-    // once it is created.
-    if (pending_session_handle_ && pending_session_handle_->GetController() &&
-        !context_upload_status_observation_.IsObserving()) {
-      context_upload_status_observation_.Observe(
-          pending_session_handle_->GetController());
-    }
-    return;
+  // If the session handle doesn't exist yet, the observer will be added
+  // once it is created.
+  if (pending_session_handle_ && pending_session_handle_->GetController() &&
+      !context_upload_status_observation_.IsObserving()) {
+    context_upload_status_observation_.Observe(
+        pending_session_handle_->GetController());
   }
-  lens_overlay_query_controller()->SetSuggestInputsReadyCallback(
-      std::move(callback));
 }
 
 void LensQueryFlowRouter::RecordQueryEligibility(
@@ -443,61 +403,52 @@ void LensQueryFlowRouter::SendRegionSearch(
     std::optional<SkBitmap> region_bytes,
     lens::LensOverlayInvocationSource invocation_source) {
   if (!IsActiveTabContextEligible()) {
-    if (ShouldRouteToContextualTasks()) {
-      ShowContextualTasksErrorPage();
-    }
+    ShowContextualTasksErrorPage();
     return;
   }
 
-  if (ShouldRouteToContextualTasks()) {
-    MaybeResumeQueryFlow();
-    std::optional<SkBitmap> region_bytes_to_send = region_bytes;
-    lens::mojom::CenterRotatedBoxPtr region_to_send =
-        region ? region->Clone() : nullptr;
-    lens::mojom::CenterRotatedBoxPtr viewport_region;
+  MaybeResumeQueryFlow();
+  std::optional<SkBitmap> region_bytes_to_send = region_bytes;
+  lens::mojom::CenterRotatedBoxPtr region_to_send =
+      region ? region->Clone() : nullptr;
+  lens::mojom::CenterRotatedBoxPtr viewport_region;
 
-    if (context_upload_mode_ == ContextUploadMode::kSelectedRegionOnly) {
-      // For region-only uploads, the selected region must be cropped out of the
-      // viewport screenshot each time a region selection is made.
-      SkBitmap region_bitmap;
-      if (region_bytes.has_value()) {
-        region_bitmap = *region_bytes;
-      } else if (region) {
-        region_bitmap =
-            lens::CropBitmapToRegion(GetViewportScreenshot(), region->Clone());
-      }
-      // Upload the cropped region image as the context payload for this region
-      // selection (with page URL, title, tab ID, and DOM context stripped).
-      UploadContextualInputData(
-          ContextUploadMode::kSelectedRegionOnly,
-          CreateContextualInputData(ContextUploadMode::kSelectedRegionOnly,
-                                    region_bitmap, GURL(), std::nullopt,
-                                    base::span<const PageContent>(),
-                                    lens::MimeType::kImage, std::nullopt));
-      // Save the viewport region before overwriting region_to_send, so that
-      // the OCR text response can be mapped back to the viewport coordinate
-      // space.
-      viewport_region = region ? region->Clone() : nullptr;
-      // Set the region bounds to indicate that the selected region is the
-      // entirety of the context image.
-      region_bytes_to_send = region_bitmap;
-      region_to_send = lens::mojom::CenterRotatedBox::New();
-      region_to_send->box = gfx::RectF(0.5f, 0.5f, 1.0f, 1.0f);
-      region_to_send->coordinate_type =
-          lens::mojom::CenterRotatedBox_CoordinateType::kNormalized;
+  if (context_upload_mode_ == ContextUploadMode::kSelectedRegionOnly) {
+    // For region-only uploads, the selected region must be cropped out of the
+    // viewport screenshot each time a region selection is made.
+    SkBitmap region_bitmap;
+    if (region_bytes.has_value()) {
+      region_bitmap = *region_bytes;
+    } else if (region) {
+      region_bitmap =
+          lens::CropBitmapToRegion(GetViewportScreenshot(), region->Clone());
     }
-
-    SendInteractionToContextualTasks(CreateSearchUrlRequestInfoFromInteraction(
-        std::move(region_to_send), std::move(region_bytes_to_send),
-        /*query_text=*/std::nullopt, lens_selection_type,
-        additional_search_query_params, query_start_time, invocation_source,
-        std::move(viewport_region)));
-    return;
+    // Upload the cropped region image as the context payload for this region
+    // selection (with page URL, title, tab ID, and DOM context stripped).
+    UploadContextualInputData(
+        ContextUploadMode::kSelectedRegionOnly,
+        CreateContextualInputData(ContextUploadMode::kSelectedRegionOnly,
+                                  region_bitmap, GURL(), std::nullopt,
+                                  base::span<const PageContent>(),
+                                  lens::MimeType::kImage, std::nullopt));
+    // Save the viewport region before overwriting region_to_send, so that
+    // the OCR text response can be mapped back to the viewport coordinate
+    // space.
+    viewport_region = region ? region->Clone() : nullptr;
+    // Set the region bounds to indicate that the selected region is the
+    // entirety of the context image.
+    region_bytes_to_send = region_bitmap;
+    region_to_send = lens::mojom::CenterRotatedBox::New();
+    region_to_send->box = gfx::RectF(0.5f, 0.5f, 1.0f, 1.0f);
+    region_to_send->coordinate_type =
+        lens::mojom::CenterRotatedBox_CoordinateType::kNormalized;
   }
 
-  lens_overlay_query_controller()->SendRegionSearch(
-      query_start_time, std::move(region), lens_selection_type,
-      additional_search_query_params, region_bytes);
+  SendInteractionToContextualTasks(CreateSearchUrlRequestInfoFromInteraction(
+      std::move(region_to_send), std::move(region_bytes_to_send),
+      /*query_text=*/std::nullopt, lens_selection_type,
+      additional_search_query_params, query_start_time, invocation_source,
+      std::move(viewport_region)));
 }
 
 void LensQueryFlowRouter::SendTextOnlyQuery(
@@ -507,23 +458,14 @@ void LensQueryFlowRouter::SendTextOnlyQuery(
     std::map<std::string, std::string> additional_search_query_params,
     lens::LensOverlayInvocationSource invocation_source) {
   if (!IsActiveTabContextEligible()) {
-    if (ShouldRouteToContextualTasks()) {
-      ShowContextualTasksErrorPage();
-    }
+    ShowContextualTasksErrorPage();
     return;
   }
 
-  if (ShouldRouteToContextualTasks()) {
-    SendInteractionToContextualTasks(CreateSearchUrlRequestInfoFromInteraction(
-        /*region=*/nullptr, /*region_bytes=*/std::nullopt, query_text,
-        lens_selection_type, additional_search_query_params, query_start_time,
-        invocation_source));
-    return;
-  }
-
-  lens_overlay_query_controller()->SendTextOnlyQuery(
-      query_start_time, query_text, lens_selection_type,
-      additional_search_query_params);
+  SendInteractionToContextualTasks(CreateSearchUrlRequestInfoFromInteraction(
+      /*region=*/nullptr, /*region_bytes=*/std::nullopt, query_text,
+      lens_selection_type, additional_search_query_params, query_start_time,
+      invocation_source));
 }
 
 void LensQueryFlowRouter::SendContextualTextQuery(
@@ -533,43 +475,34 @@ void LensQueryFlowRouter::SendContextualTextQuery(
     std::map<std::string, std::string> additional_search_query_params,
     lens::LensOverlayInvocationSource invocation_source) {
   if (!IsActiveTabContextEligible()) {
-    if (ShouldRouteToContextualTasks()) {
-      ShowContextualTasksErrorPage();
-    }
+    ShowContextualTasksErrorPage();
     return;
   }
 
-  if (ShouldRouteToContextualTasks()) {
-    // Upgrade context upload mode to full page if it was previously
-    // viewport-only and full page context population is eligible and permitted.
-    // This lazily uploads full page context only when a contextual text query
-    // is issued.
-    if (context_upload_mode_ != ContextUploadMode::kFullPage &&
-        context_upload_mode_ != ContextUploadMode::kSelectedRegionOnly &&
-        ShouldPopulateFullPageContext() && initial_context_params_) {
-      UploadContextualInputData(
-          ContextUploadMode::kFullPage,
-          CreateContextualInputData(
-              ContextUploadMode::kFullPage, initial_context_params_->screenshot,
-              initial_context_params_->page_url,
-              initial_context_params_->page_title,
-              initial_context_params_->underlying_page_contents,
-              initial_context_params_->primary_content_type,
-              initial_context_params_->pdf_current_page));
-    }
-
-    auto request_info = CreateSearchUrlRequestInfoFromInteraction(
-        /*region=*/nullptr, /*region_bytes=*/std::nullopt, query_text,
-        lens_selection_type, additional_search_query_params, query_start_time,
-        invocation_source);
-    request_info->search_url_type = SearchUrlType::kAim;
-    SendInteractionToContextualTasks(std::move(request_info));
-    return;
+  // Upgrade context upload mode to full page if it was previously
+  // viewport-only and full page context population is eligible and permitted.
+  // This lazily uploads full page context only when a contextual text query
+  // is issued.
+  if (context_upload_mode_ != ContextUploadMode::kFullPage &&
+      context_upload_mode_ != ContextUploadMode::kSelectedRegionOnly &&
+      ShouldPopulateFullPageContext() && initial_context_params_) {
+    UploadContextualInputData(
+        ContextUploadMode::kFullPage,
+        CreateContextualInputData(
+            ContextUploadMode::kFullPage, initial_context_params_->screenshot,
+            initial_context_params_->page_url,
+            initial_context_params_->page_title,
+            initial_context_params_->underlying_page_contents,
+            initial_context_params_->primary_content_type,
+            initial_context_params_->pdf_current_page));
   }
 
-  lens_overlay_query_controller()->SendContextualTextQuery(
-      query_start_time, query_text, lens_selection_type,
-      additional_search_query_params);
+  auto request_info = CreateSearchUrlRequestInfoFromInteraction(
+      /*region=*/nullptr, /*region_bytes=*/std::nullopt, query_text,
+      lens_selection_type, additional_search_query_params, query_start_time,
+      invocation_source);
+  request_info->search_url_type = SearchUrlType::kAim;
+  SendInteractionToContextualTasks(std::move(request_info));
 }
 
 void LensQueryFlowRouter::SendMultimodalRequest(
@@ -581,23 +514,14 @@ void LensQueryFlowRouter::SendMultimodalRequest(
     std::optional<SkBitmap> region_bytes,
     lens::LensOverlayInvocationSource invocation_source) {
   if (!IsActiveTabContextEligible()) {
-    if (ShouldRouteToContextualTasks()) {
-      ShowContextualTasksErrorPage();
-    }
+    ShowContextualTasksErrorPage();
     return;
   }
 
-  if (ShouldRouteToContextualTasks()) {
-    SendInteractionToContextualTasks(CreateSearchUrlRequestInfoFromInteraction(
-        std::move(region), std::move(region_bytes), query_text,
-        lens_selection_type, additional_search_query_params, query_start_time,
-        invocation_source));
-    return;
-  }
-
-  lens_overlay_query_controller()->SendMultimodalRequest(
-      query_start_time, std::move(region), query_text, lens_selection_type,
-      additional_search_query_params, region_bytes);
+  SendInteractionToContextualTasks(CreateSearchUrlRequestInfoFromInteraction(
+      std::move(region), std::move(region_bytes), query_text,
+      lens_selection_type, additional_search_query_params, query_start_time,
+      invocation_source));
 }
 
 std::unique_ptr<contextual_search::ContextualSearchSessionHandle>
@@ -695,8 +619,7 @@ void LensQueryFlowRouter::RemoveContextualSearchContextIfNecessary(
     return;
   }
 
-  if (ShouldRouteToContextualTasks() &&
-      overlay_tab_context_file_token_.has_value() && !has_region_selection) {
+  if (overlay_tab_context_file_token_.has_value() && !has_region_selection) {
     if (auto* panel_controller =
             contextual_tasks::ContextualTasksPanelController::From(
                 browser_window_interface())) {
@@ -1342,40 +1265,35 @@ void LensQueryFlowRouter::SetQueryContextualizerForTesting(
 }
 
 bool LensQueryFlowRouter::IsActiveTabContextEligible() const {
-  if (ShouldRouteToContextualTasks()) {
-    if (context_upload_mode_ == ContextUploadMode::kSelectedRegionOnly) {
-      // In region-only mode, the tab context will never be uploaded, so check
-      // page context eligibility directly instead of relying on the upload
-      // status.
-      return lens_search_contextualization_controller()
-          ->GetCurrentPageContextEligibility();
-    }
-
-    // If the overlay tab context has not been uploaded yet, then the page is
-    // considered eligible for contextual tasks. However, the overlay tab
-    // context should be checked for eligibility again if it is later uploaded.
-    if (!overlay_tab_context_file_token_.has_value()) {
-      return true;
-    }
-
-    auto* session_handle = GetContextualSearchSessionHandle();
-    if (session_handle && session_handle->GetController()) {
-      auto* file_info = session_handle->GetController()->GetFileInfo(
-          overlay_tab_context_file_token_.value());
-      bool is_eligible =
-          file_info &&
-          file_info->upload_status !=
-              contextual_search::ContextUploadStatus::kValidationFailed;
-      if (is_eligible) {
-        return true;
-      }
-    }
-
-    return false;
+  if (context_upload_mode_ == ContextUploadMode::kSelectedRegionOnly) {
+    // In region-only mode, the tab context will never be uploaded, so check
+    // page context eligibility directly instead of relying on the upload
+    // status.
+    return lens_search_contextualization_controller()
+        ->GetCurrentPageContextEligibility();
   }
 
-  return lens_search_contextualization_controller()
-      ->GetCurrentPageContextEligibility();
+  // If the overlay tab context has not been uploaded yet, then the page is
+  // considered eligible for contextual tasks. However, the overlay tab
+  // context should be checked for eligibility again if it is later uploaded.
+  if (!overlay_tab_context_file_token_.has_value()) {
+    return true;
+  }
+
+  auto* session_handle = GetContextualSearchSessionHandle();
+  if (session_handle && session_handle->GetController()) {
+    auto* file_info = session_handle->GetController()->GetFileInfo(
+        overlay_tab_context_file_token_.value());
+    bool is_eligible =
+        file_info &&
+        file_info->upload_status !=
+            contextual_search::ContextUploadStatus::kValidationFailed;
+    if (is_eligible) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 Profile* LensQueryFlowRouter::profile() const {

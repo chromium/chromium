@@ -292,10 +292,6 @@ class LensOverlayController : public OverlayBaseController,
   // Handles the event where zero suggest was shown for testing.
   void OnZeroSuggestShownForTesting();
 
-  // Opens the side panel for testing. If the side panel is already open, this
-  // does nothing.
-  void OpenSidePanelForTesting();
-
   // Sets the invocation time for WebUI binding.
   void SetInvocationTimeForWebUIBinding(base::TimeTicks time);
 
@@ -339,18 +335,6 @@ class LensOverlayController : public OverlayBaseController,
   // overlay is successfully invoked, then the value of `invocation_source` will
   // be recorded in the relevant metrics.
   void ShowUI(lens::LensOverlayInvocationSource invocation_source);
-
-  // Issues a text search request for Lens to fulfill, which may or may not be
-  // contextualized.
-  // No-op if the Lens Overlay is off or closing. If the Lens Overlay is in the
-  // process of opening, the request will be queued until the overlay is fully
-  // opened.
-  void IssueTextSearchRequest(
-      std::string query_text,
-      std::map<std::string, std::string> additional_query_parameters,
-      omnibox::AutocompleteMatchType match_type,
-      bool is_zero_prefix_suggestion,
-      lens::LensOverlayInvocationSource invocation_source);
 
   // Sets a region to search after the overlay loads, then calls ShowUI().
   // All units are in device pixels. region_bitmap contains the high definition
@@ -551,15 +535,6 @@ class LensOverlayController : public OverlayBaseController,
     std::optional<lens::TranslateOptions> translate_options_;
   };
 
-  // Implementation of IssueTextSearchRequest() for passing query_start_time.
-  void IssueTextSearchRequestInner(
-      base::Time query_start_time,
-      std::string query_text,
-      std::map<std::string, std::string> additional_query_parameters,
-      omnibox::AutocompleteMatchType match_type,
-      bool is_zero_prefix_suggestion,
-      lens::LensOverlayInvocationSource invocation_source);
-
   // Process the bitmap and creates all necessary data to initialize the
   // overlay. Happens on a separate thread to prevent main thread from hanging.
   void CreateInitializationData(const SkBitmap& screenshot,
@@ -590,10 +565,6 @@ class LensOverlayController : public OverlayBaseController,
   // Updates state of the ghost loader. |suppress_ghost_loader| is true when
   // the page bytes can't be uploaded.
   void SuppressGhostLoader();
-
-  // Requests to open the side panel if this class has not already done so.
-  // Must be called before issuing results to the side panel.
-  void MaybeOpenSidePanel();
 
   // Initializes all parts of our UI and starts the query flow.
   // Runs once the overlay WebUI and initialization data are both ready.
@@ -764,16 +735,6 @@ class LensOverlayController : public OverlayBaseController,
   void OnPdfPartialPageTextRetrieved(
       std::vector<std::u16string> pdf_pages_text);
 
-  // Callback to run when the page context has been updated and the suggestion
-  // query should now be issued.
-  void OnPageContextUpdatedForSuggestion(
-      base::Time query_start_time,
-      std::string query_text,
-      std::map<std::string, std::string> additional_query_parameters,
-      omnibox::AutocompleteMatchType match_type,
-      bool is_zero_prefix_suggestion,
-      lens::LensOverlayInvocationSource invocation_source);
-
   // Called by LensSearchContextualizationController after taking a screenshot.
   void OnScreenshotTaken(base::TimeTicks screenshot_start_time,
                          const SkBitmap& bitmap,
@@ -841,9 +802,6 @@ class LensOverlayController : public OverlayBaseController,
   // Invocation source for the lens overlay.
   lens::LensOverlayInvocationSource invocation_source_ =
       lens::LensOverlayInvocationSource::kAppMenu;
-
-  // A contextual search request to be issued once the overlay is initialized.
-  base::OnceClosure pending_contextual_search_request_;
 
   // Pending region to search after the overlay loads.
   lens::mojom::CenterRotatedBoxPtr pending_region_;

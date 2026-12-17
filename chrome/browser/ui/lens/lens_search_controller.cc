@@ -44,7 +44,6 @@
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "components/contextual_search/contextual_search_service.h"
 #include "components/contextual_search/contextual_search_session_handle.h"
-#include "components/contextual_tasks/public/features.h"
 #include "components/lens/lens_features.h"
 #include "components/lens/lens_overlay_permission_utils.h"
 #include "components/lens/lens_url_utils.h"
@@ -410,32 +409,23 @@ void LensSearchController::IssueTextSearchRequest(
                      grant_session_permission);
   }
 
-  // If routing to contextual tasks, ignore fetching context via the Lens
-  // contextualization controller. Instead, the context will be uploaded by
-  // the Lens query flow router using a session handle.
-  if (should_route_to_contextual_tasks()) {
-    auto lens_selection_type = lens::UNKNOWN_SELECTION_TYPE;
-    if (is_zero_prefix_suggestion) {
-      lens_selection_type = lens::MULTIMODAL_SUGGEST_ZERO_PREFIX;
-    } else if (match_type ==
-               omnibox::AutocompleteMatchType::kSearchWhatYouTyped) {
-      lens_selection_type = lens::MULTIMODAL_SEARCH;
-    } else {
-      lens_selection_type = lens::MULTIMODAL_SUGGEST_TYPEAHEAD;
-    }
-    CHECK(query_router_);
-    lens_session_metrics_logger_->OnSearchPerformed();
-    query_router_->SendContextualTextQuery(
-        /*query_start_time=*/base::Time::Now(), query_text, lens_selection_type,
-        additional_query_parameters, invocation_source);
-    return;
+  // Ignore fetching context via the Lens contextualization controller. Instead,
+  // the context will be uploaded by the Lens query flow router using a session
+  // handle.
+  auto lens_selection_type = lens::UNKNOWN_SELECTION_TYPE;
+  if (is_zero_prefix_suggestion) {
+    lens_selection_type = lens::MULTIMODAL_SUGGEST_ZERO_PREFIX;
+  } else if (match_type ==
+             omnibox::AutocompleteMatchType::kSearchWhatYouTyped) {
+    lens_selection_type = lens::MULTIMODAL_SEARCH;
+  } else {
+    lens_selection_type = lens::MULTIMODAL_SUGGEST_TYPEAHEAD;
   }
-
-  // TODO(crbug.com/404941800): This flow should not start the overlay once
-  // contextualization is separated from the overlay.
-  lens_overlay_controller_->IssueTextSearchRequest(
-      query_text, additional_query_parameters, match_type,
-      is_zero_prefix_suggestion, invocation_source);
+  CHECK(query_router_);
+  lens_session_metrics_logger_->OnSearchPerformed();
+  query_router_->SendContextualTextQuery(
+      /*query_start_time=*/base::Time::Now(), query_text, lens_selection_type,
+      additional_query_parameters, invocation_source);
 }
 
 void LensSearchController::StartZeroStateSessionInSidePanel(
@@ -709,10 +699,6 @@ bool LensSearchController::IsHandshakeComplete() {
          AreLensSuggestInputsReady(*suggest_inputs);
 }
 
-bool LensSearchController::should_route_to_contextual_tasks() const {
-  return should_route_to_contextual_tasks_;
-}
-
 tabs::TabInterface* LensSearchController::GetTabInterface() {
   return tab_;
 }
@@ -931,9 +917,6 @@ void LensSearchController::StartLensSession(
           ? contents->GetPrimaryMainFrame()->GetLastCommittedOrigin()
           : url::Origin();
 
-  should_route_to_contextual_tasks_ =
-      contextual_tasks::IsContextualTasksUIEnabled();
-
   // Create the query controller to be used for the current invocation.
   CHECK(!lens_overlay_query_controller_);
   lens_overlay_query_controller_ = CreateLensQueryController(invocation_source);
@@ -1038,13 +1021,11 @@ void LensSearchController::OnThumbnailProcessed(
     return;
   }
 
-  if (should_route_to_contextual_tasks()) {
-    // This function returns full viewport thumbnails and region selection
-    // thumbnails. Only region search selections should trigger the thumbnail
-    // created callback to be run.
-    if (is_region_selection && thumbnail_created_callback_) {
-      thumbnail_created_callback_.Run(thumbnail_uri);
-    }
+  // This function returns full viewport thumbnails and region selection
+  // thumbnails. Only region search selections should trigger the thumbnail
+  // created callback to be run.
+  if (is_region_selection && thumbnail_created_callback_) {
+    thumbnail_created_callback_.Run(thumbnail_uri);
   }
 
   if (lens_searchbox_controller_) {
@@ -1112,9 +1093,8 @@ void LensSearchController::OnOverlayHidden(
     return;
   }
 
-  if (should_route_to_contextual_tasks() &&
-      dismissal_source ==
-          lens::LensOverlayDismissalSource::kOverlayCloseButton) {
+  if (dismissal_source ==
+      lens::LensOverlayDismissalSource::kOverlayCloseButton) {
     CloseLensPart2(dismissal_source.value());
     return;
   }

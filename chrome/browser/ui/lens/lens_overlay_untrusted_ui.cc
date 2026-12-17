@@ -235,9 +235,6 @@ LensOverlayUntrustedUI::LensOverlayUntrustedUI(content::WebUI* web_ui)
                          controller.GetInvocationTimeSinceEpoch());
   html_source->AddString("invocationSource",
                          controller.GetInvocationSourceString());
-  html_source->AddBoolean(
-      "isRoutingToContextualTasks",
-      GetLensSearchController().should_route_to_contextual_tasks());
   html_source->AddBoolean("isSidePanelOpen",
                           controller.IsResultsSidePanelShowingOrWillOpen());
   html_source->AddBoolean("isCoBrowsePanelWithLensOverlayEnabled",

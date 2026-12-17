@@ -28,7 +28,6 @@
 #include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "pdf/buildflags.h"
-#include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
 #include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom.h"
 #include "ui/gfx/skia_util.h"
 
@@ -856,10 +855,6 @@ void LensSearchContextualizationController::GetPartialPdfTextCallback(
     if (pdf_partial_page_text_retrieved_callback_) {
       std::move(pdf_partial_page_text_retrieved_callback_).Run(pdf_pages_text_);
     }
-    // When contextual tasks is enabled, partial PDF text is not sent.
-    if (!lens_search_controller_->should_route_to_contextual_tasks()) {
-      GetQueryController()->SendPartialPageContentRequest(pdf_pages_text_);
-    }
     return;
   }
 
@@ -972,8 +967,6 @@ void LensSearchContextualizationController::OnScreenshotCapturedForUpdate(
 }
 
 void LensSearchContextualizationController::DidCaptureScreenshot(
-    mojo::AssociatedRemote<chrome::mojom::ChromeRenderFrame>
-        chrome_render_frame,
     int attempt_id,
     const SkBitmap& bitmap,
     const std::vector<gfx::Rect>& bounds,
@@ -1154,36 +1147,15 @@ void LensSearchContextualizationController::FetchViewportImageBoundingBoxes(
 
   // TODO(crbug.com/466199824): Update callsite to handle error case.
   const SkBitmap& bitmap = result.has_value() ? result->bitmap : SkBitmap();
-  content::RenderFrameHost* render_frame_host =
-      lens_search_controller_->GetTabInterface()
-          ->GetContents()
-          ->GetPrimaryMainFrame();
-  mojo::AssociatedRemote<chrome::mojom::ChromeRenderFrame> chrome_render_frame;
-  render_frame_host->GetRemoteAssociatedInterfaces()->GetInterface(
-      &chrome_render_frame);
 
-  // In contextual tasks, significant region image bounds are not used or
-  // uploaded, so bypass the IPC call to RequestBoundsHintForAllImages to reduce
+  // Significant region image bounds are not used or uploaded in contextual
+  // tasks, so bypass the IPC call to RequestBoundsHintForAllImages to reduce
   // latency.
-  if (lens_search_controller_->should_route_to_contextual_tasks()) {
-    GetPdfCurrentPage(std::move(chrome_render_frame), ++screenshot_attempt_id_,
-                      bitmap, std::move(callback), /*bounds=*/{});
-    return;
-  }
-
-  // Bind the InterfacePtr into the callback so that it's kept alive until
-  // there's either a connection error or a response.
-  auto* frame = chrome_render_frame.get();
-
-  frame->RequestBoundsHintForAllImages(base::BindOnce(
-      &LensSearchContextualizationController::GetPdfCurrentPage,
-      in_flight_weak_ptr_factory_.GetWeakPtr(), std::move(chrome_render_frame),
-      ++screenshot_attempt_id_, bitmap, std::move(callback)));
+  GetPdfCurrentPage(++screenshot_attempt_id_, bitmap, std::move(callback),
+                    /*bounds=*/{});
 }
 
 void LensSearchContextualizationController::GetPdfCurrentPage(
-    mojo::AssociatedRemote<chrome::mojom::ChromeRenderFrame>
-        chrome_render_frame,
     int attempt_id,
     const SkBitmap& bitmap,
     OnScreenshotTakenCallback callback,
@@ -1200,15 +1172,13 @@ void LensSearchContextualizationController::GetPdfCurrentPage(
   if (pdf_helper) {
     pdf_helper->GetMostVisiblePageIndex(base::BindOnce(
         &LensSearchContextualizationController::DidCaptureScreenshot,
-        in_flight_weak_ptr_factory_.GetWeakPtr(),
-        std::move(chrome_render_frame), attempt_id, bitmap, bounds,
+        in_flight_weak_ptr_factory_.GetWeakPtr(), attempt_id, bitmap, bounds,
         std::move(callback)));
     return;
   }
 #endif  // BUILDFLAG(ENABLE_PDF)
 
-  DidCaptureScreenshot(std::move(chrome_render_frame), attempt_id, bitmap,
-                       bounds, std::move(callback),
+  DidCaptureScreenshot(attempt_id, bitmap, bounds, std::move(callback),
                        /*pdf_current_page=*/std::nullopt);
 }
 

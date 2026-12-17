@@ -17,7 +17,6 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "chrome/browser/ui/lens/lens_search_controller.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -25,7 +24,6 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/blocked_content/popup_blocker_tab_helper.h"
 #include "components/contextual_tasks/public/features.h"
-#include "components/lens/lens_overlay_invocation_source.h"
 #include "components/omnibox/browser/mock_aim_eligibility_service.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/render_widget_host.h"
@@ -282,85 +280,6 @@ class LensSearchControllerUnificationBrowserTest : public InProcessBrowserTest {
 
   base::test::ScopedFeatureList feature_list_;
 };
-
-IN_PROC_BROWSER_TEST_F(LensSearchControllerUnificationBrowserTest,
-                       RoutesToUnifiedPanel_SignedOut) {
-  auto* mock_ui = GetMockUiService();
-  ASSERT_TRUE(mock_ui);
-  EXPECT_CALL(*mock_ui, IsSignedInToBrowserWithValidCredentials())
-      .WillRepeatedly(testing::Return(false));
-
-  auto* controller =
-      LensSearchController::From(browser()->GetActiveTabInterface());
-  ASSERT_TRUE(controller);
-
-  controller->OpenLensOverlay(
-      lens::LensOverlayInvocationSource::kContextualTasksComposebox);
-
-  EXPECT_TRUE(controller->should_route_to_contextual_tasks());
-}
-
-IN_PROC_BROWSER_TEST_F(LensSearchControllerUnificationBrowserTest,
-                       RoutesToUnifiedPanel_SignedOut_WhenCobrowseIneligible) {
-  auto* mock_aim = GetMockAimService();
-  ASSERT_TRUE(mock_aim);
-  EXPECT_CALL(*mock_aim, IsAimEligible()).WillRepeatedly(testing::Return(true));
-  EXPECT_CALL(*mock_aim, IsCobrowseEligible())
-      .WillRepeatedly(testing::Return(false));
-
-  auto* controller =
-      LensSearchController::From(browser()->GetActiveTabInterface());
-  ASSERT_TRUE(controller);
-
-  controller->OpenLensOverlay(
-      lens::LensOverlayInvocationSource::kContextualTasksComposebox);
-
-  EXPECT_TRUE(controller->should_route_to_contextual_tasks());
-}
-
-IN_PROC_BROWSER_TEST_F(LensSearchControllerUnificationBrowserTest,
-                       RoutesToUnifiedPanel_SignedIn) {
-  auto* mock_ui = GetMockUiService();
-  ASSERT_TRUE(mock_ui);
-  EXPECT_CALL(*mock_ui, IsSignedInToBrowserWithValidCredentials())
-      .WillRepeatedly(testing::Return(true));
-  EXPECT_CALL(*mock_ui, CookieJarContainsPrimaryAccount())
-      .WillRepeatedly(testing::Return(true));
-
-  auto* controller =
-      LensSearchController::From(browser()->GetActiveTabInterface());
-  ASSERT_TRUE(controller);
-
-  controller->OpenLensOverlay(
-      lens::LensOverlayInvocationSource::kContextualTasksComposebox);
-
-  EXPECT_TRUE(controller->should_route_to_contextual_tasks());
-}
-
-IN_PROC_BROWSER_TEST_F(LensSearchControllerUnificationBrowserTest,
-                       RoutesToUnifiedPanel_SignedIn_CobrowseIneligible) {
-  auto* mock_ui = GetMockUiService();
-  ASSERT_TRUE(mock_ui);
-  EXPECT_CALL(*mock_ui, IsSignedInToBrowserWithValidCredentials())
-      .WillRepeatedly(testing::Return(true));
-  EXPECT_CALL(*mock_ui, CookieJarContainsPrimaryAccount())
-      .WillRepeatedly(testing::Return(true));
-
-  auto* mock_aim = GetMockAimService();
-  ASSERT_TRUE(mock_aim);
-  EXPECT_CALL(*mock_aim, IsAimEligible()).WillRepeatedly(testing::Return(true));
-  EXPECT_CALL(*mock_aim, IsCobrowseEligible())
-      .WillRepeatedly(testing::Return(false));
-
-  auto* controller =
-      LensSearchController::From(browser()->GetActiveTabInterface());
-  ASSERT_TRUE(controller);
-
-  controller->OpenLensOverlay(
-      lens::LensOverlayInvocationSource::kContextualTasksComposebox);
-
-  EXPECT_TRUE(controller->should_route_to_contextual_tasks());
-}
 
 IN_PROC_BROWSER_TEST_F(LensSearchControllerUnificationBrowserTest,
                        IsWebUIEnabledInIncognito) {

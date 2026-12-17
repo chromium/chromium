@@ -9,14 +9,12 @@
 #include "chrome/browser/lens/core/mojom/geometry.mojom.h"
 #include "chrome/browser/lens/core/mojom/lens_side_panel.mojom.h"
 #include "chrome/browser/ui/lens/lens_overlay_query_controller_types.h"
-#include "chrome/common/chrome_render_frame.mojom.h"
 #include "components/lens/lens_overlay_invocation_source.h"
 #include "components/omnibox/browser/autocomplete_match_type.h"
 #include "components/optimization_guide/content/browser/page_context_eligibility.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents_observer.h"
-#include "mojo/public/cpp/bindings/associated_remote.h"
 #include "pdf/buildflags.h"
 
 #if BUILDFLAG(ENABLE_PDF)
@@ -333,14 +331,11 @@ class LensSearchContextualizationController
 
   // Callback for when the screenshot is captured and initial request data is
   // ready.
-  void DidCaptureScreenshot(
-      mojo::AssociatedRemote<chrome::mojom::ChromeRenderFrame>
-          chrome_render_frame,
-      int attempt_id,
-      const SkBitmap& bitmap,
-      const std::vector<gfx::Rect>& bounds,
-      OnScreenshotTakenCallback callback,
-      std::optional<uint32_t> pdf_current_page);
+  void DidCaptureScreenshot(int attempt_id,
+                            const SkBitmap& bitmap,
+                            const std::vector<gfx::Rect>& bounds,
+                            OnScreenshotTakenCallback callback,
+                            std::optional<uint32_t> pdf_current_page);
 
   // Callback for when the screenshot is captured for a contextual update.
   void OnScreenshotCapturedForUpdate(
@@ -364,13 +359,10 @@ class LensSearchContextualizationController
       const std::vector<gfx::Rect>& all_bounds);
 
   // Gets the current page number if viewing a PDF.
-  void GetPdfCurrentPage(
-      mojo::AssociatedRemote<chrome::mojom::ChromeRenderFrame>
-          chrome_render_frame,
-      int attempt_id,
-      const SkBitmap& bitmap,
-      OnScreenshotTakenCallback callback,
-      const std::vector<gfx::Rect>& bounds);
+  void GetPdfCurrentPage(int attempt_id,
+                         const SkBitmap& bitmap,
+                         OnScreenshotTakenCallback callback,
+                         const std::vector<gfx::Rect>& bounds);
 
   // Callback to record the size of the innerText once it is fetched.
   void RecordInnerTextSize(

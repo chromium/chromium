@@ -221,10 +221,6 @@ class LensSearchController {
   // Returns whether the handshake with the Lens backend is complete.
   bool IsHandshakeComplete();
 
-  // Returns whether the current Lens session should be routed to the contextual
-  // tasks side panel.
-  virtual bool should_route_to_contextual_tasks() const;
-
   // Returns the tab interface that owns this controller.
   tabs::TabInterface* GetTabInterface();
 
@@ -495,11 +491,6 @@ class LensSearchController {
   // Tracks the internal state machine.
   State state_ = State::kOff;
 
-  // Whether the current Lens session should be routed to the contextual tasks
-  // side panel. This is set when the Lens session is initialized and is used to
-  // determine whether to route the queries and results to the contextual tasks.
-  bool should_route_to_contextual_tasks_ = false;
-
   // Tracks the state of the Lens Search feature when the tab is backgrounded.
   // This state is used to restore the Lens Search feature to the same state
   // when the tab is foregrounded.
@@ -524,6 +515,11 @@ class LensSearchController {
   // side panel is done closing and the callback is invoked.
   std::optional<lens::LensOverlayDismissalSource> last_dismissal_source_;
 
+  // The controller for sending gen204 pings. Owned by this class and declared
+  // before the query controller and query router so it outlives them, allowing
+  // gen204 requests to be sent upon query end.
+  std::unique_ptr<lens::LensOverlayGen204Controller> gen204_controller_;
+
   // The query controller for the Lens Search feature on this tab. Lives for the
   // duration of a Lens feature being active on this tab.
   std::unique_ptr<lens::LensOverlayQueryController>
@@ -535,11 +531,6 @@ class LensSearchController {
 
   std::unique_ptr<lens::LensPermissionBubbleController>
       lens_permission_bubble_controller_;
-
-  // The controller for sending gen204 pings. Owned by this class so it can
-  // outlive the query controller, allowing gen204 requests to be sent upon
-  // query end.
-  std::unique_ptr<lens::LensOverlayGen204Controller> gen204_controller_;
 
   // The side panel coordinator for the Lens Search feature on this tab.
   std::unique_ptr<lens::LensOverlaySidePanelCoordinator>

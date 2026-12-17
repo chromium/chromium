@@ -21,6 +21,7 @@
 #include "chrome/browser/tab_list/mock_tab_list_interface.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "chrome/browser/ui/lens/lens_overlay_gen204_controller.h"
 #include "chrome/browser/ui/lens/lens_query_flow_router.h"
 #include "chrome/browser/ui/lens/lens_search_controller.h"
 #include "chrome/browser/ui/webui/searchbox/searchbox_test_utils.h"
@@ -113,6 +114,10 @@ class FakeLensSearchController : public LensSearchController {
     return query_router_.get();
   }
 
+  lens::LensOverlayGen204Controller* gen204_controller() override {
+    return &gen204_controller_;
+  }
+
   bool IsShowingUI() override { return false; }
 
   void OpenLensOverlay(lens::LensOverlayInvocationSource invocation_source,
@@ -129,6 +134,9 @@ class FakeLensSearchController : public LensSearchController {
   }
 
  private:
+  // Declared before `query_router_` because `~LensQueryFlowRouter()` calls
+  // `gen204_controller()->OnQueryFlowEnd()`.
+  lens::LensOverlayGen204Controller gen204_controller_;
   std::unique_ptr<lens::LensQueryFlowRouter> query_router_;
   base::RepeatingCallback<void(const std::string&)> thumbnail_created_callback_;
 };

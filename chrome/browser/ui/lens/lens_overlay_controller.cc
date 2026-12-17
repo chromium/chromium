@@ -613,10 +613,6 @@ void LensOverlayController::OnZeroSuggestShownForTesting() {
   OnZeroSuggestShown();
 }
 
-void LensOverlayController::OpenSidePanelForTesting() {
-  MaybeOpenSidePanel();
-}
-
 lens::proto::LensOverlaySuggestInputs
 LensOverlayController::GetLensSuggestInputsForTesting() {
   return GetLensSearchboxController()->GetLensSuggestInputs();
@@ -690,86 +686,6 @@ void LensOverlayController::StartScreenshotFlow() {
   GetContextualizationController()->StartScreenshotFlow(
       base::BindOnce(&LensOverlayController::OnScreenshotTaken,
                      weak_factory_.GetWeakPtr(), base::TimeTicks::Now()));
-}
-
-void LensOverlayController::IssueTextSearchRequest(
-    std::string query_text,
-    std::map<std::string, std::string> additional_query_parameters,
-    omnibox::AutocompleteMatchType match_type,
-    bool is_zero_prefix_suggestion,
-    lens::LensOverlayInvocationSource invocation_source) {
-  IssueTextSearchRequestInner(
-      /*query_start_time=*/base::Time::Now(), query_text,
-      additional_query_parameters, match_type, is_zero_prefix_suggestion,
-      invocation_source);
-}
-
-void LensOverlayController::IssueTextSearchRequestInner(
-    base::Time query_start_time,
-    std::string query_text,
-    std::map<std::string, std::string> additional_query_parameters,
-    omnibox::AutocompleteMatchType match_type,
-    bool is_zero_prefix_suggestion,
-    lens::LensOverlayInvocationSource invocation_source) {
-  // Ignore the request if the overlay is off or closing.
-  if (IsOverlayClosing()) {
-    return;
-  }
-
-  // If the overlay is off, turn it on so the request can be fulfilled.
-  if (state_ == State::kOff) {
-    // TODO(crbug.com/439082713) Decouple the contextualization controller from
-    // the overlay controller so that the overlay controller is less dependent
-    // on it for proper functioning.
-
-    // If the contextualization controller was already initialized then
-    // there is no need to call `StartContextualization` again.
-    if (GetContextualizationController()->IsActive()) {
-      GetContextualizationController()->TryUpdatePageContextualization(
-          base::BindOnce(
-              &LensOverlayController::OnPageContextUpdatedForSuggestion,
-              weak_factory_.GetWeakPtr(), query_start_time, query_text,
-              additional_query_parameters, match_type,
-              is_zero_prefix_suggestion, invocation_source));
-      return;
-    }
-
-    GetContextualizationController()->StartContextualization(
-        invocation_source,
-        base::BindOnce(
-            &LensOverlayController::OnPageContextUpdatedForSuggestion,
-            weak_factory_.GetWeakPtr(), query_start_time, query_text,
-            additional_query_parameters, match_type, is_zero_prefix_suggestion,
-            invocation_source));
-    return;
-  }
-
-  if (IsOverlayInitializing()) {
-    // Hold the request until the overlay has finished initializing.
-    pending_contextual_search_request_ =
-        base::BindOnce(&LensOverlayController::IssueTextSearchRequestInner,
-                       weak_factory_.GetWeakPtr(), query_start_time, query_text,
-                       additional_query_parameters, match_type,
-                       is_zero_prefix_suggestion, invocation_source);
-    return;
-  } else if (state_ != State::kOff) {
-    // If the state is not off or initializing, the Lens sessions should already
-    // be initialized. This means the page could have changed since the last
-    // contextualization so it should be updated before issuing the contextual
-    // search request.
-    GetContextualizationController()->TryUpdatePageContextualization(
-        base::BindOnce(
-            &LensOverlayController::OnPageContextUpdatedForSuggestion,
-            weak_factory_.GetWeakPtr(), query_start_time, query_text,
-            additional_query_parameters, match_type, is_zero_prefix_suggestion,
-            invocation_source));
-    return;
-  }
-
-  IssueSearchBoxRequest(query_start_time, query_text,
-                        omnibox::AutocompleteMatchType::kSearchSuggest,
-                        /*is_zero_prefix_suggestion=*/false,
-                        additional_query_parameters, invocation_source);
 }
 
 void LensOverlayController::ShowUIWithPendingRegion(
@@ -900,29 +816,10 @@ void LensOverlayController::IssueLensRequest(
     initialization_data_->selected_region_bitmap_.reset();
   }
 
-  // On the initial query of the non-blocking image context menu search flow,
-  // the injected image will be sent in place of the screenshot, so set the
-  // region to the entire area for legacy query controllers. When routing to
-  // Contextual Tasks (or in region-only query router flow), the router expects
-  // the actual viewport region so it can remap the response coordinates back to
-  // the viewport.
-  lens::mojom::CenterRotatedBoxPtr server_region = region.Clone();
-  if (!lens_search_controller_->should_route_to_contextual_tasks() &&
-      lens::features::
-          IsLensOverlayNonBlockingPrivacyNoticeForImageSearchEnabled() &&
-      invocation_source_ ==
-          lens::LensOverlayInvocationSource::kContentAreaContextMenuImage &&
-      selection_type == lens::INJECTED_IMAGE) {
-    server_region->box = gfx::RectF(0.5f, 0.5f, 1.0f, 1.0f);
-    server_region->coordinate_type =
-        lens::mojom::CenterRotatedBox_CoordinateType::kNormalized;
-  }
-
   GetLensQueryFlowRouter()->SendRegionSearch(
-      query_start_time, std::move(server_region), selection_type,
+      query_start_time, std::move(region), selection_type,
       initialization_data_->additional_search_query_params_, region_bytes,
       invocation_source_);
-  MaybeOpenSidePanel();
   GetLensSessionMetricsLogger()->RecordTimeToFirstInteraction(
       lens::LensOverlayFirstInteractionType::kRegionSelect);
 
@@ -1159,16 +1056,6 @@ void LensOverlayController::SuppressGhostLoader() {
   GetLensOverlaySidePanelCoordinator()->SuppressGhostLoader();
 }
 
-void LensOverlayController::MaybeOpenSidePanel() {
-  // If Lens in contextual tasks is enabled, the side panel is opened by the
-  // contextual tasks side panel UI service rather than the overlay controller.
-  if (lens_search_controller_->should_route_to_contextual_tasks()) {
-    return;
-  }
-
-  GetLensOverlaySidePanelCoordinator()->RegisterEntryAndShow();
-}
-
 void LensOverlayController::InitializeOverlay(
     std::unique_ptr<OverlayInitializationData> initialization_data) {
   // Initialization data is ready.
@@ -1205,29 +1092,8 @@ void LensOverlayController::InitializeOverlay(
   // now that the overlay is showing.
   UpdateEntryPointsState();
 
-  // Only start the query flow again if there is no full image response and the
-  // side panel is not open. The side panel being open indicates that a full
-  // image response could have been received and not passed to the overlay.
-  if (lens_search_controller_->should_route_to_contextual_tasks() ||
-      GetLensQueryFlowRouter()->IsOff()) {
-    StartQueryFlow();
-    FetchPdfTextIfEligible();
-  } else {
-    // If the query flow is already started, update the page content with
-    // the new viewport.
-    GetContextualizationController()->UpdatePageContext(
-        initialization_data_->page_contents_,
-        initialization_data_->primary_content_type_,
-        initialization_data_->pdf_page_count_,
-        initialization_data_->initial_screenshot_,
-        initialization_data_->last_retrieved_most_visible_page_);
-  }
-
-  // If there is a pending contextual search request, issue it now that the
-  // overlay is initialized.
-  if (pending_contextual_search_request_) {
-    std::move(pending_contextual_search_request_).Run();
-  }
+  StartQueryFlow();
+  FetchPdfTextIfEligible();
 
   // TODO(b/352622136): We should not start the lens request until the overlay
   // is open to prevent the side panel from opening while the overlay UI is
@@ -1572,24 +1438,12 @@ void LensOverlayController::SetLiveBlur(bool enabled) {
 }
 
 void LensOverlayController::CloseRequestedByOverlayCloseButton() {
-  if (lens_search_controller_->should_route_to_contextual_tasks()) {
-    lens_search_controller_->CloseLensAsync(
-        lens::LensOverlayDismissalSource::kOverlayCloseButton);
-    return;
-  }
-
-  lens_search_controller_->HideOverlay(
+  lens_search_controller_->CloseLensAsync(
       lens::LensOverlayDismissalSource::kOverlayCloseButton);
 }
 
 void LensOverlayController::CloseRequestedByOverlayBackgroundClick() {
-  if (lens_search_controller_->should_route_to_contextual_tasks()) {
-    lens_search_controller_->CloseLensAsync(
-        lens::LensOverlayDismissalSource::kOverlayBackgroundClick);
-    return;
-  }
-
-  lens_search_controller_->HideOverlay(
+  lens_search_controller_->CloseLensAsync(
       lens::LensOverlayDismissalSource::kOverlayBackgroundClick);
 }
 
@@ -1696,7 +1550,6 @@ void LensOverlayController::IssueTextSelectionRequestInner(
       query_start_time, query, lens_selection_type_,
       initialization_data_->additional_search_query_params_,
       invocation_source_);
-  MaybeOpenSidePanel();
   GetLensSessionMetricsLogger()->RecordTimeToFirstInteraction(
       lens::LensOverlayFirstInteractionType::kTextSelect);
   state_ = State::kOverlay;
@@ -1748,8 +1601,7 @@ void LensOverlayController::IssueSearchBoxRequestPart2(
     GetLensSessionMetricsLogger()->OnContextualSearchboxQueryIssued(
         is_zero_prefix_suggestion,
         /*is_initial_query=*/state_ == State::kOverlay);
-    if (lens_search_controller_->should_route_to_contextual_tasks() &&
-        state_ == State::kOverlay) {
+    if (state_ == State::kOverlay) {
       // The overlay will be closed by
       // LensQueryFlowRouter::OpenContextualTasksPanel when the query is
       // submitted and the panel is opened.
@@ -1784,7 +1636,6 @@ void LensOverlayController::IssueSearchBoxRequestPart2(
   // a long query loads.
   GetLensSearchboxController()->SetSearchboxInputText(search_box_text);
 
-  MaybeOpenSidePanel();
   // Only set the side panel to loading if the page is context eligible because
   // otherwise there will be no results to load.
   bool is_context_eligible =
@@ -1855,7 +1706,6 @@ void LensOverlayController::HandleStartQueryResponse(
 
 void LensOverlayController::HandleInteractionURLResponse(
     lens::proto::LensOverlayUrlResponse response) {
-  MaybeOpenSidePanel();
   auto* results_panel_router = GetLensResultsPanelRouter();
 
   if (use_aim_for_visual_search_ &&
@@ -1886,38 +1736,7 @@ void LensOverlayController::HandleInteractionURLResponse(
 
 void LensOverlayController::HandleInteractionResponse(
     lens::mojom::TextPtr text) {
-  const bool is_injected_image = lens_selection_type_ == lens::INJECTED_IMAGE;
-  if (is_injected_image && IsSelectedRegionOnlyMode() &&
-      !lens_search_controller_->should_route_to_contextual_tasks() &&
-      initialization_data_ && initialization_data_->selected_region_ && text &&
-      text->text_layout) {
-    // When routing through the legacy query controller in region-only mode,
-    // the text coordinates returned by the server are normalized to [0, 1] of
-    // the cropped injected image. Remap them to the image's viewport bounding
-    // box.
-    const auto& viewport_box = initialization_data_->selected_region_->box;
-    const float origin_x = viewport_box.x() - viewport_box.width() / 2.0f;
-    const float origin_y = viewport_box.y() - viewport_box.height() / 2.0f;
-    auto remap_geometry = [&](const lens::mojom::GeometryPtr& geometry) {
-      if (geometry && geometry->bounding_box) {
-        auto& box = geometry->bounding_box->box;
-        box.set_origin(gfx::PointF(origin_x + box.x() * viewport_box.width(),
-                                   origin_y + box.y() * viewport_box.height()));
-        box.set_size(gfx::SizeF(box.width() * viewport_box.width(),
-                                box.height() * viewport_box.height()));
-      }
-    };
-    for (const auto& paragraph : text->text_layout->paragraphs) {
-      remap_geometry(paragraph->geometry);
-      for (const auto& line : paragraph->lines) {
-        remap_geometry(line->geometry);
-        for (const auto& word : line->words) {
-          remap_geometry(word->geometry);
-        }
-      }
-    }
-  }
-  SendRegionText(std::move(text), is_injected_image);
+  SendRegionText(std::move(text), lens_selection_type_ == lens::INJECTED_IMAGE);
 }
 
 void LensOverlayController::HandlePageContentUploadProgress(uint64_t position,
@@ -2191,20 +2010,9 @@ void LensOverlayController::NotifyPageNavigated() {
     return;
   }
 
-  auto* lens_search_controller = lens_search_controller_.get();
-  // If routing to contextual tasks, always close the overlay instead of
-  // hiding as the contextual tasks panel is not dependent on the overlay
-  // remaining alive and hidden.
-  if (lens_search_controller_->should_route_to_contextual_tasks()) {
-    lens_search_controller->CloseLensAsync(
-        lens::LensOverlayDismissalSource::kPageChanged);
-    return;
-  }
-
-  // If the page changes, only the overlay needs to be hidden, possibly
-  // leaving the side panel open. The search controller will handle whether
-  // the side panel should stay open or the entire session should terminate.
-  lens_search_controller_->HideOverlay(
+  // Always close the overlay on primary page navigation, as the contextual
+  // tasks panel does not depend on the overlay remaining alive and hidden.
+  lens_search_controller_->CloseLensAsync(
       lens::LensOverlayDismissalSource::kPageChanged);
 }
 
@@ -2228,31 +2036,6 @@ void LensOverlayController::DidFinishNavigation(
 void LensOverlayController::OnPdfPartialPageTextRetrieved(
     std::vector<std::u16string> pdf_pages_text) {
   initialization_data_->pdf_pages_text_ = std::move(pdf_pages_text);
-}
-
-void LensOverlayController::OnPageContextUpdatedForSuggestion(
-    base::Time query_start_time,
-    std::string query,
-    std::map<std::string, std::string> additional_query_parameters,
-    omnibox::AutocompleteMatchType match_type,
-    bool is_zero_prefix_suggestion,
-    lens::LensOverlayInvocationSource invocation_source) {
-  // TODO(crbug.com/404941800): Eventually, this should be a CHECK or removed
-  // once the contextualization controller is separated from the overlay. For
-  // now, this is required to prevent failures when opening the side panel.
-  // `initialization_data_` is used in IssueSearchBoxRequestPart2 to determine
-  // what type of query to send (contextual or text only).
-  if (state_ == State::kOff) {
-    initialization_data_ = std::make_unique<OverlayInitializationData>(
-        SkBitmap(), SkBitmap(), lens_search_controller_->GetPageURL(),
-        lens_search_controller_->GetPageTitle());
-  }
-
-  // TODO(crbug.com/404941800): This flow should not start the overlay once
-  // contextualization is separated from the overlay.
-  IssueSearchBoxRequest(query_start_time, query, match_type,
-                        is_zero_prefix_suggestion, additional_query_parameters,
-                        invocation_source);
 }
 
 void LensOverlayController::OnScreenshotTaken(
@@ -2309,8 +2092,7 @@ bool LensOverlayController::IsResultsSidePanelShowing() {
 }
 
 bool LensOverlayController::IsResultsSidePanelShowingOrWillOpen() {
-  return IsResultsSidePanelShowing() || !pending_region_.is_null() ||
-         !pending_contextual_search_request_.is_null();
+  return IsResultsSidePanelShowing() || !pending_region_.is_null();
 }
 
 void LensOverlayController::RequestSyncClose(DismissalSource source) {
@@ -2382,7 +2164,6 @@ void LensOverlayController::AcceptPrivacyNotice() {
       lens::LensOverlayNonBlockingPrivacyNoticeUserAction::kAccepted,
       invocation_source_);
   GetLensQueryFlowRouter()->MaybeResumeQueryFlow();
-  GetLensQueryFlowRouter()->MaybeRestartQueryFlow();
   GetContextualizationController()->TryUpdatePageContextualization(
       base::BindOnce(&LensOverlayController::NotifyPageContentUpdated,
                      weak_factory_.GetWeakPtr()));

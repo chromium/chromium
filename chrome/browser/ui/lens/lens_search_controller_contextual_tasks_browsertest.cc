@@ -446,8 +446,6 @@ class LensSearchControllerHelper : public LensSearchController {
       : LensSearchController(tab) {}
   ~LensSearchControllerHelper() override = default;
 
-  bool should_route_to_contextual_tasks() const override { return true; }
-
   std::unique_ptr<lens::LensQueryFlowRouter> CreateLensQueryFlowRouter()
       override {
     if (g_use_real_query_flow_router) {
@@ -1530,7 +1528,6 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksLensInteractionBrowserTestBase,
 
   WaitForOverlayToOpen(controller);
 
-  EXPECT_TRUE(controller->should_route_to_contextual_tasks());
   EXPECT_TRUE(controller->lens_overlay_query_controller()->IsOff());
 
   base::RunLoop run_loop;

@@ -76,10 +76,6 @@ class LensQueryFlowRouter
       float ui_scale_factor,
       base::TimeTicks invocation_time);
 
-  // Restarts the query flow if its in a state where no cluster info is
-  // available or permissions were not granted.
-  void MaybeRestartQueryFlow();
-
   // If the query flow is pending because permissions were not granted, resume
   // it.
   void MaybeResumeQueryFlow();
@@ -218,10 +214,6 @@ class LensQueryFlowRouter
 
   LensOverlayQueryController* lens_overlay_query_controller() const {
     return lens_search_controller_->lens_overlay_query_controller();
-  }
-
-  bool ShouldRouteToContextualTasks() const {
-    return lens_search_controller_->should_route_to_contextual_tasks();
   }
 
   LensOverlayGen204Controller* gen204_controller() const {
