@@ -41,8 +41,12 @@ source_set("browser_tests") {
 
   deps = [
     ":search_engines",
+    "//chrome/browser/search_engines",
+    "//chrome/browser/ui/test:dialog",
     "//chrome/browser/ui/views/frame:browser_view_header",
-    "//chrome/test:test_support",
+    "//chrome/browser/ui/views/frame:toolbar_button_provider",
+    "//chrome/test/base:in_process_browser_test",
+    "//chrome/test/base:ui_test_utils",
     "//content/test:test_support",
     "//services/preferences/tracked",
     "//testing/gtest",

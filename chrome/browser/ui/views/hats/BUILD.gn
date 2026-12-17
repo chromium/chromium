@@ -64,10 +64,12 @@ source_set("browser_tests") {
     ":hats",
     "//chrome/browser/devtools:test_support",
     "//chrome/browser/ui/hats:test_support",
+    "//chrome/browser/ui/test:dialog",
     "//chrome/browser/ui/views/frame:browser_view_header",
     "//chrome/browser/ui/zoom",
-    "//chrome/test:test_support",
     "//chrome/test/base:chrome_test_scoped_utils",
+    "//chrome/test/base:ui_test_utils",
+    "//components/ukm:test_support",
     "//content/test:test_support",
     "//testing/gtest",
   ]
@@ -78,7 +80,6 @@ source_set("unit_tests") {
   sources = [ "hats_next_web_dialog_unittest.cc" ]
   deps = [
     ":hats",
-    "//chrome/test:test_support",
     "//testing/gtest",
   ]
 }

@@ -51,7 +51,7 @@ source_set("unit_tests") {
     ":voice",
     "//base",
     "//chrome/browser/ui/views:layout_provider",
-    "//chrome/test:test_support",
+    "//chrome/test/views",
     "//components/vector_icons",
     "//testing/gtest",
     "//ui/base",

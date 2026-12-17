@@ -191,11 +191,12 @@ if (is_chromeos) {
 
     deps = [
       ":apps",
+      "//ash:test_support",
       "//ash/public/cpp",
       "//chrome/browser/apps/platform_apps:browser_test_support",
       "//chrome/browser/profiles:profile",
       "//chrome/browser/ui/apps",
-      "//chrome/test:test_support",
+      "//chrome/test/base:interactive_test_utils",
       "//chromeos/ash/components/login/login_state:test_support",
       "//chromeos/constants",
       "//chromeos/ui/base",
@@ -207,6 +208,8 @@ if (is_chromeos) {
       "//ui/aura",
       "//ui/base",
       "//ui/display",
+      "//ui/display:display_manager_test_api",
+      "//ui/display/manager",
       "//ui/views",
       "//ui/wm",
     ]

@@ -39,7 +39,8 @@ source_set("browser_tests") {
     ":bruschetta",
     "//chrome/browser:browser_process",
     "//chrome/browser/ash/bruschetta",
-    "//chrome/test:test_support",
+    "//chrome/browser/ui/test:dialog",
+    "//chrome/test/base:in_process_browser_test",
     "//ui/views:test_support",
   ]
 }

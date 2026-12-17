@@ -112,11 +112,14 @@ source_set("unit_tests") {
     "//chrome/browser/lifetime",
     "//chrome/browser/ui:test_support",
     "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/views:chrome_constrained_window_views_client",
     "//chrome/common:constants",
-    "//chrome/test:test_support",
     "//chrome/test/base:testing_browser_process",
+    "//chrome/test/base:testing_profile",
+    "//chrome/test/views",
     "//components/constrained_window",
     "//components/prefs",
+    "//components/prefs:test_support",
     "//components/safe_browsing/core/common:features",
     "//content/test:test_support",
     "//testing/gmock",
@@ -151,8 +154,8 @@ if (!is_chromeos) {
     deps = [
       ":relaunch_notification",
       "//base",
+      "//chrome/browser/ui/test:dialog",
       "//chrome/browser/ui/views/toolbar:test_support",
-      "//chrome/test:test_support",
       "//testing/gtest",
     ]
   }
@@ -170,9 +173,10 @@ if (!is_chromeos) {
       "//base",
       "//chrome/browser/ui/views/frame:browser_view_header",
       "//chrome/browser/ui/views/toolbar:test_support",
-      "//chrome/test:test_support",
+      "//chrome/test/base:in_process_browser_test",
       "//testing/gtest",
       "//ui/views",
+      "//ui/views:test_support",
     ]
 
     if (enable_update_notifications) {

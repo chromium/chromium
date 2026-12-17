@@ -46,7 +46,8 @@ source_set("interactive_ui_tests") {
     "//chrome/browser/ui/exclusive_access:browser_view_exclusive_access_context",
     "//chrome/browser/ui/views/exclusive_access",
     "//chrome/browser/ui/views/frame:browser_view_header",
-    "//chrome/test:test_support",
+    "//chrome/test/base:in_process_browser_test",
+    "//chrome/test/base:ui_test_utils",
     "//components/fullscreen_control",
   ]
   if (use_aura) {
