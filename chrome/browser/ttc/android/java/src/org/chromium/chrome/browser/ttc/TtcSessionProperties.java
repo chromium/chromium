@@ -82,6 +82,20 @@ class TtcSessionProperties {
      */
     static final WritableIntPropertyKey WAVEFORM_MODE = new WritableIntPropertyKey();
 
+    /**
+     * Whether captions are turned on, which the TTC settings choose. The large-screen captions show
+     * the transcripts while the session UI shows.
+     */
+    static final WritableBooleanPropertyKey CAPTIONS_ENABLED = new WritableBooleanPropertyKey();
+
+    /** What the user said in the current exchange, or empty. */
+    static final WritableObjectPropertyKey<String> USER_TRANSCRIPT =
+            new WritableObjectPropertyKey<>();
+
+    /** The model's reply in the current exchange so far, or empty. */
+    static final WritableObjectPropertyKey<String> MODEL_TRANSCRIPT =
+            new WritableObjectPropertyKey<>();
+
     static final PropertyKey[] ALL_KEYS = {
         VISIBLE,
         STATUS_TEXT_RES_ID,
@@ -94,6 +108,9 @@ class TtcSessionProperties {
         ON_PIN_TO_TOOLBAR_CLICK_LISTENER,
         PINNED_TO_TOOLBAR,
         ON_SETTINGS_CLICK_LISTENER,
-        WAVEFORM_MODE
+        WAVEFORM_MODE,
+        CAPTIONS_ENABLED,
+        USER_TRANSCRIPT,
+        MODEL_TRANSCRIPT
     };
 }

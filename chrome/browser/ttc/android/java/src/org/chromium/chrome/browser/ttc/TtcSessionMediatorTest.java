@@ -1308,6 +1308,113 @@ public class TtcSessionMediatorTest {
         assertTrue(mModel.get(TtcSessionProperties.VISIBLE));
     }
 
+    // Captions.
+
+    @Test
+    public void testCaptionsFollowThePref() {
+        mPrefService.setBoolean(Pref.TTC_CAPTIONS_ENABLED, true);
+        TtcSessionMediator mediator = createMediator();
+        assertTrue(mModel.get(TtcSessionProperties.CAPTIONS_ENABLED));
+
+        mPrefService.setBoolean(Pref.TTC_CAPTIONS_ENABLED, false);
+        assertFalse(mModel.get(TtcSessionProperties.CAPTIONS_ENABLED));
+
+        // Not followed anymore once destroyed.
+        mediator.destroy();
+        mPrefService.setBoolean(Pref.TTC_CAPTIONS_ENABLED, true);
+        assertFalse(mModel.get(TtcSessionProperties.CAPTIONS_ENABLED));
+    }
+
+    @Test
+    public void testTranscriptsClearedAWhileAfterNobodySpeaks() {
+        when(mService.isSessionActive()).thenReturn(true);
+        TtcSessionMediator mediator = createMediator();
+        // The model's text can come ahead of its audio, while nobody speaks.
+        when(mService.getSpeaker()).thenReturn(Speaker.IDLE);
+        mediator.onTranscriptionsUpdated("Hello!", "Hey");
+        when(mService.getSpeaker()).thenReturn(Speaker.MODEL);
+        mediator.onSpeakerChanged(Speaker.MODEL);
+        mediator.onTranscriptionsUpdated("Hello!", "Hey there!");
+
+        // They stay up while the model speaks, and for a while after.
+        ShadowLooper.idleMainLooper(TtcSessionMediator.CAPTIONS_LINGER_MS, TimeUnit.MILLISECONDS);
+        assertTranscripts("Hello!", "Hey there!");
+        when(mService.getSpeaker()).thenReturn(Speaker.IDLE);
+        mediator.onSpeakerChanged(Speaker.IDLE);
+        ShadowLooper.idleMainLooper(
+                TtcSessionMediator.CAPTIONS_LINGER_MS - 1, TimeUnit.MILLISECONDS);
+        assertTranscripts("Hello!", "Hey there!");
+
+        ShadowLooper.idleMainLooper(1, TimeUnit.MILLISECONDS);
+        assertTranscripts("", "");
+    }
+
+    @Test
+    public void testLateTranscriptsKeepThemUp() {
+        when(mService.isSessionActive()).thenReturn(true);
+        when(mService.getSpeaker()).thenReturn(Speaker.IDLE);
+        TtcSessionMediator mediator = createMediator();
+        mediator.onTranscriptionsUpdated("Hello", "");
+
+        ShadowLooper.idleMainLooper(
+                TtcSessionMediator.CAPTIONS_LINGER_MS - 1, TimeUnit.MILLISECONDS);
+        mediator.onTranscriptionsUpdated("Hello there", "");
+        ShadowLooper.idleMainLooper(
+                TtcSessionMediator.CAPTIONS_LINGER_MS - 1, TimeUnit.MILLISECONDS);
+        assertTranscripts("Hello there", "");
+
+        ShadowLooper.idleMainLooper(1, TimeUnit.MILLISECONDS);
+        assertTranscripts("", "");
+    }
+
+    @Test
+    public void testSpeakingAgainKeepsTranscripts() {
+        when(mService.isSessionActive()).thenReturn(true);
+        when(mService.getSpeaker()).thenReturn(Speaker.IDLE);
+        TtcSessionMediator mediator = createMediator();
+        mediator.onTranscriptionsUpdated("Hello!", "Hey there!");
+
+        // E.g. the user interrupting the model.
+        mediator.onSpeakerChanged(Speaker.USER);
+        ShadowLooper.idleMainLooper(TtcSessionMediator.CAPTIONS_LINGER_MS, TimeUnit.MILLISECONDS);
+        assertTranscripts("Hello!", "Hey there!");
+    }
+
+    @Test
+    public void testLeavingTheProfileTurnsCaptionsOff() {
+        mPrefService.setBoolean(Pref.TTC_CAPTIONS_ENABLED, true);
+        when(mService.isSessionActive()).thenReturn(true);
+        TtcSessionMediator mediator = createMediator();
+        mediator.onTranscriptionsUpdated("Hello!", "Hey there!");
+
+        switchToIncognito(mProfileSupplier);
+        assertFalse(mModel.get(TtcSessionProperties.CAPTIONS_ENABLED));
+        assertTranscripts("", "");
+        // The pref isn't followed anymore.
+        mPrefService.setBoolean(Pref.TTC_CAPTIONS_ENABLED, false);
+        mPrefService.setBoolean(Pref.TTC_CAPTIONS_ENABLED, true);
+        assertFalse(mModel.get(TtcSessionProperties.CAPTIONS_ENABLED));
+    }
+
+    @Test
+    public void testSessionEndClearsTranscripts() {
+        when(mService.isSessionActive()).thenReturn(true);
+        TtcSessionMediator mediator = createMediator();
+        mediator.onTranscriptionsUpdated("Hello!", "Hey there!");
+
+        when(mService.isSessionActive()).thenReturn(false);
+        mediator.onServiceStateChanged(ServiceState.SESSION_INACTIVE);
+        assertTranscripts("", "");
+        // Late transcripts of the ended session aren't shown.
+        mediator.onTranscriptionsUpdated("Hello!", "Hey there!");
+        assertTranscripts("", "");
+    }
+
+    private void assertTranscripts(String user, String model) {
+        assertEquals(user, mModel.get(TtcSessionProperties.USER_TRANSCRIPT));
+        assertEquals(model, mModel.get(TtcSessionProperties.MODEL_TRANSCRIPT));
+    }
+
     // Toolbar entry point.
 
     @Test

@@ -72,6 +72,9 @@ class TtcSessionMediator
      */
     static final long ERROR_DISPLAY_MS = 3000;
 
+    /** How long the captions stay up once nobody is speaking, e.g. after the model's reply. */
+    static final long CAPTIONS_LINGER_MS = 8000;
+
     // TODO(crbug.com/588446594): Link to TTC's own help article once there is one.
     static final String FRE_LEARN_MORE_URL = "https://example.com";
 
@@ -88,6 +91,7 @@ class TtcSessionMediator
     private final Callback<Profile> mProfileObserver = this::onProfileAvailable;
     private final Handler mHandler = ThreadUtils.getUiThreadHandler();
     private final Runnable mHideAfterErrorTask = this::hideAfterError;
+    private final Runnable mClearTranscriptsTask = this::clearTranscripts;
     // The voice plate's debug-only "Save trace" button.
     private final View.OnClickListener mSaveTraceClickListener = this::onSaveTraceClicked;
 
@@ -111,6 +115,9 @@ class TtcSessionMediator
     // The first run dialog while it is showing, so it can be dismissed if the service goes away
     // or a session starts from another window.
     private @Nullable PropertyModel mFreDialog;
+
+    // Follows the captions pref of the current profile while sessions can run.
+    private @Nullable PrefChangeRegistrar mCaptionsPrefRegistrar;
 
     // Handles TTC's keyboard shortcuts in this window while sessions can run.
     private @Nullable TtcShortcutHandler mShortcutHandler;
@@ -416,6 +423,8 @@ class TtcSessionMediator
     public void onServiceStateChanged(@ServiceState int state) {
         boolean active = state == ServiceState.SESSION_ACTIVE;
         updateEntryPoint(active);
+        // The captions show one session's exchanges.
+        clearTranscripts();
         if (active) {
             // Each window can show its own first run dialog. A session normally starts only
             // after one of them is accepted, so this window's dialog is no longer needed.
@@ -477,6 +486,29 @@ class TtcSessionMediator
     }
 
     @Override
+    public void onTranscriptionsUpdated(String userTranscript, String modelTranscript) {
+        if (mService == null || !mService.isSessionActive()) return;
+        mModel.set(TtcSessionProperties.USER_TRANSCRIPT, userTranscript);
+        mModel.set(TtcSessionProperties.MODEL_TRANSCRIPT, modelTranscript);
+        if (mService.getSpeaker() == Speaker.IDLE) {
+            scheduleClearTranscripts();
+        } else {
+            mHandler.removeCallbacks(mClearTranscriptsTask);
+        }
+    }
+
+    @Override
+    public void onSpeakerChanged(@Speaker int speaker) {
+        // The captions stay up while anyone speaks, and for a while after, e.g. after the model's
+        // reply. The next exchange replaces them.
+        if (speaker == Speaker.IDLE) {
+            scheduleClearTranscripts();
+        } else {
+            mHandler.removeCallbacks(mClearTranscriptsTask);
+        }
+    }
+
+    @Override
     public void onError(int errorCode) {
         mShowingError = true;
         updateWaveformMode();
@@ -503,6 +535,10 @@ class TtcSessionMediator
                 updateEntryPoint(false);
             } else {
                 mShortcutHandler = new TtcShortcutHandler(mWindowAndroid, profile, this);
+                mCaptionsPrefRegistrar = getPrefs().createPrefChangeRegistrar();
+                mCaptionsPrefRegistrar.addObserver(
+                        Pref.TTC_CAPTIONS_ENABLED, this::updateCaptionsEnabled);
+                updateCaptionsEnabled();
                 mService.addObserver(this);
                 onServiceStateChanged(
                         mService.isSessionActive()
@@ -540,6 +576,12 @@ class TtcSessionMediator
             mShortcutHandler.destroy();
             mShortcutHandler = null;
         }
+        if (mCaptionsPrefRegistrar != null) {
+            mCaptionsPrefRegistrar.destroy();
+            mCaptionsPrefRegistrar = null;
+        }
+        mModel.set(TtcSessionProperties.CAPTIONS_ENABLED, false);
+        clearTranscripts();
         if (mService == null) return;
         mService.getWindowTracker().removeVisibleWindow(mWindowAndroid);
         mService.removeObserver(this);
@@ -594,6 +636,23 @@ class TtcSessionMediator
         return lifecycle == SessionLifecycle.LIVE
                 ? R.string.ttc_session_listening
                 : R.string.ttc_session_connecting;
+    }
+
+    private void updateCaptionsEnabled() {
+        mModel.set(
+                TtcSessionProperties.CAPTIONS_ENABLED,
+                getPrefs().getBoolean(Pref.TTC_CAPTIONS_ENABLED));
+    }
+
+    private void scheduleClearTranscripts() {
+        mHandler.removeCallbacks(mClearTranscriptsTask);
+        mHandler.postDelayed(mClearTranscriptsTask, CAPTIONS_LINGER_MS);
+    }
+
+    private void clearTranscripts() {
+        mHandler.removeCallbacks(mClearTranscriptsTask);
+        mModel.set(TtcSessionProperties.USER_TRANSCRIPT, "");
+        mModel.set(TtcSessionProperties.MODEL_TRANSCRIPT, "");
     }
 
     private void clearError() {
