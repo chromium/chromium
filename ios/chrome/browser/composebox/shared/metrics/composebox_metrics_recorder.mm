@@ -193,6 +193,29 @@ std::string GetStringForPickerAttachmentType(
                                 source);
 }
 
+- (void)recordAiModeActivation {
+  switch (_entrypoint) {
+    case ComposeboxEntrypoint::kNTPAIMButton:
+      [self recordAiModeActivationSource:AiModeActivationSource::kNTPButton];
+      break;
+    case ComposeboxEntrypoint::kNTPImageGenerationButton:
+      [self recordAiModeActivationSource:AiModeActivationSource::
+                                             kNTPCreateImageButton];
+      break;
+    case ComposeboxEntrypoint::kNTPAttachImageButton:
+      [self recordAiModeActivationSource:AiModeActivationSource::
+                                             kNTPGalleryButton];
+      break;
+    case ComposeboxEntrypoint::kNTPFakebox:
+    case ComposeboxEntrypoint::kNTPPlusButton:
+    case ComposeboxEntrypoint::kCobrowse:
+    case ComposeboxEntrypoint::kVoiceSearch:
+    case ComposeboxEntrypoint::kOther:
+      // These entrypoints do not immediately activate AI Mode on start.
+      break;
+  }
+}
+
 - (void)recordAttachmentButtonShown:(FuseboxAttachmentButtonType)buttonType {
   base::UmaHistogramEnumeration("Omnibox.MobileFusebox.AttachmentButtonShown",
                                 buttonType);

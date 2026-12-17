@@ -229,10 +229,7 @@ omnibox::ToolMode ToolModeForComposeboxMode(ComposeboxMode mode) {
   _pickerPresenter.dataSource = self;
   _pickerPresenter.metricsRecorder = _metricsRecorder;
 
-  if (_entrypoint == ComposeboxEntrypoint::kNTPAIMButton) {
-    [_metricsRecorder
-        recordAiModeActivationSource:AiModeActivationSource::kNTPButton];
-  }
+  [_metricsRecorder recordAiModeActivation];
 
   if (!IsVoiceSearchEvolutionPhase1Enabled()) {
     _voiceSearchController =
