@@ -8,6 +8,7 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
@@ -19,6 +20,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -41,6 +43,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
@@ -68,6 +71,7 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.app.tabmodel.TabModelOrchestrator;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.compositor.layouts.LayoutManagerChrome;
+import org.chromium.chrome.browser.cookies.CookiesFetcher;
 import org.chromium.chrome.browser.download.DownloadActivityTabHelper;
 import org.chromium.chrome.browser.educational_tip.EducationTipModuleActionDelegate;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
@@ -76,6 +80,7 @@ import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.history.HistoryPane;
 import org.chromium.chrome.browser.hub.Pane;
 import org.chromium.chrome.browser.hub.PaneId;
+import org.chromium.chrome.browser.incognito.IncognitoNotificationManager;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.incognito.IncognitoUtilsJni;
 import org.chromium.chrome.browser.incognito.reauth.IncognitoReauthControllerImpl;
@@ -83,6 +88,8 @@ import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.NativeInitObserver;
 import org.chromium.chrome.browser.locale.LocaleManager;
+import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestrator;
+import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestratorFactory;
 import org.chromium.chrome.browser.profiles.OtrProfileId;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
@@ -114,6 +121,8 @@ import org.chromium.chrome.browser.ui.IncognitoRestoreAppLaunchDrawBlocker;
 import org.chromium.chrome.browser.ui.RootUiCoordinator;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.notifications.BaseNotificationManagerProxy;
+import org.chromium.components.browser_ui.notifications.BaseNotificationManagerProxyFactory;
 import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.components.supervised_user.SupervisedUserConstants;
 import org.chromium.content_public.browser.LoadUrlParams;
@@ -398,11 +407,14 @@ public class ChromeTabbedActivityUnitTest {
     public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     private ChromeTabbedActivity mActivity;
+    private MultiInstanceOrchestrator mMultiInstanceOrchestrator;
 
     @Before
     public void setUp() {
         mActivity = new ChromeTabbedActivity();
         ProfileManager.resetForTesting();
+        mMultiInstanceOrchestrator = mock(MultiInstanceOrchestrator.class);
+        MultiInstanceOrchestratorFactory.setInstanceForTesting(mMultiInstanceOrchestrator);
     }
 
     @After
@@ -410,6 +422,9 @@ public class ChromeTabbedActivityUnitTest {
         ProfileManager.resetForTesting();
         DeviceInfo.resetIsDesktopForTesting();
         IncognitoTabHostRegistry.getInstance().clearForTesting();
+        // onPreCreate() attaches observers to the TabWindowManager singleton, which this runner
+        // does not reset between tests (unlike ChromeRobolectricTestRunner).
+        TabWindowManagerSingleton.resetTabModelSelectorFactoryForTesting();
     }
 
     @Test
@@ -866,12 +881,256 @@ public class ChromeTabbedActivityUnitTest {
     }
 
     @Test
+    @DisableFeatures(ChromeFeatureList.ENFORCE_INCOGNITO_ISOLATION)
+    public void testOnPostDestroy_offTheRecordFinishing_enforceIsolationDisabled_destroysProfile() {
+        ProfileManager.Natives profileManagerJni = mock(ProfileManager.Natives.class);
+        ProfileManagerJni.setInstanceForTesting(profileManagerJni);
+        BaseNotificationManagerProxy notificationManager = mock(BaseNotificationManagerProxy.class);
+        BaseNotificationManagerProxyFactory.setInstanceForTesting(notificationManager);
+
+        Profile otrProfile = mock(Profile.class);
+        TestChromeTabbedActivity activity =
+                createPostDestroyActivity(
+                        SupportedProfileType.OFF_THE_RECORD,
+                        /* isFinishing= */ true,
+                        /* isRecreating= */ false);
+        setOtrProfile(activity, otrProfile);
+
+        activity.maybeRegisterIncognitoTabHost();
+        activity.destroyTabModels();
+        activity.onPostDestroy();
+
+        verify(profileManagerJni).destroyWhenAppropriate(otrProfile);
+        verify(notificationManager)
+                .cancel(eq(IncognitoNotificationManager.INCOGNITO_TABS_OPEN_TAG), anyInt());
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ENFORCE_INCOGNITO_ISOLATION)
+    public void testOnPostDestroy_mixedFinishing_destroysOtrProfile() {
+        ProfileManager.Natives profileManagerJni = mock(ProfileManager.Natives.class);
+        ProfileManagerJni.setInstanceForTesting(profileManagerJni);
+        BaseNotificationManagerProxy notificationManager = mock(BaseNotificationManagerProxy.class);
+        BaseNotificationManagerProxyFactory.setInstanceForTesting(notificationManager);
+
+        Profile otrProfile = mock(Profile.class);
+        TestChromeTabbedActivity activity =
+                createPostDestroyActivity(
+                        SupportedProfileType.MIXED,
+                        /* isFinishing= */ true,
+                        /* isRecreating= */ false);
+        setOtrProfile(activity, otrProfile);
+
+        activity.maybeRegisterIncognitoTabHost();
+        activity.destroyTabModels();
+        activity.onPostDestroy();
+
+        verify(profileManagerJni).destroyWhenAppropriate(otrProfile);
+        verify(notificationManager)
+                .cancel(eq(IncognitoNotificationManager.INCOGNITO_TABS_OPEN_TAG), anyInt());
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ENFORCE_INCOGNITO_ISOLATION)
+    public void testOnPostDestroy_regularFinishing_skipsDestroy() {
+        ProfileManager.Natives profileManagerJni = mock(ProfileManager.Natives.class);
+        ProfileManagerJni.setInstanceForTesting(profileManagerJni);
+
+        TestChromeTabbedActivity activity =
+                createPostDestroyActivity(
+                        SupportedProfileType.REGULAR,
+                        /* isFinishing= */ true,
+                        /* isRecreating= */ false);
+
+        activity.onPostDestroy();
+
+        verify(profileManagerJni, never()).destroyWhenAppropriate(any());
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ENFORCE_INCOGNITO_ISOLATION)
+    public void testOnPostDestroy_recreating_skipsDestroy() {
+        ProfileManager.Natives profileManagerJni = mock(ProfileManager.Natives.class);
+        ProfileManagerJni.setInstanceForTesting(profileManagerJni);
+
+        TestChromeTabbedActivity activity =
+                createPostDestroyActivity(
+                        SupportedProfileType.OFF_THE_RECORD,
+                        /* isFinishing= */ true,
+                        /* isRecreating= */ true);
+
+        activity.onPostDestroy();
+
+        verify(profileManagerJni, never()).destroyWhenAppropriate(any());
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ENFORCE_INCOGNITO_ISOLATION)
+    public void testOnPostDestroy_unloadedRecentsTask_skipsDestroy() {
+        ProfileManager.Natives profileManagerJni = mock(ProfileManager.Natives.class);
+        ProfileManagerJni.setInstanceForTesting(profileManagerJni);
+
+        when(mMultiInstanceOrchestrator.mayHaveUnloadedIncognitoTabs()).thenReturn(true);
+
+        TestChromeTabbedActivity activity =
+                createPostDestroyActivity(
+                        SupportedProfileType.OFF_THE_RECORD,
+                        /* isFinishing= */ true,
+                        /* isRecreating= */ false);
+        setOtrProfile(activity, mock(Profile.class));
+
+        activity.maybeRegisterIncognitoTabHost();
+        activity.destroyTabModels();
+        activity.onPostDestroy();
+
+        verify(profileManagerJni, never()).destroyWhenAppropriate(any());
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ENFORCE_INCOGNITO_ISOLATION)
+    public void testOnPostDestroy_destroysCookiesFetcherAfterOtrProfile() {
+        ProfileManager.Natives profileManagerJni = mock(ProfileManager.Natives.class);
+        ProfileManagerJni.setInstanceForTesting(profileManagerJni);
+        CookiesFetcher cookiesFetcher = mock(CookiesFetcher.class);
+
+        Profile otrProfile = mock(Profile.class);
+        TestChromeTabbedActivity activity =
+                createPostDestroyActivity(
+                        SupportedProfileType.OFF_THE_RECORD,
+                        /* isFinishing= */ true,
+                        /* isRecreating= */ false);
+        setOtrProfile(activity, otrProfile);
+        activity.setIncognitoCookiesFetcherForTesting(cookiesFetcher);
+
+        activity.maybeRegisterIncognitoTabHost();
+        activity.destroyTabModels();
+        activity.onPostDestroy();
+
+        InOrder order = inOrder(profileManagerJni, cookiesFetcher);
+        order.verify(profileManagerJni).destroyWhenAppropriate(otrProfile);
+        order.verify(cookiesFetcher).destroy();
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ENFORCE_INCOGNITO_ISOLATION)
+    public void testOnPostDestroy_notFinishing_stillDestroysCookiesFetcher() {
+        ProfileManager.Natives profileManagerJni = mock(ProfileManager.Natives.class);
+        ProfileManagerJni.setInstanceForTesting(profileManagerJni);
+        CookiesFetcher cookiesFetcher = mock(CookiesFetcher.class);
+
+        TestChromeTabbedActivity activity =
+                createPostDestroyActivity(
+                        SupportedProfileType.OFF_THE_RECORD,
+                        /* isFinishing= */ false,
+                        /* isRecreating= */ false);
+        activity.setIncognitoCookiesFetcherForTesting(cookiesFetcher);
+
+        activity.onPostDestroy();
+
+        verify(profileManagerJni, never()).destroyWhenAppropriate(any());
+        verify(cookiesFetcher).destroy();
+    }
+
+    @Test
+    @DisableFeatures({
+        ChromeFeatureList.DESTROY_OTR_PROFILE_ON_WINDOW_CLOSE,
+        ChromeFeatureList.ENFORCE_INCOGNITO_ISOLATION
+    })
+    public void testOnPostDestroy_killSwitchDisabled_skipsDestroyForOtrAndMixed() {
+        ProfileManager.Natives profileManagerJni = mock(ProfileManager.Natives.class);
+        ProfileManagerJni.setInstanceForTesting(profileManagerJni);
+        BaseNotificationManagerProxy notificationManager = mock(BaseNotificationManagerProxy.class);
+        BaseNotificationManagerProxyFactory.setInstanceForTesting(notificationManager);
+
+        for (@SupportedProfileType
+        int profileType :
+                new int[] {SupportedProfileType.OFF_THE_RECORD, SupportedProfileType.MIXED}) {
+            TestChromeTabbedActivity activity =
+                    createPostDestroyActivity(
+                            profileType, /* isFinishing= */ true, /* isRecreating= */ false);
+
+            activity.maybeRegisterIncognitoTabHost();
+            activity.destroyTabModels();
+            activity.onPostDestroy();
+        }
+
+        verify(profileManagerJni, never()).destroyWhenAppropriate(any());
+        verify(notificationManager, never()).cancel(any(), anyInt());
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.DESTROY_OTR_PROFILE_ON_WINDOW_CLOSE)
+    @EnableFeatures(ChromeFeatureList.ENFORCE_INCOGNITO_ISOLATION)
+    public void testOnPostDestroy_killSwitchDisabled_enforceIsolationUsesLegacyPath() {
+        ProfileManager.Natives profileManagerJni = mock(ProfileManager.Natives.class);
+        ProfileManagerJni.setInstanceForTesting(profileManagerJni);
+        BaseNotificationManagerProxy notificationManager = mock(BaseNotificationManagerProxy.class);
+        BaseNotificationManagerProxyFactory.setInstanceForTesting(notificationManager);
+
+        // The legacy path neither queries unloaded Recents tasks nor dismisses the notification.
+        Profile otrProfile = mock(Profile.class);
+        TestChromeTabbedActivity activity =
+                createPostDestroyActivity(
+                        SupportedProfileType.OFF_THE_RECORD,
+                        /* isFinishing= */ true,
+                        /* isRecreating= */ false);
+        setOtrProfile(activity, otrProfile);
+
+        activity.maybeRegisterIncognitoTabHost();
+        activity.destroyTabModels();
+        activity.onPostDestroy();
+
+        verify(profileManagerJni).destroyWhenAppropriate(otrProfile);
+        verify(mMultiInstanceOrchestrator, never()).mayHaveUnloadedIncognitoTabs();
+        verify(notificationManager, never()).cancel(any(), anyInt());
+    }
+
+    private static TestChromeTabbedActivity createPostDestroyActivity(
+            @SupportedProfileType int supportedProfileType,
+            boolean isFinishing,
+            boolean isRecreating) {
+        TestChromeTabbedActivity activity = new TestChromeTabbedActivity();
+        activity.setSupportedProfileTypeForTesting(supportedProfileType);
+        activity.setIsFinishing(isFinishing);
+        activity.setIsRecreating(isRecreating);
+        activity.setDidFinishNativeInitialization(true);
+        return activity;
+    }
+
+    /**
+     * Provides {@code otrProfile} as the OTR profile of {@code activity}. Only call this in tests
+     * that reach the OTR profile destruction check, so that the stubs are used under STRICT_STUBS.
+     */
+    private static void setOtrProfile(TestChromeTabbedActivity activity, Profile otrProfile) {
+        when(otrProfile.isOffTheRecord()).thenReturn(true);
+        when(otrProfile.shutdownStarted()).thenReturn(false);
+        ProfileProvider profileProvider = mock(ProfileProvider.class);
+        when(profileProvider.getOffTheRecordProfile()).thenReturn(otrProfile);
+        OneshotSupplierImpl<ProfileProvider> profileProviderSupplier = new OneshotSupplierImpl<>();
+        profileProviderSupplier.set(profileProvider);
+        activity.setProfileProviderSupplierForTesting(profileProviderSupplier);
+    }
+
+    @Test
     public void testOnPreCreate_requestsFeatureActionModeOverlay() {
         TestChromeTabbedActivity activity =
                 Robolectric.buildActivity(TestChromeTabbedActivity.class).get();
         activity.onPreCreate();
         assertTrue(
                 activity.getRequestedWindowFeatures().contains(Window.FEATURE_ACTION_MODE_OVERLAY));
+    }
+
+    @Test
+    public void testOnPreCreate_registersMultiInstanceOrchestrator() {
+        // onPostDestroy() relies on the orchestrator observing every ChromeTabbedActivity from
+        // creation, so that a closing window's task is recorded as closed.
+        TestChromeTabbedActivity activity =
+                Robolectric.buildActivity(TestChromeTabbedActivity.class).get();
+        assertSame(mMultiInstanceOrchestrator, MultiInstanceOrchestratorFactory.getInstance());
+
+        activity.onPreCreate();
+
+        assertNotSame(mMultiInstanceOrchestrator, MultiInstanceOrchestratorFactory.getInstance());
     }
 
     @Test

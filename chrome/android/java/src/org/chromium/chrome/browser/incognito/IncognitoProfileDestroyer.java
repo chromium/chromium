@@ -37,13 +37,20 @@ public class IncognitoProfileDestroyer implements IncognitoTabModelObserver {
     @Override
     public void didBecomeEmpty() {
         Profile profile = mTabModelSelector.getModel(/* incognito= */ true).getProfile();
-        if (profile != null
-                && !profile.shutdownStarted()
-                && !IncognitoTabHostUtils.doIncognitoTabsExistForProfile(profile)
-                && !IncognitoTabHostUtils.isIncognitoTabModelActive(profile)) {
+        if (profile != null && canDestroyProfile(profile)) {
             // Only delete the incognito profile if there are no incognito tabs open in any tab
             // model selector for this profile, as the profile is shared between them.
             ProfileManager.destroyWhenAppropriate(profile);
         }
+    }
+
+    /**
+     * Returns whether {@code profile} is still alive and no live incognito tab host holds tabs or
+     * has an active incognito tab model for it.
+     */
+    public static boolean canDestroyProfile(Profile profile) {
+        return !profile.shutdownStarted()
+                && !IncognitoTabHostUtils.doIncognitoTabsExistForProfile(profile)
+                && !IncognitoTabHostUtils.isIncognitoTabModelActive(profile);
     }
 }

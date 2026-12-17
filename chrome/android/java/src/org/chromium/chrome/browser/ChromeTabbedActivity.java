@@ -1141,6 +1141,10 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
         mSupportedProfileType = type;
     }
 
+    void setIncognitoCookiesFetcherForTesting(@Nullable CookiesFetcher cookiesFetcher) {
+        mIncognitoCookiesFetcher = cookiesFetcher;
+    }
+
     private void onNewTabButtonClick(View view) {
         getTabModelSelector().getModel(false).commitAllTabClosures();
         // This assumes that the keyboard can not be seen at the same time as the
@@ -5846,9 +5850,12 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
             moduleRegistry.destroy();
         }
 
-        if (mIncognitoCookiesFetcher != null) {
-            mIncognitoCookiesFetcher.destroy();
-            mIncognitoCookiesFetcher = null;
+        // When sDestroyOtrProfileOnWindowClose is enabled, defer destroying
+        // mIncognitoCookiesFetcher to onPostDestroy() after maybeDestroyOtrProfile() so it remains
+        // registered as a ProfileManager.Observer to delete persisted incognito cookies if closing
+        // this window destroys the OTR profile.
+        if (!ChromeFeatureList.sDestroyOtrProfileOnWindowClose.isEnabled()) {
+            destroyIncognitoCookiesFetcher();
         }
 
         TabObscuringHandler tabObscuringHandler = getTabObscuringHandler();
@@ -5943,31 +5950,58 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
         return status;
     }
 
-    @Override
-    protected void onPostDestroy() {
-        super.onPostDestroy();
-        // In an OFF_THE_RECORD window with a StubTabModel for the regular model, closing the last
-        // incognito tab no longer switches to the regular model, so the incognito model remains
-        // active until mIncognitoTabHost is unregistered in destroyTabModels(). Destroy the OTR
-        // profile here after DestroyObservers have cleaned up.
-        if (mSupportedProfileType == SupportedProfileType.OFF_THE_RECORD
-                && isFinishing()
-                && didFinishNativeInitialization()
-                && ChromeFeatureList.sEnforceIncognitoIsolation.isEnabled()) {
-            maybeDestroyOtrProfile();
+    private void destroyIncognitoCookiesFetcher() {
+        if (mIncognitoCookiesFetcher != null) {
+            mIncognitoCookiesFetcher.destroy();
+            mIncognitoCookiesFetcher = null;
         }
     }
 
-    private void maybeDestroyOtrProfile() {
+    @Override
+    protected void onPostDestroy() {
+        super.onPostDestroy();
+        if (isFinishing() && didFinishNativeInitialization()) {
+            if (ChromeFeatureList.sDestroyOtrProfileOnWindowClose.isEnabled()) {
+                // Runs after mIncognitoTabHost is unregistered in destroyTabModels() and
+                // before mIncognitoCookiesFetcher is destroyed below.
+                if (mSupportedProfileType != SupportedProfileType.REGULAR
+                        && !mIsRecreating
+                        && maybeDestroyOtrProfile(/* checkUnloadedTasks= */ true)
+                        && !IncognitoTabHostUtils.doIncognitoTabsExist()) {
+                    // Dismiss the incognito notification if there are no incognito tabs.
+                    IncognitoNotificationManager.dismissIncognitoNotification();
+                }
+            } else if (mSupportedProfileType == SupportedProfileType.OFF_THE_RECORD
+                    && ChromeFeatureList.sEnforceIncognitoIsolation.isEnabled()) {
+                maybeDestroyOtrProfile(/* checkUnloadedTasks= */ false);
+            }
+        }
+        destroyIncognitoCookiesFetcher();
+    }
+
+    /**
+     * Requests destruction of the OTR profile if it is no longer in use.
+     *
+     * @param checkUnloadedTasks Whether to skip destruction if other unloaded tasks may still hold
+     *     incognito tabs.
+     * @return Whether destruction of the OTR profile was requested.
+     */
+    private boolean maybeDestroyOtrProfile(boolean checkUnloadedTasks) {
         ProfileProvider profileProvider = getProfileProviderSupplier().get();
         Profile otrProfile =
                 profileProvider != null ? profileProvider.getOffTheRecordProfile() : null;
-        if (otrProfile != null
-                && !otrProfile.shutdownStarted()
-                && !IncognitoTabHostUtils.doIncognitoTabsExistForProfile(otrProfile)
-                && !IncognitoTabHostUtils.isIncognitoTabModelActive(otrProfile)) {
-            ProfileManager.destroyWhenAppropriate(otrProfile);
+        if (otrProfile == null || !IncognitoProfileDestroyer.canDestroyProfile(otrProfile)) {
+            return false;
         }
+        // ChromeActivity#onPreCreate() registers the orchestrator before any ChromeTabbedActivity
+        // is created, so it has observed this activity's destruction and recorded its task as
+        // closed. getInstance() throws if the orchestrator was never registered.
+        if (checkUnloadedTasks
+                && MultiInstanceOrchestratorFactory.getInstance().mayHaveUnloadedIncognitoTabs()) {
+            return false;
+        }
+        ProfileManager.destroyWhenAppropriate(otrProfile);
+        return true;
     }
 
     @Override

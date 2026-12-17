@@ -414,6 +414,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &kDesktopAndroidTWADisclosuresHelpLink,
     &kDesktopAndroidWebAppHeaderAppName,
     &kDestroyOrphanedReparentingTabs,
+    &kDestroyOtrProfileOnWindowClose,
     &kDisableGridTabSwitcher,
     &kDisablePartnerHomepageAndroid,
     &kDisableScrollbarOfFadingEdgeScrollView,
@@ -911,6 +912,9 @@ BASE_FEATURE(kDesktopAndroidTWADisclosures, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kDesktopAndroidTWADisclosuresHelpLink, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kDesktopAndroidWebAppHeaderAppName, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kDestroyOrphanedReparentingTabs, base::FEATURE_ENABLED_BY_DEFAULT);
+// Kill switch for destroying the primary OTR profile and persisted cookies
+// when closing a finishing non-regular window. See crbug.com/571500377.
+BASE_FEATURE(kDestroyOtrProfileOnWindowClose, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kDisableGridTabSwitcher, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kDisablePartnerHomepageAndroid, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kDisableScrollbarOfFadingEdgeScrollView, base::FEATURE_ENABLED_BY_DEFAULT);

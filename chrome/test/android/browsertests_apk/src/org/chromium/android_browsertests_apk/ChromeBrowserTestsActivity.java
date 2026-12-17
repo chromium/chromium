@@ -4,6 +4,8 @@
 
 package org.chromium.android_browsertests_apk;
 
+import android.app.ActivityManager;
+import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.view.View;
@@ -53,9 +55,31 @@ public class ChromeBrowserTestsActivity extends ChromeTabbedActivity {
                     FileUtils.recursivelyDeleteFile(file, FileUtils.DELETE_ALL);
                 }
             }
+            removeLeftoverTasks();
         }
         sWindowStateCleared = true;
         super.onPreCreate();
+    }
+
+    /**
+     * Removes the Recents tasks that earlier tests in the shard left behind, e.g. for windows they
+     * opened in a new task.
+     */
+    private void removeLeftoverTasks() {
+        ActivityManager activityManager =
+                (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+        int currentTaskId = getTaskId();
+        for (ActivityManager.AppTask task : activityManager.getAppTasks()) {
+            try {
+                ActivityManager.RecentTaskInfo taskInfo = task.getTaskInfo();
+                // A task that is being removed may no longer report its info.
+                if (taskInfo != null && taskInfo.taskId != currentTaskId) {
+                    task.finishAndRemoveTask();
+                }
+            } catch (IllegalArgumentException e) {
+                // The task was already removed.
+            }
+        }
     }
 
     @Override
