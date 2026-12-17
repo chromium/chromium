@@ -10,7 +10,7 @@ import {assertDeepEquals, assertEquals, assertFalse, assertNotEquals, assertTrue
 import {keyDownOn} from 'chrome://webui-test/keyboard_mock_interactions.js';
 import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
-import {createSearchResult, TestSettingsSearchHandler} from './test_settings_search_handler.js';
+import {createSearchResult, ignoreTrustedPointerEvents, TestSettingsSearchHandler} from './test_settings_search_handler.js';
 // clang-format on
 
 /** @fileoverview Suite of tests for the Settings layout. */
@@ -261,6 +261,10 @@ suite('SettingsSearch2026', () => {
     // with narrower default windows), so #searchInput is visible and focusable.
     ui.$.toolbar.narrow = false;
     await microtasksFinished();
+    const dropdown = ui.shadowRoot.querySelector('settings-search-dropdown');
+    if (dropdown) {
+      ignoreTrustedPointerEvents(dropdown);
+    }
   }
 
   function getDropdown(): SettingsSearchDropdownElement {

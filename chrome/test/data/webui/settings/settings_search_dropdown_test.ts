@@ -10,7 +10,7 @@ import {loadTimeData, resetPageVisibilityForTesting, resetRouterForTesting, Rout
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
-import {createSearchResult, TestSettingsSearchHandler} from './test_settings_search_handler.js';
+import {createSearchResult, ignoreTrustedPointerEvents, TestSettingsSearchHandler} from './test_settings_search_handler.js';
 // clang-format on
 
 function resetSettingsState() {
@@ -19,6 +19,13 @@ function resetSettingsState() {
   loadTimeData.overrideValues({settingsRefresh2026: 'settings-refresh-2026'});
   resetPageVisibilityForTesting();
   resetRouterForTesting();
+}
+
+function createDropdown(): SettingsSearchDropdownElement {
+  const dropdown = document.createElement('settings-search-dropdown');
+  document.body.appendChild(dropdown);
+  ignoreTrustedPointerEvents(dropdown);
+  return dropdown;
 }
 
 suite('SettingsSearchDropdown', () => {
@@ -63,8 +70,7 @@ suite('SettingsSearchDropdown', () => {
     handler = new TestSettingsSearchHandler();
     settingsSearchBrowserProxyFactory.setInstance({handler});
     SettingsSearchManagerImpl.resetInstanceForTesting();
-    dropdown = document.createElement('settings-search-dropdown');
-    document.body.appendChild(dropdown);
+    dropdown = createDropdown();
   });
 
   test('DoesNotSearchOnInitialization', async () => {
@@ -77,8 +83,7 @@ suite('SettingsSearchDropdown', () => {
       clear() {},
     });
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
-    dropdown = document.createElement('settings-search-dropdown');
-    document.body.appendChild(dropdown);
+    dropdown = createDropdown();
     await microtasksFinished();
     assertDeepEquals([], queries);
   });
@@ -337,8 +342,7 @@ suite('SettingsSearchDropdownKeyboard', () => {
     settingsSearchBrowserProxyFactory.setInstance({handler});
     SettingsSearchManagerImpl.resetInstanceForTesting();
 
-    dropdown = document.createElement('settings-search-dropdown');
-    document.body.appendChild(dropdown);
+    dropdown = createDropdown();
     await microtasksFinished();
     await simulateSearchQuery('appearance');
   });

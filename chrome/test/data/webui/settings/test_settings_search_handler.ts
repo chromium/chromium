@@ -2,9 +2,29 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {SearchResult, SettingsSearchHandlerInterface} from 'chrome://settings/settings.js';
+import type {SearchResult, SettingsSearchDropdownElement, SettingsSearchHandlerInterface} from 'chrome://settings/settings.js';
 import {SettingId} from 'chrome://settings/settings.js';
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
+
+function stopTrustedPointerEvent(e: Event) {
+  if (e.isTrusted) {
+    e.stopImmediatePropagation();
+  }
+}
+
+/**
+ * Ignores trusted OS cursor pointer events on `dropdown` so an incidental
+ * cursor position during tests does not overwrite the keyboard selection
+ * index. Synthetic events (`!e.isTrusted`) dispatched by tests still
+ * propagate. `dropdown` must already be connected so its shadow root exists.
+ */
+export function ignoreTrustedPointerEvents(
+    dropdown: SettingsSearchDropdownElement) {
+  for (const eventName of ['pointerenter', 'pointerleave']) {
+    dropdown.shadowRoot.addEventListener(
+        eventName, stopTrustedPointerEvent, true);
+  }
+}
 
 export function createSearchResult(override?: Partial<SearchResult>):
     SearchResult {
