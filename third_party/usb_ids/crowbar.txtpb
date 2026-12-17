@@ -1,14 +1,4 @@
 upstream {
-  version: "2026.06.26-1"
-  artifacts {
-    name: "usb.ids_2026.06.26-1_all.deb"
-    http {
-      url: "https://snapshot.debian.org/file/3ddb32f1a58bc5f968a3075e4af92b16e8253bd0"
-      digest: "sha1:3ddb32f1a58bc5f968a3075e4af92b16e8253bd0"
-    }
-  }
-}
-upstream {
   version: "2026.11.25-1"
   not_valid_until: "2026-12-16T23:58:21-08:00"
   artifacts {
