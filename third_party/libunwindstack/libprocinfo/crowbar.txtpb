@@ -1,13 +1,4 @@
 upstream {
-  version: "android-17.0.0_r1"
-  artifacts {
-    git {
-      repository: "https://android.googlesource.com/platform/system/libprocinfo"
-      commit: "b58259e79c58deb1132e11d74ea90a2dc441d84f"
-    }
-  }
-}
-upstream {
   version: "android-17.0.0_r2"
   not_valid_until: "2026-12-16T23:57:19-08:00"
   artifacts {

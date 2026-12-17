@@ -1,9 +1,9 @@
 Name: libprocinfo
 URL: https://android.googlesource.com/platform/system/libprocinfo
-Version: android-17.0.0_r1
-Revision: b58259e79c58deb1132e11d74ea90a2dc441d84f
-Update Mechanism: Manual
-License: Apache-2.0
+Version: android-17.0.0_r2
+Revision: 54cf7af5bbd9ac8613fe5101e955a02855943f7e
+Update Mechanism: Autoroll
+License: Apache-2.0, BSD-2-Clause
 License File: //third_party/libunwindstack/LICENSE
 Shipped: yes
 Security Critical: yes
