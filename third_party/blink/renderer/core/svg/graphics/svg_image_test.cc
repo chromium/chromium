@@ -19,6 +19,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/scheme_registry.h"
 #include "third_party/blink/public/platform/scheduler/test/renderer_scheduler_test_support.h"
+#include "third_party/blink/renderer/core/dom/document_lifecycle.h"
 #include "third_party/blink/renderer/core/dom/slot_assignment_recalc_forbidden_scope.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
@@ -38,6 +39,7 @@
 #include "third_party/blink/renderer/platform/graphics/graphics_context.h"
 #include "third_party/blink/renderer/platform/graphics/paint/paint_canvas.h"
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
+#include "third_party/blink/renderer/platform/loader/fetch/ad_tagging_utils.h"
 #include "third_party/blink/renderer/platform/scheduler/public/thread_scheduler.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
@@ -1475,6 +1477,31 @@ TEST_F(SVGImageTest, ReleaseOnCleanupTaskKeepsSVGImageAliveWithExtraRef) {
   extra_ref.reset();
   test::RunPendingTasks();
   EXPECT_EQ(nullptr, chrome_client->GetImage());
+}
+
+TEST_F(SVGImageSimTest, AdImageNotifyFinishedDoesNotPaintSVGImage) {
+  LoadURL("about:blank");
+  Compositor().BeginFrame();
+
+  Element* body = GetDocument().body();
+  body->SetIsAdRelated(NoProvenance{});
+
+  scoped_refptr<SVGImage> svg_image = SVGImage::CreateForTesting();
+  svg_image->SetData(
+      SharedBuffer::Create(base::span_from_cstring(
+          "<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10'/>")),
+      /*all_data_received=*/true);
+  Document* svg_document =
+      To<LocalFrame>(svg_image->GetPageForTesting()->MainFrame())
+          ->GetDocument();
+  ASSERT_LT(svg_document->Lifecycle().GetState(),
+            DocumentLifecycle::kPaintClean);
+
+  body->GetLayoutObject()->ImageNotifyFinished(
+      ImageResourceContent::CreateLoaded(svg_image));
+
+  EXPECT_LT(svg_document->Lifecycle().GetState(),
+            DocumentLifecycle::kPaintClean);
 }
 
 }  // namespace blink

@@ -327,6 +327,8 @@ class CORE_EXPORT SVGImage final : public Image {
   FRIEND_TEST_ALL_PREFIXES(SVGImageSimTest,
                            CachedFiniteCssAnimationResetWhileDetached);
   FRIEND_TEST_ALL_PREFIXES(SVGImageSimTest, ClearImageDefersSVGImageRelease);
+  FRIEND_TEST_ALL_PREFIXES(SVGImageSimTest,
+                           AdImageNotifyFinishedDoesNotPaintSVGImage);
 };
 
 template <>
