@@ -21,6 +21,7 @@
 #include "base/location.h"
 #include "base/memory/raw_ref.h"
 #include "base/notreached.h"
+#include "base/numerics/clamped_math.h"
 #include "base/sequence_checker.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/types/expected.h"
@@ -46,6 +47,8 @@
 #include "extensions/common/mojom/view_type.mojom.h"
 #include "ui/base/base_window.h"
 #include "ui/base/page_transition_types.h"
+#include "ui/display/display.h"
+#include "ui/display/screen.h"
 #include "ui/gfx/geometry/rect.h"
 #include "url/origin.h"
 
@@ -678,9 +681,10 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::ShowAsTab(
     return base::unexpected("Pane not found.");
   }
   PaneEntry* entry = it->second.get();
-  if (entry->mode == AgentPaneMode::kPip) {
+  const Agent* agent = agent_lookup_.Run(agent_id);
+  if (!agent || !IsWebContentsUrlAllowedForAgent(*agent, entry->web_contents)) {
     return base::unexpected(
-        "Transitioning a pip pane to a tab is not supported yet.");
+        "Pane URL must belong to the agent's extension or declared origin.");
   }
 
   BrowserWindowInterface* target_window = options.window;
@@ -702,17 +706,23 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::ShowAsTab(
     return UpdateOrMoveHostedTab(*entry, target_window, options);
   }
 
-  // Promote from `kCobrowse` or `kHidden` to `kTab`.
+  // Promote from `kPip`, `kCobrowse`, or `kHidden` to `kTab`. Moving across
+  // `TYPE_FLOATING` -> `TYPE_NORMAL` must transfer the `WebContents` (not
+  // `TabModel`) so `TabFeatures` re-initialize for a normal browser window.
   const AgentPaneMode previous_mode = entry->mode;
-  CHECK(entry->owned_web_contents);
-  BrowserWindowInterface* old_window = entry->cobrowse_window;
-  if (previous_mode == AgentPaneMode::kCobrowse) {
-    LeaveCobrowse(*entry);
+  if (previous_mode == AgentPaneMode::kPip) {
+    base::expected<BrowserWindowInterface*, std::string> hosted_window =
+        ValidateHostedTabWindow(*entry);
+    if (!hosted_window.has_value()) {
+      return base::unexpected(std::move(hosted_window.error()));
+    }
   }
+  BrowserWindowInterface* old_window = entry->cobrowse_window;
+  std::unique_ptr<content::WebContents> web_contents =
+      TakeWebContentsForTransfer(*entry);
 
   tabs::TabInterface* new_tab = InsertWebContentsAsTab(
-      target_window, std::move(entry->owned_web_contents), options.index,
-      options.active);
+      target_window, std::move(web_contents), options.index, options.active);
   CHECK_EQ(new_tab->GetContents(), entry->web_contents);
 
   entry->mode = AgentPaneMode::kTab;
@@ -725,6 +735,113 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::ShowAsTab(
   PostPanePresentationChanged(
       MakePresentationChange(info, previous_mode, AgentPaneChangeReason::kApi));
   return info;
+}
+
+base::expected<AgentPaneInfo, std::string> AgentPaneManager::ShowAsPip(
+    const extensions::ExtensionId& agent_id,
+    std::string_view pane_id,
+    ShowAsPipOptions options) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  auto it = panes_.find(pane_id);
+  if (it == panes_.end() || it->second->agent_id != agent_id) {
+    return base::unexpected("Pane not found.");
+  }
+  PaneEntry* entry = it->second.get();
+  const Agent* agent = agent_lookup_.Run(agent_id);
+  if (!agent || !IsWebContentsUrlAllowedForAgent(*agent, entry->web_contents)) {
+    return base::unexpected(
+        "Pane URL must belong to the agent's extension or declared origin.");
+  }
+
+  const AgentPaneMode previous_mode = entry->mode;
+  if (previous_mode == AgentPaneMode::kPip) {
+    return UpdateFloatingWindow(*entry, options);
+  }
+
+  // Validate `kTab` source before creating a new floating window.
+  if (previous_mode == AgentPaneMode::kTab) {
+    base::expected<BrowserWindowInterface*, std::string> hosted_window =
+        ValidateHostedTabWindow(*entry);
+    if (!hosted_window.has_value()) {
+      return base::unexpected(std::move(hosted_window.error()));
+    }
+  } else {
+    CHECK(entry->owned_web_contents);
+  }
+
+  base::expected<BrowserWindowInterface*, std::string> floating_window =
+      CreateFloatingWindow(options.bounds);
+  if (!floating_window.has_value()) {
+    return base::unexpected(std::move(floating_window.error()));
+  }
+
+  // Transfer `WebContents` (not `TabModel`) when moving `TYPE_NORMAL` ->
+  // `TYPE_FLOATING` so `TabFeatures` initialize cleanly for the floating
+  // window type.
+  BrowserWindowInterface* old_window = entry->cobrowse_window;
+  std::unique_ptr<content::WebContents> web_contents =
+      TakeWebContentsForTransfer(*entry);
+  AttachToFloatingWindow(*entry, *floating_window, std::move(web_contents));
+
+  SyncHost(old_window);
+
+  AgentPaneInfo info = BuildPaneInfo(*entry);
+  PostPanePresentationChanged(
+      MakePresentationChange(info, previous_mode, AgentPaneChangeReason::kApi));
+  return info;
+}
+
+base::expected<AgentPaneInfo, std::string>
+AgentPaneManager::UpdateFloatingWindow(const PaneEntry& entry,
+                                       const ShowAsPipOptions& options) const {
+  base::expected<BrowserWindowInterface*, std::string> current_window =
+      ValidateHostedTabWindow(entry);
+  if (!current_window.has_value()) {
+    return base::unexpected(std::move(current_window.error()));
+  }
+  if (ui::BaseWindow* base_window = (*current_window)->GetWindow()) {
+    if (!options.bounds.IsEmpty()) {
+      const gfx::Rect current_bounds = base_window->GetBounds();
+      gfx::Rect target_bounds = options.bounds;
+      const bool origin_specified = !target_bounds.origin().IsOrigin();
+      if (!origin_specified) {
+        target_bounds.set_origin(current_bounds.origin());
+      }
+
+      // `options.bounds.size()` specifies inner content size (matching
+      // `CreateDefaultFloatingWindow()` / `PictureInPictureBrowserFrameView`).
+      // Add the window's live frame/top-bar chrome margin to compute outer
+      // bounds for `BaseWindow::SetBounds()`.
+      const gfx::Size content_size =
+          entry.web_contents->GetContainerBounds().size();
+      if (!content_size.IsEmpty() && !current_bounds.IsEmpty()) {
+        const int frame_width =
+            std::max(0, current_bounds.width() - content_size.width());
+        const int frame_height =
+            std::max(0, current_bounds.height() - content_size.height());
+        target_bounds.set_size(gfx::Size(
+            int{base::ClampAdd(target_bounds.width(), frame_width)},
+            int{base::ClampAdd(target_bounds.height(), frame_height)}));
+      }
+
+      if (display::Screen* screen = display::Screen::Get()) {
+        const display::Display display =
+            origin_specified
+                ? screen->GetDisplayMatching(target_bounds)
+                : (base_window->GetNativeWindow()
+                       ? screen->GetDisplayNearestWindow(
+                             base_window->GetNativeWindow())
+                       : screen->GetDisplayMatching(current_bounds));
+        const gfx::Rect work_area = display.work_area();
+        if (!work_area.IsEmpty()) {
+          target_bounds.AdjustToFit(work_area);
+        }
+      }
+      base_window->SetBounds(target_bounds);
+    }
+    base_window->Show();
+  }
+  return BuildPaneInfo(entry);
 }
 
 base::expected<void, std::string> AgentPaneManager::ClosePane(
@@ -964,6 +1081,28 @@ void AgentPaneManager::AttachToFloatingWindow(
   entry.mode = AgentPaneMode::kPip;
   entry.window_id = GetValidSessionId(window);
   ObserveHostedTab(entry, new_tab);
+}
+
+std::unique_ptr<content::WebContents>
+AgentPaneManager::TakeWebContentsForTransfer(PaneEntry& entry) {
+  if (IsHostedTabMode(entry.mode)) {
+    tabs::TabInterface* hosted = entry.hosted_tab.Get();
+    CHECK(hosted);
+    TabStripModel* source_strip =
+        hosted->GetBrowserWindowInterface()->GetTabStripModel();
+    const tabs::TabHandle hosted_handle = entry.hosted_tab;
+    ClearHostedTab(entry);
+    std::unique_ptr<content::WebContents> web_contents =
+        source_strip->DetachWebContentsForInsertion(hosted_handle);
+    CHECK(web_contents);
+    CHECK_EQ(web_contents.get(), entry.web_contents);
+    return web_contents;
+  }
+  CHECK(entry.owned_web_contents);
+  if (entry.mode == AgentPaneMode::kCobrowse) {
+    LeaveCobrowse(entry);
+  }
+  return std::move(entry.owned_web_contents);
 }
 
 void AgentPaneManager::SetCobrowseWindow(PaneEntry& entry,

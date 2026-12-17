@@ -134,6 +134,7 @@ if (!is_android) {
       "//extensions/browser",
       "//extensions/common:mojom",
       "//ui/base",
+      "//ui/display",
     ]
   }
 
@@ -212,6 +213,8 @@ source_set("unit_tests") {
       "//content/public/browser",
       "//extensions/common:mojom",
       "//net",
+      "//ui/display",
+      "//ui/display:test_support",
     ]
   }
 }

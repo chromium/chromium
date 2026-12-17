@@ -61,8 +61,8 @@ enum class AgentPaneMode {
 
 // Reason an agent pane's presentation state changed.
 enum class AgentPaneChangeReason {
-  // Triggered by an extension API call (`bindToTabs`, `showAsTab`, `closePane`,
-  // or agent unload).
+  // Triggered by an extension API call (`bindToTabs`, `showAsTab`,
+  // `showAsPip`, `closePane`, or agent unload).
   kApi,
   // Triggered directly by the user (e.g. closing the side panel or tab, or
   // dragging a `kTab` pane into another window).
@@ -151,9 +151,12 @@ struct CreatePaneOptions {
   raw_ptr<BrowserWindowInterface> window = nullptr;
   // Used when `mode` is `kTab`.
   bool active = true;
-  // Optional initial bounds used when `mode` is `kPip`. When empty, defaults
-  // to side-panel-proportioned dimensions; a `(0, 0)` origin lets the window
-  // manager choose default placement.
+  // Optional initial bounds used when `mode` is `kPip`: `size()` is the inner
+  // content size (frame and title-bar chrome are added automatically) and a
+  // non-`(0, 0)` `origin()` is the outer window origin in screen coordinates,
+  // clamped to the target display's work area. When empty, defaults to
+  // side-panel-proportioned content dimensions; a `(0, 0)` origin uses default
+  // floating-window placement.
   gfx::Rect pip_bounds;
   std::optional<std::string> conversation_id;
 };
@@ -182,13 +185,26 @@ struct ShowAsTabOptions {
   ~ShowAsTabOptions();
 
   // Target normal window. If null, defaults to the pane's current window (when
-  // `kCobrowse` or `kTab`). Required when promoting a `kHidden` pane.
+  // `kCobrowse` or `kTab`). Required when promoting a `kHidden` or `kPip` pane.
   raw_ptr<BrowserWindowInterface> window = nullptr;
   // Optional tab-strip insertion index; appends when unset.
   std::optional<int> index;
   // Whether to activate the tab within its `TabStripModel`. Does not activate
   // or focus the browser window itself.
   bool active = true;
+};
+
+// Options for `AgentPaneManager::ShowAsPip()`.
+struct ShowAsPipOptions {
+  // Optional bounds for the floating window, using the same convention as
+  // `CreatePaneOptions::pip_bounds`: `size()` is the inner content size
+  // (frame and title-bar chrome are added automatically) and a non-`(0, 0)`
+  // `origin()` is the outer window origin in screen coordinates, clamped to
+  // the target display's work area. When empty, creation uses default
+  // side-panel-proportioned dimensions and updates preserve current bounds.
+  // When already in `kPip` mode, a size-only rect (origin `(0, 0)`) preserves
+  // the window's current origin before clamping to the work area.
+  gfx::Rect bounds;
 };
 
 // Filter for `AgentPaneManager::GetPanes()`. Unset fields match any value.
@@ -285,6 +301,15 @@ class AgentPaneManager {
       std::string_view pane_id,
       ShowAsTabOptions options);
 
+  // Pops `pane_id` out into a `BrowserWindowInterface::TYPE_FLOATING` window
+  // without reloading its `WebContents`. If already in `kPip` mode, focuses
+  // the existing window and updates its bounds if `options.bounds` is
+  // non-empty.
+  base::expected<AgentPaneInfo, std::string> ShowAsPip(
+      const extensions::ExtensionId& agent_id,
+      std::string_view pane_id,
+      ShowAsPipOptions options = {});
+
   // Closes and destroys `pane_id` owned by `agent_id`, emitting
   // `AgentPaneMode::kClosed` with `AgentPaneChangeReason::kApi`.
   base::expected<void, std::string> ClosePane(
@@ -360,6 +385,11 @@ class AgentPaneManager {
       BrowserWindowInterface* window,
       std::unique_ptr<content::WebContents> web_contents);
 
+  // Extracts `entry`'s live `WebContents` for a cross-mode transfer (detaching
+  // from its hosted tab strip or leaving `kCobrowse` / `kHidden`).
+  std::unique_ptr<content::WebContents> TakeWebContentsForTransfer(
+      PaneEntry& entry);
+
   // Records `window` as the host window for `entry` in `kCobrowse` mode and
   // subscribes to its close notification so `cobrowse_window` never dangles.
   void SetCobrowseWindow(PaneEntry& entry, BrowserWindowInterface* window);
@@ -403,6 +433,12 @@ class AgentPaneManager {
       PaneEntry& entry,
       BrowserWindowInterface* target_window,
       const ShowAsTabOptions& options);
+
+  // Handles `ShowAsPip()` when `entry` is already in `kPip` mode, focusing its
+  // floating window and updating bounds when `options.bounds` is non-empty.
+  base::expected<AgentPaneInfo, std::string> UpdateFloatingWindow(
+      const PaneEntry& entry,
+      const ShowAsPipOptions& options) const;
 
   // Builds a snapshot `AgentPaneInfo` for `entry`.
   AgentPaneInfo BuildPaneInfo(const PaneEntry& entry) const;
