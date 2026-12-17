@@ -106,10 +106,15 @@ public class ActorTabStateHelper {
                 for (int tabId : tabs) {
                     activeTabIdToTaskId.putIfAbsent(tabId, task.getId());
                 }
-            } else if (!task.isExperimentalTriggering()
-                    && !task.hasHeadlessSurface()
-                    && ActorUtils.isRunningState(task.getState())) {
-                runningTablessTasks.add(task);
+            } else {
+                // Skip headless tasks without promoted tabs; do not create background sessions for
+                // them since their offscreen lifecycle is managed natively by
+                // HeadlessWebContentsManager.
+                if (!task.isExperimentalTriggering()
+                        && !task.hasHeadlessSurface()
+                        && ActorUtils.isRunningState(task.getState())) {
+                    runningTablessTasks.add(task);
+                }
             }
         }
 
