@@ -788,6 +788,12 @@
         <message name="IDS_REMOTING_CURTAIN_DESCRIPTION" desc="The file description specified in the version information of remoting_curtain.exe." translateable="false">
           Curtain Mode Process
         </message>
+        <message name="IDS_REMOTING_SETUP_DESCRIPTION" desc="The file description specified in the version information of remoting_setup.exe." translateable="false">
+          Host Setup
+        </message>
+        <message name="IDS_REMOTING_MINI_INSTALLER_DESCRIPTION" desc="The file description specified in the version information of remoting_mini_installer.exe." translateable="false">
+          Host Installer
+        </message>
       </if>
       <message name="IDS_HOST_CATEGORY" desc="Name of the message category assigned to all messages written to the EventLog by Chromoting Host.">
         Host

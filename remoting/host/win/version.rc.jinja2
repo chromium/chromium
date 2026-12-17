@@ -109,6 +109,14 @@ BEGIN
       VALUE "FileDescription", "{% trans %}REMOTING_CURTAIN_DESCRIPTION{% endtrans %}"
       VALUE "InternalName", "remoting_curtain.exe"
       VALUE "OriginalFilename", "remoting_curtain.exe"
+#elif (REMOTING_HOST_BINARY == BINARY_REMOTING_SETUP)
+      VALUE "FileDescription", "{% trans %}REMOTING_SETUP_DESCRIPTION{% endtrans %}"
+      VALUE "InternalName", "remoting_setup.exe"
+      VALUE "OriginalFilename", "remoting_setup.exe"
+#elif (REMOTING_HOST_BINARY == BINARY_REMOTING_MINI_INSTALLER)
+      VALUE "FileDescription", "{% trans %}REMOTING_MINI_INSTALLER_DESCRIPTION{% endtrans %}"
+      VALUE "InternalName", "remoting_mini_installer.exe"
+      VALUE "OriginalFilename", "remoting_mini_installer.exe"
 #else
 #error REMOTING_HOST_BINARY must be set to one of BINARY_XXX values.
 #endif

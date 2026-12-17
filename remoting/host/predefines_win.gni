@@ -24,4 +24,6 @@ host_predefines = [
   "BINARY_HOST_NETWORK=12",  # For remoting_network
   "BINARY_HOST_PEER_CONNECTION=13",  # For remoting_peer_connection
   "BINARY_HOST_CURTAIN=14",  # For remoting_curtain
+  "BINARY_REMOTING_SETUP=15",  # For remoting_setup
+  "BINARY_REMOTING_MINI_INSTALLER=16",  # For remoting_mini_installer
 ]
