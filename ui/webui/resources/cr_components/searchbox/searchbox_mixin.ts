@@ -428,6 +428,16 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
       return false;
     }
 
+    /**
+     * Whether selecting the default match should apply its
+     * `inlineAutocompletion` and `additionalText`. Subclasses that replace the
+     * input text without rerunning autocomplete (e.g. accepting additional
+     * text) override this to return false while the cached result is stale.
+     */
+    shouldApplyDefaultMatchAutocompletion(): boolean {
+      return true;
+    }
+
     isBackgroundTabNavigation(_e: KeyboardEvent|MouseEvent): boolean {
       return false;
     }
@@ -450,7 +460,10 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
       const isBackgroundTab = this.isBackgroundTabNavigation(e);
       if (!isBackgroundTab) {
         const fillText = this.keywordModeManager_.formatMatchFillIntoEdit(
-            match, matchIndex, this.lastQueriedInput);
+            match, matchIndex,
+            this.shouldApplyDefaultMatchAutocompletion() ?
+                this.lastQueriedInput :
+                null);
         this.getInputElement().setInput({
           text: fillText,
           inline: '',
@@ -564,10 +577,12 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
         } else {
           this.getDropdownElement().selectFirst();
         }
+        const applyAutocompletion =
+            this.shouldApplyDefaultMatchAutocompletion();
         this.getInputElement().setInput({
           text: this.lastQueriedInput ?? '',
-          inline: firstMatch.inlineAutocompletion,
-          additionalText: firstMatch.additionalText,
+          inline: applyAutocompletion ? firstMatch.inlineAutocompletion : '',
+          additionalText: applyAutocompletion ? firstMatch.additionalText : '',
         });
 
         // Navigate to the default up-to-date match if the user typed and
@@ -1061,7 +1076,8 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
           selection.state === SelectionLineState.kKeywordMode;
       const isNormal = selection.state === SelectionLineState.kNormal;
       const isDefaultMatch = isNormal && !isKeywordMode &&
-          selection.line === 0 && match.allowedToBeDefaultMatch;
+          selection.line === 0 && match.allowedToBeDefaultMatch &&
+          this.shouldApplyDefaultMatchAutocompletion();
       const newInline = isDefaultMatch ? match.inlineAutocompletion : '';
       const newFillEnd = newFill.length - newInline.length;
       this.getInputElement().setInput({
@@ -1427,7 +1443,8 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
       if (this.selectedMatch) {
         const newFill = this.computeMatchFillIntoEdit(this.selectedMatch);
         const isDefaultMatch = this.selectedMatchIndex === 0 &&
-            this.selectedMatch.allowedToBeDefaultMatch;
+            this.selectedMatch.allowedToBeDefaultMatch &&
+            this.shouldApplyDefaultMatchAutocompletion();
         const newInline =
             isDefaultMatch ? this.selectedMatch.inlineAutocompletion : '';
         const newFillEnd = newFill.length - newInline.length;
@@ -1486,7 +1503,9 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
 
     computeMatchFillIntoEdit(match: AutocompleteMatch): string {
       return this.keywordModeManager_.formatMatchFillIntoEdit(
-          match, this.matchIndex, this.lastQueriedInput);
+          match, this.matchIndex,
+          this.shouldApplyDefaultMatchAutocompletion() ? this.lastQueriedInput :
+                                                         null);
     }
 
     async onKeywordClick(e: Event) {
@@ -1651,6 +1670,7 @@ export interface SearchboxMixinInterface extends
   shouldTabWaitForResults(): boolean;
   shouldKeepInlineAutocompletionWithoutMatches(
       previousResult: AutocompleteResult|null): boolean;
+  shouldApplyDefaultMatchAutocompletion(): boolean;
   updateInputForSelection(nextSelection: OmniboxPopupSelection, key: string):
       void;
 }

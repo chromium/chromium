@@ -1961,6 +1961,86 @@ TEST_F(OmniboxEditModelPopupTest, AcceptAdditionalText) {
   model()->OpenCurrentSelection();
 }
 
+// Verifies that after `SetUserTextKeepingMatches()`, arrowing to another match
+// and reverting (e.g. via Escape) does not reapply the cached default match's
+// stale `inline_autocompletion` or `additional_text` to the new user text,
+// without mutating the cached `AutocompleteResult`.
+TEST_F(OmniboxEditModelPopupTest,
+       SetUserTextKeepingMatchesSuppressesDefaultMatchAutocompletion) {
+  model()->OnSetFocus(false);
+  view_->SetUserText(u"123");
+  model()->StartAutocomplete(false);
+  controller()->autocomplete_controller()->Stop(
+      AutocompleteStopReason::kInteraction);
+
+  AutocompleteMatch match(
+      controller()->autocomplete_controller()->search_provider(), 1000, false,
+      omnibox::AutocompleteMatchType::kHistoryUrl);
+  match.destination_url = GURL("https://abc.com/123");
+  match.fill_into_edit = u"abc.com/123";
+  match.inline_autocompletion = u" title";
+  match.additional_text = u"abc.com/123";
+  match.allowed_to_be_default_match = true;
+  AutocompleteMatch other_match(
+      controller()->autocomplete_controller()->search_provider(), 900, false,
+      omnibox::AutocompleteMatchType::kHistoryUrl);
+  other_match.destination_url = GURL("https://123.com/");
+  other_match.fill_into_edit = u"123.com";
+  AutocompleteResult* result = &AutocompleteControllerPublishedResult();
+  result->Reset();
+  result->AppendMatches({match, other_match});
+  model()->OnPopupResultChanged();
+  model()->OnPopupDataChanged(std::u16string(), /*is_temporary_text=*/false,
+                              match.inline_autocompletion, std::u16string(),
+                              std::u16string(), KeywordState::kNone,
+                              match.additional_text, match);
+
+  model()->SetUserTextKeepingMatches(u"abc.com/123");
+  view_->SetWindowTextAndCaretPos(u"abc.com/123", 11, /*update_popup=*/false,
+                                  /*notify_text_changed=*/false);
+  EXPECT_EQ(u" title", result->match_at(0)->inline_autocompletion);
+  EXPECT_EQ(u"abc.com/123", result->match_at(0)->additional_text);
+  EXPECT_FALSE(model()->AcceptAdditionalText());
+
+  // Arrow down to match 1, then Escape back to match 0.
+  model()->SetPopupSelection(Selection(1));
+  ASSERT_TRUE(model()->has_temporary_text());
+  model()->RevertTemporaryTextAndPopup();
+  EXPECT_FALSE(model()->has_temporary_text());
+  EXPECT_EQ(Selection(0), model()->GetPopupSelection());
+  EXPECT_EQ(u"abc.com/123", view_->GetText());
+  EXPECT_TRUE(view_->inline_autocompletion().empty());
+  EXPECT_EQ(u"abc.com/123", model()->GetStateForTabSwitch()->user_text);
+
+  // Blurring (which accepts any active inline autocompletion) keeps just the
+  // accepted text.
+  model()->AcceptInlineAutocompletionAsUserText();
+  EXPECT_EQ(u"abc.com/123", model()->user_text());
+
+  // Result updates without a new query (e.g. deleting a suggestion, even the
+  // default match) keep autocompletion suppressed.
+  model()->OnPopupResultChanged();
+  model()->SetPopupSelection(Selection(1));
+  model()->RevertTemporaryTextAndPopup();
+  EXPECT_EQ(u"abc.com/123", view_->GetText());
+  EXPECT_TRUE(view_->inline_autocompletion().empty());
+  model()->OnCurrentMatchChanged();
+  EXPECT_EQ(u"abc.com/123", view_->GetText());
+  EXPECT_TRUE(view_->inline_autocompletion().empty());
+
+  // Starting a new query resets suppression so reverting to match 0 reapplies
+  // the new query's inline autocompletion.
+  model()->StartAutocomplete(false);
+  controller()->autocomplete_controller()->Stop(
+      AutocompleteStopReason::kInteraction);
+  result->Reset();
+  result->AppendMatches({match, other_match});
+  model()->OnPopupResultChanged();
+  model()->SetPopupSelection(Selection(1));
+  model()->RevertTemporaryTextAndPopup();
+  EXPECT_EQ(u" title", view_->inline_autocompletion());
+}
+
 // Makes sure focus resets to the default match when results changes.
 TEST_F(OmniboxEditModelPopupTest, ResetFocusOnResultChange) {
   ACMatches matches;

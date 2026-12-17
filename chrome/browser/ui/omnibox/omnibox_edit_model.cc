@@ -461,6 +461,7 @@ void OmniboxEditModel::SetUserText(const std::u16string& text) {
   GetInfoForCurrentText(&current_match_, nullptr);
   paste_state_ = PasteState::kNone;
   has_temporary_text_ = false;
+  suppress_default_match_autocompletion_ = false;
   if (changed_to_user_input_in_progress) {
     NotifyObserversInputInProgress(true);
   }
@@ -693,6 +694,7 @@ void OmniboxEditModel::Revert() {
     view_->OnKeywordPlaceholderTextChange();
   }
   has_temporary_text_ = false;
+  suppress_default_match_autocompletion_ = false;
   gfx::Range selection;
   if (view_) {
     selection = view_->GetSelectionBounds();
@@ -735,6 +737,7 @@ void OmniboxEditModel::RevertUneditedText() {
 }
 
 void OmniboxEditModel::StartAutocomplete(bool prevent_inline_autocomplete) {
+  suppress_default_match_autocompletion_ = false;
   const std::u16string input_text = MaybePrependKeyword(user_text_);
 
   size_t cursor_position =
@@ -1388,8 +1391,9 @@ bool OmniboxEditModel::AcceptAdditionalText() {
   // If moving the cursor within the text or accepting inline autocompletion,
   // then don't also accept additional text.
   const gfx::Range selection = view_->GetSelectionBounds();
-  if (has_temporary_text_ || !inline_autocompletion_.empty() ||
-      !selection.is_empty() || selection.end() != user_text_.size() ||
+  if (has_temporary_text_ || suppress_default_match_autocompletion_ ||
+      !inline_autocompletion_.empty() || !selection.is_empty() ||
+      selection.end() != user_text_.size() ||
       current_match_.additional_text.empty() ||
       current_match_.fill_into_edit.empty()) {
     return false;
@@ -1410,6 +1414,7 @@ void OmniboxEditModel::SetUserTextKeepingMatches(const std::u16string& text) {
   // it, so the matches don't change.
   controller_->StopAutocomplete(/*clear_result=*/false);
   InternalSetUserText(text);
+  suppress_default_match_autocompletion_ = true;
 }
 
 void OmniboxEditModel::OnSetFocus(bool control_down) {
@@ -2007,10 +2012,15 @@ void OmniboxEditModel::OnCurrentMatchChanged() {
   // OnPopupDataChanged() resets OmniboxController's |current_match_| early
   // on.  Therefore, copy match.inline_autocompletion to a temp to preserve
   // its value across the entire call.
-  OnPopupDataChanged(std::u16string(),
-                     /*is_temporary_text=*/false, match.inline_autocompletion,
-                     keyword, keyword_placeholder, keyword_state,
-                     match.additional_text, match);
+  OnPopupDataChanged(
+      std::u16string(),
+      /*is_temporary_text=*/false,
+      suppress_default_match_autocompletion_ ? std::u16string()
+                                             : match.inline_autocompletion,
+      keyword, keyword_placeholder, keyword_state,
+      suppress_default_match_autocompletion_ ? std::u16string()
+                                             : match.additional_text,
+      match);
 
   // Notify observers after the match has been safely copied to |current_match_|
   // in OnPopupDataChanged(). This prevents use-after-free if observers
@@ -2344,8 +2354,13 @@ void OmniboxEditModel::SetPopupSelection(OmniboxPopupSelection new_selection,
     if (reset_to_default) {
       OnPopupDataChanged(
           std::u16string(),
-          /*is_temporary_text=*/false, match.inline_autocompletion, keyword,
-          keyword_placeholder, keyword_state, match.additional_text, match);
+          /*is_temporary_text=*/false,
+          suppress_default_match_autocompletion_ ? std::u16string()
+                                                 : match.inline_autocompletion,
+          keyword, keyword_placeholder, keyword_state,
+          suppress_default_match_autocompletion_ ? std::u16string()
+                                                 : match.additional_text,
+          match);
     } else {
       OnPopupDataChanged(match.fill_into_edit,
                          /*is_temporary_text=*/true, std::u16string(), keyword,

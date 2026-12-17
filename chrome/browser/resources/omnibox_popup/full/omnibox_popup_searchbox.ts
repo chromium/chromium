@@ -487,6 +487,11 @@ export class OmniboxPopupSearchboxElement extends
   // (b/565453332).
   private hasReceivedInitialInputState_: boolean = false;
   private fullUrlShown_: boolean = false;
+  // True when the user text changed without rerunning autocomplete (e.g.
+  // accepting additional text). While true, returning to match 0 must not
+  // reapply the cached default match's stale `inlineAutocompletion`,
+  // `additionalText`, or `urlEmphasis`.
+  private suppressDefaultMatchAutocompletion_: boolean = false;
   private urlEmphasis_: UrlEmphasis|null = null;
   private unelidedUrlEmphasis_: UrlEmphasis|null = null;
   // TODO(b/504669677): Replace `deferredFocusAction_` with
@@ -954,10 +959,15 @@ export class OmniboxPopupSearchboxElement extends
   override queryAutocomplete(
       input: string, preventInlineAutocomplete: boolean,
       isOnFocus: boolean): void {
+    this.suppressDefaultMatchAutocompletion_ = false;
     if (!this.dropdownIsVisible) {
       performance.mark('OmniboxPopupSearchboxElement::queryAutocomplete');
     }
     super.queryAutocomplete(input, preventInlineAutocomplete, isOnFocus);
+  }
+
+  override shouldApplyDefaultMatchAutocompletion(): boolean {
+    return !this.suppressDefaultMatchAutocompletion_;
   }
 
   /**
@@ -966,6 +976,7 @@ export class OmniboxPopupSearchboxElement extends
    */
   override clearAutocompleteMatches(): void {
     super.clearAutocompleteMatches();
+    this.suppressDefaultMatchAutocompletion_ = false;
     this.setZpsPending_(false);
   }
 
@@ -1623,7 +1634,13 @@ export class OmniboxPopupSearchboxElement extends
 
     this.userInputInProgress_ = true;
     this.hasUserInput_ = !!text.trim();
+    // Update the last input and suppress default match autocompletion so
+    // Escape-ing and arrowing back to match 0 doesn't reapply the cached
+    // default match's stale autocompletion or emphasis onto the new text.
+    this.lastQueriedInput = text;
+    this.suppressDefaultMatchAutocompletion_ = true;
     this.getInputElement().setInput({text, inline: '', moveCursorToEnd: true});
+    this.updateUrlEmphasisFromMatch_();
     this.updateAimButtonCollapse_();
     // Like accepting inline autocompletion (see `onSelectionChanged_()`), this
     // doesn't rerun autocomplete: the matches, and the default match's
@@ -2144,7 +2161,8 @@ export class OmniboxPopupSearchboxElement extends
 
   private updateUrlEmphasisFromMatch_() {
     const match = this.result?.matches?.[this.matchIndex] ?? null;
-    if (match) {
+    if (match &&
+        !(this.matchIndex === 0 && this.suppressDefaultMatchAutocompletion_)) {
       this.$.input.urlEmphasis = match.urlEmphasis;
     } else if (!this.userInputInProgress_) {
       this.$.input.urlEmphasis = this.getSteadyStateUrlEmphasis_();
@@ -2990,12 +3008,15 @@ export class OmniboxPopupSearchboxElement extends
       const defaultMatch =
           hasDefaultMatch ? (this.result?.matches?.[0] ?? null) : null;
       const typedText = this.lastQueriedInput ?? '';
-      const inlineText = defaultMatch ? defaultMatch.inlineAutocompletion : '';
+      const applyAutocompletion =
+          defaultMatch && !this.suppressDefaultMatchAutocompletion_;
+      const inlineText =
+          applyAutocompletion ? defaultMatch.inlineAutocompletion : '';
       this.fullUrlShown_ = false;
       inputEl.setInput({
         text: typedText,
         inline: inlineText,
-        additionalText: defaultMatch ? defaultMatch.additionalText : '',
+        additionalText: applyAutocompletion ? defaultMatch.additionalText : '',
         moveCursorToEnd: inlineText.length === 0,
       });
       // Narrate the restored selection rather than the restored input text.

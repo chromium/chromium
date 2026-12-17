@@ -5655,6 +5655,7 @@ suite('OmniboxPopupSearchboxTest', function() {
    inlineAutocompletion = '',
    additionalText = ' - ' + kAdditionalTextUrl,
    fillIntoEdit = kAdditionalTextUrl,
+   urlEmphasis = null as UrlEmphasis | null,
  } = {}): Promise<HTMLInputElement|HTMLTextAreaElement> {
    const inputEl = searchbox.getInputElement().inputElement;
    inputEl.value = '123';
@@ -5671,6 +5672,7 @@ suite('OmniboxPopupSearchboxTest', function() {
          fillIntoEdit,
          inlineAutocompletion,
          additionalText,
+         urlEmphasis,
        }),
        createSearchMatch({fillIntoEdit: '123'}),
      ],
@@ -5885,7 +5887,130 @@ suite('OmniboxPopupSearchboxTest', function() {
    assertTrue(enter.defaultPrevented);
    assertEquals(0, line);
    assertEquals('https://' + kAdditionalTextUrl, url);
+   assertEquals(kAdditionalTextUrl, inputEl.value);
  });
+
+ // After accepting additional text, returning to match 0 (ArrowDown then
+ // ArrowUp, or Escape) or pressing Enter keeps the accepted URL and does not
+ // reapply the default match's old inline autocompletion, additional text, or
+ // query-based emphasis.
+ test(
+     'ReturningToMatch0AfterAcceptingAdditionalTextKeepsAcceptedText',
+     async () => {
+       searchbox.$.input.focus();
+       const inputEl = await showResultsWithAdditionalText({
+         inlineAutocompletion: ' title',
+         urlEmphasis: {
+           deemphasisMode: UrlDeemphasisMode.kAllButHost,
+           textIsUrl: true,
+           schemeRange: {start: 0, end: 0},
+           hostRange: {start: 0, end: 9},
+           schemeStrikeThrough: false,
+           schemeDangerous: false,
+         },
+       });
+       assertEquals('123 title', inputEl.value);
+
+       // Accept inline autocompletion first (like ArrowRight's default action),
+       // leaving `defaultMatch.inlineAutocompletion` stale on the cached match.
+       inputEl.setSelectionRange(9, 9);
+       document.dispatchEvent(new Event('selectionchange'));
+       await microtasksFinished();
+       assertEquals('123 title', inputEl.value);
+
+       // Second ArrowRight accepts the additional text URL.
+       assertTrue(dispatchKeydown({key: 'ArrowRight'}).defaultPrevented);
+       await microtasksFinished();
+       assertEquals(kAdditionalTextUrl, inputEl.value);
+       assertEquals(kAdditionalTextUrl, searchbox.lastQueriedInput);
+       assertEquals(null, searchbox.$.input.urlEmphasis);
+       assertTrue(!!searchbox.result);
+       assertTrue(!!searchbox.result.matches[0]);
+       assertEquals(' title', searchbox.result.matches[0].inlineAutocompletion);
+
+       // ArrowDown to match 1, then ArrowUp back to match 0.
+       dispatchKeydown({key: 'ArrowDown'});
+       await microtasksFinished();
+       assertEquals(1, searchbox.matchIndex);
+       assertEquals('123', inputEl.value);
+
+       dispatchKeydown({key: 'ArrowUp'});
+       await microtasksFinished();
+       assertEquals(0, searchbox.matchIndex);
+       assertEquals(kAdditionalTextUrl, inputEl.value);
+       assertEquals('', searchbox.getInputElement().lastInput().inline);
+       assertEquals(null, $$(searchbox.$.input, '#additionalText'));
+       assertEquals(null, searchbox.$.input.urlEmphasis);
+
+       // ArrowDown to match 1, then Escape reverts temporary text to the
+       // accepted URL rather than the old typed query.
+       dispatchKeydown({key: 'ArrowDown'});
+       await microtasksFinished();
+       assertEquals(1, searchbox.matchIndex);
+       assertEquals('123', inputEl.value);
+
+       dispatchKeydown({key: 'Escape'});
+       await microtasksFinished();
+       assertEquals(0, searchbox.matchIndex);
+       assertEquals(kAdditionalTextUrl, inputEl.value);
+       assertEquals('', searchbox.getInputElement().lastInput().inline);
+       assertEquals(null, $$(searchbox.$.input, '#additionalText'));
+       assertEquals(null, searchbox.$.input.urlEmphasis);
+
+       // Pressing Enter keeps the accepted URL without reapplying stale inline
+       // autocompletion.
+       const enter = dispatchKeydown({key: 'Enter'});
+       const [, line, url] =
+           await testProxy.handler.whenCalled('openAutocompleteMatch');
+       assertTrue(enter.defaultPrevented);
+       assertEquals(0, line);
+       assertEquals('https://' + kAdditionalTextUrl, url);
+       assertEquals(kAdditionalTextUrl, inputEl.value);
+     });
+
+ // A new query after accepting additional text lets its results apply their
+ // default match's inline autocompletion and additional text again.
+ test(
+     'NewQueryAfterAcceptingAdditionalTextRestoresAutocompletion', async () => {
+       const inputEl = searchbox.getInputElement().inputElement;
+       inputEl.focus();
+       callbackRouter.setInputState(createDefaultOmniboxInputState({
+         text: '',
+         isFocused: true,
+       }));
+       await microtasksFinished();
+       await showResultsWithAdditionalText({inlineAutocompletion: ' title'});
+       inputEl.setSelectionRange(9, 9);
+       document.dispatchEvent(new Event('selectionchange'));
+       await microtasksFinished();
+       assertTrue(dispatchKeydown({key: 'ArrowRight'}).defaultPrevented);
+       await microtasksFinished();
+       assertEquals(kAdditionalTextUrl, inputEl.value);
+
+       // Retyping '123' starts a new query.
+       inputEl.value = '123';
+       inputEl.setSelectionRange(3, 3);
+       inputEl.dispatchEvent(
+           new InputEvent('input', {bubbles: true, composed: true}));
+       await microtasksFinished();
+       assertEquals(1, testProxy.handler.getCallCount('queryAutocomplete'));
+
+       // Its default match shows its inline autocompletion and additional
+       // text, including after arrowing down and back up to it.
+       await showResultsWithAdditionalText({inlineAutocompletion: ' title'});
+       assertEquals('123 title', inputEl.value);
+       dispatchKeydown({key: 'ArrowDown'});
+       await microtasksFinished();
+       assertEquals(1, searchbox.matchIndex);
+       dispatchKeydown({key: 'ArrowUp'});
+       await microtasksFinished();
+       assertEquals(0, searchbox.matchIndex);
+       assertEquals('123 title', inputEl.value);
+       assertEquals(' title', searchbox.getInputElement().lastInput().inline);
+       const additionalText = $$(searchbox.$.input, '#additionalText');
+       assertTrue(!!additionalText);
+       assertEquals(' - ' + kAdditionalTextUrl, additionalText.textContent);
+     });
 
  suite('ContextEntrypoint', () => {
    test('CurrentTabChipShown', async () => {

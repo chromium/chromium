@@ -956,6 +956,10 @@ class OmniboxEditModel {
   // original_user_text_with_keyword_ is null if a keyword has not been
   // accepted.
   bool has_temporary_text_ = false;
+  // True after `SetUserTextKeepingMatches()` replaces the user text without
+  // rerunning autocomplete. If true, selecting the default match will not
+  // restore its stale `inline_autocompletion` or `additional_text`.
+  bool suppress_default_match_autocompletion_ = false;
   std::u16string original_user_text_with_keyword_;
 
   // When the user's last action was to paste, we disallow inline autocomplete
