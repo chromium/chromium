@@ -1853,12 +1853,14 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
         // This call is not guarded by a feature flag.
         getProfileProviderSupplier()
                 .runSyncOrOnAvailable(
-                        profileProvider ->
-                                SearchEngineChoiceNotification.handleSearchEngineChoice(
-                                        this,
-                                        getSnackbarManager(),
-                                        TemplateUrlServiceFactory.getForProfile(
-                                                profileProvider.getOriginalProfile())));
+                        profileProvider -> {
+                            Profile profile = profileProvider.getOriginalProfile();
+                            SearchEngineChoiceNotification.handleSearchEngineChoice(
+                                    this,
+                                    getSnackbarManager(),
+                                    profile,
+                                    TemplateUrlServiceFactory.getForProfile(profile));
+                        });
 
         if (!isWarmOnResume()) {
             getProfileProviderSupplier()

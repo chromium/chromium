@@ -595,11 +595,21 @@ public final class ChromePreferenceKeys {
     public static final String SEARCH_ENGINE_CHOICE_CHROME_VERSION =
             "search_engine_choice_chrome_version";
 
-    /** Key used to store the default Search Engine Type before choice is presented. */
+    /**
+     * Key used to store the default Search Engine Type before choice is presented.
+     *
+     * <p>App-wide: only used by the legacy snackbar flow pinned to the initial profile.
+     * TODO(crbug.com/403497259): Remove with the legacy flow.
+     */
     public static final String SEARCH_ENGINE_CHOICE_DEFAULT_TYPE_BEFORE =
             "search_engine_choice_default_type_before";
 
-    /** Key used to store the version of Chrome in which the choice was presented. */
+    /**
+     * Key used to store the version of Chrome in which the choice was presented.
+     *
+     * <p>App-wide: only used by the legacy snackbar flow pinned to the initial profile.
+     * TODO(crbug.com/403497259): Remove with the legacy flow.
+     */
     public static final String SEARCH_ENGINE_CHOICE_PRESENTED_VERSION =
             "search_engine_choice_presented_version";
 
@@ -610,7 +620,12 @@ public final class ChromePreferenceKeys {
     public static final String SEARCH_ENGINE_CHOICE_PROPAGATED_PACKAGE_NAME =
             "search_engine_choice_propagated_package_name";
 
-    /** Key used to store the date of when search engine choice was requested. */
+    /**
+     * Key used to store the date of when search engine choice was requested.
+     *
+     * <p>App-wide: written by a process-wide broadcast receiver for the legacy snackbar flow
+     * pinned to the initial profile. TODO(crbug.com/403497259): Remove with the legacy flow.
+     */
     public static final String SEARCH_ENGINE_CHOICE_REQUESTED_TIMESTAMP =
             "search_engine_choice_requested_timestamp";
 

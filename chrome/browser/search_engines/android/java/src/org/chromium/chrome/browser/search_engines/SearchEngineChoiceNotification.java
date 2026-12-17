@@ -12,6 +12,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.omaha.VersionNumber;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.search_engines.settings.SearchEngineSettings;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
 import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
@@ -77,7 +78,12 @@ public final class SearchEngineChoiceNotification {
     public static void handleSearchEngineChoice(
             Context context,
             SnackbarManager snackbarManager,
+            Profile profile,
             TemplateUrlService templateUrlService) {
+        // TODO(crbug.com/403497259): Remove this legacy flow. Pin to the initial ("Default")
+        // profile so its app-wide SharedPreferences keys cannot be corrupted across profiles.
+        if (profile.isOffTheRecord() || !profile.isInitialProfile()) return;
+
         boolean searchEngineChoiceRequested = wasSearchEngineChoiceRequested();
         boolean searchEngineChoicePresented = wasSearchEngineChoicePresented();
         boolean searchEngineChoiceAvailable = !templateUrlService.isDefaultSearchManaged();
