@@ -45,7 +45,8 @@ agents_flyout::mojom::AgentPtr ToMojo(const agents::Agent& agent) {
             ? std::nullopt
             : std::make_optional(conversation.last_activity_time),
         base::UTF16ToUTF8(conversation.title),
-        base::UTF16ToUTF8(conversation.subtitle), ToMojo(conversation.status)));
+        base::UTF16ToUTF8(conversation.subtitle), ToMojo(conversation.status),
+        conversation.unseen));
   }
   for (const agents::Agent::Shortcut& shortcut : agent.shortcuts) {
     mojo_agent->shortcuts.push_back(agents_flyout::mojom::Shortcut::New(

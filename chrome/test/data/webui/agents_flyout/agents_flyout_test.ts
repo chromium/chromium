@@ -21,6 +21,7 @@ function createConversation(overrides: Partial<Conversation> = {}):
     title: 'Title',
     subtitle: 'Subtitle',
     status: ConversationStatus.kOngoing,
+    unseen: false,
     ...overrides,
   };
 }

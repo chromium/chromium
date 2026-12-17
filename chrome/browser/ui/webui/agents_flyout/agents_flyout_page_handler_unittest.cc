@@ -132,6 +132,64 @@ TEST_F(AgentsFlyoutPageHandlerTest, OmitsInvalidLastActivityTimes) {
   EXPECT_EQ(std::nullopt, result[0]->conversations[1]->last_activity_time);
 }
 
+TEST_F(AgentsFlyoutPageHandlerTest, ConvertsUnseen) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(features::kAgents);
+  TestingProfile profile;
+
+  agents::Agent agent("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+  agents::Agent::Conversation conversation;
+  conversation.status = agents::Agent::Conversation::Status::kFailed;
+  conversation.unseen = true;
+  agent.conversations.push_back(conversation);
+  std::vector<agents::Agent> agents;
+  agents.push_back(std::move(agent));
+  agents::AgentServiceFactory::GetForProfile(&profile)->SetAgentsForTesting(
+      std::move(agents));
+
+  mojo::Remote<agents_flyout::mojom::PageHandler> remote;
+  AgentsFlyoutPageHandler handler(
+      remote.BindNewPipeAndPassReceiver(), profile, base::DoNothing(),
+      base::DoNothing(),
+      base::BindRepeating([] { return std::optional<int>(); }));
+
+  base::test::TestFuture<std::vector<agents_flyout::mojom::AgentPtr>> future;
+  remote->GetAgents(future.GetCallback());
+  const std::vector<agents_flyout::mojom::AgentPtr>& result = future.Get();
+  ASSERT_EQ(1u, result.size());
+  ASSERT_EQ(1u, result[0]->conversations.size());
+  EXPECT_TRUE(result[0]->conversations[0]->unseen);
+}
+
+TEST_F(AgentsFlyoutPageHandlerTest, ConvertsSeenConversation) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(features::kAgents);
+  TestingProfile profile;
+
+  agents::Agent agent("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+  agents::Agent::Conversation conversation;
+  conversation.status = agents::Agent::Conversation::Status::kFailed;
+  conversation.unseen = false;
+  agent.conversations.push_back(conversation);
+  std::vector<agents::Agent> agents;
+  agents.push_back(std::move(agent));
+  agents::AgentServiceFactory::GetForProfile(&profile)->SetAgentsForTesting(
+      std::move(agents));
+
+  mojo::Remote<agents_flyout::mojom::PageHandler> remote;
+  AgentsFlyoutPageHandler handler(
+      remote.BindNewPipeAndPassReceiver(), profile, base::DoNothing(),
+      base::DoNothing(),
+      base::BindRepeating([] { return std::optional<int>(); }));
+
+  base::test::TestFuture<std::vector<agents_flyout::mojom::AgentPtr>> future;
+  remote->GetAgents(future.GetCallback());
+  const std::vector<agents_flyout::mojom::AgentPtr>& result = future.Get();
+  ASSERT_EQ(1u, result.size());
+  ASSERT_EQ(1u, result[0]->conversations.size());
+  EXPECT_FALSE(result[0]->conversations[0]->unseen);
+}
+
 TEST_F(AgentsFlyoutPageHandlerTest, ShowUIRunsCallback) {
   TestingProfile profile;
   base::MockCallback<base::RepeatingClosure> show_ui;

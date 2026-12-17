@@ -16,9 +16,9 @@ enum ConversationStatus {
 
 // A recent conversation between the user and an agent.
 //
-// Trust: sent by the browser process, but the contents come from the agent
-// extension and are untrusted. The page must render the strings only as text
-// (through Lit bindings), never as HTML or URLs.
+// Trust: sent by the browser process, but everything except `unseen` comes
+// from the agent extension and is untrusted. The page must render the strings
+// only as text (through Lit bindings), never as HTML or URLs.
 struct Conversation {
   // Agent-provided and opaque. The page only passes it back to identify the
   // conversation to the same agent.
@@ -29,6 +29,10 @@ struct Conversation {
   string title;
   string subtitle;
   ConversationStatus status;
+  // Whether this completed or failed conversation has not yet been seen by
+  // the user, set by the browser (AgentService). Always false for ongoing
+  // conversations and conversations needing input.
+  bool unseen;
 };
 
 // An agent-provided item shown in the flyout's shortcuts section.
