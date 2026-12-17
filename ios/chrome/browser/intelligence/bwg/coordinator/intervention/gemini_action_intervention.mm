@@ -5,7 +5,7 @@
 #import "ios/chrome/browser/intelligence/bwg/coordinator/intervention/gemini_action_intervention.h"
 
 #import "base/check.h"
-#import "base/check_op.h"
+#import "base/notreached.h"
 #import "base/strings/sys_string_conversions.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data_builders.h"
@@ -49,26 +49,37 @@ constexpr CGFloat kIconSize = 16.0;
   return self;
 }
 
-- (instancetype)initTaskPausedCardWithTaskTitle:(NSString*)taskTitle
-                                  resumeHandler:(ProceduralBlock)resumeHandler {
+- (instancetype)initTaskPausedWithResumeHandler:(ProceduralBlock)resumeHandler
+                                     endHandler:(ProceduralBlock)endHandler {
   CHECK(resumeHandler);
+  CHECK(endHandler);
   // TODO(crbug.com/578069792): Show the input plate to send a message.
-  ActuationInterventionAction* action = [[ActuationInterventionAction alloc]
-      initWithIdentifier:InterventionActionIdentifier::kContinue
+  ActuationInterventionAction* resumeAction =
+      [[ActuationInterventionAction alloc]
+          initWithIdentifier:InterventionActionIdentifier::kContinue
+                       title:l10n_util::GetNSString(
+                                 IDS_IOS_ACTOR_WORKLOG_RESUME_TASK_BUTTON)
+                  shortTitle:l10n_util::GetNSString(
+                                 IDS_IOS_ACTOR_HEADER_RESUME_BUTTON)
+                        icon:nil];
+  ActuationInterventionAction* endAction = [[ActuationInterventionAction alloc]
+      initWithIdentifier:InterventionActionIdentifier::kEndTask
                    title:l10n_util::GetNSString(
-                             IDS_IOS_ACTOR_WORKLOG_RESUME_TASK_BUTTON)
-              shortTitle:l10n_util::GetNSString(
-                             IDS_IOS_ACTOR_HEADER_RESUME_BUTTON)
-                    icon:nil];
+                             IDS_IOS_ACTOR_WORKLOG_END_TASK_BUTTON)];
   ActuationInterventionData* data = [ActuationInterventionData
-      cardItemWithTitle:l10n_util::GetNSString(
-                            IDS_IOS_ACTOR_WORKLOG_TASK_PAUSED)
-               subtitle:taskTitle
-                 action:action];
+      rowItemWithActions:@[ resumeAction, endAction ]];
   GeminiInterventionActionHandler handler =
       ^(InterventionActionIdentifier actionIdentifier) {
-        CHECK_EQ(actionIdentifier, InterventionActionIdentifier::kContinue);
-        resumeHandler();
+        switch (actionIdentifier) {
+          case InterventionActionIdentifier::kContinue:
+            resumeHandler();
+            return;
+          case InterventionActionIdentifier::kEndTask:
+            endHandler();
+            return;
+          default:
+            NOTREACHED();
+        }
       };
   // The pause and resume show as task progress rather than as a prompt and
   // the user's response.
@@ -77,11 +88,12 @@ constexpr CGFloat kIconSize = 16.0;
                     handler:handler];
   if (self) {
     _answerItem = ActuationWorklogItemForTaskContinues();
-    // The minimized header hides the card, so it offers resuming directly.
-    _headerAction = action;
+    // The minimized header hides the row, so it offers resuming directly.
+    _headerAction = resumeAction;
   }
   return self;
 }
+
 - (instancetype)
     initNavigationConfirmationWithDomain:(NSString*)domain
                                 callback:(ActorNavigationConfirmationCallback)
@@ -130,13 +142,20 @@ constexpr CGFloat kIconSize = 16.0;
 }
 
 - (ProceduralBlock)handleAction:(ActuationInterventionAction*)action {
+  GeminiInterventionActionHandler handler = _handler;
+  InterventionActionIdentifier identifier = action.identifier;
+  // Like the close button, ending the task keeps the intervention pending until
+  // the task stops, which removes the pending entry when the task ended item is
+  // appended.
+  if (identifier == InterventionActionIdentifier::kEndTask) {
+    handler(identifier);
+    return nil;
+  }
   // Answered, so the pending entry stays in the worklog.
   _pendingEntry = nil;
   ActuationWorklogItem* answerItem =
       _answerItem ?: ActuationWorklogItemForUserResponse(action.title);
   [self appendEntryWithItem:answerItem];
-  GeminiInterventionActionHandler handler = _handler;
-  InterventionActionIdentifier identifier = action.identifier;
   return ^{
     handler(identifier);
   };

@@ -84,9 +84,9 @@ bool IsDuplicateOfLastItem(ActuationWorklogItem* item,
       return [last_item.title isEqualToString:item.title];
     case ActuationWorklogItemStyle::kLabeledFreeform:
       // Avoids duplicating a prompt shown again after resuming from outside
-      // the worklog; resuming from the paused card or its minimized header
-      // button appends "Task continues" first, so the prompt is then appended
-      // again.
+      // the worklog; resuming from the paused intervention or its minimized
+      // header button appends "Task continues" first, so the prompt is then
+      // appended again.
       return [last_item.subtitle isEqualToString:item.subtitle];
     case ActuationWorklogItemStyle::kLabeled:
     case ActuationWorklogItemStyle::kCard:
@@ -481,8 +481,8 @@ bool IsDuplicateOfLastItem(ActuationWorklogItem* item,
   _pendingIntervention = nil;
 }
 
-// Shows the card resuming the task if it is paused by the user. Doesn't
-// publish, as callers publish once for the whole update.
+// Shows the buttons resuming or ending the task if it is paused by the user.
+// Doesn't publish, as callers publish once for the whole update.
 - (void)showTaskPausedInterventionIfNeeded {
   if (_taskState != actor::ActorTaskState::kPausedByUser) {
     return;
@@ -491,9 +491,14 @@ bool IsDuplicateOfLastItem(ActuationWorklogItem* item,
   ProceduralBlock resumeHandler = ^{
     [weakSelf resumeTask];
   };
-  [self setPendingIntervention:[GeminiIntervention
-                                   taskPausedCardWithTaskTitle:_taskTitle
-                                                 resumeHandler:resumeHandler]];
+  // Ending the task matches the close button.
+  ProceduralBlock endHandler = ^{
+    [weakSelf stopTask];
+  };
+  [self setPendingIntervention:
+            [GeminiIntervention
+                taskPausedInterventionWithResumeHandler:resumeHandler
+                                             endHandler:endHandler]];
 }
 
 @end

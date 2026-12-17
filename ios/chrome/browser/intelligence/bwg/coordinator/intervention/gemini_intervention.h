@@ -74,11 +74,11 @@ using GeminiInterventionAnswerCallback =
 // `interventionDidChange:` if it changed.
 @interface GeminiIntervention : NSObject
 
-// Card of the task titled `taskTitle` paused by the user, with a button calling
-// `resumeHandler`, also offered by the minimized header.
-+ (GeminiIntervention*)taskPausedCardWithTaskTitle:(NSString*)taskTitle
-                                     resumeHandler:
-                                         (ProceduralBlock)resumeHandler;
+// Row of buttons for the task paused by the user: one calling `resumeHandler`,
+// also offered by the minimized header, and one calling `endHandler`.
++ (GeminiIntervention*)
+    taskPausedInterventionWithResumeHandler:(ProceduralBlock)resumeHandler
+                                 endHandler:(ProceduralBlock)endHandler;
 
 // Prompt asking to confirm navigating to `domain`, sending the user's decision
 // to `callback`.

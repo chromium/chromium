@@ -25,12 +25,12 @@
   __weak id<GeminiInterventionDelegate> _delegate;
 }
 
-+ (GeminiIntervention*)taskPausedCardWithTaskTitle:(NSString*)taskTitle
-                                     resumeHandler:
-                                         (ProceduralBlock)resumeHandler {
++ (GeminiIntervention*)
+    taskPausedInterventionWithResumeHandler:(ProceduralBlock)resumeHandler
+                                 endHandler:(ProceduralBlock)endHandler {
   return [[GeminiActionIntervention alloc]
-      initTaskPausedCardWithTaskTitle:taskTitle
-                        resumeHandler:resumeHandler];
+      initTaskPausedWithResumeHandler:resumeHandler
+                           endHandler:endHandler];
 }
 
 + (GeminiIntervention*)

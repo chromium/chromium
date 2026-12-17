@@ -221,6 +221,17 @@ void ExpectUserResponseItem(ActuationWorklogItem* item, NSString* response) {
                                       base::SysNSStringToUTF16(response)));
 }
 
+// Returns whether `intervention` is the row resuming or ending the task paused
+// by the user.
+bool IsTaskPausedIntervention(ActuationInterventionData* intervention) {
+  return intervention.type == ActuationInterventionType::kRow &&
+         intervention.actions.count == 2 &&
+         intervention.actions[0].identifier ==
+             InterventionActionIdentifier::kContinue &&
+         intervention.actions[1].identifier ==
+             InterventionActionIdentifier::kEndTask;
+}
+
 class GeminiActorTaskStoreTest : public PlatformTest {
  protected:
   void SetUp() override {
@@ -1314,8 +1325,8 @@ TEST_F(GeminiActorTaskStoreTest, TaskUpdateRepeatedAfterClarificationAppends) {
 
 // Tests that pausing the task while a clarification is pending keeps the
 // question in the worklog, followed by the task paused item, and replaces the
-// input with the paused card, which a late answer to the input neither resolves
-// nor clears.
+// input with the paused intervention, which a late answer to the input neither
+// resolves nor clears.
 TEST_F(GeminiActorTaskStoreTest, PauseTaskWhileClarifyingShowsResumeCard) {
   AttachAndRegister();
   base::test::TestFuture<actor::InterventionResult<actor::InterruptTaskResult>>
@@ -1335,14 +1346,12 @@ TEST_F(GeminiActorTaskStoreTest, PauseTaskWhileClarifyingShowsResumeCard) {
   EXPECT_EQ(observer_.items[item_count - 1], question);
   EXPECT_NSEQ(observer_.items.lastObject.title,
               l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_TASK_PAUSED));
-  ActuationInterventionData* paused_card = observer_.intervention;
-  EXPECT_EQ(paused_card.type, ActuationInterventionType::kCard);
-  EXPECT_NSEQ(paused_card.title,
-              l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_TASK_PAUSED));
+  ActuationInterventionData* paused_intervention = observer_.intervention;
+  EXPECT_TRUE(IsTaskPausedIntervention(paused_intervention));
 
   const NSUInteger update_count = observer_.updateCount;
   [store_ resolveIntervention:input withReply:@"Medium"];
-  EXPECT_EQ(observer_.intervention, paused_card);
+  EXPECT_EQ(observer_.intervention, paused_intervention);
   EXPECT_EQ(observer_.updateCount, update_count);
   EXPECT_EQ(actor_service_->GetActiveTaskState(), kPausedByUser);
 }
@@ -1384,8 +1393,8 @@ TEST_F(GeminiActorTaskStoreTest, RepeatedQuestionIsNotDuplicated) {
   EXPECT_NSEQ(observer_.items.lastObject.subtitle, @"Which color?");
 }
 
-// Tests that a question asked again after resuming from the paused card is
-// appended after the pause and resume entries.
+// Tests that a question asked again after resuming from the paused intervention
+// is appended after the pause and resume entries.
 TEST_F(GeminiActorTaskStoreTest, QuestionRepeatedAfterResumeFromCardAppends) {
   AttachAndRegister();
   base::test::TestFuture<actor::InterventionResult<actor::InterruptTaskResult>>
@@ -1394,10 +1403,8 @@ TEST_F(GeminiActorTaskStoreTest, QuestionRepeatedAfterResumeFromCardAppends) {
   const NSUInteger item_count = observer_.items.count;
   ActuationWorklogItem* question = observer_.items.lastObject;
   [store_ pauseTask];
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return observer_.intervention &&
-           observer_.intervention.type == ActuationInterventionType::kCard;
-  }));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsTaskPausedIntervention(observer_.intervention); }));
   [store_ resolveInterventionWithAction:observer_.intervention.actions[0]];
   ASSERT_TRUE(paused_result.Get().has_value());
   ASSERT_EQ(paused_result.Get().value().reply.response(),
@@ -1572,11 +1579,11 @@ TEST_F(GeminiActorTaskStoreTest, ActionForReplacedInterventionIsIgnored) {
     return [HeaderPrimaryItemIdentifier()
         isEqualToString:kActuationHeaderCloseItemIdentifier];
   }));
-  ActuationInterventionData* paused_card = observer_.intervention;
+  ActuationInterventionData* paused_intervention = observer_.intervention;
 
   [store_ resolveInterventionWithAction:nil];
   [store_ resolveInterventionWithAction:stale_action];
-  EXPECT_EQ(observer_.intervention, paused_card);
+  EXPECT_EQ(observer_.intervention, paused_intervention);
   EXPECT_EQ(actor_service_->GetActiveTaskState(), kPausedByUser);
 }
 
@@ -1766,7 +1773,7 @@ TEST_F(GeminiActorTaskStoreTest,
 }
 
 // Tests that pausing during the takeover prompt (`kWaitingOnUser`) replaces the
-// "Take over task" button with the paused card and resuming replies
+// "Take over task" button with the paused intervention and resuming replies
 // `kPausedAndResumed`.
 TEST_F(GeminiActorTaskStoreTest, PauseDuringTakeoverPromptShowsResumeCard) {
   AttachAndRegister();
@@ -1781,11 +1788,8 @@ TEST_F(GeminiActorTaskStoreTest, PauseDuringTakeoverPromptShowsResumeCard) {
   [store_ pauseTask];
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return actor_service_->GetActiveTaskState() == kPausedByUser &&
-           observer_.intervention &&
-           observer_.intervention.type == ActuationInterventionType::kCard;
+           IsTaskPausedIntervention(observer_.intervention);
   }));
-  EXPECT_NSEQ(observer_.intervention.title,
-              l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_TASK_PAUSED));
   EXPECT_FALSE(result.IsReady());
 
   [store_
@@ -1899,9 +1903,9 @@ TEST_F(GeminiActorTaskStoreTest, ResolveWithNilOrStaleActionIsNoOp) {
             actor::InterruptResponse::kTakeoverCompleted);
 }
 
-// Tests that pausing the task shows a card resuming the task, with the task
-// paused item, and that tapping its button resumes the task, showing that the
-// task continues.
+// Tests that pausing the task shows buttons resuming or ending the task, with
+// the task paused item, and that tapping the resume button resumes the task,
+// showing that the task continues.
 TEST_F(GeminiActorTaskStoreTest, PauseShowsResumeCard) {
   AttachAndRegister();
   const NSUInteger item_count = observer_.items.count;
@@ -1921,13 +1925,11 @@ TEST_F(GeminiActorTaskStoreTest, PauseShowsResumeCard) {
   EXPECT_EQ(paused_item.subtitle, nil);
   EXPECT_NSEQ(HeaderPrimaryItemIdentifier(),
               kActuationHeaderCloseItemIdentifier);
-  EXPECT_EQ(observer_.intervention.type, ActuationInterventionType::kCard);
-  EXPECT_NSEQ(observer_.intervention.title,
-              l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_TASK_PAUSED));
-  EXPECT_NSEQ(observer_.intervention.subtitle, @(kTaskTitle));
-  ASSERT_EQ(observer_.intervention.actions.count, 1u);
+  EXPECT_TRUE(IsTaskPausedIntervention(observer_.intervention));
   EXPECT_NSEQ(observer_.intervention.actions[0].title,
               l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_RESUME_TASK_BUTTON));
+  EXPECT_NSEQ(observer_.intervention.actions[1].title,
+              l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_END_TASK_BUTTON));
 
   [store_ resolveInterventionWithAction:observer_.intervention.actions[0]];
   EXPECT_EQ(observer_.intervention, nil);
@@ -1947,7 +1949,7 @@ TEST_F(GeminiActorTaskStoreTest, PauseShowsResumeCard) {
 
 // Tests that the minimized header offers resuming the task paused by the user
 // next to the close button, and that resolving the header's action resumes the
-// task like the card's button.
+// task like the resume button.
 TEST_F(GeminiActorTaskStoreTest, PauseShowsResumeInMinimizedHeader) {
   AttachAndRegister();
   actor_service_->PauseTask(task_id_);
@@ -1981,8 +1983,8 @@ TEST_F(GeminiActorTaskStoreTest, PauseShowsResumeInMinimizedHeader) {
   EXPECT_EQ(actor_service_->GetActiveTaskState(), kReflecting);
 }
 
-// Tests that the resume card and its unanswered task paused item are discarded
-// when the task is resumed from outside the worklog.
+// Tests that the paused intervention and its unanswered task paused item are
+// discarded when the task is resumed from outside the worklog.
 TEST_F(GeminiActorTaskStoreTest, ResumeFromServiceDiscardsResumeCard) {
   AttachAndRegister();
   const NSUInteger item_count = observer_.items.count;
@@ -1998,8 +2000,8 @@ TEST_F(GeminiActorTaskStoreTest, ResumeFromServiceDiscardsResumeCard) {
   EXPECT_EQ(observer_.items.count, item_count);
 }
 
-// Tests that the resume card is discarded when the paused task stops, and its
-// unanswered task paused item is replaced by the task ended item.
+// Tests that the paused intervention is discarded when the paused task stops,
+// and its unanswered task paused item is replaced by the task ended item.
 TEST_F(GeminiActorTaskStoreTest, StopDiscardsResumeCard) {
   AttachAndRegister();
   const NSUInteger item_count = observer_.items.count;
@@ -2011,6 +2013,33 @@ TEST_F(GeminiActorTaskStoreTest, StopDiscardsResumeCard) {
   ASSERT_TRUE(
       base::test::RunUntil([&]() { return observer_.intervention == nil; }));
   EXPECT_FALSE(observer_.state.actuationActive);
+  ASSERT_EQ(observer_.items.count, item_count + 1);
+  EXPECT_NSEQ(observer_.items.lastObject.title,
+              l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_TASK_ENDED));
+}
+
+// Tests that tapping the end button of the paused task stops it like the close
+// button: the unanswered task paused item is replaced by the task ended item,
+// without logging a user response.
+TEST_F(GeminiActorTaskStoreTest, EndButtonStopsPausedTask) {
+  AttachAndRegister();
+  const NSUInteger item_count = observer_.items.count;
+  FakeGeminiTaskStateObserver* observer = ObserveTaskState(task_id_);
+  actor_service_->PauseTask(task_id_);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsTaskPausedIntervention(observer_.intervention); }));
+
+  [store_ resolveInterventionWithAction:observer_.intervention.actions[1]];
+  // Like the close button, the row stays until the task stops.
+  EXPECT_TRUE(IsTaskPausedIntervention(observer_.intervention));
+  EXPECT_NSEQ(observer_.items.lastObject.title,
+              l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_TASK_PAUSED));
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return observer.state == kCancelled; }));
+  actor::FlushCurrentSequence();
+  EXPECT_EQ(observer_.intervention, nil);
+  EXPECT_FALSE(observer_.state.actuationActive);
+  EXPECT_TRUE(observer_.state.terminal);
   ASSERT_EQ(observer_.items.count, item_count + 1);
   EXPECT_NSEQ(observer_.items.lastObject.title,
               l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_TASK_ENDED));
@@ -2071,8 +2100,8 @@ TEST_F(GeminiActorTaskStoreTest, StopDiscardsPendingClarification) {
   EXPECT_EQ(observer_.updateCount, update_count);
 }
 
-// Tests that a store registering on a task already paused shows the resume
-// card and the task paused item.
+// Tests that a store registering on a task already paused shows the paused
+// intervention and the task paused item.
 TEST_F(GeminiActorTaskStoreTest, RegisterOnPausedTaskShowsResumeCard) {
   [store_ disconnect];
   actor_service_->PauseTask(task_id_);
@@ -2083,8 +2112,7 @@ TEST_F(GeminiActorTaskStoreTest, RegisterOnPausedTaskShowsResumeCard) {
                                            actorService:actor_service_];
   AttachAndRegister();
   ASSERT_NE(observer_.intervention, nil);
-  EXPECT_NSEQ(observer_.intervention.title,
-              l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_TASK_PAUSED));
+  EXPECT_TRUE(IsTaskPausedIntervention(observer_.intervention));
   EXPECT_NSEQ(observer_.items.lastObject.title,
               l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_TASK_PAUSED));
 }
@@ -2132,7 +2160,7 @@ TEST_F(GeminiActorTaskStoreTest, StopTaskCancelsTask) {
 }
 
 // Tests that pausing the task while a confirmation is pending replaces its
-// intervention with the paused card.
+// intervention with the paused intervention.
 TEST_F(GeminiActorTaskStoreTest, PauseTaskWhileConfirmingShowsResumeCard) {
   AttachAndRegister();
   ASSERT_EQ(RequestConfirmation(task_id_), std::nullopt);
@@ -2147,8 +2175,7 @@ TEST_F(GeminiActorTaskStoreTest, PauseTaskWhileConfirmingShowsResumeCard) {
   }));
 
   EXPECT_EQ(actor_service_->GetActiveTaskState(), kPausedByUser);
-  EXPECT_NSEQ(observer_.intervention.title,
-              l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_TASK_PAUSED));
+  EXPECT_TRUE(IsTaskPausedIntervention(observer_.intervention));
 }
 
 // Tests that pausing the task after disconnecting is a no-op.
@@ -2292,8 +2319,7 @@ TEST_F(GeminiActorTaskStoreTest,
     return [HeaderPrimaryItemIdentifier()
         isEqualToString:kActuationHeaderCloseItemIdentifier];
   }));
-  EXPECT_NSEQ(observer_.intervention.title,
-              l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_TASK_PAUSED));
+  EXPECT_TRUE(IsTaskPausedIntervention(observer_.intervention));
   // The unanswered confirmation entry is replaced by the task paused item.
   ASSERT_EQ(observer_.items.count, item_count + 1);
   EXPECT_NSEQ(observer_.items.lastObject.title,

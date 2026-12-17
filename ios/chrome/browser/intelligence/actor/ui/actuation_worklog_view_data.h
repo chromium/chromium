@@ -180,6 +180,8 @@ enum class InterventionActionIdentifier : NSInteger {
   kAnswer,
   // "Take over task" action, unlocking controlled tabs for user takeover.
   kTakeOver,
+  // "End task" action, stopping the current task permanently.
+  kEndTask,
 };
 
 // View data object describing an action of an `ActuationInterventionData`.
