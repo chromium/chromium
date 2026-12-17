@@ -50,7 +50,7 @@ class DrivePickerHostView
   METADATA_HEADER(DrivePickerHostView, views::View)
 
  public:
-  static constexpr gfx::Size kConsentDialogSize{520, 580};
+  static constexpr gfx::Size kConsentDialogSize{598, 780};
   static constexpr gfx::Size kErrorDialogSize{512, 180};
   static constexpr gfx::Size kPickerDialogSize{830, 600};
   static constexpr gfx::Size kGlicPickerDialogSize{1050, 650};
@@ -114,6 +114,10 @@ class DrivePickerHostView
                            SetsCornerRadiusOnAddedToWidget);
   FRIEND_TEST_ALL_PREFIXES(DrivePickerHostViewTest,
                            SetsGlicCornerRadiusAndSizeWhenIsGlic);
+
+  // Returns `kConsentDialogSize` clamped to fit within the available display
+  // work area (and parent browser window when hosted as a child widget).
+  gfx::Size GetClampedConsentDialogSize() const;
 
   // Centers the hosting widget at this view's preferred size.
   void CenterInWidget();
