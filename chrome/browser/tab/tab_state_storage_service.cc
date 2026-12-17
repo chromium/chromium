@@ -5,6 +5,7 @@
 #include "chrome/browser/tab/tab_state_storage_service.h"
 
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <utility>
 
@@ -61,8 +62,11 @@ TabStateStorageService::TabStateStorageService(
     const base::FilePath& profile_path,
     bool support_off_the_record_data,
     std::unique_ptr<TabStoragePackager> packager,
-    RestoreEntityTrackerFactory tracker_factory)
-    : tab_backend_(profile_path, support_off_the_record_data),
+    RestoreEntityTrackerFactory tracker_factory,
+    std::optional<int> expected_client_version)
+    : tab_backend_(profile_path,
+                   support_off_the_record_data,
+                   expected_client_version),
       packager_(std::move(packager)),
       tracker_factory_(tracker_factory) {
   tab_backend_.Initialize(

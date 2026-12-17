@@ -5,6 +5,7 @@
 #include "chrome/browser/tab/tab_state_storage_database.h"
 
 #include <memory>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <unordered_map>
@@ -62,6 +63,7 @@ static_assert(
 
 constexpr char kTabsTableName[] = "nodes";
 constexpr char kDivergentNodesTableName[] = "divergent_nodes";
+constexpr char kClientVersionKey[] = "client_version";
 
 static constexpr char kCreateTabSchemaSql[] =
     "CREATE TABLE IF NOT EXISTS nodes("
@@ -119,7 +121,7 @@ bool CreateSchema(sql::Database* db) {
 
 // TODO(crbug.com/459435876): Add histograms and enums to track database
 // initialization failures.
-bool InitSchema(sql::Database* db) {
+bool InitSchema(std::optional<int> expected_client_version, sql::Database* db) {
   bool has_metatable = sql::MetaTable::DoesTableExist(db);
   bool has_either_tables = db->DoesTableExist(kTabsTableName) ||
                            db->DoesTableExist(kDivergentNodesTableName);
@@ -133,6 +135,31 @@ bool InitSchema(sql::Database* db) {
     LOG(ERROR) << "TabStateStorageDatabase failed to raze when an incompatible "
                   "version was detected.";
     return false;
+  }
+
+  if (expected_client_version.has_value() &&
+      sql::MetaTable::DoesTableExist(db)) {
+    bool should_raze = false;
+    {
+      sql::Statement select(
+          db->GetUniqueStatement("SELECT value FROM meta WHERE key = ?"));
+      if (!select.is_valid()) {
+        return false;
+      }
+      select.BindString(0, kClientVersionKey);
+      const bool has_row = select.Step();
+      if (!select.Succeeded()) {
+        return false;
+      }
+      if (!has_row || select.ColumnInt(0) != *expected_client_version) {
+        should_raze = true;
+      }
+    }
+    if (should_raze && !db->Raze()) {
+      LOG(ERROR) << "TabStateStorageDatabase failed to raze when a mismatched "
+                    "client version was detected.";
+      return false;
+    }
   }
 
   sql::Transaction transaction(db);
@@ -173,9 +200,15 @@ bool InitSchema(sql::Database* db) {
     }
   }
 
-  return meta_table.SetVersionNumber(kCurrentVersionNumber) &&
-         meta_table.SetCompatibleVersionNumber(kCompatibleVersionNumber) &&
-         transaction.Commit();
+  if (!meta_table.SetVersionNumber(kCurrentVersionNumber) ||
+      !meta_table.SetCompatibleVersionNumber(kCompatibleVersionNumber)) {
+    return false;
+  }
+  if (expected_client_version.has_value() &&
+      !meta_table.SetValue(kClientVersionKey, *expected_client_version)) {
+    return false;
+  }
+  return transaction.Commit();
 }
 
 }  // namespace
@@ -231,8 +264,10 @@ bool TabStateStorageDatabase::OpenTransaction::IsValid(
 
 TabStateStorageDatabase::TabStateStorageDatabase(
     std::unique_ptr<StorageDatabaseConnection> connection,
-    bool support_off_the_record_data)
+    bool support_off_the_record_data,
+    std::optional<int> expected_client_version)
     : support_off_the_record_data_(support_off_the_record_data),
+      expected_client_version_(expected_client_version),
       db_(std::move(connection)) {
   CHECK(db_);
 }
@@ -240,7 +275,8 @@ TabStateStorageDatabase::TabStateStorageDatabase(
 TabStateStorageDatabase::~TabStateStorageDatabase() = default;
 
 bool TabStateStorageDatabase::Initialize() {
-  return db_->Initialize(base::BindRepeating(&InitSchema));
+  return db_->Initialize(
+      base::BindRepeating(&InitSchema, expected_client_version_));
 }
 
 bool TabStateStorageDatabase::SaveNode(OpenTransaction* transaction,

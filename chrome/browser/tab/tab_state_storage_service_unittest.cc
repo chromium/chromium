@@ -1691,5 +1691,40 @@ TEST_F(TabStateStorageServiceTest,
   EXPECT_TRUE(user_data_destroyed);
 }
 
+TEST_F(TabStateStorageServiceTest,
+       Initialize_WithExpectedClientVersion_RazesMismatchAndPreservesMatch) {
+  base::ScopedTempDir mismatch_dir;
+  ASSERT_TRUE(mismatch_dir.CreateUniqueTempDir());
+  {
+    TabStateStorageDatabase db(CreateDatabaseConnection(mismatch_dir),
+                               /*support_off_the_record_data=*/false,
+                               /*expected_client_version=*/4);
+    ASSERT_TRUE(db.Initialize());
+    SeedSingleTabTree(db, "test_window", 42);
+  }
+  TabStateStorageService mismatch_service(
+      mismatch_dir.GetPath(), /*support_off_the_record_data=*/false,
+      std::make_unique<TestTabStoragePackager>(), CreateTestTrackerFactory(),
+      /*expected_client_version=*/5);
+  EXPECT_EQ(0, CountTabsForWindow(mismatch_service, "test_window"));
+  mismatch_service.Shutdown();
+
+  base::ScopedTempDir match_dir;
+  ASSERT_TRUE(match_dir.CreateUniqueTempDir());
+  {
+    TabStateStorageDatabase db(CreateDatabaseConnection(match_dir),
+                               /*support_off_the_record_data=*/false,
+                               /*expected_client_version=*/5);
+    ASSERT_TRUE(db.Initialize());
+    SeedSingleTabTree(db, "test_window", 42);
+  }
+  TabStateStorageService match_service(
+      match_dir.GetPath(), /*support_off_the_record_data=*/false,
+      std::make_unique<TestTabStoragePackager>(), CreateTestTrackerFactory(),
+      /*expected_client_version=*/5);
+  EXPECT_EQ(1, CountTabsForWindow(match_service, "test_window"));
+  match_service.Shutdown();
+}
+
 }  // namespace
 }  // namespace tabs

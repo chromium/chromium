@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_TAB_TAB_STATE_STORAGE_BACKEND_H_
 
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -24,8 +25,10 @@ namespace tabs {
 // layer.
 class TabStateStorageBackend {
  public:
-  TabStateStorageBackend(const base::FilePath& profile_path,
-                         bool support_off_the_record_data);
+  TabStateStorageBackend(
+      const base::FilePath& profile_path,
+      bool support_off_the_record_data,
+      std::optional<int> expected_client_version = std::nullopt);
   TabStateStorageBackend(const TabStateStorageBackend&) = delete;
   TabStateStorageBackend& operator=(const TabStateStorageBackend&) = delete;
   ~TabStateStorageBackend();
@@ -85,6 +88,7 @@ class TabStateStorageBackend {
 
   const base::FilePath profile_path_;
   const bool support_off_the_record_data_;
+  const std::optional<int> expected_client_version_;
   scoped_refptr<base::UpdateableSequencedTaskRunner> db_task_runner_;
   int boosted_priority_count_{0};
 

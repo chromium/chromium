@@ -83,10 +83,12 @@ class TabStateStorageService : public KeyedService,
     raw_ptr<TabStateStorageUpdaterBuilder> builder_;
   };
 
-  TabStateStorageService(const base::FilePath& profile_path,
-                         bool support_off_the_record_data,
-                         std::unique_ptr<TabStoragePackager> packager,
-                         RestoreEntityTrackerFactory builder_factory);
+  TabStateStorageService(
+      const base::FilePath& profile_path,
+      bool support_off_the_record_data,
+      std::unique_ptr<TabStoragePackager> packager,
+      RestoreEntityTrackerFactory builder_factory,
+      std::optional<int> expected_client_version = std::nullopt);
   ~TabStateStorageService() override;
 
   // KeyedService:

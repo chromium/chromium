@@ -5,6 +5,7 @@
 #include "chrome/browser/tab/tab_state_storage_backend.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -44,9 +45,11 @@ constexpr base::TaskTraits kDBTaskTraits = {
 
 TabStateStorageBackend::TabStateStorageBackend(
     const base::FilePath& profile_path,
-    bool support_off_the_record_data)
+    bool support_off_the_record_data,
+    std::optional<int> expected_client_version)
     : profile_path_(profile_path),
       support_off_the_record_data_(support_off_the_record_data),
+      expected_client_version_(expected_client_version),
       db_task_runner_(base::ThreadPool::CreateUpdateableSequencedTaskRunner(
           kDBTaskTraits)) {}
 
@@ -66,7 +69,8 @@ void TabStateStorageBackend::Initialize(
       on_recovery ? base::BindPostTaskToCurrentDefault(std::move(on_recovery))
                   : base::NullCallback());
   database_ = std::make_unique<TabStateStorageDatabase>(
-      std::move(connection), support_off_the_record_data_);
+      std::move(connection), support_off_the_record_data_,
+      expected_client_version_);
   db_task_runner_->PostTaskAndReplyWithResult(
       FROM_HERE,
       base::BindOnce(&TabStateStorageDatabase::Initialize,

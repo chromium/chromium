@@ -71,8 +71,10 @@ class TabStateStorageDatabase {
     std::vector<base::OnceClosure> callbacks_;
   };
 
-  TabStateStorageDatabase(std::unique_ptr<StorageDatabaseConnection> connection,
-                          bool support_off_the_record_data);
+  TabStateStorageDatabase(
+      std::unique_ptr<StorageDatabaseConnection> connection,
+      bool support_off_the_record_data,
+      std::optional<int> expected_client_version = std::nullopt);
   ~TabStateStorageDatabase();
   TabStateStorageDatabase(const TabStateStorageDatabase&) = delete;
   TabStateStorageDatabase& operator=(const TabStateStorageDatabase&) = delete;
@@ -191,6 +193,7 @@ class TabStateStorageDatabase {
                                            base::span<const uint8_t> payload);
 
   const bool support_off_the_record_data_;
+  const std::optional<int> expected_client_version_;
   std::unique_ptr<StorageDatabaseConnection> db_;
   std::optional<OpenTransaction> open_transaction_;
   int open_transaction_count_ = 0;

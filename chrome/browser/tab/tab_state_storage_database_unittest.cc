@@ -36,6 +36,9 @@
 namespace tabs {
 namespace {
 
+constexpr char kClientVersionKey[] = "client_version";
+constexpr int kTestClientVersion = 5;
+
 class FakeRestoreEntityTracker : public RestoreEntityTracker {
  public:
   void SetLoadingContext(StorageLoadingContext* context) override {}
@@ -96,14 +99,47 @@ class TabStateStorageDatabaseTest : public ::testing::Test {
   }
 
   std::unique_ptr<TabStateStorageDatabase> CreateAndInitializeDatabase(
-      bool support_off_the_record_data = false) {
+      bool support_off_the_record_data = false,
+      std::optional<int> expected_client_version = std::nullopt) {
     auto connection = std::make_unique<StorageDatabaseConnection>(
         DatabasePath(), sql::DatabaseOptions(),
         sql::Database::Tag("TabStateStorage"));
     auto db = std::make_unique<TabStateStorageDatabase>(
-        std::move(connection), support_off_the_record_data);
+        std::move(connection), support_off_the_record_data,
+        expected_client_version);
     EXPECT_TRUE(db->Initialize());
     return db;
+  }
+
+  void SeedSampleNodes(TabStateStorageDatabase* db) {
+    auto* tx = db->CreateTransaction();
+    ASSERT_NE(tx, nullptr);
+    StorageId tab_id = StorageId::Create();
+    EXPECT_TRUE(db->SaveNode(tx, tab_id, "win0", /*is_off_the_record=*/false,
+                             TabStorageType::kTab, /*payload=*/{1, 2, 3},
+                             /*children=*/{}));
+    EXPECT_TRUE(db->SaveDivergentNode(tx, tab_id, "win0",
+                                      /*is_off_the_record=*/false,
+                                      /*children=*/{}));
+    ASSERT_TRUE(db->CloseTransaction(tx));
+    ASSERT_EQ(db->CountTabsForWindow("win0", /*is_off_the_record=*/false), 1);
+  }
+
+  void VerifyDatabaseState(
+      size_t expected_node_count,
+      std::optional<int> expected_client_version = kTestClientVersion) {
+    sql::Database raw_db(sql::test::kTestTag);
+    ASSERT_TRUE(raw_db.Open(DatabasePath()));
+    int version = 0;
+    sql::InitializedMetaTable meta(raw_db);
+    if (expected_client_version.has_value()) {
+      EXPECT_TRUE(meta.GetValue(kClientVersionKey, &version));
+      EXPECT_EQ(version, *expected_client_version);
+    } else {
+      EXPECT_FALSE(meta.GetValue(kClientVersionKey, &version));
+    }
+    ExpectTableRowCount(raw_db, "nodes", expected_node_count);
+    ExpectTableRowCount(raw_db, "divergent_nodes", expected_node_count);
   }
 
   std::unique_ptr<StorageLoadedData> LoadNodes(TabStateStorageDatabase* db,
@@ -480,6 +516,135 @@ TEST_F(TabStateStorageDatabaseTest,
 
   auto razed_db = CreateAndInitializeDatabase();
   EXPECT_EQ(razed_db->CountTabsForWindow("win0", false), 0);
+}
+
+TEST_F(TabStateStorageDatabaseTest,
+       Initialize_BrandNewDatabase_StampsClientVersionAndPreservesNodes) {
+  {
+    auto db = CreateAndInitializeDatabase(
+        /*support_off_the_record_data=*/false, kTestClientVersion);
+    SeedSampleNodes(db.get());
+  }
+
+  VerifyDatabaseState(/*expected_node_count=*/1u);
+
+  {
+    auto db = CreateAndInitializeDatabase(
+        /*support_off_the_record_data=*/false, kTestClientVersion);
+    EXPECT_EQ(db->CountTabsForWindow("win0", /*is_off_the_record=*/false), 1);
+  }
+
+  VerifyDatabaseState(/*expected_node_count=*/1u);
+}
+
+TEST_F(TabStateStorageDatabaseTest,
+       Initialize_ExistingDatabaseWithoutClientVersion_RazesAndStampsVersion) {
+  {
+    auto db = CreateAndInitializeDatabase(
+        /*support_off_the_record_data=*/false, kTestClientVersion);
+    SeedSampleNodes(db.get());
+  }
+
+  {
+    sql::Database raw_db(sql::test::kTestTag);
+    ASSERT_TRUE(raw_db.Open(DatabasePath()));
+    ASSERT_TRUE(sql::InitializedMetaTable(raw_db).DeleteKey(kClientVersionKey));
+  }
+  VerifyDatabaseState(/*expected_node_count=*/1u,
+                      /*expected_client_version=*/std::nullopt);
+
+  {
+    auto db = CreateAndInitializeDatabase(
+        /*support_off_the_record_data=*/false, kTestClientVersion);
+    EXPECT_EQ(db->CountTabsForWindow("win0", /*is_off_the_record=*/false), 0);
+  }
+
+  VerifyDatabaseState(/*expected_node_count=*/0u);
+}
+
+TEST_F(
+    TabStateStorageDatabaseTest,
+    Initialize_ExistingDatabaseWithStaleClientVersion_RazesAndStampsVersion) {
+  {
+    auto db = CreateAndInitializeDatabase(
+        /*support_off_the_record_data=*/false, kTestClientVersion);
+    SeedSampleNodes(db.get());
+  }
+
+  {
+    sql::Database raw_db(sql::test::kTestTag);
+    ASSERT_TRUE(raw_db.Open(DatabasePath()));
+    ASSERT_TRUE(sql::InitializedMetaTable(raw_db).SetValue(
+        kClientVersionKey, kTestClientVersion - 1));
+  }
+
+  {
+    auto db = CreateAndInitializeDatabase(
+        /*support_off_the_record_data=*/false, kTestClientVersion);
+    EXPECT_EQ(db->CountTabsForWindow("win0", /*is_off_the_record=*/false), 0);
+  }
+
+  VerifyDatabaseState(/*expected_node_count=*/0u);
+}
+
+TEST_F(
+    TabStateStorageDatabaseTest,
+    Initialize_ExistingDatabaseWithFutureClientVersion_RazesAndStampsVersion) {
+  {
+    auto db = CreateAndInitializeDatabase(
+        /*support_off_the_record_data=*/false, kTestClientVersion);
+    SeedSampleNodes(db.get());
+  }
+
+  {
+    sql::Database raw_db(sql::test::kTestTag);
+    ASSERT_TRUE(raw_db.Open(DatabasePath()));
+    ASSERT_TRUE(sql::InitializedMetaTable(raw_db).SetValue(
+        kClientVersionKey, kTestClientVersion + 1));
+  }
+
+  {
+    auto db = CreateAndInitializeDatabase(
+        /*support_off_the_record_data=*/false, kTestClientVersion);
+    EXPECT_EQ(db->CountTabsForWindow("win0", /*is_off_the_record=*/false), 0);
+  }
+
+  VerifyDatabaseState(/*expected_node_count=*/0u);
+}
+
+TEST_F(
+    TabStateStorageDatabaseTest,
+    Initialize_NoExpectedClientVersion_PreservesExistingDatabaseWithoutStamping) {
+  {
+    auto db = CreateAndInitializeDatabase(
+        /*support_off_the_record_data=*/false, std::nullopt);
+    SeedSampleNodes(db.get());
+  }
+  VerifyDatabaseState(/*expected_node_count=*/1u,
+                      /*expected_client_version=*/std::nullopt);
+
+  {
+    auto db = CreateAndInitializeDatabase(
+        /*support_off_the_record_data=*/false, std::nullopt);
+    EXPECT_EQ(db->CountTabsForWindow("win0", /*is_off_the_record=*/false), 1);
+  }
+  VerifyDatabaseState(/*expected_node_count=*/1u,
+                      /*expected_client_version=*/std::nullopt);
+
+  {
+    sql::Database raw_db(sql::test::kTestTag);
+    ASSERT_TRUE(raw_db.Open(DatabasePath()));
+    ASSERT_TRUE(sql::InitializedMetaTable(raw_db).SetValue(
+        kClientVersionKey, kTestClientVersion + 99));
+  }
+
+  {
+    auto db = CreateAndInitializeDatabase(
+        /*support_off_the_record_data=*/false, std::nullopt);
+    EXPECT_EQ(db->CountTabsForWindow("win0", /*is_off_the_record=*/false), 1);
+  }
+  VerifyDatabaseState(/*expected_node_count=*/1u,
+                      /*expected_client_version=*/kTestClientVersion + 99);
 }
 
 }  // namespace
