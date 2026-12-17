@@ -2,64 +2,24 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-# This file was exported from google3, do not edit manually.
-# See README.chromium for details.
-
 import("//components/proto_extras/proto_extras.gni")
 import("//third_party/libprotobuf-mutator/fuzzable_proto_library.gni")
+import("//third_party/metrics_proto/sources.gni")
 import("//third_party/protobuf/proto_library.gni")
 
 if (is_android) {
   import("//build/config/android/rules.gni")
 }
 
-_proto_files = [
-  "call_stack_profile.proto",
-  "cast_logs.proto",
-  "chrome_user_metrics_extension.proto",
-  "custom_tab_session.proto",
-  "device_state.proto",
-  "dwa/deidentified_web_analytics.proto",
-  "execution_context.proto",
-  "extension_install.proto",
-  "histogram_event.proto",
-  "omnibox_event.proto",
-  "omnibox_focus_type.proto",
-  "omnibox_input_type.proto",
-  "omnibox_scoring_signals.proto",
-  "perf_data.proto",
-  "perf_stat.proto",
-  "printer_event.proto",
-  "private_metrics/metric.proto",
-  "private_metrics/private_metrics.proto",
-  "private_metrics/private_user_metrics.proto",
-  "private_metrics/system_profiles/coarse_system_profile.proto",
-  "private_metrics/system_profiles/rc_coarse_system_profile.proto",
-  "private_metrics/system_profiles/search_system_profile.proto",
-  "reporting_info.proto",
-  "sampled_profile.proto",
-  "structured_data.proto",
-  "system_profile.proto",
-  "trace_log.proto",
-  "translate_event.proto",
-  "ukm/aggregate.proto",
-  "ukm/entry.proto",
-  "ukm/report.proto",
-  "ukm/source.proto",
-  "ukm/web_features.proto",
-  "user_action_event.proto",
-  "user_demographics.proto",
-]
-
 fuzzable_proto_library("metrics_proto") {
-  sources = _proto_files
+  sources = metrics_proto_files
   proto_in_dir = "//"
 }
 
 if (is_android) {
   proto_java_library("metrics_proto_java") {
     proto_path = "//"
-    sources = _proto_files
+    sources = metrics_proto_files
   }
 }
 

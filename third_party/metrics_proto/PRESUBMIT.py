@@ -9,6 +9,7 @@ for more details on the presubmit API built into gcl.
 """
 
 
+BUILD_GN = 'BUILD.gn'
 DIR_METADATA = 'DIR_METADATA'
 README = 'README.chromium'
 PRESUBMIT = 'PRESUBMIT.py'
@@ -26,8 +27,9 @@ def IsReadmeFile(input_api, path):
 
 
 def IsImportedFile(input_api, path):
-  return (not input_api.os_path.basename(path) in (PRESUBMIT, PRESUBMIT_TEST,
-                                                  OWNERS, DIR_METADATA) and
+  return (not input_api.os_path.basename(path) in (BUILD_GN, PRESUBMIT,
+                                                   PRESUBMIT_TEST, OWNERS,
+                                                   DIR_METADATA) and
           IsMetricsProtoPath(input_api, path))
 
 

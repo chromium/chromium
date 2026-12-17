@@ -45,6 +45,7 @@ class MetricsProtoCheckerTest(unittest.TestCase):
     input_api = MockInputApi()
     input_api.files = [
       # Changes to these files don't require README changes.
+      MockAffectedFile(FullPath('BUILD.gn'), 'some diff'),
       MockAffectedFile(FullPath('PRESUBMIT.py'), 'some diff'),
       MockAffectedFile(FullPath('PRESUBMIT_test.py'), 'some diff'),
       MockAffectedFile(FullPath('OWNERS'), 'some diff'),
@@ -56,6 +57,7 @@ class MetricsProtoCheckerTest(unittest.TestCase):
     input_api = MockInputApi()
     input_api.files = [
       # Changes to these files don't require README changes.
+      MockAffectedFile(FullPath('BUILD.gn'), 'some diff'),
       MockAffectedFile(FullPath('PRESUBMIT.py'), 'some diff'),
       MockAffectedFile(FullPath('PRESUBMIT_test.py'), 'some diff'),
       MockAffectedFile(FullPath('OWNERS'), 'some diff'),
