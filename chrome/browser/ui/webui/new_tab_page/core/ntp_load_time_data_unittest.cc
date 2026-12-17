@@ -342,6 +342,59 @@ TEST_F(NtpLoadTimeDataTest,
   EXPECT_EQ(unmanaged_update.FindBool("focusModeEnabled"), true);
 }
 
+// Initializes ScopedFeatureList before ChromeRenderViewHostTestHarness starts
+// BrowserTaskEnvironment threads to avoid TSAN races.
+class Ntp1PFooterRedesignFeatureMixin {
+ protected:
+  Ntp1PFooterRedesignFeatureMixin(
+      const std::vector<base::test::FeatureRef>& enabled_features,
+      const std::vector<base::test::FeatureRef>& disabled_features) {
+    feature_list_.InitWithFeatures(enabled_features, disabled_features);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+class NtpLoadTimeData1PFooterRedesignEnabledTest
+    : private Ntp1PFooterRedesignFeatureMixin,
+      public NtpLoadTimeDataTest {
+ public:
+  NtpLoadTimeData1PFooterRedesignEnabledTest()
+      : Ntp1PFooterRedesignFeatureMixin(
+            {ntp_features::kNtpFooter, ntp_features::kNtp1PFooterRedesign},
+            {}) {}
+};
+
+class NtpLoadTimeData1PFooterRedesignNtpFooterDisabledTest
+    : private Ntp1PFooterRedesignFeatureMixin,
+      public NtpLoadTimeDataTest {
+ public:
+  NtpLoadTimeData1PFooterRedesignNtpFooterDisabledTest()
+      : Ntp1PFooterRedesignFeatureMixin({ntp_features::kNtp1PFooterRedesign},
+                                        {ntp_features::kNtpFooter}) {}
+};
+
+TEST_F(NtpLoadTimeDataTest, Ntp1PFooterRedesignDisabledByDefault) {
+  base::DictValue dict =
+      ntp::BuildLoadTimeData(profile(), /*session_allows_drag_and_drop=*/false);
+  EXPECT_EQ(dict.FindBool("ntp1PFooterRedesignEnabled"), false);
+}
+
+TEST_F(NtpLoadTimeData1PFooterRedesignEnabledTest,
+       Ntp1PFooterRedesignEnabledWhenBothFeaturesEnabled) {
+  base::DictValue dict =
+      ntp::BuildLoadTimeData(profile(), /*session_allows_drag_and_drop=*/false);
+  EXPECT_EQ(dict.FindBool("ntp1PFooterRedesignEnabled"), true);
+}
+
+TEST_F(NtpLoadTimeData1PFooterRedesignNtpFooterDisabledTest,
+       Ntp1PFooterRedesignDisabledWhenNtpFooterDisabled) {
+  base::DictValue dict =
+      ntp::BuildLoadTimeData(profile(), /*session_allows_drag_and_drop=*/false);
+  EXPECT_EQ(dict.FindBool("ntp1PFooterRedesignEnabled"), false);
+}
+
 TEST_F(NtpLoadTimeDataTest,
        FocusModeDisabledWhenFeatureDisabledEvenIfPrefEnabled) {
   base::test::ScopedFeatureList feature_list;

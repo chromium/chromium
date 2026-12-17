@@ -7097,6 +7097,12 @@ inline constexpr char kNtpFooterDescription[] =
     "Adds footer to New Tab Page that encapsulates customize buttons and "
     "background/theme attributions.";
 
+inline constexpr char kNtp1PFooterRedesignName[] =
+    "New Tab Page 1P Footer Redesign";
+inline constexpr char kNtp1PFooterRedesignDescription[] =
+    "Renders the New Tab Page footer inside the 1P New Tab Page WebUI instead "
+    "of a separate browser view.";
+
 inline constexpr char kNtpMicrosoftAuthenticationModuleName[] =
     "NTP Microsoft Authentication Module";
 inline constexpr char kNtpMicrosoftAuthenticationModuleDescription[] =

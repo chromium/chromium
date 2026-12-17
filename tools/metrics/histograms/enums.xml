@@ -12558,6 +12558,7 @@ from previous Chrome versions.
       label="read-anything-with-readability-enabled:enabled"/>
   <int value="-756038603" label="ImeKoreanModeSwitchDebug:disabled"/>
   <int value="-755776824" label="OmniboxRedoCurrentMatch:disabled"/>
+  <int value="-755233807" label="Ntp1PFooterRedesign:enabled"/>
   <int value="-755068996" label="AutofillEnableCardArtImage:disabled"/>
   <int value="-754726495" label="WebUITabStripContextMenuAfterTap:enabled"/>
   <int value="-754479863" label="SmartCard:disabled"/>
@@ -13318,6 +13319,7 @@ from previous Chrome versions.
   <int value="-534221085" label="LazyImageLoading:disabled"/>
   <int value="-533552313"
       label="AutofillUpstreamEditableCardholderName:enabled"/>
+  <int value="-533471030" label="Ntp1PFooterRedesign:disabled"/>
   <int value="-533320253" label="GlicUseToolbarHeightSidePanel:enabled"/>
   <int value="-532827723" label="AVFoundationCaptureV2:enabled"/>
   <int value="-532263621" label="DesktopFlingCurveOnAndroid:disabled"/>

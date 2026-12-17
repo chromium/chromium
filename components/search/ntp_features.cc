@@ -297,6 +297,10 @@ BASE_FEATURE(kNtpOneGoogleBarAsyncBarParts, base::FEATURE_DISABLED_BY_DEFAULT);
 // If enabled, a footer will show on the NTP.
 BASE_FEATURE(kNtpFooter, base::FEATURE_ENABLED_BY_DEFAULT);
 
+// If enabled, the 1P NTP footer is rendered inside the NTP WebUI instead of a
+// separate browser view.
+BASE_FEATURE(kNtp1PFooterRedesign, base::FEATURE_DISABLED_BY_DEFAULT);
+
 // If enabled, tab groups module will be shown.
 BASE_FEATURE(kNtpTabGroupsModule,
              "kNtpTabGroupsModule",

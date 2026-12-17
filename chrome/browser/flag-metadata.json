@@ -7080,6 +7080,11 @@
       "expiry_milestone": 212
   },
   {
+    "name": "ntp-1p-footer-redesign",
+    "owners": [ "dhruvkathpalia@google.com", "tiborg@chromium.org" ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "ntp-alpha-background-collections",
     "owners": [ "pauladedeji@chromium.org", "tiborg@chromium.org" ],
     "expiry_milestone": 140
