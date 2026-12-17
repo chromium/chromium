@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_PRINTING_PRINT_ATTRIBUTION_H_
-#define CHROME_BROWSER_PRINTING_PRINT_ATTRIBUTION_H_
+#ifndef COMPONENTS_PRINTING_BROWSER_PRINT_ATTRIBUTION_H_
+#define COMPONENTS_PRINTING_BROWSER_PRINT_ATTRIBUTION_H_
 
 namespace content {
 class WebContents;
@@ -31,4 +31,4 @@ content::WebContents* GetPrintAttributionContents(
 
 }  // namespace printing
 
-#endif  // CHROME_BROWSER_PRINTING_PRINT_ATTRIBUTION_H_
+#endif  // COMPONENTS_PRINTING_BROWSER_PRINT_ATTRIBUTION_H_

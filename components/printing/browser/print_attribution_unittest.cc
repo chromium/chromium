@@ -2,15 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/printing/print_attribution.h"
+#include "components/printing/browser/print_attribution.h"
 
 #include <memory>
 
 #include "base/memory/weak_ptr.h"
-#include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/test/test_renderer_host.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -18,7 +18,7 @@ namespace printing {
 
 namespace {
 
-class PrintAttributionTest : public ChromeRenderViewHostTestHarness {
+class PrintAttributionTest : public content::RenderViewHostTestHarness {
  protected:
   // A `MockTabInterface` with a `WeakPtrFactory` wired to `GetWeakPtr()`.
   struct FakeTab {

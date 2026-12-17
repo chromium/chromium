@@ -54,8 +54,8 @@
 #endif  // BUILDFLAG(ENABLE_PDF)
 
 #if BUILDFLAG(ENABLE_PRINTING)
-#include "chrome/browser/printing/print_attribution.h"
 #include "chrome/browser/printing/printing_init.h"
+#include "components/printing/browser/print_attribution.h"
 #endif
 
 #if BUILDFLAG(ENABLE_PDF)

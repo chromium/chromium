@@ -50,7 +50,7 @@
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ash/policy/dlp/dlp_content_manager.h"
 #include "chrome/browser/platform_util.h"
-#include "chrome/browser/printing/print_attribution.h"
+#include "components/printing/browser/print_attribution.h"
 #include "components/tabs/public/tab_interface.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
 

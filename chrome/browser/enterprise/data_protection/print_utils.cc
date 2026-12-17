@@ -12,10 +12,10 @@
 #include "base/feature_list.h"
 #include "base/memory/read_only_shared_memory_region.h"
 #include "chrome/browser/enterprise/data_protection/data_protection_clipboard_utils.h"
-#include "chrome/browser/printing/print_attribution.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/device_event_log/device_event_log.h"
 #include "components/enterprise/buildflags/buildflags.h"
+#include "components/printing/browser/print_attribution.h"
 #include "content/public/browser/web_contents.h"
 #include "printing/printing_features.h"
 

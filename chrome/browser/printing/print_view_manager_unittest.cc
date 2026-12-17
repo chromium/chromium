@@ -49,7 +49,7 @@
 #include "chrome/browser/ash/policy/dlp/dlp_content_restriction_set.h"
 #include "chrome/browser/ash/policy/dlp/dlp_rules_manager.h"
 #include "chrome/browser/ash/policy/dlp/test/mock_dlp_content_manager.h"
-#include "chrome/browser/printing/print_attribution.h"
+#include "components/printing/browser/print_attribution.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/global_routing_id.h"

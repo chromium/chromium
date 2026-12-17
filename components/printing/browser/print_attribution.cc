@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/printing/print_attribution.h"
+#include "components/printing/browser/print_attribution.h"
 
 #include <utility>
 
@@ -17,9 +17,9 @@ namespace printing {
 namespace {
 
 // Attached to a non-tab `WebContents` to attribute its prints to a tab. Kept
-// separate from `webui::GetTabInterface()` so attribution is opt-in, and so a
-// destroyed tab yields null rather than looking unattributed. Holds a `WeakPtr`
-// because the `WebContents` can outlive the tab.
+// separate from general tab-association helpers so attribution is opt-in, and
+// so a destroyed tab yields null rather than looking unattributed. Holds a
+// `WeakPtr` because the `WebContents` can outlive the tab.
 class PrintAttributionTab
     : public content::WebContentsUserData<PrintAttributionTab> {
  public:
