@@ -271,15 +271,6 @@ void CollaborationMessagingTabData::CommitMessage(
 }
 
 ui::ImageModel CollaborationMessagingTabData::GetPageActionImage(
-    const views::Widget* widget) const {
-  auto fallback_params =
-      GetCollaborationAvatarFallbackParametersFromWidget(widget);
-
-  return GetPageActionImage(fallback_params.scale_factor,
-                            fallback_params.color_provider);
-}
-
-ui::ImageModel CollaborationMessagingTabData::GetPageActionImage(
     float scale_factor,
     const ui::ColorProvider* color_provider) const {
   const int icon_width =

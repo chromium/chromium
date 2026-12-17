@@ -309,7 +309,6 @@
   E_CPONLY(kColorNewTabButtonFocusRing) \
   E_CPONLY(kColorNewTabButtonInkDropFrameActive) \
   E_CPONLY(kColorNewTabButtonInkDropFrameInactive) \
-  E_CPONLY(kColorTabStripComboButtonSeparator) \
   E_CPONLY(kColorTabStripControlButtonInkDrop) \
   E_CPONLY(kColorTabStripControlButtonInkDropFrameInactive) \
   E_CPONLY(kColorTabStripControlButtonInkDropRipple) \
@@ -1035,7 +1034,6 @@
   E_CPONLY(kColorHoverCardTabAlertAudioPlayingIcon) \
   /* Tab colors. */ \
   E_CPONLY(kColorTabBackgroundActiveFrameActive) \
-  E_CPONLY(kColorDetachedTabBackgroundActiveFrameActive) \
   E_CPONLY(kColorTabBackgroundActiveFrameInactive) \
   E_CPONLY(kColorTabBackgroundInactiveFrameActive) \
   E_CPONLY(kColorTabBackgroundInactiveFrameInactive) \
@@ -1152,29 +1150,6 @@
   E_CPONLY(kColorTaskManagerSearchBarBackground) \
   E_CPONLY(kColorTaskManagerSearchBarTransparent) \
   E_CPONLY(kColorTaskManagerSearchBarPlaceholderText) \
-  /* Thumbnail tab colors. */ \
-  E_CPONLY(kColorThumbnailTabBackground) \
-  E_CPONLY(kColorThumbnailTabForeground) \
-  E_CPONLY(kColorThumbnailTabStripBackgroundActive) \
-  E_CPONLY(kColorThumbnailTabStripBackgroundInactive) \
-  E_CPONLY(kColorThumbnailTabStripTabGroupFrameActiveGrey) \
-  E_CPONLY(kColorThumbnailTabStripTabGroupFrameActiveBlue) \
-  E_CPONLY(kColorThumbnailTabStripTabGroupFrameActiveRed) \
-  E_CPONLY(kColorThumbnailTabStripTabGroupFrameActiveYellow) \
-  E_CPONLY(kColorThumbnailTabStripTabGroupFrameActiveGreen) \
-  E_CPONLY(kColorThumbnailTabStripTabGroupFrameActivePink) \
-  E_CPONLY(kColorThumbnailTabStripTabGroupFrameActivePurple) \
-  E_CPONLY(kColorThumbnailTabStripTabGroupFrameActiveCyan) \
-  E_CPONLY(kColorThumbnailTabStripTabGroupFrameActiveOrange) \
-  E_CPONLY(kColorThumbnailTabStripTabGroupFrameInactiveGrey) \
-  E_CPONLY(kColorThumbnailTabStripTabGroupFrameInactiveBlue) \
-  E_CPONLY(kColorThumbnailTabStripTabGroupFrameInactiveRed) \
-  E_CPONLY(kColorThumbnailTabStripTabGroupFrameInactiveYellow) \
-  E_CPONLY(kColorThumbnailTabStripTabGroupFrameInactiveGreen) \
-  E_CPONLY(kColorThumbnailTabStripTabGroupFrameInactivePink) \
-  E_CPONLY(kColorThumbnailTabStripTabGroupFrameInactivePurple) \
-  E_CPONLY(kColorThumbnailTabStripTabGroupFrameInactiveCyan) \
-  E_CPONLY(kColorThumbnailTabStripTabGroupFrameInactiveOrange) \
   /* Toolbar colors. */ \
   E_CPONLY(kColorToolbar) \
   E_CPONLY(kColorToolbarBackgroundSubtleEmphasis) \

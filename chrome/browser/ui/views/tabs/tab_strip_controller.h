@@ -180,9 +180,6 @@ class TabStripController {
   // returns nullopt.
   virtual std::optional<tab_groups::TabGroupId> GetFocusedGroup() const = 0;
 
-  // Enters focus mode for the given tab `group`.
-  virtual void EnterFocusMode(const tab_groups::TabGroupId& group) = 0;
-
   // Exits focus mode.
   void ExitFocusMode() { ExitFocusMode(std::nullopt); }
   virtual void ExitFocusMode(std::optional<TabGroupFocusExitReason> reason) = 0;

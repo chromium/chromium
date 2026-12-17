@@ -319,11 +319,11 @@ IN_PROC_BROWSER_TEST_F(BrowserTabStripControllerTestFocusedGroup,
   EXPECT_EQ(controller()->GetFocusedGroup(), std::nullopt);
 
   // Focus on group1.
-  controller()->EnterFocusMode(group1);
+  tab_strip_model()->EnterFocusMode(group1);
   EXPECT_EQ(controller()->GetFocusedGroup(), group1);
 
   // Focus on group2.
-  controller()->EnterFocusMode(group2);
+  tab_strip_model()->EnterFocusMode(group2);
   EXPECT_EQ(controller()->GetFocusedGroup(), group2);
 
   // Unset focused group.
@@ -339,7 +339,7 @@ IN_PROC_BROWSER_TEST_F(BrowserTabStripControllerTestFocusedGroup,
   const tab_groups::TabGroupId group = tab_strip_model()->AddToNewGroup({0, 1});
 
   // Focus on the group.
-  controller()->EnterFocusMode(group);
+  tab_strip_model()->EnterFocusMode(group);
   EXPECT_EQ(controller()->GetFocusedGroup(), group);
 
   // Delete the group by ungrouping all its tabs.
@@ -361,7 +361,7 @@ IN_PROC_BROWSER_TEST_F(BrowserTabStripControllerTestFocusedGroup,
   const tab_groups::TabGroupId group = tab_strip_model()->AddToNewGroup({0, 1});
 
   // Focus on the group.
-  controller()->EnterFocusMode(group);
+  tab_strip_model()->EnterFocusMode(group);
   EXPECT_NE(widget->user_color_override(), std::nullopt);
 
   // Unset focused group.
@@ -369,7 +369,7 @@ IN_PROC_BROWSER_TEST_F(BrowserTabStripControllerTestFocusedGroup,
   EXPECT_EQ(widget->user_color_override(), std::nullopt);
 
   // Focus on the group again.
-  controller()->EnterFocusMode(group);
+  tab_strip_model()->EnterFocusMode(group);
   EXPECT_NE(widget->user_color_override(), std::nullopt);
 }
 
@@ -454,7 +454,7 @@ IN_PROC_BROWSER_TEST_F(BrowserTabStripControllerTestFocusedGroup,
   const tab_groups::TabGroupId group = tab_strip_model()->AddToNewGroup({0, 1});
 
   // Focus on the group.
-  controller()->EnterFocusMode(group);
+  tab_strip_model()->EnterFocusMode(group);
   EXPECT_EQ(controller()->GetFocusedGroup(), group);
 
   // Creating a new tab via user intent (controller/command) should join the
@@ -517,7 +517,7 @@ IN_PROC_BROWSER_TEST_F(BrowserTabStripControllerTestFocusFreezing,
       FreezingVoteReason::kFocusedGroup));
 
   // Focus on group1. Unpinned tabs outside group1 should be frozen.
-  controller()->EnterFocusMode(group1);
+  tab_strip_model()->EnterFocusMode(group1);
   EXPECT_FALSE(GetFreezingControllerAt(0)->HasFreezingVote(
       FreezingVoteReason::kFocusedGroup));
   EXPECT_FALSE(GetFreezingControllerAt(1)->HasFreezingVote(
@@ -551,7 +551,7 @@ IN_PROC_BROWSER_TEST_F(BrowserTabStripControllerTestFocusFreezing,
       tab_strip_model()->AddToNewGroup({1, 2});
 
   // Focus on group1.
-  controller()->EnterFocusMode(group1);
+  tab_strip_model()->EnterFocusMode(group1);
   // Pinned tab (0) and focused group tabs (1, 2) should not be frozen.
   EXPECT_FALSE(GetFreezingControllerAt(0)->HasFreezingVote(
       FreezingVoteReason::kFocusedGroup));
@@ -588,7 +588,7 @@ IN_PROC_BROWSER_TEST_F(BrowserTabStripControllerTestFocusFreezing,
       tab_strip_model()->AddToNewGroup({2, 3});
 
   // Focus group1.
-  controller()->EnterFocusMode(group1);
+  tab_strip_model()->EnterFocusMode(group1);
   EXPECT_FALSE(GetFreezingControllerAt(0)->HasFreezingVote(
       FreezingVoteReason::kFocusedGroup));
   EXPECT_FALSE(GetFreezingControllerAt(1)->HasFreezingVote(
@@ -599,7 +599,7 @@ IN_PROC_BROWSER_TEST_F(BrowserTabStripControllerTestFocusFreezing,
       FreezingVoteReason::kFocusedGroup));
 
   // Switch focus to group2.
-  controller()->EnterFocusMode(group2);
+  tab_strip_model()->EnterFocusMode(group2);
   EXPECT_TRUE(GetFreezingControllerAt(0)->HasFreezingVote(
       FreezingVoteReason::kFocusedGroup));
   EXPECT_TRUE(GetFreezingControllerAt(1)->HasFreezingVote(
@@ -638,7 +638,7 @@ IN_PROC_BROWSER_TEST_F(BrowserTabStripControllerTestFocusFreezing,
       FreezingVoteReason::kFocusedGroup));
 
   // Focus group1 while group2 is collapsed.
-  controller()->EnterFocusMode(group1);
+  tab_strip_model()->EnterFocusMode(group1);
   EXPECT_FALSE(GetFreezingControllerAt(0)->HasFreezingVote());
   EXPECT_FALSE(GetFreezingControllerAt(1)->HasFreezingVote());
   // Tabs in group2 now have both collapsed and unfocused freezing votes.

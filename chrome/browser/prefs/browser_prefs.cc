@@ -1330,6 +1330,8 @@ constexpr char kOrganizerPanelPinnedToTabstrip[] =
     "organizer_panel.pinned_to_tabstrip";
 constexpr char kPinnedSearchCompanionMigrationComplete[] =
     "toolbar.pinned_search_companion_migration_complete";
+constexpr char kTabGroupSavesUIUpdateMigrated[] =
+    "tab_group_saves_ui_update_migrated";
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_ANDROID)
@@ -1986,6 +1988,7 @@ void RegisterProfilePrefsForMigration(
   registry->RegisterBooleanPref(kOrganizerPanelEntrypointEnabled, true);
   registry->RegisterBooleanPref(kOrganizerPanelPinnedToTabstrip, true);
   registry->RegisterBooleanPref(kPinnedSearchCompanionMigrationComplete, false);
+  registry->RegisterBooleanPref(kTabGroupSavesUIUpdateMigrated, false);
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_ANDROID)
@@ -3618,6 +3621,7 @@ void MigrateObsoleteProfilePrefs(PrefService* profile_prefs,
   profile_prefs->ClearPref(kOrganizerPanelEntrypointEnabled);
   profile_prefs->ClearPref(kOrganizerPanelPinnedToTabstrip);
   profile_prefs->ClearPref(kPinnedSearchCompanionMigrationComplete);
+  profile_prefs->ClearPref(kTabGroupSavesUIUpdateMigrated);
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_ANDROID)

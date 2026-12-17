@@ -13,7 +13,6 @@ source_set("saved_tab_groups") {
     "collaboration_messaging_tab_data.h",
     "instant_message_queue_processor.h",
     "local_tab_group_listener.h",
-    "saved_tab_group_controller.h",
     "saved_tab_group_metrics.h",
     "saved_tab_group_model_listener.h",
     "saved_tab_group_pref_names.h",

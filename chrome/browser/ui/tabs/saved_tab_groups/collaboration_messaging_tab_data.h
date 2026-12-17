@@ -60,12 +60,6 @@ class CollaborationMessagingTabData {
   base::CallbackListSubscription RegisterMessageChangedCallback(
       CallbackList::CallbackType cb);
 
-  // TODO(crbug.com/430025519): Remove this method after migrating to new page
-  // actions.
-  // Get the image to use when displaying the current message in the
-  // page action.
-  ui::ImageModel GetPageActionImage(const views::Widget* widget) const;
-
   // Helper method for getting page action image.
   ui::ImageModel GetPageActionImage(
       float scale_factor,

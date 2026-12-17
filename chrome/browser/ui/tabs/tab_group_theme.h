@@ -12,10 +12,6 @@ ui::ColorId GetTabGroupTabStripColorId(
     tab_groups::TabGroupColorId group_color_id,
     bool active_frame);
 
-ui::ColorId GetThumbnailTabStripTabGroupColorId(
-    tab_groups::TabGroupColorId group_color_id,
-    bool active_frame);
-
 ui::ColorId GetTabGroupDialogColorId(
     tab_groups::TabGroupColorId group_color_id);
 

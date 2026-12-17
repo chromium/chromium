@@ -342,7 +342,7 @@ FakeBaseTabStripController::GetFocusedGroup() const {
   return focused_group_;
 }
 
-void FakeBaseTabStripController::EnterFocusMode(
+void FakeBaseTabStripController::SetFocusedGroupForTesting(
     const tab_groups::TabGroupId& group) {
   focused_group_ = group;
 }

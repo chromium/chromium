@@ -529,11 +529,6 @@ BrowserTabStripController::GetFocusedGroup() const {
   return model_->GetFocusedGroup();
 }
 
-void BrowserTabStripController::EnterFocusMode(
-    const tab_groups::TabGroupId& group) {
-  model_->EnterFocusMode(group);
-}
-
 void BrowserTabStripController::ExitFocusMode(
     std::optional<TabGroupFocusExitReason> reason) {
   model_->ExitFocusMode(reason);

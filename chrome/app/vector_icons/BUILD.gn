@@ -334,7 +334,6 @@ aggregate_vector_icons("chrome_vector_icons") {
     "tab.icon",
     "tab_close.icon",
     "tab_close_normal_old.icon",
-    "tab_group_closed_old.icon",
     "tab_group_old.icon",
     "tab_group_sharing_old.icon",
     "tab_groups_sync_old.icon",

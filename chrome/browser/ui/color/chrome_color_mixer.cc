@@ -743,13 +743,6 @@ void AddChromeColorMixer(ui::ColorProvider* provider,
   mixer[kColorTaskManagerSearchBarPlaceholderText] = {
       ui::kColorTextfieldForeground};
 #endif  // !BUILDFLAG(IS_ANDROID)
-  mixer[kColorThumbnailTabBackground] =
-      ui::PickGoogleColor(ui::kColorAccent, ui::kColorFrameActive,
-                          color_utils::kMinimumVisibleContrastRatio);
-  mixer[kColorThumbnailTabForeground] =
-      ui::GetColorWithMaxContrast(kColorThumbnailTabBackground);
-  mixer[kColorThumbnailTabStripBackgroundActive] = {ui::kColorFrameActive};
-  mixer[kColorThumbnailTabStripBackgroundInactive] = {ui::kColorFrameInactive};
   mixer[kColorToolbar] = {dark_mode ? SkColorSetRGB(0x35, 0x36, 0x3A)
                                     : SK_ColorWHITE};
   mixer[kColorToolbarButtonBackgroundHighlightedDefault] =

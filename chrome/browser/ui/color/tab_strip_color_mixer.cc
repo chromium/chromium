@@ -133,9 +133,6 @@ void AddTabStripColorMixer(ui::ColorProvider* provider,
     }
   }
 
-  mixer[kColorDetachedTabBackgroundActiveFrameActive] = {
-      kColorTabBackgroundActiveFrameActive};
-
   // Fallbacks for ChromeRefresh2023, these colors dont exist in the
   // GM2TabStyleViews version of the tabstrip. They approximately replicate GM2
   // behavior. The main difference is that the tab hover color in GM2 depends on
@@ -248,7 +245,6 @@ void AddTabStripColorMixer(ui::ColorProvider* provider,
   mixer[kColorTabAlertAgentDoneDot] = {dark_mode
                                            ? SkColorSetRGB(0x66, 0x9D, 0xF6)
                                            : SkColorSetRGB(0x09, 0x57, 0xD0)};
-  mixer[kColorTabStripComboButtonSeparator] = {ui::kColorSeparator};
   mixer[kColorTabStripControlButtonInkDrop] = ui::SetAlpha(
       kColorNewTabButtonInkDropFrameActive, std::ceil(0.16f * 255.0f));
   mixer[kColorTabStripControlButtonInkDropFrameInactive] = ui::SetAlpha(

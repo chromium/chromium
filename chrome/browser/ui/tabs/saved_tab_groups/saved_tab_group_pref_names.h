@@ -17,11 +17,6 @@ class PrefRegistrySyncable;
 // components/saved_tab_groups/.
 namespace tab_groups::saved_tab_groups::prefs {
 
-// Boolean pref denoting if we have performed the ui update migration from the
-// previous version of SavedTabGroups.
-inline constexpr char kTabGroupSavesUIUpdateMigrated[] =
-    "tab_group_saves_ui_update_migrated";
-
 // Booleans indicating whether the user had dismissed the dialog with "Dont ask
 // again". This value is assumed false, if true the dialog should not show.
 inline constexpr char kTabGroupsDeletionSkipDialogOnDelete[] =
@@ -40,10 +35,6 @@ inline constexpr char kTabGroupLearnMoreFooterShownCount[] =
     "tab_groups.editor_bubble.learn_more_footer_shown_count";
 
 void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
-
-// Helps manage the state of the kTabGroupSavesUIUpdateMigrated migration pref.
-bool IsTabGroupSavesUIUpdateMigrated(PrefService* pref_service);
-void SetTabGroupSavesUIUpdateMigrated(PrefService* pref_service);
 
 int GetLearnMoreFooterShownCount(PrefService* pref_service);
 void IncrementLearnMoreFooterShownCountPref(PrefService* pref_service);

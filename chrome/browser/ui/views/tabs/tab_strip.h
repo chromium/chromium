@@ -331,7 +331,6 @@ class TabStrip : public views::View,
       const tab_groups::TabGroupId& group) const override;
   void ShiftGroupLeft(const tab_groups::TabGroupId& group) override;
   void ShiftGroupRight(const tab_groups::TabGroupId& group) override;
-  void EnterFocusMode(const tab_groups::TabGroupId& group) override;
   void ExitFocusMode(std::optional<TabGroupFocusExitReason> reason) override;
   BrowserWindowInterface* GetBrowserWindowInterface() override;
 

@@ -39,6 +39,7 @@ class FakeBaseTabStripController : public TabStripController {
                         std::optional<tab_groups::TabGroupId> new_group);
 
   void set_tab_strip(TabStrip* tab_strip) { tab_strip_ = tab_strip; }
+  void SetFocusedGroupForTesting(const tab_groups::TabGroupId& group);
 
   // TabStripController overrides:
   ui::ListSelectionModel GetSelectionModel() const override;
@@ -95,7 +96,6 @@ class FakeBaseTabStripController : public TabStripController {
   BrowserWindowInterface* GetBrowserWindowInterface() override;
 
   std::optional<tab_groups::TabGroupId> GetFocusedGroup() const override;
-  void EnterFocusMode(const tab_groups::TabGroupId& group) override;
   using TabStripController::ExitFocusMode;
   void ExitFocusMode(std::optional<TabGroupFocusExitReason> reason) override;
 

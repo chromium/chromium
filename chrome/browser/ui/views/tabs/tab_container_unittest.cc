@@ -643,7 +643,7 @@ TEST_F(TabContainerTest, StaysInClosingModeWithFocusedGroupBelowStandardWidth) {
   AddTab(tab_container_->GetTabCount());
 
   // Focus the group.
-  tab_strip_controller_->EnterFocusMode(group);
+  tab_strip_controller_->SetFocusedGroupForTesting(group);
   tab_container_->CompleteAnimationAndLayout();
 
   const int initial_grouped_tab_width =
@@ -680,7 +680,7 @@ TEST_F(TabContainerTest, ClosingLastVisibleTabInFocusedGroupExitsClosingMode) {
   AddTab(3);
 
   // Focus the group so only tab 2 is visible.
-  tab_strip_controller_->EnterFocusMode(group);
+  tab_strip_controller_->SetFocusedGroupForTesting(group);
   tab_container_->CompleteAnimationAndLayout();
 
   // Enter tab closing mode manually.
@@ -720,7 +720,7 @@ TEST_F(TabContainerTest, ClosingTrailingmostVisibleTabInFocusedGroup) {
   AddTab(tab_container_->GetTabCount());
 
   // Focus the group.
-  tab_strip_controller_->EnterFocusMode(group);
+  tab_strip_controller_->SetFocusedGroupForTesting(group);
   tab_container_->CompleteAnimationAndLayout();
 
   const int initial_grouped_tab_width =
@@ -1499,7 +1499,7 @@ TEST_F(TabContainerTest, GroupUnderlineHiddenInFocusMode) {
   EXPECT_TRUE(underline->GetVisible());
 
   // Focus the group and verify underline becomes hidden.
-  tab_strip_controller_->EnterFocusMode(group);
+  tab_strip_controller_->SetFocusedGroupForTesting(group);
   views[0]->UpdateBounds();
   EXPECT_FALSE(underline->GetVisible());
 
@@ -1533,7 +1533,7 @@ TEST_F(TabContainerTest, MultipleGroupsUnderlineHiddenInFocusMode) {
   EXPECT_TRUE(group3_views->underline()->GetVisible());
 
   // Focus group 2 and verify all group underlines are hidden.
-  tab_strip_controller_->EnterFocusMode(group2);
+  tab_strip_controller_->SetFocusedGroupForTesting(group2);
   tab_container_->CompleteAnimationAndLayout();
   EXPECT_FALSE(group1_views->underline()->GetVisible());
   EXPECT_FALSE(group2_views->underline()->GetVisible());

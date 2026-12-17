@@ -448,7 +448,7 @@ TEST_F(TabGroupViewsTest, UnderlineHiddenInFocusMode) {
   EXPECT_TRUE(group_views_->underline()->GetVisible());
 
   // Focus the group and verify underline becomes hidden.
-  tab_strip_controller_->EnterFocusMode(id_);
+  tab_strip_controller_->SetFocusedGroupForTesting(id_);
   group_views_->UpdateBounds();
   EXPECT_FALSE(group_views_->underline()->GetVisible());
 
@@ -459,7 +459,7 @@ TEST_F(TabGroupViewsTest, UnderlineHiddenInFocusMode) {
 
   // Focus a different group and verify this group's underline is also hidden.
   tab_groups::TabGroupId other_group = tab_groups::TabGroupId::GenerateNew();
-  tab_strip_controller_->EnterFocusMode(other_group);
+  tab_strip_controller_->SetFocusedGroupForTesting(other_group);
   group_views_->UpdateBounds();
   EXPECT_FALSE(group_views_->underline()->GetVisible());
 
@@ -549,7 +549,7 @@ TEST_F(TabGroupViewsTest, FocusOrderInFocusMode) {
   views::View* dummy_focus_traversable_view = nullptr;
 
   // Focus the group so the unfocus button becomes visible.
-  tab_strip_controller_->EnterFocusMode(id_);
+  tab_strip_controller_->SetFocusedGroupForTesting(id_);
   group_views_->OnGroupVisualsChanged();
   group_views_->UpdateBounds();
   EXPECT_TRUE(unfocus_button->GetVisible());
@@ -606,7 +606,7 @@ TEST_F(TabGroupViewsTest, AnchorBoundsInFocusMode) {
   ASSERT_NE(nullptr, chip);
 
   header->SetBounds(10, 0, 200, 34);
-  tab_strip_controller_->EnterFocusMode(id_);
+  tab_strip_controller_->SetFocusedGroupForTesting(id_);
   group_views_->OnGroupVisualsChanged();
   group_views_->UpdateBounds();
   ASSERT_TRUE(unfocus_button->GetVisible());
@@ -628,7 +628,7 @@ TEST_F(TabGroupViewsTest, UnfocusButtonClickExitsFocusMode) {
   TabGroupUnfocusButton* unfocus_button = header->unfocus_chip_for_testing();
   ASSERT_NE(nullptr, unfocus_button);
 
-  tab_strip_controller_->EnterFocusMode(id_);
+  tab_strip_controller_->SetFocusedGroupForTesting(id_);
   group_views_->OnGroupVisualsChanged();
   group_views_->UpdateBounds();
   ASSERT_EQ(id_, tab_strip_controller_->GetFocusedGroup());
@@ -655,7 +655,7 @@ TEST_F(TabGroupViewsTest, UnfocusButtonClickOnEphemeralGroupRecordsAction) {
   ASSERT_NE(nullptr, tab_group);
   tab_group->SetIsEphemeral(true);
 
-  tab_strip_controller_->EnterFocusMode(id_);
+  tab_strip_controller_->SetFocusedGroupForTesting(id_);
   group_views_->OnGroupVisualsChanged();
   group_views_->UpdateBounds();
   ASSERT_EQ(id_, tab_strip_controller_->GetFocusedGroup());
@@ -708,7 +708,7 @@ TEST_F(TabGroupViewsTest, CollapsedHeaderTrailingSeparatorVisibility) {
             SK_ColorTRANSPARENT);
 
   // When focus mode is active, the trailing separator is hidden.
-  tab_strip_controller_->EnterFocusMode(id_);
+  tab_strip_controller_->SetFocusedGroupForTesting(id_);
   EXPECT_EQ(header->GetSeparatorOpacitiesForTesting().right, 0.0f);
 }
 
@@ -824,7 +824,7 @@ TEST_F(TabGroupViewsTest, AgentGroupUsesBlueGradientBackground) {
 
   // Focus mode unfocus chip matches the agent group's blue palette.
   SetGroupTitle(u"Q4 Launch");
-  tab_strip_controller_->EnterFocusMode(id_);
+  tab_strip_controller_->SetFocusedGroupForTesting(id_);
   group_views_->OnGroupVisualsChanged();
   TabGroupUnfocusButton* unfocus_button = header->unfocus_chip_for_testing();
   ASSERT_NE(nullptr, unfocus_button);
