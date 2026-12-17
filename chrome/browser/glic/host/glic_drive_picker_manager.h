@@ -138,13 +138,13 @@ class GlicDrivePickerManager
 
   // Validates eligibility, policy, panel visibility, concurrency, and account
   // readiness, then opens the Drive picker anchored to the window hosting
-  // `webui_contents` (or the most recently active eligible browser window).
+  // `glic_contents` (or the most recently active eligible browser window).
   // `owner_token` identifies the requesting web client handler so
   // `CancelForOwner()` only cancels sessions started by that handler.
   void ShowDrivePicker(const base::UnguessableToken& owner_token,
                        const GaiaId& expected_gaia,
                        bool is_panel_showing,
-                       content::WebContents* webui_contents,
+                       content::WebContents* glic_contents,
                        ShowCallback callback);
 
   // Cancels the active picker (resolving its callback with an empty selection
@@ -185,7 +185,7 @@ class GlicDrivePickerManager
   std::optional<GlicDrivePickerError> CheckActivePolicyAndEnabling() const;
   void LaunchPicker(const base::UnguessableToken& owner_token,
                     const GaiaId& expected_gaia,
-                    content::WebContents* webui_contents,
+                    content::WebContents* glic_contents,
                     ShowCallback callback);
   void OnPickerDisconnected();
   void OnPickerClosed();

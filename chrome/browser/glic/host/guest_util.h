@@ -143,8 +143,7 @@ bool IsAnyGlicWebContents(const content::WebContents* web_contents);
 void BindGlicWebClientHandler(
     content::RenderFrameHost* rfh,
     mojo::PendingReceiver<glic::mojom::WebClientHandler> receiver);
-// Returns true if `process_host` is either the Glic FRE WebUI or the Glic
-// main WebUI.
+// Returns true if `process_host` is marked as a Glic process.
 bool IsProcessHostForGlic(content::RenderProcessHost* process_host);
 
 // Returns true if the media request ID belongs to any Glic instance.

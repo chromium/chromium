@@ -368,9 +368,9 @@ IN_PROC_BROWSER_TEST_F(GlicDragEligibilityBrowserTest,
   content::WebContents* glic_guest =
       InstallBlockedNoticesRecorder(glic_instance);
   ASSERT_TRUE(glic_guest);
-  content::WebContents* glic_webui =
+  content::WebContents* glic_contents =
       glic_instance->host().active_web_contents();
-  ASSERT_TRUE(glic_webui);
+  ASSERT_TRUE(glic_contents);
 
   content::DropData drop_data;
   drop_data.file_contents = {1, 2, 3, 4};
@@ -381,7 +381,7 @@ IN_PROC_BROWSER_TEST_F(GlicDragEligibilityBrowserTest,
 
   content::SimulateDragStartForTesting(
       active_tab->GetContents()->GetPrimaryMainFrame(), &drop_data);
-  glic::StartDragAndDropInvoke(glic_webui, drop_data);
+  glic::StartDragAndDropInvoke(glic_contents, drop_data);
 
   histogram_tester.ExpectUniqueSample("Glic.DragAndDrop.ValidationResult2",
                                       GlicDragAndDropValidationResult::kSuccess,
@@ -397,9 +397,9 @@ IN_PROC_BROWSER_TEST_F(GlicDragEligibilityBrowserTest,
   // first lookup, so replaying the same `drag_id` must fail closed. Re-query
   // `active_web_contents()` in case `GlicWebContentsManagerImpl` swapped out
   // the loading overlay during `RunUntil`.
-  glic_webui = glic_instance->host().active_web_contents();
-  ASSERT_TRUE(glic_webui);
-  glic::StartDragAndDropInvoke(glic_webui, drop_data);
+  glic_contents = glic_instance->host().active_web_contents();
+  ASSERT_TRUE(glic_contents);
+  glic::StartDragAndDropInvoke(glic_contents, drop_data);
   histogram_tester.ExpectBucketCount(
       "Glic.DragAndDrop.ValidationResult2",
       GlicDragAndDropValidationResult::kUnknownDragSource, 1);
@@ -423,9 +423,9 @@ IN_PROC_BROWSER_TEST_F(GlicDragEligibilityBrowserTest,
   // With kGlicNativeLoadingPlaceholder, `active_web_contents()` is null while
   // the native placeholder covers the panel, so wait for the client first.
   ASSERT_OK(WaitForGlicClient());
-  content::WebContents* glic_webui =
+  content::WebContents* glic_contents =
       glic_instance->host().active_web_contents();
-  ASSERT_TRUE(glic_webui);
+  ASSERT_TRUE(glic_contents);
 
   // Reset the FRE after the panel is open, as a pre-consent (e.g. action-first
   // FRE) user would have it.
@@ -442,7 +442,7 @@ IN_PROC_BROWSER_TEST_F(GlicDragEligibilityBrowserTest,
       u"cors-allowed.jpg");
   content::SimulateDragStartForTesting(
       active_tab->GetContents()->GetPrimaryMainFrame(), &drop_data);
-  glic::StartDragAndDropInvoke(glic_webui, drop_data);
+  glic::StartDragAndDropInvoke(glic_contents, drop_data);
 
   histogram_tester.ExpectUniqueSample(
       "Glic.DragAndDrop.ValidationResult2",
@@ -473,10 +473,10 @@ IN_PROC_BROWSER_TEST_F(GlicDragEligibilityBrowserTest,
 
   content::SimulateDragStartForTesting(
       active_tab->GetContents()->GetPrimaryMainFrame(), &drop_data);
-  content::WebContents* glic_webui =
+  content::WebContents* glic_contents =
       glic_instance->host().active_web_contents();
-  ASSERT_TRUE(glic_webui);
-  glic::StartDragAndDropInvoke(glic_webui, drop_data);
+  ASSERT_TRUE(glic_contents);
+  glic::StartDragAndDropInvoke(glic_contents, drop_data);
 
   histogram_tester.ExpectUniqueSample(
       "Glic.DragAndDrop.ValidationResult2",
@@ -516,10 +516,10 @@ IN_PROC_BROWSER_TEST_F(GlicDragEligibilityBrowserTest,
   // finishes, the drag-start eligibility decision must be preserved.
   ASSERT_TRUE(content::NavigateToURL(active_tab->GetContents(), eligible_url));
 
-  content::WebContents* glic_webui =
+  content::WebContents* glic_contents =
       glic_instance->host().active_web_contents();
-  ASSERT_TRUE(glic_webui);
-  glic::StartDragAndDropInvoke(glic_webui, drop_data);
+  ASSERT_TRUE(glic_contents);
+  glic::StartDragAndDropInvoke(glic_contents, drop_data);
 
   histogram_tester.ExpectUniqueSample(
       "Glic.DragAndDrop.ValidationResult2",
@@ -539,9 +539,9 @@ IN_PROC_BROWSER_TEST_F(GlicDragEligibilityBrowserTest,
   content::WebContents* glic_guest =
       InstallBlockedNoticesRecorder(glic_instance);
   ASSERT_TRUE(glic_guest);
-  content::WebContents* glic_webui =
+  content::WebContents* glic_contents =
       glic_instance->host().active_web_contents();
-  ASSERT_TRUE(glic_webui);
+  ASSERT_TRUE(glic_contents);
 
   content::DropData drop_data;
   drop_data.drag_id = base::UnguessableToken::Create();
@@ -549,7 +549,7 @@ IN_PROC_BROWSER_TEST_F(GlicDragEligibilityBrowserTest,
 
   // A drag ID not registered in GlicDragEligibilityMonitor (e.g. a drag from
   // outside a tab) must be blocked with kUnknownDragSource.
-  glic::StartDragAndDropInvoke(glic_webui, drop_data);
+  glic::StartDragAndDropInvoke(glic_contents, drop_data);
 
   histogram_tester.ExpectUniqueSample(
       "Glic.DragAndDrop.ValidationResult2",
@@ -596,10 +596,10 @@ IN_PROC_BROWSER_TEST_F(GlicDragEligibilityBrowserTest, AllowDragFromIncognito) {
   // an eligible Incognito page is accepted by the regular profile's Glic panel.
   content::SimulateDragStartForTesting(
       incognito_contents->GetPrimaryMainFrame(), &drop_data);
-  content::WebContents* glic_webui =
+  content::WebContents* glic_contents =
       glic_instance->host().active_web_contents();
-  ASSERT_TRUE(glic_webui);
-  glic::StartDragAndDropInvoke(glic_webui, drop_data);
+  ASSERT_TRUE(glic_contents);
+  glic::StartDragAndDropInvoke(glic_contents, drop_data);
 
   histogram_tester.ExpectUniqueSample("Glic.DragAndDrop.ValidationResult2",
                                       GlicDragAndDropValidationResult::kSuccess,
@@ -655,10 +655,10 @@ IN_PROC_BROWSER_TEST_F(GlicDragEligibilityBrowserTest, AllowDragCrossProfile) {
   // panel.
   content::SimulateDragStartForTesting(other_contents->GetPrimaryMainFrame(),
                                        &drop_data);
-  content::WebContents* glic_webui =
+  content::WebContents* glic_contents =
       glic_instance->host().active_web_contents();
-  ASSERT_TRUE(glic_webui);
-  glic::StartDragAndDropInvoke(glic_webui, drop_data);
+  ASSERT_TRUE(glic_contents);
+  glic::StartDragAndDropInvoke(glic_contents, drop_data);
 
   histogram_tester.ExpectUniqueSample("Glic.DragAndDrop.ValidationResult2",
                                       GlicDragAndDropValidationResult::kSuccess,
@@ -686,16 +686,16 @@ IN_PROC_BROWSER_TEST_F(GlicDragEligibilityDisabledBrowserTest,
   content::WebContents* glic_guest =
       InstallBlockedNoticesRecorder(glic_instance);
   ASSERT_TRUE(glic_guest);
-  content::WebContents* glic_webui =
+  content::WebContents* glic_contents =
       glic_instance->host().active_web_contents();
-  ASSERT_TRUE(glic_webui);
+  ASSERT_TRUE(glic_contents);
 
   content::DropData drop_data;
   drop_data.file_contents = {1, 2, 3, 4};
 
   content::SimulateDragStartForTesting(
       active_tab->GetContents()->GetPrimaryMainFrame(), &drop_data);
-  glic::StartDragAndDropInvoke(glic_webui, drop_data);
+  glic::StartDragAndDropInvoke(glic_contents, drop_data);
 
   histogram_tester.ExpectUniqueSample(
       "Glic.DragAndDrop.ValidationResult2",
@@ -733,10 +733,10 @@ IN_PROC_BROWSER_TEST_F(GlicDragEligibilityBrowserTest,
       content::ExecJs(main_frame, "document.getElementById('test').remove();"));
   source_frame_deleted.WaitUntilDeleted();
 
-  content::WebContents* glic_webui =
+  content::WebContents* glic_contents =
       glic_instance->host().active_web_contents();
-  ASSERT_TRUE(glic_webui);
-  glic::StartDragAndDropInvoke(glic_webui, drop_data);
+  ASSERT_TRUE(glic_contents);
+  glic::StartDragAndDropInvoke(glic_contents, drop_data);
 
   histogram_tester.ExpectUniqueSample(
       "Glic.DragAndDrop.ValidationResult2",
@@ -783,10 +783,10 @@ IN_PROC_BROWSER_TEST_F(GlicDragEligibilityBrowserTest,
   // Simulate OS pasteboards stripping `file_contents_source_url` before drop.
   drop_data.file_contents_source_url = GURL();
 
-  content::WebContents* glic_webui =
+  content::WebContents* glic_contents =
       glic_instance->host().active_web_contents();
-  ASSERT_TRUE(glic_webui);
-  glic::StartDragAndDropInvoke(glic_webui, drop_data);
+  ASSERT_TRUE(glic_contents);
+  glic::StartDragAndDropInvoke(glic_contents, drop_data);
 
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return GetCapturedInvokeContexts(glic_guest).size() == 1u; }));

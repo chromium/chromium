@@ -171,10 +171,10 @@ IN_PROC_BROWSER_TEST_F(GlicZoomBrowserTest, ZoomHotkeysPersisted) {
 
   // Force a reload of Glic to trigger re-initialization from the
   // persisted zoom.
-  content::WebContents* webui_contents = instance->host().active_web_contents();
-  webui_contents->GetController().Reload(content::ReloadType::NORMAL,
-                                         /*check_for_repost=*/true);
-  ASSERT_TRUE(content::WaitForLoadStop(webui_contents));
+  content::WebContents* glic_contents = instance->host().active_web_contents();
+  glic_contents->GetController().Reload(content::ReloadType::NORMAL,
+                                        /*check_for_repost=*/true);
+  ASSERT_TRUE(content::WaitForLoadStop(glic_contents));
   ASSERT_OK(WaitForGlicClient(instance));
   ASSERT_OK(FocusGlic(instance));
 

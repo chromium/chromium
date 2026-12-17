@@ -72,7 +72,7 @@ class GlicSidePanelCoordinatorDesktopAndroid : public GlicSidePanelCoordinator,
   // Returns the SidePanelCoordinator for the window associated with `tab_`.
   SidePanelUI* GetWindowSidePanelUI() const;
 
-  // Gets the Glic WebView from the Glic service.
+  // Gets the Glic view from the Glic service.
   SidePanelNativeView CreateView(SidePanelEntryScope& scope);
 
   // Sets a new state and notifies about a state change.

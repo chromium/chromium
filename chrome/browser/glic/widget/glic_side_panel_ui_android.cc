@@ -92,7 +92,7 @@ GlicSidePanelUi::GlicSidePanelUi(Profile* profile,
         browser_window->GetWindow()->IsActive());
   }
 
-  // In NoWebview mode, PrivilegedWebContents owns the WebContentsDelegate.
+  // PrivilegedWebContents owns the WebContentsDelegate.
   // We attach as its EmbedderDelegate to receive non-security callbacks
   // (such as zoom changes and keyboard events).
   // TODO(crbug.com/534807813): Plumb remaining required delegate callbacks via

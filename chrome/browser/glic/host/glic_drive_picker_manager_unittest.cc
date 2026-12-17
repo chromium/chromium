@@ -269,7 +269,7 @@ class GlicDrivePickerManagerTest : public testing::Test {
                   base::test::TestFuture<ShowResult>& future) {
     manager_->ShowDrivePicker(owner, primary_gaia(),
                               /*is_panel_showing=*/true,
-                              /*webui_contents=*/nullptr, future.GetCallback());
+                              /*glic_contents=*/nullptr, future.GetCallback());
     ASSERT_TRUE(manager_->IsPickerActiveForTesting());
     ASSERT_TRUE(active_controller_);
     EXPECT_EQ(active_controller_->request_type(),
@@ -308,7 +308,7 @@ TEST_F(GlicDrivePickerManagerTest, UnsupportedWhenGlicDrivePickerDisabled) {
   base::test::TestFuture<ShowResult> future;
   manager_->ShowDrivePicker(base::UnguessableToken::Create(), primary_gaia(),
                             /*is_panel_showing=*/true,
-                            /*webui_contents=*/nullptr, future.GetCallback());
+                            /*glic_contents=*/nullptr, future.GetCallback());
   EXPECT_EQ(future.Get(), base::unexpected(GlicDrivePickerError::kUnsupported));
   EXPECT_FALSE(manager_->IsPickerActiveForTesting());
   ExpectOutcome(GlicDrivePickerOutcome::kUnsupported);
@@ -321,7 +321,7 @@ TEST_F(GlicDrivePickerManagerTest, UnsupportedWhenV2ScopeDisabled) {
   base::test::TestFuture<ShowResult> future;
   manager_->ShowDrivePicker(base::UnguessableToken::Create(), primary_gaia(),
                             /*is_panel_showing=*/true,
-                            /*webui_contents=*/nullptr, future.GetCallback());
+                            /*glic_contents=*/nullptr, future.GetCallback());
   EXPECT_EQ(future.Get(), base::unexpected(GlicDrivePickerError::kUnsupported));
   EXPECT_FALSE(manager_->IsPickerActiveForTesting());
   ExpectOutcome(GlicDrivePickerOutcome::kUnsupported);
@@ -353,7 +353,7 @@ TEST_F(GlicDrivePickerManagerGeicTest, UnsupportedForGeminiEnterprise) {
   base::test::TestFuture<ShowResult> future;
   manager_->ShowDrivePicker(base::UnguessableToken::Create(), primary_gaia(),
                             /*is_panel_showing=*/true,
-                            /*webui_contents=*/nullptr, future.GetCallback());
+                            /*glic_contents=*/nullptr, future.GetCallback());
   EXPECT_EQ(future.Get(), base::unexpected(GlicDrivePickerError::kUnsupported));
   EXPECT_FALSE(manager_->IsPickerActiveForTesting());
   ExpectOutcome(GlicDrivePickerOutcome::kUnsupported);
@@ -367,7 +367,7 @@ TEST_F(GlicDrivePickerManagerTest, DisabledByPolicyWhenFileUploadDisallowed) {
   base::test::TestFuture<ShowResult> future;
   manager_->ShowDrivePicker(base::UnguessableToken::Create(), primary_gaia(),
                             /*is_panel_showing=*/true,
-                            /*webui_contents=*/nullptr, future.GetCallback());
+                            /*glic_contents=*/nullptr, future.GetCallback());
   EXPECT_EQ(future.Get(),
             base::unexpected(GlicDrivePickerError::kDisabledByPolicy));
   ExpectOutcome(GlicDrivePickerOutcome::kDisabledByPolicy);
@@ -379,7 +379,7 @@ TEST_F(GlicDrivePickerManagerTest, DisabledByPolicyBeforeFreConsent) {
   base::test::TestFuture<ShowResult> future;
   manager_->ShowDrivePicker(base::UnguessableToken::Create(), primary_gaia(),
                             /*is_panel_showing=*/true,
-                            /*webui_contents=*/nullptr, future.GetCallback());
+                            /*glic_contents=*/nullptr, future.GetCallback());
   EXPECT_EQ(future.Get(),
             base::unexpected(GlicDrivePickerError::kDisabledByPolicy));
   ExpectOutcome(GlicDrivePickerOutcome::kDisabledByPolicy);
@@ -389,7 +389,7 @@ TEST_F(GlicDrivePickerManagerTest, NoAnchorWindowWhenPanelNotShowing) {
   base::test::TestFuture<ShowResult> future;
   manager_->ShowDrivePicker(base::UnguessableToken::Create(), primary_gaia(),
                             /*is_panel_showing=*/false,
-                            /*webui_contents=*/nullptr, future.GetCallback());
+                            /*glic_contents=*/nullptr, future.GetCallback());
   EXPECT_EQ(future.Get(),
             base::unexpected(GlicDrivePickerError::kNoAnchorWindow));
   ExpectOutcome(GlicDrivePickerOutcome::kNoAnchorWindow);
@@ -400,7 +400,7 @@ TEST_F(GlicDrivePickerManagerTest, AccountMismatchRejectedBeforeLaunch) {
   manager_->ShowDrivePicker(base::UnguessableToken::Create(),
                             GaiaId("other-gaia"),
                             /*is_panel_showing=*/true,
-                            /*webui_contents=*/nullptr, future.GetCallback());
+                            /*glic_contents=*/nullptr, future.GetCallback());
   EXPECT_EQ(future.Get(),
             base::unexpected(GlicDrivePickerError::kAccountMismatch));
   ExpectOutcome(GlicDrivePickerOutcome::kAccountMismatch);
@@ -412,7 +412,7 @@ TEST_F(GlicDrivePickerManagerTest, WebSessionSignedOutRejectedBeforeLaunch) {
   base::test::TestFuture<ShowResult> future;
   manager_->ShowDrivePicker(base::UnguessableToken::Create(), primary_gaia(),
                             /*is_panel_showing=*/true,
-                            /*webui_contents=*/nullptr, future.GetCallback());
+                            /*glic_contents=*/nullptr, future.GetCallback());
   EXPECT_EQ(future.Get(),
             base::unexpected(GlicDrivePickerError::kWebSessionSignedOut));
   EXPECT_FALSE(manager_->IsPickerActiveForTesting());
@@ -645,7 +645,7 @@ TEST_F(GlicDrivePickerManagerTest, AlreadyActiveRejectedAcrossDifferentOwners) {
   base::test::TestFuture<ShowResult> future_b;
   manager_->ShowDrivePicker(owner_b, primary_gaia(),
                             /*is_panel_showing=*/true,
-                            /*webui_contents=*/nullptr, future_b.GetCallback());
+                            /*glic_contents=*/nullptr, future_b.GetCallback());
   EXPECT_EQ(future_b.Get(),
             base::unexpected(GlicDrivePickerError::kAlreadyActive));
   EXPECT_TRUE(manager_->IsPickerActiveForTesting());
@@ -756,7 +756,7 @@ TEST_F(GlicDrivePickerManagerTest,
   base::test::TestFuture<ShowResult> future;
   manager_->ShowDrivePicker(base::UnguessableToken::Create(), primary_gaia(),
                             /*is_panel_showing=*/true,
-                            /*webui_contents=*/nullptr, future.GetCallback());
+                            /*glic_contents=*/nullptr, future.GetCallback());
   EXPECT_EQ(future.Get(),
             base::unexpected(GlicDrivePickerError::kChromeSignInRequired));
   EXPECT_FALSE(manager_->IsPickerActiveForTesting());

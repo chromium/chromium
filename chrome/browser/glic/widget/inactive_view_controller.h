@@ -41,7 +41,7 @@ class InactiveViewController : public views::ViewObserver,
   // retains a raw_ptr to the ImageView within the hierarchy to update it.
   std::unique_ptr<views::View> CreateView();
 
-  void CaptureScreenshot(content::WebContents* glic_webui_contents);
+  void CaptureScreenshot(content::WebContents* glic_contents);
 
   // Sets the screenshot to be displayed and starts the scrim fade-in.
   void OnScreenshotCaptured(gfx::Image screenshot);

@@ -100,7 +100,6 @@
 #include "components/subscription_eligibility/ai_subscription_tier_names.h"
 #include "components/sync_device_info/device_info.h"
 #include "components/sync_device_info/remote_device_info.h"
-#include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
@@ -2012,18 +2011,6 @@ class GlicWebClientHandler
       return;
     }
     glic_service_->enabling().UpdateUserStatusWithThrottling();
-  }
-
-  void IsDebuggerAttached(IsDebuggerAttachedCallback callback) override {
-    content::RenderFrameHost* guest_main_frame = host_->GetGuestMainFrame();
-    if (!guest_main_frame) {
-      std::move(callback).Run(false);
-      return;
-    }
-    content::WebContents* guest_web_contents =
-        content::WebContents::FromRenderFrameHost(guest_main_frame);
-    std::move(callback).Run(
-        content::DevToolsAgentHost::IsDebuggerAttached(guest_web_contents));
   }
 
   void OnOsPermissionSettingChanged(ContentSettingsType content_type,

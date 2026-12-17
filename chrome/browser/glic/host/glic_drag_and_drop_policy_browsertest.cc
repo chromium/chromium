@@ -424,10 +424,10 @@ class GlicDragAndDropDlpMarkupBrowserTest : public GlicBrowserTest {
     // Simulate OS pasteboards stripping `file_contents_source_url` before drop.
     drop_data.file_contents_source_url = GURL();
 
-    content::WebContents* glic_webui =
+    content::WebContents* glic_contents =
         glic_instance->host().active_web_contents();
-    ASSERT_TRUE(glic_webui);
-    glic::StartDragAndDropInvoke(glic_webui, drop_data);
+    ASSERT_TRUE(glic_contents);
+    glic::StartDragAndDropInvoke(glic_contents, drop_data);
 
     ASSERT_TRUE(base::test::RunUntil([&]() { return scan_called; }));
   }

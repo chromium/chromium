@@ -39,7 +39,7 @@ TEST_F(GlicWidgetTest, EventHandlingHitTestRules) {
                                    gfx::Rect(10, 10, 800, 600), GetContext());
   widget->Show();
 
-  // Create a child view (representing the webview).
+  // Create a child view (representing the content view).
   widget->GetContentsView()->AddChildView(std::make_unique<views::View>());
 
   // Set a draggable region covering the top 50 pixels.

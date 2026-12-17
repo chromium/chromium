@@ -155,14 +155,14 @@ std::unique_ptr<views::View> InactiveViewController::CreateView() {
 }
 
 void InactiveViewController::CaptureScreenshot(
-    content::WebContents* glic_webui_contents) {
-  if (!glic_webui_contents) {
+    content::WebContents* glic_contents) {
+  if (!glic_contents) {
     OnScreenshotCaptured(gfx::Image());
     return;
   }
 
   content::RenderWidgetHostView* render_widget_host_view =
-      glic_webui_contents->GetRenderWidgetHostView();
+      glic_contents->GetRenderWidgetHostView();
   if (!render_widget_host_view) {
     OnScreenshotCaptured(gfx::Image());
     return;

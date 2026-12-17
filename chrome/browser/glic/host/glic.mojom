@@ -1630,11 +1630,6 @@ interface WebClientHandler {
   // disabled.
   MaybeRefreshUserStatus();
 
-  // Returns whether a debugger is attached to the guest.
-  // This is useful for debugging without having the responsiveness check get in
-  // the way.
-  IsDebuggerAttached() => (bool is_attached_to_webview);
-
   // Subscribe to be notified when meta tags change. Sends the current state on
   // first call, and then notifies when the state changes. Call with an empty
   // names array to stop receiving notifications.

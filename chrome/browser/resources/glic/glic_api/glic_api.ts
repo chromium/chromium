@@ -215,14 +215,14 @@ export import WebUseCounter = generated.WebUseCounter;
 export * from './geic_api.js';
 import type {GeicBrowserHost} from './geic_api.js';
 
-/** Allows the Glic web client to register with the host WebUI. */
+/** Allows the Glic web client to register with the browser host. */
 export declare interface GlicHostRegistry {
   /**
    * Registers the GlicWebClient instance with the browser. On success, the
    * browser will follow up with a call to `GlicWebClient#initialize`. A
    * rejection of the promise indicates a browser side failure.
    *
-   * The web client must call this once when its webview on-load event is fired.
+   * The web client must call this once when it finishes loading.
    *
    * This should only be called once! Subsequent calls will break.
    */
@@ -950,7 +950,7 @@ export declare interface GlicBrowserHost {
   getDefaultTabContextPermissionState?(): ObservableValue<boolean>;
 
   /**
-   * Returns the zoom level of the Glic webview.
+   * Returns the zoom level of the Glic guest contents.
    * The client should subscribe to this to be notified of zoom level changes.
    * The value is a float representing the zoom factor (e.g., 1.5 for 150%).
    */
@@ -2064,7 +2064,7 @@ export declare interface ErrorReasonTypes {
 export enum WebClientInitializeErrorReason {
   /**
    * Unknown reason. The user can manually retry loading, which reloads the
-   * entire webview.
+   * Glic guest page.
    */
   UNKNOWN = 0,
   /** This list will be expanded later. */

@@ -216,7 +216,7 @@ void GlicDrivePickerManager::ShowDrivePicker(
     const base::UnguessableToken& owner_token,
     const GaiaId& expected_gaia,
     bool is_panel_showing,
-    content::WebContents* webui_contents,
+    content::WebContents* glic_contents,
     ShowCallback callback) {
   if (std::optional<GlicDrivePickerError> error =
           ValidateRequest(expected_gaia, is_panel_showing)) {
@@ -224,7 +224,7 @@ void GlicDrivePickerManager::ShowDrivePicker(
     std::move(callback).Run(base::unexpected(*error));
     return;
   }
-  LaunchPicker(owner_token, expected_gaia, webui_contents, std::move(callback));
+  LaunchPicker(owner_token, expected_gaia, glic_contents, std::move(callback));
 }
 
 void GlicDrivePickerManager::CancelForOwner(
@@ -321,21 +321,21 @@ GlicDrivePickerManager::CheckActivePolicyAndEnabling() const {
 void GlicDrivePickerManager::LaunchPicker(
     const base::UnguessableToken& owner_token,
     const GaiaId& expected_gaia,
-    content::WebContents* webui_contents,
+    content::WebContents* glic_contents,
     ShowCallback callback) {
   active_owner_token_ = owner_token;
   active_expected_gaia_ = expected_gaia;
   callback_ = std::move(callback);
   picker_launch_time_ = base::TimeTicks::Now();
 
-  // Resolve the top-level widget hosting the Glic WebUI first so we can prefer
+  // Resolve the top-level widget hosting the Glic guest first so we can prefer
   // anchoring to the browser window that actually owns this Glic side panel
   // (rather than an arbitrary active window), and fall back to anchoring to the
   // detached floating widget when no eligible browser window exists.
   views::Widget* anchor_widget = nullptr;
-  if (webui_contents) {
+  if (glic_contents) {
     anchor_widget = views::Widget::GetTopLevelWidgetForNativeView(
-        webui_contents->GetContentNativeView());
+        glic_contents->GetContentNativeView());
   }
 
   BrowserWindowInterface* browser = FindAnchorBrowser(profile_, anchor_widget);
