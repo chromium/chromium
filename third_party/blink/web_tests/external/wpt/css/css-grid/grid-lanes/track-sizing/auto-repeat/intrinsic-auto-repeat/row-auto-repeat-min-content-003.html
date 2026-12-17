@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html>
-<title>Auto repeat tracks with fit-content() track size</title>
+<title>Auto repeat tracks with min-content track size</title>
 <link rel="help" href="https://drafts.csswg.org/css-grid-3">
 <link rel="match" href="row-auto-repeat-fit-content-003-ref.html">
 <link rel="author" title="Alison Maher" href="mailto:almaher@microsoft.com">
@@ -10,12 +10,12 @@
     display: grid-lanes;
     background: gray;
     fit-tolerance: 0;
+    grid-template-rows: auto auto;
     /*
       This is not currently a valid track definition and will fall back to
-      none.
+      the earlier definition.
     */
-    grid-template-rows: fit-content(100px) repeat(auto-fill, fit-content(100px)) fit-content(100px);
-    grid-lanes-direction: row;
+    grid-template-rows: min-content repeat(auto-fill, min-content) min-content;
     width: 300px;
     height: 300px;
     font: 15px/1 Ahem;

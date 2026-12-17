@@ -1,28 +1,27 @@
 <!DOCTYPE html>
 <html>
-<title>Auto repeat tracks with max-content track size</title>
+<title>Auto repeat tracks with auto track size</title>
 <link rel="help" href="https://drafts.csswg.org/css-grid-3">
-<link rel="match" href="row-auto-repeat-fit-content-003-ref.html">
+<link rel="match" href="row-auto-repeat-auto-005-ref.html">
 <link rel="author" title="Alison Maher" href="mailto:almaher@microsoft.com">
-<link rel="stylesheet" href="/fonts/ahem.css">
 <style>
 .grid-lanes {
     display: grid-lanes;
     background: gray;
     fit-tolerance: 0;
+    grid-template-rows: auto auto;
     /*
       This is not currently a valid track definition and will fall back to
-      none.
+      the earlier definition.
     */
-    grid-template-rows: max-content repeat(auto-fill, max-content) max-content;
-    grid-lanes-direction: row;
+    grid-template-rows: auto repeat(auto-fill, auto) auto;
     width: 300px;
     height: 300px;
-    font: 15px/1 Ahem;
 }
 
 .grid-lanes > div {
     width: 100px;
+    height: 100px;
 }
 </style>
 <body>
@@ -42,7 +41,7 @@
     <div style="background: orange;">
       Number 5
     </div>
-    <div style="grid-row: span 2; background: brown;">
+    <div style="grid-row: span 2; background: brown; height: 200px;">
       Number 6
     </div>
   </div>
