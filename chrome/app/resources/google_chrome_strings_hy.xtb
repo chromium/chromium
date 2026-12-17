@@ -873,6 +873,7 @@ Google Chrome-ը չի կարողանում վերականգնել ձեր կար�
 <translation id="93760716455950538">ChromeOS Flex-ի վերագործարկում</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Չեղարկել ներդիրի հասանելիությունը Google Որոնման համար}one{Չեղարկել # ներդիրի հասանելիությունը Google Որոնման համար}other{Չեղարկել # ներդիրի հասանելիությունը Google Որոնման համար}}</translation>
 <translation id="945522503751344254">Կարծիք հայտնել</translation>
+<translation id="977913350136942227">Փակել Google Տեսապակին</translation>
 <translation id="983803489796659991">Չհաջողվեց տեղադրել հավելվածը, քանի որ թարմացումն իրականացնող սերվերը չունի հավելվածի համար անհրաժեշտ հեշերի տվյալներ։</translation>
 <translation id="989816563149873169">Chrome-ի այլ պրոֆիլի կարող եք անցնել <ph name="SHORTCUT" /> ստեղների համադրության միջոցով</translation>
 </translationbundle>

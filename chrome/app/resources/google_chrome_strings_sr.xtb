@@ -868,6 +868,7 @@ Google Chrome не може да врати подешавања.</translation>
 <translation id="93760716455950538">Рестартујте Chrome OS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Опозови дељење картице са Google претрагом}one{Опозови дељење # картице са Google претрагом}few{Опозови дељење # картице са Google претрагом}other{Опозови дељење # картица са Google претрагом}}</translation>
 <translation id="945522503751344254">Пошаљи повратне информације</translation>
+<translation id="977913350136942227">Затвори Google објектив</translation>
 <translation id="983803489796659991">Инсталација није успела зато што сервер за ажурирање нема никакве хеширане податке за апликацију.</translation>
 <translation id="989816563149873169">Помоћу пречице <ph name="SHORTCUT" /> можете да прелазите са једног Chrome профила на други</translation>
 </translationbundle>

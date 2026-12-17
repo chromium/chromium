@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">Baztertu txartela.</translation>
 <translation id="4861953997778766866">Guztiek egin ditzakete aldaketak zure fitxa talde partekatuetan</translation>
 <translation id="4871719318659334896">Itxi taldea</translation>
+<translation id="4873349390401707819">Gehitu fitxak bilaketan</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{Leheneratu eta ireki fitxa <ph name="TABS_COUNT_ONE" /> duen <ph name="TITLE_OF_GROUP" /> fitxa taldea, <ph name="COLOR_NAME" /> kolorekoa.}other{Leheneratu eta ireki <ph name="TABS_COUNT_MANY" /> fitxa dituen <ph name="TITLE_OF_GROUP" /> fitxa taldea, <ph name="COLOR_NAME" /> kolorekoa.}}</translation>
 <translation id="4881695831933465202">Ireki</translation>
 <translation id="4894777338623123366">Partekatzen ari den fitxaren pantaila</translation>
