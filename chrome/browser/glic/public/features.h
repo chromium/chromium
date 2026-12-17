@@ -196,11 +196,6 @@ extern const base::FeatureParam<std::string> kGeicSelectableStages;
 // configured (e.g. for internal dogfood rollouts targeted via Finch
 // `google_groups`).
 BASE_DECLARE_FEATURE(kGeicAllowAssistantSwitch);
-// Enables the Gemini Enterprise in Chrome (GEiC) first-run experience (FRE).
-// When enabled for a GEiC profile, Chrome stores FRE completion per GE instance
-// in `geic.completed_fre`, exposes it to the GE web app, and gates GEiC
-// features on its completion. Without it, GEiC profiles are always consented.
-BASE_DECLARE_FEATURE(kGeicFre);
 
 // Allows the Gemini Enterprise (GEiC) guest to use the Glic actor (web
 // actuation).

@@ -1313,11 +1313,8 @@ class GlicEnablingGeicAnchorEntryPointTest
   GlicEnablingGeicAnchorEntryPointTest() {
     // Enables GEiC before `SetUp()` creates the profile, which latches the
     // Glic provider.
-    geic_feature_list_.InitWithFeaturesAndParameters(
-        {{features::kGeic,
-          {{"enabled", "true"}, {"geic-guest-url", kGuestUrl}}},
-         {features::kGeicFre, {}}},
-        {});
+    geic_feature_list_.InitAndEnableFeatureWithParameters(
+        features::kGeic, {{"enabled", "true"}, {"geic-guest-url", kGuestUrl}});
   }
 
   void SetUp() override {
@@ -1512,27 +1509,6 @@ TEST_F(GlicEnablingGeicAnchorEntryPointTest,
   EXPECT_TRUE(GlicEnabling::EnablementForProfile(profile()).IsEnabled());
   EXPECT_FALSE(
       GlicEnabling::IsEnabledForProvider(profile(), GlicProvider::kGemini));
-}
-
-// Without `features::kGeicFre`, every GEiC profile reads as consented, so GEiC
-// doesn't anchor at all rather than anchoring profiles that never onboarded.
-TEST_F(GlicEnablingGeicAnchorEntryPointTest,
-       NotAnchoredForCountryDisabledWithoutGeicFre) {
-  DisableCountry();
-  base::test::ScopedFeatureList features;
-  features.InitWithFeatures({features::kGlicAnchorEntryPointForOnboardedUsers,
-                             features::kGeicAnchorEntryPointForOnboardedUsers,
-                             features::kGlic, features::kGlicCountryFiltering},
-                            {features::kGeicFre});
-
-  GlicEnabling::ProfileEnablement enablement =
-      GlicEnabling::EnablementForProfile(profile());
-  EXPECT_TRUE(enablement.fre_is_consented);
-  EXPECT_FALSE(enablement.allowed_by_country_filter);
-  EXPECT_FALSE(enablement.anchor_entrypoint_override_active);
-  EXPECT_FALSE(enablement.ShouldShowGlicButton());
-  EXPECT_EQ(GlicEnabling::GetProfileReadyState(profile()),
-            mojom::ProfileReadyState::kIneligible);
 }
 
 TEST_F(GlicEnablingGeicAnchorEntryPointTest,
@@ -2287,37 +2263,18 @@ TEST_F(GlicEnablingProfileEligibilityTest,
 // Enables GEiC in the constructor, i.e. before `SetUp()` creates the profile:
 // creating the profile latches its Glic provider (`GlicProviderLatch`), so
 // enabling GEiC later would have no effect.
-class GlicEnablingGeicTestBase : public GlicEnablingProfileEligibilityTest {
+class GlicEnablingGeicFreTest : public GlicEnablingProfileEligibilityTest {
  protected:
-  explicit GlicEnablingGeicTestBase(bool geic_fre_enabled) {
-    std::vector<base::test::FeatureRefAndParams> enabled = {
-        {features::kGeic,
-         {{"enabled", "true"},
-          {"geic-guest-url",
-           "https://business.gemini.google/side-panel?configId=abc"}}}};
-    std::vector<base::test::FeatureRef> disabled;
-    if (geic_fre_enabled) {
-      enabled.push_back({features::kGeicFre, {}});
-    } else {
-      disabled.push_back(features::kGeicFre);
-    }
-    geic_feature_list_.InitWithFeaturesAndParameters(enabled, disabled);
+  GlicEnablingGeicFreTest() {
+    geic_feature_list_.InitAndEnableFeatureWithParameters(
+        features::kGeic,
+        {{"enabled", "true"},
+         {"geic-guest-url",
+          "https://business.gemini.google/side-panel?configId=abc"}});
   }
 
  private:
   base::test::ScopedFeatureList geic_feature_list_;
-};
-
-class GlicEnablingGeicFreTest : public GlicEnablingGeicTestBase {
- protected:
-  GlicEnablingGeicFreTest()
-      : GlicEnablingGeicTestBase(/*geic_fre_enabled=*/true) {}
-};
-
-class GlicEnablingGeicWithoutGeicFreTest : public GlicEnablingGeicTestBase {
- protected:
-  GlicEnablingGeicWithoutGeicFreTest()
-      : GlicEnablingGeicTestBase(/*geic_fre_enabled=*/false) {}
 };
 
 TEST_F(GlicEnablingProfileEligibilityTest, FreStoreIsGemini) {
@@ -2330,12 +2287,6 @@ TEST_F(GlicEnablingProfileEligibilityTest, FreStoreIsGemini) {
 TEST_F(GlicEnablingGeicFreTest, FreStoreIsGeminiEnterprise) {
   const GlicFreStore& store = GetGlicProviderSpec(profile()).GetFreStore();
   EXPECT_EQ(store.GetStatusPrefName(), geic::prefs::kGeicCompletedFre);
-}
-
-TEST_F(GlicEnablingGeicWithoutGeicFreTest, FreStoreIsGeminiEnterprise) {
-  // Without `features::kGeicFre`, GEiC still uses the GEiC store.
-  EXPECT_EQ(GetGlicProviderSpec(profile()).GetFreStore().GetStatusPrefName(),
-            geic::prefs::kGeicCompletedFre);
 }
 
 TEST_F(GlicEnablingGeicFreTest, ResetSwitchResetsCurrentGeicFre) {
@@ -2550,58 +2501,23 @@ TEST_F(GlicEnablingProfileEligibilityTest,
   EXPECT_FALSE(callback_called);
 }
 
-// Without `features::kGeicFre`, GEiC is always consented.
-TEST_F(GlicEnablingGeicWithoutGeicFreTest, AlwaysConsented) {
-  EXPECT_TRUE(GlicEnabling::HasConsentedForProfile(profile()));
-  EXPECT_EQ(GlicEnabling::GetCompletedFre(profile()),
-            prefs::FreStatus::kCompleted);
-
-  // The consumer FRE doesn't affect GEiC.
-  profile()->GetPrefs()->SetInteger(
-      prefs::kGlicCompletedFre,
-      std::to_underlying(prefs::FreStatus::kIncomplete));
-  EXPECT_TRUE(GlicEnabling::HasConsentedForProfile(profile()));
-  EXPECT_FALSE(GlicEnabling::DidDismissForProfile(profile()));
-}
-
-TEST_F(GlicEnablingGeicWithoutGeicFreTest, SetCompletedFreStoresNothing) {
-  GlicEnabling& enabling = GlicKeyedService::Get(profile())->enabling();
-  enabling.SetCompletedFre(prefs::FreStatus::kCompleted);
-  enabling.SetCompletedFre(prefs::FreStatus::kNotStarted);
-
-  EXPECT_TRUE(GlicEnabling::HasConsentedForProfile(profile()));
-  EXPECT_EQ(profile()->GetPrefs()->GetInteger(prefs::kGlicCompletedFre),
-            std::to_underlying(prefs::FreStatus::kNotStarted));
-  EXPECT_TRUE(
-      profile()->GetPrefs()->GetDict(geic::prefs::kGeicCompletedFre).empty());
-}
-
-// Appends a consumer FRE developer switch before the profile and its
+// Appends a consumer FRE skip switch before the profile and its
 // `GlicKeyedService` are created, so that the switch is applied at startup.
-class GlicEnablingGeicFreSwitchTestBase
-    : public GlicEnablingGeicTestBase,
+class GlicEnablingGeicFreSkipSwitchTest
+    : public GlicEnablingGeicFreTest,
       public testing::WithParamInterface<const char*> {
  protected:
-  explicit GlicEnablingGeicFreSwitchTestBase(bool geic_fre_enabled)
-      : GlicEnablingGeicTestBase(geic_fre_enabled) {}
-
   void SetUp() override {
     scoped_command_line_.GetProcessCommandLine()->AppendSwitch(GetParam());
-    GlicEnablingGeicTestBase::SetUp();
+    GlicEnablingGeicFreTest::SetUp();
   }
 
  private:
   base::test::ScopedCommandLine scoped_command_line_;
 };
 
-class GlicEnablingGeicFreSkipSwitchTest
-    : public GlicEnablingGeicFreSwitchTestBase {
- protected:
-  GlicEnablingGeicFreSkipSwitchTest()
-      : GlicEnablingGeicFreSwitchTestBase(/*geic_fre_enabled=*/true) {}
-};
-
-// The consumer FRE skip switches don't skip the GEiC FRE.
+// The consumer FRE skip switches don't skip the GEiC FRE, nor complete the
+// consumer FRE.
 TEST_P(GlicEnablingGeicFreSkipSwitchTest, DoesNotCompleteGeicFre) {
   ASSERT_TRUE(GlicKeyedService::Get(profile()));
   EXPECT_FALSE(GlicEnabling::HasConsentedForProfile(profile()));
@@ -2613,26 +2529,6 @@ TEST_P(GlicEnablingGeicFreSkipSwitchTest, DoesNotCompleteGeicFre) {
 
 INSTANTIATE_TEST_SUITE_P(All,
                          GlicEnablingGeicFreSkipSwitchTest,
-                         testing::Values(switches::kGlicAutomation,
-                                         switches::kGlicAlwaysSkipFre));
-
-class GlicEnablingGeicWithoutGeicFreSkipSwitchTest
-    : public GlicEnablingGeicFreSwitchTestBase {
- protected:
-  GlicEnablingGeicWithoutGeicFreSkipSwitchTest()
-      : GlicEnablingGeicFreSwitchTestBase(/*geic_fre_enabled=*/false) {}
-};
-
-// Without `features::kGeicFre`, the consumer FRE switches don't apply to GEiC.
-TEST_P(GlicEnablingGeicWithoutGeicFreSkipSwitchTest,
-       DoesNotCompleteConsumerFre) {
-  ASSERT_TRUE(GlicKeyedService::Get(profile()));
-  EXPECT_EQ(profile()->GetPrefs()->GetInteger(prefs::kGlicCompletedFre),
-            std::to_underlying(prefs::FreStatus::kNotStarted));
-}
-
-INSTANTIATE_TEST_SUITE_P(All,
-                         GlicEnablingGeicWithoutGeicFreSkipSwitchTest,
                          testing::Values(switches::kGlicAutomation,
                                          switches::kGlicAlwaysSkipFre));
 
@@ -4968,12 +4864,9 @@ TEST_F(GlicEnablingGeicPolicyTest, GeicEnabledWithoutConsumerAccountChecks) {
             RequiredExperimentalOptIn::kGlic);
 }
 
-// With `features::kGeicFre` enabled, Gemini Enterprise enablement requires
-// completing the GEiC FRE rather than the consumer FRE.
+// Gemini Enterprise enablement requires completing the GEiC FRE rather than the
+// consumer FRE.
 TEST_F(GlicEnablingGeicPolicyTest, GeicFreControlsConsentInEnablement) {
-  base::test::ScopedFeatureList geic_fre_feature;
-  geic_fre_feature.InitAndEnableFeature(features::kGeicFre);
-
   // Completing the consumer FRE does not consent the GEiC profile.
   profile()->GetPrefs()->SetInteger(
       prefs::kGlicCompletedFre,

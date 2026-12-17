@@ -18,7 +18,7 @@ class GlicFreStore;
 std::unique_ptr<GlicFreStore> CreateGeminiFreStore();
 
 // The Gemini Enterprise in Chrome (GEiC) FRE, stored per GE instance (see
-// geic_fre.h). Always completed without `features::kGeicFre`.
+// geic_fre.h).
 std::unique_ptr<GlicFreStore> CreateGeminiEnterpriseFreStore();
 
 }  // namespace glic

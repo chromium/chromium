@@ -304,12 +304,10 @@ TEST_F(GlicEnablingNativeFreTest, SelectionOutcomeSplitsNotReadyReasons) {
 class GlicEnablingNativeFreGeicTest : public GlicEnablingNativeFreTest {
  public:
   GlicEnablingNativeFreGeicTest() {
-    geic_feature_list_.InitWithFeaturesAndParameters(
-        {{features::kGeic,
-          {{"enabled", "true"},
-           {"geic-guest-url", "https://business.gemini.google/home/cid/abc"}}},
-         {features::kGeicFre, {}}},
-        {});
+    geic_feature_list_.InitAndEnableFeatureWithParameters(
+        features::kGeic,
+        {{"enabled", "true"},
+         {"geic-guest-url", "https://business.gemini.google/home/cid/abc"}});
   }
 
  private:

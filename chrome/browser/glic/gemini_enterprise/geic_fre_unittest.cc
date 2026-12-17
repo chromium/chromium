@@ -49,13 +49,12 @@ constexpr char kFreKey[] =
 // shared with geic_fre.cc, since it is persisted and must not change.
 constexpr char kStatusKey[] = "status";
 
-// Enables GEiC and the GEiC FRE in `feature_list`, with `guest_url` as the
+// Enables GEiC in `feature_list`, with `guest_url` as the
 // `features::kGeicGuestURL` Finch param.
 void InitGeicFeatures(base::test::ScopedFeatureList& feature_list,
                       const std::string& guest_url) {
   feature_list.InitWithFeaturesAndParameters(
-      {{features::kGeic, {{"enabled", "true"}, {"geic-guest-url", guest_url}}},
-       {features::kGeicFre, {}}},
+      {{features::kGeic, {{"enabled", "true"}, {"geic-guest-url", guest_url}}}},
       // Not needed for the GEiC FRE. Keeps profiles from being Glic-eligible,
       // which would create a `GlicKeyedService` this fixture doesn't support.
       {features::kGlic});
@@ -107,20 +106,11 @@ class GeicFreTest : public testing::Test {
   std::unique_ptr<TestingProfile> profile_;
 };
 
-TEST_F(GeicFreTest, EnabledWithFeatureAndGeic) {
+TEST_F(GeicFreTest, NullProfile) {
   EXPECT_TRUE(GetFreStatus(profile_.get()).has_value());
   EXPECT_EQ(GetFreStatus(nullptr), std::nullopt);
-}
-
-TEST_F(GeicFreTest, DisabledWithoutGeicFreFeature) {
-  base::test::ScopedFeatureList disabled;
-  disabled.InitAndDisableFeature(features::kGeicFre);
-  TestingProfile profile;
-
-  EXPECT_EQ(GetFreStatus(&profile), std::nullopt);
-
-  CompleteFre(&profile);
-  EXPECT_TRUE(profile.GetPrefs()->GetDict(prefs::kGeicCompletedFre).empty());
+  CompleteFre(nullptr);
+  ResetFre(nullptr);
 }
 
 TEST_F(GeicFreTest, DefaultsToNotStarted) {
@@ -229,21 +219,6 @@ TEST_F(GeicFreTest, ResetFreIsNoOpWithoutEntry) {
   ResetFre(profile_.get());
   EXPECT_EQ(pref_changes, 0);
   EXPECT_EQ(GetFreStatus(profile_.get()), GeicFreStatus::kNotStarted);
-}
-
-TEST_F(GeicFreTest, ResetFreIsNoOpWhenGeicFreDoesNotApply) {
-  base::test::ScopedFeatureList disabled;
-  disabled.InitAndDisableFeature(features::kGeicFre);
-  TestingProfile profile;
-  ASSERT_EQ(GetFreStatus(&profile), std::nullopt);
-  ScopedDictPrefUpdate(profile.GetPrefs(), prefs::kGeicCompletedFre)
-      ->Set(kFreKey,
-            base::DictValue().Set(
-                kStatusKey, std::to_underlying(GeicFreStatus::kCompleted)));
-
-  ResetFre(&profile);
-  EXPECT_EQ(profile.GetPrefs()->GetDict(prefs::kGeicCompletedFre).size(), 1u);
-  ResetFre(nullptr);
 }
 
 TEST_F(GeicFreTest, LatchesGuestUrl) {

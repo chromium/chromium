@@ -114,11 +114,6 @@ class GeminiEnterpriseGlicFreStore final : public GlicFreStore {
   ~GeminiEnterpriseGlicFreStore() override = default;
 
   prefs::FreStatus GetStatus(Profile* profile) const override {
-    // Not enforced if `features::kGeicFre` is disabled, e.g. as a kill switch.
-    // TODO(b/581395107): Remove along with `features::kGeicFre`.
-    if (!base::FeatureList::IsEnabled(features::kGeicFre)) {
-      return prefs::FreStatus::kCompleted;
-    }
     // Fails closed if the GEiC FRE status is unavailable.
     return geic::GetFreStatus(profile) == geic::prefs::GeicFreStatus::kCompleted
                ? prefs::FreStatus::kCompleted

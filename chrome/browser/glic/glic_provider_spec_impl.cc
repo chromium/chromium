@@ -564,15 +564,11 @@ class GeminiEnterpriseGlicProviderSpec final : public GlicProviderSpec,
 
   const GeicSpec* GetGeicSpec() const override { return this; }
 
-  // Without `features::kGeicFre`, every GEiC profile reads as consented (see
-  // `GeminiEnterpriseGlicFreStore::GetStatus()`), so anchoring would also show
-  // the entry point to profiles that never onboarded.
   // TODO(b/589847184): The anchored error state uses the consumer copy and help
   // link; switch to Gemini Enterprise ones.
   bool SupportsAnchoredEntryPoint() const override {
-    return base::FeatureList::IsEnabled(features::kGeicFre) &&
-           base::FeatureList::IsEnabled(
-               features::kGeicAnchorEntryPointForOnboardedUsers);
+    return base::FeatureList::IsEnabled(
+        features::kGeicAnchorEntryPointForOnboardedUsers);
   }
 
   const GlicFreStore& GetFreStore() const override { return *fre_store_; }

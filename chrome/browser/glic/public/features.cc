@@ -307,10 +307,6 @@ const base::FeatureParam<std::string> kGeicSelectableStages{
 
 BASE_FEATURE(kGeicAllowAssistantSwitch, base::FEATURE_DISABLED_BY_DEFAULT);
 
-// Default-enabled platforms: all (gates FRE completion whenever GEiC is
-// active).
-BASE_FEATURE(kGeicFre, base::FEATURE_ENABLED_BY_DEFAULT);
-
 // Default-enabled platforms: all (launched on desktop; already enabled by
 // default on Android).
 BASE_FEATURE(kGlicHotkeyLocalScope, base::FEATURE_ENABLED_BY_DEFAULT);

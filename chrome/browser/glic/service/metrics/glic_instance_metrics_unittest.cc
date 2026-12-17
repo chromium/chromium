@@ -6248,17 +6248,7 @@ TEST_F(GlicInstanceMetricsTest,
                                      0);
 }
 
-class GlicInstanceMetricsGeicFreTest : public GlicInstanceMetricsGeicTest {
- protected:
-  GlicInstanceMetricsGeicFreTest() {
-    geic_fre_feature_list_.InitAndEnableFeature(features::kGeicFre);
-  }
-
- private:
-  base::test::ScopedFeatureList geic_fre_feature_list_;
-};
-
-TEST_F(GlicInstanceMetricsGeicFreTest, EnterpriseGeicOnboardingAccept) {
+TEST_F(GlicInstanceMetricsGeicTest, EnterpriseGeicOnboardingAccept) {
   geic_metrics_->OnOpen(mojom::InvocationSource::kOsButton,
                         ShowOptions::ForSidePanel(mock_tab_));
   geic_metrics_->OnOnboardingCompleted();
@@ -6290,7 +6280,7 @@ TEST_F(GlicInstanceMetricsGeicFreTest, EnterpriseGeicOnboardingAccept) {
       mojom::InvocationSource::kOsButton, 1);
 }
 
-TEST_F(GlicInstanceMetricsGeicFreTest, EnterpriseGeicOnboardingDismissed) {
+TEST_F(GlicInstanceMetricsGeicTest, EnterpriseGeicOnboardingDismissed) {
   geic_metrics_->OnOpen(mojom::InvocationSource::kOsButton,
                         ShowOptions::ForSidePanel(mock_tab_));
   geic_metrics_->OnClose();

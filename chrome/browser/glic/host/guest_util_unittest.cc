@@ -1692,8 +1692,7 @@ TEST_F(GuestUtilTest, GetSsrMode_IndependentConsentedAndFreSsrFlags) {
 }
 
 TEST_F(GuestUtilMultiInstanceTest, GetSsrMode_GeicProviderRespectsGeicSsrOnly) {
-  base::test::ScopedFeatureList geic_feature_list;
-  geic_feature_list.InitWithFeatures({features::kGeic, features::kGeicFre}, {});
+  base::test::ScopedFeatureList geic_feature_list(features::kGeic);
   TestingProfile* profile = CreateTestingProfileWithGeicPolicyUrl(
       "https://business.gemini.google/home/cid/abc123", "geic_ssr_profile");
   ASSERT_EQ(GetGlicProviderSpec(profile).GetSettingsSectionId(),

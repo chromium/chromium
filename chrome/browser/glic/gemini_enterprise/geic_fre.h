@@ -31,12 +31,11 @@ class GlicProviderLatchFactory;
 namespace geic {
 
 // Returns the GEiC FRE status for `profile`'s GE instance, or `std::nullopt` if
-// `features::kGeicFre` is disabled. Fails closed:
-// returns `kNotStarted` if the entry is missing or invalid. Returns
-// `kCompleted` with `--geic-always-skip-fre`.
+// `profile` is null. Fails closed: returns `kNotStarted` if the entry is
+// missing or invalid. Returns `kCompleted` with `--geic-always-skip-fre`.
 //
 // Compare the result with `==` only: `GetFreStatus(p) != kCompleted` is also
-// true when the GEiC FRE doesn't apply.
+// true when `p` is null.
 std::optional<prefs::GeicFreStatus> GetFreStatus(Profile* profile);
 
 // Like `GetFreStatus()`, but for the GE instance with `guest_url_key` (see

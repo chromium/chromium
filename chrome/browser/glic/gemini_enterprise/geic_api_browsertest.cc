@@ -328,15 +328,11 @@ IN_PROC_BROWSER_TEST_F(GlicGeicApiBrowserTest, testSignInPauseStateGeic) {
 class GlicGeicFreApiBrowserTest : public GlicGeicApiBrowserTest {
  public:
   GlicGeicFreApiBrowserTest() {
-    geic_fre_feature_list_.InitAndEnableFeature(features::kGeicFre);
     // Start with neither FRE completed. The GEiC FRE ignores this, since it
     // can only be completed.
     glic_test_environment().SetFreStatusForNewProfiles(
         prefs::FreStatus::kNotStarted);
   }
-
- private:
-  base::test::ScopedFeatureList geic_fre_feature_list_;
 };
 
 // The onboarding API completes the GEiC FRE and skips the consumer-only

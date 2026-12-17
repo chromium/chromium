@@ -39,28 +39,20 @@ namespace {
 
 constexpr char kGeicGuestUrl[] = "https://business.gemini.google/side-panel";
 
-std::vector<base::test::FeatureRef> GetEnabledFeatures(bool geic,
-                                                       bool geic_fre) {
+std::vector<base::test::FeatureRef> GetEnabledFeatures(bool geic) {
   std::vector<base::test::FeatureRef> enabled =
       GetDefaultEnabledGlicTestFeatures();
   if (geic) {
     enabled.push_back(features::kGeic);
   }
-  if (geic_fre) {
-    enabled.push_back(features::kGeicFre);
-  }
   return enabled;
 }
 
-std::vector<base::test::FeatureRef> GetDisabledFeatures(bool geic,
-                                                        bool geic_fre) {
+std::vector<base::test::FeatureRef> GetDisabledFeatures(bool geic) {
   std::vector<base::test::FeatureRef> disabled =
       GetDefaultDisabledGlicTestFeatures();
   if (!geic) {
     disabled.push_back(features::kGeic);
-  }
-  if (!geic_fre) {
-    disabled.push_back(features::kGeicFre);
   }
   return disabled;
 }
@@ -71,14 +63,13 @@ class GlicSettingsPageBrowserTestBase : public InProcessBrowserTest {
  public:
   // `fre_status` is passed to `GlicTestEnvironmentConfig`. It sets the FRE of
   // the profile's provider, so it is the GEiC FRE for GEiC profiles.
-  GlicSettingsPageBrowserTestBase(
+  explicit GlicSettingsPageBrowserTestBase(
       bool geic,
-      bool geic_fre,
       std::optional<prefs::FreStatus> fre_status = prefs::FreStatus::kCompleted)
       : geic_(geic),
         glic_test_env_({.fre_status = fre_status},
-                       GetEnabledFeatures(geic, geic_fre),
-                       GetDisabledFeatures(geic, geic_fre)) {}
+                       GetEnabledFeatures(geic),
+                       GetDisabledFeatures(geic)) {}
 
   void SetUpCommandLine(base::CommandLine* command_line) override {
     InProcessBrowserTest::SetUpCommandLine(command_line);
@@ -144,8 +135,7 @@ class GlicSettingsPageBrowserTest : public GlicSettingsPageBrowserTestBase,
                                     public testing::WithParamInterface<bool> {
  public:
   GlicSettingsPageBrowserTest()
-      : GlicSettingsPageBrowserTestBase(/*geic=*/GetParam(),
-                                        /*geic_fre=*/false) {}
+      : GlicSettingsPageBrowserTestBase(/*geic=*/GetParam()) {}
 
   static std::string PrintParam(const testing::TestParamInfo<bool>& info) {
     return info.param ? "Geic" : "Gemini";
@@ -184,14 +174,12 @@ INSTANTIATE_TEST_SUITE_P(,
                          &GlicSettingsPageBrowserTest::PrintParam);
 
 // The provider's section stays hidden until the provider's FRE is completed.
-// For GEiC, this requires `features::kGeicFre`.
 class GlicSettingsPageFreBrowserTest
     : public GlicSettingsPageBrowserTestBase,
       public testing::WithParamInterface<bool> {
  public:
   GlicSettingsPageFreBrowserTest()
       : GlicSettingsPageBrowserTestBase(/*geic=*/GetParam(),
-                                        /*geic_fre=*/GetParam(),
                                         /*fre_status=*/std::nullopt) {}
 };
 
@@ -224,27 +212,6 @@ INSTANTIATE_TEST_SUITE_P(,
                          GlicSettingsPageFreBrowserTest,
                          testing::Bool(),
                          &GlicSettingsPageBrowserTest::PrintParam);
-
-// Without `features::kGeicFre`, GEiC profiles are consented without an FRE, so
-// the Gemini Enterprise section is shown before any FRE.
-class GlicSettingsPageGeicWithoutFreBrowserTest
-    : public GlicSettingsPageBrowserTestBase {
- public:
-  GlicSettingsPageGeicWithoutFreBrowserTest()
-      : GlicSettingsPageBrowserTestBase(/*geic=*/true,
-                                        /*geic_fre=*/false,
-                                        /*fre_status=*/std::nullopt) {}
-};
-
-IN_PROC_BROWSER_TEST_F(GlicSettingsPageGeicWithoutFreBrowserTest,
-                       ShowsSectionWithoutFre) {
-  ASSERT_TRUE(service()->enabling().HasConsented());
-
-  NavigateToSettings();
-  EXPECT_EQ(GetLoadTimeString("aiSettingsSection"),
-            kGeminiEnterpriseSettingsSectionId);
-  EXPECT_TRUE(GetLoadTimeBoolean("showAiPage"));
-}
 
 }  // namespace
 }  // namespace glic

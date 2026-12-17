@@ -169,12 +169,11 @@ void MaybeMigrateAutoAssistantSelection(
   // Only the FRE of the Gemini Enterprise instance this profile would latch to
   // counts, since consent doesn't carry across instances.
   const std::string guest_url_key = resolved_guest_url->GetGuestUrlKey();
-  // As in the provider switch notice, FRE-bypass users (`kGeicFre` disabled or
-  // `--geic-always-skip-fre`) count as onboarded.
+  // As in the provider switch notice, FRE-bypass users
+  // (`--geic-always-skip-fre`) count as onboarded.
   const std::optional<geic::prefs::GeicFreStatus> fre_status =
       geic::GetFreStatusForGuestUrlKey(pass_key, &profile, guest_url_key);
-  if (fre_status.has_value() &&
-      *fre_status != geic::prefs::GeicFreStatus::kCompleted) {
+  if (fre_status != geic::prefs::GeicFreStatus::kCompleted) {
     return;
   }
   prefs.SetInteger(prefs::kGlicAssistantSelection,
