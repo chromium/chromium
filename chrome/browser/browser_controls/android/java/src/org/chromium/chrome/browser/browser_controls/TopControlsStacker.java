@@ -177,6 +177,7 @@ public class TopControlsStacker implements BrowserControlsStateProvider.Observer
     private @Nullable BrowserControlsOffsetTagsInfo mTopControlsOffsetTagInfo;
     private boolean mIsMinHeightShrinking;
     private boolean mHasAnimationLayer;
+    private boolean mCurrentlyAnimating;
 
     private @Nullable PendingRequest mPendingRequest;
     private boolean mIsUpdatingLayers;
@@ -416,7 +417,8 @@ public class TopControlsStacker implements BrowserControlsStateProvider.Observer
                         : "All layers with minHeight should be added before a scrollable layer.";
             }
 
-            layer.updateOffsetTag(hasMinHeight ? null : mTopControlsOffsetTagInfo);
+            layer.updateOffsetTag(
+                    (hasMinHeight || mCurrentlyAnimating) ? null : mTopControlsOffsetTagInfo);
         }
         mTotalHeight = totalHeight;
         mMinHeight = minHeight;
@@ -493,7 +495,8 @@ public class TopControlsStacker implements BrowserControlsStateProvider.Observer
         // 0. Checking if we are in animation. Render driven offsets currently cannot handle layer
         // animation at different speed. So if any of the layer attempts to animation, we'll have to
         // let browser take over the offset calculation.
-        offsetsAppliedByBrowser |= mHasAnimationLayer;
+        boolean isAnimating = mHasAnimationLayer || mCurrentlyAnimating;
+        offsetsAppliedByBrowser |= isAnimating;
 
         // 1. Calculate the offset based on the current layer position. In this step, the controls
         // are classified into scrollable and non-scrollable layer, and all the layers are display
@@ -512,7 +515,7 @@ public class TopControlsStacker implements BrowserControlsStateProvider.Observer
         // updates to layer that's changed from visible -> hidden.
 
         // The algorithm adjust layer's offset based on whether the control is showing or hiding.
-        if (mHasAnimationLayer && initialTopOffset != 0) {
+        if (isAnimating && initialTopOffset != 0) {
             // When animated size change, the browser controls will try to ensure it snaps to its
             // resting position. We'll use the minHeight as comparison first, then compare the
             // topOffset.
@@ -781,6 +784,40 @@ public class TopControlsStacker implements BrowserControlsStateProvider.Observer
         // Inform any controls that there was a change to the top controls height.
         for (TopControlLayer topControlLayer : mControls.values()) {
             topControlLayer.onTopControlLayerHeightChanged(topControlsHeight, topControlsMinHeight);
+        }
+    }
+
+    @Override
+    public void onTopControlsHeightAnimationStarted() {
+        mCurrentlyAnimating = true;
+        for (@TopControlType int type : STACK_ORDER) {
+            TopControlLayer layer = mControls.get(type);
+            if (layer == null) continue;
+            layer.updateOffsetTag(null);
+        }
+    }
+
+    @Override
+    public void onTopControlsHeightAnimationEnded() {
+        mCurrentlyAnimating = false;
+        if (mTopControlsOffsetTagInfo != null && !mHasAnimationLayer) {
+            for (@TopControlType int type : STACK_ORDER) {
+                TopControlLayer layer = mControls.get(type);
+                if (isLayerHidden(layer)
+                        || !layer.contributesToTotalHeight()
+                        || isLayerHiding(layer)) {
+                    continue;
+                }
+                if (!doesLayerHasMinHeight(layer)) {
+                    layer.updateOffsetTag(mTopControlsOffsetTagInfo);
+                }
+            }
+        }
+        if (!mControls.isEmpty()) {
+            repositionLayers(
+                    mBrowserControlsSizer.getTopControlOffset(),
+                    mBrowserControlsSizer.getTopControlsMinHeightOffset(),
+                    isBrowserControlsVisibilityForced());
         }
     }
 

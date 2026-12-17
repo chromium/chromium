@@ -707,9 +707,15 @@ public class BrowserControlsManager implements ActivityStateListener, BrowserCon
 
     private void bottomControlsAnimationMaybeStarted(
             int oldHeight, int oldMinHeight, int newHeight, int newMinHeight) {
+        bottomControlsAnimationMaybeStarted(
+                oldHeight, oldMinHeight, newHeight, newMinHeight, getBottomControlOffset());
+    }
+
+    private void bottomControlsAnimationMaybeStarted(
+            int oldHeight, int oldMinHeight, int newHeight, int newMinHeight, int initialOffset) {
         mHasBottomControlsHeightAnimation = isHeightChangeAnimationRunning();
         if (mHasBottomControlsHeightAnimation) {
-            mBottomAnimationInitialOffset = getBottomControlOffset();
+            mBottomAnimationInitialOffset = initialOffset;
             for (BrowserControlsStateProvider.Observer obs : mControlsObservers) {
                 obs.onBottomControlsHeightAnimationStarted();
             }
@@ -798,9 +804,25 @@ public class BrowserControlsManager implements ActivityStateListener, BrowserCon
 
     private void topControlsAnimationMaybeStarted(
             int oldHeight, int oldMinHeight, int newHeight, int newMinHeight) {
-        mHasTopControlsHeightAnimation = isHeightChangeAnimationRunning();
+        topControlsAnimationMaybeStarted(
+                oldHeight, oldMinHeight, newHeight, newMinHeight, getTopControlOffset());
+    }
+
+    private void topControlsAnimationMaybeStarted(
+            int oldHeight, int oldMinHeight, int newHeight, int newMinHeight, int initialOffset) {
+        boolean wasAnimating = mHasTopControlsHeightAnimation;
+        mHasTopControlsHeightAnimation =
+                isHeightChangeAnimationRunning()
+                        && (oldHeight != newHeight || oldMinHeight != newMinHeight);
         if (mHasTopControlsHeightAnimation) {
-            mTopAnimationInitialOffset = getTopControlOffset();
+            mTopAnimationInitialOffset = initialOffset;
+            for (BrowserControlsStateProvider.Observer obs : mControlsObservers) {
+                obs.onTopControlsHeightAnimationStarted();
+            }
+        } else if (wasAnimating) {
+            for (BrowserControlsStateProvider.Observer obs : mControlsObservers) {
+                obs.onTopControlsHeightAnimationEnded();
+            }
         }
         if (!isVisibilityForced()) {
             updateTopControlsOffsetTagConstraints(oldHeight, oldMinHeight, newHeight, newMinHeight);
@@ -809,6 +831,9 @@ public class BrowserControlsManager implements ActivityStateListener, BrowserCon
 
     private void topControlsAnimationEnded() {
         mHasTopControlsHeightAnimation = false;
+        for (BrowserControlsStateProvider.Observer obs : mControlsObservers) {
+            obs.onTopControlsHeightAnimationEnded();
+        }
         if (!isVisibilityForced()) {
             updateTopControlsOffsetTagConstraints(
                     mTopControlsHeight,
@@ -1030,23 +1055,10 @@ public class BrowserControlsManager implements ActivityStateListener, BrowserCon
                             && canAnimateNativeBrowserControls();
             final int oldTopControlsHeight = mTopControlsHeight;
             final int oldTopControlsMinHeight = mTopControlsMinHeight;
+            final int oldTopControlOffset = getTopControlOffset();
             final int oldBottomControlsHeight = mBottomControlsHeight;
             final int oldBottomControlsMinHeight = mBottomControlsMinHeight;
-            if (browserAnimatesPositionChange) {
-                // Stop the running animation, which also ends its height change animations.
-                cancelControlsAnimator();
-            } else {
-                topControlsAnimationMaybeStarted(
-                        oldTopControlsHeight,
-                        oldTopControlsMinHeight,
-                        newTopControlsHeight,
-                        newTopControlsMinHeight);
-                bottomControlsAnimationMaybeStarted(
-                        oldBottomControlsHeight,
-                        oldBottomControlsMinHeight,
-                        newBottomControlsHeight,
-                        newBottomControlsMinHeight);
-            }
+            final int oldBottomControlOffset = getBottomControlOffset();
 
             // Only one pending update to browser controls params can be in-flight at once, so we
             // need to fully update all params before notifying that the params have changed via
@@ -1070,6 +1082,24 @@ public class BrowserControlsManager implements ActivityStateListener, BrowserCon
             } else {
                 mRendererTopControlOffset = 0;
                 mRendererBottomControlOffset = 0;
+            }
+
+            if (browserAnimatesPositionChange) {
+                // Stop the running animation, which also ends its height change animations.
+                cancelControlsAnimator();
+            } else {
+                topControlsAnimationMaybeStarted(
+                        oldTopControlsHeight,
+                        oldTopControlsMinHeight,
+                        newTopControlsHeight,
+                        newTopControlsMinHeight,
+                        oldTopControlOffset);
+                bottomControlsAnimationMaybeStarted(
+                        oldBottomControlsHeight,
+                        oldBottomControlsMinHeight,
+                        newBottomControlsHeight,
+                        newBottomControlsMinHeight,
+                        oldBottomControlOffset);
             }
 
             for (BrowserControlsStateProvider.Observer obs : mControlsObservers) {

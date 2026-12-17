@@ -1966,4 +1966,70 @@ public class TopControlsStackerUnitTest {
 
         verify(mBrowserControlsSizer, never()).setTopControlsHeight(anyInt(), anyInt());
     }
+
+    @Test
+    public void testAnimatedPositionSwitch_ScrollableTopScalpStaysPinnedAtZero() {
+        doReturn(false).when(mBrowserControlsSizer).offsetOverridden();
+        BrowserControlsOffsetTagsInfo offsetTagsInfo = new BrowserControlsOffsetTagsInfo();
+        mTopControlsStacker.onOffsetTagsInfoChanged(
+                new BrowserControlsOffsetTagsInfo(),
+                offsetTagsInfo,
+                BrowserControlsState.BOTH,
+                false);
+
+        // Start on a viewport-fit=cover page with toolbar at BOTTOM: scrollable TOP_SCALP (24px)
+        // is visible at yOffset=0 and TOOLBAR (100px) is HIDDEN.
+        TestLayer topScalp = TestLayer.topScalpLayer();
+        topScalp.mScrollBehavior = ScrollBehavior.DEFAULT_SCROLLABLE;
+        TestLayer toolbar = TestLayer.toolbarLayer();
+        toolbar.mVisibility = TopControlVisibility.HIDDEN;
+        mTopControlsStacker.addControl(topScalp);
+        mTopControlsStacker.addControl(toolbar);
+        mTopControlsStacker.requestLayerUpdateSync(false);
+        topScalp.assertOffset(0);
+        topScalp.assertHasOffsetTags(offsetTagsInfo);
+
+        // Simulate ToolbarPositionController animated switch BOTTOM -> TOP (24 -> 124, initial
+        // topControlOffset = -100): TOP_SCALP must drop its OffsetTag and stay clamped at 0 while
+        // TOOLBAR starts tucked behind TOP_SCALP (-76) and slides down to 24.
+        toolbar.mVisibility = TopControlVisibility.VISIBLE;
+        mTopControlsStacker.updateLayerVisibilitiesAndSizes();
+        doReturn(-100).when(mBrowserControlsSizer).getTopControlOffset();
+        mTopControlsStacker.onTopControlsHeightAnimationStarted();
+        mTopControlsStacker.requestLayerUpdateSync(false);
+
+        topScalp.assertHasNoOffsetTags();
+        toolbar.assertHasNoOffsetTags();
+        topScalp.assertOffset(0);
+        toolbar.assertOffset(-76);
+
+        // Mid-animation frame (topOffset = -40): TOP_SCALP stays at 0, TOOLBAR slides to -16.
+        mTopControlsStacker.onControlsOffsetChanged(-40, 0, false, 0, 0, false, false, false);
+        topScalp.assertOffset(0);
+        toolbar.assertOffset(-16);
+
+        // End of animation (topOffset = 0): both layers settle at resting offsets and regain tags.
+        doReturn(0).when(mBrowserControlsSizer).getTopControlOffset();
+        mTopControlsStacker.onControlsOffsetChanged(0, 0, false, 0, 0, false, false, false);
+        mTopControlsStacker.onTopControlsHeightAnimationEnded();
+        topScalp.assertOffset(0);
+        toolbar.assertOffset(24);
+        topScalp.assertHasOffsetTags(offsetTagsInfo);
+        toolbar.assertHasOffsetTags(offsetTagsInfo);
+
+        // Reverse animated switch TOP -> BOTTOM (124 -> 24, renderer shrinks from +100 -> 0):
+        // TOP_SCALP must stay clamped at 0 rather than floating down to +100.
+        toolbar.mVisibility = TopControlVisibility.HIDDEN;
+        mTopControlsStacker.updateLayerVisibilitiesAndSizes();
+        mTopControlsStacker.onTopControlsHeightAnimationStarted();
+        mTopControlsStacker.requestLayerUpdateSync(false);
+        mTopControlsStacker.onControlsOffsetChanged(100, 0, false, 0, 0, false, false, false);
+        topScalp.assertHasNoOffsetTags();
+        topScalp.assertOffset(0);
+
+        mTopControlsStacker.onControlsOffsetChanged(0, 0, false, 0, 0, false, false, false);
+        mTopControlsStacker.onTopControlsHeightAnimationEnded();
+        topScalp.assertOffset(0);
+        topScalp.assertHasOffsetTags(offsetTagsInfo);
+    }
 }

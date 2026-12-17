@@ -79,6 +79,12 @@ public interface BrowserControlsStateProvider {
         /** Called when the height of the top controls are changed. */
         default void onTopControlsHeightChanged(int topControlsHeight, int topControlsMinHeight) {}
 
+        /** Called when the animation of the height of the top controls starts. */
+        default void onTopControlsHeightAnimationStarted() {}
+
+        /** Called when the animation of the height of the top controls ends. */
+        default void onTopControlsHeightAnimationEnded() {}
+
         /** Called when the visibility of the controls container changes. */
         default void onAndroidControlsVisibilityChanged(int visibility) {}
 

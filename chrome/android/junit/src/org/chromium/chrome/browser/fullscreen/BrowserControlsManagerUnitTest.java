@@ -955,6 +955,57 @@ public class BrowserControlsManagerUnitTest {
     }
 
     @Test
+    public void testTopControlsHeightAnimation() {
+        when(mBrowserControlsManager.getTab()).thenReturn(null);
+        mBrowserControlsManager.setAnimateBrowserControlsHeightChanges(true);
+        Mockito.clearInvocations(mBrowserControlsStateProviderObserver);
+
+        mBrowserControlsManager.setTopControlsHeight(TOOLBAR_HEIGHT + 10, 10);
+        verify(mBrowserControlsStateProviderObserver).onTopControlsHeightAnimationStarted();
+
+        if (mBrowserControlsManager.getControlsAnimatorForTesting() != null) {
+            mBrowserControlsManager.getControlsAnimatorForTesting().end();
+        }
+        verify(mBrowserControlsStateProviderObserver).onTopControlsHeightAnimationEnded();
+    }
+
+    @Test
+    public void testSetControlsPosition_endsRunningTopAnimationAfterUpdatingState() {
+        mBrowserControlsManager.setAnimateBrowserControlsHeightChanges(true);
+        mBrowserControlsManager.setTopControlsHeight(TOOLBAR_HEIGHT + 20, 0);
+        assertTrue(mBrowserControlsManager.hasTopControlsHeightAnimationForTesting());
+
+        simulateRendererOffsets(-20, TOOLBAR_HEIGHT, 0);
+        assertEquals(-20, mBrowserControlsManager.getTopControlOffset());
+        assertTrue(mBrowserControlsManager.hasTopControlsHeightAnimationForTesting());
+
+        int[] observedPosition = new int[] {-1};
+        int[] observedHeight = new int[] {-1};
+        int[] observedOffset = new int[] {Integer.MIN_VALUE};
+        int[] endedCount = new int[] {0};
+        BrowserControlsStateProvider.Observer stateCaptureObserver =
+                new BrowserControlsStateProvider.Observer() {
+                    @Override
+                    public void onTopControlsHeightAnimationEnded() {
+                        endedCount[0]++;
+                        observedPosition[0] = mBrowserControlsManager.getControlsPosition();
+                        observedHeight[0] = mBrowserControlsManager.getTopControlsHeight();
+                        observedOffset[0] = mBrowserControlsManager.getTopControlOffset();
+                    }
+                };
+        mBrowserControlsManager.addObserver(stateCaptureObserver);
+
+        mBrowserControlsManager.setAnimateBrowserControlsHeightChanges(false);
+        setControlsPosition(ControlsPosition.BOTTOM, 0);
+
+        assertEquals(1, endedCount[0]);
+        assertEquals(ControlsPosition.BOTTOM, observedPosition[0]);
+        assertEquals(0, observedHeight[0]);
+        assertEquals(0, observedOffset[0]);
+        assertFalse(mBrowserControlsManager.hasTopControlsHeightAnimationForTesting());
+    }
+
+    @Test
     public void testSetControlsPosition_visibilityForced_animationNotEndedOnFrameZero() {
         setControlsPosition(ControlsPosition.BOTTOM, 0);
         doReturn(true).when(mBrowserControlsManager).isVisibilityForced();

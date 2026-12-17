@@ -904,4 +904,88 @@ public class TopToolbarOverlayMediatorTest {
         verify(mTab, atLeastOnce()).addObserver(mTabObserverCaptor.capture());
         return mediator;
     }
+
+    @Test
+    public void testOffsetTag_topHeightAnimation_clearsAndRestoresTopTag() {
+        BrowserControlsOffsetTagsInfo offsetTagsInfo = new BrowserControlsOffsetTagsInfo();
+        doReturn(ControlsPosition.BOTTOM)
+                .when(mBrowserControlsVisibilityManager)
+                .getControlsPosition();
+        mMediator.updateOffsetTag(offsetTagsInfo);
+
+        // Simulate animated BOTTOM -> TOP switch where both top and bottom height animations start
+        // and TopControlsStacker clears the offset tag during the top height animation.
+        doReturn(ControlsPosition.TOP)
+                .when(mBrowserControlsVisibilityManager)
+                .getControlsPosition();
+        mBrowserControlsObserverCaptor.getValue().onTopControlsHeightAnimationStarted();
+        mBrowserControlsObserverCaptor.getValue().onBottomControlsHeightAnimationStarted();
+        mMediator.updateOffsetTag(null);
+        mBrowserControlsObserverCaptor.getValue().onControlsPositionChanged(ControlsPosition.TOP);
+        assertNull(mModel.get(TopToolbarOverlayProperties.TOOLBAR_OFFSET_TAG));
+
+        // Observer order 1: TopControlsStacker restores the tag before this mediator sees
+        // onTopControlsHeightAnimationEnded(). Tag stays suppressed until the animation ends.
+        mMediator.updateOffsetTag(offsetTagsInfo);
+        assertNull(mModel.get(TopToolbarOverlayProperties.TOOLBAR_OFFSET_TAG));
+
+        mBrowserControlsObserverCaptor.getValue().onTopControlsHeightAnimationEnded();
+        assertEquals(
+                offsetTagsInfo.getTopControlsOffsetTag(),
+                mModel.get(TopToolbarOverlayProperties.TOOLBAR_OFFSET_TAG));
+
+        // Observer order 2: onTopControlsHeightAnimationEnded() runs before TopControlsStacker
+        // re-supplies the tag. Tag stays null until TopControlsStacker supplies it.
+        mBrowserControlsObserverCaptor.getValue().onTopControlsHeightAnimationStarted();
+        mMediator.updateOffsetTag(null);
+        assertNull(mModel.get(TopToolbarOverlayProperties.TOOLBAR_OFFSET_TAG));
+
+        mBrowserControlsObserverCaptor.getValue().onTopControlsHeightAnimationEnded();
+        assertNull(mModel.get(TopToolbarOverlayProperties.TOOLBAR_OFFSET_TAG));
+
+        mMediator.updateOffsetTag(offsetTagsInfo);
+        assertEquals(
+                offsetTagsInfo.getTopControlsOffsetTag(),
+                mModel.get(TopToolbarOverlayProperties.TOOLBAR_OFFSET_TAG));
+    }
+
+    @Test
+    public void testOffsetTag_atTop_doesNotBypassTopControlsStacker() {
+        BrowserControlsOffsetTagsInfo offsetTagsInfo = new BrowserControlsOffsetTagsInfo();
+        doReturn(ControlsPosition.TOP)
+                .when(mBrowserControlsVisibilityManager)
+                .getControlsPosition();
+        mBrowserControlsObserverCaptor
+                .getValue()
+                .onOffsetTagsInfoChanged(null, offsetTagsInfo, 0, false);
+
+        // TopControlsStacker intentionally clears the tag at TOP (e.g. scrolling disabled).
+        mMediator.updateOffsetTag(null);
+        assertNull(mModel.get(TopToolbarOverlayProperties.TOOLBAR_OFFSET_TAG));
+
+        // Ending a bottom or top height animation or receiving a TOP position callback must not
+        // fall back to mLatestOffsetTagsInfo and re-attach the top tag.
+        mBrowserControlsObserverCaptor.getValue().onBottomControlsHeightAnimationStarted();
+        mBrowserControlsObserverCaptor.getValue().onBottomControlsHeightAnimationEnded();
+        assertNull(mModel.get(TopToolbarOverlayProperties.TOOLBAR_OFFSET_TAG));
+
+        mBrowserControlsObserverCaptor.getValue().onTopControlsHeightAnimationStarted();
+        mBrowserControlsObserverCaptor.getValue().onTopControlsHeightAnimationEnded();
+        assertNull(mModel.get(TopToolbarOverlayProperties.TOOLBAR_OFFSET_TAG));
+
+        mBrowserControlsObserverCaptor.getValue().onControlsPositionChanged(ControlsPosition.TOP);
+        assertNull(mModel.get(TopToolbarOverlayProperties.TOOLBAR_OFFSET_TAG));
+
+        // Switching to BOTTOM falls back to mLatestOffsetTagsInfo since this mediator owns tag
+        // application at BOTTOM.
+        doReturn(ControlsPosition.BOTTOM)
+                .when(mBrowserControlsVisibilityManager)
+                .getControlsPosition();
+        mBrowserControlsObserverCaptor
+                .getValue()
+                .onControlsPositionChanged(ControlsPosition.BOTTOM);
+        assertEquals(
+                offsetTagsInfo.getBottomControlsOffsetTag(),
+                mModel.get(TopToolbarOverlayProperties.TOOLBAR_OFFSET_TAG));
+    }
 }

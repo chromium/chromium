@@ -131,7 +131,9 @@ public class TopToolbarOverlayMediator implements ThemeColorObserver {
     private float mViewportHeight;
 
     private @Nullable BrowserControlsOffsetTagsInfo mBrowserControlsOffsetTagsInfo;
-    private boolean mCurrentlyAnimating;
+    private @Nullable BrowserControlsOffsetTagsInfo mLatestOffsetTagsInfo;
+    private boolean mBottomControlsCurrentlyAnimating;
+    private boolean mTopControlsCurrentlyAnimating;
 
     private float mAnimatedProgress;
     private float mTargetProgress;
@@ -315,6 +317,7 @@ public class TopToolbarOverlayMediator implements ThemeColorObserver {
                             BrowserControlsOffsetTagsInfo offsetTagsInfo,
                             @BrowserControlsState int constraints,
                             boolean shouldUpdateOffsets) {
+                        mLatestOffsetTagsInfo = offsetTagsInfo;
                         // Offset tag application is handled by TopControlsStacker when
                         // browser controls is at the top.
                         if (getControlsPosition() == ControlsPosition.BOTTOM) {
@@ -328,7 +331,7 @@ public class TopToolbarOverlayMediator implements ThemeColorObserver {
 
                     @Override
                     public void onControlsPositionChanged(int controlsPosition) {
-                        updateOffsetTag(mBrowserControlsOffsetTagsInfo);
+                        updateOffsetTag(getOffsetTagsInfoForCurrentPosition());
                         Tab tab = mTabSupplier.get();
                         if (tab != null) {
                             updateThemeColor(tab);
@@ -338,14 +341,26 @@ public class TopToolbarOverlayMediator implements ThemeColorObserver {
 
                     @Override
                     public void onBottomControlsHeightAnimationStarted() {
-                        mCurrentlyAnimating = true;
+                        mBottomControlsCurrentlyAnimating = true;
                         updateOffsetTag(mBrowserControlsOffsetTagsInfo);
                     }
 
                     @Override
                     public void onBottomControlsHeightAnimationEnded() {
-                        mCurrentlyAnimating = false;
+                        mBottomControlsCurrentlyAnimating = false;
+                        updateOffsetTag(getOffsetTagsInfoForCurrentPosition());
+                    }
+
+                    @Override
+                    public void onTopControlsHeightAnimationStarted() {
+                        mTopControlsCurrentlyAnimating = true;
                         updateOffsetTag(mBrowserControlsOffsetTagsInfo);
+                    }
+
+                    @Override
+                    public void onTopControlsHeightAnimationEnded() {
+                        mTopControlsCurrentlyAnimating = false;
+                        updateOffsetTag(getOffsetTagsInfoForCurrentPosition());
                     }
                 };
         mBrowserControlsVisibilityManager.addObserver(mBrowserControlsObserver);
@@ -406,14 +421,29 @@ public class TopToolbarOverlayMediator implements ThemeColorObserver {
         return originalContentOffset - offset;
     }
 
+    private @Nullable BrowserControlsOffsetTagsInfo getOffsetTagsInfoForCurrentPosition() {
+        // TopControlsStacker owns offset tag assignment at TOP and may intentionally clear
+        // mBrowserControlsOffsetTagsInfo (e.g. when scrolling is disabled or a layer is animating).
+        // Only fall back to mLatestOffsetTagsInfo at BOTTOM, where this mediator owns tag
+        // application and mBrowserControlsOffsetTagsInfo may have been cleared while at TOP.
+        if (getControlsPosition() == ControlsPosition.BOTTOM
+                && mBrowserControlsOffsetTagsInfo == null) {
+            return mLatestOffsetTagsInfo;
+        }
+        return mBrowserControlsOffsetTagsInfo;
+    }
+
     void updateOffsetTag(@Nullable BrowserControlsOffsetTagsInfo offsetTagsInfo) {
         mBrowserControlsOffsetTagsInfo = offsetTagsInfo;
-        // During a bottom controls height animation, BottomControlsStacker drops the bottom offset
-        // tags and positions bottom layers itself from the renderer's per-frame offsets, which a
-        // bottom-anchored toolbar follows via LEGACY_CONTENT_OFFSET. A top-anchored toolbar isn't
-        // part of that animation and is still moved by viz with the top tag, so keep applying it
-        // (e.g. as soon as an animated swap moves the toolbar to the top).
-        if (mCurrentlyAnimating && getControlsPosition() == ControlsPosition.BOTTOM) {
+        if (offsetTagsInfo != null) {
+            mLatestOffsetTagsInfo = offsetTagsInfo;
+        }
+        // During a top or bottom controls height animation, the respective stacker drops its offset
+        // tags and positions its layers from the renderer's per-frame offsets. Suppress only the
+        // animating side's tag so an unrelated animation on the opposite side doesn't block us.
+        if ((mBottomControlsCurrentlyAnimating && getControlsPosition() == ControlsPosition.BOTTOM)
+                || (mTopControlsCurrentlyAnimating
+                        && getControlsPosition() == ControlsPosition.TOP)) {
             mModel.set(TopToolbarOverlayProperties.TOOLBAR_OFFSET_TAG, null);
             return;
         }

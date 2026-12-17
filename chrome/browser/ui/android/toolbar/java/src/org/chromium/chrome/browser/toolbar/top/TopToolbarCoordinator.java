@@ -1216,6 +1216,7 @@ public class TopToolbarCoordinator implements Toolbar, TopControlLayer {
 
         // Remove the offset tag on animation starts, so the toolbar does not set the yOffset
         // while the compositor moves the layer with offset tags.
+        mLayerYOffset = latestYOffset;
         mOverlayCoordinator.setOffsetTagInfo(null);
         updateSceneLayerYOffset(/* includeMinHeightBoundary= */ true);
     }
