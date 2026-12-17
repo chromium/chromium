@@ -22,6 +22,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "build/build_config.h"
 #include "chrome/browser/enterprise/connectors/reporting/realtime_reporting_client.h"
 #include "chrome/browser/enterprise/connectors/reporting/realtime_reporting_client_factory.h"
 #include "chrome/browser/enterprise/connectors/test/deep_scanning_test_utils.h"
@@ -58,6 +59,7 @@
 #include "ui/base/clipboard/test/clipboard_test_util.h"
 #include "ui/base/clipboard/test/test_clipboard.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/base/ui_base_switches.h"
 #include "ui/views/window/dialog_delegate.h"
 #include "url/gurl.h"
 #include "url/origin.h"
@@ -81,6 +83,12 @@ class GeicClipboardPolicyBrowserTest : public GlicBrowserTest {
                                     GetGuestURL().spec());
     command_line->AppendSwitch(geic::kGeicAllowAnyGuestURLSwitch);
     command_line->AppendSwitch(::switches::kGlicDev);
+#if BUILDFLAG(IS_MAC)
+    // On Mac, focus may not return to the browser window after an animated
+    // dialog closes in browser_tests. Disable dialog animations so tests can
+    // refocus the page.
+    command_line->AppendSwitch(::switches::kDisableModalAnimations);
+#endif
   }
 
   void SetUpOnMainThread() override {
