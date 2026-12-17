@@ -218,7 +218,9 @@ void ScreenSecurityController::OnScreenAccessStart(
 void ScreenSecurityController::OnScreenAccessStop() {
   StopAllSessions(/*is_screen_access=*/true);
 
-  if (features::IsVideoConferenceEnabled()) {
+  // Keep the indicator visible while a remoting session is still active.
+  if (features::IsVideoConferenceEnabled() ||
+      !remoting_share_stop_callbacks_.empty()) {
     return;
   }
 
@@ -242,6 +244,14 @@ void ScreenSecurityController::OnRemotingScreenShareStart(
 
 void ScreenSecurityController::OnRemotingScreenShareStop() {
   StopAllSessions(/*is_screen_access=*/false);
+
+  // Local screen access only drives the privacy indicator when VideoConference
+  // is disabled and not casting (see `OnScreenAccessStart()`).
+  if (!features::IsVideoConferenceEnabled() &&
+      !screen_access_stop_callbacks_.empty() && !is_casting_) {
+    return;
+  }
+
   UpdatePrivacyIndicatorsScreenShareStatus(
       /*is_screen_sharing=*/false,
       /*is_remote_screen_sharing_notification=*/true);

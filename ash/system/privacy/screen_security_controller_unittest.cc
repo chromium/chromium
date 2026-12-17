@@ -4,6 +4,8 @@
 
 #include "ash/system/privacy/screen_security_controller.h"
 
+#include <string>
+
 #include "ash/constants/ash_constants.h"
 #include "ash/constants/ash_features.h"
 #include "ash/constants/notifier_catalogs.h"
@@ -256,6 +258,77 @@ TEST_F(ScreenSecurityControllerTest, RemotingScreenShareTrayItemIndicator) {
 
   Shell::Get()->system_tray_notifier()->NotifyRemotingScreenShareStop();
   ExpectPrivacyIndicatorsVisible(/*visible=*/false);
+}
+
+TEST_F(ScreenSecurityControllerTest,
+       OverlappingSessionsKeepPrivacyIndicatorVisible) {
+  UpdateDisplay("400x300,400x300");
+  auto* notifier = Shell::Get()->system_tray_notifier();
+
+  // Stopping local screen access must not hide the indicator while remoting is
+  // still active.
+  notifier->NotifyRemotingScreenShareStart(base::DoNothing());
+  notifier->NotifyScreenAccessStart(base::DoNothing(), base::DoNothing(),
+                                    std::u16string());
+  ExpectPrivacyIndicatorsVisible(/*visible=*/true);
+
+  notifier->NotifyScreenAccessStop();
+  ExpectPrivacyIndicatorsVisible(/*visible=*/true);
+
+  notifier->NotifyRemotingScreenShareStop();
+  ExpectPrivacyIndicatorsVisible(/*visible=*/false);
+
+  // Stopping remoting must not hide the indicator while local screen access is
+  // still active.
+  notifier->NotifyScreenAccessStart(base::DoNothing(), base::DoNothing(),
+                                    std::u16string());
+  notifier->NotifyRemotingScreenShareStart(base::DoNothing());
+  ExpectPrivacyIndicatorsVisible(/*visible=*/true);
+
+  notifier->NotifyRemotingScreenShareStop();
+  ExpectPrivacyIndicatorsVisible(/*visible=*/true);
+
+  notifier->NotifyScreenAccessStop();
+  ExpectPrivacyIndicatorsVisible(/*visible=*/false);
+}
+
+TEST_F(ScreenSecurityControllerTest,
+       RemotingStopClearsIndicatorWhenVideoConferenceEnabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(
+      features::kFeatureManagementVideoConference);
+
+  auto* notifier = Shell::Get()->system_tray_notifier();
+  notifier->NotifyScreenAccessStart(base::DoNothing(), base::DoNothing(),
+                                    std::u16string());
+  notifier->NotifyRemotingScreenShareStart(base::DoNothing());
+  ExpectPrivacyIndicatorsVisible(/*visible=*/true);
+
+  // When VideoConference is enabled, local screen access uses
+  // `VideoConferenceTray` rather than `PrivacyIndicatorsTrayItemView`, so
+  // stopping remoting clears the privacy indicator.
+  notifier->NotifyRemotingScreenShareStop();
+  ExpectPrivacyIndicatorsVisible(/*visible=*/false);
+
+  notifier->NotifyScreenAccessStop();
+}
+
+TEST_F(ScreenSecurityControllerTest, RemotingStopClearsIndicatorWhenCasting) {
+  auto* shell = Shell::Get();
+  auto* notifier = shell->system_tray_notifier();
+  shell->OnCastingSessionStartedOrStopped(/*started=*/true);
+  notifier->NotifyScreenAccessStart(base::DoNothing(), base::DoNothing(),
+                                    std::u16string());
+  notifier->NotifyRemotingScreenShareStart(base::DoNothing());
+  ExpectPrivacyIndicatorsVisible(/*visible=*/true);
+
+  // Casting sessions do not drive `PrivacyIndicatorsTrayItemView`, so stopping
+  // remoting clears the privacy indicator.
+  notifier->NotifyRemotingScreenShareStop();
+  ExpectPrivacyIndicatorsVisible(/*visible=*/false);
+
+  notifier->NotifyScreenAccessStop();
+  shell->OnCastingSessionStartedOrStopped(/*started=*/false);
 }
 
 TEST_F(ScreenSecurityControllerTest,
