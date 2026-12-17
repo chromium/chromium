@@ -4178,6 +4178,10 @@
       status: "stable",
     },
     {
+      name: "HTMLParserFramesetOkSpaceOnly",
+      status: "stable",
+    },
+    {
       // Feature flag for optimizing HTML parser yielding when the document is
       // render-blocked only on document parsing (e.g. <link rel="expect">).
       // https://crbug.com/40278624

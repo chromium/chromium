@@ -166,6 +166,22 @@ static inline bool IsAllWhitespaceOrReplacementCharacters(
       .IsAllSpecialCharacters<IsHTMLSpaceOrReplacementCharacter>();
 }
 
+// https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inbody
+// In the "in body" insertion mode, the tokenizer has already dropped U+0000
+// characters (ShouldSkipNullCharacters in Data/RCDATA/RAWTEXT), so any
+// U+FFFD reaching here came from the source literally or from a character
+// reference and must clear frameset-ok. Foreign content takes a separate
+// path (see
+// https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign)
+// because its tokenizer converts U+0000 to U+FFFD and the two origins are
+// indistinguishable without extra tracking.
+inline bool ClearsFramesetOkInBody(const StringView& characters) {
+  if (RuntimeEnabledFeatures::HTMLParserFramesetOkSpaceOnlyEnabled()) {
+    return !IsAllWhitespace(characters);
+  }
+  return !IsAllWhitespaceOrReplacementCharacters(characters);
+}
+
 // The following macros are used in switch statements for some common types.
 // They are defined so that they can look like a normal case statement, e.g.:
 //   case FOO_CASES:
@@ -2930,8 +2946,9 @@ void HTMLTreeBuilder::ProcessCharacterBufferForInBody(
   tree_.ReconstructTheActiveFormattingElements();
   StringView characters = buffer.TakeRemaining();
   tree_.InsertTextNode(characters);
-  if (frameset_ok_ && !IsAllWhitespaceOrReplacementCharacters(characters))
+  if (frameset_ok_ && ClearsFramesetOkInBody(characters)) {
     frameset_ok_ = false;
+  }
 }
 
 void HTMLTreeBuilder::ProcessEndOfFile(AtomicHTMLToken* token) {
@@ -3210,8 +3227,9 @@ void HTMLTreeBuilder::ProcessTokenInForeignContent(AtomicHTMLToken* token) {
   if (token->GetType() == HTMLToken::kCharacter) {
     const String& characters = token->Characters();
     tree_.InsertTextNode(characters);
-    if (frameset_ok_ && !IsAllWhitespaceOrReplacementCharacters(characters))
+    if (frameset_ok_ && !IsAllWhitespaceOrReplacementCharacters(characters)) {
       frameset_ok_ = false;
+    }
     return;
   }
 
