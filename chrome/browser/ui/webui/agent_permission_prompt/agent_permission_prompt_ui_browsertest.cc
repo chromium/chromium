@@ -213,6 +213,89 @@ IN_PROC_BROWSER_TEST_F(AgentPermissionPromptUIAgentsDisabledBrowserTest,
   EXPECT_FALSE(config.IsWebUIEnabled(GetProfile()));
 }
 
+IN_PROC_BROWSER_TEST_F(AgentPermissionPromptUIEnabledBrowserTest,
+                       FrontendRendersPromptAndHandlesAllowDeny) {
+  content::WebContents* web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  const int tab_id = extensions::ExtensionTabUtil::GetTabId(web_contents);
+  const base::UnguessableToken token = base::UnguessableToken::Create();
+  agents::ChromePermissionPromptState::CreateForWebContents(web_contents,
+                                                            token);
+  auto* state =
+      agents::ChromePermissionPromptState::FromWebContents(web_contents);
+  ASSERT_TRUE(state);
+
+  auto request = agents::mojom::ChromePermissionRequest::New();
+  request->actuate_tab_ids = {tab_id};
+  request->origins.push_back(url::Origin::Create(GURL("https://example.com")));
+  state->UpdateRequest("Test Agent", std::move(request));
+
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents, GURL(chrome::kChromeUIAgentPermissionPromptURL)));
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return content::EvalJs(
+               web_contents,
+               "(() => {"
+               "  const app = "
+               "document.querySelector('agent-permission-prompt-app');"
+               "  const sr = app && app.shadowRoot;"
+               "  if (!sr) return false;"
+               "  const title = "
+               "sr.querySelector('#dialog-title')?.textContent?.trim();"
+               "  const select = sr.querySelector('.mode-select')?.value;"
+               "  const origin = "
+               "sr.querySelector('.origin-label')?.textContent?.trim();"
+               "  return title === 'Test Agent wants to' && select === "
+               "'actuate' && origin === 'example.com';"
+               "})()")
+        .ExtractBool();
+  }));
+
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return !state->preferred_overlay_size().IsEmpty(); }));
+
+  ASSERT_TRUE(
+      content::ExecJs(web_contents,
+                      "document.querySelector('agent-permission-prompt-app')"
+                      "  .shadowRoot.querySelector('#allow-btn').click();"));
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return state->last_decision() ==
+           agents::ChromePermissionPromptState::Decision::kAllowed;
+  }));
+
+  // Updating with a new request resets the decision, preserves http:// scheme,
+  // and re-enables Deny.
+  auto request2 = agents::mojom::ChromePermissionRequest::New();
+  request2->origins.push_back(
+      url::Origin::Create(GURL("http://insecure.test")));
+  state->UpdateRequest("Test Agent", std::move(request2));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return content::EvalJs(
+               web_contents,
+               "(() => {"
+               "  const sr = "
+               "document.querySelector('agent-permission-prompt-app')?."
+               "shadowRoot;"
+               "  const origin = "
+               "sr?.querySelector('.origin-label')?.textContent?.trim();"
+               "  const denyBtn = sr?.querySelector('#deny-btn');"
+               "  return origin === 'http://insecure.test' && Boolean(denyBtn) "
+               "&& !denyBtn.disabled;"
+               "})()")
+        .ExtractBool();
+  }));
+
+  ASSERT_TRUE(
+      content::ExecJs(web_contents,
+                      "document.querySelector('agent-permission-prompt-app')"
+                      "  .shadowRoot.querySelector('#deny-btn').click();"));
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return state->last_decision() ==
+           agents::ChromePermissionPromptState::Decision::kDenied;
+  }));
+}
+
 IN_PROC_BROWSER_TEST_F(AgentPermissionPromptUIDisabledBrowserTest,
                        BlockedWhenFeatureDisabled) {
   AgentPermissionPromptUIConfig config;
