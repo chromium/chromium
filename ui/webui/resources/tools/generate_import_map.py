@@ -22,7 +22,7 @@ _TEST_LOADER_TEMPLATE = """<!DOCTYPE html>
   <script type="importmap">%(import_map)s</script>
 </head>
 <body>
-  <script src="//webui-test/mocha.js"></script>
+  <script src="%(mocha_url)s"></script>
   <script type="module" src="test_loader.js"></script>
 </body>
 </html>"""
@@ -66,7 +66,22 @@ def _iter_manifest_imports(manifest_path):
       yield import_path, target_url
 
 
-def _add_import_mapping(imports, import_path, target_url):
+def _apply_scheme(target_url, scheme):
+  if scheme == 'relative':
+    return target_url
+  if target_url.startswith('//'):
+    return f'{scheme}:{target_url}'
+  disallowed_prefix = (
+    'chrome-untrusted://' if scheme == 'chrome' else 'chrome://'
+  )
+  assert not target_url.startswith(disallowed_prefix), (
+    f'Target URL "{target_url}" is incompatible with scheme "{scheme}"'
+  )
+  return target_url
+
+
+def _add_import_mapping(imports, import_path, target_url, scheme='relative'):
+  target_url = _apply_scheme(target_url, scheme)
   if import_path in imports:
     assert imports[import_path] == target_url, (
       f'Conflicting import map entries for {import_path}: '
@@ -76,7 +91,7 @@ def _add_import_mapping(imports, import_path, target_url):
   imports[import_path] = target_url
 
 
-def _add_metadata_entries(imports, entries):
+def _add_metadata_entries(imports, entries, scheme='relative'):
   for entry in entries:
     assert '|' in entry, f'Invalid metadata entry: {entry}'
     import_path, target_url = entry.split('|', 1)
@@ -87,7 +102,7 @@ def _add_metadata_entries(imports, entries):
     assert not import_path.endswith('/') or target_url.endswith('/'), (
       f'Invalid metadata entry (prefix target must end with "/"): {entry}'
     )
-    _add_import_mapping(imports, import_path, target_url)
+    _add_import_mapping(imports, import_path, target_url, scheme)
 
 
 def main(argv):
@@ -95,6 +110,11 @@ def main(argv):
   parser.add_argument('--self_repo_dir', required=True)
   parser.add_argument('--metadata_file')
   parser.add_argument('--manifest_files', nargs='*', default=[])
+  parser.add_argument(
+    '--scheme',
+    choices=['relative', 'chrome', 'chrome-untrusted'],
+    default='relative',
+  )
   parser.add_argument('--in_files', nargs='+', required=True)
   parser.add_argument('--in_folder', required=True)
   parser.add_argument('--out_folder', required=True)
@@ -109,21 +129,28 @@ def main(argv):
     f'Invalid self_repo_dir: {args.self_repo_dir}'
   )
   import_map = {'imports': {}}
-  _add_import_mapping(import_map['imports'], f'{self_repo_dir}/', '/')
+  _add_import_mapping(
+    import_map['imports'], f'{self_repo_dir}/', '/', args.scheme
+  )
   # Map shared WebUI test helpers so test modules loaded via `test_loader.html`
   # (or directly via `RunTestWithoutTestLoader`) can use repo-relative imports.
   # Mirrors `SetJSModuleDefaults()`, which already allows `//webui-test` in CSP.
   _add_import_mapping(
-    import_map['imports'], 'chrome/test/data/webui/', '//webui-test/'
+    import_map['imports'],
+    'chrome/test/data/webui/',
+    '//webui-test/',
+    args.scheme,
   )
   if args.metadata_file:
     metadata_path = os.path.normpath(os.path.join(_CWD, args.metadata_file))
     with open(metadata_path, 'r', encoding='utf-8') as f:
-      _add_metadata_entries(import_map['imports'], json.load(f))
+      _add_metadata_entries(import_map['imports'], json.load(f), args.scheme)
   for manifest in args.manifest_files:
     manifest_path = os.path.normpath(os.path.join(_CWD, manifest))
     for import_path, target_url in _iter_manifest_imports(manifest_path):
-      _add_import_mapping(import_map['imports'], import_path, target_url)
+      _add_import_mapping(
+        import_map['imports'], import_path, target_url, args.scheme
+      )
 
   import_map_json = json.dumps(import_map)
   import_map_html = _IMPORTMAP_TEMPLATE % {'import_map': import_map_json}
@@ -167,7 +194,10 @@ def main(argv):
       f.write(output)
 
   # Generate test_loader.html using the template and the map.
-  test_loader_html = _TEST_LOADER_TEMPLATE % {'import_map': import_map_json}
+  test_loader_html = _TEST_LOADER_TEMPLATE % {
+    'import_map': import_map_json,
+    'mocha_url': _apply_scheme('//webui-test/mocha.js', args.scheme),
+  }
   test_loader_file = os.path.join(out_folder, 'test_loader.html')
   with open(test_loader_file, 'w', encoding='utf-8', newline='') as f:
     f.write(test_loader_html)

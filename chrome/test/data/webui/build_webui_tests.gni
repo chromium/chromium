@@ -112,17 +112,17 @@ template("build_webui_tests") {
       assert(!defined(invoker.is_chrome_untrusted),
              "is_chrome_untrusted cannot be specified when webui_deps is set.")
       path_mappings += [ "chrome/test/data/webui/*|${_webui_test_tsc_dir}" ]
-      webui_context_type = "repo_paths"
+      import_urls_type = "repo_paths"
       map_root_dir_paths = true
     } else {
       path_mappings += [ "//webui-test/*|${_webui_test_tsc_dir}" ]
       if (defined(invoker.is_chrome_untrusted) && invoker.is_chrome_untrusted) {
         path_mappings +=
             [ "chrome-untrusted://webui-test/*|${_webui_test_tsc_dir}" ]
-        webui_context_type = "untrusted"
+        import_urls_type = "untrusted"
       } else {
         path_mappings += [ "chrome://webui-test/*|${_webui_test_tsc_dir}" ]
-        webui_context_type = "trusted"
+        import_urls_type = "trusted"
       }
     }
     in_files = files

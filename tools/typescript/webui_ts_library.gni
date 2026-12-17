@@ -17,7 +17,6 @@ template("webui_ts_library") {
                            "manifest_excludes",
                            "map_root_dir_paths",
                            "enable_source_maps",
-                           "webui_context_type",
                            "testonly",
                          ])
 
@@ -32,14 +31,22 @@ template("webui_ts_library") {
     webui_path_mappings(path_mappings_target) {
       forward_variables_from(invoker,
                              [
+                               "import_urls_type",
                                "manifest_deps",
                                "manifest_files",
+                               "webui_context_type",
                              ])
       if (defined(invoker.deps)) {
         ts_deps = invoker.deps
       }
       visibility = [ ":$ts_library_target" ]
     }
+  } else {
+    not_needed(invoker,
+               [
+                 "import_urls_type",
+                 "webui_context_type",
+               ])
   }
 
   ts_library(ts_library_target) {

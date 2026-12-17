@@ -623,7 +623,7 @@ class TsLibraryTest(unittest.TestCase):
         os.path.relpath(gen_dir, _CWD),
         '--raw_deps',
         '//ui/webui/resources/js:build_ts',
-        '--webui_context_type',
+        '--import_urls_type',
         'repo_paths',
         '--output_suffix',
         'repo_paths',

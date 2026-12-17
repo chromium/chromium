@@ -72,25 +72,25 @@ class PathMappingsTest(unittest.TestCase):
     self._assert_output(gen_dir, 'trusted_mappings_expected.json')
 
   def testUntrusted(self):
-    self._additional_flags = ['--webui_context_type', 'untrusted']
+    self._additional_flags = ['--import_urls_type', 'untrusted']
     self._out_folder = tempfile.mkdtemp(dir=_CWD)
     gen_dir = self._build_path_map()
     self._assert_output(gen_dir, 'untrusted_mappings_expected.json')
 
   def testRelative(self):
-    self._additional_flags = ['--webui_context_type', 'relative']
+    self._additional_flags = ['--import_urls_type', 'relative']
     self._out_folder = tempfile.mkdtemp(dir=_CWD)
     gen_dir = self._build_path_map()
     self._assert_output(gen_dir, 'relative_only_mappings_expected.json')
 
   def testTrustedOnly(self):
-    self._additional_flags = ['--webui_context_type', 'trusted_only']
+    self._additional_flags = ['--import_urls_type', 'trusted_only']
     self._out_folder = tempfile.mkdtemp(dir=_CWD)
     gen_dir = self._build_path_map()
     self._assert_output(gen_dir, 'trusted_only_mappings_expected.json')
 
   def testRepoPaths(self):
-    self._additional_flags = ['--webui_context_type', 'repo_paths']
+    self._additional_flags = ['--import_urls_type', 'repo_paths']
     self._out_folder = tempfile.mkdtemp(dir=_CWD)
     gen_dir = self._build_path_map()
     self._assert_output(gen_dir, 'repo_paths_mappings_expected.json')
@@ -130,7 +130,7 @@ class PathMappingsTest(unittest.TestCase):
     self._additional_flags = [
       '--platform',
       'chromeos_ash',
-      '--webui_context_type',
+      '--import_urls_type',
       'untrusted',
     ]
     self._out_folder = tempfile.mkdtemp(dir=_CWD)
@@ -234,7 +234,7 @@ class PathMappingsTest(unittest.TestCase):
         plain_ts_manifest,
         # Passing a duplicate identical manifest entry should be deduplicated.
         shared_manifest,
-        '--webui_context_type',
+        '--import_urls_type',
         'trusted_only',
         '--output_suffix',
         'test_mappings',
@@ -284,7 +284,7 @@ class PathMappingsTest(unittest.TestCase):
         '//ui/webui/resources/mojo:build_ts',
         '--manifest_files',
         shared_manifest,
-        '--webui_context_type',
+        '--import_urls_type',
         'repo_paths',
         '--output_suffix',
         'test_mappings_repo_paths',

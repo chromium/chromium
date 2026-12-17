@@ -79,5 +79,16 @@ template("generate_import_map") {
       args += [ "--manifest_files" ] +
               rebase_path(invoker.manifest_files, root_build_dir)
     }
+
+    if (defined(invoker.scheme)) {
+      assert(
+          invoker.scheme == "relative" || invoker.scheme == "chrome" ||
+              invoker.scheme == "chrome-untrusted",
+          "Invalid generate_import_map() scheme '${invoker.scheme}'. Must be 'relative', 'chrome', or 'chrome-untrusted'.")
+      args += [
+        "--scheme",
+        invoker.scheme,
+      ]
+    }
   }
 }

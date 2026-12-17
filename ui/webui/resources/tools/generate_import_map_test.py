@@ -514,6 +514,136 @@ class GenerateImportMapTest(unittest.TestCase):
           ]
         )
 
+  def testSchemeRewritesSchemeRelativeUrls(self):
+    in_dir = os.path.join(self._temp_dir, 'in')
+    out_dir = os.path.join(self._temp_dir, 'out')
+    os.makedirs(in_dir)
+
+    with open(os.path.join(in_dir, 'index.html'), 'w', encoding='utf-8') as f:
+      f.write('<!DOCTYPE html><html><head></head></html>')
+
+    manifest_file = os.path.join(self._temp_dir, 'mojo.json')
+    with open(manifest_file, 'w', encoding='utf-8') as f:
+      json.dump(
+        {
+          'entries': [
+            {
+              'base_dir': 'gen/ui/webui/resources/tsc/mojo',
+              'serve_path_prefix': '//resources/mojo',
+              'files': ['url/mojom/url.mojom-webui.js'],
+            }
+          ]
+        },
+        f,
+      )
+
+    for scheme in ['chrome', 'chrome-untrusted']:
+      scheme_metadata_file = os.path.join(
+        self._temp_dir, f'metadata_{scheme}.json'
+      )
+      with open(scheme_metadata_file, 'w', encoding='utf-8') as f:
+        json.dump(
+          [
+            'ui/webui/resources/js/|//resources/js/',
+            f'ui/webui/resources/js/|{scheme}://resources/js/',
+            (
+              'third_party/lit/v3_0/lit.rollup.js|'
+              '//resources/lit/v3_0/lit.rollup.js'
+            ),
+            f'chrome/browser/resources/explicit/|{scheme}://explicit/',
+            'chrome/browser/resources/shared/|/shared/',
+          ],
+          f,
+        )
+
+      scheme_out_dir = os.path.join(out_dir, scheme)
+      generate_import_map.main(
+        [
+          '--in_folder',
+          in_dir,
+          '--out_folder',
+          scheme_out_dir,
+          '--self_repo_dir',
+          'chrome/browser/resources/pdf',
+          '--metadata_file',
+          scheme_metadata_file,
+          '--manifest_files',
+          manifest_file,
+          '--scheme',
+          scheme,
+          '--in_files',
+          'index.html',
+        ]
+      )
+
+      with open(
+        os.path.join(scheme_out_dir, 'index.html'), 'r', encoding='utf-8'
+      ) as f:
+        html_out = f.read()
+      with open(
+        os.path.join(scheme_out_dir, 'test_loader.html'), 'r', encoding='utf-8'
+      ) as f:
+        test_loader_out = f.read()
+
+      expected_map = {
+        'imports': {
+          'chrome/browser/resources/pdf/': '/',
+          'chrome/test/data/webui/': f'{scheme}://webui-test/',
+          'ui/webui/resources/js/': f'{scheme}://resources/js/',
+          'third_party/lit/v3_0/lit.rollup.js': (
+            f'{scheme}://resources/lit/v3_0/lit.rollup.js'
+          ),
+          'chrome/browser/resources/explicit/': f'{scheme}://explicit/',
+          'chrome/browser/resources/shared/': '/shared/',
+          'url/mojom/url.mojom-webui.js': (
+            f'{scheme}://resources/mojo/url/mojom/url.mojom-webui.js'
+          ),
+        }
+      }
+      expected_tag = (
+        f'<script type="importmap">{json.dumps(expected_map)}</script>'
+      )
+      self.assertIn(expected_tag, html_out)
+      self.assertIn(expected_tag, test_loader_out)
+      self.assertIn(
+        f'<script src="{scheme}://webui-test/mocha.js"></script>',
+        test_loader_out,
+      )
+
+  def testSchemeRejectsIncompatibleExplicitScheme(self):
+    in_dir = os.path.join(self._temp_dir, 'in')
+    out_dir = os.path.join(self._temp_dir, 'out')
+    os.makedirs(in_dir)
+
+    with open(os.path.join(in_dir, 'index.html'), 'w', encoding='utf-8') as f:
+      f.write('<!DOCTYPE html><html><head></head></html>')
+
+    metadata_file = os.path.join(self._temp_dir, 'mismatch.json')
+    cases = [
+      ('chrome', 'foo/bar.js|chrome-untrusted://foo/bar.js'),
+      ('chrome-untrusted', 'foo/bar.js|chrome://foo/bar.js'),
+    ]
+    for scheme, entry in cases:
+      with open(metadata_file, 'w', encoding='utf-8') as f:
+        json.dump([entry], f)
+      with self.assertRaisesRegex(AssertionError, 'incompatible with scheme'):
+        generate_import_map.main(
+          [
+            '--in_folder',
+            in_dir,
+            '--out_folder',
+            out_dir,
+            '--self_repo_dir',
+            'chrome/browser/resources/foo',
+            '--metadata_file',
+            metadata_file,
+            '--scheme',
+            scheme,
+            '--in_files',
+            'index.html',
+          ]
+        )
+
 
 if __name__ == '__main__':
   unittest.main()

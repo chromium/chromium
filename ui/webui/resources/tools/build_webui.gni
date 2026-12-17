@@ -98,18 +98,35 @@ template("build_webui") {
     generate_grd_target_name = "build_grdp"
   }
 
+  assert(
+      !defined(invoker.import_urls_type) ||
+          !defined(invoker.webui_context_type),
+      "Specify only 'import_urls_type', not both 'import_urls_type' and deprecated 'webui_context_type'.")
+
+  if (defined(invoker.import_urls_type)) {
+    _invoker_import_urls_type = invoker.import_urls_type
+  } else if (defined(invoker.webui_context_type)) {
+    _invoker_import_urls_type = invoker.webui_context_type
+  }
+
   use_repo_paths = false
   if (defined(invoker.entrypoint_html_files)) {
     assert(
-        !defined(invoker.webui_context_type),
-        "webui_context_type cannot be specified when entrypoint_html_files is set.")
+        !defined(_invoker_import_urls_type),
+        "import_urls_type/webui_context_type cannot be specified when entrypoint_html_files is set.")
     use_repo_paths = true
-  } else if (defined(invoker.webui_context_type) &&
-             invoker.webui_context_type == "repo_paths") {
+  } else if (defined(_invoker_import_urls_type) &&
+             _invoker_import_urls_type == "repo_paths") {
     assert(
         generate_grdp || defined(invoker.import_map_serve_prefix),
-        "webui_context_type = \"repo_paths\" can only be set directly when generate_grdp = true or import_map_serve_prefix is set; otherwise set entrypoint_html_files.")
+        "import_urls_type = \"repo_paths\" can only be set directly when generate_grdp = true or import_map_serve_prefix is set; otherwise set entrypoint_html_files.")
     use_repo_paths = true
+  }
+
+  if (defined(invoker.import_map_scheme)) {
+    assert(
+        defined(invoker.entrypoint_html_files),
+        "import_map_scheme can only be specified when entrypoint_html_files is set.")
   }
 
   generate_code_cache = false
@@ -207,7 +224,7 @@ template("build_webui") {
     if (!generate_grdp) {
       # Non-grdp targets need an import map to resolve bare repo-relative Mojo
       # specifiers at runtime. Non-empty `entrypoint_html_files` and
-      # `!defined(grd_resource_path_prefix)` are asserted below.
+      # `grd_resource_path_prefix` restrictions are asserted below.
       assert(
           defined(invoker.entrypoint_html_files),
           "entrypoint_html_files must be specified when mojo_deps is used in a non-grdp target.")
@@ -294,9 +311,15 @@ template("build_webui") {
            "entrypoint_html_files cannot be used when generate_grdp is true.")
     assert(invoker.entrypoint_html_files != [],
            "entrypoint_html_files cannot be empty.")
+
+    # Component extensions (which set `import_map_scheme = "chrome"`) package
+    # their resources under `grd_resource_path_prefix` as their extension root
+    # directory, so files are still served at `/` at runtime.
     assert(
-        !defined(invoker.grd_resource_path_prefix),
-        "entrypoint_html_files cannot be used with grd_resource_path_prefix.")
+        !defined(invoker.grd_resource_path_prefix) ||
+            (defined(invoker.import_map_scheme) &&
+                 invoker.import_map_scheme == "chrome"),
+        "entrypoint_html_files cannot be used with grd_resource_path_prefix unless import_map_scheme = \"chrome\".")
     preprocessed_entrypoints_dir = "${target_gen_dir}/preprocessed_entrypoints"
     entrypoints_with_importmap_dir = "${target_gen_dir}/html_with_importmap"
 
@@ -333,6 +356,9 @@ template("build_webui") {
         ":import_map_metadata",
         ":preprocess_entrypoint_html_files",
       ]
+      if (defined(invoker.import_map_scheme)) {
+        scheme = invoker.import_map_scheme
+      }
       manifest_files = []
       if (has_shared_mojo_dep) {
         deps += [ "//ui/webui/resources/mojo:mojo_manifest" ]
@@ -496,7 +522,7 @@ template("build_webui") {
             "html_to_wrapper_scheme cannot be specified when using repo-relative paths.")
         assert(
             invoker.html_to_wrapper_scheme != "repo_paths",
-            "html_to_wrapper_scheme cannot be 'repo_paths'; set entrypoint_html_files (or webui_context_type = 'repo_paths' with generate_grdp = true or import_map_serve_prefix) instead.")
+            "html_to_wrapper_scheme cannot be 'repo_paths'; set entrypoint_html_files (or import_urls_type = 'repo_paths' with generate_grdp = true or import_map_serve_prefix) instead.")
         scheme = invoker.html_to_wrapper_scheme
       } else if (use_repo_paths) {
         scheme = "repo_paths"
@@ -597,11 +623,11 @@ template("build_webui") {
       visibility = [ ":build_ts" ]
 
       if (use_repo_paths) {
-        webui_context_type = "repo_paths"
+        import_urls_type = "repo_paths"
       } else {
-        webui_context_type = "relative"
-        if (defined(invoker.webui_context_type)) {
-          webui_context_type = invoker.webui_context_type
+        import_urls_type = "relative"
+        if (defined(_invoker_import_urls_type)) {
+          import_urls_type = _invoker_import_urls_type
         }
       }
     }
