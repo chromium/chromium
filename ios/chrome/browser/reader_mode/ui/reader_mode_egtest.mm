@@ -972,16 +972,21 @@ TAG_SMOKE_TEST(ReaderModeTestCase, testToggleReaderModeForDistillablePage);
   [SigninEarlGrey signinWithFakeIdentity:self.fakeIdentity];
   [ChromeEarlGrey loadURL:self.testServer->GetURL("/article.html")];
 
+  // Wait for the sample contextual chip to appear before entering Reader mode;
+  // the contextual panel waits for the delayed Reader mode eligibility
+  // heuristic to finish before notifying observers.
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
+                      ContextualPanelEntrypointImageViewMatcher()];
+
   // Open Reader Mode UI.
   GREYAssertTrue(
       [ChromeEarlGrey showReaderModeAndWaitUntilReaderModeWebStateIsReady],
       @"Reader mode content could not be loaded");
   [self assertReaderModePageIsVisible];
 
-  // Check that the sample contextual chip is visible.
-  [[EarlGrey
-      selectElementWithMatcher:ContextualPanelEntrypointImageViewMatcher()]
-      assertWithMatcher:grey_sufficientlyVisible()];
+  // Check that the sample contextual chip stays visible inside Reader mode.
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
+                      ContextualPanelEntrypointImageViewMatcher()];
 }
 
 // Tests that the Reader mode contextual chip is hidden inside Reader mode.
