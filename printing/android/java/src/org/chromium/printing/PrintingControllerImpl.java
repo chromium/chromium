@@ -4,12 +4,6 @@
 
 package org.chromium.printing;
 
-import android.os.Bundle;
-import android.os.CancellationSignal;
-import android.os.ParcelFileDescriptor;
-import android.print.PageRange;
-import android.print.PrintAttributes;
-
 import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.ResettersForTesting;
@@ -18,12 +12,7 @@ import org.chromium.base.UnownedUserDataHost;
 import org.chromium.base.UnownedUserDataKey;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.printing.PrintDocumentAdapterWrapper.LayoutResultCallbackWrapper;
-import org.chromium.printing.PrintDocumentAdapterWrapper.PdfGenerator;
-import org.chromium.printing.PrintDocumentAdapterWrapper.WriteResultCallbackWrapper;
 import org.chromium.ui.base.WindowAndroid;
-
-import java.io.IOException;
 
 /**
  * Controls the interactions with Android framework related to printing.
@@ -56,7 +45,7 @@ import java.io.IOException;
  */
 @NullMarked
 public class PrintingControllerImpl
-        implements PrintingController, PdfGenerator, WindowAndroid.ActivityStateObserver {
+        implements PrintingController, WindowAndroid.ActivityStateObserver {
     private static final UnownedUserDataKey<PrintingControllerImpl> KEY =
             new UnownedUserDataKey<PrintingControllerImpl>(
                     PrintingControllerImpl::onDetachedFromHost);
@@ -128,11 +117,6 @@ public class PrintingControllerImpl
     }
 
     @Override
-    public boolean hasPrintingFinished() {
-        return mCurrentSession != null && mCurrentSession.hasPrintingFinished();
-    }
-
-    @Override
     public boolean isBusy() {
         return mCurrentSession != null && mCurrentSession.isBusy();
     }
@@ -140,6 +124,10 @@ public class PrintingControllerImpl
     @VisibleForTesting
     public @Nullable Printable getPrintable() {
         return mCurrentSession != null ? mCurrentSession.getPrintable() : null;
+    }
+
+    public boolean hasCurrentSessionForTesting() {
+        return mCurrentSession != null;
     }
 
     @Override
@@ -155,10 +143,14 @@ public class PrintingControllerImpl
             int renderProcessId,
             int renderFrameId) {
         if (isBusy()) return false;
-        if (mCurrentSession != null) {
-            mCurrentSession.destroy();
-        }
-        mCurrentSession = new PrintSession(printable, printManager, renderProcessId, renderFrameId);
+        destroyCurrentSession();
+        mCurrentSession =
+                new PrintSession(
+                        printable,
+                        printManager,
+                        renderProcessId,
+                        renderFrameId,
+                        this::onSessionDestroyed);
         if (!mCurrentSession.start(mWindowAndroid)) {
             destroyCurrentSession();
             return false;
@@ -166,9 +158,17 @@ public class PrintingControllerImpl
         return true;
     }
 
+    private void onSessionDestroyed(PrintSession session) {
+        if (mCurrentSession == session) {
+            mCurrentSession = null;
+        }
+    }
+
     private void destroyCurrentSession() {
-        if (mCurrentSession != null) {
-            mCurrentSession.destroy();
+        PrintSession session = mCurrentSession;
+        mCurrentSession = null;
+        if (session != null) {
+            session.destroy();
         }
     }
 
@@ -176,53 +176,6 @@ public class PrintingControllerImpl
     public void pdfWritingDone(int pageCount) {
         if (mCurrentSession != null) {
             mCurrentSession.pdfWritingDone(pageCount);
-        }
-    }
-
-    @Override
-    public void onStart() {
-        if (mCurrentSession != null) {
-            mCurrentSession.onStart();
-        }
-    }
-
-    @Override
-    public void onLayout(
-            PrintAttributes oldAttributes,
-            PrintAttributes newAttributes,
-            CancellationSignal cancellationSignal,
-            LayoutResultCallbackWrapper callback,
-            @Nullable Bundle metadata) {
-        if (mCurrentSession != null) {
-            mCurrentSession.onLayout(
-                    oldAttributes, newAttributes, cancellationSignal, callback, metadata);
-        } else {
-            callback.onLayoutFailed(null);
-        }
-    }
-
-    @Override
-    public void onWrite(
-            final PageRange[] ranges,
-            final ParcelFileDescriptor destination,
-            final CancellationSignal cancellationSignal,
-            final WriteResultCallbackWrapper callback) {
-        if (mCurrentSession != null) {
-            mCurrentSession.onWrite(ranges, destination, cancellationSignal, callback);
-        } else {
-            callback.onWriteFailed(null);
-            try {
-                destination.close();
-            } catch (IOException e) {
-                /* ignore */
-            }
-        }
-    }
-
-    @Override
-    public void onFinish() {
-        if (mCurrentSession != null) {
-            mCurrentSession.onFinish();
         }
     }
 }

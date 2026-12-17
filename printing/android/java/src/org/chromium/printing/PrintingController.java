@@ -49,9 +49,4 @@ public interface PrintingController {
      *     indicates native side writing failed.
      */
     void pdfWritingDone(int pageCount);
-
-    /**
-     * @return Whether a complete PDF generation cycle inside Chromium has been completed.
-     */
-    boolean hasPrintingFinished();
 }

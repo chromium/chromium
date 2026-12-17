@@ -17,6 +17,7 @@ import android.print.PrintDocumentInfo;
 
 import androidx.annotation.VisibleForTesting;
 
+import org.chromium.base.Callback;
 import org.chromium.base.Log;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.task.PostTask;
@@ -48,11 +49,11 @@ class PrintSession implements PdfGenerator {
 
     private static final int PRINTING_STATE_READY = 0;
     private static final int PRINTING_STATE_STARTED_FROM_ONWRITE = 1;
-    private static final int PRINTING_STATE_FINISHED = 2;
 
     private static final int BUFFER_SIZE = 8 * 1024; // 8 KB
 
     private final @Nullable String mErrorMessage;
+    private final Callback<PrintSession> mOnDestroy;
 
     private int mRenderProcessId = -1;
     private int mRenderFrameId = -1;
@@ -86,9 +87,11 @@ class PrintSession implements PdfGenerator {
             Printable printable,
             PrintManagerDelegate printManager,
             int renderProcessId,
-            int renderFrameId) {
+            int renderFrameId,
+            Callback<PrintSession> onDestroy) {
         mPrintable = printable;
         mErrorMessage = printable.getErrorMessage();
+        mOnDestroy = onDestroy;
         mPrintManager = printManager;
         mRenderProcessId = renderProcessId;
         mRenderFrameId = renderFrameId;
@@ -139,39 +142,44 @@ class PrintSession implements PdfGenerator {
     void destroy() {
         if (mDestroyed) return;
         mDestroyed = true;
+        mIsBusy = false;
 
-        // Unconditional so window.print() is unblocked via finishPrint() even if
-        // the session ends before initiatePrint() runs.
-        if (mPrintable != null) {
-            mPrintable.finishPrint(mRenderProcessId, mRenderFrameId);
-        }
+        Printable printable = mPrintable;
+        int renderProcessId = mRenderProcessId;
+        int renderFrameId = mRenderFrameId;
+        WriteResultCallbackWrapper onWriteCallback =
+                mPrintingState == PRINTING_STATE_STARTED_FROM_ONWRITE ? mOnWriteCallback : null;
+        String errorMessage = mErrorMessage;
+
         mPrintInitiated = false;
         mRenderProcessId = -1;
         mRenderFrameId = -1;
-        mIsBusy = false;
+        mPrintingState = PRINTING_STATE_READY;
+        resetCallbacks();
+        mPrintable = null;
+        mPrintManager = null;
+        mMediaSize = null;
+        mPages = null;
+
+        mOnDestroy.onResult(this);
+
+        // Unconditional so window.print() is unblocked via finishPrint() even if
+        // the session ends before initiatePrint() runs.
+        if (printable != null) {
+            printable.finishPrint(renderProcessId, renderFrameId);
+        }
 
         // The framework contract is that every onWrite() is answered exactly once. Tearing the
         // session down from the Chromium side (Activity destroyed, window detached) can happen
         // while a write is outstanding, and leaving the callback unanswered wedges the print
         // spooler.
-        if (mPrintingState == PRINTING_STATE_STARTED_FROM_ONWRITE && mOnWriteCallback != null) {
-            mOnWriteCallback.onWriteFailed(mErrorMessage);
+        if (onWriteCallback != null) {
+            onWriteCallback.onWriteFailed(errorMessage);
         }
-        mPrintingState = PRINTING_STATE_FINISHED;
-        resetCallbacks();
-
-        mPrintable = null;
-        mPrintManager = null;
-        mMediaSize = null;
-        mPages = null;
     }
 
     boolean isBusy() {
         return mIsBusy;
-    }
-
-    boolean hasPrintingFinished() {
-        return mPrintingState == PRINTING_STATE_FINISHED;
     }
 
     int getPageHeight() {

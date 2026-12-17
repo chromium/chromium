@@ -32,6 +32,10 @@ public class PrintDocumentAdapterWrapper extends PrintDocumentAdapter {
         mPdfGenerator = pdfGenerator;
     }
 
+    public PdfGenerator getPdfGeneratorForTesting() {
+        return mPdfGenerator;
+    }
+
     public interface PdfGenerator {
         void onStart();
 

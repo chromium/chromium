@@ -27,6 +27,7 @@ import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 
+import org.chromium.base.Callback;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CriteriaHelper;
@@ -56,7 +57,9 @@ import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.test.util.DomAutomationController;
 import org.chromium.content_public.browser.test.util.JavaScriptUtils;
 import org.chromium.net.test.EmbeddedTestServer;
+import org.chromium.printing.PrintDocumentAdapterWrapper;
 import org.chromium.printing.PrintDocumentAdapterWrapper.LayoutResultCallbackWrapper;
+import org.chromium.printing.PrintDocumentAdapterWrapper.PdfGenerator;
 import org.chromium.printing.PrintDocumentAdapterWrapper.WriteResultCallbackWrapper;
 import org.chromium.printing.PrintManagerDelegate;
 import org.chromium.printing.Printable;
@@ -269,8 +272,8 @@ public class PrintingControllerTest {
         Tab currentTab = page.getTab();
         final PrintingControllerImpl printingController = createControllerOnUiThread();
 
-        startControllerOnUiThread(printingController, currentTab);
-        callStartOnUiThread(printingController);
+        final PdfGenerator pdfGenerator = startControllerOnUiThread(printingController, currentTab);
+        callStartOnUiThread(pdfGenerator);
 
         final WaitForOnWriteHelper onWriteFinishedCompleted = new WaitForOnWriteHelper();
         final LayoutResultCallbackWrapper layoutResultCallback =
@@ -281,7 +284,7 @@ public class PrintingControllerTest {
                     }
                 };
         callLayoutOnUiThread(
-                printingController, null, createPlaceholderPrintAttributes(), layoutResultCallback);
+                pdfGenerator, null, createPlaceholderPrintAttributes(), layoutResultCallback);
 
         onWriteFinishedCompleted.waitForCallback("onWriteFinished callback never completed.");
 
@@ -314,7 +317,7 @@ public class PrintingControllerTest {
                                     }
                                 };
                         // Call onWrite.
-                        printingController.onWrite(
+                        pdfGenerator.onWrite(
                                 new PageRange[] {PageRange.ALL_PAGES},
                                 fileDescriptor,
                                 new CancellationSignal(),
@@ -324,7 +327,7 @@ public class PrintingControllerTest {
             onWriteFailedCompleted.waitForCallback("onWriteFailed callback never completed.");
         } finally {
             // Proper cleanup.
-            callFinishOnUiThread(printingController);
+            callFinishOnUiThread(pdfGenerator);
             // Close the descriptor, if not closed already.
             fileDescriptor.close();
             TestFileUtil.deleteFile(tempFile.getAbsolutePath());
@@ -351,8 +354,8 @@ public class PrintingControllerTest {
                                         mActivityTestRule.getActivity().getWindowAndroid(),
                                         onWriteHelper));
 
-        startControllerOnUiThread(printingController, currentTab);
-        callStartOnUiThread(printingController);
+        final PdfGenerator pdfGenerator = startControllerOnUiThread(printingController, currentTab);
+        callStartOnUiThread(pdfGenerator);
 
         final WriteResultCallbackWrapper writeResultCallback =
                 new WriteResultCallbackWrapperMock() {
@@ -377,7 +380,7 @@ public class PrintingControllerTest {
                     new LayoutResultCallbackWrapperMock() {
                         @Override
                         public void onLayoutFinished(PrintDocumentInfo info, boolean changed) {
-                            printingController.onWrite(
+                            pdfGenerator.onWrite(
                                     new PageRange[] {PageRange.ALL_PAGES},
                                     handler.getFileDescriptor(),
                                     new CancellationSignal(),
@@ -385,12 +388,9 @@ public class PrintingControllerTest {
                         }
                     };
             callLayoutOnUiThread(
-                    printingController,
-                    null,
-                    createPlaceholderPrintAttributes(),
-                    layoutResultCallback);
+                    pdfGenerator, null, createPlaceholderPrintAttributes(), layoutResultCallback);
             onWriteHelper.waitForCallback("pdfWritingDone never called");
-            callFinishOnUiThread(printingController);
+            callFinishOnUiThread(pdfGenerator);
         }
     }
 
@@ -418,18 +418,18 @@ public class PrintingControllerTest {
         WebPageStation page = mActivityTestRule.startOnUrl(URL);
         final PrintingControllerImpl controller = createControllerOnUiThread();
 
-        startControllerOnUiThread(controller, page.getTab());
+        final PdfGenerator pdfGenerator = startControllerOnUiThread(controller, page.getTab());
 
         try (TemporaryFileHandler handler = new TemporaryFileHandler()) {
             ThreadUtils.runOnUiThreadBlocking(
                     () -> {
                         ParcelFileDescriptor pfd = handler.getFileDescriptor();
                         Assert.assertTrue(pfd.getFd() >= 0);
-                        controller.onStart();
+                        pdfGenerator.onStart();
 
                         // onLayout() must run first: it is what supplies the DPI and
                         // media size that onWrite() forwards to native.
-                        controller.onLayout(
+                        pdfGenerator.onLayout(
                                 null,
                                 createPlaceholderPrintAttributes(),
                                 new CancellationSignal(),
@@ -437,7 +437,7 @@ public class PrintingControllerTest {
                                 null);
 
                         // Simulate onWrite: destination FD is detached and passed directly to JNI.
-                        controller.onWrite(
+                        pdfGenerator.onWrite(
                                 new PageRange[] {PageRange.ALL_PAGES},
                                 pfd,
                                 new CancellationSignal(),
@@ -447,7 +447,7 @@ public class PrintingControllerTest {
                         // ParcelFileDescriptor#getFd() throws once ownership was given away.
                         Assert.assertThrows(IllegalStateException.class, pfd::getFd);
 
-                        controller.onFinish();
+                        pdfGenerator.onFinish();
                     });
         }
     }
@@ -548,9 +548,9 @@ public class PrintingControllerTest {
     private void testNormalPrintingFlowHelper(Tab currentTab) throws Throwable {
         final PrintingControllerImpl printingController = createControllerOnUiThread();
 
-        startControllerOnUiThread(printingController, currentTab);
+        final PdfGenerator pdfGenerator = startControllerOnUiThread(printingController, currentTab);
         // {@link PrintDocumentAdapter#onStart} is always called first.
-        callStartOnUiThread(printingController);
+        callStartOnUiThread(pdfGenerator);
 
         // Create a temporary file to save the PDF.
         final File tempFile = File.createTempFile(TEMP_FILE_NAME, TEMP_FILE_EXTENSION);
@@ -573,7 +573,7 @@ public class PrintingControllerTest {
                     // Called on UI thread.
                     @Override
                     public void onLayoutFinished(PrintDocumentInfo info, boolean changed) {
-                        printingController.onWrite(
+                        pdfGenerator.onWrite(
                                 new PageRange[] {PageRange.ALL_PAGES},
                                 fileDescriptor,
                                 new CancellationSignal(),
@@ -582,7 +582,7 @@ public class PrintingControllerTest {
                 };
 
         callLayoutOnUiThread(
-                printingController, null, createPlaceholderPrintAttributes(), layoutResultCallback);
+                pdfGenerator, null, createPlaceholderPrintAttributes(), layoutResultCallback);
 
         FileInputStream in = null;
         try {
@@ -595,7 +595,7 @@ public class PrintingControllerTest {
             Assert.assertEquals(PDF_PREAMBLE, preamble);
         } finally {
             if (in != null) in.close();
-            callFinishOnUiThread(printingController);
+            callFinishOnUiThread(pdfGenerator);
             // Close the descriptor, if not closed already.
             fileDescriptor.close();
             TestFileUtil.deleteFile(tempFile.getAbsolutePath());
@@ -618,40 +618,47 @@ public class PrintingControllerTest {
                 .build();
     }
 
-    private PrintManagerDelegate mockPrintManagerDelegate(final Runnable r) {
-        return new PrintManagerDelegate() {
-            @Override
-            public boolean print(
-                    String printJobName,
-                    PrintDocumentAdapter documentAdapter,
-                    @Nullable PrintAttributes attributes) {
-                if (r != null) r.run();
-                return true;
-            }
-        };
-    }
-
-    private void startControllerOnUiThread(final PrintingControllerImpl controller, final Tab tab) {
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    controller.startPrint(
-                            new TabPrinter(tab),
-                            /* non-op PrintManagerDelegate */ mockPrintManagerDelegate(null));
+    private static PrintManagerDelegate mockPrintManagerDelegate(final Runnable r) {
+        return mockPrintManagerDelegate(
+                pdfGenerator -> {
+                    if (r != null) r.run();
                 });
     }
 
-    private void callStartOnUiThread(final PrintingControllerImpl controller) {
-        ThreadUtils.runOnUiThreadBlocking(() -> controller.onStart());
+    private static PrintManagerDelegate mockPrintManagerDelegate(
+            Callback<PdfGenerator> onPdfGeneratorCaptured) {
+        return (printJobName, documentAdapter, attributes) -> {
+            onPdfGeneratorCaptured.onResult(
+                    ((PrintDocumentAdapterWrapper) documentAdapter).getPdfGeneratorForTesting());
+            return true;
+        };
+    }
+
+    private PdfGenerator startControllerOnUiThread(
+            final PrintingControllerImpl controller, final Tab tab) {
+        return ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    PdfGenerator[] captured = new PdfGenerator[1];
+                    PrintManagerDelegate delegate =
+                            mockPrintManagerDelegate(generator -> captured[0] = generator);
+                    Assert.assertTrue(controller.startPrint(new TabPrinter(tab), delegate));
+                    Assert.assertNotNull(captured[0]);
+                    return captured[0];
+                });
+    }
+
+    private void callStartOnUiThread(final PdfGenerator pdfGenerator) {
+        ThreadUtils.runOnUiThreadBlocking(() -> pdfGenerator.onStart());
     }
 
     private void callLayoutOnUiThread(
-            final PrintingControllerImpl controller,
+            final PdfGenerator pdfGenerator,
             final PrintAttributes oldAttributes,
             final PrintAttributes newAttributes,
             final LayoutResultCallbackWrapper layoutResultCallback) {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    controller.onLayout(
+                    pdfGenerator.onLayout(
                             oldAttributes,
                             newAttributes,
                             new CancellationSignal(),
@@ -660,8 +667,8 @@ public class PrintingControllerTest {
                 });
     }
 
-    private void callFinishOnUiThread(final PrintingControllerImpl controller) {
-        ThreadUtils.runOnUiThreadBlocking(() -> controller.onFinish());
+    private void callFinishOnUiThread(final PdfGenerator pdfGenerator) {
+        ThreadUtils.runOnUiThreadBlocking(() -> pdfGenerator.onFinish());
     }
 
     @Test
@@ -681,7 +688,7 @@ public class PrintingControllerTest {
                     PrintingController controller1 = PrintingControllerImpl.getInstance(window);
 
                     Assert.assertNotNull(controller1);
-                    Assert.assertFalse(controller1.hasPrintingFinished());
+                    Assert.assertFalse(controller1.isBusy());
 
                     // Simulate host destruction
                     window.getUnownedUserDataHost().destroy();
@@ -695,11 +702,16 @@ public class PrintingControllerTest {
     private static class TestPrintingControllerImpl extends PrintingControllerImpl {
         private final PrintManagerDelegate mMockPrintManager;
         private final CountDownLatch mPrintStartedLatch = new CountDownLatch(1);
+        private @Nullable PdfGenerator mPdfGenerator;
 
-        public TestPrintingControllerImpl(
-                WindowAndroid window, PrintManagerDelegate mockPrintManager) {
+        public TestPrintingControllerImpl(WindowAndroid window) {
             super(window);
-            mMockPrintManager = mockPrintManager;
+            mMockPrintManager =
+                    mockPrintManagerDelegate(
+                            generator -> {
+                                mPdfGenerator = generator;
+                                mPrintStartedLatch.countDown();
+                            });
         }
 
         @Override
@@ -708,14 +720,16 @@ public class PrintingControllerTest {
                 PrintManagerDelegate printManager,
                 int renderProcessId,
                 int renderFrameId) {
-            boolean started =
-                    super.startPrint(printable, mMockPrintManager, renderProcessId, renderFrameId);
-            mPrintStartedLatch.countDown();
-            return started;
+            return super.startPrint(printable, mMockPrintManager, renderProcessId, renderFrameId);
         }
 
         public void waitForPrintToStart() throws InterruptedException {
             mPrintStartedLatch.await();
+        }
+
+        public PdfGenerator getPdfGenerator() {
+            Assert.assertNotNull(mPdfGenerator);
+            return mPdfGenerator;
         }
     }
 
@@ -732,15 +746,12 @@ public class PrintingControllerTest {
         WindowAndroid window = tab.getWindowAndroid();
         WebContents webContents = tab.getWebContents();
 
-        // Create a mock PrintManagerDelegate to intercept print calls and prevent real dialog.
-        PrintManagerDelegate mockPrintManager = mockPrintManagerDelegate(null);
-
         // Inject our TestPrintingControllerImpl on the UI thread to override the default system
         // print manager.
         final TestPrintingControllerImpl[] testController = new TestPrintingControllerImpl[1];
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    testController[0] = new TestPrintingControllerImpl(window, mockPrintManager);
+                    testController[0] = new TestPrintingControllerImpl(window);
                     PrintingControllerImpl.setPrintingControllerForTesting(
                             window, testController[0]);
                 });
@@ -760,7 +771,7 @@ public class PrintingControllerTest {
         // renderer.
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    testController[0].onFinish();
+                    testController[0].getPdfGenerator().onFinish();
                 });
 
         // Wait for the JS execution to complete.
@@ -800,7 +811,8 @@ public class PrintingControllerTest {
                                     new TabPrinter(tab), failingPrintManager));
 
                     Assert.assertFalse(printingController.isBusy());
-                    Assert.assertTrue(printingController.hasPrintingFinished());
+                    Assert.assertFalse(printingController.hasCurrentSessionForTesting());
+                    Assert.assertNull(printingController.getPrintable());
                 });
     }
 
@@ -849,7 +861,7 @@ public class PrintingControllerTest {
     }
 
     /**
-     * Test to verify that sequential print jobs do not leak state (pages, callbacks, finished flag)
+     * Test to verify that sequential print jobs do not leak state (pages, callbacks, session)
      * across jobs.
      */
     @Test
@@ -860,40 +872,38 @@ public class PrintingControllerTest {
         Tab tab = page.getTab();
         WindowAndroid window = tab.getWindowAndroid();
 
+        PdfGenerator[] captured = new PdfGenerator[1];
         PrintManagerDelegate successfulPrintManager =
-                new PrintManagerDelegate() {
-                    @Override
-                    public boolean print(
-                            String printJobName,
-                            PrintDocumentAdapter documentAdapter,
-                            @Nullable PrintAttributes attributes) {
-                        return true;
-                    }
-                };
+                mockPrintManagerDelegate(generator -> captured[0] = generator);
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     PrintingControllerImpl printingController =
                             (PrintingControllerImpl) PrintingControllerImpl.getInstance(window);
-                    // Start first job.
-                    printingController.startPrint(new TabPrinter(tab), successfulPrintManager);
+                    TabPrinter firstPrinter = new TabPrinter(tab);
+                    Assert.assertTrue(
+                            printingController.startPrint(firstPrinter, successfulPrintManager));
                     Assert.assertTrue(printingController.isBusy());
-                    Assert.assertFalse(printingController.hasPrintingFinished());
+                    Assert.assertTrue(printingController.hasCurrentSessionForTesting());
+                    Assert.assertSame(firstPrinter, printingController.getPrintable());
 
-                    // Simulate completion of first job.
-                    printingController.onStart();
-                    printingController.onFinish();
+                    captured[0].onStart();
+                    captured[0].onFinish();
                     Assert.assertFalse(printingController.isBusy());
-                    Assert.assertTrue(printingController.hasPrintingFinished());
+                    Assert.assertFalse(printingController.hasCurrentSessionForTesting());
+                    Assert.assertNull(printingController.getPrintable());
 
-                    // Start second job.
-                    printingController.startPrint(new TabPrinter(tab), successfulPrintManager);
+                    TabPrinter secondPrinter = new TabPrinter(tab);
+                    Assert.assertTrue(
+                            printingController.startPrint(secondPrinter, successfulPrintManager));
                     Assert.assertTrue(printingController.isBusy());
-                    // Verify that finished flag from job 1 does not leak into job 2.
-                    Assert.assertFalse(printingController.hasPrintingFinished());
+                    Assert.assertTrue(printingController.hasCurrentSessionForTesting());
+                    Assert.assertSame(secondPrinter, printingController.getPrintable());
 
-                    // Cleanup
-                    printingController.onFinish();
+                    captured[0].onFinish();
+                    Assert.assertFalse(printingController.isBusy());
+                    Assert.assertFalse(printingController.hasCurrentSessionForTesting());
+                    Assert.assertNull(printingController.getPrintable());
                 });
     }
 
@@ -933,10 +943,10 @@ public class PrintingControllerTest {
         WebContents webContents = tab.getWebContents();
         final PrintingControllerImpl printingController = createControllerOnUiThread();
 
-        startControllerOnUiThread(printingController, tab);
+        final PdfGenerator pdfGenerator = startControllerOnUiThread(printingController, tab);
 
-        // Stage 1: onStart (InitiatePrint) - should dispatch beforeprint and allow async rendering.
-        callStartOnUiThread(printingController);
+        // Stage 1: onStart (InitiatePrint) should dispatch beforeprint and allow async rendering.
+        callStartOnUiThread(pdfGenerator);
 
         CriteriaHelper.pollInstrumentationThread(
                 () -> {
@@ -990,7 +1000,7 @@ public class PrintingControllerTest {
                 new LayoutResultCallbackWrapperMock() {
                     @Override
                     public void onLayoutFinished(PrintDocumentInfo info, boolean changed) {
-                        printingController.onWrite(
+                        pdfGenerator.onWrite(
                                 new PageRange[] {PageRange.ALL_PAGES},
                                 fileDescriptor,
                                 new CancellationSignal(),
@@ -999,7 +1009,7 @@ public class PrintingControllerTest {
                 };
 
         callLayoutOnUiThread(
-                printingController, null, createPlaceholderPrintAttributes(), layoutResultCallback);
+                pdfGenerator, null, createPlaceholderPrintAttributes(), layoutResultCallback);
 
         FileInputStream in = null;
         try {
@@ -1019,8 +1029,8 @@ public class PrintingControllerTest {
         } finally {
             if (in != null) in.close();
 
-            // Stage 3: onFinish (FinishPrint) - should dispatch afterprint and restore normal mode.
-            callFinishOnUiThread(printingController);
+            // Stage 3: onFinish (FinishPrint) should dispatch afterprint and restore normal mode.
+            callFinishOnUiThread(pdfGenerator);
             fileDescriptor.close();
             TestFileUtil.deleteFile(tempFile.getAbsolutePath());
         }
@@ -1058,10 +1068,10 @@ public class PrintingControllerTest {
         WebContents webContents = tab.getWebContents();
         final PrintingControllerImpl printingController = createControllerOnUiThread();
 
-        startControllerOnUiThread(printingController, tab);
+        final PdfGenerator pdfGenerator = startControllerOnUiThread(printingController, tab);
 
         // Stage 1: onStart (InitiatePrint)
-        callStartOnUiThread(printingController);
+        callStartOnUiThread(pdfGenerator);
 
         CriteriaHelper.pollInstrumentationThread(
                 () -> {
@@ -1094,7 +1104,7 @@ public class PrintingControllerTest {
                 new LayoutResultCallbackWrapperMock() {
                     @Override
                     public void onLayoutFinished(PrintDocumentInfo info, boolean changed) {
-                        printingController.onWrite(
+                        pdfGenerator.onWrite(
                                 new PageRange[] {PageRange.ALL_PAGES},
                                 fd1,
                                 new CancellationSignal(),
@@ -1103,10 +1113,7 @@ public class PrintingControllerTest {
                 };
 
         callLayoutOnUiThread(
-                printingController,
-                null,
-                createPlaceholderPrintAttributes(),
-                layoutResultCallback1);
+                pdfGenerator, null, createPlaceholderPrintAttributes(), layoutResultCallback1);
 
         onWrite1Completed.waitForCallback("First onWrite callback never completed.");
         Assert.assertTrue(tempFile1.length() > 0);
@@ -1141,7 +1148,7 @@ public class PrintingControllerTest {
                 new LayoutResultCallbackWrapperMock() {
                     @Override
                     public void onLayoutFinished(PrintDocumentInfo info, boolean changed) {
-                        printingController.onWrite(
+                        pdfGenerator.onWrite(
                                 new PageRange[] {PageRange.ALL_PAGES},
                                 fd2,
                                 new CancellationSignal(),
@@ -1150,7 +1157,7 @@ public class PrintingControllerTest {
                 };
 
         callLayoutOnUiThread(
-                printingController,
+                pdfGenerator,
                 createPlaceholderPrintAttributes(),
                 createPlaceholderPrintAttributes(),
                 layoutResultCallback2);
@@ -1170,7 +1177,7 @@ public class PrintingControllerTest {
             Assert.assertEquals("\"0\"", afterCountAfterCycle2);
         } finally {
             // Stage 3: onFinish (FinishPrint)
-            callFinishOnUiThread(printingController);
+            callFinishOnUiThread(pdfGenerator);
             fd2.close();
             TestFileUtil.deleteFile(tempFile2.getAbsolutePath());
         }

@@ -186,7 +186,8 @@ public class PrintSessionUnitTest {
                         new FakePdfPrintable(new ByteArrayInputStream(new byte[] {1, 2, 3})),
                         mPrintManager,
                         /* renderProcessId= */ -1,
-                        /* renderFrameId= */ -1);
+                        /* renderFrameId= */ -1,
+                        s -> {});
         session.onStart();
         assertLayoutSucceeds(session);
 
@@ -223,7 +224,8 @@ public class PrintSessionUnitTest {
                         new FakePdfPrintable(failingStream),
                         mPrintManager,
                         /* renderProcessId= */ -1,
-                        /* renderFrameId= */ -1);
+                        /* renderFrameId= */ -1,
+                        s -> {});
         session.onStart();
         assertLayoutSucceeds(session);
 
@@ -253,7 +255,8 @@ public class PrintSessionUnitTest {
                         printable,
                         mPrintManager,
                         /* renderProcessId= */ -1,
-                        /* renderFrameId= */ -1);
+                        /* renderFrameId= */ -1,
+                        s -> {});
         session.onStart();
 
         assertEquals(0, printable.mInitiatePrintCount);
@@ -282,18 +285,25 @@ public class PrintSessionUnitTest {
     @Test
     public void testDestroyFinishesPrintWithoutInitiatePrint() {
         FakePdfPrintable printable = new FakePdfPrintable(/* pdfInputStream= */ null);
+        int[] destroyCount = {0};
         PrintSession session =
                 new PrintSession(
-                        printable, mPrintManager, /* renderProcessId= */ 5, /* renderFrameId= */ 7);
+                        printable,
+                        mPrintManager,
+                        /* renderProcessId= */ 5,
+                        /* renderFrameId= */ 7,
+                        s -> destroyCount[0]++);
 
         session.destroy();
         assertEquals(0, printable.mInitiatePrintCount);
         assertEquals(1, printable.mFinishPrintCount);
         assertEquals(5, printable.mFinishPrintProcessId);
         assertEquals(7, printable.mFinishPrintFrameId);
+        assertEquals(1, destroyCount[0]);
 
         session.destroy();
         assertEquals(1, printable.mFinishPrintCount);
+        assertEquals(1, destroyCount[0]);
     }
 
     @Test
@@ -304,7 +314,8 @@ public class PrintSessionUnitTest {
                         printable,
                         mPrintManager,
                         /* renderProcessId= */ -1,
-                        /* renderFrameId= */ -1);
+                        /* renderFrameId= */ -1,
+                        s -> {});
         session.onStart();
 
         RecordingWriteCallback writeCallback = new RecordingWriteCallback();
