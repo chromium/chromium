@@ -47,54 +47,35 @@ class TestSliderListener : public views::SliderListener {
 
   ~TestSliderListener() override = default;
 
-  int last_event_epoch() { return last_event_epoch_; }
+  int value_changed_count() const { return value_changed_count_; }
 
-  int last_drag_started_epoch() { return last_drag_started_epoch_; }
+  views::Slider* last_sender() const { return last_sender_; }
 
-  int last_drag_ended_epoch() { return last_drag_ended_epoch_; }
+  float last_value() const { return last_value_; }
 
-  views::Slider* last_drag_started_sender() {
-    return last_drag_started_sender_;
-  }
-
-  views::Slider* last_drag_ended_sender() { return last_drag_ended_sender_; }
+  views::SliderChangeReason last_reason() const { return last_reason_; }
 
   // views::SliderListener:
   void SliderValueChanged(views::Slider* sender,
                           float value,
                           float old_value,
                           views::SliderChangeReason reason) override;
-  void SliderDragStarted(views::Slider* sender) override;
-  void SliderDragEnded(views::Slider* sender) override;
 
  private:
-  // The epoch of the last event.
-  int last_event_epoch_ = 0;
-  // The epoch of the last time SliderDragStarted was called.
-  int last_drag_started_epoch_ = -1;
-  // The epoch of the last time SliderDragEnded was called.
-  int last_drag_ended_epoch_ = -1;
-  // The sender from the last SliderDragStarted call.
-  raw_ptr<views::Slider> last_drag_started_sender_ = nullptr;
-  // The sender from the last SliderDragEnded call.
-  raw_ptr<views::Slider> last_drag_ended_sender_ = nullptr;
+  int value_changed_count_ = 0;
+  raw_ptr<views::Slider> last_sender_ = nullptr;
+  float last_value_ = 0.f;
+  views::SliderChangeReason last_reason_ = views::SliderChangeReason::kByApi;
 };
 
 void TestSliderListener::SliderValueChanged(views::Slider* sender,
                                             float value,
                                             float old_value,
                                             views::SliderChangeReason reason) {
-  ++last_event_epoch_;
-}
-
-void TestSliderListener::SliderDragStarted(views::Slider* sender) {
-  last_drag_started_sender_ = sender;
-  last_drag_started_epoch_ = ++last_event_epoch_;
-}
-
-void TestSliderListener::SliderDragEnded(views::Slider* sender) {
-  last_drag_ended_sender_ = sender;
-  last_drag_ended_epoch_ = ++last_event_epoch_;
+  ++value_changed_count_;
+  last_sender_ = sender;
+  last_value_ = value;
+  last_reason_ = reason;
 }
 
 }  // namespace
@@ -236,6 +217,26 @@ TEST_P(SliderTest, UpdateFromClickRTLHorizontal) {
 
   ClickAt(max_x(), 0);
   EXPECT_EQ(GetMinValue(), slider()->GetValue());
+}
+
+// Verifies the correct SliderListener events are raised for a mouse drag.
+TEST_P(SliderTest, SliderListenerEventsForMouseDrag) {
+  TestSliderListener slider_listener;
+  test::SliderTestApi(slider()).SetListener(&slider_listener);
+
+  const gfx::Point origin = slider()->GetBoundsInScreen().origin();
+  event_generator()->MoveMouseTo(origin + gfx::Vector2d(0, max_y() / 2));
+  event_generator()->PressLeftButton();
+  event_generator()->MoveMouseTo(origin +
+                                 gfx::Vector2d(max_x() / 2, max_y() / 2));
+  event_generator()->MoveMouseTo(origin + gfx::Vector2d(max_x(), max_y() / 2));
+  event_generator()->ReleaseLeftButton();
+
+  EXPECT_GT(slider_listener.value_changed_count(), 0);
+  EXPECT_EQ(slider(), slider_listener.last_sender());
+  EXPECT_FLOAT_EQ(GetMaxValue(), slider_listener.last_value());
+  EXPECT_EQ(SliderChangeReason::kByUser, slider_listener.last_reason());
+  test::SliderTestApi(slider()).SetListener(nullptr);
 }
 
 TEST_P(SliderTest, NukeAllowedValues) {
@@ -468,11 +469,11 @@ TEST_P(SliderTest, SliderListenerEventsForTapGesture) {
   TestSliderListener slider_listener;
   test::SliderTestApi(slider()).SetListener(&slider_listener);
 
-  event_generator()->GestureTapAt(gfx::Point(0, 0));
-  EXPECT_EQ(1, slider_listener.last_drag_started_epoch());
-  EXPECT_EQ(2, slider_listener.last_drag_ended_epoch());
-  EXPECT_EQ(slider(), slider_listener.last_drag_started_sender());
-  EXPECT_EQ(slider(), slider_listener.last_drag_ended_sender());
+  event_generator()->GestureTapAt(gfx::Point(max_x(), max_y()));
+  EXPECT_EQ(1, slider_listener.value_changed_count());
+  EXPECT_EQ(slider(), slider_listener.last_sender());
+  EXPECT_FLOAT_EQ(GetMaxValue(), slider_listener.last_value());
+  EXPECT_EQ(SliderChangeReason::kByUser, slider_listener.last_reason());
   test::SliderTestApi(slider()).SetListener(nullptr);
 }
 
@@ -486,11 +487,11 @@ TEST_P(SliderTest, SliderListenerEventsForScrollGesture) {
       gfx::Point(0.75 * max_x(), 0.75 * max_y()), base::Milliseconds(0),
       5 /* steps */);
 
-  EXPECT_EQ(1, slider_listener.last_drag_started_epoch());
-  EXPECT_GT(slider_listener.last_drag_ended_epoch(),
-            slider_listener.last_drag_started_epoch());
-  EXPECT_EQ(slider(), slider_listener.last_drag_started_sender());
-  EXPECT_EQ(slider(), slider_listener.last_drag_ended_sender());
+  EXPECT_GT(slider_listener.value_changed_count(), 0);
+  EXPECT_EQ(slider(), slider_listener.last_sender());
+  EXPECT_FLOAT_EQ(slider()->GetValue(), slider_listener.last_value());
+  EXPECT_GT(slider()->GetValue(), GetMinValue());
+  EXPECT_EQ(SliderChangeReason::kByUser, slider_listener.last_reason());
   test::SliderTestApi(slider()).SetListener(nullptr);
 }
 
@@ -503,14 +504,14 @@ TEST_P(SliderTest, SliderListenerEventsForMultiFingerScrollGesture) {
   gfx::Point points[] = {gfx::Point(0, 0.1 * max_y()),
                          gfx::Point(0, 0.2 * max_y())};
   event_generator()->GestureMultiFingerScroll(
-      points, 0 /* event_separation_time_ms */, 5 /* steps */, 2 /* move_x */,
-      0 /* move_y */);
+      points, 0 /* event_separation_time_ms */, 5 /* steps */,
+      max_x() / 5 /* move_x */, 0 /* move_y */);
 
-  EXPECT_EQ(1, slider_listener.last_drag_started_epoch());
-  EXPECT_GT(slider_listener.last_drag_ended_epoch(),
-            slider_listener.last_drag_started_epoch());
-  EXPECT_EQ(slider(), slider_listener.last_drag_started_sender());
-  EXPECT_EQ(slider(), slider_listener.last_drag_ended_sender());
+  EXPECT_GT(slider_listener.value_changed_count(), 0);
+  EXPECT_EQ(slider(), slider_listener.last_sender());
+  EXPECT_FLOAT_EQ(slider()->GetValue(), slider_listener.last_value());
+  EXPECT_GT(slider()->GetValue(), GetMinValue());
+  EXPECT_EQ(SliderChangeReason::kByUser, slider_listener.last_reason());
   test::SliderTestApi(slider()).SetListener(nullptr);
 }
 

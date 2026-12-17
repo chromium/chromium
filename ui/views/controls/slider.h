@@ -38,11 +38,6 @@ class VIEWS_EXPORT SliderListener {
                                   float old_value,
                                   SliderChangeReason reason) = 0;
 
-  // Invoked when a drag starts or ends (more specifically, when the mouse
-  // button is pressed or released).
-  virtual void SliderDragStarted(Slider* sender) {}
-  virtual void SliderDragEnded(Slider* sender) {}
-
  protected:
   virtual ~SliderListener() = default;
 };
@@ -127,12 +122,6 @@ class VIEWS_EXPORT Slider : public View,
 
   // Moves the button to the specified point and updates the value accordingly.
   void MoveButtonTo(const gfx::Point& point);
-
-  // Notify the listener_, if not NULL, that dragging started.
-  void OnSliderDragStarted();
-
-  // Notify the listener_, if not NULL, that dragging ended.
-  void OnSliderDragEnded();
 
   // views::View:
   gfx::Size CalculatePreferredSize(

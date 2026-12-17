@@ -267,20 +267,6 @@ void Slider::MoveButtonTo(const gfx::Point& point) {
                    SliderChangeReason::kByUser);
 }
 
-void Slider::OnSliderDragStarted() {
-  SetHighlighted(true);
-  if (listener_) {
-    listener_->SliderDragStarted(this);
-  }
-}
-
-void Slider::OnSliderDragEnded() {
-  SetHighlighted(false);
-  if (listener_) {
-    listener_->SliderDragEnded(this);
-  }
-}
-
 gfx::Size Slider::CalculatePreferredSize(
     const SizeBounds& available_size) const {
   constexpr int kSizeMajor = 200;
@@ -294,7 +280,7 @@ bool Slider::OnMousePressed(const ui::MouseEvent& event) {
   if (!event.IsOnlyLeftMouseButton()) {
     return false;
   }
-  OnSliderDragStarted();
+  SetHighlighted(true);
   PrepareForMove(event.location().x());
   MoveButtonTo(event.location());
   return true;
@@ -306,7 +292,7 @@ bool Slider::OnMouseDragged(const ui::MouseEvent& event) {
 }
 
 void Slider::OnMouseReleased(const ui::MouseEvent& event) {
-  OnSliderDragEnded();
+  SetHighlighted(false);
 }
 
 bool Slider::OnKeyPressed(const ui::KeyEvent& event) {
@@ -465,7 +451,7 @@ void Slider::OnGestureEvent(ui::GestureEvent* event) {
     // In a multi point gesture only the touch point will generate
     // an EventType::kGestureTapDown event.
     case ui::EventType::kGestureTapDown:
-      OnSliderDragStarted();
+      SetHighlighted(true);
       PrepareForMove(event->location().x());
       [[fallthrough]];
     case ui::EventType::kGestureScrollBegin:
@@ -477,7 +463,7 @@ void Slider::OnGestureEvent(ui::GestureEvent* event) {
       MoveButtonTo(event->location());
       event->SetHandled();
       if (event->details().touch_points() <= 1) {
-        OnSliderDragEnded();
+        SetHighlighted(false);
       }
       break;
     default:
