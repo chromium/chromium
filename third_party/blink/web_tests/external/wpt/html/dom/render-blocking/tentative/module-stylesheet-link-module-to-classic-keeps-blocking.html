@@ -1,0 +1,45 @@
+<!doctype html>
+<title>Transitioning a pending render-blocking module stylesheet link to a classic stylesheet keeps rendering blocked</title>
+<link rel="author" title="Kurt Catti-Schmidt" href="mailto:kschmi@microsoft.com">
+<link rel="help" href="https://html.spec.whatwg.org/#blocking-attributes">
+<link rel="help" href="https://github.com/MicrosoftEdge/MSEdgeExplainers/blob/main/LinkTagModuleImport/explainer.md">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../support/test-render-blocking.js"></script>
+
+<script>
+const link = document.createElement('link');
+link.rel = 'stylesheet';
+link.setAttribute(
+    'import', '../support/target-red.css?pipe=status(404)|trickle(d1)');
+link.href = './resources/target-green.css?pipe=trickle(d1)';
+link.blocking = 'render';
+document.head.appendChild(link);
+
+// Transition from pending module stylesheet to classic stylesheet.
+link.removeAttribute('import');
+
+let colorInFirstFrame;
+requestAnimationFrame(() => {
+  colorInFirstFrame =
+      getComputedStyle(document.querySelector('.target')).color;
+});
+</script>
+
+<div class="target">
+  This should be green
+</div>
+
+<script>
+test_render_blocking(
+    link,
+    async test => {
+      await test.step_wait(() => colorInFirstFrame !== undefined);
+      assert_equals(colorInFirstFrame, 'rgb(0, 128, 0)',
+          'Classic stylesheet applies in the first rendering update');
+      assert_true(link.sheet instanceof CSSStyleSheet);
+      assert_equals(link.sheet.ownerNode, link,
+          'Active sheet is a classic stylesheet');
+    },
+    'Render-blocking classic stylesheet applies after transitioning from module');
+</script>

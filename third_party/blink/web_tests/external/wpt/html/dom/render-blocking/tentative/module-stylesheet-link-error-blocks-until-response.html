@@ -1,0 +1,37 @@
+<!doctype html>
+<title>A failing render-blocking module stylesheet link blocks rendering until its error response</title>
+<link rel="author" title="Kurt Catti-Schmidt" href="mailto:kschmi@microsoft.com">
+<link rel="help" href="https://html.spec.whatwg.org/#blocking-attributes">
+<link rel="help" href="https://github.com/MicrosoftEdge/MSEdgeExplainers/blob/main/LinkTagModuleImport/explainer.md">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<script>
+const url = new URL('../support/target-red.css?pipe=status(404)|trickle(d1)',
+                    location.href).href;
+const link = document.createElement('link');
+link.rel = 'stylesheet';
+link.setAttribute('import', url);
+link.blocking = 'render';
+const errorEvent = new Promise(resolve => {
+  link.addEventListener('error', resolve, {once: true});
+});
+document.head.appendChild(link);
+
+let resourceEntriesInFirstFrame;
+requestAnimationFrame(() => {
+  resourceEntriesInFirstFrame =
+      performance.getEntriesByName(url, 'resource').length;
+});
+</script>
+
+<div class="target">Content to paint</div>
+
+<script>
+promise_test(async test => {
+  await test.step_wait(() => resourceEntriesInFirstFrame !== undefined);
+  assert_equals(resourceEntriesInFirstFrame, 1,
+      'First rendering update waits for the 404 module response');
+  await errorEvent;
+}, 'Rendering waits for the failing module stylesheet response and then unblocks');
+</script>

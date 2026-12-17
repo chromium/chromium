@@ -1,0 +1,36 @@
+<!doctype html>
+<title>Removing one of two render-blocking module stylesheet links sharing a URL keeps rendering blocked</title>
+<link rel="author" title="Kurt Catti-Schmidt" href="mailto:kschmi@microsoft.com">
+<link rel="help" href="https://html.spec.whatwg.org/#blocking-attributes">
+<link rel="help" href="https://github.com/MicrosoftEdge/MSEdgeExplainers/blob/main/LinkTagModuleImport/explainer.md">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<script>
+const first = document.createElement('link');
+first.rel = 'stylesheet';
+first.setAttribute('import', './resources/target-green.css?pipe=trickle(d1)');
+first.blocking = 'render';
+document.head.appendChild(first);
+
+const second = first.cloneNode();
+document.head.appendChild(second);
+second.remove();
+
+let colorInFirstFrame;
+requestAnimationFrame(() => {
+  colorInFirstFrame =
+      getComputedStyle(document.querySelector('.target')).color;
+});
+</script>
+
+<div class="target">
+  This should be green
+</div>
+
+<script>
+promise_test(async test => {
+  await test.step_wait(() => colorInFirstFrame !== undefined);
+  assert_equals(colorInFirstFrame, 'rgb(0, 128, 0)');
+}, 'The remaining module stylesheet applies in the first rendering update');
+</script>

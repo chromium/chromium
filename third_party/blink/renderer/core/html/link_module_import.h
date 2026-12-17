@@ -5,6 +5,7 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_HTML_LINK_MODULE_IMPORT_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_HTML_LINK_MODULE_IMPORT_H_
 
+#include "third_party/blink/renderer/core/css/pending_sheet_type.h"
 #include "third_party/blink/renderer/core/html/link_resource.h"
 #include "third_party/blink/renderer/platform/heap/member.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
@@ -37,14 +38,18 @@ class LinkModuleImport final : public LinkResource {
 
   void DisabledStateChanged();
   void Reset();
+  void UnblockRenderingForPendingSheet();
 
  private:
   class ModuleClient;
 
   void CancelPendingRequest();
+  void UpdatePendingSheetRegistration();
+  void ClearPendingSheet();
   void ScheduleFailure();
   void SetSheet(CSSStyleSheet*);
   void UpdateMediaQueries();
+  bool DoesMediaQueryMatch() const;
   void NotifyModuleLoadFinished(ModuleClient*, ModuleScript*);
 
   Member<CSSStyleSheet> sheet_;
@@ -52,6 +57,9 @@ class LinkModuleImport final : public LinkResource {
   Member<const MediaQuerySet> media_queries_;
   Member<ModuleClient> pending_;
   KURL resolved_url_;
+  // Keep the request's blocking type while temporarily disabled or nonmatching.
+  PendingSheetType pending_sheet_type_ = PendingSheetType::kNone;
+  bool is_pending_sheet_registered_ = false;
   bool loaded_ = false;
 };
 

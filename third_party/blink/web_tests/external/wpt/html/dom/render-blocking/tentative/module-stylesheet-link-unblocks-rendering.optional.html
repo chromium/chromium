@@ -1,0 +1,120 @@
+<!doctype html>
+<title>Non-blocking and cancelled module stylesheet links do not block rendering</title>
+<link rel="author" title="Kurt Catti-Schmidt" href="mailto:kschmi@microsoft.com">
+<link rel="help" href="https://html.spec.whatwg.org/C/#blocking-attribute">
+<link rel="help" href="https://html.spec.whatwg.org/C/#rendering-opportunity">
+<link rel="help" href="https://github.com/MicrosoftEdge/MSEdgeExplainers/blob/main/LinkTagModuleImport/explainer.md">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../support/test-render-blocking.js"></script>
+
+<!--
+  The test is marked "optional" because even when the document is no longer
+  render-blocked, the user agent is still free to take other factors, which are
+  not limited by the spec, into consideration and therefore decide not to
+  render. However, it is still more desirable if rendering starts
+  immediately/soon.
+-->
+
+<script>
+const cases = [];
+
+function addModuleLink(title, {blocking = 'render', media, disabled = false,
+                               mutate, expectLoad = true} = {}) {
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.setAttribute(
+      'import',
+      `./resources/target-green.css?pipe=trickle(d1)&${encodeURIComponent(title)}`);
+  if (blocking) {
+    link.blocking = blocking;
+  }
+  if (media) {
+    link.media = media;
+  }
+  if (disabled) {
+    link.disabled = true;
+  }
+  document.head.appendChild(link);
+  const observer = new LoadObserver(link);
+  cases.push({title, link, observer, mutate, expectLoad});
+}
+
+addModuleLink('script-inserted without blocking attribute', {blocking: ''});
+addModuleLink('initially disabled', {disabled: true, expectLoad: false});
+addModuleLink('non-matching media', {media: 'not all'});
+addModuleLink('removing blocking attribute', {
+  mutate: link => link.removeAttribute('blocking'),
+});
+addModuleLink('changing media to non-matching', {
+  mutate: link => { link.media = 'not all'; },
+});
+addModuleLink('disabling while pending', {
+  mutate: link => { link.disabled = true; },
+});
+addModuleLink('removing element', {
+  mutate: link => link.remove(),
+  expectLoad: false,
+});
+addModuleLink('clearing rel attribute', {
+  mutate: link => { link.rel = ''; },
+  expectLoad: false,
+});
+addModuleLink('removing import attribute', {
+  mutate: link => link.removeAttribute('import'),
+  expectLoad: false,
+});
+
+// Classic render-blocking link transitioned to a non-blocking module link.
+{
+  const title = 'classic to non-blocking module';
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = `./resources/target-green.css?pipe=trickle(d1)&classic-src`;
+  link.blocking = 'render';
+  document.head.appendChild(link);
+  const observer = new LoadObserver(link);
+  cases.push({
+    title,
+    link,
+    observer,
+    mutate: link => {
+      link.removeAttribute('blocking');
+      link.setAttribute(
+          'import',
+          `./resources/target-green.css?pipe=trickle(d1)&${encodeURIComponent(title)}`);
+    },
+    expectLoad: true,
+  });
+}
+</script>
+
+<div id="dummy">Some text</div>
+
+<script>
+promise_setup(async () => {
+  for (const {link, mutate} of cases) {
+    if (mutate) {
+      mutate(link);
+    }
+  }
+  // Test cases are run after rendering is unblocked.
+  await new Promise(resolve => requestAnimationFrame(resolve));
+});
+
+for (const {title, observer} of cases) {
+  promise_test(async () => {
+    assert_false(observer.finished);
+  }, `Rendering is not blocked by module stylesheet: ${title}`);
+}
+
+for (const {title, observer, expectLoad} of cases) {
+  if (expectLoad) {
+    promise_test(
+        () => observer.load,
+        `Loading still succeeds for module stylesheet: ${title}`);
+  } else {
+    observer.load.catch(() => {});
+  }
+}
+</script>

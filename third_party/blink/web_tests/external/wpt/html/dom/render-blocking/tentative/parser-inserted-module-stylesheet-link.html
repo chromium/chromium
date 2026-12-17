@@ -1,0 +1,21 @@
+<!doctype html>
+<title>Parser-inserted module stylesheet links are implicitly render-blocking</title>
+<link rel="author" title="Kurt Catti-Schmidt" href="mailto:kschmi@microsoft.com">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/links.html#link-type-stylesheet">
+<link rel="help" href="https://github.com/MicrosoftEdge/MSEdgeExplainers/blob/main/LinkTagModuleImport/explainer.md">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../support/test-render-blocking.js"></script>
+<script>
+// Test case must be set up before the stylesheet, because the stylesheet is
+// script-blocking, which means we can't set it up while the stylesheet is
+// loading.
+test_render_blocking(() => {
+  const color = getComputedStyle(document.querySelector('.target')).color;
+  assert_equals(color, 'rgb(0, 128, 0)');
+}, 'Render-blocking module stylesheet is applied');
+</script>
+<link rel="stylesheet" import="./resources/target-green.css?pipe=trickle(d1)">
+<div class="target">
+  This should be green
+</div>

@@ -1,0 +1,34 @@
+<!doctype html>
+<title>Toggling a render-blocking module stylesheet link's media to non-matching and back keeps rendering blocked</title>
+<link rel="author" title="Kurt Catti-Schmidt" href="mailto:kschmi@microsoft.com">
+<link rel="help" href="https://html.spec.whatwg.org/#blocking-attributes">
+<link rel="help" href="https://github.com/MicrosoftEdge/MSEdgeExplainers/blob/main/LinkTagModuleImport/explainer.md">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<script>
+const link = document.createElement('link');
+link.rel = 'stylesheet';
+link.setAttribute('import', './resources/target-green.css?pipe=trickle(d1)');
+link.blocking = 'render';
+document.head.appendChild(link);
+link.media = 'not all';
+link.media = 'all';
+
+let colorInFirstFrame;
+requestAnimationFrame(() => {
+  colorInFirstFrame =
+      getComputedStyle(document.querySelector('.target')).color;
+});
+</script>
+
+<div class="target">
+  This should be green
+</div>
+
+<script>
+promise_test(async test => {
+  await test.step_wait(() => colorInFirstFrame !== undefined);
+  assert_equals(colorInFirstFrame, 'rgb(0, 128, 0)');
+}, 'The module stylesheet applies in the first rendering update after toggling media');
+</script>

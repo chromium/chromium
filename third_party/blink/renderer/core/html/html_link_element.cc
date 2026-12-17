@@ -137,8 +137,11 @@ void HTMLLinkElement::ParseAttribute(
   } else if (name == html_names::kBlockingAttr) {
     blocking_attribute_->OnAttributeValueChanged(params.old_value, value);
     if (!IsPotentiallyRenderBlocking()) {
-      if (GetLinkStyle() && GetLinkStyle()->StyleSheetIsLoading())
+      if (GetLinkStyle() && GetLinkStyle()->StyleSheetIsLoading()) {
         GetLinkStyle()->UnblockRenderingForPendingSheet();
+      } else if (auto* module_import = GetLinkModuleImport()) {
+        module_import->UnblockRenderingForPendingSheet();
+      }
     }
     HandleExpectBlockingChanges();
   } else if (name == html_names::kHrefAttr) {

@@ -1,0 +1,126 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Parser scripts wait for pending parser-created module stylesheet links</title>
+<link rel="author" title="Kurt Catti-Schmidt" href="mailto:kschmi@microsoft.com">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/links.html#link-type-stylesheet">
+<link rel="help" href="https://github.com/MicrosoftEdge/MSEdgeExplainers/blob/main/LinkTagModuleImport/explainer.md">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/utils.js"></script>
+<body>
+<script type="module">
+import {controlledModule, waitForEvent} from
+    '/html/semantics/document-metadata/the-link-element/tentative/module-stylesheet-helpers.js';
+
+for (const inBody of [false, true]) {
+  for (const action of ['complete', 'replace', 'disable', 'to-classic']) {
+    promise_test(async t => {
+      const first = controlledModule(t);
+      const second = (action === 'replace' || action === 'to-classic')
+          ? controlledModule(t)
+          : null;
+      const frame = document.createElement('iframe');
+      t.add_cleanup(() => frame.remove());
+      const hrefAttr = action === 'to-classic' ? ` href="${second.url}"` : '';
+      frame.srcdoc = `<!doctype html>${inBody ? '<body>' : '<head>'}
+        <script>window.parserRan = false;<\/script>
+        <link id="sheet" rel="stylesheet" import="${first.url}"${hrefAttr}>
+        <script>window.sheetAtParserScript = document.getElementById("sheet").sheet;
+                window.parserRan = true;<\/script>`;
+      document.body.append(frame);
+      await first.started();
+      const child = frame.contentWindow;
+      const link = child.document.getElementById('sheet');
+      assert_not_equals(link, null);
+      assert_false(child.parserRan, 'The parser script waits for the first fetch');
+      if (action === 'disable') {
+        link.disabled = true;
+        await t.step_wait(() => child.parserRan);
+        assert_equals(child.sheetAtParserScript, null,
+            'The parser resumes while the disabled sheet is still pending');
+        return;
+      }
+
+      const result = waitForEvent(link);
+      if (action === 'replace') {
+        link.setAttribute('import', second.url);
+        await second.started();
+        await t.step_wait(() => child.parserRan);
+        assert_equals(link.sheet, null, 'The replacement is still pending');
+        await second.release();
+      } else if (action === 'to-classic') {
+        link.removeAttribute('import');
+        await second.started();
+        await t.step_wait(() => child.parserRan);
+        assert_equals(link.sheet, null, 'The classic replacement is still pending');
+        await second.release();
+      } else {
+        await first.release();
+      }
+      assert_equals(await result, 'load');
+      await t.step_wait(() => child.parserRan);
+      assert_true(link.sheet instanceof child.CSSStyleSheet);
+      assert_equals(link.sheet.ownerNode,
+          action === 'to-classic' ? link : null);
+      assert_equals(child.sheetAtParserScript,
+          action === 'complete' ? link.sheet : null,
+          'The parser sees the sheet only when it waited for the response');
+    }, `Parser-created module stylesheet in ${inBody ? 'body' : 'head'}: ${action}`);
+  }
+
+  promise_test(async t => {
+    const first = controlledModule(t);
+    const second = controlledModule(t);
+    const frame = document.createElement('iframe');
+    t.add_cleanup(() => frame.remove());
+    frame.srcdoc = `<!doctype html>${inBody ? '<body>' : '<head>'}
+      <script>window.parserRan = false;<\/script>
+      <link id="sheet" rel="stylesheet" href="${first.url}">
+      <script>window.sheetAtParserScript = document.getElementById("sheet").sheet;
+              window.parserRan = true;<\/script>`;
+    document.body.append(frame);
+    await first.started();
+    const child = frame.contentWindow;
+    const link = child.document.getElementById('sheet');
+    assert_not_equals(link, null);
+    assert_false(child.parserRan, 'The parser script waits for the classic fetch');
+
+    const result = waitForEvent(link);
+    link.setAttribute('import', second.url);
+    await second.started();
+    await t.step_wait(() => child.parserRan);
+    assert_equals(link.sheet, null, 'The module replacement is still pending');
+    await second.release();
+
+    assert_equals(await result, 'load');
+    assert_true(link.sheet instanceof child.CSSStyleSheet);
+    assert_equals(link.sheet.ownerNode, null);
+    assert_equals(child.sheetAtParserScript, null,
+        'The parser resumed before the replacement module stylesheet loaded');
+  }, `Parser-created classic stylesheet in ${inBody ? 'body' : 'head'}: to-module`);
+
+  promise_test(async t => {
+    const resource = controlledModule(t);
+    const frame = document.createElement('iframe');
+    t.add_cleanup(() => frame.remove());
+    frame.srcdoc = `<!doctype html>${inBody ? '<body>' : '<head>'}
+      <script>window.parserRan = false;<\/script>
+      <link id="sheet" rel="stylesheet" import="${resource.url}" media="not all">
+      <script>window.sheetAtParserScript = document.getElementById("sheet").sheet;
+              window.parserRan = true;<\/script>`;
+    document.body.append(frame);
+    await resource.started();
+    const child = frame.contentWindow;
+    const link = child.document.getElementById('sheet');
+    assert_not_equals(link, null);
+    await t.step_wait(() => child.parserRan);
+    assert_equals(child.sheetAtParserScript, null,
+        'The parser does not wait for a non-matching media module stylesheet');
+
+    const result = waitForEvent(link);
+    await resource.release();
+    assert_equals(await result, 'load');
+    assert_true(link.sheet instanceof child.CSSStyleSheet);
+  }, `Parser-created module stylesheet in ${inBody ? 'body' : 'head'}: non-matching media`);
+}
+</script>

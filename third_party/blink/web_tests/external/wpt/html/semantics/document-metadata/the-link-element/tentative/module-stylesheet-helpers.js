@@ -60,7 +60,7 @@ export function styleSheetsCount(scope, sheet) {
 // bypasses the HTTP cache so counts measure module-map reuse.
 export function controlledModule(t) {
   const url =
-      new URL('module-stylesheet-controlled.py?key=' + token(), location.href)
+      new URL('module-stylesheet-controlled.py?key=' + token(), import.meta.url)
           .href;
   async function command(action, options = '') {
     const response = await fetch(url + '&action=' + action + options);

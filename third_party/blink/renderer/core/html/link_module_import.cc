@@ -10,6 +10,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_css_style_sheet.h"
 #include "third_party/blink/renderer/core/css/css_style_sheet.h"
 #include "third_party/blink/renderer/core/css/media_list.h"
+#include "third_party/blink/renderer/core/css/media_query_evaluator.h"
 #include "third_party/blink/renderer/core/css/style_engine.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/tree_scope.h"
@@ -83,11 +84,13 @@ LinkModuleImport::~LinkModuleImport() = default;
 
 void LinkModuleImport::Process(LinkLoadParameters::Reason reason) {
   CHECK(owner_->IsModuleStyleSheetLink());
+  CHECK(owner_->isConnected());
 
   UseCounter::Count(GetDocument(), WebFeature::kLinkRelStyleSheetImport);
 
   UpdateMediaQueries();
   if (reason == LinkLoadParameters::Reason::kMediaChange) {
+    UpdatePendingSheetRegistration();
     if (sheet_) {
       GetDocument().GetStyleEngine().ModifiedStyleSheetCandidateNode(*owner_);
     }
@@ -150,15 +153,18 @@ void LinkModuleImport::Process(LinkLoadParameters::Reason reason) {
     return;
   }
 
+  const auto [pending_type, render_blocking] =
+      ComputePendingSheetTypeAndRenderBlockingBehavior(
+          *owner_, DoesMediaQueryMatch(), owner_->IsCreatedByParser());
+
   // TODO(448174611): Honor link credentials, referrer policy, and fetch
-  // priority, and compute render-blocking behavior.
+  // priority.
   ScriptFetchOptions options(
       g_empty_string, IntegrityMetadataSet(), g_empty_string,
       owner_->IsCreatedByParser() ? kParserInserted : kNotParserInserted,
       network::mojom::CredentialsMode::kSameOrigin,
       network::mojom::ReferrerPolicy::kDefault,
-      mojom::blink::FetchPriorityHint::kAuto,
-      RenderBlockingBehavior::kNonBlocking);
+      mojom::blink::FetchPriorityHint::kAuto, render_blocking);
 
   ModuleScriptFetchRequest request(
       resolved_url_, ModuleType::kCSS, mojom::blink::RequestContextType::STYLE,
@@ -181,6 +187,10 @@ void LinkModuleImport::Process(LinkLoadParameters::Reason reason) {
     module_script = nullptr;
   }
   SetSheet(GetModuleStyleSheet(module_script));
+  if (!sheet_) {
+    pending_sheet_type_ = pending_type;
+    UpdatePendingSheetRegistration();
+  }
 }
 
 void LinkModuleImport::DisabledStateChanged() {
@@ -189,6 +199,7 @@ void LinkModuleImport::DisabledStateChanged() {
   } else {
     // Update the connection without replacing the pending completion.
     SetSheet(sheet_.Get());
+    UpdatePendingSheetRegistration();
   }
 }
 
@@ -208,6 +219,40 @@ void LinkModuleImport::CancelPendingRequest() {
   if (pending_) {
     pending_->Dispose();
     pending_ = nullptr;
+  }
+  ClearPendingSheet();
+}
+
+void LinkModuleImport::UpdatePendingSheetRegistration() {
+  if (pending_sheet_type_ != PendingSheetType::kBlocking &&
+      pending_sheet_type_ != PendingSheetType::kDynamicRenderBlocking) {
+    return;
+  }
+  const bool should_register = !owner_->IsDisabled() && DoesMediaQueryMatch();
+  if (is_pending_sheet_registered_ == should_register) {
+    return;
+  }
+  is_pending_sheet_registered_ = should_register;
+  StyleEngine& engine = GetDocument().GetStyleEngine();
+  if (should_register) {
+    engine.AddPendingBlockingSheet(*owner_, pending_sheet_type_);
+  } else {
+    engine.RemovePendingBlockingSheet(*owner_, pending_sheet_type_);
+  }
+}
+
+void LinkModuleImport::ClearPendingSheet() {
+  const PendingSheetType type = pending_sheet_type_;
+  pending_sheet_type_ = PendingSheetType::kNone;
+  if (is_pending_sheet_registered_) {
+    is_pending_sheet_registered_ = false;
+    GetDocument().GetStyleEngine().RemovePendingBlockingSheet(*owner_, type);
+  }
+}
+
+void LinkModuleImport::UnblockRenderingForPendingSheet() {
+  if (pending_sheet_type_ == PendingSheetType::kDynamicRenderBlocking) {
+    ClearPendingSheet();
   }
 }
 
@@ -251,6 +296,14 @@ void LinkModuleImport::UpdateMediaQueries() {
                        : MediaQuerySet::Create(media, GetExecutionContext());
 }
 
+bool LinkModuleImport::DoesMediaQueryMatch() const {
+  if (LocalFrame* frame = media_queries_ ? GetDocument().GetFrame() : nullptr) {
+    return MakeGarbageCollected<MediaQueryEvaluator>(frame)->Eval(
+        *media_queries_);
+  }
+  return true;
+}
+
 void LinkModuleImport::NotifyModuleLoadFinished(ModuleClient* client,
                                                 ModuleScript* module_script) {
   if (pending_ != client) {
@@ -260,6 +313,7 @@ void LinkModuleImport::NotifyModuleLoadFinished(ModuleClient* client,
   CSSStyleSheet* sheet = GetModuleStyleSheet(module_script);
   loaded_ = sheet != nullptr;
   SetSheet(sheet);
+  ClearPendingSheet();
   owner_->ScheduleEvent(loaded_);
 }
 
