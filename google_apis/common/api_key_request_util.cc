@@ -4,6 +4,7 @@
 
 #include "google_apis/common/api_key_request_util.h"
 
+#include "base/logging.h"
 #include "base/version_info/channel.h"
 #include "google_apis/google_api_keys.h"
 #include "net/base/url_util.h"

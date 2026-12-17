@@ -14,6 +14,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/task/thread_pool.h"
 #include "net/base/net_errors.h"
+#include "net/http/http_byte_range.h"
 #include "net/http/http_request_headers.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "services/network/public/cpp/resource_request.h"

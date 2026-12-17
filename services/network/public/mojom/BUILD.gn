@@ -861,6 +861,8 @@ mojom("url_loader_base") {
         "//services/network/public/mojom/cookie_access_observer.mojom.h",
         "//services/network/public/mojom/trust_token_access_observer.mojom.h",
         "//services/network/public/mojom/device_bound_sessions.mojom.h",
+        "//services/network/public/mojom/shared_dictionary_access_observer.mojom.h",
+        "//services/network/public/mojom/url_loader_network_service_observer.mojom.h",
       ]
       traits_public_deps = [
         "//base",

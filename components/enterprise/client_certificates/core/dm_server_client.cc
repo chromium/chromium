@@ -11,6 +11,7 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/uuid.h"
 #include "components/policy/core/common/cloud/dm_auth.h"
+#include "net/base/net_errors.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "url/gurl.h"
 
