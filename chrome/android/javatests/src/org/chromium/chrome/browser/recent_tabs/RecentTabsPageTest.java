@@ -27,6 +27,7 @@ import static org.mockito.Mockito.verify;
 import android.content.res.ColorStateList;
 import android.content.res.Resources;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build.VERSION_CODES;
 import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
@@ -55,12 +56,17 @@ import org.mockito.junit.MockitoRule;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.TimeUtils;
 import org.chromium.base.Token;
+import org.chromium.base.test.transit.Condition;
+import org.chromium.base.test.transit.SimpleConditions;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.base.test.util.MinAndroidSdkLevel;
+import org.chromium.base.test.util.RequiresRestart;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
@@ -69,9 +75,11 @@ import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.tabmodel.TabModel;
+import org.chromium.chrome.browser.util.AndroidTaskUtils;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
+import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.transit.page.CtaPageStation;
 import org.chromium.chrome.test.transit.page.RecentTabsPageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
@@ -92,6 +100,7 @@ import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.content_public.common.ContentUrlConstants;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.mojom.WindowOpenDisposition;
+import org.chromium.ui.test.util.DeviceRestriction;
 import org.chromium.ui.widget.Toast;
 import org.chromium.ui.widget.ToastManager;
 import org.chromium.url.GURL;
@@ -163,7 +172,7 @@ public class RecentTabsPageTest {
         ChromeSharedPreferences.getInstance()
                 .removeKey(ChromePreferenceKeys.SYNC_PROMO_TOTAL_SHOW_COUNT);
         if (sManager != null) {
-            sManager.clearRecentlyClosedEntries();
+            ThreadUtils.runOnUiThreadBlocking(() -> sManager.clearRecentlyClosedEntries());
         }
         if (mActivity != null && mActivity.getRecentlyClosedEntriesManagerForTesting() != null) {
             ThreadUtils.runOnUiThreadBlocking(
@@ -666,6 +675,57 @@ public class RecentTabsPageTest {
                                 tabCount,
                                 tabCount),
                 view.getContentDescription());
+    }
+
+    @Test
+    @LargeTest
+    @Feature({"RecentTabsPage", "Multi-Profile"})
+    @MinAndroidSdkLevel(
+            value = VERSION_CODES.S,
+            reason = "Multi-instance singleInstancePerTask requires API 31+")
+    @Restriction(DeviceRestriction.RESTRICTION_TYPE_NON_AUTO)
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    @RequiresRestart("Soft-closes a secondary-profile window, leaving persisted instance state")
+    @DisabledTest(
+            message = "crbug.com/590138463: Closed other-profile window appears in Recent Tabs.")
+    public void testRecentlyClosedWindows_doesNotIncludeOtherProfile() {
+        RecentlyClosedEntriesManager recentlyClosedEntriesManager =
+                mActivity.getRecentlyClosedEntriesManagerForTesting();
+        // Clear the shared test tab manager so the secondary window creates its own bridge instead
+        // of overwriting sManager's callback and leaving it pointing at a destroyed manager.
+        RecentlyClosedEntriesManager.setRecentlyClosedTabManagerForTests(null);
+
+        RegularNewTabPageStation secondWindow =
+                mPageStation.openNewWindowInNewProfileFast("Secondary");
+        // Navigate off the NTP so the closed window has a restorable regular tab.
+        WebPageStation secondPage = secondWindow.loadAboutBlank();
+        ChromeTabbedActivity secondActivity = secondPage.getActivity();
+        int secondTaskId = secondActivity.getTaskId();
+        // Wait for the task to leave AppTasks so getRecentlyClosedInstances() sees it as inactive.
+        secondPage
+                .runOnUiThreadTo(secondActivity::finishAndRemoveTask)
+                .waitForAnd(
+                        SimpleConditions.uiThreadCondition(
+                                "Secondary window task removed",
+                                () ->
+                                        Condition.whether(
+                                                AndroidTaskUtils.getAppTaskFromId(
+                                                                mActivity, secondTaskId)
+                                                        == null)))
+                .reachLastStop();
+
+        mPageStation.bringWindowToFront(/* possiblyAlreadyFulfilled= */ true);
+
+        loadRecentTabsPage();
+        assertEquals(
+                "Secondary profile's closed window should not appear in Recent Tabs.",
+                0,
+                (int)
+                        ThreadUtils.runOnUiThreadBlocking(
+                                () ->
+                                        recentlyClosedEntriesManager
+                                                .getRecentlyClosedEntries()
+                                                .size()));
     }
 
     @Test
