@@ -20,6 +20,9 @@ specific_include_rules = {
   "manual_surrounding_text_local_frame\\.h": [
     "+content/public/test",
   ],
+  "text_selection_browser_test_helper\\.cc": [
+    "+content/public/test",
+  ],
   ".*_unittest\\.cc": [
     "+chrome/browser/enterprise/connectors",
     "+chrome/browser/policy/dm_token_utils.h",
@@ -31,5 +34,13 @@ specific_include_rules = {
     "+content/public/test",
     "+net/base",
     "+ui/views",
+  ],
+  ".*_browsertest\\.cc": [
+    "+chrome/browser/ui/browser_window/public",
+    "+chrome/browser/ui/tabs/tab_strip_model.h",
+    "+chrome/test/base",
+    "+content/public/test",
+    "+net/dns",
+    "+net/test/embedded_test_server",
   ],
 }
