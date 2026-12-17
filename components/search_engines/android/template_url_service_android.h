@@ -184,6 +184,9 @@ class TemplateUrlServiceAndroid : public TemplateURLServiceObserver {
  private:
   FRIEND_TEST_ALL_PREFIXES(TemplateUrlServiceAndroidUnitTest,
                            FilterUserSelectableTemplateUrls);
+  FRIEND_TEST_ALL_PREFIXES(
+      TemplateUrlServiceAndroidUnitTest,
+      FilterUserSelectableTemplateUrlsKeepsDefaultSearchProvider);
 
   bool IsDefaultSearchEngineGoogle();
 
@@ -194,8 +197,11 @@ class TemplateUrlServiceAndroid : public TemplateURLServiceObserver {
 
   // Given a vector of TemplateURL pointers, returns an array of TemplateURLs
   // that should be selectable by the user as their primary Search Engine.
+  // `default_search_provider` may be null; if non-null and present in
+  // `template_urls`, it is always included.
   static std::vector<raw_ptr<TemplateURL>> FilterUserSelectableTemplateUrls(
-      std::vector<raw_ptr<TemplateURL, DanglingUntriaged>> template_urls);
+      std::vector<raw_ptr<TemplateURL, DanglingUntriaged>> template_urls,
+      const TemplateURL* default_search_provider);
 
   base::android::ScopedJavaGlobalRef<jobject> java_ref_;
 

@@ -586,7 +586,8 @@ TemplateUrlServiceAndroid::AddSearchEngineForTesting(
 
 std::vector<raw_ptr<TemplateURL>>
 TemplateUrlServiceAndroid::FilterUserSelectableTemplateUrls(
-    std::vector<raw_ptr<TemplateURL, DanglingUntriaged>> template_urls) {
+    std::vector<raw_ptr<TemplateURL, DanglingUntriaged>> template_urls,
+    const TemplateURL* default_search_provider) {
   std::vector<raw_ptr<TemplateURL>> result;
 
   // Clean up duplication between a Play API template URL and a corresponding
@@ -597,6 +598,14 @@ TemplateUrlServiceAndroid::FilterUserSelectableTemplateUrls(
       regulatory_api_it != template_urls.end() ? *regulatory_api_it : nullptr;
 
   for (TemplateURL* template_url : template_urls) {
+    // Always include the current default search engine, matching
+    // SearchEngineSettingsDataProvider. Keep any conflicting Play API engine
+    // too so it remains selectable.
+    if (template_url == default_search_provider) {
+      result.push_back(template_url);
+      continue;
+    }
+
     // When Play API template URL supercedes the current template URL, skip it.
     if (regulatory_api_turl &&
         regulatory_api_turl->keyword() == template_url->keyword() &&
@@ -621,7 +630,8 @@ void TemplateUrlServiceAndroid::GetTemplateUrls(
     JNIEnv* env,
     base::android::JavaRef<jobject> template_url_list_obj) {
   auto template_urls = FilterUserSelectableTemplateUrls(
-      template_url_service_->GetTemplateURLs());
+      template_url_service_->GetTemplateURLs(),
+      template_url_service_->GetDefaultSearchProvider());
 
   for (TemplateURL* template_url : template_urls) {
     Java_TemplateUrlService_addTemplateUrlToList(
