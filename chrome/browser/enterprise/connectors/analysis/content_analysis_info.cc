@@ -5,18 +5,24 @@
 #include "chrome/browser/enterprise/connectors/analysis/content_analysis_info.h"
 
 #include <memory>
+#include <optional>
+#include <string>
 #include <utility>
 
 #include "base/check.h"
 #include "base/containers/fixed_flat_set.h"
 #include "base/feature_list.h"
+#include "base/notreached.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/types/expected.h"
+#include "chrome/browser/enterprise/connectors/analysis/content_area_account_metrics.h"
 #include "chrome/browser/enterprise/connectors/common.h"
 #include "chrome/browser/enterprise/connectors/connectors_service.h"
 #include "chrome/browser/enterprise/connectors/referrer_cache_utils.h"
 #include "chrome/browser/enterprise/connectors/reporting/event_initiator_utils.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "components/download/public/common/download_item.h"
+#include "components/enterprise/buildflags/buildflags.h"
 #include "components/enterprise/connectors/core/cloud_content_scanning/deep_scanning_utils.h"
 #include "components/enterprise/connectors/core/content_area_user_provider.h"
 #include "components/enterprise/connectors/core/features.h"
@@ -30,8 +36,13 @@
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "google_apis/gaia/gaia_auth_util.h"
 #include "net/base/url_util.h"
 #include "third_party/re2/src/re2/re2.h"
+
+#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
+#include "chrome/browser/enterprise/connectors/analysis/content_area_account_tab_helper.h"
+#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
 
 #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 #include "chrome/browser/safe_browsing/download_protection/download_protection_util.h"
@@ -68,6 +79,114 @@ content::WebContents* GetGoogleOpenerOfBlankTab(content::WebContents& tab) {
              : nullptr;
 }
 
+#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
+// Returns the email of the account in `identity_manager` that is signed in on
+// the web and is the same account as `email`, or `std::nullopt` if there is
+// none.
+std::optional<std::string> FindSignedInAccountEmail(
+    signin::IdentityManager* identity_manager,
+    const std::string& email) {
+  if (!identity_manager) {
+    return std::nullopt;
+  }
+  for (const gaia::ListedAccount& account :
+       identity_manager->GetAccountsInCookieJar().GetValidSignedInAccounts()) {
+    if (gaia::AreEmailsSame(account.email, email)) {
+      return account.email;
+    }
+  }
+  return std::nullopt;
+}
+
+// Returns whether the page shown in `tab` has an account tag that names an
+// account signed in on the web.
+bool HasUsableAccountTag(content::WebContents* tab,
+                         signin::IdentityManager* identity_manager) {
+  auto* helper = ContentAreaAccountTabHelper::FromWebContents(
+      tab->GetOutermostWebContents());
+  std::optional<std::string> email =
+      helper ? helper->GetActiveAccountEmail() : std::nullopt;
+  return email && FindSignedInAccountEmail(identity_manager, *email);
+}
+
+// Returns the helper of the tab that `web_contents` is in, or null. The tag is
+// only read while the tab still shows the site of the action, `tab_url`.
+ContentAreaAccountTabHelper* GetHelperForTabUrl(
+    content::WebContents* web_contents,
+    const GURL& tab_url) {
+  if (!web_contents) {
+    return nullptr;
+  }
+  content::WebContents* outermost_contents =
+      web_contents->GetOutermostWebContents();
+  if (outermost_contents->GetLastCommittedURL().host() != tab_url.host()) {
+    return nullptr;
+  }
+  return ContentAreaAccountTabHelper::FromWebContents(outermost_contents);
+}
+
+// Returns the email of the account signed in on the web that the tag read by
+// `helper` names, in that account's own spelling, or why the tag can't be
+// used. A tab without a helper has no tag to read.
+base::expected<std::string, ContentAreaAccountFallbackReason> ReadTagAccount(
+    ContentAreaAccountTabHelper* helper,
+    signin::IdentityManager* identity_manager) {
+  using Reason = ContentAreaAccountFallbackReason;
+  using TagStatus = ContentAreaAccountTabHelper::TagStatus;
+
+  if (!helper) {
+    return base::unexpected(Reason::kNoLivePage);
+  }
+  const ContentAreaAccountTabHelper::TagResult& tag = helper->ReadTag();
+  switch (tag.status) {
+    case TagStatus::kValid: {
+      // The tag can only select one of the accounts signed in on the web.
+      std::optional<std::string> signed_in_email =
+          FindSignedInAccountEmail(identity_manager, tag.email);
+      if (!signed_in_email) {
+        return base::unexpected(Reason::kTagNotInCookieJar);
+      }
+      return std::move(*signed_in_email);
+    }
+    case TagStatus::kMissing:
+      return base::unexpected(Reason::kTagMissing);
+    case TagStatus::kEmpty:
+      return base::unexpected(Reason::kTagEmpty);
+    case TagStatus::kTooLong:
+      return base::unexpected(Reason::kTagTooLong);
+    case TagStatus::kNotAnEmail:
+      return base::unexpected(Reason::kTagNotAnEmail);
+  }
+  NOTREACHED();
+}
+
+// Records where the account of an action in `tab_url` came from: the tag, if
+// `tag_account` holds an account, and `url_heuristic` otherwise.
+void RecordContentAreaAccountSource(
+    const GURL& tab_url,
+    const base::expected<std::string, ContentAreaAccountFallbackReason>&
+        tag_account,
+    const UrlHeuristicAccount& url_heuristic) {
+  if (!tag_account.has_value()) {
+    RecordContentAreaAccountResult(tab_url,
+                                   ContentAreaAccountResult::kUrlHeuristicOnly);
+    RecordContentAreaAccountFallbackReason(tab_url, tag_account.error());
+    RecordContentAreaAccountUrlHeuristicStep(
+        ContentAreaAccountResult::kUrlHeuristicOnly, url_heuristic.step);
+    return;
+  }
+
+  // A guess of the first signed-in account is compared with the tag like any
+  // other step. The step histogram shows how often the guess was right.
+  ContentAreaAccountResult result =
+      gaia::AreEmailsSame(url_heuristic.email, tag_account.value())
+          ? ContentAreaAccountResult::kTagMatchesUrlHeuristic
+          : ContentAreaAccountResult::kTagDiffersFromUrlHeuristic;
+  RecordContentAreaAccountResult(tab_url, result);
+  RecordContentAreaAccountUrlHeuristicStep(result, url_heuristic.step);
+}
+#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
+
 }  // namespace
 
 ContentAnalysisInfo::ContentAnalysisInfo() = default;
@@ -92,9 +211,15 @@ std::string ContentAnalysisInfo::GetContentAreaAccountEmail() const {
   if (base::FeatureList::IsEnabled(kEnterpriseActiveAccountMetaTag)) {
     // An empty result is kept too. A later call that found an account would
     // make a report name an account that the request didn't.
+#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
+    content_area_account_email_ = ComputeAccountEmailWithMetaTag();
+#else
+    // `ContentAreaAccountTabHelper` isn't built in this configuration, so
+    // the account comes from the URL heuristic.
     std::optional<UrlHeuristicAccount> account = GetUrlHeuristicAccount();
     content_area_account_email_ =
         account ? std::move(account->email) : std::string();
+#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
     return *content_area_account_email_;
   }
 
@@ -149,6 +274,28 @@ std::optional<UrlHeuristicAccount> ContentAnalysisInfo::GetUrlHeuristicAccount()
   }
   return std::nullopt;
 }
+
+#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
+std::string ContentAnalysisInfo::ComputeAccountEmailWithMetaTag() const {
+  // The URL heuristic is always computed: it is the fallback, and it is
+  // compared with the tag to measure how often the tag changes the answer.
+  std::optional<UrlHeuristicAccount> url_heuristic = GetUrlHeuristicAccount();
+
+  base::expected<std::string, ContentAreaAccountFallbackReason> tag_account =
+      ReadTagAccount(GetHelperForTabUrl(web_contents(), tab_url()),
+                     identity_manager());
+
+  // Without an answer from the URL heuristic there is nothing to compare, so
+  // nothing is recorded.
+  if (!url_heuristic) {
+    return std::move(tag_account).value_or(std::string());
+  }
+
+  RecordContentAreaAccountSource(tab_url(), tag_account, *url_heuristic);
+  return tag_account.has_value() ? std::move(tag_account.value())
+                                 : std::move(url_heuristic->email);
+}
+#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
 
 std::optional<::safe_browsing::ExtensionTelemetryReportRequest::ExtensionInfo>
 ContentAnalysisInfo::extension_initiator() const {
@@ -334,6 +481,14 @@ void DownloadContentAreaUserProvider::CaptureAccount(
       CanRetrieveActiveUser(download_item.GetTabUrl());
   // The opener is asked when the download's own tab has no account to offer.
   bool use_opener = opener && !own_tab_has_account;
+#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
+  // A blank tab has no page and so no account tag. The tag of the page that
+  // opened it is a better source than the URL of the blank tab.
+  use_opener =
+      use_opener ||
+      (opener && HasUsableAccountTag(
+                     opener, IdentityManagerFactory::GetForProfile(profile)));
+#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
 
   // `ContentAreaUserProvider` only computes the account. A
   // `DownloadContentAreaUserProvider` would also compute what reporting events

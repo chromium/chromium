@@ -7,13 +7,18 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/notreached.h"
+#include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "chrome/browser/enterprise/connectors/analysis/content_area_account_metrics.h"
+#include "chrome/browser/enterprise/connectors/analysis/content_area_account_tab_helper.h"
 #include "chrome/browser/enterprise/connectors/referrer_cache_utils.h"
 #include "chrome/browser/enterprise/connectors/test/deep_scanning_test_utils.h"
 #include "chrome/browser/policy/dm_token_utils.h"
@@ -38,6 +43,8 @@
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/mojom/content_extraction/ai_page_content_metadata.mojom.h"
+#include "third_party/blink/public/mojom/content_extraction/frame_metadata_observer_registry.mojom.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -46,11 +53,29 @@ namespace {
 
 constexpr char kFirstEmail[] = "first@example.com";
 constexpr char kSecondEmail[] = "second@example.com";
+constexpr char kSignedOutEmail[] = "signedout@example.com";
 
-// A Gmail URL whose account index selects the first signed-in account.
+// A Gmail URL whose account index selects `kFirstEmail`.
 constexpr char kGmailFirstAccountUrl[] = "https://mail.google.com/mail/u/0/";
 // A Docs URL without an account index.
 constexpr char kDocsUrl[] = "https://docs.google.com/document/d/1";
+
+constexpr char kResultGmail[] =
+    "Enterprise.ContentAnalysis.ContentAreaAccount.Result.Mail";
+constexpr char kResultDocs[] =
+    "Enterprise.ContentAnalysis.ContentAreaAccount.Result.Docs";
+constexpr char kFallbackReasonGmail[] =
+    "Enterprise.ContentAnalysis.ContentAreaAccount.FallbackReason.Mail";
+constexpr char kFallbackReasonDocs[] =
+    "Enterprise.ContentAnalysis.ContentAreaAccount.FallbackReason.Docs";
+constexpr char kStepOnMatch[] =
+    "Enterprise.ContentAnalysis.ContentAreaAccount.UrlHeuristicStep.Match";
+constexpr char kStepOnMismatch[] =
+    "Enterprise.ContentAnalysis.ContentAreaAccount.UrlHeuristicStep.Mismatch";
+constexpr char kStepOnFallback[] =
+    "Enterprise.ContentAnalysis.ContentAreaAccount.UrlHeuristicStep.Fallback";
+constexpr char kHistogramPrefix[] =
+    "Enterprise.ContentAnalysis.ContentAreaAccount.";
 
 // A Gmail URL whose account index selects the second signed-in account.
 constexpr char kGmailSecondAccountUrl[] = "https://mail.google.com/mail/u/1/";
@@ -125,7 +150,40 @@ class ContentAnalysisInfoAccountTest : public ChromeRenderViewHostTestHarness {
     identity_adaptor_->identity_test_env()->SetTestURLLoaderFactory(
         &test_url_loader_factory_);
     identity_adaptor_->identity_test_env()->SetCookieAccounts(
-        {{kFirstEmail, GaiaId("1")}, {kSecondEmail, GaiaId("2")}});
+        {{kFirstEmail, GaiaId("1")},
+         {kSecondEmail, GaiaId("2")},
+         {kSignedOutEmail, GaiaId("3"), /*signed_out=*/true}});
+    ContentAreaAccountTabHelper::CreateForWebContents(web_contents());
+  }
+
+  // Navigates the tab to `url` and makes its page report an account tag
+  // holding `content`.
+  void ShowPageWithTag(const std::string& url, const std::string& content) {
+    ShowPage(url);
+    ReportTag(content);
+  }
+
+  // Navigates the tab to `url`. The page reports no tags.
+  void ShowPage(const std::string& url) {
+    NavigateAndCommit(GURL(url));
+    // This test has no renderer, so the helper's request to observe the page
+    // goes nowhere. Wait for the helper to notice that, so that it doesn't
+    // drop a tag reported afterwards.
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return !ContentAreaAccountTabHelper::FromWebContents(web_contents())
+                  ->is_observing_for_testing();
+    }));
+  }
+
+  // Delivers a report to the helper the way the renderer of the page would,
+  // saying that the page has an account tag holding `content`.
+  void ReportTag(const std::string& content) {
+    std::vector<blink::mojom::MetaTagPtr> tags;
+    tags.push_back(blink::mojom::MetaTag::New(
+        ContentAreaAccountTabHelper::kMetaTagName, content));
+    blink::mojom::MetaTagsObserver* observer =
+        ContentAreaAccountTabHelper::FromWebContents(web_contents());
+    observer->OnMetaTagsChanged(std::move(tags));
   }
 
   void TearDown() override {
@@ -155,11 +213,30 @@ class ContentAnalysisInfoAccountTest : public ChromeRenderViewHostTestHarness {
     identity_adaptor_->identity_test_env()->SetCookieAccounts({});
   }
 
+  // Number of histograms recorded about the content area account.
+  size_t RecordedHistogramCount() {
+    return histograms_.GetTotalCountsForPrefix(kHistogramPrefix).size();
+  }
+
+  // Expects that the tag wasn't used on Gmail because of `reason`, and that
+  // `step` of the URL heuristic supplied the account instead.
+  void ExpectGmailFallback(ContentAreaAccountFallbackReason reason,
+                           ContentAreaAccountUrlHeuristicStep step) {
+    histograms_.ExpectUniqueSample(
+        kResultGmail, ContentAreaAccountResult::kUrlHeuristicOnly, 1);
+    histograms_.ExpectUniqueSample(kFallbackReasonGmail, reason, 1);
+    histograms_.ExpectUniqueSample(kStepOnFallback, step, 1);
+    EXPECT_EQ(3u, RecordedHistogramCount());
+  }
+
+  base::HistogramTester& histograms() { return histograms_; }
+
  private:
   base::test::ScopedFeatureList feature_list_;
   // Mutable so that `GetTestingFactories()`, which is const, can hand it out.
   mutable network::TestURLLoaderFactory test_url_loader_factory_;
   std::unique_ptr<IdentityTestEnvironmentProfileAdaptor> identity_adaptor_;
+  base::HistogramTester histograms_;
 };
 
 class ContentAnalysisInfoAccountFeatureOffTest
@@ -191,6 +268,197 @@ TEST_F(ContentAnalysisInfoAccountFeatureOffTest, AccountComputedOnEveryCall) {
 
   ReverseSignedInAccounts();
   EXPECT_EQ(kSecondEmail, info.GetContentAreaAccountEmail());
+}
+
+TEST_F(ContentAnalysisInfoAccountFeatureOffTest, TagIgnored) {
+  ShowPageWithTag(kGmailFirstAccountUrl, kSecondEmail);
+
+  EXPECT_EQ(kFirstEmail, GetEmail(kGmailFirstAccountUrl));
+  EXPECT_EQ(0u, RecordedHistogramCount());
+}
+
+TEST_F(ContentAnalysisInfoAccountTest, NonGoogleSite) {
+  ShowPageWithTag("https://example.com/u/0/", kFirstEmail);
+
+  EXPECT_EQ("", GetEmail("https://example.com/u/0/"));
+  EXPECT_EQ(0u, RecordedHistogramCount());
+}
+
+// Neither source can name an account if the Gaia cookie jar is empty.
+TEST_F(ContentAnalysisInfoAccountTest, NoAccountSignedInOnTheWeb) {
+  SignOutOfTheWeb();
+  ShowPageWithTag(kGmailFirstAccountUrl, kFirstEmail);
+
+  EXPECT_EQ("", GetEmail(kGmailFirstAccountUrl));
+  EXPECT_EQ(0u, RecordedHistogramCount());
+}
+
+TEST_F(ContentAnalysisInfoAccountTest, TagMatchesUrlHeuristic) {
+  ShowPageWithTag(kGmailFirstAccountUrl, kFirstEmail);
+
+  EXPECT_EQ(kFirstEmail, GetEmail(kGmailFirstAccountUrl));
+
+  histograms().ExpectUniqueSample(
+      kResultGmail, ContentAreaAccountResult::kTagMatchesUrlHeuristic, 1);
+  histograms().ExpectUniqueSample(
+      kStepOnMatch, ContentAreaAccountUrlHeuristicStep::kUrlIndex, 1);
+  EXPECT_EQ(2u, RecordedHistogramCount());
+}
+
+TEST_F(ContentAnalysisInfoAccountTest, TagOverridesUrlIndex) {
+  ShowPageWithTag(kGmailFirstAccountUrl, kSecondEmail);
+
+  EXPECT_EQ(kSecondEmail, GetEmail(kGmailFirstAccountUrl));
+
+  histograms().ExpectUniqueSample(
+      kResultGmail, ContentAreaAccountResult::kTagDiffersFromUrlHeuristic, 1);
+  histograms().ExpectUniqueSample(
+      kStepOnMismatch, ContentAreaAccountUrlHeuristicStep::kUrlIndex, 1);
+  EXPECT_EQ(2u, RecordedHistogramCount());
+}
+
+// Without an index in the URL the URL heuristic guesses the first account,
+// which is the case the tag is meant to fix. The guess is compared with the tag
+// like any other step.
+TEST_F(ContentAnalysisInfoAccountTest, TagOverridesDefaultAccount) {
+  ShowPageWithTag(kDocsUrl, kSecondEmail);
+
+  EXPECT_EQ(kSecondEmail, GetEmail(kDocsUrl));
+
+  histograms().ExpectUniqueSample(
+      kResultDocs, ContentAreaAccountResult::kTagDiffersFromUrlHeuristic, 1);
+  histograms().ExpectUniqueSample(
+      kStepOnMismatch, ContentAreaAccountUrlHeuristicStep::kDefaultAccount, 1);
+  EXPECT_EQ(2u, RecordedHistogramCount());
+}
+
+TEST_F(ContentAnalysisInfoAccountTest, TagSameAsDefaultAccount) {
+  ShowPageWithTag(kDocsUrl, kFirstEmail);
+
+  EXPECT_EQ(kFirstEmail, GetEmail(kDocsUrl));
+
+  histograms().ExpectUniqueSample(
+      kResultDocs, ContentAreaAccountResult::kTagMatchesUrlHeuristic, 1);
+  histograms().ExpectUniqueSample(
+      kStepOnMatch, ContentAreaAccountUrlHeuristicStep::kDefaultAccount, 1);
+  EXPECT_EQ(2u, RecordedHistogramCount());
+}
+
+TEST_F(ContentAnalysisInfoAccountTest, TagEmailUsesSignedInSpelling) {
+  ShowPageWithTag(kGmailFirstAccountUrl, "SECOND@example.com");
+
+  EXPECT_EQ(kSecondEmail, GetEmail(kGmailFirstAccountUrl));
+  histograms().ExpectUniqueSample(
+      kResultGmail, ContentAreaAccountResult::kTagDiffersFromUrlHeuristic, 1);
+}
+
+// A tag that can't be used, and why.
+struct UnusableTagTestCase {
+  const char* name;
+  // What the account tag of the page holds, or `std::nullopt` if the page
+  // reports no tag.
+  std::optional<std::string> tag;
+  ContentAreaAccountFallbackReason expected_reason;
+};
+
+class ContentAnalysisInfoAccountUnusableTagTest
+    : public ContentAnalysisInfoAccountTest,
+      public testing::WithParamInterface<UnusableTagTestCase> {};
+
+// The account comes from the URL heuristic, here the index in the Gmail URL,
+// and the reason the tag wasn't used is recorded.
+TEST_P(ContentAnalysisInfoAccountUnusableTagTest, UrlHeuristicUsed) {
+  if (GetParam().tag) {
+    ShowPageWithTag(kGmailFirstAccountUrl, *GetParam().tag);
+  } else {
+    ShowPage(kGmailFirstAccountUrl);
+  }
+
+  EXPECT_EQ(kFirstEmail, GetEmail(kGmailFirstAccountUrl));
+  ExpectGmailFallback(GetParam().expected_reason,
+                      ContentAreaAccountUrlHeuristicStep::kUrlIndex);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    ,
+    ContentAnalysisInfoAccountUnusableTagTest,
+    testing::Values(
+        UnusableTagTestCase{
+            "TagAccountNotInCookieJar", "stranger@example.com",
+            ContentAreaAccountFallbackReason::kTagNotInCookieJar},
+        UnusableTagTestCase{
+            "TagAccountSignedOut", kSignedOutEmail,
+            ContentAreaAccountFallbackReason::kTagNotInCookieJar},
+        // For example an obfuscated Gaia ID instead of an email.
+        UnusableTagTestCase{"TagNotAnEmail", "123456789012345678901",
+                            ContentAreaAccountFallbackReason::kTagNotAnEmail},
+        UnusableTagTestCase{"TagEmpty", "",
+                            ContentAreaAccountFallbackReason::kTagEmpty},
+        UnusableTagTestCase{"TagTooLong",
+                            std::string(300, 'a') + "@example.com",
+                            ContentAreaAccountFallbackReason::kTagTooLong},
+        UnusableTagTestCase{"TagMissing", std::nullopt,
+                            ContentAreaAccountFallbackReason::kTagMissing}),
+    [](const testing::TestParamInfo<UnusableTagTestCase>& info) {
+      return info.param.name;
+    });
+
+// A fallback that only guesses is visible as such.
+TEST_F(ContentAnalysisInfoAccountTest, TagMissingAndUrlHeuristicGuesses) {
+  ShowPage(kDocsUrl);
+
+  EXPECT_EQ(kFirstEmail, GetEmail(kDocsUrl));
+
+  histograms().ExpectUniqueSample(
+      kResultDocs, ContentAreaAccountResult::kUrlHeuristicOnly, 1);
+  histograms().ExpectUniqueSample(
+      kFallbackReasonDocs, ContentAreaAccountFallbackReason::kTagMissing, 1);
+  histograms().ExpectUniqueSample(
+      kStepOnFallback, ContentAreaAccountUrlHeuristicStep::kDefaultAccount, 1);
+}
+
+TEST_F(ContentAnalysisInfoAccountTest, NoWebContents) {
+  EXPECT_EQ(kFirstEmail, TestContentAnalysisInfo(identity_manager(), nullptr,
+                                                 GURL(kGmailFirstAccountUrl))
+                             .GetContentAreaAccountEmail());
+  ExpectGmailFallback(ContentAreaAccountFallbackReason::kNoLivePage,
+                      ContentAreaAccountUrlHeuristicStep::kUrlIndex);
+}
+
+TEST_F(ContentAnalysisInfoAccountTest, NoHelper) {
+  ShowPageWithTag(kGmailFirstAccountUrl, kSecondEmail);
+  web_contents()->RemoveUserData(ContentAreaAccountTabHelper::UserDataKey());
+
+  EXPECT_EQ(kFirstEmail, GetEmail(kGmailFirstAccountUrl));
+  ExpectGmailFallback(ContentAreaAccountFallbackReason::kNoLivePage,
+                      ContentAreaAccountUrlHeuristicStep::kUrlIndex);
+}
+
+// The tag of a page on another site isn't used for the site of the action.
+TEST_F(ContentAnalysisInfoAccountTest, TabShowsAnotherSite) {
+  ShowPageWithTag(kDocsUrl, kSecondEmail);
+
+  EXPECT_EQ(kFirstEmail, GetEmail(kGmailFirstAccountUrl));
+  ExpectGmailFallback(ContentAreaAccountFallbackReason::kNoLivePage,
+                      ContentAreaAccountUrlHeuristicStep::kUrlIndex);
+}
+
+TEST_F(ContentAnalysisInfoAccountTest, ComputedOncePerObject) {
+  ShowPageWithTag(kGmailFirstAccountUrl, kSecondEmail);
+  TestContentAnalysisInfo info(identity_manager(), web_contents(),
+                               GURL(kGmailFirstAccountUrl));
+  EXPECT_EQ(kSecondEmail, info.GetContentAreaAccountEmail());
+
+  // The page switches account while the scan is in progress.
+  ReportTag(kFirstEmail);
+  EXPECT_EQ(kSecondEmail, info.GetContentAreaAccountEmail());
+  histograms().ExpectUniqueSample(
+      kResultGmail, ContentAreaAccountResult::kTagDiffersFromUrlHeuristic, 1);
+
+  // A new action sees the new account.
+  EXPECT_EQ(kFirstEmail, GetEmail(kGmailFirstAccountUrl));
+  histograms().ExpectBucketCount(
+      kResultGmail, ContentAreaAccountResult::kTagMatchesUrlHeuristic, 1);
 }
 
 // Tests of `DownloadContentAreaUserProvider::CaptureAccount()` and of the
@@ -280,6 +548,85 @@ TEST_F(DownloadContentAreaAccountTest, CapturedAccountOutlivesTab) {
   DeleteContents();
   ReverseSignedInAccounts();
   EXPECT_EQ(kFirstEmail, ReportedAccount());
+}
+
+// The captured account is the one of the page's tag, here not the one the URL
+// points at.
+TEST_F(DownloadContentAreaAccountTest, CapturesAccountOfTag) {
+  ShowPageWithTag(kGmailFirstAccountUrl, kSecondEmail);
+  StartDownloadIn(web_contents());
+  DownloadContentAreaUserProvider::CaptureAccount(item());
+  ASSERT_EQ(kSecondEmail, CapturedAccount());
+
+  // The page then switches account. The download keeps the one it started
+  // with.
+  ReportTag(kFirstEmail);
+  EXPECT_EQ(kSecondEmail, ReportedAccount());
+}
+
+// A download opened in a new tab takes the account of the tag of the page
+// that opened it.
+TEST_F(DownloadContentAreaAccountTest, CapturesTagOfOpenerTab) {
+  ShowPageWithTag(kGmailFirstAccountUrl, kSecondEmail);
+  std::unique_ptr<content::WebContents> new_tab = CreateTestWebContents();
+  content::WebContentsTester::For(new_tab.get())
+      ->SetOriginalOpener(web_contents());
+  set_tab_url(kNonGoogleUrl);
+
+  StartDownloadIn(new_tab.get());
+  DownloadContentAreaUserProvider::CaptureAccount(item());
+  EXPECT_EQ(kSecondEmail, CapturedAccount());
+}
+
+// A new tab has no page and so no tag. The tag of the page that opened it
+// wins over the account that the URL of the new tab points at.
+TEST_F(DownloadContentAreaAccountTest, OpenerTagWinsOverOwnTabUrl) {
+  ShowPageWithTag(kGmailFirstAccountUrl, kSecondEmail);
+  std::unique_ptr<content::WebContents> new_tab = CreateTestWebContents();
+  content::WebContentsTester::For(new_tab.get())
+      ->SetOriginalOpener(web_contents());
+  set_tab_url(kGmailFirstAccountUrl);
+
+  StartDownloadIn(new_tab.get());
+  DownloadContentAreaUserProvider::CaptureAccount(item());
+  EXPECT_EQ(kSecondEmail, CapturedAccount());
+}
+
+// A tag that doesn't name a signed-in account can't make the opener win.
+TEST_F(DownloadContentAreaAccountTest, OpenerWithUnusableTagDoesNotOverride) {
+  ShowPageWithTag(kGmailFirstAccountUrl, kSignedOutEmail);
+  std::unique_ptr<content::WebContents> new_tab = CreateTestWebContents();
+  content::WebContentsTester::For(new_tab.get())
+      ->SetOriginalOpener(web_contents());
+  set_tab_url(kGmailSecondAccountUrl);
+
+  StartDownloadIn(new_tab.get());
+  DownloadContentAreaUserProvider::CaptureAccount(item());
+  EXPECT_EQ(kSecondEmail, CapturedAccount());
+}
+
+// The histograms of a download are recorded when its account is captured,
+// which is when the download is created. Reading the captured account for a
+// scan or an event records nothing.
+TEST_F(DownloadContentAreaAccountTest, HistogramsRecordedAtCapture) {
+  StartDownloadIn(web_contents());
+  DownloadContentAreaUserProvider::CaptureAccount(item());
+  histograms().ExpectTotalCount(kResultGmail, 1);
+
+  EXPECT_EQ(kFirstEmail, ReportedAccount());
+  EXPECT_EQ(kFirstEmail, ReportedAccount());
+  histograms().ExpectTotalCount(kResultGmail, 1);
+}
+
+// A download restored after a restart has no page to read a tag from.
+TEST_F(DownloadContentAreaAccountTest, RestoredDownloadHasNoLivePage) {
+  StartDownloadIn(nullptr);
+  DownloadContentAreaUserProvider::CaptureAccount(item());
+  histograms().ExpectTotalCount(kResultGmail, 0);
+
+  EXPECT_EQ(kFirstEmail, ReportedAccount());
+  ExpectGmailFallback(ContentAreaAccountFallbackReason::kNoLivePage,
+                      ContentAreaAccountUrlHeuristicStep::kUrlIndex);
 }
 
 // The tab has moved to another page by the time the account is captured. The

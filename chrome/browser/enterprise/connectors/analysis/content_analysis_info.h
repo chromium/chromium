@@ -13,6 +13,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/supports_user_data.h"
 #include "chrome/browser/profiles/profile.h"
+#include "components/enterprise/buildflags/buildflags.h"
 #include "components/enterprise/connectors/core/cloud_content_scanning/binary_upload_service.h"
 #include "components/enterprise/connectors/core/content_analysis_info_base.h"
 #include "components/enterprise/connectors/core/content_area_user_provider.h"
@@ -42,14 +43,22 @@ class ContentAnalysisInfo : public ContentAnalysisInfoBase {
   void InitializeRequest(BinaryUploadRequest* request,
                          bool include_enterprise_only_fields) override;
 
-  // Returns email of the active Gaia user based on the values provided by
-  // `tab_url()` and `identity_manager()`. Only returns a value for Workspace
-  // sites.
+  // Returns the email of the Google account active in the tab of the user
+  // action. Only returns a value for Google sites.
   //
-  // When `kEnterpriseActiveAccountMetaTag` is enabled, the email is computed
-  // on the first call and the same value is returned for the lifetime of this
+  // When `kEnterpriseActiveAccountMetaTag` is enabled, the email is taken from
+  // the `og-profile-acct` meta tag of the page shown in `web_contents()`, if
+  // that tag names an account that is signed in on the web. It is computed on
+  // the first call and the same value is returned for the lifetime of this
   // object, so that a scan and the events reported for it name the same
-  // account even if the page or the signed-in accounts change in between.
+  // account even if the page changes in between.
+  //
+  // Otherwise, and whenever the tag can't be used, the email is inferred from
+  // `tab_url()`, the frames of `web_contents()`, `referrer_chain()` and the
+  // accounts of `identity_manager()`. That includes a first call made before
+  // the page has reported its tag: the inferred email is then the one kept.
+  // The frames are only used in tabs that show a Workspace site.
+  //
   // Returns the email given to `set_content_area_account_email()`, if any.
   std::string GetContentAreaAccountEmail() const override;
 
@@ -68,9 +77,16 @@ class ContentAnalysisInfo : public ContentAnalysisInfoBase {
   // `CanRetrieveActiveUser(tab_url())` is true.
   std::optional<UrlHeuristicAccount> GetUrlHeuristicAccount() const;
 
-  // The email returned by the first call of `GetContentAreaAccountEmail()`
-  // while `kEnterpriseActiveAccountMetaTag` is enabled, or the one given to
-  // `set_content_area_account_email()`.
+#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
+  // Returns the account named by the meta tag of the live page if it can be
+  // used, and the result of `GetUrlHeuristicAccount()` otherwise. Records where
+  // the account came from. Must only be called if
+  // `CanRetrieveActiveUser(tab_url())` is true.
+  std::string ComputeAccountEmailWithMetaTag() const;
+#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
+
+  // The result of `ComputeAccountEmailWithMetaTag()`, once computed, or the
+  // email given to `set_content_area_account_email()`.
   mutable std::optional<std::string> content_area_account_email_;
 };
 
@@ -157,8 +173,9 @@ class DownloadContentAreaUserProvider : public ContentAnalysisInfo {
   //
   // The account is the one of the tab the download started in. If that tab
   // isn't on a Google site and was opened by a Google page only to hold the
-  // download, the account is the one of the page that opened it. The opener
-  // is never asked when the download's own tab can name an account.
+  // download, the account is the one of the page that opened it. When the
+  // download's own tab can name an account, the opener is only asked if its
+  // page has a usable account tag, which the new tab can't have.
   //
   // Does nothing unless `kEnterpriseActiveAccountMetaTag` is enabled, the tab
   // and frame the download started in are known, the tab still shows the page
