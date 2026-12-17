@@ -587,6 +587,7 @@ OmniboxPopupPresenterBase::ReleaseWebUIContents() {
 bool OmniboxPopupPresenterBase::CanReleaseWebUIContents() {
   OmniboxPopupWebUIBaseContent* content = GetWebUIContent();
   return content && !IsShown() && !is_open_ && !IsClosePrevented() &&
+         release_blockers_for_testing_ == 0 &&
          content->CanReleaseContentsWrapper();
 }
 
@@ -618,6 +619,18 @@ views::Widget* OmniboxPopupPresenterBase::GetBrowserWidget() const {
   // non-activatable overlay, not the browser window's widget.
   views::Widget* widget = presenter_delegate_->GetLocationBarWidget();
   return widget ? widget->GetTopLevelWidget() : nullptr;
+}
+
+base::ScopedClosureRunner OmniboxPopupPresenterBase::BlockReleaseForTesting() {
+  CHECK_IS_TEST();
+  release_blockers_for_testing_++;
+  return base::ScopedClosureRunner(base::BindOnce(
+      [](base::WeakPtr<OmniboxPopupPresenterBase> presenter) {
+        if (presenter) {
+          presenter->release_blockers_for_testing_--;
+        }
+      },
+      weak_factory_.GetWeakPtr()));
 }
 
 // static

@@ -21,7 +21,6 @@ class OmniboxPopupAimHandler;
 class OmniboxPopupHandler;
 class Profile;
 class TopChromeWebUIController;
-struct OmniboxPopupWindowContext;
 
 namespace content {
 class WebContents;
@@ -71,16 +70,6 @@ class OmniboxPopupWindowSession {
   void CreateHandlersFor(omnibox_popup::mojom::WindowSessionClient& client,
                          bool notify_popup_handler_ready);
   void CreateHandlersFor(omnibox_popup_aim::mojom::WindowSessionClient& client);
-
-  // Rebinds the handlers to the window described by `context`. They send its
-  // results and selection to the page if it has any.
-  void AttachToWindow(const OmniboxPopupWindowContext& context);
-  // Makes the handlers drop the state of the window they are bound to, and
-  // drops the contextual session.
-  void DetachFromWindow();
-  // Destroys the omnibox handler. For `WebuiOmniboxFullHandler`, which is
-  // bound to one window and can't be rebound.
-  void ResetOmniboxHandler();
 
   // Returns whether the handlers hold no work for the current window that a
   // move would lose: AI Mode context kept for this window's next show, or a

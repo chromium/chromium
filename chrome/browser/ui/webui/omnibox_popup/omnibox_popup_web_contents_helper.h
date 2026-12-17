@@ -34,7 +34,7 @@ class WebContents;
 // window that the tab has left (and which may then be destroyed). This does
 // not rely on any page handler being alive, since the WebUI can be navigated
 // away and back while the tab moves. A loaded page's `OmniboxPopupUI` listens
-// with `RegisterTabWindowChanged()` to rebind its handlers.
+// with `RegisterTabWindowChanged()` to update its window session.
 class OmniboxPopupWebContentsHelper
     : public content::WebContentsUserData<OmniboxPopupWebContentsHelper> {
  public:
@@ -49,8 +49,8 @@ class OmniboxPopupWebContentsHelper
   // Records `context`, the window that now embeds the popup, and points the
   // `WebContents` at its browser window. It is recorded here because the
   // `OmniboxPopupUI` only exists once the page has committed, and a reload
-  // replaces it. Use `OmniboxPopupUI::AttachToWindow()`, which also rebinds
-  // the handlers of a loaded page.
+  // replaces it. Use `OmniboxPopupUI::AttachToWindow()`, which also updates
+  // the window session of a loaded page.
   void AttachToWindow(const OmniboxPopupWindowContext& context);
   // Forgets the window, which may close before the popup is attached to
   // another one.

@@ -24,7 +24,6 @@
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_aim_handler.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_handler.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_web_contents_helper.h"
-#include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_window_context.h"
 #include "chrome/browser/ui/webui/searchbox/omnibox_composebox_handler.h"
 #include "chrome/browser/ui/webui/searchbox/webui_omnibox_full_handler.h"
 #include "chrome/browser/ui/webui/searchbox/webui_omnibox_handler.h"
@@ -146,51 +145,6 @@ void OmniboxPopupWindowSession::CreateHandlersFor(
                            std::move(searchbox_page));
   // After the page's ends of the pipes are on their way to it.
   NotifyComposeboxHandlerReady();
-}
-
-void OmniboxPopupWindowSession::AttachToWindow(
-    const OmniboxPopupWindowContext& context) {
-  OmniboxController* omnibox_controller = context.omnibox_controller;
-  if (omnibox_handler_) {
-    // The full WebUI popup's handler is bound to one window.
-    CHECK(!omnibox::ShouldUseWebUIOmniboxFullHandler());
-    static_cast<WebuiOmniboxHandler*>(omnibox_handler_.get())
-        ->AttachToOmniboxController(omnibox_controller);
-  }
-  if (popup_handler_) {
-    popup_handler_->AttachToOmniboxController(omnibox_controller);
-  }
-  if (composebox_handler_) {
-    static_cast<OmniboxComposeboxHandler*>(composebox_handler_.get())
-        ->AttachToOmniboxController(omnibox_controller);
-    composebox_handler_->set_delegate(context.searchbox_delegate);
-  }
-}
-
-void OmniboxPopupWindowSession::DetachFromWindow() {
-  if (omnibox_handler_) {
-    // The full WebUI popup's handler is bound to one window.
-    CHECK(!omnibox::ShouldUseWebUIOmniboxFullHandler());
-    static_cast<WebuiOmniboxHandler*>(omnibox_handler_.get())
-        ->DetachFromOmniboxController();
-  }
-  if (popup_handler_) {
-    popup_handler_->DetachFromOmniboxController();
-  }
-  if (composebox_handler_) {
-    static_cast<OmniboxComposeboxHandler*>(composebox_handler_.get())
-        ->DetachFromOmniboxController();
-    composebox_handler_->set_delegate(nullptr);
-  }
-  if (popup_aim_handler_) {
-    popup_aim_handler_->clear_cached_draft_text();
-  }
-  // Attachments and tab context in the session come from the old window.
-  ClearContextualSessionHandle();
-}
-
-void OmniboxPopupWindowSession::ResetOmniboxHandler() {
-  omnibox_handler_.reset();
 }
 
 bool OmniboxPopupWindowSession::CanMoveToAnotherWindow() const {

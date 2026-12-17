@@ -42,6 +42,7 @@ class WebUIContentsWrapperT;
 
 namespace base {
 struct Feature;
+class ScopedClosureRunner;
 }  // namespace base
 
 namespace gfx {
@@ -186,6 +187,10 @@ class OmniboxPopupPresenterBase
   OmniboxPopupWebUIBaseContent* AdoptWebUIContents(
       std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> contents) override;
   views::Widget* GetBrowserWidget() const override;
+
+  // Prevents `CanReleaseWebUIContents()` from returning true until the returned
+  // runner is destroyed, so tests can pin a popup to its window.
+  base::ScopedClosureRunner BlockReleaseForTesting();
 
   // Called when the browser window that hosts this popup presents a frame
   // after `CreateWebUIContentAfterWindowPresentation()`. If the WebUI content
@@ -571,6 +576,9 @@ class OmniboxPopupPresenterBase
   // The number of active deactivation blockers currently registered. If this is
   // greater than zero, out-of-focus widget deactivations will be ignored.
   int deactivation_blockers_count_ = 0;
+
+  // Active `BlockReleaseForTesting()` scopes.
+  int release_blockers_for_testing_ = 0;
 
   // Waits for the active tab's first paint when
   // `ShouldDeferPrewarmUntilFirstTabPaint()` is true.

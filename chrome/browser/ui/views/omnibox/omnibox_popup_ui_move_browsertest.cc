@@ -6,7 +6,9 @@
 #include <string>
 
 #include "base/callback_list.h"
+#include "base/check.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/i18n/language_tag.h"
 #include "base/memory/weak_ptr.h"
 #include "base/test/run_until.h"
@@ -20,14 +22,13 @@
 #include "chrome/browser/ui/omnibox/omnibox_edit_model.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
 #include "chrome/browser/ui/omnibox/omnibox_popup_state_manager.h"
-#include "chrome/browser/ui/omnibox/omnibox_popup_view.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_aim_presenter.h"
-#include "chrome/browser/ui/views/omnibox/omnibox_popup_host.h"
+#include "chrome/browser/ui/views/omnibox/omnibox_popup_presenter_base.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_base_content.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/browser/ui/webui/cr_components/composebox/composebox_handler.h"
@@ -47,6 +48,7 @@
 #include "components/omnibox/browser/aim_eligibility_service.h"
 #include "components/omnibox/browser/autocomplete_input.h"
 #include "components/omnibox/browser/mock_aim_eligibility_service.h"
+#include "components/omnibox/common/omnibox_features.h"
 #include "components/variations/service/variations_service.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"
@@ -77,8 +79,10 @@ constexpr char kPageResultInputScript[] = R"(
 class OmniboxPopupUIMoveBrowserTest : public InProcessBrowserTest {
  public:
   OmniboxPopupUIMoveBrowserTest() {
-    feature_list_.InitWithFeatures({omnibox::internal::kWebUIOmniboxPopup},
-                                   {features::kWebUILocationBar});
+    feature_list_.InitWithFeatures(
+        {omnibox::internal::kWebUIOmniboxPopup,
+         omnibox::kOmniboxWebUIPopupShareAcrossWindows},
+        {features::kWebUILocationBar});
   }
 
  protected:
@@ -110,13 +114,15 @@ class OmniboxPopupUIMoveBrowserTest : public InProcessBrowserTest {
   // loaded WebContents.
   content::WebContents* CreateLoadedPopupContents() {
     StartAutocomplete(browser(), u"foo");
-    OmniboxPopupWebUIBaseContent* content = GetLocationBar(browser())
-                                                ->GetOmniboxPopupView()
-                                                ->popup_host()
-                                                ->GetWebUIContent();
+    OmniboxPopupPresenterBase* presenter =
+        GetLocationBar(browser())->GetOmniboxPopupPresenterForTesting();
+    OmniboxPopupWebUIBaseContent* content = presenter->GetWebUIContent();
     CHECK(content);
     content::WebContents* contents = content->GetWrappedWebContents();
     CHECK(content::WaitForLoadStop(contents));
+    // Keep the profile pool from moving `contents` out of `browser()` before
+    // the test calls `MovePopupContents()`.
+    release_blocker_ = presenter->BlockReleaseForTesting();
     GetOmniboxController(browser())->StopAutocomplete(/*clear_result=*/true);
     return contents;
   }
@@ -157,12 +163,14 @@ class OmniboxPopupUIMoveBrowserTest : public InProcessBrowserTest {
     if (moved_contents_) {
       MovePopupContents(moved_contents_.get(), browser());
     }
+    release_blocker_.RunAndReset();
     InProcessBrowserTest::TearDownOnMainThread();
   }
 
  private:
   base::test::ScopedFeatureList feature_list_;
   base::WeakPtr<content::WebContents> moved_contents_;
+  base::ScopedClosureRunner release_blocker_;
 };
 
 // After the move, the page shows results from the new window's omnibox.
@@ -300,8 +308,9 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupUIMoveBrowserTest,
   EXPECT_EQ(helper->get_omnibox_controller(), GetOmniboxController(browser()));
 }
 
-// When a loaded popup page's tab moves to another window, the page's handlers
-// move with it, so the old window can close and the page keeps working.
+// When a loaded popup page's tab moves to another window with sharing on, the
+// page gets new handlers for it through its `WindowSessionClient`, so the old
+// window can close and the page keeps working.
 IN_PROC_BROWSER_TEST_F(OmniboxPopupUIMoveBrowserTest, LoadedPageMovesWithTab) {
   BrowserWindowInterface* old_browser = CreateBrowser(browser()->GetProfile());
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
@@ -451,6 +460,12 @@ class OmniboxPopupUIAimMoveBrowserTest : public OmniboxPopupUIMoveBrowserTest {
 IN_PROC_BROWSER_TEST_F(OmniboxPopupUIAimMoveBrowserTest,
                        MovesAndSurvivesOldWindowClose) {
   content::WebContents* contents = CreateLoadedAimPopupContents();
+  // Keep the profile pool from moving `contents` out of `browser()` when
+  // `other_browser` opens.
+  base::ScopedClosureRunner release_blocker =
+      GetLocationBar(browser())
+          ->GetOmniboxPopupAimPresenter()
+          ->BlockReleaseForTesting();
   BrowserWindowInterface* other_browser =
       CreateBrowser(browser()->GetProfile());
   OmniboxPopupAimPresenter* other_presenter =
@@ -465,6 +480,7 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupUIAimMoveBrowserTest,
   // presenter.
   SearchboxHandler* composebox_handler =
       GetPopupUI(contents)->composebox_handler();
+  ASSERT_TRUE(composebox_handler);
   composebox_handler->OnPermissionPromptChanged(/*is_showing=*/true,
                                                 gfx::Size(100, 100));
   EXPECT_FALSE(other_presenter->get_minimum_size().IsEmpty());
@@ -475,11 +491,9 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupUIAimMoveBrowserTest,
   other_presenter->ResetPermissionPromptShowingState();
 
   OmniboxPopupUI::DetachFromWindow(contents);
+  EXPECT_FALSE(GetPopupUI(contents)->composebox_handler());
   other_presenter = nullptr;
   CloseBrowserSynchronously(other_browser);
-  // A detached page has no presenter to report to.
-  composebox_handler->OnPermissionPromptChanged(/*is_showing=*/false,
-                                                gfx::Size());
   AttachPopupContents(contents, browser());
 
   EXPECT_TRUE(GetPopupUI(contents)->composebox_handler());

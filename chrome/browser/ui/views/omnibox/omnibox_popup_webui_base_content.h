@@ -224,8 +224,8 @@ class OmniboxPopupWebUIBaseContent : public views::WebView,
   // the renderer.
   void LoadContent();
 
-  // Points the WebContents released by another window's content at this
-  // window, and rebinds its WebUI handlers to this window's omnibox.
+  // Points the `WebContents` released by another window's content at this
+  // window, and updates its WebUI window session for this window's omnibox.
   void AdoptContents();
 
   // Connects the WebContents in `contents_wrapper_` to this content and to this

@@ -716,6 +716,38 @@ TEST_F(OmniboxPopupUIWindowSessionWithoutSharingTest, RejectsClient) {
             "The popup is not shared across windows");
 }
 
+// Detaching a page without a `WindowSessionClient` resets its handlers and
+// contextual session instead of rebinding them in place on reattach.
+TEST_F(OmniboxPopupUIWindowSessionWithoutSharingTest,
+       DetachResetsHandlersWithoutClient) {
+  AttachToWindow(omnibox_controller_.get());
+  mojo::PendingRemote<searchbox::mojom::Page> searchbox_page;
+  mojo::Remote<searchbox::mojom::PageHandler> searchbox_handler;
+  std::ignore = searchbox_page.InitWithNewPipeAndPassReceiver();
+  popup_ui()->CreatePageHandler(std::move(searchbox_page),
+                                searchbox_handler.BindNewPipeAndPassReceiver());
+  mojo::PendingRemote<omnibox_popup::mojom::Page> popup_page;
+  mojo::Remote<omnibox_popup::mojom::PageHandler> popup_handler;
+  std::ignore = popup_page.InitWithNewPipeAndPassReceiver();
+  popup_ui()->CreatePageHandler(std::move(popup_page),
+                                popup_handler.BindNewPipeAndPassReceiver());
+  ASSERT_TRUE(popup_ui()->omnibox_handler());
+  ASSERT_TRUE(popup_ui()->popup_handler());
+  ASSERT_TRUE(popup_ui()->GetOrCreateContextualSessionHandle());
+  ASSERT_TRUE(popup_ui()->HasContextualSessionHandleForTesting());
+
+  OmniboxPopupUI::DetachFromWindow(web_contents());
+
+  EXPECT_FALSE(popup_ui()->omnibox_handler());
+  EXPECT_FALSE(popup_ui()->popup_handler());
+  EXPECT_FALSE(popup_ui()->HasContextualSessionHandleForTesting());
+
+  AttachToWindow(other_omnibox_controller_.get());
+
+  EXPECT_FALSE(popup_ui()->omnibox_handler());
+  EXPECT_FALSE(popup_ui()->popup_handler());
+}
+
 // The in-process theme colors depend on kWebUIInProcessResourceLoadingV2,
 // which some bots disable on the command line, so pin it either way.
 class OmniboxPopupUIInProcessColorsTest

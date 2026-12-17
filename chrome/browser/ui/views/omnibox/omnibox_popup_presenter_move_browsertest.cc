@@ -6,7 +6,12 @@
 #include <string>
 #include <utility>
 
+#include "base/check.h"
+#include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/memory/weak_ptr.h"
+#include "base/run_loop.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.h"
@@ -25,7 +30,9 @@
 #include "chrome/browser/ui/webui/top_chrome/webui_contents_wrapper.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/in_process_browser_test.h"
+#include "chrome/test/base/ui_test_utils.h"
 #include "components/omnibox/browser/autocomplete_input.h"
+#include "components/omnibox/common/omnibox_features.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -48,8 +55,10 @@ constexpr char kPageResultInputScript[] = R"(
 class OmniboxPopupPresenterMoveBrowserTest : public InProcessBrowserTest {
  public:
   OmniboxPopupPresenterMoveBrowserTest() {
-    feature_list_.InitWithFeatures({omnibox::internal::kWebUIOmniboxPopup},
-                                   {features::kWebUILocationBar});
+    feature_list_.InitWithFeatures(
+        {omnibox::internal::kWebUIOmniboxPopup,
+         omnibox::kOmniboxWebUIPopupShareAcrossWindows},
+        {features::kWebUILocationBar});
   }
 
  protected:
@@ -106,6 +115,26 @@ class OmniboxPopupPresenterMoveBrowserTest : public InProcessBrowserTest {
     return contents;
   }
 
+  // Creates a second browser window without letting the profile pool take
+  // `browser()`'s popup on activation, and drops any popup the new window
+  // created itself.
+  BrowserWindowInterface* CreateBrowserWithoutPopup() {
+    base::ScopedClosureRunner release_blocker =
+        GetPresenter(browser())->BlockReleaseForTesting();
+    BrowserWindowInterface* other_browser =
+        CreateBrowser(browser()->GetProfile());
+    ui_test_utils::WaitUntilBrowserBecomeActive(other_browser);
+    base::RunLoop run_loop;
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+    if (GetPresenter(other_browser)->GetWebUIContent()) {
+      GetPresenter(other_browser)->Hide();
+      GetPresenter(other_browser)->ReleaseWebUIContents();
+    }
+    return other_browser;
+  }
+
   static void MovePopup(BrowserWindowInterface* from,
                         BrowserWindowInterface* to) {
     GetPresenter(to)->AdoptWebUIContents(
@@ -125,8 +154,7 @@ class OmniboxPopupPresenterMoveBrowserTest : public InProcessBrowserTest {
 IN_PROC_BROWSER_TEST_F(OmniboxPopupPresenterMoveBrowserTest,
                        OtherWindowShowsMovedPopup) {
   content::WebContents* contents = CreateLoadedPopupContents();
-  BrowserWindowInterface* other_browser =
-      CreateBrowser(browser()->GetProfile());
+  BrowserWindowInterface* other_browser = CreateBrowserWithoutPopup();
 
   MovePopup(browser(), other_browser);
 
@@ -141,13 +169,14 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupPresenterMoveBrowserTest,
 }
 
 // The window that released its popup creates a new one when it next needs
-// it.
+// it while the other window's popup is busy.
 IN_PROC_BROWSER_TEST_F(OmniboxPopupPresenterMoveBrowserTest,
                        OldWindowCreatesNewPopup) {
   content::WebContents* contents = CreateLoadedPopupContents();
-  BrowserWindowInterface* other_browser =
-      CreateBrowser(browser()->GetProfile());
+  BrowserWindowInterface* other_browser = CreateBrowserWithoutPopup();
   MovePopup(browser(), other_browser);
+  base::ScopedClosureRunner release_blocker =
+      GetPresenter(other_browser)->BlockReleaseForTesting();
 
   StartAutocomplete(browser(), u"bar");
 
@@ -163,8 +192,7 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupPresenterMoveBrowserTest,
                        MovedPopupOutlivesOldWindow) {
   content::WebContents* contents = CreateLoadedPopupContents();
   base::WeakPtr<content::WebContents> weak_contents = contents->GetWeakPtr();
-  BrowserWindowInterface* other_browser =
-      CreateBrowser(browser()->GetProfile());
+  BrowserWindowInterface* other_browser = CreateBrowserWithoutPopup();
   MovePopup(browser(), other_browser);
 
   CloseBrowserSynchronously(browser());
@@ -179,8 +207,7 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupPresenterMoveBrowserTest,
 // A popup can move back to the window that created it.
 IN_PROC_BROWSER_TEST_F(OmniboxPopupPresenterMoveBrowserTest, MovesBack) {
   content::WebContents* contents = CreateLoadedPopupContents();
-  BrowserWindowInterface* other_browser =
-      CreateBrowser(browser()->GetProfile());
+  BrowserWindowInterface* other_browser = CreateBrowserWithoutPopup();
   MovePopup(browser(), other_browser);
 
   MovePopup(other_browser, browser());
@@ -207,25 +234,24 @@ class OmniboxPopupFullPresenterMoveBrowserTest
 };
 
 // The full popup moves to the other window without loading a new page, and
-// the window that released it creates a new one when it next needs it.
+// the window that released it creates a new one when it next needs it while
+// the other window's popup is busy.
 IN_PROC_BROWSER_TEST_F(OmniboxPopupFullPresenterMoveBrowserTest,
                        MovesFullPopup) {
   content::WebContents* contents = GetPopupContents(browser());
   ASSERT_TRUE(contents);
   ASSERT_TRUE(content::WaitForLoadStop(contents));
-  BrowserWindowInterface* other_browser =
-      CreateBrowser(browser()->GetProfile());
   // The full popup shows while the omnibox has focus, as in a new window.
   GetPresenter(browser())->Hide();
-  GetPresenter(other_browser)->Hide();
-  // Drop the other window's own popup, which it creates with the window.
-  ASSERT_TRUE(GetPresenter(other_browser)->ReleaseWebUIContents());
+  BrowserWindowInterface* other_browser = CreateBrowserWithoutPopup();
 
   MovePopup(browser(), other_browser);
 
   EXPECT_FALSE(GetPresenter(browser())->GetWebUIContent());
   EXPECT_EQ(GetPopupContents(other_browser), contents);
 
+  base::ScopedClosureRunner release_blocker =
+      GetPresenter(other_browser)->BlockReleaseForTesting();
   OmniboxPopupWebUIBaseContent* new_content =
       GetPresenter(browser())->GetOrCreateWebUIContent(
           OmniboxPopupPresenterBase::CreationReason::kShow);
@@ -245,11 +271,8 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupFullPresenterMoveBrowserTest,
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return popup_ui->omnibox_handler() && popup_ui->popup_handler();
   }));
-  BrowserWindowInterface* other_browser =
-      CreateBrowser(browser()->GetProfile());
   GetPresenter(browser())->Hide();
-  GetPresenter(other_browser)->Hide();
-  ASSERT_TRUE(GetPresenter(other_browser)->ReleaseWebUIContents());
+  BrowserWindowInterface* other_browser = CreateBrowserWithoutPopup();
   EXPECT_FALSE(GetLocationBar(other_browser)->IsFullWebUiOmniboxReady());
   EXPECT_FALSE(GetLocationBar(other_browser)->IsFocusable());
   EXPECT_TRUE(GetLocationBar(other_browser)->omnibox_view()->IsFocusable());

@@ -682,8 +682,8 @@ void OmniboxPopupWebUIBaseContent::BindContentsToWindow() {
         std::make_unique<OmniboxPopupTabSelectionListener>(
             weak_factory_.GetWeakPtr(), browser->GetTabStripModel());
   }
-  // The one attach path for a new page and for an adopted one, whose handlers
-  // it rebinds to this window.
+  // The one attach path for a new page and for an adopted one, whose window
+  // session it updates for this window.
   OmniboxPopupUI::AttachToWindow(GetWebContents(),
                                  {.omnibox_controller = controller_,
                                   .browser_window = browser,
