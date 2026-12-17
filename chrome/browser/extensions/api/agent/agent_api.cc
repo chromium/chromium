@@ -73,6 +73,7 @@
 #include "chrome/browser/ui/views/agents/agent_task_permission_dialog.h"
 #include "chrome/common/extensions/api/tabs.h"
 #include "components/sessions/core/session_id.h"
+#include "ui/gfx/geometry/rect.h"
 #endif
 
 namespace extensions {
@@ -797,6 +798,29 @@ base::expected<AgentCallContext, std::string> ResolveAllowedPermissionContext(
 }
 
 #if !BUILDFLAG(IS_ANDROID)
+base::expected<gfx::Rect, std::string> ParsePaneBounds(
+    const api::agent::PaneBounds& bounds) {
+  static constexpr char kInvalidPaneBoundsSizeError[] =
+      "Pane bounds width and height must be positive.";
+  static constexpr char kIncompletePaneBoundsOriginError[] =
+      "Pane bounds left and top must be provided together.";
+  static constexpr char kPaneBoundsOutOfRangeError[] =
+      "Pane bounds coordinates are out of range.";
+
+  if (bounds.width <= 0 || bounds.height <= 0) {
+    return base::unexpected(kInvalidPaneBoundsSizeError);
+  }
+  if (bounds.left.has_value() != bounds.top.has_value()) {
+    return base::unexpected(kIncompletePaneBoundsOriginError);
+  }
+  const gfx::Rect rect(bounds.left.value_or(0), bounds.top.value_or(0),
+                       bounds.width, bounds.height);
+  if (rect.width() != bounds.width || rect.height() != bounds.height) {
+    return base::unexpected(kPaneBoundsOutOfRangeError);
+  }
+  return rect;
+}
+
 api::agent::PaneMode ToApiPaneMode(agents::AgentPaneMode mode) {
   switch (mode) {
     case agents::AgentPaneMode::kCobrowse:
@@ -1569,6 +1593,13 @@ ExtensionFunction::ResponseAction AgentCreatePaneFunction::Run() {
         [&](std::string error) { return RespondNow(Error(std::move(error))); });
   }
 
+  if (options.mode == agents::AgentPaneMode::kPip &&
+      params->options.pip_bounds) {
+    ASSIGN_OR_RETURN(
+        options.pip_bounds, ParsePaneBounds(*params->options.pip_bounds),
+        [&](std::string error) { return RespondNow(Error(std::move(error))); });
+  }
+
   if (options.mode == agents::AgentPaneMode::kTab) {
     Profile* profile = Profile::FromBrowserContext(browser_context());
     if (params->options.window_id) {
@@ -1719,6 +1750,44 @@ ExtensionFunction::ResponseAction AgentShowAsTabFunction::Run() {
 
   return RespondNow(ArgumentList(
       api::agent::ShowAsTab::Results::Create(ToApiPaneInfo(updated))));
+#endif  // BUILDFLAG(IS_ANDROID)
+}
+
+AgentShowAsPipFunction::AgentShowAsPipFunction() = default;
+AgentShowAsPipFunction::~AgentShowAsPipFunction() = default;
+
+// TODO(crbug.com/595634851): Before shipping beyond ApiAgent:
+// (1) protect agent permission dialogs against occlusion by always-on-top pip
+//     panes (matching standard permission prompts),
+// (2) gate showAsPip() on a user gesture, and
+// (3) cap the number of concurrent pip panes per agent.
+ExtensionFunction::ResponseAction AgentShowAsPipFunction::Run() {
+  EXTENSION_FUNCTION_VALIDATE(extension());
+  std::optional<api::agent::ShowAsPip::Params> params =
+      api::agent::ShowAsPip::Params::Create(args());
+  EXTENSION_FUNCTION_VALIDATE(params);
+#if BUILDFLAG(IS_ANDROID)
+  return RespondNow(Error(kPanesNotSupportedError));
+#else
+  ASSIGN_OR_RETURN(
+      agents::AgentPaneManager * pane_manager,
+      ResolvePaneManager(browser_context(), extension_id()),
+      [&](std::string error) { return RespondNow(Error(std::move(error))); });
+
+  agents::ShowAsPipOptions options;
+  if (params->options && params->options->bounds) {
+    ASSIGN_OR_RETURN(
+        options.bounds, ParsePaneBounds(*params->options->bounds),
+        [&](std::string error) { return RespondNow(Error(std::move(error))); });
+  }
+
+  ASSIGN_OR_RETURN(
+      agents::AgentPaneInfo updated,
+      pane_manager->ShowAsPip(extension_id(), params->pane_id, options),
+      [&](std::string error) { return RespondNow(Error(std::move(error))); });
+
+  return RespondNow(ArgumentList(
+      api::agent::ShowAsPip::Results::Create(ToApiPaneInfo(updated))));
 #endif  // BUILDFLAG(IS_ANDROID)
 }
 

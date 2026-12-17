@@ -2996,6 +2996,7 @@ Called by update_extension_histograms.py.-->
   <int value="2031" label="AGENT_GETCURRENTPANE"/>
   <int value="2032" label="AGENT_CLOSEPANE"/>
   <int value="2033" label="APCPRIVATE_GETAPCSNAPSHOT"/>
+  <int value="2034" label="AGENT_SHOWASPIP"/>
 </enum>
 
 <!-- LINT.ThenChange(//extensions/browser/extension_function_histogram_value.h:HistogramValue) -->

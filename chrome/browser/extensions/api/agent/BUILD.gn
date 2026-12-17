@@ -41,6 +41,7 @@ source_set("agent") {
       "//chrome/browser/ui/views/agents:side_panel_coordinator",
       "//chrome/browser/ui/views/agents:task_permission_dialog",
       "//components/sessions:session_id",
+      "//ui/gfx/geometry",
     ]
   }
 }

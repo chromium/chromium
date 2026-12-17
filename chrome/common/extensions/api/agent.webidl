@@ -224,6 +224,36 @@ dictionary PaneInfo {
   DOMString conversationId;
 };
 
+// Optional bounds for a floating <code>pip</code> pane window.
+// <code>width</code> and <code>height</code> specify the inner content size in
+// DIPs (frame and title-bar chrome are added automatically). When both
+// <code>left</code> and <code>top</code> are specified and not
+// <code>(0, 0)</code>, they set the outer window origin in screen coordinates;
+// omitting them (or specifying <code>(0, 0)</code>) uses default
+// floating-window placement on creation or preserves the window's current
+// origin on update. On creation, bounds are clamped to the target display's
+// work area (capped at 80% of each display dimension while preserving the
+// requested origin). Resizing an existing <code>pip</code> pane when growing
+// currently applies the 25% display-area PiP cap, which may clamp to a smaller
+// size and ignore requested <code>left</code>/<code>top</code>.
+// TODO(crbug.com/593046030): Align UpdateFloatingWindow() resize clamping with
+// creation clamping.
+dictionary PaneBounds {
+  // Optional outer window X coordinate in screen coordinates. Must be provided
+  // together with <code>top</code>.
+  long left;
+
+  // Optional outer window Y coordinate in screen coordinates. Must be provided
+  // together with <code>left</code>.
+  long top;
+
+  // Inner content width in DIPs (must be positive).
+  required long width;
+
+  // Inner content height in DIPs (must be positive).
+  required long height;
+};
+
 // Options for <code>chrome.agent.createPane()</code>.
 dictionary CreatePaneOptions {
   // URL to load. Must be on the agent's own extension origin (or a relative
@@ -244,6 +274,10 @@ dictionary CreatePaneOptions {
   // Whether to focus the newly created tab when <code>mode</code> is
   // <code>tab</code>. Defaults to <code>true</code>.
   boolean active;
+
+  // Optional initial bounds when <code>mode</code> is <code>pip</code>; ignored
+  // for other modes.
+  PaneBounds pipBounds;
 
   // Optional conversation ID to associate with the pane. Must match an
   // existing conversation of the calling agent.
@@ -274,6 +308,14 @@ dictionary ShowAsTabOptions {
 
   // Optional insertion index in the target window's tab strip.
   long index;
+};
+
+// Options for <code>chrome.agent.showAsPip()</code>.
+dictionary ShowAsPipOptions {
+  // Optional bounds for the floating window. When omitted, creation uses
+  // default side-panel-proportioned dimensions and updates preserve current
+  // bounds.
+  PaneBounds bounds;
 };
 
 // Filter for <code>chrome.agent.getPanes()</code>. Omitted fields match any
@@ -418,15 +460,25 @@ interface Agent {
   static Promise<PaneInfo> bindToTabs(DOMString paneId,
                                       sequence<long> targetTabs);
 
-  // Promotes a <code>cobrowse</code> or <code>hidden</code> pane to a normal
-  // browser tab without reloading its document, or moves/focuses an existing
-  // <code>tab</code> pane.
+  // Promotes a <code>cobrowse</code>, <code>pip</code>, or <code>hidden</code>
+  // pane to a normal browser tab without reloading its document, or
+  // moves/focuses an existing <code>tab</code> pane.
   // |paneId|: Identifier of the pane to show as a tab.
   // |options|: Optional target window, activation, and tab strip index.
   // |Returns|: Resolves with the updated pane state.
   // |PromiseValue|: pane
   static Promise<PaneInfo> showAsTab(DOMString paneId,
                                      optional ShowAsTabOptions options);
+
+  // Pops a <code>cobrowse</code>, <code>tab</code>, or <code>hidden</code>
+  // pane out into a floating always-on-top browser window without reloading its
+  // document, or focuses/resizes an existing <code>pip</code> pane.
+  // |paneId|: Identifier of the pane to show in floating PiP mode.
+  // |options|: Optional bounds for the floating window.
+  // |Returns|: Resolves with the updated pane state.
+  // |PromiseValue|: pane
+  static Promise<PaneInfo> showAsPip(DOMString paneId,
+                                     optional ShowAsPipOptions options);
 
   // Associates a pane owned by the calling agent with an existing
   // conversation, or clears its conversation association when

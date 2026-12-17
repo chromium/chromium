@@ -274,6 +274,19 @@ class AgentShowAsTabFunction : public ExtensionFunction {
   ResponseAction Run() override;
 };
 
+// Implements `chrome.agent.showAsPip()`.
+class AgentShowAsPipFunction : public ExtensionFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("agent.showAsPip", AGENT_SHOWASPIP)
+  AgentShowAsPipFunction();
+  AgentShowAsPipFunction(const AgentShowAsPipFunction&) = delete;
+  AgentShowAsPipFunction& operator=(const AgentShowAsPipFunction&) = delete;
+
+ private:
+  ~AgentShowAsPipFunction() override;
+  ResponseAction Run() override;
+};
+
 // Implements `chrome.agent.setPaneConversation()`.
 class AgentSetPaneConversationFunction : public ExtensionFunction {
  public:

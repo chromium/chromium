@@ -1790,6 +1790,258 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest,
 
   EXPECT_EQ("ok", ExecuteScriptInBackgroundPage(extension->id(), script));
 }
+
+// Tests floating `pip` pane creation with `pipBounds`, `chrome.agent.showAsPip`
+// transitions without reloading, refocus/resize no-op events, and bounds
+// validation.
+IN_PROC_BROWSER_TEST_F(AgentApiTest, PaneShowAsPipAndBounds) {
+  const TabInfo base_tab = OpenTab();
+
+  TestExtensionDir test_dir;
+  test_dir.WriteManifest(R"({
+    "name": "PiP Pane Agent",
+    "manifest_version": 3,
+    "version": "0.1",
+    "background": {"service_worker": "background.js"},
+    "agent": {}
+  })");
+  test_dir.WriteFile(FILE_PATH_LITERAL("panel.html"),
+                     "<!doctype html><script src=\"panel.js\"></script>");
+  test_dir.WriteFile(FILE_PATH_LITERAL("panel.js"), R"(
+    const instanceToken = crypto.randomUUID();
+    chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+      if (msg && msg.type === 'ping') {
+        chrome.agent.getCurrentPane().then((pane) => {
+          sendResponse({instanceToken, pane});
+        });
+        return true;
+      }
+    });
+    chrome.runtime.sendMessage({type: 'panel_ready', instanceToken});
+  )");
+  test_dir.WriteFile(FILE_PATH_LITERAL("background.js"), R"(
+    const readyResolvers = [];
+    const queuedChanges = [];
+    const changeWaiters = [];
+    chrome.runtime.onMessage.addListener((msg) => {
+      if (msg && msg.type === 'panel_ready' && readyResolvers.length > 0) {
+        readyResolvers.shift()(msg.instanceToken);
+      }
+    });
+    chrome.agent.onPanePresentationChanged.addListener((change) => {
+      if (changeWaiters.length > 0) {
+        changeWaiters.shift()(change);
+      } else {
+        queuedChanges.push(change);
+      }
+    });
+    globalThis.waitForPanelReady = () =>
+      new Promise((resolve) => readyResolvers.push(resolve));
+    globalThis.nextChange = () => {
+      if (queuedChanges.length > 0) {
+        return Promise.resolve(queuedChanges.shift());
+      }
+      return new Promise((resolve) => changeWaiters.push(resolve));
+    };
+  )");
+
+  const Extension* extension = LoadExtension(test_dir.UnpackedPath());
+  ASSERT_TRUE(extension);
+
+  const std::string script = base::StringPrintf(
+      R"(
+        (async () => {
+          const expectRejects = async (promise, expectedSubstring) => {
+            try {
+              await promise;
+            } catch (e) {
+              const msg = e.message || String(e);
+              if (!msg.includes(expectedSubstring)) {
+                throw new Error('Unexpected error: ' + msg);
+              }
+              return;
+            }
+            throw new Error('Expected rejection containing: ' +
+                            expectedSubstring);
+          };
+
+          try {
+            // Invalid bounds on createPane and unknown pane on showAsPip.
+            await expectRejects(
+                chrome.agent.createPane({
+                  url: 'panel.html',
+                  mode: 'pip',
+                  pipBounds: {width: 0, height: 300},
+                }),
+                'positive');
+            await expectRejects(
+                chrome.agent.createPane({
+                  url: 'panel.html',
+                  mode: 'pip',
+                  pipBounds: {left: 100, width: 300, height: 300},
+                }),
+                'together');
+            await expectRejects(
+                chrome.agent.createPane({
+                  url: 'panel.html',
+                  mode: 'pip',
+                  pipBounds: {
+                    left: 2147483647,
+                    top: 100,
+                    width: 320,
+                    height: 360,
+                  },
+                }),
+                'range');
+            await expectRejects(chrome.agent.showAsPip('missing'), 'not found');
+
+            // Create directly in `pip` mode with explicit `pipBounds` strictly
+            // smaller than default 400x640 so we can verify bounds wiring.
+            const readyPromise = waitForPanelReady();
+            const created = await chrome.agent.createPane({
+              url: 'panel.html',
+              mode: 'pip',
+              pipBounds: {left: 120, top: 120, width: 280, height: 300},
+            });
+            if (created.mode !== 'pip' ||
+                typeof created.windowId !== 'number' ||
+                created.tabId !== undefined ||
+                created.targetTabs.length !== 0) {
+              throw new Error('Unexpected created: ' + JSON.stringify(created));
+            }
+            const initialWin = await chrome.windows.get(created.windowId);
+            if (initialWin.width < 280 || initialWin.width >= 400 ||
+                initialWin.height <= 300 || initialWin.height >= 480) {
+              throw new Error('pipBounds not applied: ' +
+                              JSON.stringify(initialWin));
+            }
+            const token = await readyPromise;
+            const ping1 = await chrome.runtime.sendMessage({type: 'ping'});
+            if (ping1.instanceToken !== token || !ping1.pane ||
+                ping1.pane.paneId !== created.paneId ||
+                ping1.pane.mode !== 'pip') {
+              throw new Error('Unexpected ping1: ' + JSON.stringify(ping1));
+            }
+            const pipList = await chrome.agent.getPanes({mode: 'pip'});
+            if (pipList.length !== 1 || pipList[0].paneId !== created.paneId) {
+              throw new Error('Unexpected pipList: ' + JSON.stringify(pipList));
+            }
+
+            // Invalid bounds on showAsPip are rejected.
+            await expectRejects(
+                chrome.agent.showAsPip(created.paneId, {
+                  bounds: {width: 300, height: -10},
+                }),
+                'positive');
+            await expectRejects(
+                chrome.agent.showAsPip(created.paneId, {
+                  bounds: {top: 100, width: 300, height: 300},
+                }),
+                'together');
+
+            // Calling showAsPip on an already-`pip` pane resizes/focuses
+            // without reloading or creating a new window.
+            const resized = await chrome.agent.showAsPip(created.paneId, {
+              bounds: {width: 340, height: 380},
+            });
+            if (resized.mode !== 'pip' ||
+                resized.windowId !== created.windowId) {
+              throw new Error('Unexpected resized: ' + JSON.stringify(resized));
+            }
+            const resizedWin = await chrome.windows.get(created.windowId);
+            if (resizedWin.width <= initialWin.width ||
+                resizedWin.height <= initialWin.height) {
+              throw new Error('showAsPip bounds did not resize window: ' +
+                              JSON.stringify({initialWin, resizedWin}));
+            }
+
+            // Dock `pip` -> `cobrowse`, then pop back out via `showAsPip()`.
+            const dockPromise = nextChange();
+            const docked = await chrome.agent.bindToTabs(created.paneId, [%d]);
+            if (docked.mode !== 'cobrowse' || docked.targetTabs[0] !== %d) {
+              throw new Error('Unexpected docked: ' + JSON.stringify(docked));
+            }
+            const dockChange = await dockPromise;
+            if (dockChange.previousMode !== 'pip' ||
+                dockChange.newMode !== 'cobrowse') {
+              throw new Error('Unexpected dockChange: ' +
+                              JSON.stringify(dockChange));
+            }
+
+            const repopPromise = nextChange();
+            const repopped = await chrome.agent.showAsPip(created.paneId, {
+              bounds: {left: 140, top: 140, width: 320, height: 360},
+            });
+            if (repopped.mode !== 'pip' ||
+                typeof repopped.windowId !== 'number') {
+              throw new Error('Unexpected repopped: ' +
+                              JSON.stringify(repopped));
+            }
+            const repopChange = await repopPromise;
+            if (repopChange.previousMode !== 'cobrowse' ||
+                repopChange.newMode !== 'pip' ||
+                repopChange.reason !== 'api') {
+              throw new Error('Unexpected repopChange: ' +
+                              JSON.stringify(repopChange));
+            }
+
+            // Promote `pip` -> `tab`, then pop back `tab` -> `pip`.
+            const tabPromise = nextChange();
+            const asTab = await chrome.agent.showAsTab(created.paneId,
+                                                       {active: true});
+            if (asTab.mode !== 'tab' || typeof asTab.tabId !== 'number') {
+              throw new Error('Unexpected asTab: ' + JSON.stringify(asTab));
+            }
+            const tabChange = await tabPromise;
+            if (tabChange.previousMode !== 'pip' ||
+                tabChange.newMode !== 'tab') {
+              throw new Error('Unexpected tabChange: ' +
+                              JSON.stringify(tabChange));
+            }
+
+            const fromTabPromise = nextChange();
+            const fromTab = await chrome.agent.showAsPip(created.paneId);
+            if (fromTab.mode !== 'pip' || fromTab.tabId !== undefined) {
+              throw new Error('Unexpected fromTab: ' + JSON.stringify(fromTab));
+            }
+            const fromTabChange = await fromTabPromise;
+            if (fromTabChange.previousMode !== 'tab' ||
+                fromTabChange.newMode !== 'pip') {
+              throw new Error('Unexpected fromTabChange: ' +
+                              JSON.stringify(fromTabChange));
+            }
+
+            // Confirm the live document never reloaded across all transitions.
+            const ping2 = await chrome.runtime.sendMessage({type: 'ping'});
+            if (ping2.instanceToken !== token || !ping2.pane ||
+                ping2.pane.mode !== 'pip') {
+              throw new Error('Document reloaded across PiP transitions: ' +
+                              JSON.stringify(ping2));
+            }
+
+            const closePromise = nextChange();
+            await chrome.agent.closePane(created.paneId);
+            const closeChange = await closePromise;
+            if (closeChange.previousMode !== 'pip' ||
+                closeChange.newMode !== 'closed') {
+              throw new Error('Unexpected closeChange: ' +
+                              JSON.stringify(closeChange));
+            }
+            if (queuedChanges.length !== 0) {
+              throw new Error('Unexpected extra changes: ' +
+                              JSON.stringify(queuedChanges));
+            }
+
+            chrome.test.sendScriptResult('ok');
+          } catch (error) {
+            chrome.test.sendScriptResult(error.message || String(error));
+          }
+        })();
+      )",
+      base_tab.id, base_tab.id);
+
+  EXPECT_EQ("ok", ExecuteScriptInBackgroundPage(extension->id(), script));
+}
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 // Runs `chrome.agent` function tests with `features::kAgents` disabled while
@@ -1842,6 +2094,8 @@ IN_PROC_BROWSER_TEST_F(AgentApiWithoutAgentsFeatureTest,
             CallAgentFunction(extension->id(), "bindToTabs", "'p1', []"));
   EXPECT_EQ("Agents are not available.",
             CallAgentFunction(extension->id(), "showAsTab", "'p1'"));
+  EXPECT_EQ("Agents are not available.",
+            CallAgentFunction(extension->id(), "showAsPip", "'p1'"));
   EXPECT_EQ(
       "Agents are not available.",
       CallAgentFunction(extension->id(), "setPaneConversation", "'p1', 'c1'"));
