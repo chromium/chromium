@@ -983,7 +983,7 @@ class WebuiOmniboxHandlerBrowserTest
     }
 
     ~ScopedPopupHandler() {
-      handler_->DetachFromOmniboxController();
+      handler_.reset();
       OmniboxPopupWebContentsHelper::FromWebContents(popup_contents_.get())
           ->set_omnibox_controller(nullptr);
       webui::SetBrowserWindowInterface(popup_contents_.get(), nullptr);
@@ -1130,7 +1130,7 @@ IN_PROC_BROWSER_TEST_F(WebuiOmniboxHandlerBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(WebuiOmniboxHandlerBrowserTest,
-                       AddTabContextFollowsPopupWindowReattachment) {
+                       AddTabContextRejectedWithoutWindow) {
   BrowserWindowInterface* second_browser =
       CreateBrowser(browser()->GetProfile());
   tabs::TabInterface* first_window_tab =
@@ -1149,65 +1149,17 @@ IN_PROC_BROWSER_TEST_F(WebuiOmniboxHandlerBrowserTest,
   ASSERT_TRUE(first_context_data);
   ASSERT_TRUE(second_context_data);
 
-  OmniboxController second_controller(std::make_unique<TestOmniboxClient>());
-  auto second_model = std::make_unique<testing::NiceMock<MockOmniboxEditModel>>(
-      &second_controller);
-  auto* second_edit_model = second_model.get();
-  second_controller.SetEditModelForTesting(std::move(second_model));
-
-  // Detach the pooled popup from `browser()`; both windows' tabs must fail
-  // closed while unattached.
-  omnibox_handler_->DetachFromOmniboxController();
-  OmniboxPopupWebContentsHelper::FromWebContents(popup_contents_.get())
-      ->set_omnibox_controller(nullptr);
+  // Clear the popup's embedding window (e.g. as
+  // `EmbeddingBrowserTracker::OnBrowserDidClose()` does); both windows' tabs
+  // must fail closed while the popup has no window.
   webui::SetBrowserWindowInterface(popup_contents_.get(), nullptr);
 
   EXPECT_CALL(*mock_edit_model_, OpenAiMode(_)).Times(0);
-  EXPECT_CALL(*second_edit_model, OpenAiMode(_)).Times(0);
   for (int32_t tab_id : {first_tab_id, second_tab_id}) {
     ExpectAddTabContextRejected(*omnibox_handler_, tab_id);
   }
   EXPECT_FALSE(first_context_data->TakePendingContext());
   EXPECT_FALSE(second_context_data->TakePendingContext());
-
-  // Reattach the pooled popup to `second_browser`: `first_window_tab` must now
-  // be rejected, while `second_window_tab` stages into `second_browser`.
-  webui::SetBrowserWindowInterface(popup_contents_.get(), second_browser);
-  OmniboxPopupWebContentsHelper::FromWebContents(popup_contents_.get())
-      ->set_omnibox_controller(&second_controller);
-  omnibox_handler_->AttachToOmniboxController(&second_controller);
-
-  ExpectAddTabContextRejected(*omnibox_handler_, first_tab_id);
-  EXPECT_FALSE(first_context_data->TakePendingContext());
-  EXPECT_FALSE(second_context_data->TakePendingContext());
-  EXPECT_TRUE(omnibox_handler_->GetSelectedTabIds().empty());
-  testing::Mock::VerifyAndClearExpectations(mock_edit_model_);
-  testing::Mock::VerifyAndClearExpectations(second_edit_model);
-
-  EXPECT_CALL(*mock_edit_model_, OpenAiMode(_)).Times(0);
-  EXPECT_CALL(*second_edit_model,
-              OpenAiMode(OmniboxEditModel::AimActivation::kContextMenu))
-      .Times(1);
-  base::test::TestFuture<base::expected<
-      base::UnguessableToken, contextual_search::ContextUploadErrorType>>
-      new_win_future;
-  omnibox_handler_->AddTabContext(
-      second_tab_id, /*delay_upload=*/false,
-      searchbox::mojom::TabAttachmentSource::kContextMenu,
-      new_win_future.GetCallback());
-  ASSERT_TRUE(new_win_future.Get().has_value());
-  EXPECT_FALSE(first_context_data->TakePendingContext());
-  auto second_pending = second_context_data->TakePendingContext();
-  ASSERT_TRUE(second_pending);
-  ASSERT_EQ(second_pending->file_infos.size(), 1u);
-  EXPECT_EQ(second_pending->file_infos[0]->get_tab_attachment()->tab_id,
-            second_tab_id);
-  EXPECT_THAT(omnibox_handler_->GetSelectedTabIds(),
-              testing::ElementsAre(second_tab_id));
-
-  omnibox_handler_->DetachFromOmniboxController();
-  OmniboxPopupWebContentsHelper::FromWebContents(popup_contents_.get())
-      ->set_omnibox_controller(nullptr);
 }
 
 class WebuiOmniboxHandlerFullPopupBrowserTest
@@ -1324,8 +1276,8 @@ IN_PROC_BROWSER_TEST_F(WebuiOmniboxHandlerFullPopupBrowserTest,
     EXPECT_EQ(get_draft(incognito_bg_tab), u"updated incognito bg");
   }
 
-  // Detaching the popup (`current_window == nullptr`) fails closed even for
-  // same-profile tabs.
+  // Clearing the popup's window (`current_window == nullptr`) fails closed
+  // even for same-profile tabs.
   webui::SetBrowserWindowInterface(popup_contents_.get(), nullptr);
   query_for_tab(*omnibox_handler_, incognito_tab->GetHandle().raw_value(),
                 u"detached incognito");

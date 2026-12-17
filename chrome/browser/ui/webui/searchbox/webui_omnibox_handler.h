@@ -87,15 +87,6 @@ class WebuiOmniboxHandler : public ContextualSearchboxHandler,
   void OpenCurrentSelection(ui::mojom::WindowOpenDisposition disposition);
   void SetAimButtonVisible(bool visible) override;
 
-  // Stops observing the omnibox of the browser window that embeds the popup
-  // and drops the state tied to that window. Called before the popup's
-  // WebContents moves to another browser window.
-  void DetachFromOmniboxController();
-
-  // Observes `omnibox_controller`, the omnibox of the browser window that now
-  // embeds the popup, and sends its current results to the page.
-  void AttachToOmniboxController(OmniboxController* omnibox_controller);
-
   // Sends the omnibox's autocomplete input, results and selection to the page
   // if it has results. For a page that starts to use this handler right after
   // it is created while the popup opens, e.g. after a move to another browser
@@ -162,10 +153,6 @@ class WebuiOmniboxHandler : public ContextualSearchboxHandler,
   void OnAimPopupEligibilityChanged();
   void OnAiModeButtonConfigChanged(const AiModeButtonUiConfig* config);
   void OnNavigationFinished(content::NavigationHandle* navigation_handle);
-
-  // Sends the omnibox's autocomplete input and selection to the page if the
-  // omnibox has results, and those results if `include_results`.
-  void SendAutocompleteStateToPage(bool include_results);
 
   WebContentsObserver web_contents_observer_;
 
