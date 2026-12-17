@@ -6,7 +6,7 @@ import '/strings.m.js';
 import '//resources/cr_elements/cr_button/cr_button.js';
 
 import {ColorChangeUpdater} from '//resources/cr_components/color_change_listener/colors_css_updater.js';
-import {assertNotReachedCase} from '//resources/js/assert.js';
+import {assert, assertNotReachedCase} from '//resources/js/assert.js';
 import {EventTracker} from '//resources/js/event_tracker.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
@@ -15,6 +15,8 @@ import type {Agent} from './agents_flyout.mojom-webui.js';
 import {browserProxyFactory, ConversationStatus} from './agents_flyout.mojom-webui.js';
 import {getCss} from './app.css.js';
 import {getHtml} from './app.html.js';
+import {getFlyoutConversations} from './conversation_utils.js';
+import type {FlyoutConversation} from './conversation_utils.js';
 
 export class AgentsFlyoutAppElement extends CrLitElement {
   static get is() {
@@ -32,10 +34,12 @@ export class AgentsFlyoutAppElement extends CrLitElement {
   static override get properties() {
     return {
       agent_: {type: Object},
+      conversations_: {type: Array},
     };
   }
 
   protected accessor agent_: Agent|null = null;
+  protected accessor conversations_: FlyoutConversation[] = [];
 
   private eventTracker_: EventTracker = new EventTracker();
   // Incremented for each fetch so that a superseded fetch is ignored.
@@ -73,12 +77,14 @@ export class AgentsFlyoutAppElement extends CrLitElement {
       return;
     }
     // The embedder selects an agent with the `extension_id` query parameter.
-    // Only fall back to the first agent if no agent was requested.
+    // Without it, the flyout shows the conversations of all agents.
     const extensionId =
         new URLSearchParams(window.location.search).get('extension_id');
     this.agent_ = extensionId === null ?
-        (agents[0] ?? null) :
+        null :
         (agents.find(agent => agent.extensionId === extensionId) ?? null);
+    this.conversations_ = getFlyoutConversations(
+        extensionId === null ? agents : (this.agent_ ? [this.agent_] : []));
     await this.updateComplete;
     if (requestId !== this.fetchRequestId_ || !this.isConnected) {
       return;
@@ -101,11 +107,10 @@ export class AgentsFlyoutAppElement extends CrLitElement {
   }
 
   protected onConversationClick_(e: Event) {
-    const conversation = this.agent_?.conversations[this.getIndex_(e)];
-    if (this.agent_ && conversation) {
-      browserProxyFactory.getInstance().handler.openConversation(
-          this.agent_.extensionId, conversation.id);
-    }
+    const item = this.conversations_[this.getIndex_(e)];
+    assert(item);
+    browserProxyFactory.getInstance().handler.openConversation(
+        item.extensionId, item.conversation.id);
   }
 
   protected onShortcutClick_(e: Event) {

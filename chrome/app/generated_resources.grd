@@ -9103,16 +9103,16 @@ Keep your key file in a safe place. You will need it to create new versions of y
           Chat about tab
         </message>
         <message name="IDS_AGENTS_FLYOUT_STATUS_ONGOING" desc="Placeholder accessible label for a conversation in the agents flyout that the agent is still working on." translateable="false">
-          Agent is working
+          Working on your task
         </message>
         <message name="IDS_AGENTS_FLYOUT_STATUS_NEEDS_HUMAN_INPUT" desc="Placeholder accessible label for a conversation in the agents flyout that is waiting for the user to respond." translateable="false">
-          Agent needs your input
+          Needs you
         </message>
         <message name="IDS_AGENTS_FLYOUT_STATUS_FINISHED" desc="Placeholder accessible label for a conversation in the agents flyout that the agent has completed." translateable="false">
-          Completed
+          Ready to review
         </message>
         <message name="IDS_AGENTS_FLYOUT_STATUS_FAILED" desc="Placeholder accessible label for a conversation in the agents flyout that stopped because of an error." translateable="false">
-          Failed
+          Something went wrong
         </message>
         <!-- TODO(crbug.com/593046030): Make these strings translatable once final copy is ready. -->
         <message name="IDS_AGENTS_INSTALL_DIALOG_SUBTITLE" desc="Placeholder subtitle of the custom install dialog shown when installing an agent extension." translateable="false">

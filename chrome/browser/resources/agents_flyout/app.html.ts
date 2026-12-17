@@ -17,10 +17,10 @@ export function getHtml(this: AgentsFlyoutAppElement) {
     $i18n{chatAboutTab}
   </cr-button>
 </div>
-${this.agent_?.conversations.length ? html`
+${this.conversations_.length ? html`
   <ul id="conversations">
     <!-- TODO(erikchen): Support keyboard navigation. -->
-    ${this.agent_.conversations.map((item, index) => html`
+    ${this.conversations_.map(({conversation: item}, index) => html`
       <li class="conversation" data-index="${index}"
           @click="${this.onConversationClick_}">
         <span class="status ${this.getStatusClass_(item.status)}" role="img"
