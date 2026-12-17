@@ -38,6 +38,7 @@
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_prefs.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
+#import "ios/chrome/browser/shared/model/url/url_util.h"
 #import "ios/chrome/browser/shared/model/web_state_list/tab_utils.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
@@ -59,6 +60,26 @@ using CreateTaskCompletionBlock =
 using ActuationCompletionBlock =
     ResponseCompletionBlock<GeminiActuationResponse>;
 
+// Whether the WebState a task acts on is settled. It is only when the first
+// actions of the task arrive, as they may call for a new WebState.
+enum class TaskTabBinding {
+  // The task has not received its first actions yet.
+  kAwaitingFirstActions,
+  // The task is being moved to a new WebState. Its requests acting on a
+  // WebState are rejected until then, as they would act on the one it leaves.
+  kMoving,
+  // The task stays on its WebState.
+  kSettled,
+};
+
+// The WebState a task acts on.
+struct TaskTab {
+  // Injected as the `tab_id` of incoming action protos.
+  // TODO(crbug.com/567035585): Remove once action protos carry target tab IDs.
+  web::WebStateID web_state_id;
+  TaskTabBinding binding = TaskTabBinding::kAwaitingFirstActions;
+};
+
 }  // namespace
 
 @interface GeminiActuationHandler () <ActorTaskLifecycleObserver>
@@ -73,6 +94,20 @@ using ActuationCompletionBlock =
                        success:(BOOL)success
                 targetWebState:(web::WebState*)targetWebState
                completionBlock:(CreateTaskCompletionBlock)completionBlock;
+
+// Handles `result`, the reply to the request for a new WebState to move the
+// task `taskID` to, away from the WebState `previousID`:
+// - With a WebState, the task is moved to it and `actions` are performed there.
+// - If the task is paused, it stays on `previousID`. `actions` are still sent,
+//   for the service to skip them and report the pause.
+// - Otherwise the request fails with the error of `result`.
+- (void)finishMovingTaskWithID:(actor::ActorTaskId)taskID
+                fromWebStateID:(web::WebStateID)previousID
+                        result:(actor::CreateActorWebStateResult)result
+                       actions:(std::vector<optimization_guide::proto::Action>)
+                                   actions
+                       request:(GeminiActuationRequest*)request
+               completionBlock:(ActuationCompletionBlock)completionBlock;
 
 @end
 
@@ -142,6 +177,14 @@ GeminiActuationResponse* MakeUnsupportedYieldResponse() {
   return [[GeminiActuationResponse alloc]
       initWithResultCode:actor::mojom::ActionResultCode::kNotImplemented
             errorMessage:"The yield reason is not supported yet."];
+}
+
+// Returned when a request cannot be handled until a previous one completes.
+GeminiActuationResponse* MakeRequestPendingResponse() {
+  return [[GeminiActuationResponse alloc]
+      initWithResultCode:actor::mojom::ActionResultCode::
+                             kExecutionEngineExistingAction
+            errorMessage:"A previous request is pending."];
 }
 
 // Returned when the task is stopped or no longer exists.
@@ -266,8 +309,11 @@ bool IsWholeRequestResultCode(actor::mojom::ActionResultCode code) {
   }
 }
 
-// Returns the response for the `result` of an act.
+// Returns the response for the `result` of an act. `dropped_action_count` is
+// the number of leading actions of the request that were not passed to the
+// act, by which the index of the failed action is shifted to match the request.
 GeminiActuationResponse* MakePerformActionsResponse(
+    size_t dropped_action_count,
     actor::PerformActionsResult result) {
   optimization_guide::proto::ActionsResult actionsResult;
 
@@ -296,7 +342,7 @@ GeminiActuationResponse* MakePerformActionsResponse(
   actionsResult.set_action_result(static_cast<int32_t>(result_code));
   if (failedActionIndex.has_value() && !IsWholeRequestResultCode(result_code)) {
     actionsResult.set_index_of_failed_action(
-        static_cast<int32_t>(*failedActionIndex));
+        static_cast<int32_t>(*failedActionIndex + dropped_action_count));
   }
 
   // Populate tab observations.
@@ -393,11 +439,38 @@ void InjectDataIntoAction(optimization_guide::proto::Action& action,
 }
 // LINT.ThenChange(//ios/chrome/browser/intelligence/actor/tools/model/actor_tool_factory.mm:CreateTool)
 
-// Parses serialized action protos from `request` and injects session data.
+// Returns whether `action` asks for a WebState of its own: a task whose first
+// action navigates, or creates a tab, acts on a new tab, so that the page the
+// user prompted from is preserved.
+bool ActionWantsNewWebState(const optimization_guide::proto::Action& action) {
+  return action.action_case() == optimization_guide::proto::Action::kNavigate ||
+         action.action_case() == optimization_guide::proto::Action::kCreateTab;
+}
+
+// Returns whether `web_state` shows no page (the NTP or about:blank): a task
+// acts on such a tab instead of opening a new one.
+bool IsEmptyTab(web::WebState* web_state) {
+  const GURL& url = web_state->GetLastCommittedURL();
+  return IsUrlNtp(url) || url.IsAboutBlank();
+}
+
+// Removes the `CreateTab` leading `actions`, if any, and returns the number of
+// actions removed. The tab it asks for is the one the task already acts on:
+// executing it would open a tab that the following actions do not target.
+size_t DropLeadingCreateTab(
+    std::vector<optimization_guide::proto::Action>& actions) {
+  if (actions.empty() || actions.front().action_case() !=
+                             optimization_guide::proto::Action::kCreateTab) {
+    return 0;
+  }
+  actions.erase(actions.begin());
+  return 1;
+}
+
+// Parses the serialized action protos of `request`. Returns `std::nullopt` if
+// any of them is invalid.
 std::optional<std::vector<optimization_guide::proto::Action>>
-ParseActionsFromRequest(GeminiActuationRequest* request,
-                        web::WebStateID webStateID,
-                        SessionID windowId) {
+ParseActionsFromRequest(GeminiActuationRequest* request) {
   if (!request.actionProtos) {
     return std::nullopt;
   }
@@ -408,10 +481,30 @@ ParseActionsFromRequest(GeminiActuationRequest* request,
     if (!action.ParseFromArray([data bytes], [data length])) {
       return std::nullopt;
     }
-    InjectDataIntoAction(action, webStateID, windowId);
-    actions.push_back(action);
+    actions.push_back(std::move(action));
   }
   return actions;
+}
+
+// Completes on `handler` the move of the task `task_id` to the WebState of
+// `result`, or answers `kTaskWentAway` if `handler` was deallocated.
+void FinishMovingTask(GeminiActuationHandler* handler,
+                      actor::ActorTaskId task_id,
+                      web::WebStateID previous_id,
+                      std::vector<optimization_guide::proto::Action> actions,
+                      GeminiActuationRequest* request,
+                      ActuationCompletionBlock completion_block,
+                      actor::CreateActorWebStateResult result) {
+  if (!handler) {
+    completion_block(MakeTaskWentAwayResponse());
+    return;
+  }
+  [handler finishMovingTaskWithID:task_id
+                   fromWebStateID:previous_id
+                           result:std::move(result)
+                          actions:std::move(actions)
+                          request:request
+                  completionBlock:completion_block];
 }
 
 // Parses serialized origin strings from `origin_strings` into valid, non-opaque
@@ -533,10 +626,8 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   // variable directly.
   std::optional<SessionID> _browserId;
 
-  // Map from task IDs to their target WebState ID for injecting `tab_id` into
-  // incoming action protos.
-  // TODO(crbug.com/567035585): Remove once action protos carry target tab IDs.
-  std::map<actor::ActorTaskId, web::WebStateID> _taskToWebStateIDMap;
+  // Map from task IDs to the WebState they act on.
+  std::map<actor::ActorTaskId, TaskTab> _taskTabs;
 
   // Map from Gemini conversation IDs to active task IDs.
   std::map<std::string, actor::ActorTaskId> _conversationToTaskIDMap;
@@ -592,7 +683,7 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   _webStateList = nullptr;
   _prefService = nullptr;
   _authenticationService = nullptr;
-  _taskToWebStateIDMap.clear();
+  _taskTabs.clear();
   _conversationToTaskIDMap.clear();
   _lastPromptedWebStateID = web::WebStateID();
 }
@@ -863,7 +954,10 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   _actorService->SetNavigationConfirmationCallback(
       taskID, base::BindRepeating(&ConfirmNavigationWithProvider, weakSelf,
                                   conversationID));
-  _taskToWebStateIDMap[taskID] = targetWebState->GetUniqueIdentifier();
+  // The task starts on the prompted tab, so that it always controls a tab. It
+  // moves to a new tab if its first actions call for one.
+  _taskTabs[taskID] =
+      TaskTab{.web_state_id = targetWebState->GetUniqueIdentifier()};
   _conversationToTaskIDMap[std::move(conversationIDString)] = taskID;
 }
 
@@ -905,7 +999,7 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 // conversation ID if `taskID` was tracked and the ID is non-empty, or nil
 // otherwise.
 - (NSString*)forgetTask:(actor::ActorTaskId)taskID {
-  _taskToWebStateIDMap.erase(taskID);
+  _taskTabs.erase(taskID);
   NSString* conversationID = nil;
   std::erase_if(_conversationToTaskIDMap, [&](const auto& entry) {
     if (entry.second != taskID) {
@@ -922,14 +1016,17 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
                                request:(GeminiActuationRequest*)request
                        completionBlock:
                            (ActuationCompletionBlock)completionBlock {
-  auto it = _taskToWebStateIDMap.find(taskID);
-  CHECK(it != _taskToWebStateIDMap.end());
-  web::WebStateID webStateID = it->second;
-  CHECK(webStateID.valid());
+  auto it = _taskTabs.find(taskID);
+  CHECK(it != _taskTabs.end());
+  TaskTab& taskTab = it->second;
+  CHECK(taskTab.web_state_id.valid());
+  if (taskTab.binding == TaskTabBinding::kMoving) {
+    completionBlock(MakeRequestPendingResponse());
+    return;
+  }
 
   std::optional<std::vector<optimization_guide::proto::Action>> actions =
-      ParseActionsFromRequest(request, webStateID,
-                              _browserId.value_or(SessionID::InvalidValue()));
+      ParseActionsFromRequest(request);
   if (!actions.has_value()) {
     completionBlock([[GeminiActuationResponse alloc]
         initWithResultCode:actor::mojom::ActionResultCode::kArgumentsInvalid
@@ -937,13 +1034,132 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
     return;
   }
 
+  const bool wantsNewWebState =
+      taskTab.binding == TaskTabBinding::kAwaitingFirstActions &&
+      !actions->empty() && ActionWantsNewWebState(actions->front());
+  if (!wantsNewWebState) {
+    if (!actions->empty()) {
+      taskTab.binding = TaskTabBinding::kSettled;
+    }
+    [self performActions:std::move(*actions)
+        droppedActionCount:0
+             forTaskWithID:taskID
+                webStateID:taskTab.web_state_id
+                   request:request
+           completionBlock:completionBlock];
+    return;
+  }
+
+  web::WebState* webState =
+      GetWebState(_webStateList,
+                  WebStateSearchCriteria{.identifier = taskTab.web_state_id});
+  if (webState && !IsEmptyTab(webState)) {
+    // The new tab is only shown to a user who is still on the prompted tab.
+    const bool inBackground = _webStateList->GetActiveWebState() != webState;
+    __weak GeminiActuationHandler* weakSelf = self;
+    taskTab.binding = TaskTabBinding::kMoving;
+    _actorService->CreateActorWebState(
+        taskID, webState, inBackground,
+        base::BindOnce(&FinishMovingTask, weakSelf, taskID,
+                       taskTab.web_state_id, std::move(*actions), request,
+                       completionBlock));
+    return;
+  }
+
+  // The task stays on its tab, which shows no page.
+  taskTab.binding = TaskTabBinding::kSettled;
+  const size_t droppedActionCount = DropLeadingCreateTab(*actions);
+  [self performActions:std::move(*actions)
+      droppedActionCount:droppedActionCount
+           forTaskWithID:taskID
+              webStateID:taskTab.web_state_id
+                 request:request
+         completionBlock:completionBlock];
+}
+
+// Returns whether the task `taskID` is being moved to a new WebState.
+- (BOOL)isTaskMovingToNewWebState:(actor::ActorTaskId)taskID {
+  auto it = _taskTabs.find(taskID);
+  return it != _taskTabs.end() && it->second.binding == TaskTabBinding::kMoving;
+}
+
+- (void)finishMovingTaskWithID:(actor::ActorTaskId)taskID
+                fromWebStateID:(web::WebStateID)previousID
+                        result:(actor::CreateActorWebStateResult)result
+                       actions:(std::vector<optimization_guide::proto::Action>)
+                                   actions
+                       request:(GeminiActuationRequest*)request
+               completionBlock:(ActuationCompletionBlock)completionBlock {
+  auto it = _taskTabs.find(taskID);
+  if (!_actorService || it == _taskTabs.end()) {
+    completionBlock(MakeTaskWentAwayResponse());
+    return;
+  }
+  TaskTab& taskTab = it->second;
+
+  if (!result.has_value()) {
+    // The task did not move: it still has to for the first actions it
+    // performs.
+    taskTab.binding = TaskTabBinding::kAwaitingFirstActions;
+    if (result.error() != actor::mojom::ActionResultCode::kTaskPaused) {
+      GeminiActuationResponse* response = [[GeminiActuationResponse alloc]
+          initWithResultCode:result.error()
+                errorMessage:"Failed to move the task to a new tab."];
+      [self forgetTaskIfWentAway:taskID withResponse:response];
+      completionBlock(response);
+      return;
+    }
+    // The actions of a paused task are skipped, so they are performed as is.
+    [self performActions:std::move(actions)
+        droppedActionCount:0
+             forTaskWithID:taskID
+                webStateID:previousID
+                   request:request
+           completionBlock:completionBlock];
+    return;
+  }
+
+  // The new WebState is controlled before the previous one is released: a
+  // task left without any controlled WebState is stopped.
+  const web::WebStateID newID = result.value();
+  web::WebState* previousWebState = GetWebState(
+      _webStateList, WebStateSearchCriteria{.identifier = previousID});
+  if (previousWebState && newID != previousID) {
+    _actorService->RemoveControlledWebState(taskID, previousWebState);
+  }
+  taskTab.web_state_id = newID;
+  taskTab.binding = TaskTabBinding::kSettled;
+
+  const size_t droppedActionCount = DropLeadingCreateTab(actions);
+  [self performActions:std::move(actions)
+      droppedActionCount:droppedActionCount
+           forTaskWithID:taskID
+              webStateID:newID
+                 request:request
+         completionBlock:completionBlock];
+}
+
+// Performs `actions` for the task `taskID` on the WebState `webStateID`.
+// `droppedActionCount` is the number of leading actions of `request` that are
+// not in `actions`.
+- (void)performActions:(std::vector<optimization_guide::proto::Action>)actions
+    droppedActionCount:(size_t)droppedActionCount
+         forTaskWithID:(actor::ActorTaskId)taskID
+            webStateID:(web::WebStateID)webStateID
+               request:(GeminiActuationRequest*)request
+       completionBlock:(ActuationCompletionBlock)completionBlock {
+  const SessionID windowID = _browserId.value_or(SessionID::InvalidValue());
+  for (optimization_guide::proto::Action& action : actions) {
+    InjectDataIntoAction(action, webStateID, windowID);
+  }
+
   actor::PerformActionsCallback actionsCallback =
-      base::BindOnce(&MakePerformActionsResponse)
+      base::BindOnce(&MakePerformActionsResponse, droppedActionCount)
           .Then([self responseCallbackForTaskID:taskID
                                 completionBlock:completionBlock]);
 
   _actorService->PerformActions(
-      taskID, std::move(*actions), base::SysNSStringToUTF8(request.taskUpdate),
+      taskID, std::move(actions), base::SysNSStringToUTF8(request.taskUpdate),
       ParseWritableMainframeOrigins(request.addedWritableMainframeOrigins),
       std::move(actionsCallback));
 }
@@ -1029,6 +1245,10 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 - (void)interruptTaskWithID:(actor::ActorTaskId)taskID
                     request:(actor::InterruptRequest)request
             completionBlock:(ActuationCompletionBlock)completionBlock {
+  if ([self isTaskMovingToNewWebState:taskID]) {
+    completionBlock(MakeRequestPendingResponse());
+    return;
+  }
   actor::InterventionResultCallback<actor::InterruptTaskResult>
       interruptCallback =
           base::BindOnce(&MakeInterruptTaskResultResponse)

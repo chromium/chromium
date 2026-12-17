@@ -41,6 +41,7 @@
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
+#import "ios/chrome/browser/tab_insertion/model/tab_insertion_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_notifier_browser_agent.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
@@ -56,6 +57,7 @@
 #import "third_party/ocmock/gtest_support.h"
 #import "url/gurl.h"
 #import "url/origin.h"
+#import "url/url_constants.h"
 
 // Test observer forwarding `ActorService` task lifecycle notifications.
 @interface TestActorTaskLifecycleObserver
@@ -168,6 +170,8 @@ class GeminiActuationHandlerTest : public PlatformTest {
     fake_web_state->SetWebFramesManager(
         web::ContentWorld::kIsolatedWorld,
         std::make_unique<web::FakeWebFramesManager>());
+    // A tab showing no page: a task stays on it whatever its first action.
+    fake_web_state->SetCurrentURL(GURL(url::kAboutBlankURL));
     fake_web_state_ = fake_web_state.get();
 
     browser_->GetWebStateList()->InsertWebState(
@@ -216,6 +220,52 @@ class GeminiActuationHandlerTest : public PlatformTest {
                                   ->browser_id()];
     [created_handlers_ addPointer:(__bridge void*)handler];
     return handler;
+  }
+
+  // Returns an action that does not call for a new tab.
+  optimization_guide::proto::Action MakeWaitAction() {
+    optimization_guide::proto::Action action;
+    action.mutable_wait()->set_wait_time_ms(0);
+    return action;
+  }
+
+  // Returns a `Navigate` action.
+  optimization_guide::proto::Action MakeNavigateAction() {
+    optimization_guide::proto::Action action;
+    action.mutable_navigate()->set_url("https://example.com");
+    return action;
+  }
+
+  // Dispatches `action` to the task of `kTestConversationID` on `handler`, and
+  // returns the response.
+  GeminiActuationResponse* DispatchActionAndWait(
+      GeminiActuationHandler* handler,
+      const optimization_guide::proto::Action& action) {
+    GeminiActuationRequest* request = [[GeminiActuationRequest alloc]
+        initWithActionProtos:@[ SerializeProtoToNSData(action) ]
+                  taskUpdate:@"Update"
+                 yieldAction:nil
+              conversationID:kTestConversationID];
+    base::test::TestFuture<GeminiActuationResponse*> future;
+    [handler dispatchActuationRequest:request
+                      completionBlock:GetCompletionBlock(future)];
+    return future.Get();
+  }
+
+  // Dispatches `action_protos` to the task of `kTestConversationID` on
+  // `handler`, and returns the response.
+  GeminiActuationResponse* DispatchActionProtosAndWait(
+      GeminiActuationHandler* handler,
+      NSArray<NSData*>* action_protos) {
+    GeminiActuationRequest* request = [[GeminiActuationRequest alloc]
+        initWithActionProtos:action_protos
+                  taskUpdate:@"Update"
+                 yieldAction:nil
+              conversationID:kTestConversationID];
+    base::test::TestFuture<GeminiActuationResponse*> future;
+    [handler dispatchActuationRequest:request
+                      completionBlock:GetCompletionBlock(future)];
+    return future.Get();
   }
 
   // Simulates intercepting an outgoing user chat message on `handler`.
@@ -694,7 +744,8 @@ TEST_F(GeminiActuationHandlerTest,
   GeminiActuationHandler* handler = CreateHandler();
 
   CreateTask(handler);
-
+  // A `CreateTab` leading the first actions of a task is not executed.
+  DispatchActionAndWait(handler, MakeWaitAction());
   // Create a CreateTab proto without a window_id.
   optimization_guide::proto::Action action;
   action.mutable_create_tab();
@@ -730,6 +781,304 @@ TEST_F(GeminiActuationHandlerTest,
       actor::GetToolExecutionResultMessage(actor::ToolExecutionResult(
           actor::mojom::ActionResultCode::kNewTabCreationFailed));
   EXPECT_EQ(actions_result.error_message(), creation_failed_error);
+}
+
+// Tests that a task whose first action navigates moves to a new tab opened
+// next to the prompted tab, which it stops controlling.
+TEST_F(GeminiActuationHandlerTest, FirstActions_NavigateMovesTaskToNewTab) {
+  TabInsertionBrowserAgent::CreateForBrowser(browser_.get());
+  fake_web_state_->SetCurrentURL(GURL("https://prompted.test/"));
+  GeminiActuationHandler* handler = CreateHandler();
+  CreateTask(handler);
+  WebStateList* web_state_list = browser_->GetWebStateList();
+  ASSERT_EQ(1, web_state_list->count());
+
+  EXPECT_NE(nil, DispatchActionAndWait(handler, MakeNavigateAction()));
+
+  ASSERT_EQ(2, web_state_list->count());
+  EXPECT_EQ(fake_web_state_, web_state_list->GetWebStateAt(0));
+  web::WebState* new_web_state = web_state_list->GetWebStateAt(1);
+  EXPECT_EQ(new_web_state, web_state_list->GetActiveWebState());
+
+  // The following requests act on the new tab: one acting on the prompted tab
+  // would have the task control it again.
+  EXPECT_NE(nil, DispatchActionAndWait(handler, MakeWaitAction()));
+
+  // The task no longer controls the prompted tab, only the new one.
+  actor_service_->StopTaskControllingWebState(
+      fake_web_state_, actor::ActorTaskStoppedReason::kStoppedByUser);
+  actor::FlushCurrentSequence();
+  EXPECT_NE(std::nullopt, actor_service_->GetActiveTaskState());
+  actor_service_->StopTaskControllingWebState(
+      new_web_state, actor::ActorTaskStoppedReason::kStoppedByUser);
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return !actor_service_->GetActiveTaskState().has_value(); }));
+}
+
+// Tests that the new tab of a task is opened in the background when the user
+// left the prompted tab.
+TEST_F(GeminiActuationHandlerTest, FirstActions_NewTabInBackgroundAfterSwitch) {
+  TabInsertionBrowserAgent::CreateForBrowser(browser_.get());
+  fake_web_state_->SetCurrentURL(GURL("https://prompted.test/"));
+  GeminiActuationHandler* handler = CreateHandler();
+  CreateTask(handler);
+  WebStateList* web_state_list = browser_->GetWebStateList();
+  auto other_web_state = std::make_unique<web::FakeWebState>();
+  web::WebState* other_web_state_ptr = other_web_state.get();
+  web_state_list->InsertWebState(
+      std::move(other_web_state),
+      WebStateList::InsertionParams::Automatic().Activate());
+
+  EXPECT_NE(nil, DispatchActionAndWait(handler, MakeNavigateAction()));
+
+  EXPECT_EQ(3, web_state_list->count());
+  EXPECT_EQ(other_web_state_ptr, web_state_list->GetActiveWebState());
+}
+
+// Tests that a request received while the task moves to a new tab is rejected,
+// instead of acting on the prompted tab.
+TEST_F(GeminiActuationHandlerTest, FirstActions_RequestDuringMoveRejected) {
+  TabInsertionBrowserAgent::CreateForBrowser(browser_.get());
+  fake_web_state_->SetCurrentURL(GURL("https://prompted.test/"));
+  GeminiActuationHandler* handler = CreateHandler();
+  CreateTask(handler);
+
+  GeminiActuationRequest* request = [[GeminiActuationRequest alloc]
+      initWithActionProtos:@[ SerializeProtoToNSData(MakeNavigateAction()) ]
+                taskUpdate:@"Update"
+               yieldAction:nil
+            conversationID:kTestConversationID];
+  base::test::TestFuture<GeminiActuationResponse*> move_future;
+  [handler dispatchActuationRequest:request
+                    completionBlock:GetCompletionBlock(move_future)];
+  GeminiActuationResponse* response =
+      DispatchActionAndWait(handler, MakeWaitAction());
+
+  ASSERT_NE(nil, response);
+  EXPECT_EQ(actor::mojom::ActionResultCode::kExecutionEngineExistingAction,
+            response.resultCode);
+  EXPECT_NE(nil, move_future.Get());
+  EXPECT_EQ(2, browser_->GetWebStateList()->count());
+}
+
+// Tests that a `kTaskComplete` yield received while the task moves to a new
+// tab still stops the task.
+TEST_F(GeminiActuationHandlerTest, FirstActions_TaskCompleteDuringMove) {
+  TabInsertionBrowserAgent::CreateForBrowser(browser_.get());
+  fake_web_state_->SetCurrentURL(GURL("https://prompted.test/"));
+  GeminiActuationHandler* handler = CreateHandler();
+  CreateTask(handler);
+
+  GeminiActuationRequest* move_request = [[GeminiActuationRequest alloc]
+      initWithActionProtos:@[ SerializeProtoToNSData(MakeNavigateAction()) ]
+                taskUpdate:@"Update"
+               yieldAction:nil
+            conversationID:kTestConversationID];
+  base::test::TestFuture<GeminiActuationResponse*> move_future;
+  [handler dispatchActuationRequest:move_request
+                    completionBlock:GetCompletionBlock(move_future)];
+  GeminiActuationRequest* complete_request = [[GeminiActuationRequest alloc]
+      initWithActionProtos:nil
+                taskUpdate:nil
+               yieldAction:[[GeminiYieldAction alloc]
+                               initWithReason:GeminiYieldReason::kTaskComplete]
+            conversationID:kTestConversationID];
+  base::test::TestFuture<GeminiActuationResponse*> complete_future;
+  [handler dispatchActuationRequest:complete_request
+                    completionBlock:GetCompletionBlock(complete_future)];
+
+  GeminiActuationResponse* complete_response = complete_future.Get();
+  ASSERT_NE(nil, complete_response);
+  EXPECT_EQ(actor::mojom::ActionResultCode::kOk, complete_response.resultCode);
+  GeminiActuationResponse* move_response = move_future.Get();
+  ASSERT_NE(nil, move_response);
+  EXPECT_EQ(actor::mojom::ActionResultCode::kTaskWentAway,
+            move_response.resultCode);
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return !actor_service_->GetActiveTaskState().has_value(); }));
+}
+
+// Tests that a `CreateTab` leading the first actions of a task on a tab that
+// shows no page is not executed: the task acts on the tab it has.
+TEST_F(GeminiActuationHandlerTest, FirstActions_CreateTabStaysOnEmptyTab) {
+  TabInsertionBrowserAgent::CreateForBrowser(browser_.get());
+  GeminiActuationHandler* handler = CreateHandler();
+  CreateTask(handler);
+
+  optimization_guide::proto::Action action;
+  action.mutable_create_tab();
+  GeminiActuationResponse* response = DispatchActionAndWait(handler, action);
+
+  ASSERT_NE(nil, response);
+  EXPECT_EQ(actor::mojom::ActionResultCode::kOk, response.resultCode);
+  EXPECT_EQ(1, browser_->GetWebStateList()->count());
+}
+
+// Tests that the request moving a task to a new tab is answered with
+// `kTaskWentAway` when the task is stopped during the move.
+TEST_F(GeminiActuationHandlerTest, FirstActions_StopDuringMove) {
+  TabInsertionBrowserAgent::CreateForBrowser(browser_.get());
+  fake_web_state_->SetCurrentURL(GURL("https://prompted.test/"));
+  GeminiActuationHandler* handler = CreateHandler();
+  actor::ActorTaskId task_id = CreateTask(handler);
+
+  GeminiActuationRequest* request = [[GeminiActuationRequest alloc]
+      initWithActionProtos:@[ SerializeProtoToNSData(MakeNavigateAction()) ]
+                taskUpdate:@"Update"
+               yieldAction:nil
+            conversationID:kTestConversationID];
+  base::test::TestFuture<GeminiActuationResponse*> future;
+  [handler dispatchActuationRequest:request
+                    completionBlock:GetCompletionBlock(future)];
+  actor_service_->StopTask(task_id,
+                           actor::ActorTaskStoppedReason::kStoppedByUser);
+
+  GeminiActuationResponse* response = future.Get();
+  ASSERT_NE(nil, response);
+  EXPECT_EQ(actor::mojom::ActionResultCode::kTaskWentAway, response.resultCode);
+  EXPECT_EQ(1, browser_->GetWebStateList()->count());
+}
+
+// Tests that a request with an invalid action is rejected without moving the
+// task to a new tab.
+TEST_F(GeminiActuationHandlerTest, FirstActions_InvalidRequestOpensNoTab) {
+  TabInsertionBrowserAgent::CreateForBrowser(browser_.get());
+  fake_web_state_->SetCurrentURL(GURL("https://prompted.test/"));
+  GeminiActuationHandler* handler = CreateHandler();
+  CreateTask(handler);
+
+  GeminiActuationResponse* response = DispatchActionProtosAndWait(handler, @[
+    SerializeProtoToNSData(MakeNavigateAction()),
+    [@"invalid_action_proto" dataUsingEncoding:NSUTF8StringEncoding]
+  ]);
+
+  ASSERT_NE(nil, response);
+  EXPECT_EQ(actor::mojom::ActionResultCode::kArgumentsInvalid,
+            response.resultCode);
+  EXPECT_EQ(1, browser_->GetWebStateList()->count());
+}
+
+// Tests that a paused task is not moved to a new tab, as its actions are
+// skipped, and that it is moved by the first actions it performs once resumed.
+TEST_F(GeminiActuationHandlerTest, FirstActions_PausedTaskMovesOnceResumed) {
+  TabInsertionBrowserAgent::CreateForBrowser(browser_.get());
+  fake_web_state_->SetCurrentURL(GURL("https://prompted.test/"));
+  GeminiActuationHandler* handler = CreateHandler();
+  actor::ActorTaskId task_id = CreateTask(handler);
+  WebStateList* web_state_list = browser_->GetWebStateList();
+
+  actor_service_->PauseTask(task_id);
+  GeminiActuationRequest* request = [[GeminiActuationRequest alloc]
+      initWithActionProtos:@[ SerializeProtoToNSData(MakeNavigateAction()) ]
+                taskUpdate:@"Update"
+               yieldAction:nil
+            conversationID:kTestConversationID];
+  base::test::TestFuture<GeminiActuationResponse*> future;
+  [handler dispatchActuationRequest:request
+                    completionBlock:GetCompletionBlock(future)];
+  actor::FlushCurrentSequence();
+  EXPECT_FALSE(future.IsReady());
+  EXPECT_EQ(1, web_state_list->count());
+
+  actor_service_->ResumeTask(task_id);
+  EXPECT_NE(nil, future.Get());
+  EXPECT_EQ(1, web_state_list->count());
+
+  EXPECT_NE(nil, DispatchActionAndWait(handler, MakeNavigateAction()));
+  EXPECT_EQ(2, web_state_list->count());
+}
+
+// Tests that the index of the failed action matches the request when the
+// leading `CreateTab` of the first actions is not executed.
+TEST_F(GeminiActuationHandlerTest, FirstActions_FailedIndexCountsCreateTab) {
+  TabInsertionBrowserAgent::CreateForBrowser(browser_.get());
+  fake_web_state_->SetCurrentURL(GURL("https://prompted.test/"));
+  GeminiActuationHandler* handler = CreateHandler();
+  CreateTask(handler);
+
+  optimization_guide::proto::Action create_tab_action;
+  create_tab_action.mutable_create_tab();
+  optimization_guide::proto::Action failing_action;
+  failing_action.mutable_navigate()->set_url("invalid_url");
+  GeminiActuationResponse* response = DispatchActionProtosAndWait(handler, @[
+    SerializeProtoToNSData(create_tab_action),
+    SerializeProtoToNSData(failing_action)
+  ]);
+
+  ASSERT_NE(nil, response);
+  EXPECT_NE(actor::mojom::ActionResultCode::kOk, response.resultCode);
+  ASSERT_NE(nil, response.serializedActionsResult);
+  optimization_guide::proto::ActionsResult actions_result;
+  ASSERT_TRUE(
+      actions_result.ParseFromArray([response.serializedActionsResult bytes],
+                                    [response.serializedActionsResult length]));
+  EXPECT_EQ(1, actions_result.index_of_failed_action());
+  EXPECT_EQ(2, browser_->GetWebStateList()->count());
+}
+
+// Tests that a `CreateTab` leading the first actions of a task moves the task
+// to a new tab, and is not executed: a single tab is opened.
+TEST_F(GeminiActuationHandlerTest, FirstActions_CreateTabOpensSingleTab) {
+  TabInsertionBrowserAgent::CreateForBrowser(browser_.get());
+  fake_web_state_->SetCurrentURL(GURL("https://prompted.test/"));
+  GeminiActuationHandler* handler = CreateHandler();
+  CreateTask(handler);
+
+  optimization_guide::proto::Action action;
+  action.mutable_create_tab();
+  GeminiActuationResponse* response = DispatchActionAndWait(handler, action);
+
+  ASSERT_NE(nil, response);
+  EXPECT_EQ(actor::mojom::ActionResultCode::kOk, response.resultCode);
+  EXPECT_EQ(2, browser_->GetWebStateList()->count());
+}
+
+// Tests that a task whose first action navigates stays on the prompted tab
+// when it shows the NTP.
+TEST_F(GeminiActuationHandlerTest, FirstActions_NavigateStaysOnNtp) {
+  TabInsertionBrowserAgent::CreateForBrowser(browser_.get());
+  fake_web_state_->SetCurrentURL(GURL("chrome://newtab"));
+  GeminiActuationHandler* handler = CreateHandler();
+  CreateTask(handler);
+
+  EXPECT_NE(nil, DispatchActionAndWait(handler, MakeNavigateAction()));
+
+  EXPECT_EQ(1, browser_->GetWebStateList()->count());
+}
+
+// Tests that only the first actions of a task can move it to a new tab.
+TEST_F(GeminiActuationHandlerTest, FirstActions_LaterNavigateStaysOnTab) {
+  TabInsertionBrowserAgent::CreateForBrowser(browser_.get());
+  fake_web_state_->SetCurrentURL(GURL("https://prompted.test/"));
+  GeminiActuationHandler* handler = CreateHandler();
+  CreateTask(handler);
+
+  EXPECT_NE(nil, DispatchActionAndWait(handler, MakeWaitAction()));
+  EXPECT_NE(nil, DispatchActionAndWait(handler, MakeNavigateAction()));
+
+  EXPECT_EQ(1, browser_->GetWebStateList()->count());
+}
+
+// Tests that the first actions of a task fail with `kNewTabCreationFailed`
+// when the new tab cannot be opened, instead of acting on the prompted tab,
+// and that the task moves once a tab can be opened.
+TEST_F(GeminiActuationHandlerTest, FirstActions_FailWithoutNewTab) {
+  // Without a `TabInsertionBrowserAgent`, no tab can be opened.
+  fake_web_state_->SetCurrentURL(GURL("https://prompted.test/"));
+  GeminiActuationHandler* handler = CreateHandler();
+  CreateTask(handler);
+
+  GeminiActuationResponse* response =
+      DispatchActionAndWait(handler, MakeNavigateAction());
+
+  ASSERT_NE(nil, response);
+  EXPECT_EQ(actor::mojom::ActionResultCode::kNewTabCreationFailed,
+            response.resultCode);
+  EXPECT_EQ(1, browser_->GetWebStateList()->count());
+
+  TabInsertionBrowserAgent::CreateForBrowser(browser_.get());
+  EXPECT_NE(nil, DispatchActionAndWait(handler, MakeNavigateAction()));
+  EXPECT_EQ(2, browser_->GetWebStateList()->count());
 }
 
 // Tests that `GeminiYieldAction` stores initialized properties correctly.
@@ -1820,7 +2169,6 @@ TEST_F(GeminiActuationHandlerTest,
 TEST_F(GeminiActuationHandlerTest, Disconnect_CancelsInFlightRequest) {
   GeminiActuationHandler* handler = CreateHandler();
   CreateTask(handler);
-
   optimization_guide::proto::Action action;
   action.mutable_create_tab();
   NSData* data = SerializeProtoToNSData(action);
@@ -1851,7 +2199,6 @@ TEST_F(GeminiActuationHandlerTest, Disconnect_CancelsInFlightRequest) {
 TEST_F(GeminiActuationHandlerTest, ExternalStop_CancelsInFlightRequest) {
   GeminiActuationHandler* handler = CreateHandler();
   actor::ActorTaskId task_id = CreateTask(handler);
-
   optimization_guide::proto::Action action;
   action.mutable_create_tab();
   NSData* data = SerializeProtoToNSData(action);
@@ -1879,7 +2226,6 @@ TEST_F(GeminiActuationHandlerTest, ExternalStop_CancelsInFlightRequest) {
 TEST_F(GeminiActuationHandlerTest, ExternalStop_FollowUp) {
   GeminiActuationHandler* handler = CreateHandler();
   actor::ActorTaskId task_id = CreateTask(handler);
-
   optimization_guide::proto::Action action;
   action.mutable_create_tab();
   NSData* data = SerializeProtoToNSData(action);
@@ -2044,7 +2390,6 @@ TEST_F(GeminiActuationHandlerTest, NewChat_StopsTask) {
 TEST_F(GeminiActuationHandlerTest, NewChat_CancelsInFlightRequest) {
   GeminiActuationHandler* handler = CreateHandler();
   CreateTask(handler);
-
   optimization_guide::proto::Action action;
   action.mutable_create_tab();
   NSData* data = SerializeProtoToNSData(action);
@@ -2187,7 +2532,8 @@ TEST_F(GeminiActuationHandlerTest, NewChat_KeepsTaskOfNewChat) {
 TEST_F(GeminiActuationHandlerTest, ConcurrentActions_Rejected) {
   GeminiActuationHandler* handler = CreateHandler();
   actor::ActorTaskId task_id = CreateTask(handler);
-
+  // A `CreateTab` leading the first actions of a task is not executed.
+  DispatchActionAndWait(handler, MakeWaitAction());
   optimization_guide::proto::Action action;
   action.mutable_create_tab();
   NSData* data = SerializeProtoToNSData(action);
