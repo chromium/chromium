@@ -4,6 +4,7 @@
 
 #include "chrome/browser/agents/agent_service.h"
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -154,6 +155,18 @@ class AgentServiceTest : public testing::Test {
     EXPECT_TRUE(
         service->SetConversations(extension->id(), std::move(conversations)));
     return extension->id();
+  }
+
+  static Agent::Conversation MakeConversation(
+      std::string id,
+      Agent::Conversation::Status status,
+      int64_t last_activity_ms = 0) {
+    Agent::Conversation conversation;
+    conversation.id = std::move(id);
+    conversation.status = status;
+    conversation.last_activity_time =
+        base::Time::FromMillisecondsSinceUnixEpoch(last_activity_ms);
+    return conversation;
   }
 
   static Agent::Conversation::Task MakeTask(
@@ -1537,6 +1550,127 @@ TEST_F(AgentServiceTest, UpdateConversationTracksUnseenState) {
   AgentService::ConversationUpdate ongoing_update;
   ongoing_update.status = Agent::Conversation::Status::kOngoing;
   ASSERT_TRUE(service->UpdateConversation(id, "c1", ongoing_update));
+  EXPECT_FALSE(service->GetAgent(id)->conversations[0].unseen);
+}
+
+TEST_F(AgentServiceTest, SetConversationsMarksFailedConversationUnseen) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  const extensions::ExtensionId id = LoadAgentWithConversations(service, {});
+
+  ASSERT_TRUE(service->SetConversations(
+      id, {MakeConversation("c1", Agent::Conversation::Status::kFailed)}));
+
+  EXPECT_TRUE(service->GetAgent(id)->conversations[0].unseen);
+}
+
+TEST_F(AgentServiceTest,
+       SetConversationsKeepsFailedConversationSeenWithSameActivityTime) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  const extensions::ExtensionId id = LoadAgentWithConversations(service, {});
+  const Agent::Conversation failed =
+      MakeConversation("c1", Agent::Conversation::Status::kFailed, 1000);
+  ASSERT_TRUE(service->SetConversations(id, {failed}));
+  ASSERT_TRUE(service->MarkConversationsSeen(id));
+
+  ASSERT_TRUE(service->SetConversations(id, {failed}));
+
+  EXPECT_FALSE(service->GetAgent(id)->conversations[0].unseen);
+}
+
+TEST_F(AgentServiceTest,
+       SetConversationsMarksFailedConversationUnseenOnNewActivity) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  const extensions::ExtensionId id = LoadAgentWithConversations(service, {});
+  ASSERT_TRUE(service->SetConversations(
+      id,
+      {MakeConversation("c1", Agent::Conversation::Status::kFailed, 1000)}));
+  ASSERT_TRUE(service->MarkConversationsSeen(id));
+
+  ASSERT_TRUE(service->SetConversations(
+      id,
+      {MakeConversation("c1", Agent::Conversation::Status::kFailed, 2000)}));
+
+  EXPECT_TRUE(service->GetAgent(id)->conversations[0].unseen);
+}
+
+TEST_F(AgentServiceTest,
+       SetConversationsMarksConversationUnseenWhenFinishedBecomesFailed) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  const extensions::ExtensionId id = LoadAgentWithConversations(service, {});
+  ASSERT_TRUE(service->SetConversations(
+      id,
+      {MakeConversation("c1", Agent::Conversation::Status::kFinished, 1000)}));
+  ASSERT_TRUE(service->MarkConversationsSeen(id));
+
+  ASSERT_TRUE(service->SetConversations(
+      id,
+      {MakeConversation("c1", Agent::Conversation::Status::kFailed, 1000)}));
+
+  EXPECT_TRUE(service->GetAgent(id)->conversations[0].unseen);
+}
+
+TEST_F(AgentServiceTest, UpdateConversationMarksFailedConversationUnseen) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  const extensions::ExtensionId id =
+      LoadAgentWithConversations(service, {"c1"});
+
+  AgentService::ConversationUpdate update;
+  update.status = Agent::Conversation::Status::kFailed;
+  ASSERT_TRUE(service->UpdateConversation(id, "c1", update));
+
+  EXPECT_TRUE(service->GetAgent(id)->conversations[0].unseen);
+}
+
+TEST_F(AgentServiceTest,
+       UpdateConversationMarksConversationUnseenWhenFinishedBecomesFailed) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  const extensions::ExtensionId id = LoadAgentWithConversations(service, {});
+  ASSERT_TRUE(service->SetConversations(
+      id, {MakeConversation("c1", Agent::Conversation::Status::kFinished)}));
+  ASSERT_TRUE(service->MarkConversationsSeen(id));
+
+  AgentService::ConversationUpdate update;
+  update.status = Agent::Conversation::Status::kFailed;
+  ASSERT_TRUE(service->UpdateConversation(id, "c1", update));
+
+  EXPECT_TRUE(service->GetAgent(id)->conversations[0].unseen);
+}
+
+TEST_F(AgentServiceTest, NotifyFlyoutActionMarksOpenedFailedConversationSeen) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  const extensions::ExtensionId id = LoadAgentWithConversations(service, {});
+  ASSERT_TRUE(service->SetConversations(
+      id, {MakeConversation("c1", Agent::Conversation::Status::kFailed)}));
+
+  ASSERT_TRUE(service->NotifyFlyoutAction(
+      id, {.type = AgentService::FlyoutAction::Type::kOpenConversation,
+           .id = "c1"}));
+
+  EXPECT_FALSE(service->GetAgent(id)->conversations[0].unseen);
+}
+
+TEST_F(AgentServiceTest, MarkConversationsSeenClearsUnseenFailedConversation) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  const extensions::ExtensionId id = LoadAgentWithConversations(service, {});
+  ASSERT_TRUE(service->SetConversations(
+      id, {MakeConversation("c1", Agent::Conversation::Status::kFailed)}));
+
+  ASSERT_TRUE(service->MarkConversationsSeen(id));
+
+  EXPECT_FALSE(service->GetAgent(id)->conversations[0].unseen);
+}
+
+TEST_F(AgentServiceTest,
+       UpdateConversationClearsUnseenWhenFailedBecomesOngoing) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  const extensions::ExtensionId id = LoadAgentWithConversations(service, {});
+  ASSERT_TRUE(service->SetConversations(
+      id, {MakeConversation("c1", Agent::Conversation::Status::kFailed)}));
+
+  AgentService::ConversationUpdate update;
+  update.status = Agent::Conversation::Status::kOngoing;
+  ASSERT_TRUE(service->UpdateConversation(id, "c1", update));
+
   EXPECT_FALSE(service->GetAgent(id)->conversations[0].unseen);
 }
 

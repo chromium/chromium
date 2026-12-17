@@ -101,6 +101,32 @@ constexpr char kTaskPermissionsChangedReason[] = "Task permissions changed.";
 constexpr char kTaskReplacedReason[] = "The task changed.";
 constexpr char kConversationEndedReason[] = "The conversation ended.";
 
+// Returns true if `status` ends a conversation and can be unseen by the user.
+bool CanBeUnseen(Agent::Conversation::Status status) {
+  switch (status) {
+    case Agent::Conversation::Status::kOngoing:
+    case Agent::Conversation::Status::kNeedsHumanInput:
+      return false;
+    case Agent::Conversation::Status::kFinished:
+    case Agent::Conversation::Status::kFailed:
+      return true;
+  }
+}
+
+// Returns whether `conversation` is unseen given its previous status, last
+// activity time, and unseen state. A conversation stays seen only while its
+// status and last activity time are unchanged.
+bool ComputeUnseen(const Agent::Conversation& conversation,
+                   Agent::Conversation::Status previous_status,
+                   base::Time previous_activity_time,
+                   bool previous_unseen) {
+  if (!CanBeUnseen(conversation.status)) {
+    return false;
+  }
+  return previous_unseen || conversation.status != previous_status ||
+         conversation.last_activity_time != previous_activity_time;
+}
+
 Agent CreateAgent(const extensions::Extension& extension) {
   Agent agent(extension.id());
   agent.title = base::UTF8ToUTF16(extension.short_name());
@@ -441,17 +467,11 @@ bool AgentService::SetConversations(
       PruneTaskTabStates(*conversation.active_task);
     }
     PruneStandaloneTabs(conversation);
-    if (conversation.status != Agent::Conversation::Status::kFinished) {
-      conversation.unseen = false;
-      continue;
-    }
-    if (it != previous.end() &&
-        it->second->status == Agent::Conversation::Status::kFinished &&
-        it->second->last_activity_time == conversation.last_activity_time) {
-      conversation.unseen = it->second->unseen;
-    } else {
-      conversation.unseen = true;
-    }
+    conversation.unseen =
+        it == previous.end()
+            ? CanBeUnseen(conversation.status)
+            : ComputeUnseen(conversation, it->second->status,
+                            it->second->last_activity_time, it->second->unseen);
   }
   if (agent->conversations != conversations) {
     std::vector<Agent::Conversation> previous_conversations =
@@ -514,13 +534,9 @@ bool AgentService::UpdateConversation(
     conversation->last_activity_time = *update.last_activity_time;
     changed = true;
   }
-  bool new_unseen = conversation->unseen;
-  if (conversation->status != Agent::Conversation::Status::kFinished) {
-    new_unseen = false;
-  } else if (previous_status != Agent::Conversation::Status::kFinished ||
-             previous_activity_time != conversation->last_activity_time) {
-    new_unseen = true;
-  }
+  const bool new_unseen =
+      ComputeUnseen(*conversation, previous_status, previous_activity_time,
+                    conversation->unseen);
   if (conversation->unseen != new_unseen) {
     conversation->unseen = new_unseen;
     changed = true;

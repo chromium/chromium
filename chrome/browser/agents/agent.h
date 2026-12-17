@@ -150,8 +150,8 @@ struct Agent {
     Status status = Status::kOngoing;
     // The currently active task in this conversation, if any.
     std::optional<Task> active_task;
-    // Whether this completed (`kFinished`) conversation has not yet been seen
-    // by the user. Managed by `AgentService`.
+    // Whether this completed (`kFinished`) or failed (`kFailed`) conversation
+    // has not yet been seen by the user. Managed by `AgentService`.
     bool unseen = false;
     // Tab group collection associated with this conversation, if one has been
     // created. At most one group is tracked per conversation; managed by

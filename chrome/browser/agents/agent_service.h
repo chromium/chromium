@@ -148,24 +148,24 @@ class AgentService : public KeyedService,
   // preserves any existing `active_task`, `tab_group_handle`,
   // `standalone_tabs`, and `done_tabs` from the previously stored conversation
   // with the same ID when left unset/empty, and prunes any `standalone_tabs`
-  // without active write access. Completed (`kFinished`) conversations are
-  // marked unseen unless an existing conversation with the same ID and
-  // `last_activity_time` was already completed and seen. Returns false if there
-  // is no such agent.
+  // without active write access. Completed (`kFinished`) and failed (`kFailed`)
+  // conversations are marked unseen unless an existing conversation with the
+  // same ID, status, and `last_activity_time` was already seen. Returns false
+  // if there is no such agent.
   bool SetConversations(const extensions::ExtensionId& extension_id,
                         std::vector<Agent::Conversation> conversations);
 
   // Updates fields present in `update` on the conversation identified by
   // `conversation_id` for the agent backed by `extension_id`, and notifies
-  // observers if at least one field changed. Completed (`kFinished`)
-  // conversations become unseen when transitioning to `kFinished` or changing
-  // `last_activity_time`. Returns false if there is no such agent or
+  // observers if at least one field changed. Completed (`kFinished`) and failed
+  // (`kFailed`) conversations become unseen when their status or
+  // `last_activity_time` changes. Returns false if there is no such agent or
   // conversation.
   bool UpdateConversation(const extensions::ExtensionId& extension_id,
                           std::string_view conversation_id,
                           ConversationUpdate update);
 
-  // Marks all unseen completed conversations for the agent backed by
+  // Marks all unseen completed and failed conversations for the agent backed by
   // `extension_id` as seen, and notifies observers if any changed. Returns
   // false if there is no such agent.
   bool MarkConversationsSeen(const extensions::ExtensionId& extension_id);
