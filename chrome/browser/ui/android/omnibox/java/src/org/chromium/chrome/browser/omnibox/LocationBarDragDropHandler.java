@@ -82,6 +82,13 @@ public class LocationBarDragDropHandler implements OnDragListener {
     @VisibleForTesting
     boolean isAcceptableDrag(ClipDescription desc) {
         if (desc == null) return false;
+        // Ignore any bookmark drags unless the feature flag is enabled.
+        // TODO(crbug.com/596994760): Handle bookmark drags when the feature flag is enabled.
+        if (MimeTypeUtils.clipDescriptionHasBookmarkContent(desc)
+                && !UiAndroidFeatureMap.isEnabled(
+                        UiAndroidFeatures.ANDROID_BOOKMARK_DRAG_EXTERNAL_TARGETS)) {
+            return false;
+        }
         if (desc.hasMimeType(ClipDescription.MIMETYPE_TEXT_URILIST)) return true;
         for (int i = 0; i < desc.getMimeTypeCount(); i++) {
             if (isAcceptableMimeType(desc.getMimeType(i))) {

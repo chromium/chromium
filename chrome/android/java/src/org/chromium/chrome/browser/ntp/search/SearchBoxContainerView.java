@@ -13,6 +13,7 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.util.AttributeSet;
+import android.view.DragEvent;
 import android.view.MotionEvent;
 import android.view.TouchDelegate;
 import android.view.View;
@@ -32,6 +33,9 @@ import org.chromium.chrome.browser.ntp_customization.NtpCustomizationUtils;
 import org.chromium.chrome.browser.omnibox.GlifStrokeDrawable;
 import org.chromium.components.browser_ui.widget.RoundedCornerOutlineProvider;
 import org.chromium.components.browser_ui.widget.chips.ChipView;
+import org.chromium.ui.base.MimeTypeUtils;
+import org.chromium.ui.base.UiAndroidFeatureMap;
+import org.chromium.ui.base.UiAndroidFeatures;
 
 /** Provides the additional capabilities needed for the SearchBox container layout. */
 @NullMarked
@@ -52,6 +56,20 @@ public class SearchBoxContainerView extends LinearLayout {
     /** Constructor for inflating from XML. */
     public SearchBoxContainerView(Context context, AttributeSet attrs) {
         super(context, attrs);
+    }
+
+    @Override
+    public boolean dispatchDragEvent(DragEvent event) {
+        // Ignore any bookmark drags unless the feature flag is enabled. Not dispatching them to
+        // children keeps the search box EditText from accepting the drag and inserting its text on
+        // drop.
+        // TODO(crbug.com/596994760): Handle bookmark drags when the feature flag is enabled.
+        if (MimeTypeUtils.clipDescriptionHasBookmarkContent(event.getClipDescription())
+                && !UiAndroidFeatureMap.isEnabled(
+                        UiAndroidFeatures.ANDROID_BOOKMARK_DRAG_EXTERNAL_TARGETS)) {
+            return false;
+        }
+        return super.dispatchDragEvent(event);
     }
 
     @Override

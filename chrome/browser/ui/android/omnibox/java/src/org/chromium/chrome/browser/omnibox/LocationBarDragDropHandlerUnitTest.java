@@ -56,6 +56,7 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.omnibox.suggestions.OmniboxLoadUrlParams;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabObserver;
+import org.chromium.ui.base.MimeTypeUtils;
 import org.chromium.ui.base.UiAndroidFeatures;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.url.GURL;
@@ -170,8 +171,112 @@ public class LocationBarDragDropHandlerUnitTest {
         when(mDragEvent.getAction()).thenReturn(DragEvent.ACTION_DRAG_STARTED);
         when(mDragEvent.getClipDescription()).thenReturn(mClipDescription);
         when(mClipDescription.hasMimeType(ClipDescription.MIMETYPE_TEXT_URILIST)).thenReturn(true);
+        when(mClipDescription.hasMimeType(MimeTypeUtils.CHROME_MIMETYPE_BOOKMARK_ITEM))
+                .thenReturn(false);
+        when(mClipDescription.hasMimeType(MimeTypeUtils.CHROME_MIMETYPE_BOOKMARK_FOLDER))
+                .thenReturn(false);
 
         View view = new View(mContext);
+        assertTrue(mHandler.onDrag(view, mDragEvent));
+    }
+
+    // The bookmark drag tests below stub hasMimeType() leniently: isAcceptableDrag() only queries
+    // the MIME types it needs (e.g. the bookmark check short-circuits), so not every stub is used
+    // in every case.
+    // TODO(crbug.com/594906303): Add a test in the bookmark drop data tests that bookmark ClipData
+    // never declares text/uri-list; the uri-list cases here guard the check order in case it does.
+
+    @Test
+    @DisableFeatures(UiAndroidFeatures.ANDROID_BOOKMARK_DRAG_EXTERNAL_TARGETS)
+    public void testOnDrag_DragStarted_BookmarkItemDrag_FeatureDisabled_Rejected() {
+        when(mDragEvent.getAction()).thenReturn(DragEvent.ACTION_DRAG_STARTED);
+        when(mDragEvent.getClipDescription()).thenReturn(mClipDescription);
+        View view = new View(mContext);
+        lenient()
+                .when(mClipDescription.hasMimeType(MimeTypeUtils.CHROME_MIMETYPE_BOOKMARK_ITEM))
+                .thenReturn(true);
+
+        // Bookmark item only.
+        lenient()
+                .when(mClipDescription.hasMimeType(ClipDescription.MIMETYPE_TEXT_URILIST))
+                .thenReturn(false);
+        assertFalse(mHandler.onDrag(view, mDragEvent));
+
+        // Bookmark item with text/uri-list: still rejected, so the bookmark check runs before the
+        // uri-list early return.
+        lenient()
+                .when(mClipDescription.hasMimeType(ClipDescription.MIMETYPE_TEXT_URILIST))
+                .thenReturn(true);
+        assertFalse(mHandler.onDrag(view, mDragEvent));
+    }
+
+    @Test
+    @EnableFeatures(UiAndroidFeatures.ANDROID_BOOKMARK_DRAG_EXTERNAL_TARGETS)
+    public void testOnDrag_DragStarted_BookmarkItemDrag_FeatureEnabled_DefaultHandling() {
+        when(mDragEvent.getAction()).thenReturn(DragEvent.ACTION_DRAG_STARTED);
+        when(mDragEvent.getClipDescription()).thenReturn(mClipDescription);
+        View view = new View(mContext);
+        lenient()
+                .when(mClipDescription.hasMimeType(MimeTypeUtils.CHROME_MIMETYPE_BOOKMARK_ITEM))
+                .thenReturn(true);
+
+        // Bookmark item only: no MIME type the omnibox accepts.
+        lenient()
+                .when(mClipDescription.hasMimeType(ClipDescription.MIMETYPE_TEXT_URILIST))
+                .thenReturn(false);
+        assertFalse(mHandler.onDrag(view, mDragEvent));
+
+        // Bookmark item with text/uri-list: accepted like any other uri-list drag.
+        lenient()
+                .when(mClipDescription.hasMimeType(ClipDescription.MIMETYPE_TEXT_URILIST))
+                .thenReturn(true);
+        assertTrue(mHandler.onDrag(view, mDragEvent));
+    }
+
+    @Test
+    @DisableFeatures(UiAndroidFeatures.ANDROID_BOOKMARK_DRAG_EXTERNAL_TARGETS)
+    public void testOnDrag_DragStarted_BookmarkFolderDrag_FeatureDisabled_Rejected() {
+        when(mDragEvent.getAction()).thenReturn(DragEvent.ACTION_DRAG_STARTED);
+        when(mDragEvent.getClipDescription()).thenReturn(mClipDescription);
+        View view = new View(mContext);
+        lenient()
+                .when(mClipDescription.hasMimeType(MimeTypeUtils.CHROME_MIMETYPE_BOOKMARK_FOLDER))
+                .thenReturn(true);
+
+        // Bookmark folder only.
+        lenient()
+                .when(mClipDescription.hasMimeType(ClipDescription.MIMETYPE_TEXT_URILIST))
+                .thenReturn(false);
+        assertFalse(mHandler.onDrag(view, mDragEvent));
+
+        // Bookmark folder with text/uri-list: still rejected, so the bookmark check runs before
+        // the uri-list early return.
+        lenient()
+                .when(mClipDescription.hasMimeType(ClipDescription.MIMETYPE_TEXT_URILIST))
+                .thenReturn(true);
+        assertFalse(mHandler.onDrag(view, mDragEvent));
+    }
+
+    @Test
+    @EnableFeatures(UiAndroidFeatures.ANDROID_BOOKMARK_DRAG_EXTERNAL_TARGETS)
+    public void testOnDrag_DragStarted_BookmarkFolderDrag_FeatureEnabled_DefaultHandling() {
+        when(mDragEvent.getAction()).thenReturn(DragEvent.ACTION_DRAG_STARTED);
+        when(mDragEvent.getClipDescription()).thenReturn(mClipDescription);
+        View view = new View(mContext);
+        lenient()
+                .when(mClipDescription.hasMimeType(MimeTypeUtils.CHROME_MIMETYPE_BOOKMARK_FOLDER))
+                .thenReturn(true);
+
+        // Bookmark folder only: no MIME type the omnibox accepts.
+        lenient()
+                .when(mClipDescription.hasMimeType(ClipDescription.MIMETYPE_TEXT_URILIST))
+                .thenReturn(false);
+        assertFalse(mHandler.onDrag(view, mDragEvent));
+
+        // Bookmark folder with text/uri-list: accepted like any other uri-list drag.
+        lenient()
+                .when(mClipDescription.hasMimeType(ClipDescription.MIMETYPE_TEXT_URILIST))
+                .thenReturn(true);
         assertTrue(mHandler.onDrag(view, mDragEvent));
     }
 

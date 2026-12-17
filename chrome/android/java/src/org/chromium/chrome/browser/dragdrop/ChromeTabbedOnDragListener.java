@@ -115,6 +115,8 @@ public class ChromeTabbedOnDragListener implements OnDragListener {
                     if (nativePage instanceof NewTabPage ntp) {
                         ntp.enableSearchBoxEditText(true);
                     }
+                    // Don't keep a reference to the tab (which may be closed) after the drag.
+                    mTabToEnableFakeBox = null;
                 }
 
                 // If the selected tab changed to a different NTP during the drag, re-enable that

@@ -883,6 +883,13 @@ public class EventForwarder {
         if (mNativeEventForwarder == 0) {
             return false;
         }
+        // Ignore any bookmark drags unless the feature flag is enabled.
+        // TODO(crbug.com/596994760): Handle bookmark drags when the feature flag is enabled.
+        if (MimeTypeUtils.clipDescriptionHasBookmarkContent(clipDescription)
+                && !UiAndroidFeatureMap.isEnabled(
+                        UiAndroidFeatures.ANDROID_BOOKMARK_DRAG_EXTERNAL_TARGETS)) {
+            return false;
+        }
         PersistableBundle extras = clipDescription != null ? clipDescription.getExtras() : null;
         String customData =
                 extras != null ? extras.getString(DropDataAndroid.EXTRA_CUSTOM_DATA) : null;

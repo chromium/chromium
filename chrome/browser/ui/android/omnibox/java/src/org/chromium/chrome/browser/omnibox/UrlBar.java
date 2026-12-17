@@ -27,6 +27,7 @@ import android.util.AttributeSet;
 import android.util.SparseIntArray;
 import android.util.TypedValue;
 import android.view.ContextMenu;
+import android.view.DragEvent;
 import android.view.KeyEvent;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -71,6 +72,9 @@ import org.chromium.components.omnibox.TextSelection;
 import org.chromium.ui.KeyboardVisibilityDelegate;
 import org.chromium.ui.base.Clipboard;
 import org.chromium.ui.base.KeyNavigationUtil;
+import org.chromium.ui.base.MimeTypeUtils;
+import org.chromium.ui.base.UiAndroidFeatureMap;
+import org.chromium.ui.base.UiAndroidFeatures;
 import org.chromium.ui.display.DisplayAndroid;
 import org.chromium.ui.display.DisplayUtil;
 
@@ -898,6 +902,20 @@ public class UrlBar extends AutocompleteEditText {
         } finally {
             mIsPerformingLongClick = wasPerformingLongClick;
         }
+    }
+
+    @Override
+    public boolean onDragEvent(DragEvent event) {
+        // Ignore any bookmark drags unless the feature flag is enabled. LocationBarDragDropHandler
+        // declining isn't enough here: when this view is focused, TextView's default handling
+        // would still accept the drag and handle the drop.
+        // TODO(crbug.com/596994760): Handle bookmark drags when the feature flag is enabled.
+        if (MimeTypeUtils.clipDescriptionHasBookmarkContent(event.getClipDescription())
+                && !UiAndroidFeatureMap.isEnabled(
+                        UiAndroidFeatures.ANDROID_BOOKMARK_DRAG_EXTERNAL_TARGETS)) {
+            return false;
+        }
+        return super.onDragEvent(event);
     }
 
     @Override

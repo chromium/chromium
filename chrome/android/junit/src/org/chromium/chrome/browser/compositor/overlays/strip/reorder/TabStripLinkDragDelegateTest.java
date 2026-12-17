@@ -47,6 +47,7 @@ import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.components.omnibox.AutocompleteMatch;
 import org.chromium.components.search_engines.TemplateUrlService;
 import org.chromium.ui.base.MimeTypeUtils;
+import org.chromium.ui.base.UiAndroidFeatures;
 import org.chromium.ui.dragdrop.DragDropMetricUtils;
 import org.chromium.ui.dragdrop.DragDropMetricUtils.DragDropType;
 import org.chromium.url.GURL;
@@ -141,6 +142,29 @@ public class TabStripLinkDragDelegateTest {
     public void testCanHandle_flagDisabled() {
         assertFalse(
                 mDelegate.canHandle(createClipDescription(ClipDescription.MIMETYPE_TEXT_PLAIN)));
+    }
+
+    @Test
+    @DisableFeatures(UiAndroidFeatures.ANDROID_BOOKMARK_DRAG_EXTERNAL_TARGETS)
+    public void testCanHandle_bookmarkDrag_externalTargetsDisabled_rejected() {
+        assertFalse(
+                mDelegate.canHandle(
+                        createClipDescription(MimeTypeUtils.CHROME_MIMETYPE_BOOKMARK_ITEM)));
+        assertFalse(
+                mDelegate.canHandle(
+                        createClipDescription(MimeTypeUtils.CHROME_MIMETYPE_BOOKMARK_FOLDER)));
+    }
+
+    @Test
+    @EnableFeatures(UiAndroidFeatures.ANDROID_BOOKMARK_DRAG_EXTERNAL_TARGETS)
+    public void testCanHandle_bookmarkDrag_externalTargetsEnabled_notYetHandled() {
+        // Bookmark drags aren't handled by the tab strip yet (see TODO in canHandle()).
+        assertFalse(
+                mDelegate.canHandle(
+                        createClipDescription(MimeTypeUtils.CHROME_MIMETYPE_BOOKMARK_ITEM)));
+        assertFalse(
+                mDelegate.canHandle(
+                        createClipDescription(MimeTypeUtils.CHROME_MIMETYPE_BOOKMARK_FOLDER)));
     }
 
     @Test

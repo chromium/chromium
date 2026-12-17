@@ -21,6 +21,8 @@ import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.components.embedder_support.util.UrlUtilities;
 import org.chromium.components.omnibox.AutocompleteMatch;
 import org.chromium.ui.base.MimeTypeUtils;
+import org.chromium.ui.base.UiAndroidFeatureMap;
+import org.chromium.ui.base.UiAndroidFeatures;
 import org.chromium.ui.dragdrop.DragDropMetricUtils;
 import org.chromium.ui.dragdrop.DragDropMetricUtils.DragDropType;
 import org.chromium.url.GURL;
@@ -58,12 +60,21 @@ class TabStripLinkDragDelegate {
      * @return Whether the drag carries data that this delegate can handle.
      */
     boolean canHandle(@Nullable ClipDescription clipDescription) {
-        return ChromeFeatureList.isEnabled(ChromeFeatureList.TAB_STRIP_LINK_DRAG_DROP)
-                && clipDescription != null
-                && !MimeTypeUtils.clipDescriptionHasBrowserContent(clipDescription)
-                && (clipDescription.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN)
-                        || clipDescription.hasMimeType(ClipDescription.MIMETYPE_TEXT_URILIST)
-                        || clipDescription.hasMimeType(ClipDescription.MIMETYPE_TEXT_INTENT));
+        if (!ChromeFeatureList.isEnabled(ChromeFeatureList.TAB_STRIP_LINK_DRAG_DROP)
+                || clipDescription == null
+                || MimeTypeUtils.clipDescriptionHasBrowserContent(clipDescription)) {
+            return false;
+        }
+        // Ignore any bookmark drags unless the feature flag is enabled.
+        // TODO(crbug.com/596994760): Handle bookmark drags when the feature flag is enabled.
+        if (MimeTypeUtils.clipDescriptionHasBookmarkContent(clipDescription)
+                && !UiAndroidFeatureMap.isEnabled(
+                        UiAndroidFeatures.ANDROID_BOOKMARK_DRAG_EXTERNAL_TARGETS)) {
+            return false;
+        }
+        return clipDescription.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN)
+                || clipDescription.hasMimeType(ClipDescription.MIMETYPE_TEXT_URILIST)
+                || clipDescription.hasMimeType(ClipDescription.MIMETYPE_TEXT_INTENT);
     }
 
     /**

@@ -29,6 +29,7 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.chromium.ui.test.util.MockitoHelper.clearInvocations;
 
 import android.app.Activity;
+import android.content.ClipDescription;
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
@@ -47,6 +48,7 @@ import android.text.TextUtils;
 import android.text.method.MetaKeyKeyListener;
 import android.util.AttributeSet;
 import android.util.TypedValue;
+import android.view.DragEvent;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
@@ -77,6 +79,7 @@ import org.robolectric.Robolectric;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.shadows.DragEventBuilder;
 import org.robolectric.shadows.ShadowChoreographer;
 import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.shadows.ShadowSystemClock;
@@ -102,6 +105,8 @@ import org.chromium.components.omnibox.OmniboxUrlEmphasizer.UrlEmphasisColorSpan
 import org.chromium.components.omnibox.TextSelection;
 import org.chromium.ui.KeyboardVisibilityDelegate;
 import org.chromium.ui.base.Clipboard;
+import org.chromium.ui.base.MimeTypeUtils;
+import org.chromium.ui.base.UiAndroidFeatures;
 import org.chromium.ui.base.ViewUtils;
 import org.chromium.ui.listmenu.ListMenuItemProperties;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
@@ -3393,6 +3398,43 @@ public class UrlBarUnitTest {
         mUrlBar.performLongClick();
         assertFalse(hasContextMenuItem(R.id.url_bar_always_show_ai_mode));
         assertFalse(hasContextMenuItem(R.id.url_bar_manage_search_engines));
+    }
+
+    @Test
+    @DisableFeatures(UiAndroidFeatures.ANDROID_BOOKMARK_DRAG_EXTERNAL_TARGETS)
+    public void onDragEvent_bookmarkDrag_featureDisabled_declined() {
+        setUpCursorVisible();
+        // A focused UrlBar with a visible cursor accepts other drags via TextView's default
+        // handling.
+        assertTrue(mUrlBar.onDragEvent(createDragStartedEvent()));
+
+        assertFalse(
+                mUrlBar.onDragEvent(
+                        createDragStartedEvent(MimeTypeUtils.CHROME_MIMETYPE_BOOKMARK_ITEM)));
+        assertFalse(
+                mUrlBar.onDragEvent(
+                        createDragStartedEvent(MimeTypeUtils.CHROME_MIMETYPE_BOOKMARK_FOLDER)));
+    }
+
+    @Test
+    @EnableFeatures(UiAndroidFeatures.ANDROID_BOOKMARK_DRAG_EXTERNAL_TARGETS)
+    public void onDragEvent_bookmarkDrag_featureEnabled_usesDefaultHandling() {
+        setUpCursorVisible();
+        assertTrue(mUrlBar.onDragEvent(createDragStartedEvent()));
+
+        assertTrue(
+                mUrlBar.onDragEvent(
+                        createDragStartedEvent(MimeTypeUtils.CHROME_MIMETYPE_BOOKMARK_ITEM)));
+        assertTrue(
+                mUrlBar.onDragEvent(
+                        createDragStartedEvent(MimeTypeUtils.CHROME_MIMETYPE_BOOKMARK_FOLDER)));
+    }
+
+    private static DragEvent createDragStartedEvent(String... mimeTypes) {
+        return DragEventBuilder.newBuilder()
+                .setAction(DragEvent.ACTION_DRAG_STARTED)
+                .setClipDescription(new ClipDescription(/* label= */ null, mimeTypes))
+                .build();
     }
 
     private void enableAiModeContextMenuItem() {

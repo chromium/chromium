@@ -7,8 +7,11 @@ package org.chromium.chrome.browser.dragdrop;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -461,6 +464,43 @@ public class ChromeTabbedOnDragListenerUnitTest {
         // Verify NTP search boxes are re-enabled.
         verify(mOriginalNtp).enableSearchBoxEditText(true);
         verify(mCurrentNtp).enableSearchBoxEditText(true);
+    }
+
+    @Test
+    public void testOnDrag_ActionDragEnded_ClearsTabToEnableFakeBox() {
+        // First drag starts and ends over an NTP.
+        when(mCurrentTab.getNativePage()).thenReturn(mOriginalNtp);
+        mChromeTabbedOnDragListener.onDrag(
+                mCompositorViewHolder,
+                mockDragEvent(
+                        DragEvent.ACTION_DRAG_STARTED,
+                        /* isGroupDrag= */ false,
+                        /* isMultiTabDrag= */ false));
+        mChromeTabbedOnDragListener.onDrag(
+                mCompositorViewHolder,
+                mockDragEvent(
+                        DragEvent.ACTION_DRAG_ENDED,
+                        /* isGroupDrag= */ false,
+                        /* isMultiTabDrag= */ false));
+        verify(mOriginalNtp, atLeastOnce()).enableSearchBoxEditText(true);
+        clearInvocations(mOriginalNtp);
+
+        // A second drag starts and ends over a non-NTP tab. The NTP from the first drag shouldn't
+        // be remembered, so it isn't touched again.
+        when(mTabModelSelector.getCurrentTab()).thenReturn(mTab);
+        mChromeTabbedOnDragListener.onDrag(
+                mCompositorViewHolder,
+                mockDragEvent(
+                        DragEvent.ACTION_DRAG_STARTED,
+                        /* isGroupDrag= */ false,
+                        /* isMultiTabDrag= */ false));
+        mChromeTabbedOnDragListener.onDrag(
+                mCompositorViewHolder,
+                mockDragEvent(
+                        DragEvent.ACTION_DRAG_ENDED,
+                        /* isGroupDrag= */ false,
+                        /* isMultiTabDrag= */ false));
+        verify(mOriginalNtp, never()).enableSearchBoxEditText(true);
     }
 
     @Test
