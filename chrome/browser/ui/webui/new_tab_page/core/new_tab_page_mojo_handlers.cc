@@ -403,8 +403,9 @@ void NewTabPageMojoHandlers::CreatePageHandler(
       web_contents_,
       std::make_unique<NTPUserDataLogger>(
           profile_, chrome::ChromeUINewTabPageURLAsGURL()));
-  most_visited_pref_observer_ = std::make_unique<MostVisitedPrefObserver>(
-      profile_, most_visited_page_handler_.get());
+  most_visited_page_handler_->SetPrefObserver(
+      std::make_unique<MostVisitedPrefObserver>(
+          profile_, most_visited_page_handler_.get()));
 }
 
 void NewTabPageMojoHandlers::CreateCustomizeButtonsHandler(

@@ -8,6 +8,7 @@
 
 #include "base/containers/flat_map.h"
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/i18n/rtl.h"
 #include "base/metrics/histogram_functions.h"
@@ -160,34 +161,6 @@ void RecordWindowChipAttachDone(
   }
   std::move(callback).Run(result.has_value());
 }
-
-class OmniboxEverywhereMostVisitedPrefObserver
-    : public MostVisitedPrefObserver {
- public:
-  OmniboxEverywhereMostVisitedPrefObserver(Profile* profile,
-                                           MostVisitedHandler* handler)
-      : MostVisitedPrefObserver(profile, handler) {
-    if (profile_ && profile_->GetPrefs()) {
-      pref_change_registrar_.Add(
-          omnibox_everywhere::prefs::kOmniboxEverywhereShowShortcuts,
-          base::BindRepeating(&OmniboxEverywhereMostVisitedPrefObserver::
-                                  OnTilesVisibilityPrefChanged,
-                              base::Unretained(this)));
-    }
-    OnTilesVisibilityPrefChanged();
-  }
-
- protected:
-  bool IsShortcutsVisible() const override {
-    return omnibox_everywhere::prefs::IsOmniboxEverywhereShortcutsVisible(
-        profile_);
-  }
-
-  void OnTileTypesChanged() override {
-    MostVisitedPrefObserver::OnTileTypesChanged();
-    OnTilesVisibilityPrefChanged();
-  }
-};
 
 void AddMostVisitedSourceStrings(content::WebUIDataSource* source) {
   source->AddLocalizedStrings(MostVisitedHandler::GetWebUIDataSourceDict());
@@ -722,9 +695,12 @@ void OmniboxEverywhereUI::CreatePageHandler(
       std::move(pending_page_handler), std::move(pending_page), profile_,
       web_ui()->GetWebContents(),
       std::make_unique<MostVisitedMetricsLogger>("Omnibox"));
-  most_visited_pref_observer_ =
-      std::make_unique<OmniboxEverywhereMostVisitedPrefObserver>(
-          profile_, most_visited_handler_.get());
+  auto pref_observer = std::make_unique<MostVisitedPrefObserver>(
+      profile_, most_visited_handler_.get(),
+      omnibox_everywhere::prefs::kOmniboxEverywhereShowShortcuts,
+      base::BindRepeating(
+          &omnibox_everywhere::prefs::IsOmniboxEverywhereShortcutsVisible));
+  most_visited_handler_->SetPrefObserver(std::move(pref_observer));
 }
 
 void OmniboxEverywhereUI::BindInterface(

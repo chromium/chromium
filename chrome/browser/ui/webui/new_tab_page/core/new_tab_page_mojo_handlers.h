@@ -53,7 +53,6 @@ class DriveSuggestionHandler;
 class GoogleCalendarPageHandler;
 class MostRelevantTabResumptionPageHandler;
 class MostVisitedHandler;
-class MostVisitedPrefObserver;
 class NewTabPageHandler;
 class Profile;
 class RealboxHandler;
@@ -304,7 +303,6 @@ class NewTabPageMojoHandlers
   mojo::Receiver<customize_buttons::mojom::CustomizeButtonsHandlerFactory>
       customize_buttons_factory_receiver_{this};
   std::unique_ptr<MostVisitedHandler> most_visited_page_handler_;
-  std::unique_ptr<MostVisitedPrefObserver> most_visited_pref_observer_;
   mojo::Receiver<most_visited::mojom::MostVisitedPageHandlerFactory>
       most_visited_page_factory_receiver_{this};
   mojo::Receiver<composebox::mojom::PageHandlerFactory>
