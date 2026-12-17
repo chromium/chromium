@@ -209,4 +209,35 @@ TEST_F(MarkdownFormatterTest, FallsBackToUnparsedText) {
   EXPECT_EQ(plan.length, range.length);
 }
 
+// Tests that bulleted items are laid out like numbered ones, with a bullet in
+// the number column.
+TEST_F(MarkdownFormatterTest, FormatsBulletedItems) {
+  NSAttributedString* text = Format(@"* a\n- b\n+ c\n• d\n1. e");
+
+  EXPECT_NSEQ(@"\t•\ta\n\t•\tb\n\t•\tc\n\t•\td\n\t1.\te", text.string);
+  NSParagraphStyle* style = ParagraphStyleOf(text, @"a");
+  ASSERT_EQ(2u, style.tabStops.count);
+  EXPECT_GT(style.headIndent, 0);
+  EXPECT_NSEQ(style.tabStops, ParagraphStyleOf(text, @"e").tabStops);
+
+  NSAttributedString* labels = Format(@"* **Small:** $5\n- **Large:** $9");
+  EXPECT_NSEQ(@"\t•\tSmall: $5\n\t•\tLarge: $9", labels.string);
+  EXPECT_NSEQ((@[ @"Small:", @"Large:" ]), BoldSubstrings(labels));
+}
+
+// Tests that `*`, `-` and `+` are kept when they don't start a list item.
+TEST_F(MarkdownFormatterTest, KeepsBulletCharactersWithinText) {
+  EXPECT_NSEQ(@"-5 and 2 * 3 + 1", Format(@"-5 and 2 * 3 + 1").string);
+}
+
+// Tests that nested bulleted items get a bullet but keep their indentation
+// instead of being laid out as list items.
+TEST_F(MarkdownFormatterTest, IndentsNestedBulletedItems) {
+  NSAttributedString* text = Format(@"1. Find:\n   - **green**\n   * cheap");
+
+  EXPECT_NSEQ(@"\t1.\tFind:\n   • green\n   • cheap", text.string);
+  EXPECT_NSEQ(nil, ParagraphStyleOf(text, @"green"));
+  EXPECT_NSEQ(@[ @"green" ], BoldSubstrings(text));
+}
+
 }  // namespace

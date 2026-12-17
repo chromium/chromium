@@ -10,12 +10,35 @@
 
 namespace {
 
-// Matches the number and spaces that start a numbered list item, capturing
-// the number and its period.
-NSString* const kListItemNumberPattern = @"^([0-9]+\\.)[ \\t]+";
+// Matches and captures the start of a list item (e.g., a number or `•`).
+NSString* const kListItemMarkerPattern = @"^([0-9]+\\.|•)[ \\t]+";
 
-// Space above each numbered list item, except when it starts the text.
+// Matches the Markdown bullet (`*`, `-` or `+`) that starts a list item,
+// capturing the indentation before it.
+NSString* const kBulletPattern = @"^([ \\t]*)[*+-](?=[ \\t])";
+
+// Space above each list item, except when it starts the text.
 const CGFloat kListItemSpacing = 12;
+
+// Returns a regular expression for `pattern` in which `^` and `$` match at the
+// start and end of each line (instead of the start and end of the whole text).
+NSRegularExpression* LineRegex(NSString* pattern) {
+  return [NSRegularExpression
+      regularExpressionWithPattern:pattern
+                           options:NSRegularExpressionAnchorsMatchLines
+                             error:nil];
+}
+
+// Returns `markdown` with the `*`, `-` and `+` bullets of its list items
+// replaced with `•`. Nested items keep their indentation, so they are shown
+// indented under their parent item rather than laid out as list items.
+NSString* ReplaceBullets(NSString* markdown) {
+  return [LineRegex(kBulletPattern)
+      stringByReplacingMatchesInString:markdown
+                               options:0
+                                 range:NSMakeRange(0, markdown.length)
+                          withTemplate:@"$1•"];
+}
 
 // Returns `markdown` parsed as inline Markdown preserving line breaks and list
 // markers. Returns nil if it can't be parsed.
@@ -85,16 +108,16 @@ void ApplyWebLinks(NSAttributedString* parsed,
                   usingBlock:apply_web_link];
 }
 
-// Returns the paragraph style of a numbered list item whose number ends at
-// `number_width` and whose text, including wrapped lines, starts at
+// Returns the paragraph style of a list item whose number or bullet ends at
+// `marker_width` and whose text, including wrapped lines, starts at
 // `text_indent`.
-NSParagraphStyle* ListItemStyle(CGFloat number_width,
+NSParagraphStyle* ListItemStyle(CGFloat marker_width,
                                 CGFloat text_indent,
                                 CGFloat spacing_before) {
   NSMutableParagraphStyle* style = [[NSMutableParagraphStyle alloc] init];
   style.tabStops = @[
     [[NSTextTab alloc] initWithTextAlignment:NSTextAlignmentRight
-                                    location:number_width
+                                    location:marker_width
                                      options:@{}],
     [[NSTextTab alloc] initWithTextAlignment:NSTextAlignmentNatural
                                     location:text_indent
@@ -105,47 +128,44 @@ NSParagraphStyle* ListItemStyle(CGFloat number_width,
   return style;
 }
 
-// Returns the width of the widest number of the list `items` in `text`. All
-// items share this width as their number column so that their text lines up.
-CGFloat WidestNumberWidth(NSAttributedString* text,
+// Returns the width of the widest number or bullet of the list `items` in
+// `text`. All items share this width as their marker column so that their text
+// lines up.
+CGFloat WidestMarkerWidth(NSAttributedString* text,
                           NSArray<NSTextCheckingResult*>* items) {
   CGFloat width = 0;
   for (NSTextCheckingResult* item in items) {
-    NSAttributedString* number =
+    NSAttributedString* marker =
         [text attributedSubstringFromRange:[item rangeAtIndex:1]];
-    width = MAX(width, number.size.width);
+    width = MAX(width, marker.size.width);
   }
   return width;
 }
 
-// Formats the numbered list items of `text`, in `attributes`, using two
-// columns: right-aligned numbers in the first column, and the rest of the
+// Formats the list items of `text`, in `attributes`, using two columns:
+// right-aligned numbers or bullets in the first column, and the rest of the
 // item in the second column.
-void FormatNumberedList(NSMutableAttributedString* text,
-                        NSDictionary<NSAttributedStringKey, id>* attributes) {
-  NSRegularExpression* item_number = [NSRegularExpression
-      regularExpressionWithPattern:kListItemNumberPattern
-                           options:NSRegularExpressionAnchorsMatchLines
-                             error:nil];
-  NSArray<NSTextCheckingResult*>* items =
-      [item_number matchesInString:text.string
-                           options:0
-                             range:NSMakeRange(0, text.length)];
+void FormatListItems(NSMutableAttributedString* text,
+                     NSDictionary<NSAttributedStringKey, id>* attributes) {
+  NSArray<NSTextCheckingResult*>* items = [LineRegex(kListItemMarkerPattern)
+      matchesInString:text.string
+              options:0
+                range:NSMakeRange(0, text.length)];
 
-  CGFloat number_width = WidestNumberWidth(text, items);
+  CGFloat marker_width = WidestMarkerWidth(text, items);
   CGFloat text_indent =
-      number_width + [@" " sizeWithAttributes:attributes].width;
+      marker_width + [@" " sizeWithAttributes:attributes].width;
   NSParagraphStyle* first_item_style =
-      ListItemStyle(number_width, text_indent, 0);
+      ListItemStyle(marker_width, text_indent, 0);
   NSParagraphStyle* item_style =
-      ListItemStyle(number_width, text_indent, kListItemSpacing);
+      ListItemStyle(marker_width, text_indent, kListItemSpacing);
 
   for (NSTextCheckingResult* item in items.reverseObjectEnumerator) {
-    // The first tab ends the number at the right-aligned stop, and the second
+    // The first tab ends the marker at the right-aligned stop, and the second
     // starts the text at `headIndent`, where wrapped lines start too.
-    NSString* number = [text.string substringWithRange:[item rangeAtIndex:1]];
-    NSString* marker = [NSString stringWithFormat:@"\t%@\t", number];
-    [text replaceCharactersInRange:item.range withString:marker];
+    NSString* marker = [text.string substringWithRange:[item rangeAtIndex:1]];
+    NSString* columns = [NSString stringWithFormat:@"\t%@\t", marker];
+    [text replaceCharactersInRange:item.range withString:columns];
     NSRange paragraph = [text.string
         paragraphRangeForRange:NSMakeRange(item.range.location, 0)];
     NSParagraphStyle* style =
@@ -166,7 +186,7 @@ NSAttributedString* AttributedStringFromMarkdown(NSString* markdown,
     NSFontAttributeName : font,
     NSForegroundColorAttributeName : text_color,
   };
-  NSAttributedString* parsed = ParseInlineMarkdown(markdown);
+  NSAttributedString* parsed = ParseInlineMarkdown(ReplaceBullets(markdown));
   if (!parsed) {
     return [[NSAttributedString alloc] initWithString:markdown
                                            attributes:attributes];
@@ -178,6 +198,6 @@ NSAttributedString* AttributedStringFromMarkdown(NSString* markdown,
   UIFont* bold_font = BoldVariant(font);
   ApplyBold(parsed, bold_font, text);
   ApplyWebLinks(parsed, bold_font, text);
-  FormatNumberedList(text, attributes);
+  FormatListItems(text, attributes);
   return text;
 }
