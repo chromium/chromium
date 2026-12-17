@@ -12,6 +12,7 @@
 #import "components/signin/public/base/oauth_consumer_id.h"
 #import "components/signin/public/base/signin_client.h"
 #import "google_apis/gaia/gaia_id.h"
+#import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/shared/model/profile/profile_attributes_ios.h"
 #import "ios/chrome/browser/shared/model/profile/profile_attributes_storage_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
@@ -82,8 +83,10 @@ TEST_F(IOSChromeSigninClientTest, IsAccountSignedInOnOtherProfile) {
 
 // Tests that `GetOAuthConsumerFromId()` returns the browser actuator consumer
 // with the scope configured by `kBrowserActuatorOAuth2ScopeParam` when
-// `kBrowserActuator` is enabled.
+// `IsIOSBrowserActuatorEnabled()` is true.
 TEST_F(IOSChromeSigninClientTest, GetOAuthConsumerForBrowserActuator) {
+  base::test::ScopedFeatureList ios_feature_list;
+  ios_feature_list.InitAndEnableFeature(kIOSBrowserActuator);
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeatureWithParameters(
       browser_actuator::kBrowserActuator,

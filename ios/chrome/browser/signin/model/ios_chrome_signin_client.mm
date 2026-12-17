@@ -7,7 +7,6 @@
 #import <utility>
 
 #import "base/check.h"
-#import "base/feature_list.h"
 #import "base/memory/scoped_refptr.h"
 #import "components/browser_actuator/public/features.h"
 #import "components/signin/ios/browser/wait_for_network_callback_helper_ios.h"
@@ -17,6 +16,7 @@
 #import "google_apis/gaia/gaia_auth_fetcher.h"
 #import "google_apis/gaia/gaia_id.h"
 #import "ios/chrome/app/tests_hook.h"
+#import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
@@ -59,7 +59,7 @@ class IOSChromeOAuthConsumerRegistry : public signin::OAuthConsumerRegistry {
   }
 
   signin::OAuthConsumer GetOAuthConsumerForBrowserActuator() const override {
-    CHECK(base::FeatureList::IsEnabled(browser_actuator::kBrowserActuator));
+    CHECK(IsIOSBrowserActuatorEnabled());
 
     return signin::OAuthConsumer(
         signin::oauth_consumer_name::kBrowserActuatorName,

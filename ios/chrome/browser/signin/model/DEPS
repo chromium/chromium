@@ -25,6 +25,7 @@ specific_include_rules = {
   ],
   "^ios_chrome_signin_client(_unittest)?\\.mm": [
     "+components/browser_actuator/public/features.h",
+    "+ios/chrome/browser/intelligence/features/features.h",
   ],
   "^signin_disabled_browser_agent.mm": [
     "+ios/chrome/app/change_profile_commands.h",
