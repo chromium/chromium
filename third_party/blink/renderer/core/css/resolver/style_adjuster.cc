@@ -487,6 +487,7 @@ static bool StopPropagateTextDecorations(const ComputedStyleBuilder& builder,
 void StyleAdjuster::AdjustStyleForEditing(ComputedStyleBuilder& builder,
                                           Element* element,
                                           StyleResolverState* state) {
+  CHECK(!element || !element->IsPseudoElement());
   if (element && element->editContext()) {
     // If an element is associated with an EditContext, it should
     // become editable and should have -webkit-user-modify set to

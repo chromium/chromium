@@ -14,7 +14,10 @@
 #include "third_party/blink/renderer/core/css/resolver/style_builder.h"
 #include "third_party/blink/renderer/core/css/resolver/style_resolver.h"
 #include "third_party/blink/renderer/core/css/resolver/style_resolver_state.h"
+#include "third_party/blink/renderer/core/dom/pseudo_element.h"
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
+#include "third_party/blink/renderer/core/html/forms/html_text_area_element.h"
+#include "third_party/blink/renderer/core/html/forms/text_control_inner_elements.h"
 #include "third_party/blink/renderer/core/html/html_div_element.h"
 #include "third_party/blink/renderer/core/html/html_element.h"
 #include "third_party/blink/renderer/core/style/computed_style.h"
@@ -703,6 +706,74 @@ TEST_F(MatchedPropertiesCacheTest, UserAgentShadowUserModifyCacheIsolation) {
       GetElementById("light_before")->GetComputedStyle()->UsedUserModify());
   EXPECT_EQ(EUserModify::kReadOnly,
             ua_div2->GetComputedStyle()->UsedUserModify());
+}
+
+TEST_F(MatchedPropertiesCacheTest, TextControlInnerEditorReusesCacheEntry) {
+  SetBodyInnerHTML(R"HTML(
+    <textarea id="ta" placeholder="hint"></textarea>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* ta = To<HTMLTextAreaElement>(GetElementById("ta"));
+  ASSERT_TRUE(ta);
+  Element* inner_editor = ta->InnerEditorElement();
+  ASSERT_TRUE(inner_editor);
+  Element* placeholder = ta->PlaceholderElement();
+  ASSERT_TRUE(placeholder);
+
+  // Appending lines with trailing newlines creates <br> children inside the
+  // textarea's inner editor, which inherit -webkit-user-modify:
+  // read-write-plaintext-only. After the initial <br> style is cached,
+  // repeated appends must hit the MPC rather than missing and growing the
+  // bucket.
+  String value = "line 0\n";
+  ta->SetValue(value);
+  UpdateAllLifecyclePhasesForTest();
+  {
+    base::MetricsSubSampler::ScopedAlwaysSampleForTesting always_sample;
+    base::HistogramTester histograms;
+    for (int i = 1; i <= 10; ++i) {
+      value = value + "line " + String::Number(i) + "\n";
+      ta->SetValue(value);
+      UpdateAllLifecyclePhasesForTest();
+    }
+    histograms.ExpectTotalCount("Blink.Style.MatchedPropertiesCache.BucketSize",
+                                0);
+  }
+
+  auto* br = DynamicTo<Element>(inner_editor->lastChild());
+  ASSERT_TRUE(br);
+
+  // Direct MPC lookup checks: the inner editor and its descendants may reuse a
+  // style-adjusted editable entry, while sibling UA shadow elements (such as
+  // the placeholder) must not.
+  TestCache cache(GetDocument());
+  TestKey rw_key("-webkit-user-modify: read-write-plaintext-only", 1,
+                 GetDocument());
+  auto rw_builder = CreateStyleBuilder();
+  rw_builder.SetUserModify(EUserModify::kReadWritePlaintextOnly);
+  const auto* rw_style = rw_builder.TakeStyle();
+  const auto& parent = InitialStyle();
+
+  cache.Add(rw_key, *rw_style, parent);
+  EXPECT_TRUE(cache.Find(rw_key, *rw_style, parent, nullptr, nullptr,
+                         kPseudoIdNone, inner_editor));
+  EXPECT_TRUE(cache.Find(rw_key, *rw_style, parent, nullptr, nullptr,
+                         kPseudoIdNone, br));
+  EXPECT_FALSE(cache.Find(rw_key, *rw_style, parent, nullptr, nullptr,
+                          kPseudoIdNone, placeholder));
+
+  // Pseudo-elements on a UA shadow element (both via StyleRequest::pseudo_id
+  // and via a PseudoElement node) are not clamped by AdjustStyleForEditing()
+  // and may reuse the cached entry.
+  EXPECT_TRUE(cache.Find(rw_key, *rw_style, parent, nullptr, nullptr,
+                         kPseudoIdBefore, placeholder));
+  auto* before_pseudo = PseudoElement::Create(placeholder, kPseudoIdBefore);
+  ASSERT_TRUE(before_pseudo);
+  ASSERT_TRUE(before_pseudo->IsInUserAgentShadowRoot());
+  EXPECT_TRUE(cache.Find(rw_key, *rw_style, parent, nullptr, nullptr,
+                         kPseudoIdNone, before_pseudo));
+  before_pseudo->Dispose();
 }
 
 TEST_F(MatchedPropertiesCacheTest, HashCollisionDifferentPropertyNames) {

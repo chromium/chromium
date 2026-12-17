@@ -43,6 +43,7 @@
 #include "third_party/blink/renderer/core/css/properties/css_property_ref.h"
 #include "third_party/blink/renderer/core/css/resolver/style_resolver_state.h"
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
+#include "third_party/blink/renderer/core/html/forms/text_control_element.h"
 #include "third_party/blink/renderer/core/style/computed_style.h"
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/heap/thread_state_scopes.h"
@@ -227,11 +228,14 @@ MatchedPropertiesCache::FindResult MatchedPropertiesCache::Find(
     if (entry.HasRunStyleAdjuster() &&
         entry.computed_style->UserModify() !=
             ComputedStyleInitialValues::InitialUserModify() &&
-        style_resolver_state.GetElement().IsInUserAgentShadowRoot()) {
+        !style_resolver_state.IsForPseudoElement() &&
+        style_resolver_state.GetElement().IsInUserAgentShadowRoot() &&
+        !IsInTextControlInnerEditor(style_resolver_state.GetElement())) {
       // Elements in a user-agent shadow root force UserModify() to kReadOnly
       // outside a text control's inner editor in StyleAdjuster. Do not reuse a
-      // style-adjusted cache entry with non-initial UserModify() for a UA
-      // shadow element.
+      // style-adjusted cache entry with non-initial UserModify() for such a UA
+      // shadow element. A text control's inner editor (and its descendants)
+      // keep their UserModify(), so their cache entries can be reused.
       continue;
     }
     if (entry.parent_computed_style->IsEnsuredInDisplayNone() &&
