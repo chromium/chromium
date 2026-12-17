@@ -606,6 +606,10 @@ class FirstRunInteractiveUiBaseTest
   void SetUpInProcessBrowserTestFixture() override {
     FirstRunServiceBrowserTestBase::SetUpInProcessBrowserTestFixture();
     url_loader_factory_helper_.SetUp();
+    // Prevent tests that accept the default browser step from launching the
+    // real OS Settings app, which can linger on the desktop and occlude
+    // subsequent interactive UI tests on Windows.
+    shell_integration::DefaultBrowserWorker::DisableSetAsDefaultForTesting();
   }
 
   void SetUpCommandLine(base::CommandLine* command_line) override {
@@ -3624,11 +3628,6 @@ class PreFirstRunRefreshInteractiveUiTest
   PreFirstRunRefreshInteractiveUiTest()
       : FirstRunInteractiveUiBaseTest(TestParam{
             .flow_version = FirstRunVersion::PreFirstRunRefreshed{}}) {}
-
-  void SetUpOnMainThread() override {
-    FirstRunInteractiveUiBaseTest::SetUpOnMainThread();
-    shell_integration::DefaultBrowserWorker::DisableSetAsDefaultForTesting();
-  }
 };
 
 IN_PROC_BROWSER_TEST_F(PreFirstRunRefreshInteractiveUiTest,
