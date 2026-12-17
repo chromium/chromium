@@ -54,6 +54,19 @@ class CORE_EXPORT HTMLTokenizer {
 
   void ClearToken() { token_.Clear(); }
 
+  // Returns true when the tokenizer is idle at a `kDataState` boundary with no
+  // active token, buffered characters, pending CR/LF collapse, or per-character
+  // flags, so `HTMLPreloadScanner` can safely advance `source` past inert
+  // markup before calling `NextToken()`.
+  ALWAYS_INLINE bool IsAtCleanDataStateBoundary() const {
+    return state_ == kDataState &&
+           token_.GetType() == HTMLToken::kUninitialized &&
+           temporary_buffer_.IsEmpty() && buffered_end_tag_name_.IsEmpty() &&
+           !input_stream_preprocessor_.SkipNextNewLine() &&
+           !force_null_character_replacement_ && !should_allow_cdata_ &&
+           !options_.track_attributes_ranges;
+  }
+
   enum State {
     kDataState,
     kCharacterReferenceInDataState,

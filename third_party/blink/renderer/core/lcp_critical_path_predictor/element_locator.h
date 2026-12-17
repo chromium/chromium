@@ -63,6 +63,8 @@ class CORE_EXPORT TokenStreamMatcher {
   // Observe a end tag token.
   void ObserveEndTag(const StringImpl* tag_name);
 
+  bool HasLocators() const { return !locators_.empty(); }
+
  private:
 #ifndef NDEBUG
   // Dump `html_stack_` for debugging purposes.

@@ -136,6 +136,14 @@ class TokenPreloadScanner {
 
   bool HasLocatedPotentialLcpElement() { return seen_potential_lcp_element_; }
 
+  // Advances `source` past inert `kDataState` markup when `tokenizer` is at a
+  // clean boundary so `NextToken()` avoids buffering discarded tokens. Callers
+  // must ensure
+  // `RuntimeEnabledFeatures::HTMLPreloadScannerSkipInertMarkupEnabled()` is
+  // true.
+  void MaybeSkipInertMarkup(const HTMLTokenizer& tokenizer,
+                            SegmentedString& source);
+
  private:
   class StartTagScanner;
 
@@ -249,6 +257,10 @@ class CORE_EXPORT HTMLPreloadScanner final {
   // Scans |source| and calls |take_preload| with the generated preload data.
   void ScanInBackground(const String& source,
                         const KURL& document_base_element_url);
+
+  // Advances `source_` past leading inert `kDataState` markup and returns the
+  // remaining unconsumed text.
+  String SkipInertMarkupForTesting();
 
   base::WeakPtr<HTMLPreloadScanner> AsWeakPtr() {
     return weak_ptr_factory_.GetWeakPtr();

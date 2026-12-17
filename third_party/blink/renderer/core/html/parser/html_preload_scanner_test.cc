@@ -5,6 +5,9 @@
 #include "third_party/blink/renderer/core/html/parser/html_preload_scanner.h"
 
 #include <memory>
+#include <optional>
+#include <string_view>
+#include <utility>
 
 #include "base/strings/stringprintf.h"
 #include "base/test/scoped_feature_list.h"
@@ -32,7 +35,11 @@
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/url_loader_mock_factory.h"
 #include "third_party/blink/renderer/platform/testing/url_test_helpers.h"
+#include "third_party/blink/renderer/platform/text/segmented_string.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
+#include "third_party/blink/renderer/platform/wtf/text/text_position.h"
+#include "third_party/blink/renderer/platform/wtf/vector.h"
+#include "third_party/blink/renderer/platform/wtf/wtf_size_t.h"
 
 namespace blink {
 
@@ -2069,6 +2076,234 @@ TEST_P(HTMLPreloadScannerLCPPLazyLoadImageTest,
                                       nullptr, false});
       break;
   }
+}
+
+class HTMLPreloadScannerSkipInertMarkupTest : public HTMLPreloadScannerTest {
+ protected:
+  enum class FastSkipMode { kDisabled, kEnabled };
+  enum class SimdScanMode { kDisabled, kEnabled };
+  enum class LineNumberMode { kInclude, kExclude };
+
+  struct ScanSnapshot {
+    struct RequestSummary {
+      String url;
+      String base_url;
+      ResourceType resource_type;
+      RenderBlockingBehavior render_blocking_behavior;
+      TextPosition position;
+      bool is_potentially_lcp = false;
+
+      friend bool operator==(const RequestSummary&,
+                             const RequestSummary&) = default;
+    };
+
+    struct MetaCHSummary {
+      String value;
+      network::MetaCHType type;
+      bool is_doc_preloader = false;
+
+      friend bool operator==(const MetaCHSummary&,
+                             const MetaCHSummary&) = default;
+    };
+
+    Vector<RequestSummary> requests;
+    Vector<MetaCHSummary> meta_ch_values;
+    std::optional<ViewportDescription> viewport;
+    int csp_meta_tag_count = 0;
+    bool has_located_potential_lcp_element = false;
+
+    friend bool operator==(const ScanSnapshot&, const ScanSnapshot&) = default;
+  };
+
+  ScanSnapshot RunScan(
+      FastSkipMode fast_skip_mode,
+      SimdScanMode simd_scan_mode,
+      const Vector<String>& chunks,
+      LineNumberMode line_number_mode = LineNumberMode::kInclude,
+      Vector<ElementLocator> locators = {}) {
+    base::test::ScopedFeatureList simd_feature;
+    simd_feature.InitWithFeatureState(features::kHTMLTokenizerSimdScan,
+                                      simd_scan_mode == SimdScanMode::kEnabled);
+    ScopedHTMLPreloadScannerSkipInertMarkupForTest scoped_feature(
+        fast_skip_mode == FastSkipMode::kEnabled);
+    RunSetUp(kViewportEnabled, kPreloadEnabled,
+             network::mojom::ReferrerPolicy::kDefault,
+             /*use_secure_document_url=*/false, std::move(locators));
+
+    ScanSnapshot snapshot;
+    const KURL base_url("http://example.test/");
+    for (const String& chunk : chunks) {
+      SegmentedString segmented(chunk);
+      if (line_number_mode == LineNumberMode::kExclude) {
+        segmented.SetExcludeLineNumbers();
+      }
+      scanner_->AppendToEnd(segmented);
+      std::unique_ptr<PendingPreloadData> data = scanner_->Scan(base_url);
+      snapshot.csp_meta_tag_count += data->csp_meta_tag_count;
+      snapshot.has_located_potential_lcp_element |=
+          data->has_located_potential_lcp_element;
+      if (data->viewport.has_value()) {
+        snapshot.viewport = data->viewport;
+      }
+      for (const MetaCHValue& meta_ch : data->meta_ch_values) {
+        snapshot.meta_ch_values.push_back(ScanSnapshot::MetaCHSummary{
+            .value = meta_ch.value,
+            .type = meta_ch.type,
+            .is_doc_preloader = meta_ch.is_doc_preloader,
+        });
+      }
+      snapshot.requests.reserve(snapshot.requests.size() +
+                                data->requests.size());
+      for (const std::unique_ptr<PreloadRequest>& request : data->requests) {
+        snapshot.requests.push_back(ScanSnapshot::RequestSummary{
+            .url = request->ResourceURL(),
+            .base_url = request->BaseURL().GetString(),
+            .resource_type = request->GetResourceType(),
+            .render_blocking_behavior = request->GetRenderBlockingBehavior(),
+            .position = request->InitiatorPositionForTestingOnly(),
+            .is_potentially_lcp = request->IsPotentiallyLCPElement(),
+        });
+      }
+    }
+    return snapshot;
+  }
+
+  void ExpectParity(const Vector<String>& chunks,
+                    wtf_size_t expected_request_count,
+                    LineNumberMode line_number_mode = LineNumberMode::kInclude,
+                    Vector<ElementLocator> locators = {}) {
+    const ScanSnapshot baseline =
+        RunScan(FastSkipMode::kDisabled, SimdScanMode::kDisabled, chunks,
+                line_number_mode, locators);
+
+    EXPECT_EQ(baseline.requests.size(), expected_request_count);
+    for (const SimdScanMode simd_mode :
+         {SimdScanMode::kDisabled, SimdScanMode::kEnabled}) {
+      EXPECT_EQ(RunScan(FastSkipMode::kEnabled, simd_mode, chunks,
+                        line_number_mode, locators),
+                baseline);
+    }
+  }
+};
+
+TEST_F(HTMLPreloadScannerSkipInertMarkupTest,
+       SkipInertMarkupAdvancesPastInertMarkupAndStopsAtBoundaries) {
+  ScopedHTMLPreloadScannerSkipInertMarkupForTest enabled(true);
+  RunSetUp(kViewportEnabled);
+  scanner_->AppendToEnd(SegmentedString(
+      "<div>hello<blockquote class=\"a>b\" disabled>x</blockquote></div>"
+      "<img src='a.png'>"));
+  EXPECT_EQ(scanner_->SkipInertMarkupForTesting(), "<img src='a.png'>");
+
+  RunSetUp(kViewportEnabled);
+  scanner_->AppendToEnd(SegmentedString("<div>a<!-- comment --><img src='a'>"));
+  EXPECT_EQ(scanner_->SkipInertMarkupForTesting(),
+            "<!-- comment --><img src='a'>");
+
+  RunSetUp(kViewportEnabled);
+  scanner_->AppendToEnd(SegmentedString("<div>trailing cr\r"));
+  EXPECT_EQ(scanner_->SkipInertMarkupForTesting(), "\r");
+
+  RunSetUp(kViewportEnabled);
+  SegmentedString excluded("<div>ignored</div><img src='a.png'>");
+  excluded.SetExcludeLineNumbers();
+  scanner_->AppendToEnd(excluded);
+  EXPECT_EQ(scanner_->SkipInertMarkupForTesting(),
+            "<div>ignored</div><img src='a.png'>");
+
+  ElementLocator locator;
+  locator.add_components()->mutable_id()->set_id_attr("hero");
+  RunSetUp(kViewportEnabled, kPreloadEnabled,
+           network::mojom::ReferrerPolicy::kDefault,
+           /*use_secure_document_url=*/false, {locator});
+  scanner_->AppendToEnd(SegmentedString("<div>lcp</div><img src='a.png'>"));
+  EXPECT_EQ(scanner_->SkipInertMarkupForTesting(),
+            "<div>lcp</div><img src='a.png'>");
+
+  RunSetUp(kViewportEnabled);
+  scanner_->AppendToEnd(SegmentedString("<template>"));
+  scanner_->Scan(KURL("http://example.test/"));
+  scanner_->AppendToEnd(
+      SegmentedString("<div>inside template</div></template>"));
+  EXPECT_EQ(scanner_->SkipInertMarkupForTesting(), "</template>");
+
+  RunSetUp(kViewportEnabled);
+  scanner_->AppendToEnd(SegmentedString("<template shadowrootmode='open'>"));
+  scanner_->Scan(KURL("http://example.test/"));
+  scanner_->AppendToEnd(
+      SegmentedString("<div>inside dsd</div><img src='dsd.png'></template>"));
+  EXPECT_EQ(scanner_->SkipInertMarkupForTesting(),
+            "<img src='dsd.png'></template>");
+
+  ScopedHTMLPreloadScannerSkipInertMarkupForTest disabled(false);
+  RunSetUp(kViewportEnabled);
+  scanner_->AppendToEnd(SegmentedString("<div>off</div><img src='a.png'>"));
+  EXPECT_EQ(scanner_->SkipInertMarkupForTesting(),
+            "<div>off</div><img src='a.png'>");
+}
+
+TEST_F(HTMLPreloadScannerSkipInertMarkupTest,
+       InertMarkupCommentsAndAttributesParity) {
+  static constexpr char kChunkWithNulls[] =
+      "<div>text\0with\0nulls</div>"
+      "<div data-z=\"ok\0val\" a=\"1\"b=\"2\" a/=\"1\">"
+      "<?pi target?><<img src='after_lt.png'>"
+      "<blockquote>long tag</div >";
+  const String chunk_with_nulls = String::FromUtf8(
+      std::string_view(kChunkWithNulls, sizeof(kChunkWithNulls) - 1));
+  const Vector<String> chunks = {
+      R"HTML(<!doctype html><html><head><meta name='viewport' content='width=device-width'><meta http-equiv='Accept-CH' content='DPR'><!-- ordinary comment with <img src='ignored.png'> --><!--> <!---> <!-- weird --!><div class="a>b" data-x='c<d' disabled a=1/2 b=>1 < 2</div><a href=https://example.test/page>link</a><span/><section data-split="part1)HTML",
+      R"HTML(part2" data-ok="1">text</section></head><body><p>paragraph</p><link rel='stylesheet' href='site.css'><IMG SRC='hero.png'>)HTML",
+      chunk_with_nulls,
+      R"HTML(<meta http-equiv='Content-Security-Policy' content="default-src 'self'"></body></html>)HTML"};
+
+  ExpectParity(chunks, /*expected_request_count=*/3u);
+}
+
+TEST_F(HTMLPreloadScannerSkipInertMarkupTest,
+       RawTextRCDATAAndPlaintextTransitionsParity) {
+  const Vector<String> chunks = {
+      "<div><script>var a = '<img src=fake.png>';</scr",
+      "ipt><style>/* c */ @import url('imported.css'); .b{}</style>"
+      "<title><img src='nope1.png'></title>"
+      "<textarea><img src='nope2.png'></textarea>"
+      "<iframe><img src='nope3.png'></iframe>"
+      "<xmp><img src='nope4.png'></xmp>"
+      "<noembed><img src='nope5.png'></noembed>"
+      "<noframes><img src='nope6.png'></noframes>"
+      "<noscript><img src='nope7.png'></noscript>"
+      "<img src='real.png'><plaintext><img src='nope8.png'>"};
+
+  GetDocument().GetSettings()->SetScriptEnabled(true);
+  ExpectParity(chunks, /*expected_request_count=*/2u);
+  GetDocument().GetSettings()->SetScriptEnabled(false);
+  ExpectParity(chunks, /*expected_request_count=*/3u);
+}
+
+TEST_F(HTMLPreloadScannerSkipInertMarkupTest,
+       LineAndColumnFidelityAcrossCRLFAnd16BitStrings) {
+  const auto utf16_chunk = String::FromUtf8(
+      "<div>héllo\nworld\r\nbare\rcr\r\n"
+      "<!-- 日本語\ncomment -->\r");
+  const auto second_chunk =
+      String::FromUtf8("\n<p>après</p><img src='utf16.png'>");
+
+  EXPECT_FALSE(utf16_chunk.Is8Bit());
+  ExpectParity({utf16_chunk, second_chunk}, /*expected_request_count=*/1u);
+  ExpectParity({utf16_chunk, second_chunk}, /*expected_request_count=*/1u,
+               LineNumberMode::kExclude);
+}
+
+TEST_F(HTMLPreloadScannerSkipInertMarkupTest,
+       SpecialContextsAndLCPLocatorsParity) {
+  ElementLocator locator;
+  locator.add_components()->mutable_id()->set_id_attr("hero");
+  const Vector<String> chunks = {
+      R"HTML(<div><template><img src='inert_tpl.png'></template><template shadowrootmode='open'><img src='dsd.png'></template><svg><image href='svg.png'></image></svg><math><script src='ignored_math.js'></script></math><picture><source srcset='pic.webp'><img src='fallback.png'></picture><script type='webbundle'>{"source":"b.wbn","resources":["http://example.test/bundled.js"]}</script><script src='bundled.js'></script><img id='hero' src='hero.png'></div>)HTML"};
+
+  ExpectParity(chunks, /*expected_request_count=*/4u);
+  ExpectParity(chunks, /*expected_request_count=*/4u, LineNumberMode::kInclude,
+               {locator});
 }
 
 }  // namespace blink

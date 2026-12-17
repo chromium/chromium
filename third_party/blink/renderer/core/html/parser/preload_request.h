@@ -78,6 +78,9 @@ class CORE_EXPORT PreloadRequest {
   void SetInitiatorPosition(const TextPosition& position) {
     initiator_position_ = position;
   }
+  const TextPosition& InitiatorPositionForTestingOnly() const {
+    return initiator_position_;
+  }
 
   void SetDefer(FetchParameters::DeferOption defer) { defer_ = defer; }
   FetchParameters::DeferOption DeferOption() const { return defer_; }

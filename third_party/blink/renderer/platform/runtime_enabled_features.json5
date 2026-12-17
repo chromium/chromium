@@ -4231,6 +4231,13 @@
       status: "stable",
     },
     {
+      // Skips inert kDataState text, non-preloadable tags, and quoted or
+      // boolean attributes in HTMLPreloadScanner before falling back to
+      // HTMLTokenizer. https://crbug.com/592597065
+      name: "HTMLPreloadScannerSkipInertMarkup",
+      status: "test",
+    },
+    {
       // When enabled, specifies visual affordances for printing such as headers,
       // footers and page numbers, to be PDF annotations.
       // See section 14.8.2.2.1 here for info:

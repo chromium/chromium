@@ -27,10 +27,17 @@
 
 #include "third_party/blink/renderer/core/html/parser/html_preload_scanner.h"
 
+#include <array>
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <variant>
 
+#include "base/check.h"
+#include "base/compiler_specific.h"
+#include "base/containers/span.h"
+#include "base/numerics/safe_conversions.h"
+#include "base/strings/string_view_util.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/trace_event/trace_event.h"
 #include "services/network/public/mojom/content_security_policy.mojom-blink.h"
@@ -86,6 +93,10 @@
 #include "third_party/blink/renderer/platform/network/mime/content_type.h"
 #include "third_party/blink/renderer/platform/network/mime/mime_type_registry.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
+#include "third_party/blink/renderer/platform/wtf/text/ascii_ctype.h"
+#include "third_party/blink/renderer/platform/wtf/text/string_impl.h"
+#include "third_party/blink/renderer/platform/wtf/text/wtf_uchar.h"
+#include "third_party/blink/renderer/platform/wtf/wtf_size_t.h"
 #include "third_party/perfetto/include/perfetto/tracing/track_event_args.h"
 
 namespace blink {
@@ -176,6 +187,234 @@ void ScanScriptWebBundle(
   ScanScriptWebBundle(data.AsString(), base_url, exclusion_info);
 }
 
+// LINT.IfChange(PreloadRelevantOrRawTextTags)
+// Length of "plaintext", the longest tag name in `kPreloadOrRawTextTagTable`.
+constexpr wtf_size_t kMaxPreloadRelevantTagLen = 9;
+
+ALWAYS_INLINE bool IsPreloadRelevantOrRawTextTag(
+    base::span<const LChar> lower) {
+  // Lookup table for tags that `TokenPreloadScanner::Scan` inspects or that
+  // `HTMLTokenizer::SpeculativeStateForTag` switches out of `kDataState`.
+  static constexpr auto kPreloadOrRawTextTagTable = [] {
+    using html_names::HTMLTag;
+    // Size by `kTagsCount + 1` because `HTMLTag` values run from `0`
+    // (`kUnknown`) through `kTagsCount`.
+    std::array<bool, html_names::kTagsCount + 1> table = {};
+    for (const HTMLTag tag : {
+             HTMLTag::kBase,      HTMLTag::kBody,     HTMLTag::kIFrame,
+             HTMLTag::kImage,     HTMLTag::kImg,      HTMLTag::kInput,
+             HTMLTag::kLink,      HTMLTag::kMeta,     HTMLTag::kNoembed,
+             HTMLTag::kNoframes,  HTMLTag::kNoscript, HTMLTag::kPicture,
+             HTMLTag::kPlaintext, HTMLTag::kScript,   HTMLTag::kSource,
+             HTMLTag::kStyle,     HTMLTag::kTemplate, HTMLTag::kTextarea,
+             HTMLTag::kTitle,     HTMLTag::kVideo,    HTMLTag::kXmp,
+         }) {
+      table[static_cast<size_t>(tag)] = true;
+    }
+    return table;
+  }();
+
+  const html_names::HTMLTag tag = LookupHtmlTag(lower);
+  if (tag != html_names::HTMLTag::kUnknown) {
+    return kPreloadOrRawTextTagTable[static_cast<size_t>(tag)];
+  }
+  const auto name = base::as_string_view(lower);
+  return name == "svg" || name == "math";
+}
+// LINT.ThenChange(
+//   //third_party/blink/renderer/core/html/parser/html_tokenizer.cc:SpeculativeStateForTag,
+//   //third_party/blink/renderer/core/html/parser/html_preload_scanner.cc:TokenPreloadScannerScan,
+//   //third_party/blink/renderer/core/html/parser/html_preload_scanner.cc:StartTagScannerTags
+// )
+
+enum class TagKind { kStart, kEnd };
+
+struct ParsedLowerAsciiTagName {
+  wtf_size_t end_pos;
+  wtf_size_t length;
+  std::array<LChar, kMaxPreloadRelevantTagLen> lower;
+};
+
+template <class Char>
+ALWAYS_INLINE wtf_size_t TrimTrailingCR(base::span<const Char> span,
+                                        wtf_size_t committed) {
+  // Leave a trailing '\r' so `InputStreamPreprocessor` preserves
+  // chunk-spanning "\r\n" collapsing via `skip_next_new_line_`.
+  return committed > 0 && span[committed - 1] == '\r' ? committed - 1
+                                                      : committed;
+}
+
+template <class Char>
+std::optional<ParsedLowerAsciiTagName> ReadLowerAsciiTagName(
+    base::span<const Char> span,
+    wtf_size_t start,
+    TagKind tag_kind) {
+  const wtf_size_t span_size = base::checked_cast<wtf_size_t>(span.size());
+  if (start >= span_size || !IsAsciiAlpha(span[start])) {
+    return std::nullopt;
+  }
+  ParsedLowerAsciiTagName parsed = {.end_pos = 0, .length = 0, .lower = {}};
+  for (wtf_size_t pos = start; pos < span_size; ++pos) {
+    const Char ch = span[pos];
+    if (ch == '>' ||
+        (tag_kind == TagKind::kStart && (ch == '/' || IsHTMLSpace(ch)))) {
+      parsed.end_pos = pos;
+      return parsed;
+    }
+    if (!IsAsciiAlphanumeric(ch) && ch != '-') {
+      return std::nullopt;
+    }
+    if (parsed.length < parsed.lower.size()) {
+      parsed.lower[parsed.length] = static_cast<LChar>(ToAsciiLower(ch));
+    }
+    ++parsed.length;
+  }
+  return std::nullopt;
+}
+
+// Skips quoted and boolean attributes of an inert start tag up to and
+// including its closing '>'. Returns `std::nullopt` on unquoted values,
+// malformed markup, or chunk-split attributes so `NextToken()` handles the tag.
+template <class Char>
+std::optional<wtf_size_t> SkipInertTagAttributes(base::span<const Char> span,
+                                                 wtf_size_t pos) {
+  const wtf_size_t span_size = base::checked_cast<wtf_size_t>(span.size());
+  auto IsAttrErrorChar = [](Char ch) {
+    return ch == '"' || ch == '\'' || ch == '<' || ch == '\0';
+  };
+  while (pos < span_size) {
+    while (pos < span_size && (IsHTMLSpace(span[pos]) || span[pos] == '/')) {
+      ++pos;
+    }
+    if (pos >= span_size) {
+      return std::nullopt;
+    }
+    const Char attr_start = span[pos];
+    if (IsAttrErrorChar(attr_start) || attr_start == '=') {
+      return std::nullopt;
+    }
+    if (attr_start == '>') {
+      return pos + 1;
+    }
+    ++pos;
+    while (pos < span_size) {
+      const Char ch = span[pos];
+      if (IsHTMLSpace(ch) || ch == '=' || ch == '>' || ch == '/' ||
+          IsAttrErrorChar(ch)) {
+        break;
+      }
+      ++pos;
+    }
+    if (pos >= span_size || IsAttrErrorChar(span[pos])) {
+      return std::nullopt;
+    }
+    while (pos < span_size && IsHTMLSpace(span[pos])) {
+      ++pos;
+    }
+    if (pos >= span_size) {
+      return std::nullopt;
+    }
+    if (span[pos] != '=') {
+      continue;
+    }
+    ++pos;
+    while (pos < span_size && IsHTMLSpace(span[pos])) {
+      ++pos;
+    }
+    if (pos >= span_size) {
+      return std::nullopt;
+    }
+    const Char quote = span[pos];
+    if (quote != '"' && quote != '\'') {
+      return std::nullopt;
+    }
+    const wtf_size_t close_quote =
+        blink::Find(span, static_cast<char>(quote), pos + 1);
+    if (close_quote == kNotFound) {
+      return std::nullopt;
+    }
+    pos = close_quote + 1;
+  }
+  return std::nullopt;
+}
+
+template <class Char>
+wtf_size_t ScanSkippableDataState(base::span<const Char> span) {
+  const wtf_size_t span_size = base::checked_cast<wtf_size_t>(span.size());
+  wtf_size_t pos = 0;
+  wtf_size_t committed = 0;
+  while (pos < span_size) {
+    pos = blink::Find(span, '<', pos);
+    if (pos == kNotFound) {
+      return TrimTrailingCR(span, span_size);
+    }
+    committed = pos;
+    if (pos + 1 >= span_size) {
+      break;
+    }
+    const Char next = span[pos + 1];
+    if (next == '!' || next == '?') {
+      break;
+    }
+    if (next != '/' && !IsAsciiAlpha(next)) {
+      committed = ++pos;
+      continue;
+    }
+    const TagKind tag_kind = next == '/' ? TagKind::kEnd : TagKind::kStart;
+    const std::optional<ParsedLowerAsciiTagName> parsed_tag =
+        ReadLowerAsciiTagName(span, pos + (tag_kind == TagKind::kEnd ? 2 : 1),
+                              tag_kind);
+    if (!parsed_tag.has_value() ||
+        (parsed_tag->length <= kMaxPreloadRelevantTagLen &&
+         IsPreloadRelevantOrRawTextTag(
+             base::span<const LChar>(parsed_tag->lower)
+                 .first(parsed_tag->length)))) {
+      break;
+    }
+    const std::optional<wtf_size_t> next_pos =
+        span[parsed_tag->end_pos] == '>'
+            ? parsed_tag->end_pos + 1
+            : SkipInertTagAttributes(span, parsed_tag->end_pos);
+    if (!next_pos.has_value()) {
+      break;
+    }
+    committed = pos = *next_pos;
+  }
+  return TrimTrailingCR(span, committed);
+}
+
+template <class Char>
+void AdvancePreloadSource(SegmentedString& source,
+                          base::span<const Char> consumed) {
+  const wtf_size_t consumed_size =
+      base::checked_cast<wtf_size_t>(consumed.size());
+  wtf_size_t newline_count = 0;
+  wtf_size_t last_newline = 0;
+  for (wtf_size_t pos = 0;
+       (pos = blink::Find(consumed, '\n', pos)) != kNotFound; ++pos) {
+    ++newline_count;
+    last_newline = pos;
+  }
+  const int new_column =
+      newline_count == 0
+          ? source.CurrentColumn().ZeroBasedInt() +
+                base::checked_cast<int>(consumed_size)
+          : base::checked_cast<int>(consumed_size - (last_newline + 1));
+  source.Advance(consumed_size, newline_count, new_column);
+}
+
+template <class Char>
+bool SkipInertDataSpan(SegmentedString& source, base::span<const Char> span) {
+  if (span.empty()) {
+    return false;
+  }
+  const wtf_size_t consumed = ScanSkippableDataState(span);
+  if (consumed > 0) {
+    AdvancePreloadSource(source, span.first(consumed));
+  }
+  return consumed == span.size();
+}
+
 }  // namespace
 
 bool Match(const StringImpl* impl, const QualifiedName& q_name) {
@@ -216,6 +455,7 @@ class TokenPreloadScanner::StartTagScanner {
         use_data_src_attr_match_for_image_ = false;
         break;
     }
+    // LINT.IfChange(StartTagScannerTags)
     // SVG <image> loads via href/xlink:href, not src. Handle it like <img>,
     // with the attribute mapping done in ProcessSVGHrefAttribute().
     if (foreign_content == TokenPreloadScanner::ForeignContentType::kSvg &&
@@ -247,6 +487,7 @@ class TokenPreloadScanner::StartTagScanner {
         !Match(tag_impl_, html_names::kVideoTag) &&
         !Match(tag_impl_, html_names::kStyleTag))
       tag_impl_ = nullptr;
+    // LINT.ThenChange(//third_party/blink/renderer/core/html/parser/html_preload_scanner.cc:PreloadRelevantOrRawTextTags)
   }
 
   enum URLReplacement { kAllowURLReplacement, kDisallowURLReplacement };
@@ -1036,6 +1277,7 @@ void TokenPreloadScanner::Scan(const HTMLToken& token,
       }
       return;
     }
+    // LINT.IfChange(TokenPreloadScannerScan)
     case HTMLToken::kEndTag: {
       const StringImpl* tag_impl = TagImplFor(token.Data());
       lcp_element_matcher_.ObserveEndTag(tag_impl);
@@ -1253,6 +1495,7 @@ void TokenPreloadScanner::Scan(const HTMLToken& token,
       }
       return;
     }
+    // LINT.ThenChange(//third_party/blink/renderer/core/html/parser/html_preload_scanner.cc:PreloadRelevantOrRawTextTags)
     default: {
       return;
     }
@@ -1354,6 +1597,33 @@ void HTMLPreloadScanner::AppendToEnd(const SegmentedString& source) {
   source_.Append(source);
 }
 
+void TokenPreloadScanner::MaybeSkipInertMarkup(const HTMLTokenizer& tokenizer,
+                                               SegmentedString& source) {
+  // Hot per-token helper: callers verify and cache
+  // `HTMLPreloadScannerSkipInertMarkupEnabled()` upfront.
+  DCHECK(RuntimeEnabledFeatures::HTMLPreloadScannerSkipInertMarkupEnabled());
+  if (!document_parameters_->do_html_preload_scanning ||
+      lcp_element_matcher_.HasLocators() || in_style_ || in_script_ ||
+      in_picture_ || !foreign_content_stack_.empty() ||
+      !tokenizer.IsAtCleanDataStateBoundary()) {
+    return;
+  }
+  // `SegmentedString::Advance()` always increments line numbers, so leave
+  // `ExcludeLineNumbers()` substrings (e.g. `document.write()`) to
+  // `NextToken()`.
+  while (!source.IsEmpty() && !source.ExcludeLineNumbers() &&
+         !source.IsClosed()) {
+    const bool did_consume_all =
+        source.IsCurrentSubstring8Bit()
+            ? SkipInertDataSpan(source, source.CurrentSubstringRemainingSpan8())
+            : SkipInertDataSpan(source,
+                                source.CurrentSubstringRemainingSpan16());
+    if (!did_consume_all) {
+      break;
+    }
+  }
+}
+
 std::unique_ptr<PendingPreloadData> HTMLPreloadScanner::Scan(
     const KURL& starting_base_element_url) {
   auto pending_data = std::make_unique<PendingPreloadData>();
@@ -1373,7 +1643,19 @@ std::unique_ptr<PendingPreloadData> HTMLPreloadScanner::Scan(
   if (script_token_scanner_)
     script_token_scanner_->set_first_script_in_scan(true);
 
-  while (HTMLToken* token = tokenizer_->NextToken(source_)) {
+  // `BackgroundHTMLScanner::ScriptTokenScanner` observes every token from
+  // `HTMLTokenizer::NextToken()`, so skip only when absent.
+  const bool should_skip_inert_markup =
+      !script_token_scanner_ &&
+      RuntimeEnabledFeatures::HTMLPreloadScannerSkipInertMarkupEnabled();
+  while (true) {
+    if (should_skip_inert_markup) {
+      scanner_.MaybeSkipInertMarkup(*tokenizer_, source_);
+    }
+    HTMLToken* token = tokenizer_->NextToken(source_);
+    if (!token) {
+      break;
+    }
     if (token->GetType() == HTMLToken::kStartTag)
       tokenizer_->UpdateStateFor(*token);
     int csp_meta_tag_count = 0;
@@ -1419,6 +1701,14 @@ void HTMLPreloadScanner::ScanInBackground(
               perfetto::Flow::FromPointer(this));
   source_.Append(source);
   take_preload_.Run(Scan(document_base_element_url));
+}
+
+String HTMLPreloadScanner::SkipInertMarkupForTesting() {
+  if (!script_token_scanner_ &&
+      RuntimeEnabledFeatures::HTMLPreloadScannerSkipInertMarkupEnabled()) {
+    scanner_.MaybeSkipInertMarkup(*tokenizer_, source_);
+  }
+  return source_.ToString();
 }
 
 CachedDocumentParameters::CachedDocumentParameters(Document* document) {

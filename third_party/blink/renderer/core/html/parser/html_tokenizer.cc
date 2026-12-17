@@ -2127,6 +2127,7 @@ void HTMLTokenizer::UpdateStateFor(html_names::HTMLTag tag) {
     SetState(*state);
 }
 
+// LINT.IfChange(SpeculativeStateForTag)
 std::optional<HTMLTokenizer::State> HTMLTokenizer::SpeculativeStateForTag(
     html_names::HTMLTag tag) const {
   switch (tag) {
@@ -2151,6 +2152,7 @@ std::optional<HTMLTokenizer::State> HTMLTokenizer::SpeculativeStateForTag(
       return std::nullopt;
   }
 }
+// LINT.ThenChange(//third_party/blink/renderer/core/html/parser/html_preload_scanner.cc:PreloadRelevantOrRawTextTags)
 
 inline bool HTMLTokenizer::TemporaryBufferIs(const String& expected_string) {
   return VectorEqualsString(temporary_buffer_, expected_string);
