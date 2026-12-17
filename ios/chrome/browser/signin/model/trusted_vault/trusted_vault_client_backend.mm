@@ -4,14 +4,6 @@
 
 #import "ios/chrome/browser/signin/model/trusted_vault/trusted_vault_client_backend.h"
 
-#import <optional>
-#import <utility>
-
-#import "base/functional/bind.h"
-#import "base/functional/callback.h"
-#import "base/location.h"
-#import "base/task/sequenced_task_runner.h"
-
 TrustedVaultClientBackend::TrustedVaultClientBackend() = default;
 
 TrustedVaultClientBackend::~TrustedVaultClientBackend() = default;
@@ -28,17 +20,6 @@ void TrustedVaultClientBackend::RemoveObserver(
     trusted_vault::SecurityDomainId security_domain_id) {
   observer_lists_per_security_domain_id_[security_domain_id].RemoveObserver(
       observer);
-}
-
-void TrustedVaultClientBackend::GetIsEnrolled(
-    id<SystemIdentity> identity,
-    trusted_vault::SecurityDomainId security_domain_id,
-    GetIsEnrolledCallback completion) {
-  // Temporary default until downstream subclasses implement `GetIsEnrolled()`.
-  // Post asynchronously to preserve `GetIsEnrolled()`'s async callback contract
-  // and avoid re-entrant callbacks.
-  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindOnce(std::move(completion), std::nullopt));
 }
 
 void TrustedVaultClientBackend::NotifyKeysChanged(

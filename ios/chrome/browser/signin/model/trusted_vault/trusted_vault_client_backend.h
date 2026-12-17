@@ -88,11 +88,9 @@ class TrustedVaultClientBackend : public KeyedService {
   // `std::nullopt` if the enrollment status could not be determined. Calls may
   // trigger an uncached network request, so callers are responsible for caching
   // and throttling.
-  // TODO(crbug.com/540854648): Make pure virtual once downstream subclasses
-  // implement this method.
   virtual void GetIsEnrolled(id<SystemIdentity> identity,
                              trusted_vault::SecurityDomainId security_domain_id,
-                             GetIsEnrolledCallback completion);
+                             GetIsEnrolledCallback completion) = 0;
 
   // Presents the trusted vault key reauthentication UI for `identity` for the
   // purpose of extending the set of keys returned via FetchKeys(). Once the
