@@ -41,6 +41,7 @@
 #include "base/android/jni_android.h"
 #include "base/containers/flat_map.h"
 #include "base/time/time.h"
+#include "components/signin/public/android/jni_headers/IdentityManager_shared_jni.h"
 #endif
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -862,18 +863,21 @@ struct ScopedObservationTraits<signin::IdentityManager,
 #if BUILDFLAG(IS_ANDROID)
 namespace jni_zero {
 template <>
-inline signin::IdentityManager* FromJniType<signin::IdentityManager*>(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_identity_manager) {
-  return signin::IdentityManager::FromJavaObject(env, j_identity_manager);
-}
+struct FromJniTrait<signin::IdentityManager*, JIdentityManager> {
+  static signin::IdentityManager* Convert(
+      JNIEnv* env,
+      JavaRef<JIdentityManager> j_identity_manager) {
+    return signin::IdentityManager::FromJavaObject(env, j_identity_manager);
+  }
+};
 
 template <>
-inline ScopedJavaLocalRef<jobject> ToJniType(
-    JNIEnv* env,
-    signin::IdentityManager* identity_manager) {
-  return identity_manager ? identity_manager->GetJavaObject() : nullptr;
-}
+struct ToJniTrait<JIdentityManager, signin::IdentityManager> {
+  static ScopedJavaLocalRef<JIdentityManager> Convert(
+      const signin::IdentityManager& identity_manager) {
+    return identity_manager.GetJavaObject();
+  }
+};
 }  // namespace jni_zero
 #endif
 

@@ -12,6 +12,7 @@
 #include "base/android/jni_android.h"
 #include "base/component_export.h"
 #include "base/memory/raw_ptr.h"
+#include "components/prefs/android/jni_headers/PrefService_shared_jni.h"
 #include "components/prefs/prefs_export.h"
 
 class PrefService;
@@ -67,15 +68,16 @@ class COMPONENTS_PREFS_EXPORT PrefServiceAndroid {
 
 namespace jni_zero {
 template <>
-inline PrefService* FromJniType<PrefService*>(JNIEnv* env,
-                                              const JavaRef<jobject>& obj) {
-  return PrefServiceAndroid::FromPrefServiceAndroid(obj);
-}
+struct FromJniTrait<PrefService*, JPrefService> {
+  static PrefService* Convert(JavaRef<JPrefService> obj) {
+    return PrefServiceAndroid::FromPrefServiceAndroid(obj);
+  }
+};
 
 template <>
-COMPONENTS_PREFS_EXPORT ScopedJavaLocalRef<jobject> ToJniType<PrefService>(
-    JNIEnv* env,
-    PrefService* pref_service);
+struct COMPONENTS_PREFS_EXPORT ToJniTrait<JPrefService, PrefService*> {
+  static ScopedJavaLocalRef<JPrefService> Convert(PrefService* pref_service);
+};
 }  // namespace jni_zero
 
 #endif  // COMPONENTS_PREFS_ANDROID_PREF_SERVICE_ANDROID_H_

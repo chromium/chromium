@@ -6,15 +6,13 @@
 
 #include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/signin/public/android/jni_headers/SigninDeepLinkPayload_jni.h"
 
 namespace jni_zero {
-template <>
-base::android::ScopedJavaLocalRef<jobject>
-ToJniType<signin::SigninDeepLinkPayload>(
+ScopedJavaLocalRef<JSigninDeepLinkPayload>
+ToJniTrait<JSigninDeepLinkPayload, signin::SigninDeepLinkPayload>::Convert(
     JNIEnv* env,
     const signin::SigninDeepLinkPayload& input) {
   CHECK(input.HasAllRequiredFields());

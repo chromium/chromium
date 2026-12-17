@@ -75,6 +75,7 @@ generate_jni("jni_headers") {
     "java/src/org/chromium/components/signin/base/CoreAccountInfo.java",
     "java/src/org/chromium/components/signin/base/SigninDeepLinkPayload.java",
     "java/src/org/chromium/components/signin/identitymanager/AccountManagedStatusFinder.java",
+    "java/src/org/chromium/components/signin/identitymanager/IdentityManager.java",
     "java/src/org/chromium/components/signin/identitymanager/IdentityManagerImpl.java",
     "java/src/org/chromium/components/signin/identitymanager/IdentityMutator.java",
     "java/src/org/chromium/components/signin/identitymanager/PrimaryAccountChangeEvent.java",

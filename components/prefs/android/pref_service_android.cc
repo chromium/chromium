@@ -187,11 +187,11 @@ bool PrefServiceAndroid::IsDefaultValuePreference(
 
 namespace jni_zero {
 
-template <>
-ScopedJavaLocalRef<jobject> ToJniType<PrefService>(JNIEnv* env,
-                                                   PrefService* pref_service) {
-  return pref_service->GetJavaObject();
+ScopedJavaLocalRef<JPrefService>
+ToJniTrait<JPrefService, PrefService*>::Convert(PrefService* pref_service) {
+  return pref_service ? pref_service->GetJavaObject() : nullptr;
 }
+
 }  // namespace jni_zero
 
 DEFINE_JNI(PrefService)

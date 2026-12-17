@@ -155,7 +155,7 @@ if (is_android || is_ios) {
         "signin_deep_link_payload_conversions.cc",
         "signin_deep_link_payload_conversions.h",
       ]
-      deps += [
+      public_deps += [
         "//components/signin/public/android:jni_headers",
         "//third_party/jni_zero",
       ]

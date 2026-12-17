@@ -23,6 +23,8 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/scoped_java_ref.h"
+#include "components/signin/public/android/jni_headers/AccountInfo_shared_jni.h"
+#include "components/signin/public/android/jni_headers/CoreAccountInfo_shared_jni.h"
 #endif
 
 class AccountTrackerService;
@@ -377,31 +379,39 @@ AccountInfo ConvertFromJavaAccountInfo(
 
 namespace jni_zero {
 template <>
-inline CoreAccountInfo FromJniType<CoreAccountInfo>(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_core_account_info) {
-  return ConvertFromJavaCoreAccountInfo(env, j_core_account_info);
-}
+struct FromJniTrait<CoreAccountInfo, JCoreAccountInfo> {
+  static CoreAccountInfo Convert(
+      JNIEnv* env,
+      JavaRef<JCoreAccountInfo> j_core_account_info) {
+    return ConvertFromJavaCoreAccountInfo(env, j_core_account_info);
+  }
+};
 
 template <>
-inline ScopedJavaLocalRef<jobject> ToJniType(
-    JNIEnv* env,
-    const CoreAccountInfo& core_account_info) {
-  return ConvertToJavaCoreAccountInfo(env, core_account_info);
-}
+struct ToJniTrait<JCoreAccountInfo, CoreAccountInfo> {
+  static ScopedJavaLocalRef<JCoreAccountInfo> Convert(
+      JNIEnv* env,
+      const CoreAccountInfo& core_account_info) {
+    return ConvertToJavaCoreAccountInfo(env, core_account_info);
+  }
+};
 
 template <>
-inline AccountInfo FromJniType<AccountInfo>(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_account_info) {
-  return ConvertFromJavaAccountInfo(env, j_account_info);
-}
+struct FromJniTrait<AccountInfo, JAccountInfo> {
+  static AccountInfo Convert(JNIEnv* env,
+                             JavaRef<JAccountInfo> j_account_info) {
+    return ConvertFromJavaAccountInfo(env, j_account_info);
+  }
+};
 
 template <>
-inline ScopedJavaLocalRef<jobject> ToJniType(JNIEnv* env,
-                                             const AccountInfo& account_info) {
-  return ConvertToJavaAccountInfo(env, account_info);
-}
+struct ToJniTrait<JAccountInfo, AccountInfo> {
+  static ScopedJavaLocalRef<JAccountInfo> Convert(
+      JNIEnv* env,
+      const AccountInfo& account_info) {
+    return ConvertToJavaAccountInfo(env, account_info);
+  }
+};
 }  // namespace jni_zero
 #endif
 
