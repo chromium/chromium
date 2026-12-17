@@ -108,13 +108,12 @@ TabMenuModel::TabMenuModel(ui::SimpleMenuModel::Delegate* delegate,
 TabMenuModel::TabMenuModel(ui::SimpleMenuModel::Delegate* delegate,
                            TabMenuModelDelegate* tab_menu_model_delegate,
                            TabStripModel* tab_strip,
-                           int index)
-    : TabMenuModel(delegate,
-                   tab_menu_model_delegate,
-                   tab_strip,
-                   (tab_strip && tab_strip->ContainsIndex(index))
-                       ? tab_strip->GetTabAtIndex(index)->GetHandle()
-                       : tabs::TabHandle::Null()) {}
+                           tabs::TabInterface* context_tab)
+    : TabMenuModel(
+          delegate,
+          tab_menu_model_delegate,
+          tab_strip,
+          context_tab ? context_tab->GetHandle() : tabs::TabHandle::Null()) {}
 
 TabMenuModel::~TabMenuModel() = default;
 

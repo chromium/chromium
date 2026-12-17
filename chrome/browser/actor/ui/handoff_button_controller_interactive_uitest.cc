@@ -263,7 +263,7 @@ class ActorUiHandoffButtonSplitViewTest
 
     // Enter split view by adding tab at index 1 to the split with active tab 0
     tab_strip_model()->ExecuteContextMenuCommand(
-        1, TabStripModel::CommandAddToSplit);
+        tab_strip_model()->GetTabAtIndex(1), TabStripModel::CommandAddToSplit);
 
     // Verify both tabs are now in the same split
     std::optional<split_tabs::SplitTabId> split_id0 =

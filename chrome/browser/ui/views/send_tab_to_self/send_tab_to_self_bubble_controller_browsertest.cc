@@ -397,10 +397,11 @@ class SendTabToSelfBubbleControllerBrowserTest : public SigninBrowserTestBase {
   // `tab_index`, mirroring a right-click on a tab that does not select it.
   void ExecuteSendTabToSelfFromTabContextMenu(int tab_index) {
     TabStripModel* tab_strip_model = browser()->GetTabStripModel();
+    tabs::TabInterface* tab = tab_strip_model->GetTabAtIndex(tab_index);
     ASSERT_TRUE(tab_strip_model->IsContextMenuCommandEnabled(
-        tab_index, TabStripModel::CommandSendTabToSelf));
+        tab, TabStripModel::CommandSendTabToSelf));
     tab_strip_model->ExecuteContextMenuCommand(
-        tab_index, TabStripModel::CommandSendTabToSelf);
+        tab, TabStripModel::CommandSendTabToSelf);
   }
 
   // Shows the Send Tab to Self bubble for the display reason configured on the

@@ -851,10 +851,11 @@ class TabStripModel {
   using ContextMenuCommand = tabs::TabContextMenuCommand;
   using enum tabs::TabContextMenuCommand;
 
-  // Returns true if the specified command is enabled. If `context_index` is
   // Returns true if the specified command is enabled for `context_tab`. If
   // `context_tab` is selected the response applies to all selected tabs.
   bool IsContextMenuCommandEnabled(tabs::TabHandle context_tab,
+                                   ContextMenuCommand command_id) const;
+  bool IsContextMenuCommandEnabled(tabs::TabInterface* context_tab,
                                    ContextMenuCommand command_id) const;
 
   // Performs the action associated with the specified command for
@@ -862,11 +863,7 @@ class TabStripModel {
   // selected tabs.
   void ExecuteContextMenuCommand(tabs::TabHandle context_tab,
                                  ContextMenuCommand command_id);
-
-  // Temporary shims for unmigrated call sites / tests:
-  bool IsContextMenuCommandEnabled(int context_index,
-                                   ContextMenuCommand command_id) const;
-  void ExecuteContextMenuCommand(int context_index,
+  void ExecuteContextMenuCommand(tabs::TabInterface* context_tab,
                                  ContextMenuCommand command_id);
 
   // Returns whether any tab would close when executing the command `id`

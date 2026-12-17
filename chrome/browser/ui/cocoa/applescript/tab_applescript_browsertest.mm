@@ -720,12 +720,14 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Muted) {
   TabStripModel* tab_strip = browser()->tab_strip_model();
   const int second_index = tab_strip->GetIndexOfWebContents(second_contents);
   ASSERT_NE(TabStripModel::kNoTab, second_index);
-  tab_strip->ExecuteContextMenuCommand(second_index,
+  tabs::TabInterface* second_tab_interface =
+      tab_strip->GetTabAtIndex(second_index);
+  tab_strip->ExecuteContextMenuCommand(second_tab_interface,
                                        TabStripModel::CommandToggleSiteMuted);
   EXPECT_TRUE(second_tab.muted);
   ExpectGetBooleanPropertyEvent(second_tab, @"muted", true);
 
-  tab_strip->ExecuteContextMenuCommand(second_index,
+  tab_strip->ExecuteContextMenuCommand(second_tab_interface,
                                        TabStripModel::CommandToggleSiteMuted);
   EXPECT_FALSE(second_tab.muted);
 

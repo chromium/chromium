@@ -80,7 +80,7 @@ TEST_F(ContextualTasksTabSubMenuModelTest,
        BuildsStartNewThreadItemAndExecutesSingleTab) {
   tabs::TabInterface* tab = AppendTabWithUrl(GURL("https://example.com"));
 
-  ContextualTasksTabSubMenuModel submenu(&tab_strip_model_, 0);
+  ContextualTasksTabSubMenuModel submenu(&tab_strip_model_, tab->GetHandle());
   ASSERT_EQ(submenu.GetItemCount(), 1u);
   EXPECT_EQ(submenu.GetCommandIdAt(0),
             TabStripModel::CommandAiModeCreateNewThread);
@@ -109,7 +109,8 @@ TEST_F(ContextualTasksTabSubMenuModelTest,
   ASSERT_TRUE(tab_strip_model_.IsTabSelected(1));
   ASSERT_TRUE(tab_strip_model_.IsTabSelected(2));
 
-  ContextualTasksTabSubMenuModel submenu(&tab_strip_model_, 0);
+  ContextualTasksTabSubMenuModel submenu(&tab_strip_model_,
+                                         valid_tab_1->GetHandle());
   EXPECT_CALL(*mock_panel_controller_,
               ShareTabsWithNewThread(UnorderedElementsAre(
                   valid_tab_1->GetHandle(), valid_tab_2->GetHandle())))
@@ -125,7 +126,8 @@ TEST_F(ContextualTasksTabSubMenuModelTest,
   ASSERT_FALSE(tab_strip_model_.IsTabSelected(0));
   ASSERT_TRUE(tab_strip_model_.IsTabSelected(1));
 
-  ContextualTasksTabSubMenuModel submenu(&tab_strip_model_, 0);
+  ContextualTasksTabSubMenuModel submenu(&tab_strip_model_,
+                                         unselected_tab->GetHandle());
   EXPECT_CALL(*mock_panel_controller_,
               ShareTabsWithNewThread(ElementsAre(unselected_tab->GetHandle())))
       .Times(1);
@@ -134,8 +136,8 @@ TEST_F(ContextualTasksTabSubMenuModelTest,
 
 TEST_F(ContextualTasksTabSubMenuModelTest,
        ExecuteCommand_ClosedContextTabNoOps) {
-  AppendTabWithUrl(GURL("https://example.com"));
-  ContextualTasksTabSubMenuModel submenu(&tab_strip_model_, 0);
+  tabs::TabInterface* tab = AppendTabWithUrl(GURL("https://example.com"));
+  ContextualTasksTabSubMenuModel submenu(&tab_strip_model_, tab->GetHandle());
   tab_strip_model_.CloseAllTabs();
 
   EXPECT_CALL(*mock_panel_controller_, ShareTabsWithNewThread(testing::_))
@@ -145,9 +147,9 @@ TEST_F(ContextualTasksTabSubMenuModelTest,
 
 TEST_F(ContextualTasksTabSubMenuModelTest,
        IsDisabledWhenAllSelectedUrlsAreInvalid) {
-  AppendTabWithUrl(GURL("chrome://version"));
+  tabs::TabInterface* tab = AppendTabWithUrl(GURL("chrome://version"));
 
-  ContextualTasksTabSubMenuModel submenu(&tab_strip_model_, 0);
+  ContextualTasksTabSubMenuModel submenu(&tab_strip_model_, tab->GetHandle());
   ASSERT_EQ(submenu.GetItemCount(), 1u);
   EXPECT_FALSE(submenu.IsEnabledAt(0));
 }
@@ -158,9 +160,9 @@ TEST_F(ContextualTasksTabSubMenuModelTest,
   disable_feature.InitAndDisableFeature(
       kContextualTasksSidePanelRearchitecture);
 
-  AppendTabWithUrl(GURL("https://example.com"));
+  tabs::TabInterface* tab = AppendTabWithUrl(GURL("https://example.com"));
 
-  ContextualTasksTabSubMenuModel submenu(&tab_strip_model_, 0);
+  ContextualTasksTabSubMenuModel submenu(&tab_strip_model_, tab->GetHandle());
   ASSERT_EQ(submenu.GetItemCount(), 1u);
   EXPECT_FALSE(submenu.IsEnabledAt(0));
 }
@@ -179,7 +181,7 @@ TEST_F(ContextualTasksTabSubMenuModelTest,
   ON_CALL(*mock_panel_controller_, GetRecentThreads())
       .WillByDefault(testing::Return(recent_threads));
 
-  ContextualTasksTabSubMenuModel submenu(&tab_strip_model_, 0);
+  ContextualTasksTabSubMenuModel submenu(&tab_strip_model_, tab->GetHandle());
   ASSERT_EQ(submenu.GetItemCount(), 4u);
   EXPECT_EQ(submenu.GetCommandIdAt(0),
             TabStripModel::CommandAiModeCreateNewThread);
@@ -204,7 +206,7 @@ TEST_F(ContextualTasksTabSubMenuModelTest,
       ContextualTasksTabSubMenuModel::kMinRecentThreadCommandId + 1, 0);
 
   // Navigating the context tab to an internal URL disables recent thread items
-  // while `ContainsIndex(context_index_)` is still true.
+  // while `context_tab_` is still in `tab_strip_model_`.
   content::WebContentsTester::For(tab->GetContents())
       ->NavigateAndCommit(GURL("chrome://version"));
   EXPECT_FALSE(submenu.IsEnabledAt(0));

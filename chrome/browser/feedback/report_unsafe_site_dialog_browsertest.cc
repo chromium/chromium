@@ -151,7 +151,7 @@ IN_PROC_BROWSER_TEST_F(ReportUnsafeSiteDialogBrowserTest,
   EXPECT_EQ(tab_strip_model->count(), 2);
 
   // Split the current tab.
-  tab_strip_model->ExecuteContextMenuCommand(1,
+  tab_strip_model->ExecuteContextMenuCommand(tab_strip_model->GetTabAtIndex(1),
                                              TabStripModel::CommandAddToSplit);
 
   feedback::ReportUnsafeSiteDialog::Show(browser());

@@ -1468,7 +1468,7 @@ content::WebContents& NewTab(BrowserWindowInterface* browser,
 
 void NewTabToRight(BrowserWindowInterface* browser) {
   browser->GetTabStripModel()->ExecuteContextMenuCommand(
-      browser->GetTabStripModel()->active_index(),
+      browser->GetTabStripModel()->GetActiveTab(),
       TabStripModel::CommandNewTabToRight);
 }
 
@@ -1850,13 +1850,13 @@ void MoveGroupToExistingWindow(BrowserWindowInterface* source,
 
 void PinTab(BrowserWindowInterface* browser) {
   browser->GetTabStripModel()->ExecuteContextMenuCommand(
-      browser->GetTabStripModel()->active_index(),
+      browser->GetTabStripModel()->GetActiveTab(),
       TabStripModel::ContextMenuCommand::CommandTogglePinned);
 }
 
 void GroupTab(BrowserWindowInterface* browser) {
   browser->GetTabStripModel()->ExecuteContextMenuCommand(
-      browser->GetTabStripModel()->active_index(),
+      browser->GetTabStripModel()->GetActiveTab(),
       TabStripModel::ContextMenuCommand::CommandToggleGrouped);
 }
 
@@ -1900,7 +1900,7 @@ void AddNewTabToGroup(BrowserWindowInterface* browser) {
 void CreateNewTabGroup(BrowserWindowInterface* browser) {
   NewTab(browser, NewTabTypes::kNewTabCommand);
   browser->GetTabStripModel()->ExecuteContextMenuCommand(
-      browser->GetTabStripModel()->active_index(),
+      browser->GetTabStripModel()->GetActiveTab(),
       TabStripModel::ContextMenuCommand::CommandAddToNewGroupFromMenuItem);
 }
 
@@ -2036,7 +2036,7 @@ void ExitFocusMode(BrowserWindowInterface* browser,
 
 void MuteSite(BrowserWindowInterface* browser) {
   browser->GetTabStripModel()->ExecuteContextMenuCommand(
-      browser->GetTabStripModel()->active_index(),
+      browser->GetTabStripModel()->GetActiveTab(),
       TabStripModel::ContextMenuCommand::CommandToggleSiteMuted);
 }
 
@@ -2045,7 +2045,8 @@ void MuteSiteForKeyboardFocusedTab(BrowserWindowInterface* browser) {
     return;
   }
   browser->GetTabStripModel()->ExecuteContextMenuCommand(
-      *GetKeyboardFocusedTabIndex(browser),
+      browser->GetTabStripModel()->GetTabAtIndex(
+          *GetKeyboardFocusedTabIndex(browser)),
       TabStripModel::ContextMenuCommand::CommandToggleSiteMuted);
 }
 
@@ -2054,7 +2055,8 @@ void PinKeyboardFocusedTab(BrowserWindowInterface* browser) {
     return;
   }
   browser->GetTabStripModel()->ExecuteContextMenuCommand(
-      *GetKeyboardFocusedTabIndex(browser),
+      browser->GetTabStripModel()->GetTabAtIndex(
+          *GetKeyboardFocusedTabIndex(browser)),
       TabStripModel::ContextMenuCommand::CommandTogglePinned);
 }
 
@@ -2063,7 +2065,8 @@ void GroupKeyboardFocusedTab(BrowserWindowInterface* browser) {
     return;
   }
   browser->GetTabStripModel()->ExecuteContextMenuCommand(
-      *GetKeyboardFocusedTabIndex(browser),
+      browser->GetTabStripModel()->GetTabAtIndex(
+          *GetKeyboardFocusedTabIndex(browser)),
       TabStripModel::ContextMenuCommand::CommandToggleGrouped);
 }
 
@@ -2106,13 +2109,13 @@ void ConvertPopupToTabbedBrowser(BrowserWindowInterface* browser) {
 
 void CloseTabsToRight(BrowserWindowInterface* browser) {
   browser->GetTabStripModel()->ExecuteContextMenuCommand(
-      browser->GetTabStripModel()->active_index(),
+      browser->GetTabStripModel()->GetActiveTab(),
       TabStripModel::CommandCloseTabsToRight);
 }
 
 void CloseOtherTabs(BrowserWindowInterface* browser) {
   browser->GetTabStripModel()->ExecuteContextMenuCommand(
-      browser->GetTabStripModel()->active_index(),
+      browser->GetTabStripModel()->GetActiveTab(),
       TabStripModel::CommandCloseOtherTabs);
 }
 

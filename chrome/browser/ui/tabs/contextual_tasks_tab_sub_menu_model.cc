@@ -58,15 +58,6 @@ ContextualTasksTabSubMenuModel::ContextualTasksTabSubMenuModel(
   }
 }
 
-ContextualTasksTabSubMenuModel::ContextualTasksTabSubMenuModel(
-    TabStripModel* tab_strip_model,
-    int context_index)
-    : ContextualTasksTabSubMenuModel(
-          tab_strip_model,
-          (tab_strip_model && tab_strip_model->ContainsIndex(context_index))
-              ? tab_strip_model->GetTabAtIndex(context_index)->GetHandle()
-              : tabs::TabHandle::Null()) {}
-
 ContextualTasksTabSubMenuModel::~ContextualTasksTabSubMenuModel() = default;
 
 bool ContextualTasksTabSubMenuModel::IsCommandIdChecked(int command_id) const {

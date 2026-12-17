@@ -775,7 +775,7 @@ IN_PROC_BROWSER_TEST_P(TabStripCollectionControllerInteractiveUiTest,
   RunTestSequence(
       WaitForShow(kNewTabButtonElementId), Do([this]() {
         browser()->GetTabStripModel()->ExecuteContextMenuCommand(
-            browser()->GetTabStripModel()->active_index(),
+            browser()->GetTabStripModel()->GetActiveTab(),
             TabStripModel::ContextMenuCommand::
                 CommandAddToNewGroupFromMenuItem);
       }),

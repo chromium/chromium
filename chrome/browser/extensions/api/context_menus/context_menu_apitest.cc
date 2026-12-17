@@ -142,8 +142,8 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabContextMenuApiTest, ContextMenusTabContext) {
   menu.PopulateModel();
 #else
   TabStripModel* tab_strip = browser()->tab_strip_model();
-  int index = tab_strip->active_index();
-  TabMenuModel menu(nullptr, nullptr, tab_strip, index);
+  tabs::TabInterface* tab = tab_strip->GetActiveTab();
+  TabMenuModel menu(nullptr, nullptr, tab_strip, tab);
 #endif
 
   // Iterate through the menu items to count how many times the
@@ -222,8 +222,8 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabContextMenuApiTest,
   menu.PopulateModel();
 #else
   TabStripModel* tab_strip = browser()->tab_strip_model();
-  int index = tab_strip->active_index();
-  TabMenuModel menu(nullptr, nullptr, tab_strip, index);
+  tabs::TabInterface* tab = tab_strip->GetActiveTab();
+  TabMenuModel menu(nullptr, nullptr, tab_strip, tab);
 #endif
 
   // Because there are multiple items, ContextMenuMatcher must group them inside
@@ -249,10 +249,10 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabContextMenuApiTest,
   // Instantiate the TabContextMenuController to wrap the model, matching the
   // real UI delegate.
   auto context_menu_controller = std::make_unique<TabContextMenuController>(
-      tab_strip->GetTabAtIndex(index)->GetHandle(), &fake_delegate);
+      tab->GetHandle(), &fake_delegate);
 
   auto tab_menu_model = std::make_unique<TabMenuModel>(
-      context_menu_controller.get(), nullptr, tab_strip, index);
+      context_menu_controller.get(), nullptr, tab_strip, tab);
   TabMenuModel* tab_menu_model_ptr = tab_menu_model.get();
   context_menu_controller->LoadModel(std::move(tab_menu_model),
                                      tab_menu_model_ptr);

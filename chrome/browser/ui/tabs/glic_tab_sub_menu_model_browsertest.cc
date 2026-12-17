@@ -153,7 +153,7 @@ IN_PROC_BROWSER_TEST_F(GlicTabSubMenuModelTest, GlicSubMenuOpens) {
   TabStripModel* tab_strip_model = browser()->tab_strip_model();
   auto menu = std::make_unique<TabMenuModel>(
       /*delegate=*/nullptr, TabMenuModelDelegate::From(browser()),
-      tab_strip_model, /*index=*/0);
+      tab_strip_model, tab_strip_model->GetTabAtIndex(0));
 
   size_t index = 0;
   bool menu_command_found = false;
@@ -349,7 +349,7 @@ IN_PROC_BROWSER_TEST_F(GlicTabSubMenuModelTest, SwitchToRecentConversation) {
 
   auto menu = std::make_unique<TabMenuModel>(
       /*delegate=*/nullptr, TabMenuModelDelegate::From(browser()),
-      tab_strip_model, /*index=*/0);
+      tab_strip_model, tab_strip_model->GetTabAtIndex(0));
 
   std::optional<size_t> share_index =
       menu->GetIndexOfCommandId(TabStripModel::CommandGlicShare);
@@ -382,7 +382,7 @@ IN_PROC_BROWSER_TEST_F(GlicTabSubMenuModelTest, SwitchToRecentConversation) {
 
   menu = std::make_unique<TabMenuModel>(
       /*delegate=*/nullptr, TabMenuModelDelegate::From(browser()),
-      tab_strip_model, /*index=*/1);
+      tab_strip_model, tab_strip_model->GetTabAtIndex(1));
 
   share_index = menu->GetIndexOfCommandId(TabStripModel::CommandGlicShare);
   ASSERT_TRUE(share_index.has_value());
@@ -424,19 +424,20 @@ IN_PROC_BROWSER_TEST_F(GlicTabSubMenuModelTest, SwitchToRecentConversation) {
 
 class TestMenuDelegate : public ui::SimpleMenuModel::Delegate {
  public:
-  explicit TestMenuDelegate(TabStripModel* tab_strip_model, int index)
-      : tab_strip_model_(tab_strip_model), index_(index) {}
+  explicit TestMenuDelegate(TabStripModel* tab_strip_model,
+                            tabs::TabInterface* tab)
+      : tab_strip_model_(tab_strip_model), tab_(tab) {}
 
   bool IsCommandIdChecked(int command_id) const override { return false; }
   bool IsCommandIdEnabled(int command_id) const override { return true; }
   void ExecuteCommand(int command_id, int event_flags) override {
     tab_strip_model_->ExecuteContextMenuCommand(
-        index_, static_cast<TabStripModel::ContextMenuCommand>(command_id));
+        tab_, static_cast<TabStripModel::ContextMenuCommand>(command_id));
   }
 
  private:
   raw_ptr<TabStripModel> tab_strip_model_;
-  int index_;
+  raw_ptr<tabs::TabInterface> tab_;
 };
 
 IN_PROC_BROWSER_TEST_F(GlicTabSubMenuModelTest,
@@ -451,10 +452,10 @@ IN_PROC_BROWSER_TEST_F(GlicTabSubMenuModelTest,
   tab_strip_model->ActivateTabAt(0);
 
   // Open the context menu without pinning anything
-  TestMenuDelegate delegate(tab_strip_model, 0);
+  tabs::TabInterface* tab0 = tab_strip_model->GetTabAtIndex(0);
+  TestMenuDelegate delegate(tab_strip_model, tab0);
   auto menu = std::make_unique<TabMenuModel>(
-      &delegate, TabMenuModelDelegate::From(browser()), tab_strip_model,
-      /*index=*/0);
+      &delegate, TabMenuModelDelegate::From(browser()), tab_strip_model, tab0);
 
   // Verify that the "Unshare with Gemini" command isn't shown
   bool unshare_command_found = false;
@@ -504,10 +505,9 @@ IN_PROC_BROWSER_TEST_F(GlicTabSubMenuModelTest, UnshareCommandShown) {
   selection.set_active(0);
   tab_strip_model->SetSelectionFromModel(selection);
 
-  TestMenuDelegate delegate(tab_strip_model, 0);
+  TestMenuDelegate delegate(tab_strip_model, tab);
   auto menu = std::make_unique<TabMenuModel>(
-      &delegate, TabMenuModelDelegate::From(browser()), tab_strip_model,
-      /*index=*/0);
+      &delegate, TabMenuModelDelegate::From(browser()), tab_strip_model, tab);
 
   // Verify that the "Unshare with Gemini" command is shown
   int unshare_command_index = -1;
@@ -576,10 +576,9 @@ IN_PROC_BROWSER_TEST_F(
 
   // Open the context menu for the first tab.
   // This tests the background/inactive conversation pinned status.
-  TestMenuDelegate delegate(tab_strip_model, 0);
+  TestMenuDelegate delegate(tab_strip_model, tab0);
   auto menu = std::make_unique<TabMenuModel>(
-      &delegate, TabMenuModelDelegate::From(browser()), tab_strip_model,
-      /*index=*/0);
+      &delegate, TabMenuModelDelegate::From(browser()), tab_strip_model, tab0);
 
   // Verify that the "Unshare with Gemini" command is shown
   int unshare_command_index = -1;

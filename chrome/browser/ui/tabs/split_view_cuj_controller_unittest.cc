@@ -245,7 +245,8 @@ TEST_F(SplitViewCujControllerTest,
 
   // Full-window closes before 15s suppress early-exit events.
   w2.CreateSplit(0);
-  w2.model().ExecuteContextMenuCommand(0, TabStripModel::CommandCloseTab);
+  w2.model().ExecuteContextMenuCommand(w2.model().GetTabAtIndex(0),
+                                       TabStripModel::CommandCloseTab);
   EXPECT_THAT(w2.TakeEvents(),
               ElementsAre(kSplitViewEnteredViaLinkContextMenuCustomEventId));
   w1.CreateSplit(0);

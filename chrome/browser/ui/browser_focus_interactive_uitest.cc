@@ -409,7 +409,8 @@ IN_PROC_BROWSER_TEST_F(BrowserFocusTest,
   {
     ui_test_utils::BrowserActivationWaiter activation_waiter(browser());
     browser()->GetTabStripModel()->ExecuteContextMenuCommand(
-        0, TabStripModel::CommandTogglePinned);
+        browser()->GetTabStripModel()->GetTabAtIndex(0)->GetHandle(),
+        TabStripModel::CommandTogglePinned);
     activation_waiter.WaitForActivation();
     EXPECT_TRUE(browser()->GetWindow()->IsActive());
   }
@@ -423,7 +424,7 @@ IN_PROC_BROWSER_TEST_F(BrowserFocusTest,
   {
     ui_test_utils::BrowserActivationWaiter activation_waiter(browser());
     browser()->GetTabStripModel()->ExecuteContextMenuCommand(
-        browser()->GetTabStripModel()->active_index(),
+        browser()->GetTabStripModel()->GetActiveTab()->GetHandle(),
         TabStripModel::CommandAddToSplit);
     activation_waiter.WaitForActivation();
     EXPECT_TRUE(browser()->GetWindow()->IsActive());
@@ -474,7 +475,8 @@ IN_PROC_BROWSER_TEST_F(BrowserFocusTest,
   // activate it.
   const int initial_tab_count = browser()->GetTabStripModel()->count();
   browser()->GetTabStripModel()->ExecuteContextMenuCommand(
-      0, TabStripModel::CommandCloseTab);
+      browser()->GetTabStripModel()->GetTabAtIndex(0)->GetHandle(),
+      TabStripModel::CommandCloseTab);
   EXPECT_EQ(initial_tab_count - 1, browser()->GetTabStripModel()->count());
   EXPECT_FALSE(browser()->GetWindow()->IsActive());
   EXPECT_TRUE(browser2->GetWindow()->IsActive());

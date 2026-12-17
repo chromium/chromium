@@ -142,7 +142,8 @@ TEST_F(TabMenuModelTest, TabbedWebApp) {
           content::WebContents::CreateParams(profile())),
       true);
 
-  TabMenuModel model(&delegate_, &menu_model_delegate(), &tab_strip_model, 0);
+  TabMenuModel model(&delegate_, &menu_model_delegate(), &tab_strip_model,
+                     tab_strip_model.GetTabAtIndex(0));
 
   // When adding/removing a menu item, either update this count and add it to
   // the list below or disable it for tabbed web apps.
@@ -178,7 +179,8 @@ TEST_F(TabMenuModelTest, TabbedWebAppHomeTab) {
   tab_strip_model.SetTabPinned(0, true);
 
   TabMenuModel home_tab_model(&delegate_, &menu_model_delegate(),
-                              &tab_strip_model, 0);
+                              &tab_strip_model,
+                              tab_strip_model.GetTabAtIndex(0));
 
   // When adding/removing a menu item, either update this count and add it to
   // the list below or disable it for tabbed web apps.
@@ -206,7 +208,8 @@ TEST_F(TabMenuModelTest, TabbedWebAppHomeTab) {
   EXPECT_TRUE(tab_strip_model.IsTabSelected(1));
 
   TabMenuModel regular_tab_model(&delegate_, &menu_model_delegate(),
-                                 &tab_strip_model, 1);
+                                 &tab_strip_model,
+                                 tab_strip_model.GetTabAtIndex(1));
 
   // When adding/removing a menu item, either update this count and add it to
   // the list below or disable it for tabbed web apps.
@@ -268,7 +271,8 @@ TEST_F(TabMenuModelTest, ExtensionItems) {
 
   // Create a baseline model to capture the number of standard items.
   TabMenuModel baseline_model(&delegate_, &menu_model_delegate(),
-                              &tab_strip_model, 0);
+                              &tab_strip_model,
+                              tab_strip_model.GetTabAtIndex(0));
   size_t baseline_count = baseline_model.GetItemCount();
 
   // Add a context menu item with 'tab' layout context to MenuManager.
@@ -285,7 +289,8 @@ TEST_F(TabMenuModelTest, ExtensionItems) {
   // Use correct AddContextItem method.
   manager->AddContextItem(extension.get(), std::move(item));
 
-  TabMenuModel model(&delegate_, &menu_model_delegate(), &tab_strip_model, 0);
+  TabMenuModel model(&delegate_, &menu_model_delegate(), &tab_strip_model,
+                     tab_strip_model.GetTabAtIndex(0));
 
   // Verify that the menu model successfully populated items (standard +
   // extension).
@@ -342,7 +347,8 @@ TEST_F(TabMenuModelTest, EphemeralGroupOmitsRemoveFromGroup) {
   // When tab 0 is in a standard group, CommandRemoveFromGroup is present.
   tab_strip_model.AddToNewGroup({0});
   TabMenuModel standard_group_menu(&delegate_, &menu_model_delegate(),
-                                   &tab_strip_model, 0);
+                                   &tab_strip_model,
+                                   tab_strip_model.GetTabAtIndex(0));
   EXPECT_TRUE(standard_group_menu
                   .GetIndexOfCommandId(TabStripModel::CommandRemoveFromGroup)
                   .has_value());
@@ -353,7 +359,8 @@ TEST_F(TabMenuModelTest, EphemeralGroupOmitsRemoveFromGroup) {
   // When tab 0 is in an ephemeral group, CommandRemoveFromGroup is omitted.
   tab_strip_model.EnterFocusMode({0});
   TabMenuModel ephemeral_group_menu(&delegate_, &menu_model_delegate(),
-                                    &tab_strip_model, 0);
+                                    &tab_strip_model,
+                                    tab_strip_model.GetTabAtIndex(0));
   EXPECT_FALSE(ephemeral_group_menu
                    .GetIndexOfCommandId(TabStripModel::CommandRemoveFromGroup)
                    .has_value());
@@ -386,7 +393,8 @@ TEST_F(TabMenuModelTest, FocusSelectionMenuItem) {
     ui::ListSelectionModel selection;
     selection.SetSelectedIndex(0);
     tab_strip_model.SetSelectionFromModel(selection);
-    TabMenuModel menu(&delegate_, &menu_model_delegate(), &tab_strip_model, 0);
+    TabMenuModel menu(&delegate_, &menu_model_delegate(), &tab_strip_model,
+                      tab_strip_model.GetTabAtIndex(0));
     std::optional<size_t> index =
         menu.GetIndexOfCommandId(TabStripModel::CommandToggleFocusGroup);
     ASSERT_TRUE(index.has_value());
@@ -400,7 +408,8 @@ TEST_F(TabMenuModelTest, FocusSelectionMenuItem) {
     selection.SetSelectedIndex(0);
     selection.AddIndexToSelection(1);
     tab_strip_model.SetSelectionFromModel(selection);
-    TabMenuModel menu(&delegate_, &menu_model_delegate(), &tab_strip_model, 0);
+    TabMenuModel menu(&delegate_, &menu_model_delegate(), &tab_strip_model,
+                      tab_strip_model.GetTabAtIndex(0));
     std::optional<size_t> index =
         menu.GetIndexOfCommandId(TabStripModel::CommandToggleFocusGroup);
     ASSERT_TRUE(index.has_value());
@@ -415,7 +424,8 @@ TEST_F(TabMenuModelTest, FocusSelectionMenuItem) {
     selection.SetSelectedIndex(0);
     tab_strip_model.SetSelectionFromModel(selection);
     TabMenuModel single_menu(&delegate_, &menu_model_delegate(),
-                             &tab_strip_model, 0);
+                             &tab_strip_model,
+                             tab_strip_model.GetTabAtIndex(0));
     std::optional<size_t> single_idx =
         single_menu.GetIndexOfCommandId(TabStripModel::CommandToggleFocusGroup);
     ASSERT_TRUE(single_idx.has_value());
@@ -425,7 +435,7 @@ TEST_F(TabMenuModelTest, FocusSelectionMenuItem) {
     selection.AddIndexToSelection(1);
     tab_strip_model.SetSelectionFromModel(selection);
     TabMenuModel multi_menu(&delegate_, &menu_model_delegate(),
-                            &tab_strip_model, 0);
+                            &tab_strip_model, tab_strip_model.GetTabAtIndex(0));
     std::optional<size_t> multi_idx =
         multi_menu.GetIndexOfCommandId(TabStripModel::CommandToggleFocusGroup);
     ASSERT_TRUE(multi_idx.has_value());
@@ -434,7 +444,8 @@ TEST_F(TabMenuModelTest, FocusSelectionMenuItem) {
 
     tab_strip_model.EnterFocusMode(group1);
     TabMenuModel focused_menu(&delegate_, &menu_model_delegate(),
-                              &tab_strip_model, 0);
+                              &tab_strip_model,
+                              tab_strip_model.GetTabAtIndex(0));
     std::optional<size_t> focused_idx = focused_menu.GetIndexOfCommandId(
         TabStripModel::CommandToggleFocusGroup);
     ASSERT_TRUE(focused_idx.has_value());
@@ -476,7 +487,8 @@ TEST_F(TabMenuModelTest, AiModeShareSubMenuEnabledForValidUrl) {
       ->NavigateAndCommit(GURL("https://example.com"));
   tab_strip_model.AppendWebContents(std::move(web_contents), true);
 
-  TabMenuModel model(&delegate_, &menu_model_delegate(), &tab_strip_model, 0);
+  TabMenuModel model(&delegate_, &menu_model_delegate(), &tab_strip_model,
+                     tab_strip_model.GetTabAtIndex(0));
   std::optional<size_t> share_index =
       model.GetIndexOfCommandId(TabStripModel::CommandAiModeShare);
   ASSERT_TRUE(share_index.has_value());
@@ -527,7 +539,8 @@ TEST_F(TabMenuModelTest, AiModeShareMultiTabPluralization) {
   }
   tab_strip_model.SelectTabAt(0);
 
-  TabMenuModel model(&delegate_, &menu_model_delegate(), &tab_strip_model, 0);
+  TabMenuModel model(&delegate_, &menu_model_delegate(), &tab_strip_model,
+                     tab_strip_model.GetTabAtIndex(0));
   std::optional<size_t> share_index =
       model.GetIndexOfCommandId(TabStripModel::CommandAiModeShare);
   ASSERT_TRUE(share_index.has_value());
@@ -563,8 +576,9 @@ TEST_F(TabMenuModelTest, AiModeShareHiddenForInvalidUrl) {
         ->NavigateAndCommit(GURL(invalid_url));
     tab_strip_model.AppendWebContents(std::move(web_contents), true);
 
-    TabMenuModel model(&delegate_, &menu_model_delegate(), &tab_strip_model,
-                       tab_strip_model.count() - 1);
+    TabMenuModel model(
+        &delegate_, &menu_model_delegate(), &tab_strip_model,
+        tab_strip_model.GetTabAtIndex(tab_strip_model.count() - 1));
     EXPECT_FALSE(model.GetIndexOfCommandId(TabStripModel::CommandAiModeShare)
                      .has_value())
         << "Expected CommandAiModeShare to be hidden for URL: " << invalid_url;
@@ -601,7 +615,8 @@ TEST_F(TabMenuModelTest, AiModeShareHiddenWhenPolicyDisabledOrOffTheRecord) {
   tab_strip_model.AppendWebContents(std::move(web_contents), true);
 
   TabMenuModel disabled_pref_model(&delegate_, &menu_model_delegate(),
-                                   &tab_strip_model, 0);
+                                   &tab_strip_model,
+                                   tab_strip_model.GetTabAtIndex(0));
   EXPECT_FALSE(
       disabled_pref_model.GetIndexOfCommandId(TabStripModel::CommandAiModeShare)
           .has_value());
@@ -627,7 +642,8 @@ TEST_F(TabMenuModelTest, AiModeShareHiddenWhenPolicyDisabledOrOffTheRecord) {
   otr_tab_strip_model.AppendWebContents(std::move(otr_web_contents), true);
 
   TabMenuModel otr_model(&delegate_, &menu_model_delegate(),
-                         &otr_tab_strip_model, 0);
+                         &otr_tab_strip_model,
+                         otr_tab_strip_model.GetTabAtIndex(0));
   EXPECT_FALSE(otr_model.GetIndexOfCommandId(TabStripModel::CommandAiModeShare)
                    .has_value());
 }
@@ -673,7 +689,8 @@ TEST_F(TabMenuModelTest, AiModeShareSubMenuRecentThreads) {
       ->NavigateAndCommit(GURL("https://example.com"));
   tab_strip_model.AppendWebContents(std::move(web_contents), true);
 
-  TabMenuModel model(&delegate_, &menu_model_delegate(), &tab_strip_model, 0);
+  TabMenuModel model(&delegate_, &menu_model_delegate(), &tab_strip_model,
+                     tab_strip_model.GetTabAtIndex(0));
   std::optional<size_t> share_index =
       model.GetIndexOfCommandId(TabStripModel::CommandAiModeShare);
   ASSERT_TRUE(share_index.has_value());
@@ -768,10 +785,11 @@ TEST_F(TabMenuModelTest, AiModeUnshareShownWhenTabInContext) {
   // When neither selected tab is in context, Unshare is disabled and hidden.
   context_provider.NotifyContextTabsChanged({});
   EXPECT_FALSE(tab_strip_model.IsContextMenuCommandEnabled(
-      0, TabStripModel::CommandAiModeUnshare));
+      tab_handle1, TabStripModel::CommandAiModeUnshare));
   {
     TabMenuModel unshared_model(&delegate_, &menu_model_delegate(),
-                                &tab_strip_model, 0);
+                                &tab_strip_model,
+                                tab_strip_model.GetTabAtIndex(0));
     EXPECT_TRUE(
         unshared_model.GetIndexOfCommandId(TabStripModel::CommandAiModeShare)
             .has_value());
@@ -784,10 +802,11 @@ TEST_F(TabMenuModelTest, AiModeUnshareShownWhenTabInContext) {
   // with the expected label and dispatch `UnshareTabs()` for all selected tabs.
   context_provider.NotifyContextTabsChanged({tab_handle2});
   EXPECT_TRUE(tab_strip_model.IsContextMenuCommandEnabled(
-      0, TabStripModel::CommandAiModeUnshare));
+      tab_handle1, TabStripModel::CommandAiModeUnshare));
   {
     TabMenuModel shared_model(&delegate_, &menu_model_delegate(),
-                              &tab_strip_model, 0);
+                              &tab_strip_model,
+                              tab_strip_model.GetTabAtIndex(0));
     std::optional<size_t> share_index =
         shared_model.GetIndexOfCommandId(TabStripModel::CommandAiModeShare);
     ASSERT_TRUE(share_index.has_value());
@@ -805,7 +824,7 @@ TEST_F(TabMenuModelTest, AiModeUnshareShownWhenTabInContext) {
               UnshareTabs(testing::ElementsAre(tab_handle1, tab_handle2)))
       .Times(1);
   tab_strip_model.ExecuteContextMenuCommand(
-      0, TabStripModel::CommandAiModeUnshare);
+      tab_handle1, TabStripModel::CommandAiModeUnshare);
   histogram_tester.ExpectUniqueSample(
       "Tab.ContextMenu.AiModeUnshare.SelectedTabsCount", 2, 1);
 
@@ -816,14 +835,14 @@ TEST_F(TabMenuModelTest, AiModeUnshareShownWhenTabInContext) {
     rearchitecture_disabled.InitAndDisableFeature(
         contextual_tasks::kContextualTasksSidePanelRearchitecture);
     EXPECT_FALSE(tab_strip_model.IsContextMenuCommandEnabled(
-        0, TabStripModel::CommandAiModeUnshare));
+        tab_handle1, TabStripModel::CommandAiModeUnshare));
   }
   profile()->GetPrefs()->SetInteger(
       contextual_search::kSearchContentSharingSettings,
       static_cast<int>(
           contextual_search::SearchContentSharingSettingsValue::kDisabled));
   EXPECT_FALSE(tab_strip_model.IsContextMenuCommandEnabled(
-      0, TabStripModel::CommandAiModeUnshare));
+      tab_handle1, TabStripModel::CommandAiModeUnshare));
   profile()->GetPrefs()->SetInteger(
       contextual_search::kSearchContentSharingSettings,
       static_cast<int>(
@@ -844,7 +863,8 @@ TEST_F(TabMenuModelTest, AiModeUnshareShownWhenTabInContext) {
   context_provider.NotifyContextTabsChanged({tab_handle2, tab_handle3});
   {
     TabMenuModel internal_model(&delegate_, &menu_model_delegate(),
-                                &tab_strip_model, 2);
+                                &tab_strip_model,
+                                tab_strip_model.GetTabAtIndex(2));
     EXPECT_FALSE(
         internal_model.GetIndexOfCommandId(TabStripModel::CommandAiModeShare)
             .has_value());
@@ -859,7 +879,8 @@ TEST_F(TabMenuModelTest, AiModeUnshareShownWhenTabInContext) {
         features::kMenuSimplification);
 
     TabMenuModel simplified_internal_model(&delegate_, &menu_model_delegate(),
-                                           &tab_strip_model, 2);
+                                           &tab_strip_model,
+                                           tab_strip_model.GetTabAtIndex(2));
     EXPECT_FALSE(simplified_internal_model
                      .GetIndexOfCommandId(TabStripModel::CommandAiModeShare)
                      .has_value());
@@ -878,7 +899,8 @@ TEST_F(TabMenuModelTest, AiModeUnshareShownWhenTabInContext) {
         ui::MenuModel::TYPE_SEPARATOR);
 
     TabMenuModel simplified_web_model(&delegate_, &menu_model_delegate(),
-                                      &tab_strip_model, 0);
+                                      &tab_strip_model,
+                                      tab_strip_model.GetTabAtIndex(0));
     EXPECT_TRUE(simplified_web_model
                     .GetIndexOfCommandId(TabStripModel::CommandAiModeShare)
                     .has_value());
@@ -909,7 +931,8 @@ TEST_F(TabMenuModelTest, CopyLinks_FeatureDisabled) {
           content::WebContents::CreateParams(profile())),
       true);
 
-  TabMenuModel model(&delegate_, &menu_model_delegate(), &tab_strip_model, 0);
+  TabMenuModel model(&delegate_, &menu_model_delegate(), &tab_strip_model,
+                     tab_strip_model.GetTabAtIndex(0));
   EXPECT_FALSE(
       model.GetIndexOfCommandId(TabStripModel::CommandCopyLinks).has_value());
 }
@@ -937,7 +960,8 @@ TEST_F(TabMenuModelTest, CopyLinks_FeatureEnabled_SingleAndMultipleTabs) {
 
   // Single tab selected.
   {
-    TabMenuModel model(&delegate_, &menu_model_delegate(), &tab_strip_model, 0);
+    TabMenuModel model(&delegate_, &menu_model_delegate(), &tab_strip_model,
+                       tab_strip_model.GetTabAtIndex(0));
     std::optional<size_t> copy_index =
         model.GetIndexOfCommandId(TabStripModel::CommandCopyLinks);
     std::optional<size_t> read_later_index =
@@ -956,7 +980,8 @@ TEST_F(TabMenuModelTest, CopyLinks_FeatureEnabled_SingleAndMultipleTabs) {
     selection_model.AddIndexToSelection(1);
     tab_strip_model.SetSelectionFromModel(selection_model);
 
-    TabMenuModel model(&delegate_, &menu_model_delegate(), &tab_strip_model, 0);
+    TabMenuModel model(&delegate_, &menu_model_delegate(), &tab_strip_model,
+                       tab_strip_model.GetTabAtIndex(0));
     std::optional<size_t> copy_index =
         model.GetIndexOfCommandId(TabStripModel::CommandCopyLinks);
     std::optional<size_t> read_later_index =

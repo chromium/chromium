@@ -350,7 +350,7 @@ IN_PROC_BROWSER_TEST_F(TabStripModelBrowserTest,
 
   // Enter a zero state split. This adds a new tab.
   tab_strip_model->ActivateTabAt(0);
-  tab_strip_model->ExecuteContextMenuCommand(0,
+  tab_strip_model->ExecuteContextMenuCommand(tab_strip_model->GetTabAtIndex(0),
                                              TabStripModel::CommandAddToSplit);
 
   // Add tab at index 4 to a group.
@@ -389,17 +389,17 @@ IN_PROC_BROWSER_TEST_F(TabStripModelBrowserTest, CommandAddToSplit) {
 
   tab_strip_model->ActivateTabAt(3);
   EXPECT_TRUE(tab_strip_model->IsContextMenuCommandEnabled(
-      0, TabStripModel::CommandAddToSplit));
+      tab_strip_model->GetTabAtIndex(0), TabStripModel::CommandAddToSplit));
   EXPECT_TRUE(tab_strip_model->IsContextMenuCommandEnabled(
-      1, TabStripModel::CommandAddToSplit));
+      tab_strip_model->GetTabAtIndex(1), TabStripModel::CommandAddToSplit));
   EXPECT_TRUE(tab_strip_model->IsContextMenuCommandEnabled(
-      2, TabStripModel::CommandAddToSplit));
+      tab_strip_model->GetTabAtIndex(2), TabStripModel::CommandAddToSplit));
   EXPECT_TRUE(tab_strip_model->IsContextMenuCommandEnabled(
-      3, TabStripModel::CommandAddToSplit));
+      tab_strip_model->GetTabAtIndex(3), TabStripModel::CommandAddToSplit));
   EXPECT_TRUE(tab_strip_model->IsContextMenuCommandEnabled(
-      4, TabStripModel::CommandAddToSplit));
+      tab_strip_model->GetTabAtIndex(4), TabStripModel::CommandAddToSplit));
 
-  tab_strip_model->ExecuteContextMenuCommand(0,
+  tab_strip_model->ExecuteContextMenuCommand(tab_strip_model->GetTabAtIndex(0),
                                              TabStripModel::CommandAddToSplit);
 
   // The first tab should become unpinned and adjacent to the active tab.
@@ -423,9 +423,9 @@ IN_PROC_BROWSER_TEST_F(TabStripModelBrowserTest,
 
   tab_strip_model->ActivateTabAt(3);
   EXPECT_TRUE(tab_strip_model->IsContextMenuCommandEnabled(
-      4, TabStripModel::CommandAddToSplit));
+      tab_strip_model->GetTabAtIndex(4), TabStripModel::CommandAddToSplit));
 
-  tab_strip_model->ExecuteContextMenuCommand(4,
+  tab_strip_model->ExecuteContextMenuCommand(tab_strip_model->GetTabAtIndex(4),
                                              TabStripModel::CommandAddToSplit);
 
   // Make sure the dialog is shown, and fake clicking the button.
@@ -450,8 +450,8 @@ IN_PROC_BROWSER_TEST_F(TabStripModelBrowserTest, CommandDuplicate) {
   ASSERT_EQ("0p 1 2", GetTabStripStateString(tab_strip_model));
 
   EXPECT_TRUE(tab_strip_model->IsContextMenuCommandEnabled(
-      2, TabStripModel::CommandDuplicate));
-  tab_strip_model->ExecuteContextMenuCommand(2,
+      tab_strip_model->GetTabAtIndex(2), TabStripModel::CommandDuplicate));
+  tab_strip_model->ExecuteContextMenuCommand(tab_strip_model->GetTabAtIndex(2),
                                              TabStripModel::CommandDuplicate);
   // Should have duplicated tab 2.
   EXPECT_EQ("0p 1 2 -1", GetTabStripStateString(tab_strip_model));
@@ -471,8 +471,8 @@ IN_PROC_BROWSER_TEST_F(TabStripModelBrowserTest, CommandDuplicateSplit) {
   tab_strip_model->ActivateTabAt(1);
 
   EXPECT_TRUE(tab_strip_model->IsContextMenuCommandEnabled(
-      2, TabStripModel::CommandDuplicate));
-  tab_strip_model->ExecuteContextMenuCommand(2,
+      tab_strip_model->GetTabAtIndex(2), TabStripModel::CommandDuplicate));
+  tab_strip_model->ExecuteContextMenuCommand(tab_strip_model->GetTabAtIndex(2),
                                              TabStripModel::CommandDuplicate);
   // Should have duplicated split with tabs 2 and 3.
   EXPECT_EQ("0p 1 2s 3s -1s -1s", GetTabStripStateString(tab_strip_model));
@@ -509,8 +509,8 @@ IN_PROC_BROWSER_TEST_F(TabStripModelBrowserTest, CommandDuplicateSelected) {
   tab_strip_model->SelectTabAt(11);
 
   EXPECT_TRUE(tab_strip_model->IsContextMenuCommandEnabled(
-      1, TabStripModel::CommandDuplicate));
-  tab_strip_model->ExecuteContextMenuCommand(1,
+      tab_strip_model->GetTabAtIndex(1), TabStripModel::CommandDuplicate));
+  tab_strip_model->ExecuteContextMenuCommand(tab_strip_model->GetTabAtIndex(1),
                                              TabStripModel::CommandDuplicate);
   // Should have duplicated tabs 1, 4, 5, 7, 10, and 11.
   EXPECT_EQ("0p 1p -1p 2ps 3ps 4ps 5ps -1ps -1ps 6 7 -1 8s 9s 10s 11s -1s -1s",

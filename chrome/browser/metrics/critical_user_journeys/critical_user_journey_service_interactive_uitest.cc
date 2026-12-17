@@ -1361,7 +1361,8 @@ IN_PROC_BROWSER_TEST_F(FocusModeCriticalUserJourneyInteractiveTest,
                   WaitForShow(kNewTabButtonElementId),
                   PressButton(kNewTabButtonElementId), Do([this]() {
                     browser()->GetTabStripModel()->ExecuteContextMenuCommand(
-                        0, TabStripModel::CommandToggleFocusGroup);
+                        browser()->GetTabStripModel()->GetTabAtIndex(0),
+                        TabStripModel::CommandToggleFocusGroup);
                   }),
                   WaitForShow(kUnfocusTabGroupButtonElementId),
                   PressButton(kUnfocusTabGroupButtonElementId),

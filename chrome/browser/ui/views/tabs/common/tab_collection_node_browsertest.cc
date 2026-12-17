@@ -543,7 +543,7 @@ IN_PROC_BROWSER_TEST_P(TabCollectionNodeBrowserTest,
   // tabs' nodes are recreated under the pinned container, and the handles
   // resolve to the new nodes.
   tab_strip_model->ExecuteContextMenuCommand(
-      1, TabStripModel::CommandTogglePinned);
+      tab_a, TabStripModel::CommandTogglePinned);
   ASSERT_EQ(pinned_node->children().size(), 1u);
   ASSERT_EQ(unpinned_node->children().size(), 1u);
   split_node = pinned_node->children()[0].get();
@@ -563,7 +563,7 @@ IN_PROC_BROWSER_TEST_P(TabCollectionNodeBrowserTest,
 
   // Unpinning moves it back to the front of the unpinned container.
   tab_strip_model->ExecuteContextMenuCommand(
-      0, TabStripModel::CommandTogglePinned);
+      tab_a, TabStripModel::CommandTogglePinned);
   EXPECT_TRUE(pinned_node->children().empty());
   ASSERT_EQ(unpinned_node->children().size(), 2u);
   split_node = unpinned_node->children()[0].get();

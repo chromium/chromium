@@ -27,8 +27,6 @@ class ContextualTasksTabSubMenuModel : public ui::SimpleMenuModel,
 
   ContextualTasksTabSubMenuModel(TabStripModel* tab_strip_model,
                                  tabs::TabHandle context_tab);
-  ContextualTasksTabSubMenuModel(TabStripModel* tab_strip_model,
-                                 int context_index);
   ContextualTasksTabSubMenuModel(const ContextualTasksTabSubMenuModel&) =
       delete;
   ContextualTasksTabSubMenuModel& operator=(

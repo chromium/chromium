@@ -3427,13 +3427,18 @@ bool TabStripModel::IsContextMenuCommandEnabled(
 }
 
 bool TabStripModel::IsContextMenuCommandEnabled(
-    int context_index,
+    tabs::TabInterface* context_tab,
     ContextMenuCommand command_id) const {
-  if (!ContainsIndex(context_index)) {
-    return false;
-  }
-  return IsContextMenuCommandEnabled(GetTabAtIndex(context_index)->GetHandle(),
-                                     command_id);
+  return IsContextMenuCommandEnabled(
+      context_tab ? context_tab->GetHandle() : tabs::TabHandle::Null(),
+      command_id);
+}
+
+void TabStripModel::ExecuteContextMenuCommand(tabs::TabInterface* context_tab,
+                                              ContextMenuCommand command_id) {
+  ExecuteContextMenuCommand(
+      context_tab ? context_tab->GetHandle() : tabs::TabHandle::Null(),
+      command_id);
 }
 
 void TabStripModel::ExecuteContextMenuCommand(tabs::TabHandle context_tab,
@@ -3946,15 +3951,6 @@ void TabStripModel::ExecuteContextMenuCommand(tabs::TabHandle context_tab,
       break;
     }
   }
-}
-
-void TabStripModel::ExecuteContextMenuCommand(int context_index,
-                                              ContextMenuCommand command_id) {
-  if (!ContainsIndex(context_index)) {
-    return;
-  }
-  ExecuteContextMenuCommand(GetTabAtIndex(context_index)->GetHandle(),
-                            command_id);
 }
 
 void TabStripModel::AddToNewGroupFromTab(tabs::TabHandle context_tab) {

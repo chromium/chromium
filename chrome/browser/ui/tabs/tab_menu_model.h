@@ -51,11 +51,10 @@ class TabMenuModel : public ui::SimpleMenuModel {
                TabMenuModelDelegate* tab_menu_model_delegate,
                TabStripModel* tab_strip,
                tabs::TabHandle context_tab);
-  // TODO(crbug.com/435178910): Temporary forwarding shim until callers migrate.
   TabMenuModel(ui::SimpleMenuModel::Delegate* delegate,
                TabMenuModelDelegate* tab_menu_model_delegate,
                TabStripModel* tab_strip,
-               int index);
+               tabs::TabInterface* context_tab);
   TabMenuModel(const TabMenuModel&) = delete;
   TabMenuModel& operator=(const TabMenuModel&) = delete;
   ~TabMenuModel() override;

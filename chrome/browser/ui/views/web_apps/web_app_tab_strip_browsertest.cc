@@ -1051,7 +1051,8 @@ IN_PROC_BROWSER_TEST_F(WebAppTabStripBrowserTest, MoveTabsToExistingWindow) {
 
   // Test the "open in existing window" menu option.
   TabMenuModel menu(nullptr, TabMenuModelDelegate::From(app_browser2),
-                    app_browser2->GetTabStripModel(), 1);
+                    app_browser2->GetTabStripModel(),
+                    app_browser2->GetTabStripModel()->GetTabAtIndex(1));
   size_t submenu_index =
       menu.GetIndexOfCommandId(TabStripModel::CommandMoveToExistingWindow)
           .value();
@@ -1882,7 +1883,8 @@ IN_PROC_BROWSER_TEST_F(WebAppTabStripBrowserTest, CloseAllTabsCommand) {
   EXPECT_EQ(tab_strip->count(), 4);
 
   tab_strip->ExecuteContextMenuCommand(
-      2, TabStripModel::ContextMenuCommand::CommandCloseAllTabs);
+      tab_strip->GetTabAtIndex(2),
+      TabStripModel::ContextMenuCommand::CommandCloseAllTabs);
 
   // Expect all tabs closed except the home tab.
   EXPECT_EQ(tab_strip->count(), 1);

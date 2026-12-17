@@ -39,9 +39,8 @@ class BrowserTabStripModelDelegateWithEmbeddedServerTest
   }
 
   void ToggleMute(BrowserWindowInterface* browser) {
-    int active_index = browser->GetTabStripModel()->active_index();
     browser->GetTabStripModel()->ExecuteContextMenuCommand(
-        active_index,
+        browser->GetTabStripModel()->GetActiveTab(),
         TabStripModel::ContextMenuCommand::CommandToggleSiteMuted);
   }
 
@@ -301,7 +300,8 @@ IN_PROC_BROWSER_TEST_F(BrowserTabStripModelDelegateTest,
 
   // Execute command on first tab to close all tabs to the right.
   tab_strip_model->ExecuteContextMenuCommand(
-      0, TabStripModel::ContextMenuCommand::CommandCloseTabsToRight);
+      tab_strip_model->GetTabAtIndex(0),
+      TabStripModel::ContextMenuCommand::CommandCloseTabsToRight);
 
   // Now there are is only one tab and groups are minimized.
   EXPECT_EQ(browser()->GetTabStripModel()->count(), 1);
@@ -356,7 +356,8 @@ IN_PROC_BROWSER_TEST_F(BrowserTabStripModelDelegateTest,
 
   // Execute command on first tab to close all tabs to the right.
   tab_strip_model->ExecuteContextMenuCommand(
-      1, TabStripModel::ContextMenuCommand::CommandCloseOtherTabs);
+      tab_strip_model->GetTabAtIndex(1),
+      TabStripModel::ContextMenuCommand::CommandCloseOtherTabs);
 
   // Now there are is only one tab and groups are minimized.
   EXPECT_EQ(browser()->GetTabStripModel()->count(), 1);

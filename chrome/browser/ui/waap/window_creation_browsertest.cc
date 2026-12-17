@@ -63,7 +63,8 @@ class TabMenuDelegate : public ui::SimpleMenuModel::Delegate {
 
   void ExecuteCommand(int command_id, int event_flags) override {
     tab_strip_model_->ExecuteContextMenuCommand(
-        index_, static_cast<TabStripModel::ContextMenuCommand>(command_id));
+        tab_strip_model_->GetTabAtIndex(index_),
+        static_cast<TabStripModel::ContextMenuCommand>(command_id));
   }
 
  private:
@@ -234,7 +235,8 @@ IN_PROC_BROWSER_TEST_F(WaapWindowCreationBrowserTest,
 
   TabMenuDelegate delegate(browser()->GetTabStripModel(), 0);
   TabMenuModel menu(&delegate, TabMenuModelDelegate::From(browser()),
-                    browser()->GetTabStripModel(), 0);
+                    browser()->GetTabStripModel(),
+                    browser()->GetTabStripModel()->GetTabAtIndex(0));
 
   std::optional<size_t> move_index =
       menu.GetIndexOfCommandId(TabStripModel::CommandMoveTabsToNewWindow);
@@ -258,7 +260,8 @@ IN_PROC_BROWSER_TEST_F(WaapWindowCreationBrowserTest,
 
   TabMenuDelegate delegate(browser()->GetTabStripModel(), 0);
   TabMenuModel menu(&delegate, TabMenuModelDelegate::From(browser()),
-                    browser()->GetTabStripModel(), 0);
+                    browser()->GetTabStripModel(),
+                    browser()->GetTabStripModel()->GetTabAtIndex(0));
 
   std::optional<size_t> submenu_index =
       menu.GetIndexOfCommandId(TabStripModel::CommandMoveToExistingWindow);

@@ -2282,7 +2282,9 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksSidePanelCoordinatorInteractiveUiTest,
 
   RunTestSequence(Do([&]() {
     // Open the tab context submenu model for Tab 0.
-    ContextualTasksTabSubMenuModel submenu(browser()->tab_strip_model(), 0);
+    ContextualTasksTabSubMenuModel submenu(
+        browser()->tab_strip_model(),
+        browser()->tab_strip_model()->GetTabAtIndex(0)->GetHandle());
 
     // Submenu must contain:
     //  - Index 0: `CommandAiModeCreateNewThread` ("Start new thread")
@@ -2416,7 +2418,7 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksTabSubMenuInteractiveUiTest,
         // Open the AI Mode share submenu for Tab 1 and select the recent
         // thread.
         ContextualTasksTabSubMenuModel submenu(browser()->tab_strip_model(),
-                                               /*context_index=*/1);
+                                               shared_tab->GetHandle());
         ASSERT_EQ(submenu.GetItemCount(), 3u);
         ASSERT_EQ(submenu.GetCommandIdAt(2),
                   ContextualTasksTabSubMenuModel::kMinRecentThreadCommandId);

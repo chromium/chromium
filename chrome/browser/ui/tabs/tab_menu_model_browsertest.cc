@@ -98,7 +98,8 @@ class TabMenuModelBrowserTest : public MenuModelTest,
       int tab_index,
       SplitTabSwapMenuModel::CommandId command_id) {
     TabMenuModel menu(&delegate_, TabMenuModelDelegate::From(browser()),
-                      browser()->tab_strip_model(), tab_index);
+                      browser()->tab_strip_model(),
+                      browser()->tab_strip_model()->GetTabAtIndex(tab_index));
     size_t submenu_index =
         menu.GetIndexOfCommandId(TabStripModel::CommandSwapWithActiveSplit)
             .value();
@@ -113,7 +114,8 @@ class TabMenuModelBrowserTest : public MenuModelTest,
       std::unique_ptr<TabMenuModel>& out_menu_model) {
     out_menu_model = std::make_unique<TabMenuModel>(
         &delegate_, TabMenuModelDelegate::From(browser()),
-        browser()->tab_strip_model(), tab_index);
+        browser()->tab_strip_model(),
+        browser()->tab_strip_model()->GetTabAtIndex(tab_index));
     size_t arrange_submenu_index =
         out_menu_model->GetIndexOfCommandId(TabStripModel::CommandArrangeSplit)
             .value();
@@ -125,7 +127,8 @@ class TabMenuModelBrowserTest : public MenuModelTest,
 IN_PROC_BROWSER_TEST_F(TabMenuModelBrowserTest, Basics) {
   chrome::NewTab(browser(), NewTabTypes::kNoUserAction);
   TabMenuModel model(&delegate_, TabMenuModelDelegate::From(browser()),
-                     browser()->tab_strip_model(), 0);
+                     browser()->tab_strip_model(),
+                     browser()->tab_strip_model()->GetTabAtIndex(0));
 
   // Verify it has items. The number varies by platform, so we don't check
   // the exact number.
@@ -141,7 +144,8 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrowserTest, Basics) {
 IN_PROC_BROWSER_TEST_F(TabMenuModelBrowserTest, MoveToNewWindow) {
   chrome::NewTab(browser(), NewTabTypes::kNoUserAction);
   TabMenuModel model(&delegate_, TabMenuModelDelegate::From(browser()),
-                     browser()->tab_strip_model(), 0);
+                     browser()->tab_strip_model(),
+                     browser()->tab_strip_model()->GetTabAtIndex(0));
 
   // Verify that CommandMoveTabsToNewWindow is in the menu.
   EXPECT_TRUE(
@@ -162,7 +166,7 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrowserTest, AddToExistingGroupSubmenu) {
   tab_strip_model->AddToNewGroup({2});
 
   TabMenuModel menu(&delegate_, TabMenuModelDelegate::From(browser()),
-                    tab_strip_model, 3);
+                    tab_strip_model, tab_strip_model->GetTabAtIndex(3));
 
   size_t submenu_index =
       menu.GetIndexOfCommandId(TabStripModel::CommandAddToExistingGroup)
@@ -196,7 +200,7 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrowserTest,
   tab_strip_model->AddToNewGroup({2});
 
   TabMenuModel menu(&delegate_, TabMenuModelDelegate::From(browser()),
-                    tab_strip_model, 1);
+                    tab_strip_model, tab_strip_model->GetTabAtIndex(1));
 
   size_t submenu_index =
       menu.GetIndexOfCommandId(TabStripModel::CommandAddToExistingGroup)
@@ -228,7 +232,7 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrowserTest,
   tab_strip_model->AddToNewGroup({0});
 
   TabMenuModel menu(&delegate_, TabMenuModelDelegate::From(browser()),
-                    tab_strip_model, 1);
+                    tab_strip_model, tab_strip_model->GetTabAtIndex(1));
 
   size_t submenu_index =
       menu.GetIndexOfCommandId(TabStripModel::CommandAddToExistingGroup)
@@ -277,7 +281,7 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrowserTest,
   ASSERT_TRUE(source_model->IsTabSelected(2));
 
   TabMenuModel menu(&delegate_, TabMenuModelDelegate::From(source_browser),
-                    source_model, 2);
+                    source_model, tab_a);
   const size_t submenu_index =
       menu.GetIndexOfCommandId(TabStripModel::CommandAddToExistingGroup)
           .value();
@@ -326,7 +330,7 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrowserTest,
   ASSERT_FALSE(source_model->IsTabSelected(1));
 
   TabMenuModel menu(&delegate_, TabMenuModelDelegate::From(source_browser),
-                    source_model, 0);
+                    source_model, split_tab_0);
   const size_t submenu_index =
       menu.GetIndexOfCommandId(TabStripModel::CommandAddToExistingGroup)
           .value();
@@ -377,7 +381,8 @@ class TabMenuModelFocusModeBrowserTest : public TabMenuModelBrowserTest {
   void AddToOnlyOfferedGroup(BrowserWindowInterface* source,
                              int context_index) {
     TabMenuModel menu(&delegate_, TabMenuModelDelegate::From(source),
-                      source->GetTabStripModel(), context_index);
+                      source->GetTabStripModel(),
+                      source->GetTabStripModel()->GetTabAtIndex(context_index));
     const size_t submenu_index =
         menu.GetIndexOfCommandId(TabStripModel::CommandAddToExistingGroup)
             .value();
@@ -443,7 +448,7 @@ IN_PROC_BROWSER_TEST_F(
 
   // Open context menu on pinned tab 0 and add it to "TargetGroup".
   TabMenuModel menu(&delegate_, TabMenuModelDelegate::From(source_browser),
-                    source_model, 0);
+                    source_model, moved_tab);
   const size_t submenu_index =
       menu.GetIndexOfCommandId(TabStripModel::CommandAddToExistingGroup)
           .value();
@@ -474,14 +479,14 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrowserTest, ActiveTabNotSplit) {
   EXPECT_EQ(tab_strip_model->count(), 4);
   EXPECT_EQ(tab_strip_model->active_index(), 3);
 
-  tab_strip_model->ExecuteContextMenuCommand(2,
+  tab_strip_model->ExecuteContextMenuCommand(tab_strip_model->GetTabAtIndex(2),
                                              TabStripModel::CommandAddToSplit);
   tab_strip_model->ActivateTabAt(0);
 
   // Active tab is not split, context menu index is active tab
   {
     TabMenuModel menu_model(&delegate_, TabMenuModelDelegate::From(browser()),
-                            tab_strip_model, 0);
+                            tab_strip_model, tab_strip_model->GetTabAtIndex(0));
 
     EXPECT_TRUE(menu_model.GetIndexOfCommandId(TabStripModel::CommandAddToSplit)
                     .has_value());
@@ -497,7 +502,7 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrowserTest, ActiveTabNotSplit) {
   // Active tab is not split, context menu index is on inactive tab
   {
     TabMenuModel menu_model(&delegate_, TabMenuModelDelegate::From(browser()),
-                            tab_strip_model, 1);
+                            tab_strip_model, tab_strip_model->GetTabAtIndex(1));
 
     EXPECT_TRUE(menu_model.GetIndexOfCommandId(TabStripModel::CommandAddToSplit)
                     .has_value());
@@ -513,7 +518,7 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrowserTest, ActiveTabNotSplit) {
   // Active tab is not split, context menu index is on inactive split tab
   {
     TabMenuModel menu_model(&delegate_, TabMenuModelDelegate::From(browser()),
-                            tab_strip_model, 2);
+                            tab_strip_model, tab_strip_model->GetTabAtIndex(2));
 
     EXPECT_FALSE(
         menu_model.GetIndexOfCommandId(TabStripModel::CommandAddToSplit)
@@ -537,13 +542,13 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrowserTest, SplitActiveTab) {
   EXPECT_EQ(tab_strip_model->count(), 4);
   EXPECT_EQ(tab_strip_model->active_index(), 3);
 
-  tab_strip_model->ExecuteContextMenuCommand(2,
+  tab_strip_model->ExecuteContextMenuCommand(tab_strip_model->GetTabAtIndex(2),
                                              TabStripModel::CommandAddToSplit);
 
   // Active tab is split, context menu index is active tab
   {
     TabMenuModel menu_model(&delegate_, TabMenuModelDelegate::From(browser()),
-                            tab_strip_model, 3);
+                            tab_strip_model, tab_strip_model->GetTabAtIndex(3));
 
     EXPECT_FALSE(
         menu_model.GetIndexOfCommandId(TabStripModel::CommandAddToSplit)
@@ -560,7 +565,7 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrowserTest, SplitActiveTab) {
   // Active tab is split, context menu index is on inactive tab
   {
     TabMenuModel menu_model(&delegate_, TabMenuModelDelegate::From(browser()),
-                            tab_strip_model, 1);
+                            tab_strip_model, tab_strip_model->GetTabAtIndex(1));
 
     EXPECT_FALSE(
         menu_model.GetIndexOfCommandId(TabStripModel::CommandAddToSplit)
@@ -589,7 +594,7 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrowserTest, MultiSelectTabs) {
 
   {
     TabMenuModel menu_model(&delegate_, TabMenuModelDelegate::From(browser()),
-                            tab_strip_model, 2);
+                            tab_strip_model, tab_strip_model->GetTabAtIndex(2));
 
     auto index =
         menu_model.GetIndexOfCommandId(TabStripModel::CommandAddToSplit);
@@ -603,7 +608,7 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrowserTest, MultiSelectTabs) {
 
   {
     TabMenuModel menu_model(&delegate_, TabMenuModelDelegate::From(browser()),
-                            tab_strip_model, 2);
+                            tab_strip_model, tab_strip_model->GetTabAtIndex(2));
 
     auto index =
         menu_model.GetIndexOfCommandId(TabStripModel::CommandAddToSplit);
@@ -701,7 +706,7 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelMuteSitesBrowserTest, MuteSitesSubmenu) {
       browser(), embedded_test_server()->GetURL("a.com", "/title1.html")));
   {
     TabMenuModel menu_model(&delegate_, TabMenuModelDelegate::From(browser()),
-                            tab_strip_model, 0);
+                            tab_strip_model, tab_strip_model->GetTabAtIndex(0));
     EXPECT_TRUE(
         menu_model.GetIndexOfCommandId(TabStripModel::CommandToggleSiteMuted)
             .has_value());
@@ -719,7 +724,8 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelMuteSitesBrowserTest, MuteSitesSubmenu) {
   // the site in one of the views. Mute only the left site.
   {
     TabMenuModel menu_model(&delegate_, TabMenuModelDelegate::From(browser()),
-                            tab_strip_model, left_index);
+                            tab_strip_model,
+                            tab_strip_model->GetTabAtIndex(left_index));
     EXPECT_EQ(
         GetMuteSitesLabel(menu_model),
         l10n_util::GetPluralStringFUTF16(IDS_TAB_CXMENU_SOUND_MUTE_SITE, 2));
@@ -744,7 +750,8 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelMuteSitesBrowserTest, MuteSitesSubmenu) {
   // The left site now offers to unmute, and "Mute sites" mutes both sites.
   {
     TabMenuModel menu_model(&delegate_, TabMenuModelDelegate::From(browser()),
-                            tab_strip_model, left_index);
+                            tab_strip_model,
+                            tab_strip_model->GetTabAtIndex(left_index));
     ui::SimpleMenuModel* submenu = GetMuteSitesSubmenu(menu_model);
     ASSERT_TRUE(submenu);
     EXPECT_EQ(GetMuteSubmenuLabel(submenu, CommandId::kToggleStartSiteMuted),
@@ -761,7 +768,8 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelMuteSitesBrowserTest, MuteSitesSubmenu) {
   // With both sites muted, the menu offers to unmute. Unmute the right site.
   {
     TabMenuModel menu_model(&delegate_, TabMenuModelDelegate::From(browser()),
-                            tab_strip_model, right_index);
+                            tab_strip_model,
+                            tab_strip_model->GetTabAtIndex(right_index));
     EXPECT_EQ(
         GetMuteSitesLabel(menu_model),
         l10n_util::GetPluralStringFUTF16(IDS_TAB_CXMENU_SOUND_UNMUTE_SITE, 2));
@@ -787,7 +795,8 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelMuteSitesBrowserTest, MuteSitesSubmenu) {
     base::i18n::ScopedDefaultIcuLocale rtl_locale(
         base::i18n::GetKnownLanguageTag("he"));
     TabMenuModel menu_model(&delegate_, TabMenuModelDelegate::From(browser()),
-                            tab_strip_model, left_index);
+                            tab_strip_model,
+                            tab_strip_model->GetTabAtIndex(left_index));
     ui::SimpleMenuModel* submenu = GetMuteSitesSubmenu(menu_model);
     ASSERT_TRUE(submenu);
     EXPECT_EQ(GetMuteSubmenuLabel(submenu, CommandId::kToggleStartSiteMuted),
@@ -808,7 +817,8 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelMuteSitesBrowserTest, MuteSitesSubmenu) {
                                      split_tabs::SplitTabLayout::kStacked);
   {
     TabMenuModel menu_model(&delegate_, TabMenuModelDelegate::From(browser()),
-                            tab_strip_model, left_index);
+                            tab_strip_model,
+                            tab_strip_model->GetTabAtIndex(left_index));
     ui::SimpleMenuModel* submenu = GetMuteSitesSubmenu(menu_model);
     ASSERT_TRUE(submenu);
     EXPECT_EQ(GetMuteSubmenuLabel(submenu, CommandId::kToggleStartSiteMuted),
@@ -823,7 +833,8 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelMuteSitesBrowserTest, MuteSitesSubmenu) {
   ASSERT_FALSE(tab_strip_model->IsTabSelected(left_index));
   {
     TabMenuModel menu_model(&delegate_, TabMenuModelDelegate::From(browser()),
-                            tab_strip_model, left_index);
+                            tab_strip_model,
+                            tab_strip_model->GetTabAtIndex(left_index));
     EXPECT_EQ(
         GetMuteSitesLabel(menu_model),
         l10n_util::GetPluralStringFUTF16(IDS_TAB_CXMENU_SOUND_MUTE_SITE, 2));
@@ -836,7 +847,8 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelMuteSitesBrowserTest, MuteSitesSubmenu) {
   ASSERT_TRUE(tab_strip_model->IsTabSelected(left_index));
   {
     TabMenuModel menu_model(&delegate_, TabMenuModelDelegate::From(browser()),
-                            tab_strip_model, left_index);
+                            tab_strip_model,
+                            tab_strip_model->GetTabAtIndex(left_index));
     EXPECT_TRUE(
         menu_model.GetIndexOfCommandId(TabStripModel::CommandToggleSiteMuted)
             .has_value());
@@ -849,12 +861,14 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelMuteSitesBrowserTest, MuteSitesSubmenu) {
   tab_strip_model->ActivateTabAt(left_index);
   {
     TabMenuModel menu_model(&delegate_, TabMenuModelDelegate::From(browser()),
-                            tab_strip_model, left_index);
+                            tab_strip_model,
+                            tab_strip_model->GetTabAtIndex(left_index));
     EXPECT_EQ(
         GetMuteSitesLabel(menu_model),
         l10n_util::GetPluralStringFUTF16(IDS_TAB_CXMENU_SOUND_UNMUTE_SITE, 1));
     tab_strip_model->ExecuteContextMenuCommand(
-        left_index, TabStripModel::CommandToggleSiteMuted);
+        tab_strip_model->GetTabAtIndex(left_index),
+        TabStripModel::CommandToggleSiteMuted);
   }
   EXPECT_FALSE(IsMuted(left_index));
 }
@@ -873,7 +887,8 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelMuteSitesBrowserTest,
 
   {
     TabMenuModel menu_model(&delegate_, TabMenuModelDelegate::From(browser()),
-                            tab_strip_model, left_index);
+                            tab_strip_model,
+                            tab_strip_model->GetTabAtIndex(left_index));
     ui::SimpleMenuModel* submenu = GetMuteSitesSubmenu(menu_model);
     ASSERT_TRUE(submenu);
     submenu->ActivatedAt(
@@ -885,7 +900,8 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelMuteSitesBrowserTest,
   // Both views now offer to unmute, and unmuting either of them unmutes both.
   {
     TabMenuModel menu_model(&delegate_, TabMenuModelDelegate::From(browser()),
-                            tab_strip_model, left_index);
+                            tab_strip_model,
+                            tab_strip_model->GetTabAtIndex(left_index));
     ui::SimpleMenuModel* submenu = GetMuteSitesSubmenu(menu_model);
     ASSERT_TRUE(submenu);
     EXPECT_EQ(GetMuteSubmenuLabel(submenu, CommandId::kToggleStartSiteMuted),
@@ -944,12 +960,12 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelMuteSitesBrowserTest,
     // override) still offers "Mute site".
     {
       TabMenuModel menu0(&delegate_, TabMenuModelDelegate::From(browser()),
-                         tab_strip_model, 0);
+                         tab_strip_model, tab0);
       EXPECT_EQ(GetMuteSitesLabel(menu0),
                 l10n_util::GetPluralStringFUTF16(
                     IDS_TAB_CXMENU_SOUND_UNMUTE_SITE, 1));
       TabMenuModel menu1(&delegate_, TabMenuModelDelegate::From(browser()),
-                         tab_strip_model, 1);
+                         tab_strip_model, tab1);
       EXPECT_EQ(
           GetMuteSitesLabel(menu1),
           l10n_util::GetPluralStringFUTF16(IDS_TAB_CXMENU_SOUND_MUTE_SITE, 1));
@@ -958,7 +974,7 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelMuteSitesBrowserTest,
     // Choosing "Unmute site" on tab 0 clears only tab 0's override and leaves
     // the site's content setting untouched.
     tab_strip_model->ExecuteContextMenuCommand(
-        0, TabStripModel::CommandToggleSiteMuted);
+        tab0, TabStripModel::CommandToggleSiteMuted);
     EXPECT_FALSE(wc0->IsAudioMuted());
     EXPECT_FALSE(wc1->IsAudioMuted());
     EXPECT_EQ(GetTabAudioMutedReason(wc0), TabMutedReason::kContentSetting);
@@ -970,7 +986,7 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelMuteSitesBrowserTest,
     // Tab 0's menu now offers "Mute site" again.
     {
       TabMenuModel menu0(&delegate_, TabMenuModelDelegate::From(browser()),
-                         tab_strip_model, 0);
+                         tab_strip_model, tab0);
       EXPECT_EQ(
           GetMuteSitesLabel(menu0),
           l10n_util::GetPluralStringFUTF16(IDS_TAB_CXMENU_SOUND_MUTE_SITE, 1));
@@ -994,7 +1010,7 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelMuteSitesBrowserTest,
 
   // Mute the site via the context menu; both tabs become muted.
   tab_strip_model->ExecuteContextMenuCommand(
-      0, TabStripModel::CommandToggleSiteMuted);
+      tab_strip_model->GetTabAtIndex(0), TabStripModel::CommandToggleSiteMuted);
   ASSERT_TRUE(IsMuted(0));
   ASSERT_TRUE(IsMuted(1));
 
@@ -1017,12 +1033,12 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelMuteSitesBrowserTest,
     // site".
     {
       TabMenuModel menu0(&delegate_, TabMenuModelDelegate::From(browser()),
-                         tab_strip_model, 0);
+                         tab_strip_model, tab0);
       EXPECT_EQ(
           GetMuteSitesLabel(menu0),
           l10n_util::GetPluralStringFUTF16(IDS_TAB_CXMENU_SOUND_MUTE_SITE, 1));
       TabMenuModel menu1(&delegate_, TabMenuModelDelegate::From(browser()),
-                         tab_strip_model, 1);
+                         tab_strip_model, tab_strip_model->GetTabAtIndex(1));
       EXPECT_EQ(GetMuteSitesLabel(menu1),
                 l10n_util::GetPluralStringFUTF16(
                     IDS_TAB_CXMENU_SOUND_UNMUTE_SITE, 1));
@@ -1031,7 +1047,7 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelMuteSitesBrowserTest,
     // Choosing "Mute site" on tab 0 clears only tab 0's override and restores
     // muting to match the site rule.
     tab_strip_model->ExecuteContextMenuCommand(
-        0, TabStripModel::CommandToggleSiteMuted);
+        tab0, TabStripModel::CommandToggleSiteMuted);
     EXPECT_TRUE(wc0->IsAudioMuted());
     EXPECT_TRUE(wc1->IsAudioMuted());
     EXPECT_EQ(GetTabAudioMutedReason(wc0), TabMutedReason::kContentSetting);
@@ -1041,7 +1057,7 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelMuteSitesBrowserTest,
     // Tab 0's menu now offers "Unmute site".
     {
       TabMenuModel menu0(&delegate_, TabMenuModelDelegate::From(browser()),
-                         tab_strip_model, 0);
+                         tab_strip_model, tab0);
       EXPECT_EQ(GetMuteSitesLabel(menu0),
                 l10n_util::GetPluralStringFUTF16(
                     IDS_TAB_CXMENU_SOUND_UNMUTE_SITE, 1));
@@ -1072,20 +1088,20 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelMuteSitesBrowserTest,
   // tab 0 are now muted, while tab 0 still holds `kAppleScript`.
   SetTabAudioMuted(wc0, true, TabMutedReason::kAppleScript, "");
   tab_strip_model->ExecuteContextMenuCommand(
-      1, TabStripModel::CommandToggleSiteMuted);
+      tab_strip_model->GetTabAtIndex(1), TabStripModel::CommandToggleSiteMuted);
   ASSERT_TRUE(IsSiteMuted(tab0));
   ASSERT_EQ(GetTabAudioMutedReason(wc0), TabMutedReason::kAppleScript);
 
   // Choosing "Unmute site" on tab 0 unmutes both the site and tab 0.
   {
     TabMenuModel menu0(&delegate_, TabMenuModelDelegate::From(browser()),
-                       tab_strip_model, 0);
+                       tab_strip_model, tab0);
     EXPECT_EQ(
         GetMuteSitesLabel(menu0),
         l10n_util::GetPluralStringFUTF16(IDS_TAB_CXMENU_SOUND_UNMUTE_SITE, 1));
   }
   tab_strip_model->ExecuteContextMenuCommand(
-      0, TabStripModel::CommandToggleSiteMuted);
+      tab0, TabStripModel::CommandToggleSiteMuted);
   EXPECT_FALSE(IsSiteMuted(tab0));
   EXPECT_FALSE(wc0->IsAudioMuted());
   EXPECT_FALSE(wc1->IsAudioMuted());
@@ -1100,12 +1116,12 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelMuteSitesBrowserTest,
   // extension override so `SoundContentSettingObserver` doesn't skip it).
   {
     TabMenuModel menu0(&delegate_, TabMenuModelDelegate::From(browser()),
-                       tab_strip_model, 0);
+                       tab_strip_model, tab0);
     EXPECT_EQ(GetMuteSitesLabel(menu0), l10n_util::GetPluralStringFUTF16(
                                             IDS_TAB_CXMENU_SOUND_MUTE_SITE, 1));
   }
   tab_strip_model->ExecuteContextMenuCommand(
-      0, TabStripModel::CommandToggleSiteMuted);
+      tab0, TabStripModel::CommandToggleSiteMuted);
   EXPECT_TRUE(IsSiteMuted(tab0));
   EXPECT_TRUE(wc0->IsAudioMuted());
   EXPECT_TRUE(wc1->IsAudioMuted());
@@ -1131,14 +1147,14 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelMuteSitesBrowserTest,
 
   {
     TabMenuModel menu(&delegate_, TabMenuModelDelegate::From(browser()),
-                      tab_strip_model, 0);
+                      tab_strip_model, tab);
     EXPECT_EQ(
         GetMuteSitesLabel(menu),
         l10n_util::GetPluralStringFUTF16(IDS_TAB_CXMENU_SOUND_UNMUTE_SITE, 1));
   }
 
   tab_strip_model->ExecuteContextMenuCommand(
-      0, TabStripModel::CommandToggleSiteMuted);
+      tab, TabStripModel::CommandToggleSiteMuted);
   EXPECT_FALSE(wc->IsAudioMuted());
   EXPECT_EQ(GetTabAudioMutedReason(wc), TabMutedReason::kContentSettingChrome);
   EXPECT_FALSE(HasTabMuteOverride(tab));
@@ -1164,7 +1180,7 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelMuteSitesBrowserTest,
   // `about:blank`, so clearing the override keeps the tab unmuted (matching
   // `IsSiteMuted(tab)`) rather than stranding it muted with `kContentSetting`.
   tab_strip_model->ExecuteContextMenuCommand(
-      0, TabStripModel::CommandToggleSiteMuted);
+      tab, TabStripModel::CommandToggleSiteMuted);
   EXPECT_FALSE(IsSiteMuted(tab));
   EXPECT_FALSE(wc->IsAudioMuted());
   EXPECT_EQ(GetTabAudioMutedReason(wc), TabMutedReason::kContentSetting);
@@ -1190,7 +1206,8 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelMuteSitesBrowserTest,
 
   {
     TabMenuModel menu_model(&delegate_, TabMenuModelDelegate::From(browser()),
-                            tab_strip_model, left_index);
+                            tab_strip_model,
+                            tab_strip_model->GetTabAtIndex(left_index));
     // Right view is unmuted, so the combined action still offers "Mute sites",
     // while the left-view submenu item flips to "Unmute left site".
     EXPECT_EQ(
@@ -1344,7 +1361,7 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelBrowserTest, SwapWithSplitActiveTabChanged) {
 
   // Create the TabMenuModel for tab 2. This instantiates SplitTabSwapMenuModel.
   TabMenuModel menu(&delegate_, TabMenuModelDelegate::From(browser()),
-                    tab_strip_model, 2);
+                    tab_strip_model, tab_strip_model->GetTabAtIndex(2));
   size_t submenu_index =
       menu.GetIndexOfCommandId(TabStripModel::CommandSwapWithActiveSplit)
           .value();
@@ -1409,7 +1426,7 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelGlicMultiTabTest, NotShared) {
 
   TabStripModel* tab_strip_model = browser()->tab_strip_model();
   TabMenuModel model(&delegate_, TabMenuModelDelegate::From(browser()),
-                     tab_strip_model, 1);
+                     tab_strip_model, tab_strip_model->GetTabAtIndex(1));
   EXPECT_TRUE(
       model.GetIndexOfCommandId(TabStripModel::CommandGlicShare).has_value());
 }
@@ -1429,7 +1446,7 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelGlicMultiTabTest, SomeShared) {
       glic::GlicPinTrigger::kContextMenu);
 
   TabMenuModel model(&delegate_, TabMenuModelDelegate::From(browser()),
-                     tab_strip(), 1);
+                     tab_strip(), tab_strip()->GetTabAtIndex(1));
   EXPECT_TRUE(
       model.GetIndexOfCommandId(TabStripModel::CommandGlicShare).has_value());
   EXPECT_FALSE(
@@ -1505,7 +1522,7 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelSendTabToSelfBrowserTest,
   tab_strip->AddSelectionFromAnchorTo(2);
 
   TabMenuModel menu(&delegate_, TabMenuModelDelegate::From(browser()),
-                    tab_strip, 2);
+                    tab_strip, tab_strip->GetTabAtIndex(2));
 
   size_t submenu_index =
       menu.GetIndexOfCommandId(TabStripModel::CommandSendTabToSelf).value();
@@ -1552,7 +1569,7 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelSendTabToSelfSigninPromosBrowserTest,
       send_tab_to_self::EntryPointDisplayReason::kOfferSignIn);
 
   TabMenuModel menu(&delegate_, TabMenuModelDelegate::From(browser()),
-                    tab_strip, 0);
+                    tab_strip, tab_strip->GetTabAtIndex(0));
   std::optional<size_t> index =
       menu.GetIndexOfCommandId(TabStripModel::CommandSendTabToSelf);
   ASSERT_TRUE(index.has_value());
@@ -1588,7 +1605,8 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelSendTabToSelfSigninPromosBrowserTest,
       send_tab_to_self::EntryPointDisplayReason::kOfferReauth);
 
   TabMenuModel menu(&delegate_, TabMenuModelDelegate::From(browser()),
-                    browser()->tab_strip_model(), 0);
+                    browser()->tab_strip_model(),
+                    browser()->tab_strip_model()->GetTabAtIndex(0));
   std::optional<size_t> index =
       menu.GetIndexOfCommandId(TabStripModel::CommandSendTabToSelf);
   ASSERT_TRUE(index.has_value());
@@ -1607,7 +1625,8 @@ IN_PROC_BROWSER_TEST_F(TabMenuModelSendTabToSelfSigninPromosBrowserTest,
       send_tab_to_self::EntryPointDisplayReason::kInformNoTargetDevice);
 
   TabMenuModel menu(&delegate_, TabMenuModelDelegate::From(browser()),
-                    browser()->tab_strip_model(), 0);
+                    browser()->tab_strip_model(),
+                    browser()->tab_strip_model()->GetTabAtIndex(0));
   std::optional<size_t> index =
       menu.GetIndexOfCommandId(TabStripModel::CommandSendTabToSelf);
   ASSERT_TRUE(index.has_value());

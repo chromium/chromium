@@ -605,7 +605,8 @@ IN_PROC_BROWSER_TEST_P(FooterSideBySideInteractiveTest, SplitNewTabPage) {
       // picker screen is showing on the other tab in the split.
       Do([=, this]() {
         browser()->GetTabStripModel()->ExecuteContextMenuCommand(
-            0, TabStripModel::ContextMenuCommand::CommandAddToSplit);
+            browser()->GetTabStripModel()->GetTabAtIndex(0),
+            TabStripModel::ContextMenuCommand::CommandAddToSplit);
       }),
       WaitForShow(kNtpFooterViewElementId, true),
       CheckFooterVisibility(0, false), CheckFooterVisibility(1, true),

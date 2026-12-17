@@ -109,7 +109,8 @@ IN_PROC_BROWSER_TEST_P(TabStripCollectionControllerBrowserTest,
 
   auto model = std::make_unique<TabMenuModel>(
       &context_menu_controller, TabMenuModelDelegate::From(browser()),
-      browser()->GetTabStripModel(), tab_index.value());
+      browser()->GetTabStripModel(),
+      browser()->GetTabStripModel()->GetTabAtIndex(*tab_index));
 
   auto check_menu_has_string = [&](int message_id) {
     std::u16string expected = l10n_util::GetStringUTF16(message_id);

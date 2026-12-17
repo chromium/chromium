@@ -83,8 +83,8 @@ TEST_F(TabStripModelContextMenuTest, CommandCloseTabLogsHistograms) {
 
   // Select a single tab and close it.
   tab_strip_model()->SelectTabAt(0);
-  tab_strip_model()->ExecuteContextMenuCommand(0,
-                                               TabStripModel::CommandCloseTab);
+  tab_strip_model()->ExecuteContextMenuCommand(
+      tab_strip_model()->GetTabAtIndex(0), TabStripModel::CommandCloseTab);
   histogram_tester.ExpectUniqueSample(
       "Tab.ContextMenu.CloseTab.SelectedTabsCount", 1, 1);
 
@@ -93,8 +93,8 @@ TEST_F(TabStripModelContextMenuTest, CommandCloseTabLogsHistograms) {
   tab_strip_model()->AppendWebContents(CreateTestWebContents(), false);
   tab_strip_model()->SelectTabAt(0);
   tab_strip_model()->SelectTabAt(1);
-  tab_strip_model()->ExecuteContextMenuCommand(0,
-                                               TabStripModel::CommandCloseTab);
+  tab_strip_model()->ExecuteContextMenuCommand(
+      tab_strip_model()->GetTabAtIndex(0), TabStripModel::CommandCloseTab);
   histogram_tester.ExpectBucketCount(
       "Tab.ContextMenu.CloseTab.SelectedTabsCount", 2, 1);
 }
@@ -108,7 +108,8 @@ TEST_F(TabStripModelContextMenuTest, CommandCloseOtherTabsLogsHistograms) {
   // Select a single tab and close others.
   tab_strip_model()->SelectTabAt(0);
   tab_strip_model()->ExecuteContextMenuCommand(
-      0, TabStripModel::CommandCloseOtherTabs);
+      tab_strip_model()->GetTabAtIndex(0),
+      TabStripModel::CommandCloseOtherTabs);
   histogram_tester.ExpectUniqueSample(
       "Tab.ContextMenu.CloseOtherTabs.SelectedTabsCount", 1, 1);
 }
@@ -122,7 +123,8 @@ TEST_F(TabStripModelContextMenuTest, CommandCloseTabsToRightLogsHistograms) {
   // Select a single tab and close tabs to the right.
   tab_strip_model()->SelectTabAt(0);
   tab_strip_model()->ExecuteContextMenuCommand(
-      0, TabStripModel::CommandCloseTabsToRight);
+      tab_strip_model()->GetTabAtIndex(0),
+      TabStripModel::CommandCloseTabsToRight);
   histogram_tester.ExpectUniqueSample(
       "Tab.ContextMenu.CloseTabsToRight.SelectedTabsCount", 1, 1);
 }
@@ -135,7 +137,7 @@ TEST_F(TabStripModelContextMenuTest, CommandTogglePinnedLogsHistograms) {
   // Select a single tab and pin it.
   tab_strip_model()->SelectTabAt(0);
   tab_strip_model()->ExecuteContextMenuCommand(
-      0, TabStripModel::CommandTogglePinned);
+      tab_strip_model()->GetTabAtIndex(0), TabStripModel::CommandTogglePinned);
   histogram_tester.ExpectUniqueSample(
       "Tab.ContextMenu.TogglePinned.SelectedTabsCount", 1, 1);
 }
@@ -161,8 +163,8 @@ TEST_F(TabStripModelContextMenuTest,
   EXPECT_CALL(delegate(), WillCloseSplit(testing::_)).Times(0);
 
   // Execute close command on the first tab.
-  tab_strip_model()->ExecuteContextMenuCommand(0,
-                                               TabStripModel::CommandCloseTab);
+  tab_strip_model()->ExecuteContextMenuCommand(
+      tab_strip_model()->GetTabAtIndex(0), TabStripModel::CommandCloseTab);
 }
 
 TEST_F(TabStripModelContextMenuTest,
@@ -174,8 +176,8 @@ TEST_F(TabStripModelContextMenuTest,
   EXPECT_CALL(delegate(), WillCloseSplit(testing::_)).Times(0);
 
   // Execute close command on the tab.
-  tab_strip_model()->ExecuteContextMenuCommand(0,
-                                               TabStripModel::CommandCloseTab);
+  tab_strip_model()->ExecuteContextMenuCommand(
+      tab_strip_model()->GetTabAtIndex(0), TabStripModel::CommandCloseTab);
 }
 
 TEST_F(TabStripModelContextMenuTest, CommandCloseTabHandlesGroupDestruction) {
@@ -195,8 +197,8 @@ TEST_F(TabStripModelContextMenuTest, CommandCloseTabHandlesGroupDestruction) {
         close_callback = std::move(callback);
       });
 
-  tab_strip_model()->ExecuteContextMenuCommand(0,
-                                               TabStripModel::CommandCloseTab);
+  tab_strip_model()->ExecuteContextMenuCommand(
+      tab_strip_model()->GetTabAtIndex(0), TabStripModel::CommandCloseTab);
 
   // Until the group destruction callback runs, the tab and group remain open.
   ASSERT_TRUE(close_callback);
@@ -217,16 +219,19 @@ TEST_F(TabStripModelContextMenuTest, CommandToggleFocusGroupEnabled) {
 
   // Tab 0 is not in a group -> command disabled.
   EXPECT_FALSE(tab_strip_model()->IsContextMenuCommandEnabled(
-      0, TabStripModel::CommandToggleFocusGroup));
+      tab_strip_model()->GetTabAtIndex(0),
+      TabStripModel::CommandToggleFocusGroup));
 
   // Add tab 0 to a group -> command enabled.
   tab_strip_model()->AddToNewGroup({0});
   EXPECT_TRUE(tab_strip_model()->IsContextMenuCommandEnabled(
-      0, TabStripModel::CommandToggleFocusGroup));
+      tab_strip_model()->GetTabAtIndex(0),
+      TabStripModel::CommandToggleFocusGroup));
 
   // Tab 1 is not in a group -> command disabled.
   EXPECT_FALSE(tab_strip_model()->IsContextMenuCommandEnabled(
-      1, TabStripModel::CommandToggleFocusGroup));
+      tab_strip_model()->GetTabAtIndex(1),
+      TabStripModel::CommandToggleFocusGroup));
 }
 
 TEST_F(TabStripModelContextMenuTest, CommandToggleFocusGroupLogsMetrics) {
@@ -242,7 +247,8 @@ TEST_F(TabStripModelContextMenuTest, CommandToggleFocusGroupLogsMetrics) {
   // Tab 0 is not in a group. Executing command should not focus or log
   // entry/exit metrics.
   tab_strip_model()->ExecuteContextMenuCommand(
-      0, TabStripModel::CommandToggleFocusGroup);
+      tab_strip_model()->GetTabAtIndex(0),
+      TabStripModel::CommandToggleFocusGroup);
   EXPECT_EQ(tab_strip_model()->GetFocusedGroup(), std::nullopt);
   histogram_tester.ExpectUniqueSample(
       "Tab.ContextMenu.ToggleFocusGroup.SelectedTabsCount", 1, 1);
@@ -257,7 +263,8 @@ TEST_F(TabStripModelContextMenuTest, CommandToggleFocusGroupLogsMetrics) {
 
   // Focus the group from tab 0.
   tab_strip_model()->ExecuteContextMenuCommand(
-      0, TabStripModel::CommandToggleFocusGroup);
+      tab_strip_model()->GetTabAtIndex(0),
+      TabStripModel::CommandToggleFocusGroup);
   EXPECT_EQ(tab_strip_model()->GetFocusedGroup(), group);
   histogram_tester.ExpectBucketCount(
       "Tab.ContextMenu.ToggleFocusGroup.SelectedTabsCount", 1, 2);
@@ -272,7 +279,8 @@ TEST_F(TabStripModelContextMenuTest, CommandToggleFocusGroupLogsMetrics) {
 
   // Unfocus the group from tab 0.
   tab_strip_model()->ExecuteContextMenuCommand(
-      0, TabStripModel::CommandToggleFocusGroup);
+      tab_strip_model()->GetTabAtIndex(0),
+      TabStripModel::CommandToggleFocusGroup);
   EXPECT_EQ(tab_strip_model()->GetFocusedGroup(), std::nullopt);
   histogram_tester.ExpectBucketCount(
       "Tab.ContextMenu.ToggleFocusGroup.SelectedTabsCount", 1, 3);
@@ -292,7 +300,8 @@ TEST_F(TabStripModelContextMenuTest, CommandToggleFocusGroupLogsMetrics) {
   ASSERT_EQ(2u, tab_strip_model()->selection_model().size());
 
   tab_strip_model()->ExecuteContextMenuCommand(
-      0, TabStripModel::CommandToggleFocusGroup);
+      tab_strip_model()->GetTabAtIndex(0),
+      TabStripModel::CommandToggleFocusGroup);
   EXPECT_EQ(tab_strip_model()->GetFocusedGroup(), group);
   histogram_tester.ExpectBucketCount(
       "Tab.ContextMenu.ToggleFocusGroup.SelectedTabsCount", 2, 1);
@@ -314,11 +323,13 @@ TEST_F(TabStripModelContextMenuTest, NonGroupFocusEnabledSingleTab) {
 
   // Tab 0 is not in a group, but kNonGroupFocus is enabled -> command enabled.
   EXPECT_TRUE(tab_strip_model()->IsContextMenuCommandEnabled(
-      0, TabStripModel::CommandToggleFocusGroup));
+      tab_strip_model()->GetTabAtIndex(0),
+      TabStripModel::CommandToggleFocusGroup));
 
   // Executing the command creates an ephemeral group and focuses it.
   tab_strip_model()->ExecuteContextMenuCommand(
-      0, TabStripModel::CommandToggleFocusGroup);
+      tab_strip_model()->GetTabAtIndex(0),
+      TabStripModel::CommandToggleFocusGroup);
   std::optional<tab_groups::TabGroupId> focused_group =
       tab_strip_model()->GetFocusedGroup();
   ASSERT_TRUE(focused_group.has_value());
@@ -336,11 +347,13 @@ TEST_F(TabStripModelContextMenuTest, NonGroupFocusEnabledSingleTab) {
       user_action_tester.GetActionCount("TabContextMenu_FocusNonGroupTabs"), 1);
 
   EXPECT_TRUE(tab_strip_model()->IsContextMenuCommandEnabled(
-      0, TabStripModel::CommandToggleFocusGroup));
+      tab_strip_model()->GetTabAtIndex(0),
+      TabStripModel::CommandToggleFocusGroup));
 
   // Executing the command unfocuses the group, thus deleting it.
   tab_strip_model()->ExecuteContextMenuCommand(
-      0, TabStripModel::CommandToggleFocusGroup);
+      tab_strip_model()->GetTabAtIndex(0),
+      TabStripModel::CommandToggleFocusGroup);
   EXPECT_EQ(tab_strip_model()->GetFocusedGroup(), std::nullopt);
   EXPECT_EQ(tab_strip_model()->GetTabGroupForTab(0), std::nullopt);
   EXPECT_FALSE(tab_strip_model()->group_model()->ContainsTabGroup(
@@ -369,10 +382,12 @@ TEST_F(TabStripModelContextMenuTest, NonGroupFocusEnabledMultipleTabs) {
 
   // Both tabs are non-grouped -> command enabled.
   EXPECT_TRUE(tab_strip_model()->IsContextMenuCommandEnabled(
-      0, TabStripModel::CommandToggleFocusGroup));
+      tab_strip_model()->GetTabAtIndex(0),
+      TabStripModel::CommandToggleFocusGroup));
 
   tab_strip_model()->ExecuteContextMenuCommand(
-      0, TabStripModel::CommandToggleFocusGroup);
+      tab_strip_model()->GetTabAtIndex(0),
+      TabStripModel::CommandToggleFocusGroup);
   std::optional<tab_groups::TabGroupId> focused_group =
       tab_strip_model()->GetFocusedGroup();
   ASSERT_TRUE(focused_group.has_value());
@@ -389,11 +404,13 @@ TEST_F(TabStripModelContextMenuTest, NonGroupFocusEnabledMultipleTabs) {
                                       0, 1);
 
   EXPECT_TRUE(tab_strip_model()->IsContextMenuCommandEnabled(
-      0, TabStripModel::CommandToggleFocusGroup));
+      tab_strip_model()->GetTabAtIndex(0),
+      TabStripModel::CommandToggleFocusGroup));
 
   // Executing the command unfocuses the group, thus deleting it.
   tab_strip_model()->ExecuteContextMenuCommand(
-      0, TabStripModel::CommandToggleFocusGroup);
+      tab_strip_model()->GetTabAtIndex(0),
+      TabStripModel::CommandToggleFocusGroup);
   EXPECT_EQ(tab_strip_model()->GetFocusedGroup(), std::nullopt);
   EXPECT_EQ(tab_strip_model()->GetTabGroupForTab(0), std::nullopt);
   EXPECT_EQ(tab_strip_model()->GetTabGroupForTab(1), std::nullopt);
@@ -419,7 +436,8 @@ TEST_F(TabStripModelContextMenuTest,
 
   // Focus a single unselected tab via right-click on tab 2.
   tab_strip_model()->ExecuteContextMenuCommand(
-      2, TabStripModel::CommandToggleFocusGroup);
+      tab_strip_model()->GetTabAtIndex(2),
+      TabStripModel::CommandToggleFocusGroup);
   histogram_tester.ExpectBucketCount(
       "TabGroups.Focus.EntryPoint",
       TabGroupFocusEntryPoint::kTabContextMenuSingleTab, 1);
@@ -429,7 +447,8 @@ TEST_F(TabStripModelContextMenuTest,
 
   // Unfocus tab 2.
   tab_strip_model()->ExecuteContextMenuCommand(
-      2, TabStripModel::CommandToggleFocusGroup);
+      tab_strip_model()->GetTabAtIndex(2),
+      TabStripModel::CommandToggleFocusGroup);
 
   // Select 3 ungrouped tabs and focus them together.
   ui::ListSelectionModel selection;
@@ -439,7 +458,8 @@ TEST_F(TabStripModelContextMenuTest,
   tab_strip_model()->SetSelectionFromModel(selection);
 
   tab_strip_model()->ExecuteContextMenuCommand(
-      0, TabStripModel::CommandToggleFocusGroup);
+      tab_strip_model()->GetTabAtIndex(0),
+      TabStripModel::CommandToggleFocusGroup);
   histogram_tester.ExpectBucketCount(
       "TabGroups.Focus.EntryPoint",
       TabGroupFocusEntryPoint::kTabContextMenuSingleTab, 1);
@@ -466,7 +486,8 @@ TEST_F(TabStripModelContextMenuTest, NonGroupFocusGreyedOutWhenMixture) {
   tab_strip_model()->SetSelectionFromModel(selection_grouped_and_ungrouped);
 
   EXPECT_FALSE(tab_strip_model()->IsContextMenuCommandEnabled(
-      0, TabStripModel::CommandToggleFocusGroup));
+      tab_strip_model()->GetTabAtIndex(0),
+      TabStripModel::CommandToggleFocusGroup));
 
   // Mixture of different tab groups.
   tab_strip_model()->AddToNewGroup({1});
@@ -476,7 +497,8 @@ TEST_F(TabStripModelContextMenuTest, NonGroupFocusGreyedOutWhenMixture) {
   tab_strip_model()->SetSelectionFromModel(selection_different_groups);
 
   EXPECT_FALSE(tab_strip_model()->IsContextMenuCommandEnabled(
-      0, TabStripModel::CommandToggleFocusGroup));
+      tab_strip_model()->GetTabAtIndex(0),
+      TabStripModel::CommandToggleFocusGroup));
 
   // Mixture of pinned and non-pinned tabs.
   tab_strip_model()->RemoveFromGroup({0, 1});
@@ -487,7 +509,8 @@ TEST_F(TabStripModelContextMenuTest, NonGroupFocusGreyedOutWhenMixture) {
   tab_strip_model()->SetSelectionFromModel(selection_pinned_and_unpinned);
 
   EXPECT_FALSE(tab_strip_model()->IsContextMenuCommandEnabled(
-      0, TabStripModel::CommandToggleFocusGroup));
+      tab_strip_model()->GetTabAtIndex(0),
+      TabStripModel::CommandToggleFocusGroup));
 }
 
 class NonGroupFocusDissolutionTest : public TabStripModelContextMenuTest {
@@ -514,7 +537,8 @@ class NonGroupFocusDissolutionTest : public TabStripModelContextMenuTest {
     tab_strip_model()->SetSelectionFromModel(selection);
 
     tab_strip_model()->ExecuteContextMenuCommand(
-        0, TabStripModel::CommandToggleFocusGroup);
+        tab_strip_model()->GetTabAtIndex(0),
+        TabStripModel::CommandToggleFocusGroup);
 
     const std::optional<tab_groups::TabGroupId> group =
         tab_strip_model()->GetFocusedGroup();
@@ -538,7 +562,7 @@ TEST_F(NonGroupFocusDissolutionTest,
   ASSERT_EQ(tab_strip_model()->GetFocusedGroup(), ephemeral_group);
 
   tab_strip_model()->ExecuteContextMenuCommand(
-      0, TabStripModel::CommandAddToNewGroup);
+      tab_strip_model()->GetTabAtIndex(0), TabStripModel::CommandAddToNewGroup);
 
   EXPECT_EQ(tab_strip_model()->GetFocusedGroup(), std::nullopt);
   EXPECT_FALSE(
@@ -642,7 +666,7 @@ TEST_F(NonGroupFocusDissolutionTest,
   EXPECT_TRUE(tab_strip_model()->WillContextMenuGroup(tab0));
 
   tab_strip_model()->ExecuteContextMenuCommand(
-      0, TabStripModel::ContextMenuCommand::CommandToggleGrouped);
+      tab0, TabStripModel::ContextMenuCommand::CommandToggleGrouped);
 
   EXPECT_EQ(tab_strip_model()->GetFocusedGroup(), std::nullopt);
   EXPECT_FALSE(

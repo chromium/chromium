@@ -1066,8 +1066,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
   chrome::AddTabAt(browser(), GURL("about:blank"), -1, true);
   content::WaitForLoadStop(tab_strip_model->GetWebContentsAt(1));
   ASSERT_TRUE(tab_strip_model->IsContextMenuCommandEnabled(
-      0, TabStripModel::CommandAddToSplit));
-  tab_strip_model->ExecuteContextMenuCommand(0,
+      tab_strip_model->GetTabAtIndex(0), TabStripModel::CommandAddToSplit));
+  tab_strip_model->ExecuteContextMenuCommand(tab_strip_model->GetTabAtIndex(0),
                                              TabStripModel::CommandAddToSplit);
   ASSERT_EQ(1, tab_strip_model->active_index());
 
@@ -2570,8 +2570,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
 
   // Add Tab A to split view with current window (Tab B).
   ASSERT_TRUE(tab_strip_model->IsContextMenuCommandEnabled(
-      0, TabStripModel::CommandAddToSplit));
-  tab_strip_model->ExecuteContextMenuCommand(0,
+      tab_strip_model->GetTabAtIndex(0), TabStripModel::CommandAddToSplit));
+  tab_strip_model->ExecuteContextMenuCommand(tab_strip_model->GetTabAtIndex(0),
                                              TabStripModel::CommandAddToSplit);
 
   // Verify IRM is still shown on Tab B.
@@ -2627,8 +2627,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
   // Add Tab A (index 0) to split view with current window (Tab B).
   // This simulates right-clicking Tab A and selecting "Add to split view".
   ASSERT_TRUE(tab_strip_model->IsContextMenuCommandEnabled(
-      0, TabStripModel::CommandAddToSplit));
-  tab_strip_model->ExecuteContextMenuCommand(0,
+      tab_strip_model->GetTabAtIndex(0), TabStripModel::CommandAddToSplit));
+  tab_strip_model->ExecuteContextMenuCommand(tab_strip_model->GetTabAtIndex(0),
                                              TabStripModel::CommandAddToSplit);
   // Verify split creation
   std::optional<split_tabs::SplitTabId> split_id =
@@ -2654,8 +2654,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
   chrome::AddTabAt(browser(), GURL("about:blank"), -1, true);
   content::WaitForLoadStop(tab_strip_model->GetWebContentsAt(1));
   ASSERT_TRUE(tab_strip_model->IsContextMenuCommandEnabled(
-      0, TabStripModel::CommandAddToSplit));
-  tab_strip_model->ExecuteContextMenuCommand(0,
+      tab_strip_model->GetTabAtIndex(0), TabStripModel::CommandAddToSplit));
+  tab_strip_model->ExecuteContextMenuCommand(tab_strip_model->GetTabAtIndex(0),
                                              TabStripModel::CommandAddToSplit);
   ASSERT_EQ(1, tab_strip_model->active_index());
 
@@ -2715,8 +2715,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
   AssertOverlayVisibility(/*visible=*/true);
 
   ASSERT_TRUE(tab_strip_model->IsContextMenuCommandEnabled(
-      0, TabStripModel::CommandAddToSplit));
-  tab_strip_model->ExecuteContextMenuCommand(0,
+      tab_strip_model->GetTabAtIndex(0), TabStripModel::CommandAddToSplit));
+  tab_strip_model->ExecuteContextMenuCommand(tab_strip_model->GetTabAtIndex(0),
                                              TabStripModel::CommandAddToSplit);
 
   // Both should be visible
@@ -2762,8 +2762,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
   // Add Tab A (index 0) to split view with current window (Tab B).
   // This simulates right-clicking Tab A and selecting "Add to split view".
   EXPECT_TRUE(tab_strip_model->IsContextMenuCommandEnabled(
-      0, TabStripModel::CommandAddToSplit));
-  tab_strip_model->ExecuteContextMenuCommand(0,
+      tab_strip_model->GetTabAtIndex(0), TabStripModel::CommandAddToSplit));
+  tab_strip_model->ExecuteContextMenuCommand(tab_strip_model->GetTabAtIndex(0),
                                              TabStripModel::CommandAddToSplit);
   // Verify split creation
   std::optional<split_tabs::SplitTabId> split_id =
@@ -2804,8 +2804,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
 
   // Add Tab A to split view with current window (Tab B).
   ASSERT_TRUE(tab_strip_model->IsContextMenuCommandEnabled(
-      0, TabStripModel::CommandAddToSplit));
-  tab_strip_model->ExecuteContextMenuCommand(0,
+      tab_strip_model->GetTabAtIndex(0), TabStripModel::CommandAddToSplit));
+  tab_strip_model->ExecuteContextMenuCommand(tab_strip_model->GetTabAtIndex(0),
                                              TabStripModel::CommandAddToSplit);
 
   // Verify Tab A is not active.

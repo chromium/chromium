@@ -387,9 +387,11 @@ IN_PROC_BROWSER_TEST_F(BrowserCommandsTest,
 
   ui_test_utils::BrowserCreatedObserver browser_created_observer;
   EXPECT_TRUE(browser()->tab_strip_model()->IsContextMenuCommandEnabled(
-      1, TabStripModel::CommandMoveTabsToNewWindow));
+      browser()->tab_strip_model()->GetTabAtIndex(1),
+      TabStripModel::CommandMoveTabsToNewWindow));
   browser()->tab_strip_model()->ExecuteContextMenuCommand(
-      1, TabStripModel::CommandMoveTabsToNewWindow);
+      browser()->tab_strip_model()->GetTabAtIndex(1),
+      TabStripModel::CommandMoveTabsToNewWindow);
   const BrowserWindowInterface* const second_browser =
       browser_created_observer.Wait();
 
@@ -415,9 +417,11 @@ IN_PROC_BROWSER_TEST_F(BrowserCommandsTest,
 
   ui_test_utils::BrowserCreatedObserver browser_created_observer;
   EXPECT_TRUE(browser()->tab_strip_model()->IsContextMenuCommandEnabled(
-      0, TabStripModel::CommandMoveTabsToNewWindow));
+      browser()->tab_strip_model()->GetTabAtIndex(0),
+      TabStripModel::CommandMoveTabsToNewWindow));
   browser()->tab_strip_model()->ExecuteContextMenuCommand(
-      0, TabStripModel::CommandMoveTabsToNewWindow);
+      browser()->tab_strip_model()->GetTabAtIndex(0),
+      TabStripModel::CommandMoveTabsToNewWindow);
   const BrowserWindowInterface* const second_browser =
       browser_created_observer.Wait();
 
@@ -1019,7 +1023,8 @@ IN_PROC_BROWSER_TEST_F(NonGroupFocusMoveToWindowTest,
   TabStripModel* const model = browser()->GetTabStripModel();
 
   // Focus tab 1 on its own, which wraps it in an ephemeral group.
-  model->ExecuteContextMenuCommand(1, TabStripModel::CommandToggleFocusGroup);
+  model->ExecuteContextMenuCommand(model->GetTabAtIndex(1),
+                                   TabStripModel::CommandToggleFocusGroup);
   const std::optional<tab_groups::TabGroupId> ephemeral_group =
       model->GetFocusedGroup();
   ASSERT_TRUE(ephemeral_group.has_value());
