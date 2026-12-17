@@ -338,11 +338,12 @@ TEST_F(ActorFeaturesTest, IsGeminiExperimentalGuidedOnboardingEnabled) {
 }
 
 // Tests that Gemini Actor is enabled on non-Duo iPhones and disabled on iPad
-// and iPhone Duo when all flags are on.
-TEST_F(ActorFeaturesTest, GeminiActorEnabledOnlyOnNonDuoPhone) {
+// and iPhone Duo when `kGeminiActorAllFormFactors` is disabled.
+TEST_F(ActorFeaturesTest, GeminiActorAllFormFactors_FeatureFlagDisabled) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
-      {kPageActionMenu, kActorTools, kGeminiActor}, {});
+      {kPageActionMenu, kActorTools, kGeminiActor},
+      {kGeminiActorAllFormFactors});
 
   // Spelled out rather than calling `IsGeminiActorFormFactorSupported()`, so
   // that it is verified against an independent expectation.
@@ -351,6 +352,28 @@ TEST_F(ActorFeaturesTest, GeminiActorEnabledOnlyOnNonDuoPhone) {
       !IsDuoDevice();
   EXPECT_EQ(is_supported_form_factor, IsGeminiActorFormFactorSupported());
   EXPECT_EQ(is_supported_form_factor, IsGeminiActorEnabled());
+}
+
+// Tests that enabling `kGeminiActorAllFormFactors` allows Gemini Actor on all
+// form factors, while still requiring `kGeminiActor` and its prerequisites.
+TEST_F(ActorFeaturesTest, GeminiActorAllFormFactors_FeatureFlagEnabled) {
+  {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitWithFeatures({kGeminiActorAllFormFactors},
+                                         {kGeminiActor});
+    EXPECT_TRUE(IsGeminiActorFormFactorSupported());
+    EXPECT_FALSE(IsGeminiActorEnabled());
+  }
+
+  {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitWithFeatures(
+        {kPageActionMenu, kActorTools, kGeminiActor,
+         kGeminiActorAllFormFactors},
+        {});
+    EXPECT_TRUE(IsGeminiActorFormFactorSupported());
+    EXPECT_TRUE(IsGeminiActorEnabled());
+  }
 }
 
 // Tests that Gemini Actor backgrounding follows the continued-processing flag

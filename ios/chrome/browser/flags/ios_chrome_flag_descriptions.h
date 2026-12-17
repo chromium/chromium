@@ -905,6 +905,11 @@ inline constexpr char kFullscreenSmoothScrollingDescription[] =
     "When enabled, the web view's insets are updated for scoll events. If "
     "disabled, the the web view's frame are updated.";
 
+inline constexpr char kGeminiActorAllFormFactorsName[] =
+    "Gemini Actor All Form Factors";
+inline constexpr char kGeminiActorAllFormFactorsDescription[] =
+    "Enables Gemini Actor on all form factors, including iPad and iPhone Duo.";
+
 inline constexpr char kGeminiActorName[] = "Gemini Actor";
 inline constexpr char kGeminiActorDescription[] = "Enables the Gemini Actor.";
 

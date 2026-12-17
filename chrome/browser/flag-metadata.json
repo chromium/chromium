@@ -5410,6 +5410,14 @@
     "expiry_milestone": 170
   },
   {
+    "name": "gemini-actor-all-form-factors",
+    "owners": [
+      "ginnyhuang@chromium.org",
+      "bling-alchemy-eng@google.com"
+    ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "gemini-aureus",
     "owners": [
       "hamzamoh@google.com",

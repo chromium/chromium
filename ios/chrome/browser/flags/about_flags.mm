@@ -3114,6 +3114,10 @@ constexpr auto kFeatureEntries = std::to_array<flags_ui::FeatureEntry>({
      flag_descriptions::kBlockedPermissionsBadgeName,
      flag_descriptions::kBlockedPermissionsBadgeDescription, flags_ui::kOsIos,
      FEATURE_VALUE_TYPE(kBlockedPermissionsBadge)},
+    {"gemini-actor-all-form-factors",
+     flag_descriptions::kGeminiActorAllFormFactorsName,
+     flag_descriptions::kGeminiActorAllFormFactorsDescription, flags_ui::kOsIos,
+     FEATURE_VALUE_TYPE(kGeminiActorAllFormFactors)},
 });
 
 bool SkipConditionalFeatureEntry(const flags_ui::FeatureEntry& entry) {

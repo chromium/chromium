@@ -947,6 +947,8 @@ bool IsGeminiAureusForegroundQuotaRefreshEnabled() {
 
 BASE_FEATURE(kGeminiActor, base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kGeminiActorAllFormFactors, base::FEATURE_DISABLED_BY_DEFAULT);
+
 const char kGeminiActorBackgroundingParam[] = "backgrounding_enabled";
 
 BASE_FEATURE_PARAM(bool,
@@ -980,9 +982,13 @@ BASE_FEATURE_PARAM(base::TimeDelta,
                    base::Seconds(4));
 
 bool IsGeminiActorFormFactorSupported() {
-  // TODO(crbug.com/590877582): Support tablet and iPhone Duo form factors.
-  return ui::GetDeviceFormFactor() != ui::DEVICE_FORM_FACTOR_TABLET &&
-         !IsDuoDevice();
+  // TODO(crbug.com/590877582): Support tablet and iPhone Duo form factors by
+  // default.
+  if (ui::GetDeviceFormFactor() != ui::DEVICE_FORM_FACTOR_TABLET &&
+      !IsDuoDevice()) {
+    return true;
+  }
+  return base::FeatureList::IsEnabled(kGeminiActorAllFormFactors);
 }
 
 bool IsGeminiActorEnabled() {
