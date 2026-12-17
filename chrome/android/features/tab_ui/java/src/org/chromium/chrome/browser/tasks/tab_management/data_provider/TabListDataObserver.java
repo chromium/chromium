@@ -28,7 +28,9 @@ public interface TabListDataObserver {
         PayloadType.COLOR,
         PayloadType.COLLAPSED,
         PayloadType.TAB_GROUP_ORDER,
-        PayloadType.MULTI_SELECTION
+        PayloadType.MULTI_SELECTION,
+        PayloadType.FOREGROUND,
+        PayloadType.SPLIT_STATE
     })
     @Retention(RetentionPolicy.SOURCE)
     @Target(ElementType.TYPE_USE)
@@ -59,6 +61,12 @@ public interface TabListDataObserver {
 
         /** Updates multi-selection state. */
         int MULTI_SELECTION = 7;
+
+        /** Updates foreground visibility state. */
+        int FOREGROUND = 8;
+
+        /** Updates Split View membership, pane position, or partner link. */
+        int SPLIT_STATE = 9;
     }
 
     /**

@@ -23,6 +23,7 @@ public final class TabItem implements TabListItem {
     private final boolean mIsSelected;
     private final boolean mIsPinned;
     private final boolean mIsMultiSelected;
+    private final boolean mIsInForeground;
 
     /**
      * Constructs a new {@link TabItem}.
@@ -31,13 +32,20 @@ public final class TabItem implements TabListItem {
      * @param isSelected Whether the tab is selected.
      * @param isPinned Whether the tab is pinned.
      * @param isMultiSelected Whether the tab is part of a multi-selection set.
+     * @param isInForeground Whether the tab is currently visible in the foreground (including both
+     *     panes of an active Split View).
      */
     public TabItem(
-            @TabId int tabId, boolean isSelected, boolean isPinned, boolean isMultiSelected) {
+            @TabId int tabId,
+            boolean isSelected,
+            boolean isPinned,
+            boolean isMultiSelected,
+            boolean isInForeground) {
         mTabId = tabId;
         mIsSelected = isSelected;
         mIsPinned = isPinned;
         mIsMultiSelected = isMultiSelected;
+        mIsInForeground = isInForeground;
     }
 
     /** Returns the unique tab identifier. */
@@ -60,22 +68,33 @@ public final class TabItem implements TabListItem {
         return mIsMultiSelected;
     }
 
+    /** Returns whether the tab is currently visible in the foreground. */
+    public boolean isInForeground() {
+        return mIsInForeground;
+    }
+
     @Override
     public TabItem withSelected(boolean isSelected) {
         if (mIsSelected == isSelected) return this;
-        return new TabItem(mTabId, isSelected, mIsPinned, mIsMultiSelected);
+        return new TabItem(mTabId, isSelected, mIsPinned, mIsMultiSelected, mIsInForeground);
     }
 
     /** Returns a copy of this item with the specified pinned state. */
     public TabItem withPinned(boolean isPinned) {
         if (mIsPinned == isPinned) return this;
-        return new TabItem(mTabId, mIsSelected, isPinned, mIsMultiSelected);
+        return new TabItem(mTabId, mIsSelected, isPinned, mIsMultiSelected, mIsInForeground);
     }
 
     /** Returns a copy of this item with the specified multi-selected state. */
     public TabItem withMultiSelected(boolean isMultiSelected) {
         if (mIsMultiSelected == isMultiSelected) return this;
-        return new TabItem(mTabId, mIsSelected, mIsPinned, isMultiSelected);
+        return new TabItem(mTabId, mIsSelected, mIsPinned, isMultiSelected, mIsInForeground);
+    }
+
+    /** Returns a copy of this item with the specified foreground visibility state. */
+    public TabItem withInForeground(boolean isInForeground) {
+        if (mIsInForeground == isInForeground) return this;
+        return new TabItem(mTabId, mIsSelected, mIsPinned, mIsMultiSelected, isInForeground);
     }
 
     @Override
@@ -85,11 +104,12 @@ public final class TabItem implements TabListItem {
         return mTabId == other.mTabId
                 && mIsSelected == other.mIsSelected
                 && mIsPinned == other.mIsPinned
-                && mIsMultiSelected == other.mIsMultiSelected;
+                && mIsMultiSelected == other.mIsMultiSelected
+                && mIsInForeground == other.mIsInForeground;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(mTabId, mIsSelected, mIsPinned, mIsMultiSelected);
+        return Objects.hash(mTabId, mIsSelected, mIsPinned, mIsMultiSelected, mIsInForeground);
     }
 }

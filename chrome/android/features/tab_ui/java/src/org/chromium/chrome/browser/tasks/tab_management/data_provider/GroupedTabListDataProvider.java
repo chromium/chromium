@@ -18,6 +18,8 @@ import org.chromium.chrome.browser.tabmodel.TabList;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelObserver;
 import org.chromium.chrome.browser.tasks.tab_management.data_provider.TabListDataObserver.PayloadType;
+import org.chromium.components.split_tabs.SplitTabId;
+import org.chromium.components.split_tabs.SplitTabVisualData;
 import org.chromium.components.tab_groups.TabGroupColorId;
 import org.chromium.components.tab_groups.TabGroupId;
 
@@ -120,6 +122,23 @@ public class GroupedTabListDataProvider extends TabListDataProvider {
                     @Override
                     public void onTabsSelectionChanged() {
                         updateMultiSelection();
+                    }
+
+                    @Override
+                    public void onSplitTabAdded(
+                            SplitTabId splitId, List<Tab> tabs, SplitTabVisualData visualData) {
+                        notifySplitStateChanged(tabs);
+                    }
+
+                    @Override
+                    public void onSplitTabRemoved(SplitTabId splitId, List<Tab> tabs) {
+                        notifySplitStateChanged(tabs);
+                    }
+
+                    @Override
+                    public void onSplitTabContentsChanged(
+                            SplitTabId splitId, List<Tab> prevTabs, List<Tab> newTabs) {
+                        notifySplitStateChanged(prevTabs, newTabs);
                     }
                 };
 

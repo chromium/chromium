@@ -350,6 +350,8 @@ public class TabItemPickerCoordinatorUnitTest {
         // The picker and the provider each iterate the model.
         when(mRegularTabModel.iterator()).thenAnswer(invocation -> allTabs.iterator());
         when(mRegularTabModel.isTabStateInitialized()).thenReturn(true);
+        when(mRegularTabModel.getForegroundTabsSupplier())
+                .thenReturn(ObservableSuppliers.createNonNull(List.of()));
         doAnswer(
                         invocation -> {
                             Callback<long[]> callback = invocation.getArgument(0);
@@ -378,12 +380,14 @@ public class TabItemPickerCoordinatorUnitTest {
                                         1,
                                         /* isSelected= */ true,
                                         /* isPinned= */ false,
-                                        /* isMultiSelected= */ false),
+                                        /* isMultiSelected= */ false,
+                                        /* isInForeground= */ false),
                                 new TabItem(
                                         3,
                                         /* isSelected= */ false,
                                         /* isPinned= */ false,
-                                        /* isMultiSelected= */ false)));
+                                        /* isMultiSelected= */ false,
+                                        /* isInForeground= */ false)));
         provider.destroy();
     }
 

@@ -68,6 +68,7 @@ include_rules = [
   "+components/feature_engagement/public/android/java/src/org/chromium/components/feature_engagement",
   "+components/payments/content/android/ui/java/src/org/chromium/components/payments/ui/CurrencyFormatter.java",
   "+components/search_engines/android/java/src/org/chromium/components/search_engines",
+  "+components/split_tabs/android/java",
   "+components/sync/android/java/src/org/chromium/components/sync",
   "+content/public/android/java/src/org/chromium/content_public/browser",
   "+content/public/android/java/src/org/chromium/content_public/common",

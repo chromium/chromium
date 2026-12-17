@@ -355,7 +355,8 @@ public class TabListModelUnitTest {
                 tabId,
                 /* isSelected= */ false,
                 /* isPinned= */ false,
-                /* isMultiSelected= */ false);
+                /* isMultiSelected= */ false,
+                /* isInForeground= */ false);
     }
 
     private ListItem tabGroupListItem(Token groupId) {

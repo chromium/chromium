@@ -157,7 +157,8 @@ public class VerticalTabGroupSpineDecorationUnitTest {
                         /* tabId= */ 1,
                         /* isSelected= */ false,
                         /* isPinned= */ false,
-                        /* isMultiSelected= */ false);
+                        /* isMultiSelected= */ false,
+                        /* isInForeground= */ false);
         TabGroupItem groupItem =
                 new TabGroupItem(
                         TabGroupId.generateNew(), /* isSelected= */ false, /* isCollapsed= */ true);

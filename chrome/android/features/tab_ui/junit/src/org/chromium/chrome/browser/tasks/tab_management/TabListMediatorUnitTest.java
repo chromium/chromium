@@ -8453,7 +8453,8 @@ public class TabListMediatorUnitTest {
                         TAB2_ID,
                         /* isSelected= */ true,
                         /* isPinned= */ false,
-                        /* isMultiSelected= */ false);
+                        /* isMultiSelected= */ false,
+                        /* isInForeground= */ false);
         mDataObserver.onItemUpdated(selectedTab2, PayloadType.SELECTION);
         assertTrue(mModelList.get(0).model.get(TabProperties.IS_SELECTED));
 
@@ -10693,6 +10694,8 @@ public class TabListMediatorUnitTest {
                                     ? model.getTabsInGroup(tabGroupId)
                                     : Collections.singletonList(tab);
                         });
+        when(model.getForegroundTabsSupplier())
+                .thenReturn(ObservableSuppliers.createNonNull(List.of()));
     }
 
     /**
@@ -10738,7 +10741,8 @@ public class TabListMediatorUnitTest {
                 tabId,
                 /* isSelected= */ false,
                 /* isPinned= */ false,
-                /* isMultiSelected= */ false);
+                /* isMultiSelected= */ false,
+                /* isInForeground= */ false);
     }
 
     private static ListItem createTabListItem(int tabId) {

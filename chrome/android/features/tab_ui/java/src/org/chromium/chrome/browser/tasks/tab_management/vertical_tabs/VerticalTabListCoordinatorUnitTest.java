@@ -332,6 +332,11 @@ public class VerticalTabListCoordinatorUnitTest {
         when(mTabModel.isTabStateInitialized()).thenReturn(true);
         when(mTabModel.getTabCreator()).thenReturn(mTabCreator);
         when(mTabModel.iterator()).thenReturn(Collections.emptyIterator());
+        SettableNonNullObservableSupplier<List<Tab>> emptyForegroundTabs =
+                ObservableSuppliers.createNonNull(List.of());
+        when(mTabModel.getForegroundTabsSupplier()).thenReturn(emptyForegroundTabs);
+        when(mEmptyTabModel.getForegroundTabsSupplier()).thenReturn(emptyForegroundTabs);
+        when(mNewTabModel.getForegroundTabsSupplier()).thenReturn(emptyForegroundTabs);
         when(mTabModelSelector.isTabStateInitialized()).thenReturn(true);
         when(mWindowAndroid.getActivity()).thenReturn(new WeakReference<>(mActivity));
         when(mWindowAndroid.isTopResumedActivity()).thenReturn(true);

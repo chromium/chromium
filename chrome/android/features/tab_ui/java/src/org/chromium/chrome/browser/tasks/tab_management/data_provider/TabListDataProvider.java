@@ -42,6 +42,9 @@ public abstract class TabListDataProvider {
     private final @Nullable NullableObservableSupplier<TabModel> mHighlightTabModelSupplier;
     private final Callback<@Nullable TabModel> mOnHighlightTabModelChanged =
             model -> refreshHighlight();
+    // Non-highlight attached models retain their own foreground tabs, so ignore the firing model's
+    // list and re-read from the highlight model.
+    private final Callback<List<Tab>> mOnForegroundTabsChanged = tabs -> updateForegroundTabs();
     private final IncognitoTabModelObserver mIncognitoTabModelObserver =
             new IncognitoTabModelObserver() {
                 @Override
@@ -256,6 +259,12 @@ public abstract class TabListDataProvider {
         return model == null ? null : TabModelUtils.getCurrentTab(model);
     }
 
+    /** Returns the highlight {@link TabModel}'s foreground tabs, or an empty list if none. */
+    public List<Tab> getForegroundTabs() {
+        TabModel model = getHighlightTabModel();
+        return model == null ? List.of() : model.getForegroundTabsSupplier().get();
+    }
+
     /**
      * Returns the observed model that holds the tab group with {@code tabGroupId}, skipping models
      * whose tab state isn't initialized yet, or null if none has it.
@@ -392,11 +401,13 @@ public abstract class TabListDataProvider {
      * @return A new {@link TabItem} representing {@code tab}.
      */
     protected TabItem createTabItem(@Nullable Tab selectedTab, Tab tab) {
+        @TabId int tabId = tab.getId();
         return new TabItem(
-                tab.getId(),
+                tabId,
                 tab.equals(selectedTab),
                 tab.getIsPinned(),
-                isTabMultiSelected(tab.getId()));
+                isTabMultiSelected(tabId),
+                containsTabId(getForegroundTabs(), tabId));
     }
 
     /**
@@ -558,6 +569,33 @@ public abstract class TabListDataProvider {
                             PayloadType.MULTI_SELECTION);
                 }
             }
+        }
+    }
+
+    /** Emits {@link PayloadType#SPLIT_STATE} for each visible {@link TabItem} in {@code tabs}. */
+    protected void notifySplitStateChanged(List<Tab> tabs) {
+        for (Tab tab : tabs) {
+            notifySplitStateChanged(tab);
+        }
+    }
+
+    /**
+     * Emits {@link PayloadType#SPLIT_STATE} once for each visible {@link TabItem} in {@code
+     * newTabs} or removed from {@code prevTabs}.
+     */
+    protected void notifySplitStateChanged(List<Tab> prevTabs, List<Tab> newTabs) {
+        notifySplitStateChanged(newTabs);
+        for (Tab tab : prevTabs) {
+            if (!containsTabId(newTabs, tab.getId())) {
+                notifySplitStateChanged(tab);
+            }
+        }
+    }
+
+    private void notifySplitStateChanged(Tab tab) {
+        int index = indexOfTabId(tab.getId());
+        if (index != TabList.INVALID_TAB_INDEX) {
+            updateTabItem((TabItem) mItems.get(index), PayloadType.SPLIT_STATE);
         }
     }
 
@@ -754,6 +792,14 @@ public abstract class TabListDataProvider {
         return item instanceof TabItem tabItem && tabItem.getTabId() == tabId;
     }
 
+    /** Returns whether {@code tabs} contains a {@link Tab} with ID {@code tabId}. */
+    private static boolean containsTabId(List<Tab> tabs, @TabId int tabId) {
+        for (int i = 0; i < tabs.size(); i++) {
+            if (tabs.get(i).getId() == tabId) return true;
+        }
+        return false;
+    }
+
     /**
      * Returns whether {@code item} is a {@link TabGroupItem} matching {@code tabGroupId}.
      *
@@ -801,7 +847,21 @@ public abstract class TabListDataProvider {
         Tab tab = getSelectedTab();
         int index = tab == null ? TabList.INVALID_TAB_INDEX : indexOfItemForTab(tab.getId());
         moveHighlightTo(index);
+        updateForegroundTabs();
         updateMultiSelection();
+    }
+
+    private void updateForegroundTabs() {
+        List<Tab> foregroundTabs = getForegroundTabs();
+        for (int i = 0; i < mItems.size(); i++) {
+            if (mItems.get(i) instanceof TabItem tabItem) {
+                boolean isInForeground = containsTabId(foregroundTabs, tabItem.getTabId());
+                if (tabItem.isInForeground() != isInForeground) {
+                    updateItemAt(
+                            i, tabItem.withInForeground(isInForeground), PayloadType.FOREGROUND);
+                }
+            }
+        }
     }
 
     /**
@@ -884,6 +944,7 @@ public abstract class TabListDataProvider {
         if (mTabGroupObserver != null) {
             model.addTabGroupObserver(mTabGroupObserver);
         }
+        model.getForegroundTabsSupplier().addSyncObserver(mOnForegroundTabsChanged);
         if (supportsMultipleModels() && model instanceof IncognitoTabModel incognitoModel) {
             incognitoModel.addIncognitoObserver(mIncognitoTabModelObserver);
         }
@@ -898,6 +959,7 @@ public abstract class TabListDataProvider {
         if (mTabGroupObserver != null) {
             model.removeTabGroupObserver(mTabGroupObserver);
         }
+        model.getForegroundTabsSupplier().removeObserver(mOnForegroundTabsChanged);
         if (supportsMultipleModels() && model instanceof IncognitoTabModel incognitoModel) {
             incognitoModel.removeIncognitoObserver(mIncognitoTabModelObserver);
         }

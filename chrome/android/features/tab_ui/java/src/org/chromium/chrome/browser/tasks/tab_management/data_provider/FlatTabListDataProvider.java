@@ -17,6 +17,8 @@ import org.chromium.chrome.browser.tabmodel.TabGroupObserver;
 import org.chromium.chrome.browser.tabmodel.TabList;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelObserver;
+import org.chromium.components.split_tabs.SplitTabId;
+import org.chromium.components.split_tabs.SplitTabVisualData;
 import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.ArrayList;
@@ -128,6 +130,23 @@ public class FlatTabListDataProvider extends TabListDataProvider {
                     @Override
                     public void onTabsSelectionChanged() {
                         updateMultiSelection();
+                    }
+
+                    @Override
+                    public void onSplitTabAdded(
+                            SplitTabId splitId, List<Tab> tabs, SplitTabVisualData visualData) {
+                        notifySplitStateChanged(tabs);
+                    }
+
+                    @Override
+                    public void onSplitTabRemoved(SplitTabId splitId, List<Tab> tabs) {
+                        notifySplitStateChanged(tabs);
+                    }
+
+                    @Override
+                    public void onSplitTabContentsChanged(
+                            SplitTabId splitId, List<Tab> prevTabs, List<Tab> newTabs) {
+                        notifySplitStateChanged(prevTabs, newTabs);
                     }
                 };
 

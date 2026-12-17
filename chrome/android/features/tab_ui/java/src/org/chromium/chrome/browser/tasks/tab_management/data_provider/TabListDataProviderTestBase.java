@@ -21,6 +21,7 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
+import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.MockTab;
@@ -36,6 +37,9 @@ import org.chromium.chrome.browser.tabmodel.TabGroupTitleUtils;
 import org.chromium.chrome.browser.tabmodel.TabList;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelObserver;
+import org.chromium.components.split_tabs.SplitTabId;
+import org.chromium.components.split_tabs.SplitTabLayout;
+import org.chromium.components.split_tabs.SplitTabVisualData;
 import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.ArrayList;
@@ -61,6 +65,10 @@ abstract class TabListDataProviderTestBase {
     static final @TabId int TAB4_ID = 4;
     static final TabGroupId TAB_GROUP_ID = TabGroupId.generateNew();
     static final TabGroupId TAB_GROUP_ID_2 = TabGroupId.generateNew();
+    static final SplitTabId SPLIT_TAB_ID = SplitTabId.generateNew();
+    static final SplitTabVisualData SPLIT_VISUAL_DATA =
+            new SplitTabVisualData(
+                    SplitTabLayout.SIDE_BY_SIDE, SplitTabVisualData.DEFAULT_SPLIT_RATIO);
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -78,6 +86,8 @@ abstract class TabListDataProviderTestBase {
     final List<Tab> mModelTabs = new ArrayList<>();
     final List<Tab> mOtherModelTabs = new ArrayList<>();
     final Map<TabGroupId, Boolean> mCollapsed = new HashMap<>();
+    final Map<TabModel, SettableNonNullObservableSupplier<List<Tab>>> mForegroundTabsSuppliers =
+            new HashMap<>();
     final Set<Integer> mMultiSelectedTabIds = new HashSet<>();
     final SettableNullableObservableSupplier<TabModel> mTabModelSupplier =
             ObservableSuppliers.createNullable();
@@ -100,6 +110,10 @@ abstract class TabListDataProviderTestBase {
 
     /** Makes {@code model} answer index and lookup queries from the live {@code tabs} list. */
     void stubBackedTabModel(TabModel model, List<Tab> tabs) {
+        SettableNonNullObservableSupplier<List<Tab>> foregroundSupplier =
+                ObservableSuppliers.createNonNull(List.of());
+        mForegroundTabsSuppliers.put(model, foregroundSupplier);
+        when(model.getForegroundTabsSupplier()).thenReturn(foregroundSupplier);
         when(model.isTabStateInitialized()).thenReturn(true);
         when(model.iterator()).thenAnswer(invocation -> tabs.iterator());
         when(model.getTabAt(anyInt()))
@@ -323,27 +337,38 @@ abstract class TabListDataProviderTestBase {
         }
     }
 
+    void setForegroundTabs(TabModel model, Tab... tabs) {
+        mForegroundTabsSuppliers.get(model).set(List.of(tabs));
+    }
+
     static TabItem item(@TabId int tabId) {
         return new TabItem(
                 tabId,
                 /* isSelected= */ false,
                 /* isPinned= */ false,
-                /* isMultiSelected= */ false);
+                /* isMultiSelected= */ false,
+                /* isInForeground= */ false);
     }
 
     static TabItem selected(@TabId int tabId) {
         return new TabItem(
-                tabId, /* isSelected= */ true, /* isPinned= */ false, /* isMultiSelected= */ false);
+                tabId,
+                /* isSelected= */ true,
+                /* isPinned= */ false,
+                /* isMultiSelected= */ false,
+                /* isInForeground= */ false);
     }
 
     static TabItem pinned(@TabId int tabId) {
-        return new TabItem(
-                tabId, /* isSelected= */ false, /* isPinned= */ true, /* isMultiSelected= */ false);
+        return item(tabId).withPinned(/* isPinned= */ true);
     }
 
     static TabItem multiSelected(@TabId int tabId) {
-        return new TabItem(
-                tabId, /* isSelected= */ false, /* isPinned= */ false, /* isMultiSelected= */ true);
+        return item(tabId).withMultiSelected(/* isMultiSelected= */ true);
+    }
+
+    static TabItem foreground(@TabId int tabId) {
+        return item(tabId).withInForeground(/* isInForeground= */ true);
     }
 
     static TabGroupItem group(TabGroupId tabGroupId, boolean isSelected, boolean isCollapsed) {

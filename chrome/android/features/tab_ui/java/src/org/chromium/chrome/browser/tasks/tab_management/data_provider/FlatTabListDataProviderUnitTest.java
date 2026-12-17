@@ -627,11 +627,7 @@ public class FlatTabListDataProviderUnitTest extends TabListDataProviderTestBase
 
         // Selecting mTab2 preserves its multi-selected state.
         TabItem selectedAndMultiTab2 =
-                new TabItem(
-                        TAB2_ID,
-                        /* isSelected= */ true,
-                        /* isPinned= */ false,
-                        /* isMultiSelected= */ true);
+                selected(TAB2_ID).withMultiSelected(/* isMultiSelected= */ true);
         selectTab(mTab2, TAB1_ID);
 
         InOrder inOrder = inOrder(mObserver);
@@ -1018,6 +1014,8 @@ public class FlatTabListDataProviderUnitTest extends TabListDataProviderTestBase
     @Test
     public void testMultipleModels_IncognitoModelCreatedWithConflictingProfile_Asserts() {
         IncognitoTabModel incognitoModel = mock(IncognitoTabModel.class);
+        when(incognitoModel.getForegroundTabsSupplier())
+                .thenReturn(ObservableSuppliers.createNonNull(List.of()));
         when(incognitoModel.isOffTheRecord()).thenReturn(true);
         when(incognitoModel.isIncognitoBranded()).thenReturn(true);
         when(mOtherTabModel.isOffTheRecord()).thenReturn(true);
@@ -1085,12 +1083,16 @@ public class FlatTabListDataProviderUnitTest extends TabListDataProviderTestBase
 
         mProvider.stop();
         verifyDetached(/* times= */ 1, mTabModel, mOtherTabModel);
+        assertFalse(mForegroundTabsSuppliers.get(mTabModel).hasObservers());
+        assertFalse(mForegroundTabsSuppliers.get(mOtherTabModel).hasObservers());
         assertTrue(mHighlightTabModelSupplier.hasObservers());
         assertItems();
 
         mProvider.requestDataReset();
         mProvider.destroy();
         verifyDetached(/* times= */ 2, mTabModel, mOtherTabModel);
+        assertFalse(mForegroundTabsSuppliers.get(mTabModel).hasObservers());
+        assertFalse(mForegroundTabsSuppliers.get(mOtherTabModel).hasObservers());
         assertFalse(mHighlightTabModelSupplier.hasObservers());
         assertItems();
     }
@@ -1495,6 +1497,54 @@ public class FlatTabListDataProviderUnitTest extends TabListDataProviderTestBase
                 item(TAB3_ID),
                 selected(TAB2_ID).withMultiSelected(/* isMultiSelected= */ true),
                 multiSelected(TAB1_ID));
+    }
+
+    @Test
+    public void testForegroundTabs_MultiModelFollowsHighlightModel() {
+        mModelTabs.add(mTab1);
+        mOtherModelTabs.add(mTab2);
+        setForegroundTabs(mTabModel, mTab1);
+        setUpSortedProvider(mTabModel, mOtherTabModel);
+        assertItems(item(TAB2_ID), foreground(TAB1_ID));
+
+        // Non-highlight model updates are ignored.
+        setForegroundTabs(mOtherTabModel, mTab2);
+        verifyNoInteractions(mObserver);
+
+        // Switching highlight refreshes foreground state to the new highlight model.
+        mHighlightTabModelSupplier.set(mOtherTabModel);
+        verify(mObserver).onItemUpdated(foreground(TAB2_ID), PayloadType.FOREGROUND);
+        verify(mObserver).onItemUpdated(item(TAB1_ID), PayloadType.FOREGROUND);
+        verifyNoMoreInteractions(mObserver);
+        clearInvocations(mObserver);
+
+        // Former highlight model updates are ignored, and new highlight model updates flow through.
+        setForegroundTabs(mTabModel);
+        verifyNoInteractions(mObserver);
+        setForegroundTabs(mOtherTabModel);
+        verify(mObserver).onItemUpdated(item(TAB2_ID), PayloadType.FOREGROUND);
+        verifyNoMoreInteractions(mObserver);
+        clearInvocations(mObserver);
+
+        // Clearing the highlight model clears foreground state and emits PayloadType.FOREGROUND.
+        setForegroundTabs(mOtherTabModel, mTab2);
+        verify(mObserver).onItemUpdated(foreground(TAB2_ID), PayloadType.FOREGROUND);
+        clearInvocations(mObserver);
+        mHighlightTabModelSupplier.set(null);
+        verify(mObserver).onItemUpdated(item(TAB2_ID), PayloadType.FOREGROUND);
+        verifyNoMoreInteractions(mObserver);
+    }
+
+    @Test
+    public void testSplitTabEvents_EmitSplitStatePayload() {
+        setUpProviderWithTabs(/* filter= */ null, mTab1, mTab2);
+        mTabModelObserver.onSplitTabAdded(SPLIT_TAB_ID, List.of(mTab1, mTab2), SPLIT_VISUAL_DATA);
+        mTabModelObserver.onSplitTabContentsChanged(
+                SPLIT_TAB_ID, List.of(mTab1, mTab2), List.of(mTab2, mTab1));
+        mTabModelObserver.onSplitTabRemoved(SPLIT_TAB_ID, List.of(mTab2, mTab1));
+        verify(mObserver, times(3)).onItemUpdated(item(TAB1_ID), PayloadType.SPLIT_STATE);
+        verify(mObserver, times(3)).onItemUpdated(item(TAB2_ID), PayloadType.SPLIT_STATE);
+        verifyNoMoreInteractions(mObserver);
     }
 
     // ============================================================================================

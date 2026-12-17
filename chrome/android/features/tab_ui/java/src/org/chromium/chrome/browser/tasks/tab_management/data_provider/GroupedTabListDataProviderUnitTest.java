@@ -1607,6 +1607,67 @@ public class GroupedTabListDataProviderUnitTest extends TabListDataProviderTestB
         provider.destroy();
     }
 
+    @Test
+    public void testForegroundTabs_InitialUpdateAndDelayedInitWithoutRestoreCallback() {
+        when(mTabModel.isTabStateInitialized()).thenReturn(false);
+        setUpProviderWithTabs(/* supportsGroupExpansion= */ true, mTab1, mTab2, mTab3);
+
+        // Updates while uninitialized are ignored, while the observer stays attached for models
+        // (such as IncognitoTabModelImpl) that finish initializing without restoreCompleted().
+        setForegroundTabs(mTabModel, mTab1, mTab2);
+        verifyNoInteractions(mObserver);
+
+        when(mTabModel.isTabStateInitialized()).thenReturn(true);
+        mProvider.requestDataReset();
+        assertResetWithItems(foreground(TAB1_ID), foreground(TAB2_ID), item(TAB3_ID));
+        clearInvocations(mObserver);
+
+        setForegroundTabs(mTabModel, mTab3);
+        verify(mObserver).onItemUpdated(item(TAB1_ID), PayloadType.FOREGROUND);
+        verify(mObserver).onItemUpdated(item(TAB2_ID), PayloadType.FOREGROUND);
+        verify(mObserver).onItemUpdated(foreground(TAB3_ID), PayloadType.FOREGROUND);
+        verifyNoMoreInteractions(mObserver);
+    }
+
+    @Test
+    public void testSplitTabAddedAndRemoved_EmitsOnlyForVisibleItems() {
+        groupTabs(TAB_GROUP_ID, mTab3, mTab4);
+        mCollapsed.put(TAB_GROUP_ID, true);
+        setUpProviderWithTabs(/* supportsGroupExpansion= */ true, mTab1, mTab2, mTab3, mTab4);
+
+        mTabModelObserver.onSplitTabAdded(SPLIT_TAB_ID, List.of(mTab1, mTab3), SPLIT_VISUAL_DATA);
+        verify(mObserver).onItemUpdated(item(TAB1_ID), PayloadType.SPLIT_STATE);
+        verifyNoMoreInteractions(mObserver);
+        clearInvocations(mObserver);
+
+        mTabModelObserver.onSplitTabRemoved(SPLIT_TAB_ID, List.of(mTab1, mTab2));
+        verify(mObserver).onItemUpdated(item(TAB1_ID), PayloadType.SPLIT_STATE);
+        verify(mObserver).onItemUpdated(item(TAB2_ID), PayloadType.SPLIT_STATE);
+        verifyNoMoreInteractions(mObserver);
+    }
+
+    @Test
+    public void testSplitTabContentsChanged_EmitsOnceForNewAndRemovedVisibleItems() {
+        groupTabs(TAB_GROUP_ID, mTab3, mTab4);
+        mCollapsed.put(TAB_GROUP_ID, true);
+        setUpProviderWithTabs(/* supportsGroupExpansion= */ true, mTab1, mTab2, mTab3, mTab4);
+
+        // Reversing panes notifies each visible tab once without duplicating shared tabs.
+        mTabModelObserver.onSplitTabContentsChanged(
+                SPLIT_TAB_ID, List.of(mTab1, mTab2), List.of(mTab2, mTab1));
+        verify(mObserver).onItemUpdated(item(TAB1_ID), PayloadType.SPLIT_STATE);
+        verify(mObserver).onItemUpdated(item(TAB2_ID), PayloadType.SPLIT_STATE);
+        verifyNoMoreInteractions(mObserver);
+        clearInvocations(mObserver);
+
+        // Replacing a pane notifies both the kept and removed visible tabs, skipping hidden tabs.
+        mTabModelObserver.onSplitTabContentsChanged(
+                SPLIT_TAB_ID, List.of(mTab1, mTab2), List.of(mTab1, mTab3));
+        verify(mObserver).onItemUpdated(item(TAB1_ID), PayloadType.SPLIT_STATE);
+        verify(mObserver).onItemUpdated(item(TAB2_ID), PayloadType.SPLIT_STATE);
+        verifyNoMoreInteractions(mObserver);
+    }
+
     // ============================================================================================
     // Test Helpers
     // ============================================================================================
