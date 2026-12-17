@@ -208,14 +208,8 @@
   height: var(--item-height);
 </if>
 <if expr="is_android">
-  /* Encloses the overflowing favicon tile, title, and domain inside one focus
-   * ring without changing #item-info-row height. */
-  align-items: flex-start;
-  border-radius: 8px;
-  flex-direction: column;
-  height: auto;
-  justify-content: center;
   padding-block: 4px;
+  padding-inline-end: 4px;
 </if>
 }
 
@@ -230,8 +224,8 @@
   height: var(--favicon-size);
   width: var(--favicon-size);
 <if expr="is_android">
-  /* Let the 36px tile span both lines without growing the 20px title line. */
-  margin-block: 0 -16px;
+  grid-column: 1;
+  grid-row: 1 / span 2;
 </if>
 }
 
@@ -327,12 +321,10 @@
   margin-inline-start: 8px;
 </if>
 <if expr="is_android">
-  align-self: stretch;
   color: var(--color-sys-on-surface-variant, var(--cr-secondary-text-color));
   font-weight: 400;
   line-height: 16px;
-  margin-inline-start: calc(
-      var(--favicon-size) + var(--website-title-margin-start));
+  margin-inline-start: var(--website-title-margin-start);
 </if>
 }
 
@@ -357,9 +349,11 @@
 .website-link {
   position: relative;
 <if expr="is_android">
-  max-width: 100%;
-  /* Let the favicon tile overflow the title line. */
-  overflow: visible;
+  border-radius: 6px;
+  display: grid;
+  flex: 1;
+  grid-template-columns: var(--favicon-size) minmax(0, 1fr);
+  min-width: 0;
 </if>
 }
 
@@ -716,12 +710,8 @@ cr-checkbox::part(label-container) {
   width: 96px;
 }
 
-#title-and-domain:has(.website-link:focus-visible) {
-  outline: 2px solid var(--cr-focus-outline-color);
-  outline-offset: -2px;
-}
-
 .website-link:focus-visible {
-  outline: none;
+  outline: 2px solid var(--cr-focus-outline-color);
+  outline-offset: 2px;
 }
 </if>

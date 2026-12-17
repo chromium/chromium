@@ -72,8 +72,13 @@ export function getHtml(this: HistoryItemElement) {
                     title="${this.item?.title}"
                     search-term="${this.searchTerm}">
                 </history-searched-label>
+<if expr="is_android">
+                <span id="domain">${this.item?.domain}</span>
+</if>
               </a>
+<if expr="not is_android">
               <span id="domain">${this.item?.domain}</span>
+</if>
             </div>
             <div id="icons">
               ${this.shouldShowActorTooltip_() ? html`
