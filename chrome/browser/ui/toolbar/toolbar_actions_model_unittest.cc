@@ -806,10 +806,11 @@ TEST_F(
                 default_installed_extension->id()));
 }
 
-// Test that agent extensions with an action in their manifest are NOT pinned on
-// installation when default-pinning is enabled.
+// Test that agent extensions with an action in their manifest are excluded from
+// the extensions toolbar model on installation when features::kAgents is
+// enabled.
 TEST_F(ToolbarActionsModelUnitTest,
-       AgentExtensionsAreUnpinnedWhenPinnedByDefaultEnabled) {
+       AgentExtensionsAreExcludedWhenAgentsFeatureEnabled) {
   base::HistogramTester histogram_tester;
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
@@ -831,9 +832,15 @@ TEST_F(ToolbarActionsModelUnitTest,
   ASSERT_TRUE(agent_extension);
   ASSERT_TRUE(extensions::AgentInfo::IsAgent(*agent_extension));
 
-  EXPECT_EQ(1u, num_actions());
-  EXPECT_TRUE(ModelHasActionForId(agent_extension->id()));
+  EXPECT_EQ(0u, num_actions());
+  EXPECT_FALSE(ModelHasActionForId(agent_extension->id()));
   EXPECT_THAT(toolbar_model()->pinned_action_ids(), ::testing::IsEmpty());
+
+  // Attempting to pin manually is a no-op and does not mutate prefs.
+  toolbar_model()->SetActionVisibility(agent_extension->id(), true);
+  EXPECT_FALSE(toolbar_model()->IsActionPinned(agent_extension->id()));
+  EXPECT_THAT(extensions::ExtensionPrefs::Get(profile())->GetPinnedExtensions(),
+              ::testing::IsEmpty());
 
   histogram_tester.ExpectUniqueSample(
       "Extensions.Install.PinReason",
@@ -841,6 +848,69 @@ TEST_F(ToolbarActionsModelUnitTest,
   EXPECT_EQ(std::make_optional(false),
             extensions::ExtensionPrefs::Get(profile())->WasPinnedByDefault(
                 agent_extension->id()));
+}
+
+// Test that pre-pinned, policy-pinned, and incognito-enabled agent extensions
+// are all excluded from the extensions toolbar model when features::kAgents is
+// enabled, without erasing the synced pin preference.
+TEST_F(ToolbarActionsModelUnitTest,
+       AgentExtensionsExcludedAcrossPrefsPoliciesAndIncognito) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {features::kAgents, extensions_features::kApiAgent}, {});
+  Init();
+
+  extensions::TestExtensionDir test_dir;
+  test_dir.WriteManifest(R"({
+    "name": "Agent policy test",
+    "manifest_version": 3,
+    "version": "1.0",
+    "action": {},
+    "agent": {}
+  })");
+  const extensions::Extension* agent_extension =
+      PackAndInstallCRX(test_dir.UnpackedPath(), INSTALL_NEW);
+  ASSERT_TRUE(agent_extension);
+  const std::string agent_id = agent_extension->id();
+  ASSERT_TRUE(extensions::AgentInfo::IsAgent(*agent_extension));
+
+  // Pre-existing pin pref is preserved but ignored.
+  extensions::ExtensionPrefs* const prefs =
+      extensions::ExtensionPrefs::Get(profile());
+  prefs->SetPinnedExtensions({agent_id});
+  toolbar_model()->ReinitializeForTesting();
+  EXPECT_FALSE(toolbar_model()->HasAction(agent_id));
+  EXPECT_THAT(toolbar_model()->pinned_action_ids(), ::testing::IsEmpty());
+  EXPECT_THAT(prefs->GetPinnedExtensions(), ::testing::ElementsAre(agent_id));
+
+  // Enterprise default_pinned and force_pinned policies are ignored.
+  for (const char* pin_policy : {"default_pinned", "force_pinned"}) {
+    SCOPED_TRACE(pin_policy);
+    std::string json = base::StringPrintf(R"({"%s": {"toolbar_pin": "%s"}})",
+                                          agent_id.c_str(), pin_policy);
+    std::optional<base::Value> parsed =
+        base::JSONReader::Read(json, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
+    policy::PolicyMap map;
+    map.Set("ExtensionSettings", policy::POLICY_LEVEL_MANDATORY,
+            policy::POLICY_SCOPE_USER, policy::POLICY_SOURCE_PLATFORM,
+            std::move(parsed), nullptr);
+    policy_provider()->UpdateChromePolicy(map);
+    EXPECT_FALSE(toolbar_model()->HasAction(agent_id));
+    EXPECT_THAT(toolbar_model()->pinned_action_ids(), ::testing::IsEmpty());
+  }
+
+  // Incognito profiles also exclude incognito-enabled agent extensions.
+  ToolbarActionsModel* incognito_model =
+      extensions::extension_action_test_util::CreateToolbarModelForProfile(
+          profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true));
+  {
+    extensions::TestExtensionRegistryObserver observer(registry(), agent_id);
+    extensions::util::SetIsIncognitoEnabled(agent_id, profile(), true);
+    observer.WaitForExtensionLoaded();
+  }
+  EXPECT_FALSE(incognito_model->HasAction(agent_id));
+  EXPECT_THAT(incognito_model->action_ids(), ::testing::IsEmpty());
+  EXPECT_THAT(incognito_model->pinned_action_ids(), ::testing::IsEmpty());
 }
 
 // Test that agent extensions with an action in their manifest are still pinned

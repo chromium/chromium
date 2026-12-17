@@ -504,7 +504,9 @@ bool ExtensionsToolbarViewModel::ShowToolbarActionPopupForAPICall(
   }
 
   ToolbarActionViewModel* action = GetActionModelForId(action_id);
-  CHECK(action, base::NotFatalUntil::M162);
+  if (!action) {
+    return false;
+  }
   action->TriggerPopupForAPI(std::move(callback));
   return true;
 }

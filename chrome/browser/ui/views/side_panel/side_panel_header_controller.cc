@@ -25,6 +25,7 @@
 #include "chrome/browser/ui/side_panel/side_panel_metrics.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/side_panel/side_panel_util.h"
+#include "chrome/browser/ui/toolbar/toolbar_actions_model.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
 #include "chrome/browser/ui/views/side_panel/side_panel_helper.h"
@@ -286,13 +287,17 @@ void SidePanelHeaderController::UpdatePinButton() {
       side_panel_toolbar_pinning_controller_->GetPinnedStateFor(
           side_panel_entry_->key());
   pin_button_->SetToggled(current_pinned_state);
-  pin_button_->SetVisible(
+  const bool can_pin =
       !profile->IsPrimaryOTRProfileWithRegularParent() &&
       !profile->IsGuestSession() &&
       action_item_->GetProperty(actions::kActionItemPinnableKey) ==
-          static_cast<int>(actions::ActionPinnableState::kPinnable));
+          static_cast<int>(actions::ActionPinnableState::kPinnable) &&
+      (!side_panel_entry_->key().extension_id().has_value() ||
+       ToolbarActionsModel::Get(profile)->HasAction(
+           *side_panel_entry_->key().extension_id()));
+  pin_button_->SetVisible(can_pin);
 
-  if (!current_pinned_state) {
+  if (can_pin && !current_pinned_state) {
     // Show IPH for side panel pinning icon.
     MaybeQueuePinPromo(side_panel_entry_->key().id());
   }

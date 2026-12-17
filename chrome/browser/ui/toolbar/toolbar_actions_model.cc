@@ -64,6 +64,15 @@ enum class DefaultPinnedExtensionState {
   kMaxValue = kUnpinned,
 };
 
+bool IsExcludedAgentExtension(const extensions::Extension& extension) {
+#if BUILDFLAG(IS_ANDROID)
+  return false;
+#else
+  return base::FeatureList::IsEnabled(features::kAgents) &&
+         extensions::AgentInfo::IsAgent(extension);
+#endif
+}
+
 }  // namespace
 
 ToolbarActionsModel::ToolbarActionsModel(
@@ -146,12 +155,7 @@ void ToolbarActionsModel::OnExtensionInstalled(
 
   const bool is_installed_by_default = extension->was_installed_by_default();
 
-  bool is_agent_extension = false;
-#if !BUILDFLAG(IS_ANDROID)
-  is_agent_extension = profile_->IsRegularProfile() &&
-                       base::FeatureList::IsEnabled(features::kAgents) &&
-                       extensions::AgentInfo::IsAgent(*extension);
-#endif
+  const bool is_agent_extension = IsExcludedAgentExtension(*extension);
 
   bool is_feature_enabled =
       base::FeatureList::IsEnabled(features::kExtensionsPinnedByDefault);
@@ -184,7 +188,10 @@ void ToolbarActionsModel::OnExtensionInstalled(
   if (!extensions::Manifest::IsComponentLocation(extension->location())) {
     ExtensionPinReason pin_reason;
     if (!should_add_extension) {
-      pin_reason = ExtensionPinReason::kNotPinnedNoAction;
+      pin_reason = (is_agent_extension &&
+                    extension_action_manager_->GetExtensionAction(*extension))
+                       ? ExtensionPinReason::kNotPinnedAgentExtension
+                       : ExtensionPinReason::kNotPinnedNoAction;
     } else if (pin_mode != extensions::ManagedToolbarPinMode::kNotSet) {
       pin_reason = ExtensionPinReason::kOverriddenByPolicy;
     } else if (is_enterprise_extension) {
@@ -193,8 +200,6 @@ void ToolbarActionsModel::OnExtensionInstalled(
       pin_reason = ExtensionPinReason::kNotPinnedInstalledFromSync;
     } else if (is_installed_by_default) {
       pin_reason = ExtensionPinReason::kNotPinnedInstalledByDefault;
-    } else if (is_agent_extension) {
-      pin_reason = ExtensionPinReason::kNotPinnedAgentExtension;
     } else if (!is_feature_enabled) {
       pin_reason = ExtensionPinReason::kNotPinnedFeatureDisabled;
     } else if (!is_toggle_on) {
@@ -360,6 +365,16 @@ void ToolbarActionsModel::OnReady() {
 
 bool ToolbarActionsModel::ShouldAddExtension(
     const extensions::Extension* extension) {
+  if (!extension) {
+    return false;
+  }
+
+  // Agent extensions get a dedicated entry point when `features::kAgents` is
+  // enabled and must never appear in the extensions container.
+  if (IsExcludedAgentExtension(*extension)) {
+    return false;
+  }
+
   // In incognito mode, don't add any extensions that aren't incognito-enabled.
   if (profile_->IsOffTheRecord() &&
       !extensions::util::IsIncognitoEnabled(extension->id(), profile_)) {
@@ -725,6 +740,9 @@ void ToolbarActionsModel::IncognitoPopulate() {
 
 void ToolbarActionsModel::SetActionVisibility(const ActionId& action_id,
                                               bool is_now_visible) {
+  if (is_now_visible && !HasAction(action_id)) {
+    return;
+  }
   DCHECK_NE(is_now_visible, IsActionPinned(action_id));
   DCHECK(!IsActionForcePinned(action_id));
   DCHECK(!profile_->IsOffTheRecord())
