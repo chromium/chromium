@@ -142,7 +142,10 @@
   UIWindow* sourceWindow = sourceView.window;
   if (sourceWindow && sourceWindow == baseView.window) {
     popover.sourceItem = sourceView;
-    popover.permittedArrowDirections = UIPopoverArrowDirectionUp;
+    // Allow pointing down when the overflow button sits near the bottom (e.g.
+    // in the folded iPhone Duo vertical sidebar).
+    popover.permittedArrowDirections =
+        UIPopoverArrowDirectionUp | UIPopoverArrowDirectionDown;
   } else {
     popover.sourceView = baseView;
     popover.permittedArrowDirections = 0;
