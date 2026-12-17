@@ -8791,8 +8791,8 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_WIDGET_PLATFORM_ONBOARDING_TITLE" desc="Title of the onboarding banner on the New Tab Page that invites the user to try a preset, which is a predefined layout of cards for the page.">
         Make this page yours
       </message>
-      <message name="IDS_NTP_WIDGET_PLATFORM_ONBOARDING_DESCRIPTION" desc="Body text of the onboarding banner on the New Tab Page that invites the user to try a preset, which is a predefined layout of cards for the page. 'Widgets' refers to the cards that are shown right below the banner.">
-        New looks and cards for this page, in your theme. Your widgets stay right below, just as they are.
+      <message name="IDS_NTP_WIDGET_PLATFORM_ONBOARDING_DESCRIPTION" desc="Body text of the onboarding banner on the New Tab Page that invites the user to try a preset, which is a predefined layout of cards for the page.">
+        New looks and cards for this page, in your theme.
       </message>
       <message name="IDS_NTP_WIDGET_PLATFORM_ONBOARDING_TRY_PRESET_BUTTON" desc="Label of the button in the New Tab Page onboarding banner that switches the page to a preset so that the user can try it.">
         Try <ph name="PRESET_NAME">$1<ex>Productivity</ex></ph> preset

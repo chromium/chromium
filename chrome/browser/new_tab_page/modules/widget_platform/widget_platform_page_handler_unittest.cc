@@ -268,11 +268,12 @@ class WidgetPlatformPageHandlerTest : public testing::Test {
 };
 
 TEST_F(WidgetPlatformPageHandlerTest,
-       UpdateInitializesBuiltInPresetsOnceAndPreviewsClassic) {
+       UpdateInitializesBuiltInPresetsOnceAndSkipsPreviewWithWidgets) {
   // First call initializes built-in presets (`presets.classic.layout` seeded
   // from enabled legacy modules excluding widget-only Launchpad, and
-  // `presets.productivity.layout` to its default enabled widgets), starts
-  // previewing `classic`, and sends exactly ONE push.
+  // `presets.productivity.layout` to its default enabled widgets), skips
+  // onboarding preview because `classic` has enabled eligible widgets, and
+  // sends exactly ONE push.
   WidgetPlatformStatePtr state = CaptureUpdateState();
   ASSERT_TRUE(state);
   EXPECT_FALSE(state->browse_widgets_dismissed);
@@ -285,11 +286,11 @@ TEST_F(WidgetPlatformPageHandlerTest,
           MatchesLayoutItem(ntp_modules::kMostRelevantTabResumptionModuleId, 1,
                             1, true),
           MatchesLayoutItem(ntp_modules::kTabGroupsModuleId, 1, 1, true)));
-  EXPECT_TRUE(state->previewing);
+  EXPECT_FALSE(state->previewing);
 
   const base::DictValue& root =
       prefs_.GetDict(ntp_prefs::kNtpWidgetPlatformPresets);
-  EXPECT_EQ(root.FindBool(ntp::kWidgetPlatformPreviewingKey), true);
+  EXPECT_EQ(root.FindBool(ntp::kWidgetPlatformPreviewingKey), false);
   const base::ListValue* saved_classic =
       GetSavedPresetLayout(ntp::kClassicWidgetPresetId);
   ASSERT_TRUE(saved_classic);
@@ -319,7 +320,7 @@ TEST_F(WidgetPlatformPageHandlerTest,
   WidgetPlatformStatePtr second_state = CaptureUpdateState();
   ASSERT_TRUE(second_state);
   EXPECT_EQ(second_state->active_preset_id, ntp::kClassicWidgetPresetId);
-  EXPECT_TRUE(second_state->previewing);
+  EXPECT_FALSE(second_state->previewing);
 }
 
 TEST_F(WidgetPlatformPageHandlerTest, OmitsLayoutUntilUpdateSelectsClassic) {
@@ -340,7 +341,7 @@ TEST_F(WidgetPlatformPageHandlerTest, OmitsLayoutUntilUpdateSelectsClassic) {
   WidgetPlatformStatePtr state = CaptureUpdateState();
   ASSERT_TRUE(state);
   EXPECT_EQ(state->active_preset_id, ntp::kClassicWidgetPresetId);
-  EXPECT_TRUE(state->previewing);
+  EXPECT_FALSE(state->previewing);
   EXPECT_THAT(state->layout, ElementsAre(MatchesLayoutItem(
                                  ntp_modules::kDriveModuleId, 2, 1, true)));
 }
@@ -859,6 +860,7 @@ TEST_F(WidgetPlatformPageHandlerTest, SyncsChangesAcrossMultipleHandlers) {
 
 TEST_F(WidgetPlatformPageHandlerTest,
        RecordOnboardingImpressionCountsOnlyWhilePreviewing) {
+  legacy_module_ids_.clear();
   // Nothing is previewed before the first update.
   handler_->RecordOnboardingImpression();
   task_environment_.RunUntilIdle();
@@ -886,6 +888,7 @@ TEST_F(WidgetPlatformPageHandlerTest,
 
 TEST_F(WidgetPlatformPageHandlerTest,
        RecordOnboardingImpressionCountsNegativeCountFromZero) {
+  legacy_module_ids_.clear();
   ASSERT_TRUE(CaptureUpdateState());
   prefs_.SetInteger(ntp_prefs::kNtpWidgetOnboardingImpressionCount, -5);
   handler_->RecordOnboardingImpression();
@@ -927,6 +930,7 @@ TEST_F(WidgetPlatformPageHandlerTest, UpdateStopsPreviewingAtImpressionCap) {
 
 TEST_F(WidgetPlatformPageHandlerTest,
        UpdateSkipsPreviewWhenImpressionCapAlreadyReached) {
+  legacy_module_ids_.clear();
   prefs_.SetInteger(ntp_prefs::kNtpWidgetOnboardingImpressionCount,
                     kExpectedImpressionCap);
 
@@ -940,6 +944,7 @@ TEST_F(WidgetPlatformPageHandlerTest,
 
 TEST_F(WidgetPlatformPageHandlerTest,
        UpdateKeepsPreviewingAtImpressionCapWhenEndingDisabled) {
+  legacy_module_ids_.clear();
   ASSERT_TRUE(CaptureUpdateState());
 
   prefs_.SetInteger(ntp_prefs::kNtpWidgetOnboardingImpressionCount,
@@ -966,6 +971,7 @@ TEST_F(WidgetPlatformPageHandlerTest,
 
 TEST_F(WidgetPlatformPageHandlerTest,
        UpdateEndsPreviewAfterSelectingPresetInOnboarding) {
+  legacy_module_ids_.clear();
   ASSERT_TRUE(CaptureUpdateState());
 
   // Selecting a preset from onboarding keeps the preview open on the current
@@ -990,6 +996,7 @@ TEST_F(WidgetPlatformPageHandlerTest,
 
 TEST_F(WidgetPlatformPageHandlerTest,
        UpdateEndsPreviewAfterSwitchingBackToClassicInOnboarding) {
+  legacy_module_ids_.clear();
   ASSERT_TRUE(CaptureUpdateState());
 
   ASSERT_TRUE(CapturePush([&] {
@@ -1029,6 +1036,7 @@ TEST_F(WidgetPlatformPageHandlerTest,
 
 TEST_F(WidgetPlatformPageHandlerTest,
        UndoDismissOnClassicKeepsPreviewingAcrossUpdates) {
+  legacy_module_ids_.clear();
   ASSERT_TRUE(CaptureUpdateState());
 
   // Dismissing onboarding on Classic and undoing does not count as selecting a
@@ -1047,6 +1055,135 @@ TEST_F(WidgetPlatformPageHandlerTest,
   ASSERT_TRUE(state);
   EXPECT_EQ(state->active_preset_id, ntp::kClassicWidgetPresetId);
   EXPECT_TRUE(state->previewing);
+}
+
+TEST_F(WidgetPlatformPageHandlerTest,
+       UpdateKeepsInitialPreviewForIneligibleLegacyModules) {
+  // Legacy modules that are ineligible on the widget platform do not suppress
+  // initial onboarding preview.
+  legacy_module_ids_ = {ntp_modules::kOutlookCalendarModuleId};
+  WidgetPlatformStatePtr state = CaptureUpdateState();
+  ASSERT_TRUE(state);
+  EXPECT_EQ(state->active_preset_id, ntp::kClassicWidgetPresetId);
+  EXPECT_THAT(state->layout, IsEmpty());
+  EXPECT_TRUE(state->previewing);
+  EXPECT_EQ(presets_pref().FindBool(ntp::kWidgetPlatformPreviewingKey), true);
+}
+
+TEST_F(WidgetPlatformPageHandlerTest,
+       SecondaryHandlerSkipsInitialPreviewForEligibleLegacyModules) {
+  handler_.reset();
+
+  testing::StrictMock<MockPage> secondary_page;
+  mojo::Remote<ntp::widget_platform::mojom::PageHandler> secondary_remote;
+  WidgetPlatformPageHandler secondary_handler(
+      secondary_remote.BindNewPipeAndPassReceiver(),
+      secondary_page.BindAndGetRemote(), &prefs_, module_id_details_,
+      MakeLegacyModuleIdsGetter(), /*end_preview_on_update=*/false);
+
+  WidgetPlatformStatePtr state = CapturePush(
+      [&] { secondary_handler.UpdateWidgetPlatformState(); }, &secondary_page);
+  ASSERT_TRUE(state);
+  EXPECT_EQ(state->active_preset_id, ntp::kClassicWidgetPresetId);
+  EXPECT_FALSE(state->previewing);
+  EXPECT_EQ(presets_pref().FindBool(ntp::kWidgetPlatformPreviewingKey), false);
+}
+
+TEST_F(WidgetPlatformPageHandlerTest,
+       UpdateEndsPreviewWhenStoredClassicHasEnabledEligibleWidget) {
+  // Disabled widget tombstones in `classic` keep an active preview open.
+  base::DictValue stored =
+      MakePresetsPref(ntp::kClassicWidgetPresetId, ntp::kClassicWidgetPresetId,
+                      base::ListValue().Append(MakeLayoutEntry(
+                          ntp_modules::kDriveModuleId, 1, 1, false)));
+  stored.Set(ntp::kWidgetPlatformPreviewingKey, true);
+  ASSERT_TRUE(CapturePush([&] {
+    prefs_.SetDict(ntp_prefs::kNtpWidgetPlatformPresets, std::move(stored));
+  }));
+
+  WidgetPlatformStatePtr state = CaptureUpdateState();
+  ASSERT_TRUE(state);
+  EXPECT_TRUE(state->previewing);
+
+  // Enabling an eligible widget in stored `classic` while still previewing
+  // keeps preview open on a secondary handler (`end_preview_on_update = false`)
+  // and ends it on the next NTP update.
+  base::DictValue enabled_stored = presets_pref().Clone();
+  enabled_stored.EnsureDict(ntp::kWidgetPlatformPresetsKey)
+      ->EnsureDict(ntp::kClassicWidgetPresetId)
+      ->Set(ntp::kWidgetPresetLayoutKey,
+            base::ListValue().Append(
+                MakeLayoutEntry(ntp_modules::kDriveModuleId, 1, 1, true)));
+  ASSERT_TRUE(CapturePush([&] {
+    prefs_.SetDict(ntp_prefs::kNtpWidgetPlatformPresets,
+                   std::move(enabled_stored));
+  }));
+
+  {
+    testing::StrictMock<MockPage> secondary_page;
+    mojo::Remote<ntp::widget_platform::mojom::PageHandler> secondary_remote;
+    WidgetPlatformPageHandler secondary_handler(
+        secondary_remote.BindNewPipeAndPassReceiver(),
+        secondary_page.BindAndGetRemote(), &prefs_, module_id_details_,
+        MakeLegacyModuleIdsGetter(), /*end_preview_on_update=*/false);
+
+    // `StrictMock` verifies `mock_page_` receives no notification.
+    WidgetPlatformStatePtr secondary_state =
+        CapturePush([&] { secondary_handler.UpdateWidgetPlatformState(); },
+                    &secondary_page);
+    ASSERT_TRUE(secondary_state);
+    EXPECT_TRUE(secondary_state->previewing);
+    EXPECT_EQ(presets_pref().FindBool(ntp::kWidgetPlatformPreviewingKey), true);
+  }
+
+  state = CaptureUpdateState();
+  ASSERT_TRUE(state);
+  EXPECT_EQ(state->active_preset_id, ntp::kClassicWidgetPresetId);
+  EXPECT_FALSE(state->previewing);
+  EXPECT_EQ(presets_pref().FindBool(ntp::kWidgetPlatformPreviewingKey), false);
+}
+
+TEST_F(WidgetPlatformPageHandlerTest,
+       SetWidgetModulesDisabledEndsPreviewOnlyWhenEnablingOnClassic) {
+  legacy_module_ids_.clear();
+  ASSERT_TRUE(CaptureUpdateState());
+
+  // Disabling a widget on `classic` does not end the onboarding preview.
+  WidgetPlatformStatePtr state = CapturePush([&] {
+    ntp::SetWidgetModulesDisabled(&prefs_, {ntp_modules::kDriveModuleId},
+                                  /*disabled=*/true);
+  });
+  ASSERT_TRUE(state);
+  EXPECT_TRUE(state->previewing);
+
+  // Enabling a widget on `classic` ends the preview immediately in one push.
+  state = CapturePush([&] {
+    ntp::SetWidgetModulesDisabled(&prefs_, {ntp_modules::kDriveModuleId},
+                                  /*disabled=*/false);
+  });
+  ASSERT_TRUE(state);
+  EXPECT_FALSE(state->previewing);
+  EXPECT_THAT(state->layout, ElementsAre(MatchesLayoutItem(
+                                 ntp_modules::kDriveModuleId, 1, 1, true)));
+  EXPECT_EQ(presets_pref().FindBool(ntp::kWidgetPlatformPreviewingKey), false);
+
+  // Re-enabling a widget while previewing a non-`classic` preset (e.g. Undo on
+  // `productivity`) keeps the preview open on the current page.
+  ASSERT_TRUE(CapturePush([&] {
+    handler_->SetActiveWidgetPreset(ntp::kProductivityWidgetPresetId, true);
+  }));
+  ASSERT_TRUE(CapturePush([&] {
+    ntp::SetWidgetModulesDisabled(&prefs_, {ntp_modules::kDriveModuleId},
+                                  /*disabled=*/true);
+  }));
+  state = CapturePush([&] {
+    ntp::SetWidgetModulesDisabled(&prefs_, {ntp_modules::kDriveModuleId},
+                                  /*disabled=*/false);
+  });
+  ASSERT_TRUE(state);
+  EXPECT_EQ(state->active_preset_id, ntp::kProductivityWidgetPresetId);
+  EXPECT_TRUE(state->previewing);
+  EXPECT_EQ(presets_pref().FindBool(ntp::kWidgetPlatformPreviewingKey), true);
 }
 
 TEST_F(WidgetPlatformPageHandlerTest, SetActiveWidgetPresetTogglesPreviewing) {
@@ -1575,6 +1712,7 @@ TEST_F(WidgetPlatformPageHandlerTest,
   WidgetPlatformStatePtr state = CaptureUpdateState();
   ASSERT_TRUE(state);
   EXPECT_EQ(state->active_preset_id, ntp::kClassicWidgetPresetId);
+  EXPECT_TRUE(state->previewing);
   EXPECT_THAT(state->layout, IsEmpty());
 
   const base::ListValue* saved_classic =
@@ -2186,11 +2324,11 @@ TEST_F(WidgetPlatformPageHandlerTest,
 }
 
 TEST_F(WidgetPlatformPageHandlerTest,
-       ResetWidgetPresetRestoresLegacySeededClassicWhilePreviewingAndSyncs) {
+       ResetWidgetPresetRestoresLegacySeededClassicAndSyncs) {
   WidgetPlatformStatePtr initial_state = CaptureUpdateState();
   ASSERT_TRUE(initial_state);
   ASSERT_EQ(initial_state->active_preset_id, ntp::kClassicWidgetPresetId);
-  ASSERT_TRUE(initial_state->previewing);
+  ASSERT_FALSE(initial_state->previewing);
   ASSERT_EQ(initial_state->layout.size(), 4u);
   ASSERT_EQ(legacy_module_ids_getter_call_count_, 1);
   const base::ListValue initial_productivity =
@@ -2217,11 +2355,11 @@ TEST_F(WidgetPlatformPageHandlerTest,
 
   ASSERT_TRUE(reset_state);
   EXPECT_EQ(reset_state->active_preset_id, ntp::kClassicWidgetPresetId);
-  EXPECT_TRUE(reset_state->previewing);
+  EXPECT_FALSE(reset_state->previewing);
   EXPECT_THAT(reset_state->layout, IsEmpty());
   ASSERT_TRUE(second_state);
   EXPECT_EQ(second_state->active_preset_id, ntp::kClassicWidgetPresetId);
-  EXPECT_TRUE(second_state->previewing);
+  EXPECT_FALSE(second_state->previewing);
   EXPECT_THAT(second_state->layout, IsEmpty());
   EXPECT_EQ(legacy_module_ids_getter_call_count_, 1);
 

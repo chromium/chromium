@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "base/check.h"
+#include "base/containers/flat_map.h"
 #include "base/functional/bind.h"
 #include "base/i18n/icubridge/icu_bridge.h"
 #include "base/i18n/icubridge/list_formatter.h"
@@ -240,11 +241,25 @@ bool IsPreviewing(const base::DictValue& root) {
   return root.FindBool(ntp::kWidgetPlatformPreviewingKey).value_or(true);
 }
 
+bool HasEnabledEligibleWidget(
+    const base::DictValue& root,
+    std::string_view preset_id,
+    const base::flat_map<std::string, int>& eligible_module_name_ids) {
+  return std::ranges::any_of(
+      ReadPresetLayout(root, preset_id), [&](const WidgetLayoutItemPtr& item) {
+        return item->enabled &&
+               eligible_module_name_ids.contains(item->module_id);
+      });
+}
+
 // Returns whether `UpdateWidgetPlatformState()` should end an active preview:
 // true once the impression cap is reached, a preset has been selected during
-// onboarding, or a non-default preset is already stored while previewing.
-bool ShouldEndPreviewOnUpdate(const base::DictValue& root,
-                              const PrefService* pref_service) {
+// onboarding, a non-default preset is already active, or the active preset
+// already has an enabled eligible widget.
+bool ShouldEndPreviewOnUpdate(
+    const base::DictValue& root,
+    const PrefService* pref_service,
+    const base::flat_map<std::string, int>& eligible_module_name_ids) {
   if (!IsPreviewing(root)) {
     return false;
   }
@@ -258,12 +273,15 @@ bool ShouldEndPreviewOnUpdate(const base::DictValue& root,
     return true;
   }
   const std::optional<std::string> active_id = GetStoredActivePresetId(root);
-  return active_id.has_value() && *active_id != ntp::kClassicWidgetPresetId;
+  return active_id.has_value() &&
+         (*active_id != ntp::kClassicWidgetPresetId ||
+          HasEnabledEligibleWidget(root, *active_id, eligible_module_name_ids));
 }
 
 void SavePresetLayout(PrefService* pref_service,
                       std::string_view preset_id,
-                      const std::vector<WidgetLayoutItemPtr>& items) {
+                      const std::vector<WidgetLayoutItemPtr>& items,
+                      bool end_preview = false) {
   base::ListValue list;
   list.reserve(items.size());
   for (const auto& item : items) {
@@ -280,6 +298,9 @@ void SavePresetLayout(PrefService* pref_service,
   base::DictValue* presets = root.EnsureDict(ntp::kWidgetPlatformPresetsKey);
   base::DictValue* preset_dict = presets->EnsureDict(preset_id);
   preset_dict->Set(ntp::kWidgetPresetLayoutKey, std::move(list));
+  if (end_preview) {
+    root.Set(ntp::kWidgetPlatformPreviewingKey, false);
+  }
   pref_service->SetDict(ntp_prefs::kNtpWidgetPlatformPresets, std::move(root));
 }
 
@@ -349,7 +370,11 @@ void SetWidgetModulesDisabled(PrefService* pref_service,
     return;
   }
 
-  SavePresetLayout(pref_service, *active_preset_id, items);
+  // Enabling a widget on `classic` ends onboarding preview immediately so the
+  // onboarding banner does not remain above the newly added widget.
+  const bool end_preview =
+      !disabled && *active_preset_id == ntp::kClassicWidgetPresetId;
+  SavePresetLayout(pref_service, *active_preset_id, items, end_preview);
 }
 
 bool IsFocusModeEnabled(const PrefService* pref_service) {
@@ -411,17 +436,21 @@ void WidgetPlatformPageHandler::UpdateWidgetPlatformState() {
   bool modified = PopulateMissingBuiltInPresets(updated, pref_service_,
                                                 legacy_module_ids_getter_);
 
-  // Without an active preset, onboarding starts by previewing `classic`.
+  // Without an active preset, initialize to `classic` and only start
+  // onboarding preview when `classic` has no enabled eligible widgets.
   if (!GetStoredActivePresetId(updated).has_value()) {
     updated.Set(ntp::kWidgetPlatformActivePresetIdKey,
                 ntp::kClassicWidgetPresetId);
-    updated.Set(ntp::kWidgetPlatformPreviewingKey, true);
+    updated.Set(ntp::kWidgetPlatformPreviewingKey,
+                !HasEnabledEligibleWidget(updated, ntp::kClassicWidgetPresetId,
+                                          eligible_module_name_ids_));
     modified = true;
   }
 
   // Ending a pending preview keeps the active preset.
   if (end_preview_on_update_ &&
-      ShouldEndPreviewOnUpdate(updated, pref_service_)) {
+      ShouldEndPreviewOnUpdate(updated, pref_service_,
+                               eligible_module_name_ids_)) {
     updated.Set(ntp::kWidgetPlatformPreviewingKey, false);
     modified = true;
   }

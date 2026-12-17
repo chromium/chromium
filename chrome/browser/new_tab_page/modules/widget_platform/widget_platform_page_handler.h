@@ -57,7 +57,8 @@ std::set<std::string> GetEnabledWidgetModuleIds(
 
 // Updates the `enabled` state of `module_ids` in the active preset stored in
 // `ntp_prefs::kNtpWidgetPlatformPresets`. Re-enabled modules preserve their
-// saved size and are moved to the end of the layout.
+// saved size and are moved to the end of the layout. Enabling a module on
+// `classic` while previewing also ends the onboarding preview.
 void SetWidgetModulesDisabled(PrefService* pref_service,
                               const std::vector<std::string>& module_ids,
                               bool disabled);
