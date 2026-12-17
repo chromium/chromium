@@ -3841,12 +3841,6 @@ deps = {
       'condition': 'checkout_src_internal',
   },
 
-  'src/components/record_replay/internal': {
-      'url': Var('chrome_git') + '/chrome/components/record_replay.git' + '@' +
-        '0b41acf3313cd01d274d997287e0fec258bd5016',
-      'condition': 'checkout_src_internal',
-  },
-
   'src/components/resources/default_100_percent/google_chrome': {
       'url': Var('chrome_git') + '/chrome/components/default_100_percent/google_chrome.git' + '@' +
         'd42e394170bb38d81f43e5caefcfadbe0f694415',
