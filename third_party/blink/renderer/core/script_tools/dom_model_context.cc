@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/core/script_tools/dom_model_context.h"
 
+#include "third_party/blink/renderer/bindings/core/v8/v8_execute_tool_options.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_model_context_register_tool_options.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/event_target_names.h"
@@ -32,7 +33,8 @@ ScriptPromise<IDLSequence<Tool>> DOMModelContext::getTools(
 ScriptPromise<IDLNullable<IDLString>> DOMModelContext::executeTool(
     ScriptState* script_state,
     Tool* tool) {
-  return model_context_->LegacyExecuteTool(script_state, tool, ScriptObject());
+  return model_context_->ExecuteRemoteTool(script_state, tool, ScriptObject(),
+                                           /*signal=*/nullptr);
 }
 
 ScriptPromise<IDLNullable<IDLString>> DOMModelContext::executeTool(
@@ -40,8 +42,9 @@ ScriptPromise<IDLNullable<IDLString>> DOMModelContext::executeTool(
     Tool* tool,
     ScriptObject input_object,
     const ExecuteToolOptions* options) {
-  return model_context_->LegacyExecuteTool(script_state, tool, input_object,
-                                           options);
+  return model_context_->ExecuteRemoteTool(
+      script_state, tool, input_object,
+      options && options->hasSignal() ? options->signal() : nullptr);
 }
 
 ScriptPromise<IDLUndefined> DOMModelContext::resumeTool(

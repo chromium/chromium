@@ -10866,6 +10866,7 @@ interface Tool
     getter source
     getter title
     method constructor
+    method execute
 interface ToolActivatedEvent : Event
     attribute @@toStringTag
     getter toolName

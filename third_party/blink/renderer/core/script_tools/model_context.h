@@ -33,7 +33,6 @@ class DOMException;
 class Document;
 class Element;
 class ExceptionState;
-class ExecuteToolOptions;
 class SourceLocation;
 class ModelContext;
 class ModelContextGetToolOptions;
@@ -165,15 +164,16 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
   ScriptPromise<IDLSequence<Tool>> LegacyGetTools(
       ScriptState* script_state,
       const ModelContextGetToolOptions* options = nullptr);
-  // Used by the `document.modelContext` web API. `input_object` is empty when
-  // the argument was omitted or explicitly `undefined`, in which case we
+  // Used by the `document.modelContext.executeTool()` and `Tool.execute()` web
+  // APIs. Executes `tool` on behalf of this document. `input_object` is empty
+  // when the argument was omitted or explicitly `undefined`, in which case we
   // manually treat it as an empty object, by constructing a new one in its
-  // place.
-  ScriptPromise<IDLNullable<IDLString>> LegacyExecuteTool(
+  // place. `signal` is null if no signal was passed.
+  ScriptPromise<IDLNullable<IDLString>> ExecuteRemoteTool(
       ScriptState* script_state,
       Tool* tool,
       ScriptObject input_object,
-      const ExecuteToolOptions* options = nullptr);
+      AbortSignal* signal);
   ScriptPromise<IDLUndefined> ResumeTool(ScriptState* script_state,
                                          const String& token,
                                          V8ToolExecuteCallback* callback);

@@ -6,9 +6,16 @@
 
 #include "third_party/blink/renderer/bindings/core/v8/script_value.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_tool_annotations.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_tool_execute_options.h"
+#include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/dom_exception.h"
+#include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/dom_window.h"
 #include "third_party/blink/renderer/core/frame/frame.h"
+#include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/script_tools/json_helpers.h"
+#include "third_party/blink/renderer/core/script_tools/model_context.h"
+#include "third_party/blink/renderer/core/script_tools/model_context_supplement.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/v8_binding.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
@@ -60,17 +67,20 @@ Tool* Tool::TryCreate(ScriptState& script_state,
   }
 
   return MakeGarbageCollected<Tool>(
-      PassKey(), frame->DomWindow(), exposed_tool.origin,
-      exposed_tool.tool->Clone(), input_schema, output_schema);
+      PassKey(), ExecutionContext::From(&script_state), frame->DomWindow(),
+      exposed_tool.origin, exposed_tool.tool->Clone(), input_schema,
+      output_schema);
 }
 
 Tool::Tool(PassKey,
+           ExecutionContext* context,
            DOMWindow* source,
            scoped_refptr<const SecurityOrigin> origin,
            mojom::blink::ScriptToolPtr script_tool,
            const ScriptValue& input_schema,
            const ScriptValue& output_schema)
-    : source_(source),
+    : ExecutionContextClient(context),
+      source_(source),
       origin_(std::move(origin)),
       script_tool_(std::move(script_tool)) {
   CHECK(source_);
@@ -102,6 +112,7 @@ void Tool::Trace(Visitor* visitor) const {
   visitor->Trace(input_schema_);
   visitor->Trace(output_schema_);
   ScriptWrappable::Trace(visitor);
+  ExecutionContextClient::Trace(visitor);
 }
 
 const String& Tool::name() const {
@@ -171,6 +182,31 @@ ScriptObject Tool::annotations(ScriptState* script_state) const {
   annotations->setConsequentialHint(script_tool_annotations.consequential);
   annotations->setDebugging(script_tool_annotations.debugging);
   return ScriptObject::From(script_state, annotations);
+}
+
+ScriptPromise<IDLNullable<IDLString>> Tool::execute(
+    ScriptState* script_state,
+    ScriptObject input_object,
+    const ToolExecuteOptions* options) {
+  // The caller is the document of this `Tool`'s relevant global object, which
+  // is where the `Tool` was handed out. `GetExecutionContext()` is null once
+  // that context is destroyed, and is otherwise a window since `Tool` is only
+  // exposed to windows.
+  auto* window = To<LocalDOMWindow>(GetExecutionContext());
+  if (!window) {
+    return ScriptPromise<IDLNullable<IDLString>>::RejectWithDOMException(
+        script_state,
+        MakeGarbageCollected<DOMException>(DOMExceptionCode::kInvalidStateError,
+                                           "The document is not active."));
+  }
+  // `script_state` is this `Tool`'s relevant realm, which is the realm it was
+  // created in, so the promise's realm lives as long as the caller's
+  // `ModelContext`.
+  DCHECK_EQ(ExecutionContext::From(script_state), GetExecutionContext());
+  return ModelContextSupplement::modelContext(*window->document())
+      ->ExecuteRemoteTool(
+          script_state, this, input_object,
+          options && options->hasSignal() ? options->signal() : nullptr);
 }
 
 }  // namespace blink

@@ -16,7 +16,6 @@
 #include "third_party/blink/renderer/bindings/core/v8/capture_source_location.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
-#include "third_party/blink/renderer/bindings/core/v8/v8_execute_tool_options.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_model_context_get_tool_options.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_model_context_tool.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_natural_language_properties.h"
@@ -1407,11 +1406,11 @@ void ModelContext::OnGetScriptToolsCompleted(
   resolver->Resolve(result_tools);
 }
 
-ScriptPromise<IDLNullable<IDLString>> ModelContext::LegacyExecuteTool(
+ScriptPromise<IDLNullable<IDLString>> ModelContext::ExecuteRemoteTool(
     ScriptState* script_state,
     Tool* tool,
     ScriptObject input_object,
-    const ExecuteToolOptions* options) {
+    AbortSignal* signal) {
   if (!document_->IsActive()) {
     return ScriptPromise<IDLNullable<IDLString>>::RejectWithDOMException(
         script_state,
@@ -1466,8 +1465,7 @@ ScriptPromise<IDLNullable<IDLString>> ModelContext::LegacyExecuteTool(
   ToolInvocationToken invocation_id;
 
   std::unique_ptr<ScopedAbortState> scoped_abort_state;
-  if (options && options->hasSignal()) {
-    AbortSignal* signal = options->signal();
+  if (signal) {
     if (signal->aborted()) {
       resolver->Reject(signal->reason(resolver->GetScriptState()));
       return promise;

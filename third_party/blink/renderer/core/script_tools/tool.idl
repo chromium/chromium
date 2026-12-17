@@ -2,13 +2,18 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+dictionary ToolExecuteOptions {
+  AbortSignal signal;
+};
+
 // https://webmachinelearning.github.io/webmcp/#tool
 //
 // An immutable snapshot of a tool registered by some document, returned by
-// `ModelContext#getTools()`. Each `Tool` is backed by a non-web-exposed,
-// unguessable identifier that is minted when the tool is registered, so that
-// `executeTool()` always targets the exact tool returned by `getTools()`, even
-// if a tool with the same name is unregistered and re-registered in between.
+// `ModelContext#getTools()` and in `ToolSource#tools`. Each `Tool` is backed
+// by a non-web-exposed, unguessable identifier that is minted when the tool is
+// registered, so that executing it always targets the exact tool it was
+// returned for, even if a tool with the same name is unregistered and
+// re-registered in between.
 [
     Exposed=Window,
     SecureContext,
@@ -42,4 +47,13 @@
   [CallWith=ScriptState, CachedAttribute=IsSnapshotDirty] readonly attribute object? inputSchema;
   [CallWith=ScriptState, CachedAttribute=IsSnapshotDirty] readonly attribute object? outputSchema;
   [CallWith=ScriptState, CachedAttribute=IsSnapshotDirty] readonly attribute object? annotations;
+
+  // Executes this tool on behalf of the document of this `Tool`'s relevant
+  // global object, and resolves with the stringified result of the tool's
+  // execution, like `ModelContext#executeTool()`. Like that method, this
+  // requires the `tools` permissions policy.
+  [CallWith=ScriptState, RuntimeEnabled=WebMCPv2] Promise<DOMString?> execute(
+      optional object inputObject,
+      optional ToolExecuteOptions options = {}
+  );
 };

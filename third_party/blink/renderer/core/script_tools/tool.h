@@ -9,7 +9,9 @@
 #include "base/types/pass_key.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/content_extraction/script_tools.mojom-blink.h"
+#include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
 #include "third_party/blink/renderer/core/core_export.h"
+#include "third_party/blink/renderer/core/execution_context/execution_context_lifecycle_observer.h"
 #include "third_party/blink/renderer/platform/bindings/script_wrappable.h"
 #include "third_party/blink/renderer/platform/bindings/trace_wrapper_v8_reference.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
@@ -19,10 +21,12 @@
 namespace blink {
 
 class DOMWindow;
+class ExecutionContext;
 class ScriptObject;
 class ScriptState;
 class ScriptValue;
 class SecurityOrigin;
+class ToolExecuteOptions;
 
 // The web-exposed representation of a tool registered via WebMCP.
 //
@@ -31,30 +35,34 @@ class SecurityOrigin;
 // nothing mutates it afterwards.
 //
 // Critically, a `Tool` carries the non-web-exposed `tool_id` of the tool it
-// describes. `ModelContext.executeTool()` routes on that identifier rather
-// than on the tool's name, so a caller holding a `Tool` for a tool that has
-// since been unregistered will fail to execute, instead of silently executing
-// a *different* tool that happens to have since been registered under the same
-// name.
-class CORE_EXPORT Tool final : public ScriptWrappable {
+// describes. `Tool.execute()` and `ModelContext.executeTool()` route on that
+// identifier rather than on the tool's name, so a caller holding a `Tool` for a
+// tool that has since been unregistered will fail to execute, instead of
+// silently executing a *different* tool that happens to have since been
+// registered under the same name.
+class CORE_EXPORT Tool final : public ScriptWrappable,
+                               public ExecutionContextClient {
   DEFINE_WRAPPERTYPEINFO();
 
  public:
   using PassKey = base::PassKey<Tool>;
 
   // Creates a `Tool` for `exposed_tool` in `script_state`'s realm, which must
-  // be valid and entered. Returns null on failure: if `exposed_tool`'s frame no
+  // be valid and entered. `execute()` executes the tool on behalf of that
+  // realm's document. Returns null on failure: if `exposed_tool`'s frame no
   // longer exists, or its schemas can't be parsed.
   static Tool* TryCreate(ScriptState& script_state,
                          const mojom::blink::ExposedScriptTool& exposed_tool);
 
-  // `source` is the (non-null) window of the document that registered the
-  // tool, and `origin` is that document's origin; `script_tool` is a snapshot
-  // of the tool's state. `input_schema` and `output_schema` are the
-  // `input_schema` and `output_schema` of `script_tool`'s natural language
-  // properties already parsed into script values, and are each empty iff the
-  // corresponding member is null or absent.
+  // `context` is the execution context of the realm the `Tool` is exposed to
+  // (its relevant global object). `source` is the (non-null) window of the
+  // document that registered the tool, and `origin` is that document's origin;
+  // `script_tool` is a snapshot of the tool's state. `input_schema` and
+  // `output_schema` are the `input_schema` and `output_schema` of
+  // `script_tool`'s natural language properties already parsed into script
+  // values, and are each empty iff the corresponding member is null or absent.
   Tool(PassKey,
+       ExecutionContext* context,
        DOMWindow* source,
        scoped_refptr<const SecurityOrigin> origin,
        mojom::blink::ScriptToolPtr script_tool,
@@ -86,6 +94,12 @@ class CORE_EXPORT Tool final : public ScriptWrappable {
   ScriptObject inputSchema(ScriptState* script_state) const;
   ScriptObject outputSchema(ScriptState* script_state) const;
   ScriptObject annotations(ScriptState* script_state) const;
+  // `input_object` is empty when the argument was omitted or explicitly
+  // `undefined`. `options` is null when the argument was omitted.
+  ScriptPromise<IDLNullable<IDLString>> execute(
+      ScriptState* script_state,
+      ScriptObject input_object = ScriptObject(),
+      const ToolExecuteOptions* options = nullptr);
 
   // The `[CachedAttribute]` invalidation predicate for `inputSchema`,
   // `outputSchema`, and `annotations`. `this` is an immutable snapshot, so the
