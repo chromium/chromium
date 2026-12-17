@@ -171,11 +171,6 @@ BASE_FEATURE(kBackgroundNotPerceptibleBinding, FEATURE_ENABLED_BY_DEFAULT);
 // on warm tab switches.
 BASE_FEATURE(kKeepNotPerceptibleBinding, FEATURE_DISABLED_BY_DEFAULT);
 
-// If enabled, post registering PowerMonitor broadcast receiver to a background
-// thread,
-BASE_FEATURE(kPostPowerMonitorBroadcastReceiverInitToBackground,
-             FEATURE_ENABLED_BY_DEFAULT);
-
 // Use a single connection and rebindService() to manage the binding to a child
 // process service.
 BASE_FEATURE(kRebindingChildServiceConnectionController,

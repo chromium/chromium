@@ -87,12 +87,7 @@ public class PowerMonitor {
         ThreadUtils.assertOnUiThread();
         if (sIsInitRequested) return;
         sIsInitRequested = true;
-        if (BaseFeatureMap.isEnabled(
-                BaseFeatures.POST_POWER_MONITOR_BROADCAST_RECEIVER_INIT_TO_BACKGROUND)) {
-            PostTask.postTask(TaskTraits.BEST_EFFORT_MAY_BLOCK, PowerMonitor::createInternal);
-        } else {
-            createInternal();
-        }
+        PostTask.postTask(TaskTraits.BEST_EFFORT_MAY_BLOCK, PowerMonitor::createInternal);
     }
 
     private static void createInternal() {

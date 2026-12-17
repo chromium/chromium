@@ -18,7 +18,6 @@ namespace {
 const base::Feature* const kFeaturesExposedToJava[] = {
     &features::kBackgroundNotPerceptibleBinding,
     &features::kKeepNotPerceptibleBinding,
-    &features::kPostPowerMonitorBroadcastReceiverInitToBackground,
     &features::kRebindingChildServiceConnectionController,
     &features::kRebindServiceBatchApi,
     &features::kSplitScreenImeInsetVisibility,

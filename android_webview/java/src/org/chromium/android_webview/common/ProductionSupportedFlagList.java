@@ -978,10 +978,6 @@ public final class ProductionSupportedFlagList {
                 NetFeatures.POST_HANDSHAKE_IP_POOLING_ALL_ENDPOINTS,
                 "Enables post-handshake IP pooling against all resolved endpoints."),
         Flag.baseFeature(
-                BaseFeatures.POST_POWER_MONITOR_BROADCAST_RECEIVER_INIT_TO_BACKGROUND,
-                "If enabled, it posts PowerMonitor broadcast receiver init to a background"
-                        + " thread."),
-        Flag.baseFeature(
                 BlinkFeatures.PRECOMPILE_INLINE_SCRIPTS,
                 "If enabled, inline scripts will be stream compiled using a background HTML"
                         + " scanner."),
