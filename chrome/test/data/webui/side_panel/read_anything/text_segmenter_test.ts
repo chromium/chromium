@@ -7,7 +7,8 @@
 // found in the LICENSE file.
 import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 
-import {groupOpeningPunctuationWithNextSentence, textEndsWithOpeningPunctuation, TextSegmenter} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import type {JoinedText} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {groupOpeningPunctuationWithNextSentence, groupSuperscriptsWithPreviousSentence, textEndsWithOpeningPunctuation, TextSegmenter} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertDeepEquals, assertEquals, assertNull} from 'chrome-untrusted://webui-test/chai_assert.js';
 
 import {setupTestEnvironment} from './common.js';
@@ -18,6 +19,92 @@ suite('TextSegmenter', () => {
 
   setup(() => {
     audioBrowserProxy = setupTestEnvironment().audioBrowserProxy;
+  });
+
+  suite('groupSuperscriptsWithPreviousSentence', () => {
+    interface FakeNode {
+      text: string;
+      isSuperscript: boolean;
+    }
+
+    // Combines the nodes' text, marking nodes given as [text] as superscripts.
+    function join(nodes: Array<string|[string]>): JoinedText<FakeNode> {
+      const joined: JoinedText<FakeNode> = {text: '', nodeOffsets: []};
+      for (const node of nodes) {
+        const isSuperscript = Array.isArray(node);
+        const text = isSuperscript ? node[0] : node;
+        joined.nodeOffsets.push(
+            {node: {text, isSuperscript}, startOffset: joined.text.length});
+        joined.text += text;
+      }
+      return joined;
+    }
+
+    function group(nodes: Array<string|[string]>) {
+      const joined = join(nodes);
+      const sentences = TextSegmenter.getInstance().getSentences(joined.text);
+      return groupSuperscriptsWithPreviousSentence(
+          sentences, joined, node => node.isSuperscript, node => node.text);
+    }
+
+    test('moves a leading superscript to the previous sentence', () => {
+      assertDeepEquals(
+          [
+            {text: 'This is a fact. [1]', index: 0},
+            {text: ' And another.', index: 19},
+          ],
+          group(['This is a fact. ', ['[1]'], ' And another.']));
+    });
+
+    test('moves a superscript with no space before it', () => {
+      assertDeepEquals(
+          [
+            {text: 'This is a fact.[1]', index: 0},
+            {text: ' And another.', index: 18},
+          ],
+          group(['This is a fact.', ['[1]'], ' And another.']));
+    });
+
+    test('moves several superscripts in a row', () => {
+      assertDeepEquals(
+          [
+            {text: 'This is a fact. [1][2]', index: 0},
+            {text: ' And another.', index: 22},
+          ],
+          group(['This is a fact. ', ['[1]'], ['[2]'], ' And another.']));
+    });
+
+    test('removes a sentence that is only a superscript', () => {
+      assertDeepEquals(
+          [{text: 'The end. [Note]', index: 0}],
+          group(['The end. ', ['[Note]']]));
+    });
+
+    test('leaves superscripts after other text in the sentence', () => {
+      assertDeepEquals(
+          [
+            {text: 'One fact. ', index: 0},
+            {text: 'As shown[2] here.', index: 10},
+          ],
+          group(['One fact. ', 'As shown', ['[2]'], ' here.']));
+    });
+
+    test('keeps grouping after a sentence that was only a superscript', () => {
+      assertDeepEquals(
+          [
+            {text: 'The end. [Note]', index: 0},
+            {text: 'Next one. [2]', index: 16},
+            {text: ' Last.', index: 29},
+          ],
+          group([
+            'The end. ',
+            ['[Note]'],
+            '\n',
+            'Next one. ',
+            ['[2]'],
+            ' Last.',
+          ]));
+    });
   });
 
   test('textEndsWithOpeningPunctuation', () => {
