@@ -238,16 +238,22 @@ bool IsValidRole(ax::mojom::blink::Role role) {
 
 void AddIntListAttributeFromObjects(ax::mojom::blink::IntListAttribute attr,
                                     const AXObject::AXObjectVector& objects,
-                                    ui::AXNodeData* node_data) {
+                                    ui::AXNodeData* node_data,
+                                    bool include_ignored = false) {
   DCHECK(node_data);
+  if (objects.empty()) {
+    return;
+  }
   std::vector<int32_t> ids;
-  for (const auto& obj : objects) {
-    if (!obj->IsIgnored()) {
+  ids.reserve(objects.size());
+  for (const Member<AXObject>& obj : objects) {
+    if (include_ignored || !obj->IsIgnored()) {
       ids.push_back(obj->AXObjectID());
     }
   }
-  if (!ids.empty())
+  if (!ids.empty()) {
     node_data->AddIntListAttribute(attr, ids);
+  }
 }
 
 // Returns true if |target| satisfies the Author MUST requirements for
@@ -1588,17 +1594,207 @@ void AXObject::SerializeChildTreeID(ui::AXNodeData* node_data) const {
   node_data->AddChildTreeId(child_tree_id);
 }
 
-void AXObject::SerializeChooserPopupAttributes(ui::AXNodeData* node_data) const {
-  AXObject* chooser_popup = ChooserPopup();
-  if (!chooser_popup)
-    return;
+ax::mojom::blink::HasPopup AXObject::ComputeHasPopupForSerialization() const {
+  ax::mojom::blink::HasPopup has_popup = HasPopup();
+  if (has_popup != ax::mojom::blink::HasPopup::kFalse) {
+    return has_popup;
+  }
+  const ax::mojom::blink::Role role = RoleValue();
+  if (role == ax::mojom::blink::Role::kPopUpButton ||
+      role == ax::mojom::blink::Role::kComboBoxSelect) {
+    return ax::mojom::blink::HasPopup::kMenu;
+  }
+  if (ui::IsComboBox(role)) {
+    return ax::mojom::blink::HasPopup::kListbox;
+  }
+  return ax::mojom::blink::HasPopup::kFalse;
+}
 
-  int32_t chooser_popup_id = chooser_popup->AXObjectID();
-  auto controls_ids = base::ToVector(node_data->GetIntListAttribute(
-      ax::mojom::blink::IntListAttribute::kControlsIds));
-  controls_ids.push_back(chooser_popup_id);
-  node_data->AddIntListAttribute(
-      ax::mojom::blink::IntListAttribute::kControlsIds, controls_ids);
+void AXObject::CollectImplicitActions(AXObjectVector& actions_out) const {
+  // Serialize implicit actions for the following roles only.
+  const ax::mojom::blink::Role role = RoleValue();
+  if (role != ax::mojom::blink::Role::kMenuItem &&
+      role != ax::mojom::blink::Role::kListBoxOption &&
+      role != ax::mojom::blink::Role::kMenuListOption) {
+    return;
+  }
+
+  // Sometimes the children of these elements are nested in a generic container,
+  // skip the container to reach the actions we wish to surface.
+  const AXObjectVector& children = ChildrenIncludingIgnored();
+  const AXObject* only_child =
+      children.size() == 1 ? children[0].Get() : nullptr;
+  const ax::mojom::blink::Role only_child_role =
+      only_child ? only_child->RoleValue() : ax::mojom::blink::Role::kUnknown;
+  const bool has_container =
+      only_child_role == ax::mojom::blink::Role::kGenericContainer ||
+      only_child_role == ax::mojom::blink::Role::kNone;
+  const AXObjectVector& potential_actions =
+      has_container ? only_child->ChildrenIncludingIgnored() : children;
+
+  for (const Member<AXObject>& child : potential_actions) {
+    const ax::mojom::blink::Role child_role = child->RoleValue();
+    if ((child_role == ax::mojom::blink::Role::kButton ||
+         child_role == ax::mojom::blink::Role::kLink) &&
+        IsValidAriaActionsTarget(*child)) {
+      actions_out.push_back(child);
+    }
+  }
+}
+
+AXObject::AXObjectVector AXObject::ActionsForSerialization() const {
+  AXObjectVector actions;
+  const Element* element = GetElement();
+  const ax::mojom::blink::Role role = RoleValue();
+  if (RuntimeEnabledFeatures::AriaActionsEnabled() && element &&
+      RoleSupportsAriaAttribute(role, html_names::kAriaActionsAttr)) {
+    AXObjectVector action_targets =
+        RelationVectorFromAria(html_names::kAriaActionsAttr);
+    if (!action_targets.empty()) {
+      HeapHashSet<Member<AXObject>> seen_targets;
+      for (const Member<AXObject>& target : action_targets) {
+        if (seen_targets.insert(target).is_new_entry &&
+            IsValidAriaActionsTarget(*target) && !target->IsIgnored()) {
+          actions.push_back(target);
+        }
+      }
+    }
+  }
+
+  // Author-defined actions should take precedence over implicit ones.
+  if (RuntimeEnabledFeatures::AccessibilityImplicitActionsEnabled() &&
+      (!element || !HasAriaAttribute(*element, html_names::kAriaActionsAttr))) {
+    CollectImplicitActions(actions);
+  }
+
+  return actions;
+}
+
+AXObject::AXObjectVector AXObject::ControlsForSerialization() const {
+  AXObjectVector controls;
+  if (GetElement()) {
+    controls = RelationVectorFromAria(html_names::kAriaControlsAttr);
+    EraseIf(controls,
+            [](const Member<AXObject>& obj) { return obj->IsIgnored(); });
+  }
+
+  // Try to get an aria-controls listbox for an <input role="combobox">.
+  if (controls.empty()) {
+    if (AXObject* combobox_listbox = GetControlsListboxForTextfieldCombobox()) {
+      controls.push_back(combobox_listbox);
+    } else if (AXObject* scroller = GetControlsForOverflowNavigation()) {
+      controls.push_back(scroller);
+    } else if (AXObject* filter_listbox =
+                   GetControlsListboxForFilterableSelect()) {
+      controls.push_back(filter_listbox);
+    }
+  }
+
+  if (AXObject* chooser_popup = ChooserPopup()) {
+    controls.push_back(chooser_popup);
+  }
+
+  return controls;
+}
+
+AXObject::AXObjectVector AXObject::DetailsForSerialization(
+    std::optional<ax::mojom::blink::DetailsFrom>* details_from_out,
+    bool* has_interest_for_out) const {
+  if (details_from_out) {
+    *details_from_out = std::nullopt;
+  }
+  if (has_interest_for_out) {
+    *has_interest_for_out = false;
+  }
+
+  AXObjectVector details;
+  const Element* element = GetElement();
+  if (!element) {
+    return details;
+  }
+
+  details = RelationVectorFromAria(html_names::kAriaDetailsAttr);
+  EraseIf(details,
+          [](const Member<AXObject>& obj) { return obj->IsIgnored(); });
+
+  // An interest invoker exposes that it has a rich hint, even while the hint is
+  // hidden, and regardless of whether a details relation is set below. See
+  // https://open-ui.org/components/interest-invokers.explainer/#rich-hints-aka-hovercards-or-other
+  AXObject* rich_hint = GetRichHintTargetPopover();
+  if (rich_hint && has_interest_for_out) {
+    *has_interest_for_out = true;
+  }
+
+  // aria-details was used -- it may have set a relation, unless the attribute
+  // value did not point to valid elements (e.g aria-details=""). Whether it
+  // actually set the relation or not, the author's intent in using the
+  // aria-details attribute is understood to mean that no automatic relation
+  // should be set.
+  if (HasAriaAttribute(*element, html_names::kAriaDetailsAttr)) {
+    if (!details.empty() && details_from_out) {
+      *details_from_out = ax::mojom::blink::DetailsFrom::kAriaDetails;
+    }
+    return details;
+  }
+
+  AXObject* computed_target = nullptr;
+  std::optional<ax::mojom::blink::DetailsFrom> computed_details_from;
+
+  // Add aria-details for an interest invoker while its rich hint is open. As
+  // with the expanded state (see AXNodeObject::IsExpanded()), a rich hint
+  // interest invoker takes precedence over commandfor and popovertarget
+  // (combining them is an authoring error), even when the rich hint is closed.
+  if (rich_hint) {
+    auto* popover = To<HTMLElement>(rich_hint->GetElement());
+    if (popover->popoverOpen()) {
+      computed_target = GetPopoverForDetailsRelation(
+          *popover, /*exclude_plain_content=*/false);
+      computed_details_from = ax::mojom::blink::DetailsFrom::kInterestFor;
+    }
+  } else if (AXObject* command_for = GetCommandForElementForDetailsRelation()) {
+    // Add aria-details for a command invoker.
+    computed_target = command_for;
+    computed_details_from = ax::mojom::blink::DetailsFrom::kCommandfor;
+  } else if (AXObject* popover = GetPopoverTargetForInvoker()) {
+    // Add aria-details for a popover invoker.
+    computed_target = popover;
+    computed_details_from = ax::mojom::blink::DetailsFrom::kPopoverTarget;
+  } else if (AXObject* marker_target = GetScrollMarkerTarget()) {
+    // Add aria-details for a scroll marker pseudo-element.
+    computed_target = marker_target;
+    computed_details_from =
+        ax::mojom::blink::DetailsFrom::kCssScrollMarkerPseudoElement;
+  }
+
+  if (computed_target) {
+    details.clear();
+    details.push_back(computed_target);
+    if (details_from_out) {
+      *details_from_out = computed_details_from;
+    }
+  }
+
+  return details;
+}
+
+AXObject::AXObjectVector AXObject::FlowtoForSerialization() const {
+  if (!GetElement()) {
+    return AXObjectVector();
+  }
+  AXObjectVector flowto = RelationVectorFromAria(html_names::kAriaFlowtoAttr);
+  EraseIf(flowto, [](const Member<AXObject>& obj) { return obj->IsIgnored(); });
+  return flowto;
+}
+
+AXObject::AXObjectVector AXObject::ErrorMessageForSerialization(
+    ax::mojom::blink::InvalidState invalid_state) const {
+  if (invalid_state == ax::mojom::blink::InvalidState::kFalse) {
+    return AXObjectVector();
+  }
+  AXObjectVector error_messages = ErrorMessage();
+  EraseIf(error_messages,
+          [](const Member<AXObject>& obj) { return obj->IsIgnored(); });
+  return error_messages;
 }
 
 void AXObject::SerializeColorAttributes(ui::AXNodeData* node_data) const {
@@ -1608,41 +1804,8 @@ void AXObject::SerializeColorAttributes(ui::AXNodeData* node_data) const {
                                bg_color);
   }
 
-  if (RGBA32 color = GetColor())
+  if (RGBA32 color = GetColor()) {
     node_data->AddIntAttribute(ax::mojom::blink::IntAttribute::kColor, color);
-}
-
-void AXObject::SerializeImplicitActions(ui::AXNodeData* node_data) const {
-  // Serialize implicit actions for the following roles only.
-  if (RoleValue() != ax::mojom::blink::Role::kMenuItem &&
-      RoleValue() != ax::mojom::blink::Role::kListBoxOption &&
-      RoleValue() != ax::mojom::blink::Role::kMenuListOption) {
-    return;
-  }
-
-  // Sometimes the children of these elements are nested in a generic container,
-  // skip the container to reach the actions we wish to surface.
-  const AXObjectVector& children = ChildrenIncludingIgnored();
-  bool hasContainer =
-      children.size() == 1 &&
-      (children[0]->RoleValue() == ax::mojom::blink::Role::kGenericContainer ||
-       children[0]->RoleValue() == ax::mojom::blink::Role::kNone);
-  const AXObjectVector& potential_actions =
-      hasContainer ? children[0]->ChildrenIncludingIgnored() : children;
-
-  auto actions_ids = base::ToVector(node_data->GetIntListAttribute(
-      ax::mojom::blink::IntListAttribute::kActionsIds));
-  for (const auto& child : potential_actions) {
-    if ((child->RoleValue() == ax::mojom::blink::Role::kButton ||
-         child->RoleValue() == ax::mojom::blink::Role::kLink) &&
-        IsValidAriaActionsTarget(*child)) {
-      actions_ids.push_back(child->AXObjectID());
-    }
-  }
-
-  if (!actions_ids.empty()) {
-    node_data->AddIntListAttribute(
-        ax::mojom::blink::IntListAttribute::kActionsIds, actions_ids);
   }
 }
 
@@ -2112,14 +2275,10 @@ void AXObject::SerializeOtherScreenReaderAttributes(
     node_data->SetDefaultActionVerb(action);
   }
 
-  if (invalid_state != ax::mojom::blink::InvalidState::kFalse) {
-    AXObjectVector error_messages = ErrorMessage();
-    if (error_messages.size() > 0) {
-      AddIntListAttributeFromObjects(
-          ax::mojom::blink::IntListAttribute::kErrormessageIds, error_messages,
-          node_data);
-    }
-  }
+  AddIntListAttributeFromObjects(
+      ax::mojom::blink::IntListAttribute::kErrormessageIds,
+      ErrorMessageForSerialization(invalid_state), node_data,
+      /*include_ignored=*/true);
 
   if (ui::SupportsHierarchicalLevel(node_data->role) && HierarchicalLevel()) {
     node_data->AddIntAttribute(
@@ -2222,48 +2381,6 @@ void AXObject::SerializeScrollAttributes(ui::AXNodeData* node_data) const {
                              max_scroll_offset.x());
   node_data->AddIntAttribute(ax::mojom::blink::IntAttribute::kScrollYMax,
                              max_scroll_offset.y());
-}
-
-void AXObject::SerializeRelationAttributes(ui::AXNodeData* node_data) const {
-  // No need to call this for objects without an element, as relations are
-  // only possible between elements.
-  DCHECK(GetElement());
-
-  // TODO(accessibility) Consider checking role before serializing
-  // aria-activedescendant, aria-errormessage.
-
-  if (AXObject* active_descendant = ActiveDescendant()) {
-    node_data->AddIntAttribute(
-        ax::mojom::blink::IntAttribute::kActivedescendantId,
-        active_descendant->AXObjectID());
-  }
-
-  if (RuntimeEnabledFeatures::AriaActionsEnabled() &&
-      RoleSupportsAriaAttribute(RoleValue(), html_names::kAriaActionsAttr)) {
-    AXObjectVector action_targets =
-        RelationVectorFromAria(html_names::kAriaActionsAttr);
-    AXObjectVector valid_targets;
-    HeapHashSet<Member<AXObject>> seen_targets;
-    for (const auto& target : action_targets) {
-      if (seen_targets.insert(target).is_new_entry &&
-          IsValidAriaActionsTarget(*target)) {
-        valid_targets.push_back(target);
-      }
-    }
-    AddIntListAttributeFromObjects(
-        ax::mojom::blink::IntListAttribute::kActionsIds, valid_targets,
-        node_data);
-  }
-
-  AddIntListAttributeFromObjects(
-      ax::mojom::blink::IntListAttribute::kControlsIds,
-      RelationVectorFromAria(html_names::kAriaControlsAttr), node_data);
-  AddIntListAttributeFromObjects(
-      ax::mojom::blink::IntListAttribute::kDetailsIds,
-      RelationVectorFromAria(html_names::kAriaDetailsAttr), node_data);
-  AddIntListAttributeFromObjects(
-      ax::mojom::blink::IntListAttribute::kFlowtoIds,
-      RelationVectorFromAria(html_names::kAriaFlowtoAttr), node_data);
 }
 
 void AXObject::SerializeStyleAttributes(ui::AXNodeData* node_data) const {
@@ -2487,14 +2604,9 @@ void AXObject::SerializeUnignoredAttributes(ui::AXNodeData* node_data,
       node_data->AddState(ax::mojom::blink::State::kExpanded);
   }
 
-  ax::mojom::blink::HasPopup has_popup = HasPopup();
+  ax::mojom::blink::HasPopup has_popup = ComputeHasPopupForSerialization();
   if (has_popup != ax::mojom::blink::HasPopup::kFalse) {
     node_data->SetHasPopup(has_popup);
-  } else if (role == ax::mojom::blink::Role::kPopUpButton ||
-             role == ax::mojom::blink::Role::kComboBoxSelect) {
-    node_data->SetHasPopup(ax::mojom::blink::HasPopup::kMenu);
-  } else if (ui::IsComboBox(role)) {
-    node_data->SetHasPopup(ax::mojom::blink::HasPopup::kListbox);
   }
 
   ax::mojom::blink::IsPopup is_popup = IsPopup();
@@ -2575,7 +2687,16 @@ void AXObject::SerializeUnignoredAttributes(ui::AXNodeData* node_data,
 
   Element* element = GetElement();
   if (element) {
-    SerializeRelationAttributes(node_data);
+    // TODO(accessibility) Consider checking role before serializing
+    // aria-activedescendant, aria-errormessage.
+    if (AXObject* active_descendant = ActiveDescendant()) {
+      node_data->AddIntAttribute(
+          ax::mojom::blink::IntAttribute::kActivedescendantId,
+          active_descendant->AXObjectID());
+    }
+    AddIntListAttributeFromObjects(
+        ax::mojom::blink::IntListAttribute::kFlowtoIds,
+        FlowtoForSerialization(), node_data, /*include_ignored=*/true);
 
     TruncateAndAddStringAttribute(
         node_data, ax::mojom::blink::StringAttribute::kAriaBrailleLabel,
@@ -2655,31 +2776,28 @@ void AXObject::SerializeUnignoredAttributes(ui::AXNodeData* node_data,
     }
   }
 
-  SerializeComputedDetailsRelation(node_data);
-  // Try to get an aria-controls listbox for an <input role="combobox">.
-  if (!node_data->HasIntListAttribute(
-          ax::mojom::blink::IntListAttribute::kControlsIds)) {
-    if (AXObject* combobox_listbox = GetControlsListboxForTextfieldCombobox()) {
-      node_data->AddIntListAttribute(
-          ax::mojom::blink::IntListAttribute::kControlsIds,
-          {static_cast<int32_t>(combobox_listbox->AXObjectID())});
-    } else if (AXObject* scroller = GetControlsForOverflowNavigation()) {
-      node_data->AddIntListAttribute(
-          ax::mojom::blink::IntListAttribute::kControlsIds,
-          {static_cast<int32_t>(scroller->AXObjectID())});
-    } else if (AXObject* filter_listbox =
-                   GetControlsListboxForFilterableSelect()) {
-      node_data->AddIntListAttribute(
-          ax::mojom::blink::IntListAttribute::kControlsIds,
-          {static_cast<int32_t>(filter_listbox->AXObjectID())});
-    }
+  std::optional<ax::mojom::blink::DetailsFrom> details_from;
+  bool has_interest_for = false;
+  AXObjectVector details =
+      DetailsForSerialization(&details_from, &has_interest_for);
+  if (has_interest_for) {
+    node_data->AddState(ax::mojom::blink::State::kHasInterestFor);
+  }
+  AddIntListAttributeFromObjects(
+      ax::mojom::blink::IntListAttribute::kDetailsIds, details, node_data,
+      /*include_ignored=*/true);
+  if (details_from.has_value()) {
+    node_data->SetDetailsFrom(*details_from);
   }
 
-  // Author-defined actions should take precedence over implicit ones.
-  if (RuntimeEnabledFeatures::AccessibilityImplicitActionsEnabled() &&
-      (!element || !HasAriaAttribute(*element, html_names::kAriaActionsAttr))) {
-    SerializeImplicitActions(node_data);
-  }
+  AddIntListAttributeFromObjects(
+      ax::mojom::blink::IntListAttribute::kControlsIds,
+      ControlsForSerialization(), node_data, /*include_ignored=*/true);
+
+  AXObjectVector actions = ActionsForSerialization();
+  AddIntListAttributeFromObjects(
+      ax::mojom::blink::IntListAttribute::kActionsIds, actions, node_data,
+      /*include_ignored=*/true);
 
   // Expose kHasActions in two cases:
   //   1. The aria-actions attribute is set on a role that supports it
@@ -2689,23 +2807,19 @@ void AXObject::SerializeUnignoredAttributes(ui::AXNodeData* node_data,
   //      whenever aria-actions is set, even when all referenced targets
   //      fail the Author MUSTs in IsValidAriaActionsTarget and
   //      kActionsIds is therefore empty.
-  //   2. SerializeImplicitActions populated kActionsIds for a
-  //      menuitem-like role. That path is gated by
-  //      AccessibilityImplicitActionsEnabled() at the call site above,
-  //      so kActionsIds can be non-empty even when AriaActionsEnabled()
-  //      is off.
+  //   2. `ActionsForSerialization()` populated `kActionsIds` via implicit
+  //      actions for a menuitem-like role. That path is gated by
+  //      `AccessibilityImplicitActionsEnabled()`, so `kActionsIds` can be
+  //      non-empty even when `AriaActionsEnabled()` is off.
   if ((RuntimeEnabledFeatures::AriaActionsEnabled() &&
        RoleSupportsAriaAttribute(role, html_names::kAriaActionsAttr) &&
        element && HasAriaAttribute(*element, html_names::kAriaActionsAttr)) ||
-      node_data->HasIntListAttribute(
-          ax::mojom::blink::IntListAttribute::kActionsIds)) {
+      !actions.empty()) {
     node_data->AddState(ax::mojom::blink::State::kHasActions);
   }
 
   if (IsScrollableContainer())
     SerializeScrollAttributes(node_data);
-
-  SerializeChooserPopupAttributes(node_data);
 
   if (element) {
     SerializeElementAttributes(node_data);
@@ -2727,77 +2841,6 @@ void AXObject::SerializeUnignoredAttributes(ui::AXNodeData* node_data,
             node_data, ax::mojom::blink::StringAttribute::kDateTime, datetime);
       }
     }
-  }
-}
-
-void AXObject::SerializeComputedDetailsRelation(
-    ui::AXNodeData* node_data) const {
-  // An interest invoker exposes that it has a rich hint, even while the hint is
-  // hidden, and regardless of whether a details relation is set below. See
-  // https://open-ui.org/components/interest-invokers.explainer/#rich-hints-aka-hovercards-or-other
-  AXObject* rich_hint = GetRichHintTargetPopover();
-  if (rich_hint) {
-    node_data->AddState(ax::mojom::blink::State::kHasInterestFor);
-  }
-
-  // aria-details was used -- it may have set a relation, unless the attribute
-  // value did not point to valid elements (e.g aria-details=""). Whether it
-  // actually set the relation or not, the author's intent in using the
-  // aria-details attribute is understood to mean that no automatic relation
-  // should be set.
-  if (HasAriaAttribute(html_names::kAriaDetailsAttr)) {
-    if (!node_data
-             ->GetIntListAttribute(ax::mojom::IntListAttribute::kDetailsIds)
-             .empty()) {
-      node_data->SetDetailsFrom(ax::mojom::blink::DetailsFrom::kAriaDetails);
-    }
-    return;
-  }
-
-  // Add aria-details for an interest invoker while its rich hint is open. As
-  // with the expanded state (see AXNodeObject::IsExpanded()), a rich hint
-  // interest invoker takes precedence over commandfor and popovertarget
-  // (combining them is an authoring error), even when the rich hint is closed.
-  if (rich_hint) {
-    auto* popover = To<HTMLElement>(rich_hint->GetElement());
-    if (popover->popoverOpen()) {
-      if (AXObject* details = GetPopoverForDetailsRelation(
-              *popover, /*exclude_plain_content=*/false)) {
-        node_data->AddIntListAttribute(
-            ax::mojom::blink::IntListAttribute::kDetailsIds,
-            {static_cast<int32_t>(details->AXObjectID())});
-        node_data->SetDetailsFrom(ax::mojom::blink::DetailsFrom::kInterestFor);
-      }
-    }
-    return;
-  }
-
-  // Add aria-details for a command invoker.
-  if (AXObject* command_for = GetCommandForElementForDetailsRelation()) {
-    node_data->AddIntListAttribute(
-        ax::mojom::blink::IntListAttribute::kDetailsIds,
-        {static_cast<int32_t>(command_for->AXObjectID())});
-    node_data->SetDetailsFrom(ax::mojom::blink::DetailsFrom::kCommandfor);
-    return;
-  }
-
-  // Add aria-details for a popover invoker.
-  if (AXObject* popover = GetPopoverTargetForInvoker()) {
-    node_data->AddIntListAttribute(
-        ax::mojom::blink::IntListAttribute::kDetailsIds,
-        {static_cast<int32_t>(popover->AXObjectID())});
-    node_data->SetDetailsFrom(ax::mojom::blink::DetailsFrom::kPopoverTarget);
-    return;
-  }
-
-  // Add aria-details for a scroll marker pseudo-element.
-  if (AXObject* marker_target = GetScrollMarkerTarget()) {
-    node_data->AddIntListAttribute(
-        ax::mojom::blink::IntListAttribute::kDetailsIds,
-        {static_cast<int32_t>(marker_target->AXObjectID())});
-    node_data->SetDetailsFrom(
-        ax::mojom::blink::DetailsFrom::kCssScrollMarkerPseudoElement);
-    return;
   }
 }
 

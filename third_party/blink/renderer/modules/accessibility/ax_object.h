@@ -357,9 +357,28 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
       const Element* from,
       const QualifiedName& attribute);
 
-  // Serialize the properties of this node into |node_data|.
+  // Serialize the properties of this node into `node_data`.
   void Serialize(ui::AXNodeData* node_data,
                  ui::AXMode accessibility_mode) const;
+
+  // Shared serialization helpers used by both `Serialize()` and DevTools
+  // protocol tree building so both expose identical attribute semantics.
+  ax::mojom::blink::HasPopup ComputeHasPopupForSerialization() const;
+  AXObjectVector ActionsForSerialization() const;
+  AXObjectVector ControlsForSerialization() const;
+  // Computes serialized `kDetailsIds` targets. Both out-params are optional
+  // and unconditionally reset on entry (`std::nullopt` and `false`).
+  // `details_from_out` is populated only when a details relation is returned;
+  // `has_interest_for_out` is set to `true` whenever a rich-hint interest
+  // target exists, even when closed and no details relation is returned.
+  AXObjectVector DetailsForSerialization(
+      std::optional<ax::mojom::blink::DetailsFrom>* details_from_out = nullptr,
+      bool* has_interest_for_out = nullptr) const;
+  AXObjectVector FlowtoForSerialization() const;
+  // Computes serialized `kErrormessageIds` targets. `invalid_state` must match
+  // this object's `GetInvalidState()`.
+  AXObjectVector ErrorMessageForSerialization(
+      ax::mojom::blink::InvalidState invalid_state) const;
 
   // Determine subclass type.
   virtual bool IsAXNodeObject() const;
@@ -666,6 +685,10 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   //
 
   virtual const AtomicString& AccessKey() const { return g_null_atom; }
+
+  // Returns the formatted keyboard shortcut derived from `AccessKey()`, or a
+  // null string if no access key is set.
+  String KeyboardShortcut() const;
   virtual RGBA32 BackgroundColor() const { return Color::kTransparent.Rgb(); }
   virtual RGBA32 GetColor() const { return Color::kBlack.Rgb(); }
   // Used by objects of role ColorWellRole.
@@ -1663,9 +1686,7 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   void SerializeBoundingBoxAttributes(ui::AXNodeData& dst) const;
   void SerializeActionAttributes(ui::AXNodeData* node_data) const;
   void SerializeChildTreeID(ui::AXNodeData* node_data) const;
-  void SerializeChooserPopupAttributes(ui::AXNodeData* node_data) const;
   void SerializeColorAttributes(ui::AXNodeData* node_data) const;
-  void SerializeImplicitActions(ui::AXNodeData* node_data) const;
   void SerializeElementAttributes(ui::AXNodeData* node_data) const;
   void SerializeHTMLNonStandardAttributesForJAWS(
       ui::AXNodeData* node_data) const;
@@ -1683,14 +1704,12 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   void SerializeScreenReaderAttributes(ui::AXNodeData* node_data) const;
   void SerializeOtherScreenReaderAttributes(ui::AXNodeData* node_data) const;
   void SerializeMathContent(ui::AXNodeData* node_data) const;
-  void SerializeRelationAttributes(ui::AXNodeData* node_data) const;
   void SerializeScrollAttributes(ui::AXNodeData* node_data) const;
   void SerializeStyleAttributes(ui::AXNodeData* node_data) const;
   void SerializeTableAttributes(ui::AXNodeData* node_data) const;
   void SerializeUnignoredAttributes(ui::AXNodeData* node_data,
                                     ui::AXMode accessibility_mode,
                                     bool is_snapshot) const;
-  void SerializeComputedDetailsRelation(ui::AXNodeData* node_data) const;
 
   // Serialization implemented in specific subclasses.
   virtual void SerializeMarkerAttributes(ui::AXNodeData* node_data) const;
@@ -1726,7 +1745,9 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   }
   void NotifyCanvasIgnoredStateChanged(bool is_ignored);
   bool ComputeCanSetFocusAttribute();
-  String KeyboardShortcut() const;
+  // Appends implicit action targets for menuitem/option roles to `actions_out`
+  // without clearing existing elements.
+  void CollectImplicitActions(AXObjectVector& actions_out) const;
   void UpdateStyleAndLayoutTreeForNode(Node& node);
   void OnInheritedCachedValuesChanged();
   static const AtomicString& GetInternalsAttribute(const Element&,
