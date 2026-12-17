@@ -38,6 +38,7 @@ component("drivefs") {
     "//chromeos/ash/components/dbus",
     "//chromeos/ash/components/dbus/cros_disks",
     "//chromeos/ash/components/dbus/spaced",
+    "//chromeos/ash/components/dbus/spaced:spaced_proto",
     "//chromeos/ash/components/dbus/userdataauth",
     "//chromeos/ash/components/dbus/userdataauth:userdataauth_proto",
     "//chromeos/ash/components/disks",
