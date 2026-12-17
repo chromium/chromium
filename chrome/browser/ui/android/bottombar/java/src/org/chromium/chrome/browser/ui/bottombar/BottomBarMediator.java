@@ -329,9 +329,9 @@ public class BottomBarMediator
 
         if (mResolvedCandidateExtraAction == null) {
             long startTime = SystemClock.uptimeMillis();
-            BottomBarActionEligibility.getCandidateExtraAction(originalProfile);
-            Integer candidateExtraAction =
-                    BottomBarActionEligibility.getCachedCandidateExtraAction();
+            @ActionId
+            int candidateExtraAction =
+                    BottomBarActionEligibility.resolveCandidateExtraAction(originalProfile);
             mResolvedCandidateExtraAction = candidateExtraAction;
             long decisionDuration = SystemClock.uptimeMillis() - startTime;
             if (!mCandidateMetricsRecorded) {
@@ -340,7 +340,7 @@ public class BottomBarMediator
 
                 @CandidateAction
                 int candidateMetric =
-                        candidateExtraAction != null && candidateExtraAction == ActionId.GLIC
+                        candidateExtraAction == ActionId.GLIC
                                 ? CandidateAction.GLIC
                                 : CandidateAction.NONE;
                 BottomBarMetrics.recordCandidateExtraAction(candidateMetric);

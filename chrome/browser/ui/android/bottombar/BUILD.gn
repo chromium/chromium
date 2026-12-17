@@ -211,6 +211,7 @@ robolectric_library("junit") {
     "//chrome/browser/omaha/android:ui_java",
     "//chrome/browser/preferences:java",
     "//chrome/browser/profiles/android:java",
+    "//chrome/browser/profiles/android:test_support_java",
     "//chrome/browser/settings:factory_java",
     "//chrome/browser/signin/services/android:java",
     "//chrome/browser/tab:java",

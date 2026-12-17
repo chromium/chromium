@@ -47,6 +47,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.TestProfile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.bottombar.BottomBarConfigUtils.DefaultPinState;
 import org.chromium.chrome.browser.ui.bottombar.BottomBarMetrics.EducationOnboardingEvent;
@@ -79,6 +80,7 @@ public class BottomBarEducationDialogCoordinatorUnitTest {
 
     @Before
     public void setUp() {
+        BottomBarEducationCoordinator.resetEducationShownThisSessionAfterTestForTesting();
         mActivity = Robolectric.buildActivity(TestActivity.class).setup().get();
         TrackerFactory.setTrackerForTests(mTracker);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
@@ -161,7 +163,7 @@ public class BottomBarEducationDialogCoordinatorUnitTest {
         assertEquals(DefaultPinState.RELEASED, readPinState());
         verify(mTracker, never()).shouldTriggerHelpUi(any());
         verify(mModalDialogManager, never()).showDialog(any(), anyInt(), anyBoolean());
-        assertFalse(BottomBarEducationCoordinator.hasEducationShownThisSession());
+        assertFalse(BottomBarEducationCoordinator.hasEducationShownThisSession(mProfile));
     }
 
     @Test
@@ -185,7 +187,7 @@ public class BottomBarEducationDialogCoordinatorUnitTest {
     @Test
     public void testShownAndTitleText() {
         assertTrue(mCoordinator.maybeShow(mProfile));
-        assertTrue(BottomBarEducationCoordinator.hasEducationShownThisSession());
+        assertTrue(BottomBarEducationCoordinator.hasEducationShownThisSession(mProfile));
         assertEquals(DefaultPinState.KEPT_OFF, readPinState());
         verify(mModalDialogManager)
                 .showDialog(
@@ -457,6 +459,16 @@ public class BottomBarEducationDialogCoordinatorUnitTest {
         assertTrue(BottomBarConfigUtils.isEligibleForEducationDialog(mActivity));
         assertFalse(mCoordinator.maybeShow(mProfile));
         verify(mModalDialogManager, never()).showDialog(any(), anyInt(), anyBoolean());
+    }
+
+    @Test
+    public void testEducationShownThisSession_IsolatedAcrossProfiles() {
+        TestProfile profileA = TestProfile.createRegular("Default");
+        TestProfile profileB = TestProfile.createRegular("Profile 1");
+
+        assertTrue(mCoordinator.maybeShow(profileA));
+        assertTrue(BottomBarEducationCoordinator.hasEducationShownThisSession(profileA));
+        assertFalse(BottomBarEducationCoordinator.hasEducationShownThisSession(profileB));
     }
 
     private static @DefaultPinState int readPinState() {

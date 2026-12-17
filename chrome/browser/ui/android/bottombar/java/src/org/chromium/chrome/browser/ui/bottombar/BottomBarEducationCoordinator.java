@@ -18,6 +18,7 @@ import androidx.annotation.StringRes;
 
 import org.chromium.base.CallbackUtils;
 import org.chromium.base.ResettersForTesting;
+import org.chromium.base.ThreadUtils;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
@@ -27,6 +28,8 @@ import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider
 import org.chromium.chrome.browser.browser_controls.BrowserControlsVisibilityManager;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileKeyedMap;
+import org.chromium.chrome.browser.profiles.ProfileKeyedMap.ProfileSelection;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.actions.ActionId;
@@ -100,9 +103,12 @@ public class BottomBarEducationCoordinator
                 /* shownEvent= */ null),
     };
     private static final int TOOLTIP_AUTO_DISMISS_TIMEOUT_MS = (int) TimeUnit.SECONDS.toMillis(5);
+    private static final ProfileKeyedMap<Boolean> sEducationShownThisSession =
+            new ProfileKeyedMap<>(
+                    ProfileSelection.REDIRECTED_TO_ORIGINAL,
+                    ProfileKeyedMap.noRequiredCleanupAction());
 
     private static boolean sSkipTooltipShowCheckForTesting;
-    private static boolean sEducationShownThisSession;
 
     private final Context mContext;
     private final ScrimManager mScrimManager;
@@ -261,7 +267,7 @@ public class BottomBarEducationCoordinator
             return;
         }
 
-        if (maybeShowTooltipsAfterOptIn(tracker)) return;
+        if (maybeShowTooltipsAfterOptIn(profile, tracker)) return;
 
         View controlContainer = mControlContainer;
         View anchorView =
@@ -278,7 +284,11 @@ public class BottomBarEducationCoordinator
         // Record session state and the kept default as soon as Feature Engagement triggers, since
         // Feature Engagement already counts the education as shown at this point.
         BottomBarConfigUtils.recordEducationShown();
-        activate(State.SHOWING_BUBBLE, tracker, FeatureConstants.ANDROID_BOTTOM_BAR_EDUCATION);
+        activate(
+                profile,
+                State.SHOWING_BUBBLE,
+                tracker,
+                FeatureConstants.ANDROID_BOTTOM_BAR_EDUCATION);
         showScrim(anchorView);
         showBubble();
     }
@@ -292,7 +302,8 @@ public class BottomBarEducationCoordinator
         Profile profile = mProfileSupplier.get();
         if (profile == null) return;
 
-        Tracker tracker = TrackerFactory.getTrackerForProfile(profile.getOriginalProfile());
+        Profile originalProfile = profile.getOriginalProfile();
+        Tracker tracker = TrackerFactory.getTrackerForProfile(originalProfile);
         if (!tracker.isInitialized()) {
             if (!mPendingGlicTooltipInit) {
                 mPendingGlicTooltipInit = true;
@@ -300,16 +311,16 @@ public class BottomBarEducationCoordinator
                         success -> {
                             if (!mPendingGlicTooltipInit) return;
                             mPendingGlicTooltipInit = false;
-                            if (success) maybeShowGlicTooltipWithTracker(tracker);
+                            if (success) maybeShowGlicTooltipWithTracker(originalProfile, tracker);
                         });
             }
             return;
         }
 
-        maybeShowGlicTooltipWithTracker(tracker);
+        maybeShowGlicTooltipWithTracker(originalProfile, tracker);
     }
 
-    private void maybeShowGlicTooltipWithTracker(Tracker tracker) {
+    private void maybeShowGlicTooltipWithTracker(Profile originalProfile, Tracker tracker) {
         View glicAnchor = getEligibleGlicAnchor();
         if (glicAnchor == null) return;
 
@@ -328,7 +339,7 @@ public class BottomBarEducationCoordinator
                 || !mBottomBarView.isShown()
                 || !glicAnchor.isLaidOut()
                 || glicAnchor.getWidth() <= 0) {
-            waitForLayout(() -> maybeShowGlicTooltipWithTracker(tracker));
+            waitForLayout(() -> maybeShowGlicTooltipWithTracker(originalProfile, tracker));
             return;
         }
 
@@ -338,6 +349,7 @@ public class BottomBarEducationCoordinator
         }
 
         activate(
+                originalProfile,
                 State.SHOWING_TOOLTIPS,
                 tracker,
                 FeatureConstants.ANDROID_BOTTOM_BAR_GLIC_STANDALONE);
@@ -364,8 +376,8 @@ public class BottomBarEducationCoordinator
      * Starts the flow in {@code state} for {@code feature}: records session state, registers
      * observers, and keeps the browser controls shown until {@link #dismiss()}.
      */
-    private void activate(@State int state, Tracker tracker, String feature) {
-        setEducationShownThisSession();
+    private void activate(Profile profile, @State int state, Tracker tracker, String feature) {
+        setEducationShownThisSession(profile);
         mActiveTracker = tracker;
         mActiveFeature = feature;
         mState = state;
@@ -789,10 +801,11 @@ public class BottomBarEducationCoordinator
         }
     }
 
-    private boolean maybeShowTooltipsAfterOptIn(Tracker tracker) {
+    private boolean maybeShowTooltipsAfterOptIn(Profile profile, Tracker tracker) {
         if (tracker.shouldTriggerHelpUi(FeatureConstants.ANDROID_BOTTOM_BAR_EDUCATION_TOOLTIPS)) {
             // Set at approval time like FET; if UI fails, tip is deferred.
             activate(
+                    profile,
                     State.SHOWING_TOOLTIPS,
                     tracker,
                     FeatureConstants.ANDROID_BOTTOM_BAR_EDUCATION_TOOLTIPS);
@@ -1022,22 +1035,40 @@ public class BottomBarEducationCoordinator
     }
 
     /**
-     * Records that bottom bar education has shown this session (process lifetime), which defers
-     * (doesn't drop) the NTP theme tip. It's never cleared until the process dies.
+     * Records that bottom bar education has shown this session for {@code profile}, deferring the
+     * NTP theme tip until a later session. {@link ProfileKeyedMap} removes the entry when {@code
+     * profile} shuts down.
      */
-    static void setEducationShownThisSession() {
-        if (sEducationShownThisSession) return;
-        sEducationShownThisSession = true;
-        ResettersForTesting.register(() -> sEducationShownThisSession = false);
+    static void setEducationShownThisSession(Profile profile) {
+        if (profile.shutdownStarted()) return;
+        Profile originalProfile = profile.getOriginalProfile();
+        if (originalProfile.shutdownStarted()) return;
+        sEducationShownThisSession.getForProfile(originalProfile, p -> Boolean.TRUE);
     }
 
-    /** Returns whether bottom bar education has shown this session. */
-    public static boolean hasEducationShownThisSession() {
-        return sEducationShownThisSession;
+    /**
+     * Returns whether bottom bar education has shown this session for {@code profile}.
+     *
+     * @param profile The current user profile.
+     * @return True if bottom bar education has shown this session for {@code profile}.
+     */
+    public static boolean hasEducationShownThisSession(@Nullable Profile profile) {
+        return profile != null && sEducationShownThisSession.getForProfile(profile) != null;
     }
 
-    /** Marks bottom bar education as shown this session. Reset after each test. */
-    public static void setEducationShownThisSessionForTesting() {
-        setEducationShownThisSession();
+    /**
+     * Marks bottom bar education as shown this session for {@code profile}. Reset after each test.
+     */
+    public static void setEducationShownThisSessionForTesting(Profile profile) {
+        ThreadUtils.runOnUiThreadBlocking(() -> setEducationShownThisSession(profile));
+        resetEducationShownThisSessionAfterTestForTesting(); // IN-TEST
+    }
+
+    /**
+     * Clears per-profile education-shown session state after the current test, for tests that run
+     * production bottom bar education flows.
+     */
+    public static void resetEducationShownThisSessionAfterTestForTesting() {
+        ResettersForTesting.register(sEducationShownThisSession::destroy);
     }
 }

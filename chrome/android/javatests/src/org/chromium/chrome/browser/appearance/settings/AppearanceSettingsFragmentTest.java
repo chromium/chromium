@@ -81,8 +81,6 @@ import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarStatePredicto
 import org.chromium.chrome.browser.toolbar.adaptive.settings.AdaptiveToolbarSettingsFragment;
 import org.chromium.chrome.browser.toolbar.settings.AddressBarPreference;
 import org.chromium.chrome.browser.toolbar.settings.AddressBarSettingsFragment;
-import org.chromium.chrome.browser.ui.actions.ActionId;
-import org.chromium.chrome.browser.ui.bottombar.BottomBarActionEligibility;
 import org.chromium.chrome.browser.ui.bottombar.BottomBarConfigUtils;
 import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
@@ -142,8 +140,6 @@ public class AppearanceSettingsFragmentTest {
 
         // Set up natives.
         GlicEnablingJni.setInstanceForTesting(mGlicEnablingJni);
-        // Settings may resolve and cache the bottom bar candidate; reset it after every test.
-        BottomBarActionEligibility.setCachedCandidateExtraActionForTesting(null);
         UserPrefsJni.setInstanceForTesting(mUserPrefsJni);
 
         // Cache bookmark bar setting observers.
@@ -684,8 +680,7 @@ public class AppearanceSettingsFragmentTest {
     @SmallTest
     @Restriction(DeviceFormFactor.PHONE)
     @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
-    public void testGlicBottomBarButtonPreferenceShowsWhenBottomBarTurnsOn_CandidateUnresolved() {
-        BottomBarActionEligibility.setCachedCandidateExtraActionForTesting(null);
+    public void testGlicBottomBarButtonPreferenceShowsWhenBottomBarTurnsOn() {
         when(mGlicEnablingJni.isEnabledForProfile(mProfile)).thenReturn(true);
         BottomBarConfigUtils.setBottomBarUserEnabled(false);
         launchSettings();
@@ -700,8 +695,6 @@ public class AppearanceSettingsFragmentTest {
     @Restriction(DeviceFormFactor.PHONE)
     @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
     public void testGlicBottomBarButtonPreferenceDisabledByPolicy() {
-        BottomBarActionEligibility.setCachedCandidateExtraActionForTesting(
-                BottomBarActionEligibility.ACTION_NONE);
         when(mGlicEnablingJni.isDisabledByPolicy(mProfile)).thenReturn(true);
         when(mGlicEnablingJni.shouldShowSettingsPage(mProfile)).thenReturn(true);
         launchSettings();
@@ -1062,7 +1055,6 @@ public class AppearanceSettingsFragmentTest {
     }
 
     private void offerGlicBottomBarButton() {
-        BottomBarActionEligibility.setCachedCandidateExtraActionForTesting(ActionId.GLIC);
         when(mGlicEnablingJni.isEnabledForProfile(mProfile)).thenReturn(true);
     }
 

@@ -65,8 +65,6 @@ import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
 import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarButtonVariant;
 import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarPrefs;
 import org.chromium.chrome.browser.toolbar.adaptive.settings.AdaptiveToolbarSettingsFragment;
-import org.chromium.chrome.browser.ui.actions.ActionId;
-import org.chromium.chrome.browser.ui.bottombar.BottomBarActionEligibility;
 import org.chromium.chrome.browser.ui.bottombar.BottomBarConfigUtils;
 import org.chromium.components.browser_ui.settings.ChromeExpandableSwitchPreference;
 import org.chromium.components.browser_ui.settings.ChromeSwitchPreference;
@@ -135,7 +133,6 @@ public class GlicSettingsUnitTest {
         when(mGlicEnablingJniMock.shouldShowWebActuationToggle(any())).thenReturn(true);
         when(mGlicEnablingJniMock.shouldShowSettingsPage(any())).thenReturn(true);
         doNothing().when(mCustomTabLauncher).openUrlInCct(any(Context.class), anyString());
-        BottomBarActionEligibility.setCachedCandidateExtraActionForTesting(ActionId.GLIC);
 
         mActivityScenarioRule.getScenario().onActivity(activity -> mActivity = activity);
         setHardKeyboardConnected(true);
@@ -1247,9 +1244,6 @@ public class GlicSettingsUnitTest {
     public void testBottomBarGlicButtonToggle_DisabledByPolicy_DisabledAndUnchecked() {
         BottomBarConfigUtils.setGlicButtonEnabled(mProfileMock, true);
         when(mGlicEnablingJniMock.isDisabledByPolicy(any())).thenReturn(true);
-        // Admin-disabled profiles never resolve GLIC as the bottom bar candidate.
-        BottomBarActionEligibility.setCachedCandidateExtraActionForTesting(
-                BottomBarActionEligibility.ACTION_NONE);
 
         GlicSettings fragment = launchFragment();
         mActivityScenarioRule.getScenario().moveToState(State.RESUMED);

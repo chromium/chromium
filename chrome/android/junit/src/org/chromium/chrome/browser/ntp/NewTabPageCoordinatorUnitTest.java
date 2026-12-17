@@ -114,6 +114,7 @@ import org.chromium.chrome.browser.omnibox.status.StatusProperties.StatusIconRes
 import org.chromium.chrome.browser.page_load_metrics.ChromeNavigationInitiator;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.TestProfile;
 import org.chromium.chrome.browser.renderer_host.ChromeNavigationUiData;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.segmentation_platform.client_util.HomeModulesRankingHelper;
@@ -520,13 +521,27 @@ public class NewTabPageCoordinatorUnitTest {
     @Test
     @Config(sdk = Build.VERSION_CODES.R)
     public void testMaybeTriggerCustomizationBottomSheet_deferredWhenEducationShown() {
-        var customizationCoordinator = setUpThemeTipTrigger();
-        BottomBarEducationCoordinator.setEducationShownThisSessionForTesting();
+        NtpCustomizationCoordinator customizationCoordinator = setUpThemeTipTrigger();
+        BottomBarEducationCoordinator.setEducationShownThisSessionForTesting(mProfile);
 
         mCoordinator.maybeTriggerCustomizationBottomSheet();
 
         verify(customizationCoordinator, never()).showBottomSheet();
         assertFalse(NtpCustomizationUtils.isThemeTipBottomSheetShown(mProfile));
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.R)
+    public void
+            testMaybeTriggerCustomizationBottomSheet_notDeferredWhenEducationShownForOtherProfile() {
+        NtpCustomizationCoordinator customizationCoordinator = setUpThemeTipTrigger();
+        TestProfile otherProfile = TestProfile.createRegular("Profile 1");
+        BottomBarEducationCoordinator.setEducationShownThisSessionForTesting(otherProfile);
+
+        mCoordinator.maybeTriggerCustomizationBottomSheet();
+
+        verify(customizationCoordinator).showBottomSheet();
+        assertTrue(NtpCustomizationUtils.isThemeTipBottomSheetShown(mProfile));
     }
 
     @Test

@@ -30,6 +30,7 @@ import org.chromium.chrome.browser.glic.GlicEnabling;
 import org.chromium.chrome.browser.glic.GlicEnablingJni;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.TestProfile;
 import org.chromium.chrome.browser.ui.actions.ActionId;
 import org.chromium.chrome.browser.ui.bottombar.BottomBarMetrics.GlicIneligibilityReason;
 import org.chromium.components.prefs.PrefService;
@@ -50,7 +51,6 @@ public class BottomBarActionEligibilityUnitTest {
     public void setUp() {
         GlicEnablingJni.setInstanceForTesting(mGlicEnablingJniMock);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
-        BottomBarActionEligibility.setCachedCandidateExtraActionForTesting(null);
         // Registered default of prefs::kBottomBarGlicButtonEnabled.
         mPrefService.setBoolean(Pref.BOTTOM_BAR_GLIC_BUTTON_ENABLED, true);
         UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
@@ -91,10 +91,11 @@ public class BottomBarActionEligibilityUnitTest {
         assertEquals(
                 BottomBarActionEligibility.ACTION_NONE,
                 BottomBarActionEligibility.getCandidateExtraAction(mProfile));
-        // Cached candidate remains GLIC so the settings toggle stays visible.
+        // Static candidate remains GLIC so the settings toggle stays visible and observers stay
+        // attached.
         assertEquals(
-                Integer.valueOf(ActionId.GLIC),
-                BottomBarActionEligibility.getCachedCandidateExtraAction());
+                ActionId.GLIC, BottomBarActionEligibility.resolveCandidateExtraAction(mProfile));
+        assertTrue(BottomBarActionEligibility.shouldShowBottomBarGlicSetting(mProfile));
     }
 
     @Test
@@ -108,19 +109,17 @@ public class BottomBarActionEligibilityUnitTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR + ":show_glic_setting_toggle/true")
-    public void testShouldShowBottomBarGlicSetting_ToggleParamTrue_GlicCandidate() {
+    public void testShouldShowBottomBarGlicSetting_ToggleParamTrue_GlicEnabled() {
         when(mGlicEnablingJniMock.isEnabledForProfile(any())).thenReturn(true);
-        BottomBarActionEligibility.setCachedCandidateExtraActionForTesting(ActionId.GLIC);
         assertTrue(BottomBarActionEligibility.shouldShowBottomBarGlicSetting(mProfile));
         verify(mGlicEnablingJniMock, never()).shouldShowSettingsPage(any());
     }
 
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR + ":show_glic_setting_toggle/true")
-    public void testShouldShowBottomBarGlicSetting_GlicCandidateButIneligible_ReturnsFalse() {
+    public void testShouldShowBottomBarGlicSetting_Ineligible_ReturnsFalse() {
         when(mGlicEnablingJniMock.isEnabledForProfile(any())).thenReturn(false);
         when(mGlicEnablingJniMock.shouldShowSettingsPage(any())).thenReturn(true);
-        BottomBarActionEligibility.setCachedCandidateExtraActionForTesting(ActionId.GLIC);
         assertFalse(BottomBarActionEligibility.shouldShowBottomBarGlicSetting(mProfile));
     }
 
@@ -128,25 +127,7 @@ public class BottomBarActionEligibilityUnitTest {
     @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
     public void testShouldShowBottomBarGlicSetting_DefaultBaseline() {
         when(mGlicEnablingJniMock.isEnabledForProfile(any())).thenReturn(true);
-        BottomBarActionEligibility.setCachedCandidateExtraActionForTesting(ActionId.GLIC);
         assertTrue(BottomBarActionEligibility.shouldShowBottomBarGlicSetting(mProfile));
-    }
-
-    @Test
-    @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR + ":show_glic_setting_toggle/true")
-    public void testShouldShowBottomBarGlicSetting_NoCachedCandidate_ReturnsFalse() {
-        when(mGlicEnablingJniMock.isEnabledForProfile(any())).thenReturn(true);
-        // Candidate not resolved yet (null).
-        assertFalse(BottomBarActionEligibility.shouldShowBottomBarGlicSetting(mProfile));
-    }
-
-    @Test
-    @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR + ":show_glic_setting_toggle/true")
-    public void testShouldShowBottomBarGlicSetting_ActionNoneCandidate_ReturnsFalse() {
-        when(mGlicEnablingJniMock.isEnabledForProfile(any())).thenReturn(true);
-        BottomBarActionEligibility.setCachedCandidateExtraActionForTesting(
-                BottomBarActionEligibility.ACTION_NONE);
-        assertFalse(BottomBarActionEligibility.shouldShowBottomBarGlicSetting(mProfile));
     }
 
     @Test
@@ -154,8 +135,6 @@ public class BottomBarActionEligibilityUnitTest {
     public void testShouldShowBottomBarGlicSetting_DisabledByPolicy_ReturnsTrue() {
         when(mGlicEnablingJniMock.isDisabledByPolicy(any())).thenReturn(true);
         when(mGlicEnablingJniMock.shouldShowSettingsPage(any())).thenReturn(true);
-        BottomBarActionEligibility.setCachedCandidateExtraActionForTesting(
-                BottomBarActionEligibility.ACTION_NONE);
         assertTrue(BottomBarActionEligibility.shouldShowBottomBarGlicSetting(mProfile));
     }
 
@@ -164,8 +143,6 @@ public class BottomBarActionEligibilityUnitTest {
     public void testShouldShowBottomBarGlicSetting_DisabledByPolicyNotOptedIn_ReturnsFalse() {
         when(mGlicEnablingJniMock.isDisabledByPolicy(any())).thenReturn(true);
         when(mGlicEnablingJniMock.shouldShowSettingsPage(any())).thenReturn(false);
-        BottomBarActionEligibility.setCachedCandidateExtraActionForTesting(
-                BottomBarActionEligibility.ACTION_NONE);
         assertFalse(BottomBarActionEligibility.shouldShowBottomBarGlicSetting(mProfile));
     }
 
@@ -181,7 +158,6 @@ public class BottomBarActionEligibilityUnitTest {
     @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR + ":show_glic_setting_toggle/false")
     public void testShouldShowBottomBarGlicSetting_ToggleParamFalse() {
         when(mGlicEnablingJniMock.isEnabledForProfile(any())).thenReturn(true);
-        BottomBarActionEligibility.setCachedCandidateExtraActionForTesting(ActionId.GLIC);
         assertFalse(BottomBarActionEligibility.shouldShowBottomBarGlicSetting(mProfile));
     }
 
@@ -192,7 +168,6 @@ public class BottomBarActionEligibilityUnitTest {
         when(incognitoProfile.isOffTheRecord()).thenReturn(true);
         when(incognitoProfile.getOriginalProfile()).thenReturn(mProfile);
         when(mGlicEnablingJniMock.isEnabledForProfile(eq(mProfile))).thenReturn(true);
-        BottomBarActionEligibility.setCachedCandidateExtraActionForTesting(ActionId.GLIC);
 
         assertTrue(BottomBarActionEligibility.shouldShowBottomBarGlicSetting(incognitoProfile));
     }
@@ -257,5 +232,33 @@ public class BottomBarActionEligibilityUnitTest {
                         .build();
         BottomBarActionEligibility.recordGlicIneligibilityReasonIfNeeded(mProfile);
         glicEligibleWatcher.assertExpected();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR + ":show_glic_setting_toggle/true")
+    public void testGetCandidateExtraAction_IsolatedAcrossProfiles() {
+        TestProfile profileA = createRegularTestProfile("Default");
+        TestProfile incognitoProfileA = TestProfile.createIncognito(profileA);
+        TestProfile profileB = createRegularTestProfile("Profile 1");
+        when(mGlicEnablingJniMock.isEnabledForProfile(profileA)).thenReturn(true);
+        when(mGlicEnablingJniMock.isEnabledForProfile(profileB)).thenReturn(false);
+
+        assertEquals(ActionId.GLIC, BottomBarActionEligibility.getCandidateExtraAction(profileA));
+        assertEquals(
+                ActionId.GLIC,
+                BottomBarActionEligibility.getCandidateExtraAction(incognitoProfileA));
+        assertEquals(
+                BottomBarActionEligibility.ACTION_NONE,
+                BottomBarActionEligibility.getCandidateExtraAction(profileB));
+
+        assertTrue(BottomBarActionEligibility.shouldShowBottomBarGlicSetting(profileA));
+        assertTrue(BottomBarActionEligibility.shouldShowBottomBarGlicSetting(incognitoProfileA));
+        assertFalse(BottomBarActionEligibility.shouldShowBottomBarGlicSetting(profileB));
+    }
+
+    private TestProfile createRegularTestProfile(String baseName) {
+        TestProfile profile = TestProfile.createRegular(baseName);
+        UserPrefs.setPrefServiceForTesting(profile, mPrefService);
+        return profile;
     }
 }

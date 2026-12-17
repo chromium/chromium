@@ -215,13 +215,10 @@ public class BottomBarMediatorUnitTest {
         GlicKeyedService.AllowedChangedObserver observer = mAllowedChangedObserverCaptor.getValue();
         assertNotNull(observer);
 
-        // GLIC becomes enabled for profile -> GLIC shown and cached as candidate extra action.
+        // GLIC becomes enabled for profile -> GLIC shown and promoted as candidate extra action.
         when(mGlicEnablingJniMock.isEnabledForProfile(any())).thenReturn(true);
         observer.onAllowedStateChanged();
         verify(mButtonManager).setButtonVisibility(ActionId.GLIC, true);
-        assertEquals(
-                Integer.valueOf(ActionId.GLIC),
-                BottomBarActionEligibility.getCachedCandidateExtraAction());
 
         // Disabling via prefs should hide the button (confirming listener was registered on
         // candidate promotion).

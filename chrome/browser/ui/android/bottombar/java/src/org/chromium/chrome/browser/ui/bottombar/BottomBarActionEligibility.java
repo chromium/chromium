@@ -4,7 +4,6 @@
 
 package org.chromium.chrome.browser.ui.bottombar;
 
-import org.chromium.base.ResettersForTesting;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.glic.GlicEnabling;
@@ -19,27 +18,12 @@ public class BottomBarActionEligibility {
     /** Represents a sentinel value indicating that no action is eligible. */
     public static final @ActionId int ACTION_NONE = ActionId.NONE;
 
-    private static @Nullable @ActionId Integer sCachedCandidateExtraAction;
-
-    /** Returns the currently cached candidate extra action, or null if uninitialized. */
-    public static @Nullable @ActionId Integer getCachedCandidateExtraAction() {
-        return sCachedCandidateExtraAction;
-    }
-
-    /** Sets the cached candidate extra action for testing. */
-    public static void setCachedCandidateExtraActionForTesting(
-            @Nullable @ActionId Integer candidate) {
-        sCachedCandidateExtraAction = candidate;
-        ResettersForTesting.register(() -> sCachedCandidateExtraAction = null);
-    }
-
     /**
      * Returns whether the GLIC bottom bar setting toggle should be shown for the given profile.
      *
-     * <p>The toggle is shown if candidate resolution has resolved GLIC as the candidate extra
-     * action and GLIC is enabled for the profile (even if the user has not completed FRE), or if
-     * enterprise policy disables GLIC for a profile that should still show GLIC settings so the
-     * toggle can be shown in its disabled state. Otherwise, returns false.
+     * <p>The toggle is shown if GLIC is enabled for the profile (even if the user has not completed
+     * FRE), or if enterprise policy disables GLIC for a profile that should still show GLIC
+     * settings so the toggle can be shown in its disabled state. Otherwise, returns false.
      *
      * @param profile The current user profile.
      * @return True if the setting toggle should be shown.
@@ -49,9 +33,7 @@ public class BottomBarActionEligibility {
             return false;
         }
         Profile originalProfile = profile.getOriginalProfile();
-        boolean isGlicCandidate =
-                sCachedCandidateExtraAction != null && sCachedCandidateExtraAction == ActionId.GLIC;
-        if (isGlicCandidate && GlicEnabling.isEnabledForProfile(originalProfile)) {
+        if (GlicEnabling.isEnabledForProfile(originalProfile)) {
             return true;
         }
         return GlicEnabling.isDisabledByPolicy(originalProfile)
@@ -59,8 +41,26 @@ public class BottomBarActionEligibility {
     }
 
     /**
-     * Resolves and caches the static candidate action (if any) that can be displayed in the bottom
-     * bar's shared extra container for the given profile.
+     * Resolves the static candidate action (if any) for the bottom bar's shared extra container for
+     * the given profile, ignoring the user's Settings toggle.
+     *
+     * @param profile The current user profile.
+     * @return The candidate {@link ActionId} ({@link ActionId#GLIC}), or {@link #ACTION_NONE} if no
+     *     action is eligible.
+     */
+    @ActionId
+    static int resolveCandidateExtraAction(@Nullable Profile profile) {
+        if (profile == null) {
+            return ACTION_NONE;
+        }
+        return GlicEnabling.isEnabledForProfile(profile.getOriginalProfile())
+                ? ActionId.GLIC
+                : ACTION_NONE;
+    }
+
+    /**
+     * Resolves the extra action (if any) that can be displayed in the bottom bar's shared extra
+     * container for the given profile.
      *
      * <p>This is a pure resolver and does not record eligibility metrics; callers that need to emit
      * startup ineligibility metrics should call {@link
@@ -77,18 +77,10 @@ public class BottomBarActionEligibility {
         }
 
         Profile originalProfile = profile.getOriginalProfile();
-        boolean isGlicProfileEnabled = GlicEnabling.isEnabledForProfile(originalProfile);
-
-        // Check if GLIC is enabled for this profile.
-        if (isGlicProfileEnabled) {
-            sCachedCandidateExtraAction = ActionId.GLIC;
-            return BottomBarConfigUtils.isGlicButtonEnabled(originalProfile)
-                    ? ActionId.GLIC
-                    : ACTION_NONE;
-        }
-
-        sCachedCandidateExtraAction = ACTION_NONE;
-        return ACTION_NONE;
+        return GlicEnabling.isEnabledForProfile(originalProfile)
+                        && BottomBarConfigUtils.isGlicButtonEnabled(originalProfile)
+                ? ActionId.GLIC
+                : ACTION_NONE;
     }
 
     /**

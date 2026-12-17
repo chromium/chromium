@@ -67,6 +67,8 @@ import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.TestProfile;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.actions.ActionId;
@@ -149,6 +151,7 @@ public class BottomBarEducationCoordinatorUnitTest {
 
     @Before
     public void setUp() {
+        BottomBarEducationCoordinator.resetEducationShownThisSessionAfterTestForTesting();
         // Registered default of prefs::kBottomBarGlicButtonEnabled.
         mPrefService.setBoolean(Pref.BOTTOM_BAR_GLIC_BUTTON_ENABLED, true);
         UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
@@ -176,7 +179,6 @@ public class BottomBarEducationCoordinatorUnitTest {
             mCoordinator.destroy();
         }
         TrackerFactory.setTrackerForTests(null);
-        BottomBarActionEligibility.setCachedCandidateExtraActionForTesting(null);
         ChromeSharedPreferences.getInstance()
                 .removeKey(ChromePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE);
     }
@@ -199,16 +201,50 @@ public class BottomBarEducationCoordinatorUnitTest {
     @Test
     public void testEducationShownThisSession_IsFalseBeforeBubbleShows() {
         setupForShow();
-        assertFalse(BottomBarEducationCoordinator.hasEducationShownThisSession());
+        assertFalse(BottomBarEducationCoordinator.hasEducationShownThisSession(mProfile));
         triggerShow();
-        assertTrue(BottomBarEducationCoordinator.hasEducationShownThisSession());
+        assertTrue(BottomBarEducationCoordinator.hasEducationShownThisSession(mProfile));
         assertEquals(DefaultPinState.KEPT_ON, readPinState());
+    }
+
+    @Test
+    public void testEducationShownThisSession_IsolatedAcrossProfiles() {
+        TestProfile profileA = TestProfile.createRegular("Default");
+        TestProfile incognitoProfileA = TestProfile.createIncognito(profileA);
+        TestProfile profileB = TestProfile.createRegular("Profile 1");
+        UserPrefs.setPrefServiceForTesting(profileA, mPrefService);
+        UserPrefs.setPrefServiceForTesting(profileB, mPrefService);
+        mProfile = profileA;
+        setupForShow();
+
+        triggerShow();
+
+        assertTrue(BottomBarEducationCoordinator.hasEducationShownThisSession(profileA));
+        assertTrue(BottomBarEducationCoordinator.hasEducationShownThisSession(incognitoProfileA));
+        assertFalse(BottomBarEducationCoordinator.hasEducationShownThisSession(profileB));
+    }
+
+    @Test
+    public void testEducationShownThisSession_ClearedOnProfileDestroyed() {
+        TestProfile profileA = TestProfile.createRegular("Default");
+        TestProfile profileB = TestProfile.createRegular("Profile 1");
+        UserPrefs.setPrefServiceForTesting(profileA, mPrefService);
+        UserPrefs.setPrefServiceForTesting(profileB, mPrefService);
+        mProfile = profileA;
+        setupForShow();
+
+        triggerShow();
+        BottomBarEducationCoordinator.setEducationShownThisSessionForTesting(profileB);
+        ProfileManager.onProfileDestroyed(profileA);
+
+        assertFalse(BottomBarEducationCoordinator.hasEducationShownThisSession(profileA));
+        assertTrue(BottomBarEducationCoordinator.hasEducationShownThisSession(profileB));
     }
 
     @Test
     public void testShouldTriggerHelpUiFalse_DoesNotShow() {
         setupForShow();
-        assertFalse(BottomBarEducationCoordinator.hasEducationShownThisSession());
+        assertFalse(BottomBarEducationCoordinator.hasEducationShownThisSession(mProfile));
         when(mTracker.shouldTriggerHelpUi(FeatureConstants.ANDROID_BOTTOM_BAR_EDUCATION))
                 .thenReturn(false);
         triggerShow();
@@ -216,7 +252,7 @@ public class BottomBarEducationCoordinatorUnitTest {
         verify(mScrimManager, never()).showScrim(any());
         assertEquals(BrowserControlsState.BOTH, mVisibilityDelegate.get().intValue());
         assertNull(mCoordinator.getBubbleViewForTesting());
-        assertFalse(BottomBarEducationCoordinator.hasEducationShownThisSession());
+        assertFalse(BottomBarEducationCoordinator.hasEducationShownThisSession(mProfile));
         assertFalse(
                 ChromeSharedPreferences.getInstance()
                         .contains(ChromePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE));
@@ -276,7 +312,7 @@ public class BottomBarEducationCoordinatorUnitTest {
         setupForShow();
         triggerShow();
         verify(mTracker).shouldTriggerHelpUi(FeatureConstants.ANDROID_BOTTOM_BAR_EDUCATION);
-        assertTrue(BottomBarEducationCoordinator.hasEducationShownThisSession());
+        assertTrue(BottomBarEducationCoordinator.hasEducationShownThisSession(mProfile));
         assertEquals(BrowserControlsState.SHOWN, mVisibilityDelegate.get().intValue());
         mCoordinator.destroy();
         verify(mScrimManager).hideScrim(any(), anyBoolean());
@@ -1301,7 +1337,7 @@ public class BottomBarEducationCoordinatorUnitTest {
 
         triggerShow();
 
-        assertTrue(BottomBarEducationCoordinator.hasEducationShownThisSession());
+        assertTrue(BottomBarEducationCoordinator.hasEducationShownThisSession(mProfile));
         TextBubble tooltip = mCoordinator.getCurrentTooltipForTesting();
         assertNotNull(tooltip);
         assertTrue(tooltip.getDismissOnTouchInteractionForTesting());
@@ -1773,7 +1809,7 @@ public class BottomBarEducationCoordinatorUnitTest {
 
         triggerShowGlicTooltip();
 
-        assertTrue(BottomBarEducationCoordinator.hasEducationShownThisSession());
+        assertTrue(BottomBarEducationCoordinator.hasEducationShownThisSession(mProfile));
         TextBubble tooltip = mCoordinator.getCurrentTooltipForTesting();
         assertNotNull(tooltip);
         assertEquals(

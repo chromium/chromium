@@ -91,7 +91,6 @@ public class BottomBarEducationUtilsUnitTest {
 
     @After
     public void tearDown() {
-        BottomBarActionEligibility.setCachedCandidateExtraActionForTesting(null);
         ChromeSharedPreferences.getInstance()
                 .removeKey(ChromePreferenceKeys.BOTTOM_BAR_DEFAULT_PIN_STATE);
     }

@@ -1343,7 +1343,7 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
      * defers it instead of dropping it.
      */
     void maybeTriggerCustomizationBottomSheet() {
-        if (!BottomBarEducationCoordinator.hasEducationShownThisSession()
+        if (!BottomBarEducationCoordinator.hasEducationShownThisSession(mProfile)
                 && getNtpCustomizationPromoManager()
                         .canTriggerCustomizationBottomSheet(mWindowAndroid, mIsLff, sCount)) {
             triggerCustomizationBottomSheet();

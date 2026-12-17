@@ -492,11 +492,6 @@ public class AppearanceSettingsFragment extends ChromeBaseSettingsFragment
                 || !BottomBarConfigUtils.isBottomBarEligible(context)) {
             return false;
         }
-        // The bottom bar resolves the candidate action when it starts, which has not happened if
-        // Chrome started with the bottom bar off.
-        if (BottomBarActionEligibility.getCachedCandidateExtraAction() == null) {
-            BottomBarActionEligibility.getCandidateExtraAction(profile);
-        }
         return BottomBarActionEligibility.shouldShowBottomBarGlicSetting(profile);
     }
 
