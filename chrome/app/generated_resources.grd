@@ -9148,6 +9148,9 @@ Keep your key file in a safe place. You will need it to create new versions of y
         <message name="IDS_AGENTS_SIDE_PANEL_TITLE" desc="Placeholder default title for the agent co-browse side panel." translateable="false">
           Agent
         </message>
+        <message name="IDS_AGENTS_SIDE_PANEL_OPEN_IN_PIP" desc="Placeholder tooltip and accessible name for the button that pops an agent co-browse pane out into a floating window." translateable="false">
+          Pop out
+        </message>
         <message name="IDS_AGENTS_SIDE_PANEL_OPEN_IN_TAB" desc="Placeholder tooltip and accessible name for the button that opens an agent co-browse pane as a full browser tab." translateable="false">
           Open in tab
         </message>

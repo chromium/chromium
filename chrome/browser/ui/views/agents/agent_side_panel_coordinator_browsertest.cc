@@ -11,7 +11,10 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
+#include "base/run_loop.h"
 #include "base/scoped_observation.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/agents/agent.h"
@@ -21,6 +24,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_actions.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
@@ -30,9 +34,11 @@
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/agents/agent_toolbar_buttons_container.h"
+#include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/in_process_browser_test.h"
+#include "components/sessions/core/session_id.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
@@ -44,6 +50,11 @@
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/actions/actions.h"
+#include "ui/events/test/test_event.h"
+#include "ui/views/controls/button/image_button.h"
+#include "ui/views/interaction/element_tracker_views.h"
+#include "ui/views/test/button_test_api.h"
+#include "ui/views/test/views_test_utils.h"
 #include "ui/views/view.h"
 #include "url/gurl.h"
 
@@ -58,6 +69,32 @@ bool IsAgentSidePanelShowing(BrowserWindowInterface* browser) {
   return side_panel_ui && side_panel_ui->IsSidePanelEntryShowing(
                               SidePanelEntryKey(SidePanelEntryId::kAgentPane));
 }
+
+BrowserWindowInterface* FindWindowBySessionId(
+    std::optional<SessionID> session_id) {
+  if (!session_id) {
+    return nullptr;
+  }
+  BrowserWindowInterface* found = nullptr;
+  ForEachCurrentBrowserWindowInterfaceOrderedByActivation(
+      [&](BrowserWindowInterface* browser) {
+        if (browser->GetSessionID() == *session_id) {
+          found = browser;
+          return false;
+        }
+        return true;
+      });
+  return found;
+}
+
+struct RecordingPaneObserver : public AgentPaneManager::Observer {
+  void OnPanePresentationChanged(
+      const AgentPanePresentationChange& change) override {
+    changes.push_back(change);
+  }
+
+  std::vector<AgentPanePresentationChange> changes;
+};
 
 class AgentSidePanelCoordinatorBrowserTest : public InProcessBrowserTest {
  protected:
@@ -240,6 +277,87 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorBrowserTest,
                                            {target_tab->GetHandle()});
   ASSERT_TRUE(docked.has_value()) << docked.error();
   EXPECT_EQ(1, tab_strip->count());
+  EXPECT_TRUE(IsAgentSidePanelShowing(browser()));
+  EXPECT_EQ(wc, coordinator()->GetDisplayedWebContentsForTesting());
+}
+
+IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorBrowserTest,
+                       OpenInPipButtonPopsOutToFloatingWindowAndDocksBack) {
+  TabStripModel* tab_strip = browser()->GetTabStripModel();
+  tabs::TabInterface* target_tab = tab_strip->GetActiveTab();
+
+  CreatePaneOptions opts;
+  opts.url = GURL("https://agent-a.example/thread");
+  opts.mode = AgentPaneMode::kCobrowse;
+  opts.target_tabs = {target_tab->GetHandle()};
+  auto pane = pane_manager()->CreatePane(kAgentIdA, std::move(opts));
+  ASSERT_TRUE(pane.has_value()) << pane.error();
+  content::WebContents* wc = pane_manager()->GetWebContents(pane->pane_id);
+  ASSERT_NE(nullptr, wc);
+  ASSERT_TRUE(IsAgentSidePanelShowing(browser()));
+  EXPECT_EQ(wc, coordinator()->GetDisplayedWebContentsForTesting());
+
+  RecordingPaneObserver observer;
+  base::ScopedObservation<AgentPaneManager, AgentPaneManager::Observer>
+      observation{&observer};
+  observation.Observe(pane_manager());
+
+  // Click the real "Pop out" header button in the side panel view.
+  views::Widget* browser_widget =
+      BrowserView::GetBrowserViewForBrowser(browser())->GetWidget();
+  ASSERT_NE(nullptr, browser_widget);
+  auto* pip_button =
+      views::ElementTrackerViews::GetInstance()
+          ->GetUniqueViewAs<views::ImageButton>(
+              AgentSidePanelCoordinator::kOpenInPipButtonElementId,
+              views::ElementTrackerViews::GetContextForWidget(browser_widget));
+  ASSERT_NE(nullptr, pip_button);
+
+  // Verify the header stays pinned at the top and does not swallow the WebView.
+  views::View* header = pip_button->parent();
+  ASSERT_NE(nullptr, header);
+  views::View* panel_view = header->parent();
+  ASSERT_NE(nullptr, panel_view);
+  ASSERT_EQ(2u, panel_view->children().size());
+  views::View* web_view = panel_view->children()[1];
+  views::test::RunScheduledLayout(panel_view);
+  EXPECT_EQ(0, header->y());
+  EXPECT_GT(header->height(), 0);
+  EXPECT_GT(web_view->height(), header->height());
+
+  views::test::ButtonTestApi(pip_button).NotifyClick(ui::test::TestEvent());
+
+  EXPECT_FALSE(IsAgentSidePanelShowing(browser()));
+  EXPECT_EQ(nullptr, coordinator()->GetDisplayedWebContentsForTesting());
+  EXPECT_EQ(std::nullopt, coordinator()->displayed_pane());
+
+  std::optional<AgentPaneInfo> pip_pane =
+      pane_manager()->GetPane(pane->pane_id);
+  ASSERT_TRUE(pip_pane.has_value());
+  EXPECT_EQ(AgentPaneMode::kPip, pip_pane->mode);
+  BrowserWindowInterface* floating_window =
+      FindWindowBySessionId(pip_pane->window_id);
+  ASSERT_NE(nullptr, floating_window);
+  EXPECT_EQ(BrowserWindowInterface::TYPE_FLOATING, floating_window->GetType());
+  EXPECT_EQ(wc, floating_window->GetTabStripModel()->GetActiveWebContents());
+
+  base::RunLoop flush_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, flush_loop.QuitClosure());
+  flush_loop.Run();
+  ASSERT_EQ(1u, observer.changes.size());
+  EXPECT_EQ(AgentPaneMode::kCobrowse, observer.changes[0].previous_mode);
+  EXPECT_EQ(AgentPaneMode::kPip, observer.changes[0].new_mode);
+  EXPECT_EQ(AgentPaneChangeReason::kUserAction, observer.changes[0].reason);
+
+  // Re-docking back into `target_tab` closes the emptied floating window and
+  // re-shows the exact same `WebContents` in the side panel.
+  const std::optional<SessionID> floating_window_id = pip_pane->window_id;
+  auto docked = pane_manager()->BindToTabs(kAgentIdA, pane->pane_id,
+                                           {target_tab->GetHandle()});
+  ASSERT_TRUE(docked.has_value()) << docked.error();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return FindWindowBySessionId(floating_window_id) == nullptr; }));
   EXPECT_TRUE(IsAgentSidePanelShowing(browser()));
   EXPECT_EQ(wc, coordinator()->GetDisplayedWebContentsForTesting());
 }

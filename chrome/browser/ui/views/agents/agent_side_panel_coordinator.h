@@ -17,6 +17,7 @@
 #include "chrome/browser/ui/side_panel/side_panel_entry_observer.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "extensions/common/extension_id.h"
+#include "ui/base/interaction/element_identifier.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 
 class BrowserWindowInterface;
@@ -59,6 +60,7 @@ class AgentSidePanelCoordinator : public AgentService::Observer,
                                   public SidePanelEntryObserver {
  public:
   DECLARE_USER_DATA(AgentSidePanelCoordinator);
+  DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kOpenInPipButtonElementId);
 
   static AgentSidePanelCoordinator* From(BrowserWindowInterface* browser);
 
@@ -108,6 +110,7 @@ class AgentSidePanelCoordinator : public AgentService::Observer,
   void UpdateToolbarActiveAgent(const extensions::ExtensionId& agent_id);
   void ClearToolbarActiveAgent();
   void OnViewDestroyed();
+  void OnOpenInPipClicked();
   void OnOpenInTabClicked();
   void OnCloseClicked();
 

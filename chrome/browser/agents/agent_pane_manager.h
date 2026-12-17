@@ -326,13 +326,21 @@ class AgentPaneManager : public ProfileObserver {
       ShowAsTabOptions options);
 
   // Pops `pane_id` out into a `BrowserWindowInterface::TYPE_FLOATING` window
-  // without reloading its `WebContents`. If already in `kPip` mode, focuses
-  // the existing window and updates its bounds if `options.bounds` is
-  // non-empty.
+  // without reloading its `WebContents`, emitting
+  // `AgentPaneChangeReason::kApi`. If already in `kPip` mode, focuses the
+  // existing window and updates its bounds if `options.bounds` is non-empty.
   base::expected<AgentPaneInfo, std::string> ShowAsPip(
       const extensions::ExtensionId& agent_id,
       std::string_view pane_id,
       ShowAsPipOptions options = {});
+
+  // Pops `pane_id` out into a floating window in response to a direct user
+  // action (e.g., clicking the side-panel pop-out button), emitting
+  // `AgentPaneChangeReason::kUserAction`. If already in `kPip` mode, focuses
+  // the existing window without emitting a presentation change.
+  base::expected<AgentPaneInfo, std::string> ShowAsPipFromUserAction(
+      const extensions::ExtensionId& agent_id,
+      std::string_view pane_id);
 
   // Associates `pane_id` (owned by `agent_id`) with `conversation_id`, or
   // clears its conversation association when `conversation_id` is
@@ -438,11 +446,13 @@ class AgentPaneManager : public ProfileObserver {
   base::expected<BrowserWindowInterface*, std::string> CreateFloatingWindow(
       const gfx::Rect& bounds);
 
-  // Inserts `web_contents` into `window`, shows it, and records `kPip` state.
+  // Inserts `web_contents` into `window` and records `kPip` state. Shows
+  // `window` immediately when `show_window` is true.
   void AttachToFloatingWindow(
       PaneEntry& entry,
       BrowserWindowInterface* window,
-      std::unique_ptr<content::WebContents> web_contents);
+      std::unique_ptr<content::WebContents> web_contents,
+      bool show_window = true);
 
   // Extracts `entry`'s live `WebContents` for a cross-mode transfer (detaching
   // from its hosted tab strip or leaving `kCobrowse` / `kHidden`).
@@ -500,6 +510,13 @@ class AgentPaneManager : public ProfileObserver {
       PaneEntry& entry,
       BrowserWindowInterface* target_window,
       const ShowAsTabOptions& options,
+      AgentPaneChangeReason reason);
+
+  // Shared implementation for `ShowAsPip()` and `ShowAsPipFromUserAction()`.
+  base::expected<AgentPaneInfo, std::string> ShowAsPipInternal(
+      const extensions::ExtensionId& agent_id,
+      std::string_view pane_id,
+      ShowAsPipOptions options,
       AgentPaneChangeReason reason);
 
   // Handles `ShowAsPip()` when `entry` is already in `kPip` mode, focusing its

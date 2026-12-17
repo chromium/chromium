@@ -2407,5 +2407,29 @@ TEST_F(AgentPaneManagerTest, HiddenPanesStartAndTransitionHidden) {
   EXPECT_EQ(content::Visibility::HIDDEN, from_tab_wc->GetVisibility());
 }
 
+TEST_F(AgentPaneManagerTest, ShowAsPipFromUserActionEmitsUserActionReason) {
+  TestWindow normal_window(profile(), next_seq());
+  tabs::TabInterface* target_tab = normal_window.AppendTab(profile());
+
+  CreatePaneOptions opts;
+  opts.url = GURL("https://agent-a.example/chat");
+  opts.mode = AgentPaneMode::kCobrowse;
+  opts.target_tabs = {target_tab->GetHandle()};
+  auto pane = manager()->CreatePane(kAgentA, std::move(opts));
+  ASSERT_TRUE(pane.has_value());
+  content::WebContents* wc = manager()->GetWebContents(pane->pane_id);
+  ASSERT_NE(nullptr, wc);
+  FlushAndClearObserver();
+
+  auto popped = manager()->ShowAsPipFromUserAction(kAgentA, pane->pane_id);
+  ASSERT_TRUE(popped.has_value()) << popped.error();
+  EXPECT_EQ(AgentPaneMode::kPip, popped->mode);
+  EXPECT_EQ(wc, manager()->GetWebContents(pane->pane_id));
+  FlushObserverNotifications();
+  ASSERT_EQ(1u, observer().changes.size());
+  EXPECT_EQ(AgentPaneMode::kCobrowse, observer().changes[0].previous_mode);
+  EXPECT_EQ(AgentPaneMode::kPip, observer().changes[0].new_mode);
+  EXPECT_EQ(AgentPaneChangeReason::kUserAction, observer().changes[0].reason);
+}
 }  // namespace
 }  // namespace agents

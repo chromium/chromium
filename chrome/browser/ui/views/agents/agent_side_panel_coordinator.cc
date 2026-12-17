@@ -40,6 +40,7 @@
 #include "chrome/grit/generated_resources.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "components/tabs/public/tab_interface.h"
+#include "components/vector_icons/vector_icons.h"
 #include "content/public/browser/file_select_listener.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
@@ -344,18 +345,21 @@ BEGIN_METADATA(AgentPaneWebView)
 END_METADATA
 
 // View hosted inside `SidePanelEntryId::kAgentPane`. Renders a lightweight
-// header (agent icon, agent title, open-in-tab button, close button) above an
-// `AgentPaneWebView` displaying the active tab's bound pane `WebContents`.
+// header (agent icon, agent title, pop-out PiP button, open-in-tab button,
+// close button) above an `AgentPaneWebView` displaying the active tab's bound
+// pane `WebContents`.
 class AgentSidePanelView : public views::View {
   METADATA_HEADER(AgentSidePanelView, views::View)
 
  public:
   AgentSidePanelView(BrowserWindowInterface& browser,
                      AgentService& agent_service,
+                     base::RepeatingClosure on_open_in_pip,
                      base::RepeatingClosure on_open_in_tab,
                      base::RepeatingClosure on_close,
                      base::OnceClosure on_destroyed)
-      : on_open_in_tab_(std::move(on_open_in_tab)),
+      : on_open_in_pip_(std::move(on_open_in_pip)),
+        on_open_in_tab_(std::move(on_open_in_tab)),
         on_close_(std::move(on_close)),
         on_destroyed_(std::move(on_destroyed)) {
     SetLayoutManager(std::make_unique<views::FlexLayout>())
@@ -380,8 +384,18 @@ class AgentSidePanelView : public views::View {
     title_label_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
     title_label_->SetProperty(
         views::kFlexBehaviorKey,
-        views::FlexSpecification(views::MinimumFlexSizeRule::kScaleToZero,
+        views::FlexSpecification(views::LayoutOrientation::kHorizontal,
+                                 views::MinimumFlexSizeRule::kScaleToZero,
                                  views::MaximumFlexSizeRule::kUnbounded));
+
+    open_in_pip_button_ = header->AddChildView(CreateHeaderButton(
+        base::BindRepeating(&AgentSidePanelView::HandleOpenInPip,
+                            base::Unretained(this)),
+        vector_icons::kPictureInPictureIcon,
+        IDS_AGENTS_SIDE_PANEL_OPEN_IN_PIP));
+    open_in_pip_button_->SetProperty(
+        views::kElementIdentifierKey,
+        AgentSidePanelCoordinator::kOpenInPipButtonElementId);
 
     open_in_tab_button_ = header->AddChildView(CreateHeaderButton(
         base::BindRepeating(&AgentSidePanelView::HandleOpenInTab,
@@ -436,12 +450,19 @@ class AgentSidePanelView : public views::View {
   }
 
   void ClearCallbacks() {
+    on_open_in_pip_.Reset();
     on_open_in_tab_.Reset();
     on_close_.Reset();
     on_destroyed_.Reset();
   }
 
  private:
+  void HandleOpenInPip() {
+    if (on_open_in_pip_) {
+      on_open_in_pip_.Run();
+    }
+  }
+
   void HandleOpenInTab() {
     if (on_open_in_tab_) {
       on_open_in_tab_.Run();
@@ -454,12 +475,14 @@ class AgentSidePanelView : public views::View {
     }
   }
 
+  base::RepeatingClosure on_open_in_pip_;
   base::RepeatingClosure on_open_in_tab_;
   base::RepeatingClosure on_close_;
   base::OnceClosure on_destroyed_;
 
   raw_ptr<views::ImageView> icon_view_ = nullptr;
   raw_ptr<views::Label> title_label_ = nullptr;
+  raw_ptr<views::ImageButton> open_in_pip_button_ = nullptr;
   raw_ptr<views::ImageButton> open_in_tab_button_ = nullptr;
   raw_ptr<views::ImageButton> close_button_ = nullptr;
   raw_ptr<AgentPaneWebView> web_view_ = nullptr;
@@ -469,6 +492,8 @@ BEGIN_METADATA(AgentSidePanelView)
 END_METADATA
 
 DEFINE_USER_DATA(AgentSidePanelCoordinator);
+DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(AgentSidePanelCoordinator,
+                                      kOpenInPipButtonElementId);
 
 // Separate `AgentPaneHost` object owned by `AgentSidePanelCoordinator` so both
 // `AgentPaneHost` and `AgentSidePanelCoordinator` can register in the window's
@@ -724,6 +749,8 @@ std::unique_ptr<views::View> AgentSidePanelCoordinator::CreateSidePanelView(
     SidePanelEntryScope& scope) {
   auto panel_view = std::make_unique<AgentSidePanelView>(
       *browser_, *agent_service_,
+      base::BindRepeating(&AgentSidePanelCoordinator::OnOpenInPipClicked,
+                          base::Unretained(this)),
       base::BindRepeating(&AgentSidePanelCoordinator::OnOpenInTabClicked,
                           base::Unretained(this)),
       base::BindRepeating(&AgentSidePanelCoordinator::OnCloseClicked,
@@ -793,6 +820,15 @@ void AgentSidePanelCoordinator::ClearToolbarActiveAgent() {
 
 void AgentSidePanelCoordinator::OnViewDestroyed() {
   view_ = nullptr;
+}
+
+void AgentSidePanelCoordinator::OnOpenInPipClicked() {
+  if (!displayed_pane_.has_value()) {
+    return;
+  }
+  const std::string pane_id = displayed_pane_->pane_id;
+  const extensions::ExtensionId agent_id = displayed_pane_->agent_id;
+  std::ignore = pane_manager_->ShowAsPipFromUserAction(agent_id, pane_id);
 }
 
 void AgentSidePanelCoordinator::OnOpenInTabClicked() {

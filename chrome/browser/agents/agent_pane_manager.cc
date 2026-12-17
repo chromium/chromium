@@ -859,6 +859,23 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::ShowAsPip(
     const extensions::ExtensionId& agent_id,
     std::string_view pane_id,
     ShowAsPipOptions options) {
+  return ShowAsPipInternal(agent_id, pane_id, options,
+                           AgentPaneChangeReason::kApi);
+}
+
+base::expected<AgentPaneInfo, std::string>
+AgentPaneManager::ShowAsPipFromUserAction(
+    const extensions::ExtensionId& agent_id,
+    std::string_view pane_id) {
+  return ShowAsPipInternal(agent_id, pane_id, ShowAsPipOptions(),
+                           AgentPaneChangeReason::kUserAction);
+}
+
+base::expected<AgentPaneInfo, std::string> AgentPaneManager::ShowAsPipInternal(
+    const extensions::ExtensionId& agent_id,
+    std::string_view pane_id,
+    ShowAsPipOptions options,
+    AgentPaneChangeReason reason) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   auto it = panes_.find(pane_id);
   if (it == panes_.end() || it->second->agent_id != agent_id) {
@@ -895,17 +912,25 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::ShowAsPip(
 
   // Transfer `WebContents` (not `TabModel`) when moving `TYPE_NORMAL` ->
   // `TYPE_FLOATING` so `TabFeatures` initialize cleanly for the floating
-  // window type.
+  // window type. Finish attaching `entry` and snapshot `info` before calling
+  // `SyncHost(old_window)` (so `entry` is never half-transferred or referenced
+  // across a host callback), and defer `Show()` until after `SyncHost()` so
+  // closing the side panel restores focus in `old_window` before the floating
+  // window takes activation.
   BrowserWindowInterface* old_window = entry->cobrowse_window;
   std::unique_ptr<content::WebContents> web_contents =
       TakeWebContentsForTransfer(*entry);
-  AttachToFloatingWindow(*entry, *floating_window, std::move(web_contents));
+  AttachToFloatingWindow(*entry, *floating_window, std::move(web_contents),
+                         /*show_window=*/false);
+  AgentPaneInfo info = BuildPaneInfo(*entry);
 
   SyncHost(old_window);
+  if (ui::BaseWindow* base_window = (*floating_window)->GetWindow()) {
+    base_window->Show();
+  }
 
-  AgentPaneInfo info = BuildPaneInfo(*entry);
   PostPanePresentationChanged(
-      MakePresentationChange(info, previous_mode, AgentPaneChangeReason::kApi));
+      MakePresentationChange(info, previous_mode, reason));
   return info;
 }
 
@@ -1316,12 +1341,15 @@ AgentPaneManager::CreateFloatingWindow(const gfx::Rect& bounds) {
 void AgentPaneManager::AttachToFloatingWindow(
     PaneEntry& entry,
     BrowserWindowInterface* window,
-    std::unique_ptr<content::WebContents> web_contents) {
+    std::unique_ptr<content::WebContents> web_contents,
+    bool show_window) {
   tabs::TabInterface* new_tab = InsertWebContentsAsTab(
       window, std::move(web_contents), std::nullopt, /*active=*/true);
   CHECK_EQ(new_tab->GetContents(), entry.web_contents);
-  if (ui::BaseWindow* base_window = window->GetWindow()) {
-    base_window->Show();
+  if (show_window) {
+    if (ui::BaseWindow* base_window = window->GetWindow()) {
+      base_window->Show();
+    }
   }
   entry.mode = AgentPaneMode::kPip;
   entry.window_id = GetValidSessionId(window);

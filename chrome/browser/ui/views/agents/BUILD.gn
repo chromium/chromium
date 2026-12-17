@@ -139,6 +139,7 @@ source_set("side_panel_coordinator") {
     "//chrome/browser/ui/side_panel",
     "//chrome/browser/ui/tabs:tab_strip_model_observer",
     "//extensions/common",
+    "//ui/base/interaction",
     "//ui/base/unowned_user_data",
   ]
 
@@ -156,6 +157,7 @@ source_set("side_panel_coordinator") {
     "//chrome/browser/ui/views/frame:toolbar_button_provider",
     "//components/input",
     "//components/tabs:public",
+    "//components/vector_icons",
     "//content/public/browser",
     "//third_party/blink/public/common:headers",
     "//ui/base",
@@ -275,7 +277,9 @@ source_set("browser_tests") {
     "//testing/gmock",
     "//testing/gtest",
     "//ui/actions",
+    "//ui/events:test_support",
     "//ui/views",
+    "//ui/views:test_support",
     "//url",
   ]
 }
