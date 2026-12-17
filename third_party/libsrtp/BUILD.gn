@@ -24,8 +24,8 @@ config("external_ssl_library") {
 config("libsrtp_config") {
   defines = [
     # Package identity
-    "PACKAGE_STRING=\"24b3bf8f19b6f5ab4cd2bcceb4f4064e\"",
-    "PACKAGE_VERSION=\"24b3bf8f19b6f5ab4cd2bcceb4f4064e\"",
+    "PACKAGE_STRING=\"b204cdb198a685e85c58e04a03d9ba85\"",
+    "PACKAGE_VERSION=\"b204cdb198a685e85c58e04a03d9ba85\"",
 
     # Config
     "HAVE_CONFIG_H",

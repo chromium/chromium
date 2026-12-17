@@ -1,7 +1,7 @@
 Name: libsrtp
 URL: https://github.com/cisco/libsrtp
-Version: 2.8.0
-Revision: 24b3bf8f19b6f5ab4cd2bcceb4f4064efca86fd5
+Version: 2.8.4-tentative
+Revision: b204cdb198a685e85c58e04a03d9ba85999735e1
 Update Mechanism: Manual
 License: BSD-3-Clause
 License File: src/LICENSE
@@ -16,4 +16,3 @@ Description:
 Local Modifications:
 * removed many unused files, e.g. all non-OpenSSL cipher implementations
 * renamed VERSION to LIBSRTP_VERSION
-* cherry-picked the upstream format specifier fix for Windows, see webrtc:361372443
