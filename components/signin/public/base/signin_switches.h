@@ -800,6 +800,15 @@ COMPONENT_EXPORT(SIGNIN_SWITCHES)
 BASE_DECLARE_FEATURE(kMakeIdentityManagerSourceOfAccountsPart3);
 #endif  // BUILDFLAG(IS_ANDROID)
 
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+// Measures alignment between Chrome's signed-in primary account and Google web
+// account usage on Desktop profiles to inform account switching decisions,
+// emitting daily aggregate UMA metrics. Enabled by default; kept as a kill
+// switch.
+COMPONENT_EXPORT(SIGNIN_SWITCHES)
+BASE_DECLARE_FEATURE(kMeasureGoogleWebAccountAlignment);
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+
 #if BUILDFLAG(IS_ANDROID)
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
 BASE_DECLARE_FEATURE(kMigrateAccountManagerDelegate);

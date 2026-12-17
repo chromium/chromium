@@ -6,6 +6,16 @@ import("//components/metrics/generate_expired_histograms_array.gni")
 import("//extensions/buildflags/buildflags.gni")
 import("//pdf/features.gni")
 
+# Header-only target so downstream targets can include
+# tab_stats/tab_stats_observer.h without depending on all of :metrics.
+source_set("tab_stats_observer") {
+  public = [ "tab_stats/tab_stats_observer.h" ]
+  public_deps = [
+    "//base",
+    "//content/public/browser",
+  ]
+}
+
 # TODO(b/504980566): Further modularize //chrome/browser/metrics.
 if (!is_android) {
   # Header-only target so downstream targets can include
@@ -43,7 +53,6 @@ source_set("metrics") {
     "shutdown_watcher_helper.h",
     "tab_footprint_aggregator.h",
     "tab_stats/tab_stats_data_store.h",
-    "tab_stats/tab_stats_observer.h",
     "tab_stats/tab_stats_tracker.h",
     "thread_watcher_report_hang.h",
     "ukm_background_recorder_service.h",
@@ -51,6 +60,7 @@ source_set("metrics") {
     "variations/google_groups_manager_factory.h",
   ]
   public_deps = [
+    ":tab_stats_observer",
     "//base",
     "//chrome/browser:chrome_browser_field_trials",
     "//chrome/browser:main_extra_parts",

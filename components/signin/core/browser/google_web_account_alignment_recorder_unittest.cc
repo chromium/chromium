@@ -4,14 +4,21 @@
 
 #include "components/signin/core/browser/google_web_account_alignment_recorder.h"
 
+#include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
+#include "base/run_loop.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "components/metrics/profile_metrics_service.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/testing_pref_service.h"
+#include "components/signin/core/browser/account_preview_data_service.h"
+#include "components/signin/core/browser/test_account_preview_data_service.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_prefs.h"
@@ -53,6 +60,8 @@ class GoogleWebAccountAlignmentRecorderTest : public testing::Test {
   network::TestURLLoaderFactory test_url_loader_factory_;
   TestingPrefServiceSimple pref_service_;
   IdentityTestEnvironment identity_test_env_;
+  TestAccountPreviewDataService account_preview_data_service_;
+  metrics::ProfileMetricsService profile_metrics_service_{/*context=*/1};
 };
 
 TEST_F(GoogleWebAccountAlignmentRecorderTest,
@@ -66,7 +75,8 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
   });
 
   GoogleWebAccountAlignmentRecorder recorder(
-      pref_service_, *identity_test_env_.identity_manager());
+      pref_service_, *identity_test_env_.identity_manager(),
+      &account_preview_data_service_, profile_metrics_service_);
 
   recorder.RecordUrlInteraction(
       GURL("https://mail.google.com/mail/?authuser=0"));
@@ -102,7 +112,8 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
   });
 
   GoogleWebAccountAlignmentRecorder recorder(
-      pref_service_, *identity_test_env_.identity_manager());
+      pref_service_, *identity_test_env_.identity_manager(),
+      &account_preview_data_service_, profile_metrics_service_);
 
   // Slot 0 is signed out in the cookie jar and must not be credited via index,
   // path, or email selector.
@@ -120,6 +131,17 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
   recorder.RecordUrlInteraction(
       GURL("https://mail.google.com/mail/u/1/#inbox"));
   EXPECT_EQ(recorder.GetActiveDaysLast28Days(gaia_signed_in), 1);
+
+  // Even if the signed-out cookie-jar account still has unpruned prefs with
+  // more active days, daily emission skips signed-out cookie-jar entries.
+  SigninPrefs(pref_service_)
+      .SetGoogleWebActiveDays(gaia_signed_out, 0b11111,
+                              base::Time::Now().UTCMidnight());
+  base::HistogramTester histogram_tester;
+  task_environment_.FastForwardBy(base::Days(1));
+  histogram_tester.ExpectUniqueSample(
+      "Signin.GoogleWebAccountAlignment.MostActiveAccount.Last28Days",
+      GoogleWebMostActiveAccount::kPrimaryAccount, 1);
 }
 
 TEST_F(GoogleWebAccountAlignmentRecorderTest,
@@ -133,7 +155,8 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
   });
 
   GoogleWebAccountAlignmentRecorder recorder(
-      pref_service_, *identity_test_env_.identity_manager());
+      pref_service_, *identity_test_env_.identity_manager(),
+      &account_preview_data_service_, profile_metrics_service_);
 
   // Unresolved `authuser=9` takes precedence over `/u/0/` and is ignored.
   recorder.RecordUrlInteraction(
@@ -165,7 +188,8 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
   });
 
   GoogleWebAccountAlignmentRecorder recorder(
-      pref_service_, *identity_test_env_.identity_manager());
+      pref_service_, *identity_test_env_.identity_manager(),
+      &account_preview_data_service_, profile_metrics_service_);
 
   // `/user/1/` and `/u/abc/` are not valid `/u/<index>` selectors, so
   // non-Search Google URLs with these paths count as unparameterized.
@@ -212,7 +236,8 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
   });
 
   GoogleWebAccountAlignmentRecorder recorder(
-      pref_service_, *identity_test_env_.identity_manager());
+      pref_service_, *identity_test_env_.identity_manager(),
+      &account_preview_data_service_, profile_metrics_service_);
 
   for (const char* url : {
            "https://mail.google.com/mail/?authuser=2",
@@ -252,7 +277,8 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
   });
 
   GoogleWebAccountAlignmentRecorder recorder(
-      pref_service_, *identity_test_env_.identity_manager());
+      pref_service_, *identity_test_env_.identity_manager(),
+      &account_preview_data_service_, profile_metrics_service_);
 
   for (const char* url : {
            "https://accounts.google.com/ServiceLogin?authuser=1",
@@ -285,7 +311,8 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
   });
 
   GoogleWebAccountAlignmentRecorder recorder(
-      pref_service_, *identity_test_env_.identity_manager());
+      pref_service_, *identity_test_env_.identity_manager(),
+      &account_preview_data_service_, profile_metrics_service_);
 
   recorder.RecordUrlInteraction(GURL("https://www.google.com/search?q=foo"));
   recorder.RecordUrlInteraction(GURL("https://www.google.com/"));
@@ -305,7 +332,8 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
   identity_test_env_.SetCookieAccounts({{"personal@gmail.com", gaia_0}});
 
   GoogleWebAccountAlignmentRecorder recorder(
-      pref_service_, *identity_test_env_.identity_manager());
+      pref_service_, *identity_test_env_.identity_manager(),
+      &account_preview_data_service_, profile_metrics_service_);
 
   EXPECT_EQ(recorder.GetActiveDaysLast28Days(gaia_0), 0);
 
@@ -342,7 +370,8 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
   identity_test_env_.SetCookieAccounts({{"personal@gmail.com", gaia_0}});
 
   GoogleWebAccountAlignmentRecorder recorder(
-      pref_service_, *identity_test_env_.identity_manager());
+      pref_service_, *identity_test_env_.identity_manager(),
+      &account_preview_data_service_, profile_metrics_service_);
 
   // Day 0 and Day 10 active.
   recorder.RecordUrlInteraction(
@@ -391,7 +420,8 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
       base::BindLambdaForTesting([&]() { ++unparameterized_writes; }));
 
   GoogleWebAccountAlignmentRecorder recorder(
-      pref_service_, *identity_test_env_.identity_manager());
+      pref_service_, *identity_test_env_.identity_manager(),
+      &account_preview_data_service_, profile_metrics_service_);
 
   // First interaction on Day 0 writes once for the account.
   recorder.RecordUrlInteraction(
@@ -441,7 +471,8 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
                         future_day);
 
   GoogleWebAccountAlignmentRecorder recorder(
-      pref_service_, *identity_test_env_.identity_manager());
+      pref_service_, *identity_test_env_.identity_manager(),
+      &account_preview_data_service_, profile_metrics_service_);
 
   // While the clock is behind `last_active_day`, writes must be safe no-ops and
   // reads must preserve stored history without corrupting the bitmask.
@@ -478,7 +509,8 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
   });
 
   GoogleWebAccountAlignmentRecorder recorder(
-      pref_service_, *identity_test_env_.identity_manager());
+      pref_service_, *identity_test_env_.identity_manager(),
+      &account_preview_data_service_, profile_metrics_service_);
 
   // Day 0: explicit gaia_0 + unparameterized Docs.
   recorder.RecordUrlInteraction(
@@ -501,42 +533,346 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
   EXPECT_EQ(recorder.GetUnparameterizedNonSearchActiveDaysLast28Days(), 3);
 }
 
-TEST_F(GoogleWebAccountAlignmentRecorderTest, SignedOutProfileDoesNotRecord) {
+TEST_F(GoogleWebAccountAlignmentRecorderTest,
+       MostActiveAccountEmitsNoUsageAndBreaksTiesDeterministically) {
+  const AccountInfo primary =
+      SignInPrimaryAccount("primary@gmail.com", GaiaId("gaia_primary"));
+  const GaiaId gaia_candidate("gaia_candidate");
+  const GaiaId gaia_other("gaia_other");
+
+  identity_test_env_.SetCookieAccounts({
+      {"primary@gmail.com", primary.GetGaiaId()},
+      {"candidate@gmail.com", gaia_candidate},
+      {"other@example.com", gaia_other},
+  });
+  account_preview_data_service_.SetPreferredAccountForSwitching(
+      AccountPreviewDataService::AccountPreviewPreference{.gaia_id =
+                                                              gaia_candidate});
+
+  GoogleWebAccountAlignmentRecorder recorder(
+      pref_service_, *identity_test_env_.identity_manager(),
+      &account_preview_data_service_, profile_metrics_service_);
+
+  auto expect_next_daily_emission = [&](GoogleWebMostActiveAccount expected) {
+    base::HistogramTester histogram_tester;
+    task_environment_.FastForwardBy(base::Days(1));
+    histogram_tester.ExpectUniqueSample(
+        "Signin.GoogleWebAccountAlignment.MostActiveAccount.Last28Days",
+        expected, 1);
+  };
+
+  // All 0 active days -> kNoUsage.
+  expect_next_daily_emission(GoogleWebMostActiveAccount::kNoUsage);
+
+  // other=1, candidate=0, primary=0 -> kOtherAccount.
+  recorder.RecordUrlInteraction(
+      GURL("https://mail.google.com/mail/u/2/#inbox"));
+  expect_next_daily_emission(GoogleWebMostActiveAccount::kOtherAccount);
+
+  // other=1, candidate=1, primary=0 -> tie breaks to candidate.
+  recorder.RecordUrlInteraction(
+      GURL("https://mail.google.com/mail/u/1/#inbox"));
+  expect_next_daily_emission(GoogleWebMostActiveAccount::kSwitchingCandidate);
+
+  // other=1, candidate=1, primary=1 -> three-way tie breaks to primary.
+  recorder.RecordUrlInteraction(
+      GURL("https://mail.google.com/mail/u/0/#inbox"));
+  expect_next_daily_emission(GoogleWebMostActiveAccount::kPrimaryAccount);
+
+  // candidate=2, other=1, primary=1 -> kSwitchingCandidate.
+  recorder.RecordUrlInteraction(
+      GURL("https://mail.google.com/mail/u/1/#inbox"));
+  expect_next_daily_emission(GoogleWebMostActiveAccount::kSwitchingCandidate);
+
+  // candidate=2, other=2, primary=1 -> tie breaks to candidate.
+  recorder.RecordUrlInteraction(
+      GURL("https://mail.google.com/mail/u/2/#inbox"));
+  expect_next_daily_emission(GoogleWebMostActiveAccount::kSwitchingCandidate);
+
+  // other=3, candidate=2, primary=1 -> kOtherAccount.
+  recorder.RecordUrlInteraction(
+      GURL("https://mail.google.com/mail/u/2/#inbox"));
+  expect_next_daily_emission(GoogleWebMostActiveAccount::kOtherAccount);
+
+  // primary reaches 3 (tie with other=3) -> breaks to primary.
+  recorder.RecordUrlInteraction(
+      GURL("https://mail.google.com/mail/u/0/#inbox"));
+  task_environment_.FastForwardBy(base::Days(1));
+  recorder.RecordUrlInteraction(
+      GURL("https://mail.google.com/mail/u/0/#inbox"));
+  expect_next_daily_emission(GoogleWebMostActiveAccount::kPrimaryAccount);
+}
+
+TEST_F(GoogleWebAccountAlignmentRecorderTest,
+       SignedOutProfileDoesNotRecordOrEmitMetrics) {
   const GaiaId gaia_0("gaia_0");
   identity_test_env_.SetCookieAccounts({{"personal@gmail.com", gaia_0}});
 
+  base::HistogramTester histogram_tester;
   GoogleWebAccountAlignmentRecorder recorder(
-      pref_service_, *identity_test_env_.identity_manager());
+      pref_service_, *identity_test_env_.identity_manager(),
+      &account_preview_data_service_, profile_metrics_service_);
 
-  // Signed-out profiles must not record local prefs.
+  // Signed-out profiles must not record local prefs, start the timer, or emit
+  // UMA.
+  EXPECT_TRUE(
+      pref_service_.GetTime(prefs::kGoogleWebAccountAlignmentLastRecordedTime)
+          .is_null());
   recorder.RecordUrlInteraction(
       GURL("https://mail.google.com/mail/u/0/#inbox"));
   recorder.RecordUrlInteraction(
       GURL("https://docs.google.com/document/d/abc/edit"));
+  task_environment_.FastForwardBy(base::Days(2));
 
+  EXPECT_TRUE(
+      pref_service_.GetTime(prefs::kGoogleWebAccountAlignmentLastRecordedTime)
+          .is_null());
   EXPECT_EQ(recorder.GetActiveDaysLast28Days(gaia_0), 0);
   EXPECT_EQ(recorder.GetUnparameterizedNonSearchActiveDaysLast28Days(), 0);
   EXPECT_FALSE(SigninPrefs(pref_service_).HasAccountPrefs(gaia_0));
 
-  // After signing in, new interactions are recorded without backfilling.
+  histogram_tester.ExpectTotalCount(
+      "Signin.GoogleWebAccountAlignment.MostActiveAccount.Last28Days", 0);
+  histogram_tester.ExpectTotalCount(
+      "Signin.GoogleWebAccountAlignment.ActiveDays.PrimaryAccount.Last28Days",
+      0);
+  histogram_tester.ExpectTotalCount(
+      "Signin.GoogleWebAccountAlignment.ActiveDays.UnparameterizedNonSearch."
+      "Last28Days",
+      0);
+
+  // After signing in, the timer starts (with a 24h initial delay) and new
+  // interactions are recorded and emitted on the next daily tick without
+  // backfilling pre-signin activity.
   SignInPrimaryAccount("personal@gmail.com", gaia_0);
+  EXPECT_FALSE(
+      pref_service_.GetTime(prefs::kGoogleWebAccountAlignmentLastRecordedTime)
+          .is_null());
   recorder.RecordUrlInteraction(GURL("https://drive.google.com/drive/u/0/"));
+  recorder.RecordUrlInteraction(
+      GURL("https://docs.google.com/document/d/abc/edit"));
   EXPECT_EQ(recorder.GetActiveDaysLast28Days(gaia_0), 1);
+  EXPECT_EQ(recorder.GetUnparameterizedNonSearchActiveDaysLast28Days(), 1);
+
+  task_environment_.FastForwardBy(base::Days(1));
+
+  histogram_tester.ExpectUniqueSample(
+      "Signin.GoogleWebAccountAlignment.MostActiveAccount.Last28Days",
+      GoogleWebMostActiveAccount::kPrimaryAccount, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.GoogleWebAccountAlignment.MostActiveAccount.Last28Days.Profile1",
+      GoogleWebMostActiveAccount::kPrimaryAccount, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.GoogleWebAccountAlignment.ActiveDays.PrimaryAccount.Last28Days",
+      1, 1);
+
+  // Signing out stops the timer and clears the timer timestamp and
+  // unparameterized prefs so no further emissions occur while signed out and
+  // stale unparameterized history does not leak across sign-ins.
+  identity_test_env_.ClearPrimaryAccount();
+  EXPECT_TRUE(
+      pref_service_.GetTime(prefs::kGoogleWebAccountAlignmentLastRecordedTime)
+          .is_null());
+  EXPECT_EQ(recorder.GetUnparameterizedNonSearchActiveDaysLast28Days(), 0);
+  task_environment_.FastForwardBy(base::Days(2));
+  histogram_tester.ExpectTotalCount(
+      "Signin.GoogleWebAccountAlignment.MostActiveAccount.Last28Days", 1);
 }
 
 TEST_F(GoogleWebAccountAlignmentRecorderTest,
-       RecordsWhenPrimaryAccountHasInvalidCredentials) {
+       RecordsAndEmitsWhenPrimaryAccountHasInvalidCredentials) {
   const GaiaId gaia_primary("gaia_primary");
   SignInPrimaryAccount("primary@gmail.com", gaia_primary);
   identity_test_env_.SetInvalidRefreshTokenForPrimaryAccount();
   identity_test_env_.SetCookieAccounts({{"primary@gmail.com", gaia_primary}});
 
+  base::HistogramTester histogram_tester;
   GoogleWebAccountAlignmentRecorder recorder(
-      pref_service_, *identity_test_env_.identity_manager());
+      pref_service_, *identity_test_env_.identity_manager(),
+      &account_preview_data_service_, profile_metrics_service_);
 
   recorder.RecordUrlInteraction(
       GURL("https://mail.google.com/mail/u/0/#inbox"));
   EXPECT_EQ(recorder.GetActiveDaysLast28Days(gaia_primary), 1);
+
+  task_environment_.FastForwardBy(base::Days(1));
+
+  histogram_tester.ExpectUniqueSample(
+      "Signin.GoogleWebAccountAlignment.MostActiveAccount.Last28Days",
+      GoogleWebMostActiveAccount::kPrimaryAccount, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.GoogleWebAccountAlignment.ActiveDays.PrimaryAccount.Last28Days",
+      1, 1);
+}
+
+TEST_F(GoogleWebAccountAlignmentRecorderTest,
+       DailyTimerDelaysInitialEmissionBy24HoursThenEmitsDaily) {
+  const AccountInfo primary =
+      SignInPrimaryAccount("primary@gmail.com", GaiaId("gaia_primary"));
+  identity_test_env_.SetCookieAccounts(
+      {{"primary@gmail.com", primary.GetGaiaId()}});
+  account_preview_data_service_.SetPreferredAccountForSwitching(std::nullopt);
+
+  base::HistogramTester histogram_tester;
+  GoogleWebAccountAlignmentRecorder* recorder_ptr = nullptr;
+  int before_emit_calls = 0;
+  GoogleWebAccountAlignmentRecorder recorder(
+      pref_service_, *identity_test_env_.identity_manager(),
+      &account_preview_data_service_, profile_metrics_service_,
+      base::BindLambdaForTesting([&]() {
+        ++before_emit_calls;
+        // Simulate sweeping a currently visible tab right before emission.
+        recorder_ptr->RecordUrlInteraction(
+            GURL("https://mail.google.com/mail/u/0/#inbox"));
+      }));
+  recorder_ptr = &recorder;
+
+  // First startup (no prior recorded time) delays emission by 24h instead of
+  // emitting an empty Day 0 sample before tabs are visited.
+  EXPECT_EQ(before_emit_calls, 0);
+  EXPECT_FALSE(
+      pref_service_.GetTime(prefs::kGoogleWebAccountAlignmentLastRecordedTime)
+          .is_null());
+  histogram_tester.ExpectTotalCount(
+      "Signin.GoogleWebAccountAlignment.MostActiveAccount.Last28Days", 0);
+
+  // Record unparameterized usage during Day 0, then advance 24h; the
+  // pre-emission callback also records primary usage before snapshotting.
+  recorder.RecordUrlInteraction(
+      GURL("https://docs.google.com/document/d/abc/edit"));
+  task_environment_.FastForwardBy(base::Days(1));
+
+  EXPECT_EQ(before_emit_calls, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.GoogleWebAccountAlignment.MostActiveAccount.Last28Days",
+      GoogleWebMostActiveAccount::kPrimaryAccount, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.GoogleWebAccountAlignment.MostActiveAccount.Last28Days.Profile1",
+      GoogleWebMostActiveAccount::kPrimaryAccount, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.GoogleWebAccountAlignment.ActiveDays.PrimaryAccount.Last28Days",
+      1, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.GoogleWebAccountAlignment.ActiveDays.UnparameterizedNonSearch."
+      "Last28Days",
+      1, 1);
+
+  // Switching-candidate cohort histograms are not emitted without a candidate.
+  histogram_tester.ExpectTotalCount(
+      "Signin.GoogleWebAccountAlignment.MostActiveAccount."
+      "WithSwitchingCandidate.Last28Days",
+      0);
+  histogram_tester.ExpectTotalCount(
+      "Signin.GoogleWebAccountAlignment.ActiveDays.PrimaryAccount."
+      "WithSwitchingCandidate.Last28Days",
+      0);
+  histogram_tester.ExpectTotalCount(
+      "Signin.GoogleWebAccountAlignment.ActiveDays.SwitchingCandidate."
+      "Last28Days",
+      0);
+  histogram_tester.ExpectTotalCount(
+      "Signin.GoogleWebAccountAlignment.ActiveDays.UnparameterizedNonSearch."
+      "WithSwitchingCandidate.Last28Days",
+      0);
+}
+
+TEST_F(GoogleWebAccountAlignmentRecorderTest,
+       DailyTimerEmitsSwitchingCandidateSliceOnlyForNonPrimaryCandidate) {
+  const AccountInfo primary =
+      SignInPrimaryAccount("primary@gmail.com", GaiaId("gaia_primary"));
+  const GaiaId gaia_candidate("gaia_candidate");
+  identity_test_env_.SetCookieAccounts({
+      {"primary@gmail.com", primary.GetGaiaId()},
+      {"candidate@gmail.com", gaia_candidate},
+  });
+
+  GoogleWebAccountAlignmentRecorder recorder(
+      pref_service_, *identity_test_env_.identity_manager(),
+      &account_preview_data_service_, profile_metrics_service_);
+
+  // Day 0: primary=1, candidate=1, unparameterized=1.
+  recorder.RecordUrlInteraction(
+      GURL("https://mail.google.com/mail/u/0/#inbox"));
+  recorder.RecordUrlInteraction(
+      GURL("https://mail.google.com/mail/u/1/#inbox"));
+  recorder.RecordUrlInteraction(
+      GURL("https://docs.google.com/document/d/abc/edit"));
+
+  // A candidate equal to the primary account must NOT trigger the switching
+  // candidate slice.
+  account_preview_data_service_.SetPreferredAccountForSwitching(
+      AccountPreviewDataService::AccountPreviewPreference{
+          .gaia_id = primary.GetGaiaId()});
+  {
+    base::HistogramTester histogram_tester;
+    task_environment_.FastForwardBy(base::Days(1));
+    histogram_tester.ExpectUniqueSample(
+        "Signin.GoogleWebAccountAlignment.MostActiveAccount.Last28Days",
+        GoogleWebMostActiveAccount::kPrimaryAccount, 1);
+    histogram_tester.ExpectTotalCount(
+        "Signin.GoogleWebAccountAlignment.MostActiveAccount."
+        "WithSwitchingCandidate.Last28Days",
+        0);
+    histogram_tester.ExpectTotalCount(
+        "Signin.GoogleWebAccountAlignment.ActiveDays.PrimaryAccount."
+        "WithSwitchingCandidate.Last28Days",
+        0);
+    histogram_tester.ExpectTotalCount(
+        "Signin.GoogleWebAccountAlignment.ActiveDays.SwitchingCandidate."
+        "Last28Days",
+        0);
+    histogram_tester.ExpectTotalCount(
+        "Signin.GoogleWebAccountAlignment.ActiveDays.UnparameterizedNonSearch."
+        "WithSwitchingCandidate.Last28Days",
+        0);
+  }
+
+  // Day 1: candidate gains a second day (primary=1, candidate=2) and becomes
+  // the preferred non-primary switching candidate.
+  recorder.RecordUrlInteraction(
+      GURL("https://mail.google.com/mail/u/1/#inbox"));
+  account_preview_data_service_.SetPreferredAccountForSwitching(
+      AccountPreviewDataService::AccountPreviewPreference{.gaia_id =
+                                                              gaia_candidate});
+  {
+    base::HistogramTester histogram_tester;
+    task_environment_.FastForwardBy(base::Days(1));
+
+    histogram_tester.ExpectUniqueSample(
+        "Signin.GoogleWebAccountAlignment.MostActiveAccount.Last28Days",
+        GoogleWebMostActiveAccount::kSwitchingCandidate, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Signin.GoogleWebAccountAlignment.MostActiveAccount."
+        "WithSwitchingCandidate.Last28Days",
+        GoogleWebMostActiveAccount::kSwitchingCandidate, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Signin.GoogleWebAccountAlignment.MostActiveAccount."
+        "WithSwitchingCandidate.Last28Days.Profile1",
+        GoogleWebMostActiveAccount::kSwitchingCandidate, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Signin.GoogleWebAccountAlignment.ActiveDays.PrimaryAccount.Last28Days",
+        1, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Signin.GoogleWebAccountAlignment.ActiveDays.PrimaryAccount."
+        "WithSwitchingCandidate.Last28Days",
+        1, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Signin.GoogleWebAccountAlignment.ActiveDays.SwitchingCandidate."
+        "Last28Days",
+        2, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Signin.GoogleWebAccountAlignment.ActiveDays.SwitchingCandidate."
+        "Last28Days.Profile1",
+        2, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Signin.GoogleWebAccountAlignment.ActiveDays.UnparameterizedNonSearch."
+        "Last28Days",
+        1, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Signin.GoogleWebAccountAlignment.ActiveDays.UnparameterizedNonSearch."
+        "WithSwitchingCandidate.Last28Days",
+        1, 1);
+  }
 }
 
 TEST_F(GoogleWebAccountAlignmentRecorderTest,
@@ -546,7 +882,8 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
   SignInPrimaryAccount("personal@gmail.com", gaia_personal);
 
   GoogleWebAccountAlignmentRecorder recorder(
-      pref_service_, *identity_test_env_.identity_manager());
+      pref_service_, *identity_test_env_.identity_manager(),
+      /*account_preview_data_service=*/nullptr, profile_metrics_service_);
 
   // Day 0: cookie jar order [personal (index 0), work (index 1)].
   identity_test_env_.SetCookieAccounts({
@@ -573,6 +910,63 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
   EXPECT_EQ(recorder.GetActiveDaysLast28Days(gaia_work), 1);
 }
 
+TEST_F(GoogleWebAccountAlignmentRecorderTest, ShutdownStopsDailyTimerCleanly) {
+  SignInPrimaryAccount("primary@gmail.com", GaiaId("gaia_primary"));
+
+  base::HistogramTester histogram_tester;
+  GoogleWebAccountAlignmentRecorder recorder(
+      pref_service_, *identity_test_env_.identity_manager(),
+      &account_preview_data_service_, profile_metrics_service_);
+
+  task_environment_.FastForwardBy(base::Days(1));
+  histogram_tester.ExpectTotalCount(
+      "Signin.GoogleWebAccountAlignment.MostActiveAccount.Last28Days", 1);
+
+  recorder.Shutdown();
+
+  task_environment_.FastForwardBy(base::Days(2));
+  histogram_tester.ExpectTotalCount(
+      "Signin.GoogleWebAccountAlignment.MostActiveAccount.Last28Days", 1);
+}
+
+TEST_F(GoogleWebAccountAlignmentRecorderTest,
+       DailyTimerWaitsForRefreshTokensLoadedBeforeEmitting) {
+  SignInPrimaryAccount("primary@gmail.com", GaiaId("gaia_primary"));
+  const AccountInfo other = identity_test_env_.MakeAccountAvailable(
+      "other@example.com", {.gaia_id = GaiaId("gaia_other")});
+
+  // Persist prior usage and a stale timer timestamp so startup emission is due
+  // once refresh tokens finish loading, verifying it sees refresh-token
+  // accounts to classify `other` as `kOtherAccount`.
+  pref_service_.SetTime(prefs::kGoogleWebAccountAlignmentLastRecordedTime,
+                        base::Time::Now() - base::Days(1));
+  SigninPrefs(pref_service_)
+      .SetGoogleWebActiveDays(other.GetGaiaId(), 0b11,
+                              base::Time::Now().UTCMidnight());
+
+  identity_test_env_.ResetToAccountsNotYetLoadedFromDiskState();
+  ASSERT_FALSE(identity_test_env_.identity_manager()->AreRefreshTokensLoaded());
+
+  base::HistogramTester histogram_tester;
+  base::RunLoop run_loop;
+  GoogleWebAccountAlignmentRecorder recorder(
+      pref_service_, *identity_test_env_.identity_manager(),
+      &account_preview_data_service_, profile_metrics_service_,
+      run_loop.QuitClosure());
+
+  // Must not emit before refresh tokens finish loading.
+  histogram_tester.ExpectTotalCount(
+      "Signin.GoogleWebAccountAlignment.MostActiveAccount.Last28Days", 0);
+
+  identity_test_env_.ReloadAccountsFromDisk();
+  identity_test_env_.WaitForRefreshTokensLoaded();
+  run_loop.Run();
+
+  histogram_tester.ExpectUniqueSample(
+      "Signin.GoogleWebAccountAlignment.MostActiveAccount.Last28Days",
+      GoogleWebMostActiveAccount::kOtherAccount, 1);
+}
+
 TEST_F(GoogleWebAccountAlignmentRecorderTest,
        RecordsAgainOnSameUtcDayAfterSigninPrefsPruned) {
   const GaiaId gaia_0("gaia_0");
@@ -580,7 +974,8 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
   identity_test_env_.SetCookieAccounts({{"personal@gmail.com", gaia_0}});
 
   GoogleWebAccountAlignmentRecorder recorder(
-      pref_service_, *identity_test_env_.identity_manager());
+      pref_service_, *identity_test_env_.identity_manager(),
+      &account_preview_data_service_, profile_metrics_service_);
 
   recorder.RecordUrlInteraction(
       GURL("https://mail.google.com/mail/u/0/#inbox"));
@@ -603,8 +998,10 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
                    .AreAccountsFresh());
   ASSERT_EQ(test_url_loader_factory_.NumPending(), 0);
 
+  base::HistogramTester histogram_tester;
   GoogleWebAccountAlignmentRecorder recorder(
-      pref_service_, *identity_test_env_.identity_manager());
+      pref_service_, *identity_test_env_.identity_manager(),
+      &account_preview_data_service_, profile_metrics_service_);
 
   recorder.RecordUrlInteraction(GURL("https://example.com/page"));
   recorder.RecordUrlInteraction(GURL("https://docs.google.com/document/d/abc"));
@@ -612,8 +1009,153 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
       GURL("https://mail.google.com/mail/u/0/#inbox"));
   recorder.RecordUrlInteraction(
       GURL("https://mail.google.com/mail/?authuser=0"));
+  task_environment_.FastForwardBy(base::Days(1));
+
+  histogram_tester.ExpectUniqueSample(
+      "Signin.GoogleWebAccountAlignment.MostActiveAccount.Last28Days",
+      GoogleWebMostActiveAccount::kNoUsage, 1);
   EXPECT_EQ(recorder.GetUnparameterizedNonSearchActiveDaysLast28Days(), 1);
   EXPECT_EQ(test_url_loader_factory_.NumPending(), 0);
+}
+
+TEST_F(GoogleWebAccountAlignmentRecorderTest,
+       ColdStartupWaitsForInFlightSwitchingCandidateRefreshBeforeEmitting) {
+  const AccountInfo primary =
+      SignInPrimaryAccount("primary@gmail.com", GaiaId("gaia_primary"));
+  const GaiaId gaia_candidate("gaia_candidate");
+  identity_test_env_.SetCookieAccounts({
+      {"primary@gmail.com", primary.GetGaiaId()},
+      {"candidate@gmail.com", gaia_candidate},
+  });
+
+  // Simulate a >=24h cold startup where primary has 3 active days, switching
+  // candidate has 15 active days, and `AccountPreviewDataService`'s 24h
+  // refresh cleared the stored switching preference while its batch fetch is
+  // in flight.
+  const base::Time today = base::Time::Now().UTCMidnight();
+  SigninPrefs(pref_service_)
+      .SetGoogleWebActiveDays(primary.GetGaiaId(), 0b111, today);
+  SigninPrefs(pref_service_)
+      .SetGoogleWebActiveDays(gaia_candidate, (1 << 15) - 1, today);
+  pref_service_.SetInteger(prefs::kGoogleWebUnparameterizedActiveDaysBitmask,
+                           0b11);
+  pref_service_.SetTime(prefs::kGoogleWebUnparameterizedLastActiveDay, today);
+  pref_service_.SetTime(prefs::kGoogleWebAccountAlignmentLastRecordedTime,
+                        base::Time::Now() - base::Days(1));
+
+  account_preview_data_service_.SetPreferredAccountForSwitching(std::nullopt);
+  account_preview_data_service_.set_defer_switching_account_requests(true);
+
+  base::HistogramTester histogram_tester;
+  GoogleWebAccountAlignmentRecorder recorder(
+      pref_service_, *identity_test_env_.identity_manager(),
+      &account_preview_data_service_, profile_metrics_service_);
+
+  // Emission must wait for the in-flight batch fetch rather than emitting
+  // `kOtherAccount` with zero `.WithSwitchingCandidate` samples.
+  EXPECT_TRUE(
+      account_preview_data_service_.HasPendingSwitchingAccountRequests());
+  EXPECT_EQ(
+      account_preview_data_service_.last_switching_account_request_timeout(),
+      GoogleWebAccountAlignmentRecorder::kSwitchingCandidateFetchTimeout);
+  histogram_tester.ExpectTotalCount(
+      "Signin.GoogleWebAccountAlignment.MostActiveAccount.Last28Days", 0);
+
+  // Once the batch refresh completes, emission uses the resolved switching
+  // candidate and populates all `.WithSwitchingCandidate` histograms.
+  account_preview_data_service_.RunPendingSwitchingAccountRequests(
+      AccountPreviewDataService::AccountPreviewPreference{.gaia_id =
+                                                              gaia_candidate});
+
+  histogram_tester.ExpectUniqueSample(
+      "Signin.GoogleWebAccountAlignment.MostActiveAccount.Last28Days",
+      GoogleWebMostActiveAccount::kSwitchingCandidate, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.GoogleWebAccountAlignment.MostActiveAccount."
+      "WithSwitchingCandidate.Last28Days",
+      GoogleWebMostActiveAccount::kSwitchingCandidate, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.GoogleWebAccountAlignment.ActiveDays.PrimaryAccount."
+      "WithSwitchingCandidate.Last28Days",
+      3, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.GoogleWebAccountAlignment.ActiveDays.SwitchingCandidate."
+      "Last28Days",
+      15, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.GoogleWebAccountAlignment.ActiveDays.UnparameterizedNonSearch."
+      "WithSwitchingCandidate.Last28Days",
+      2, 1);
+}
+
+TEST_F(GoogleWebAccountAlignmentRecorderTest,
+       SignOutCancelsPendingSwitchingCandidateEmission) {
+  const AccountInfo primary =
+      SignInPrimaryAccount("primary@gmail.com", GaiaId("gaia_primary"));
+  const GaiaId gaia_candidate("gaia_candidate");
+  pref_service_.SetTime(prefs::kGoogleWebAccountAlignmentLastRecordedTime,
+                        base::Time::Now() - base::Days(1));
+  account_preview_data_service_.set_defer_switching_account_requests(true);
+
+  base::HistogramTester histogram_tester;
+  GoogleWebAccountAlignmentRecorder recorder(
+      pref_service_, *identity_test_env_.identity_manager(),
+      &account_preview_data_service_, profile_metrics_service_);
+  ASSERT_TRUE(
+      account_preview_data_service_.HasPendingSwitchingAccountRequests());
+
+  identity_test_env_.ClearPrimaryAccount();
+  account_preview_data_service_.RunPendingSwitchingAccountRequests(
+      AccountPreviewDataService::AccountPreviewPreference{.gaia_id =
+                                                              gaia_candidate});
+
+  histogram_tester.ExpectTotalCount(
+      "Signin.GoogleWebAccountAlignment.MostActiveAccount.Last28Days", 0);
+}
+
+TEST_F(GoogleWebAccountAlignmentRecorderTest,
+       NullAccountPreviewDataServiceEmitsAsynchronously) {
+  const AccountInfo primary =
+      SignInPrimaryAccount("primary@gmail.com", GaiaId("gaia_primary"));
+  identity_test_env_.SetCookieAccounts(
+      {{"primary@gmail.com", primary.GetGaiaId()}});
+  pref_service_.SetTime(prefs::kGoogleWebAccountAlignmentLastRecordedTime,
+                        base::Time::Now() - base::Days(1));
+
+  base::HistogramTester histogram_tester;
+  GoogleWebAccountAlignmentRecorder* recorder_ptr = nullptr;
+  int before_emit_calls = 0;
+  base::RunLoop run_loop;
+  GoogleWebAccountAlignmentRecorder recorder(
+      pref_service_, *identity_test_env_.identity_manager(),
+      /*account_preview_data_service=*/nullptr, profile_metrics_service_,
+      base::BindLambdaForTesting([&]() {
+        ++before_emit_calls;
+        ASSERT_NE(recorder_ptr, nullptr);
+        recorder_ptr->RecordUrlInteraction(
+            GURL("https://mail.google.com/mail/u/0/#inbox"));
+        run_loop.Quit();
+      }));
+  recorder_ptr = &recorder;
+
+  // Must not run `before_emit_callback_` synchronously inside the constructor.
+  EXPECT_EQ(before_emit_calls, 0);
+  histogram_tester.ExpectTotalCount(
+      "Signin.GoogleWebAccountAlignment.MostActiveAccount.Last28Days", 0);
+
+  run_loop.Run();
+
+  EXPECT_EQ(before_emit_calls, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.GoogleWebAccountAlignment.MostActiveAccount.Last28Days",
+      GoogleWebMostActiveAccount::kPrimaryAccount, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.GoogleWebAccountAlignment.ActiveDays.PrimaryAccount.Last28Days",
+      1, 1);
+  histogram_tester.ExpectTotalCount(
+      "Signin.GoogleWebAccountAlignment.MostActiveAccount."
+      "WithSwitchingCandidate.Last28Days",
+      0);
 }
 
 }  // namespace

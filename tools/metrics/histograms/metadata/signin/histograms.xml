@@ -3016,6 +3016,83 @@ prefs when the profile is loaded.  -->
   </summary>
 </histogram>
 
+<!-- LINT.IfChange(GoogleWebAccountAlignmentHistograms) -->
+
+<histogram
+    name="Signin.GoogleWebAccountAlignment.ActiveDays.{WebUsageAccountType}.Last28Days{ProfileIndex}"
+    units="days" expires_after="2027-12-01">
+  <owner>tschumann@google.com</owner>
+  <owner>chrome-signin-desktop-team@google.com</owner>
+  <summary>
+    Records the number of distinct UTC days (0 to 28) over the rolling 28-day
+    window with observed Google web activity for {WebUsageAccountType}, used to
+    evaluate alignment between Chrome's signed-in primary account and Google web
+    account usage so account-switching prompts avoid bothering users whose
+    primary account is already aligned. Account activity is recorded on visible
+    Google domain HTTPS URLs (excluding accounts.google.com) whose explicit
+    authuser= or /u/N indicator resolves to a signed-in cookie-jar account;
+    unparameterized non-Search, non-Homepage Google domain URLs are counted
+    separately under UnparameterizedNonSearch to measure signal coverage.
+    Recorded once per 24 hours after refresh tokens load (starting 24 hours
+    after initial rollout/profile creation) for signed-in regular Desktop
+    profiles when kMeasureGoogleWebAccountAlignment is enabled. Note that the
+    .WithSwitchingCandidate variants reflect AccountPreviewDataService's
+    non-primary candidate without applying AccountSwitchingManager's additional
+    promo-eligibility gates.
+
+    {ProfileIndex}
+  </summary>
+  <token key="WebUsageAccountType">
+    <variant name="PrimaryAccount"
+        summary="Chrome's primary account (all signed-in regular profiles)"/>
+    <variant name="PrimaryAccount.WithSwitchingCandidate"
+        summary="Chrome's primary account (only profiles with a non-primary
+                 preferred switching candidate)"/>
+    <variant name="SwitchingCandidate"
+        summary="the preferred non-primary switching candidate returned by
+                 AccountPreviewDataService (only profiles with such a
+                 candidate)"/>
+    <variant name="UnparameterizedNonSearch"
+        summary="unparameterized non-Search, non-Homepage Google domain URLs
+                 (excluding accounts.google.com)"/>
+    <variant name="UnparameterizedNonSearch.WithSwitchingCandidate"
+        summary="unparameterized non-Search, non-Homepage Google domain URLs
+                 (excluding accounts.google.com; only profiles with a
+                 non-primary preferred switching candidate)"/>
+  </token>
+  <token key="ProfileIndex" variants="ProfileIndex"/>
+</histogram>
+
+<histogram
+    name="Signin.GoogleWebAccountAlignment.MostActiveAccount{Cohort}.Last28Days{ProfileIndex}"
+    enum="GoogleWebMostActiveAccount" expires_after="2027-12-01">
+  <owner>tschumann@google.com</owner>
+  <owner>chrome-signin-desktop-team@google.com</owner>
+  <summary>
+    Records which signed-in Google account had the most active UTC days on
+    visible Google domain HTTPS URLs over the rolling 28-day window (with ties
+    defaulting to Primary &gt; SwitchingCandidate &gt; Other), used to measure
+    alignment between Chrome's primary account and Google web account usage so
+    account-switching prompts do not unnecessarily bother aligned users.
+    Recorded once per 24 hours after refresh tokens load (starting 24 hours
+    after initial rollout/profile creation) for signed-in regular Desktop
+    profiles when kMeasureGoogleWebAccountAlignment is enabled. {Cohort}
+
+    {ProfileIndex}
+  </summary>
+  <token key="Cohort">
+    <variant name="" summary="Recorded for all signed-in regular profiles."/>
+    <variant name=".WithSwitchingCandidate"
+        summary="Recorded only when AccountPreviewDataService returns a
+                 non-primary preferred switching candidate (without applying
+                 AccountSwitchingManager's additional promo-eligibility
+                 gates)."/>
+  </token>
+  <token key="ProfileIndex" variants="ProfileIndex"/>
+</histogram>
+
+<!-- LINT.ThenChange(//components/signin/core/browser/google_web_account_alignment_recorder.cc:GoogleWebAccountAlignmentHistograms) -->
+
 <histogram name="Signin.HatsSurveyAndroid.TriedShowing"
     enum="SigninSurveyTrigger" expires_after="2027-06-13">
   <owner>triploblastic@google.com</owner>
