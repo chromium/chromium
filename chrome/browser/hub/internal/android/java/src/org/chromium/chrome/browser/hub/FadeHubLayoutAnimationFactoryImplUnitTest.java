@@ -22,9 +22,9 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.AdditionalMatchers;
 import org.mockito.Mock;
-import org.mockito.Spy;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.shadows.ShadowLooper;
@@ -41,9 +41,9 @@ public class FadeHubLayoutAnimationFactoryImplUnitTest {
     private static final long TIMEOUT_MS = 100L;
     private static final float FLOAT_TOLERANCE = 0.001f;
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
-    @Spy private HubLayoutAnimationListener mListener;
     @Mock private DoubleConsumer mOnAlphaChange;
 
     private ActivityController<TestActivity> mActivityController;
@@ -79,7 +79,7 @@ public class FadeHubLayoutAnimationFactoryImplUnitTest {
         HubLayoutAnimationRunner runner =
                 HubLayoutAnimationRunnerFactory.createHubLayoutAnimationRunner(animatorProvider);
 
-        mListener =
+        HubLayoutAnimationListener listener =
                 spy(
                         new HubLayoutAnimationListener() {
                             @Override
@@ -97,14 +97,14 @@ public class FadeHubLayoutAnimationFactoryImplUnitTest {
                                 verifyMiddleAlpha(0, 1);
                             }
                         });
-        runner.addListener(mListener);
+        runner.addListener(listener);
 
         runner.runWithWaitForAnimatorTimeout(TIMEOUT_MS);
 
         ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
 
-        verify(mListener).beforeStart();
-        verify(mListener).onEnd(eq(false));
+        verify(listener).beforeStart();
+        verify(listener).onEnd(eq(false));
         verify(mOnAlphaChange, atLeast(3)).accept(anyDouble());
     }
 

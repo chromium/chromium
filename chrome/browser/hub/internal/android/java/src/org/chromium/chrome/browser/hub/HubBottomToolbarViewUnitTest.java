@@ -29,6 +29,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 import org.robolectric.android.controller.ActivityController;
 
@@ -41,7 +42,8 @@ import org.chromium.ui.modelutil.PropertyModelChangeProcessor;
 /** Unit tests for {@link HubBottomToolbarView} and {@link HubBottomToolbarViewBinder}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class HubBottomToolbarViewUnitTest {
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private HubColorMixer mHubColorMixer;
     @Captor private ArgumentCaptor<HubViewColorBlend> mBlendCaptor;

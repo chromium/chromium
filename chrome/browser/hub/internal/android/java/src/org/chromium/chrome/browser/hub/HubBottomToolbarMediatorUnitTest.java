@@ -19,6 +19,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
@@ -31,7 +32,8 @@ import org.chromium.ui.modelutil.PropertyModel;
 /** Tests for {@link HubBottomToolbarMediator}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class HubBottomToolbarMediatorUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private Tab mRegularTab;
     @Mock private Tab mIncognitoTab;
@@ -43,9 +45,6 @@ public class HubBottomToolbarMediatorUnitTest {
 
     @Before
     public void setUp() {
-        when(mRegularTab.isIncognito()).thenReturn(false);
-        when(mIncognitoTab.isIncognito()).thenReturn(true);
-
         mModel = new PropertyModel.Builder(HubBottomToolbarProperties.ALL_BOTTOM_KEYS).build();
         mDelegate =
                 new EmptyHubBottomToolbarDelegate() {
@@ -113,6 +112,8 @@ public class HubBottomToolbarMediatorUnitTest {
 
     @Test
     public void testCurrentTabSupplier_WhenHiding_UpdatesColorScheme() {
+        when(mRegularTab.isIncognito()).thenReturn(false);
+        when(mIncognitoTab.isIncognito()).thenReturn(true);
         SettableNullableObservableSupplier<Tab> currentTabSupplier =
                 ObservableSuppliers.createNullable();
         SettableNonNullObservableSupplier<Boolean> isHidingSupplier =
@@ -141,6 +142,7 @@ public class HubBottomToolbarMediatorUnitTest {
 
     @Test
     public void testCurrentTabSupplier_WhenHidingWithNullTab_DefaultsToDefaultColorScheme() {
+        when(mIncognitoTab.isIncognito()).thenReturn(true);
         SettableNullableObservableSupplier<Tab> currentTabSupplier =
                 ObservableSuppliers.createNullable();
         SettableNonNullObservableSupplier<Boolean> isHidingSupplier =
@@ -165,6 +167,8 @@ public class HubBottomToolbarMediatorUnitTest {
 
     @Test
     public void testIsHidingStateChange_UpdatesColorScheme() {
+        when(mRegularTab.isIncognito()).thenReturn(false);
+        when(mIncognitoTab.isIncognito()).thenReturn(true);
         SettableNullableObservableSupplier<Tab> currentTabSupplier =
                 ObservableSuppliers.createNullable();
         SettableNonNullObservableSupplier<Boolean> isHidingSupplier =

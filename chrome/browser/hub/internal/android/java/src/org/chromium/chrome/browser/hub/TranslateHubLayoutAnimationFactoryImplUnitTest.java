@@ -23,9 +23,9 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
-import org.mockito.Spy;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 import org.robolectric.android.controller.ActivityController;
 
@@ -40,9 +40,8 @@ public class TranslateHubLayoutAnimationFactoryImplUnitTest {
     private static final long TIMEOUT_MS = 100L;
     private static final float FLOAT_TOLERANCE = 0.001f;
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
-
-    @Spy private HubLayoutAnimationListener mListener;
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private ScrimController mScrimController;
     @Mock private HubColorMixer mHubColorMixer;
@@ -84,7 +83,7 @@ public class TranslateHubLayoutAnimationFactoryImplUnitTest {
         HubLayoutAnimationRunner runner =
                 HubLayoutAnimationRunnerFactory.createHubLayoutAnimationRunner(animatorProvider);
 
-        mListener =
+        HubLayoutAnimationListener listener =
                 spy(
                         new HubLayoutAnimationListener() {
                             @Override
@@ -104,14 +103,14 @@ public class TranslateHubLayoutAnimationFactoryImplUnitTest {
                                 verify(mScrimController).startHidingScrim();
                             }
                         });
-        runner.addListener(mListener);
+        runner.addListener(listener);
 
         runner.runWithWaitForAnimatorTimeout(TIMEOUT_MS);
 
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
 
-        verify(mListener).beforeStart();
-        verify(mListener).onEnd(eq(false));
+        verify(listener).beforeStart();
+        verify(listener).onEnd(eq(false));
         verify(mHubColorMixer).processStateChange(TRANSLATE_UP_TABLET_ANIMATION_END);
     }
 
@@ -130,7 +129,7 @@ public class TranslateHubLayoutAnimationFactoryImplUnitTest {
         HubLayoutAnimationRunner runner =
                 HubLayoutAnimationRunnerFactory.createHubLayoutAnimationRunner(animatorProvider);
 
-        mListener =
+        HubLayoutAnimationListener listener =
                 spy(
                         new HubLayoutAnimationListener() {
                             @Override
@@ -152,15 +151,15 @@ public class TranslateHubLayoutAnimationFactoryImplUnitTest {
                                 assertEquals(50f, mHubContainerView.getY(), FLOAT_TOLERANCE);
                             }
                         });
-        runner.addListener(mListener);
+        runner.addListener(listener);
 
         runner.runWithWaitForAnimatorTimeout(TIMEOUT_MS);
 
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
 
-        verify(mListener).beforeStart();
-        verify(mListener).onEnd(eq(false));
-        verify(mListener).afterEnd();
+        verify(listener).beforeStart();
+        verify(listener).onEnd(eq(false));
+        verify(listener).afterEnd();
         verify(mScrimController, never()).startShowingScrim();
         verify(mHubColorMixer).processStateChange(TRANSLATE_DOWN_TABLET_ANIMATION_START);
     }
