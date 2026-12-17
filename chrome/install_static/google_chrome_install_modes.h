@@ -43,6 +43,12 @@ inline constexpr auto kOldTracingServiceIidsStable = std::to_array<IID>({
      0x1c09,
      0x475b,
      {0xa8, 0xd7, 0x9e, 0x58, 0xbf, 0x45, 0x53, 0x3e}},
+    // Replaced in 2026-11. Delete after 2028-11.
+    // {A780C41E-1D88-4E7C-98F9-B0689668055C}
+    {0xa780c41e,
+     0x1d88,
+     0x4e7c,
+     {0x98, 0xf9, 0xb0, 0x68, 0x96, 0x68, 0x05, 0x5c}},
 });
 
 inline constexpr auto kOldTracingServiceIidsBeta = std::to_array<IID>({
@@ -52,6 +58,12 @@ inline constexpr auto kOldTracingServiceIidsBeta = std::to_array<IID>({
      0x9a08,
      0x422a,
      {0xb6, 0xc6, 0xb7, 0xb8, 0xd3, 0x76, 0xa1, 0x2c}},
+    // Replaced in 2026-11. Delete after 2028-11.
+    // {14F7041D-19E4-4F7F-AB6C-858E09DE9F97}
+    {0x14f7041d,
+     0x19e4,
+     0x4f7f,
+     {0xab, 0x6c, 0x85, 0x8e, 0x09, 0xde, 0x9f, 0x97}},
 });
 
 inline constexpr auto kOldTracingServiceIidsDev = std::to_array<IID>({
@@ -61,6 +73,12 @@ inline constexpr auto kOldTracingServiceIidsDev = std::to_array<IID>({
      0x9334,
      0x46ed,
      {0xb0, 0xcf, 0xdd, 0x17, 0x80, 0x15, 0x8d, 0x55}},
+    // Replaced in 2026-11. Delete after 2028-11.
+    // {AEFB2E52-D121-4617-A366-DD782246FB4B}
+    {0xaefb2e52,
+     0xd121,
+     0x4617,
+     {0xa3, 0x66, 0xdd, 0x78, 0x22, 0x46, 0xfb, 0x4b}},
 });
 
 inline constexpr auto kOldTracingServiceIidsSxS = std::to_array<IID>({
@@ -70,6 +88,12 @@ inline constexpr auto kOldTracingServiceIidsSxS = std::to_array<IID>({
      0x68d1,
      0x4826,
      {0xa6, 0x12, 0xa1, 0x80, 0xb3, 0x57, 0x03, 0x75}},
+    // Replaced in 2026-11. Delete after 2028-11.
+    // {4A5732F2-DC92-4EE4-B8F4-A3216967312A}
+    {0x4a5732f2,
+     0xdc92,
+     0x4ee4,
+     {0xb8, 0xf4, 0xa3, 0x21, 0x69, 0x67, 0x31, 0x2a}},
 });
 
 inline constexpr auto kInstallModes = std::to_array<InstallConstants>({
@@ -117,11 +141,11 @@ inline constexpr auto kInstallModes = std::to_array<InstallConstants>({
                                   0x462c,
                                   {0xb2, 0xe0, 0x49, 0xa7, 0x71, 0x48, 0x7e,
                                    0x46}},  // SystemTraceSession CLSID.
-        .tracing_service_iid = {0xa780c41e,
-                                0x1d88,
-                                0x4e7c,
-                                {0x98, 0xf9, 0xb0, 0x68, 0x96, 0x68, 0x05,
-                                 0x5c}},  // ISystemTraceSessionChromium IID
+        .tracing_service_iid = {0xf99f1743,
+                                0xa378,
+                                0x48b2,
+                                {0xbe, 0x53, 0x72, 0x5b, 0xbf, 0x4f, 0x18,
+                                 0x8e}},  // ISystemTraceSessionChrome IID
                                           // and TypeLib
         .old_tracing_service_iids = kOldTracingServiceIidsStable,
         .default_channel_name = L"",  // The empty string means "stable".
@@ -185,12 +209,12 @@ inline constexpr auto kInstallModes = std::to_array<InstallConstants>({
                                   0x467e,
                                   {0x9f, 0x61, 0x86, 0x16, 0xac, 0x13, 0xd1,
                                    0xef}},  // SystemTraceSession CLSID.
-        .tracing_service_iid = {0x14f7041d,
-                                0x19e4,
-                                0x4f7f,
-                                {0xab, 0x6c, 0x85, 0x8e, 0x09, 0xde, 0x9f,
-                                 0x97}},  // ISystemTraceSessionChromium IID and
-                                          // TypeLib
+        .tracing_service_iid = {0xa3447e1a,
+                                0xa35e,
+                                0x4226,
+                                {0x97, 0xb0, 0x8e, 0xc3, 0x48, 0xc7, 0xcb,
+                                 0x1d}},  // ISystemTraceSessionChromeBeta IID
+                                          // and TypeLib
         .old_tracing_service_iids = kOldTracingServiceIidsBeta,
         .default_channel_name = L"beta",  // Forced channel name.
         .channel_strategy = ChannelStrategy::FIXED,
@@ -260,12 +284,12 @@ inline constexpr auto kInstallModes = std::to_array<InstallConstants>({
                                   0x4cdc,
                                   {0x83, 0x40, 0x85, 0x29, 0xab, 0x83, 0xc5,
                                    0x52}},  // SystemTraceSession CLSID.
-        .tracing_service_iid = {0xaefb2e52,
-                                0xd121,
-                                0x4617,
-                                {0xa3, 0x66, 0xdd, 0x78, 0x22, 0x46, 0xfb,
-                                 0x4b}},  // ISystemTraceSessionChromium IID and
-                                          // TypeLib
+        .tracing_service_iid = {0x0e984977,
+                                0x8c36,
+                                0x4ab1,
+                                {0xa4, 0x5d, 0x12, 0x2c, 0xfd, 0xdb, 0xa5,
+                                 0x21}},  // ISystemTraceSessionChromeDev IID
+                                          // and TypeLib
         .old_tracing_service_iids = kOldTracingServiceIidsDev,
         .default_channel_name = L"dev",  // Forced channel name.
         .channel_strategy = ChannelStrategy::FIXED,
@@ -335,12 +359,12 @@ inline constexpr auto kInstallModes = std::to_array<InstallConstants>({
                                   {0x8d, 0x42, 0x40, 0x6b, 0xb1, 0xc8, 0x78,
                                    0xaf}},  // SystemTraceSession CLSID.
         // {93010EF4-940E-4B87-8D42-406BB1C878AF}.
-        .tracing_service_iid = {0x4a5732f2,
-                                0xdc92,
-                                0x4ee4,
-                                {0xb8, 0xf4, 0xa3, 0x21, 0x69, 0x67, 0x31,
-                                 0x2a}},  // ISystemTraceSessionChromium IID and
-                                          // TypeLib
+        .tracing_service_iid = {0xf1c4b1d8,
+                                0xb1f8,
+                                0x48bb,
+                                {0xae, 0x0f, 0xcf, 0xc9, 0x55, 0x8a, 0x60,
+                                 0x3c}},  // ISystemTraceSessionChromeCanary IID
+                                          // and TypeLib
         .old_tracing_service_iids = kOldTracingServiceIidsSxS,
         .default_channel_name = L"canary",  // Forced channel name.
         .channel_strategy = ChannelStrategy::FIXED,

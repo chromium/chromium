@@ -8,7 +8,7 @@ import "ocidl.idl";
 [
   object,
   oleautomation,
-  uuid(CF38F35B-1913-4214-AC70-6E39C9729DA3),
+  uuid(65EA40A9-4ECB-4ED6-8FA6-C83EDF5F2D14),
   helpstring("ISystemTraceSession Interface"),
   pointer_default(unique)
 ]
@@ -19,10 +19,9 @@ interface ISystemTraceSession : IUnknown
 {
   // Takes a mojo invitation via `endpoint_handle` containing a single message
   // pipe, and returns the process ID of the process hosting the session. The
-  // service will then wait for a tracing::mojom::TracedProcess PendingReceiver
-  // to arrive on that message pipe. Tracing will be established upon its
-  // arrival. `endpoint_handle` must be a platform channel handle in the client
-  // process.
+  // service binds an `elevated_tracing_service::mojom::ElevatedTracingService`
+  // receiver on that message pipe. `endpoint_handle` must be a platform channel
+  // handle in the client process.
   HRESULT AcceptInvitation([in] UINT32 endpoint_handle, [out] DWORD* pid);
 };
 
@@ -54,7 +53,7 @@ cpp_quote ("};")
 [
   object,
   oleautomation,
-  uuid(E0B03E2D-7682-4D83-B9FF-4574AF720500),
+  uuid(1ECA5872-5F85-40F8-BFDF-94E0EE51E49B),
   helpstring("ISystemTraceSessionChromium Interface"),
   pointer_default(unique)
 ]
@@ -65,7 +64,7 @@ interface ISystemTraceSessionChromium : ISystemTraceSession
 [
   object,
   oleautomation,
-  uuid(A780C41E-1D88-4E7C-98F9-B0689668055C),
+  uuid(F99F1743-A378-48B2-BE53-725BBF4F188E),
   helpstring("ISystemTraceSessionChrome Interface"),
   pointer_default(unique)
 ]
@@ -76,7 +75,7 @@ interface ISystemTraceSessionChrome : ISystemTraceSession
 [
   object,
   oleautomation,
-  uuid(14F7041D-19E4-4F7F-AB6C-858E09DE9F97),
+  uuid(A3447E1A-A35E-4226-97B0-8EC348C7CB1D),
   helpstring("ISystemTraceSessionChromeBeta Interface"),
   pointer_default(unique)
 ]
@@ -87,7 +86,7 @@ interface ISystemTraceSessionChromeBeta : ISystemTraceSession
 [
   object,
   oleautomation,
-  uuid(AEFB2E52-D121-4617-A366-DD782246FB4B),
+  uuid(0E984977-8C36-4AB1-A45D-122CFDDBA521),
   helpstring("ISystemTraceSessionChromeDev Interface"),
   pointer_default(unique)
 ]
@@ -98,7 +97,7 @@ interface ISystemTraceSessionChromeDev : ISystemTraceSession
 [
   object,
   oleautomation,
-  uuid(4A5732F2-DC92-4EE4-B8F4-A3216967312A),
+  uuid(F1C4B1D8-B1F8-48BB-AE0F-CFC9558A603C),
   helpstring("ISystemTraceSessionChromeCanary Interface"),
   pointer_default(unique)
 ]

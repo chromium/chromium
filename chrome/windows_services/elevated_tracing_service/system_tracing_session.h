@@ -10,13 +10,15 @@
 #include <wrl/implements.h>
 
 #include <memory>
-#include <optional>
 
 #include "base/memory/scoped_refptr.h"
+#include "base/process/process_handle.h"
 #include "base/synchronization/lock.h"
 #include "base/thread_annotations.h"
+#include "base/threading/sequence_bound.h"
 #include "chrome/windows_services/elevated_tracing_service/session_registry.h"
 #include "chrome/windows_services/elevated_tracing_service/tracing_service_idl.h"
+#include "mojo/public/cpp/system/message_pipe.h"
 
 namespace base {
 class SequencedTaskRunner;
@@ -62,8 +64,18 @@ class SystemTracingSession
   // ISystemTraceSession:
   IFACEMETHODIMP AcceptInvitation(UINT32 endpoint_handle, DWORD* pid) override;
 
+  // Binds the ElevatedTracingService receiver on `task_runner_` directly to
+  // `pipe` without performing COM RPC / cross-process invitation handling.
+  void BindServiceForTesting(base::ProcessId client_pid,
+                             mojo::ScopedMessagePipeHandle pipe);
+
  private:
+  class ElevatedTracingServiceImpl;
+
   ~SystemTracingSession() override;
+
+  void BindService(base::ProcessId client_pid,
+                   mojo::ScopedMessagePipeHandle pipe);
 
   scoped_refptr<base::SequencedTaskRunner> task_runner_;
   scoped_refptr<SessionRegistry> session_registry_;
@@ -72,6 +84,9 @@ class SystemTracingSession
   // preventing concurrent calls from racing before `session_` is assigned.
   bool accepting_invitation_ GUARDED_BY(lock_) = false;
   std::unique_ptr<SessionRegistry::ScopedSession> session_ GUARDED_BY(lock_);
+  // Declared after `session_` so teardown posts destruction of the Mojo
+  // receiver before `SessionRegistry` requests service shutdown.
+  base::SequenceBound<ElevatedTracingServiceImpl> service_;
 };
 
 }  // namespace elevated_tracing_service

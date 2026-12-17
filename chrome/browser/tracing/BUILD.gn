@@ -22,6 +22,9 @@ source_set("tracing") {
     ]
     public_deps += [
       "//chrome/windows_services/elevated_tracing_service:tracing_service_idl",
+      "//chrome/windows_services/elevated_tracing_service/public/mojom",
+      "//mojo/public/cpp/bindings",
+      "//mojo/public/cpp/system",
     ]
   }
 
@@ -54,6 +57,10 @@ source_set("impl") {
 
   if (is_win) {
     sources += [ "windows_system_tracing_client_impl_win.cc" ]
+    deps += [
+      "//chrome/install_static:install_static_util",
+      "//mojo/public/cpp/platform",
+    ]
   }
 
   if (is_chromeos) {
@@ -84,6 +91,7 @@ source_set("unit_tests") {
     sources += [ "windows_system_tracing_client_impl_unittest_win.cc" ]
     deps += [
       "//chrome/windows_services/elevated_tracing_service:tracing_service_idl",
+      "//chrome/windows_services/elevated_tracing_service/public/mojom",
     ]
   }
 

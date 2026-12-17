@@ -1,0 +1,20 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+module elevated_tracing_service.mojom;
+
+import "services/tracing/public/mojom/traced_process.mojom";
+
+// Primary interface bound on pipe 0 of ISystemTraceSession::AcceptInvitation
+// so multiple browser subsystems can share one elevated service connection.
+interface ElevatedTracingService {
+  // Connects the browser's tracing service to the elevated service's
+  // TracedProcess singleton.
+  //
+  // `receiver` is the pending receiver end of a `tracing.mojom.TracedProcess`
+  // pipe. On the first call, this registers `tracing::EtwSystemDataSource` for
+  // the calling browser PID; on every call, it drops any previously bound
+  // `TracedProcess` receiver and binds `receiver` on the service's main thread.
+  BindTracedProcess(pending_receiver<tracing.mojom.TracedProcess> receiver);
+};

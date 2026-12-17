@@ -21,12 +21,14 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/test/multiprocess_test.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "base/test/test_timeouts.h"
 #include "base/types/expected.h"
 #include "base/win/elevation_util.h"
 #include "base/win/scoped_com_initializer.h"
 #include "base/win/win_util.h"
 #include "base/win/windows_handle_util.h"
+#include "chrome/windows_services/elevated_tracing_service/public/mojom/elevated_tracing_service.mojom.h"
 #include "chrome/windows_services/elevated_tracing_service/system_tracing_session.h"
 #include "chrome/windows_services/elevated_tracing_service/tracing_service_idl.h"
 #include "chrome/windows_services/elevated_tracing_service/with_child_test.h"
@@ -78,14 +80,28 @@ void TestGetServiceProcessHandle() {
                                  /*target_process=*/base::kNullProcessHandle,
                                  channel.TakeLocalEndpoint());
 
-  // Verify a full Mojo round-trip against the service's TracedProcess receiver.
-  mojo::Remote<tracing::mojom::TracedProcess> remote(
-      mojo::PendingRemote<tracing::mojom::TracedProcess>(std::move(pipe),
-                                                         /*version=*/0));
-  remote.FlushForTesting();
-  EXPECT_TRUE(remote.is_connected());
+  // Bind ElevatedTracingService on pipe 0 and exercise BindTracedProcess().
+  mojo::Remote<elevated_tracing_service::mojom::ElevatedTracingService> service(
+      mojo::PendingRemote<
+          elevated_tracing_service::mojom::ElevatedTracingService>(
+          std::move(pipe), /*version=*/0));
+  base::test::TestFuture<void> service_disconnected;
+  service.set_disconnect_handler(service_disconnected.GetCallback());
 
-  // Releasing `trace_session` will trigger termination in the service.
+  mojo::Remote<tracing::mojom::TracedProcess> traced_process;
+  service->BindTracedProcess(traced_process.BindNewPipeAndPassReceiver());
+  base::test::TestFuture<void> traced_process_disconnected;
+  traced_process.set_disconnect_handler(
+      traced_process_disconnected.GetCallback());
+
+  service.FlushForTesting();
+  EXPECT_TRUE(service.is_connected());
+  EXPECT_TRUE(traced_process.is_connected());
+
+  // Releasing `trace_session` will trigger teardown and disconnect both pipes.
+  trace_session.Reset();
+  EXPECT_TRUE(service_disconnected.Wait());
+  EXPECT_TRUE(traced_process_disconnected.Wait());
 }
 
 // Tests that AcceptInvitation refuses a second invitation from a client.
@@ -712,9 +728,10 @@ TEST_F(TracingServiceTest, AcceptInvitationBindsPeerToCallerNotPipeClient) {
       mojo::PlatformChannelEndpoint(
           mojo::PlatformHandle(std::move(client_pipe))));
 
-  mojo::Remote<tracing::mojom::TracedProcess> remote(
-      mojo::PendingRemote<tracing::mojom::TracedProcess>(std::move(pipe),
-                                                         /*version=*/0));
+  mojo::Remote<elevated_tracing_service::mojom::ElevatedTracingService> remote(
+      mojo::PendingRemote<
+          elevated_tracing_service::mojom::ElevatedTracingService>(
+          std::move(pipe), /*version=*/0));
   remote.FlushForTesting();
   EXPECT_FALSE(remote.is_connected());
 }

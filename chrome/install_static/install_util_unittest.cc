@@ -847,33 +847,33 @@ TEST_P(InstallStaticUtilTest, GetTracingServiceIid) {
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
   // The Tracing Service IIDs, one for each of the kInstallModes.
   static constexpr auto kTracingServiceIids = std::to_array<IID>({
-      {0xa780c41e,
-       0x1d88,
-       0x4e7c,
-       {0x98, 0xf9, 0xb0, 0x68, 0x96, 0x68, 0x05, 0x5c}},  // Google Chrome.
-      {0x14f7041d,
-       0x19e4,
-       0x4f7f,
-       {0xab, 0x6c, 0x85, 0x8e, 0x09, 0xde, 0x9f,
-        0x97}},  // Google Chrome Beta.
-      {0xaefb2e52,
-       0xd121,
-       0x4617,
-       {0xa3, 0x66, 0xdd, 0x78, 0x22, 0x46, 0xfb, 0x4b}},  // Google Chrome Dev.
-      {0x4a5732f2,
-       0xdc92,
-       0x4ee4,
-       {0xb8, 0xf4, 0xa3, 0x21, 0x69, 0x67, 0x31,
-        0x2a}},  // Google Chrome SxS (Canary).
+      {0xf99f1743,
+       0xa378,
+       0x48b2,
+       {0xbe, 0x53, 0x72, 0x5b, 0xbf, 0x4f, 0x18, 0x8e}},  // Google Chrome.
+      {0xa3447e1a,
+       0xa35e,
+       0x4226,
+       {0x97, 0xb0, 0x8e, 0xc3, 0x48, 0xc7, 0xcb,
+        0x1d}},  // Google Chrome Beta.
+      {0x0e984977,
+       0x8c36,
+       0x4ab1,
+       {0xa4, 0x5d, 0x12, 0x2c, 0xfd, 0xdb, 0xa5, 0x21}},  // Google Chrome Dev.
+      {0xf1c4b1d8,
+       0xb1f8,
+       0x48bb,
+       {0xae, 0x0f, 0xcf, 0xc9, 0x55, 0x8a, 0x60,
+        0x3c}},  // Google Chrome SxS (Canary).
   });
 
   // The string representation of the IIDs above.
   static constexpr auto kTracingServiceIidsString =
       std::to_array<const wchar_t*>({
-          L"{A780C41E-1D88-4E7C-98F9-B0689668055C}",  // Google Chrome.
-          L"{14F7041D-19E4-4F7F-AB6C-858E09DE9F97}",  // Google Chrome Beta.
-          L"{AEFB2E52-D121-4617-A366-DD782246FB4B}",  // Google Chrome Dev.
-          L"{4A5732F2-DC92-4EE4-B8F4-A3216967312A}",  // Google Chrome SxS
+          L"{F99F1743-A378-48B2-BE53-725BBF4F188E}",  // Google Chrome.
+          L"{A3447E1A-A35E-4226-97B0-8EC348C7CB1D}",  // Google Chrome Beta.
+          L"{0E984977-8C36-4AB1-A45D-122CFDDBA521}",  // Google Chrome Dev.
+          L"{F1C4B1D8-B1F8-48BB-AE0F-CFC9558A603C}",  // Google Chrome SxS
                                                       // (Canary).
       });
 #elif BUILDFLAG(GOOGLE_CHROME_FOR_TESTING_BRANDING)
@@ -891,16 +891,16 @@ TEST_P(InstallStaticUtilTest, GetTracingServiceIid) {
 #else
   // The Tracing Service IIDs, one for each of the kInstallModes.
   static constexpr auto kTracingServiceIids = std::to_array<IID>({
-      {0xe0b03e2d,
-       0x7682,
-       0x4d83,
-       {0xb9, 0xff, 0x45, 0x74, 0xaf, 0x72, 0x05, 0x00}},  // Chromium.
+      {0x1eca5872,
+       0x5f85,
+       0x40f8,
+       {0xbf, 0xdf, 0x94, 0xe0, 0xee, 0x51, 0xe4, 0x9b}},  // Chromium.
   });
 
   // The string representation of the IIDs above.
   static constexpr auto kTracingServiceIidsString =
       std::to_array<const wchar_t*>({
-          L"{E0B03E2D-7682-4D83-B9FF-4574AF720500}",  // Chromium.
+          L"{1ECA5872-5F85-40F8-BFDF-94E0EE51E49B}",  // Chromium.
       });
 #endif
   static_assert(std::size(kTracingServiceIids) == NUM_INSTALL_MODES,

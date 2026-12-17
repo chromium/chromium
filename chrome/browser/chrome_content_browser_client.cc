@@ -499,6 +499,7 @@
 #include "chrome/install_static/install_util.h"
 #include "chrome/installer/util/isolation_support.h"
 #include "chrome/services/util_win/public/mojom/util_win.mojom.h"
+#include "chrome/windows_services/elevated_tracing_service/public/mojom/elevated_tracing_service.mojom.h"
 #include "components/app_launch_prefetch/app_launch_prefetch.h"
 #if BUILDFLAG(ENABLE_SEPARATE_RENDERER_BINARY)
 #include "components/startup_metric_utils/common/preread_experiment_group.h"
@@ -1966,6 +1967,10 @@ bool ChromeContentBrowserClient::IsShuttingDown() {
 
 void ChromeContentBrowserClient::ThreadPoolWillTerminate() {
   sampling_profiler_.reset();
+#if BUILDFLAG(IS_WIN)
+  windows_system_tracing_launch_subscription_ = {};
+  windows_system_tracing_client_.reset();
+#endif
 }
 
 content::StoragePartitionConfig
@@ -10199,19 +10204,37 @@ void ChromeContentBrowserClient::AddExtraPartForTesting(
 void ChromeContentBrowserClient::OnTracingServiceStarted() {
   CHECK(!windows_system_tracing_client_);
   if (base::FeatureList::IsEnabled(kWindowsSystemTracing)) {
-    windows_system_tracing_client_ = WindowsSystemTracingClient::Create(
-        install_static::GetTracingServiceClsid(),
-        install_static::GetTracingServiceIid());
-    windows_system_tracing_client_->Start(base::BindOnce(
-        [](base::ProcessId pid,
-           mojo::PendingRemote<tracing::mojom::TracedProcess> remote_process) {
+    windows_system_tracing_client_ = WindowsSystemTracingClient::GetInstance();
+    mojo::PendingRemote<tracing::mojom::TracedProcess> remote;
+    windows_system_tracing_client_->GetService().BindTracedProcess(
+        remote.InitWithNewPipeAndPassReceiver());
+    // The elevated tracing service's PID is only known after the service is
+    // started. Add its `TracedProcess` as a client to the `TracingService`
+    // immediately if the service has already launched, or register a callback
+    // to add it once launch completes.
+    auto add_client =
+        [](mojo::PendingRemote<tracing::mojom::TracedProcess> remote,
+           WindowsSystemTracingClient::LaunchResult result) {
+          if (!result.has_value()) {
+            return;
+          }
           content::GetTracingService().AddClient(
-              tracing::mojom::ClientInfo::New(pid, std::move(remote_process)));
-        }));
+              tracing::mojom::ClientInfo::New(*result, std::move(remote)));
+        };
+    if (std::optional<WindowsSystemTracingClient::LaunchResult> result =
+            windows_system_tracing_client_->GetLaunchResult();
+        result.has_value()) {
+      add_client(std::move(remote), *result);
+    } else {
+      windows_system_tracing_launch_subscription_ =
+          windows_system_tracing_client_->WaitForLaunch(
+              base::BindOnce(add_client, std::move(remote)));
+    }
   }
 }
 
 void ChromeContentBrowserClient::OnTracingServiceStopped() {
+  windows_system_tracing_launch_subscription_ = {};
   windows_system_tracing_client_.reset();
 }
 #endif  // BUILDFLAG(IS_WIN)

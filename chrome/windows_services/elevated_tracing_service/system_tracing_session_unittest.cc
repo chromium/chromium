@@ -22,6 +22,8 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
+#include "base/test/tracing/trace_test_utils.h"
 #include "base/threading/thread.h"
 #include "base/time/time.h"
 #include "base/win/scoped_com_initializer.h"
@@ -30,12 +32,17 @@
 #include "chrome/common/win/eventlog_messages.h"
 #include "chrome/install_static/install_util.h"
 #include "chrome/windows_services/elevated_tracing_service/elevated_tracing_service_delegate.h"
+#include "chrome/windows_services/elevated_tracing_service/public/mojom/elevated_tracing_service.mojom.h"
 #include "chrome/windows_services/elevated_tracing_service/session_registry.h"
 #include "chrome/windows_services/elevated_tracing_service/tracing_service_idl.h"
 #include "chrome/windows_services/service_program/service.h"
 #include "chrome/windows_services/service_program/test_support/scoped_mock_context.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/platform/platform_channel.h"
 #include "mojo/public/cpp/system/invitation.h"
+#include "mojo/public/cpp/system/message_pipe.h"
+#include "services/tracing/public/mojom/traced_process.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 
@@ -349,4 +356,139 @@ TEST_F(SystemTracingSessionTest, AcceptInvitationConcurrentAndPostTaskFailure) {
   DWORD third_pid = base::kNullProcessId;
   EXPECT_EQ(session->AcceptInvitation(pipe_handle, &third_pid),
             CO_E_SERVER_STOPPING);
+}
+
+class SystemTracingSessionBindTracedProcessTest
+    : public SystemTracingSessionTest {
+ protected:
+  struct BoundSession {
+    Microsoft::WRL::ComPtr<elevated_tracing_service::SystemTracingSession>
+        session;
+    mojo::Remote<elevated_tracing_service::mojom::ElevatedTracingService>
+        service;
+    mojo::Remote<tracing::mojom::TracedProcess> traced_process;
+    base::test::TestFuture<void> service_disconnected;
+    base::test::TestFuture<void> traced_process_disconnected;
+  };
+
+  BoundSession MakeBoundSession() {
+    BoundSession bound;
+    // Run on the main sequence so all tests in the same process batch share
+    // the main thread's SequenceToken with process-global `TracedProcessImpl`.
+    EXPECT_HRESULT_SUCCEEDED(Microsoft::WRL::MakeAndInitialize<
+                             elevated_tracing_service::SystemTracingSession>(
+        &bound.session, base::SequencedTaskRunner::GetCurrentDefault(),
+        base::MakeRefCounted<elevated_tracing_service::SessionRegistry>()));
+    mojo::MessagePipe pipe;
+    bound.session->BindServiceForTesting(base::GetCurrentProcId(),
+                                         std::move(pipe.handle1));
+    bound.service.Bind(mojo::PendingRemote<
+                       elevated_tracing_service::mojom::ElevatedTracingService>(
+        std::move(pipe.handle0), /*version=*/0));
+    bound.service.set_disconnect_handler(
+        bound.service_disconnected.GetCallback());
+    bound.service->BindTracedProcess(
+        bound.traced_process.BindNewPipeAndPassReceiver());
+    bound.traced_process.set_disconnect_handler(
+        bound.traced_process_disconnected.GetCallback());
+    return bound;
+  }
+
+ private:
+  base::test::TracingEnvironment tracing_environment_;
+};
+
+// Tests that releasing the COM session tears down the Mojo service receiver and
+// resets the TracedProcess receiver bound by this session.
+TEST_F(SystemTracingSessionBindTracedProcessTest,
+       BindTracedProcessAndTearDownDisconnects) {
+  BoundSession first = MakeBoundSession();
+  first.service.FlushForTesting();
+  EXPECT_TRUE(first.service.is_connected());
+  EXPECT_TRUE(first.traced_process.is_connected());
+
+  first.session.Reset();
+  EXPECT_TRUE(first.service_disconnected.Wait());
+  EXPECT_TRUE(first.traced_process_disconnected.Wait());
+}
+
+// Tests immediate handoff: releasing `prev` and immediately creating `next` on
+// the shared task runner disconnects `prev` without disturbing `next`.
+TEST_F(SystemTracingSessionBindTracedProcessTest,
+       ImmediateHandoffPreservesNewTracedProcess) {
+  BoundSession prev = MakeBoundSession();
+  prev.service.FlushForTesting();
+  EXPECT_TRUE(prev.traced_process.is_connected());
+
+  prev.session.Reset();
+  BoundSession next = MakeBoundSession();
+
+  EXPECT_TRUE(prev.service_disconnected.Wait());
+  EXPECT_TRUE(prev.traced_process_disconnected.Wait());
+  next.service.FlushForTesting();
+  next.traced_process.FlushForTesting();
+  EXPECT_TRUE(next.service.is_connected());
+  EXPECT_TRUE(next.traced_process.is_connected());
+
+  next.session.Reset();
+  EXPECT_TRUE(next.service_disconnected.Wait());
+  EXPECT_TRUE(next.traced_process_disconnected.Wait());
+}
+
+// Tests out-of-order teardown (simulating `OnClientTerminated()` clearing
+// `SessionRegistry` before a stale COM reference drops): destroying `stale`
+// after `replacement` has bound `TracedProcess` must not clobber `replacement`.
+TEST_F(SystemTracingSessionBindTracedProcessTest,
+       OutOfOrderTeardownDoesNotClobberReplacement) {
+  BoundSession stale = MakeBoundSession();
+  stale.service.FlushForTesting();
+  EXPECT_TRUE(stale.traced_process.is_connected());
+
+  BoundSession replacement = MakeBoundSession();
+  EXPECT_TRUE(stale.traced_process_disconnected.Wait());
+
+  stale.session.Reset();
+  EXPECT_TRUE(stale.service_disconnected.Wait());
+
+  replacement.service.FlushForTesting();
+  replacement.traced_process.FlushForTesting();
+  EXPECT_TRUE(replacement.service.is_connected());
+  EXPECT_TRUE(replacement.traced_process.is_connected());
+
+  replacement.session.Reset();
+  EXPECT_TRUE(replacement.service_disconnected.Wait());
+  EXPECT_TRUE(replacement.traced_process_disconnected.Wait());
+}
+
+// Tests that owner IDs remain strictly monotonic across clean session exits:
+// A -> B (clean exit) -> C -> delayed teardown of stale A must not clobber C's
+// active TracedProcess receiver.
+TEST_F(SystemTracingSessionBindTracedProcessTest,
+       DelayedStaleTeardownAfterCleanExitDoesNotClobberNewerSession) {
+  BoundSession session_a = MakeBoundSession();
+  session_a.service.FlushForTesting();
+  EXPECT_TRUE(session_a.traced_process.is_connected());
+
+  BoundSession session_b = MakeBoundSession();
+  EXPECT_TRUE(session_a.traced_process_disconnected.Wait());
+
+  session_b.session.Reset();
+  EXPECT_TRUE(session_b.service_disconnected.Wait());
+  EXPECT_TRUE(session_b.traced_process_disconnected.Wait());
+
+  BoundSession session_c = MakeBoundSession();
+  session_c.service.FlushForTesting();
+  EXPECT_TRUE(session_c.traced_process.is_connected());
+
+  session_a.session.Reset();
+  EXPECT_TRUE(session_a.service_disconnected.Wait());
+
+  session_c.service.FlushForTesting();
+  session_c.traced_process.FlushForTesting();
+  EXPECT_TRUE(session_c.service.is_connected());
+  EXPECT_TRUE(session_c.traced_process.is_connected());
+
+  session_c.session.Reset();
+  EXPECT_TRUE(session_c.service_disconnected.Wait());
+  EXPECT_TRUE(session_c.traced_process_disconnected.Wait());
 }

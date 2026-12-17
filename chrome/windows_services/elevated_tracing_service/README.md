@@ -69,8 +69,11 @@ A session becomes active via a multi-step negotiation.
    returns its PID to the client.
 4. Chrome sends a mojo invitation with an initial message pipe (named `0`) over
    the channel to the service.
-5. The service takes its end of the message pipe from the invitation, wraps it
-   in a `PendingReceiver<tracing::mojom::TracedProcess>`, and passes it to the
-   service's `tracing::TracedProcess` instance.
-6. Chrome wraps its end of the initial message pipe in a `PendingRemote<...>`
-   and passes it to the perfetto tracing service running in a utility process.
+5. The service takes its end of the message pipe from the invitation and binds
+   an `elevated_tracing_service::mojom::ElevatedTracingService` receiver scoped
+   to the lifetime of the `SystemTracingSession` COM object.
+6. Chrome binds its end of the initial message pipe to a
+   `mojo::Remote<elevated_tracing_service::mojom::ElevatedTracingService>`
+   owned by `WindowsSystemTracingClient`, and calls `BindTracedProcess()` to
+   establish a `tracing::mojom::TracedProcess` pipe that it hands to the
+   tracing service running in a utility process.

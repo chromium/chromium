@@ -157,7 +157,7 @@ EXTERN_C const IID IID_ISystemTraceSession;
 
 #if defined(__cplusplus) && !defined(CINTERFACE)
     
-    MIDL_INTERFACE("CF38F35B-1913-4214-AC70-6E39C9729DA3")
+    MIDL_INTERFACE("65EA40A9-4ECB-4ED6-8FA6-C83EDF5F2D14")
     ISystemTraceSession : public IUnknown
     {
     public:
@@ -271,7 +271,7 @@ EXTERN_C const IID IID_ISystemTraceSessionChromium;
 
 #if defined(__cplusplus) && !defined(CINTERFACE)
     
-    MIDL_INTERFACE("E0B03E2D-7682-4D83-B9FF-4574AF720500")
+    MIDL_INTERFACE("1ECA5872-5F85-40F8-BFDF-94E0EE51E49B")
     ISystemTraceSessionChromium : public ISystemTraceSession
     {
     public:
@@ -354,7 +354,7 @@ EXTERN_C const IID IID_ISystemTraceSessionChrome;
 
 #if defined(__cplusplus) && !defined(CINTERFACE)
     
-    MIDL_INTERFACE("A780C41E-1D88-4E7C-98F9-B0689668055C")
+    MIDL_INTERFACE("F99F1743-A378-48B2-BE53-725BBF4F188E")
     ISystemTraceSessionChrome : public ISystemTraceSession
     {
     public:
@@ -437,7 +437,7 @@ EXTERN_C const IID IID_ISystemTraceSessionChromeBeta;
 
 #if defined(__cplusplus) && !defined(CINTERFACE)
     
-    MIDL_INTERFACE("14F7041D-19E4-4F7F-AB6C-858E09DE9F97")
+    MIDL_INTERFACE("A3447E1A-A35E-4226-97B0-8EC348C7CB1D")
     ISystemTraceSessionChromeBeta : public ISystemTraceSession
     {
     public:
@@ -520,7 +520,7 @@ EXTERN_C const IID IID_ISystemTraceSessionChromeDev;
 
 #if defined(__cplusplus) && !defined(CINTERFACE)
     
-    MIDL_INTERFACE("AEFB2E52-D121-4617-A366-DD782246FB4B")
+    MIDL_INTERFACE("0E984977-8C36-4AB1-A45D-122CFDDBA521")
     ISystemTraceSessionChromeDev : public ISystemTraceSession
     {
     public:
@@ -603,7 +603,7 @@ EXTERN_C const IID IID_ISystemTraceSessionChromeCanary;
 
 #if defined(__cplusplus) && !defined(CINTERFACE)
     
-    MIDL_INTERFACE("4A5732F2-DC92-4EE4-B8F4-A3216967312A")
+    MIDL_INTERFACE("F1C4B1D8-B1F8-48BB-AE0F-CFC9558A603C")
     ISystemTraceSessionChromeCanary : public ISystemTraceSession
     {
     public:

@@ -62,6 +62,10 @@
 #include "ui/base/clipboard/clipboard_metadata.h"
 #include "ui/base/mojom/window_open_disposition.mojom-forward.h"
 
+#if BUILDFLAG(IS_WIN)
+#include "base/callback_list.h"
+#endif
+
 class ChromeContentBrowserClientParts;
 #if !BUILDFLAG(IS_ANDROID)
 class FetchKeepAliveProcessManager;
@@ -1499,7 +1503,10 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
   // construction so `PreSpawnChild()` can safely read it on the
   // PROCESS_LAUNCHER thread while UI-thread methods also read it.
   const bool launched_from_main_dll_loader_ = false;
-  std::unique_ptr<WindowsSystemTracingClient> windows_system_tracing_client_;
+  scoped_refptr<WindowsSystemTracingClient> windows_system_tracing_client_;
+  // Cancels the `WaitForLaunch()` callback on reset or destruction even if
+  // another subsystem still holds a ref to `windows_system_tracing_client_`.
+  base::CallbackListSubscription windows_system_tracing_launch_subscription_;
 #endif
 
   base::WeakPtrFactory<ChromeContentBrowserClient> weak_factory_{this};

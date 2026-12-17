@@ -5,36 +5,66 @@
 #ifndef CHROME_BROWSER_TRACING_WINDOWS_SYSTEM_TRACING_CLIENT_WIN_H_
 #define CHROME_BROWSER_TRACING_WINDOWS_SYSTEM_TRACING_CLIENT_WIN_H_
 
-#include <memory>
+#include <optional>
 
+#include "base/callback_list.h"
 #include "base/functional/callback_forward.h"
+#include "base/memory/ref_counted.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/process/process_handle.h"
+#include "base/types/expected.h"
 #include "base/win/windows_types.h"
-#include "mojo/public/cpp/bindings/pending_remote.h"
-#include "services/tracing/public/mojom/traced_process.mojom-forward.h"
+#include "chrome/windows_services/elevated_tracing_service/public/mojom/elevated_tracing_service.mojom-forward.h"
 
-// A client to the ETW tracing service. See
+// Refcounted browser-side client to the Windows elevated tracing service. See
 // //chrome/windows_services/elevated_tracing_service for the service itself.
-class WindowsSystemTracingClient {
+//
+// Multiple browser subsystems share a single elevated COM session via
+// `GetInstance()`. Mojo calls on `GetService()` are pipelined immediately
+// without waiting for COM activation. When the last reference drops, the Mojo
+// remote and COM session are torn down. On launch failure or disconnect, the
+// failed generation is no longer returned by `GetInstance()` while keeping
+// `GetService()` safely callable in a disconnected state.
+//
+// All methods, `GetInstance()`, and releasing the returned `scoped_refptr` must
+// run on the same sequence (`BrowserThread::UI` in production).
+class WindowsSystemTracingClient
+    : public base::RefCounted<WindowsSystemTracingClient> {
  public:
-  static std::unique_ptr<WindowsSystemTracingClient> Create(const CLSID& clsid,
-                                                            const IID& iid);
+  REQUIRE_ADOPTION_FOR_REFCOUNTED_TYPE();
 
-  WindowsSystemTracingClient(const WindowsSystemTracingClient&);
-  WindowsSystemTracingClient& operator=(const WindowsSystemTracingClient&);
-  virtual ~WindowsSystemTracingClient() = default;
+  using LaunchResult = base::expected<base::ProcessId, HRESULT>;
+  using LaunchCallback = base::OnceCallback<void(LaunchResult)>;
 
-  using OnRemoteProcess = base::OnceCallback<void(
-      base::ProcessId pid,
-      mojo::PendingRemote<tracing::mojom::TracedProcess> remote_process)>;
+  // Returns the currently live or connecting client generation, or creates and
+  // launches a new generation if none is active.
+  static scoped_refptr<WindowsSystemTracingClient> GetInstance();
 
-  // Starts the service asynchronously, running `on_remote_process` with a
-  // PendingRemote associated with the service's TracedProcess. The callback
-  // will not be run following destruction of the instance.
-  virtual void Start(OnRemoteProcess on_remote_process) = 0;
+  WindowsSystemTracingClient(const WindowsSystemTracingClient&) = delete;
+  WindowsSystemTracingClient& operator=(const WindowsSystemTracingClient&) =
+      delete;
+
+  // Returns the bound `ElevatedTracingService` interface. Calls made before
+  // launch completes are pipelined; calls made after disconnect are dropped.
+  virtual elevated_tracing_service::mojom::ElevatedTracingService&
+  GetService() = 0;
+
+  // Returns the launch outcome (the service's PID on success, or the
+  // COM/invitation `HRESULT` on failure), or `std::nullopt` if launch is still
+  // in flight.
+  virtual std::optional<LaunchResult> GetLaunchResult() const = 0;
+
+  // Runs `callback` asynchronously on the calling sequence once launch
+  // completes with either the service's PID or the failure `HRESULT`.
+  // Destroying the returned subscription cancels `callback`.
+  [[nodiscard]] virtual base::CallbackListSubscription WaitForLaunch(
+      LaunchCallback callback) = 0;
 
  protected:
+  friend class base::RefCounted<WindowsSystemTracingClient>;
+
   WindowsSystemTracingClient() = default;
+  virtual ~WindowsSystemTracingClient() = default;
 };
 
 #endif  // CHROME_BROWSER_TRACING_WINDOWS_SYSTEM_TRACING_CLIENT_WIN_H_

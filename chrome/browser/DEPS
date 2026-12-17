@@ -636,6 +636,7 @@ specific_include_rules = {
   ],
   r"chrome_content_browser_client\.cc" : [
     "+ash/shell.h",
+    "+chrome/windows_services/elevated_tracing_service/public/mojom/elevated_tracing_service.mojom.h",
     "+content/public/browser/tts_controller.h",
   ],
   "chrome_navigation_browsertest.cc" : [
