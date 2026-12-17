@@ -473,7 +473,7 @@ void OmniboxPopupUI::ConnectWindowSessionClient(
   popup_session_client_.set_disconnect_handler(
       base::BindOnce(&OmniboxPopupUI::OnWindowSessionClientDisconnected,
                      base::Unretained(this)));
-  CreateHandlersForWindowSessionClient(/*notify_popup_handler_ready=*/true);
+  CreateHandlersForWindowSessionClient();
 }
 
 void OmniboxPopupUI::BindInterface(
@@ -505,7 +505,7 @@ void OmniboxPopupUI::ConnectWindowSessionClient(
   aim_session_client_.set_disconnect_handler(
       base::BindOnce(&OmniboxPopupUI::OnWindowSessionClientDisconnected,
                      base::Unretained(this)));
-  CreateHandlersForWindowSessionClient(/*notify_popup_handler_ready=*/false);
+  CreateHandlersForWindowSessionClient();
 }
 
 void OmniboxPopupUI::BindInterface(
@@ -624,7 +624,7 @@ void OmniboxPopupUI::OnAttachedToWindow() {
     ResetWindowSession();
   }
   if (HasWindowSessionClient()) {
-    CreateHandlersForWindowSessionClient(/*notify_popup_handler_ready=*/false);
+    CreateHandlersForWindowSessionClient();
   }
 }
 
@@ -677,16 +677,14 @@ bool OmniboxPopupUI::CanConnectWindowSessionClient(bool for_aim_page) {
   return true;
 }
 
-void OmniboxPopupUI::CreateHandlersForWindowSessionClient(
-    bool notify_popup_handler_ready) {
+void OmniboxPopupUI::CreateHandlersForWindowSessionClient() {
   if (!OmniboxPopupWebContentsHelper::GetOrCreateForWebContents(
            web_ui()->GetWebContents())
            ->get_omnibox_controller()) {
     return;
   }
   if (popup_session_client_) {
-    window_session_->CreateHandlersFor(*popup_session_client_,
-                                       notify_popup_handler_ready);
+    window_session_->CreateHandlersFor(*popup_session_client_);
   }
   if (aim_session_client_) {
     window_session_->CreateHandlersFor(*aim_session_client_);

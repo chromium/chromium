@@ -195,11 +195,6 @@ class OmniboxPopupFullPresenter : public OmniboxPopupPresenterBase,
 
   void StopForwardingEvents();
 
-  // Tells this window's popup view that the adopted page's handler is ready,
-  // if the page bound it in its previous window. Otherwise
-  // `OmniboxPopupUI::CreatePageHandler()` tells it once the page binds it.
-  void NotifyPopupHandlerReadyIfBound();
-
   // views::FocusChangeListener:
   // Blurs the omnibox when another view in the browser window takes focus
   // while the omnibox is focused, e.g. the find bar on Ctrl/Cmd+F. The Views

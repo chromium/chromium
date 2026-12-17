@@ -79,7 +79,7 @@ void OmniboxPopupWindowSession::CreatePopupHandler(
     mojo::PendingRemote<omnibox_popup::mojom::Page> page,
     mojo::PendingReceiver<omnibox_popup::mojom::PageHandler> handler) {
   BindPopupHandler(std::move(page), std::move(handler));
-  NotifyPopupHandlerReady();
+  SetPopupHandlerReady();
 }
 
 void OmniboxPopupWindowSession::CreatePopupAimHandler(
@@ -100,8 +100,7 @@ void OmniboxPopupWindowSession::CreateComposeboxHandler(
 }
 
 void OmniboxPopupWindowSession::CreateHandlersFor(
-    omnibox_popup::mojom::WindowSessionClient& client,
-    bool notify_popup_handler_ready) {
+    omnibox_popup::mojom::WindowSessionClient& client) {
   mojo::PendingRemote<searchbox::mojom::PageHandler> searchbox_handler;
   mojo::PendingReceiver<searchbox::mojom::Page> searchbox_page;
   CreateOmniboxHandler(searchbox_page.InitWithNewPipeAndPassRemote(),
@@ -116,13 +115,11 @@ void OmniboxPopupWindowSession::CreateHandlersFor(
   mojo::PendingReceiver<omnibox_popup::mojom::Page> popup_page;
   BindPopupHandler(popup_page.InitWithNewPipeAndPassRemote(),
                    popup_handler.InitWithNewPipeAndPassReceiver());
-  client.BindWindowSession(std::move(searchbox_handler),
-                           std::move(searchbox_page), std::move(popup_handler),
-                           std::move(popup_page));
-  if (notify_popup_handler_ready) {
-    // After the page's ends of the pipes are on their way to it.
-    NotifyPopupHandlerReady();
-  }
+  client.BindWindowSession(
+      std::move(searchbox_handler), std::move(searchbox_page),
+      std::move(popup_handler), std::move(popup_page),
+      base::BindOnce(&OmniboxPopupWindowSession::SetPopupHandlerReady,
+                     weak_factory_.GetWeakPtr()));
 }
 
 void OmniboxPopupWindowSession::CreateHandlersFor(
@@ -219,17 +216,18 @@ void OmniboxPopupWindowSession::BindPopupHandler(
   popup_handler_->set_embedder(owner_->embedder());
 }
 
-void OmniboxPopupWindowSession::NotifyPopupHandlerReady() {
+void OmniboxPopupWindowSession::SetPopupHandlerReady() {
   CHECK(popup_handler_);
+  is_popup_handler_ready_ = true;
   auto* omnibox_controller =
       OmniboxPopupWebContentsHelper::GetOrCreateForWebContents(&*web_contents_)
           ->get_omnibox_controller();
   CHECK(omnibox_controller);
   if (omnibox_controller->edit_model()) {
     if (auto* popup_view = omnibox_controller->edit_model()->popup_view()) {
-      // Notify the popup view after `popup_handler_` is assigned so
-      // `GetPopupHandler()` is valid during synchronous `OnPopupHandlerReady()`
-      // callbacks.
+      // Notify the popup view after `is_popup_handler_ready_` is set so
+      // `is_popup_handler_ready()` and `popup_handler()` are valid during
+      // synchronous `OnPopupHandlerReady()` callbacks.
       popup_view->OnPopupHandlerReady();
     }
   }

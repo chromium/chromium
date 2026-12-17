@@ -23,7 +23,8 @@ class OmniboxPopupWindowSessionClient implements WindowSessionClientInterface {
   bindWindowSession(
       searchboxHandler: SearchboxPageHandlerRemote,
       searchboxPage: SearchboxPagePendingReceiver,
-      popupHandler: PageHandlerRemote, popupPage: PagePendingReceiver) {
+      popupHandler: PageHandlerRemote,
+      popupPage: PagePendingReceiver): Promise<void> {
     this.app_.startSession(wrapRemote => {
       const searchboxCallbackRouter = new SearchboxPageCallbackRouter();
       searchboxCallbackRouter.$.bindHandle(searchboxPage.handle);
@@ -37,6 +38,7 @@ class OmniboxPopupWindowSessionClient implements WindowSessionClientInterface {
           {handler: wrapRemote(popupHandler), callbackRouter});
       return [searchboxCallbackRouter, callbackRouter];
     });
+    return Promise.resolve();
   }
 }
 

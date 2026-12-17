@@ -139,14 +139,14 @@ class OmniboxPopupShareAcrossWindowsBrowserTest : public InProcessBrowserTest {
     return content ? content->GetWrappedWebContents() : nullptr;
   }
 
-  // Waits until the popup page in `contents` has loaded and bound its
-  // handlers.
+  // Waits until the popup page in `contents` has loaded and its handlers are
+  // ready.
   static void WaitForPopupPage(content::WebContents* contents) {
     CHECK(content::WaitForLoadStop(contents));
     OmniboxPopupUI* popup_ui =
         contents->GetWebUI()->GetController()->GetAs<OmniboxPopupUI>();
     CHECK(base::test::RunUntil([&]() {
-      return popup_ui->omnibox_handler() && popup_ui->popup_handler();
+      return popup_ui->omnibox_handler() && popup_ui->is_popup_handler_ready();
     }));
   }
 

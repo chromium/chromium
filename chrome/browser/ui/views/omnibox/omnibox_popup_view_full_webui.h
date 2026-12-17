@@ -38,8 +38,9 @@ class OmniboxPopupHandler;
 class OmniboxPopupViewFullWebUI : public OmniboxPopupViewWebUI,
                                   public content::WebContentsObserver {
  public:
-  // `on_ready_callback` runs when the WebUI's page handler first connects (or
-  // when a loaded page is adopted). When provided, `OnTabChanged()` defers
+  // `on_ready_callback` runs when the WebUI's page handler becomes ready (on
+  // initial connection, or when a shared page replies to `BindWindowSession()`
+  // including after moving windows). When provided, `OnTabChanged()` defers
   // opening the popup until the handler is ready so the callback can hand focus
   // off from a native omnibox; when absent, `OnTabChanged()` opens the popup
   // directly while the WebUI loads if the window is active.
@@ -85,7 +86,8 @@ class OmniboxPopupViewFullWebUI : public OmniboxPopupViewWebUI,
   bool RequestWebUIContextMenu(const gfx::Point& screen_point,
                                ui::mojom::MenuSourceType source_type) override;
   bool HandleCutCopyPasteCommand(int command_id) override;
-  // Called when the WebUI page handler establishes its Mojo connection.
+  // Called when the WebUI page handler is ready (its Mojo connection is
+  // established, or a shared page replied to `BindWindowSession()`).
   void OnPopupHandlerReady() override;
   bool IsPopupHandlerReady() const override;
   bool IsReverting() const override;

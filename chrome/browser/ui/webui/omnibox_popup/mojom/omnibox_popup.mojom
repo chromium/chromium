@@ -121,12 +121,13 @@ interface PageHandlerFactory {
 interface WindowSessionClient {
   // Gives the page the handlers for the browser window that now embeds the
   // popup. They replace the ones from an earlier call, which the browser
-  // destroyed when the popup left its previous window.
+  // destroyed when the popup left its previous window. Replies once the page
+  // has inserted or replaced its app element with the new handlers.
   BindWindowSession(
       pending_remote<searchbox.mojom.PageHandler> searchbox_handler,
       pending_receiver<searchbox.mojom.Page> searchbox_page,
       pending_remote<PageHandler> popup_handler,
-      pending_receiver<Page> popup_page);
+      pending_receiver<Page> popup_page) => ();
 };
 
 enum OmniboxEscapeAction {

@@ -119,6 +119,9 @@ class OmniboxPopupUI : public TopChromeWebUIController,
   const OmniboxPopupHandler* popup_handler() const {
     return std::as_const(*window_session_).popup_handler();
   }
+  bool is_popup_handler_ready() const {
+    return window_session_->is_popup_handler_ready();
+  }
 
   // omnibox_popup_aim::mojom::PageHandlerFactory:
   void BindInterface(
@@ -251,10 +254,8 @@ class OmniboxPopupUI : public TopChromeWebUIController,
   // and the page must be of that kind and have no client or handlers yet.
   bool CanConnectWindowSessionClient(bool for_aim_page);
   // If a window embeds the popup, creates the page's handlers for it and gives
-  // them to the page's `WindowSessionClient`. For a classic or full popup,
-  // tells the window's popup view that the handler exists if
-  // `notify_popup_handler_ready`.
-  void CreateHandlersForWindowSessionClient(bool notify_popup_handler_ready);
+  // them to the page's `WindowSessionClient`.
+  void CreateHandlersForWindowSessionClient();
   // Destroys the page's handlers, which closes their pipes to the page, and
   // the contextual session.
   void ResetWindowSession();

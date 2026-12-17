@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -88,7 +89,7 @@ class MockSearchboxHandlerDelegate : public SearchboxHandler::Delegate {
   MOCK_METHOD(OmniboxController*, GetOmniboxController, (), (override));
 };
 
-// Counts the notifications that the popup's handler exists.
+// Counts the notifications that the popup's handler is ready.
 class ReadyCountingPopupView : public TestOmniboxPopupView {
  public:
   // OmniboxPopupView:
@@ -110,13 +111,20 @@ class FakePopupSessionClient
     return receiver_.BindNewPipeAndPassRemote();
   }
   void Disconnect() { receiver_.reset(); }
+  void set_auto_reply(bool auto_reply) { auto_reply_ = auto_reply; }
+  bool has_pending_reply() const { return !pending_reply_.is_null(); }
+  void Reply() {
+    ASSERT_TRUE(pending_reply_);
+    std::move(pending_reply_).Run();
+  }
 
   // omnibox_popup::mojom::WindowSessionClient:
   void BindWindowSession(
       mojo::PendingRemote<searchbox::mojom::PageHandler> searchbox_handler,
       mojo::PendingReceiver<searchbox::mojom::Page> searchbox_page,
       mojo::PendingRemote<omnibox_popup::mojom::PageHandler> popup_handler,
-      mojo::PendingReceiver<omnibox_popup::mojom::Page> popup_page) override {
+      mojo::PendingReceiver<omnibox_popup::mojom::Page> popup_page,
+      BindWindowSessionCallback callback) override {
     ++session_count_;
     searchbox_handler_.reset();
     searchbox_handler_.Bind(std::move(searchbox_handler));
@@ -125,6 +133,11 @@ class FakePopupSessionClient
     popup_handler_.reset();
     popup_handler_.Bind(std::move(popup_handler));
     popup_page_ = std::move(popup_page);
+    if (auto_reply_) {
+      std::move(callback).Run();
+    } else {
+      pending_reply_ = std::move(callback);
+    }
   }
 
   int session_count() const { return session_count_; }
@@ -138,6 +151,8 @@ class FakePopupSessionClient
 
  private:
   int session_count_ = 0;
+  bool auto_reply_ = true;
+  BindWindowSessionCallback pending_reply_;
   mojo::Remote<searchbox::mojom::PageHandler> searchbox_handler_;
   testing::NiceMock<MockSearchboxPage> searchbox_page_;
   mojo::Remote<omnibox_popup::mojom::PageHandler> popup_handler_;
@@ -477,23 +492,66 @@ TEST_F(OmniboxPopupUIWindowSessionTest, AttachWithoutDetachReplacesHandlers) {
   EXPECT_TRUE(client.searchbox_handler().is_connected());
 }
 
-// The popup view learns of the handlers when the page connects its client.
-// After a move, the window's presenter tells its popup view once it has
-// adopted the popup, so creating the handlers doesn't.
-TEST_F(OmniboxPopupUIWindowSessionTest, OnlyConnectingNotifiesPopupView) {
+// The popup view learns that the handler is ready only once the page replies
+// to `BindWindowSession()`, both on initial connect and after a move.
+TEST_F(OmniboxPopupUIWindowSessionTest, NotifiesPopupViewOnSessionReply) {
   AttachToWindow(omnibox_controller_.get());
   FakePopupSessionClient client;
+  client.set_auto_reply(false);
 
   popup_ui()->ConnectWindowSessionClient(client.BindNewPipeAndPassRemote());
+  ASSERT_TRUE(popup_ui()->popup_handler());
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return client.has_pending_reply(); }));
+  EXPECT_FALSE(popup_ui()->is_popup_handler_ready());
+  EXPECT_EQ(popup_view_.ready_count(), 0);
 
+  client.Reply();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return popup_ui()->is_popup_handler_ready(); }));
   EXPECT_EQ(popup_view_.ready_count(), 1);
 
   OmniboxPopupUI::DetachFromWindow(web_contents());
+  EXPECT_FALSE(popup_ui()->is_popup_handler_ready());
   AttachToWindow(other_omnibox_controller_.get());
-
-  EXPECT_TRUE(popup_ui()->popup_handler());
-  EXPECT_EQ(popup_view_.ready_count(), 1);
+  ASSERT_TRUE(popup_ui()->popup_handler());
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return client.has_pending_reply(); }));
+  EXPECT_FALSE(popup_ui()->is_popup_handler_ready());
   EXPECT_EQ(other_popup_view_.ready_count(), 0);
+
+  client.Reply();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return popup_ui()->is_popup_handler_ready(); }));
+  EXPECT_EQ(popup_view_.ready_count(), 1);
+  EXPECT_EQ(other_popup_view_.ready_count(), 1);
+}
+
+// A stale `BindWindowSession()` reply from before a detach does not mark the
+// popup ready or notify the old window's popup view.
+TEST_F(OmniboxPopupUIWindowSessionTest,
+       DetachBeforeReplyDropsReadyNotification) {
+  AttachToWindow(omnibox_controller_.get());
+  FakePopupSessionClient client;
+  client.set_auto_reply(false);
+
+  popup_ui()->ConnectWindowSessionClient(client.BindNewPipeAndPassRemote());
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return client.has_pending_reply(); }));
+
+  OmniboxPopupUI::DetachFromWindow(web_contents());
+  client.Reply();
+  AttachToWindow(other_omnibox_controller_.get());
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return client.has_pending_reply(); }));
+  EXPECT_EQ(popup_view_.ready_count(), 0);
+  EXPECT_FALSE(popup_ui()->is_popup_handler_ready());
+
+  client.Reply();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return popup_ui()->is_popup_handler_ready(); }));
+  EXPECT_EQ(popup_view_.ready_count(), 0);
+  EXPECT_EQ(other_popup_view_.ready_count(), 1);
 }
 
 // The page gets the results of a window whose popup is opening once.

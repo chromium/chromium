@@ -63,7 +63,7 @@ interface FakePopupSession {
   searchboxPageRemote: SearchboxPageRemote;
   popupHandlerRouter: PageHandlerCallbackRouter;
   popupPageRemote: PageRemote;
-  pushTo(client: WindowSessionClientRemote): void;
+  pushTo(client: WindowSessionClientRemote): Promise<void>;
   close(): void;
 }
 
@@ -82,7 +82,7 @@ function createFakePopupSession(
     popupHandlerRouter,
     popupPageRemote,
     pushTo(client: WindowSessionClientRemote) {
-      client.bindWindowSession(
+      return client.bindWindowSession(
           searchboxHandlerRouter.$.bindNewPipeAndPassRemote(),
           searchboxPageRemote.$.bindNewPipeAndPassReceiver(),
           popupHandlerRouter.$.bindNewPipeAndPassRemote(),
@@ -285,24 +285,16 @@ suite('WindowSessionTest', function() {
 
     const session1 = createFakePopupSession('window1', 'hint1');
     const session2 = createFakePopupSession('window2', 'hint2');
-    const firstAppInserted = new PromiseResolver<Element>();
-    const observer = new MutationObserver(() => {
-      const el = document.querySelector(TAG);
-      if (el) {
-        observer.disconnect();
-        firstAppInserted.resolve(el);
-      }
-    });
     let client: WindowSessionClientRemote|null = null;
     try {
       connectOmniboxPopupWindowSessions(TAG);
       assertFalse(htmlApp.isConnected);
       assertFalse(!!document.querySelector(TAG));
 
-      observer.observe(document.body, {childList: true});
       client = await clientResolver.promise;
-      session1.pushTo(client);
-      const firstApp = await firstAppInserted.promise;
+      await session1.pushTo(client);
+      const firstApp = document.querySelector(TAG);
+      assertTrue(!!firstApp);
       assertNotEquals(htmlApp, firstApp);
 
       // Both browser proxies use the first session's endpoints.
@@ -337,7 +329,7 @@ suite('WindowSessionTest', function() {
       session1.popupPageRemote.onConnectionError.addListener(
           () => popupPage1Closed.resolve());
 
-      session2.pushTo(client);
+      await session2.pushTo(client);
       await Promise.all(
           [searchboxPage1Closed.promise, popupPage1Closed.promise]);
 
@@ -367,7 +359,6 @@ suite('WindowSessionTest', function() {
       session2.popupPageRemote.onShow();
       await popupShown2.promise;
     } finally {
-      observer.disconnect();
       interceptor.stop();
       factoryRouter.$.close();
       client?.$.close();

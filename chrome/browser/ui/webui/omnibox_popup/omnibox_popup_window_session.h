@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "base/memory/raw_ref.h"
+#include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/webui/omnibox_popup/mojom/omnibox_popup.mojom-forward.h"
 #include "chrome/browser/ui/webui/omnibox_popup/mojom/omnibox_popup_aim.mojom-forward.h"
 #include "components/omnibox/browser/searchbox.mojom-forward.h"
@@ -64,11 +65,9 @@ class OmniboxPopupWindowSession {
 
   // Creates the handlers of a classic or full popup page, or of an AIM popup
   // page, with both ends of their pipes, and gives the page's ends to `client`.
-  // Tells the window's popup view that `popup_handler()` exists if
-  // `notify_popup_handler_ready` (not for a caller that is still attaching the
-  // popup to the window, since the view may move focus or show the popup).
-  void CreateHandlersFor(omnibox_popup::mojom::WindowSessionClient& client,
-                         bool notify_popup_handler_ready);
+  // For a classic or full popup page, tells the window's popup view that
+  // `popup_handler()` is ready once the page replies to `BindWindowSession()`.
+  void CreateHandlersFor(omnibox_popup::mojom::WindowSessionClient& client);
   void CreateHandlersFor(omnibox_popup_aim::mojom::WindowSessionClient& client);
 
   // Returns whether the handlers hold no work for the current window that a
@@ -101,6 +100,8 @@ class OmniboxPopupWindowSession {
   const OmniboxPopupHandler* popup_handler() const {
     return popup_handler_.get();
   }
+  // Whether `popup_handler()` exists and the page has switched to it.
+  bool is_popup_handler_ready() const { return is_popup_handler_ready_; }
   OmniboxPopupAimHandler* popup_aim_handler() {
     return popup_aim_handler_.get();
   }
@@ -116,8 +117,8 @@ class OmniboxPopupWindowSession {
   void BindPopupHandler(
       mojo::PendingRemote<omnibox_popup::mojom::Page> page,
       mojo::PendingReceiver<omnibox_popup::mojom::PageHandler> handler);
-  // Tells the window's popup view that `popup_handler_` exists.
-  void NotifyPopupHandlerReady();
+  // Marks `popup_handler_` ready and tells the window's popup view.
+  void SetPopupHandlerReady();
 
   // Creates `composebox_handler_` without notifying readiness listeners.
   void BindComposeboxHandler(
@@ -140,6 +141,9 @@ class OmniboxPopupWindowSession {
   std::unique_ptr<OmniboxPopupHandler> popup_handler_;
   std::unique_ptr<OmniboxPopupAimHandler> popup_aim_handler_;
   std::unique_ptr<ComposeboxHandler> composebox_handler_;
+  bool is_popup_handler_ready_ = false;
+
+  base::WeakPtrFactory<OmniboxPopupWindowSession> weak_factory_{this};
 };
 
 #endif  // CHROME_BROWSER_UI_WEBUI_OMNIBOX_POPUP_OMNIBOX_POPUP_WINDOW_SESSION_H_

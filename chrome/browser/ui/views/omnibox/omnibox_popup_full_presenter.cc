@@ -1255,12 +1255,6 @@ void OmniboxPopupFullPresenter::OnWebUIContentsAdopted() {
   if (CompletedFirstVisuallyNonEmptyPaint()) {
     delegate().OnPopupFirstVisuallyNonEmptyPaint();
   }
-  // Posted so that the focus hand-off to WebUI that this triggers doesn't run
-  // inside the `Show()` or focus change that adopted the page.
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE,
-      base::BindOnce(&OmniboxPopupFullPresenter::NotifyPopupHandlerReadyIfBound,
-                     weak_factory_.GetWeakPtr()));
 }
 
 void OmniboxPopupFullPresenter::OnWebUIContentsReleased() {
@@ -1290,13 +1284,6 @@ void OmniboxPopupFullPresenter::StopForwardingEvents() {
             views::AsViewClass<FullWebUIOmniboxFrame>(GetResultsFrame())) {
       results_frame->SetForwardMouseEvents(false);
     }
-  }
-}
-
-void OmniboxPopupFullPresenter::NotifyPopupHandlerReadyIfBound() {
-  OmniboxPopupView* popup_view = controller()->edit_model()->popup_view();
-  if (popup_view && popup_view->IsPopupHandlerReady()) {
-    popup_view->OnPopupHandlerReady();
   }
 }
 

@@ -35,6 +35,7 @@
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_handler.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_ui.h"
 #include "chrome/browser/ui/webui/searchbox/webui_omnibox_handler.h"
+#include "chrome/browser/ui/webui/top_chrome/webui_contents_wrapper.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/common/url_constants.h"
 #include "components/omnibox/browser/searchbox.mojom.h"
@@ -746,8 +747,12 @@ void OmniboxPopupViewFullWebUI::OnPopupHandlerReady() {
 }
 
 bool OmniboxPopupViewFullWebUI::IsPopupHandlerReady() const {
-  return const_cast<OmniboxPopupViewFullWebUI*>(this)->GetPopupHandler() !=
-         nullptr;
+  const OmniboxPopupWebUIBaseContent* content = popup_host()->GetWebUIContent();
+  const WebUIContentsWrapperT<OmniboxPopupUI>* contents_wrapper =
+      content ? content->contents_wrapper() : nullptr;
+  const OmniboxPopupUI* popup_ui =
+      contents_wrapper ? contents_wrapper->GetWebUIController() : nullptr;
+  return popup_ui && popup_ui->is_popup_handler_ready();
 }
 
 OmniboxPopupHandler* OmniboxPopupViewFullWebUI::GetPopupHandler() {
