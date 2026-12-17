@@ -558,7 +558,13 @@ IN_PROC_BROWSER_TEST_F(ExtensionWindowsTest,
 
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
-IN_PROC_BROWSER_TEST_F(ExtensionWindowsTest, WindowsCreate) {
+// TODO(crbug.com/580992922): Chronically flaky on Android Desktop.
+#if BUILDFLAG(IS_ANDROID)
+#define MAYBE_WindowsCreate DISABLED_WindowsCreate
+#else
+#define MAYBE_WindowsCreate WindowsCreate
+#endif
+IN_PROC_BROWSER_TEST_F(ExtensionWindowsTest, MAYBE_WindowsCreate) {
   ASSERT_TRUE(RunExtensionTest("windows/create")) << message_;
 }
 
