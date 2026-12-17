@@ -23,12 +23,15 @@ import java.util.Map;
 @NullMarked
 public class PersistentStoreMigrationManagerImpl implements PersistentStoreMigrationManager {
     /**
-     * Incrementing this value will reset all manager prefs and forces all windows to be reset to a
-     * default state.
+     * Incrementing this value resets all manager prefs, razes TabDB, clears TabCountTracker and
+     * ActiveTabCache, and forces all windows to be reset to a default state.
      *
      * <p>This can be potentially destructive if users have any non-legacy authoritative stores.
      */
-    public static final int MANAGER_VERSION = 4;
+    // LINT.IfChange(PersistentStoreManagerVersion)
+    public static final int MANAGER_VERSION = 5;
+
+    // LINT.ThenChange(//chrome/browser/android/tab_state_storage_service_factory.cc:PersistentStoreManagerVersion)
 
     private final String mCurrentAuthoritativeStoreKey;
     private final String mShadowWrittenStoreKey;
