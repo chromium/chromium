@@ -472,6 +472,28 @@ TEST_F(SupervisedProfilePickerHandlerTest,
   web_ui()->ClearTrackedCalls();
 }
 
+TEST_F(SupervisedProfilePickerHandlerTest, SupervisedProfileWithAiRing) {
+  base::test::ScopedFeatureList feature_list{
+      switches::kEnableAiSubscriptionAvatarRing};
+  ProfileAttributesEntry* profile = CreateTestingProfile("A");
+  supervised_user::SupervisedUserTestEnvironment::EnableSupervisedAccount(
+      GetIdentityManagerForProfile(profile));
+
+  InitializeMainViewAndVerifyProfileList({profile});
+  web_ui()->ClearTrackedCalls();
+
+  // A supervised profile with an AI subscription shows both the supervision
+  // badge and the AI ring, and its label mentions both.
+  profile->SetAiSubscriptionTier(1);
+  // Checks the supervised + AI membership label, badge and ring state.
+  VerifyProfileListWasPushed({profile});
+
+  // Make sure this test actually covers the AI ring.
+  const base::DictValue& profile_state =
+      web_ui()->call_data().back()->arg2()->GetList()[0].GetDict();
+  EXPECT_TRUE(*profile_state.FindBool("hasAvatarRing"));
+}
+
 TEST_F(ProfilePickerHandlerTest, UpdateProfileOrder) {
   base::test::ScopedFeatureList scoped_feature_list{
       switches::kProfilesReordering};
