@@ -186,8 +186,6 @@ class NoStatePrefetchTest : public testing::Test {
                       int render_frame_id) {
     auto attributes = blink::mojom::PrerenderAttributes::New();
     attributes->url = url;
-    attributes->trigger_type =
-        blink::mojom::PrerenderTriggerType::kLinkRelPrerender;
     attributes->referrer = blink::mojom::Referrer::New(
         initiator_url, network::mojom::ReferrerPolicy::kDefault);
     attributes->view_size = kDefaultViewSize;
@@ -513,10 +511,8 @@ TEST_F(NoStatePrefetchTest, NoStatePrefetchDuplicate) {
       kUrl, kOrigin, ORIGIN_LINK_REL_PRERENDER_CROSSDOMAIN,
       FINAL_STATUS_CANCELLED);
   EXPECT_TRUE(no_state_prefetch_manager()->StartPrefetchingFromLinkRelPrerender(
-      /*process_id=*/-1, /*route_id=*/-1, kUrl,
-      blink::mojom::PrerenderTriggerType::kLinkRelPrerender,
-      content::Referrer(), kOrigin, /*initiator_navigation_state=*/nullptr,
-      gfx::Size()));
+      /*process_id=*/-1, /*route_id=*/-1, kUrl, content::Referrer(), kOrigin,
+      /*initiator_navigation_state=*/nullptr, gfx::Size()));
   // Cancel the prefetch so that it is not reused.
   no_state_prefetch_manager()->CancelAllPrerenders();
 
@@ -528,20 +524,16 @@ TEST_F(NoStatePrefetchTest, NoStatePrefetchDuplicate) {
   tick_clock()->Advance(base::Seconds(1));
   EXPECT_FALSE(
       no_state_prefetch_manager()->StartPrefetchingFromLinkRelPrerender(
-          /*process_id=*/-1, /*route_id=*/-1, kUrl,
-          blink::mojom::PrerenderTriggerType::kLinkRelPrerender,
-          content::Referrer(), kOrigin, /*initiator_navigation_state=*/nullptr,
-          gfx::Size()));
+          /*process_id=*/-1, /*route_id=*/-1, kUrl, content::Referrer(),
+          kOrigin, /*initiator_navigation_state=*/nullptr, gfx::Size()));
   histogram_tester().ExpectBucketCount("Prerender.FinalStatus",
                                        FINAL_STATUS_DUPLICATE, 1);
 
   // Prefetch after time_to_live succeeds.
   tick_clock()->Advance(base::Minutes(net::HttpCache::kPrefetchReuseMins));
   EXPECT_TRUE(no_state_prefetch_manager()->StartPrefetchingFromLinkRelPrerender(
-      /*process_id=*/-1, /*route_id=*/-1, kUrl,
-      blink::mojom::PrerenderTriggerType::kLinkRelPrerender,
-      content::Referrer(), kOrigin, /*initiator_navigation_state=*/nullptr,
-      gfx::Size()));
+      /*process_id=*/-1, /*route_id=*/-1, kUrl, content::Referrer(), kOrigin,
+      /*initiator_navigation_state=*/nullptr, gfx::Size()));
 }
 
 // Make sure that if we prerender more requests than we support, that we launch

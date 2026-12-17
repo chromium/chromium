@@ -1649,9 +1649,8 @@ IN_PROC_BROWSER_TEST_F(NoStatePrefetchBrowserTest, MAYBE_RendererCrash) {
   content::ScopedAllowRendererCrashes scoped_allow_renderer_crashes;
   std::unique_ptr<NoStatePrefetchHandle> no_state_prefetch_handle =
       GetNoStatePrefetchManager()->StartPrefetchingFromLinkRelPrerender(
-          /*process_id=*/-1, /*route_id=*/-1, url,
-          blink::mojom::PrerenderTriggerType::kLinkRelPrerender,
-          content::Referrer(), url::Origin::Create(url),
+          /*process_id=*/-1, /*route_id=*/-1, url, content::Referrer(),
+          url::Origin::Create(url),
           GetActiveWebContents()
               ->GetPrimaryMainFrame()
               ->GetCurrentInitiatorNavigationState(),

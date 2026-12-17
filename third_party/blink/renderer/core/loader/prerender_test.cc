@@ -87,9 +87,6 @@ class MockNoStatePrefetchProcessor
   size_t CancelCount() const { return cancel_count_; }
 
   const KURL& Url() const { return attributes_->url; }
-  mojom::blink::PrerenderTriggerType PrerenderTriggerType() const {
-    return attributes_->trigger_type;
-  }
 
  private:
   mojom::blink::PrerenderAttributesPtr attributes_;
@@ -194,8 +191,6 @@ TEST_F(PrerenderTest, SinglePrerender) {
   MockNoStatePrefetchProcessor& processor = *processors()[0];
 
   EXPECT_EQ(KURL("http://example.com/prerender"), processor.Url());
-  EXPECT_EQ(mojom::blink::PrerenderTriggerType::kLinkRelPrerender,
-            processor.PrerenderTriggerType());
 
   EXPECT_EQ(0u, processor.CancelCount());
 }
@@ -314,8 +309,6 @@ TEST_F(PrerenderTest, OriginTypeUseCounter) {
     MockNoStatePrefetchProcessor& processor = *processors()[0];
 
     EXPECT_EQ(KURL("http://example.com/prerender"), processor.Url());
-    EXPECT_EQ(mojom::blink::PrerenderTriggerType::kLinkRelPrerender,
-              processor.PrerenderTriggerType());
 
     EXPECT_TRUE(IsUseCounted(WebFeature::kLinkRelPrerenderSameOrigin));
     EXPECT_FALSE(
@@ -330,8 +323,6 @@ TEST_F(PrerenderTest, OriginTypeUseCounter) {
     MockNoStatePrefetchProcessor& processor = *processors()[1];
 
     EXPECT_EQ(KURL("http://www.example.com/prerender"), processor.Url());
-    EXPECT_EQ(mojom::blink::PrerenderTriggerType::kLinkRelPrerender,
-              processor.PrerenderTriggerType());
 
     EXPECT_TRUE(IsUseCounted(WebFeature::kLinkRelPrerenderSameOrigin));
     EXPECT_TRUE(IsUseCounted(WebFeature::kLinkRelPrerenderSameSiteCrossOrigin));
@@ -345,8 +336,6 @@ TEST_F(PrerenderTest, OriginTypeUseCounter) {
     MockNoStatePrefetchProcessor& processor = *processors()[2];
 
     EXPECT_EQ(KURL("https://example.com/prerender"), processor.Url());
-    EXPECT_EQ(mojom::blink::PrerenderTriggerType::kLinkRelPrerender,
-              processor.PrerenderTriggerType());
 
     EXPECT_TRUE(IsUseCounted(WebFeature::kLinkRelPrerenderSameOrigin));
     EXPECT_TRUE(IsUseCounted(WebFeature::kLinkRelPrerenderSameSiteCrossOrigin));
@@ -394,8 +383,6 @@ TEST_F(PrerenderTest, LinkRelPrerenderAndNext) {
   ASSERT_EQ(processors().size(), 1u);
   EXPECT_EQ(KURL("http://example.com/prerender_and_next"),
             processors()[0]->Url());
-  EXPECT_EQ(mojom::blink::PrerenderTriggerType::kLinkRelPrerender,
-            processors()[0]->PrerenderTriggerType());
 }
 
 TEST_F(PrerenderTest, MutateRelFromPrerenderToNext) {

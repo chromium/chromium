@@ -42,10 +42,7 @@
 namespace blink {
 
 // static
-PrerenderHandle* PrerenderHandle::Create(
-    Document& document,
-    const KURL& url,
-    mojom::blink::PrerenderTriggerType trigger_type) {
+PrerenderHandle* PrerenderHandle::Create(Document& document, const KURL& url) {
   // Prerenders are unlike requests in most ways (for instance, they pass down
   // fragments, and they don't return data), but they do have referrers.
 
@@ -57,23 +54,20 @@ PrerenderHandle* PrerenderHandle::Create(
       context->GetReferrerPolicy(), url, context->OutgoingReferrer());
 
   // Record an origin type of the target URL.
-  if (trigger_type == mojom::blink::PrerenderTriggerType::kLinkRelPrerender) {
-    const SecurityOrigin* initiator_origin = context->GetSecurityOrigin();
-    scoped_refptr<SecurityOrigin> prerendering_origin =
-        SecurityOrigin::Create(url);
-    if (prerendering_origin->IsSameOriginWith(initiator_origin)) {
-      UseCounter::Count(context, WebFeature::kLinkRelPrerenderSameOrigin);
-    } else if (prerendering_origin->IsSameSiteWith(initiator_origin)) {
-      UseCounter::Count(context,
-                        WebFeature::kLinkRelPrerenderSameSiteCrossOrigin);
-    } else {
-      UseCounter::Count(context, WebFeature::kLinkRelPrerenderCrossSite);
-    }
+  const SecurityOrigin* initiator_origin = context->GetSecurityOrigin();
+  scoped_refptr<SecurityOrigin> prerendering_origin =
+      SecurityOrigin::Create(url);
+  if (prerendering_origin->IsSameOriginWith(initiator_origin)) {
+    UseCounter::Count(context, WebFeature::kLinkRelPrerenderSameOrigin);
+  } else if (prerendering_origin->IsSameSiteWith(initiator_origin)) {
+    UseCounter::Count(context,
+                      WebFeature::kLinkRelPrerenderSameSiteCrossOrigin);
+  } else {
+    UseCounter::Count(context, WebFeature::kLinkRelPrerenderCrossSite);
   }
 
   auto attributes = mojom::blink::PrerenderAttributes::New();
   attributes->url = url;
-  attributes->trigger_type = trigger_type;
   attributes->referrer = mojom::blink::Referrer::New(
       KURL(NullUrl(), referrer.referrer), referrer.referrer_policy);
   // TODO(bokan): This is the _frame_ size, which is affected by the viewport

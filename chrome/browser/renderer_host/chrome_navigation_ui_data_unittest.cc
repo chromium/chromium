@@ -41,7 +41,6 @@
 #include "content/public/test/web_contents_tester.h"
 #include "extensions/buildflags/buildflags.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/blink/public/mojom/prerender/prerender.mojom.h"
 #include "ui/gfx/geometry/size.h"
 #include "url/gurl.h"
 #include "url/origin.h"
@@ -355,9 +354,8 @@ TEST_F(ChromeNavigationUIDataTest,
 
   std::unique_ptr<prerender::NoStatePrefetchHandle> prefetch_handle =
       no_state_prefetch_manager->StartPrefetchingFromLinkRelPrerender(
-          /*process_id=*/-1, /*route_id=*/-1, kPrefetchUrl,
-          blink::mojom::PrerenderTriggerType::kLinkRelPrerender,
-          content::Referrer(), url::Origin::Create(kPrefetchUrl),
+          /*process_id=*/-1, /*route_id=*/-1, kPrefetchUrl, content::Referrer(),
+          url::Origin::Create(kPrefetchUrl),
           /*initiator_navigation_state=*/nullptr, gfx::Size(640, 480));
   const std::vector<content::WebContents*> prefetch_contents =
       no_state_prefetch_manager->GetAllNoStatePrefetchingContentsForTesting();

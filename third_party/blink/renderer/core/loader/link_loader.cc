@@ -58,25 +58,6 @@ namespace blink {
 
 class WebPrescientNetworking;
 
-namespace {
-
-// Decide the prerender type based on the link rel attribute. Returns
-// std::nullopt if the attribute doesn't indicate the prerender type.
-std::optional<mojom::blink::PrerenderTriggerType>
-PrerenderTriggerTypeFromRelAttribute(const LinkRelAttribute& rel_attribute,
-                                     Document& document) {
-  if (rel_attribute.IsLinkNext()) {
-    UseCounter::Count(document, WebFeature::kLinkRelNext);
-  }
-  if (rel_attribute.IsLinkPrerender()) {
-    UseCounter::Count(document, WebFeature::kLinkRelPrerender);
-    return mojom::blink::PrerenderTriggerType::kLinkRelPrerender;
-  }
-  return std::nullopt;
-}
-
-}  // namespace
-
 LinkLoader::LinkLoader(LinkLoaderClient* client) : client_(client) {
   DCHECK(client_);
 }
@@ -148,12 +129,14 @@ bool LinkLoader::LoadLink(const LinkLoadParameters& params,
   PreloadHelper::FetchCompressionDictionaryIfNeeded(params, document,
                                                     pending_preload_);
 
-  std::optional<mojom::blink::PrerenderTriggerType> trigger_type =
-      PrerenderTriggerTypeFromRelAttribute(params.rel, document);
-  if (trigger_type) {
+  if (params.rel.IsLinkNext()) {
+    UseCounter::Count(document, WebFeature::kLinkRelNext);
+  }
+  if (params.rel.IsLinkPrerender()) {
+    UseCounter::Count(document, WebFeature::kLinkRelPrerender);
     // The previous prerender should already be aborted by Abort().
     DCHECK(!prerender_);
-    prerender_ = PrerenderHandle::Create(document, params.href, *trigger_type);
+    prerender_ = PrerenderHandle::Create(document, params.href);
   }
   return true;
 }

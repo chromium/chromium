@@ -58,10 +58,7 @@ class Document;
 // TODO(https://crbug.com/1126305): Rename this to PrerenderProcessorClient.
 class PrerenderHandle final : public GarbageCollected<PrerenderHandle> {
  public:
-  static PrerenderHandle* Create(
-      Document&,
-      const KURL&,
-      mojom::blink::PrerenderTriggerType prerender_trigger_type);
+  static PrerenderHandle* Create(Document&, const KURL&);
 
   using PassKey = base::PassKey<PrerenderHandle>;
   PrerenderHandle(PassKey,

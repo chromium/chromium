@@ -48,7 +48,6 @@
 #include "chrome/common/chrome_result_codes.h"
 #include "components/no_state_prefetch/browser/no_state_prefetch_handle.h"
 #include "components/no_state_prefetch/browser/no_state_prefetch_manager.h"
-#include "third_party/blink/public/mojom/prerender/prerender.mojom.h"
 #endif
 
 class SadTabHelperBrowserTest : public InProcessBrowserTest {
@@ -300,9 +299,8 @@ IN_PROC_BROWSER_TEST_F(SadTabHelperBrowserTest,
   const GURL prefetch_url(embedded_test_server()->GetURL("/hung"));
   std::unique_ptr<prerender::NoStatePrefetchHandle> prefetch_handle =
       prefetch_manager->StartPrefetchingFromLinkRelPrerender(
-          /*process_id=*/-1, /*route_id=*/-1, prefetch_url,
-          blink::mojom::PrerenderTriggerType::kLinkRelPrerender,
-          content::Referrer(), url::Origin::Create(prefetch_url),
+          /*process_id=*/-1, /*route_id=*/-1, prefetch_url, content::Referrer(),
+          url::Origin::Create(prefetch_url),
           browser()
               ->tab_strip_model()
               ->GetActiveWebContents()

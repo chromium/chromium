@@ -343,9 +343,8 @@ class HintsFetcherDisabledBrowserTest : public InProcessBrowserTest {
 
     std::unique_ptr<prerender::NoStatePrefetchHandle> no_state_prefetch_handle =
         no_state_prefetch_manager->StartPrefetchingFromLinkRelPrerender(
-            /*process_id=*/-1, /*route_id=*/-1, url,
-            blink::mojom::PrerenderTriggerType::kLinkRelPrerender,
-            content::Referrer(), url::Origin::Create(url),
+            /*process_id=*/-1, /*route_id=*/-1, url, content::Referrer(),
+            url::Origin::Create(url),
             browser()
                 ->GetTabStripModel()
                 ->GetActiveWebContents()

@@ -29,7 +29,6 @@
 #include "content/public/browser/initiator_navigation_state.h"
 #include "content/public/browser/preloading_data.h"
 #include "content/public/browser/render_process_host_observer.h"
-#include "third_party/blink/public/mojom/prerender/prerender.mojom.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -110,7 +109,6 @@ class NoStatePrefetchManager : public content::RenderProcessHostObserver,
       int process_id,
       int route_id,
       const GURL& url,
-      blink::mojom::PrerenderTriggerType trigger_type,
       const content::Referrer& referrer,
       const url::Origin& initiator_origin,
       scoped_refptr<content::InitiatorNavigationState>

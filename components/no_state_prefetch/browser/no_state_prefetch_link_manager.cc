@@ -58,7 +58,6 @@ NoStatePrefetchLinkManager::LinkTrigger::LinkTrigger(
     : launcher_render_process_id(launcher_render_process_id),
       launcher_render_view_id(launcher_render_view_id),
       url(attributes->url),
-      trigger_type(attributes->trigger_type),
       referrer(content::Referrer(*attributes->referrer)),
       initiator_origin(initiator_origin),
       initiator_navigation_state(std::move(initiator_navigation_state)),
@@ -275,8 +274,7 @@ void NoStatePrefetchLinkManager::StartLinkTriggers() {
         manager_->StartPrefetchingFromLinkRelPrerender(
             pending_trigger->launcher_render_process_id,
             pending_trigger->launcher_render_view_id, pending_trigger->url,
-            pending_trigger->trigger_type, pending_trigger->referrer,
-            pending_trigger->initiator_origin,
+            pending_trigger->referrer, pending_trigger->initiator_origin,
             pending_trigger->initiator_navigation_state, pending_trigger->size);
     if (!handle) {
       // This trigger couldn't be launched, it's gone.

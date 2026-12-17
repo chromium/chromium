@@ -824,9 +824,8 @@ IN_PROC_BROWSER_TEST_F(MediaEngagementPreThirdPartyCookieDeprecationBrowserTest,
 
   std::unique_ptr<prerender::NoStatePrefetchHandle> no_state_prefetch_handle =
       no_state_prefetch_manager->StartPrefetchingFromLinkRelPrerender(
-          /*process_id=*/-1, /*route_id=*/-1, url,
-          blink::mojom::PrerenderTriggerType::kLinkRelPrerender,
-          content::Referrer(), url::Origin::Create(url),
+          /*process_id=*/-1, /*route_id=*/-1, url, content::Referrer(),
+          url::Origin::Create(url),
           browser()
               ->GetTabStripModel()
               ->GetActiveWebContents()
