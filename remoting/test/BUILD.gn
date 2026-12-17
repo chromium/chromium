@@ -82,6 +82,8 @@ static_library("test_support") {
 
   if (enable_remoting_host) {
     sources += [
+      "synthetic_video_capturer.cc",
+      "synthetic_video_capturer.h",
       "video_pipeline_client_components.cc",
       "video_pipeline_client_components.h",
       "video_pipeline_runner.cc",
@@ -122,6 +124,7 @@ if (enable_remoting_host) {
 
     sources = [
       "benchmark_profiler_unittest.cc",
+      "synthetic_video_capturer_unittest.cc",
       "video_benchmark_config_unittest.cc",
       "video_pipeline_client_components_unittest.cc",
       "video_pipeline_runner_unittest.cc",
