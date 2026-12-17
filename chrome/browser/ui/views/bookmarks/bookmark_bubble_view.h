@@ -5,7 +5,6 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_BOOKMARKS_BOOKMARK_BUBBLE_VIEW_H_
 #define CHROME_BROWSER_UI_VIEWS_BOOKMARKS_BOOKMARK_BUBBLE_VIEW_H_
 
-#include "chrome/browser/ui/views/page_action/page_action_view_interface.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/views/bubble/bubble_anchor.h"
 
@@ -42,13 +41,11 @@ class BookmarkBubbleView {
   BookmarkBubbleView(const BookmarkBubbleView&) = delete;
   BookmarkBubbleView& operator=(const BookmarkBubbleView&) = delete;
 
-  static void ShowBubble(
-      views::BubbleAnchor bubble_anchor,
-      content::WebContents* web_contents,
-      page_actions::PageActionViewInterface* highlighted_button,
-      BrowserWindowInterface* browser,
-      const GURL& url,
-      bool already_bookmarked);
+  static void ShowBubble(views::BubbleAnchor bubble_anchor,
+                         content::WebContents* web_contents,
+                         BrowserWindowInterface* browser,
+                         const GURL& url,
+                         bool already_bookmarked);
 
   static void Hide();
 

@@ -711,7 +711,10 @@ void WebUIToolbarWebView::AddedToWidget() {
         glic_actor_task_icon_control_.Init();
       }
     }
-    if (features::IsWebUIExtensionsContainerEnabled()) {
+    // Do not initialize the extensions container in guest profiles (only
+    // regular and incognito profiles host extensions), matching ToolbarView.
+    if (features::IsWebUIExtensionsContainerEnabled() &&
+        !browser_->GetProfile()->IsGuestSession()) {
       extensions_container_.Init(web_contents());
     }
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)

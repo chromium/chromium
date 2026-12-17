@@ -37,7 +37,6 @@
 #include "chrome/browser/ui/views/commerce/price_tracking_email_dialog_view.h"
 #include "chrome/browser/ui/views/commerce/price_tracking_view.h"
 #include "chrome/browser/ui/views/commerce/shopping_collection_iph_view.h"
-#include "chrome/browser/ui/views/page_action/page_action_view_interface.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_utils.h"
@@ -483,13 +482,11 @@ class BookmarkBubbleView::BookmarkBubbleDelegate
 };
 
 // static
-void BookmarkBubbleView::ShowBubble(
-    views::BubbleAnchor bubble_anchor,
-    content::WebContents* web_contents,
-    page_actions::PageActionViewInterface* highlighted_button,
-    BrowserWindowInterface* browser,
-    const GURL& url,
-    bool already_bookmarked) {
+void BookmarkBubbleView::ShowBubble(views::BubbleAnchor bubble_anchor,
+                                    content::WebContents* web_contents,
+                                    BrowserWindowInterface* browser,
+                                    const GURL& url,
+                                    bool already_bookmarked) {
   if (bookmark_bubble_) {
     return;
   }

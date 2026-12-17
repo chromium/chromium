@@ -1491,14 +1491,9 @@ void ToolbarView::ShowIntentPickerBubble(
 }
 
 void ToolbarView::ShowBookmarkBubble(const GURL& url, bool already_bookmarked) {
-  page_actions::PageActionViewInterface* bookmark_star_icon = nullptr;
-  if (!features::IsWebUILocationBarEnabled()) {
-    bookmark_star_icon = GetPageActionViewInterface(kActionBookmarkThisTab);
-    CHECK(bookmark_star_icon);
-  }
   BookmarkBubbleView::ShowBubble(GetBubbleAnchor(std::nullopt),
-                                 GetWebContents(), bookmark_star_icon, browser_,
-                                 url, already_bookmarked);
+                                 GetWebContents(), browser_, url,
+                                 already_bookmarked);
 }
 
 bool ToolbarView::IsPositionInWindowCaption(
@@ -1567,7 +1562,9 @@ void ToolbarView::EnabledStateChangedForCommand(int id, bool enabled) {
 
   if ((id == IDC_BACK || id == IDC_FORWARD) &&
       features::IsWebUIBackForwardButtonEnabled()) {
-    toolbar_webview_->SetBackForwardEnabled(id, enabled);
+    if (toolbar_webview_) {
+      toolbar_webview_->SetBackForwardEnabled(id, enabled);
+    }
     return;
   }
 
@@ -2037,7 +2034,7 @@ void ToolbarView::UpdateTypeAndSeverity(
 }
 
 ExtensionsContainerViews* ToolbarView::GetExtensionsContainerViews() {
-  if (features::IsWebUIExtensionsContainerEnabled()) {
+  if (features::IsWebUIExtensionsContainerEnabled() && toolbar_webview_) {
     return toolbar_webview_->extensions_container_views();
   }
   return extensions_container_;
@@ -2078,11 +2075,11 @@ views::BubbleAnchor ToolbarView::GetDefaultExtensionDialogAnchor() {
 
 page_actions::PageActionViewInterface* ToolbarView::GetPageActionViewInterface(
     actions::ActionId action_id) {
-  if (features::IsWebUILocationBarEnabled()) {
-    if (toolbar_webview_ && !location_bar_view_) {
-      return toolbar_webview_->GetLocationBar()->GetPageActionViewInterface(
-          action_id);
-    }
+  if (toolbar_webview_ && toolbar_webview_->GetLocationBar()) {
+    return toolbar_webview_->GetLocationBar()->GetPageActionViewInterface(
+        action_id);
+  }
+  if (!location_bar_view_ || !location_bar_view_->page_action_container()) {
     return nullptr;
   }
   page_actions::PageActionPropertiesProvider provider;
@@ -2092,7 +2089,7 @@ page_actions::PageActionViewInterface* ToolbarView::GetPageActionViewInterface(
   // TODO(crbug.com/584076024): Rename `GetPageActionViewInterface` (e.g. to
   // `GetOrCreatePageActionViewInterface`) to reflect on-demand view creation
   // and migrate visibility-only callers to a non-materializing query.
-  return location_bar_view()->page_action_container()->EnsurePageActionView(
+  return location_bar_view_->page_action_container()->EnsurePageActionView(
       action_id);
 }
 
