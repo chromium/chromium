@@ -3964,4 +3964,80 @@ IN_PROC_BROWSER_TEST_F(BrowserNavigatorTestAlwaysOnTop,
   EXPECT_EQ(gfx::ELIDE_TAIL, title_label->GetElideBehavior());
 }
 
+IN_PROC_BROWSER_TEST_F(BrowserNavigatorTestAlwaysOnTop,
+                       AlwaysOnTopPopupDisallowsFullscreen) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  GURL opener_url(embedded_test_server()->GetURL("/title1.html"));
+  GURL same_origin_url(embedded_test_server()->GetURL("/title2.html"));
+  GURL cross_origin_url(
+      embedded_test_server()->GetURL("localhost", "/title1.html"));
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), opener_url));
+
+  HostContentSettingsMapFactory::GetForProfile(browser()->GetProfile())
+      ->SetContentSettingDefaultScope(opener_url, opener_url,
+                                      ContentSettingsType::WINDOW_MANAGEMENT,
+                                      CONTENT_SETTING_ALLOW);
+
+  content::WebContents* opener_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+
+  ui_test_utils::BrowserCreatedObserver observer;
+  content::TestNavigationObserver nav_observer(nullptr);
+  nav_observer.StartWatchingNewWebContents();
+  ASSERT_TRUE(content::ExecJs(
+      opener_contents,
+      content::JsReplace("window.open($1, 'aot_fs_popup', "
+                         "'alwaysontop=true,width=340,height=420');",
+                         same_origin_url)));
+  BrowserWindowInterface* popup_browser = observer.Wait();
+  ASSERT_TRUE(popup_browser);
+  nav_observer.Wait();
+
+  ASSERT_EQ(popup_browser->GetType(),
+            BrowserWindowInterface::Type::TYPE_FLOATING);
+
+  content::WebContents* popup_contents =
+      popup_browser->GetActiveTabInterface()->GetContents();
+  ASSERT_TRUE(popup_contents);
+
+  content::RenderFrameHost* main_rfh = popup_contents->GetPrimaryMainFrame();
+  EXPECT_EQ(true, content::EvalJs(main_rfh, "window.alwaysOnTopPopup"));
+  EXPECT_EQ(false, content::EvalJs(main_rfh, "document.fullscreenEnabled"));
+  EXPECT_EQ("TypeError", content::EvalJs(main_rfh,
+                                         "document.body.requestFullscreen()"
+                                         "  .then(() => 'ok', e => e.name);"));
+
+  // Add a same-origin iframe and a cross-origin OOPIF (both with
+  // allow="fullscreen") inside the always-on-top popup.
+  for (const GURL& url : {same_origin_url, cross_origin_url}) {
+    ASSERT_TRUE(content::ExecJs(
+        main_rfh,
+        content::JsReplace("new Promise(resolve => {"
+                           "  const f = document.createElement('iframe');"
+                           "  f.allow = 'fullscreen';"
+                           "  f.src = $1;"
+                           "  f.onload = () => resolve();"
+                           "  document.body.appendChild(f);"
+                           "});",
+                           url)));
+  }
+
+  content::RenderFrameHost* same_origin_rfh =
+      content::ChildFrameAt(main_rfh, 0);
+  content::RenderFrameHost* cross_origin_rfh =
+      content::ChildFrameAt(main_rfh, 1);
+  ASSERT_TRUE(same_origin_rfh);
+  ASSERT_TRUE(cross_origin_rfh);
+  EXPECT_NE(main_rfh->GetProcess(), cross_origin_rfh->GetProcess());
+
+  for (content::RenderFrameHost* subframe :
+       {same_origin_rfh, cross_origin_rfh}) {
+    EXPECT_EQ(false, content::EvalJs(subframe, "document.fullscreenEnabled"));
+    EXPECT_EQ("TypeError",
+              content::EvalJs(subframe,
+                              "document.body.requestFullscreen()"
+                              "  .then(() => 'ok', e => e.name);"));
+  }
+}
+
 }  // namespace
