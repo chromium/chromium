@@ -22,7 +22,7 @@ source_set("metrics") {
     "//components/omnibox/browser",
     "//ios/chrome/browser/composebox/public:composebox_mode",
     "//ios/chrome/browser/composebox/public:entrypoint",
-    "//ios/chrome/browser/ntp/ui_bundled:feature_flags",
+    "//ios/chrome/browser/ntp/public:feature_flags",
     "//skia",
   ]
 }

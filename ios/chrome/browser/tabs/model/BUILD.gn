@@ -291,7 +291,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/itunes_urls/model",
     "//ios/chrome/browser/lens/model",
     "//ios/chrome/browser/location_bar/badge/model",
-    "//ios/chrome/browser/ntp/ui_bundled:feature_flags",
+    "//ios/chrome/browser/ntp/public:feature_flags",
     "//ios/chrome/browser/overlays/model",
     "//ios/chrome/browser/policy/model",
     "//ios/chrome/browser/saved_tab_groups/model",

@@ -10,7 +10,7 @@
 #import "components/sync/service/sync_service_utils.h"
 #import "ios/chrome/browser/authentication/ui_bundled/enterprise/enterprise_utils.h"
 #import "ios/chrome/browser/authentication/ui_bundled/signin/signin_utils.h"
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_feature.h"
+#import "ios/chrome/browser/ntp/public/new_tab_page_feature.h"
 #import "ios/chrome/browser/settings/manage_accounts/public/manage_accounts_table_view_controller_constants.h"
 #import "ios/chrome/browser/settings/manage_accounts/ui/identity_view_data.h"
 #import "ios/chrome/browser/settings/manage_accounts/ui/manage_accounts_consumer.h"

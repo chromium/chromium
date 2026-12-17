@@ -147,7 +147,7 @@ source_set("ui_bundled") {
     "//ios/chrome/browser/language/model",
     "//ios/chrome/browser/metrics/model:activity_reporter",
     "//ios/chrome/browser/net/model:crurl",
-    "//ios/chrome/browser/ntp/ui_bundled:feature_flags",
+    "//ios/chrome/browser/ntp/public:feature_flags",
     "//ios/chrome/browser/passwords/model",
     "//ios/chrome/browser/passwords/model:password_checkup_utils",
     "//ios/chrome/browser/photos/model",

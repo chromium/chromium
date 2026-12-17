@@ -40,7 +40,7 @@ source_set("coordinator") {
     "//ios/chrome/browser/authentication/ui_bundled/signin:signin_headers",
     "//ios/chrome/browser/authentication/ui_bundled/signin:signin_in_progress",
     "//ios/chrome/browser/authentication/ui_bundled/signout_action_sheet",
-    "//ios/chrome/browser/ntp/ui_bundled:feature_flags",
+    "//ios/chrome/browser/ntp/public:feature_flags",
     "//ios/chrome/browser/policy/ui_bundled:management_util",
     "//ios/chrome/browser/settings/manage_accounts/coordinator",
     "//ios/chrome/browser/settings/manage_sync/public:sync_error_settings_command_handler",

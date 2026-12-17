@@ -730,7 +730,7 @@ source_set("app_internal") {
     "//ios/chrome/browser/metrics/model",
     "//ios/chrome/browser/metrics/model:metrics_internal",
     "//ios/chrome/browser/metrics/model:tab_usage_recorder_browser_agent",
-    "//ios/chrome/browser/ntp/ui_bundled:feature_flags",
+    "//ios/chrome/browser/ntp/public:feature_flags",
     "//ios/chrome/browser/omaha/model",
     "//ios/chrome/browser/passwords/model",
     "//ios/chrome/browser/passwords/model/remote_actor:app_agent",

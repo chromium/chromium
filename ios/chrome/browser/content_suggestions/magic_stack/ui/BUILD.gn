@@ -26,10 +26,10 @@ source_set("ui") {
     "//ios/chrome/browser/content_suggestions/magic_stack/ui/resources",
     "//ios/chrome/browser/content_suggestions/public:constants",
     "//ios/chrome/browser/content_suggestions/shop_card/ui",
+    "//ios/chrome/browser/ntp/public:feature_flags",
     "//ios/chrome/browser/ntp/shared/metrics:home_metrics",
     "//ios/chrome/browser/ntp/ui/theme",
     "//ios/chrome/browser/ntp/ui_bundled:constants",
-    "//ios/chrome/browser/ntp/ui_bundled:feature_flags",
     "//ios/chrome/browser/shared/public/features",
     "//ios/chrome/browser/shared/ui/util",
   ]

@@ -212,6 +212,7 @@ source_set("ui_bundled") {
     "//ios/chrome/browser/net/model",
     "//ios/chrome/browser/ntp/model",
     "//ios/chrome/browser/ntp/model:util",
+    "//ios/chrome/browser/ntp/public:feature_flags",
     "//ios/chrome/browser/ntp/ui_bundled",
     "//ios/chrome/browser/ntp/ui_bundled:component_factory",
     "//ios/chrome/browser/ntp/ui_bundled:coordinator",

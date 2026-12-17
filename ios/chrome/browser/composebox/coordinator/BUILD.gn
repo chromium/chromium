@@ -211,9 +211,9 @@ group("ntp_deps") {
   public_deps = [
     "//ios/chrome/browser/ntp/model",
     "//ios/chrome/browser/ntp/model:util",
+    "//ios/chrome/browser/ntp/public:feature_flags",
     "//ios/chrome/browser/ntp/shared/metrics:constants",
     "//ios/chrome/browser/ntp/shared/metrics:home_metrics",
-    "//ios/chrome/browser/ntp/ui_bundled:feature_flags",
   ]
 }
 

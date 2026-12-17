@@ -14,10 +14,7 @@ source_set("ui_bundled") {
     "new_tab_page_delegate.h",
     "new_tab_page_url_loader_delegate.h",
   ]
-  public_deps = [
-    ":constants",
-    ":feature_flags",
-  ]
+  public_deps = [ ":constants" ]
 }
 
 source_set("logo") {
@@ -99,7 +96,6 @@ source_set("coordinator") {
   deps = [
     ":component_factory_protocol",
     ":constants",
-    ":feature_flags",
     ":ntp_internal",
     ":shortcuts_handler",
     ":ui_bundled",
@@ -169,6 +165,7 @@ source_set("coordinator") {
     "//ios/chrome/browser/ntp/feed_top_section/coordinator",
     "//ios/chrome/browser/ntp/model",
     "//ios/chrome/browser/ntp/model:util",
+    "//ios/chrome/browser/ntp/public:feature_flags",
     "//ios/chrome/browser/ntp/search_engine_logo/mediator",
     "//ios/chrome/browser/ntp/shared/metrics",
     "//ios/chrome/browser/ntp/shared/metrics:constants",
@@ -263,7 +260,6 @@ source_set("ntp_internal") {
   ]
   deps = [
     ":constants",
-    ":feature_flags",
     ":shortcuts_handler",
     ":ui_bundled",
     ":utils",
@@ -323,6 +319,7 @@ source_set("ntp_internal") {
     "//ios/chrome/browser/ntp/model:set_up_list_item_type",
     "//ios/chrome/browser/ntp/model:set_up_list_prefs",
     "//ios/chrome/browser/ntp/model:theme_utils",
+    "//ios/chrome/browser/ntp/public:feature_flags",
     "//ios/chrome/browser/ntp/search_engine_logo/mediator",
     "//ios/chrome/browser/ntp/search_engine_logo/ui",
     "//ios/chrome/browser/ntp/shared/metrics",
@@ -404,7 +401,6 @@ source_set("unit_tests") {
     ":component_factory",
     ":constants",
     ":coordinator",
-    ":feature_flags",
     ":ntp_internal",
     ":shortcuts_handler",
     ":ui_bundled",
@@ -459,6 +455,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/image_fetcher/model",
     "//ios/chrome/browser/metrics/model:activity_reporter",
     "//ios/chrome/browser/ntp/model",
+    "//ios/chrome/browser/ntp/public:feature_flags",
     "//ios/chrome/browser/ntp/search_engine_logo/mediator",
     "//ios/chrome/browser/ntp/search_engine_logo/ui",
     "//ios/chrome/browser/ntp/shared/metrics",
@@ -521,20 +518,11 @@ source_set("unit_tests") {
   ]
 }
 
+# TODO(crbug.com/596906437): Remove once ios_internal callers migrate to
+# //ios/chrome/browser/ntp/public:feature_flags.
 source_set("feature_flags") {
-  sources = [
-    "new_tab_page_feature.h",
-    "new_tab_page_feature.mm",
-  ]
-  deps = [
-    "//components/prefs",
-    "//components/variations/service",
-    "//ios/chrome/browser/authentication/ui_bundled/cells:constants",
-    "//ios/chrome/browser/shared/model/application_context",
-    "//ios/chrome/browser/shared/model/prefs:pref_names",
-    "//url",
-  ]
-  public_deps = [ "//base" ]
+  sources = [ "new_tab_page_feature.h" ]
+  public_deps = [ "//ios/chrome/browser/ntp/public:feature_flags" ]
 }
 
 source_set("utils") {
@@ -544,12 +532,12 @@ source_set("utils") {
   ]
   deps = [
     ":constants",
-    ":feature_flags",
     "//components/lens:lens_url_utils",
     "//components/search_engines",
     "//ios/chrome/browser/content_suggestions/most_visited_tiles/public",
     "//ios/chrome/browser/content_suggestions/most_visited_tiles/ui",
     "//ios/chrome/browser/first_run/public:utils",
+    "//ios/chrome/browser/ntp/public:feature_flags",
     "//ios/chrome/browser/ntp/ui/theme",
     "//ios/chrome/common/ui/colors",
     "//ios/chrome/common/ui/util",

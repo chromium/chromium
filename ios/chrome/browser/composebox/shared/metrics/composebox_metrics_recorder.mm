@@ -13,7 +13,7 @@
 #import "components/contextual_search/contextual_search_metrics_recorder.h"
 #import "components/omnibox/browser/searchbox_utils.h"
 #import "ios/chrome/browser/composebox/public/composebox_entrypoint.h"
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_feature.h"
+#import "ios/chrome/browser/ntp/public/new_tab_page_feature.h"
 
 namespace {
 

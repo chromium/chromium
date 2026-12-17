@@ -21,7 +21,7 @@
 #import "base/values.h"
 #import "components/prefs/testing_pref_service.h"
 #import "ios/chrome/browser/home_customization/utils/home_customization_constants.h"
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_feature.h"
+#import "ios/chrome/browser/ntp/public/new_tab_page_feature.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "net/http/http_status_code.h"
 #import "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"

@@ -6,7 +6,7 @@
 
 #import "components/ntp_tiles/tile_source.h"
 #import "ios/chrome/browser/content_suggestions/most_visited_tiles/ui/most_visited_tile_view.h"
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_feature.h"
+#import "ios/chrome/browser/ntp/public/new_tab_page_feature.h"
 #import "url/gurl.h"
 
 @implementation MostVisitedItem

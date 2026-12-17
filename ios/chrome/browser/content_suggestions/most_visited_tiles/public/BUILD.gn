@@ -15,6 +15,6 @@ source_set("public") {
     "//components/ntp_tiles",
     "//ios/chrome/browser/content_suggestions/magic_stack/public:constants",
     "//ios/chrome/browser/content_suggestions/ui/cells:constants",
-    "//ios/chrome/browser/ntp/ui_bundled:feature_flags",
+    "//ios/chrome/browser/ntp/public:feature_flags",
   ]
 }

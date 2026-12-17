@@ -22,7 +22,7 @@ source_set("theme") {
   ]
   deps = [
     "//base",
-    "//ios/chrome/browser/ntp/ui_bundled:feature_flags",
+    "//ios/chrome/browser/ntp/public:feature_flags",
     "//ios/chrome/browser/shared/ui/util/color_palette",
     "//ios/chrome/common/ui/colors",
     "//ios/chrome/common/ui/util",
@@ -37,7 +37,7 @@ source_set("unit_tests") {
   deps = [
     ":theme",
     "//base/test:test_support",
-    "//ios/chrome/browser/ntp/ui_bundled:feature_flags",
+    "//ios/chrome/browser/ntp/public:feature_flags",
     "//ios/chrome/common/ui/colors",
     "//testing/gtest",
     "//ui/base",

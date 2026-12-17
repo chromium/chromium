@@ -9,7 +9,7 @@
 #import "base/metrics/user_metrics_action.h"
 #import "components/ntp_tiles/constants.h"
 #import "ios/chrome/browser/content_suggestions/most_visited_tiles/public/pinned_site_action.h"
-#import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_feature.h"
+#import "ios/chrome/browser/ntp/public/new_tab_page_feature.h"
 
 namespace {
 
