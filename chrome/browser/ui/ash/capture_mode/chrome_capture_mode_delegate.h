@@ -126,7 +126,8 @@ class ChromeCaptureModeDelegate : public ash::CaptureModeDelegate {
       base::OnceCallback<void(bool, const base::FilePath&)> callback,
       const base::FilePath& path,
       const gfx::Image& thumbnail,
-      bool for_video) override;
+      bool for_video,
+      const AccountId& account_id) override;
   base::FilePath RedirectFilePath(const base::FilePath& path) override;
   std::unique_ptr<ash::AshWebView> CreateSearchResultsView() const override;
   void DetectTextInImage(const SkBitmap& image,

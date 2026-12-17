@@ -244,14 +244,16 @@ class ASH_PUBLIC_EXPORT CaptureModeDelegate {
       VideoConferenceMediaDevice device) = 0;
 
   // Requests to finalize the location for the saved file, e.g. move it to cloud
-  // storage if it was saved to a temporary local location. `callback` will be
-  // called after the file is confirmed to be in the final location with a bool
-  // success flag and the final file path if successful.
+  // storage if it was saved to a temporary local location, on behalf of the
+  // initiating `account_id`. `callback` will be called after the file is
+  // confirmed to be in the final location with a bool success flag and the
+  // final file path if successful.
   virtual void FinalizeSavedFile(
       base::OnceCallback<void(bool, const base::FilePath&)> callback,
       const base::FilePath& path,
       const gfx::Image& thumbnail,
-      bool for_video) = 0;
+      bool for_video,
+      const AccountId& account_id) = 0;
 
   // Returns a temporary location where a file with the capture should be saved
   // instead of `path`, if needed, e.g. to be uploaded to cloud later.

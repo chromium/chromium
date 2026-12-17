@@ -76,6 +76,7 @@
 #include "base/task/thread_pool.h"
 #include "base/time/time.h"
 #include "capture_mode_util.h"
+#include "components/account_id/account_id.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
 #include "components/session_manager/core/session.h"
@@ -258,6 +259,14 @@ base::FilePath SaveFile(scoped_refptr<base::RefCountedMemory> data,
 
   return DoSaveFile(data,
                     SelectFilePathForCapturedFile(current_path, fallback_path));
+}
+
+// Returns the AccountId of the currently active user session, or an empty
+// AccountId if no user session is active.
+AccountId GetActiveAccountId() {
+  auto* session_controller = Shell::Get()->session_controller();
+  return session_controller ? session_controller->GetActiveAccountId()
+                            : EmptyAccountId();
 }
 
 // Called when the "Share to YouTube" button is pressed to
@@ -1992,7 +2001,8 @@ void CaptureModeController::CaptureImage(const CaptureParams& capture_params,
       capture_params.window, capture_params.bounds,
       base::BindOnce(&CaptureModeController::OnImageCaptured,
                      weak_ptr_factory_.GetWeakPtr(), path,
-                     was_cursor_originally_blocked, behavior));
+                     was_cursor_originally_blocked, behavior,
+                     GetActiveAccountId()));
 
   ++num_screenshots_taken_in_last_day_;
   ++num_screenshots_taken_in_last_week_;
@@ -2030,6 +2040,7 @@ void CaptureModeController::OnImageCaptured(
     const base::FilePath& path,
     bool was_cursor_originally_blocked,
     const CaptureModeBehavior* behavior,
+    const AccountId& account_id,
     scoped_refptr<base::RefCountedMemory> png_bytes) {
   MaybeUnlockCursor(was_cursor_originally_blocked);
 
@@ -2043,7 +2054,8 @@ void CaptureModeController::OnImageCaptured(
       base::BindOnce(&SaveFile, png_bytes, delegate_->RedirectFilePath(path),
                      GetFallbackFilePathFromFile(path)),
       base::BindOnce(&CaptureModeController::OnImageFileSaved,
-                     weak_ptr_factory_.GetWeakPtr(), png_bytes, behavior));
+                     weak_ptr_factory_.GetWeakPtr(), png_bytes, behavior,
+                     account_id));
 }
 
 void CaptureModeController::OnImageCapturedForSearch(
@@ -2334,6 +2346,7 @@ void CaptureModeController::OnSearchResultClicked() {
 void CaptureModeController::OnImageFileSaved(
     scoped_refptr<base::RefCountedMemory> png_bytes,
     const CaptureModeBehavior* behavior,
+    const AccountId& account_id,
     const base::FilePath& file_saved_path) {
   if (file_saved_path.empty()) {
     OnImageFileFinalized(/*image=*/gfx::Image(), behavior, /*success=*/false,
@@ -2344,7 +2357,7 @@ void CaptureModeController::OnImageFileSaved(
   delegate_->FinalizeSavedFile(
       base::BindOnce(&CaptureModeController::OnImageFileFinalized,
                      weak_ptr_factory_.GetWeakPtr(), image, behavior),
-      file_saved_path, image, /*for_video=*/false);
+      file_saved_path, image, /*for_video=*/false, account_id);
 }
 
 void CaptureModeController::OnImageFileFinalized(
@@ -2618,11 +2631,12 @@ void CaptureModeController::OnVideoRecordCountDownFinished() {
 
 void CaptureModeController::OnCaptureFolderCreated(
     const CaptureParams& capture_params,
+    const AccountId& account_id,
     const base::FilePath& capture_file_full_path) {
   if (!IsActive()) {
     // This function gets called asynchronously, and until it gets called, the
-    // session could end due e.g. locking the screen, suspending, or switching
-    // users.
+    // session could end due to e.g. locking the screen, suspending, or
+    // switching users.
     return;
   }
 
@@ -2632,11 +2646,12 @@ void CaptureModeController::OnCaptureFolderCreated(
     return;
   }
 
-  BeginVideoRecording(capture_params, capture_file_full_path);
+  BeginVideoRecording(capture_params, account_id, capture_file_full_path);
 }
 
 void CaptureModeController::BeginVideoRecording(
     const CaptureParams& capture_params,
+    const AccountId& account_id,
     const base::FilePath& video_file_path) {
   CHECK(!video_file_path.empty());
   CHECK(IsVideoFileExtensionSupported(video_file_path));
@@ -2704,6 +2719,7 @@ void CaptureModeController::BeginVideoRecording(
   DCHECK(current_video_file_path_.empty());
   recording_start_time_ = base::TimeTicks::Now();
   current_video_file_path_ = video_file_path;
+  current_video_account_id_ = account_id;
 
   LaunchRecordingServiceAndStartRecording(
       capture_params, std::move(cursor_overlay_receiver), effective_audio_mode);
@@ -2847,10 +2863,11 @@ void CaptureModeController::OnDlpRestrictionCheckedAtCountDownFinished(
     return;
   }
 
+  const AccountId account_id = GetActiveAccountId();
   if (active_behavior->RequiresCaptureFolderCreation()) {
-    active_behavior->CreateCaptureFolder(
-        base::BindOnce(&CaptureModeController::OnCaptureFolderCreated,
-                       weak_ptr_factory_.GetWeakPtr(), *capture_params));
+    active_behavior->CreateCaptureFolder(base::BindOnce(
+        &CaptureModeController::OnCaptureFolderCreated,
+        weak_ptr_factory_.GetWeakPtr(), *capture_params, account_id));
     return;
   }
 
@@ -2866,11 +2883,12 @@ void CaptureModeController::OnDlpRestrictionCheckedAtCountDownFinished(
                        delegate_->RedirectFilePath(current_path),
                        GetFallbackFilePathFromFile(current_path)),
         base::BindOnce(&CaptureModeController::BeginVideoRecording,
-                       weak_ptr_factory_.GetWeakPtr(), *capture_params));
+                       weak_ptr_factory_.GetWeakPtr(), *capture_params,
+                       account_id));
     return;
   }
 
-  BeginVideoRecording(*capture_params, current_path);
+  BeginVideoRecording(*capture_params, account_id, current_path);
 }
 
 void CaptureModeController::OnDlpRestrictionCheckedAtSessionInit(
@@ -2937,6 +2955,8 @@ void CaptureModeController::OnDlpRestrictionCheckedAtVideoEnd(
   const bool should_delete_file = !proceed;
   const auto video_file_path = current_video_file_path_;
   current_video_file_path_.clear();
+  const AccountId video_account_id =
+      std::exchange(current_video_account_id_, EmptyAccountId());
 
   if (should_delete_file) {
     // Remove any lingering notification, e.g. the GIF progress notification,
@@ -2961,7 +2981,8 @@ void CaptureModeController::OnDlpRestrictionCheckedAtVideoEnd(
                                  weak_ptr_factory_.GetWeakPtr(),
                                  /*should_delete_file=*/false,
                                  video_thumbnail)),
-        video_file_path, gfx::Image(video_thumbnail), /*for_video=*/true);
+        video_file_path, gfx::Image(video_thumbnail), /*for_video=*/true,
+        video_account_id);
   }
 }
 

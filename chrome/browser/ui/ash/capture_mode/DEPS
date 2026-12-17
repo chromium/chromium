@@ -37,7 +37,11 @@ specific_include_rules = {
     "+chrome/browser/ui/views/frame",
   ],
   ".*browsertest\\.cc": [
+    "+chrome/browser/ash/login/login_manager_test.h",
+    "+chrome/browser/ash/login/test/login_manager_mixin.h",
     "+chrome/browser/screen_ai/screen_ai_install_state.h",
+    "+chrome/browser/ui/ash/login/user_adding_screen.h",
+    "+chrome/browser/ui/ash/session/session_controller_client_impl.h",
     "+chrome/browser/ui/tabs/tab_strip_model.h",
   ],
 }

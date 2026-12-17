@@ -34,6 +34,7 @@
 #include "base/unguessable_token.h"
 #include "chromeos/ash/services/recording/public/mojom/recording_service.mojom.h"
 #include "chromeos/dbus/power/power_manager_client.h"
+#include "components/account_id/account_id.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
@@ -560,6 +561,7 @@ class ASH_EXPORT CaptureModeController
   void OnImageCaptured(const base::FilePath& path,
                        bool was_cursor_originally_blocked,
                        const CaptureModeBehavior* behavior,
+                       const AccountId& account_id,
                        scoped_refptr<base::RefCountedMemory> png_bytes);
 
   // Called back when an image has been captured to trigger a search request.
@@ -625,6 +627,7 @@ class ASH_EXPORT CaptureModeController
   // `file_saved_path`.
   void OnImageFileSaved(scoped_refptr<base::RefCountedMemory> png_bytes,
                         const CaptureModeBehavior* behavior,
+                        const AccountId& account_id,
                         const base::FilePath& file_saved_path);
 
   // Called back after the image file was saved to the final location.
@@ -697,6 +700,7 @@ class ASH_EXPORT CaptureModeController
   // path of the video file (including the extension) is provided. Note that
   // this path will be empty if the folder creation operation failed.
   void OnCaptureFolderCreated(const CaptureParams& capture_params,
+                              const AccountId& account_id,
                               const base::FilePath& capture_file_full_path);
 
   // Ends the capture session and starts the video recording for the given
@@ -704,6 +708,7 @@ class ASH_EXPORT CaptureModeController
   // `video_file_path`. This can only be called while the session is still
   // active.
   void BeginVideoRecording(const CaptureParams& capture_params,
+                           const AccountId& account_id,
                            const base::FilePath& video_file_path);
 
   // Called to interrupt the ongoing video recording because it's not anymore
@@ -831,6 +836,11 @@ class ASH_EXPORT CaptureModeController
   // empty when no video recording is in progress or when no video is being
   // saved.
   base::FilePath current_video_file_path_;
+
+  // The account that initiated the video recording currently in progress or
+  // waiting to finalize. Empty when no video recording is active or when
+  // initiated outside a user session.
+  AccountId current_video_account_id_;
 
   // We remember the user selected capture region when the source is |kRegion|
   // between sessions. Initially, this value is empty at which point we display

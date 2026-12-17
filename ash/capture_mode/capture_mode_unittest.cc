@@ -57,6 +57,7 @@
 #include "ash/public/cpp/test/mock_projector_client.h"
 #include "ash/public/cpp/test/shell_test_api.h"
 #include "ash/root_window_controller.h"
+#include "ash/session/session_controller_impl.h"
 #include "ash/shell.h"
 #include "ash/strings/grit/ash_strings.h"
 #include "ash/style/icon_button.h"
@@ -3469,6 +3470,74 @@ TEST_P(CaptureModeTest, SwitchUsersWhileRecording) {
   histogram_tester.ExpectBucketCount(
       kEndRecordingReasonInClamshellHistogramName,
       EndRecordingReason::kActiveUserChange, 1);
+}
+
+TEST_P(CaptureModeTest,
+       VideoRecordingFinalizesWithInitiatingAccountAfterUserSwitch) {
+  auto* controller = StartCaptureSession(CaptureModeSource::kFullscreen,
+                                         CaptureModeType::kVideo);
+  auto* session_controller = Shell::Get()->session_controller();
+  const AccountId user1_account_id = session_controller->GetActiveAccountId();
+  ASSERT_TRUE(user1_account_id.is_valid());
+
+  auto* test_delegate =
+      static_cast<TestCaptureModeDelegate*>(controller->delegate_for_testing());
+  base::ScopedClosureRunner reset_delegate_callback(
+      base::BindLambdaForTesting([test_delegate]() {
+        test_delegate->set_on_finalize_saved_file_callback(
+            base::NullCallback());
+      }));
+  AccountId finalized_account_id;
+  base::RunLoop finalize_loop;
+  test_delegate->set_on_finalize_saved_file_callback(base::BindLambdaForTesting(
+      [&](base::OnceCallback<void(bool, const base::FilePath&)> callback,
+          const base::FilePath& path, const AccountId& account_id) {
+        finalized_account_id = account_id;
+        std::move(callback).Run(/*success=*/true, path);
+        finalize_loop.Quit();
+      }));
+
+  StartVideoRecordingImmediately();
+  EXPECT_TRUE(controller->is_recording_in_progress());
+
+  SwitchToUser2();
+  ASSERT_NE(user1_account_id, session_controller->GetActiveAccountId());
+
+  finalize_loop.Run();
+  EXPECT_EQ(finalized_account_id, user1_account_id);
+}
+
+TEST_P(CaptureModeTest,
+       ScreenshotFinalizesWithInitiatingAccountAfterUserSwitch) {
+  auto* controller = StartCaptureSession(CaptureModeSource::kFullscreen,
+                                         CaptureModeType::kImage);
+  auto* session_controller = Shell::Get()->session_controller();
+  const AccountId user1_account_id = session_controller->GetActiveAccountId();
+  ASSERT_TRUE(user1_account_id.is_valid());
+
+  auto* test_delegate =
+      static_cast<TestCaptureModeDelegate*>(controller->delegate_for_testing());
+  base::ScopedClosureRunner reset_delegate_callback(
+      base::BindLambdaForTesting([test_delegate]() {
+        test_delegate->set_on_finalize_saved_file_callback(
+            base::NullCallback());
+      }));
+  AccountId finalized_account_id;
+  base::RunLoop finalize_loop;
+  test_delegate->set_on_finalize_saved_file_callback(base::BindLambdaForTesting(
+      [&](base::OnceCallback<void(bool, const base::FilePath&)> callback,
+          const base::FilePath& path, const AccountId& account_id) {
+        finalized_account_id = account_id;
+        std::move(callback).Run(/*success=*/true, path);
+        finalize_loop.Quit();
+      }));
+
+  controller->PerformCapture();
+  SwitchToUser2();
+  ASSERT_NE(user1_account_id, session_controller->GetActiveAccountId());
+
+  finalize_loop.Run();
+  EXPECT_EQ(finalized_account_id, user1_account_id);
 }
 
 TEST_P(CaptureModeTest, SwitchUsersAfterCountdownStarts) {

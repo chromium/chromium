@@ -72,6 +72,14 @@ class TestCaptureModeDelegate : public CaptureModeDelegate {
   void set_lens_detected_text(std::string text) {
     lens_detected_text_ = std::move(text);
   }
+  using OnFinalizeSavedFileCallback = base::RepeatingCallback<void(
+      base::OnceCallback<void(bool, const base::FilePath&)>,
+      const base::FilePath&,
+      const AccountId&)>;
+  void set_on_finalize_saved_file_callback(
+      OnFinalizeSavedFileCallback callback) {
+    on_finalize_saved_file_callback_ = std::move(callback);
+  }
 
   // Resets |is_allowed_by_policy_| and |is_allowed_by_dlp_| back to true.
   void ResetAllowancesToDefault();
@@ -154,7 +162,8 @@ class TestCaptureModeDelegate : public CaptureModeDelegate {
       base::OnceCallback<void(bool, const base::FilePath&)> callback,
       const base::FilePath& path,
       const gfx::Image& thumbnail,
-      bool for_video) override;
+      bool for_video,
+      const AccountId& account_id) override;
   base::FilePath RedirectFilePath(const base::FilePath& path) override;
   std::unique_ptr<AshWebView> CreateSearchResultsView() const override;
   MOCK_METHOD(void,
@@ -198,6 +207,7 @@ class TestCaptureModeDelegate : public CaptureModeDelegate {
   PolicyCapturePath policy_capture_path_ = {base::FilePath(),
                                             CapturePathEnforcement::kNone};
   std::string lens_detected_text_;
+  OnFinalizeSavedFileCallback on_finalize_saved_file_callback_;
 };
 
 }  // namespace ash

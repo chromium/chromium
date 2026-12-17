@@ -228,7 +228,12 @@ void TestCaptureModeDelegate::FinalizeSavedFile(
     base::OnceCallback<void(bool, const base::FilePath&)> callback,
     const base::FilePath& path,
     const gfx::Image& thumbnail,
-    bool for_video) {
+    bool for_video,
+    const AccountId& account_id) {
+  if (on_finalize_saved_file_callback_) {
+    on_finalize_saved_file_callback_.Run(std::move(callback), path, account_id);
+    return;
+  }
   std::move(callback).Run(/*success=*/true, path);
 }
 
