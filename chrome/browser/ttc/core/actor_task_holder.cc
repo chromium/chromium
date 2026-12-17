@@ -72,7 +72,7 @@ actor::TaskId ActorTaskHolder::EnsureTaskCreated() {
   options.flow_delegate = flow_delegate_.GetWeakPtr();
   options.allowed_schemes =
       actor::ActorKeyedService::AllowedSchemes::kRequireHttpsOrHttpOrNtp;
-  options.retain_tabs_after_act = false;
+  options.is_exclusive = false;
   task_id_ = actor_service->CreateTaskWithOptions(
       actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTtc),
       ttc_service->enterprise_policy_checker(),

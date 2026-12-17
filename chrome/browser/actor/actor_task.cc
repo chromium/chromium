@@ -272,7 +272,7 @@ ActorTask::ActorTask(base::PassKey<ActorKeyedService, ActorTask>,
       ui_options_(options.flow_delegate ? options.flow_delegate->GetUiOptions()
                                         : ActorTaskUiOptions()),
       glic_initial_invocation_source_(options.glic_initial_invocation_source),
-      retain_tabs_after_act_(options.retain_tabs_after_act),
+      is_exclusive_(options.is_exclusive),
       can_interrupt_for_focus_(options.can_interrupt_for_focus),
       policy_checker_(*policy_checker),
       delegate_(options.delegate),
@@ -825,6 +825,16 @@ bool ActorTask::CancelOngoingActions(mojom::ActionResultCode reason) {
   return true;
 }
 
+void ActorTask::OnUserNavigatedAwayFromSurface(
+    ActorSurfaceHandle actor_surface_handle) {
+  if (IsCompleted() || !HasActorSurface(actor_surface_handle)) {
+    return;
+  }
+
+  CancelOngoingActions(mojom::ActionResultCode::kUserNavigatedAway);
+  RemoveActorSurface(actor_surface_handle);
+}
+
 bool ActorTask::IsUnderUserControl() const {
   return GetState() == State::kPausedByActor ||
          GetState() == State::kPausedByUser ||
@@ -1194,7 +1204,7 @@ void ActorTask::RecomputeHasVisibleTab() {
 }
 
 void ActorTask::ClearTabStateIfNotRetainingTabs() {
-  if (retain_tabs_after_act_) {
+  if (is_exclusive_) {
     return;
   }
   while (!controlled_tabs_.empty()) {

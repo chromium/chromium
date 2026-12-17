@@ -133,6 +133,11 @@ class ActorTask : public base::SupportsUserData {
   // tab.
   bool can_interrupt_for_focus() const { return can_interrupt_for_focus_; }
 
+  // Returns whether the task operates in exclusive mode on its target tabs
+  // (retaining tabs across Act() turns and gating/confirming user UI
+  // navigations).
+  bool is_exclusive() const { return is_exclusive_; }
+
   std::optional<glic::mojom::InvocationSource> glic_initial_invocation_source()
       const {
     return glic_initial_invocation_source_;
@@ -293,6 +298,12 @@ class ActorTask : public base::SupportsUserData {
   // Cancels any pending actions. Returns true if the task is still running, and
   // false otherwise.
   bool CancelOngoingActions(mojom::ActionResultCode reason);
+
+  // Called when the user initiates a browser UI navigation away from a surface
+  // controlled by a non-exclusive task (`!is_exclusive()`). Cancels any
+  // in-flight Act() with `kUserNavigatedAway` and detaches the surface from the
+  // task without stopping the task.
+  void OnUserNavigatedAwayFromSurface(ActorSurfaceHandle actor_surface_handle);
 
   // Returns true if the task hasn't completed and is under control of the user.
   // That is, the actor cannot send actions and the user is able to interact
@@ -625,10 +636,11 @@ class ActorTask : public base::SupportsUserData {
   const std::optional<glic::mojom::InvocationSource>
       glic_initial_invocation_source_;
 
-  // Whether the task keeps its surfaces between calls to Act(). When false,
+  // Whether the task operates in exclusive mode on its target tabs. When false,
   // `controlled_tabs_`, `to_observe_tabs_` and `additional_tab_observations_`
-  // are cleared each time Act() completes.
-  const bool retain_tabs_after_act_;
+  // are cleared each time Act() completes, and browser-initiated user UI
+  // navigations proceed without origin gating or stopping the task.
+  const bool is_exclusive_ = true;
 
   // Whether tools may interrupt the task to prompt the user to focus a tab.
   const bool can_interrupt_for_focus_ = true;

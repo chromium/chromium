@@ -63,19 +63,24 @@ struct ActorTaskOptions {
   // be excluded from Chrome history and critical action logging.
   bool skip_history_recording = false;
 
-  // Whether the task keeps its surfaces between calls to Act(). When false,
-  // the task clears its controlled surfaces, observed surfaces and additional
-  // tab observations each time Act() completes, including when a pause
-  // cancels the call. A surface added outside Act() stays until then. Only for
-  // clients that do not read tab observations after acting.
-  bool retain_tabs_after_act = true;
+  // Whether the task operates in exclusive mode on its target tabs. When true
+  // (default), the task retains its controlled surfaces across calls to Act()
+  // and prevents the user from navigating away without confirmation or origin
+  // gating. When false (e.g. TTC), the task clears its controlled surfaces,
+  // observed surfaces, and additional tab observations each time Act()
+  // completes (including when a pause cancels the call), and allows
+  // browser-initiated user UI navigations (Omnibox, bookmarks, Home, untagged
+  // Back/Forward) to proceed without origin gating or stopping the task by
+  // cancelling any in-flight Act() with kUserNavigatedAway and detaching the
+  // surface. Actor-initiated navigations (ui::PAGE_TRANSITION_AUTO_TOPLEVEL and
+  // HistoryTool) remain gated.
+  bool is_exclusive = true;
 
   // Whether tools may interrupt the task to prompt the user to focus a tab
   // (for example, to satisfy a device reauth prompt). Tasks without a UI
   // capable of prompting for focus should set this to false so tools fail
   // immediately instead of waiting indefinitely.
   bool can_interrupt_for_focus = true;
-
   // ID of the browser actuator transport session that started the task. Set
   // only for tasks created through the transport layer. Frontend logs for the
   // task are uploaded against this session.

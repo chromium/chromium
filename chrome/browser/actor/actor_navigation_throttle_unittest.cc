@@ -9,6 +9,7 @@
 #include <string_view>
 
 #include "base/check.h"
+#include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
@@ -938,6 +939,190 @@ TEST_F(ActorNavigationThrottleTest, PlainAutoToplevel_Proceed) {
   EXPECT_EQ(content::NavigationThrottle::PROCEED,
             throttle.WillStartRequest().action());
   EXPECT_FALSE(test_delegate.confirm_navigation_called());
+}
+
+TEST_F(ActorNavigationThrottleTest,
+       AllowUserNavigations_BypassesRedirectAndResponseGating) {
+  tab_state_.emplace(web_contents());
+  tabs::TabLookupFromWebContents::CreateForWebContents(web_contents(),
+                                                       &tab_state_->tab);
+  tab_controller_.emplace(tab_state_->tab);
+
+  ActorKeyedService* service = ActorKeyedService::Get(profile());
+  ActorTaskOptions options;
+  options.is_exclusive = false;
+  TaskId task_id = service->CreateTaskWithOptionsForTesting(
+      TestTaskSourceInfo(), NoEnterprisePolicyChecker(), std::move(options));
+  ActorTask* task = service->GetTask(task_id);
+  ASSERT_TRUE(task);
+  AddTabToTask(tab_state_->tab, *task);
+  const ActorSurfaceHandle surface_handle =
+      ActorSurfaceHandle::From(web_contents());
+  ASSERT_TRUE(task->HasActorSurface(surface_handle));
+
+  NavigateAndCommit(GURL("https://site.com"));
+
+  ActResultFuture act_future;
+  ActResultFuture follow_up_future;
+  task->Act(ToRequestList(MakeWaitRequest(/*observe_tab=*/nullptr)),
+            base::BindLambdaForTesting(
+                [&](std::vector<ToolResultWithLatencyInfo> results,
+                    TabObservationStrategy observation_strategy) {
+                  EXPECT_FALSE(task->HasActorSurface(surface_handle));
+                  act_future.GetCallback().Run(std::move(results),
+                                               std::move(observation_strategy));
+                  // Start a follow-up Act() synchronously to verify a stale
+                  // posted OnFinishedAct() from the cancelled action does not
+                  // clobber it.
+                  task->Act(
+                      ToRequestList(MakeWaitRequest(/*observe_tab=*/nullptr)),
+                      follow_up_future.GetCallback());
+                }));
+  // Flush early tab-add callbacks so ExecutionEngine::Act() is in flight.
+  base::RunLoop().RunUntilIdle();
+  ASSERT_FALSE(act_future.IsReady());
+
+  testing::NiceMock<content::MockNavigationHandle> handle(
+      GURL("https://another-site.com"), main_rfh());
+  handle.set_is_renderer_initiated(false);
+  handle.set_page_transition(::ui::PageTransitionFromInt(
+      ::ui::PAGE_TRANSITION_TYPED | ::ui::PAGE_TRANSITION_FROM_ADDRESS_BAR));
+
+  content::MockNavigationThrottleRegistry registry(&handle);
+  ActorNavigationThrottle throttle =
+      ActorNavigationThrottle::CreateForTesting(registry, *task);
+
+  EXPECT_EQ(content::NavigationThrottle::PROCEED,
+            throttle.WillStartRequest().action());
+  // Surface is detached synchronously, while the Act() callback is posted
+  // asynchronously so it cannot destroy WebContents while the throttle is on
+  // the stack.
+  EXPECT_FALSE(task->HasActorSurface(surface_handle));
+  EXPECT_FALSE(act_future.IsReady());
+  EXPECT_EQ(content::NavigationThrottle::PROCEED,
+            throttle.WillRedirectRequest().action());
+  EXPECT_EQ(content::NavigationThrottle::PROCEED,
+            throttle.WillProcessResponse().action());
+  ExpectErrorResult(act_future, mojom::ActionResultCode::kUserNavigatedAway);
+  base::RunLoop().RunUntilIdle();
+  EXPECT_FALSE(follow_up_future.IsReady());
+  EXPECT_NE(nullptr, service->GetTask(task_id));
+
+  // Stop the task before `follow_up_future` leaves scope so profile teardown
+  // does not invoke a callback bound to a destroyed stack variable.
+  service->StopTask(task_id, ActorTask::StoppedReason::kTaskComplete);
+  ExpectErrorResult(follow_up_future, mojom::ActionResultCode::kTaskWentAway);
+}
+
+TEST_F(ActorNavigationThrottleTest,
+       AllowUserNavigations_PlainAutoToplevelStillGatedOnResponse) {
+  ActorKeyedService* service = ActorKeyedService::Get(profile());
+  ActorTaskOptions options;
+  options.is_exclusive = false;
+  TaskId task_id = service->CreateTaskWithOptionsForTesting(
+      TestTaskSourceInfo(), NoEnterprisePolicyChecker(), std::move(options));
+  ActorTask* task = service->GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  NavigateAndCommit(GURL("https://site.com"));
+
+  testing::NiceMock<content::MockNavigationHandle> handle(
+      GURL("https://another-site.com"), main_rfh());
+  handle.set_is_renderer_initiated(false);
+  handle.set_page_transition(::ui::PAGE_TRANSITION_AUTO_TOPLEVEL);
+
+  content::MockNavigationThrottleRegistry registry(&handle);
+  ActorNavigationThrottle throttle =
+      ActorNavigationThrottle::CreateForTesting(registry, *task);
+
+  EXPECT_EQ(content::NavigationThrottle::PROCEED,
+            throttle.WillStartRequest().action());
+  EXPECT_EQ(content::NavigationThrottle::DEFER,
+            throttle.WillProcessResponse().action());
+}
+
+TEST_F(ActorNavigationThrottleTest,
+       NonExclusive_PrerenderProceedsWithoutCancellingAction) {
+  tab_state_.emplace(web_contents());
+  tabs::TabLookupFromWebContents::CreateForWebContents(web_contents(),
+                                                       &tab_state_->tab);
+  tab_controller_.emplace(tab_state_->tab);
+
+  ActorKeyedService* service = ActorKeyedService::Get(profile());
+  ActorTaskOptions options;
+  options.is_exclusive = false;
+  TaskId task_id = service->CreateTaskWithOptionsForTesting(
+      TestTaskSourceInfo(), NoEnterprisePolicyChecker(), std::move(options));
+  ActorTask* task = service->GetTask(task_id);
+  ASSERT_TRUE(task);
+  AddTabToTask(tab_state_->tab, *task);
+  const ActorSurfaceHandle surface_handle =
+      ActorSurfaceHandle::From(web_contents());
+  ASSERT_TRUE(task->HasActorSurface(surface_handle));
+
+  NavigateAndCommit(GURL("https://site.com"));
+
+  ActResultFuture act_future;
+  task->Act(ToRequestList(MakeWaitRequest(/*observe_tab=*/nullptr)),
+            act_future.GetCallback());
+  base::RunLoop().RunUntilIdle();
+  ASSERT_FALSE(act_future.IsReady());
+
+  testing::NiceMock<content::MockNavigationHandle> handle(
+      GURL("https://another-site.com"), main_rfh());
+  handle.set_is_renderer_initiated(false);
+  handle.set_page_transition(::ui::PageTransitionFromInt(
+      ::ui::PAGE_TRANSITION_TYPED | ::ui::PAGE_TRANSITION_FROM_ADDRESS_BAR));
+  ON_CALL(handle, IsInPrerenderedMainFrame())
+      .WillByDefault(testing::Return(true));
+
+  content::MockNavigationThrottleRegistry registry(&handle);
+  ActorNavigationThrottle throttle =
+      ActorNavigationThrottle::CreateForTesting(registry, *task);
+
+  EXPECT_EQ(content::NavigationThrottle::PROCEED,
+            throttle.WillStartRequest().action());
+  EXPECT_EQ(content::NavigationThrottle::PROCEED,
+            throttle.WillRedirectRequest().action());
+  EXPECT_EQ(content::NavigationThrottle::PROCEED,
+            throttle.WillProcessResponse().action());
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(task->HasActorSurface(surface_handle));
+  EXPECT_FALSE(act_future.IsReady());
+
+  service->StopTask(task_id, ActorTask::StoppedReason::kTaskComplete);
+  ExpectErrorResult(act_future, mojom::ActionResultCode::kTaskWentAway);
+}
+
+TEST_F(ActorNavigationThrottleTest,
+       AllowUserNavigations_HistoryToolBackForwardStillGatedOnResponse) {
+  ActorKeyedService* service = ActorKeyedService::Get(profile());
+  ActorTaskOptions options;
+  options.is_exclusive = false;
+  TaskId task_id = service->CreateTaskWithOptionsForTesting(
+      TestTaskSourceInfo(), NoEnterprisePolicyChecker(), std::move(options));
+  ActorTask* task = service->GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  NavigateAndCommit(GURL("https://site.com"));
+
+  testing::NiceMock<content::MockNavigationHandle> handle(
+      GURL("https://another-site.com"), main_rfh());
+  handle.set_is_renderer_initiated(false);
+  handle.set_page_transition(::ui::PageTransitionFromInt(
+      ::ui::PAGE_TRANSITION_LINK | ::ui::PAGE_TRANSITION_FORWARD_BACK));
+  HistoryToolNavigation::CreateForNavigationHandle(handle);
+
+  content::MockNavigationThrottleRegistry registry(&handle);
+  ActorNavigationThrottle throttle =
+      ActorNavigationThrottle::CreateForTesting(registry, *task);
+
+  EXPECT_EQ(content::NavigationThrottle::PROCEED,
+            throttle.WillStartRequest().action());
+  EXPECT_EQ(content::NavigationThrottle::DEFER,
+            throttle.WillRedirectRequest().action());
+  EXPECT_EQ(content::NavigationThrottle::DEFER,
+            throttle.WillProcessResponse().action());
 }
 
 // MaybeCreateAndAdd() attaches the throttle to a navigation in a tab the task

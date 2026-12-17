@@ -179,20 +179,27 @@ namespace {
 
 // Makes the safety list load triggered by the next URL check block until
 // `allow_safety_check` is signaled. `started` is resolved once the load has
-// begun, i.e. once the URL check is in flight.
+// begun, i.e. once the URL check is in flight. If `finished` is provided, it
+// is resolved after `allow_safety_check.Wait()` returns so callers can ensure
+// the worker thread has finished using `allow_safety_check` before destroying
+// it.
 void BlockSafetyListLoad(base::WaitableEvent& allow_safety_check,
-                         base::test::TestFuture<void>& started) {
+                         base::test::TestFuture<void>& started,
+                         base::test::TestFuture<void>* finished = nullptr) {
+  base::OnceClosure finished_callback =
+      finished ? finished->GetSequenceBoundCallback() : base::DoNothing();
   actor::SafetyListManager::GetInstance()->SetLoadSafetyListsClosure(
       base::BindOnce(
-          [](base::WaitableEvent* allow_safety_check,
-             base::OnceClosure started) -> std::optional<std::string> {
+          [](base::WaitableEvent* allow_safety_check, base::OnceClosure started,
+             base::OnceClosure finished) -> std::optional<std::string> {
             std::move(started).Run();
             base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
             allow_safety_check->Wait();
+            std::move(finished).Run();
             return "{}";
           },
           base::Unretained(&allow_safety_check),
-          started.GetSequenceBoundCallback()));
+          started.GetSequenceBoundCallback(), std::move(finished_callback)));
 }
 
 ToolRequest MakeOpenUrlRequest(const GURL& url) {
@@ -2951,7 +2958,9 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetScreenshotBrowserTest,
 
   base::WaitableEvent allow_safety_check;
   base::test::TestFuture<void> safety_check_started;
-  BlockSafetyListLoad(allow_safety_check, safety_check_started);
+  base::test::TestFuture<void> safety_check_finished;
+  BlockSafetyListLoad(allow_safety_check, safety_check_started,
+                      &safety_check_finished);
 
   base::test::TestFuture<ToolResponse> future;
   ToolRequest tool_request;
@@ -2967,10 +2976,14 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetScreenshotBrowserTest,
       content::NavigateToURL(web_contents(), GURL(url::kAboutBlankURL)));
 
   allow_safety_check.Signal();
+  // Wait for the worker thread to finish `Wait()` before `allow_safety_check`
+  // is destroyed, since `future` already resolved on user navigation.
+  ASSERT_TRUE(safety_check_finished.Wait());
 
+  // Browser-initiated user navigation cancels the in-flight TTC action.
   ToolResponse response = future.Take();
   EXPECT_TOOL_ERROR(response,
-                    actor::mojom::ActionResultCode::kCrossOriginNavigation);
+                    actor::mojom::ActionResultCode::kUserNavigatedAway);
 }
 
 IN_PROC_BROWSER_TEST_F(ToolControllerGetScreenshotBrowserTest,

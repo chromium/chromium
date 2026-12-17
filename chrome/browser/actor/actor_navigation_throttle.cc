@@ -105,13 +105,13 @@ ActorNavigationThrottle::WillRedirectRequest() {
 
 content::NavigationThrottle::ThrottleCheckResult
 ActorNavigationThrottle::WillProcessResponse() {
-  // Proceed if the execution engine is already gone or if the user explicitly
-  // confirmed leaving the task. `StopTask()` defers `ActorTask` and
+  // Proceed if the execution engine is already gone or if a user UI navigation
+  // was allowed to bypass origin gating. `StopTask()` defers `ActorTask` and
   // `ExecutionEngine` destruction via `RunLater()` (`pending_delete_tasks_`),
   // so `execution_engine_` can still be non-null when `WillProcessResponse()`
   // runs; deferring on the stopping engine would cause `~ExecutionEngine()` to
   // cancel the navigation via `CancelPendingNavigations()`.
-  if (!execution_engine_ || was_user_confirmed_leave_) {
+  if (!execution_engine_ || bypass_origin_gating_) {
     return content::NavigationThrottle::PROCEED;
   }
   execution_engine_->ShouldNavigationCommit(
@@ -170,9 +170,9 @@ void ActorNavigationThrottle::OnUserLeaveDialogDecision(bool may_continue) {
                     .Add("navigate", "User allowed navigation (Leaving task)")
                     .Build());
 
-    // Mark the fact that the user confirmed to leave so the throttle doesn't
-    // trigger this again during resume.
-    was_user_confirmed_leave_ = true;
+    // Mark that the user confirmed to leave so redirects and
+    // `WillProcessResponse()` do not gate or defer this navigation again.
+    bypass_origin_gating_ = true;
 
     // Stop the task BEFORE resuming the navigation. This ensures that the task
     // is fully cleaned up and Java receives the "clear UI" signal while the
@@ -201,7 +201,7 @@ ActorNavigationThrottle::WillStartOrRedirectRequest(bool is_redirection) {
   actor::ActorTask* task =
       ActorKeyedService::Get(GetProfile())->GetTask(task_id_);
   if (!task) {
-    if (was_user_confirmed_leave_) {
+    if (bypass_origin_gating_) {
       journal.Log(
           navigation_url, task_id_, "NavThrottle",
           JournalDetailsBuilder()
@@ -213,6 +213,10 @@ ActorNavigationThrottle::WillStartOrRedirectRequest(bool is_redirection) {
     journal.Log(navigation_url, task_id_, "NavThrottle",
                 JournalDetailsBuilder().AddError("TaskWentAway").Build());
     return content::NavigationThrottle::CANCEL_AND_IGNORE;
+  }
+
+  if (bypass_origin_gating_) {
+    return content::NavigationThrottle::PROCEED;
   }
 
   if (!is_redirection && !navigation_handle()->IsRendererInitiated()) {
@@ -264,6 +268,34 @@ ActorNavigationThrottle::WillStartOrRedirectRequest(bool is_redirection) {
     }
 
     if (!is_user_ui_navigation) {
+      return content::NavigationThrottle::PROCEED;
+    }
+
+    // Non-exclusive tasks (i.e. those that allow the user or other tasks to
+    // act on the task's tabs at the same time) let browser-initiated user UI
+    // navigations proceed without prompting, stopping the task, or running
+    // origin gating on redirects or response commit. Speculative user-UI
+    // prerenders (e.g. Omnibox autocomplete or bookmark hover) proceed without
+    // cancelling the active action; ActorCommitDeferringCondition handles
+    // cancelling and detaching if the user actually activates the prerender.
+    if (!task->is_exclusive()) {
+      bypass_origin_gating_ = true;
+      if (navigation_handle()->IsInPrerenderedMainFrame()) {
+        journal.Log(navigation_url, task_id_, "NavThrottle",
+                    JournalDetailsBuilder()
+                        .Add("navigate", "Ignore user UI prerender")
+                        .Build());
+        return content::NavigationThrottle::PROCEED;
+      }
+      if (content::WebContents* web_contents =
+              navigation_handle()->GetWebContents()) {
+        task->OnUserNavigatedAwayFromSurface(
+            ActorSurfaceHandle::From(web_contents));
+      }
+      journal.Log(navigation_url, task_id_, "NavThrottle",
+                  JournalDetailsBuilder()
+                      .Add("navigate", "User UI navigation allowed")
+                      .Build());
       return content::NavigationThrottle::PROCEED;
     }
 

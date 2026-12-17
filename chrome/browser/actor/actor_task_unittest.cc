@@ -2319,7 +2319,7 @@ TEST_F(ActorTaskTest, Act_RemovesTabsOnCompletionWhenNotRetainingTabs) {
   tabs::TabHandle tab_handle = tab_state.tab.GetHandle();
 
   ActorTaskOptions options;
-  options.retain_tabs_after_act = false;
+  options.is_exclusive = false;
   ActorTask* non_retaining_task =
       CreateAdditionalTask(/*out_dispatcher=*/nullptr, std::move(options));
   ASSERT_NE(non_retaining_task, nullptr);
@@ -2374,7 +2374,7 @@ TEST_F(ActorTaskTest, Act_RemovesAddedTabsOnEarlyAddFailureWhenNotRetaining) {
   TestTabState free_tab(web_contents.get());
 
   ActorTaskOptions options;
-  options.retain_tabs_after_act = false;
+  options.is_exclusive = false;
   ActorTask* non_retaining_task =
       CreateAdditionalTask(/*out_dispatcher=*/nullptr, std::move(options));
   ASSERT_NE(non_retaining_task, nullptr);
@@ -2402,7 +2402,7 @@ TEST_F(ActorTaskTest, Act_ClearsAdditionalTabObservationsWhenNotRetaining) {
       kGlicActorLoadAndExtractContentTool);
 
   ActorTaskOptions options;
-  options.retain_tabs_after_act = false;
+  options.is_exclusive = false;
   ActorTask* non_retaining_task =
       CreateAdditionalTask(/*out_dispatcher=*/nullptr, std::move(options));
   ASSERT_NE(non_retaining_task, nullptr);
@@ -2433,7 +2433,7 @@ TEST_F(ActorTaskTest, Pause_RemovesTabsWhenNotRetainingTabs) {
   tabs::TabHandle tab_handle = tab_state.tab.GetHandle();
 
   ActorTaskOptions options;
-  options.retain_tabs_after_act = false;
+  options.is_exclusive = false;
   ActorTask* non_retaining_task =
       CreateAdditionalTask(/*out_dispatcher=*/nullptr, std::move(options));
   ASSERT_NE(non_retaining_task, nullptr);
@@ -2472,7 +2472,7 @@ TEST_F(ActorTaskTest, Pause_RemovesTabsBeingAddedWhenNotRetainingTabs) {
   tabs::TabHandle tab_handle = tab_state.tab.GetHandle();
 
   ActorTaskOptions options;
-  options.retain_tabs_after_act = false;
+  options.is_exclusive = false;
   ActorTask* non_retaining_task =
       CreateAdditionalTask(/*out_dispatcher=*/nullptr, std::move(options));
   ASSERT_NE(non_retaining_task, nullptr);
@@ -2503,7 +2503,7 @@ TEST_F(ActorTaskTest, CancelOngoingActions_RemovesTabsWhenNotRetainingTabs) {
   tabs::TabHandle tab_handle = tab_state.tab.GetHandle();
 
   ActorTaskOptions options;
-  options.retain_tabs_after_act = false;
+  options.is_exclusive = false;
   ActorTask* non_retaining_task =
       CreateAdditionalTask(/*out_dispatcher=*/nullptr, std::move(options));
   ASSERT_NE(non_retaining_task, nullptr);
