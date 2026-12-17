@@ -446,7 +446,6 @@ crbug.com/413078308 conformance2/buffers/uniform-buffers-state-restoration.html 
 crbug.com/413078308 conformance2/buffers/uniform-buffers.html [ Skip ]
 crbug.com/413078308 conformance2/canvas/drawingbuffer-storage-test.html [ Skip ]
 crbug.com/413078308 conformance2/context/context-sharing-texture2darray-texture3d-data-bug.html [ Skip ]
-crbug.com/413078308 conformance2/context/context-type-test-2.html [ Skip ]
 crbug.com/413078308 conformance2/context/incorrect-context-object-behaviour.html [ Skip ]
 crbug.com/413078308 conformance2/extensions/ext-color-* [ Skip ]
 crbug.com/413078308 conformance2/extensions/ext-conservative-depth.html [ Skip ]

@@ -5,11 +5,12 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_MODULES_WEBGL_WEBGL_RENDERING_CONTEXT_WEBGPU_H_
 #define THIRD_PARTY_BLINK_RENDERER_MODULES_WEBGL_WEBGL_RENDERING_CONTEXT_WEBGPU_H_
 
+#include "third_party/blink/renderer/modules/modules_export.h"
 #include "third_party/blink/renderer/modules/webgl/webgl_rendering_context_webgpu_base.h"
 
 namespace blink {
 
-class WebGLRenderingContextWebGPU final
+class MODULES_EXPORT WebGLRenderingContextWebGPU final
     : public WebGLRenderingContextWebGPUBase {
   DEFINE_WRAPPERTYPEINFO();
 
