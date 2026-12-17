@@ -25,10 +25,6 @@ BASE_DECLARE_FEATURE(kGooglePayViaAndroidIntents);
 // omitted from the isReadyToPayRequest. See: https://crbug.com/1406655.
 BASE_DECLARE_FEATURE(kOmitParametersInReadyToPay);
 
-// If enabled, the payment details update service reconnects to the Android
-// payment app when the connection is lost unexpectedly.
-BASE_DECLARE_FEATURE(kReconnectOnLostConnectionToUpdatePaymentDetailsService);
-
 // If enabled, browser bound keys for Secure Payment Confirmation can be stored
 // in a Trusted Execution Environment (TEE) on Android 12+ devices without
 // StrongBox (and on Android 10-11 if the PreS flag below is also enabled).
