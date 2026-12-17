@@ -430,6 +430,53 @@ suite('OmniboxEverywhereOmniboxTest', () => {
     assertFalse(omnibox.dropdownIsVisible);
   });
 
+  test(
+      'keyboard Enter on focused action clears input text and matches',
+      async () => {
+        omnibox.setInputText('query');
+        omnibox.activeQueryId = 0;
+        omnibox.lastQueriedInput = 'query';
+        testProxy.page.autocompleteResultChanged(createAutocompleteResult({
+          queryId: 0,
+          input: 'query',
+          matches: [
+            createSearchMatch({
+              allowedToBeDefaultMatch: true,
+              fillIntoEdit: 'query match',
+              actions: [{
+                hint: 'Switch to this tab',
+                suggestionContents: '',
+                iconPath: 'icon.png',
+                a11yLabel: 'Switch to this tab',
+              }],
+            }),
+          ],
+        }));
+        await microtasksFinished();
+
+        omnibox.$.input.inputElement.dispatchEvent(
+            new KeyboardEvent('keydown', {
+              key: 'Tab',
+              bubbles: true,
+              cancelable: true,
+              composed: true,
+            }));
+        await microtasksFinished();
+
+        omnibox.$.input.inputElement.dispatchEvent(
+            new KeyboardEvent('keydown', {
+              key: 'Enter',
+              bubbles: true,
+              cancelable: true,
+              composed: true,
+            }));
+        await microtasksFinished();
+
+        await testProxy.handler.whenCalled('executeAction');
+        assertEquals('', omnibox.$.input.inputElement.value);
+        assertFalse(omnibox.dropdownIsVisible);
+      });
+
   test('multiLineEnabled is initialized from loadTimeData', () => {
     assertTrue(omnibox.multiLineEnabled);
     assertTrue(omnibox.hasAttribute('multi-line-enabled'));

@@ -39,6 +39,13 @@ type ActionEvent = CustomEvent<{
   actionIndex: number,
 }>;
 
+export type MatchExecuteActionEvent = CustomEvent<{
+  matchIndex: number,
+  actionIndex: number,
+  destinationUrl: AutocompleteMatch['destinationUrl'],
+  event: PointerEvent | KeyboardEvent,
+}>;
+
 export interface SearchboxMatchElement {
   $: {
     icon: SearchboxIconElement,
@@ -296,10 +303,25 @@ export class SearchboxMatchElement extends CrLitElement {
    */
   protected onExecuteAction_(e: ActionEvent) {
     const event = e.detail.event;
-    this.pageHandler_.executeAction(
-        this.matchIndex, e.detail.actionIndex, this.match.destinationUrl,
-        mojoTimeTicks(Date.now()), (event as MouseEvent).button || 0,
-        event.altKey, event.ctrlKey, event.metaKey, event.shiftKey);
+    const matchEvent: MatchExecuteActionEvent =
+        new CustomEvent('match-execute-action', {
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+          detail: {
+            matchIndex: this.matchIndex,
+            actionIndex: e.detail.actionIndex,
+            destinationUrl: this.match.destinationUrl,
+            event,
+          },
+        });
+    this.dispatchEvent(matchEvent);
+    if (!matchEvent.defaultPrevented) {
+      this.pageHandler_.executeAction(
+          this.matchIndex, e.detail.actionIndex, this.match.destinationUrl,
+          mojoTimeTicks(Date.now()), (event as MouseEvent).button || 0,
+          event.altKey, event.ctrlKey, event.metaKey, event.shiftKey);
+    }
   }
 
   private onMatchClick_(e: MouseEvent) {

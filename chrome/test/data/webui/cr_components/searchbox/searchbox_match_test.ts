@@ -7,7 +7,7 @@ import 'chrome://webui-test/strings.m.js';
 
 import {createAutocompleteMatch, createFormattedString} from 'chrome://resources/cr_components/search/autocomplete_match_utils.js';
 import {SearchboxBrowserProxy} from 'chrome://resources/cr_components/searchbox/searchbox_browser_proxy.js';
-import type {SearchboxMatchElement} from 'chrome://resources/cr_components/searchbox/searchbox_match.js';
+import type {MatchExecuteActionEvent, SearchboxMatchElement} from 'chrome://resources/cr_components/searchbox/searchbox_match.js';
 import {NavigationPredictor} from 'chrome://resources/mojo/components/omnibox/browser/omnibox.mojom-webui.js';
 import {KeywordActivationMethod, KeywordType, SelectionLineState} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
 import {ActionIconType, ColorType} from 'chrome://resources/mojo/components/omnibox/browser/suggest_template_info.mojom-webui.js';
@@ -675,5 +675,58 @@ suite('CrComponentsRealboxMatchTest', () => {
     matchEl.setAttribute('has-empty-input', '');
     assertEquals('rgb(1, 2, 3)', getComputedStyle(spans[0]!).color);
     assertEquals('rgb(0, 0, 255)', getComputedStyle(spans[1]!).color);
+  });
+
+  test('ExecuteActionFallsBackOnlyWhenNotPrevented', async () => {
+    const match = createAutocompleteMatch();
+    match.actions = [{
+      hint: 'Switch to this tab',
+      suggestionContents: '',
+      iconPath: 'icon.png',
+      a11yLabel: 'Switch to this tab',
+    }];
+    matchEl.matchIndex = 2;
+    matchEl.match = match;
+    await microtasksFinished();
+
+    const actionEl = matchEl.shadowRoot.querySelector('cr-searchbox-action');
+    assertTrue(!!actionEl);
+
+    // Without preventDefault(), SearchboxMatchElement falls back to calling
+    // pageHandler.executeAction directly (e.g. OmniboxPopupAppElement).
+    let capturedDetail: MatchExecuteActionEvent['detail']|null = null;
+    const listener = (e: Event) => {
+      capturedDetail = (e as MatchExecuteActionEvent).detail;
+    };
+    matchEl.addEventListener('match-execute-action', listener);
+    actionEl.click();
+    await microtasksFinished();
+    assertTrue(!!capturedDetail);
+    const detail = capturedDetail as MatchExecuteActionEvent['detail'];
+    assertEquals(2, detail.matchIndex);
+    assertEquals(0, detail.actionIndex);
+    assertEquals(match.destinationUrl, detail.destinationUrl);
+    assertEquals(1, testProxy.handler.getCallCount('executeAction'));
+    const executeActionArgs = testProxy.handler.getArgs('executeAction')[0];
+    assertEquals(2, executeActionArgs.line);
+    assertEquals(0, executeActionArgs.actionIndex);
+    assertEquals(match.destinationUrl, executeActionArgs.url);
+    assertEquals(0, executeActionArgs.mouseButton);
+    assertFalse(executeActionArgs.altKey);
+    assertFalse(executeActionArgs.ctrlKey);
+    assertFalse(executeActionArgs.metaKey);
+    assertFalse(executeActionArgs.shiftKey);
+    matchEl.removeEventListener('match-execute-action', listener);
+
+    // When a host (e.g. SearchboxMixin) calls preventDefault(), no fallback
+    // call is made.
+    const preventListener = (e: Event) => {
+      e.preventDefault();
+    };
+    matchEl.addEventListener('match-execute-action', preventListener);
+    actionEl.click();
+    await microtasksFinished();
+    assertEquals(1, testProxy.handler.getCallCount('executeAction'));
+    matchEl.removeEventListener('match-execute-action', preventListener);
   });
 });
