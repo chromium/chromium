@@ -27,6 +27,7 @@ import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -227,6 +228,7 @@ public class FullscreenVideoPictureInPictureControllerTest {
     /** Tests that PiP is left when the renderer crashes. */
     @Test
     @MediumTest
+    @DisableIf.Device(DeviceFormFactor.ONLY_TABLET) // https://crbug.com/598210565
     public void testExitOnCrash() throws Throwable {
         testExitOn(() -> WebContentsUtils.simulateRendererKilled(getWebContents()));
     }
