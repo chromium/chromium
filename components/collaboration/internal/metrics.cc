@@ -234,8 +234,6 @@ std::string_view CollaborationServiceShareOrManageEntryPointToString(
       return "DesktopGroupEditorShareOrManageButton";
     case CollaborationServiceShareOrManageEntryPoint::kDesktopNotification:
       return "DesktopNotification";
-    case CollaborationServiceShareOrManageEntryPoint::kDesktopRecentActivity:
-      return "DesktopRecentActivity";
   }
 }
 

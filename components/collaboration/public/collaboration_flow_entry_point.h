@@ -61,7 +61,7 @@ enum class CollaborationServiceShareOrManageEntryPoint {
   // Desktop specific entry points.
   kDesktopGroupEditorShareOrManageButton = 19,
   kDesktopNotification = 20,
-  kDesktopRecentActivity = 21,
+  // kDesktopRecentActivity = 21,  // Obsolete: Desktop STG unlaunched.
 
   kMaxValue = kiOSMessage,
 };

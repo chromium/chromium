@@ -25,7 +25,6 @@
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/collaboration/collaboration_service_factory.h"
-#include "chrome/browser/data_sharing/data_sharing_service_factory.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
@@ -37,9 +36,7 @@
 #include "chrome/browser/ui/bookmarks/bookmark_utils_desktop.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "chrome/browser/ui/chrome_pages.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_metrics.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_pref_names.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
@@ -55,15 +52,11 @@
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
 #include "chrome/browser/ui/views/controls/hover_button.h"
 #include "chrome/browser/ui/views/data_sharing/collaboration_controller_delegate_desktop.h"
-#include "chrome/browser/ui/views/data_sharing/data_sharing_bubble_controller.h"
-#include "chrome/browser/ui/views/frame/browser_view.h"
-#include "chrome/browser/ui/views/frame/tab_strip_region_view.h"
 #include "chrome/browser/ui/views/global_media_controls/media_item_ui_helper.h"
 #include "chrome/browser/ui/views/tabs/groups/avatar_container_view.h"
 #include "chrome/browser/ui/views/tabs/groups/color_picker_view.h"
 #include "chrome/browser/ui/views/tabs/groups/ephemeral_tab_group_promotion_bubble_view.h"
 #include "chrome/browser/ui/views/tabs/groups/manage_sharing_row.h"
-#include "chrome/browser/ui/views/tabs/groups/recent_activity_bubble_dialog_view.h"
 #include "chrome/browser/ui/views/tabs/groups/tab_group_editor_title_field.h"
 #include "chrome/browser/ui/views/tabs/tab_strip.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_ink_drop_util.h"
@@ -83,7 +76,6 @@
 #include "components/vector_icons/vector_icons.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/accelerators/accelerator.h"
-#include "ui/base/base_window.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
@@ -106,7 +98,6 @@
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/animation/ink_drop.h"
 #include "ui/views/border.h"
-#include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/button/button.h"
@@ -619,7 +610,6 @@ void TabGroupEditorBubbleView::RebuildMenuContents() {
       if (IsAllowedToCreateSharedGroup()) {
         simple_menu_items_.push_back(AddChildView(BuildShareGroupButton()));
       }
-      simple_menu_items_.push_back(AddChildView(BuildRecentActivityButton()));
     }
 
     simple_menu_items_.push_back(AddChildView(BuildCloseGroupButton()));
@@ -661,10 +651,6 @@ void TabGroupEditorBubbleView::UpdateMenuContentsVisibility() {
       }
       case TAB_GROUP_HEADER_CXMENU_MOVE_GROUP_TO_NEW_WINDOW: {
         button->SetVisible(CanMoveGroupToNewWindow());
-        break;
-      }
-      case TAB_GROUP_HEADER_CXMENU_RECENT_ACTIVITY: {
-        button->SetVisible(IsGroupShared());
         break;
       }
     }
@@ -870,21 +856,6 @@ TabGroupEditorBubbleView::BuildShareGroupButton() {
                                      ui::kColorMenuIcon, kDefaultIconSize));
   menu_item->SetProperty(views::kElementIdentifierKey,
                          kTabGroupEditorBubbleShareGroupButtonId);
-  return menu_item;
-}
-
-std::unique_ptr<views::LabelButton>
-TabGroupEditorBubbleView::BuildRecentActivityButton() {
-  auto menu_item = CreateMenuItem(
-      TAB_GROUP_HEADER_CXMENU_RECENT_ACTIVITY,
-      l10n_util::GetStringUTF16(IDS_TAB_GROUP_HEADER_CXMENU_RECENT_ACTIVITY),
-      base::BindRepeating(&TabGroupEditorBubbleView::RecentActivityPressed,
-                          base::Unretained(this)),
-      ui::ImageModel::FromVectorIcon(
-          features::IsRoundedIconsEnabled() ? kHistoryIcon : kHistoryOldIcon,
-          ui::kColorMenuIcon, kDefaultIconSize));
-  menu_item->SetProperty(views::kElementIdentifierKey,
-                         kTabGroupEditorBubbleRecentActivityButtonId);
   return menu_item;
 }
 
@@ -1148,62 +1119,6 @@ void TabGroupEditorBubbleView::UnfocusGroupPressed() {
   TabStripModel* const model = browser_->GetTabStripModel();
   model->ExitFocusMode(TabGroupFocusExitReason::kEditorBubble);
   GetWidget()->Close();
-}
-
-void TabGroupEditorBubbleView::RecentActivityPressed() {
-  shared_tab_group_metrics::RecordTabGroupEditorBubbleAction(
-      shared_tab_group_metrics::TabGroupEditorBubbleAction::kRecentActivity);
-  if (!browser_) {
-    return;
-  }
-
-  auto* bubble_coordinator = RecentActivityBubbleCoordinator::From(browser_);
-  if (!bubble_coordinator || bubble_coordinator->IsShowing()) {
-    return;
-  }
-
-  views::BubbleAnchor anchor;
-  std::optional<gfx::Rect> anchor_rect;
-  if (BrowserView* const browser_view =
-          BrowserView::GetBrowserViewForBrowser(browser_);
-      browser_view && browser_view->tab_strip_view()) {
-    if (views::View* tab_group_header =
-            browser_view->tab_strip_view()->GetTabGroupAnchorView(group_)) {
-      anchor = views::BubbleAnchor(tab_group_header);
-    }
-  }
-
-  if (!anchor) {
-    if (views::View* fallback_anchor_view = GetAnchorView()) {
-      anchor = views::BubbleAnchor(fallback_anchor_view);
-      if (use_set_anchor_rect_ && !GetAnchorRect().IsEmpty()) {
-        anchor_rect = GetAnchorRect();
-      }
-    } else if (use_set_anchor_rect_ && !GetAnchorRect().IsEmpty()) {
-      views::Widget* parent_widget =
-          GetWidget() ? GetWidget()->parent() : nullptr;
-      if (!parent_widget && browser_->GetWindow()) {
-        parent_widget = views::Widget::GetWidgetForNativeWindow(
-            browser_->GetWindow()->GetNativeWindow());
-      }
-      if (parent_widget) {
-        if (views::View* contents = parent_widget->GetContentsView()) {
-          anchor = views::BubbleAnchor(contents);
-          anchor_rect = GetAnchorRect();
-        }
-      }
-    }
-  }
-
-  if (!anchor) {
-    return;
-  }
-
-  bubble_coordinator->Show(anchor,
-                           browser_->GetTabStripModel()->GetActiveWebContents(),
-                           tab_groups::SavedTabGroupUtils::GetRecentActivity(
-                               browser_->GetProfile(), group_),
-                           browser_->GetProfile(), anchor_rect);
 }
 
 bool TabGroupEditorBubbleView::CanMoveGroupToNewWindow() {

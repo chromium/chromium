@@ -37,7 +37,7 @@ enum class SharedTabGroupManageTypeDesktop {
   kShareGroup = 0,
   kManageGroup = 1,
   kDeleteGroup = 2,
-  kRecentActivity = 3,
+  // kRecentActivity = 3,  // Obsolete: Shared Tab Groups was unlaunched.
   kManageGroupFromUserJoinNotification = 4,
   kMaxValue = kManageGroupFromUserJoinNotification
 };
@@ -70,7 +70,7 @@ enum class TabGroupEditorBubbleAction {
   kMoveGroupToNewWindow = 5,
   kFocusOrUnfocusGroup = 6,
   kShareOrManageGroup = 7,
-  kRecentActivity = 8,
+  // kRecentActivity = 8,  // Obsolete: Shared Tab Groups was unlaunched.
   kAskGemini = 9,
   // kHome = 10,  // Obsolete: Tab Group Home was never launched.
   kNameChanged = 11,

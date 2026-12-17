@@ -110,7 +110,6 @@ source_set("impl") {
     "//chrome/browser/ui/toasts/api:toasts",
     "//chrome/browser/ui/views:layout_provider",
     "//chrome/browser/ui/views/data_sharing",
-    "//chrome/browser/ui/views/tabs/groups",
     "//chrome/common",
     "//chrome/common:channel_info",
     "//chrome/common:constants",

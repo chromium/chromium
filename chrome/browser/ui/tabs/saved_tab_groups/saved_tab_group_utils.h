@@ -30,10 +30,6 @@ class NavigationHandle;
 class WebContents;
 }  // namespace content
 
-namespace collaboration::messaging {
-struct ActivityLogItem;
-}  // namespace collaboration::messaging
-
 namespace tab_groups {
 
 class SavedTabGroupTab;
@@ -162,18 +158,6 @@ class SavedTabGroupUtils {
   static std::vector<data_sharing::GroupMember> GetMembersOfSharedTabGroup(
       Profile* profile,
       const syncer::CollaborationId& collaboration_id);
-
-  // Returns the GroupId for this tab group's collaboration.
-  static std::optional<data_sharing::GroupId> GetDataSharingGroupId(
-      Profile* profile,
-      LocalTabGroupID group_id);
-
-  // Returns the Recent Activity Log for this tab group. Optionally, filter for
-  // the given tab.
-  static std::vector<collaboration::messaging::ActivityLogItem>
-  GetRecentActivity(Profile* profile,
-                    LocalTabGroupID group_id,
-                    std::optional<LocalTabID> tab_id = std::nullopt);
 
   // Returns the tab with this id if contained in this group. The group
   // must exist.

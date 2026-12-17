@@ -381,7 +381,7 @@ chromium-metrics-reviews@google.com.
   <int value="0" label="Share group pressed"/>
   <int value="1" label="Manage group pressed"/>
   <int value="2" label="Delete group pressed"/>
-  <int value="3" label="Recent Activity viewed"/>
+  <int value="3" label="(Obsolete) Recent Activity viewed"/>
   <int value="4" label="Manage group notification pressed after user joins"/>
 </enum>
 
@@ -506,7 +506,7 @@ chromium-metrics-reviews@google.com.
   <int value="5" label="Move group to new window"/>
   <int value="6" label="Focus or unfocus group"/>
   <int value="7" label="Share or manage group"/>
-  <int value="8" label="Recent activity"/>
+  <int value="8" label="(Obsolete) Recent activity"/>
   <int value="9" label="Ask Gemini"/>
   <int value="10" label="(Obsolete) Home"/>
   <int value="11" label="Name changed"/>

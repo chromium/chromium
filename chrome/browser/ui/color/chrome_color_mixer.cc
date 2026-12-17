@@ -705,11 +705,6 @@ void AddChromeColorMixer(ui::ColorProvider* provider,
       ui::kColorFocusableBorderFocused, kColorTabBackgroundInactiveFrameActive,
       ui::kColorFrameActive, color_utils::kMinimumVisibleContrastRatio);
 
-  mixer[kColorSharingRecentActivityDialogActivityContainer] = {
-      ui::kColorSysSurface3};
-  mixer[kColorSharingRecentActivityDialogFaviconContainer] = {
-      ui::kColorSysSurface};
-
   mixer[kColorTabHoverCardBackground] = {dark_mode ? gfx::kGoogleGrey900
                                                    : gfx::kGoogleGrey050};
   mixer[kColorTabHoverCardForeground] = {dark_mode ? gfx::kGoogleGrey700

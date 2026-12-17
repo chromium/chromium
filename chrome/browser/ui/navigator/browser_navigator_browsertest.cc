@@ -391,7 +391,6 @@ IN_PROC_BROWSER_TEST_F(BrowserNavigatorTest,
   chrome::ShowSettingsSubPageForProfile(incognito_profile, std::string());
   chrome::ShowPageWithPromoForProfile(incognito_profile,
                                       ShowPromoInPage::Params());
-  chrome::ShowSharedTabGroupActivity(incognito_profile);
   ShowSingletonTab(incognito_profile, GetSettingsURL());
   ShowSingletonTabOverwritingNTP(incognito_profile, GetSettingsURL());
 

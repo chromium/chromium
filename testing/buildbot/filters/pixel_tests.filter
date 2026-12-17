@@ -157,7 +157,6 @@ ProfileTypeChoiceUIPixelTest.*
 PromptForScanningModalDialogTest.*
 QrCodeGeneratorServicePixelTest.*
 QuietPromptInteractiveUITest.*
-RecentActivityBubbleDialogViewInteractiveUiTest.*
 RelaunchRecommendedBubbleViewDialogTest.*
 RelaunchRequiredDialogViewDialogTest.*
 RemoteActorManualEntryDialogBrowserTest.InvokeUi_*

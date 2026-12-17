@@ -97,7 +97,6 @@
 #include "chrome/browser/ui/tabs/organizer/organizer_panel_controller.h"
 #include "chrome/browser/ui/tabs/organizer/organizer_panel_utils.h"
 #include "chrome/browser/ui/tabs/pick_up_cuj_controller.h"
-#include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/session_service_tab_group_sync_observer.h"
 #include "chrome/browser/ui/tabs/split_tab_highlight_controller.h"
 #include "chrome/browser/ui/tabs/split_view_cuj_controller.h"
@@ -161,7 +160,6 @@
 #include "chrome/browser/ui/views/side_panel/reading_list/reading_list_side_panel_coordinator.h"
 #include "chrome/browser/ui/views/side_panel/side_panel_coordinator.h"
 #include "chrome/browser/ui/views/side_panel/tabs_from_other_devices/tabs_from_other_devices_side_panel_coordinator.h"
-#include "chrome/browser/ui/views/tabs/groups/recent_activity_bubble_dialog_view.h"
 #include "chrome/browser/ui/views/tabs/tab_strip_action_container.h"
 #include "chrome/browser/ui/views/toolbar/chrome_labs/chrome_labs_coordinator.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
@@ -1128,14 +1126,6 @@ void BrowserWindowFeatures::InitPostWindowConstruction(
                                                                      *browser);
     }
 
-    if (browser->GetTabStripModel()->SupportsTabGroups() &&
-        tab_groups::SavedTabGroupUtils::SupportsSharedTabGroups() &&
-        tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile)) {
-      recent_activity_bubble_coordinator_ =
-          GetUserDataFactory().CreateInstance<RecentActivityBubbleCoordinator>(
-              *browser, browser);
-    }
-
     sharing_window_controller_ =
         GetUserDataFactory().CreateInstance<SharingWindowController>(*browser,
                                                                      browser);
@@ -1227,7 +1217,6 @@ void BrowserWindowFeatures::TearDownPreBrowserWindowDestruction() {
   split_view_iph_controller_.reset();
   split_tab_highlight_controller_.reset();
   sharing_window_controller_.reset();
-  recent_activity_bubble_coordinator_.reset();
   omnibox_latency_tracker_.reset();
   memory_saver_opt_in_iph_controller_.reset();
   ios_promo_controller_.reset();

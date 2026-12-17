@@ -171,9 +171,6 @@ void ShowEditProfileForProfile(Profile* profile);
 void ShowEditProfileForWebContents(content::WebContents& web_contents);
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
-// Shows all recent shared tab group activities.
-void ShowSharedTabGroupActivity(Profile* profile);
-
 // Shows the enterprise management info page in a browser tab.
 void ShowEnterpriseManagementPageInTabbedBrowser(
     BrowserWindowInterface* browser);

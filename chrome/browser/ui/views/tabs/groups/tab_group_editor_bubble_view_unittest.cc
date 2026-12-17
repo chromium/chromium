@@ -11,9 +11,7 @@
 
 #include "base/functional/bind.h"
 #include "base/test/scoped_feature_list.h"
-#include "base/time/time.h"
 #include "chrome/browser/collaboration/collaboration_service_factory.h"
-#include "chrome/browser/collaboration/messaging/messaging_backend_service_factory.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
@@ -26,30 +24,19 @@
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/tabs/groups/ephemeral_tab_group_promotion_bubble_view.h"
-#include "chrome/browser/ui/views/tabs/groups/recent_activity_bubble_dialog_view.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/views/chrome_views_test_base.h"
-#include "components/collaboration/public/messaging/empty_messaging_backend_service.h"
 #include "components/collaboration/public/service_status.h"
 #include "components/collaboration/test_support/mock_collaboration_service.h"
-#include "components/data_sharing/public/features.h"
 #include "components/keyed_service/core/keyed_service.h"
-#include "components/saved_tab_groups/public/saved_tab_group.h"
-#include "components/saved_tab_groups/public/types.h"
 #include "components/saved_tab_groups/test_support/fake_tab_group_sync_service.h"
-#include "components/sync/base/collaboration_id.h"
-#include "components/tab_groups/tab_group_color.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "ui/events/event.h"
-#include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/rect.h"
-#include "ui/views/controls/button/button.h"
-#include "ui/views/test/button_test_api.h"
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
 #include "ui/views/widget/widget.h"
@@ -86,13 +73,6 @@ class TabGroupEditorBubbleViewTest : public ChromeViewsTestBase {
           ON_CALL(*service, GetServiceStatus()).WillByDefault(Return(status));
           return service;
         }));
-    profile_builder.AddTestingFactory(
-        collaboration::messaging::MessagingBackendServiceFactory::GetInstance(),
-        base::BindRepeating([](content::BrowserContext* context)
-                                -> std::unique_ptr<KeyedService> {
-          return std::make_unique<
-              collaboration::messaging::EmptyMessagingBackendService>();
-        }));
     profile_ = profile_builder.Build();
 
     ON_CALL(browser_, GetProfile()).WillByDefault(Return(profile_.get()));
@@ -120,7 +100,6 @@ class TabGroupEditorBubbleViewTest : public ChromeViewsTestBase {
   }
 
   void TearDown() override {
-    recent_activity_coordinator_.reset();
     anchor_widget_.reset();
     exclusive_access_manager_.reset();
     tab_strip_model_->CloseAllTabs();
@@ -146,7 +125,6 @@ class TabGroupEditorBubbleViewTest : public ChromeViewsTestBase {
   TestTabStripModelDelegate delegate_;
   std::unique_ptr<TabStripModel> tab_strip_model_;
   std::unique_ptr<ExclusiveAccessManager> exclusive_access_manager_;
-  std::unique_ptr<RecentActivityBubbleCoordinator> recent_activity_coordinator_;
   std::unique_ptr<views::Widget> anchor_widget_;
 };
 
@@ -206,121 +184,6 @@ TEST_F(TabGroupEditorBubbleViewTest,
                 views::kElementIdentifierKey));
 
   widget->CloseNow();
-}
-
-TEST_F(
-    TabGroupEditorBubbleViewTest,
-    RecentActivityPressedFallsBackWithoutBrowserViewAndGuardsAlreadyShowing) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(
-      data_sharing::features::kDataSharingFeature);
-
-  ASSERT_EQ(nullptr, BrowserView::GetBrowserViewForBrowser(&browser_));
-
-  AppendTab();
-  const tab_groups::TabGroupId group = tab_strip_model_->AddToNewGroup({0});
-
-  auto* sync_service = static_cast<tab_groups::FakeTabGroupSyncService*>(
-      tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile_.get()));
-  ASSERT_TRUE(sync_service);
-  tab_groups::SavedTabGroup saved_group(
-      u"Shared", tab_groups::TabGroupColorId::kBlue, /*urls=*/{},
-      /*position=*/std::nullopt, /*saved_guid=*/std::nullopt, group);
-  saved_group.SetCollaborationId(syncer::CollaborationId("collab_id"));
-  sync_service->AddGroup(saved_group);
-
-  recent_activity_coordinator_ =
-      std::make_unique<RecentActivityBubbleCoordinator>(&browser_);
-
-  const gfx::Rect explicit_anchor_rect(150, 140, 90, 30);
-  std::unique_ptr<views::Widget> editor_widget = TabGroupEditorBubbleView::Show(
-      &browser_, group, anchor_widget_->GetContentsView(), explicit_anchor_rect,
-      /*stop_context_menu_propagation=*/false);
-  ASSERT_TRUE(editor_widget);
-
-  views::Button* const recent_activity_button =
-      views::Button::AsButton(editor_widget->GetContentsView()->GetViewByID(
-          TabGroupEditorBubbleView::TAB_GROUP_HEADER_CXMENU_RECENT_ACTIVITY));
-  ASSERT_TRUE(recent_activity_button);
-  ASSERT_TRUE(recent_activity_button->GetVisible());
-
-  ui::MouseEvent click_event(ui::EventType::kMouseReleased, gfx::PointF(),
-                             gfx::PointF(), base::TimeTicks(), 0, 0);
-  views::test::ButtonTestApi(recent_activity_button).NotifyClick(click_event);
-
-  ASSERT_TRUE(recent_activity_coordinator_->IsShowing());
-  RecentActivityBubbleDialogView* const activity_bubble =
-      recent_activity_coordinator_->GetBubble();
-  ASSERT_TRUE(activity_bubble);
-  EXPECT_EQ(explicit_anchor_rect, activity_bubble->GetAnchorRect());
-
-  // Clicking again while already showing must not crash or replace the bubble.
-  views::test::ButtonTestApi(recent_activity_button).NotifyClick(click_event);
-  EXPECT_TRUE(recent_activity_coordinator_->IsShowing());
-  EXPECT_EQ(activity_bubble, recent_activity_coordinator_->GetBubble());
-
-  activity_bubble->GetWidget()->CloseNow();
-  editor_widget->CloseNow();
-}
-
-TEST_F(TabGroupEditorBubbleViewTest,
-       RecentActivityBubbleSurvivesEditorCloseWhenAnchorViewIsNull) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(
-      data_sharing::features::kDataSharingFeature);
-
-  ASSERT_EQ(nullptr, BrowserView::GetBrowserViewForBrowser(&browser_));
-
-  AppendTab();
-  const tab_groups::TabGroupId group = tab_strip_model_->AddToNewGroup({0});
-
-  auto* sync_service = static_cast<tab_groups::FakeTabGroupSyncService*>(
-      tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile_.get()));
-  ASSERT_TRUE(sync_service);
-  tab_groups::SavedTabGroup saved_group(
-      u"Shared", tab_groups::TabGroupColorId::kBlue, /*urls=*/{},
-      /*position=*/std::nullopt, /*saved_guid=*/std::nullopt, group);
-  saved_group.SetCollaborationId(syncer::CollaborationId("collab_id"));
-  sync_service->AddGroup(saved_group);
-
-  recent_activity_coordinator_ =
-      std::make_unique<RecentActivityBubbleCoordinator>(&browser_);
-
-  const gfx::Rect explicit_anchor_rect(150, 140, 90, 30);
-  std::unique_ptr<views::Widget> editor_widget = TabGroupEditorBubbleView::Show(
-      &browser_, group, anchor_widget_->GetContentsView(), explicit_anchor_rect,
-      /*stop_context_menu_propagation=*/false);
-  ASSERT_TRUE(editor_widget);
-
-  auto* editor_bubble =
-      static_cast<TabGroupEditorBubbleView*>(editor_widget->widget_delegate());
-  ASSERT_TRUE(editor_bubble);
-  editor_bubble->SetAnchorView(nullptr);
-  ASSERT_EQ(nullptr, editor_bubble->GetAnchorView());
-
-  views::Button* const recent_activity_button =
-      views::Button::AsButton(editor_widget->GetContentsView()->GetViewByID(
-          TabGroupEditorBubbleView::TAB_GROUP_HEADER_CXMENU_RECENT_ACTIVITY));
-  ASSERT_TRUE(recent_activity_button);
-  ASSERT_TRUE(recent_activity_button->GetVisible());
-
-  ui::MouseEvent click_event(ui::EventType::kMouseReleased, gfx::PointF(),
-                             gfx::PointF(), base::TimeTicks(), 0, 0);
-  views::test::ButtonTestApi(recent_activity_button).NotifyClick(click_event);
-
-  ASSERT_TRUE(recent_activity_coordinator_->IsShowing());
-  RecentActivityBubbleDialogView* const activity_bubble =
-      recent_activity_coordinator_->GetBubble();
-  ASSERT_TRUE(activity_bubble);
-  EXPECT_EQ(explicit_anchor_rect, activity_bubble->GetAnchorRect());
-  EXPECT_EQ(anchor_widget_.get(), activity_bubble->anchor_widget());
-  EXPECT_EQ(anchor_widget_.get(), activity_bubble->GetWidget()->parent());
-
-  editor_widget->CloseNow();
-  EXPECT_TRUE(recent_activity_coordinator_->IsShowing());
-  EXPECT_EQ(activity_bubble, recent_activity_coordinator_->GetBubble());
-
-  activity_bubble->GetWidget()->CloseNow();
 }
 
 }  // namespace

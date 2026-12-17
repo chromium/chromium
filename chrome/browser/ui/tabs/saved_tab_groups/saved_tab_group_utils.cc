@@ -19,7 +19,6 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/uuid.h"
 #include "chrome/browser/collaboration/collaboration_service_factory.h"
-#include "chrome/browser/collaboration/messaging/messaging_backend_service_factory.h"
 #include "chrome/browser/data_sharing/data_sharing_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
@@ -46,11 +45,9 @@
 #include "chrome/browser/ui/tabs/tab_strip_model_delegate.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/data_sharing/collaboration_controller_delegate_desktop.h"
-#include "chrome/browser/ui/views/tabs/groups/recent_activity_bubble_dialog_view.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/webui_url_constants.h"
 #include "components/collaboration/public/collaboration_service.h"
-#include "components/collaboration/public/messaging/messaging_backend_service.h"
 #include "components/data_sharing/public/data_sharing_service.h"
 #include "components/data_sharing/public/features.h"
 #include "components/data_sharing/public/group_data.h"
@@ -896,54 +893,6 @@ SavedTabGroupUtils::GetMembersOfSharedTabGroup(
   }
 
   return group_data->members;
-}
-
-// static
-std::optional<data_sharing::GroupId> SavedTabGroupUtils::GetDataSharingGroupId(
-    Profile* profile,
-    LocalTabGroupID group_id) {
-  auto* tab_group_sync_service =
-      tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile);
-  CHECK(tab_group_sync_service);
-
-  std::optional<SavedTabGroup> saved_tab_group =
-      tab_group_sync_service->GetGroup(group_id);
-  if (!saved_tab_group) {
-    return std::nullopt;
-  }
-
-  std::optional<syncer::CollaborationId> collaboration_id =
-      saved_tab_group->collaboration_id();
-  if (!collaboration_id.has_value()) {
-    return std::nullopt;
-  }
-
-  return data_sharing::GroupId(collaboration_id.value().value());
-}
-
-// static
-std::vector<collaboration::messaging::ActivityLogItem>
-SavedTabGroupUtils::GetRecentActivity(Profile* profile,
-                                      LocalTabGroupID group_id,
-                                      std::optional<LocalTabID> tab_id) {
-  auto* messaging_service =
-      collaboration::messaging::MessagingBackendServiceFactory::GetForProfile(
-          profile);
-  CHECK(messaging_service);
-
-  std::optional<data_sharing::GroupId> collaboration_group_id =
-      SavedTabGroupUtils::GetDataSharingGroupId(profile, group_id);
-  if (!collaboration_group_id.has_value()) {
-    return {};
-  }
-
-  collaboration::messaging::ActivityLogQueryParams activity_log_params;
-  activity_log_params.result_length =
-      tab_id.has_value() ? 1 : RecentActivityBubbleDialogView::kMaxNumberRows;
-  activity_log_params.collaboration_id = collaboration_group_id.value();
-  activity_log_params.local_tab_id = tab_id;
-
-  return messaging_service->GetActivityLog(activity_log_params);
 }
 
 // static

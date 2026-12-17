@@ -96,7 +96,6 @@ class PickUpCujController;
 class ProfileMenuCoordinator;
 class OrganizerPanelController;
 class ReadingListSidePanelCoordinator;
-class RecentActivityBubbleCoordinator;
 class ScrimViewController;
 class SearchboxContextData;
 class SessionServiceBrowserHelper;
@@ -437,8 +436,6 @@ class BrowserWindowFeatures {
   std::unique_ptr<OrganizerPanelController> organizer_panel_controller_;
   std::unique_ptr<ReadingListSidePanelCoordinator>
       reading_list_side_panel_coordinator_;
-  std::unique_ptr<RecentActivityBubbleCoordinator>
-      recent_activity_bubble_coordinator_;
   std::unique_ptr<SearchboxContextData> searchbox_context_data_;
   std::unique_ptr<SessionServiceBrowserHelper> session_service_browser_helper_;
   std::unique_ptr<tab_groups::SessionServiceTabGroupSyncObserver>

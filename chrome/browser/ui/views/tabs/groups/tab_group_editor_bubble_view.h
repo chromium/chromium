@@ -62,7 +62,6 @@ class TabGroupEditorBubbleView : public views::BubbleDialogDelegateView,
   static constexpr int TAB_GROUP_HEADER_CXMENU_DELETE_GROUP = 7;
   static constexpr int TAB_GROUP_HEADER_CXMENU_LEAVE_GROUP = 8;
   static constexpr int TAB_GROUP_HEADER_CXMENU_MOVE_GROUP_TO_NEW_WINDOW = 9;
-  static constexpr int TAB_GROUP_HEADER_CXMENU_RECENT_ACTIVITY = 10;
   static constexpr int TAB_GROUP_HEADER_CXMENU_CONVERT_TO_BOOKMARK = 11;
   static constexpr int TAB_GROUP_HEADER_CXMENU_FOCUS_GROUP = 12;
   static constexpr int TAB_GROUP_HEADER_CXMENU_ASK_GEMINI = 14;
@@ -141,7 +140,6 @@ class TabGroupEditorBubbleView : public views::BubbleDialogDelegateView,
   std::unique_ptr<views::LabelButton> BuildUnfocusGroupButton();
   std::unique_ptr<ManageSharingRow> BuildManageSharingButton();
   std::unique_ptr<views::LabelButton> BuildShareGroupButton();
-  std::unique_ptr<views::LabelButton> BuildRecentActivityButton();
 
   void NewTabInGroupPressed();
   void AskGeminiPressed();
@@ -154,7 +152,6 @@ class TabGroupEditorBubbleView : public views::BubbleDialogDelegateView,
   void MoveGroupToNewWindowPressed(const ui::Event& event);
   void FocusGroupPressed();
   void UnfocusGroupPressed();
-  void RecentActivityPressed();
 
   // The action for moving a group to a new window is only enabled when the
   // tabstrip contains more than just the tabs in the current group.
