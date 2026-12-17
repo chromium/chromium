@@ -772,6 +772,7 @@ Si cette règle n'est pas configurée, le sélecteur d'emoji est activé pour le
       Cette règle étant obsolète, veuillez utiliser la règle <ph name="DEVICE_PRINTERS_POLICY_NAME" /> à la place.</translation>
 <translation id="1509692106376861764">Cette règle a été supprimée à partir de la version 29 de <ph name="PRODUCT_NAME" />.</translation>
 <translation id="1509839615768187049">Toujours utiliser le client DNS intégré</translation>
+<translation id="1511498704766927420">Ne pas signaler les événements de session <ph name="CLASS_TOOLS_NAME" /></translation>
 <translation id="1514888685242892912">Activer <ph name="PRODUCT_NAME" /></translation>
 <translation id="1514959848081381646">Cette règle contrôle les intégrations du Mode IA de Google dans la barre d'adresse et le champ de recherche de la page "Nouvel onglet".
 
@@ -1879,11 +1880,6 @@ Si cette règle n'est pas configurée, les requêtes DNS-over-HTTPS ne sont pas 
 
       Si cette règle est définie sur "False", les fichiers qui se trouvaient dans la corbeille sont disponibles en affichant les fichiers masqués et en trouvant le répertoire ".Corbeille" sous "Mes fichiers" ou "Téléchargements".</translation>
 <translation id="215891883000260452">Activer la collecte des journaux de diagnostic WebRTC pour des origines spécifiques</translation>
-<translation id="2159092270572925582">Permet de lister les formats d'URL pour les sites autorisés à afficher du contenu mixte blocable (actif) (c'est-à-dire du contenu HTTP affiché sur des sites HTTPS) et pour lesquels la mise à niveau du contenu mixte blocable de manière facultative est désactivée.
-
-          Si cette règle n'est pas configurée, le contenu mixte blocable est bloqué, et le contenu mixte blocable de manière facultative est mis à niveau. Les utilisateurs peuvent définir des exceptions autorisant l'affichage de ce contenu sur des sites spécifiques.
-
-          Pour en savoir plus sur les formats d'URL valides, veuillez consulter https://chromeenterprise.google/policies/url-patterns. Les caractères génériques (<ph name="WILDCARD_VALUE" />) sont autorisés.</translation>
 <translation id="2159486052528894673">Autoriser les règles cloud utilisateur à ignorer les règles cloud machine.</translation>
 <translation id="2160170953213468208">Lorsque cette règle est activée, tous les documents Office ayant un type MIME normalement géré par <ph name="BASIC_EDITOR_NAME" /> sont téléchargés de force quand l'utilisateur y accède.
 
@@ -3260,11 +3256,6 @@ Si cette règle est définie sur "False", les adresses ne sont jamais suggérée
 <translation id="2962972237615992440">Désactivez le proxy <ph name="CLOUD_PRINT_NAME" /></translation>
 <translation id="2963292398266537394">Désactiver la dictée</translation>
 <translation id="2964373560810620158">Empêcher les utilisateurs de se servir du navigateur <ph name="LACROS_NAME" /></translation>
-<translation id="2965032244124877282">Permet de lister les formats d'URL pour les sites qui ne sont pas autorisés à afficher du contenu mixte blocable (actif) (c'est-à-dire du contenu HTTP sur des sites HTTPS) et pour lesquels le contenu mixte blocable de manière facultative (passif) sera mis à niveau.
-
-          Si cette règle n'est pas configurée, le contenu mixte blocable sera bloqué, et le contenu mixte blocable de manière facultative sera mis à niveau. Toutefois, les utilisateurs pourront définir des exceptions autorisant l'affichage de ce contenu sur des sites spécifiques.
-
-          Pour en savoir plus sur les formats d'URL valides, veuillez consulter https://chromeenterprise.google/policies/url-patterns. Les caractères génériques (<ph name="WILDCARD_VALUE" />) sont autorisés.</translation>
 <translation id="2965240371261684039">Cette règle permet de spécifier si les enseignants sélectionnés peuvent afficher à distance les écrans des élèves.
 
 Si la règle est définie sur "True" ou n'est pas configurée, les enseignants peuvent afficher les écrans des élèves.
@@ -10178,6 +10169,7 @@ Ces règles sont ignorées, sauf si l'hôte Bureau à distance Chrome est instal
 
       Si cette règle n'est pas définie, la règle <ph name="ASK_WINDOW_PLACEMENT_POLICY_NAME" /> s'applique. Toutefois, les utilisateurs peuvent modifier ce paramètre.</translation>
 <translation id="7238335422094660594">Activer le fournisseur <ph name="UIA_NAME" />.</translation>
+<translation id="7239488312666138853">Signaler les événements de session <ph name="CLASS_TOOLS_NAME" /></translation>
 <translation id="7241007908714447207">Autoriser les origines d'applications Web isolées à demander à se connecter aux lecteurs de cartes à puce.</translation>
 <translation id="7241016798422122577">Activer la commande par le visage sur l'écran de connexion</translation>
 <translation id="7244600351241637530">Si ce paramètre est activé, les utilisateurs qui ont déjà activé Phone Hub pourront afficher et télécharger les photos et vidéos récentes prises sur leur téléphone sur Chrome OS.
@@ -11394,6 +11386,13 @@ Pour en savoir plus sur la gestion des données pour les fonctionnalités d'IA 
 <translation id="8050080920415773384">Impression en mode natif</translation>
 <translation id="8056237304861875584">Autorisez la tâche Phone Hub à se poursuivre.</translation>
 <translation id="8056273037819805106">Les identifiants de connexion <ph name="PRODUCT_OS_NAME" /> seront utilisés pour l'authentification réseau sur un proxy géré.</translation>
+<translation id="8056285250219133363">Signale les événements de début et de fin de session <ph name="CLASS_TOOLS_NAME" /> pour les utilisateurs affiliés.
+
+Si cette règle est définie sur "True", un événement est signalé lorsqu'une session <ph name="CLASS_TOOLS_NAME" /> à laquelle l'utilisateur participe en tant qu'élève commence, et un autre lorsqu'elle se termine. Chaque événement inclut l'ID de session, l'heure de début de la session enregistrée par le serveur <ph name="CLASS_TOOLS_NAME" /> ainsi que la durée de session planifiée. Un événement de fin indique également pourquoi la session s'est terminée, par exemple parce que l'enseignant y a mis fin, que la durée prévue est écoulée ou encore que l'utilisateur s'est déconnecté avant la fin.
+
+Si cette règle est définie sur "False" ou qu'elle n'est pas configurée, les événements de session <ph name="CLASS_TOOLS_NAME" /> ne sont pas signalés.
+
+Cette règle ne s'applique qu'aux utilisateurs pour lesquels <ph name="CLASS_TOOLS_NAME" /> est activé en tant qu'élève à l'aide de la règle <ph name="CLASS_MANAGEMENT_ENABLED_POLICY_NAME" />.</translation>
 <translation id="8056800559672904373">Un compte géré doit être un compte principal sans comptes secondaires. L'importation de données de navigation existantes est autorisée au moment de la création du profil</translation>
 <translation id="8059164285174960932">URL où les clients d'accès à distance doivent obtenir leur jeton d'authentification</translation>
 <translation id="8059262352692096329">Liste de formats d'URL. Les requêtes réseau initiées à partir de sites desservis par des origines qui figurent sur la liste et adressées à l'appareil local ne sont pas soumises aux vérifications de <ph name="LOCAL_NETWORK_ACCESS" />.
@@ -13183,6 +13182,13 @@ Si cette règle n'est pas configurée, la bulle de sélection des modes de saisi
       Si cette règle est désactivée, <ph name="PRODUCT_NAME" /> n'autorise aucune nouvelle installation (ni mise à jour) de telles extensions. Cette règle n'a aucune incidence dans <ph name="PRODUCT_NAME" /> 78 ni dans les versions ultérieures.
 
       Si elle n'est pas configurée, cela signifie qu'elle est activée dans les versions 73 à 75 de <ph name="PRODUCT_NAME" />, et désactivée dans les versions 76 et 77 de <ph name="PRODUCT_NAME" />.</translation>
+<translation id="93970466163985958">Si cette règle est activée ou qu'elle n'est pas configurée, l'optimisation WPAD (Web Proxy Auto-Discovery, découverte automatique du proxy Web) est activée dans <ph name="PRODUCT_NAME" />.
+
+      Si cette règle est désactivée, l'optimisation WPAD l'est également, ce qui amène <ph name="PRODUCT_NAME" /> à attendre plus longtemps la réponse des serveurs WPAD basés sur le DNS.
+
+      Que cette règle soit configurée ou non, les utilisateurs ne peuvent pas modifier le paramètre d'optimisation WPAD.
+
+      Sur <ph name="ANDROID_NAME" />, cette règle ne s'applique que lorsque la détection automatique du proxy est activée, par exemple à l'aide de la règle <ph name="PROXY_SETTINGS_POLICY_NAME" />.</translation>
 <translation id="93985900824506396">Les suites de chiffrement 3DES seront désactivées dans TLS</translation>
 <translation id="940706688964479124">Liste des types de fichier à ouvrir automatiquement après leur téléchargement</translation>
 <translation id="942977875497446094">Lancer automatiquement le navigateur au démarrage</translation>

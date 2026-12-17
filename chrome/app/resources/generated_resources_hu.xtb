@@ -295,6 +295,7 @@ Jelszavait bármikor ellenőrizheti itt: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="1285484354230578868">Adattárolás a Google Drive-fiókban</translation>
 <translation id="1286901453440314450">Nem megbízható tanúsítványok</translation>
 <translation id="1288235441231062220">Elérte a maximális karakterszámot (<ph name="MAX_CHARS" />)</translation>
+<translation id="1291216973208695748">További visszajelzés küldése</translation>
 <translation id="1293556467332435079">Fájlok</translation>
 <translation id="12951065153783848">A szervezete kezeli a fiókját</translation>
 <translation id="129553762522093515">Mostanában bezárt</translation>
@@ -6091,6 +6092,7 @@ Győződjön meg arról, hogy nem ad ki bizalmas adatokat.</translation>
 <translation id="7568014768212280234">A lapcsoport megtelt. Nem csatlakozhatnak új tagok a link használatával.</translation>
 <translation id="756876171895853918">Avatar személyre szabása</translation>
 <translation id="7568790562536448087"> frissítése</translation>
+<translation id="7569074589409043705">Visszajelzés írása</translation>
 <translation id="7569983096843329377">Fekete</translation>
 <translation id="7573594921350120855">A webhelyek általában bizonyos kommunikációs funkciók (például a videocsevegés) használata céljából férnek hozzá az Ön videokamerájához</translation>
 <translation id="7576690715254076113">Szétválogatás</translation>
@@ -6239,6 +6241,7 @@ Győződjön meg arról, hogy nem ad ki bizalmas adatokat.</translation>
 <translation id="7744047395460924128">Nyomtatási előzmények megtekintése</translation>
 <translation id="7744192722284567281">Megtalálható adatvédelmi incidensben</translation>
 <translation id="7745554356330788383">Az oldal újratöltésével alkalmazhatja a(z) „<ph name="EXTENSION_NAME" />” frissített beállításait erre a webhelyre</translation>
+<translation id="7746547737780904959">Beállításkészletek</translation>
 <translation id="7750228210027921155">Kép a képben</translation>
 <translation id="7751260505918304024">Összes megjelenítése</translation>
 <translation id="7752832973194460442">Android-alkalmazás adatai</translation>

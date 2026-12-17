@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Charger la page plus tard</translation>
 <translation id="1010225406377140704">Contactez la personne qui l'a envoyé pour lui demander un nouveau lien</translation>
 <translation id="1011206368273183593">Préparation des fichiers…</translation>
+<translation id="1014131330798096362">Ce format ne semble pas correspondre à un domaine d'adresse e-mail valide. Les utilisateurs ne pourront peut-être pas se connecter ou seront peut-être déconnectés.</translation>
 <translation id="1014509239502131234">Annulation du résultat…</translation>
 <translation id="1015730422737071372">Fournir des informations supplémentaires</translation>
 <translation id="1016671033299705843">Ajoutez un permis de conduire de manière sécurisée</translation>
@@ -2198,6 +2199,7 @@ Pour masquer les options de paiement différé, accédez aux <ph name="BEGIN_LIN
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Réalité virtuelle</translation>
 <translation id="4671339777629075741">Enveloppe DL</translation>
+<translation id="4673368870541813206">Les données sont envoyées par une page Web</translation>
 <translation id="4675391562155186035">Clé d'accès • votre profil Chrome</translation>
 <translation id="467662567472608290">Impossible de vérifier sur le serveur qu'il s'agit bien du domaine <ph name="DOMAIN" />, car son certificat de sécurité contient des erreurs. Cela peut être dû à une mauvaise configuration ou bien à l'interception de votre connexion par un pirate informatique.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> souhaite répondre aux événements d'accessibilité</translation>
@@ -4460,6 +4462,7 @@ Informations supplémentaires :
 <translation id="8406071103346257942">de cesser d'utiliser le verrouillage de l'écran pour renseigner les mots de passe</translation>
 <translation id="8407618705357144341">Association Microsoft Entra :</translation>
 <translation id="8409413588194360210">gestionnaires de paiement</translation>
+<translation id="8410622133567216434">Le contenu transmis par les pages que vous consultez sur certains sites Web, comme les requêtes en arrière-plan, les données saisies dans les formulaires ou les prompts, est envoyé à Google Cloud ou à des tiers pour analyse. Conformément aux règles de votre organisation, les données peuvent être analysées pour détecter d'éventuels contenus sensibles ou stockées pour être examinées par un administrateur.</translation>
 <translation id="8410956920192583322">Mensuel ou en quatre versements</translation>
 <translation id="8412145213513410671">Erreurs (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Vous devez saisir deux fois la même phrase secrète.</translation>

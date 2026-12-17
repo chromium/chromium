@@ -775,6 +775,7 @@ Si no se asigna ningún valor a esta política, el selector de emojis estará ha
       Esta política está obsoleta. Usa la política <ph name="DEVICE_PRINTERS_POLICY_NAME" /> en su lugar.</translation>
 <translation id="1509692106376861764">Esta política no está disponible desde la versión 29 de <ph name="PRODUCT_NAME" />.</translation>
 <translation id="1509839615768187049">Usar siempre el cliente DNS integrado</translation>
+<translation id="1511498704766927420">No informar de los eventos de sesión de <ph name="CLASS_TOOLS_NAME" /></translation>
 <translation id="1514888685242892912">Habilitar <ph name="PRODUCT_NAME" /></translation>
 <translation id="1514959848081381646">Esta política controla las integraciones del Modo IA de Google en la barra de direcciones y en el cuadro de búsqueda de una nueva pestaña.
 
@@ -1904,11 +1905,6 @@ Si no se define esta política, no se enviarán las consultas de DNS-over-HTTPS 
 
       Si se le asigna el valor False a esta política, los archivos que estuvieran previamente en la papelera seguirán disponibles y se podrán ver mostrando los archivos ocultos y buscando el directorio .Trash en Mis archivos o en Descargas.</translation>
 <translation id="215891883000260452">Habilitar la recogida de registros de diagnóstico de WebRTC en orígenes específicos</translation>
-<translation id="2159092270572925582">Permite crear una lista de patrones de URL donde se especifique qué sitios pueden mostrar contenido mixto (es decir, contenido HTTP en sitios HTTPS) bloqueable (es decir, activo), y para qué contenido mixto opcionalmente bloqueable se inhabilitarán las actualizaciones.
-
-          Si no se establece esta política, el contenido mixto bloqueable se bloqueará y el contenido mixto opcionalmente bloqueable se actualizará, y los usuarios podrán establecer excepciones para permitir este contenido en sitios concretos.
-
-          Para obtener información detallada sobre los patrones de URL válidos, consulta https://chromeenterprise.google/policies/url-patterns. Se permite el uso de caracteres comodín (<ph name="WILDCARD_VALUE" />).</translation>
 <translation id="2159486052528894673">Permitir que las políticas basadas en la nube a nivel de usuario anulen las políticas en la nube a nivel de máquina</translation>
 <translation id="2160170953213468208">Si se habilita, esta política forzará que se descargue el archivo al acceder a cualquier documento de Office con un tipo de MIME que normalmente gestiona <ph name="BASIC_EDITOR_NAME" />.
 
@@ -3288,11 +3284,6 @@ Si se le asigna el valor False, Autocompletar nunca sugerirá ni completará inf
 <translation id="2962972237615992440">Inhabilitar el proxy <ph name="CLOUD_PRINT_NAME" /></translation>
 <translation id="2963292398266537394">Inhabilitar el dictado</translation>
 <translation id="2964373560810620158">Evitar que los usuarios usen el navegador <ph name="LACROS_NAME" /></translation>
-<translation id="2965032244124877282">Permite crear una lista de patrones de URL donde se especifique qué sitios no pueden mostrar contenido mixto (es decir, contenido HTTP en sitios HTTPS) bloqueable (es decir, activo), y qué contenido mixto opcionalmente bloqueable (es decir, pasivo) se actualizará.
-
-          Si no se establece esta política, el contenido mixto bloqueable se bloqueará y el contenido mixto opcionalmente bloqueable se actualizará, pero los usuarios podrán establecer excepciones para permitir este contenido en sitios concretos.
-
-          Para obtener información detallada sobre los patrones de URL válidos, consulta https://chromeenterprise.google/policies/url-patterns. Se permite el uso de caracteres comodín (<ph name="WILDCARD_VALUE" />).</translation>
 <translation id="2965240371261684039">Si se define esta política, se especificará si los profesores seleccionados pueden ver las pantallas de los alumnos de forma remota.
 
 Si se asigna el valor true a esta política o no se le asigna ningún valor, podrán ver las pantallas de los alumnos.
@@ -10270,6 +10261,7 @@ Este ajuste de la política dejará de estar disponible en <ph name="PRODUCT_NAM
 
       Si la política no se establece, se aplicará la política <ph name="ASK_WINDOW_PLACEMENT_POLICY_NAME" />, pero los usuarios podrán cambiar esta opción.</translation>
 <translation id="7238335422094660594">Habilitar el proveedor de <ph name="UIA_NAME" />.</translation>
+<translation id="7239488312666138853">Informar de los eventos de sesión de <ph name="CLASS_TOOLS_NAME" /></translation>
 <translation id="7241007908714447207">Permitir que los orígenes de aplicaciones web aisladas soliciten conectarse a lectores de tarjetas inteligentes.</translation>
 <translation id="7241016798422122577">Habilitar el control con gestos faciales en la pantalla de inicio de sesión</translation>
 <translation id="7244600351241637530">Si se habilita esta opción, los usuarios que ya hayan aceptado usar la función Mi teléfono podrán ver y descargar fotos y vídeos recientes hechos con su teléfono en ChromeOS.
@@ -11494,6 +11486,13 @@ Para obtener más información sobre el tratamiento de datos en las funciones de
 <translation id="8050080920415773384">Impresión nativa</translation>
 <translation id="8056237304861875584">Permite habilitar la continuación de tareas de Mi teléfono.</translation>
 <translation id="8056273037819805106">Las credenciales de inicio de sesión de <ph name="PRODUCT_OS_NAME" /> se usarán para la autenticación de red en un proxy administrado.</translation>
+<translation id="8056285250219133363">Informa de los eventos de inicio y finalización de las sesiones de <ph name="CLASS_TOOLS_NAME" /> de los usuarios afiliados.
+
+Si se le asigna el valor True a esta política, se informará de un evento cuando se inicie una sesión de <ph name="CLASS_TOOLS_NAME" /> en la que el usuario participe como alumno y de otro cuando finalice. Cada evento incluye el ID de sesión, la hora de inicio registrada por el servidor de <ph name="CLASS_TOOLS_NAME" /> y la duración prevista de la sesión. Un evento de finalización también indica por qué terminó la sesión; por ejemplo, si el profesor la dio por concluida, se agotó el tiempo previsto o el usuario cerró sesión antes de que terminara.
+
+Si se le asigna el valor False a esta política o no se define, no se informará de los eventos de sesión de <ph name="CLASS_TOOLS_NAME" />.
+
+Esta política solo se aplica a los usuarios que tengan habilitado <ph name="CLASS_TOOLS_NAME" /> como alumnos a través de la política <ph name="CLASS_MANAGEMENT_ENABLED_POLICY_NAME" />.</translation>
 <translation id="8056800559672904373">Una cuenta gestionada debe ser principal, no puede tener cuentas secundarias y se pueden importar datos de navegación previos al crear el perfil</translation>
 <translation id="8059164285174960932">URL en la que los clientes de acceso remoto deben obtener su token de autenticación</translation>
 <translation id="8059262352692096329">Lista de patrones de URL. Las solicitudes de red iniciadas desde sitios web servidos por orígenes coincidentes al dispositivo local no están sujetas a comprobaciones de <ph name="LOCAL_NETWORK_ACCESS" />.
@@ -13296,6 +13295,13 @@ Si no se define, el cuadro de selección de métodos de introducción de texto s
       Si se le asigna el valor "Inhabilitada", <ph name="PRODUCT_NAME" /> no permitirá la instalación ni las actualizaciones de esas extensiones. Esta política no tiene ningún efecto en la versión 78 de <ph name="PRODUCT_NAME" /> ni en las versiones posteriores.
 
       Si no se le asigna ningún valor, se asignará el valor "Habilitada" en las versiones de <ph name="PRODUCT_NAME" /> que van de la 73 a la 75 y se asignará el valor "Inhabilitada" en las versiones 76 y 77 de <ph name="PRODUCT_NAME" />.</translation>
+<translation id="93970466163985958">Si se habilita la política o no se define, se activará la optimización de WPAD (detección automática de proxy web) en <ph name="PRODUCT_NAME" />.
+
+      Si se inhabilita la política, se desactivará la optimización de WPAD y <ph name="PRODUCT_NAME" /> tendrá que esperar más tiempo a que respondan los servidores WPAD basados en DNS.
+
+      Se haya establecido o no esta política, los usuarios no podrán cambiar el ajuste de optimización de WPAD.
+
+      En <ph name="ANDROID_NAME" />, esta política solo tiene efecto cuando la detección automática de proxies está activada, por ejemplo, a través de la política <ph name="PROXY_SETTINGS_POLICY_NAME" />.</translation>
 <translation id="93985900824506396">Se inhabilitarán los paquetes de cifrado 3DES en TLS</translation>
 <translation id="940706688964479124">Lista de tipos de archivo que deberían abrirse automáticamente al descargarse</translation>
 <translation id="942977875497446094">Abrir automáticamente el navegador al iniciar</translation>

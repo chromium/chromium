@@ -757,6 +757,7 @@ Chrome 政策的優先順序高於這項政策，例如擴充功能是否列在 
       這項政策已遭淘汰，請改用 <ph name="DEVICE_PRINTERS_POLICY_NAME" />。</translation>
 <translation id="1509692106376861764">我們已於 <ph name="PRODUCT_NAME" /> 版本 29 中移除這項政策。</translation>
 <translation id="1509839615768187049">一律使用內建 DNS 用戶端</translation>
+<translation id="1511498704766927420">不回報「<ph name="CLASS_TOOLS_NAME" />」工作階段事件</translation>
 <translation id="1514888685242892912">啟用 <ph name="PRODUCT_NAME" /></translation>
 <translation id="1514959848081381646">這項政策會控管網址列和新分頁搜尋框的 Google AI 模式整合設定。
 
@@ -1826,11 +1827,6 @@ ChromeOS M184 將是最後一個支援 Chrome 應用程式的 ChromeOS 版本。
 如果未設定這項政策，就不會傳送受管理裝置的 DNS-over-HTTPS 查詢。如果設定這項政策，瀏覽器可能會將 DNS-over-HTTPS 要求傳送給與使用者所設系統解析器相關聯的解析器。</translation>
 <translation id="2158741059065130266">如果將這項政策設為 True，<ph name="PRODUCT_OS_NAME" />「檔案」應用程式的使用者將可查看垃圾桶中的項目。如果使用者要刪除「我的檔案」及「下載內容」中的檔案 (包括使用者建立的子系)，這些檔案也會傳送到垃圾桶中。如果將這項政策設為 False，使用者仍可查看先前位於垃圾桶中的檔案，方法是顯示隱藏的檔案，並在「我的檔案」或「下載內容」中找出 .Trash 目錄即可。</translation>
 <translation id="215891883000260452">為特定來源啟用 WebRTC 診斷記錄收集功能</translation>
-<translation id="2159092270572925582">你可以設定網址模式清單，指定哪些網站能夠顯示可封鎖的 (即主動) 複合型內容 (亦即 HTTPS 網站上的 HTTP 內容)，並禁止這些網站升級可選擇性封鎖的複合型內容。
-
-         如果未設定這項政策，系統會禁止顯示可封鎖的複合型內容，並升級可選擇性封鎖的複合型內容。此外，使用者可以設定例外狀況清單，允許特定網站顯示複合型內容。
-
-          如要進一步瞭解有效的網址模式，請參閱 https://chromeenterprise.google/policies/url-patterns。指定時可使用萬用字元 (<ph name="WILDCARD_VALUE" />)。</translation>
 <translation id="2159486052528894673">允許使用者雲端政策覆寫裝置雲端政策。</translation>
 <translation id="2160170953213468208">如果啟用這項政策，使用者瀏覽任何採用 MIME 類型的 Office 文件 (通常由「<ph name="BASIC_EDITOR_NAME" />」處理) 時，系統會強制要求使用者下載檔案。
 
@@ -3187,11 +3183,6 @@ PAC 樣式的字串：
 <translation id="2962972237615992440">停用 <ph name="CLOUD_PRINT_NAME" /> Proxy</translation>
 <translation id="2963292398266537394">停用語音輸入功能</translation>
 <translation id="2964373560810620158">禁止使用者使用 <ph name="LACROS_NAME" /> 瀏覽器</translation>
-<translation id="2965032244124877282">你可以設定網址模式清單，指定哪些網站不得顯示可封鎖的 (即主動) 複合型內容 (亦即 HTTPS 網站上的 HTTP 內容)，並允許這些網站升級可選擇性封鎖的 (即被動) 複合型內容。
-
-         如果未設定這項政策，系統會禁止顯示可封鎖的複合型內容，並升級可選擇性封鎖的複合型內容。不過，使用者可以設定例外狀況清單，允許特定網站顯示複合型內容。
-
-          如要進一步瞭解有效的網址模式，請參閱 https://chromeenterprise.google/policies/url-patterns。指定時可使用萬用字元 (<ph name="WILDCARD_VALUE" />)。</translation>
 <translation id="2965240371261684039">你可以透過這項政策，指定所選老師能否遠端查看學生畫面。
 
 如果設為 True 或未設定，老師就可以查看學生的畫面。
@@ -9921,6 +9912,7 @@ Origin-Agent-Cluster HTTP 標頭會控制文件要在 origin-keyed 代理程式�
 
       如果未設定這項政策，系統會套用 <ph name="ASK_WINDOW_PLACEMENT_POLICY_NAME" /> 政策，但使用者可以變更這項設定。</translation>
 <translation id="7238335422094660594">啟用 <ph name="UIA_NAME" />供應器。</translation>
+<translation id="7239488312666138853">回報「<ph name="CLASS_TOOLS_NAME" />」工作階段事件</translation>
 <translation id="7241007908714447207">允許隔離網頁應用程式來源要求連線到智慧卡讀卡機。</translation>
 <translation id="7241016798422122577">在登入畫面啟用人臉操控功能</translation>
 <translation id="7244600351241637530">如果啟用這項設定，已開啟 Phone Hub 的使用者將能夠透過 Chrome OS 查看及下載手機上最近拍攝的相片和影片。
@@ -11110,6 +11102,13 @@ Topics API 已淘汰，因此這項政策已在 <ph name="PRODUCT_NAME" /> 144 �
 <translation id="8050080920415773384">原生列印</translation>
 <translation id="8056237304861875584">允許啟用 Phone Hub 工作接續</translation>
 <translation id="8056273037819805106">使用者可利用 <ph name="PRODUCT_OS_NAME" />登入憑證向受管理的 Proxy 進行網路驗證。</translation>
+<translation id="8056285250219133363">回報關聯使用者的「<ph name="CLASS_TOOLS_NAME" />」工作階段開始和結束事件。
+
+如果將這項政策設為 True，且使用者以學生身分參與「<ph name="CLASS_TOOLS_NAME" />」工作階段，則系統會在開始和結束時都回報事件。每個事件都包含工作階段 ID、「<ph name="CLASS_TOOLS_NAME" />」伺服器記錄的工作階段開始時間，以及排定的工作階段持續時間。結束事件則會包含工作階段結束的原因，例如老師結束工作階段、排定的時間結束，或使用者在工作階段結束前登出。
+
+如果將這項政策設為 False 或不設定，系統就不會回報「<ph name="CLASS_TOOLS_NAME" />」工作階段事件。
+
+這項政策僅適用於透過 <ph name="CLASS_MANAGEMENT_ENABLED_POLICY_NAME" /> 政策啟用「<ph name="CLASS_TOOLS_NAME" />」的學生使用者。</translation>
 <translation id="8056800559672904373">受管理帳戶必須是主要帳戶，不可包含任何次要帳戶。此外，使用者在建立設定檔時，可以匯入現有的瀏覽資料</translation>
 <translation id="8059164285174960932">遠端存取用戶端取得驗證憑證的來源網址</translation>
 <translation id="8059262352692096329">網址模式清單。如果網站來自相符來源，向本機裝置發出的網路要求就不會經過<ph name="LOCAL_NETWORK_ACCESS" />檢查。
@@ -12866,6 +12865,13 @@ Proxy 可讓瀏覽器將網址的部分雜湊傳送給 Google，而不必連結�
       如果將這項政策設為停用，<ph name="PRODUCT_NAME" /> 會禁止安裝及更新這類擴充功能。這項政策在 <ph name="PRODUCT_NAME" /> 78 以上版本中不會有任何作用。
 
       如果不設定這項政策，<ph name="PRODUCT_NAME" /> 73 至 75 版會啟用這項政策，<ph name="PRODUCT_NAME" /> 76 和 77 版會停用這項政策。</translation>
+<translation id="93970466163985958">如果將這項政策設為啟用或不設定，系統會開啟 <ph name="PRODUCT_NAME" /> 中的 WPAD (網路 Proxy 自動探索) 最佳化功能。
+
+      如果將這項政策設為停用，系統會關閉 WPAD 最佳化功能，導致 <ph name="PRODUCT_NAME" /> 等待 DNS WPAD 伺服器的時間增加。
+
+      無論是否有設定這項政策，使用者都無法變更 WPAD 最佳化設定。
+
+      在 <ph name="ANDROID_NAME" /> 上，只有在 Proxy 自動偵測功能 (例如透過 <ph name="PROXY_SETTINGS_POLICY_NAME" /> 政策啟用) 啟用時，這項政策才會生效。</translation>
 <translation id="93985900824506396">傳輸層安全標準 (TLS) 中將停用 3DES 加密套件</translation>
 <translation id="940706688964479124">指定下載後應自動開啟的檔案類型清單</translation>
 <translation id="942977875497446094">在開機時自動啟動瀏覽器</translation>

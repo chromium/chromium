@@ -801,6 +801,7 @@ Bu politika ayarlanmazsa Emoji Seçici normal kullanıcı hesapları için etkin
       Bu politika kullanımdan kaldırıldı, bunun yerine lütfen <ph name="DEVICE_PRINTERS_POLICY_NAME" /> politikasını kullanın.</translation>
 <translation id="1509692106376861764">Bu politika, <ph name="PRODUCT_NAME" /> Sürüm 29 itibariyle kullanımdan kaldırılmıştır.</translation>
 <translation id="1509839615768187049">Yerleşik DNS istemcisini her zaman kullan</translation>
+<translation id="1511498704766927420"><ph name="CLASS_TOOLS_NAME" /> oturum etkinliklerini raporlama</translation>
 <translation id="1514888685242892912"><ph name="PRODUCT_NAME" /> ürününü etkinleştirin</translation>
 <translation id="1514959848081381646">Bu politika, adres çubuğundaki ve Yeni Sekme sayfası arama kutusundaki Google AI Modu entegrasyonlarını kontrol eder.
 
@@ -1938,11 +1939,6 @@ Bu politika ayarlanmadan bırakılırsa, yönetilen cihazlar için DNS-over-HTTP
 
       Politika, Yanlış değerine ayarlanırsa daha önce çöp kutusunda bulunan dosyalar, gizli dosyalar gösterilerek ve Dosyalarım veya İndirilenler bölümünde .çöp kutusu dizini bulunarak kullanılabilir olmaya devam eder.</translation>
 <translation id="215891883000260452">Belirli kaynaklar için WebRTC teşhis günlüklerinin toplanmasını etkinleştir</translation>
-<translation id="2159092270572925582">Engellenebilir (ör. etkin) karma içeriği (ör. HTTPS sitelerindeki HTTP içeriği) görüntülemesine izin verilen sitelerin belirtildiği ve isteğe bağlı olarak engellenebilir karma içerik yükseltmelerinin devre dışı bırakılacağı bir URL kalıpları listesini ayarlamanıza olanak tanır.
-
-          Bu politika ayarlanmadan bırakılırsa engellenebilir karma içerik engellenir ve isteğe bağlı olarak engellenebilir karma içerik yükseltilir, ayrıca kullanıcıların belirli sitelerde buna izin vermek üzere istisnalar ayarlamasına izin verilir.
-
-          Geçerli URL kalıpları hakkında ayrıntılı bilgi için https://chromeenterprise.google/policies/url-patterns adresine bakabilirsiniz. Joker karakterlere (<ph name="WILDCARD_VALUE" />) izin verilir.</translation>
 <translation id="2159486052528894673">Kullanıcı bulut politikalarının, makine bulut politikalarını geçersiz kılmasına izin ver.</translation>
 <translation id="2160170953213468208">Bu politika etkinleştirildiğinde, normalde <ph name="BASIC_EDITOR_NAME" /> tarafından işlenen MIME türüne sahip Office dokümanlarına gitmeye zorlayarak dosyayı indirir.
 
@@ -3358,11 +3354,6 @@ Politikayı False (Yanlış) değerine ayarlamak, Otomatik doldurmanın hiçbir 
 <translation id="2962972237615992440"><ph name="CLOUD_PRINT_NAME" /> proxy'sini devre dışı bırak</translation>
 <translation id="2963292398266537394">Dikteyi devre dışı bırak</translation>
 <translation id="2964373560810620158">Kullanıcıların <ph name="LACROS_NAME" /> tarayıcıyı kullanmalarını engelle</translation>
-<translation id="2965032244124877282">Engellenebilir (ör. etkin) karma içeriği (ör. HTTPS sitelerindeki HTTP içeriği) görüntülemelerine izin verilmeyen sitelerin belirtildiği ve isteğe bağlı olarak engellenebilir (ör. pasif) karma içeriğin yükseltileceği bir URL kalıpları listesini ayarlamanıza olanak tanır.
-
-          Bu politika ayarlanmadan bırakılırsa engellenebilir karma içerik engellenir ve isteğe bağlı olarak engellenebilir karma içerik yükseltilir, ancak kullanıcıların belirli sitelerde buna izin vermek üzere istisnalar ayarlamasına izin verilir.
-
-          Geçerli URL kalıpları hakkında ayrıntılı bilgi için https://chromeenterprise.google/policies/url-patterns adresine bakabilirsiniz. Joker karakterlere (<ph name="WILDCARD_VALUE" />) izin verilir.</translation>
 <translation id="2965240371261684039">Politikanın ayarlanması seçilen öğretmenlerin, öğrencilerin ekranını uzaktan görüntüleyip görüntüleyemeyeceğini belirler.
 
 Politika, Doğru değerine ayarlanır veya ayarlanmadan bırakılırsa öğretmenler, öğrencilerin ekranını görüntüleyebilir.
@@ -10390,6 +10381,7 @@ Bu politika ayarının desteği <ph name="PRODUCT_NAME" /> 146 sürümünde sonl
 
       Politikayı ayarlamadan bırakırsanız <ph name="ASK_WINDOW_PLACEMENT_POLICY_NAME" /> politikası geçerli olur. Kullanıcılar bu ayarı değiştirebilir.</translation>
 <translation id="7238335422094660594"><ph name="UIA_NAME" /> sağlayıcısını etkinleştir</translation>
+<translation id="7239488312666138853"><ph name="CLASS_TOOLS_NAME" /> oturum etkinliklerini raporla</translation>
 <translation id="7241007908714447207">Yalıtılmış web uygulaması kaynaklarının, akıllı kart okuyuculara bağlanmak için izin istemesine olanak tanır.</translation>
 <translation id="7241016798422122577">Yüzle kumandayı, giriş ekranında etkinleştir</translation>
 <translation id="7244600351241637530">Bu ayar etkinleştirilirse Telefon Merkezi'ne zaten kaydolmuş kullanıcılar, telefonlarında çekilmiş son fotoğrafları ve videoları ChromeOS'te görüntüleyip indirebilirler.
@@ -11634,6 +11626,13 @@ Bu politika ayarlanmazsa özellik etkinleştirilir (<ph name="SEARCH_CONTENT_SHA
 <translation id="8050080920415773384">Yerel Yazdırma</translation>
 <translation id="8056237304861875584">Telefon Merkezi görev devamının etkinleştirilmesine izin ver.</translation>
 <translation id="8056273037819805106">Yönetilen proxy'de ağ kimlik doğrulaması için <ph name="PRODUCT_OS_NAME" /> giriş kimlik bilgilerini kullan.</translation>
+<translation id="8056285250219133363">İlişkili kullanıcılar için <ph name="CLASS_TOOLS_NAME" /> oturum başlatma ve sonlandırma etkinliklerini raporlar.
+
+Politika, Doğru değerine ayarlanırsa kullanıcının öğrenci olarak katıldığı <ph name="CLASS_TOOLS_NAME" /> oturumu başladığında ve sona erdiğinde bir etkinlik bildirilir. Her etkinlikte oturum kimliği, <ph name="CLASS_TOOLS_NAME" /> sunucusu tarafından kaydedilen oturum başlangıç zamanı ve planlanan oturum süresi yer alır. Bitiş etkinliği, oturumun sona erme nedenini de içerir. Örneğin, öğretmenin oturumu sonlandırması, planlanan sürenin dolması veya kullanıcının oturum sona ermeden önce oturumu kapatması.
+
+Politika, Yanlış değerine ayarlanır veya ayarlanmadan bırakılırsa <ph name="CLASS_TOOLS_NAME" /> oturum etkinlikleri raporlanmaz.
+
+Bu politika yalnızca <ph name="CLASS_MANAGEMENT_ENABLED_POLICY_NAME" /> politikası aracılığıyla <ph name="CLASS_TOOLS_NAME" /> oturumunu öğrenci olarak etkinleştirmiş kullanıcılar için geçerlidir.</translation>
 <translation id="8056800559672904373">Yönetilen hesapların birincil hesap olması ve ikincil hesaplarının bulunmaması zorunlu tutulur. Ayrıca profil oluşturulurken mevcut tarama verilerinin içe aktarılmasına izin verilir.</translation>
 <translation id="8059164285174960932">Uzaktan erişim istemcilerinin kimlik doğrulama jetonunu edinmesi gerektiği URL</translation>
 <translation id="8059262352692096329">URL kalıplarının listesi. Eşleşen kaynakların sunduğu web sitelerinden başlatılan yerel cihaza yönelik ağ istekleri, <ph name="LOCAL_NETWORK_ACCESS" /> kontrollerine tabi değildir.
@@ -13450,6 +13449,13 @@ Ayarlanmadan bırakılırsa giriş yöntemleri seçim balonu varsayılan olarak 
       Politikanın Devre dışı değerine ayarlanması, <ph name="PRODUCT_NAME" /> ürününün bu tür uzantıların sıfırdan yüklenmesine (ve güncellenmesine) izin vermeyeceği anlamın gelir. Bu politikanın <ph name="PRODUCT_NAME" /> ürününün 78 ve sonraki sürümleri üzerinde bir etkisi yoktur.
 
       Ayarlanmadan bırakılması bu politikanın, <ph name="PRODUCT_NAME" /> ürününün 73'ten 75'e kadarki sürümlerinde Etkinleştirildiği, <ph name="PRODUCT_NAME" /> ürününün 76 ve 77 sürümlerinde Devre dışı bırakıldığı anlamına gelir.</translation>
+<translation id="93970466163985958">Politika, Etkin değerine ayarlanır veya ayarlanmadan bırakılırsa <ph name="PRODUCT_NAME" /> ürününde WPAD (Otomatik Web Proxy Keşfi) optimizasyonu etkinleştirilir.
+
+      Politika, Devre Dışı değerine ayarlanırsa WPAD optimizasyonu devre dışı bırakılarak <ph name="PRODUCT_NAME" /> ürününün DNS tabanlı WPAD sunucularını daha fazla beklemesine neden olur.
+
+      Bu politika ayarlansa da ayarlanmasa da kullanıcılar WPAD optimizasyonu ayarını değiştiremez.
+
+      <ph name="ANDROID_NAME" /> üzerinde bu politika, yalnızca otomatik proxy algılama özelliği etkinleştirildiğinde (örneğin, <ph name="PROXY_SETTINGS_POLICY_NAME" /> politikası aracılığıyla) geçerli olur.</translation>
 <translation id="93985900824506396">3DES şifre paketleri, TLS'de devre dışı bırakılacak</translation>
 <translation id="940706688964479124">İndirildiğinde otomatik olarak açılması gereken dosya türleri listesi</translation>
 <translation id="942977875497446094">Başlangıçta tarayıcıyı otomatik başlat</translation>

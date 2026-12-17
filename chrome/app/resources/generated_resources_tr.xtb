@@ -295,6 +295,7 @@
 <translation id="1285484354230578868">Verileri Google Drive hesabınızda depolama</translation>
 <translation id="1286901453440314450">Güvenilmeyen Sertifikalar</translation>
 <translation id="1288235441231062220"><ph name="MAX_CHARS" /> karakter sınırına ulaşıldı</translation>
+<translation id="1291216973208695748">Ek geri bildirim sağlayın</translation>
 <translation id="1293556467332435079">Dosyalar</translation>
 <translation id="12951065153783848">Hesabınızı kuruluşunuz yönetiyor</translation>
 <translation id="129553762522093515">Son kapatılanlar</translation>
@@ -632,6 +633,7 @@
 <translation id="1677306805708094828"><ph name="EXTENSION_TYPE_PARAMETER" /> eklenemiyor</translation>
 <translation id="1678849866171627536">Tarama başarısız oldu. Bu dosya virüs veya kötü amaçlı yazılım olabilir.</translation>
 <translation id="1679068421605151609">Geliştirici Araçları</translation>
+<translation id="1680276953419215057">Diğer bilgisayarınızdaki hesap için profil oluşturun</translation>
 <translation id="1682195225331129001">Şimdi deneyin</translation>
 <translation id="1682548588986054654">Yeni Gizli Pencere</translation>
 <translation id="1682867089915960590">Klavyeyle Göz Atma Açılsın mı?</translation>
@@ -888,6 +890,7 @@
 <translation id="1949332606889020901">Kilitlenme olay kimlikleri</translation>
 <translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> canlı)</translation>
 <translation id="1949980990364952348">Uygulama adı</translation>
+<translation id="1950875465199125152">Sekme şeridini sağ tıklayıp "Sekmeleri dikey olarak göster"i seçerek sekmelerinizi tekrar yana taşıyabilirsiniz.</translation>
 <translation id="1951823516285577843">Alternatif uzantı bul</translation>
 <translation id="1953626242273481999">Uzaktan hata ayıklamaya izin verilsin mi?</translation>
 <translation id="1953796913175502363">İş profilinizi oluşturun</translation>
@@ -2752,6 +2755,7 @@
 <translation id="3920938867981797493">Güncelleyici politikaları</translation>
 <translation id="3921132130819999051">Chrome'un sizin adınıza gezinmesine izin verin</translation>
 <translation id="3922823422695198027">Diğer uygulamalar <ph name="APP_NAME" /> ile aynı bağlantıları açacak şekilde ayarlandı. Bu işlemden sonra <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> ve <ph name="APP_NAME_4" /> uygulamaları desteklenen bağlantıları açamayacak.</translation>
+<translation id="3922981856298530337">Değiştir</translation>
 <translation id="3923676227229836009">Bu sayfanın dosyaları görüntülemesine izin verilir</translation>
 <translation id="3923958273791212723">Performans sorunlarıyla ilgili uyarılar</translation>
 <translation id="3924487862883651986">URL'leri kontrol etmek için Güvenli Tarama'ya gönderir. Ayrıca yeni tehditlerin keşfedilmesine yardımcı olmak için sayfalar, indirmeler, uzantı etkinliği ve sistem bilgilerinden küçük bir örnek gönderir. Sizi Google uygulamalarında korumak için oturumunuz açıkken bu verileri geçici olarak Google Hesabınıza bağlar.</translation>
@@ -2987,6 +2991,7 @@
 <translation id="4206585797409671301">İstek göstermesine izin verilen siteler</translation>
 <translation id="4207638506590582629"><ph name="DEVICE_NAME" /> (<ph name="LAST_ACTIVE_TIME" />)</translation>
 <translation id="4207932031282227921">İzin istendi, yanıtlamak için F6 tuşuna basın</translation>
+<translation id="4208735142505895994"><ph name="USER_EMAIL" /> için profil oluşturuldu. Bu menüden profil değiştirebilirsiniz.</translation>
 <translation id="4209092469652827314">Büyük</translation>
 <translation id="4209247656298167054">Güncelleme Yok</translation>
 <translation id="4209251085232852247">Kapatıldı</translation>
@@ -3045,6 +3050,7 @@
 <translation id="4265517943561857930">Üstteki sitenin sesini aç</translation>
 <translation id="426564820080660648">Güncellemeleri kontrol etmek için lütfen Ethernet, Kablosuz veya mobil veri kullanın.</translation>
 <translation id="426652736638196239">Bu IBAN yalnızca bu cihaza kaydedilecek</translation>
+<translation id="4266880267902413153">Bu ayar açıldığında veriler Google Hesabınıza (<ph name="EMAIL" />) kaydedilir ve tüm cihazlarınızda kullanılabilir. Devre dışı bırakıldığında veriler yalnızca bu cihaza kaydedilir.</translation>
 <translation id="4267792239557443927">{COUNT,plural, =0{Şifre bulunamadı}=1{1 sonuç bulundu}other{{COUNT} sonuç bulundu}}</translation>
 <translation id="4268168858499812335">Kullanılabilir site kısayolları</translation>
 <translation id="4268516942564021145">Bu ayar hesabınızda kullanılamıyor.</translation>
@@ -3520,6 +3526,7 @@
 <translation id="4777866634702576038">Sekme grubu silinsin mi?</translation>
 <translation id="4778630024246633221">Sertifika Yöneticisi</translation>
 <translation id="4778653490315793244">Henüz gösterilecek bir şey yok</translation>
+<translation id="4778654838507641640">Diğer bilgisayarınızdaki hesaba geçin</translation>
 <translation id="4779083564647765204">Yakınlaştır</translation>
 <translation id="4779136857077979611">Onigiri</translation>
 <translation id="4780321648949301421">Sayfayı Farklı Kaydet...</translation>
@@ -3694,6 +3701,7 @@
 <translation id="4954652437333037880">Dosya</translation>
 <translation id="4954831709600868883"><ph name="TEXT" /> hakkında soru sorun</translation>
 <translation id="4956593309300508411">Paylaşım durdurulsun mu?</translation>
+<translation id="4957834029862932650">Diğer bilgisayarınızda daha fazla kayıtlı bilgi içeren farklı bir hesap kullanılıyor. Bu hesabı bu bilgisayara getirmek için yeni bir pencerede profil oluşturun. Mevcut sekmeleriniz açık kalır.</translation>
 <translation id="4958009531430054995">Yalnızca bu cihazdaki bir klasöre kaydedilsin mi?</translation>
 <translation id="4958931830785526368">Alttaki sitenin sesini kapat</translation>
 <translation id="4959262764292427323">Şifreler Google Hesabınıza kaydedildiğinden bunları herhangi bir cihazda kullanabilirsiniz</translation>
@@ -3729,6 +3737,7 @@
 <translation id="4994754230098574403">Ayarlanıyor</translation>
 <translation id="4995676741161760215">Açık, uzantı etkin</translation>
 <translation id="4996127101220660414">Telefonunuzda daha fazla kayıtlı bilgi içeren farklı bir hesap kullanılıyor. Bu hesabı bu bilgisayarda da kullanabilirsiniz. Mevcut sekmeleriniz açık kalır.</translation>
+<translation id="4996607983523315798">Değiştir</translation>
 <translation id="4997086284911172121">İnternet bağlantısı yok.</translation>
 <translation id="4999850761179946438">Gemini'a bu görsel hakkında soru sorun</translation>
 <translation id="5001526427543320409">Üçüncü taraf çerezleri</translation>
@@ -4031,6 +4040,7 @@
 <translation id="5340787663756381836">&amp;Bul ve düzenle</translation>
 <translation id="534449933710420173">Adsız klasör</translation>
 <translation id="5345916423802287046">Oturum açtığımda uygulamayı başlat</translation>
+<translation id="5346502268358693029">Bu ayar açıldığında veriler Google Hesabınıza (<ph name="EMAIL" />) kaydedilir ve tüm cihazlarınızda kullanılabilir. Devre dışı bırakıldığında veriler yalnızca bu cihaza kaydedilir. ChromeOS senkronizasyon seçenekleri için <ph name="LINK_BEGIN" />ChromeOS ayarlarına<ph name="LINK_END" /> gidin.</translation>
 <translation id="5350116201946341974">Eğlenceli</translation>
 <translation id="535123479159372765">Metin diğer cihazdan kopyalandı</translation>
 <translation id="5352257124367865087">Site izinlerini yönet</translation>
@@ -4619,6 +4629,7 @@ Hassas bilgileri vermediğinizden emin olun.</translation>
 <translation id="6022659036123304283">Chrome'u kendinize uyarlayın</translation>
 <translation id="6024317249717725918"><ph name="VISUAL_SEARCH_PROVIDER" /> ile Video Karesi &amp;Ara</translation>
 <translation id="6025215716629925253">Yığın İzleme</translation>
+<translation id="6025847581686394662">Sekme bağlam menüsünü açıp "Sekmeleri dikey olarak göster"i seçerek sekmelerinizi yana taşıyabilirsiniz.</translation>
 <translation id="6026819612896463875"><ph name="WINDOW_TITLE" /> - USB cihazı bağlandı</translation>
 <translation id="6027945736510816438">Şunu mu demek istediniz: <ph name="WEBSITE" /></translation>
 <translation id="6028117231645531007">Parmak izi ekle</translation>
@@ -4781,6 +4792,7 @@ Hassas bilgileri vermediğinizden emin olun.</translation>
 <translation id="6200780647297916498">Sekme konumu</translation>
 <translation id="6201345951596836663">Bağlantı kopyalandı</translation>
 <translation id="6203247599828309566">Bu sitedeki bir şifreyle ilgili not kaydettiniz. Notu görüntülemek için anahtar simgesini tıklayın.</translation>
+<translation id="6205807433466016885">Sekme şeridini sağ tıklayıp "Sekmeleri Dikey Olarak Göster"i seçerek sekmelerinizi tekrar yana taşıyabilirsiniz.</translation>
 <translation id="6205993460077903908"><ph name="WINDOW_TITLE" /> - Mikrofon kayıtta</translation>
 <translation id="6206199626856438589">Açık sekmeler de dahil olmak üzere görüntülenen sitelerde oturumunuz kapatılacak</translation>
 <translation id="6206311232642889873">Resmi Kop&amp;yala</translation>
@@ -5839,6 +5851,7 @@ Sızdırılmış # şifreniz daha var. Google Şifre Yöneticisi bu şifreleri h
 <translation id="7328162502911382168">(<ph name="COUNT" />)</translation>
 <translation id="732845903678043302">{BOOKMARK_COUNT,plural, =1{1 yer işareti yalnızca bu cihazda kayıtlı. Diğer cihazlarınızda kullanmak için Google Hesabınıza kaydedin.}other{{BOOKMARK_COUNT} yer işareti yalnızca bu cihazda kayıtlı. Diğer cihazlarınızda kullanmak için Google Hesabınıza kaydedin.}}</translation>
 <translation id="7328867076235380839">Geçersiz kombinasyon</translation>
+<translation id="7329498115253166766">Diğer bilgisayarınızda daha fazla kayıtlı bilgi içeren farklı bir hesap kullanılıyor. Bu hesabı bu bilgisayarda da kullanabilirsiniz. Mevcut sekmeleriniz açık kalır.</translation>
 <translation id="733058866272972585">Bu sitenin, korumalı içerik oynatmak için kimlik kullanması engellendi.</translation>
 <translation id="7332618715997319332">Başladı</translation>
 <translation id="7335974957018254119">Şu diller için yazım denetimi kullan:</translation>
@@ -6066,6 +6079,7 @@ Sızdırılmış # şifreniz daha var. Google Şifre Yöneticisi bu şifreleri h
 <translation id="7568014768212280234">Sekme grubunuz dolu olduğu için yeni üyeler bağlantıyla katılamaz</translation>
 <translation id="756876171895853918">Avatarı özelleştir</translation>
 <translation id="7568790562536448087">Güncelleniyor</translation>
+<translation id="7569074589409043705">Geri bildirim yazın</translation>
 <translation id="7569983096843329377">Siyah</translation>
 <translation id="7573594921350120855">Görüntülü sohbet gibi iletişim özelliklerinin kullanılması için siteler genellikle video kameranızı kullanır</translation>
 <translation id="7576690715254076113">Harmanla</translation>
@@ -6114,6 +6128,7 @@ Sızdırılmış # şifreniz daha var. Google Şifre Yöneticisi bu şifreleri h
 <translation id="7627749368210392160">Siteler, yerel ağınızdaki diğer cihazlara erişmek için bu özelliği kullanabilir</translation>
 <translation id="7629206210984165492">Dingin</translation>
 <translation id="7631887513477658702">Bu Tür Dosyaları &amp;Her Zaman Aç</translation>
+<translation id="7634098349019154859">Drive'ı Aç</translation>
 <translation id="7635048370253485243">Yöneticiniz tarafından sabitlendi</translation>
 <translation id="7635733478696751470">İlgili sekmeleri gruplandırmak için sağ tıklayın</translation>
 <translation id="7636175154537919400">Diğer sekmeleri geçici olarak gizlemek için sağ tıklayın</translation>
@@ -6213,6 +6228,7 @@ Sızdırılmış # şifreniz daha var. Google Şifre Yöneticisi bu şifreleri h
 <translation id="7744047395460924128">Yazdırma geçmişinizi görme</translation>
 <translation id="7744192722284567281">Veri ihlali kapsamında bulundu</translation>
 <translation id="7745554356330788383">Güncellenen "<ph name="EXTENSION_NAME" />" ayarlarınızı bu siteye uygulamak için sayfayı yeniden yükleyin</translation>
+<translation id="7746547737780904959">Hazır ayarlar</translation>
 <translation id="7750228210027921155">Pencere içinde pencere</translation>
 <translation id="7751260505918304024">Tümünü göster</translation>
 <translation id="7752832973194460442">Android Uygulama Bilgileri</translation>
@@ -6430,6 +6446,7 @@ Sızdırılmış # şifreniz daha var. Google Şifre Yöneticisi bu şifreleri h
 <translation id="798779949890829624">Bu ayar, yöneticiniz tarafından yönetilir</translation>
 <translation id="7988355189918024273">Erişilebilirlik özelliklerini etkinleştir</translation>
 <translation id="7992462686695281167">&amp;Gizli mod</translation>
+<translation id="7995510082635820598">Sekme bağlam menüsünü açıp "Sekmeleri Dikey Olarak Göster"i seçerek sekmelerinizi yana taşıyabilirsiniz.</translation>
 <translation id="7997826902155442747">Süreç Önceliği</translation>
 <translation id="7998701048266085837">URL'ler</translation>
 <translation id="7999229196265990314">Aşağıdaki dosyalar oluşturuldu:
@@ -7287,6 +7304,7 @@ Anahtar dosyanızı güvenli bir yerde saklayın. Uzantınızın yeni sürümler
 <translation id="8904787158537906492">Bağlantı panoya kopyalandı</translation>
 <translation id="890518297681039136">Bilinmeyen bir nedenden dolayı işlem başarısız oldu.</translation>
 <translation id="8905253417215700291"><ph name="GOOGLE_PASSWORD_MANAGER" />, bu web sitesi için güçlü bir şifre oluşturdu</translation>
+<translation id="8905373190779815968">Cihaz üzerinde yapay zeka için geri bildirim gönderin</translation>
 <translation id="890616557918890486">Kaynağı değiştir</translation>
 <translation id="8909833622202089127">Site, konumunuzu izliyor</translation>
 <translation id="8911478306361447917">Özellik ve uzantı kısayollarınız</translation>

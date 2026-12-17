@@ -40,6 +40,7 @@ Certaines fonctionnalités ne seront peut-être pas disponibles et les modificat
 <translation id="1330562121671411446">Détecter la langue</translation>
 <translation id="1344429655882689538">{COUNT,plural, =1{La protection avancée nécessite que vous relanciez Chromium pour appliquer une mise à jour. Une fenêtre de navigation privée ou isolée est ouverte. Elle ne se rouvrira pas après la relance.}one{La protection avancée nécessite que vous relanciez Chromium pour appliquer une mise à jour. Il y a # fenêtre de navigation privée ou une fenêtre isolée ouvertes dans les profils. Elles ne se rouvriront pas après la relance.}other{La protection avancée nécessite que vous relanciez Chromium pour appliquer une mise à jour. Il y a # fenêtres de navigation privée et isolées ouvertes dans les profils. Elles ne se rouvriront pas après la relance.}}</translation>
 <translation id="1345251407431278948">La fonctionnalité a été épinglée! Vous pouvez à nouveau accéder à la recherche d'images à partir du nouveau bouton de la barre d'outils</translation>
+<translation id="1371721670344140302">Si vous arrêtez d'utiliser <ph name="USER_EMAIL" /> comme compte dans Chromium, vous ne pourrez pas reprendre là où vous en étiez sur votre téléphone.</translation>
 <translation id="1383876407941801731">Rechercher</translation>
 <translation id="141901961143729572">Faites part de vos commentaires</translation>
 <translation id="1465192221147974788">Pour partager votre fenêtre, autorisez l'enregistrement de l'écran pour Chromium dans les Réglages système.</translation>
@@ -164,6 +165,7 @@ Certaines fonctionnalités ne seront peut-être pas disponibles et les modificat
 <translation id="2635452620547538388">Confirmez votre identité pour utiliser et enregistrer les données Chromium dans votre compte, <ph name="ACCOUNT_EMAIL" /></translation>
 <translation id="2637732208198500597">{COUNT,plural, =0{La protection avancée nécessite que vous relanciez Chromium pour appliquer une mise à jour}=1{La protection avancée nécessite que vous relanciez Chromium pour appliquer une mise à jour. Votre fenêtre de navigation privée ne sera pas rouverte.}one{La protection avancée nécessite que vous relanciez Chromium pour appliquer une mise à jour. # fenêtre de navigation privée ne sera pas rouverte.}other{La protection avancée nécessite que vous relanciez Chromium pour appliquer une mise à jour. Vos # fenêtres de navigation privée ne seront pas rouvertes.}}</translation>
 <translation id="263863604136125912">Lancer Chromium</translation>
+<translation id="2640178793698001348">Si vous arrêtez d'utiliser <ph name="USER_EMAIL" /> comme compte dans Chromium, vous ne pourrez pas reprendre là où vous en étiez sur votre autre appareil.</translation>
 <translation id="2648074677641340862">Une erreur de système d'exploitation s'est produite pendant l'installation. Veuillez télécharger de nouveau Chromium.</translation>
 <translation id="2676569452213089702">Accédez facilement à Gemini dans Chromium sur votre appareil, même si Chromium est réduit.</translation>
 <translation id="2711502716910134313">Onglet Chromium</translation>
@@ -257,6 +259,7 @@ Certaines fonctionnalités ne seront peut-être pas disponibles et les modificat
 <translation id="3728124580182886854">Associez Chromium et d'autres services Google à des fins de personnalisation et à d'autres fins</translation>
 <translation id="3729187154190517324">Approfondissez votre recherche en ajoutant plusieurs onglets, fichiers et outils à l'aide du bouton « Ajouter un onglet et plus ».</translation>
 <translation id="3751920144677881410">Grâce au bouton « Recherche dans le panneau latéral » de la barre d'outils, vous pouvez rouvrir Recherche dans le panneau latéral pour poser des questions pendant votre navigation</translation>
+<translation id="3752825155028161026">Contrôlez la manière dont l'historique de navigation est utilisé avec vos autres données dans les services Google. Pour bénéficier d'expériences plus personnalisées, activez l'Activité sur le Web et dans les applis, et incluez l'historique et l'activité Chromium.</translation>
 <translation id="3788675262216168505">Gérer les profils Chromium</translation>
 <translation id="3790262771324122253">Découvrir pourquoi Chromium bloque certains téléchargements</translation>
 <translation id="3793196697433239004">Utilise l'espace de stockage de l'appareil. Chromium retire les modèles d'IA inutilisés après 45 jours ou lorsque l'espace de stockage est faible</translation>
@@ -335,6 +338,7 @@ Certaines fonctionnalités ne seront peut-être pas disponibles et les modificat
 <translation id="4549180975214802957">Améliorez la sécurité en ligne pour tous en signalant un site que vous pensez dangereux.</translation>
 <translation id="4570813286784708942">Chromium a bloqué ce téléchargement, car vous avez désactivé la Navigation sécurisée et le fichier ne peut pas être vérifié</translation>
 <translation id="4583692638088316420">Essayez Lentille Google avec Chromium sur votre téléphone</translation>
+<translation id="4585792140112663256">Pour utiliser les deux comptes dans Chromium, créez un profil.</translation>
 <translation id="4594305310729380060">Dans le gestionnaire de mots de passe sur cet appareil</translation>
 <translation id="459535195905078186">Applications de Chromium</translation>
 <translation id="4598116752460667024">Chercher n'importe quel processus dans la liste.</translation>
@@ -348,6 +352,7 @@ Certaines fonctionnalités ne seront peut-être pas disponibles et les modificat
 <translation id="4673151026126227699">Si vous partagez aussi les rapports d'utilisation de Chromium, ceux-ci incluent les URL des pages que vous visitez</translation>
 <translation id="4673710618874938871">Connecté en tant que <ph name="USER_NAME" />, avec abonnement. Ouvrir le menu du compte</translation>
 <translation id="4677944499843243528">Le profil semble être utilisé par un autre processus de Chromium (<ph name="PROCESS_ID" />) sur un autre ordinateur (<ph name="HOST_NAME" />). Chromium a verrouillé ce profil pour éviter qu'il ne soit endommagé. Si vous êtes sûr qu'aucun autre processus n'utilise ce profil, vous pouvez le déverrouiller et relancer Chromium.</translation>
+<translation id="4678301364380025386">Si vous arrêtez d'utiliser <ph name="USER_EMAIL" /> comme compte dans Chromium, vous ne pourrez pas reprendre là où vous en étiez sur votre tablette.</translation>
 <translation id="4680828127924988555">Annuler l'installation</translation>
 <translation id="4708193446201257833">Pendant que vous êtes connecté, vous pouvez utiliser vos mots de passe et bien plus encore à partir de votre compte Google dans Chromium. <ph name="SHORTCUT" /> peut modifier les paramètres de vos services Google.</translation>
 <translation id="4708774505295300557">Un utilisateur s'est récemment connecté à Chromium sur cet ordinateur en tant que <ph name="ACCOUNT_EMAIL_LAST" />. Veuillez créer un autre utilisateur Chromium pour séparer vos données.</translation>
@@ -386,6 +391,7 @@ Certaines fonctionnalités ne seront peut-être pas disponibles et les modificat
 <translation id="5289287148052354622">Obtenir l'appli Chromium</translation>
 <translation id="5294316920224716406">Lors de la navigation en mode Navigation privée, Chromium vous avertira avant de charger un site en utilisant une connexion non sécurisée</translation>
 <translation id="5296581118566748922">Effectuer des recherches avec Chromium</translation>
+<translation id="5296599232588824197">Si vous arrêtez d'utiliser <ph name="USER_EMAIL" /> comme compte dans Chromium, vous ne pourrez pas reprendre là où vous en étiez sur votre autre ordinateur.</translation>
 <translation id="5313228254328109263">Service interne de mise à jour de Chromium</translation>
 <translation id="5324450571874973775">Utilisez-les avec d'autres fonctionnalités Gemini dans Chromium.</translation>
 <translation id="5346389065299425353">Approfondissez votre recherche en ajoutant plusieurs onglets, fichiers et outils</translation>
@@ -537,6 +543,7 @@ Si cette page ne fonctionne pas comme prévu, essayez d'autoriser l'optimisation
 <translation id="6637855549677695722">La prochaine fois que vous ouvrirez Chromium sur votre <ph name="DEVICE_TYPE" />, une invite vous proposera d'obtenir les meilleures fonctionnalités de sécurité de Chromium.</translation>
 <translation id="6637908313088374648">Chromium se lance désormais au démarrage de Windows afin que vous puissiez commencer à naviguer instantanément. Vous pouvez désactiver cette option dans les paramètres.</translation>
 <translation id="6644846457769259194">Mise à jour de votre appareil en cours (<ph name="PROGRESS_PERCENT" />)…</translation>
+<translation id="6651251230970242022">Rétablir votre compte dans Chromium à <ph name="USER_EMAIL" />?</translation>
 <translation id="665732753414869868">Chromium requiert l'autorisation d'accéder à l'appareil photo pour créer une carte 3D de votre environnement</translation>
 <translation id="6669284030132180248">Si vous enregistrez également vos favoris dans votre compte Google, vous pouvez suivre les prix des produits dans Chromium et être informé lors d'une baisse de prix</translation>
 <translation id="6676384891291319759">Accéder à Internet</translation>
@@ -607,6 +614,7 @@ Vous ne pouvez pas enregistrer de nouveaux favoris dans votre compte tant que vo
 <translation id="7252276985725323153">Commencez à naviguer instantanément : Chromium peut désormais se lancer au démarrage de Windows.</translation>
 <translation id="7274695763216404502">La fonctionnalité a été épinglée! Utilisez à nouveau la recherche d'images à partir de la barre d'outils</translation>
 <translation id="7288567540154601580">Onglets et extensions</translation>
+<translation id="7292471077214270524">Si vous arrêtez d'utiliser <ph name="USER_EMAIL" /> comme compte dans Chromium, vous ne pourrez pas reprendre là où vous en étiez sur vos autres appareils.</translation>
 <translation id="7295544978856094497">{NUM_EXTENSIONS,plural, =1{Chromium vous recommande de la retirer}one{Chromium vous recommande de la retirer}other{Chromium vous recommande de les retirer}}</translation>
 <translation id="7296334833518879294">Pour partager l'audio du système, ouvrez les paramètres système et autorisez « Enregistrement audio du système uniquement » pour Chromium. Vous devrez ensuite redémarrer Chromium.</translation>
 <translation id="7299899569525778554">Rechercher à partir du bureau</translation>

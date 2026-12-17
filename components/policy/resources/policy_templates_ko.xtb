@@ -1939,11 +1939,6 @@ AI 기록 검색은 사용자가 방문 기록을 검색하고 페이지 제목�
 
       정책을 False로 설정하면 휴지통에 있던 파일을 내 파일 또는 다운로드에서 계속 접근할 수 있게 됩니다. 숨겨진 파일을 표시하고 내 파일 또는 다운로드의 .Trash 디렉터리를 찾으면 됩니다.</translation>
 <translation id="215891883000260452">특정 출처에 대해 WebRTC 진단 로그 수집 사용 설정</translation>
-<translation id="2159092270572925582">차단 가능한(능동) 혼합 콘텐츠(HTTPS 사이트의 HTTP 콘텐츠) 표시를 허용하고 선택적으로 차단 가능한 혼합 콘텐츠 업그레이드를 사용 중지할 사이트를 지정하는 URL 패턴 목록을 설정할 수 있습니다.
-
-          정책을 설정하지 않으면 차단 가능한 혼합 콘텐츠는 차단되고 선택적으로 차단 가능한 혼합 콘텐츠는 업그레이드되며 사용자는 예외를 설정해 특정 사이트에서 혼합 콘텐츠를 허용할 수 있습니다.
-
-          유효한 URL 패턴에 관해 자세히 알아보려면 https://chromeenterprise.google/policies/url-patterns를 참고하세요. 와일드 카드(<ph name="WILDCARD_VALUE" />)를 사용할 수 있습니다.</translation>
 <translation id="2159486052528894673">사용자 클라우드 정책이 머신 클라우드 정책보다 우선 적용되도록 허용</translation>
 <translation id="2160170953213468208">이 정책을 사용 설정하면 일반적으로 <ph name="BASIC_EDITOR_NAME" />에서 처리하는 MIME 유형의 Office 문서로 이동하여 파일을 다운로드하게 됩니다.
 
@@ -3332,11 +3327,6 @@ Chrome에서 퍼스트 파티 세트 관련 통합을 지원하는지 제어합�
 <translation id="2962972237615992440"><ph name="CLOUD_PRINT_NAME" /> 프록시 사용 안함</translation>
 <translation id="2963292398266537394">음성기록 사용 중지</translation>
 <translation id="2964373560810620158">사용자가 <ph name="LACROS_NAME" /> 브라우저를 사용하지 못하도록 차단</translation>
-<translation id="2965032244124877282">차단 가능한(능동) 혼합 콘텐츠(HTTPS 사이트의 HTTP 콘텐츠) 표시를 차단하고 선택적으로 차단 가능한(수동) 혼합 콘텐츠를 업그레이드할 사이트를 지정하는 URL 패턴 목록을 설정할 수 있습니다.
-
-          정책을 설정하지 않으면 차단 가능한 혼합 콘텐츠는 차단되고 선택적으로 차단 가능한 혼합 콘텐츠는 업그레이드되지만 사용자는 예외를 설정하여 특정 사이트에서 혼합 콘텐츠를 허용할 수 있습니다.
-
-          유효한 URL 패턴에 관한 자세한 내용은 https://chromeenterprise.google/policies/url-patterns 페이지를 참고하세요. 와일드 카드(<ph name="WILDCARD_VALUE" />)를 사용할 수 있습니다.</translation>
 <translation id="2965240371261684039">정책을 설정하면 선택된 교사가 원격으로 학생의 화면을 볼 수 있는지 지정할 수 있습니다.
 
 true로 설정되거나 설정되지 않으면 교사가 학생의 화면을 볼 수 있습니다.

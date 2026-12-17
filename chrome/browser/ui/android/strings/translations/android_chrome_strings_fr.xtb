@@ -128,6 +128,7 @@ Pour voir d'autres paramètres qui utilisent les données pour améliorer votre 
 <translation id="1437543266176261764">Exécution dans <ph name="APP_NAME" /></translation>
 <translation id="1452651021404174820">Sélectionnez un appareil</translation>
 <translation id="1455845192930279203">Voulez-vous quand même télécharger "<ph name="FILE_NAME" />" (<ph name="FILE_SIZE" />) depuis <ph name="DOWNLOAD_DOMAIN" /> ?</translation>
+<translation id="1458392174670503936">Personnalisez Chrome et emportez-le partout</translation>
 <translation id="1460751212339734034">Tapez moins et gagnez du temps</translation>
 <translation id="146522654774760805">Mots de passe et saisie automatique</translation>
 <translation id="1466383950273130737">Choisissez la langue de Chrome</translation>
@@ -855,6 +856,7 @@ Seule une personne connaissant votre phrase secrète peut lire vos données chif
 <translation id="4320177379694898372">Aucune connexion Internet.</translation>
 <translation id="4326079409704643112">Pour utiliser et enregistrer des données Chrome dans votre compte Google, confirmez votre identité</translation>
 <translation id="4335835283689002019">La navigation sécurisée est désactivée</translation>
+<translation id="4340891501470176587">Connectez-vous à Chrome pour accéder à vos favoris, vos mots de passe et bien plus sur tous vos appareils</translation>
 <translation id="4343250402091037179">Pour effectuer une recherche sur un site spécifique ou une partie de Chrome, saisissez son raccourci dans la barre d'adresse suivi du raccourci clavier de votre choix.</translation>
 <translation id="4349691813584114052">Impossible de rouvrir les onglets</translation>
 <translation id="4351244548802238354">Fermer la boîte de dialogue</translation>
