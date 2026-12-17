@@ -2209,12 +2209,7 @@ void ContextualTasksUI::OnTaskChanged() {
 }
 
 void ContextualTasksUI::UpdateExpandButtonEnabled(bool enabled) {
-#if !BUILDFLAG(IS_ANDROID)
-  if (contextual_tasks_toolbar::mojom::Page* toolbar_page =
-          GetToolbarPageRemote()) {
-    toolbar_page->SetExpandButtonEnabled(enabled);
-  }
-#endif
+  ContextualTasksUIBase::UpdateExpandButtonEnabled(enabled);
 }
 
 void ContextualTasksUI::OnRestoredTabsFetched(
