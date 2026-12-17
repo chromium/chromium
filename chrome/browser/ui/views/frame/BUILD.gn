@@ -1586,6 +1586,7 @@ source_set("tab_modal_dialog_host_impl") {
     ":multi_contents_view",
     ":top_container_view",
     "//chrome/browser/ui:ui_features",
+    "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/views/frame:browser_view_header",
     "//chrome/browser/ui/views/toolbar",
     "//components/split_tabs",

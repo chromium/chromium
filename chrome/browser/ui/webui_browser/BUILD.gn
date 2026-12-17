@@ -278,11 +278,9 @@ source_set("interactive_ui_tests") {
     "//base/test:test_support",
     "//chrome/common:chrome_features",
     "//chrome/test:test_support",
-    "//components/web_modal",
     "//content/public/browser",
     "//content/test:test_support",
     "//ui/gfx/geometry",
-    "//ui/views",
     "//ui/views:test_support",
   ]
 

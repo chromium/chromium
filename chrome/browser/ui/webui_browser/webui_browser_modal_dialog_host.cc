@@ -4,9 +4,9 @@
 
 #include "chrome/browser/ui/webui_browser/webui_browser_modal_dialog_host.h"
 
+#include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/webui_browser/webui_browser_window.h"
 #include "ui/gfx/native_ui_util.h"
-#include "ui/views/widget/widget.h"
 
 WebUIBrowserModalDialogHost::WebUIBrowserModalDialogHost(
     WebUIBrowserWindow* window)
@@ -30,9 +30,9 @@ gfx::NativeView WebUIBrowserModalDialogHost::GetHostView() const {
 }
 
 bool WebUIBrowserModalDialogHost::ShouldActivateDialog() const {
-  // Same as TabModalDialogHost::ShouldActivateDialog().
-  const views::Widget* const widget = browser_window_->widget();
-  return widget && widget->IsTreeActive();
+  // ref. same in BrowerViewLayout:::WebContentsModalDialogHostViews.
+  return GlobalBrowserCollection::GetInstance()->GetLastActiveBrowser() ==
+         browser_window_->browser();
 }
 
 gfx::Point WebUIBrowserModalDialogHost::GetDialogPosition(
