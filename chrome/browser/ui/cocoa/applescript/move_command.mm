@@ -7,7 +7,9 @@
 #import <AppKit/AppKit.h>
 
 #include <algorithm>
+#include <memory>
 #include <optional>
+#include <utility>
 
 #include "base/apple/foundation_util.h"
 #include "base/memory/weak_ptr.h"
@@ -21,7 +23,10 @@
 #include "chrome/browser/ui/cocoa/applescript/error_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/tab_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/window_applescript.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
+#include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "components/tab_groups/tab_group_id.h"
 #include "content/public/browser/web_contents.h"
 
 namespace {
@@ -51,6 +56,11 @@ struct MoveDestination {
 bool IsTabSpecifier(NSScriptObjectSpecifier* spec) {
   return [spec.keyClassDescription.implementationClassName
       isEqualToString:NSStringFromClass([TabAppleScript class])];
+}
+
+bool IsWindowSpecifier(NSScriptObjectSpecifier* spec) {
+  return [spec.keyClassDescription.implementationClassName
+      isEqualToString:NSStringFromClass([WindowAppleScript class])];
 }
 
 bool CanMutateNormalBrowser(BrowserWindowInterface* browser) {
@@ -165,6 +175,12 @@ std::optional<MoveDestination> ResolveMoveDestination(
     return std::nullopt;
   }
 
+  // `move <tab(s)> to <window>` appends to the end of the target window.
+  if (WindowAppleScript* dest_window =
+          base::apple::ObjCCast<WindowAppleScript>(to_location)) {
+    return MakeWindowDestination(dest_window, /*at_beginning=*/false);
+  }
+
   NSPositionalSpecifier* positional =
       base::apple::ObjCCast<NSPositionalSpecifier>(to_location);
   if (!positional) {
@@ -173,6 +189,36 @@ std::optional<MoveDestination> ResolveMoveDestination(
   }
 
   switch (positional.position) {
+    case NSPositionReplace: {
+      // Cocoa Scripting wraps a bare object specifier passed for a `location
+      // specifier` parameter (such as `move tab 1 of window 1 to window 2`) in
+      // an `NSPositionalSpecifier` with `NSPositionReplace`. Allow moving into
+      // a `window` (appending to the end of its tabs), but reject replacing an
+      // existing `tab` or any other object.
+      NSScriptObjectSpecifier* ref_spec = positional.objectSpecifier;
+      if (!IsWindowSpecifier(ref_spec)) {
+        command.scriptErrorNumber = NSArgumentsWrongScriptError;
+        return std::nullopt;
+      }
+
+      ref_spec.evaluationErrorNumber = NSNoSpecifierError;
+      id evaluated_ref = ref_spec.objectsByEvaluatingSpecifier;
+      if (ref_spec.evaluationErrorNumber != NSNoSpecifierError) {
+        if (command.scriptErrorNumber == NSNoScriptError) {
+          command.scriptErrorNumber = NSArgumentEvaluationScriptError;
+        }
+        return std::nullopt;
+      }
+
+      WindowAppleScript* dest_window =
+          base::apple::ObjCCast<WindowAppleScript>(evaluated_ref);
+      if (!dest_window) {
+        command.scriptErrorNumber = NSArgumentsWrongScriptError;
+        return std::nullopt;
+      }
+      return MakeWindowDestination(dest_window, /*at_beginning=*/false);
+    }
+
     case NSPositionBefore:
     case NSPositionAfter: {
       // Evaluate the anchor specifier manually instead of calling
@@ -250,14 +296,31 @@ std::optional<MoveDestination> ResolveMoveDestination(
           dest_window,
           /*at_beginning=*/positional.position == NSPositionBeginning);
     }
-
-    case NSPositionReplace:
-      command.scriptErrorNumber = NSArgumentsWrongScriptError;
-      return std::nullopt;
   }
 
   command.scriptErrorNumber = NSArgumentsWrongScriptError;
   return std::nullopt;
+}
+
+int InsertDetachedTab(TabStripModel* tab_strip,
+                      std::unique_ptr<tabs::TabModel> detached_tab,
+                      int desired_index,
+                      bool was_pinned) {
+  const int pinned_count = tab_strip->IndexOfFirstNonPinnedTab();
+  const int constrained_index =
+      was_pinned ? std::clamp(desired_index, 0, pinned_count)
+                 : std::clamp(desired_index, pinned_count, tab_strip->count());
+  // If inserting an unpinned tab strictly inside a tab group, assign it to
+  // that group so group contiguity is preserved instead of tripping
+  // TabCollection::ToDirectIndex()'s CHECK.
+  const std::optional<tab_groups::TabGroupId> insertion_group =
+      (!was_pinned && tab_strip->SupportsTabGroups())
+          ? tab_strip->GetSurroundingTabGroup(constrained_index)
+          : std::nullopt;
+  const int add_types =
+      was_pinned ? AddTabTypes::ADD_PINNED : AddTabTypes::ADD_NONE;
+  return tab_strip->InsertDetachedTabAt(
+      constrained_index, std::move(detached_tab), add_types, insertion_group);
 }
 
 }  // namespace
@@ -298,36 +361,75 @@ std::optional<MoveDestination> ResolveMoveDestination(
   }
 
   BrowserWindowInterface* source_browser = &source_loc->browser.get();
+  // `TabStripModel::DetachTabAtForInsertion` CHECKs that the source tab strip
+  // has an active tab.
   if (!CanMutateNormalBrowser(source_browser) ||
-      DevToolsWindow::IsDevToolsWindow(web_contents) ||
-      !TabListInterface::CanEditTabList(*dest_browser->GetProfile())) {
+      !source_loc->tab_strip->GetActiveTab() ||
+      DevToolsWindow::IsDevToolsWindow(web_contents)) {
+    AppleScript::SetError(AppleScript::Error::kMoveTabNotAllowed);
+    return nil;
+  }
+
+  if (source_browser->GetProfile() != dest_browser->GetProfile()) {
+    AppleScript::SetError(AppleScript::Error::kMoveTabIncompatibleProfile);
+    return nil;
+  }
+
+  // Don't mutate any tab strip while a drag session is active in this profile.
+  if (!TabListInterface::CanEditTabList(*dest_browser->GetProfile())) {
     AppleScript::SetError(AppleScript::Error::kMoveTabNotAllowed);
     return nil;
   }
 
   TabStripModel* dest_tab_strip = dest_browser->GetTabStripModel();
-  if (&source_loc->tab_strip.get() != dest_tab_strip) {
-    AppleScript::SetError(AppleScript::Error::kMoveTabNotAllowed);
-    return nil;
-  }
-
+  const bool same_window = (&source_loc->tab_strip.get() == dest_tab_strip);
   const int from_index = source_loc->index;
-  const bool was_pinned = dest_tab_strip->IsTabPinned(from_index);
+  const bool was_pinned = source_loc->tab_strip->IsTabPinned(from_index);
+  base::WeakPtr<BrowserWindowInterface> dest_browser_weak =
+      destination->browser;
+  base::WeakPtr<BrowserWindowInterface> source_browser_weak =
+      source_browser->GetWeakPtr();
   base::WeakPtr<content::WebContents> web_contents_weak =
       web_contents->GetWeakPtr();
 
-  // Release `source_loc`'s `raw_ref`s before mutating the tab strip.
+  // Release `source_loc`'s `raw_ref`s before mutating any tab strip so they
+  // cannot dangle if an observer destroys the source browser synchronously.
   source_loc.reset();
 
-  const int pinned_count = dest_tab_strip->IndexOfFirstNonPinnedTab();
-  const int gap =
-      was_pinned ? std::clamp(destination->insertion_index, 0, pinned_count)
-                 : std::clamp(destination->insertion_index, pinned_count,
-                              dest_tab_strip->count());
-  const int desired_index = (from_index < gap) ? (gap - 1) : gap;
-  if (desired_index != from_index) {
-    dest_tab_strip->MoveWebContentsAt(from_index, desired_index,
-                                      /*select_after_move=*/false);
+  if (same_window) {
+    const int pinned_count = dest_tab_strip->IndexOfFirstNonPinnedTab();
+    const int gap =
+        was_pinned ? std::clamp(destination->insertion_index, 0, pinned_count)
+                   : std::clamp(destination->insertion_index, pinned_count,
+                                dest_tab_strip->count());
+    const int desired_index = (from_index < gap) ? (gap - 1) : gap;
+    if (desired_index != from_index) {
+      dest_tab_strip->MoveWebContentsAt(from_index, desired_index,
+                                        /*select_after_move=*/false);
+    }
+  } else {
+    std::unique_ptr<tabs::TabModel> detached_tab =
+        source_browser_weak->GetTabStripModel()->DetachTabAtForInsertion(
+            from_index);
+    if (!detached_tab) {
+      return nil;
+    }
+
+    if (!CanMutateNormalBrowser(dest_browser_weak.get())) {
+      // Destination became unusable during detach (e.g. closed by an observer).
+      // Re-attach to the source browser if still alive so the tab is not
+      // silently lost.
+      if (CanMutateNormalBrowser(source_browser_weak.get())) {
+        InsertDetachedTab(source_browser_weak->GetTabStripModel(),
+                          std::move(detached_tab), from_index, was_pinned);
+      }
+      AppleScript::SetError(AppleScript::Error::kMoveTabNotAllowed);
+      return nil;
+    }
+
+    InsertDetachedTab(dest_browser_weak->GetTabStripModel(),
+                      std::move(detached_tab), destination->insertion_index,
+                      was_pinned);
   }
 
   if (!web_contents_weak) {

@@ -4,20 +4,28 @@
 
 #import "chrome/browser/ui/cocoa/applescript/move_command.h"
 
+#import <AppKit/AppKit.h>
 #include <Carbon/Carbon.h>
 #import <Foundation/Foundation.h>
 
+#include <optional>
+#include <string>
 #include <vector>
 
 #import "base/apple/foundation_util.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #import "chrome/browser/ui/cocoa/applescript/applescript_test_utils.h"
 #import "chrome/browser/ui/cocoa/applescript/constants_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/tab_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/window_applescript.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
+#include "chrome/browser/ui/tabs/tab_muted_utils.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/test/base/in_process_browser_test.h"
+#include "chrome/test/base/ui_test_utils.h"
+#include "components/tab_groups/tab_group_id.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
@@ -321,6 +329,311 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveWithinWindow) {
     EXPECT_EQ(tab_b, moved.webContents);
     EXPECT_NSEQ(@2, moved.index);
   }
+}
+
+IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveAcrossWindows) {
+  ASSERT_TRUE(EnsureAppleScriptSuiteLoaded());
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  const GURL url1 = embedded_test_server()->GetURL("/title1.html");
+  const GURL url2 = embedded_test_server()->GetURL("/title2.html");
+  const GURL url3 = embedded_test_server()->GetURL("/title3.html");
+
+  // Set up two normal windows in the same profile:
+  // window1 = [A, B, C], window2 = [D, E].
+  content::WebContents* tab_a =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(content::NavigateToURL(tab_a, url1));
+
+  content::WebContents* tab_b =
+      chrome::AddSelectedTabWithURL(browser(), url1, ui::PAGE_TRANSITION_TYPED);
+  ASSERT_TRUE(content::WaitForLoadStop(tab_b));
+  ASSERT_TRUE(content::NavigateToURL(tab_b, url2));
+  ASSERT_TRUE(tab_b->GetController().CanGoBack());
+  ASSERT_TRUE(content::ExecJs(tab_b, "window.__crossWindowState = 42;"));
+  SetTabAudioMuted(tab_b, true, TabMutedReason::kAppleScript, std::string());
+
+  content::WebContents* tab_c =
+      chrome::AddSelectedTabWithURL(browser(), url3, ui::PAGE_TRANSITION_TYPED);
+  ASSERT_TRUE(content::WaitForLoadStop(tab_c));
+
+  BrowserWindowInterface* second_browser =
+      CreateBrowser(browser()->GetProfile());
+  ASSERT_TRUE(second_browser);
+  content::WebContents* tab_d =
+      second_browser->GetTabStripModel()->GetActiveWebContents();
+  content::WebContents* tab_e = chrome::AddSelectedTabWithURL(
+      second_browser, url1, ui::PAGE_TRANSITION_TYPED);
+  ASSERT_TRUE(content::WaitForLoadStop(tab_e));
+
+  WindowAppleScript* window1 =
+      [[WindowAppleScript alloc] initWithBrowser:browser()];
+  WindowAppleScript* window2 =
+      [[WindowAppleScript alloc] initWithBrowser:second_browser];
+  NSString* tab_b_id = [window1.tabs[1].uniqueID copy];
+
+  // Move tab B from window1 to end of tabs of window2 without reloading.
+  {
+    MoveEventResult result = ExecuteMoveEvent(
+        MakeTabIndexSpecifier(window1, 1).descriptor,
+        MakeInsertionLocationDescriptor(
+            MakeTabsPropertySpecifier(window2).descriptor, kAEEnd));
+    ASSERT_EQ(0, result.error_number);
+    EXPECT_EQ((std::vector<content::WebContents*>{tab_a, tab_c}),
+              GetTabWebContentsOrder(browser()));
+    EXPECT_EQ((std::vector<content::WebContents*>{tab_d, tab_e, tab_b}),
+              GetTabWebContentsOrder(second_browser));
+
+    // Active tab of destination window is unchanged, and WebContents state is
+    // preserved with no reload.
+    EXPECT_EQ(tab_e,
+              second_browser->GetTabStripModel()->GetActiveWebContents());
+    EXPECT_TRUE(tab_b->GetController().CanGoBack());
+    EXPECT_EQ(42, content::EvalJs(tab_b, "window.__crossWindowState"));
+    EXPECT_TRUE(tab_b->IsAudioMuted());
+
+    // Returned specifier points to window2, not window1.
+    TabAppleScript* moved = ResolveTabFromDescriptor(result.descriptor);
+    ASSERT_TRUE(moved);
+    EXPECT_EQ(tab_b, moved.webContents);
+    EXPECT_NSEQ(tab_b_id, moved.uniqueID);
+    EXPECT_NSEQ(window2, moved.window);
+    EXPECT_NSEQ(@3, moved.index);
+  }
+
+  // Move active tab of window1 (C) to before tab 2 of window2 (E).
+  {
+    MoveEventResult result = ExecuteMoveEvent(
+        MakeActiveTabSpecifier(window1).descriptor,
+        MakeInsertionLocationDescriptor(
+            MakeTabIndexSpecifier(window2, 1).descriptor, kAEBefore));
+    ASSERT_EQ(0, result.error_number);
+    EXPECT_EQ((std::vector<content::WebContents*>{tab_a}),
+              GetTabWebContentsOrder(browser()));
+    EXPECT_EQ((std::vector<content::WebContents*>{tab_d, tab_c, tab_e, tab_b}),
+              GetTabWebContentsOrder(second_browser));
+    TabAppleScript* moved = ResolveTabFromDescriptor(result.descriptor);
+    ASSERT_TRUE(moved);
+    EXPECT_EQ(tab_c, moved.webContents);
+    EXPECT_NSEQ(window2, moved.window);
+    EXPECT_NSEQ(@2, moved.index);
+  }
+
+  // Moving the last remaining tab out of a source window using a direct
+  // `window` destination (`move tab 1 of thirdWindow to window2`) appends it to
+  // window2 and closes the empty source window cleanly.
+  {
+    BrowserWindowInterface* third_browser =
+        CreateBrowser(browser()->GetProfile());
+    ASSERT_TRUE(third_browser);
+    content::WebContents* sole_tab =
+        third_browser->GetTabStripModel()->GetActiveWebContents();
+    WindowAppleScript* window3 =
+        [[WindowAppleScript alloc] initWithBrowser:third_browser];
+
+    ui_test_utils::BrowserDestroyedObserver destroyed_observer(third_browser);
+    MoveEventResult result =
+        ExecuteMoveEvent(MakeTabIndexSpecifier(window3, 0).descriptor,
+                         window2.objectSpecifier.descriptor);
+    ASSERT_EQ(0, result.error_number);
+    destroyed_observer.Wait();
+
+    EXPECT_EQ((std::vector<content::WebContents*>{tab_d, tab_c, tab_e, tab_b,
+                                                  sole_tab}),
+              GetTabWebContentsOrder(second_browser));
+    TabAppleScript* moved = ResolveTabFromDescriptor(result.descriptor);
+    ASSERT_TRUE(moved);
+    EXPECT_EQ(sole_tab, moved.webContents);
+    EXPECT_NSEQ(window2, moved.window);
+    EXPECT_NSEQ(@5, moved.index);
+  }
+
+  // Moving between two incognito windows of the same profile succeeds.
+  {
+    BrowserWindowInterface* incog1 = CreateIncognitoBrowser();
+    BrowserWindowInterface* incog2 = CreateIncognitoBrowser();
+    ASSERT_TRUE(incog1);
+    ASSERT_TRUE(incog2);
+    content::WebContents* incog_tab =
+        chrome::AddSelectedTabWithURL(incog1, url1, ui::PAGE_TRANSITION_TYPED);
+    ASSERT_TRUE(content::WaitForLoadStop(incog_tab));
+
+    WindowAppleScript* incog_win1 =
+        [[WindowAppleScript alloc] initWithBrowser:incog1];
+    WindowAppleScript* incog_win2 =
+        [[WindowAppleScript alloc] initWithBrowser:incog2];
+
+    MoveEventResult result = ExecuteMoveEvent(
+        MakeTabIndexSpecifier(incog_win1, 1).descriptor,
+        MakeInsertionLocationDescriptor(
+            MakeTabsPropertySpecifier(incog_win2).descriptor, kAEEnd));
+    ASSERT_EQ(0, result.error_number);
+    EXPECT_EQ(1, incog1->GetTabStripModel()->count());
+    EXPECT_EQ(2, incog2->GetTabStripModel()->count());
+    EXPECT_EQ(incog_tab, incog2->GetTabStripModel()->GetWebContentsAt(1));
+    TabAppleScript* moved = ResolveTabFromDescriptor(result.descriptor);
+    ASSERT_TRUE(moved);
+    EXPECT_EQ(incog_tab, moved.webContents);
+    EXPECT_NSEQ(incog_win2, moved.window);
+
+    CloseBrowserSynchronously(incog1);
+    CloseBrowserSynchronously(incog2);
+  }
+
+  // Moving between two guest windows succeeds.
+  {
+    BrowserWindowInterface* guest1 = CreateGuestBrowser();
+    ASSERT_TRUE(guest1);
+    BrowserWindowInterface* guest2 = CreateBrowser(guest1->GetProfile());
+    ASSERT_TRUE(guest2);
+    content::WebContents* guest_tab =
+        chrome::AddSelectedTabWithURL(guest1, url1, ui::PAGE_TRANSITION_TYPED);
+    ASSERT_TRUE(content::WaitForLoadStop(guest_tab));
+
+    WindowAppleScript* guest_win1 =
+        [[WindowAppleScript alloc] initWithBrowser:guest1];
+    WindowAppleScript* guest_win2 =
+        [[WindowAppleScript alloc] initWithBrowser:guest2];
+
+    MoveEventResult result = ExecuteMoveEvent(
+        MakeTabIndexSpecifier(guest_win1, 1).descriptor,
+        MakeInsertionLocationDescriptor(
+            MakeTabsPropertySpecifier(guest_win2).descriptor, kAEEnd));
+    ASSERT_EQ(0, result.error_number);
+    EXPECT_EQ(1, guest1->GetTabStripModel()->count());
+    EXPECT_EQ(2, guest2->GetTabStripModel()->count());
+    EXPECT_EQ(guest_tab, guest2->GetTabStripModel()->GetWebContentsAt(1));
+    TabAppleScript* moved = ResolveTabFromDescriptor(result.descriptor);
+    ASSERT_TRUE(moved);
+    EXPECT_EQ(guest_tab, moved.webContents);
+    EXPECT_NSEQ(guest_win2, moved.window);
+    EXPECT_EQ(NSApp, moved.window.container);
+
+    CloseBrowserSynchronously(guest1);
+    CloseBrowserSynchronously(guest2);
+  }
+
+  CloseBrowserSynchronously(second_browser);
+}
+
+IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MovePinnedAndGroupedTabs) {
+  ASSERT_TRUE(EnsureAppleScriptSuiteLoaded());
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  const GURL url1 = embedded_test_server()->GetURL("/title1.html");
+  const GURL url2 = embedded_test_server()->GetURL("/title2.html");
+
+  // window1 = [P0(pinned), P1(pinned), U0, U1].
+  content::WebContents* p0 =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(content::NavigateToURL(p0, url1));
+  content::WebContents* p1 =
+      chrome::AddSelectedTabWithURL(browser(), url2, ui::PAGE_TRANSITION_TYPED);
+  ASSERT_TRUE(content::WaitForLoadStop(p1));
+  content::WebContents* u0 =
+      chrome::AddSelectedTabWithURL(browser(), url1, ui::PAGE_TRANSITION_TYPED);
+  ASSERT_TRUE(content::WaitForLoadStop(u0));
+  content::WebContents* u1 =
+      chrome::AddSelectedTabWithURL(browser(), url2, ui::PAGE_TRANSITION_TYPED);
+  ASSERT_TRUE(content::WaitForLoadStop(u1));
+  browser()->GetTabStripModel()->SetTabPinned(0, true);
+  browser()->GetTabStripModel()->SetTabPinned(1, true);
+
+  WindowAppleScript* window1 =
+      [[WindowAppleScript alloc] initWithBrowser:browser()];
+
+  // Within window1: moving pinned tab P0 to `end of tabs` constrains it to the
+  // end of the pinned section ([P1, P0, U0, U1]) and keeps it pinned.
+  {
+    MoveEventResult result = ExecuteMoveEvent(
+        MakeTabIndexSpecifier(window1, 0).descriptor,
+        MakeInsertionLocationDescriptor(
+            MakeTabsPropertySpecifier(window1).descriptor, kAEEnd));
+    ASSERT_EQ(0, result.error_number);
+    EXPECT_EQ((std::vector<content::WebContents*>{p1, p0, u0, u1}),
+              GetTabWebContentsOrder(browser()));
+    EXPECT_TRUE(browser()->GetTabStripModel()->IsTabPinned(0));
+    EXPECT_TRUE(browser()->GetTabStripModel()->IsTabPinned(1));
+    EXPECT_FALSE(browser()->GetTabStripModel()->IsTabPinned(2));
+  }
+
+  // Within window1: moving unpinned tab U1 to `beginning of tabs` constrains it
+  // to the start of the unpinned section ([P1, P0, U1, U0]) and keeps it
+  // unpinned.
+  {
+    MoveEventResult result = ExecuteMoveEvent(
+        MakeTabIndexSpecifier(window1, 3).descriptor,
+        MakeInsertionLocationDescriptor(
+            MakeTabsPropertySpecifier(window1).descriptor, kAEBeginning));
+    ASSERT_EQ(0, result.error_number);
+    EXPECT_EQ((std::vector<content::WebContents*>{p1, p0, u1, u0}),
+              GetTabWebContentsOrder(browser()));
+    EXPECT_TRUE(browser()->GetTabStripModel()->IsTabPinned(0));
+    EXPECT_TRUE(browser()->GetTabStripModel()->IsTabPinned(1));
+    EXPECT_FALSE(browser()->GetTabStripModel()->IsTabPinned(2));
+  }
+
+  // Set up window2 with a pinned tab and a 2-tab group:
+  // window2 = [P2(pinned), G0(grouped), G1(grouped), U2].
+  BrowserWindowInterface* second_browser =
+      CreateBrowser(browser()->GetProfile());
+  ASSERT_TRUE(second_browser);
+  content::WebContents* p2 =
+      second_browser->GetTabStripModel()->GetActiveWebContents();
+  content::WebContents* g0 = chrome::AddSelectedTabWithURL(
+      second_browser, url1, ui::PAGE_TRANSITION_TYPED);
+  ASSERT_TRUE(content::WaitForLoadStop(g0));
+  content::WebContents* g1 = chrome::AddSelectedTabWithURL(
+      second_browser, url2, ui::PAGE_TRANSITION_TYPED);
+  ASSERT_TRUE(content::WaitForLoadStop(g1));
+  content::WebContents* u2 = chrome::AddSelectedTabWithURL(
+      second_browser, url1, ui::PAGE_TRANSITION_TYPED);
+  ASSERT_TRUE(content::WaitForLoadStop(u2));
+  second_browser->GetTabStripModel()->SetTabPinned(0, true);
+  tab_groups::TabGroupId group_id =
+      second_browser->GetTabStripModel()->AddToNewGroup({1, 2});
+
+  WindowAppleScript* window2 =
+      [[WindowAppleScript alloc] initWithBrowser:second_browser];
+
+  // Cross-window move of a pinned tab preserves its pinned state and places it
+  // in window2's pinned section even when requested at `end of tabs`.
+  {
+    MoveEventResult result = ExecuteMoveEvent(
+        MakeTabIndexSpecifier(window1, 0).descriptor,
+        MakeInsertionLocationDescriptor(
+            MakeTabsPropertySpecifier(window2).descriptor, kAEEnd));
+    ASSERT_EQ(0, result.error_number);
+    EXPECT_EQ((std::vector<content::WebContents*>{p2, p1, g0, g1, u2}),
+              GetTabWebContentsOrder(second_browser));
+    EXPECT_TRUE(second_browser->GetTabStripModel()->IsTabPinned(0));
+    EXPECT_TRUE(second_browser->GetTabStripModel()->IsTabPinned(1));
+    EXPECT_FALSE(second_browser->GetTabStripModel()->IsTabPinned(2));
+  }
+
+  // Cross-window move of an unpinned tab strictly inside window2's tab group
+  // (`before G1`, index 3) joins the group instead of crashing on group
+  // contiguity.
+  {
+    // window1 is currently [P0, U1, U0]. Move U1 (index 1) before G1 (index 3).
+    MoveEventResult result = ExecuteMoveEvent(
+        MakeTabIndexSpecifier(window1, 1).descriptor,
+        MakeInsertionLocationDescriptor(
+            MakeTabIndexSpecifier(window2, 3).descriptor, kAEBefore));
+    ASSERT_EQ(0, result.error_number);
+    EXPECT_EQ((std::vector<content::WebContents*>{p2, p1, g0, u1, g1, u2}),
+              GetTabWebContentsOrder(second_browser));
+    EXPECT_EQ(group_id,
+              second_browser->GetTabStripModel()->GetTabGroupForTab(2));
+    EXPECT_EQ(group_id,
+              second_browser->GetTabStripModel()->GetTabGroupForTab(3));
+    EXPECT_EQ(group_id,
+              second_browser->GetTabStripModel()->GetTabGroupForTab(4));
+    EXPECT_EQ(std::nullopt,
+              second_browser->GetTabStripModel()->GetTabGroupForTab(5));
+  }
+
+  CloseBrowserSynchronously(second_browser);
 }
 
 }  // namespace
