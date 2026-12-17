@@ -80,6 +80,7 @@ export import ImageInfo = generated.ImageInfo;
 export import ImageOriginAnnotations = generated.ImageOriginAnnotations;
 export import InvocationPayload = generated.InvocationPayload;
 export import InvokeOptions = generated.InvokeOptions;
+export import Journal = generated.Journal;
 export import MetaTag = generated.MetaTag;
 export import NavigationConfirmationRequest =
     generated.NavigationConfirmationRequest;
@@ -1872,12 +1873,6 @@ export type SerializedOrigin = string;
  * @deprecated Prefer `SerializedOrigin` for new fields.
  */
 export type LegacyOrigin = string;
-
-/** An encoded journal. */
-export declare interface Journal {
-  /** Encoded journal data. */
-  data: ArrayBuffer;
-}
 
 /**
  * Provides journal related functionality to the Glic web client.

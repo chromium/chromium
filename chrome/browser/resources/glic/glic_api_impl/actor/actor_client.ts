@@ -81,6 +81,7 @@ import {                                         //
   gmailOtpOptInResponseFromClient,               //
   idFromClient,                                  //
   idToClient,                                    //
+  journalToClient,                               //
   navigationConfirmationRequestToClientBase,     //
   optionalToClient,                              //
   originToClient,                                //
@@ -663,13 +664,8 @@ export class GlicBrowserHostJournalImpl implements GlicBrowserHostJournal {
   }
 
   async snapshot(clear: boolean): Promise<Journal> {
-    const result = await this.actorHandler.journalSnapshot(clear);
-    // TODO: Replace with generated journalToClient once Journal is annotated
-    // with `@generate glic_api` in glic.mojom.
-    const journalArray = new Uint8Array(result.journal.data);
-    return {
-      data: journalArray.buffer,
-    };
+    return journalToClient(
+        (await this.actorHandler.journalSnapshot(clear)).journal);
   }
 
   start(maxBytes: number, captureScreenshots: boolean): void {

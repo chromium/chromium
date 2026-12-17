@@ -2574,10 +2574,13 @@ struct AnnotatedPageData {
 /// TODO(crbug.com/380495633): Finalize and implement image annotations.
 struct ImageOriginAnnotations {};
 
-// An encoded journal. This is an encoded perfetto protobuf.
-// See `chrome/browser/actor/aggregated_journal_serializer.h`
+// @generate glic_api
+// An encoded journal.
+/// This is an encoded perfetto protobuf.
+/// See `components/actor/core/aggregated_journal_serializer.h`.
 struct Journal {
   // Encoded journal data.
+  // @glic_type ArrayBuffer
   array<uint8> data;
 };
 

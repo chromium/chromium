@@ -1732,6 +1732,12 @@ export declare interface AnnotatedPageData {
 // for annotating the captured screenshots.
 export declare interface ImageOriginAnnotations {}
 
+// An encoded journal.
+export declare interface Journal {
+  // Encoded journal data.
+  data: ArrayBuffer;
+}
+
 // The captured region with an ID.
 export declare interface PendingCapturedRegion {
   // The ID of the captured region.
