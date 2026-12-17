@@ -234,14 +234,13 @@ void ImageTransportSurfaceOverlayMacEGL::Present(
 }
 
 void ImageTransportSurfaceOverlayMacEGL::CommitPresentedFrameToCA() {
-  //  Do a GL fence for flush to apply back-pressure before drawing.
-  {
-    base::TimeTicks start_time = base::TimeTicks::Now();
-    ca_layer_tree_coordinator_->ApplyBackpressure();
-    UMA_HISTOGRAM_CUSTOM_MICROSECONDS_TIMES(
-        "Gpu.Mac.BackpressureUs", base::TimeTicks::Now() - start_time,
-        kHistogramMinTime, kHistogramMaxTime, kHistogramTimeBuckets);
-  }
+  // Do a GL fence for flush to apply back-pressure before drawing.
+  const base::TimeTicks start_time = base::TimeTicks::Now();
+  ca_layer_tree_coordinator_->ApplyBackpressure();
+  const base::TimeTicks after_backpressure_time = base::TimeTicks::Now();
+  UMA_HISTOGRAM_CUSTOM_MICROSECONDS_TIMES(
+      "Gpu.Mac.BackpressureUs", after_backpressure_time - start_time,
+      kHistogramMinTime, kHistogramMaxTime, kHistogramTimeBuckets);
 
   // Update the CALayer tree in the GPU process.
   {
@@ -249,7 +248,7 @@ void ImageTransportSurfaceOverlayMacEGL::CommitPresentedFrameToCA() {
     base::TimeDelta frame_interval;
     const ui::DisplayLinkMac* display_link_mac = nullptr;
 #if BUILDFLAG(IS_MAC)
-    display_time = GetDisplaytime(base::TimeTicks::Now());
+    display_time = GetDisplaytime(after_backpressure_time);
     frame_interval = frame_interval_;
     display_link_mac = display_link_mac_.get();
 #endif
@@ -336,10 +335,12 @@ void ImageTransportSurfaceOverlayMacEGL::OnVSyncPresentation(
 
   base::TimeDelta callback_delay;
   base::TimeDelta callback_timebase_to_display;
-  if (params.callback_times_valid && params.display_times_valid) {
+  if (params.callback_times_valid) {
     callback_delay = base::TimeTicks::Now() - params.callback_timebase;
-    callback_timebase_to_display =
-        params.display_timebase - params.callback_timebase;
+    if (params.display_times_valid) {
+      callback_timebase_to_display =
+          params.display_timebase - params.callback_timebase;
+    }
   }
   TRACE_EVENT2("gpu", "OnVSyncPresentation", "callback_timebase_to_display",
                callback_timebase_to_display.InMicroseconds(), "callback_delay",
@@ -354,7 +355,7 @@ void ImageTransportSurfaceOverlayMacEGL::OnVSyncPresentation(
 
   if (params.callback_times_valid &&
       base::ShouldRecordSubsampledMetric(0.001)) {
-    RecordVSyncCallbackDelay(base::TimeTicks::Now() - params.callback_timebase);
+    RecordVSyncCallbackDelay(callback_delay);
   }
 
   if (ca_layer_tree_coordinator_->NumPendingSwaps()) {
