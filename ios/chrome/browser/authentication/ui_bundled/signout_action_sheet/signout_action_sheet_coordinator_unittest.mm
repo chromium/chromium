@@ -6,6 +6,12 @@
 
 #import <UIKit/UIKit.h>
 
+#import <cstddef>
+#import <utility>
+
+#import "base/apple/foundation_util.h"
+#import "base/containers/enum_set.h"
+#import "base/functional/callback.h"
 #import "base/memory/raw_ptr.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/metrics/user_action_tester.h"
@@ -13,6 +19,7 @@
 #import "base/test/run_until.h"
 #import "components/prefs/pref_service.h"
 #import "components/signin/public/base/signin_metrics.h"
+#import "components/sync/base/data_type.h"
 #import "components/sync/test/mock_sync_service.h"
 #import "ios/chrome/app/profile/profile_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
@@ -37,8 +44,11 @@
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/chrome/test/scoped_key_window.h"
 #import "ios/web/public/test/web_task_environment.h"
+#import "testing/gmock/include/gmock/gmock.h"
+#import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
+#import "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
 #import "ui/base/l10n/l10n_util.h"
@@ -353,5 +363,117 @@ TEST_F(SignoutActionSheetCoordinatorTest,
   EXPECT_EQ(nil, captured_message.action);
 }
 
-// TODO(crbug.com/40075765): Add test for recording signout outcome upon warning
-// dialog for unsynced data (i.e. for Sync.SignoutWithUnsyncedData).
+// Tests that confirming the sign-out warning dialog when there is unsynced data
+// records `Sync.SignoutWithUnsyncedData` with `true` and signs out the user.
+TEST_F(SignoutActionSheetCoordinatorTest, SignoutConfirmedWithUnsyncedData) {
+  authentication_service()->SignIn(identity_,
+                                   signin_metrics::AccessPoint::kStartPage);
+
+  CreateCoordinator();
+  // Simulate the sync service reporting unsynced bookmarks and preferences.
+  ON_CALL(*sync_service_mock_, GetTypesWithUnsyncedData)
+      .WillByDefault(
+          [](syncer::DataTypeSet requested_types,
+             base::OnceCallback<void(
+                 absl::flat_hash_map<syncer::DataType, size_t>)> callback) {
+            constexpr syncer::DataTypeSet kUnsyncedTypes = {
+                syncer::BOOKMARKS, syncer::PREFERENCES};
+            syncer::DataTypeSet returned_types =
+                base::Intersection(kUnsyncedTypes, requested_types);
+            absl::flat_hash_map<syncer::DataType, size_t> type_counts;
+            for (auto type : returned_types) {
+              type_counts[type] = 1u;
+            }
+            std::move(callback).Run(std::move(type_counts));
+          });
+
+  OCMExpect([snackbar_handler_ showSnackbarMessage:[OCMArg any]
+                                      bottomOffset:0]);
+  EXPECT_CALL(completion_callback_, Run(true));
+
+  base::HistogramTester histogram_tester;
+  base::UserActionTester user_action_tester;
+
+  // Start the coordinator, which shows the sign-out warning dialog.
+  [signout_coordinator_ start];
+  EXPECT_EQ(1, user_action_tester.GetActionCount(
+                   "Signin_Signout_ConfirmationRequestPresented"));
+
+  UIAlertController* alert = base::apple::ObjCCastStrict<UIAlertController>(
+      view_controller_.presentedViewController);
+  ASSERT_NE(nil, alert);
+  NSArray<UIAlertAction*>* actions = alert.actions;
+  ASSERT_EQ(2u, actions.count);
+  UIAlertAction* confirm_action = actions[0];
+  ASSERT_EQ(UIAlertActionStyleDestructive, confirm_action.style);
+
+  // Simulate the user tapping the sign-out action of the dialog.
+  void (^action_handler)(UIAlertAction*) =
+      [confirm_action valueForKey:@"handler"];
+  ASSERT_NE(nil, action_handler);
+  action_handler(confirm_action);
+
+  ASSERT_TRUE(base::test::RunUntil([this]() { return !signout_coordinator_; }));
+  EXPECT_OCMOCK_VERIFY((id)snackbar_handler_);
+  EXPECT_FALSE(authentication_service()->HasPrimaryIdentity());
+  EXPECT_EQ(1, user_action_tester.GetActionCount(
+                   "Signin_Signout_Confirm_Regular_UNO"));
+  histogram_tester.ExpectUniqueSample("Sync.SignoutWithUnsyncedData", true, 1u);
+}
+
+// Tests that cancelling the sign-out warning dialog when there is unsynced data
+// records `Sync.SignoutWithUnsyncedData` with `false` and keeps the user signed
+// in.
+TEST_F(SignoutActionSheetCoordinatorTest, SignoutCancelledWithUnsyncedData) {
+  authentication_service()->SignIn(identity_,
+                                   signin_metrics::AccessPoint::kStartPage);
+
+  CreateCoordinator();
+  // Simulate the sync service reporting unsynced bookmarks and preferences.
+  ON_CALL(*sync_service_mock_, GetTypesWithUnsyncedData)
+      .WillByDefault(
+          [](syncer::DataTypeSet requested_types,
+             base::OnceCallback<void(
+                 absl::flat_hash_map<syncer::DataType, size_t>)> callback) {
+            constexpr syncer::DataTypeSet kUnsyncedTypes = {
+                syncer::BOOKMARKS, syncer::PREFERENCES};
+            syncer::DataTypeSet returned_types =
+                base::Intersection(kUnsyncedTypes, requested_types);
+            absl::flat_hash_map<syncer::DataType, size_t> type_counts;
+            for (auto type : returned_types) {
+              type_counts[type] = 1u;
+            }
+            std::move(callback).Run(std::move(type_counts));
+          });
+
+  EXPECT_CALL(completion_callback_, Run(false));
+
+  base::HistogramTester histogram_tester;
+  base::UserActionTester user_action_tester;
+
+  // Start the coordinator, which shows the sign-out warning dialog.
+  [signout_coordinator_ start];
+  EXPECT_EQ(1, user_action_tester.GetActionCount(
+                   "Signin_Signout_ConfirmationRequestPresented"));
+
+  UIAlertController* alert = base::apple::ObjCCastStrict<UIAlertController>(
+      view_controller_.presentedViewController);
+  ASSERT_NE(nil, alert);
+  NSArray<UIAlertAction*>* actions = alert.actions;
+  ASSERT_EQ(2u, actions.count);
+  UIAlertAction* cancel_action = actions[1];
+  ASSERT_EQ(UIAlertActionStyleCancel, cancel_action.style);
+
+  // Simulate the user tapping the cancel action of the dialog.
+  void (^action_handler)(UIAlertAction*) =
+      [cancel_action valueForKey:@"handler"];
+  ASSERT_NE(nil, action_handler);
+  action_handler(cancel_action);
+
+  EXPECT_EQ(nil, signout_coordinator_);
+  EXPECT_TRUE(authentication_service()->HasPrimaryIdentity());
+  EXPECT_EQ(1, user_action_tester.GetActionCount(
+                   "Signin_Signout_Cancel_Regular_UNO"));
+  histogram_tester.ExpectUniqueSample("Sync.SignoutWithUnsyncedData", false,
+                                      1u);
+}
