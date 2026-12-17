@@ -93,6 +93,7 @@ source_set("tasks_handling_header") {
 
   deps = [
     ":app",
+    ":mode",
     "//base",
   ]
 

@@ -77,6 +77,10 @@
   return NO;
 }
 
+- (std::optional<ApplicationMode>)initialUIMode {
+  return std::nullopt;
+}
+
 + (instancetype)taskForURLContext:(UIOpenURLContext*)URLContext
                        sceneState:(SceneState*)sceneState
                       isColdStart:(BOOL)isColdStart {

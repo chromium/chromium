@@ -61,12 +61,18 @@ ApplicationMode ApplicationModeForIncognito(bool incognito) {
   }
 }
 
+- (std::optional<ApplicationMode>)initialUIMode {
+  if (!ActivityIsTabMove(_userActivity)) {
+    return std::nullopt;
+  }
+  return ApplicationModeForIncognito(
+      GetIncognitoFromTabMoveActivity(_userActivity));
+}
+
 #pragma mark - Private
 
 // Moves the tab of the activity to the browser of the scene matching its mode,
 // or opens a new tab if the tab doesn't exist anymore.
-// TODO(crbug.com/462018636): Create the UI of new windows in the mode of the
-// moved tab, so that moved incognito tabs are visible.
 - (void)moveTab {
   const BOOL incognito = GetIncognitoFromTabMoveActivity(_userActivity);
   id<BrowserProviderInterface> interface =

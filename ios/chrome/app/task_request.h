@@ -7,7 +7,10 @@
 
 #import <Foundation/Foundation.h>
 
+#import <optional>
+
 #import "base/functional/callback_forward.h"
+#import "ios/chrome/app/application_mode.h"
 
 @class UIOpenURLContext;
 @class NSUserActivity;
@@ -58,6 +61,10 @@ using ShortcutCompletionHandler = void (^)(BOOL succeeded);
 
 // True if the task was created during a cold start.
 @property(nonatomic, readonly) BOOL isColdStart;
+
+// Mode in which the initial UI of the scene must be created for the task, if
+// the task requires one (e.g. a tab moved to a new window).
+@property(nonatomic, readonly) std::optional<ApplicationMode> initialUIMode;
 
 // Factory methods for the different task types.
 + (instancetype)taskForURLContext:(UIOpenURLContext*)URLContext

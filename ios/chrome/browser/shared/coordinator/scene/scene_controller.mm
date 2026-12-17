@@ -45,6 +45,7 @@
 #import "ios/chrome/app/change_profile_continuation.h"
 #import "ios/chrome/app/profile/profile_state.h"
 #import "ios/chrome/app/profile/profile_state_observer.h"
+#import "ios/chrome/app/task_request.h"
 #import "ios/chrome/app/tests_hook.h"
 #import "ios/chrome/browser/app_store_rating/model/app_store_rating_scene_agent.h"
 #import "ios/chrome/browser/app_store_rating/model/features.h"
@@ -1882,12 +1883,20 @@ UrlLoadParams UpdateParamsForDinoGame(UrlLoadParams params) {
   // correct mode for that activity. Because all activities must be in the same
   // mode, as soon as any activity reports being in incognito, switch to that
   // mode.
-  for (NSUserActivity* activity in self.sceneState.connectionOptions
-           .userActivities) {
-    if (ActivityIsTabMove(activity)) {
-      return GetIncognitoFromTabMoveActivity(activity)
-                 ? ApplicationMode::INCOGNITO
-                 : ApplicationMode::NORMAL;
+  if (IsEnableNewStartupFlowEnabled()) {
+    for (TaskRequest* task in self.sceneState.pendingTasks) {
+      if (std::optional<ApplicationMode> mode = task.initialUIMode) {
+        return *mode;
+      }
+    }
+  } else {
+    for (NSUserActivity* activity in self.sceneState.connectionOptions
+             .userActivities) {
+      if (ActivityIsTabMove(activity)) {
+        return GetIncognitoFromTabMoveActivity(activity)
+                   ? ApplicationMode::INCOGNITO
+                   : ApplicationMode::NORMAL;
+      }
     }
   }
 

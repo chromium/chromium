@@ -270,6 +270,26 @@ TEST_F(TaskRequestForWindowActivityTest, TabMoveOfMissingTabOpensNTP) {
   EXPECT_EQ(GURL(kChromeUINewTabURL), tab_opener_.openedTabURL);
 }
 
+// Tests that a tab move activity requires the initial UI in the mode of the
+// moved tab.
+TEST_F(TaskRequestForWindowActivityTest, TabMoveInitialUIMode) {
+  EXPECT_EQ(ApplicationMode::NORMAL,
+            CreateTask(ActivityToMoveTab(web::WebStateID::NewUnique(), NO))
+                .initialUIMode);
+  EXPECT_EQ(ApplicationMode::INCOGNITO,
+            CreateTask(ActivityToMoveTab(web::WebStateID::NewUnique(), YES))
+                .initialUIMode);
+}
+
+// Tests that a URL load activity doesn't require any initial UI mode.
+TEST_F(TaskRequestForWindowActivityTest, URLLoadHasNoInitialUIMode) {
+  EXPECT_EQ(std::nullopt,
+            CreateTask(ActivityToLoadURL(WindowActivityContextMenuOrigin,
+                                         GURL("https://example.com"),
+                                         web::Referrer(), YES))
+                .initialUIMode);
+}
+
 // Tests that window activities aren't recorded as external intents.
 TEST_F(TaskRequestForWindowActivityTest, DoesNotRecordIntentMetrics) {
   base::HistogramTester histogram_tester;
