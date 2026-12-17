@@ -460,6 +460,7 @@ class CONTENT_EXPORT NavigationRequest
   bool HasUserGesture() override;
   bool StartedWithTransientActivation() override;
   bool StartedByAd() override;
+  const network::mojom::SourceLocation& GetSourceLocation() const override;
   ui::PageTransition GetPageTransition() override;
   NavigationUIData* GetNavigationUIData() override;
   bool IsExternalProtocol() override;

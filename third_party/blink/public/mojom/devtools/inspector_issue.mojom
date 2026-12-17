@@ -335,6 +335,7 @@ enum GenericIssueErrorType {
   kResponseWasBlockedByORB,
   kNavigationEntryMarkedSkippable,
   kBackUINavigationWouldSkipAd,
+  kAdScriptMainFrameNavigation,
   kAutofillAndManualTextPolicyControlledFeaturesInfo,
   kAutofillPolicyControlledFeatureInfo,
   kManualTextPolicyControlledFeatureInfo,
@@ -352,6 +353,7 @@ struct GenericIssueDetails {
   // 0 is not a valid node id and is used to indicate absence.
   int32 violating_node_id = 0;
   string? violating_node_attribute;
+  AffectedLocation? source_code_location;
 };
 
 enum DeprecationIssueType {

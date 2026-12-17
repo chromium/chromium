@@ -398,6 +398,7 @@ experimental domain Audits
       ResponseWasBlockedByORB
       NavigationEntryMarkedSkippable
       BackUINavigationWouldSkipAd
+      AdScriptMainFrameNavigation
       AutofillAndManualTextPolicyControlledFeaturesInfo
       AutofillPolicyControlledFeatureInfo
       ManualTextPolicyControlledFeatureInfo
@@ -417,6 +418,7 @@ experimental domain Audits
       optional DOM.BackendNodeId violatingNodeId
       optional string violatingNodeAttribute
       optional AffectedRequest request
+      optional SourceCodeLocation sourceCodeLocation
 
   # This issue tracks information needed to print a deprecation message.
   # https://source.chromium.org/chromium/chromium/src/+/main:third_party/blink/renderer/core/frame/third_party/blink/renderer/core/frame/deprecation/README.md

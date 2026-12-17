@@ -11,6 +11,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/subresource_filter/subresource_filter_browser_test_harness.h"
+#include "chrome/browser/ui/blocked_content/ad_script_navigation_throttle.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
@@ -2054,6 +2055,261 @@ IN_PROC_BROWSER_TEST_F(AdTaggingBrowserTest,
 
   histogram_tester.ExpectBucketCount("Blink.UseCounter.Features",
                                      blink::mojom::WebFeature::kAdImageHDR, 1);
+}
+
+constexpr char kAdScriptNavStartVisibilityHistogram[] =
+    "Navigation.AdScriptMainFrameNavigation.WithoutUserGesture."
+    "StartVisibility";
+
+// Shared scaffolding for the ad script main frame navigation intervention
+// tests. Subclasses differ only in whether the intervention feature is on.
+class AdScriptNavigationBrowserTestBase : public AdTaggingBrowserTest {
+ protected:
+  // Returns the ad tagging test page served from `host`.
+  GURL GetFrameFactoryURL(const std::string& host) {
+    return embedded_test_server()->GetURL(host,
+                                          "/ad_tagging/frame_factory.html");
+  }
+
+  // Navigates the tab to the ad tagging test page on `host` and returns its
+  // URL.
+  GURL NavigateToFrameFactory(const std::string& host) {
+    GURL url = GetFrameFactoryURL(host);
+    EXPECT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+    return url;
+  }
+
+  // Hides the tab so that subsequent navigations are treated as happening in
+  // the background.
+  void HideWebContents() {
+    GetWebContents()->UpdateWebContentsVisibility(content::Visibility::VISIBLE);
+    GetWebContents()->UpdateWebContentsVisibility(content::Visibility::HIDDEN);
+  }
+
+  // Runs location.assign(`url`) from a script that is tagged as an ad, waits
+  // for the resulting navigation to finish, and returns whether it committed.
+  bool NavigateFromAdScript(const GURL& url, bool user_gesture = false) {
+    content::TestNavigationObserver observer(GetWebContents());
+    EXPECT_TRUE(content::ExecJs(
+        GetWebContents()->GetPrimaryMainFrame(),
+        content::JsReplace("executeLocationAssignFromAdScript($1)", url),
+        user_gesture ? content::EXECUTE_SCRIPT_DEFAULT_OPTIONS
+                     : content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+    observer.Wait();
+    return observer.last_navigation_succeeded();
+  }
+
+  // Waits for a buffered W3C intervention report in `rfh` and returns its
+  // `{id, message}` pair.
+  std::pair<std::string, std::string> WaitForInterventionReport(
+      content::RenderFrameHost* rfh) {
+    base::Value result =
+        content::EvalJs(rfh, R"(
+      new Promise(resolve => {
+        new ReportingObserver((reports, observer) => {
+          observer.disconnect();
+          resolve({id: reports[0].body.id, message: reports[0].body.message});
+        }, {types: ['intervention'], buffered: true}).observe();
+      });
+    )",
+                        content::EXECUTE_SCRIPT_NO_USER_GESTURE)
+            .TakeValue();
+    const base::DictValue& dict = result.GetDict();
+    return {*dict.FindString("id"), *dict.FindString("message")};
+  }
+
+  base::test::ScopedFeatureList feature_list_;
+};
+
+class AdScriptNavigationInterventionBrowserTest
+    : public AdScriptNavigationBrowserTestBase {
+ public:
+  AdScriptNavigationInterventionBrowserTest() {
+    feature_list_.InitAndEnableFeature(
+        kBlockAdScriptMainFrameNavigationsWithoutUserGesture);
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(AdScriptNavigationInterventionBrowserTest,
+                       LocationAssign_BlockedForeground) {
+  GURL url = NavigateToFrameFactory("a.com");
+  GURL new_url = GetFrameFactoryURL("c.com");
+
+  base::HistogramTester histogram_tester;
+
+  // The navigation should be blocked and not commit.
+  EXPECT_FALSE(NavigateFromAdScript(new_url));
+  EXPECT_EQ(url, GetWebContents()->GetLastCommittedURL());
+
+  histogram_tester.ExpectUniqueSample(kAdScriptNavStartVisibilityHistogram,
+                                      true, 1);
+
+  // Verify the W3C Intervention Report is delivered to JS ReportingObservers.
+  EXPECT_EQ(
+      "AdScriptNavigationIntervention",
+      WaitForInterventionReport(GetWebContents()->GetPrimaryMainFrame()).first);
+}
+
+IN_PROC_BROWSER_TEST_F(AdScriptNavigationInterventionBrowserTest,
+                       SameOriginChildFrame_BlockedAndReportsToMainFrame) {
+  GURL url = NavigateToFrameFactory("a.com");
+  GURL child_url = GetFrameFactoryURL("a.com");
+  content::RenderFrameHost* ad_child =
+      CreateSrcFrameFromAdScript(GetWebContents(), child_url);
+  GURL new_url = GetFrameFactoryURL("c.com");
+
+  base::HistogramTester histogram_tester;
+
+  content::TestNavigationObserver observer(GetWebContents());
+  EXPECT_TRUE(content::ExecJs(
+      ad_child, content::JsReplace("top.location.assign($1)", new_url),
+      content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+  observer.Wait();
+
+  EXPECT_FALSE(observer.last_navigation_succeeded());
+  EXPECT_EQ(url, GetWebContents()->GetLastCommittedURL());
+
+  histogram_tester.ExpectUniqueSample(kAdScriptNavStartVisibilityHistogram,
+                                      true, 1);
+
+  // Both the initiating same-origin child frame and the main frame should
+  // receive the W3C Intervention Report, with the main frame's report
+  // identifying the child iframe.
+  EXPECT_EQ("AdScriptNavigationIntervention",
+            WaitForInterventionReport(ad_child).first);
+  auto [main_report_id, main_report_message] =
+      WaitForInterventionReport(GetWebContents()->GetPrimaryMainFrame());
+  EXPECT_EQ("AdScriptNavigationIntervention", main_report_id);
+  EXPECT_THAT(main_report_message, ::testing::HasSubstr(child_url.spec()));
+}
+
+IN_PROC_BROWSER_TEST_F(AdScriptNavigationInterventionBrowserTest,
+                       CrossOriginChildFrame_BlockedAndReportsToMainFrame) {
+  GURL url = NavigateToFrameFactory("a.com");
+  GURL child_url = GetFrameFactoryURL("b.com");
+  content::RenderFrameHost* ad_child =
+      CreateSrcFrameFromAdScript(GetWebContents(), child_url);
+  GURL new_url = GetFrameFactoryURL("c.com");
+
+  // Grant sticky user activation so Blink's framebusting check allows the
+  // cross-origin iframe to initiate a top-level navigation, then consume the
+  // transient activation in the renderer so the navigation proceeds without a
+  // user gesture.
+  EXPECT_TRUE(content::ExecJs(ad_child, "window.open('about:blank').close()"));
+  ASSERT_FALSE(content::EvalJs(ad_child, "navigator.userActivation.isActive",
+                               content::EXECUTE_SCRIPT_NO_USER_GESTURE)
+                   .ExtractBool());
+  ASSERT_TRUE(content::EvalJs(ad_child,
+                              "navigator.userActivation.hasBeenActive",
+                              content::EXECUTE_SCRIPT_NO_USER_GESTURE)
+                  .ExtractBool());
+
+  base::HistogramTester histogram_tester;
+
+  content::TestNavigationObserver observer(GetWebContents());
+  EXPECT_TRUE(content::ExecJs(ad_child,
+                              content::JsReplace("top.location = $1", new_url),
+                              content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+  observer.Wait();
+
+  EXPECT_FALSE(observer.last_navigation_succeeded());
+  EXPECT_EQ(url, GetWebContents()->GetLastCommittedURL());
+
+  histogram_tester.ExpectUniqueSample(kAdScriptNavStartVisibilityHistogram,
+                                      true, 1);
+
+  // Both the initiating cross-origin (OOPIF) child frame and the main frame
+  // should receive the W3C Intervention Report, with the main frame's report
+  // identifying the child iframe.
+  EXPECT_EQ("AdScriptNavigationIntervention",
+            WaitForInterventionReport(ad_child).first);
+  auto [main_report_id, main_report_message] =
+      WaitForInterventionReport(GetWebContents()->GetPrimaryMainFrame());
+  EXPECT_EQ("AdScriptNavigationIntervention", main_report_id);
+  EXPECT_THAT(main_report_message, ::testing::HasSubstr(child_url.spec()));
+}
+
+IN_PROC_BROWSER_TEST_F(AdScriptNavigationInterventionBrowserTest,
+                       LocationAssign_BlockedBackground) {
+  GURL url = NavigateToFrameFactory("a.com");
+  HideWebContents();
+  GURL new_url = GetFrameFactoryURL("c.com");
+
+  base::HistogramTester histogram_tester;
+
+  // The navigation should be blocked and not commit.
+  EXPECT_FALSE(NavigateFromAdScript(new_url));
+  EXPECT_EQ(url, GetWebContents()->GetLastCommittedURL());
+
+  histogram_tester.ExpectUniqueSample(kAdScriptNavStartVisibilityHistogram,
+                                      false, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(AdScriptNavigationInterventionBrowserTest,
+                       LocationAssign_AllowedWithUserGesture) {
+  NavigateToFrameFactory("a.com");
+  GURL new_url = GetFrameFactoryURL("c.com");
+
+  base::HistogramTester histogram_tester;
+
+  EXPECT_TRUE(NavigateFromAdScript(new_url, /*user_gesture=*/true));
+  EXPECT_EQ(new_url, GetWebContents()->GetLastCommittedURL());
+
+  histogram_tester.ExpectTotalCount(kAdScriptNavStartVisibilityHistogram, 0);
+}
+
+IN_PROC_BROWSER_TEST_F(AdScriptNavigationInterventionBrowserTest,
+                       LocationAssign_AllowedSameSite) {
+  NavigateToFrameFactory("a.com");
+  GURL new_url = embedded_test_server()->GetURL("a.com", "/title1.html");
+
+  base::HistogramTester histogram_tester;
+
+  EXPECT_TRUE(NavigateFromAdScript(new_url));
+  EXPECT_EQ(new_url, GetWebContents()->GetLastCommittedURL());
+
+  histogram_tester.ExpectTotalCount(kAdScriptNavStartVisibilityHistogram, 0);
+}
+
+// Exercises the measurement-only behavior that ships while the intervention is
+// still disabled: navigations are allowed, but are counted so the affected
+// population can be sized before enforcing.
+class AdScriptNavigationDisabledBrowserTest
+    : public AdScriptNavigationBrowserTestBase {
+ public:
+  AdScriptNavigationDisabledBrowserTest() {
+    feature_list_.InitAndDisableFeature(
+        kBlockAdScriptMainFrameNavigationsWithoutUserGesture);
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(AdScriptNavigationDisabledBrowserTest,
+                       LocationAssign_AllowedAndLogsMetric) {
+  NavigateToFrameFactory("a.com");
+  GURL new_url = GetFrameFactoryURL("c.com");
+
+  base::HistogramTester histogram_tester;
+
+  EXPECT_TRUE(NavigateFromAdScript(new_url));
+  EXPECT_EQ(new_url, GetWebContents()->GetLastCommittedURL());
+
+  histogram_tester.ExpectUniqueSample(kAdScriptNavStartVisibilityHistogram,
+                                      true, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(AdScriptNavigationDisabledBrowserTest,
+                       LocationAssign_BackgroundAllowedAndLogsMetric) {
+  NavigateToFrameFactory("a.com");
+  HideWebContents();
+  GURL new_url = GetFrameFactoryURL("c.com");
+
+  base::HistogramTester histogram_tester;
+
+  EXPECT_TRUE(NavigateFromAdScript(new_url));
+  EXPECT_EQ(new_url, GetWebContents()->GetLastCommittedURL());
+
+  histogram_tester.ExpectUniqueSample(kAdScriptNavStartVisibilityHistogram,
+                                      false, 1);
 }
 
 }  // namespace

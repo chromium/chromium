@@ -11372,6 +11372,11 @@ bool NavigationRequest::StartedByAd() {
   return begin_params_->started_by_ad;
 }
 
+const network::mojom::SourceLocation& NavigationRequest::GetSourceLocation()
+    const {
+  return *common_params_->source_location;
+}
+
 ui::PageTransition NavigationRequest::GetPageTransition() {
   return ui::PageTransitionFromInt(common_params().transition);
 }

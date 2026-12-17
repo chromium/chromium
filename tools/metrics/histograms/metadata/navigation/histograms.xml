@@ -680,6 +680,21 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram
+    name="Navigation.AdScriptMainFrameNavigation.WithoutUserGesture.StartVisibility"
+    enum="BooleanForeground" expires_after="2027-08-14">
+  <owner>jkarlin@chromium.org</owner>
+  <owner>chrome-ads-histograms@google.com</owner>
+  <summary>
+    Recorded during response processing (WillProcessResponse) when an ungestured
+    cross-site main-frame navigation initiated by an ad script is processed by
+    AdScriptNavigationThrottle, regardless of whether
+    kBlockAdScriptMainFrameNavigationsWithoutUserGesture is enabled. Tracks
+    whether the tab was in the foreground or background when the navigation
+    started.
+  </summary>
+</histogram>
+
+<histogram
     name="Navigation.BackForward.TimeFromOpenBackNavigationMenuToActivateItem"
     units="ms" expires_after="2025-01-05">
   <owner>leimy@chromium.org</owner>

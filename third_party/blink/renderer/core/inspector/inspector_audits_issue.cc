@@ -217,6 +217,9 @@ AuditsIssue::GenericIssueErrorTypeToProtocol(
     case mojom::blink::GenericIssueErrorType::kBackUINavigationWouldSkipAd:
       return protocol::Audits::GenericIssueErrorTypeEnum::
           BackUINavigationWouldSkipAd;
+    case mojom::blink::GenericIssueErrorType::kAdScriptMainFrameNavigation:
+      return protocol::Audits::GenericIssueErrorTypeEnum::
+          AdScriptMainFrameNavigation;
     case mojom::blink::GenericIssueErrorType::
         kAutofillAndManualTextPolicyControlledFeaturesInfo:
       return protocol::Audits::GenericIssueErrorTypeEnum::

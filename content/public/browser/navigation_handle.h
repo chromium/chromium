@@ -38,6 +38,7 @@
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "services/network/public/mojom/declarative_performance_observer.mojom-forward.h"
 #include "services/network/public/mojom/device_bound_sessions.mojom-forward.h"
+#include "services/network/public/mojom/source_location.mojom-forward.h"
 #include "services/network/public/mojom/web_sandbox_flags.mojom-forward.h"
 #include "third_party/blink/public/common/runtime_feature_state/runtime_feature_state_context.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
@@ -377,6 +378,13 @@ class CONTENT_EXPORT NavigationHandle : public base::SupportsUserData {
 
   // Whether the (renderer initiated) navigation was started by an ad.
   virtual bool StartedByAd() = 0;
+
+  // The source location in the script that initiated this navigation, if
+  // available. Only populated prior to `ReadyToCommitNavigation()` (cleared
+  // before commit to avoid leaking cross-origin data). This is untrusted
+  // renderer-supplied data and may be cross-origin to the navigating frame, so
+  // callers must not expose it to cross-origin renderers without sanitization.
+  virtual const network::mojom::SourceLocation& GetSourceLocation() const = 0;
 
   // Returns the page transition type.
   virtual ui::PageTransition GetPageTransition() = 0;

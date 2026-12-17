@@ -2638,6 +2638,9 @@ protocol::Audits::GenericIssueErrorType GenericIssueErrorTypeToProtocol(
     case blink::mojom::GenericIssueErrorType::kBackUINavigationWouldSkipAd:
       return protocol::Audits::GenericIssueErrorTypeEnum::
           BackUINavigationWouldSkipAd;
+    case blink::mojom::GenericIssueErrorType::kAdScriptMainFrameNavigation:
+      return protocol::Audits::GenericIssueErrorTypeEnum::
+          AdScriptMainFrameNavigation;
     case blink::mojom::GenericIssueErrorType::
         kAutofillAndManualTextPolicyControlledFeaturesInfo:
       return protocol::Audits::GenericIssueErrorTypeEnum::
@@ -2692,6 +2695,20 @@ std::unique_ptr<protocol::Audits::InspectorIssue> BuildGenericIssue(
   if (issue_details->violating_node_attribute) {
     generic_issue_details->SetViolatingNodeAttribute(
         *issue_details->violating_node_attribute);
+  }
+  if (issue_details->source_code_location) {
+    auto source_code_location =
+        protocol::Audits::SourceCodeLocation::Create()
+            .SetUrl(issue_details->source_code_location->url.value_or(""))
+            .SetLineNumber(issue_details->source_code_location->line)
+            .SetColumnNumber(issue_details->source_code_location->column)
+            .Build();
+    if (issue_details->source_code_location->script_id) {
+      source_code_location->SetScriptId(
+          *issue_details->source_code_location->script_id);
+    }
+    generic_issue_details->SetSourceCodeLocation(
+        std::move(source_code_location));
   }
   auto protocol_issue_details =
       protocol::Audits::InspectorIssueDetails::Create()

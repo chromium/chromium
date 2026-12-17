@@ -181,6 +181,11 @@ chromium-metrics-reviews@google.com.
   <int value="4" label="NetworkExceedsBufferLimit"/>
 </enum>
 
+<enum name="BooleanForeground">
+  <int value="0" label="Background"/>
+  <int value="1" label="Foreground"/>
+</enum>
+
 <enum name="BooleanHttpBasedOrOtherScheme">
   <int value="0" label="Non-http/https scheme"/>
   <int value="1" label="Http(s) scheme"/>

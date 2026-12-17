@@ -94,6 +94,9 @@ class TestRenderFrameHost : public RenderFrameHostImpl,
   TestRenderWidgetHost* GetRenderWidgetHost() override;
   void AddMessageToConsole(blink::mojom::ConsoleMessageLevel level,
                            const std::string& message) override;
+  void SendInterventionReport(const std::string& id,
+                              const std::string& message,
+                              RenderFrameHost* child_frame) override;
   void ReportInspectorIssue(blink::mojom::InspectorIssueInfoPtr issue) override;
   bool IsTestRenderFrameHost() const override;
 
@@ -121,6 +124,10 @@ class TestRenderFrameHost : public RenderFrameHostImpl,
   const std::vector<std::string>& GetConsoleMessages() override;
   void ClearConsoleMessages() override;
   int GetHeavyAdIssueCount(HeavyAdIssueType type) override;
+  const std::vector<blink::mojom::GenericIssueDetailsPtr>& GetGenericIssues()
+      const override;
+  const std::vector<std::pair<std::string, std::string>>&
+  GetInterventionReports() const override;
   void SimulateManifestURLUpdate(const GURL& manifest_url) override;
   TestRenderFrameHost* AppendFencedFrame() override;
   void CreateWebUsbServiceForTesting(
@@ -370,6 +377,12 @@ class TestRenderFrameHost : public RenderFrameHostImpl,
   // ReportInspectorIssue.
   std::unordered_map<blink::mojom::FederatedRequestResult, int>
       federated_auth_counts_;
+
+  // Keeps the list of generic issues sent to ReportInspectorIssue.
+  std::vector<blink::mojom::GenericIssueDetailsPtr> generic_issues_;
+
+  // Keeps a list of intervention reports sent to this frame. (id -> message)
+  std::vector<std::pair<std::string, std::string>> intervention_reports_;
 
   // Keeps a count of getUserInfo() issues sent to ReportInspectorIssue.
   std::unordered_map<blink::mojom::FederatedAuthUserInfoRequestResult, int>

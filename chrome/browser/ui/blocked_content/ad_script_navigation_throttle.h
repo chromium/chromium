@@ -5,16 +5,24 @@
 #ifndef CHROME_BROWSER_UI_BLOCKED_CONTENT_AD_SCRIPT_NAVIGATION_THROTTLE_H_
 #define CHROME_BROWSER_UI_BLOCKED_CONTENT_AD_SCRIPT_NAVIGATION_THROTTLE_H_
 
+#include "base/feature_list.h"
 #include "content/public/browser/navigation_throttle.h"
 
 namespace content {
 class NavigationThrottleRegistry;
 }
 
-// A throttle that records unwanted navigations triggered from ad scripts.
-// TODO(jkarlin): Intervene on these in the future and use popup-blocker UX.
+BASE_DECLARE_FEATURE(kBlockAdScriptMainFrameNavigationsWithoutUserGesture);
+
+// A throttle that observes renderer-initiated cross-site main-frame navigations
+// triggered by ad scripts without user gesture and records metrics for them.
+// When `kBlockAdScriptMainFrameNavigationsWithoutUserGesture` is enabled, it
+// also blocks the navigation and emits a DevTools issue and W3C intervention
+// report.
 class AdScriptNavigationThrottle : public content::NavigationThrottle {
  public:
+  // Creates and adds an AdScriptNavigationThrottle if the navigation is in the
+  // primary main frame.
   static void MaybeCreateAndAdd(content::NavigationThrottleRegistry& registry);
 
   explicit AdScriptNavigationThrottle(
@@ -27,6 +35,10 @@ class AdScriptNavigationThrottle : public content::NavigationThrottle {
   // content::NavigationThrottle:
   ThrottleCheckResult WillProcessResponse() override;
   const char* GetNameForLogging() override;
+
+ private:
+  // Whether the WebContents was visible when the throttle was created.
+  bool started_in_foreground_ = false;
 };
 
 #endif  // CHROME_BROWSER_UI_BLOCKED_CONTENT_AD_SCRIPT_NAVIGATION_THROTTLE_H_

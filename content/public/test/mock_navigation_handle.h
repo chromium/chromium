@@ -31,6 +31,7 @@
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "services/network/public/cpp/resource_request_body.h"
 #include "services/network/public/mojom/device_bound_sessions.mojom.h"
+#include "services/network/public/mojom/source_location.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/lcp_critical_path_predictor/lcp_critical_path_predictor.mojom.h"
@@ -159,6 +160,12 @@ class MockNavigationHandle : public NavigationHandle {
   MOCK_METHOD0(HasUserGesture, bool());
   bool StartedWithTransientActivation() override { return false; }
   bool StartedByAd() override { return false; }
+  void set_source_location(network::mojom::SourceLocation source_location) {
+    source_location_ = std::move(source_location);
+  }
+  const network::mojom::SourceLocation& GetSourceLocation() const override {
+    return source_location_;
+  }
   ui::PageTransition GetPageTransition() override { return page_transition_; }
   MOCK_METHOD0(GetNavigationUIData, NavigationUIData*());
   MOCK_METHOD0(IsExternalProtocol, bool());
@@ -484,6 +491,7 @@ class MockNavigationHandle : public NavigationHandle {
   blink::RuntimeFeatureStateContext runtime_feature_state_context_;
   ProcessSelectionUserData process_selection_user_data_;
   std::optional<base::UnguessableToken> same_document_metrics_token_;
+  network::mojom::SourceLocation source_location_;
 
   base::WeakPtrFactory<MockNavigationHandle> weak_factory_{this};
 };

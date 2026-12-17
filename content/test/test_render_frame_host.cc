@@ -149,6 +149,13 @@ void TestRenderFrameHost::AddMessageToConsole(
   RenderFrameHostImpl::AddMessageToConsole(level, message);
 }
 
+void TestRenderFrameHost::SendInterventionReport(const std::string& id,
+                                                 const std::string& message,
+                                                 RenderFrameHost* child_frame) {
+  intervention_reports_.emplace_back(id, message);
+  RenderFrameHostImpl::SendInterventionReport(id, message, child_frame);
+}
+
 void TestRenderFrameHost::ReportInspectorIssue(
     blink::mojom::InspectorIssueInfoPtr issue) {
   if (report_inspector_issue_callback_) {
@@ -166,6 +173,8 @@ void TestRenderFrameHost::ReportInspectorIssue(
         heavy_ad_issue_cpu_peak_count_++;
         break;
     }
+  } else if (issue->code == blink::mojom::InspectorIssueCode::kGenericIssue) {
+    generic_issues_.emplace_back(issue->details->generic_issue_details.Clone());
   } else if (issue->code ==
              blink::mojom::InspectorIssueCode::kFederatedAuthRequestIssue) {
     ++federated_auth_counts_[issue->details->federated_request_details->status];
@@ -321,6 +330,16 @@ int TestRenderFrameHost::GetHeavyAdIssueCount(
       return heavy_ad_issue_network_count_ + heavy_ad_issue_cpu_total_count_ +
              heavy_ad_issue_cpu_peak_count_;
   }
+}
+
+const std::vector<blink::mojom::GenericIssueDetailsPtr>&
+TestRenderFrameHost::GetGenericIssues() const {
+  return generic_issues_;
+}
+
+const std::vector<std::pair<std::string, std::string>>&
+TestRenderFrameHost::GetInterventionReports() const {
+  return intervention_reports_;
 }
 
 int TestRenderFrameHost::GetFederatedRequestIssueCount(
