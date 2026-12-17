@@ -6,6 +6,7 @@
 
 #include <stdint.h>
 
+#include <optional>
 #include <vector>
 
 #include "base/containers/span_writer.h"
@@ -17,6 +18,7 @@
 #include "base/strings/to_string.h"
 #include "base/time/time.h"
 #include "media/base/audio_bus.h"
+#include "media/base/audio_codecs.h"
 #include "media/base/audio_timestamp_helper.h"
 #include "media/base/limits.h"
 #include "media/filters/audio_file_reader.h"
@@ -43,6 +45,10 @@ std::unique_ptr<blink::WebAudioBus> DecodeAudioFileData(
   bool open_success = reader->Open();
   base::UmaHistogramBoolean("Media.ContentAudioDecoder.CreateReaderSuccess",
                             open_success);
+  if (const std::optional<media::AudioCodec> codec = reader->codec()) {
+    base::UmaHistogramEnumeration("Media.ContentAudioDecoder.AudioCodec",
+                                  *codec);
+  }
   if (!open_success) {
     return nullptr;
   }

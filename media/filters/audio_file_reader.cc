@@ -61,6 +61,7 @@ bool AudioFileReader::Open() {
 }
 
 bool AudioFileReader::OpenDecoder() {
+  config_.reset();
   AudioDecoderConfig config;
   if (!AVCodecContextToAudioDecoderConfig(
           codec_context_.get(), EncryptionScheme::kUnencrypted, &config)) {
@@ -78,17 +79,19 @@ bool AudioFileReader::OpenDecoder() {
     return false;
   }
 
+  config_ = std::move(config);
+
   // Under a very specific set of circumstances, we can use the
   // SymphoniaAudioDecoder.
 #if BUILDFLAG(ENABLE_SYMPHONIA)
-  if (SymphoniaAudioDecoder::IsCodecSupported(config.codec())) {
+  if (SymphoniaAudioDecoder::IsCodecSupported(config_->codec())) {
     decoder_ = std::make_unique<SymphoniaAudioDecoder>(
         nullptr, &media_log_,
         SymphoniaAudioDecoder::ExecutionMode::kSynchronous);
   }
 #endif
 
-  if (!decoder_ && config.codec() == AudioCodec::kOpus) {
+  if (!decoder_ && config_->codec() == AudioCodec::kOpus) {
     decoder_ = std::make_unique<OpusAudioDecoder>(
         nullptr, OpusAudioDecoder::ExecutionMode::kSynchronous);
   }
@@ -102,7 +105,7 @@ bool AudioFileReader::OpenDecoder() {
 #endif
 
   if (!decoder_) {
-    DLOG(WARNING) << "No audio decoder for codec " << config.codec();
+    DLOG(WARNING) << "No audio decoder for codec " << config_->codec();
     return false;
   }
 
@@ -111,21 +114,20 @@ bool AudioFileReader::OpenDecoder() {
   // handled pre-skip. Setting the flag below forces FFmpegAudioDecoder to tell
   // ffmpeg to disable any manual trimming of the stream. Trimming is instead
   // handled by the AudioDiscardHelper within FFmpegAudioDecoder.
-  if (config.codec() == AudioCodec::kOpus &&
+  if (config_->codec() == AudioCodec::kOpus &&
       glue_->container() ==
           container_names::MediaContainerName::kContainerOgg) {
-    config.disable_discard_decoder_delay();
+    config_->disable_discard_decoder_delay();
   }
 
   std::optional<bool> initialize_status;
   decoder_->Initialize(
-      config, nullptr,
+      *config_, nullptr,
       base::BindOnce([](std::optional<bool>* status_out,
                         DecoderStatus s) { *status_out = s.is_ok(); },
                      &initialize_status),
       base::BindRepeating(&AudioFileReader::OnOutput, base::Unretained(this)),
       base::DoNothing());
-  config_ = std::move(config);
   return initialize_status.value();
 }
 

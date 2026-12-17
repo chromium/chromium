@@ -15,6 +15,7 @@
 #include "base/numerics/byte_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/time/time.h"
+#include "media/base/audio_codecs.h"
 #include "media/base/decoder_buffer.h"
 #include "media/base/limits.h"
 #include "media/base/test_data_util.h"
@@ -107,6 +108,8 @@ TEST(AudioDecoderTest, DecodesMonoWavAndRecordsMetrics) {
 
   histogram_tester.ExpectUniqueSample(
       "Media.ContentAudioDecoder.CreateReaderSuccess", true, 1);
+  histogram_tester.ExpectUniqueSample("Media.ContentAudioDecoder.AudioCodec",
+                                      media::AudioCodec::kPCM, 1);
   histogram_tester.ExpectUniqueTimeSample("Media.ContentAudioDecoder.Duration",
                                           base::Seconds(1), 1);
   if (base::TimeTicks::IsHighResolution()) {
@@ -153,15 +156,19 @@ TEST(AudioDecoderTest, DecodesCompressedAudioFormats) {
     const char* filename;
     unsigned expected_channels;
     double expected_sample_rate;
+    media::AudioCodec expected_codec;
   };
-  constexpr std::array<FormatCase, 4> kCases = {{
-      {"sfx.flac", 1u, 44100.0},
-      {"sfx.mp3", 1u, 44100.0},
-      {"sfx.ogg", 1u, 44100.0},
-      {"bear-opus.ogg", 2u, 48000.0},
-  }};
+  std::vector<FormatCase> cases = {
+      {"sfx.flac", 1u, 44100.0, media::AudioCodec::kFLAC},
+      {"sfx.mp3", 1u, 44100.0, media::AudioCodec::kMP3},
+      {"sfx.ogg", 1u, 44100.0, media::AudioCodec::kVorbis},
+      {"bear-opus.ogg", 2u, 48000.0, media::AudioCodec::kOpus},
+  };
+#if BUILDFLAG(USE_PROPRIETARY_CODECS)
+  cases.push_back({"sfx.m4a", 1u, 44100.0, media::AudioCodec::kAAC});
+#endif
 
-  for (const auto& test_case : kCases) {
+  for (const auto& test_case : cases) {
     SCOPED_TRACE(test_case.filename);
     base::HistogramTester histogram_tester;
     scoped_refptr<media::DecoderBuffer> encoded =
@@ -187,6 +194,8 @@ TEST(AudioDecoderTest, DecodesCompressedAudioFormats) {
 
     histogram_tester.ExpectUniqueSample(
         "Media.ContentAudioDecoder.CreateReaderSuccess", true, 1);
+    histogram_tester.ExpectUniqueSample("Media.ContentAudioDecoder.AudioCodec",
+                                        test_case.expected_codec, 1);
     histogram_tester.ExpectTotalCount("Media.ContentAudioDecoder.Duration", 1);
     if (base::TimeTicks::IsHighResolution()) {
       histogram_tester.ExpectTotalCount("Media.ContentAudioDecoder.DecodeSpeed",
@@ -202,6 +211,7 @@ TEST(AudioDecoderTest, EmptyInputReturnsNull) {
 
   histogram_tester.ExpectUniqueSample(
       "Media.ContentAudioDecoder.CreateReaderSuccess", false, 1);
+  histogram_tester.ExpectTotalCount("Media.ContentAudioDecoder.AudioCodec", 0);
   histogram_tester.ExpectTotalCount("Media.ContentAudioDecoder.Duration", 0);
   histogram_tester.ExpectTotalCount("Media.ContentAudioDecoder.DecodeSpeed", 0);
 }
@@ -216,6 +226,7 @@ TEST(AudioDecoderTest, InvalidInputReturnsNull) {
 
   histogram_tester.ExpectUniqueSample(
       "Media.ContentAudioDecoder.CreateReaderSuccess", false, 1);
+  histogram_tester.ExpectTotalCount("Media.ContentAudioDecoder.AudioCodec", 0);
   histogram_tester.ExpectTotalCount("Media.ContentAudioDecoder.Duration", 0);
   histogram_tester.ExpectTotalCount("Media.ContentAudioDecoder.DecodeSpeed", 0);
 }
@@ -230,6 +241,7 @@ TEST(AudioDecoderTest, VideoOnlyContainerReturnsNull) {
 
   histogram_tester.ExpectUniqueSample(
       "Media.ContentAudioDecoder.CreateReaderSuccess", false, 1);
+  histogram_tester.ExpectTotalCount("Media.ContentAudioDecoder.AudioCodec", 0);
   histogram_tester.ExpectTotalCount("Media.ContentAudioDecoder.Duration", 0);
   histogram_tester.ExpectTotalCount("Media.ContentAudioDecoder.DecodeSpeed", 0);
 }
@@ -243,6 +255,8 @@ TEST(AudioDecoderTest, ZeroFrameWavReturnsNull) {
 
   histogram_tester.ExpectUniqueSample(
       "Media.ContentAudioDecoder.CreateReaderSuccess", true, 1);
+  histogram_tester.ExpectUniqueSample("Media.ContentAudioDecoder.AudioCodec",
+                                      media::AudioCodec::kPCM, 1);
   histogram_tester.ExpectTotalCount("Media.ContentAudioDecoder.Duration", 0);
   histogram_tester.ExpectTotalCount("Media.ContentAudioDecoder.DecodeSpeed", 0);
 }
@@ -273,6 +287,8 @@ TEST(AudioDecoderTest, TruncatedWavDecodesAvailableFrames) {
 
   histogram_tester.ExpectUniqueSample(
       "Media.ContentAudioDecoder.CreateReaderSuccess", true, 1);
+  histogram_tester.ExpectUniqueSample("Media.ContentAudioDecoder.AudioCodec",
+                                      media::AudioCodec::kPCM, 1);
   histogram_tester.ExpectTotalCount("Media.ContentAudioDecoder.Duration", 1);
 }
 
@@ -298,6 +314,8 @@ TEST(AudioDecoderTest, RejectsOutOfRangeSampleRateAndChannels) {
         test_case.sample_rate, test_case.channels, /*num_frames=*/64);
 
     EXPECT_EQ(DecodeAudioFileData(wav), nullptr);
+    histogram_tester.ExpectTotalCount("Media.ContentAudioDecoder.AudioCodec",
+                                      0);
     histogram_tester.ExpectTotalCount("Media.ContentAudioDecoder.Duration", 0);
     histogram_tester.ExpectTotalCount("Media.ContentAudioDecoder.DecodeSpeed",
                                       0);
@@ -325,6 +343,7 @@ TEST(AudioDecoderTest, ReturnsNullWithoutFfmpeg) {
   EXPECT_EQ(DecodeAudioFileData({}), nullptr);
   histogram_tester.ExpectTotalCount(
       "Media.ContentAudioDecoder.CreateReaderSuccess", 0);
+  histogram_tester.ExpectTotalCount("Media.ContentAudioDecoder.AudioCodec", 0);
   histogram_tester.ExpectTotalCount("Media.ContentAudioDecoder.Duration", 0);
   histogram_tester.ExpectTotalCount("Media.ContentAudioDecoder.DecodeSpeed", 0);
 }

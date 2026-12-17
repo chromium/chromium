@@ -4019,6 +4019,20 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Media.ContentAudioDecoder.AudioCodec" enum="AudioCodec"
+    expires_after="2027-12-16">
+  <owner>dalecurtis@chromium.org</owner>
+  <owner>media-dev-uma@chromium.org</owner>
+  <summary>
+    Records the audio codec detected during a DecodeAudioFileData() call.
+    Recorded once per DecodeAudioFileData() call whenever AudioFileReader
+    demuxes a valid audio stream configuration, regardless of whether opening
+    the decoder or decoding succeeds. Note that this covers all
+    DecodeAudioFileData() callers, including WebAudio decodeAudioData() and
+    LanguageModelPromptBuilder audio decoding.
+  </summary>
+</histogram>
+
 <histogram name="Media.ContentAudioDecoder.CreateReaderSuccess"
     enum="BooleanSuccess" expires_after="2027-08-01">
   <owner>jophba@chromium.org</owner>

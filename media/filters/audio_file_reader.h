@@ -7,9 +7,11 @@
 
 #include <limits>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
+#include "media/base/audio_codecs.h"
 #include "media/base/audio_decoder.h"
 #include "media/base/media_export.h"
 #include "media/base/media_util.h"
@@ -64,6 +66,12 @@ class MEDIA_EXPORT AudioFileReader {
   // been populated.
   int channels() const { return config_->channels(); }
   int sample_rate() const { return config_->samples_per_second(); }
+
+  // Returns the detected audio codec if demuxing and audio config parsing
+  // succeeded during Open(), even if opening the decoder itself failed.
+  std::optional<AudioCodec> codec() const {
+    return config_ ? std::make_optional(config_->codec()) : std::nullopt;
+  }
 
   // Returns true if (an estimated) duration of the audio data is
   // known.  Must be called after Open();

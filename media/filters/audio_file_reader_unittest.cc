@@ -5,13 +5,16 @@
 #include "media/filters/audio_file_reader.h"
 
 #include <memory>
+#include <optional>
 #include <string_view>
+#include <vector>
 
 #include "base/strings/string_number_conversions.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "crypto/hash.h"
 #include "media/base/audio_bus.h"
+#include "media/base/audio_codecs.h"
 #include "media/base/audio_hash.h"
 #include "media/base/decoder_buffer.h"
 #include "media/base/media_log.h"
@@ -134,6 +137,7 @@ class AudioFileReaderTest : public testing::Test {
   void RunTestFailingDemux(const char* fn) {
     Initialize(fn);
     EXPECT_FALSE(reader_->Open());
+    EXPECT_EQ(reader_->codec(), std::nullopt);
   }
 
   void RunTestFailingDecode(const char* fn) {
@@ -176,6 +180,7 @@ class AudioFileReaderTest : public testing::Test {
 
 TEST_F(AudioFileReaderTest, WithoutOpen) {
   Initialize("bear.ogv");
+  EXPECT_EQ(reader_->codec(), std::nullopt);
 }
 
 TEST_F(AudioFileReaderTest, InvalidFile) {
@@ -342,6 +347,28 @@ TEST_F(AudioFileReaderTest, OpusTrimmingTestWebm) {
 TEST_F(AudioFileReaderTest, OpusDecodeTest) {
   RunTest("opus-test.opus", "0.67,-0.92,4.13,1.95,4.16,-1.02,", 2, 48000,
           base::Microseconds(1016480), 48792, 48479);
+}
+
+TEST_F(AudioFileReaderTest, ReportsDetectedCodec) {
+  struct CodecCase {
+    const char* filename;
+    AudioCodec expected_codec;
+  };
+  std::vector<CodecCase> cases = {
+      {"sfx.flac", AudioCodec::kFLAC},      {"sfx.mp3", AudioCodec::kMP3},
+      {"sfx.ogg", AudioCodec::kVorbis},     {"sfx_s16le.wav", AudioCodec::kPCM},
+      {"bear-opus.ogg", AudioCodec::kOpus},
+  };
+#if BUILDFLAG(USE_PROPRIETARY_CODECS)
+  cases.push_back({"sfx.m4a", AudioCodec::kAAC});
+#endif
+
+  for (const auto& test_case : cases) {
+    SCOPED_TRACE(test_case.filename);
+    Initialize(test_case.filename);
+    ASSERT_TRUE(reader_->Open());
+    EXPECT_EQ(reader_->codec(), test_case.expected_codec);
+  }
 }
 
 }  // namespace media
