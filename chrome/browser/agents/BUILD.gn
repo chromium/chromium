@@ -114,6 +114,7 @@ if (!is_android) {
     public_deps = [
       ":agents",
       "//base",
+      "//chrome/browser/profiles:profile",
       "//components/sessions:session_id",
       "//components/tabs:public",
       "//extensions/common",
@@ -124,7 +125,6 @@ if (!is_android) {
 
     deps = [
       "//chrome/browser/devtools",
-      "//chrome/browser/profiles:profile",
       "//chrome/browser/tab_list",
       "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/browser_window:create_browser_window",

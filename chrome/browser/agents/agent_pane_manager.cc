@@ -146,6 +146,17 @@ bool IsExtensionUrlForAgent(const extensions::ExtensionId& agent_id,
          url.host() == agent_id;
 }
 
+bool IsConversationValidForAgent(
+    const Agent& agent,
+    const std::optional<std::string>& conversation_id) {
+  if (!conversation_id.has_value()) {
+    return true;
+  }
+  return !conversation_id->empty() &&
+         std::ranges::contains(agent.conversations, *conversation_id,
+                               &Agent::Conversation::id);
+}
+
 bool IsWebContentsUrlAllowedForAgent(const Agent& agent,
                                      content::WebContents* web_contents) {
   CHECK(web_contents);
@@ -322,10 +333,22 @@ AgentPaneManager::AgentPaneManager(
               : base::BindRepeating(&CreateDefaultFloatingWindow)) {
   CHECK(profile_);
   CHECK(agent_lookup_);
+  profile_observation_.Observe(profile_);
 }
 
 AgentPaneManager::~AgentPaneManager() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  profile_observation_.Reset();
+  ClearAllPanes();
+}
+
+void AgentPaneManager::OnProfileWillBeDestroyed(Profile* profile) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  profile_observation_.Reset();
+  ClearAllPanes();
+}
+
+void AgentPaneManager::ClearAllPanes() {
   weak_ptr_factory_.InvalidateWeakPtrs();
   tab_to_pane_id_.clear();
   web_contents_to_pane_id_.clear();
@@ -361,6 +384,9 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::CreatePane(
   if (!IsUrlAllowedForAgent(*agent, options.url)) {
     return base::unexpected(
         "URL must belong to the agent's extension or declared origin.");
+  }
+  if (!IsConversationValidForAgent(*agent, options.conversation_id)) {
+    return base::unexpected("Unknown conversation.");
   }
 
   BrowserWindowInterface* target_window = nullptr;
@@ -515,6 +541,9 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::CreatePaneFromTab(
     return base::unexpected(
         "Source tab URL must belong to the agent's extension or declared "
         "origin.");
+  }
+  if (!IsConversationValidForAgent(*agent, options.conversation_id)) {
+    return base::unexpected("Unknown conversation.");
   }
 
   if (options.target_tabs.empty()) {
@@ -842,6 +871,75 @@ AgentPaneManager::UpdateFloatingWindow(const PaneEntry& entry,
     base_window->Show();
   }
   return BuildPaneInfo(entry);
+}
+
+base::expected<AgentPaneInfo, std::string>
+AgentPaneManager::SetPaneConversation(
+    const extensions::ExtensionId& agent_id,
+    std::string_view pane_id,
+    std::optional<std::string> conversation_id) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  auto it = panes_.find(pane_id);
+  if (it == panes_.end() || it->second->agent_id != agent_id) {
+    return base::unexpected("Pane not found.");
+  }
+  const Agent* agent = agent_lookup_.Run(agent_id);
+  if (!agent) {
+    return base::unexpected("Unknown agent.");
+  }
+  if (!IsConversationValidForAgent(*agent, conversation_id)) {
+    return base::unexpected("Unknown conversation.");
+  }
+
+  PaneEntry& entry = *it->second;
+  if (entry.conversation_id == conversation_id) {
+    return BuildPaneInfo(entry);
+  }
+
+  entry.conversation_id = std::move(conversation_id);
+  SyncHost(entry.cobrowse_window);
+
+  AgentPaneInfo info = BuildPaneInfo(entry);
+  PostPaneConversationChanged(info);
+  return info;
+}
+
+void AgentPaneManager::PruneStaleConversations(
+    const extensions::ExtensionId& agent_id) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  const Agent* agent = agent_lookup_.Run(agent_id);
+  std::vector<PaneEntry*> stale_entries;
+  for (const auto& [pane_id, entry] : panes_) {
+    if (entry->agent_id != agent_id || !entry->conversation_id) {
+      continue;
+    }
+    if (agent && IsConversationValidForAgent(*agent, entry->conversation_id)) {
+      continue;
+    }
+    stale_entries.push_back(entry.get());
+  }
+  if (stale_entries.empty()) {
+    return;
+  }
+
+  std::ranges::sort(stale_entries, {}, &PaneEntry::creation_seq);
+  base::flat_set<BrowserWindowInterface*> affected_windows;
+  std::vector<AgentPaneInfo> updated_panes;
+  updated_panes.reserve(stale_entries.size());
+  for (PaneEntry* entry : stale_entries) {
+    entry->conversation_id.reset();
+    if (entry->cobrowse_window) {
+      affected_windows.insert(entry->cobrowse_window);
+    }
+    updated_panes.push_back(BuildPaneInfo(*entry));
+  }
+
+  for (BrowserWindowInterface* window : affected_windows) {
+    SyncHost(window);
+  }
+  for (AgentPaneInfo& info : updated_panes) {
+    PostPaneConversationChanged(std::move(info));
+  }
 }
 
 base::expected<void, std::string> AgentPaneManager::ClosePane(
@@ -1174,6 +1272,13 @@ void AgentPaneManager::PostPanePresentationChanged(
                      weak_ptr_factory_.GetWeakPtr(), std::move(change)));
 }
 
+void AgentPaneManager::PostPaneConversationChanged(AgentPaneInfo info) {
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(&AgentPaneManager::NotifyPaneConversationChanged,
+                     weak_ptr_factory_.GetWeakPtr(), std::move(info)));
+}
+
 void AgentPaneManager::NotifyPaneCreated(AgentPaneInfo info) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   observers_.Notify(&Observer::OnPaneCreated, info);
@@ -1183,6 +1288,11 @@ void AgentPaneManager::NotifyPanePresentationChanged(
     AgentPanePresentationChange change) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   observers_.Notify(&Observer::OnPanePresentationChanged, change);
+}
+
+void AgentPaneManager::NotifyPaneConversationChanged(AgentPaneInfo info) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  observers_.Notify(&Observer::OnPaneConversationChanged, info);
 }
 
 std::unique_ptr<content::WebContents> AgentPaneManager::DetachTabForDocking(

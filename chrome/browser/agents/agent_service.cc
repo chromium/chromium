@@ -461,6 +461,9 @@ bool AgentService::SetConversations(
 #if !BUILDFLAG(IS_ANDROID)
     SyncReplacedConversationsTabGroups(extension_id, previous_conversations,
                                        replaced_task_ids);
+    if (pane_manager_) {
+      pane_manager_->PruneStaleConversations(extension_id);
+    }
 #endif  // !BUILDFLAG(IS_ANDROID)
     if (AgentPermissionsManager* manager =
             GetPermissionsManager(extension_id)) {
@@ -976,6 +979,9 @@ void AgentService::SetAgentsForTesting(std::vector<Agent> agents) {
     }
     for (const extensions::ExtensionId& stale_id : stale_agent_ids) {
       pane_manager_->RemovePanesForAgent(stale_id);
+    }
+    for (const Agent& agent : agents_) {
+      pane_manager_->PruneStaleConversations(agent.extension_id);
     }
   }
   if (tab_group_coordinator_) {

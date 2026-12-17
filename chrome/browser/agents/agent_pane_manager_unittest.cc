@@ -247,17 +247,26 @@ class RecordingObserver : public AgentPaneManager::Observer {
     change_sequence_indices.push_back((*next_seq_)++);
   }
 
+  void OnPaneConversationChanged(const AgentPaneInfo& pane) override {
+    conversation_changes.push_back(pane);
+    conversation_change_sequence_indices.push_back((*next_seq_)++);
+  }
+
   void Clear() {
     created_panes.clear();
     created_sequence_indices.clear();
     changes.clear();
     change_sequence_indices.clear();
+    conversation_changes.clear();
+    conversation_change_sequence_indices.clear();
   }
 
   std::vector<AgentPaneInfo> created_panes;
   std::vector<size_t> created_sequence_indices;
   std::vector<AgentPanePresentationChange> changes;
   std::vector<size_t> change_sequence_indices;
+  std::vector<AgentPaneInfo> conversation_changes;
+  std::vector<size_t> conversation_change_sequence_indices;
 
  private:
   const raw_ptr<size_t> next_seq_;
@@ -306,6 +315,18 @@ class AgentPaneManagerTest : public testing::Test {
     Agent agent(id);
     agent.website_url = website_url;
     agents_.insert_or_assign(id, std::move(agent));
+  }
+
+  void SetAgentConversations(const extensions::ExtensionId& id,
+                             std::vector<std::string> conversation_ids) {
+    auto it = agents_.find(id);
+    ASSERT_NE(it, agents_.end());
+    it->second.conversations.clear();
+    for (std::string& conversation_id : conversation_ids) {
+      Agent::Conversation conversation;
+      conversation.id = std::move(conversation_id);
+      it->second.conversations.push_back(std::move(conversation));
+    }
   }
 
   const Agent* LookupAgent(const extensions::ExtensionId& id) const {
@@ -363,6 +384,7 @@ class AgentPaneManagerTest : public testing::Test {
 };
 
 TEST_F(AgentPaneManagerTest, CreatePaneCobrowseExtensionAndDeclaredOrigin) {
+  SetAgentConversations(kAgentA, {"conv-1"});
   TestWindow window(profile(), next_seq());
   tabs::TabInterface* tab1 = window.AppendTab(profile());
   tabs::TabInterface* tab2 = window.AppendTab(profile());
@@ -615,6 +637,7 @@ TEST_F(AgentPaneManagerTest, BindToTabsDisplacesAndSequencesHostCalls) {
 }
 
 TEST_F(AgentPaneManagerTest, ClosePaneGetPanesFilteringAndRemovePanesForAgent) {
+  SetAgentConversations(kAgentA, {"conv-a", "conv-b"});
   TestWindow window(profile(), next_seq());
   tabs::TabInterface* tab1 = window.AppendTab(profile());
   tabs::TabInterface* tab2 = window.AppendTab(profile());
@@ -1041,6 +1064,7 @@ TEST_F(AgentPaneManagerTest,
                      .has_value());
   }
 
+  SetAgentConversations(kAgentA, {"conv-claimed"});
   window.pane_host.Clear();
   CreatePaneFromTabOptions valid_opts;
   valid_opts.target_tabs = {user_tab->GetHandle()};
@@ -1627,6 +1651,7 @@ TEST_F(AgentPaneManagerTest, CreatePanePipLifecycleAndValidation) {
   EXPECT_TRUE(manager()->GetPanes({}).empty());
 
   // Creates a live `kPip` pane in a `TYPE_FLOATING` window.
+  SetAgentConversations(kAgentA, {"conv-pip"});
   CreatePaneOptions opts;
   opts.url = GURL("https://agent-a.example/pip");
   opts.mode = AgentPaneMode::kPip;
@@ -1957,6 +1982,151 @@ TEST_F(AgentPaneManagerTest, PipUserCloseRemoveAndNavigatedAway) {
   EXPECT_EQ(AgentPaneChangeReason::kNavigatedAway,
             observer().changes[0].reason);
   EXPECT_TRUE(observer().changes[0].pane.url.is_empty());
+}
+
+TEST_F(AgentPaneManagerTest, ConversationValidationSetAndPrune) {
+  SetAgentConversations(kAgentA, {"conv-1", "conv-2"});
+  SetAgentConversations(kAgentB, {"conv-b"});
+
+  TestWindow window(profile(), next_seq());
+  tabs::TabInterface* user_tab = window.AppendTab(profile());
+  tabs::TabInterface* agent_tab = window.AppendTab(profile());
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      agent_tab->GetContents(), GURL("https://agent-a.example/chat"));
+
+  // `CreatePane()` rejects empty, unknown, and cross-agent conversation IDs
+  // before creating any floating windows or panes.
+  for (const std::string& bad_id : {"", "missing", "conv-b"}) {
+    CreatePaneOptions bad_opts;
+    bad_opts.url = GURL("https://agent-a.example/chat");
+    bad_opts.mode = AgentPaneMode::kPip;
+    bad_opts.conversation_id = bad_id;
+    EXPECT_FALSE(
+        manager()->CreatePane(kAgentA, std::move(bad_opts)).has_value());
+  }
+  EXPECT_TRUE(floating_windows().empty());
+  EXPECT_TRUE(manager()->GetPanes({}).empty());
+
+  // `CreatePaneFromTab()` rejects unknown conversation IDs without detaching
+  // the source tab.
+  {
+    CreatePaneFromTabOptions bad_opts;
+    bad_opts.target_tabs = {user_tab->GetHandle()};
+    bad_opts.conversation_id = "missing";
+    EXPECT_FALSE(manager()
+                     ->CreatePaneFromTab(kAgentA, agent_tab->GetHandle(),
+                                         std::move(bad_opts))
+                     .has_value());
+  }
+  EXPECT_EQ(2, window.tab_strip_model.count());
+
+  // Create a `kCobrowse` pane with no initial conversation, plus a `kHidden`
+  // pane and a pane for `kAgentB`.
+  CreatePaneOptions opts_a1;
+  opts_a1.url = GURL("https://agent-a.example/1");
+  opts_a1.mode = AgentPaneMode::kCobrowse;
+  opts_a1.target_tabs = {user_tab->GetHandle()};
+  auto pane_a1 = manager()->CreatePane(kAgentA, std::move(opts_a1));
+  ASSERT_TRUE(pane_a1.has_value()) << pane_a1.error();
+  EXPECT_EQ(std::nullopt, pane_a1->conversation_id);
+
+  CreatePaneOptions opts_a2;
+  opts_a2.url = GURL("https://agent-a.example/2");
+  opts_a2.mode = AgentPaneMode::kHidden;
+  opts_a2.conversation_id = "conv-2";
+  auto pane_a2 = manager()->CreatePane(kAgentA, std::move(opts_a2));
+  ASSERT_TRUE(pane_a2.has_value()) << pane_a2.error();
+
+  CreatePaneOptions opts_b1;
+  opts_b1.url = GURL("https://agent-b.example/1");
+  opts_b1.mode = AgentPaneMode::kHidden;
+  opts_b1.conversation_id = "conv-b";
+  auto pane_b1 = manager()->CreatePane(kAgentB, std::move(opts_b1));
+  ASSERT_TRUE(pane_b1.has_value()) << pane_b1.error();
+
+  FlushAndClearObserver();
+  window.pane_host.Clear();
+
+  // `SetPaneConversation()` rejects unknown panes, cross-agent panes, and
+  // unknown/empty conversation IDs.
+  EXPECT_FALSE(manager()
+                   ->SetPaneConversation(kAgentA, "no-such-pane", "conv-1")
+                   .has_value());
+  EXPECT_FALSE(manager()
+                   ->SetPaneConversation(kAgentB, pane_a1->pane_id, "conv-b")
+                   .has_value());
+  EXPECT_FALSE(manager()
+                   ->SetPaneConversation(kAgentA, pane_a1->pane_id, "")
+                   .has_value());
+  EXPECT_FALSE(manager()
+                   ->SetPaneConversation(kAgentA, pane_a1->pane_id, "conv-b")
+                   .has_value());
+  EXPECT_TRUE(window.pane_host.events.empty());
+
+  // Setting a valid conversation syncs the host synchronously and posts
+  // `OnPaneConversationChanged` asynchronously.
+  auto assigned =
+      manager()->SetPaneConversation(kAgentA, pane_a1->pane_id, "conv-1");
+  ASSERT_TRUE(assigned.has_value()) << assigned.error();
+  EXPECT_EQ("conv-1", assigned->conversation_id);
+  EXPECT_EQ(
+      "conv-1",
+      manager()->GetBoundPaneForTab(user_tab->GetHandle())->conversation_id);
+  ASSERT_EQ(1u, window.pane_host.events.size());
+  EXPECT_EQ(FakeAgentPaneHost::Event::Kind::kSync,
+            window.pane_host.events[0].kind);
+  EXPECT_TRUE(observer().conversation_changes.empty());
+
+  FlushObserverNotifications();
+  ASSERT_EQ(1u, observer().conversation_changes.size());
+  EXPECT_EQ(assigned.value(), observer().conversation_changes[0]);
+  EXPECT_LT(window.pane_host.events[0].sequence_index,
+            observer().conversation_change_sequence_indices[0]);
+
+  // Setting the same conversation again is a no-op.
+  FlushAndClearObserver();
+  window.pane_host.Clear();
+  auto unchanged =
+      manager()->SetPaneConversation(kAgentA, pane_a1->pane_id, "conv-1");
+  ASSERT_TRUE(unchanged.has_value());
+  EXPECT_TRUE(window.pane_host.events.empty());
+  FlushObserverNotifications();
+  EXPECT_TRUE(observer().conversation_changes.empty());
+
+  // Clearing a conversation with `std::nullopt` succeeds and notifies.
+  auto cleared =
+      manager()->SetPaneConversation(kAgentA, pane_a1->pane_id, std::nullopt);
+  ASSERT_TRUE(cleared.has_value()) << cleared.error();
+  EXPECT_EQ(std::nullopt, cleared->conversation_id);
+  ASSERT_EQ(1u, window.pane_host.events.size());
+  FlushObserverNotifications();
+  ASSERT_EQ(1u, observer().conversation_changes.size());
+  EXPECT_EQ(std::nullopt, observer().conversation_changes[0].conversation_id);
+
+  // Reassign `pane_a1` to `conv-1`, then drop `conv-1` from `kAgentA` and prune
+  // stale conversations. `pane_a1` is cleared and its window host is synced;
+  // `pane_a2` (`conv-2`) and `pane_b1` (`conv-b`) are untouched.
+  ASSERT_TRUE(manager()
+                  ->SetPaneConversation(kAgentA, pane_a1->pane_id, "conv-1")
+                  .has_value());
+  FlushAndClearObserver();
+  window.pane_host.Clear();
+
+  SetAgentConversations(kAgentA, {"conv-2"});
+  manager()->PruneStaleConversations(kAgentA);
+
+  EXPECT_EQ(std::nullopt,
+            manager()->GetPane(pane_a1->pane_id)->conversation_id);
+  EXPECT_EQ("conv-2", manager()->GetPane(pane_a2->pane_id)->conversation_id);
+  EXPECT_EQ("conv-b", manager()->GetPane(pane_b1->pane_id)->conversation_id);
+  ASSERT_EQ(1u, window.pane_host.events.size());
+  EXPECT_EQ(FakeAgentPaneHost::Event::Kind::kSync,
+            window.pane_host.events[0].kind);
+
+  FlushObserverNotifications();
+  ASSERT_EQ(1u, observer().conversation_changes.size());
+  EXPECT_EQ(pane_a1->pane_id, observer().conversation_changes[0].pane_id);
+  EXPECT_EQ(std::nullopt, observer().conversation_changes[0].conversation_id);
 }
 
 }  // namespace

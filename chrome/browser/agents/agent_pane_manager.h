@@ -22,9 +22,11 @@
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/observer_list_types.h"
+#include "base/scoped_observation.h"
 #include "base/sequence_checker.h"
 #include "base/types/expected.h"
 #include "chrome/browser/agents/agent.h"
+#include "chrome/browser/profiles/profile_observer.h"
 #include "components/sessions/core/session_id.h"
 #include "components/tabs/public/tab_interface.h"
 #include "extensions/common/extension_id.h"
@@ -233,7 +235,7 @@ struct PaneFilter {
 // sequences side-panel detach and sync calls on window-scoped `AgentPaneHost`
 // instances, and notifies pure `Observer`s only after state and host updates
 // complete.
-class AgentPaneManager {
+class AgentPaneManager : public ProfileObserver {
  public:
   // Pure observation interface for pane creation and presentation transitions.
   // Notifications are posted asynchronously on the UI sequence so observers
@@ -249,6 +251,10 @@ class AgentPaneManager {
     // change, including when a pane closes (`new_mode == kClosed`).
     virtual void OnPanePresentationChanged(
         const AgentPanePresentationChange& change) {}
+
+    // Called when a pane's associated `conversation_id` changes (via
+    // `SetPaneConversation()` or `PruneStaleConversations()`).
+    virtual void OnPaneConversationChanged(const AgentPaneInfo& pane) {}
   };
 
   using AgentLookup =
@@ -263,7 +269,10 @@ class AgentPaneManager {
       FloatingWindowFactory floating_window_factory = base::NullCallback());
   AgentPaneManager(const AgentPaneManager&) = delete;
   AgentPaneManager& operator=(const AgentPaneManager&) = delete;
-  ~AgentPaneManager();
+  ~AgentPaneManager() override;
+
+  // ProfileObserver:
+  void OnProfileWillBeDestroyed(Profile* profile) override;
 
   // Creates a new pane owned by `agent_id`. `options.url` must satisfy
   // `IsUrlAllowedForAgent()`. Returns an error string on validation failure.
@@ -310,6 +319,19 @@ class AgentPaneManager {
       std::string_view pane_id,
       ShowAsPipOptions options = {});
 
+  // Associates `pane_id` (owned by `agent_id`) with `conversation_id`, or
+  // clears its conversation association when `conversation_id` is
+  // `std::nullopt`. When set, `conversation_id` must match a registered
+  // conversation of `agent_id`.
+  base::expected<AgentPaneInfo, std::string> SetPaneConversation(
+      const extensions::ExtensionId& agent_id,
+      std::string_view pane_id,
+      std::optional<std::string> conversation_id);
+
+  // Clears `conversation_id` on any pane owned by `agent_id` whose
+  // conversation is no longer registered on `agent_id`.
+  void PruneStaleConversations(const extensions::ExtensionId& agent_id);
+
   // Closes and destroys `pane_id` owned by `agent_id`, emitting
   // `AgentPaneMode::kClosed` with `AgentPaneChangeReason::kApi`.
   base::expected<void, std::string> ClosePane(
@@ -355,6 +377,10 @@ class AgentPaneManager {
  private:
   class PaneWebContentsObserver;
   struct PaneEntry;
+
+  // Clears all panes and destroys owned `WebContents` during profile teardown
+  // (before `KeyedService`s such as `HistoryService` shut down) or destruction.
+  void ClearAllPanes();
 
   // Validates that every tab in `target_tabs` exists in the same eligible
   // normal browser window of `profile_` and is not `excluded_tab`. Returns that
@@ -413,8 +439,10 @@ class AgentPaneManager {
   // observers cannot re-enter `AgentPaneManager` or `TabStripModel`.
   void PostPaneCreated(AgentPaneInfo info);
   void PostPanePresentationChanged(AgentPanePresentationChange change);
+  void PostPaneConversationChanged(AgentPaneInfo info);
   void NotifyPaneCreated(AgentPaneInfo info);
   void NotifyPanePresentationChanged(AgentPanePresentationChange change);
+  void NotifyPaneConversationChanged(AgentPaneInfo info);
 
   // Detaches `tab` from `source_strip` for docking into the side panel, closes
   // any attached DevTools window, prunes navigation history, and sets the tab
@@ -514,6 +542,7 @@ class AgentPaneManager {
   base::flat_map<tabs::TabHandle, std::string> tab_to_pane_id_;
 
   base::ObserverList<Observer> observers_;
+  base::ScopedObservation<Profile, ProfileObserver> profile_observation_{this};
   SEQUENCE_CHECKER(sequence_checker_);
   base::WeakPtrFactory<AgentPaneManager> weak_ptr_factory_{this};
 };

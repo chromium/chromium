@@ -2773,6 +2773,52 @@ TEST_F(AgentServiceTest, RecordAgentCreatedTabClearedOnUserNavigation) {
 
   tab_strip.CloseAllTabs();
 }
+
+TEST_F(AgentServiceTest,
+       SetConversationsAndSetAgentsForTestingPrunePaneConversations) {
+  content::RenderViewHostTestEnabler rvh_test_enabler;
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  AgentPaneManager* pane_manager = service->GetPaneManager();
+  ASSERT_NE(nullptr, pane_manager);
+
+  const extensions::ExtensionId agent_id =
+      LoadAgentWithConversations(service, {"c1", "c2"});
+
+  CreatePaneOptions opts1;
+  opts1.url = GURL("chrome-extension://" + agent_id + "/1.html");
+  opts1.mode = AgentPaneMode::kHidden;
+  opts1.conversation_id = "c1";
+  auto pane1 = pane_manager->CreatePane(agent_id, std::move(opts1));
+  ASSERT_TRUE(pane1.has_value()) << pane1.error();
+
+  CreatePaneOptions opts2;
+  opts2.url = GURL("chrome-extension://" + agent_id + "/2.html");
+  opts2.mode = AgentPaneMode::kHidden;
+  opts2.conversation_id = "c2";
+  auto pane2 = pane_manager->CreatePane(agent_id, std::move(opts2));
+  ASSERT_TRUE(pane2.has_value()) << pane2.error();
+
+  // Removing `c1` via `SetConversations()` clears `pane1`'s conversation ID
+  // while keeping `pane2` attached to `c2`.
+  Agent::Conversation c2;
+  c2.id = "c2";
+  ASSERT_TRUE(service->SetConversations(agent_id, {c2}));
+  EXPECT_EQ(std::nullopt,
+            pane_manager->GetPane(pane1->pane_id)->conversation_id);
+  EXPECT_EQ("c2", pane_manager->GetPane(pane2->pane_id)->conversation_id);
+
+  // Replacing agent state via `SetAgentsForTesting()` without `c2` also prunes
+  // `pane2`'s stale conversation ID.
+  Agent remaining(agent_id);
+  service->SetAgentsForTesting({std::move(remaining)});
+  EXPECT_EQ(std::nullopt,
+            pane_manager->GetPane(pane2->pane_id)->conversation_id);
+
+  // Close panes before `rvh_test_enabler` goes out of scope.
+  service->SetAgentsForTesting({});
+  EXPECT_TRUE(pane_manager->GetPanes(PaneFilter()).empty());
+}
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace
