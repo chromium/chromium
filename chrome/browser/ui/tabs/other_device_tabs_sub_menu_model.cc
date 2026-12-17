@@ -124,6 +124,7 @@ void OtherDeviceTabsSubMenuModel::Rebuild() {
   Clear();
   more_tabs_sub_menus_.clear();
   favicon_weak_ptr_factory_.InvalidateWeakPtrs();
+  next_menu_id_ = AppMenuModel::kMinOtherDeviceTabsCommandId;
   Build();
   if (ui::MenuModelDelegate* delegate = menu_model_delegate()) {
     delegate->OnMenuStructureChanged();

@@ -1702,6 +1702,73 @@ TEST_F(AppMenuSearchControllerTest, OtherDeviceTabsSubmenuIndexed) {
   EXPECT_EQ(items[0]->GetSecondaryText(), u"example.org");
 }
 
+TEST_F(AppMenuSearchControllerTest,
+       OtherDeviceTabsExcludesStatusHeadersAndIndexesOverflowTabs) {
+  auto other_device_tabs_menu = actions::ActionItem::Builder()
+                                    .SetActionId(kActionOtherDeviceTabsSubmenu)
+                                    .SetText(u"Other device tabs")
+                                    .Build();
+
+  RecentTabItem overflow(RecentTabItem::Type::kMoreTabs, u"See 2 more tabs");
+  overflow.add_child(
+      MakeRecentTab(u"Overflow One", "https://overflow1.example.org/1"));
+  overflow.add_child(
+      MakeRecentTab(u"Overflow Two", "https://overflow2.example.org/2"));
+
+  recent_tabs_menu_.CreateRecentTabsActionForTesting(
+      other_device_tabs_menu.get(),
+      {RecentTabItem(RecentTabItem::Type::kHeader, u"No other device found"),
+       RecentTabItem(RecentTabItem::Type::kHeader, u"No open tabs on Pixel 9"),
+       RecentTabItem(RecentTabItem::Type::kHeader,
+                     u"History sync is off on iPad Air"),
+       RecentTabItem(RecentTabItem::Type::kDivider, u""),
+       RecentTabItem(RecentTabItem::Type::kHeader, u"Work Laptop"),
+       MakeRecentTab(u"Inline Article", "https://inline.example.org/a"),
+       std::move(overflow)});
+
+  menu_root_->AddChild(std::move(other_device_tabs_menu));
+
+  controller_->InitializeSearchIndex();
+
+  const auto& items = controller_->search_items_for_testing();
+  ASSERT_EQ(items.size(), 3u);
+  EXPECT_EQ(items[0]->GetTitle(), u"Inline Article");
+  EXPECT_EQ(items[0]->GetType(), AppMenuSearchItem::Type::kRecentTabs);
+  EXPECT_EQ(items[0]->GetSecondaryText(), u"inline.example.org");
+  EXPECT_EQ(items[1]->GetTitle(), u"Overflow One");
+  EXPECT_EQ(items[1]->GetType(), AppMenuSearchItem::Type::kRecentTabs);
+  EXPECT_EQ(items[1]->GetSecondaryText(), u"overflow1.example.org");
+  EXPECT_EQ(items[2]->GetTitle(), u"Overflow Two");
+  EXPECT_EQ(items[2]->GetType(), AppMenuSearchItem::Type::kRecentTabs);
+  EXPECT_EQ(items[2]->GetSecondaryText(), u"overflow2.example.org");
+
+  // Status headers and the "See N more tabs" container must not surface as
+  // clickable search results.
+  for (std::u16string_view query :
+       {u"No other device", u"No open tabs", u"History sync", u"See 2 more"}) {
+    std::unique_ptr<actions::ActionItem> results = controller_->Search(query);
+    ASSERT_NE(results, nullptr);
+    const auto& rows = results->GetChildren().children();
+    ASSERT_EQ(rows.size(), 1u + kSettingsSearchRowCount);
+    EXPECT_FALSE(rows[0]->GetActionItem()->GetEnabled());
+  }
+
+  // Searching for a 3rd-level overflow tab surfaces it directly.
+  std::unique_ptr<actions::ActionItem> overflow_results =
+      controller_->Search(u"Overflow One");
+  ASSERT_NE(overflow_results, nullptr);
+  const auto& overflow_rows = overflow_results->GetChildren().children();
+  ASSERT_EQ(overflow_rows.size(), 1u + kSettingsSearchRowCount);
+  actions::ActionItem* section = overflow_rows[0]->GetActionItem();
+  ASSERT_NE(section, nullptr);
+  EXPECT_EQ(section->GetProperty(AppMenuActionItem::kDisplayTypeKey),
+            AppMenuActionItem::DisplayType::kSection);
+  EXPECT_TRUE(section->GetEnabled());
+  const auto& section_children = section->GetChildren().children();
+  ASSERT_EQ(section_children.size(), 2u);
+  EXPECT_EQ(section_children[1]->GetActionItem()->GetText(), u"Overflow One");
+}
+
 TEST_F(AppMenuSearchControllerTest, BuildSearchResultsTreeHighlightRanges) {
   menu_root_->AddChild(actions::ActionItem::Builder()
                            .SetActionId(kActionNewTab)

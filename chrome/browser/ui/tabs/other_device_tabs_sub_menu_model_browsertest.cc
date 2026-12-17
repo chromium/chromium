@@ -15,6 +15,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/task/cancelable_task_tracker.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -105,6 +106,7 @@ namespace {
 class MockMenuModelDelegate : public ui::MenuModelDelegate {
  public:
   MOCK_METHOD(void, OnIconChanged, (int command_id), (override));
+  MOCK_METHOD(void, OnMenuStructureChanged, (), (override));
 };
 
 struct ModelData {
@@ -1437,6 +1439,112 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest, MoreTabsFlyoutFavicon) {
   EXPECT_TRUE(gfx::test::AreBitmapsEqual(
       bitmap, *flyout->GetIconAt(0).GetImage().ToSkBitmap()));
   model->SetMenuModelDelegate(nullptr);
+}
+
+IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest,
+                       LiveRebuildInvalidatesPendingFaviconCallback) {
+  SetUpSignedInWithTabSync();
+  RegisterDevices({1});
+  Profile* const profile = browser()->GetProfile();
+  const std::vector<RecentTabItem> items =
+      RecentTabsBuilder::BuildOtherDeviceTabs(profile);
+  ASSERT_EQ(2u, items.size());
+  const GURL url = items[1].url();
+  HistoryServiceFactory::GetForProfile(profile,
+                                       ServiceAccessType::EXPLICIT_ACCESS)
+      ->AddPage(url, base::Time::Now(), history::SOURCE_BROWSED);
+  SkBitmap bitmap;
+  bitmap.allocN32Pixels(gfx::kFaviconSize, gfx::kFaviconSize);
+  bitmap.eraseColor(SK_ColorBLUE);
+  favicon::FaviconService* const favicon_service =
+      FaviconServiceFactory::GetForProfile(profile,
+                                           ServiceAccessType::EXPLICIT_ACCESS);
+  favicon_service->SetFavicons({url}, GURL("http://foo/favicon.ico"),
+                               favicon_base::IconType::kFavicon,
+                               gfx::Image::CreateFrom1xBitmap(bitmap));
+
+  // Create the model (queuing an async favicon request for the inline tab),
+  // then immediately delete the device before the favicon callback fires.
+  testing::StrictMock<MockMenuModelDelegate> delegate;
+  std::unique_ptr<OtherDeviceTabsSubMenuModel> model = CreateModel();
+  model->SetMenuModelDelegate(&delegate);
+
+  EXPECT_CALL(delegate, OnMenuStructureChanged()).Times(1);
+  // Pending favicon callback from before rebuild must be invalidated and never
+  // fire OnIconChanged on the strict mock delegate.
+  EXPECT_CALL(delegate, OnIconChanged(testing::_)).Times(0);
+  DeleteDevice(0);
+  EXPECT_EQ(0u, model->GetItemCount());
+
+  // Flush the favicon DB thread via a FIFO sentinel request so the invalidated
+  // callback reaches the UI thread before tearing down `delegate`.
+  base::CancelableTaskTracker tracker;
+  base::RunLoop run_loop;
+  bool sentinel_has_image = false;
+  favicon_service->GetFaviconImageForPageURL(
+      url,
+      base::BindLambdaForTesting(
+          [&](const favicon_base::FaviconImageResult& result) {
+            sentinel_has_image = !result.image.IsEmpty();
+            run_loop.Quit();
+          }),
+      &tracker);
+  run_loop.Run();
+  EXPECT_TRUE(sentinel_has_image);
+  model->SetMenuModelDelegate(nullptr);
+}
+
+IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest,
+                       LiveRebuildCrossingCapThresholdsWithOverflowSubmenus) {
+  SetUpSignedInWithTabSync();
+  constexpr int kNumTabs = 12;
+  RegisterDevices({kNumTabs});
+
+  std::unique_ptr<OtherDeviceTabsSubMenuModel> model = CreateModel();
+  TestMenuModelDelegate delegate(model.get());
+  EXPECT_EQ(0, delegate.structure_changes());
+  // 1 device: 10 inline tabs + 2-tab flyout.
+  ASSERT_EQ(12u, model->GetItemCount());
+  ASSERT_EQ(ui::MenuModel::TYPE_SUBMENU, model->GetTypeAt(11));
+  EXPECT_EQ(2u, model->GetSubmenuModelAt(11)->GetItemCount());
+
+  // Cross 1 -> 2 device threshold live: 5 inline tabs + 7-tab flyout each.
+  RegisterDevices({kNumTabs});
+  EXPECT_EQ(1, delegate.structure_changes());
+  ASSERT_EQ(15u, model->GetItemCount());
+  EXPECT_EQ(AppMenuModel::kMinOtherDeviceTabsCommandId,
+            model->GetCommandIdAt(1));
+  ASSERT_EQ(ui::MenuModel::TYPE_SUBMENU, model->GetTypeAt(6));
+  EXPECT_EQ(7u, model->GetSubmenuModelAt(6)->GetItemCount());
+  ASSERT_EQ(ui::MenuModel::TYPE_SUBMENU, model->GetTypeAt(14));
+  EXPECT_EQ(7u, model->GetSubmenuModelAt(14)->GetItemCount());
+
+  // Cross 2 -> 4 device threshold live: 3 inline tabs + 9-tab flyout each.
+  RegisterDevices({kNumTabs, kNumTabs});
+  EXPECT_EQ(2, delegate.structure_changes());
+  ASSERT_EQ(23u, model->GetItemCount());
+  EXPECT_EQ(AppMenuModel::kMinOtherDeviceTabsCommandId,
+            model->GetCommandIdAt(1));
+  ASSERT_EQ(ui::MenuModel::TYPE_SUBMENU, model->GetTypeAt(4));
+  ui::MenuModel* const flyout = model->GetSubmenuModelAt(4);
+  ASSERT_NE(nullptr, flyout);
+  ASSERT_EQ(9u, flyout->GetItemCount());
+
+  // Activating an overflow tab after live rebuild opens the tab cleanly.
+  const int initial_tab_count = browser()->tab_strip_model()->count();
+  flyout->ActivatedAt(0);
+  EXPECT_EQ(initial_tab_count + 1, browser()->tab_strip_model()->count());
+
+  // Shrink back from 4 -> 1 device live: returns to 10 inline + 2-tab flyout.
+  DeleteDevice(3);
+  DeleteDevice(2);
+  DeleteDevice(1);
+  EXPECT_EQ(5, delegate.structure_changes());
+  ASSERT_EQ(12u, model->GetItemCount());
+  EXPECT_EQ(AppMenuModel::kMinOtherDeviceTabsCommandId,
+            model->GetCommandIdAt(1));
+  ASSERT_EQ(ui::MenuModel::TYPE_SUBMENU, model->GetTypeAt(11));
+  EXPECT_EQ(2u, model->GetSubmenuModelAt(11)->GetItemCount());
 }
 
 IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest,

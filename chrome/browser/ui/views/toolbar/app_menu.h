@@ -141,6 +141,7 @@ class AppMenu final : public views::MenuDelegate,
   void OnGlobalErrorsChanged() override;
 
   static views::View* GetZoomAppMenuViewForTest(views::MenuItemView* root);
+  bool HasCommandIdForTesting(int command_id) const;
 
  private:
   class RecentTabsMenuModelDelegate;

@@ -871,13 +871,17 @@ class AppMenu::RecentTabsMenuModelDelegate : public ui::MenuModelDelegate {
 
   void OnMenuStructureChanged() override {
     if (menu_item_->HasSubmenu()) {
+      // Collect command IDs currently attached to `menu_item_` (including any
+      // nested flyout submenus) before removing them so stale or shrunk entries
+      // are erased from `AppMenu::command_id_to_entry_`.
+      base::flat_set<int> descendant_command_ids;
+      CollectMenuItemCommandIds(menu_item_, descendant_command_ids);
+
       // Remove all menu items from submenu.
       menu_item_->RemoveAllMenuItems();
 
       // Remove all elements in |AppMenu::command_id_to_entry_| that map to
       // |model_| or any sub menu models.
-      base::flat_set<int> descendant_command_ids;
-      GetDescendantCommandIds(model_, &descendant_command_ids);
       auto iter = app_menu_->command_id_to_entry_.begin();
       while (iter != app_menu_->command_id_to_entry_.end()) {
         if (descendant_command_ids.find(iter->first) !=
@@ -922,16 +926,16 @@ class AppMenu::RecentTabsMenuModelDelegate : public ui::MenuModelDelegate {
     }
   }
 
-  // Populates out_set with all command ids referenced by the model, including
-  // those referenced by sub menu models.
-  void GetDescendantCommandIds(MenuModel* model, base::flat_set<int>* out_set) {
-    const size_t item_count = model->GetItemCount();
-    for (size_t i = 0; i < item_count; ++i) {
-      out_set->insert(model->GetCommandIdAt(i));
-      if (model->GetTypeAt(i) == ui::MenuModel::TYPE_SUBMENU ||
-          model->GetTypeAt(i) == ui::MenuModel::TYPE_ACTIONABLE_SUBMENU) {
-        GetDescendantCommandIds(model->GetSubmenuModelAt(i), out_set);
-      }
+  // Populates `out_set` with all command IDs attached to `menu` and its
+  // descendant submenus.
+  void CollectMenuItemCommandIds(MenuItemView* menu,
+                                 base::flat_set<int>& out_set) {
+    if (!menu->HasSubmenu()) {
+      return;
+    }
+    for (MenuItemView* item : menu->GetSubmenu()->GetMenuItems()) {
+      out_set.insert(item->GetCommand());
+      CollectMenuItemCommandIds(item, out_set);
     }
   }
 };
@@ -1443,6 +1447,10 @@ views::View* AppMenu::GetZoomAppMenuViewForTest(views::MenuItemView* root) {
     }
   }
   return nullptr;
+}
+
+bool AppMenu::HasCommandIdForTesting(int command_id) const {
+  return command_id_to_entry_.contains(command_id);
 }
 
 void AppMenu::PopulateMenu(MenuItemView* parent, MenuModel* model) {

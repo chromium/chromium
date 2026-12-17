@@ -5,10 +5,12 @@
 #include "chrome/browser/ui/views/toolbar/app_menu.h"
 
 #include <algorithm>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/auto_reset.h"
 #include "base/check_deref.h"
@@ -16,10 +18,13 @@
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
+#include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "base/time/time_override.h"
@@ -37,6 +42,8 @@
 #include "chrome/browser/sessions/tab_restore_service_factory.h"
 #include "chrome/browser/sessions/tab_restore_service_load_waiter.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
+#include "chrome/browser/sync/session_sync_service_factory.h"
+#include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -46,6 +53,8 @@
 #include "chrome/browser/ui/safety_hub/safety_hub_hats_service.h"
 #include "chrome/browser/ui/safety_hub/safety_hub_hats_service_factory.h"
 #include "chrome/browser/ui/safety_hub/safety_hub_test_util.h"
+#include "chrome/browser/ui/tabs/recent_tabs_builder_test_helper.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/test/test_browser_ui.h"
 #include "chrome/browser/ui/toolbar/app_menu_model.h"
 #include "chrome/browser/ui/ui_features.h"
@@ -57,17 +66,31 @@
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/browser/upgrade_detector/upgrade_detector.h"
 #include "chrome/common/chrome_features.h"
+#include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/chrome_test_path_utils.h"
 #include "chrome/test/base/chrome_test_utils.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/enterprise/isolated_mode/scoped_isolated_mode_override_for_testing.h"
 #include "components/password_manager/core/common/password_manager_features.h"
 #include "components/prefs/pref_service.h"
+#include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_switches.h"
+#include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/subscription_eligibility/subscription_eligibility_prefs.h"
+#include "components/sync/base/features.h"
+#include "components/sync/base/user_selectable_type.h"
+#include "components/sync/engine/data_type_activation_response.h"
+#include "components/sync/engine/data_type_processor.h"
+#include "components/sync/model/data_type_activation_request.h"
+#include "components/sync/model/data_type_controller_delegate.h"
+#include "components/sync/service/sync_service.h"
+#include "components/sync/service/sync_user_settings.h"
+#include "components/sync/test/mock_commit_queue.h"
+#include "components/sync_sessions/open_tabs_ui_delegate.h"
+#include "components/sync_sessions/session_sync_service.h"
 #include "components/zoom/zoom_controller.h"
 #include "content/public/browser/host_zoom_map.h"
 #include "content/public/test/browser_test.h"
@@ -76,6 +99,7 @@
 #include "google_apis/gaia/google_service_auth_error.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "ui/accessibility/ax_action_data.h"
+#include "ui/base/l10n/l10n_util.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/gfx/image/image_unittest_util.h"
 #include "ui/views/accessibility/ax_update_notifier.h"
@@ -840,5 +864,200 @@ IN_PROC_BROWSER_TEST_F(AppMenuProfileGradientRingBrowserTest,
   CloseMenuAndWait();
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
+
+views::MenuItemView* FindMenuItemByTitle(views::MenuItemView* parent,
+                                         const std::u16string& title) {
+  if (!parent || !parent->HasSubmenu()) {
+    return nullptr;
+  }
+  for (views::MenuItemView* item : parent->GetSubmenu()->GetMenuItems()) {
+    if (item->title() == title) {
+      return item;
+    }
+  }
+  return nullptr;
+}
+
+class AppMenuOtherDeviceTabsBrowserTest : public AppMenuBrowserTest {
+ public:
+  AppMenuOtherDeviceTabsBrowserTest() {
+    other_device_tabs_feature_list_.InitAndEnableFeature(
+        syncer::kCrossDeviceTabsInAppMenu);
+  }
+
+  std::unique_ptr<syncer::DataTypeProcessor> StartSessionSync() {
+    signin::IdentityManager* identity_manager =
+        IdentityManagerFactory::GetForProfile(browser()->GetProfile());
+    if (!identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin)) {
+      AccountInfo account_info = signin::MakePrimaryAccountAvailable(
+          identity_manager, "test@gmail.com", signin::ConsentLevel::kSignin);
+      signin::UpdateAccountInfoForAccount(
+          identity_manager,
+          signin::WithGeneratedUserInfo(account_info, "Test"));
+    }
+
+    syncer::SyncUserSettings* user_settings =
+        SyncServiceFactory::GetForProfile(browser()->GetProfile())
+            ->GetUserSettings();
+    user_settings->SetSelectedType(syncer::UserSelectableType::kTabs, true);
+    user_settings->SetSelectedType(syncer::UserSelectableType::kHistory, true);
+
+    sync_sessions::SessionSyncService* session_sync_service =
+        SessionSyncServiceFactory::GetForProfile(browser()->GetProfile());
+    syncer::DataTypeActivationRequest activation_request;
+    activation_request.cache_guid = "test_cache_guid";
+    activation_request.error_handler = base::DoNothing();
+
+    std::unique_ptr<syncer::DataTypeActivationResponse> activation_response;
+    base::RunLoop loop;
+    session_sync_service->GetControllerDelegate()->OnSyncStarting(
+        activation_request,
+        base::BindLambdaForTesting(
+            [&](std::unique_ptr<syncer::DataTypeActivationResponse> response) {
+              activation_response = std::move(response);
+              loop.Quit();
+            }));
+    loop.Run();
+    CHECK(activation_response);
+    CHECK(activation_response->type_processor);
+    std::unique_ptr<syncer::DataTypeProcessor> sync_processor =
+        std::move(activation_response->type_processor);
+    sync_processor->ConnectSync(
+        std::make_unique<testing::NiceMock<syncer::MockCommitQueue>>());
+    return sync_processor;
+  }
+
+ private:
+  base::test::ScopedFeatureList other_device_tabs_feature_list_;
+};
+
+// Verifies that live rebuilds of `OtherDeviceTabsSubMenuModel` while the legacy
+// `AppMenu` is open erase stale command IDs (including nested overflow flyout
+// items) from `command_id_to_entry_` before repopulating.
+IN_PROC_BROWSER_TEST_F(AppMenuOtherDeviceTabsBrowserTest,
+                       OtherDeviceTabsSubmenuLiveRebuild) {
+  std::unique_ptr<syncer::DataTypeProcessor> sync_processor =
+      StartSessionSync();
+
+  const base::Time now = base::Time::Now();
+  RecentTabsBuilderTestHelper helper;
+  auto add_device = [&](int device_index, int base_minutes_ago) {
+    helper.AddSession();
+    helper.AddWindow(device_index);
+    for (int i = 0; i < 12; ++i) {
+      helper.AddTabWithInfo(device_index, 0,
+                            now - base::Minutes(base_minutes_ago + i),
+                            u"D" + base::NumberToString16(device_index) +
+                                u" Tab " + base::NumberToString16(i));
+    }
+  };
+
+  add_device(/*device_index=*/0, /*base_minutes_ago=*/60);
+  helper.ExportToSessionSync(sync_processor.get());
+
+  app_menu_test_accessor().ShowMenu(views::MenuRunner::NO_FLAGS);
+  ASSERT_TRUE(app_menu_test_accessor().IsMenuShowing());
+  views::MenuItemView* root = app_menu_test_accessor().GetRootMenuItemView();
+  ASSERT_TRUE(root);
+  views::MenuItemView* other_device_tabs_item =
+      root->GetMenuItemByID(AppMenuModel::kOtherDeviceTabsMenuPlaceholder);
+  ASSERT_TRUE(other_device_tabs_item);
+  ASSERT_TRUE(other_device_tabs_item->HasSubmenu());
+
+  auto find_flyouts = [&](int hidden_tab_count) {
+    const std::u16string label = l10n_util::GetPluralStringFUTF16(
+        IDS_OTHER_DEVICE_TABS_SEE_MORE_TABS, hidden_tab_count);
+    std::vector<views::MenuItemView*> flyouts;
+    if (!other_device_tabs_item->HasSubmenu()) {
+      return flyouts;
+    }
+    for (views::MenuItemView* item :
+         other_device_tabs_item->GetSubmenu()->GetMenuItems()) {
+      if (item->title() == label) {
+        flyouts.push_back(item);
+      }
+    }
+    return flyouts;
+  };
+
+  // 1 device: 10 inline tabs + 2-tab flyout.
+  EXPECT_TRUE(FindMenuItemByTitle(other_device_tabs_item, u"D0 Tab 9"));
+  EXPECT_FALSE(FindMenuItemByTitle(other_device_tabs_item, u"D0 Tab 10"));
+  std::vector<views::MenuItemView*> flyouts = find_flyouts(2);
+  ASSERT_EQ(1u, flyouts.size());
+  ASSERT_TRUE(flyouts[0]->HasSubmenu());
+  EXPECT_EQ(2u, flyouts[0]->GetSubmenu()->GetMenuItems().size());
+  EXPECT_TRUE(FindMenuItemByTitle(flyouts[0], u"D0 Tab 10"));
+
+  // Cross 1 -> 2 devices live (5 inline tabs + 7-tab flyout per device).
+  // Re-assigns command IDs from `kMinOtherDeviceTabsCommandId` without tripping
+  // the duplicate-ID DCHECK in `AppMenu::AddMenuItem`.
+  add_device(/*device_index=*/1, /*base_minutes_ago=*/20);
+  helper.ExportToSessionSync(sync_processor.get());
+
+  EXPECT_TRUE(FindMenuItemByTitle(other_device_tabs_item, u"D1 Tab 4"));
+  EXPECT_FALSE(FindMenuItemByTitle(other_device_tabs_item, u"D1 Tab 5"));
+  EXPECT_TRUE(FindMenuItemByTitle(other_device_tabs_item, u"D0 Tab 4"));
+  EXPECT_FALSE(FindMenuItemByTitle(other_device_tabs_item, u"D0 Tab 5"));
+  EXPECT_TRUE(find_flyouts(2).empty());
+  flyouts = find_flyouts(7);
+  ASSERT_EQ(2u, flyouts.size());
+  ASSERT_TRUE(flyouts[0]->HasSubmenu());
+  EXPECT_EQ(7u, flyouts[0]->GetSubmenu()->GetMenuItems().size());
+  views::MenuItemView* d1_flyout_tab =
+      FindMenuItemByTitle(flyouts[0], u"D1 Tab 5");
+  ASSERT_TRUE(d1_flyout_tab);
+  ASSERT_TRUE(flyouts[1]->HasSubmenu());
+  EXPECT_EQ(7u, flyouts[1]->GetSubmenu()->GetMenuItems().size());
+  views::MenuItemView* d0_second_flyout_tab =
+      FindMenuItemByTitle(flyouts[1], u"D0 Tab 5");
+  ASSERT_TRUE(d0_second_flyout_tab);
+  auto* app_menu = static_cast<AppMenu*>(root->GetDelegate());
+  ASSERT_TRUE(app_menu);
+  const int d0_second_flyout_tab_command = d0_second_flyout_tab->GetCommand();
+  EXPECT_TRUE(app_menu->HasCommandIdForTesting(d0_second_flyout_tab_command));
+
+  // Execute a command on a rebuilt overflow flyout tab.
+  const int initial_tab_count = browser()->GetTabStripModel()->count();
+  app_menu_test_accessor().ExecuteCommand(d1_flyout_tab->GetCommand(),
+                                          /*mouse_event_flags=*/0);
+  EXPECT_EQ(initial_tab_count + 1, browser()->GetTabStripModel()->count());
+
+  // Shrink back from 2 -> 1 device live so stale command IDs from the 2-device
+  // layout (including its nested flyout items) are erased cleanly.
+  sync_sessions::OpenTabsUIDelegate* open_tabs =
+      SessionSyncServiceFactory::GetForProfile(browser()->GetProfile())
+          ->GetOpenTabsUIDelegate();
+  ASSERT_TRUE(open_tabs);
+  open_tabs->DeleteForeignSession(
+      "session_tag" + base::NumberToString(helper.GetSessionID(1).id()));
+
+  EXPECT_FALSE(app_menu->HasCommandIdForTesting(d0_second_flyout_tab_command));
+  EXPECT_TRUE(FindMenuItemByTitle(other_device_tabs_item, u"D0 Tab 9"));
+  EXPECT_FALSE(FindMenuItemByTitle(other_device_tabs_item, u"D0 Tab 10"));
+  EXPECT_FALSE(FindMenuItemByTitle(other_device_tabs_item, u"D1 Tab 0"));
+  EXPECT_TRUE(find_flyouts(7).empty());
+  flyouts = find_flyouts(2);
+  ASSERT_EQ(1u, flyouts.size());
+  ASSERT_TRUE(flyouts[0]->HasSubmenu());
+  EXPECT_EQ(2u, flyouts[0]->GetSubmenu()->GetMenuItems().size());
+  views::MenuItemView* d0_flyout_tab =
+      FindMenuItemByTitle(flyouts[0], u"D0 Tab 10");
+  ASSERT_TRUE(d0_flyout_tab);
+  const int d0_flyout_tab_command = d0_flyout_tab->GetCommand();
+  EXPECT_TRUE(app_menu->HasCommandIdForTesting(d0_flyout_tab_command));
+  app_menu_test_accessor().ExecuteCommand(d0_flyout_tab_command,
+                                          /*mouse_event_flags=*/0);
+  EXPECT_EQ(initial_tab_count + 2, browser()->GetTabStripModel()->count());
+
+  // Shrink from 1 -> 0 devices live.
+  open_tabs->DeleteForeignSession(
+      "session_tag" + base::NumberToString(helper.GetSessionID(0).id()));
+  EXPECT_FALSE(app_menu->HasCommandIdForTesting(d0_flyout_tab_command));
+  EXPECT_TRUE(!other_device_tabs_item->HasSubmenu() ||
+              other_device_tabs_item->GetSubmenu()->GetMenuItems().empty());
+
+  app_menu_test_accessor().CloseMenu();
+}
 
 }  // namespace
