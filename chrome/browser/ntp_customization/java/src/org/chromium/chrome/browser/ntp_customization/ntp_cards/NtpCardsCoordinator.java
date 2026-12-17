@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.ntp_customization.ntp_cards;
 
 import static android.view.View.VISIBLE;
 
+import static org.chromium.build.NullUtil.assumeNonNull;
 import static org.chromium.chrome.browser.ntp_customization.NtpCustomizationCoordinator.BottomSheetType.NTP_CARDS;
 
 import android.content.Context;
@@ -74,7 +75,8 @@ public class NtpCardsCoordinator {
         PropertyModelChangeProcessor.create(
                 ntpCardsPropertyModel, view, NtpCardsBottomSheetViewBinder::bind);
 
-        mHomeModulesConfigManager = HomeModulesConfigManager.getForProfile(profileSupplier.get());
+        mHomeModulesConfigManager =
+                HomeModulesConfigManager.getForProfile(assumeNonNull(profileSupplier.get()));
         mMediator =
                 new NtpCardsMediator(
                         containerPropertyModel,
