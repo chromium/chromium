@@ -110,6 +110,25 @@ ActorControlState ControlStateForTaskState(ActorTaskState task_state) {
   NOTREACHED();
 }
 
+// Returns whether a blocked navigation in `state` may overwrite a deferred
+// `Act()` result.
+bool CanOverrideActResultInState(ActorTaskState state) {
+  switch (state) {
+    case ActorTaskState::kActing:
+    case ActorTaskState::kWaitingOnUser:
+      return true;
+    case ActorTaskState::kInit:
+    case ActorTaskState::kReflecting:
+    case ActorTaskState::kPausedByActor:
+    case ActorTaskState::kPausedByUser:
+    case ActorTaskState::kCancelled:
+    case ActorTaskState::kFinished:
+    case ActorTaskState::kFailed:
+      return false;
+  }
+  NOTREACHED();
+}
+
 // Returns the first live WebState in `web_states`, or null.
 web::WebState* GetFirstLiveControlledWebState(
     const std::vector<base::WeakPtr<web::WebState>>& web_states) {
@@ -310,10 +329,8 @@ void ActorTask::Act(std::vector<std::unique_ptr<ActorToolRequest>> actions,
     return;
   }
   if (owes_pause_notice_) {
-    owes_pause_notice_ = false;
     active_operation_ = ActorTaskOperation::ForAct(std::move(callback));
-    active_operation_->SetPausedPayload();
-    ObserveForOperation();
+    CompleteWithPauseNotice();
     return;
   }
 
@@ -440,13 +457,7 @@ void ActorTask::Resume() {
     SetState(ActorTaskState::kReflecting);
     return;
   }
-  // The reply carries an observation taken after resuming, which supersedes
-  // the pause notice.
-  owes_pause_notice_ = false;
-  // Like Desktop, the reply reports the pause instead of any pre-pause results,
-  // as the user may have changed the page.
-  active_operation_->SetPausedPayload();
-  ObserveForOperation();
+  CompleteWithPauseNotice();
 }
 
 void ActorTask::SetInterventionDelegate(
@@ -481,11 +492,9 @@ void ActorTask::Interrupt(
     return;
   }
   if (owes_pause_notice_) {
-    owes_pause_notice_ = false;
     active_operation_ =
         ActorTaskOperation::ForInterrupt(std::move(on_response));
-    active_operation_->SetPausedPayload();
-    ObserveForOperation();
+    CompleteWithPauseNotice();
     return;
   }
   std::visit(
@@ -602,7 +611,7 @@ void ActorTask::ResumeAfterWaitingOnUser(ActorTaskState resumed_state) {
     // Post so any already-queued WebKit policy decision (e.g. posted by
     // `OriginGatingChecker::ResolveGatingDecision()`) runs before observing.
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, base::BindOnce(&ActorTask::WaitForLoadsOrObserve,
+        FROM_HERE, base::BindOnce(&ActorTask::WaitForLoadsOrObserveForAct,
                                   operation_weak_ptr_factory_.GetWeakPtr()));
   }
 }
@@ -753,7 +762,7 @@ void ActorTask::ResolveInterrupt(InterventionResult<InterruptReply> result,
   }
 
   active_operation_->SetInterruptReply(std::move(result).value());
-  ObserveForOperation();
+  WaitForLoadsOrObserve();
 }
 
 bool ActorTask::CanBePaused() const {
@@ -928,7 +937,7 @@ void ActorTask::ReleaseWebState(web::WebState* web_state) {
     // `Stop()` and `Pause()` no longer reach `web_state` to clear it.
     tab_helper->ClearLastObservedPageContent();
   }
-  // Pruned first so that a deferred `Act()` finished below does not observe
+  // Pruned first so that a pending operation observed below does not observe
   // the WebState being destroyed.
   PruneDestroyedWebStates(web_state);
 
@@ -1037,8 +1046,8 @@ void ActorTask::OnActCompleted(std::vector<ActionResult> results) {
 
   active_operation_->SetActResults(std::move(results));
   // Defers while `kWaitingOnUser`; `ResumeAfterWaitingOnUser()` re-enters
-  // `WaitForLoadsOrObserve()` once the wait ends.
-  WaitForLoadsOrObserve();
+  // `WaitForLoadsOrObserveForAct()` once the wait ends.
+  WaitForLoadsOrObserveForAct();
 }
 
 void ActorTask::HandleToolTakeover(std::vector<ActionResult> results) {
@@ -1071,17 +1080,41 @@ void ActorTask::OnToolTakeoverResolved(
   CHECK(active_operation_);
   if (!result.has_value()) {
     active_operation_->SetActResults(std::move(fallback_results));
-    ObserveForOperation();
-    return;
+  } else {
+    active_operation_->SetPausedPayload();
   }
-  active_operation_->SetPausedPayload();
-  ObserveForOperation();
+  WaitForLoadsOrObserve();
 }
 
-void ActorTask::WaitForLoadsOrObserve() {
+void ActorTask::CompleteWithPauseNotice() {
+  CHECK(active_operation_);
+  CHECK(owes_pause_notice_);
+  // The reply carries an observation taken after resuming, which supersedes
+  // the pause notice.
+  owes_pause_notice_ = false;
+  // Like Desktop, the reply reports the pause instead of any pre-pause results,
+  // as the user may have changed the page.
+  active_operation_->SetPausedPayload();
+  // Leave `kPausedByUser` before waiting so tabs and observers reflect actor
+  // control even if observation waits for a loading page.
+  if (state_ != ActorTaskState::kReflecting) {
+    SetState(ActorTaskState::kReflecting);
+  }
+  WaitForLoadsOrObserve();
+}
+
+void ActorTask::WaitForLoadsOrObserveForAct() {
   if (!CanObserveAct()) {
     return;
   }
+  WaitForLoadsOrObserve();
+}
+
+void ActorTask::WaitForLoadsOrObserve() {
+  CHECK(active_operation_);
+  CHECK(!waiting_on_user_);
+  CHECK(!active_operation_->IsObserving());
+  CHECK(!load_timeout_timer_.IsRunning());
   if (ObserveLoadingWebStates()) {
     StartPageLoadTimeout();
     return;
@@ -1145,7 +1178,7 @@ void ActorTask::OnWebStateFinishedLoading(web::WebState* web_state) {
   if (!scoped_web_state_observations_.IsObservingSource(web_state)) {
     return;
   }
-  CHECK_NE(state_, ActorTaskState::kWaitingOnUser);
+  CHECK(!waiting_on_user_);
   scoped_web_state_observations_.RemoveObservation(web_state);
 
   if (scoped_web_state_observations_.IsObservingAnySource()) {
@@ -1225,7 +1258,7 @@ void ActorTask::OnNavigationBlocked(mojom::ActionResultCode code) {
   if (engine_) {
     engine_->FailCurrentTool(code);
   }
-  if (active_operation_) {
+  if (active_operation_ && CanOverrideActResultInState(state_)) {
     active_operation_->OverrideLastActResult(code);
   }
 }

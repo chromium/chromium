@@ -334,11 +334,17 @@ class ObservationStartObserver : public AggregatedJournal::Observer {
     if (entry.data->event == "RequestTabObservation" &&
         entry.data->type == mojom::JournalEntryType::kBegin) {
       events_->push_back("tab_observation_started");
+      observed_urls_.push_back(entry.url);
     }
+  }
+
+  const std::vector<std::string>& observed_urls() const {
+    return observed_urls_;
   }
 
  private:
   raw_ref<std::vector<std::string>> events_;
+  std::vector<std::string> observed_urls_;
   base::ScopedObservation<AggregatedJournal, AggregatedJournal::Observer>
       observation_{this};
 };
@@ -4507,14 +4513,18 @@ TEST_F(ActorTaskTest,
   FlushCurrentSequence();
   EXPECT_EQ(ActorTaskState::kPausedByUser, task_->GetState());
 
-  // Resuming answers the paused `Act()` with `kTaskPaused`, and allows a
+  // Resuming leaves `kPausedByUser` immediately, waits for the pending load to
+  // finish, answers the paused `Act()` with `kTaskPaused`, and allows a
   // subsequent `Act()` to request navigation confirmation cleanly.
   task_->Resume();
+  ASSERT_EQ(ActorTaskState::kReflecting, task_->GetState());
+  web_state->SetLoading(false);
   ASSERT_EQ(1u, first_act_future.Get().action_results.size());
   EXPECT_EQ(mojom::ActionResultCode::kTaskPaused,
             first_act_future.Get().action_results[0].tool_result.code());
   ASSERT_EQ(ActorTaskState::kReflecting, task_->GetState());
 
+  web_state->SetLoading(true);
   std::vector<std::unique_ptr<ActorToolRequest>> second_actions;
   second_actions.push_back(MakeSuccessfulActorToolRequest());
   base::test::TestFuture<PerformActionsResult> second_act_future;
@@ -5030,6 +5040,156 @@ TEST_F(ActorTaskTest,
             task_result.observation->tab_id);
 }
 
+// Tests that an `Act()` pause notice owed after `Pause()` and `Resume()` waits
+// for a loading controlled WebState before observing and keeps `kTaskPaused` if
+// a navigation is blocked during the load wait.
+TEST_F(ActorTaskTest, ActPauseNoticeWhileLoadingDefersObservation) {
+  web::FakeWebState web_state;
+  AttachControlledWebStateWithHelper(web_state);
+  task_->Pause();
+  task_->Resume();
+  ASSERT_EQ(ActorTaskState::kReflecting, task_->GetState());
+
+  web_state.SetLoading(true);
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(MakeSuccessfulActorToolRequest());
+  base::test::TestFuture<PerformActionsResult> act_future;
+  task_->Act(std::move(actions), "After resume", act_future.GetCallback());
+  EXPECT_FALSE(HasPendingObservation());
+  // Drain immediate tasks without advancing `MOCK_TIME` past the load timeout.
+  FlushCurrentSequence();
+  ASSERT_FALSE(act_future.IsReady());
+
+  BlockNavigation();
+  web_state.SetLoading(false);
+
+  PerformActionsResult result = act_future.Take();
+  ASSERT_EQ(1u, result.action_results.size());
+  EXPECT_EQ(mojom::ActionResultCode::kTaskPaused,
+            result.action_results[0].tool_result.code());
+  EXPECT_EQ(1u, result.page_contexts.size());
+}
+
+// Tests that an `Interrupt()` pause notice owed after `Pause()` and `Resume()`
+// waits for a loading controlled WebState before observing without prompting.
+TEST_F(ActorTaskTest, InterruptPauseNoticeWhileLoadingDefersObservation) {
+  web::FakeWebState web_state;
+  AttachControlledWebStateWithHelper(web_state);
+  FakeActorTaskInterventionDelegate* delegate = SetFakeInterventionDelegate();
+  task_->Pause();
+  task_->Resume();
+  ASSERT_EQ(ActorTaskState::kReflecting, task_->GetState());
+
+  web_state.SetLoading(true);
+  InterruptFuture interrupt_future;
+  task_->Interrupt(MakeConfirmation("Confirm"), interrupt_future.GetCallback());
+  EXPECT_FALSE(delegate.requestConfirmationCalled);
+  EXPECT_FALSE(HasPendingObservation());
+  // Drain immediate tasks without advancing `MOCK_TIME` past the load timeout.
+  FlushCurrentSequence();
+  ASSERT_FALSE(interrupt_future.IsReady());
+
+  web_state.SetLoading(false);
+
+  const InterventionResult<InterruptTaskResult>& result =
+      interrupt_future.Get();
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(InterruptResponse::kPausedAndResumed,
+            result.value().reply.response());
+  ASSERT_NE(nullptr, result.value().observation);
+  EXPECT_EQ(web_state.GetUniqueIdentifier(),
+            result.value().observation->tab_id);
+}
+
+// Tests that `Resume()` transitions immediately to `kReflecting`, waits for a
+// loading controlled WebState to finish before observing, and then replies
+// `kTaskPaused` with the post-load observation.
+TEST_F(ActorTaskTest,
+       ResumeWhileLoadingTransitionsToReflectingAndDefersObservation) {
+  web::FakeWebState web_state;
+  web_state.SetCurrentURL(GURL("https://example.com/login"));
+  ActorTabHelper* helper = AttachControlledWebStateWithHelper(web_state);
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(MakeSuccessfulActorToolRequest());
+  base::test::TestFuture<PerformActionsResult> act_future;
+  task_->Pause();
+  task_->Act(std::move(actions), "Held while paused", act_future.GetCallback());
+  ASSERT_EQ(ActorTaskState::kPausedByUser, task_->GetState());
+
+  // User starts a navigation while paused, then resumes before it completes.
+  web_state.SetLoading(true);
+  web_state.SetCurrentURL(GURL("https://example.com/redirect"));
+
+  std::vector<std::string> observation_events;
+  ObservationStartObserver observer(*journal_, observation_events);
+
+  task_->Resume();
+  EXPECT_EQ(ActorTaskState::kReflecting, task_->GetState());
+  EXPECT_EQ(ActorControlState::kActorControlled, helper->GetControlState());
+  EXPECT_FALSE(HasPendingObservation());
+  // Drain to verify observation does not start while loading.
+  FlushCurrentSequence();
+  EXPECT_FALSE(act_future.IsReady());
+  EXPECT_TRUE(observation_events.empty());
+
+  const GURL final_url("https://example.com/dashboard");
+  web_state.SetCurrentURL(final_url);
+  web_state.SetLoading(false);
+
+  PerformActionsResult result = act_future.Take();
+  ASSERT_EQ(1u, result.action_results.size());
+  EXPECT_EQ(mojom::ActionResultCode::kTaskPaused,
+            result.action_results[0].tool_result.code());
+  EXPECT_EQ(1u, result.page_contexts.size());
+  EXPECT_EQ(observation_events,
+            std::vector<std::string>{"tab_observation_started"});
+  EXPECT_EQ(observer.observed_urls(),
+            std::vector<std::string>{final_url.spec()});
+}
+
+// Tests that completing a `TakeoverInterrupt` while a controlled WebState is
+// still loading transitions to `kReflecting` and defers observation until the
+// load finishes.
+TEST_F(ActorTaskTest, TakeoverInterruptGiveBackWhileLoadingDefersObservation) {
+  web::FakeWebState web_state;
+  web_state.SetCurrentURL(GURL("https://example.com/login"));
+  ActorTabHelper* helper = AttachControlledWebStateWithHelper(web_state);
+  FakeActorTaskInterventionDelegate* delegate = SetFakeInterventionDelegate();
+  SetTaskState(ActorTaskState::kActing);
+
+  ResponseFuture response;
+  task_->Interrupt(MakeTakeover("Sign in"), RecordStateOnResponse(response));
+  [delegate runUserTakeoverStarted];
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return task_->GetState() == ActorTaskState::kPausedByActor; }));
+
+  web_state.SetLoading(true);
+  std::vector<std::string> observation_events;
+  ObservationStartObserver observer(*journal_, observation_events);
+
+  [delegate runUserTakeoverCompletion];
+  // Drain immediate tasks without advancing `MOCK_TIME` past the load timeout.
+  FlushCurrentSequence();
+  ASSERT_EQ(task_->GetState(), ActorTaskState::kReflecting);
+  EXPECT_EQ(ActorControlState::kActorControlled, helper->GetControlState());
+  EXPECT_FALSE(HasPendingObservation());
+  EXPECT_FALSE(response.IsReady());
+  EXPECT_TRUE(observation_events.empty());
+
+  const GURL final_url("https://example.com/account");
+  web_state.SetCurrentURL(final_url);
+  web_state.SetLoading(false);
+
+  EXPECT_EQ(response.Get<0>(), ActorTaskState::kReflecting);
+  ASSERT_TRUE(response.Get<1>().has_value());
+  EXPECT_EQ(response.Get<1>().value().reply.response(),
+            InterruptResponse::kTakeoverCompleted);
+  ASSERT_NE(nullptr, response.Get<1>().value().observation);
+  EXPECT_EQ(observer.observed_urls(),
+            std::vector<std::string>{final_url.spec()});
+}
+
 // Tests that `ActorTask::Stop()` clears cached `AnnotatedPageContent` on all
 // live controlled tabs without affecting uncontrolled tabs.
 TEST_F(ActorTaskTest, StopClearsObservedPageContentOnControlledWebStates) {
@@ -5169,6 +5329,25 @@ class ActorTaskToolTakeoverTest : public ActorTaskToolInterruptTest {
     ASSERT_EQ(delegate.userTakeoverMessage, nil);
     ASSERT_FALSE(delegate.hasPendingUserTakeoverStart);
     ASSERT_EQ(task_->GetState(), ActorTaskState::kPausedByActor);
+  }
+
+  // Attaches `web_state`, completes a tool takeover while `web_state` is
+  // loading, and verifies the task enters `kReflecting` while waiting on the
+  // page load.
+  void StartPostTakeoverLoadWait(
+      web::FakeWebState& web_state,
+      base::test::TestFuture<PerformActionsResult>& act_future) {
+    AttachControlledWebStateWithHelper(web_state);
+    FakeActorTaskInterventionDelegate* delegate = SetFakeInterventionDelegate();
+    ASSERT_NO_FATAL_FAILURE(
+        StartToolTakeoverAndWaitForPaused(delegate, act_future.GetCallback()));
+    web_state.SetLoading(true);
+    [delegate runUserTakeoverCompletion];
+    // Drain immediate tasks without advancing `MOCK_TIME` past the load
+    // timeout.
+    FlushCurrentSequence();
+    ASSERT_EQ(task_->GetState(), ActorTaskState::kReflecting);
+    ASSERT_FALSE(act_future.IsReady());
   }
 };
 
@@ -5390,6 +5569,131 @@ TEST_F(ActorTaskToolTakeoverTest,
   ASSERT_EQ(result.action_results.size(), 1u);
   EXPECT_EQ(result.action_results[0].tool_result.code(),
             mojom::ActionResultCode::kTaskPaused);
+}
+
+// Tests that giving back a tool takeover while the controlled WebState is
+// loading and redirecting transitions to `kReflecting`, defers observation
+// until loading finishes, and observes the final destination URL.
+TEST_F(ActorTaskToolTakeoverTest,
+       ToolTakeoverGiveBackWhileLoadingWaitsForRedirectAndLoad) {
+  web::FakeWebState web_state;
+  web_state.SetCurrentURL(GURL("https://example.com/login"));
+  ActorTabHelper* helper = AttachControlledWebStateWithHelper(web_state);
+
+  FakeActorTaskInterventionDelegate* delegate = SetFakeInterventionDelegate();
+  base::test::TestFuture<PerformActionsResult> act_future;
+  ASSERT_NO_FATAL_FAILURE(
+      StartToolTakeoverAndWaitForPaused(delegate, act_future.GetCallback()));
+
+  // Simulate manual login submission starting a load and redirect before the
+  // user taps "Give back task".
+  web_state.SetLoading(true);
+  web_state.SetCurrentURL(GURL("https://example.com/auth-redirect"));
+
+  std::vector<std::string> observation_events;
+  ObservationStartObserver observer(*journal_, observation_events);
+
+  [delegate runUserTakeoverCompletion];
+  // Drain immediate tasks without advancing `MOCK_TIME` past the load timeout.
+  FlushCurrentSequence();
+  ASSERT_EQ(task_->GetState(), ActorTaskState::kReflecting);
+  EXPECT_EQ(helper->GetControlState(), ActorControlState::kActorControlled);
+  EXPECT_FALSE(HasPendingObservation());
+  EXPECT_FALSE(act_future.IsReady());
+  EXPECT_TRUE(observation_events.empty());
+
+  const GURL final_url("https://example.com/dashboard");
+  web_state.SetCurrentURL(final_url);
+  web_state.SetLoading(false);
+
+  PerformActionsResult result = act_future.Take();
+  EXPECT_EQ(task_->GetState(), ActorTaskState::kReflecting);
+  ASSERT_EQ(result.action_results.size(), 1u);
+  EXPECT_EQ(result.action_results[0].tool_result.code(),
+            mojom::ActionResultCode::kTaskPaused);
+  ASSERT_EQ(result.page_contexts.size(), 1u);
+  ASSERT_NE(result.page_contexts[0], nullptr);
+  EXPECT_EQ(result.page_contexts[0]->tab_id, web_state.GetUniqueIdentifier());
+  EXPECT_EQ(observation_events,
+            std::vector<std::string>{"tab_observation_started"});
+  EXPECT_EQ(observer.observed_urls(),
+            std::vector<std::string>{final_url.spec()});
+}
+
+// Tests that giving back a tool takeover while a controlled WebState stays
+// loading eventually observes and replies once the page load timeout expires.
+TEST_F(ActorTaskToolTakeoverTest,
+       ToolTakeoverGiveBackWhileLoadingTimesOutAndObserves) {
+  web::FakeWebState web_state;
+  base::test::TestFuture<PerformActionsResult> act_future;
+  ASSERT_NO_FATAL_FAILURE(StartPostTakeoverLoadWait(web_state, act_future));
+
+  task_environment_.FastForwardBy(kPastPageLoadTimeout);
+
+  PerformActionsResult result = act_future.Take();
+  ASSERT_EQ(result.action_results.size(), 1u);
+  EXPECT_EQ(result.action_results[0].tool_result.code(),
+            mojom::ActionResultCode::kTaskPaused);
+  EXPECT_EQ(result.page_contexts.size(), 1u);
+}
+
+// Tests that `Pause()` during the post-takeover page load wait cancels the
+// load wait, and a subsequent `Resume()` completes cleanly.
+TEST_F(ActorTaskToolTakeoverTest,
+       PauseDuringPostTakeoverLoadWaitCancelsLoadWait) {
+  web::FakeWebState web_state;
+  base::test::TestFuture<PerformActionsResult> act_future;
+  ASSERT_NO_FATAL_FAILURE(StartPostTakeoverLoadWait(web_state, act_future));
+
+  task_->Pause();
+  EXPECT_EQ(task_->GetState(), ActorTaskState::kPausedByUser);
+  // Neither load completion nor the cancelled timeout may reply while paused.
+  web_state.SetLoading(false);
+  task_environment_.FastForwardBy(kPastPageLoadTimeout);
+  EXPECT_FALSE(act_future.IsReady());
+
+  task_->Resume();
+  PerformActionsResult result = act_future.Take();
+  ASSERT_EQ(result.action_results.size(), 1u);
+  EXPECT_EQ(result.action_results[0].tool_result.code(),
+            mojom::ActionResultCode::kTaskPaused);
+}
+
+// Tests that `Stop()` during the post-takeover page load wait cancels the load
+// wait and replies `kTaskWentAway`.
+TEST_F(ActorTaskToolTakeoverTest,
+       StopDuringPostTakeoverLoadWaitRepliesTaskWentAway) {
+  web::FakeWebState web_state;
+  base::test::TestFuture<PerformActionsResult> act_future;
+  ASSERT_NO_FATAL_FAILURE(StartPostTakeoverLoadWait(web_state, act_future));
+
+  task_->Stop(ActorTaskStoppedReason::kStoppedByUser);
+  web_state.SetLoading(false);
+  task_environment_.FastForwardBy(kPastPageLoadTimeout);
+
+  PerformActionsResult result = act_future.Take();
+  ASSERT_EQ(result.action_results.size(), 1u);
+  EXPECT_EQ(result.action_results[0].tool_result.code(),
+            mojom::ActionResultCode::kTaskWentAway);
+  EXPECT_EQ(task_->GetState(), ActorTaskState::kCancelled);
+}
+
+// Tests that a blocked navigation during the post-takeover page load wait in
+// `kReflecting` does not overwrite the `kTaskPaused` reply.
+TEST_F(ActorTaskToolTakeoverTest,
+       NavigationBlockedDuringPostTakeoverLoadWaitPreservesTaskPaused) {
+  web::FakeWebState web_state;
+  base::test::TestFuture<PerformActionsResult> act_future;
+  ASSERT_NO_FATAL_FAILURE(StartPostTakeoverLoadWait(web_state, act_future));
+
+  BlockNavigation();
+  web_state.SetLoading(false);
+
+  PerformActionsResult result = act_future.Take();
+  ASSERT_EQ(result.action_results.size(), 1u);
+  EXPECT_EQ(result.action_results[0].tool_result.code(),
+            mojom::ActionResultCode::kTaskPaused);
+  EXPECT_EQ(result.page_contexts.size(), 1u);
 }
 
 }  // namespace actor

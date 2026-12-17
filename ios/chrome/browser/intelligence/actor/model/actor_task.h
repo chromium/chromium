@@ -169,8 +169,8 @@ class ActorTask : public web::WebStateObserver,
 
   // Removes a WebState from the set of controlled WebStates: the task stops
   // gating its navigations and waiting on its page loads, and its
-  // `ActorControlState` returns to `kInactive`. A pending `Act()` waiting only
-  // on its page load completes. Returns whether the task was controlling
+  // `ActorControlState` returns to `kInactive`. A pending operation waiting
+  // only on its page load completes. Returns whether the task was controlling
   // `web_state`.
   bool RemoveControlledWebState(web::WebState* web_state);
 
@@ -345,6 +345,12 @@ class ActorTask : public web::WebStateObserver,
   void OnToolTakeoverResolved(std::vector<ActionResult> fallback_results,
                               InterventionDelegateResult<void> result);
 
+  // Completes `active_operation_` with a pause notice and observes after loads.
+  void CompleteWithPauseNotice();
+
+  // Calls `WaitForLoadsOrObserve()` if `CanObserveAct()` holds.
+  void WaitForLoadsOrObserveForAct();
+
   // Starts observing loading controlled WebStates if any are still loading,
   // otherwise proceeds directly to `ObserveForOperation()`.
   void WaitForLoadsOrObserve();
@@ -353,7 +359,7 @@ class ActorTask : public web::WebStateObserver,
   // yet. Returns true if any observations are active, and false otherwise.
   bool ObserveLoadingWebStates();
 
-  // Starts the safety timeout timer for a deferred `Act()` waiting on page
+  // Starts the safety timeout timer for a pending operation waiting on page
   // loads.
   void StartPageLoadTimeout();
 
@@ -365,7 +371,7 @@ class ActorTask : public web::WebStateObserver,
   void ReplyToOperation();
 
   // Handles observation removal when a WebState finishes loading or is
-  // destroyed. Also finishes the deferred `Act()` if no more WebStates are
+  // destroyed. Also observes the pending operation if no more WebStates are
   // loading.
   void OnWebStateFinishedLoading(web::WebState* web_state);
 
@@ -455,7 +461,7 @@ class ActorTask : public web::WebStateObserver,
   // Exits the wait for `wait_id`, restoring and returning its `resumed_state`.
   ActorTaskState ExitWaitingOnUser(uint64_t wait_id);
 
-  // Resumes the engine (and posts `WaitForLoadsOrObserve()` if
+  // Resumes the engine (and posts `WaitForLoadsOrObserveForAct()` if
   // `CanObserveAct()`) if the task is still in `resumed_state`.
   void ResumeAfterWaitingOnUser(ActorTaskState resumed_state);
 
@@ -598,9 +604,8 @@ class ActorTask : public web::WebStateObserver,
   // Run when the task has to stop itself.
   StopRequestCallback stop_request_callback_;
 
-  // Timer to enforce the page load timeout. The timeout exists to limit the
-  // amount of time ActorTask can wait for a page to finish loading before
-  // executing the Act callback.
+  // Timer to enforce the page load timeout, bounding how long `ActorTask` waits
+  // for loading pages before observing for the pending operation.
   base::OneShotTimer load_timeout_timer_;
 
   // The latest non-empty task update string.
