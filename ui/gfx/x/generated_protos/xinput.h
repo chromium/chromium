@@ -370,20 +370,14 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct Fp3232 {
-    bool operator==(const Fp3232& other) const {
-      return integral == other.integral && frac == other.frac;
-    }
+    bool operator==(const Fp3232&) const = default;
 
     int32_t integral{};
     uint32_t frac{};
   };
 
   struct DeviceInfo {
-    bool operator==(const DeviceInfo& other) const {
-      return device_type == other.device_type && device_id == other.device_id &&
-             num_class_info == other.num_class_info &&
-             device_use == other.device_use;
-    }
+    bool operator==(const DeviceInfo&) const = default;
 
     Atom device_type{};
     uint8_t device_id{};
@@ -392,11 +386,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct KeyInfo {
-    bool operator==(const KeyInfo& other) const {
-      return class_id == other.class_id && len == other.len &&
-             min_keycode == other.min_keycode &&
-             max_keycode == other.max_keycode && num_keys == other.num_keys;
-    }
+    bool operator==(const KeyInfo&) const = default;
 
     InputClass class_id{};
     uint8_t len{};
@@ -406,10 +396,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct ButtonInfo {
-    bool operator==(const ButtonInfo& other) const {
-      return class_id == other.class_id && len == other.len &&
-             num_buttons == other.num_buttons;
-    }
+    bool operator==(const ButtonInfo&) const = default;
 
     InputClass class_id{};
     uint8_t len{};
@@ -417,10 +404,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct AxisInfo {
-    bool operator==(const AxisInfo& other) const {
-      return resolution == other.resolution && minimum == other.minimum &&
-             maximum == other.maximum;
-    }
+    bool operator==(const AxisInfo&) const = default;
 
     uint32_t resolution{};
     int32_t minimum{};
@@ -428,11 +412,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct ValuatorInfo {
-    bool operator==(const ValuatorInfo& other) const {
-      return class_id == other.class_id && len == other.len &&
-             mode == other.mode && motion_size == other.motion_size &&
-             axes == other.axes;
-    }
+    bool operator==(const ValuatorInfo&) const = default;
 
     InputClass class_id{};
     uint8_t len{};
@@ -462,42 +442,27 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct DeviceName {
-    bool operator==(const DeviceName& other) const {
-      return string == other.string;
-    }
+    bool operator==(const DeviceName&) const = default;
 
     std::string string{};
   };
 
   struct InputClassInfo {
-    bool operator==(const InputClassInfo& other) const {
-      return class_id == other.class_id &&
-             event_type_base == other.event_type_base;
-    }
+    bool operator==(const InputClassInfo&) const = default;
 
     InputClass class_id{};
     EventTypeBase event_type_base{};
   };
 
   struct DeviceTimeCoord {
-    bool operator==(const DeviceTimeCoord& other) const {
-      return time == other.time && axisvalues == other.axisvalues;
-    }
+    bool operator==(const DeviceTimeCoord&) const = default;
 
     Time time{};
     std::vector<int32_t> axisvalues{};
   };
 
   struct KbdFeedbackState {
-    bool operator==(const KbdFeedbackState& other) const {
-      return class_id == other.class_id && feedback_id == other.feedback_id &&
-             len == other.len && pitch == other.pitch &&
-             duration == other.duration && led_mask == other.led_mask &&
-             led_values == other.led_values &&
-             global_auto_repeat == other.global_auto_repeat &&
-             click == other.click && percent == other.percent &&
-             auto_repeats == other.auto_repeats;
-    }
+    bool operator==(const KbdFeedbackState&) const = default;
 
     FeedbackClass class_id{};
     uint8_t feedback_id{};
@@ -513,11 +478,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct PtrFeedbackState {
-    bool operator==(const PtrFeedbackState& other) const {
-      return class_id == other.class_id && feedback_id == other.feedback_id &&
-             len == other.len && accel_num == other.accel_num &&
-             accel_denom == other.accel_denom && threshold == other.threshold;
-    }
+    bool operator==(const PtrFeedbackState&) const = default;
 
     FeedbackClass class_id{};
     uint8_t feedback_id{};
@@ -528,11 +489,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct IntegerFeedbackState {
-    bool operator==(const IntegerFeedbackState& other) const {
-      return class_id == other.class_id && feedback_id == other.feedback_id &&
-             len == other.len && resolution == other.resolution &&
-             min_value == other.min_value && max_value == other.max_value;
-    }
+    bool operator==(const IntegerFeedbackState&) const = default;
 
     FeedbackClass class_id{};
     uint8_t feedback_id{};
@@ -543,11 +500,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct StringFeedbackState {
-    bool operator==(const StringFeedbackState& other) const {
-      return class_id == other.class_id && feedback_id == other.feedback_id &&
-             len == other.len && max_symbols == other.max_symbols &&
-             keysyms == other.keysyms;
-    }
+    bool operator==(const StringFeedbackState&) const = default;
 
     FeedbackClass class_id{};
     uint8_t feedback_id{};
@@ -557,11 +510,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct BellFeedbackState {
-    bool operator==(const BellFeedbackState& other) const {
-      return class_id == other.class_id && feedback_id == other.feedback_id &&
-             len == other.len && percent == other.percent &&
-             pitch == other.pitch && duration == other.duration;
-    }
+    bool operator==(const BellFeedbackState&) const = default;
 
     FeedbackClass class_id{};
     uint8_t feedback_id{};
@@ -572,11 +521,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct LedFeedbackState {
-    bool operator==(const LedFeedbackState& other) const {
-      return class_id == other.class_id && feedback_id == other.feedback_id &&
-             len == other.len && led_mask == other.led_mask &&
-             led_values == other.led_values;
-    }
+    bool operator==(const LedFeedbackState&) const = default;
 
     FeedbackClass class_id{};
     uint8_t feedback_id{};
@@ -630,16 +575,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct KbdFeedbackCtl {
-    bool operator==(const KbdFeedbackCtl& other) const {
-      return class_id == other.class_id && feedback_id == other.feedback_id &&
-             len == other.len && key == other.key &&
-             auto_repeat_mode == other.auto_repeat_mode &&
-             key_click_percent == other.key_click_percent &&
-             bell_percent == other.bell_percent &&
-             bell_pitch == other.bell_pitch &&
-             bell_duration == other.bell_duration &&
-             led_mask == other.led_mask && led_values == other.led_values;
-    }
+    bool operator==(const KbdFeedbackCtl&) const = default;
 
     FeedbackClass class_id{};
     uint8_t feedback_id{};
@@ -655,11 +591,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct PtrFeedbackCtl {
-    bool operator==(const PtrFeedbackCtl& other) const {
-      return class_id == other.class_id && feedback_id == other.feedback_id &&
-             len == other.len && num == other.num && denom == other.denom &&
-             threshold == other.threshold;
-    }
+    bool operator==(const PtrFeedbackCtl&) const = default;
 
     FeedbackClass class_id{};
     uint8_t feedback_id{};
@@ -670,10 +602,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct IntegerFeedbackCtl {
-    bool operator==(const IntegerFeedbackCtl& other) const {
-      return class_id == other.class_id && feedback_id == other.feedback_id &&
-             len == other.len && int_to_display == other.int_to_display;
-    }
+    bool operator==(const IntegerFeedbackCtl&) const = default;
 
     FeedbackClass class_id{};
     uint8_t feedback_id{};
@@ -682,10 +611,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct StringFeedbackCtl {
-    bool operator==(const StringFeedbackCtl& other) const {
-      return class_id == other.class_id && feedback_id == other.feedback_id &&
-             len == other.len && keysyms == other.keysyms;
-    }
+    bool operator==(const StringFeedbackCtl&) const = default;
 
     FeedbackClass class_id{};
     uint8_t feedback_id{};
@@ -694,11 +620,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct BellFeedbackCtl {
-    bool operator==(const BellFeedbackCtl& other) const {
-      return class_id == other.class_id && feedback_id == other.feedback_id &&
-             len == other.len && percent == other.percent &&
-             pitch == other.pitch && duration == other.duration;
-    }
+    bool operator==(const BellFeedbackCtl&) const = default;
 
     FeedbackClass class_id{};
     uint8_t feedback_id{};
@@ -709,11 +631,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct LedFeedbackCtl {
-    bool operator==(const LedFeedbackCtl& other) const {
-      return class_id == other.class_id && feedback_id == other.feedback_id &&
-             len == other.len && led_mask == other.led_mask &&
-             led_values == other.led_values;
-    }
+    bool operator==(const LedFeedbackCtl&) const = default;
 
     FeedbackClass class_id{};
     uint8_t feedback_id{};
@@ -764,10 +682,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct KeyState {
-    bool operator==(const KeyState& other) const {
-      return class_id == other.class_id && len == other.len &&
-             num_keys == other.num_keys && keys == other.keys;
-    }
+    bool operator==(const KeyState&) const = default;
 
     InputClass class_id{};
     uint8_t len{};
@@ -776,10 +691,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct ButtonState {
-    bool operator==(const ButtonState& other) const {
-      return class_id == other.class_id && len == other.len &&
-             num_buttons == other.num_buttons && buttons == other.buttons;
-    }
+    bool operator==(const ButtonState&) const = default;
 
     InputClass class_id{};
     uint8_t len{};
@@ -788,10 +700,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct ValuatorState {
-    bool operator==(const ValuatorState& other) const {
-      return class_id == other.class_id && len == other.len &&
-             mode == other.mode && valuators == other.valuators;
-    }
+    bool operator==(const ValuatorState&) const = default;
 
     InputClass class_id{};
     uint8_t len{};
@@ -819,12 +728,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct DeviceResolutionState {
-    bool operator==(const DeviceResolutionState& other) const {
-      return control_id == other.control_id && len == other.len &&
-             resolution_values == other.resolution_values &&
-             resolution_min == other.resolution_min &&
-             resolution_max == other.resolution_max;
-    }
+    bool operator==(const DeviceResolutionState&) const = default;
 
     DeviceControl control_id{};
     uint16_t len{};
@@ -834,14 +738,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct DeviceAbsCalibState {
-    bool operator==(const DeviceAbsCalibState& other) const {
-      return control_id == other.control_id && len == other.len &&
-             min_x == other.min_x && max_x == other.max_x &&
-             min_y == other.min_y && max_y == other.max_y &&
-             flip_x == other.flip_x && flip_y == other.flip_y &&
-             rotation == other.rotation &&
-             button_threshold == other.button_threshold;
-    }
+    bool operator==(const DeviceAbsCalibState&) const = default;
 
     DeviceControl control_id{};
     uint16_t len{};
@@ -856,12 +753,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct DeviceAbsAreaState {
-    bool operator==(const DeviceAbsAreaState& other) const {
-      return control_id == other.control_id && len == other.len &&
-             offset_x == other.offset_x && offset_y == other.offset_y &&
-             width == other.width && height == other.height &&
-             screen == other.screen && following == other.following;
-    }
+    bool operator==(const DeviceAbsAreaState&) const = default;
 
     DeviceControl control_id{};
     uint16_t len{};
@@ -874,10 +766,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct DeviceCoreState {
-    bool operator==(const DeviceCoreState& other) const {
-      return control_id == other.control_id && len == other.len &&
-             status == other.status && iscore == other.iscore;
-    }
+    bool operator==(const DeviceCoreState&) const = default;
 
     DeviceControl control_id{};
     uint16_t len{};
@@ -886,10 +775,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct DeviceEnableState {
-    bool operator==(const DeviceEnableState& other) const {
-      return control_id == other.control_id && len == other.len &&
-             enable == other.enable;
-    }
+    bool operator==(const DeviceEnableState&) const = default;
 
     DeviceControl control_id{};
     uint16_t len{};
@@ -936,11 +822,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct DeviceResolutionCtl {
-    bool operator==(const DeviceResolutionCtl& other) const {
-      return control_id == other.control_id && len == other.len &&
-             first_valuator == other.first_valuator &&
-             resolution_values == other.resolution_values;
-    }
+    bool operator==(const DeviceResolutionCtl&) const = default;
 
     DeviceControl control_id{};
     uint16_t len{};
@@ -949,14 +831,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct DeviceAbsCalibCtl {
-    bool operator==(const DeviceAbsCalibCtl& other) const {
-      return control_id == other.control_id && len == other.len &&
-             min_x == other.min_x && max_x == other.max_x &&
-             min_y == other.min_y && max_y == other.max_y &&
-             flip_x == other.flip_x && flip_y == other.flip_y &&
-             rotation == other.rotation &&
-             button_threshold == other.button_threshold;
-    }
+    bool operator==(const DeviceAbsCalibCtl&) const = default;
 
     DeviceControl control_id{};
     uint16_t len{};
@@ -971,12 +846,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct DeviceAbsAreaCtrl {
-    bool operator==(const DeviceAbsAreaCtrl& other) const {
-      return control_id == other.control_id && len == other.len &&
-             offset_x == other.offset_x && offset_y == other.offset_y &&
-             width == other.width && height == other.height &&
-             screen == other.screen && following == other.following;
-    }
+    bool operator==(const DeviceAbsAreaCtrl&) const = default;
 
     DeviceControl control_id{};
     uint16_t len{};
@@ -989,10 +859,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct DeviceCoreCtrl {
-    bool operator==(const DeviceCoreCtrl& other) const {
-      return control_id == other.control_id && len == other.len &&
-             status == other.status;
-    }
+    bool operator==(const DeviceCoreCtrl&) const = default;
 
     DeviceControl control_id{};
     uint16_t len{};
@@ -1000,10 +867,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct DeviceEnableCtrl {
-    bool operator==(const DeviceEnableCtrl& other) const {
-      return control_id == other.control_id && len == other.len &&
-             enable == other.enable;
-    }
+    bool operator==(const DeviceEnableCtrl&) const = default;
 
     DeviceControl control_id{};
     uint16_t len{};
@@ -1048,10 +912,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct GroupInfo {
-    bool operator==(const GroupInfo& other) const {
-      return base == other.base && latched == other.latched &&
-             locked == other.locked && effective == other.effective;
-    }
+    bool operator==(const GroupInfo&) const = default;
 
     uint8_t base{};
     uint8_t latched{};
@@ -1060,10 +921,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct ModifierInfo {
-    bool operator==(const ModifierInfo& other) const {
-      return base == other.base && latched == other.latched &&
-             locked == other.locked && effective == other.effective;
-    }
+    bool operator==(const ModifierInfo&) const = default;
 
     uint32_t base{};
     uint32_t latched{};
@@ -1072,11 +930,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct AddMaster {
-    bool operator==(const AddMaster& other) const {
-      return type == other.type && len == other.len &&
-             send_core == other.send_core && enable == other.enable &&
-             name == other.name;
-    }
+    bool operator==(const AddMaster&) const = default;
 
     HierarchyChangeType type{};
     uint16_t len{};
@@ -1086,12 +940,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct RemoveMaster {
-    bool operator==(const RemoveMaster& other) const {
-      return type == other.type && len == other.len &&
-             deviceid == other.deviceid && return_mode == other.return_mode &&
-             return_pointer == other.return_pointer &&
-             return_keyboard == other.return_keyboard;
-    }
+    bool operator==(const RemoveMaster&) const = default;
 
     HierarchyChangeType type{};
     uint16_t len{};
@@ -1102,10 +951,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct AttachSlave {
-    bool operator==(const AttachSlave& other) const {
-      return type == other.type && len == other.len &&
-             deviceid == other.deviceid && master == other.master;
-    }
+    bool operator==(const AttachSlave&) const = default;
 
     HierarchyChangeType type{};
     uint16_t len{};
@@ -1114,10 +960,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct DetachSlave {
-    bool operator==(const DetachSlave& other) const {
-      return type == other.type && len == other.len &&
-             deviceid == other.deviceid;
-    }
+    bool operator==(const DetachSlave&) const = default;
 
     HierarchyChangeType type{};
     uint16_t len{};
@@ -1151,20 +994,14 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct EventMask {
-    bool operator==(const EventMask& other) const {
-      return deviceid == other.deviceid && mask == other.mask;
-    }
+    bool operator==(const EventMask&) const = default;
 
     DeviceId deviceid{};
     std::vector<XIEventMask> mask{};
   };
 
   struct ButtonClass {
-    bool operator==(const ButtonClass& other) const {
-      return type == other.type && len == other.len &&
-             sourceid == other.sourceid && state == other.state &&
-             labels == other.labels;
-    }
+    bool operator==(const ButtonClass&) const = default;
 
     DeviceClassType type{};
     uint16_t len{};
@@ -1174,10 +1011,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct KeyClass {
-    bool operator==(const KeyClass& other) const {
-      return type == other.type && len == other.len &&
-             sourceid == other.sourceid && keys == other.keys;
-    }
+    bool operator==(const KeyClass&) const = default;
 
     DeviceClassType type{};
     uint16_t len{};
@@ -1186,12 +1020,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct ScrollClass {
-    bool operator==(const ScrollClass& other) const {
-      return type == other.type && len == other.len &&
-             sourceid == other.sourceid && number == other.number &&
-             scroll_type == other.scroll_type && flags == other.flags &&
-             increment == other.increment;
-    }
+    bool operator==(const ScrollClass&) const = default;
 
     DeviceClassType type{};
     uint16_t len{};
@@ -1203,11 +1032,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct TouchClass {
-    bool operator==(const TouchClass& other) const {
-      return type == other.type && len == other.len &&
-             sourceid == other.sourceid && mode == other.mode &&
-             num_touches == other.num_touches;
-    }
+    bool operator==(const TouchClass&) const = default;
 
     DeviceClassType type{};
     uint16_t len{};
@@ -1217,10 +1042,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct GestureClass {
-    bool operator==(const GestureClass& other) const {
-      return type == other.type && len == other.len &&
-             sourceid == other.sourceid && num_touches == other.num_touches;
-    }
+    bool operator==(const GestureClass&) const = default;
 
     DeviceClassType type{};
     uint16_t len{};
@@ -1229,13 +1051,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct ValuatorClass {
-    bool operator==(const ValuatorClass& other) const {
-      return type == other.type && len == other.len &&
-             sourceid == other.sourceid && number == other.number &&
-             label == other.label && min == other.min && max == other.max &&
-             value == other.value && resolution == other.resolution &&
-             mode == other.mode;
-    }
+    bool operator==(const ValuatorClass&) const = default;
 
     DeviceClassType type{};
     uint16_t len{};
@@ -1299,19 +1115,14 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct GrabModifierInfo {
-    bool operator==(const GrabModifierInfo& other) const {
-      return modifiers == other.modifiers && status == other.status;
-    }
+    bool operator==(const GrabModifierInfo&) const = default;
 
     uint32_t modifiers{};
     GrabStatus status{};
   };
 
   struct BarrierReleasePointerInfo {
-    bool operator==(const BarrierReleasePointerInfo& other) const {
-      return deviceid == other.deviceid && barrier == other.barrier &&
-             eventid == other.eventid;
-    }
+    bool operator==(const BarrierReleasePointerInfo&) const = default;
 
     DeviceId deviceid{};
     XFixes::Barrier barrier{};
@@ -1512,11 +1323,7 @@ class COMPONENT_EXPORT(X11) Input {
   };
 
   struct HierarchyInfo {
-    bool operator==(const HierarchyInfo& other) const {
-      return deviceid == other.deviceid && attachment == other.attachment &&
-             type == other.type && enabled == other.enabled &&
-             flags == other.flags;
-    }
+    bool operator==(const HierarchyInfo&) const = default;
 
     DeviceId deviceid{};
     DeviceId attachment{};

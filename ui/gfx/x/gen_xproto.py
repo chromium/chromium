@@ -878,15 +878,7 @@ class GenXproto(FileWriter):
         name = adjust_type_name(struct_name[-1] + self.type_suffix(struct))
         with Indent(self, 'struct %s {' % name, '};'):
             if self.is_eq_comparable(struct):
-                sig = 'bool operator==(const %s& other) const {' % name
-                with Indent(self, sig, '}'):
-                    terms = [
-                        '%s == other.%s' % (field_name, field_name)
-                        for field in struct.fields
-                        for _, field_name in self.declare_field(field)
-                    ]
-                    expr = ' && '.join(terms) if terms else 'true'
-                    self.write('return %s;' % expr)
+                self.write('bool operator==(const %s&) const = default;' % name)
                 self.write()
             self.declare_fields(struct.fields)
         self.write()

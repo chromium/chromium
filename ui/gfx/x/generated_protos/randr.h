@@ -193,10 +193,7 @@ class COMPONENT_EXPORT(X11) RandR {
   };
 
   struct ScreenSize {
-    bool operator==(const ScreenSize& other) const {
-      return width == other.width && height == other.height &&
-             mwidth == other.mwidth && mheight == other.mheight;
-    }
+    bool operator==(const ScreenSize&) const = default;
 
     uint16_t width{};
     uint16_t height{};
@@ -205,22 +202,13 @@ class COMPONENT_EXPORT(X11) RandR {
   };
 
   struct RefreshRates {
-    bool operator==(const RefreshRates& other) const {
-      return rates == other.rates;
-    }
+    bool operator==(const RefreshRates&) const = default;
 
     std::vector<uint16_t> rates{};
   };
 
   struct ModeInfo {
-    bool operator==(const ModeInfo& other) const {
-      return id == other.id && width == other.width && height == other.height &&
-             dot_clock == other.dot_clock && hsync_start == other.hsync_start &&
-             hsync_end == other.hsync_end && htotal == other.htotal &&
-             hskew == other.hskew && vsync_start == other.vsync_start &&
-             vsync_end == other.vsync_end && vtotal == other.vtotal &&
-             name_len == other.name_len && mode_flags == other.mode_flags;
-    }
+    bool operator==(const ModeInfo&) const = default;
 
     uint32_t id{};
     uint16_t width{};
@@ -255,14 +243,7 @@ class COMPONENT_EXPORT(X11) RandR {
   };
 
   struct MonitorInfo {
-    bool operator==(const MonitorInfo& other) const {
-      return name == other.name && primary == other.primary &&
-             automatic == other.automatic && x == other.x && y == other.y &&
-             width == other.width && height == other.height &&
-             width_in_millimeters == other.width_in_millimeters &&
-             height_in_millimeters == other.height_in_millimeters &&
-             outputs == other.outputs;
-    }
+    bool operator==(const MonitorInfo&) const = default;
 
     Atom name{};
     uint8_t primary{};

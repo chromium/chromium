@@ -234,13 +234,7 @@ class COMPONENT_EXPORT(X11) Render {
   };
 
   struct DirectFormat {
-    bool operator==(const DirectFormat& other) const {
-      return red_shift == other.red_shift && red_mask == other.red_mask &&
-             green_shift == other.green_shift &&
-             green_mask == other.green_mask && blue_shift == other.blue_shift &&
-             blue_mask == other.blue_mask && alpha_shift == other.alpha_shift &&
-             alpha_mask == other.alpha_mask;
-    }
+    bool operator==(const DirectFormat&) const = default;
 
     uint16_t red_shift{};
     uint16_t red_mask{};
@@ -253,10 +247,7 @@ class COMPONENT_EXPORT(X11) Render {
   };
 
   struct PictFormInfo {
-    bool operator==(const PictFormInfo& other) const {
-      return id == other.id && type == other.type && depth == other.depth &&
-             direct == other.direct && colormap == other.colormap;
-    }
+    bool operator==(const PictFormInfo&) const = default;
 
     PictFormat id{};
     PictType type{};
@@ -266,37 +257,28 @@ class COMPONENT_EXPORT(X11) Render {
   };
 
   struct PictVisual {
-    bool operator==(const PictVisual& other) const {
-      return visual == other.visual && format == other.format;
-    }
+    bool operator==(const PictVisual&) const = default;
 
     VisualId visual{};
     PictFormat format{};
   };
 
   struct PictDepth {
-    bool operator==(const PictDepth& other) const {
-      return depth == other.depth && visuals == other.visuals;
-    }
+    bool operator==(const PictDepth&) const = default;
 
     uint8_t depth{};
     std::vector<PictVisual> visuals{};
   };
 
   struct PictScreen {
-    bool operator==(const PictScreen& other) const {
-      return fallback == other.fallback && depths == other.depths;
-    }
+    bool operator==(const PictScreen&) const = default;
 
     PictFormat fallback{};
     std::vector<PictDepth> depths{};
   };
 
   struct IndexValue {
-    bool operator==(const IndexValue& other) const {
-      return pixel == other.pixel && red == other.red && green == other.green &&
-             blue == other.blue && alpha == other.alpha;
-    }
+    bool operator==(const IndexValue&) const = default;
 
     uint32_t pixel{};
     uint16_t red{};
@@ -306,10 +288,7 @@ class COMPONENT_EXPORT(X11) Render {
   };
 
   struct Color {
-    bool operator==(const Color& other) const {
-      return red == other.red && green == other.green && blue == other.blue &&
-             alpha == other.alpha;
-    }
+    bool operator==(const Color&) const = default;
 
     uint16_t red{};
     uint16_t green{};
@@ -318,27 +297,21 @@ class COMPONENT_EXPORT(X11) Render {
   };
 
   struct PointFix {
-    bool operator==(const PointFix& other) const {
-      return x == other.x && y == other.y;
-    }
+    bool operator==(const PointFix&) const = default;
 
     Fixed x{};
     Fixed y{};
   };
 
   struct LineFix {
-    bool operator==(const LineFix& other) const {
-      return p1 == other.p1 && p2 == other.p2;
-    }
+    bool operator==(const LineFix&) const = default;
 
     PointFix p1{};
     PointFix p2{};
   };
 
   struct Triangle {
-    bool operator==(const Triangle& other) const {
-      return p1 == other.p1 && p2 == other.p2 && p3 == other.p3;
-    }
+    bool operator==(const Triangle&) const = default;
 
     PointFix p1{};
     PointFix p2{};
@@ -346,10 +319,7 @@ class COMPONENT_EXPORT(X11) Render {
   };
 
   struct Trapezoid {
-    bool operator==(const Trapezoid& other) const {
-      return top == other.top && bottom == other.bottom && left == other.left &&
-             right == other.right;
-    }
+    bool operator==(const Trapezoid&) const = default;
 
     Fixed top{};
     Fixed bottom{};
@@ -358,10 +328,7 @@ class COMPONENT_EXPORT(X11) Render {
   };
 
   struct GlyphInfo {
-    bool operator==(const GlyphInfo& other) const {
-      return width == other.width && height == other.height && x == other.x &&
-             y == other.y && x_off == other.x_off && y_off == other.y_off;
-    }
+    bool operator==(const GlyphInfo&) const = default;
 
     uint16_t width{};
     uint16_t height{};
@@ -372,13 +339,7 @@ class COMPONENT_EXPORT(X11) Render {
   };
 
   struct Transform {
-    bool operator==(const Transform& other) const {
-      return matrix11 == other.matrix11 && matrix12 == other.matrix12 &&
-             matrix13 == other.matrix13 && matrix21 == other.matrix21 &&
-             matrix22 == other.matrix22 && matrix23 == other.matrix23 &&
-             matrix31 == other.matrix31 && matrix32 == other.matrix32 &&
-             matrix33 == other.matrix33;
-    }
+    bool operator==(const Transform&) const = default;
 
     Fixed matrix11{};
     Fixed matrix12{};
@@ -392,18 +353,14 @@ class COMPONENT_EXPORT(X11) Render {
   };
 
   struct AnimationCursorElement {
-    bool operator==(const AnimationCursorElement& other) const {
-      return cursor == other.cursor && delay == other.delay;
-    }
+    bool operator==(const AnimationCursorElement&) const = default;
 
     Cursor cursor{};
     uint32_t delay{};
   };
 
   struct SpanFix {
-    bool operator==(const SpanFix& other) const {
-      return l == other.l && r == other.r && y == other.y;
-    }
+    bool operator==(const SpanFix&) const = default;
 
     Fixed l{};
     Fixed r{};
@@ -411,9 +368,7 @@ class COMPONENT_EXPORT(X11) Render {
   };
 
   struct Trap {
-    bool operator==(const Trap& other) const {
-      return top == other.top && bot == other.bot;
-    }
+    bool operator==(const Trap&) const = default;
 
     SpanFix top{};
     SpanFix bot{};

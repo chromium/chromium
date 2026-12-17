@@ -508,12 +508,7 @@ class COMPONENT_EXPORT(X11) Xkb {
   };
 
   struct IndicatorMap {
-    bool operator==(const IndicatorMap& other) const {
-      return flags == other.flags && whichGroups == other.whichGroups &&
-             groups == other.groups && whichMods == other.whichMods &&
-             mods == other.mods && realMods == other.realMods &&
-             vmods == other.vmods && ctrls == other.ctrls;
-    }
+    bool operator==(const IndicatorMap&) const = default;
 
     IMFlag flags{};
     IMGroupsWhich whichGroups{};
@@ -526,10 +521,7 @@ class COMPONENT_EXPORT(X11) Xkb {
   };
 
   struct ModDef {
-    bool operator==(const ModDef& other) const {
-      return mask == other.mask && realMods == other.realMods &&
-             vmods == other.vmods;
-    }
+    bool operator==(const ModDef&) const = default;
 
     ModMask mask{};
     ModMask realMods{};
@@ -537,35 +529,27 @@ class COMPONENT_EXPORT(X11) Xkb {
   };
 
   struct KeyName {
-    bool operator==(const KeyName& other) const { return name == other.name; }
+    bool operator==(const KeyName&) const = default;
 
     std::array<char, 4> name{};
   };
 
   struct KeyAlias {
-    bool operator==(const KeyAlias& other) const {
-      return real == other.real && alias == other.alias;
-    }
+    bool operator==(const KeyAlias&) const = default;
 
     std::array<char, 4> real{};
     std::array<char, 4> alias{};
   };
 
   struct CountedString16 {
-    bool operator==(const CountedString16& other) const {
-      return string == other.string && alignment_pad == other.alignment_pad;
-    }
+    bool operator==(const CountedString16&) const = default;
 
     std::string string{};
     scoped_refptr<UnsizedRefCountedMemory> alignment_pad{};
   };
 
   struct KTMapEntry {
-    bool operator==(const KTMapEntry& other) const {
-      return active == other.active && mods_mask == other.mods_mask &&
-             level == other.level && mods_mods == other.mods_mods &&
-             mods_vmods == other.mods_vmods;
-    }
+    bool operator==(const KTMapEntry&) const = default;
 
     uint8_t active{};
     ModMask mods_mask{};
@@ -575,12 +559,7 @@ class COMPONENT_EXPORT(X11) Xkb {
   };
 
   struct KeyType {
-    bool operator==(const KeyType& other) const {
-      return mods_mask == other.mods_mask && mods_mods == other.mods_mods &&
-             mods_vmods == other.mods_vmods && numLevels == other.numLevels &&
-             hasPreserve == other.hasPreserve && map == other.map &&
-             preserve == other.preserve;
-    }
+    bool operator==(const KeyType&) const = default;
 
     ModMask mods_mask{};
     ModMask mods_mods{};
@@ -592,10 +571,7 @@ class COMPONENT_EXPORT(X11) Xkb {
   };
 
   struct KeySymMap {
-    bool operator==(const KeySymMap& other) const {
-      return kt_index == other.kt_index && groupInfo == other.groupInfo &&
-             width == other.width && syms == other.syms;
-    }
+    bool operator==(const KeySymMap&) const = default;
 
     std::array<uint8_t, 4> kt_index{};
     uint8_t groupInfo{};
@@ -604,69 +580,53 @@ class COMPONENT_EXPORT(X11) Xkb {
   };
 
   struct CommonBehavior {
-    bool operator==(const CommonBehavior& other) const {
-      return type == other.type && data == other.data;
-    }
+    bool operator==(const CommonBehavior&) const = default;
 
     uint8_t type{};
     uint8_t data{};
   };
 
   struct DefaultBehavior {
-    bool operator==(const DefaultBehavior& other) const {
-      return type == other.type;
-    }
+    bool operator==(const DefaultBehavior&) const = default;
 
     uint8_t type{};
   };
 
   struct LockBehavior {
-    bool operator==(const LockBehavior& other) const {
-      return type == other.type;
-    }
+    bool operator==(const LockBehavior&) const = default;
 
     uint8_t type{};
   };
 
   struct RadioGroupBehavior {
-    bool operator==(const RadioGroupBehavior& other) const {
-      return type == other.type && group == other.group;
-    }
+    bool operator==(const RadioGroupBehavior&) const = default;
 
     uint8_t type{};
     uint8_t group{};
   };
 
   struct OverlayBehavior {
-    bool operator==(const OverlayBehavior& other) const {
-      return type == other.type && key == other.key;
-    }
+    bool operator==(const OverlayBehavior&) const = default;
 
     uint8_t type{};
     KeyCode key{};
   };
 
   struct PermamentLockBehavior {
-    bool operator==(const PermamentLockBehavior& other) const {
-      return type == other.type;
-    }
+    bool operator==(const PermamentLockBehavior&) const = default;
 
     uint8_t type{};
   };
 
   struct PermamentRadioGroupBehavior {
-    bool operator==(const PermamentRadioGroupBehavior& other) const {
-      return type == other.type && group == other.group;
-    }
+    bool operator==(const PermamentRadioGroupBehavior&) const = default;
 
     uint8_t type{};
     uint8_t group{};
   };
 
   struct PermamentOverlayBehavior {
-    bool operator==(const PermamentOverlayBehavior& other) const {
-      return type == other.type && key == other.key;
-    }
+    bool operator==(const PermamentOverlayBehavior&) const = default;
 
     uint8_t type{};
     KeyCode key{};
@@ -695,37 +655,28 @@ class COMPONENT_EXPORT(X11) Xkb {
   };
 
   struct SetExplicit {
-    bool operator==(const SetExplicit& other) const {
-      return keycode == other.keycode && c_explicit == other.c_explicit;
-    }
+    bool operator==(const SetExplicit&) const = default;
 
     KeyCode keycode{};
     Explicit c_explicit{};
   };
 
   struct KeyModMap {
-    bool operator==(const KeyModMap& other) const {
-      return keycode == other.keycode && mods == other.mods;
-    }
+    bool operator==(const KeyModMap&) const = default;
 
     KeyCode keycode{};
     ModMask mods{};
   };
 
   struct KeyVModMap {
-    bool operator==(const KeyVModMap& other) const {
-      return keycode == other.keycode && vmods == other.vmods;
-    }
+    bool operator==(const KeyVModMap&) const = default;
 
     KeyCode keycode{};
     VMod vmods{};
   };
 
   struct KTSetMapEntry {
-    bool operator==(const KTSetMapEntry& other) const {
-      return level == other.level && realMods == other.realMods &&
-             virtualMods == other.virtualMods;
-    }
+    bool operator==(const KTSetMapEntry&) const = default;
 
     uint8_t level{};
     ModMask realMods{};
@@ -733,12 +684,7 @@ class COMPONENT_EXPORT(X11) Xkb {
   };
 
   struct SetKeyType {
-    bool operator==(const SetKeyType& other) const {
-      return mask == other.mask && realMods == other.realMods &&
-             virtualMods == other.virtualMods && numLevels == other.numLevels &&
-             preserve == other.preserve && entries == other.entries &&
-             preserve_entries == other.preserve_entries;
-    }
+    bool operator==(const SetKeyType&) const = default;
 
     ModMask mask{};
     ModMask realMods{};
@@ -750,19 +696,14 @@ class COMPONENT_EXPORT(X11) Xkb {
   };
 
   struct Outline {
-    bool operator==(const Outline& other) const {
-      return cornerRadius == other.cornerRadius && points == other.points;
-    }
+    bool operator==(const Outline&) const = default;
 
     uint8_t cornerRadius{};
     std::vector<Point> points{};
   };
 
   struct Shape {
-    bool operator==(const Shape& other) const {
-      return name == other.name && primaryNdx == other.primaryNdx &&
-             approxNdx == other.approxNdx && outlines == other.outlines;
-    }
+    bool operator==(const Shape&) const = default;
 
     Atom name{};
     uint8_t primaryNdx{};
@@ -771,10 +712,7 @@ class COMPONENT_EXPORT(X11) Xkb {
   };
 
   struct Key {
-    bool operator==(const Key& other) const {
-      return name == other.name && gap == other.gap &&
-             shapeNdx == other.shapeNdx && colorNdx == other.colorNdx;
-    }
+    bool operator==(const Key&) const = default;
 
     std::array<String8, 4> name{};
     int16_t gap{};
@@ -783,37 +721,28 @@ class COMPONENT_EXPORT(X11) Xkb {
   };
 
   struct OverlayKey {
-    bool operator==(const OverlayKey& other) const {
-      return over == other.over && under == other.under;
-    }
+    bool operator==(const OverlayKey&) const = default;
 
     std::array<String8, 4> over{};
     std::array<String8, 4> under{};
   };
 
   struct OverlayRow {
-    bool operator==(const OverlayRow& other) const {
-      return rowUnder == other.rowUnder && keys == other.keys;
-    }
+    bool operator==(const OverlayRow&) const = default;
 
     uint8_t rowUnder{};
     std::vector<OverlayKey> keys{};
   };
 
   struct Overlay {
-    bool operator==(const Overlay& other) const {
-      return name == other.name && rows == other.rows;
-    }
+    bool operator==(const Overlay&) const = default;
 
     Atom name{};
     std::vector<OverlayRow> rows{};
   };
 
   struct Row {
-    bool operator==(const Row& other) const {
-      return top == other.top && left == other.left &&
-             vertical == other.vertical && keys == other.keys;
-    }
+    bool operator==(const Row&) const = default;
 
     int16_t top{};
     int16_t left{};
@@ -822,22 +751,14 @@ class COMPONENT_EXPORT(X11) Xkb {
   };
 
   struct Listing {
-    bool operator==(const Listing& other) const {
-      return flags == other.flags && string == other.string;
-    }
+    bool operator==(const Listing&) const = default;
 
     uint16_t flags{};
     std::vector<String8> string{};
   };
 
   struct DeviceLedInfo {
-    bool operator==(const DeviceLedInfo& other) const {
-      return ledClass == other.ledClass && ledID == other.ledID &&
-             namesPresent == other.namesPresent &&
-             mapsPresent == other.mapsPresent &&
-             physIndicators == other.physIndicators && state == other.state &&
-             names == other.names && maps == other.maps;
-    }
+    bool operator==(const DeviceLedInfo&) const = default;
 
     LedClass ledClass{};
     IDSpec ledID{};
@@ -861,19 +782,13 @@ class COMPONENT_EXPORT(X11) Xkb {
   };
 
   struct SANoAction {
-    bool operator==(const SANoAction& other) const {
-      return type == other.type;
-    }
+    bool operator==(const SANoAction&) const = default;
 
     SAType type{};
   };
 
   struct SASetMods {
-    bool operator==(const SASetMods& other) const {
-      return type == other.type && flags == other.flags && mask == other.mask &&
-             realMods == other.realMods && vmodsHigh == other.vmodsHigh &&
-             vmodsLow == other.vmodsLow;
-    }
+    bool operator==(const SASetMods&) const = default;
 
     SAType type{};
     Sa flags{};
@@ -884,11 +799,7 @@ class COMPONENT_EXPORT(X11) Xkb {
   };
 
   struct SALatchMods {
-    bool operator==(const SALatchMods& other) const {
-      return type == other.type && flags == other.flags && mask == other.mask &&
-             realMods == other.realMods && vmodsHigh == other.vmodsHigh &&
-             vmodsLow == other.vmodsLow;
-    }
+    bool operator==(const SALatchMods&) const = default;
 
     SAType type{};
     Sa flags{};
@@ -899,11 +810,7 @@ class COMPONENT_EXPORT(X11) Xkb {
   };
 
   struct SALockMods {
-    bool operator==(const SALockMods& other) const {
-      return type == other.type && flags == other.flags && mask == other.mask &&
-             realMods == other.realMods && vmodsHigh == other.vmodsHigh &&
-             vmodsLow == other.vmodsLow;
-    }
+    bool operator==(const SALockMods&) const = default;
 
     SAType type{};
     Sa flags{};
@@ -914,9 +821,7 @@ class COMPONENT_EXPORT(X11) Xkb {
   };
 
   struct SASetGroup {
-    bool operator==(const SASetGroup& other) const {
-      return type == other.type && flags == other.flags && group == other.group;
-    }
+    bool operator==(const SASetGroup&) const = default;
 
     SAType type{};
     Sa flags{};
@@ -924,9 +829,7 @@ class COMPONENT_EXPORT(X11) Xkb {
   };
 
   struct SALatchGroup {
-    bool operator==(const SALatchGroup& other) const {
-      return type == other.type && flags == other.flags && group == other.group;
-    }
+    bool operator==(const SALatchGroup&) const = default;
 
     SAType type{};
     Sa flags{};
@@ -934,9 +837,7 @@ class COMPONENT_EXPORT(X11) Xkb {
   };
 
   struct SALockGroup {
-    bool operator==(const SALockGroup& other) const {
-      return type == other.type && flags == other.flags && group == other.group;
-    }
+    bool operator==(const SALockGroup&) const = default;
 
     SAType type{};
     Sa flags{};
@@ -944,11 +845,7 @@ class COMPONENT_EXPORT(X11) Xkb {
   };
 
   struct SAMovePtr {
-    bool operator==(const SAMovePtr& other) const {
-      return type == other.type && flags == other.flags &&
-             xHigh == other.xHigh && xLow == other.xLow &&
-             yHigh == other.yHigh && yLow == other.yLow;
-    }
+    bool operator==(const SAMovePtr&) const = default;
 
     SAType type{};
     SAMovePtrFlag flags{};
@@ -959,10 +856,7 @@ class COMPONENT_EXPORT(X11) Xkb {
   };
 
   struct SAPtrBtn {
-    bool operator==(const SAPtrBtn& other) const {
-      return type == other.type && flags == other.flags &&
-             count == other.count && button == other.button;
-    }
+    bool operator==(const SAPtrBtn&) const = default;
 
     SAType type{};
     uint8_t flags{};
@@ -971,10 +865,7 @@ class COMPONENT_EXPORT(X11) Xkb {
   };
 
   struct SALockPtrBtn {
-    bool operator==(const SALockPtrBtn& other) const {
-      return type == other.type && flags == other.flags &&
-             button == other.button;
-    }
+    bool operator==(const SALockPtrBtn&) const = default;
 
     SAType type{};
     uint8_t flags{};
@@ -982,10 +873,7 @@ class COMPONENT_EXPORT(X11) Xkb {
   };
 
   struct SASetPtrDflt {
-    bool operator==(const SASetPtrDflt& other) const {
-      return type == other.type && flags == other.flags &&
-             affect == other.affect && value == other.value;
-    }
+    bool operator==(const SASetPtrDflt&) const = default;
 
     SAType type{};
     SASetPtrDfltFlag flags{};
@@ -994,12 +882,7 @@ class COMPONENT_EXPORT(X11) Xkb {
   };
 
   struct SAIsoLock {
-    bool operator==(const SAIsoLock& other) const {
-      return type == other.type && flags == other.flags && mask == other.mask &&
-             realMods == other.realMods && group == other.group &&
-             affect == other.affect && vmodsHigh == other.vmodsHigh &&
-             vmodsLow == other.vmodsLow;
-    }
+    bool operator==(const SAIsoLock&) const = default;
 
     SAType type{};
     SAIsoLockFlag flags{};
@@ -1012,18 +895,13 @@ class COMPONENT_EXPORT(X11) Xkb {
   };
 
   struct SATerminate {
-    bool operator==(const SATerminate& other) const {
-      return type == other.type;
-    }
+    bool operator==(const SATerminate&) const = default;
 
     SAType type{};
   };
 
   struct SASwitchScreen {
-    bool operator==(const SASwitchScreen& other) const {
-      return type == other.type && flags == other.flags &&
-             newScreen == other.newScreen;
-    }
+    bool operator==(const SASwitchScreen&) const = default;
 
     SAType type{};
     uint8_t flags{};
@@ -1031,10 +909,7 @@ class COMPONENT_EXPORT(X11) Xkb {
   };
 
   struct SASetControls {
-    bool operator==(const SASetControls& other) const {
-      return type == other.type && boolCtrlsHigh == other.boolCtrlsHigh &&
-             boolCtrlsLow == other.boolCtrlsLow;
-    }
+    bool operator==(const SASetControls&) const = default;
 
     SAType type{};
     BoolCtrlsHigh boolCtrlsHigh{};
@@ -1042,10 +917,7 @@ class COMPONENT_EXPORT(X11) Xkb {
   };
 
   struct SALockControls {
-    bool operator==(const SALockControls& other) const {
-      return type == other.type && boolCtrlsHigh == other.boolCtrlsHigh &&
-             boolCtrlsLow == other.boolCtrlsLow;
-    }
+    bool operator==(const SALockControls&) const = default;
 
     SAType type{};
     BoolCtrlsHigh boolCtrlsHigh{};
@@ -1053,10 +925,7 @@ class COMPONENT_EXPORT(X11) Xkb {
   };
 
   struct SAActionMessage {
-    bool operator==(const SAActionMessage& other) const {
-      return type == other.type && flags == other.flags &&
-             message == other.message;
-    }
+    bool operator==(const SAActionMessage&) const = default;
 
     SAType type{};
     ActionMessageFlag flags{};
@@ -1064,13 +933,7 @@ class COMPONENT_EXPORT(X11) Xkb {
   };
 
   struct SARedirectKey {
-    bool operator==(const SARedirectKey& other) const {
-      return type == other.type && newkey == other.newkey &&
-             mask == other.mask && realModifiers == other.realModifiers &&
-             vmodsMaskHigh == other.vmodsMaskHigh &&
-             vmodsMaskLow == other.vmodsMaskLow &&
-             vmodsHigh == other.vmodsHigh && vmodsLow == other.vmodsLow;
-    }
+    bool operator==(const SARedirectKey&) const = default;
 
     SAType type{};
     KeyCode newkey{};
@@ -1083,11 +946,7 @@ class COMPONENT_EXPORT(X11) Xkb {
   };
 
   struct SADeviceBtn {
-    bool operator==(const SADeviceBtn& other) const {
-      return type == other.type && flags == other.flags &&
-             count == other.count && button == other.button &&
-             device == other.device;
-    }
+    bool operator==(const SADeviceBtn&) const = default;
 
     SAType type{};
     uint8_t flags{};
@@ -1097,10 +956,7 @@ class COMPONENT_EXPORT(X11) Xkb {
   };
 
   struct SALockDeviceBtn {
-    bool operator==(const SALockDeviceBtn& other) const {
-      return type == other.type && flags == other.flags &&
-             button == other.button && device == other.device;
-    }
+    bool operator==(const SALockDeviceBtn&) const = default;
 
     SAType type{};
     LockDeviceFlags flags{};
@@ -1109,12 +965,7 @@ class COMPONENT_EXPORT(X11) Xkb {
   };
 
   struct SADeviceValuator {
-    bool operator==(const SADeviceValuator& other) const {
-      return type == other.type && device == other.device &&
-             val1what == other.val1what && val1index == other.val1index &&
-             val1value == other.val1value && val2what == other.val2what &&
-             val2index == other.val2index && val2value == other.val2value;
-    }
+    bool operator==(const SADeviceValuator&) const = default;
 
     SAType type{};
     uint8_t device{};
@@ -1127,20 +978,14 @@ class COMPONENT_EXPORT(X11) Xkb {
   };
 
   struct SIAction {
-    bool operator==(const SIAction& other) const {
-      return type == other.type && data == other.data;
-    }
+    bool operator==(const SIAction&) const = default;
 
     SAType type{};
     std::array<uint8_t, 7> data{};
   };
 
   struct SymInterpret {
-    bool operator==(const SymInterpret& other) const {
-      return sym == other.sym && mods == other.mods && match == other.match &&
-             virtualMod == other.virtualMod && flags == other.flags &&
-             action == other.action;
-    }
+    bool operator==(const SymInterpret&) const = default;
 
     KeySym sym{};
     ModMask mods{};
