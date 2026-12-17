@@ -4,11 +4,15 @@
 
 #include "chrome/browser/ui/views/contextual_tasks/contextual_tasks_onboarding_bubble_view.h"
 
+#include <algorithm>
+#include <array>
 #include <utility>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/strings/strcat.h"
+#include "cc/paint/paint_flags.h"
+#include "cc/paint/path_effect.h"
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/strings/grit/components_strings.h"
@@ -20,9 +24,12 @@
 #include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/color/color_id.h"
 #include "ui/color/color_provider_key.h"
+#include "ui/gfx/canvas.h"
 #include "ui/gfx/geometry/insets.h"
+#include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/range/range.h"
+#include "ui/views/border.h"
 #include "ui/views/bubble/bubble_border.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/bubble/bubble_frame_view.h"
@@ -34,6 +41,7 @@
 #include "ui/views/style/typography.h"
 #include "ui/views/view_class_properties.h"
 #include "ui/views/widget/widget.h"
+#include "ui/views/window/client_view.h"
 
 namespace contextual_tasks {
 
@@ -41,6 +49,49 @@ namespace {
 
 // Forced light-mode colors per UX spec to match the light-themed composebox.
 constexpr SkColor kBubbleBgColor = SK_ColorWHITE;
+
+// Draws an inset 2px dashed red rounded border around the bubble without
+// altering layout or insets.
+class DebugUiBorder : public views::Border {
+ public:
+  explicit DebugUiBorder(float corner_radius) : corner_radius_(corner_radius) {
+    set_color(SK_ColorRED);
+  }
+  DebugUiBorder(const DebugUiBorder&) = delete;
+  DebugUiBorder& operator=(const DebugUiBorder&) = delete;
+  ~DebugUiBorder() override = default;
+
+  // views::Border:
+  void Paint(const views::View& view, gfx::Canvas* canvas) override {
+    constexpr float kStrokeWidth = 2.0f;
+    // Matches Blink's CSS `2px dashed` stroke intervals (3x dash, 2x gap).
+    constexpr std::array<float, 2> kDashIntervals = {6.0f, 4.0f};
+
+    gfx::RectF bounds(view.GetLocalBounds());
+    if (bounds.width() <= kStrokeWidth || bounds.height() <= kStrokeWidth) {
+      return;
+    }
+
+    cc::PaintFlags flags;
+    flags.setStyle(cc::PaintFlags::kStroke_Style);
+    flags.setStrokeWidth(kStrokeWidth);
+    flags.setColor(SK_ColorRED);
+    flags.setAntiAlias(true);
+    flags.setPathEffect(cc::PathEffect::MakeDash(
+        kDashIntervals.data(), static_cast<int>(kDashIntervals.size()), 0.0f));
+
+    constexpr float kHalfStroke = kStrokeWidth / 2.0f;
+    bounds.Inset(kHalfStroke);
+    canvas->DrawRoundRect(bounds, std::max(0.0f, corner_radius_ - kHalfStroke),
+                          flags);
+  }
+
+  gfx::Insets GetInsets() const override { return gfx::Insets(); }
+  gfx::Size GetMinimumSize() const override { return gfx::Size(); }
+
+ private:
+  const float corner_radius_;
+};
 
 }  // namespace
 
@@ -178,7 +229,8 @@ ContextualTasksOnboardingBubbleView::CreateAndShow(
     Variant variant,
     base::OnceClosure on_accept_callback,
     base::RepeatingClosure on_learn_more_callback,
-    gfx::NativeView parent_window) {
+    gfx::NativeView parent_window,
+    bool show_debug_ui_border) {
   auto bubble_view = std::make_unique<ContextualTasksOnboardingBubbleView>(
       anchor, variant, std::move(on_accept_callback),
       std::move(on_learn_more_callback));
@@ -201,6 +253,10 @@ ContextualTasksOnboardingBubbleView::CreateAndShow(
     }
   }
   if (auto* delegate = widget->widget_delegate()->AsBubbleDialogDelegate()) {
+    if (show_debug_ui_border && widget->client_view()) {
+      widget->client_view()->SetBorder(std::make_unique<DebugUiBorder>(
+          static_cast<float>(delegate->GetCornerRadius())));
+    }
     delegate->SizeToContents();
   }
   widget->ShowInactive();

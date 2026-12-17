@@ -19,6 +19,7 @@ source_set("onboarding_bubble") {
   ]
 
   deps = [
+    "//cc/paint",
     "//chrome/app:branded_strings",
     "//chrome/app:generated_resources",
     "//components/strings:components_strings",
@@ -99,10 +100,13 @@ source_set("unit_tests") {
     "//components/prefs",
     "//components/strings:components_strings",
     "//content/test:test_support",
+    "//skia",
     "//testing/gmock",
     "//testing/gtest",
     "//ui/base",
     "//ui/base/interaction:test_support",
+    "//ui/gfx",
+    "//ui/gfx/geometry",
     "//ui/views",
     "//ui/views:test_support",
   ]

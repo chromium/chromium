@@ -14,11 +14,16 @@
 #include "chrome/test/views/chrome_views_test_base.h"
 #include "components/strings/grit/components_strings.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/interaction/element_test_util.h"
 #include "ui/base/interaction/element_tracker.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/gfx/canvas.h"
+#include "ui/gfx/geometry/insets.h"
+#include "ui/gfx/geometry/size.h"
+#include "ui/views/border.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/button/button.h"
@@ -31,6 +36,7 @@
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
+#include "ui/views/window/client_view.h"
 
 namespace contextual_tasks {
 namespace {
@@ -57,11 +63,12 @@ class ContextualTasksOnboardingBubbleViewTest : public ChromeViewsTestBase {
   views::Widget* CreateAndShowBubble(
       Variant variant,
       base::OnceClosure on_accept = base::DoNothing(),
-      base::RepeatingClosure on_learn_more = base::DoNothing()) {
+      base::RepeatingClosure on_learn_more = base::DoNothing(),
+      bool show_debug_ui_border = false) {
     bubble_widget_ = ContextualTasksOnboardingBubbleView::CreateAndShow(
         views::BubbleAnchor(anchor_widget_->GetContentsView()), variant,
         std::move(on_accept), std::move(on_learn_more),
-        anchor_widget_->GetNativeView());
+        anchor_widget_->GetNativeView(), show_debug_ui_border);
     return bubble_widget_.get();
   }
 
@@ -110,6 +117,51 @@ TEST_F(ContextualTasksOnboardingBubbleViewTest, OnboardingVariantProperties) {
       bubble_widget_->non_client_view()->frame_view());
   ASSERT_NE(frame_view, nullptr);
   EXPECT_TRUE(frame_view->GetDisplayVisibleArrow());
+}
+
+TEST_F(ContextualTasksOnboardingBubbleViewTest,
+       DebugUiBorderDisabledByDefault) {
+  CreateAndShowBubble(Variant::kOnboarding);
+  ASSERT_NE(bubble_widget_->client_view(), nullptr);
+  EXPECT_EQ(bubble_widget_->client_view()->GetBorder(), nullptr);
+}
+
+TEST_F(ContextualTasksOnboardingBubbleViewTest,
+       DebugUiBorderEnabledPaintsDashedRedWithoutChangingLayout) {
+  CreateAndShowBubble(Variant::kOnboarding);
+  const gfx::Size default_size =
+      bubble_widget_->GetWindowBoundsInScreen().size();
+
+  CreateAndShowBubble(Variant::kOnboarding, base::DoNothing(),
+                      base::DoNothing(), /*show_debug_ui_border=*/true);
+  views::ClientView* client_view = bubble_widget_->client_view();
+  ASSERT_NE(client_view, nullptr);
+  views::Border* border = client_view->GetBorder();
+  ASSERT_NE(border, nullptr);
+  EXPECT_EQ(border->GetInsets(), gfx::Insets());
+  EXPECT_EQ(border->GetMinimumSize(), gfx::Size());
+  EXPECT_EQ(bubble_widget_->GetWindowBoundsInScreen().size(), default_size);
+
+  gfx::Canvas canvas(client_view->size(), /*image_scale=*/1.0f,
+                     /*is_opaque=*/false);
+  border->Paint(*client_view, &canvas);
+  const SkBitmap bitmap = canvas.GetBitmap();
+
+  bool saw_red = false;
+  bool saw_gap = false;
+  for (int x = 16; x < client_view->width() - 16; ++x) {
+    const SkColor pixel = bitmap.getColor(x, 1);
+    if (pixel == SK_ColorRED) {
+      saw_red = true;
+    } else if (pixel == SK_ColorTRANSPARENT) {
+      saw_gap = true;
+    }
+  }
+  EXPECT_TRUE(saw_red);
+  EXPECT_TRUE(saw_gap);
+  EXPECT_EQ(
+      bitmap.getColor(client_view->width() / 2, client_view->height() / 2),
+      SK_ColorTRANSPARENT);
 }
 
 TEST_F(ContextualTasksOnboardingBubbleViewTest, AskGoogleVariantProperties) {

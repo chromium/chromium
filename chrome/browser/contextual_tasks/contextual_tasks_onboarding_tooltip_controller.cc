@@ -15,6 +15,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_controller.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
 #include "chrome/browser/feature_engagement/tracker_factory.h"
 #include "chrome/browser/profiles/profile.h"
@@ -356,6 +357,8 @@ void ContextualTasksOnboardingTooltipController::MaybeShowBubble(
   if (bubble_widget_) {
     CloseBubbleWidget();
   }
+  const bool show_debug_ui_border =
+      ContextualTasksUiService::IsDebugUiBordersEnabledForProfile(profile_);
   if (IsAskGoogleEntryPointEligible()) {
     if (ShouldShowVariant(
             ContextualTasksOnboardingBubbleView::Variant::kAskGoogle)) {
@@ -370,7 +373,7 @@ void ContextualTasksOnboardingTooltipController::MaybeShowBubble(
               &ContextualTasksOnboardingTooltipController::OnLearnMorePressed,
               weak_ptr_factory_.GetWeakPtr(),
               ContextualTasksOnboardingBubbleView::Variant::kAskGoogle),
-          GetBrowserParentWindow(browser_window_));
+          GetBrowserParentWindow(browser_window_), show_debug_ui_border);
 
       if (bubble_widget_) {
         RefreshWebContentsObservations();
@@ -396,7 +399,7 @@ void ContextualTasksOnboardingTooltipController::MaybeShowBubble(
             &ContextualTasksOnboardingTooltipController::OnLearnMorePressed,
             weak_ptr_factory_.GetWeakPtr(),
             ContextualTasksOnboardingBubbleView::Variant::kOnboarding),
-        GetBrowserParentWindow(browser_window_));
+        GetBrowserParentWindow(browser_window_), show_debug_ui_border);
     if (bubble_widget_) {
       RefreshWebContentsObservations();
       active_variant_ =
