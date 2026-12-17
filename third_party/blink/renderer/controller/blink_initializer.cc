@@ -81,6 +81,7 @@
 #include "third_party/blink/renderer/controller/private_memory_footprint_provider.h"
 #include "third_party/blink/renderer/controller/user_level_memory_pressure_signal_generator.h"
 #include "third_party/blink/renderer/platform/fonts/android/font_prewarmer_android.h"
+#include "third_party/blink/renderer/platform/fonts/android/font_unique_name_lookup_android.h"
 #include "third_party/blink/renderer/platform/fonts/font_cache.h"
 #endif
 
@@ -183,6 +184,11 @@ void Initialize(Platform* platform,
                 scheduler::WebThreadScheduler* main_thread_scheduler) {
   DCHECK(binders);
   Platform::InitializeMainThread(platform, main_thread_scheduler);
+#if BUILDFLAG(IS_ANDROID)
+  // Renderers have a browser process to serve font lookups, so they can
+  // prefetch fonts while fonts are initialized.
+  FontUniqueNameLookupAndroid::EnableStartupPrefetch();
+#endif
   InitializeCommon(platform, binders);
 #if BUILDFLAG(IS_ANDROID)
   if (base::FeatureList::IsEnabled(features::kAndroidSystemFontPrewarming)) {

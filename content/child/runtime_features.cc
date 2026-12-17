@@ -245,8 +245,6 @@ void SetRuntimeFeaturesFromChromiumFeatures() {
           {"AllowURNsInIframes", features::kPrivacySandboxAdsAPIsM1Override},
           {"ApproximateGeolocationPermission",
            content_settings::features::kApproximateGeolocationPermission},
-          {"AndroidDownloadableFontsMatching",
-           features::kAndroidDownloadableFontsMatching},
 #if BUILDFLAG(IS_ANDROID)
           {"CCTNewRFMPushBehavior", blink::features::kCCTNewRFMPushBehavior},
 #endif
