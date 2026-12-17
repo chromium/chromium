@@ -16,6 +16,9 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import static org.chromium.chrome.browser.tabbed_mode.AppMenuUnitTestUtils.findItemById;
@@ -46,10 +49,13 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.app.appmenu.AppMenuItemTheme;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
+import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncFeatures;
+import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncFeaturesJni;
 import org.chromium.chrome.browser.tabmodel.TabList;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
@@ -64,6 +70,8 @@ import org.chromium.chrome.browser.ui.appmenu.AppMenuTabItemProperties;
 import org.chromium.chrome.browser.ui.favicon.FaviconHelper;
 import org.chromium.chrome.browser.ui.favicon.FaviconHelperJni;
 import org.chromium.components.browser_ui.widget.RoundedIconGenerator;
+import org.chromium.components.feature_engagement.EventConstants;
+import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.components.tab_group_sync.LocalTabGroupId;
 import org.chromium.components.tab_group_sync.SavedTabGroup;
 import org.chromium.components.tab_group_sync.SavedTabGroupTab;
@@ -111,6 +119,8 @@ public class TabGroupItemBuilderUnitTest {
     private TabGroupItemBuilder mTabGroupItemBuilder;
     @Mock private TabModel mTabModel;
     @Mock private TabModel mIncognitoTabModel;
+    @Mock private Tracker mTracker;
+    @Mock private TabGroupSyncFeatures.Natives mTabGroupSyncFeaturesJniMock;
 
     @Before
     public void setUp() {
@@ -119,6 +129,10 @@ public class TabGroupItemBuilderUnitTest {
                         ContextUtils.getApplicationContext(), R.style.Theme_BrowserUI_DayNight);
 
         FaviconHelperJni.setInstanceForTesting(mFaviconHelperJniMock);
+        TabGroupSyncFeaturesJni.setInstanceForTesting(mTabGroupSyncFeaturesJniMock);
+        lenient()
+                .when(mTabGroupSyncFeaturesJniMock.isTabGroupSyncEnabled(mProfile))
+                .thenReturn(true);
         when(mFaviconHelperJniMock.init()).thenReturn(1L);
         mFaviconHelper = new FaviconHelper();
 
@@ -751,6 +765,106 @@ public class TabGroupItemBuilderUnitTest {
         assertEquals(
                 JUnitTestGURLs.URL_2,
                 tabsSubmenuItems.get(0).model.get(AppMenuTabItemProperties.TAB_URL));
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS + ":remote_group_operations/true"
+    })
+    public void testBuildTabGroupsParentItem_NotifiesTabGroupSyncAppMenuOpened() {
+        TrackerFactory.setTrackerForTests(mTracker);
+        when(mProfile.isNativeInitialized()).thenReturn(true);
+        when(mProfile.isOffTheRecord()).thenReturn(false);
+        when(mTabModel.isIncognitoBranded()).thenReturn(false);
+        when(mTabModel.getTabGroupCount()).thenReturn(0);
+        when(mTabModel.getAllTabGroupIds()).thenReturn(Set.of());
+
+        ListItem tabGroupsParent = mTabGroupItemBuilder.buildTabGroupsParentItem(mTab);
+        verify(mTracker, never()).notifyEvent(EventConstants.TAB_GROUP_SYNC_APP_MENU_OPENED);
+
+        assertNotNull(
+                tabGroupsParent.model.get(AppMenuItemWithSubmenuProperties.SUBMENU_PROVIDER).get());
+        verify(mTracker).notifyEvent(EventConstants.TAB_GROUP_SYNC_APP_MENU_OPENED);
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS + ":remote_group_operations/true"
+    })
+    public void testBuildTabGroupsParentItem_Incognito_DoesNotNotifyTabGroupSyncAppMenuOpened() {
+        TrackerFactory.setTrackerForTests(mTracker);
+        when(mProfile.isNativeInitialized()).thenReturn(true);
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mIncognitoTabModel);
+        when(mIncognitoTabModel.isIncognitoBranded()).thenReturn(true);
+        when(mIncognitoTabModel.getTabGroupCount()).thenReturn(0);
+        when(mIncognitoTabModel.getAllTabGroupIds()).thenReturn(Set.of());
+
+        ListItem tabGroupsParent = mTabGroupItemBuilder.buildTabGroupsParentItem(mTab);
+        assertNotNull(
+                tabGroupsParent.model.get(AppMenuItemWithSubmenuProperties.SUBMENU_PROVIDER).get());
+
+        verify(mTracker, never()).notifyEvent(EventConstants.TAB_GROUP_SYNC_APP_MENU_OPENED);
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS + ":remote_group_operations/true"
+    })
+    public void
+            testBuildTabGroupsParentItem_OffTheRecordProfile_DoesNotNotifyTabGroupSyncAppMenuOpened() {
+        TrackerFactory.setTrackerForTests(mTracker);
+        when(mProfile.isNativeInitialized()).thenReturn(true);
+        when(mProfile.isOffTheRecord()).thenReturn(true);
+        when(mTabModel.isIncognitoBranded()).thenReturn(false);
+        when(mTabModel.getTabGroupCount()).thenReturn(0);
+        when(mTabModel.getAllTabGroupIds()).thenReturn(Set.of());
+
+        ListItem tabGroupsParent = mTabGroupItemBuilder.buildTabGroupsParentItem(mTab);
+        assertNotNull(
+                tabGroupsParent.model.get(AppMenuItemWithSubmenuProperties.SUBMENU_PROVIDER).get());
+
+        verify(mTracker, never()).notifyEvent(EventConstants.TAB_GROUP_SYNC_APP_MENU_OPENED);
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS + ":remote_group_operations/false"
+    })
+    public void
+            testBuildTabGroupsParentItem_RemoteGroupOperationsDisabled_DoesNotNotifyTabGroupSyncAppMenuOpened() {
+        TrackerFactory.setTrackerForTests(mTracker);
+        when(mProfile.isNativeInitialized()).thenReturn(true);
+        when(mProfile.isOffTheRecord()).thenReturn(false);
+        when(mTabModel.isIncognitoBranded()).thenReturn(false);
+        when(mTabModel.getTabGroupCount()).thenReturn(0);
+        when(mTabModel.getAllTabGroupIds()).thenReturn(Set.of());
+
+        ListItem tabGroupsParent = mTabGroupItemBuilder.buildTabGroupsParentItem(mTab);
+        assertNotNull(
+                tabGroupsParent.model.get(AppMenuItemWithSubmenuProperties.SUBMENU_PROVIDER).get());
+
+        verify(mTracker, never()).notifyEvent(EventConstants.TAB_GROUP_SYNC_APP_MENU_OPENED);
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS + ":remote_group_operations/true"
+    })
+    public void
+            testBuildTabGroupsParentItem_TabGroupSyncDisabled_DoesNotNotifyTabGroupSyncAppMenuOpened() {
+        TrackerFactory.setTrackerForTests(mTracker);
+        when(mProfile.isNativeInitialized()).thenReturn(true);
+        when(mProfile.isOffTheRecord()).thenReturn(false);
+        when(mTabGroupSyncFeaturesJniMock.isTabGroupSyncEnabled(mProfile)).thenReturn(false);
+        when(mTabModel.isIncognitoBranded()).thenReturn(false);
+        when(mTabModel.getTabGroupCount()).thenReturn(0);
+        when(mTabModel.getAllTabGroupIds()).thenReturn(Set.of());
+
+        ListItem tabGroupsParent = mTabGroupItemBuilder.buildTabGroupsParentItem(mTab);
+        assertNotNull(
+                tabGroupsParent.model.get(AppMenuItemWithSubmenuProperties.SUBMENU_PROVIDER).get());
+
+        verify(mTracker, never()).notifyEvent(EventConstants.TAB_GROUP_SYNC_APP_MENU_OPENED);
     }
 
     @Test

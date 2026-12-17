@@ -18,11 +18,13 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.app.appmenu.AppMenuItemTheme;
 import org.chromium.chrome.browser.app.appmenu.AppMenuItemUtils;
+import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabFavicon;
+import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncFeatures;
 import org.chromium.chrome.browser.tabmodel.TabGroupUtils;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
@@ -38,6 +40,7 @@ import org.chromium.chrome.browser.ui.appmenu.AppMenuTabGroupItemProperties;
 import org.chromium.chrome.browser.ui.appmenu.AppMenuTabItemProperties;
 import org.chromium.chrome.browser.ui.favicon.FaviconHelper;
 import org.chromium.components.browser_ui.widget.RoundedIconGenerator;
+import org.chromium.components.feature_engagement.EventConstants;
 import org.chromium.components.tab_group_sync.SavedTabGroup;
 import org.chromium.components.tab_group_sync.SavedTabGroupTab;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
@@ -311,6 +314,7 @@ import java.util.function.Supplier;
         }
 
         TabModel tabModel = mTabModelSelector.getCurrentModel();
+        maybeNotifyTabGroupSyncAppMenuOpened(tabModel);
         @Nullable TabGroupSyncService syncService = mTabGroupSyncServiceSupplier.get();
         GroupWindowChecker windowChecker = new GroupWindowChecker(mContext, syncService, tabModel);
         List<GroupWindowInfo> sortedGroups = windowChecker.getDefaultSortedGroupList();
@@ -365,6 +369,21 @@ import java.util.function.Supplier;
                         mIsMenuIconAtStart));
         submenuItems.addAll(groupItems);
         return submenuItems;
+    }
+
+    private void maybeNotifyTabGroupSyncAppMenuOpened(TabModel tabModel) {
+        if (!TabGroupUiUtils.isRemoteGroupOperationsEnabled() || tabModel.isIncognitoBranded()) {
+            return;
+        }
+        Profile profile = tabModel.getProfile();
+        if (profile == null
+                || profile.isOffTheRecord()
+                || !profile.isNativeInitialized()
+                || !TabGroupSyncFeatures.isTabGroupSyncEnabled(profile)) {
+            return;
+        }
+        TrackerFactory.getTrackerForProfile(profile)
+                .notifyEvent(EventConstants.TAB_GROUP_SYNC_APP_MENU_OPENED);
     }
 
     private ListItem buildTabGroupParentSubmenuItem(

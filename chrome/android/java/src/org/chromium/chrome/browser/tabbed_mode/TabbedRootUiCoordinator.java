@@ -17,6 +17,7 @@ import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.Looper;
 import android.os.PersistableBundle;
 import android.text.TextUtils;
 import android.view.View;
@@ -233,8 +234,10 @@ import org.chromium.chrome.browser.tabmodel.TabModelUtils;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.chrome.browser.tabwindow.WindowId;
 import org.chromium.chrome.browser.tasks.tab_management.FaviconResolver;
+import org.chromium.chrome.browser.tasks.tab_management.GroupWindowChecker;
 import org.chromium.chrome.browser.tasks.tab_management.TabGroupFaviconCluster;
 import org.chromium.chrome.browser.tasks.tab_management.TabGroupListFaviconResolverFactory;
+import org.chromium.chrome.browser.tasks.tab_management.TabGroupUiUtils;
 import org.chromium.chrome.browser.tasks.tab_management.TabSearchOverlayCoordinator;
 import org.chromium.chrome.browser.tasks.tab_management.TabSearchOverlayCoordinator.TabSearchEntryPoint;
 import org.chromium.chrome.browser.tasks.tab_management.TabSwitcherBackPressHandlerManager;
@@ -289,6 +292,8 @@ import org.chromium.chrome.browser.ui.system.StatusBarColorController.StatusBarC
 import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils;
 import org.chromium.chrome.browser.ui.web_content_hairline.WebContentHairlineCoordinator;
 import org.chromium.chrome.browser.ui.web_content_hairline.WebContentHairlineCoordinatorFactory;
+import org.chromium.chrome.browser.user_education.IphCommandBuilder;
+import org.chromium.chrome.browser.user_education.UserEducationHelper;
 import org.chromium.chrome.browser.user_education.UserEducationUtils;
 import org.chromium.chrome.browser.user_education.UserEducationUtils.OptionalPromoType;
 import org.chromium.components.bookmarks.BookmarkBarVisibilityState;
@@ -1920,6 +1925,24 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
         }
     }
 
+    @VisibleForTesting
+    boolean hasTabGroupsForIph(Profile profile) {
+        if (mActivity.isFinishing()
+                || mActivity.isDestroyed()
+                || profile.isOffTheRecord()
+                || !TabGroupSyncFeatures.isTabGroupSyncEnabled(profile)) {
+            return false;
+        }
+        TabModelSelector tabModelSelector = mTabModelSelectorSupplier.get();
+        if (tabModelSelector == null) {
+            return false;
+        }
+        TabModel normalTabModel = tabModelSelector.getModel(/* incognito= */ false);
+        TabGroupSyncService syncService = TabGroupSyncServiceFactory.getForProfile(profile);
+        return new GroupWindowChecker(mActivity, syncService, normalTabModel)
+                .hasOtherGroups(/* currentGroupId= */ null);
+    }
+
     /**
      * Runs the startup work that depends on whether a promo was shown, such as cold-start IPHs.
      *
@@ -1951,6 +1974,8 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
             TrackerFactory.getTrackerForProfile(profile)
                     .notifyEvent(EventConstants.ANDROID_STARTUP_PROMO_SHOWN);
         } else {
+            maybeShowTabGroupSyncAppMenuIph(
+                    profile, menuButtonView, mAppMenuCoordinator.getAppMenuHandler());
             mToolbarButtonInProductHelpController.showColdStartIph();
             mReadLaterIphController.showColdStartIph();
             maybeShowMultiInstanceIph(
@@ -2041,6 +2066,55 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
                             mModalDialogManagerSupplier.get(),
                             mActivityLifecycleDispatcher);
         }
+    }
+
+    @VisibleForTesting
+    void maybeShowTabGroupSyncAppMenuIph(
+            Profile profile, View menuButtonView, AppMenuHandler appMenuHandler) {
+        if (mActivity.isFinishing()
+                || mActivity.isDestroyed()
+                || !TabGroupUiUtils.isRemoteGroupOperationsEnabled()
+                || !TabbedAppMenuPropertiesDelegate.isSubmenusEnabled(mActivity)
+                || profile.isOffTheRecord()
+                || !TabGroupSyncFeatures.isTabGroupSyncEnabled(profile)) {
+            return;
+        }
+        mTabGroupSyncReadySupplier.runSyncOrOnAvailable(
+                mCallbackController.makeCancelable(
+                        ignored ->
+                                maybeShowTabGroupSyncAppMenuIphAfterSyncReady(
+                                        profile, menuButtonView, appMenuHandler)));
+    }
+
+    private void maybeShowTabGroupSyncAppMenuIphAfterSyncReady(
+            Profile profile, View menuButtonView, AppMenuHandler appMenuHandler) {
+        if (mActivity.isFinishing()
+                || mActivity.isDestroyed()
+                || Boolean.TRUE.equals(mIsInOverviewModeSupplier.get())
+                || appMenuHandler.isAppMenuShowing()) {
+            return;
+        }
+        Tab currentTab = mActivityTabProvider.get();
+        if (currentTab == null
+                || currentTab.isOffTheRecord()
+                || currentTab.isIncognitoBranded()
+                || !hasTabGroupsForIph(profile)) {
+            return;
+        }
+        new UserEducationHelper(mActivity, profile, new Handler(Looper.getMainLooper()))
+                .requestShowIph(
+                        new IphCommandBuilder(
+                                        mActivity.getResources(),
+                                        FeatureConstants.TAB_GROUP_SYNC_APP_MENU_FEATURE,
+                                        R.string.find_hidden_tab_group_iph,
+                                        R.string.find_hidden_tab_group_iph)
+                                .setAnchorView(menuButtonView)
+                                .setOnShowCallback(
+                                        () ->
+                                                appMenuHandler.setMenuHighlight(
+                                                        R.id.tab_groups_parent_menu_id))
+                                .setOnDismissCallback(appMenuHandler::clearMenuHighlight)
+                                .build());
     }
 
     @VisibleForTesting
