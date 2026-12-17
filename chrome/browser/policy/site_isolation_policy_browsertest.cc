@@ -495,9 +495,6 @@ IN_PROC_BROWSER_TEST_F(SiteIsolationPolicyBrowserTest,
       switches::kDisableSiteIsolationForPolicy));
   EXPECT_EQ(CheckUseDedicatedProcessesForAllSitesWithAndroidState(
                 /*is_under_advanced_protection=*/false,
-                // TODO(crbug.com/429140103): Comments in the original code
-                // suggested that this was in KiB, but it was in fact in MiB.
-                // Needs investigation.
                 /*ram=*/base::MiB(8000)),
             base::FeatureList::IsEnabled(features::kSitePerProcess));
 #else
@@ -514,8 +511,6 @@ IN_PROC_BROWSER_TEST_F(SiteIsolationPolicyBrowserTest,
       command_line->HasSwitch(switches::kDisableSiteIsolationForPolicy));
   EXPECT_TRUE(CheckUseDedicatedProcessesForAllSitesWithAndroidState(
       /*is_under_advanced_protection=*/true,
-      // TODO(crbug.com/429140103): Comments in the original code suggested that
-      // this was in KiB, but it was in fact in MiB. Needs investigation.
       /*ram=*/base::MiB(8000)));
 }
 
@@ -540,8 +535,6 @@ IN_PROC_BROWSER_TEST_F(SiteIsolationPolicyBrowserTest,
       command_line->HasSwitch(switches::kDisableSiteIsolationForPolicy));
   EXPECT_FALSE(CheckUseDedicatedProcessesForAllSitesWithAndroidState(
       /*is_under_advanced_protection=*/true,
-      // TODO(crbug.com/429140103): Comments in the original code suggested that
-      // this was in KiB, but it was in fact in MiB. Needs investigation.
       /*ram=*/base::MiB(1000)));
 }
 #endif
