@@ -1537,6 +1537,28 @@ TEST_F(ManagementUIHandlerTests, ReportWebsiteActivity) {
   ASSERT_PRED_FORMAT2(ReportingElementsToBeEQ, info, expected_elements);
 }
 
+TEST_F(ManagementUIHandlerTests, ReportWebsiteActivityAllowlistIsEscaped) {
+  ResetTestConfig(false);
+
+  base::ListValue allowed_urls;
+  allowed_urls.Append("<a href=\"https://example.com\">example.com</a>");
+  allowed_urls.Append("[*.]google.com");
+  GetTestConfig().report_website_activity_allowlist = std::move(allowed_urls);
+  const base::ListValue info = SetUpForReportingInfo();
+
+  ASSERT_EQ(1u, info.size());
+  const base::DictValue& element = info[0].GetDict();
+  EXPECT_EQ(kManagementReportWebsiteInfoAndActivity,
+            *element.FindString("messageId"));
+  const base::ListValue* message_params = element.FindList("messageParams");
+  ASSERT_TRUE(message_params);
+  ASSERT_EQ(1u, message_params->size());
+  EXPECT_EQ(
+      "&lt;a href=&quot;https://example.com&quot;&gt;example.com&lt;/a&gt;, "
+      "[*.]google.com",
+      (*message_params)[0].GetString());
+}
+
 TEST_F(ManagementUIHandlerTests, ReportNoWebsiteActivity) {
   ResetTestConfig(false);
 

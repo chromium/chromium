@@ -8,6 +8,7 @@
 #include "ash/constants/ash_pref_names.h"
 #include "base/check_deref.h"
 #include "base/check_is_test.h"
+#include "base/strings/escape.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/ash/crostini/crostini_features.h"
@@ -168,7 +169,9 @@ std::string GetWebsiteReportingAllowlistMessageParam(
     url_patterns.push_back(pattern_value.GetString());
   }
 
-  return base::JoinString(url_patterns, ", ");
+  // The result is substituted into a localized string that is rendered as HTML
+  // on chrome://management, so escape the admin-provided patterns.
+  return base::EscapeForHTML(base::JoinString(url_patterns, ", "));
 }
 
 void AddDeviceReportingElement(
