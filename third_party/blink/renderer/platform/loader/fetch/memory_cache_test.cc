@@ -546,6 +546,31 @@ TEST_F(MemoryCacheDataURIStrongReferenceTest, DataURIClearStrongReferences) {
 }
 
 TEST_F(MemoryCacheDataURIStrongReferenceTest,
+       DataURIClearedOnZeroMemoryLimitRelease) {
+  const KURL url("data:image/svg+xml,<svg></svg>");
+  Member<FakeResource> resource =
+      MakeGarbageCollected<FakeResource>(url, ResourceType::kImage);
+
+  MemoryCache::Get()->Add(resource);
+  EXPECT_EQ(MemoryCache::Get()->data_uri_strong_references_.size(), 1u);
+
+  // Moderate pressure (50%) preserves data URI strong references.
+  test_memory_consumer_registry_.NotifyUpdateMemoryLimitAndReleaseAsync(
+      base::MemoryLimit::ModeratePressureThreshold(),
+      task_environment_.QuitClosure());
+  task_environment_.RunUntilQuit();
+  EXPECT_EQ(MemoryCache::Get()->data_uri_strong_references_.size(), 1u);
+
+  // A 0% memory limit clears data URI strong references on release so Oilpan
+  // GC can collect them.
+  test_memory_consumer_registry_.NotifyUpdateMemoryLimitAndReleaseAsync(
+      base::MemoryLimit::FromPercent(0), task_environment_.QuitClosure());
+  task_environment_.RunUntilQuit();
+  EXPECT_EQ(MemoryCache::Get()->data_uri_strong_references_.size(), 0u);
+  EXPECT_EQ(MemoryCache::Get()->data_uri_strong_references_total_bytes_, 0u);
+}
+
+TEST_F(MemoryCacheDataURIStrongReferenceTest,
        DataURIRemovedFromStrongRefsOnRemove) {
   const KURL url("data:image/svg+xml,<svg></svg>");
   Member<FakeResource> resource =

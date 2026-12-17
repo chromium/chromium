@@ -568,6 +568,11 @@ size_t MemoryCache::GetTargetStrongReferencesMaxSize() const {
 }
 
 void MemoryCache::OnReleaseMemory() {
+  if (base::FeatureList::IsEnabled(features::kDataURIMemoryCache) &&
+      memory_limit() == base::MemoryLimit::FromPercent(0)) {
+    ClearDataURIStrongReferences();
+  }
+
   if (!base::FeatureList::IsEnabled(features::kMemoryCacheStrongReference)) {
     return;
   }
@@ -813,10 +818,10 @@ void MemoryCache::RemoveDataURIStrongReference(Resource* resource) {
 void MemoryCache::ClearStrongReferences() {
   strong_references_.clear();
   tiered_strong_references_.clear();
-  // Data URI strong references are intentionally NOT cleared here. They have
-  // their own size budget and are designed to survive memory pressure to
-  // persist across navigations. They are cleared in EvictResources() when the
-  // cache is fully emptied.
+  // Data URI strong references are intentionally NOT cleared here so they
+  // survive moderate memory pressure and persist across navigations under
+  // their own size budget. They are cleared in EvictResources() and in
+  // OnReleaseMemory() when the memory limit reaches 0%.
 }
 
 void MemoryCache::ClearDataURIStrongReferences() {

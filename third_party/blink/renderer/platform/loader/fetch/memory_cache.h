@@ -261,6 +261,8 @@ class PLATFORM_EXPORT MemoryCache final : public GarbageCollected<MemoryCache>,
   FRIEND_TEST_ALL_PREFIXES(MemoryCacheDataURIStrongReferenceTest,
                            DataURIClearStrongReferences);
   FRIEND_TEST_ALL_PREFIXES(MemoryCacheDataURIStrongReferenceTest,
+                           DataURIClearedOnZeroMemoryLimitRelease);
+  FRIEND_TEST_ALL_PREFIXES(MemoryCacheDataURIStrongReferenceTest,
                            DataURIRemovedFromStrongRefsOnRemove);
   FRIEND_TEST_ALL_PREFIXES(MemoryCacheDataURIEvictionTest,
                            EvictsOldestWhenOverCapacity);
