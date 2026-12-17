@@ -8735,6 +8735,7 @@ data/indexeddb/simple_blob_read.html
 data/indexeddb/simple_blob_read.js
 data/indexeddb/sqlite_corrupt_index.html
 data/indexeddb/sqlite_corrupt_index.js
+data/indexeddb/sqlite_schema_v1.zip
 data/indexeddb/ssv_version_987654/file__0.indexeddb.leveldb/000003.log
 data/indexeddb/ssv_version_987654/file__0.indexeddb.leveldb/CURRENT
 data/indexeddb/ssv_version_987654/file__0.indexeddb.leveldb/LOCK

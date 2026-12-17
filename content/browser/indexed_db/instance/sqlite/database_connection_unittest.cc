@@ -17,6 +17,8 @@
 #include "base/functional/callback_helpers.h"
 #include "base/functional/function_ref.h"
 #include "base/rand_util.h"
+#include "base/strings/string_number_conversions.h"
+#include "base/strings/string_view_util.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_expected_support.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -121,6 +123,13 @@ class DatabaseConnectionTest : public testing::Test {
   }
 
  protected:
+  using SpecificEvent = DatabaseConnection::SpecificEvent;
+
+  static constexpr std::string_view kIdbNameKey =
+      DatabaseConnection::kIdbNameKey;
+  static constexpr std::string_view kIdbVersionKey =
+      DatabaseConnection::kIdbVersionKey;
+
   BackingStoreImpl* backing_store() {
     return reinterpret_cast<BackingStoreImpl*>(backing_store_.get());
   }
@@ -217,9 +226,8 @@ TEST_F(DatabaseConnectionTest, TooNew) {
       "IndexedDB.SQLite.ConnectionDestructionGracePeriodWasUseful", false, 1);
   const base::FilePath db_path = GetDatabasePath(kDbName);
   ASSERT_TRUE(base::PathExists(db_path));
-  histograms.ExpectUniqueSample(
-      "IndexedDB.SQLite.SpecificEvent.OnDisk",
-      DatabaseConnection::SpecificEvent::kDatabaseOpenAttempt, 1);
+  histograms.ExpectUniqueSample("IndexedDB.SQLite.SpecificEvent.OnDisk",
+                                SpecificEvent::kDatabaseOpenAttempt, 1);
 
   // Simulate a newer version of the browser updating the schema.
   auto sql_db = std::make_unique<sql::Database>(
@@ -252,15 +260,12 @@ TEST_F(DatabaseConnectionTest, TooNew) {
   ASSERT_NO_FATAL_FAILURE(InitializeDbWithOneRecord(*connection));
   DropDbAndDestructDatabaseConnection(std::move(connection));
 
-  histograms.ExpectBucketCount(
-      "IndexedDB.SQLite.SpecificEvent.OnDisk",
-      DatabaseConnection::SpecificEvent::kDatabaseOpenAttempt, 3);
-  histograms.ExpectBucketCount(
-      "IndexedDB.SQLite.SpecificEvent.OnDisk",
-      DatabaseConnection::SpecificEvent::kDatabaseTooNew, 1);
-  histograms.ExpectBucketCount(
-      "IndexedDB.SQLite.SpecificEvent.OnDisk",
-      DatabaseConnection::SpecificEvent::kDatabaseHadSqlError, 0);
+  histograms.ExpectBucketCount("IndexedDB.SQLite.SpecificEvent.OnDisk",
+                               SpecificEvent::kDatabaseOpenAttempt, 3);
+  histograms.ExpectBucketCount("IndexedDB.SQLite.SpecificEvent.OnDisk",
+                               SpecificEvent::kDatabaseTooNew, 1);
+  histograms.ExpectBucketCount("IndexedDB.SQLite.SpecificEvent.OnDisk",
+                               SpecificEvent::kDatabaseHadSqlError, 0);
 
   ASSERT_TRUE(sql_db->Open(db_path));
   ASSERT_TRUE(sql::MetaTable::DoesTableExist(sql_db.get()));
@@ -464,8 +469,6 @@ TEST_F(DatabaseConnectionCorruptionTest, ObjectStoreCursor) {
 
 class DatabaseConnectionOpenCorruptionTest : public DatabaseConnectionTest {
  public:
-  using SpecificEvent = DatabaseConnection::SpecificEvent;
-
   static constexpr char kSpecificEventHistogram[] =
       "IndexedDB.SQLite.SpecificEvent.OnDisk";
   static constexpr char kOpenRetryResultHistogram[] =
@@ -516,7 +519,10 @@ class DatabaseConnectionOpenCorruptionTest : public DatabaseConnectionTest {
 
   static void CorruptEmptyMetadataTable(const base::FilePath& path) {
     MutateRawDb(path, [](sql::Database& db) {
-      CHECK(db.Execute("DELETE FROM indexed_db_metadata"));
+      sql::MetaTable meta_table;
+      CHECK(meta_table.Init(&db, /*version=*/42, /*compatible_version=*/42));
+      CHECK(meta_table.DeleteKey(kIdbNameKey));
+      CHECK(meta_table.DeleteKey(kIdbVersionKey));
     });
   }
 
@@ -538,10 +544,11 @@ class DatabaseConnectionOpenCorruptionTest : public DatabaseConnectionTest {
 
   static void CorruptStoredName(const base::FilePath& path) {
     MutateRawDb(path, [](sql::Database& db) {
-      sql::Statement statement(
-          db.GetUniqueStatement("UPDATE indexed_db_metadata SET name = ?"));
-      statement.BindBlob(0, u"corrupt name");
-      CHECK(statement.Run());
+      sql::MetaTable meta_table;
+      CHECK(meta_table.Init(&db, /*version=*/42, /*compatible_version=*/42));
+      CHECK(meta_table.SetValue(
+          kIdbNameKey, std::string(base::as_string_view(base::as_byte_span(
+                           std::u16string_view(u"corrupt name"))))));
     });
   }
 
@@ -557,10 +564,9 @@ class DatabaseConnectionOpenCorruptionTest : public DatabaseConnectionTest {
   // An odd-length name BLOB can't be decoded as UTF-16.
   static void CorruptUnreadableName(const base::FilePath& path) {
     MutateRawDb(path, [](sql::Database& db) {
-      sql::Statement statement(
-          db.GetUniqueStatement("UPDATE indexed_db_metadata SET name = ?"));
-      statement.BindBlob(0, base::byte_span_from_cstring("odd"));
-      CHECK(statement.Run());
+      sql::MetaTable meta_table;
+      CHECK(meta_table.Init(&db, /*version=*/42, /*compatible_version=*/42));
+      CHECK(meta_table.SetValue(kIdbNameKey, std::string("odd")));
     });
   }
 
@@ -588,10 +594,10 @@ class DatabaseConnectionOpenCorruptionTest : public DatabaseConnectionTest {
 
   static void CorruptToZygotic(const base::FilePath& path) {
     MutateRawDb(path, [](sql::Database& db) {
-      sql::Statement statement(
-          db.GetUniqueStatement("UPDATE indexed_db_metadata SET version = ?"));
-      statement.BindInt64(0, blink::IndexedDBDatabaseMetadata::NO_VERSION);
-      CHECK(statement.Run());
+      sql::MetaTable meta_table;
+      CHECK(meta_table.Init(&db, /*version=*/42, /*compatible_version=*/42));
+      CHECK(meta_table.SetValue(kIdbVersionKey,
+                                blink::IndexedDBDatabaseMetadata::NO_VERSION));
     });
   }
 };

@@ -260,6 +260,7 @@ source_set("unit_tests") {
     "//third_party/blink/public/common",
     "//third_party/fuzztest",
     "//third_party/leveldatabase",
+    "//third_party/zlib/google:zip",
   ]
 }
 

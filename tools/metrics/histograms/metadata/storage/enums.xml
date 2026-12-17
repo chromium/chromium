@@ -377,6 +377,7 @@ chromium-metrics-reviews@google.com.
   <int value="20" label="IDB database version was invalid in an existing DB"/>
   <int value="21"
       label="Failed to delete a SQLite database file (main or WAL or journal)"/>
+  <int value="22" label="Failed to migrate database schema from v1 to v2"/>
 </enum>
 
 <!-- LINT.ThenChange(//content/browser/indexed_db/instance/sqlite/database_connection.h:SpecificEvent) -->

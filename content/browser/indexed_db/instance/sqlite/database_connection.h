@@ -14,7 +14,6 @@
 
 #include "base/byte_size.h"
 #include "base/files/file_path.h"
-#include "base/gtest_prod_util.h"
 #include "base/memory/weak_ptr.h"
 #include "base/types/expected.h"
 #include "base/types/pass_key.h"
@@ -300,8 +299,15 @@ class CONTENT_EXPORT DatabaseConnection {
 
  private:
   friend class BackingStoreSqliteTest;
-  friend class DatabaseConnectionOpenCorruptionTest;
-  FRIEND_TEST_ALL_PREFIXES(DatabaseConnectionTest, TooNew);
+  friend class DatabaseConnectionTest;
+
+  // Key used in `sql::MetaTable` to indicate that this database has legacy
+  // blob files on disk (migrated from LevelDB).
+  static constexpr std::string_view kHasLegacyBlobsKey = "has_legacy_blobs";
+
+  // Keys used in `sql::MetaTable` to store the script-provided values.
+  static constexpr std::string_view kIdbNameKey = "idb_name";
+  static constexpr std::string_view kIdbVersionKey = "idb_version";
 
   // Destroys the DatabaseConnection pointed to by `db`, if appropriate, i.e. if
   // `db` is the last weak pointer. `was_delayed` indicates whether this was
@@ -328,6 +334,11 @@ class CONTENT_EXPORT DatabaseConnection {
   // provided. If the database is pre-existing, `name` may not be provided, but
   // if it is, it must match the database's stored name.
   Status Init(std::optional<std::u16string_view> name);
+
+  // Upgrades the database schema from its current version in `meta_table_` to
+  // `kCurrentSchemaVersion`. Must be called within an active transaction.
+  Status UpgradeSchema();
+  Status MigrateFromV1ToV2();
 
   bool HasActiveVersionChangeTransaction() const {
     return metadata_snapshot_.has_value();
@@ -440,7 +451,10 @@ class CONTENT_EXPORT DatabaseConnection {
     // Failure to delete a SQLite database file.
     kDatabaseDeletionFailed = 21,
 
-    kMaxValue = kDatabaseDeletionFailed,
+    // Failure to migrate the database schema from version 1 to version 2.
+    kSchemaMigrationV1ToV2Failed = 22,
+
+    kMaxValue = kSchemaMigrationV1ToV2Failed,
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/storage/enums.xml:IndexedDbSqliteSpecificEvent)
 
@@ -567,6 +581,11 @@ class CONTENT_EXPORT DatabaseConnection {
 
   // Set from `OnWalFileWritten()`; used to avoid no-op checkpointing on idle.
   bool is_wal_dirty_ = false;
+
+  // True if this database has legacy blobs on disk (migrated from LevelDB).
+  // When false, `SnapshotLegacyBlobFiles()` returns immediately without
+  // scanning `blobs`.
+  bool has_legacy_blobs_ = false;
 
   // A snapshot of the set of legacy blobs that are stored as standalone files
   // on disk. This is used to track which standalone files need to be deleted

@@ -28,6 +28,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
+#include "base/strings/string_view_util.h"
 #include "base/system/sys_info.h"
 #include "base/trace_event/process_memory_dump.h"
 #include "base/types/expected.h"
@@ -373,14 +374,19 @@ constexpr std::string_view kV8DataVersionKey = "v8_data_version";
 // Key used in MetaTable to store the created timestamp of the database.
 constexpr std::string_view kCreationTimestampKey = "created_time";
 
-// These are schema versions of our implementation of `sql::Database`; not the
-// version supplied by the application for the IndexedDB database.
-constexpr int kCurrentSchemaVersion = 1;
+// These are versions of the schema implemented in this file, unrelated to the
+// version supplied by script for an IndexedDB database (stored at
+// kIdbVersionKey).
+//
+// Version 1: Initial schema.
+// Version 2:
+//    * Removed the `legacy_blobs` partial index on `blobs`.
+//    * Moved `indexed_db_metadata` (name, version) into `sql::MetaTable`.
+constexpr int kCurrentSchemaVersion = 2;
 constexpr int kCompatibleSchemaVersion = kCurrentSchemaVersion;
 
-// Creates the current schema for a new `db` and inserts the initial IndexedDB
-// metadata entry with `name`.
-Status CreateSchema(sql::Database* db, std::u16string_view name) {
+// Creates the current schema for a new `db`.
+Status CreateSchema(sql::Database* db) {
   // Create the tables.
   //
   // Note on the schema: The IDB spec defines the "name"
@@ -398,13 +404,6 @@ Status CreateSchema(sql::Database* db, std::u16string_view name) {
   // guaranteed to be unique, however). This is because creation of object
   // stores and indexes happens on the preemptive task queue while deletion
   // happens on the regular queue.
-  //
-  // Stores a single row containing the properties of
-  // `IndexedDBDatabaseMetadata` for this database.
-  EXECUTE_AND_RETURN_STATUS_ON_ERROR(db,
-                                     "CREATE TABLE indexed_db_metadata "
-                                     "(name BLOB NOT NULL,"
-                                     " version INTEGER NOT NULL)");
   EXECUTE_AND_RETURN_STATUS_ON_ERROR(
       db,
       "CREATE TABLE object_stores "
@@ -501,10 +500,6 @@ Status CreateSchema(sql::Database* db, std::u16string_view name) {
       // SQLite BLOB (GetMaxBlobSize()), additional bytes will be stored in
       // `overflow_blob_chunks` table.
       " bytes BLOB)");
-  // Partial index to expedite scanning for legacy blobs.
-  EXECUTE_AND_RETURN_STATUS_ON_ERROR(
-      db,
-      "CREATE INDEX legacy_blobs ON blobs (object_type) WHERE bytes IS NULL");
 
   // IndexedDB aims to support multi-GB blobs. SQLite does not support blobs
   // larger than a certain size, which is at most 2^31 - 1, and is by default
@@ -588,16 +583,6 @@ Status CreateSchema(sql::Database* db, std::u16string_view name) {
       "BEGIN"
       "  DELETE FROM overflow_blob_chunks WHERE blob_row_id = OLD.row_id;"
       "END");
-
-  // Insert the initial metadata entry.
-  sql::Statement statement(
-      db->GetUniqueStatement("INSERT INTO indexed_db_metadata "
-                             "(name, version) VALUES (?, ?)"));
-  statement.BindBlob(0, std::u16string(name));
-  statement.BindInt64(1, blink::IndexedDBDatabaseMetadata::NO_VERSION);
-  if (!statement.Run()) {
-    return Status(*db);
-  }
 
   return Status::OK();
 }
@@ -1300,7 +1285,7 @@ Status DatabaseConnection::Init(std::optional<std::u16string_view> name) {
       return Fatal(Status::Corruption("Missing meta table"),
                    SpecificEvent::kMissingMetaTable);
     }
-    IDB_RETURN_IF_ERROR(CreateSchema(db_.get(), *name));
+    IDB_RETURN_IF_ERROR(CreateSchema(db_.get()));
   }
 
   meta_table_ = std::make_unique<sql::MetaTable>();
@@ -1342,23 +1327,32 @@ Status DatabaseConnection::Init(std::optional<std::u16string_view> name) {
   if (is_new_db) {
     // Store the creation timestamp. This may be used for heuristics-based
     // decisions such as defragmenting the DB in the future.
-    meta_table_->SetValue(
+    RETURN_STATUS_ON_ERROR(meta_table_->SetValue(
         kCreationTimestampKey,
-        base::Time::Now().ToDeltaSinceWindowsEpoch().InMicroseconds());
+        base::Time::Now().ToDeltaSinceWindowsEpoch().InMicroseconds()));
+    // Store script-provided name and version.
+    RETURN_STATUS_ON_ERROR(meta_table_->SetValue(
+        kIdbNameKey,
+        std::string(base::as_string_view(base::as_byte_span(*name)))));
+    RETURN_STATUS_ON_ERROR(meta_table_->SetValue(
+        kIdbVersionKey, blink::IndexedDBDatabaseMetadata::NO_VERSION));
   }
 
-  switch (meta_table_->GetVersionNumber()) {
-    // ...
-    // Schema upgrades go here.
-    // ...
-    case kCurrentSchemaVersion:
-      // Already current.
-      break;
-    default:
-      return Fatal(Status::NotFound(
-                       "Unknown database schema version (database too new?)"),
-                   SpecificEvent::kDatabaseSchemaUnknown);
+  const int schema_version = meta_table_->GetVersionNumber();
+  if (schema_version < 1 || schema_version > kCurrentSchemaVersion) {
+    return Fatal(
+        Status::NotFound("Unknown database schema version (database too new?)"),
+        SpecificEvent::kDatabaseSchemaUnknown);
   }
+
+  if (schema_version < kCurrentSchemaVersion) {
+    IDB_RETURN_IF_ERROR(UpgradeSchema());
+  }
+
+  int has_legacy_blobs = 0;
+  has_legacy_blobs_ =
+      meta_table_->GetValue(kHasLegacyBlobsKey, &has_legacy_blobs) &&
+      has_legacy_blobs != 0;
 
   StatusOr<blink::IndexedDBDatabaseMetadata> metadata =
       GenerateIndexedDbMetadata();
@@ -1389,6 +1383,55 @@ Status DatabaseConnection::Init(std::optional<std::u16string_view> name) {
   RETURN_STATUS_ON_ERROR(statement.Run());
 
   RETURN_STATUS_ON_ERROR(transaction.Commit());
+  return Status::OK();
+}
+
+Status DatabaseConnection::UpgradeSchema() {
+  CHECK(db_->HasActiveTransactions());
+
+  if (meta_table_->GetVersionNumber() == 1) {
+    if (Status s = MigrateFromV1ToV2(); !s.ok()) {
+      LogEvent(SpecificEvent::kSchemaMigrationV1ToV2Failed);
+      return s;
+    }
+  }
+
+  if (meta_table_->GetVersionNumber() != kCurrentSchemaVersion) {
+    return Fatal(
+        Status::Corruption("Unexpected database schema version after upgrade"),
+        SpecificEvent::kDatabaseSchemaUnknown);
+  }
+  return Status::OK();
+}
+
+Status DatabaseConnection::MigrateFromV1ToV2() {
+  // Drop the `legacy_blobs` partial index (see crbug.com/597276075).
+  // No need to worry about setting kHasLegacyBlobsKey because as of the time
+  // of this migration, migration has not been enabled for any real users.
+  RETURN_STATUS_ON_ERROR(db_->Execute("DROP INDEX legacy_blobs"));
+
+  // Drop table `indexed_db_metadata` and use the MetaTable to store that info
+  // instead.
+  {
+    sql::Statement statement(db_->GetUniqueStatement(
+        "SELECT name, version FROM indexed_db_metadata"));
+    if (!statement.Step()) {
+      if (!statement.Succeeded()) {
+        return Status(*db_);
+      }
+      return Fatal(Status::Corruption("Missing data in `indexed_db_metadata`"),
+                   SpecificEvent::kMissingMetadataTable);
+    }
+    RETURN_STATUS_ON_ERROR(
+        meta_table_->SetValue(kIdbNameKey, statement.ColumnBlobAsString(0)));
+    RETURN_STATUS_ON_ERROR(
+        meta_table_->SetValue(kIdbVersionKey, statement.ColumnInt64(1)));
+  }
+  RETURN_STATUS_ON_ERROR(db_->Execute("DROP TABLE indexed_db_metadata"));
+
+  RETURN_STATUS_ON_ERROR(meta_table_->SetVersionNumber(2));
+  // Older versions require `indexed_db_metadata`.
+  RETURN_STATUS_ON_ERROR(meta_table_->SetCompatibleVersionNumber(2));
   return Status::OK();
 }
 
@@ -1788,11 +1831,14 @@ void DatabaseConnection::EndTransaction(
   before.swap(*legacy_blob_files_);
   if (!before.empty()) {
     legacy_blob_files_ = SnapshotLegacyBlobFiles();
+    if (legacy_blob_files_->empty() && !sql_error_ &&
+        meta_table_->DeleteKey(kHasLegacyBlobsKey)) {
+      has_legacy_blobs_ = false;
+    }
     for (int64_t blob_id : before) {
-      if (!legacy_blob_files_->contains(blob_id)) {
-        if (!base::DeleteFile(GetBlobFilePath(blob_id))) {
-          LogEvent(SpecificEvent::kLegacyBlobFileDeletionFailed);
-        }
+      if (!legacy_blob_files_->contains(blob_id) &&
+          !base::DeleteFile(GetBlobFilePath(blob_id))) {
+        LogEvent(SpecificEvent::kLegacyBlobFileDeletionFailed);
       }
     }
   }
@@ -1802,10 +1848,7 @@ Status DatabaseConnection::SetDatabaseVersion(
     base::PassKey<BackingStoreTransactionImpl>,
     int64_t version) {
   CHECK(HasActiveVersionChangeTransaction());
-  sql::Statement statement(
-      db_->GetUniqueStatement("UPDATE indexed_db_metadata SET version = ?"));
-  statement.BindInt64(0, version);
-  RETURN_STATUS_ON_ERROR(statement.Run());
+  RETURN_STATUS_ON_ERROR(meta_table_->SetValue(kIdbVersionKey, version));
   metadata_.version = version;
   return Status::OK();
 }
@@ -2315,6 +2358,13 @@ StatusOr<BackingStore::RecordIdentifier> DatabaseConnection::PutRecord(
         legacy_blob_files_to_move_.emplace_back(
             external_object.indexed_db_file_path(),
             GetBlobFilePath(blob_row_id));
+
+        if (!has_legacy_blobs_) {
+          if (!meta_table_->SetValue(kHasLegacyBlobsKey, 1)) {
+            return base::unexpected(Status(*db_));
+          }
+          has_legacy_blobs_ = true;
+        }
       } else if (!in_memory()) {
         // Reserve space for overflow chunks, if any.
         int chunk_index = 1;
@@ -2601,13 +2651,8 @@ void DatabaseConnection::DeleteIdbDatabase(
            db_->Execute("DELETE FROM indexes") &&
            db_->Execute("DELETE FROM records") &&
            db_->Execute("DELETE FROM object_stores") &&
-           [&]() {
-             sql::Statement statement(db_->GetUniqueStatement(
-                 "UPDATE indexed_db_metadata SET version = ?"));
-             statement.BindInt64(0,
-                                 blink::IndexedDBDatabaseMetadata::NO_VERSION);
-             return statement.Run();
-           }() &&
+           meta_table_->SetValue(
+               kIdbVersionKey, blink::IndexedDBDatabaseMetadata::NO_VERSION) &&
            delete_txn.Commit();
   }();
 
@@ -2781,19 +2826,24 @@ DatabaseConnection::GenerateIndexedDbMetadata() {
 
   // Set the database name and version.
   {
-    sql::Statement statement(db_->GetReadonlyStatement(
-        "SELECT name, version FROM indexed_db_metadata"));
-    if (!statement.Step()) {
-      RETURN_IF_STATEMENT_ERRORED(statement);
+    std::string name_bytes;
+    if (!meta_table_->GetValue(kIdbNameKey, &name_bytes) ||
+        !meta_table_->GetValue(kIdbVersionKey, &metadata.version)) {
+      if (sql_error_) {
+        return base::unexpected(Status(*db_));
+      }
       return base::unexpected(
-          Fatal(Status::Corruption("Missing table `indexed_db_metadata`"),
+          Fatal(Status::Corruption("Missing IDB metadata in `meta`"),
                 SpecificEvent::kMissingMetadataTable));
     }
-    ASSIGN_OR_RETURN(metadata.name, statement.ColumnBlobAsString16(0), [&]() {
-      return Fatal(Status::Corruption("Database name is unexpected size"),
-                   SpecificEvent::kUtf16StringUnreadable);
-    });
-    metadata.version = statement.ColumnInt64(1);
+    if (name_bytes.size() % sizeof(char16_t) != 0) {
+      return base::unexpected(
+          Fatal(Status::Corruption("Database name is unexpected size"),
+                SpecificEvent::kUtf16StringUnreadable));
+    }
+    metadata.name.resize(name_bytes.size() / sizeof(char16_t));
+    base::as_writable_byte_span(metadata.name)
+        .copy_from(base::as_byte_span(name_bytes));
   }
 
   // Populate object store metadata.
@@ -2889,7 +2939,7 @@ StatusOr<mojo_base::BigBuffer> DatabaseConnection::Decompress(
 }
 
 std::set<int64_t> DatabaseConnection::SnapshotLegacyBlobFiles() {
-  if (in_memory()) {
+  if (in_memory() || !has_legacy_blobs_) {
     return {};
   }
 
