@@ -5,18 +5,15 @@
 #ifndef CHROME_BROWSER_GLIC_TEST_SUPPORT_GLIC_TEST_UTIL_H_
 #define CHROME_BROWSER_GLIC_TEST_SUPPORT_GLIC_TEST_UTIL_H_
 
-#include <functional>
+#include <memory>
 #include <sstream>
 #include <string_view>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
-#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
-#include "base/memory/weak_ptr.h"
-#include "base/scoped_observation.h"
 #include "base/test/test_future.h"
-#include "chrome/browser/glic/host/glic.mojom-forward.h"
 #include "chrome/browser/glic/public/glic_instance.h"
 #include "chrome/browser/glic/test_support/test_result.h"
 #include "components/tabs/public/tab_interface.h"
@@ -39,90 +36,6 @@ namespace glic {
 namespace prefs {
 enum class FreStatus;
 }  // namespace prefs
-
-#if !BUILDFLAG(IS_ANDROID)  // NEEDS_ANDROID_IMPL
-// Tracks a glic instance. Always tracks glic instance associated with the first
-// browser. May track based on tab, instance id, or whether the instance is
-// floating.
-class GlicInstanceTracker {
- public:
-  explicit GlicInstanceTracker(Profile* profile = nullptr);
-  ~GlicInstanceTracker();
-
-  void SetProfile(Profile* profile);
-
-  // Returns the currently tracked glic instance.
-  GlicInstance* GetGlicInstance();
-
-  std::string DescribeGlicTracking();
-
-  // Glic tracking functions. By default, this fixture applies operations toward
-  // the glic instance in tab 0. You can change this behavior by calling one of
-  // these functions.
-
-  // Have all glic instance operations linked to a glic instance with this ID.
-  void TrackGlicInstanceWithId(InstanceId id) {
-    Clear();
-    tracked_instance_id_ = id;
-  }
-
-  // Track the glic instance at a specific tab index.
-  void TrackGlicInstanceWithTabIndex(int index) {
-    Clear();
-    glic_instance_tab_index_ = index;
-  }
-
-  // Track the glic instance at this tab.
-  void TrackGlicInstanceWithTabHandle(tabs::TabInterface::Handle handle) {
-    Clear();
-    glic_instance_tab_handle_ = handle;
-  }
-
-  void TrackFloatingGlicInstance() {
-    Clear();
-    track_floating_glic_instance_ = true;
-  }
-
-  // Track the only glic instance. CHECK fails if there is ever more than one.
-  void TrackOnlyGlicInstance() {
-    Clear();
-    track_only_glic_instance_ = true;
-  }
-
-  Host* GetHost();
-
-  [[nodiscard]] bool WaitForPanelState(mojom::PanelStateKind state);
-  [[nodiscard]] bool WaitForShow();
-
-  const std::optional<InstanceId>& tracked_instance_id() const {
-    return tracked_instance_id_;
-  }
-  const std::optional<int>& glic_instance_tab_index() const {
-    return glic_instance_tab_index_;
-  }
-  const std::optional<tabs::TabInterface::Handle>& glic_instance_tab_handle()
-      const {
-    return glic_instance_tab_handle_;
-  }
-  bool track_floating_glic_instance() const {
-    return track_floating_glic_instance_;
-  }
-
- private:
-  BrowserWindowInterface* GetBrowser();
-  void Clear();
-
-  // Using a WeakPtr because some tests destroy the browser / profile.
-  base::WeakPtr<Profile> profile_;
-  // These determine which glic instance is tracked by this class. This affects
-  // many functions in this fixture. Only one will be present at a time.
-  std::optional<InstanceId> tracked_instance_id_;
-  std::optional<int> glic_instance_tab_index_ = 0;
-  std::optional<tabs::TabInterface::Handle> glic_instance_tab_handle_;
-  bool track_floating_glic_instance_ = false;
-  bool track_only_glic_instance_ = false;
-};
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 class GlicClientConnectionObserverImpl;
 

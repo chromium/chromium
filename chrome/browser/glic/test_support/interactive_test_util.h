@@ -5,27 +5,12 @@
 #ifndef CHROME_BROWSER_GLIC_TEST_SUPPORT_INTERACTIVE_TEST_UTIL_H_
 #define CHROME_BROWSER_GLIC_TEST_SUPPORT_INTERACTIVE_TEST_UTIL_H_
 
-#include "base/scoped_observation_traits.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
+#include "chrome/browser/glic/host/host.h"
 #include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
-#include "chrome/browser/glic/widget/glic_view.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/interaction/interactive_test.h"
 #include "ui/base/interaction/polling_state_observer.h"
-
-namespace base {
-// Set up a custom `ScopedObservationTrait` for `Host::Observer`.
-template <>
-struct ScopedObservationTraits<glic::GlicInstanceCoordinator,
-                               glic::Host::Observer> {
-  static void AddObserver(glic::Host* host, glic::Host::Observer* observer) {
-    host->AddObserver(observer);
-  }
-  static void RemoveObserver(glic::Host* host, glic::Host::Observer* observer) {
-    host->RemoveObserver(observer);
-  }
-};
-}  // namespace base
 
 namespace glic::test {
 

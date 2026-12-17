@@ -4,12 +4,9 @@
 
 #include "chrome/browser/glic/test_support/interactive_test_util.h"
 
-#include "base/scoped_observation_traits.h"
 #include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
-#include "chrome/browser/glic/widget/glic_widget.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/interaction/polling_state_observer.h"
-#include "ui/views/widget/widget_delegate.h"
 
 namespace glic::test {
 

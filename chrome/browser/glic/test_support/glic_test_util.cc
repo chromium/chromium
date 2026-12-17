@@ -11,14 +11,11 @@
 
 #include "base/json/json_reader.h"
 #include "base/strings/strcat.h"
-#include "base/task/current_thread.h"
 #include "base/types/expected.h"
 #include "base/values.h"
 #include "build/android_buildflags.h"
 #include "build/build_config.h"
-#include "chrome/browser/glic/common/local_hotkey_manager.h"
 #include "chrome/browser/glic/glic_pref_names.h"
-#include "chrome/browser/glic/host/glic.mojom-shared.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/service/glic_instance_coordinator_impl.h"
@@ -26,9 +23,7 @@
 #include "chrome/browser/glic/test_support/test_result.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
-#include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #include "chrome/test/base/platform_browser_test.h"
 #include "components/prefs/pref_service.h"
@@ -38,148 +33,13 @@
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "content/public/test/browser_test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "ui/base/base_window.h"
 #include "ui/base/interaction/element_identifier.h"
 
 #if BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/side_panel/android/android_side_panel_enabled_fn.h"
-#else
-#include "chrome/browser/ui/tabs/tab_strip_model.h"
-#include "chrome/browser/ui/views/frame/browser_view.h"
 #endif
 
 namespace glic {
-namespace {
-
-#if !BUILDFLAG(IS_ANDROID)
-GlicInstanceCoordinatorImpl& GetInstanceCoordinator(GlicKeyedService& service) {
-  return static_cast<GlicInstanceCoordinatorImpl&>(
-      service.instance_coordinator());
-}
-#endif
-
-}  // namespace
-
-#if !BUILDFLAG(IS_ANDROID)
-GlicInstanceTracker::GlicInstanceTracker(Profile* profile) {
-  SetProfile(profile);
-}
-GlicInstanceTracker::~GlicInstanceTracker() = default;
-
-void GlicInstanceTracker::SetProfile(Profile* profile) {
-  profile_ = profile ? profile->GetWeakPtr() : nullptr;
-}
-
-Host* GlicInstanceTracker::GetHost() {
-  auto* instance = GetGlicInstance();
-  if (!instance) {
-    return nullptr;
-  }
-  return &static_cast<GlicInstanceImpl*>(instance)->host();
-}
-
-GlicInstance* GlicInstanceTracker::GetGlicInstance() {
-  if (!profile_) {
-    if (profile_.WasInvalidated()) {
-      LOG(ERROR) << "GlicInstanceTracker: Profile invalidated,"
-                 << " returning no instance.";
-    }
-    return nullptr;
-  }
-  auto* service = GlicKeyedService::Get(profile_.get());
-  if (!service) {
-    return nullptr;
-  }
-  if (tracked_instance_id_) {
-    return GetInstanceById(profile_.get(), *tracked_instance_id_);
-  }
-  if (track_only_glic_instance_) {
-    return GetOnlyGlicInstance(profile_.get());
-  }
-
-  if (base::FeatureList::IsEnabled(features::kGlicMultiInstance)) {
-    if (track_floating_glic_instance_) {
-      return GetInstanceCoordinator(*service).GetInstanceWithFloaty();
-    }
-    if (glic_instance_tab_handle_) {
-      if (glic_instance_tab_handle_->Get()) {
-        return service->GetInstanceForTab(glic_instance_tab_handle_->Get());
-      }
-      return nullptr;
-    }
-    if (glic_instance_tab_index_ != std::nullopt) {
-      return service->GetInstanceForTab(
-          GetBrowser()->GetTabStripModel()->GetTabAtIndex(
-              *glic_instance_tab_index_));
-    }
-    return service->GetInstanceForTab(
-        GetBrowser()->GetTabStripModel()->GetTabAtIndex(0));
-  }
-  return service->GetInstanceForActiveTab(GetBrowser());
-}
-
-BrowserWindowInterface* GlicInstanceTracker::GetBrowser() {
-  BrowserWindowInterface* found = nullptr;
-  ForEachCurrentBrowserWindowInterfaceOrderedByActivation(
-      [this, &found](BrowserWindowInterface* browser) {
-        if (browser->GetProfile() == profile_.get()) {
-          found = browser;
-        }
-        return !found;
-      });
-  return found;
-}
-
-std::string GlicInstanceTracker::DescribeGlicTracking() {
-  if (tracked_instance_id_) {
-    return base::StrCat(
-        {"Tracking glic instance with id ", tracked_instance_id_->value()});
-  } else if (glic_instance_tab_index_) {
-    return base::StrCat({"Tracking glic instance at tab index ",
-                         base::NumberToString(*glic_instance_tab_index_)});
-
-  } else if (glic_instance_tab_handle_) {
-    if (!glic_instance_tab_handle_->Get()) {
-      return "Tracking glic instance with INVALID tab handle";
-    }
-    return "Tracking glic instance with tab handle";
-  } else if (track_floating_glic_instance_) {
-    return "Tracking floating glic instance";
-  }
-  NOTREACHED();
-}
-
-void GlicInstanceTracker::Clear() {
-  tracked_instance_id_ = std::nullopt;
-  glic_instance_tab_index_ = std::nullopt;
-  glic_instance_tab_handle_ = std::nullopt;
-  track_floating_glic_instance_ = false;
-}
-
-[[nodiscard]] bool GlicInstanceTracker::WaitForPanelState(
-    mojom::PanelStateKind state) {
-  // TODO(harringtond): Use observers instead of polling.
-  return base::test::RunUntil([&]() {
-    auto* instance = GetGlicInstance();
-    if (!instance) {
-      return false;
-    }
-    return instance->GetPanelState()->kind == state;
-  });
-}
-
-[[nodiscard]] bool GlicInstanceTracker::WaitForShow() {
-  // TODO(harringtond): Use observers instead of polling.
-  return base::test::RunUntil([&]() {
-    auto* instance = GetGlicInstance();
-    if (!instance) {
-      return false;
-    }
-    return instance->IsShowing();
-  });
-}
-
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 GlicInstance* GetOnlyGlicInstance(Profile* profile) {
   if (!profile) {
