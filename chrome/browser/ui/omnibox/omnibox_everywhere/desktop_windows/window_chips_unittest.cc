@@ -6,12 +6,14 @@
 
 #include <stdint.h>
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "base/test/gmock_callback_support.h"
+#include "base/test/gmock_expected_support.h"
 #include "base/test/mock_callback.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
@@ -26,14 +28,17 @@ namespace omnibox_everywhere {
 
 namespace {
 
+using ::base::test::ErrorIs;
 using ::base::test::RunOnceCallback;
+using ::base::test::ValueIs;
 using ::testing::_;
 using ::testing::ElementsAre;
-using ::testing::Eq;
 using ::testing::Field;
-using ::testing::Optional;
 using ::testing::StrictMock;
+using AddChipError = WindowChips::AddChipError;
 using Chip = WindowChips::Chip;
+
+constexpr WindowId kTestWindowId(42);
 
 WindowInfo MakeWindow(uint64_t id,
                       std::optional<std::u16string> title,
@@ -45,8 +50,9 @@ WindowInfo MakeWindow(uint64_t id,
   return window;
 }
 
-content::DesktopMediaID MediaIdFor(uint64_t id) {
-  return content::DesktopMediaID(content::DesktopMediaID::TYPE_WINDOW, id);
+content::DesktopMediaID MediaIdFor(WindowId id) {
+  return content::DesktopMediaID(content::DesktopMediaID::TYPE_WINDOW,
+                                 id.value());
 }
 
 class MockDesktopWindowService : public DesktopWindowService {
@@ -132,34 +138,101 @@ TEST_F(WindowChipsTest, UnknownChipId) {
 // Re-checks the window before capturing and forwards its media id and result.
 TEST_F(WindowChipsTest, CapturesWindow) {
   const base::UnguessableToken token = base::UnguessableToken::Create();
-  EXPECT_CALL(service_, GetCurrentWindow(WindowId(42), _))
-      .WillOnce(RunOnceCallback<1>(CurrentWindow{.media_id = MediaIdFor(42)}));
+  EXPECT_CALL(service_, GetCurrentWindow(kTestWindowId, _))
+      .WillOnce(RunOnceCallback<1>(
+          CurrentWindow{.media_id = MediaIdFor(kTestWindowId)}));
 
   StrictMock<base::MockCallback<WindowChips::CaptureCallback>> capture;
-  EXPECT_CALL(capture, Run(MediaIdFor(42), _))
+  EXPECT_CALL(capture, Run(MediaIdFor(kTestWindowId), _))
       .WillOnce(RunOnceCallback<1>(token));
 
-  StrictMock<base::MockCallback<WindowChips::CaptureDoneCallback>> done;
-  EXPECT_CALL(done, Run(Optional(token)));
+  StrictMock<base::MockCallback<WindowChips::ResultCallback>> done;
+  EXPECT_CALL(done, Run(ValueIs(token)));
 
-  chips_.AddChipContext(WindowId(42), capture.Get(), done.Get());
+  chips_.AddChipContext(kTestWindowId, capture.Get(), done.Get());
 }
 
-// Closed or hidden windows fail without invoking the capture callback.
+// Closed or hidden windows fail without invoking the capture callback and
+// report the matching unavailable error.
 TEST_F(WindowChipsTest, UnavailableWindowAttachesNothing) {
-  for (WindowUnavailable reason :
-       {WindowUnavailable::kClosed, WindowUnavailable::kNotVisible}) {
-    EXPECT_CALL(service_, GetCurrentWindow(WindowId(42), _))
+  static constexpr std::pair<WindowUnavailable, AddChipError> kCases[] = {
+      {WindowUnavailable::kClosed, AddChipError::kWindowClosed},
+      {WindowUnavailable::kNotVisible, AddChipError::kWindowNotVisible},
+  };
+  for (auto [reason, expected_error] : kCases) {
+    SCOPED_TRACE(static_cast<int>(reason));
+    EXPECT_CALL(service_, GetCurrentWindow(kTestWindowId, _))
         .WillOnce(RunOnceCallback<1>(base::unexpected(reason)));
 
     StrictMock<base::MockCallback<WindowChips::CaptureCallback>> capture;
     EXPECT_CALL(capture, Run).Times(0);
 
-    StrictMock<base::MockCallback<WindowChips::CaptureDoneCallback>> done;
-    EXPECT_CALL(done, Run(Eq(std::nullopt)));
+    StrictMock<base::MockCallback<WindowChips::ResultCallback>> done;
+    EXPECT_CALL(done, Run(ErrorIs(expected_error)));
 
-    chips_.AddChipContext(WindowId(42), capture.Get(), done.Get());
+    chips_.AddChipContext(kTestWindowId, capture.Get(), done.Get());
   }
+}
+
+// A capture that finishes with no token reports `kCaptureFailed`.
+TEST_F(WindowChipsTest, CaptureFailureReportsError) {
+  EXPECT_CALL(service_, GetCurrentWindow(kTestWindowId, _))
+      .WillOnce(RunOnceCallback<1>(
+          CurrentWindow{.media_id = MediaIdFor(kTestWindowId)}));
+
+  StrictMock<base::MockCallback<WindowChips::CaptureCallback>> capture;
+  EXPECT_CALL(capture, Run(MediaIdFor(kTestWindowId), _))
+      .WillOnce(RunOnceCallback<1>(std::nullopt));
+
+  StrictMock<base::MockCallback<WindowChips::ResultCallback>> done;
+  EXPECT_CALL(done, Run(ErrorIs(AddChipError::kCaptureFailed)));
+
+  chips_.AddChipContext(kTestWindowId, capture.Get(), done.Get());
+}
+
+// A capture that already started still runs `done` even if `WindowChips` is
+// destroyed before capture finishes (e.g. page reload).
+TEST_F(WindowChipsTest, DestructionMidCaptureStillRunsDone) {
+  EXPECT_CALL(service_, GetCurrentWindow(kTestWindowId, _))
+      .WillOnce(RunOnceCallback<1>(
+          CurrentWindow{.media_id = MediaIdFor(kTestWindowId)}));
+
+  WindowChips::CaptureDoneCallback capture_done;
+  StrictMock<base::MockCallback<WindowChips::CaptureCallback>> capture;
+  EXPECT_CALL(capture, Run(MediaIdFor(kTestWindowId), _))
+      .WillOnce([&](const content::DesktopMediaID&,
+                    WindowChips::CaptureDoneCallback cb) {
+        capture_done = std::move(cb);
+      });
+
+  const base::UnguessableToken token = base::UnguessableToken::Create();
+  StrictMock<base::MockCallback<WindowChips::ResultCallback>> done;
+  EXPECT_CALL(done, Run(ValueIs(token)));
+
+  auto chips = std::make_unique<WindowChips>(service_);
+  chips->AddChipContext(kTestWindowId, capture.Get(), done.Get());
+  ASSERT_FALSE(capture_done.is_null());
+
+  chips.reset();
+  std::move(capture_done).Run(token);
+}
+
+// Dropping the capture callback (e.g. caller decided not to capture) does
+// not invoke `done`.
+TEST_F(WindowChipsTest, DroppedCaptureCallbackDoesNotRunDone) {
+  EXPECT_CALL(service_, GetCurrentWindow(kTestWindowId, _))
+      .WillOnce(RunOnceCallback<1>(
+          CurrentWindow{.media_id = MediaIdFor(kTestWindowId)}));
+
+  StrictMock<base::MockCallback<WindowChips::CaptureCallback>> capture;
+  EXPECT_CALL(capture, Run(MediaIdFor(kTestWindowId), _))
+      .WillOnce([](const content::DesktopMediaID&,
+                   WindowChips::CaptureDoneCallback /*done*/) {});
+
+  StrictMock<base::MockCallback<WindowChips::ResultCallback>> done;
+  EXPECT_CALL(done, Run).Times(0);
+
+  chips_.AddChipContext(kTestWindowId, capture.Get(), done.Get());
 }
 
 }  // namespace

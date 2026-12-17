@@ -14,6 +14,7 @@
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/types/expected.h"
 #include "base/unguessable_token.h"
 #include "base/values.h"
 #include "build/build_config.h"
@@ -1121,9 +1122,9 @@ void OmniboxEverywhereUI::CaptureWindowChip(
                      weak_factory_.GetWeakPtr()),
       base::BindOnce(
           [](base::OnceCallback<void(bool)> callback,
-             const std::optional<base::UnguessableToken>& token) {
-            std::move(callback).Run(token.has_value());
-          },
+             base::expected<base::UnguessableToken,
+                            omnibox_everywhere::WindowChips::AddChipError>
+                 result) { std::move(callback).Run(result.has_value()); },
           std::move(callback)));
 }
 

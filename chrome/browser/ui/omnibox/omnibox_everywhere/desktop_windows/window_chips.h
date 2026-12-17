@@ -26,6 +26,12 @@ namespace omnibox_everywhere {
 // only hand out chip ids.
 class WindowChips {
  public:
+  enum class AddChipError {
+    kWindowClosed,
+    kWindowNotVisible,
+    kCaptureFailed,
+  };
+
   struct Chip {
     uint32_t id;
     std::u16string title;
@@ -36,6 +42,10 @@ class WindowChips {
   // attached.
   using CaptureDoneCallback =
       base::OnceCallback<void(const std::optional<base::UnguessableToken>&)>;
+  // Completion callback for `AddChipContext()`: runs with the attached context
+  // token, or why attaching failed.
+  using ResultCallback = base::OnceCallback<void(
+      base::expected<base::UnguessableToken, AddChipError>)>;
   using CaptureCallback =
       base::OnceCallback<void(const content::DesktopMediaID& window,
                               CaptureDoneCallback done)>;
@@ -53,17 +63,18 @@ class WindowChips {
   // std::nullopt if `chip_id` is unknown or stale.
   std::optional<WindowId> GetWindowId(uint32_t chip_id) const;
 
-  // Re-checks `window` and runs `capture` on it. Runs `done` with std::nullopt
-  // instead if the window closed or is no longer visible. `capture` may drop
-  // `done` without running it if it chooses not to start a capture.
+  // Re-checks `window` and runs `capture` on it. Runs `done` with the attached
+  // context token, or an `AddChipError` if the window closed, is not visible,
+  // or capture failed. `capture` may drop `done` without running it if it
+  // chooses not to start a capture.
   void AddChipContext(WindowId window,
                       CaptureCallback capture,
-                      CaptureDoneCallback done);
+                      ResultCallback done);
 
  private:
   void OnSnapshot(GetChipsCallback callback, DesktopWindowSnapshot snapshot);
   void OnCurrentWindow(CaptureCallback capture,
-                       CaptureDoneCallback done,
+                       ResultCallback done,
                        base::expected<CurrentWindow, WindowUnavailable> window);
 
   const raw_ref<DesktopWindowService> service_;
