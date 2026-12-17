@@ -20,16 +20,11 @@ README.md
 =========
 This file.
 
-checkout.sh
-===========
-Running this script without arguments will remove the existing checkout
-(//third_party/wpt_tools/src) and perform a fresh one. See "Rolling in WPT".
-
-WPTIncludeList
-==============
-The explicit list of files being kept, everything else not on this list is
-deleted when running "./checkout.sh reduce". Use this file to control what gets
-checked in and try to keep the list as small as possible (use what you need).
+crowbar.txtpb, copy.bara.sky
+============================
+The Crowbar workflow that vendors `//third_party/wpt_tools/src/` from upstream.
+`crowbar.txtpb` pins the upstream revision, and `copy.bara.sky` selects which
+upstream files to keep. See "Rolling in WPT".
 
 certs/
 ======
@@ -57,32 +52,23 @@ re-generate them:
 Rolling in WPT
 ==============
 
-If there are new files that need to be rolled in, add the intended files to
-the WPTIncludeList. Ensure these files are in the correct order by running
-"LC_ALL=C sort WPTIncludeList".
+Crowbar autorolls `//third_party/wpt_tools/src/` and sends the roll CLs to
+`OWNERS` for review. See the Crowbar documentation:
+https://chromium.googlesource.com/chromium/src/+/main/docs/managing-third-party/crowbar-workflow.md
 
-The easiest way to roll is to just call "./roll_wpt.py" which does everything
-listed below and uploads a CL to Gerrit. See instructions below for more
-manually rolling in WPT.
+If a roll fails because it needs new upstream files, add them to
+`origin_files` in `copy.bara.sky`. Prefer whole directories over individual
+files. To check the result locally, run this from the `chromium/src/` directory
+(the first run needs a one-time `crowbar setup`):
 
-When rolling in new versions of WPT support, make note of the revision you want
-to roll to.  You can then call "./checkout.sh REVISION clone" which will
-pull in all the code.
+    crowbar build ./third_party/wpt_tools
 
-It is also important to update the hash in the `Revision` field of
-`//third_party/wpt_tools/README.chromium`. While you're in this file, look at
-the "Local Modifications" section which lists ways in which Chromium has
-diverged from WPT. Make sure these modifications are persisted when reviewing
-the changes being made.
+Then add `--no-dry-run` to write the result into `//third_party/wpt_tools/src/`.
 
-You can examine what's pulled in and update WPTIncludeList if some new files are
-required to run the updated version.
-
-Once you've cloned the repositories you can call "./checkout.sh reduce" to
-remove everything that is not listed in WPTIncludeList.
-
-Note that calling "./checkout.sh" with only a revision argument is equivalent
-of calling "./checkout.sh clone reduce".
+Prefer to fix problems upstream with a pull request. If you need a Chromium-only
+change, add a patch under `//third_party/wpt_tools/patches/` (with `a/src/`
+paths) and apply it in `copy.bara.sky`. Crowbar overwrites any other manual
+change to `//third_party/wpt_tools/src/`.
 
 Configuration
 =============

@@ -3,7 +3,7 @@ Short Name: wpt
 URL: https://github.com/web-platform-tests/wpt/
 Version: N/A
 Revision: 8935cc7204a5769b98a35b75d43e4abe40203712
-Update Mechanism: Manual (https://crbug.com/492538741)
+Update Mechanism: Autoroll
 License: BSD-3-Clause
 License File: src/LICENSE.md
 Security Critical: no
@@ -14,4 +14,4 @@ Description: This includes code for the manifest tool, lint tool, and wptserve.
     web_tests/external/wpt contains the tests. Also see README.md for more
     details on maintenance.
 Local Modifications:
-- Removed all files except for those listed in WPTIncludeList.
+- Removed all files except for those selected by copy.bara.sky.

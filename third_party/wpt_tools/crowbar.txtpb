@@ -1,0 +1,21 @@
+upstream {
+  commit: "8935cc7204a5769b98a35b75d43e4abe40203712"
+  artifacts {
+    git {
+      repository: "https://github.com/web-platform-tests/wpt"
+      commit: "8935cc7204a5769b98a35b75d43e4abe40203712"
+    }
+  }
+}
+stages {
+  input {
+    patch { copybara {} }
+  }
+  publish { git {} }
+}
+latest {
+  git {
+    repository: "https://github.com/web-platform-tests/wpt"
+    branch: "HEAD"
+  }
+}

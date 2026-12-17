@@ -1,0 +1,90 @@
+load("//crowbar", "crowbar_workflow")
+
+# Chromium only vendors the parts of WPT needed to run tests (wptrunner,
+# wptserve, `wpt lint`, `wpt manifest`, etc.). The tests themselves are
+# imported into `//third_party/blink/web_tests/external/wpt/` separately.
+crowbar_workflow(
+    origin_files = glob(
+        [
+            ".gitignore",
+            "LICENSE.md",
+            "wpt",
+            "wpt.py",
+            "resources/testdriver*",
+            # `wpt` reads `commands.json` from every directory listed in
+            # `tools/wpt/paths`, even if Chromium doesn't use the command.
+            "docs/commands.json",
+            "tools/ci/commands.json",
+            "tools/ci/github/commands.json",
+            "tools/docker/commands.json",
+            # Imported by `tools/lint/` and `tools/wptrunner/`.
+            "tools/ci/__init__.py",
+            "tools/ci/tc/__init__.py",
+            "tools/ci/tc/github_checks_output.py",
+            "tools/*.py",
+            # Not `tools/certs/`, which upstream regenerates periodically.
+            # Chromium uses its own certificates in `../certs/` instead.
+            "tools/gitignore/**",
+            "tools/iaccessible2/**",
+            "tools/lint/**",
+            "tools/manifest/**",
+            "tools/metadata/**",
+            "tools/serve/**",
+            "tools/web_features/**",
+            "tools/webdriver/**",
+            "tools/websocket/**",
+            "tools/webtransport/**",
+            "tools/wpt/**",
+            "tools/wptrunner/**",
+            "tools/wptserve/**",
+            # Only take the importable package (the path `tools/localpaths.py`
+            # adds to `sys.path`) and license of each `tools/third_party/`
+            # library. Other libraries (e.g., pytest) come from vpython.
+            "tools/third_party/atomicwrites/LICENSE",
+            "tools/third_party/atomicwrites/atomicwrites/**",
+            "tools/third_party/h2/LICENSE",
+            "tools/third_party/h2/src/**",
+            "tools/third_party/hpack/LICENSE",
+            "tools/third_party/hpack/src/**",
+            "tools/third_party/html5lib/LICENSE",
+            "tools/third_party/html5lib/html5lib/**",
+            "tools/third_party/hyperframe/LICENSE",
+            "tools/third_party/hyperframe/src/**",
+            "tools/third_party/pdf_js/**",
+            "tools/third_party/pywebsocket3/LICENSE",
+            "tools/third_party/pywebsocket3/pywebsocket3/**",
+            "tools/third_party/six/LICENSE",
+            "tools/third_party/six/six.py",
+            # No separate license file; the license is in `README.rst`.
+            "tools/third_party/webencodings/README.rst",
+            "tools/third_party/webencodings/webencodings/**",
+            "tools/third_party/websockets/LICENSE",
+            "tools/third_party/websockets/src/**",
+        ],
+        exclude = [
+            # Upstream's own tests, docs, and packaging (for pip, tox, and
+            # pytest) aren't run or published here.
+            "tools/**/docs/**",
+            "tools/**/test/**",
+            "tools/**/tests/**",
+            "tools/**/test_*.py",
+            "tools/**/MANIFEST.in",
+            "tools/**/setup.py",
+            "tools/**/tox.ini",
+            "tools/conftest.py",
+            # Only mypy reads type stubs and markers. The optional C extension
+            # isn't compiled here, so `websockets` falls back to pure Python.
+            "tools/**/*.c",
+            "tools/**/*.pyi",
+            "tools/**/py.typed",
+            # Upstream reviewer metadata, which only matters next to tests.
+            "tools/**/META.yml",
+            # Upstream marks `wpt serve-wave` as broken, and it needs
+            # `tools/wave/`, which isn't vendored.
+            "tools/serve/wave.py",
+            # Ignored by upstream's own `.gitignore` (`.coverage*`), so git
+            # wouldn't track it in Chromium either.
+            "tools/**/.coveragerc",
+        ],
+    ),
+)
