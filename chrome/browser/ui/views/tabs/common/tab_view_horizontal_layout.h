@@ -6,6 +6,10 @@
 #define CHROME_BROWSER_UI_VIEWS_TABS_COMMON_TAB_VIEW_HORIZONTAL_LAYOUT_H_
 
 #include "chrome/browser/ui/views/tabs/common/tab_view.h"
+#include "ui/gfx/animation/animation.h"
+#include "ui/gfx/animation/animation_delegate.h"
+#include "ui/gfx/animation/linear_animation.h"
+#include "ui/gfx/geometry/rect.h"
 
 class TabViewHorizontalLayout : public TabView::LayoutManager,
                                 public gfx::AnimationDelegate {
@@ -17,19 +21,21 @@ class TabViewHorizontalLayout : public TabView::LayoutManager,
 
   // TabView::LayoutManager:
   void OnTabClosing() override;
-  void OnShouldDisplayFaviconChanged() override;
 
-  // gfx::AnimationDelegate
+  // gfx::AnimationDelegate:
+  void AnimationEnded(const gfx::Animation* animation) override;
   void AnimationProgressed(const gfx::Animation* animation) override;
 
   bool is_title_animating_for_testing() const {
     return title_animation_.is_animating();
   }
+  gfx::Animation& title_animation_for_testing() { return title_animation_; }
 
  protected:
   // views::LayoutManagerBase:
   views::ProposedLayout CalculateProposedLayout(
       const views::SizeBounds& size_bounds) const override;
+  void LayoutImpl() override;
 
  private:
   struct ChildVisibilities {
@@ -43,12 +49,13 @@ class TabViewHorizontalLayout : public TabView::LayoutManager,
   ChildVisibilities CalculateChildVisibilities(int width,
                                                int available_width) const;
 
-  // Returns the title bounds adjusted for the title animation, given
-  // the target bounds at the end of the animation.
-  gfx::Rect GetTitleBounds(const gfx::Rect& target_bounds) const;
+  // Returns the current interpolated title bounds for `title_animation_`.
+  gfx::Rect GetCurrentTitleBounds() const;
 
   gfx::LinearAnimation title_animation_;
   gfx::Rect start_title_bounds_;
+  gfx::Rect target_title_bounds_;
+  bool showing_icon_ = false;
 
   // When a horizontal tab starts closing, preserve the initial center_icon_
   // state so that child views' relative positions within the tab stay constant

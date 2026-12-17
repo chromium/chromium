@@ -4,6 +4,9 @@
 
 #include "chrome/browser/ui/views/tabs/common/tab_view_horizontal_layout.h"
 
+#include "base/check.h"
+#include "base/check_op.h"
+#include "base/time/time.h"
 #include "chrome/browser/glic/browser_ui/tab_underline_view.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
@@ -19,6 +22,7 @@
 #include "chrome/browser/ui/views/tabs/tab_style_views.h"
 #include "content/public/browser/navigation_controller.h"
 #include "ui/base/pointer/touch_ui_controller.h"
+#include "ui/gfx/animation/animation.h"
 #include "ui/gfx/favicon_size.h"
 #include "ui/views/view_utils.h"
 
@@ -51,7 +55,9 @@ int Center(int size, int item_size) {
 }
 }  // namespace
 
-TabViewHorizontalLayout::TabViewHorizontalLayout() : title_animation_(this) {}
+TabViewHorizontalLayout::TabViewHorizontalLayout() : title_animation_(this) {
+  title_animation_.SetDuration(base::Milliseconds(100));
+}
 TabViewHorizontalLayout::~TabViewHorizontalLayout() = default;
 
 void TabViewHorizontalLayout::OnTabClosing() {
@@ -61,18 +67,15 @@ void TabViewHorizontalLayout::OnTabClosing() {
           .center_icon;
 }
 
-void TabViewHorizontalLayout::OnShouldDisplayFaviconChanged() {
-  start_title_bounds_ = TabView().title_->bounds();
-  title_animation_.Stop();
-  title_animation_.SetDuration(
-      gfx::Animation::RichAnimationDuration(base::Milliseconds(100)));
-  title_animation_.Start();
+void TabViewHorizontalLayout::AnimationEnded(const gfx::Animation* animation) {
+  CHECK_EQ(animation, &title_animation_);
+  TabView().title_->SetBoundsRect(target_title_bounds_);
 }
 
 void TabViewHorizontalLayout::AnimationProgressed(
     const gfx::Animation* animation) {
-  CHECK_EQ(animation, &title_animation_, base::NotFatalUntil::M162);
-  TabView().InvalidateLayout();
+  CHECK_EQ(animation, &title_animation_);
+  TabView().title_->SetBoundsRect(GetCurrentTitleBounds());
 }
 
 views::ProposedLayout TabViewHorizontalLayout::CalculateProposedLayout(
@@ -233,14 +236,52 @@ views::ProposedLayout TabViewHorizontalLayout::CalculateProposedLayout(
     const int title_width = std::max(title_right - title_left, 0);
     // The Label will automatically center the font's cap height within the
     // provided vertical space.
-    const gfx::Rect target_title_bounds(title_left, 0, title_width, height);
+    title_bounds = gfx::Rect(title_left, 0, title_width, height);
     show_title = title_width > 0;
-    title_bounds = GetTitleBounds(target_title_bounds);
   }
   layouts.child_layouts.emplace_back(TabView().title_.get(), show_title,
                                      title_bounds);
 
   return layouts;
+}
+
+void TabViewHorizontalLayout::LayoutImpl() {
+  views::ProposedLayout layout = GetProposedLayout(host_view()->size());
+
+  const bool was_showing_icon = showing_icon_;
+  const views::ChildLayout* icon_layout =
+      layout.GetLayoutFor(TabView().icon_.get());
+  CHECK(icon_layout);
+  showing_icon_ = icon_layout->visible;
+
+  views::ChildLayout* title_layout =
+      layout.GetLayoutFor(TabView().title_.get());
+  CHECK(title_layout);
+
+  const gfx::Rect target_title_bounds =
+      title_layout->visible ? title_layout->bounds : gfx::Rect();
+
+  if (target_title_bounds != target_title_bounds_) {
+    target_title_bounds_ = target_title_bounds;
+    const bool was_showing_title = TabView().title_->GetVisible();
+    const gfx::Rect current_title_bounds = TabView().title_->bounds();
+    if (was_showing_icon == showing_icon_ || !was_showing_title ||
+        current_title_bounds.IsEmpty() || target_title_bounds.IsEmpty() ||
+        current_title_bounds == target_title_bounds ||
+        !gfx::Animation::ShouldRenderRichAnimation()) {
+      title_animation_.Stop();
+    } else {
+      start_title_bounds_ = current_title_bounds;
+      title_animation_.Stop();
+      title_animation_.Start();
+    }
+  }
+
+  if (title_animation_.is_animating()) {
+    title_layout->bounds = GetCurrentTitleBounds();
+  }
+
+  ApplyLayout(layout);
 }
 
 TabViewHorizontalLayout::ChildVisibilities
@@ -416,14 +457,9 @@ TabViewHorizontalLayout::CalculateChildVisibilities(int width,
   return icon_visibilities;
 }
 
-gfx::Rect TabViewHorizontalLayout::GetTitleBounds(
-    const gfx::Rect& target_bounds) const {
-  if (title_animation_.is_animating() && !start_title_bounds_.IsEmpty() &&
-      !target_bounds.IsEmpty()) {
-    return gfx::Tween::RectValueBetween(
-        gfx::Tween::CalculateValue(gfx::Tween::FAST_OUT_SLOW_IN,
-                                   title_animation_.GetCurrentValue()),
-        start_title_bounds_, target_bounds);
-  }
-  return target_bounds;
+gfx::Rect TabViewHorizontalLayout::GetCurrentTitleBounds() const {
+  return gfx::Tween::RectValueBetween(
+      gfx::Tween::CalculateValue(gfx::Tween::FAST_OUT_SLOW_IN,
+                                 title_animation_.GetCurrentValue()),
+      start_title_bounds_, target_title_bounds_);
 }

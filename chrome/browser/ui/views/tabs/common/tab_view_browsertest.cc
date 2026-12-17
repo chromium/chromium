@@ -14,6 +14,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/run_until.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/performance_manager/public/user_tuning/user_performance_tuning_manager.h"
@@ -85,12 +86,14 @@
 #include "ui/compositor/layer.h"
 #include "ui/compositor/layer_test_api.h"
 #include "ui/events/base_event_utils.h"
+#include "ui/gfx/animation/animation.h"
 #include "ui/gfx/animation/animation_test_api.h"
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/color_utils.h"
 #include "ui/gfx/favicon_size.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/image/image_unittest_util.h"
+#include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/button/button_controller.h"
 #include "ui/views/controls/focus_ring.h"
@@ -2149,6 +2152,246 @@ IN_PROC_BROWSER_TEST_F(HorizontalTabViewTest, TitleAnimation) {
   EXPECT_TRUE(icon->GetVisible());
 }
 
+IN_PROC_BROWSER_TEST_F(HorizontalTabViewTest,
+                       TitleAnimationOnAlertFaviconSwap) {
+  const gfx::AnimationTestApi::RenderModeResetter enable_rich_animations =
+      gfx::AnimationTestApi::SetRichAnimationRenderMode(
+          gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+  const gfx::ScopedAnimationDurationScaleMode normal_duration(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return !static_cast<TabCollectionAnimatingLayoutManager*>(
+                unpinned_collection_node()->view()->GetLayoutManager())
+                ->is_animating();
+  }));
+  TabView* tab_view = GetTabView(0);
+  ASSERT_TRUE(tab_view);
+  EXPECT_TRUE(tab_view->IsActive());
+  auto* layout =
+      static_cast<TabViewHorizontalLayout*>(tab_view->GetLayoutManager());
+  const views::View* icon = tab_view->GetTabIconForTesting();
+  const views::View* alert = GetAlertIndicator(tab_view);
+  const views::View* title = tab_view->title_for_testing();
+  const int height = GetLayoutConstant(LayoutConstant::kTabHeight);
+  const int close_button_width =
+      GetLayoutConstant(LayoutConstant::kTabCloseButtonSize) +
+      GetLayoutConstant(LayoutConstant::kTabAfterTitlePadding);
+  const int alert_icon_width = alert->GetPreferredSize().width();
+  const int width = tab_view->tab_styling()->GetContentsInsets().width() +
+                    close_button_width + alert_icon_width + gfx::kFaviconSize -
+                    1;
+  tab_view->SetBounds(0, 0, width, height);
+  LayoutTab(tab_view);
+  ASSERT_TRUE(icon->GetVisible());
+  ASSERT_TRUE(title->GetVisible());
+  ASSERT_FALSE(layout->is_title_animating_for_testing());
+  const int title_x_with_favicon = title->x();
+
+  tabs::TabData data = tab_view->data();
+  data.alert_state = tabs::TabAlert::kAudioPlaying;
+  tab_view->SetDataForTesting(data);
+  LayoutTab(tab_view);
+
+  EXPECT_FALSE(icon->GetVisible());
+  EXPECT_TRUE(alert->GetVisible());
+  EXPECT_TRUE(title->GetVisible());
+  EXPECT_TRUE(layout->is_title_animating_for_testing());
+  EXPECT_EQ(title->x(), title_x_with_favicon);
+
+  const int title_x_no_favicon =
+      tab_view->tab_styling()->GetContentsInsets().left();
+  const base::TimeTicks start_time = base::TimeTicks::Now();
+  gfx::AnimationTestApi test_api(&layout->title_animation_for_testing());
+  test_api.SetStartTime(start_time);
+  test_api.Step(start_time + base::Milliseconds(50));
+  EXPECT_LT(title->x(), title_x_with_favicon);
+  EXPECT_GT(title->x(), title_x_no_favicon);
+
+  test_api.Step(start_time + base::Milliseconds(100));
+  EXPECT_FALSE(layout->is_title_animating_for_testing());
+  EXPECT_EQ(title->x(), title_x_no_favicon);
+}
+
+IN_PROC_BROWSER_TEST_F(HorizontalTabViewTest,
+                       TitleAnimationSkippedWhenIconVisibilityUnchanged) {
+  const gfx::AnimationTestApi::RenderModeResetter enable_rich_animations =
+      gfx::AnimationTestApi::SetRichAnimationRenderMode(
+          gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+  const gfx::ScopedAnimationDurationScaleMode normal_duration(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return !static_cast<TabCollectionAnimatingLayoutManager*>(
+                unpinned_collection_node()->view()->GetLayoutManager())
+                ->is_animating();
+  }));
+  TabView* tab_view = GetTabView(0);
+  ASSERT_TRUE(tab_view);
+  auto* layout =
+      static_cast<TabViewHorizontalLayout*>(tab_view->GetLayoutManager());
+  const int height = GetLayoutConstant(LayoutConstant::kTabHeight);
+  const int close_button_width =
+      GetLayoutConstant(LayoutConstant::kTabCloseButtonSize) +
+      GetLayoutConstant(LayoutConstant::kTabAfterTitlePadding);
+  const int narrow_width =
+      tab_view->tab_styling()->GetContentsInsets().width() +
+      close_button_width + gfx::kFaviconSize - 1;
+  tab_view->SetBounds(0, 0, narrow_width, height);
+  LayoutTab(tab_view);
+  ASSERT_FALSE(tab_view->GetTabIconForTesting()->GetVisible());
+  ASSERT_TRUE(tab_view->title_for_testing()->GetVisible());
+  ASSERT_TRUE(layout->is_title_animating_for_testing());
+  const base::TimeTicks start_time = base::TimeTicks::Now();
+  gfx::AnimationTestApi test_api(&layout->title_animation_for_testing());
+  test_api.SetStartTime(start_time);
+  test_api.Step(start_time + base::Milliseconds(100));
+  ASSERT_FALSE(layout->is_title_animating_for_testing());
+
+  tabs::TabData data = tab_view->data();
+  data.should_display_favicon = false;
+  tab_view->SetDataForTesting(data);
+  LayoutTab(tab_view);
+
+  EXPECT_FALSE(tab_view->GetTabIconForTesting()->GetVisible());
+  EXPECT_FALSE(layout->is_title_animating_for_testing());
+
+  tab_view->SetBounds(0, 0, narrow_width - 1, height);
+  LayoutTab(tab_view);
+
+  EXPECT_FALSE(layout->is_title_animating_for_testing());
+}
+
+IN_PROC_BROWSER_TEST_F(HorizontalTabViewTest,
+                       TitleAnimationMidAnimationTransitions) {
+  const gfx::AnimationTestApi::RenderModeResetter enable_rich_animations =
+      gfx::AnimationTestApi::SetRichAnimationRenderMode(
+          gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+  const gfx::ScopedAnimationDurationScaleMode normal_duration(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return !static_cast<TabCollectionAnimatingLayoutManager*>(
+                unpinned_collection_node()->view()->GetLayoutManager())
+                ->is_animating();
+  }));
+  TabView* tab_view = GetTabView(0);
+  ASSERT_TRUE(tab_view);
+  auto* layout =
+      static_cast<TabViewHorizontalLayout*>(tab_view->GetLayoutManager());
+  const views::View* title = tab_view->title_for_testing();
+  const int height = GetLayoutConstant(LayoutConstant::kTabHeight);
+  tab_view->SetBounds(0, 0, 200, height);
+  LayoutTab(tab_view);
+  ASSERT_TRUE(tab_view->GetTabIconForTesting()->GetVisible());
+  ASSERT_TRUE(title->GetVisible());
+  const int title_x_with_favicon = title->x();
+  const int title_x_no_favicon =
+      tab_view->tab_styling()->GetContentsInsets().left();
+
+  tabs::TabData data = tab_view->data();
+  data.should_display_favicon = false;
+  tab_view->SetDataForTesting(data);
+  LayoutTab(tab_view);
+  ASSERT_TRUE(layout->is_title_animating_for_testing());
+  EXPECT_EQ(title->x(), title_x_with_favicon);
+
+  data.should_display_favicon = true;
+  tab_view->SetDataForTesting(data);
+  LayoutTab(tab_view);
+
+  EXPECT_FALSE(layout->is_title_animating_for_testing());
+  EXPECT_EQ(title->x(), title_x_with_favicon);
+
+  data.should_display_favicon = false;
+  tab_view->SetDataForTesting(data);
+  LayoutTab(tab_view);
+  ASSERT_TRUE(layout->is_title_animating_for_testing());
+
+  const base::TimeTicks t0 = base::TimeTicks::Now();
+  gfx::AnimationTestApi test_api(&layout->title_animation_for_testing());
+  test_api.SetStartTime(t0);
+  test_api.Step(t0 + base::Milliseconds(50));
+  const int midpoint_x = title->x();
+  ASSERT_LT(midpoint_x, title_x_with_favicon);
+  ASSERT_GT(midpoint_x, title_x_no_favicon);
+
+  LayoutTab(tab_view);
+
+  EXPECT_TRUE(layout->is_title_animating_for_testing());
+  EXPECT_EQ(title->x(), midpoint_x);
+
+  data.should_display_favicon = true;
+  tab_view->SetDataForTesting(data);
+  LayoutTab(tab_view);
+
+  EXPECT_TRUE(layout->is_title_animating_for_testing());
+  EXPECT_EQ(title->x(), midpoint_x);
+  const base::TimeTicks t1 = base::TimeTicks::Now();
+  test_api.SetStartTime(t1);
+  test_api.Step(t1 + base::Milliseconds(50));
+  EXPECT_GT(title->x(), midpoint_x);
+  EXPECT_LT(title->x(), title_x_with_favicon);
+
+  tab_view->SetBounds(0, 0, 180, height);
+  LayoutTab(tab_view);
+
+  EXPECT_FALSE(layout->is_title_animating_for_testing());
+  EXPECT_EQ(title->x(), title_x_with_favicon);
+}
+
+IN_PROC_BROWSER_TEST_F(HorizontalTabViewTest,
+                       TitleAnimationSkippedWhenHiddenOrReducedMotion) {
+  gfx::AnimationTestApi::RenderModeResetter rich_animation_mode =
+      gfx::AnimationTestApi::SetRichAnimationRenderMode(
+          gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+  const gfx::ScopedAnimationDurationScaleMode normal_duration(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return !static_cast<TabCollectionAnimatingLayoutManager*>(
+                unpinned_collection_node()->view()->GetLayoutManager())
+                ->is_animating();
+  }));
+  TabView* tab_view = GetTabView(0);
+  ASSERT_TRUE(tab_view);
+  auto* layout =
+      static_cast<TabViewHorizontalLayout*>(tab_view->GetLayoutManager());
+  const views::View* title = tab_view->title_for_testing();
+  const int height = GetLayoutConstant(LayoutConstant::kTabHeight);
+  const int title_x_no_favicon =
+      tab_view->tab_styling()->GetContentsInsets().left();
+  tab_view->SetBounds(0, 0, 200, height);
+  LayoutTab(tab_view);
+  ASSERT_TRUE(title->GetVisible());
+
+  tab_view->SetBounds(0, 0, TabStyle::Get()->GetMinimumActiveWidth(false),
+                      height);
+  LayoutTab(tab_view);
+  ASSERT_FALSE(title->GetVisible());
+
+  tabs::TabData data = tab_view->data();
+  data.should_display_favicon = false;
+  tab_view->SetDataForTesting(data);
+  tab_view->SetBounds(0, 0, 200, height);
+  LayoutTab(tab_view);
+
+  EXPECT_TRUE(title->GetVisible());
+  EXPECT_FALSE(layout->is_title_animating_for_testing());
+  EXPECT_EQ(title->x(), title_x_no_favicon);
+
+  rich_animation_mode.reset();
+  rich_animation_mode = gfx::AnimationTestApi::SetRichAnimationRenderMode(
+      gfx::Animation::RichAnimationRenderMode::FORCE_DISABLED);
+  ASSERT_FALSE(gfx::Animation::ShouldRenderRichAnimation());
+  data.should_display_favicon = true;
+  tab_view->SetDataForTesting(data);
+  LayoutTab(tab_view);
+
+  EXPECT_FALSE(layout->is_title_animating_for_testing());
+  EXPECT_GT(title->x(), title_x_no_favicon);
+}
+
 IN_PROC_BROWSER_TEST_F(HorizontalTabViewTest, HorizontalSeparators) {
   AppendTab();
   AppendTab();
@@ -3089,6 +3332,81 @@ IN_PROC_BROWSER_TEST_F(HorizontalTabViewDeclutterTest,
   LayoutTab(active_tab);
   EXPECT_TRUE(active_tab->GetTabIconForTesting()->GetVisible());
   EXPECT_FALSE(active_tab->close_button_for_testing()->GetVisible());
+}
+
+IN_PROC_BROWSER_TEST_F(HorizontalTabViewDeclutterTest,
+                       TitleAnimationOnHoverFaviconSwap) {
+  const gfx::AnimationTestApi::RenderModeResetter enable_rich_animations =
+      gfx::AnimationTestApi::SetRichAnimationRenderMode(
+          gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+  const gfx::ScopedAnimationDurationScaleMode normal_duration(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return !static_cast<TabCollectionAnimatingLayoutManager*>(
+                unpinned_collection_node()->view()->GetLayoutManager())
+                ->is_animating();
+  }));
+  TabView* active_tab = GetTabView(0);
+  ASSERT_TRUE(active_tab);
+  EXPECT_TRUE(active_tab->IsActive());
+  auto* layout =
+      static_cast<TabViewHorizontalLayout*>(active_tab->GetLayoutManager());
+  const views::View* icon = active_tab->GetTabIconForTesting();
+  const views::View* title = active_tab->title_for_testing();
+  const int close_button_width =
+      GetLayoutConstant(LayoutConstant::kTabCloseButtonSize) +
+      GetLayoutConstant(LayoutConstant::kTabAfterTitlePadding);
+  const int total_width =
+      active_tab->tab_styling()->GetContentsInsets().width() +
+      gfx::kFaviconSize + close_button_width - 1;
+  active_tab->SetBounds(0, 0, total_width,
+                        GetLayoutConstant(LayoutConstant::kTabHeight));
+  LayoutTab(active_tab);
+  ASSERT_TRUE(icon->GetVisible());
+  ASSERT_TRUE(title->GetVisible());
+  ASSERT_FALSE(layout->is_title_animating_for_testing());
+  const int title_x_with_favicon = title->x();
+
+  active_tab->UpdateHovered(true);
+  LayoutTab(active_tab);
+
+  EXPECT_FALSE(icon->GetVisible());
+  EXPECT_TRUE(active_tab->close_button_for_testing()->GetVisible());
+  EXPECT_TRUE(title->GetVisible());
+  EXPECT_TRUE(layout->is_title_animating_for_testing());
+  EXPECT_EQ(title->x(), title_x_with_favicon);
+
+  const int title_x_no_favicon =
+      active_tab->tab_styling()->GetContentsInsets().left();
+  const base::TimeTicks hover_start_time = base::TimeTicks::Now();
+  gfx::AnimationTestApi test_api(&layout->title_animation_for_testing());
+  test_api.SetStartTime(hover_start_time);
+  test_api.Step(hover_start_time + base::Milliseconds(50));
+  EXPECT_LT(title->x(), title_x_with_favicon);
+  EXPECT_GT(title->x(), title_x_no_favicon);
+
+  test_api.Step(hover_start_time + base::Milliseconds(100));
+  EXPECT_FALSE(layout->is_title_animating_for_testing());
+  EXPECT_EQ(title->x(), title_x_no_favicon);
+
+  active_tab->UpdateHovered(false);
+  LayoutTab(active_tab);
+
+  EXPECT_TRUE(icon->GetVisible());
+  EXPECT_FALSE(active_tab->close_button_for_testing()->GetVisible());
+  EXPECT_TRUE(layout->is_title_animating_for_testing());
+  EXPECT_EQ(title->x(), title_x_no_favicon);
+
+  const base::TimeTicks unhover_start_time = base::TimeTicks::Now();
+  test_api.SetStartTime(unhover_start_time);
+  test_api.Step(unhover_start_time + base::Milliseconds(50));
+  EXPECT_GT(title->x(), title_x_no_favicon);
+  EXPECT_LT(title->x(), title_x_with_favicon);
+
+  test_api.Step(unhover_start_time + base::Milliseconds(100));
+  EXPECT_FALSE(layout->is_title_animating_for_testing());
+  EXPECT_EQ(title->x(), title_x_with_favicon);
 }
 
 IN_PROC_BROWSER_TEST_F(HorizontalTabViewDeclutterTest,

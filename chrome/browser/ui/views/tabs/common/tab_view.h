@@ -75,7 +75,6 @@ class TabView : public views::View,
   class LayoutManager : public views::LayoutManagerBase {
    public:
     virtual void OnTabClosing() {}
-    virtual void OnShouldDisplayFaviconChanged() {}
 
    protected:
     // views::LayoutManagerBase:

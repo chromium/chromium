@@ -1189,9 +1189,6 @@ void TabView::OnTabDataChanged(TabChangeType change_type,
     }
     return;
   }
-  if (data.should_display_favicon != tab_data_.should_display_favicon) {
-    layout_manager()->OnShouldDisplayFaviconChanged();
-  }
   UpdateTabData(data);
 }
 
@@ -1223,6 +1220,9 @@ void TabView::UpdateTabData(const tabs::TabData& data) {
                       !tab->IsActivated() && tab->IsBlocked());
   icon_->SetAttention(TabIcon::AttentionType::kTabWantsAttentionStatus,
                       tab_data_.needs_attention);
+  if (old_data.should_display_favicon != tab_data_.should_display_favicon) {
+    InvalidateLayout();
+  }
   UpdateTitle(tab_data_.title, tab_data_.should_render_loading_title);
   alert_indicator_->TransitionToAlertState(tab_data_.alert_state);
   alert_indicator_->SetAgentIcon(tab_data_.agent_icon);
