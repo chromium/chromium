@@ -493,6 +493,94 @@ TEST_F(PipelineControllerTest, SeekToSeekTimeNotElided) {
   Complete(std::move(seek_cb_1));
 }
 
+TEST_F(PipelineControllerTest, SeekToSeekTimeNotElidedAfterCancel) {
+  Complete(StartPipeline());
+  was_seeked_ = false;
+
+  // Start a seek to A.
+  base::TimeDelta seek_time_1 = base::Seconds(5);
+  EXPECT_CALL(demuxer_, StartWaitingForSeek(seek_time_1));
+  PipelineStatusCallback seek_cb_1 = SeekPipeline(seek_time_1);
+  Mock::VerifyAndClear(&demuxer_);
+
+  // Seek to B; this cancels the in-flight seek to A.
+  base::TimeDelta seek_time_2 = base::Seconds(10);
+  EXPECT_CALL(demuxer_, CancelPendingSeek(seek_time_2));
+  pipeline_controller_.Seek(seek_time_2, true);
+  Mock::VerifyAndClear(&demuxer_);
+
+  // Seek back to A before the cancelled seek completes. It must not be elided
+  // because the in-flight seek was already cancelled on the demuxer.
+  EXPECT_CALL(demuxer_, CancelPendingSeek(_)).Times(0);
+  pipeline_controller_.Seek(seek_time_1, true);
+  Mock::VerifyAndClear(&demuxer_);
+
+  // Completing the cancelled seek must dispatch a fresh seek to A.
+  PipelineStatusCallback seek_cb_2;
+  EXPECT_CALL(demuxer_, StartWaitingForSeek(seek_time_1));
+  EXPECT_CALL(*pipeline_, OnSeek(seek_time_1, _))
+      .WillOnce(MoveArg<1>(&seek_cb_2));
+  Complete(std::move(seek_cb_1));
+  Mock::VerifyAndClear(&demuxer_);
+  Mock::VerifyAndClear(pipeline_);
+  EXPECT_FALSE(was_seeked_);
+  EXPECT_FALSE(pipeline_controller_.IsStable());
+  EXPECT_TRUE(pipeline_controller_.IsPendingSeek());
+
+  // Completing the fresh seek to A finishes seeking and reports the update.
+  Complete(std::move(seek_cb_2));
+  EXPECT_TRUE(was_seeked_);
+  EXPECT_TRUE(last_seeked_time_updated_);
+  EXPECT_TRUE(pipeline_controller_.IsStable());
+  EXPECT_FALSE(pipeline_controller_.IsPendingSeek());
+}
+
+TEST_F(PipelineControllerTest, SeekToResumeTimeNotElidedAfterCancel) {
+  Complete(StartPipeline());
+  Complete(SuspendPipeline());
+  was_seeked_ = false;
+
+  // Seek to A while suspended, then start resuming to A.
+  base::TimeDelta seek_time_1 = base::Seconds(5);
+  pipeline_controller_.Seek(seek_time_1, true);
+
+  EXPECT_CALL(demuxer_, StartWaitingForSeek(seek_time_1));
+  PipelineStatusCallback resume_cb = ResumePipeline();
+  EXPECT_EQ(seek_time_1, last_resume_time_);
+  Mock::VerifyAndClear(&demuxer_);
+
+  // Seek to B; this cancels the in-flight resume seek to A.
+  base::TimeDelta seek_time_2 = base::Seconds(10);
+  EXPECT_CALL(demuxer_, CancelPendingSeek(seek_time_2));
+  pipeline_controller_.Seek(seek_time_2, true);
+  Mock::VerifyAndClear(&demuxer_);
+
+  // Seek back to A before the cancelled resume completes. It must not be elided
+  // because the in-flight resume seek was already cancelled on the demuxer.
+  EXPECT_CALL(demuxer_, CancelPendingSeek(_)).Times(0);
+  pipeline_controller_.Seek(seek_time_1, true);
+  Mock::VerifyAndClear(&demuxer_);
+
+  // Completing the cancelled resume must dispatch a fresh seek to A.
+  PipelineStatusCallback seek_cb;
+  EXPECT_CALL(demuxer_, StartWaitingForSeek(seek_time_1));
+  EXPECT_CALL(*pipeline_, OnSeek(seek_time_1, _))
+      .WillOnce(MoveArg<1>(&seek_cb));
+  Complete(std::move(resume_cb));
+  Mock::VerifyAndClear(&demuxer_);
+  Mock::VerifyAndClear(pipeline_);
+  EXPECT_FALSE(was_seeked_);
+  EXPECT_FALSE(pipeline_controller_.IsStable());
+  EXPECT_TRUE(pipeline_controller_.IsPendingSeek());
+
+  // Completing the fresh seek to A finishes seeking and reports the update.
+  Complete(std::move(seek_cb));
+  EXPECT_TRUE(was_seeked_);
+  EXPECT_TRUE(last_seeked_time_updated_);
+  EXPECT_TRUE(pipeline_controller_.IsStable());
+  EXPECT_FALSE(pipeline_controller_.IsPendingSeek());
+}
+
 TEST_F(PipelineControllerTest, VideoTrackChangeWhileSuspending) {
   Complete(StartPipeline());
   EXPECT_CALL(*pipeline_, OnSuspend(_));

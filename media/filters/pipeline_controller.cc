@@ -72,11 +72,11 @@ void PipelineController::Seek(base::TimeDelta time, bool time_updated) {
   pending_seeked_cb_ = true;
   pending_seek_except_start_ = true;
 
-  // If we are already seeking to |time|, and the media is static, elide the
-  // seek.
+  // If we are already seeking to |time|, the seek has not been cancelled, and
+  // the media is static, elide the seek.
   if ((state_ == State::SEEKING || state_ == State::RESUMING) &&
-      seek_time_ == time && is_static_) {
-    pending_seek_ = false;
+      waiting_for_seek_ && seek_time_ == time && is_static_) {
+    DCHECK(!pending_seek_);
     return;
   }
 
