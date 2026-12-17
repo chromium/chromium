@@ -45,6 +45,7 @@ def __target_cpus(ctx):
     # snapshots (see v8/gni/snapshot_toolchain.gni). Android builds with a
     # secondary ABI (defaulting to is_official_build in
     # build/config/android/abi.gni) also compile a 32-bit ABI on 64-bit targets.
+    # Certain standalone V8 flags also invoke clang_x86 toolchains under x64.
     enable_secondary_abi = gn_args.get("enable_android_secondary_abi")
     has_android_secondary_abi = target_os == "android" and (
         enable_secondary_abi == "true" or
@@ -53,7 +54,16 @@ def __target_cpus(ctx):
             enable_secondary_abi != "false"
         )
     )
-    needs_i386 = target_cpu in ("x86", "arm", "riscv32") or has_android_secondary_abi
+    has_v8_i386 = (
+        gn_args.get("v8_multi_arch_build") == "true" or
+        gn_args.get("v8_verify_builtins_compatibility") == "true" or
+        gn_args.get("v8_verify_torque_generation_invariance") == "true"
+    )
+    needs_i386 = (
+        target_cpu in ("x86", "arm", "riscv32") or
+        has_android_secondary_abi or
+        has_v8_i386
+    )
     if (
         runtime.os == "linux" and
         runtime.arch == "amd64" and
