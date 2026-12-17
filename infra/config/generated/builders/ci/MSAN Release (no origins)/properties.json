@@ -66,9 +66,7 @@
     ],
     "enable_cloud_monitoring": true,
     "enable_cloud_trace": true,
-    "experiments": [
-      "auto-restat-content"
-    ],
+    "experiments": [],
     "profile_mode": "cloud",
     "project": "rbe-chromium-trusted",
     "remote_jobs": 250

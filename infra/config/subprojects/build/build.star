@@ -90,8 +90,6 @@ luci.gitiles_poller(
 
 _DEFAULT_SISO_EXPERIMENTS = [
     "no-fallback",
-    # TODO(575621006): Remove once auto-restat-content is enabled by default in Siso.
-    "auto-restat-content",
 ]
 
 _WIN_SISO_EXPERIMENTS = _DEFAULT_SISO_EXPERIMENTS + [
@@ -394,10 +392,8 @@ ci_build_perf_builder(
     ),
     siso_configs = ["builder"],
     # TODO(333491525): enable no-fallback once OOM fallback mitigated.
-    # TODO(575621006): Remove once auto-restat-content is enabled by default in Siso.
     # Capture a Windows minidump if Siso hangs during teardown (crbug.com/360961799).
     siso_experiments = [
-        "auto-restat-content",
         "exit-observer",
     ],
     siso_limits = "fastlocal=0",

@@ -49,7 +49,6 @@
     "enable_cloud_trace": true,
     "experiments": [
       "no-fallback",
-      "auto-restat-content",
       "exit-observer"
     ],
     "profile_mode": "cloud",

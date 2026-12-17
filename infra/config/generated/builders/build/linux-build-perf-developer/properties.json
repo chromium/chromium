@@ -46,8 +46,7 @@
     "enable_cloud_monitoring": true,
     "enable_cloud_trace": true,
     "experiments": [
-      "no-fallback",
-      "auto-restat-content"
+      "no-fallback"
     ],
     "profile_mode": "local",
     "project": "rbe-chromium-untrusted",
