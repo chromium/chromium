@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "base/callback_list.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/weak_ptr.h"
@@ -3690,12 +3691,30 @@ class GlicInstanceCoordinatorWayfindingPromoBrowserTest
         SetUpInProcessBrowserTestFixture();
     user_education_override_ =
         BrowserWindowFeatures::GetUserDataFactoryForTesting()
-            .AddOverrideForTesting(
-                base::BindRepeating([](BrowserWindowInterface& window) {
+            .AddOverrideForTesting(base::BindRepeating(
+                [](std::vector<base::WeakPtr<BrowserWindowInterface>>* windows,
+                   BrowserWindowInterface& window) {
+                  windows->push_back(window.GetWeakPtr());
                   return std::make_unique<
                       testing::NiceMock<MockBrowserUserEducationInterface>>(
                       &window);
-                }));
+                },
+                base::Unretained(&windows_)));
+  }
+
+  void TearDownOnMainThread() override {
+    // Mocks are owned by their browser windows and outlive the test body; clear
+    // expectations and default actions before teardown drains tasks or closes
+    // windows so callbacks cannot touch destroyed test-body locals.
+    for (const base::WeakPtr<BrowserWindowInterface>& window : windows_) {
+      if (window) {
+        if (MockBrowserUserEducationInterface* mock =
+                user_education(window.get())) {
+          testing::Mock::VerifyAndClear(mock);
+        }
+      }
+    }
+    GlicInstanceCoordinatorWayfindingBrowserTest::TearDownOnMainThread();
   }
 
  protected:
@@ -3706,6 +3725,9 @@ class GlicInstanceCoordinatorWayfindingPromoBrowserTest
   }
 
  private:
+  // Declared before `user_education_override_` so the override unregisters
+  // before this vector is destroyed.
+  std::vector<base::WeakPtr<BrowserWindowInterface>> windows_;
   ui::UserDataFactory::ScopedOverride user_education_override_;
 };
 
@@ -4057,10 +4079,8 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorWayfindingPromoBrowserTest,
 
 // Opening Glic in another window drops the pending tip and the first window's
 // held Gemini-open look.
-// TODO(crbug.com/598089296): ASan stack-use-after-return in the
-// MaybeShowFeaturePromo default action during browser shutdown.
 IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorWayfindingPromoBrowserTest,
-                       DISABLED_OpeningGlicInSecondWindowReleasesOpenLook) {
+                       OpeningGlicInSecondWindowReleasesOpenLook) {
   GetProfile()->GetPrefs()->SetTime(prefs::kGlicLastPromptTime,
                                     base::Time::Now());
   tabs::TabInterface* tab1 = GetTabListInterface()->GetActiveTab();
