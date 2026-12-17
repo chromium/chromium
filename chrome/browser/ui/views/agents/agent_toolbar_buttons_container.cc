@@ -102,7 +102,8 @@ void AgentToolbarButtonsContainer::ShowFlyout(AgentButtonBase* button,
 }
 
 void AgentToolbarButtonsContainer::ToggleFlyout(AgentButtonBase* button) {
-  if (flyout_.IsShowing() && flyout_.extension_id() == button->extension_id() &&
+  if (flyout_.IsShowingFor(AgentFlyoutBubbleController::Target::ForAgent(
+          button->extension_id())) &&
       !flyout_.is_showing_for_hover()) {
     CloseFlyout();
     return;
@@ -112,9 +113,10 @@ void AgentToolbarButtonsContainer::ToggleFlyout(AgentButtonBase* button) {
 
 bool AgentToolbarButtonsContainer::IsPersistentFlyoutShowingOrRecentlyDismissed(
     const extensions::ExtensionId& extension_id) const {
-  return (flyout_.IsShowing() && flyout_.extension_id() == extension_id &&
-          !flyout_.is_showing_for_hover()) ||
-         flyout_.WasRecentlyClosedByDeactivation(extension_id);
+  const AgentFlyoutBubbleController::Target target =
+      AgentFlyoutBubbleController::Target::ForAgent(extension_id);
+  return (flyout_.IsShowingFor(target) && !flyout_.is_showing_for_hover()) ||
+         flyout_.WasRecentlyClosedByDeactivation(target);
 }
 
 void AgentToolbarButtonsContainer::NotifyFlyoutAction(

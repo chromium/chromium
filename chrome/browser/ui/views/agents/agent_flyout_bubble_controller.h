@@ -32,14 +32,28 @@ class Widget;
 
 namespace agents {
 
-// Shows the chrome://agents-flyout WebUI for an agent in a bubble.
-// There is at most one flyout per window, so showing the flyout for one agent
-// replaces the flyout for any other. The anchor is supplied by the caller so
-// this is independent of where the agents' entry points live.
+// Shows the chrome://agents-flyout WebUI for one agent or for all agents in a
+// bubble. There is at most one flyout per window, so showing the flyout for one
+// target replaces the flyout for any other. The anchor is supplied by the
+// caller so this is independent of where the agents' entry points live.
 class AgentFlyoutBubbleController : public views::MouseWatcherListener,
                                     public views::WidgetObserver,
                                     public WebUIBubbleManagerObserver {
  public:
+  // What a flyout shows: a single agent, or all agents.
+  struct Target {
+    // Returns the target for the agent backed by `extension_id`.
+    static Target ForAgent(const extensions::ExtensionId& extension_id);
+
+    // Returns the target for all agents.
+    static Target AllAgents();
+
+    friend bool operator==(const Target&, const Target&) = default;
+
+    // The agent to show, or std::nullopt for all agents.
+    std::optional<extensions::ExtensionId> extension_id;
+  };
+
   explicit AgentFlyoutBubbleController(BrowserWindowInterface* browser);
   AgentFlyoutBubbleController(const AgentFlyoutBubbleController&) = delete;
   AgentFlyoutBubbleController& operator=(const AgentFlyoutBubbleController&) =
@@ -57,6 +71,9 @@ class AgentFlyoutBubbleController : public views::MouseWatcherListener,
   void ShowForHover(views::View* anchor,
                     const extensions::ExtensionId& extension_id);
 
+  // Like Show(), but for all agents.
+  void ShowAll(views::View* anchor);
+
   // Closes the flyout if it is showing.
   void Close();
 
@@ -66,21 +83,19 @@ class AgentFlyoutBubbleController : public views::MouseWatcherListener,
   views::BubbleBorder::Arrow arrow() const { return arrow_; }
 
   bool IsShowing() const;
+
+  // Returns true if the flyout is showing for `target`.
+  bool IsShowingFor(const Target& target) const;
+
   bool is_showing_for_hover() const {
     return IsShowing() && showing_for_hover_;
   }
 
-  // Returns true if a persistent flyout for `extension_id` is still closing
-  // from losing focus or finished closing within
+  // Returns true if a persistent flyout for `target` is still closing from
+  // losing focus or finished closing within
   // `views::kMinimumTimeBetweenButtonClicks`, so a mouse press on the anchor
   // button that dismissed the flyout does not reopen it on release.
-  bool WasRecentlyClosedByDeactivation(
-      const extensions::ExtensionId& extension_id) const;
-
-  // The agent whose flyout is showing or was last shown, if any.
-  const std::optional<extensions::ExtensionId>& extension_id() const {
-    return extension_id_;
-  }
+  bool WasRecentlyClosedByDeactivation(const Target& target) const;
 
   // views::MouseWatcherListener:
   void MouseMovedOutOfHost() override;
@@ -99,9 +114,7 @@ class AgentFlyoutBubbleController : public views::MouseWatcherListener,
  private:
   class HoverArea;
 
-  void ShowImpl(views::View* anchor,
-                const extensions::ExtensionId& extension_id,
-                bool for_hover);
+  void ShowImpl(views::View* anchor, const Target& target, bool for_hover);
 
   views::Widget* GetBubbleWidget() const;
 
@@ -111,8 +124,11 @@ class AgentFlyoutBubbleController : public views::MouseWatcherListener,
   void StopWatchingHover();
 
   const raw_ptr<BrowserWindowInterface> browser_;
-  std::optional<extensions::ExtensionId> extension_id_;
-  // Created for `extension_id_`, since the agent is part of the WebUI URL.
+
+  // The target whose flyout is showing or was last shown, if any.
+  std::optional<Target> target_;
+
+  // Created for `target_`, since the target is part of the WebUI URL.
   std::unique_ptr<WebUIBubbleManager> bubble_manager_;
   // Declared after `bubble_manager_` so that it is destroyed first, and stops
   // observing before the manager is destroyed.
@@ -128,7 +144,7 @@ class AgentFlyoutBubbleController : public views::MouseWatcherListener,
   // Tracks when a persistent flyout was dismissed via deactivation so clicking
   // the anchor button closes it instead of reopening on release.
   base::TimeTicks last_deactivation_close_time_;
-  std::optional<extensions::ExtensionId> last_deactivation_close_extension_id_;
+  std::optional<Target> last_deactivation_close_target_;
 
   // Set while a hover flyout is shown, to close it when the pointer leaves.
   views::ViewTracker hover_anchor_;

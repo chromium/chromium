@@ -24,14 +24,29 @@ namespace agents {
 
 namespace {
 
-GURL GetFlyoutUrl(const extensions::ExtensionId& extension_id) {
-  return net::AppendQueryParameter(
-      GURL(base::StrCat({content::kChromeUIScheme, "://",
-                         chrome::kChromeUIAgentsFlyoutHost, "/"})),
-      "extension_id", extension_id);
+GURL GetFlyoutUrl(const AgentFlyoutBubbleController::Target& target) {
+  GURL url(base::StrCat({content::kChromeUIScheme, "://",
+                         chrome::kChromeUIAgentsFlyoutHost, "/"}));
+  if (!target.extension_id) {
+    return url;
+  }
+  return net::AppendQueryParameter(url, "extension_id", *target.extension_id);
 }
 
 }  // namespace
+
+// static
+AgentFlyoutBubbleController::Target
+AgentFlyoutBubbleController::Target::ForAgent(
+    const extensions::ExtensionId& extension_id) {
+  return Target{.extension_id = extension_id};
+}
+
+// static
+AgentFlyoutBubbleController::Target
+AgentFlyoutBubbleController::Target::AllAgents() {
+  return Target();
+}
 
 // The area a hover flyout stays open over: its anchor and the flyout itself.
 class AgentFlyoutBubbleController::HoverArea : public views::MouseWatcherHost {
@@ -58,28 +73,31 @@ AgentFlyoutBubbleController::~AgentFlyoutBubbleController() = default;
 void AgentFlyoutBubbleController::Show(
     views::View* anchor,
     const extensions::ExtensionId& extension_id) {
-  ShowImpl(anchor, extension_id, /*for_hover=*/false);
+  ShowImpl(anchor, Target::ForAgent(extension_id), /*for_hover=*/false);
 }
 
 void AgentFlyoutBubbleController::ShowForHover(
     views::View* anchor,
     const extensions::ExtensionId& extension_id) {
-  ShowImpl(anchor, extension_id, /*for_hover=*/true);
+  ShowImpl(anchor, Target::ForAgent(extension_id), /*for_hover=*/true);
 }
 
-void AgentFlyoutBubbleController::ShowImpl(
-    views::View* anchor,
-    const extensions::ExtensionId& extension_id,
-    bool for_hover) {
-  if (extension_id_ != extension_id || !bubble_manager_) {
-    // The agent is part of the WebUI URL, so each agent needs its own bubble
+void AgentFlyoutBubbleController::ShowAll(views::View* anchor) {
+  ShowImpl(anchor, Target::AllAgents(), /*for_hover=*/false);
+}
+
+void AgentFlyoutBubbleController::ShowImpl(views::View* anchor,
+                                           const Target& target,
+                                           bool for_hover) {
+  if (target_ != target || !bubble_manager_) {
+    // The target is part of the WebUI URL, so each target needs its own bubble
     // manager.
     Close();
     bubble_widget_observation_.Reset();
-    extension_id_ = extension_id;
+    target_ = target;
     bubble_manager_observation_.Reset();
     bubble_manager_ = WebUIBubbleManager::Create<AgentsFlyoutUI>(
-        browser_, GetFlyoutUrl(extension_id), IDS_AGENTS_FLYOUT_TITLE);
+        browser_, GetFlyoutUrl(target), IDS_AGENTS_FLYOUT_TITLE);
     bubble_manager_observation_.Observe(bubble_manager_.get());
   }
   if (IsShowing()) {
@@ -105,7 +123,7 @@ void AgentFlyoutBubbleController::ShowImpl(
     widget->CloseNow();
   }
   last_deactivation_close_time_ = base::TimeTicks();
-  last_deactivation_close_extension_id_.reset();
+  last_deactivation_close_target_.reset();
   showing_for_hover_ = for_hover;
   if (!bubble_manager_->ShowBubble(anchor, arrow_)) {
     return;
@@ -142,16 +160,20 @@ bool AgentFlyoutBubbleController::IsShowing() const {
   return widget && !widget->IsClosed();
 }
 
+bool AgentFlyoutBubbleController::IsShowingFor(const Target& target) const {
+  return IsShowing() && target_ == target;
+}
+
 bool AgentFlyoutBubbleController::WasRecentlyClosedByDeactivation(
-    const extensions::ExtensionId& extension_id) const {
-  if (!showing_for_hover_ && extension_id_ == extension_id) {
+    const Target& target) const {
+  if (!showing_for_hover_ && target_ == target) {
     if (views::Widget* widget = GetBubbleWidget();
         widget && widget->IsClosed() &&
         widget->closed_reason() == views::Widget::ClosedReason::kLostFocus) {
       return true;
     }
   }
-  return last_deactivation_close_extension_id_ == extension_id &&
+  return last_deactivation_close_target_ == target &&
          !last_deactivation_close_time_.is_null() &&
          (base::TimeTicks::Now() - last_deactivation_close_time_) <
              views::kMinimumTimeBetweenButtonClicks;
@@ -170,7 +192,7 @@ void AgentFlyoutBubbleController::OnWidgetClosing(views::Widget* widget) {
   if (!showing_for_hover_ &&
       widget->closed_reason() == views::Widget::ClosedReason::kLostFocus) {
     last_deactivation_close_time_ = base::TimeTicks::Now();
-    last_deactivation_close_extension_id_ = extension_id_;
+    last_deactivation_close_target_ = target_;
   }
 }
 
@@ -178,7 +200,7 @@ void AgentFlyoutBubbleController::OnWidgetDestroying(views::Widget* widget) {
   if (!showing_for_hover_ &&
       widget->closed_reason() == views::Widget::ClosedReason::kLostFocus) {
     last_deactivation_close_time_ = base::TimeTicks::Now();
-    last_deactivation_close_extension_id_ = extension_id_;
+    last_deactivation_close_target_ = target_;
   }
   bubble_widget_observation_.Reset();
 }
