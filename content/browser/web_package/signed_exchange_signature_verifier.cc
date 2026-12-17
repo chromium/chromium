@@ -5,6 +5,7 @@
 #include "content/browser/web_package/signed_exchange_signature_verifier.h"
 
 #include <array>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -23,13 +24,10 @@
 #include "content/browser/web_package/signed_exchange_signature_header_field.h"
 #include "content/browser/web_package/signed_exchange_utils.h"
 #include "content/public/browser/content_browser_client.h"
-#include "crypto/evp.h"
+#include "crypto/keypair.h"
 #include "crypto/sign.h"
 #include "net/cert/asn1_util.h"
 #include "net/cert/x509_util.h"
-#include "third_party/boringssl/src/include/openssl/ec.h"
-#include "third_party/boringssl/src/include/openssl/ec_key.h"
-#include "third_party/boringssl/src/include/openssl/evp.h"
 
 namespace content {
 
@@ -67,33 +65,23 @@ std::optional<crypto::sign::SignatureKind> GetSignatureAlgorithm(
     return std::nullopt;
   }
 
-  bssl::UniquePtr<EVP_PKEY> pkey =
-      crypto::evp::PublicKeyFromBytes(base::as_byte_span(spki));
-  if (!pkey) {
+  std::optional<crypto::keypair::PublicKey> key =
+      crypto::keypair::PublicKey::FromSubjectPublicKeyInfo(
+          base::as_byte_span(spki));
+  if (!key) {
     signed_exchange_utils::ReportErrorAndTraceEvent(
         devtools_proxy, "Failed to parse public key.");
     return std::nullopt;
   }
 
-  int pkey_id = EVP_PKEY_id(pkey.get());
-  if (pkey_id != EVP_PKEY_EC) {
-    signed_exchange_utils::ReportErrorAndTraceEvent(
-        devtools_proxy,
-        base::StringPrintf("Unsupported public key type: %d. Only ECDSA keys "
-                           "on the secp256r1 curve are supported.",
-                           pkey_id));
-    return std::nullopt;
+  if (key->IsEcP256()) {
+    return crypto::sign::ECDSA_SHA256;
   }
 
-  const EC_GROUP* group = EC_KEY_get0_group(EVP_PKEY_get0_EC_KEY(pkey.get()));
-  int curve_name = EC_GROUP_get_curve_name(group);
-  if (curve_name == NID_X9_62_prime256v1)
-    return crypto::sign::ECDSA_SHA256;
   signed_exchange_utils::ReportErrorAndTraceEvent(
       devtools_proxy,
-      base::StringPrintf("Unsupported EC group: %d. Only ECDSA keys on the "
-                         "secp256r1 curve are supported.",
-                         curve_name));
+      "Unsupported public key type. Only ECDSA keys on the secp256r1 curve "
+      "are supported.");
   return std::nullopt;
 }
 
