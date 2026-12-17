@@ -887,6 +887,12 @@ class PaymentRequestEarlyCallTest
     : public PaymentRequestLifecycleTest,
       public testing::WithParamInterface<MojoCallCase> {};
 
+TEST_P(PaymentRequestEarlyCallTest, DisconnectsEarlyCallBeforeInit) {
+  CreatePaymentRequest();
+  GetParam().invoke(payment_request_.get());
+  EXPECT_FALSE(FlushAndIsConnected());
+}
+
 TEST_P(PaymentRequestEarlyCallTest, DisconnectsEarlyCallTo) {
   testing::StrictMock<MockPaymentRequestClient> client;
   EXPECT_CALL(client, AllowConnectToSource).Times(testing::AnyNumber());

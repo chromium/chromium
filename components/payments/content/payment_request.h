@@ -266,15 +266,6 @@ class PaymentRequest : public content::DocumentService<mojom::PaymentRequest>,
   // InitializationTask::Observer.
   void OnInitialized(InitializationTask* initialization_task) override;
 
-  // Returns true after init() has been called and the mojo connection has
-  // been established. If the mojo connection gets later disconnected, this
-  // will returns false.
-  bool IsInitialized() const;
-
-  // Returns true after show() has been called and the payment sheet is
-  // showing. If the payment sheet is later hidden, this will return false.
-  bool IsThisPaymentRequestShowing() const;
-
   // Returns true when there is exactly one available payment app which can
   // provide all requested information including shipping address and payer's
   // contact information whenever needed.

@@ -650,15 +650,18 @@ void PaymentRequest::Show(bool wait_for_updated_details,
 }
 
 void PaymentRequest::Retry(mojom::PaymentValidationErrorsPtr errors) {
-  if (!IsInitialized()) {
-    log_.Error(errors::kCannotRetryWithoutInit);
-    ResetAndDeleteThis();
-    return;
-  }
-
-  if (!IsThisPaymentRequestShowing()) {
-    log_.Error(errors::kCannotRetryWithoutShow);
-    ResetAndDeleteThis();
+  if (auto error = std::visit<std::optional<std::string_view>>(
+          absl::Overload{
+              [](const Uninitialized&) {
+                return errors::kCannotRetryWithoutInit;
+              },
+              [](const Initialized&) {
+                return errors::kCannotRetryWithoutShow;
+              },
+              [](const LegacyPhase&) { return std::nullopt; },
+          },
+          phase_)) {
+    RejectWithLog(std::string(*error));
     return;
   }
 
@@ -680,15 +683,18 @@ void PaymentRequest::Retry(mojom::PaymentValidationErrorsPtr errors) {
 }
 
 void PaymentRequest::UpdateWith(mojom::PaymentDetailsPtr details) {
-  if (!IsInitialized()) {
-    log_.Error(errors::kCannotUpdateWithoutInit);
-    ResetAndDeleteThis();
-    return;
-  }
-
-  if (!IsThisPaymentRequestShowing()) {
-    log_.Error(errors::kCannotUpdateWithoutShow);
-    ResetAndDeleteThis();
+  if (auto error = std::visit<std::optional<std::string_view>>(
+          absl::Overload{
+              [](const Uninitialized&) {
+                return errors::kCannotUpdateWithoutInit;
+              },
+              [](const Initialized&) {
+                return errors::kCannotUpdateWithoutShow;
+              },
+              [](const LegacyPhase&) { return std::nullopt; },
+          },
+          phase_)) {
+    RejectWithLog(std::string(*error));
     return;
   }
 
@@ -773,15 +779,14 @@ void PaymentRequest::OnPaymentDetailsNotUpdated() {
   // This Mojo call is triggered by the user of the API doing nothing in
   // response to a shipping address update event, so the error messages cannot
   // be more verbose.
-  if (!IsInitialized()) {
-    log_.Error(errors::kNotInitialized);
-    ResetAndDeleteThis();
-    return;
-  }
-
-  if (!IsThisPaymentRequestShowing()) {
-    log_.Error(errors::kNotShown);
-    ResetAndDeleteThis();
+  if (auto error = std::visit<std::optional<std::string_view>>(
+          absl::Overload{
+              [](const Uninitialized&) { return errors::kNotInitialized; },
+              [](const Initialized&) { return errors::kNotShown; },
+              [](const LegacyPhase&) { return std::nullopt; },
+          },
+          phase_)) {
+    RejectWithLog(std::string(*error));
     return;
   }
 
@@ -794,15 +799,18 @@ void PaymentRequest::OnPaymentDetailsNotUpdated() {
 }
 
 void PaymentRequest::Abort() {
-  if (!IsInitialized()) {
-    log_.Error(errors::kCannotAbortWithoutInit);
-    ResetAndDeleteThis();
-    return;
-  }
-
-  if (!IsThisPaymentRequestShowing()) {
-    log_.Error(errors::kCannotAbortWithoutShow);
-    ResetAndDeleteThis();
+  if (auto error = std::visit<std::optional<std::string_view>>(
+          absl::Overload{
+              [](const Uninitialized&) {
+                return errors::kCannotAbortWithoutInit;
+              },
+              [](const Initialized&) {
+                return errors::kCannotAbortWithoutShow;
+              },
+              [](const LegacyPhase&) { return std::nullopt; },
+          },
+          phase_)) {
+    RejectWithLog(std::string(*error));
     return;
   }
 
@@ -826,15 +834,18 @@ void PaymentRequest::Abort() {
 }
 
 void PaymentRequest::Complete(mojom::PaymentComplete result) {
-  if (!IsInitialized()) {
-    log_.Error(errors::kCannotCompleteWithoutInit);
-    ResetAndDeleteThis();
-    return;
-  }
-
-  if (!IsThisPaymentRequestShowing()) {
-    log_.Error(errors::kCannotAbortWithoutShow);
-    ResetAndDeleteThis();
+  if (auto error = std::visit<std::optional<std::string_view>>(
+          absl::Overload{
+              [](const Uninitialized&) {
+                return errors::kCannotCompleteWithoutInit;
+              },
+              [](const Initialized&) {
+                return errors::kCannotAbortWithoutShow;
+              },
+              [](const LegacyPhase&) { return std::nullopt; },
+          },
+          phase_)) {
+    RejectWithLog(std::string(*error));
     return;
   }
 
@@ -1011,39 +1022,46 @@ void PaymentRequest::AreRequestedMethodsSupportedCallback(
     bool methods_supported,
     const std::string& error_message,
     AppCreationFailureReason error_reason) {
-  auto* legacy_phase = std::get_if<LegacyPhase>(&phase_);
-  if (legacy_phase) {
-    legacy_phase->is_requested_methods_supported_invoked = true;
-  }
-  if (legacy_phase && spec_ && spec_->IsInitialized() &&
-      observer_for_testing_) {
-    observer_for_testing_->OnAppListReady(weak_ptr_factory_.GetWeakPtr());
-  }
+  std::visit<void>(
+      absl::Overload{
+          [](const Uninitialized&) { NOTREACHED(); },
+          [](const Initialized&) { NOTREACHED(); },
+          [&](LegacyPhase& legacy_phase) {
+            legacy_phase.is_requested_methods_supported_invoked = true;
+            if (spec_ && spec_->IsInitialized() && observer_for_testing_) {
+              observer_for_testing_->OnAppListReady(
+                  weak_ptr_factory_.GetWeakPtr());
+            }
 
-  if (methods_supported) {
-    if (CheckSatisfiesSkipUIConstraintsAndRecordShownState()) {
-      Pay();
-    } else if (!display_handle_->was_shown()) {
-      // If not skipping UI, then make sure that the browser payment sheet is
-      // being displayed.
-      display_handle_->Show(weak_ptr_factory_.GetWeakPtr());
-    }
-  } else {
-    VLOG(2) << "PaymentRequest (" << *spec_->details().id
-            << "): requested method not supported.";
-    DCHECK(!has_recorded_completion_);
-    has_recorded_completion_ = true;
-    journey_logger_.SetNotShown(
-        JourneyLogger::NOT_SHOWN_REASON_NO_SUPPORTED_PAYMENT_METHOD);
-    client_->OnError(mojom::PaymentErrorReason::NOT_SUPPORTED,
-                     GetNotSupportedErrorMessage(
-                         spec_ ? spec_->payment_method_identifiers_set()
-                               : std::set<std::string>()) +
-                         (error_message.empty() ? "" : " " + error_message));
-    if (observer_for_testing_)
-      observer_for_testing_->OnNotSupportedError();
-    ResetAndDeleteThis();
-  }
+            if (methods_supported) {
+              if (CheckSatisfiesSkipUIConstraintsAndRecordShownState()) {
+                Pay();
+              } else if (!display_handle_->was_shown()) {
+                // If not skipping UI, then make sure that the browser payment
+                // sheet is being displayed.
+                display_handle_->Show(weak_ptr_factory_.GetWeakPtr());
+              }
+            } else {
+              VLOG(2) << "PaymentRequest (" << *spec_->details().id
+                      << "): requested method not supported.";
+              DCHECK(!has_recorded_completion_);
+              has_recorded_completion_ = true;
+              journey_logger_.SetNotShown(
+                  JourneyLogger::NOT_SHOWN_REASON_NO_SUPPORTED_PAYMENT_METHOD);
+              client_->OnError(
+                  mojom::PaymentErrorReason::NOT_SUPPORTED,
+                  GetNotSupportedErrorMessage(
+                      spec_ ? spec_->payment_method_identifiers_set()
+                            : std::set<std::string>()) +
+                      (error_message.empty() ? "" : " " + error_message));
+              if (observer_for_testing_) {
+                observer_for_testing_->OnNotSupportedError();
+              }
+              ResetAndDeleteThis();
+            }
+          },
+      },
+      phase_);
 }
 
 base::WeakPtr<PaymentRequest> PaymentRequest::GetWeakPtr() {
@@ -1071,20 +1089,18 @@ void PaymentRequest::OnInitialized(InitializationTask* initialization_task) {
   DCHECK_EQ(spec_.get(), initialization_task);
   DCHECK_EQ(PaymentRequestSpec::UpdateReason::INITIAL_PAYMENT_DETAILS,
             spec_->current_update_reason());
-  if (std::holds_alternative<LegacyPhase>(phase_) && state_ &&
-      state_->is_get_all_apps_finished() && observer_for_testing_) {
-    observer_for_testing_->OnAppListReady(weak_ptr_factory_.GetWeakPtr());
-  }
-}
-
-bool PaymentRequest::IsInitialized() const {
-  return !std::holds_alternative<Uninitialized>(phase_) && client_ &&
-         client_.is_bound() && state_ && spec_;
-}
-
-bool PaymentRequest::IsThisPaymentRequestShowing() const {
-  return std::holds_alternative<LegacyPhase>(phase_) && display_handle_ &&
-         spec_ && state_;
+  std::visit<void>(absl::Overload{
+                       [](const Uninitialized&) { NOTREACHED(); },
+                       [](const Initialized&) { NOTREACHED(); },
+                       [&](const LegacyPhase&) {
+                         if (state_ && state_->is_get_all_apps_finished() &&
+                             observer_for_testing_) {
+                           observer_for_testing_->OnAppListReady(
+                               weak_ptr_factory_.GetWeakPtr());
+                         }
+                       },
+                   },
+                   phase_);
 }
 
 bool PaymentRequest::OnlySingleAppCanProvideAllRequiredInformation() const {
