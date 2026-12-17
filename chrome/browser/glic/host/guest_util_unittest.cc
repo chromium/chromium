@@ -1060,6 +1060,9 @@ TEST_F(GuestUtilTest, ClassifyBlockedGoogleDomain) {
   EXPECT_EQ(ClassifyBlockedGoogleDomain(
                 GURL("https://business-staging.gemini.google/side-panel")),
             BlockedGoogleDomain::kGeminiEnterpriseHost);
+  EXPECT_EQ(ClassifyBlockedGoogleDomain(
+                GURL("https://gemini-autopush.corp.cloud.google/work/")),
+            BlockedGoogleDomain::kGeminiEnterpriseHost);
 
   // Gaia regional and cross-domain account hops.
   EXPECT_EQ(ClassifyBlockedGoogleDomain(
@@ -1116,8 +1119,7 @@ TEST_F(GuestUtilTest, ClassifyBlockedGoogleDomain) {
       BlockedGoogleDomain::kGoogleSearchOrSorry);
 
   // Other Cloud, Workspace, and Gemini .google hosts.
-  EXPECT_EQ(ClassifyBlockedGoogleDomain(
-                GURL("https://gemini-autopush.corp.cloud.google/work/")),
+  EXPECT_EQ(ClassifyBlockedGoogleDomain(GURL("https://console.cloud.google/")),
             BlockedGoogleDomain::kCloudOrWorkspace);
   EXPECT_EQ(
       ClassifyBlockedGoogleDomain(GURL("https://console.cloud.google.com/")),
