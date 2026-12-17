@@ -571,6 +571,24 @@ std::vector<chrome_pdf::AccessibilityLineSegment> CreateGridLineSegments(
   return segments;
 }
 
+// Appends a "1. Long item" line at `y` to `words` and `bounds`, followed by
+// enough wrapped lines to run past the 15-line ordered-list lookahead limit, so
+// the marker isn't confirmed as a list. Returns the y-coordinate of the next
+// line.
+float AppendUnconfirmedOrderedItem(std::vector<std::string>& words,
+                                   std::vector<gfx::RectF>& bounds,
+                                   float y) {
+  constexpr float kLineSpacing = 14.0f;
+  words.push_back("1. Long item");
+  bounds.emplace_back(55.0f, y, 100.0f, 12.0f);
+  for (size_t i = 0; i < 16; ++i) {
+    y += kLineSpacing;
+    words.push_back("wrapped line");
+    bounds.emplace_back(55.0f, y, 100.0f, 12.0f);
+  }
+  return y + kLineSpacing;
+}
+
 // Checks that `cell` holds a single unwrapped `kStaticText` child with
 // `expected_text`.
 void CheckPlainCell(const ui::AXNode* cell, std::string_view expected_text) {
@@ -12373,6 +12391,9 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableShapeMetrics) {
       "Accessibility.PdfHeuristics.TablePopulatedCellPercentage", 83, 1);
   histogram_tester.ExpectUniqueSample(
       "Accessibility.PdfHeuristics.TableMaxCellLength", 3, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.PdfHeuristics.TableCellTextContent",
+      TableCellTextContent::kPlainText, 5);
 }
 
 TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableNoTablesOnPage) {
@@ -12401,6 +12422,8 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableNoTablesOnPage) {
       "Accessibility.PdfHeuristics.TableMaxCellLength", 0);
   histogram_tester.ExpectTotalCount(
       "Accessibility.PdfHeuristics.TableCaptionOutcome", 0);
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.TableCellTextContent", 0);
 }
 
 // Pages with no text, such as scanned pages without OCR, don't record a table
@@ -12777,6 +12800,8 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableFeatureDisabled) {
       "Accessibility.PdfHeuristics.TableDetectionTime", 0);
   histogram_tester.ExpectTotalCount(
       "Accessibility.PdfHeuristics.TableCaptionOutcome", 0);
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.TableCellTextContent", 0);
 }
 
 TEST_F(PdfAccessibilityTreeTest, HeuristicTableDetectionLimitExceededAndTime) {
@@ -13085,6 +13110,7 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableSuperscriptScopedToCell) {
 }
 
 TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableCellMultipleParagraphs) {
+  base::HistogramTester histogram_tester;
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
       {::features::kPdfAccessibilityHeuristicEnhancements},
@@ -13137,6 +13163,15 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableCellMultipleParagraphs) {
   CheckPlainCell(GetGridTableCell(table, 1u, 0u), "A2");
   CheckPlainCell(GetGridTableCell(table, 1u, 1u), "B2");
   CheckPlainCell(GetGridTableCell(table, 1u, 2u), "C2");
+
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.TableCellTextContent",
+      TableCellTextContent::kMultipleParagraphs, 2);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.TableCellTextContent",
+      TableCellTextContent::kPlainText, 4);
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.TableCellTextContent", 6);
 }
 
 TEST_F(PdfAccessibilityTreeTest,
@@ -13251,6 +13286,14 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableCellUnorderedList) {
       "Accessibility.PdfHeuristics.ListLastItemLengthRatio", 100, 1);
   histogram_tester.ExpectBucketCount(
       "Accessibility.PdfHeuristics.ListLastItemLengthRatio", 33, 1);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.TableCellTextContent",
+      TableCellTextContent::kListOnly, 2);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.TableCellTextContent",
+      TableCellTextContent::kPlainText, 4);
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.TableCellTextContent", 6);
 }
 
 TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableCellOrderedList) {
@@ -13324,6 +13367,17 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableCellOrderedList) {
   // not duplicated by `CellHasMultipleBlocks()`.
   histogram_tester.ExpectTotalCount(
       "Accessibility.PdfHeuristics.OrderedListLookaheadLines", 2);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.TableCellTextContent",
+      TableCellTextContent::kParagraphAndList, 1);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.TableCellTextContent",
+      TableCellTextContent::kListOnly, 1);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.TableCellTextContent",
+      TableCellTextContent::kPlainText, 4);
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.TableCellTextContent", 6);
 }
 
 TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableCellNestedList) {
@@ -13384,6 +13438,14 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableCellNestedList) {
       "Accessibility.PdfHeuristics.ListEndReason", ListEndReason::kCellEnd, 1);
   histogram_tester.ExpectUniqueSample(
       "Accessibility.PdfHeuristics.ListMaxNestingDepth", 2, 1);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.TableCellTextContent",
+      TableCellTextContent::kListOnly, 1);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.TableCellTextContent",
+      TableCellTextContent::kPlainText, 5);
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.TableCellTextContent", 6);
 }
 
 TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableCellListWithParagraphs) {
@@ -13432,6 +13494,106 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableCellListWithParagraphs) {
 
   histogram_tester.ExpectUniqueSample(
       "Accessibility.PdfHeuristics.ListEndReason", ListEndReason::kOutdent, 1);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.TableCellTextContent",
+      TableCellTextContent::kParagraphAndList, 1);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.TableCellTextContent",
+      TableCellTextContent::kPlainText, 5);
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.TableCellTextContent", 6);
+}
+
+// An unconfirmed ordered marker on line 2+ of a plain single-block cell still
+// records the lookahead limit overflow in OrderedListLookaheadLines.
+TEST_F(PdfAccessibilityTreeTest,
+       HeuristicGridTableCellPlainCellLookaheadLimit) {
+  base::HistogramTester histogram_tester;
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  constexpr auto kCols = std::to_array<float>({50.0f, 200.0f, 350.0f});
+  constexpr auto kRows = std::to_array<float>({50.0f, 350.0f, 390.0f});
+  page_objects_.line_segments = CreateGridLineSegments(kCols, kRows);
+
+  std::vector<std::string> words = {"Notes:"};
+  std::vector<gfx::RectF> bounds = {gfx::RectF(55.0f, 55.0f, 50.0f, 12.0f)};
+  AppendUnconfirmedOrderedItem(words, bounds, /*y=*/69.0f);
+  words.insert(words.end(), {"B1", "A2", "B2"});
+  bounds.insert(bounds.end(), {
+                                  gfx::RectF(205.0f, 55.0f, 30.0f, 12.0f),
+                                  gfx::RectF(55.0f, 360.0f, 30.0f, 12.0f),
+                                  gfx::RectF(205.0f, 360.0f, 30.0f, 12.0f),
+                              });
+
+  const ui::AXNode* page = SetUpUniformHeuristicPage(words, bounds);
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(1u, page->GetChildCount());
+
+  const ui::AXNode* table = page->GetChildAtIndex(0u);
+  const ui::AXNode* cell_0_0 = GetGridTableCell(table, 0u, 0u);
+  ASSERT_NE(nullptr, cell_0_0);
+  ASSERT_EQ(1u, cell_0_0->GetChildCount());
+  EXPECT_EQ(ax::mojom::Role::kStaticText,
+            cell_0_0->GetChildAtIndex(0u)->GetRole());
+
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.PdfHeuristics.TableCellTextContent",
+      TableCellTextContent::kPlainText, 4);
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.PdfHeuristics.OrderedListLookaheadLines", 50, 1);
+}
+
+// Two unconfirmed ordered markers followed by a paragraph gap each record
+// lookahead once, even though the cell's runs are checked twice: once to find
+// the gap, then again while building its paragraphs.
+TEST_F(PdfAccessibilityTreeTest,
+       HeuristicGridTableCellLookaheadRecordedOncePerMarker) {
+  base::HistogramTester histogram_tester;
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  constexpr auto kCols = std::to_array<float>({50.0f, 200.0f, 350.0f});
+  constexpr auto kRows = std::to_array<float>({50.0f, 650.0f, 690.0f});
+  page_objects_.line_segments = CreateGridLineSegments(kCols, kRows);
+
+  std::vector<std::string> words = {"Notes:"};
+  std::vector<gfx::RectF> bounds = {gfx::RectF(55.0f, 55.0f, 50.0f, 12.0f)};
+  float y = AppendUnconfirmedOrderedItem(words, bounds, /*y=*/69.0f);
+  y = AppendUnconfirmedOrderedItem(words, bounds, y);
+  // A large gap starts a second paragraph.
+  words.insert(words.end(), {"Later paragraph", "B1", "A2", "B2"});
+  bounds.insert(bounds.end(), {
+                                  gfx::RectF(55.0f, y + 30.0f, 100.0f, 12.0f),
+                                  gfx::RectF(205.0f, 55.0f, 30.0f, 12.0f),
+                                  gfx::RectF(55.0f, 660.0f, 30.0f, 12.0f),
+                                  gfx::RectF(205.0f, 660.0f, 30.0f, 12.0f),
+                              });
+
+  const ui::AXNode* page = SetUpUniformHeuristicPage(words, bounds);
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(1u, page->GetChildCount());
+
+  const ui::AXNode* table = page->GetChildAtIndex(0u);
+  const ui::AXNode* cell_0_0 = GetGridTableCell(table, 0u, 0u);
+  ASSERT_NE(nullptr, cell_0_0);
+  ASSERT_EQ(2u, cell_0_0->GetChildCount());
+  EXPECT_EQ(ax::mojom::Role::kParagraph,
+            cell_0_0->GetChildAtIndex(0u)->GetRole());
+  CheckParagraph(cell_0_0->GetChildAtIndex(1u), "Later paragraph");
+
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.TableCellTextContent",
+      TableCellTextContent::kMultipleParagraphs, 1);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.TableCellTextContent",
+      TableCellTextContent::kPlainText, 3);
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.PdfHeuristics.OrderedListLookaheadLines", 50, 2);
 }
 
 class PdfAccessibilityTreeSplitTextRunsTest

@@ -163,6 +163,25 @@ enum class TableCaptionOutcome {
 };
 // LINT.ThenChange(//tools/metrics/histograms/enums.xml:PdfAccessibilityTableCaptionOutcome)
 
+// LINT.IfChange(PdfAccessibilityTableCellTextContent)
+// Text block structure built inside a non-empty cell of a heuristically
+// detected table in an untagged PDF. Cells only hold text for now.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+enum class TableCellTextContent {
+  // Single unwrapped paragraph (`kCell -> kStaticText`).
+  kPlainText = 0,
+  // Two or more `kParagraph` blocks and no lists.
+  kMultipleParagraphs = 1,
+  // One or more `kList` blocks and no `kParagraph` blocks.
+  kListOnly = 2,
+  // At least one `kParagraph` block and at least one `kList` block.
+  kParagraphAndList = 3,
+
+  kMaxValue = kParagraphAndList,
+};
+// LINT.ThenChange(//tools/metrics/histograms/enums.xml:PdfAccessibilityTableCellTextContent)
+
 // LINT.IfChange(PdfAccessibilityTableDetectionLimitExceeded)
 // A size limit exceeded on a page of an untagged PDF, which drops possible
 // table borders or grids.

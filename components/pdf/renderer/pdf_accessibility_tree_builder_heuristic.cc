@@ -2083,17 +2083,18 @@ bool StartsWithOrderedMarkerOfLevelType(const TextRunContext& run_context,
 }
 
 // Records Accessibility.PdfHeuristics.OrderedListLookaheadLines unless it was
-// already recorded for `marker_run_index`. `BuildPageTree()` classifies runs in
-// non-decreasing index order, so repeat checks of a marker are consecutive.
+// already recorded for `marker_run_index` or a later run.
+// `BuildPageTree()` and `BuildTableCellContents()` classify runs in index
+// order, but a cell's runs can be checked twice (once to decide whether it
+// needs `kParagraph` blocks, then again while building them).
 void RecordOrderedListLookaheadLines(
     size_t marker_run_index,
     size_t lines,
     std::optional<size_t>& last_recorded_run_index) {
-  if (last_recorded_run_index == marker_run_index) {
+  if (last_recorded_run_index.has_value() &&
+      marker_run_index <= last_recorded_run_index.value()) {
     return;
   }
-  CHECK(!last_recorded_run_index.has_value() ||
-        marker_run_index > *last_recorded_run_index);
   last_recorded_run_index = marker_run_index;
   base::UmaHistogramExactLinear(
       "Accessibility.PdfHeuristics.OrderedListLookaheadLines", lines,
@@ -2297,12 +2298,12 @@ OrderedListCheck CheckOrderedMarkerInEitherStyle(
 }
 
 // Classifies whether the run at `run_index` is a standalone list marker run or
-// combines a list marker with item text. Records ordered-list lookahead UMA
-// when `last_recorded_lookahead_run_index` is non-null.
+// combines a list marker with item text. Also records ordered-list lookahead
+// UMA for runs not already recorded in `last_recorded_lookahead_run_index`.
 ListMarkerKind ClassifyListMarker(
     const ListMarkerContext& context,
     size_t run_index,
-    std::optional<size_t>* last_recorded_lookahead_run_index) {
+    std::optional<size_t>& last_recorded_lookahead_run_index) {
   CHECK(features::IsPdfAccessibilityHeuristicEnhancementsEnabled());
   const PageLayoutData& layout = *context.layout;
   const base::span<const ListLevel> list_levels = context.list_levels;
@@ -2357,9 +2358,9 @@ ListMarkerKind ClassifyListMarker(
 
   const OrderedListCheck check =
       CheckOrderedMarkerInEitherStyle(context, run_index, ordered_kind);
-  if (last_recorded_lookahead_run_index && check.lookahead_lines.has_value()) {
+  if (check.lookahead_lines.has_value()) {
     RecordOrderedListLookaheadLines(run_index, *check.lookahead_lines,
-                                    *last_recorded_lookahead_run_index);
+                                    last_recorded_lookahead_run_index);
   }
   return check.kind;
 }
@@ -2485,7 +2486,7 @@ bool BreakAtListBoundary(
   const HeuristicPageProperties& page_properties = *context.page_properties;
   const base::span<const ListLevel> list_levels = context.list_levels;
   const ListMarkerKind kind = ClassifyListMarker(
-      context, next_run_index, &last_recorded_lookahead_run_index);
+      context, next_run_index, last_recorded_lookahead_run_index);
   if (kind.form != ListMarkerForm::kNone) {
     return true;
   }
@@ -2610,8 +2611,10 @@ bool BreakParagraph(uint32_t text_run_index,
 // has a paragraph gap or list marker before the end of the cell. Single-block
 // plain cells stay unwrapped (`kCell -> kStaticText`), while multi-block cells
 // wrap paragraphs in `kParagraph`.
-bool CellHasMultipleBlocks(const PageLayoutData& layout,
-                           const HeuristicPageProperties& page_properties) {
+bool CellHasMultipleBlocks(
+    const PageLayoutData& layout,
+    const HeuristicPageProperties& page_properties,
+    std::optional<size_t>& last_recorded_lookahead_run_index) {
   const base::span<const size_t> cell_runs =
       layout.active_cell_text_run_indices;
   CHECK(!cell_runs.empty());
@@ -2633,7 +2636,7 @@ bool CellHasMultipleBlocks(const PageLayoutData& layout,
             GetTextRunContext(layout, run_index),
             page_properties.paragraph_spacing_threshold) ||
         ClassifyListMarker(list_marker_context, next_run_index,
-                           /*last_recorded_lookahead_run_index=*/nullptr)
+                           last_recorded_lookahead_run_index)
                 .form != ListMarkerForm::kNone) {
       return true;
     }
@@ -3894,7 +3897,7 @@ PdfAccessibilityTreeBuilderHeuristic::CreateBlockLevelNode(
           .list_levels = levels};
       result.list_marker_kind =
           ClassifyListMarker(list_marker_context, text_run_index,
-                             &last_recorded_lookahead_run_index_);
+                             last_recorded_lookahead_run_index_);
     }
     if (result.list_marker_kind.form != ListMarkerForm::kNone) {
       result.node =
@@ -4492,17 +4495,20 @@ void PdfAccessibilityTreeBuilderHeuristic::BuildTableCellContents(
       ClassifyListMarker({.layout = raw_ref(page_layout_),
                           .page_properties = raw_ref(page_properties),
                           .list_levels = {}},
-                         cell_runs.front(), &last_recorded_lookahead_run_index);
+                         cell_runs.front(), last_recorded_lookahead_run_index);
   // Keep plain single-paragraph cells unwrapped (`kCell -> kStaticText`). Wrap
   // paragraphs in `kParagraph` when the cell has a list or multiple paragraphs.
   const bool has_structured_blocks =
       first_marker_kind.form != ListMarkerForm::kNone ||
-      CellHasMultipleBlocks(page_layout_, page_properties);
+      CellHasMultipleBlocks(page_layout_, page_properties,
+                            last_recorded_lookahead_run_index);
 
   StaticTextState static_text_state;
   ui::AXNodeData* block_node = nullptr;
   ui::AXNodeData* previous_on_line_node = nullptr;
   size_t current_item_char_count = 0;
+  bool has_paragraph = false;
+  bool has_list = false;
 
   for (size_t i = 0; i < cell_runs.size(); ++i) {
     const size_t run_index = cell_runs[i];
@@ -4523,8 +4529,9 @@ void PdfAccessibilityTreeBuilderHeuristic::BuildTableCellContents(
                        {.layout = raw_ref(page_layout_),
                         .page_properties = raw_ref(page_properties),
                         .list_levels = list_levels_},
-                       run_index, &last_recorded_lookahead_run_index);
+                       run_index, last_recorded_lookahead_run_index);
       if (list_marker_kind.form != ListMarkerForm::kNone) {
+        has_list = true;
         block_node =
             CreateListItemNode(run_context, list_marker_kind,
                                std::exchange(list_levels_, {}), cell_node);
@@ -4540,6 +4547,7 @@ void PdfAccessibilityTreeBuilderHeuristic::BuildTableCellContents(
           PopListLevels(list_levels_, /*levels_to_keep=*/0, reason);
         }
         if (has_structured_blocks) {
+          has_paragraph = true;
           block_node = CreateLineBreakingNode(ax::mojom::Role::kParagraph,
                                               text_run.language);
           cell_node->child_ids.push_back(block_node->id);
@@ -4589,6 +4597,18 @@ void PdfAccessibilityTreeBuilderHeuristic::BuildTableCellContents(
     list_levels_.back().item_char_counts.push_back(current_item_char_count);
     PopListLevels(list_levels_, /*levels_to_keep=*/0, ListEndReason::kCellEnd);
   }
+  TableCellTextContent cell_content;
+  if (has_paragraph && has_list) {
+    cell_content = TableCellTextContent::kParagraphAndList;
+  } else if (has_list) {
+    cell_content = TableCellTextContent::kListOnly;
+  } else if (has_paragraph) {
+    cell_content = TableCellTextContent::kMultipleParagraphs;
+  } else {
+    cell_content = TableCellTextContent::kPlainText;
+  }
+  base::UmaHistogramEnumeration(
+      "Accessibility.PdfHeuristics.TableCellTextContent", cell_content);
   // `CreateLineBreakingNode()` and `AddListMarkerForRun()` set these for cell
   // blocks. Clear them so the next `BuildTableNode()` call and
   // `BuildPageTree()` start with no open block or marker.

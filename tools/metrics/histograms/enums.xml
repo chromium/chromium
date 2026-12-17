@@ -24517,6 +24517,17 @@ Called by update_net_error_codes.py.-->
 
 <!-- LINT.ThenChange(//components/pdf/renderer/pdf_accessibility_metrics.h:PdfAccessibilityTableCaptionOutcome) -->
 
+<!-- LINT.IfChange(PdfAccessibilityTableCellTextContent) -->
+
+<enum name="PdfAccessibilityTableCellTextContent">
+  <int value="0" label="Plain text"/>
+  <int value="1" label="Multiple paragraphs"/>
+  <int value="2" label="List only"/>
+  <int value="3" label="Paragraph and list"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/pdf/renderer/pdf_accessibility_metrics.h:PdfAccessibilityTableCellTextContent) -->
+
 <!-- LINT.IfChange(PdfAccessibilityTableDetectionLimitExceeded) -->
 
 <enum name="PdfAccessibilityTableDetectionLimitExceeded">
