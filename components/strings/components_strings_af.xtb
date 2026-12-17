@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Laai bladsy later</translation>
 <translation id="1010225406377140704">Kontak die sender om te vra vir ’n nuwe skakel</translation>
 <translation id="1011206368273183593">Berei tans lêers voor</translation>
+<translation id="1014131330798096362">Dit lyk nie of hierdie patroon by ’n geldige e-posadresdomein pas nie. Gebruikers sal moontlik nie kan aanmeld nie of kan dalk afgemeld word.</translation>
 <translation id="1014509239502131234">Resultaat word ontdoen</translation>
 <translation id="1015730422737071372">Verskaf bykomende besonderhede</translation>
 <translation id="1016671033299705843">Voeg rybewys veilig by</translation>
@@ -2198,6 +2199,7 @@ Gaan na <ph name="BEGIN_LINK" />betalinginstellings<ph name="END_LINK" /> om Bet
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Virtuele realiteit</translation>
 <translation id="4671339777629075741">Koevert DL</translation>
+<translation id="4673368870541813206">Data word deur ’n webbladsy uitgestuur</translation>
 <translation id="4675391562155186035">Toegangsleutel • jou Chrome-profiel</translation>
 <translation id="467662567472608290">Hierdie bediener kon nie bewys dat dit <ph name="DOMAIN" /> is nie; sy sekuriteitsertifikaar bevat foute. Dit kan veroorsaak word deur 'n wanopstelling of 'n aanvaller wat jou verbinding onderskep.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> wil op toeganklikheidgebeurtenisse reageer</translation>
@@ -4461,6 +4463,7 @@ om uit te vind hoe om die sagteware permanent van jou rekenaar te verwyder&lt;/o
 <translation id="8406071103346257942">hou op om jou skermslot vir die invul van wagwoorde te gebruik</translation>
 <translation id="8407618705357144341">Microsoft Entra-aansluiting:</translation>
 <translation id="8409413588194360210">betalinghanteerders</translation>
+<translation id="8410622133567216434">Inhoud wat uitgestuur word deur bladsye wat jy op sekere webwerwe besoek, soos agtergrondversoeke, vorminskrywings of portekste, word na Google Cloud of derde partye vir ontleding gestuur. Op grond van jou organisasie se beleide kan data vir sensitiewe inhoud geskandeer word of geberg word vir kontrolering deur ’n admin.</translation>
 <translation id="8410956920192583322">Maandelikse of 4 paaiemente</translation>
 <translation id="8412145213513410671">Omvalle (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Jy moet dieselfde wagfrase twee keer invoer.</translation>

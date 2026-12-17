@@ -39,6 +39,7 @@
 <translation id="1330562121671411446">Detecta l'idioma</translation>
 <translation id="1344429655882689538">{COUNT,plural, =1{La Protecció avançada requereix que reiniciïs Chromium per aplicar una actualització. Hi ha una finestra d'incògnit o aïllada oberta. No es tornarà a obrir després de reiniciar.}other{La Protecció avançada requereix que reiniciïs Chromium per aplicar una actualització. Hi ha # finestres d'incògnit i aïllades obertes en tots els perfils. No es tornaran a obrir després de reiniciar.}}</translation>
 <translation id="1345251407431278948">S'ha fixat. Pots tornar a accedir a la cerca d'imatges des del botó nou de la barra d'eines.</translation>
+<translation id="1371721670344140302">Si deixes d'utilitzar el compte <ph name="USER_EMAIL" /> a Chromium, no podràs continuar des d'on ho vas deixar al telèfon.</translation>
 <translation id="1383876407941801731">Cerca</translation>
 <translation id="141901961143729572">Comparteix què penses</translation>
 <translation id="1465192221147974788">Per compartir la finestra, permet que Chromium gravi la pantalla a Configuració del sistema.</translation>
@@ -163,6 +164,7 @@
 <translation id="2635452620547538388">Verifica la teva identitat per utilitzar i desar les dades de Chromium al teu compte, <ph name="ACCOUNT_EMAIL" /></translation>
 <translation id="2637732208198500597">{COUNT,plural, =0{La Protecció avançada requereix que reiniciïs Chromium per aplicar una actualització}=1{La Protecció avançada requereix que reiniciïs Chromium per aplicar una actualització. La finestra d'incògnit no es tornarà a obrir.}other{La Protecció avançada requereix que reiniciïs Chromium per aplicar una actualització. # finestres d'incògnit no es tornaran a obrir.}}</translation>
 <translation id="263863604136125912">Inicia Chromium</translation>
+<translation id="2640178793698001348">Si deixes d'utilitzar el compte <ph name="USER_EMAIL" /> a Chromium, no podràs continuar des d'on ho vas deixar a l'altre dispositiu.</translation>
 <translation id="2648074677641340862">Hi ha hagut un error en el sistema operatiu durant la instal·lació. Torneu a baixar Chromium.</translation>
 <translation id="2676569452213089702">Accedeix fàcilment a Gemini a Chromium en tot el dispositiu, fins i tot si Chromium està minimitzat.</translation>
 <translation id="2711502716910134313">Pestanya de Chromium</translation>
@@ -256,6 +258,7 @@
 <translation id="3728124580182886854">Enllaça Chromium i altres serveis de Google per a la personalització i altres finalitats</translation>
 <translation id="3729187154190517324">Aprofundeix en la cerca afegint diverses pestanyes, fitxers i eines amb el botó Afegeix una pestanya i més.</translation>
 <translation id="3751920144677881410">Des del botó "Tauler lateral de la Cerca" de la barra d'eines, pots tornar a obrir el tauler lateral de la Cerca per fer preguntes mentre navegues</translation>
+<translation id="3752825155028161026">Controla com s'utilitza l'historial de navegació juntament amb la resta de les teves dades als serveis de Google. Per obtenir experiències més personalitzades, activa l'opció Activitat al web i en aplicacions i inclou l'historial i l'activitat de Chromium.</translation>
 <translation id="3788675262216168505">Gestiona els perfils de Chromium</translation>
 <translation id="3790262771324122253">Descobreix per què Chromium bloqueja algunes baixades</translation>
 <translation id="3793196697433239004">Utilitza l'emmagatzematge del dispositiu. Chromium suprimeix els models d'IA que no s'utilitzen al cap de 45 dies o quan queda poc emmagatzematge</translation>
@@ -334,6 +337,7 @@
 <translation id="4549180975214802957">Millora la seguretat en línia per a tothom informant d'un lloc web que creus que és perjudicial.</translation>
 <translation id="4570813286784708942">Chromium ha bloquejat aquesta baixada perquè has desactivat Navegació segura i el fitxer no es pot verificar</translation>
 <translation id="4583692638088316420">Prova Google Lens amb Chromium al telèfon</translation>
+<translation id="4585792140112663256">Per utilitzar tots dos comptes a Chromium, crea un perfil nou.</translation>
 <translation id="4594305310729380060">Al gestor de contrasenyes en aquest dispositiu</translation>
 <translation id="459535195905078186">Aplicacions de Chromium</translation>
 <translation id="4598116752460667024">Cerca qualsevol procés de la llista.</translation>
@@ -347,6 +351,7 @@
 <translation id="4673151026126227699">Si també comparteixes els informes d'ús de Chromium, aquests informes inclouen els URL que visites</translation>
 <translation id="4673710618874938871">Has iniciat la sessió com a <ph name="USER_NAME" />, subscripció. Obre el menú del compte</translation>
 <translation id="4677944499843243528">Sembla que un altre procés de Chromium (<ph name="PROCESS_ID" />) està fent servir el perfil en un altre ordinador (<ph name="HOST_NAME" />). Chromium ha bloquejat el perfil perquè no es malmeti. Si esteu segur que no hi ha cap altre procés que utilitzi el perfil, podeu desbloquejar-lo i tornar a iniciar Chromium.</translation>
+<translation id="4678301364380025386">Si deixes d'utilitzar el compte <ph name="USER_EMAIL" /> a Chromium, no podràs continuar des d'on ho vas deixar a la tauleta.</translation>
 <translation id="4680828127924988555">Cancel·la la instal·lació</translation>
 <translation id="4708193446201257833">Mentre tinguis la sessió iniciada, pots utilitzar les teves contrasenyes i altres elements del teu Compte de Google a Chromium. Fes servir <ph name="SHORTCUT" /> per canviar la configuració dels serveis de Google.</translation>
 <translation id="4708774505295300557">Algú ha iniciat anteriorment la sessió a Chromium en aquest ordinador com a <ph name="ACCOUNT_EMAIL_LAST" />. Crea un usuari de Chromium per mantenir la informació separada.</translation>
@@ -385,6 +390,7 @@
 <translation id="5289287148052354622">Obtén l'aplicació Chromium</translation>
 <translation id="5294316920224716406">Quan naveguis en mode d'incògnit, Chromium t'avisarà abans de carregar un lloc web amb una connexió no segura</translation>
 <translation id="5296581118566748922">Cerca amb Chromium</translation>
+<translation id="5296599232588824197">Si deixes d'utilitzar el compte <ph name="USER_EMAIL" /> a Chromium, no podràs continuar des d'on ho vas deixar a l'altre ordinador.</translation>
 <translation id="5313228254328109263">Servei intern de l'actualitzador de Chromium</translation>
 <translation id="5324450571874973775">Utilitza-les juntament amb altres funcions de Gemini a Chromium</translation>
 <translation id="5346389065299425353">Aprofundeix en la cerca afegint diverses pestanyes, fitxers i eines</translation>
@@ -536,6 +542,7 @@ Si aquesta pàgina no funciona de la manera prevista, prova de permetre l'optimi
 <translation id="6637855549677695722">La propera vegada que obris Chromium al teu <ph name="DEVICE_TYPE" />, veuràs una indicació per obtenir les millors funcions de seguretat de Chromium.</translation>
 <translation id="6637908313088374648">Ara Chromium s'obre quan s'inicia Windows perquè puguis començar a navegar a l'instant. Pots desactivar aquesta opció a la configuració.</translation>
 <translation id="6644846457769259194">S'està actualitzant el dispositiu (<ph name="PROGRESS_PERCENT" />)</translation>
+<translation id="6651251230970242022">Vols tornar al compte <ph name="USER_EMAIL" /> a Chromium?</translation>
 <translation id="665732753414869868">Chromium necessita permís d'accés a la càmera per poder crear un mapa en 3D del teu entorn</translation>
 <translation id="6669284030132180248">Si també deses les teves adreces d'interès al teu Compte de Google, pots fer un seguiment dels preus dels productes a Chromium i rebre una notificació quan baixi el preu</translation>
 <translation id="6676384891291319759">Accedeix a Internet</translation>
@@ -606,6 +613,7 @@ No es poden desar adreces d'interès noves al teu compte fins que no en suprimei
 <translation id="7252276985725323153">Comença a navegar a l'instant: ara Chromium es pot obrir quan s'inicia Windows.</translation>
 <translation id="7274695763216404502">S'ha fixat. Torna a utilitzar la cerca d'imatges des de la barra d'eines.</translation>
 <translation id="7288567540154601580">Pestanyes i extensions</translation>
+<translation id="7292471077214270524">Si deixes d'utilitzar el compte <ph name="USER_EMAIL" /> a Chromium, no podràs continuar des d'on ho vas deixar als altres dispositius.</translation>
 <translation id="7295544978856094497">{NUM_EXTENSIONS,plural, =1{Chromium et recomana que la suprimeixis}other{Chromium et recomana que les suprimeixis}}</translation>
 <translation id="7296334833518879294">Per compartir l'àudio del sistema, obre Configuració del sistema i permet l'opció Només gravació d'àudio del sistema per a Chromium. Després hauràs de reiniciar Chromium.</translation>
 <translation id="7299899569525778554">Cerca des de l'ordinador</translation>

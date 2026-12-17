@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Ielādēt lapu vēlāk</translation>
 <translation id="1010225406377140704">Sazinieties ar nosūtītāju un lūdziet jaunu saiti.</translation>
 <translation id="1011206368273183593">Notiek failu sagatavošana…</translation>
+<translation id="1014131330798096362">Šķiet, ka šis modelis neatbilst derīgam e-pasta adreses domēnam. Lietotāji, iespējams, nevarēs pierakstīties vai var tikt izrakstīti.</translation>
 <translation id="1014509239502131234">Rezultāta atsaukšana</translation>
 <translation id="1015730422737071372">Sniegt papildu informāciju</translation>
 <translation id="1016671033299705843">Autovadītāja apliecības informācijas droša pievienošana</translation>
@@ -2196,6 +2197,7 @@ Varat arī sazināties ar vietnes īpašnieku un ieteikt jaunināt vietni uz pro
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Virtuālā realitāte</translation>
 <translation id="4671339777629075741">Aploksne DL</translation>
+<translation id="4673368870541813206">Tīmekļa lapa nosūta datus</translation>
 <translation id="4675391562155186035">Piekļuves atslēga • jūsu Chrome profils</translation>
 <translation id="467662567472608290">Šis serveris nevarēja pierādīt, ka šī ir vietne <ph name="DOMAIN" />; tās drošības sertifikātā ir kļūdas. Iespējams, tas ir nepareizas konfigurācijas dēļ vai arī kāds ir ļaunprātīgi izmantojis jūsu savienojumu.</translation>
 <translation id="4677585247300749148">Vietnē <ph name="URL" /> tiek pieprasīta atļauja reaģēt uz piekļūstamības notikumiem.</translation>
@@ -4460,6 +4462,7 @@ Papildu informācija:
 <translation id="8406071103346257942">pārtraukt izmantot ekrāna bloķēšanu, lai aizpildītu paroles.</translation>
 <translation id="8407618705357144341">Pievienošanās platformai Microsoft Entra:</translation>
 <translation id="8409413588194360210">maksājumu apdarinātāji</translation>
+<translation id="8410622133567216434">Saturs, ko nosūta jūsu apmeklētās lapas noteiktās vietnēs, piemēram, fona pieprasījumi, veidlapās ievadītie dati vai uzvednes, tiek nosūtīts analīzei uz Google Cloud vai trešajām pusēm. Atkarībā no jūsu organizācijas politikām dati var tikt skenēti, lai noteiktu, vai tajos ir sensitīvs saturs, vai saglabāti, lai administrators tos varētu pārskatīt.</translation>
 <translation id="8410956920192583322">Ikmēneša vai četri nomaksas maksājumi</translation>
 <translation id="8412145213513410671">Avārijas (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Viena un tā pati ieejas frāze jāievada divreiz.</translation>

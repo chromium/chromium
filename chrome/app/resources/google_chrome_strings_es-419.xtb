@@ -128,6 +128,7 @@
 <translation id="2139300032719313227">Reiniciar ChromeOS</translation>
 <translation id="2147218225094845757">Ocultar panel lateral</translation>
 <translation id="2151406531797534936">Reinicia Chrome ahora</translation>
+<translation id="2156074900444679177">Buscar con Chrome (Canary)</translation>
 <translation id="2163089732491971196">Para usar y guardar datos de Chrome en tu Cuenta de Google, ingresa tu frase de contraseña</translation>
 <translation id="2170098639895543546">Selecciona cualquier elemento de la página</translation>
 <translation id="2174917724755363426">No se completó la instalación. ¿Confirmas que quieres cancelarla?</translation>
@@ -652,6 +653,7 @@ Si esta página no funciona como debería, intenta permitir la optimización.</t
 <translation id="7419819959108735624">Selecciona cualquier elemento para realizar una búsqueda con Google Lens</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{Una o más extensiones de Chrome tenían acceso a 1 dispositivo USB}=1{Una o más extensiones de Chrome tienen acceso a 1 dispositivo USB}other{Una o más extensiones de Chrome tienen acceso a # dispositivos USB}}</translation>
 <translation id="7426611252293106642">Es posible que Google Chrome no funcione correctamente porque ya no es compatible con esta distribución de Linux</translation>
+<translation id="7428739545490884944">Buscar con Chrome (Beta)</translation>
 <translation id="7437998757836447326">Salir de Chrome</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{La organización cierra Chrome automáticamente si no lo usas durante 1 minuto.}other{La organización cierra Chrome automáticamente si no lo usas durante # minutos.}}</translation>
 <translation id="7450541714075000668">Se copió el texto</translation>
@@ -778,6 +780,7 @@ No se pueden guardar nuevos favoritos en tu cuenta hasta que borres algunos. Si 
 <translation id="8496177819998570653">Administrador de contraseñas de Google</translation>
 <translation id="8498858610309223613">Se acaba de instalar una actualización de seguridad especial para Google Chrome. Reinicia el navegador ahora (se restablecerán tus pestañas).</translation>
 <translation id="8502181052659370">Buscar esta pestaña con Google Lens</translation>
+<translation id="8510716236965023037">Buscar con Chrome (Dev)</translation>
 <translation id="8520489851087523435">Volver a abrir el panel lateral de la Búsqueda de Google</translation>
 <translation id="8521348052903287641">Regla de entrada para que Google Chrome Dev permita el tráfico mDNS.</translation>
 <translation id="852529348814672339">Mostrar Chrome en este idioma</translation>

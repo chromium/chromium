@@ -102,6 +102,7 @@
 <translation id="1896602904211344018">Obtén l'aplicació Chrome</translation>
 <translation id="1919130412786645364">Permet l'inici de sessió a Chrome</translation>
 <translation id="1925069572871307609">Per obtenir actualitzacions de Google Chrome en el futur, necessitaràs Windows 10 (versió 1809) o una versió posterior. Aquest ordinador utilitza una versió anterior de Windows 10.</translation>
+<translation id="196082935038228643">Vols tornar al compte <ph name="USER_EMAIL" /> a Chrome?</translation>
 <translation id="1975069140856174874">La propera vegada que obris Chrome al teu <ph name="DEVICE_TYPE" />, veuràs una indicació per obtenir les millors funcions de seguretat de Google.</translation>
 <translation id="1975400514743766362">Mentre et desplaces, gaudeix de la seguretat de Google amb l'aplicació Chrome al teu <ph name="DEVICE_TYPE" /></translation>
 <translation id="1979600810166324878">Protegeix-te més siguis on siguis amb la funció Navegació segura millorada a Chrome per a iOS</translation>
@@ -184,6 +185,7 @@ Si aquesta pàgina no funciona de la manera prevista, prova de permetre l'optimi
 <translation id="2747021967398957654">{count,plural, =1{Algunes dades de Chrome encara no s'han desat al teu Compte de Google. Prova d'esperar uns quants minuts abans de tancar la sessió. Si tanques la sessió ara, aquestes dades (1 element) se suprimiran.}other{Algunes dades de Chrome encara no s'han desat al teu Compte de Google. Prova d'esperar uns quants minuts abans de tancar la sessió. Si tanques la sessió ara, aquestes dades ({count} elements) se suprimiran.}}</translation>
 <translation id="2753623023919742414">Fes clic per cercar</translation>
 <translation id="2757826245013442432">{COUNT,plural, =0{La Protecció avançada requereix que reiniciïs Chrome per aplicar una actualització}=1{La Protecció avançada requereix que reiniciïs Chrome per aplicar una actualització. La finestra d'incògnit no es tornarà a obrir.}other{La Protecció avançada requereix que reiniciïs Chrome per aplicar una actualització. # finestres d'incògnit no es tornaran a obrir.}}</translation>
+<translation id="2774258043933839337">Si deixes d'utilitzar el compte <ph name="USER_EMAIL" /> a Chrome, no podràs continuar des d'on ho vas deixar a la tauleta.</translation>
 <translation id="2797864378188255696">Si inicies la sessió en serveis de Google com ara Gmail o YouTube amb <ph name="USER_EMAIL" />, pots utilitzar el mateix compte per iniciar la sessió automàticament a Chrome</translation>
 <translation id="2799162042226656283">El teu Chrome</translation>
 <translation id="2799223571221894425">Reinicia</translation>
@@ -218,6 +220,7 @@ Si aquesta pàgina no funciona de la manera prevista, prova de permetre l'optimi
 <translation id="304285957253771186">Advertiment: Google Chrome no pot impedir que les extensions registrin l'historial de navegació. Per desactivar aquesta extensió en mode Aïllat, desselecciona aquesta opció.</translation>
 <translation id="3045032126857188731">Idioma de traducció: <ph name="LANGUAGE" /></translation>
 <translation id="3047590466164881923">Tanca el quadre de diàleg de comentaris</translation>
+<translation id="3053451595142418545">Per utilitzar tots dos comptes a Chrome, crea un perfil nou.</translation>
 <translation id="306179102415443347">Utilitza la drecera per accedir ràpidament al gestor de contrasenyes de Google. Pots moure la drecera a la pantalla d'inici o al menú d'aplicacions de l'ordinador.</translation>
 <translation id="3065168410429928842">Pestanya de Chrome</translation>
 <translation id="3080151273017101988">Continua executant aplicacions de segon pla en tancar Google Chrome</translation>
@@ -321,6 +324,7 @@ Si aquesta pàgina no funciona de la manera prevista, prova de permetre l'optimi
 <translation id="4103543596018881622">La Cerca de Google a Chrome s'ha fixat a la barra d'eines.</translation>
 <translation id="4110895483821904099">Configura el teu perfil de Chrome nou</translation>
 <translation id="4111566860456076004">Chrome no pot verificar d'on prové aquesta extensió i és possible que no sigui segura. Suprimeix-la de Chrome perquè ja no pugui veure ni canviar les teves dades als llocs web que visitis, inclosa la informació personal.</translation>
+<translation id="4148337376737923185">Controla com s'utilitza l'historial de navegació juntament amb la resta de les teves dades als serveis de Google. Per obtenir experiències més personalitzades, activa l'opció Activitat al web i en aplicacions i inclou l'historial i l'activitat de Chrome.</translation>
 <translation id="4148957013307229264">S'està instal·lant...</translation>
 <translation id="4149882025268051530">L'instal·lador no ha pogut descomprimir el fitxer. Torna a baixar Google Chrome.</translation>
 <translation id="415112847282352845">Per obtenir les teves adreces i altres dades en tots els dispositius, inicia la sessió a Chrome. Aquesta adreça es desarà al teu Compte de Google després d'iniciar-hi la sessió.</translation>
@@ -356,6 +360,7 @@ Si aquesta pàgina no funciona de la manera prevista, prova de permetre l'optimi
 <translation id="4440999670272408191">Pots suprimir-los en qualsevol moment. És possible que Chrome els torni a baixar automàticament quan un lloc web o una funció els necessiti.</translation>
 <translation id="4450664632294415862">Chrome - Inici de sessió a la xarxa - <ph name="PAGE_TITLE" /></translation>
 <translation id="4458462641685292929">Hi ha una altra operació en curs a Google Chrome. Torna-ho a provar més tard.</translation>
+<translation id="4486932506039159635">Si deixes d'utilitzar el compte <ph name="USER_EMAIL" /> a Chrome, no podràs continuar des d'on ho vas deixar als altres dispositius.</translation>
 <translation id="4493028449971051158">Error d'arrencada: executa l'instal·lador com a administrador.</translation>
 <translation id="4501471624619070934">La instal·lació ha fallat perquè l'accés està restringit en aquest país.</translation>
 <translation id="4501839397124711198">Pots fixar la Cerca de Google al tauler lateral per fer preguntes mentre navegues</translation>
@@ -368,6 +373,7 @@ Si aquesta pàgina no funciona de la manera prevista, prova de permetre l'optimi
 <translation id="4608435347866444037">Cerca aquesta imatge amb Google Lens</translation>
 <translation id="4624065194742029982">Mode d'incògnit a Chrome</translation>
 <translation id="4680828127924988555">Cancel·la la instal·lació</translation>
+<translation id="4708752532105362423">Si deixes d'utilitzar el compte <ph name="USER_EMAIL" /> a Chrome, no podràs continuar des d'on ho vas deixar al telèfon.</translation>
 <translation id="4720851490453439956">Servei intern de l'actualitzador de Google</translation>
 <translation id="4724676981607797757">La instal·lació ha fallat a causa d'un error de protocol no admès.</translation>
 <translation id="4728575227883772061">S'ha produït un error no especificat durant la instal·lació. Si Google Chrome s'està executant en aquests moments, tanca'l i torna-ho a provar.</translation>
@@ -401,6 +407,7 @@ Si aquesta pàgina no funciona de la manera prevista, prova de permetre l'optimi
 <translation id="5003967926796347400">Fes clic a Gestor de contrasenyes de Google</translation>
 <translation id="5043786843026425788">Més informació sobre la cerca amb Google Lens a Chrome</translation>
 <translation id="504867494566807945">Obre enllaços a Chrome des de qualsevol aplicació. A més, perquè sigui més fàcil accedir-hi, es fixa a la barra de tasques.</translation>
+<translation id="5063105938851626283">Si deixes d'utilitzar el compte <ph name="USER_EMAIL" /> a Chrome, no podràs continuar des d'on ho vas deixar a l'altre ordinador.</translation>
 <translation id="507983337152787026">Inicia un fil de discussió nou amb la Cerca de Google</translation>
 <translation id="5098698934038952252">{COUNT,plural, =1{La Protecció avançada requereix que reiniciïs Chrome per aplicar una actualització. Hi ha una finestra d'incògnit o aïllada oberta. No es tornarà a obrir després de reiniciar.}other{La Protecció avançada requereix que reiniciïs Chrome per aplicar una actualització. Hi ha # finestres d'incògnit i aïllades obertes en tots els perfils. No es tornaran a obrir després de reiniciar.}}</translation>
 <translation id="5105120510934353742">Per obtenir actualitzacions de Google Chrome en un futur, necessitaràs macOS 13 o una versió posterior. Aquest ordinador utilitza macOS 12.</translation>
@@ -567,6 +574,7 @@ Si aquesta pàgina no funciona de la manera prevista, prova de permetre l'optimi
 <translation id="6532945796722480006">Obre Gemini a Chrome Canary</translation>
 <translation id="6539493053177300926">Accedeix fàcilment a Gemini a Chrome en tot el dispositiu, fins i tot si Chrome està minimitzat.</translation>
 <translation id="6556755379298048869">Cerca amb tecles de drecera.</translation>
+<translation id="6568596721337235845">Si deixes d'utilitzar el compte <ph name="USER_EMAIL" /> a Chrome, no podràs continuar des d'on ho vas deixar a l'altre dispositiu.</translation>
 <translation id="6585124893636629274">Tanca Gemini a Chrome</translation>
 <translation id="659498884637196217">Al gestor de contrasenyes de Google en aquest dispositiu</translation>
 <translation id="6612152958212564387">No estàs enviant estadístiques d'ús ni informes d'error a Google. <ph name="BEGIN_LINK" />Gestiona<ph name="END_LINK" /></translation>

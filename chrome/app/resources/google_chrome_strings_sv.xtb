@@ -133,6 +133,7 @@ Vissa funktioner kanske inte är tillgängliga och ändringar i inställningarna
 <translation id="2139300032719313227">Starta om ChromeOS</translation>
 <translation id="2147218225094845757">Dölj sidopanel</translation>
 <translation id="2151406531797534936">Starta om Chrome nu</translation>
+<translation id="2156074900444679177">Sök med Chrome (Canary)</translation>
 <translation id="2163089732491971196">Ange lösenfrasen om du vill använda och spara Chrome-data i ditt Google-konto</translation>
 <translation id="2170098639895543546">Välj vad som helst på sidan</translation>
 <translation id="2174917724755363426">Installationen är inte klar. Är du säker på att du vill avbryta?</translation>
@@ -668,6 +669,7 @@ Google Chrome kan inte återställa dina inställningar.</translation>
 <translation id="7419819959108735624">Välj vad du vill söka efter med Google Lens</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{Minst ett Chrome-tillägg har fått åtkomst till 1 USB-enhet}=1{Minst ett Chrome-tillägg har åtkomst till 1 USB-enhet}other{Minst ett Chrome-tillägg har åtkomst till # USB-enheter}}</translation>
 <translation id="7426611252293106642">Google Chrome kanske inte fungerar ordentligt eftersom det inte längre stöds på den här Linux-distributionen</translation>
+<translation id="7428739545490884944">Sök med Chrome (Beta)</translation>
 <translation id="7437998757836447326">Logga ut från Chrome</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{Organisationen avslutar Chrome automatiskt när det inte har använts på 1 minut.}other{Organisationen avslutar Chrome automatiskt när det inte har använts på # minuter.}}</translation>
 <translation id="7450541714075000668">Texten har kopierats</translation>
@@ -794,6 +796,7 @@ Nya bokmärken kan inte sparas i ditt konto förrän du har raderat några. Om d
 <translation id="8496177819998570653">Googles Lösenordshantering</translation>
 <translation id="8498858610309223613">En särskild säkerhetsuppdatering för Google Chrome installerades precis. Starta om webbläsaren nu. Flikarna återställs efteråt.</translation>
 <translation id="8502181052659370">Sök i den här fliken med Google Lens</translation>
+<translation id="8510716236965023037">Sök med Chrome (Dev)</translation>
 <translation id="8520489851087523435">Öppna sidopanelen med Google Sök igen</translation>
 <translation id="8521348052903287641">Regel som tillåter inkommande mDNS-trafik för Google Chrome Dev.</translation>
 <translation id="852529348814672339">Visa Chrome på det här språket</translation>

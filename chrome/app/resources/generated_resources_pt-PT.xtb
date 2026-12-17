@@ -3960,6 +3960,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="5240247138804326767">Organizar vista dividida</translation>
 <translation id="5241361816687301119">Abrir numa &amp;janela isolada</translation>
 <translation id="5244474230056479698">A sincronizar com <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">A sincronização do histórico está desativada no dispositivo <ph name="DEVICE_NAME" /></translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> falhou. Clique neste balão para reiniciar a aplicação.</translation>
 <translation id="5247243947166567755">Selecionar <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">Pergunte o que quiser, em qualquer lugar, com o Gemini no Chrome</translation>
@@ -5289,6 +5290,7 @@ Tem mais # palavras-passe comprometidas. O Gestor de Palavras-passe da Google re
 <translation id="6738180164164974883">Permitir a definição de cookies de terceiros</translation>
 <translation id="6739153164244375709">Renderizador do anfitrião do Gemini</translation>
 <translation id="6739923123728562974">Mostrar atalho no ambiente de trabalho</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 min}other{# min}}</translation>
 <translation id="6744397361782514824">Trocar com vista esquerda</translation>
 <translation id="6745569635660688171">Captura de ecrã da seleção de região</translation>
 <translation id="6746124502594467657">Mover para baixo</translation>
@@ -5666,6 +5668,7 @@ Tem mais # palavras-passe comprometidas. O Gestor de Palavras-passe da Google re
 <translation id="7130680050151101667">Não mostrar este cartão</translation>
 <translation id="7131040479572660648">Ler os seus dados em <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> e <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Adicionar pá&amp;gina...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Janela · 1 separador}other{Janela · # separadores}}</translation>
 <translation id="7133176876277573225">O Gemini Enterprise pode ajudar a navegar em sites, preencher formulários ou realizar outras tarefas que lhe atribuir.</translation>
 <translation id="7134227297966612037">Fazer perguntas acerca desta página</translation>
 <translation id="7134951043985383439">Ficheiro perigoso transferido</translation>

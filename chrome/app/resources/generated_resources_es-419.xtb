@@ -3952,6 +3952,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="5240247138804326767">Organizar la vista dividida</translation>
 <translation id="5241361816687301119">Abrir en una &amp;Ventana aislada</translation>
 <translation id="5244474230056479698">Sincronizando con <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">La sincronización del historial está desactivada en <ph name="DEVICE_NAME" /></translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> se ha bloqueado. Haz clic en este globo para reiniciar la aplicación.</translation>
 <translation id="5247243947166567755">Seleccionar <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">Pregunta lo que quieras, donde estés, con Gemini en Chrome</translation>
@@ -5277,6 +5278,7 @@ Tienes # contraseñas hackeadas más. El Administrador de contraseñas de Go
 <translation id="6738180164164974883">Permitir la configuración de cookies de terceros</translation>
 <translation id="6739153164244375709">Procesador de host de Gemini</translation>
 <translation id="6739923123728562974">Mostrar acceso directo de escritorio</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 min}other{# min}}</translation>
 <translation id="6744397361782514824">Intercambiar con la vista izquierda</translation>
 <translation id="6745569635660688171">Captura de pantalla de selección de región</translation>
 <translation id="6746124502594467657">Mover hacia abajo</translation>
@@ -5654,6 +5656,7 @@ Tienes # contraseñas hackeadas más. El Administrador de contraseñas de Go
 <translation id="7130680050151101667">No mostrar esta tarjeta</translation>
 <translation id="7131040479572660648">Leer los datos en <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> y <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Agregar pá&amp;gina...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Ventana · 1 pestaña}other{Ventana · # pestañas}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise puede ayudarte a navegar por sitios, completar formularios o realizar otras tareas que le asignes.</translation>
 <translation id="7134227297966612037">Preguntar sobre esta página</translation>
 <translation id="7134951043985383439">Se descargó el archivo peligroso</translation>

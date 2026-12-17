@@ -129,6 +129,7 @@
 <translation id="2139300032719313227">Reinicie o ChromeOS</translation>
 <translation id="2147218225094845757">Oculte o painel lateral</translation>
 <translation id="2151406531797534936">Reinicie o Chrome agora</translation>
+<translation id="2156074900444679177">Pesquise com o Chrome (Canary)</translation>
 <translation id="2163089732491971196">Para usar e guardar dados do Chrome na sua Conta Google, introduza a frase de acesso</translation>
 <translation id="2170098639895543546">Selecione qualquer conteúdo na página</translation>
 <translation id="2174917724755363426">Instalação não concluída. Quer mesmo cancelar?</translation>
@@ -660,6 +661,7 @@ Se esta página não estiver a funcionar conforme esperado, experimente permitir
 <translation id="7419819959108735624">Selecione o que quer pesquisar com o Google Lens</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{Uma ou mais extensões do Chrome estavam a aceder a 1 dispositivo USB}=1{Uma ou mais extensões do Chrome estão a aceder a 1 dispositivo USB}other{Uma ou mais extensões do Chrome estão a aceder a # dispositivos USB}}</translation>
 <translation id="7426611252293106642">O Google Chrome pode não funcionar corretamente, uma vez que já não é suportado nesta distribuição do Linux</translation>
+<translation id="7428739545490884944">Pesquise com o Chrome (Beta)</translation>
 <translation id="7437998757836447326">Terminar sessão no Chrome</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{A sua organização fecha automaticamente o Chrome quando não é usado durante 1 minuto.}other{A sua organização fecha automaticamente o Chrome quando não é usado durante # minutos.}}</translation>
 <translation id="7450541714075000668">Texto copiado</translation>
@@ -786,6 +788,7 @@ Não é possível guardar novos marcadores na sua conta até eliminar alguns. Se
 <translation id="8496177819998570653">Gestor de P&amp;alavras-passe da Google</translation>
 <translation id="8498858610309223613">Acabou de ser instalada uma atualização de segurança especial para o Google Chrome. Reinicie agora e iremos restaurar os seus separadores.</translation>
 <translation id="8502181052659370">Pesquisar este separador com o Google Lens</translation>
+<translation id="8510716236965023037">Pesquise com o Chrome (Dev)</translation>
 <translation id="8520489851087523435">Reabra painel lateral da Pesquisa Google</translation>
 <translation id="8521348052903287641">Regra de importação para o Google Chrome Dev permitir o tráfego mDNS.</translation>
 <translation id="852529348814672339">Apresentar o Chrome neste idioma</translation>

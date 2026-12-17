@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Pagina later laden</translation>
 <translation id="1010225406377140704">Neem contact op met de afzender om een nieuwe link te vragen</translation>
 <translation id="1011206368273183593">Bestanden voorbereiden</translation>
+<translation id="1014131330798096362">Dit patroon lijkt niet overeen te komen met een geldig e-mailadresdomein. Gebruikers kunnen misschien niet inloggen of worden misschien uitgelogd.</translation>
 <translation id="1014509239502131234">Resultaat ongedaan maken</translation>
 <translation id="1015730422737071372">Aanvullende gegevens verzenden</translation>
 <translation id="1016671033299705843">Rijbewijs beveiligd toevoegen</translation>
@@ -2192,6 +2193,7 @@ Je kunt ook contact opnemen met de site-eigenaar en voorstellen dat die upgradet
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Virtual reality</translation>
 <translation id="4671339777629075741">Envelop DL</translation>
+<translation id="4673368870541813206">Gegevens worden verstuurd door een webpagina</translation>
 <translation id="4675391562155186035">Toegangssleutel • Je Chrome-profiel</translation>
 <translation id="467662567472608290">De server kan niet bewijzen dat dit <ph name="DOMAIN" /> is. Het beveiligingscertificaat van de server bevat fouten. Dit kan worden veroorzaakt door een verkeerde configuratie of een aanvaller die je verbinding onderschept.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> wil reageren op toegankelijkheidsfunctionaliteit</translation>
@@ -4455,6 +4457,7 @@ Aanvullende informatie:
 <translation id="8406071103346257942">je schermvergrendeling niet meer te gebruiken om wachtwoorden in te vullen</translation>
 <translation id="8407618705357144341">Microsoft Entra-koppeling:</translation>
 <translation id="8409413588194360210">betalingshandlers</translation>
+<translation id="8410622133567216434">Content die wordt gestuurd door pagina's die je op bepaalde websites bezoekt, zoals achtergrondverzoeken, formulierinvoer of prompts, wordt naar Google Cloud of derden gestuurd voor analyse. Op basis van het beleid van je organisatie kunnen gegevens worden gescand op gevoelige content of worden opgeslagen voor beoordeling door een beheerder.</translation>
 <translation id="8410956920192583322">Maandelijks of in 4 termijnen</translation>
 <translation id="8412145213513410671">Crashes (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Je moet twee keer dezelfde wachtwoordzin opgeven.</translation>

@@ -102,6 +102,7 @@
 <translation id="1896602904211344018">Skaff deg Chrome-appen</translation>
 <translation id="1919130412786645364">Tillat Chrome-pålogging</translation>
 <translation id="1925069572871307609">For å få fremtidige oppdateringer for Google Chrome må du ha Windows 10 versjon 1809 eller nyere. Denne datamaskinen bruker en eldre versjon av Windows 10.</translation>
+<translation id="196082935038228643">Vil du bytte kontoen i Chrome tilbake til <ph name="USER_EMAIL" />?</translation>
 <translation id="1975069140856174874">Neste gang du åpner Chrome på <ph name="DEVICE_TYPE" />, ser du en forespørsel om å få Googles beste sikkerhetsfunksjoner.</translation>
 <translation id="1975400514743766362">Ta med deg sikkerheten til Google på farten med Chrome-appen på <ph name="DEVICE_TYPE" /></translation>
 <translation id="1979600810166324878">Hold deg tryggere på farten med Safe Browsing med økt beskyttelse i Chrome for iOS</translation>
@@ -184,6 +185,7 @@ Hvis denne siden ikke fungerer som forventet, kan du prøve å tillate optimalis
 <translation id="2747021967398957654">{count,plural, =1{Noen av Chrome-dataene dine er ikke lagret i Google-kontoen din ennå. Prøv å vente i noen minutter før du logger av. Hvis du logger av nå, slettes disse dataene (1 element).}other{Noen av Chrome-dataene dine er ikke lagret i Google-kontoen din ennå. Prøv å vente i noen minutter før du logger av. Hvis du logger av nå, slettes disse dataene ({count} elementer).}}</translation>
 <translation id="2753623023919742414">Klikk for å søke</translation>
 <translation id="2757826245013442432">{COUNT,plural, =0{Avansert beskyttelse krever at du starter Chrome på nytt for å ta i bruk en oppdatering}=1{Avansert beskyttelse krever at du starter Chrome på nytt for å ta i bruk en oppdatering. Inkognitovinduet ditt blir ikke gjenåpnet.}other{Avansert beskyttelse krever at du starter Chrome på nytt for å ta i bruk en oppdatering. Dine # inkognitovinduer gjenåpnes ikke.}}</translation>
+<translation id="2774258043933839337">Hvis du slutter å bruke <ph name="USER_EMAIL" /> som konto i Chrome, kan du ikke fortsette der du slapp på nettbrettet.</translation>
 <translation id="2797864378188255696">Når du logger på Google-tjenester som Gmail eller YouTube med <ph name="USER_EMAIL" />, kan du automatisk logge på Chrome med den samme kontoen</translation>
 <translation id="2799162042226656283">Tilpass Chrome</translation>
 <translation id="2799223571221894425">Start på nytt</translation>
@@ -218,6 +220,7 @@ Hvis denne siden ikke fungerer som forventet, kan du prøve å tillate optimalis
 <translation id="304285957253771186">Advarsel: Google Chrome kan ikke forhindre utvidelser fra å registrere nettleserloggen din. For å deaktivere denne utvidelsen i isolert modus, fjern merkingen for dette alternativet.</translation>
 <translation id="3045032126857188731">Oversatt språk: <ph name="LANGUAGE" /></translation>
 <translation id="3047590466164881923">Lukk dialogboksen for tilbakemeldinger</translation>
+<translation id="3053451595142418545">Opprett en ny profil for å bruke begge kontoene i Chrome.</translation>
 <translation id="306179102415443347">Bruk snarveien for å åpne Google Passordlagring raskt. Du kan flytte snarveien til startskjermen eller appoversikten på datamaskinen.</translation>
 <translation id="3065168410429928842">Chrome-fane</translation>
 <translation id="3080151273017101988">Fortsett kjøringen av bakgrunnsprogrammer når Google Chrome er lukket</translation>
@@ -321,6 +324,7 @@ Hvis denne siden ikke fungerer som forventet, kan du prøve å tillate optimalis
 <translation id="4103543596018881622">Google Søk i Chrome er festet til verktøylinjen.</translation>
 <translation id="4110895483821904099">Konfigurer den nye Chrome-profilen din</translation>
 <translation id="4111566860456076004">Chrome kan ikke bekrefte hvor denne utvidelsen kommer fra, og den kan være utrygg. Fjern den fra Chrome, slik at den ikke lenger kan se og endre dataene dine på nettsteder du besøker, inkludert personopplysninger.</translation>
+<translation id="4148337376737923185">Kontroller hvordan nettleserloggen brukes med de andre dataene dine i Google-tjenester. For å få mer personlig tilpassede opplevelser, slå på Nett- og appaktivitet og ta med Chrome-logg og -aktivitet.</translation>
 <translation id="4148957013307229264">Installerer ...</translation>
 <translation id="4149882025268051530">Installasjonsprogrammet fikk ikke dekomprimert arkivet. Last ned Google Chrome på nytt.</translation>
 <translation id="415112847282352845">For å få adressene dine med mer på alle enhetene dine, logg på Chrome. Denne adressen blir lagret i Google-kontoen din når du logger på.</translation>
@@ -356,6 +360,7 @@ Hvis denne siden ikke fungerer som forventet, kan du prøve å tillate optimalis
 <translation id="4440999670272408191">Du kan fjerne dem når som helst. Chrome kan laste dem ned på nytt automatisk når et nettsted eller en funksjon trenger dem.</translation>
 <translation id="4450664632294415862">Chrome – nettverkspålogging – <ph name="PAGE_TITLE" /></translation>
 <translation id="4458462641685292929">En annen handling er i gang på Google Chrome. Prøv på nytt senere.</translation>
+<translation id="4486932506039159635">Hvis du slutter å bruke <ph name="USER_EMAIL" /> som konto i Chrome, kan du ikke fortsette der du slapp på de andre enhetene.</translation>
 <translation id="4493028449971051158">Oppstartsfeil: Kjør installasjonsprogrammet som administrator.</translation>
 <translation id="4501471624619070934">Installasjonen mislyktes fordi tilgangen er begrenset i dette landet.</translation>
 <translation id="4501839397124711198">Du kan feste Google Søk i sidepanelet for å stille spørsmål mens du surfer</translation>
@@ -368,6 +373,7 @@ Hvis denne siden ikke fungerer som forventet, kan du prøve å tillate optimalis
 <translation id="4608435347866444037">Søk med dette bildet i Google Lens</translation>
 <translation id="4624065194742029982">Chrome Inkognito</translation>
 <translation id="4680828127924988555">Avbryt installasjon</translation>
+<translation id="4708752532105362423">Hvis du slutter å bruke <ph name="USER_EMAIL" /> som konto i Chrome, kan du ikke fortsette der du slapp på telefonen.</translation>
 <translation id="4720851490453439956">Intern Google-oppdateringstjeneste</translation>
 <translation id="4724676981607797757">Installasjonen mislyktes på grunn av en feil med ikke-støttet protokoll.</translation>
 <translation id="4728575227883772061">Installeringen mislyktes på grunn av en uspesifisert feil. Lukk Google Chrome hvis det kjører, og prøv på nytt.</translation>
@@ -401,6 +407,7 @@ Hvis denne siden ikke fungerer som forventet, kan du prøve å tillate optimalis
 <translation id="5003967926796347400">Klikk på «Google Passordlagring»</translation>
 <translation id="5043786843026425788">Finn ut mer om å søke med Google Lens i Chrome</translation>
 <translation id="504867494566807945">Åpne linker i Chrome fra alle apper. For å få enkel tilgang, festes Chrome på oppgavelinjen.</translation>
+<translation id="5063105938851626283">Hvis du slutter å bruke <ph name="USER_EMAIL" /> som konto i Chrome, kan du ikke fortsette der du slapp på den andre datamaskinen.</translation>
 <translation id="507983337152787026">Start en ny tråd med Google Søk</translation>
 <translation id="5098698934038952252">{COUNT,plural, =1{Avansert beskyttelse krever start på nytt av Chrome for å ta i bruk en oppdatering. Det er et inkognitovindu eller et isolert vindu åpent. Det blir ikke gjenåpnet når du starter nettleseren start på nytt}other{Avansert beskyttelse krever start på nytt av Chrome for å ta i bruk en oppdatering. Det er # inkognitovinduer og isolerte vinduer åpne i flere profiler. De åpnes ikke igjen etter start på nytt.}}</translation>
 <translation id="5105120510934353742">For å få fremtidige Google Chrome-oppdateringer må du ha macOS 13 eller nyere. Denne datamaskinen bruker macOS 12.</translation>
@@ -567,6 +574,7 @@ Hvis denne siden ikke fungerer som forventet, kan du prøve å tillate optimalis
 <translation id="6532945796722480006">Åpne Gemini i Chrome Canary</translation>
 <translation id="6539493053177300926">Enkel tilgang til å bruke Gemini i Chrome på hele enheten, selv om Chrome er minimert.</translation>
 <translation id="6556755379298048869">Søk med en hurtigtast.</translation>
+<translation id="6568596721337235845">Hvis du slutter å bruke <ph name="USER_EMAIL" /> som konto i Chrome, kan du ikke fortsette der du slapp på den andre enheten.</translation>
 <translation id="6585124893636629274">Lukk Gemini i Chrome</translation>
 <translation id="659498884637196217">I Google Passordlagring på denne enheten</translation>
 <translation id="6612152958212564387">Du sender ikke bruksstatistikk og krasjrapporter til Google. <ph name="BEGIN_LINK" />Administrer<ph name="END_LINK" /></translation>

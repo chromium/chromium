@@ -3970,6 +3970,7 @@
 <translation id="5240247138804326767">រៀបចំ​ទិដ្ឋភាព​បំបែក</translation>
 <translation id="5241361816687301119">បើកនៅក្នុង&amp;ផ្ទាំងដាច់ដោយឡែក</translation>
 <translation id="5244474230056479698">កំពុងធ្វើសមកាលកម្មទៅ <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">ការធ្វើសមកាលកម្ម​ប្រវត្តិ​ត្រូវបាន​បិទ​នៅលើ <ph name="DEVICE_NAME" /></translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> បានគាំង។ ចុចប៉េងប៉ោងនេះដើម្បីចាប់ផ្តើមកម្មវិធីនេះឡើងវិញ។</translation>
 <translation id="5247243947166567755">ជ្រើសរើស <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">សួរអ្វីក៏បានពីកន្លែងដែលអ្នកនៅដោយប្រើ Gemini ក្នុង Chrome</translation>
@@ -5298,6 +5299,7 @@
 <translation id="6738180164164974883">អនុញ្ញាត​ឱ្យ​កំណត់​ខូគី​ភាគីទីបី</translation>
 <translation id="6739153164244375709">Gemini Host Renderer</translation>
 <translation id="6739923123728562974">បង្ហាញផ្លូវកាត់អេក្រង់ដើម</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 ន}other{# ន}}</translation>
 <translation id="6744397361782514824">ប្ដូរ​ជាមួយ​ទិដ្ឋភាព​ខាងឆ្វេង</translation>
 <translation id="6745569635660688171">រូបថត​អេក្រង់ពីការជ្រើសរើសតំបន់</translation>
 <translation id="6746124502594467657">រំកិលចុះ</translation>
@@ -5674,6 +5676,7 @@
 <translation id="7130680050151101667">កុំបង្ហាញ​កាតនេះ</translation>
 <translation id="7131040479572660648">អានទិន្នន័យរបស់អ្នកនៅលើ <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" />, និង <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">បន្ថែមទំព័រ...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{វិនដូ · 1 ផ្ទាំង}other{វិនដូ · # ផ្ទាំង}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise អាច​ជួយអ្នក​ក្នុងការ​រុករក​គេហទំព័រ បំពេញ​ទម្រង់បែបបទ ឬធ្វើ​កិច្ចការ​ផ្សេងទៀត​ដែលអ្នក​ប្រគល់ឱ្យ។</translation>
 <translation id="7134227297966612037">សួរអំពីទំព័រនេះ</translation>
 <translation id="7134951043985383439">បានទាញយកឯកសារដែលមានគ្រោះថ្នាក់</translation>

@@ -295,6 +295,7 @@
 <translation id="1285484354230578868">将数据存储在您的 Google 云端硬盘账号中</translation>
 <translation id="1286901453440314450">不可信证书</translation>
 <translation id="1288235441231062220">最多可输入 <ph name="MAX_CHARS" /> 个字符，已达上限</translation>
+<translation id="1291216973208695748">提供其他反馈</translation>
 <translation id="1293556467332435079">文件</translation>
 <translation id="12951065153783848">您的组织负责管理您的账号</translation>
 <translation id="129553762522093515">最近关闭的标签页</translation>
@@ -6060,6 +6061,7 @@
 <translation id="7568014768212280234">您的标签页分组已满，新成员无法通过链接加入</translation>
 <translation id="756876171895853918">自定义头像</translation>
 <translation id="7568790562536448087">更新</translation>
+<translation id="7569074589409043705">填写反馈</translation>
 <translation id="7569983096843329377">黑色</translation>
 <translation id="7573594921350120855">网站通常会使用您的摄像头以实现通信功能（例如视频聊天）</translation>
 <translation id="7576690715254076113">自动分页</translation>
@@ -6207,6 +6209,7 @@
 <translation id="7744047395460924128">查看您的打印记录</translation>
 <translation id="7744192722284567281">遭遇了数据泄露</translation>
 <translation id="7745554356330788383">请重新加载此页面，以便将更新后的“<ph name="EXTENSION_NAME" />”相关设置应用于此网站</translation>
+<translation id="7746547737780904959">预设</translation>
 <translation id="7750228210027921155">画中画</translation>
 <translation id="7751260505918304024">全部显示</translation>
 <translation id="7752832973194460442">Android 应用信息</translation>

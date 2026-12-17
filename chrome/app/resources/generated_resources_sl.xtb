@@ -295,6 +295,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="1285484354230578868">Shranjevanje podatkov v računu za Google Drive</translation>
 <translation id="1286901453440314450">Potrdila, ki niso zaupanja vredna</translation>
 <translation id="1288235441231062220">Dosežena je omejitev števila znakov: <ph name="MAX_CHARS" /></translation>
+<translation id="1291216973208695748">Pošljite dodatne povratne informacije</translation>
 <translation id="1293556467332435079">Datoteke</translation>
 <translation id="12951065153783848">Vaša organizacija upravlja vaš račun</translation>
 <translation id="129553762522093515">Nedavno zaprto</translation>
@@ -6087,6 +6088,7 @@ Imate še # ogroženih gesel. Googlov upravitelj gesel priporoča, da takoj prev
 <translation id="7568014768212280234">Vaša skupina zavihkov je polna. Novi člani se ne morejo pridružiti s povezavo.</translation>
 <translation id="756876171895853918">Prilagajanje avatarja</translation>
 <translation id="7568790562536448087">Posodabljanje</translation>
+<translation id="7569074589409043705">Napišite povratne informacije</translation>
 <translation id="7569983096843329377">Črna</translation>
 <translation id="7573594921350120855">Spletna mesta običajno uporabljajo vašo videokamero za komunikacijske funkcije, kot je videoklepet.</translation>
 <translation id="7576690715254076113">Zbiranje kopij</translation>
@@ -6234,6 +6236,7 @@ Imate še # ogroženih gesel. Googlov upravitelj gesel priporoča, da takoj prev
 <translation id="7744047395460924128">Ogled zgodovine tiskanja</translation>
 <translation id="7744192722284567281">Najdeno pri podatkovni kršitvi</translation>
 <translation id="7745554356330788383">Znova naložite to stran, če želite uporabiti posodobljene nastavitve za »<ph name="EXTENSION_NAME" />« na tem spletnem mestu</translation>
+<translation id="7746547737780904959">Prednastavljene vrednosti</translation>
 <translation id="7750228210027921155">Slika v sliki</translation>
 <translation id="7751260505918304024">Prikaži vse</translation>
 <translation id="7752832973194460442">Informacije o aplikacijah za Android</translation>

@@ -39,6 +39,7 @@
 <translation id="1330562121671411446">Gjenkjenn språk</translation>
 <translation id="1344429655882689538">{COUNT,plural, =1{Avansert beskyttelse krever at du starter Chromium på nytt for å ta i bruk en oppdatering. Det er ett inkognitovindu eller ett isolert vindu åpent. Gjenåpning skjer ikke når du starter nettleseren på nytt.}other{Avansert beskyttelse krever at du starter Chromium på nytt for å ta i bruk en oppdatering. Det er # inkognitovinduer og isolerte vinduer åpne i flere profiler. Gjenåpning skjer ikke når du starter nettleseren på nytt.}}</translation>
 <translation id="1345251407431278948">Festet. Du kan åpne bildesøk igjen via den nye knappen på verktøylinjen</translation>
+<translation id="1371721670344140302">Hvis du slutter å bruke <ph name="USER_EMAIL" /> som konto i Chromium, kan du ikke fortsette der du slapp på telefonen.</translation>
 <translation id="1383876407941801731">Søk</translation>
 <translation id="141901961143729572">Del det du har på hjertet</translation>
 <translation id="1465192221147974788">For å dele vinduet, tillat skjermopptak for Chromium i Systeminnstillinger.</translation>
@@ -163,6 +164,7 @@
 <translation id="2635452620547538388">Bekreft at det er deg, for å bruke og lagre Chromium-data i kontoen din, <ph name="ACCOUNT_EMAIL" /></translation>
 <translation id="2637732208198500597">{COUNT,plural, =0{Avansert beskyttelse krever at du starter Chromium på nytt for å ta i bruk en oppdatering}=1{Avansert beskyttelse krever at du starter Chromium på nytt for å ta i bruk en oppdatering. Inkognitovinduet ditt blir ikke gjenåpnet.}other{Avansert beskyttelse krever at du starter Chromium på nytt for å ta i bruk en oppdatering. Dine # inkognitovinduer gjenåpnes ikke.}}</translation>
 <translation id="263863604136125912">Åpne Chromium</translation>
+<translation id="2640178793698001348">Hvis du slutter å bruke <ph name="USER_EMAIL" /> som konto i Chromium, kan du ikke fortsette der du slapp på den andre enheten.</translation>
 <translation id="2648074677641340862">Det oppsto en systemfeil under installering. Last ned Chromium på nytt.</translation>
 <translation id="2676569452213089702">Enkel tilgang til Gemini i Chromium på hele enheten, selv om Chromium er minimert.</translation>
 <translation id="2711502716910134313">Chromium-fane</translation>
@@ -256,6 +258,7 @@
 <translation id="3728124580182886854">Knytt sammen Chromium og andre Google-tjenester for personlig tilpasning og andre formål</translation>
 <translation id="3729187154190517324">Gjør søket mer omfattende ved å legge til flere faner, filer og verktøy med «Legg til en fane med mer»-knappen.</translation>
 <translation id="3751920144677881410">Med knappen «Søk-sidepanelet» på verktøylinjen kan du åpne Søk-sidepanelet igjen for å stille spørsmål mens du surfer</translation>
+<translation id="3752825155028161026">Kontroller hvordan nettleserloggen brukes med de andre dataene dine i Google-tjenester. For å få mer personlig tilpassede opplevelser, slå på Nett- og appaktivitet og ta med Chromium-logg og -aktivitet.</translation>
 <translation id="3788675262216168505">Administrer Chromium-profiler</translation>
 <translation id="3790262771324122253">Finn ut hvorfor Chromium blokkerer enkelte nedlastinger</translation>
 <translation id="3793196697433239004">Bruker enhetslagring. Chromium fjerner ubrukte AI-modeller etter 45 dager eller når lagringsplassen er lav</translation>
@@ -334,6 +337,7 @@
 <translation id="4549180975214802957">Gjør nettet tryggere for alle ved å rapportere nettsteder du mener er skadelige.</translation>
 <translation id="4570813286784708942">Chromium har blokkert denne nedlastingen fordi du har slått av Safe Browsing, så filen kan ikke bekreftes</translation>
 <translation id="4583692638088316420">Prøv Google Lens med Chromium på telefonen</translation>
+<translation id="4585792140112663256">Opprett en ny profil for å bruke begge kontoene i Chromium.</translation>
 <translation id="4594305310729380060">I Passordlagring på denne enheten</translation>
 <translation id="459535195905078186">Chromium-apper</translation>
 <translation id="4598116752460667024">Søk etter en prosess på listen.</translation>
@@ -347,6 +351,7 @@
 <translation id="4673151026126227699">Hvis du også deler Chromium-bruksrapporter, inneholder disse rapportene nettadressene du besøker</translation>
 <translation id="4673710618874938871">Logget på som <ph name="USER_NAME" />, medlem. Åpne kontomenyen</translation>
 <translation id="4677944499843243528">Profilen ser ut til å være i bruk av en annen Chromium-prosess (<ph name="PROCESS_ID" />) på en annen datamaskin (<ph name="HOST_NAME" />). Chromium har låst profilen slik at den ikke blir infisert. Hvis du er sikker på at ingen andre prosesser bruker profilen, kan du låse opp profilen og starte Chromium på nytt.</translation>
+<translation id="4678301364380025386">Hvis du slutter å bruke <ph name="USER_EMAIL" /> som konto i Chromium, kan du ikke fortsette der du slapp på nettbrettet.</translation>
 <translation id="4680828127924988555">Avbryt installasjon</translation>
 <translation id="4708193446201257833">Når du er logget på, kan du bruke passord med mer fra Google-kontoen din i Chromium. <ph name="SHORTCUT" /> kan endre innstillingene dine for Google-tjenester.</translation>
 <translation id="4708774505295300557">Noen har tidligere logget på Chromium på denne datamaskinen som <ph name="ACCOUNT_EMAIL_LAST" />. Opprett en ny Chromium-bruker for å holde informasjonen din atskilt.</translation>
@@ -385,6 +390,7 @@
 <translation id="5289287148052354622">Skaff deg Chromium-appen</translation>
 <translation id="5294316920224716406">Når du surfer i inkognitomodus, advarer Chromium deg før nettsteder lastes inn via usikre tilkoblinger</translation>
 <translation id="5296581118566748922">Søk med Chromium</translation>
+<translation id="5296599232588824197">Hvis du slutter å bruke <ph name="USER_EMAIL" /> som konto i Chromium, kan du ikke fortsette der du slapp på den andre datamaskinen.</translation>
 <translation id="5313228254328109263">Intern Chromium-oppdateringstjeneste</translation>
 <translation id="5324450571874973775">Bruk dem sammen med andre Gemini-funksjoner i Chromium</translation>
 <translation id="5346389065299425353">Gjør søket mer omfattende ved å legge til flere faner, filer og verktøy</translation>
@@ -536,6 +542,7 @@ Hvis denne siden ikke fungerer som forventet, kan du prøve å tillate optimalis
 <translation id="6637855549677695722">Neste gang du åpner Chromium på <ph name="DEVICE_TYPE" />, ser du en forespørsel om å få de beste sikkerhetsfunksjonene i Chromium.</translation>
 <translation id="6637908313088374648">Nå starter Chromium når Windows starter, slik at du kan begynne å surfe umiddelbart. Du kan slå dette av i innstillingene.</translation>
 <translation id="6644846457769259194">Oppdaterer enheten din (<ph name="PROGRESS_PERCENT" />)</translation>
+<translation id="6651251230970242022">Vil du bytte kontoen i Chromium tilbake til <ph name="USER_EMAIL" />?</translation>
 <translation id="665732753414869868">Chromium trenger kameratillatelse for å lage et 3D-kart av omgivelsene dine</translation>
 <translation id="6669284030132180248">Hvis du også lagrer bokmerkene i Google-kontoen din, kan du spore produktpriser i Chromium og bli varslet om avslag</translation>
 <translation id="6676384891291319759">Gå til Internett</translation>
@@ -606,6 +613,7 @@ Du kan ikke lagre nye bokmerker i kontoen din før du sletter noen. Hvis du logg
 <translation id="7252276985725323153">Begynn å surfe umiddelbart: Nå kan Chromium startes når Windows starter.</translation>
 <translation id="7274695763216404502">Festet. Bruk bildesøk igjen fra verktøylinjen</translation>
 <translation id="7288567540154601580">Faner og utvidelser</translation>
+<translation id="7292471077214270524">Hvis du slutter å bruke <ph name="USER_EMAIL" /> som konto i Chromium, kan du ikke fortsette der du slapp på de andre enhetene.</translation>
 <translation id="7295544978856094497">{NUM_EXTENSIONS,plural, =1{Chromium anbefaler at du fjerner den}other{Chromium anbefaler at du fjerner dem}}</translation>
 <translation id="7296334833518879294">For å dele systemlyd, åpne Systeminnstillinger og tillat «Bare opptak av systemlyd» for Chromium. Deretter må du starte Chromium på nytt.</translation>
 <translation id="7299899569525778554">Søk fra datamaskinen</translation>

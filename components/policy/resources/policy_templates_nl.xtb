@@ -771,6 +771,7 @@ Als dit beleid niet is ingesteld, wordt de emoji-kiezer aangezet voor normale ge
       Dit beleid is verouderd. Gebruik in plaats daarvan <ph name="DEVICE_PRINTERS_POLICY_NAME" />.</translation>
 <translation id="1509692106376861764">Dit beleid wordt niet meer gebruikt sinds <ph name="PRODUCT_NAME" /> versie 29.</translation>
 <translation id="1509839615768187049">De ingebouwde DNS-client altijd gebruiken</translation>
+<translation id="1511498704766927420">Gebeurtenissen voor <ph name="CLASS_TOOLS_NAME" />-sessies niet rapporteren</translation>
 <translation id="1514888685242892912"><ph name="PRODUCT_NAME" /> aanzetten</translation>
 <translation id="1514959848081381646">Met dit beleid bepaal je of integraties van de AI-modus van Google in de adresbalk en het zoekvak op de pagina Nieuw tabblad beschikbaar zijn.
 
@@ -10162,6 +10163,7 @@ Ondersteuning voor deze beleidsinstelling wordt beëindigd in <ph name="PRODUCT_
 
       Als je het beleid niet instelt, is het beleid <ph name="ASK_WINDOW_PLACEMENT_POLICY_NAME" /> van toepassing maar kunnen gebruikers deze instelling wijzigen.</translation>
 <translation id="7238335422094660594">De provider van <ph name="UIA_NAME" /> aanzetten.</translation>
+<translation id="7239488312666138853">Sessiegebeurtenissen voor <ph name="CLASS_TOOLS_NAME" /> rapporteren</translation>
 <translation id="7241007908714447207">Toestaan dat geïsoleerde web-app-oorsprongen vragen om verbinding te maken met smartcardlezers.</translation>
 <translation id="7241016798422122577">Gezichtsbediening op het inlogscherm aanzetten</translation>
 <translation id="7244600351241637530">Als je deze instelling aanzet, kunnen gebruikers die Telefoonhub al hebben toegestaan, recente foto's en video's die ze op hun telefoon hebben gemaakt, bekijken en downloaden via Chrome OS.
@@ -11377,6 +11379,13 @@ Ga naar https://support.google.com/chrome/a?p=generative_ai_settings voor meer i
 <translation id="8050080920415773384">Systeemeigen printer</translation>
 <translation id="8056237304861875584">Toestaan dat Phone Hub-taakvoortzetting wordt aangezet.</translation>
 <translation id="8056273037819805106">De inloggegevens van <ph name="PRODUCT_OS_NAME" /> worden gebruikt voor netwerkverificatie van een beheerde proxy.</translation>
+<translation id="8056285250219133363">Rapporteert gebeurtenissen voor het starten en beëindigen van <ph name="CLASS_TOOLS_NAME" />-sessies voor aangesloten gebruikers.
+
+Als je het beleid instelt op Waar, wordt een gebeurtenis gerapporteerd als een <ph name="CLASS_TOOLS_NAME" />-sessie waaraan de gebruiker als leerling deelneemt, begint en een andere gebeurtenis als deze eindigt. Elke gebeurtenis bevat de sessie-ID, de begintijd van de sessie die is geregistreerd door de <ph name="CLASS_TOOLS_NAME" />-server en de geplande sessieduur. Een eindgebeurtenis bevat ook de reden waarom de sessie is beëindigd, bijvoorbeeld omdat de docent de sessie heeft beëindigd, de geplande tijd is verstreken of de gebruiker is uitgelogd voordat de sessie is beëindigd.
+
+Als je het beleid instelt op Onwaar of niet instelt, worden gebeurtenissen in <ph name="CLASS_TOOLS_NAME" />-sessies niet gerapporteerd.
+
+Dit beleid is alleen van toepassing op gebruikers die <ph name="CLASS_TOOLS_NAME" /> hebben aangezet als leerlingen via het beleid <ph name="CLASS_MANAGEMENT_ENABLED_POLICY_NAME" />.</translation>
 <translation id="8056800559672904373">Een beheerd account moet een primair account zijn, mag geen secundaire accounts hebben en bestaande browsegegevens mogen worden geïmporteerd bij het maken van een profiel</translation>
 <translation id="8059164285174960932">URL waarbij clients met externe toegang hun verificatietoken moeten ophalen</translation>
 <translation id="8059262352692096329">Lijst met URL-patronen. Netwerkverzoeken die worden gestart vanaf websites die via overeenkomende oorsprongen worden geleverd aan het lokale apparaat, worden niet onderworpen aan <ph name="LOCAL_NETWORK_ACCESS" />-checks.
@@ -13165,6 +13174,13 @@ Als je dit beleid niet instelt, wordt de selectieballon voor invoermethoden stan
       Als je dit beleid niet toepast, staat <ph name="PRODUCT_NAME" /> geen nieuwe installatie van (en updates voor) dergelijke extensies toe. Dit beleid heeft geen invloed op <ph name="PRODUCT_NAME" /> 78 en hoger.
 
       Als je dit beleid niet instelt, is het beleid toegepast in <ph name="PRODUCT_NAME" /> 73 tot en met 75 en niet toegepast in <ph name="PRODUCT_NAME" /> 76 en 77.</translation>
+<translation id="93970466163985958">Als je het beleid toepast of niet instelt, wordt WPAD-optimalisatie (Web Proxy Auto-Discovery) aangezet in <ph name="PRODUCT_NAME" />.
+
+      Als je het beleid niet toepast, wordt WPAD-optimalisatie uitgezet, waardoor <ph name="PRODUCT_NAME" /> langer moet wachten op DNS-gebaseerde WPAD-servers.
+
+      Ongeacht of dit beleid is ingesteld, kan de gebruiker de instelling voor WPAD-optimalisatie niet wijzigen.
+
+      In <ph name="ANDROID_NAME" /> heeft dit beleid alleen effect als automatische proxydetectie aanstaat, bijvoorbeeld via het beleid <ph name="PROXY_SETTINGS_POLICY_NAME" />.</translation>
 <translation id="93985900824506396">3DES cipher suites worden uitgezet in TLS</translation>
 <translation id="940706688964479124">Lijst met bestandstypen die automatisch moeten worden geopend nadat ze zijn gedownload</translation>
 <translation id="942977875497446094">De browser automatisch starten bij opstarten</translation>

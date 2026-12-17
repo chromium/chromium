@@ -295,6 +295,7 @@ Suriin ang iyong mga password anumang oras sa <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="1285484354230578868">Mag-imbak ng data sa iyong Google Drive account</translation>
 <translation id="1286901453440314450">Mga Hindi Pinagkakatiwalaang Certificate</translation>
 <translation id="1288235441231062220">Naabot na ang limitasyon sa bilang ng character na <ph name="MAX_CHARS" /></translation>
+<translation id="1291216973208695748">Magbigay ng karagdagang feedback</translation>
 <translation id="1293556467332435079">Mga File</translation>
 <translation id="12951065153783848">Pinapamahalaan ng iyong organisasyon ang account mo</translation>
 <translation id="129553762522093515">Kamakailang isinara</translation>
@@ -6083,6 +6084,7 @@ May # ka pang nakompromisong password. Inirerekomenda ng Google Password Manager
 <translation id="7568014768212280234">Puno na ang iyong grupo ng tab, hindi makakasali ang mga bagong miyembro gamit ang link</translation>
 <translation id="756876171895853918">I-customize ang avatar</translation>
 <translation id="7568790562536448087">Ina-update</translation>
+<translation id="7569074589409043705">Magsulat ng feedback</translation>
 <translation id="7569983096843329377">Itim</translation>
 <translation id="7573594921350120855">Karaniwang ginagamit ng mga site ang iyong video camera para sa mga feature sa pakikipag-ugnayan gaya ng pakikipag-video chat</translation>
 <translation id="7576690715254076113">Tipunin</translation>
@@ -6230,6 +6232,7 @@ May # ka pang nakompromisong password. Inirerekomenda ng Google Password Manager
 <translation id="7744047395460924128">Tingnan ang iyong history ng pag-print</translation>
 <translation id="7744192722284567281">Nakita sa paglabag sa data</translation>
 <translation id="7745554356330788383">I-reload ang page na ito para i-apply ang iyong mga in-update na setting para sa "<ph name="EXTENSION_NAME" />" sa site na ito</translation>
+<translation id="7746547737780904959">Mga Preset</translation>
 <translation id="7750228210027921155">Picture in picture</translation>
 <translation id="7751260505918304024">Ipakita lahat</translation>
 <translation id="7752832973194460442">Impormasyon ng Android App</translation>

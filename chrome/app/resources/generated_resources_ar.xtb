@@ -295,6 +295,7 @@
 <translation id="1285484354230578868">‏تخزين البيانات في حساب Google Drive</translation>
 <translation id="1286901453440314450">الشهادات غير الموثوق بها</translation>
 <translation id="1288235441231062220">تمّ بلوغ عدد الأحرف المسموح به: <ph name="MAX_CHARS" /></translation>
+<translation id="1291216973208695748">يُرجى تقديم ملاحظات إضافية</translation>
 <translation id="1293556467332435079">الملفات</translation>
 <translation id="12951065153783848">تدير المؤسسة حسابك</translation>
 <translation id="129553762522093515">المغلقة حديثًا</translation>
@@ -6087,6 +6088,7 @@
 <translation id="7568014768212280234">مجموعة علامات التبويب ممتلئة، ولا يمكن للأعضاء الجدد الانضمام باستخدام الرابط</translation>
 <translation id="756876171895853918">تخصيص الأفاتار</translation>
 <translation id="7568790562536448087">تحديث</translation>
+<translation id="7569074589409043705">كتابة الملاحظات</translation>
 <translation id="7569983096843329377">أسود</translation>
 <translation id="7573594921350120855">تستخدم المواقع الإلكترونية عادةً كاميرا الفيديو لتتيح ميزات التواصل، مثل محادثة الفيديو.</translation>
 <translation id="7576690715254076113">تجميع</translation>
@@ -6235,6 +6237,7 @@
 <translation id="7744047395460924128">الاطّلاع على سجلّ الطباعة</translation>
 <translation id="7744192722284567281">تم العثور عليها في عملية اختراق البيانات.</translation>
 <translation id="7745554356330788383">إعادة تحميل هذه الصفحة لتطبيق إعدادات "<ph name="EXTENSION_NAME" />" المعدّلة على هذا الموقع الإلكتروني</translation>
+<translation id="7746547737780904959">الإعدادات المسبقة</translation>
 <translation id="7750228210027921155">نافذة ضمن النافذة</translation>
 <translation id="7751260505918304024">عرض الكل</translation>
 <translation id="7752832973194460442">‏معلومات تطبيق Android</translation>

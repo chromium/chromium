@@ -633,6 +633,7 @@
 <translation id="1677306805708094828"><ph name="EXTENSION_TYPE_PARAMETER" /> شامل نہیں کی جا سکتی</translation>
 <translation id="1678849866171627536">اسکین ناکام ہوا۔ یہ فائل ایک وائرس یا میلوئیر ہو سکتی ہے۔</translation>
 <translation id="1679068421605151609">ڈویلپر ٹولز</translation>
+<translation id="1680276953419215057">اپنے دوسرے کمپیوٹر پر اکاؤنٹ کے لیے ایک پروفائل بنائیں</translation>
 <translation id="1682195225331129001">ابھی آزمائیں</translation>
 <translation id="1682548588986054654">نئی پوشیدگی ونڈو</translation>
 <translation id="1682867089915960590">کیرٹ براؤزنگ آن کریں؟</translation>
@@ -889,6 +890,7 @@
 <translation id="1949332606889020901">‏ناکام IDs</translation>
 <translation id="1949393936404125385">‫<ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> لائیو)</translation>
 <translation id="1949980990364952348">ایپ کا نام</translation>
+<translation id="1950875465199125152">آپ ٹیب اسٹرپ پر دایاں کلک کر کے اور "ٹیبز کو عمودی طور پر دکھائیں" کو منتخب کر کے اپنے ٹیبز کو واپس سائیڈ پر لے جا سکتے ہیں</translation>
 <translation id="1951823516285577843">متبادل تلاش کریں</translation>
 <translation id="1953626242273481999">ریموٹ ڈیبگنگ کی اجازت دیں؟</translation>
 <translation id="1953796913175502363">اپنی دفتری پروفائل سیٹ اپ کریں</translation>
@@ -2753,6 +2755,7 @@
 <translation id="3920938867981797493">اپڈیٹر کی پالیسیاں</translation>
 <translation id="3921132130819999051">‏‫Chrome کو آپ کے لیے براؤز کرنے دیں</translation>
 <translation id="3922823422695198027">دیگر ایپس کو <ph name="APP_NAME" /> کی طرح لنکس کو کھولنے کے لیے سیٹ کیا گیا ہے۔ یہ <ph name="APP_NAME_2" />، <ph name="APP_NAME_3" />، اور <ph name="APP_NAME_4" /> کو تعاون یافتہ لنکس کھولنے سے غیر فعال کر دیں گی۔</translation>
+<translation id="3922981856298530337">واپس تبدیل کریں</translation>
 <translation id="3923676227229836009">اس صفحہ کو فائلز دیکھنے کی اجازت ہے</translation>
 <translation id="3923958273791212723">کارکردگی کے مسئلے کے الرٹس</translation>
 <translation id="3924487862883651986">‏چیک کرنے کے لیے URLs کو محفوظ براؤزنگ کو بھیجتا ہے۔ نئے خطرات کا پتہ لگانے میں مدد کے لیے صفحات، ڈاؤن لوڈز، ایکسٹینشن کی سرگرمی اور سسٹم کی معلومات کا چھوٹا سا نمونہ بھی بھیجتا ہے۔ Google ایپس پر آپ کی حفاظت کرنے کے لیے آپ کے سائن ان ہونے پر آپ کے Google اکاؤنٹ سے اس ڈیٹا کو عارضی طور پر لنک کرتا ہے۔</translation>
@@ -2988,6 +2991,7 @@
 <translation id="4206585797409671301">درخواستیں دکھانے کی اجازت ہے</translation>
 <translation id="4207638506590582629"><ph name="DEVICE_NAME" /> (<ph name="LAST_ACTIVE_TIME" />)</translation>
 <translation id="4207932031282227921">‏اجازت کی درخواست کی گئی، جواب دینے کے ليے F6 دبائیں</translation>
+<translation id="4208735142505895994">‫<ph name="USER_EMAIL" /> کے لیے پروفائل تخلیق کی گئی۔ آپ اس مینیو میں پروفائلز کو سوئچ کر سکتے ہیں۔</translation>
 <translation id="4209092469652827314">بڑا</translation>
 <translation id="4209247656298167054">کوئی اپ ڈیٹ نہیں ہے</translation>
 <translation id="4209251085232852247">آف ہے</translation>
@@ -3046,6 +3050,7 @@
 <translation id="4265517943561857930">سرفہرست سائٹ کی آواز چالو کریں</translation>
 <translation id="426564820080660648">‏اپ ڈیٹ چیک کرنے کیلئے، براہ کرم ایتھرنیٹ، Wi-Fi یا موبائل ڈیٹا کا استعمال کریں۔</translation>
 <translation id="426652736638196239">‏یہ IBAN صرف اس آلے میں محفوظ ہوگا</translation>
+<translation id="4266880267902413153">‏آن ہونے پر، ڈیٹا آپ کے Google اکاؤنٹ، <ph name="EMAIL" /> میں محفوظ ہو جاتا ہے اور آپ کے سبھی آلات پر اس کا استعمال کیا جا سکتا ہے۔ آف ہونے پر، ڈیٹا صرف اس آلے میں محفوظ ہوتا ہے۔</translation>
 <translation id="4267792239557443927">{COUNT,plural, =0{کوئی پاس ورڈ نہیں ملا}=1{1 نتیجہ ملا}other{{COUNT} نتائج ملے}}</translation>
 <translation id="4268168858499812335">سائٹ کے دستیاب شارٹ کٹس</translation>
 <translation id="4268516942564021145">یہ ترتیب آپ کے اکاؤنٹ کیلئے دستیاب نہیں ہے۔</translation>
@@ -3521,6 +3526,7 @@
 <translation id="4777866634702576038">ٹیب گروپ کو حذف کریں؟</translation>
 <translation id="4778630024246633221">سرٹیفیکیٹ مینیجر</translation>
 <translation id="4778653490315793244">دکھانے کے لیے ابھی تک کچھ نہیں ہے</translation>
+<translation id="4778654838507641640">اپنے دوسرے کمپیوٹر پر اکاؤنٹ میں تبدیل کریں</translation>
 <translation id="4779083564647765204">زوم</translation>
 <translation id="4779136857077979611">اونیگیری</translation>
 <translation id="4780321648949301421">صفحہ محفوظ کریں بطور…</translation>
@@ -3694,6 +3700,7 @@
 <translation id="4954652437333037880">فائل</translation>
 <translation id="4954831709600868883"><ph name="TEXT" /> کے بارے میں پوچھیں</translation>
 <translation id="4956593309300508411">اشتراک کرنا روکیں؟</translation>
+<translation id="4957834029862932650">آپ کا دوسرا کمپیوٹر مزید محفوظ کردہ معلومات کے ساتھ ایک مختلف اکاؤنٹ استعمال کرتا ہے۔ اس اکاؤنٹ کو اس کمپیوٹر پر لانے کے لیے، ایک نئی ونڈو میں پروفائل بنائیں۔ آپ کے موجودہ ٹیبز کھلے رہیں گے۔</translation>
 <translation id="4958009531430054995">صرف اس آلے پر کسی فولڈر میں محفوظ کریں؟</translation>
 <translation id="4958931830785526368">نیچے کی سائٹ کو خاموش کریں</translation>
 <translation id="4959262764292427323">‏آپ کے Google اکاؤنٹ میں پاس ورڈز محفوظ ہیں اس لیے آپ انہیں کسی بھی آلہ پر استعمال کر سکتے ہیں</translation>
@@ -3729,6 +3736,7 @@
 <translation id="4994754230098574403">ترتیب دیا جا رہا ہے</translation>
 <translation id="4995676741161760215">آن، ایکسٹینشن فعال ہے</translation>
 <translation id="4996127101220660414">آپ کا فون مزید محفوظ کردہ معلومات کے ساتھ ایک مختلف اکاؤنٹ استعمال کرتا ہے۔ آپ اس کمپیوٹر پر بھی وہ اکاؤنٹ استعمال کر سکتے ہیں۔ آپ کے موجودہ ٹیبز کھلے رہیں گے۔</translation>
+<translation id="4996607983523315798">واپس تبدیل کریں</translation>
 <translation id="4997086284911172121">کوئی انٹرنیٹ کنکشن نہیں ہے۔</translation>
 <translation id="4999850761179946438">‏اس تصویر کے بارے میں Gemini سے پوچھیں</translation>
 <translation id="5001526427543320409">فریق ثالث کوکیز</translation>
@@ -4031,6 +4039,7 @@
 <translation id="5340787663756381836">&amp;تلاش اور ترمیم کریں</translation>
 <translation id="534449933710420173">بغیر نام والا فولڈر</translation>
 <translation id="5345916423802287046">اپنے سائن ان کرتے وقت ایپ شروع کریں</translation>
+<translation id="5346502268358693029">‏آن ہونے پر، ڈیٹا آپ کے Google اکاؤنٹ، <ph name="EMAIL" /> میں محفوظ ہو جاتا ہے اور آپ کے سبھی آلات پر اس کا استعمال کیا جا سکتا ہے۔ آف ہونے پر، ڈیٹا صرف اس آلے میں محفوظ ہوتا ہے۔ ‫ChromeOS مطابقت پذیری کے اختیارات کے لیے، <ph name="LINK_BEGIN" />ChromeOS کی ترتیبات<ph name="LINK_END" /> ملاحظہ کریں۔</translation>
 <translation id="5350116201946341974">انوکھا</translation>
 <translation id="535123479159372765">دوسرے آلے سے ٹیکسٹ کاپی کیا گیا</translation>
 <translation id="5352257124367865087">سائٹ کی اجازتوں کا نظم کریں</translation>
@@ -4618,6 +4627,7 @@
 <translation id="6022659036123304283">‏Chrome کو اپنا ڈیفالٹ براؤزر بنائيں</translation>
 <translation id="6024317249717725918"><ph name="VISUAL_SEARCH_PROVIDER" /> کے ساتھ ویڈیو فریم تلاش کریں</translation>
 <translation id="6025215716629925253">انبار کا ٹریس</translation>
+<translation id="6025847581686394662">آپ ٹیب سیاق و سباق کا مینو کھول کر اور "ٹیبز کو عمودی طور پر دکھائیں" کو منتخب کر کے اپنے ٹیبز کو سائیڈ پر منتقل کر سکتے ہیں</translation>
 <translation id="6026819612896463875">‏<ph name="WINDOW_TITLE" /> - USB آلہ منسلک ہے</translation>
 <translation id="6027945736510816438">کیا آپ کا مطلب <ph name="WEBSITE" /> ہے؟</translation>
 <translation id="6028117231645531007">فنگر پرنٹ شامل کریں</translation>
@@ -4780,6 +4790,7 @@
 <translation id="6200780647297916498">ٹیب کی پوزیشن</translation>
 <translation id="6201345951596836663">لنک کاپی ہو گیا</translation>
 <translation id="6203247599828309566">آپ نے اس سائٹ پر پاس ورڈ کے لیے ایک نوٹ محفوظ کیا ہے۔ اسے دیکھنے کے لیے کلید کے آئیکن پر کلک کریں۔</translation>
+<translation id="6205807433466016885">آپ ٹیب اسٹرپ پر دایاں کلک کر کے اور "ٹیبز کو عمودی طور پر دکھائیں" کو منتخب کر کے اپنے ٹیبز کو واپس سائیڈ پر لے جا سکتے ہیں</translation>
 <translation id="6205993460077903908"><ph name="WINDOW_TITLE" /> - مائیکروفون سے ریکارڈنگ کی جا رہی ہے</translation>
 <translation id="6206199626856438589">اوپن ٹیبز سمیت، آپ ڈسپلے کردہ سائٹس سے سائن آؤٹ ہو جائیں گے</translation>
 <translation id="6206311232642889873">تصویر &amp;کاپی کریں</translation>
@@ -5837,6 +5848,7 @@
 <translation id="7328162502911382168">(<ph name="COUNT" />)</translation>
 <translation id="732845903678043302">{BOOKMARK_COUNT,plural, =1{‏‫1 بُک مارک صرف اس آلے پر محفوظ ہے۔ اپنے دیگر آلات پر اس کا استعمال کرنے کیلئے، اسے اپنے Google اکاؤنٹ میں محفوظ کریں۔}other{‏‫{BOOKMARK_COUNT} بُک مارکس صرف اس آلے پر محفوظ ہیں۔ اپنے دیگر آلات پر ان کا استعمال کرنے کیلئے، انہیں اپنے Google اکاؤنٹ میں محفوظ کریں۔}}</translation>
 <translation id="7328867076235380839">غلط مجموعہ</translation>
+<translation id="7329498115253166766">آپ کا دوسرا کمپیوٹر مزید محفوظ کردہ معلومات کے ساتھ ایک مختلف اکاؤنٹ استعمال کرتا ہے۔ آپ اس کمپیوٹر پر بھی وہ اکاؤنٹ استعمال کر سکتے ہیں۔ آپ کے موجودہ ٹیبز کھلے رہیں گے۔</translation>
 <translation id="733058866272972585">اس سائٹ کو تحفظ یافتہ مواد چلانے کے لیے شناخت کنندگان کے استعمال سے بلاک کر دیا گیا ہے۔</translation>
 <translation id="7332618715997319332">شروع ہو گئی</translation>
 <translation id="7335974957018254119">درج ذیل کے لیے املا کی جانچ کا استعمال کریں</translation>
@@ -6113,6 +6125,7 @@
 <translation id="7627749368210392160">سائٹس آپ کے مقامی نیٹ ورک پر موجود دیگر آلات تک رسائی حاصل کرنے کیلئے اس خصوصیت کا استعمال کر سکتی ہیں</translation>
 <translation id="7629206210984165492">مغلوب</translation>
 <translation id="7631887513477658702">اس قسم کی فائلیں &amp;ہمیشہ کھولیں</translation>
+<translation id="7634098349019154859">‏‫Drive کھولیں</translation>
 <translation id="7635048370253485243">آپ کے منتظم کے ذریعے پن کردہ</translation>
 <translation id="7635733478696751470">متعلقہ ٹیبز کو گروپ بند کرنے کیلئے دایاں کلک کریں</translation>
 <translation id="7636175154537919400">عارضی طور پر دیگر ٹیبز کو چھپانے کے لیے دایاں کلک کریں</translation>
@@ -6429,6 +6442,7 @@
 <translation id="798779949890829624">یہ ترتیب آپ کے منتظم کے زیر انتظام ہے</translation>
 <translation id="7988355189918024273">ایکسیسبیلٹی کی خصوصیات کو فعال کریں</translation>
 <translation id="7992462686695281167">‫&amp;پوشیدگی</translation>
+<translation id="7995510082635820598">آپ ٹیب سیاق و سباق کا مینو کھول کر اور "ٹیبز کو عمودی طور پر دکھائیں" کو منتخب کر کے اپنے ٹیبز کو سائیڈ پر منتقل کر سکتے ہیں</translation>
 <translation id="7997826902155442747">کارروائی کی ترجیح</translation>
 <translation id="7998701048266085837">URLs</translation>
 <translation id="7999229196265990314">مندرجہ ذیل فائلز بنائی گئیں:
@@ -7286,6 +7300,7 @@
 <translation id="8904787158537906492">لنک کلپ بورڈ پر کاپی ہو گیا</translation>
 <translation id="890518297681039136">آپریشن نامعلوم وجہ کی بناء پر ناکام ہو گیا۔</translation>
 <translation id="8905253417215700291">‫<ph name="GOOGLE_PASSWORD_MANAGER" /> نے اس ویب سائٹ کے لیے ایک مضبوط پاس ورڈ تخلیق کیا ہے</translation>
+<translation id="8905373190779815968">‏آلہ پر AI کے لیے تاثرات بھیجیں</translation>
 <translation id="890616557918890486">ماخذ تبدیل کریں</translation>
 <translation id="8909833622202089127">سائٹ آپ کا مقام ٹریک کر رہی ہے</translation>
 <translation id="8911478306361447917">آپ کی خصوصیت اور ایکسٹینشن کے شارٹ کٹس</translation>

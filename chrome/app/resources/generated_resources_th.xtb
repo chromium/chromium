@@ -295,6 +295,7 @@
 <translation id="1285484354230578868">จัดเก็บข้อมูลในบัญชี Google ไดรฟ์</translation>
 <translation id="1286901453440314450">ใบรับรองที่ไม่น่าเชื่อถือ</translation>
 <translation id="1288235441231062220">ถึงขีดจำกัดจำนวนอักขระที่ <ph name="MAX_CHARS" /> ตัวแล้ว</translation>
+<translation id="1291216973208695748">ส่งความคิดเห็นเพิ่มเติม</translation>
 <translation id="1293556467332435079">ไฟล์</translation>
 <translation id="12951065153783848">องค์กรของคุณเป็นผู้จัดการบัญชีของคุณ</translation>
 <translation id="129553762522093515">เพิ่งปิด</translation>
@@ -6073,6 +6074,7 @@
 <translation id="7568014768212280234">กลุ่มแท็บเต็มแล้ว สมาชิกใหม่จึงเข้าร่วมโดยใช้ลิงก์ไม่ได้</translation>
 <translation id="756876171895853918">ปรับแต่งรูปโปรไฟล์</translation>
 <translation id="7568790562536448087">การอัปเดต</translation>
+<translation id="7569074589409043705">เขียนความคิดเห็น</translation>
 <translation id="7569983096843329377">สีดำ</translation>
 <translation id="7573594921350120855">โดยปกติแล้วเว็บไซต์จะใช้กล้องวิดีโอของคุณเพื่อช่วยให้ฟีเจอร์สื่อสารดำเนินการได้ เช่น วิดีโอแชท</translation>
 <translation id="7576690715254076113">เรียง</translation>
@@ -6221,6 +6223,7 @@
 <translation id="7744047395460924128">ดูประวัติการพิมพ์</translation>
 <translation id="7744192722284567281">พบในการละเมิดข้อมูล</translation>
 <translation id="7745554356330788383">โหลดหน้านี้ซ้ำเพื่อใช้การตั้งค่าที่อัปเดตสำหรับ "<ph name="EXTENSION_NAME" />" ในเว็บไซต์นี้</translation>
+<translation id="7746547737780904959">ค่าที่กำหนดล่วงหน้า</translation>
 <translation id="7750228210027921155">การแสดงภาพซ้อนภาพ</translation>
 <translation id="7751260505918304024">แสดงทั้งหมด</translation>
 <translation id="7752832973194460442">ข้อมูลแอป Android</translation>
