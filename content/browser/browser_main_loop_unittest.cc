@@ -16,6 +16,7 @@
 #include "base/system/sys_info.h"
 #include "base/task/execution_fence.h"
 #include "base/task/lazy_thread_pool_task_runner.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/mock_callback.h"
 #include "base/test/multiprocess_test.h"
@@ -74,6 +75,12 @@ class ScopedBrowserMainLoopTestEnv {
     }
     base::ThreadPoolInstance::Get()->JoinForTesting();
     base::ThreadPoolInstance::Set(nullptr);
+    // BrowserTaskExecutor::ResetForTesting() destroys the UI thread's
+    // MainThreadDefaultHandle, which intentionally leaks its task runner.
+    // Release it now that the pool threads are joined, as TaskEnvironment
+    // does, so that the next test in this process can install its own.
+    base::SingleThreadTaskRunner::MainThreadDefaultHandle::
+        ReleaseLeakedForTesting();
   }
 
   const base::CommandLine* GetProcessCommandLine() {
