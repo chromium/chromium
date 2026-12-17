@@ -54,6 +54,8 @@ Many tools have their own `README.md` files with more detailed information.
     not in this directory. However, some in-tree tools exist.
 *   **`crates/`**: Scripts for managing third-party Rust libraries (crates) from
     `crates.io`.
+*   **`crowbar/`**: Shared build tool package specifications for Crowbar
+    third-party dependency workflows. See [crowbar/README.md](crowbar/README.md).
 
 ### Performance Analysis & Debugging
 

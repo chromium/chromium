@@ -1,0 +1,25 @@
+upstream {
+  timestamp: "2026-11-25T11:43:47Z"
+  artifacts {
+    cipd {
+      package: "crowbar/chromium/infra/infra/3pp/cpython3/linux-amd64"
+      instance: "Px6gbNrfsJ-MC-yvkdweBg3Znr8cT2xxvXiaEnNNF38C"
+    }
+  }
+}
+stages {
+  input {
+    condition: "host.is_linux() && host.arch == 'amd64'"
+    executable: true
+  }
+  output {
+    storage {
+      none {}
+    }
+  }
+}
+latest {
+  cipd {
+    package: "crowbar/chromium/infra/infra/3pp/cpython3/linux-amd64"
+  }
+}
