@@ -19,6 +19,7 @@
 #include "content/public/browser/web_ui_data_source.h"
 #include "mojo/public/cpp/bindings/message.h"
 #include "services/network/public/mojom/content_security_policy.mojom.h"
+#include "ui/base/webui/web_ui_util.h"
 #include "ui/webui/webui_util.h"
 #include "url/gurl.h"
 
@@ -70,21 +71,21 @@ DrivePickerUntrustedHostUI::DrivePickerUntrustedHostUI(content::WebUI* web_ui)
       source, kDrivePickerHostUntrustedResources,
       IDR_DRIVE_PICKER_HOST_UNTRUSTED_DRIVE_PICKER_HOST_UNTRUSTED_HTML);
 
-  source->AddLocalizedString("driveDisclaimerError",
-                             IDS_NTP_DRIVE_DISCLAIMER_ERROR);
-  source->AddLocalizedString("driveDisclaimerTryAgain",
-                             IDS_NTP_DRIVE_DISCLAIMER_TRY_AGAIN);
-  source->AddLocalizedString("cancel", IDS_CANCEL);
-  source->AddLocalizedString("glicDrivePickerRecentTabLabel",
-                             IDS_GLIC_DRIVE_PICKER_RECENT_TAB_LABEL);
-  source->AddLocalizedString("glicDrivePickerMyDriveTabLabel",
-                             IDS_GLIC_DRIVE_PICKER_MY_DRIVE_TAB_LABEL);
-  source->AddLocalizedString("glicDrivePickerSharedDrivesTabLabel",
-                             IDS_GLIC_DRIVE_PICKER_SHARED_DRIVES_TAB_LABEL);
-  source->AddLocalizedString("glicDrivePickerSharedWithMeTabLabel",
-                             IDS_GLIC_DRIVE_PICKER_SHARED_WITH_ME_TAB_LABEL);
-  source->AddLocalizedString("glicDrivePickerStarredTabLabel",
-                             IDS_GLIC_DRIVE_PICKER_STARRED_TAB_LABEL);
+  static constexpr webui::LocalizedString kStrings[] = {
+      {"driveDisclaimerError", IDS_NTP_DRIVE_DISCLAIMER_ERROR},
+      {"driveDisclaimerTryAgain", IDS_NTP_DRIVE_DISCLAIMER_TRY_AGAIN},
+      {"cancel", IDS_CANCEL},
+      {"glicDrivePickerRecentTabLabel", IDS_GLIC_DRIVE_PICKER_RECENT_TAB_LABEL},
+      {"glicDrivePickerMyDriveTabLabel",
+       IDS_GLIC_DRIVE_PICKER_MY_DRIVE_TAB_LABEL},
+      {"glicDrivePickerSharedDrivesTabLabel",
+       IDS_GLIC_DRIVE_PICKER_SHARED_DRIVES_TAB_LABEL},
+      {"glicDrivePickerSharedWithMeTabLabel",
+       IDS_GLIC_DRIVE_PICKER_SHARED_WITH_ME_TAB_LABEL},
+      {"glicDrivePickerStarredTabLabel",
+       IDS_GLIC_DRIVE_PICKER_STARRED_TAB_LABEL},
+  };
+  source->AddLocalizedStrings(kStrings);
   source->UseStringsJs();
 
   source->AddFrameAncestor(GURL(chrome::kChromeUIDrivePickerHostURL));
