@@ -40,6 +40,7 @@ Niektoré funkcie nemusia byť k dispozícii a zmeny vykonané v predvoľbách s
 <translation id="1330562121671411446">Rozpoznať jazyk</translation>
 <translation id="1344429655882689538">{COUNT,plural, =1{Rozšírená ochrana vyžaduje, aby ste na použitie aktualizácie znova spustili Chromium. Je otvorené okno inkognito alebo izolované okno. Po opätovnom spustení sa znova neotvorí.}few{Rozšírená ochrana vyžaduje, aby ste na použitie aktualizácie znova spustili Chromium. V rámci profilov sú otvorené # okná inkognito a izolované okná. Po opätovnom spustení sa znova neotvoria.}many{Advanced Protection requires that you relaunch Chromium to apply an update. There are # Incognito and Isolated windows open across profiles. They won't reopen after you relaunch.}other{Rozšírená ochrana vyžaduje, aby ste na použitie aktualizácie znova spustili Chromium. V rámci profilov je otvorených # okien inkognito a izolovaných okien. Po opätovnom spustení sa znova neotvoria.}}</translation>
 <translation id="1345251407431278948">Pripnuté! K vyhľadávaniu podľa obrázkov máte opäť prístup pomocou nového tlačidla na paneli s nástrojmi.</translation>
+<translation id="1371721670344140302">Ak v prehliadači Chromium prestanete používať účet <ph name="USER_EMAIL" />, nebudete môcť v telefóne pokračovať tam, kde ste prestali.</translation>
 <translation id="1383876407941801731">Vyhľadávanie</translation>
 <translation id="141901961143729572">Zdieľajte svoje názory</translation>
 <translation id="1465192221147974788">Ak chcete zdieľať okno, povoľte prehliadaču Chromium nahrávať obrazovku v nastaveniach systému.</translation>
@@ -164,6 +165,7 @@ Niektoré funkcie nemusia byť k dispozícii a zmeny vykonané v predvoľbách s
 <translation id="2635452620547538388">Ak chcete používať a ukladať údaje prehliadača Chromium vo svojom účte <ph name="ACCOUNT_EMAIL" />, overte svoju totožnosť</translation>
 <translation id="2637732208198500597">{COUNT,plural, =0{Rozšírená ochrana vyžaduje na použitie aktualizácie, aby ste znova spustili Chromium}=1{Rozšírená ochrana vyžaduje na použitie aktualizácie, aby ste znova spustili Chromium. Okno inkognito sa znova neotvorí.}few{Rozšírená ochrana vyžaduje na použitie aktualizácie, aby ste znova spustili Chromium. # okná inkognito sa znova neotvoria.}many{Advanced Protection requires that you relaunch Chromium to apply an update. Your # Incognito windows won't reopen.}other{Rozšírená ochrana vyžaduje na použitie aktualizácie, aby ste znova spustili Chromium. # okien inkognito sa znova neotvorí.}}</translation>
 <translation id="263863604136125912">Spustiť prehliadač Chromium</translation>
+<translation id="2640178793698001348">Ak v prehliadači Chromium prestanete používať účet <ph name="USER_EMAIL" />, nebudete môcť v inom zariadení pokračovať tam, kde ste prestali.</translation>
 <translation id="2648074677641340862">V priebehu inštalácie sa vyskytla chyba operačného systému. Stiahnite prehliadač Chromium znova.</translation>
 <translation id="2676569452213089702">Jednoducho otvárajte Gemini v prehliadači Chromium v celom zariadení, a to aj vtedy, keď je Chromium minimalizovaný.</translation>
 <translation id="2711502716910134313">Karta Chromium</translation>
@@ -257,6 +259,7 @@ Niektoré funkcie nemusia byť k dispozícii a zmeny vykonané v predvoľbách s
 <translation id="3728124580182886854">Prepojte Chromium a ďalšie služby Googlu na prispôsobenie a ďalšie účely</translation>
 <translation id="3729187154190517324">Pridajte viac kariet, súborov a nástrojov pomocou tlačidla „Pridať kartu a ďalšie položky“ a spresnite si tak vyhľadávanie.</translation>
 <translation id="3751920144677881410">Tlačidlom Vyhľadávanie na bočnom paneli môžete z panela s nástrojmi znova otvoriť Vyhľadávanie na bočnom paneli a klásť otázky počas prehliadania</translation>
+<translation id="3752825155028161026">Ovládajte, ako sa história prehliadania používa s inými vašimi údajmi v službách Googlu. Ak chcete mať prispôsobenejšie prostredia, zapnite aktivitu na internete a v aplikáciách a nastavte, aby zahŕňala históriu a aktivitu z prehliadača Chromium.</translation>
 <translation id="3788675262216168505">Spravovať profily prehliadača Chromium</translation>
 <translation id="3790262771324122253">Prečo Chromium blokuje niektoré stiahnuté súbory</translation>
 <translation id="3793196697433239004">Využíva priestor zariadenia. Chromium odstraňuje nepoužívané modely umelej inteligencie po 45 dňoch alebo keď je málo priestoru</translation>
@@ -335,6 +338,7 @@ Niektoré funkcie nemusia byť k dispozícii a zmeny vykonané v predvoľbách s
 <translation id="4549180975214802957">Nahláste web, ktorý považujete za škodlivý, a pomôžte tak zlepšiť bezpečnosť na internete pre všetkých.</translation>
 <translation id="4570813286784708942">Prehliadač Chromium toto sťahovanie zablokoval, pretože ste vypli Bezpečné prehliadanie a súbor sa nedá overiť</translation>
 <translation id="4583692638088316420">Vyskúšajte Google Lens s prehliadačom Chromium v telefóne</translation>
+<translation id="4585792140112663256">Ak chcete v prehliadači Chromium používať oba účty, vytvorte nový profil.</translation>
 <translation id="4594305310729380060">Do Správcu hesiel v tomto zariadení</translation>
 <translation id="459535195905078186">Aplikácie Chromium</translation>
 <translation id="4598116752460667024">Vyhľadajte v zozname ľubovoľný postup.</translation>
@@ -348,6 +352,7 @@ Niektoré funkcie nemusia byť k dispozícii a zmeny vykonané v predvoľbách s
 <translation id="4673151026126227699">Ak zdieľate aj prehľady používania prehliadača Chromium, nachádzajú sa v nich webové adresy, ktoré navštívite</translation>
 <translation id="4673710618874938871">Prihlásili ste sa ako <ph name="USER_NAME" />, členstvo. Otvoriť ponuku účtu</translation>
 <translation id="4677944499843243528">Zdá sa, že profil používa ďalší proces prehliadača Chromium (<ph name="PROCESS_ID" />) na inom počítači (<ph name="HOST_NAME" />). Prehliadač Chromium daný profil uzamkol, aby sa nepoškodil. Ak s istotou viete, že tento profil nepoužívajú žiadne iné procesy, môžete ho odomknúť a prehliadač Chromium znova spustiť.</translation>
+<translation id="4678301364380025386">Ak v prehliadači Chromium prestanete používať účet <ph name="USER_EMAIL" />, nebudete môcť v tablete pokračovať tam, kde ste prestali.</translation>
 <translation id="4680828127924988555">Zrušiť inštaláciu</translation>
 <translation id="4708193446201257833">Kým máte aktívne prihlásenie, môžete v prehliadači Chromium používať svoje heslá a ďalší obsah zo svojho účtu Google. Pomocou skratky <ph name="SHORTCUT" /> môžete zmeniť nastavenia svojich služieb Googlu.</translation>
 <translation id="4708774505295300557">Do prehliadača Chromium sa už na tomto počítači niekto prihlásil pomocou účtu <ph name="ACCOUNT_EMAIL_LAST" />. Ak chcete ponechať svoje informácie oddelené, vytvorte v prehliadači Chromium nového používateľa.</translation>
@@ -386,6 +391,7 @@ Niektoré funkcie nemusia byť k dispozícii a zmeny vykonané v predvoľbách s
 <translation id="5289287148052354622">Získať aplikáciu Chromium</translation>
 <translation id="5294316920224716406">Pri prehliadaní v režime inkognito vás bude Chromium pred načítaním webu používajúceho nezabezpečené pripojenie upozorňovať</translation>
 <translation id="5296581118566748922">Vyhľadávanie pomocou prehliadača Chromium</translation>
+<translation id="5296599232588824197">Ak v prehliadači Chromium prestanete používať účet <ph name="USER_EMAIL" />, nebudete môcť v inom počítači pokračovať tam, kde ste prestali.</translation>
 <translation id="5313228254328109263">Interná služba Chromium Updater</translation>
 <translation id="5324450571874973775">Používajte ich spolu s ďalšími funkciami Gemini v prehliadači Chromium</translation>
 <translation id="5346389065299425353">Pridajte viac kariet, súborov a nástrojov a spresnite si tak vyhľadávanie</translation>
@@ -537,6 +543,7 @@ Ak stránka nefunguje podľa očakávaní, skúste optimalizáciu povoliť.</tra
 <translation id="6637855549677695722">Pri ďalšom otvorení prehliadača Chromium v zariadení <ph name="DEVICE_TYPE" /> sa vám zobrazí výzva na získanie najlepších bezpečnostných funkcií prehliadača Chromium.</translation>
 <translation id="6637908313088374648">Chromium sa teraz spúšťa pri spustení systému Windows, takže môžete okamžite začať prehliadať. Túto možnosť môžete vypnúť v nastaveniach.</translation>
 <translation id="6644846457769259194">Zariadenie sa aktualizuje (<ph name="PROGRESS_PERCENT" />)</translation>
+<translation id="6651251230970242022">Chcete zmeniť svoj účet v prehliadači Chromium späť na <ph name="USER_EMAIL" />?</translation>
 <translation id="665732753414869868">Chromium vyžaduje na vytvorenie 3D mapy vášho okolia povolený prístup ku kamere</translation>
 <translation id="6669284030132180248">Ak vo svojom účte Google ukladáte aj záložky, môžete sledovať ceny produktov v prehliadači Chromium a dostávať upozornenia na poklesy ceny</translation>
 <translation id="6676384891291319759">Prístup do siete Internet</translation>
@@ -607,6 +614,7 @@ Nové záložky sa nebudú môcť ukladať do vášho účtu, kým niektoré neo
 <translation id="7252276985725323153">Začnite prehliadať okamžite: Chromium sa teraz môže spúšťať pri spustení systému Windows.</translation>
 <translation id="7274695763216404502">Pripnuté! Vyhľadávanie podľa obrázkov môžete znova používať z panela s nástrojmi.</translation>
 <translation id="7288567540154601580">Karty a rozšírenia</translation>
+<translation id="7292471077214270524">Ak v prehliadači Chromium prestanete používať účet <ph name="USER_EMAIL" />, nebudete môcť v iných zariadeniach pokračovať tam, kde ste prestali.</translation>
 <translation id="7295544978856094497">{NUM_EXTENSIONS,plural, =1{Chromium odporúča, aby ste ho odstránili}few{Chromium odporúča, aby ste ich odstránili}many{Chromium recommends that you remove them}other{Chromium odporúča, aby ste ich odstránili}}</translation>
 <translation id="7296334833518879294">Ak chcete zdieľať zvuk systému, otvorte nastavenia systému a povoľte pre Chromium možnosť Iba zvukové nahrávky systému. Potom budete musieť Chromium reštartovať.</translation>
 <translation id="7299899569525778554">Vyhľadávanie z pracovnej plochy</translation>

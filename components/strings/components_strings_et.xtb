@@ -2858,7 +2858,6 @@ Hiljem maksmise valikute peitmiseks avage <ph name="BEGIN_LINK" />makseseaded<ph
 <translation id="5725797473946373607">Ära seda dialoogi järgmine kord kuva</translation>
 <translation id="5728246486828755318">Saab paluda kasutada printeri täiustatud funktsioone</translation>
 <translation id="5730040223043577876">Chrome soovitab teil parooli lähtestada, kui kasutasite seda ka muudel saitidel.</translation>
-<translation id="5731983613206445054">Aitate täiustatud automaattäidet täiustada</translation>
 <translation id="5735174108294025227">Kinnitatud e-posti aadressid kuvatakse siin</translation>
 <translation id="573555826359077410">Nupp Loo vorm, aktiveerige nupp, et luua teenuses Google'i vormid kiiresti uus vorm</translation>
 <translation id="5738385766833540397">Hallake, kuidas saate jälgitavate toodete puhul hinnaalanduse märguandeid</translation>
@@ -3616,7 +3615,6 @@ Hiljem maksmise valikute peitmiseks avage <ph name="BEGIN_LINK" />makseseaded<ph
 <translation id="7011763495818914549">ID-kaart</translation>
 <translation id="7012363358306927923">Hiina UnionPay</translation>
 <translation id="7013835112918108252">Võib küsida teie hiire lukustamist ja kasutamist</translation>
-<translation id="7013844825046560088">Chrome logib, kuidas te funktsiooni kasutate, näiteks teie päringud ja teie käitumine, kui nõustute soovitustega või eirate neid.</translation>
 <translation id="7014741021609395734">Suumi tase</translation>
 <translation id="7016016144157344115">Aken <ph name="WINDOW_NUMBER" /> · 1 vaheleht</translation>
 <translation id="7016992613359344582">Tasud võivad olla ühekordsed või korduvad ja need ei pruugi olla ilmselged.</translation>
@@ -4206,7 +4204,6 @@ Lisateave:
 <translation id="7968982339740310781">Kuva üksikasjad</translation>
 <translation id="7972714317346275248">PKCS 1 SHA-384 koos RSA krüpteerimisega</translation>
 <translation id="7976214039405368314">Liiga palju päringuid</translation>
-<translation id="7977029776654598145">Millal kasutada?</translation>
 <translation id="7977538094055660992">Väljundseade</translation>
 <translation id="7979463492896063081">{TIME_DIMENSION,plural, =0{<ph name="TIME_COUNT" /> min tagasi}=1{<ph name="TIME_COUNT" /> h tagasi}other{<ph name="TIME_COUNT" /> p tagasi}}</translation>
 <translation id="798134797138789862">Saab küsida luba VR-seadmete ja -andmete kasutamiseks</translation>

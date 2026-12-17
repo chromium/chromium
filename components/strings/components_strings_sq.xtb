@@ -2852,7 +2852,6 @@ Për të fshehur opsionet e "Paguaj më vonë", shko te <ph name="BEGIN_LINK" />
 <translation id="5725797473946373607">Mos e shfaq këtë dialog herën tjetër</translation>
 <translation id="5728246486828755318">Mund të kërkojë të përdorë veçoritë e përparuara të printerit</translation>
 <translation id="5730040223043577876">Chrome rekomandon rivendosjen e fjalëkalimit tënd nëse e ke ripërdorur në sajte të tjera.</translation>
-<translation id="5731983613206445054">Po ndihmon në përmirësimin e plotësimit automatik të përmirësuar</translation>
 <translation id="5735174108294025227">Adresat e verifikuara të email-it do të shfaqen këtu</translation>
 <translation id="573555826359077410">Butoni "Krijo formular". Aktivizoje për të krijuar me shpejtësi një formular të ri te "Formularët e Google"</translation>
 <translation id="5738385766833540397">Menaxho se si i merr sinjalizimet për uljet e çmimeve për produktet që monitoron</translation>
@@ -3608,7 +3607,6 @@ Për të fshehur opsionet e "Paguaj më vonë", shko te <ph name="BEGIN_LINK" />
 <translation id="7011763495818914549">Karta e identitetit</translation>
 <translation id="7012363358306927923">China UnionPay</translation>
 <translation id="7013835112918108252">Mund të kërkojë për të kyçur dhe përdorur miun tënd</translation>
-<translation id="7013844825046560088">Chrome regjistron se si e përdor veçorinë, si p.sh. kërkesat e tua dhe sjelljen tënde kur pranon ose shpërfill sugjerimet</translation>
 <translation id="7014741021609395734">Niveli i zmadhimit</translation>
 <translation id="7016016144157344115">Dritarja <ph name="WINDOW_NUMBER" /> · 1 skedë</translation>
 <translation id="7016992613359344582">Këto tarifa mund të jenë vetëm për një rast ose dhe të përsëritura, gjë që mund të mos jetë menjëherë e qartë.</translation>
@@ -4197,7 +4195,6 @@ Detaje shtesë:
 <translation id="7968982339740310781">Shiko detajet</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 me enkriptim RSA</translation>
 <translation id="7976214039405368314">Ka shumë kërkesa</translation>
-<translation id="7977029776654598145">Kur përdoret</translation>
 <translation id="7977538094055660992">Pajisja e daljes</translation>
 <translation id="7979463492896063081">{TIME_DIMENSION,plural, =0{<ph name="TIME_COUNT" /> min. më parë}=1{<ph name="TIME_COUNT" /> orë më parë}other{<ph name="TIME_COUNT" /> ditë më parë}}</translation>
 <translation id="798134797138789862">Mund të kërkojë të përdorë të dhënat dhe pajisjet e realitetit virtual</translation>

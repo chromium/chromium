@@ -293,6 +293,7 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 <translation id="1285484354230578868">Ukladať údaje v účte na Disku Google</translation>
 <translation id="1286901453440314450">Nedôveryhodné certifikáty</translation>
 <translation id="1288235441231062220">Dosiahli ste povolený počet znakov <ph name="MAX_CHARS" /></translation>
+<translation id="1291216973208695748">Poskytnite ďalšiu spätnú väzbu</translation>
 <translation id="1293556467332435079">Súbory</translation>
 <translation id="12951065153783848">Váš účet spravuje vaša organizácia</translation>
 <translation id="129553762522093515">Nedávno zatvorené</translation>
@@ -629,6 +630,7 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 <translation id="1677306805708094828">Rozšírenie <ph name="EXTENSION_TYPE_PARAMETER" /> sa nedá pridať</translation>
 <translation id="1678849866171627536">Nepodarilo sa skontrolovať. Tento súbor môže byť vírus alebo malvér.</translation>
 <translation id="1679068421605151609">Nástroje pre vývojárov</translation>
+<translation id="1680276953419215057">Vytvorte profil pre účet, ktorý používate v druhom počítači</translation>
 <translation id="1682195225331129001">Vyskúšať</translation>
 <translation id="1682548588986054654">Nové okno inkognito</translation>
 <translation id="1682867089915960590">Chcete zapnúť prehliadanie Caret?</translation>
@@ -885,6 +887,7 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 <translation id="1949332606889020901">Identifikátory pádov</translation>
 <translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> aktuálne)</translation>
 <translation id="1949980990364952348">Názov aplikácie</translation>
+<translation id="1950875465199125152">Karty môžete presunúť späť na stranu tak, že kliknete pravým tlačidlom na panel kariet a vyberiete Zobrazovať karty zvisle</translation>
 <translation id="1951823516285577843">Nájsť alternatívu</translation>
 <translation id="1953626242273481999">Chcete povoliť vzdialené ladenie?</translation>
 <translation id="1953796913175502363">Nastavenie pracovného profilu</translation>
@@ -2749,6 +2752,7 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 <translation id="3920938867981797493">Pravidlá aktualizátora</translation>
 <translation id="3921132130819999051">Nechajte Chrome prehliadať za vás</translation>
 <translation id="3922823422695198027">Ďalšie aplikácie sú nastavené, aby otvárali rovnaké odkazy ako <ph name="APP_NAME" />. Týmto zakážete aplikáciám <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> a <ph name="APP_NAME_4" /> otvárať podporované odkazy.</translation>
+<translation id="3922981856298530337">Prepnúť späť</translation>
 <translation id="3923676227229836009">Táto stránka má povolené zobrazovať súbory</translation>
 <translation id="3923958273791212723">Upozornenia na výkonnostné problémy</translation>
 <translation id="3924487862883651986">Odosiela webové adresy na kontrolu do Bezpečného prehliadania. Posiela tiež malú vzorku stránok, stiahnutých súborov, aktivity rozšírení a informácií o systéme, a tak pomáha objavovať nové hrozby. Dočasne prepojí tieto údaje s vaším účtom Google (keď sa prihláste), aby vás chránila v aplikáciách Google.</translation>
@@ -2983,6 +2987,7 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 <translation id="4206585797409671301">Môže zobrazovať žiadosti</translation>
 <translation id="4207638506590582629"><ph name="DEVICE_NAME" /> (<ph name="LAST_ACTIVE_TIME" />)</translation>
 <translation id="4207932031282227921">Vyžaduje sa povolenie, reagujte stlačením tlačidla F6</translation>
+<translation id="4208735142505895994">Bol vytvorený profil pre účet <ph name="USER_EMAIL" />. Profily môžete prepínať v tejto ponuke.</translation>
 <translation id="4209092469652827314">Veľké</translation>
 <translation id="4209247656298167054">Žiadna aktualizácia</translation>
 <translation id="4209251085232852247">Vypnuté</translation>
@@ -3041,6 +3046,7 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 <translation id="4265517943561857930">Zapnúť zvuk horného webu</translation>
 <translation id="426564820080660648">Ak chcete skontrolovať aktualizácie, použite sieť ethernet, Wi‑Fi alebo mobilnú sieť.</translation>
 <translation id="426652736638196239">Toto číslo IBAN sa uloží iba do tohto zariadenia</translation>
+<translation id="4266880267902413153">Keď je táto možnosť zapnutá, údaje sa ukladajú do vášho účtu Google (<ph name="EMAIL" />) a môžete ich používať vo všetkých svojich zariadeniach. Keď je vypnutá, údaje sa ukladajú iba do tohto zariadenia.</translation>
 <translation id="4267792239557443927">{COUNT,plural, =0{Nenašli sa žiadne heslá}=1{Našiel sa 1 výsledok}few{Našli sa {COUNT} výsledky}many{{COUNT} results found}other{Našlo sa {COUNT} výsledkov}}</translation>
 <translation id="4268168858499812335">Dostupné odkazy na weby</translation>
 <translation id="4268516942564021145">Toto nastavenie nie je k dispozícii pre váš účet.</translation>
@@ -3513,6 +3519,7 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 <translation id="4777866634702576038">Chcete odstrániť skupinu kariet?</translation>
 <translation id="4778630024246633221">Správca certifikátov</translation>
 <translation id="4778653490315793244">Zatiaľ nie je čo zobraziť</translation>
+<translation id="4778654838507641640">Prepnite na účet, ktorý používate v druhom počítači</translation>
 <translation id="4779083564647765204">Lupa</translation>
 <translation id="4779136857077979611">Onigiri</translation>
 <translation id="4780321648949301421">Uložiť stránku ako...</translation>
@@ -3686,6 +3693,7 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 <translation id="4954652437333037880">Súbor</translation>
 <translation id="4954831709600868883">Spýtajte sa na <ph name="TEXT" /></translation>
 <translation id="4956593309300508411">Chcete zastaviť zdieľanie?</translation>
+<translation id="4957834029862932650">V svojom druhom počítači používate iný účet, v ktorom je viac uložených informácií. Ak chcete tento účet preniesť do tohto počítača, vytvorte profil v novom okne. Aktuálne karty zostanú otvorené.</translation>
 <translation id="4958009531430054995">Chcete uložiť do priečinka iba v tomto zariadení?</translation>
 <translation id="4958931830785526368">Vypnúť zvuk dolného webu</translation>
 <translation id="4959262764292427323">Heslá sa ukladajú do účtu Google, takže ich môžete používať v ľubovoľnom zariadení</translation>
@@ -3720,6 +3728,7 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 <translation id="4992066212339426712">Zapnúť zvuk</translation>
 <translation id="4994754230098574403">Nastavuje sa</translation>
 <translation id="4995676741161760215">Zapnuté, rozšírenie je povolené</translation>
+<translation id="4996607983523315798">Prepnúť späť</translation>
 <translation id="4997086284911172121">Žiadne internetové pripojenie.</translation>
 <translation id="4999850761179946438">Spýtať sa Gemini na tento obrázok</translation>
 <translation id="5001526427543320409">Súbory cookie tretích strán</translation>
@@ -4021,6 +4030,7 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 <translation id="5340787663756381836">&amp;Nájsť a upraviť</translation>
 <translation id="534449933710420173">Priečinok bez názvu</translation>
 <translation id="5345916423802287046">Spustiť aplikáciu pri prihlásení</translation>
+<translation id="5346502268358693029">Keď je táto možnosť zapnutá, údaje sa ukladajú do vášho účtu Google (<ph name="EMAIL" />) a môžete ich používať vo všetkých svojich zariadeniach. Keď je vypnutá, údaje sa ukladajú iba do tohto zariadenia. Možnosti synchronizácie v systéme ChromeOS nájdete v <ph name="LINK_BEGIN" />nastaveniach systému ChromeOS<ph name="LINK_END" />.</translation>
 <translation id="5350116201946341974">Rozmarná</translation>
 <translation id="535123479159372765">Text bol skopírovaný z iného zariadenia</translation>
 <translation id="5352257124367865087">Spravovať povolenia webu</translation>
@@ -4607,6 +4617,7 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 <translation id="6022659036123304283">Upravte si Chrome podľa seba</translation>
 <translation id="6024317249717725918">Vyhľadať snímku videa pomocou funkcie <ph name="VISUAL_SEARCH_PROVIDER" /></translation>
 <translation id="6025215716629925253">Správa Stack Trace</translation>
+<translation id="6025847581686394662">Karty môžete presunúť na stranu tak, že na niektorej karte otvoríte kontextovú ponuku a vyberiete Zobrazovať karty zvisle</translation>
 <translation id="6026819612896463875"><ph name="WINDOW_TITLE" /> – Bolo pripojené zariadenie USB</translation>
 <translation id="6027945736510816438">Mysleli ste <ph name="WEBSITE" />?</translation>
 <translation id="6028117231645531007">Pridať odtlačok</translation>
@@ -4769,6 +4780,7 @@ Heslá si môžete kedykoľvek skontrolovať v službe <ph name="GOOGLE_PASSWOR
 <translation id="6200780647297916498">Umiestnenie kariet</translation>
 <translation id="6201345951596836663">Odkaz bol skopírovaný</translation>
 <translation id="6203247599828309566">Uložili ste poznámku k heslu na tomto webe. Ak ju chcete zobraziť, kliknite na ikonu kľúča.</translation>
+<translation id="6205807433466016885">Karty môžete presunúť späť na stranu tak, že kliknete pravým tlačidlom na panel kariet a vyberiete Zobrazovať karty zvisle</translation>
 <translation id="6205993460077903908"><ph name="WINDOW_TITLE" /> – mikrofón nahráva</translation>
 <translation id="6206199626856438589">Systém vás odhlási zo zobrazených webov (aj v otvorených kartách)</translation>
 <translation id="6206311232642889873">&amp;Kopírovať obrázok</translation>
@@ -5831,6 +5843,7 @@ Máte ešte # ďalších. Správca hesiel Google odporúča okamžite dané hes
 <translation id="7328162502911382168">(<ph name="COUNT" />)</translation>
 <translation id="732845903678043302">{BOOKMARK_COUNT,plural, =1{1 záložka je uložená iba v tomto zariadení. Ak ju chcete používať v ďalších zariadeniach, uložte si ju v účte Google.}few{{BOOKMARK_COUNT} záložky sú uložené iba v tomto zariadení. Ak ich chcete používať v ďalších zariadeniach, uložte si ich v účte Google.}many{{BOOKMARK_COUNT} bookmarks are saved only to this device. To use them on your other devices, save them in your Google Account.}other{{BOOKMARK_COUNT} záložiek je uložených iba v tomto zariadení. Ak ich chcete používať v ďalších zariadeniach, uložte si ich v účte Google.}}</translation>
 <translation id="7328867076235380839">Neplatná kombinácia</translation>
+<translation id="7329498115253166766">V svojom druhom počítači používate iný účet, v ktorom je viac uložených informácií. Tento účet môžete používať aj v tomto počítači. Aktuálne karty zostanú otvorené.</translation>
 <translation id="733058866272972585">Tento web má zablokované prehrávanie chráneného obsahu pomocou identifikátorov.</translation>
 <translation id="7332618715997319332">Spustené</translation>
 <translation id="7335974957018254119">Používať kontrolu pravopisu pre jazyky</translation>
@@ -6058,6 +6071,7 @@ Máte ešte # ďalších. Správca hesiel Google odporúča okamžite dané hes
 <translation id="7568014768212280234">Vaša skupina kariet je plná. Noví členovia sa nemôžu pripájať pomocou odkazu.</translation>
 <translation id="756876171895853918">Prispôsobiť avatar</translation>
 <translation id="7568790562536448087">Prebieha aktualizácia</translation>
+<translation id="7569074589409043705">Napíšte spätnú väzbu</translation>
 <translation id="7569983096843329377">Čierna</translation>
 <translation id="7573594921350120855">Weby zvyčajne používajú vašu videokameru, aby mohli poskytovať komunikačné funkcie, ako sú videohovory</translation>
 <translation id="7576690715254076113">Kompletovať</translation>
@@ -6105,6 +6119,7 @@ Máte ešte # ďalších. Správca hesiel Google odporúča okamžite dané hes
 <translation id="7627749368210392160">Weby môžu pomocou tejto funkcie získať prístup k iným zariadeniam vo vašej miestnej sieti</translation>
 <translation id="7629206210984165492">Utlmená</translation>
 <translation id="7631887513477658702">Súbory tohto typu &amp;vždy otvoriť</translation>
+<translation id="7634098349019154859">Otvoriť Disk</translation>
 <translation id="7635048370253485243">Pripnuté vaším správcom</translation>
 <translation id="7635733478696751470">Kliknutím pravým tlačidlom zoskupíte súvisiace karty</translation>
 <translation id="7636175154537919400">Kliknutím pravým tlačidlom dočasne skryjete ostatné karty</translation>
@@ -6203,6 +6218,7 @@ Máte ešte # ďalších. Správca hesiel Google odporúča okamžite dané hes
 <translation id="7744047395460924128">Zobraziť históriu tlače</translation>
 <translation id="7744192722284567281">Nájdené v rámci porušenia ochrany údajov</translation>
 <translation id="7745554356330788383">Znova načítajte túto stránku, aby sa použili aktualizované nastavenia rozšírenia <ph name="EXTENSION_NAME" /> na tomto webe</translation>
+<translation id="7746547737780904959">Predvoľby</translation>
 <translation id="7750228210027921155">Obraz v obraze</translation>
 <translation id="7751260505918304024">Zobraziť všetky</translation>
 <translation id="7752832973194460442">Informácie o aplikáciách pre Android</translation>
@@ -6419,6 +6435,7 @@ Máte ešte # ďalších. Správca hesiel Google odporúča okamžite dané hes
 <translation id="798779949890829624">Toto nastavenie spravuje váš správca.</translation>
 <translation id="7988355189918024273">Povoliť funkcie zjednodušeného ovládania</translation>
 <translation id="7992462686695281167">&amp;Inkognito</translation>
+<translation id="7995510082635820598">Karty môžete presunúť na stranu tak, že na niektorej karte otvoríte kontextovú ponuku a vyberiete Zobrazovať karty zvisle</translation>
 <translation id="7997826902155442747">Priorita procesov</translation>
 <translation id="7998701048266085837">Webové adresy</translation>
 <translation id="7999229196265990314">Boli vytvorené nasledujúce súbory:
@@ -7275,6 +7292,7 @@ Súbor kľúča uložte na bezpečné miesto. Budete ho potrebovať na vytvoreni
 <translation id="8904787158537906492">Odkaz bol skopírovaný do schránky</translation>
 <translation id="890518297681039136">Operácia sa z neznámeho dôvodu nepodarila.</translation>
 <translation id="8905253417215700291">Služba <ph name="GOOGLE_PASSWORD_MANAGER" /> vytvorila pre tento web silné heslo</translation>
+<translation id="8905373190779815968">Poslať spätnú väzbu k AI v zariadení</translation>
 <translation id="890616557918890486">Zmeniť zdroj</translation>
 <translation id="8909833622202089127">Web sleduje vašu polohu</translation>
 <translation id="8911478306361447917">Skratky funkcií a rozšírení</translation>

@@ -2858,7 +2858,6 @@ Pour masquer les options de paiement différé, accédez aux <ph name="BEGIN_LIN
 <translation id="5725797473946373607">Ne pas afficher cette boîte de dialogue la prochaine fois</translation>
 <translation id="5728246486828755318">Peut demander à utiliser les fonctionnalités avancées d'imprimante</translation>
 <translation id="5730040223043577876">L'équipe Chrome vous recommande de réinitialiser votre mot de passe si vous l'avez réutilisé sur d'autres sites.</translation>
-<translation id="5731983613206445054">Vous contribuez à améliorer la saisie automatique améliorée</translation>
 <translation id="5735174108294025227">Les adresses e-mail validées s'afficheront ici</translation>
 <translation id="573555826359077410">Bouton "Créer un formulaire" à activer pour créer rapidement un formulaire dans Google Forms</translation>
 <translation id="5738385766833540397">Gérez la réception d'alertes en cas de baisse de prix des produits que vous suivez</translation>
@@ -3616,7 +3615,6 @@ Pour masquer les options de paiement différé, accédez aux <ph name="BEGIN_LIN
 <translation id="7011763495818914549">Carte d'identité</translation>
 <translation id="7012363358306927923">China UnionPay</translation>
 <translation id="7013835112918108252">Peut demander à verrouiller et utiliser votre souris</translation>
-<translation id="7013844825046560088">Chrome enregistre la façon dont vous utilisez la fonctionnalité, par exemple vos requêtes et votre comportement lorsque vous acceptez ou ignorez les suggestions</translation>
 <translation id="7014741021609395734">Niveau de zoom</translation>
 <translation id="7016016144157344115">Fenêtre <ph name="WINDOW_NUMBER" /> · 1 onglet</translation>
 <translation id="7016992613359344582">Il peut s'agir de frais uniques ou récurrents qui ne sont pas toujours clairement signalés.</translation>
@@ -4207,7 +4205,6 @@ Informations supplémentaires :
 <translation id="7968982339740310781">Afficher les détails</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 avec chiffrement RSA</translation>
 <translation id="7976214039405368314">Trop de demandes</translation>
-<translation id="7977029776654598145">Lorsque la fonctionnalité est utilisée</translation>
 <translation id="7977538094055660992">Périphérique de sortie</translation>
 <translation id="7979463492896063081">{TIME_DIMENSION,plural, =0{Il y a <ph name="TIME_COUNT" /> min}=1{Il y a <ph name="TIME_COUNT" /> h}one{Il y a <ph name="TIME_COUNT" /> j}other{Il y a <ph name="TIME_COUNT" /> j}}</translation>
 <translation id="798134797138789862">Peut demander à utiliser des données et des appareils de réalité virtuelle</translation>

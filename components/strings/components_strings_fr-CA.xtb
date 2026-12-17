@@ -2858,7 +2858,6 @@ Vous pouvez également communiquer avec le propriétaire du site et lui suggére
 <translation id="5725797473946373607">Ne plus afficher cette boîte de dialogue la prochaine fois</translation>
 <translation id="5728246486828755318">Peut demander d'utiliser des fonctionnalités avancées de l'imprimante</translation>
 <translation id="5730040223043577876">Chrome recommande de réinitialiser votre mot de passe si vous l'avez réutilisé sur d'autres sites.</translation>
-<translation id="5731983613206445054">Vous contribuez à l'amélioration du remplissage automatique amélioré</translation>
 <translation id="5735174108294025227">Les adresses courriel validées s'afficheront ici</translation>
 <translation id="573555826359077410">Bouton Créer un formulaire, activez-le pour créer rapidement un nouveau formulaire dans Google Formulaires</translation>
 <translation id="5738385766833540397">Gérez la façon dont vous recevez des alertes de réduction pour les produits que vous suivez</translation>
@@ -3616,7 +3615,6 @@ Vous pouvez également communiquer avec le propriétaire du site et lui suggére
 <translation id="7011763495818914549">Carte d'identité</translation>
 <translation id="7012363358306927923">China UnionPay</translation>
 <translation id="7013835112918108252">Peut demander de verrouiller et d'utiliser votre souris</translation>
-<translation id="7013844825046560088">Chrome enregistre la façon dont vous utilisez cette fonctionnalité, notamment vos demandes et votre comportement lorsque vous acceptez ou ignorez les suggestions;</translation>
 <translation id="7014741021609395734">Niveau de zoom</translation>
 <translation id="7016016144157344115">Fenêtre <ph name="WINDOW_NUMBER" /> · 1 onglet</translation>
 <translation id="7016992613359344582">Ces frais peuvent être ponctuels ou récurrents, et peuvent ne pas être évidents.</translation>
@@ -4205,7 +4203,6 @@ Détails supplémentaires :
 <translation id="7968982339740310781">Afficher les détails</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 avec chiffrement RSA</translation>
 <translation id="7976214039405368314">Trop de demandes</translation>
-<translation id="7977029776654598145">Lorsqu'elle est utilisée</translation>
 <translation id="7977538094055660992">Appareil de sortie</translation>
 <translation id="7979463492896063081">{TIME_DIMENSION,plural, =0{Il y a <ph name="TIME_COUNT" /> min}=1{Il y a <ph name="TIME_COUNT" /> h}one{Il y a <ph name="TIME_COUNT" /> j}other{Il y a <ph name="TIME_COUNT" /> j}}</translation>
 <translation id="798134797138789862">Les sites peuvent demander à utiliser des données et des appareils de réalité virtuelle</translation>

@@ -2852,7 +2852,6 @@ Para ocultar as opcións de pago aprazado, vai á <ph name="BEGIN_LINK" />config
 <translation id="5725797473946373607">Non mostrar este cadro de diálogo a próxima vez</translation>
 <translation id="5728246486828755318">Pode pedir permiso para usar funcións avanzadas da impresora</translation>
 <translation id="5730040223043577876">Chrome recoméndache que restablezas o contrasinal se o reutilizaches noutros sitios.</translation>
-<translation id="5731983613206445054">Estás axudando a mellorar a función de autocompletar mellorada</translation>
 <translation id="5735174108294025227">Os enderezos electrónicos verificados mostraranse aquí</translation>
 <translation id="573555826359077410">Botón para crear un formulario. Actívao para crear rapidamente un formulario de Google</translation>
 <translation id="5738385766833540397">Xestiona como recibes as alertas de baixada de prezos para os produtos dos que fas un seguimento</translation>
@@ -3609,7 +3608,6 @@ Para ocultar as opcións de pago aprazado, vai á <ph name="BEGIN_LINK" />config
 <translation id="7011763495818914549">Documento de identidade</translation>
 <translation id="7012363358306927923">China UnionPay</translation>
 <translation id="7013835112918108252">Podes pedir permiso para bloquear e usar o rato</translation>
-<translation id="7013844825046560088">Chrome rexistra como usas a función (por exemplo, as solicitudes que fas e o comportamento que tes cando aceptas ou ignoras suxestións)</translation>
 <translation id="7014741021609395734">Nivel de zoom</translation>
 <translation id="7016016144157344115">Ventá <ph name="WINDOW_NUMBER" /> · 1 pestana</translation>
 <translation id="7016992613359344582">Ten en conta que estes cargos poden ser únicos ou periódicos e que quizais non se indiquen de forma evidente.</translation>
@@ -4198,7 +4196,6 @@ Detalles adicionais:
 <translation id="7968982339740310781">Ver detalles</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 con cifrado RSA</translation>
 <translation id="7976214039405368314">Hai demasiadas solicitudes</translation>
-<translation id="7977029776654598145">Cando se usa</translation>
 <translation id="7977538094055660992">Dispositivo de saída</translation>
 <translation id="7979463492896063081">{TIME_DIMENSION,plural, =0{Hai <ph name="TIME_COUNT" /> min}=1{Hai <ph name="TIME_COUNT" /> h}other{Hai <ph name="TIME_COUNT" /> d}}</translation>
 <translation id="798134797138789862">Pode pedirche permiso para usar datos e dispositivos de realidade virtual</translation>

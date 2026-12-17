@@ -86,6 +86,7 @@
 <translation id="1142713751288681188">Paperityyppi</translation>
 <translation id="1142965388643537393">Matkailutiedot</translation>
 <translation id="1143142264369994168">Varmenteen allekirjoittaja</translation>
+<translation id="1146282384965127227"><ph name="ORIGIN" /> on koko näytön tilassa – poistu ja katso lataus painamalla pitkään |<ph name="ACCELERATOR" />|</translation>
 <translation id="1149617035358809955">vahvista henkilöllisyytesi, jotta maksutietosi voidaan täyttää</translation>
 <translation id="1150979032973867961">Palvelin ei voinut todistaa olevansa <ph name="DOMAIN" />; tietokoneesi käyttöjärjestelmä ei luota sen suojausvarmenteeseen. Tämä voi johtua määritysvirheestä tai verkkoyhteytesi siepanneesta hyökkääjästä.</translation>
 <translation id="1151858212483238980">Voit täyttää Google Walletiin tallennetut kortit automaattisesti</translation>
@@ -2162,6 +2163,7 @@ Jos haluat piilottaa maksa myöhemmin ‑vaihtoehdot, siirry <ph name="BEGIN_LIN
 <translation id="459089498662672729">Järjestelmänvalvojan käytännössä ei suositella liittämistä lähteestä (<ph name="ORIGIN_NAME" />) tähän kohtaan</translation>
 <translation id="4592951414987517459">Yhteytesi kohteeseen <ph name="DOMAIN" /> on salattu nykyaikaisella salaustekniikalla.</translation>
 <translation id="4594403342090139922">K&amp;umoa poisto</translation>
+<translation id="4597370299599968859"><ph name="ORIGIN" /> on koko näytön tilassa – poistu ja katso lataus painamalla |<ph name="ACCELERATOR" />|</translation>
 <translation id="4598556348158889687">Tallennustilan hallinta</translation>
 <translation id="4599572944836204718">Maksa nopeammin Google Paylla, kun kortti on tallennettu. Kortin tiedot salataan Google Walletissa.</translation>
 <translation id="4603727370377253901">Lentojen varaukset</translation>
@@ -2597,6 +2599,7 @@ Jos haluat piilottaa maksa myöhemmin ‑vaihtoehdot, siirry <ph name="BEGIN_LIN
 <translation id="5286195392366054103">Käytännössä on yli <ph name="MAX_URL_PATTERNS_LIMIT" /> URL-osoitemallia. Vain <ph name="MAX_URL_PATTERNS_LIMIT" /> ensimmäistä URL-mallia käytetään.</translation>
 <translation id="5288108484102287882">Käytäntöarvojen vahvistus aiheutti varoituksia</translation>
 <translation id="5289384342738547352">Useiden dokumenttien käsittely</translation>
+<translation id="5289784771247434877"><ph name="ORIGIN" /> on koko näytön tilassa – lataus aloitettu. Näet sen painamalla |<ph name="ACCELERATOR" />|.</translation>
 <translation id="5293160437421672778">Etsi perheystävällisiä ravintoloita, joihin voi tehdä varauksia. Paikassa on oltava lasten ruokalista ja rento tunnelma</translation>
 <translation id="5298618990685278995">ensimmäinen luonnos</translation>
 <translation id="5299298092464848405">Virhe jäsennettäessä käytäntöä</translation>
@@ -2861,7 +2864,6 @@ Jos haluat piilottaa maksa myöhemmin ‑vaihtoehdot, siirry <ph name="BEGIN_LIN
 <translation id="5725797473946373607">Älä näytä tätä valintaikkunaa seuraavalla kerralla</translation>
 <translation id="5728246486828755318">Voi pyytää lupaa käyttää tulostimen lisäominaisuuksia</translation>
 <translation id="5730040223043577876">Chrome suosittelee salasanan vaihtamista, jos olet käyttänyt sitä myös muilla sivustoilla.</translation>
-<translation id="5731983613206445054">Autat kehittämään parannettua automaattista täyttöä</translation>
 <translation id="5735174108294025227">Vahvistetut sähköpostiosoitteet näkyvät täällä</translation>
 <translation id="573555826359077410">Luo lomake ‑painike, aktivoi luodaksesi uusi lomake nopeasti Google Formsissa</translation>
 <translation id="5738385766833540397">Valitse, miten saat hinnanlaskuilmoituksia seuraamistasi tuotteista</translation>
@@ -3017,6 +3019,7 @@ Jos haluat piilottaa maksa myöhemmin ‑vaihtoehdot, siirry <ph name="BEGIN_LIN
 <translation id="6008122969617370890">N-to-1-järjestys</translation>
 <translation id="6008256403891681546">JCB</translation>
 <translation id="6012135807160718387">Googlen salaus suojaa tietojasi</translation>
+<translation id="6012698719448220237"><ph name="ORIGIN" /> on koko näytön tilassa – lataus aloitettu. Näet sen vetämällä yläreunasta ja koskettamalla takaisin-painiketta</translation>
 <translation id="6014801569448771146">Tarkista salasanasi</translation>
 <translation id="6014851866995737824">Ohitettu, koska joko Käytössä- tai Ei käytössä ‑luetteloa ei löydy.</translation>
 <translation id="6015796118275082299">Vuosi</translation>
@@ -3190,6 +3193,7 @@ Jos haluat piilottaa maksa myöhemmin ‑vaihtoehdot, siirry <ph name="BEGIN_LIN
 <translation id="6287497864845330943">Ikkuna <ph name="WINDOW_NUMBER" /> · <ph name="NUM_TABS" /> välilehteä</translation>
 <translation id="628877850550444614">Alennus löydetty</translation>
 <translation id="6289939620939689042">Sivun väri</translation>
+<translation id="6292159651417905112"><ph name="ORIGIN" /> on koko näytön tilassa – lataus aloitettu. Näet sen painamalla pitkään |<ph name="ACCELERATOR" />|.</translation>
 <translation id="6292819926564202163">Hakukone Chromessa</translation>
 <translation id="6293309776179964942">JIS B5 (182 mm x 257 mm)</translation>
 <translation id="6295618774959045776">CVC:</translation>
@@ -3619,7 +3623,6 @@ Jos haluat piilottaa maksa myöhemmin ‑vaihtoehdot, siirry <ph name="BEGIN_LIN
 <translation id="7011763495818914549">Henkilöllisyyskortti</translation>
 <translation id="7012363358306927923">China UnionPay</translation>
 <translation id="7013835112918108252">Voit pyytää lupaa lukitukseen ja hiiren käyttöön</translation>
-<translation id="7013844825046560088">Chrome kirjaa ominaisuuden käyttötavan, esimerkiksi pyyntösi ja toimintasi, kun hyväksyt tai ohitat ehdotuksia</translation>
 <translation id="7014741021609395734">Zoomauksen taso</translation>
 <translation id="7016016144157344115">Ikkuna <ph name="WINDOW_NUMBER" /> · 1 välilehti</translation>
 <translation id="7016992613359344582">Veloitukset voivat olla kertaluontoisia tai toistuvia, eikä niitä välttämättä esitetä selkeästi.</translation>
@@ -4209,7 +4212,6 @@ Lisätietoja:
 <translation id="7968982339740310781">Näytä tiedot</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 ja RSA-salaus</translation>
 <translation id="7976214039405368314">Liikaa pyyntöjä</translation>
-<translation id="7977029776654598145">Käyttö</translation>
 <translation id="7977538094055660992">Tulostuslaite</translation>
 <translation id="7979463492896063081">{TIME_DIMENSION,plural, =0{<ph name="TIME_COUNT" /> min sitten}=1{<ph name="TIME_COUNT" /> h sitten}other{<ph name="TIME_COUNT" /> pv sitten}}</translation>
 <translation id="798134797138789862">Saa pyytää virtuaalitodellisuuslaitteiden ja ‑datan käyttölupaa</translation>
@@ -4259,6 +4261,7 @@ Lisätietoja:
 <translation id="8075588646978457437">Tarrapaperi</translation>
 <translation id="8075736640322370409">Luo uusi Google Sheets -taulukko nopeasti</translation>
 <translation id="8075898834294118863">Muuta sivustoasetuksia</translation>
+<translation id="8075956941117599811"><ph name="ORIGIN" /> on koko näytön tilassa – poistu ja katso lataus vetämällä yläreunasta ja koskettamalla takaisin-painiketta</translation>
 <translation id="8076492880354921740">Välilehdet</translation>
 <translation id="8077465698530018904">Poista valittu alue</translation>
 <translation id="8077669823243888800">Kirjekuori kiinalainen #8</translation>
@@ -4548,6 +4551,7 @@ Lisätietoja:
 <translation id="854892890027593466">Kirjekuori C6/C5</translation>
 <translation id="8554010658308662631">Lataa lisää</translation>
 <translation id="8554912124839363479">{NUM_PERMISSIONS,plural, =1{Nollaa lupa}other{Nollaa luvat}}</translation>
+<translation id="8556453936280060080"><ph name="SITE" /> ei ole tällä hetkellä saatavilla, koska sen varmenteessa käytetään heikkoa avainta. Verkkovirheet ja hyökkäykset ovat yleensä väliaikaisia, joten sivu toimii todennäköisesti myöhemmin.</translation>
 <translation id="8557066899867184262">CVC sijaitsee kortin takapuolella.</translation>
 <translation id="8558347880669160417">Kamera ja mikrofoni sallittu tällä kertaa</translation>
 <translation id="8559762987265718583">Verkkotunnukseen <ph name="BEGIN_BOLD" /><ph name="DOMAIN" /><ph name="END_BOLD" /> ei voi muodostaa salattua yhteyttä, koska laitteesi aika ja päivämäärä (<ph name="DATE_AND_TIME" />) ovat virheelliset.</translation>

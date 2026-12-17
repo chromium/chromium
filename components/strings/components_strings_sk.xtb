@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Načítať stránku neskôr</translation>
 <translation id="1010225406377140704">Požiadajte odosielateľa o nový odkaz</translation>
 <translation id="1011206368273183593">Pripravujú sa súbory</translation>
+<translation id="1014131330798096362">Zdá sa, že tento vzor nezodpovedá platnej doméne e‑mailovej adresy. Používatelia sa možno nebudú môcť prihlásiť alebo môžu byť odhlásení.</translation>
 <translation id="1014509239502131234">Vrátenie výsledku späť</translation>
 <translation id="1015730422737071372">Poskytnite ďalšie podrobnosti</translation>
 <translation id="1016671033299705843">Bezpečne si pridajte vodičský preukaz</translation>
@@ -2194,6 +2195,7 @@ Ak chcete skryť možnosti zaplatenia neskôr, prejdite do sekcie <ph name="BEGI
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Virtuálna realita</translation>
 <translation id="4671339777629075741">Obálka DL</translation>
+<translation id="4673368870541813206">Webová stránka odosiela údaje</translation>
 <translation id="4675391562155186035">Prístupový kľúč • váš profil Chromu</translation>
 <translation id="467662567472608290">Server nedokáže overiť, či ide o doménu <ph name="DOMAIN" />, jej bezpečnostný certifikát obsahuje chyby. Môže to byť spôsobené nesprávnou konfiguráciou alebo tým, že vaše pripojenie zachytil útočník.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> chce reagovať na udalosti dostupnosti</translation>
@@ -2854,7 +2856,6 @@ Ak chcete skryť možnosti zaplatenia neskôr, prejdite do sekcie <ph name="BEGI
 <translation id="5725797473946373607">Nabudúce toto dialógové okno nezobrazovať</translation>
 <translation id="5728246486828755318">Môže požiadať o povolenie používať pokročilé funkcie tlačiarne</translation>
 <translation id="5730040223043577876">Ak ste heslo použili aj na iných weboch, Chrome ho odporúča obnoviť.</translation>
-<translation id="5731983613206445054">Pomáhate zlepšovať vylepšené automatické dopĺňanie</translation>
 <translation id="5735174108294025227">Tu sa zobrazia overené e‑mailové adresy</translation>
 <translation id="573555826359077410">Tlačidlo Vytvoriť formulár, ktorého aktivovaním rýchlo vytvoríte nový formulár Google</translation>
 <translation id="5738385766833540397">Spravujte, ako dostávate upozornenia na pokles cien výrobkov, ktoré sledujete</translation>
@@ -3611,7 +3612,6 @@ Ak chcete skryť možnosti zaplatenia neskôr, prejdite do sekcie <ph name="BEGI
 <translation id="7011763495818914549">Doklad totožnosti</translation>
 <translation id="7012363358306927923">China UnionPay</translation>
 <translation id="7013835112918108252">Môže požiadať o uzamknutie a používanie myši</translation>
-<translation id="7013844825046560088">Chrome zaznamená, ako funkciu používate, napríklad vaše požiadavky a správanie, keď návrhy prijímate alebo ignorujete</translation>
 <translation id="7014741021609395734">Úroveň lupy</translation>
 <translation id="7016016144157344115">Okno <ph name="WINDOW_NUMBER" /> · s 1 kartou</translation>
 <translation id="7016992613359344582">Tieto poplatky môžu byť jednorazové alebo opakované a nemusia byť predvídateľné.</translation>
@@ -4201,7 +4201,6 @@ Ak chcete skryť možnosti zaplatenia neskôr, prejdite do sekcie <ph name="BEGI
 <translation id="7968982339740310781">Zobraziť podrobnosti</translation>
 <translation id="7972714317346275248">Štandard PKCS #1 SHA-384 so šifrovaním RSA</translation>
 <translation id="7976214039405368314">Príliš veľa žiadostí</translation>
-<translation id="7977029776654598145">Keď sa používa</translation>
 <translation id="7977538094055660992">Zariadenie výstupu</translation>
 <translation id="7979463492896063081">{TIME_DIMENSION,plural, =0{Pred <ph name="TIME_COUNT" /> min}=1{Pred <ph name="TIME_COUNT" /> h}few{Pred <ph name="TIME_COUNT" /> d.}many{Pred <ph name="TIME_COUNT" /> d.}other{Pred <ph name="TIME_COUNT" /> d.}}</translation>
 <translation id="798134797138789862">Môže žiadať o povolenie používať zariadenia a dáta virtuálnej reality</translation>
@@ -4457,6 +4456,7 @@ Ak chcete skryť možnosti zaplatenia neskôr, prejdite do sekcie <ph name="BEGI
 <translation id="8406071103346257942">zabrániť používaniu zámky obrazovky pri vypĺňaní hesiel</translation>
 <translation id="8407618705357144341">Pripojenie k službe Microsoft Entra:</translation>
 <translation id="8409413588194360210">obslužné nástroje platieb</translation>
+<translation id="8410622133567216434">Obsah odosielaný stránkami, ktoré navštívite na určitých weboch, napríklad požiadavky na pozadí, údaje zadané do formulárov alebo pokyny, sa posiela na analýzu do služby Google Cloud alebo tretím stranám. Na základe pravidiel vašej organizácie sa môže preverovať, či údaje neobsahujú citlivý obsah, prípadne sa môžu údaje ukladať, aby ich mohol správca skontrolovať.</translation>
 <translation id="8410956920192583322">Mesačne alebo v štyroch splátkach</translation>
 <translation id="8412145213513410671">Zlyhania (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Rovnakú prístupovú frázu musíte zadať dvakrát.</translation>

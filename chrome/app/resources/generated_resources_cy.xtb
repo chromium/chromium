@@ -3973,6 +3973,7 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="5240247138804326767">Trefnu Gwedd Hollt</translation>
 <translation id="5241361816687301119">Agor mewn Ffenestr &amp;Ynysig</translation>
 <translation id="5244474230056479698">Wrthi'n cysoni i <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">Mae cysoni hanes wedi'i ddiffodd ar <ph name="DEVICE_NAME" /></translation>
 <translation id="5246282308050205996">Mae <ph name="APP_NAME" /> wedi torri. Cliciwch y balŵn hwn i ailgychwyn yr ap.</translation>
 <translation id="5247243947166567755">Dewis <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">Gofyn unrhyw beth, yn y fan a'r lle, gyda Gemini yn Chrome</translation>
@@ -5309,6 +5310,7 @@ Mae gennych # cyfrinair arall sydd wedi'u darganfod. Mae Rheolwr Cyfrineiriau Go
 <translation id="6738180164164974883">Caniatáu gosod cwcis trydydd parti</translation>
 <translation id="6739153164244375709">Rendrwr Gwesteiwr Gemini</translation>
 <translation id="6739923123728562974">Dangos llwybr byr bwrdd gwaith</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 funud}zero{# mun}two{# fun}few{# mun}many{# mun}other{# mun}}</translation>
 <translation id="6744397361782514824">Cyfnewid gyda'r Wedd Chwith</translation>
 <translation id="6745569635660688171">Sgrinlun dewis rhanbarth</translation>
 <translation id="6746124502594467657">Symud i lawr</translation>
@@ -5685,6 +5687,7 @@ Mae gennych # cyfrinair arall sydd wedi'u darganfod. Mae Rheolwr Cyfrineiriau Go
 <translation id="7130680050151101667">Peidio â dangos y cerdyn hwn</translation>
 <translation id="7131040479572660648">Darllen eich data ar <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> a <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Ychwanegu tuda&amp;len…</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Ffenestr · 1 tab}zero{Ffenestr · # tab}two{Ffenestr · # dab}few{Ffenestr · # thab}many{Ffenestr · # thab}other{Ffenestr · # tab}}</translation>
 <translation id="7133176876277573225">Gall Gemini Enterprise eich helpu i lywio gwefannau, llenwi ffurflenni, neu wneud tasgau eraill rydych yn eu rhoi iddo.</translation>
 <translation id="7134227297966612037">Gofyn Am y Dudalen Hon</translation>
 <translation id="7134951043985383439">Ffeil beryglus wedi'i lawrlwytho</translation>

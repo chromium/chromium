@@ -1469,7 +1469,7 @@
 <translation id="3453962258458347894">इतनी बार कोशिश की गई</translation>
 <translation id="3461266716147554923"><ph name="URL" /> वे लेख और इमेज देखना चाहता है जिन्हें क्लिपबोर्ड पर कॉपी किया गया है</translation>
 <translation id="3461824795358126837">हाइलाइटर</translation>
-<translation id="3462200631372590220">बेहतर को छिपाएं</translation>
+<translation id="3462200631372590220">बेहतर सेटिंग छिपाएं</translation>
 <translation id="3462288464915106745"><ph name="CONTEXTUAL_SEARCH_OPEN_LENS_FOCUSED_FRIENDLY_MATCH_TEXT" />, इस पेज के बारे में Google से पूछने के लिए Enter दबाएं</translation>
 <translation id="3465972433695735758">इस PDF को ऐक्सेस नहीं किया जा सकता. Google के एआई की मदद से टेक्स्ट निकाला गया</translation>
 <translation id="3468054117417088249"><ph name="TAB_SWITCH_SUFFIX" />, फ़िलहाल खुला है, 'टैब' दबाएं फिर खुले टैब पर जाने के लिए Enter दबाएं</translation>
@@ -2860,7 +2860,6 @@
 <translation id="5725797473946373607">इस डायलॉग को अगली बार न दिखाएं</translation>
 <translation id="5728246486828755318">साइट, प्रिंटर की बेहतर सुविधाओं को इस्तेमाल करने की अनुमति मांग सकती है</translation>
 <translation id="5730040223043577876">अगर आपने अपने पासवर्ड का दूसरी साइटों पर दोबारा इस्तेमाल किया है, तो Chrome आपको उसे रीसेट करने का सुझाव देता है.</translation>
-<translation id="5731983613206445054">इससे ऑटोफ़िल की सुविधा को बेहतर बनाने में हमें मदद मिलती है</translation>
 <translation id="5735174108294025227">पुष्टि किए गए ईमेल पते यहां दिखेंगे</translation>
 <translation id="573555826359077410">'फ़ॉर्म बनाएं' बटन, Google Forms में जल्दी से नया फ़ॉर्म बनाने के लिए इसे चालू करें</translation>
 <translation id="5738385766833540397">मैनेज करें कि आपको ऐसे प्रॉडक्ट की कीमत में कमी से जुड़ी सूचनाएं कैसे मिलेंगी जिन्हें आपने ट्रैकिंग में रखा है</translation>
@@ -3618,7 +3617,6 @@
 <translation id="7011763495818914549">आईडी कार्ड</translation>
 <translation id="7012363358306927923">China UnionPay</translation>
 <translation id="7013835112918108252">साइट, माउस पॉइंटर को लॉक करने और उससे मिले इनपुट का इस्तेमाल करने की अनुमति मांग सकती है</translation>
-<translation id="7013844825046560088">Chrome, आपके इस सुविधा के इस्तेमाल करने के तरीके का रिकॉर्ड रखता है. जैसे, सुझावों को स्वीकार या अनदेखा करते समय आपके अनुरोध और आपका व्यवहार</translation>
 <translation id="7014741021609395734">ज़ूम लेवल</translation>
 <translation id="7016016144157344115">विंडो <ph name="WINDOW_NUMBER" /> · 1 टैब</translation>
 <translation id="7016992613359344582">ये शुल्क एक बार लगने वाले या बार-बार लगने वाले हो सकते हैं और हो सकता है कि इनके बारे में स्पष्ट जानकारी न दी जाए.</translation>
@@ -4208,7 +4206,6 @@
 <translation id="7968982339740310781">विवरण दिखाएं</translation>
 <translation id="7972714317346275248">RSA सुरक्षित करने के तरीके के साथ PKCS #1 SHA-512</translation>
 <translation id="7976214039405368314">बहुत सारे अनुरोध</translation>
-<translation id="7977029776654598145">इस्तेमाल करने पर</translation>
 <translation id="7977538094055660992">आउटपुट डिवाइस</translation>
 <translation id="7979463492896063081">{TIME_DIMENSION,plural, =0{<ph name="TIME_COUNT" /> मिनट पहले}=1{<ph name="TIME_COUNT" /> घंटा पहले}one{<ph name="TIME_COUNT" /> दिन पहले}other{<ph name="TIME_COUNT" /> दिन पहले}}</translation>
 <translation id="798134797138789862">साइट, वर्चुअल रिएलिटी डिवाइस और डेटा का इस्तेमाल करने की अनुमति मांग सकती है</translation>

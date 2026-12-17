@@ -2854,7 +2854,6 @@
 <translation id="5725797473946373607">下次不再显示此对话框</translation>
 <translation id="5728246486828755318">可以请求使用高级打印机功能</translation>
 <translation id="5730040223043577876">如果您在其他网站上重复使用了您的密码，Chrome 建议您重置该密码。</translation>
-<translation id="5731983613206445054">您正在帮助改进增强型自动填充功能</translation>
 <translation id="5735174108294025227">经过验证的邮箱将显示在此处</translation>
 <translation id="573555826359077410">“创建表单”按钮，激活它即可在 Google 表单中快速创建新表单</translation>
 <translation id="5738385766833540397">管理您所跟踪商品的降价提醒接收方式</translation>
@@ -3611,7 +3610,6 @@
 <translation id="7011763495818914549">身份证件</translation>
 <translation id="7012363358306927923">中国银联</translation>
 <translation id="7013835112918108252">可以请求锁定和使用您的鼠标</translation>
-<translation id="7013844825046560088">Chrome 会记录您对该功能的使用情况，例如您的请求以及您在面对建议时是选择接受还是忽略</translation>
 <translation id="7014741021609395734">缩放级别</translation>
 <translation id="7016016144157344115">窗口 <ph name="WINDOW_NUMBER" /> · 1 个标签页</translation>
 <translation id="7016992613359344582">这些费用可能只收取一次，也可能会周期性收取，而且可能不易察觉。</translation>
@@ -4201,7 +4199,6 @@
 <translation id="7968982339740310781">查看详情</translation>
 <translation id="7972714317346275248">PKCS #1，带有 RSA 加密的 SHA-384</translation>
 <translation id="7976214039405368314">请求次数过多</translation>
-<translation id="7977029776654598145">用途</translation>
 <translation id="7977538094055660992">输出设备</translation>
 <translation id="7979463492896063081">{TIME_DIMENSION,plural, =0{<ph name="TIME_COUNT" /> 分钟前}=1{<ph name="TIME_COUNT" /> 小时前}other{<ph name="TIME_COUNT" /> 天前}}</translation>
 <translation id="798134797138789862">可以询问能否使用虚拟现实设备和数据</translation>

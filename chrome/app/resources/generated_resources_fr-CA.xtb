@@ -295,6 +295,7 @@ Vous pouvez vérifier vos mots de passe en tout temps dans le menu <ph name="GOO
 <translation id="1285484354230578868">Stocker les données dans votre compte Google Disque</translation>
 <translation id="1286901453440314450">Certificats non fiables</translation>
 <translation id="1288235441231062220">Nombre maximum de caractères de <ph name="MAX_CHARS" /> atteint</translation>
+<translation id="1291216973208695748">Fournissez plus de commentaires</translation>
 <translation id="1293556467332435079">Fichiers</translation>
 <translation id="12951065153783848">Votre organisation gère votre compte</translation>
 <translation id="129553762522093515">Récemment fermés</translation>
@@ -6069,6 +6070,7 @@ Vous pouvez gérer les paramètres à partir du menu de la carte ou afficher plu
 <translation id="7568014768212280234">Votre groupe d'onglets est complet, les nouveaux membres ne peuvent pas se joindre avec le lien</translation>
 <translation id="756876171895853918">Personnaliser l'avatar</translation>
 <translation id="7568790562536448087">Mise à jour</translation>
+<translation id="7569074589409043705">Rédigez des commentaires</translation>
 <translation id="7569983096843329377">Noir</translation>
 <translation id="7573594921350120855">Les sites utilisent généralement votre caméra vidéo pour proposer des fonctionnalités de communication, comme le clavardage vidéo</translation>
 <translation id="7576690715254076113">Assembler</translation>
@@ -6216,6 +6218,7 @@ Vous pouvez gérer les paramètres à partir du menu de la carte ou afficher plu
 <translation id="7744047395460924128">Afficher votre historique d'impression</translation>
 <translation id="7744192722284567281">Trouvé dans une violation de données</translation>
 <translation id="7745554356330788383">Actualisez cette page pour appliquer vos paramètres mis à jour pour « <ph name="EXTENSION_NAME" /> » sur ce site</translation>
+<translation id="7746547737780904959">Préréglages</translation>
 <translation id="7750228210027921155">Incrustation d'image</translation>
 <translation id="7751260505918304024">Tout afficher</translation>
 <translation id="7752832973194460442">Informations sur l'application Android</translation>

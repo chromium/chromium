@@ -128,6 +128,7 @@ Više postavki koje upotrebljavaju podatke za poboljšanje vašeg doživljaja u 
 <translation id="1437543266176261764">Izvodi se u aplikaciji <ph name="APP_NAME" /></translation>
 <translation id="1452651021404174820">Odabir uređaja</translation>
 <translation id="1455845192930279203">Želite li svejedno preuzeti datoteku <ph name="FILE_NAME" /> (<ph name="FILE_SIZE" />) s domene <ph name="DOWNLOAD_DOMAIN" />?</translation>
+<translation id="1458392174670503936">Personalizirajte Chrome i sinkronizirajte svoje podatke na različitim uređajima</translation>
 <translation id="1460751212339734034">Uštedite vrijeme, tipkajte manje</translation>
 <translation id="146522654774760805">Zaporke i automatsko popunjavanje</translation>
 <translation id="1466383950273130737">Odaberite jezik Chromea</translation>
@@ -856,6 +857,7 @@ Vaše šifrirane podatke može pročitati samo osoba koja ima vašu šifru. Šif
 <translation id="4320177379694898372">Nema internetske veze</translation>
 <translation id="4326079409704643112">Da biste upotrebljavali i spremali Chromeove podatke spremljene na vašem Google računu, potvrdite svoj identitet</translation>
 <translation id="4335835283689002019">Sigurno je pregledavanje isključeno</translation>
+<translation id="4340891501470176587">Prijavite se u Chrome da biste mogli pristupiti svojim oznakama, zaporkama i drugim podacima na svim svojim uređajima</translation>
 <translation id="4343250402091037179">Da biste pretražili određenu web-lokaciju ili dio Chromea, u adresnu traku unesite njihov prečac, a zatim svoj preferirani tipkovni prečac.</translation>
 <translation id="4349691813584114052">Ponovno otvaranje kartica nije uspjelo</translation>
 <translation id="4351244548802238354">Zatvori dijaloški okvir</translation>

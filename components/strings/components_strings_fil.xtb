@@ -2858,7 +2858,6 @@ Para i-hide ang mga opsyon sa pay later, pumunta sa <ph name="BEGIN_LINK" />mga 
 <translation id="5725797473946373607">Huwag ipakita ang dialog na ito sa susunod</translation>
 <translation id="5728246486828755318">Puwedeng humiling na gumamit ng mga advanced na feature ng printer</translation>
 <translation id="5730040223043577876">Inirerekomenda ng Chrome na i-reset ang iyong password kung ginamit mo ito sa iba pang site.</translation>
-<translation id="5731983613206445054">Tumutulong kang pagandahin ang pinahusay na autofill</translation>
 <translation id="5735174108294025227">Lalabas dito ang mga na-verify na email address</translation>
 <translation id="573555826359077410">Button na Gumawa ng form, i-activate para mabilis na makagawa ng bagong form sa Google Forms</translation>
 <translation id="5738385766833540397">Pamahalaan kung paano mo matatanggap ang mga alerto sa pagbaba ng presyo para sa mga produktong tina-track mo</translation>
@@ -3616,7 +3615,6 @@ Para i-hide ang mga opsyon sa pay later, pumunta sa <ph name="BEGIN_LINK" />mga 
 <translation id="7011763495818914549">Identity card</translation>
 <translation id="7012363358306927923">China UnionPay</translation>
 <translation id="7013835112918108252">Puwedeng hilinging i-lock at gamitin ang iyong mouse</translation>
-<translation id="7013844825046560088">Ila-log ng Chrome kung paano mo ginagamit ang feature, gaya ng iyong mga request at gawi mo kapag tinanggap o binalewala mo ang mga suhestyon</translation>
 <translation id="7014741021609395734">Antas ng pag-zoom</translation>
 <translation id="7016016144157344115">Window <ph name="WINDOW_NUMBER" /> · 1 tab</translation>
 <translation id="7016992613359344582">Ang mga singil na ito ay maaaring isang beses lang o umuulit at maaaring hindi mo mapansin.</translation>
@@ -4206,7 +4204,6 @@ Mga karagdagang detalye:
 <translation id="7968982339740310781">Tingnan ang mga detalye</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 na May RSA Encryption</translation>
 <translation id="7976214039405368314">Masyadong maraming kahilingan</translation>
-<translation id="7977029776654598145">Kapag ginamit</translation>
 <translation id="7977538094055660992">Output device</translation>
 <translation id="7979463492896063081">{TIME_DIMENSION,plural, =0{<ph name="TIME_COUNT" /> minuto ang nakalipas}=1{<ph name="TIME_COUNT" /> oras ang nakalipas}one{<ph name="TIME_COUNT" /> araw ang nakalipas}other{<ph name="TIME_COUNT" /> na araw ang nakalipas}}</translation>
 <translation id="798134797138789862">Puwedeng hilinging gumamit ng mga virtual reality device at data</translation>

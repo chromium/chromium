@@ -2858,7 +2858,6 @@
 <translation id="5725797473946373607">Більше не показувати це вікно</translation>
 <translation id="5728246486828755318">Може просити дозвіл використовувати розширені функції принтера</translation>
 <translation id="5730040223043577876">Chrome радить скинути пароль, якщо ви застосовували його на інших сайтах.</translation>
-<translation id="5731983613206445054">Ви допомагаєте вдосконалювати покращене автозаповнення</translation>
 <translation id="5735174108294025227">Тут відображатимуться підтверджені електронні адреси</translation>
 <translation id="573555826359077410">Кнопка "Створити форму"; активуйте, щоб швидко створити нову форму в Google Формах</translation>
 <translation id="5738385766833540397">Укажіть, як ви хочете отримувати сповіщення про зниження цін на товари, які відстежуєте</translation>
@@ -3616,7 +3615,6 @@
 <translation id="7011763495818914549">Посвідчення особи</translation>
 <translation id="7012363358306927923">China UnionPay</translation>
 <translation id="7013835112918108252">Може запитувати дозвіл блокувати й використовувати мишу</translation>
-<translation id="7013844825046560088">Chrome реєструє, як ви використовуєте цю функцію, наприклад ваші запити й поведінку, коли ви приймаєте або ігноруєте пропозиції</translation>
 <translation id="7014741021609395734">Рівень масштабування</translation>
 <translation id="7016016144157344115">Вікно <ph name="WINDOW_NUMBER" /> · 1 вкладка</translation>
 <translation id="7016992613359344582">Такі стягнення можуть бути одноразовими чи регулярними й неочевидними.</translation>
@@ -4206,7 +4204,6 @@
 <translation id="7968982339740310781">Переглянути деталі</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 із шифруванням RSA</translation>
 <translation id="7976214039405368314">Забагато запитів</translation>
-<translation id="7977029776654598145">Призначення</translation>
 <translation id="7977538094055660992">Пристрій виведення</translation>
 <translation id="7979463492896063081">{TIME_DIMENSION,plural, =0{<ph name="TIME_COUNT" /> хв тому}=1{<ph name="TIME_COUNT" /> год тому}one{<ph name="TIME_COUNT" /> дн. тому}few{<ph name="TIME_COUNT" /> дн. тому}many{<ph name="TIME_COUNT" /> дн. тому}other{<ph name="TIME_COUNT" /> дн. тому}}</translation>
 <translation id="798134797138789862">Може просити дозвіл використовувати пристрої й дані віртуальної реальності</translation>

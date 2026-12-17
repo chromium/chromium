@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Kasnije učitaj stranicu</translation>
 <translation id="1010225406377140704">Zatražite novi link od pošiljaoca</translation>
 <translation id="1011206368273183593">Fajlovi se pripremaju</translation>
+<translation id="1014131330798096362">Izgleda da se ovaj šablon ne podudara sa domenom važeće imejl adrese. Može da se desi da korisnici ne mogu da se prijave ili da budu odjavljeni.</translation>
 <translation id="1014509239502131234">Rezultat se opoziva</translation>
 <translation id="1015730422737071372">Navedite dodatne detalje</translation>
 <translation id="1016671033299705843">Bezbedno dodajte vozačku dozvolu</translation>
@@ -2198,6 +2199,7 @@ Da biste sakrili opcije za kasnije plaćanje, idite u <ph name="BEGIN_LINK" />p
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Virtuelna realnost</translation>
 <translation id="4671339777629075741">Koverta DL</translation>
+<translation id="4673368870541813206">Veb-stranica šalje podatke</translation>
 <translation id="4675391562155186035">Pristupni ključ • Chrome profil</translation>
 <translation id="467662567472608290">Ovaj server ne može da dokaže da je <ph name="DOMAIN" />; njegov bezbednosni sertifikat sadrži greške. Uzrok tome je možda pogrešna konfiguracija ili napadač koji je prekinuo vezu.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> želi da odgovara na događaje pristupačnosti</translation>
@@ -2858,7 +2860,6 @@ Da biste sakrili opcije za kasnije plaćanje, idite u <ph name="BEGIN_LINK" />p
 <translation id="5725797473946373607">Ne prikazuj ovaj dijalog sledeći put</translation>
 <translation id="5728246486828755318">Može da zatraži da koristi napredne funkcije štampača</translation>
 <translation id="5730040223043577876">Chrome vam preporučuje da resetujete lozinku ako ste je koristili na drugim sajtovima.</translation>
-<translation id="5731983613206445054">Pomažete nam da unapredimo poboljšano automatsko popunjavanje</translation>
 <translation id="5735174108294025227">Verifikovane imejl adrese će se prikazivati ovde</translation>
 <translation id="573555826359077410">Dugme Napravi upitnik, aktivirajte ga da biste brzo napravili nov upitnik u Google upitnicima</translation>
 <translation id="5738385766833540397">Upravljajte načinom na koji primate obaveštenja o sniženjima za proizvode koje pratite</translation>
@@ -3615,7 +3616,6 @@ Da biste sakrili opcije za kasnije plaćanje, idite u <ph name="BEGIN_LINK" />p
 <translation id="7011763495818914549">Identifikacioni dokument</translation>
 <translation id="7012363358306927923">China UnionPay</translation>
 <translation id="7013835112918108252">Može da traži da zaključa i koristi miš</translation>
-<translation id="7013844825046560088">Chrome evidentira kako koristite tu funkciju, na primer, vaše zahteve i ponašanje kada prihvatate ili ignorišete predloge</translation>
 <translation id="7014741021609395734">Nivo zumiranja</translation>
 <translation id="7016016144157344115"><ph name="WINDOW_NUMBER" />. prozor · 1 kartica</translation>
 <translation id="7016992613359344582">Te naplate mogu da budu jednokratne ili periodične i možda nisu odmah vidljive.</translation>
@@ -4205,7 +4205,6 @@ Dodatni detalji:
 <translation id="7968982339740310781">Prikaži detalje</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 sa RSA šifrovanjem</translation>
 <translation id="7976214039405368314">Previše je zahteva</translation>
-<translation id="7977029776654598145">Kada se koristi</translation>
 <translation id="7977538094055660992">Izlazni uređaj</translation>
 <translation id="7979463492896063081">{TIME_DIMENSION,plural, =0{Pre <ph name="TIME_COUNT" /> m}=1{Pre <ph name="TIME_COUNT" /> s}one{Pre <ph name="TIME_COUNT" /> d}few{Pre <ph name="TIME_COUNT" /> d}other{Pre <ph name="TIME_COUNT" /> d}}</translation>
 <translation id="798134797138789862">Može da traži da koristi uređaje i podatke virtuelne realnosti</translation>
@@ -4461,6 +4460,7 @@ Dodatni detalji:
 <translation id="8406071103346257942">da prestane sa korišćenjem zaključavanja ekrana za popunjavanje lozinki</translation>
 <translation id="8407618705357144341">Povezivanje sa Microsoft Entra-om:</translation>
 <translation id="8409413588194360210">obrađivači plaćanja</translation>
+<translation id="8410622133567216434">Sadržaj sa stranica koje posećujete na određenim veb-sajtovima, kao što su zahtevi u pozadini, unosi u obrasce ili upiti, šalje se u Google Cloud ili trećim stranama na analizu. Na osnovu smernica organizacije, podaci mogu da se skeniraju u potrazi za osetljivim sadržajem ili da se čuvaju da bi ih administrator pregledao.</translation>
 <translation id="8410956920192583322">Mesečno ili u 4 rate</translation>
 <translation id="8412145213513410671">Otkazivanja (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Potrebno je da dvaput unesete istu pristupnu frazu.</translation>

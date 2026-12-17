@@ -86,6 +86,7 @@
 <translation id="1142713751288681188">Jenis kertas</translation>
 <translation id="1142965388643537393">Maklumat perjalanan</translation>
 <translation id="1143142264369994168">Penandatangan Sijil</translation>
+<translation id="1146282384965127227"><ph name="ORIGIN" /> dalam skrin penuh – Untuk keluar dan melihat muat turun, tekan dan tahan |<ph name="ACCELERATOR" />|</translation>
 <translation id="1149617035358809955">sahkan identiti anda supaya maklumat pembayaran anda boleh diisi</translation>
 <translation id="1150979032973867961">Pelayan ini tidak dapat membuktikan bahawa domainnya ialah <ph name="DOMAIN" />; sijil keselamatannya tidak dipercayai oleh sistem pengendalian komputer anda. Ini mungkin disebabkan oleh kesilapan konfigurasi atau penyerang yang memintasi sambungan anda.</translation>
 <translation id="1151858212483238980">Anda boleh membuat autolengkap kad yang disimpan dalam Google Wallet</translation>
@@ -2162,6 +2163,7 @@ Untuk menyembunyikan pilihan bayar kemudian, akses <ph name="BEGIN_LINK" />tetap
 <translation id="459089498662672729">Penampalan daripada <ph name="ORIGIN_NAME" /> pada lokasi ini tidak disyorkan oleh dasar pentadbir</translation>
 <translation id="4592951414987517459">Sambungan anda ke <ph name="DOMAIN" /> disulitkan menggunakan suit sifer moden.</translation>
 <translation id="4594403342090139922">&amp;Buat asal Pemadaman</translation>
+<translation id="4597370299599968859"><ph name="ORIGIN" /> dalam skrin penuh – Untuk keluar dan melihat muat turun, tekan |<ph name="ACCELERATOR" />|</translation>
 <translation id="4598556348158889687">Pengurusan storan</translation>
 <translation id="4599572944836204718">Bayar lebih pantas dengan Google Pay apabila kad anda disimpan. Butiran kad disulitkan dalam Google Wallet.</translation>
 <translation id="4603727370377253901">Tempahan penerbangan</translation>
@@ -2597,6 +2599,7 @@ Untuk menyembunyikan pilihan bayar kemudian, akses <ph name="BEGIN_LINK" />tetap
 <translation id="5286195392366054103">Dasar ini mengandungi lebih daripada <ph name="MAX_URL_PATTERNS_LIMIT" /> pola URL. Hanya <ph name="MAX_URL_PATTERNS_LIMIT" /> pola URL pertama akan digunakan.</translation>
 <translation id="5288108484102287882">Pengesahan nilai dasar telah menimbulkan amaran</translation>
 <translation id="5289384342738547352">Pengendalian berbilang dokumen</translation>
+<translation id="5289784771247434877"><ph name="ORIGIN" /> dalam skrin penuh – Muat turun dimulakan. Untuk melihat, tekan |<ph name="ACCELERATOR" />|.</translation>
 <translation id="5293160437421672778">Temukan restoran mesra keluarga yang menerima tempahan. Mestilah menyediakan menu kanak-kanak dan suasana kasual</translation>
 <translation id="5298618990685278995">draf pertama</translation>
 <translation id="5299298092464848405">Ralat semasa menghuraikan dasar</translation>
@@ -2861,7 +2864,6 @@ Untuk menyembunyikan pilihan bayar kemudian, akses <ph name="BEGIN_LINK" />tetap
 <translation id="5725797473946373607">Jangan tunjukkan dialog ini pada masa hadapan</translation>
 <translation id="5728246486828755318">Boleh meminta untuk menggunakan ciri lanjutan pencetak</translation>
 <translation id="5730040223043577876">Chrome mengesyorkan penetapan semula kata laluan jika anda menggunakan semula kata laluan itu di tapak lain.</translation>
-<translation id="5731983613206445054">Anda membantu kami meningkatkan autolengkap dipertingkatkan</translation>
 <translation id="5735174108294025227">Alamat e-mel yang disahkan akan dipaparkan di sini</translation>
 <translation id="573555826359077410">Butang buat borang, aktifkan untuk membuat borang baharu dalam Google Forms dengan pantas</translation>
 <translation id="5738385766833540397">Urus cara anda menerima makluman penurunan harga untuk produk yang anda jejaki</translation>
@@ -3017,6 +3019,7 @@ Untuk menyembunyikan pilihan bayar kemudian, akses <ph name="BEGIN_LINK" />tetap
 <translation id="6008122969617370890">Susunan N-ke-1</translation>
 <translation id="6008256403891681546">JCB</translation>
 <translation id="6012135807160718387">Penyulitan Google melindungi maklumat anda</translation>
+<translation id="6012698719448220237"><ph name="ORIGIN" /> dalam skrin penuh – Muat turun dimulakan. Untuk melihat muat turun, seret dari bahagian atas dan sentuh butang kembali</translation>
 <translation id="6014801569448771146">Semak kata laluan anda</translation>
 <translation id="6014851866995737824">Diabaikan kerana tiada senarai "dayakan" atau "lumpuhkan".</translation>
 <translation id="6015796118275082299">Tahun</translation>
@@ -3190,6 +3193,7 @@ Untuk menyembunyikan pilihan bayar kemudian, akses <ph name="BEGIN_LINK" />tetap
 <translation id="6287497864845330943">Tetingkap <ph name="WINDOW_NUMBER" /> · <ph name="NUM_TABS" /> tab</translation>
 <translation id="628877850550444614">Diskaun ditemukan</translation>
 <translation id="6289939620939689042">Warna Halaman</translation>
+<translation id="6292159651417905112"><ph name="ORIGIN" /> dalam skrin penuh – Muat turun dimulakan. Untuk melihat muat turun tersebut, tekan dan tahan |<ph name="ACCELERATOR" />|.</translation>
 <translation id="6292819926564202163">Enjin carian anda dalam Chrome</translation>
 <translation id="6293309776179964942">JIS B5</translation>
 <translation id="6295618774959045776">CVC:</translation>
@@ -3619,7 +3623,6 @@ Untuk menyembunyikan pilihan bayar kemudian, akses <ph name="BEGIN_LINK" />tetap
 <translation id="7011763495818914549">Kad pengenalan</translation>
 <translation id="7012363358306927923">China UnionPay</translation>
 <translation id="7013835112918108252">Boleh meminta untuk mengunci dan menggunakan tetikus anda</translation>
-<translation id="7013844825046560088">Chrome melog cara anda menggunakan ciri tersebut, seperti permintaan anda dan gelagat anda apabila anda menerima atau mengabaikan cadangan</translation>
 <translation id="7014741021609395734">Tahap zum</translation>
 <translation id="7016016144157344115">Tetingkap <ph name="WINDOW_NUMBER" /> · 1 tab</translation>
 <translation id="7016992613359344582">Caj ini mungkin caj sekali atau caj berulang dan mungkin tidak ketara.</translation>
@@ -4209,7 +4212,6 @@ Butiran tambahan:
 <translation id="7968982339740310781">Lihat butiran</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 Dengan Penyulitan RSA</translation>
 <translation id="7976214039405368314">Terlalu banyak permintaan</translation>
-<translation id="7977029776654598145">Apabila digunakan</translation>
 <translation id="7977538094055660992">Peranti output</translation>
 <translation id="7979463492896063081">{TIME_DIMENSION,plural, =0{<ph name="TIME_COUNT" />m yang lalu}=1{<ph name="TIME_COUNT" />j yang lalu}other{<ph name="TIME_COUNT" />h yang lalu}}</translation>
 <translation id="798134797138789862">Boleh meminta untuk menggunakan peranti dan data realiti maya</translation>
@@ -4259,6 +4261,7 @@ Butiran tambahan:
 <translation id="8075588646978457437">Kertas Pelekat Sendiri</translation>
 <translation id="8075736640322370409">Buat Google Sheets baharu dengan pantas</translation>
 <translation id="8075898834294118863">Urus tetapan laman</translation>
+<translation id="8075956941117599811"><ph name="ORIGIN" /> dalam skrin penuh – Untuk keluar dan melihat muat turun, seret dari bahagian atas dan sentuh butang kembali</translation>
 <translation id="8076492880354921740">Tab</translation>
 <translation id="8077465698530018904">Alih keluar rantau yang dipilih</translation>
 <translation id="8077669823243888800">Sampul Cina #8</translation>
@@ -4548,6 +4551,7 @@ Butiran tambahan:
 <translation id="854892890027593466">Sampul C6/C5</translation>
 <translation id="8554010658308662631">Muatkan lagi</translation>
 <translation id="8554912124839363479">{NUM_PERMISSIONS,plural, =1{Tetapkan semula kebenaran}other{Tetapkan semula kebenaran}}</translation>
+<translation id="8556453936280060080">Anda tidak boleh melawati <ph name="SITE" /> pada masa ini kerana sijil laman menggunakan kunci yang lemah. Ralat dan serangan rangkaian biasanya bersifat sementara, maka halaman ini mungkin akan berfungsi kemudian.</translation>
 <translation id="8557066899867184262">CVC terletak di belakang kad anda.</translation>
 <translation id="8558347880669160417">Kamera dan mikrofon dibenarkan pada masa ini</translation>
 <translation id="8559762987265718583">Sambungan peribadi ke <ph name="BEGIN_BOLD" /><ph name="DOMAIN" /><ph name="END_BOLD" /> tidak boleh diwujudkan kerana tarikh dan masa peranti anda (<ph name="DATE_AND_TIME" />) tidak betul.</translation>

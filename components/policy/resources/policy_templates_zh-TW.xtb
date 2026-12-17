@@ -3276,6 +3276,15 @@ PAC 樣式的字串：
 
 每個實體類型的值包括：<ph name="DEFAULT_ENUM_VALUE" />、<ph name="ENABLED_ENUM_VALUE" />、<ph name="DISABLED_ENUM_VALUE" /> 或 <ph name="LONGPRESSONLY_ENUM_VALUE" />。如果將值設為 <ph name="DEFAULT_ENUM_VALUE" />，會套用 <ph name="DEFAULT_ENUM_VALUE" /> 實體的行為。如果將值設為 <ph name="ENABLED_ENUM_VALUE" />，會偵測實體、加上底線，使用者只要輕觸或長按即可觸發動作。
 如果將值設為 <ph name="DISABLED_ENUM_VALUE" />，則無法偵測實體，也無法採取任何動作。如果將值設為 <ph name="LONGPRESSONLY_ENUM_VALUE" />，則會偵測實體，使用者只能透過長按執行動作。</translation>
+<translation id="3007580483324589978">這項政策已於 M150 淘汰，並自 M161 起不再具有任何效力，因為漫遊設定檔支援功能已移除。
+
+      在 M161 之前，如果已啟用《<ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" />》政策，這項政策會設定「<ph name="PRODUCT_NAME" />」用於儲存設定檔漫遊副本的目錄。如果停用或未設定《<ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" />》政策，系統就不會使用這項政策中儲存的值。
+
+      如要查看可用的變數清單，請前往 https://www.chromium.org/administrators/policy-list-3/user-data-directory-variables。
+
+      在非 Windows 平台上，必須設定這項政策，漫遊設定檔才能運作。
+
+      在 Windows 上，如果未設定這項政策，系統會使用預設漫遊設定檔路徑。</translation>
 <translation id="3010907817113180883">裝置活動訊號收集頻率 (以毫秒為單位)。</translation>
 <translation id="3015732569734756809">人臉操控功能啟用後，就能用頭部控制滑鼠游標，並透過臉部表情執行系統動作，不必動手就能控制裝置。
 
@@ -8473,6 +8482,11 @@ Origin-Agent-Cluster HTTP 標頭會控制文件要在 origin-keyed 代理程式�
 <translation id="6362589180545896213">停用 GPU 硬體影片解碼功能</translation>
 <translation id="6362805033373293870">允許使用分頁整理工具，但不改善 AI 模型。</translation>
 <translation id="6363485842496031347">Delete 快速鍵設定採用含有 Alt 輔助鍵的快速鍵</translation>
+<translation id="6364012476388926576">這項政策已於 M150 淘汰，並自 M161 起不再具有任何效力，因為漫遊設定檔支援功能已移除。管理員應遷移至其他設定，「<ph name="PRODUCT_NAME" />」將不再讀取或更新漫遊設定檔資料。
+
+      在 M161 之前，啟用這項設定會導致儲存在「<ph name="PRODUCT_NAME" />」設定檔中的設定 (例如書籤、自動填入資料、密碼等) 也會寫入儲存在漫遊使用者設定檔資料夾中的檔案，或管理員透過《<ph name="ROAMING_PROFILE_LOCATION_POLICY_NAME" />》政策指定的位置。啟用這項政策會停用雲端同步功能。
+
+      如果停用或未設定這項政策，系統只會使用一般本機設定檔。</translation>
 <translation id="6364336078281746235">強制將特定網址設為用前景優先等級執行</translation>
 <translation id="6366574325767783825">如果將這項政策設為 True 或不設定，<ph name="PRODUCT_NAME" /> 將接受透過 Signed HTTP Exchange 提供的網路內容。
 

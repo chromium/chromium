@@ -633,6 +633,7 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="1677306805708094828">Nismo uspeli da dodamo: <ph name="EXTENSION_TYPE_PARAMETER" /></translation>
 <translation id="1678849866171627536">Skeniranje nije uspelo. Ovaj fajl je možda virus ili malver.</translation>
 <translation id="1679068421605151609">Alatke za programere</translation>
+<translation id="1680276953419215057">Napravite profil za nalog na drugom računaru</translation>
 <translation id="1682195225331129001">Probajte</translation>
 <translation id="1682548588986054654">Novi prozor bez arhiviranja</translation>
 <translation id="1682867089915960590">Želite da uključite navigaciju kursorom?</translation>
@@ -889,6 +890,7 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="1949332606889020901">ID-ovi otkazivanja</translation>
 <translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> uživo)</translation>
 <translation id="1949980990364952348">Naziv aplikacije</translation>
+<translation id="1950875465199125152">Možete da vratite kartice na bočnu stranu tako što ćete kliknuti desnim tasterom na traku sa karticama i izabrati Prikaži kartice vertikalno</translation>
 <translation id="1951823516285577843">Pronađi alternativu</translation>
 <translation id="1953626242273481999">Želite da dozvolite daljinsko otklanjanje grešaka?</translation>
 <translation id="1953796913175502363">Podesite poslovni profil</translation>
@@ -2755,6 +2757,7 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="3920938867981797493">Smernice za program za ažuriranje</translation>
 <translation id="3921132130819999051">Dozvolite Chrome-u da pregleda za vas</translation>
 <translation id="3922823422695198027">Druge aplikacije su podešene da otvaraju iste linkove kao aplikacija <ph name="APP_NAME" />. Ovim se aplikacije <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> i <ph name="APP_NAME_4" /> onemogućavaju da otvaraju podržane linkove.</translation>
+<translation id="3922981856298530337">Vrati</translation>
 <translation id="3923676227229836009">Ova stranica može da pregleda datoteke</translation>
 <translation id="3923958273791212723">Upozorenja o problemima sa performansama</translation>
 <translation id="3924487862883651986">Šalje URL-ove u Bezbedno pregledanje na proveru. Šalje i mali uzorak stranica, preuzimanja, aktivnosti dodataka i informacija sistema da bi se otkrile nove pretnje. Privremeno povezuje te podatke sa Google nalogom kada ste prijavljeni da biste bili zaštićeni u svim Google aplikacijama.</translation>
@@ -2990,6 +2993,7 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="4206585797409671301">Dozvoljeno je prikazivanje zahteva</translation>
 <translation id="4207638506590582629"><ph name="DEVICE_NAME" /> (<ph name="LAST_ACTIVE_TIME" />)</translation>
 <translation id="4207932031282227921">Zatražena je dozvola. Pritisnite F6 da biste odgovorili</translation>
+<translation id="4208735142505895994">Profil je napravljen za <ph name="USER_EMAIL" />. Možete da promenite profil u ovom meniju.</translation>
 <translation id="4209092469652827314">Velika</translation>
 <translation id="4209247656298167054">Nema ažuriranja</translation>
 <translation id="4209251085232852247">Isključeno</translation>
@@ -3048,6 +3052,7 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="4265517943561857930">Uključi zvuk sajta u vrhu</translation>
 <translation id="426564820080660648">Da biste potražili ažuriranja, koristite eternet, WiFi ili podatke za mobilne uređaje.</translation>
 <translation id="426652736638196239">Ovaj IBAN će se sačuvati samo na ovom uređaju</translation>
+<translation id="4266880267902413153">Kada je uključeno, podaci se čuvaju na Google nalogu, <ph name="EMAIL" />, i mogu da se koriste na svim uređajima. Kada je isključeno, podaci se čuvaju samo na ovom uređaju.</translation>
 <translation id="4267792239557443927">{COUNT,plural, =0{Nije pronađena nijedna lozinka}=1{Pronađen je 1 rezultat}one{Pronađen je {COUNT} rezultat}few{Pronađena su {COUNT} rezultata}other{Pronađeno je {COUNT} rezultata}}</translation>
 <translation id="4268168858499812335">Dostupne prečice za sajtove</translation>
 <translation id="4268516942564021145">Ovo podešavanje nije dostupno za nalog.</translation>
@@ -3523,6 +3528,7 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="4777866634702576038">Želite da izbrišete grupu kartica?</translation>
 <translation id="4778630024246633221">Menadžer sertifikata</translation>
 <translation id="4778653490315793244">Nemamo šta da vam prikažemo</translation>
+<translation id="4778654838507641640">Pređite na nalog na drugom računaru</translation>
 <translation id="4779083564647765204">Zumiranje</translation>
 <translation id="4779136857077979611">Onigiri</translation>
 <translation id="4780321648949301421">Sačuvaj stranicu kao...</translation>
@@ -3697,6 +3703,7 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="4954652437333037880">Fajl</translation>
 <translation id="4954831709600868883">Upitajte o: <ph name="TEXT" /></translation>
 <translation id="4956593309300508411">Zaustavljate deljenje?</translation>
+<translation id="4957834029862932650">Na drugom računaru se koristi drugi nalog sa više sačuvanih informacija. Da biste preneli taj nalog na ovaj računar, napravite profil u novom prozoru. Aktuelne kartice ostaju otvorene.</translation>
 <translation id="4958009531430054995">Želite da sačuvate u folderu samo na ovom uređaju?</translation>
 <translation id="4958931830785526368">Isključi zvuk sajta u dnu</translation>
 <translation id="4959262764292427323">Lozinke se čuvaju na Google nalogu da biste mogli da ih koristite na bilo kom uređaju</translation>
@@ -3732,6 +3739,7 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="4994754230098574403">Podešava se</translation>
 <translation id="4995676741161760215">Uključeno, dodatak je omogućen</translation>
 <translation id="4996127101220660414">Telefon koristi drugi nalog sa više sačuvanih informacija. Taj nalog možete da koristite i na ovom računaru. Aktuelne kartice ostaju otvorene.</translation>
+<translation id="4996607983523315798">Vrati</translation>
 <translation id="4997086284911172121">Nema internet veze.</translation>
 <translation id="4999850761179946438">Pitaj Gemini o ovoj slici</translation>
 <translation id="5001526427543320409">Kolačići treće strane</translation>
@@ -4034,6 +4042,7 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="5340787663756381836">&amp;Pronađi i izmeni</translation>
 <translation id="534449933710420173">Neimenovani folder</translation>
 <translation id="5345916423802287046">Pokreni aplikaciju kada se prijavim</translation>
+<translation id="5346502268358693029">Kada je uključeno, podaci se čuvaju na Google nalogu, <ph name="EMAIL" />, i mogu da se koriste na svim uređajima. Kada je isključeno, podaci se čuvaju samo na ovom uređaju. Opcije sinhronizovanja ChromeOS-a potražite u <ph name="LINK_BEGIN" />podešavanjima ChromeOS-a<ph name="LINK_END" />.</translation>
 <translation id="5350116201946341974">Šaljivo</translation>
 <translation id="535123479159372765">Tekst je kopiran sa nekog drugog uređaja</translation>
 <translation id="5352257124367865087">Upravljajte dozvolama za sajt</translation>
@@ -4622,6 +4631,7 @@ Vodite računa da ne otkrijete nikakve osetljive informacije.</translation>
 <translation id="6022659036123304283">Prilagodite Chrome sebi</translation>
 <translation id="6024317249717725918">&amp;Pretraži kadar videa uz <ph name="VISUAL_SEARCH_PROVIDER" /></translation>
 <translation id="6025215716629925253">Stanje niza</translation>
+<translation id="6025847581686394662">Možete da premestite kartice na bočnu stranu tako što ćete otvoriti kontekstualni meni kartice i izabrati Prikaži kartice vertikalno</translation>
 <translation id="6026819612896463875"><ph name="WINDOW_TITLE" /> – USB uređaj je povezan</translation>
 <translation id="6027945736510816438">Da li ste mislili <ph name="WEBSITE" />?</translation>
 <translation id="6028117231645531007">Dodaj otisak prsta</translation>
@@ -4784,6 +4794,7 @@ Vodite računa da ne otkrijete nikakve osetljive informacije.</translation>
 <translation id="6200780647297916498">Položaj kartice</translation>
 <translation id="6201345951596836663">Link je kopiran</translation>
 <translation id="6203247599828309566">Sačuvali ste napomenu za lozinku na ovom sajtu. Da biste je videli, kliknite na ikonu ključa.</translation>
+<translation id="6205807433466016885">Možete da vratite kartice na bočnu stranu tako što ćete kliknuti desnim tasterom na traku sa karticama i izabrati Prikaži kartice vertikalno</translation>
 <translation id="6205993460077903908"><ph name="WINDOW_TITLE" /> – Mikrofon snima</translation>
 <translation id="6206199626856438589">Odjavićete se sa prikazanih sajtova, uključujući i one na otvorenim karticama</translation>
 <translation id="6206311232642889873">Kop&amp;iraj sliku</translation>
@@ -5846,6 +5857,7 @@ Imate još # ugroženih lozinki. Google menadžer lozinki preporučuje da odmah 
 <translation id="7328162502911382168">(<ph name="COUNT" />)</translation>
 <translation id="732845903678043302">{BOOKMARK_COUNT,plural, =1{1 obeleživač je sačuvan samo na ovom uređaju. Da biste ga koristili na drugim uređajima, sačuvajte ga na Google nalogu.}one{{BOOKMARK_COUNT} obeleživač je sačuvan samo na ovom uređaju. Da biste ih koristili na drugim uređajima, sačuvajte ih na Google nalogu.}few{{BOOKMARK_COUNT} obeleživača su sačuvana samo na ovom uređaju. Da biste ih koristili na drugim uređajima, sačuvajte ih na Google nalogu.}other{{BOOKMARK_COUNT} obeleživača je sačuvano samo na ovom uređaju. Da biste ih koristili na drugim uređajima, sačuvajte ih na Google nalogu.}}</translation>
 <translation id="7328867076235380839">Nevažeća kombinacija</translation>
+<translation id="7329498115253166766">Na drugom računaru se koristi drugi nalog sa više sačuvanih informacija. Taj nalog možete da koristite i na ovom računaru. Aktuelne kartice ostaju otvorene.</translation>
 <translation id="733058866272972585">Ovom sajtu nije dozvoljeno korišćenje identifikatora za puštanje zaštićenog sadržaja.</translation>
 <translation id="7332618715997319332">Započeto</translation>
 <translation id="7335974957018254119">Koristite proveru pravopisa za:</translation>
@@ -6122,6 +6134,7 @@ Imate još # ugroženih lozinki. Google menadžer lozinki preporučuje da odmah 
 <translation id="7627749368210392160">Sajtovi mogu da koriste ovu funkciju da bi pristupali drugim uređajima na lokalnoj mreži</translation>
 <translation id="7629206210984165492">Utučeno</translation>
 <translation id="7631887513477658702">&amp;Uvek otvori datoteke ovog tipa</translation>
+<translation id="7634098349019154859">Otvori Disk</translation>
 <translation id="7635048370253485243">Zakačio je administrator</translation>
 <translation id="7635733478696751470">Kliknite desnim tasterom da biste grupisali srodne kartice</translation>
 <translation id="7636175154537919400">Kliknite desnim tasterom da biste privremeno sakrili druge kartice</translation>
@@ -6439,6 +6452,7 @@ Imate još # ugroženih lozinki. Google menadžer lozinki preporučuje da odmah 
 <translation id="798779949890829624">Ovim podešavanjem upravlja administrator</translation>
 <translation id="7988355189918024273">Omogući funkcije pristupačnosti</translation>
 <translation id="7992462686695281167">&amp;Bez arhiviranja</translation>
+<translation id="7995510082635820598">Možete da premestite kartice na bočnu stranu tako što ćete otvoriti kontekstualni meni kartice i izabrati Prikaži kartice vertikalno</translation>
 <translation id="7997826902155442747">Prioritet procesa</translation>
 <translation id="7998701048266085837">URL-ovi</translation>
 <translation id="7999229196265990314">Napravljene su sledeće datoteke:
@@ -7296,6 +7310,7 @@ Datoteka ključa: <ph name="KEY_FILE" />
 <translation id="8904787158537906492">Link je kopiran u privremenu memoriju</translation>
 <translation id="890518297681039136">Operacija nije uspela iz nepoznatog razloga.</translation>
 <translation id="8905253417215700291"><ph name="GOOGLE_PASSWORD_MANAGER" /> je napravio jaku lozinku za ovaj veb-sajt</translation>
+<translation id="8905373190779815968">Pošaljite povratne informacije za veštačku inteligenciju na uređaju</translation>
 <translation id="890616557918890486">Promeni izvor</translation>
 <translation id="8909833622202089127">Sajt prati lokaciju</translation>
 <translation id="8911478306361447917">Prečice za funkcije i dodatke</translation>

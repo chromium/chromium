@@ -2863,7 +2863,6 @@
 <translation id="5725797473946373607">今後このダイアログを表示しない</translation>
 <translation id="5728246486828755318">高度なプリンタ機能の使用を要求できます</translation>
 <translation id="5730040223043577876">パスワードを他のサイトで再使用した場合、Chrome ではパスワードの再設定を促すメッセージが表示されます。</translation>
-<translation id="5731983613206445054">高精度の自動入力の改善にご協力いただいています</translation>
 <translation id="5735174108294025227">確認済みのメールアドレスがここに表示されます</translation>
 <translation id="573555826359077410">[フォームを作成] ボタンです。実行すると、Google フォームで新しいフォームをすばやく作成できます</translation>
 <translation id="5738385766833540397">トラッキングしている商品の値下げアラートを受け取る方法を管理します</translation>
@@ -3623,7 +3622,6 @@
 <translation id="7011763495818914549">ID カード</translation>
 <translation id="7012363358306927923">中国銀聯</translation>
 <translation id="7013835112918108252">マウスのロックと使用を要求できます</translation>
-<translation id="7013844825046560088">Chrome は、リクエストの内容や、候補を採用または無視したときの動作など、この機能の利用状況を記録します</translation>
 <translation id="7014741021609395734">ズームレベル</translation>
 <translation id="7016016144157344115">ウィンドウ <ph name="WINDOW_NUMBER" /> · 1 個のタブ</translation>
 <translation id="7016992613359344582">料金の請求は 1 回限りの場合も繰り返し行われる場合もあり、課金されたかどうかわからないこともあります。</translation>
@@ -4213,7 +4211,6 @@
 <translation id="7968982339740310781">詳細を表示</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 with RSA 暗号化</translation>
 <translation id="7976214039405368314">リクエストが多すぎます</translation>
-<translation id="7977029776654598145">使用した場合</translation>
 <translation id="7977538094055660992">出力デバイス</translation>
 <translation id="7979463492896063081">{TIME_DIMENSION,plural, =0{<ph name="TIME_COUNT" /> 分前}=1{<ph name="TIME_COUNT" /> 時間前}other{<ph name="TIME_COUNT" /> 日前}}</translation>
 <translation id="798134797138789862">バーチャル リアリティ デバイスとデータの使用を要求できる</translation>

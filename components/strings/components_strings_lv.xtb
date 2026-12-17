@@ -2858,7 +2858,6 @@ Varat arī sazināties ar vietnes īpašnieku un ieteikt jaunināt vietni uz pro
 <translation id="5725797473946373607">Nākamreiz nerādīt šo dialoglodziņu</translation>
 <translation id="5728246486828755318">Var pieprasīt atļauju izmantot printera papildu funkcijas</translation>
 <translation id="5730040223043577876">Chrome iesaka atiestatīt jūsu paroli, ja izmantojāt to citās vietnēs.</translation>
-<translation id="5731983613206445054">Jūs palīdzat padarīt precīzāku uzlaboto automātisko aizpildi</translation>
 <translation id="5735174108294025227">Šeit tiks rādītas verificētās e-pasta adreses.</translation>
 <translation id="573555826359077410">Poga “Izveidot veidlapu”. Aktivizējiet, lai pakalpojumā Google veidlapas ātri izveidotu jaunu veidlapu.</translation>
 <translation id="5738385766833540397">Pārvaldiet, kā saņemt paziņojumus par izsekoto produktu cenu kritumu</translation>
@@ -3616,7 +3615,6 @@ Varat arī sazināties ar vietnes īpašnieku un ieteikt jaunināt vietni uz pro
 <translation id="7011763495818914549">Identifikācijas karte</translation>
 <translation id="7012363358306927923">China UnionPay</translation>
 <translation id="7013835112918108252">Var lūgt bloķēt un izmantot peli</translation>
-<translation id="7013844825046560088">Chrome reģistrē, kā izmantojat šo funkciju, piemēram, jūsu pieprasījumus un jūsu rīcību, kad pieņemat vai ignorējat ieteikumus.</translation>
 <translation id="7014741021609395734">Tālummaiņas līmenis</translation>
 <translation id="7016016144157344115">Logs <ph name="WINDOW_NUMBER" /> · Viena cilne</translation>
 <translation id="7016992613359344582">Šie naudas pieprasījumi var būt vienreizēji vai atkārtoti, un tie var nebūt uzreiz pamanāmi.</translation>
@@ -4206,7 +4204,6 @@ Papildu informācija:
 <translation id="7968982339740310781">Skatīt detalizētu informāciju</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 ar RSA šifrējumu</translation>
 <translation id="7976214039405368314">Pārāk daudz pieprasījumu</translation>
-<translation id="7977029776654598145">Kad šī funkcija tiek izmantota</translation>
 <translation id="7977538094055660992">Izvades ierīce</translation>
 <translation id="7979463492896063081">{TIME_DIMENSION,plural, =0{Pirms <ph name="TIME_COUNT" /> min}=1{Pirms <ph name="TIME_COUNT" /> h}zero{Pirms <ph name="TIME_COUNT" /> d.}one{Pirms <ph name="TIME_COUNT" /> d.}other{Pirms <ph name="TIME_COUNT" /> d.}}</translation>
 <translation id="798134797138789862">Var pieprasīt atļauju izmantot virtuālās realitātes ierīces un datus</translation>

@@ -2857,7 +2857,6 @@
 <translation id="5725797473946373607">下次不要顯示此對話框</translation>
 <translation id="5728246486828755318">可以要求使用進階打印機功能</translation>
 <translation id="5730040223043577876">如果您已在其他網站上重用密碼，Chrome 建議您重設密碼。</translation>
-<translation id="5731983613206445054">你正在協助改善加強版自動填入功能</translation>
 <translation id="5735174108294025227">已驗證的電郵地址會在這裡顯示</translation>
 <translation id="573555826359077410">建立表格按鈕，啟動之後就可以喺喺「Google 表格」度快速建立新表格</translation>
 <translation id="5738385766833540397">管理如何接收已追蹤產品的減價通知</translation>
@@ -3615,7 +3614,6 @@
 <translation id="7011763495818914549">身分證</translation>
 <translation id="7012363358306927923">中國銀聯</translation>
 <translation id="7013835112918108252">可以要求鎖定並使用你的滑鼠</translation>
-<translation id="7013844825046560088">Chrome 會記錄你使用此功能的方式，例如你的要求以及你接受或忽略建議時的行為</translation>
 <translation id="7014741021609395734">縮放比例</translation>
 <translation id="7016016144157344115">視窗 <ph name="WINDOW_NUMBER" /> · 1 個分頁</translation>
 <translation id="7016992613359344582">這些費用可能是一次性或會重複收取，而收費時亦可能難以察覺。</translation>
@@ -4205,7 +4203,6 @@
 <translation id="7968982339740310781">檢視詳情</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 (使用 RSA 加密)</translation>
 <translation id="7976214039405368314">要求數量過多</translation>
-<translation id="7977029776654598145">使用後</translation>
 <translation id="7977538094055660992">輸出裝置</translation>
 <translation id="7979463492896063081">{TIME_DIMENSION,plural, =0{<ph name="TIME_COUNT" /> 分鐘前}=1{<ph name="TIME_COUNT" /> 小時前}other{<ph name="TIME_COUNT" /> 天前}}</translation>
 <translation id="798134797138789862">可要求使用虛擬實境﻿裝置和資料</translation>

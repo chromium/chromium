@@ -129,6 +129,7 @@
 <translation id="2139300032719313227">Mulakan semula Chrome OS</translation>
 <translation id="2147218225094845757">Sembunyikan panel sisi</translation>
 <translation id="2151406531797534936">Sila mulakan semula Chrome sekarang</translation>
+<translation id="2156074900444679177">Buat carian dengan Chrome (Canary)</translation>
 <translation id="2163089732491971196">Untuk menggunakan dan menyimpan data Chrome dalam Google Account anda, masukkan ungkapan laluan anda</translation>
 <translation id="2170098639895543546">Pilih apa-apa sahaja pada halaman</translation>
 <translation id="2174917724755363426">Pemasangan belum selesai. Anda pasti ingin membatalkan?</translation>
@@ -434,6 +435,7 @@ Jika halaman ini tidak berfungsi seperti yang dijangkakan, cuba benarkan pengopt
 <translation id="524751727772074981">Tanya apa-apa sahaja, di tempat anda berada, dengan Gemini dalam Chrome</translation>
 <translation id="5247617065091903691">Anda boleh menyematkan panel sisi Google Search untuk mengemukakan pertanyaan semasa anda menyemak imbas</translation>
 <translation id="5271833978500241046">Gunakan ciri ini bersama ciri Gemini yang lain dalam Chrome</translation>
+<translation id="5283588968558149078">Manfaatkan AI dalam Chrome</translation>
 <translation id="528611299569739095">Penyemak imbas terurus ini boleh menggunakan Gemini yang disediakan untuk kerja oleh <ph name="DOMAIN" />. Gemini boleh menemukan maklumat dan memberikan jawapan berdasarkan fail dan perkhidmatan organisasi. Penukaran memerlukan pelancaran semula Chrome.</translation>
 <translation id="5320351714793324716">Jika anda membenarkan kuki, Chrome boleh menggunakan kuki tersebut semasa prapemuatan</translation>
 <translation id="5321325624576443340">Google Lens tidak tersedia. Cuba sebentar lagi.</translation>
@@ -660,6 +662,7 @@ Jika halaman ini tidak berfungsi seperti yang dijangkakan, cuba benarkan pengopt
 <translation id="7419819959108735624">Pilih apa-apa sahaja untuk mencari dengan Google Lens</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{1 peranti USB telah diakses oleh satu atau beberapa sambungan Chrome}=1{1 peranti USB sedang diakses oleh satu atau beberapa sambungan Chrome}other{# peranti USB sedang diakses oleh satu atau beberapa sambungan Chrome}}</translation>
 <translation id="7426611252293106642">Google Chrome mungkin tidak berfungsi dengan betul kerana tidak disokong pada edaran Linux ini lagi</translation>
+<translation id="7428739545490884944">Buat carian dengan Chrome (Beta)</translation>
 <translation id="7437998757836447326">Log keluar dari Chrome</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{Organisasi anda akan menutup Chrome secara automatik apabila Chrome tidak digunakan selama 1 minit.}other{Organisasi anda akan menutup Chrome secara automatik apabila Chrome tidak digunakan selama # minit.}}</translation>
 <translation id="7450541714075000668">Teks disalin</translation>
@@ -786,6 +789,7 @@ Penanda halaman baharu tidak boleh disimpan dalam akaun anda sehingga anda memad
 <translation id="8496177819998570653">Google Password Manager</translation>
 <translation id="8498858610309223613">Kemas kini keselamatan khas untuk Google Chrome baru sahaja diterapkan. Mulakan semula sekarang dan kami akan memulihkan tab anda.</translation>
 <translation id="8502181052659370">Cari Tab Ini dengan Google Lens</translation>
+<translation id="8510716236965023037">Buat carian dengan Chrome (Dev)</translation>
 <translation id="8520489851087523435">Buka semula panel sisi Google Search</translation>
 <translation id="8521348052903287641">Peraturan masuk bagi Google Chrome Dev untuk membenarkan trafik mDNS.</translation>
 <translation id="852529348814672339">Paparkan Chrome dalam bahasa ini</translation>

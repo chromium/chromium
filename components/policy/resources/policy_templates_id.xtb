@@ -805,6 +805,7 @@ Jika kebijakan ini tidak disetel, Pemilih emoji akan diaktifkan untuk pengguna n
       Kebijakan ini tidak digunakan lagi. Sebagai gantinya, gunakan <ph name="DEVICE_PRINTERS_POLICY_NAME" />.</translation>
 <translation id="1509692106376861764">Kebijakan ini tidak lagi digunakan mulai <ph name="PRODUCT_NAME" /> versi 29.</translation>
 <translation id="1509839615768187049">Selalu gunakan klien DNS bawaan</translation>
+<translation id="1511498704766927420">Jangan laporkan peristiwa sesi <ph name="CLASS_TOOLS_NAME" /></translation>
 <translation id="1514888685242892912">Aktifkan <ph name="PRODUCT_NAME" /></translation>
 <translation id="1514959848081381646">Kebijakan ini mengontrol integrasi Mode AI Google di kolom URL dan kotak penelusuran halaman Tab Baru.
 
@@ -10682,6 +10683,7 @@ Jika kebijakan ini tidak disetel atau kosong, pengguna dapat menyetel akun Googl
 
       Jika kebijakan ini tidak disetel, kebijakan<ph name="ASK_WINDOW_PLACEMENT_POLICY_NAME" /> akan berlaku, tetapi pengguna dapat mengubah setelan ini.</translation>
 <translation id="7238335422094660594">Mengaktifkan penyedia <ph name="UIA_NAME" />.</translation>
+<translation id="7239488312666138853">Laporkan peristiwa sesi <ph name="CLASS_TOOLS_NAME" /></translation>
 <translation id="7241007908714447207">Izinkan origin Aplikasi Web Terisolasi (IWA) untuk meminta koneksi ke pembaca kartu smart.</translation>
 <translation id="7241016798422122577">Aktifkan fitur kontrol dengan wajah di layar login</translation>
 <translation id="7244600351241637530">Jika setelan ini diaktifkan, pengguna yang telah memilih untuk menggunakan Phone Hub akan dapat melihat dan mendownload foto serta video yang terakhir diambil di ponselnya di ChromeOS.
@@ -11928,6 +11930,13 @@ Untuk mengetahui informasi selengkapnya tentang penanganan data untuk fitur AI g
 <translation id="8050080920415773384">Pencetakan Asli</translation>
 <translation id="8056237304861875584">Izinkan pengaktifan kelanjutan tugas Phone Hub.</translation>
 <translation id="8056273037819805106">Kredensial login <ph name="PRODUCT_OS_NAME" /> akan digunakan untuk autentikasi jaringan ke proxy terkelola.</translation>
+<translation id="8056285250219133363">Melaporkan peristiwa mulai dan berakhirnya sesi <ph name="CLASS_TOOLS_NAME" /> untuk pengguna terafiliasi.
+
+Jika kebijakan disetel ke Benar (True), sistem akan melaporkan peristiwa saat sesi <ph name="CLASS_TOOLS_NAME" /> yang diikuti pengguna sebagai siswa dimulai, dan melaporkan peristiwa lagi saat sesi berakhir. Setiap peristiwa mencakup ID sesi, waktu mulai sesi yang dicatat oleh server <ph name="CLASS_TOOLS_NAME" />, serta durasi sesi yang dijadwalkan. Peristiwa akhir juga mencakup alasan sesi berakhir, seperti pengajar yang mengakhirinya, waktu terjadwal yang telah habis, atau pengguna yang melakukan logout sebelum sesi berakhir.
+
+Jika kebijakan disetel ke Salah (False) atau tidak disetel, peristiwa sesi <ph name="CLASS_TOOLS_NAME" /> tidak akan dilaporkan.
+
+Kebijakan ini hanya berlaku untuk pengguna yang mengaktifkan <ph name="CLASS_TOOLS_NAME" /> sebagai siswa melalui kebijakan <ph name="CLASS_MANAGEMENT_ENABLED_POLICY_NAME" />.</translation>
 <translation id="8056800559672904373">Akun terkelola harus berupa akun utama yang tidak memiliki akun sekunder, dan pengguna dapat mengimpor data penjelajahan yang ada pada saat pembuatan profilnya</translation>
 <translation id="8059164285174960932">URL tempat klien akses jarak jauh seharusnya memperoleh token autentikasi mereka</translation>
 <translation id="8059262352692096329">Daftar pola URL. Permintaan jaringan yang dimulai dari situs yang disajikan dengan pencocokan origin ke perangkat lokal tidak tunduk pada pemeriksaan <ph name="LOCAL_NETWORK_ACCESS" />.
@@ -13773,6 +13782,13 @@ Jika tidak disetel, balon pilihan metode input akan disembunyikan dari panel apl
       Jika kebijakan disetel ke Nonaktif, <ph name="PRODUCT_NAME" /> tidak akan mengizinkan penginstalan baru (dan update) ekstensi tersebut. Kebijakan tidak berpengaruh di <ph name="PRODUCT_NAME" /> 78 dan yang lebih baru.
 
       Jika tidak disetel, kebijakan ini akan dianggap Aktif di <ph name="PRODUCT_NAME" /> 73 hingga 75, dan dianggap Nonaktif di <ph name="PRODUCT_NAME" /> 76 dan 77.</translation>
+<translation id="93970466163985958">Jika kebijakan disetel ke Aktif atau tidak disetel, pengoptimalan WPAD (Web Proxy Auto-Discovery) akan diaktifkan di <ph name="PRODUCT_NAME" />.
+
+      Jika kebijakan disetel ke Nonaktif, pengoptimalan WPAD akan dinonaktifkan, yang menyebabkan <ph name="PRODUCT_NAME" /> menunggu lebih lama untuk server WPAD berbasis DNS.
+
+      Tanpa mempertimbangkan apakah kebijakan ini disetel atau tidak disetel, pengguna tidak dapat mengubah setelan pengoptimalan WPAD.
+
+      Di <ph name="ANDROID_NAME" />, kebijakan ini hanya berlaku jika deteksi otomatis proxy diaktifkan, misalnya melalui kebijakan <ph name="PROXY_SETTINGS_POLICY_NAME" />.</translation>
 <translation id="93985900824506396">Cipher suite 3DES akan dinonaktifkan di TLS</translation>
 <translation id="940706688964479124">Daftar jenis file yang harus dibuka secara otomatis di hasil download</translation>
 <translation id="942977875497446094">Luncurkan browser secara otomatis saat memulai</translation>

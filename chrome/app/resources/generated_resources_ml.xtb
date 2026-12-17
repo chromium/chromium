@@ -3958,6 +3958,7 @@
 <translation id="5240247138804326767">വിഭജിത കാഴ്‌ച ക്രമപ്പെടുത്തുക</translation>
 <translation id="5241361816687301119">&amp;ഐസൊലേറ്റഡ് വിൻഡോയിൽ തുറക്കുക</translation>
 <translation id="5244474230056479698"><ph name="EMAIL" /> ഇമെയിലിലേക്ക് സമന്വയിപ്പിക്കുന്നു</translation>
+<translation id="5244640756118398205"><ph name="DEVICE_NAME" /> എന്നതിൽ ചരിത്രം സമന്വയിപ്പിക്കൽ ഓഫാണ്</translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> എന്നത് ക്രാഷ് ചെയ്തു. ആപ്പ് പുനരാംഭിക്കുന്നതിനായി ഈ ബലൂണ്‍ ക്ലിക്ക് ചെയ്യുക.</translation>
 <translation id="5247243947166567755"><ph name="BOOKMARK_TITLE" /> തിരഞ്ഞെടുക്കുക</translation>
 <translation id="524751727772074981">Chrome-ലെ Gemini ഉപയോഗിച്ച്, നിങ്ങൾ എവിടെയായിരുന്നാലും എന്തിനെക്കുറിച്ചും ചോദിക്കൂ</translation>
@@ -5286,6 +5287,7 @@
 <translation id="6738180164164974883">മൂന്നാം കക്ഷി കുക്കികൾ സജ്ജീകരിക്കാൻ അനുവദിക്കുക</translation>
 <translation id="6739153164244375709">Gemini ഹോസ്റ്റ് റെൻഡറർ</translation>
 <translation id="6739923123728562974">ഡെസ്‌ക്‌ടോപ്പ് കുറുക്കുവഴി കാണിക്കുക</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{ഒരു മിനിറ്റ്}other{# മിനിറ്റ്}}</translation>
 <translation id="6744397361782514824">ഇടതുവശത്തെ കാഴ്‌ച ഉപയോഗിച്ച് സ്വാപ്പ് ചെയ്യുക</translation>
 <translation id="6745569635660688171">നിശ്ചിത ഭാഗം തിരഞ്ഞെടുത്ത് സ്ക്രീൻഷോട്ട് എടുക്കുക</translation>
 <translation id="6746124502594467657">താഴേക്ക് നീക്കുക</translation>
@@ -5663,6 +5665,7 @@
 <translation id="7130680050151101667">ഈ കാർഡ് കാണിക്കരുത്</translation>
 <translation id="7131040479572660648"><ph name="WEBSITE_1" />, <ph name="WEBSITE_2" />, <ph name="WEBSITE_3" /> എന്നിവയിലെ നിങ്ങളുടെ വിവരം വായിക്കുക</translation>
 <translation id="713122686776214250">പേ&amp;ജ് ചേർക്കുക...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{വിൻഡോ · ഒരു ടാബ്}other{വിൻഡോ · # ടാബുകൾ}}</translation>
 <translation id="7133176876277573225">സൈറ്റുകൾ നാവിഗേറ്റ് ചെയ്യാനും ഫോമുകൾ പൂരിപ്പിക്കാനും നിങ്ങൾ നൽകുന്ന മറ്റ് ടാസ്ക്കുകൾ ചെയ്യാനും Gemini Enterprise-ന് നിങ്ങളെ സഹായിക്കാനാകും.</translation>
 <translation id="7134227297966612037">ഈ പേജിനെ കുറിച്ച് ചോദിക്കുക</translation>
 <translation id="7134951043985383439">അപകടകരമായ ഫയൽ ഡൗൺലോഡ് ചെയ്തു</translation>

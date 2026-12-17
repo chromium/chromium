@@ -86,6 +86,7 @@
 <translation id="1142713751288681188">Math o bapur</translation>
 <translation id="1142965388643537393">Gwybodaeth teithio</translation>
 <translation id="1143142264369994168">Llofnodwr Tystysgrifau</translation>
+<translation id="1146282384965127227">Mae <ph name="ORIGIN" /> yn y sgrîn lawn – I adael a gweld y lawrlwythiad, pwyswch a daliwch |<ph name="ACCELERATOR" />|</translation>
 <translation id="1149617035358809955">cadarnhewch mai chi sydd yno fel y gall lenwi'ch gwybodaeth talu</translation>
 <translation id="1150979032973867961">Ni allai'r gweinydd hwn brofi ei fod yn <ph name="DOMAIN" />; nid yw system weithredu eich cyfrifiadur yn ymddiried yn ei dystysgrif ddiogelwch. Gall hyn gael ei achosi gan gamffurfweddiad neu ymosodwr yn rhyng-gipio'ch cysylltiad.</translation>
 <translation id="1151858212483238980">Gallwch awtolenwi cardiau sydd wedi'u cadw yn Google Wallet</translation>
@@ -2161,6 +2162,7 @@ I guddio opsiynau talu'n ddiweddarach, ewch i'r <ph name="BEGIN_LINK" />gosodiad
 <translation id="459089498662672729">Nid yw polisi gweinyddwr yn argymell gludo o <ph name="ORIGIN_NAME" /> i'r lleoliad hwn</translation>
 <translation id="4592951414987517459">Mae eich cysylltiad ag <ph name="DOMAIN" /> wedi'i amgryptio gan ddefnyddio cyfres seiffrau fodern.</translation>
 <translation id="4594403342090139922">&amp;Dadwneud Dileu</translation>
+<translation id="4597370299599968859">Mae <ph name="ORIGIN" /> ar y sgrîn lawn – I adael a gweld y lawrlwythiad, pwyswch |<ph name="ACCELERATOR" />|</translation>
 <translation id="4598556348158889687">Rheoli'r storfa</translation>
 <translation id="4599572944836204718">Talwch yn gyflymach gyda Google Pay pan fydd eich cerdyn wedi'i gadw. Mae manylion cerdyn wedi'u hamgryptio yn Google Wallet.</translation>
 <translation id="4603727370377253901">Archebion hedfan</translation>
@@ -2596,6 +2598,7 @@ I guddio opsiynau talu'n ddiweddarach, ewch i'r <ph name="BEGIN_LINK" />gosodiad
 <translation id="5286195392366054103">Mae gan y polisi hwn fwy na <ph name="MAX_URL_PATTERNS_LIMIT" /> o batrymau url. Dim ond y <ph name="MAX_URL_PATTERNS_LIMIT" /> patrwm url cyntaf a fydd yn cael eu defnyddio.</translation>
 <translation id="5288108484102287882">Mae dilysu gwerthoedd polisi wedi codi rhybuddion</translation>
 <translation id="5289384342738547352">Trin sawl dogfen</translation>
+<translation id="5289784771247434877">Mae <ph name="ORIGIN" /> yn y sgrîn lawn – Lawrlwythiad wedi dechrau. I'w weld, pwyswch |<ph name="ACCELERATOR" />|.</translation>
 <translation id="5293160437421672778">Dod o hyd i fwytai sy'n addas i deuluoedd sy'n cymryd archebion. Rhaid cael bwydlen i blant ac awyrgylch anffurfiol</translation>
 <translation id="5298618990685278995">drafft cyntaf</translation>
 <translation id="5299298092464848405">Polisi dosrannu gwallau</translation>
@@ -2860,7 +2863,6 @@ I guddio opsiynau talu'n ddiweddarach, ewch i'r <ph name="BEGIN_LINK" />gosodiad
 <translation id="5725797473946373607">Peidiwch â dangos y ddeialog hon y tro nesaf</translation>
 <translation id="5728246486828755318">Yn gallu gofyn i ddefnyddio nodweddion argraffydd uwch</translation>
 <translation id="5730040223043577876">Mae Chrome yn argymell ailosod eich cyfrinair os gwnaethoch ei ailddefnyddio ar wefannau eraill.</translation>
-<translation id="5731983613206445054">Rydych yn helpu i wella awto-lenwi gwell</translation>
 <translation id="5735174108294025227">Bydd cyfeiriadau e-bost sydd wedi'u dilysu yn ymddangos yma</translation>
 <translation id="573555826359077410">Botwm creu ffurflen, gweithredwch i greu ffurflen newydd yn Google Forms yn gyflym</translation>
 <translation id="5738385766833540397">Rheoli sut rydych yn derbyn rhybuddion gostyngiadau prisiau ar gyfer cynhyrchion rydych yn eu holrhain</translation>
@@ -3016,6 +3018,7 @@ I guddio opsiynau talu'n ddiweddarach, ewch i'r <ph name="BEGIN_LINK" />gosodiad
 <translation id="6008122969617370890">Trefn N-i-1</translation>
 <translation id="6008256403891681546">JCB</translation>
 <translation id="6012135807160718387">Mae amgryptio Google yn amddiffyn eich gwybodaeth</translation>
+<translation id="6012698719448220237">Mae <ph name="ORIGIN" /> yn y sgrîn lawn – Lawrlwythiad wedi dechrau. I'w weld, llusgwch o'r brig a chyffwrdd â'r botwm yn ôl</translation>
 <translation id="6014801569448771146">Gwiriwch eich cyfrineiriau</translation>
 <translation id="6014851866995737824">Anwybyddwyd oherwydd bod naill ai'r rhestr "galluogi" neu "analluogi" ar goll.</translation>
 <translation id="6015796118275082299">Blwyddyn</translation>
@@ -3189,6 +3192,7 @@ I guddio opsiynau talu'n ddiweddarach, ewch i'r <ph name="BEGIN_LINK" />gosodiad
 <translation id="6287497864845330943">Ffenestr <ph name="WINDOW_NUMBER" /> · <ph name="NUM_TABS" /> o dabiau</translation>
 <translation id="628877850550444614">Wedi dod o hyd i ostyngiad</translation>
 <translation id="6289939620939689042">Lliw'r Dudalen</translation>
+<translation id="6292159651417905112">Mae <ph name="ORIGIN" /> yn y sgrîn lawn – Lawrlwythiad wedi dechrau. I'w gweld, pwyswch a daliwch |<ph name="ACCELERATOR" />|.</translation>
 <translation id="6292819926564202163">Eich peiriant chwilio yn Chrome</translation>
 <translation id="6293309776179964942">JIS B5</translation>
 <translation id="6295618774959045776">CVC:</translation>
@@ -3618,7 +3622,6 @@ I guddio opsiynau talu'n ddiweddarach, ewch i'r <ph name="BEGIN_LINK" />gosodiad
 <translation id="7011763495818914549">Cerdyn adnabod</translation>
 <translation id="7012363358306927923">China UnionPay</translation>
 <translation id="7013835112918108252">Yn gallu gofyn am gloi a defnyddio'ch llygoden</translation>
-<translation id="7013844825046560088">Mae Chrome yn cofnodi sut rydych yn defnyddio'r nodwedd, megis eich ceisiadau a'ch ymddygiad pan fyddwch yn derbyn neu'n anwybyddu awgrymiadau</translation>
 <translation id="7014741021609395734">Lefel chwyddo</translation>
 <translation id="7016016144157344115">Ffenestr <ph name="WINDOW_NUMBER" /> · 1 tab</translation>
 <translation id="7016992613359344582">Gallai'r taliadau hyn fod yn untro neu'n ailadrodd ac mae'n bosib na fydd yn amlwg.</translation>
@@ -4207,7 +4210,6 @@ Manylion ychwanegol:
 <translation id="7968982339740310781">Gweld y manylion</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 Gydag Amgryptio RSA</translation>
 <translation id="7976214039405368314">Gormod o geisiadau</translation>
-<translation id="7977029776654598145">Pan gaiff ei ddefnyddio</translation>
 <translation id="7977538094055660992">Dyfais allbynnu</translation>
 <translation id="7979463492896063081">{TIME_DIMENSION,plural, =0{<ph name="TIME_COUNT" />m yn ôl}=1{<ph name="TIME_COUNT" />a yn ôl}two{<ph name="TIME_COUNT" />dd yn ôl}few{<ph name="TIME_COUNT" />d yn ôl}many{<ph name="TIME_COUNT" />d yn ôl}other{<ph name="TIME_COUNT" />d yn ôl}}</translation>
 <translation id="798134797138789862">Yn gallu gofyn am gael defnyddio dyfeisiau rhithwirionedd a'u data</translation>
@@ -4257,6 +4259,7 @@ Manylion ychwanegol:
 <translation id="8075588646978457437">Papur Hunanlynol</translation>
 <translation id="8075736640322370409">Creu Google Sheet yn gyflym</translation>
 <translation id="8075898834294118863">Rheoli gosodiadau gwefan</translation>
+<translation id="8075956941117599811">Mae <ph name="ORIGIN" /> yn y sgrîn lawn – I adael a gweld y lawrlwythiad, llusgwch o'r brig a chyffwrdd â'r botwm yn ôl</translation>
 <translation id="8076492880354921740">Tabiau</translation>
 <translation id="8077465698530018904">Tynnu'r ardal a ddewiswyd</translation>
 <translation id="8077669823243888800">Amlen Chinese #8</translation>
@@ -4546,6 +4549,7 @@ Manylion ychwanegol:
 <translation id="854892890027593466">Amlen C6/C5</translation>
 <translation id="8554010658308662631">Llwytho rhagor</translation>
 <translation id="8554912124839363479">{NUM_PERMISSIONS,plural, =1{Ailosod caniatâd}zero{Ailosod caniatadau}two{Ailosod caniatadau}few{Ailosod caniatadau}many{Ailosod caniatadau}other{Ailosod caniatadau}}</translation>
+<translation id="8556453936280060080">Ni allwch fynd i <ph name="SITE" /> ar hyn o bryd oherwydd bod ei thystysgrif yn defnyddio allwedd wan. Mae gwallau ac ymosodiadau rhwydwaith yn rhai dros dro fel arfer, felly mae'n debyg y bydd y dudalen hon yn gweithio'n nes ymlaen.</translation>
 <translation id="8557066899867184262">Byddwch yn gweld y CVC ar gefn eich cerdyn.</translation>
 <translation id="8558347880669160417">Caniateir y camera a'r meicroffon y tro hwn</translation>
 <translation id="8559762987265718583">Ni ellir sefydlu cysylltiad preifat â <ph name="BEGIN_BOLD" /><ph name="DOMAIN" /><ph name="END_BOLD" /> oherwydd bod dyddiad ac amser eich dyfais (<ph name="DATE_AND_TIME" />) yn anghywir.</translation>

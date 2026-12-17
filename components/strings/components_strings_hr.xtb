@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Učitaj stranicu kasnije</translation>
 <translation id="1010225406377140704">Obratite se pošiljatelju i zatražite novu vezu</translation>
 <translation id="1011206368273183593">Priprema datoteka</translation>
+<translation id="1014131330798096362">Čini se da se ovaj uzorak ne podudara s domenom važeće e-adrese. Korisnici se možda neće moći prijaviti ili će se možda odjaviti.</translation>
 <translation id="1014509239502131234">Poništavanje rezultata</translation>
 <translation id="1015730422737071372">Navedite dodatne pojedinosti</translation>
 <translation id="1016671033299705843">Sigurno dodajte vozačku dozvolu</translation>
@@ -2197,6 +2198,7 @@ Da biste sakrili opcije plaćanja kasnije, otvorite <ph name="BEGIN_LINK" />post
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Virtualna stvarnost</translation>
 <translation id="4671339777629075741">Omotnica DL</translation>
+<translation id="4673368870541813206">Web-stranica šalje podatke</translation>
 <translation id="4675391562155186035">Pristupni ključ • Vaš profil na Chromeu</translation>
 <translation id="467662567472608290">Poslužitelj nije mogao dokazati da je <ph name="DOMAIN" />; njegov sigurnosni certifikat sadrži pogreške. To može biti uzrokovano pogrešnom konfiguracijom ili napadom na vašu vezu.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> želi odgovoriti na događaje pristupačnosti</translation>
@@ -2857,7 +2859,6 @@ Da biste sakrili opcije plaćanja kasnije, otvorite <ph name="BEGIN_LINK" />post
 <translation id="5725797473946373607">Sljedeći put nemoj prikazati ovaj dijaloški okvir</translation>
 <translation id="5728246486828755318">Može tražiti dopuštenje za upotrebu naprednih značajki pisača</translation>
 <translation id="5730040223043577876">Chrome preporučuje poništavanje zaporke ako ste je upotrebljavali za druge web-lokacije.</translation>
-<translation id="5731983613206445054">Pomažete unaprijediti poboljšano automatsko popunjavanje</translation>
 <translation id="5735174108294025227">Ovdje će se prikazati potvrđene e-adrese</translation>
 <translation id="573555826359077410">Gumb Izradi obrazac, aktivirajte ga za brzu izradu novog obrasca u Google obrascima</translation>
 <translation id="5738385766833540397">Upravljajte načinom na koji primate upozorenja o sniženju cijena za proizvode koje pratite</translation>
@@ -3615,7 +3616,6 @@ Da biste sakrili opcije plaćanja kasnije, otvorite <ph name="BEGIN_LINK" />post
 <translation id="7011763495818914549">Osobna iskaznica</translation>
 <translation id="7012363358306927923">China UnionPay</translation>
 <translation id="7013835112918108252">Može tražiti zaključavanje i korištenje miša</translation>
-<translation id="7013844825046560088">Chrome bilježi kako upotrebljavate značajku, na primjer vaše zahtjeve i vaše ponašanje kad prihvatite ili zanemarite prijedloge</translation>
 <translation id="7014741021609395734">Razina zumiranja</translation>
 <translation id="7016016144157344115">Prozor <ph name="WINDOW_NUMBER" /> · jedna kartica</translation>
 <translation id="7016992613359344582">Ta terećenja mogu biti jednokratna ili ponavljajuća i možda nisu odmah vidljiva.</translation>
@@ -4205,7 +4205,6 @@ Dodatne pojedinosti:
 <translation id="7968982339740310781">Prikaži pojedinosti</translation>
 <translation id="7972714317346275248">PKCS br. 1 SHA-384 s RSA enkripcijom</translation>
 <translation id="7976214039405368314">Previše zahtjeva</translation>
-<translation id="7977029776654598145">Kada se upotrebljava</translation>
 <translation id="7977538094055660992">Izlazni uređaj</translation>
 <translation id="7979463492896063081">{TIME_DIMENSION,plural, =0{Prije <ph name="TIME_COUNT" /> min}=1{Prije <ph name="TIME_COUNT" /> h}one{Prije <ph name="TIME_COUNT" /> dan}few{Prije <ph name="TIME_COUNT" /> dana}other{Prije <ph name="TIME_COUNT" /> dana}}</translation>
 <translation id="798134797138789862">Može tražiti dopuštenje za upotrebu uređaja i podataka virtualne stvarnosti</translation>
@@ -4461,6 +4460,7 @@ Dodatne pojedinosti:
 <translation id="8406071103346257942">prestane upotrebljavati zaključavanje zaslona za unos zaporki</translation>
 <translation id="8407618705357144341">Spajanje na platformi Microsoft Entra:</translation>
 <translation id="8409413588194360210">rukovatelji plaćanjem</translation>
+<translation id="8410622133567216434">Sadržaj koji šalju stranice koje posjetite na određenim web-lokacijama, kao što su zahtjevi u pozadini, unosi u obrasce ili upiti, šalje se na analizu Google Cloudu ili trećim stranama. U skladu s pravilima vaše organizacije, podaci se mogu skenirati radi otkrivanja osjetljivog sadržaja ili pohraniti kako bi ih administrator mogao pregledati.</translation>
 <translation id="8410956920192583322">Mjesečno ili u četiri obroka</translation>
 <translation id="8412145213513410671">Padovi (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Morate dvaput unijeti istu zaporku.</translation>

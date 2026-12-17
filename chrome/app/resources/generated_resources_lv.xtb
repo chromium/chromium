@@ -295,6 +295,7 @@ Jebkurā laikā varat pārbaudīt paroles pakalpojumā <ph name="GOOGLE_PASSWORD
 <translation id="1285484354230578868">Saglabāt datus jūsu Google diska kontā</translation>
 <translation id="1286901453440314450">Neuzticami sertifikāti</translation>
 <translation id="1288235441231062220">Sasniegts rakstzīmju skaita ierobežojums (<ph name="MAX_CHARS" />).</translation>
+<translation id="1291216973208695748">Sniedziet papildu atsauksmes</translation>
 <translation id="1293556467332435079">Faili</translation>
 <translation id="12951065153783848">Jūsu organizācija pārvalda jūsu kontu</translation>
 <translation id="129553762522093515">Nesen aizvērtas</translation>
@@ -6078,6 +6079,7 @@ Jums ir vēl # uzlauztas paroles. Google paroļu pārvaldnieks iesaka nekavējot
 <translation id="7568014768212280234">Jūsu ciļņu grupa ir pilna, un jauni dalībnieki nevar pievienoties, izmantojot saiti.</translation>
 <translation id="756876171895853918">Pielāgot avatāru</translation>
 <translation id="7568790562536448087">Notiek atjaunināšana</translation>
+<translation id="7569074589409043705">Rakstiet atsauksmi</translation>
 <translation id="7569983096843329377">Melna</translation>
 <translation id="7573594921350120855">Parasti vietnēs kamera tiek izmantota, lai nodrošinātu noteiktas saziņas funkcijas, piemēram, video tērzēšanu.</translation>
 <translation id="7576690715254076113">Kārtot</translation>
@@ -6226,6 +6228,7 @@ Jums ir vēl # uzlauztas paroles. Google paroļu pārvaldnieks iesaka nekavējot
 <translation id="7744047395460924128">Skatiet savu drukāšanas vēsturi</translation>
 <translation id="7744192722284567281">Atklāta datu aizsardzības pārkāpuma dēļ</translation>
 <translation id="7745554356330788383">Atkārtoti ielādējiet šo lapu, lai lietotu atjauninātos iestatījumus paplašinājumam “<ph name="EXTENSION_NAME" />” šajā vietnē.</translation>
+<translation id="7746547737780904959">Pirmsiestatījumi</translation>
 <translation id="7750228210027921155">Attēls attēlā</translation>
 <translation id="7751260505918304024">Rādīt visu</translation>
 <translation id="7752832973194460442">Android lietotnes informācija</translation>

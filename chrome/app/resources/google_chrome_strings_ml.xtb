@@ -133,6 +133,7 @@
 <translation id="2139300032719313227">ChromeOS റീസ്റ്റാർട്ട് ചെയ്യുക</translation>
 <translation id="2147218225094845757">സൈഡ് പാനൽ മറയ്‌ക്കുക</translation>
 <translation id="2151406531797534936">Chrome ഇപ്പോൾ റീസ്‌റ്റാർട്ട് ചെയ്യുക</translation>
+<translation id="2156074900444679177">Chrome (Canary) ഉപയോഗിച്ച് തിരയുക</translation>
 <translation id="2163089732491971196">നിങ്ങളുടെ Google Account-ലെ Chrome ഡാറ്റ സംരക്ഷിക്കാനും അത് ഉപയോഗിക്കാനും, നിങ്ങളുടെ പാസ്ഫ്രെയ്‌സ് നൽകുക</translation>
 <translation id="2170098639895543546">പേജിലുള്ള എന്തെങ്കിലും തിരഞ്ഞെടുക്കുക</translation>
 <translation id="2174917724755363426">ഇൻസ്റ്റാൾ ചെയ്യൽ പൂർത്തിയായിട്ടില്ല. റദ്ദാക്കണമെന്ന് ഉറപ്പാണോ?</translation>
@@ -668,6 +669,7 @@
 <translation id="7419819959108735624">Google Lens ഉപയോഗിച്ച് തിരയാൻ എന്തെങ്കിലും തിരഞ്ഞെടുക്കുക</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{ഒന്നോ അതിലധികമോ Chrome വിപുലീകരണങ്ങൾ ഒരു USB ഉപകരണം ആക്‌സസ് ചെയ്യുന്നുണ്ടായിരുന്നു}=1{ഒന്നോ അതിലധികമോ Chrome വിപുലീകരണങ്ങൾ ഒരു USB ഉപകരണം ആക്‌സസ് ചെയ്യുന്നുണ്ട്}other{ഒന്നോ അതിലധികമോ Chrome വിപുലീകരണങ്ങൾ # USB ഉപകരണങ്ങൾ ആക്‌സസ് ചെയ്യുന്നുണ്ട്}}</translation>
 <translation id="7426611252293106642">ഈ Linux വിതരണത്തിൽ ഇനി പിന്തുണയില്ലാത്തതിനാൽ Google Chrome ശരിയായി പ്രവർത്തിച്ചേക്കില്ല</translation>
+<translation id="7428739545490884944">Chrome (Beta) ഉപയോഗിച്ച് തിരയുക</translation>
 <translation id="7437998757836447326">Chrome-ൽ നിന്നും സൈൻ ഔട്ട് ചെയ്യുക</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{ഒരു മിനിറ്റ് ഉപയോഗിക്കാതിരുന്നാൽ നിങ്ങളുടെ സ്ഥാപനം സ്വയമേവ Chrome അടയ്‌ക്കും.}other{# മിനിറ്റ് ഉപയോഗിക്കാതിരുന്നാൽ നിങ്ങളുടെ സ്ഥാപനം സ്വയമേവ Chrome അടയ്‌ക്കും.}}</translation>
 <translation id="7450541714075000668">ടെക്‌സ്റ്റ് പകർത്തി</translation>
@@ -793,6 +795,7 @@
 <translation id="8496177819998570653">Google P&amp;assword Manager</translation>
 <translation id="8498858610309223613">Google Chrome-നുള്ള ഒരു പ്രത്യേക സുരക്ഷാ അപ്ഡേറ്റ് പ്രയോഗിച്ചിരിക്കുന്നു. ഇപ്പോൾ റീസ്‌റ്റാർട്ട് ചെയ്യുക, ഞങ്ങൾ നിങ്ങളുടെ ടാബുകൾ പുനഃസ്ഥാപിക്കും.</translation>
 <translation id="8502181052659370">Google Lens ഉപയോഗിച്ച് ഈ ടാബ് തിരയുക</translation>
+<translation id="8510716236965023037">Chrome (Dev) ഉപയോഗിച്ച് തിരയുക</translation>
 <translation id="8520489851087523435">Google Search സൈഡ് പാനൽ വീണ്ടും തുറക്കുക</translation>
 <translation id="8521348052903287641">mDNS ട്രാഫിക് അനുവദിക്കുന്നതിന് Google Chrome Dev-ന് വേണ്ടിയുള്ള ഇൻബൗണ്ട് റൂൾ.</translation>
 <translation id="852529348814672339">Chrome ഈ ഭാഷയിൽ പ്രദർശിപ്പിക്കുക</translation>

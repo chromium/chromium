@@ -3969,6 +3969,7 @@
 <translation id="5240247138804326767">Järjestä jaettu näkymä</translation>
 <translation id="5241361816687301119">Avaa &amp;eristetyssä selainikkunassa</translation>
 <translation id="5244474230056479698">Synkronoidaan osoitteeseen <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">Historian synkronointi on pois päältä laitteella <ph name="DEVICE_NAME" /></translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> on kaatunut. Käynnistä sovellus uudelleen klikkaamalla tätä kuplaa.</translation>
 <translation id="5247243947166567755">Valitse <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">Kysy mitä tahansa Gemini in Chromella</translation>
@@ -5297,6 +5298,7 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="6738180164164974883">Salli kolmannen osapuolen evästeiden asettaminen</translation>
 <translation id="6739153164244375709">Gemini Host Renderer</translation>
 <translation id="6739923123728562974">Näytä työpöydän pikakuvake</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 min}other{# min}}</translation>
 <translation id="6744397361782514824">Vaihda vasempaan näkymään</translation>
 <translation id="6745569635660688171">Alueen valinnan kuvakaappaus</translation>
 <translation id="6746124502594467657">Siirrä alas</translation>
@@ -5674,6 +5676,7 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="7130680050151101667">Älä näytä tätä korttia</translation>
 <translation id="7131040479572660648">Lukea tietojasi sivuistoissa <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> ja <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Lisää sivu...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Ikkuna · 1 välilehti}other{Ikkuna · # välilehteä}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise voi auttaa sinua siirtymään sivustoilla, täyttämään lomakkeita tai tekemään muita sille antamiasi tehtäviä.</translation>
 <translation id="7134227297966612037">Kysy tästä sivusta</translation>
 <translation id="7134951043985383439">Vaarallinen tiedosto ladattu</translation>
