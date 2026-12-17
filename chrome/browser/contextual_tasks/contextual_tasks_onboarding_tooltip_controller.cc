@@ -551,10 +551,16 @@ void ContextualTasksOnboardingTooltipController::OnLearnMorePressed(
                         ContextualTasksOnboardingBubbleView::Variant::kAskGoogle
                     ? GetContextualTasksTabHelpUrl()
                     : GetContextualTasksOnboardingTooltipHelpUrl());
-  if (help_url.is_valid()) {
-    browser_window_->OpenGURL(
-        help_url, ui::mojom::WindowOpenDisposition::kNewForegroundTab);
+  if (!help_url.is_valid()) {
+    return;
   }
+  if (auto* panel_controller =
+          ContextualTasksPanelController::From(browser_window_)) {
+    panel_controller->OpenUrlInNewTab(help_url);
+    return;
+  }
+  browser_window_->OpenGURL(
+      help_url, ui::mojom::WindowOpenDisposition::kNewForegroundTab);
 }
 
 void ContextualTasksOnboardingTooltipController::OnImpressionTimerFired(

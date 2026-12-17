@@ -291,6 +291,51 @@ TEST_F(ContextualTasksOnboardingTooltipControllerTest,
 }
 
 TEST_F(ContextualTasksOnboardingTooltipControllerTest,
+       LearnMoreUsesPanelControllerOpenUrlInNewTab) {
+  testing::NiceMock<MockContextualTasksPanelController> mock_panel_controller(
+      &mock_browser_window_);
+  CreateAndShowFaviconsElement();
+  EXPECT_CALL(mock_browser_window_, OpenGURL(testing::_, testing::_)).Times(0);
+
+  controller()->SetEntryPoint(
+      omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_TOOLBAR_BUTTON);
+  ASSERT_TRUE(controller()->IsBubbleShowing());
+  auto* onboarding_bubble =
+      views::AsViewClass<ContextualTasksOnboardingBubbleView>(
+          controller()
+              ->bubble_widget_for_testing()
+              ->widget_delegate()
+              ->GetContentsView());
+  ASSERT_NE(onboarding_bubble, nullptr);
+  EXPECT_CALL(
+      mock_panel_controller,
+      OpenUrlInNewTab(GURL(GetContextualTasksOnboardingTooltipHelpUrl())))
+      .Times(1);
+  onboarding_bubble->body_label_for_testing()->ClickFirstLinkForTesting();
+  EXPECT_EQ(profile()->GetPrefs()->GetInteger(
+                kContextualTasksOnboardingTooltipDismissedCount),
+            0);
+
+  controller()->SetEntryPoint(
+      omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_OMNIBOX_ACTION);
+  ASSERT_TRUE(controller()->IsBubbleShowing());
+  auto* ask_google_bubble =
+      views::AsViewClass<ContextualTasksOnboardingBubbleView>(
+          controller()
+              ->bubble_widget_for_testing()
+              ->widget_delegate()
+              ->GetContentsView());
+  ASSERT_NE(ask_google_bubble, nullptr);
+  EXPECT_CALL(mock_panel_controller,
+              OpenUrlInNewTab(GURL(GetContextualTasksTabHelpUrl())))
+      .Times(1);
+  ask_google_bubble->body_label_for_testing()->ClickFirstLinkForTesting();
+  EXPECT_EQ(profile()->GetPrefs()->GetInteger(
+                kContextualTasksAskGTooltipDismissedCount),
+            0);
+}
+
+TEST_F(ContextualTasksOnboardingTooltipControllerTest,
        ElementHiddenClosesBubble) {
   controller()->SetEntryPoint(
       omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_TOOLBAR_BUTTON);

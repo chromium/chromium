@@ -3416,9 +3416,11 @@ IN_PROC_BROWSER_TEST_F(
 // This tests the following CUJ:
 //  (1) User opens the Contextual Tasks side panel via the omnibox Ask Google
 //      action and tab favicons appear, showing the Ask Google privacy notice.
-//  (2) User clicks the Learn more link in the bubble, opening the help tab
-//      without incrementing the dismissed count pref.
-//  (3) User clicks Got it, dismissing the bubble and incrementing the Ask
+//  (2) User clicks the Learn more link in the bubble, opening the help tab in
+//      a detached foreground tab (hiding the side panel and bubble) without
+//      incrementing the dismissed count pref.
+//  (3) User switches back to the original tab, restoring the panel and bubble,
+//      and clicks Got it, dismissing the bubble and incrementing the Ask
 //      Google pref.
 IN_PROC_BROWSER_TEST_F(
     ContextualTasksOnboardingBubbleInteractiveUiTest,
@@ -3455,7 +3457,9 @@ IN_PROC_BROWSER_TEST_F(
                         tracked_views->view());
                     ASSERT_NE(label, nullptr);
                     label->ClickFirstLinkForTesting();
-                  }),
+                  })
+          .SetMustRemainVisible(false),
+      WaitForHide(ContextualTasksOnboardingBubbleView::kBubbleElementId),
       CheckResult(
           [this]() {
             return browser()
@@ -3465,11 +3469,19 @@ IN_PROC_BROWSER_TEST_F(
           },
           GURL(GetContextualTasksTabHelpUrl())),
       CheckResult(
+          [coordinator]() {
+            return coordinator->IsPanelOpenForContextualTask();
+          },
+          false),
+      CheckResult(
           [this]() {
             return browser()->GetProfile()->GetPrefs()->GetInteger(
                 kContextualTasksAskGTooltipDismissedCount);
           },
           0),
+      Do([this]() { browser()->tab_strip_model()->ActivateTabAt(0); }),
+      WaitForShow(kContextualTasksSidePanelWebViewElementId),
+      WaitForShow(ContextualTasksOnboardingBubbleView::kBubbleElementId),
       PressButton(ContextualTasksOnboardingBubbleView::kAcceptButtonElementId),
       WaitForHide(ContextualTasksOnboardingBubbleView::kBubbleElementId),
       CheckResult(
@@ -3571,7 +3583,14 @@ class ContextualTasksOnboardingBubbleUserVariationInteractiveUiTest
     : public ContextualTasksOnboardingBubbleInteractiveUiTest,
       public testing::WithParamInterface<UserVariation> {
  public:
-  ContextualTasksOnboardingBubbleUserVariationInteractiveUiTest() = default;
+  ContextualTasksOnboardingBubbleUserVariationInteractiveUiTest() {
+    // Allow two session impressions so the test cannot flake on slow bots if
+    // the 3s impression timer fires before clicking Learn more and the bubble
+    // is re-shown upon returning to the original tab.
+    impression_cap_feature_list_.InitAndEnableFeatureWithParameters(
+        kContextualTasksShowOnboardingTooltip,
+        {{"ContextualTasksShowOnboardingTooltipSessionImpressionCap", "2"}});
+  }
   ~ContextualTasksOnboardingBubbleUserVariationInteractiveUiTest() override =
       default;
 
@@ -3611,6 +3630,7 @@ class ContextualTasksOnboardingBubbleUserVariationInteractiveUiTest
   }
 
  private:
+  base::test::ScopedFeatureList impression_cap_feature_list_;
   std::unique_ptr<IdentityTestEnvironmentProfileAdaptor>
       identity_test_env_adaptor_;
 };
@@ -3620,9 +3640,10 @@ class ContextualTasksOnboardingBubbleUserVariationInteractiveUiTest
 //  (2) Tab favicons appear with an auto-suggested active tab, showing the
 //      onboarding privacy notice bubble.
 //  (3) User clicks the Learn more link in the bubble.
-//  (4) The onboarding help article opens in a new foreground tab, and the
-//      bubble stays open without counting as a dismissal.
-//  (5) User clicks Got it, dismissing the bubble and incrementing the pref.
+//  (4) The onboarding help article opens in a detached new foreground tab,
+//      hiding the side panel and bubble without counting as a dismissal.
+//  (5) User switches back to the original tab, restoring the panel and bubble,
+//      and clicks Got it, dismissing the bubble and incrementing the pref.
 IN_PROC_BROWSER_TEST_P(
     ContextualTasksOnboardingBubbleUserVariationInteractiveUiTest,
     OnboardingTooltipLearnMoreOpensHelpTab) {
@@ -3656,7 +3677,9 @@ IN_PROC_BROWSER_TEST_P(
                         el->AsA<views::TrackedElementViews>()->view());
                     ASSERT_NE(label, nullptr);
                     label->ClickFirstLinkForTesting();
-                  }),
+                  })
+          .SetMustRemainVisible(false),
+      WaitForHide(ContextualTasksOnboardingBubbleView::kBubbleElementId),
       WaitForWebContentsReady(kHelpTabId, help_url),
       CheckResult([this]() { return browser()->tab_strip_model()->count(); },
                   2),
@@ -3664,16 +3687,24 @@ IN_PROC_BROWSER_TEST_P(
           [this]() { return browser()->tab_strip_model()->active_index(); }, 1),
       CheckResult(
           [coordinator]() {
-            return coordinator->onboarding_controller_for_testing()
-                ->IsBubbleShowing();
+            return coordinator->IsPanelOpenForContextualTask();
           },
-          true),
+          false),
       CheckResult(
           [this]() {
             return browser()->GetProfile()->GetPrefs()->GetInteger(
                 kContextualTasksOnboardingTooltipDismissedCount);
           },
           0),
+      Do([this]() { browser()->tab_strip_model()->ActivateTabAt(0); }),
+      WaitForShow(kContextualTasksSidePanelWebViewElementId),
+      WaitForShow(ContextualTasksOnboardingBubbleView::kBubbleElementId),
+      CheckResult(
+          [coordinator]() {
+            return coordinator->onboarding_controller_for_testing()
+                ->IsBubbleShowing();
+          },
+          true),
       PressButton(ContextualTasksOnboardingBubbleView::kAcceptButtonElementId),
       WaitForHide(ContextualTasksOnboardingBubbleView::kBubbleElementId),
       CheckResult(
