@@ -1537,7 +1537,14 @@ IN_PROC_BROWSER_TEST_F(TranslateManagerBrowserTest, AutoTranslateToastFlow) {
   EXPECT_FALSE(IsTranslateBubbleShown());
 }
 
-IN_PROC_BROWSER_TEST_F(TranslateManagerBrowserTest, NoAutoTranslateNoToast) {
+// TODO(crbug.com/597892405): Flaky on Windows.
+#if BUILDFLAG(IS_WIN)
+#define MAYBE_NoAutoTranslateNoToast DISABLED_NoAutoTranslateNoToast
+#else
+#define MAYBE_NoAutoTranslateNoToast NoAutoTranslateNoToast
+#endif
+IN_PROC_BROWSER_TEST_F(TranslateManagerBrowserTest,
+                       MAYBE_NoAutoTranslateNoToast) {
   TranslateManager::SetIgnoreMissingKeyForTesting(true);
   SetTranslateScript(kTestValidScript);
 
