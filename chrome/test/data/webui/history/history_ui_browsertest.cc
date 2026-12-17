@@ -194,6 +194,11 @@ IN_PROC_BROWSER_TEST_F(HistoryListTest,
 }
 
 IN_PROC_BROWSER_TEST_F(HistoryListTest,
+                       NoEmptyStateFlashWhileClearingFilter) {
+  RunTestCase("NoEmptyStateFlashWhileClearingFilter");
+}
+
+IN_PROC_BROWSER_TEST_F(HistoryListTest,
                        MoreFromThisSiteSendsAndSetsCorrectData) {
   RunTestCase("MoreFromThisSiteSendsAndSetsCorrectData");
 }

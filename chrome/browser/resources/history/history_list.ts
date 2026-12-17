@@ -182,6 +182,10 @@ export class HistoryListElement extends HistoryListElementBase {
 
   private onHistoryDeletedListenerId_: number|null = null;
   private collapsedDays_: Set<string> = new Set();
+  // Whether the query that produced the current `historyData_` had an active
+  // filter. Updated only when not querying so clearing a filter does not flash
+  // the empty-history state before the new query returns.
+  private hasActiveFilter_: boolean = false;
 
   constructor() {
     super();
@@ -209,6 +213,9 @@ export class HistoryListElement extends HistoryListElementBase {
         changedProperties as Map<PropertyKey, unknown>;
     if (changedPrivateProperties.has('historyData_')) {
       this.isEmpty = this.historyData_.length === 0;
+    }
+    if (changedProperties.has('queryState') && !this.queryState.querying) {
+      this.hasActiveFilter_ = this.computeHasActiveFilter_();
     }
   }
 
@@ -875,7 +882,7 @@ export class HistoryListElement extends HistoryListElementBase {
         this.isFilterByDomainEnabled_();
   }
 
-  private hasActiveFilter_(): boolean {
+  private computeHasActiveFilter_(): boolean {
     const hasActiveActorDropdownFilter =
         loadTimeData.getBoolean('isBrowsingHistoryFilterByActorEnabled') &&
         (!this.queryState.includeUserVisits ||
@@ -900,7 +907,7 @@ export class HistoryListElement extends HistoryListElementBase {
   // The loadTimeData id of the message shown when the list is empty.
   private noResultsMessageId_(): string {
     if (this.isHistoryFilteringEnabled_()) {
-      return this.searchedTerm !== '' || this.hasActiveFilter_() ?
+      return this.searchedTerm !== '' || this.hasActiveFilter_ ?
           'noMatchingResults' :
           'noResults';
     }

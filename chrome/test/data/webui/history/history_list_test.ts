@@ -1815,6 +1815,116 @@ suite('HistoryListTest', function() {
   });
   // </if>
 
+  test('NoEmptyStateFlashWhileClearingFilter', async function() {
+    loadTimeData.overrideValues({
+      isBrowsingHistoryFilterByActorEnabled: false,
+      isBrowsingHistoryFilterByDeviceEnabled: false,
+      isBrowsingHistoryFilterByTimePeriodEnabled: true,
+      isBrowsingHistoryFilterByDomainEnabled: false,
+    });
+    await finishSetup(TEST_HISTORY_RESULTS);
+    assertTrue(element.$.noResults.hidden);
+
+    // Apply a filter that returns no matching results. Wait for the updated
+    // queryState (`incremental: false`) to propagate before resolving, since
+    // `finishSetup()` leaves `queryState.incremental = true`.
+    const filterQuery = new PromiseResolver();
+    testProxy.handler.resetResolver('queryHistory');
+    testProxy.handler.setResultFor('queryHistory', filterQuery.promise);
+    app.fire('change-query', {
+      search: '',
+      timePeriodOptionId: TimePeriodOptionId.kYesterday,
+    });
+    await testProxy.handler.whenCalled('queryHistory');
+    await microtasksFinished();
+    filterQuery.resolve({
+      results: {info: createHistoryInfo(''), value: []},
+    });
+    await microtasksFinished();
+    assertFalse(element.$.noResults.hidden);
+    assertEquals(
+        loadTimeData.getString('noMatchingResults'),
+        element.$.noResults.textContent.trim());
+    // <if expr="not is_android">
+    assertEquals(null, element.$.noResults.querySelector('svg'));
+    // </if>
+
+    // Clear the filter while the new query is still in flight.
+    const pendingQuery = new PromiseResolver();
+    testProxy.handler.resetResolver('queryHistory');
+    testProxy.handler.setResultFor('queryHistory', pendingQuery.promise);
+    app.fire('change-query', {
+      search: '',
+      timePeriodOptionId: TimePeriodOptionId.kAllTime,
+    });
+    await testProxy.handler.whenCalled('queryHistory');
+    await microtasksFinished();
+
+    // While the query is in flight, "No results found" must stay visible and
+    // the empty-history message and illustration must not flash.
+    assertFalse(element.$.noResults.hidden);
+    assertEquals(
+        loadTimeData.getString('noMatchingResults'),
+        element.$.noResults.textContent.trim());
+    // <if expr="not is_android">
+    assertEquals(null, element.$.noResults.querySelector('svg'));
+    // </if>
+
+    // Once the query returns with results, the list replaces the empty state.
+    pendingQuery.resolve({
+      results: {info: createHistoryInfo(''), value: TEST_HISTORY_RESULTS},
+    });
+    await microtasksFinished();
+    assertTrue(element.$.noResults.hidden);
+    assertFalse(element.$.infiniteList.hidden);
+
+    // Repeat when history is genuinely empty: the empty-history message and
+    // illustration should appear only after the cleared-filter query returns.
+    const emptyFilterQuery = new PromiseResolver();
+    testProxy.handler.resetResolver('queryHistory');
+    testProxy.handler.setResultFor('queryHistory', emptyFilterQuery.promise);
+    app.fire('change-query', {
+      search: '',
+      timePeriodOptionId: TimePeriodOptionId.kYesterday,
+    });
+    await testProxy.handler.whenCalled('queryHistory');
+    await microtasksFinished();
+    emptyFilterQuery.resolve({
+      results: {info: createHistoryInfo(''), value: []},
+    });
+    await microtasksFinished();
+    assertFalse(element.$.noResults.hidden);
+    assertEquals(
+        loadTimeData.getString('noMatchingResults'),
+        element.$.noResults.textContent.trim());
+
+    const pendingEmptyQuery = new PromiseResolver();
+    testProxy.handler.resetResolver('queryHistory');
+    testProxy.handler.setResultFor('queryHistory', pendingEmptyQuery.promise);
+    app.fire('change-query', {
+      search: '',
+      timePeriodOptionId: TimePeriodOptionId.kAllTime,
+    });
+    await testProxy.handler.whenCalled('queryHistory');
+    await microtasksFinished();
+    assertFalse(element.$.noResults.hidden);
+    assertEquals(
+        loadTimeData.getString('noMatchingResults'),
+        element.$.noResults.textContent.trim());
+
+    pendingEmptyQuery.resolve({
+      results: {info: createHistoryInfo(''), value: []},
+    });
+    await microtasksFinished();
+    assertFalse(element.$.noResults.hidden);
+    assertEquals(
+        loadTimeData.getString('noResults'),
+        element.$.noResults.textContent.trim());
+    // <if expr="not is_android">
+    assertNotEquals(null, element.$.noResults.querySelector('svg'));
+    // </if>
+  });
+
   teardown(function() {
     app.fire('change-query', {search: ''});
   });
