@@ -6,7 +6,6 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <map>
 #include <utility>
 #include <vector>
 
@@ -15,6 +14,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/uuid.h"
 #include "components/bookmarks/browser/bookmark_node.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 
 namespace bookmarks_api {
 
@@ -131,7 +131,7 @@ class BookmarkEventTranslator::FolderSnapshot {
     for (const auto* child : view_children) {
       children.push_back(view->GetUuid(child));
     }
-    snapshot_[parent] = std::move(children);
+    snapshot_.insert_or_assign(parent, std::move(children));
   }
 
   void RemoveFolderSubtree(const bookmarks::BookmarkNode* node) {
@@ -215,11 +215,12 @@ class BookmarkEventTranslator::FolderSnapshot {
         children.push_back(view->GetUuid(child));
         Populate(child, view);
       }
-      snapshot_[node] = std::move(children);
+      snapshot_.insert_or_assign(node, std::move(children));
     }
   }
 
-  std::map<const bookmarks::BookmarkNode*, std::vector<base::Uuid>> snapshot_;
+  absl::flat_hash_map<const bookmarks::BookmarkNode*, std::vector<base::Uuid>>
+      snapshot_;
 };
 
 BookmarkEventTranslator::BookmarkEventTranslator(BookmarksView* view)
