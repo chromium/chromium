@@ -7,6 +7,8 @@ desc: |-
             If this policy is set to enabled or not set, the context menu item for your default search provider will be available.
 
             The policy value is only appled when the <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME">DefaultSearchProviderEnabled</ph> policy is enabled, and is not applicable otherwise.
+
+            On <ph name="ANDROID_NAME">Android</ph>, this policy controls the web search item in the text selection menu, and it applies whether or not <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME">DefaultSearchProviderEnabled</ph> is enabled.
 default: true
 example_value: true
 features:
@@ -28,4 +30,5 @@ schema:
 supported_on:
 - chrome.*:85-
 - chrome_os:85-
+- android:162-
 tags: []
