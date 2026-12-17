@@ -37,7 +37,6 @@
 #include "content/public/browser/web_contents.h"
 #include "mojo/public/c/system/types.h"
 #include "net/base/filename_util.h"
-#include "pdf/pdf_features.h"
 #include "printing/mojom/print.mojom.h"
 #include "printing/page_range.h"
 #include "printing/print_job_constants.h"
@@ -197,23 +196,8 @@ bool IsPdfPluginLoaded(content::WebContents* web_contents) {
 
   // Refer to
   // chrome/browser/printing/print_view_manager_common.cc::GetRenderFrameHostToUse.
-  content::RenderFrameHost* plugin_frame =
-      chrome_pdf::features::IsOopifPdfEnabled()
-          ? pdf_frame_util::FindFullPagePdfExtensionHost(web_contents)
-          : printing::GetFullPagePlugin(web_contents);
-  if (!plugin_frame) {
+  if (!pdf_frame_util::FindFullPagePdfExtensionHost(web_contents)) {
     VLOG(1) << "No plugin frame found yet.";
-    return false;
-  }
-
-  GURL url = plugin_frame->GetLastCommittedURL();
-  if (!url.SchemeIs("chrome-extension")) {
-    VLOG(1) << "Plugin frame URL not loaded yet.";
-    return false;
-  }
-
-  if (!plugin_frame->IsDocumentOnLoadCompletedInMainFrame()) {
-    VLOG(1) << "Plugin frame still loading.";
     return false;
   }
 

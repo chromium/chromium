@@ -44,10 +44,6 @@ void StartPrintNodeUnderContextMenu(content::RenderFrameHost* rfh,
 // frame (this makes print selection work for multiple frames).
 content::RenderFrameHost* GetFrameToPrint(content::WebContents* contents);
 
-// If we have a single full-page embedded mime handler view guest, print the
-// guest view instead.
-content::RenderFrameHost* GetFullPagePlugin(content::WebContents* contents);
-
 // Returns the WebContents that print commands for `tab` should target: the
 // target of `tab`'s ScopedTabPrintTargetOverride if there is one and its
 // target still exists, otherwise `tab->GetContents()`. Returns null if `tab`

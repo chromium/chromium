@@ -11,17 +11,11 @@
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
-#include "extensions/buildflags/buildflags.h"
 #include "pdf/buildflags.h"
 #include "printing/buildflags/buildflags.h"
 
-#if BUILDFLAG(ENABLE_EXTENSIONS)
-#include "extensions/browser/guest_view/mime_handler_view/mime_handler_view_guest.h"
-#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
-
 #if BUILDFLAG(ENABLE_PDF)
 #include "components/pdf/browser/pdf_frame_util.h"
-#include "pdf/pdf_features.h"
 #endif  // BUILDFLAG(ENABLE_PDF)
 
 #if BUILDFLAG(ENABLE_PRINT_PREVIEW)
@@ -44,17 +38,13 @@ using PrintViewManagerImpl = PrintViewManagerBasic;
 content::RenderFrameHost* GetRenderFrameHostToUse(
     content::WebContents* contents) {
 #if BUILDFLAG(ENABLE_PDF)
-  // Pick the plugin frame host if `contents` is a PDF viewer guest. If using
-  // OOPIF PDF viewer, pick the PDF extension frame host.
-  content::RenderFrameHost* full_page_pdf_embedder_host =
-      chrome_pdf::features::IsOopifPdfEnabled()
-          ? pdf_frame_util::FindFullPagePdfExtensionHost(contents)
-          : GetFullPagePlugin(contents);
-  content::RenderFrameHost* pdf_rfh = pdf_frame_util::FindPdfChildFrame(
-      full_page_pdf_embedder_host ? full_page_pdf_embedder_host
-                                  : contents->GetPrimaryMainFrame());
-  if (pdf_rfh) {
-    return pdf_rfh;
+  // Pick the PDF plugin frame host if `contents` is a full-page PDF viewer.
+  if (content::RenderFrameHost* pdf_extension_host =
+          pdf_frame_util::FindFullPagePdfExtensionHost(contents)) {
+    if (content::RenderFrameHost* pdf_rfh =
+            pdf_frame_util::FindPdfChildFrame(pdf_extension_host)) {
+      return pdf_rfh;
+    }
   }
 #endif  // BUILDFLAG(ENABLE_PDF)
   return GetFrameToPrint(contents);
@@ -131,25 +121,6 @@ content::RenderFrameHost* GetFrameToPrint(content::WebContents* contents) {
   return (focused_frame && focused_frame->HasSelection())
              ? focused_frame
              : contents->GetPrimaryMainFrame();
-}
-
-content::RenderFrameHost* GetFullPagePlugin(content::WebContents* contents) {
-  content::RenderFrameHost* full_page_plugin = nullptr;
-#if BUILDFLAG(ENABLE_EXTENSIONS)
-  contents->ForEachRenderFrameHostWithAction(
-      [&full_page_plugin](content::RenderFrameHost* rfh) {
-        auto* guest_view =
-            extensions::MimeHandlerViewGuest::FromRenderFrameHost(rfh);
-        if (guest_view && guest_view->is_full_page_plugin()) {
-          CHECK_EQ(guest_view->GetGuestMainFrame(), rfh,
-                   base::NotFatalUntil::M162);
-          full_page_plugin = rfh;
-          return content::RenderFrameHost::FrameIterationAction::kStop;
-        }
-        return content::RenderFrameHost::FrameIterationAction::kContinue;
-      });
-#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
-  return full_page_plugin;
 }
 
 content::WebContents* GetWebContentsToPrint(tabs::TabInterface* tab) {

@@ -2,7 +2,6 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-import("//extensions/buildflags/buildflags.gni")
 import("//pdf/features.gni")
 import("//printing/buildflags/buildflags.gni")
 
@@ -131,20 +130,17 @@ if (enable_printing) {
       "//chrome/browser/ui:simple_message_box_headers",
       "//chrome/browser/ui/browser_window",
       "//chrome/common",
-      "//chrome/common/printing",
       "//components/application_locale_storage",
       "//components/crash/core/common:crash_key",
       "//components/device_event_log",
       "//components/embedder_support:user_agent",
       "//components/printing/browser/headless",
       "//components/services/print_compositor/public/cpp",
+      "//pdf:buildflags",
     ]
 
     if (enable_pdf) {
-      deps += [
-        "//components/pdf/browser",
-        "//pdf:features",
-      ]
+      deps += [ "//components/pdf/browser" ]
     }
 
     if (is_android) {
@@ -173,10 +169,6 @@ if (enable_printing) {
 
     if (is_linux) {
       sources += [ "printer_manager_dialog_linux.cc" ]
-    }
-
-    if (enable_extensions_core) {
-      deps += [ "//extensions/browser" ]
     }
 
     if (enable_oop_printing) {
@@ -234,6 +226,7 @@ if (enable_printing) {
           "//chrome/browser/ash/policy/dlp",
           "//chrome/browser/ash/printing",
           "//chromeos/ash/components/browser_context_helper",
+          "//extensions/browser",
         ]
         if (use_cups) {
           sources += [
@@ -246,7 +239,6 @@ if (enable_printing) {
           deps += [
             "//chrome/browser/ash/printing/print_management",
             "//chrome/browser/web_applications",
-            "//chrome/common/printing",
             "//chromeos/printing",
             "//components/content_settings/browser",
             "//components/content_settings/core/browser",
