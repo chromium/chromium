@@ -19,6 +19,7 @@
 #include "base/containers/stack.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/functional/function_ref.h"
 #include "base/i18n/break_iterator.h"
 #include "base/notreached.h"
 #include "base/strings/string_number_conversions.h"
@@ -39,6 +40,83 @@
 #include "ui/gfx/utf16_indexing.h"
 
 namespace ui {
+
+namespace {
+
+template <class AXPositionType, class AXNodeType>
+typename AXPosition<AXPositionType, AXNodeType>::AXPositionInstance
+StopAtAnchorBoundary(const AXPosition<AXPositionType, AXNodeType>& position,
+                     ax::mojom::MoveDirection move_direction) {
+  switch (move_direction) {
+    case ax::mojom::MoveDirection::kNone:
+      NOTREACHED();
+    case ax::mojom::MoveDirection::kBackward:
+      return position.CreatePositionAtStartOfAnchor()
+          ->TryAsUnignoredPositionPreservingAnchor(
+              AXPositionAdjustmentBehavior::kMoveBackward);
+    case ax::mojom::MoveDirection::kForward:
+      return position.CreatePositionAtEndOfAnchor()
+          ->TryAsUnignoredPositionPreservingAnchor(
+              AXPositionAdjustmentBehavior::kMoveForward);
+  }
+}
+
+void ForEachOverlappingSpellingOrGrammarMarker(
+    const AXNode* parent,
+    base::span<const int32_t> marker_types,
+    int box_start,
+    int text_length,
+    base::FunctionRef<void(int, int)> callback) {
+  base::span<const int32_t> highlight_types =
+      parent->GetIntListAttribute(ax::mojom::IntListAttribute::kHighlightTypes);
+
+  // highlight_types may be empty for regular spelling/grammar markers.
+  const bool has_highlight_types = !highlight_types.empty();
+  if (has_highlight_types) {
+    CHECK_EQ(marker_types.size(), highlight_types.size());
+  }
+
+  base::span<const int> marker_starts =
+      parent->GetIntListAttribute(ax::mojom::IntListAttribute::kMarkerStarts);
+  base::span<const int> marker_ends =
+      parent->GetIntListAttribute(ax::mojom::IntListAttribute::kMarkerEnds);
+
+  CHECK_EQ(marker_types.size(), marker_starts.size());
+  CHECK_EQ(marker_types.size(), marker_ends.size());
+
+  int box_end = box_start + text_length;
+  for (size_t i = 0; i < marker_types.size(); ++i) {
+    ax::mojom::MarkerType marker_type =
+        static_cast<ax::mojom::MarkerType>(marker_types[i]);
+    // Check for regular spelling/grammar markers or CSS highlight-based ones.
+    bool is_spelling_or_grammar =
+        marker_type == ax::mojom::MarkerType::kSpelling ||
+        marker_type == ax::mojom::MarkerType::kGrammar;
+    if (!is_spelling_or_grammar && has_highlight_types) {
+      auto highlight_type =
+          static_cast<ax::mojom::HighlightType>(highlight_types[i]);
+      is_spelling_or_grammar =
+          marker_type == ax::mojom::MarkerType::kHighlight &&
+          (highlight_type == ax::mojom::HighlightType::kSpellingError ||
+           highlight_type == ax::mojom::HighlightType::kGrammarError);
+    }
+    if (!is_spelling_or_grammar) {
+      continue;
+    }
+
+    // Skip markers that don't overlap with this InlineTextBox's range.
+    if (marker_ends[i] <= box_start || marker_starts[i] >= box_end) {
+      continue;
+    }
+
+    // Clip marker offsets to the box range and convert to box-relative.
+    int local_start = std::max(marker_starts[i], box_start) - box_start;
+    int local_end = std::min(marker_ends[i], box_end) - box_start;
+    callback(local_start, local_end);
+  }
+}
+
+}  // namespace
 
 std::optional<ax::mojom::OffsetType> ToOffsetType(AXPositionKind kind) {
   switch (kind) {
@@ -3455,18 +3533,7 @@ AXPosition<AXPositionType, AXNodeType>::CreateBoundaryStartPosition(
       if (next_position->IsNullPosition()) {
         if (options.boundary_behavior ==
             AXBoundaryBehavior::kStopAtAnchorBoundary) {
-          switch (move_direction) {
-            case ax::mojom::MoveDirection::kNone:
-              NOTREACHED();
-            case ax::mojom::MoveDirection::kBackward:
-              return CreatePositionAtStartOfAnchor()
-                  ->TryAsUnignoredPositionPreservingAnchor(
-                      AXPositionAdjustmentBehavior::kMoveBackward);
-            case ax::mojom::MoveDirection::kForward:
-              return CreatePositionAtEndOfAnchor()
-                  ->TryAsUnignoredPositionPreservingAnchor(
-                      AXPositionAdjustmentBehavior::kMoveForward);
-          }
+          return StopAtAnchorBoundary(*this, move_direction);
         }
 
         if (options.boundary_behavior ==
@@ -3526,19 +3593,7 @@ AXPosition<AXPositionType, AXNodeType>::CreateBoundaryStartPosition(
         text_position->CreateAncestorPosition(common_anchor, move_direction);
   } else if (options.boundary_behavior ==
              AXBoundaryBehavior::kStopAtAnchorBoundary) {
-    switch (move_direction) {
-      case ax::mojom::MoveDirection::kNone:
-        NOTREACHED();
-      case ax::mojom::MoveDirection::kBackward:
-        text_position = CreatePositionAtStartOfAnchor()
-                            ->TryAsUnignoredPositionPreservingAnchor(
-                                AXPositionAdjustmentBehavior::kMoveBackward);
-        break;
-      case ax::mojom::MoveDirection::kForward:
-        text_position = CreatePositionAtEndOfAnchor()
-                            ->TryAsUnignoredPositionPreservingAnchor(
-                                AXPositionAdjustmentBehavior::kMoveForward);
-    }
+    text_position = StopAtAnchorBoundary(*this, move_direction);
 
     // Preserve affinity for forward upstream positions.
     if (forward_upstream) {
@@ -3660,18 +3715,7 @@ AXPosition<AXPositionType, AXNodeType>::CreateBoundaryEndPosition(
       if (next_position->IsNullPosition()) {
         if (options.boundary_behavior ==
             AXBoundaryBehavior::kStopAtAnchorBoundary) {
-          switch (move_direction) {
-            case ax::mojom::MoveDirection::kNone:
-              NOTREACHED();
-            case ax::mojom::MoveDirection::kBackward:
-              return CreatePositionAtStartOfAnchor()
-                  ->TryAsUnignoredPositionPreservingAnchor(
-                      AXPositionAdjustmentBehavior::kMoveBackward);
-            case ax::mojom::MoveDirection::kForward:
-              return CreatePositionAtEndOfAnchor()
-                  ->TryAsUnignoredPositionPreservingAnchor(
-                      AXPositionAdjustmentBehavior::kMoveForward);
-          }
+          return StopAtAnchorBoundary(*this, move_direction);
         }
 
         if (options.boundary_behavior ==
@@ -3729,18 +3773,7 @@ AXPosition<AXPositionType, AXNodeType>::CreateBoundaryEndPosition(
         text_position->CreateAncestorPosition(common_anchor, move_direction);
   } else if (options.boundary_behavior ==
              AXBoundaryBehavior::kStopAtAnchorBoundary) {
-    switch (move_direction) {
-      case ax::mojom::MoveDirection::kNone:
-        NOTREACHED();
-      case ax::mojom::MoveDirection::kBackward:
-        return CreatePositionAtStartOfAnchor()
-            ->TryAsUnignoredPositionPreservingAnchor(
-                AXPositionAdjustmentBehavior::kMoveBackward);
-      case ax::mojom::MoveDirection::kForward:
-        return CreatePositionAtEndOfAnchor()
-            ->TryAsUnignoredPositionPreservingAnchor(
-                AXPositionAdjustmentBehavior::kMoveForward);
-    }
+    return StopAtAnchorBoundary(*this, move_direction);
   }
 
   // If there is no ambiguity as to whether the position is at the end of
@@ -5028,68 +5061,28 @@ AXPosition<AXPositionType, AXNodeType>::GetFormatStartOffsets() const
     return kDefaultFormatStarts;
   }
 
-  base::span<const int32_t> highlight_types =
-      parent->GetIntListAttribute(ax::mojom::IntListAttribute::kHighlightTypes);
-
-  // highlight_types may be empty for regular spelling/grammar markers.
-  const bool has_highlight_types = !highlight_types.empty();
-  if (has_highlight_types) {
-    CHECK_EQ(marker_types.size(), highlight_types.size());
-  }
-
-  base::span<const int> marker_starts =
-      parent->GetIntListAttribute(ax::mojom::IntListAttribute::kMarkerStarts);
-  base::span<const int> marker_ends =
-      parent->GetIntListAttribute(ax::mojom::IntListAttribute::kMarkerEnds);
-
-  CHECK_EQ(marker_types.size(), marker_starts.size());
-  CHECK_EQ(marker_types.size(), marker_ends.size());
-
   // Compute the InlineTextBox's start offset within the parent's text.
   // When text wraps, multiple InlineTextBoxes share the same parent, each
   // covering a different range. Marker offsets are parent-relative, so we
   // must clip them to this box's range and convert to box-relative offsets.
   int box_start = ComputeTextStartOfChildInParent(GetAnchor(), parent);
   int text_length = GetAnchor()->GetTextContentLengthUTF16();
-  int box_end = box_start + text_length;
 
   // Store in member variable to back the returned span.
   cached_format_start_offsets_.clear();
   cached_format_start_offsets_.push_back(0);
 
-  for (size_t i = 0; i < marker_types.size(); ++i) {
-    ax::mojom::MarkerType marker_type =
-        static_cast<ax::mojom::MarkerType>(marker_types[i]);
-    // Check for regular spelling/grammar markers or CSS highlight-based ones.
-    bool is_spelling_or_grammar =
-        marker_type == ax::mojom::MarkerType::kSpelling ||
-        marker_type == ax::mojom::MarkerType::kGrammar;
-    if (!is_spelling_or_grammar && has_highlight_types) {
-      is_spelling_or_grammar = HasSpellingOrGrammarErrorHighlight(
-          marker_type,
-          static_cast<ax::mojom::HighlightType>(highlight_types[i]));
-    }
-    if (!is_spelling_or_grammar) {
-      continue;
-    }
-
-    // Skip markers that don't overlap with this InlineTextBox's range.
-    if (marker_ends[i] <= box_start || marker_starts[i] >= box_end) {
-      continue;
-    }
-
-    // Clip marker offsets to the box range and convert to box-relative.
-    int local_start = std::max(marker_starts[i], box_start) - box_start;
-    int local_end = std::min(marker_ends[i], box_end) - box_start;
-
-    if (local_start != 0) {  // 0 is already added
-      cached_format_start_offsets_.push_back(local_start);
-    }
-    // Add marker_end as a format start if there's text after the marker.
-    if (local_end < text_length) {
-      cached_format_start_offsets_.push_back(local_end);
-    }
-  }
+  ForEachOverlappingSpellingOrGrammarMarker(
+      parent, marker_types, box_start, text_length,
+      [&](int local_start, int local_end) {
+        if (local_start != 0) {  // 0 is already added
+          cached_format_start_offsets_.push_back(local_start);
+        }
+        // Add marker_end as a format start if there's text after the marker.
+        if (local_end < text_length) {
+          cached_format_start_offsets_.push_back(local_end);
+        }
+      });
 
   return cached_format_start_offsets_;
 }
@@ -5129,59 +5122,19 @@ AXPosition<AXPositionType, AXNodeType>::GetFormatEndOffsets() const
     return cached_format_end_offsets_;
   }
 
-  base::span<const int32_t> highlight_types =
-      parent->GetIntListAttribute(ax::mojom::IntListAttribute::kHighlightTypes);
-
-  // highlight_types may be empty for regular spelling/grammar markers.
-  const bool has_highlight_types = !highlight_types.empty();
-  if (has_highlight_types) {
-    CHECK_EQ(marker_types.size(), highlight_types.size());
-  }
-
-  base::span<const int> marker_starts =
-      parent->GetIntListAttribute(ax::mojom::IntListAttribute::kMarkerStarts);
-  base::span<const int> marker_ends =
-      parent->GetIntListAttribute(ax::mojom::IntListAttribute::kMarkerEnds);
-
-  CHECK_EQ(marker_types.size(), marker_starts.size());
-  CHECK_EQ(marker_types.size(), marker_ends.size());
-
   // Compute the InlineTextBox's start offset within the parent's text.
   int box_start = ComputeTextStartOfChildInParent(GetAnchor(), parent);
-  int box_end = box_start + text_length;
 
   // Store in member variable to back the returned span.
   cached_format_end_offsets_.clear();
-  for (size_t i = 0; i < marker_types.size(); ++i) {
-    ax::mojom::MarkerType marker_type =
-        static_cast<ax::mojom::MarkerType>(marker_types[i]);
-    // Check for regular spelling/grammar markers or CSS highlight-based ones.
-    bool is_spelling_or_grammar =
-        marker_type == ax::mojom::MarkerType::kSpelling ||
-        marker_type == ax::mojom::MarkerType::kGrammar;
-    if (!is_spelling_or_grammar && has_highlight_types) {
-      is_spelling_or_grammar = HasSpellingOrGrammarErrorHighlight(
-          marker_type,
-          static_cast<ax::mojom::HighlightType>(highlight_types[i]));
-    }
-    if (!is_spelling_or_grammar) {
-      continue;
-    }
-
-    // Skip markers that don't overlap with this InlineTextBox's range.
-    if (marker_ends[i] <= box_start || marker_starts[i] >= box_end) {
-      continue;
-    }
-
-    // Clip marker offsets to the box range and convert to box-relative.
-    int local_start = std::max(marker_starts[i], box_start) - box_start;
-    int local_end = std::min(marker_ends[i], box_end) - box_start;
-
-    if (local_start > 0) {
-      cached_format_end_offsets_.push_back(local_start);
-    }
-    cached_format_end_offsets_.push_back(local_end);
-  }
+  ForEachOverlappingSpellingOrGrammarMarker(
+      parent, marker_types, box_start, text_length,
+      [&](int local_start, int local_end) {
+        if (local_start > 0) {
+          cached_format_end_offsets_.push_back(local_start);
+        }
+        cached_format_end_offsets_.push_back(local_end);
+      });
 
   if (cached_format_end_offsets_.empty() ||
       cached_format_end_offsets_.back() != text_length) {
@@ -5205,15 +5158,6 @@ int AXPosition<AXPositionType, AXNodeType>::ComputeTextStartOfChildInParent(
     offset += parent->GetChildAtIndex(c)->GetTextContentLengthUTF16();
   }
   return offset;
-}
-
-template <class AXPositionType, class AXNodeType>
-bool AXPosition<AXPositionType, AXNodeType>::HasSpellingOrGrammarErrorHighlight(
-    ax::mojom::MarkerType marker_type,
-    ax::mojom::HighlightType highlight_type) {
-  return marker_type == ax::mojom::MarkerType::kHighlight &&
-         (highlight_type == ax::mojom::HighlightType::kSpellingError ||
-          highlight_type == ax::mojom::HighlightType::kGrammarError);
 }
 
 template <class AXPositionType, class AXNodeType>
@@ -5654,63 +5598,7 @@ bool AXPosition<AXPositionType, AXNodeType>::IsMarkerCapableNode(
 template <class AXPositionType, class AXNodeType>
 bool AXPosition<AXPositionType, AXNodeType>::
     IsOffsetInSpellingOrGrammarMarkerAt(const AXPosition& pos, int offset) {
-  AXNode* anchor = pos.GetAnchor();
-  if (!anchor) {
-    return false;
-  }
-
-  if (anchor->GetRole() == ax::mojom::Role::kInlineTextBox) {
-    AXNode* parent = anchor->GetUnignoredParent();
-    if (!parent) {
-      return false;
-    }
-
-    // Convert box-relative offset to parent-relative offset.
-    int box_start = ComputeTextStartOfChildInParent(anchor, parent);
-    int parent_offset = box_start + offset;
-
-    base::span<const int32_t> marker_types =
-        parent->GetIntListAttribute(ax::mojom::IntListAttribute::kMarkerTypes);
-    base::span<const int> marker_starts =
-        parent->GetIntListAttribute(ax::mojom::IntListAttribute::kMarkerStarts);
-    base::span<const int> marker_ends =
-        parent->GetIntListAttribute(ax::mojom::IntListAttribute::kMarkerEnds);
-
-    for (size_t i = 0; i < marker_types.size(); ++i) {
-      ax::mojom::MarkerType marker_type =
-          static_cast<ax::mojom::MarkerType>(marker_types[i]);
-      if (marker_type == ax::mojom::MarkerType::kSpelling ||
-          marker_type == ax::mojom::MarkerType::kGrammar) {
-        if (i < marker_starts.size() && i < marker_ends.size() &&
-            parent_offset >= marker_starts[i] &&
-            parent_offset < marker_ends[i]) {
-          return true;
-        }
-      }
-    }
-    return false;
-  }
-
-  // For StaticText or other nodes, check if offset is in any marker range.
-  base::span<const int32_t> marker_types =
-      anchor->GetIntListAttribute(ax::mojom::IntListAttribute::kMarkerTypes);
-  base::span<const int> marker_starts =
-      anchor->GetIntListAttribute(ax::mojom::IntListAttribute::kMarkerStarts);
-  base::span<const int> marker_ends =
-      anchor->GetIntListAttribute(ax::mojom::IntListAttribute::kMarkerEnds);
-
-  for (size_t i = 0; i < marker_types.size(); ++i) {
-    if (marker_types[i] ==
-            static_cast<int32_t>(ax::mojom::MarkerType::kSpelling) ||
-        marker_types[i] ==
-            static_cast<int32_t>(ax::mojom::MarkerType::kGrammar)) {
-      if (i < marker_starts.size() && i < marker_ends.size() &&
-          offset >= marker_starts[i] && offset < marker_ends[i]) {
-        return true;
-      }
-    }
-  }
-  return false;
+  return GetSpellingGrammarMarkerTypeAtOffset(pos, offset) != 0;
 }
 
 template <class AXPositionType, class AXNodeType>
@@ -5729,53 +5617,25 @@ AXPosition<AXPositionType, AXNodeType>::GetSpellingGrammarMarkerTypeAtOffset(
     return 0;
   }
 
-  int32_t result = 0;
-
+  AXNode* target_node = anchor;
+  int target_offset = offset;
   if (anchor->GetRole() == ax::mojom::Role::kInlineTextBox) {
-    AXNode* parent = anchor->GetUnignoredParent();
-    if (!parent) {
+    target_node = anchor->GetUnignoredParent();
+    if (!target_node) {
       return 0;
     }
-
     // Convert box-relative offset to parent-relative offset.
-    int box_start = 0;
-    for (size_t c = 0; c < parent->GetChildCount(); ++c) {
-      if (parent->GetChildAtIndex(c) == anchor) {
-        break;
-      }
-      box_start += parent->GetChildAtIndex(c)->GetTextContentLengthUTF16();
-    }
-    int parent_offset = box_start + offset;
-
-    base::span<const int32_t> marker_types =
-        parent->GetIntListAttribute(ax::mojom::IntListAttribute::kMarkerTypes);
-    base::span<const int> marker_starts =
-        parent->GetIntListAttribute(ax::mojom::IntListAttribute::kMarkerStarts);
-    base::span<const int> marker_ends =
-        parent->GetIntListAttribute(ax::mojom::IntListAttribute::kMarkerEnds);
-
-    for (size_t i = 0; i < marker_types.size(); ++i) {
-      ax::mojom::MarkerType marker_type =
-          static_cast<ax::mojom::MarkerType>(marker_types[i]);
-      if (marker_type == ax::mojom::MarkerType::kSpelling ||
-          marker_type == ax::mojom::MarkerType::kGrammar) {
-        if (i < marker_starts.size() && i < marker_ends.size() &&
-            parent_offset >= marker_starts[i] &&
-            parent_offset < marker_ends[i]) {
-          result |= marker_types[i];
-        }
-      }
-    }
-    return result;
+    target_offset =
+        ComputeTextStartOfChildInParent(anchor, target_node) + offset;
   }
 
-  // For other node types, check markers directly on the node.
-  base::span<const int32_t> marker_types =
-      anchor->GetIntListAttribute(ax::mojom::IntListAttribute::kMarkerTypes);
-  base::span<const int> marker_starts =
-      anchor->GetIntListAttribute(ax::mojom::IntListAttribute::kMarkerStarts);
-  base::span<const int> marker_ends =
-      anchor->GetIntListAttribute(ax::mojom::IntListAttribute::kMarkerEnds);
+  int32_t result = 0;
+  base::span<const int32_t> marker_types = target_node->GetIntListAttribute(
+      ax::mojom::IntListAttribute::kMarkerTypes);
+  base::span<const int> marker_starts = target_node->GetIntListAttribute(
+      ax::mojom::IntListAttribute::kMarkerStarts);
+  base::span<const int> marker_ends = target_node->GetIntListAttribute(
+      ax::mojom::IntListAttribute::kMarkerEnds);
 
   for (size_t i = 0; i < marker_types.size(); ++i) {
     ax::mojom::MarkerType marker_type =
@@ -5783,7 +5643,7 @@ AXPosition<AXPositionType, AXNodeType>::GetSpellingGrammarMarkerTypeAtOffset(
     if (marker_type == ax::mojom::MarkerType::kSpelling ||
         marker_type == ax::mojom::MarkerType::kGrammar) {
       if (i < marker_starts.size() && i < marker_ends.size() &&
-          offset >= marker_starts[i] && offset < marker_ends[i]) {
+          target_offset >= marker_starts[i] && target_offset < marker_ends[i]) {
         result |= marker_types[i];
       }
     }
@@ -5808,13 +5668,7 @@ bool AXPosition<AXPositionType, AXNodeType>::HasSpellingOrGrammarMarkers(
     }
 
     // Calculate this box's offset range within the parent.
-    int box_start = 0;
-    for (size_t c = 0; c < parent->GetChildCount(); ++c) {
-      if (parent->GetChildAtIndex(c) == anchor) {
-        break;
-      }
-      box_start += parent->GetChildAtIndex(c)->GetTextContentLengthUTF16();
-    }
+    int box_start = ComputeTextStartOfChildInParent(anchor, parent);
     int box_end = box_start + anchor->GetTextContentLengthUTF16();
 
     base::span<const int32_t> marker_types =

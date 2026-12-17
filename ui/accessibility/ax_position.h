@@ -1105,10 +1105,6 @@ class AXPosition {
   static int ComputeTextStartOfChildInParent(const AXNode* child,
                                              const AXNode* parent);
 
-  static bool HasSpellingOrGrammarErrorHighlight(
-      ax::mojom::MarkerType marker_type,
-      ax::mojom::HighlightType highlight_type);
-
   AXNodeID GetNextOnLineID() const;
 
   AXNodeID GetPreviousOnLineID() const;
