@@ -47,11 +47,6 @@
 #include "media/base/converting_audio_fifo.h"
 
 namespace media {
-// On macOS 14, CATap does not handle sample rate mismatches, making internal
-// resampling necessary. This issue is resolved in macOS 15+.
-BASE_FEATURE(kMacCatapSonomaInternalResampling,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 // If this feature is enabled, the internal resampler is used instead of the
 // CoreAudio resampler. This is useful for debugging and testing purposes.
 BASE_FEATURE(kMacCatapForceInternalResampling,
@@ -159,8 +154,7 @@ BASE_FEATURE(kMacCatapCaptureAllDevices, base::FEATURE_DISABLED_BY_DEFAULT);
 // resampling necessary. This issue is resolved in macOS 15+.
 bool ShouldDefaultDeviceUseInternalResampling() {
   return (base::mac::MacOSVersion() >= 14'00'00 &&
-          base::mac::MacOSVersion() < 15'00'00 &&
-          base::FeatureList::IsEnabled(kMacCatapSonomaInternalResampling)) ||
+          base::mac::MacOSVersion() < 15'00'00) ||
          base::FeatureList::IsEnabled(kMacCatapForceInternalResampling);
 }
 
