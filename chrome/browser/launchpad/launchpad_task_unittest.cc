@@ -8,8 +8,10 @@
 #include <limits>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "base/test/gtest_util.h"
 #include "base/test/scoped_libc_timezone_override.h"
 #include "base/time/time.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -187,6 +189,46 @@ TEST(LaunchpadTaskTest, GetEarliestActiveDeadlineTime) {
                                 return std::nullopt;
                               },
                               now));
+}
+
+TEST(LaunchpadTaskTest, FilterTasksForSurface) {
+  auto make_task = [](std::string id,
+                      std::vector<TaskSurface> target_surfaces) {
+    LaunchpadTask task;
+    task.id = std::move(id);
+    task.target_surfaces = std::move(target_surfaces);
+    return task;
+  };
+
+  const std::vector<LaunchpadTask> all_tasks = {
+      make_task("unset", {}),
+      make_task("ntp_only", {TaskSurface::kNtp}),
+      make_task("context_hub_only", {TaskSurface::kContextHub}),
+      make_task("both", {TaskSurface::kNtp, TaskSurface::kContextHub}),
+      make_task("unknown_only", {TaskSurface::kUnknown}),
+  };
+
+  {
+    std::vector<LaunchpadTask> tasks = all_tasks;
+    FilterTasksForSurface(tasks, TaskSurface::kNtp);
+    ASSERT_EQ(3u, tasks.size());
+    EXPECT_EQ("unset", tasks[0].id);
+    EXPECT_EQ("ntp_only", tasks[1].id);
+    EXPECT_EQ("both", tasks[2].id);
+  }
+  {
+    std::vector<LaunchpadTask> tasks = all_tasks;
+    FilterTasksForSurface(tasks, TaskSurface::kContextHub);
+    ASSERT_EQ(3u, tasks.size());
+    EXPECT_EQ("unset", tasks[0].id);
+    EXPECT_EQ("context_hub_only", tasks[1].id);
+    EXPECT_EQ("both", tasks[2].id);
+  }
+}
+
+TEST(LaunchpadTaskTest, FilterTasksForSurfaceUnknownSurfaceCheckDeath) {
+  std::vector<LaunchpadTask> tasks;
+  EXPECT_CHECK_DEATH(FilterTasksForSurface(tasks, TaskSurface::kUnknown));
 }
 
 }  // namespace

@@ -38,7 +38,8 @@ class LaunchpadPageHandler : public launchpad::mojom::PageHandler {
   LaunchpadPageHandler(
       mojo::PendingReceiver<launchpad::mojom::PageHandler> pending_page_handler,
       mojo::PendingRemote<launchpad::mojom::Page> pending_page,
-      content::WebContents* web_contents);
+      content::WebContents* web_contents,
+      launchpad::TaskSurface surface);
   LaunchpadPageHandler(const LaunchpadPageHandler&) = delete;
   LaunchpadPageHandler& operator=(const LaunchpadPageHandler&) = delete;
   ~LaunchpadPageHandler() override;
@@ -77,6 +78,7 @@ class LaunchpadPageHandler : public launchpad::mojom::PageHandler {
 
   const raw_ref<content::WebContents> web_contents_;
   const raw_ref<Profile> profile_;
+  const launchpad::TaskSurface surface_;
   mojo::Remote<launchpad::mojom::Page> page_;
   mojo::Receiver<launchpad::mojom::PageHandler> page_handler_;
   std::vector<launchpad::LaunchpadTask> last_tasks_;

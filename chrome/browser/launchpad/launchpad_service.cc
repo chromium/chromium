@@ -278,6 +278,23 @@ LaunchpadTask ToLaunchpadTask(
   if (todo.has_deadline()) {
     task.deadline = ParseTaskDeadline(todo.deadline());
   }
+  for (int raw_surface : todo.target_surfaces()) {
+    switch (raw_surface) {
+      case personal_context::proto::AutoTodoItem::SURFACE_NTP:
+        task.target_surfaces.push_back(TaskSurface::kNtp);
+        break;
+      case personal_context::proto::AutoTodoItem::SURFACE_CONTEXT_HUB:
+        task.target_surfaces.push_back(TaskSurface::kContextHub);
+        break;
+      case personal_context::proto::AutoTodoItem::SURFACE_UNSPECIFIED:
+        break;
+      default:
+        // Preserve unknown surface restrictions so `target_surfaces` remains
+        // non-empty and `FilterTasksForSurface` fails closed on known surfaces.
+        task.target_surfaces.push_back(TaskSurface::kUnknown);
+        break;
+    }
+  }
   return task;
 }
 

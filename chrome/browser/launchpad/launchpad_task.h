@@ -96,6 +96,16 @@ std::optional<base::Time> GetTaskExpirationTime(
     const TaskDeadline& deadline,
     base::Time now = base::Time::Now());
 
+// UI surface where a Launchpad task can be displayed.
+enum class TaskSurface {
+  // Unrecognized surface restriction from the server; excluded when filtering
+  // for any known surface.
+  kUnknown = 0,
+  kNtp = 1,
+  kContextHub = 2,
+  kMaxValue = kContextHub,
+};
+
 // Structure representing a Launchpad task stored in `TasksStore`.
 struct LaunchpadTask {
   enum class Status {
@@ -126,6 +136,10 @@ struct LaunchpadTask {
   // Optional deadline after which this task is past due or no longer relevant.
   std::optional<TaskDeadline> deadline;
 
+  // UI surfaces where this task should be displayed. Empty when unset, which
+  // makes the task visible on all surfaces.
+  std::vector<TaskSurface> target_surfaces;
+
   // Localized deadline label populated by the UI layer (`LaunchpadPageHandler`)
   // before serving to WebUI (e.g., "Due today", "Due in 2 hours"), or empty
   // when unset or expired.
@@ -144,6 +158,12 @@ struct TasksGenerationMetadata {
 // Removes active tasks whose deadline has expired as of `now` from `tasks`.
 void FilterExpiredTasks(std::vector<LaunchpadTask>& tasks,
                         base::Time now = base::Time::Now());
+
+// Removes tasks that do not target `surface` from `tasks`. Tasks with an empty
+// `target_surfaces` list are retained on all surfaces. `surface` must not be
+// `TaskSurface::kUnknown`.
+void FilterTasksForSurface(std::vector<LaunchpadTask>& tasks,
+                           TaskSurface surface);
 
 // Returns the earliest timestamp strictly after `now` computed by `get_time`
 // across active `tasks` that have a deadline, or `std::nullopt` if none.

@@ -4,6 +4,7 @@
 
 #include "chrome/browser/launchpad/launchpad_task.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <optional>
@@ -11,6 +12,7 @@
 #include <tuple>
 #include <variant>
 
+#include "base/check.h"
 #include "base/containers/span.h"
 #include "base/functional/function_ref.h"
 #include "base/strings/string_util.h"
@@ -116,6 +118,15 @@ void FilterExpiredTasks(std::vector<LaunchpadTask>& tasks, base::Time now) {
     return task.status == LaunchpadTask::Status::kActive &&
            task.deadline.has_value() &&
            IsTaskDeadlineExpired(*task.deadline, now);
+  });
+}
+
+void FilterTasksForSurface(std::vector<LaunchpadTask>& tasks,
+                           TaskSurface surface) {
+  CHECK(surface != TaskSurface::kUnknown);
+  std::erase_if(tasks, [surface](const LaunchpadTask& task) {
+    return !task.target_surfaces.empty() &&
+           !std::ranges::contains(task.target_surfaces, surface);
   });
 }
 

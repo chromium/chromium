@@ -58,6 +58,7 @@
 #include "content/public/browser/web_contents.h"
 
 #if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/launchpad/launchpad_task.h"  // nogncheck
 #include "chrome/browser/new_tab_page/modules/chrome_shortcuts/chrome_shortcuts_page_handler.h"
 #include "chrome/browser/new_tab_page/modules/file_suggestion/microsoft_files_page_handler.h"
 #include "chrome/browser/new_tab_page/modules/v2/calendar/outlook_calendar_page_handler.h"
@@ -437,7 +438,8 @@ void NewTabPageMojoHandlers::CreatePageHandler(
     mojo::PendingRemote<launchpad::mojom::Page> pending_page,
     mojo::PendingReceiver<launchpad::mojom::PageHandler> pending_page_handler) {
   launchpad_handler_ = std::make_unique<LaunchpadPageHandler>(
-      std::move(pending_page_handler), std::move(pending_page), web_contents_);
+      std::move(pending_page_handler), std::move(pending_page), web_contents_,
+      launchpad::TaskSurface::kNtp);
 }
 
 void NewTabPageMojoHandlers::CreateNtpPromoHandler(

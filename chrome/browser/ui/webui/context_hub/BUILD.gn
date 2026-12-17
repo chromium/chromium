@@ -189,6 +189,7 @@ source_set("context_hub") {
     public_deps += [ "//chrome/browser/launchpad/mojom:mojo_bindings" ]
     deps += [
       "//chrome/browser/launchpad",
+      "//chrome/browser/launchpad:types",
       "//chrome/browser/ui/webui:favicon_source",
       "//chrome/browser/ui/webui/launchpad",
       "//chrome/browser/ui/webui/sanitized_image:sanitized_image_source",

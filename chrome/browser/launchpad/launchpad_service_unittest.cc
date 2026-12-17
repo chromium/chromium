@@ -402,6 +402,66 @@ class LaunchpadServiceBackgroundSignedOutTest
   bool SignInByDefault() const override { return false; }
 };
 
+TEST_F(LaunchpadServiceTest,
+       GenerateTasks_MapsTargetSurfacesAndFailsClosedOnUnknown) {
+  personal_context::proto::AutoTodosResponse response;
+
+  auto* unset_todo = response.add_todos();
+  unset_todo->set_id("unset");
+
+  auto* ntp_todo = response.add_todos();
+  ntp_todo->set_id("ntp");
+  ntp_todo->add_target_surfaces(
+      personal_context::proto::AutoTodoItem::SURFACE_NTP);
+
+  auto* context_hub_todo = response.add_todos();
+  context_hub_todo->set_id("context_hub");
+  context_hub_todo->add_target_surfaces(
+      personal_context::proto::AutoTodoItem::SURFACE_CONTEXT_HUB);
+
+  auto* both_todo = response.add_todos();
+  both_todo->set_id("both");
+  both_todo->add_target_surfaces(
+      personal_context::proto::AutoTodoItem::SURFACE_UNSPECIFIED);
+  both_todo->add_target_surfaces(
+      personal_context::proto::AutoTodoItem::SURFACE_NTP);
+  both_todo->add_target_surfaces(
+      personal_context::proto::AutoTodoItem::SURFACE_CONTEXT_HUB);
+
+  auto* unknown_todo = response.add_todos();
+  unknown_todo->set_id("unknown");
+  unknown_todo->add_target_surfaces(
+      static_cast<personal_context::proto::AutoTodoItem::Surface>(999));
+
+  auto* unspecified_and_unknown_todo = response.add_todos();
+  unspecified_and_unknown_todo->set_id("unspecified_and_unknown");
+  unspecified_and_unknown_todo->add_target_surfaces(
+      personal_context::proto::AutoTodoItem::SURFACE_UNSPECIFIED);
+  unspecified_and_unknown_todo->add_target_surfaces(
+      static_cast<personal_context::proto::AutoTodoItem::Surface>(999));
+
+  personal_context::proto::Any any_response;
+  response.SerializeToString(any_response.mutable_value());
+  ExpectFetch(
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_FORCE_REGENERATE)
+      .WillOnce(RunOnceCallback<3>(
+          personal_context::FetchContextResult(base::ok(any_response))));
+
+  base::test::TestFuture<const std::optional<std::vector<LaunchpadTask>>&>
+      future;
+  service_.GenerateTasks(future.GetCallback());
+  ASSERT_TRUE(future.Get().has_value());
+  const auto& tasks = *future.Get();
+  ASSERT_EQ(tasks.size(), 6u);
+  EXPECT_TRUE(tasks[0].target_surfaces.empty());
+  EXPECT_THAT(tasks[1].target_surfaces, ElementsAre(TaskSurface::kNtp));
+  EXPECT_THAT(tasks[2].target_surfaces, ElementsAre(TaskSurface::kContextHub));
+  EXPECT_THAT(tasks[3].target_surfaces,
+              ElementsAre(TaskSurface::kNtp, TaskSurface::kContextHub));
+  EXPECT_THAT(tasks[4].target_surfaces, ElementsAre(TaskSurface::kUnknown));
+  EXPECT_THAT(tasks[5].target_surfaces, ElementsAre(TaskSurface::kUnknown));
+}
+
 TEST_F(LaunchpadServiceTest, GenerateTasks_ServiceSuccess) {
   personal_context::proto::AutoTodosResponse expected_response;
   auto* todo = expected_response.add_todos();

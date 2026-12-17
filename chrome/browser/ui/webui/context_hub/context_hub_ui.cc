@@ -23,6 +23,7 @@
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/launchpad/features.h"                    // nogncheck
 #include "chrome/browser/launchpad/launchpad_service.h"           // nogncheck
+#include "chrome/browser/launchpad/launchpad_task.h"              // nogncheck
 #include "chrome/browser/ui/webui/favicon_source.h"               // nogncheck
 #include "chrome/browser/ui/webui/launchpad/launchpad_page_handler.h"  // nogncheck
 #include "chrome/browser/ui/webui/sanitized_image/sanitized_image_source.h"  // nogncheck
@@ -128,7 +129,8 @@ void ContextHubUI::CreatePageHandler(
     mojo::PendingRemote<launchpad::mojom::Page> page,
     mojo::PendingReceiver<launchpad::mojom::PageHandler> handler) {
   launchpad_page_handler_ = std::make_unique<LaunchpadPageHandler>(
-      std::move(handler), std::move(page), web_ui()->GetWebContents());
+      std::move(handler), std::move(page), web_ui()->GetWebContents(),
+      launchpad::TaskSurface::kContextHub);
 }
 #endif
 

@@ -171,7 +171,7 @@ class LaunchpadPageHandlerTest : public ChromeRenderViewHostTestHarness {
 
     handler_ = std::make_unique<LaunchpadPageHandler>(
         remote_.BindNewPipeAndPassReceiver(), mock_page_.BindAndGetRemote(),
-        web_contents());
+        web_contents(), launchpad::TaskSurface::kNtp);
   }
 
   void TearDown() override {
@@ -651,6 +651,10 @@ TEST_F(LaunchpadPageHandlerCooldownEnabledTest,
   const base::Time expected_generation_time =
       base::Time::UnixEpoch() + base::Seconds(1700000500);
   response.add_todos()->set_id("task_new");
+  auto* other_surface_todo = response.add_todos();
+  other_surface_todo->set_id("task_other_surface");
+  other_surface_todo->add_target_surfaces(
+      personal_context::proto::AutoTodoItem::SURFACE_CONTEXT_HUB);
   std::move(generate_callback)
       .Run(personal_context::FetchContextResult(
           base::ok(SerializeAutoTodosResponse(response))));
@@ -712,7 +716,7 @@ TEST_F(LaunchpadPageHandlerTest, NullServiceHandledGracefully) {
 
   handler_ = std::make_unique<LaunchpadPageHandler>(
       remote_.BindNewPipeAndPassReceiver(), mock_page_.BindAndGetRemote(),
-      web_contents());
+      web_contents(), launchpad::TaskSurface::kNtp);
 
   GetTasksFuture get_future;
   remote_->GetTasks(get_future.GetCallback());
@@ -785,7 +789,8 @@ TEST_F(LaunchpadPageHandlerTest,
   mojo::Remote<launchpad::mojom::PageHandler> second_remote;
   LaunchpadPageHandler second_handler(
       second_remote.BindNewPipeAndPassReceiver(),
-      second_mock_page.BindAndGetRemote(), web_contents());
+      second_mock_page.BindAndGetRemote(), web_contents(),
+      launchpad::TaskSurface::kNtp);
 
   EXPECT_CALL(
       *mock_personal_context_service_,
@@ -1382,7 +1387,7 @@ TEST_F(LaunchpadPageHandlerDeadlineMockTimeTest,
   // GenerateTasks().
   handler_ = std::make_unique<LaunchpadPageHandler>(
       remote_.BindNewPipeAndPassReceiver(), mock_page_.BindAndGetRemote(),
-      web_contents());
+      web_contents(), launchpad::TaskSurface::kNtp);
 
   GetTasksFuture get_future;
   remote_->GetTasks(get_future.GetCallback());
@@ -1625,9 +1630,9 @@ TEST_F(LaunchpadPageHandlerTest,
        }) {
     mojo::Remote<launchpad::mojom::PageHandler> test_remote;
     testing::NiceMock<MockLaunchpadPage> test_page;
-    LaunchpadPageHandler test_handler(test_remote.BindNewPipeAndPassReceiver(),
-                                      test_page.BindAndGetRemote(),
-                                      web_contents());
+    LaunchpadPageHandler test_handler(
+        test_remote.BindNewPipeAndPassReceiver(), test_page.BindAndGetRemote(),
+        web_contents(), launchpad::TaskSurface::kNtp);
     mojo::test::BadMessageObserver bad_message_observer;
     test_remote->DeleteTaskFeedback(bad_id, base::DoNothing());
     EXPECT_EQ("Invalid task ID.", bad_message_observer.WaitForBadMessage());
@@ -1643,9 +1648,9 @@ TEST_F(LaunchpadPageHandlerTest,
        }) {
     mojo::Remote<launchpad::mojom::PageHandler> test_remote;
     testing::NiceMock<MockLaunchpadPage> test_page;
-    LaunchpadPageHandler test_handler(test_remote.BindNewPipeAndPassReceiver(),
-                                      test_page.BindAndGetRemote(),
-                                      web_contents());
+    LaunchpadPageHandler test_handler(
+        test_remote.BindNewPipeAndPassReceiver(), test_page.BindAndGetRemote(),
+        web_contents(), launchpad::TaskSurface::kNtp);
     test_remote->SetTaskFeedback(
         launchpad::TaskFeedback{.task_id = bad_id, .liked = true},
         base::DoNothing());
@@ -1665,7 +1670,8 @@ TEST_F(LaunchpadPageHandlerTest,
   testing::NiceMock<MockLaunchpadPage> second_page;
   LaunchpadPageHandler second_handler(
       second_remote.BindNewPipeAndPassReceiver(),
-      second_page.BindAndGetRemote(), web_contents());
+      second_page.BindAndGetRemote(), web_contents(),
+      launchpad::TaskSurface::kNtp);
 
   EXPECT_CALL(mock_page_,
               OnTaskFeedbacksChanged(testing::ElementsAre(testing::AllOf(
@@ -1777,6 +1783,78 @@ TEST_F(LaunchpadPageHandlerTest,
       get_future;
   remote_->GetTaskFeedbacks(get_future.GetCallback());
   EXPECT_TRUE(get_future.Get().empty());
+}
+
+TEST_F(LaunchpadPageHandlerTest,
+       FiltersTasksByConstructorSurfaceInGetTasksAndOnTasksChanged) {
+  personal_context::proto::AutoTodosResponse response;
+  response.add_todos()->set_id("unset_task");
+
+  auto* ntp_todo = response.add_todos();
+  ntp_todo->set_id("ntp_task");
+  ntp_todo->add_target_surfaces(
+      personal_context::proto::AutoTodoItem::SURFACE_NTP);
+
+  auto* context_hub_todo = response.add_todos();
+  context_hub_todo->set_id("context_hub_task");
+  context_hub_todo->add_target_surfaces(
+      personal_context::proto::AutoTodoItem::SURFACE_CONTEXT_HUB);
+
+  auto* unknown_todo = response.add_todos();
+  unknown_todo->set_id("unknown_task");
+  unknown_todo->add_target_surfaces(
+      static_cast<personal_context::proto::AutoTodoItem::Surface>(999));
+
+  testing::NiceMock<MockLaunchpadPage> ntp_page;
+  mojo::Remote<launchpad::mojom::PageHandler> ntp_remote;
+  auto ntp_handler = std::make_unique<LaunchpadPageHandler>(
+      ntp_remote.BindNewPipeAndPassReceiver(), ntp_page.BindAndGetRemote(),
+      web_contents(), launchpad::TaskSurface::kNtp);
+
+  testing::NiceMock<MockLaunchpadPage> context_hub_page;
+  mojo::Remote<launchpad::mojom::PageHandler> context_hub_remote;
+  auto context_hub_handler = std::make_unique<LaunchpadPageHandler>(
+      context_hub_remote.BindNewPipeAndPassReceiver(),
+      context_hub_page.BindAndGetRemote(), web_contents(),
+      launchpad::TaskSurface::kContextHub);
+
+  EXPECT_CALL(
+      *mock_personal_context_service_,
+      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                   _, _, _))
+      .WillOnce(RunOnceCallback<3>(personal_context::FetchContextResult(
+          base::ok(SerializeAutoTodosResponse(response)))));
+
+  EXPECT_CALL(ntp_page,
+              OnTasksChanged(testing::ElementsAre(
+                  testing::Field(&launchpad::LaunchpadTask::id, "unset_task"),
+                  testing::Field(&launchpad::LaunchpadTask::id, "ntp_task"))));
+  EXPECT_CALL(
+      context_hub_page,
+      OnTasksChanged(testing::ElementsAre(
+          testing::Field(&launchpad::LaunchpadTask::id, "unset_task"),
+          testing::Field(&launchpad::LaunchpadTask::id, "context_hub_task"))));
+
+  GenerateTasksFuture gen_future;
+  ntp_remote->GenerateTasks(gen_future.GetCallback());
+  EXPECT_TRUE(gen_future.Get());
+  ntp_page.Flush();
+  context_hub_page.Flush();
+
+  GetTasksFuture ntp_get_future;
+  ntp_remote->GetTasks(ntp_get_future.GetCallback());
+  EXPECT_THAT(ntp_get_future.Get<0>(),
+              testing::ElementsAre(
+                  testing::Field(&launchpad::LaunchpadTask::id, "unset_task"),
+                  testing::Field(&launchpad::LaunchpadTask::id, "ntp_task")));
+
+  GetTasksFuture context_hub_get_future;
+  context_hub_remote->GetTasks(context_hub_get_future.GetCallback());
+  EXPECT_THAT(
+      context_hub_get_future.Get<0>(),
+      testing::ElementsAre(
+          testing::Field(&launchpad::LaunchpadTask::id, "unset_task"),
+          testing::Field(&launchpad::LaunchpadTask::id, "context_hub_task")));
 }
 
 }  // namespace

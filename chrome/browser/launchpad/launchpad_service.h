@@ -83,6 +83,9 @@ class LaunchpadService : public KeyedService,
 
   using GenerateTasksCallback = base::OnceCallback<void(
       const std::optional<std::vector<LaunchpadTask>>&)>;
+  // TODO(crbug.com/597081630): Pass `std::vector<LaunchpadTask>` by value so
+  // callers like `LaunchpadPageHandler` can filter and label tasks in-place
+  // without copying.
   using GetAllTasksWithMetadataCallback =
       base::OnceCallback<void(const std::vector<LaunchpadTask>&,
                               const TasksGenerationMetadata&)>;
