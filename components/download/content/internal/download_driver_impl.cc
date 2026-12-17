@@ -233,6 +233,7 @@ void DownloadDriverImpl::Start(
 
   download_url_params->set_guid(guid);
   download_url_params->set_transient(true);
+  download_url_params->set_disallow_parent_symlinks(true);
   download_url_params->set_method(request_params.method);
   download_url_params->set_credentials_mode(request_params.credentials_mode);
   download_url_params->set_fetch_request_mode(
@@ -391,6 +392,13 @@ bool DownloadDriverImpl::IsValidServiceDownloadItem(
   if (!forced_path.empty() &&
       !util::IsValidDownloadTargetFilePath(files_storage_dir_, item->GetGuid(),
                                            forced_path)) {
+    return false;
+  }
+  // Reject items with a partial file path (or interrupted items) lacking both
+  // a validated target path and forced path, so target determination cannot
+  // redirect the download outside `files_storage_dir_`.
+  if ((!full_path.empty() || item->GetState() == DownloadItem::INTERRUPTED) &&
+      target_path.empty() && forced_path.empty()) {
     return false;
   }
   return item->GetState() != DownloadItem::COMPLETE || !target_path.empty();

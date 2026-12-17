@@ -16,12 +16,14 @@
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_file_util.h"
@@ -1667,5 +1669,37 @@ TEST_F(DownloadFileTestWithObfuscation, DeobfuscateAndRename) {
   DestroyDownloadFile(0, false);
 }
 #endif
+
+#if BUILDFLAG(IS_POSIX)
+TEST_F(DownloadFileTest, InitializeForwardsDisallowParentSymlinks) {
+  base::FilePath victim_dir = download_dir_.GetPath().AppendASCII("victim_dir");
+  ASSERT_TRUE(base::CreateDirectory(victim_dir));
+  base::FilePath symlink_dir = download_dir_.GetPath().AppendASCII("Files");
+  ASSERT_TRUE(base::CreateSymbolicLink(victim_dir, symlink_dir));
+
+  auto save_info = std::make_unique<DownloadSaveInfo>();
+  save_info->file_path = symlink_dir.AppendASCII("target.bin");
+  save_info->disallow_parent_symlinks = true;
+
+  auto input_stream = std::make_unique<StrictMock<MockInputStream>>();
+  auto download_file = std::make_unique<TestDownloadFileImpl>(
+      std::move(save_info), download_dir_.GetPath(), std::move(input_stream),
+      DownloadItem::kInvalidId, observer_factory_.GetWeakPtr());
+
+  DownloadInterruptReason init_reason = DOWNLOAD_INTERRUPT_REASON_NONE;
+  base::RunLoop run_loop;
+  download_file->Initialize(
+      base::BindLambdaForTesting(
+          [&init_reason, &run_loop](DownloadInterruptReason reason,
+                                    int64_t bytes_wasted) {
+            init_reason = reason;
+            run_loop.Quit();
+          }),
+      base::DoNothing(), DownloadItem::ReceivedSlices());
+  run_loop.Run();
+
+  EXPECT_EQ(DOWNLOAD_INTERRUPT_REASON_FILE_ACCESS_DENIED, init_reason);
+}
+#endif  // BUILDFLAG(IS_POSIX)
 
 }  // namespace download

@@ -81,7 +81,8 @@ bool ValidateAndSanitizeInProgressEntry(DownloadDBEntry& entry,
                                       /*require_crdownload_extension=*/false) ||
         !IsValidPersistedDownloadPath(info.target_path,
                                       /*allowed_dir=*/profile_dir,
-                                      /*require_crdownload_extension=*/false)) {
+                                      /*require_crdownload_extension=*/false) ||
+        (info.state == DownloadItem::INTERRUPTED && info.target_path.empty())) {
       return false;
     }
   } else if (info.state == DownloadItem::INTERRUPTED && !is_terminal) {

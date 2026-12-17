@@ -33,6 +33,7 @@
 #if BUILDFLAG(IS_WIN)
 #include <windows.h>
 
+#include "base/test/file_path_reparse_point_win.h"
 #include "base/win/scoped_com_initializer.h"
 #endif  // BUILDFLAG(IS_WIN)
 
@@ -151,6 +152,8 @@ class BaseFileTest : public testing::Test {
   }
 
   void set_expected_data(std::string_view data) { expected_data_ = data; }
+
+  void CloseBaseFile(BaseFile& file) { file.Close(); }
 
   // Helper functions.
   // Create a file.  Returns the complete file path.
@@ -1135,6 +1138,320 @@ TEST_F(BaseFileTest, InitializeRejectsSymlink) {
   ASSERT_TRUE(base::GetPosixFilePermissions(target_path, &mode));
   EXPECT_EQ(0600, mode);
 }
+
+TEST_F(BaseFileTest, InitializeRejectsSymlinkedParentDir) {
+  base::FilePath victim_dir = temp_dir_.GetPath().AppendASCII("victim_dir");
+  ASSERT_TRUE(base::CreateDirectory(victim_dir));
+  base::FilePath victim_file = victim_dir.AppendASCII("id_rsa");
+  constexpr std::string_view kSecret = "secret key material";
+  ASSERT_TRUE(base::WriteFile(victim_file, kSecret));
+  ASSERT_TRUE(base::SetPosixFilePermissions(victim_file, 0600));
+
+  // Case 1: Symlinked `Files` storage directory.
+  base::FilePath service_dir =
+      temp_dir_.GetPath().AppendASCII("Download Service");
+  ASSERT_TRUE(base::CreateDirectory(service_dir));
+  base::FilePath files_link = service_dir.AppendASCII("Files");
+  ASSERT_TRUE(base::CreateSymbolicLink(victim_dir, files_link));
+
+  {
+    BaseFile local_file(DownloadItem::kInvalidId);
+    EXPECT_EQ(
+        DOWNLOAD_INTERRUPT_REASON_FILE_ACCESS_DENIED,
+        local_file.Initialize(files_link.AppendASCII("id_rsa"),
+                              temp_dir_.GetPath(), base::File(),
+                              /*bytes_so_far=*/1, std::string(), std::nullopt,
+                              /*is_sparse_file=*/true, &kTestDataBytesWasted,
+                              /*disallow_parent_symlinks=*/true));
+    EXPECT_FALSE(local_file.in_progress());
+  }
+
+  // Case 2: Symlinked `Download Service` parent directory.
+  base::FilePath victim_service =
+      temp_dir_.GetPath().AppendASCII("victim_service");
+  base::FilePath victim_service_files = victim_service.AppendASCII("Files");
+  ASSERT_TRUE(base::CreateDirectory(victim_service_files));
+  base::FilePath nested_victim = victim_service_files.AppendASCII("id_rsa");
+  ASSERT_TRUE(base::WriteFile(nested_victim, kSecret));
+  base::FilePath service_link =
+      temp_dir_.GetPath().AppendASCII("Download Service Link");
+  ASSERT_TRUE(base::CreateSymbolicLink(victim_service, service_link));
+
+  {
+    BaseFile local_file(DownloadItem::kInvalidId);
+    EXPECT_EQ(DOWNLOAD_INTERRUPT_REASON_FILE_ACCESS_DENIED,
+              local_file.Initialize(
+                  service_link.AppendASCII("Files").AppendASCII("id_rsa"),
+                  temp_dir_.GetPath(), base::File(), /*bytes_so_far=*/1,
+                  std::string(), std::nullopt, /*is_sparse_file=*/true,
+                  &kTestDataBytesWasted, /*disallow_parent_symlinks=*/true));
+    EXPECT_FALSE(local_file.in_progress());
+  }
+
+  // Case 3: Symlinked `<profile>` (`Default`) grandparent directory.
+  base::FilePath victim_profile =
+      temp_dir_.GetPath().AppendASCII("victim_profile");
+  base::FilePath victim_profile_files =
+      victim_profile.AppendASCII("Download Service").AppendASCII("Files");
+  ASSERT_TRUE(base::CreateDirectory(victim_profile_files));
+  base::FilePath profile_victim = victim_profile_files.AppendASCII("id_rsa");
+  ASSERT_TRUE(base::WriteFile(profile_victim, kSecret));
+  base::FilePath profile_link = temp_dir_.GetPath().AppendASCII("Default");
+  ASSERT_TRUE(base::CreateSymbolicLink(victim_profile, profile_link));
+
+  {
+    BaseFile local_file(DownloadItem::kInvalidId);
+    EXPECT_EQ(
+        DOWNLOAD_INTERRUPT_REASON_FILE_ACCESS_DENIED,
+        local_file.Initialize(profile_link.AppendASCII("Download Service")
+                                  .AppendASCII("Files")
+                                  .AppendASCII("id_rsa"),
+                              temp_dir_.GetPath(), base::File(),
+                              /*bytes_so_far=*/1, std::string(), std::nullopt,
+                              /*is_sparse_file=*/true, &kTestDataBytesWasted,
+                              /*disallow_parent_symlinks=*/true));
+    EXPECT_FALSE(local_file.in_progress());
+  }
+
+  // Case 4: Leaf symlink inside a real directory is also rejected.
+  base::FilePath real_files = temp_dir_.GetPath().AppendASCII("real_leaf_dir");
+  ASSERT_TRUE(base::CreateDirectory(real_files));
+  base::FilePath leaf_link = real_files.AppendASCII("leaf_link");
+  ASSERT_TRUE(base::CreateSymbolicLink(victim_file, leaf_link));
+  {
+    BaseFile local_file(DownloadItem::kInvalidId);
+    EXPECT_EQ(
+        DOWNLOAD_INTERRUPT_REASON_FILE_FAILED,
+        local_file.Initialize(leaf_link, temp_dir_.GetPath(), base::File(),
+                              /*bytes_so_far=*/1, std::string(), std::nullopt,
+                              /*is_sparse_file=*/true, &kTestDataBytesWasted,
+                              /*disallow_parent_symlinks=*/true));
+    EXPECT_FALSE(local_file.in_progress());
+  }
+
+  // Case 5: Current-directory (`.`) segments cannot bypass parent pinning.
+  for (const base::FilePath& dot_path :
+       {files_link.AppendASCII(".").AppendASCII("id_rsa"),
+        service_link.AppendASCII(".").AppendASCII("Files").AppendASCII(
+            "id_rsa")}) {
+    BaseFile local_file(DownloadItem::kInvalidId);
+    EXPECT_EQ(
+        DOWNLOAD_INTERRUPT_REASON_FILE_ACCESS_DENIED,
+        local_file.Initialize(dot_path, temp_dir_.GetPath(), base::File(),
+                              /*bytes_so_far=*/1, std::string(), std::nullopt,
+                              /*is_sparse_file=*/true, &kTestDataBytesWasted,
+                              /*disallow_parent_symlinks=*/true));
+    EXPECT_FALSE(local_file.in_progress());
+  }
+
+  ASSERT_NO_FATAL_FAILURE(
+      VerifyFileContentAndPermissions(victim_file, kSecret, 0600));
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(nested_victim, &contents));
+  EXPECT_EQ(kSecret, contents);
+  contents.clear();
+  ASSERT_TRUE(base::ReadFileToString(profile_victim, &contents));
+  EXPECT_EQ(kSecret, contents);
+}
+
+TEST_F(BaseFileTest, RenameRejectsSymlinkedSourceAndDestParentDir) {
+  base::FilePath victim_dir = temp_dir_.GetPath().AppendASCII("victim_dir");
+  ASSERT_TRUE(base::CreateDirectory(victim_dir));
+  base::FilePath victim_file = victim_dir.AppendASCII("id_rsa");
+  constexpr std::string_view kSecret = "secret key material";
+  ASSERT_TRUE(base::WriteFile(victim_file, kSecret));
+  ASSERT_TRUE(base::SetPosixFilePermissions(victim_file, 0600));
+
+  base::FilePath real_files = temp_dir_.GetPath().AppendASCII("real_files");
+  ASSERT_TRUE(base::CreateDirectory(real_files));
+  base::FilePath download_path = real_files.AppendASCII("id_rsa");
+  ASSERT_TRUE(base::WriteFile(download_path, "legit"));
+
+  // Destination parent is a symlink: `Rename()` must reject without writing.
+  base::FilePath dest_link = temp_dir_.GetPath().AppendASCII("dest_link");
+  ASSERT_TRUE(base::CreateSymbolicLink(victim_dir, dest_link));
+  {
+    BaseFile local_file(DownloadItem::kInvalidId);
+    EXPECT_EQ(
+        DOWNLOAD_INTERRUPT_REASON_NONE,
+        local_file.Initialize(download_path, temp_dir_.GetPath(), base::File(),
+                              /*bytes_so_far=*/1, std::string(), std::nullopt,
+                              /*is_sparse_file=*/true, &kTestDataBytesWasted,
+                              /*disallow_parent_symlinks=*/true));
+    ASSERT_TRUE(local_file.in_progress());
+
+    EXPECT_EQ(DOWNLOAD_INTERRUPT_REASON_FILE_ACCESS_DENIED,
+              local_file.Rename(dest_link.AppendASCII("id_rsa")));
+    ASSERT_NO_FATAL_FAILURE(
+        VerifyFileContentAndPermissions(victim_file, kSecret, 0600));
+
+    // Swap `real_files` with a symlink to `victim_dir` before `Rename()`.
+    ASSERT_TRUE(base::DeletePathRecursively(real_files));
+    ASSERT_TRUE(base::CreateSymbolicLink(victim_dir, real_files));
+
+    base::FilePath dest_path = temp_dir_.GetPath().AppendASCII("exfil.txt");
+    EXPECT_EQ(DOWNLOAD_INTERRUPT_REASON_FILE_ACCESS_DENIED,
+              local_file.Rename(dest_path));
+    EXPECT_FALSE(base::PathExists(dest_path));
+    local_file.Detach();
+  }
+
+  ASSERT_NO_FATAL_FAILURE(
+      VerifyFileContentAndPermissions(victim_file, kSecret, 0600));
+}
+
+TEST_F(BaseFileTest, CancelDoesNotDeleteThroughSymlinkedParentDir) {
+  base::FilePath victim_dir = temp_dir_.GetPath().AppendASCII("victim_dir");
+  ASSERT_TRUE(base::CreateDirectory(victim_dir));
+  base::FilePath victim_file = victim_dir.AppendASCII("id_rsa");
+  constexpr std::string_view kSecret = "secret key material";
+  ASSERT_TRUE(base::WriteFile(victim_file, kSecret));
+  ASSERT_TRUE(base::SetPosixFilePermissions(victim_file, 0600));
+
+  base::FilePath real_files = temp_dir_.GetPath().AppendASCII("real_files");
+  ASSERT_TRUE(base::CreateDirectory(real_files));
+  base::FilePath download_path = real_files.AppendASCII("id_rsa");
+  ASSERT_TRUE(base::WriteFile(download_path, "legit"));
+  {
+    BaseFile local_file(DownloadItem::kInvalidId);
+    EXPECT_EQ(
+        DOWNLOAD_INTERRUPT_REASON_NONE,
+        local_file.Initialize(download_path, temp_dir_.GetPath(), base::File(),
+                              /*bytes_so_far=*/1, std::string(), std::nullopt,
+                              /*is_sparse_file=*/true, &kTestDataBytesWasted,
+                              /*disallow_parent_symlinks=*/true));
+    ASSERT_TRUE(local_file.in_progress());
+
+    // Swap `real_files` with a symlink to `victim_dir` before `Cancel()`.
+    ASSERT_TRUE(base::DeletePathRecursively(real_files));
+    ASSERT_TRUE(base::CreateSymbolicLink(victim_dir, real_files));
+    local_file.Cancel();
+  }
+
+  // `Cancel()` must not unlink `victim_file` through the swapped symlink.
+  ASSERT_NO_FATAL_FAILURE(
+      VerifyFileContentAndPermissions(victim_file, kSecret, 0600));
+
+  // Happy path: `Cancel()` still deletes a file inside a real directory when
+  // `disallow_parent_symlinks` is true.
+  base::FilePath legit_dir = temp_dir_.GetPath().AppendASCII("legit_dir");
+  ASSERT_TRUE(base::CreateDirectory(legit_dir));
+  base::FilePath legit_file = legit_dir.AppendASCII("legit.bin");
+  ASSERT_TRUE(base::WriteFile(legit_file, "legit"));
+  {
+    BaseFile local_file(DownloadItem::kInvalidId);
+    EXPECT_EQ(
+        DOWNLOAD_INTERRUPT_REASON_NONE,
+        local_file.Initialize(legit_file, temp_dir_.GetPath(), base::File(),
+                              /*bytes_so_far=*/1, std::string(), std::nullopt,
+                              /*is_sparse_file=*/true, &kTestDataBytesWasted,
+                              /*disallow_parent_symlinks=*/true));
+    ASSERT_TRUE(local_file.in_progress());
+    local_file.Cancel();
+  }
+  EXPECT_FALSE(base::PathExists(legit_file));
+}
+
+TEST_F(BaseFileTest, InitializeEmptyPathSkipsSymlinkDefaultDir) {
+  base::FilePath real_downloads =
+      temp_dir_.GetPath().AppendASCII("real_downloads");
+  ASSERT_TRUE(base::CreateDirectory(real_downloads));
+  base::FilePath symlink_downloads =
+      temp_dir_.GetPath().AppendASCII("symlink_downloads");
+  ASSERT_TRUE(base::CreateSymbolicLink(real_downloads, symlink_downloads));
+
+  base::FilePath target_dir = temp_dir_.GetPath().AppendASCII("target_files");
+  ASSERT_TRUE(base::CreateDirectory(target_dir));
+  base::FilePath final_path = target_dir.AppendASCII("downloaded.bin");
+
+  BaseFile local_file(DownloadItem::kInvalidId);
+  EXPECT_EQ(
+      DOWNLOAD_INTERRUPT_REASON_NONE,
+      local_file.Initialize(base::FilePath(), symlink_downloads, base::File(),
+                            /*bytes_so_far=*/0, std::string(), std::nullopt,
+                            /*is_sparse_file=*/false, &kTestDataBytesWasted,
+                            /*disallow_parent_symlinks=*/true));
+  ASSERT_TRUE(local_file.in_progress());
+  EXPECT_NE(symlink_downloads, local_file.full_path().DirName());
+  EXPECT_EQ(DOWNLOAD_INTERRUPT_REASON_NONE,
+            local_file.AppendDataToFile(base::as_byte_span(kTestData1)));
+  EXPECT_EQ(DOWNLOAD_INTERRUPT_REASON_NONE, local_file.Rename(final_path));
+  local_file.Finish();
+  local_file.Detach();
+
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(final_path, &contents));
+  EXPECT_EQ(kTestData1, contents);
+
+  // Also skip `default_directory` when a managed ancestor (`Download Service`)
+  // is a symlink.
+  base::FilePath victim_service =
+      temp_dir_.GetPath().AppendASCII("victim_default_service");
+  base::FilePath victim_service_files = victim_service.AppendASCII("Files");
+  ASSERT_TRUE(base::CreateDirectory(victim_service_files));
+  base::FilePath symlink_service =
+      temp_dir_.GetPath().AppendASCII("Download Service");
+  ASSERT_TRUE(base::CreateSymbolicLink(victim_service, symlink_service));
+  base::FilePath aliased_files_dir = symlink_service.AppendASCII("Files");
+  base::FilePath second_final_path = target_dir.AppendASCII("downloaded2.bin");
+
+  BaseFile ancestor_file(DownloadItem::kInvalidId);
+  EXPECT_EQ(DOWNLOAD_INTERRUPT_REASON_NONE,
+            ancestor_file.Initialize(
+                base::FilePath(), aliased_files_dir, base::File(),
+                /*bytes_so_far=*/0, std::string(), std::nullopt,
+                /*is_sparse_file=*/false, &kTestDataBytesWasted,
+                /*disallow_parent_symlinks=*/true));
+  ASSERT_TRUE(ancestor_file.in_progress());
+  EXPECT_NE(aliased_files_dir, ancestor_file.full_path().DirName());
+  EXPECT_EQ(DOWNLOAD_INTERRUPT_REASON_NONE,
+            ancestor_file.AppendDataToFile(base::as_byte_span(kTestData1)));
+  EXPECT_EQ(DOWNLOAD_INTERRUPT_REASON_NONE,
+            ancestor_file.Rename(second_final_path));
+  ancestor_file.Finish();
+  ancestor_file.Detach();
+  contents.clear();
+  ASSERT_TRUE(base::ReadFileToString(second_final_path, &contents));
+  EXPECT_EQ(kTestData1, contents);
+}
+
+TEST_F(BaseFileTest, AllowParentSymlinksWhenDefaultOrFeatureDisabled) {
+  base::FilePath real_dir = temp_dir_.GetPath().AppendASCII("real_dir");
+  ASSERT_TRUE(base::CreateDirectory(real_dir));
+  base::FilePath symlink_dir = temp_dir_.GetPath().AppendASCII("symlink_dir");
+  ASSERT_TRUE(base::CreateSymbolicLink(real_dir, symlink_dir));
+
+  // Regular user download (`disallow_parent_symlinks = false`) succeeds through
+  // a symlinked directory (e.g., symlinked `~/Downloads`).
+  {
+    BaseFile local_file(DownloadItem::kInvalidId);
+    EXPECT_EQ(
+        DOWNLOAD_INTERRUPT_REASON_NONE,
+        local_file.Initialize(symlink_dir.AppendASCII("user.crdownload"),
+                              temp_dir_.GetPath(), base::File(),
+                              /*bytes_so_far=*/0, std::string(), std::nullopt,
+                              /*is_sparse_file=*/false, &kTestDataBytesWasted,
+                              /*disallow_parent_symlinks=*/false));
+    EXPECT_TRUE(local_file.in_progress());
+  }
+
+  // With `kPreventDownloadSymlinkTraversal` disabled,
+  // `disallow_parent_symlinks` falls back to legacy behavior.
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kPreventDownloadSymlinkTraversal);
+  {
+    BaseFile local_file(DownloadItem::kInvalidId);
+    EXPECT_EQ(
+        DOWNLOAD_INTERRUPT_REASON_NONE,
+        local_file.Initialize(symlink_dir.AppendASCII("fallback.crdownload"),
+                              temp_dir_.GetPath(), base::File(),
+                              /*bytes_so_far=*/0, std::string(), std::nullopt,
+                              /*is_sparse_file=*/false, &kTestDataBytesWasted,
+                              /*disallow_parent_symlinks=*/true));
+    EXPECT_TRUE(local_file.in_progress());
+  }
+}
 #endif  // BUILDFLAG(IS_POSIX)
 
 #if BUILDFLAG(IS_WIN)
@@ -1211,6 +1528,145 @@ TEST_F(BaseFileTest, InitializeSucceedsWithFeatureDisabledWin) {
   EXPECT_TRUE(base_file_->in_progress());
   EXPECT_TRUE(AppendDataToFile(kTestData1));
   ExpectHashValue(kHashOfTestData1, base_file_->Finish());
+}
+
+TEST_F(BaseFileTest, InitializeRenameAndCancelRejectJunctionParentDirWin) {
+  base::FilePath victim_dir = temp_dir_.GetPath().AppendASCII("victim_dir");
+  ASSERT_TRUE(base::CreateDirectory(victim_dir));
+  base::FilePath victim_file = victim_dir.AppendASCII("id_rsa");
+  constexpr std::string_view kSecret = "secret key material";
+  ASSERT_TRUE(base::WriteFile(victim_file, kSecret));
+
+  // Junction on `Files` directory is rejected by `Initialize()`.
+  base::FilePath service_dir =
+      temp_dir_.GetPath().AppendASCII("Download Service");
+  ASSERT_TRUE(base::CreateDirectory(service_dir));
+  base::FilePath files_junction = service_dir.AppendASCII("Files");
+  ASSERT_TRUE(base::CreateDirectory(files_junction));
+  auto reparse_point =
+      base::test::FilePathReparsePoint::Create(files_junction, victim_dir);
+  ASSERT_TRUE(reparse_point.has_value());
+
+  {
+    BaseFile local_file(DownloadItem::kInvalidId);
+    EXPECT_EQ(
+        DOWNLOAD_INTERRUPT_REASON_FILE_ACCESS_DENIED,
+        local_file.Initialize(files_junction.AppendASCII("id_rsa"),
+                              temp_dir_.GetPath(), base::File(),
+                              /*bytes_so_far=*/1, std::string(), std::nullopt,
+                              /*is_sparse_file=*/true, &kTestDataBytesWasted,
+                              /*disallow_parent_symlinks=*/true));
+    EXPECT_FALSE(local_file.in_progress());
+  }
+
+  // Swapping a real directory to a junction before `Rename()` and `Cancel()`
+  // fails safely without moving or deleting `victim_file`.
+  base::FilePath real_files = temp_dir_.GetPath().AppendASCII("real_files");
+  ASSERT_TRUE(base::CreateDirectory(real_files));
+  base::FilePath download_path = real_files.AppendASCII("id_rsa");
+  ASSERT_TRUE(base::WriteFile(download_path, "legit"));
+  {
+    BaseFile local_file(DownloadItem::kInvalidId);
+    EXPECT_EQ(
+        DOWNLOAD_INTERRUPT_REASON_NONE,
+        local_file.Initialize(download_path, temp_dir_.GetPath(), base::File(),
+                              /*bytes_so_far=*/1, std::string(), std::nullopt,
+                              /*is_sparse_file=*/true, &kTestDataBytesWasted,
+                              /*disallow_parent_symlinks=*/true));
+    ASSERT_TRUE(local_file.in_progress());
+    CloseBaseFile(local_file);
+
+    ASSERT_TRUE(base::DeletePathRecursively(real_files));
+    ASSERT_TRUE(base::CreateDirectory(real_files));
+    auto swapped_junction =
+        base::test::FilePathReparsePoint::Create(real_files, victim_dir);
+    ASSERT_TRUE(swapped_junction.has_value());
+
+    EXPECT_EQ(DOWNLOAD_INTERRUPT_REASON_FILE_ACCESS_DENIED,
+              local_file.Rename(temp_dir_.GetPath().AppendASCII("exfil.txt")));
+    local_file.Cancel();
+  }
+
+  // Ancestor junction on `Download Service` pointing to a dir with `Files`.
+  base::FilePath victim_service =
+      temp_dir_.GetPath().AppendASCII("victim_service_win");
+  base::FilePath victim_service_files = victim_service.AppendASCII("Files");
+  ASSERT_TRUE(base::CreateDirectory(victim_service_files));
+  ASSERT_TRUE(
+      base::WriteFile(victim_service_files.AppendASCII("id_rsa"), kSecret));
+  base::FilePath service_junction =
+      temp_dir_.GetPath().AppendASCII("Download Service Junction");
+  ASSERT_TRUE(base::CreateDirectory(service_junction));
+  auto service_reparse = base::test::FilePathReparsePoint::Create(
+      service_junction, victim_service);
+  ASSERT_TRUE(service_reparse.has_value());
+  {
+    BaseFile local_file(DownloadItem::kInvalidId);
+    EXPECT_EQ(DOWNLOAD_INTERRUPT_REASON_FILE_ACCESS_DENIED,
+              local_file.Initialize(
+                  service_junction.AppendASCII("Files").AppendASCII("id_rsa"),
+                  temp_dir_.GetPath(), base::File(), /*bytes_so_far=*/1,
+                  std::string(), std::nullopt, /*is_sparse_file=*/true,
+                  &kTestDataBytesWasted, /*disallow_parent_symlinks=*/true));
+    EXPECT_FALSE(local_file.in_progress());
+  }
+
+  // Ancestor junction on `<profile>` (`Default`) pointing to a dir with
+  // `Download Service/Files`.
+  base::FilePath victim_profile =
+      temp_dir_.GetPath().AppendASCII("victim_profile_win");
+  base::FilePath victim_profile_files =
+      victim_profile.AppendASCII("Download Service").AppendASCII("Files");
+  ASSERT_TRUE(base::CreateDirectory(victim_profile_files));
+  ASSERT_TRUE(
+      base::WriteFile(victim_profile_files.AppendASCII("id_rsa"), kSecret));
+  base::FilePath profile_junction = temp_dir_.GetPath().AppendASCII("Default");
+  ASSERT_TRUE(base::CreateDirectory(profile_junction));
+  auto profile_reparse = base::test::FilePathReparsePoint::Create(
+      profile_junction, victim_profile);
+  ASSERT_TRUE(profile_reparse.has_value());
+  {
+    BaseFile local_file(DownloadItem::kInvalidId);
+    EXPECT_EQ(
+        DOWNLOAD_INTERRUPT_REASON_FILE_ACCESS_DENIED,
+        local_file.Initialize(profile_junction.AppendASCII("Download Service")
+                                  .AppendASCII("Files")
+                                  .AppendASCII("id_rsa"),
+                              temp_dir_.GetPath(), base::File(),
+                              /*bytes_so_far=*/1, std::string(), std::nullopt,
+                              /*is_sparse_file=*/true, &kTestDataBytesWasted,
+                              /*disallow_parent_symlinks=*/true));
+    EXPECT_FALSE(local_file.in_progress());
+  }
+
+  // Empty `full_path` skips a junctioned `default_directory` and succeeds.
+  base::FilePath target_dir =
+      temp_dir_.GetPath().AppendASCII("target_files_win");
+  ASSERT_TRUE(base::CreateDirectory(target_dir));
+  base::FilePath final_path = target_dir.AppendASCII("downloaded.bin");
+  {
+    BaseFile local_file(DownloadItem::kInvalidId);
+    EXPECT_EQ(
+        DOWNLOAD_INTERRUPT_REASON_NONE,
+        local_file.Initialize(base::FilePath(), files_junction, base::File(),
+                              /*bytes_so_far=*/0, std::string(), std::nullopt,
+                              /*is_sparse_file=*/false, &kTestDataBytesWasted,
+                              /*disallow_parent_symlinks=*/true));
+    ASSERT_TRUE(local_file.in_progress());
+    EXPECT_NE(files_junction, local_file.full_path().DirName());
+    EXPECT_EQ(DOWNLOAD_INTERRUPT_REASON_NONE,
+              local_file.AppendDataToFile(base::as_byte_span(kTestData1)));
+    EXPECT_EQ(DOWNLOAD_INTERRUPT_REASON_NONE, local_file.Rename(final_path));
+    local_file.Finish();
+    local_file.Detach();
+  }
+  std::string downloaded;
+  ASSERT_TRUE(base::ReadFileToString(final_path, &downloaded));
+  EXPECT_EQ(kTestData1, downloaded);
+
+  std::string contents;
+  ASSERT_TRUE(base::ReadFileToString(victim_file, &contents));
+  EXPECT_EQ(kSecret, contents);
 }
 #endif  // BUILDFLAG(IS_WIN)
 

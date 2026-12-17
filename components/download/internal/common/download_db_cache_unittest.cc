@@ -517,6 +517,8 @@ TEST_F(DownloadDBCacheTest,
 
   DownloadDBEntry invalid_transient = make_entry(
       1, relative_escape_path, relative_escape_path, /*transient=*/true);
+  DownloadDBEntry empty_target_transient =
+      make_entry(12, base::FilePath(), base::FilePath(), /*transient=*/true);
   DownloadDBEntry external_transient =
       make_entry(10, external_path, external_path, /*transient=*/true);
   DownloadDBEntry valid_transient = make_entry(
@@ -581,10 +583,10 @@ TEST_F(DownloadDBCacheTest,
 
     base::test::TestFuture<bool> add_future;
     seed_db.AddOrReplaceEntries(
-        {invalid_transient, external_transient, valid_transient,
-         non_crdownload_interrupted, valid_crdownload_interrupted,
-         forged_sparse_slices, valid_slices_entry, overlapping_slices_entry,
-         zero_byte_trailing_slice, invalid_guid_entry,
+        {invalid_transient, empty_target_transient, external_transient,
+         valid_transient, non_crdownload_interrupted,
+         valid_crdownload_interrupted, forged_sparse_slices, valid_slices_entry,
+         overlapping_slices_entry, zero_byte_trailing_slice, invalid_guid_entry,
          deprecated_danger_and_cancelled},
         add_future.GetCallback());
     ASSERT_TRUE(add_future.Get());
@@ -611,8 +613,10 @@ TEST_F(DownloadDBCacheTest,
     return nullptr;
   };
 
-  // Relative, external transient, and invalid-GUID entries are dropped.
+  // Relative, empty-target, external transient, and invalid-GUID entries are
+  // dropped.
   EXPECT_EQ(nullptr, find_item(invalid_transient.GetGuid()));
+  EXPECT_EQ(nullptr, find_item(empty_target_transient.GetGuid()));
   EXPECT_EQ(nullptr, find_item(external_transient.GetGuid()));
   EXPECT_EQ(nullptr, find_item(invalid_guid_entry.GetGuid()));
 

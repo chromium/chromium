@@ -22,6 +22,7 @@
 #include "components/download/content/public/all_download_item_notifier.h"
 #include "components/download/internal/background_service/test/mock_download_driver_client.h"
 #include "components/download/public/common/download_features.h"
+#include "components/download/public/common/download_item.h"
 #include "components/download/public/common/mock_simple_download_manager.h"
 #include "content/public/test/fake_download_item.h"
 #include "net/http/http_request_headers.h"
@@ -322,6 +323,7 @@ TEST_F(DownloadDriverImplTest, Start_WithRangeHeader) {
   const auto* download_url_parameters =
       mock_manager_.GetDownloadUrlParameters();
   DCHECK(download_url_parameters);
+  EXPECT_TRUE(download_url_parameters->disallow_parent_symlinks());
   EXPECT_FALSE(download_url_parameters->use_if_range());
   auto range_request_offset = download_url_parameters->range_request_offset();
   EXPECT_EQ(5, range_request_offset.first);
@@ -830,6 +832,73 @@ TEST_F(DownloadDriverImplTest, ResumeWithFactoryPropagatesFetchRequestMode) {
                              ::network::mojom::RequestMode::kCors);
   EXPECT_EQ(item.fetch_request_mode(), ::network::mojom::RequestMode::kCors);
   EXPECT_EQ(item.GetFetchRequestMode(), ::network::mojom::RequestMode::kCors);
+}
+
+// Interrupted transient item with a non-empty `full_path` but empty
+// `target_path` and `forced_path` is rejected so target determination cannot
+// move `full_path` outside `files_storage_dir_`.
+TEST_F(DownloadDriverImplTest,
+       RejectsInterruptedItemWithFullPathAndEmptyTargetPath) {
+  using DownloadState = download::DownloadItem::DownloadState;
+  const base::FilePath storage_dir(kTestStorageDir);
+  InitializeReadyDriver();
+
+  const std::string guid = "missing-target-guid";
+  TrackingFakeDownloadItem item;
+  item.SetGuid(guid);
+  item.SetIsTransient(true);
+  item.SetState(DownloadState::INTERRUPTED);
+  item.SetDummyFilePath(storage_dir.AppendASCII("partial.crdownload"));
+  ON_CALL(mock_manager_, GetDownloadByGuid(guid)).WillByDefault(Return(&item));
+
+  EXPECT_FALSE(driver_->Find(guid).has_value());
+  driver_->ResumeWithFactory(guid, nullptr, std::nullopt, std::nullopt,
+                             std::nullopt);
+  EXPECT_FALSE(item.resumed());
+  driver_->Remove(guid, /*remove_file=*/true);
+  EXPECT_FALSE(task_runner_->HasPendingTask());
+  task_runner_->RunUntilIdle();
+  EXPECT_FALSE(item.file_deleted());
+  EXPECT_FALSE(item.removed());
+
+  // Interrupted item with all three paths empty is also rejected.
+  const std::string all_empty_guid = "all-empty-interrupted-guid";
+  TrackingFakeDownloadItem empty_item;
+  empty_item.SetGuid(all_empty_guid);
+  empty_item.SetIsTransient(true);
+  empty_item.SetState(DownloadState::INTERRUPTED);
+  ON_CALL(mock_manager_, GetDownloadByGuid(all_empty_guid))
+      .WillByDefault(Return(&empty_item));
+
+  EXPECT_FALSE(driver_->Find(all_empty_guid).has_value());
+  driver_->ResumeWithFactory(all_empty_guid, nullptr, std::nullopt,
+                             std::nullopt, std::nullopt);
+  EXPECT_FALSE(empty_item.resumed());
+
+  // `IN_PROGRESS` item with non-empty `full_path` and empty
+  // `target_path`/`forced_path` is rejected.
+  const std::string in_progress_guid = "in-progress-missing-target-guid";
+  TrackingFakeDownloadItem in_progress_item;
+  in_progress_item.SetGuid(in_progress_guid);
+  in_progress_item.SetIsTransient(true);
+  in_progress_item.SetState(DownloadState::IN_PROGRESS);
+  in_progress_item.SetDummyFilePath(
+      storage_dir.AppendASCII("partial.crdownload"));
+  ON_CALL(mock_manager_, GetDownloadByGuid(in_progress_guid))
+      .WillByDefault(Return(&in_progress_item));
+  EXPECT_FALSE(driver_->Find(in_progress_guid).has_value());
+
+  // `INTERRUPTED` item with a valid `forced_path` and empty `target_path` is
+  // accepted.
+  const std::string forced_guid = "interrupted-forced-path-guid";
+  TrackingFakeDownloadItem forced_item;
+  forced_item.SetGuid(forced_guid);
+  forced_item.SetIsTransient(true);
+  forced_item.SetState(DownloadState::INTERRUPTED);
+  forced_item.SetForcedFilePath(storage_dir.AppendASCII(forced_guid));
+  ON_CALL(mock_manager_, GetDownloadByGuid(forced_guid))
+      .WillByDefault(Return(&forced_item));
+  EXPECT_TRUE(driver_->Find(forced_guid).has_value());
 }
 
 }  // namespace download
