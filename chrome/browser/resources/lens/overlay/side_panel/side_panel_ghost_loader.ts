@@ -34,7 +34,7 @@ export class SidePanelGhostLoaderElement extends CrLitElement {
   }
 
   // Whether the loading results should render in dark mode.
-  private accessor darkMode: boolean = loadTimeData.getBoolean('darkMode');
+  protected accessor darkMode: boolean = loadTimeData.getBoolean('darkMode');
 }
 
 declare global {

@@ -60,7 +60,7 @@ export class SearchboxGhostLoaderElement extends
   }
 
   // Whether the contextual searchbox motion tweaks are enabled via feature flag.
-  private accessor enableCsbMotionTweaks: boolean =
+  protected accessor enableCsbMotionTweaks: boolean =
       loadTimeData.getBoolean('enableCsbMotionTweaks');
   // Whether the autocomplete stop timer has triggered. If it has, we should
   // hide the ghost loader. We also show the error text in this case.
@@ -69,7 +69,7 @@ export class SearchboxGhostLoaderElement extends
       loadTimeData.getBoolean('showContextualSearchboxLoadingState');
   // What the current page content type is.
   accessor pageContentType: PageContentType = PageContentType.kUnknown;
-  private accessor enableSummarizeSuggestionHint: boolean =
+  protected accessor enableSummarizeSuggestionHint: boolean =
       loadTimeData.getBoolean('enableSummarizeSuggestionHint');
   // The number of suggestions to show in the ghost loader.
   accessor suggestionCount: number = 0;

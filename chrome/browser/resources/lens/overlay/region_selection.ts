@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import {assert} from '//resources/js/assert.js';
 import {skColorToRgba} from '//resources/js/color_utils.js';
 import {EventTracker} from '//resources/js/event_tracker.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
@@ -138,7 +139,7 @@ export class RegionSelectionElement extends CrLitElement {
   // this class needing to call getBoundingClientRect()
   selectionOverlayRect: DOMRect = new DOMRect();
   private eventTracker_: EventTracker = new EventTracker();
-  private context: CanvasRenderingContext2D;
+  private context: CanvasRenderingContext2D|null = null;
   // The colors used for the gradient stroke of the region selection.
   private readonly regionStrokeColor1: string = GLIF_HEX_COLORS.blue;
   private readonly regionStrokeColor2: string = GLIF_HEX_COLORS.blue;
@@ -158,12 +159,6 @@ export class RegionSelectionElement extends CrLitElement {
   private lineSelectionColor1: string = '';
   private lineSelectionColor2: string = '';
   private lineSelectionColor3: string = '';
-  // The tap region dimensions are the height and width that the region should
-  // have when the user taps instead of drag.
-  private readonly tapRegionHeight: number =
-      loadTimeData.getInteger('tapRegionHeight');
-  private readonly tapRegionWidth: number =
-      loadTimeData.getInteger('tapRegionWidth');
   private readonly enableKeyboardSelection: boolean =
       loadTimeData.getBoolean('enableKeyboardSelection');
   private currentPolylinePoints: Point[] = [];
@@ -236,6 +231,7 @@ export class RegionSelectionElement extends CrLitElement {
         changedPrivateProperties.has('canvasWidth') ||
         changedPrivateProperties.has('canvasHeight')) {
       // Changing the canvas width or height resets the transform matrix.
+      assert(this.context);
       this.context.setTransform(
           window.devicePixelRatio, 0, 0, window.devicePixelRatio, 0, 0);
     }
@@ -367,6 +363,7 @@ export class RegionSelectionElement extends CrLitElement {
     let minX = Infinity;
     let maxX = -Infinity;
 
+    assert(this.context);
     this.context.beginPath();
     const firstPoint =
         getRelativeCoordinate(this.currentPolylinePoints[0], parentRect);
@@ -477,6 +474,7 @@ export class RegionSelectionElement extends CrLitElement {
   }
 
   private clearCanvas() {
+    assert(this.context);
     this.context.clearRect(0, 0, this.canvasWidth, this.canvasHeight);
   }
 
@@ -484,6 +482,7 @@ export class RegionSelectionElement extends CrLitElement {
     if (!this.selectionOverlayRect) {
       return;
     }
+    assert(this.context);
 
     const parentRect = this.selectionOverlayRect;
 

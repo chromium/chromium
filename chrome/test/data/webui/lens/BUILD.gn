@@ -70,7 +70,6 @@ build_webui_tests("build") {
   ts_deps = [
     "//chrome/browser/resources/lens/overlay:build_ts",
     "//chrome/test/data/webui/cr_components/searchbox:build_ts",
-    "//third_party/polymer/v3_0:library",
     "//ui/webui/resources/cr_components/composebox:build_ts",
     "//ui/webui/resources/cr_components/searchbox:build_ts",
     "//ui/webui/resources/cr_elements:build_ts",

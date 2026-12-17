@@ -10,7 +10,6 @@ import './overlay_border_glow.js';
 import './overlay_shimmer_canvas.js';
 import '/strings.m.js';
 import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
-import '//resources/lit/v3_0/lit.rollup.js';
 
 import type {CrIconButtonElement} from '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import {assert, assertNotReachedCase} from '//resources/js/assert.js';
