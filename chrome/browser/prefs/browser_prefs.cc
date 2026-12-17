@@ -1332,6 +1332,12 @@ constexpr char kPinnedSearchCompanionMigrationComplete[] =
     "toolbar.pinned_search_companion_migration_complete";
 #endif  // !BUILDFLAG(IS_ANDROID)
 
+#if BUILDFLAG(IS_ANDROID)
+// Deprecated 12/2026.
+constexpr char kFuseboxAimQuerySubmitted[] =
+    "omnibox.fusebox_aim_query_submitted";
+#endif  // BUILDFLAG(IS_ANDROID)
+
 // Register local state used only for migration (clearing or moving to a new
 // key).
 void RegisterLocalStatePrefsForMigration(PrefRegistrySimple* registry) {
@@ -1981,6 +1987,11 @@ void RegisterProfilePrefsForMigration(
   registry->RegisterBooleanPref(kOrganizerPanelPinnedToTabstrip, true);
   registry->RegisterBooleanPref(kPinnedSearchCompanionMigrationComplete, false);
 #endif  // !BUILDFLAG(IS_ANDROID)
+
+#if BUILDFLAG(IS_ANDROID)
+  // Deprecated 12/2026.
+  registry->RegisterBooleanPref(kFuseboxAimQuerySubmitted, false);
+#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 }  // namespace
@@ -3608,6 +3619,11 @@ void MigrateObsoleteProfilePrefs(PrefService* profile_prefs,
   profile_prefs->ClearPref(kOrganizerPanelPinnedToTabstrip);
   profile_prefs->ClearPref(kPinnedSearchCompanionMigrationComplete);
 #endif  // !BUILDFLAG(IS_ANDROID)
+
+#if BUILDFLAG(IS_ANDROID)
+  // Added 12/2026.
+  profile_prefs->ClearPref(kFuseboxAimQuerySubmitted);
+#endif  // BUILDFLAG(IS_ANDROID)
 
   // Please don't delete the following line. It is used by PRESUBMIT.py.
   // END_MIGRATE_OBSOLETE_PROFILE_PREFS
