@@ -124,6 +124,25 @@ async function getTotalAmountFromClientDataWithModifierAndShowPromise(
 }
 
 /**
+ * Pays with secure payment confirmation, then calls retry() on the response.
+ * @param {string} credentialId - The base64 encoded identifier of the
+ * credential to use for payment.
+ * @return {Promise<string>} - Either 'retry() resolved' or the retry() error
+ * string, including the error name, e.g. 'AbortError: ...'. Rejects if show()
+ * fails, so that a show() error cannot be mistaken for a retry() error.
+ */
+async function retryAfterPayment(credentialId) {
+  const request = createPaymentRequest(credentialId, '0.01', false, '');
+  const response = await request.show();
+  try {
+    await response.retry({});
+    return 'retry() resolved';
+  } catch (e) {
+    return e.toString();
+  }
+}
+
+/**
  * Creates a PaymentRequest object for secure payment confirmation method.
  * @param {string} credentialId - The base64 encoded identifier of the
  * credential to use for payment.

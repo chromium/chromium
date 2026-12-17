@@ -4,6 +4,7 @@
 
 #include "base/json/json_reader.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "build/build_config.h"
@@ -116,6 +117,21 @@ class SecurePaymentConfirmationAuthenticatorTestBase
     if (out_info) {
       *out_info = {*webidl_type, *type, *id};
     }
+  }
+
+  // Creates a payment credential on a.com, then opens b.com/get_challenge.html
+  // with the SPC dialog set to auto-confirm, so that the next SPC payment
+  // succeeds. Returns the credential ID. A virtual authenticator that succeeds
+  // must already be installed with ReplaceFidoDiscoveryFactory().
+  std::string PrepareSuccessfulPayment() {
+    NavigateTo("a.com", "/secure_payment_confirmation.html");
+    PaymentCredentialInfo credential_info;
+    CreatePaymentCredential(&credential_info);
+
+    NavigateTo("b.com", "/get_challenge.html");
+    test_controller()->SetHasAuthenticator(true);
+    confirm_payment_ = true;
+    return credential_info.id;
   }
 
   void ObserveEvent(Event event) {
@@ -548,6 +564,41 @@ IN_PROC_BROWSER_TEST_F(SecurePaymentConfirmationAuthenticatorGetTest,
           content::JsReplace(
               "getTotalAmountFromClientDataWithModifierAndShowPromise($1, $2);",
               credential_info.id, "0.04")));
+}
+
+// SPC has no retry UI. Calling retry() after a successful SPC payment cancels
+// the request: the retry() promise rejects with AbortError, the transaction
+// outcome is recorded as a cancel exactly once, and the journey is logged as a
+// user abort.
+IN_PROC_BROWSER_TEST_F(SecurePaymentConfirmationAuthenticatorGetTest,
+                       RetryAfterPaymentCancels) {
+  auto scoped_auth_env = ReplaceFidoDiscoveryFactory(/*should_succeed=*/true);
+  std::string credential_id;
+  ASSERT_NO_FATAL_FAILURE(credential_id = PrepareSuccessfulPayment());
+
+  base::HistogramTester histogram_tester;
+  // EvalJs waits for JavaScript promise to resolve.
+  EXPECT_EQ(GetCancelErrorMessage(),
+            content::EvalJs(
+                GetActiveWebContents(),
+                content::JsReplace("retryAfterPayment($1);", credential_id)));
+
+  // The payment itself records kAccept when the SPC dialog is confirmed. The
+  // retry() then records a single kCancel, and nothing else.
+  constexpr char kOutcomeHistogram[] =
+      "PaymentRequest.SecurePaymentConfirmation.Transaction.Outcome";
+  histogram_tester.ExpectBucketCount(kOutcomeHistogram,
+                                     SecurePaymentRequestOutcome::kAccept, 1);
+  histogram_tester.ExpectBucketCount(kOutcomeHistogram,
+                                     SecurePaymentRequestOutcome::kCancel, 1);
+  histogram_tester.ExpectTotalCount(kOutcomeHistogram, 2);
+
+  // The journey ends as a user abort rather than as a completion.
+  ExpectEvent2Histogram({Event2::kInitiated, Event2::kShown,
+                         Event2::kUserAborted, Event2::kPayClicked,
+                         Event2::kHadInitialFormOfPayment,
+                         Event2::kRequestMethodSecurePaymentConfirmation,
+                         Event2::kSelectedSecurePaymentConfirmation});
 }
 
 }  // namespace
