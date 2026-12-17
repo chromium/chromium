@@ -2633,6 +2633,7 @@
 <translation id="3786224729726357296">Избриши ги податоците и дозволите од сајтот за <ph name="SITE" /></translation>
 <translation id="3786890785076278600">Статичен ред</translation>
 <translation id="3787434344076711519">Се чека превод</translation>
+<translation id="378881628763859478">Вашиот следен состанок е утре во <ph name="START_TIME" /></translation>
 <translation id="3789432704615470433">Датотеки на SharePoint и OneDrive</translation>
 <translation id="3789493399245366422">цел екран, максимизирај, имерзивно, скриј го алатникот, презентација, F11</translation>
 <translation id="3789841737615482174">Инсталирај</translation>
@@ -2915,6 +2916,7 @@
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Поставките се зачувани. Синхронизацијата започна.</translation>
+<translation id="4090539374356483788">Нема состаноци денес</translation>
 <translation id="4091346685368677743">Сподели со системското аудио. Звукот на уредов ќе биде исклучен за да се спречи ехо.</translation>
 <translation id="4092709865241032354">За да му помогнете на Google Password Manager да ги зачува вашите податоци за најавување, додајте го вашето корисничко име за сајтов</translation>
 <translation id="4093955363990068916">Локална датотека:</translation>
@@ -4055,6 +4057,7 @@
 <translation id="5357010010552553606">Не е дозволено отворање на цел екран автоматски</translation>
 <translation id="5359910752122114278">1 резултат</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> картичка</translation>
+<translation id="5361178654165527562">Состаноците за следните 7 дена ќе се прикажат тука</translation>
 <translation id="5362741141255528695">Избери датотека со приватен клуч.</translation>
 <translation id="536278396489099088">Состојба на системот и извештаи на ChromeOS</translation>
 <translation id="5362916924854054326">Не прикажувај ги датотеките на SharePoint и OneDrive</translation>
@@ -5667,6 +5670,7 @@
 <translation id="71200494435060621">Придружете се како <ph name="OWNER_FULL_NAME" /></translation>
 <translation id="7121728544325372695">Паметни цртички</translation>
 <translation id="7123030151043029868">Дозволено им е автоматски да преземаат повеќе датотеки</translation>
+<translation id="7123552243137865079">Состаноците за денес и за утре ќе се прикажат тука</translation>
 <translation id="7124712201233930202">Не се исполнети правилата на вашата организација</translation>
 <translation id="7125576351373654452">Најавете се за да ги добиете вашите екстензии, а и друго на сите ваши уреди</translation>
 <translation id="7127980134843952133">Историја на преземања</translation>
@@ -6624,6 +6628,7 @@
 <translation id="8160775796528709999">Добијте титлови за вашите аудио и видеосодржини со овозможување „Автоматски титлови“ во поставките</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> – <ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">Продолжи со прелистување</translation>
+<translation id="8162119658466024976">Вашиот следен состанок е во <ph name="DAY" /> во <ph name="START_TIME" /></translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{Преместете ја картичката во нов прозорец}one{Преместете ги картичките во нов прозорец}other{Преместете ги картичките во нов прозорец}}</translation>
 <translation id="8163152278172770963">Не дозволувај сајтовите да влегуваат во „Слика во слика“ автоматски</translation>
 <translation id="8163708146810922598">најстар</translation>
