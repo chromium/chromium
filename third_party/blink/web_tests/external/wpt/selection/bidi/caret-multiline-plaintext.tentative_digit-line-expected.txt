@@ -1,0 +1,7 @@
+This is a testharness.js-based test.
+[FAIL] RTL paragraphs separated by digit-only plaintext line: plain ArrowLeft sweep
+  assert_false: RTL digit-only middle line ArrowLeft sweep step 6 [0@0 -> 0.0@1 -> 0.0@2 -> 0@1 -> 1@0 -> 0@1 -> 1@0]: entered cycle (repeated 0@1->1@0) expected false got true
+[FAIL] RTL paragraphs separated by digit-only plaintext line: plain ArrowRight sweep
+  assert_false: RTL digit-only middle line ArrowRight sweep step 6 [2@1 -> 2.0@2 -> 2.0@1 -> 2@0 -> 1@1 -> 2@0 -> 1@1]: entered cycle (repeated 2@0->1@1) expected false got true
+Harness: the test ran to completion.
+

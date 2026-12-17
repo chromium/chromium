@@ -3,11 +3,19 @@ This is a testharness.js-based test.
   assert_not_equals: textarea opposite-script Shift+word round-trip shrink step 1 [8 -> 8]: stalled while shrinking selection got disallowed value "8"
 [FAIL] textarea dir=ltr unicode-bidi:plaintext (abc / Hebrew / abc): word ArrowRight sweep
   assert_not_equals: textarea opposite-script word-right sweep step 3 [0 -> 3 -> 4 -> 4]: stalled before target edge got disallowed value "4"
+[FAIL] textarea dir=ltr unicode-bidi:plaintext (abc / Hebrew / abc): word ArrowLeft sweep
+  assert_not_equals: textarea opposite-script word-left sweep step 2 [11 -> 8 -> 8]: stalled before target edge got disallowed value "8"
 [FAIL] textarea dir=ltr unicode-bidi:plaintext (abc / Hebrew / abc): plain ArrowRight sweep
   assert_false: textarea opposite-script ArrowRight sweep step 6 [0 -> 1 -> 2 -> 3 -> 4 -> 3 -> 4]: entered cycle (repeated 3->4) expected false got true
+[FAIL] textarea dir=ltr unicode-bidi:plaintext (abc / Hebrew / abc): plain ArrowLeft sweep
+  assert_false: textarea opposite-script ArrowLeft sweep step 6 [11 -> 10 -> 9 -> 8 -> 7 -> 8 -> 7]: entered cycle (repeated 8->7) expected false got true
 [FAIL] textarea dir=rtl unicode-bidi:plaintext blank line: plain ArrowLeft sweep
   assert_false: textarea RTL blank line ArrowLeft sweep step 6 [0 -> 1 -> 2 -> 3 -> 4 -> 3 -> 4]: entered cycle (repeated 3->4) expected false got true
+[FAIL] textarea dir=rtl unicode-bidi:plaintext blank line: plain ArrowRight sweep
+  assert_false: textarea RTL blank line ArrowRight sweep step 6 [8 -> 7 -> 6 -> 5 -> 4 -> 5 -> 4]: entered cycle (repeated 5->4) expected false got true
 [FAIL] textarea dir=rtl unicode-bidi:plaintext digit-only line: plain ArrowLeft sweep
   assert_false: textarea RTL digit-only line ArrowLeft sweep step 6 [0 -> 1 -> 2 -> 3 -> 4 -> 3 -> 4]: entered cycle (repeated 3->4) expected false got true
+[FAIL] textarea dir=rtl unicode-bidi:plaintext digit-only line: plain ArrowRight sweep
+  assert_false: textarea RTL digit-only line ArrowRight sweep step 6 [11 -> 10 -> 9 -> 8 -> 7 -> 8 -> 7]: entered cycle (repeated 8->7) expected false got true
 Harness: the test ran to completion.
 
