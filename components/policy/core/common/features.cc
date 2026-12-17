@@ -115,4 +115,7 @@ BASE_FEATURE(kPolicyUserInfoFetcherUseOmitBugWorkaround,
 BASE_FEATURE(kCbcmRequireErrorDetailForUnenrollment,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+BASE_FEATURE(kReportingAcceptExpectedMimeTypeFromProxy,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 }  // namespace policy::features

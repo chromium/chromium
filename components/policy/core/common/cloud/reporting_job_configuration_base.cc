@@ -246,6 +246,16 @@ std::string ReportingJobConfigurationBase::GetPayload() {
   return payload_string;
 }
 
+bool ReportingJobConfigurationBase::IsExpectedResponseMimeType(
+    std::string_view mime_type) const {
+  if (base::FeatureList::IsEnabled(
+          policy::features::kReportingAcceptExpectedMimeTypeFromProxy) &&
+      mime_type == "application/json") {
+    return true;
+  }
+  return JobConfigurationBase::IsExpectedResponseMimeType(mime_type);
+}
+
 std::string ReportingJobConfigurationBase::GetUmaName() {
   DCHECK(ShouldRecordUma());
   return GetUmaString() + GetJobTypeAsString(GetType());

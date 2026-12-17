@@ -119,6 +119,12 @@ POLICY_EXPORT BASE_DECLARE_FEATURE(kPolicyUserInfoFetcherUseOmitBugWorkaround);
 // `DeviceManagementErrorDetail` in the response body.
 POLICY_EXPORT BASE_DECLARE_FEATURE(kCbcmRequireErrorDetailForUnenrollment);
 
+// When enabled, reporting jobs accept their expected response MIME types
+// ("application/json" for ReportingJobConfigurationBase and
+// "application/x-protobuf" for RealtimeReportingJobConfiguration) when fetched
+// via a proxy without triggering a proxy-bypass retry. Serves as a kill switch.
+POLICY_EXPORT BASE_DECLARE_FEATURE(kReportingAcceptExpectedMimeTypeFromProxy);
+
 }  // namespace policy::features
 
 #endif  // COMPONENTS_POLICY_CORE_COMMON_FEATURES_H_
