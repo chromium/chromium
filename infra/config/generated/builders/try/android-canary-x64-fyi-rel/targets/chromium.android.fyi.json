@@ -1871,6 +1871,7 @@
       },
       {
         "args": [
+          "--git-revision=${got_revision}",
           "--avd-config=../../tools/android/avd/proto/android_canary_google_apis_x64.textpb",
           "--gs-results-bucket=chromium-result-details",
           "--recover-devices"
@@ -1888,6 +1889,13 @@
         "module_name": "//ui/gl:gl_unittests",
         "module_scheme": "gtest",
         "name": "gl_unittests",
+        "precommit_args": [
+          "--gerrit-issue=${patch_issue}",
+          "--gerrit-patchset=${patch_set}",
+          "--buildbucket-id=${buildbucket_build_id}",
+          "--code-review-system=${patch_host}",
+          "--continuous-integration-system=${ci_system}"
+        ],
         "resultdb": {
           "enable": true,
           "has_native_resultdb_integration": true

@@ -1343,9 +1343,20 @@ targets.tests.gtest_test(
     name = "gl_tests_passthrough",
     mixins = [
         "gpu_gtest_common_args",
+        targets.mixin(
+            chromeos_args = [
+                "--stop-ui",
+                targets.magic_args.CROS_GTEST_FILTER_FILE,
+            ],
+            desktop_args = [
+                "--use-gpu-in-tests",
+            ],
+        ),
+        "no_xvfb_for_real_hardware",
     ],
     args = [
         "--use-cmd-decoder=passthrough",
+        "--use-gl=angle",
     ],
     binary = "gl_tests",
 )
@@ -1365,6 +1376,17 @@ targets.tests.gtest_test(
     name = "gl_unittests",
     mixins = [
         "gpu_gtest_common_args",
+        targets.mixin(
+            chromeos_args = [
+                "--stop-ui",
+                "--test-launcher-filter-file=../../testing/buildbot/filters/chromeos.gl_unittests.filter",
+            ],
+            desktop_args = [
+                "--use-gpu-in-tests",
+            ],
+        ),
+        "no_xvfb_for_real_hardware",
+        "skia_gold_test",
     ],
 )
 

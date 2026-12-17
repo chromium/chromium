@@ -590,7 +590,8 @@ ci.thin_tester(
     targets = targets.bundle(
         targets = [
             "dawn_chromium_isolated_scripts_hardware",
-            "gpu_common_gtests_passthrough",
+            "gl_tests_passthrough",
+            "gl_unittests",
             "gpu_dawn_compat_telemetry_tests",
         ],
         mixins = [
@@ -656,7 +657,8 @@ ci.thin_tester(
     targets = targets.bundle(
         targets = [
             "dawn_chromium_isolated_scripts_hardware",
-            "gpu_common_gtests_passthrough",
+            "gl_tests_passthrough",
+            "gl_unittests",
             "gpu_dawn_compat_telemetry_tests",
         ],
         mixins = [
@@ -1360,7 +1362,8 @@ ci.thin_tester(
     targets = targets.bundle(
         targets = [
             "dawn_chromium_isolated_scripts_hardware",
-            "gpu_common_gtests_passthrough",
+            "gl_tests_passthrough",
+            "gl_unittests",
             "gpu_dawn_compat_telemetry_tests",
             "gpu_dawn_webgpu_cts_default_features",
         ],
@@ -1428,7 +1431,8 @@ ci.thin_tester(
     targets = targets.bundle(
         targets = [
             "dawn_chromium_isolated_scripts_hardware",
-            "gpu_common_gtests_passthrough",
+            "gl_tests_passthrough",
+            "gl_unittests",
             "gpu_dawn_compat_telemetry_tests",
         ],
         mixins = [
@@ -1478,7 +1482,8 @@ ci.thin_tester(
     targets = targets.bundle(
         targets = [
             "dawn_chromium_isolated_scripts_hardware",
-            "gpu_common_gtests_passthrough",
+            "gl_tests_passthrough",
+            "gl_unittests",
             "gpu_dawn_compat_telemetry_tests",
         ],
         mixins = [
@@ -1661,7 +1666,8 @@ ci.thin_tester(
     targets = targets.bundle(
         targets = [
             "dawn_chromium_isolated_scripts",
-            "gpu_common_gtests_passthrough",
+            "gl_tests_passthrough",
+            "gl_unittests",
             "gpu_dawn_telemetry_tests",
         ],
         mixins = [
@@ -1758,7 +1764,8 @@ ci.thin_tester(
     targets = targets.bundle(
         targets = [
             "dawn_chromium_isolated_scripts",
-            "gpu_common_gtests_passthrough",
+            "gl_tests_passthrough",
+            "gl_unittests",
             "gpu_dawn_telemetry_tests",
             "gpu_dawn_webgpu_cts_default_features",
         ],
@@ -1897,7 +1904,8 @@ ci.thin_tester(
     targets = targets.bundle(
         targets = [
             "dawn_chromium_isolated_scripts",
-            "gpu_common_gtests_passthrough",
+            "gl_tests_passthrough",
+            "gl_unittests",
             "gpu_dawn_telemetry_tests",
         ],
         mixins = [
@@ -1971,7 +1979,8 @@ ci.thin_tester(
     targets = targets.bundle(
         targets = [
             "dawn_chromium_isolated_scripts",
-            "gpu_common_gtests_passthrough",
+            "gl_tests_passthrough",
+            "gl_unittests",
             "gpu_dawn_telemetry_tests",
         ],
         mixins = [
@@ -2161,7 +2170,8 @@ ci.thin_tester(
     targets = targets.bundle(
         targets = [
             "dawn_chromium_isolated_scripts",
-            "gpu_common_gtests_passthrough",
+            "gl_tests_passthrough",
+            "gl_unittests",
             "gpu_dawn_telemetry_tests",
         ],
         mixins = [
@@ -2214,7 +2224,8 @@ ci.thin_tester(
     targets = targets.bundle(
         targets = [
             "dawn_chromium_isolated_scripts",
-            "gpu_common_gtests_passthrough",
+            "gl_tests_passthrough",
+            "gl_unittests",
             "gpu_dawn_telemetry_tests",
         ],
         mixins = [
@@ -2286,7 +2297,8 @@ ci.thin_tester(
     targets = targets.bundle(
         targets = [
             "dawn_chromium_isolated_scripts",
-            "gpu_common_gtests_passthrough",
+            "gl_tests_passthrough",
+            "gl_unittests",
             "gpu_dawn_telemetry_tests",
         ],
         mixins = [
@@ -2391,7 +2403,8 @@ ci.thin_tester(
     targets = targets.bundle(
         targets = [
             "dawn_chromium_isolated_scripts_hardware",
-            "gpu_common_gtests_passthrough",
+            "gl_tests_passthrough",
+            "gl_unittests",
             "gpu_dawn_webgpu_cts_asan",
         ],
         mixins = [
@@ -2472,7 +2485,8 @@ ci.thin_tester(
     targets = targets.bundle(
         targets = [
             "dawn_chromium_isolated_scripts_hardware",
-            "gpu_common_gtests_passthrough",
+            "gl_tests_passthrough",
+            "gl_unittests",
             "gpu_dawn_webgpu_cts_asan",
         ],
         mixins = [
@@ -2727,7 +2741,8 @@ ci.thin_tester(
     targets = targets.bundle(
         targets = [
             "dawn_chromium_isolated_scripts",
-            "gpu_common_gtests_passthrough",
+            "gl_tests_passthrough",
+            "gl_unittests",
             "gpu_dawn_telemetry_win_x64_tests",
             # Software test coverage kept on this config since there are no
             # Win/ARM64 GCE instances.
@@ -2788,7 +2803,8 @@ ci.thin_tester(
     targets = targets.bundle(
         targets = [
             "dawn_chromium_isolated_scripts",
-            "gpu_common_gtests_passthrough",
+            "gl_tests_passthrough",
+            "gl_unittests",
             "gpu_dawn_telemetry_win_x64_tests",
             # Software test coverage kept on this config since there are no
             # Win/ARM64 GCE instances.
@@ -2852,7 +2868,8 @@ ci.thin_tester(
     targets = targets.bundle(
         targets = [
             "dawn_chromium_isolated_scripts_hardware",
-            "gpu_common_gtests_passthrough",
+            "gl_tests_passthrough",
+            "gl_unittests",
             "gpu_dawn_telemetry_win_x64_tests",
         ],
         mixins = [
@@ -2914,7 +2931,8 @@ ci.thin_tester(
     targets = targets.bundle(
         targets = [
             "dawn_chromium_isolated_scripts_hardware",
-            "gpu_common_gtests_passthrough",
+            "gl_tests_passthrough",
+            "gl_unittests",
             "gpu_dawn_telemetry_win_x64_tests",
         ],
         mixins = [
@@ -3068,7 +3086,8 @@ ci.thin_tester(
     targets = targets.bundle(
         targets = [
             "dawn_chromium_isolated_scripts_hardware",
-            "gpu_common_gtests_passthrough",
+            "gl_tests_passthrough",
+            "gl_unittests",
             "gpu_dawn_telemetry_win_x64_tests",
         ],
         mixins = [
@@ -3127,7 +3146,8 @@ ci.thin_tester(
     ),
     targets = targets.bundle(
         targets = [
-            "gpu_common_gtests_passthrough",
+            "gl_tests_passthrough",
+            "gl_unittests",
             "gpu_dawn_telemetry_win_x64_tests",
             "gpu_dawn_isolated_scripts_hardware",
         ],
@@ -3226,7 +3246,8 @@ ci.thin_tester(
     targets = targets.bundle(
         targets = [
             "dawn_chromium_isolated_scripts_hardware",
-            "gpu_common_gtests_passthrough",
+            "gl_tests_passthrough",
+            "gl_unittests",
             "gpu_dawn_webgpu_cts_default_features",
             targets.bundle(
                 targets = "gpu_dawn_telemetry_win_x64_tests",
@@ -3422,7 +3443,8 @@ ci.thin_tester(
     targets = targets.bundle(
         targets = [
             "dawn_chromium_isolated_scripts_hardware",
-            "gpu_common_gtests_passthrough",
+            "gl_tests_passthrough",
+            "gl_unittests",
             "gpu_dawn_webgpu_cts_fxc",
         ],
         mixins = [
@@ -3475,7 +3497,8 @@ ci.thin_tester(
     targets = targets.bundle(
         targets = [
             "dawn_chromium_isolated_scripts_hardware",
-            "gpu_common_gtests_passthrough",
+            "gl_tests_passthrough",
+            "gl_unittests",
             "gpu_dawn_webgpu_cts_fxc",
         ],
         mixins = [
@@ -3696,7 +3719,8 @@ ci.thin_tester(
     targets = targets.bundle(
         targets = [
             "dawn_chromium_isolated_scripts_hardware",
-            "gpu_common_gtests_passthrough",
+            "gl_tests_passthrough",
+            "gl_unittests",
             "gpu_dawn_webgpu_cts_fxc",
         ],
         mixins = [
@@ -3747,7 +3771,8 @@ ci.thin_tester(
     targets = targets.bundle(
         targets = [
             "dawn_chromium_isolated_scripts_hardware",
-            "gpu_common_gtests_passthrough",
+            "gl_tests_passthrough",
+            "gl_unittests",
             "gpu_dawn_webgpu_cts_fxc",
         ],
         mixins = [

@@ -269,7 +269,8 @@ ci.thin_tester(
     ),
     targets = targets.bundle(
         targets = [
-            "gpu_common_gtests_passthrough",
+            "gl_tests_passthrough",
+            "gl_unittests",
             "gpu_angle_linux_telemetry_tests",
         ],
         mixins = [
@@ -312,7 +313,8 @@ ci.thin_tester(
     ),
     targets = targets.bundle(
         targets = [
-            "gpu_common_gtests_passthrough",
+            "gl_tests_passthrough",
+            "gl_unittests",
             "gpu_angle_linux_telemetry_tests",
         ],
         mixins = [
@@ -355,7 +357,8 @@ ci.thin_tester(
     ),
     targets = targets.bundle(
         targets = [
-            "gpu_common_gtests_passthrough",
+            "gl_tests_passthrough",
+            "gl_unittests",
             "gpu_angle_linux_telemetry_tests",
         ],
         mixins = [
@@ -441,7 +444,8 @@ ci.thin_tester(
     ),
     targets = targets.bundle(
         targets = [
-            "gpu_common_gtests_passthrough",
+            "gl_tests_passthrough",
+            "gl_unittests",
             "gpu_fyi_and_optional_non_linux_gtests",
             "gpu_angle_mac_telemetry_tests",
         ],
@@ -486,7 +490,8 @@ ci.thin_tester(
     ),
     targets = targets.bundle(
         targets = [
-            "gpu_common_gtests_passthrough",
+            "gl_tests_passthrough",
+            "gl_unittests",
             "gpu_fyi_and_optional_non_linux_gtests",
             "gpu_angle_mac_telemetry_tests",
         ],
