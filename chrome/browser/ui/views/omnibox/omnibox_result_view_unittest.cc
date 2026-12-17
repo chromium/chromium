@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "base/memory/raw_ptr.h"
+#include "base/time/time.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_theme.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_header_view.h"
@@ -16,8 +17,11 @@
 #include "chrome/browser/ui/views/omnibox/omnibox_text_view.h"
 #include "chrome/test/views/chrome_views_test_base.h"
 #include "components/omnibox/browser/test_omnibox_client.h"
+#include "components/search_engines/template_url_service.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/omnibox_proto/types.pb.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/accessibility/ax_node_data.h"
 #include "ui/display/test/test_screen.h"
@@ -25,7 +29,10 @@
 #include "ui/events/event_constants.h"
 #include "ui/events/event_utils.h"
 #include "ui/events/types/event_type.h"
+#include "ui/gfx/geometry/size.h"
+#include "ui/gfx/image/image_unittest_util.h"
 #include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/controls/image_view.h"
 #include "ui/views/widget/widget.h"
 
 #if defined(USE_AURA)
@@ -323,6 +330,51 @@ TEST_F(OmniboxResultViewTest, FeaturedEnterpriseSearchMatch) {
   result_view()->SetMatch(match);
   // No assertions necessary; just exercising code paths for featured Enterprise
   // search match.
+}
+
+TEST_F(OmniboxResultViewTest, AgentExtensionMatch) {
+  auto* client =
+      static_cast<TestOmniboxClient*>(omnibox_controller()->client());
+  TemplateURLService* turl_service = client->GetTemplateURLService();
+  turl_service->Load();
+
+  const base::Time install_time = base::Time::FromSecondsSinceUnixEpoch(100);
+  turl_service->RegisterExtensionControlledTURL(
+      "ext_agent", "Agent Ext", "@agent",
+      "chrome-extension://ext_agent/?q={searchTerms}", install_time,
+      /*unscoped_mode_allowed=*/false);
+  turl_service->RegisterExtensionControlledTURL(
+      "ext_plain", "Plain Ext", "@plain",
+      "chrome-extension://ext_plain/?q={searchTerms}", install_time,
+      /*unscoped_mode_allowed=*/false);
+
+  ON_CALL(*client, GetExtensionIcon(testing::_))
+      .WillByDefault(
+          testing::Return(gfx::test::CreateImage(16, 16, SK_ColorYELLOW)));
+
+  AutocompleteMatch agent_match(
+      nullptr, 1350, false,
+      omnibox::AutocompleteMatchType::kFeaturedAgentExtensionSearch);
+  agent_match.keyword = u"@agent";
+  result_view()->SetMatch(agent_match);
+  EXPECT_EQ(result_view()
+                ->suggestion_view_for_testing()
+                ->icon()
+                ->GetImageModel()
+                .Size(),
+            gfx::Size(28, 28));
+
+  AutocompleteMatch plain_match(
+      nullptr, 1350, false, omnibox::AutocompleteMatchType::kSearchOtherEngine);
+  plain_match.from_keyword = true;
+  plain_match.keyword = u"@plain";
+  result_view()->SetMatch(plain_match);
+  EXPECT_EQ(result_view()
+                ->suggestion_view_for_testing()
+                ->icon()
+                ->GetImageModel()
+                .Size(),
+            gfx::Size(16, 16));
 }
 
 TEST_F(OmniboxResultViewTest, ContextualSecondaryText) {
