@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/intelligence/actor/model/actor_service.h"
 
+#import <algorithm>
 #import <optional>
 #import <string_view>
 #import <utility>
@@ -39,6 +40,7 @@
 #import "ios/chrome/browser/intelligence/actor/tools/utils/profile_context_resolver.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
+#import "ios/chrome/browser/shared/model/url/url_util.h"
 #import "ios/chrome/browser/shared/model/web_state_list/browser_util.h"
 #import "ios/web/public/web_state.h"
 #import "ios/web/public/web_state_id.h"
@@ -76,6 +78,27 @@ std::string_view StoppedReasonToString(ActorTaskStoppedReason reason) {
   NOTREACHED();
 }
 
+// Returns the code a request for `task` is rejected with before it changes
+// anything, or `std::nullopt` if it can proceed: web actuation is blocked by
+// enterprise policy, failing closed if the policy checker is gone, or a
+// previous request is pending.
+std::optional<mojom::ActionResultCode> GetRequestRejectionCode(
+    const ActorTask& task) {
+  if (!CanActOnWeb(task.policy_checker())) {
+    return mojom::ActionResultCode::kActionsBlockedByEnterprisePolicy;
+  }
+  if (task.HasPendingOperation()) {
+    return mojom::ActionResultCode::kExecutionEngineExistingAction;
+  }
+  return std::nullopt;
+}
+
+// Returns whether `url` is the one of a tab that shows no page (the NTP or
+// about:blank), which a task can act on instead of opening a new tab.
+bool IsEmptyTabUrl(const GURL& url) {
+  return IsUrlNtp(url) || url.IsAboutBlank();
+}
+
 // Returns the `kTaskWentAway` reply for an `ActorTask` operation result type.
 template <typename ResultT>
 ResultT MakeTaskWentAwayResult();
@@ -89,6 +112,11 @@ template <>
 InterventionResult<InterruptTaskResult>
 MakeTaskWentAwayResult<InterventionResult<InterruptTaskResult>>() {
   return base::unexpected(InterventionError::kTaskWentAway);
+}
+
+template <>
+CreateActorWebStateResult MakeTaskWentAwayResult<CreateActorWebStateResult>() {
+  return base::unexpected(mojom::ActionResultCode::kTaskWentAway);
 }
 
 // Serializes and logs the given batch of `actions` as an Actions proto
@@ -350,6 +378,31 @@ void ActorService::AddControlledWebState(ActorTaskId task_id,
                      task_id, web_state_id, web_state->GetWeakPtr()));
 }
 
+void ActorService::CreateActorWebState(ActorTaskId task_id,
+                                       web::WebState* initiator_web_state,
+                                       bool in_background,
+                                       CreateActorWebStateCallback callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(IsActorEnabled());
+  EnqueueReplyCommand(
+      task_id,
+      base::BindOnce(
+          &ActorService::DoCreateActorWebState, weak_this_, task_id,
+          initiator_web_state ? initiator_web_state->GetWeakPtr() : nullptr,
+          in_background, std::move(callback)));
+}
+
+bool ActorService::IsControlledOrWillBeControlled(
+    web::WebState* web_state) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!web_state) {
+    return false;
+  }
+  return std::ranges::any_of(tasks_, [web_state](const auto& entry) {
+    return entry.second.ControlsOrWillControlWebState(web_state);
+  });
+}
+
 void ActorService::RemoveControlledWebState(ActorTaskId task_id,
                                             web::WebState* web_state) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -565,31 +618,18 @@ void ActorService::DoPerformActions(
   LogActionsProto(journal_.get(), task_id, actions,
                   added_writable_mainframe_origins);
 
-  if (!CanActOnWeb(task->policy_checker())) {
-    constexpr mojom::ActionResultCode kRejectionCode =
-        mojom::ActionResultCode::kActionsBlockedByEnterprisePolicy;
-    LogActRejection(*journal_, task_id, "ActorService::PerformActions",
-                    kRejectionCode);
-    PostReply(
-        base::BindOnce(&ActorService::DeliverTaskReply<PerformActionsResult>,
-                       weak_this_, task_id, std::move(callback),
-                       MakePerformActionsResult(kRejectionCode)));
-    return;
-  }
-
   // Reject before `AddControlledWebStates`, so that a rejected request does not
   // leave its target WebStates controlled by the task.
-  // TODO(crbug.com/568338837): Rely on the `ActorTask::Act()` check once the
-  // task registers its controlled WebStates.
-  if (task->HasPendingOperation()) {
-    constexpr mojom::ActionResultCode kRejectionCode =
-        mojom::ActionResultCode::kExecutionEngineExistingAction;
+  // TODO(crbug.com/568338837): Rely on the `ActorTask::Act()` check for a
+  // pending operation once the task registers its controlled WebStates.
+  if (const std::optional<mojom::ActionResultCode> rejection_code =
+          GetRequestRejectionCode(*task)) {
     LogActRejection(*journal_, task_id, "ActorService::PerformActions",
-                    kRejectionCode);
+                    *rejection_code);
     PostReply(
         base::BindOnce(&ActorService::DeliverTaskReply<PerformActionsResult>,
                        weak_this_, task_id, std::move(callback),
-                       MakePerformActionsResult(kRejectionCode)));
+                       MakePerformActionsResult(*rejection_code)));
     return;
   }
 
@@ -669,6 +709,55 @@ void ActorService::DoAddControlledWebState(
   if (web_state) {
     it->second.task()->AddControlledWebState(web_state.get());
   }
+}
+
+void ActorService::DoCreateActorWebState(
+    ActorTaskId task_id,
+    base::WeakPtr<web::WebState> initiator_web_state,
+    bool in_background,
+    CreateActorWebStateCallback callback,
+    ActorTaskEntry::CommandStatus status) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (status == ActorTaskEntry::CommandStatus::kCancelled) {
+    // Already posted via `PostReply()`; invoke directly to keep FIFO order.
+    std::move(callback).Run(
+        base::unexpected(mojom::ActionResultCode::kTaskWentAway));
+    return;
+  }
+
+  ActorTask* task = FindTask(task_id);
+  CHECK(task);
+
+  CreateActorWebStateResult result =
+      base::unexpected(mojom::ActionResultCode::kNewTabCreationFailed);
+  if (const std::optional<mojom::ActionResultCode> rejection_code =
+          GetRequestRejectionCode(*task)) {
+    result = base::unexpected(*rejection_code);
+  } else if (task->WillSkipNextActions()) {
+    // The tab would be opened, and shown to a user who paused the task, for
+    // actions that are not going to run.
+    result = base::unexpected(mojom::ActionResultCode::kTaskPaused);
+  } else if (initiator_web_state) {
+    // An unrealized WebState is not reused, as it cannot be navigated until
+    // it is activated. Nor is a WebState controlled by a task: one of this
+    // task is being acted on, hence a distinct tab is expected, and one of
+    // another task must not be shared.
+    const bool reuse_initiator =
+        initiator_web_state->IsRealized() &&
+        IsEmptyTabUrl(initiator_web_state->GetLastCommittedURL()) &&
+        !IsControlledOrWillBeControlled(initiator_web_state.get());
+    if (web::WebState* web_state = task->CreateActorWebState(
+            initiator_web_state.get(), reuse_initiator, in_background)) {
+      result = web_state->GetUniqueIdentifier();
+    }
+  }
+  if (!result.has_value()) {
+    LogActRejection(*journal_, task_id, "ActorService::CreateActorWebState",
+                    result.error());
+  }
+  PostReply(base::BindOnce(
+      &ActorService::DeliverTaskReply<CreateActorWebStateResult>, weak_this_,
+      task_id, std::move(callback), std::move(result)));
 }
 
 void ActorService::DoRemoveControlledWebState(

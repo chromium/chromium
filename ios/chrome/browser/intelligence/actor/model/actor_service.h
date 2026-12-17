@@ -55,7 +55,8 @@ struct ActorTaskOptions;
 //
 // COMMANDS: async, FIFO per task, never run on the caller's stack.
 //   `CreateTask`, `AddControlledWebState`, `RemoveControlledWebState`,
-//   `PerformActions`, `InterruptTask`, `PauseTask`, `ResumeTask`.
+//   `CreateActorWebState`, `PerformActions`, `InterruptTask`, `PauseTask`,
+//   `ResumeTask`.
 //   `CreateTask()` allocates the ID synchronously, so commands and wiring for
 //   it may be issued immediately.
 //
@@ -214,6 +215,34 @@ class ActorService : public KeyedService,
   // the command runs, or if `task_id` is unknown or stopping.
   void AddControlledWebState(ActorTaskId task_id, web::WebState* web_state);
 
+  // Enqueues giving the task a WebState to act on when it must not act on the
+  // page of `initiator_web_state`, the WebState the task was requested from.
+  // Same heuristic as on desktop:
+  // - `initiator_web_state` is reused if it shows no page (the NTP or
+  //   about:blank), is realized, and no task controls it or is queued to;
+  // - otherwise a new blank WebState is inserted next to it, in its tab group
+  //   if any.
+  // The WebState is controlled by the task, and is activated unless
+  // `in_background`. `initiator_web_state` is otherwise left out of the task.
+  //
+  // `callback` runs at most once, asynchronously and never after `Shutdown()`,
+  // with the identifier of the WebState, or with:
+  // - `kTaskWentAway` if the task is not active or stops before the reply. A
+  //   WebState inserted before the task stopped is left open.
+  // No tab is changed when it runs with:
+  // - `kActionsBlockedByEnterprisePolicy` if web actuation is blocked by
+  //   enterprise policy.
+  // - `kExecutionEngineExistingAction` if a previous request is pending.
+  // - `kTaskPaused` if the user paused the task since the last reply: the
+  //   next `PerformActions()` then skips its actions.
+  // - `kNewTabCreationFailed` if `initiator_web_state` is null, was destroyed,
+  //   or is not in a window the task is allowed to act in, or if the insertion
+  //   failed.
+  void CreateActorWebState(ActorTaskId task_id,
+                           web::WebState* initiator_web_state,
+                           bool in_background,
+                           CreateActorWebStateCallback callback);
+
   // Enqueues removing `web_state` from the controlled WebStates of the task
   // identified by `task_id`. No-op if `web_state` is null or destroyed before
   // the command runs, if `task_id` is unknown or stopping, or if the task does
@@ -321,6 +350,11 @@ class ActorService : public KeyedService,
   void DoAddControlledWebState(ActorTaskId task_id,
                                web::WebStateID web_state_id,
                                base::WeakPtr<web::WebState> web_state);
+  void DoCreateActorWebState(ActorTaskId task_id,
+                             base::WeakPtr<web::WebState> initiator_web_state,
+                             bool in_background,
+                             CreateActorWebStateCallback callback,
+                             ActorTaskEntry::CommandStatus status);
   void DoRemoveControlledWebState(ActorTaskId task_id,
                                   base::WeakPtr<web::WebState> web_state);
   void DoPauseTask(ActorTaskId task_id);
@@ -366,6 +400,10 @@ class ActorService : public KeyedService,
 
   // Posts the lifecycle start of `task` to lifecycle observers.
   void NotifyTaskStarted(const ActorTask& task);
+
+  // Returns whether a task controls `web_state`, or has a queued
+  // `AddControlledWebState()` for it.
+  bool IsControlledOrWillBeControlled(web::WebState* web_state) const;
 
   // Posts the lifecycle stop of `task` to lifecycle observers.
   void NotifyTaskStopped(const ActorTask& task);

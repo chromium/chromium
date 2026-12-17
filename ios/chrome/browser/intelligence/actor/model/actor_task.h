@@ -39,6 +39,7 @@
 
 class Browser;
 class BrowserList;
+class WebStateList;
 
 namespace web {
 class WebState;
@@ -154,6 +155,10 @@ class ActorTask : public web::WebStateObserver,
   // post-action or post-interrupt tab observation).
   bool HasPendingOperation() const;
 
+  // Returns whether the next `Act()` replies `kTaskPaused` without executing
+  // its actions, as the user paused the task since the last reply.
+  bool WillSkipNextActions() const;
+
   // Adds a WebState to the set of controlled WebStates.
   void AddControlledWebState(web::WebState* web_state);
 
@@ -163,6 +168,18 @@ class ActorTask : public web::WebStateObserver,
   // on its page load completes. Returns whether the task was controlling
   // `web_state`.
   bool RemoveControlledWebState(web::WebState* web_state);
+
+  // Gives the task a WebState to act on, when it is requested from
+  // `initiator_web_state` but must not act on its page, and returns it:
+  // - `initiator_web_state` itself if `reuse_initiator`;
+  // - otherwise a new blank WebState inserted next to `initiator_web_state`.
+  // The returned WebState is controlled by the task, and is activated unless
+  // `in_background`. Returns nullptr if the task is stopped, if
+  // `initiator_web_state` is not in a window the task is allowed to act in, or
+  // if the insertion failed.
+  web::WebState* CreateActorWebState(web::WebState* initiator_web_state,
+                                     bool reuse_initiator,
+                                     bool in_background);
 
   // Callback the task asks its owner to stop it through, with the reason.
   using StopRequestCallback =
@@ -352,6 +369,26 @@ class ActorTask : public web::WebStateObserver,
 
   // Returns the Browser associated with the given `window_id`.
   Browser* GetBrowserForWindowId(int32_t window_id) const;
+
+  // Returns the Browser containing `web_state`, among those the task is
+  // allowed to act in, or nullptr.
+  Browser* GetBrowserForWebState(web::WebState* web_state) const;
+
+  // Makes the task control `web_state`, which is in `web_state_list`, then
+  // activates it unless `in_background`. The WebState is controlled first so
+  // that the actor overlay is not hidden then shown again.
+  void ControlWebState(WebStateList* web_state_list,
+                       web::WebState* web_state,
+                       bool in_background);
+
+  // Inserts a new WebState with `load_params` in `browser`, next to
+  // `anchor_web_state` if it is in `browser`, and makes the task control it.
+  // Returns the inserted WebState, or nullptr if the insertion failed.
+  web::WebState* InsertWebStateInBrowser(
+      Browser* browser,
+      const web::NavigationManager::WebLoadParams& load_params,
+      bool in_background,
+      web::WebState* anchor_web_state);
 
   // Stops controlling `web_state`, which is being destroyed or removed from
   // the controlled WebStates.

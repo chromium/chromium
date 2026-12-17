@@ -286,6 +286,15 @@ using UserConfirmationDialogCallback = base::RepeatingCallback<void(
 using CreateTaskCallback =
     base::OnceCallback<void(ActorTaskId task_id, bool success)>;
 
+// Outcome of `ActorService::CreateActorWebState()`: the identifier of the
+// WebState given to the task, or the reason why there is none.
+using CreateActorWebStateResult =
+    base::expected<web::WebStateID, mojom::ActionResultCode>;
+
+// Receives the outcome of `ActorService::CreateActorWebState()`.
+using CreateActorWebStateCallback =
+    base::OnceCallback<void(CreateActorWebStateResult)>;
+
 }  // namespace actor
 
 #endif  // IOS_CHROME_BROWSER_INTELLIGENCE_ACTOR_PUBLIC_ACTOR_TYPES_H_

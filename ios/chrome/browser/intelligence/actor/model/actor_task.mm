@@ -16,6 +16,7 @@
 #import "base/notreached.h"
 #import "base/strings/string_number_conversions.h"
 #import "base/strings/sys_string_conversions.h"
+#import "base/strings/to_string.h"
 #import "base/task/bind_post_task.h"
 #import "base/task/sequenced_task_runner.h"
 #import "base/time/time.h"
@@ -43,14 +44,24 @@
 #import "ios/chrome/browser/intelligence/actor/tools/utils/profile_context_resolver.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
+#import "ios/chrome/browser/shared/model/web_state_list/browser_util.h"
+#import "ios/chrome/browser/shared/model/web_state_list/tab_group.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/tab_insertion/model/tab_insertion_browser_agent.h"
 #import "ios/web/public/web_state.h"
 #import "url/gurl.h"
+#import "url/url_constants.h"
 
 namespace actor {
 
 namespace {
+
+// Returns the type of the Browsers a task is allowed to act in.
+BrowserList::BrowserType AllowedBrowserType(bool allow_incognito_web_states) {
+  return allow_incognito_web_states
+             ? BrowserList::BrowserType::kRegularAndIncognito
+             : BrowserList::BrowserType::kRegular;
+}
 
 // Safety timeout duration to wait for pages to finish loading.
 constexpr base::TimeDelta kPageLoadTimeout = base::Seconds(7);
@@ -314,6 +325,10 @@ void ActorTask::Act(std::vector<std::unique_ptr<ActorToolRequest>> actions,
   engine_->Act(std::move(actions),
                base::BindOnce(&ActorTask::OnActCompleted,
                               operation_weak_ptr_factory_.GetWeakPtr()));
+}
+
+bool ActorTask::WillSkipNextActions() const {
+  return state_ == ActorTaskState::kPausedByUser || owes_pause_notice_;
 }
 
 bool ActorTask::HasPendingOperation() const {
@@ -791,33 +806,94 @@ web::WebState* ActorTask::InsertWebState(
   if (!targeted_browser) {
     return nullptr;
   }
+
+  // Position the new tab immediately to the right of the first controlled
+  // WebState: the prompting tab, or the tab the task was moved to.
+  return InsertWebStateInBrowser(
+      targeted_browser, load_params, in_background,
+      GetFirstLiveControlledWebState(controlled_web_states_));
+}
+
+web::WebState* ActorTask::InsertWebStateInBrowser(
+    Browser* browser,
+    const web::NavigationManager::WebLoadParams& load_params,
+    bool in_background,
+    web::WebState* anchor_web_state) {
   TabInsertionBrowserAgent* insertion_agent =
-      TabInsertionBrowserAgent::FromBrowser(targeted_browser);
+      TabInsertionBrowserAgent::FromBrowser(browser);
   if (!insertion_agent) {
     return nullptr;
   }
 
+  WebStateList* web_state_list = browser->GetWebStateList();
   TabInsertion::Params insertion_params;
-  insertion_params.in_background = in_background;
+  // The tab is activated by `ControlWebState()`, once the task controls it.
+  insertion_params.in_background = true;
 
-  // Position the new tab immediately to the right of the prompting tab
-  // (which is the first controlled WebState).
-  if (web::WebState* prompting_web_state =
-          GetFirstLiveControlledWebState(controlled_web_states_)) {
-    int prompting_index =
-        targeted_browser->GetWebStateList()->GetIndexOfWebState(
-            prompting_web_state);
-    if (prompting_index != WebStateList::kInvalidIndex) {
-      insertion_params.index = prompting_index + 1;
+  if (anchor_web_state) {
+    const int anchor_index =
+        web_state_list->GetIndexOfWebState(anchor_web_state);
+    if (anchor_index != WebStateList::kInvalidIndex) {
+      // The new tab joins the tab group of `anchor_web_state`. This must be
+      // explicit, as a tab inserted after the last tab of a group is otherwise
+      // left out of the group.
+      if (const TabGroup* group =
+              web_state_list->GetGroupOfWebStateAt(anchor_index)) {
+        insertion_params.insert_in_group = true;
+        insertion_params.tab_group = group->GetWeakPtr();
+      }
+      // The new tab is not pinned, so it cannot go among the pinned tabs: it
+      // would otherwise be moved to the end of the list.
+      insertion_params.index =
+          std::max(anchor_index + 1, web_state_list->pinned_tabs_count());
     }
   }
 
   web::WebState* web_state =
       insertion_agent->InsertWebState(load_params, insertion_params);
-  if (web_state) {
-    AddControlledWebState(web_state);
+  if (!web_state) {
+    return nullptr;
+  }
+  ControlWebState(web_state_list, web_state, in_background);
+  // A tab that was never displayed does not load, nor navigate, until it is:
+  // this makes a tab left in background ready for the task to act on.
+  if (web_state->IsRealized()) {
+    web_state->GetNavigationManager()->LoadIfNecessary();
   }
   return web_state;
+}
+
+web::WebState* ActorTask::CreateActorWebState(
+    web::WebState* initiator_web_state,
+    bool reuse_initiator,
+    bool in_background) {
+  if (IsCompleted()) {
+    return nullptr;
+  }
+  // No Browser means that `initiator_web_state` was closed, or that it is in
+  // a window the task must not act in, e.g. an incognito one.
+  Browser* browser = GetBrowserForWebState(initiator_web_state);
+  if (!browser) {
+    return nullptr;
+  }
+
+  LogJournalEvent(
+      *journal_, GURL(), task_id_, "ActorTask::CreateActorWebState",
+      {{"initiator_web_state_id",
+        base::NumberToString(
+            initiator_web_state->GetUniqueIdentifier().identifier())},
+       {"reuse_initiator", base::ToString(reuse_initiator)}});
+
+  if (!reuse_initiator) {
+    return InsertWebStateInBrowser(
+        browser,
+        web::NavigationManager::WebLoadParams(GURL(url::kAboutBlankURL)),
+        in_background, initiator_web_state);
+  }
+
+  ControlWebState(browser->GetWebStateList(), initiator_web_state,
+                  in_background);
+  return initiator_web_state;
 }
 
 bool ActorTask::allow_incognito_web_states() const {
@@ -1049,11 +1125,8 @@ void ActorTask::OnWillExecuteTool(ToolType tool_type,
 }
 
 Browser* ActorTask::GetBrowserForWindowId(int32_t window_id) const {
-  BrowserList::BrowserType browser_type = BrowserList::BrowserType::kRegular;
-  if (allow_incognito_web_states_) {
-    browser_type = BrowserList::BrowserType::kRegularAndIncognito;
-  }
-  for (Browser* browser : browser_list_->BrowsersOfType(browser_type)) {
+  for (Browser* browser : browser_list_->BrowsersOfType(
+           AllowedBrowserType(allow_incognito_web_states_))) {
     ActorBrowserAgent* agent = ActorBrowserAgent::FromBrowser(browser);
     if (agent &&
         agent->browser_id() == SessionID::FromSerializedValue(window_id)) {
@@ -1061,6 +1134,29 @@ Browser* ActorTask::GetBrowserForWindowId(int32_t window_id) const {
     }
   }
   return nullptr;
+}
+
+Browser* ActorTask::GetBrowserForWebState(web::WebState* web_state) const {
+  if (!web_state) {
+    return nullptr;
+  }
+  return FindBrowserAndIndex(web_state->GetUniqueIdentifier(),
+                             browser_list_->BrowsersOfType(AllowedBrowserType(
+                                 allow_incognito_web_states_)))
+      .browser;
+}
+
+void ActorTask::ControlWebState(WebStateList* web_state_list,
+                                web::WebState* web_state,
+                                bool in_background) {
+  AddControlledWebState(web_state);
+  if (in_background) {
+    return;
+  }
+  // Activating an invalid index would deactivate the active WebState.
+  const int index = web_state_list->GetIndexOfWebState(web_state);
+  CHECK_NE(index, WebStateList::kInvalidIndex);
+  web_state_list->ActivateWebStateAt(index);
 }
 
 void ActorTask::PruneDestroyedWebStates(web::WebState* destroying_web_state) {
