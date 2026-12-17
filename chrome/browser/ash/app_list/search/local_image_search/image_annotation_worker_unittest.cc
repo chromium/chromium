@@ -412,6 +412,52 @@ TEST_F(ImageAnnotationWorkerTest, IgnoreWhenLimitReachedTest) {
   task_environment_.RunUntilIdle();
 }
 
+// Once the indexing limit is reached, the worker indexes no more images. It
+// still removes the entry of an image that has changed since it was indexed,
+// and keeps the entry of an image that has not changed.
+TEST_F(ImageAnnotationWorkerTest, RemoveOutdatedImageWhenLimitReachedTest) {
+  // Overwrite the indexing limit to 0, so that no indexing is allowed.
+  base::test::ScopedFeatureList scoped_feature_list;
+  base::FieldTrialParams params;
+  params["indexing_limit"] = "0";
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      search_features::kLauncherImageSearchIndexingLimit, params);
+  // Re-construct the annotation worker with the new param. Without a
+  // processing delay for testing, it skips the images that have not changed.
+  std::vector<base::FilePath> excluded_paths = {
+      test_directory_.AppendASCII("TrashBin")};
+  annotation_worker_ = std::make_unique<ImageAnnotationWorker>(
+      test_directory_, std::move(excluded_paths), /*browser_context=*/nullptr,
+      /*use_file_watchers=*/false,
+      /*use_ocr=*/false,
+      /*use_ica=*/false);
+
+  storage_->Initialize();
+  annotation_worker_->Initialize(storage_.get());
+
+  // `foo.jpg` has not changed since it was indexed, and `bar.jpg` has.
+  const base::FilePath foo_image_path = test_directory_.AppendASCII("foo.jpg");
+  const base::Time image_time = base::Time::Now();
+  ASSERT_TRUE(base::WriteFile(foo_image_path, kJpeg_image));
+  ASSERT_TRUE(base::TouchFile(foo_image_path, image_time, image_time));
+  ASSERT_TRUE(base::WriteFile(bar_image_path_, kJpeg_image));
+  ASSERT_TRUE(base::TouchFile(bar_image_path_, image_time, image_time));
+  ImageInfo foo_image({"foo"}, foo_image_path, image_time, /*file_size=*/16);
+  storage_->Insert(foo_image);
+  storage_->Insert(ImageInfo({"bar"}, bar_image_path_,
+                             image_time - base::Hours(1), /*file_size=*/16));
+
+  // Neither image is decoded, so the worker is done with each one before the
+  // call returns.
+  annotation_worker_->TriggerOnFileChangeForTests(foo_image_path,
+                                                  /*error=*/false);
+  annotation_worker_->TriggerOnFileChangeForTests(bar_image_path_,
+                                                  /*error=*/false);
+
+  EXPECT_THAT(storage_->GetAllAnnotationsForTest(),
+              testing::ElementsAreArray({foo_image}));
+}
+
 // Test the scenario that when processing images for less than a full batch
 // (`kMaxBatchCount` images)
 TEST_F(ImageAnnotationWorkerTest, IsOCRBusyResponse_NOT_CALLED) {

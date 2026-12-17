@@ -482,6 +482,22 @@ bool ImageAnnotationWorker::ProcessNextImage(const base::FilePath& image_path) {
     return false;
   }
 
+  // Skip the image without reading it if:
+  // 1. Reaching the indexing limit.
+  // 2. Reaching the maximum ica disconnection event.
+  // 3. Reaching the maximum ocr disconnection event.
+  // Remove its outdated entry, if any, from the database. No more image
+  // processing is expected, so disconnect the annotators. Continue the process
+  // as we still need to deal with deleted images.
+  if ((search_features::IsLauncherImageSearchIndexingLimitEnabled() &&
+       num_indexing_images_ >= indexing_limit_) ||
+      num_ica_disconnection_ >= kMaxDisconnection ||
+      num_ocr_disconnection_ >= kMaxDisconnection) {
+    annotation_storage_->Remove(image_path);
+    DisconnectAnnotators();
+    return false;
+  }
+
   base::MappedReadOnlyRegion mapped_region =
       base::ReadOnlySharedMemoryRegion::Create(
           static_cast<size_t>(file_info.size));
@@ -503,26 +519,8 @@ bool ImageAnnotationWorker::ProcessNextImage(const base::FilePath& image_path) {
                        file_info.size);
   image_info.region = std::move(mapped_region.region);
 
-  // Early return if:
-  // 1. Reaching the indexing limit.
-  // 2. Reaching the maximum ica disconnection event.
-  // 3. Reaching the maximum ocr disconnection event.
-  // Continue the process as we still need to deal with deleted images.
   if (search_features::IsLauncherImageSearchIndexingLimitEnabled()) {
-    if (num_indexing_images_ >= indexing_limit_) {
-      // When reaching indexing limit, no more image processing is expected.
-      // Thus, disconnects annotators.
-      DisconnectAnnotators();
-      return false;
-    }
     num_indexing_images_ += 1;
-  }
-  if (num_ica_disconnection_ >= kMaxDisconnection ||
-      num_ocr_disconnection_ >= kMaxDisconnection) {
-    // When reaching disconnection limit, no more image processing is
-    // expected. Thus, disconnects annotators.
-    DisconnectAnnotators();
-    return false;
   }
 
   // The fake logic should only work in tests. In tests, always skip the image
