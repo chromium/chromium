@@ -291,6 +291,19 @@ pkg.Clz -> Ja1:
     self.assertEqual(-20_000, diff.CombinedSizeChangeForSection('base'))
     self.assertEqual(12, diff.CombinedSizeChangeForSection('Dex'))
 
+    # Mixed-sign deltas (e.g. Chrome savings with small WebView noise, or a
+    # Chrome increase with a WebView decrease) are summed rather than masked.
+    mixed_after = make_charts(
+      179_900_000, 110_000_016, 90_050_000, 79_980_000, 50_000, 40_000, 60_000
+    )
+    mixed_diff = trybot_commit_size_checker.diagnose_bloat.ResourceSizesDiff()
+    with mock.patch.object(
+      mixed_diff, '_LoadResults', side_effect=[before_charts, mixed_after]
+    ):
+      mixed_diff.ProduceDiff('before', 'after')
+    self.assertEqual(-99_984, mixed_diff.summary_stat.value)
+    self.assertEqual(30_000, mixed_diff.CombinedSizeChangeForSection('base'))
+
   def testStageAndResolvePaths(self):
     with (
       tempfile.TemporaryDirectory() as out_dir,

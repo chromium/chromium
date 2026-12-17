@@ -221,11 +221,17 @@ class ResourceSizesDiff(BaseDiff):
             trace_title = subsection[len('Combined_') :]
             container_deltas = container_deltas_by_trace.get(trace_title)
             if container_deltas:
-              delta = (
-                max(container_deltas)
-                if any(d > 0 for d in container_deltas)
-                else min(container_deltas)
-              )
+              # Sum when deltas have opposite signs (e.g. a Chrome savings
+              # alongside small WebView noise), and take max/min when all share
+              # a sign to avoid double-counting shared code.
+              has_positive = any(d > 0 for d in container_deltas)
+              has_negative = any(d < 0 for d in container_deltas)
+              if has_positive and has_negative:
+                delta = sum(container_deltas)
+              elif has_positive:
+                delta = max(container_deltas)
+              else:
+                delta = min(container_deltas)
           self._diff[section].append(
             _DiffResult(
               subsection,
