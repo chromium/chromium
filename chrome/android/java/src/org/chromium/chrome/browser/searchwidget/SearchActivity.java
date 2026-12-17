@@ -75,6 +75,8 @@ import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabwindow.TabWindowInfo;
+import org.chromium.chrome.browser.tabwindow.TabWindowManager;
+import org.chromium.chrome.browser.tabwindow.WindowId;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager.SnackbarManageable;
 import org.chromium.chrome.browser.ui.native_page.NativePage;
@@ -756,6 +758,12 @@ public class SearchActivity extends AsyncInitializationActivity
             intent.putExtra(Browser.EXTRA_APPLICATION_ID, getApplicationContext().getPackageName());
             intent.putExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, true);
             IntentUtils.addTrustedIntentExtras(intent);
+        }
+
+        // Tell Chrome which window started the search, so it can open the result there.
+        @WindowId int windowId = SearchActivityUtils.getIntentOriginWindow(getIntent());
+        if (windowId != TabWindowManager.INVALID_WINDOW_ID) {
+            intent.putExtra(BrowserIntentUtils.EXTRA_WINDOW_ID, windowId);
         }
 
         IntentUtils.safeStartActivity(

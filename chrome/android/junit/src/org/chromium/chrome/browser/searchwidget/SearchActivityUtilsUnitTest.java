@@ -47,6 +47,7 @@ import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabwindow.TabWindowInfo;
+import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityExtras;
 import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityExtras.IntentOrigin;
 import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityExtras.ResolutionType;
@@ -327,6 +328,19 @@ public class SearchActivityUtilsUnitTest {
         // Unspecified
         intent.removeExtra(SearchActivityExtras.EXTRA_IS_INCOGNITO);
         assertFalse(SearchActivityUtils.getIntentIncognitoStatus(intent));
+    }
+
+    @Test
+    public void getIntentOriginWindow() {
+        var intent = mClient.newIntentBuilder().build();
+        intent.putExtra(SearchActivityExtras.EXTRA_ORIGINATING_WINDOW_ID, 3);
+        assertEquals(3, SearchActivityUtils.getIntentOriginWindow(intent));
+
+        // The window ID must not be honored on untrusted intents.
+        intent.removeExtra(IntentUtils.TRUSTED_APPLICATION_CODE_EXTRA);
+        assertEquals(
+                TabWindowManager.INVALID_WINDOW_ID,
+                SearchActivityUtils.getIntentOriginWindow(intent));
     }
 
     @Test

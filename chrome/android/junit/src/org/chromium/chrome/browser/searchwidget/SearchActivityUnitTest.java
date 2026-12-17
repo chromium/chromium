@@ -72,6 +72,7 @@ import org.chromium.chrome.browser.back_press.BackPressManager;
 import org.chromium.chrome.browser.content.WebContentsFactory;
 import org.chromium.chrome.browser.firstrun.FirstRunStatus;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.lifecycle.TopResumedActivityChangedObserver;
 import org.chromium.chrome.browser.metrics.UmaActivityObserver;
 import org.chromium.chrome.browser.omnibox.LocationBarBackgroundDrawable;
@@ -1409,5 +1410,18 @@ public class SearchActivityUnitTest {
                 mDataProvider.getPrimaryColor());
         assertTrue(mDataProvider.isOffTheRecord());
         assertTrue(mDataProvider.isIncognito());
+    }
+
+    @Test
+    public void openChromeBrowser_stampsOriginWindowId() {
+        setProfile(mProfile);
+        Intent intent = newIntentBuilder(IntentOrigin.HUB, TEST_URL).build();
+        intent.putExtra(SearchActivityExtras.EXTRA_ORIGINATING_WINDOW_ID, 7);
+        mActivity.handleNewIntent(intent, /* activityPresent= */ false);
+
+        mActivity.finish(TerminationReason.NAVIGATION, LOAD_URL_PARAMS_SIMPLE);
+
+        Intent launchedIntent = mShadowActivity.getNextStartedActivity();
+        assertEquals(7, launchedIntent.getIntExtra(BrowserIntentUtils.EXTRA_WINDOW_ID, -1));
     }
 }
