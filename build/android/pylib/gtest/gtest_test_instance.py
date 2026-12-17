@@ -753,23 +753,38 @@ class GtestTestInstance(test_instance.TestInstance):
                 )
 
             if self._gtest_filters:
-                out_filtered_test_list = list(
-                    set(test_list) - set(filtered_test_list)
-                )
-                disabled_tests = []
-                for test in out_filtered_test_list:
-                    test_name_no_disabled = TestNameWithoutDisabledPrefix(test)
-                    if test_name_no_disabled == test:
+                filtered_set = set(filtered_test_list)
+                disabled_candidates = []
+                for test in dict.fromkeys(test_list):
+                    if test in filtered_set:
                         continue
-                    if all(
-                        unittest_util.FilterTestNames(
-                            [test_name_no_disabled],
+                    test_name_no_disabled = TestNameWithoutDisabledPrefix(test)
+                    if test_name_no_disabled != test:
+                        disabled_candidates.append(
+                            (test, test_name_no_disabled)
+                        )
+
+                disabled_tests = []
+                if disabled_candidates:
+                    matched_base_names = list(
+                        dict.fromkeys(
+                            base_name for _, base_name in disabled_candidates
+                        )
+                    )
+                    for gtest_filter in self._gtest_filters:
+                        matched_base_names = unittest_util.FilterTestNames(
+                            matched_base_names,
                             gtest_filter,
                             TestNameWithoutPrefixes,
                         )
-                        for gtest_filter in self._gtest_filters
-                    ):
-                        disabled_tests.append(test)
+                        if not matched_base_names:
+                            break
+                    matched_base_set = set(matched_base_names)
+                    disabled_tests = [
+                        test
+                        for test, base_name in disabled_candidates
+                        if base_name in matched_base_set
+                    ]
                 if disabled_tests:
                     if self._run_disabled:
                         filtered_test_list += disabled_tests

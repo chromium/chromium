@@ -533,46 +533,122 @@ class GtestTestInstanceTests(unittest.TestCase):
         expected = ['Other.Test']
         self.assertEqual(expected, actual)
 
+    def _createTestInstance(
+        self,
+        temp_dir,
+        gtest_filters,
+        suite_name='test_suite',
+        run_disabled=False,
+        runtime_deps_path=None,
+        device_data_filters=None,
+        delegate=None,
+    ):
+        exe_dist_dir = os.path.join(temp_dir, f'{suite_name}__dist')
+        os.makedirs(exe_dist_dir, exist_ok=True)
+        args = mock.MagicMock()
+        args.suite_name = [suite_name]
+        args.executable_dist_dir = exe_dist_dir
+        args.test_launcher_batch_limit = None
+        args.additional_apks = []
+        args.app_data_files = None
+        args.command_line_flags = None
+        args.device_flags_file = None
+        args.run_disabled = run_disabled
+        args.gtest_filter = None
+        args.test_filter_files = None
+        args.wait_for_java_debugger = False
+        args.proguard_mapping_path = None
+        args.runtime_deps_path = runtime_deps_path
+        args.device_data_filters = device_data_filters
+        with (
+            mock.patch(
+                'pylib.constants.GetOutDirectory', return_value=temp_dir
+            ),
+            mock.patch(
+                'pylib.utils.test_filter.InitializeFiltersFromArgs',
+                return_value=gtest_filters,
+            ),
+        ):
+            return gtest_test_instance.GtestTestInstance(
+                args, delegate or mock.MagicMock(), lambda msg: self.fail(msg)
+            )
+
     def testSetUp_passesDeviceDataFilters(self):
         with tempfile.TemporaryDirectory() as temp_dir:
-            exe_dist_dir = os.path.join(temp_dir, 'crashpad_tests__dist')
-            os.makedirs(exe_dist_dir)
-            args = mock.MagicMock()
-            args.suite_name = ['crashpad_tests']
-            args.executable_dist_dir = exe_dist_dir
-            args.test_launcher_batch_limit = None
-            args.additional_apks = []
-            args.app_data_files = None
-            args.command_line_flags = None
-            args.device_flags_file = None
-            args.run_disabled = False
-            args.gtest_filter = None
-            args.test_filter_files = None
-            args.wait_for_java_debugger = False
-            args.proguard_mapping_path = None
-            args.runtime_deps_path = os.path.join(temp_dir, 'test.runtime_deps')
-            args.device_data_filters = ['-//content/test/data/gpu/*']
+            runtime_deps_path = os.path.join(temp_dir, 'test.runtime_deps')
+            device_data_filters = ['-//content/test/data/gpu/*']
             delegate = mock.MagicMock(return_value=[('host/a', 'dev/a')])
-            with (
-                mock.patch(
-                    'pylib.constants.GetOutDirectory', return_value=temp_dir
-                ),
-                mock.patch(
-                    'pylib.utils.test_filter.InitializeFiltersFromArgs',
-                    return_value=[],
-                ),
-            ):
-                instance = gtest_test_instance.GtestTestInstance(
-                    args, delegate, lambda msg: self.fail(msg)
-                )
-                instance.SetUp()
+            instance = self._createTestInstance(
+                temp_dir,
+                [],
+                suite_name='crashpad_tests',
+                runtime_deps_path=runtime_deps_path,
+                device_data_filters=device_data_filters,
+                delegate=delegate,
+            )
+            instance.SetUp()
             delegate.assert_called_once_with(
-                args.runtime_deps_path,
-                device_data_filters=['-//content/test/data/gpu/*'],
+                runtime_deps_path,
+                device_data_filters=device_data_filters,
             )
             self.assertEqual(
                 instance.GetDataDependencies(), [('host/a', 'dev/a')]
             )
+
+    def testFilterTests_disabledAndFlakyHint(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            instance = self._createTestInstance(
+                temp_dir, ['Suite.Test2:Suite.Test1'], run_disabled=False
+            )
+            test_list = [
+                'Suite.Test1',
+                'Suite.PRE_Test1',
+                'Suite.Test2',
+                'Suite.DISABLED_Test2',
+                'Suite.FLAKY_Test1',
+                'Suite.DISABLED_Test3',
+                'Suite.DISABLED_PRE_Test1',
+                'Suite.Other',
+            ]
+            with mock.patch(
+                'pylib.base.test_run.ShowDisabledTestsHint'
+            ) as mock_hint:
+                actual = instance.FilterTests(test_list)
+            self.assertEqual(
+                actual, ['Suite.Test2', 'Suite.Test1', 'Suite.PRE_Test1']
+            )
+            mock_hint.assert_called_once_with(count=3)
+
+    def testFilterTests_runDisabledAndMultipleFilters(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            instance = self._createTestInstance(
+                temp_dir,
+                ['Suite.*', '-Suite.PRE_Test1'],
+                run_disabled=True,
+            )
+            test_list = [
+                'Suite.Test1',
+                'Suite.PRE_Test1',
+                'Suite.DISABLED_Test2',
+                'Suite.DISABLED_PRE_Test1',
+                'Suite.FLAKY_Test3',
+                'Other.Test1',
+            ]
+            with mock.patch(
+                'pylib.base.test_run.ShowDisabledTestsHint'
+            ) as mock_hint:
+                actual = instance.FilterTests(
+                    test_list, disabled_prefixes=['DISABLED_']
+                )
+            self.assertEqual(
+                actual,
+                [
+                    'Suite.Test1',
+                    'Suite.FLAKY_Test3',
+                    'Suite.DISABLED_Test2',
+                ],
+            )
+            mock_hint.assert_not_called()
 
 
 if __name__ == '__main__':

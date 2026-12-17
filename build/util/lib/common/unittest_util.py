@@ -4,7 +4,9 @@
 
 """Utilities for dealing with the python unittest module."""
 
+import collections
 import fnmatch
+import glob
 import re
 import sys
 import unittest
@@ -149,37 +151,65 @@ def FilterTestNames(all_tests, gtest_filter, test_name_stripped_func=None):
     if len(pattern_groups) > 1:
         negative_patterns = pattern_groups[1].split(':')
 
-    neg_pats = None
-    if negative_patterns:
-        neg_pats = re.compile(
-            '|'.join(fnmatch.translate(p) for p in negative_patterns)
+    neg_exact = set()
+    neg_wildcards = []
+    for pattern in negative_patterns:
+        if glob.has_magic(pattern):
+            neg_wildcards.append(pattern)
+        else:
+            neg_exact.add(pattern)
+    neg_pats = (
+        re.compile('|'.join(fnmatch.translate(p) for p in neg_wildcards))
+        if neg_wildcards
+        else None
+    )
+
+    candidates = []
+    exact_index = collections.defaultdict(list)
+    for test in all_tests:
+        stripped = (
+            test_name_stripped_func(test) if test_name_stripped_func else test
         )
+        if test in neg_exact or (stripped != test and stripped in neg_exact):
+            continue
+        if neg_pats and (
+            neg_pats.match(test)
+            or (stripped != test and neg_pats.match(stripped))
+        ):
+            continue
+        candidates.append((test, stripped))
+        exact_index[test].append(test)
+        if stripped != test:
+            exact_index[stripped].append(test)
+
+    if not candidates:
+        return []
 
     tests = []
     test_set = set()
     for pattern in positive_patterns:
-        pattern_tests = []
-        for test in all_tests:
-            if test in test_set:
+        if pattern == '*':
+            pattern_tests = [
+                test for test, _ in candidates if test not in test_set
+            ]
+        elif glob.has_magic(pattern):
+            pos_match = re.compile(fnmatch.translate(pattern)).match
+            pattern_tests = [
+                test
+                for test, stripped in candidates
+                if test not in test_set
+                and (
+                    pos_match(test)
+                    or (stripped != test and pos_match(stripped))
+                )
+            ]
+        else:
+            matches = exact_index.get(pattern)
+            if not matches:
                 continue
+            pattern_tests = [test for test in matches if test not in test_set]
 
-            test_stripped = (
-                test_name_stripped_func(test)
-                if test_name_stripped_func
-                else test
-            )
-
-            pos_match = fnmatch.fnmatch(test, pattern) or fnmatch.fnmatch(
-                test_stripped, pattern
-            )
-
-            neg_match = neg_pats and (
-                neg_pats.match(test) or neg_pats.match(test_stripped)
-            )
-
-            if pos_match and not neg_match:
-                pattern_tests.append(test)
-
-        tests.extend(pattern_tests)
-        test_set.update(pattern_tests)
+        if pattern_tests:
+            tests.extend(pattern_tests)
+            test_set.update(pattern_tests)
     return tests
