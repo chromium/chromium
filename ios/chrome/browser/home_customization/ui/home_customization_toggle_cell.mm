@@ -31,6 +31,32 @@ const CGFloat kNavigationIconImageViewWidth = 16;
 
 }  // namespace
 
+// A `UISwitch` subclass that exposes leaf focusability and direct activation
+// for assistive technologies (Full Keyboard Access, VoiceOver, Accessibility
+// Inspector).
+@interface HomeCustomizationToggleSwitch : UISwitch
+@end
+
+@implementation HomeCustomizationToggleSwitch
+
+- (id<UIFocusItemContainer>)focusItemContainer {
+  // Prevent UIKit from descending into internal visual subviews during Full
+  // Keyboard Access Tab traversal (`treatFocusableItemAsLeaf = NO`), where
+  // opaque track subviews would otherwise occlude the switch's focus region.
+  return nil;
+}
+
+- (BOOL)accessibilityActivate {
+  if (!self.enabled) {
+    return NO;
+  }
+  [self setOn:!self.isOn animated:YES];
+  [self sendActionsForControlEvents:UIControlEventValueChanged];
+  return YES;
+}
+
+@end
+
 @implementation HomeCustomizationToggleCell {
   // The type for this toggle cell, indicating what module it represents.
   CustomizationToggleType _type;
@@ -131,7 +157,7 @@ const CGFloat kNavigationIconImageViewWidth = 16;
           constraintEqualToAnchor:_navigationImageView.centerYAnchor],
     ]];
 
-    _switch = [[UISwitch alloc] init];
+    _switch = [[HomeCustomizationToggleSwitch alloc] init];
     [_switch
         setContentCompressionResistancePriority:UILayoutPriorityRequired
                                         forAxis:
@@ -208,13 +234,24 @@ const CGFloat kNavigationIconImageViewWidth = 16;
     [_navigableStackView addGestureRecognizer:_tapRecognizer];
   }
 
-  [self updateNavigationIconForSwitchEnabled:enabled];
-
   self.accessibilityIdentifier =
       [HomeCustomizationHelper accessibilityIdentifierForToggleType:type];
+  // Give the switch its own `focusGroupIdentifier` so Full Keyboard Access Tab
+  // navigation reaches each toggle individually inside the collection view.
+  _switch.focusGroupIdentifier = self.accessibilityIdentifier;
 
   _navigableStackView.accessibilityIdentifier = [HomeCustomizationHelper
       navigableAccessibilityIdentifierForToggleType:type];
+
+  [self updateNavigationIconForSwitchEnabled:enabled];
+}
+
+#pragma mark - UIView
+
+- (BOOL)canBecomeFocused {
+  // Delegate keyboard focus to the interactive child controls (`_switch` and,
+  // when enabled, `_navigableStackView`) instead of focusing the cell.
+  return NO;
 }
 
 #pragma mark - Private
@@ -228,7 +265,12 @@ const CGFloat kNavigationIconImageViewWidth = 16;
   _iconImageView.image = nil;
   _switch.on = NO;
   _switch.accessibilityLabel = nil;
+  _switch.focusGroupIdentifier = nil;
   _navigationImageView.hidden = NO;
+  _navigableStackView.isAccessibilityElement = NO;
+  _navigableStackView.accessibilityLabel = nil;
+  _navigableStackView.accessibilityTraits = UIAccessibilityTraitNone;
+  _navigableStackView.focusGroupIdentifier = nil;
   [_navigableStackView removeGestureRecognizer:_tapRecognizer];
   _tapRecognizer = nil;
 }
@@ -254,9 +296,24 @@ const CGFloat kNavigationIconImageViewWidth = 16;
       [HomeCustomizationHelper doesTypeHaveSubmenu:_type] && enabled;
   _navigationImageView.hidden = !shouldShowNavigationIcon;
   _navigationSeparator.hidden = !shouldShowNavigationIcon;
-  _title.accessibilityTraits |= shouldShowNavigationIcon
-                                    ? UIAccessibilityTraitButton
-                                    : UIAccessibilityTraitNone;
+
+  // Expose `_navigableStackView` as a single focusable button only when submenu
+  // navigation is available.
+  _navigableStackView.isAccessibilityElement = shouldShowNavigationIcon;
+  _navigableStackView.accessibilityTraits = shouldShowNavigationIcon
+                                                ? UIAccessibilityTraitButton
+                                                : UIAccessibilityTraitNone;
+  if (shouldShowNavigationIcon) {
+    _navigableStackView.accessibilityLabel =
+        _subtitle.text
+            ? [NSString stringWithFormat:@"%@, %@", _title.text, _subtitle.text]
+            : _title.text;
+  } else {
+    _navigableStackView.accessibilityLabel = nil;
+  }
+  _navigableStackView.focusGroupIdentifier =
+      shouldShowNavigationIcon ? _navigableStackView.accessibilityIdentifier
+                               : nil;
 
   // Enable/disable the navigation on tap.
   [_tapRecognizer setEnabled:enabled];
