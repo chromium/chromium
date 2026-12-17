@@ -11,6 +11,8 @@ source_set("search") {
   sources = [
     "appearance_section.cc",
     "appearance_section.h",
+    "autofill_section.cc",
+    "autofill_section.h",
     "on_startup_section.cc",
     "on_startup_section.h",
     "people_section.cc",
@@ -54,6 +56,7 @@ source_set("search") {
     "//chrome/browser/ui/tabs/organizer",
     "//chrome/browser/ui/webui/settings",
     "//chrome/common",
+    "//components/autofill/core/common:features",
     "//components/commerce/core:shopping_service",
     "//components/metrics",
     "//components/prefs",
@@ -66,6 +69,7 @@ source_set("search") {
     "//components/strings",
     "//components/sync/base",
     "//components/sync/service",
+    "//content/public/common",
     "//third_party/blink/public:buildflags",
     "//third_party/blink/public/common",
     "//ui/base",
@@ -115,6 +119,7 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "appearance_section_unittest.cc",
+    "autofill_section_unittest.cc",
     "on_startup_section_unittest.cc",
     "people_section_unittest.cc",
     "performance_section_unittest.cc",
@@ -151,6 +156,7 @@ source_set("unit_tests") {
     "//chrome/common",
     "//chrome/test:test_support",
     "//chrome/test/base:testing_browser_process",
+    "//components/autofill/core/common:features",
     "//components/commerce/core:shopping_service_test_support",
     "//components/content_settings/core/browser",
     "//components/content_settings/core/common",
