@@ -38,11 +38,13 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.IntentUtils;
 import org.chromium.base.UserDataHost;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.app.tabmodel.AsyncTabParamsManagerSingleton;
@@ -71,7 +73,8 @@ import java.util.Map;
 /** Unit test for {@link ReparentingTask}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class ReparentingTaskUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private Context mContext;
     @Mock private ReparentingTask.Natives mReparentingTaskNatives;
@@ -94,11 +97,16 @@ public class ReparentingTaskUnitTest {
     public void setup() {
         mUserDataHost = new UserDataHost();
         when(mTab.getUserDataHost()).thenReturn(mUserDataHost);
-        when(mTab.getWebContents()).thenReturn(mWebContents);
-        when(mTab.getId()).thenReturn(TAB_ID);
-        when(mTab.getUrl()).thenReturn(TAB_URL);
         ReparentingTaskJni.setInstanceForTesting(mReparentingTaskNatives);
         PopupCreatorFactory.setInstanceForTesting(new PopupCreatorImpl());
+    }
+
+    private void setupTabForReparenting(@Nullable GURL url) {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        when(mTab.getId()).thenReturn(TAB_ID);
+        if (url != null) {
+            when(mTab.getUrl()).thenReturn(url);
+        }
     }
 
     @After
@@ -131,6 +139,7 @@ public class ReparentingTaskUnitTest {
 
     @Test
     public void testBegin_detaches() {
+        setupTabForReparenting(TAB_URL);
         final ReparentingTask task = ReparentingTask.from(mTab);
 
         assertTrue(
@@ -143,6 +152,7 @@ public class ReparentingTaskUnitTest {
 
     @Test
     public void testBegin_setsIntentParameters() {
+        setupTabForReparenting(TAB_URL);
         final ReparentingTask task = ReparentingTask.from(mTab);
         final Intent intent = new Intent();
         intent.putExtra(EXTRA_TEST_EXTRA, EXTRA_TEST_VALUE);
@@ -180,6 +190,7 @@ public class ReparentingTaskUnitTest {
 
     @Test
     public void testBegin_setsIntentParameters_incognito() {
+        setupTabForReparenting(TAB_URL);
         when(mTab.isIncognitoBranded()).thenReturn(true);
         final ReparentingTask task = ReparentingTask.from(mTab);
         final Intent intent = new Intent();
@@ -207,7 +218,10 @@ public class ReparentingTaskUnitTest {
 
     @Test
     public void testBegin_setsIntentParameters_offTheRecordNonIncognito() {
-        when(mTab.isOffTheRecord()).thenReturn(true);
+        setupTabForReparenting(TAB_URL);
+        Profile nonPrimaryOtrProfile = mock(Profile.class);
+        when(nonPrimaryOtrProfile.isPrimaryOtrProfile()).thenReturn(false);
+        when(mTab.getProfile()).thenReturn(nonPrimaryOtrProfile);
         when(mTab.isIncognitoBranded()).thenReturn(false);
         final ReparentingTask task = ReparentingTask.from(mTab);
         final Intent intent = new Intent();
@@ -230,10 +244,10 @@ public class ReparentingTaskUnitTest {
 
     @Test
     public void testBegin_setsIntentParameters_primaryOtrNonIncognito() {
+        setupTabForReparenting(TAB_URL);
         Profile primaryOtrProfile = mock(Profile.class);
         when(primaryOtrProfile.isPrimaryOtrProfile()).thenReturn(true);
         when(mTab.getProfile()).thenReturn(primaryOtrProfile);
-        when(mTab.isOffTheRecord()).thenReturn(true);
         when(mTab.isIncognitoBranded()).thenReturn(false);
         ReparentingTask task = ReparentingTask.from(mTab);
         Intent intent = new Intent();
@@ -250,6 +264,7 @@ public class ReparentingTaskUnitTest {
 
     @Test
     public void testBegin_passesActivityOptions() {
+        setupTabForReparenting(TAB_URL);
         final ReparentingTask task = ReparentingTask.from(mTab);
         final Intent intent = new Intent();
         final Bundle options = new Bundle();
@@ -268,6 +283,7 @@ public class ReparentingTaskUnitTest {
 
     @Test
     public void testBegin_addsParamsToAsyncTabParamsManager() {
+        setupTabForReparenting(TAB_URL);
         final ReparentingTask task = ReparentingTask.from(mTab);
         final Intent intent = new Intent();
         final Runnable finalizeCallback = mock(Runnable.class);
@@ -298,6 +314,7 @@ public class ReparentingTaskUnitTest {
 
     @Test
     public void testBegin_finishesAsNoOpIfActivityDoesNotStart() {
+        setupTabForReparenting(TAB_URL);
         final ReparentingTask task = ReparentingTask.from(mTab);
         final Intent intent = new Intent();
         doThrow(new SecurityException()).when(mContext).startActivity(eq(intent), any());
@@ -322,6 +339,7 @@ public class ReparentingTaskUnitTest {
 
     @Test
     public void testReparentingTabsTaskBegin_finishesAsNoOpIfActivityDoesNotStart() {
+        setupTabForReparenting(TAB_URL);
         final Tab tab2 = mock(Tab.class);
         final WebContents webContents2 = mock(WebContents.class);
         final WindowAndroid windowAndroid2 = mock(WindowAndroid.class);
@@ -385,14 +403,13 @@ public class ReparentingTaskUnitTest {
 
     @Test
     public void testReparentingTabGroupTaskBegin_finishesAsNoOpIfActivityDoesNotStart() {
+        setupTabForReparenting(/* url= */ null);
         final Tab tab2 = mock(Tab.class);
         final WebContents webContents2 = mock(WebContents.class);
         final UserDataHost userDataHost2 = new UserDataHost();
         when(tab2.getUserDataHost()).thenReturn(userDataHost2);
         when(tab2.getWebContents()).thenReturn(webContents2);
         when(tab2.getId()).thenReturn(TAB_ID_2);
-        when(tab2.getUrl()).thenReturn(TAB_URL);
-        when(tab2.getWindowAndroidChecked()).thenReturn(mWindowAndroid);
         when(mTab.getWindowAndroidChecked()).thenReturn(mWindowAndroid);
 
         final int sourceWindowId = 1;
@@ -442,14 +459,13 @@ public class ReparentingTaskUnitTest {
 
     @Test
     public void testReparentingTabGroupTaskBegin_nullContext_finishesAsNoOp() {
+        setupTabForReparenting(/* url= */ null);
         final Tab tab2 = mock(Tab.class);
         final WebContents webContents2 = mock(WebContents.class);
         final UserDataHost userDataHost2 = new UserDataHost();
         when(tab2.getUserDataHost()).thenReturn(userDataHost2);
         when(tab2.getWebContents()).thenReturn(webContents2);
         when(tab2.getId()).thenReturn(TAB_ID_2);
-        when(tab2.getUrl()).thenReturn(TAB_URL);
-        when(tab2.getWindowAndroidChecked()).thenReturn(mWindowAndroid);
         when(mTab.getWindowAndroidChecked()).thenReturn(mWindowAndroid);
 
         final int sourceWindowId = 1;
@@ -497,6 +513,7 @@ public class ReparentingTaskUnitTest {
 
     @Test
     public void testFinish_attaches() {
+        setupTabForReparenting(TAB_URL);
         final ReparentingTask task = ReparentingTask.from(mTab);
         final Intent intent = new Intent();
         final WindowAndroid targetWindow = mock(WindowAndroid.class);
