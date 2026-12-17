@@ -91,20 +91,7 @@ class PendingAssociatedRemote {
   // generally useful for ignoring calls on an associated remote or for
   // binding associated endpoints in tests.
   void EnableUnassociatedUsage() {
-    DCHECK(is_valid());
-
-    MessagePipe pipe;
-    scoped_refptr<internal::MultiplexRouter> router0 =
-        internal::MultiplexRouter::CreateAndStartReceiving(
-            std::move(pipe.handle0), internal::MultiplexRouter::MULTI_INTERFACE,
-            false, base::SequencedTaskRunner::GetCurrentDefault());
-    scoped_refptr<internal::MultiplexRouter> router1 =
-        internal::MultiplexRouter::CreateAndStartReceiving(
-            std::move(pipe.handle1), internal::MultiplexRouter::MULTI_INTERFACE,
-            true, base::SequencedTaskRunner::GetCurrentDefault());
-
-    InterfaceId id = router1->AssociateInterface(PassHandle());
-    set_handle(router0->CreateLocalEndpointHandle(id));
+    internal::EnableUnassociatedUsage(&handle_);
   }
 
  private:
@@ -131,14 +118,13 @@ namespace mojo {
 template <typename Interface>
 PendingAssociatedReceiver<Interface>
 PendingAssociatedRemote<Interface>::InitWithNewEndpointAndPassReceiver() {
-  if (!internal::GetRuntimeFeature_ExpectEnabled<Interface>()) {
-    return PendingAssociatedReceiver<Interface>();
+  if constexpr (internal::kIsRuntimeFeatureGuarded<Interface>) {
+    if (!internal::GetRuntimeFeature_ExpectEnabled<Interface>()) {
+      return PendingAssociatedReceiver<Interface>();
+    }
   }
-  ScopedInterfaceEndpointHandle receiver_handle;
-  ScopedInterfaceEndpointHandle::CreatePairPendingAssociation(&handle_,
-                                                              &receiver_handle);
   set_version(0);
-  return PendingAssociatedReceiver<Interface>(std::move(receiver_handle));
+  return PendingAssociatedReceiver<Interface>(handle_.InitWithNewEndpoint());
 }
 
 }  // namespace mojo

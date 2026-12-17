@@ -1391,4 +1391,21 @@ void MultiplexRouter::CloseEndpointsForMessage(const Message& message) {
   ProcessTasks(NO_DIRECT_CLIENT_CALLS, nullptr);
 }
 
+void EnableUnassociatedUsage(ScopedInterfaceEndpointHandle* handle) {
+  DCHECK(handle->is_valid());
+
+  MessagePipe pipe;
+  scoped_refptr<MultiplexRouter> router0 =
+      MultiplexRouter::CreateAndStartReceiving(
+          std::move(pipe.handle0), MultiplexRouter::MULTI_INTERFACE, false,
+          base::SequencedTaskRunner::GetCurrentDefault());
+  scoped_refptr<MultiplexRouter> router1 =
+      MultiplexRouter::CreateAndStartReceiving(
+          std::move(pipe.handle1), MultiplexRouter::MULTI_INTERFACE, true,
+          base::SequencedTaskRunner::GetCurrentDefault());
+
+  InterfaceId id = router1->AssociateInterface(std::move(*handle));
+  *handle = router0->CreateLocalEndpointHandle(id);
+}
+
 }  // namespace mojo::internal

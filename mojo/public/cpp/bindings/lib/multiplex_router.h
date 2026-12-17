@@ -384,6 +384,9 @@ class COMPONENT_EXPORT(MOJO_CPP_BINDINGS) MultiplexRouter
   bool being_destructed_ = false;
 };
 
+COMPONENT_EXPORT(MOJO_CPP_BINDINGS)
+void EnableUnassociatedUsage(ScopedInterfaceEndpointHandle* handle);
+
 }  // namespace internal
 }  // namespace mojo
 

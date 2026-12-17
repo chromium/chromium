@@ -8,6 +8,7 @@
 #include <optional>
 #include <string_view>
 
+#include "base/compiler_specific.h"
 #include "base/component_export.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/scoped_refptr.h"
@@ -29,6 +30,11 @@ class COMPONENT_EXPORT(MOJO_CPP_BINDINGS_BASE) ScopedInterfaceEndpointHandle {
   static void CreatePairPendingAssociation(
       ScopedInterfaceEndpointHandle* handle0,
       ScopedInterfaceEndpointHandle* handle1);
+
+  // Initializes this handle and returns its newly created peer handle, both
+  // pending association.
+  [[nodiscard]] REINITIALIZES_AFTER_MOVE ScopedInterfaceEndpointHandle
+  InitWithNewEndpoint();
 
   // Creates an invalid endpoint handle.
   ScopedInterfaceEndpointHandle();

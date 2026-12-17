@@ -303,13 +303,18 @@ class ScopedInterfaceEndpointHandle::State
 void ScopedInterfaceEndpointHandle::CreatePairPendingAssociation(
     ScopedInterfaceEndpointHandle* handle0,
     ScopedInterfaceEndpointHandle* handle1) {
-  ScopedInterfaceEndpointHandle result0;
-  ScopedInterfaceEndpointHandle result1;
-  result0.state_->InitPendingState(result1.state_);
-  result1.state_->InitPendingState(result0.state_);
+  *handle1 = handle0->InitWithNewEndpoint();
+}
 
-  *handle0 = std::move(result0);
-  *handle1 = std::move(result1);
+NOINLINE ScopedInterfaceEndpointHandle
+ScopedInterfaceEndpointHandle::InitWithNewEndpoint() {
+  ScopedInterfaceEndpointHandle result0;
+  ScopedInterfaceEndpointHandle peer;
+  result0.state_->InitPendingState(peer.state_);
+  peer.state_->InitPendingState(result0.state_);
+
+  *this = std::move(result0);
+  return peer;
 }
 
 NOINLINE ScopedInterfaceEndpointHandle::ScopedInterfaceEndpointHandle()
@@ -321,11 +326,12 @@ NOINLINE ScopedInterfaceEndpointHandle::ScopedInterfaceEndpointHandle(
   state_.swap(other.state_);
 }
 
-ScopedInterfaceEndpointHandle::~ScopedInterfaceEndpointHandle() {
+NOINLINE ScopedInterfaceEndpointHandle::~ScopedInterfaceEndpointHandle() {
   state_->Close(std::nullopt);
 }
 
-ScopedInterfaceEndpointHandle& ScopedInterfaceEndpointHandle::operator=(
+NOINLINE ScopedInterfaceEndpointHandle&
+ScopedInterfaceEndpointHandle::operator=(
     ScopedInterfaceEndpointHandle&& other) {
   reset();
   state_.swap(other.state_);
