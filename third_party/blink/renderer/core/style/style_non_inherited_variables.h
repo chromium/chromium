@@ -26,9 +26,7 @@ class CORE_EXPORT StyleNonInheritedVariables {
  public:
   void Trace(Visitor* visitor) const { visitor->Trace(variables_); }
 
-  bool operator==(const StyleNonInheritedVariables& other) const {
-    return variables_ == other.variables_;
-  }
+  bool operator==(const StyleNonInheritedVariables& other) const = default;
 
   void SetData(const AtomicString& name, CSSVariableData* value) {
     DCHECK(!value || !value->NeedsVariableResolution());

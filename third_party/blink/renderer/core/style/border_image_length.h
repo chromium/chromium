@@ -66,10 +66,7 @@ class BorderImageLength {
     return number_;
   }
 
-  bool operator==(const BorderImageLength& other) const {
-    return type_ == other.type_ && length_ == other.length_ &&
-           number_ == other.number_;
-  }
+  bool operator==(const BorderImageLength& other) const = default;
 
   bool IsZero() const {
     if (IsLength()) {

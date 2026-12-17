@@ -22,16 +22,11 @@ class CORE_EXPORT StyleInterestDelay {
 
   bool IsNormal() const { return seconds_ < 0; }
 
-  bool operator==(const StyleInterestDelay& other) const;
+  bool operator==(const StyleInterestDelay& other) const = default;
 
  private:
   double seconds_ = -1;
 };
-
-inline bool StyleInterestDelay::operator==(
-    const StyleInterestDelay& other) const {
-  return seconds_ == other.seconds_;
-}
 
 }  // namespace blink
 

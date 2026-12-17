@@ -52,10 +52,7 @@ class StyleViewTransitionGroup {
 
   const TreeScope* GetTreeScope() const { return tree_scope_.Get(); }
 
-  bool operator==(const StyleViewTransitionGroup& other) const {
-    return type_ == other.type_ && custom_name_ == other.custom_name_ &&
-           tree_scope_ == other.tree_scope_;
-  }
+  bool operator==(const StyleViewTransitionGroup& other) const = default;
 
   void Trace(Visitor* visitor) const { visitor->Trace(tree_scope_); }
 

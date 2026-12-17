@@ -32,9 +32,7 @@ class CORE_EXPORT StyleNameOrKeyword {
     return name_;
   }
 
-  bool operator==(const StyleNameOrKeyword& other) const {
-    return keyword_ == other.keyword_ && name_ == other.name_;
-  }
+  bool operator==(const StyleNameOrKeyword& other) const = default;
 
  private:
   CSSValueID keyword_;

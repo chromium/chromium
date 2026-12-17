@@ -66,9 +66,7 @@ class CORE_EXPORT StyleTimeline {
     ViewData(TimelineAxis axis, TimelineInset inset)
         : axis_(axis), inset_(inset) {}
 
-    bool operator==(const ViewData& other) const {
-      return axis_ == other.axis_ && inset_ == other.inset_;
-    }
+    bool operator==(const ViewData& other) const = default;
 
     TimelineAxis GetAxis() const { return axis_; }
     TimelineInset GetInset() const { return inset_; }

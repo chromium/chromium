@@ -61,10 +61,7 @@ class BorderImageLengthBox {
   const BorderImageLength& Top() const { return top_; }
   const BorderImageLength& Bottom() const { return bottom_; }
 
-  bool operator==(const BorderImageLengthBox& other) const {
-    return left_ == other.left_ && right_ == other.right_ &&
-           top_ == other.top_ && bottom_ == other.bottom_;
-  }
+  bool operator==(const BorderImageLengthBox& other) const = default;
 
   bool NonZero() const {
     return !(left_.IsZero() && right_.IsZero() && top_.IsZero() &&

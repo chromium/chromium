@@ -28,9 +28,7 @@ class CORE_EXPORT MaxLinesData final {
     }
   }
 
-  bool operator==(const MaxLinesData& other) const {
-    return lines_ == other.lines_ && has_auto_ == other.has_auto_;
-  }
+  bool operator==(const MaxLinesData& other) const = default;
 
   unsigned Lines() const { return lines_; }
 

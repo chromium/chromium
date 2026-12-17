@@ -23,10 +23,7 @@ struct QuadLengthValue {
         bottom(other.bottom),
         left(other.left) {}
 
-  bool operator==(const QuadLengthValue& other) const {
-    return top == other.top && right == other.right && bottom == other.bottom &&
-           left == other.left;
-  }
+  bool operator==(const QuadLengthValue& other) const = default;
 
   Length top;
   Length right;

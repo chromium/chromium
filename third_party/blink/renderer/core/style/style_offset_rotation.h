@@ -13,9 +13,7 @@ struct StyleOffsetRotation {
   StyleOffsetRotation(float angle, OffsetRotationType type)
       : angle(angle), type(type) {}
 
-  bool operator==(const StyleOffsetRotation& other) const {
-    return angle == other.angle && type == other.type;
-  }
+  bool operator==(const StyleOffsetRotation& other) const = default;
 
   float angle;
   OffsetRotationType type;

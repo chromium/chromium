@@ -40,9 +40,6 @@ float TextDecorationThickness::Resolve(float font_size,
 }
 
 bool TextDecorationThickness::operator==(
-    const TextDecorationThickness& other) const {
-  return thickness_from_font_ == other.thickness_from_font_ &&
-         thickness_ == other.thickness_;
-}
+    const TextDecorationThickness& other) const = default;
 
 }  // namespace blink

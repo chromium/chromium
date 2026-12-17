@@ -99,9 +99,7 @@ class BasicShapeRadius {
   explicit BasicShapeRadius(RadiusType t) : type_(t) {}
   BasicShapeRadius(const BasicShapeRadius&) = default;
   BasicShapeRadius& operator=(const BasicShapeRadius&) = default;
-  bool operator==(const BasicShapeRadius& other) const {
-    return type_ == other.type_ && value_ == other.value_;
-  }
+  bool operator==(const BasicShapeRadius& other) const = default;
 
   const Length& Value() const { return value_; }
   RadiusType GetType() const { return type_; }

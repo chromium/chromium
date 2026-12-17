@@ -59,10 +59,7 @@ class StyleSelfAlignmentData {
     return static_cast<OverflowAlignment>(overflow_);
   }
 
-  bool operator==(const StyleSelfAlignmentData& o) const {
-    return position_ == o.position_ && position_type_ == o.position_type_ &&
-           overflow_ == o.overflow_;
-  }
+  bool operator==(const StyleSelfAlignmentData& o) const = default;
 
  private:
   unsigned position_ : 5;       // ItemPosition

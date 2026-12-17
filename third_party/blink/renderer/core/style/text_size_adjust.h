@@ -29,9 +29,7 @@ class TextSizeAdjust {
     return adjustment_;
   }
 
-  bool operator==(const TextSizeAdjust& o) const {
-    return adjustment_ == o.adjustment_;
-  }
+  bool operator==(const TextSizeAdjust& o) const = default;
 
  private:
   // Percent adjustment, without units (i.e., 10% is .1 and not 10). Negative

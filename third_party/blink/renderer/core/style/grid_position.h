@@ -98,11 +98,7 @@ class GridPosition {
     return integer_position_;
   }
 
-  bool operator==(const GridPosition& other) const {
-    return type_ == other.type_ &&
-           integer_position_ == other.integer_position_ &&
-           named_grid_line_ == other.named_grid_line_;
-  }
+  bool operator==(const GridPosition& other) const = default;
 
   bool ShouldBeResolvedAgainstOppositePosition() const {
     return IsAuto() || IsSpan();

@@ -43,9 +43,7 @@ class UnzoomedLength {
 
   bool IsZero() const { return length_.IsZero(); }
 
-  bool operator==(const UnzoomedLength& other) const {
-    return length_ == other.length_;
-  }
+  bool operator==(const UnzoomedLength& other) const = default;
 
   const Length& length() const { return length_; }
 

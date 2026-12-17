@@ -43,9 +43,7 @@ struct FillSize {
 
   FillSize(EFillSizeType t, const LengthSize& l) : type(t), size(l) {}
 
-  bool operator==(const FillSize& o) const {
-    return type == o.type && size == o.size;
-  }
+  bool operator==(const FillSize& o) const = default;
 
   EFillSizeType type;
   LengthSize size;
@@ -55,7 +53,7 @@ struct FillRepeat {
   EFillRepeat x{EFillRepeat::kRepeatFill};
   EFillRepeat y{EFillRepeat::kRepeatFill};
 
-  bool operator==(const FillRepeat& r) const { return x == r.x && y == r.y; }
+  bool operator==(const FillRepeat& r) const = default;
 };
 
 class FillLayerWrapper;

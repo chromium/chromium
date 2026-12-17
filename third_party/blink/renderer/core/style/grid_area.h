@@ -64,10 +64,7 @@ struct GridSpan {
     return GridSpan(0, span_size, kIndefinite);
   }
 
-  bool operator==(const GridSpan& o) const {
-    return type_ == o.type_ && start_line_ == o.start_line_ &&
-           end_line_ == o.end_line_;
-  }
+  bool operator==(const GridSpan& o) const = default;
 
   bool operator<(const GridSpan& o) const {
     DCHECK(IsTranslatedDefinite());
@@ -248,9 +245,7 @@ struct GridArea {
 
   void Transpose() { std::swap(columns, rows); }
 
-  bool operator==(const GridArea& o) const {
-    return columns == o.columns && rows == o.rows;
-  }
+  bool operator==(const GridArea& o) const = default;
 
   GridSpan columns;
   GridSpan rows;

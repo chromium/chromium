@@ -58,10 +58,7 @@ class StyleContentAlignmentData {
     return static_cast<OverflowAlignment>(overflow_);
   }
 
-  bool operator==(const StyleContentAlignmentData& o) const {
-    return position_ == o.position_ && distribution_ == o.distribution_ &&
-           overflow_ == o.overflow_;
-  }
+  bool operator==(const StyleContentAlignmentData& o) const = default;
 
  private:
   unsigned position_ : 4;      // ContentPosition

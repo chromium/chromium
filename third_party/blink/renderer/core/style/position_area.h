@@ -84,11 +84,7 @@ class CORE_EXPORT PositionArea {
   PositionAreaRegion SecondStart() const { return span2_start_; }
   PositionAreaRegion SecondEnd() const { return span2_end_; }
 
-  bool operator==(const PositionArea& other) const {
-    return span1_start_ == other.span1_start_ &&
-           span1_end_ == other.span1_end_ &&
-           span2_start_ == other.span2_start_ && span2_end_ == other.span2_end_;
-  }
+  bool operator==(const PositionArea& other) const = default;
   bool IsNone() const { return span1_start_ == PositionAreaRegion::kNone; }
   bool ContainsAny() const {
     return span1_start_ == PositionAreaRegion::kAny ||
@@ -140,9 +136,7 @@ struct PositionAreaOffsets {
   PositionAreaOffsets(PhysicalBoxStrut insets, PhysicalBoxSides behaves_as_auto)
       : insets(insets), behaves_as_auto(behaves_as_auto) {}
 
-  bool operator==(const PositionAreaOffsets& other) const {
-    return insets == other.insets && behaves_as_auto == other.behaves_as_auto;
-  }
+  bool operator==(const PositionAreaOffsets& other) const = default;
 };
 
 }  // namespace blink

@@ -35,10 +35,7 @@ class CORE_EXPORT TextFit {
   TextFit(TextFitType type, TextFitTarget target, std::optional<float> limit)
       : type_(type), target_(target), scale_factor_limit_(limit) {}
 
-  bool operator==(const TextFit& other) const {
-    return type_ == other.type_ && target_ == other.target_ &&
-           scale_factor_limit_ == other.scale_factor_limit_;
-  }
+  bool operator==(const TextFit& other) const = default;
 
   TextFitType Type() const { return type_; }
   TextFitTarget Target() const { return target_; }

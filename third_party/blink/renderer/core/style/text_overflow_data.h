@@ -24,9 +24,7 @@ class CORE_EXPORT TextOverflowData final {
   explicit TextOverflowData(String string_value)
       : type_(Type::kString), string_value_(string_value) {}
 
-  bool operator==(const TextOverflowData& other) const {
-    return type_ == other.type_ && string_value_ == other.string_value_;
-  }
+  bool operator==(const TextOverflowData& other) const = default;
 
   bool IsClip() const { return type_ == Type::kClip; }
   bool IsEllipsis() const { return type_ == Type::kEllipsis; }

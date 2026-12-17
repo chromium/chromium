@@ -24,10 +24,7 @@ struct PseudoElementStyleCacheKey {
   PseudoId pseudo_type;
   AtomicString pseudo_argument;
 
-  bool operator==(const PseudoElementStyleCacheKey& other) const {
-    return pseudo_type == other.pseudo_type &&
-           pseudo_argument == other.pseudo_argument;
-  }
+  bool operator==(const PseudoElementStyleCacheKey& other) const = default;
 };
 
 // NOTE: We use pseudo_argument to store DeletedValue.

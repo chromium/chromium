@@ -38,9 +38,7 @@ class StyleIntrinsicLength {
 
   const std::optional<Length>& GetLength() const { return length_; }
 
-  bool operator==(const StyleIntrinsicLength& o) const {
-    return has_auto_ == o.has_auto_ && length_ == o.length_;
-  }
+  bool operator==(const StyleIntrinsicLength& o) const = default;
 
  private:
   bool has_auto_ = false;

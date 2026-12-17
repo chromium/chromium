@@ -35,10 +35,8 @@ StyleInitialLetter::StyleInitialLetter(float size, SinkType sink_type)
   DCHECK(sink_type_ == kDrop || sink_type_ == kRaise);
 }
 
-bool StyleInitialLetter::operator==(const StyleInitialLetter& other) const {
-  return size_ == other.size_ && sink_ == other.sink_ &&
-         sink_type_ == other.sink_type_;
-}
+bool StyleInitialLetter::operator==(const StyleInitialLetter& other) const =
+    default;
 
 // static
 StyleInitialLetter StyleInitialLetter::Drop(float size) {

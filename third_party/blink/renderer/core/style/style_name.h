@@ -28,9 +28,7 @@ class CORE_EXPORT StyleName {
 
   const AtomicString& GetValue() const { return value_; }
 
-  bool operator==(const StyleName& other) const {
-    return type_ == other.type_ && value_ == other.value_;
-  }
+  bool operator==(const StyleName& other) const = default;
 
  private:
   Type type_ = Type::kString;

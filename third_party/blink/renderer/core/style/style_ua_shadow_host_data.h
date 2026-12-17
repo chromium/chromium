@@ -51,14 +51,7 @@ class CORE_EXPORT StyleUAShadowHostData {
   const AtomicString& AltAttribute() const { return alt_attribute_; }
   const AtomicString& SrcAttribute() const { return src_attribute_; }
 
-  bool operator==(const StyleUAShadowHostData& o) const {
-    return width_ == o.width_ && height_ == o.height_ &&
-           max_width_ == o.max_width_ && max_height_ == o.max_height_ &&
-           aspect_ratio_ == o.aspect_ratio_ && alt_text_ == o.alt_text_ &&
-           alt_attribute_ == o.alt_attribute_ &&
-           src_attribute_ == o.src_attribute_ &&
-           has_appearance_ == o.has_appearance_;
-  }
+  bool operator==(const StyleUAShadowHostData& o) const = default;
 
  private:
   Length width_;

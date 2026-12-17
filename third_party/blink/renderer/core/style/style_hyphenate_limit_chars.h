@@ -35,20 +35,13 @@ class CORE_EXPORT StyleHyphenateLimitChars {
     return !min_word_chars_ && !min_before_chars_ && !min_after_chars_;
   }
 
-  bool operator==(const StyleHyphenateLimitChars& other) const;
+  bool operator==(const StyleHyphenateLimitChars& other) const = default;
 
  private:
   uint8_t min_word_chars_ = 0;
   uint8_t min_before_chars_ = 0;
   uint8_t min_after_chars_ = 0;
 };
-
-inline bool StyleHyphenateLimitChars::operator==(
-    const StyleHyphenateLimitChars& other) const {
-  return min_word_chars_ == other.min_word_chars_ &&
-         min_before_chars_ == other.min_before_chars_ &&
-         min_after_chars_ == other.min_after_chars_;
-}
 
 }  // namespace blink
 

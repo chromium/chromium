@@ -19,9 +19,7 @@ class TransformOrigin {
  public:
   TransformOrigin(const Length& x, const Length& y, float z)
       : x_(x), y_(y), z_(z) {}
-  bool operator==(const TransformOrigin& o) const {
-    return x_ == o.x_ && y_ == o.y_ && z_ == o.z_;
-  }
+  bool operator==(const TransformOrigin& o) const = default;
   const Length& X() const { return x_; }
   const Length& Y() const { return y_; }
   float Z() const { return z_; }

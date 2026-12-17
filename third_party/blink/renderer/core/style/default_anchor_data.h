@@ -35,10 +35,7 @@ class DefaultAnchorData {
   const ScopedCSSName& GetName() const { return position_anchor_.GetName(); }
   const PositionArea& GetPositionArea() const { return position_area_; }
 
-  bool operator==(const DefaultAnchorData& other) const {
-    return position_anchor_ == other.position_anchor_ &&
-           position_area_ == other.position_area_;
-  }
+  bool operator==(const DefaultAnchorData& other) const = default;
 
  private:
   StylePositionAnchor position_anchor_ = StylePositionAnchor::Initial();

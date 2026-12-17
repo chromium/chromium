@@ -92,9 +92,7 @@ class CORE_EXPORT GapDataList {
     return gap_data_list_[0].GetValue();
   }
 
-  bool operator==(const GapDataList& o) const {
-    return gap_data_list_ == o.gap_data_list_;
-  }
+  bool operator==(const GapDataList& o) const = default;
 
  private:
   GapDataVector gap_data_list_;

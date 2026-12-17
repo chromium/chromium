@@ -19,9 +19,7 @@ class CORE_EXPORT StyleTimelineScope {
   StyleTimelineScope(Type type, Vector<AtomicString> names)
       : type_(type), names_(std::move(names)) {}
 
-  bool operator==(const StyleTimelineScope& o) const {
-    return type_ == o.type_ && names_ == o.names_;
-  }
+  bool operator==(const StyleTimelineScope& o) const = default;
 
   bool IsNone() const { return type_ == Type::kNone; }
   bool IsAll() const { return type_ == Type::kAll; }

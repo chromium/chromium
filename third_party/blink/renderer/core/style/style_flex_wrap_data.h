@@ -26,9 +26,7 @@ class StyleFlexWrapData {
   }
   bool IsBalanced() const { return is_balanced_; }
 
-  bool operator==(const StyleFlexWrapData& o) const {
-    return wrap_mode_ == o.wrap_mode_ && is_balanced_ == o.is_balanced_;
-  }
+  bool operator==(const StyleFlexWrapData& o) const = default;
 
  private:
   uint8_t wrap_mode_ : 2;  // FlexWrapMode

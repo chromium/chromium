@@ -26,10 +26,7 @@ class StyleOverflowClipMargin {
   ReferenceBox GetReferenceBox() const { return reference_box_; }
   LayoutUnit GetMargin() const { return margin_; }
 
-  bool operator==(const StyleOverflowClipMargin& o) const {
-    return GetReferenceBox() == o.GetReferenceBox() &&
-           GetMargin() == o.GetMargin();
-  }
+  bool operator==(const StyleOverflowClipMargin& o) const = default;
 
  private:
   ReferenceBox reference_box_;

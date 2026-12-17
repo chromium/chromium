@@ -38,11 +38,8 @@ String GridTrackRepeater::ToString() const {
   return builder.ReleaseString();
 }
 
-bool GridTrackRepeater::operator==(const GridTrackRepeater& other) const {
-  return repeat_index == other.repeat_index &&
-         repeat_size == other.repeat_size &&
-         repeat_count == other.repeat_count && repeat_type == other.repeat_type;
-}
+bool GridTrackRepeater::operator==(const GridTrackRepeater& other) const =
+    default;
 
 wtf_size_t GridTrackList::RepeatCount(wtf_size_t index,
                                       wtf_size_t auto_value) const {
