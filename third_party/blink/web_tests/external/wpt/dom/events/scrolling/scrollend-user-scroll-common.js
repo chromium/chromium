@@ -1,11 +1,23 @@
 
-async function test_scrollend_on_touch_drag(t, target_div) {
-  // Skip the test on a Mac as they do not support touch screens.
-  const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
-  if (isMac)
-    return;
+function getViewportOffset(element) {
+  let offsetX = 0;
+  let offsetY = 0;
+  let win = element.ownerDocument.defaultView;
+  while (win && win.frameElement) {
+    const frame = win.frameElement;
+    const frameRect = frame.getBoundingClientRect();
+    const frameStyle = frame.ownerDocument.defaultView.getComputedStyle(frame);
+    offsetX += frameRect.left + (parseFloat(frameStyle.borderLeftWidth) || 0) +
+        (parseFloat(frameStyle.paddingLeft) || 0);
+    offsetY += frameRect.top + (parseFloat(frameStyle.borderTopWidth) || 0) +
+        (parseFloat(frameStyle.paddingTop) || 0);
+    win = win.parent;
+  }
+  return {x: offsetX, y: offsetY};
+}
 
-  await resetTargetScrollState(t, target_div);
+async function test_scrollend_on_touch_drag(t, target_div) {
+  await waitForScrollReset(t, target_div);
   await waitForCompositorReady();
 
   const targetScrollendPromise = waitForScrollendEventNoTimeout(target_div);
@@ -44,23 +56,31 @@ async function test_scrollend_on_touch_drag(t, target_div) {
 }
 
 async function test_scrollend_on_scrollbar_gutter_click(t, target_div) {
-  // Skip test on platforms that do not have a visible scrollbar (e.g.
-  // overlay scrollbar).
-  const scrollbar_width = target_div.offsetWidth - target_div.clientWidth;
-  if (scrollbar_width == 0)
-    return;
+  const scrollbar_width = getVerticalScrollbarWidth(target_div);
+  assert_greater_than(scrollbar_width, 0,
+                      'Expected visible vertical scrollbar');
 
-  await resetTargetScrollState(t, target_div);
+  await waitForScrollReset(t, target_div);
   await waitForCompositorReady();
 
   const targetScrollendPromise = waitForScrollendEventNoTimeout(target_div);
   verifyNoScrollendOnDocument(t);
 
   const bounds = target_div.getBoundingClientRect();
+  const offset = getViewportOffset(target_div);
+  const styles =
+      target_div.ownerDocument.defaultView.getComputedStyle(target_div);
+  const borderRight = parseFloat(styles.borderRightWidth) || 0;
+  const borderTop = parseFloat(styles.borderTopWidth) || 0;
+  const borderBottom = parseFloat(styles.borderBottomWidth) || 0;
+  const horizontal_scrollbar_height = target_div.offsetHeight -
+      target_div.clientHeight - borderTop - borderBottom;
   // Some versions of webdriver have been known to frown at non-int arguments
   // to pointerMove.
-  const x = Math.round(bounds.right - scrollbar_width / 2);
-  const y = Math.round(bounds.bottom - 20);
+  const x =
+      Math.round(offset.x + bounds.right - borderRight - scrollbar_width / 2);
+  const y = Math.round(offset.y + bounds.bottom - borderBottom -
+                       horizontal_scrollbar_height - scrollbar_width - 10);
   await new test_driver.Actions()
     .addPointer('TestPointer', 'mouse')
     .pointerMove(x, y, { origin: 'viewport' })
@@ -74,25 +94,29 @@ async function test_scrollend_on_scrollbar_gutter_click(t, target_div) {
   await verifyScrollStopped(t, target_div);
 }
 
-// Same issue as previous test.
 async function test_scrollend_on_scrollbar_thumb_drag(t, target_div) {
-  // Skip test on platforms that do not have a visible scrollbar (e.g.
-  // overlay scrollbar).
-  const scrollbar_width = target_div.offsetWidth - target_div.clientWidth;
-  if (scrollbar_width == 0)
-    return;
+  const scrollbar_width = getVerticalScrollbarWidth(target_div);
+  assert_greater_than(scrollbar_width, 0,
+                      'Expected visible vertical scrollbar');
 
-  await resetTargetScrollState(t, target_div);
+  await waitForScrollReset(t, target_div);
   await waitForCompositorReady();
 
   const targetScrollendPromise = waitForScrollendEventNoTimeout(target_div);
   verifyNoScrollendOnDocument(t);
 
   const bounds = target_div.getBoundingClientRect();
+  const offset = getViewportOffset(target_div);
+  const styles =
+      target_div.ownerDocument.defaultView.getComputedStyle(target_div);
+  const borderRight = parseFloat(styles.borderRightWidth) || 0;
+  const borderTop = parseFloat(styles.borderTopWidth) || 0;
   // Some versions of webdriver have been known to frown at non-int arguments
   // to pointerMove.
-  const x = Math.round(bounds.right - scrollbar_width / 2);
-  const y = Math.round(bounds.top + 30);
+  const x =
+      Math.round(offset.x + bounds.right - borderRight - scrollbar_width / 2);
+  const y =
+      Math.round(offset.y + bounds.top + borderTop + scrollbar_width + 15);
   const dy = 30;
   await new test_driver.Actions()
     .addPointer('TestPointer', 'mouse')
@@ -109,7 +133,7 @@ async function test_scrollend_on_scrollbar_thumb_drag(t, target_div) {
 }
 
 async function test_scrollend_on_mousewheel_scroll(t, target_div, frame) {
-  await resetTargetScrollState(t, target_div);
+  await waitForScrollReset(t, target_div);
   await waitForCompositorReady();
 
   const targetScrollendPromise = waitForScrollendEventNoTimeout(target_div);
@@ -135,14 +159,14 @@ async function test_scrollend_on_mousewheel_scroll(t, target_div, frame) {
 }
 
 async function test_scrollend_on_keyboard_scroll(t, target_div) {
-  await resetTargetScrollState(t, target_div);
+  await waitForScrollReset(t, target_div);
   await waitForCompositorReady();
 
   verifyNoScrollendOnDocument(t);
   const targetScrollendPromise = waitForScrollendEventNoTimeout(target_div);
 
   target_div.focus();
-  window.test_driver.send_keys(target_div, '\ue015');
+  await window.test_driver.send_keys(target_div, '\ue015');
 
   await targetScrollendPromise;
   assert_true(target_div.scrollTop > 0);

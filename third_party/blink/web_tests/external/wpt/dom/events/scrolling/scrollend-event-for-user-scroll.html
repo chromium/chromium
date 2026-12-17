@@ -30,23 +30,31 @@
 </body>
 
 <script>
+setup({ explicit_done: true });
+
 var target_div = document.getElementById('targetDiv');
 
 function runTest() {
-  promise_test(async (t) => {
-    await test_scrollend_on_touch_drag(t, target_div);
-  }, 'Tests that the target_div gets scrollend event when touch dragging.');
+  const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
+  if (!shouldSkipTests(isMac, 'Platform does not support touch screens')) {
+    promise_test(async (t) => {
+      await test_scrollend_on_touch_drag(t, target_div);
+    }, 'Tests that the target_div gets scrollend event when touch dragging.');
+  }
 
-  promise_test(async (t) => {
-    await test_scrollend_on_scrollbar_gutter_click(t, target_div);
-  }, 'Tests that the target_div gets scrollend event when clicking ' +
-     'scrollbar.');
+  if (!shouldSkipTests(
+          getVerticalScrollbarWidth(target_div) == 0,
+          'Scrollbar is not visible')) {
+    promise_test(async (t) => {
+      await test_scrollend_on_scrollbar_gutter_click(t, target_div);
+    }, 'Tests that the target_div gets scrollend event when clicking ' +
+       'scrollbar.');
 
-  // Same issue as previous test.
-  promise_test(async (t) => {
-    await test_scrollend_on_scrollbar_thumb_drag(t, target_div);
-  }, 'Tests that the target_div gets scrollend event when dragging the ' +
-      'scrollbar thumb.');
+    promise_test(async (t) => {
+      await test_scrollend_on_scrollbar_thumb_drag(t, target_div);
+    }, 'Tests that the target_div gets scrollend event when dragging the ' +
+       'scrollbar thumb.');
+  }
 
   promise_test(async (t) => {
     await test_scrollend_on_mousewheel_scroll(t, target_div);
@@ -57,6 +65,8 @@ function runTest() {
     await test_scrollend_on_keyboard_scroll(t, target_div);
   }, 'Tests that the target_div gets scrollend event when sending DOWN key ' +
      'to the target.');
+
+  done();
 }
 
 

@@ -18,29 +18,40 @@
   </style>
 </head>
 
-<body style="margin:0" onload=runTest()>
-  <iframe id="frame" src="scrollend-event-fires-to-iframe-inner-frame.html"></iframe>
+<body style="margin:0">
+  <iframe id="frame"></iframe>
 </body>
 
 <script>
-  function runTest() {
+  setup({ explicit_done: true });
+
+  async function runTest() {
+    const frame = document.getElementById("frame");
+    await loadIframe(frame, "scrollend-event-fires-to-iframe-inner-frame.html");
+
     let target_div = frame.contentDocument.getElementById("scroller");
-    //Tests for scrollend events on an element within an iframe.
-    promise_test(async (t) => {
-      await test_scrollend_on_touch_drag(t, target_div);
-    }, 'Tests that the target_div within iframe gets scrollend event when touch ' +
-    'dragging.');
+    // Tests for scrollend events on an element within an iframe.
+    const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
+    if (!shouldSkipTests(isMac, 'Platform does not support touch screens')) {
+      promise_test(async (t) => {
+        await test_scrollend_on_touch_drag(t, target_div);
+      }, 'Tests that the target_div within iframe gets scrollend event when touch ' +
+      'dragging.');
+    }
 
-    promise_test(async (t) => {
-      await test_scrollend_on_scrollbar_gutter_click(t, target_div);
-    }, 'Tests that the target_div within iframe gets scrollend event when ' +
-    'clicking scrollbar.');
+    if (!shouldSkipTests(
+            getVerticalScrollbarWidth(target_div) == 0,
+            'Scrollbar is not visible')) {
+      promise_test(async (t) => {
+        await test_scrollend_on_scrollbar_gutter_click(t, target_div);
+      }, 'Tests that the target_div within iframe gets scrollend event when ' +
+      'clicking scrollbar.');
 
-    // Same issue as previous test.
-    promise_test(async (t) => {
-      await test_scrollend_on_scrollbar_thumb_drag(t, target_div);
-    }, 'Tests that the target_div within iframe gets scrollend event when ' +
-    'dragging the scrollbar thumb.');
+      promise_test(async (t) => {
+        await test_scrollend_on_scrollbar_thumb_drag(t, target_div);
+      }, 'Tests that the target_div within iframe gets scrollend event when ' +
+      'dragging the scrollbar thumb.');
+    }
 
     promise_test(async (t) => {
       await test_scrollend_on_mousewheel_scroll(t, target_div, frame);
@@ -70,8 +81,11 @@
       await targetScrollendPromise;
       assert_equals(scroller.scrollTop, dy, 'window scrolled by mousewheel');
     }, 'scrollend fires to iframe window on mousewheelscroll');
+
+    done();
   }
 
+  runTest();
 </script>
 
 </html>

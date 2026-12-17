@@ -16,7 +16,7 @@ async function waitForScrollendEvent(test, target, timeoutMs = 500) {
 
 async function waitForScrollendEventNoTimeout(target) {
   return new Promise((resolve) => {
-    target.addEventListener("scrollend", resolve);
+    target.addEventListener('scrollend', resolve, {once: true});
   });
 }
 
@@ -119,8 +119,8 @@ async function waitForScrollReset(test, scroller, x = 0, y = 0) {
       const eventTarget = scroller == scroller.ownerDocument.scrollingElement ?
           scroller.ownerDocument :
           scroller;
-      scroller.scrollTo(x, y);
       waitForScrollendEventNoTimeout(eventTarget).then(resolve);
+      scroller.scrollTo(x, y);
     }
   });
 }
@@ -432,4 +432,34 @@ async function scrollElementByKeyboard(key) {
       .keyUp(code)
       .send();
   }
+}
+
+// Attaches a load listener to |frame|, sets its |src|, and resolves once the
+// iframe finishes loading and a follow-up animation frame has fired.
+function loadIframe(frame, src) {
+  return new Promise((resolve) => {
+    frame.addEventListener('load', () => {
+      requestAnimationFrame(resolve);
+    }, {once: true});
+    frame.src = src;
+  });
+}
+
+// Returns the width of the vertical scrollbar for |element|, or 0 if it has no
+// layout-consuming scrollbar (e.g., overlay scrollbars).
+function getVerticalScrollbarWidth(element) {
+  const styles = element.ownerDocument.defaultView.getComputedStyle(element);
+  const borderLeft = parseFloat(styles.borderLeftWidth) || 0;
+  const borderRight = parseFloat(styles.borderRightWidth) || 0;
+  return element.offsetWidth - element.clientWidth - borderLeft - borderRight;
+}
+
+// If |condition| holds, registers a placeholder passing test with |message|
+// explaining why the guarded tests are not applicable and returns true.
+function shouldSkipTests(condition, message) {
+  if (condition) {
+    test(() => {}, message);
+    return true;
+  }
+  return false;
 }
