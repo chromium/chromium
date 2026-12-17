@@ -1502,7 +1502,7 @@ public class AnchoredPopupWindow implements OnTouchListener, RectProvider.Observ
      * A data structure that holds the parameters and constraints for calculating the position of a
      * popup window.
      */
-    static class PopupPositionParams {
+    public static class PopupPositionParams {
 
         /** The maximum width of the content of the popup window. */
         public final int maxContentWidth;
@@ -1522,7 +1522,7 @@ public class AnchoredPopupWindow implements OnTouchListener, RectProvider.Observ
         /** Whether the popup window should overlap the anchor view vertically. */
         public final boolean allowVerticalOverlap;
 
-        PopupPositionParams(
+        public PopupPositionParams(
                 int maxContentWidth,
                 int maxContentHeight,
                 boolean isPositionToLeft,
@@ -1541,15 +1541,14 @@ public class AnchoredPopupWindow implements OnTouchListener, RectProvider.Observ
     /**
      * Helper class holds information of popup window (e.g. rect on screen, position to anchorRect)
      */
-    @VisibleForTesting
-    static class PopupSpec {
+    public static class PopupSpec {
         /** Parameters and constraints for the popup window. */
         public final PopupPositionParams positionParams;
 
         /** Location of the popup window in the current application window. */
         public final Rect popupRect;
 
-        PopupSpec(Rect rect, PopupPositionParams positionParams) {
+        public PopupSpec(Rect rect, PopupPositionParams positionParams) {
             this.popupRect = rect;
             this.positionParams = positionParams;
         }
