@@ -91,9 +91,7 @@ TEST(ChromeColorMixersTest, MaterialOverridesHaveFallbacks) {
 TEST(ChromeColorMixersTest, MaterialOverridesHaveFallbacksWithFeatureFlags) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
-      {features::kWebuiRefresh2026, features::kSettingsRefresh2026,
-       ntp_features::kRealboxCr23Theming},
-      {});
+      {features::kSettingsRefresh2026, ntp_features::kRealboxCr23Theming}, {});
   ExpectMaterialOverridesHaveFallbacks();
 }
 

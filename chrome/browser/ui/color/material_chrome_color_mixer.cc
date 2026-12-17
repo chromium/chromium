@@ -4,7 +4,6 @@
 
 #include "chrome/browser/ui/color/material_chrome_color_mixer.h"
 
-#include "base/feature_list.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/color/chrome_color_provider_utils.h"
 #include "chrome/browser/ui/ui_features.h"
@@ -44,14 +43,6 @@ void ApplyDefaultChromeRefreshToolbarColors(ui::ColorMixer& mixer,
       kColorAvatarButtonHighlightDefaultForeground};
   mixer[kColorAvatarButtonHighlightManagement] = {
       kColorAvatarButtonHighlightDefault};
-}
-
-void ApplyChromeRefresh2026ColorOverrides(ui::ColorMixer& mixer) {
-  if (!features::IsWebuiRefresh2026Enabled()) {
-    return;
-  }
-
-  mixer[ui::kColorToolbarSearchFieldBackground] = {ui::kColorSysSurface4};
 }
 
 void ApplyChromeSettingsRefresh2026ColorOverrides(ui::ColorMixer& mixer) {
@@ -550,6 +541,7 @@ void ApplyMaterialChromeColorOverrides(ui::ColorMixer& mixer,
   mixer[kColorToolbarExtensionSeparatorEnabled] = {ui::kColorSysDivider};
   mixer[kColorToolbarExtensionSeparatorDisabled] = {
       kColorToolbarButtonIconInactive};
+  mixer[ui::kColorToolbarSearchFieldBackground] = {ui::kColorSysSurface4};
   mixer[kColorToolbarSeparator] = {kColorToolbarSeparatorDefault};
   mixer[kColorToolbarSeparatorDefault] =
       ui::AlphaBlend(kColorToolbarButtonIcon, kColorToolbar, 0x3A);
@@ -569,7 +561,6 @@ void ApplyMaterialChromeColorOverrides(ui::ColorMixer& mixer,
   mixer[kColorGlicInactiveTabUnderlineGradient3] = {
       ui::kColorGlicTabUnderline3};
 
-  ApplyChromeRefresh2026ColorOverrides(mixer);
   ApplyChromeSettingsRefresh2026ColorOverrides(mixer);
 }
 
