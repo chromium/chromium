@@ -413,6 +413,7 @@
 <translation id="5152381187352661267">Chrome 中的技能</translation>
 <translation id="5163087008893166964">欢迎使用 Chrome；已打开新的浏览器窗口</translation>
 <translation id="5166439563123238795">Chrome 需要获得权限，才能跟踪您的手部动作</translation>
+<translation id="5168954962162525521">基于此页面提问</translation>
 <translation id="5169778651486082413">借助 Chrome 在手机上使用您的密码</translation>
 <translation id="5170938038195470297">您的个人资料来自新版 Google Chrome 浏览器，因此无法使用。某些功能可能无法使用。请指定其他个人资料目录，或使用新版 Chrome 浏览器。</translation>
 <translation id="5174969993834422967">您通常会屏蔽通知。要允许此网站向您发送通知，请点击位置栏右侧的通知图标。</translation>
@@ -859,6 +860,7 @@
 <translation id="93760716455950538">重启 ChromeOS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{取消与 Google 搜索分享标签页}other{取消与 Google 搜索分享 # 个标签页}}</translation>
 <translation id="945522503751344254">发送反馈</translation>
+<translation id="977913350136942227">关闭 Google 智能镜头</translation>
 <translation id="983803489796659991">更新服务器没有应用的任何哈希数据，因此安装失败。</translation>
 <translation id="989816563149873169"><ph name="SHORTCUT" /> 可用于切换 Chrome 个人资料</translation>
 </translationbundle>

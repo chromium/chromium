@@ -182,7 +182,6 @@
 <translation id="1174073918202301297">షార్ట్‌కట్ జోడించబడింది</translation>
 <translation id="1174759280027683968">Chromeకు వెళ్లండి</translation>
 <translation id="1175131936083782305">మీ అడ్మినిస్ట్రేటర్ ఈ ఫీచర్‌ను డిజేబుల్ చేశారు.</translation>
-<translation id="1175277108283187866">సైట్‌కు వెళ్లండి, లేదా అడ్రస్ బార్‌లో సెర్చ్‌ను ప్రారంభించండి</translation>
 <translation id="1175364870820465910">&amp;ముద్రించు...</translation>
 <translation id="1176471985365269981">మీ పరికరంలోని ఫైళ్లు లేదా ఫోల్డర్‌లను ఎడిట్ చేయడానికి అనుమతించబడలేదు</translation>
 <translation id="1177548198167638471">మళ్లీ అడగవద్దు</translation>
@@ -760,7 +759,6 @@
 <translation id="1812027881030482584"><ph name="SITE_ETLD_PLUS_ONE" /> <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />ని ఉపయోగించి కొనసాగించడం సాధ్యం కాదు</translation>
 <translation id="1812284620455788548"><ph name="TAB_NAME" /> ప్రసారం చేయబడుతోంది</translation>
 <translation id="1813278315230285598">సర్వీసులు</translation>
-<translation id="1813828404076816564">షేర్డ్ ట్యాబ్ గ్రూప్‌ల ఫీచర్ గురించి మీ ఫీడ్‌బ్యాక్‌ను ఇక్కడ పంపడానికి 'ఫీడ్‌బ్యాక్' బటన్‌ను ఎంచుకోండి</translation>
 <translation id="1815083418640426271">సాదా వచనం లాగా పేస్ట్ చేయండి</translation>
 <translation id="181577467034453336">మరో <ph name="NUMBER_OF_VIEWS" />...</translation>
 <translation id="1817871734039893258">Microsoft File Recovery</translation>
@@ -2715,7 +2713,6 @@
 <translation id="3856902135796972992">ఈ సైట్ అదనపు చర్యను పూర్తి చేయమని కోరుతోంది. దాన్ని పేజీలో పూర్తి చేయండి, తద్వారా పాస్‌వర్డ్ మార్పు పూర్తవ్వగలదు.</translation>
 <translation id="3858860766373142691">పేరు</translation>
 <translation id="385939467708172187">శక్తివంతమైన పాస్‌వర్డ్‌ను ఉపయోగించండి</translation>
-<translation id="3859869403161297890">షేర్డ్ ట్యాబ్ గ్రూప్‌ల గురించిన మీ ఫీడ్‌బ్యాక్‌ను ఇక్కడ పంపండి</translation>
 <translation id="386009056910366930">"<ph name="GROUP_NAME" />" ట్యాబ్ గ్రూప్‌ను మేనేజ్ చేయండి</translation>
 <translation id="3861977424605124250">ప్రారంభంలో చూపించు</translation>
 <translation id="3863215163880213672">దిగుమతి చేసి <ph name="CERT_GROUP" />‌కు చేర్చండి</translation>
@@ -4843,7 +4840,6 @@
 <translation id="6247557882553405851">Google Password Manager</translation>
 <translation id="6248988683584659830">సెర్చ్ సెట్టింగ్‌లు</translation>
 <translation id="6250186368828697007">మీరు స్క్రీన్‌ను షేర్ చేస్తున్నప్పుడు వివరాలు దాచబడతాయి</translation>
-<translation id="6250887692313997958">స్ప్లిట్ వ్యూకు జోడించడానికి ఒక ట్యాబ్‌ను ఎంచుకోండి</translation>
 <translation id="6251870443722440887">GDI నిర్వహించేవి</translation>
 <translation id="6251924700383757765">గోప్యతా పాలసీ</translation>
 <translation id="6253801023880399036">పాస్‌వర్డ్‌లు <ph name="GOOGLE_PASSWORD_MANAGER" />‌లో సేవ్ చేయబడ్డాయి.</translation>
@@ -5359,7 +5355,6 @@
 <translation id="6802031077390104172"><ph name="USAGE" /> (<ph name="OID" />)</translation>
 <translation id="6803766346203101854">మీ పరికరంలో డేటాను సేవ్ చేయడానికి ఈ సైట్‌కు అనుమతి ఉంది.</translation>
 <translation id="6805478749741295868">ఇది ప్రయోగాత్మక AI ఫీచర్, ఇది ఇచ్చే సమాధానాలన్నీ నూటికి నూరు శాతం సరైనవే అని చెప్పలేము.</translation>
-<translation id="6805817411033102703">షేర్డ్ ట్యాబ్ గ్రూప్‌ల ఫీడ్‌బ్యాక్</translation>
 <translation id="6807225474325352189">మీడియా కంట్రోల్స్‌పై క్లిక్ చేయండి</translation>
 <translation id="6808039367995747522">కొనసాగించడానికి, మీ సెక్యూరిటీ కీని చొప్పించి, తాకండి.</translation>
 <translation id="6808166974213191158">ChromeOS Flex సిస్టమ్ ఇమేజ్ రైటర్</translation>
@@ -6394,7 +6389,6 @@
 <translation id="79312157130859720"><ph name="APP_NAME" /> మీ స్క్రీన్ మరియు ఆడియోను షేర్ చేస్తోంది.</translation>
 <translation id="7933314993013528982">{NUM_TABS,plural, =1{సైట్‌ను అన్‌మ్యూట్ చేయి}other{సైట్‌లను అన్‌మ్యూట్ చేయి}}</translation>
 <translation id="7933486544522242079">సేవ్ చేసి, షేర్ చేయండి</translation>
-<translation id="7933518760693751884">తర్వాతి అవసరాల కోసం పేజీని సేవ్ చేయడానికి, బుక్‌మార్క్ చిహ్నాన్ని క్లిక్ చేయండి</translation>
 <translation id="7935072572536724392">ఆటోమేటిక్ పాస్‌వర్డ్ మార్పు విఫలమైంది</translation>
 <translation id="7936195481975600746">మీ స్క్రీన్‌ను షేర్ చేయడానికి, మీ సిస్టమ్ సెలెక్టర్‌ను ఉపయోగించండి</translation>
 <translation id="7937809006412909895">సమస్య విశ్లేషణలకు సంబంధించిన డేటాను కలెక్ట్ చేస్తోంది</translation>
@@ -7505,7 +7499,6 @@
 <translation id="9113240369465613386">బేసి సంఖ్య పేజీలు మాత్రమే</translation>
 <translation id="9113469270512809735">ఇటీవల మూసివేసిన ఐటెమ్‌లను టోగుల్ చేయండి</translation>
 <translation id="9113529408970052045">ఏదైనా సైట్‌లోని టెక్స్ట్ బాక్స్‌ను తక్కువ కంటెంట్‌తో నింపగలిగినప్పుడు, "రాయడంలో సహాయం పొందండి" ఫీచర్ ఆటోమేటిక్‌గా తెరుచుకోగలదు</translation>
-<translation id="9114210796909453187">మీ స్ప్లిట్ వ్యూను పూర్తి చేయండి</translation>
 <translation id="9114663181201435112">సులభంగా సైన్ ఇన్ చేయండి</translation>
 <translation id="9115675100829699941">&amp;బుక్‌మార్క్‌లు</translation>
 <translation id="9116366756388192417">ఒక సబ్జెక్ట్‌ను ఎంచుకోండి</translation>

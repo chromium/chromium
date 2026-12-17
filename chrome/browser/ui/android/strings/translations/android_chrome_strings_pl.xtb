@@ -128,6 +128,7 @@ W <ph name="BEGIN_LINK2" />usługach Google<ph name="END_LINK2" /> znajdziesz w
 <translation id="1437543266176261764">Działa w <ph name="APP_NAME" /></translation>
 <translation id="1452651021404174820">Wybierz urządzenie</translation>
 <translation id="1455845192930279203">Czy mimo to chcesz pobrać plik „<ph name="FILE_NAME" />” (<ph name="FILE_SIZE" />) z <ph name="DOWNLOAD_DOMAIN" />?</translation>
+<translation id="1458392174670503936">Spraw, aby przeglądarka Chrome była Twoja, i zabierz ją ze sobą</translation>
 <translation id="1460751212339734034">Oszczędzaj czas, pisz mniej</translation>
 <translation id="146522654774760805">Hasła i autouzupełnianie</translation>
 <translation id="1466383950273130737">Wybierz język Chrome</translation>
@@ -856,6 +857,7 @@ Twoje zaszyfrowane dane może odczytać tylko osoba znająca hasło wielowyrazow
 <translation id="4320177379694898372">Brak połączenia z internetem</translation>
 <translation id="4326079409704643112">Potwierdź swoją tożsamość, aby móc zapisywać dane z Chrome na koncie Google i ich używać</translation>
 <translation id="4335835283689002019">Bezpieczne przeglądanie jest wyłączone</translation>
+<translation id="4340891501470176587">Zaloguj się w Chrome, aby mieć dostęp do zakładek, haseł oraz innych ustawień i danych na wszystkich swoich urządzeniach</translation>
 <translation id="4343250402091037179">Aby wyszukać coś w określonej witrynie lub w określonej części Chrome, wpisz odpowiedni skrót na pasku adresu i dodaj wybrany skrót klawiszowy.</translation>
 <translation id="4349691813584114052">Nie można ponownie otworzyć kart</translation>
 <translation id="4351244548802238354">Zamknij okno</translation>

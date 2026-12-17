@@ -416,6 +416,7 @@
 <translation id="5152381187352661267">Chrome-дағы дағдылар</translation>
 <translation id="5163087008893166964">Chrome браузеріне қош келдіңіз! Жаңа браузер терезесі ашылды.</translation>
 <translation id="5166439563123238795">Chrome қолыңызды бақылауға рұқсат сұрайды.</translation>
+<translation id="5168954962162525521">Осы бет жайында сұрақ қойыңыз</translation>
 <translation id="5169778651486082413">Құпия сөздерді телефондағы Chrome-мен пайдаланыңыз</translation>
 <translation id="5170938038195470297">Профиліңізді пайдалану мүмкін емес, себебі ол жаңарақ Google Chrome нұсқасынан.
 
@@ -866,6 +867,7 @@ Google Chrome параметрлеріңізді қалпына келтіре �
 <translation id="93760716455950538">ChromeOS Flex операциялық жүйесін өшіріп қосу</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Қойындыны Google Search-пен бөлісуді тоқтату}other{# қойындыны Google Search-пен бөлісуді тоқтату}}</translation>
 <translation id="945522503751344254">Пікір жіберу</translation>
+<translation id="977913350136942227">Google Lens-ді жабу</translation>
 <translation id="983803489796659991">Орнатылмады, себебі жаңарту серверінде қолданбаға арналған хештеу деректері жоқ.</translation>
 <translation id="989816563149873169"><ph name="SHORTCUT" /> арқылы Chrome профильдерін ауыстыруға болады.</translation>
 </translationbundle>

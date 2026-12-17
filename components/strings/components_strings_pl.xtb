@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Wczytaj stronę później</translation>
 <translation id="1010225406377140704">Skontaktuj się z nadawcą, aby poprosić o nowy link</translation>
 <translation id="1011206368273183593">Przygotowuję pliki</translation>
+<translation id="1014131330798096362">Wygląda na to, że ten wzorzec nie pasuje do prawidłowej domeny adresu e-mail. Użytkownicy mogą nie być w stanie się zalogować lub mogą zostać wylogowani.</translation>
 <translation id="1014509239502131234">Cofam wynik</translation>
 <translation id="1015730422737071372">Podaj dodatkowe informacje</translation>
 <translation id="1016671033299705843">Bezpiecznie dodaj prawo jazdy</translation>
@@ -2209,6 +2210,7 @@ Uruchamianie aplikacji może potrwać dłużej niż zwykle.</translation>
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Rzeczywistość wirtualna</translation>
 <translation id="4671339777629075741">Koperta DL</translation>
+<translation id="4673368870541813206">Dane są wysyłane przez stronę internetową</translation>
 <translation id="4675391562155186035">Klucz dostępu • Twój profil Chrome</translation>
 <translation id="467662567472608290">Ten serwer nie mógł udowodnić, że należy do <ph name="DOMAIN" />. Jego certyfikat bezpieczeństwa ma błędy. Może to być spowodowane błędną konfiguracją lub przechwyceniem połączenia przez atakującego.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> chce odpowiadać na zdarzenia dotyczące ułatwień dostępu</translation>
@@ -3067,6 +3069,7 @@ Uruchamianie aplikacji może potrwać dłużej niż zwykle.</translation>
 <translation id="6060009363608157444">Nieprawidłowy tryb DnsOverHttps.</translation>
 <translation id="6062405040252994646">Narzędzie</translation>
 <translation id="6062937464449575061">Wyłącz śledzenie ceny</translation>
+<translation id="6067868180164676527"><ph name="DOCUMENT_TITLE" />, <ph name="DOCUMENT_DETAILS" />, <ph name="SHORT_URL" /></translation>
 <translation id="6069343053547121389">Zadaj pytania dotyczące tej karty w trybie AI</translation>
 <translation id="6070432475334343308">Co najmniej 1 plik nie został przesłany do folderu <ph name="FOLDER_NAME" /> w usłudze <ph name="CLOUD_PROVIDER" /></translation>
 <translation id="6071503852498277813">Usługa parsera zakładek treści</translation>
@@ -3305,6 +3308,7 @@ Uruchamianie aplikacji może potrwać dłużej niż zwykle.</translation>
 <translation id="6446608382365791566">Dodaj więcej informacji</translation>
 <translation id="6447842834002726250">Pliki cookie</translation>
 <translation id="6448371595882710519">Więcej informacji o zarządzaniu danymi</translation>
+<translation id="6449111415641327648">Zadaj własne pytanie</translation>
 <translation id="6450077999570164268">Quarto</translation>
 <translation id="6450212216969386944">Koperta Chou 40</translation>
 <translation id="6451458296329894277">Potwierdź ponowne przesłanie formularza</translation>
@@ -4474,6 +4478,7 @@ Dodatkowe informacje:
 <translation id="8406071103346257942">zaprzestać używania blokady ekranu do wypełniania haseł</translation>
 <translation id="8407618705357144341">Dołączenie do Microsoft Entra:</translation>
 <translation id="8409413588194360210">moduły do obsługi płatności</translation>
+<translation id="8410622133567216434">Treści wysyłane przez strony, które odwiedzasz w określonych witrynach, takie jak żądania w tle, wpisy w formularzach lub prompty, są wysyłane do Google Cloud lub innych firm do analizy. Zgodnie z zasadami obowiązującymi w Twojej organizacji dane mogą być skanowane pod kątem treści poufnych lub przechowywane do sprawdzenia przez administratora.</translation>
 <translation id="8410956920192583322">Miesięcznie lub w 4 ratach</translation>
 <translation id="8412145213513410671">Awarie (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Musisz dwukrotnie wpisać to samo hasło wielowyrazowe.</translation>

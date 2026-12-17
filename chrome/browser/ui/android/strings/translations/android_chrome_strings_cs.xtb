@@ -857,6 +857,7 @@ Vaše šifrovaná data mohou číst pouze uživatelé, kteří mají vaši heslo
 <translation id="4326079409704643112">Pokud chcete používat a ukládat data prohlížeče Chrome ve svém účtu Google, ověřte svou totožnost</translation>
 <translation id="4335835283689002019">Bezpečné prohlížení je vypnuté</translation>
 <translation id="4343250402091037179">Pokud chcete prohledat konkrétní web nebo část Chromu, zadejte do adresního řádku jejich zkratku a poté stiskněte svoji preferovanou klávesovou zkratku.</translation>
+<translation id="4349691813584114052">Karty nelze znovu otevřít</translation>
 <translation id="4351244548802238354">Zavřít dialogové okno</translation>
 <translation id="4352287748243729941">Použít heslo <ph name="PROVIDER" />?</translation>
 <translation id="4355272626458588338">Na stránky, které si přidáte do záložek, se budete moci snadno rychle vrátit</translation>
@@ -1564,6 +1565,7 @@ Některé weby mohou například na tento požadavek reagovat tak, že vám zobr
 <translation id="6965382102122355670">OK</translation>
 <translation id="6965978654500191972">Zařízení</translation>
 <translation id="6968350777423863208">{NUMBER_OF_TABS,plural, =1{Zobrazit <ph name="TABS_COUNT_ONE" /> standardní kartu s novou aktivitou ve sdílených skupinách karet}few{Zobrazit <ph name="TABS_COUNT_MANY" /> standardní karty s novou aktivitou ve sdílených skupinách karet}many{Zobrazit <ph name="TABS_COUNT_MANY" /> standardní karty s novou aktivitou ve sdílených skupinách karet}other{Zobrazit <ph name="TABS_COUNT_MANY" /> standardních karet s novou aktivitou ve sdílených skupinách karet}}</translation>
+<translation id="6970220839340059505">Kartu nelze znovu otevřít</translation>
 <translation id="6971555615916967190">Nastavení režimu čtení je otevřené do poloviny výšky</translation>
 <translation id="6971862865055170158">Neschválit</translation>
 <translation id="6976223255612495095"><ph name="TAB_TITLE" />, nová nebo aktualizovaná karta</translation>

@@ -5,6 +5,7 @@
 <translation id="1275718070701477396">انتخاب شد</translation>
 <translation id="1356944128023012143">فهرست دستگاه‌های همگام‌سازی‌شده و برگه‌های انتخاب‌شده از آن دستگاه‌ها برای بازیابی در گردش کار بازیابی جدید بسته شد.</translation>
 <translation id="1816430105422765050">در این گزینه منو، به دیگر دستگاه‌های همگام‌سازی‌شده بروید.</translation>
+<translation id="2279895109976596821">انتخاب گروه زبانه <ph name="GROUP_TITLE" /></translation>
 <translation id="2575169127313449202">می‌توانید زبانه‌ها را از دستگاه فهرست‌شده در زیر دریافت کنید</translation>
 <translation id="3575801299326994724">برگه‌های انتخاب‌شده را برای بازیابی از دستگاه انتخاب‌شده کنونی مرور کنید.</translation>
 <translation id="3665329097964129553">{TABS_COUNT,plural, =1{<ph name="TABS_COUNT_ONE" /> زبانه، آخرین به‌روزرسانی: <ph name="TIME_SINCE_MODIFIED" />}one{<ph name="TABS_COUNT_MANY" /> زبانه، آخرین به‌روزرسانی: <ph name="TIME_SINCE_MODIFIED" />}other{<ph name="TABS_COUNT_MANY" /> زبانه، آخرین به‌روزرسانی: <ph name="TIME_SINCE_MODIFIED" />}}</translation>
@@ -21,4 +22,5 @@
 <translation id="7927711904086083099">انتخاب نشده</translation>
 <translation id="8003146088970081079">دستگاه موردنظر را برای دریافت زبانه‌ها انتخاب کنید</translation>
 <translation id="8019269305087157499">باز کردن از</translation>
+<translation id="8534376667493353823">درحال‌حاضر باز است</translation>
 </translationbundle>

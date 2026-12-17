@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">Закрити картку.</translation>
 <translation id="4861953997778766866">Усі користувачі можуть вносити зміни в спільні групи вкладок</translation>
 <translation id="4871719318659334896">Закрити групу</translation>
+<translation id="4873349390401707819">Додайте вкладки в пошуковий запит</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{Відновити й відкрити групу "<ph name="TITLE_OF_GROUP" />" з <ph name="TABS_COUNT_ONE" /> вкладкою; колір: <ph name="COLOR_NAME" />.}one{Відновити й відкрити групу "<ph name="TITLE_OF_GROUP" />" з <ph name="TABS_COUNT_MANY" /> вкладкою; колір: <ph name="COLOR_NAME" />.}few{Відновити й відкрити групу "<ph name="TITLE_OF_GROUP" />" з <ph name="TABS_COUNT_MANY" /> вкладками; колір: <ph name="COLOR_NAME" />.}many{Відновити й відкрити групу "<ph name="TITLE_OF_GROUP" />" з <ph name="TABS_COUNT_MANY" /> вкладками; колір: <ph name="COLOR_NAME" />.}other{Відновити й відкрити групу "<ph name="TITLE_OF_GROUP" />" з <ph name="TABS_COUNT_MANY" /> вкладки; колір: <ph name="COLOR_NAME" />.}}</translation>
 <translation id="4881695831933465202">Відкрити</translation>
 <translation id="4894777338623123366">Показ екрана з вкладкою</translation>

@@ -128,6 +128,7 @@
 <translation id="1437543266176261764">Կատարվում է <ph name="APP_NAME" />-ում</translation>
 <translation id="1452651021404174820">Ընտրեք սարք</translation>
 <translation id="1455845192930279203">Ներբեռնե՞լ «<ph name="FILE_NAME" />» ֆայլը (<ph name="FILE_SIZE" />) <ph name="DOWNLOAD_DOMAIN" /> կայքից</translation>
+<translation id="1458392174670503936">Անհատականացրեք Chrome-ը և օգտագործեք այն ձեր բոլոր սարքերում</translation>
 <translation id="1460751212339734034">Տնտեսեք ժամանակը, մուտքագրեք ավելի քիչ</translation>
 <translation id="146522654774760805">Գաղտնաբառեր և ինքնալրացում</translation>
 <translation id="1466383950273130737">Ընտրեք Chrome-ի լեզուն</translation>
@@ -856,6 +857,7 @@
 <translation id="4320177379694898372">Համացանցի կապակցում չկա</translation>
 <translation id="4326079409704643112">Հաստատեք ձեր ինքնությունը՝ Chrome-ի տվյալները ձեր Google հաշվում օգտագործելու և պահելու համար</translation>
 <translation id="4335835283689002019">Ապահով դիտարկումն անջատված է</translation>
+<translation id="4340891501470176587">Մուտք գործեք Chrome՝ ձեր էջանիշները, գաղտնաբառերը և մյուս տվյալները ձեր բոլոր սարքերում օգտագործելու համար</translation>
 <translation id="4343250402091037179">Որոշակի կայքում կամ Chrome-ի որևէ բաժնում որոնում կատարելու համար հասցեագոտում մուտքագրեք համապատասխան դյուրանցումը, ապա՝ ձեր նախընտրած ստեղնային դյուրանցումը։</translation>
 <translation id="4351244548802238354">Փակել երկխոսությունը</translation>
 <translation id="4352287748243729941">Օգտագործե՞լ <ph name="PROVIDER" /> կայքի ձեր գաղտնաբառը</translation>

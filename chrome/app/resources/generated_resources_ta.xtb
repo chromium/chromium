@@ -182,7 +182,6 @@
 <translation id="1174073918202301297">”Shortcut added to”</translation>
 <translation id="1174759280027683968">Chromeமிற்குச் செல்</translation>
 <translation id="1175131936083782305">இந்த அம்சத்தை உங்கள் நிர்வாகி முடக்கியுள்ளார்.</translation>
-<translation id="1175277108283187866">தளத்திற்குச் செல்லவும் அல்லது முகவரிப் பட்டியில் தேடவும்</translation>
 <translation id="1175364870820465910">&amp;அச்சிடு...</translation>
 <translation id="1176471985365269981">உங்கள் சாதனத்தில் உள்ள ஃபைல்களிலோ ஃபோல்டர்களிலோ மாற்றம் செய்ய அனுமதி இல்லாத தளங்கள்</translation>
 <translation id="1177548198167638471">மீண்டும் கேட்காதே</translation>
@@ -762,7 +761,6 @@
 <translation id="1812027881030482584"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> ஐப் பயன்படுத்தி <ph name="SITE_ETLD_PLUS_ONE" /> ஐத் தொடர முடியாது</translation>
 <translation id="1812284620455788548"><ph name="TAB_NAME" /> உலாவிப் பக்கத்தை அலைபரப்புகிறது</translation>
 <translation id="1813278315230285598">சேவைகள்</translation>
-<translation id="1813828404076816564">பகிர்ந்த பக்கக் குழுக்கள் அம்சம் குறித்த கருத்தை அனுப்ப கருத்து பட்டனைத் தேர்ந்தெடுக்கவும்</translation>
 <translation id="1815083418640426271">எளிய உரையாக ஒட்டு</translation>
 <translation id="181577467034453336">மேலும் <ph name="NUMBER_OF_VIEWS" />...</translation>
 <translation id="1817871734039893258">Microsoft File Recovery</translation>
@@ -2717,7 +2715,6 @@
 <translation id="3856902135796972992">இந்தத் தளத்திற்குக் கூடுதல் நடவடிக்கை தேவை. அதைப் பக்கத்தில் நிறைவுசெய்வதன் மூலம் கடவுச்சொல் மாற்றத்தை நிறைவுசெய்யுங்கள்.</translation>
 <translation id="3858860766373142691">பெயர்</translation>
 <translation id="385939467708172187">வலிமையான கடவுச்சொல்லைப் பயன்படுத்துங்கள்</translation>
-<translation id="3859869403161297890">பகிர்ந்த பக்கக் குழுக்கள் குறித்த உங்கள் கருத்தை இங்கே அனுப்பலாம்</translation>
 <translation id="386009056910366930">“<ph name="GROUP_NAME" />” பக்கக் குழுவை நிர்வகியுங்கள்</translation>
 <translation id="3861977424605124250">தொடங்கும்போது காட்டு</translation>
 <translation id="3863215163880213672">பதிவேற்றி <ph name="CERT_GROUP" /> இல் சேர்க்கும்</translation>
@@ -4847,7 +4844,6 @@
 <translation id="6247557882553405851">Google Password Manager</translation>
 <translation id="6248988683584659830">தேடல் அமைப்புகள்</translation>
 <translation id="6250186368828697007">திரையைப் பகிரும்போது விவரங்கள் மறைக்கப்படும்</translation>
-<translation id="6250887692313997958">காட்சிப் பிரிப்பில் சேர்ப்பதற்கான பக்கத்தைத் தேர்வுசெய்யுங்கள்</translation>
 <translation id="6251870443722440887">GDI ஹேண்டில்ஸ்</translation>
 <translation id="6251924700383757765">தனியுரிமைக் கொள்கை</translation>
 <translation id="6253801023880399036">கடவுச்சொற்கள் <ph name="GOOGLE_PASSWORD_MANAGER" /> இல் சேமிக்கப்படுகின்றன.</translation>
@@ -5363,7 +5359,6 @@
 <translation id="6802031077390104172"><ph name="USAGE" /> (<ph name="OID" />)</translation>
 <translation id="6803766346203101854">உங்கள் சாதனத்தில் தரவைச் சேமிக்க இந்தத் தளம் அனுமதிக்கப்பட்டுள்ளது.</translation>
 <translation id="6805478749741295868">இது பரிசோதனைக் கட்டத்தில் உள்ள AI அம்சம் என்பதால் சில சமயங்களில் சரியாகச் செயல்படாமல் போகலாம்.</translation>
-<translation id="6805817411033102703">பகிர்ந்த பக்கக் குழுக்கள் குறித்த கருத்து</translation>
 <translation id="6807225474325352189">மீடியா கன்ட்ரோல்களைக் கிளிக் செய்யவும்</translation>
 <translation id="6808039367995747522">தொடர உங்கள் பாதுகாப்பு விசையைச் செருகி, தொடவும்</translation>
 <translation id="6808166974213191158">ChromeOS Flex சிஸ்டம் இமேஜ் ரைட்டர்</translation>
@@ -6398,7 +6393,6 @@
 <translation id="79312157130859720"><ph name="APP_NAME" /> உங்கள் திரையையும் ஆடியோவையும் பகிர்கிறது.</translation>
 <translation id="7933314993013528982">{NUM_TABS,plural, =1{தளத்தின் ஒலியை இயக்கு}other{தளங்களின் ஒலியை இயக்கு}}</translation>
 <translation id="7933486544522242079">&amp;சேமித்துப் பகிர்</translation>
-<translation id="7933518760693751884">பக்கத்தைப் பின்னர் பார்ப்பதற்காகச் சேமிக்க புக்மார்க் ஐகானைக் கிளிக் செய்யவும்</translation>
 <translation id="7935072572536724392">தானியங்குக் கடவுச்சொல் மாற்றம் தோல்வியடைந்தது</translation>
 <translation id="7936195481975600746">திரையைப் பகிர உங்கள் சிஸ்டத்தின் திரைத் தேர்வுக் கருவியைப் பயன்படுத்தவும்</translation>
 <translation id="7937809006412909895">பிழை கண்டறிதல் தரவைச் சேகரிக்கிறது</translation>
@@ -7512,7 +7506,6 @@
 <translation id="9113240369465613386">ஒற்றை எண் பக்கங்கள் மட்டும்</translation>
 <translation id="9113469270512809735">சமீபத்தில் மூடியவற்றைக் காட்டு</translation>
 <translation id="9113529408970052045">தளத்தில் உள்ள வாக்கியப் பெட்டியில் சிறிய அளவிலான உள்ளடக்கம் நிரப்பப்படும்போது “எழுத எனக்கு உதவு” அம்சம் தானாகத் திறக்கப்படும்</translation>
-<translation id="9114210796909453187">காட்சிப் பிரிப்பை நிறைவுசெய்யுங்கள்</translation>
 <translation id="9114663181201435112">எளிதாக உள்நுழையலாம்</translation>
 <translation id="9115675100829699941">&amp;புக்மார்க்குகள்</translation>
 <translation id="9116366756388192417">தலைப்பைத் தேர்வுசெய்யுங்கள்</translation>

@@ -182,7 +182,6 @@
 <translation id="1174073918202301297">Прекият път бе добавен</translation>
 <translation id="1174759280027683968">Към Chrome</translation>
 <translation id="1175131936083782305">Администраторът ви е деактивирал тази функция.</translation>
-<translation id="1175277108283187866">Посетете сайт или потърсете в адресната лента</translation>
 <translation id="1175364870820465910">&amp;Печат...</translation>
 <translation id="1176471985365269981">Сайтове без разрешение за редактиране на файловете и папките на устройството</translation>
 <translation id="1177548198167638471">Без повторно питане</translation>
@@ -763,7 +762,6 @@
 <translation id="1812027881030482584"><ph name="SITE_ETLD_PLUS_ONE" /> не може да продължи да използва <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="1812284620455788548">Предава се <ph name="TAB_NAME" /></translation>
 <translation id="1813278315230285598">Услуги</translation>
-<translation id="1813828404076816564">Изберете бутона за отзиви, за да изпратите отзиви относно функцията за споделени групи раздели</translation>
 <translation id="1815083418640426271">Поставяне като неформатиран текст</translation>
 <translation id="181577467034453336">Още <ph name="NUMBER_OF_VIEWS" />...</translation>
 <translation id="1817871734039893258">Възстановяване на файл от Microsoft</translation>
@@ -2719,7 +2717,6 @@
 <translation id="3856902135796972992">Този сайт изисква допълнително действие. Изпълнете го на страницата, за да може промяната на паролата да бъде завършена.</translation>
 <translation id="3858860766373142691">Име</translation>
 <translation id="385939467708172187">Използване на надеждна парола</translation>
-<translation id="3859869403161297890">Тук можете да изпратите отзивите си за споделените групи раздели</translation>
 <translation id="386009056910366930">Управление на групата раздели „<ph name="GROUP_NAME" />“</translation>
 <translation id="3861977424605124250">Показване при стартиране</translation>
 <translation id="3863215163880213672">Импортиране и обвързване с(ъс) „<ph name="CERT_GROUP" />“</translation>
@@ -4858,7 +4855,6 @@ Chrome Root Program има доверие, и постоянно се подла
 <translation id="6247557882553405851">Google Мениджър на паролите</translation>
 <translation id="6248988683584659830">Търсене в „Настройки“</translation>
 <translation id="6250186368828697007">Подробностите са скрити, когато споделяте екрана си</translation>
-<translation id="6250887692313997958">Изберете раздел, който да добавите към разделен изглед</translation>
 <translation id="6251870443722440887">Манипулатори за GDI обекти</translation>
 <translation id="6251924700383757765">Декларация за поверителност</translation>
 <translation id="6253801023880399036">Паролите се запазват в <ph name="GOOGLE_PASSWORD_MANAGER" />.</translation>
@@ -5374,7 +5370,6 @@ Chrome Root Program има доверие, и постоянно се подла
 <translation id="6802031077390104172"><ph name="USAGE" /> (<ph name="OID" />)</translation>
 <translation id="6803766346203101854">Този сайт има разрешение да запазва данни на устройството ви.</translation>
 <translation id="6805478749741295868">Това е експериментална функция с AI и понякога греши.</translation>
-<translation id="6805817411033102703">Отзиви за споделените групи раздели</translation>
 <translation id="6807225474325352189">Кликнете върху „Контроли за мултимедията“</translation>
 <translation id="6808039367995747522">За да продължите, поставете и докоснете ключа си за сигурност</translation>
 <translation id="6808166974213191158">Запис на системни изображения на ChromeOS Flex</translation>
@@ -6413,7 +6408,6 @@ Chrome Root Program има доверие, и постоянно се подла
 <translation id="79312157130859720"><ph name="APP_NAME" /> споделя екрана и звука ви.</translation>
 <translation id="7933314993013528982">{NUM_TABS,plural, =1{Включване отново на звука на сайта}other{Включване отново на звука на сайтовете}}</translation>
 <translation id="7933486544522242079">&amp;Запазване и споделяне</translation>
-<translation id="7933518760693751884">За да запазите страница за по-късно, кликнете върху иконата за добавяне на отметка</translation>
 <translation id="7935072572536724392">Автоматичната промяна на паролата не бе успешна</translation>
 <translation id="7936195481975600746">За да споделите екрана си, използвайте системния инструмент за избор на екран</translation>
 <translation id="7937809006412909895">Събират се диагностични данни</translation>
@@ -7529,7 +7523,6 @@ Chrome Root Program има доверие, и постоянно се подла
 <translation id="9113240369465613386">Само нечетните страници</translation>
 <translation id="9113469270512809735">Превключване на наскоро затворените елементи</translation>
 <translation id="9113529408970052045">„Помощ при писане“ може да се отвори автоматично, когато текстово поле на даден сайт може да бъде попълнено с кратък текст</translation>
-<translation id="9114210796909453187">Завършване на режима на разделен изглед</translation>
 <translation id="9114663181201435112">Лесно влизане в профила ви</translation>
 <translation id="9115675100829699941">&amp;Отметки</translation>
 <translation id="9116366756388192417">Изберете тема</translation>

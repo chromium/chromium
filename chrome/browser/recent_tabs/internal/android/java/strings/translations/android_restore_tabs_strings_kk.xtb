@@ -5,6 +5,7 @@
 <translation id="1275718070701477396">Таңдалған</translation>
 <translation id="1356944128023012143">Синхрондалған құрылғылар мен осы құрылғылардан таңдалған жаңа қалпына келтіру жұмыс ағынында қалпына келтірілетін қойындылар тізімі жабық.</translation>
 <translation id="1816430105422765050">Осы мәзір элементі астындағы басқа синхрондалған құрылғыларға өзгертіңіз.</translation>
+<translation id="2279895109976596821"><ph name="GROUP_TITLE" /> қойындылар тобын таңдау</translation>
 <translation id="2575169127313449202">Төменде тізімделген құрылғыдан қойындыларды алуға болады</translation>
 <translation id="3575801299326994724">Қазір таңдалған құрылғыдан қалпына келтірілетін таңдалған қойындыларды қарап шығыңыз.</translation>
 <translation id="3665329097964129553">{TABS_COUNT,plural, =1{<ph name="TABS_COUNT_ONE" /> қойынды, соңғы жаңартылған: <ph name="TIME_SINCE_MODIFIED" />}other{<ph name="TABS_COUNT_MANY" /> қойынды, соңғы жаңартылған: <ph name="TIME_SINCE_MODIFIED" />}}</translation>
@@ -21,4 +22,5 @@
 <translation id="7927711904086083099">Таңдалмаған</translation>
 <translation id="8003146088970081079">Қойындыларды алғыңыз келетін құрылғыны таңдау</translation>
 <translation id="8019269305087157499">Ашу</translation>
+<translation id="8534376667493353823">Ашық</translation>
 </translationbundle>

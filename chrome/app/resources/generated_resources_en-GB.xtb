@@ -16,6 +16,7 @@
 <translation id="1008261151167010035"><ph name="BRAND" /> remembers how you signed in and automatically signs you in when possible. When off, you'll be asked for confirmation every time.</translation>
 <translation id="1008557486741366299">Not Now</translation>
 <translation id="100881991356161927">Site name</translation>
+<translation id="1009435228598430690">Shared tabs: <ph name="COUNT" /></translation>
 <translation id="1010833424573920260">{NUM_PAGES,plural, =1{Page Unresponsive}other{Pages Unresponsive}}</translation>
 <translation id="1011431628606634753">Change your recovery PIN for Google Password Manager</translation>
 <translation id="1015318665228971643">Edit Folder Name</translation>
@@ -95,6 +96,8 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="1086486568852410168">Search with Google Lens</translation>
 <translation id="1090126737595388931">No Background Apps Running</translation>
 <translation id="109038914521989341">Please enter a reason for copying this data:</translation>
+<translation id="1092336815781089546">Turn off to switch your page to Focus</translation>
+<translation id="1092750063697752984">Your phone uses a different account with more saved info. To bring that account to this computer, create a profile in a new window. Your current tabs stay open.</translation>
 <translation id="1094158807129647987">Ask About “<ph name="SELECTION" />”</translation>
 <translation id="1095879482467973146">Google Password Manager on the web</translation>
 <translation id="1097016918605049747">This page couldn't be translated</translation>
@@ -110,6 +113,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="1108938384783527433">History sync</translation>
 <translation id="1109482864356262001">Features that need motion or light sensors won't work</translation>
 <translation id="1110155001042129815">Wait</translation>
+<translation id="1110313526420181175">Change to the account on another device</translation>
 <translation id="111168944932507021">Focus on tab group</translation>
 <translation id="1112227834592480032">Select the Google Lens button, then click and drag over a problem</translation>
 <translation id="1112420131909513020">Background tab is using Bluetooth</translation>
@@ -178,7 +182,6 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="1174073918202301297">Shortcut added</translation>
 <translation id="1174759280027683968">Go to Chrome</translation>
 <translation id="1175131936083782305">Your administrator has disabled this feature.</translation>
-<translation id="1175277108283187866">Visit a site or start a search in the address bar</translation>
 <translation id="1175364870820465910">&amp;Print...</translation>
 <translation id="1176471985365269981">Not allowed to edit files or folders on your device</translation>
 <translation id="1177548198167638471">Don't ask again</translation>
@@ -236,6 +239,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="1227260640693522019">Castle</translation>
 <translation id="1227660082540388410">Edit passkey</translation>
 <translation id="1227993798763400520">Failed to cast. Please try again.</translation>
+<translation id="123061949293974774">Switch back to <ph name="PRESET_NAME" /></translation>
 <translation id="1230961867057865279">Page not in <ph name="LANGUAGE" /></translation>
 <translation id="1231489110997683307">Page not in <ph name="LANGUAGE" /></translation>
 <translation id="1231572247662419826">Sites can ask to capture and use your mouse input</translation>
@@ -388,6 +392,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="1417428793154876133">{NUM_APPS,plural, =1{Remove app}other{Remove apps}}</translation>
 <translation id="1419086691207546433">Add extensions to stay organised, simplify tasks and enhance your browsing</translation>
 <translation id="1419274664315195766">Last update check:</translation>
+<translation id="14201241782450007">Your tablet uses a different account with more saved info. You can also use that account on this computer. Your current tabs stay open.</translation>
 <translation id="1421334842435688311">Cellular Location Info</translation>
 <translation id="1421514190500081936">Please enter a reason for downloading this data:</translation>
 <translation id="1422159345171879700">Load Unsafe Scripts</translation>
@@ -485,6 +490,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="1512642802859169995"><ph name="FILE_NAME" /> is encrypted. Ask its owner to decrypt it.</translation>
 <translation id="151501797353681931">Imported from Safari</translation>
 <translation id="1517467582299994451">To cast with a code, turn on Chrome browser sync settings</translation>
+<translation id="1518936887781519196">Edited · <ph name="WIDGET_SUMMARY" /></translation>
 <translation id="1521442365706402292">Manage certificates</translation>
 <translation id="1524903662136734524">Add from Drive</translation>
 <translation id="1526274304859009691">Sign in to get your extensions and more from <ph name="DEVICE" /></translation>
@@ -755,7 +761,6 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="1812027881030482584"><ph name="SITE_ETLD_PLUS_ONE" /> can't continue using <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="1812284620455788548">Casting <ph name="TAB_NAME" /></translation>
 <translation id="1813278315230285598">Services</translation>
-<translation id="1813828404076816564">Select the feedback button to send feedback regarding the shared tab groups feature</translation>
 <translation id="1815083418640426271">Paste as Plain Text</translation>
 <translation id="181577467034453336"><ph name="NUMBER_OF_VIEWS" /> more...</translation>
 <translation id="1817871734039893258">Microsoft File Recovery</translation>
@@ -812,6 +817,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="1869433484041798909">Bookmark button</translation>
 <translation id="1871098866036088250">Open in Chrome browser</translation>
 <translation id="1871131409931646355">Full download history</translation>
+<translation id="1871706713528993521">The search box and your shortcuts</translation>
 <translation id="1872846000961079826">During the password change, content from password pages and related info are sent to Google and can be reviewed by humans to improve the quality of this feature</translation>
 <translation id="1873513359268939357">Outlook calendar</translation>
 <translation id="1873920700418191231">Allow permissions again for <ph name="WEBSITE" /></translation>
@@ -1553,6 +1559,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="268053382412112343">Hi&amp;story</translation>
 <translation id="2683638487103917598">Folder sorted</translation>
 <translation id="2690024944919328218">Show language options</translation>
+<translation id="2691456337999647108">Protected video can't be cast</translation>
 <translation id="2692901429679246677">Aqua</translation>
 <translation id="2694330288297637442">Working on task. Ask Gemini</translation>
 <translation id="2695943520968279338">Discover extensions</translation>
@@ -1928,6 +1935,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="3088052000289932193">Site is using MIDI</translation>
 <translation id="3088325635286126843">&amp;Rename...</translation>
 <translation id="3089137131053189723">Search cleared</translation>
+<translation id="3089311951553368322">Promo dismissed</translation>
 <translation id="3093714882666365141">Don't allow sites to install payment handlers</translation>
 <translation id="3094521107841754472">Price has changed from <ph name="PREVIOUS_PRICE" /> to <ph name="CURRENT_PRICE" />.</translation>
 <translation id="3099754485438181407">Try the new style in settings. You can always switch back to the classic look.</translation>
@@ -2261,6 +2269,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="3429174588714165399">Create a shortcut to this page</translation>
 <translation id="343084100869297747">Isolated web apps automatically follow this setting</translation>
 <translation id="3431715928297727378"><ph name="WINDOW_TITLE" /> - <ph name="MEMORY_VALUE" /> freed up</translation>
+<translation id="3433226814703931041">Change to the account on your phone</translation>
 <translation id="3434025015623587566">Google Password Manager needs more access</translation>
 <translation id="3434512374684753970">Audio and video</translation>
 <translation id="3435738964857648380">Security</translation>
@@ -2364,6 +2373,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="354949590254473526">Enter custom DNS query URL</translation>
 <translation id="3549827561154008969">Download resumed</translation>
 <translation id="3551320343578183772">Close Tab</translation>
+<translation id="3552587109852915854">Your tablet uses a different account with more saved info. To bring that account to this computer, create a profile in a new window. Your current tabs stay open.</translation>
 <translation id="3553442438687311630">Microsoft authentication</translation>
 <translation id="3554493885489666172">Your device is managed by <ph name="PROFILE_NAME" />. Administrators can access the data in any profile on this device.</translation>
 <translation id="3555812735919707620">Remove extension</translation>
@@ -2621,6 +2631,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="3786224729726357296">Delete site data and permissions for <ph name="SITE" /></translation>
 <translation id="3786890785076278600">Static line</translation>
 <translation id="3787434344076711519">Waiting for translation</translation>
+<translation id="378881628763859478">Your next meeting is tomorrow at <ph name="START_TIME" /></translation>
 <translation id="3789432704615470433">SharePoint and OneDrive files</translation>
 <translation id="3789493399245366422">fullscreen, full-screen, maximise, immersive, hide toolbar, presentation, F11</translation>
 <translation id="3789841737615482174">Install</translation>
@@ -2704,7 +2715,6 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="3856902135796972992">This site requires an additional action. Complete it on the page so that the password change can finish.</translation>
 <translation id="3858860766373142691">Name</translation>
 <translation id="385939467708172187">Use strong password</translation>
-<translation id="3859869403161297890">Send your feedback about shared tab groups here</translation>
 <translation id="386009056910366930">Manage '<ph name="GROUP_NAME" />' tab group</translation>
 <translation id="3861977424605124250">Show on startup</translation>
 <translation id="3863215163880213672">Import and bind to <ph name="CERT_GROUP" /></translation>
@@ -2817,6 +2827,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="3980708588513986958">View and manage your skills</translation>
 <translation id="398095528354975981">Hide these tabs</translation>
 <translation id="3981760180856053153">Invalid save type entered.</translation>
+<translation id="398335557938868146">Change account</translation>
 <translation id="3983586614702900908">devices from an unknown vendor</translation>
 <translation id="3984135167056005094">Do not include email address</translation>
 <translation id="398477389655464998">Copy Link to Highlight</translation>
@@ -2902,6 +2913,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Settings saved. Sync started.</translation>
+<translation id="4090539374356483788">No meetings today</translation>
 <translation id="4091346685368677743">Share with system audio. This device will be muted to prevent feedback.</translation>
 <translation id="4092709865241032354">To help Google Password Manager save your sign-in info, add your username for this site</translation>
 <translation id="4093955363990068916">Local file:</translation>
@@ -2941,6 +2953,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="4135370802895537423">Open link in right view</translation>
 <translation id="4137923333452716643">Highlight the text that you want to open in reading mode</translation>
 <translation id="413915106327509564"><ph name="WINDOW_TITLE" /> – HID device connected</translation>
+<translation id="4142827529465076053">Kept <ph name="PRESET_NAME" /></translation>
 <translation id="4146026355784316281">Always Open With System Viewer</translation>
 <translation id="4148957013307229264">Installing...</translation>
 <translation id="4150201353443180367">Display</translation>
@@ -3275,6 +3288,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="4510195992002502722">Failed to send feedback. Retrying…</translation>
 <translation id="4511344327646819192">To stop others from using your password, change it on <ph name="WEBSITE" /></translation>
 <translation id="4513946894732546136">Feedback</translation>
+<translation id="4514978952234852339">{NUM_PASSWORDS,plural, =1{# password}other{# passwords}}</translation>
 <translation id="4516395361210407049">Toolbar buttons were reset</translation>
 <translation id="4519331665958994620">Sites can ask to use your camera</translation>
 <translation id="452039078290142656">unknown devices from <ph name="VENDOR_NAME" /></translation>
@@ -3288,6 +3302,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="4531451811601110068">You can try again or contact your administrator for help</translation>
 <translation id="4532183705767666195">{COUNT,plural, =1{1 passkey}other{{COUNT} passkeys}}</translation>
 <translation id="4532646538815530781">This site is using motion sensors.</translation>
+<translation id="4533776209722472459">Keep <ph name="PRESET_NAME" /></translation>
 <translation id="4533985347672295764">CPU time</translation>
 <translation id="4535127706710932914">Default Profile</translation>
 <translation id="4538417792467843292">Delete word</translation>
@@ -3331,6 +3346,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="4580596421317071374">Passwords are saved to <ph name="GOOGLE_PASSWORD_MANAGER" /> on this device.</translation>
 <translation id="4582297591746054421">Sites usually read your clipboard for features like keeping the formatting of text that you copied</translation>
 <translation id="4582563038311694664">Reset all settings</translation>
+<translation id="458270732699112320">Create a profile for the account on another device</translation>
 <translation id="4584094413232466841">Remove this info from Chrome autofill?</translation>
 <translation id="4584770411839426377">Window</translation>
 <translation id="4584836561445313300">Your organisation will be able to see and manage any existing browsing data, such as passwords and more</translation>
@@ -3455,6 +3471,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="4710347732286177840">Select region of screen for follow-up</translation>
 <translation id="4711638718396952945">Restore settings</translation>
 <translation id="4712404868219726379">Windows Hello</translation>
+<translation id="4713137606517046007">Change to the account on your tablet</translation>
 <translation id="4713409221649555176">Delete when you close all windows</translation>
 <translation id="4714414859110184926">Get passkeys</translation>
 <translation id="4715398813921022332">Handles many tasks, so one download covers multiple features</translation>
@@ -3727,6 +3744,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="4992066212339426712">Unmute</translation>
 <translation id="4994754230098574403">Setting up</translation>
 <translation id="4995676741161760215">On, extension enabled</translation>
+<translation id="4996127101220660414">Your phone uses a different account with more saved info. You can also use that account on this computer. Your current tabs stay open.</translation>
 <translation id="4997086284911172121">No Internet connection.</translation>
 <translation id="4999850761179946438">Ask Gemini about this image</translation>
 <translation id="5001526427543320409">Third-party cookies</translation>
@@ -3872,6 +3890,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="5163910114647549394">Tab moved to end of tabstrip</translation>
 <translation id="5166614864040402649">Switch back to the side-by-side view by opening Settings, then View and select Side panel.</translation>
 <translation id="5170568018924773124">Show in folder</translation>
+<translation id="5170728736029349208">Create a profile for the account on your tablet</translation>
 <translation id="5171045022955879922">Search or type URL</translation>
 <translation id="5171343362375269016">Swapped Memory</translation>
 <translation id="5173668317844998239">Add and delete fingerprints saved on your security key</translation>
@@ -4036,6 +4055,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="5357010010552553606">Not allowed to enter full screen automatically</translation>
 <translation id="5359910752122114278">1 result</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> tab</translation>
+<translation id="5361178654165527562">Meetings for the next 7 days show up here</translation>
 <translation id="5362741141255528695">Select private key file.</translation>
 <translation id="536278396489099088">ChromeOS System State and Reports</translation>
 <translation id="5362916924854054326">Don't show SharePoint and OneDrive files</translation>
@@ -4052,6 +4072,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="5376169624176189338">Click to go back, hold to see history</translation>
 <translation id="5376931455988532197">File too large</translation>
 <translation id="5379140238605961210">Continue blocking microphone access</translation>
+<translation id="5382844068579584645">New looks and cards for this page, in your theme. Your widgets stay right below, just as they are.</translation>
 <translation id="5386856927586721327">Ask about your screen with <ph name="LENS_ICON" />Google Lens</translation>
 <translation id="5387116558048951800">Edit <ph name="CREDENTIAL_TYPE" /></translation>
 <translation id="538822246583124912">Enterprise policy changed. Experiments button added to toolbar. Click the button to open a dialogue to enable experiments.</translation>
@@ -4251,6 +4272,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="5587592231724900065">An extension is controlling this setting</translation>
 <translation id="5588712142463367677">Filter sites on page</translation>
 <translation id="5591465468509111843">Very wide</translation>
+<translation id="5592724290430498199"><ph name="FIRST_ITEM" /> · <ph name="SECOND_ITEM" /></translation>
 <translation id="5594371836748657471">Microphone is turned off in Mac system settings</translation>
 <translation id="5594899180331219722">Select file</translation>
 <translation id="5595307023264033512">Total storage used by sites: <ph name="TOTAL_USAGE" /></translation>
@@ -4516,6 +4538,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
   Public Exponent (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> bits):
   <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">Allow to save data</translation>
+<translation id="5915683862610989323">Schedule for later</translation>
 <translation id="5916664084637901428">On</translation>
 <translation id="59174027418879706">Enabled</translation>
 <translation id="5922493635960054020">Block access to the JavaScript optimiser on newly visited sites. Requires Safe Browsing</translation>
@@ -4731,6 +4754,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="6155141482566063812">Background tab is sharing your screen</translation>
 <translation id="6156323911414505561">Show bookmarks bar</translation>
 <translation id="6156863943908443225">Script cache</translation>
+<translation id="6157917544115107235">You may need to refresh the tabs for some Google apps, like Gmail or YouTube.</translation>
 <translation id="615930144153753547">Sites can show images</translation>
 <translation id="6160625263637492097">Provide certificates for authentication</translation>
 <translation id="6160887111111841751">Saved information will appear here</translation>
@@ -4819,7 +4843,6 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="6247557882553405851">Google Password Manager</translation>
 <translation id="6248988683584659830">Search settings</translation>
 <translation id="6250186368828697007">Details are hidden while you share your screen</translation>
-<translation id="6250887692313997958">Choose a tab to add to split view</translation>
 <translation id="6251870443722440887">GDI handles</translation>
 <translation id="6251924700383757765">Privacy Policy</translation>
 <translation id="6253801023880399036">Passwords are saved to <ph name="GOOGLE_PASSWORD_MANAGER" />.</translation>
@@ -4942,6 +4965,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="6390046581187330789">{COUNT,plural, =0{None}=1{For <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> and 1 more}other{For <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> and {COUNT} more}}</translation>
 <translation id="6393156038355142111">Suggest strong password</translation>
 <translation id="6393550101331051049">Allowed to show insecure content</translation>
+<translation id="6394271730634470150">Select from this screen</translation>
 <translation id="6394634179843537518">Add file</translation>
 <translation id="6395423953133416962">Send <ph name="BEGIN_LINK1" />system information<ph name="END_LINK1" /> and <ph name="BEGIN_LINK2" />metrics<ph name="END_LINK2" /></translation>
 <translation id="6397487714290370018">Relaunch to start browsing with Gemini Enterprise in Chrome</translation>
@@ -5283,6 +5307,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="6756882635793733911">Ask about anything on your screen</translation>
 <translation id="6757615605516049275">Please unlock <ph name="TOKEN_NAME" />.</translation>
 <translation id="6760354150216532978">Warning: this site can see edits you make</translation>
+<translation id="6760445870754327294">New on your New tab</translation>
 <translation id="676158322851696513">‘<ph name="EXTENSION_NAME" />’</translation>
 <translation id="6761623907967804682">On-device site data not allowed</translation>
 <translation id="6762861159308991328">You can change how links open in App settings</translation>
@@ -5333,7 +5358,6 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="6802031077390104172"><ph name="USAGE" /> (<ph name="OID" />)</translation>
 <translation id="6803766346203101854">This site is allowed to save data on your device.</translation>
 <translation id="6805478749741295868">This is an experimental AI feature and won't always get it right.</translation>
-<translation id="6805817411033102703">Shared tab groups feedback</translation>
 <translation id="6807225474325352189">Click on Media controls</translation>
 <translation id="6808039367995747522">To continue, insert and touch your security key</translation>
 <translation id="6808166974213191158">Chrome OS Flex system image writer</translation>
@@ -5347,6 +5371,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="6815787852028615386">This file is deceptive and may make unexpected changes to your device</translation>
 <translation id="6816637904848970547">Use the up and down arrow keys to navigate the list.</translation>
 <translation id="6818198425579322765">Page Language to Translate</translation>
+<translation id="6819620738406509436">To start using this extension, open the extensions menu in the toolbar and click this extension</translation>
 <translation id="6820107710950761542">Contact your administrator or check <ph name="BEGIN_LINK" /><ph name="LINK_TEXT" /><ph name="END_LINK" /> for more information</translation>
 <translation id="6821439254917412979">Unpin <ph name="EXTENSION_NAME" /></translation>
 <translation id="6822549133264420850">Small focus style</translation>
@@ -5641,6 +5666,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="71200494435060621">Join as <ph name="OWNER_FULL_NAME" /></translation>
 <translation id="7121728544325372695">Smart Dashes</translation>
 <translation id="7123030151043029868">Allowed to automatically download multiple files</translation>
+<translation id="7123552243137865079">Meetings for today and tomorrow show up here</translation>
 <translation id="7124712201233930202">Your organisation's policies aren't met</translation>
 <translation id="7125576351373654452">Sign in to get your extensions and more on all your devices</translation>
 <translation id="7127980134843952133">Download history</translation>
@@ -5751,6 +5777,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="7235873936132740888">Sites can handle special tasks when you click on certain types of links, like creating a new message in your email client or adding new events to your online calendar</translation>
 <translation id="7237454422623102448">System settings</translation>
 <translation id="7237820815228048635">For <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /></translation>
+<translation id="7239335629631933323">Sync history to see other device tabs</translation>
 <translation id="7239401402533584029">Helps you write anything on the web with a little extra polish or creative inspiration</translation>
 <translation id="7241763419756062043">Choose your search and browsing quality</translation>
 <translation id="7243092385765551741">Delete passkey?</translation>
@@ -5873,6 +5900,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="7364796246159120393">Choose file</translation>
 <translation id="7365995455115045224"><ph name="WINDOW_TITLE" /> – Pinned</translation>
 <translation id="7366415735885268578">Add a site</translation>
+<translation id="7368269419268714200">Share this screen to select a region</translation>
 <translation id="7368695150573390554">Any offline data will be deleted</translation>
 <translation id="736877393389250337"><ph name="URL" /> could not be open in <ph name="ALTERNATIVE_BROWSER_NAME" />. Please contact your system administrator.</translation>
 <translation id="7368927539449986686">Edit Site Search</translation>
@@ -6017,6 +6045,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="7508707215237589321">Delete '<ph name="CERT_NAME" />'?</translation>
 <translation id="7508971277215079477">{MULTI_GROUP_TAB_COUNT,plural, =0{Close tab and delete group?}=1{Close tab and delete group?}other{Close tabs and delete groups?}}</translation>
 <translation id="7509539379068593709">Uninstall app</translation>
+<translation id="7511089201454813690">Keep my page as it is</translation>
 <translation id="7513438205469584978">Suggestions based on your <ph name="BEGIN_LINK_GOOGLE_ACTIVITY" />Google activity<ph name="END_LINK_GOOGLE_ACTIVITY" /></translation>
 <translation id="7514365320538308">Download</translation>
 <translation id="7515139121338932179">To share your window, use your system's window picker</translation>
@@ -6024,6 +6053,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="7517292544534877198">Use Google's default encryption for the passwords in your Google Account</translation>
 <translation id="7517959947270534934">Your family member can't receive passwords right now. Ask them to update Chrome and sync their passwords.</translation>
 <translation id="7518079994230200553">This option is unavailable right now.</translation>
+<translation id="7518369641379048523">Switched to vertical tabs</translation>
 <translation id="752021853309481824">To get your saved info and more on all your devices, sign in as <ph name="EMAIL" /></translation>
 <translation id="752098910262610337">Show shortcuts</translation>
 <translation id="7521805955117875767">Your bookmarks bar was hidden because you haven't used it recently</translation>
@@ -6050,6 +6080,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="7552196109089297786">Sign out of Microsoft</translation>
 <translation id="7552846755917812628">Try the following tips:</translation>
 <translation id="7554791636758816595">New tab</translation>
+<translation id="755673540429820145">Try <ph name="PRESET_NAME" /> preset</translation>
 <translation id="7561196759112975576">Always</translation>
 <translation id="7563576896417108627">Customise and control <ph name="APP_NAME" />. Update is available.</translation>
 <translation id="756445078718366910">Open Browser Window</translation>
@@ -6071,6 +6102,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="7586498138629385861">Chrome will keep running while Chrome Apps are open.</translation>
 <translation id="7587297195142686341">Gemini can sign in for you</translation>
 <translation id="7589448773774086276">New Split View with Current Tab</translation>
+<translation id="7592220421768782272">No widgets</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (error code <ph name="ERROR_CODE" />).</translation>
 <translation id="7597816893408026784">Open from the Mac menu bar</translation>
 <translation id="7600054753482800821">&amp;Manage search engines and Site Search</translation>
@@ -6098,6 +6130,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="7620616707541471029">Choose an account to continue</translation>
 <translation id="762200934554267613">Sites can ask to access other apps and services on this device</translation>
 <translation id="7622768823216805500">Sites usually install payment handlers for shopping features like easier checkout</translation>
+<translation id="7625223912513642674">{NUM_AUTOFILL_ENTRIES,plural, =1{# autofill entry}other{# autofill entries}}</translation>
 <translation id="7625568159987162309">View permissions and data stored across sites</translation>
 <translation id="7625823789272218216">New Tab to the Left</translation>
 <translation id="762730429396410864">Manually set the CPU performance tier reported to websites</translation>
@@ -6180,6 +6213,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="7716648931428307506">Select where to save your password</translation>
 <translation id="7716781361494605745">Netscape Certification Authority Policy URL</translation>
 <translation id="7719367874908701697">Page zoom</translation>
+<translation id="7719886413539966695">{NUM_READING_LIST_ITEMS,plural, =1{# reading list item}other{# reading list items}}</translation>
 <translation id="7721105961977907890"><ph name="WEBSITE" />, see details</translation>
 <translation id="7721258531237831532">Your organisation requires a profile</translation>
 <translation id="7724603315864178912">Cut</translation>
@@ -6260,6 +6294,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="7810202088502699111">Pop-ups were blocked on this page.</translation>
 <translation id="7810951505946824824">Chrome is made possible by the Chromium open-source project and other <ph name="BEGIN_HIGHLIGHT" />open-source<ph name="END_HIGHLIGHT" /> software.</translation>
 <translation id="7811263553491007091">Try again or select from one of the previously generated themes below.</translation>
+<translation id="7811562792995120469">Currently signed in as <ph name="USER_EMAIL" /></translation>
 <translation id="7811926937048662341">Right-click here and select 'Show tabs vertically'</translation>
 <translation id="7811986034759500329">Set in system settings</translation>
 <translation id="7812170317334653156">Google Calendar hidden</translation>
@@ -6357,7 +6392,6 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="79312157130859720"><ph name="APP_NAME" /> is sharing your screen and audio.</translation>
 <translation id="7933314993013528982">{NUM_TABS,plural, =1{Unmute Site}other{Unmute Sites}}</translation>
 <translation id="7933486544522242079">&amp;Save and share</translation>
-<translation id="7933518760693751884">To save a page for later, click the bookmark icon</translation>
 <translation id="7935072572536724392">Automatic password change failed</translation>
 <translation id="7936195481975600746">To share your screen, use your system's screen picker</translation>
 <translation id="7937809006412909895">Collecting diagnostic data</translation>
@@ -6469,6 +6503,7 @@ Keep your key file in a safe place. You will need it to create new versions of y
 <translation id="803639495237134713">Customise keyboard shortcut</translation>
 <translation id="8036504271468642248">Previous sentence</translation>
 <translation id="8037117027592400564">Read all text spoken using synthesised speech</translation>
+<translation id="8037262207035689217">Switched to <ph name="PRESET_NAME" /></translation>
 <translation id="8037357227543935929">Ask (default)</translation>
 <translation id="803771048473350947">File</translation>
 <translation id="8037801708772278989">Checked just now</translation>
@@ -6585,6 +6620,7 @@ Keep your key file in a safe place. You will need it to create new versions of y
 <translation id="8160775796528709999">Get captions for your audio and video by enabling Live Caption in settings</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> - <ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">Resume browsing</translation>
+<translation id="8162119658466024976">Your next meeting is on <ph name="DAY" /> at <ph name="START_TIME" /></translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{Move Tab to New Window}other{Move Tabs to New Window}}</translation>
 <translation id="8163152278172770963">Don't allow sites to enter picture-in-picture automatically</translation>
 <translation id="8163708146810922598">oldest</translation>
@@ -7185,6 +7221,7 @@ Keep your key file in a safe place. You will need it to create new versions of y
 <translation id="8805140816472474147">Confirm sync settings to start sync.</translation>
 <translation id="8805255531353778052">Huge savings</translation>
 <translation id="8805385115381080995">Browsing is faster because a site is less likely to ask you to verify that you're a real person</translation>
+<translation id="8806541647632154365">To start using this extension, click its icon in the toolbar or select it from the extensions menu</translation>
 <translation id="8808478386290700967">Web Store</translation>
 <translation id="8808686172382650546">Cat</translation>
 <translation id="8809147117840417135">Light teal</translation>
@@ -7243,6 +7280,7 @@ Keep your key file in a safe place. You will need it to create new versions of y
 <translation id="8871043459130124414">Runs only after you click the extension</translation>
 <translation id="8871696467337989339">You are using an unsupported command-line flag: <ph name="BAD_FLAG" />. Stability and security will suffer.</translation>
 <translation id="8871974300055371298">Content settings</translation>
+<translation id="8872391180696784709">Another device uses a different account with more saved info. You can also use that account on this computer. Your current tabs stay open.</translation>
 <translation id="8872506776304248286">Open in app</translation>
 <translation id="887292602123626481">Learn more about default search engines</translation>
 <translation id="8873075098103007382">Stay organised with tab groups</translation>
@@ -7321,6 +7359,7 @@ Keep your key file in a safe place. You will need it to create new versions of y
 <translation id="8970887620466824814">Something went wrong.</translation>
 <translation id="8972513834460200407">Please check with your network administrator to make sure that the firewall is not blocking downloads from Google servers.</translation>
 <translation id="8973263196882835828">&amp;Enable Live Caption</translation>
+<translation id="8973364424200579960">Create a profile for the account on your phone</translation>
 <translation id="8973557916016709913">Remove zoom level</translation>
 <translation id="897414447285476047">Destination file was incomplete due to a connection issue.</translation>
 <translation id="8974261761101622391">Find alternative for  <ph name="EXTENSION_NAME" /></translation>
@@ -7447,6 +7486,7 @@ Keep your key file in a safe place. You will need it to create new versions of y
 <translation id="909554839118732438">Close Incognito</translation>
 <translation id="9095819602391364796">Don't allow sites to control and reprogramme your MIDI devices</translation>
 <translation id="9096776523567481218">not locally installed</translation>
+<translation id="9097305144250507866">Maximum number of shared tabs reached</translation>
 <translation id="9099383880226822604">Rainforest</translation>
 <translation id="9100765901046053179">Advanced settings</translation>
 <translation id="9100928301185810363">Focused on unnamed group – <ph name="GROUP_CONTENTS" /></translation>
@@ -7465,7 +7505,6 @@ Keep your key file in a safe place. You will need it to create new versions of y
 <translation id="9113240369465613386">Odd pages only</translation>
 <translation id="9113469270512809735">Toggle recently closed items</translation>
 <translation id="9113529408970052045">'Help me write' can automatically open when a text box on a site can be filled with short-form content</translation>
-<translation id="9114210796909453187">Complete your split view</translation>
 <translation id="9114663181201435112">Sign in easily</translation>
 <translation id="9115675100829699941">&amp;Bookmarks</translation>
 <translation id="9116366756388192417">Choose a subject</translation>
@@ -7483,6 +7522,7 @@ Keep your key file in a safe place. You will need it to create new versions of y
 <translation id="9133568201369135151">Diagnostic data collection is complete. Some of your personal information is included in this data.</translation>
 <translation id="9133985615769429248">If you share this device with others, you can use your screen lock to verify that it's you whenever you use a saved password</translation>
 <translation id="9134066738478820307">Sites can use identifiers to play protected content</translation>
+<translation id="9137727811098628699">Another device uses a different account with more saved info. To bring that account to this computer, create a profile in a new window. Your current tabs stay open.</translation>
 <translation id="9137916601698928395">Open link as <ph name="USER" /></translation>
 <translation id="9138978632494473300">Add shortcuts to the following places:</translation>
 <translation id="9140050311673642960">Dive deep into something new</translation>

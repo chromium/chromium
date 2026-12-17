@@ -106,6 +106,7 @@
 <translation id="1896602904211344018">የChrome መተግበሪያን አግኝ</translation>
 <translation id="1919130412786645364">የChrome በመለያ መግባትን ይፍቀዱ</translation>
 <translation id="1925069572871307609">የወደፊት የGoogle Chrome ዝማኔዎችን ለማግኘት Windows 10 ሥሪት 1809 ወይም ከዚያ በላይ ያስፈልግዎታል። ይህ ኮምፒውተር የቆየ የWindows 10 ሥሪት እየተጠቀመ ነው።</translation>
+<translation id="196082935038228643">Chrome ውስጥ ያለ መለያዎን መልሰው ወደ <ph name="USER_EMAIL" /> ይለውጣሉ?</translation>
 <translation id="1975069140856174874">በሚቀጥለው ጊዜ Chromeን በእርስዎ <ph name="DEVICE_TYPE" /> ላይ ሲከፍቱ የGoogle ምርጥ የደኅንነት ባህሪያትን ለማግኘት ጥያቄ ያያሉ።</translation>
 <translation id="1975400514743766362">በእርስዎ <ph name="DEVICE_TYPE" /> ላይ ባለው የChrome መተግበሪያ አማካኝነት የGoogle ደኅንነትን በመሄድ ላይ ይውሰዱ</translation>
 <translation id="1979600810166324878">Chrome ለiOS ላይ በተሻሻለ የደህንነት አሰሳ በመሄድ ላይ ደህንነትሽ እንደተጠበቀ ቆዪ</translation>
@@ -188,6 +189,7 @@
 <translation id="2747021967398957654">{count,plural, =1{የተወሰነ የChrome ውሂብዎ በGoogle መለያዎ ውስጥ ገና አልተቀመጠም። ዘግተው ከመውጣትዎ በፊት ጥቂት ደቂቃዎች ለመጠበቅ ይሞክሩ። አሁን ዘግተው ከወጡ ይህ ውሂብ (1 ንጥል) ይሰረዛል።}one{የተወሰነ የChrome ውሂብዎ በGoogle መለያዎ ውስጥ ገና አልተቀመጠም። ዘግተው ከመውጣትዎ በፊት ጥቂት ደቂቃዎች ለመጠበቅ ይሞክሩ። አሁን ዘግተው ከወጡ ይህ ውሂብ ({count} ንጥል) ይሰረዛል።}other{የተወሰነ የChrome ውሂብዎ በGoogle መለያዎ ውስጥ ገና አልተቀመጠም። ዘግተው ከመውጣትዎ በፊት ጥቂት ደቂቃዎች ለመጠበቅ ይሞክሩ። አሁን ዘግተው ከወጡ ይህ ውሂብ ({count} ንጥሎች) ይሰረዛል።}}</translation>
 <translation id="2753623023919742414">ለመፈለግ ጠቅ ያድርጉ</translation>
 <translation id="2757826245013442432">{COUNT,plural, =0{የላቀ ጥበቃ ዝማኔ ለመተግበር Chromeን ዳግም እንዲያስጀምሩ ይጠይቃል}=1{የላቀ ጥበቃ ዝማኔ ለመተግበር Chromeን ዳግም እንዲያስጀምሩ ይጠይቃል። የእርስዎ ማንነትን የማያሳውቅ መስኮት እንደገና አይከፈትም።}one{የላቀ ጥበቃ ዝማኔ ለመተግበር Chromeን ዳግም እንዲያስጀምሩ ይጠይቃል። የእርስዎ # ማንነትን የማያሳውቅ መስኮት እንደገና አይከፈትም።}other{የላቀ ጥበቃ ዝማኔ ለመተግበር Chromeን ዳግም እንዲያስጀምሩ ይጠይቃል። የእርስዎ # ማንነትን የማያሳውቁ መስኮቶች እንደገና አይከፈቱም።}}</translation>
+<translation id="2774258043933839337">Chrome ውስጥ <ph name="USER_EMAIL" />ን እንደ መለያዎ መጠቀም ካቆሙ በጡባዊዎ ላይ ካቆሙበት መቀጠል አይችሉም።</translation>
 <translation id="2797864378188255696">በ<ph name="USER_EMAIL" /> እንደ Gmail ወይም YouTube ወዳሉ የGoogle አገልግሎቶች ሲገቡ በተመሳሳይ መለያ ወደ Chrome መግባት ይችላሉ</translation>
 <translation id="2799162042226656283">የእርስዎ Chrome</translation>
 <translation id="2799223571221894425">ዳግም አስጀምር</translation>
@@ -222,6 +224,7 @@
 <translation id="304285957253771186">ማስጠንቀቂያ፦ Google Chrome ቅጥያዎች የአሰሳ ታሪክዎን እንዳይመዘግቡ መከልከል አይችልም። ይህን ቅጥያ በተገለለ ሁነታ ላይ ለማሰናከል ይህን አማራጭ አይምረጡ።</translation>
 <translation id="3045032126857188731">የተተረጎመው ቋንቋ፦ <ph name="LANGUAGE" /></translation>
 <translation id="3047590466164881923">የግብረመልስ መገናኛን ይዝጉ</translation>
+<translation id="3053451595142418545">ሁለቱንም መለያዎች Chrome ውስጥ ለመጠቀም አዲስ መገለጫ ይፍጠሩ።</translation>
 <translation id="306179102415443347">ወደ Google የይለፍ ቃል አስተዳዳሪ በፍጥነት ለመድረስ የእርስዎን አቋራጭ ይጠቀሙ። አቋራጭዎን ወደ ኮምፒውተርዎ መነሻ ማያ ገጽ ወይም የመተግበሪያ አስጀማሪ መውሰድ ይችላሉ።</translation>
 <translation id="3065168410429928842">የChrome ትር</translation>
 <translation id="3080151273017101988">Google Chrome ሲዘጋ የጀርባ መተግበሪያዎችን ማሂዱን ይቀጥሉ</translation>
@@ -325,6 +328,7 @@
 <translation id="4103543596018881622">በChrome ውስጥ Google ፍለጋ ወደ የመሣሪያ አሞሌ ተሰክቷል!</translation>
 <translation id="4110895483821904099">አዲሱን የChrome መገለጫዎ ያቀናብሩት</translation>
 <translation id="4111566860456076004">Chrome ይህ ቅጥያ ከየት እንደመጣ ማረጋገጥ አይችልም፣ እና ደህንነቱ ያልተጠበቀ ሊሆን ይችላል። የግል መረጃን ጨምሮ ከእንግዲህ እርስዎ በሚጎበኟቸው ጣቢያዎች ላይ ያለዎን ውሂብ ማየት እና መለወጥ እንዳይችል ከChrome ያስወግዱት።</translation>
+<translation id="4148337376737923185">በመላው የGoogle አገልግሎቶች ውስጥ ከሌላ ውሂብዎ ጋር የአሰሳ ታሪክ እንዴት ጥቅም ላይ እንደሚውል ይቆጣጠሩ። ይበልጥ ግላዊነት የተላበሱ ተሞክሮዎችን ለማግኘት የድር እና የመተግበሪያ እንቅስቃሴን ያብሩ እና የChrome ታሪክን እና እንቅስቃሴን ያካትቱ።</translation>
 <translation id="4148957013307229264">በመጫን ላይ...</translation>
 <translation id="4149882025268051530">ጫኝው መዝገብ ለመበተን አልቻለም። እባክዎ Google Chromeን እንደገና ያውርዱ።</translation>
 <translation id="415112847282352845">የእርስዎን አድራሻዎች እና ሌሎችንም በሁሉም መሣሪያዎችዎ ላይ ለማግኘት ወደ Chrome በመለያ ይግቡ። በመለያ ከገቡ በኋላ ይህ አድራሻ Google መለያዎ ውስጥ ይቀመጣል።</translation>
@@ -360,6 +364,7 @@
 <translation id="4440999670272408191">በማንኛውም ጊዜ ሊያስወግዷቸው ይችላሉ። አንድ ጣቢያ ወይም ባህሪ ሲያስፈልገው Chrome በራስ-ሰር እንደገና ሊያወርዳቸው ይችላል።</translation>
 <translation id="4450664632294415862">Chrome - በአውታረ መረብ ወደ መለያ መግባት - <ph name="PAGE_TITLE" /></translation>
 <translation id="4458462641685292929">በGoogle Chrome ላይ ሌላ ሥርዓተ ክወና በሂደት ላይ ነው። እባክዎ በኋላ ላይ እንደገና ይሞክሩ።</translation>
+<translation id="4486932506039159635">Chrome ውስጥ <ph name="USER_EMAIL" />ን እንደ መለያዎ መጠቀም ካቆሙ በሌሎች መሣሪያዎችዎ ላይ ካቆሙበት መቀጠል አይችሉም።</translation>
 <translation id="4493028449971051158">የማስነሻ ስህተት፦ እባክዎ መጫኛውን እንደ አስተዳዳሪ ያሂዱ።</translation>
 <translation id="4501471624619070934">በዚህ አገር መዳረሻ የተገደበ ስለሆነ ጭነት አልተሳካም።</translation>
 <translation id="4501839397124711198">በሚያስሱበት ጊዜ ጥያቄዎችን ለመጠየቅ የGoogle ፍለጋን የጎን ፓነል ውስጥ መሰካት ይችላሉ</translation>
@@ -372,6 +377,7 @@
 <translation id="4608435347866444037">ይህን ምስል በGoogle ሌንስ ይፈልጉ</translation>
 <translation id="4624065194742029982">Chrome ማንነት የማያሳውቅ</translation>
 <translation id="4680828127924988555">መጫኑን ሰርዝ</translation>
+<translation id="4708752532105362423">Chrome ውስጥ <ph name="USER_EMAIL" />ን እንደ መለያዎ መጠቀም ካቆሙ በስልክዎ ላይ ካቆሙበት መቀጠል አይችሉም።</translation>
 <translation id="4720851490453439956">የGoogle ማዘመኛ ውስጣዊ አገልግሎት</translation>
 <translation id="4724676981607797757">በማይደገፍ የፕሮቶኮል ስህተት ምክንያት መጫኑ አልተሳካም።</translation>
 <translation id="4728575227883772061">ተለይቶ ባልታወቀ ስህተት ምክንያት ጭነት ከሽፏል። Google Chrome አሁን እያሄደ ከሆነ ፣ እባክዎ ይዝጉትና እንደገና ይሞክሩ።</translation>
@@ -405,6 +411,7 @@
 <translation id="5003967926796347400">«Google የይለፍ ቃል አስተዳዳሪ» ላይ ጠቅ ያድርጉ</translation>
 <translation id="5043786843026425788">Chrome ውስጥ በGoogle ሌንስ ስለመፈለግ የበለጠ ይወቁ</translation>
 <translation id="504867494566807945">ከማንኛውም መተግበሪያ ላይ አገናኞችን Chrome ውስጥ ይከፍታል። በተጨማሪም፣ ለቀላል መዳረሻ የተግባር አሞሌዎ ላይ ፒን ይደረጋል።</translation>
+<translation id="5063105938851626283">Chrome ውስጥ <ph name="USER_EMAIL" />ን እንደ መለያዎ መጠቀም ካቆሙ በሌላኛው ኮምፒውተርዎ ላይ ካቆሙበት መቀጠል አይችሉም።</translation>
 <translation id="507983337152787026">በGoogle ፍለጋ አዲስ ተከታታይ ይጀምሩ</translation>
 <translation id="5098698934038952252">{COUNT,plural, =1{የላቀ ጥበቃ ዝማኔን ለመተግበር Chromeን ዳግም እንዲያስጀምሩት ይጠይቃል። የተከፈተ ማንነት የማያሳውቅ ወይም የተለየ መስኮት አለ። ዳግም ካስጀመሩ በኋላ እንደገና አይከፈትም}one{የላቀ ጥበቃ ዝማኔን ለመተግበር Chromeን ዳግም እንዲያስጀምሩት ይጠይቃል። በመላው መገለጫዎች ላይ የተከፈተ # ማንነት የማያሳውቅ እና የተለየ መስኮት አለ። ዳግም ካስጀመሩ በኋላ እንደገና አይከፈትም።}other{የላቀ ጥበቃ ዝማኔን ለመተግበር Chromeን ዳግም እንዲያስጀምሩት ይጠይቃል። በመላው መገለጫዎች ላይ የተከፈቱ # ማንነት የማያሳውቁ እና የተለዩ መስኮቶች አሉ። ዳግም ካስጀመሩ በኋላ እንደገና አይከፈቱም።}}</translation>
 <translation id="5105120510934353742">የወደፊት የGoogle Chrome ዝማኔዎችን ለማግኘት macOS 12 ወይም ከዚያ በላይ ያስፈልግዎታል። ይህ ኮምፒውተር macOS 11 እየተጠቀመ ነው።</translation>
@@ -575,6 +582,7 @@ Google Chrome ቅንጅቶችዎን ማስመለስ አልቻለም።</translat
 <translation id="6532945796722480006">Gemini በChrome ካናሪ ውስጥ ክፈት</translation>
 <translation id="6539493053177300926">Chrome አንሶ ሳለ እንኳን በመላው መሣሪያዎ ላይ Gemini በChrome ውስጥ ለመጠቀም ቀላል መዳረሻ።</translation>
 <translation id="6556755379298048869">በቁልፍ ሰሌዳ አቋራጭ ይፈልጉ።</translation>
+<translation id="6568596721337235845">Chrome ውስጥ <ph name="USER_EMAIL" />ን እንደ መለያዎ መጠቀም ካቆሙ በሌላኛው መሣሪያዎ ላይ ካቆሙበት መቀጠል አይችሉም።</translation>
 <translation id="6585124893636629274">Gemini በChrome ውስጥ ዝጋ</translation>
 <translation id="659498884637196217">በዚህ መሣሪያ ላይ በGoogle የይለፍ ቃል አስተዳዳሪ ውስጥ</translation>
 <translation id="6612152958212564387">የአጠቃቀም ስታቲስቲክስ እና የብልሽት ሪፖርቶችን ወደ Google እየላኩ አይደለም። <ph name="BEGIN_LINK" />አስተዳድር<ph name="END_LINK" /></translation>
@@ -868,6 +876,7 @@ Google Chrome ቅንጅቶችዎን ማስመለስ አልቻለም።</translat
 <translation id="93760716455950538">ChromeOS Flexን እንደገና ያስጀምሩ</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{ትርን በGoogle ፍለጋ አታጋራ}one{# ትርን በGoogle ፍለጋ አታጋራ}other{# ትሮችን በGoogle ፍለጋ አታጋራ}}</translation>
 <translation id="945522503751344254">ግብረመልስ ላክ</translation>
+<translation id="977913350136942227">Google ሌንስን ዝጋ</translation>
 <translation id="983803489796659991">የዝማኔ አገልጋዩ ለመተግበሪያው ምንም ሃሽ ውሂብ ስለሌለው መጫኑ አልተሳካም።</translation>
 <translation id="989816563149873169"><ph name="SHORTCUT" /> በChrome መገለጫዎች መካከል መቀያየር ይችላል</translation>
 </translationbundle>

@@ -182,7 +182,6 @@ Je kunt je wachtwoorden altijd checken in <ph name="GOOGLE_PASSWORD_MANAGER" />.
 <translation id="1174073918202301297">Snelkoppeling toegevoegd</translation>
 <translation id="1174759280027683968">Ga naar Chrome</translation>
 <translation id="1175131936083782305">Je beheerder heeft deze functie uitgezet.</translation>
-<translation id="1175277108283187866">Bezoek een site of start een zoekopdracht in de adresbalk</translation>
 <translation id="1175364870820465910">&amp;Afdrukken...</translation>
 <translation id="1176471985365269981">Geen toestemming om bestanden of mappen op je apparaat te bewerken</translation>
 <translation id="1177548198167638471">Niet meer vragen</translation>
@@ -754,7 +753,6 @@ Je kunt je wachtwoorden altijd checken in <ph name="GOOGLE_PASSWORD_MANAGER" />.
 <translation id="1812027881030482584"><ph name="SITE_ETLD_PLUS_ONE" /> kan <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> niet meer gebruiken</translation>
 <translation id="1812284620455788548"><ph name="TAB_NAME" /> casten</translation>
 <translation id="1813278315230285598">Services</translation>
-<translation id="1813828404076816564">Selecteer de feedbackknop om feedback te sturen over de functie voor gedeelde tabbladgroepen</translation>
 <translation id="1815083418640426271">Plakken als tekst zonder opmaak</translation>
 <translation id="181577467034453336">Nog <ph name="NUMBER_OF_VIEWS" /> meer...</translation>
 <translation id="1817871734039893258">Microsoft-bestandsherstel</translation>
@@ -2703,7 +2701,6 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="3856902135796972992">Voor deze site is een aanvullende actie vereist. Rond deze actie af op de pagina zodat de wachtwoordwijziging kan worden afgerond.</translation>
 <translation id="3858860766373142691">Naam</translation>
 <translation id="385939467708172187">Gebruik een sterk wachtwoord</translation>
-<translation id="3859869403161297890">Stuur hier je feedback over gedeelde tabbladgroepen</translation>
 <translation id="386009056910366930">Tabbladgroep <ph name="GROUP_NAME" /> beheren</translation>
 <translation id="3861977424605124250">Tonen bij opstarten</translation>
 <translation id="3863215163880213672">Importeren en binden aan <ph name="CERT_GROUP" /></translation>
@@ -4826,7 +4823,6 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="6247557882553405851">Google Wachtwoordmanager</translation>
 <translation id="6248988683584659830">Zoek in de instellingen</translation>
 <translation id="6250186368828697007">Details zijn verborgen terwijl je je scherm deelt</translation>
-<translation id="6250887692313997958">Kies een tabblad om toe te voegen aan de gesplitste weergave</translation>
 <translation id="6251870443722440887">GDI-handles</translation>
 <translation id="6251924700383757765">Privacybeleid</translation>
 <translation id="6253801023880399036">Wachtwoorden worden opgeslagen in <ph name="GOOGLE_PASSWORD_MANAGER" />.</translation>
@@ -5342,7 +5338,6 @@ Je hebt nog # gehackte wachtwoorden. Google Wachtwoordmanager raadt je aan deze 
 <translation id="6802031077390104172"><ph name="USAGE" /> (<ph name="OID" />)</translation>
 <translation id="6803766346203101854">Deze site mag gegevens opslaan op je apparaat.</translation>
 <translation id="6805478749741295868">Dit is een experimentele AI-functie en zit er weleens naast.</translation>
-<translation id="6805817411033102703">Feedback over gedeelde tabbladgroepen</translation>
 <translation id="6807225474325352189">Klik op Mediabediening</translation>
 <translation id="6808039367995747522">Plaats je beveiligingssleutel en tik erop om door te gaan</translation>
 <translation id="6808166974213191158">Chrome OS Flex System Image Writer</translation>
@@ -6379,7 +6374,6 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="79312157130859720"><ph name="APP_NAME" /> deelt je scherm en audio.</translation>
 <translation id="7933314993013528982">{NUM_TABS,plural, =1{Dempen site opheffen}other{Dempen sites opheffen}}</translation>
 <translation id="7933486544522242079">&amp;Opslaan en delen</translation>
-<translation id="7933518760693751884">Klik op het bookmark-icoon om een pagina voor later op te slaan</translation>
 <translation id="7935072572536724392">Automatische wachtwoordwijziging mislukt</translation>
 <translation id="7936195481975600746">Gebruik de schermkiezer van je systeem om je scherm te delen</translation>
 <translation id="7937809006412909895">Diagnostische gegevens verzamelen</translation>
@@ -7494,7 +7488,6 @@ Op <ph name="BEGIN_LINK2" />policies.google.com<ph name="END_LINK2" /> vind je m
 <translation id="9113240369465613386">Alleen oneven pagina's</translation>
 <translation id="9113469270512809735">Schakelen tussen recent gesloten items</translation>
 <translation id="9113529408970052045">Help me met schrijven kan automatisch worden geopend als een tekstvak op een site kan worden gevuld met korte content</translation>
-<translation id="9114210796909453187">Je gesplitste weergave afronden</translation>
 <translation id="9114663181201435112">Gemakkelijk inloggen</translation>
 <translation id="9115675100829699941">&amp;Bladwijzers</translation>
 <translation id="9116366756388192417">Kies een onderwerp</translation>

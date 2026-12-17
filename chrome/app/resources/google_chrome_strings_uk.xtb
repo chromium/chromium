@@ -413,6 +413,7 @@ Google Chrome потрібен доступ до Bluetooth. <ph name="IDS_SERIAL
 <translation id="5152381187352661267">Функції в Chrome</translation>
 <translation id="5163087008893166964">Вітаємо в Chrome! Відкрито нове вікно веб-переглядача</translation>
 <translation id="5166439563123238795">Вебпереглядачу Chrome потрібен дозвіл на відстеження ваших рук</translation>
+<translation id="5168954962162525521">Запитати про цю сторінку</translation>
 <translation id="5169778651486082413">Користуйтеся своїми паролями в Chrome на телефоні</translation>
 <translation id="5170938038195470297">Ваш профіль не можна використати, оскільки його створено в новішій версії Google Chrome. Деякі функції можуть бути недоступними. Укажіть інший каталог профілю чи скористайтеся новішою версією Chrome.</translation>
 <translation id="5174969993834422967">Зазвичай ви блокуєте сповіщення. Щоб дозволити сайту показувати сповіщення, натисніть значок сповіщення в правому куті панелі місцезнаходження.</translation>
@@ -859,6 +860,7 @@ Google Chrome потрібен доступ до Bluetooth. <ph name="IDS_SERIAL
 <translation id="93760716455950538">Перезапустіть ОС Chrome Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Скасувати доступ Пошуку Google до вкладки}one{Скасувати доступ Пошуку Google до # вкладки}few{Скасувати доступ Пошуку Google до # вкладок}many{Скасувати доступ Пошуку Google до # вкладок}other{Скасувати доступ Пошуку Google до # вкладки}}</translation>
 <translation id="945522503751344254">Надіслати відгук</translation>
+<translation id="977913350136942227">Закрити Google Об’єктив</translation>
 <translation id="983803489796659991">Не вдалося встановити, оскільки сервер оновлень не має хешованих даних для додатка.</translation>
 <translation id="989816563149873169">Комбінація клавіш <ph name="SHORTCUT" /> перемикає профілі Chrome</translation>
 </translationbundle>

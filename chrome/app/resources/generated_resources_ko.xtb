@@ -182,7 +182,6 @@
 <translation id="1174073918202301297">바로가기 추가됨</translation>
 <translation id="1174759280027683968">Chrome으로 이동</translation>
 <translation id="1175131936083782305">관리자가 이 기능을 사용 중지했습니다.</translation>
-<translation id="1175277108283187866">사이트를 방문하거나 주소 표시줄에서 검색을 시작하세요.</translation>
 <translation id="1175364870820465910">인쇄(&amp;P)</translation>
 <translation id="1176471985365269981">기기의 파일 또는 폴더 수정이 허용되지 않음</translation>
 <translation id="1177548198167638471">다시 묻지 않음</translation>
@@ -762,7 +761,6 @@
 <translation id="1812027881030482584"><ph name="SITE_ETLD_PLUS_ONE" />에서 ID 공급업체(<ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />)를 사용하여 계속할 수 없음</translation>
 <translation id="1812284620455788548"><ph name="TAB_NAME" /> 전송 중</translation>
 <translation id="1813278315230285598">서비스</translation>
-<translation id="1813828404076816564">공유 탭 그룹 기능에 관한 의견을 보내려면 의견 버튼을 선택하세요</translation>
 <translation id="1815083418640426271">일반 텍스트로 붙여넣기</translation>
 <translation id="181577467034453336"><ph name="NUMBER_OF_VIEWS" />개 더보기...</translation>
 <translation id="1817871734039893258">Microsoft File Recovery</translation>
@@ -2717,7 +2715,6 @@
 <translation id="3856902135796972992">이 사이트에 추가 조치가 필요합니다. 비밀번호 변경을 완료할 수 있도록 페이지에서 추가 조치를 완료하세요.</translation>
 <translation id="3858860766373142691">이름</translation>
 <translation id="385939467708172187">안전한 비밀번호 사용</translation>
-<translation id="3859869403161297890">여기에서 공유 탭 그룹에 관한 의견을 보내 주세요.</translation>
 <translation id="386009056910366930">'<ph name="GROUP_NAME" />' 탭 그룹 관리</translation>
 <translation id="3861977424605124250">시작 시 표시</translation>
 <translation id="3863215163880213672"><ph name="CERT_GROUP" />에 가져오기 및 연결</translation>
@@ -4844,7 +4841,6 @@
 <translation id="6247557882553405851">Google 비밀번호 관리자</translation>
 <translation id="6248988683584659830">설정 검색</translation>
 <translation id="6250186368828697007">화면을 공유하는 동안에는 세부정보가 표시되지 않습니다.</translation>
-<translation id="6250887692313997958">분할 뷰에 추가할 탭을 선택하세요</translation>
 <translation id="6251870443722440887">GDI 핸들</translation>
 <translation id="6251924700383757765">개인정보처리방침</translation>
 <translation id="6253801023880399036">비밀번호가 <ph name="GOOGLE_PASSWORD_MANAGER" />에 저장됩니다.</translation>
@@ -5360,7 +5356,6 @@
 <translation id="6802031077390104172"><ph name="USAGE" />(<ph name="OID" />)</translation>
 <translation id="6803766346203101854">이 사이트에서 기기에 데이터를 저장할 수 있습니다.</translation>
 <translation id="6805478749741295868">실험용 AI 기능이므로 정확하지 않을 수 있습니다.</translation>
-<translation id="6805817411033102703">공유 탭 그룹에 관한 의견</translation>
 <translation id="6807225474325352189">미디어 컨트롤을 클릭합니다.</translation>
 <translation id="6808039367995747522">계속하려면 보안 키를 삽입하고 터치하세요.</translation>
 <translation id="6808166974213191158">ChromeOS Flex 시스템 이미지 작성기</translation>
@@ -6395,7 +6390,6 @@
 <translation id="79312157130859720"><ph name="APP_NAME" />에서 내 화면과 오디오를 공유하는 중입니다.</translation>
 <translation id="7933314993013528982">{NUM_TABS,plural, =1{사이트 음소거 취소}other{사이트 음소거 취소}}</translation>
 <translation id="7933486544522242079">저장 및 공유(&amp;S)</translation>
-<translation id="7933518760693751884">페이지를 저장해 두고 나중에 보려면 북마크 아이콘을 클릭하세요.</translation>
 <translation id="7935072572536724392">비밀번호 자동 변경 실패</translation>
 <translation id="7936195481975600746">화면을 공유하려면 시스템의 화면 선택 도구를 사용하세요</translation>
 <translation id="7937809006412909895">진단 데이터 수집 중</translation>
@@ -7509,7 +7503,6 @@
 <translation id="9113240369465613386">홀수 페이지만</translation>
 <translation id="9113469270512809735">최근에 닫은 항목 전환</translation>
 <translation id="9113529408970052045">사이트의 텍스트 상자에 짧은 형식의 콘텐츠를 입력할 수 있을 때 '작성 지원 기능'이 자동으로 열릴 수 있습니다.</translation>
-<translation id="9114210796909453187">분할 보기에 탭을 추가하세요</translation>
 <translation id="9114663181201435112">간편한 로그인</translation>
 <translation id="9115675100829699941">북마크(&amp;B)</translation>
 <translation id="9116366756388192417">주제 선택</translation>

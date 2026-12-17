@@ -416,6 +416,7 @@ Si cette page ne fonctionne pas comme prévu, essayez d'autoriser l'optimisation
 <translation id="5152381187352661267">Skills dans Chrome</translation>
 <translation id="5163087008893166964">Bienvenue dans Chrome, une nouvelle fenêtre du navigateur a été ouverte</translation>
 <translation id="5166439563123238795">Chrome a besoin de l'autorisation de suivre vos mains</translation>
+<translation id="5168954962162525521">Poser une question à propos de cette page</translation>
 <translation id="5169778651486082413">Utilisez vos mots de passe avec Chrome sur votre téléphone</translation>
 <translation id="5170938038195470297">Votre profil ne peut pas être utilisé parce qu'il vient d'une version plus récente de Google Chrome. 
 
@@ -866,6 +867,7 @@ Vous ne pourrez pas enregistrer de nouveaux favoris dans votre compte tant que v
 <translation id="93760716455950538">Redémarrer ChromeOS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Arrêter de partager l'onglet avec la Recherche Google}one{Arrêter de partager # onglet avec la Recherche Google}other{Arrêter de partager # onglets avec la Recherche Google}}</translation>
 <translation id="945522503751344254">Envoyer un commentaire</translation>
+<translation id="977913350136942227">Fermer Google Lens</translation>
 <translation id="983803489796659991">Échec de l'installation, car le serveur de mise à jour ne dispose d'aucune donnée de hachage pour l'application.</translation>
 <translation id="989816563149873169"><ph name="SHORTCUT" /> permet de passer d'un profil Chrome à un autre</translation>
 </translationbundle>

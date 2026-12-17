@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">تحميل الصفحة لاحقًا</translation>
 <translation id="1010225406377140704">يُرجى التواصل مع المُرسِل لطلب رابط جديد</translation>
 <translation id="1011206368273183593">جارٍ تحضير الملفات</translation>
+<translation id="1014131330798096362">يبدو أنّ هذا النمط لا يتطابق مع نطاق عنوان بريد إلكتروني صالح. لذا، قد يتعذَّر على المستخدمين تسجيل الدخول أو ربما يتم تسجيل خروجهم.</translation>
 <translation id="1014509239502131234">جارٍ التراجع عن تحميل النتيجة</translation>
 <translation id="1015730422737071372">تقديم تفاصيل إضافية</translation>
 <translation id="1016671033299705843">إضافة رخصة القيادة بأمان</translation>
@@ -70,6 +71,7 @@
 <translation id="1110994991967754504">اختيار إذن لـ <ph name="PERMISSION_NAME" /></translation>
 <translation id="1113000785583998331">‏هل تريد حفظ رقم الحساب بصيغة IBAN؟</translation>
 <translation id="1113869188872983271">تراجع عن إعادة الت&amp;رتيب</translation>
+<translation id="1118223006730336949">لم يتم تسجيل أي إجراءات</translation>
 <translation id="1119009590493440389">‏‫<ph name="MANAGE_SYNC_FOCUSED_FRIENDLY_MATCH_TEXT" />، اضغط على مفتاح Tab ثم مفتاح Enter لإدارة معلومات Chrome التي يتم حفظها في حسابك على Google</translation>
 <translation id="1121990216147052230">أريد إنشاء قائمة مهام</translation>
 <translation id="1123753900084781868">لا تتوفّر ميزة "النسخ النصي التلقائي" في الوقت الحالي.</translation>
@@ -344,6 +346,7 @@
 <translation id="1569487616857761740">إدخال تاريخ انتهاء الصلاحية</translation>
 <translation id="1569694109004336106">‏يحاول Google Chrome تفعيل Windows Hello لملء كلمات المرور.</translation>
 <translation id="1569905000953679183">استرجاع سياسات تثبيت الإضافة</translation>
+<translation id="1571727024875938018">‏قد يحاول المهاجمون على الموقع الإلكتروني الذي حاولت زيارته خداعك لتثبيت برامج ضارة تؤثّر في طريقة التصفُّح من خلال تغيير الصفحة الرئيسية مثلاً أو عرض إعلانات إضافية على المواقع الإلكترونية التي تتم زيارتها. وينصح Android بشدّة بالعودة إلى الأمان وتجنب الضرر. <ph name="BEGIN_LEARN_MORE_LINK" />مزيد من المعلومات حول هذا التحذير<ph name="END_LEARN_MORE_LINK" /></translation>
 <translation id="1572383686781055412">تعديل "رقم المسافر المعروف" بأمان</translation>
 <translation id="1572765991610098222">‏<ph name="WIDTH" /> x <ph name="HEIGHT" /> بوصة</translation>
 <translation id="1574714699824202614">جارٍ التحقق من طريقة الدفع</translation>
@@ -1026,6 +1029,7 @@
 <translation id="26774279487328902">لم تعُد مجموعات علامات التبويب البالغ عددها <ph name="GROUP_COUNT" /> متوفّرة</translation>
 <translation id="2677748264148917807">الخروج</translation>
 <translation id="2679216653373462289">استخدام أدوات استشعار الإضاءة والحركة</translation>
+<translation id="2679292132982805454">‏يتضمّن نظام Android ميزات أمان مدمجة لحمايتك أثناء التصفُّح، مثل ميزة "التصفُّح الآمن من Google" التي <ph name="BEGIN_LINK" />رصدت مؤخرًا برامج ضارة<ph name="END_LINK" /> على الموقع الإلكتروني الذي حاولت الانتقال إليه.</translation>
 <translation id="2679659833697380">يتم حفظ معلوماتك على جهازك</translation>
 <translation id="2683195745483370038">النتائج الأخرى التي تم العثور عليها</translation>
 <translation id="2686919536310834199">يمكنك إرسال ملاحظات حول ميزة "مساعدة في الكتابة".</translation>
@@ -1744,6 +1748,7 @@
 <translation id="388632593194507180">تم رصد المراقبة</translation>
 <translation id="3886948180919384617">المكدِّس 3</translation>
 <translation id="3890664840433101773">إضافة بريد إلكتروني</translation>
+<translation id="3892361780508447729">‏يتضمّن نظام Android ميزات أمان مدمجة لحمايتك أثناء التصفُّح، مثل ميزة "التصفُّح الآمن من Google" التي <ph name="BEGIN_LINK" />رصدت مؤخرًا عملية تصيُّد احتيالي<ph name="END_LINK" /> على الموقع الإلكتروني الذي حاولت الانتقال إليه. وتحاول مواقع التصيُّد الاحتيالي خداعك بادّعائها أنّها مواقع إلكترونية أخرى.<ph name="NEW_LINE" />حتى المواقع الإلكترونية الآمنة في العادة قد تتعرض أحيانًا للاختراق. <ph name="BEGIN_ERROR_LINK" />يُرجى إعلامنا<ph name="END_ERROR_LINK" /> في حال اعتقادك بأنّ هناك خطأ وأنّ هذا الموقع الإلكتروني لا يشكِّل خطرًا.</translation>
 <translation id="3892626428170730309">حفظ معلومات جواز السفر بأمان</translation>
 <translation id="3897092660631435901">قائمة</translation>
 <translation id="3901925938762663762">انتهت صلاحية البطاقة</translation>
@@ -1912,6 +1917,7 @@
 <translation id="4176463684765177261">غير مفعّل</translation>
 <translation id="4178863275556660738">طُرق الدفع بدون بطاقات</translation>
 <translation id="4179515394835346607"><ph name="ROW_NAME" /> <ph name="ROW_CONTENT" /></translation>
+<translation id="4179882094253302558">‏قد يحاول المهاجمون على الموقع الإلكتروني الذي حاولت زيارته خداعك لتثبيت برامج أو كشف معلومات، مثل كلمات المرور أو أرقام الهاتف أو أرقام بطاقات الائتمان. وينصح Android بشدة بالعودة إلى الأمان. <ph name="BEGIN_LEARN_MORE_LINK" />مزيد من المعلومات حول هذا التحذير<ph name="END_LEARN_MORE_LINK" /></translation>
 <translation id="4185037616931963178">‏تعديل رقم الإنصاف (Redress number) بأمان</translation>
 <translation id="4186035307311647330">إيقاف تتبُّع السعر</translation>
 <translation id="4191334393248735295">الطول</translation>
@@ -2204,6 +2210,7 @@
 <translation id="4668929960204016307">،</translation>
 <translation id="4670064810192446073">الواقع الافتراضي</translation>
 <translation id="4671339777629075741">‏ظرف DL</translation>
+<translation id="4673368870541813206">يتم إرسال البيانات من صفحة ويب</translation>
 <translation id="4675391562155186035">‏مفتاح المرور • ملفك الشخصي على Chrome</translation>
 <translation id="467662567472608290">هذا الخادم لم يتمكن من إثبات أن ذلك <ph name="DOMAIN" />؛ بل إنه شهادة أمان تحتوي على أخطاء. وربما يكون السبب في ذلك خطأ في التكوين أو مهاجمًا يعترض اتصالك.</translation>
 <translation id="4677585247300749148">يريد <ph name="URL" /> الاستجابة لأحداث إمكانية الوصول.</translation>
@@ -2735,6 +2742,7 @@
 <translation id="5512381366239323820">ملفات الكاميرا</translation>
 <translation id="5513528801833998679">استخدام طريقة فتح الجهاز</translation>
 <translation id="5515388687005870733">55 × 85 ملم</translation>
+<translation id="5517076320656040650">‏يتضمّن نظام Android ميزات أمان مدمجة لحمايتك أثناء التصفُّح، مثل ميزة "التصفُّح الآمن من Google" التي <ph name="BEGIN_LINK" />رصدت مؤخرًا برامج ضارة<ph name="END_LINK" /> على الموقع الإلكتروني الذي حاولت الانتقال إليه.</translation>
 <translation id="5519516356611866228">مع التغييرات التي أجريتها</translation>
 <translation id="5519696598216267194">ورق (مثقوب مسبقًا)</translation>
 <translation id="5520105693415771152">ألا تظهر معلوماتك المُحدَّثة؟ يُرجى التواصل مع مقدِّم الخدمة لتعديلها.</translation>
@@ -3203,6 +3211,7 @@
 <translation id="6305205051461490394">يتعذر الوصول إلى <ph name="URL" />.</translation>
 <translation id="6306713302480826305">سيتم حذف هذا العنوان من هذا الجهاز والأجهزة الأخرى التي سجّلت الدخول عليها.</translation>
 <translation id="6307968763353904914">لا يمكن لمصرفك تقديم بطاقات افتراضية لطريقة الدفع هذه حاليًا. لا يزال بإمكانك استخدام بطاقة <ph name="CARD_LABEL" /> للدفع على الإنترنت.</translation>
+<translation id="6308458746221711905">‏قد يتمكّن المهاجمون على الموقع الإلكتروني الذي حاولت زيارته من تثبيت برامج ضارة تسرق أو تحذف بيانات، مثل كلمات المرور أو الصور أو الرسائل أو أرقام بطاقات الائتمان. وينصح Android بشدة بالعودة إلى الأمان. <ph name="BEGIN_LEARN_MORE_LINK" />مزيد من المعلومات حول هذا التحذير<ph name="END_LEARN_MORE_LINK" /></translation>
 <translation id="6309662731179180634">أريدك أن تختبر معلوماتي حول موضوع معيّن</translation>
 <translation id="6311410654831092784">بطاقات من الورق المقوّى</translation>
 <translation id="6311642842034740437">موقع جغرافي باسم محدَّد</translation>
@@ -3299,6 +3308,7 @@
 <translation id="6446608382365791566">إضافة مزيد من المعلومات</translation>
 <translation id="6447842834002726250">ملفّات تعريف الارتباط</translation>
 <translation id="6448371595882710519">مزيد من المعلومات حول عناصر التحكّم بالبيانات</translation>
+<translation id="6449111415641327648">طرح سؤالك</translation>
 <translation id="6450077999570164268">Quarto</translation>
 <translation id="6450212216969386944">‏ظرف Chou 40</translation>
 <translation id="6451458296329894277">تأكيد إعادة إرسال النموذج</translation>
@@ -4470,6 +4480,7 @@
 <translation id="8406071103346257942">إيقاف استخدام ميزة "قفل الشاشة" لملء كلمات المرور.</translation>
 <translation id="8407618705357144341">‏الانضمام إلى Microsoft Entra:</translation>
 <translation id="8409413588194360210">معالجات الدفع</translation>
+<translation id="8410622133567216434">‏يُرسَل المحتوى الذي ترسله الصفحات التي يتم الانتقال إليها على مواقع إلكترونية معيّنة، مثل الطلبات في الخلفية والبيانات المُدخلة في النماذج والطلبات النصية، إلى Google Cloud أو جهات خارجية لتحليله. ووفقًا لسياسات مؤسستك، قد يُفحَص هذا المحتوى بحثًا عن معلومات حسّاسة أو يُخزَّن كي يراجعه أحد المشرفين.</translation>
 <translation id="8410956920192583322">يمكنك الدفع شهريًا أو على 4 أقساط</translation>
 <translation id="8412145213513410671">الأعطال (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">يجب إدخال عبارة المرور نفسها مرتين.</translation>

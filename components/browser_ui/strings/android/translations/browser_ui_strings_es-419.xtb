@@ -189,7 +189,7 @@
 <translation id="2794551654724114396">Activa las notificaciones para recibir sugerencias útiles que te ayudarán a aprovechar lo mejor de Chrome</translation>
 <translation id="2795716239552913152">Por lo general, los sitios utilizan tu ubicación para mostrar información o habilitar funciones relevantes, como noticias locales o tiendas cercanas.</translation>
 <translation id="2800760947029405028">Cargar una imagen</translation>
-<translation id="2802908157808345702">No permitir que los sitios envíen ventanas emergentes ni utilicen redireccionamientos</translation>
+<translation id="2802908157808345702">No permitir que los sitios abran ventanas emergentes ni usen redireccionamientos</translation>
 <translation id="2814830417943086299">Ahora, Chrome muestra tus pestañas recientes en la lista de apps y en los resultados de la búsqueda de tu dispositivo. Puedes desactivar esta opción en cualquier momento en la configuración de Chrome.</translation>
 <translation id="2822354292072154809">¿Confirmas que quieres restablecer todos los permisos de sitios para <ph name="CHOSEN_OBJECT_NAME" />?</translation>
 <translation id="2848335882304088250">Ahora puedes aprovechar Chrome al máximo en tu dispositivo.</translation>
@@ -434,7 +434,7 @@
 <translation id="5515432237048785579">La hoja inferior del feed de Descubre está totalmente abierta</translation>
 <translation id="5516455585884385570">Abrir la configuración de notificaciones</translation>
 <translation id="5527111080432883924">Preguntar antes de permitir que los sitios lean el texto y las imágenes del portapapeles (recomendado)</translation>
-<translation id="5555115555607204100">No acelerar los sitios con el motor V8 de Chrome, pero aumentar la resistencia de Chrome a los ataques</translation>
+<translation id="5555115555607204100">No acelerar los sitios con el motor V8 de Chrome, pero aumentar ligeramente la resistencia de Chrome a los ataques</translation>
 <translation id="5556459405103347317">Volver a cargar</translation>
 <translation id="5591840828808741583">Se bloqueó <ph name="SITE_NAME" /></translation>
 <translation id="5617702678271228680">Hoja inferior de las tarjetas de la página Nueva pestaña</translation>

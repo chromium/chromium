@@ -93,7 +93,7 @@ Nove oznake se ne mogu sačuvati na računu dok ne izbrišete neke. Ako se sada 
 <translation id="2640367368802736659">Savjet za Chromium: pretražite ono što vidite putem Google Objektiva</translation>
 <translation id="2650312721222849884">Da vidite kartice s bilo kojeg uređaja na kojem koristite Chromium, uključite sinhronizaciju</translation>
 <translation id="2684230048001240293">Postavite Chromium kao zadani preglednik da sinhronizirate kartice, lozinke i podatke o plaćanju na svim uređajima</translation>
-<translation id="2718579559592158649">Obavite zadatke uz automatsko pregledavanje u Chromiumu</translation>
+<translation id="2718579559592158649">Obavite stvari uz automatsko pregledanje u Chromiumu</translation>
 <translation id="2730884209570016437">Chromium ne može koristiti kameru jer je koristi druga aplikacija</translation>
 <translation id="2798503587425057129">Otvaranje Liste za čitanje u Chromiumu.</translation>
 <translation id="28276745681323897">Možete <ph name="BEGIN_LINK" />upravljati podacima Chromiuma koji se pohranjuju<ph name="END_LINK" /> na Google račun.
@@ -122,6 +122,7 @@ Za više postavki koje koriste podatke radi poboljšanja iskustva u Chromiumu id
 Pričekajte nekoliko minuta prije nego što promijenite račun. Ako promijenite račun sada, ti podaci će se izbrisati.</translation>
 <translation id="3440830787838130530">Jednostavno i sigurno dijelite kopiju lozinke s porodičnom grupom na Google upravitelju lozinki</translation>
 <translation id="3445351634096573377">Otvarajte linkove iz poruka i dokumenata direktno u Chromiumu.</translation>
+<translation id="3452692166512968448">Gemini u Chromiumu upotrebljava automatsko pregledavanje za rad na vašim karticama i dovršavanje zadataka koje mu dodijelite. <ph name="BEGIN_LINK" />Saznajte više<ph name="END_LINK" /></translation>
 <translation id="3472200483164753384">Nije podržano na Chromium Canaryju</translation>
 <translation id="347967311580159871">Za više postavki koje koriste podatke radi poboljšanja iskustva u Chromiumu idite na <ph name="BEGIN_LINK" />Googleove usluge<ph name="END_LINK" />.</translation>
 <translation id="3512168799938877162">Lozinka nije podijeljena. Provjerite internetsku vezu i jeste li prijavljeni u Chromium. Nakon toga pokušajte ponovo.</translation>
@@ -366,7 +367,7 @@ Vaše šifrirane podatke može čitati samo osoba koja ima vaš pristupni izraz.
 <translation id="8663480472502753423">Redovno ažurirajte Chromium</translation>
 <translation id="8671588626059602995">Osigurajte da se svi linkovi uvijek otvaraju u Chromiumu.</translation>
 <translation id="8685813584220679697">Prijavite se na ovu web lokaciju i u Chromium.</translation>
-<translation id="86879825373524322">Gemini u Chromiumu upotrebljava automatsko pregledavanje za rad na vašim karticama i pomaže vam da obavite zadatke, kao što su rezervacija termina, izrada košarica i drugo. Prikazuje svoje korake i pokušava potvrditi prije poduzimanja osjetljivih koraka. Uvijek možete zaustaviti ili preuzeti zadatak.</translation>
+<translation id="86879825373524322">Gemini u Chromiumu koristi automatsko pregledanje da radi na vašim karticama i pomaže vam da obavljate zadatke, kao što su rezerviranje termina, kreiranje kolica za kupovinu i drugo. Pokazuje svoje korake i pokušava ih potvrditi prije nego što poduzme osjetljive korake. Možete ga zaustaviti ili preuzeti kontrolu bilo kada.</translation>
 <translation id="8697693743327341604">Ako odaberete ili zanemarite prijedlog, Chromium će se prilagoditi da vam u budućnosti prikazuje relevantnije prijedloge.</translation>
 <translation id="869832267508702259">Postavite Chromium kao zadani preglednik da dobijate Geminijeve uvide gdje god pregledate</translation>
 <translation id="8698780336333802489">Uvezi u Chromium</translation>

@@ -413,6 +413,7 @@ Hvis denne siden ikke fungerer som forventet, kan du prøve å tillate optimalis
 <translation id="5152381187352661267">Ferdigheter i Chrome</translation>
 <translation id="5163087008893166964">Velkommen til Chrome – et nytt nettleservindu er åpnet</translation>
 <translation id="5166439563123238795">Chrome trenger tillatelse til å spore hendene dine</translation>
+<translation id="5168954962162525521">Spør om denne siden</translation>
 <translation id="5169778651486082413">Bruk passordene dine med Chrome på telefonen</translation>
 <translation id="5170938038195470297">Profilen din kan ikke brukes fordi den er fra en nyere versjon av Google Chrome. Enkelte funksjoner kan være utilgjengelige. Angi en annen profilkatalog, eller bruk en nyere versjon av Chrome.</translation>
 <translation id="5174969993834422967">Du blokkerer vanligvis varsler. For å la dette nettstedet sende deg varsler, klikk på varselikonet i høyre hjørne av adressefeltet.</translation>
@@ -859,6 +860,7 @@ Du kan ikke lagre nye bokmerker i kontoen din før du sletter noen. Hvis du logg
 <translation id="93760716455950538">Start ChromeOS Flex på nytt</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Opphev delingen av fanen med Google Søk}other{Opphev delingen av # faner med Google Søk}}</translation>
 <translation id="945522503751344254">Send tilbakemelding</translation>
+<translation id="977913350136942227">Lukk Google Lens</translation>
 <translation id="983803489796659991">Installasjonen mislyktes fordi oppdateringstjeneren ikke har hash-data for programmet.</translation>
 <translation id="989816563149873169">Bruk <ph name="SHORTCUT" /> til å bytte mellom Chrome-profiler</translation>
 </translationbundle>

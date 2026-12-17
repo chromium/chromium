@@ -5,6 +5,7 @@
 <translation id="1275718070701477396">เลือกแล้ว</translation>
 <translation id="1356944128023012143">รายการอุปกรณ์ที่ซิงค์และแท็บที่เลือกจากอุปกรณ์เหล่านั้นซึ่งจะมีการคืนค่าในเวิร์กโฟลว์การคืนค่าใหม่ปิดอยู่</translation>
 <translation id="1816430105422765050">เปลี่ยนเป็นอุปกรณ์อื่นๆ ที่ซิงค์ไว้ในส่วนรายการในเมนูนี้</translation>
+<translation id="2279895109976596821">เลือกกลุ่มแท็บ <ph name="GROUP_TITLE" /></translation>
 <translation id="2575169127313449202">คุณรับแท็บจากอุปกรณ์ที่แสดงอยู่ด้านล่างได้</translation>
 <translation id="3575801299326994724">ตรวจสอบแท็บที่เลือกเพื่อคืนค่าจากอุปกรณ์ที่เลือกอยู่</translation>
 <translation id="3665329097964129553">{TABS_COUNT,plural, =1{<ph name="TABS_COUNT_ONE" /> แท็บ อัปเดตล่าสุดเมื่อ <ph name="TIME_SINCE_MODIFIED" />}other{<ph name="TABS_COUNT_MANY" /> แท็บ อัปเดตล่าสุดเมื่อ <ph name="TIME_SINCE_MODIFIED" />}}</translation>
@@ -21,4 +22,5 @@
 <translation id="7927711904086083099">ไม่ได้เลือก</translation>
 <translation id="8003146088970081079">เลือกอุปกรณ์ที่ต้องการดึงแท็บมา</translation>
 <translation id="8019269305087157499">เปิดจาก</translation>
+<translation id="8534376667493353823">เปิดอยู่แล้ว</translation>
 </translationbundle>

@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">Odbacite karticu.</translation>
 <translation id="4861953997778766866">Svi mogu unositi promjene u vaše dijeljene grupe kartica</translation>
 <translation id="4871719318659334896">Zatvori grupu</translation>
+<translation id="4873349390401707819">Dodajte kartice u pretraživanje</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{Vratite i otvorite grupu kartica <ph name="TITLE_OF_GROUP" /> s <ph name="TABS_COUNT_ONE" /> karticom, boja:<ph name="COLOR_NAME" />.}one{Vratite i otvorite grupu kartica <ph name="TITLE_OF_GROUP" /> s <ph name="TABS_COUNT_MANY" /> karticom, boja: <ph name="COLOR_NAME" />.}few{Vratite i otvorite grupu kartica <ph name="TITLE_OF_GROUP" /> s <ph name="TABS_COUNT_MANY" /> kartice, boja: <ph name="COLOR_NAME" />.}other{Vratite i otvorite grupu kartica <ph name="TITLE_OF_GROUP" /> s ovoliko kartica: <ph name="TABS_COUNT_MANY" />, boja <ph name="COLOR_NAME" />.}}</translation>
 <translation id="4881695831933465202">Otvori</translation>
 <translation id="4894777338623123366">Dijeljenje zaslona kartice</translation>

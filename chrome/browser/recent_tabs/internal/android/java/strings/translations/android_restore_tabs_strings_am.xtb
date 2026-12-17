@@ -5,6 +5,7 @@
 <translation id="1275718070701477396">የተመረጡ</translation>
 <translation id="1356944128023012143">አዲስ ወደነበረበት የተመለሰ የሥራ ፍሰት ላይ ወደነበረበት ከሚመለሱ መሣሪያዎች የሰመሩ የመሣሪያዎች እና የተመረጡ ትሮች ዝርዝር ተዘግቷል።</translation>
 <translation id="1816430105422765050">በዚህ የምናሌ ንጥል ስር ወደ ሌላ የሰመሩ መሣሪያዎች ይለውጡ።</translation>
+<translation id="2279895109976596821">የትር ቡድን <ph name="GROUP_TITLE" />ን ይምረጡ</translation>
 <translation id="2575169127313449202">ትሮቹን ከታች ከተዘረዘረው መሣሪያ ማግኘት ይችላሉ</translation>
 <translation id="3575801299326994724">አሁን ከተመረጠው መሣሪያ ወደነበሩበት የሚመለሱ የተመረጡ ትሮችን ይገምግሙ።</translation>
 <translation id="3665329097964129553">{TABS_COUNT,plural, =1{<ph name="TABS_COUNT_ONE" /> ትር፣ ለመጨረሻ ጊዜ የዘመነው፦ <ph name="TIME_SINCE_MODIFIED" />}one{<ph name="TABS_COUNT_MANY" /> ትር፣ ለመጨረሻ ጊዜ የዘመነው፦ <ph name="TIME_SINCE_MODIFIED" />}other{<ph name="TABS_COUNT_MANY" /> ትሮች፣ ለመጨረሻ ጊዜ የዘመኑት፦ <ph name="TIME_SINCE_MODIFIED" />}}</translation>
@@ -21,4 +22,5 @@
 <translation id="7927711904086083099">አልተመረጠም</translation>
 <translation id="8003146088970081079">ትሮችን ማግኘት የሚፈልጉበትን መሣሪያ ይምረጡ</translation>
 <translation id="8019269305087157499">ክፈት ከ</translation>
+<translation id="8534376667493353823">አስቀድሞ ክፍት ነው</translation>
 </translationbundle>

@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">关闭卡片。</translation>
 <translation id="4861953997778766866">所有人都可以更改您分享的标签页分组</translation>
 <translation id="4871719318659334896">关闭标签页组</translation>
+<translation id="4873349390401707819">将标签页添加到搜索中</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{恢复并打开包含 <ph name="TABS_COUNT_ONE" /> 个标签页的“<ph name="TITLE_OF_GROUP" />”标签页分组，颜色为<ph name="COLOR_NAME" />。}other{恢复并打开包含 <ph name="TABS_COUNT_MANY" /> 个标签页的“<ph name="TITLE_OF_GROUP" />”标签页分组，颜色为<ph name="COLOR_NAME" />。}}</translation>
 <translation id="4881695831933465202">打开</translation>
 <translation id="4894777338623123366">正在共享标签页屏幕内容</translation>

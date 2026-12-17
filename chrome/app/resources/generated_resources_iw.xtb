@@ -96,6 +96,7 @@
 <translation id="1086486568852410168">‏חיפוש באמצעות Google Lens</translation>
 <translation id="1090126737595388931">אין יישומים פועלים ברקע</translation>
 <translation id="109038914521989341">למה העתקת את הנתונים?</translation>
+<translation id="1092750063697752984">בטלפון שלך מוגדר חשבון נוסף ששמור בו יותר מידע. כדי להעביר את החשבון למחשב הזה, עליך ליצור פרופיל בחלון חדש. הכרטיסיות הנוכחיות יישארו פתוחות.</translation>
 <translation id="1094158807129647987">יש לי שאלה לגבי "<ph name="SELECTION" />"</translation>
 <translation id="1095879482467973146">‏מנהל הסיסמאות של Google באינטרנט</translation>
 <translation id="1097016918605049747">לא ניתן היה לתרגם את הדף הזה</translation>
@@ -111,6 +112,7 @@
 <translation id="1108938384783527433">סנכרון ההיסטוריה</translation>
 <translation id="1109482864356262001">תכונות שצריכות חיישני תנועה או אור לא יפעלו</translation>
 <translation id="1110155001042129815">יש להמתין</translation>
+<translation id="1110313526420181175">רוצה לעבור לחשבון שמוגדר במכשיר אחר?</translation>
 <translation id="111168944932507021">התמקדות בקבוצת הכרטיסיות</translation>
 <translation id="1112227834592480032">‏לוחצים על כפתור Google Lens, ואז לוחצים על הבעיה וגוררים אותה</translation>
 <translation id="1112420131909513020">‏כרטיסיית הרקע משתמשת ב-Bluetooth</translation>
@@ -179,7 +181,6 @@
 <translation id="1174073918202301297">קיצור הדרך התווסף</translation>
 <translation id="1174759280027683968">‏אל Chrome</translation>
 <translation id="1175131936083782305">התכונה הזו הושבתה על ידי האדמין.</translation>
-<translation id="1175277108283187866">אפשר לבקר באתר או להתחיל חיפוש בסרגל הכתובות</translation>
 <translation id="1175364870820465910">הדפסה…</translation>
 <translation id="1176471985365269981">לא מורשים לערוך קבצים או תיקיות במכשיר</translation>
 <translation id="1177548198167638471">לא צריך לשאול שוב</translation>
@@ -390,6 +391,7 @@
 <translation id="1417428793154876133">{NUM_APPS,plural, =1{הסרת האפליקציה}one{הסרת האפליקציות}two{הסרת האפליקציות}other{הסרת האפליקציות}}</translation>
 <translation id="1419086691207546433">אפשר להוסיף תוספים כדי לשמור על סדר וארגון, לפשט משימות ולשפר את הגלישה</translation>
 <translation id="1419274664315195766">בדיקת עדכונים אחרונה:</translation>
+<translation id="14201241782450007">בטאבלט שלך מוגדר חשבון נוסף ששמור בו יותר מידע. יש לך אפשרות להשתמש בחשבון גם מהמחשב הזה. הכרטיסיות הנוכחיות יישארו פתוחות.</translation>
 <translation id="1421334842435688311">פרטי המיקום הסלולרי</translation>
 <translation id="1421514190500081936">עליך להזין סיבה להורדת הנתונים האלה:</translation>
 <translation id="1422159345171879700">טעינת סקריפטים לא בטוחים</translation>
@@ -758,7 +760,6 @@
 <translation id="1812027881030482584">ל-<ph name="SITE_ETLD_PLUS_ONE" /> אין אפשרות להמשיך להשתמש ב-<ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="1812284620455788548">מתבצעת העברה של <ph name="TAB_NAME" /></translation>
 <translation id="1813278315230285598">שירותים</translation>
-<translation id="1813828404076816564">כדי לשלוח משוב לגבי התכונה "קבוצות משותפות של כרטיסיות", צריך ללחוץ על כפתור המשוב</translation>
 <translation id="1815083418640426271">הדבקה כטקסט רגיל</translation>
 <translation id="181577467034453336"><ph name="NUMBER_OF_VIEWS" /> נוספות...</translation>
 <translation id="1817871734039893258">‏שחזור קבצים של Microsoft</translation>
@@ -2265,6 +2266,7 @@
 <translation id="3429174588714165399">יצירת קיצור דרך לדף הזה</translation>
 <translation id="343084100869297747">‏אפליקציות אינטרנט מבודדות (IWA) יפעלו לפי ההגדרה הזו באופן אוטומטי</translation>
 <translation id="3431715928297727378"><ph name="WINDOW_TITLE" /> – הנפח שהתפנה: <ph name="MEMORY_VALUE" /></translation>
+<translation id="3433226814703931041">רוצה לעבור לחשבון שמוגדר בטלפון?</translation>
 <translation id="3434025015623587566">‏למנהל הסיסמאות של Google נדרשת עוד גישה</translation>
 <translation id="3434512374684753970">אודיו ווידאו</translation>
 <translation id="3435738964857648380">אבטחה</translation>
@@ -2368,6 +2370,7 @@
 <translation id="354949590254473526">‏כאן מזינים כתובת URL מותאמת אישית של שאילתת DNS</translation>
 <translation id="3549827561154008969">ההורדה נמשכת</translation>
 <translation id="3551320343578183772">סגירת כרטיסייה</translation>
+<translation id="3552587109852915854">בטאבלט שלך מוגדר חשבון נוסף ששמור בו יותר מידע. כדי להעביר את החשבון למחשב הזה, עליך ליצור פרופיל בחלון חדש. הכרטיסיות הנוכחיות יישארו פתוחות.</translation>
 <translation id="3553442438687311630">Microsoft Authentication</translation>
 <translation id="3554493885489666172">המכשיר שלך מנוהל על-ידי <ph name="PROFILE_NAME" />. למנהלי המערכת יש גישה לנתונים של כל פרופיל במכשיר הזה.</translation>
 <translation id="3555812735919707620">הסרת תוסף</translation>
@@ -2709,7 +2712,6 @@
 <translation id="3856902135796972992">האתר הזה דורש פעולה נוספת. כדי לשנות את הסיסמה, צריך להשלים את הפעולה בדף.</translation>
 <translation id="3858860766373142691">שם</translation>
 <translation id="385939467708172187">שימוש בסיסמה חזקה</translation>
-<translation id="3859869403161297890">כאן אפשר לשלוח משוב על קבוצות משותפות של כרטיסיות</translation>
 <translation id="386009056910366930">ניהול של קבוצת הכרטיסיות '<ph name="GROUP_NAME" />'</translation>
 <translation id="3861977424605124250">הצגה בעת ההפעלה</translation>
 <translation id="3863215163880213672">ייבוא ושיוך אל <ph name="CERT_GROUP" /></translation>
@@ -2822,6 +2824,7 @@
 <translation id="3980708588513986958">פתיחה וניהול המיומנויות</translation>
 <translation id="398095528354975981">הסתרת הכרטיסיות האלה</translation>
 <translation id="3981760180856053153">הוזן סוג שמירה לא חוקי.</translation>
+<translation id="398335557938868146">להחלפת החשבון</translation>
 <translation id="3983586614702900908">מכשירים מספק לא ידוע</translation>
 <translation id="3984135167056005094">אין לכלול כתובת אימייל</translation>
 <translation id="398477389655464998">העתקת קישור לטקסט המודגש</translation>
@@ -3282,6 +3285,7 @@
 <translation id="4510195992002502722">שליחת המשוב נכשלה. מתבצע ניסיון נוסף…</translation>
 <translation id="4511344327646819192">כדי למנוע מאנשים אחרים להשתמש בסיסמה שלך, עליך לשנות אותה בכתובת <ph name="WEBSITE" /></translation>
 <translation id="4513946894732546136">משוב</translation>
+<translation id="4514978952234852339">{NUM_PASSWORDS,plural, =1{סיסמה אחת (#)}one{‫# סיסמאות}two{‫# סיסמאות}other{‫# סיסמאות}}</translation>
 <translation id="4516395361210407049">כפתורי סרגל הכלים אופסו</translation>
 <translation id="4519331665958994620">אתרים יכולים לבקש הרשאה להשתמש במצלמה</translation>
 <translation id="452039078290142656">מכשירים בלתי ידועים של <ph name="VENDOR_NAME" /></translation>
@@ -3339,6 +3343,7 @@
 <translation id="4580596421317071374">הסיסמאות נשמרות ב<ph name="GOOGLE_PASSWORD_MANAGER" /> במכשיר הזה.</translation>
 <translation id="4582297591746054421">אתרים קוראים בדרך כלל את הלוח כדי לתמוך בתכונות כמו שמירה על עיצוב הטקסט שהועתק אליו</translation>
 <translation id="4582563038311694664">איפוס כל ההגדרות</translation>
+<translation id="458270732699112320">יצירת פרופיל לחשבון שנמצא בשימוש במכשיר אחר</translation>
 <translation id="4584094413232466841">‏להסיר את הפרטים האלה מהמילוי האוטומטי של Chrome?</translation>
 <translation id="4584770411839426377">חלון</translation>
 <translation id="4584836561445313300">הארגון שלך יוכל לראות ולנהל את נתוני הגלישה הקיימים, כמו סיסמאות ועוד</translation>
@@ -3463,6 +3468,7 @@
 <translation id="4710347732286177840">בחירת אזור במסך לשאלות המשך</translation>
 <translation id="4711638718396952945">שחזור הגדרות</translation>
 <translation id="4712404868219726379">Windows Hello</translation>
+<translation id="4713137606517046007">רוצה לעבור לחשבון שמוגדר בטאבלט?</translation>
 <translation id="4713409221649555176">כשכל החלונות נסגרים, מתבצעת מחיקה</translation>
 <translation id="4714414859110184926">למפתחות גישה</translation>
 <translation id="4715398813921022332">טיפול במשימות רבות, כך שהורדה אחת מכסה כמה תכונות</translation>
@@ -3735,6 +3741,7 @@
 <translation id="4992066212339426712">ביטול השתקה</translation>
 <translation id="4994754230098574403">בתהליך הגדרה</translation>
 <translation id="4995676741161760215">התוסף מופעל</translation>
+<translation id="4996127101220660414">בטלפון שלך מוגדר חשבון נוסף ששמור בו יותר מידע. יש לך אפשרות להשתמש בחשבון גם מהמחשב הזה. הכרטיסיות הנוכחיות יישארו פתוחות.</translation>
 <translation id="4997086284911172121">אין חיבור לאינטרנט.</translation>
 <translation id="4999850761179946438">‏יש לי שאלה ל-Gemini על התמונה הזו</translation>
 <translation id="5001526427543320409">‏קובצי cookie של צד שלישי</translation>
@@ -3880,6 +3887,7 @@
 <translation id="5163910114647549394">הכרטיסייה הועברה לסוף שורת הכרטיסיות</translation>
 <translation id="5166614864040402649">כדי לחזור לתצוגת "זה לצד זה", צריך לפתוח את ההגדרות, לבחור באפשרות "תצוגה" וללחוץ על "חלונית צדדית".</translation>
 <translation id="5170568018924773124">הצגה בתיקייה</translation>
+<translation id="5170728736029349208">יצירת פרופיל לחשבון שמוגדר בטאבלט</translation>
 <translation id="5171045022955879922">טקסט או כתובת אתר לחיפוש</translation>
 <translation id="5171343362375269016">זיכרון מוחלף</translation>
 <translation id="5173668317844998239">הוספה ומחיקה של טביעות אצבע שנשמרו במפתח האבטחה</translation>
@@ -4261,6 +4269,7 @@
 <translation id="5587592231724900065">ההגדרה הזו נקבעת על ידי תוסף</translation>
 <translation id="5588712142463367677">סינון אתרים בדף</translation>
 <translation id="5591465468509111843">גדול מאוד</translation>
+<translation id="5592724290430498199"><ph name="FIRST_ITEM" /> · <ph name="SECOND_ITEM" /></translation>
 <translation id="5594371836748657471">‏המיקרופון מושבת בהגדרות המערכת של Mac</translation>
 <translation id="5594899180331219722">בחירת קובץ</translation>
 <translation id="5595307023264033512">נפח האחסון הכולל שמנוצל על ידי אתרים: <ph name="TOTAL_USAGE" /></translation>
@@ -4830,7 +4839,6 @@
 <translation id="6247557882553405851">‏מנהל הסיסמאות של Google</translation>
 <translation id="6248988683584659830">חיפוש בהגדרות</translation>
 <translation id="6250186368828697007">הפרטים מוסתרים בזמן שיתוף המסך</translation>
-<translation id="6250887692313997958">אפשר לבחור כרטיסייה להוספה לתצוגה המפוצלת</translation>
 <translation id="6251870443722440887">‏מזהים ייחודיים של GDI</translation>
 <translation id="6251924700383757765">מדיניות הפרטיות</translation>
 <translation id="6253801023880399036">הסיסמאות נשמרות ב<ph name="GOOGLE_PASSWORD_MANAGER" />.</translation>
@@ -5350,7 +5358,6 @@
 <translation id="6802031077390104172"><ph name="USAGE" /> (<ph name="OID" />)</translation>
 <translation id="6803766346203101854">לאתר הזה יש הרשאה לשמור נתונים במכשיר שלך.</translation>
 <translation id="6805478749741295868">‏זוהי תכונה ניסיונית שמבוססת על AI ויכול להיות שהתוצאה לא תמיד תתאים לך.</translation>
-<translation id="6805817411033102703">משוב על קבוצות משותפות של כרטיסיות</translation>
 <translation id="6807225474325352189">לוחצים על "ממשק השליטה במדיה"</translation>
 <translation id="6808039367995747522">כדי להמשיך, עליך לחבר את מפתח האבטחה ולגעת בו</translation>
 <translation id="6808166974213191158">‏כלי לכתיבה של תמונת המערכת של ChromeOS Flex</translation>
@@ -6122,6 +6129,7 @@
 <translation id="7620616707541471029">בחירת חשבון להמשך</translation>
 <translation id="762200934554267613">אתרים יכולים לבקש להתחבר לאפליקציות ולשירותים אחרים במכשיר הזה</translation>
 <translation id="7622768823216805500">‏אתרים מתקינים בדרך כלל רכיבי handler של תשלומים כדי להציע תכונות קנייה, כמו תשלום קל יותר בקופה</translation>
+<translation id="7625223912513642674">{NUM_AUTOFILL_ENTRIES,plural, =1{רשומה # למילוי אוטומטי}one{‫# רשומות למילוי אוטומטי}two{‫# רשומות למילוי אוטומטי}other{‫# רשומות למילוי אוטומטי}}</translation>
 <translation id="7625568159987162309">הצגת הרשאות ונתונים המאוחסנים באתרים שונים</translation>
 <translation id="7625823789272218216">כרטיסייה חדשה מצד שמאל</translation>
 <translation id="762730429396410864">הגדרה ידנית של רמת הביצועים של המעבד שדווחה לאתרים</translation>
@@ -6204,6 +6212,7 @@
 <translation id="7716648931428307506">יש לבחור היכן לשמור את הסיסמאות</translation>
 <translation id="7716781361494605745">‏כתובת אתר של מדיניות רשות אישורים של Netscape</translation>
 <translation id="7719367874908701697">מרחק מתצוגה בדף</translation>
+<translation id="7719886413539966695">{NUM_READING_LIST_ITEMS,plural, =1{פריט אחד ברשימת הקריאה}one{‫# פריטים ברשימת הקריאה}two{‫# פריטים ברשימת הקריאה}other{‫# פריטים ברשימת הקריאה}}</translation>
 <translation id="7721105961977907890"><ph name="WEBSITE" />, פרטים נוספים</translation>
 <translation id="7721258531237831532">הארגון שלך דורש פרופיל</translation>
 <translation id="7724603315864178912">חיתוך</translation>
@@ -6284,6 +6293,7 @@
 <translation id="7810202088502699111">חלונות קופצים נחסמו בדף זה.</translation>
 <translation id="7810951505946824824">‏מערכת Chrome פותחה באמצעות פרויקט הקוד הפתוח של Chromium ותוכנות <ph name="BEGIN_HIGHLIGHT" />קוד פתוח<ph name="END_HIGHLIGHT" /> אחרות.</translation>
 <translation id="7811263553491007091">אפשר לנסות שוב או לבחור מתוך העיצובים הקודמים שמוצגים למטה.</translation>
+<translation id="7811562792995120469">החשבון שמחובר עכשיו הוא <ph name="USER_EMAIL" /></translation>
 <translation id="7811926937048662341">אפשר ללחוץ כאן לחיצה ימנית ולבחור באפשרות "הצגת הכרטיסיות לאורך"</translation>
 <translation id="7811986034759500329">שינוי בהגדרות המערכת</translation>
 <translation id="7812170317334653156">‏יומן Google מוסתר</translation>
@@ -6381,7 +6391,6 @@
 <translation id="79312157130859720"><ph name="APP_NAME" /> משתף את המסך והאודיו שלך.</translation>
 <translation id="7933314993013528982">{NUM_TABS,plural, =1{ביטול השתקת האתר}one{ביטול השתקת האתרים}two{ביטול השתקת האתרים}other{ביטול השתקת האתרים}}</translation>
 <translation id="7933486544522242079">&amp;שמירה ושיתוף</translation>
-<translation id="7933518760693751884">יש ללחוץ על סמל הסימנייה כדי לשמור את הדף לקריאה במועד מאוחר יותר</translation>
 <translation id="7935072572536724392">שינוי הסיסמה האוטומטי נכשל</translation>
 <translation id="7936195481975600746">כדי לשתף את המסך, צריך להשתמש בכלי לבחירת המסכים של המערכת</translation>
 <translation id="7937809006412909895">איסוף נתוני אבחון</translation>
@@ -7269,6 +7278,7 @@
 <translation id="8871043459130124414">התוסף פועל רק אחרי שלוחצים עליו</translation>
 <translation id="8871696467337989339">השתמשת בסימון שורת פקודה שאינו נתמך: <ph name="BAD_FLAG" />. היציבות והאבטחה ייפגעו.</translation>
 <translation id="8871974300055371298">הגדרות תוכן</translation>
+<translation id="8872391180696784709">במכשיר אחר מוגדר חשבון נוסף ששמור בו יותר מידע. יש לך אפשרות להשתמש בחשבון גם מהמחשב הזה. הכרטיסיות הנוכחיות יישארו פתוחות.</translation>
 <translation id="8872506776304248286">פתח ביישום</translation>
 <translation id="887292602123626481">מידע נוסף על מנועי חיפוש שמוגדרים כברירת מחדל</translation>
 <translation id="8873075098103007382">שומרים על הסדר באמצעות קבוצות של כרטיסיות</translation>
@@ -7347,6 +7357,7 @@
 <translation id="8970887620466824814">משהו השתבש.</translation>
 <translation id="8972513834460200407">‏יש לפנות אל מנהל המערכת של הרשת שלך כדי לוודא שחומת האש אינה חוסמת הורדות משרתי Google.</translation>
 <translation id="8973263196882835828">&amp;הפעלת הכתוביות המיידיות</translation>
+<translation id="8973364424200579960">יצירת פרופיל לחשבון שמוגדר בטלפון</translation>
 <translation id="8973557916016709913">הסרת רמת המרחק מהתצוגה</translation>
 <translation id="897414447285476047">קובץ היעד לא הושלם בגלל בעיית חיבור.</translation>
 <translation id="8974261761101622391">חיפוש חלופה ל-<ph name="EXTENSION_NAME" /></translation>
@@ -7492,7 +7503,6 @@
 <translation id="9113240369465613386">רק דפים עם מספרים אי-זוגיים</translation>
 <translation id="9113469270512809735">החלפת מצב של הצגת פריטים שנסגרו לאחרונה</translation>
 <translation id="9113529408970052045">הלחצן 'עזרה בכתיבה' יכול להיפתח אוטומטית כשבאתר מופיעה תיבת טקסט שיכולה להתמלא בתוכן בפורמט קצר</translation>
-<translation id="9114210796909453187">אפשר להוסיף כרטיסיות לתצוגה המפוצלת</translation>
 <translation id="9114663181201435112">כניסה בקלות</translation>
 <translation id="9115675100829699941">&amp;סימניות</translation>
 <translation id="9116366756388192417">בחירת נושא</translation>
@@ -7510,6 +7520,7 @@
 <translation id="9133568201369135151">איסוף נתוני האבחון הסתיים. חלק מהפרטים האישיים שלך כלולים בנתונים האלה.</translation>
 <translation id="9133985615769429248">אם המכשיר הזה משותף עם אחרים, יש לך אפשרות להשתמש בנעילת המסך כדי לאמת את זהותך בכל שימוש בסיסמה שמורה</translation>
 <translation id="9134066738478820307">אתרים מורשים להשתמש במזהים כדי להפעיל תוכן מוגן</translation>
+<translation id="9137727811098628699">במכשיר אחר מוגדר חשבון נוסף ששמור בו יותר מידע. כדי להעביר את החשבון למחשב הזה, עליך ליצור פרופיל בחלון חדש. הכרטיסיות הנוכחיות יישארו פתוחות.</translation>
 <translation id="9137916601698928395">פתיחת קישור בתור <ph name="USER" /></translation>
 <translation id="9138978632494473300">הוספת קיצורי דרך במקומות הבאים:</translation>
 <translation id="9140050311673642960">הגיע הזמן להתעמק במשהו חדש</translation>

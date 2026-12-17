@@ -3450,6 +3450,15 @@ Se il valore è impostato su <ph name="DEFAULT_ENUM_VALUE" />, viene applicato i
 Se il valore è impostato su <ph name="ENABLED_ENUM_VALUE" />, le entità vengono rilevate, sottolineate e attivate con un tocco o una pressione prolungata.
 Se il valore viene impostato su <ph name="DISABLED_ENUM_VALUE" />, le entità non vengono rilevate e non sono utilizzabili.
 Se il valore è impostato su <ph name="LONGPRESSONLY_ENUM_VALUE" />, le entità vengono rilevate e sono utilizzabili solo mediante la pressione prolungata.</translation>
+<translation id="3007580483324589978">Questa policy è stata ritirata nella versione M150 e non ha più alcun effetto a partire dalla versione M161, poiché il supporto del profilo di roaming è stato rimosso.
+
+      Prima della versione M161, questa policy configurava la directory utilizzata da <ph name="PRODUCT_NAME" /> per archiviare la copia di roaming dei profili se la policy <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" /> era attivata. Se la policy <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" /> era disattivata o non era configurata, il valore memorizzato in questa policy non veniva utilizzato.
+
+      Visita la pagina https://www.chromium.org/administrators/policy-list-3/user-data-directory-variables per un elenco di variabili che potevano essere utilizzate.
+
+      Sulle piattaforme non Windows, questa policy doveva essere configurata per consentire il funzionamento dei profili di roaming.
+
+      Su Windows, se questa policy non era configurata, veniva utilizzato il percorso predefinito del profilo di roaming.</translation>
 <translation id="3010907817113180883">Frequenza del rilevamento dell'heartbeat dell'attività del dispositivo in millisecondi.</translation>
 <translation id="3015732569734756809">Quando i controlli con il volto sono attivi, puoi usare la testa per controllare il cursore del mouse e usare
 le espressioni facciali per eseguire azioni di sistema. In questo modo puoi controllare il dispositivo
@@ -4870,13 +4879,6 @@ Nota: su <ph name="LINUX_OS_NAME" />, <ph name="MAC_OS_NAME" /> e <ph name="PROD
 <translation id="3928726028264020458">Attiva i report sulle informazioni VPD del dispositivo</translation>
 <translation id="3935592079035695061">Millisecondi dalla mezzanotte.</translation>
 <translation id="3937800910397007337">Forza la priorità in primo piano per tutte le schede</translation>
-<translation id="3938885528378923718">Configura il modo in cui <ph name="PRODUCT_NAME" /> scarica il modello di base di AI generativa e lo utilizza localmente per l'inferenza.
-
-Se la policy viene impostata su Consentita (0) o se non viene configurata, il modello viene scaricato automaticamente e utilizzato per l'inferenza.
-
-Se la policy viene impostata su Disattivata (1), il modello non viene scaricato e il modello esistente (se già scaricato) viene eliminato.
-
-Sulle piattaforme desktop, il download del modello può essere disattivato anche impostando <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> su falso.</translation>
 <translation id="3941289958028934630">Disattiva la funzione di lettura vocale nella schermata di accesso</translation>
 <translation id="3943930334592166130">Questa policy controlla se all'utente viene richiesto di selezionare un certificato client quando più certificati corrispondono a <ph name="AUTO_SELECT_CERTIFICATE_FOR_URLS_POLICY_NAME" />.
       Se la policy viene impostata su Attivata, all'utente viene richiesto di selezionare un certificato client quando la policy di selezione automatica corrisponde a più certificati.
@@ -8787,7 +8789,6 @@ Se questa policy viene impostata su False, i riavvii automatici vengono disattiv
           L'avviso viene mostrato solo se l'azione stabilita in caso di inattività è la disconnessione o lo spegnimento.</translation>
 <translation id="6331943515692769234">Forza l'utilizzo dell'algoritmo User-Agent GREASE precedente.</translation>
 <translation id="6332546092866098577">Blocca l'accesso di lettura tramite l'API file system su questi siti</translation>
-<translation id="6333338054007607863">Consente di scaricare il modello automaticamente</translation>
 <translation id="6334330017384340264">Questa policy consente di specificare le applicazioni e gli URL da autorizzare per i limiti di utilizzo per app.
         La lista consentita configurata viene applicata alle app installate su <ph name="PRODUCT_OS_NAME" /> per l'utente in questione con limiti di utilizzo per app.
         La lista consentita configurata può essere applicata soltanto agli account per bambini e diventa effettiva quando viene impostata la policy <ph name="PER_APP_TIME_LIMITS_POLICY_NAME" />.
@@ -8848,6 +8849,11 @@ Nota: questa policy si applica solo alle piattaforme che supportano le estension
 <translation id="6362589180545896213">Disattiva decodifica video hardware GPU</translation>
 <translation id="6362805033373293870">Consenti Organizza schede senza migliorare i modelli di AI.</translation>
 <translation id="6363485842496031347">L'impostazione della scorciatoia Elimina usa la scorciatoia che contiene il tasto di modifica Alt</translation>
+<translation id="6364012476388926576">Questa policy è stata ritirata nella versione M150 e non ha più alcun effetto a partire dalla versione M161, poiché il supporto del profilo di roaming è stato rimosso. Gli amministratori devono fare la migrazione da questa configurazione; <ph name="PRODUCT_NAME" /> non leggerà né aggiornerà più i dati del profilo di roaming.
+
+      Prima della versione M161, l'attivazione di questa impostazione comportava la scrittura delle impostazioni memorizzate nei profili <ph name="PRODUCT_NAME" />, come preferiti, dati di compilazione automatica, password e così via, anche in un file memorizzato nella cartella del profilo utente di roaming o in una posizione specificata dall'amministratore tramite la policy <ph name="ROAMING_PROFILE_LOCATION_POLICY_NAME" />. L'attivazione di questa policy disattivava la sincronizzazione sul cloud.
+
+      Se questa policy era disattivata o se non era configurata, venivano usati solo i profili locali normali.</translation>
 <translation id="6364336078281746235">Forza la priorità in primo piano per URL specifici</translation>
 <translation id="6366574325767783825">Se la policy viene impostata su True o non viene impostata, <ph name="PRODUCT_NAME" /> accetterà i contenuti web pubblicati con la tecnologia Signed HTTP Exchange.
 
@@ -11306,7 +11312,6 @@ Se questa policy viene impostata su "Etichetta il profilo come Scuola (1)", verr
 Se configurata, la policy <ph name="CUSTOM_PROFILE_LABEL_POLICY_NAME" /> sostituirà questa policy.</translation>
 <translation id="7853140303943875314">Attiva l'esclusione dell'accesso automatico</translation>
 <translation id="7854187834842629068">Disattiva la dettatura nella schermata di accesso</translation>
-<translation id="7858352166858826505">Impostazioni per il modello di base locale di GenAI</translation>
 <translation id="7863947545897944083">Consente di attivare la funzione di accessibilità ad alto contrasto nella schermata di accesso.
 
           Se questa policy è impostata su true, l'alto contrasto sarà sempre attivato nella schermata di accesso.
@@ -12444,7 +12449,6 @@ Se la policy non è configurata, gli utenti non possono giocare sul dispositivo 
           Se questa policy non viene impostata, viene usato un periodo di tempo predefinito.
 
           Il valore della policy deve essere specificato in millisecondi.</translation>
-<translation id="8592363656632862875">Non scaricare il modello</translation>
 <translation id="8592887929147817620">Se la policy non viene configurata o se viene impostata su Attivata, gli utenti possono effettuare ricerche con le proprie fotocamere usando <ph name="GOOGLE_LENS_PRODUCT_NAME" />. Se viene impostata su Disattivata, gli utenti non possono vedere il pulsante <ph name="GOOGLE_LENS_PRODUCT_NAME" /> nella casella di ricerca quando la ricerca tramite fotocamera con <ph name="GOOGLE_LENS_PRODUCT_NAME" /> è supportata.
 A partire dalla versione 147 di <ph name="PRODUCT_NAME" />, questa policy verrà ritirata. Gli amministratori IT possono utilizzare <ph name="SEARCH_CONTENT_SHARING_SETTINGS_POLICY_NAME" /> per controllare questa funzionalità in futuro.</translation>
 <translation id="859579553230883285">Disattiva l'impostazione di <ph name="PRIVACY_SANDBOX_NAME" /> relativa agli annunci suggeriti dai siti per i tuoi utenti.</translation>

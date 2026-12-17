@@ -179,7 +179,6 @@
 <translation id="1174073918202301297">已新增捷徑</translation>
 <translation id="1174759280027683968">前往 Chrome</translation>
 <translation id="1175131936083782305">管理員已停用這項功能。</translation>
-<translation id="1175277108283187866">造訪網站或在網址列中開始搜尋</translation>
 <translation id="1175364870820465910">列印(&amp;P)...</translation>
 <translation id="1176471985365269981">不得編輯裝置上的檔案或資料夾</translation>
 <translation id="1177548198167638471">不要再詢問</translation>
@@ -747,7 +746,6 @@
 <translation id="1812027881030482584">無法在「<ph name="SITE_ETLD_PLUS_ONE" />」上繼續使用「<ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />」</translation>
 <translation id="1812284620455788548">投放 <ph name="TAB_NAME" /></translation>
 <translation id="1813278315230285598">服務</translation>
-<translation id="1813828404076816564">選取「意見回饋」按鈕，提供有關共用分頁群組功能的意見</translation>
 <translation id="1815083418640426271">以純文字貼上</translation>
 <translation id="181577467034453336">還有 <ph name="NUMBER_OF_VIEWS" /> 個畫面...</translation>
 <translation id="1817871734039893258">Microsoft 檔案復原</translation>
@@ -2691,7 +2689,6 @@
 <translation id="3856902135796972992">這個網站需要額外操作。請在頁面上完成驗證，才能變更密碼。</translation>
 <translation id="3858860766373142691">名稱</translation>
 <translation id="385939467708172187">使用高強度密碼</translation>
-<translation id="3859869403161297890">請在此提供有關共用分頁群組的意見</translation>
 <translation id="386009056910366930">管理「<ph name="GROUP_NAME" />」分頁群組</translation>
 <translation id="3861977424605124250">啟動時顯示</translation>
 <translation id="3863215163880213672">匯入並繫結到「<ph name="CERT_GROUP" />」</translation>
@@ -4799,7 +4796,6 @@
 <translation id="6247557882553405851">Google 密碼管理工具</translation>
 <translation id="6248988683584659830">搜尋設定</translation>
 <translation id="6250186368828697007">分享螢幕畫面時會隱藏詳細資料</translation>
-<translation id="6250887692313997958">選擇要新增到分割畫面的分頁</translation>
 <translation id="6251870443722440887">GDI 控制代碼</translation>
 <translation id="6251924700383757765">隱私權政策</translation>
 <translation id="6253801023880399036">密碼已儲存至 <ph name="GOOGLE_PASSWORD_MANAGER" />。</translation>
@@ -5313,7 +5309,6 @@
 <translation id="6802031077390104172"><ph name="USAGE" /> (<ph name="OID" />)</translation>
 <translation id="6803766346203101854">允許這個網站將資料儲存到裝置。</translation>
 <translation id="6805478749741295868">這項 AI 功能仍在實驗階段，提供的建議不一定符合需求。</translation>
-<translation id="6805817411033102703">共用分頁群組意見回饋</translation>
 <translation id="6807225474325352189">按一下「媒體控制項」</translation>
 <translation id="6808039367995747522">如要繼續，請插入並輕觸安全金鑰</translation>
 <translation id="6808166974213191158">ChromeOS Flex 系統映像檔寫入工具</translation>
@@ -6338,7 +6333,6 @@
 <translation id="79312157130859720"><ph name="APP_NAME" /> 正在共用您的畫面和音訊。</translation>
 <translation id="7933314993013528982">{NUM_TABS,plural, =1{開啟這個網站的音訊}other{開啟這些網站的音訊}}</translation>
 <translation id="7933486544522242079">儲存並分享(&amp;S)</translation>
-<translation id="7933518760693751884">如要儲存頁面以便稍後閱讀，請按一下「書籤」圖示</translation>
 <translation id="7935072572536724392">無法自動變更密碼</translation>
 <translation id="7936195481975600746">如要分享畫面，請使用系統的畫面選擇器</translation>
 <translation id="7937809006412909895">正在收集診斷資料</translation>
@@ -7447,7 +7441,6 @@
 <translation id="9113240369465613386">僅限奇數頁</translation>
 <translation id="9113469270512809735">顯示/隱藏最近關閉的項目</translation>
 <translation id="9113529408970052045">當網站上的文字方塊可填入簡短內容時，「幫我寫」功能會自動開啟</translation>
-<translation id="9114210796909453187">完成分割畫面</translation>
 <translation id="9114663181201435112">輕鬆登入</translation>
 <translation id="9115675100829699941">書籤(&amp;B)</translation>
 <translation id="9116366756388192417">選擇主題</translation>

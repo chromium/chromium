@@ -3521,6 +3521,15 @@ Si el valor se establece en <ph name="DEFAULT_ENUM_VALUE" />, se aplica el compo
 Si el valor se establece en <ph name="ENABLED_ENUM_VALUE" />, las entidades se detectan, se subrayan y se activan si presionas una vez o mantienes presionado.
 Si el valor se establece como <ph name="DISABLED_ENUM_VALUE" />, las entidades no se detectan y no se pueden realizar acciones.
 Si el valor se establece como <ph name="LONGPRESSONLY_ENUM_VALUE" />, se detectan las entidades y solo se puede realizar una acción si se mantiene presionado.</translation>
+<translation id="3007580483324589978">Esta política dejó de estar disponible en la versión M150 y no tiene efecto a partir de la versión M161, ya que se quitó la compatibilidad con el perfil móvil.
+
+      Antes de la versión M161, esta política configuraba el directorio que <ph name="PRODUCT_NAME" /> usaba para almacenar la copia móvil de los perfiles si la política <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" /> estaba habilitada. Si la política <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" /> estaba inhabilitada o no se había establecido, no se usaba el valor almacenado en ella.
+
+      Consulta la lista de variables que se pueden usar en https://www.chromium.org/administrators/policy-list-3/user-data-directory-variables.
+
+      En plataformas que no son de Windows, se debía establecer esta política para que funcionaran los perfiles móviles.
+
+      En Windows, si no se establecía esta política, se usaba la ruta de acceso predeterminada del perfil móvil.</translation>
 <translation id="3010907817113180883">Tasa de recopilación de la señal de monitoreo de funcionamiento de la actividad del dispositivo en milisegundos.</translation>
 <translation id="3015732569734756809">Cuando el control con gestos faciales está activo, puedes usar la cabeza para controlar el cursor del mouse y usar
 gestos faciales para realizar acciones del sistema. Esto te permite controlar tu dispositivo
@@ -4967,13 +4976,6 @@ Nota: En <ph name="LINUX_OS_NAME" />, <ph name="MAC_OS_NAME" /> y <ph name="PROD
 <translation id="3928726028264020458">Habilitar los informes de los VPD del dispositivo</translation>
 <translation id="3935592079035695061">Milisegundos desde la medianoche.</translation>
 <translation id="3937800910397007337">Forzar la prioridad en primer plano para todas las pestañas</translation>
-<translation id="3938885528378923718">Configura la forma en que <ph name="PRODUCT_NAME" /> descarga el modelo básico de IA generativa y lo usa para la inferencia a nivel local.
-
-Si permites (0) la política o no la estableces, el modelo se descargará automáticamente y se usará para las inferencias.
-
-Si la inhabilitas (1), no se descargará el modelo y se borrará el modelo existente (si ya se descargó).
-
-En plataformas de escritorio, también se puede inhabilitar la descarga de modelos si se establece <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> como falsa.</translation>
 <translation id="3941289958028934630">Inhabilitar las descripciones por voz en la pantalla de acceso</translation>
 <translation id="3943930334592166130">Esta política controla si se le solicita al usuario que seleccione un certificado de cliente cuando más de un certificado coincide con <ph name="AUTO_SELECT_CERTIFICATE_FOR_URLS_POLICY_NAME" />.
       Si habilitas esta política, se le solicitará al usuario que seleccione un certificado de cliente cada vez que la política de selección automática coincida con múltiples certificados.
@@ -9013,7 +9015,6 @@ Si se establece como falsa, se inhabilitan los reinicios automáticos cuando se 
           Solo se muestra el mensaje de advertencia si la acción de inactividad es salir de la cuenta o apagar el dispositivo.</translation>
 <translation id="6331943515692769234">Forzar el uso del algoritmo GREASE de usuario-agente anterior</translation>
 <translation id="6332546092866098577">Impide el acceso de lectura a través de la API de File System en estos sitios</translation>
-<translation id="6333338054007607863">Descargar el modelo automáticamente</translation>
 <translation id="6334330017384340264">Esta política especifica qué apps y URL deben incluirse en la lista de elementos permitidos para las restricciones de uso por app.
         Se aplica la lista de elementos permitidos configurada a las apps instaladas en <ph name="PRODUCT_OS_NAME" /> para el usuario dado con límites de tiempo por app.
         Solo se puede aplicar esta lista a cuentas de usuario de menores de edad. Cuando se configure la política <ph name="PER_APP_TIME_LIMITS_POLICY_NAME" />, se implementará la lista de elementos permitidos configurada.
@@ -9074,6 +9075,11 @@ Nota: Esta política solo se aplica a las plataformas que admiten extensiones.</
 <translation id="6362589180545896213">Inhabilitar la decodificación de video acelerada por hardware mediante GPU</translation>
 <translation id="6362805033373293870">Permitir el Organizador de pestañas sin mejorar los modelos de IA.</translation>
 <translation id="6363485842496031347">La configuración de la combinación de teclas Borrar usa la combinación de teclas que contiene la tecla modificadora alt</translation>
+<translation id="6364012476388926576">Esta política dejó de estar disponible en la versión M150 y no tiene efecto a partir de la versión M161, ya que se quitó la compatibilidad con el perfil móvil. Los administradores deben dejar de usar esta configuración y migrar a otra; <ph name="PRODUCT_NAME" /> ya no leerá ni actualizará los datos del perfil móvil.
+
+      Antes de M161, habilitar este parámetro de configuración hacía que los parámetros de configuración almacenados en los perfiles de <ph name="PRODUCT_NAME" />, como favoritos, datos de Autocompletar, contraseñas, etc., también se escribieran en un archivo almacenado en la carpeta del perfil de usuario móvil o en una ubicación especificada por el administrador a través de la política <ph name="ROAMING_PROFILE_LOCATION_POLICY_NAME" />. Si se habilitaba esta política, se inhabilitaba la sincronización en la nube.
+
+      Si esta política estaba inhabilitada o no se establecía, solo se usaban los perfiles locales normales.</translation>
 <translation id="6364336078281746235">Forzar la prioridad en primer plano para URLs específicas</translation>
 <translation id="6366574325767783825">Si estableces la política como verdadera o no la estableces, <ph name="PRODUCT_NAME" /> aceptará contenidos web que se presenten como intercambios HTTP firmados.
 
@@ -11591,7 +11597,6 @@ Si estableces esta política como "Label the profile as School (1)", se usará l
 La política <ph name="CUSTOM_PROFILE_LABEL_POLICY_NAME" /> anulará esta política si la estableces.</translation>
 <translation id="7853140303943875314">Habilitar el rescate de acceso automático</translation>
 <translation id="7854187834842629068">Inhabilitar el dictado en la pantalla de acceso</translation>
-<translation id="7858352166858826505">Configuración del modelo de base local de IA generativa</translation>
 <translation id="7863947545897944083">Habilita la función de accesibilidad de contraste alto en la pantalla de acceso.
 
           Si se establece esta política como verdadera, el contraste alto estará siempre habilitado en la pantalla de acceso.
@@ -12784,7 +12789,6 @@ Si no la estableces, los usuarios no podrán jugar al juego en el <ph name="PROD
           Si no se establece, se utilizará un período predeterminado.
 
           El valor de la política debe especificarse en milisegundos.</translation>
-<translation id="8592363656632862875">No descargar el modelo</translation>
 <translation id="8592887929147817620">Si no estableces la política o la habilitas, los usuarios podrán realizar búsquedas con sus cámaras mediante <ph name="GOOGLE_LENS_PRODUCT_NAME" />. Si la inhabilitas, los usuarios no verán el botón de <ph name="GOOGLE_LENS_PRODUCT_NAME" /> en el cuadro de búsqueda, independientemente de que sea compatible la búsqueda asistida por cámara mediante <ph name="GOOGLE_LENS_PRODUCT_NAME" />.
 A partir de <ph name="PRODUCT_NAME" /> 147, esta política dejará de estar disponible. Los administradores de TI pueden usar <ph name="SEARCH_CONTENT_SHARING_SETTINGS_POLICY_NAME" /> para controlar esta función en el futuro.</translation>
 <translation id="859579553230883285">Inhabilitar la configuración de <ph name="PRIVACY_SANDBOX_NAME" /> para anuncios sugeridos por el sitio para los usuarios</translation>

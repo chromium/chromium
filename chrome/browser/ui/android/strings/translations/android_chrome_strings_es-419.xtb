@@ -610,7 +610,7 @@ Solo alguien con tu frase de contraseña puede leer los datos encriptados. Googl
 <translation id="3339788961947270565">Finalizando el apagado</translation>
 <translation id="3340978935015468852">configuración</translation>
 <translation id="3351959803838327376">Mantén presionado el sitio web y abre el menú.</translation>
-<translation id="3359667936385849800">Usa tu proveedor de servicios actual</translation>
+<translation id="3359667936385849800">Usar tu proveedor de servicios actual</translation>
 <translation id="3384347053049321195">Compartir imagen</translation>
 <translation id="3385749568468586663">Gemini no está disponible en el modo Incógnito</translation>
 <translation id="3387650086002190359"><ph name="FILE_NAME" /> no se pudo descargar debido a errores del sistema de archivos.</translation>
@@ -857,6 +857,7 @@ Solo alguien con tu frase de contraseña puede leer los datos encriptados. Googl
 <translation id="4326079409704643112">Para usar y guardar datos de Chrome en tu Cuenta de Google, verifica tu identidad</translation>
 <translation id="4335835283689002019">La Navegación segura está desactivada</translation>
 <translation id="4343250402091037179">Si quieres realizar una búsqueda en un sitio específico o en una parte de Chrome, escribe el atajo correspondiente en la barra de direcciones seguido de la combinación de teclas que hayas elegido.</translation>
+<translation id="4349691813584114052">No se pueden volver a abrir las pestañas</translation>
 <translation id="4351244548802238354">Cerrar cuadro de diálogo</translation>
 <translation id="4352287748243729941">¿Quieres usar la contraseña de <ph name="PROVIDER" />?</translation>
 <translation id="4355272626458588338">Agrega un favorito para poder regresar a una página que consideres importante</translation>
@@ -1407,7 +1408,7 @@ Por ejemplo, algunos sitios web pueden responder a la solicitud mediante anuncio
 <translation id="6437162790453527153">Accede para obtener tus favoritos y más en todos tus dispositivos</translation>
 <translation id="6437478888915024427">Información de la página</translation>
 <translation id="6440291723980579689">Las páginas se cargan solo cuando las abres</translation>
-<translation id="6441377161852435370">Agregar pestaña a la lista de lectura</translation>
+<translation id="6441377161852435370">Agregar pestaña a la Lista de lectura</translation>
 <translation id="6441734959916820584">El nombre es demasiado largo</translation>
 <translation id="6444291413624515012">Se cerró el grupo de pestañas <ph name="TAB_GROUP_TITLE" /></translation>
 <translation id="6452534462676960500">Actividad nueva</translation>
@@ -1564,6 +1565,7 @@ Por ejemplo, algunos sitios web pueden responder a la solicitud mediante anuncio
 <translation id="6965382102122355670">Aceptar</translation>
 <translation id="6965978654500191972">Dispositivo</translation>
 <translation id="6968350777423863208">{NUMBER_OF_TABS,plural, =1{Ver <ph name="TABS_COUNT_ONE" /> pestaña con actividad nueva en los grupos de pestañas compartidos}other{Ver <ph name="TABS_COUNT_MANY" /> pestañas con actividad nueva en los grupos de pestañas compartidos}}</translation>
+<translation id="6970220839340059505">No se puede volver a abrir la pestaña</translation>
 <translation id="6971555615916967190">Las preferencias del Modo de lectura están abiertas a media altura</translation>
 <translation id="6971862865055170158">No aprobar</translation>
 <translation id="6976223255612495095"><ph name="TAB_TITLE" />, pestaña nueva o actualizada</translation>

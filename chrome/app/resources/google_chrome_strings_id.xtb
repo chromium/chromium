@@ -858,6 +858,7 @@ Bookmark baru tidak dapat disimpan di akun hingga Anda menghapus beberapa bookma
 <translation id="93760716455950538">Mulai ulang ChromeOS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Berhenti Berbagi Tab dengan Google Penelusuran}other{Berhenti Berbagi # Tab dengan Google Penelusuran}}</translation>
 <translation id="945522503751344254">Kirim masukan</translation>
+<translation id="977913350136942227">Tutup Google Lens</translation>
 <translation id="983803489796659991">Penginstalan gagal karena server update tidak memiliki data hash apa pun untuk aplikasi.</translation>
 <translation id="989816563149873169"><ph name="SHORTCUT" /> dapat membuat berpindah-pindah profil Chrome</translation>
 </translationbundle>

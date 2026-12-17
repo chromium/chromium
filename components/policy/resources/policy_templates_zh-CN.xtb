@@ -3358,6 +3358,11 @@ PAC 样式的字符串：
 如果该值设为 <ph name="ENABLED_ENUM_VALUE" />，系统会检测到实体，并且只需点按一下或长按，即可为实体添加下划线或触发实体。
 如果该值设为 <ph name="DISABLED_ENUM_VALUE" />，则不会检测到实体，并且无法执行操作。
 如果该值设为 <ph name="LONGPRESSONLY_ENUM_VALUE" />，系统会检测到实体，并且只能通过长按对实体执行操作。</translation>
+<translation id="3007580483324589978">此政策已在 M150 中弃用，并自 M161 起失效，因为系统已移除对漫游个人资料的支持。在 M161 之前，如果已启用 <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" /> 政策，则此政策用于配置 <ph name="PRODUCT_NAME" /> 存储个人资料漫游副本的目录。如果 <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" /> 政策已停用或未设置，则不会使用此政策中存储的值。
+
+      如需查看可使用的变量列表，请访问 https://www.chromium.org/administrators/policy-list-3/user-data-directory-variables。
+
+      在非 Windows 平台上，必须设置此政策，才能让漫游个人资料正常运行。在 Windows 上，如果未设置此政策，系统会使用默认的漫游个人资料路径。</translation>
 <translation id="3010907817113180883">设备活动检测信号收集时间间隔（以毫秒为单位）。</translation>
 <translation id="3015732569734756809">当人脸操控功能处于启用状态时，您可以使用头部动作控制光标，并使用面部动作执行系统操作。这样，您无需动手即可控制设备。
 
@@ -4752,13 +4757,6 @@ SwiftShader 曾用于在没有 GPU 加速的系统（例如无头系统或虚拟
 <translation id="3928726028264020458">启用设备 VPD 信息报告功能</translation>
 <translation id="3935592079035695061">自午夜起的毫秒数。</translation>
 <translation id="3937800910397007337">强制将所有标签页设为前台优先级</translation>
-<translation id="3938885528378923718">配置 <ph name="PRODUCT_NAME" /> 如何下载基础生成式 AI 模型并在本地用于推理。
-
-如果此政策设为“允许”（即值为 0）或未设置，系统会自动下载模型，并将其用于推理。
-
-如果此政策设为“停用”（即值为 1），系统将不会下载模型，并且会删除现有模型（如果已下载）。
-
-在桌面平台上，也可以通过将 <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> 设置为 false 来禁止下载模型。</translation>
 <translation id="3941289958028934630">为登录屏幕停用语音反馈</translation>
 <translation id="3943930334592166130">此政策旨在控制是否让系统在有多个证书与 <ph name="AUTO_SELECT_CERTIFICATE_FOR_URLS_POLICY_NAME" /> 匹配时提示用户选择客户端证书。
       如果此政策已启用，每当自动选择政策与多个证书匹配时，系统都会提示用户选择客户端证书。
@@ -8574,7 +8572,6 @@ Origin-Agent-Cluster HTTP 标头可控制是将某个文档隔离在以源为键
           仅当闲置操作为注销或关机时，系统才会显示警告消息。</translation>
 <translation id="6331943515692769234">强制使用旧版 User-Agent GREASE 算法。</translation>
 <translation id="6332546092866098577">禁止在这些网站上通过 File System API 读取内容</translation>
-<translation id="6333338054007607863">自动下载模型</translation>
 <translation id="6334330017384340264">此政策用于指定哪些应用和网址可以不受应用级使用限制的约束。
         所配置的许可名单会应用于 <ph name="PRODUCT_OS_NAME" />上安装的应用，这些应用针对给定用户设置了各应用的使用时限。
         所配置的许可名单只能应用于儿童用户账号，并且仅当已设置 <ph name="PER_APP_TIME_LIMITS_POLICY_NAME" /> 政策后才会生效。
@@ -8618,6 +8615,11 @@ Origin-Agent-Cluster HTTP 标头可控制是将某个文档隔离在以源为键
 <translation id="6362589180545896213">停用 GPU 硬件视频解码</translation>
 <translation id="6362805033373293870">允许使用标签页整理工具，但不改进 AI 模型。</translation>
 <translation id="6363485842496031347">Delete 快捷键设置使用包含 Alt 辅助键的快捷键</translation>
+<translation id="6364012476388926576">此政策已在 M150 中弃用，并自 M161 起失效，因为系统已移除对漫游个人资料的支持。管理员应停止使用此配置；<ph name="PRODUCT_NAME" /> 将不再读取或更新漫游个人资料数据。
+
+      在 M161 之前，启用此设置会将 <ph name="PRODUCT_NAME" /> 个人资料中存储的设置（例如书签、自动填充数据、密码等）也写入一个文件。该文件存储在漫游用户个人资料文件夹中，或管理员通过 <ph name="ROAMING_PROFILE_LOCATION_POLICY_NAME" /> 政策指定的位置。启用此政策会停用云同步。
+
+      如果此政策已停用或未设置，则仅使用常规本地个人资料。</translation>
 <translation id="6364336078281746235">对特定网址强制执行前台优先级</translation>
 <translation id="6366574325767783825">如果此政策设为 True 或未设置，<ph name="PRODUCT_NAME" /> 将会接受通过 Signed HTTP Exchange (SXG) 提供的网络内容。
 
@@ -11031,7 +11033,6 @@ Gemini 只能在部分国家/地区启用，并且仅支持部分语言。设置
 如果已设置 <ph name="CUSTOM_PROFILE_LABEL_POLICY_NAME" /> 政策，则它将覆盖上述政策。</translation>
 <translation id="7853140303943875314">允许取消自动登录</translation>
 <translation id="7854187834842629068">禁止在登录屏幕上输入语音</translation>
-<translation id="7858352166858826505">生成式 AI 本地基础模型的设置</translation>
 <translation id="7863947545897944083">在登录屏幕上启用高对比度模式无障碍功能。
 
           如果此政策设为 true，高对比度模式在登录屏幕上将始终处于启用状态。
@@ -12139,7 +12140,6 @@ Gemini 只能在部分国家/地区启用，并且仅支持部分语言。设置
           如果您未设置此政策，系统将使用默认时长。
 
           指定的政策值应以毫秒为单位。</translation>
-<translation id="8592363656632862875">不下载模型</translation>
 <translation id="8592887929147817620">如果未设置或已启用此政策，则用户可借助 <ph name="GOOGLE_LENS_PRODUCT_NAME" />使用摄像头进行搜索。如果已停用此政策，即使可以使用由 <ph name="GOOGLE_LENS_PRODUCT_NAME" />提供支持的摄像头辅助搜索功能，用户也不会在搜索框中看到“<ph name="GOOGLE_LENS_PRODUCT_NAME" />”按钮。
 从 <ph name="PRODUCT_NAME" /> 147 版开始，此政策将被弃用，IT 管理员可以使用 <ph name="SEARCH_CONTENT_SHARING_SETTINGS_POLICY_NAME" /> 来控制此功能。</translation>
 <translation id="859579553230883285">为您的用户停用 <ph name="PRIVACY_SANDBOX_NAME" /> 网站建议采用的广告设置。</translation>

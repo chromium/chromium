@@ -3522,6 +3522,15 @@ Se o valor for definido como <ph name="DEFAULT_ENUM_VALUE" />, o comportamento d
 Se o valor for definido como <ph name="ENABLED_ENUM_VALUE" />, as entidades serão detectadas, sublinhadas e acionadas ao tocar ou ao tocar e manter pressionado.
 Se o valor for definido como <ph name="DISABLED_ENUM_VALUE" />, as entidades não serão detectadas e não poderão ser acionadas.
 Se o valor for definido como <ph name="LONGPRESSONLY_ENUM_VALUE" />, as entidades serão detectadas e só poderão ser acionadas quando o usuário tocar e mantiver pressionado.</translation>
+<translation id="3007580483324589978">Esta política foi descontinuada na versão M150 e deixará de funcionar a partir da versão M161, já que o suporte a perfis de roaming foi removido.
+
+      Antes da versão M161, esta política definia o diretório usado pelo <ph name="PRODUCT_NAME" /> para armazenar a cópia em roaming dos perfis, caso a política <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" /> estivesse ativada. Se a política <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" /> estivesse desativada ou não fosse definida, o valor armazenado nesta política não era usado.
+
+      Consulte https://www.chromium.org/administrators/policy-list-3/user-data-directory-variables (em inglês) para ver uma lista de variáveis que podem ser usadas.
+
+      Em plataformas diferentes do Windows, essa política precisava ser definida para que os perfis em roaming funcionassem.
+
+      No Windows, se essa política não estivesse definida, o caminho padrão do perfil de roaming era usado.</translation>
 <translation id="3010907817113180883">Taxa de coleta do sinal de funcionamento de atividade do dispositivo em milissegundos.</translation>
 <translation id="3015732569734756809">Quando o controle facial está ativo, você pode usar a cabeça para controlar o cursor do mouse e
 gestos faciais para realizar ações no sistema. Assim, você controla o dispositivo
@@ -4966,13 +4975,6 @@ Observação: no <ph name="LINUX_OS_NAME" />, <ph name="MAC_OS_NAME" /> e <ph na
 <translation id="3928726028264020458">Ativar relatórios de informações VPD do dispositivo</translation>
 <translation id="3935592079035695061">Milissegundos desde a meia-noite.</translation>
 <translation id="3937800910397007337">Forçar a prioridade de primeiro plano para todas as guias</translation>
-<translation id="3938885528378923718">Configure como o <ph name="PRODUCT_NAME" /> baixa e usa o modelo básico da IA generativa para inferência local.
-
-Quando a política for definida como Permitida (0) ou deixada sem definição, o modelo será baixado automaticamente e usado para inferência.
-
-Se a política for definida como Desativada (1), o modelo não será baixado e o anterior (se houver) será excluído.
-
-Em plataformas para computador, também é possível desativar o download desse modelo definindo <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> como falso.</translation>
 <translation id="3941289958028934630">Desativar a resposta falada na tela de login</translation>
 <translation id="3943930334592166130">Esta política controla se o usuário receberá uma solicitação para selecionar um certificado de cliente quando a <ph name="AUTO_SELECT_CERTIFICATE_FOR_URLS_POLICY_NAME" /> corresponder a mais de um certificado.
       Se esta política for definida como "Ativada", o usuário receberá uma solicitação para selecionar um certificado de cliente sempre que a política de seleção automática corresponder a vários certificados.
@@ -9002,7 +9004,6 @@ Se ela for definida como False, as reinicializações automáticas serão desati
           A mensagem de aviso só será mostrada se a ação de inatividade for para sair ou encerrar.</translation>
 <translation id="6331943515692769234">Forçar o algoritmo User-Agent GREASE anterior a ser usado.</translation>
 <translation id="6332546092866098577">Bloquear acesso de leitura com a API File System nestes sites</translation>
-<translation id="6333338054007607863">Baixar o modelo automaticamente</translation>
 <translation id="6334330017384340264">Esta política especifica quais aplicativos e URLs serão permitidos para restrições de uso por app.
         A lista de permissões configurada é aplicada aos apps instalados no <ph name="PRODUCT_OS_NAME" /> para um determinado usuário com limite de tempo por app.
         A lista de permissões configurada só pode ser aplicada para contas de crianças e entra em vigor quando a política <ph name="PER_APP_TIME_LIMITS_POLICY_NAME" /> é definida.
@@ -9062,6 +9063,11 @@ Observação: esta política só se aplica a plataformas que são compatíveis c
 <translation id="6362589180545896213">Desativar decodificação de vídeo por hardware da GPU</translation>
 <translation id="6362805033373293870">Permitir o uso do Organizador de guias sem melhorar os modelos de IA.</translation>
 <translation id="6363485842496031347">A configuração de atalho da tecla "Delete" usa o atalho que contém a tecla modificadora Alt</translation>
+<translation id="6364012476388926576">Esta política foi descontinuada na versão M150 e deixará de funcionar a partir da versão M161, já que o suporte a perfis de roaming foi removido. Os admins devem deixar de usar essa configuração. O <ph name="PRODUCT_NAME" /> não vai mais ler nem atualizar os dados do perfil de roaming.
+
+      Antes da versão M161, a ativação dessa configuração fazia com que os dados salvos nos perfis do <ph name="PRODUCT_NAME" />, como favoritos, dados de preenchimento automático, senhas etc., também fossem gravados em um arquivo armazenado na pasta de perfil de usuário de roaming ou em um local especificado pelo admin usando a política <ph name="ROAMING_PROFILE_LOCATION_POLICY_NAME" />. A ativação dessa política desativa a sincronização na nuvem.
+
+      Se esta política estivesse desativada ou não estivesse definida, apenas os perfis locais comuns eram usados.</translation>
 <translation id="6364336078281746235">Forçar a prioridade de primeiro plano para URLs específicos</translation>
 <translation id="6366574325767783825">Se a política for definida como verdadeira ou não for definida, o <ph name="PRODUCT_NAME" /> aceitará conteúdos da Web exibidos como Signed HTTP Exchanges.
 
@@ -11573,7 +11579,6 @@ Se for definida como "Marcar o perfil como Escola (1)", o rótulo "Escola" será
 Essa política será substituída pela <ph name="CUSTOM_PROFILE_LABEL_POLICY_NAME" />, se ela estiver definida.</translation>
 <translation id="7853140303943875314">Ativar o descarte do login automático</translation>
 <translation id="7854187834842629068">Desativar o Ditado na tela de login</translation>
-<translation id="7858352166858826505">Configurações do modelo de fundação local da IA generativa</translation>
 <translation id="7863947545897944083">Ativar o recurso de acessibilidade de alto contraste na tela de login.
 
           Se esta política for definida como verdadeira, o alto contraste sempre ficará ativado na tela de login.
@@ -12748,7 +12753,6 @@ Não definir a política significa que os usuários não poderão jogar no <ph n
           Quando esta política não é definida, um período padrão é usado.
 
           O valor da política precisa ser especificado em milissegundos.</translation>
-<translation id="8592363656632862875">Não baixar o modelo</translation>
 <translation id="8592887929147817620">Se a política for ativada ou não for definida, os usuários poderão pesquisar com a câmera usando o <ph name="GOOGLE_LENS_PRODUCT_NAME" />. Se a política for desativada, o botão do <ph name="GOOGLE_LENS_PRODUCT_NAME" /> não estará disponível na caixa de pesquisa quando houver compatibilidade com a pesquisa assistida pela câmera do <ph name="GOOGLE_LENS_PRODUCT_NAME" />.
 A partir do <ph name="PRODUCT_NAME" /> 147, esta política será descontinuada. Os admins de TI podem usar a <ph name="SEARCH_CONTENT_SHARING_SETTINGS_POLICY_NAME" /> para controlar esse recurso no futuro.</translation>
 <translation id="859579553230883285">Desativar a configuração do <ph name="PRIVACY_SANDBOX_NAME" /> de anúncios sugeridos pelo site para os usuários.</translation>

@@ -5,6 +5,7 @@
 <translation id="1275718070701477396">Valgt</translation>
 <translation id="1356944128023012143">Listen over synkroniserte enheter og valgte faner fra disse enhetene som skal gjenopprettes ved ny arbeidsflyt for gjenoppretting, er lukket.</translation>
 <translation id="1816430105422765050">Bytt til andre synkroniserte enheter under dette menyelementet.</translation>
+<translation id="2279895109976596821">Velg fanegruppen <ph name="GROUP_TITLE" /></translation>
 <translation id="2575169127313449202">Du kan få fanene på enheten oppført nedenfor</translation>
 <translation id="3575801299326994724">Gå gjennom de valgte fanene som skal gjenopprettes fra den valgte enheten.</translation>
 <translation id="3665329097964129553">{TABS_COUNT,plural, =1{<ph name="TABS_COUNT_ONE" /> fane, sist oppdatert <ph name="TIME_SINCE_MODIFIED" />}other{<ph name="TABS_COUNT_MANY" /> faner, sist oppdatert <ph name="TIME_SINCE_MODIFIED" />}}</translation>
@@ -21,4 +22,5 @@
 <translation id="7927711904086083099">Ikke valgt</translation>
 <translation id="8003146088970081079">Velg enheten du vil hente faner fra</translation>
 <translation id="8019269305087157499">Åpne fra</translation>
+<translation id="8534376667493353823">Allerede åpnet</translation>
 </translationbundle>

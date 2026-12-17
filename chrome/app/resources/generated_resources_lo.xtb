@@ -97,6 +97,7 @@
 <translation id="1090126737595388931">ບໍ່ມີແອັບພື້ນຫຼັງແລ່ນຢູ່</translation>
 <translation id="109038914521989341">ກະລຸນາລະບຸເຫດຜົນສຳລັບການສຳເນົາຂໍ້ມູນນີ້:</translation>
 <translation id="1092336815781089546">ປິດເພື່ອສະຫຼັບໜ້າຂອງທ່ານໄປເປັນໂຟກັສ</translation>
+<translation id="1092750063697752984">ໂທລະສັບຂອງທ່ານໃຊ້ບັນຊີອື່ນທີ່ມີຂໍ້ມູນທີ່ບັນທຶກໄວ້ຫຼາຍກວ່າ. ເພື່ອນຳບັນຊີນັ້ນມາໃສ່ຄອມພິວເຕີເຄື່ອງນີ້, ໃຫ້ສ້າງໂປຣໄຟລ໌ໃນໜ້າຕ່າງໃໝ່. ແຖບປັດຈຸບັນຂອງທ່ານຍັງຄົງເປີດຢູ່.</translation>
 <translation id="1094158807129647987">ຖາມກ່ຽວກັບ “<ph name="SELECTION" />”</translation>
 <translation id="1095879482467973146">ຕົວຈັດການລະຫັດຜ່ານ Google ຢູ່ເວັບ</translation>
 <translation id="1097016918605049747">ບໍ່ສາມາດແປພາສາໜ້ານີ້ໄດ້</translation>
@@ -112,6 +113,7 @@
 <translation id="1108938384783527433">ການຊິ້ງຂໍ້ມູນປະຫວັດ</translation>
 <translation id="1109482864356262001">ຄຸນສົມບັດທີ່ຕ້ອງໃຊ້ເຊັນເຊີກວດຈັບການເຄື່ອນໄຫວ ຫຼື ແສງຈະບໍ່ເຮັດວຽກ</translation>
 <translation id="1110155001042129815">ລໍ​ຖ້າ</translation>
+<translation id="1110313526420181175">ປ່ຽນໄປໃຊ້ບັນຊີຢູ່ອຸປະກອນອື່ນ</translation>
 <translation id="111168944932507021">ໂຟກັສໃສ່ກຸ່ມແຖບ</translation>
 <translation id="1112227834592480032">ເລືອກປຸ່ມ Google Lens, ຈາກນັ້ນຄລິກ ແລະ ລາກໄປຫາບັນຫາ</translation>
 <translation id="1112420131909513020">ແຖບໃນພື້ນຫຼັງກຳລັງໃຊ້ Bluetooth ຢູ່</translation>
@@ -180,7 +182,6 @@
 <translation id="1174073918202301297">ເພີ່ມທາງລັດແລ້ວ</translation>
 <translation id="1174759280027683968">ເຂົ້າໄປ Chrome</translation>
 <translation id="1175131936083782305">ຜູ້ເບິ່ງແຍງລະບົບຂອງທ່ານໄດ້ປິດການນຳໃຊ້ຄຸນສົມບັດນີ້ໄວ້.</translation>
-<translation id="1175277108283187866">ເຂົ້າເບິ່ງເວັບໄຊ ຫຼື ເລີ່ມຊອກຫາໃນແຖບທີ່ຢູ່</translation>
 <translation id="1175364870820465910">ພິມ...</translation>
 <translation id="1176471985365269981">ບໍ່ໄດ້ຮັບອະນຸຍາດໃຫ້ແກ້ໄຂໄຟລ໌ ຫຼື ໂຟນເດີຢູ່ອຸປະກອນຂອງທ່ານ</translation>
 <translation id="1177548198167638471">ບໍ່ຕ້ອງຖາມອີກ</translation>
@@ -391,6 +392,7 @@
 <translation id="1417428793154876133">{NUM_APPS,plural, =1{ລຶບແອັບອອກ}other{ລຶບແອັບອອກ}}</translation>
 <translation id="1419086691207546433">ເພີ່ມສ່ວນຂະຫຍາຍເພື່ອຈັດລະບຽບ, ຫຼຸດຄວາມຊັບຊ້ອນຂອງໜ້າວຽກ ແລະ ປັບປຸງການທ່ອງເວັບຂອງທ່ານໃຫ້ດີຂຶ້ນ</translation>
 <translation id="1419274664315195766">ກວດສອບການອັບເດດຫຼ້າສຸດ:</translation>
+<translation id="14201241782450007">ແທັບເລັດຂອງທ່ານໃຊ້ບັນຊີອື່ນທີ່ມີຂໍ້ມູນທີ່ບັນທຶກໄວ້ຫຼາຍກວ່າ. ທ່ານຍັງສາມາດໃຊ້ບັນຊີນັ້ນຢູ່ຄອມພິວເຕີເຄື່ອງນີ້ໄດ້ອີກດ້ວຍ. ແຖບປັດຈຸບັນຂອງທ່ານຍັງຄົງເປີດຢູ່.</translation>
 <translation id="1421334842435688311">ຂໍ້ມູນສະຖານທີ່ມືຖື</translation>
 <translation id="1421514190500081936">ກະລຸນາລະບຸເຫດຜົນສຳລັບການດາວໂຫຼດຂໍ້ມູນນີ້:</translation>
 <translation id="1422159345171879700">ໂຫຼດສະຄຣິບທີ່ບໍ່ປອດໄພ</translation>
@@ -759,7 +761,6 @@
 <translation id="1812027881030482584">ບໍ່ສາມາດດຳເນີນການຕໍ່ໂດຍໃຊ້ <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> ໃນ <ph name="SITE_ETLD_PLUS_ONE" /> ໄດ້</translation>
 <translation id="1812284620455788548">ກຳລັງສົ່ງສັນຍານ <ph name="TAB_NAME" /></translation>
 <translation id="1813278315230285598">ການ​ບໍ​ລິ​ການ</translation>
-<translation id="1813828404076816564">ເລືອກປຸ່ມຄຳຕິຊົມເພື່ອສົ່ງຄຳຕິຊົມກ່ຽວກັບຄຸນສົມບັດກຸ່ມແຖບທີ່ແບ່ງປັນ</translation>
 <translation id="1815083418640426271">ແປະເປັນຂໍ້ຄວາມທໍາມະດາ</translation>
 <translation id="181577467034453336">ອີກ <ph name="NUMBER_OF_VIEWS" /> ອັນ...</translation>
 <translation id="1817871734039893258">ການກູ້ໄຟລ໌ Microsoft ຄືນ</translation>
@@ -2267,6 +2268,7 @@
 <translation id="3429174588714165399">ສ້າງທາງລັດໄປຫາໜ້ານີ້</translation>
 <translation id="343084100869297747">ເວັບແອັບທີ່ແຍກໄວ້ຈະດຳເນີນການຕາມການຕັ້ງຄ່ານີ້ໂດຍອັດຕະໂນມັດ</translation>
 <translation id="3431715928297727378"><ph name="WINDOW_TITLE" /> - ເພີ່ມພື້ນທີ່ຫວ່າງ <ph name="MEMORY_VALUE" /> ແລ້ວ</translation>
+<translation id="3433226814703931041">ປ່ຽນເປັນບັນຊີຢູ່ໂທລະສັບຂອງທ່ານ</translation>
 <translation id="3434025015623587566">ຕົວຈັດການລະຫັດຜ່ານ Google ຕ້ອງການສິດເຂົ້າເຖິງເພີ່ມເຕີມ</translation>
 <translation id="3434512374684753970">ສຽງ ແລະ ວິດີໂອ</translation>
 <translation id="3435738964857648380">ຄວາມ​ປອດ​ໄພ</translation>
@@ -2370,6 +2372,7 @@
 <translation id="354949590254473526">ລະບຸ URL ຄຳຊອກຫາ DNS ທີ່ກຳນົດເອງ</translation>
 <translation id="3549827561154008969">ສືບຕໍ່ການດາວໂຫຼດແລ້ວ</translation>
 <translation id="3551320343578183772">ປິດແຖບ</translation>
+<translation id="3552587109852915854">ແທັບເລັດຂອງທ່ານໃຊ້ບັນຊີອື່ນທີ່ມີຂໍ້ມູນທີ່ບັນທຶກໄວ້ຫຼາຍກວ່າ. ເພື່ອນຳບັນຊີນັ້ນມາໃສ່ຄອມພິວເຕີເຄື່ອງນີ້, ໃຫ້ສ້າງໂປຣໄຟລ໌ໃນໜ້າຈໍໃໝ່. ແຖບປັດຈຸບັນຂອງທ່ານຍັງຄົງເປີດຢູ່.</translation>
 <translation id="3553442438687311630">Microsoft Authentication</translation>
 <translation id="3554493885489666172">ອຸປະກອນຂອງທ່ານຖືກຈັດການໂດຍ <ph name="PROFILE_NAME" />. ຜູ້ເບິ່ງແຍງລະບົບສາມາດເຂົ້າເຖິງຂໍ້ມູນໃນໂປຣໄຟລ໌ໃດກໍໄດ້ຢູ່ອຸປະກອນນີ້.</translation>
 <translation id="3555812735919707620">ເອົາສ່ວນຂະ​ຫຍາຍ​ອອກ</translation>
@@ -2627,6 +2630,7 @@
 <translation id="3786224729726357296">ລຶບຂໍ້ມູນເວັບໄຊ ແລະ ການອະນຸຍາດສຳລັບ <ph name="SITE" /> ອອກ</translation>
 <translation id="3786890785076278600">ເສັ້ນຄົງທີ່</translation>
 <translation id="3787434344076711519">ກຳລັງລໍຖ້າການແປພາສາ</translation>
+<translation id="378881628763859478">ການປະຊຸມຕໍ່ໄປຂອງທ່ານແມ່ນມື້ອື່ນເວລາ <ph name="START_TIME" /></translation>
 <translation id="3789432704615470433">ໄຟລ໌ SharePoint ແລະ OneDrive</translation>
 <translation id="3789493399245366422">ເຕັມຈໍ, ເຕັມໜ້າຈໍ, ຂະຫຍາຍໃຫຍ່ສຸດ, ຂະຫຍາຍໜ້າຕ່າງ, ໂໝດເຕັມຈໍ, ເຊື່ອງແຖບເຄື່ອງມື, ພຣີເຊັນເທເຊິນ, F11</translation>
 <translation id="3789841737615482174">​ຕິດ​ຕັ້ງ</translation>
@@ -2710,7 +2714,6 @@
 <translation id="3856902135796972992">ເວັບໄຊນີ້ຕ້ອງມີການດຳເນີນການເພີ່ມເຕີມ. ກະລຸນາດຳເນີນການໃນໜ້າດັ່ງກ່າວເພື່ອໃຫ້ການປ່ຽນລະຫັດຜ່ານສຳເລັດ.</translation>
 <translation id="3858860766373142691">ຊື່</translation>
 <translation id="385939467708172187">ໃຊ້ລະຫັດຜ່ານຍາກ</translation>
-<translation id="3859869403161297890">ສົ່ງຄຳຕິຊົມຂອງທ່ານກ່ຽວກັບກຸ່ມແຖບທີ່ແບ່ງປັນໄດ້ບ່ອນນີ້</translation>
 <translation id="386009056910366930">ຈັດການກຸ່ມແຖບ “<ph name="GROUP_NAME" />”</translation>
 <translation id="3861977424605124250">ສະແດງໃນເວລາສະຕາດອັບ</translation>
 <translation id="3863215163880213672">ນຳເຂົ້າ ແລະ ເຊື່ອມໂຍງກັບ <ph name="CERT_GROUP" /></translation>
@@ -2823,6 +2826,7 @@
 <translation id="3980708588513986958">ເບິ່ງ ແລະ ຈັດການທັກສະຂອງທ່ານ</translation>
 <translation id="398095528354975981">ເຊື່ອງແຖບເຫຼົ່ານີ້</translation>
 <translation id="3981760180856053153">ປະເພດບັນທຶກທີ່ໃຊ້ບໍ່ໄດ້ປ້ອນ​ເຂົ້າ​ແລ້ວ.</translation>
+<translation id="398335557938868146">ປ່ຽນບັນຊີ</translation>
 <translation id="3983586614702900908">ອຸ​ປະ​ກອນ​ຈາກ​ຜູ້​ຂາຍ​ທີ່​ບໍ່​ຮູ້​ຈັກ</translation>
 <translation id="3984135167056005094">ຢ່າຮວມເອົາທີ່ຢູ່ອີເມວ</translation>
 <translation id="398477389655464998">ສຳເນົາລິ້ງໄປຍັງໄຮໄລ້</translation>
@@ -2908,6 +2912,7 @@
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">ບັນທຶກການຕັ້ງຄ່າໄວ້ແລ້ວ. ເລີ່ມການຊິ້ງຂໍ້ມູນແລ້ວ.</translation>
+<translation id="4090539374356483788">ບໍ່ມີການປະຊຸມໃນມື້ນີ້</translation>
 <translation id="4091346685368677743">ແບ່ງປັນພ້ອມສຽງຂອງລະບົບ. ອຸປະກອນນີ້ຈະຖືກປິດສຽງໄວ້ເພື່ອປ້ອງກັນສຽງສະທ້ອນກັບ.</translation>
 <translation id="4092709865241032354">ເພື່ອຊ່ວຍຕົວຈັດການລະຫັດຜ່ານ Google ໃຫ້ບັນທຶກຂໍ້ມູນການເຂົ້າສູ່ລະບົບຂອງທ່ານ, ໃຫ້ເພີ່ມຊື່ຜູ້ໃຊ້ຂອງທ່ານສຳລັບເວັບໄຊນີ້ໄວ້</translation>
 <translation id="4093955363990068916">ໄຟລ໌ບັນທຶກກັບທີ່.</translation>
@@ -3282,6 +3287,7 @@
 <translation id="4510195992002502722">ສົ່ງຄຳຕິຊົມບໍ່ສຳເລັດ. ກຳລັງລອງໃໝ່...</translation>
 <translation id="4511344327646819192">ເພື່ອຢຸດຄົນອື່ນບໍ່ໃຫ້ໃຊ້ລະຫັດຜ່ານຂອງທ່ານ, ໃຫ້ປ່ຽນມັນຢູ່ <ph name="WEBSITE" /></translation>
 <translation id="4513946894732546136">ຄໍາຄິດເຫັນ</translation>
+<translation id="4514978952234852339">{NUM_PASSWORDS,plural, =1{ລະຫັດຜ່ານ # ລາຍການ}other{ລະຫັດຜ່ານ # ລາຍການ}}</translation>
 <translation id="4516395361210407049">ຣີເຊັດປຸ່ມແຖບເຄື່ອງມືແລ້ວ</translation>
 <translation id="4519331665958994620">ເວັບໄຊສາມາດຂໍໃຊ້ກ້ອງຂອງທ່ານໄດ້</translation>
 <translation id="452039078290142656">ອຸ​ປະ​ກອນ​ບໍ່​ຮູ້​ຈັກ​ຈາກ <ph name="VENDOR_NAME" /></translation>
@@ -3339,6 +3345,7 @@
 <translation id="4580596421317071374">ລະຫັດຜ່ານຖືກບັນທຶກໄປໃສ່ <ph name="GOOGLE_PASSWORD_MANAGER" /> ຢູ່ອຸປະກອນນີ້.</translation>
 <translation id="4582297591746054421">ໂດຍປົກກະຕິແລ້ວ ເວັບໄຊຈະອ່ານຄລິບບອດສຳລັບຄຸນສົມບັດ ເຊັ່ນ: ການຮັກສາການຈັດຮູບແບບຂອງຂໍ້ຄວາມທີ່ທ່ານສຳເນົາໄວ້</translation>
 <translation id="4582563038311694664">ຕັ້ງທຸກການຕັ້ງຄ່າ​ຄືນໃໝ່</translation>
+<translation id="458270732699112320">ສ້າງໂປຣໄຟລ໌ສຳລັບບັນຊີຢູ່ອຸປະກອນອື່ນ</translation>
 <translation id="4584094413232466841">ລຶບຂໍ້ມູນນີ້ອອກຈາກການຕື່ມຂໍ້ມູນອັດຕະໂນມັດຢູ່ Chrome ບໍ?</translation>
 <translation id="4584770411839426377">ໜ້າຈໍ</translation>
 <translation id="4584836561445313300">ອົງກອນຂອງທ່ານຈະສາມາດເບິ່ງ ແລະ ຈັດການຂໍ້ມູນການທ່ອງເວັບທີ່ມີຢູ່ ເຊັ່ນ: ລະຫັດຜ່ານ ແລະ ອື່ນໆ</translation>
@@ -3463,6 +3470,7 @@
 <translation id="4710347732286177840">ເລືອກພາກພື້ນຂອງໜ້າຈໍເພື່ອຕິດຕາມຜົນ</translation>
 <translation id="4711638718396952945">ຟື້ນ​ຄືນການຕັ້ງຄ່າ</translation>
 <translation id="4712404868219726379">Windows Hello</translation>
+<translation id="4713137606517046007">ປ່ຽນເປັນບັນຊີຢູ່ແທັບເລັດຂອງທ່ານ</translation>
 <translation id="4713409221649555176">ລຶບເມື່ອທ່ານປິດທຸກໜ້າຈໍ</translation>
 <translation id="4714414859110184926">ຮັບກະແຈຜ່ານ</translation>
 <translation id="4715398813921022332">ຈັດການໜ້າວຽກຫຼາຍຢ່າງ, ດັ່ງນັ້ນການດາວໂຫຼດເທື່ອດຽວຈຶ່ງຄອບຄຸມຫຼາຍຄຸນສົມບັດ</translation>
@@ -3735,6 +3743,7 @@
 <translation id="4992066212339426712">ເປີດສຽງ</translation>
 <translation id="4994754230098574403">ກໍາລັງຕັ້ງຄ່າ</translation>
 <translation id="4995676741161760215">ເປີດ, ເປີດນຳໃຊ້ສ່ວນຂະຫຍາຍແລ້ວ</translation>
+<translation id="4996127101220660414">ໂທລະສັບຂອງທ່ານໃຊ້ບັນຊີອື່ນທີ່ມີຂໍ້ມູນທີ່ບັນທຶກໄວ້ຫຼາຍກວ່າ. ທ່ານຍັງສາມາດໃຊ້ບັນຊີນັ້ນຢູ່ຄອມພິວເຕີເຄື່ອງນີ້ໄດ້ອີກດ້ວຍ. ແຖບປັດຈຸບັນຂອງທ່ານຍັງຄົງເປີດຢູ່.</translation>
 <translation id="4997086284911172121">ບໍ່ມີການເຊື່ອມຕໍ່ອິນເຕີເນັດ.</translation>
 <translation id="4999850761179946438">ຖາມ Gemini ກ່ຽວກັບຮູບນີ້</translation>
 <translation id="5001526427543320409">ຄຸກກີ້ພາກສ່ວນທີສາມ</translation>
@@ -3880,6 +3889,7 @@
 <translation id="5163910114647549394">ຍ້າຍແຖບໄປຢູ່ທ້າຍສຸດຂອງ tabstrip ແລ້ວ</translation>
 <translation id="5166614864040402649">ສະຫຼັບກັບໄປຫາໂໝດເບິ່ງແບບຂ້າງກັນໂດຍເປີດການຕັ້ງຄ່າ, ຈາກນັ້ນເປີດມຸມມອງ ແລ້ວເລືອກແຜງຄວບຄຸມດ້ານຂ້າງ.</translation>
 <translation id="5170568018924773124">ສະ​ແດງ​ຢູ່​ໃນ​ໂຟລ​ເດີ</translation>
+<translation id="5170728736029349208">ສ້າງໂປຣໄຟລ໌ສຳລັບບັນຊີຢູ່ແທັບເລັດຂອງທ່ານ</translation>
 <translation id="5171045022955879922">ຊອກຫາ ຫຼື ພິມ URL</translation>
 <translation id="5171343362375269016">ສັບປ່ຽນຄວາມຈຳແລ້ວ</translation>
 <translation id="5173668317844998239">ເພີ່ມ ແລະ ລຶບລາຍນິ້ວມືທີ່ບັນທຶກໄວ້ໃນກະແຈຄວາມປອດໄພຂອງທ່ານ</translation>
@@ -4044,6 +4054,7 @@
 <translation id="5357010010552553606">ບໍ່ໄດ້ຮັບອະນຸຍາດໃຫ້ເຂົ້າສູ່ໂໝດເຕັມຈໍໂດຍອັດຕະໂນມັດ</translation>
 <translation id="5359910752122114278">ຜົນການຊອກຫາ 1 ລາຍການ</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> ແຖບ</translation>
+<translation id="5361178654165527562">ການປະຊຸມສຳລັບ 7 ມື້ຕໍ່ໄປຈະປາກົດຢູ່ບ່ອນນີ້</translation>
 <translation id="5362741141255528695">ໄຟລ​໌​ປຸ່ມສ່ວນຕົວ.</translation>
 <translation id="536278396489099088">ສະຖິຕິລະບົບ ແລະ ລາຍງານ ChromeOS</translation>
 <translation id="5362916924854054326">ບໍ່ຕ້ອງສະແດງໄຟລ໌ SharePoint ແລະ OneDrive</translation>
@@ -4260,6 +4271,7 @@
 <translation id="5587592231724900065">ສ່ວນຂະຫຍາຍກຳລັງຄວບຄຸມການຕັ້ງຄ່ານີ້</translation>
 <translation id="5588712142463367677">ກັ່ນຕອງເວັບໄຊໃນໜ້າ</translation>
 <translation id="5591465468509111843">ກວ້າງຫຼາຍ</translation>
+<translation id="5592724290430498199"><ph name="FIRST_ITEM" /> · <ph name="SECOND_ITEM" /></translation>
 <translation id="5594371836748657471">ໄມໂຄຣໂຟນປິດຢູ່ໃນການຕັ້ງຄ່າລະບົບ Mac</translation>
 <translation id="5594899180331219722">ເລືອກໄຟລ໌</translation>
 <translation id="5595307023264033512">ການໃຊ້ບ່ອນຈັດເກັບຂໍ້ມູນທັງໝົດຕາມເວັບໄຊ: <ph name="TOTAL_USAGE" /></translation>
@@ -4830,7 +4842,6 @@
 <translation id="6247557882553405851">ຕົວຈັດການລະຫັດຜ່ານ Google</translation>
 <translation id="6248988683584659830">ການຕັ້ງຄ່າຄົ້ນຫາ</translation>
 <translation id="6250186368828697007">ເຊື່ອງລາຍລະອຽດໃນຂະນະທີ່ທ່ານແບ່ງປັນໜ້າຈໍຂອງທ່ານ</translation>
-<translation id="6250887692313997958">ເລືອກແຖບເພື່ອເພີ່ມໃສ່ມຸມມອງແຍກ</translation>
 <translation id="6251870443722440887">ດ້າມຈັບ GDI</translation>
 <translation id="6251924700383757765">ນະ​ໂຍ​ບາຍ​ວ່າດ້ວຍຄວາມ​​ເປັນ​ສ່ວນ​ຕົວ</translation>
 <translation id="6253801023880399036">ບັນທຶກລະຫັດຜ່ານໄປໃສ່ <ph name="GOOGLE_PASSWORD_MANAGER" /> ແລ້ວ.</translation>
@@ -5346,7 +5357,6 @@
 <translation id="6802031077390104172"><ph name="USAGE" /> (<ph name="OID" />)</translation>
 <translation id="6803766346203101854">ເວັບໄຊນີ້ໄດ້ຮັບອະນຸຍາດໃຫ້ບັນທຶກຂໍ້ມູນຢູ່ອຸປະກອນຂອງທ່ານ.</translation>
 <translation id="6805478749741295868">ນີ້ແມ່ນຄຸນສົມບັດ AI ເວີຊັນທົດລອງ ແລະ ອາດເຮັດວຽກໄດ້ບໍ່ຖືກຕ້ອງສະເໝີໄປ.</translation>
-<translation id="6805817411033102703">ຄຳຕິຊົມກ່ຽວກັບກຸ່ມແຖບທີ່ແບ່ງປັນ</translation>
 <translation id="6807225474325352189">ຄລິກໃສ່ການຄວບຄຸມມີເດຍ</translation>
 <translation id="6808039367995747522">ເພື່ອສືບຕໍ່, ສຽບ ແລະ ແຕະກະແຈຄວາມປອດໄພຂອງທ່ານ</translation>
 <translation id="6808166974213191158">ຕົວຂຽນຮູບພາບຂອງລະບົບ ChromeOS Flex</translation>
@@ -5654,6 +5664,7 @@
 <translation id="71200494435060621">ເຂົ້າຮ່ວມໃນຊື່ <ph name="OWNER_FULL_NAME" /></translation>
 <translation id="7121728544325372695">ເຄື່ອງໝາຍຂີດກາງອັດສະລິຍະ</translation>
 <translation id="7123030151043029868">ໄດ້ຮັບອະນຸຍາດໃຫ້ດາວໂຫຼດຫຼາຍໄຟລ໌ໂດຍອັດຕະໂນມັດ</translation>
+<translation id="7123552243137865079">ການປະຊຸມສຳລັບມື້ນີ້ ແລະ ມື້ອື່ນຈະສະແດງຢູ່ບ່ອນນີ້</translation>
 <translation id="7124712201233930202">ບໍ່ເປັນໄປຕາມນະໂຍບາຍຂອງອົງການທ່ານ</translation>
 <translation id="7125576351373654452">ເຂົ້າສູ່ລະບົບເພື່ອຮັບສ່ວນຂະຫຍາຍ ແລະ ຂໍ້ມູນອື່ນໆຂອງທ່ານໃນອຸປະກອນທຸກເຄື່ອງຂອງທ່ານ</translation>
 <translation id="7127980134843952133">ປະຫວັດການດາວໂຫຼດ</translation>
@@ -6117,6 +6128,7 @@
 <translation id="7620616707541471029">ເລືອກບັນຊີເພື່ອດຳເນີນການຕໍ່</translation>
 <translation id="762200934554267613">ເວັບໄຊສາມາດຂໍເຂົ້າເຖິງແອັບ ແລະ ບໍລິການອື່ນໆໃນອຸປະກອນນີ້ໄດ້</translation>
 <translation id="7622768823216805500">ໂດຍປົກກະຕິແລ້ວ ເວັບໄຊຈະຕິດຕັ້ງຕົວຈັດການການຈ່າຍເງິນສຳລັບຄຸນສົມບັດການຊື້ເຄື່ອງ ເຊັ່ນ: ການຈ່າຍຄ່າສິນຄ້າທີ່ງ່າຍກວ່າ</translation>
+<translation id="7625223912513642674">{NUM_AUTOFILL_ENTRIES,plural, =1{ລາຍການຕື່ມຂໍ້ມູນອັດຕະໂນມັດ # ລາຍການ}other{ລາຍການຕື່ມຂໍ້ມູນອັດຕະໂນມັດ # ລາຍການ}}</translation>
 <translation id="7625568159987162309">ເບິ່ງການອະນຸຍາດ ແລະ ຂໍ້ມູນທີ່ເກັບໄວ້ໃນທົ່ວເວັບໄຊ</translation>
 <translation id="7625823789272218216">ແຖບໃໝ່ຢູ່ທາງຊ້າຍ</translation>
 <translation id="762730429396410864">ຕັ້ງຄ່າລະດັບປະສິດທິພາບ CPU ທີ່ລາຍງານໄປຫາເວັບໄຊດ້ວຍຕົນເອງ</translation>
@@ -6199,6 +6211,7 @@
 <translation id="7716648931428307506">ເລືອກບ່ອນທີ່ຈະບັນທຶກລະຫັດຜ່ານຂອງທ່ານໄວ້</translation>
 <translation id="7716781361494605745">URL ນະໂຍບາຍໜ່ວຍງານອອກໃບຢັ້ງຢືນ Netscape</translation>
 <translation id="7719367874908701697">ຊູມໜ້າ</translation>
+<translation id="7719886413539966695">{NUM_READING_LIST_ITEMS,plural, =1{ລາຍການໃນລາຍຊື່ການອ່ານ # ລາຍການ}other{ລາຍການໃນລາຍຊື່ການອ່ານ # ລາຍການ}}</translation>
 <translation id="7721105961977907890"><ph name="WEBSITE" />, ເບິ່ງລາຍລະອຽດ</translation>
 <translation id="7721258531237831532">ອົງການຂອງທ່ານບັງຄັບໃຫ້ມີໂປຣໄຟລ໌</translation>
 <translation id="7724603315864178912">ຕັດ</translation>
@@ -6279,6 +6292,7 @@
 <translation id="7810202088502699111">ປັອບອັບຖືກບລັອກຢູ່​ເທິງ​ຫນ້າ​ນີ້.</translation>
 <translation id="7810951505946824824">Chrome ເກີດຂຶ້ນໄດ້ໂດຍໂຄງການໂອເພນຊອດ <ph name="BEGIN_HIGHLIGHT" />Chromium<ph name="END_HIGHLIGHT" /> ແລະ ຊອບແວໂອເພນຊອດ ອື່ນໆ.</translation>
 <translation id="7811263553491007091">ລອງໃໝ່ ຫຼື ເລືອກຈາກໜຶ່ງໃນຮູບແບບສີສັນທີ່ສ້າງຂຶ້ນກ່ອນໜ້ານີ້ຢູ່ທາງລຸ່ມ.</translation>
+<translation id="7811562792995120469">ໃນປັດຈຸບັນເຂົ້າສູ່ລະບົບເປັນ <ph name="USER_EMAIL" /> ແລ້ວ</translation>
 <translation id="7811926937048662341">ຄລິກຂວາບ່ອນນີ້ແລ້ວເລືອກ “ສະແດງແຖບໃນແນວຕັ້ງ”</translation>
 <translation id="7811986034759500329">ຕັ້ງໃນການຕັ້ງຄ່າລະບົບ</translation>
 <translation id="7812170317334653156">Google ປະຕິທິນຖືກເຊື່ອງໄວ້</translation>
@@ -6376,7 +6390,6 @@
 <translation id="79312157130859720"><ph name="APP_NAME" /> ກຳລັງແບ່ງປັນໜ້າຈໍ ແລະ ສຽງຂອງທ່ານ.</translation>
 <translation id="7933314993013528982">{NUM_TABS,plural, =1{ເປີດສຽງເວັບໄຊ}other{ເປີດສຽງເວັບໄຊ}}</translation>
 <translation id="7933486544522242079">ບັນທຶກ ແລະ ແບ່ງປັນ</translation>
-<translation id="7933518760693751884">ເພື່ອບັນທຶກໜ້າໄວ້ອ່ານພາຍຫຼັງ, ກະລຸນາຄລິກໄອຄອນປັກໝຸດ</translation>
 <translation id="7935072572536724392">ການປ່ຽນລະຫັດຜ່ານອັດຕະໂນມັດບໍ່ສຳເລັດ</translation>
 <translation id="7936195481975600746">ເພື່ອແບ່ງປັນໜ້າຈໍຂອງທ່ານ, ໃຫ້ໃຊ້ຕົວເລືອກໜ້າຈໍຂອງລະບົບຂອງທ່ານ</translation>
 <translation id="7937809006412909895">ກຳລັງຮວບຮວມຂໍ້ມູນການວິນິໄສ</translation>
@@ -6605,6 +6618,7 @@
 <translation id="8160775796528709999">ຮັບຄຳບັນຍາຍສຳລັບສຽງ ແລະ ວິດີໂອຂອງທ່ານໂດຍການເປີດການນຳໃຊ້ຄຳບັນຍາຍສົດໃນການຕັ້ງຄ່າ</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> - <ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">ສືບຕໍ່ເລືອກເບິ່ງ</translation>
+<translation id="8162119658466024976">ການປະຊຸມຕໍ່ໄປຂອງທ່ານແມ່ນ <ph name="DAY" /> ເວລາ <ph name="START_TIME" /></translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{ຍ້າຍແຖບໄປໜ້າຈໍໃໝ່}other{ຍ້າຍແຖບໄປໜ້າຈໍໃໝ່}}</translation>
 <translation id="8163152278172770963">ບໍ່ອະນຸຍາດໃຫ້ເວັບໄຊເຂົ້າໄປການສະແດງຜົນຊ້ອນກັນໂດຍອັດຕະໂນມັດ</translation>
 <translation id="8163708146810922598">ເກົ່າສຸດ</translation>
@@ -7264,6 +7278,7 @@
 <translation id="8871043459130124414">ເຮັດວຽກຫຼັງຈາກທີ່ທ່ານຄລິກສ່ວນຂະຫຍາຍເທົ່ານັ້ນ</translation>
 <translation id="8871696467337989339">ທ່ານກໍາລັງໃຊ້ທຸງສາຍຄໍາສັ່ງທີ່ບໍ່ຮອງຮັບ: <ph name="BAD_FLAG" />. ຄວາມໝັ້ນຄົງ ແລະຄວາມປອດໄພຈະມີບັນຫາ.</translation>
 <translation id="8871974300055371298">ການ​ຕັ້ງ​ຄ່າ​ເນື້ອ​ໃນ</translation>
+<translation id="8872391180696784709">ອຸປະກອນອື່ນໃຊ້ບັນຊີອື່ນທີ່ມີຂໍ້ມູນທີ່ບັນທຶກໄວ້ຫຼາຍກວ່າ. ທ່ານຍັງສາມາດໃຊ້ບັນຊີນັ້ນຢູ່ຄອມພິວເຕີເຄື່ອງນີ້ໄດ້ອີກດ້ວຍ. ແຖບປັດຈຸບັນຂອງທ່ານຍັງຄົງເປີດຢູ່.</translation>
 <translation id="8872506776304248286">ເປີດໃນແອັບ</translation>
 <translation id="887292602123626481">ສຶກສາເພີ່ມເຕີມກ່ຽວກັບໂປຣແກຣມຊອກຫາເລີ່ມຕົ້ນ</translation>
 <translation id="8873075098103007382">ຈັດລະບຽບດ້ວຍກຸ່ມແຖບ</translation>
@@ -7342,6 +7357,7 @@
 <translation id="8970887620466824814">ມີບາງຢ່າງຜິດພາດ.</translation>
 <translation id="8972513834460200407">ກະລຸນາກວດເບິ່ງກັບຜູ້ຄຸ້ມຄອງເຄືອຂ່າຍຂອງທ່ານ ເພື່ອເບິ່ງໃຫ້ແນ່ໃຈວ່າ ບໍ່ມີໄຟວອລບລັອກການດາວໂຫຼດຈາກເຊີບເວີ Google ແລ້ວ.</translation>
 <translation id="8973263196882835828">&amp;ເປີດການນຳໃຊ້ຄຳບັນຍາຍສົດ</translation>
+<translation id="8973364424200579960">ສ້າງໂປຣໄຟລ໌ສຳລັບບັນຊີຢູ່ໂທລະສັບຂອງທ່ານ</translation>
 <translation id="8973557916016709913">ລຶບລະດັບການຊູມອອກ</translation>
 <translation id="897414447285476047">ໄຟລ໌ປາຍທາງບໍ່ສົມບູນເນື່ອງຈາກບັນຫາການເຊື່ອມຕໍ່.</translation>
 <translation id="8974261761101622391">ຊອກຫາທາງເລືອກສຳລັບໃຊ້ແທນ  <ph name="EXTENSION_NAME" /></translation>
@@ -7487,7 +7503,6 @@
 <translation id="9113240369465613386">ໜ້າຄີກເທົ່ານັ້ນ</translation>
 <translation id="9113469270512809735">ສະ​ຫຼັບລາຍການທີ່ປິດຫຼ້າສຸດ</translation>
 <translation id="9113529408970052045">"ຊ່ວຍຂ້ອຍຂຽນ" ສາມາດເປີດໄດ້ໂດຍອັດຕະໂນມັດເມື່ອທ່ານສາມາດຕື່ມເນື້ອຫາຮູບແບບສັ້ນໃນກ່ອງຂໍ້ຄວາມຢູ່ເວັບໄຊໄດ້</translation>
-<translation id="9114210796909453187">ສຳເລັດມຸມມອງແຍກຂອງທ່ານ</translation>
 <translation id="9114663181201435112">ເຂົ້າສູ່ລະບົບໄດ້ງ່າຍ</translation>
 <translation id="9115675100829699941">ບຸກມາກ</translation>
 <translation id="9116366756388192417">ເລືອກວັດຖຸ</translation>
@@ -7505,6 +7520,7 @@
 <translation id="9133568201369135151">ການຮວບຮວມຂໍ້ມູນການວິນິໄສສຳເລັດແລ້ວ. ຂໍ້ມູນສ່ວນຕົວບາງຢ່າງຂອງທ່ານແມ່ນຮວມຢູ່ໃນຂໍ້ມູນນີ້.</translation>
 <translation id="9133985615769429248">ຫາກທ່ານແບ່ງປັນອຸປະກອນນີ້ກັບຄົນອື່ນ, ທ່ານສາມາດໃຊ້ການລັອກໜ້າຈໍຂອງທ່ານເພື່ອຢັ້ງຢືນວ່າແມ່ນທ່ານເມື່ອທ່ານໃຊ້ລະຫັດຜ່ານທີ່ບັນທຶກໄວ້ໄດ້</translation>
 <translation id="9134066738478820307">ເວັບໄຊສາມາດໃຊ້ຕົວລະບຸເພື່ອຫຼິ້ນເນື້ອຫາທີ່ມີການປົກປ້ອງໄດ້</translation>
+<translation id="9137727811098628699">ອຸປະກອນອື່ນໃຊ້ບັນຊີອື່ນທີ່ມີຂໍ້ມູນທີ່ບັນທຶກໄວ້ຫຼາຍກວ່າ. ເພື່ອນຳບັນຊີນັ້ນມາໃສ່ຄອມພິວເຕີເຄື່ອງນີ້, ໃຫ້ສ້າງໂປຣໄຟລ໌ໃນໜ້າຕ່າງໃໝ່. ແຖບປັດຈຸບັນຂອງທ່ານຍັງຄົງເປີດຢູ່.</translation>
 <translation id="9137916601698928395">ເປີດ​ລິ້ງ​ເປັນ <ph name="USER" /></translation>
 <translation id="9138978632494473300">ເພີ່ມທາງລັດໄປຫາສະຖານທີ່ຕໍ່ໄປນີ້:</translation>
 <translation id="9140050311673642960">ເຈາະເລິກສິ່ງໃໝ່ໆ</translation>

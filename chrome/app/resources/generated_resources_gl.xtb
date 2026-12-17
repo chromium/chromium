@@ -178,7 +178,6 @@ Comproba os teus contrasinais cando queiras no <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="1174073918202301297">Engadiuse un atallo</translation>
 <translation id="1174759280027683968">Ir a Chrome</translation>
 <translation id="1175131936083782305">A persoa administradora desactivou esta función.</translation>
-<translation id="1175277108283187866">Visita un sitio ou inicia unha busca na barra de enderezos</translation>
 <translation id="1175364870820465910">&amp;Imprimir...</translation>
 <translation id="1176471985365269981">Permiso denegado para editar ficheiros ou cartafoles do teu dispositivo</translation>
 <translation id="1177548198167638471">Non preguntar de novo</translation>
@@ -746,7 +745,6 @@ Comproba os teus contrasinais cando queiras no <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="1812027881030482584"><ph name="SITE_ETLD_PLUS_ONE" /> non pode continuar usando <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="1812284620455788548">Emitindo <ph name="TAB_NAME" /></translation>
 <translation id="1813278315230285598">Servizos</translation>
-<translation id="1813828404076816564">Selecciona o botón correspondente para enviar comentarios sobre a función de grupos de pestanas compartidos</translation>
 <translation id="1815083418640426271">Pegar como texto sen formato</translation>
 <translation id="181577467034453336"><ph name="NUMBER_OF_VIEWS" /> máis...</translation>
 <translation id="1817871734039893258">Recuperación de ficheiros de Microsoft</translation>
@@ -2692,7 +2690,6 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="3856902135796972992">Este sitio require unha acción adicional. Complétaa na páxina para que se poida rematar de cambiar o contrasinal.</translation>
 <translation id="3858860766373142691">Nome</translation>
 <translation id="385939467708172187">Usa este contrasinal seguro</translation>
-<translation id="3859869403161297890">Envía comentarios sobre os grupos de pestanas compartidos aquí</translation>
 <translation id="386009056910366930">Xestionar o grupo de pestanas "<ph name="GROUP_NAME" />"</translation>
 <translation id="3861977424605124250">Mostrar ao inicio</translation>
 <translation id="3863215163880213672">Importar e vincular a <ph name="CERT_GROUP" /></translation>
@@ -4806,7 +4803,6 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="6247557882553405851">Xestor de contrasinais de Google</translation>
 <translation id="6248988683584659830">Configuración de busca</translation>
 <translation id="6250186368828697007">Os detalles ocúltanse mentres compartes a pantalla</translation>
-<translation id="6250887692313997958">Escoller unha pestana para engadila á vista dividida</translation>
 <translation id="6251870443722440887">Controladores de GDI</translation>
 <translation id="6251924700383757765">Política de privacidade</translation>
 <translation id="6253801023880399036">Os contrasinais gárdanse no <ph name="GOOGLE_PASSWORD_MANAGER" />.</translation>
@@ -5320,7 +5316,6 @@ Quédanche # máis. O xestor de contrasinais de Google recomenda que comprobes e
 <translation id="6802031077390104172"><ph name="USAGE" /> (<ph name="OID" />)</translation>
 <translation id="6803766346203101854">Non se permite que este sitio garde datos no teu dispositivo.</translation>
 <translation id="6805478749741295868">Esta función de IA é experimental e non sempre acerta.</translation>
-<translation id="6805817411033102703">Comentarios sobre os grupos de pestanas compartidos</translation>
 <translation id="6807225474325352189">Fai clic en Controis multimedia</translation>
 <translation id="6808039367995747522">Para continuar, insire a túa chave de seguranza e tócaa</translation>
 <translation id="6808166974213191158">Escritor de imaxes do sistema Chrome OS Flex</translation>
@@ -6344,7 +6339,6 @@ Quédanche # máis. O xestor de contrasinais de Google recomenda que comprobes e
 <translation id="79312157130859720"><ph name="APP_NAME" /> está compartindo a túa pantalla e o teu audio.</translation>
 <translation id="7933314993013528982">{NUM_TABS,plural, =1{Activar o son do sitio}other{Activar o son dos sitios}}</translation>
 <translation id="7933486544522242079">&amp;Gardar e compartir</translation>
-<translation id="7933518760693751884">Se queres gardar unha páxina para lela despois, fai clic na icona do marcador</translation>
 <translation id="7935072572536724392">Produciuse un erro ao cambiar automaticamente o contrasinal</translation>
 <translation id="7936195481975600746">Para compartir a pantalla, usa o selector de pantallas do sistema</translation>
 <translation id="7937809006412909895">Recompilando datos de diagnóstico</translation>
@@ -7453,7 +7447,6 @@ Consulta máis información sobre os datos que recompila Google e por que o fai 
 <translation id="9113240369465613386">Só páxinas impares</translation>
 <translation id="9113469270512809735">Ocultar ou mostrar elementos pechados recentemente</translation>
 <translation id="9113529408970052045">A función Axúdame a escribir poderá abrirse automaticamente cando haxa unha caixa de texto nun sitio que se poida completar con contido breve</translation>
-<translation id="9114210796909453187">Completar a vista dividida</translation>
 <translation id="9114663181201435112">Iniciar sesión facilmente</translation>
 <translation id="9115675100829699941">&amp;Marcadores</translation>
 <translation id="9116366756388192417">Escoller un tema</translation>

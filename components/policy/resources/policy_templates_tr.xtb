@@ -3468,6 +3468,15 @@ Değer <ph name="DEFAULT_ENUM_VALUE" /> olarak ayarlanırsa <ph name="DEFAULT_EN
 Değer <ph name="ENABLED_ENUM_VALUE" /> olarak ayarlanırsa öğeler algılanır, altları çizilir ve tek dokunuşla ya da uzun basmayla tetiklenir.
 Değer <ph name="DISABLED_ENUM_VALUE" /> olarak ayarlanırsa öğeler algılanmaz ve bunlarla ilgili işlem yapılamaz.
 Değer <ph name="LONGPRESSONLY_ENUM_VALUE" /> olarak ayarlanırsa öğeler algılanır ve bunlarla ilgili işlem yalnızca uzun basmayla yapılabilir.</translation>
+<translation id="3007580483324589978">Bu politikanın desteği M150 sürümünde sonlandırıldı ve dolaşım profili desteği kaldırıldığı için M161 sürümünden itibaren geçerli olmayacak.
+
+      M161'den önce bu politika, <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" /> politikası etkinleştirildiğinde profillerin dolaşım kopyasını depolamak için <ph name="PRODUCT_NAME" /> tarafından kullanılan dizini yapılandırıyordu. <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" /> politikası devre dışı veya ayarlanmadan bırakıldıysa bu politikada depolanan değer kullanılmıyordu.
+
+      Kullanılabilecek değişkenlerin listesi için https://www.chromium.org/administrators/policy-list-3/user-data-directory-variables sayfasına bakın.
+
+      Windows dışı platformlarda, dolaşım profillerinin çalışması için bu politikanın ayarlanması gerekiyordu.
+
+      Windows'da ise bu politika ayarlanmadan bırakıldığında varsayılan dolaşım profili yolu kullanılıyordu.</translation>
 <translation id="3010907817113180883">Milisaniye olarak cihaz etkinliği sinyalini toplama hızı.</translation>
 <translation id="3015732569734756809">Yüzle kumanda özelliği etkinken başınızı kullanarak fare imlecini kumanda edebilir, yüz hareketlerinizi kullanarak ise sistem işlemleri gerçekleştirebilirsiniz. Böylece cihazınızı ellerinizi kullanmadan kumanda edebilirsiniz.
 
@@ -4908,13 +4917,6 @@ Not: <ph name="LINUX_OS_NAME" />, <ph name="MAC_OS_NAME" /> ve <ph name="PRODUCT
 <translation id="3928726028264020458">Cihazın VPD bilgileri raporlamasını etkinleştir</translation>
 <translation id="3935592079035695061">Gece yarısından bu yana milisaniye.</translation>
 <translation id="3937800910397007337">Tüm sekmeler için ön plan önceliğini zorla</translation>
-<translation id="3938885528378923718"><ph name="PRODUCT_NAME" /> öğesinin, üretken yapay zekanın temel modelini indirme ve yerel çıkarım için kullanma şeklini yapılandırın.
-
-Politika, İzin Verildi (0) değerine ayarlanır veya ayarlanmadan bırakılırsa model otomatik olarak indirilir ve çıkarım için kullanılır.
-
-Politika, Devre Dışı (1) değerine ayarlanırsa model indirilmez ve mevcut model (daha önce indirilmişse) silinir.
-
-Masaüstü platformlarda model indirme işlemi, <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> değerini yanlış olarak ayarlayarak da devre dışı bırakılabilir.</translation>
 <translation id="3941289958028934630">Giriş ekranında sözlü geri bildirimi devre dışı bırak</translation>
 <translation id="3943930334592166130">Bu politika, <ph name="AUTO_SELECT_CERTIFICATE_FOR_URLS_POLICY_NAME" /> ile eşleşen birden fazla sertifika olduğunda kullanıcıdan bir istemci sertifikası seçmesinin istenip istenmeyeceğini kontrol eder.
       Bu politika Etkin değerine ayarlanırsa, otomatik seçim politikası birden fazla sertifikayla eşleştiğinde kullanıcıdan bir istemci sertifikası seçmesi istenir.
@@ -8820,7 +8822,6 @@ Bu politika, Yanlış değerine ayarlanırsa tüm tarayıcı pencereleri kapatı
           Uyarı mesajı yalnızca boşta kalma işlemi, çıkış yapma veya cihazı kapatma olduğunda gösterilir.</translation>
 <translation id="6331943515692769234">Önceki kullanıcı aracısı GREASE algoritmasını kullanmaya zorla.</translation>
 <translation id="6332546092866098577">Bu sitelerde File System API üzerinden okuma erişimini engelle</translation>
-<translation id="6333338054007607863">Modeli otomatik olarak indirir</translation>
 <translation id="6334330017384340264">Bu politika, uygulama başına kullanım kısıtlamaları için hangi uygulamalara ve URL'lere izin verilmesi gerektiğini belirtir.
         Yapılandırılmış izin verilenler listesi, uygulama başına süre sınırlarına sahip belirtilen kullanıcı için <ph name="PRODUCT_OS_NAME" /> üzerinde yüklü uygulamalara uygulanır.
         Yapılandırılmış izin verilenler listesi, yalnızca alt kullanıcı hesaplarına uygulanabilir ve <ph name="PER_APP_TIME_LIMITS_POLICY_NAME" /> politikası ayarlandığında geçerli olur.
@@ -8864,6 +8865,11 @@ Not: Bu politika yalnızca uzantıları destekleyen platformlarda geçerlidir.</
 <translation id="6362589180545896213">GPU donanımı video kodu çözmeyi devre dışı bırak</translation>
 <translation id="6362805033373293870">Yapay zeka modellerini daha iyi hale getirmeden Sekme Düzenleyici'ye izin ver.</translation>
 <translation id="6363485842496031347">Delete kısayol ayarı, alt tuşu değiştiriciyi içeren kısayolu kullanır</translation>
+<translation id="6364012476388926576">Bu politikanın desteği M150 sürümünde sonlandırıldı ve dolaşım profili desteği kaldırıldığı için M161 sürümünden itibaren geçerli olmayacak. Yöneticiler bu yapılandırmadan geçiş yapmalıdır. <ph name="PRODUCT_NAME" /> artık dolaşım profili verilerini okumayacak veya güncellemeyecektir.
+
+      M161'den önce bu ayarın etkinleştirilmesi, <ph name="PRODUCT_NAME" /> profillerinde depolanan ayarların (ör. yer işaretleri, otomatik doldurma verileri, şifreler) Dolaşım kullanıcı profili klasöründe depolanan bir dosyaya veya <ph name="ROAMING_PROFILE_LOCATION_POLICY_NAME" /> politikası aracılığıyla yönetici tarafından belirtilen bir konuma yazılmasına da neden oluyordu. Bu politikanın etkinleştirilmesi bulut senkronizasyonunu devre dışı bırakıyordu.
+
+      Bu politika devre dışı veya ayarlanmadan bırakıldığında yalnızca normal yerel profiller kullanılıyordu.</translation>
 <translation id="6364336078281746235">Belirli URL'ler için ön plan önceliğini zorla</translation>
 <translation id="6366574325767783825">Politika True (Doğru) değerine ayarlanır veya ayarlanmadan bırakılırsa <ph name="PRODUCT_NAME" />, İmzalanmış HTTP Takası olarak yayınlanan web içeriklerini kabul eder.
 
@@ -11345,7 +11351,6 @@ Bu politika "Profili, Okul olarak etiketle (1)" değerine ayarlanırsa "Okul" et
 <ph name="CUSTOM_PROFILE_LABEL_POLICY_NAME" /> politikası ayarlanmışsa bu politikayı geçersiz kılar.</translation>
 <translation id="7853140303943875314">Otomatik giriş kurtarmayı etkinleştir</translation>
 <translation id="7854187834842629068">Giriş ekranında dikteyi devre dışı bırak</translation>
-<translation id="7858352166858826505">Üretken yapay zekanın yerel temel modeliyle ilgili ayarlar</translation>
 <translation id="7863947545897944083">Giriş ekranında yüksek kontrast erişilebilirlik özelliğini etkinleştirin.
 
           Bu politika true (doğru) değerine ayarlanırsa giriş ekranında yüksek kontrast her zaman etkinleştirilir.
@@ -12494,7 +12499,6 @@ Poltikanının ayarlanmadan bırakılması, kullanıcıların oyunu kayıtlı <p
           Bu politika ayarlanmadan bırakılırsa varsayılan süre kullanılır.
 
           Politika değeri milisaniye olarak belirtilmelidir.</translation>
-<translation id="8592363656632862875">Modeli indirme</translation>
 <translation id="8592887929147817620">Politika ayarlanmadan bırakılır veya Etkin değerine ayarlanırsa kullanıcıların <ph name="GOOGLE_LENS_PRODUCT_NAME" /> kullanarak kameralarıyla arama yapmasına izin verilir. Politika, Devre dışı değerine ayarlanırsa, <ph name="GOOGLE_LENS_PRODUCT_NAME" /> kamera destekli arama desteklense de kullanıcıya arama kutusunda <ph name="GOOGLE_LENS_PRODUCT_NAME" /> düğmesi gösterilmez.
 Bu politikanın desteği, <ph name="PRODUCT_NAME" /> 147 sürümünden itibaren sonlandırılacak. BT yöneticileri, gelecekte bu özelliği kontrol etmek için <ph name="SEARCH_CONTENT_SHARING_SETTINGS_POLICY_NAME" /> politikasını kullanabilir.</translation>
 <translation id="859579553230883285">Kullanıcılar için <ph name="PRIVACY_SANDBOX_NAME" /> site tarafından önerilen reklam ayarını devre dışı bırak.</translation>

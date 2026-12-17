@@ -182,7 +182,6 @@
 <translation id="1174073918202301297">കുറുക്കുവഴി ചേർത്തു</translation>
 <translation id="1174759280027683968">Chrome-ലേക്ക് പോകുക</translation>
 <translation id="1175131936083782305">ഈ ഫീച്ചർ നിങ്ങളുടെ അഡ്‌മിൻ പ്രവർത്തനരഹിതമാക്കി.</translation>
-<translation id="1175277108283187866">വിലാസ ബാറിൽ ഒരു സൈറ്റ് സന്ദർശിക്കുക അല്ലെങ്കിൽ ഒരു തിരയൽ ആരംഭിക്കുക</translation>
 <translation id="1175364870820465910">&amp;അച്ചടിക്കൂ...</translation>
 <translation id="1176471985365269981">നിങ്ങളുടെ ഉപകരണത്തിൽ ഫയലുകളോ ഫോൾഡറുകളോ എഡിറ്റ് ചെയ്യാൻ അനുവാദമില്ല</translation>
 <translation id="1177548198167638471">വീണ്ടും ആവശ്യപ്പെടരുത്</translation>
@@ -296,6 +295,7 @@
 <translation id="1285484354230578868">നിങ്ങളുടെ Google ഡ്രൈവ് അക്കൗണ്ടിൽ ഡാറ്റ സംഭരിക്കുക</translation>
 <translation id="1286901453440314450">അംഗീകാരമില്ലാത്ത സർട്ടിഫിക്കറ്റുകൾ</translation>
 <translation id="1288235441231062220">അക്ഷര പരിധിയായ <ph name="MAX_CHARS" /> എത്തി</translation>
+<translation id="1291216973208695748">കൂടുതൽ ഫീഡ്ബാക്ക് നൽകുക</translation>
 <translation id="1293556467332435079">Files</translation>
 <translation id="12951065153783848">നിങ്ങളുടെ അക്കൗണ്ട് മാനേജ് ചെയ്യുന്നത് സ്ഥാപനമാണ്</translation>
 <translation id="129553762522093515">സമീപകാലത്ത് അടച്ചവ</translation>
@@ -754,7 +754,6 @@
 <translation id="1812027881030482584"><ph name="SITE_ETLD_PLUS_ONE" /> എന്നതിന് <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> ഉപയോഗിക്കുന്നത് തുടരാനാകുന്നില്ല</translation>
 <translation id="1812284620455788548"><ph name="TAB_NAME" /> കാസ്റ്റ് ചെയ്യുന്നു</translation>
 <translation id="1813278315230285598">സേവനങ്ങള്‍</translation>
-<translation id="1813828404076816564">പങ്കിട്ട ടാബ് ഗ്രൂപ്പുകൾ ഫീച്ചറിനെ കുറിച്ച് ഫീഡ്ബാക്ക് അയയ്ക്കാൻ ഫീഡ്ബാക്ക് ബട്ടൺ തിരഞ്ഞെടുക്കുക</translation>
 <translation id="1815083418640426271">പ്ലെയിന്‍ വാചകമായി ഒട്ടിക്കുക</translation>
 <translation id="181577467034453336"><ph name="NUMBER_OF_VIEWS" /> കൂടി...</translation>
 <translation id="1817871734039893258">Microsoft File Recovery</translation>
@@ -2705,7 +2704,6 @@
 <translation id="3856902135796972992">ഈ സൈറ്റിന് ഒരു അധിക നടപടി ആവശ്യമാണ്. പാസ്‌വേഡ് മാറ്റം പൂർത്തിയാക്കാൻ പേജിൽ അത് പൂർത്തിയാക്കുക.</translation>
 <translation id="3858860766373142691">പേര്</translation>
 <translation id="385939467708172187">ശക്തമായ പാസ്‌വേഡ് ഉപയോഗിക്കുക</translation>
-<translation id="3859869403161297890">പങ്കിട്ട ടാബ് ഗ്രൂപ്പുകളെ കുറിച്ചുള്ള നിങ്ങളുടെ ഫീഡ്‌ബാക്ക് ഇവിടെ അയയ്ക്കുക</translation>
 <translation id="386009056910366930">“<ph name="GROUP_NAME" />” ടാബ് ഗ്രൂപ്പ് മാനേജ് ചെയ്യുക</translation>
 <translation id="3861977424605124250">ആരംഭത്തിൽ കാണിക്കുക</translation>
 <translation id="3863215163880213672"><ph name="CERT_GROUP" /> എന്നതിലേക്ക് ഇമ്പോർട്ട് ചെയ്‌ത് ബന്ധിപ്പിക്കുക</translation>
@@ -4842,7 +4840,6 @@
 <translation id="6247557882553405851">Google Password Manager</translation>
 <translation id="6248988683584659830">തിരയൽ സജ്ജീകരണങ്ങള്‍</translation>
 <translation id="6250186368828697007">നിങ്ങൾ സ്ക്രീൻ പങ്കിടുമ്പോൾ വിശദാംശങ്ങൾ മറയ്ക്കുന്നു</translation>
-<translation id="6250887692313997958">വിഭജിത കാഴ്ചയിലേക്ക് ചേർക്കാൻ ഒരു ടാബ് തിരഞ്ഞെടുക്കുക</translation>
 <translation id="6251870443722440887">GDI കൈകാര്യംചെയ്യുന്നവ</translation>
 <translation id="6251924700383757765">സ്വകാര്യതാ നയം</translation>
 <translation id="6253801023880399036">പാസ്‌വേഡുകൾ <ph name="GOOGLE_PASSWORD_MANAGER" /> എന്നതിൽ സംരക്ഷിക്കുന്നു.</translation>
@@ -5358,7 +5355,6 @@
 <translation id="6802031077390104172"><ph name="USAGE" /> (<ph name="OID" />)</translation>
 <translation id="6803766346203101854">നിങ്ങളുടെ ഉപകരണത്തിൽ ഡാറ്റ സംരക്ഷിക്കാൻ ഈ സൈറ്റിനെ അനുവദിച്ചിരിക്കുന്നു.</translation>
 <translation id="6805478749741295868">ഇതൊരു പരീക്ഷണാത്മക AI ഫീച്ചറാണ്, ഇത് എല്ലായ്‌പ്പോഴും ശരിയായിരിക്കണമെന്നുമില്ല.</translation>
-<translation id="6805817411033102703">പങ്കിട്ട ടാബ് ഗ്രൂപ്പുകളെ കുറിച്ചുള്ള ഫീഡ്ബാക്ക്</translation>
 <translation id="6807225474325352189">മീഡിയാ കൺട്രോളുകൾ ക്ലിക്ക് ചെയ്യുക</translation>
 <translation id="6808039367995747522">തുടരാൻ, നിങ്ങളുടെ സുരക്ഷാ കീ പ്ലഗ് ഇൻ ചെയ്ത ശേഷം അതിൽ സ്പർശിക്കുക</translation>
 <translation id="6808166974213191158">ChromeOS Flex സിസ്റ്റം ഇമേജ് റൈറ്റർ</translation>
@@ -6091,6 +6087,7 @@
 <translation id="7568014768212280234">നിങ്ങളുടെ ടാബ് ഗ്രൂപ്പ് നിറഞ്ഞിരിക്കുന്നു, ലിങ്ക് ഉപയോഗിച്ച് പുതിയ അംഗങ്ങൾക്ക് ചേരാനാകില്ല</translation>
 <translation id="756876171895853918">അവതാർ ഇഷ്‌ടാനുസൃതമാക്കുക</translation>
 <translation id="7568790562536448087">അപ്‌ഡേറ്റ് ചെയ്യുന്നു</translation>
+<translation id="7569074589409043705">ഫീഡ്ബാക്ക് എഴുതുക</translation>
 <translation id="7569983096843329377">കറുപ്പ്</translation>
 <translation id="7573594921350120855">വീഡിയോ ചാറ്റിംഗ് പോലുള്ള ആശയവിനിമയ ഫീച്ചറുകൾക്ക്, സൈറ്റുകൾ സാധാരണയായി നിങ്ങളുടെ വീഡിയോ ക്യാമറ ഉപയോഗിക്കാറുണ്ട്</translation>
 <translation id="7576690715254076113">ഒത്തുനോക്കുക</translation>
@@ -6239,6 +6236,7 @@
 <translation id="7744047395460924128">നിങ്ങളുടെ പ്രിന്റ് ചെയ്യൽ ചരിത്രം കാണുക</translation>
 <translation id="7744192722284567281">ഡാറ്റാ ലംഘനത്തിൽ കണ്ടെത്തി</translation>
 <translation id="7745554356330788383">ഈ സൈറ്റിലെ "<ph name="EXTENSION_NAME" />" എന്നതിനുള്ള, നിങ്ങളുടെ അപ്ഡേറ്റ് ചെയ്ത ക്രമീകരണം ബാധകമാക്കാൻ ഈ പേജ് റീലോഡ് ചെയ്യുക</translation>
+<translation id="7746547737780904959">പ്രീസെറ്റുകൾ</translation>
 <translation id="7750228210027921155">ചിത്രത്തിനുള്ളിലെ ചിത്രം</translation>
 <translation id="7751260505918304024">എല്ലാം കാണിക്കുക</translation>
 <translation id="7752832973194460442">Android ആപ്പ് വിവരങ്ങൾ</translation>
@@ -6395,7 +6393,6 @@
 <translation id="79312157130859720"><ph name="APP_NAME" /> നിങ്ങളുടെ സ്‌ക്രീനും ഓഡിയോയും പങ്കിടുന്നു.</translation>
 <translation id="7933314993013528982">{NUM_TABS,plural, =1{സൈറ്റ് അൺമ്യൂട്ട് ചെയ്യുക}other{സൈറ്റുകൾ അൺമ്യൂട്ട് ചെയ്യുക}}</translation>
 <translation id="7933486544522242079">&amp;സംരക്ഷിക്കുക, പങ്കിടുക</translation>
-<translation id="7933518760693751884">പേജ് പിന്നീട് വായിക്കുന്നതിനായി സംരക്ഷിക്കാൻ ബുക്ക്‌മാർക്ക് ഐക്കണിൽ ക്ലിക്ക് ചെയ്യുക</translation>
 <translation id="7935072572536724392">സ്വയമേവയുള്ള പാസ്‌വേഡ് മാറ്റം പരാജയപ്പെട്ടു</translation>
 <translation id="7936195481975600746">നിങ്ങളുടെ സ്ക്രീൻ പങ്കിടാൻ, സിസ്റ്റത്തിന്റെ സ്ക്രീൻ പിക്കർ ഉപയോഗിക്കുക</translation>
 <translation id="7937809006412909895">ഡയഗ്‌നോസ്‌റ്റിക് ഡാറ്റ ശേഖരിക്കുന്നു</translation>
@@ -7510,7 +7507,6 @@
 <translation id="9113240369465613386">ഒറ്റ സംഖ്യാ പേജുകൾ മാത്രം</translation>
 <translation id="9113469270512809735">അടുത്തിടെ അടച്ച ഇനങ്ങൾ മാറ്റുക</translation>
 <translation id="9113529408970052045">ഒരു സൈറ്റിലെ ടെക്‌സ്‌റ്റ് ബോക്‌സിൽ ഹ്രസ്വരൂപത്തിലുള്ള ഉള്ളടക്കം പൂരിപ്പിക്കാൻ കഴിയുമ്പോൾ "എന്നെ എഴുതാൻ സഹായിക്കൂ" ഫീച്ചർ സ്വയമേവ തുറക്കും</translation>
-<translation id="9114210796909453187">നിങ്ങളുടെ വിഭജിത കാഴ്ച പൂർത്തിയാക്കുക</translation>
 <translation id="9114663181201435112">എളുപ്പത്തിൽ സൈൻ ഇൻ ചെയ്യുക</translation>
 <translation id="9115675100829699941">&amp;ബുക്ക്‌മാര്‍ക്കുകള്‍</translation>
 <translation id="9116366756388192417">വിഷയം തിരഞ്ഞെടുക്കുക</translation>

@@ -248,7 +248,7 @@
 <translation id="1689333818294560261">Nadimak</translation>
 <translation id="169048873465870056">Ukloniti karticu i izbrisati grupu?</translation>
 <translation id="1692115862433274081">Koristi drugi račun</translation>
-<translation id="1692775886887472370">Pregledajte plan automatskog pregledavanja</translation>
+<translation id="1692775886887472370">Pregledajte plan automatskog pregledanja</translation>
 <translation id="1698090540708020240">Uvoz lozinki…</translation>
 <translation id="1700629756560807968">Odabrano je <ph name="NUMBER_OF_SELECTED_BOOKMARKS" /></translation>
 <translation id="1702583479431863204">Web lokacija je otkačena</translation>
@@ -398,7 +398,7 @@
 <translation id="2155663190508912427">Izbriši za 1 mjesec</translation>
 <translation id="2161446265348023004">Prebaci se na otvoreni prozor</translation>
 <translation id="2164946989711475905">Prijava…</translation>
-<translation id="2169879829959363619">Gemini bira koje će web-lokacije upotrijebiti za dovršetak zadatka i možda će podijeliti vaše osobne podatke. Vi ste odgovorni za Geminijeve radnje tijekom izvršavanja zadataka.</translation>
+<translation id="2169879829959363619">Gemini odabire koje će web lokacije koristiti za izvršavanje zadatka i može dijeliti vaše lične informacije. Vi ste odgovorni za Geminijeve radnje tokom zadataka.</translation>
 <translation id="2175927920773552910">QR kôd</translation>
 <translation id="2180338296831857171">Izbriši adrese</translation>
 <translation id="218350106843433823">Automatsko popunjavanje lozinki i pristupnih ključeva</translation>
@@ -737,7 +737,7 @@
 <translation id="3254806613790954367">Posljednja otvorena kartica na svim vašim uređajima</translation>
 <translation id="325717987950204592">Dodirnite "Privatnost i sigurnost"</translation>
 <translation id="3259451381796379533">Ovaj račun neće funkcionirati s Geminijem. Prijavite se s drugim Google računom.</translation>
-<translation id="3265340268770723962">Odobri plan</translation>
+<translation id="3265340268770723962">Odobrite plan</translation>
 <translation id="3265736395246760288">Brže se prijavljujte s bilo kojeg sinhroniziranog uređaja.</translation>
 <translation id="3268166994745151153">To znači da ćete izgubiti trenutni napredak</translation>
 <translation id="3272527697863656322">Otkaži</translation>
@@ -1501,7 +1501,7 @@ Također, Handoff mora biti omogućen u odjeljku Opće u Postavkama, a vaši ure
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">Upravljajte povezanim aplikacijama</translation>
 <translation id="567881659373499783">Verzija <ph name="PRODUCT_VERSION" /></translation>
-<translation id="5681317534997853121">Upotrebljavajte Gemini pažljivo i <ph name="BEGIN_LINK" />sigurno<ph name="END_LINK" />. Odgovorni ste za Geminijeve radnje tijekom zadatka, uključujući pogreške i <ph name="BEGIN_LINK" />neočekivane rezultate<ph name="END_LINK" /> kao što su kupnje.</translation>
+<translation id="5681317534997853121">Koristite Gemini pažljivo i <ph name="BEGIN_LINK" />sigurno<ph name="END_LINK" />. Vi ste odgovorni za Geminijeve radnje tokom zadatka, uključujući greške i <ph name="BEGIN_LINK" />neočekivane rezultate<ph name="END_LINK" /> kao što su kupovine.</translation>
 <translation id="5683499062697987550">Da koristite i sačuvate lozinke na Google računu, potvrdite identitet.</translation>
 <translation id="5684761169742812828">Lozinka je bila izložena u narušavanju podataka na internetu. Ako sada nemate vremena da je promijenite, Google vam preporučuje da sačuvate ovo upozorenje kao podsjetnik za kasnije.</translation>
 <translation id="5691020463738411542">Sinhronizirajte postavke sigurnog pregledanja na svim uređajima</translation>

@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">اللقب</translation>
 <translation id="169048873465870056">هل تريد إزالة علامة التبويب وحذف المجموعة؟</translation>
 <translation id="1692115862433274081">استخدام حساب آخر</translation>
+<translation id="1692775886887472370">مراجعة خطة التصفّح التلقائي</translation>
 <translation id="1698090540708020240">استيراد كلمات المرور…</translation>
 <translation id="1700629756560807968">تم اختيار <ph name="NUMBER_OF_SELECTED_BOOKMARKS" /></translation>
 <translation id="1702583479431863204">تم إزالة تثبيت الموقع الإلكتروني</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">الحذف بعد شهر واحد</translation>
 <translation id="2161446265348023004">التبديل إلى نافذة مفتوحة</translation>
 <translation id="2164946989711475905">تسجيل الدخول…</translation>
+<translation id="2169879829959363619">‏يختار Gemini المواقع الإلكترونية التي سيستخدمها لإكمال المهمة، وقد يشارك معلوماتك الشخصية، لذا تقع على عاتقك مسؤولية أي إجراء يتّخذه Gemini أثناء تنفيذ المهام.</translation>
 <translation id="2175927920773552910">رمز الاستجابة السريعة</translation>
 <translation id="2180338296831857171">حذف العناوين</translation>
 <translation id="218350106843433823">الملء التلقائي لكلمات المرور ومفاتيح المرور</translation>
@@ -735,6 +737,7 @@
 <translation id="3254806613790954367">آخر علامة تبويب مفتوحة على جميع أجهزتك</translation>
 <translation id="325717987950204592">النقر على "الخصوصية والأمان"</translation>
 <translation id="3259451381796379533">‏لا يمكن استخدام Gemini مع هذا الحساب. يُرجى تسجيل الدخول باستخدام حساب Google مختلف.</translation>
+<translation id="3265340268770723962">الموافقة على الخطة</translation>
 <translation id="3265736395246760288">يمكنك تسجيل الدخول بسرعة أكبر على أي جهاز تمت مزامنته.</translation>
 <translation id="3268166994745151153">يعني هذا أنّه سيتم فقدان مستوى تقدّمك الحالي</translation>
 <translation id="3272527697863656322">إلغاء</translation>
@@ -1496,6 +1499,7 @@
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">إدارة التطبيقات المرتبطة</translation>
 <translation id="567881659373499783">الإصدار <ph name="PRODUCT_VERSION" /></translation>
+<translation id="5681317534997853121">‏ننصحك باستخدام Gemini بعناية مع مراعاة <ph name="BEGIN_LINK" />عوامل الأمان<ph name="END_LINK" />، مع العِلم بأنّه تقع على عاتقك مسؤولية أي إجراء يتّخذه Gemini أثناء تنفيذ مَهمّة، بما في ذلك الأخطاء و<ph name="BEGIN_LINK" />النتائج غير المتوقَّعة<ph name="END_LINK" />، مثل عمليات الشراء.</translation>
 <translation id="5683499062697987550">‏عليك إثبات هويتك لاستخدام كلمات المرور وحفظها في حسابك على Google.</translation>
 <translation id="5684761169742812828">‏تم الكشف عن كلمة المرور هذه في عملية اختراق للبيانات على الإنترنت. إذا لم يكن لديك الوقت لتغييرها الآن، تنصحك Google بإبقاء هذا التحذير لتذكيرك لاحقًا.</translation>
 <translation id="5691020463738411542">مزامنة الإعدادات المفضّلة للتصفّح الآمن على جميع الأجهزة</translation>
@@ -2568,6 +2572,7 @@
 <translation id="8900845556227858314">تطبيق المتصفّح</translation>
 <translation id="8903042868629070803">‏إذا كان عمرك 18 عامًا أو أكثر، تستعين Google أيضًا بسجلّك <ph name="BEGIN_LINK" />لتدريب نماذج الذكاء الاصطناعي التوليدي<ph name="END_LINK" />. يمكنك في أي وقت <ph name="BEGIN_LINK" />إيقاف هذا الإعداد<ph name="END_LINK" /> للمحادثات القادمة.</translation>
 <translation id="890565330728586731">رجوع</translation>
+<translation id="8907218563710492903">دائمًا</translation>
 <translation id="8907722425137681851">البحث في الصفحة…</translation>
 <translation id="8909135823018751308">مشاركة…</translation>
 <translation id="8909459547399237818">اختَر "مدير كلمات المرور"، ثم انقُر على رمز "إضافة تطبيق مصغّر"</translation>

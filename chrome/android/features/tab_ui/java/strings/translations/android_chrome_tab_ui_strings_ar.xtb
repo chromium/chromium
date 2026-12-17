@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">سيتم إغلاق البطاقة.</translation>
 <translation id="4861953997778766866">يمكن للجميع إجراء تغييرات على مجموعات علامات التبويب المشتركة</translation>
 <translation id="4871719318659334896">إغلاق المجموعة</translation>
+<translation id="4873349390401707819">إضافة علامات تبويب إلى البحث</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{تمت استعادة مجموعة علامات التبويب "<ph name="TITLE_OF_GROUP" />" وفتحها، وتظهر باللون <ph name="COLOR_NAME" /> وتحتوي على علامة تبويب واحدة (<ph name="TABS_COUNT_ONE" />)}zero{تمت استعادة مجموعة علامات التبويب "<ph name="TITLE_OF_GROUP" />" وفتحها، وتظهر باللون <ph name="COLOR_NAME" /> وتحتوي على <ph name="TABS_COUNT_MANY" /> علامة تبويب}two{تمت استعادة مجموعة علامات التبويب "<ph name="TITLE_OF_GROUP" />" وفتحها، وتظهر باللون <ph name="COLOR_NAME" /> وتحتوي على علامتَي تبويب (<ph name="TABS_COUNT_MANY" />)}few{تمت استعادة مجموعة علامات التبويب "<ph name="TITLE_OF_GROUP" />" وفتحها، وتظهر باللون <ph name="COLOR_NAME" /> وتحتوي على <ph name="TABS_COUNT_MANY" /> علامات تبويب}many{تمت استعادة مجموعة علامات التبويب "<ph name="TITLE_OF_GROUP" />" وفتحها، وتظهر باللون <ph name="COLOR_NAME" /> وتحتوي على <ph name="TABS_COUNT_MANY" /> علامة تبويب}other{تمت استعادة مجموعة علامات التبويب "<ph name="TITLE_OF_GROUP" />" وفتحها، وتظهر باللون <ph name="COLOR_NAME" /> وتحتوي على <ph name="TABS_COUNT_MANY" /> علامة تبويب}}</translation>
 <translation id="4881695831933465202">فتح</translation>
 <translation id="4894777338623123366">تتم مشاركة شاشة علامة التبويب</translation>

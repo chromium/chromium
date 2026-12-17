@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">Отфрли ја картичката.</translation>
 <translation id="4861953997778766866">Секој може да врши промени во споделените групи картички</translation>
 <translation id="4871719318659334896">Затвори ја групата</translation>
+<translation id="4873349390401707819">Додајте картички во пребарувањето</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{Врати ја и отвори ја групата картички <ph name="TITLE_OF_GROUP" /> со <ph name="TABS_COUNT_ONE" /> картичка, боја: <ph name="COLOR_NAME" />.}one{Врати ја и отвори ја групата картички <ph name="TITLE_OF_GROUP" /> со <ph name="TABS_COUNT_MANY" /> картичка, боја: <ph name="COLOR_NAME" />.}other{Врати ја и отвори ја групата картички <ph name="TITLE_OF_GROUP" /> со <ph name="TABS_COUNT_MANY" /> картички, боја: <ph name="COLOR_NAME" />.}}</translation>
 <translation id="4881695831933465202">Отвори</translation>
 <translation id="4894777338623123366">Се споделува екранот на картичката</translation>

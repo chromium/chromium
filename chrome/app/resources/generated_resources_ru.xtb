@@ -9,7 +9,7 @@
 <translation id="1005230401424685968">ГГГГ</translation>
 <translation id="1005274289863221750">Использование микрофона и камеры</translation>
 <translation id="1005671386794704751">Роза</translation>
-<translation id="1005692418949452963">Отменить выбор</translation>
+<translation id="1005692418949452963">Отменить выделение</translation>
 <translation id="1005919400326853998">Посмотреть сведения о сертификате <ph name="CERT_NAME" /> в новом диалоговом окне</translation>
 <translation id="1006873397406093306">Расширению разрешено просматривать и изменять ваши данные на сайтах. Вы можете выбрать, к каким сайтам у него будет доступ.</translation>
 <translation id="1008186147501209563">Экспортировать закладки</translation>
@@ -182,7 +182,6 @@
 <translation id="1174073918202301297">Ярлык добавлен</translation>
 <translation id="1174759280027683968">Перейти к Chrome</translation>
 <translation id="1175131936083782305">Ваш администратор отключил эту функцию.</translation>
-<translation id="1175277108283187866">Откройте какой-нибудь сайт или введите поисковый запрос в адресную строку.</translation>
 <translation id="1175364870820465910">&amp;Печать...</translation>
 <translation id="1176471985365269981">Сайты, которым запрещено изменять файлы и папки на устройстве:</translation>
 <translation id="1177548198167638471">Больше не спрашивать</translation>
@@ -753,7 +752,6 @@
 <translation id="1812027881030482584">Нельзя выполнить вход в аккаунт на сайте <ph name="SITE_ETLD_PLUS_ONE" /> с помощью сервиса "<ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />".</translation>
 <translation id="1812284620455788548">Транслируется: <ph name="TAB_NAME" /></translation>
 <translation id="1813278315230285598">Службы</translation>
-<translation id="1813828404076816564">Чтобы отправить отзыв об общих группах вкладок, нажмите на кнопку отзыва</translation>
 <translation id="1815083418640426271">Вставить как обычный текст</translation>
 <translation id="181577467034453336">Ещё <ph name="NUMBER_OF_VIEWS" /></translation>
 <translation id="1817871734039893258">Восстановление файлов Microsoft</translation>
@@ -2704,7 +2702,6 @@
 <translation id="3856902135796972992">Для этого сайта требуется дополнительное действие. Выполните его на странице, чтобы завершить изменение пароля.</translation>
 <translation id="3858860766373142691">Название</translation>
 <translation id="385939467708172187">Использовать надежный пароль</translation>
-<translation id="3859869403161297890">Оставьте отзыв об общих группах вкладок.</translation>
 <translation id="386009056910366930">Управление группой вкладок "<ph name="GROUP_NAME" />"</translation>
 <translation id="3861977424605124250">Показывать при запуске</translation>
 <translation id="3863215163880213672">Импортировать и привязать к списку "<ph name="CERT_GROUP" />"</translation>
@@ -4832,7 +4829,6 @@
 <translation id="6247557882553405851">Google Менеджер паролей</translation>
 <translation id="6248988683584659830">Поиск настроек</translation>
 <translation id="6250186368828697007">Во время демонстрации экрана содержимое уведомлений скрыто.</translation>
-<translation id="6250887692313997958">Выберите вкладку для параллельного просмотра</translation>
 <translation id="6251870443722440887">GDI-дескрипторы</translation>
 <translation id="6251924700383757765">Политика конфиденциальности</translation>
 <translation id="6253801023880399036">Место хранения паролей: <ph name="GOOGLE_PASSWORD_MANAGER" />.</translation>
@@ -5354,7 +5350,6 @@
 <translation id="6802031077390104172"><ph name="USAGE" /> (<ph name="OID" />)</translation>
 <translation id="6803766346203101854">Этому сайту разрешено сохранять данные на вашем устройстве</translation>
 <translation id="6805478749741295868">Это экспериментальная ИИ-функция, и она не всегда дает правильный результат.</translation>
-<translation id="6805817411033102703">Отзыв об общих группах вкладок</translation>
 <translation id="6807225474325352189">Нажмите "Элементы управления мультимедиа".</translation>
 <translation id="6808039367995747522">Чтобы продолжить, вставьте электронный ключ и нажмите кнопку на нем.</translation>
 <translation id="6808166974213191158">Средство записи образов системы Chrome OS Flex</translation>
@@ -6389,7 +6384,6 @@
 <translation id="79312157130859720">Приложение "<ph name="APP_NAME" />" предоставило доступ к экрану и аудио.</translation>
 <translation id="7933314993013528982">{NUM_TABS,plural, =1{Включить звук на сайте}one{Включить звук на сайтах}few{Включить звук на сайтах}many{Включить звук на сайтах}other{Включить звук на сайтах}}</translation>
 <translation id="7933486544522242079">&amp;Сохранить и поделиться</translation>
-<translation id="7933518760693751884">Чтобы сохранить страницу, нажмите на значок закладки.</translation>
 <translation id="7935072572536724392">Не удалось автоматически сменить пароль</translation>
 <translation id="7936195481975600746">Для демонстрации экрана воспользуйтесь системной программой выбора экрана.</translation>
 <translation id="7937809006412909895">Сбор данных диагностики…</translation>
@@ -7503,7 +7497,6 @@
 <translation id="9113240369465613386">Только нечетные страницы</translation>
 <translation id="9113469270512809735">Показать или скрыть недавно закрытые элементы</translation>
 <translation id="9113529408970052045">Генератор текстов может открываться автоматически, когда в поле на сайте можно написать короткий текст</translation>
-<translation id="9114210796909453187">Добавьте вкладку для параллельного просмотра</translation>
 <translation id="9114663181201435112">Удобный вход</translation>
 <translation id="9115675100829699941">&amp;Закладки</translation>
 <translation id="9116366756388192417">Выбрать тему</translation>

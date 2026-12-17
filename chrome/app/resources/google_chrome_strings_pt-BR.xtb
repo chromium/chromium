@@ -413,6 +413,7 @@ Se esta página não funcionar como o esperado, ative a otimização.</translati
 <translation id="5152381187352661267">Habilidades no Chrome</translation>
 <translation id="5163087008893166964">Conheça o Chrome. Nova janela do navegador aberta</translation>
 <translation id="5166439563123238795">O Chrome precisa de permissão para rastrear suas mãos</translation>
+<translation id="5168954962162525521">Perguntar sobre esta página</translation>
 <translation id="5169778651486082413">Use suas senhas com o Chrome no seu celular</translation>
 <translation id="5170938038195470297">Seu perfil não pode ser utilizado pois foi criado em uma versão mais recente do Google Chrome. Alguns recursos podem não estar disponíveis. Especifique um diretório de perfil diferente ou utilize uma versão mais recente do Google Chrome.</translation>
 <translation id="5174969993834422967">Você geralmente bloqueia notificações. Para permitir que este site envie notificações, clique no ícone de notificação no canto direito da barra de local.</translation>
@@ -859,6 +860,7 @@ Exclua alguns dos favoritos da sua conta para poder salvar novos. Se você sair 
 <translation id="93760716455950538">Reiniciar o ChromeOS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Cancelar o compartilhamento da guia com a Pesquisa Google}one{Cancelar o compartilhamento de # guia com a Pesquisa Google}other{Cancelar o compartilhamento de # guias com a Pesquisa Google}}</translation>
 <translation id="945522503751344254">Enviar comentários</translation>
+<translation id="977913350136942227">Fechar o Google Lens</translation>
 <translation id="983803489796659991">A instalação falhou porque o servidor de atualização não tem o hash dos dados para o aplicativo.</translation>
 <translation id="989816563149873169">O atalho <ph name="SHORTCUT" /> permite alternar entre os perfis do Chrome</translation>
 </translationbundle>

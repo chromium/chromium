@@ -414,6 +414,7 @@ Ak stránka nefunguje podľa očakávaní, skúste optimalizáciu povoliť.</tra
 <translation id="5152381187352661267">Zručnosti v Chrome</translation>
 <translation id="5163087008893166964">Vitajte v Chrome, otvorilo sa nové okno prehliadača</translation>
 <translation id="5166439563123238795">Chrome vyžaduje povolenie sledovať vaše ruky</translation>
+<translation id="5168954962162525521">Spýtajte sa na túto stránku</translation>
 <translation id="5169778651486082413">Používajte heslá v Chrome v telefóne</translation>
 <translation id="5170938038195470297">Váš profil sa nedá použiť, pretože pochádza z novšej verzie prehliadača Google Chrome.
 
@@ -864,6 +865,7 @@ Nové záložky sa nebudú môcť ukladať do vášho účtu, kým niektoré neo
 <translation id="93760716455950538">Reštartujte Chrome OS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Zrušiť zdieľanie karty s Vyhľadávaním Google}few{Zrušiť zdieľanie # kariet s Vyhľadávaním Google}many{Unshare # Tabs with Google Search}other{Zrušiť zdieľanie # kariet s Vyhľadávaním Google}}</translation>
 <translation id="945522503751344254">Odoslať spätnú väzbu</translation>
+<translation id="977913350136942227">Zavrieť Google Lens</translation>
 <translation id="983803489796659991">Nepodarilo sa nainštalovať, pretože aktualizačný server nemá žiadne údaje o haši aplikácie.</translation>
 <translation id="989816563149873169">Skratkou <ph name="SHORTCUT" /> môžete prepínať profily Chromu</translation>
 </translationbundle>

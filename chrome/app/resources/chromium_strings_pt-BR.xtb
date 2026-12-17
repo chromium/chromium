@@ -367,6 +367,7 @@
 <translation id="5088350632679445418">Iniciar uma nova conversa com a Pesquisa</translation>
 <translation id="5123973130450702873">O Chromium precisa de permissão para rastrear suas mãos</translation>
 <translation id="5141988424377517949">Você não visitou os sites recentemente. O Chromium removeu <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> e <ph name="PERMISSION_3" />.</translation>
+<translation id="5168954962162525521">Perguntar sobre esta página</translation>
 <translation id="5171868502429358653">Faça login no Chromium</translation>
 <translation id="5174969993834422967">Você geralmente bloqueia notificações. Para permitir que este site envie notificações, clique no ícone de notificação no canto direito da barra de local.</translation>
 <translation id="5174983315706567306">Não há espaço em disco suficiente.</translation>
@@ -697,6 +698,7 @@ Exclua alguns dos favoritos da sua conta para poder salvar novos. Se você sair 
 <translation id="81770708095080097">Esse arquivo é perigoso, por isso ele foi bloqueado pelo Chromium.</translation>
 <translation id="8177354974561647890">Para usar este perfil com a Pesquisa com o Chromium, abra o Chromium e faça login</translation>
 <translation id="8177472873527554730">Não foi possível encontrar o conteúdo na página</translation>
+<translation id="8177569936387833594">Fechar a pesquisa por imagens</translation>
 <translation id="8200109504272824693">Digite a senha longa para usar e salvar os dados do Chromium na sua conta <ph name="USER_EMAIL" /></translation>
 <translation id="820759916613250543">Procurar Esta Imagem com a Pesquisa por Imagens</translation>
 <translation id="8221491193165283816">Você geralmente bloqueia notificações. Para permitir que esse site envie notificações, clique aqui.</translation>

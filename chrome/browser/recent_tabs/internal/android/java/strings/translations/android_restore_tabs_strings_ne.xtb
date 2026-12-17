@@ -5,6 +5,7 @@
 <translation id="1275718070701477396">चयन गरिएको</translation>
 <translation id="1356944128023012143">सिंक गरिएका डिभाइस र नयाँ रिस्टोर वर्कफ्लोमा रिस्टोर गरिनु पर्ने ती डिभाइसबाट चयन गरिएका ट्याबहरूको सूची बन्द गरिएको छ।</translation>
 <translation id="1816430105422765050">मेनुको यो विकल्पमा गई सिंक गरिएका अन्य डिभाइसहरू परिवर्तन गर्नुहोस्।</translation>
+<translation id="2279895109976596821"><ph name="GROUP_TITLE" /> ट्याब समूह चयन गर्नुहोस्</translation>
 <translation id="2575169127313449202">तपाईं तल सूचीकृत डिभाइसबाट ट्याबहरू रिस्टोर गर्न सक्नुहुन्छ</translation>
 <translation id="3575801299326994724">हाल चयन गरिएको डिभाइसबाट रिस्टोर गर्नु पर्ने ट्याबका रूपमा चयन गरिएका ट्याबहरू हेर्नुहोस्।</translation>
 <translation id="3665329097964129553">{TABS_COUNT,plural, =1{<ph name="TABS_COUNT_ONE" /> वटा ट्याब, पछिल्लो पटक अपडेट गरिएको समय: <ph name="TIME_SINCE_MODIFIED" />}other{<ph name="TABS_COUNT_MANY" /> वटा ट्याब, पछिल्लो पटक अपडेट गरिएको समय: <ph name="TIME_SINCE_MODIFIED" />}}</translation>
@@ -21,4 +22,5 @@
 <translation id="7927711904086083099">चयन गरिएको छैन</translation>
 <translation id="8003146088970081079">तपाईं जुन डिभाइसबाट ट्याबहरू रिस्टोर गर्न चाहनुहुन्छ सो डिभाइस छनौट गर्नुहोस्</translation>
 <translation id="8019269305087157499">निम्न डिभाइसमार्फत खोल्नुहोस्</translation>
+<translation id="8534376667493353823">खुलिसकेको छ</translation>
 </translationbundle>

@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">Noraidiet šo kartīti.</translation>
 <translation id="4861953997778766866">Ikviens var veikt izmaiņas kopīgotajās ciļņu grupās</translation>
 <translation id="4871719318659334896">Aizvērt grupu</translation>
+<translation id="4873349390401707819">Pievienojiet cilnes meklēšanai</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{Atjaunot un atvērt ciļņu grupu “<ph name="TITLE_OF_GROUP" />”, kurā ir <ph name="TABS_COUNT_ONE" /> cilne (krāsa: <ph name="COLOR_NAME" />).}zero{Atjaunot un atvērt ciļņu grupu “<ph name="TITLE_OF_GROUP" />”, kurā ir <ph name="TABS_COUNT_MANY" /> cilnes (krāsa: <ph name="COLOR_NAME" />).}one{Atjaunot un atvērt ciļņu grupu “<ph name="TITLE_OF_GROUP" />”, kurā ir <ph name="TABS_COUNT_MANY" /> cilne (krāsa: <ph name="COLOR_NAME" />).}other{Atjaunot un atvērt ciļņu grupu “<ph name="TITLE_OF_GROUP" />”, kurā ir <ph name="TABS_COUNT_MANY" /> cilnes (krāsa: <ph name="COLOR_NAME" />).}}</translation>
 <translation id="4881695831933465202">Atvērt</translation>
 <translation id="4894777338623123366">Notiek cilnes ekrāna kopīgošana</translation>

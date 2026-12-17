@@ -182,7 +182,6 @@
 <translation id="1174073918202301297">Товчлол нэмсэн</translation>
 <translation id="1174759280027683968">Chrome руу очих</translation>
 <translation id="1175131936083782305">Танай администратор энэ онцлогийг идэвхгүй болгосон.</translation>
-<translation id="1175277108283187866">Сайтад зочлох эсвэл хаяг оруулах хэсгээс хайж эхэлнэ үү</translation>
 <translation id="1175364870820465910">&amp;Хэвлэх ...</translation>
 <translation id="1176471985365269981">Таны төхөөрөмж дээрх файлууд эсвэл фолдеруудыг засахыг зөвшөөрөхгүй</translation>
 <translation id="1177548198167638471">Дахиж бүү асуу</translation>
@@ -762,7 +761,6 @@
 <translation id="1812027881030482584"><ph name="SITE_ETLD_PLUS_ONE" /> <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />-г үргэлжлүүлэн ашиглах боломжгүй</translation>
 <translation id="1812284620455788548"><ph name="TAB_NAME" />-г дамжуулж байна</translation>
 <translation id="1813278315230285598">Үйлчилгээ</translation>
-<translation id="1813828404076816564">Хуваалцсан табын бүлэг онцлогтой холбоотой санал хүсэлт илгээхийн тулд санал хүсэлтийн товчийг сонгоно уу</translation>
 <translation id="1815083418640426271">Энгийн текст хэлбэрээр наах</translation>
 <translation id="181577467034453336">бусад <ph name="NUMBER_OF_VIEWS" />...</translation>
 <translation id="1817871734039893258">Microsoft File Recovery</translation>
@@ -2716,7 +2714,6 @@
 <translation id="3856902135796972992">Энэ сайт нэмэлт үйлдэл шаарддаг. Нууц үгийг өөрчилж дуусгахын тулд үүнийг хуудсан дээр гүйцэтгэнэ үү.</translation>
 <translation id="3858860766373142691">Нэр</translation>
 <translation id="385939467708172187">Сайн нууц үг ашиглана уу</translation>
-<translation id="3859869403161297890">Хуваалцсан табын бүлгийн талаарх санал хүсэлтээ энд илгээнэ үү</translation>
 <translation id="386009056910366930">“<ph name="GROUP_NAME" />” табын бүлгийг удирдах</translation>
 <translation id="3861977424605124250">Гарааны компанид харуулах</translation>
 <translation id="3863215163880213672"><ph name="CERT_GROUP" /> руу импортолж, холбох</translation>
@@ -4844,7 +4841,6 @@
 <translation id="6247557882553405851">Google-н Нууц үгний менежер</translation>
 <translation id="6248988683584659830">Хайлтын тохиргоо</translation>
 <translation id="6250186368828697007">Таныг дэлгэцээ хуваалцах үед дэлгэрэнгүйг нууна</translation>
-<translation id="6250887692313997958">Хуваасан харагдах байдалд нэмэх таб сонгох</translation>
 <translation id="6251870443722440887">JDI бариул</translation>
 <translation id="6251924700383757765">Аюулгүй байдлын бодлого</translation>
 <translation id="6253801023880399036">Нууц үгнүүдийг <ph name="GOOGLE_PASSWORD_MANAGER" />-д хадгалсан.</translation>
@@ -5360,7 +5356,6 @@
 <translation id="6802031077390104172"><ph name="USAGE" /> ( <ph name="OID" /> )</translation>
 <translation id="6803766346203101854">Tаны төхөөрөмжид өгөгдөл хадгалахыг энэ сайтад зөвшөөрсөн.</translation>
 <translation id="6805478749741295868">Энэ нь туршилтын ХОУ-ы онцлог бөгөөд үүнийг үргэлж зөв хийхгүй.</translation>
-<translation id="6805817411033102703">Хуваалцсан табын бүлгийн санал хүсэлт</translation>
 <translation id="6807225474325352189">Медиа удирдлага дээр товшино уу</translation>
 <translation id="6808039367995747522">Үргэлжлүүлэхийн тулд аюулгүй байдлын түлхүүрээ залгаад дээр нь хүрнэ үү</translation>
 <translation id="6808166974213191158">ChromeOS Flex системийн хуулбар бичигч</translation>
@@ -6394,7 +6389,6 @@
 <translation id="79312157130859720"><ph name="APP_NAME" /> таны дэлгэц болон дууг хуваалцаж байна.</translation>
 <translation id="7933314993013528982">{NUM_TABS,plural, =1{Сайтын дууг нээх}other{Сайтуудын дууг нээх}}</translation>
 <translation id="7933486544522242079">&amp;Хадгалах болон хуваалцах</translation>
-<translation id="7933518760693751884">Хуудсыг дараа уншихаар хадгалахын тулд Хавчуурганы дүрс тэмдгийг товшино уу</translation>
 <translation id="7935072572536724392">Нууц үгийг автоматаар өөрчилж чадсангүй</translation>
 <translation id="7936195481975600746">Дэлгэцээ хуваалцахын тулд системийнхээ дэлгэц сонгогчийг ашиглана уу</translation>
 <translation id="7937809006412909895">Оношилгооны өгөгдөл цуглуулж байна</translation>
@@ -7505,7 +7499,6 @@
 <translation id="9113240369465613386">Зөвхөн сондгой хуудас</translation>
 <translation id="9113469270512809735">Саяхан хаасан зүйлсийг асаах/унтраах</translation>
 <translation id="9113529408970052045">Сайт дээрх текстийн хайрцгийг богино хэмжээний контентоор бөглөх боломжтой үед "Надад бичихэд тусал" онцлог автоматаар нээгдэх боломжтой</translation>
-<translation id="9114210796909453187">Хуваасан харагдах байдлаа тохируулж дуусгах</translation>
 <translation id="9114663181201435112">Хялбар нэвтрэх</translation>
 <translation id="9115675100829699941">&amp; Хаадгалагдсан хуудсууд</translation>
 <translation id="9116366756388192417">Сэдэв сонгох</translation>

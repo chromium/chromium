@@ -416,6 +416,7 @@ Pokud tato stránka nefunguje správně, zkuste optimalizaci povolit.</translati
 <translation id="5152381187352661267">Dovednosti v Chromu</translation>
 <translation id="5163087008893166964">Vítá vás Chrome; bylo otevřeno nové okno prohlížeče</translation>
 <translation id="5166439563123238795">Chrome potřebuje oprávnění ke sledování vašich rukou</translation>
+<translation id="5168954962162525521">Zeptejte se na tuhle stránku</translation>
 <translation id="5169778651486082413">Používejte svá hesla v Chromu na telefonu</translation>
 <translation id="5170938038195470297">Nelze použít váš profil, protože byl vytvořen v novější verzi aplikace Google Chrome.
 
@@ -866,6 +867,7 @@ Nové záložky nebude možné do účtu uložit, dokud některé nesmažete. Po
 <translation id="93760716455950538">Restartovat systém ChromeOS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Přestat sdílet kartu s Vyhledáváním Google}few{Přestat sdílet # karty s Vyhledáváním Google}many{Přestat sdílet # karty s Vyhledáváním Google}other{Přestat sdílet # karet s Vyhledáváním Google}}</translation>
 <translation id="945522503751344254">Odeslat zpětnou vazbu</translation>
+<translation id="977913350136942227">Zavřít Google Lens</translation>
 <translation id="983803489796659991">Instalace se nezdařila, protože server s aktualizací nemá hashovací data pro aplikaci.</translation>
 <translation id="989816563149873169">Zkratkou <ph name="SHORTCUT" /> lze přepínat mezi profily Chrome</translation>
 </translationbundle>

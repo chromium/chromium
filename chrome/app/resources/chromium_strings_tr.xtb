@@ -366,6 +366,7 @@
 <translation id="5088350632679445418">Arama ile yeni sohbet dizisi başlat</translation>
 <translation id="5123973130450702873">Chromium'un ellerinizi takip etmek için izne ihtiyacı var</translation>
 <translation id="5141988424377517949">Son zamanlarda ziyaret etmediniz. Chromium; <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> ve <ph name="PERMISSION_3" /> iznini kaldırdı.</translation>
+<translation id="5168954962162525521">Bu sayfa hakkında soru sorun</translation>
 <translation id="5171868502429358653">Chromium'da Oturum Açın</translation>
 <translation id="5174969993834422967">Genelde bildirimleri engelliyorsunuz. Bu sitenin size bildirim göndermesine izin vermek için konum çubuğunuzun sağ köşesindeki bildirim simgesini tıklayın.</translation>
 <translation id="5174983315706567306">Yeterli disk alanı yok.</translation>
@@ -700,6 +701,7 @@ Chromium ayarlarınızı kurtaramıyor.</translation>
 <translation id="81770708095080097">Bu dosya tehlikeli olduğu için Chromium tarafından engellendi.</translation>
 <translation id="8177354974561647890">Bu profili Chromium ile Arama özelliğiyle kullanmak için Chromium'u başlatıp oturum açın</translation>
 <translation id="8177472873527554730">Sayfada içerik bulunamadı</translation>
+<translation id="8177569936387833594">Görsel aramayı kapat</translation>
 <translation id="8200109504272824693">Chromium verilerini kullanmak ve <ph name="USER_EMAIL" /> hesabınıza kaydetmek için parolanızı girin</translation>
 <translation id="820759916613250543">Bu Resmi Görsel Arama ile Ara</translation>
 <translation id="8221491193165283816">Genelde bildirimleri engelliyorsunuz. Bu sitenin size bildirim göndermesine izin vermek için burayı tıklayın.</translation>

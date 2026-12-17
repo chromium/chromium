@@ -417,6 +417,7 @@ Bluetooth түзмөктөрүн изилдөө үчүн Bluetooth'ду пайд
 <translation id="5152381187352661267">Chrome'догу жөндөмдөр</translation>
 <translation id="5163087008893166964">Chrome'го кош келиңиз; серепчиде жаңы терезе ачылды</translation>
 <translation id="5166439563123238795">Chrome'го колдорго көз салууга уруксат керек</translation>
+<translation id="5168954962162525521">Бул бет жөнүндө суроо берүү</translation>
 <translation id="5169778651486082413">Сырсөздөрүңүздү телефонуңуздагы Chrome менен колдонуңуз</translation>
 <translation id="5170938038195470297">Профилиңиз Google Chrome'дун акыркы версиясынан болгондуктан, колдонулбайт.
 
@@ -867,6 +868,7 @@ Google Chrome параметрлериңизди калыбына келтире
 <translation id="93760716455950538">ChromeOS Flex'ти өчүрүп күйгүзүү</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Өтмөктү Google Издөө менен бөлүшүүнү токтотуу}other{# өтмөктү Google Издөө менен бөлүшүүнү токтотуу}}</translation>
 <translation id="945522503751344254">Пикириңизди билдириңиз</translation>
+<translation id="977913350136942227">Google Lens'ти жабуу</translation>
 <translation id="983803489796659991">Орнотулган жок, анткени жаңыртуу серверинде колдонмонун хеш маалыматы жок.</translation>
 <translation id="989816563149873169"><ph name="SHORTCUT" /> Chrome профилдерин которо алат</translation>
 </translationbundle>

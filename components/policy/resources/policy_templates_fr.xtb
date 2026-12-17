@@ -3369,6 +3369,15 @@ Si la valeur est définie sur <ph name="DEFAULT_ENUM_VALUE" />, le comportement 
 Si la valeur est définie sur <ph name="ENABLED_ENUM_VALUE" />, les entités sont détectées, soulignées et déclenchées par un appui simple ou prolongé.
 Si la valeur est définie sur <ph name="DISABLED_ENUM_VALUE" />, les entités ne sont ni détectées ni exploitables.
 Si la valeur est définie sur <ph name="LONGPRESSONLY_ENUM_VALUE" />, les entités sont détectées et exploitables uniquement par un appui prolongé.</translation>
+<translation id="3007580483324589978">Cette règle a été abandonnée dans M150 et n'a aucun effet à partir de M161, car la compatibilité avec les profils itinérants a été supprimée.
+
+      Avant la version M161, cette règle configurait le répertoire utilisé par <ph name="PRODUCT_NAME" /> pour stocker la copie itinérante des profils si la règle <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" /> était activée. Si la règle <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" /> était désactivée ou n'était pas configurée, la valeur stockée dans cette règle n'était pas utilisée.
+
+      Consultez la page https://www.chromium.org/administrators/policy-list-3/user-data-directory-variables pour obtenir la liste des variables qui peuvent être utilisées.
+
+      Sur les plates-formes autres que Windows, les profils itinérants ne fonctionnaient pas si cette règle n'était pas configurée.
+
+      Sous Windows, si cette règle n'était pas configurée, le chemin d'accès au profil itinérant par défaut était utilisé.</translation>
 <translation id="3010907817113180883">Fréquence de collecte de la pulsation d'activité de l'appareil en millisecondes.</translation>
 <translation id="3015732569734756809">Lorsque la commande par le visage est active, vous pouvez utiliser votre tête pour contrôler le curseur de la souris et utiliser des expressions faciales pour effectuer des actions système. Vous pouvez ainsi contrôler votre appareil en gardant les mains libres.
 
@@ -4772,13 +4781,6 @@ Remarque : Sous <ph name="LINUX_OS_NAME" />, <ph name="MAC_OS_NAME" /> et <ph n
 <translation id="3928726028264020458">Activer les rapports sur les données VPD de l'appareil</translation>
 <translation id="3935592079035695061">Millisecondes depuis minuit.</translation>
 <translation id="3937800910397007337">Forcer la priorité au premier plan pour tous les onglets</translation>
-<translation id="3938885528378923718">Configurez la manière dont <ph name="PRODUCT_NAME" /> télécharge le modèle de fondation de la GenAI et l'utilise pour l'inférence en local.
-
-Si cette règle est définie sur "Autorisé" (0) ou qu'elle n'est pas configurée, le modèle est téléchargé automatiquement et est utilisé pour l'inférence.
-
-Si elle est définie sur "Désactivé" (1), le modèle n'est pas téléchargé, et le modèle existant (s'il a déjà été téléchargé) est supprimé.
-
-Sur les plates-formes de bureau, le téléchargement du modèle peut également être désactivé en définissant <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> sur "false".</translation>
 <translation id="3941289958028934630">Désactiver la lecture vocale sur l'écran de connexion</translation>
 <translation id="3943930334592166130">Cette règle détermine si l'utilisateur est invité ou non à sélectionner un certificat client quand la règle <ph name="AUTO_SELECT_CERTIFICATE_FOR_URLS_POLICY_NAME" /> établit une correspondance avec plus d'un certificat.
       Si cette règle est activée, l'utilisateur est invité à sélectionner un certificat client chaque fois que la règle de sélection automatique établit une correspondance avec plusieurs certificats.
@@ -8649,7 +8651,6 @@ Si cette règle est définie sur "False", les relancements automatiques sont dé
           Le message d'avertissement ne s'affiche que si le dépassement du délai d'inactivité entraîne une déconnexion ou l'arrêt de l'appareil.</translation>
 <translation id="6331943515692769234">Forcez l'utilisation de l'algorithme GREASE user-agent précédent.</translation>
 <translation id="6332546092866098577">Bloquer l'accès en lecture via l'API File System pour ces sites</translation>
-<translation id="6333338054007607863">Télécharge automatiquement le modèle</translation>
 <translation id="6334330017384340264">Cette règle détermine les applications et URL qui doivent être autorisées pour les restrictions d'utilisation spécifiques pour chaque application.
         La liste d'autorisation configurée est destinée aux applications installées sur <ph name="PRODUCT_OS_NAME" /> pour l'utilisateur concerné avec des limites de temps spécifiques à chaque application.
         La liste d'autorisation configurée ne peut être appliquée qu'aux comptes utilisateur enfants et prend effet lorsque la règle <ph name="PER_APP_TIME_LIMITS_POLICY_NAME" /> est définie.
@@ -8692,6 +8693,11 @@ Remarque : Cette règle ne s'applique qu'aux plates-formes compatibles avec les
 <translation id="6362589180545896213">Désactiver le décodage vidéo matériel GPU</translation>
 <translation id="6362805033373293870">Autoriser l'organisateur d'onglets sans améliorer les modèles d'IA.</translation>
 <translation id="6363485842496031347">Le paramètre de raccourci "Supprimer" utilise le raccourci qui contient la touche de modification Alt</translation>
+<translation id="6364012476388926576">Cette règle a été abandonnée dans M150 et n'a aucun effet à partir de M161, car la compatibilité avec les profils itinérants a été supprimée. Les administrateurs doivent migrer vers une autre configuration. <ph name="PRODUCT_NAME" /> ne lira plus les données des profils itinérants et ne les mettra plus à jour.
+
+      Avant M161, l'activation de ce paramètre entraînait aussi l'écriture des paramètres stockés dans les profils <ph name="PRODUCT_NAME" /> (favoris, données de saisie automatique, mots de passe, etc.) dans un fichier stocké dans le dossier du profil utilisateur itinérant ou dans un emplacement spécifié par l'administrateur via la règle <ph name="ROAMING_PROFILE_LOCATION_POLICY_NAME" />. L'activation de cette règle désactivait la synchronisation cloud.
+
+      Si cette règle était désactivée ou n'était pas configurée, seuls les profils locaux standards étaient utilisés.</translation>
 <translation id="6364336078281746235">Forcer la priorité au premier plan pour des URL spécifiques</translation>
 <translation id="6366574325767783825">Si cette règle est définie sur "True" ou si elle n'est pas configurée, <ph name="PRODUCT_NAME" /> accepte la diffusion de contenus Web en tant que Signed HTTP Exchanges.
 
@@ -11124,7 +11130,6 @@ Si cette règle est définie sur "Ajouter le libellé 'Scolaire' au profil (1)",
 Cette règle sera remplacée par la règle <ph name="CUSTOM_PROFILE_LABEL_POLICY_NAME" /> si celle-ci est configurée.</translation>
 <translation id="7853140303943875314">Activer l'annulation de la connexion automatique</translation>
 <translation id="7854187834842629068">Désactiver la dictée sur l'écran de connexion</translation>
-<translation id="7858352166858826505">Paramètres du modèle de fondation local de l'IA générative</translation>
 <translation id="7863947545897944083">Permet d'activer la fonctionnalité d'accessibilité de contraste élevé sur l'écran de connexion.
 
           Si cette règle est définie sur "True", le contraste élevé est toujours activé sur l'écran de connexion.
@@ -12245,7 +12250,6 @@ Si cette règle n'est pas configurée, les utilisateurs ne peuvent pas jouer à 
           Si cette règle n'est pas configurée, un délai par défaut est utilisé.
 
           La valeur de la règle doit être indiquée en millisecondes.</translation>
-<translation id="8592363656632862875">Ne pas télécharger le modèle</translation>
 <translation id="8592887929147817620">Si cette règle est activée ou qu'elle n'est pas configurée, les utilisateurs peuvent rechercher avec leur appareil photo à l'aide de <ph name="GOOGLE_LENS_PRODUCT_NAME" />. Si cette règle est désactivée, les utilisateurs ne peuvent pas voir le bouton <ph name="GOOGLE_LENS_PRODUCT_NAME" /> dans le champ de recherche lorsque la recherche <ph name="GOOGLE_LENS_PRODUCT_NAME" /> assistée par appareil photo est compatible.
 À partir de <ph name="PRODUCT_NAME" /> 147, cette règle sera supprimée. Les administrateurs informatiques pourront utiliser <ph name="SEARCH_CONTENT_SHARING_SETTINGS_POLICY_NAME" /> pour contrôler cette fonctionnalité à l'avenir.</translation>
 <translation id="859579553230883285">Désactivez le paramètre des annonces suggérées par le site de <ph name="PRIVACY_SANDBOX_NAME" /> pour vos utilisateurs.</translation>

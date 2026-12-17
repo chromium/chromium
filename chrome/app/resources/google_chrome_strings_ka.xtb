@@ -132,6 +132,7 @@
 <translation id="2139300032719313227">გადატვირთეთ ChromeOS</translation>
 <translation id="2147218225094845757">გვერდითი პანელის დამალვა</translation>
 <translation id="2151406531797534936">გთხოვთ, ახლავე გადატვირთოთ Chrome</translation>
+<translation id="2156074900444679177">Chrome-ით ძიება (Canary)</translation>
 <translation id="2163089732491971196">თქვენს Google ანგარიშში Chrome-ის მონაცემები რომ გამოიყენოთ და შეინახოთ, შეიყვანეთ თქვენი საიდუმლო ფრაზა</translation>
 <translation id="2170098639895543546">აირჩიეთ გვერდზე არსებული ნებისმიერი რამ</translation>
 <translation id="2174917724755363426">ინსტალაცია არ დასრულებულა. ნამდვილად გსურთ გაუქმება?</translation>
@@ -660,6 +661,7 @@ Google Chrome ვერ შეძლებს თქვენი პარამ
 <translation id="7419819959108735624">მონიშნეთ სასურველი რამ Google Lens-ით მოსაძებნად</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{1 USB მოწყობილობაზე წვდომა ხორციელდებოდა ერთი ან რამდენიმე Chrome გაფართოების მიერ}=1{1 USB მოწყობილობაზე წვდომა ხორციელდება ერთი ან რამდენიმე Chrome გაფართოების მიერ}other{# USB მოწყობილობაზე წვდომა ხორციელდება ერთი ან რამდენიმე Chrome გაფართოების მიერ}}</translation>
 <translation id="7426611252293106642">Google Chrome-მა შეიძლება არასწორად იმუშაოს, რადგან ის აღარ არის მხარდაჭერილი ამ Linux დისტრიბუტივზე</translation>
+<translation id="7428739545490884944">Chrome-ით ძიება (Beta)</translation>
 <translation id="7437998757836447326">Chrome-დან გამოსვლა</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{თქვენი ორგანიზაცია ავტომატურად ხურავს Chrome-ს, როცა ის 1 წუთის განმავლობაში არ გამოიყენება.}other{თქვენი ორგანიზაცია ავტომატურად ხურავს Chrome-ს, როცა ის # წუთის განმავლობაში არ გამოიყენება.}}</translation>
 <translation id="7450541714075000668">ტექსტი დაკოპირდა</translation>
@@ -786,6 +788,7 @@ Google Chrome ვერ შეძლებს თქვენი პარამ
 <translation id="8496177819998570653">Google პ&amp;აროლების მმართველი</translation>
 <translation id="8498858610309223613">Google Chrome-ს ეს-ესაა მიესადაგა უსაფრთხოების საგანგებო განახლება. გადატვირთეთ ის ახლავე და თქვენი ჩანართებიც აღდგება.</translation>
 <translation id="8502181052659370">ამ ჩანართში ძიება Google Lens-ით</translation>
+<translation id="8510716236965023037">Chrome-ით ძიება (Dev)</translation>
 <translation id="8520489851087523435">Google Search-ის გვერდითი პანელის ხელახლა გახსნა</translation>
 <translation id="8521348052903287641">შემომავალი წესი Google Chrome Dev-ისთვის mDNS ტრაფიკის დასაშვებად.</translation>
 <translation id="852529348814672339">Chrome-ის ჩვენება ამ ენაზე</translation>

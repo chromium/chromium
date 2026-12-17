@@ -182,7 +182,6 @@
 <translation id="1174073918202301297">ସର୍ଟକଟ୍ ଯୋଗ କରାଗଲା</translation>
 <translation id="1174759280027683968">Chromeକୁ ଯାଆନ୍ତୁ</translation>
 <translation id="1175131936083782305">ଆପଣଙ୍କ ଆଡମିନିଷ୍ଟ୍ରେଟର ଏହି ଫିଚରକୁ ଅକ୍ଷମ କରିଛନ୍ତି।</translation>
-<translation id="1175277108283187866">ଏକ ସାଇଟକୁ ଭିଜିଟ କରନ୍ତୁ କିମ୍ବା ଠିକଣା ବାରରେ ଏକ ସର୍ଚ୍ଚ ଆରମ୍ଭ କରନ୍ତୁ</translation>
 <translation id="1175364870820465910">&amp;ମୁଦ୍ରଣ...</translation>
 <translation id="1176471985365269981">ଆପଣଙ୍କ ଡିଭାଇସରେ ଫାଇଲ୍ କିମ୍ବା ଫୋଲ୍ଡରଗୁଡ଼ିକୁ ଏଡିଟ୍ କରିବାକୁ ଅନୁମତି ଦିଆଯାଇନାହିଁ</translation>
 <translation id="1177548198167638471">ପୁଣି ପଚାରନ୍ତୁ ନାହିଁ</translation>
@@ -754,7 +753,6 @@
 <translation id="1812027881030482584"><ph name="SITE_ETLD_PLUS_ONE" /> <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />କୁ ବ୍ୟବହାର କରିବା ଜାରି ରଖିପାରିବ ନାହିଁ</translation>
 <translation id="1812284620455788548"><ph name="TAB_NAME" />କୁ କାଷ୍ଟ କରାଯାଉଛି</translation>
 <translation id="1813278315230285598">ସର୍ଭିସେସ</translation>
-<translation id="1813828404076816564">ସେୟାର କରାଯାଇଥିବା ଟାବ ଗ୍ରୁପ ଫିଚର ବିଷୟରେ ମତାମତ ପଠାଇବାକୁ ମତାମତ ବଟନ ଚୟନ କରନ୍ତୁ</translation>
 <translation id="1815083418640426271">ସାଦା ଟେକ୍ସଟ୍ ଭାବରେ ପେଷ୍ଟ କରନ୍ତୁ</translation>
 <translation id="181577467034453336"><ph name="NUMBER_OF_VIEWS" /> ଅଧିକ...</translation>
 <translation id="1817871734039893258">Microsoft ଫାଇଲ୍‌ ପୁନରୁଦ୍ଧାର</translation>
@@ -2622,6 +2620,7 @@
 <translation id="3786224729726357296"><ph name="SITE" /> ପାଇଁ ସାଇଟ ଡାଟା ଓ ଅନୁମତିଗୁଡ଼ିକୁ ଡିଲିଟ କରନ୍ତୁ</translation>
 <translation id="3786890785076278600">ଷ୍ଟାଟିକ ଲାଇନ</translation>
 <translation id="3787434344076711519">ଅନୁବାଦ ପାଇଁ ଅପେକ୍ଷା କରାଯାଉଛି</translation>
+<translation id="378881628763859478">ଆପଣଙ୍କ ପରବର୍ତ୍ତୀ ମିଟିଂ ଆସନ୍ତାକାଲି <ph name="START_TIME" />ରେ ଅଛି</translation>
 <translation id="3789432704615470433">SharePoint ଏବଂ OneDrive ଫାଇଲ</translation>
 <translation id="3789493399245366422">ସମ୍ପୂର୍ଣ୍ଣସ୍କ୍ରିନ କରନ୍ତୁ, ସମ୍ପୂର୍ଣ୍ଣ-ସ୍କ୍ରିନ କରନ୍ତୁ, ମେକ୍ସିମାଇଜ କରନ୍ତୁ, ମେକ୍ସିମାଇଜ କରନ୍ତୁ, ଇମର୍ସିଭ କରନ୍ତୁ, ଟୁଲବାର ଲୁଚାନ୍ତୁ, ପ୍ରେଜେଣ୍ଟେସନ ଦିଅନ୍ତୁ, F11</translation>
 <translation id="3789841737615482174">ସଂସ୍ଥାପନ</translation>
@@ -2705,7 +2704,6 @@
 <translation id="3856902135796972992">ଏହି ସାଇଟକୁ ଏକ ଅତିରିକ୍ତ କାର୍ଯ୍ୟ ଆବଶ୍ୟକ। ପୃଷ୍ଠାରେ ଏହାକୁ ସମ୍ପୂର୍ଣ୍ଣ କରନ୍ତୁ ଯାହା ଫଳରେ ପାସୱାର୍ଡ ପରିବର୍ତ୍ତନ ସମ୍ପୂର୍ଣ୍ଣ ହୋଇପାରିବ।</translation>
 <translation id="3858860766373142691">ନାମ</translation>
 <translation id="385939467708172187">ଜଟିଳ ପାସୱାର୍ଡ ବ୍ୟବହାର କରନ୍ତୁ</translation>
-<translation id="3859869403161297890">ଏଠାରେ ସେୟାର କରାଯାଇଥିବା ଟାବ ଗ୍ରୁପ ବିଷୟରେ ଆପଣଙ୍କର ମତାମତ ପଠାନ୍ତୁ</translation>
 <translation id="386009056910366930">“<ph name="GROUP_NAME" />” ଟାବ ଗ୍ରୁପକୁ ପରିଚାଳନା କରନ୍ତୁ</translation>
 <translation id="3861977424605124250">ଆରମ୍ଭ ପୃଷ୍ଠାରେ ଦେଖାନ୍ତୁ</translation>
 <translation id="3863215163880213672">ଇମ୍ପୋର୍ଟ କରି <ph name="CERT_GROUP" /> ସହ ବାଇଣ୍ଡ କରନ୍ତୁ</translation>
@@ -2903,6 +2901,7 @@
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">ସେଟିଂସ୍‌ ସେଭ୍‌ ହୋଇଛି। ସିଙ୍କ୍‌ ଆରମ୍ଭ ହୋଇଛି।</translation>
+<translation id="4090539374356483788">ଆଜି କୌଣସି ମିଟିଂ ନାହିଁ</translation>
 <translation id="4091346685368677743">ସିଷ୍ଟମ ଅଡିଓ ସହ ସେୟାର କରନ୍ତୁ। ମତାମତକୁ ପ୍ରତିରୋଧ କରିବା ପାଇଁ ଏହି ଡିଭାଇସକୁ ମ୍ୟୁଟ କରାଯିବ।</translation>
 <translation id="4092709865241032354">Google Password Managerକୁ ଆପଣଙ୍କ ସାଇନ-ଇନ ସୂଚନା ସେଭ କରିବାରେ ସାହାଯ୍ୟ କରିବାକୁ ଏହି ସାଇଟ ପାଇଁ ଆପଣଙ୍କ ୟୁଜରନେମ ଯୋଗ କରନ୍ତୁ</translation>
 <translation id="4093955363990068916">ସ୍ଥାନୀୟ ଫାଇଲ୍:</translation>
@@ -4043,6 +4042,7 @@
 <translation id="5357010010552553606">ସ୍ୱତଃ ପୂର୍ଣ୍ଣ ସ୍କ୍ରିନରେ ପ୍ରବେଶ କରିବା ପାଇଁ ଅନୁମତି ଦିଆଯାଇନାହିଁ</translation>
 <translation id="5359910752122114278">1ଟି ଫଳାଫଳ</translation>
 <translation id="5359944933953785675"><ph name="NUM" />ଟି ଟାବ୍</translation>
+<translation id="5361178654165527562">ପରବର୍ତ୍ତୀ 7 ଦିନ ପାଇଁ ମିଟିଂଗୁଡ଼ିକ ଏଠାରେ ଦେଖାଯାଏ</translation>
 <translation id="5362741141255528695">ବ୍ୟକ୍ତିଗତ କୀ’ର ଫାଇଲ୍‌ ଚୟନ କରନ୍ତୁ</translation>
 <translation id="536278396489099088">ChromeOS ସିଷ୍ଟମ ସ୍ଥିତି ଏବଂ ରିପୋର୍ଟ</translation>
 <translation id="5362916924854054326">SharePoint ଏବଂ OneDrive ଫାଇଲ ଦେଖାନ୍ତୁ ନାହିଁ</translation>
@@ -4827,7 +4827,6 @@
 <translation id="6247557882553405851">Google Password Manager</translation>
 <translation id="6248988683584659830">ସର୍ଚ୍ଚ ସେଟିଂସ</translation>
 <translation id="6250186368828697007">ଆପଣ ଆପଣଙ୍କ ସ୍କ୍ରିନକୁ ସେୟାର କରିବା ସମୟରେ ବିବରଣୀକୁ ଲୁଚାଯାଇଛି</translation>
-<translation id="6250887692313997958">ସ୍ପ୍ଲିଟ ଭ୍ୟୁରେ ଯୋଗ କରିବାକୁ ଏକ ଟାବ ବାଛନ୍ତୁ</translation>
 <translation id="6251870443722440887">GDI ପରିଚାଳନା କରେ</translation>
 <translation id="6251924700383757765">ଗୋପନୀୟତା ନୀତି</translation>
 <translation id="6253801023880399036">ପାସୱାର୍ଡଗୁଡ଼ିକ <ph name="GOOGLE_PASSWORD_MANAGER" />ରେ ସେଭ କରାଯାଇଛି।</translation>
@@ -5343,7 +5342,6 @@
 <translation id="6802031077390104172"><ph name="USAGE" /> (<ph name="OID" />)</translation>
 <translation id="6803766346203101854">ଆପଣଙ୍କ ଡିଭାଇସରେ ଡାଟା ସେଭ କରିବା ପାଇଁ ଏହି ସାଇଟକୁ ଅନୁମତି ନାହିଁ।</translation>
 <translation id="6805478749741295868">ଏହା ଏକ ପରୀକ୍ଷାମୂଳକ AI ଫିଚର ଏବଂ ଏହା ସର୍ବଦା ସଠିକ ଭାବେ କାମ କରିବ ନାହିଁ।</translation>
-<translation id="6805817411033102703">ସେୟାର କରାଯାଇଥିବା ଟାବ ଗ୍ରୁପର ମତାମତ</translation>
 <translation id="6807225474325352189">ମିଡିଆ କଣ୍ଟ୍ରୋଲରେ କ୍ଲିକ କରନ୍ତୁ</translation>
 <translation id="6808039367995747522">ଜାରି ରଖିବା ପାଇଁ, ଆପଣଙ୍କର ସୁରକ୍ଷା କୀକୁ ଭର୍ତ୍ତି କରି ତାହାକୁ ସ୍ପର୍ଶ କରନ୍ତୁ</translation>
 <translation id="6808166974213191158">ChromeOS Flex ସିଷ୍ଟମ ଇମେଜ ରାଇଟର</translation>
@@ -5651,6 +5649,7 @@
 <translation id="71200494435060621"><ph name="OWNER_FULL_NAME" /> ଭାବେ ଯୋଗ ଦିଅନ୍ତୁ</translation>
 <translation id="7121728544325372695">ସ୍ମାର୍ଟ ଡ୍ୟାଶ୍</translation>
 <translation id="7123030151043029868">ଏକାଧିକ ଫାଇଲକୁ ସ୍ୱଚାଳିତ ଭାବେ ଡାଉନଲୋଡ୍ କରିବାକୁ ଅନୁମତି ଦିଆଯାଇଛି</translation>
+<translation id="7123552243137865079">ଆଜି ଏବଂ ଆସନ୍ତାକାଲି ପାଇଁ ମିଟିଂଗୁଡ଼ିକ ଏଠାରେ ଦେଖାଯାଏ</translation>
 <translation id="7124712201233930202">ଆପଣଙ୍କ ସଂସ୍ଥାର ନୀତିକୁ ପୂରଣ କରୁନାହିଁ</translation>
 <translation id="7125576351373654452">ଆପଣଙ୍କର ସମସ୍ତ ଡିଭାଇସରେ ଆପଣଙ୍କ ଏକ୍ସଟେନସନ ଏବଂ ଆହୁରି ଅନେକ କିଛି ପାଇବାକୁ ସାଇନ ଇନ କରନ୍ତୁ</translation>
 <translation id="7127980134843952133">ଡାଉନ୍‍‍ଲୋଡ୍ ଇତିବୃତ୍ତି</translation>
@@ -6376,7 +6375,6 @@
 <translation id="79312157130859720"><ph name="APP_NAME" /> ଆପଣଙ୍କର ସ୍କ୍ରିନ୍ ଏବଂ ଅଡିଓ ସେୟାର୍ କରୁଛି।</translation>
 <translation id="7933314993013528982">{NUM_TABS,plural, =1{ସାଇଟ୍ ଅନ୍‌ମ୍ୟୁଟ୍ କରନ୍ତୁ}other{ସାଇଟ୍ ଅନ୍‌ମ୍ୟୁଟ୍ କରନ୍ତୁ}}</translation>
 <translation id="7933486544522242079">&amp;ସେଭ କରି ସେୟାର କରନ୍ତୁ</translation>
-<translation id="7933518760693751884">ଗୋଟିଏ ପୃଷ୍ଠାକୁ ପରବର୍ତ୍ତୀ ସମୟ ପାଇଁ ସେଭ୍ କରିବାକୁ ବୁକମାର୍କ ଆଇକନରେ କ୍ଲିକ୍ କରନ୍ତୁ</translation>
 <translation id="7935072572536724392">ସ୍ୱତଃ ପାସୱାର୍ଡ ପରିବର୍ତ୍ତନ ବିଫଳ ହୋଇଛି</translation>
 <translation id="7936195481975600746">ଆପଣଙ୍କ ସ୍କ୍ରିନ ସେୟାର କରିବାକୁ ଆପଣଙ୍କ ସିଷ୍ଟମର ସ୍କ୍ରିନ ପିକରକୁ ବ୍ୟବହାର କରନ୍ତୁ</translation>
 <translation id="7937809006412909895">ଡାଏଗ୍ନୋଷ୍ଟିକ ଡାଟା ସଂଗ୍ରହ କରାଯାଉଛି</translation>
@@ -6604,6 +6602,7 @@
 <translation id="8160775796528709999">ସେଟିଂସରେ ଲାଇଭ୍ କ୍ୟାପ୍ସନକୁ ସକ୍ଷମ କରି ଆପଣଙ୍କ ଅଡିଓ ଏବଂ ଭିଡିଓ ପାଇଁ କ୍ୟାପ୍ସନଗୁଡ଼ିକ ପାଆନ୍ତୁ</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> - <ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">ବ୍ରାଉଜ କରିବା ପୁଣି ଆରମ୍ଭ କରନ୍ତୁ</translation>
+<translation id="8162119658466024976">ଆପଣଙ୍କ ପରବର୍ତ୍ତୀ ମିଟିଂ <ph name="START_TIME" />ରେ <ph name="DAY" /> ଅଛି</translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{ନୂଆ ୱିଣ୍ଡୋକୁ ଟାବ୍ ମୁଭ୍ କରନ୍ତୁ}other{ନୂଆ ୱିଣ୍ଡୋକୁ ଟାବଗୁଡ଼ିକ ମୁଭ୍ କରନ୍ତୁ}}</translation>
 <translation id="8163152278172770963">ସ୍ୱତଃ ପିକଚର-ଇନ-ପିକଚର ମୋଡରେ ପ୍ରବେଶ କରିବାକୁ ସାଇଟଗୁଡ଼ିକୁ ଅନୁମତି ଦିଅନ୍ତୁ ନାହିଁ</translation>
 <translation id="8163708146810922598">ସବୁଠୁ ପୁରୁଣା</translation>
@@ -7488,7 +7487,6 @@
 <translation id="9113240369465613386">କେବଳ ଅଯୁଗ୍ମ ସଂଖ୍ୟା ବିଶିଷ୍ଟ ପୃଷ୍ଠାଗୁଡ଼ିକ</translation>
 <translation id="9113469270512809735">ବର୍ତ୍ତମାନ ବନ୍ଦ ହୋଇଥିବା ଆଇଟମଗୁଡ଼ିକୁ ଟୋଗଲ୍ କରନ୍ତୁ</translation>
 <translation id="9113529408970052045">କୌଣସି ସାଇଟରେ ଏକ ଟେକ୍ସଟ ବକ୍ସ କମ-ଅବଧିର ବିଷୟବସ୍ତୁ ସହ ପୂରଣ ହେଲେ "ଲେଖିବାରେ ମୋତେ ସାହାଯ୍ୟ କରନ୍ତୁ" ସ୍ୱତଃ ଖୋଲିପାରେ</translation>
-<translation id="9114210796909453187">ଆପଣଙ୍କ ସ୍ପ୍ଲିଟ ଭ୍ୟୁ ସମ୍ପୂର୍ଣ୍ଣ କରନ୍ତୁ</translation>
 <translation id="9114663181201435112">ସହଜରେ ସାଇନ୍ ଇନ୍ କରନ୍ତୁ</translation>
 <translation id="9115675100829699941">&amp;ବୁକ୍‍ମାର୍କ</translation>
 <translation id="9116366756388192417">ଏକ ବିଷୟ ବାଛନ୍ତୁ</translation>

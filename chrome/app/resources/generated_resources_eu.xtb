@@ -178,7 +178,6 @@ Egiaztatu pasahitzak <ph name="GOOGLE_PASSWORD_MANAGER" /> zerbitzuan.</translat
 <translation id="1174073918202301297">Gehitu da lasterbidea</translation>
 <translation id="1174759280027683968">Joan Chrome-ra</translation>
 <translation id="1175131936083782305">Administratzaileak eginbidea desgaitu du.</translation>
-<translation id="1175277108283187866">Bisitatu webgune bat edo hasi bilaketa bat helbide-barran</translation>
 <translation id="1175364870820465910">In&amp;primatu…</translation>
 <translation id="1176471985365269981">Ezin dituzte editatu gailuko fitxategiak edo karpetak</translation>
 <translation id="1177548198167638471">Ez galdetu berriro</translation>
@@ -744,7 +743,6 @@ Egiaztatu pasahitzak <ph name="GOOGLE_PASSWORD_MANAGER" /> zerbitzuan.</translat
 <translation id="1812027881030482584"><ph name="SITE_ETLD_PLUS_ONE" /> webguneak ezin du egin aurrera <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> hornitzailearekin</translation>
 <translation id="1812284620455788548"><ph name="TAB_NAME" /> igortzen</translation>
 <translation id="1813278315230285598">Zerbitzuak</translation>
-<translation id="1813828404076816564">Hautatu oharrak bidaltzeko botoia fitxa talde partekatuen eginbideari buruzko oharrak bidaltzeko</translation>
 <translation id="1815083418640426271">Itsatsi testu arrunt gisa</translation>
 <translation id="181577467034453336">Beste <ph name="NUMBER_OF_VIEWS" />…</translation>
 <translation id="1817871734039893258">Microsoft-en fitxategiak berreskuratzeko sistema</translation>
@@ -2683,7 +2681,6 @@ Egiaztatu pasahitzak <ph name="GOOGLE_PASSWORD_MANAGER" /> zerbitzuan.</translat
 <translation id="3856902135796972992">Webgune honek beste ekintza bat behar du. Osatu orrian, pasahitz-aldaketa amai dadin.</translation>
 <translation id="3858860766373142691">Izena</translation>
 <translation id="385939467708172187">Erabili pasahitz konplexu bat</translation>
-<translation id="3859869403161297890">Bidali fitxa talde partekatuei buruzko oharrak hemen</translation>
 <translation id="386009056910366930">Kudeatu "<ph name="GROUP_NAME" />" fitxa taldea</translation>
 <translation id="3861977424605124250">Erakutsi abiaraztean</translation>
 <translation id="3863215163880213672">Inportatu eta lotu <ph name="CERT_GROUP" /> taldeari</translation>
@@ -4791,7 +4788,6 @@ Egiaztatu pasahitzak <ph name="GOOGLE_PASSWORD_MANAGER" /> zerbitzuan.</translat
 <translation id="6247557882553405851">Google-ren Pasahitz-kudeatzailea</translation>
 <translation id="6248988683584659830">Bilatu ezarpenetan</translation>
 <translation id="6250186368828697007">Xehetasunak ezkutatu egingo dira pantaila partekatzen duzun bitartean</translation>
-<translation id="6250887692313997958">Hautatu fitxa bat ikuspegi zatituan gehitzeko</translation>
 <translation id="6251870443722440887">GDI heldulekuak</translation>
 <translation id="6251924700383757765">Pribatutasun-gidalerroak</translation>
 <translation id="6253801023880399036">Pasahitzak <ph name="GOOGLE_PASSWORD_MANAGER" /> zerbitzuan gordetzen dira.</translation>
@@ -5304,7 +5300,6 @@ Arriskuan dauden # pasahitz gehiago dauzkazu. Google-ren Pasahitz-kudeatzailea z
 <translation id="6802031077390104172"><ph name="USAGE" /> (<ph name="OID" />)</translation>
 <translation id="6803766346203101854">Webguneak datuak zure gailuan gordetzeko baimena du.</translation>
 <translation id="6805478749741295868">AAren eginbide esperimental bat da hau, eta ez du beti dena ongi egingo.</translation>
-<translation id="6805817411033102703">Fitxa talde partekatuei buruzko oharrak</translation>
 <translation id="6807225474325352189">Sakatu multimedia-edukia kontrolatzeko aukerak</translation>
 <translation id="6808039367995747522">Aurrera egiteko, sartu segurtasun-giltza eta saka ezazu</translation>
 <translation id="6808166974213191158">ChromeOS Flex sistemaren irudi-idazlea</translation>
@@ -6325,7 +6320,6 @@ Arriskuan dauden # pasahitz gehiago dauzkazu. Google-ren Pasahitz-kudeatzailea z
 <translation id="79312157130859720"><ph name="APP_NAME" /> zure pantaila eta audioa partekatzen ari da.</translation>
 <translation id="7933314993013528982">{NUM_TABS,plural, =1{Aktibatu webguneko audioa}other{Aktibatu webguneetako audioa}}</translation>
 <translation id="7933486544522242079">Gorde eta partekatu</translation>
-<translation id="7933518760693751884">Orri bat gerorako gordetzeko, sakatu laster-markaren ikonoa</translation>
 <translation id="7935072572536724392">Ezin izan da aldatu pasahitza automatikoki</translation>
 <translation id="7936195481975600746">Leihoa partekatzeko, erabili sistemaren pantaila-hautatzailea</translation>
 <translation id="7937809006412909895">Diagnostiko-datuak biltzen</translation>
@@ -7432,7 +7426,6 @@ Gorde gakoen fitxategia leku seguru batean. Zure luzapenaren bertsio berriak sor
 <translation id="9113240369465613386">Orri bakoitiak bakarrik</translation>
 <translation id="9113469270512809735">Zabaldu/Tolestu itxitako azken elementuak</translation>
 <translation id="9113529408970052045">Webgune baten testu-koadro batean eduki laburra idazteko aukera dagoenean, Idazteko laguntza automatikoki ireki daiteke</translation>
-<translation id="9114210796909453187">Osatu ikuspegi zatitua</translation>
 <translation id="9114663181201435112">Hasi saioa erraz</translation>
 <translation id="9115675100829699941">&amp;Laster-markak</translation>
 <translation id="9116366756388192417">Aukeratu gai bat</translation>

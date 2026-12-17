@@ -4857,13 +4857,6 @@ Lưu ý: Trên <ph name="LINUX_OS_NAME" />, <ph name="MAC_OS_NAME" /> và <ph na
 <translation id="3928726028264020458">Bật tính năng báo cáo thông tin về VPD của thiết bị</translation>
 <translation id="3935592079035695061">Số mili giây kể từ nửa đêm.</translation>
 <translation id="3937800910397007337">Buộc chế độ ưu tiên nền trước đối với tất cả các thẻ</translation>
-<translation id="3938885528378923718">Định cấu hình cách <ph name="PRODUCT_NAME" /> tải mô hình AI tạo sinh nền tảng xuống và dùng mô hình đó để suy luận cục bộ.
-
-Khi bạn không đặt hoặc đặt chính sách này thành Allowed (Cho phép) (0), mô hình sẽ tự động được tải xuống và dùng để suy luận.
-
-Khi bạn đặt chính sách này thành Disabled (Tắt) (1), mô hình sẽ không được tải xuống và mô hình hiện có (nếu đã tải xuống) sẽ bị xoá.
-
-Trên nền tảng máy tính, bạn cũng có thể tắt tính năng tải mô hình xuống bằng cách đặt <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> thành false (sai).</translation>
 <translation id="3941289958028934630">Tắt tính năng phản hồi bằng giọng nói trên màn hình đăng nhập</translation>
 <translation id="3943930334592166130">Chính sách này kiểm soát việc người dùng có được nhắc chọn chứng chỉ máy khách hay không khi nhiều chứng chỉ khớp <ph name="AUTO_SELECT_CERTIFICATE_FOR_URLS_POLICY_NAME" />.
       Nếu bạn bật chính sách này, thì người dùng sẽ được nhắc chọn chứng chỉ máy khách mỗi khi chính sách tự động chọn khớp với nhiều chứng chỉ.
@@ -8847,7 +8840,6 @@ Nếu bạn đặt chính sách này thành False, thì tính năng tự động
           Thông báo cảnh báo chỉ hiển thị nếu hành động ở chế độ tạm vắng là hành động đăng xuất hoặc tắt nguồn.</translation>
 <translation id="6331943515692769234">Buộc sử dụng thuật toán User-Agent GREASE cũ.</translation>
 <translation id="6332546092866098577">Chặn quyền đọc qua API Hệ thống tệp trên các trang web này</translation>
-<translation id="6333338054007607863">Tự động tải mô hình xuống</translation>
 <translation id="6334330017384340264">Chính sách này chỉ định những ứng dụng và URL được phép theo các giới hạn sử dụng của mỗi ứng dụng.
         Danh sách cho phép đã định cấu hình được áp dụng cho các ứng dụng cài đặt trên <ph name="PRODUCT_OS_NAME" /> đối với người dùng cụ thể có giới hạn thời gian cho mỗi ứng dụng.
         Bạn chỉ có thể áp dụng danh sách cho phép đã định cấu hình cho các tài khoản của người dùng trẻ em và danh sách này chỉ có hiệu lực khi đặt chính sách <ph name="PER_APP_TIME_LIMITS_POLICY_NAME" />.
@@ -11379,7 +11371,6 @@ Nếu bạn đặt chính sách này thành "Label the profile as School (1)" (G
 Chính sách <ph name="CUSTOM_PROFILE_LABEL_POLICY_NAME" />, nếu được đặt, sẽ ghi đè chính sách này.</translation>
 <translation id="7853140303943875314">Bật phím tắt bailout tự động đăng nhập</translation>
 <translation id="7854187834842629068">Tắt tính năng nhập bằng giọng nói trên màn hình đăng nhập</translation>
-<translation id="7858352166858826505">Chế độ cài đặt mô hình nền tảng cục bộ cho AI tạo sinh</translation>
 <translation id="7863947545897944083">Bật tính năng hỗ trợ tiếp cận về độ tương phản cao trên màn hình đăng nhập.
 
           Nếu bạn đặt chính sách này thành true, thì chế độ tương phản cao sẽ luôn bật trên màn hình đăng nhập.
@@ -12530,7 +12521,6 @@ Nếu bạn không đặt chính sách này, thì người dùng không thể ch
           Khi bạn không đặt chính sách này, khoảng thời gian mặc định sẽ được sử dụng.
 
           Bạn phải chỉ định giá trị của chính sách bằng mili giây.</translation>
-<translation id="8592363656632862875">Không tải mô hình xuống</translation>
 <translation id="8592887929147817620">Nếu bạn đặt thành Bật hoặc không đặt chính sách này, thì người dùng sẽ được phép tìm kiếm bằng camera thông qua <ph name="GOOGLE_LENS_PRODUCT_NAME" />. Nếu bạn đặt chính sách này thành Tắt, người dùng sẽ không thấy nút <ph name="GOOGLE_LENS_PRODUCT_NAME" /> trong hộp tìm kiếm dù họ có thể sử dụng tính năng tìm kiếm bằng camera thông qua <ph name="GOOGLE_LENS_PRODUCT_NAME" />.
 Kể từ <ph name="PRODUCT_NAME" /> 147, chính sách này sẽ không được dùng nữa. Từ nay trở đi, Quản trị viên CNTT có thể dùng <ph name="SEARCH_CONTENT_SHARING_SETTINGS_POLICY_NAME" /> để kiểm soát tính năng này.</translation>
 <translation id="859579553230883285">Tắt chế độ cài đặt Quảng cáo do trang web đề xuất của <ph name="PRIVACY_SANDBOX_NAME" /> cho người dùng.</translation>

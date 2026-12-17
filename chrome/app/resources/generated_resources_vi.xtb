@@ -182,7 +182,6 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="1174073918202301297">Đã thêm phím tắt</translation>
 <translation id="1174759280027683968">Chuyển đến Chrome</translation>
 <translation id="1175131936083782305">Quản trị viên của bạn đã tắt tính năng này.</translation>
-<translation id="1175277108283187866">Truy cập một trang web hoặc bắt đầu tìm kiếm trong thanh địa chỉ</translation>
 <translation id="1175364870820465910">&amp;In...</translation>
 <translation id="1176471985365269981">Không được phép chỉnh sửa tệp hoặc thư mục trên thiết bị của bạn</translation>
 <translation id="1177548198167638471">Không hỏi lại</translation>
@@ -763,7 +762,6 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="1812027881030482584"><ph name="SITE_ETLD_PLUS_ONE" /> không thể tiếp tục dùng <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="1812284620455788548">Đang truyền <ph name="TAB_NAME" /></translation>
 <translation id="1813278315230285598">Dịch vụ</translation>
-<translation id="1813828404076816564">Chọn nút phản hồi để gửi ý kiến phản hồi về tính năng nhóm thẻ được chia sẻ</translation>
 <translation id="1815083418640426271">Dán dưới dạng văn bản thuần túy</translation>
 <translation id="181577467034453336"><ph name="NUMBER_OF_VIEWS" /> lượt xem khác...</translation>
 <translation id="1817871734039893258">Khôi phục Tệp của Microsoft</translation>
@@ -2719,7 +2717,6 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="3856902135796972992">Trang web này yêu cầu bạn thực hiện một thao tác khác. Hãy thực hiện thao tác đó trên trang để hoàn tất quá trình thay đổi mật khẩu.</translation>
 <translation id="3858860766373142691">Tên</translation>
 <translation id="385939467708172187">Dùng mật khẩu mạnh</translation>
-<translation id="3859869403161297890">Gửi ý kiến phản hồi về nhóm thẻ được chia sẻ tại đây</translation>
 <translation id="386009056910366930">Quản lý nhóm thẻ "<ph name="GROUP_NAME" />"</translation>
 <translation id="3861977424605124250">Hiển thị khi khởi động</translation>
 <translation id="3863215163880213672">Nhập và liên kết với <ph name="CERT_GROUP" /></translation>
@@ -4857,7 +4854,6 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="6247557882553405851">Trình quản lý mật khẩu</translation>
 <translation id="6248988683584659830">Tìm chế độ cài đặt</translation>
 <translation id="6250186368828697007">Khi bạn chia sẻ màn hình, thông tin chi tiết sẽ bị ẩn</translation>
-<translation id="6250887692313997958">Chọn một thẻ để thêm vào chế độ màn hình chia đôi</translation>
 <translation id="6251870443722440887">Định danh GDI</translation>
 <translation id="6251924700383757765">Chính sách bảo mật</translation>
 <translation id="6253801023880399036">Mật khẩu được lưu vào <ph name="GOOGLE_PASSWORD_MANAGER" />.</translation>
@@ -5373,7 +5369,6 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="6802031077390104172"><ph name="USAGE" /> (<ph name="OID" />)</translation>
 <translation id="6803766346203101854">Trang web này được phép lưu dữ liệu trên thiết bị của bạn.</translation>
 <translation id="6805478749741295868">Đây là tính năng AI thử nghiệm và không phải lúc nào cũng chính xác.</translation>
-<translation id="6805817411033102703">Ý kiến phản hồi về nhóm thẻ được chia sẻ</translation>
 <translation id="6807225474325352189">Nhấp vào các nút điều khiển nội dung nghe nhìn</translation>
 <translation id="6808039367995747522">Để tiếp tục, hãy cắm rồi chạm vào khóa bảo mật của bạn</translation>
 <translation id="6808166974213191158">Trình ghi ảnh hệ thống ChromeOS Flex</translation>
@@ -6410,7 +6405,6 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="79312157130859720"><ph name="APP_NAME" /> đang chia sẻ màn hình và âm thanh của bạn.</translation>
 <translation id="7933314993013528982">{NUM_TABS,plural, =1{Bật âm thanh trang web}other{Bật âm thanh các trang web}}</translation>
 <translation id="7933486544522242079">&amp;Lưu và chia sẻ</translation>
-<translation id="7933518760693751884">Để lưu một trang nếu bạn muốn xem sau này, hãy nhấp vào biểu tượng Đánh dấu trang</translation>
 <translation id="7935072572536724392">Không thay đổi được mật khẩu tự động</translation>
 <translation id="7936195481975600746">Để chia sẻ màn hình, hãy dùng bộ chọn màn hình của hệ thống</translation>
 <translation id="7937809006412909895">Đang thu thập dữ liệu chẩn đoán</translation>
@@ -7526,7 +7520,6 @@ Giữ tệp khóa của bạn ở nơi an toàn. Bạn sẽ cần tệp khóa đ
 <translation id="9113240369465613386">Chỉ các trang lẻ</translation>
 <translation id="9113469270512809735">Ẩn/hiện các mục đã đóng gần đây</translation>
 <translation id="9113529408970052045">Tính năng "Giúp tôi viết" có thể tự động mở khi hộp văn bản trên một trang web cho phép điền nội dung dạng ngắn</translation>
-<translation id="9114210796909453187">Hoàn tất chế độ xem chia đôi màn hình</translation>
 <translation id="9114663181201435112">Đăng nhập dễ dàng</translation>
 <translation id="9115675100829699941">&amp;Dấu trang</translation>
 <translation id="9116366756388192417">Chọn một chủ đề</translation>

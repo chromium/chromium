@@ -182,7 +182,6 @@
 <translation id="1174073918202301297">Pikanäppäin lisätty</translation>
 <translation id="1174759280027683968">Siirry Chromeen</translation>
 <translation id="1175131936083782305">Järjestelmänvalvoja on poistanut tämän ominaisuuden käytöstä.</translation>
-<translation id="1175277108283187866">Siirry sivustolle tai aloita haku osoitepalkista</translation>
 <translation id="1175364870820465910">Tulo&amp;sta...</translation>
 <translation id="1176471985365269981">Laitteen tiedostojen tai kansioiden muokkaaminen kielletty</translation>
 <translation id="1177548198167638471">Älä kysy uudelleen</translation>
@@ -296,6 +295,7 @@
 <translation id="1285484354230578868">Tallenna tiedot Google Drive -tiliin</translation>
 <translation id="1286901453440314450">Varmenteet joihin ei luoteta</translation>
 <translation id="1288235441231062220">Sallitut <ph name="MAX_CHARS" /> merkkiä käytetty</translation>
+<translation id="1291216973208695748">Anna lisää palautetta</translation>
 <translation id="1293556467332435079">Tiedostot</translation>
 <translation id="12951065153783848">Organisaatiosi ylläpitää tiliäsi</translation>
 <translation id="129553762522093515">Hiljattain suljetut välilehdet</translation>
@@ -761,7 +761,6 @@
 <translation id="1812027881030482584"><ph name="SITE_ETLD_PLUS_ONE" /> ei voi jatkaa tämän käyttöä: <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
 <translation id="1812284620455788548"><ph name="TAB_NAME" /> striimataan</translation>
 <translation id="1813278315230285598">Palvelut</translation>
-<translation id="1813828404076816564">Jos haluat lähettää palautetta jaetuista välilehtiryhmistä, valitse palautepainike</translation>
 <translation id="1815083418640426271">Liitä tekstinä</translation>
 <translation id="181577467034453336"><ph name="NUMBER_OF_VIEWS" /> lisää…</translation>
 <translation id="1817871734039893258">Microsoftin tiedoston palautus</translation>
@@ -2716,7 +2715,6 @@
 <translation id="3856902135796972992">Sivusto edellyttää lisätoimintoa. Tee se sivulla salasanan vaihtamisen viimeistelemiseksi.</translation>
 <translation id="3858860766373142691">Nimi</translation>
 <translation id="385939467708172187">Käytä vahvaa salasanaa</translation>
-<translation id="3859869403161297890">Täältä voit lähettää palautetta jaetuista välilehtiryhmistä</translation>
 <translation id="386009056910366930">Hallinnoi välilehtiryhmää "<ph name="GROUP_NAME" />"</translation>
 <translation id="3861977424605124250">Näytä käynnistettäessä</translation>
 <translation id="3863215163880213672">Tuo ja sido tähän: <ph name="CERT_GROUP" /></translation>
@@ -4842,7 +4840,6 @@ Julkinen eksponentti (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> bittiä):
 <translation id="6247557882553405851">Googlen Salasanojen ylläpito</translation>
 <translation id="6248988683584659830">Hae asetuksista</translation>
 <translation id="6250186368828697007">Tiedot on piilotettu näytön jakamisen ajaksi</translation>
-<translation id="6250887692313997958">Valitse välilehti, joka lisätään jaettuun näkymään</translation>
 <translation id="6251870443722440887">GDI-kahvat</translation>
 <translation id="6251924700383757765">Tietosuojakäytäntö</translation>
 <translation id="6253801023880399036">Salasanat tallennetaan tänne: <ph name="GOOGLE_PASSWORD_MANAGER" />.</translation>
@@ -5358,7 +5355,6 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="6802031077390104172"><ph name="USAGE" /> (<ph name="OID" />)</translation>
 <translation id="6803766346203101854">Tämä sivusto saa tallentaa dataa laitteellesi.</translation>
 <translation id="6805478749741295868">Tämä on kokeellinen tekoälyominaisuus, joka ei välttämättä osu aina oikeaan.</translation>
-<translation id="6805817411033102703">Palaute jaetuista välilehtiryhmistä</translation>
 <translation id="6807225474325352189">Klikkaa Mediaohjaimet</translation>
 <translation id="6808039367995747522">Aseta suojausavain ja kosketa sitä, niin voit jatkaa</translation>
 <translation id="6808166974213191158">ChromeOS Flex ‑järjestelmän näköistiedoston kirjoittaja</translation>
@@ -6090,6 +6086,7 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="7568014768212280234">Välilehtiryhmä on täynnä, eikä linkin kautta voi liittyä uusia jäseniä</translation>
 <translation id="756876171895853918">Muokkaa avataria</translation>
 <translation id="7568790562536448087">Päivitetään</translation>
+<translation id="7569074589409043705">Kirjoita palaute</translation>
 <translation id="7569983096843329377">Musta</translation>
 <translation id="7573594921350120855">Sivustot käyttävät videokameraa yleensä kommunikaatio-ominaisuuksiin, kuten videopuheluihin</translation>
 <translation id="7576690715254076113">Kokoa</translation>
@@ -6237,6 +6234,7 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="7744047395460924128">Näytä tulostushistoria</translation>
 <translation id="7744192722284567281">Kuului tietosuojaloukkaukseen</translation>
 <translation id="7745554356330788383">Päivitä tämä sivu, jos haluat ottaa laajennuksen (<ph name="EXTENSION_NAME" />) päivitetyt asetukset käyttöön tällä sivustolla</translation>
+<translation id="7746547737780904959">Esiasetukset</translation>
 <translation id="7750228210027921155">Kuva kuvassa</translation>
 <translation id="7751260505918304024">Näytä kaikki</translation>
 <translation id="7752832973194460442">Android-sovelluksen tiedot</translation>
@@ -6393,7 +6391,6 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="79312157130859720"><ph name="APP_NAME" /> jakaa näyttösi ja äänesi.</translation>
 <translation id="7933314993013528982">{NUM_TABS,plural, =1{Poista sivuston mykistys}other{Poista sivustojen mykistys}}</translation>
 <translation id="7933486544522242079">&amp;Tallenna ja jaa</translation>
-<translation id="7933518760693751884">Voit tallentaa sivun myöhempää käyttöä varten klikkaamalla kirjanmerkkikuvaketta</translation>
 <translation id="7935072572536724392">Automaattinen salasanan vaihto epäonnistui</translation>
 <translation id="7936195481975600746">Jos haluat jakaa näyttösi, käytä järjestelmän näytön valitsinta</translation>
 <translation id="7937809006412909895">Kerätään diagnostiikkadataa</translation>
@@ -7507,7 +7504,6 @@ Tallenna avaintiedosto suojattuun sijaintiin. Tarvitset sitä, jos haluat luoda 
 <translation id="9113240369465613386">Vain parittomat sivut</translation>
 <translation id="9113469270512809735">Äskettäin suljetut kohteet päälle/pois</translation>
 <translation id="9113529408970052045">Auta minua kirjoittamaan ‐ominaisuus voi avautua automaattisesti, kun sivuston tekstikenttä voidaan täyttää lyhyellä sisällöllä</translation>
-<translation id="9114210796909453187">Viimeistele jaettu näkymä</translation>
 <translation id="9114663181201435112">Kirjaudu sisään helposti</translation>
 <translation id="9115675100829699941">&amp;Kirjanmerkit</translation>
 <translation id="9116366756388192417">Valitse aihe</translation>
