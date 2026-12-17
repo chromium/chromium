@@ -10,8 +10,10 @@
 
 #include "base/functional/bind.h"
 #include "base/strings/string_util.h"
+#include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/gmock_expected_support.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "build/build_config.h"
@@ -336,6 +338,9 @@ IN_PROC_BROWSER_TEST_F(GlicApiBundleV8CodeCacheBrowserTest,
     content::FetchHistogramsFromChildProcesses();
     metrics::SubprocessMetricsProvider::MergeHistogramDeltasForTesting();
     GetTabListInterface()->CloseTab(tab->GetHandle());
+    // Drain already-queued browser thread-pool tasks (including pending code
+    // cache writes) before the next guest load opens the cache.
+    base::ThreadPoolInstance::Get()->FlushForTesting();
   };
 
   // Load 1: Cold cache -> records hot timestamp for `chrome__glic_api.js`.
@@ -351,7 +356,19 @@ IN_PROC_BROWSER_TEST_F(GlicApiBundleV8CodeCacheBrowserTest,
   // Load 2: Hot timestamp present -> produces and persists V8 bytecode.
   {
     base::HistogramTester histogram_tester;
-    ASSERT_NO_FATAL_FAILURE(open_in_fresh_guest_and_record());
+    tabs::TabInterface* tab = CreateAndActivateTab(GURL("about:blank"));
+    ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+    ASSERT_OK(WaitForGlicClient(instance));
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      content::FetchHistogramsFromChildProcesses();
+      metrics::SubprocessMetricsProvider::MergeHistogramDeltasForTesting();
+      return histogram_tester.GetTotalCountForPrefix(
+                 "V8.ProduceCodeCacheMicroseconds") >= 1;
+    }));
+    GetTabListInterface()->CloseTab(tab->GetHandle());
+    // Drain already-queued browser thread-pool tasks before Load 3 opens the
+    // cache.
+    base::ThreadPoolInstance::Get()->FlushForTesting();
     const int hot_timestamp_hits =
         histogram_tester.GetBucketCount(
             "WebCore.Scripts.V8CodeCacheMetadata.Get",
