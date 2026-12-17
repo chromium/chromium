@@ -35,23 +35,31 @@ UIButton* CreateVerticalSidebarButton(Symbol symbol) {
   configuration.baseForegroundColor = VerticalSidebarSymbolColor();
   UIButton* button = [UIButton buttonWithConfiguration:configuration
                                          primaryAction:nil];
+  __block bool was_enabled = true;
+  __block bool was_highlighted = false;
   button.configurationUpdateHandler = ^(UIButton* updated_button) {
+    bool enabled = updated_button.enabled;
+    bool highlighted = updated_button.highlighted;
+    if (enabled == was_enabled && highlighted == was_highlighted) {
+      return;
+    }
+    was_enabled = enabled;
+    was_highlighted = highlighted;
     UIButtonConfiguration* updated_configuration = updated_button.configuration;
-    bool has_transformer = updated_configuration.imageColorTransformer != nil;
-    if (updated_button.enabled) {
-      if (!has_transformer) {
-        return;
-      }
-      updated_configuration.imageColorTransformer = nil;
-    } else {
-      if (has_transformer) {
-        return;
-      }
+    if (!enabled) {
       // `plainButtonConfiguration` ignores `baseForegroundColor` when disabled
       // and falls back to `tertiaryLabelColor`.
       updated_configuration.imageColorTransformer = ^UIColor*(UIColor*) {
         return VerticalSidebarDisabledSymbolColor();
       };
+    } else if (highlighted) {
+      // Keep the enabled color while pressed: the sidebar's interactive glass
+      // pill shows the press feedback.
+      updated_configuration.imageColorTransformer = ^UIColor*(UIColor*) {
+        return VerticalSidebarSymbolColor();
+      };
+    } else {
+      updated_configuration.imageColorTransformer = nil;
     }
     updated_button.configuration = updated_configuration;
   };

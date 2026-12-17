@@ -6,6 +6,7 @@
 
 #import <algorithm>
 
+#import "base/apple/foundation_util.h"
 #import "ios/chrome/browser/shared/ui/elements/elements_constants.h"
 #import "ios/chrome/browser/shared/ui/elements/vertical_sidebar_view+Testing.h"
 #import "ios/chrome/browser/shared/ui/util/touch_area_extending.h"
@@ -574,4 +575,21 @@ TEST_F(VerticalSidebarViewTest, LaysOutUnsizedColumn) {
 
   EXPECT_DOUBLE_EQ(kButtonSize, top[0].bounds.size.width);
   EXPECT_DOUBLE_EQ(kButtonSize, top[0].bounds.size.height);
+}
+
+// Tests that the pills are interactive glass, which shows the press feedback
+// for all their buttons as the system vertical bar's pills do.
+TEST_F(VerticalSidebarViewTest, PillsAreInteractiveGlass) {
+  [sidebar_ setTopGroups:@[ Buttons(2) ] bottomGroups:@[ Buttons(1) ]];
+  NSArray<UIVisualEffectView*>* pills =
+      chrome_test_util::FindViewsByClass<UIVisualEffectView>(sidebar_);
+  ASSERT_EQ(2u, pills.count);
+  if (@available(iOS 26, *)) {
+    for (UIVisualEffectView* pill in pills) {
+      EXPECT_TRUE(
+          base::apple::ObjCCastStrict<UIGlassEffect>(pill.effect).interactive);
+    }
+  } else {
+    GTEST_SKIP() << "Glass pills need iOS 26.";
+  }
 }

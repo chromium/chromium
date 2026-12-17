@@ -120,7 +120,7 @@ UIColor* ActiveHighlightBackgroundColor() {
 #pragma mark - HighlightButton
 
 - (NSArray<UIView*>*)highlightableViews {
-  return @[ self.imageView ];
+  return self.pressFeedbackDisabled ? @[] : @[ self.imageView ];
 }
 
 #pragma mark - UIView
@@ -273,6 +273,19 @@ UIColor* ActiveHighlightBackgroundColor() {
   [self updateTintColor];
 }
 
+- (void)setPressFeedbackDisabled:(BOOL)pressFeedbackDisabled {
+  if (_pressFeedbackDisabled == pressFeedbackDisabled) {
+    return;
+  }
+  _pressFeedbackDisabled = pressFeedbackDisabled;
+  if (pressFeedbackDisabled && self.highlighted) {
+    self.imageView.alpha = 1.0;
+  }
+  if (self.currentImage) {
+    [self updateSymbolImages];
+  }
+}
+
 #pragma mark - Private
 
 // Animates the visibility of `_activeHighlightView`.
@@ -346,10 +359,20 @@ UIColor* ActiveHighlightBackgroundColor() {
   }
 }
 
+// Shows the image loader's symbol as the button's.
+- (void)updateSymbolImages {
+  UIImage* image = self.image;
+  [self setImage:image forState:UIControlStateNormal];
+  // Without an image of its own, the highlighted state shows the normal image
+  // darkened.
+  [self setImage:(self.pressFeedbackDisabled ? image : nil)
+        forState:UIControlStateHighlighted];
+}
+
 // Updates the image visibility based on the visibility of the button.
 - (void)checkImageVisibility {
   if (!self.hidden && !self.currentImage) {
-    [self setImage:self.image forState:UIControlStateNormal];
+    [self updateSymbolImages];
     [self bringSubviewToFront:self.imageView];
     [self updateHighlight];
   }

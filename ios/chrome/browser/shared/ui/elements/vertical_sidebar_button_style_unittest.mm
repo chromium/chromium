@@ -57,6 +57,28 @@ TEST_F(VerticalSidebarButtonStyleTest, ShowsSymbolColoredByEnabledState) {
   EXPECT_TRUE(chrome_test_util::IsSameDynamicColor(
       button.configuration.baseForegroundColor, VerticalSidebarSymbolColor()));
   EXPECT_FALSE(button.configuration.imageColorTransformer);
+
+  // Highlighting keeps the enabled color and full opacity, leaving press
+  // feedback to the sidebar's interactive glass pill.
+  button.highlighted = YES;
+  [button updateConfiguration];
+  [window layoutIfNeeded];
+  UIConfigurationColorTransformer highlighted_transformer =
+      button.configuration.imageColorTransformer;
+  ASSERT_TRUE(highlighted_transformer);
+  EXPECT_TRUE(chrome_test_util::IsSameDynamicColor(
+      highlighted_transformer(UIColor.clearColor),
+      VerticalSidebarSymbolColor()));
+  EXPECT_NSEQ(
+      [VerticalSidebarSymbolColor() resolvedColorWithTraitCollection:traits],
+      [button.imageView.tintColor resolvedColorWithTraitCollection:traits]);
+  EXPECT_EQ(1.0, button.imageView.alpha);
+  EXPECT_EQ(1.0, button.alpha);
+
+  button.highlighted = NO;
+  [button updateConfiguration];
+  [window layoutIfNeeded];
+  EXPECT_FALSE(button.configuration.imageColorTransformer);
 }
 
 // Tests that the symbol color is black in light mode, white in dark mode, and

@@ -46,6 +46,11 @@ using ToolbarButtonImageLoader = UIImage* (^)(void);
 // translucent `symbolColor` (or toolbar's color).
 @property(nonatomic, strong) UIColor* disabledSymbolColor;
 
+// When true, the button doesn't change its look while pressed, for an owner
+// that shows its own press feedback. Default NO.
+@property(nonatomic, assign, getter=isPressFeedbackDisabled)
+    BOOL pressFeedbackDisabled;
+
 // The string to be used for the accessibility label when the blue dot is
 // visible.
 @property(nonatomic, copy) NSString* blueDotAccessibilityLabel;

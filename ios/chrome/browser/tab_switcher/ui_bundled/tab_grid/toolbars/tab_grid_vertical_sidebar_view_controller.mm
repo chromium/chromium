@@ -25,9 +25,8 @@ namespace {
 constexpr CGFloat kTabCountSymbolPointSize = 24;
 // Size of the box inside the tab count symbol that the count fits in.
 constexpr CGFloat kTabCountLabelSize = 14;
-// Alpha applied to the Done button's glyph and count while highlighted or
-// dimmed.
-constexpr CGFloat kHighlightedAlpha = 0.4;
+// Alpha applied to the Done button's glyph and count while dimmed.
+constexpr CGFloat kDimmedAlpha = 0.4;
 
 // Whether the sidebar shows the overflow menu on `page`, like the top toolbar.
 bool PageHasOverflowMenu(TabGridPage page) {
@@ -44,7 +43,7 @@ bool PageHasOverflowMenu(TabGridPage page) {
 
 // Done for the vertical sidebar, drawn as a tab count glyph: the count over
 // a square symbol. Owns both subviews so `-updateConfiguration` drives
-// enabled, highlight and dimmed styling for both together without fighting
+// enabled and dimmed styling for both together without fighting
 // `UIButtonConfiguration`'s internal image view.
 @interface TabGridVerticalSidebarDoneButton : UIButton
 
@@ -135,16 +134,16 @@ bool PageHasOverflowMenu(TabGridPage page) {
                     numberStyle:NSNumberFormatterDecimalStyle];
 }
 
-// Updates the symbol and count color/alpha for enabled, highlighted and dimmed
-// states.
+// Updates the symbol and count color/alpha for enabled and dimmed states.
 - (void)updateAppearance {
   UIColor* color = self.enabled ? VerticalSidebarSymbolColor()
                                 : VerticalSidebarDisabledSymbolColor();
   _symbolImageView.tintColor = color;
   _tabCountLabel.textColor = color;
-  BOOL dimmed = self.highlighted ||
-                self.tintAdjustmentMode == UIViewTintAdjustmentModeDimmed;
-  CGFloat alpha = (self.enabled && dimmed) ? kHighlightedAlpha : 1.0;
+  // The sidebar's interactive glass pill shows the press feedback, so
+  // highlighting doesn't dim.
+  BOOL dimmed = self.tintAdjustmentMode == UIViewTintAdjustmentModeDimmed;
+  CGFloat alpha = (self.enabled && dimmed) ? kDimmedAlpha : 1.0;
   _symbolImageView.alpha = alpha;
   _tabCountLabel.alpha = alpha;
 }

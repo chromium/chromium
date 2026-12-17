@@ -32,7 +32,8 @@ UIColor* VerticalSidebarDisabledSymbolColor();
 
 // Returns a plain button showing `symbol` at `kVerticalSidebarSymbolPointSize`,
 // sized `kVerticalSidebarButtonSize` square, with the symbol colored by the
-// button's enabled state.
+// button's enabled state. It doesn't change its look while pressed, as the
+// sidebar's interactive glass pill shows the press feedback.
 UIButton* CreateVerticalSidebarButton(Symbol symbol);
 
 #endif  // IOS_CHROME_BROWSER_SHARED_UI_ELEMENTS_VERTICAL_SIDEBAR_BUTTON_STYLE_H_

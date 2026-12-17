@@ -240,6 +240,8 @@
   // The buttons look like the system vertical bar's, not the toolbar's.
   button.symbolColor = VerticalSidebarSymbolColor();
   button.disabledSymbolColor = VerticalSidebarDisabledSymbolColor();
+  // The sidebar's interactive glass pill shows the press feedback.
+  button.pressFeedbackDisabled = YES;
   // The sidebar shows every button, whatever the size class or state (e.g. a
   // disabled forward button). `kAlways` leaves `hidden` as the factory's mask
   // set it, so show the button first.

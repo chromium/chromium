@@ -87,6 +87,17 @@ class VerticalSidebarViewControllerTest : public PlatformTest {
                                                          identifier);
   }
 
+  // Creates a visible standalone back button from a default toolbar factory and
+  // adds it to `window_` so its image loads.
+  ToolbarButton* AddStandaloneToolbarBackButton() {
+    ToolbarButton* button =
+        [[[ToolbarButtonFactory alloc] initWithIncognito:NO] makeBackButton];
+    button.hidden = NO;
+    button.visibilityMask = ToolbarButtonVisibility::kAlways;
+    [window_ addSubview:button];
+    return button;
+  }
+
   // Returns the sidebar's recognizer of taps on disabled navigation buttons, or
   // nil if it has none.
   DisabledButtonsTapGestureRecognizer* DisabledNavigationTapRecognizer() {
@@ -320,11 +331,7 @@ TEST_F(VerticalSidebarViewControllerTest, ButtonsHaveSidebarSymbolStyle) {
       back.tintColor, VerticalSidebarDisabledSymbolColor()));
 
   // A toolbar button, not set up by the sidebar, shown in the same window.
-  ToolbarButton* toolbar_back =
-      [[[ToolbarButtonFactory alloc] initWithIncognito:NO] makeBackButton];
-  toolbar_back.hidden = NO;
-  toolbar_back.visibilityMask = ToolbarButtonVisibility::kAlways;
-  [window_ addSubview:toolbar_back];
+  ToolbarButton* toolbar_back = AddStandaloneToolbarBackButton();
   EXPECT_TRUE(chrome_test_util::IsSameDynamicColor(
       toolbar_back.tintColor, [UIColor colorNamed:kToolbarButtonColor]));
   ASSERT_TRUE(back.currentImage);
@@ -386,6 +393,44 @@ TEST_F(VerticalSidebarViewControllerTest,
   EXPECT_EQ(NSTextAlignmentCenter, tab_count.textAlignment);
   EXPECT_EQ(UIBaselineAdjustmentAlignCenters, tab_count.baselineAdjustment);
   EXPECT_TRUE(CGSizeEqualToSize(CGSizeMake(14, 14), tab_count.bounds.size));
+}
+
+// Tests that the sidebar's buttons don't fade while pressed, as the sidebar's
+// interactive glass pills show the press feedback, while other toolbar buttons
+// still do.
+TEST_F(VerticalSidebarViewControllerTest, ButtonsLeavePressFeedbackToSidebar) {
+  [view_controller_ setAssistantButtonVisible:YES enabled:YES invoked:NO];
+  ShowInCompactHeightWindow();
+  // `-imageForState:UIControlStateHighlighted` falls back to the normal image
+  // when unset, so swap in a sentinel normal image to distinguish an explicit
+  // highlighted image from the fallback.
+  UIImage* sentinel = [[UIImage alloc] init];
+  for (NSString* identifier in @[
+         kToolbarBackButtonIdentifier, kToolbarForwardButtonIdentifier,
+         kToolbarAssistantButtonIdentifier, kToolbarOpenNewTabButtonIdentifier,
+         kToolbarToolsMenuButtonIdentifier
+       ]) {
+    ToolbarButton* button = Button(identifier);
+    ASSERT_TRUE(button) << identifier.UTF8String;
+    EXPECT_TRUE(button.pressFeedbackDisabled) << identifier.UTF8String;
+    EXPECT_NSEQ(@[], button.highlightableViews) << identifier.UTF8String;
+    UIImage* normal_image = [button imageForState:UIControlStateNormal];
+    ASSERT_TRUE(normal_image) << identifier.UTF8String;
+    [button setImage:sentinel forState:UIControlStateNormal];
+    EXPECT_EQ(normal_image, [button imageForState:UIControlStateHighlighted])
+        << identifier.UTF8String;
+  }
+  ToolbarButton* tab_grid = Button(kToolbarTabGridButtonIdentifier);
+  ASSERT_TRUE(tab_grid);
+  EXPECT_TRUE(tab_grid.pressFeedbackDisabled);
+  EXPECT_NSEQ(@[], tab_grid.highlightableViews);
+
+  ToolbarButton* toolbar_back = AddStandaloneToolbarBackButton();
+  EXPECT_FALSE(toolbar_back.pressFeedbackDisabled);
+  EXPECT_EQ(1u, toolbar_back.highlightableViews.count);
+  ASSERT_TRUE([toolbar_back imageForState:UIControlStateNormal]);
+  [toolbar_back setImage:sentinel forState:UIControlStateNormal];
+  EXPECT_EQ(sentinel, [toolbar_back imageForState:UIControlStateHighlighted]);
 }
 
 // Tests that the buttons keep no shadow, the pills being their background, even

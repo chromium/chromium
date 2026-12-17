@@ -70,9 +70,10 @@ UIVisualEffectView* CreatePill(NSArray<UIView*>* views) {
   if (@available(iOS 26, *)) {
     UIGlassEffect* glass =
         [UIGlassEffect effectWithStyle:UIGlassEffectStyleRegular];
-    // An interactive glass reacts as a whole to a touch on any of its items,
-    // which a pill holding several buttons must not do.
-    glass.interactive = NO;
+    // Like the system vertical bar's pills, the whole pill reacts to a press
+    // on any of its buttons: it brightens around the touch and springs larger.
+    // The buttons don't show press feedback of their own.
+    glass.interactive = YES;
     pill.effect = glass;
     pill.cornerConfiguration = [UICornerConfiguration capsuleConfiguration];
   }

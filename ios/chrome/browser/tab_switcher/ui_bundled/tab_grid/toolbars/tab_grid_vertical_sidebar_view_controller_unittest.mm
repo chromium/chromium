@@ -255,10 +255,12 @@ TEST_F(TabGridVerticalSidebarViewControllerTest, DispatchesActions) {
   EXPECT_OCMOCK_VERIFY((id)buttons_delegate_);
 }
 
-// Tests that Done's tab count label updates with the count, is not a separate
-// accessibility element, and follows the enabled color.
+// Tests that Done's tab count label updates with the count and is not a
+// separate accessibility element, and that both the symbol and count label
+// follow enabled tint, stay opaque while highlighted, and dim when the tint
+// adjustment mode is dimmed.
 TEST_F(TabGridVerticalSidebarViewControllerTest,
-       DoneTabCountLabelFollowsState) {
+       DoneButtonAppearanceFollowsState) {
   TabGridVerticalSidebarConfiguration configuration;
   configuration.done_button_enabled = true;
   configuration.tab_count = 12;
@@ -288,6 +290,22 @@ TEST_F(TabGridVerticalSidebarViewControllerTest,
   EXPECT_NSEQ([VerticalSidebarDisabledSymbolColor()
                   resolvedColorWithTraitCollection:dark],
               [label.textColor resolvedColorWithTraitCollection:dark]);
+
+  configuration.done_button_enabled = true;
+  [view_controller_ applyConfiguration:configuration];
+  UIImageView* symbol_view =
+      chrome_test_util::FindViewByClass<UIImageView>(done_button);
+  ASSERT_NE(nil, symbol_view);
+  done_button.highlighted = YES;
+  [done_button updateConfiguration];
+  EXPECT_DOUBLE_EQ(1.0, symbol_view.alpha);
+  EXPECT_DOUBLE_EQ(1.0, label.alpha);
+
+  done_button.highlighted = NO;
+  done_button.tintAdjustmentMode = UIViewTintAdjustmentModeDimmed;
+  // `UIView.alpha` is backed by `CALayer.opacity` (32-bit float).
+  EXPECT_FLOAT_EQ(0.4f, symbol_view.alpha);
+  EXPECT_FLOAT_EQ(0.4f, label.alpha);
 }
 
 }  // namespace
