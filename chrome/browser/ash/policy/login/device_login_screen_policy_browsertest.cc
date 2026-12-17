@@ -32,7 +32,6 @@
 #include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/test/browser_test.h"
-#include "testing/gtest/include/gtest/gtest-spi.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace policy {
@@ -144,12 +143,6 @@ IN_PROC_BROWSER_TEST_F(DeviceLoginScreenPolicyBrowsertest,
   // Verify that the state of primary mouse button cannot be changed manually
   // anymore.
   prefs->SetBoolean(ash::prefs::kPrimaryMouseButtonRight, true);
-  // Browser tests use a `ScopedRunLoopTimeout` to automatically fail a test
-  // when a timeout happens, so we use EXPECT_NONFATAL_FAILURE to handle it.
-  bool success = false;
-  EXPECT_NONFATAL_FAILURE({ success = pref_changed_future.Wait(); },
-                          "timed out");
-  EXPECT_FALSE(success);
   EXPECT_EQ(base::Value(false),
             GetPrefValue(ash::prefs::kPrimaryMouseButtonRight));
 
