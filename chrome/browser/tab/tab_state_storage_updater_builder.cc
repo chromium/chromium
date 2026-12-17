@@ -170,6 +170,23 @@ void TabStateStorageUpdaterBuilder::AddCallback(base::OnceClosure callback) {
   callbacks_.push_back(std::move(callback));
 }
 
+std::vector<UnitType> TabStateStorageUpdaterBuilder::GetPendingUnitTypes()
+    const {
+  std::vector<UnitType> unit_types;
+  unit_types.reserve(committed_updates_.size() + update_for_id_.size() +
+                     divergence_update_for_id_.size());
+  for (const auto& unit : committed_updates_) {
+    unit_types.push_back(unit->type());
+  }
+  for (const auto& [id, update] : update_for_id_) {
+    unit_types.push_back(update->type());
+  }
+  for (const auto& [id, update] : divergence_update_for_id_) {
+    unit_types.push_back(update->type());
+  }
+  return unit_types;
+}
+
 std::unique_ptr<TabStateStorageUpdater> TabStateStorageUpdaterBuilder::Build() {
   FlushPendingUpdates(update_for_id_);
   FlushPendingUpdates(divergence_update_for_id_);

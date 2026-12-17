@@ -57,6 +57,7 @@ class SaveNodeUpdateUnit : public StorageUpdateUnit {
     }
     return success;
   }
+  UnitType type() const override { return UnitType::kSaveNode; }
 
  private:
   StorageId id_;
@@ -93,6 +94,7 @@ class SavePayloadUpdateUnit : public StorageUpdateUnit {
     }
     return success;
   }
+  UnitType type() const override { return UnitType::kSavePayload; }
 
  private:
   StorageId id_;
@@ -118,6 +120,7 @@ class SaveChildrenUpdateUnit : public StorageUpdateUnit {
     }
     return success;
   }
+  UnitType type() const override { return UnitType::kSaveChildren; }
 
  private:
   StorageId id_;
@@ -148,6 +151,7 @@ class SaveDivergentChildrenUpdateUnit : public StorageUpdateUnit {
     }
     return success;
   }
+  UnitType type() const override { return UnitType::kSaveDivergentChildren; }
 
  private:
   StorageId id_;
@@ -170,6 +174,7 @@ class RemoveNodeUpdateUnit : public StorageUpdateUnit {
     }
     return success;
   }
+  UnitType type() const override { return UnitType::kRemoveNode; }
 
  private:
   StorageId id_;
@@ -192,6 +197,9 @@ class ClearDivergentNodesForWindowUpdateUnit : public StorageUpdateUnit {
       DLOG(ERROR) << "Could not clear divergent nodes for window.";
     }
     return success;
+  }
+  UnitType type() const override {
+    return UnitType::kClearDivergentNodesForWindow;
   }
 
  private:
@@ -218,6 +226,9 @@ class ClearNodesForWindowExceptUpdateUnit : public StorageUpdateUnit {
       DLOG(ERROR) << "Could not clear nodes for window.";
     }
     return success;
+  }
+  UnitType type() const override {
+    return UnitType::kClearNodesForWindowExcept;
   }
 
  private:

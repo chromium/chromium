@@ -24,6 +24,8 @@ class StorageUpdateUnit {
   virtual bool Execute(
       TabStateStorageDatabase* db,
       TabStateStorageDatabase::OpenTransaction* transaction) = 0;
+
+  virtual UnitType type() const = 0;
 };
 
 }  // namespace tabs

@@ -21,12 +21,18 @@
 
 namespace tabs {
 
+// Represents the type of a storage update unit.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
 enum class UnitType {
   kSaveNode = 0,
   kSavePayload = 1,
   kSaveChildren = 2,
   kRemoveNode = 3,
   kSaveDivergentChildren = 4,
+  kClearDivergentNodesForWindow = 5,
+  kClearNodesForWindowExcept = 6,
+  kMaxValue = kClearNodesForWindowExcept,
 };
 
 class StorageUpdateUnit;

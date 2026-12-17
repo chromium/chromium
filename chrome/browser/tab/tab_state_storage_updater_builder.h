@@ -64,6 +64,10 @@ class TabStateStorageUpdaterBuilder {
                                  std::vector<StorageId> ids);
   void AddCallback(base::OnceClosure callback);
 
+  // Returns the UnitType of each committed and buffered update awaiting
+  // Build().
+  std::vector<UnitType> GetPendingUnitTypes() const;
+
   std::unique_ptr<TabStateStorageUpdater> Build();
 
  private:
