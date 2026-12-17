@@ -10425,6 +10425,29 @@
             ]
         }
     ],
+    "GlicBrowsingHistoryZss_Dogfood": [
+        {
+            "platforms": [
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "params": {
+                        "ZSSMaxRecentDuration": "30m",
+                        "ZSSMaxRecentPages": "15",
+                        "ZSSRecentPagesSource": "open_tabs_only"
+                    },
+                    "enable_features": [
+                        "GlicBrowsingHistoryZeroStateSuggestions"
+                    ]
+                }
+            ]
+        }
+    ],
     "GlicCSPConfig_Dogfood": [
         {
             "platforms": [
