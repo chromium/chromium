@@ -1838,7 +1838,9 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
     return;
   }
 
-  [IntentDonationHelper donateIntent:IntentType::kOpenVoiceSearch];
+  if (!self.isOffTheRecord) {
+    [IntentDonationHelper donateIntent:IntentType::kOpenVoiceSearch];
+  }
 
   // Voice Search shouldn't be covered by other UI. The composebox is dismissed
   // asynchronously, so wait for it before presenting Voice Search.

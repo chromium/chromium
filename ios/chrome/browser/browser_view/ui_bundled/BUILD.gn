@@ -496,6 +496,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/intelligence/actor/coordinator",
     "//ios/chrome/browser/intelligence/actor/model:tab_helper",
     "//ios/chrome/browser/intelligence/actor/public:actor_control_state",
+    "//ios/chrome/browser/intents/model:model_donation_helper",
     "//ios/chrome/browser/keyboard/ui_bundled",
     "//ios/chrome/browser/lens/model",
     "//ios/chrome/browser/lens_overlay/public:lens_overlay_availability",

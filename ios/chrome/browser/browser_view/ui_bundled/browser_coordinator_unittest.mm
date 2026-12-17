@@ -39,6 +39,8 @@
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 #import "ios/chrome/browser/history/model/history_service_factory.h"
 #import "ios/chrome/browser/incognito_reauth/ui_bundled/incognito_reauth_scene_agent.h"
+#import "ios/chrome/browser/intents/model/intent_type.h"
+#import "ios/chrome/browser/intents/model/intents_donation_helper.h"
 #import "ios/chrome/browser/lens/model/lens_browser_agent.h"
 #import "ios/chrome/browser/main/model/browser_web_state_list_delegate.h"
 #import "ios/chrome/browser/ntp/model/new_tab_page_tab_helper.h"
@@ -70,6 +72,8 @@
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_sign_in_commands.h"
 #import "ios/chrome/browser/shared/public/commands/settings_commands.h"
+#import "ios/chrome/browser/shared/public/commands/voice_search_commands.h"
+#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity.h"
@@ -83,6 +87,7 @@
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_notifier_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_params.h"
+#import "ios/chrome/browser/voice/model/voice_search_metrics_constants.h"
 #import "ios/chrome/browser/web/model/web_navigation_browser_agent.h"
 #import "ios/chrome/browser/web/model/web_state_delegate_browser_agent.h"
 #import "ios/chrome/browser/web_state_list/model/web_usage_enabler/web_usage_enabler_browser_agent.h"
@@ -101,7 +106,7 @@
 // Test fixture for BrowserCoordinator testing.
 class BrowserCoordinatorTest : public PlatformTest {
  protected:
-  BrowserCoordinatorTest() {
+  explicit BrowserCoordinatorTest(bool off_the_record = false) {
     base_view_controller_ = [[UIViewController alloc] init];
     scene_state_ = [[SceneState alloc] init];
 
@@ -147,7 +152,8 @@ class BrowserCoordinatorTest : public PlatformTest {
     profile_ =
         profile_manager_.AddProfileWithBuilder(std::move(test_profile_builder));
 
-    ProfileIOS* profile = GetProfile();
+    ProfileIOS* profile =
+        off_the_record ? profile_->GetOffTheRecordProfile() : profile_.get();
     browser_ = std::make_unique<TestBrowser>(
         profile, scene_state_,
         std::make_unique<BrowserWebStateListDelegate>(
@@ -212,7 +218,7 @@ class BrowserCoordinatorTest : public PlatformTest {
                            browser:browser_.get()];
   }
 
-  ProfileIOS* GetProfile() { return profile_.get(); }
+  ProfileIOS* GetProfile() { return browser_->GetProfile(); }
 
   // Creates and inserts a new WebState.
   int InsertWebState() {
@@ -734,4 +740,53 @@ TEST_F(BrowserCoordinatorTest,
   stop_browser_coordinator.RunAndReset();
   EXPECT_OCMOCK_VERIFY(first_composebox_class_mock);
   EXPECT_OCMOCK_VERIFY(second_composebox_class_mock);
+}
+
+// Tests that `-startVoiceSearchFromEntryPoint:` donates `kOpenVoiceSearch` for
+// regular browsers when `kVoiceSearchEvolutionPhase1` is enabled.
+TEST_F(BrowserCoordinatorTest, TestVoiceSearchStartDonatesIntentWhenRegular) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      kVoiceSearchEvolutionPhase1);
+  BrowserCoordinator* browser_coordinator = GetBrowserCoordinator();
+  [browser_coordinator start];
+
+  id intent_donation_mock = OCMStrictClassMock([IntentDonationHelper class]);
+  OCMExpect([intent_donation_mock donateIntent:IntentType::kOpenVoiceSearch]);
+
+  id<VoiceSearchCommands> voice_search_handler =
+      HandlerForProtocol(browser_->GetCommandDispatcher(), VoiceSearchCommands);
+  [voice_search_handler
+      startVoiceSearchFromEntryPoint:VoiceSearchEntryPoint::kOther];
+
+  [browser_coordinator stop];
+  EXPECT_OCMOCK_VERIFY(intent_donation_mock);
+  [intent_donation_mock stopMocking];
+}
+
+class OffTheRecordBrowserCoordinatorTest : public BrowserCoordinatorTest {
+ protected:
+  OffTheRecordBrowserCoordinatorTest()
+      : BrowserCoordinatorTest(/*off_the_record=*/true) {}
+};
+
+// Tests that `-startVoiceSearchFromEntryPoint:` does not donate
+// `kOpenVoiceSearch` when the browser is off-the-record.
+TEST_F(OffTheRecordBrowserCoordinatorTest,
+       TestVoiceSearchStartSkipsIntentDonationWhenOffTheRecord) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      kVoiceSearchEvolutionPhase1);
+  BrowserCoordinator* browser_coordinator = GetBrowserCoordinator();
+  [browser_coordinator start];
+
+  id intent_donation_mock = OCMStrictClassMock([IntentDonationHelper class]);
+  OCMReject([intent_donation_mock donateIntent:IntentType::kOpenVoiceSearch]);
+
+  id<VoiceSearchCommands> voice_search_handler =
+      HandlerForProtocol(browser_->GetCommandDispatcher(), VoiceSearchCommands);
+  [voice_search_handler
+      startVoiceSearchFromEntryPoint:VoiceSearchEntryPoint::kOther];
+
+  [browser_coordinator stop];
+  EXPECT_OCMOCK_VERIFY(intent_donation_mock);
+  [intent_donation_mock stopMocking];
 }
