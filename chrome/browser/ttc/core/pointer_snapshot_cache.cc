@@ -27,6 +27,7 @@
 #include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/mojom/content_extraction/ai_page_content_metadata.mojom.h"
 #include "ui/gfx/geometry/point_f.h"
+#include "ui/gfx/geometry/rect_f.h"
 #include "url/gurl.h"
 
 namespace ttc {
@@ -49,6 +50,29 @@ bool IsWithinThreshold(const gfx::PointF& a,
   const float effective_threshold =
       std::isfinite(threshold_dip) ? std::max(0.0f, threshold_dip) : 0.0f;
   return (a - b).LengthSquared() <= effective_threshold * effective_threshold;
+}
+
+bool IsSameTarget(const gfx::PointF& old_point,
+                  std::optional<gfx::RectF> old_area,
+                  const PointerTracker::ResolvedTarget& next,
+                  float threshold_dip) {
+  if (old_area.has_value() != next.is_area ||
+      !IsWithinThreshold(old_point, next.point, threshold_dip)) {
+    return false;
+  }
+  if (!old_area.has_value()) {
+    return true;
+  }
+  const float effective_threshold =
+      std::isfinite(threshold_dip) ? std::max(0.0f, threshold_dip) : 0.0f;
+  return std::abs(old_area->x() - next.area_bounds.x()) <=
+             effective_threshold &&
+         std::abs(old_area->y() - next.area_bounds.y()) <=
+             effective_threshold &&
+         std::abs(old_area->right() - next.area_bounds.right()) <=
+             effective_threshold &&
+         std::abs(old_area->bottom() - next.area_bounds.bottom()) <=
+             effective_threshold;
 }
 
 }  // namespace
@@ -137,11 +161,12 @@ void PointerSnapshotCache::OnWordDetected(uint64_t slot_id,
       config_.max_snapshots == 0 || !pending_take_callbacks_.empty()) {
     return;
   }
-  PruneExpired(base::TimeTicks::Now());
+  const base::TimeTicks now = base::TimeTicks::Now();
+  PruneExpired(now);
 
-  const std::optional<gfx::PointF> point =
-      pointer_tracker_->PositionAt(word_time);
-  if (!point) {
+  const std::optional<PointerTracker::ResolvedTarget> resolved =
+      pointer_tracker_->ResolveAt(word_time, now);
+  if (!resolved) {
     return;
   }
 
@@ -153,7 +178,10 @@ void PointerSnapshotCache::OnWordDetected(uint64_t slot_id,
   }
 
   Entry& entry = entries_.emplace_back(slot_id, word_time);
-  entry.resolved_point = *point;
+  entry.resolved_point = resolved->point;
+  if (resolved->is_area) {
+    entry.resolved_area_bounds = resolved->area_bounds;
+  }
   StartCaptureForSlot(slot_id, word);
 }
 
@@ -183,20 +211,23 @@ void PointerSnapshotCache::OnWordTimeUpdated(
     ScheduleExpiryTimer();
     return;
   }
-  const std::optional<gfx::PointF> point =
-      pointer_tracker_->PositionAt(refined_word_time);
-  if (!point) {
+  const std::optional<PointerTracker::ResolvedTarget> resolved =
+      pointer_tracker_->ResolveAt(refined_word_time, now);
+  if (!resolved) {
     return;
   }
-  if (IsWithinThreshold(it->resolved_point, *point,
-                        config_.target_update_threshold_dip)) {
+  if (IsSameTarget(it->resolved_point, it->resolved_area_bounds, *resolved,
+                   config_.target_update_threshold_dip)) {
     it->word_time = refined_word_time;
     ScheduleExpiryTimer();
     return;
   }
 
   it->word_time = refined_word_time;
-  it->resolved_point = *point;
+  it->resolved_point = resolved->point;
+  it->resolved_area_bounds = resolved->is_area
+                                 ? std::make_optional(resolved->area_bounds)
+                                 : std::nullopt;
   StartCaptureForSlot(slot_id, word);
 }
 
@@ -228,6 +259,8 @@ void PointerSnapshotCache::StartCaptureForSlot(uint64_t slot_id,
       oldest_pending->capture_pending = false;
       ++oldest_pending->capture_generation;
       oldest_pending->resolved_point = oldest_pending->snapshot->point;
+      oldest_pending->resolved_area_bounds =
+          oldest_pending->snapshot->area_bounds;
     } else {
       if (oldest_pending->capture_started) {
         RecordSnapshotDisposition(SnapshotDisposition::kEvicted);
@@ -241,17 +274,18 @@ void PointerSnapshotCache::StartCaptureForSlot(uint64_t slot_id,
   ++entry_it->capture_generation;
   entry_it->capture_pending = true;
   const uint64_t generation = entry_it->capture_generation;
-  const gfx::PointF point = entry_it->resolved_point;
   ScheduleExpiryTimer();
 
+  actor::PointerSnapshotTarget target{
+      .word = std::string(word),
+      .point = entry_it->resolved_point,
+      .area_bounds = entry_it->resolved_area_bounds};
   content::Page& page = web_contents()->GetPrimaryPage();
   page_check_callback_.Run(
       page.GetMainDocument().GetLastCommittedURL(),
       base::BindOnce(&PointerSnapshotCache::OnPageChecked,
                      capture_weak_factory_.GetWeakPtr(), slot_id, generation,
-                     page.GetWeakPtr(),
-                     actor::PointerSnapshotTarget{.word = std::string(word),
-                                                  .point = point}));
+                     page.GetWeakPtr(), std::move(target)));
 }
 
 void PointerSnapshotCache::OnWordRetracted(uint64_t slot_id) {
@@ -492,6 +526,7 @@ void PointerSnapshotCache::OnSnapshotCaptured(
       entries_.erase(it);
     } else {
       it->resolved_point = it->snapshot->point;
+      it->resolved_area_bounds = it->snapshot->area_bounds;
     }
     ScheduleExpiryTimer();
     MaybeFlushPendingTakes();

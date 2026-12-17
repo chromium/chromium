@@ -41,7 +41,9 @@ struct ResponsePoints {
 // Returns the answer source for the "kind" of a point in the result of the
 // actor's get_pointer tool, which has no other kinds than these.
 GetPointerAnswerSource ToGetPointerAnswerSource(std::string_view kind) {
-  if (kind == "word") {
+  // TODO(crbug.com/592328064): Consider adding a dedicated kArea UMA bucket
+  // to track area-gesture frequency separately from single-word captures.
+  if (kind == "word" || kind == "area") {
     return GetPointerAnswerSource::kWord;
   }
   if (kind == "press") {

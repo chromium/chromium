@@ -300,10 +300,11 @@ IN_PROC_BROWSER_TEST_F(PointerInputObserverBrowserTest,
   flush.Run();
   // Both pre- and post-transition samples must remain.
   EXPECT_GE(tracker.sample_count_for_testing(), 2u);
-  std::optional<gfx::PointF> position =
-      tracker.PositionAt(base::TimeTicks::Now());
-  ASSERT_TRUE(position);
-  EXPECT_POINTF_NEAR(gfx::PointF(outside_iframe), *position, 1.0f);
+  const base::TimeTicks now = base::TimeTicks::Now();
+  std::optional<PointerTracker::ResolvedTarget> target =
+      tracker.ResolveAt(now, now);
+  ASSERT_TRUE(target);
+  EXPECT_POINTF_NEAR(gfx::PointF(outside_iframe), target->point, 1.0f);
 
   // Leaving while over the iframe clears the tracker.
   content::InputEventAckWaiter reenter_child(
@@ -313,8 +314,10 @@ IN_PROC_BROWSER_TEST_F(PointerInputObserverBrowserTest,
   reenter_child.Wait();
   content::SimulateMouseEvent(
       web_contents(), blink::WebInputEvent::Type::kMouseLeave, inside_iframe);
-  EXPECT_TRUE(base::test::RunUntil(
-      [&] { return !tracker.PositionAt(base::TimeTicks::Now()).has_value(); }));
+  EXPECT_TRUE(base::test::RunUntil([&] {
+    const base::TimeTicks check_time = base::TimeTicks::Now();
+    return !tracker.ResolveAt(check_time, check_time).has_value();
+  }));
 }
 
 }  // namespace

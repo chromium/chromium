@@ -5,8 +5,10 @@
 #include "chrome/browser/ttc/core/tool_controller.h"
 
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include <memory>
+#include <numbers>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -4373,6 +4375,76 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSpeechCaptureBrowserTest,
   controller->EndSessionAsync();
   EXPECT_TRUE(base::test::RunUntil(
       [&]() { return !ttc_service().is_session_active(); }));
+}
+
+// Circling an area when a deictic word is spoken records an area snapshot with
+// bounding-box highlight and selects the enclosing DOM container even when an
+// interactive child sits at the circle's centroid.
+IN_PROC_BROWSER_TEST_F(ToolControllerGetPointerSpeechCaptureBrowserTest,
+                       CapturesAreaGestureWithEnclosingContainer) {
+  raw_ptr<FakeSpeechSource> source = nullptr;
+  SessionControllerImpl* controller = StartSpeechSession(&source);
+  ASSERT_TRUE(controller);
+  ASSERT_TRUE(source);
+  PointerLocationsObserver observer;
+  base::ScopedObservation<SessionController, SessionController::Observer>
+      observation(&observer);
+  observation.Observe(controller);
+
+  ASSERT_TRUE(content::ExecJs(
+      web_contents(),
+      "document.body.innerHTML = `"
+      "<section id='card' aria-label='Revenue card' style='position:fixed;"
+      "left:80px;top:60px;width:240px;height:180px;'>"
+      "<button style='position:absolute;left:100px;top:70px;width:40px;"
+      "height:40px;'>Info</button>"
+      "</section>`;"));
+  const std::optional<gfx::Point> center = ElementCenterDip("#card");
+  ASSERT_TRUE(center);
+
+  controller->pointer_tracker()->Clear();
+  const base::TimeTicks now = base::TimeTicks::Now();
+  constexpr int kSteps = 12;
+  for (int i = 0; i <= kSteps; ++i) {
+    const float angle = (2.0f * std::numbers::pi_v<float> * i) / kSteps;
+    controller->pointer_tracker()->RecordSample(
+        now - base::Milliseconds((kSteps - i) * 16),
+        gfx::PointF(center->x() + 50.0f * std::cos(angle),
+                    center->y() + 40.0f * std::sin(angle)));
+  }
+
+  source->EmitHypothesis("explain this");
+  ASSERT_TRUE(WaitForSnapshots(*controller->pointer_snapshot_cache(), 1u));
+  EXPECT_EQ(observer.report_count(), 1);
+
+  base::HistogramTester histograms;
+  base::test::TestFuture<ToolResponse> future;
+  CallGetPointer(*controller, future);
+  ToolResponse response = future.Take();
+  ASSERT_TRUE(response.Ok());
+  histograms.ExpectUniqueSample("Ttc.GetPointer.AnswerSource",
+                                GetPointerAnswerSource::kWord, 1);
+  // The area point was reported when the word was heard, not a second time
+  // when get_pointer answered.
+  EXPECT_EQ(observer.report_count(), 1);
+
+  const base::DictValue& result = response.GetResult();
+  EXPECT_EQ(result.FindStr("status"), "ok");
+  const base::ListValue* points = result.FindList("points");
+  ASSERT_TRUE(points);
+  ASSERT_EQ(points->size(), 1u);
+  const base::DictValue& point = points->front().GetDict();
+  EXPECT_EQ(point.FindStr("word"), "this");
+  EXPECT_EQ(point.FindStr("kind"), "area");
+  const base::DictValue* area_bounds = point.FindDict("area_bounds");
+  ASSERT_TRUE(area_bounds);
+  EXPECT_GT(area_bounds->FindInt("width").value_or(0), 60);
+  EXPECT_GT(area_bounds->FindInt("height").value_or(0), 50);
+  EXPECT_EQ(point.FindStrByDottedPath("node.type"), "container");
+  EXPECT_EQ(point.FindStrByDottedPath("node.label"), "Revenue card");
+  ASSERT_TRUE(response.visual_content());
+  EXPECT_FALSE(
+      gfx::JPEGCodec::Decode(response.visual_content()->image_data).isNull());
 }
 
 // The session's actor task is started with the session and stopped when it

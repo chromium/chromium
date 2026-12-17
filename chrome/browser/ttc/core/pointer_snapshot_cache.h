@@ -22,6 +22,7 @@
 #include "components/ttc/app/public/page_context_types.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "ui/gfx/geometry/point_f.h"
+#include "ui/gfx/geometry/rect_f.h"
 
 class GURL;
 
@@ -216,9 +217,11 @@ class PointerSnapshotCache : public content::WebContentsObserver {
     // entry. Kept separate from `snapshot` so an already-completed snapshot
     // stays available if a re-capture fails or TakeSnapshots() times out.
     bool capture_pending = false;
-    // DIP pointer position resolved at `word_time`, compared against
-    // `config_.target_update_threshold_dip` when refined timings arrive.
+    // DIP pointer position and optional area bounds resolved at `word_time`,
+    // compared against `config_.target_update_threshold_dip` when refined
+    // timings arrive.
     gfx::PointF resolved_point;
+    std::optional<gfx::RectF> resolved_area_bounds;
     // Initialized to 1 on initial capture and incremented on each re-capture
     // to discard stale in-flight OnPageChecked/OnSnapshotCaptured callbacks.
     uint64_t capture_generation = 0;

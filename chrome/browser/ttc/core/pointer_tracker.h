@@ -139,13 +139,6 @@ class PointerTracker {
   std::vector<Location> ResolveLocations(base::TimeTicks turn_start,
                                          base::TimeTicks now);
 
-  // Returns the pointer's interpolated position at `time` in root-widget DIPs,
-  // or nullopt if there is no sample at or before `time` or the pointer had not
-  // moved for longer than `idle_limit`. Unlike ResolveAt(), this does not
-  // enforce `Config::history` and does not inspect a surrounding window for
-  // presses or area gestures. Does not prune samples.
-  std::optional<gfx::PointF> PositionAt(base::TimeTicks time) const;
-
   // Resolves where the user was pointing or gesturing within the spoken-word
   // window around `word_time`, preferring presses, then area gestures
   // (circles/waves/scrubs), then localized dwell centroids, and finally
@@ -160,11 +153,10 @@ class PointerTracker {
   // Forgets all samples.
   void Clear();
 
-  // Makes ResolveLocations() answer with a press at `point` and PositionAt()
-  // and ResolveAt() answer with `point`, whatever is recorded and whenever the
-  // turn started, until this is called with nullopt. For evals, which simulate
-  // where the user points: the machine's own pointer would otherwise compete
-  // with theirs.
+  // Makes ResolveLocations() answer with a press at `point` and ResolveAt()
+  // answer with `point`, whatever is recorded and whenever the turn started,
+  // until this is called with nullopt. For evals, which simulate where the user
+  // points: the machine's own pointer would otherwise compete with theirs.
   void SetLocationOverride(std::optional<gfx::PointF> point);
 
   size_t sample_count_for_testing() const { return samples_.size(); }
