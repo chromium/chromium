@@ -78,11 +78,11 @@ if (is_android) {
     public_deps = [
       "//components/keyed_service/content",
       "//components/payments/content:utils",
+      "//components/payments/content/android/spc:browser_binding_jni",
     ]
     deps = [
       ":interface",
       "//base",
-      "//components/payments/content/android/spc:browser_binding_jni",
       "//device/fido",
       "//third_party/jni_zero",
     ]

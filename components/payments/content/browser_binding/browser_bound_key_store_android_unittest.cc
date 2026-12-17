@@ -52,12 +52,11 @@ class BrowserBoundKeyStoreAndroidTest : public ::testing::Test {
 
 TEST_F(BrowserBoundKeyStoreAndroidTest,
        ConvertsBrowserBoundKeyNullJavaRefToNullPtr) {
-  JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> bbk_java_null;
+  jni_zero::ScopedJavaLocalRef<JBrowserBoundKey> bbk_java_null;
 
   std::unique_ptr<BrowserBoundKeyAndroid> bbk_cxx =
       jni_zero::FromJniType<std::unique_ptr<BrowserBoundKeyAndroid>>(
-          env, bbk_java_null);
+          bbk_java_null);
 
   EXPECT_EQ(bbk_cxx, nullptr);
 }

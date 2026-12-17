@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "base/component_export.h"
+#include "components/autofill/android/main_autofill_jni_headers/AutofillAddressEditorUiInfo_shared_jni.h"
 #include "components/autofill/core/browser/ui/addresses/android/autofill_address_ui_component_android.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -45,21 +46,29 @@ struct COMPONENT_EXPORT(AUTOFILL) AutofillAddressEditorUiInfoAndroid {
 }  // namespace autofill
 
 namespace jni_zero {
+
 template <>
-inline autofill::AutofillAddressEditorUiInfoAndroid
-FromJniType<autofill::AutofillAddressEditorUiInfoAndroid>(
-    JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& j_object) {
-  return autofill::AutofillAddressEditorUiInfoAndroid::
-      FromJavaAutofillAddressEditorUIInfo(env, j_object);
-}
+struct FromJniTrait<autofill::AutofillAddressEditorUiInfoAndroid,
+                    JAutofillAddressEditorUiInfo> {
+  static autofill::AutofillAddressEditorUiInfoAndroid Convert(
+      JNIEnv* env,
+      JavaRef<JAutofillAddressEditorUiInfo> j_object) {
+    return autofill::AutofillAddressEditorUiInfoAndroid::
+        FromJavaAutofillAddressEditorUIInfo(env, j_object);
+  }
+};
+
 template <>
-inline jni_zero::ScopedJavaLocalRef<jobject>
-ToJniType<autofill::AutofillAddressEditorUiInfoAndroid>(
-    JNIEnv* env,
-    const autofill::AutofillAddressEditorUiInfoAndroid& editor_info) {
-  return autofill::AutofillAddressEditorUiInfoAndroid::Create(env, editor_info);
-}
+struct ToJniTrait<JAutofillAddressEditorUiInfo,
+                  autofill::AutofillAddressEditorUiInfoAndroid> {
+  static ScopedJavaLocalRef<JAutofillAddressEditorUiInfo> Convert(
+      JNIEnv* env,
+      const autofill::AutofillAddressEditorUiInfoAndroid& editor_info) {
+    return autofill::AutofillAddressEditorUiInfoAndroid::Create(env,
+                                                                editor_info);
+  }
+};
+
 }  // namespace jni_zero
 
 #endif  // COMPONENTS_AUTOFILL_CORE_BROWSER_UI_ADDRESSES_ANDROID_AUTOFILL_ADDRESS_EDITOR_UI_INFO_ANDROID_H_

@@ -252,13 +252,19 @@ JniPaymentApp::JniPaymentApp(std::unique_ptr<PaymentApp> payment_app)
 
 JniPaymentApp::~JniPaymentApp() = default;
 
-jni_zero::ScopedJavaLocalRef<jobject> ConvertPaymentEntityLogoToJavaObject(
-    JNIEnv* env,
-    const payments::PaymentApp::PaymentEntityLogo& logo) {
-  return Java_PaymentEntityLogoImpl_Constructor(env, logo.label,
-                                                logo.icon.get());
+}  // namespace payments
+
+namespace jni_zero {
+
+// static
+ScopedJavaLocalRef<JJniPaymentApp_PaymentEntityLogoImpl>
+ToJniTrait<JJniPaymentApp_PaymentEntityLogoImpl,
+           payments::PaymentApp::PaymentEntityLogo>::
+    Convert(JNIEnv* env, const payments::PaymentApp::PaymentEntityLogo& logo) {
+  return payments::Java_PaymentEntityLogoImpl_Constructor(env, logo.label,
+                                                          logo.icon.get());
 }
 
-}  // namespace payments
+}  // namespace jni_zero
 
 DEFINE_JNI(JniPaymentApp)

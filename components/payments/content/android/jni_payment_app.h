@@ -6,9 +6,11 @@
 #define COMPONENTS_PAYMENTS_CONTENT_ANDROID_JNI_PAYMENT_APP_H_
 
 #include <jni.h>
+
 #include <memory>
 
 #include "base/android/scoped_java_ref.h"
+#include "components/payments/content/android/jni_headers/JniPaymentApp_shared_jni.h"
 #include "components/payments/content/payment_app.h"
 
 namespace payments {
@@ -95,21 +97,17 @@ class JniPaymentApp : public PaymentApp::Delegate {
   base::WeakPtrFactory<JniPaymentApp> weak_ptr_factory_{this};
 };
 
-jni_zero::ScopedJavaLocalRef<jobject> ConvertPaymentEntityLogoToJavaObject(
-    JNIEnv* env,
-    const payments::PaymentApp::PaymentEntityLogo& logo);
-
 }  // namespace payments
 
 namespace jni_zero {
 
 template <>
-inline jni_zero::ScopedJavaLocalRef<jobject>
-ToJniType<payments::PaymentApp::PaymentEntityLogo>(
-    JNIEnv* env,
-    const payments::PaymentApp::PaymentEntityLogo& logo) {
-  return payments::ConvertPaymentEntityLogoToJavaObject(env, logo);
-}
+struct ToJniTrait<JJniPaymentApp_PaymentEntityLogoImpl,
+                  payments::PaymentApp::PaymentEntityLogo> {
+  static ScopedJavaLocalRef<JJniPaymentApp_PaymentEntityLogoImpl> Convert(
+      JNIEnv* env,
+      const payments::PaymentApp::PaymentEntityLogo& logo);
+};
 
 }  // namespace jni_zero
 
