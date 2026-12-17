@@ -286,6 +286,12 @@ using web::NavigationManager;
         UILabel* label = [[UILabel alloc] initWithFrame:frame];
         label.text = @"iOS13 Preview Page";
         [controller.view addSubview:label];
+        // Size the preview explicitly so the menu actions below it stay
+        // on-screen on shorter displays (e.g. iPhone Duo folded).
+        constexpr CGFloat kContextMenuPreviewWidth = 220;
+        constexpr CGFloat kContextMenuPreviewHeight = 240;
+        controller.preferredContentSize =
+            CGSizeMake(kContextMenuPreviewWidth, kContextMenuPreviewHeight);
         return controller;
       }
       actionProvider:^(id _) {
