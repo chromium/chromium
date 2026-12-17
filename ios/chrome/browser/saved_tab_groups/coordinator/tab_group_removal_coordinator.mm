@@ -163,10 +163,9 @@ using ResultCallback =
       std::move(confirmationCallback));
 
   // If `CollaborationService` ends the flow without requesting confirmation
-  // (e.g. sign-in cancelled or error), `completion` is not called and the
-  // parent keeps this coordinator until it stops it.
-  // TODO(crbug.com/545566706): Notify `completion` when the flow ends without
-  // confirmation.
+  // (e.g. sign-in cancelled or error), `completion` is not called. This is
+  // harmless: the idle coordinator is kept until the parent stops it, either
+  // before starting a new removal or when the parent itself stops.
   collaborationService->StartLeaveOrDeleteFlow(
       std::move(delegate), _groupID,
       CollaborationServiceLeaveOrDeleteEntryPoint::kUnknown);
