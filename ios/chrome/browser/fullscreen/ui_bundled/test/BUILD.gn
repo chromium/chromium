@@ -2,11 +2,6 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-# TODO(crbug.com/593054245): Remove once ios_internal drops this unused dep.
-group("test") {
-  testonly = true
-}
-
 source_set("eg_app_support+eg2") {
   testonly = true
   sources = [
