@@ -782,6 +782,26 @@ IN_PROC_BROWSER_TEST_F(JavaScriptDialogInterceptorBrowserTest,
   const ActorSurfaceHandle surface =
       ActorSurfaceHandle::From(active_tab()->GetHandle());
 
+  // Create the iframe in the main world because the actor's isolated world
+  // enforces Trusted Types by default and blocks raw `iframe.srcdoc`
+  // assignments.
+  ASSERT_TRUE(content::ExecJs(web_contents(), R"JS(
+    window.addEventListener('message', event => {
+      if (event.data !== 'spawn_sandbox_iframe') {
+        return;
+      }
+      const iframe = document.createElement('iframe');
+      iframe.sandbox = 'allow-scripts allow-modals';
+      iframe.srcdoc =
+          '<script>' +
+          'window.alert("untrusted sandbox alert");' +
+          'const c = window.confirm("untrusted sandbox confirm");' +
+          'window.parent.postMessage("sandbox_done:" + c, "*");' +
+          '<\/script>';
+      document.body.appendChild(iframe);
+    });
+  )JS"));
+
   ActResultFuture result;
   actor_task().Act(
       ToRequestList(MakeExecuteJsRequest(surface, main_frame(), R"JS(
@@ -793,15 +813,7 @@ IN_PROC_BROWSER_TEST_F(JavaScriptDialogInterceptorBrowserTest,
               resolve(event.data);
             }
           });
-          const iframe = document.createElement('iframe');
-          iframe.sandbox = 'allow-scripts allow-modals';
-          iframe.srcdoc =
-              '<script>' +
-              'window.alert("untrusted sandbox alert");' +
-              'const c = window.confirm("untrusted sandbox confirm");' +
-              'window.parent.postMessage("sandbox_done:" + c, "*");' +
-              '<\/script>';
-          document.body.appendChild(iframe);
+          window.postMessage('spawn_sandbox_iframe', '*');
         })
       )JS")),
       result.GetCallback());
@@ -835,6 +847,24 @@ IN_PROC_BROWSER_TEST_F(JavaScriptDialogInterceptorBrowserTest,
   const ActorSurfaceHandle surface =
       ActorSurfaceHandle::From(active_tab()->GetHandle());
 
+  // Create the iframe in the main world because the actor's isolated world
+  // enforces Trusted Types by default and blocks raw `iframe.srcdoc`
+  // assignments.
+  ASSERT_TRUE(content::ExecJs(web_contents(), R"JS(
+    window.addEventListener('message', event => {
+      if (event.data !== 'spawn_same_origin_iframe') {
+        return;
+      }
+      const iframe = document.createElement('iframe');
+      iframe.srcdoc =
+          '<script>' +
+          'window.alert("same origin iframe alert");' +
+          'window.parent.postMessage("same_origin_done", "*");' +
+          '<\/script>';
+      document.body.appendChild(iframe);
+    });
+  )JS"));
+
   ActResultFuture result;
   actor_task().Act(
       ToRequestList(MakeExecuteJsRequest(surface, main_frame(), R"JS(
@@ -844,13 +874,7 @@ IN_PROC_BROWSER_TEST_F(JavaScriptDialogInterceptorBrowserTest,
               resolve('ok');
             }
           });
-          const iframe = document.createElement('iframe');
-          iframe.srcdoc =
-              '<script>' +
-              'window.alert("same origin iframe alert");' +
-              'window.parent.postMessage("same_origin_done", "*");' +
-              '<\/script>';
-          document.body.appendChild(iframe);
+          window.postMessage('spawn_same_origin_iframe', '*');
         })
       )JS")),
       result.GetCallback());

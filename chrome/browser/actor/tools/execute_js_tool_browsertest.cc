@@ -9,6 +9,7 @@
 #include <string_view>
 #include <vector>
 
+#include "base/feature_list.h"
 #include "base/json/json_reader.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
@@ -2571,6 +2572,34 @@ IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsDialogInterceptionTest,
             JavaScriptDialogType::kAlert);
   EXPECT_EQ(action_result->javascript_dialogs[0].dialog_message,
             "Before crash");
+}
+
+// Both `kActorExecuteJsIsolatedWorldCsp` and
+// `kActorExecuteJsIsolatedWorldTrustedTypes` are enabled by default, so the
+// actor's isolated world blocks network fetches and raw HTML/script DOM sinks
+// without explicit feature overrides.
+IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsTest,
+                       EnforcesCspAndTrustedTypesByDefault) {
+  EXPECT_TRUE(base::FeatureList::IsEnabled(kActorExecuteJsIsolatedWorldCsp));
+  EXPECT_TRUE(
+      base::FeatureList::IsEnabled(kActorExecuteJsIsolatedWorldTrustedTypes));
+
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), GetTestPageUrl()));
+
+  mojom::ActionResultPtr fetch_result = RunExecuteJsTool(
+      "fetch('/title2.html').then(() => 'allowed', e => e.name)");
+  ASSERT_TRUE(fetch_result);
+  EXPECT_EQ(GetResponse(*fetch_result), "\"TypeError\"");
+
+  mojom::ActionResultPtr srcdoc_result = RunExecuteJsTool(
+      "const iframe = document.createElement('iframe');"
+      "iframe.srcdoc = '<b>blocked</b>';");
+  ASSERT_TRUE(srcdoc_result);
+  EXPECT_EQ(srcdoc_result->code,
+            mojom::ActionResultCode::kExecuteJsScriptFailed);
+  EXPECT_THAT(
+      GetJsErrorMessage(*srcdoc_result),
+      Optional(AllOf(HasSubstr("TypeError"), HasSubstr("TrustedHTML"))));
 }
 
 // With `kActorExecuteJsIsolatedWorldCsp` and
