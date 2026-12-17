@@ -215,6 +215,11 @@ using PresentationAction = void (^)(UIViewController* presentingViewController);
       [self passkeyDetailsFromParameters:requestParameters];
 }
 
+- (void)prepareInterfaceForUserChoosingTextToInsert {
+  // TODO(crbug.com/597027328): Present the credential picker for choosing text
+  // to insert.
+}
+
 - (void)provideCredentialWithoutUserInteractionForRequest:
     (id<ASCredentialRequest>)credentialRequest {
   if (credentialRequest.type == ASCredentialRequestTypePasskeyAssertion) {
@@ -583,6 +588,11 @@ using PresentationAction = void (^)(UIViewController* presentingViewController);
             userVerificationRequired:passkeyRequestDetails
                                          .userVerificationRequired
                           completion:completion];
+}
+
+- (void)userSelectedTextToInsert:(NSString*)text {
+  // TODO(crbug.com/597027328): Complete the request with
+  // `completeRequestWithTextToInsert:completionHandler:`.
 }
 
 - (void)userCancelledRequestWithErrorCode:(ASExtensionErrorCode)errorCode {

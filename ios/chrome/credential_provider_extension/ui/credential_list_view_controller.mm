@@ -88,9 +88,13 @@ bool AreCredentialArraysEqual(NSArray<id<Credential>>* first,
 
 @synthesize delegate;
 
-- (instancetype)init {
+- (instancetype)initForTextToInsert:(BOOL)forTextToInsert {
   UITableViewStyle style = UITableViewStyleInsetGrouped;
   self = [super initWithStyle:style];
+  if (self) {
+    // TODO(crbug.com/597027328): Implement text-to-insert UI behavior.
+    _forTextToInsert = forTextToInsert;
+  }
   return self;
 }
 

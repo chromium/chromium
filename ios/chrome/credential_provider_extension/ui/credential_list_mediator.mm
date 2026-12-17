@@ -39,6 +39,10 @@
 @property(nonatomic, weak) id<CredentialResponseHandler>
     credentialResponseHandler;
 
+// When `YES`, suppresses password creation options because the user is choosing
+// existing text to insert.
+@property(nonatomic, assign, readonly) BOOL forTextToInsert;
+
 @end
 
 @implementation CredentialListMediator
@@ -49,7 +53,8 @@
               serviceIdentifiers:
                   (NSArray<ASCredentialServiceIdentifier*>*)serviceIdentifiers
        credentialResponseHandler:
-           (id<CredentialResponseHandler>)credentialResponseHandler {
+           (id<CredentialResponseHandler>)credentialResponseHandler
+                 forTextToInsert:(BOOL)forTextToInsert {
   self = [super init];
   if (self) {
     _serviceIdentifiers = serviceIdentifiers ?: @[];
@@ -58,6 +63,8 @@
     _consumer.delegate = self;
     _credentialStore = credentialStore;
     _credentialResponseHandler = credentialResponseHandler;
+    // TODO(crbug.com/597027328): Implement text-to-insert UI behavior.
+    _forTextToInsert = forTextToInsert;
   }
   return self;
 }

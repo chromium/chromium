@@ -23,6 +23,15 @@
 - (void)unlockPasswordForCredential:(id<Credential>)credential
                   completionHandler:(void (^)(NSString*))completionHandler;
 
+// Called when the user selects a plain-text field (such as URL, username, note,
+// or user display name) to insert in text-to-insert mode.
+- (void)userSelectedTextToInsert:(NSString*)text;
+
+// Called when the user selects the password field to insert in text-to-insert
+// mode. The delegate should reauthenticate if needed before completing the
+// request with the credential's password.
+- (void)userSelectedPasswordToInsertForCredential:(id<Credential>)credential;
+
 @end
 
 @protocol CredentialDetailsConsumer <NSObject>

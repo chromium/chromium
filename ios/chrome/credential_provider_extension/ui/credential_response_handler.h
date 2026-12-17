@@ -24,6 +24,8 @@
 - (void)userSelectedPasskey:(id<Credential>)passkey
       passkeyRequestDetails:(PasskeyRequestDetails*)passkeyRequestDetails;
 
+- (void)userSelectedTextToInsert:(NSString*)text;
+
 - (void)userCancelledRequestWithErrorCode:(ASExtensionErrorCode)errorCode;
 
 - (void)completeExtensionConfigurationRequest;

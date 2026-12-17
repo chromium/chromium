@@ -17,6 +17,11 @@
 // This feature presents a list of credentials for the user to choose.
 @interface CredentialListCoordinator : NSObject
 
+// When `YES`, selecting a credential opens its details so the user can choose a
+// specific field to insert via `completeRequestWithTextToInsert:`. Must be set
+// before calling `-start`.
+@property(nonatomic, assign) BOOL forTextToInsert;
+
 // Default initializer. When the coordinator is started it will present on
 // `baseViewController`. `serviceIdentifiers` will be used to prioritize data,
 // can be nil.

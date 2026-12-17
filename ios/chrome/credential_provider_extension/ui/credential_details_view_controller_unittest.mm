@@ -41,7 +41,8 @@ class CredentialDetailsViewControllerTest : public PlatformTest {
       return controller_;
     }
 
-    controller_ = [[CredentialDetailsViewController alloc] init];
+    controller_ =
+        [[CredentialDetailsViewController alloc] initForTextToInsert:NO];
     return controller_;
   }
 

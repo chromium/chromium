@@ -62,7 +62,7 @@ class CredentialListViewControllerTest : public PlatformTest {
     ASSERT_TRUE(favicon_folder_.CreateUniqueTempDir());
     SetFaviconFolderForTesting(
         base::apple::FilePathToNSURL(favicon_folder_.GetPath()));
-    controller_ = [[CredentialListViewController alloc] init];
+    controller_ = [[CredentialListViewController alloc] initForTextToInsert:NO];
     controller_.view.frame = CGRectMake(0, 0, 400, 800);
     first_row_ = [NSIndexPath indexPathForRow:0 inSection:0];
   }

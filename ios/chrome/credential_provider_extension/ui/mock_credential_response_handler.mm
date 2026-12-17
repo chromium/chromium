@@ -50,6 +50,14 @@ std::vector<trusted_vault::TrustedVaultKeyAndVersion> TrustedVaultKeys() {
                                 didCompleteUserVerification:NO]];
 }
 
+- (void)userSelectedTextToInsert:(NSString*)text {
+  self.textToInsert = text;
+  ProceduralBlock block = self.receivedTextToInsertBlock;
+  if (block) {
+    block();
+  }
+}
+
 - (void)userCancelledRequestWithErrorCode:(ASExtensionErrorCode)errorCode {
   self.errorCode = errorCode;
   if (self.receivedErrorCodeBlock) {

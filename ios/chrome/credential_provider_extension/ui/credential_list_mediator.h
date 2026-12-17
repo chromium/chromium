@@ -16,7 +16,9 @@
 // This mediator fetches and organizes the credentials for its consumer.
 @interface CredentialListMediator : NSObject
 
-// `serviceIdentifiers` will be used to prioritize data, can be nil.
+// `serviceIdentifiers` will be used to prioritize data, can be nil. When
+// `forTextToInsert` is `YES`, suppresses password creation options because the
+// user is choosing existing text to insert.
 - (instancetype)initWithConsumer:(id<CredentialListConsumer>)consumer
                        UIHandler:(id<CredentialListUIHandler>)UIHandler
                  credentialStore:(id<CredentialStore>)credentialStore
@@ -24,6 +26,7 @@
                   (NSArray<ASCredentialServiceIdentifier*>*)serviceIdentifiers
        credentialResponseHandler:
            (id<CredentialResponseHandler>)credentialResponseHandler
+                 forTextToInsert:(BOOL)forTextToInsert
     NS_DESIGNATED_INITIALIZER;
 
 - (instancetype)init NS_UNAVAILABLE;

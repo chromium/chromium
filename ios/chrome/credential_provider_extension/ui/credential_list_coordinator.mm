@@ -82,14 +82,17 @@
 }
 
 - (void)start {
+  BOOL forTextToInsert = self.forTextToInsert;
   CredentialListViewController* credentialListViewController =
-      [[CredentialListViewController alloc] init];
+      [[CredentialListViewController alloc]
+          initForTextToInsert:forTextToInsert];
   self.mediator = [[CredentialListMediator alloc]
                initWithConsumer:credentialListViewController
                       UIHandler:self
                 credentialStore:self.credentialStore
              serviceIdentifiers:self.serviceIdentifiers
-      credentialResponseHandler:self.credentialResponseHandler];
+      credentialResponseHandler:self.credentialResponseHandler
+                forTextToInsert:forTextToInsert];
 
   self.viewController = [[UINavigationController alloc]
       initWithRootViewController:credentialListViewController];
@@ -159,7 +162,8 @@
 
 - (void)showDetailsForCredential:(id<Credential>)credential {
   CredentialDetailsViewController* detailsViewController =
-      [[CredentialDetailsViewController alloc] init];
+      [[CredentialDetailsViewController alloc]
+          initForTextToInsert:self.forTextToInsert];
   detailsViewController.delegate = self;
   [detailsViewController presentCredential:credential];
 
@@ -200,6 +204,16 @@
                            completionHandler(credential.password);
                          }
                        }];
+}
+
+- (void)userSelectedTextToInsert:(NSString*)text {
+  // TODO(crbug.com/597027328): Forward selected text to
+  // `credentialResponseHandler`.
+}
+
+- (void)userSelectedPasswordToInsertForCredential:(id<Credential>)credential {
+  // TODO(crbug.com/597027328): Reauthenticate and forward password to
+  // `credentialResponseHandler`.
 }
 
 #pragma mark - NewPasswordCoordinatorDelegate

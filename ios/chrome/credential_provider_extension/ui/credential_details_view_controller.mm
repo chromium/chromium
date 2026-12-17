@@ -51,8 +51,12 @@ typedef NS_ENUM(NSInteger, RowIdentifier) {
 
 @synthesize delegate;
 
-- (instancetype)init {
+- (instancetype)initForTextToInsert:(BOOL)forTextToInsert {
   self = [super initWithStyle:UITableViewStyleInsetGrouped];
+  if (self) {
+    // TODO(crbug.com/597027328): Implement text-to-insert UI behavior.
+    _forTextToInsert = forTextToInsert;
+  }
   return self;
 }
 
