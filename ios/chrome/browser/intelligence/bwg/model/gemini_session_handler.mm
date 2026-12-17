@@ -388,7 +388,7 @@ IOSGeminiSessionCancellationReason HistogramEnumFromGeminiCancelType(
   _waitingForResponse = YES;
 
   if (_tracker && inputType == gemini::InputType::kWhatCanGeminiDo &&
-      IsZeroStateSuggestionsCentralizationEnabled()) {
+      IsIOSGeminiBottomSheetMigrationEnabled()) {
     _tracker->NotifyEvent(
         feature_engagement::events::kIOSGeminiWhatCanGeminiDoTapped);
   }

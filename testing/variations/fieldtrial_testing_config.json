@@ -12367,8 +12367,7 @@
                     "name": "Enabled",
                     "enable_features": [
                         "AssistantContainer",
-                        "IOSGeminiBottomSheetMigration",
-                        "ZeroStateSuggestionsCentralization"
+                        "IOSGeminiBottomSheetMigration"
                     ]
                 }
             ]

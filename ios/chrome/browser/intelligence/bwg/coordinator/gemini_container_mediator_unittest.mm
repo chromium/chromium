@@ -2167,7 +2167,7 @@ TEST_F(GeminiContainerMediatorTest,
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
       {kAssistantContainer, kIOSGeminiBottomSheetMigration,
-       kZeroStateSuggestions, kZeroStateSuggestionsCentralization},
+       kZeroStateSuggestions},
       {});
 
   constexpr CGFloat kInitialHeight = 388.0;
@@ -2220,8 +2220,7 @@ TEST_F(GeminiContainerMediatorTest,
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
       {kAssistantContainer, kIOSGeminiBottomSheetMigration,
-       kZeroStateSuggestions, kZeroStateSuggestionsCentralization,
-       kZeroStateSuggestionsWCGD},
+       kZeroStateSuggestions, kZeroStateSuggestionsWCGD},
       {});
 
   auto* mock_tracker = static_cast<feature_engagement::test::MockTracker*>(
@@ -2278,8 +2277,7 @@ TEST_F(GeminiContainerMediatorTest,
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
       {kAssistantContainer, kIOSGeminiBottomSheetMigration,
-       kZeroStateSuggestions, kZeroStateSuggestionsCentralization,
-       kZeroStateSuggestionsWCGD},
+       kZeroStateSuggestions, kZeroStateSuggestionsWCGD},
       {});
 
   auto* mock_tracker = static_cast<feature_engagement::test::MockTracker*>(
@@ -2869,7 +2867,7 @@ class GeminiContainerMediatorZeroStateTest
     GeminiContainerMediatorTest::SetUp();
     scoped_feature_list_.InitWithFeatures(
         {kAssistantContainer, kIOSGeminiBottomSheetMigration,
-         kZeroStateSuggestions, kZeroStateSuggestionsCentralization},
+         kZeroStateSuggestions},
         {});
 
     zero_state_consumer_ = [[FakeGeminiZeroStateConsumer alloc] init];
@@ -3032,8 +3030,7 @@ TEST_F(GeminiContainerMediatorTest,
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
       {kAssistantContainer, kIOSGeminiBottomSheetMigration,
-       kZeroStateSuggestions, kZeroStateSuggestionsCentralization,
-       kAppSwitcherAISummarization, kPageActionMenu},
+       kZeroStateSuggestions, kAppSwitcherAISummarization, kPageActionMenu},
       {});
 
   FakeGeminiZeroStateConsumer* zero_state_consumer =

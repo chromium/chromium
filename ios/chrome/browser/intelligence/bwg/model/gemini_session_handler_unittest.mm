@@ -57,8 +57,6 @@ class GeminiSessionHandlerTest : public PlatformTest {
 
   void SetUp() override {
     PlatformTest::SetUp();
-    scoped_feature_list_.InitAndEnableFeature(
-        kZeroStateSuggestionsCentralization);
     TestProfileIOS::Builder builder;
     builder.AddTestingFactory(
         OptimizationGuideServiceFactory::GetInstance(),
@@ -116,7 +114,6 @@ class GeminiSessionHandlerTest : public PlatformTest {
   }
 
   web::WebTaskEnvironment task_environment_;
-  base::test::ScopedFeatureList scoped_feature_list_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   std::unique_ptr<TestProfileIOS> profile_;
   raw_ptr<feature_engagement::test::MockTracker> mock_tracker_;
@@ -613,6 +610,10 @@ TEST_F(GeminiSessionHandlerTest, TestFeedbackMetricsRecorded) {
 // Gemini Do is tapped.
 TEST_F(GeminiSessionHandlerTest,
        OnSuggestionTappedWhatCanGeminiDoNotifiesTracker) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kAssistantContainer, kIOSGeminiBottomSheetMigration}, {});
+
   EXPECT_CALL(
       *mock_tracker_,
       NotifyEvent(feature_engagement::events::kIOSGeminiWhatCanGeminiDoTapped))
@@ -630,6 +631,10 @@ TEST_F(GeminiSessionHandlerTest,
 // suggestion types.
 TEST_F(GeminiSessionHandlerTest,
        OnSuggestionTappedOtherTypesDoNotNotifyTracker) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kAssistantContainer, kIOSGeminiBottomSheetMigration}, {});
+
   EXPECT_CALL(*mock_tracker_, NotifyEvent(testing::_)).Times(0);
 
   [session_handler_ didSendQueryWithInputType:gemini::InputType::kText

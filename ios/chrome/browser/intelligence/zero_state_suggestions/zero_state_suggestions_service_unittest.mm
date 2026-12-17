@@ -13,6 +13,7 @@
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
+#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "testing/gmock/include/gmock/gmock.h"
@@ -96,7 +97,8 @@ TEST_F(ZeroStateSuggestionsServiceTest, TestClearCachedSuggestions) {
 // Tests that populated cache correctly returns suggestions.
 TEST_F(ZeroStateSuggestionsServiceTest, TestFetchCentralizedCachedSuggestions) {
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(kZeroStateSuggestionsCentralization);
+  scoped_feature_list.InitWithFeatures(
+      {kAssistantContainer, kIOSGeminiBottomSheetMigration}, {});
 
   std::vector<std::string> suggestions = {"suggestion1", "suggestion2"};
   SetCachedSuggestions(suggestions);
@@ -130,7 +132,9 @@ TEST_F(ZeroStateSuggestionsServiceTest,
        TestFetchCentralizedSuggestionsEmptyModelSuggestions) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
-      {kZeroStateSuggestionsCentralization, kZeroStateSuggestionsWCGD}, {});
+      {kAssistantContainer, kIOSGeminiBottomSheetMigration,
+       kZeroStateSuggestionsWCGD},
+      {});
 
   EXPECT_CALL(*mock_tracker_,
               WouldTriggerHelpUI(testing::Ref(

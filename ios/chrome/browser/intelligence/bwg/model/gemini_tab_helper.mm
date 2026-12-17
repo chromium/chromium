@@ -145,7 +145,7 @@ GeminiTabHelper::GeminiTabHelper(
   web_state_observation_.Observe(web_state);
 
   if (IsZeroStateSuggestionsEnabled() ||
-      IsZeroStateSuggestionsCentralizationEnabled()) {
+      IsIOSGeminiBottomSheetMigrationEnabled()) {
     zero_state_suggestions_service_ =
         std::make_unique<ai::ZeroStateSuggestionsService>(web_state);
   }
@@ -225,7 +225,7 @@ void GeminiTabHelper::CancelPageContextGeneration() {
 void GeminiTabHelper::FetchZeroStateSuggestions(
     base::OnceCallback<void(NSArray<ZeroStateSuggestion*>*)> callback) {
   CHECK(IsZeroStateSuggestionsEnabled() ||
-        IsZeroStateSuggestionsCentralizationEnabled());
+        IsIOSGeminiBottomSheetMigrationEnabled());
 
   if (!zero_state_suggestions_service_) {
     std::move(callback).Run(nil);

@@ -539,10 +539,6 @@ bool IsZeroStateSuggestionsWCGDEnabled() {
 BASE_FEATURE(kZeroStateSuggestionsCentralization,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-bool IsZeroStateSuggestionsCentralizationEnabled() {
-  return base::FeatureList::IsEnabled(kZeroStateSuggestionsCentralization);
-}
-
 BASE_FEATURE(kGeminiEligibilityAblation, base::FEATURE_DISABLED_BY_DEFAULT);
 
 bool IsGeminiEligibilityAblationEnabled() {

@@ -161,10 +161,8 @@ BASE_DECLARE_FEATURE(kZeroStateSuggestionsWCGD);
 bool IsZeroStateSuggestionsWCGDEnabled();
 
 // Feature flag to enable centralization of zero-state suggestions.
+// Deprecated: no-op pending removal from Finch studies.
 BASE_DECLARE_FEATURE(kZeroStateSuggestionsCentralization);
-
-// Returns true if centralization of zero-state suggestions is enabled.
-bool IsZeroStateSuggestionsCentralizationEnabled();
 
 // Feature flag for enabling the Gemini eligibility ablation experiment.
 BASE_DECLARE_FEATURE(kGeminiEligibilityAblation);

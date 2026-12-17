@@ -120,7 +120,7 @@ NSArray<ZeroStateSuggestion*>*
 ZeroStateSuggestionsService::BuildStaticAndModelLedSuggestions(
     const std::vector<std::string>& model_led_suggestions) {
   NSMutableArray<ZeroStateSuggestion*>* actions = [NSMutableArray array];
-  if (IsZeroStateSuggestionsCentralizationEnabled()) {
+  if (IsIOSGeminiBottomSheetMigrationEnabled()) {
     // 1. Always "Summarize" static chip.
     [actions addObject:CreateSummarizeAction()];
 
