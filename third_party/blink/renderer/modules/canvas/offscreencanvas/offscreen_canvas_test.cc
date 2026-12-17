@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.h"
 
 #include <limits>
+#include <optional>
 #include <utility>
 
 #include "base/functional/callback_helpers.h"
@@ -42,6 +43,7 @@
 #include "third_party/blink/renderer/core/frame/settings.h"
 #include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
 #include "third_party/blink/renderer/core/html/canvas/canvas_draw_listener.h"
+#include "third_party/blink/renderer/core/html/canvas/canvas_image_source.h"
 #include "third_party/blink/renderer/core/html/canvas/html_canvas_element.h"
 #include "third_party/blink/renderer/core/html/canvas/unique_font_selector.h"
 #include "third_party/blink/renderer/core/imagebitmap/image_bitmap.h"
@@ -49,6 +51,7 @@
 #include "third_party/blink/renderer/modules/canvas/canvas2d/canvas_rendering_context_2d.h"
 #include "third_party/blink/renderer/modules/canvas/htmlcanvas/html_canvas_element_module.h"
 #include "third_party/blink/renderer/modules/canvas/imagebitmap/image_bitmap_rendering_context.h"
+#include "third_party/blink/renderer/modules/canvas/imagebitmap/image_bitmap_source_util.h"
 #include "third_party/blink/renderer/modules/canvas/offscreencanvas2d/offscreen_canvas_rendering_context_2d.h"
 #include "third_party/blink/renderer/platform/graphics/accelerated_static_bitmap_image.h"
 #include "third_party/blink/renderer/platform/graphics/dom_node_id.h"
@@ -791,9 +794,10 @@ TEST_F(OffscreenCanvasTest,
   std::move(sw_release_callback).Run(gpu::SyncToken(), /*is_lost=*/false);
 }
 
-// Tests that `ElementSize` and `CanvasRenderingContext2D::drawImage` respect
-// EXIF orientation on both `<canvas>` and `OffscreenCanvas` `bitmaprenderer`
-// sources even when CSS `image-orientation: none` is set.
+// Tests that `ElementSize`, `CanvasRenderingContext2D::drawImage`, and
+// `GetBitmapFromCanvasImageSource` respect EXIF orientation on `<canvas>` and
+// `OffscreenCanvas` `bitmaprenderer` sources even when CSS
+// `image-orientation: none` is set.
 TEST_F(OffscreenCanvasTest,
        BitmapRendererElementSizeAndDrawImageIgnoreImageOrientationNone) {
   ScriptState::Scope scope(GetScriptState());
@@ -833,6 +837,15 @@ TEST_F(OffscreenCanvasTest,
     ExpectExif6Corners(bitmap.pixmap());
   };
 
+  auto expect_extracted_exif6 = [&](CanvasImageSource& source) {
+    std::optional<SkBitmap> extracted =
+        GetBitmapFromCanvasImageSource(source, ASSERT_NO_EXCEPTION);
+    ASSERT_TRUE(extracted.has_value());
+    ASSERT_EQ(extracted->width(), 4);
+    ASSERT_EQ(extracted->height(), 8);
+    ExpectExif6Corners(extracted->pixmap());
+  };
+
   src_ctx->transferFromImageBitmap(
       MakeGarbageCollected<ImageBitmap>(CreateOrientedTestImage(
           8, 4, ImageOrientationEnum::kOriginRightTop, /*origin_clean=*/true)),
@@ -844,6 +857,7 @@ TEST_F(OffscreenCanvasTest,
       gfx::SizeF(4, 8));
   dst_ctx->drawImage(src_canvas, 0, 0, 4, 8, 0, 0, 4, 8, ASSERT_NO_EXCEPTION);
   expect_drawn_exif6();
+  expect_extracted_exif6(*src_canvas);
 
   auto* src_offscreen = OffscreenCanvas::Create(GetScriptState(), 10, 10);
   auto* src_offscreen_ctx = static_cast<ImageBitmapRenderingContext*>(
@@ -863,6 +877,7 @@ TEST_F(OffscreenCanvasTest,
   dst_ctx->drawImage(src_offscreen, 0, 0, 4, 8, 0, 0, 4, 8,
                      ASSERT_NO_EXCEPTION);
   expect_drawn_exif6();
+  expect_extracted_exif6(*src_offscreen);
 }
 
 const TestParams kTestCases[] = {

@@ -8,6 +8,7 @@
 #include <optional>
 
 #include "third_party/blink/renderer/bindings/modules/v8/v8_typedefs.h"
+#include "third_party/blink/renderer/modules/modules_export.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 
 namespace blink {
@@ -25,7 +26,7 @@ std::optional<SkBitmap> GetBitmapFromV8ImageBitmapSource(
     ExceptionState& exception_state);
 
 // Performs CanvasImageSource handling for GetBitmapFromV8ImageBitmapSource.
-std::optional<SkBitmap> GetBitmapFromCanvasImageSource(
+MODULES_EXPORT std::optional<SkBitmap> GetBitmapFromCanvasImageSource(
     CanvasImageSource& canvas_image_source,
     ExceptionState& exception_state);
 

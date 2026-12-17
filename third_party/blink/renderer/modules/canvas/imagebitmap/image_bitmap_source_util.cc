@@ -18,8 +18,11 @@
 #include "third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/graphics/image.h"
+#include "third_party/blink/renderer/platform/graphics/static_bitmap_image.h"
+#include "third_party/blink/renderer/platform/wtf/casting.h"
 #include "third_party/skia/include/core/SkImage.h"
 #include "third_party/skia/include/core/SkImageInfo.h"
+#include "ui/gfx/geometry/size.h"
 
 namespace blink {
 
@@ -194,6 +197,29 @@ std::optional<SkBitmap> GetBitmapFromCanvasImageSource(
   }
   if (size.IsEmpty()) {
     return SkBitmap();
+  }
+
+  if (!image->HasDefaultOrientation()) {
+    if (auto* static_image = DynamicTo<StaticBitmapImage>(image.get())) {
+      const gfx::Size oriented_size = static_image->PreferredDisplaySize();
+      const SkImageInfo src_info =
+          static_image->PaintImageForCurrentFrame().GetSkImageInfo();
+      const SkImageInfo dst_info =
+          src_info.makeWH(oriented_size.width(), oriented_size.height())
+              .makeColorType(kN32_SkColorType)
+              .makeAlphaType(src_info.alphaType() == kOpaque_SkAlphaType
+                                 ? kOpaque_SkAlphaType
+                                 : kPremul_SkAlphaType);
+      SkBitmap n32_bitmap;
+      if (!n32_bitmap.tryAllocPixels(dst_info) ||
+          !static_image->ReadPixelsWithOrientation(n32_bitmap.pixmap())) {
+        exception_state.ThrowDOMException(
+            DOMExceptionCode::kInvalidStateError,
+            "Failed to get pixels for current frame.");
+        return std::nullopt;
+      }
+      return std::move(n32_bitmap);
+    }
   }
 
   // GetSwSkImage() will make a raster copy of PaintImageForCurrentFrame()
