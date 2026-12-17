@@ -12477,39 +12477,36 @@ bool RenderFrameHostImpl::CanSubframeCommitOriginAndUrl(
     return true;
   }
 
-  const int last_nav_entry_index = navigation_request->frame_tree_node()
-                                       ->navigator()
-                                       .controller()
-                                       .GetLastCommittedEntryIndex();
-  const int dest_nav_entry_index = navigation_request->frame_tree_node()
-                                       ->navigator()
-                                       .controller()
-                                       .GetEntryIndexWithUniqueID(nav_entry_id);
-  if (dest_nav_entry_index <= 0 ||
+  NavigationControllerImpl& controller =
+      navigation_request->frame_tree_node()->navigator().controller();
+  const int last_nav_entry_index = controller.GetLastCommittedEntryIndex();
+  const int dest_nav_entry_index =
+      controller.GetEntryIndexWithUniqueID(nav_entry_id);
+  // Skip validation if the commit won't change the last committed entry: the
+  // destination entry either no longer exists (index -1, e.g., it was pruned)
+  // or is already the last committed entry. Note that index 0 is a valid entry
+  // and must be validated.
+  if (dest_nav_entry_index < 0 ||
       dest_nav_entry_index == last_nav_entry_index) {
     return true;
   }
 
+  NavigationEntryImpl* last_nav_entry = controller.GetLastCommittedEntry();
   NavigationEntryImpl* dest_nav_entry =
-      navigation_request->frame_tree_node()
-          ->navigator()
-          .controller()
-          .GetEntryAtIndex(dest_nav_entry_index);
+      controller.GetEntryAtIndex(dest_nav_entry_index);
   auto dest_main_frame_fne = dest_nav_entry->root_node()->frame_entry;
 
   // A subframe navigation should never lead to a NavigationEntry that looks
   // like a cross-document navigation in the main frame, since cross-document
   // navigations destroy all subframes.
   int64_t dest_main_frame_dsn = dest_main_frame_fne->document_sequence_number();
-  int64_t actual_main_frame_dsn = navigation_request->frame_tree_node()
-                                      ->navigator()
-                                      .controller()
-                                      .GetLastCommittedEntry()
-                                      ->root_node()
-                                      ->frame_entry->document_sequence_number();
+  int64_t actual_main_frame_dsn =
+      last_nav_entry->root_node()->frame_entry->document_sequence_number();
   if (dest_main_frame_dsn != actual_main_frame_dsn) {
     return false;
   }
+
+  RenderFrameHostImpl* main_frame = GetMainFrame();
 
   // At this point in request handling RenderFrameHostImpl may not have enough
   // information to derive an accurate value for what would be the new main
@@ -12519,24 +12516,87 @@ bool RenderFrameHostImpl::CanSubframeCommitOriginAndUrl(
   // by assigning a known good value - i.e. the current main frame origin - then
   // continue so at least CanCommitOriginAndUrl can perform its checks using
   // dest_top_url.
+  const std::optional<url::Origin>& dest_main_frame_origin =
+      dest_main_frame_fne->committed_origin();
   url::Origin dest_top_origin =
-      dest_main_frame_fne->committed_origin().value_or(
-          GetMainFrame()->GetLastCommittedOrigin());
+      dest_main_frame_origin.value_or(main_frame->GetLastCommittedOrigin());
 
   const GURL& dest_top_url = dest_nav_entry->GetURL();
+
+  // CanCommitOriginAndUrl() expects callers to handle modes like
+  // --disable-web-security, isolated error-pages, etc. For now, mirror these
+  // bypasses from ValidateURLAndOrigin() and ValidateDidCommitParams().
+  // TODO(crbug.com/590196180): Share the bypass logic in helper functions.
+  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
+          switches::kDisableWebSecurity)) {
+    return true;
+  }
+
+  // A subframe history navigation cannot change the main frame's document, so
+  // it must not change the main frame's origin even under the remaining
+  // exempted modes.
+  if (dest_top_origin != main_frame->GetLastCommittedOrigin()) {
+    return false;
+  }
+
+  // Reject mismatches that CanCommitOriginAndUrl() would not catch when
+  // `dest_main_frame_origin` is unset (e.g., restored or failed
+  // LoadDataWithBaseURL entries whose data: URL is web-safe). Entries sharing
+  // a main-frame document always keep the same base_url_for_data_url (and
+  // non-data: virtual URL) across CloneAndReplace(), and a non-error main
+  // frame can never legitimately switch to a PAGE_TYPE_ERROR entry.
+  if (dest_nav_entry->GetBaseURLForDataURL() !=
+          last_nav_entry->GetBaseURLForDataURL() ||
+      (!dest_nav_entry->GetBaseURLForDataURL().is_empty() &&
+       !dest_nav_entry->GetVirtualURL().SchemeIs(url::kDataScheme) &&
+       dest_nav_entry->GetVirtualURL() != last_nav_entry->GetVirtualURL()) ||
+      (!main_frame->IsErrorDocument() &&
+       dest_nav_entry->GetPageType() == PAGE_TYPE_ERROR)) {
+    return false;
+  }
+
+  // Isolated error pages only run trustworthy code, and their entries may have
+  // an unset committed_origin() or a PAGE_TYPE_NORMAL page type after
+  // same-document updates. Mirror ValidateDidCommitParams() for same-document
+  // navigations by requiring an error document with an opaque origin.
+  // Non-isolated error pages intentionally fall through to
+  // CanCommitOriginAndUrl().
+  if (main_frame->ShouldBypassSecurityChecksForErrorPage(
+          /*navigation_request=*/nullptr)) {
+    return main_frame->IsErrorDocument() && dest_top_origin.opaque();
+  }
+  if (dest_main_frame_origin.has_value() &&
+      dest_top_origin.scheme() == url::kFileScheme &&
+      main_frame->GetOrCreateWebPreferences()
+          .allow_universal_access_from_file_urls) {
+    return true;
+  }
+  if (RenderProcessHost* main_frame_process = main_frame->GetProcess();
+      !main_frame_process->GetProcessLock().IsLockedToSite()) {
+    if (main_frame->was_loaded_from_load_data_with_base_url() &&
+        dest_main_frame_origin.has_value() &&
+        dest_nav_entry->GetPageType() == PAGE_TYPE_NORMAL &&
+        dest_nav_entry->GetBaseURLForDataURL().is_valid() &&
+        dest_top_url.SchemeIs(url::kDataScheme)) {
+      return true;
+    }
+    if (dest_main_frame_origin.has_value() && dest_top_origin.opaque() &&
+        ChildProcessSecurityPolicyImpl::GetInstance()
+            ->HasOriginCheckExemptionForWebView(main_frame_process->GetID(),
+                                                dest_top_origin)) {
+      return true;
+    }
+  }
 
   // Assume the change in main frame FrameNavigationEntry won't affect the
   // main frame's embedder-imposed isolation or sandbox status, since we
   // don't track those in FrameNavigationEntry.
   const EmbedderIsolationInfo& top_embedder_isolation_info =
-      GetMainFrame()
-          ->GetSiteInstance()
-          ->GetSiteInfo()
-          .embedder_isolation_info();
+      main_frame->GetSiteInstance()->GetSiteInfo().embedder_isolation_info();
   const bool is_top_sandboxed =
-      GetMainFrame()->GetSiteInstance()->GetSecurityPrincipal().IsSandboxed();
+      main_frame->GetSiteInstance()->GetSecurityPrincipal().IsSandboxed();
 
-  return GetMainFrame()->CanCommitOriginAndUrl(
+  return main_frame->CanCommitOriginAndUrl(
              dest_top_origin, dest_top_url,
              true /* is_same_document_navigation */,
              top_embedder_isolation_info,
@@ -16294,6 +16354,8 @@ bool RenderFrameHostImpl::ValidateDidCommitParams(
   // Error pages may sometimes commit a URL in the wrong process, which requires
   // an exception for the CanCommitOriginAndUrl() checks.  This is ok as long
   // as the origin is opaque.
+  // TODO(crbug.com/590196180): Share the isolated error page bypass logic with
+  // CanSubframeCommitOriginAndUrl() in a helper function.
   bool should_commit_error_page = false;
   bool bypass_checks_for_error_page = ShouldBypassSecurityChecksForErrorPage(
       navigation_request, &should_commit_error_page);
@@ -16568,6 +16630,9 @@ bool RenderFrameHostImpl::ValidateURLAndOrigin(
     const url::Origin& origin,
     bool is_same_document_navigation,
     NavigationRequest* navigation_request) {
+  // TODO(crbug.com/590196180): Share the bypass logic with
+  // CanSubframeCommitOriginAndUrl() in a helper function.
+
   // WebView's allow_universal_access_from_file_urls setting allows file origins
   // to access any other origin and bypass normal commit checks. If new
   // documents in the same process and origin may also bypass these checks after
