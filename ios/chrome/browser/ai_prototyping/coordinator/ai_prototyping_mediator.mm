@@ -973,10 +973,8 @@ std::string GetJournalLogsAsJson(actor::AggregatedJournal* journal) {
 }
 
 - (void)actorTask:(actor::ActorTaskId)taskID
-    requestUserTakeoverWithMessage:(NSString*)message
-                     startCallback:(ProceduralBlock)startCallback
-                completionCallback:(ActorTakeoverCallback)completionCallback {
-  CHECK(startCallback);
+    requestUserTakeoverWithPrompt:(std::optional<actor::TakeoverPrompt>)prompt
+               completionCallback:(ActorTakeoverCallback)completionCallback {
   CHECK(completionCallback);
   completionCallback(
       base::unexpected(actor::InterventionDelegateError::kUnsupported));

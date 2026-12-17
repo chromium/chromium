@@ -4,10 +4,10 @@
 
 #import "ios/chrome/browser/intelligence/bwg/coordinator/intervention/gemini_takeover_intervention.h"
 
+#import <optional>
 #import <utility>
 
 #import "base/check.h"
-#import "base/check_op.h"
 #import "base/notreached.h"
 #import "base/types/expected.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data.h"
@@ -32,31 +32,36 @@ ActuationInterventionData* SingleActionData(
   return [ActuationInterventionData rowItemWithActions:@[ action ]];
 }
 
+// Returns the active-takeover action letting the user hand control back.
+ActuationInterventionData* GiveBackActionData() {
+  return SingleActionData(
+      InterventionActionIdentifier::kContinue,
+      l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_GIVE_BACK_TASK_BUTTON),
+      l10n_util::GetNSString(IDS_IOS_ACTOR_HEADER_GIVE_BACK_BUTTON));
+}
+
 }  // namespace
 
 @implementation GeminiTakeoverIntervention {
-  // Non-empty prompt requested as a help-needed entry when started.
-  NSString* _message;
-  // Called when the user takes over, `nil` once called.
-  ProceduralBlock _startCallback;
+  // Confirmation prompt while waiting for the user to take over, or
+  // `std::nullopt` once takeover is active.
+  std::optional<actor::TakeoverPrompt> _prompt;
   ActorTakeoverCallback _completionCallback;
   ActuationInterventionData* _data;
 }
 
-- (instancetype)initWithMessage:(NSString*)message
-                  startCallback:(ProceduralBlock)startCallback
-             completionCallback:(ActorTakeoverCallback)completionCallback {
-  CHECK_GT(message.length, 0u);
-  CHECK(startCallback);
+- (instancetype)initWithPrompt:(std::optional<actor::TakeoverPrompt>)prompt
+            completionCallback:(ActorTakeoverCallback)completionCallback {
   CHECK(completionCallback);
   self = [super init];
   if (self) {
-    _message = [message copy];
-    _startCallback = startCallback;
+    _prompt = std::move(prompt);
     _completionCallback = completionCallback;
-    _data = SingleActionData(
-        InterventionActionIdentifier::kTakeOver,
-        l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_TAKE_OVER_TASK_BUTTON));
+    _data = _prompt ? SingleActionData(
+                          InterventionActionIdentifier::kTakeOver,
+                          l10n_util::GetNSString(
+                              IDS_IOS_ACTOR_WORKLOG_TAKE_OVER_TASK_BUTTON))
+                    : GiveBackActionData();
   }
   return self;
 }
@@ -69,7 +74,7 @@ ActuationInterventionData* SingleActionData(
 
 - (ActuationInterventionAction*)headerAction {
   // Before the user takes over, the header reveals the intervention instead.
-  return _startCallback ? nil : _data.actions.firstObject;
+  return _prompt ? nil : _data.actions.firstObject;
 }
 
 - (ProceduralBlock)handleAction:(ActuationInterventionAction*)action {
@@ -77,25 +82,11 @@ ActuationInterventionData* SingleActionData(
   // `notifyDidChange` publishes the swap to the give-back action.
   [self appendEntryWithItem:ActuationWorklogItemForUserResponse(action.title)];
   switch (action.identifier) {
-    case InterventionActionIdentifier::kTakeOver: {
-      // Swaps to the give-back action in place, keeping the takeover pending.
-      ProceduralBlock startCallback = std::exchange(_startCallback, nil);
-      CHECK(startCallback);
-      _data = SingleActionData(
-          InterventionActionIdentifier::kContinue,
-          l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_GIVE_BACK_TASK_BUTTON),
-          l10n_util::GetNSString(IDS_IOS_ACTOR_HEADER_GIVE_BACK_BUTTON));
-      [self notifyDidChange];
-      // Called last, as it may synchronously update the task.
-      startCallback();
+    case InterventionActionIdentifier::kTakeOver:
+      [self enterActiveTakeover];
       return nil;
-    }
-    case InterventionActionIdentifier::kContinue: {
-      ActorTakeoverCallback completionCallback = _completionCallback;
-      return ^{
-        completionCallback(base::ok());
-      };
-    }
+    case InterventionActionIdentifier::kContinue:
+      return [self completeTakeover];
     default:
       NOTREACHED();
   }
@@ -104,7 +95,31 @@ ActuationInterventionData* SingleActionData(
 #pragma mark - GeminiIntervention (Subclassing)
 
 - (void)didStart {
-  [self appendHelpNeededMessage:_message];
+  if (_prompt) {
+    [self appendHelpNeededMessage:_prompt->message()];
+  }
+}
+
+#pragma mark - Private
+
+// Transitions from the confirmation prompt to active takeover.
+- (void)enterActiveTakeover {
+  std::optional<actor::TakeoverPrompt> prompt =
+      std::exchange(_prompt, std::nullopt);
+  CHECK(prompt);
+  _data = GiveBackActionData();
+  [self notifyDidChange];
+  // Called last, as it may synchronously update the task.
+  prompt->start_callback()();
+}
+
+// Resolves the takeover when the user hands control back.
+- (ProceduralBlock)completeTakeover {
+  CHECK(!_prompt);
+  ActorTakeoverCallback completionCallback = _completionCallback;
+  return ^{
+    completionCallback(base::ok());
+  };
 }
 
 @end

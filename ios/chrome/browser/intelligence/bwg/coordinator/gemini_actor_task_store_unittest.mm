@@ -1706,6 +1706,61 @@ TEST_F(GeminiActorTaskStoreTest, TakeoverShowsGiveBackInMinimizedHeader) {
             actor::InterruptResponse::kTakeoverCompleted);
 }
 
+// Tests that requesting an immediate user takeover (unset prompt) skips
+// appending a help-needed entry, immediately presents the give-back action in
+// the worklog and minimized header, and completes when the user gives back
+// control.
+TEST_F(GeminiActorTaskStoreTest,
+       TakeoverWithoutPromptShowsGiveBackImmediately) {
+  AttachAndRegister();
+  const NSUInteger item_count = observer_.items.count;
+
+  __block std::optional<actor::InterventionDelegateResult<void>>
+      completion_result;
+  ActorTakeoverCallback completion_callback =
+      ^(actor::InterventionDelegateResult<void> result) {
+        completion_result = std::move(result);
+      };
+
+  [store_ actorTask:task_id_
+      requestUserTakeoverWithPrompt:std::nullopt
+                 completionCallback:completion_callback];
+
+  EXPECT_FALSE(completion_result.has_value());
+  EXPECT_EQ(observer_.items.count, item_count);
+
+  ASSERT_NE(observer_.intervention, nil);
+  EXPECT_EQ(observer_.intervention.type, ActuationInterventionType::kRow);
+  ASSERT_EQ(observer_.intervention.actions.count, 1u);
+  ActuationInterventionAction* give_back_action =
+      observer_.intervention.actions[0];
+  EXPECT_EQ(give_back_action.identifier,
+            InterventionActionIdentifier::kContinue);
+  EXPECT_NSEQ(
+      give_back_action.title,
+      l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_GIVE_BACK_TASK_BUTTON));
+
+  ActuationHeaderContent* minimized =
+      HeaderContent(ActuationWorklogDisplayModeMinimized);
+  EXPECT_EQ(minimized.interventionAction, give_back_action);
+  ASSERT_EQ(minimized.secondaryItems.count, 1u);
+  EXPECT_NSEQ(minimized.secondaryItems[0].identifier,
+              kActuationHeaderInterventionActionItemIdentifier);
+  EXPECT_NSEQ(minimized.secondaryItems[0].title,
+              l10n_util::GetNSString(IDS_IOS_ACTOR_HEADER_GIVE_BACK_BUTTON));
+
+  [store_ resolveInterventionWithAction:give_back_action];
+  EXPECT_EQ(observer_.intervention, nil);
+  EXPECT_FALSE(
+      HeaderContent(ActuationWorklogDisplayModeMinimized).interventionAction);
+  ASSERT_EQ(observer_.items.count, item_count + 1);
+  ExpectUserResponseItem(
+      observer_.items.lastObject,
+      l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_GIVE_BACK_TASK_BUTTON));
+  ASSERT_TRUE(completion_result.has_value());
+  EXPECT_TRUE(completion_result->has_value());
+}
+
 // Tests that pausing during the takeover prompt (`kWaitingOnUser`) replaces the
 // "Take over task" button with the paused card and resuming replies
 // `kPausedAndResumed`.

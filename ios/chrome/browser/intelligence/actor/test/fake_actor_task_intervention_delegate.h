@@ -102,13 +102,13 @@
 // Whether an unhandled clarification callback is currently pending.
 @property(nonatomic, readonly) BOOL hasPendingClarification;
 
-// Whether `actorTask:requestUserTakeoverWithMessage:startCallback:
-// completionCallback:` was called.
+// Whether `actorTask:requestUserTakeoverWithPrompt:completionCallback:` was
+// called.
 @property(nonatomic, readonly) BOOL requestUserTakeoverCalled;
 
-// The message received in the last
-// `actorTask:requestUserTakeoverWithMessage:startCallback:completionCallback:`
-// call, or nil if it was never called.
+// The prompt message received in the last
+// `actorTask:requestUserTakeoverWithPrompt:completionCallback:` call, or nil if
+// it was never called or was called without a prompt.
 @property(nonatomic, copy, readonly) NSString* userTakeoverMessage;
 
 // Whether an unhandled user takeover start callback is currently pending.

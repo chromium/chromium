@@ -7,6 +7,8 @@
 
 #import <Foundation/Foundation.h>
 
+#import <optional>
+
 #import "base/ios/block_types.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
 
@@ -20,6 +22,28 @@ struct SuggestionSelection {
   ActorFormSuggestion* suggestion = nil;
   // Whether the suggestion can be used in future calls to the tool.
   bool should_store_permission = false;
+};
+
+// Confirmation prompt shown before entering user takeover.
+class TakeoverPrompt {
+ public:
+  // `message` must be non-empty; `start_callback` must be non-nil.
+  TakeoverPrompt(NSString* message, ProceduralBlock start_callback);
+  TakeoverPrompt(const TakeoverPrompt&);
+  TakeoverPrompt& operator=(const TakeoverPrompt&);
+  TakeoverPrompt(TakeoverPrompt&&) noexcept;
+  TakeoverPrompt& operator=(TakeoverPrompt&&) noexcept;
+  ~TakeoverPrompt();
+
+  // Non-empty prompt message displayed to the user.
+  NSString* message() const { return message_; }
+  // Non-nil; runs at most once when the user accepts takeover (unlocking
+  // controlled tabs, optional if completing directly or failing).
+  ProceduralBlock start_callback() const { return start_callback_; }
+
+ private:
+  NSString* message_;
+  ProceduralBlock start_callback_;
 };
 
 }  // namespace actor
@@ -41,7 +65,7 @@ using ActorSuggestionSelectionCallback =
 using ActorNavigationConfirmationCallback =
     void (^)(actor::InterventionDelegateResult<bool>);
 
-// Receives the result of a user takeover prompt.
+// Receives the result of a user takeover.
 using ActorTakeoverCallback = void (^)(actor::InterventionDelegateResult<void>);
 
 // The ActorTask intervention delegate protocol (1-to-1). Used for blocking
@@ -92,17 +116,16 @@ using ActorTakeoverCallback = void (^)(actor::InterventionDelegateResult<void>);
     requestClarificationWithMessage:(NSString*)message
                            callback:(ActorClarificationCallback)callback;
 
-// Asks the user to take over control with `message` (corresponds to the Actor
-// Pause flow from Desktop). Both callbacks must be non-nil and each runs at
-// most once: `startCallback` when the user accepts takeover (unlocking
-// controlled tabs, optional if completing directly or failing), and
-// `completionCallback` when the user hands control back to resume the task or
-// with an error if the takeover cannot be presented. To abort, the user should
-// stop the execution.
+// Hands control to the user (corresponds to the Actor Pause flow from Desktop).
+// When `prompt` is set, prompts the user first and runs
+// `prompt->start_callback()` when the user accepts takeover; when unset, skips
+// the prompt and starts takeover immediately. `completionCallback` must be
+// non-nil and runs at most once: when the user hands control back to resume the
+// task or with an error if the takeover cannot be presented. To abort, the user
+// should stop the execution.
 - (void)actorTask:(actor::ActorTaskId)taskID
-    requestUserTakeoverWithMessage:(NSString*)message
-                     startCallback:(ProceduralBlock)startCallback
-                completionCallback:(ActorTakeoverCallback)completionCallback;
+    requestUserTakeoverWithPrompt:(std::optional<actor::TakeoverPrompt>)prompt
+               completionCallback:(ActorTakeoverCallback)completionCallback;
 
 @end
 

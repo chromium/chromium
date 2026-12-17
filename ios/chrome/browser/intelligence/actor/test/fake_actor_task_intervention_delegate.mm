@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/intelligence/actor/test/fake_actor_task_intervention_delegate.h"
 
+#import <optional>
+
 #import "base/check.h"
 #import "base/types/expected.h"
 
@@ -248,14 +250,17 @@
 }
 
 - (void)actorTask:(actor::ActorTaskId)taskID
-    requestUserTakeoverWithMessage:(NSString*)message
-                     startCallback:(ProceduralBlock)startCallback
-                completionCallback:(ActorTakeoverCallback)completionCallback {
-  CHECK(startCallback);
+    requestUserTakeoverWithPrompt:(std::optional<actor::TakeoverPrompt>)prompt
+               completionCallback:(ActorTakeoverCallback)completionCallback {
   CHECK(completionCallback);
   self.requestUserTakeoverCalled = YES;
-  self.userTakeoverMessage = message;
-  _takeoverStartCallback = [startCallback copy];
+  if (prompt) {
+    self.userTakeoverMessage = prompt->message();
+    _takeoverStartCallback = prompt->start_callback();
+  } else {
+    self.userTakeoverMessage = nil;
+    _takeoverStartCallback = nil;
+  }
   _takeoverCallback = [completionCallback copy];
 
   if (self.autoCompleteTakeover) {

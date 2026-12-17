@@ -7,6 +7,8 @@
 
 #import <Foundation/Foundation.h>
 
+#import <optional>
+
 #import "base/ios/block_types.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_intervention_delegate.h"
 
@@ -101,14 +103,14 @@ using GeminiInterventionAnswerCallback =
                               callback:
                                   (ActorSuggestionSelectionCallback)callback;
 
-// Takeover of the task by the user with prompt `message` (must be non-empty),
-// calling `startCallback` when the user takes over and `completionCallback`
-// when the user gives control back. The prompt stays in the worklog when
-// stopped.
-+ (GeminiIntervention*)takeoverWithMessage:(NSString*)message
-                             startCallback:(ProceduralBlock)startCallback
-                        completionCallback:
-                            (ActorTakeoverCallback)completionCallback;
+// Takeover of the task by the user. When `prompt` is set, shows its non-empty
+// message (kept in the worklog when stopped) with a confirmation action
+// running `prompt->start_callback()` before switching to the "Give back"
+// action; when unset, starts directly in active takeover. Calls
+// `completionCallback` when the user gives control back.
++ (GeminiIntervention*)
+    takeoverWithPrompt:(std::optional<actor::TakeoverPrompt>)prompt
+    completionCallback:(ActorTakeoverCallback)completionCallback;
 
 // Intervention displayed to the user. Must be overridden.
 @property(nonatomic, readonly) ActuationInterventionData* data;

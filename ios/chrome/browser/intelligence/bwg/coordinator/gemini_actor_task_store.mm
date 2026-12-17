@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_actor_task_store.h"
 
 #import <optional>
+#import <utility>
 
 #import "base/check.h"
 #import "base/check_op.h"
@@ -264,17 +265,13 @@ bool IsDuplicateOfLastItem(ActuationWorklogItem* item,
 }
 
 - (void)actorTask:(actor::ActorTaskId)taskID
-    requestUserTakeoverWithMessage:(NSString*)message
-                     startCallback:(ProceduralBlock)startCallback
-                completionCallback:(ActorTakeoverCallback)completionCallback {
-  CHECK(startCallback);
+    requestUserTakeoverWithPrompt:(std::optional<actor::TakeoverPrompt>)prompt
+               completionCallback:(ActorTakeoverCallback)completionCallback {
   CHECK(completionCallback);
-  CHECK_GT(message.length, 0u);
   CHECK(!_pendingIntervention, base::NotFatalUntil::M165);
   [self startIntervention:[GeminiIntervention
-                              takeoverWithMessage:message
-                                    startCallback:startCallback
-                               completionCallback:completionCallback]];
+                              takeoverWithPrompt:std::move(prompt)
+                              completionCallback:completionCallback]];
 }
 
 #pragma mark - ActorTaskActionHandler

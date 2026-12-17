@@ -708,9 +708,10 @@ void ActorTask::ShowInterruptTakeover(const TakeoverInterrupt& takeover) {
           &ActorTask::OnInterruptTakeoverStarted,
           operation_weak_ptr_factory_.GetWeakPtr(), waiting_on_user_->id)));
   [intervention_delegate_ actorTask:task_id_
-      requestUserTakeoverWithMessage:base::SysUTF8ToNSString(takeover.message)
-                       startCallback:start_callback
-                  completionCallback:completion_callback];
+      requestUserTakeoverWithPrompt:TakeoverPrompt(base::SysUTF8ToNSString(
+                                                       takeover.message),
+                                                   start_callback)
+                 completionCallback:completion_callback];
 }
 
 void ActorTask::OnInterruptTakeoverStarted(uint64_t wait_id) {

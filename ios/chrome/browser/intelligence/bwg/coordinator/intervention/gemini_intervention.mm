@@ -4,6 +4,9 @@
 
 #import "ios/chrome/browser/intelligence/bwg/coordinator/intervention/gemini_intervention.h"
 
+#import <optional>
+#import <utility>
+
 #import "base/check.h"
 #import "base/check_op.h"
 #import "base/notreached.h"
@@ -57,14 +60,11 @@
                                                            callback:callback];
 }
 
-+ (GeminiIntervention*)takeoverWithMessage:(NSString*)message
-                             startCallback:(ProceduralBlock)startCallback
-                        completionCallback:
-                            (ActorTakeoverCallback)completionCallback {
-  return
-      [[GeminiTakeoverIntervention alloc] initWithMessage:message
-                                            startCallback:startCallback
-                                       completionCallback:completionCallback];
++ (GeminiIntervention*)
+    takeoverWithPrompt:(std::optional<actor::TakeoverPrompt>)prompt
+    completionCallback:(ActorTakeoverCallback)completionCallback {
+  return [[GeminiTakeoverIntervention alloc] initWithPrompt:std::move(prompt)
+                                         completionCallback:completionCallback];
 }
 
 - (void)startWithDelegate:(id<GeminiInterventionDelegate>)delegate {
