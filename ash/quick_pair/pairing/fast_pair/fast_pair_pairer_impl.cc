@@ -29,11 +29,11 @@
 #include "base/memory/ptr_util.h"
 #include "chromeos/ash/services/quick_pair/public/cpp/fast_pair_message_type.h"
 #include "components/cross_device/logging/logging.h"
+#include "crypto/random.h"
 #include "device/bluetooth/bluetooth_adapter.h"
 #include "device/bluetooth/bluetooth_device.h"
 #include "device/bluetooth/floss/floss_features.h"
 #include "device/bluetooth/public/cpp/bluetooth_address.h"
-#include "third_party/boringssl/src/include/openssl/rand.h"
 
 namespace {
 
@@ -608,7 +608,7 @@ void FastPairPairerImpl::OnIsDeviceSavedToAccount(
 
 void FastPairPairerImpl::WriteAccountKey() {
   std::array<uint8_t, 16> account_key;
-  RAND_bytes(account_key.data(), account_key.size());
+  crypto::RandBytes(account_key);
   account_key[0] = 0x04;
 
   if (device_->protocol() == Protocol::kFastPairInitial) {

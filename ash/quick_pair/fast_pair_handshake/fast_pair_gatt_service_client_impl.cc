@@ -11,9 +11,11 @@
 #include "ash/quick_pair/common/constants.h"
 #include "ash/quick_pair/common/fast_pair/fast_pair_metrics.h"
 #include "ash/quick_pair/fast_pair_handshake/fast_pair_data_encryptor.h"
+#include "base/containers/span.h"
 #include "base/memory/ptr_util.h"
 #include "base/time/time.h"
 #include "components/cross_device/logging/logging.h"
+#include "crypto/random.h"
 #include "device/bluetooth/bluetooth_device.h"
 #include "device/bluetooth/bluetooth_gatt_connection.h"
 #include "device/bluetooth/bluetooth_gatt_notify_session.h"
@@ -21,7 +23,6 @@
 #include "device/bluetooth/bluetooth_remote_gatt_service.h"
 #include "device/bluetooth/public/cpp/bluetooth_address.h"
 #include "device/bluetooth/public/cpp/bluetooth_uuid.h"
-#include "third_party/boringssl/src/include/openssl/rand.h"
 
 namespace {
 
@@ -42,7 +43,7 @@ constexpr size_t kMessageGroupIndex = 8;
 constexpr size_t kMessageCodeIndex = 9;
 constexpr size_t kDataIdOrSizeIndex = 10;
 constexpr size_t kAdditionalDataStartIndex = 11;
-constexpr uint8_t kAdditionalDataMaxSizeBytes = 5;
+constexpr size_t kAdditionalDataMaxSizeBytes = 5;
 
 // Personalized Name data request constants.
 constexpr uint8_t kPersonalizedNameDataId = 0x10;
@@ -229,17 +230,13 @@ const std::array<uint8_t, kBlockByteSize> CreateActionRequest(
   if (flags == kActionRequestDeviceActionFlags) {
     // `data_id_or_size` will contain the additional data size in this case.
     if (data_id_or_size.value() < kAdditionalDataMaxSizeBytes) {
-      auto start_it =
-          std::next(std::begin(request),
-                    kAdditionalDataStartIndex + additional_data.value().size());
-      auto end_it = std::next(
-          start_it, kAdditionalDataMaxSizeBytes - data_id_or_size.value());
-      RAND_bytes(&(*start_it), std::distance(start_it, end_it));
+      crypto::RandBytes(base::span(request).subspan(
+          kAdditionalDataStartIndex + additional_data.value().size(),
+          kAdditionalDataMaxSizeBytes - data_id_or_size.value()));
     }
   } else {
-    auto start_it = std::next(std::begin(request), kAdditionalDataStartIndex);
-    auto end_it = std::next(start_it, kAdditionalDataMaxSizeBytes);
-    RAND_bytes(&(*start_it), std::distance(start_it, end_it));
+    crypto::RandBytes(base::span(request).subspan(kAdditionalDataStartIndex,
+                                                  kAdditionalDataMaxSizeBytes));
   }
 
   return request;
@@ -725,7 +722,7 @@ FastPairGattServiceClientImpl::CreateRequest(
     const std::string& provider_address,
     const std::string& seekers_address) {
   std::array<uint8_t, kBlockByteSize> data_to_write;
-  RAND_bytes(data_to_write.data(), kBlockByteSize);
+  crypto::RandBytes(data_to_write);
 
   data_to_write[0] = message_type;
   data_to_write[1] = flags;
@@ -751,7 +748,7 @@ const std::array<uint8_t, kBlockByteSize>
 FastPairGattServiceClientImpl::CreatePasskeyBlock(uint8_t message_type,
                                                   uint32_t passkey) {
   std::array<uint8_t, kBlockByteSize> data_to_write;
-  RAND_bytes(data_to_write.data(), kBlockByteSize);
+  crypto::RandBytes(data_to_write);
 
   data_to_write[0] = message_type;
 
@@ -1090,7 +1087,7 @@ void FastPairGattServiceClientImpl::OnWritePersonalizedNameRequest(
     FastPairDataEncryptor* fast_pair_data_encryptor) {
   CD_LOG(VERBOSE, Feature::FP) << __func__;
   std::array<uint8_t, kNonceSizeBytes> nonce;
-  RAND_bytes(nonce.data(), kNonceSizeBytes);
+  crypto::RandBytes(nonce);
   const std::vector<uint8_t> name_bytes(name.begin(), name.end());
 
   const std::vector<uint8_t> additional_data_packet =
