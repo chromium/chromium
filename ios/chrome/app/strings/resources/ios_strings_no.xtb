@@ -999,6 +999,7 @@
 <translation id="4145507240503767005"><ph name="SEARCH_ENGINE_NAME" />, <ph name="SEARCH_ENGINE_DOMAIN" /></translation>
 <translation id="4147897805161313378">Google Foto</translation>
 <translation id="4152011295694446843">Her finner du bokmerkene dine</translation>
+<translation id="4154323711269699738">Oppgaven er satt på pause</translation>
 <translation id="4154753961803534698">Søk med kameraet</translation>
 <translation id="4158491215857439601">Passordlagring</translation>
 <translation id="4159430626587776301">Se anmeldelser av produkter du nylig har sett på</translation>
@@ -1557,6 +1558,7 @@ Handoff må også være aktivert i Generelt-delen av Innstillinger, og enhetene 
 <translation id="5857770089550859117">Det kreves en passordfrase for å starte synkroniseringen.</translation>
 <translation id="5859715514067755465">Fremover</translation>
 <translation id="5860491529813859533">Slå på</translation>
+<translation id="5866363217037791319">Avslutt oppgaven</translation>
 <translation id="5868644772996939262">Fyll ut passord og passnøkler automatisk</translation>
 <translation id="5887400589839399685">Kortet er lagret</translation>
 <translation id="5888889603768021126">Logget på med</translation>
@@ -1721,6 +1723,7 @@ Handoff må også være aktivert i Generelt-delen av Innstillinger, og enhetene 
 <translation id="6351147166808964033">Åpne fanevelgeren</translation>
 <translation id="63519665078626091">For å bruke Nettinspektør, koble til Safari på datamaskinen med en kabel og åpne iPad på Utvikle-menyen. Du kan aktivere denne menyen i Avansert-delen i Safari-innstillingene på datamaskinen.</translation>
 <translation id="6354695695659930684">Fyller ut passordet</translation>
+<translation id="6355632359041940003">Ta over oppgaven</translation>
 <translation id="6355820183143562453">Skjul «Prissporing»-kortet</translation>
 <translation id="6355820205320395730">Svake passord er enkle å gjette. Sørg for at du lager sterke passord. <ph name="BEGIN_LINK" />Se flere sikkerhetstips.<ph name="END_LINK" /></translation>
 <translation id="6357455205205567365">Logg på for å få tilgang til alt innholdet ditt, for eksempel passord og bokmerker.</translation>

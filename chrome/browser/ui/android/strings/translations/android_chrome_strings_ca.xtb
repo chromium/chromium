@@ -726,7 +726,6 @@ Només les persones que sàpiguen la teva frase de contrasenya podran llegir les
 <translation id="38258275871320156">Només disponible per a finestres petites</translation>
 <translation id="3826529618131025925">Full inferior d'ajuda i orientació per activar les notificacions de consells</translation>
 <translation id="3845098929839618392">Obre en una pestanya d'incògnit</translation>
-<translation id="3847319713229060696">Ajuda a millorar la seguretat al web per a tothom</translation>
 <translation id="385051799172605136">Enrere</translation>
 <translation id="3851464569313827017"><ph name="SITE_ETLD_PLUS_ONE" /> insereix contingut de <ph name="IFRAME_ETLD_PLUS_ONE" /></translation>
 <translation id="3856096718352044181">Verifica que aquest és un proveïdor vàlid o torna-ho a provar més tard</translation>
@@ -2094,7 +2093,6 @@ Per canviar aquesta opció de configuració, <ph name="BEGIN_LINK" />suprimeix l
 <translation id="8890668505403261809">Cerca a les pestanyes d'incògnit</translation>
 <translation id="8892234476517513962">Ja has iniciat la sessió</translation>
 <translation id="8894890673032951011"><ph name="TAB_TITLE" />, pestanya d'incògnit de gravació seleccionada</translation>
-<translation id="8898822736010347272">Envia a Google els URL d'algunes pàgines que visites, informació limitada del sistema i part del contingut de les pàgines per ajudar a detectar amenaces noves i protegir tothom al web.</translation>
 <translation id="8903921497873541725">Amplia el zoom</translation>
 <translation id="8909135823018751308">Comparteix...</translation>
 <translation id="8918299437379122615">Comparteix l'enllaç a la pàgina de resultats de la cerca per a: <ph name="SEARCH_QUERY" />. Font: <ph name="PAGE_URL" />.</translation>

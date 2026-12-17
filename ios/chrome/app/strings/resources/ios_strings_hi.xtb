@@ -999,6 +999,7 @@
 <translation id="4145507240503767005"><ph name="SEARCH_ENGINE_NAME" />, <ph name="SEARCH_ENGINE_DOMAIN" /></translation>
 <translation id="4147897805161313378">Google Photos</translation>
 <translation id="4152011295694446843">आपको अपने बुकमार्क यहां मिलेंगे</translation>
+<translation id="4154323711269699738">टास्क रोका गया</translation>
 <translation id="4154753961803534698">कैमरे की मदद से खोजें</translation>
 <translation id="4158491215857439601">Password Manager</translation>
 <translation id="4159430626587776301">हाल ही में ब्राउज़ किए गए प्रॉडक्ट की समीक्षाएं देखें</translation>
@@ -1557,6 +1558,7 @@ Handoff को Settings के General अनुभाग में भी स�
 <translation id="5857770089550859117">सिंक शुरू करने के लिए पासफ़्रेज़ ज़रूरी है</translation>
 <translation id="5859715514067755465">आगे बढ़ें</translation>
 <translation id="5860491529813859533">चालू करें</translation>
+<translation id="5866363217037791319">टास्क बंद करें</translation>
 <translation id="5868644772996939262">Autofill passwords and passkeys</translation>
 <translation id="5887400589839399685">कार्ड सेव किया गया</translation>
 <translation id="5888889603768021126">इससे साइन इन किया है</translation>
@@ -1721,6 +1723,7 @@ Handoff को Settings के General अनुभाग में भी स�
 <translation id="6351147166808964033">टैब बदलने की सुविधा चालू करें</translation>
 <translation id="63519665078626091">Web Inspector का इस्तेमाल करने के लिए, अपने कंप्यूटर पर केबल की मदद से Safari से कनेक्ट करें और Develop मेन्यू से अपने iPad को ऐक्सेस करें. आपके पास कंप्यूटर पर Safari की सेटिंग के Advanced सेक्शन में जाकर, develop मेन्यू को चालू करने का विकल्प होता है.</translation>
 <translation id="6354695695659930684">पासवर्ड भरा जा रहा है</translation>
+<translation id="6355632359041940003">टास्क अपने कंट्रोल में लें</translation>
 <translation id="6355820183143562453">'कीमत को ट्रैक करने की सुविधा' कार्ड छिपाएं</translation>
 <translation id="6355820205320395730">कमज़ोर पासवर्ड आसानी से हैक किए जा सकते हैं. पक्का करें कि आपने मज़बूत पासवर्ड बनाए हैं. <ph name="BEGIN_LINK" />सुरक्षा से जुड़ी और सलाह देखें.<ph name="END_LINK" /></translation>
 <translation id="6357455205205567365">पासवर्ड, बुकमार्क वगैरह ऐक्सेस करने के लिए साइन इन करें.</translation>

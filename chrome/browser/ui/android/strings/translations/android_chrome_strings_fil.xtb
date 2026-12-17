@@ -725,7 +725,6 @@ Ang taong may passphrase mo lang ang makakabasa ng iyong naka-encrypt na data. H
 <translation id="38258275871320156">Available lang para sa maliliit na window</translation>
 <translation id="3826529618131025925">Bottom sheet ng tulong at gabay sa pag-opt in sa Mga Tip</translation>
 <translation id="3845098929839618392">Buksan sa Incognito tab</translation>
-<translation id="3847319713229060696">Tumulong na pahusayin ang seguridad sa web para sa lahat</translation>
 <translation id="385051799172605136">Bumalik</translation>
 <translation id="3851464569313827017">Nag-e-embed ang <ph name="SITE_ETLD_PLUS_ONE" /> ng content mula sa <ph name="IFRAME_ETLD_PLUS_ONE" /></translation>
 <translation id="3856096718352044181">Paki-verify na valid na provider ito o subukan ulit sa ibang pagkakataon</translation>
@@ -2092,7 +2091,6 @@ Para baguhin ang setting na ito, <ph name="BEGIN_LINK" />i-delete ang data sa Ch
 <translation id="8890668505403261809">Maghanap sa iyong mga tab na Incognito</translation>
 <translation id="8892234476517513962">Naka-sign in ka na</translation>
 <translation id="8894890673032951011"><ph name="TAB_TITLE" />, Piniling Nagre-record na Tab na Incognito</translation>
-<translation id="8898822736010347272">Nagpapadala ng mga URL ng ilang page na binibisita mo, limitadong impormasyon ng system, at ilang content ng page sa Google, para makatulong na tumuklas ng mga bagong banta at protektahan ang lahat ng nasa web.</translation>
 <translation id="8903921497873541725">Mag-zoom in</translation>
 <translation id="8909135823018751308">Ibahagi…</translation>
 <translation id="8918299437379122615">I-share ang link sa page ng mga resulta ng search para sa: <ph name="SEARCH_QUERY" />. Source: <ph name="PAGE_URL" /></translation>

@@ -999,6 +999,7 @@
 <translation id="4145507240503767005"><ph name="SEARCH_ENGINE_NAME" />, <ph name="SEARCH_ENGINE_DOMAIN" /></translation>
 <translation id="4147897805161313378">Google Photos</translation>
 <translation id="4152011295694446843">You'll find your bookmarks here</translation>
+<translation id="4154323711269699738">Task paused</translation>
 <translation id="4154753961803534698">Search with camera</translation>
 <translation id="4158491215857439601">Password Manager</translation>
 <translation id="4159430626587776301">See reviews for products that you've recently browsed</translation>
@@ -1557,6 +1558,7 @@ Handoff must also be enabled in the General section of Settings, and your device
 <translation id="5857770089550859117">Passphrase required to start sync.</translation>
 <translation id="5859715514067755465">Forward</translation>
 <translation id="5860491529813859533">Turn on</translation>
+<translation id="5866363217037791319">End task</translation>
 <translation id="5868644772996939262">AutoFill Passwords and Passkeys</translation>
 <translation id="5887400589839399685">Card saved</translation>
 <translation id="5888889603768021126">Signed in with</translation>
@@ -1721,6 +1723,7 @@ Handoff must also be enabled in the General section of Settings, and your device
 <translation id="6351147166808964033">Enter Tab Switcher</translation>
 <translation id="63519665078626091">To use the Web Inspector, connect to Safari on your computer using a cable and access your iPad from the Develop menu. You can enable the Develop menu in the Advanced section of Safari settings on your computer.</translation>
 <translation id="6354695695659930684">Filling password</translation>
+<translation id="6355632359041940003">Take over task</translation>
 <translation id="6355820183143562453">Hide price tracking card</translation>
 <translation id="6355820205320395730">Weak passwords are easy to guess. Make sure that you’re creating strong passwords. <ph name="BEGIN_LINK" />See more security tips.<ph name="END_LINK" /></translation>
 <translation id="6357455205205567365">Sign in to get all your stuff like passwords, bookmarks and more.</translation>

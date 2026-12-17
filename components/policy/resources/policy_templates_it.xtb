@@ -801,6 +801,7 @@ Se non viene configurata, il selettore di emoji verrà attivato per gli utenti n
       Questa policy è deprecata. Usa la policy <ph name="DEVICE_PRINTERS_POLICY_NAME" />.</translation>
 <translation id="1509692106376861764">Questa norma non è più supportata a partire dalla versione 29 di <ph name="PRODUCT_NAME" />.</translation>
 <translation id="1509839615768187049">Utilizza sempre il client DNS integrato</translation>
+<translation id="1511498704766927420">Non segnalare gli eventi relativi alla sessione di <ph name="CLASS_TOOLS_NAME" /></translation>
 <translation id="1514888685242892912">Attiva <ph name="PRODUCT_NAME" /></translation>
 <translation id="1514959848081381646">Questa policy controlla le integrazioni di AI Mode di Google nella barra degli indirizzi e nella casella di ricerca della pagina Nuova scheda.
 
@@ -1336,12 +1337,6 @@ Indipendentemente dal valore, l'utente potrà decidere se mantenere o meno i dat
 
 Questa policy non ha effetto se l'opzione per mantenere i dati di navigazione esistenti non è disponibile. Questo accade se viene applicata in modo forzato la separazione dei profili aziendali o se i dati provengono da un profilo già gestito.
 </translation>
-<translation id="1795105105645381965">
-      Se la policy viene impostata su Attivata (True), <ph name="PRODUCT_NAME" /> chiede il consenso degli utenti gestiti prima di condividere gli indicatori dei dispositivi sui dispositivi non gestiti per ottenere l'accesso.
-
-      Se la policy viene impostata su Disattivata (False) o se non viene configurata, <ph name="PRODUCT_NAME" /> non può raccogliere gli indicatori dei dispositivi.
-
-      Alcuni esempi di indicatori dei dispositivi includono, a titolo esemplificativo, informazioni sul sistema operativo, registro e presenza di file.</translation>
 <translation id="1797233582739332495">Mostra all'utente un messaggio ricorrente che indica che è necessario un riavvio</translation>
 <translation id="1798559516913615713">Durata della cache del GPO</translation>
 <translation id="1803646570632580723">Lista di app fissate da visualizzare in Avvio applicazioni</translation>
@@ -7615,17 +7610,6 @@ Nota: questa policy non viene applicata alle modalità ospite o Incognito.</tran
 
       Questa policy è deprecata. Usa la policy <ph name="USER_PRINTERS_ALLOWED" />.
       </translation>
-<translation id="5582570632838248297">Confronta schede è uno strumento basato sull'AI per confrontare le informazioni nelle schede di un utente. Ad esempio, la funzionalità può essere offerta all'utente quando sono aperte più schede con prodotti in una categoria simile.
-
-0 = Consente di utilizzare la funzionalità e permette al contempo a Google di utilizzare i dati pertinenti per migliorare i propri modelli di AI. A seconda della funzionalità, tra i dati pertinenti sono inclusi prompt, input, output, materiali originali e feedback scritto. Potrebbero anche essere esaminati da persone per migliorare i modelli di AI. 0 è il valore predefinito, ad eccezione dei casi riportati di seguito.
-
-1 = Consente di utilizzare la funzionalità, ma non consente a Google di migliorare i modelli utilizzando i contenuti degli utenti (inclusi prompt, input, output, materiali originali e feedback scritto). 1 è il valore predefinito per gli utenti aziendali gestiti da <ph name="GOOGLE_ADMIN_CONSOLE_PRODUCT_NAME" /> e per gli account Education gestiti da <ph name="GOOGLE_WORKSPACE_PRODUCT_NAME" />.
-
-2 = Non consente di utilizzare la funzionalità.
-
-Se la policy non viene configurata, il relativo comportamento viene determinato dalla policy <ph name="GEN_AI_DEFAULT_SETTINGS_POLICY_NAME" />.
-
-Per ulteriori informazioni sulla gestione dei dati per le funzionalità di AI generativa, visita la pagina https://support.google.com/chrome/a?p=generative_ai_settings.</translation>
 <translation id="5583806683960333345">Se questa impostazione viene attivata, gli utenti potranno utilizzare il tethering istantaneo, che consente al loro telefono Google di condividere i dati mobili con il dispositivo.
 
       Se questa impostazione viene disattivata, gli utenti non potranno utilizzare il tethering istantaneo.
@@ -10387,6 +10371,7 @@ Il supporto di questa impostazione delle policy terminerà con <ph name="PRODUCT
 
       Se la policy non viene configurata, si applica la policy <ph name="ASK_WINDOW_PLACEMENT_POLICY_NAME" />, ma gli utenti possono cambiare l'impostazione.</translation>
 <translation id="7238335422094660594">Attiva il provider di <ph name="UIA_NAME" />.</translation>
+<translation id="7239488312666138853">Segnala gli eventi relativi alla sessione di <ph name="CLASS_TOOLS_NAME" /></translation>
 <translation id="7241007908714447207">Consenti alle origini delle app web isolate di chiedere di connettersi ai lettori di smart card.</translation>
 <translation id="7241016798422122577">Attiva i controlli con il volto nella schermata di accesso</translation>
 <translation id="7244600351241637530">Se questa impostazione viene attivata, gli utenti che hanno già attivato Phone Hub possono visualizzare e scaricare su ChromeOS foto e video recenti acquisiti sul proprio telefono.
@@ -11610,6 +11595,13 @@ Per saperne di più sulla gestione dei dati per le funzionalità di AI generativ
 <translation id="8050080920415773384">Stampa nativa</translation>
 <translation id="8056237304861875584">Consenti l'attivazione della continuazione di attività Phone Hub</translation>
 <translation id="8056273037819805106">Verranno usate le credenziali di accesso di <ph name="PRODUCT_OS_NAME" /> per l'autenticazione della rete su un proxy gestito.</translation>
+<translation id="8056285250219133363">Consente di segnalare gli eventi di inizio e fine sessione di <ph name="CLASS_TOOLS_NAME" /> per gli utenti affiliati.
+
+Se la policy viene impostata su True, viene segnalato un evento quando inizia una sessione di <ph name="CLASS_TOOLS_NAME" /> a cui l'utente partecipa come studente e un altro quando termina. Ogni evento include l'ID sessione, l'ora di inizio della sessione registrata dal server <ph name="CLASS_TOOLS_NAME" /> e la durata prevista della sessione. Un evento finale include anche il motivo per cui la sessione è terminata, ad esempio l'insegnante l'ha terminata, l'orario programmato è scaduto o l'utente si è disconnesso prima della fine.
+
+Se la policy viene impostata su False o se non viene configurata, gli eventi relativi alla sessione di <ph name="CLASS_TOOLS_NAME" /> non vengono segnalati.
+
+Questa policy si applica solo agli utenti che hanno <ph name="CLASS_TOOLS_NAME" /> attivato come studenti tramite la policy <ph name="CLASS_MANAGEMENT_ENABLED_POLICY_NAME" />.</translation>
 <translation id="8056800559672904373">Un account gestito deve essere un account principale e non deve avere account secondari. L'importazione dei dati di navigazione esistenti è consentita al momento della creazione del profilo</translation>
 <translation id="8059164285174960932">URL su cui i client di accesso remoto dovrebbero ottenere il token di autenticazione</translation>
 <translation id="8059262352692096329">Elenco di pattern URL. Le richieste di rete inoltrate da siti web pubblicati da origini corrispondenti al dispositivo locale non sono soggette ai controlli di <ph name="LOCAL_NETWORK_ACCESS" />.
@@ -13428,6 +13420,13 @@ Se non viene attivata, il fumetto di selezione dei metodi di immissione è nasco
       Se la policy viene disattivata, <ph name="PRODUCT_NAME" /> non consente una nuova installazione delle estensioni né il loro aggiornamento. La policy non ha effetti su <ph name="PRODUCT_NAME" /> 78 e successivi.
 
       Se la policy non viene impostata, è attivata per <ph name="PRODUCT_NAME" /> da 73 a 75 e disattivata per <ph name="PRODUCT_NAME" /> 76 e 77.</translation>
+<translation id="93970466163985958">Se la policy viene impostata su Attivata o se non viene configurata, l'ottimizzazione WPAD (Web Proxy Autodiscovery Protocol) viene attivata in <ph name="PRODUCT_NAME" />.
+
+      Se viene impostata su Disattivata, l'ottimizzazione WPAD viene disattivata, aumentando così i tempi di attesa da parte di <ph name="PRODUCT_NAME" /> dei server WPAD basati su DNS.
+
+      Indipendentemente dal fatto che questa policy sia impostata o meno, gli utenti non possono modificare l'impostazione di ottimizzazione WPAD.
+
+      Su <ph name="ANDROID_NAME" />, questa policy ha effetto solo quando il rilevamento automatico del proxy è attivo, ad esempio tramite la policy <ph name="PROXY_SETTINGS_POLICY_NAME" />.</translation>
 <translation id="93985900824506396">Le suite di crittografia 3DES saranno disattivate in TLS</translation>
 <translation id="940706688964479124">Elenco dei tipi di file che dovrebbero essere aperti automaticamente al termine del download</translation>
 <translation id="942977875497446094">Apri automaticamente il browser all'avvio</translation>

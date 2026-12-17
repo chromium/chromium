@@ -999,6 +999,7 @@
 <translation id="4145507240503767005"><ph name="SEARCH_ENGINE_NAME" />, <ph name="SEARCH_ENGINE_DOMAIN" /></translation>
 <translation id="4147897805161313378">Google Fotók</translation>
 <translation id="4152011295694446843">Itt láthatja majd a könyvjelzőit</translation>
+<translation id="4154323711269699738">Feladat szüneteltetve</translation>
 <translation id="4154753961803534698">Keresés kamerával</translation>
 <translation id="4158491215857439601">Jelszókezelő</translation>
 <translation id="4159430626587776301">A legutóbb megtekintett termékekről szóló vélemények megtekintése</translation>
@@ -1557,6 +1558,7 @@ Az Átadást engedélyezni kell a Beállítások általános részében is, és 
 <translation id="5857770089550859117">A szinkronizálás megkezdéséhez összetett jelszó megadása szükséges.</translation>
 <translation id="5859715514067755465">Előre</translation>
 <translation id="5860491529813859533">Bekapcsolás</translation>
+<translation id="5866363217037791319">Feladat befejezése</translation>
 <translation id="5868644772996939262">Jelszavak és azonosítókulcsok automatikus kitöltése</translation>
 <translation id="5887400589839399685">Kártya elmentve</translation>
 <translation id="5888889603768021126">Bejelentkezve a következővel:</translation>
@@ -1721,6 +1723,7 @@ Az Átadást engedélyezni kell a Beállítások általános részében is, és 
 <translation id="6351147166808964033">Lapváltó megnyitása</translation>
 <translation id="63519665078626091">A Web Inspector használatához kábel használatával csatlakozzon a Safarihoz számítógépén, és a nyissa meg a Fejlesztés menüt iPad eszközén. A Fejlesztés menüt a Safari beállításainak Haladó szakaszában engedélyezheti számítógépén.</translation>
 <translation id="6354695695659930684">Jelszó kitöltése…</translation>
+<translation id="6355632359041940003">Feladat átvétele</translation>
 <translation id="6355820183143562453">Az árfigyelési kártya elrejtése</translation>
 <translation id="6355820205320395730">A gyenge jelszavakat könnyű kitalálni. Figyeljen arra, hogy erős jelszavakat hozzon létre. <ph name="BEGIN_LINK" />Itt további biztonsági tippeket talál.<ph name="END_LINK" /></translation>
 <translation id="6357455205205567365">Jelentkezzen be, hogy hozzáférhessen a jelszavaihoz, a könyvjelzőihez és egyebekhez.</translation>

@@ -726,7 +726,6 @@
 <translation id="38258275871320156">Зөвхөн жижиг цонхонд боломжтой</translation>
 <translation id="3826529618131025925">Зөвлөгөөний мэдэгдэлд нэгдэх тусламж, удирдамжийн доод хүснэгт</translation>
 <translation id="3845098929839618392">Нууцлалтай табд нээнэ үү</translation>
-<translation id="3847319713229060696">Хүн бүрийн төлөө вебийн аюулгүй байдлыг сайжруулахад туслах</translation>
 <translation id="385051799172605136">Буцах</translation>
 <translation id="3851464569313827017"><ph name="SITE_ETLD_PLUS_ONE" /> <ph name="IFRAME_ETLD_PLUS_ONE" />-с контент оруулна</translation>
 <translation id="3856096718352044181">Энэ нь хүчинтэй нийлүүлэгч болохыг бататгах эсвэл дараа дахин оролдоно уу</translation>
@@ -2094,7 +2093,6 @@ Tаны Google бүртгэл <ph name="BEGIN_LINK" />history.google.com<ph name
 <translation id="8890668505403261809">Нууцлалтай табуудаасаа хайх</translation>
 <translation id="8892234476517513962">Та аль хэдийн нэвтэрсэн байна</translation>
 <translation id="8894890673032951011"><ph name="TAB_TITLE" />, Сонгогдож, бичлэг хийж буй нууцлалтай таб</translation>
-<translation id="8898822736010347272">Шинэ аюул заналыг олж илрүүлэх болон веб дээрх бүх хүнийг хамгаалахад туслахын тулд таны зочилдог зарим хуудасны URL, системийн хязгаарлагдмал мэдээлэл болон хуудасны зарим контентыг Google рүү илгээдэг.</translation>
 <translation id="8903921497873541725">Томруулж харах</translation>
 <translation id="8909135823018751308">Мэдээллийг хуваалцах ...</translation>
 <translation id="8918299437379122615">Дараах асуулгын хайлтын илэрцийн хуудасны холбоосыг хуваалцана уу: <ph name="SEARCH_QUERY" />. Эх сурвалж: <ph name="PAGE_URL" /></translation>

@@ -999,6 +999,7 @@
 <translation id="4145507240503767005"><ph name="SEARCH_ENGINE_NAME" />, <ph name="SEARCH_ENGINE_DOMAIN" /></translation>
 <translation id="4147897805161313378">Google Fotos</translation>
 <translation id="4152011295694446843">Seus favoritos aparecem aqui</translation>
+<translation id="4154323711269699738">Tarefa pausada</translation>
 <translation id="4154753961803534698">Pesquisar com a câmera</translation>
 <translation id="4158491215857439601">Gerenciador de Senhas</translation>
 <translation id="4159430626587776301">Veja avaliações de produtos que você pesquisou recentemente</translation>
@@ -1557,6 +1558,7 @@ A "Transição" também deve ser ativada na seção "Geral" das configurações.
 <translation id="5857770089550859117">É necessário ter uma senha longa para iniciar a sincronização.</translation>
 <translation id="5859715514067755465">Avançar</translation>
 <translation id="5860491529813859533">Ativar</translation>
+<translation id="5866363217037791319">Encerrar tarefa</translation>
 <translation id="5868644772996939262">Preenchimento automático de senhas e chaves de acesso</translation>
 <translation id="5887400589839399685">Cartão salvo</translation>
 <translation id="5888889603768021126">Login feito com</translation>
@@ -1721,6 +1723,7 @@ A "Transição" também deve ser ativada na seção "Geral" das configurações.
 <translation id="6351147166808964033">Entrar no Seletor de guias</translation>
 <translation id="63519665078626091">Para usar o Web Inspector, conecte-se ao Safari no computador usando um cabo e acesse o iPad no menu de desenvolvimento. Você pode ativar o menu de desenvolvimento na seção "Avançado" das configurações do Safari no computador.</translation>
 <translation id="6354695695659930684">Preenchendo senha</translation>
+<translation id="6355632359041940003">Assumir atividade</translation>
 <translation id="6355820183143562453">Ocultar o card "Monitoramento de preços"</translation>
 <translation id="6355820205320395730">Senhas fracas são fáceis de adivinhar. Você precisa criar senhas fortes. <ph name="BEGIN_LINK" />Confira mais dicas de segurança<ph name="END_LINK" />.</translation>
 <translation id="6357455205205567365">Faça login para acessar todos os seus itens, como senhas, favoritos e muito mais.</translation>

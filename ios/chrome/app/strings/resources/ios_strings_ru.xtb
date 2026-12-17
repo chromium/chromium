@@ -999,6 +999,7 @@
 <translation id="4145507240503767005"><ph name="SEARCH_ENGINE_NAME" />, <ph name="SEARCH_ENGINE_DOMAIN" /></translation>
 <translation id="4147897805161313378">Google Фото</translation>
 <translation id="4152011295694446843">Здесь вы найдете свои закладки</translation>
+<translation id="4154323711269699738">Задача приостановлена</translation>
 <translation id="4154753961803534698">Искать с помощью камеры</translation>
 <translation id="4158491215857439601">Менеджер паролей</translation>
 <translation id="4159430626587776301">Отзывы на недавно просмотренные товары</translation>
@@ -1557,6 +1558,7 @@
 <translation id="5857770089550859117">Чтобы начать синхронизацию, введите кодовую фразу.</translation>
 <translation id="5859715514067755465">Вперед</translation>
 <translation id="5860491529813859533">Включить</translation>
+<translation id="5866363217037791319">Завершить задачу</translation>
 <translation id="5868644772996939262">Автозаполнение паролей и ключей доступа</translation>
 <translation id="5887400589839399685">Карта сохранена</translation>
 <translation id="5888889603768021126">Выполнен вход через</translation>
@@ -1721,6 +1723,7 @@
 <translation id="6351147166808964033">Открыть переключатель вкладок</translation>
 <translation id="63519665078626091">Чтобы воспользоваться веб-инспектором, подключитесь к Safari на компьютере с помощью кабеля и откройте iPad в меню "Разработка". Включить меню "Разработка" можно в разделе "Дополнения" в настройках Safari на компьютере.</translation>
 <translation id="6354695695659930684">Ввод пароля</translation>
+<translation id="6355632359041940003">Взять управление на себя</translation>
 <translation id="6355820183143562453">Скрыть карточку с отслеживанием цен</translation>
 <translation id="6355820205320395730">Простые пароли легко подобрать. Старайтесь придумывать надежные пароли. <ph name="BEGIN_LINK" />Получить больше советов по безопасности.<ph name="END_LINK" /></translation>
 <translation id="6357455205205567365">Войдите, чтобы получить доступ к своим паролям, закладкам и другим данным.</translation>

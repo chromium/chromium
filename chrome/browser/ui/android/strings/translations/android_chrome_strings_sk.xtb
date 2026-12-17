@@ -726,7 +726,6 @@
 <translation id="38258275871320156">K dispozícii iba pre malé okná</translation>
 <translation id="3826529618131025925">Dolný hárok pomocníka s prihlásením na odber upozornení na tipy a pokynov</translation>
 <translation id="3845098929839618392">Otvoriť na karte inkognito</translation>
-<translation id="3847319713229060696">Pomôžte zlepšiť zabezpečenie na internete pre všetkých</translation>
 <translation id="385051799172605136">Späť</translation>
 <translation id="3851464569313827017"><ph name="SITE_ETLD_PLUS_ONE" /> vkladá obsah z prvku iframe <ph name="IFRAME_ETLD_PLUS_ONE" /></translation>
 <translation id="3856096718352044181">Overte, že ide o platného poskytovateľa, alebo to skúste znova</translation>
@@ -2094,7 +2093,6 @@ Ak chcete toto nastavenie zmeniť, <ph name="BEGIN_LINK" />odstráňte údaje Ch
 <translation id="8890668505403261809">Vyhľadajte karty inkognito</translation>
 <translation id="8892234476517513962">Už ste sa prihlásili</translation>
 <translation id="8894890673032951011"><ph name="TAB_TITLE" />, vybraná karta inkognito s nahrávaním</translation>
-<translation id="8898822736010347272">Odosiela webové adresy niektorých navštívených stránok, obmedzené informácie o systéme a určitý obsah stránok, aby pomáhalo objavovať nové hrozby a chrániť všetkých na internete.</translation>
 <translation id="8903921497873541725">Priblížiť</translation>
 <translation id="8909135823018751308">Zdieľať…</translation>
 <translation id="8918299437379122615">Zdieľať odkaz na stránku s výsledkami vyhľadávania pre dopyt <ph name="SEARCH_QUERY" />. Zdroj: <ph name="PAGE_URL" />.</translation>

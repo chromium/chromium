@@ -999,6 +999,7 @@
 <translation id="4145507240503767005"><ph name="SEARCH_ENGINE_NAME" />, <ph name="SEARCH_ENGINE_DOMAIN" /></translation>
 <translation id="4147897805161313378">Google 포토</translation>
 <translation id="4152011295694446843">여기에서 북마크를 확인할 수 있습니다</translation>
+<translation id="4154323711269699738">할 일 일시중지됨</translation>
 <translation id="4154753961803534698">카메라로 검색</translation>
 <translation id="4158491215857439601">비밀번호 관리자</translation>
 <translation id="4159430626587776301">최근에 탐색한 제품의 리뷰 보기</translation>
@@ -1557,6 +1558,7 @@ Handoff는 설정의 일반 섹션에서도 사용 설정할 수 있으며, 이�
 <translation id="5857770089550859117">동기화를 시작하려면 암호가 필요합니다.</translation>
 <translation id="5859715514067755465">앞으로 이동</translation>
 <translation id="5860491529813859533">사용</translation>
+<translation id="5866363217037791319">작업 종료</translation>
 <translation id="5868644772996939262">비밀번호 및 패스키 자동 완성</translation>
 <translation id="5887400589839399685">카드 저장됨</translation>
 <translation id="5888889603768021126">다음을 사용하여 로그인함</translation>
@@ -1721,6 +1723,7 @@ Handoff는 설정의 일반 섹션에서도 사용 설정할 수 있으며, 이�
 <translation id="6351147166808964033">탭 전환 도구 실행</translation>
 <translation id="63519665078626091">웹 인스펙터를 사용하려면 케이블을 사용해 컴퓨터에서 Safari에 연결한 다음 개발자용 메뉴에서 iPad에 액세스하세요. 컴퓨터에서 Safari 설정의 고급 섹션으로 가서 개발자용 메뉴를 사용 설정할 수 있습니다</translation>
 <translation id="6354695695659930684">비밀번호 입력 중</translation>
+<translation id="6355632359041940003">작업 인계받기</translation>
 <translation id="6355820183143562453">가격 추적 카드 숨기기</translation>
 <translation id="6355820205320395730">취약한 비밀번호는 추측하기 쉽습니다. 안전한 비밀번호를 만들어야 합니다. <ph name="BEGIN_LINK" />보안 도움말 더보기<ph name="END_LINK" /></translation>
 <translation id="6357455205205567365">비밀번호, 북마크 등 모든 콘텐츠를 사용하려면 로그인하세요.</translation>

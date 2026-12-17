@@ -999,6 +999,7 @@
 <translation id="4145507240503767005"><ph name="SEARCH_ENGINE_NAME" />, <ph name="SEARCH_ENGINE_DOMAIN" /></translation>
 <translation id="4147897805161313378">Google Foto</translation>
 <translation id="4152011295694446843">Qui troverai i tuoi preferiti</translation>
+<translation id="4154323711269699738">Attività in pausa</translation>
 <translation id="4154753961803534698">Cerca con la fotocamera</translation>
 <translation id="4158491215857439601">Gestore delle password</translation>
 <translation id="4159430626587776301">Visualizza le recensioni dei prodotti che hai consultato di recente</translation>
@@ -1557,6 +1558,7 @@ La funzione Handoff deve anche essere attivata nella sezione Generali di Imposta
 <translation id="5857770089550859117">Per avviare la sincronizzazione è obbligatoria la passphrase.</translation>
 <translation id="5859715514067755465">Avanti</translation>
 <translation id="5860491529813859533">Attiva</translation>
+<translation id="5866363217037791319">Termina attività</translation>
 <translation id="5868644772996939262">Inserisci automaticamente password e passkey</translation>
 <translation id="5887400589839399685">Carta salvata</translation>
 <translation id="5888889603768021126">Accesso eseguito con</translation>
@@ -1721,6 +1723,7 @@ La funzione Handoff deve anche essere attivata nella sezione Generali di Imposta
 <translation id="6351147166808964033">Apri selettore di schede</translation>
 <translation id="63519665078626091">Per usare l'inspector web, collegati a Safari sul computer utilizzando un cavo e accedi all'iPad dal menu Sviluppo. Puoi attivare il menu Sviluppo nella sezione Avanzate delle impostazioni di Safari sul tuo computer.</translation>
 <translation id="6354695695659930684">Inserimento della password in corso…</translation>
+<translation id="6355632359041940003">Assumi il controllo dell'attività</translation>
 <translation id="6355820183143562453">Nascondi scheda Monitoraggio del prezzo</translation>
 <translation id="6355820205320395730">Le password inefficaci sono facili da indovinare. Assicurati di creare password efficaci. <ph name="BEGIN_LINK" />Leggi altri suggerimenti per la sicurezza.<ph name="END_LINK" /></translation>
 <translation id="6357455205205567365">Accedi per avere a disposizione tutti i tuoi dati, come le password, i preferiti e altro ancora.</translation>

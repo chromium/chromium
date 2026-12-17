@@ -999,6 +999,7 @@
 <translation id="4145507240503767005"><ph name="SEARCH_ENGINE_NAME" />, <ph name="SEARCH_ENGINE_DOMAIN" /></translation>
 <translation id="4147897805161313378">Google Լուսանկարներ</translation>
 <translation id="4152011295694446843">Ձեր էջանիշները կգտնեք այստեղ</translation>
+<translation id="4154323711269699738">Առաջադրանքը դադարեցված է</translation>
 <translation id="4154753961803534698">Որոնել տեսախցիկի միջոցով</translation>
 <translation id="4158491215857439601">Գաղտնաբառերի կառավարիչ</translation>
 <translation id="4159430626587776301">Տեսեք վերջերս ձեր դիտարկած ապրանքների մասին կարծիքները</translation>
@@ -1557,6 +1558,7 @@ Handoff-ը պետք է միացված լինի նաև Կարգավորումնե
 <translation id="5857770089550859117">Համաժամացումը սկսելու համար անհրաժեշտ է անցաբառ:</translation>
 <translation id="5859715514067755465">Առաջ</translation>
 <translation id="5860491529813859533">Միացնել</translation>
+<translation id="5866363217037791319">Ավարտել առաջադրանքը</translation>
 <translation id="5868644772996939262">Գաղտնաբառերի և մուտքի բանալիների ավտոմատ լրացում</translation>
 <translation id="5887400589839399685">Քարտը պահվեց</translation>
 <translation id="5888889603768021126">Մուտք եք գործել որպես</translation>
@@ -1721,6 +1723,7 @@ Handoff-ը պետք է միացված լինի նաև Կարգավորումնե
 <translation id="6351147166808964033">Բացել ներդիրների փոխանջատիչը</translation>
 <translation id="63519665078626091">Վեբ զննիչն օգտագործելու համար ձեր համակարգչում մալուխի միջոցով միացեք Safari-ին և Develop ընտրացանկից բացեք ձեր iPad-ը։ Ձեր համակարգչի օգնությամբ դուք կարող եք միացնել Develop ընտրացանկը Safari-ի կարգավորումների Advanced բաժնում։</translation>
 <translation id="6354695695659930684">Լրացնում է գաղտնաբառը</translation>
+<translation id="6355632359041940003">Ստանձնել առաջադրանքի կատարումը</translation>
 <translation id="6355820183143562453">Թաքցնել գների հետագծման քարտը</translation>
 <translation id="6355820205320395730">Թույլ գաղտնաբառերը հեշտ է կռահել։ Համոզվեք, որ հուսալի գաղտնաբառեր եք ստեղծում։ <ph name="BEGIN_LINK" />Դիտել հաշվի պաշտպանության այլ խորհուրդներ<ph name="END_LINK" /></translation>
 <translation id="6357455205205567365">Մուտք գործեք Chromium, որպեսզի կարողանաք օգտագործել ձեր տվյալները, օրինակ՝ գաղտնաբառերը, էջանիշները և այլն</translation>

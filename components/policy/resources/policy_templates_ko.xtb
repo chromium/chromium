@@ -1320,12 +1320,6 @@ ChromeOS M184는 Chrome 앱을 지원하는 마지막 ChromeOS 버전입니다.<
 
 기존 인터넷 사용 기록을 유지하는 옵션을 사용할 수 없는 경우 이 정책은 적용되지 않습니다. 이는 기업 프로필 분리가 엄격하게 적용되거나 데이터가 이미 관리된 프로필의 데이터인 경우에 발생합니다.
 </translation>
-<translation id="1795105105645381965">
-      정책을 사용(True)으로 설정하면 액세스 권한을 얻기 위해 관리되지 않는 기기에서 기기 신호를 공유하기 전에 <ph name="PRODUCT_NAME" />에서 관리 사용자의 동의를 요청하게 됩니다.
-
-      정책을 사용 중지(False)로 설정하거나 설정하지 않으면 <ph name="PRODUCT_NAME" />에서 기기 신호를 수집할 수 없습니다.
-
-      기기 신호의 예로는 OS 정보, 레지스트리, 파일 상태 등이 있습니다.</translation>
 <translation id="1797233582739332495">사용자에게 재실행이 필요하다는 메시지를 반복하여 표시</translation>
 <translation id="1798559516913615713">GPO 캐시 전체 기간</translation>
 <translation id="1803646570632580723">런처에 표시되는 고정된 앱 목록</translation>
@@ -7646,17 +7640,6 @@ Microsoft SharePoint 및 OneDrive 카드에는 추가 관리자 구성이 필요
 
       이 정책은 지원 중단되었으므로 <ph name="USER_PRINTERS_ALLOWED" /> 정책을 대신 사용하세요.
       </translation>
-<translation id="5582570632838248297">탭 비교는 사용자의 여러 탭에서 정보를 비교하는 AI 기반 도구입니다. 예를 들어 유사한 카테고리의 제품이 포함된 여러 탭이 열려 있을 때 이 기능을 사용자에게 제공할 수 있습니다.
-
-0 = 이 기능을 사용하도록 허용하면서 Google에서 관련 데이터를 사용하여 AI 모델을 개선하도록 허용합니다. 관련 데이터에는 기능에 따라 프롬프트나 입력, 출력, 소스 자료, 서면 의견이 포함될 수 있습니다. AI 모델을 개선하기 위해 사람이 데이터를 검토할 수도 있습니다. 아래에 명시된 경우를 제외하고 0이 기본값입니다.
-
-1 = 기능을 사용하도록 허용하되 Google에서 사용자 콘텐츠(프롬프트, 입력, 출력, 소스 자료, 서면 의견 등)를 사용하여 모델을 개선하도록 허용하지 않습니다. 1은 <ph name="GOOGLE_ADMIN_CONSOLE_PRODUCT_NAME" />에서 관리되는 기업 사용자 및 <ph name="GOOGLE_WORKSPACE_PRODUCT_NAME" />에서 관리되는 Education 계정의 기본값입니다.
-
-2 = 기능을 허용하지 않습니다.
-
-정책을 설정하지 않으면 <ph name="GEN_AI_DEFAULT_SETTINGS_POLICY_NAME" /> 정책에 따라 동작이 결정됩니다.
-
-생성형 AI 기능의 데이터 처리에 관한 자세한 내용은 https://support.google.com/chrome/a?p=generative_ai_settings 페이지를 참고하세요.</translation>
 <translation id="5583806683960333345">이 설정을 사용하면 사용자는 Google 휴대전화의 모바일 데이터를 다른 기기와 공유하도록 허용하는 인스턴트 테더링을 사용할 수 있습니다.
 
       이 설정을 사용 중지하면 사용자는 인스턴트 테더링을 사용할 수 없습니다.

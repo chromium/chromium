@@ -1251,12 +1251,6 @@ ChromeOS M184 將是最後一個支援 Chrome 應用程式的 ChromeOS 版本。
 
 如果系統沒有提供保留現有瀏覽資料的選項，這項政策就不會產生任何作用；要是強制執行企業設定檔區隔功能，或是資料來自受管理的設定檔，就會發生這種情況。
 </translation>
-<translation id="1795105105645381965">
-      如果將這項政策設為啟用 (True)，非受管裝置上的 <ph name="PRODUCT_NAME" /> 就會先徵求受管理使用者的同意，才分享裝置信號，以取得存取權。
-
-      如果將這項政策設為停用 (False) 或不設定，<ph name="PRODUCT_NAME" /> 就無法收集裝置信號。
-
-      裝置信號的範例包括但不限於 OS 資訊、註冊資料庫、以及檔案是否存在。</translation>
 <translation id="1797233582739332495">顯示週期性提示，要求使用者重新啟動瀏覽器</translation>
 <translation id="1798559516913615713">GPO 快取生命週期</translation>
 <translation id="1803646570632580723">要顯示在啟動器中的固定應用程式清單</translation>
@@ -7334,17 +7328,6 @@ Microsoft SharePoint 和 OneDrive 資訊卡需要額外的管理員設定。想�
 
       這項政策已遭淘汰，請改用 <ph name="USER_PRINTERS_ALLOWED" />。
       </translation>
-<translation id="5582570632838248297">「分頁比較」是 AI 輔助工具，可用於比較不同分頁的資訊。舉例來說，假如使用者開啟多個分頁，而且分頁中的商品類似，就可以使用這項功能比較商品資訊。
-
-0 = 允許使用這項功能，並允許 Google 運用相關資料改善 AI 模型。相關資料可能包括提示詞、輸入內容、輸出內容、來源資料和文字意見回饋 (視功能而定)。這些資料也可能會送交專人審查，以改善 AI 模型。預設值為 0，但以下註明的情形除外。
-
-1 = 允許使用這項功能，但不允許 Google 運用使用者的內容 (包括提示詞、輸入內容、輸出內容、來源資料和文字意見回饋) 改善模型。如果是 <ph name="GOOGLE_ADMIN_CONSOLE_PRODUCT_NAME" />管理的企業版使用者，以及 <ph name="GOOGLE_WORKSPACE_PRODUCT_NAME" /> 管理的教育版帳戶，預設值為 1。
-
-2 = 不允許使用這項功能。
-
-如果不設定這項政策，系統會根據 <ph name="GEN_AI_DEFAULT_SETTINGS_POLICY_NAME" /> 政策決定其行為。
-
-如要進一步瞭解生成式 AI 功能的資料處理方式，請前往 https://support.google.com/chrome/a?p=generative_ai_settings。</translation>
 <translation id="5583806683960333345">如果啟用這項設定，使用者就能使用即時網路共用功能，讓 Google Phone 與其他裝置共用行動數據連線。
 
       如果停用這項設定，使用者就不能使用即時網路共用功能。

@@ -799,6 +799,7 @@ Se esta política não for definida, o seletor de emojis será ativado para usu�
       Esta política está suspensa. Use a <ph name="DEVICE_PRINTERS_POLICY_NAME" />.</translation>
 <translation id="1509692106376861764">Esta política teve o uso suspenso a partir da versão 29 do <ph name="PRODUCT_NAME" />.</translation>
 <translation id="1509839615768187049">Sempre usar o cliente DNS integrado</translation>
+<translation id="1511498704766927420">Não informar eventos de sessão do <ph name="CLASS_TOOLS_NAME" /></translation>
 <translation id="1514888685242892912">Ativar <ph name="PRODUCT_NAME" /></translation>
 <translation id="1514959848081381646">Esta política controla as integrações do Modo IA do Google na barra de endereço e na caixa de pesquisa da página "Nova guia".
 
@@ -1341,12 +1342,6 @@ Seja qual for o valor, o usuário vai poder decidir se quer ou não manter os da
 
 Esta política não vai ter efeito se a opção de manter os dados de navegação existentes não estiver disponível. Isso acontece quando a separação de perfil corporativo é aplicada de forma rigorosa ou quando os dados são de um perfil já gerenciado.
 </translation>
-<translation id="1795105105645381965">
-      Se a política for ativada (verdadeira), o <ph name="PRODUCT_NAME" /> vai pedir o consentimento de acesso aos usuários gerenciados antes de compartilhar indicadores em dispositivos não gerenciados.
-
-      Se a política for desativada (falsa) ou deixada sem definição, o <ph name="PRODUCT_NAME" /> não vai coletar indicadores do dispositivo.
-
-      Exemplos de indicadores incluem, entre outros, informações do SO, registro e presença de arquivos.</translation>
 <translation id="1797233582739332495">Mostrar um prompt recorrente ao usuário indicando que é necessário reiniciar</translation>
 <translation id="1798559516913615713">Ciclo de vida do cache do GPO</translation>
 <translation id="1803646570632580723">Lista de aplicativos fixados a serem mostrados no iniciador</translation>
@@ -7768,17 +7763,6 @@ Observação: esta política não se aplica ao modo convidado ou de navegação 
 
       Esta política está obsoleta. Use <ph name="USER_PRINTERS_ALLOWED" />.
       </translation>
-<translation id="5582570632838248297">A Tabela de comparação é uma ferramenta com tecnologia de IA criada para comparar informações entre as guias de um usuário. Por exemplo, o usuário poderá usar o recurso quando várias guias com produtos de uma categoria semelhante estiverem abertas.
-
-Se ela for definida como 0, o recurso será habilitado e os dados relevantes poderão ser usados pelo Google para melhorar os modelos de IA. Esses dados podem incluir comandos, entradas, saídas, materiais de origem e feedback por escrito, dependendo do recurso. Eles também podem ser analisados por humanos para melhorar os modelos de IA. O valor padrão é 0, exceto quando indicado de outra forma abaixo.
-
-Se a política for definida como 1, o recurso será habilitado, mas o Google não poderá usar o conteúdo dos usuários (incluindo comandos, entradas, saídas, materiais de origem e feedback por escrito) para melhorar os modelos. 1 é o valor padrão para usuários corporativos gerenciados pelo <ph name="GOOGLE_ADMIN_CONSOLE_PRODUCT_NAME" /> e contas de ensino gerenciadas pelo <ph name="GOOGLE_WORKSPACE_PRODUCT_NAME" />.
-
-Se ela for definida como 2, o recurso não será habilitado.
-
-Se for deixada sem definição, o comportamento será determinado pela política <ph name="GEN_AI_DEFAULT_SETTINGS_POLICY_NAME" />.
-
-Para mais informações sobre como tratar dados de recursos de IA generativa, consulte https://support.google.com/chrome/a?p=generative_ai_settings.</translation>
 <translation id="5583806683960333345">Se esta configuração for ativada, os usuários terão permissão para usar tethering instantâneo, o que permite que o smartphone Google deles compartilhe os dados móveis com o dispositivo.
 
       Se esta configuração for desativada, os usuários não terão permissão para usar tethering instantâneo.
@@ -10646,6 +10630,7 @@ Essas políticas são ignoradas se a Área de trabalho remota do Google Chrome n
 
       Se a política for deixada sem definição, a <ph name="ASK_WINDOW_PLACEMENT_POLICY_NAME" /> será aplicada, mas o usuário poderá mudar essa configuração.</translation>
 <translation id="7238335422094660594">Ativar o provedor de <ph name="UIA_NAME" />.</translation>
+<translation id="7239488312666138853">Denunciar eventos de sessão do <ph name="CLASS_TOOLS_NAME" /></translation>
 <translation id="7241007908714447207">Permita que as origens de Apps Isolados da Web peçam para se conectar a leitores de cartão inteligente.</translation>
 <translation id="7241016798422122577">Ativar o controle facial na tela de login</translation>
 <translation id="7244600351241637530">Se esta configuração for ativada, os usuários que já ativaram o recurso Seu smartphone vão poder ver e baixar fotos e vídeos do smartphone pelo ChromeOS.
@@ -11896,6 +11881,13 @@ Para mais informações sobre como tratar dados de recursos de IA generativa, co
 <translation id="8050080920415773384">Impressão nativa</translation>
 <translation id="8056237304861875584">Permitir que a continuação da tarefa do recurso "Seu smartphone" seja ativada.</translation>
 <translation id="8056273037819805106">As credenciais de login do <ph name="PRODUCT_OS_NAME" /> serão usadas para a autenticação de rede para um proxy gerenciado.</translation>
+<translation id="8056285250219133363">Informa eventos de início e término de sessão do <ph name="CLASS_TOOLS_NAME" /> para usuários afiliados.
+
+Se a política for definida como Verdadeira, um evento será informado quando começar uma sessão do <ph name="CLASS_TOOLS_NAME" /> em que o usuário participa como estudante e outro também quando ela terminar. Cada evento inclui o ID da sessão, o horário de início da sessão registrado pelo servidor do <ph name="CLASS_TOOLS_NAME" /> e a duração programada da sessão. Um evento de encerramento também inclui o motivo do término da sessão, por exemplo: o encerramento foi feito pelo professor, esgotamento do horário programado ou a saída do usuário antes do término.
+
+Se a política for definida como Falsa ou deixada sem definição, os eventos de sessão do <ph name="CLASS_TOOLS_NAME" /> não serão informados.
+
+Esta política se aplica apenas a usuários que têm o <ph name="CLASS_TOOLS_NAME" /> ativado como estudantes pela política de <ph name="CLASS_MANAGEMENT_ENABLED_POLICY_NAME" />.</translation>
 <translation id="8056800559672904373">Uma conta gerenciada precisa ser a principal e não pode ter contas secundárias. A importação de dados de navegação existentes é permitida no momento da criação do perfil</translation>
 <translation id="8059164285174960932">URL no qual clientes de acesso remoto devem receber seu token de autenticação</translation>
 <translation id="8059262352692096329">Lista de padrões de URL. Solicitações de rede iniciadas em sites que têm as mesmas origens do dispositivo local não estão sujeitas a verificações de <ph name="LOCAL_NETWORK_ACCESS" />.
@@ -13738,6 +13730,13 @@ Se for deixada sem definição, o balão de seleção de métodos de entrada fic
       Se a política for definida como desativada, o <ph name="PRODUCT_NAME" /> não permitirá a instalação ou atualizações dessas extensões. A política não afeta o <ph name="PRODUCT_NAME" /> 78 ou versões mais recentes.
 
       Se a política não for definida, será considerada ativada no <ph name="PRODUCT_NAME" /> 73 a 75 e desativada no <ph name="PRODUCT_NAME" /> 76 e 77.</translation>
+<translation id="93970466163985958">Se a política for definida como "Ativada" ou não for definida, a otimização da descoberta automática de proxies da web (WPAD, na sigla em inglês) será ativada no <ph name="PRODUCT_NAME" />.
+
+      Se a política for definida como "Desativada", a otimização da WPAD será desativada e o <ph name="PRODUCT_NAME" /> precisará esperar mais por servidores de WPAD baseados em DNS.
+
+      Em qualquer um dos casos, não será possível mudar a configuração de otimização da WPAD.
+
+      No <ph name="ANDROID_NAME" />, essa política só tem efeito quando a detecção automática de proxy está ativada, por exemplo, pela política <ph name="PROXY_SETTINGS_POLICY_NAME" />.</translation>
 <translation id="93985900824506396">Os pacotes de criptografia 3DES serão desativados em TLS</translation>
 <translation id="940706688964479124">Lista de tipos de arquivo que devem ser abertos automaticamente após o download</translation>
 <translation id="942977875497446094">Abrir o navegador de forma automática após a inicialização</translation>

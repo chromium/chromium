@@ -999,6 +999,7 @@
 <translation id="4145507240503767005"><ph name="SEARCH_ENGINE_NAME" />, <ph name="SEARCH_ENGINE_DOMAIN" /></translation>
 <translation id="4147897805161313378">Google Fotos</translation>
 <translation id="4152011295694446843">Aquí verás tus marcadores</translation>
+<translation id="4154323711269699738">Tarea pausada</translation>
 <translation id="4154753961803534698">Buscar con la cámara</translation>
 <translation id="4158491215857439601">Gestor de contraseñas</translation>
 <translation id="4159430626587776301">Consulta reseñas de productos que has visto recientemente</translation>
@@ -1557,6 +1558,7 @@ Handoff también debe estar habilitado en la sección General de Ajustes del sis
 <translation id="5857770089550859117">Se requiere una frase de contraseña para iniciar la sincronización.</translation>
 <translation id="5859715514067755465">Avanzar</translation>
 <translation id="5860491529813859533">Activar</translation>
+<translation id="5866363217037791319">Finalizar tarea</translation>
 <translation id="5868644772996939262">Autocompletar contraseñas y llaves de acceso</translation>
 <translation id="5887400589839399685">Tarjeta guardada</translation>
 <translation id="5888889603768021126">Sesión iniciada con</translation>
@@ -1721,6 +1723,7 @@ Handoff también debe estar habilitado en la sección General de Ajustes del sis
 <translation id="6351147166808964033">Acceder a la función de cambio de pestaña</translation>
 <translation id="63519665078626091">Para usar el inspector web, conéctate a Safari en tu ordenador mediante un cable y accede a tu iPad desde el menú Desarrollo. Puedes habilitar el menú Desarrollo en la sección Avanzado de los ajustes de Safari de tu ordenador.</translation>
 <translation id="6354695695659930684">Rellenando contraseña</translation>
+<translation id="6355632359041940003">Tomar el control de la tarea</translation>
 <translation id="6355820183143562453">Ocultar tarjeta Seguimiento de precios</translation>
 <translation id="6355820205320395730">Las contraseñas poco seguras son fáciles de adivinar. Asegúrate de que tus contraseñas sean seguras. <ph name="BEGIN_LINK" />Consulta más consejos sobre seguridad<ph name="END_LINK" />.</translation>
 <translation id="6357455205205567365">Inicia sesión para acceder a todo tu contenido, como contraseñas y marcadores, entre otros.</translation>

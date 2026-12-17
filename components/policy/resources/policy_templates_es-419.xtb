@@ -805,6 +805,7 @@ Si no estableces esta política, se habilitará el selector de emojis para los u
       Esta política es obsoleta; usa la política <ph name="DEVICE_PRINTERS_POLICY_NAME" /> en su lugar.</translation>
 <translation id="1509692106376861764">Esta política se eliminó a partir de la versión 29 de <ph name="PRODUCT_NAME" />.</translation>
 <translation id="1509839615768187049">Usar siempre el cliente DNS integrado</translation>
+<translation id="1511498704766927420">No informar eventos de sesiones de <ph name="CLASS_TOOLS_NAME" /></translation>
 <translation id="1514888685242892912">Habilitar <ph name="PRODUCT_NAME" /></translation>
 <translation id="1514959848081381646">Esta política controla las integraciones del Modo IA de Google en la barra de direcciones y el cuadro de búsqueda de la página Nueva pestaña.
 
@@ -1341,12 +1342,6 @@ Más allá del valor, el usuario podrá decidir si desea conservar o no los dato
 
 Esta política no tiene efecto si la opción para conservar los datos de navegación existentes no está disponible. Esto sucede si la separación del perfil empresarial se aplica de manera forzosa o si los datos provienen de un perfil ya administrado.
 </translation>
-<translation id="1795105105645381965">
-      Si habilitas la política (True), permitirás que <ph name="PRODUCT_NAME" /> solicite el consentimiento de los usuarios administrados antes de compartir las señales de los dispositivos no administrados a fin de obtener acceso.
-
-      Si inhabilitas la política (False) o no la estableces, <ph name="PRODUCT_NAME" /> no podrá recopilar señales de dispositivos.
-
-      La información del SO, el registro y la presencia de archivos son algunos ejemplos de señales de dispositivos.</translation>
 <translation id="1797233582739332495">Mostrar un mensaje recurrente al usuario para indicarle que se debe realizar un reinicio</translation>
 <translation id="1798559516913615713">Duración de la caché de GPO</translation>
 <translation id="1803646570632580723">Lista de aplicaciones fijas para mostrar en el menú de aplicaciones</translation>
@@ -7776,17 +7771,6 @@ Nota: Esta política no se aplica al modo Incógnito o los Modos de Invitado</tr
 
       Esta política dejó de estar disponible; usa la política <ph name="USER_PRINTERS_ALLOWED" /> en su lugar.
       </translation>
-<translation id="5582570632838248297">La Comparación de pestañas es una herramienta potenciada por IA para comparar información entre las pestañas de un usuario. Por ejemplo, la función se puede ofrecer al usuario cuando se abren varias pestañas con productos de una categoría similar.
-
-0 = Permite que se use la función y que Google use datos pertinentes para mejorar sus modelos de IA. Los datos pertinentes pueden incluir instrucciones, entradas, resultados, materiales de origen y comentarios escritos, según la función. Es posible que personas revisen los datos para mejorar los modelos de IA. 0 es el valor predeterminado, excepto en los siguientes casos.
-
-1 = Permite que se use la función, pero no permite que Google mejore los modelos con el contenido de los usuarios (lo que incluye las instrucciones, las entradas, los resultados, los materiales de origen y los comentarios escritos). 1 es el valor predeterminado para los usuarios empresariales que administra <ph name="GOOGLE_ADMIN_CONSOLE_PRODUCT_NAME" /> y las cuentas de institución educativa que administra <ph name="GOOGLE_WORKSPACE_PRODUCT_NAME" />.
-
-2 = No permite la función.
-
-Si no estableces la política, su comportamiento se determina según la política <ph name="GEN_AI_DEFAULT_SETTINGS_POLICY_NAME" />.
-
-Para obtener más información sobre el manejo de datos de las funciones potenciadas por IA generativa, consulta https://support.google.com/chrome/a?p=generative_ai_settings.</translation>
 <translation id="5583806683960333345">Si se habilita esta configuración, los usuarios podrán usar la "Conexión instantánea mediante dispositivo móvil", que permite que sus teléfonos Google compartan sus datos móviles con su dispositivo.
 
       Si se inhabilita esta configuración, los usuarios no podrán usar la "Conexión instantánea mediante dispositivo móvil".
@@ -10670,6 +10654,7 @@ La compatibilidad con este parámetro de configuración de política finalizará
 
       Si no la estableces, se aplicará la política <ph name="ASK_WINDOW_PLACEMENT_POLICY_NAME" />, pero los usuarios podrán cambiar esta configuración.</translation>
 <translation id="7238335422094660594">Habilitar el proveedor de <ph name="UIA_NAME" />.</translation>
+<translation id="7239488312666138853">Informar los eventos de sesión de <ph name="CLASS_TOOLS_NAME" /></translation>
 <translation id="7241007908714447207">Permitir que los orígenes de apps web aisladas soliciten conectarse a lectores de tarjetas inteligentes.</translation>
 <translation id="7241016798422122577">Habilitar el control con gestos faciales en la pantalla de acceso</translation>
 <translation id="7244600351241637530">Si habilitas esta configuración, los usuarios que habilitaron la función Phone Hub podrán ver y descargar las fotos y los videos tomados recientemente con su teléfono en ChromeOS.
@@ -11921,6 +11906,13 @@ Para obtener más información sobre el manejo de datos de las funciones potenci
 <translation id="8050080920415773384">Impresión nativa</translation>
 <translation id="8056237304861875584">Permite habilitar la continuación de tareas en Phone Hub</translation>
 <translation id="8056273037819805106">Se usarán las credenciales de acceso de <ph name="PRODUCT_OS_NAME" /> para la autenticación de red en un proxy administrado.</translation>
+<translation id="8056285250219133363">Informa los eventos de inicio y finalización de sesiones de <ph name="CLASS_TOOLS_NAME" /> para los usuarios afiliados.
+
+Si estableces la política como verdadera, se informará un evento cuando comience una sesión de <ph name="CLASS_TOOLS_NAME" /> en la que el usuario participe como estudiante, y otro cuando finalice. Cada evento incluye el ID de la sesión, la hora de inicio de la sesión registrada por el servidor de <ph name="CLASS_TOOLS_NAME" /> y la duración programada de la sesión. Un evento de finalización también incluye el motivo por el que terminó la sesión, por ejemplo, si la finalizó el profesor, si se agotó el tiempo programado o si el usuario salió de su cuenta antes de que terminara.
+
+Si estableces la política como falsa o no la estableces, no se informarán los eventos de sesión de <ph name="CLASS_TOOLS_NAME" />.
+
+Esta política solo se aplica a los usuarios que tienen habilitado el servicio <ph name="CLASS_TOOLS_NAME" /> como estudiantes a través de la política <ph name="CLASS_MANAGEMENT_ENABLED_POLICY_NAME" />.</translation>
 <translation id="8056800559672904373">Una cuenta administrada debe ser una cuenta principal sin cuentas secundarias asociadas y se pueden importar datos de navegación cuando crees el perfil</translation>
 <translation id="8059164285174960932">URL donde los clientes de acceso remoto deben obtener el token de autenticación</translation>
 <translation id="8059262352692096329">Lista de patrones de URL. Las solicitudes de red iniciadas desde sitios web entregados por orígenes coincidentes al dispositivo local no están sujetas a verificaciones de <ph name="LOCAL_NETWORK_ACCESS" />.
@@ -13787,6 +13779,13 @@ Si no se establece, la burbuja de selección de métodos de entrada se oculta de
       Si inhabilitas la política, <ph name="PRODUCT_NAME" /> no permitirá se que instalen ni actualicen estas extensiones. Esta política no tendrá efecto en <ph name="PRODUCT_NAME" /> 78 y versiones posteriores.
 
       Si no estableces esta política, se habilitará en las versiones 73 a 75 de <ph name="PRODUCT_NAME" /> y se inhabilitará en las versiones 76 y 77 de <ph name="PRODUCT_NAME" />.</translation>
+<translation id="93970466163985958">Si habilitas la política o no la estableces, se activará la optimización de WPAD (detección automática de proxy web) en <ph name="PRODUCT_NAME" />.
+
+      Si inhabilitas la política, se desactivará la optimización WPAD. Esto hará que <ph name="PRODUCT_NAME" /> espere más tiempo en los servidores de WPAD basados en DNS.
+
+      Más allá de que establezcas o no esta política, los usuarios no podrán cambiar la configuración de la optimización de WPAD.
+
+      En <ph name="ANDROID_NAME" />, esta política solo tiene efecto cuando se activa la detección automática de proxy, por ejemplo, a través de la política <ph name="PROXY_SETTINGS_POLICY_NAME" />.</translation>
 <translation id="93985900824506396">Se inhabilitarán los conjuntos de algoritmos de cifrado 3DES en TLS</translation>
 <translation id="940706688964479124">Lista de tipos de archivos que deben abrirse automáticamente cuando se descargan</translation>
 <translation id="942977875497446094">Abrir automáticamente el navegador al inicio</translation>

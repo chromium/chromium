@@ -726,7 +726,6 @@ Tik jūsų slaptafrazę turintis asmuo galės perskaityti šifruotus duomenis. S
 <translation id="38258275871320156">Pasiekiama tik mažiems langams</translation>
 <translation id="3826529618131025925">Pagalbos ir gairių pasirenkant patarimų pranešimus apatinis lapas</translation>
 <translation id="3845098929839618392">Atidaryti inkognito skirtuke</translation>
-<translation id="3847319713229060696">Pagalba didinant visų naudotojų saugą žiniatinklyje</translation>
 <translation id="385051799172605136">Atgal</translation>
 <translation id="3851464569313827017">„<ph name="SITE_ETLD_PLUS_ONE" />“ įterpia turinį iš „<ph name="IFRAME_ETLD_PLUS_ONE" />“</translation>
 <translation id="3856096718352044181">Patvirtinkite, kad tai yra tinkamas paslaugų teikėjas, arba vėliau bandykite dar kartą</translation>
@@ -2094,7 +2093,6 @@ Jei norite pakeisti šį nustatymą, <ph name="BEGIN_LINK" />ištrinkite „Chro
 <translation id="8890668505403261809">Ieškokite inkognito skirtukuose</translation>
 <translation id="8892234476517513962">Jau prisijungėte</translation>
 <translation id="8894890673032951011">„<ph name="TAB_TITLE" />“, pasirinktas įrašantis inkognito skirtukas</translation>
-<translation id="8898822736010347272">„Google“ siunčiami kai kurių lankomų puslapių URL, ribota sistemos informacija ir kai kurių puslapių turinys, kad būtų galima aptikti naujas grėsmes ir apsaugoti visus žiniatinklio naudotojus.</translation>
 <translation id="8903921497873541725">Artinti</translation>
 <translation id="8909135823018751308">Bendrinti…</translation>
 <translation id="8918299437379122615">Bendrinti nuorodą į paieškos rezultatų puslapį pagal užklausą: „<ph name="SEARCH_QUERY" />“. Šaltinis: <ph name="PAGE_URL" /></translation>

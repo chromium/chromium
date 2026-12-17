@@ -725,7 +725,6 @@ Csak az Ön összetett jelszava ismeretében tudja bárki is megtekinteni a titk
 <translation id="38258275871320156">Csak kis ablakoknál áll rendelkezésre</translation>
 <translation id="3826529618131025925">A tippekre vonatkozó értesítések feliratkozási súgója és útmutatója az alsó lapon</translation>
 <translation id="3845098929839618392">Megnyitás inkognitó lapon</translation>
-<translation id="3847319713229060696">Segítsen nekünk abban, hogy mindenkinek biztonságosabbá tegyük az internetezést</translation>
 <translation id="385051799172605136">Vissza</translation>
 <translation id="3851464569313827017">A(z) <ph name="SITE_ETLD_PLUS_ONE" /> tartalmat ágyaz be innen: <ph name="IFRAME_ETLD_PLUS_ONE" /></translation>
 <translation id="3856096718352044181">Ellenőrizze a szolgáltató érvényességét, vagy próbálkozzon újra.</translation>
@@ -2092,7 +2091,6 @@ A beállítás módosításához <ph name="BEGIN_LINK" />törölje a fiókjában
 <translation id="8890668505403261809">Keresés az inkognitó lapokon</translation>
 <translation id="8892234476517513962">Már be van jelentkezve</translation>
 <translation id="8894890673032951011"><ph name="TAB_TITLE" />, kiválasztott, felvételt készítő inkognitó lap</translation>
-<translation id="8898822736010347272">Egyes felkeresett oldalak URL-jeit, korlátozott rendszer-információkat és bizonyos oldaltartalmakat küld el a Google-nak, hogy könnyebben felfedezhetők legyenek az internetezőkre leselkedő új veszélyek, és meg lehessen védeni a felhasználókat.</translation>
 <translation id="8903921497873541725">Nagyítás</translation>
 <translation id="8909135823018751308">Megosztás...</translation>
 <translation id="8918299437379122615">A következő keresési kifejezés találatoldalára mutató link megosztása: <ph name="SEARCH_QUERY" />. Forrás: <ph name="PAGE_URL" /></translation>

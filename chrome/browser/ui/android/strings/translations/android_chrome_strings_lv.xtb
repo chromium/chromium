@@ -726,7 +726,6 @@ Jūsu šifrētos datus var lasīt tikai personas, kurām ir jūsu ieejas frāze.
 <translation id="38258275871320156">Pieejams tikai maziem logiem</translation>
 <translation id="3826529618131025925">Padomu paziņojumu izvēles palīdzības un norādījumu ekrāna apakšdaļas lapa</translation>
 <translation id="3845098929839618392">Atvērt inkognito cilnē</translation>
-<translation id="3847319713229060696">Palīdzēt uzlabot drošību tīmeklī visiem lietotājiem</translation>
 <translation id="385051799172605136">Atpakaļ</translation>
 <translation id="3851464569313827017"><ph name="SITE_ETLD_PLUS_ONE" /> iegulst saturu no <ph name="IFRAME_ETLD_PLUS_ONE" /></translation>
 <translation id="3856096718352044181">Pārbaudiet, vai pakalpojumu sniedzējs ir derīgs, vai arī vēlāk mēģiniet vēlreiz</translation>
@@ -2094,7 +2093,6 @@ Lai mainītu šo iestatījumu, <ph name="BEGIN_LINK" />izdzēsiet Chrome datus s
 <translation id="8890668505403261809">Meklējiet inkognito cilnēs</translation>
 <translation id="8892234476517513962">Jūs jau pierakstījāties</translation>
 <translation id="8894890673032951011">Atlasīta inkognito cilne <ph name="TAB_TITLE" />, kurā notiek ierakstīšana</translation>
-<translation id="8898822736010347272">Tiek nosūtīti dažu apmeklēto lapu vietrāži URL, ierobežota sistēmas informācija un noteiktu lapu saturs Google serveriem, lai palīdzētu atklāt jaunus apdraudējumus un aizsargāt visus tīmekļa lietotājus.</translation>
 <translation id="8903921497873541725">Tuvināt</translation>
 <translation id="8909135823018751308">Kopīgot...</translation>
 <translation id="8918299437379122615">Kopīgot saiti uz meklēšanas rezultātu lapu vaicājumam “<ph name="SEARCH_QUERY" />”. Avots: <ph name="PAGE_URL" />.</translation>

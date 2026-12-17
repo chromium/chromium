@@ -999,6 +999,7 @@
 <translation id="4145507240503767005"><ph name="SEARCH_ENGINE_NAME" />, <ph name="SEARCH_ENGINE_DOMAIN" /></translation>
 <translation id="4147897805161313378">Google Фото</translation>
 <translation id="4152011295694446843">Тут відображатимуться ваші закладки</translation>
+<translation id="4154323711269699738">Завдання призупинено</translation>
 <translation id="4154753961803534698">Пошук за допомогою камери</translation>
 <translation id="4158491215857439601">Менеджер паролів</translation>
 <translation id="4159430626587776301">Переглядайте відгуки про товари, якими ви нещодавно цікавилися</translation>
@@ -1557,6 +1558,7 @@
 <translation id="5857770089550859117">Введіть парольну фразу, щоб почати синхронізацію.</translation>
 <translation id="5859715514067755465">Уперед</translation>
 <translation id="5860491529813859533">Увімкнути</translation>
+<translation id="5866363217037791319">Завершити завдання</translation>
 <translation id="5868644772996939262">Автозаповнення паролів і ключів доступу</translation>
 <translation id="5887400589839399685">Картку збережено</translation>
 <translation id="5888889603768021126">Ви ввійшли за допомогою:</translation>
@@ -1721,6 +1723,7 @@
 <translation id="6351147166808964033">Відкрити перемикач вкладок</translation>
 <translation id="63519665078626091">Щоб скористатися додатком Web Inspector, підключіться до Safari на комп’ютері за допомогою кабелю й відкрийте пристрій iPad через меню "Розробка". Ви можете ввімкнути меню "Розробка" в розділі "Експертні" в налаштуваннях Safari на комп’ютері.</translation>
 <translation id="6354695695659930684">Введення пароля</translation>
+<translation id="6355632359041940003">Керувати завданням вручну</translation>
 <translation id="6355820183143562453">Сховати картку "Відстеження цін"</translation>
 <translation id="6355820205320395730">Ненадійні паролі можна легко вгадати, тому переконайтеся, що ваші є безпечними. <ph name="BEGIN_LINK" />Перегляньте інші поради щодо безпеки.<ph name="END_LINK" /></translation>
 <translation id="6357455205205567365">Увійдіть, щоб отримати доступ до своїх паролів, закладок тощо.</translation>

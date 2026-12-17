@@ -999,6 +999,7 @@
 <translation id="4145507240503767005"><ph name="SEARCH_ENGINE_NAME" />, <ph name="SEARCH_ENGINE_DOMAIN" /></translation>
 <translation id="4147897805161313378">Google ඡායාරූප</translation>
 <translation id="4152011295694446843">ඔබට ඔබේ පිටුසන් මෙහි හමුවනු ඇත</translation>
+<translation id="4154323711269699738">කාර්යය විරාම කර ඇත</translation>
 <translation id="4154753961803534698">කැමරාව සමග සොයන්න</translation>
 <translation id="4158491215857439601">මුරපද කළමනාකරු</translation>
 <translation id="4159430626587776301">ඔබ මෑතක දී බ්‍රවුස් කළ නිෂ්පාදන සඳහා සමාලෝචන බලන්න</translation>
@@ -1557,6 +1558,7 @@
 <translation id="5857770089550859117">සමමුහුර්ත කිරීම ආරම්භ කිරීමට අවශ්‍ය මුරවැකිකඩ</translation>
 <translation id="5859715514067755465">යොමු කරන්න</translation>
 <translation id="5860491529813859533">ක්‍රියාත්මක කරන්න</translation>
+<translation id="5866363217037791319">කාර්යය නිමා කරන්න</translation>
 <translation id="5868644772996939262">මුරපද සහ මුරයතුරු ස්වයං පුරවන්න</translation>
 <translation id="5887400589839399685">කාඩ්පත සුරැකිණි</translation>
 <translation id="5888889603768021126">පුරා ඇත</translation>
@@ -1721,6 +1723,7 @@
 <translation id="6351147166808964033">පටිති මාරුකරවනය වෙත ඇතුළත් වන්න</translation>
 <translation id="63519665078626091">වෙබ් පරීක්ෂක භාවිතය සඳහා, කේබලයක් භාවිතයෙන් ඔබේ පරිගණකයෙහි Safari වෙත සම්බන්ධ වී සංවර්ධනය මෙනුවෙන් ඔබේ iPad වෙත ප්‍රවේශ වන්න. ඔබට ඔබේ පරිගණකයෙහි Safari සැකසීම්වල උසස් කොටසේ සංවර්ධන මෙනුව සබල කළ හැක.</translation>
 <translation id="6354695695659930684">මුරපදය පිරවීම</translation>
+<translation id="6355632359041940003">කාර්යය භාර ගන්න</translation>
 <translation id="6355820183143562453">මිල නිරීක්ෂණ කාඩ්පත සඟවන්න</translation>
 <translation id="6355820205320395730">දුර්වල මුරපද අනුමානය කිරීමට පහසුයි. ඔබ ප්‍රබල මුරපද තනන බව සහතික කර ගන්න. <ph name="BEGIN_LINK" />තවත් ආරක්ෂක ඉඟි බලන්න.<ph name="END_LINK" /></translation>
 <translation id="6357455205205567365">මුරපද, පිටුසන්, සහ තවත් දේ වැනි ඔබේ සියලු දේවල් ලබා ගැනීමට පුරන්න.</translation>

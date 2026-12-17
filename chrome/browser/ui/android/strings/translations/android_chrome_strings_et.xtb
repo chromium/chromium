@@ -725,7 +725,6 @@ Teie krüpteeritud andmeid saab lugeda ainult isik, kes teab teie parooli. Paroo
 <translation id="38258275871320156">Saadaval ainult väikeste akende jaoks</translation>
 <translation id="3826529618131025925">Nõuandemärguannete lubamise abi ja juhiste alumine leht</translation>
 <translation id="3845098929839618392">Ava inkognito vahelehel</translation>
-<translation id="3847319713229060696">Aidake veebi kõigi jaoks turvalisemaks muuta</translation>
 <translation id="385051799172605136">Tagasi</translation>
 <translation id="3851464569313827017"><ph name="SITE_ETLD_PLUS_ONE" /> manustab sisu rakendusest <ph name="IFRAME_ETLD_PLUS_ONE" /></translation>
 <translation id="3856096718352044181">Veenduge, et tegemist oleks kehtiva teenusepakkujaga, või proovige hiljem uuesti</translation>
@@ -2092,7 +2091,6 @@ Selle seade muutmiseks <ph name="BEGIN_LINK" />kustutage oma kontol Chrome'i and
 <translation id="8890668505403261809">Otsige oma inkognito vahelehtedelt</translation>
 <translation id="8892234476517513962">Olete juba sisse logitud</translation>
 <translation id="8894890673032951011"><ph name="TAB_TITLE" />, valitud salvestav inkognito vaheleht</translation>
-<translation id="8898822736010347272">Saadab mõne teie külastatud lehe URL-i, piiratud süsteemiteabe ja mõne lehe sisu Google'ile, et aidata avastada uusi ohte ja veebis kõiki kaitsta.</translation>
 <translation id="8903921497873541725">Suurendab</translation>
 <translation id="8909135823018751308">Jaga ...</translation>
 <translation id="8918299437379122615">Jagage linki otsingutulemuste lehele: <ph name="SEARCH_QUERY" />. Allikas: <ph name="PAGE_URL" /></translation>

@@ -999,6 +999,7 @@
 <translation id="4145507240503767005"><ph name="SEARCH_ENGINE_NAME" />, <ph name="SEARCH_ENGINE_DOMAIN" /></translation>
 <translation id="4147897805161313378">Google Снимки</translation>
 <translation id="4152011295694446843">Тук ще се показват отметките ви</translation>
+<translation id="4154323711269699738">Задачата е поставена на пауза</translation>
 <translation id="4154753961803534698">Търсене с камерата</translation>
 <translation id="4158491215857439601">Мениджър на пароли</translation>
 <translation id="4159430626587776301">Вижте отзиви за продукти, които сте разгледали наскоро</translation>
@@ -1557,6 +1558,7 @@
 <translation id="5857770089550859117">За старт на синхронизирането е необходим пропуск.</translation>
 <translation id="5859715514067755465">Напред</translation>
 <translation id="5860491529813859533">Включване</translation>
+<translation id="5866363217037791319">Прекратяване на задачата</translation>
 <translation id="5868644772996939262">Автоматично попълване на пароли и ключове за достъп</translation>
 <translation id="5887400589839399685">Картата бе запазена</translation>
 <translation id="5888889603768021126">Влезли сте със:</translation>
@@ -1721,6 +1723,7 @@
 <translation id="6351147166808964033">Влизане в превключвателя на раздели</translation>
 <translation id="63519665078626091">За да използвате Web Inspector, свържете се със Safari на компютъра си чрез кабел и осъществете достъп до своя iPad от менюто Develop. Можете да активирате това меню в секцията Advanced на настройките на Safari на компютъра си.</translation>
 <translation id="6354695695659930684">Паролата се попълва</translation>
+<translation id="6355632359041940003">Поемане на задачата</translation>
 <translation id="6355820183143562453">Скриване на картата за проследяване на цените</translation>
 <translation id="6355820205320395730">Ненадеждните пароли са лесни за отгатване. Уверете се, че създаваните от вас са надеждни. <ph name="BEGIN_LINK" />Вижте още съвети за сигурност<ph name="END_LINK" />.</translation>
 <translation id="6357455205205567365">Влезте в профила си, за да получите достъп до всичките си неща, като например пароли, отметки и др.</translation>

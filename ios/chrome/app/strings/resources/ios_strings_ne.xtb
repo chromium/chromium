@@ -999,6 +999,7 @@
 <translation id="4145507240503767005"><ph name="SEARCH_ENGINE_NAME" />, <ph name="SEARCH_ENGINE_DOMAIN" /></translation>
 <translation id="4147897805161313378">Google Photos</translation>
 <translation id="4152011295694446843">तपाईंका बुकमार्कहरू यहाँ देखिने छन्</translation>
+<translation id="4154323711269699738">कार्य केही समयका लागि रोकिएको छ</translation>
 <translation id="4154753961803534698">क्यामेरा प्रयोग गरी खोज्नुहोस्</translation>
 <translation id="4158491215857439601">पासवर्ड म्यानेजर</translation>
 <translation id="4159430626587776301">आफूले हालसालै ब्राउज गरेका उत्पादनसम्बन्धी रिभ्यूहरू हेर्नुहोस्</translation>
@@ -1557,6 +1558,7 @@
 <translation id="5857770089550859117">सिंक सुरु गर्न पासफ्रेज आवश्यक छ।</translation>
 <translation id="5859715514067755465">फर्वार्ड गर्नुहोस्</translation>
 <translation id="5860491529813859533">अन गर्नुहोस्</translation>
+<translation id="5866363217037791319">यो कार्य अन्त्य गर्नुहोस्</translation>
 <translation id="5868644772996939262">पासवर्ड तथा पासकीहरू अटोफिल गर्नुहोस्</translation>
 <translation id="5887400589839399685">कार्ड सेभ गरियो</translation>
 <translation id="5888889603768021126">यसमार्फत साइन इन गरिएको</translation>
@@ -1721,6 +1723,7 @@
 <translation id="6351147166808964033">ट्याब स्विचर हाल्नुहोस्</translation>
 <translation id="63519665078626091">वेब इन्स्पेक्टर प्रयोग गर्न आफ्नो कम्प्युटरमा केबल प्रयोग गरेर Safari मा कनेक्ट गर्नुहोस् Develop मेनुमा गई आफ्नो iPad प्रयोग गर्नुहोस्। तपाईं आफ्नो कम्प्युटरमा Safari का सेटिङको उन्नत खण्डमा गई Develop मेनु अन गर्न सक्नुहुन्छ।</translation>
 <translation id="6354695695659930684">पासवर्ड भरिँदै छ</translation>
+<translation id="6355632359041940003">कार्यको जिम्मा लिनुहोस्</translation>
 <translation id="6355820183143562453">"मूल्य ट्र्याकिङ" नामक कार्ड लुकाउनुहोस्</translation>
 <translation id="6355820205320395730">कमजोर पासवर्डहरू सजिलैसँग अनुमान लगाउन सकिन्छ। आफूले राख्न लागेका पासवर्डहरू भरपर्दा छन् भन्ने कुरा सुनिश्चित गर्नुहोस्। <ph name="BEGIN_LINK" />सुरक्षासम्बन्धी थप सुझावहरू हेर्नुहोस्।<ph name="END_LINK" /></translation>
 <translation id="6357455205205567365">पासवर्ड र बुकमार्कलगायतका आफ्ना सबै कुरा प्राप्त गर्न साइन इन गर्नुहोस्।</translation>
