@@ -32,9 +32,7 @@ FidoHidDiscovery::HidManagerBinder& GetHidManagerBinder() {
 
 }  // namespace
 
-bool operator==(const VidPid& lhs, const VidPid& rhs) {
-  return lhs.vid == rhs.vid && lhs.pid == rhs.pid;
-}
+bool operator==(const VidPid& lhs, const VidPid& rhs) = default;
 
 bool operator<(const VidPid& lhs, const VidPid& rhs) {
   return lhs.vid < rhs.vid || (lhs.vid == rhs.vid && lhs.pid < rhs.pid);

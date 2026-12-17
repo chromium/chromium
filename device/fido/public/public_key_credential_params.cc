@@ -11,9 +11,7 @@
 namespace device {
 
 bool PublicKeyCredentialParams::CredentialInfo::operator==(
-    const CredentialInfo& other) const {
-  return type == other.type && algorithm == other.algorithm;
-}
+    const CredentialInfo& other) const = default;
 
 // static
 std::optional<PublicKeyCredentialParams>

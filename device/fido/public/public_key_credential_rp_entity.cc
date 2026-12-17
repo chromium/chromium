@@ -4,7 +4,6 @@
 
 #include "device/fido/public/public_key_credential_rp_entity.h"
 
-#include <algorithm>
 #include <utility>
 
 #include "device/fido/public/fido_constants.h"
@@ -64,9 +63,7 @@ PublicKeyCredentialRpEntity& PublicKeyCredentialRpEntity::operator=(
 PublicKeyCredentialRpEntity::~PublicKeyCredentialRpEntity() = default;
 
 bool PublicKeyCredentialRpEntity::operator==(
-    const PublicKeyCredentialRpEntity& other) const {
-  return id == other.id && name == other.name;
-}
+    const PublicKeyCredentialRpEntity& other) const = default;
 
 cbor::Value AsCBOR(const PublicKeyCredentialRpEntity& entity) {
   cbor::Value::MapValue rp_map;

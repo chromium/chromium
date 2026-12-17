@@ -29,9 +29,7 @@ BluetoothDiscoveryFilter::DeviceInfoFilter::DeviceInfoFilter(
     const DeviceInfoFilter& other) = default;
 BluetoothDiscoveryFilter::DeviceInfoFilter::~DeviceInfoFilter() = default;
 bool BluetoothDiscoveryFilter::DeviceInfoFilter::operator==(
-    const BluetoothDiscoveryFilter::DeviceInfoFilter& other) const {
-  return uuids == other.uuids && name == other.name;
-}
+    const BluetoothDiscoveryFilter::DeviceInfoFilter& other) const = default;
 
 bool BluetoothDiscoveryFilter::DeviceInfoFilter::operator<(
     const BluetoothDiscoveryFilter::DeviceInfoFilter& other) const {

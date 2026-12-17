@@ -32,11 +32,7 @@ class GamepadButton {
   GamepadButton() = default;
   GamepadButton(bool pressed, bool touched, double value)
       : used(true), pressed(pressed), touched(touched), value(value) {}
-  bool operator==(const GamepadButton& other) const {
-    return this->used == other.used && this->pressed == other.pressed &&
-           this->touched == other.touched && this->value == other.value &&
-           this->type == other.type;
-  }
+  bool operator==(const GamepadButton& other) const = default;
   // Whether the button is actually reported by the gamepad at all.
   bool used = false;
   bool pressed = false;

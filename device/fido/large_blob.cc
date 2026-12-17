@@ -48,10 +48,7 @@ LargeBlob::LargeBlob(const LargeBlob&) = default;
 LargeBlob& LargeBlob::operator=(const LargeBlob&) = default;
 LargeBlob::LargeBlob(LargeBlob&&) = default;
 LargeBlob& LargeBlob::operator=(LargeBlob&&) = default;
-bool LargeBlob::operator==(const LargeBlob& other) const {
-  return other.compressed_data == compressed_data &&
-         other.original_size == original_size;
-}
+bool LargeBlob::operator==(const LargeBlob& other) const = default;
 
 LargeBlobArrayFragment::LargeBlobArrayFragment(std::vector<uint8_t> bytes,
                                                size_t offset)
@@ -233,10 +230,7 @@ LargeBlobData::LargeBlobData(LargeBlobData&&) = default;
 LargeBlobData& LargeBlobData::operator=(LargeBlobData&&) = default;
 LargeBlobData::~LargeBlobData() = default;
 
-bool LargeBlobData::operator==(const LargeBlobData& other) const {
-  return ciphertext_ == other.ciphertext_ && nonce_ == other.nonce_ &&
-         orig_size_ == other.orig_size_;
-}
+bool LargeBlobData::operator==(const LargeBlobData& other) const = default;
 
 std::optional<LargeBlob> LargeBlobData::Decrypt(LargeBlobKey key) const {
   std::optional<std::vector<uint8_t>> compressed_data =

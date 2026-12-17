@@ -29,11 +29,7 @@ AuthenticatorSelectionCriteria& AuthenticatorSelectionCriteria::operator=(
     const AuthenticatorSelectionCriteria& other) = default;
 
 bool AuthenticatorSelectionCriteria::operator==(
-    const AuthenticatorSelectionCriteria& other) const {
-  return authenticator_attachment == other.authenticator_attachment &&
-         resident_key == other.resident_key &&
-         user_verification_requirement == other.user_verification_requirement;
-}
+    const AuthenticatorSelectionCriteria& other) const = default;
 
 AuthenticatorSelectionCriteria::~AuthenticatorSelectionCriteria() = default;
 

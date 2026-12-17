@@ -23,12 +23,13 @@ namespace device {
 
 // VidPid represents an HID vendor and product ID pair.
 struct COMPONENT_EXPORT(DEVICE_FIDO) VidPid {
+  friend COMPONENT_EXPORT(DEVICE_FIDO) bool operator==(const VidPid& lhs,
+                                                       const VidPid& rhs);
+
   uint16_t vid;
   uint16_t pid;
 };
 
-COMPONENT_EXPORT(DEVICE_FIDO)
-bool operator==(const VidPid& lhs, const VidPid& rhs);
 COMPONENT_EXPORT(DEVICE_FIDO)
 bool operator<(const VidPid& lhs, const VidPid& rhs);
 

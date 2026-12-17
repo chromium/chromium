@@ -149,10 +149,7 @@ BatteryInfo::BatteryInfo(BatteryInfo&&) = default;
 
 BatteryInfo& BatteryInfo::operator=(BatteryInfo&&) = default;
 
-bool BatteryInfo::operator==(const BatteryInfo& other) const {
-  return type == other.type && percentage == other.percentage &&
-         charge_state == other.charge_state;
-}
+bool BatteryInfo::operator==(const BatteryInfo& other) const = default;
 
 BatteryInfo::~BatteryInfo() = default;
 

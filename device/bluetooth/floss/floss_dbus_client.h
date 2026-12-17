@@ -362,9 +362,7 @@ struct DEVICE_BLUETOOTH_EXPORT FlossDeviceId {
   std::string address;
   std::string name;
 
-  inline bool operator==(const FlossDeviceId& rhs) const {
-    return address == rhs.address && name == rhs.name;
-  }
+  bool operator==(const FlossDeviceId& rhs) const = default;
 
   friend std::ostream& operator<<(std::ostream& os, const FlossDeviceId& id) {
     return os << "FlossDeviceId(" << id.address << ", " << id.name << ")";

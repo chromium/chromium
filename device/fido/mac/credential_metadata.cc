@@ -171,13 +171,8 @@ CredentialMetadata& CredentialMetadata::operator=(CredentialMetadata&&) =
     default;
 CredentialMetadata::~CredentialMetadata() = default;
 
-bool CredentialMetadata::operator==(const CredentialMetadata& other) const {
-  return version == other.version && user_id == other.user_id &&
-         user_name == other.user_name &&
-         user_display_name == other.user_display_name &&
-         is_resident == other.is_resident &&
-         sign_counter_type == other.sign_counter_type;
-}
+bool CredentialMetadata::operator==(const CredentialMetadata& other) const =
+    default;
 
 std::string GenerateCredentialMetadataSecret() {
   std::string secret(32u, 0);
