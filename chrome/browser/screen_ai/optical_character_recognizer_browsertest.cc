@@ -812,6 +812,19 @@ INSTANTIATE_TEST_SUITE_P(All,
                          OpticalCharacterRecognizerResultsTest,
                          testing::ValuesIn(kTestFilenames));
 
+// Regression test for crbug.com/595676994. Curved text runs the Halide warp
+// path inside the OCR sandbox, where a disallowed syscall crashes the utility
+// process.
+IN_PROC_BROWSER_TEST_F(OpticalCharacterRecognizerResultsTest,
+                       PerformOCRCurvedText) {
+  ASSERT_TRUE(CreateAndInitOCR());
+
+  SkBitmap bitmap = LoadImageFromTestFile(
+      base::FilePath(FILE_PATH_LITERAL("ocr/curved_text.png")));
+  mojom::VisualAnnotationPtr results = PerformOCR(bitmap);
+  EXPECT_FALSE(results->lines.empty());
+}
+
 // This test is slow and most probably failing on debug builds and ASAN builds
 // which are slower than the other tests.
 // TODO(crbug.com/509294498): Re-enable this test on Linux and ASan/Debug.
