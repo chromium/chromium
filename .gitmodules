@@ -539,9 +539,6 @@
 [submodule "third_party/glslang/src"]
 	path = third_party/glslang/src
 	url = https://chromium.googlesource.com/external/github.com/KhronosGroup/glslang
-[submodule "third_party/spirv-cross/src"]
-	path = third_party/spirv-cross/src
-	url = https://chromium.googlesource.com/external/github.com/KhronosGroup/SPIRV-Cross
 [submodule "third_party/spirv-headers/src"]
 	path = third_party/spirv-headers/src
 	url = https://chromium.googlesource.com/external/github.com/KhronosGroup/SPIRV-Headers

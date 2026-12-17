@@ -86,9 +86,6 @@ src:*third_party/libc*/*new_at_least.h
 src:*third_party/grpc/src/src/core/lib/gprpp/inlined_vector.h
 src:*third_party/grpc/source/src/core/lib/gprpp/inlined_vector.h
 
-# https://crbug.com/994752
-src:*third_party/spirv-cross/spirv-cross/spirv_cross_containers.hpp
-
 # Vulkan memory allocator
 src:*third_party/vulkan_memory_allocator/include/vk_mem_alloc.h
 

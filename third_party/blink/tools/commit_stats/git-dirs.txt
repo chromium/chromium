@@ -20,7 +20,6 @@
 ./third_party/vulkan-loader/src,Vulkan
 ./third_party/vulkan-validation-layers/src,Vulkan
 ./third_party/glslang/src,Vulkan
-./third_party/spirv-cross/src,Vulkan
 ./third_party/libgav1/src,libgav1
 ./third_party/skia,Skia
 ./third_party/harfbuzz/src,harfbuzz
